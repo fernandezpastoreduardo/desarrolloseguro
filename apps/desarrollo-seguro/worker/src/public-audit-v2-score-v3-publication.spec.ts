@@ -103,3 +103,39 @@ describe("resolvePublicAuditScoreV3ForReport", () => {
       .toMatchObject({ score: null, unavailableReason: "essential_observation_incomplete" });
   });
 });
+
+describe("publishPublicAuditScoreV3 with dimensions (F3-2)", () => {
+  it("without publishDimensions the block has no dimensions, as before F3-2", () => {
+    expect(publishPublicAuditScoreV3({ essentialObservation: "complete", source: COMPLETE_SOURCE })).not.toHaveProperty("dimensions");
+  });
+
+  it("with publishDimensions and a V3 input it publishes exactly the input dimensions and leaves the note unchanged", () => {
+    const without = publishPublicAuditScoreV3({ essentialObservation: "complete", source: COMPLETE_SOURCE });
+    const withDimensions = publishPublicAuditScoreV3({ essentialObservation: "complete", source: COMPLETE_SOURCE, publishDimensions: true });
+    expect(withDimensions).toEqual({ ...without, dimensions: COMPLETE_SOURCE.dimensions });
+  });
+
+  it("publishes dimensions that are not evaluated as not_evaluated, never as a score", () => {
+    const published = publishPublicAuditScoreV3({
+      essentialObservation: "complete",
+      source: { ...COMPLETE_SOURCE, dimensions: { ...COMPLETE_SOURCE.dimensions, performance: { status: "not_evaluated" } } },
+      publishDimensions: true,
+    });
+    expect(published.dimensions).toEqual({ privacy: scored(50), legal: scored(100), performance: { status: "not_evaluated" } });
+  });
+
+  it("without a V3 input there are no dimensions even with publishDimensions", () => {
+    for (const essentialObservation of ["complete", "incomplete", "failed"] as const) {
+      const published = publishPublicAuditScoreV3({ essentialObservation, publishDimensions: true });
+      expect(published).not.toHaveProperty("dimensions");
+      expect(published.score).toBeNull();
+    }
+  });
+
+  it("resolvePublicAuditScoreV3ForReport passes publishDimensions from the option and stays undefined when off", () => {
+    expect(resolvePublicAuditScoreV3ForReport({ enabled: false }, "complete")).toBeUndefined();
+    expect(resolvePublicAuditScoreV3ForReport({ enabled: true, source: COMPLETE_SOURCE }, "complete")).not.toHaveProperty("dimensions");
+    expect(resolvePublicAuditScoreV3ForReport({ enabled: true, publishDimensions: true, source: COMPLETE_SOURCE }, "complete"))
+      .toHaveProperty("dimensions", COMPLETE_SOURCE.dimensions);
+  });
+});

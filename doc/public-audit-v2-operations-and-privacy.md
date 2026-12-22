@@ -25,6 +25,7 @@ recursos. Ausente equivale a `false` en el código.
 | `DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED` | Lectura de opciones de interés legítimo (requiere navegador) | `false` | `false` |
 | `DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED` | Etapa de rendimiento (requiere navegador) | `false` | `true` |
 | `DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED` | Nota V3 en los informes nuevos (requiere el consumidor; ver abajo) | `false` | `true` |
+| `DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED` | Publica `scoreV3.dimensions` (privacidad, cumplimiento legal y rendimiento) en los informes nuevos con la nota V3 y observación completa. Sin efecto con la nota V3 apagada | `false` | `false` (pendiente de decisión del desarrollador tras comprobar el orden de despliegue) |
 | `DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED` | Captura previa a elegir (snapshot y controles de consentimiento) en la observación del navegador; aún no cambia el informe (requiere navegador) | `false` | `true` |
 | `DS_PUBLIC_AUDIT_V2_COOKIE_POLICY_READ_ENABLED` | Recogida de enlaces de la portada y lectura pasiva de la política de cookies dentro de la etapa de consentimiento (requiere navegador). Hasta la pieza 3b-5b solo se valida la bandera; no cambia el informe | `false` | `true` |
 
@@ -55,6 +56,7 @@ Con la bandera encendida, cada informe nuevo añade el bloque `scoreV3` (sin `se
 - `scoreV3.unavailableReason` cierra el motivo cuando no hay nota: `essential_observation_incomplete` (la observación esencial no está completa), `no_evaluable_dimensions` o `v3_input_unavailable` (la entrada de la V3 no se pudo construir). Nunca se publica un valor inventado.
 - Con una comprobación de ausencia de aviso pendiente, la nota es **provisional** y no admite sello.
 - **Estado en producción.** La entrada de la V3 (dimensiones, etapa de consentimiento y hechos de cookies) todavía no se construye en el flujo de análisis. Mientras tanto, la bandera encendida publica `scoreV3` con `essential_observation_incomplete` o `v3_input_unavailable` y la nota vigente es la V2.
+- Con `DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED` encendida, el bloque añade `dimensions` con el estado de privacidad, cumplimiento legal y rendimiento (`scored` con nota 0-100, `not_applicable` o `not_evaluated`). Sin observación completa no hay dimensiones. La nota, los topes y el resto del bloque no cambian. Encenderla exige que el parser de F3-1 esté desplegado antes que el worker.
 - La API expone `scoreV3` en el informe cuando existe. En el historial, `score` es la nota de `scoreV3` con `methodology: "current"` y la nota V2 con `methodology: "previous"`.
 
 ## 2. Lector de la política de cookies
@@ -121,6 +123,13 @@ Notas:
 - Existe un almacén de evidencias de la V1 con una función de purga
   (`purgeExpired`), pero ningún flujo de producción lo llama. No es un proceso de
   purga conectado para V2.
+- El purgado del almacén respeta el régimen de retención por evidencia
+  (`retention.json`, spec `public-audit-evidence-retention-v1.md`, sección
+  «Registro de retención por evidencia»). Una evidencia publicada sin retirar, o
+  con conservación excepcional activa, no se borra. Sin registro, el purgado usa
+  el plazo de 30 días de la captura (decisión del desarrollador, 2026-12-22). Las
+  operaciones que publican, retiran o colocan y levantan conservaciones escriben
+  ese registro, pero ningún flujo de producción las llama todavía.
 - Para V2 hay módulos puros de decisión (`public-audit-luna-evidence-retention-v1.ts`,
   `public-audit-luna-evidence-erasure-v1.ts`, `public-audit-luna-legal-hold-lift-v1.ts`
   y `public-audit-luna-legal-hold-review-v1.ts`). Sus pruebas los cubren, pero

@@ -470,6 +470,24 @@ describe("public audit published report v2", () => {
     expect(parsePublicAuditPublicReportV2(withFields).score).toMatchObject({ state: "scored", value: 92 });
   });
 
+  it("F3-1: reads a stored report with a nine-key scoreV3 and one with dimensions in every parser", () => {
+    const { report, run } = validReport();
+    const legacy = {
+      score: 84, unavailableReason: null, appliedCap: null, coverage: 100, completeness: "complete", provisional: false,
+      resolvedChecks: 5, totalChecks: 5, appliedCapFindingRef: null,
+    };
+    const dimensions = { privacy: { status: "scored", score: 90 }, legal: { status: "scored", score: 78 }, performance: { status: "not_evaluated" } };
+    const old = { ...structuredClone(report), scoreV3: legacy };
+    const current = { ...structuredClone(report), scoreV3: { ...legacy, dimensions } };
+
+    expect(parsePublicAuditStoredReportV2(old, { run, causalRuleRefs: [RULE] }).scoreV3).not.toHaveProperty("dimensions");
+    expect(parsePublicAuditStoredReportV2(current, { run, causalRuleRefs: [RULE] }).scoreV3).toEqual({ ...legacy, dimensions });
+    expect(parsePublicAuditPublicReportV2(current).scoreV3).toEqual({ ...legacy, dimensions });
+    expect(parsePublicAuditPublishedReportV2(current, context(run)).scoreV3).toEqual({ ...legacy, dimensions });
+    const invalid = { ...structuredClone(report), scoreV3: { ...legacy, dimensions: { ...dimensions, legal: { status: "scored" } } } };
+    expect(() => parsePublicAuditStoredReportV2(invalid, { run, causalRuleRefs: [RULE] })).toThrow();
+  });
+
   it("requires the appliedCapFindingRef of a capped scoreV3 to be a published finding in every parser", () => {
     const { report, run } = validReport();
     const capped = {

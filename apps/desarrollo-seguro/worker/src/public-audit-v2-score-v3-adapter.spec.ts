@@ -41,21 +41,10 @@ describe("parámetro versionado de pesos V3", () => {
     });
   });
 
-  it("usa la tabla base con rendimiento igual a 80 (umbral no estricto)", () => {
-    const table = resolveScoreV3WeightTable(PUBLIC_AUDIT_SCORE_V3_WEIGHTS_V1, scored(80));
+  it("entrega la tabla base 45/45/10 y la tabla baja completa, sin depender del rendimiento", () => {
+    const table = resolveScoreV3WeightTable(PUBLIC_AUDIT_SCORE_V3_WEIGHTS_V1);
     expect(table.base).toEqual({ privacy: 45, legal: 45, performance: 10 });
-    expect(table.lowPerformance).toEqual({ threshold: 80, performanceWeight: 20 });
-  });
-
-  it("sube el peso de rendimiento a 20 y baja privacidad y legal a 40 con rendimiento de 79", () => {
-    const table = resolveScoreV3WeightTable(PUBLIC_AUDIT_SCORE_V3_WEIGHTS_V1, scored(79));
-    expect(table.base).toEqual({ privacy: 40, legal: 40, performance: 20 });
-    expect(table.lowPerformance.performanceWeight).toBe(20);
-  });
-
-  it("usa la tabla base cuando el rendimiento no se ha puntuado", () => {
-    const table = resolveScoreV3WeightTable(PUBLIC_AUDIT_SCORE_V3_WEIGHTS_V1, NOT_EVALUATED);
-    expect(table.base).toEqual({ privacy: 45, legal: 45, performance: 10 });
+    expect(table.lowPerformance).toEqual({ threshold: 80, weights: { privacy: 40, legal: 40, performance: 20 } });
   });
 
   it("acepta otro parámetro versionado sin cambiar el código del adaptador", () => {
@@ -67,7 +56,8 @@ describe("parámetro versionado de pesos V3", () => {
     const input = buildPublicAuditV2ScoreV3Input(source({
       dimensions: { privacy: scored(50), legal: scored(100), performance: scored(85) },
     }), custom);
-    expect(input.weights.base).toEqual({ privacy: 30, legal: 30, performance: 40 });
+    expect(input.weights.base).toEqual({ privacy: 40, legal: 40, performance: 20 });
+    expect(input.weights.lowPerformance).toEqual({ threshold: 90, weights: { privacy: 30, legal: 30, performance: 40 } });
   });
 });
 
@@ -102,11 +92,13 @@ describe("buildPublicAuditV2ScoreV3Input", () => {
     ]);
   });
 
-  it("aplica la tabla baja cuando el rendimiento está por debajo de 80", () => {
+  it("con rendimiento bajo, la nota usa 40/40/20 y la cobertura sigue la tabla base 45/45/10", () => {
     const input = buildPublicAuditV2ScoreV3Input(source({
-      dimensions: { privacy: scored(100), legal: scored(100), performance: scored(79) },
+      dimensions: { privacy: scored(50), legal: NOT_EVALUATED, performance: scored(70) },
     }));
-    expect(input.weights.base).toEqual({ privacy: 40, legal: 40, performance: 20 });
+    const result = assessPublicAuditScoreV3(input);
+    // Nota: (40*50 + 20*70) / 60 = 56,67 -> 57. Cobertura: (45 + 10) / 100 = 55.
+    expect(result).toMatchObject({ score: 57, coverage: 55 });
   });
 });
 

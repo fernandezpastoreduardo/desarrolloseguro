@@ -13,7 +13,10 @@ import {
   createPublicAuditV2BrowserProcessorFromCoordinator,
 } from "./public-audit-v2-browser-processor-from-coordinator.js";
 import type { PublicAuditV2BrowserCoordinatorSocketOptions } from "./public-audit-v2-browser-coordinator-exchange.js";
-import { resolvePublicAuditV2ScoreV3Enabled } from "./public-audit-v2-score-v3-config.js";
+import {
+  resolvePublicAuditV2ScoreV3DimensionsPublishEnabled,
+  resolvePublicAuditV2ScoreV3Enabled,
+} from "./public-audit-v2-score-v3-config.js";
 import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 import {
   createDefaultPublicAuditTrackerCatalogV2,
@@ -51,8 +54,13 @@ export function selectPublicAuditV2ProcessorFactory(
   environment: NodeJS.ProcessEnv,
   dependencies: PublicAuditV2ProcessorRegistryDependencies,
 ): ProcessorFactory {
-  // La nota V3 se resuelve aquí, con el resto de banderas, para que un valor inválido aborte el arranque (T5b).
-  const scoreV3: PublicAuditScoreV3PublicationOption = { enabled: resolvePublicAuditV2ScoreV3Enabled(environment) };
+  // La nota V3 y su bandera de dimensiones se resuelven aquí, con el resto de banderas, para que un valor inválido
+  // aborte el arranque (T5b, F3-2). Las dimensiones solo importan con la nota V3 encendida.
+  const scoreV3Enabled = resolvePublicAuditV2ScoreV3Enabled(environment);
+  const publishDimensions = resolvePublicAuditV2ScoreV3DimensionsPublishEnabled(environment);
+  const scoreV3: PublicAuditScoreV3PublicationOption = scoreV3Enabled
+    ? { enabled: true, publishDimensions }
+    : { enabled: false };
   if (!resolvePublicAuditV2BrowserEnabled(environment)) {
     return createPublicAuditV2ProcessorFactory(dependencies.transportRunner, scoreV3);
   }

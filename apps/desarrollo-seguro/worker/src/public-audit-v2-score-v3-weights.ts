@@ -5,7 +5,7 @@
  * Un único objeto contiene todos los pesos. Con rendimiento medido y menor que el umbral, el peso de rendimiento pasa a 20 y
  * privacidad y cumplimiento legal bajan a 40. El umbral es el mismo 80 de la regla general (sin segundo umbral).
  */
-import type { DimensionKey, DimensionState, ScoreWeightTable } from "@desarrolloseguro/core/public-audit-rubric-v3-score";
+import type { DimensionKey, ScoreWeightTable } from "@desarrolloseguro/core/public-audit-rubric-v3-score";
 
 export type PublicAuditScoreV3WeightsParameter = {
   readonly version: string;
@@ -28,25 +28,17 @@ export const PUBLIC_AUDIT_SCORE_V3_WEIGHTS_V1: PublicAuditScoreV3WeightsParamete
 };
 
 /**
- * Traduce el parámetro a la tabla que espera `assessPublicAuditScoreV3`.
- *
- * El módulo central usa `base` tanto para los pesos efectivos como para la cobertura. Por eso, con rendimiento bajo, `base`
- * lleva la tabla baja completa (40/40/20) y `performanceWeight` repite el peso de rendimiento de esa tabla. Consecuencia
- * conocida: la cobertura de un caso con rendimiento bajo se calcula con 40/40/20 y no con la tabla base 45/45/10 que pide la
- * spec (decisión pendiente, ver el informe de T5a).
+ * Traduce el parámetro a la tabla que espera `assessPublicAuditScoreV3`. La tabla `base` es siempre la normal, porque la
+ * cobertura la usa en cualquier caso. La tabla de rendimiento bajo se pasa completa y el módulo central elige cuál aplica a
+ * la nota según la puntuación de rendimiento. Así la cobertura con rendimiento bajo sigue la tabla base 45/45/10 (spec,
+ * «Nota final»).
  */
-export function resolveScoreV3WeightTable(
-  parameter: PublicAuditScoreV3WeightsParameter,
-  performance: DimensionState,
-): ScoreWeightTable {
-  const lowPerformanceWeight = parameter.lowPerformance.weights.performance;
-  const lowPerformance = {
-    threshold: parameter.lowPerformance.threshold,
-    performanceWeight: lowPerformanceWeight,
-  };
-  const isLowPerformance = performance.status === "scored" && performance.score < parameter.lowPerformance.threshold;
+export function resolveScoreV3WeightTable(parameter: PublicAuditScoreV3WeightsParameter): ScoreWeightTable {
   return {
-    base: isLowPerformance ? parameter.lowPerformance.weights : parameter.normal,
-    lowPerformance,
+    base: parameter.normal,
+    lowPerformance: {
+      threshold: parameter.lowPerformance.threshold,
+      weights: parameter.lowPerformance.weights,
+    },
   };
 }

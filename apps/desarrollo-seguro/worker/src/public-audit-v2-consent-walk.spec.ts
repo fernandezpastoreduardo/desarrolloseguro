@@ -4,7 +4,10 @@
  * Ver `agentic-guidelines/desarrollo-seguro/public-audit-v2-mvp-integration.md`, sección 7 (T7).
  */
 import { randomUUID } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
+import { parsePublicAuditPublicReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import type { ScanCheck } from "@desarrolloseguro/persistence";
 import { createPrivacyTrackerSeed } from "./privacy-tracker-seed.js";
 import { createPublicAuditV2BrowserProcessor } from "./public-audit-v2-browser-processor.js";
@@ -210,7 +213,14 @@ describe("nota V3 con banderas encendidas (T7)", () => {
   });
 });
 
-function consentProcessorWithScore(consentLoad: (index: number) => PublicAuditV2BrowserObservation) {
+/** Opción de la nota V3 que recibe el procesador (F3-2 añade `publishDimensions`, apagado por defecto). */
+type ScoreV3Option = { readonly enabled: true; readonly publishDimensions?: boolean };
+
+function consentProcessorWithScore(
+  consentLoad: (index: number) => PublicAuditV2BrowserObservation,
+  scoreV3: ScoreV3Option = { enabled: true },
+  createId: () => string = randomUUID,
+) {
   let consentCalls = 0;
   const observe = vi.fn(async (_url: string, _signal: AbortSignal, options: { afterReject: boolean; consentStage?: boolean }) => {
     if (options.consentStage === true) {
@@ -226,13 +236,65 @@ function consentProcessorWithScore(consentLoad: (index: number) => PublicAuditV2
       observeBeforeChoice: observe,
       afterReject: true,
       consentStage: true,
-      scoreV3: { enabled: true },
+      scoreV3,
       readCookiePolicy: async () => ({ status: "not_read", reason: "not_found" }),
       catalog: CATALOG,
       onProgress: vi.fn(),
       now: clock(),
-      createId: randomUUID,
+      createId,
     } as never),
   };
 }
 
+/** Golden del informe con nota V3 y observación completa, con el publicado de dimensiones apagado (F3-2). */
+const GOLDEN_SCORE_V3 = fileURLToPath(new URL("./fixtures/public-audit-v2-score-v3-dimensions-off-golden.json", import.meta.url));
+
+function sequentialIdFactory(): () => string {
+  let next = 0;
+  return () => `00000000-0000-4000-8000-${String(++next).padStart(12, "0")}`;
+}
+
+async function completeScoreV3Report(scoreV3: ScoreV3Option): Promise<Record<string, unknown>> {
+  const { instance } = consentProcessorWithScore(
+    () => observed({ consentStageCapture: EMPTY_CONSENT_CAPTURE }),
+    scoreV3,
+    sequentialIdFactory(),
+  );
+  const result = await instance.execute(CLAIM, signal()) as unknown as { report: Record<string, unknown> };
+  return result.report;
+}
+
+describe("F3-2: golden con nota V3 y publicado de dimensiones apagado", () => {
+  it("el informe coincide byte a byte con el golden previo a F3-2", async () => {
+    const document = `${JSON.stringify(await completeScoreV3Report({ enabled: true }), null, 2)}\n`;
+    if (process.env.DS_GOLDEN_WRITE === "1") {
+      writeFileSync(GOLDEN_SCORE_V3, document);
+      return;
+    }
+    expect(document).toBe(readFileSync(GOLDEN_SCORE_V3, "utf8"));
+  });
+});
+
+describe("F3-2: scoreV3.dimensions en el informe publicado (recorrido completo)", () => {
+  it("con el publicado de dimensiones encendido solo cambia scoreV3.dimensions; ambos informes pasan el parser público", async () => {
+    const golden = JSON.parse(readFileSync(GOLDEN_SCORE_V3, "utf8")) as Record<string, unknown>;
+    const on = await completeScoreV3Report({ enabled: true, publishDimensions: true });
+    const { dimensions, ...scoreV3WithoutDimensions } = on.scoreV3 as Record<string, unknown>;
+    expect(dimensions).toEqual({
+      privacy: { status: "scored", score: 100 },
+      legal: { status: "scored", score: 100 },
+      performance: { status: "not_evaluated" },
+    });
+    expect({ ...on, scoreV3: scoreV3WithoutDimensions }).toEqual(golden);
+
+    const parsedOn = parsePublicAuditPublicReportV2(JSON.parse(JSON.stringify(on)));
+    expect(parsedOn.scoreV3?.dimensions).toEqual(dimensions);
+    expect(parsePublicAuditPublicReportV2(golden).scoreV3).not.toHaveProperty("dimensions");
+  });
+
+  it("con el publicado de dimensiones apagado el informe sigue siendo el golden y no tiene dimensions", async () => {
+    const off = await completeScoreV3Report({ enabled: true, publishDimensions: false });
+    expect(off.scoreV3).not.toHaveProperty("dimensions");
+    expect(`${JSON.stringify(off, null, 2)}\n`).toBe(readFileSync(GOLDEN_SCORE_V3, "utf8"));
+  });
+});

@@ -8,10 +8,13 @@ import {
   type StageInput,
 } from "./public-audit-rubric-v3-score.js";
 
-// Pesos propuestos en la spec (pendientes de aprobación; pregunta abierta 2).
+// Pesos decididos en la spec («Nota final», 2026-12-22): base para cobertura y nota normal; tabla baja para la nota.
 const WEIGHTS: ScoreWeightTable = {
   base: { privacy: 45, legal: 45, performance: 10 },
-  lowPerformance: { threshold: 80, performanceWeight: 20 },
+  lowPerformance: {
+    threshold: 80,
+    weights: { privacy: 40, legal: 40, performance: 20 },
+  },
 };
 
 const scored = (score: number): DimensionState => ({ status: "scored", score });
@@ -58,7 +61,7 @@ describe("assessPublicAuditScoreV3 - media de dimensiones", () => {
     const low = assessPublicAuditScoreV3(input({
       dimensions: { privacy: scored(50), legal: scored(100), performance: scored(79) },
     }));
-    // (45*50 + 45*100 + 20*79) / 110 = 8330 / 110 = 75,7 -> 76 (con peso 10 daría 75)
+    // (40*50 + 40*100 + 20*79) / 100 = 7580 / 100 = 75,8 -> 76 (con peso 10 daría 75)
     expect(low.score).toBe(76);
   });
 
@@ -84,11 +87,11 @@ describe("assessPublicAuditScoreV3 - media de dimensiones", () => {
     const withoutLegal = assessPublicAuditScoreV3(input({
       dimensions: { privacy: scored(50), legal: NOT_EVALUATED, performance: scored(70) },
     }));
-    // (45*50 + 20*70) / 65 = 56,15 -> 56
-    expect(withNotApplicable.score).toBe(56);
+    // Rendimiento 70 (bajo): tabla 40/40/20. (40*50 + 20*70) / 60 = 56,67 -> 57
+    expect(withNotApplicable.score).toBe(57);
     expect(withNotApplicable.coverage).toBe(100);
     // «no aplica» cuenta como evaluada (cobertura 100); «no evaluada» no (cobertura 55).
-    expect(withoutLegal.score).toBe(56);
+    expect(withoutLegal.score).toBe(57);
     expect(withoutLegal.coverage).toBe(55);
   });
 
@@ -297,6 +300,15 @@ describe("assessPublicAuditScoreV3 - cobertura", () => {
     expect(assessPublicAuditScoreV3(input({ dimensions: { ...dimensions } })).coverage).toBe(coverage);
   });
 
+  it("con rendimiento bajo la cobertura usa la tabla base 45/45/10 y la nota usa 40/40/20", () => {
+    // Solo privacidad (50) y rendimiento bajo (70) evaluados: nota (40*50 + 20*70)/60 = 56,67 -> 57;
+    // cobertura = (45 de privacidad + 10 de rendimiento) sobre 100 = 55 (con la tabla baja daría 60).
+    const result = assessPublicAuditScoreV3(input({
+      dimensions: { privacy: scored(50), legal: NOT_EVALUATED, performance: scored(70) },
+    }));
+    expect(result).toMatchObject({ score: 57, coverage: 55 });
+  });
+
   it("la cobertura usa pesos base aunque el rendimiento baje el peso efectivo", () => {
     const result = assessPublicAuditScoreV3(input({
       dimensions: { privacy: scored(50), legal: scored(50), performance: scored(10) },
@@ -336,9 +348,9 @@ describe("assessPublicAuditScoreV3 - validación de entrada", () => {
     }))).toThrow("public_audit_score_v3_invalid_input");
   });
 
-  it("rechaza el peso de rendimiento bajo no positivo", () => {
+  it("rechaza un peso no positivo en la tabla de rendimiento bajo", () => {
     expect(() => assessPublicAuditScoreV3(input({
-      weights: { ...WEIGHTS, lowPerformance: { threshold: 80, performanceWeight: 0 } },
+      weights: { ...WEIGHTS, lowPerformance: { threshold: 80, weights: { privacy: 40, legal: 40, performance: 0 } } },
     }))).toThrow("public_audit_score_v3_invalid_input");
   });
 

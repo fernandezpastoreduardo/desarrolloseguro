@@ -9,3 +9,14 @@ export function resolvePublicAuditV2ScoreV3Enabled(environment: NodeJS.ProcessEn
   if (value === "true") return true;
   throw new Error("public_audit_v2_score_v3_flag_invalid");
 }
+
+/**
+ * Bandera de `scoreV3.dimensions` (F3-2). Apagada por defecto en código y sin encender en `compose.production.yaml`.
+ * Solo tiene efecto con la nota V3 encendida. Cualquier valor distinto de `true`/`false` aborta el arranque.
+ */
+export function resolvePublicAuditV2ScoreV3DimensionsPublishEnabled(environment: NodeJS.ProcessEnv): boolean {
+  const value = environment.DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED;
+  if (value === undefined || value === "false") return false;
+  if (value === "true") return true;
+  throw new Error("public_audit_v2_score_v3_dimensions_flag_invalid");
+}

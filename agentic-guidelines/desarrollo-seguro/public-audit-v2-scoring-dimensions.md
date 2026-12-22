@@ -119,7 +119,7 @@ Decidido por el desarrollador (2026-12-22), sustituye a la propuesta anterior:
 
 - **Umbral único.** La regla de rendimiento bajo usa el mismo 80 de la regla general (rendimiento estrictamente menor que 80). No hay segundo umbral para «excesivamente bajo».
 - **Parámetro versionado.** Los pesos viven en un único objeto versionado (`public-audit-score-v3-weights-v1`, `worker/src/public-audit-v2-score-v3-weights.ts`). El adaptador de T5a lo traduce a la tabla de `assessPublicAuditScoreV3`.
-- **Limitación de implementación (T5a).** El módulo central usa los mismos pesos para el cálculo y para la cobertura. Con rendimiento bajo, la cobertura se calcula con 40/40/20 y no con la tabla base 45/45/10 que pide la regla de cobertura. Pendiente de decisión del desarrollador: aceptar esta diferencia o separar los pesos de cobertura en el módulo.
+- **Separación de pesos (corrige la limitación de T5a).** La tabla base 45/45/10 es la única que usa la cobertura. Los pesos efectivos de la nota (40/40/20 con rendimiento menor de 80) se toman de una tabla aparte, `lowPerformance.weights`, en el módulo central. Con rendimiento bajo, la nota usa 40/40/20 y la cobertura sigue usando 45/45/10.
 
 Ejemplo ilustrativo (no es un caso medido): privacidad 50, legal 100, rendimiento 70 → pesos 40, 40 y 20 → (40·50 + 40·100 + 20·70) / 100 = 74,00 → **74**.
 
@@ -172,6 +172,7 @@ Decisiones de implementación de T6a pendientes de revisión del abogado (no apr
 8. Ningún campo ni texto del resultado contiene cuantías, importes o palabras de sanción. Una prueba de presentación lo verifica.
 9. Accesibilidad, seguridad y transparencia no entran en la nota final.
 10. Las pruebas de la rúbrica V2 actual siguen pasando hasta que la versión nueva se active.
+11. Cobertura con rendimiento bajo: con rendimiento menor de 80, la nota usa 40/40/20 y la cobertura usa 45/45/10 (tabla base). Con rendimiento de 80 o más, ambas usan 45/45/10. La prueba de módulo y la de integración comprueban los dos casos con el mismo resultado de dimensiones.
 
 ## Troceo propuesto
 
