@@ -26,6 +26,19 @@
     color: var(--ds-accent);
   }
 
+  &__global-note {
+    margin: 0;
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note + 1px;
+    line-height: 1.45;
+  }
+
+  &__technical-note {
+    display: block;
+    margin-top: tk.$space-3xs;
+    font-weight: 400;
+  }
+
   &__state-note {
     margin: 0;
     color: var(--ds-text-muted);

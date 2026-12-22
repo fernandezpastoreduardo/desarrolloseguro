@@ -3,8 +3,8 @@ import type {
   PublicAuditPerformanceMetricKeyV1,
   PublicAuditPerformanceProfileV1,
 } from "@desarrolloseguro/core/public-audit-performance-measurement-v1";
-import { PERFORMANCE_COPY, PERFORMANCE_PROVISIONAL_COPY } from "../../copy/performance-copy.js";
-import type { ReportStateId } from "../../copy/report-state-copy.js";
+import { PERFORMANCE_COPY, PERFORMANCE_APPROVED_COPY, PERFORMANCE_TECHNICAL_COPY } from "../../copy/performance-copy.js";
+import { REPORT_STATE_COPY, type ReportStateId } from "../../copy/report-state-copy.js";
 import type { PublicAuditReport } from "../report-block.js";
 import { formatDuration, formatLayoutShift, formatTransfer, type FormattedMetric } from "./performance-format.js";
 
@@ -19,7 +19,7 @@ const METRIC_LABEL: Readonly<Record<PublicAuditPerformanceMetricKeyV1, string>> 
   lcpMs: PERFORMANCE_COPY.metrics.lcpMs,
   cls: PERFORMANCE_COPY.metrics.cls,
   tbtMs: PERFORMANCE_COPY.metrics.tbtMs,
-  ttfbMs: PERFORMANCE_PROVISIONAL_COPY.ttfb,
+  ttfbMs: PERFORMANCE_APPROVED_COPY.ttfb,
   transferBytes: PERFORMANCE_COPY.metrics.transferBytes,
 };
 
@@ -41,10 +41,11 @@ export type PerformanceBar = { profile: PublicAuditPerformanceProfileV1; name: s
 export type PerformanceComparisonRow = { key: PublicAuditPerformanceMetricKeyV1; label: string; bars: PerformanceBar[] };
 
 export type PerformanceTechnicalRow = {
-  field: string;
-  /** Rótulo llano adicional (solo la puntuación); `null` en el resto. */
-  label: string | null;
-  /** Un valor crudo por perfil, en el orden de `PerformanceModel.technical.profiles`. */
+  /** Rótulo en español del dato (nunca el nombre del campo del contrato). */
+  label: string;
+  /** Texto asociado junto al dato (solo la puntuación técnica, B6); `null` en el resto. */
+  note: string | null;
+  /** Un valor por perfil, en el orden de `PerformanceModel.technical.profiles`; «Sin dato» si no hay valor. */
   values: string[];
 };
 
@@ -77,7 +78,11 @@ function buildTile(row: PublicAuditPerformanceMeasurementV1, key: PublicAuditPer
 
 function causeOf(row: PublicAuditPerformanceMeasurementV1): string | null {
   if (row.status === "measured") return null;
-  return row.status === "not_measured_budget" ? PERFORMANCE_PROVISIONAL_COPY.causeBudget : PERFORMANCE_PROVISIONAL_COPY.causeFailed;
+  return row.status === "not_measured_budget" ? PERFORMANCE_APPROVED_COPY.causeBudget : PERFORMANCE_APPROVED_COPY.causeFailed;
+}
+
+function throttlingOf(row: PublicAuditPerformanceMeasurementV1): string {
+  return row.throttling === "none" ? PERFORMANCE_APPROVED_COPY.throttlingDesktop : PERFORMANCE_APPROVED_COPY.throttlingMobile;
 }
 
 function buildProfile(row: PublicAuditPerformanceMeasurementV1): PerformanceProfile {
@@ -85,7 +90,7 @@ function buildProfile(row: PublicAuditPerformanceMeasurementV1): PerformanceProf
     profile: row.profile,
     name: PERFORMANCE_COPY.profiles[row.profile],
     state: row.status === "measured" ? "measured" : "not-measured",
-    throttling: row.throttling === "none" ? PERFORMANCE_PROVISIONAL_COPY.throttlingDesktop : PERFORMANCE_PROVISIONAL_COPY.throttlingMobile,
+    throttling: throttlingOf(row),
     cause: causeOf(row),
     tiles: METRIC_ORDER.map((key) => buildTile(row, key)),
   };
@@ -97,16 +102,17 @@ function blockState(rows: readonly PublicAuditPerformanceMeasurementV1[]): Perfo
   return measured === PROFILE_ORDER.length ? "measured" : "incomplete";
 }
 
+/** Longitud proporcional a la escala común de la métrica (origen en cero, sin mínimo artificial). */
 function percentOf(value: number, maximum: number): number {
   if (value <= 0 || maximum <= 0) return 0;
-  return Math.max(1, Math.round((value / maximum) * 100));
+  return Math.round((value / maximum) * 1000) / 10;
 }
 
 function buildComparison(rows: readonly PublicAuditPerformanceMeasurementV1[]): PerformanceComparisonRow[] | null {
   if (rows.length !== PROFILE_ORDER.length || rows.some((row) => row.status !== "measured")) return null;
-  return METRIC_ORDER.flatMap((key) => {
+  const comparison = METRIC_ORDER.flatMap((key) => {
     const values = rows.map((row) => row.metrics[key]);
-    // Una cifra ausente en un perfil medido rompe el contrato: la fila no se pinta en vez de inventar un cero.
+    // Sin dato en un perfil: la fila no se pinta (nunca una barra de longitud cero inventada).
     if (values.some((value) => value === null)) return [];
     const numbers = values as number[];
     const maximum = Math.max(...numbers);
@@ -121,24 +127,24 @@ function buildComparison(rows: readonly PublicAuditPerformanceMeasurementV1[]): 
       })),
     }];
   });
+  return comparison.length === 0 ? null : comparison;
 }
 
 function raw(value: number | string | null): string {
-  return value === null ? "null" : String(value);
+  return value === null ? PERFORMANCE_APPROVED_COPY.noData : String(value);
 }
 
 function buildTechnicalRows(rows: readonly PublicAuditPerformanceMeasurementV1[]): PerformanceTechnicalRow[] {
-  const field = (name: string, read: (row: PublicAuditPerformanceMeasurementV1) => number | string | null, label: string | null = null) =>
-    ({ field: name, label, values: rows.map((row) => raw(read(row))) });
+  const field = (label: string, read: (row: PublicAuditPerformanceMeasurementV1) => number | string | null, note: string | null = null) =>
+    ({ label, note, values: rows.map((row) => raw(read(row))) });
   return [
-    field("profile", (row) => row.profile),
-    field("status", (row) => row.status),
-    field("throttling", (row) => row.throttling),
-    ...METRIC_ORDER.map((key) => field(key, (row) => row.metrics[key])),
-    field("score", (row) => row.score, PERFORMANCE_PROVISIONAL_COPY.scoreLabel),
-    field("scoringVersion", (row) => row.scoringVersion),
-    field("observedAt", (row) => row.observedAt),
-    field("evidenceRef", (row) => row.evidenceRef),
+    field(PERFORMANCE_TECHNICAL_COPY.state, (row) => REPORT_STATE_COPY[row.status === "measured" ? "measured" : "not-measured"].label),
+    field(PERFORMANCE_TECHNICAL_COPY.throttling, (row) => throttlingOf(row)),
+    ...METRIC_ORDER.map((key) => field(METRIC_LABEL[key], (row) => row.metrics[key])),
+    field(PERFORMANCE_APPROVED_COPY.scoreLabel, (row) => row.score, PERFORMANCE_APPROVED_COPY.scoreNote),
+    field(PERFORMANCE_TECHNICAL_COPY.scoringVersion, (row) => row.scoringVersion),
+    field(PERFORMANCE_TECHNICAL_COPY.observedAt, (row) => row.observedAt),
+    field(PERFORMANCE_TECHNICAL_COPY.evidenceRef, (row) => row.evidenceRef),
   ];
 }
 

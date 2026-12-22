@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core/public-audit-performance-measurement-v1";
-import { PERFORMANCE_PROVISIONAL_COPY } from "../src/public-audit-v2/copy/performance-copy.js";
+import { PERFORMANCE_APPROVED_COPY } from "../src/public-audit-v2/copy/performance-copy.js";
 import { PERFORMANCE_CASES } from "../src/public-audit-v2/report/blocks/performance-fixtures.js";
 import { publicAuditReportV2Fixture } from "../src/public-audit-v2/report/public-audit-report-test-fixture.js";
 import { E2E_HOST } from "./support/e2e-origin.js";
@@ -42,7 +42,9 @@ for (const item of CASES) {
         await expect(block).toBeVisible();
         await expect(block.locator(".ds-report-block__badges")).toContainText(item.state);
         await expect(block.locator(".ds-performance__comparison")).toHaveCount(item.bars ? 1 : 0);
-        await expect(block.getByText(PERFORMANCE_PROVISIONAL_COPY.scaleNote)).toHaveCount(item.bars ? 1 : 0);
+        await expect(block.getByText(PERFORMANCE_APPROVED_COPY.scaleNote)).toHaveCount(item.bars ? 1 : 0);
+        await expect(block.getByText(PERFORMANCE_APPROVED_COPY.globalNote)).toHaveCount(1);
+        await expect(block.locator(".ds-metric-tile").getByText("Sin dato", { exact: true })).toHaveCount(item.bars ? 0 : 6);
         await expect(block.locator("details")).not.toHaveAttribute("open", "");
         expect(await page.locator("a[href^='#']").count()).toBe(0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);

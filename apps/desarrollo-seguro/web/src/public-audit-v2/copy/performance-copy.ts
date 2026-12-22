@@ -22,52 +22,47 @@ export const PERFORMANCE_COPY = {
 } as const;
 
 /**
- * PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (B1-B11, sección «Bloque «Cuánto tarda en cargar» (F1/F1b)»).
- * Textos de interfaz sin aprobación jurídica (Consulta 13, sección B). Por decisión del usuario (2026-12-22) no bloquean
- * el registro del bloque. `PERFORMANCE_PROVISIONAL_IDS` enlaza cada Id de la lista con su clave; la prueba
- * `performance-copy-register.spec.ts` compara cada texto con la tabla de la lista.
+ * Textos aprobados por el abogado (dictamen n.º 18, Consulta 13, sección B), literales. B1-B11 más el texto global del
+ * bloque y el texto asociado a la puntuación técnica (B6). «Sin dato» es el estado de una métrica sin valor. Ninguno
+ * nombra campos del contrato (`transferBytes`, `score`, `null`): esos nombres solo existen en la documentación interna.
  */
-export const PERFORMANCE_PROVISIONAL_COPY = {
-  /** B1. Limitación del perfil móvil. */
-  throttlingMobile: "Conexión móvil lenta simulada y procesador limitado",
+export const PERFORMANCE_APPROVED_COPY = {
+  /** Texto global, visible bajo el título del bloque. */
+  globalNote: "Mediciones realizadas en condiciones de prueba. Los resultados pueden variar según el dispositivo, la conexión y el contenido servido por la página.",
+  /** B1. Perfil móvil con limitación simulada. */
+  throttlingMobile: "Perfil móvil con condiciones simuladas de conexión y procesamiento.",
   /** B2. Perfil de escritorio sin limitación. */
-  throttlingDesktop: "Sin limitación de conexión ni de procesador",
+  throttlingDesktop: "Sin limitaciones adicionales de conexión ni de procesamiento aplicadas por la prueba.",
   /** B3. Causa de `not_measured_budget`. */
-  causeBudget: "No se midió porque el análisis alcanzó el tiempo máximo previsto para esta etapa.",
+  causeBudget: "No se obtuvo una medición completa dentro del tiempo previsto para esta etapa.",
   /** B4. Causa de `not_measured_failed`. */
   causeFailed: "No se pudo completar la medición en esta ocasión.",
-  /** B5. Nombre llano de TTFB. */
-  ttfb: "Primera respuesta del servidor",
-  /** B6. Rótulo de la puntuación por perfil (solo en el detalle técnico). */
-  scoreLabel: "Puntuación de la herramienta de medición (0-100)",
+  /** B5. Tiempo hasta el primer byte (la métrica es `responseStart − startTime` de la entrada de navegación). */
+  ttfb: "Tiempo hasta recibir el primer byte (TTFB)",
+  /** B6. Rótulo de la puntuación técnica por perfil (solo en el detalle técnico). */
+  scoreLabel: "Puntuación técnica de rendimiento del perfil (0–100)",
+  /** B6. Texto asociado a la puntuación, junto a ella. */
+  scoreNote: "Esta puntuación corresponde a la medición técnica de rendimiento del perfil y no equivale a la Evaluación global de DesarrolloSeguro.",
   /** B7. Título de la comparativa. */
   comparisonTitle: "Móvil y escritorio, lado a lado",
   /** B8. Título del plegable técnico. */
   technicalSummary: "Detalle técnico: mediciones de rendimiento",
   /** B9. Título de la tabla de valores del detalle técnico. */
-  rawValuesTitle: "Valores crudos por perfil",
+  rawValuesTitle: "Valores numéricos por perfil",
   /** B10. Pie con las unidades (detalle técnico). */
-  unitsNote: "Unidades del contrato: tiempos en ms, cls sin unidad, transferBytes en bytes, score entero 0-100 o null.",
-  /** B11. Nota de escala de las barras comparativas (visible bajo la comparativa). */
-  scaleNote: "La longitud de las barras solo sirve para comparar móvil y escritorio dentro de cada medición; no se pueden comparar barras de mediciones distintas.",
+  unitsNote: "Tiempos en milisegundos (ms), CLS sin unidad, datos transferidos en bytes y puntuación en una escala de 0 a 100. Cuando un valor no está disponible, se indica como Sin dato.",
+  /** B11. Nota de escala de las barras comparativas (visible bajo la comparativa solo cuando hay barras). */
+  scaleNote: "Las barras solo permiten comparar móvil y escritorio dentro de una misma medición. No son comparables entre mediciones diferentes.",
+  /** Estado de una métrica sin valor (nunca cero). */
+  noData: "Sin dato",
 } as const;
 
-/** Id de la lista del abogado -> clave de `PERFORMANCE_PROVISIONAL_COPY`. */
-export const PERFORMANCE_PROVISIONAL_IDS = {
-  B1: "throttlingMobile",
-  B2: "throttlingDesktop",
-  B3: "causeBudget",
-  B4: "causeFailed",
-  B5: "ttfb",
-  B6: "scoreLabel",
-  B7: "comparisonTitle",
-  B8: "technicalSummary",
-  B9: "rawValuesTitle",
-  B10: "unitsNote",
-  B11: "scaleNote",
-} as const satisfies Record<string, keyof typeof PERFORMANCE_PROVISIONAL_COPY>;
-
-/** Registro técnico del detalle (D-UI-6): nombres del contrato, sin traducir. */
+/** Rótulos del detalle técnico: registro técnico en español, sin nombres de campos del contrato. */
 export const PERFORMANCE_TECHNICAL_COPY = {
-  fieldColumn: "Campo",
+  fieldColumn: "Dato",
+  state: "Estado de la medición",
+  throttling: "Condiciones de la prueba",
+  scoringVersion: "Versión del cálculo de la puntuación",
+  observedAt: "Observado el (UTC)",
+  evidenceRef: "Referencia de la evidencia",
 } as const;
