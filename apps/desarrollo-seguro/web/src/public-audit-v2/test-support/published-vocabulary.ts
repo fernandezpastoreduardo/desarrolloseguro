@@ -7,6 +7,8 @@ export const FORBIDDEN_PUBLISHED_PHRASES = [
   "sanción impuesta",
   "susceptible de sanción",
   "posible incumplimiento",
+  // Dictamen #15, B.5: la nota global se llama «Evaluación global»; «Evaluación ética» queda fuera de la interfaz V2.
+  "evaluación ética",
 ] as const;
 
 export type VocabularyOptions = {

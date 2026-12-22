@@ -24,11 +24,13 @@ describe("resumen «Notas por partes»", () => {
     expect(items.map((item) => item.querySelector(".ds-dimension-summary__name")?.textContent)).toEqual(EXPECTED_NAMES);
   });
 
-  it("cada dimensión muestra «Próximamente» y se lee «X: próximamente»", () => {
+  it("Seguridad y Transparencia muestran «Previsto»; el resto, «Próximamente», y se leen «X: estado»", () => {
     render(<DimensionSummaryBlock />);
+    const expectedStates = ["próximamente", "próximamente", "próximamente", "próximamente", "previsto", "previsto"];
     for (const [index, item] of within(screen.getByRole("list")).getAllByRole("listitem").entries()) {
-      expect(within(item).getByText("Próximamente")).toBeInTheDocument();
-      expect(normalized(item).toLowerCase()).toBe(`${EXPECTED_NAMES[index]}: próximamente`.toLowerCase());
+      const visible = expectedStates[index] === "previsto" ? "Previsto" : "Próximamente";
+      expect(item.querySelector(".ds-dimension-summary__state")?.textContent).toBe(visible);
+      expect(normalized(item).toLowerCase()).toBe(`${EXPECTED_NAMES[index]}: ${expectedStates[index]}`.toLowerCase());
     }
   });
 
@@ -43,16 +45,18 @@ describe("resumen «Notas por partes»", () => {
     }
   });
 
-  it("título y frase literales, sin ningún número ni estado reservado", () => {
+  it("título, subtítulo y frase literales del dictamen #15, sin ningún número ni estado reservado", () => {
     const { container } = render(<DimensionSummaryBlock />);
     expect(screen.getByRole("heading", { level: 3, name: "Notas por partes" })).toBeInTheDocument();
-    expect(screen.getByText("Aún no calculamos estas partes por separado. La nota de este informe no depende de ellas.")).toBeInTheDocument();
+    expect(screen.getByText("Dimensiones previstas para futuras versiones de la evaluación.")).toBeInTheDocument();
+    expect(screen.getByText("Todavía no calculamos puntuaciones independientes por dimensión. La nota actual se basa únicamente en las comprobaciones disponibles.")).toBeInTheDocument();
+    expect(container.textContent ?? "").not.toContain("Aún no calculamos estas partes por separado");
     expect(container.textContent ?? "").not.toMatch(/\d/u);
     const text = container.textContent ?? "";
     for (const reserved of ["Sin nota", "No disponible", ...Object.values(REPORT_STATE_COPY).map((state) => state.label)]) {
       expect(text).not.toContain(reserved);
     }
-    expect(DIMENSION_SUMMARY_COPY.stateLabel).toBe("Próximamente");
+    expect(DIMENSION_SUMMARY_COPY.stateLabels).toEqual({ planned: "Previsto", soon: "Próximamente" });
   });
 
   it("el vocabulario publicado sigue en verde", () => {
@@ -67,12 +71,12 @@ describe("resumen «Notas por partes»", () => {
     const summary = verdict.querySelector(".ds-dimension-summary")!;
     const body = verdict.querySelector(".ds-verdict__body")!;
     expect(body.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(verdict as HTMLElement).getByRole("img", { name: "Evaluación ética: 92 de 100" })).toBeInTheDocument();
+    expect(within(verdict as HTMLElement).getByRole("img", { name: "Evaluación global: 92 de 100" })).toBeInTheDocument();
   });
 
   it("se pinta también sin nota global y sin inventar notas", () => {
     const { container } = render(<PublicAuditReportView report={publicAuditReportFixture("incomplete")} />);
-    expect(screen.getByRole("img", { name: "Evaluación ética: sin nota" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Evaluación global: sin nota" })).toBeInTheDocument();
     const summary = container.querySelector(".ds-dimension-summary")!;
     expect(summary).not.toBeNull();
     expect(within(summary as HTMLElement).getAllByRole("listitem")).toHaveLength(6);

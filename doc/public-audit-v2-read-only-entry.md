@@ -21,7 +21,7 @@ Puedes llegar de tres maneras:
 Escribe un dominio público y pulsa **Buscar informes**. La consulta no inicia ninguna auditoría; para pedir una,
 usa **Solicitar un análisis nuevo**. La lista muestra hasta 12 informes, del más reciente al más antiguo, cada
 uno con su fecha y hora (de Madrid), un estado llano («Completado» o «Terminado con partes sin comprobar») y la
-«Evaluación ética: N de 100» o «Sin nota · no se pudo comprobar lo suficiente». Si el dominio no tiene informes,
+«Evaluación global: N de 100» o «Sin nota · no se pudo comprobar lo suficiente». Si el dominio no tiene informes,
 se explica y se ofrece **Solicitar análisis**.
 
 Al abrir un resultado se presenta el informe, organizado en bloques: veredicto, incumplimientos legales
@@ -32,7 +32,7 @@ fuentes. El informe no tiene índice ni enlaces internos, y el detalle técnico 
 secretos. Cómo leer cada vista y cada bloque está en
 [public-audit-v2-report-view.md](public-audit-v2-report-view.md).
 
-La evaluación ética no es una certificación. Los informes incompletos conservan su estado y los motivos de
+La evaluación global no es una certificación. Los informes incompletos conservan su estado y los motivos de
 cobertura; una puntuación no evaluable no se convierte en una cifra.
 
 ## API y despliegue

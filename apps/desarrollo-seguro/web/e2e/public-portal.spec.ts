@@ -203,7 +203,7 @@ test("walks from the V2 history list to a report and back", async ({ page }) => 
   await page.goto("/app/v2/?audit-host=example.org");
   const list = page.getByRole("list", { name: "Informes de example.org" });
   await expect(list.getByRole("listitem")).toHaveCount(2);
-  await expect(list).toContainText("Evaluación ética: 61 de 100");
+  await expect(list).toContainText("Evaluación global: 61 de 100");
   await expect(list).toContainText("Sin nota · no se pudo comprobar lo suficiente");
 
   await list.getByRole("link", { name: "Informe del 19 dic 2026, 10:44" }).click();
@@ -784,7 +784,7 @@ test("shows the V2 report with one header, one footer, one h1 and no section anc
   });
   await page.goto(`/app/v2/?audit-report=${reportId}&audit-host=example.org`);
   await expect(page.getByRole("heading", { level: 1, name: "example.org" })).toBeVisible();
-  await expect(page.getByRole("heading", { level: 2, name: /^Evaluación ética: \d+ de 100$/u })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: /^Evaluación global: \d+ de 100$/u })).toBeVisible();
   await expect(page.getByRole("banner")).toHaveCount(1);
   await expect(page.getByRole("contentinfo")).toHaveCount(1);
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);

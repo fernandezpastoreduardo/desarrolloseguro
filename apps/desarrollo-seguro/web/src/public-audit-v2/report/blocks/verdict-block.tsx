@@ -18,7 +18,8 @@ export function VerdictBlock({ model }: { model: VerdictModel }) {
           : <ScoreRing score={null} reason={score.reason} />}
         <div className="ds-verdict__text">
           <p className="ds-verdict__eyebrow">{VERDICT_COPY.verdictEyebrow}</p>
-          <h2>{score.kind === "scored" ? `Evaluación ética: ${score.value} de 100` : VERDICT_COPY.noScoreTitle}</h2>
+          <h2>{score.kind === "scored" ? `${VERDICT_COPY.scoreName}: ${score.value} de 100` : VERDICT_COPY.noScoreTitle}</h2>
+          {score.kind === "scored" && <p className="ds-verdict__score-footnote">{VERDICT_COPY.scoreFootnote}</p>}
           {score.kind === "unavailable" && (score.stage || score.cause) && (
             <div className="ds-verdict__no-score" role="status">
               {score.stage && <p>Etapa: {score.stage}.</p>}

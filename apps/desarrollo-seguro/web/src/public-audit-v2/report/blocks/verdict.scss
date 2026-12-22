@@ -73,6 +73,12 @@
     }
   }
 
+  &__score-footnote {
+    margin: tk.$space-3xs 0 tk.$space-xs;
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note;
+  }
+
   &__strong {
     color: var(--ds-text);
     font-weight: 600;

@@ -14,8 +14,8 @@ describe("Cabecera y veredicto del informe", () => {
     const h1 = screen.getByRole("heading", { level: 1, name: "example.org" });
     expect(h1).toHaveAttribute("tabindex", "-1");
     expect(screen.getByText("Informe de análisis")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Evaluación ética: 92 de 100" })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Evaluación ética: 92 de 100" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Evaluación global: 92 de 100" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Evaluación global: 92 de 100" })).toBeInTheDocument();
     expect(screen.getByText("Veredicto")).toBeInTheDocument();
     expect(screen.getByText(/No es una certificación ni un sello/u)).toBeInTheDocument();
     const counts = screen.getByRole("list", { name: "Recuento por nivel" });
@@ -23,10 +23,32 @@ describe("Cabecera y veredicto del informe", () => {
     expect(within(counts).getByText("Incumplimiento legal acreditado").closest("[role=listitem]")).toHaveTextContent("0");
   });
 
+  it("con nota: el pie aprobado del dictamen #15 va literal bajo la nota; sin nota no se pinta", () => {
+    const footnote = "Resultado basado en las comprobaciones y criterios definidos en la metodología de DesarrolloSeguro.";
+    const { container, unmount } = render(<PublicAuditReportView report={publicAuditReportFixture()} />);
+    expect(container.querySelectorAll(".ds-verdict__score-footnote")).toHaveLength(1);
+    expect(container.querySelector(".ds-verdict__score-footnote")?.textContent).toBe(footnote);
+    unmount();
+    const withoutScore = render(<PublicAuditReportView report={publicAuditReportFixture("incomplete")} />);
+    expect(withoutScore.container.querySelector(".ds-verdict__score-footnote")).toBeNull();
+    expect(withoutScore.container.textContent ?? "").not.toContain(footnote);
+  });
+
+  it.each(["complete", "incomplete", "grave-cap", "critical-cap", "unknown-destination", "browser-state", "legitimate-interest"] as const)(
+    "fixture «%s»: la nota global se llama «Evaluación global» y no queda «Evaluación ética»",
+    (mode) => {
+      const { container } = render(<PublicAuditReportView report={publicAuditReportV2Fixture(mode)} />);
+      expect(container.textContent ?? "").not.toMatch(/evaluaci[oó]n [eé]tica/iu);
+      for (const label of container.querySelectorAll("[aria-label]")) {
+        expect(label.getAttribute("aria-label") ?? "").not.toMatch(/evaluaci[oó]n [eé]tica/iu);
+      }
+    },
+  );
+
   it("sin nota: no pinta cifra y muestra el motivo en texto visible", () => {
     render(<PublicAuditReportView report={publicAuditReportFixture("incomplete")} />);
     expect(screen.getByRole("heading", { level: 2, name: "Nota no disponible con la evidencia actual" })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Evaluación ética: sin nota" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Evaluación global: sin nota" })).toBeInTheDocument();
     expect(screen.getAllByText(/Faltan observaciones esenciales|Fallaron observaciones esenciales/u).length).toBeGreaterThan(0);
     expect(screen.queryByText(/\d+ de 100/u)).not.toBeInTheDocument();
     expect(screen.queryByText(/Hay un incumplimiento legal acreditado/u)).not.toBeInTheDocument();
