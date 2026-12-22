@@ -1059,6 +1059,40 @@ describe("observePublicAuditV2BeforeChoice afterObserve step", () => {
     expect(result).not.toHaveProperty("afterReject");
   });
 
+  it("reports the capture as completed and the consent as started, in that order, before the step runs (E-2)", async () => {
+    const events: string[] = [];
+    const afterObserve = vi.fn(async () => {
+      events.push("afterObserve");
+      return NON_APPLIED;
+    });
+    const harness = createHarness({ cookies: [thirdPartyCookieWith({})] });
+    await observe(harness, {
+      afterObserve,
+      onPhase: (event) => events.push(`${event.stage}:${event.code}`),
+    });
+    expect(events).toEqual(["capture:completed", "consent:started", "afterObserve"]);
+  });
+
+  it("reports only the capture when no step is requested, and nothing when no callback is given (E-2)", async () => {
+    const onPhase = vi.fn();
+    const harness = createHarness({ cookies: [thirdPartyCookieWith({})] });
+    await observe(harness, { onPhase });
+    expect(onPhase.mock.calls).toEqual([[{ stage: "capture", code: "completed" }]]);
+
+    const silent = createHarness({ cookies: [thirdPartyCookieWith({})] });
+    const result = await observe(silent, { afterObserve: async () => NON_APPLIED });
+    expect(result.status).toBe("observed");
+    expect(result.afterReject).toEqual(NON_APPLIED);
+  });
+
+  it("does not report the capture when the observation fails before the reading is complete (E-2)", async () => {
+    const onPhase = vi.fn();
+    const harness = createHarness({ cookies: [thirdPartyCookieWith({})] });
+    const result = await observe(harness, { onPhase, timeoutMs: 1, signal: AbortSignal.abort() });
+    expect(result.status).toBe("failed");
+    expect(onPhase).not.toHaveBeenCalled();
+  });
+
   it("attaches the step result as afterReject and runs it before the session is closed", async () => {
     const afterObserve = vi.fn(async () => NON_APPLIED);
     const harness = createHarness({ cookies: [thirdPartyCookieWith({})] });

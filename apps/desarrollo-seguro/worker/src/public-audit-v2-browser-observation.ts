@@ -37,6 +37,7 @@ import type { PublicAuditLunaVisionLoadV1 } from "@desarrolloseguro/core";
 import { captureLunaVisionLoadV1, type LunaVisionLoadCaptureResultV1 } from "./public-audit-luna-vision-capture-v1.js";
 import type { LunaVisionCapturePortV1 } from "./public-audit-luna-vision-capture-port-v1.js";
 import { playwrightLunaVisionCapturePort } from "./public-audit-luna-vision-capture-playwright-v1.js";
+import type { PublicAuditV2BrowserPhaseEvent } from "./public-audit-v2-browser-progress-line.js";
 
 export { hasIdentifierParam } from "./public-audit-v2-browser-urls.js";
 
@@ -121,6 +122,11 @@ export type ObservePublicAuditV2BeforeChoiceOptions = {
    * Ausente o `false` = no se captura y la observación no trae `consentStageCapture`. Un fallo de lectura falla la observación.
    */
   consentStage?: boolean;
+  /**
+   * Progreso en curso (E-2): se llama con `capture/completed` cuando la lectura previa a elegir está completa y con
+   * `consent/started` justo antes del paso posterior al rechazo. Ausente = no se emite nada. Nunca lleva datos observados.
+   */
+  onPhase?: (event: PublicAuditV2BrowserPhaseEvent) => void;
   now?: () => Date;
 };
 
@@ -340,9 +346,12 @@ export async function observePublicAuditV2BeforeChoice(
     if (tracker.readFailed) throw new BrowserObservationError("observation_read_failed");
     throwIfAborted(stop.signal);
     options.onDiagnostic?.({ stage: "observe", pageLoad, pendingRequestCount, causeCode: null });
+    // La lectura previa a elegir ya está completa: no quedan comprobaciones que puedan fallar antes del paso de consentimiento.
+    options.onPhase?.({ stage: "capture", code: "completed" });
     // Se captura antes del paso posterior: el callback sigue acumulando peticiones en el mismo tracker.
     const thirdPartyRequests = tracker.entries();
     // Paso posterior opcional (p. ej. rechazo del consentimiento). Sin callback, la salida no cambia.
+    if (options.afterObserve) options.onPhase?.({ stage: "consent", code: "started" });
     const afterReject = options.afterObserve
       ? await options.afterObserve({
           page,

@@ -36,6 +36,7 @@ import {
   type PublicAuditV2BrowserRunInput,
   type PublicAuditV2BrowserRunResult,
 } from "./public-audit-v2-browser-run-contract.js";
+import { parsePublicAuditV2BrowserProgressLine, type PublicAuditV2BrowserPhaseEvent } from "./public-audit-v2-browser-progress-line.js";
 import {
   initializeBrokerVolume,
   isSafeBrokerStartupFailure,
@@ -570,6 +571,7 @@ export async function runPublicAuditV2BrowserObservation(
   options: PublicAuditV2BrowserObservationOptions,
   input: PublicAuditV2BrowserRunInput,
   signal: AbortSignal,
+  onPhase?: (event: PublicAuditV2BrowserPhaseEvent) => void,
 ): Promise<PublicAuditV2BrowserRunResult> {
   if (signal.aborted) throw new Error("request_aborted");
   const { dockerBinary, dockerSocketPath, brokerNetwork, privacyBrowserImage, privacyEgressImage } = options;
@@ -596,7 +598,9 @@ export async function runPublicAuditV2BrowserObservation(
     const browserArguments = publicAuditV2BrowserArguments(browserName, networkName, privacyBrowserImage, PUBLIC_AUDIT_V2_PRIVACY_EGRESS_PROXY_URL);
     let text: string;
     try {
-      text = await runDocker(dockerBinary, browserArguments, serializedInput, signal, PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES, true, PRIVACY_BROWSER_COMMAND_TIMEOUT_MS, dockerSocketPath);
+      // Las líneas de progreso V2 se reenvían en curso; una línea inválida corta la ejecución como fallo del navegador.
+      const forwardPhase = onPhase === undefined ? undefined : (line: string) => onPhase(parsePublicAuditV2BrowserProgressLine(line, input.requestId));
+      text = await runDocker(dockerBinary, browserArguments, serializedInput, signal, PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES, true, PRIVACY_BROWSER_COMMAND_TIMEOUT_MS, dockerSocketPath, undefined, undefined, undefined, forwardPhase);
     } catch (error) {
       throw mapBrowserRunError(error, signal);
     }
@@ -654,6 +658,7 @@ async function runDocker(
   acceptNonZeroStderr?: RegExp,
   onProgress?: (event: PublicAuditProgressEvent) => void,
   onRuntimeDiagnostic?: (event: PerformanceRuntimeDiagnostic) => void,
+  onPublicAuditV2Progress?: (line: string) => void,
 ): Promise<string> {
   return runDockerProcess({
     dockerBinary,
@@ -666,6 +671,7 @@ async function runDocker(
     timeoutMs,
     acceptNonZeroStderr,
     onProgress,
+    onPublicAuditV2Progress,
     onRuntimeDiagnostic,
     classifyFailure: classifyDockerCommandFailure,
     onCommandFailure: writeLabDockerFailureDiagnostic,

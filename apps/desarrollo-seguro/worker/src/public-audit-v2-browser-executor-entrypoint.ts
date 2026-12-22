@@ -29,6 +29,10 @@ import {
   type PublicAuditV2BrowserRunFailureCode,
   type PublicAuditV2BrowserRunInput,
 } from "./public-audit-v2-browser-run-contract.js";
+import {
+  serializePublicAuditV2BrowserProgressLine,
+  type PublicAuditV2BrowserPhaseEvent,
+} from "./public-audit-v2-browser-progress-line.js";
 import type { PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core";
 
 /** Códigos de salida del entrypoint. Todo fallo también emite su línea de fallo en stdout. */
@@ -44,6 +48,11 @@ export type PublicAuditV2BrowserExecutorDependencies = {
   readInput(): Promise<string>;
   /** Escribe una línea completa (salida o fallo) en el canal de respuesta. */
   writeLine(line: string): void;
+  /**
+   * Escribe una línea de progreso (E-2) antes de la respuesta final, en el mismo canal. Ausente = no se emite progreso.
+   * Solo con él la observación informa de sus fases mientras ocurre.
+   */
+  writeProgressLine?(line: string): void;
   /** Proxy fijado por el coordinador en `DS_PRIVACY_PROXY_URL`. Nunca lo envía el worker. */
   proxyUrl: string | undefined;
   observe(options: ObservePublicAuditV2BeforeChoiceOptions): Promise<PublicAuditV2BrowserObservation>;
@@ -122,6 +131,9 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
       timeoutMs: input.budget.timeoutMs,
       signal: new AbortController().signal,
       onDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
+      ...(deps.writeProgressLine === undefined ? {} : {
+        onPhase: (event: PublicAuditV2BrowserPhaseEvent) => deps.writeProgressLine?.(serializePublicAuditV2BrowserProgressLine(input.requestId, event)),
+      }),
       afterObserve,
       ...(cookieless === undefined ? {} : { cookieless }),
       legitimateInterestOptions: input.legitimateInterestOptions === true,
@@ -229,6 +241,9 @@ async function main(): Promise<number> {
   return runPublicAuditV2BrowserExecutor({
     readInput: () => readFirstLine(process.stdin),
     writeLine: (line) => {
+      process.stdout.write(line);
+    },
+    writeProgressLine: (line) => {
       process.stdout.write(line);
     },
     proxyUrl: process.env.DS_PRIVACY_PROXY_URL,
