@@ -53,4 +53,6 @@ export type ConsentStageDiagnostic = {
 export type ConsentStagePublication = {
   readonly consentStage: PublicAuditPublishedConsentStageV2;
   readonly diagnostic: ConsentStageDiagnostic | null;
+  /** Señal interna para la etapa de ausencia de la nota V3. No se publica (spec T5c, «Señal interna»). */
+  readonly nonExemptCookiesBeforeChoice: boolean | null;
 };

@@ -11,6 +11,7 @@
  * No abre navegadores ni lee páginas, y no se conecta al procesador (eso es T3).
  */
 import { adaptConsentStageObservation } from "./public-audit-v2-consent-stage-input-adapter.js";
+import { nonExemptCookiesBeforeChoiceOf } from "./public-audit-v2-consent-stage-absence-signal.js";
 import { isAmbiguousCorroborated } from "./public-audit-v2-consent-stage-corroboration.js";
 import { diagnoseConsentStageError } from "./public-audit-v2-consent-stage-failure-diagnostic.js";
 import type { ConsentStageObservation } from "./public-audit-v2-consent-stage-observation-types.js";
@@ -39,10 +40,12 @@ export function publishConsentStage(input: ConsentStagePublicationInput): Consen
   const stageInput = runStage("adapter", () => adaptConsentStageObservation(observation.value));
   if (!stageInput.ok) return failed(stageInput.diagnostic);
 
+  // La señal de ausencia se calcula antes de decidir: no depende de las salidas tempranas de la etapa.
+  const nonExemptCookiesBeforeChoice = nonExemptCookiesBeforeChoiceOf(stageInput.value);
   const decision = runStage("stage", () => decideConsentStage(stageInput.value));
-  if (!decision.ok) return failed(decision.diagnostic);
+  if (!decision.ok) return failed(decision.diagnostic, nonExemptCookiesBeforeChoice);
 
-  return publicationOf(decision.value);
+  return publicationOf(decision.value, nonExemptCookiesBeforeChoice);
 }
 
 
@@ -66,19 +69,24 @@ function withLoadCorroboration(load: ConsentStagePublicationLoad): ConsentStageO
 }
 
 /** Un fallo de una etapa se publica como `observation_failed`; el código queda solo en el diagnóstico. */
-function failed(diagnostic: ConsentStageDiagnostic): ConsentStagePublication {
+function failed(
+  diagnostic: ConsentStageDiagnostic,
+  nonExemptCookiesBeforeChoice: boolean | null = null,
+): ConsentStagePublication {
   return Object.freeze({
     consentStage: Object.freeze({ status: "indeterminate", motive: "observation_failed" }),
     diagnostic,
+    nonExemptCookiesBeforeChoice,
   });
 }
 
 /** Decisión de la etapa: el diagnóstico solo existe si la decisión lleva un código de fallo o de truncado. */
-function publicationOf(decision: ConsentStageDecision): ConsentStagePublication {
+function publicationOf(decision: ConsentStageDecision, nonExemptCookiesBeforeChoice: boolean | null): ConsentStagePublication {
   const diagnostic: ConsentStageDiagnostic | null =
     decision.detail === null ? null : Object.freeze({ stage: "stage", code: decision.detail });
   return Object.freeze({
     consentStage: Object.freeze({ status: decision.status, motive: decision.motive }),
     diagnostic,
+    nonExemptCookiesBeforeChoice,
   });
 }

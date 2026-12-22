@@ -53,7 +53,7 @@ describe("recorrido glue → adaptador → detector → decisión (T2b-4)", () =
     expect(evidence.stageInput.loads.map((load) => load.pageLoad)).toEqual(["complete", "complete"]);
     expect(evidence.detector).toEqual([[], []]);
     expect(evidence.decision).toEqual({ status: "not_applicable", motive: "no_unexempt_cookies_two_loads", detail: null });
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       consentStage: { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" },
       diagnostic: null,
     });
@@ -106,7 +106,7 @@ describe("recorrido glue → adaptador → detector → decisión (T2b-4)", () =
 
     expect(evidence.stageInput.loads[0].observationFailure).toBe("navigation_timeout");
     expect(evidence.decision).toEqual({ status: "indeterminate", motive: "observation_failed", detail: "navigation_timeout" });
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       consentStage: { status: "indeterminate", motive: "observation_failed" },
       diagnostic: { stage: "stage", code: "navigation_timeout" },
     });
@@ -139,7 +139,7 @@ describe("recorrido glue → adaptador → detector → decisión (T2b-4)", () =
     const observation = observationWith(POLICY_READ_UNDECLARED_ONLY);
     const input = { ...publicationInputOf(observation), cookiePolicy: { state: "desconocido" } };
     const result = publishConsentStage(input as unknown as Parameters<typeof publishConsentStage>[0]);
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       consentStage: { status: "indeterminate", motive: "observation_failed" },
       diagnostic: { stage: "input", code: "consent_stage_input_invalid" },
     });

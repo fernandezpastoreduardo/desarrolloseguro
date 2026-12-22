@@ -40,6 +40,8 @@ export type PublicAuditBaselineAggregateInputV2 = {
   consentStage?: PublicAuditPublishedConsentStageV2;
   /** Nota V3 (T5b). Ausente o apagada, el informe no cambia. */
   scoreV3?: PublicAuditScoreV3PublicationOption;
+  /** Señal interna de la etapa de ausencia (spec T5c). Solo alimenta la nota V3; no entra en el informe. */
+  nonExemptCookiesBeforeChoice?: boolean | null;
 };
 
 const UNREACHED = "capture_observation_incomplete";
@@ -170,6 +172,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     limitations: [],
     summaryCode: summaryCodeFor(findings),
     ...(consent === undefined ? {} : { consentStage: consent }),
+    ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
   }, createPublicAuditCausalValidationV1());
   return { run, captureFacts: runComposition.captureFacts, report };
 }
