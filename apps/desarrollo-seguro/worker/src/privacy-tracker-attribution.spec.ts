@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   TECHNOLOGY_TABLE_GENERAL_NOTE,
   buildProviderAttributionText,
+  type ProviderAttributionEvidence,
 } from "./privacy-tracker-attribution.js";
 
 const PINTEREST_ADVERTISING = { referenceProvider: "Pinterest", referencePurpose: "advertising" } as const;
@@ -52,6 +53,26 @@ describe("buildProviderAttributionText (dictamen n.º 13, 5.c)", () => {
     const first = buildProviderAttributionText(source, "catalog_match");
     expect(buildProviderAttributionText(source, "catalog_match")).toBe(first);
     expect(source).toEqual({ referenceProvider: "Pinterest", referencePurpose: "advertising" });
+  });
+});
+
+describe("proveedor de referencia vacío: sin texto de atribución", () => {
+  const EVIDENCES: ProviderAttributionEvidence[] = [
+    "catalog_match",
+    "official_documentation",
+    "technical_identification",
+    "observed_communication",
+    "observed_transmission",
+  ];
+  const EMPTY_PROVIDERS = ["", "   ", "\t\n"];
+
+  it.each(
+    EMPTY_PROVIDERS.flatMap((referenceProvider) =>
+      EVIDENCES.map((evidence) => [referenceProvider, evidence] as const),
+    ),
+  )("proveedor %j con evidencia %s devuelve null", (referenceProvider, evidence) => {
+    const source = { referenceProvider, referencePurpose: "advertising" } as const;
+    expect(buildProviderAttributionText(source, evidence)).toBeNull();
   });
 });
 
