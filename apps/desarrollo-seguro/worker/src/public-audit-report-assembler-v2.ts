@@ -70,7 +70,7 @@ export function assemblePublicAuditReportV2(
         evidenceRefs: input.evidence.map(({ evidenceRef }) => evidenceRef),
       });
     if (facts.runId !== run.runId || facts.requestedHostname !== run.hostname || facts.requestId !== run.deterministicMeasurements.requestId) invalid();
-    const rubric = deriveRubric(input);
+    const rubric = deriveRubricV2(input);
     const candidate = {
       policyVersion: "public-audit-published-report-v2",
       reportId: input.reportId,
@@ -142,7 +142,8 @@ export function assemblePublicAuditReportV2(
   }
 }
 
-function deriveRubric(input: PublicAuditReportAssemblerV2Input) {
+/** Rúbrica V2 del informe. Pura: el compositor la reutiliza para repartir penalizaciones por dimensión (T5c). */
+export function deriveRubricV2(input: Pick<PublicAuditReportAssemblerV2Input, "run" | "findings" | "factGroups" | "evidence" | "sources">) {
   return calculatePublicAuditRubricV2({
     essentialObservationStatus: input.run.coverage.essentialObservationStatus,
     findings: input.findings,

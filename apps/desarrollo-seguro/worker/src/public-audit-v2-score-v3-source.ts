@@ -1,0 +1,76 @@
+/**
+ * Constructor de la entrada de la nota V3 a partir del informe (T5c de
+ * agentic-guidelines/desarrollo-seguro/public-audit-v2-mvp-integration.md y de public-audit-v2-scoring-dimensions.md).
+ *
+ * Reúne las dimensiones ya calculadas (privacidad y cumplimiento legal desde los grupos de la rúbrica; rendimiento desde
+ * las filas `scan-performance-v1`). Lo que está fuera del MVP se declara explícitamente y nunca se supone resuelto:
+ * - etapa de consentimiento: `indeterminate` (pendiente de su entrega en el MVP), así que la nota es provisional y sin sello;
+ * - regla de ausencia: hecho `null` (no determinado), que da etapa `indeterminate`;
+ * - topes: solo el de instalación previa de cookies con mecanismo visible o resultado indeterminado (50, dictamen #10 §3)
+ *   sobre grupos `tracker_storage_before_choice_v1` acreditados con gravedad grave o crítica. Es el único disparador
+ *   verificable en el MVP: el de 39 (ausencia de aviso) queda fuera. El hallazgo que lo activa se publica por referencia.
+ */
+import type { DimensionState } from "@desarrolloseguro/core/public-audit-rubric-v3-score";
+import {
+  calculatePublicAuditDimensionScoresV3,
+  type PublicAuditDimensionFactGroupV3,
+  type PublicAuditDimensionRubricGroupV3,
+} from "@desarrolloseguro/core/public-audit-dimension-scores-v3";
+import { performanceDimensionV3 } from "@desarrolloseguro/core/public-audit-performance-dimension-v3";
+import type { PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core/public-audit-performance-measurement-v1";
+import type { ActiveFinding } from "@desarrolloseguro/core/public-audit-rubric-v3-score";
+import type { PublicAuditScoreV3PublicationSource } from "./public-audit-v2-score-v3-publication.js";
+
+/** Resultado de grupo de la rúbrica con la gravedad y los hallazgos que necesita el tope. */
+export type PublicAuditScoreV3RubricGroupInput = PublicAuditDimensionRubricGroupV3 & {
+  readonly severity: "none" | "low" | "moderate" | "grave" | "critical";
+  readonly findingIds: readonly string[];
+};
+
+/** Regla cuyo hallazgo acreditado y grave o crítico activa el tope de 50 en el MVP. */
+export const CAP_TRIGGER_CAUSAL_RULE_V3 = "tracker_storage_before_choice_v1";
+/** Motivo de tope del dictamen #10 §3 para instalación con mecanismo visible o indeterminado. */
+export const CAP_TRIGGER_REASON_V3 = "non_exempt_installation_visible_or_indeterminate" as const;
+
+export type PublicAuditV2ScoreV3SourceInput = {
+  readonly factGroups: readonly PublicAuditDimensionFactGroupV3[];
+  readonly rubricGroups: readonly PublicAuditScoreV3RubricGroupInput[];
+  /** Filas de rendimiento del informe. Ausentes: la dimensión de rendimiento no se evalúa. */
+  readonly performanceMeasurements?: readonly PublicAuditPerformanceMeasurementV1[];
+};
+
+export function buildPublicAuditScoreV3PublicationSource(
+  input: PublicAuditV2ScoreV3SourceInput,
+): PublicAuditScoreV3PublicationSource {
+  const privacyAndLegal = calculatePublicAuditDimensionScoresV3({
+    factGroups: input.factGroups,
+    rubricGroups: input.rubricGroups,
+  });
+  const performance: DimensionState = input.performanceMeasurements === undefined
+    ? { status: "not_evaluated" }
+    : performanceDimensionV3(input.performanceMeasurements);
+  return {
+    dimensions: { privacy: privacyAndLegal.privacy, legal: privacyAndLegal.legal, performance },
+    consentStage: "indeterminate",
+    nonExemptCookiesBeforeChoice: null,
+    activeFindings: capFindings(input.factGroups, input.rubricGroups),
+  };
+}
+
+/** Hallazgos con tope: instalación previa acreditada de gravedad grave o crítica. Sin ellos no hay tope. */
+function capFindings(
+  factGroups: PublicAuditV2ScoreV3SourceInput["factGroups"],
+  rubricGroups: readonly PublicAuditScoreV3RubricGroupInput[],
+): ActiveFinding[] {
+  const rubricByRef = new Map(rubricGroups.map((group) => [group.factGroupRef, group]));
+  const findings: ActiveFinding[] = [];
+  for (const group of factGroups) {
+    if (group.causalRuleRef !== CAP_TRIGGER_CAUSAL_RULE_V3) continue;
+    const rubricGroup = rubricByRef.get(group.factGroupRef);
+    if (rubricGroup === undefined || (rubricGroup.severity !== "grave" && rubricGroup.severity !== "critical")) continue;
+    const findingRef = [...rubricGroup.findingIds].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0))[0];
+    if (findingRef === undefined) throw new Error("public_audit_score_v3_cap_finding_missing");
+    findings.push({ findingRef, capReason: CAP_TRIGGER_REASON_V3 });
+  }
+  return findings;
+}
