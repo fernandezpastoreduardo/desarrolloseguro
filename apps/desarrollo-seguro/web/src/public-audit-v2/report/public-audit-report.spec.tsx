@@ -1,5 +1,6 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { SCORE_V3_COPY } from "../copy/score-v3-copy.js";
 import { PublicAuditReportView } from "./public-audit-report.js";
 import { getScoreReasonLabel } from "./public-audit-report-score-reason.js";
 import { PublicAuditReportFindingsSection } from "./public-audit-report-findings-section.js";
@@ -84,6 +85,28 @@ describe("PublicAuditReportView", () => {
     expect(screen.getByText(/Que el nombre de la web se localiza \(DNS\)/u)).toBeInTheDocument();
     expect(screen.getByText(/Host observado: example\.org; estado DNS: resuelto/u)).toBeInTheDocument();
     expect(screen.getByText(/Severidad del informe \(criterio interno\) grave: máximo 50\/100/u)).toBeInTheDocument();
+  });
+
+  it("E6: shows a report saved before the new flags as before, without the consent-stage block or V3 provisional note, and with no console output", () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const consoleWarn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const legacy = publicAuditReportV2Fixture("complete");
+      expect(legacy).not.toHaveProperty("consentStage");
+      expect(legacy).not.toHaveProperty("scoreV3");
+      const { container } = render(<PublicAuditReportView report={legacy} />);
+
+      expect(container.querySelector(".ds-audit-report__invalid")).toBeNull();
+      expect(container.querySelector(".ds-consent-stage")).toBeNull();
+      expect(container.querySelector(".ds-verdict")).not.toBeNull();
+      expect(screen.getByRole("heading", { level: 1, name: /example\.org/u })).toBeInTheDocument();
+      expect(screen.queryByText(SCORE_V3_COPY.provisionalShort)).toBeNull();
+      expect(consoleError).not.toHaveBeenCalled();
+      expect(consoleWarn).not.toHaveBeenCalled();
+    } finally {
+      consoleError.mockRestore();
+      consoleWarn.mockRestore();
+    }
   });
 
   it("shows a critical score cap of 39 without implying certification", () => {

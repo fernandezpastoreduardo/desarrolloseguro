@@ -18,13 +18,15 @@ import type {
   ConsentStageCookiePolicyObservation,
   ConsentStageLoadObservation,
 } from "./public-audit-v2-consent-stage-observation-types.js";
+import type { TrackerCookieRecognizer } from "./privacy-tracker-catalog.js";
 import type { ConsentStageLoadInput } from "./public-audit-v2-consent-stage-types.js";
 
 export function adaptConsentStageLoad(
   observation: ConsentStageLoadObservation,
   cookiePolicy: ConsentStageCookiePolicyObservation,
+  recognizer: TrackerCookieRecognizer,
 ): ConsentStageLoadInput {
-  const keys = readConsentStageKeys(observation.browser, cookiePolicy);
+  const keys = readConsentStageKeys(observation.browser, cookiePolicy, recognizer);
   const controls = readConsentStageControls(observation);
   return {
     cleanProfile: observation.cleanProfile,

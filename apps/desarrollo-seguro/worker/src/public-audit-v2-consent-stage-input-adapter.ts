@@ -9,13 +9,17 @@ import { PUBLIC_AUDIT_V2_CAPTURE_LOCATION } from "./public-audit-v2-notice-two-l
 import { adaptConsentStageLoad } from "./public-audit-v2-consent-stage-load-adapter.js";
 import type { ConsentStageObservation } from "./public-audit-v2-consent-stage-observation-types.js";
 import type { ConsentStageInput } from "./public-audit-v2-consent-stage-types.js";
+import type { TrackerCookieRecognizer } from "./privacy-tracker-catalog.js";
 
-export function adaptConsentStageObservation(observation: ConsentStageObservation): ConsentStageInput {
+export function adaptConsentStageObservation(
+  observation: ConsentStageObservation,
+  recognizer: TrackerCookieRecognizer,
+): ConsentStageInput {
   const [first, second] = observation.loads;
   const policy = observation.cookiePolicy;
   return {
     captureLocation: PUBLIC_AUDIT_V2_CAPTURE_LOCATION,
     cookiePolicy: policy.state,
-    loads: [adaptConsentStageLoad(first, policy), adaptConsentStageLoad(second, policy)],
+    loads: [adaptConsentStageLoad(first, policy, recognizer), adaptConsentStageLoad(second, policy, recognizer)],
   };
 }
