@@ -2,7 +2,7 @@
 
 ## Requisitos
 
-- Node.js 26.13.1 (`.nvmrc`) y pnpm 12.5.1.
+- Node.js 26.13.1 (`.nvmrc`) y pnpm 12.10.0.
 - Docker Engine/Desktop con Docker Compose.
 - Para verificaciones PostgreSQL: instancia local y dedicada de PostgreSQL 19 con pgvector 0.8.7.
 
