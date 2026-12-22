@@ -474,7 +474,7 @@ Aplazados por decisión del desarrollador en la spec [`public-audit-v2-mvp-integ
 
 ## Etapa de consentimiento: fuentes oficiales de contenedores de CMP
 
-Aplazado por decisión del desarrollador (2026-12-22). El catálogo `worker/src/public-audit-v2-cmp-signature-catalog.ts` no tiene contenedores de CMP con fuente oficial verificada (solo identificadores de controles). El criterio «información sobre cookies» (diálogo o región con vocabulario de cookies) cubre el MVP. Verificar las fuentes oficiales de los contenedores de Cookiebot y OneTrust (y de otros CMP del catálogo, p. ej. Iubenda) y añadirlos al catálogo con su `source`, subiendo `CMP_SIGNATURE_CATALOG_VERSION`. Su especificación vive en [`public-audit-v2-mvp-integration.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-mvp-integration.md), sección 9, Q13.
+Aplazado por decisión del desarrollador (2026-12-22). Pendiente solo Cookiebot: el contenedor `CybotCookiebotDialog` no tiene una cita literal verificada, porque las páginas de soporte de Cookiebot responden 403 a la lectura directa. Hay que leer esa documentación por otra vía o encontrar otra fuente oficial legible y añadir el contenedor al catálogo con su `source`, `quote` y `verifiedOn`, subiendo `CMP_SIGNATURE_CATALOG_VERSION`. OneTrust (`onetrust-banner-sdk`, `onetrust-consent-sdk`) e iubenda (`iubenda-cs-banner`) ya están en el catálogo. Especificación: [`public-audit-v2-cmp-containers.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-cmp-containers.md).
 
 ## Registro pasivo de la política con declaraciones técnicas o necesarias
 
