@@ -26,6 +26,11 @@ describe("buildProgressAnnouncement", () => {
       .toBe("example.com: En cola.");
   });
 
+  it("adds nothing for a running job between phases and stays identical across polls", () => {
+    const between = presentProgress(job({ progress: { stage: "deterministic_checks", code: "completed" } }), NOW);
+    expect(buildProgressAnnouncement(between, "active")).toBe("example.com: Analizando.");
+  });
+
   it("mentions a stopped follow-up", () => {
     expect(buildProgressAnnouncement(presentProgress(job({}), NOW), "stopped")).toContain("Se detuvo el seguimiento automático.");
   });

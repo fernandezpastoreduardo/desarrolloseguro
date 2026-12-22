@@ -6,6 +6,7 @@ import { ProgressLinkError } from "./progress-link-error.js";
 import { presentProgress } from "./progress-presenter.js";
 import { ProgressSkeleton } from "./progress-skeleton.js";
 import { ProgressViewPanel } from "./progress-view.js";
+import { useHeldJob } from "./use-held-job.js";
 
 const CLOCK_TICK_MS = 10_000;
 
@@ -34,7 +35,8 @@ function ProgressFollower({ target, api = publicAuditV2AdmissionApi, options, ti
   const opened = useRef(false);
   const { tracked, resume } = usePublicAuditV2Job(api, target, options);
   const now = useClock(tracked.tracking === "active");
-  const view = useMemo(() => (tracked.job === null ? null : presentProgress(tracked.job, now)), [tracked.job, now]);
+  const job = useHeldJob(tracked.job);
+  const view = useMemo(() => (job === null ? null : presentProgress(job, now)), [job, now]);
 
   useEffect(() => {
     const report = view?.openReport;

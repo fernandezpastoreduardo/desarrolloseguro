@@ -5,7 +5,7 @@ import {
   type PublicAuditV2Job,
 } from "../public-audit-v2-admission-api.js";
 import { PROGRESS_FAILURE_REASONS, PROGRESS_STEP_COPY } from "./progress-copy.js";
-import { findCurrentStep, presentProgress } from "./progress-presenter.js";
+import { findCurrentStep, findLastCompletedStep, presentProgress } from "./progress-presenter.js";
 
 const NOW = new Date("2026-12-19T10:05:00.000Z");
 const CODES = ["started", "completed", "partial", "unavailable", "failed"] as const;
@@ -114,5 +114,19 @@ describe("presentProgress", () => {
   it("no incluye porcentajes ni estimaciones en ningún texto", () => {
     const texts = JSON.stringify(presentProgress(job({ progress: { stage: "consent", code: "started" } }), NOW).steps);
     expect(texts).not.toMatch(/%|minuto|segundo|restante|estimad/iu);
+  });
+});
+
+describe("findLastCompletedStep", () => {
+  it("returns the completed phase of a running job with nothing in progress", () => {
+    const view = presentProgress(job({ progress: { stage: "deterministic_checks", code: "completed" } }), NOW);
+    expect(findCurrentStep(view.steps)).toBeNull();
+    expect(findLastCompletedStep(view)?.stage).toBe("deterministic_checks");
+  });
+
+  it("is null when a phase is in progress, when queued and when there is no progress", () => {
+    expect(findLastCompletedStep(presentProgress(job({ progress: { stage: "capture", code: "started" } }), NOW))).toBeNull();
+    expect(findLastCompletedStep(presentProgress(job({ state: "queued", startedAt: null }), NOW))).toBeNull();
+    expect(findLastCompletedStep(presentProgress(job({ progress: null }), NOW))).toBeNull();
   });
 });

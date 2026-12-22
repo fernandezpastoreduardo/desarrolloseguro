@@ -81,3 +81,10 @@ export const PROGRESS_FAILURE_REASONS: Readonly<Record<ErrorCode, string>> = {
   persistence_failed: "No se pudo guardar el informe.",
   lease_expired: "El análisis se interrumpió antes de terminar.",
 };
+
+// Panel «En marcha» (P-1): pendiente de aprobación del usuario (spec §12).
+export const PROGRESS_RUNNING_PANEL_COPY = {
+  eyebrow: "En marcha",
+  phaseDone: "Terminada esta fase. Seguimos con la siguiente; esta página se actualiza sola.",
+  starting: { title: "Empezando el análisis", text: "El análisis ya está en marcha; esta página se actualiza sola." },
+} as const;
