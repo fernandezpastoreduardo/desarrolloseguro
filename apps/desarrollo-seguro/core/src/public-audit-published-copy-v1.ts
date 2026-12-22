@@ -21,6 +21,20 @@ export const PUBLIC_AUDIT_LEGAL_FINDING_DISCLAIMER_V1 =
 export const PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1 =
   "Calificación legal: infracción leve, artículo 38.4.g de la LSSI. Multa máxima legal: 30.000 €, conforme al artículo 39.1.c. Organismo competente: Agencia Española de Protección de Datos, conforme al artículo 43.1. La severidad asignada por Desarrollo Seguro es un criterio interno del informe. La cuantía indicada corresponde al máximo legal previsto para este tipo de infracción, no a una sanción impuesta, y no se acumula automáticamente con otros hallazgos. La aplicación de este bloque requiere que resulte aplicable la legislación española. La mera accesibilidad de una web desde España no resulta suficiente para determinarlo.";
 
+/**
+ * Descripción jurídica literal del hallazgo de ausencia de aviso (dictamen #10, 2026-12-21, sección 4;
+ * `legal-dictamen-no-notice-cookies.md`). Un párrafo por elemento; la descripción publicada los une con una línea en
+ * blanco y la presentación los separa de nuevo. La prueba `public-audit-published-copy-v1.spec.ts` los compara con el
+ * dictamen. No se reescriben ni se parafrasean. El descargo específico es texto del web, no de este catálogo.
+ */
+export const NO_NOTICE_LEGAL_DESCRIPTION_V1: readonly string[] = Object.freeze([
+  "Durante la primera carga de la página analizada, en un navegador sin cookies ni preferencias de consentimiento previamente almacenadas, se ha acreditado la instalación de cookies no exentas de la obligación de obtener el consentimiento del usuario.",
+  "Asimismo, durante el periodo de observación no se ha identificado un mecanismo visible que permita al usuario manifestar su consentimiento antes de dicha instalación.",
+  "La instalación de estas cookies sin consentimiento previo resulta incompatible con las obligaciones establecidas en el artículo 22.2 de la Ley 34/2002, de servicios de la sociedad de la información y de comercio electrónico (LSSI).",
+  "Esta conducta puede constituir una infracción administrativa leve conforme al artículo 38.4.g de la citada ley, sancionable con una multa de hasta 30.000 euros, de acuerdo con su artículo 39.1.c.",
+  "La Agencia Española de Protección de Datos es el organismo competente para determinar la existencia de una infracción administrativa y, en su caso, imponer la sanción correspondiente, conforme al artículo 43.1 de la LSSI.",
+]);
+
 const SUMMARY_COPY: Record<(typeof PUBLIC_AUDIT_PUBLISHED_SUMMARY_CODES_V1)[number], Omit<PublicAuditPublishedCopyV1, "policyVersion">> = {
   audit_complete: {
     title: "Auditoría completada",
@@ -132,6 +146,10 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
   tracking_identifier_request_after_reject: {
     title: "Peticiones con parámetros potencialmente identificativos tras rechazar el consentimiento",
     description: "Después de ejecutar el rechazo del consentimiento se observaron peticiones a proveedores asociados a tecnologías de seguimiento que incluían parámetros habitualmente utilizados para transportar identificadores. La presencia de dichos parámetros no acredita por sí sola la transmisión de identificadores personales ni la existencia de una infracción legal.",
+  },
+  no_notice_unexempt_cookies_before_choice: {
+    title: "Instalación de cookies no exentas sin mecanismo visible de consentimiento",
+    description: NO_NOTICE_LEGAL_DESCRIPTION_V1.join("\n\n"),
   },
   tracking_before_consent: {
     title: "Seguimiento antes de una elección",
