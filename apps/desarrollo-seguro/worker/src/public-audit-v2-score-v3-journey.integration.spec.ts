@@ -71,6 +71,9 @@ describe("recorrido integrado de la nota V3 (T5b)", () => {
       coverage: 0,
       completeness: "partial",
       provisional: false,
+      resolvedChecks: 0,
+      totalChecks: 5,
+      appliedCapFindingRef: null,
     });
     expect(JSON.stringify(on.run)).toBe(JSON.stringify(off.run));
   });

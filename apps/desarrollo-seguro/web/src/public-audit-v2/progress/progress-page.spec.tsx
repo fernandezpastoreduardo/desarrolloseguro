@@ -56,6 +56,42 @@ describe("PublicAuditV2ProgressPage", () => {
     expect(screen.getByText("Empezó a las 10:00 · lleva", { exact: false })).toBeInTheDocument();
   });
 
+  it("follows the real engine sequence without going back, and never shows the queue while running", async () => {
+    const loadJob = vi.fn()
+      .mockResolvedValueOnce(running("navigation", "started"))
+      .mockResolvedValueOnce(running("deterministic_checks", "completed"))
+      .mockResolvedValueOnce(running("capture", "completed"))
+      .mockResolvedValue(running("assembly", "completed"));
+    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={{ intervalMs: 1000, maxPolls: 10 }} />);
+    await tick(0);
+    expect(screen.getByRole("heading", { level: 2, name: "Visitar la web" })).toBeInTheDocument();
+    await tick(1000);
+    expect(screen.queryByText("Esperando turno")).not.toBeInTheDocument();
+    expect(screen.getByText("En marcha")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Hacer mediciones" })).toBeInTheDocument();
+    expect(within(stepNamed(/Hacer mediciones/u)).getByText("Superado")).toBeInTheDocument();
+    // El motor retrocede a «capture»: la pantalla conserva lo ya superado.
+    await tick(1000);
+    expect(screen.getByRole("heading", { level: 2, name: "Hacer mediciones" })).toBeInTheDocument();
+    expect(within(stepNamed(/Anotar qué ocurre/u)).getByText("Superado")).toBeInTheDocument();
+    expect(within(stepNamed(/Probar el aviso de cookies/u)).getByText("Superado")).toBeInTheDocument();
+    await tick(1000);
+    expect(screen.getByRole("heading", { level: 2, name: "Montar el informe" })).toBeInTheDocument();
+    expect(screen.getAllByText("Superado")).toHaveLength(7);
+  });
+
+  it("starts from what the server says after a reload", async () => {
+    const loadJob = vi.fn().mockResolvedValue(running("capture", "started"));
+    const first = render(<PublicAuditV2ProgressPage target={target} api={{ loadJob: vi.fn().mockResolvedValue(running("deterministic_checks", "completed")) }} options={OPTIONS} />);
+    await tick(0);
+    expect(within(stepNamed(/Hacer mediciones/u)).getByText("Superado")).toBeInTheDocument();
+    first.unmount();
+    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} />);
+    await tick(0);
+    expect(within(stepNamed(/Anotar qué ocurre/u)).getByText("En curso")).toBeInTheDocument();
+    expect(within(stepNamed(/Hacer mediciones/u)).getByText("Pendiente")).toBeInTheDocument();
+  });
+
   it("announces only when the step or the state changes, never on a plain poll", async () => {
     const loadJob = vi.fn()
       .mockResolvedValueOnce(running("consent", "started"))

@@ -340,3 +340,38 @@ Fuente: [`legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md`](legal
 Reglas: sin ceros, sin barras de progreso y sin puntuaciones ficticias. No se usa el bloque en publicidad como prestación disponible. Las dimensiones previstas no se incluyen en la cobertura ni en las fichas.
 
 Tarea derivada: `UI-23` (sección «Dictamen #15» de la spec de tareas).
+
+## 12. Dictamen #16 (dictamen n.º 16, 2026-12-22): presentación de la etapa de consentimiento y de la nota global
+
+Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-dictamen-16-etapa-consentimiento-evaluacion-global.md). Decidido por el abogado; sustituye a las decisiones previas señaladas en cada punto. Literales en el dictamen; esta sección fija dónde van en la interfaz.
+
+| Elemento | Antes | Ahora |
+|---|---|---|
+| Etiquetas de la etapa de consentimiento | Sin mapa de etiquetas | Mapa de la spec de consentimiento, sección 19.1: «No aplica», «Evaluada», «No concluyente» (única para indeterminado) |
+| Cobertura en el veredicto | Lista medido/no medido, sin cifras (sección 6, fila «Qué se pudo comprobar y qué no»; UI-14b) | Junto a la nota, «N de M comprobaciones resueltas.» (spec de dimensiones, 16.1). La lista medido/no medido se mantiene como detalle |
+| Completitud | No visible como etiqueta | No se muestra como etiqueta; se muestra «Provisional» con la cobertura (spec de dimensiones, 16.2 y 16.3) |
+| Texto de nota provisional | «Puntuación provisional calculada con las comprobaciones que se han podido evaluar…» | «Nota calculada con las comprobaciones que se pudieron evaluar.» y el texto ampliado del dictamen, apartado D6 |
+| Tope visible | Texto reutilizado del veredicto (`VERDICT_COPY.capsLegalSentence`) y «Severidad del informe (criterio interno)» | Literales de tope 39 y 50 y enlace «Consultar el hallazgo que determina este límite.» (spec de dimensiones, 16.4) |
+| Informes antiguos | «rúbrica anterior» | «Metodología anterior», con su texto (spec de dimensiones, 16.6) |
+| Nota no disponible | «Nota no disponible con la evidencia actual» | «Sin nota», con texto genérico de respaldo o la causa concreta (spec de dimensiones, 16.7) |
+
+- Textos de «No concluyente»: literales del dictamen, sección C (spec de consentimiento, 19.3). Ningún motivo indeterminado se muestra como hallazgo.
+- «Evaluación global: N de 100» y su pie no cambian.
+- Criterio de maquetación: la cobertura, el aviso de provisional y el tope van como fichas o textos breves junto a la nota (sección 7); el texto ampliado va en un plegable cerrado por defecto (D-UI-8).
+- Pruebas de literalidad y de vocabulario sobre todas las fixtures, con la lista de textos prohibidos de la norma 19.
+
+## 13. P-1. Panel con trabajo en marcha y avance monótono
+
+Alcance: pantalla de espera V2 (`public-audit-v2/progress/`). No cambia el orden de las etapas ni los textos de las fases (P-3), estilos ni animaciones (P-2), ni el motor.
+
+Problema verificado: el motor publica solo la última pareja `{stage, code}`. Con la etapa actual en `completed`, el presentador no encontraba paso en curso y el panel caía en «En cola / Esperando turno» aunque el trabajo estuviera `running`. Además, un avance con índice menor que el ya visto (hoy `deterministic_checks:completed` → `capture:<code>`) devolvía fases «Superado» a «Pendiente».
+
+Reglas:
+
+1. «En cola / Esperando turno» se muestra solo con `state === "queued"`.
+2. Con `state === "running"` y sin paso en curso porque la etapa actual está en `completed`, el panel muestra la última fase completada: eyebrow «En marcha», título = nombre de esa fase, texto «Terminada esta fase. Seguimos con la siguiente; esta página se actualiza sola.» y el pictograma de la fase. No afirma que otra fase esté en curso. Copy pendiente de aprobación del usuario.
+3. Con `running` y sin ningún avance publicado todavía, el panel usa el eyebrow «En marcha» y el título «Empezando el análisis» (copy pendiente de aprobación), nunca «En cola».
+4. Durante la vida de la página, para un mismo `jobId`, el índice de etapa que alimenta al presentador nunca baja: un avance con índice menor que el máximo visto se sustituye por el máximo visto antes de calcular estados. Un avance del mismo índice sí actualiza el código. La memoria vive en un módulo puro y un hook, no en el presentador, y no se guarda nada en el navegador: una recarga parte de lo que diga el servidor.
+5. La región `aria-live` no añade anuncios por el estado «En marcha» y no anuncia retrocesos ni se repite.
+
+Criterios de aceptación: pruebas del presentador y de la tarjeta con `running`+`completed` (nunca «En cola»), `queued` («En cola»), `running` sin avance; pruebas del módulo de memoria (sube, no baja, mismo índice actualiza código, cambio de `jobId` reinicia); secuencia real del motor `navigation:started` → `deterministic_checks:completed` → `capture:completed` → `assembly:completed` sin retrocesos en la página; recarga que parte del servidor; e2e con la secuencia; capturas a 390 y 1440, claro y oscuro.

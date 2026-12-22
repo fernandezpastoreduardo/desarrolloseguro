@@ -58,6 +58,7 @@ function processor(options: {
   runnerFails?: boolean;
   afterReject?: boolean;
   legitimateInterestOptions?: boolean;
+  consentStage?: boolean;
   observe?: (targetUrl: string, signal: AbortSignal) => Promise<PublicAuditV2BrowserObservation>;
 }) {
   const onProgress = vi.fn();
@@ -71,6 +72,7 @@ function processor(options: {
     observeBeforeChoice: observe,
     afterReject: options.afterReject,
     legitimateInterestOptions: options.legitimateInterestOptions,
+    consentStage: options.consentStage,
     catalog: CATALOG,
     onProgress,
     now: clock(),
@@ -103,9 +105,17 @@ describe("createPublicAuditV2BrowserProcessor", () => {
     expect(report.legalConsequences).toHaveLength(1);
     expect(report.sources.map(({ sourceRef }) => sourceRef)).toEqual(["es-lssi"]);
     expect(onProgress.mock.calls.map(([event]) => event)).toEqual([
+      { stage: "target_resolution", code: "started" },
+      { stage: "target_resolution", code: "completed" },
       { stage: "navigation", code: "started" },
+      { stage: "navigation", code: "completed" },
+      { stage: "deterministic_checks", code: "started" },
       { stage: "deterministic_checks", code: "completed" },
+      { stage: "capture", code: "started" },
       { stage: "capture", code: "completed" },
+      { stage: "consent", code: "unavailable" },
+      { stage: "luna_analysis", code: "unavailable" },
+      { stage: "assembly", code: "started" },
       { stage: "assembly", code: "completed" },
     ]);
   });
@@ -438,6 +448,28 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
 });
 
 describe("createPublicAuditV2BrowserProcessor afterReject diagnosis", () => {
+  it("progress of consent: completed when the rejected reading entered the report, partial when it was requested and not applied", async () => {
+    const applied = {
+      status: "applied" as const, observedAt: OBSERVED_AT, cookies: [analyticsCookie], webStorage: [],
+      thirdPartyRequests: [], pageLoad: "complete" as const, pendingRequestCount: 0,
+    };
+    const appliedRun = processor({ afterReject: true, observe: async () => observed({ afterReject: applied }) });
+    await appliedRun.instance.execute(CLAIM, signal());
+    expect(appliedRun.onProgress.mock.calls.map(([event]) => event).slice(-7)).toEqual([
+      { stage: "capture", code: "started" },
+      { stage: "capture", code: "completed" },
+      { stage: "consent", code: "started" },
+      { stage: "consent", code: "completed" },
+      { stage: "luna_analysis", code: "unavailable" },
+      { stage: "assembly", code: "started" },
+      { stage: "assembly", code: "completed" },
+    ]);
+
+    const notApplied = processor({ afterReject: true, observe: async () => observed({ afterReject: { status: "control_not_found" } }) });
+    await notApplied.instance.execute(CLAIM, signal());
+    expect(notApplied.onProgress).toHaveBeenCalledWith({ stage: "consent", code: "partial" });
+  });
+
   it.each([
     ["control_not_found", "after_reject_control_not_found"],
     ["control_ambiguous", "after_reject_control_ambiguous"],
@@ -488,5 +520,31 @@ describe("createPublicAuditV2BrowserProcessor afterReject diagnosis", () => {
     const result = await instance.execute(CLAIM, signal());
 
     expect(result).not.toHaveProperty("browserDiagnostic");
+  });
+});
+
+describe("createPublicAuditV2BrowserProcessor consent stage request (T2b, tarea 2)", () => {
+  const CAPTURE = {
+    snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document" as const, nodes: [] }] },
+    controlNodes: [{ role: "button" as const, text: "Aceptar", domId: null }],
+  };
+
+  it("with the flag off, the observation input is unchanged and the report has no consent capture", async () => {
+    const { instance, observe } = processor({ observe: async () => observed() });
+    await instance.execute(CLAIM, signal());
+    expect(observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), { afterReject: false });
+  });
+
+  it("with the flag on, asks the observation for the consent capture", async () => {
+    const { instance, observe } = processor({ consentStage: true, observe: async () => observed({ consentStageCapture: CAPTURE }) });
+    await instance.execute(CLAIM, signal());
+    expect(observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), { afterReject: false, consentStage: true });
+  });
+
+  it("with the flag on, the consent capture never reaches the published report (the stage is not published yet)", async () => {
+    const { instance } = processor({ consentStage: true, observe: async () => observed({ consentStageCapture: CAPTURE }) });
+    const report = (await instance.execute(CLAIM, signal()) as { report: unknown }).report;
+    expect(JSON.stringify(report)).not.toContain("consentStage");
+    expect(JSON.stringify(report)).not.toContain("Aceptar");
   });
 });

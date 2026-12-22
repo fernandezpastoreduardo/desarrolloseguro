@@ -346,3 +346,13 @@ La evidencia de una ausencia publicada que sea objeto de reclamación se conserv
 ### 11.4 Activación de Luna para `absent`
 
 Sigue desactivada mientras dependa del envío de capturas con datos personales (spec de Luna, sección 14.5, punto 2). Su activación requiere las condiciones de la spec de Luna, sección 15.2.
+
+## 12. Dictamen #16 (dictamen n.º 16, 2026-12-22): textos de los topes y de la observación no concluyente
+
+Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-dictamen-16-etapa-consentimiento-evaluacion-global.md), apartados C y D3. Decidido por el abogado; sustituye a la decisión previa indicada en cada punto.
+
+- **Texto visible del tope 39 (sección 5 de esta spec).** Literal D3: «La metodología de DesarrolloSeguro limita esta nota a un máximo de 39 sobre 100 por un hallazgo acreditado que se detalla en este informe.» Enlace: «Consultar el hallazgo que determina este límite.» Sustituye el texto que citaba «incumplimiento legal acreditado» junto a la nota.
+- **Texto visible del tope 50.** Mismo texto con 50 (literal D3, spec de dimensiones, 16.4).
+- **Concurrencia de topes.** Sin cambios en el cálculo (`Math.min` sobre los topes aplicables, sección 5); la tabla de concurrencia del dictamen figura en la spec de dimensiones, 16.5.
+- **Observación no concluyente (sección 2 de esta spec).** La presentación del motivo pasa a los textos C1 a C14 del dictamen n.º 16 (spec de consentimiento, 19.3), con etiqueta «No concluyente». Penalización 0, sin tope, nota provisional y sin sello. Sustituye «No evaluado para este control» como texto visible.
+- **Estado incompleto (sección 5).** «Se muestra como no evaluado» se sustituye por «No concluyente» y el texto correspondiente de la sección C.

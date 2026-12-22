@@ -1,0 +1,45 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import type { PublicAuditV2Job } from "../public-audit-v2-admission-api.js";
+import { presentProgress } from "./progress-presenter.js";
+import { StageNow } from "./stage-now.js";
+
+const NOW = new Date("2026-12-19T10:05:00.000Z");
+const job = (patch: Partial<PublicAuditV2Job>): PublicAuditV2Job => ({
+  jobId: "7f8f3c52-5d0e-4e0a-9c1e-1d2f3a4b5c6d", hostname: "example.com", state: "running",
+  queuedAt: "2026-12-19T10:00:00.000Z", startedAt: "2026-12-19T10:01:00.000Z", finishedAt: null,
+  progress: null, errorCode: null, reportId: null, ...patch,
+});
+const show = (patch: Partial<PublicAuditV2Job>) => render(<StageNow view={presentProgress(job(patch), NOW)} />);
+
+afterEach(cleanup);
+
+describe("StageNow", () => {
+  it("shows the queue panel only for a queued job", () => {
+    show({ state: "queued", startedAt: null });
+    expect(screen.getByText("En cola")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Esperando turno" })).toBeInTheDocument();
+  });
+
+  it("never says queued while running: a completed stage shows the last finished phase", () => {
+    show({ progress: { stage: "deterministic_checks", code: "completed" } });
+    expect(screen.queryByText("En cola")).not.toBeInTheDocument();
+    expect(screen.queryByText("Esperando turno")).not.toBeInTheDocument();
+    expect(screen.getByText("En marcha")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Hacer mediciones" })).toBeInTheDocument();
+    expect(screen.getByText("Terminada esta fase. Seguimos con la siguiente; esta página se actualiza sola.")).toBeInTheDocument();
+  });
+
+  it("shows a running job without any published progress as started, not queued", () => {
+    show({ progress: null });
+    expect(screen.queryByText("En cola")).not.toBeInTheDocument();
+    expect(screen.getByText("En marcha")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Empezando el análisis" })).toBeInTheDocument();
+  });
+
+  it("keeps the current-step panel while a stage is in progress", () => {
+    show({ progress: { stage: "capture", code: "started" } });
+    expect(screen.getByText("Qué estamos comprobando")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Anotar qué ocurre" })).toBeInTheDocument();
+  });
+});

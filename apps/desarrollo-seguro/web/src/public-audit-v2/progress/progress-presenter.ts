@@ -75,3 +75,9 @@ const CURRENT_STATUSES: readonly ProgressStepStatus[] = ["started", "partial", "
 export function findCurrentStep(steps: readonly ProgressStep[]): ProgressStep | null {
   return steps.find((step) => CURRENT_STATUSES.includes(step.status)) ?? null;
 }
+
+/** Última fase terminada cuando el trabajo sigue en marcha pero ninguna fase está en curso; null si no aplica. */
+export function findLastCompletedStep(view: ProgressView): ProgressStep | null {
+  if (view.state !== "running" || findCurrentStep(view.steps) !== null) return null;
+  return [...view.steps].reverse().find((step) => step.status === "completed") ?? null;
+}

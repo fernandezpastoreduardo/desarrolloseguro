@@ -23,6 +23,9 @@ describe("publishPublicAuditScoreV3", () => {
       coverage: 100,
       completeness: "complete",
       provisional: false,
+      resolvedChecks: 5,
+      totalChecks: 5,
+      appliedCapFindingRef: null,
     });
   });
 
@@ -31,7 +34,7 @@ describe("publishPublicAuditScoreV3", () => {
       essentialObservation: "complete",
       source: { ...COMPLETE_SOURCE, nonExemptCookiesBeforeChoice: true },
     });
-    expect(published).toMatchObject({ score: 74, completeness: "partial", provisional: true });
+    expect(published).toMatchObject({ score: 74, completeness: "partial", provisional: true, resolvedChecks: 4, totalChecks: 5 });
     expect(published).not.toHaveProperty("sealAllowed");
   });
 
@@ -44,6 +47,9 @@ describe("publishPublicAuditScoreV3", () => {
         coverage: 0,
         completeness: "partial",
         provisional: false,
+        resolvedChecks: 0,
+        totalChecks: 5,
+        appliedCapFindingRef: null,
       });
       expect(publishPublicAuditScoreV3({ essentialObservation, source: COMPLETE_SOURCE }))
         .toMatchObject({ score: null, unavailableReason: "essential_observation_incomplete" });
@@ -58,6 +64,9 @@ describe("publishPublicAuditScoreV3", () => {
       coverage: 0,
       completeness: "partial",
       provisional: false,
+      resolvedChecks: 0,
+      totalChecks: 5,
+      appliedCapFindingRef: null,
     });
   });
 
@@ -65,6 +74,18 @@ describe("publishPublicAuditScoreV3", () => {
     const invalid = { ...COMPLETE_SOURCE, dimensions: { privacy: scored(101), legal: scored(100), performance: scored(70) } };
     expect(publishPublicAuditScoreV3({ essentialObservation: "complete", source: invalid }))
       .toMatchObject({ score: null, unavailableReason: "v3_input_unavailable" });
+  });
+});
+
+describe("publishPublicAuditScoreV3 cap reference (T6-0a)", () => {
+  it("links the applied cap to the finding that produces it, and null when no finding caps the note", () => {
+    const capped = publishPublicAuditScoreV3({
+      essentialObservation: "complete",
+      source: { ...COMPLETE_SOURCE, activeFindings: [{ findingRef: "tracking-before-choice", capReason: "informative_breach_accredited" }] },
+    });
+    expect(capped).toMatchObject({ appliedCap: 50, appliedCapFindingRef: "tracking-before-choice" });
+    expect(publishPublicAuditScoreV3({ essentialObservation: "complete", source: COMPLETE_SOURCE }))
+      .toMatchObject({ appliedCap: null, appliedCapFindingRef: null });
   });
 });
 

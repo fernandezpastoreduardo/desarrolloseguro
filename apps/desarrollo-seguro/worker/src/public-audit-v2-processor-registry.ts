@@ -6,13 +6,14 @@ import {
   resolvePublicAuditV2BrowserLiOptionsEnabled,
   resolvePublicAuditV2BrowserPerformanceEnabled,
   resolvePublicAuditV2BrowserRejectEnabled,
+  resolvePublicAuditV2ConsentStageEnabled,
 } from "./public-audit-v2-browser-config.js";
 import {
   createPublicAuditV2BrowserProcessorFromCoordinator,
 } from "./public-audit-v2-browser-processor-from-coordinator.js";
+import type { PublicAuditV2BrowserCoordinatorSocketOptions } from "./public-audit-v2-browser-coordinator-exchange.js";
 import { resolvePublicAuditV2ScoreV3Enabled } from "./public-audit-v2-score-v3-config.js";
 import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
-import type { PublicAuditV2BrowserCoordinatorSocketOptions } from "./public-audit-v2-browser-coordinator-exchange.js";
 import {
   createDefaultPublicAuditTrackerCatalogV2,
   type PublicAuditTrackerCatalogV2,
@@ -60,6 +61,7 @@ export function selectPublicAuditV2ProcessorFactory(
     resolvePublicAuditV2BrowserCookielessEnabled(environment),
     resolvePublicAuditV2BrowserLiOptionsEnabled(environment),
     resolvePublicAuditV2BrowserPerformanceEnabled(environment),
+    resolvePublicAuditV2ConsentStageEnabled(environment),
     scoreV3,
   );
 }
@@ -71,6 +73,7 @@ function createPublicAuditV2BrowserProcessorFactory(
   cookieless: boolean,
   legitimateInterestOptions: boolean,
   performance: boolean,
+  consentStage: boolean,
   scoreV3: PublicAuditScoreV3PublicationOption,
 ): ProcessorFactory {
   let catalog: PublicAuditTrackerCatalogV2 | undefined;
@@ -84,6 +87,7 @@ function createPublicAuditV2BrowserProcessorFactory(
       cookieless,
       legitimateInterestOptions,
       performance,
+      consentStage,
       scoreV3,
       onProgress: (progress) => onProgress(progress),
     });

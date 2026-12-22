@@ -1,24 +1,24 @@
 /**
- * Publicación de la nota V3 en un informe V2 (T5b de `agentic-guidelines/desarrollo-seguro/public-audit-v2-mvp-integration.md`).
+ * Publicación de la nota V3 en un informe V2 (T5b de `agentic-guidelines/desarrollo-seguro/public-audit-v2-mvp-integration.md`,
+ * forma de T6-0a).
  *
  * Decide el bloque `scoreV3` que entra en el informe a partir de la bandera, la observación esencial y la entrada de la
  * V3 que haya podido construir el llamador. Reglas:
  * - bandera apagada (o `undefined`): no hay bloque; el informe no cambia.
  * - entrada ausente: no se inventa nota. El motivo es `essential_observation_incomplete` si la observación no está
- *   completa y `v3_input_unavailable` en otro caso. Cobertura 0 y completitud parcial, porque nada se ha evaluado.
- * - entrada presente: `assessPublicAuditScoreV3` decide. Solo el error de entrada del módulo se convierte en
- *   `v3_input_unavailable`; cualquier otro error se propaga.
+ *   completa y `v3_input_unavailable` en otro caso. N = 0 de M (tamaño del catálogo), `appliedCapFindingRef` null.
+ * - entrada presente: `assessPublicAuditScoreV3` decide y el adaptador (`buildPublicAuditV2PublishedScoreV3`) pone
+ *   N de M y la referencia del tope. Solo el error de entrada del módulo se convierte en `v3_input_unavailable`.
  * `sealAllowed` nunca se publica en el MVP (Q7).
  */
-import {
-  assessPublicAuditScoreV3,
-  type ScoreResult,
-} from "@desarrolloseguro/core/public-audit-rubric-v3-score";
+import { assessPublicAuditScoreV3 } from "@desarrolloseguro/core/public-audit-rubric-v3-score";
+import { SCORE_V3_CHECK_TOTAL_V1 } from "@desarrolloseguro/core/public-audit-score-v3-check-catalog-v1";
 import type {
   PublicAuditPublishedScoreV3V2,
   PublicAuditScoreV3UnavailableReasonV2,
 } from "@desarrolloseguro/core/public-audit-published-score-v3-v2";
 import {
+  buildPublicAuditV2PublishedScoreV3,
   buildPublicAuditV2ScoreV3Input,
   type PublicAuditV2ScoreV3Source,
 } from "./public-audit-v2-score-v3-adapter.js";
@@ -43,24 +43,17 @@ export function publishPublicAuditScoreV3(input: PublicAuditScoreV3PublicationIn
   if (input.source === undefined) {
     return unavailable(input.essentialObservation === "complete" ? "v3_input_unavailable" : "essential_observation_incomplete");
   }
-  let result: ScoreResult;
+  const scoreInput = buildPublicAuditV2ScoreV3Input({
+    ...input.source,
+    essentialObservation: input.essentialObservation,
+  });
   try {
-    result = assessPublicAuditScoreV3(buildPublicAuditV2ScoreV3Input({
-      ...input.source,
-      essentialObservation: input.essentialObservation,
-    }));
+    const result = assessPublicAuditScoreV3(scoreInput);
+    return buildPublicAuditV2PublishedScoreV3(result, scoreInput);
   } catch (error) {
     if (error instanceof Error && error.message === SCORE_V3_INVALID_INPUT) return unavailable("v3_input_unavailable");
     throw error;
   }
-  return {
-    score: result.score,
-    unavailableReason: result.unavailableReason,
-    appliedCap: result.appliedCap,
-    coverage: result.coverage,
-    completeness: result.completeness,
-    provisional: result.provisional,
-  };
 }
 
 /** Bloque para el compositor según la opción: `undefined` cuando la bandera está apagada. */
@@ -83,5 +76,8 @@ function unavailable(reason: PublicAuditScoreV3UnavailableReasonV2): PublicAudit
     coverage: 0,
     completeness: "partial",
     provisional: false,
+    resolvedChecks: 0,
+    totalChecks: SCORE_V3_CHECK_TOTAL_V1,
+    appliedCapFindingRef: null,
   };
 }

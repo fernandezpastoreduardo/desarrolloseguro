@@ -125,6 +125,7 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
       afterObserve,
       ...(cookieless === undefined ? {} : { cookieless }),
       legitimateInterestOptions: input.legitimateInterestOptions === true,
+      consentStage: input.consentStage === true,
     });
   } catch {
     return fail(deps, ["runtime_failed"], PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.runtimeFailed);
@@ -141,6 +142,7 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
         afterReject: input.afterReject === true,
         cookieless: input.cookieless === true,
         legitimateInterestOptions: input.legitimateInterestOptions === true,
+        consentStage: input.consentStage === true,
       },
     );
   } catch (error) {
