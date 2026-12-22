@@ -480,3 +480,45 @@ describe("public audit V2 browser cookieless measurement after reject in the run
       .toEqual(["after_reject_shape_invalid"]);
   });
 });
+
+describe("public audit V2 browser consent stage capture in the run output contract (T2b, tarea 1)", () => {
+  const CAPTURE = {
+    snapshot: {
+      truncation: null,
+      tcfApiPresent: false,
+      scopes: [{ kind: "document", nodes: [{ tag: "div", children: [{ tag: "button", labelText: "Aceptar" }] }] }],
+    },
+    controlNodes: [{ role: "button", text: "Aceptar", consentContainer: true, saveCategoryState: null }],
+  };
+  const withCapture = (value: unknown = CAPTURE) => observed({ consentStageCapture: value } as Partial<PublicAuditV2BrowserObservation>);
+
+  it("round-trips an observed output with its consent stage capture through the serialized line", () => {
+    const line = serializePublicAuditV2BrowserRunOutput(output(withCapture()), EXPECTED);
+    expect(JSON.parse(line).observation.consentStageCapture).toEqual(CAPTURE);
+  });
+
+  it("keeps accepting an observed output without the capture (regression: the contract is unchanged when absent)", () => {
+    const line = serializePublicAuditV2BrowserRunOutput(output(observed()), EXPECTED);
+    expect(JSON.parse(line).observation).not.toHaveProperty("consentStageCapture");
+    expect(parsePublicAuditV2BrowserRunOutputText(JSON.stringify(output(observed())), EXPECTED).observation.status).toBe("observed");
+  });
+
+  it("rejects the capture on a failed observation, because only an observed page has one", () => {
+    const failed = { ...failedObserved("navigation_timeout"), consentStageCapture: CAPTURE };
+    expect(issuesOf(() => parsePublicAuditV2BrowserRunOutput(output(failed), EXPECTED)))
+      .toEqual(["observation_consent_stage_capture_unexpected"]);
+  });
+
+  it("reports an invalid capture with its closed code and without echoing its values", () => {
+    const bad = { ...CAPTURE, controlNodes: [{ role: "button", text: "secreto-valor-observado", href: "https://x.example/" }] };
+    const issues = issuesOf(() => parsePublicAuditV2BrowserRunOutput(output(withCapture(bad)), EXPECTED));
+    expect(issues).toEqual(["consent_stage_capture_invalid"]);
+  });
+
+  it("reports a limit violation as its own closed code", () => {
+    const scopes = [{ kind: "document", nodes: Array.from({ length: 2_001 }, () => ({ tag: "div" })) }];
+    const over = { ...CAPTURE, snapshot: { truncation: null, tcfApiPresent: false, scopes } };
+    expect(issuesOf(() => parsePublicAuditV2BrowserRunOutput(output(withCapture(over)), EXPECTED)))
+      .toEqual(["consent_stage_capture_limit_exceeded"]);
+  });
+});
