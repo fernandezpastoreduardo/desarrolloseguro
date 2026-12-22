@@ -88,3 +88,42 @@ Objetivo: que un push no vuelva a ejecutar `pnpm quality:check` cuando el árbol
 5. El pre-push real del worktree (`.husky/pre-push`) sigue ejecutando `pnpm migrations:check` antes de cualquier decisión.
 6. `doc/development.md` describe el comportamiento para personas en el mismo commit.
 7. No se usa `--no-verify`, no se instalan dependencias y el lockfile no cambia.
+
+## Procesos de Git y worktrees para agentes
+
+Objetivo: que varios agentes trabajen en paralelo sin pisarse el estado de Git, los hooks ni las dependencias.
+
+### Reglas de proceso
+
+P1. **Prohibido `git stash` para agentes.** `refs/stash` es común a todos los worktrees del repositorio: un `git stash pop` en otro worktree aplica un stash ajeno. Para guardar trabajo a medias, usa un commit WIP en una rama propia. Ningún agente ejecuta `git stash` (`push`, `pop`, `apply` ni `drop`), y el stash existente no se toca.
+
+P2. **Guarda de `core.hooksPath`.** `core.hooksPath` debe valer exactamente `.husky`. `scripts/check-hooks-path.mjs` sale con código distinto de cero si no es así e indica el valor actual y la corrección. Ningún agente edita el checkout principal ni `core.hooksPath`: los hooks de un worktree de agente se invocan con `git -c core.hooksPath=<worktree>/.husky`, y un valor incorrecto se comunica al desarrollador, que lo corrige en el checkout principal.
+
+P3. **Ramas de entrega sin PR por agente.** Cada agente empuja su rama (`chore/`, `feat/`, `fix/`…) sin abrir PR. Un PR agrupa un lote de 3 o 4 unidades funcionales coherentes.
+
+P4. **Fusión solo con `scripts/ds-safe-merge.sh N`.** El script exige que el PR esté abierto contra `main`, que la última ejecución de «CI/CD Desarrollo Seguro» sobre el SHA de la cabeza del PR haya terminado con éxito y que esa ejecución haya probado contra la base actual de `main`. Si `main` ha avanzado, cierra y reabre el PR para relanzar CI (código 2) y repite la fusión cuando termine. Si CI está pendiente o no es verde, no fusiona (código 3). Tras fusionar, llama a `scripts/ds-sync-main.sh`.
+
+P5. **Sincronización de `main`.** `scripts/ds-sync-main.sh` hace `git fetch` y `git merge --ff-only origin/main` solo si la rama actual es `main` y no hay cambios sin confirmar en ficheros versionados. Si los hay, imprime `SYNC_SKIP_DIRTY` y no toca nada.
+
+P6. **Limpieza de worktrees.** `git worktree prune` solo retira metadatos de worktrees cuyo directorio ya no existe. Ningún agente borra worktrees, ramas ni stash ajenos; cada agente retira su propio worktree al cerrar la tarea.
+
+### Worktrees de agentes (práctica vigente)
+
+P7. Un worktree nuevo se crea en `.claude/worktrees/<nombre>` desde `origin/main` actualizado, con su rama de entrega.
+
+P8. Dependencias del worktree, siempre sin ejecutar `pnpm install`:
+- `node_modules`, `node_modules/.pnpm` y `node_modules/.bin` son directorios reales con un enlace por entrada hacia el checkout que tiene las dependencias instaladas. Ningún directorio se enlaza entero.
+- `node_modules/.pnpm-task-run-state-v1` es un directorio real.
+- `node_modules/@desarrolloseguro` (y el mismo directorio en cada `apps/desarrollo-seguro/<paquete>/node_modules`) es un directorio real con `core` y `persistence` enlazados a ESTE worktree.
+- Si pnpm pide instalar por «workspace structure changed», reescribe solo en el worktree las rutas de `node_modules/.pnpm-workspace-state-v1.json` que apunten al checkout principal. Nunca toca el del checkout principal.
+
+P9. Antes de las suites del worker, compila `core` y `persistence` con su `node_modules/.bin/tsc` y construye `apps/desarrollo-seguro/worker/dist` con `tsc -p tsconfig.build.json`.
+
+P10. Los gates se ejecutan con binarios locales (`node_modules/.bin/...`) o con los hooks, que fijan `PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=error` (regla 8). Los hooks se lanzan como `git -c core.hooksPath=<worktree>/.husky commit` o `push`. Si un hook intenta instalar dependencias, se detiene (regla 11).
+
+### Criterios de aceptación
+
+- P-A1. `scripts/check-hooks-path.spec.mjs` demuestra que la guarda acepta exactamente `.husky` y rechaza valor ausente, ruta absoluta, `.husky/` con barra final y otro directorio; y que el CLI sale con código distinto de cero y muestra el valor actual en un repositorio temporal.
+- P-A2. `scripts/ds-merge-scripts.spec.mjs` demuestra con un repositorio temporal y un `gh` falso que: (a) `ds-sync-main.sh` avanza `main` con `--ff-only`, no toca nada con cambios sin confirmar y no hace nada fuera de `main`; (b) `ds-safe-merge.sh` fusiona solo con CI verde contra la base actual (código 0), relanza CI cuando la base cambió (código 2), no fusiona con CI pendiente o roja (código 3) ni con PR que no esté abierto contra `main` (código 4).
+- P-A3. `scripts/ci-preflight.sh` ejecuta ambos specs y la guarda.
+- P-A4. `doc/development.md` describe, para personas, las reglas P1, P2, P4 y P5 en el mismo commit.

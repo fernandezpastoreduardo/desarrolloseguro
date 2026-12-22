@@ -23,3 +23,6 @@ test-results/
 *.tsbuildinfo
 apps/*/.env*
 !apps/*/.env.example
+.claude/worktrees/
+.pnpm-store/
+BLOQUEOS.md

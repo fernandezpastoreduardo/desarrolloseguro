@@ -19,3 +19,6 @@ node --test scripts/check-report-ui-tasks-split.spec.mjs
 node scripts/test-pre-push-hook.mjs
 node --test scripts/gate-stamp.spec.mjs
 node --test scripts/pre-push-gate.spec.mjs
+node --test scripts/check-hooks-path.spec.mjs
+node --test scripts/ds-merge-scripts.spec.mjs
+node scripts/check-hooks-path.mjs

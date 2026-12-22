@@ -2,25 +2,63 @@
 set -euo pipefail
 
 MODE=${1:-}
-if [[ "$MODE" != quality && "$MODE" != postgres && "$MODE" != audit ]]; then
-  echo "Usage: pnpm ci:verify <quality|postgres|audit>" >&2
-  exit 2
-fi
+USAGE="Usage: pnpm ci:verify <quality|static|tests-platform|tests-worker|build|sandbox|postgres|audit>"
+case "$MODE" in
+  quality | static | tests-platform | tests-worker | build | sandbox | postgres | audit) ;;
+  *)
+    echo "$USAGE" >&2
+    exit 2
+    ;;
+esac
+
+# Each run_* function is one CI quality job (see .github/workflows/ci.yml).
+# `quality` composes them all for a complete local run.
+run_static() {
+  pnpm migrations:check
+  pnpm audit:preflight
+  node scripts/check-internal-audit-config.spec.mjs
+  node scripts/test-internal-audit-identity-policy.mjs
+  node --test scripts/check-internal-audit-resources.spec.mjs
+  node scripts/test-internal-audit-route-policy.mjs
+  node --test scripts/check-certification-transition.spec.mjs
+  node --test scripts/require-postgres-test-env.spec.mjs
+  bash scripts/ci-preflight.sh
+  pnpm lint
+  pnpm typecheck
+}
+
+run_tests_platform() {
+  pnpm --filter @desarrolloseguro/core test
+  pnpm --filter @desarrolloseguro/persistence test
+  pnpm --filter @desarrolloseguro/web test
+  pnpm --filter @desarrolloseguro/api test
+}
+
+run_tests_worker() {
+  pnpm --filter @desarrolloseguro/worker test
+}
+
+run_build() {
+  pnpm build
+}
+
+run_sandbox() {
+  pnpm sandbox:check
+}
 
 case "$MODE" in
   quality)
-    pnpm migrations:check
-    pnpm audit:preflight
-    node scripts/check-internal-audit-config.spec.mjs
-    node scripts/test-internal-audit-identity-policy.mjs
-    node --test scripts/check-internal-audit-resources.spec.mjs
-    node scripts/test-internal-audit-route-policy.mjs
-    node --test scripts/check-certification-transition.spec.mjs
-    node --test scripts/require-postgres-test-env.spec.mjs
-    bash scripts/ci-preflight.sh
-    pnpm quality:check
-    pnpm sandbox:check
+    run_static
+    run_tests_platform
+    run_tests_worker
+    run_build
+    run_sandbox
     ;;
+  static) run_static ;;
+  tests-platform) run_tests_platform ;;
+  tests-worker) run_tests_worker ;;
+  build) run_build ;;
+  sandbox) run_sandbox ;;
   postgres)
     node --test scripts/require-postgres-test-env.spec.mjs scripts/run-postgres-integration.spec.mjs
     node scripts/require-postgres-test-env.mjs
