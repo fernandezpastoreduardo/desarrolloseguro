@@ -340,3 +340,22 @@ Fuente: [`legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md`](legal
 Reglas: sin ceros, sin barras de progreso y sin puntuaciones ficticias. No se usa el bloque en publicidad como prestación disponible. Las dimensiones previstas no se incluyen en la cobertura ni en las fichas.
 
 Tarea derivada: `UI-23` (sección «Dictamen #15» de la spec de tareas).
+
+## 12. Dictamen #16 (dictamen n.º 16, 2026-12-22): presentación de la etapa de consentimiento y de la nota global
+
+Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-dictamen-16-etapa-consentimiento-evaluacion-global.md). Decidido por el abogado; sustituye a las decisiones previas señaladas en cada punto. Literales en el dictamen; esta sección fija dónde van en la interfaz.
+
+| Elemento | Antes | Ahora |
+|---|---|---|
+| Etiquetas de la etapa de consentimiento | Sin mapa de etiquetas | Mapa de la spec de consentimiento, sección 19.1: «No aplica», «Evaluada», «No concluyente» (única para indeterminado) |
+| Cobertura en el veredicto | Lista medido/no medido, sin cifras (sección 6, fila «Qué se pudo comprobar y qué no»; UI-14b) | Junto a la nota, «N de M comprobaciones resueltas.» (spec de dimensiones, 16.1). La lista medido/no medido se mantiene como detalle |
+| Completitud | No visible como etiqueta | No se muestra como etiqueta; se muestra «Provisional» con la cobertura (spec de dimensiones, 16.2 y 16.3) |
+| Texto de nota provisional | «Puntuación provisional calculada con las comprobaciones que se han podido evaluar…» | «Nota calculada con las comprobaciones que se pudieron evaluar.» y el texto ampliado del dictamen, apartado D6 |
+| Tope visible | Texto reutilizado del veredicto (`VERDICT_COPY.capsLegalSentence`) y «Severidad del informe (criterio interno)» | Literales de tope 39 y 50 y enlace «Consultar el hallazgo que determina este límite.» (spec de dimensiones, 16.4) |
+| Informes antiguos | «rúbrica anterior» | «Metodología anterior», con su texto (spec de dimensiones, 16.6) |
+| Nota no disponible | «Nota no disponible con la evidencia actual» | «Sin nota», con texto genérico de respaldo o la causa concreta (spec de dimensiones, 16.7) |
+
+- Textos de «No concluyente»: literales del dictamen, sección C (spec de consentimiento, 19.3). Ningún motivo indeterminado se muestra como hallazgo.
+- «Evaluación global: N de 100» y su pie no cambian.
+- Criterio de maquetación: la cobertura, el aviso de provisional y el tope van como fichas o textos breves junto a la nota (sección 7); el texto ampliado va en un plegable cerrado por defecto (D-UI-8).
+- Pruebas de literalidad y de vocabulario sobre todas las fixtures, con la lista de textos prohibidos de la norma 19.

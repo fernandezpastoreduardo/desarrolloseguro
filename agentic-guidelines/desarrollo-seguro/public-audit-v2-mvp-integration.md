@@ -227,3 +227,15 @@ Decisiones del orquestador y del desarrollador del 2026-12-22, marcadas como «d
 ## 11. Siguiente paso
 
 Este documento es la especificación. Antes de implementar cualquier tarea, el desarrollador elige la tarea (norma 17). El abogado revisa los puntos que afectan a textos y a la nota antes de publicar.
+
+## 12. Dictamen #16 (dictamen n.º 16, 2026-12-22): sustituciones para el MVP
+
+Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-dictamen-16-etapa-consentimiento-evaluacion-global.md). Decidido por el abogado; sustituye a la decisión previa indicada en cada punto.
+
+- **Etiquetas de la etapa de consentimiento.** Mapa de la spec de consentimiento, sección 19.1. `indeterminate` se muestra como «No concluyente». Sustituye la idea de «incompleta» visible en D-4 y en T5: la completitud es interna (spec de dimensiones, 16.2).
+- **Texto de «No aplica» (T6).** Redacción autónoma A1 del dictamen n.º 16. Sustituye el texto de la sección 11.3 de la spec de consentimiento en el informe (ver su sección 19.2).
+- **Nota provisional (T6).** Texto breve «Nota calculada con las comprobaciones que se pudieron evaluar.» y texto ampliado del dictamen, sección D6. Sustituye el texto del dictamen n.º 13, apartado 13.2 (spec de dimensiones, 16.3).
+- **Etiqueta de informes antiguos (T6).** «Metodología anterior» sustituye «rúbrica anterior».
+- **T5-AC3.** Sin nota (`score: null`): etiqueta «Sin nota», con texto genérico cuando no hay causa concreta. Sustituye «Nota no disponible».
+- **Q8 (tope 50).** El texto visible del tope es el literal del dictamen n.º 16 con su enlace (spec de dimensiones, 16.4). No se reutiliza el texto del veredicto.
+- **Criterios de aceptación nuevos.** Los ocho requisitos del dictamen, sección 3 (spec de dimensiones, 16.9), se añaden a la aceptación del MVP. No cambian las pruebas de T5-AC1 a T5-AC6.
