@@ -8,7 +8,6 @@ export const VERDICT_COPY = {
   scoreFootnote: "Resultado basado en las comprobaciones y criterios definidos en la metodología de DesarrolloSeguro.",
   /** Se muestra siempre junto a la nota: la cifra no es una certificación (norma 19 y spec §5). */
   scoreExplanation: "Es una nota de 0 a 100 sobre lo que pudimos comprobar desde fuera. No es una certificación ni un sello.",
-  capsLegalSentence: "Hay un incumplimiento legal acreditado, y eso limita la nota máxima posible.",
   unmeasuredSentence: "Lo que no se pudo medir no suma ni resta.",
   noScoreTitle: "Nota no disponible con la evidencia actual",
   countsLabel: "Recuento por nivel",

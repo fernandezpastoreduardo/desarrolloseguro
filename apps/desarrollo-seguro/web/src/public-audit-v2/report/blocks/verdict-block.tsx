@@ -2,7 +2,9 @@ import { MetricTile } from "../../ui/metric-tile.js";
 import { ScoreRing } from "../../ui/score-ring.js";
 import { VERDICT_COPY } from "../../copy/verdict-copy.js";
 import { DimensionSummaryBlock } from "./dimension-summary-block.js";
+import { VerdictCaps } from "./verdict-caps.js";
 import { VerdictHeader } from "./verdict-header.js";
+import { VerdictScoreChips, VerdictScoreNotes } from "./verdict-score-notes.js";
 import type { VerdictModel } from "./verdict-presenter.js";
 import "./verdict.scss";
 
@@ -19,7 +21,9 @@ export function VerdictBlock({ model }: { model: VerdictModel }) {
         <div className="ds-verdict__text">
           <p className="ds-verdict__eyebrow">{VERDICT_COPY.verdictEyebrow}</p>
           <h2>{score.kind === "scored" ? `${VERDICT_COPY.scoreName}: ${score.value} de 100` : VERDICT_COPY.noScoreTitle}</h2>
+          <VerdictScoreChips model={model} />
           {score.kind === "scored" && <p className="ds-verdict__score-footnote">{VERDICT_COPY.scoreFootnote}</p>}
+          <VerdictScoreNotes model={model} />
           {score.kind === "unavailable" && (score.stage || score.cause) && (
             <div className="ds-verdict__no-score" role="status">
               {score.stage && <p>Etapa: {score.stage}.</p>}
@@ -29,28 +33,11 @@ export function VerdictBlock({ model }: { model: VerdictModel }) {
           <h3>{model.summary.title}</h3>
           <p>{model.summary.description}</p>
           <p className="ds-verdict__strong">{VERDICT_COPY.scoreExplanation}</p>
-          <p>
-            {model.capsFromLegal ? `${VERDICT_COPY.capsLegalSentence} ` : ""}
-            {VERDICT_COPY.unmeasuredSentence}
-          </p>
+          <p>{VERDICT_COPY.unmeasuredSentence}</p>
         </div>
       </div>
       <DimensionSummaryBlock />
-      {model.caps.length > 0 && (
-        <div className="ds-verdict__caps" role="group" aria-label={VERDICT_COPY.capsGroupLabel}>
-          <h3>{VERDICT_COPY.capsHeading}</h3>
-          <ul>
-            {model.caps.map((cap) => (
-              <li key={cap.key}>
-                <strong>{cap.label}</strong>
-                {cap.groupTitles.length > 0
-                  ? <span> Grupo causal: {cap.groupTitles.join("; ")}.</span>
-                  : <span> Grupo causal acreditado en la rúbrica.</span>}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <VerdictCaps model={model} />
       <div className="ds-verdict__counts" role="list" aria-label={VERDICT_COPY.countsLabel}>
         <MetricTile role="listitem" state="measured" value={String(counts.legal)} label={VERDICT_COPY.countLegal} tone={counts.legal > 0 ? "fail" : "default"} />
         <MetricTile role="listitem" state="measured" value={String(counts.pending)} label={VERDICT_COPY.countPending} />

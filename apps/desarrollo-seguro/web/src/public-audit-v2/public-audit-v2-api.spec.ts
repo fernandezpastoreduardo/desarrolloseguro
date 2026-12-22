@@ -22,6 +22,7 @@ const HISTORY = [{
   status: "incomplete",
   completedAt: "2026-12-10T12:00:00.000Z",
   score: null,
+  methodology: "previous",
 }];
 
 describe("public audit V2 read API", () => {
@@ -44,10 +45,21 @@ describe("public audit V2 read API", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it("accepts current and previous methodology entries in a mixed history", async () => {
+    const mixed = [
+      { ...HISTORY[0]!, reportId: "123e4567-e89b-42d3-a456-426614174201", status: "complete", score: 39, methodology: "current" },
+      HISTORY[0]!,
+    ];
+    const api = createPublicAuditV2ReadApi(vi.fn(async () => Response.json(mixed)));
+    await expect(api.loadHistory(HOST)).resolves.toEqual(mixed);
+  });
+
   it.each([
     ["another hostname", [{ ...HISTORY[0]!, hostname: "other.example.org" }]],
     ["extra fields", [{ ...HISTORY[0]!, rawPayload: "cookie=secret" }]],
     ["invalid score", [{ ...HISTORY[0]!, score: 101 }]],
+    ["missing methodology", [{ reportId: REPORT_ID, hostname: HOST, status: "incomplete", completedAt: "2026-12-10T12:00:00.000Z", score: null }]],
+    ["unknown methodology", [{ ...HISTORY[0]!, methodology: "sealed" }]],
   ])("rejects history containing %s", async (_label, payload) => {
     const api = createPublicAuditV2ReadApi(vi.fn(async () => Response.json(payload)));
     await expect(api.loadHistory(HOST)).rejects.toMatchObject({ code: "invalid_response" });

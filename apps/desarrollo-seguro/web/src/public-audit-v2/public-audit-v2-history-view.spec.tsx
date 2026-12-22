@@ -32,8 +32,8 @@ describe("PublicAuditV2HistoryView", () => {
       kind: "ready",
       hostname: "example.org",
       entries: [
-        { reportId: ID, hostname: "example.org", status: "complete", completedAt: "2026-12-02T17:10:00.000Z", score: 61 },
-        { reportId: ID2, hostname: "example.org", status: "incomplete", completedAt: "2026-11-14T08:03:00.000Z", score: null },
+        { reportId: ID, hostname: "example.org", status: "complete", completedAt: "2026-12-02T17:10:00.000Z", score: 61, methodology: "current" },
+        { reportId: ID2, hostname: "example.org", status: "incomplete", completedAt: "2026-11-14T08:03:00.000Z", score: null, methodology: "previous" },
       ],
     }, "example.org");
     const list = screen.getByRole("list", { name: "Informes de example.org" });

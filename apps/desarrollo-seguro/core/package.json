@@ -64,10 +64,6 @@
       "types": "./dist/public-audit-published-score-v3-v2.d.ts",
       "import": "./dist/public-audit-published-score-v3-v2.js"
     },
-    "./public-audit-vigent-score-v2": {
-      "types": "./dist/public-audit-vigent-score-v2.d.ts",
-      "import": "./dist/public-audit-vigent-score-v2.js"
-    },
     "./public-audit-published-copy-v1": {
       "types": "./dist/public-audit-published-copy-v1.d.ts",
       "import": "./dist/public-audit-published-copy-v1.js"

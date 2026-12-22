@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { parseOptionalPublishedScoreV3V2 } from "./public-audit-published-score-v3-v2.js";
 
-const FINDINGS = ["absence-without-notice", "tracking-before-choice"];
+const FINDINGS = [
+  { findingId: "absence-without-notice", status: "accredited" },
+  { findingId: "tracking-before-choice", status: "accredited" },
+];
 
 const SCORED = {
   score: 72,
@@ -16,8 +19,8 @@ const SCORED = {
 };
 const CAPPED = { ...SCORED, score: 39, appliedCap: 39, appliedCapFindingRef: "absence-without-notice" };
 
-function parse(scoreV3: unknown, findingIds: readonly string[] = FINDINGS) {
-  return parseOptionalPublishedScoreV3V2({ scoreV3 }, findingIds);
+function parse(scoreV3: unknown, findings: readonly { findingId: string; status: string }[] = FINDINGS) {
+  return parseOptionalPublishedScoreV3V2({ scoreV3 }, findings);
 }
 
 describe("published score V3 V2 field (T6-0a)", () => {
@@ -69,7 +72,7 @@ describe("published score V3 V2 field (T6-0a)", () => {
     }
   });
 
-    it("accepts the closed reason for a V3 input that the worker cannot build, without any numeric note", () => {
+  it("accepts the closed reason v3_input_unavailable with no numeric note (V3 input not buildable)", () => {
     expect(parse({
       score: null,
       unavailableReason: "v3_input_unavailable",
@@ -83,8 +86,15 @@ describe("published score V3 V2 field (T6-0a)", () => {
     }).scoreV3).toMatchObject({ score: null, unavailableReason: "v3_input_unavailable", resolvedChecks: 0 });
   });
 
-it("rejects a reference that is not among the published findings", () => {
-    expect(() => parse(CAPPED, ["tracking-before-choice"])).toThrow("invalid_public_audit_published_score_v3_v2");
+  it("rejects a reference that is not among the published findings", () => {
+    expect(() => parse(CAPPED, [{ findingId: "tracking-before-choice", status: "accredited" }]))
+      .toThrow("invalid_public_audit_published_score_v3_v2");
+  });
+
+  it("rejects a reference to a published finding that is not accredited (candidate)", () => {
+    const candidate = [{ findingId: "absence-without-notice", status: "candidate" }];
+    expect(() => parse(CAPPED, candidate)).toThrow("invalid_public_audit_published_score_v3_v2");
+    expect(() => parse(SCORED, candidate)).not.toThrow();
   });
 
   it("requires every field: a block missing one of the new fields is rejected", () => {

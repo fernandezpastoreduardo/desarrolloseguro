@@ -15,6 +15,7 @@ import {
   type PublicAuditV2BrowserDiagnostic,
 } from "./public-audit-v2-browser-diagnostic.js";
 import type { ConsentStagePublicationLoad } from "./public-audit-v2-consent-stage-publication-types.js";
+import { CONSENT_STAGE_LOAD_VIEWPORT } from "./public-audit-v2-browser-context.js";
 
 /** Número de cargas independientes que necesita la etapa de consentimiento (dictamen y spec, sección 9, Q15). */
 export const CONSENT_STAGE_LOAD_COUNT = 2;
@@ -22,9 +23,21 @@ export const CONSENT_STAGE_LOAD_COUNT = 2;
 /** Opciones de cada carga: solo la captura previa a elegir. Sin observación tras rechazar ni otras lecturas. */
 export const CONSENT_STAGE_LOAD_OPTIONS: PublicAuditV2BrowserObserveOptions = { afterReject: false, consentStage: true };
 
+/**
+ * Resultado de las dos cargas. `durationsMs` mide cada carga por separado (T2b-AC2): su suma es el tiempo de la etapa.
+ * Se mide siempre, también si una carga falla. La publicación de estos tiempos llega con T3 y T5.
+ */
 export type ConsentStageLoadsOutcome =
-  | { readonly ok: true; readonly loads: readonly [ConsentStagePublicationLoad, ConsentStagePublicationLoad] }
-  | { readonly ok: false; readonly diagnostics: readonly PublicAuditV2BrowserDiagnostic[] };
+  | {
+      readonly ok: true;
+      readonly loads: readonly [ConsentStagePublicationLoad, ConsentStagePublicationLoad];
+      readonly durationsMs: readonly [number, number];
+    }
+  | {
+      readonly ok: false;
+      readonly diagnostics: readonly PublicAuditV2BrowserDiagnostic[];
+      readonly durationsMs: readonly [number, number];
+    };
 
 type Observe = (
   targetUrl: string,
@@ -44,21 +57,28 @@ export async function observeConsentStageLoads(
 ): Promise<ConsentStageLoadsOutcome> {
   const loads: ConsentStagePublicationLoad[] = [];
   const diagnostics: PublicAuditV2BrowserDiagnostic[] = [];
+  const durationsMs: number[] = [];
   for (let index = 0; index < CONSENT_STAGE_LOAD_COUNT; index += 1) {
+    const startedAt = performance.now();
     const attempt = await observeOne(observe, targetUrl, signal);
+    durationsMs.push(performance.now() - startedAt);
     if ("diagnostic" in attempt) diagnostics.push(attempt.diagnostic);
     else loads.push(consentStageLoadOf(attempt.observation));
   }
-  if (diagnostics.length > 0 || loads.length !== CONSENT_STAGE_LOAD_COUNT) return { ok: false, diagnostics };
-  return { ok: true, loads: [loads[0], loads[1]] };
+  const timing = [durationsMs[0], durationsMs[1]] as const;
+  if (diagnostics.length > 0 || loads.length !== CONSENT_STAGE_LOAD_COUNT) return { ok: false, diagnostics, durationsMs: timing };
+  return { ok: true, loads: [loads[0], loads[1]], durationsMs: timing };
 }
 
 /**
  * Traduce una observación de carga a la entrada por carga del glue. El snapshot y los nodos de control salen de la
  * captura; si la captura falta o es un fallo de lectura, no hay snapshot y el adaptador lo trata como fallo de lectura.
  * `cleanProfile` y `passiveObservation` son ciertos por diseño: cada carga abre un contexto nuevo y no interactúa.
- * `viewport` es `null`: la observación no fija el viewport de 1350×940 de la spec, así que ningún control se da por visible.
- * La marca de completitud de almacenamiento no viaja aún en el protocolo; se omite y el adaptador la trata como no completa.
+ * `viewport` es el de la carga (1350×940): la observación lo fija solo para las cargas de la etapa de consentimiento.
+ * `storageReadComplete` (D4, decisión del agente principal, opción B): es `true` solo si la observación terminó `observed`
+ * (una lectura cortada por tiempo, presupuesto o aborto deja la observación `failed`, no hay lectura parcial observada)
+ * y no se descartó ninguna entrada de cookies ni de almacenamiento (`discardedEntries` = 0). Las cargas son las de
+ * consentimiento, así que la lectura es la de la carga inicial, antes de elegir.
  */
 export function consentStageLoadOf(observation: PublicAuditV2BrowserObservation): ConsentStagePublicationLoad {
   const capture = observation.consentStageCapture;
@@ -69,7 +89,8 @@ export function consentStageLoadOf(observation: PublicAuditV2BrowserObservation)
     controlNodes: readable?.controlNodes ?? [],
     cleanProfile: true,
     passiveObservation: true,
-    viewport: null,
+    storageReadComplete: observation.status === "observed" && observation.discardedEntries === 0,
+    viewport: CONSENT_STAGE_LOAD_VIEWPORT,
   };
 }
 

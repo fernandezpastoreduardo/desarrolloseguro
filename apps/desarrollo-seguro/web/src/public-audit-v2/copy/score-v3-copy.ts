@@ -1,0 +1,42 @@
+/**
+ * Textos de la nota V3 («Evaluación global») del veredicto. Literales versionados del dictamen n.º 16 del abogado
+ * (2026-12-22; agentic-guidelines/desarrollo-seguro/legal-dictamen-16-etapa-consentimiento-evaluacion-global.md), apartados D3, D4, D5 y D6. Se copian exactos: no se parafrasean ni se generan.
+ * Decidido por el abogado (dictamen 16), sustituye a las decisiones previas (norma 32).
+ */
+export const SCORE_V3_COPY = {
+  /** D6: etiqueta junto a la nota. */
+  provisionalLabel: "Provisional",
+  /** D6: texto breve. */
+  provisionalShort: "Nota calculada con las comprobaciones que se pudieron evaluar.",
+  /** Título del plegable de D6 (rótulo de interfaz, sin contenido jurídico). */
+  provisionalSummary: "Qué significa que la nota sea provisional",
+  /** D6: párrafo ampliado del plegable. */
+  provisionalExtended:
+    "Esta nota se ha calculado a partir de las comprobaciones que han podido evaluarse durante el análisis. Algunas comprobaciones no han podido completarse o no disponen de información suficiente para emitir una conclusión. Los aspectos no evaluados no se consideran favorables ni desfavorables. La nota podrá variar cuando se disponga de información adicional o se realice un nuevo análisis.",
+  /** D6: segundo párrafo cuando conviven tope acreditado y nota provisional. */
+  provisionalWithCap:
+    "La nota también incorpora las limitaciones de puntuación derivadas de los hallazgos acreditados en este informe. Su carácter provisional se debe exclusivamente a las comprobaciones que permanecen pendientes de resolución. Un informe provisional no invalida los hallazgos que hayan sido acreditados de manera independiente.",
+  /** D3: literales de tope; se identifica por el valor máximo (39 o 50). */
+  capSentence39: "La metodología de DesarrolloSeguro limita esta nota a un máximo de 39 sobre 100 por un hallazgo acreditado que se detalla en este informe.",
+  capSentence50: "La metodología de DesarrolloSeguro limita esta nota a un máximo de 50 sobre 100 por un hallazgo acreditado que se detalla en este informe.",
+  /** D3: texto del enlace al hallazgo (solo cuando el DTO traiga `appliedCapFindingRef`). */
+  capFindingLink: "Consultar el hallazgo que determina este límite.",
+  /** D4: etiqueta y texto de informes con nota de una versión anterior de la metodología. */
+  previousMethodologyLabel: "Metodología anterior",
+  previousMethodologyText:
+    "Nota calculada con una versión anterior de la metodología de DesarrolloSeguro. No es directamente comparable con las notas obtenidas mediante la metodología actual.",
+  /** D5: etiqueta y texto genérico de respaldo cuando no hay nota. */
+  noScoreLabel: "Sin nota",
+  noScoreFallback: "No se dispone de resultados suficientes para calcular una nota mediante la metodología aplicable a este análisis.",
+} as const;
+
+/** Tope máximo de nota admitido por D3: la metodología solo emite 39 o 50. */
+export type ScoreCapValue = 39 | 50;
+
+export function isScoreCapValue(value: number): value is ScoreCapValue {
+  return value === 39 || value === 50;
+}
+
+export function scoreCapSentence(cap: ScoreCapValue): string {
+  return cap === 39 ? SCORE_V3_COPY.capSentence39 : SCORE_V3_COPY.capSentence50;
+}

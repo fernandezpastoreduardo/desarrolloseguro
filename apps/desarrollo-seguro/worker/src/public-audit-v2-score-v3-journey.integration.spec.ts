@@ -3,7 +3,7 @@
  *   1. captura de red y de navegador → agregado (`assemblePublicAuditBaselineAggregateV2`) con la opción V3 en tres variantes;
  *   2. composición del informe: con la bandera apagada el informe es idéntico al de la opción ausente;
  *   3. persistencia simulada: el DTO se vuelve a parsear con el parser público (ida y vuelta);
- *   4. API: la nota vigente se resuelve de forma explícita; los informes sin `scoreV3` siguen siendo V2.
+ *   4. la nota V2 publicada no cambia cuando la V3 no tiene nota numérica (la V2 sigue siendo la nota mostrada).
  *
  * Limitación conocida: la captura real de hoy nunca alcanza observación esencial completa, así que el recorrido solo
  * ejerce la nota no disponible. La nota numérica con observación completa se prueba en el módulo de publicación.
@@ -13,7 +13,6 @@ import {
   parsePublicAuditPublicReportV2,
   type PublicAuditPublishedReportV2,
 } from "@desarrolloseguro/core/public-audit-published-report-v2";
-import { resolvePublicAuditVigentScoreV2 } from "@desarrolloseguro/core/public-audit-vigent-score-v2";
 import { assemblePublicAuditBaselineAggregateV2 } from "./public-audit-baseline-aggregate-v2.js";
 import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
 import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
@@ -99,10 +98,10 @@ describe("recorrido integrado de la nota V3 (T5b)", () => {
     expect(on.scoreV3).toMatchObject({ score: null, unavailableReason: "essential_observation_incomplete" });
   });
 
-  it("etapa 4: the note in force is explicit; a report without scoreV3 (old or flag off) is V2", () => {
+  it("etapa 4: with no numeric V3 note the published V2 score is unchanged by the flag", () => {
     const off = parsePublicAuditPublicReportV2(JSON.parse(JSON.stringify(compose({ enabled: false }).report)));
     const on = parsePublicAuditPublicReportV2(JSON.parse(JSON.stringify(compose({ enabled: true }).report)));
-    expect(resolvePublicAuditVigentScoreV2(off)).toEqual({ source: "v2", value: null });
-    expect(resolvePublicAuditVigentScoreV2(on)).toEqual({ source: "v2", value: null });
+    expect(on.score).toEqual(off.score);
+    expect(on.scoreV3?.score).toBeNull();
   });
 });

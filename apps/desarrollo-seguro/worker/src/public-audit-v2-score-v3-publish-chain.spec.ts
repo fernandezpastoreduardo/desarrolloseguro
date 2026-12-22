@@ -19,8 +19,8 @@ function runChain(source: PublicAuditV2ScoreV3Source) {
   const result = assessPublicAuditScoreV3(input);
   const published = buildPublicAuditV2PublishedScoreV3(result, input);
   // Los findingId publicados del informe son los de los hallazgos activos de la evaluación.
-  const findingIds = source.activeFindings.map((finding: ActiveFinding) => finding.findingRef);
-  const parsed = parseOptionalPublishedScoreV3V2({ scoreV3: structuredClone(published) }, findingIds);
+  const findings = source.activeFindings.map((finding: ActiveFinding) => ({ findingId: finding.findingRef, status: "accredited" }));
+  const parsed = parseOptionalPublishedScoreV3V2({ scoreV3: structuredClone(published) }, findings);
   return { stages: input.stages, published, parsed: parsed.scoreV3 };
 }
 
@@ -79,11 +79,11 @@ describe("recorrido adaptador T6-0a → assessPublicAuditScoreV3 → parser publ
     const input = buildPublicAuditV2ScoreV3Input(source);
     const published = buildPublicAuditV2PublishedScoreV3(assessPublicAuditScoreV3(input), input);
     // Con la referencia no válida el vocabulario ya la rechaza; con una válida pero ausente de `findings`, también.
-    expect(() => parseOptionalPublishedScoreV3V2({ scoreV3: published }, ["tracking-before-choice"])).toThrow(
+    expect(() => parseOptionalPublishedScoreV3V2({ scoreV3: published }, [{ findingId: "tracking-before-choice", status: "accredited" }])).toThrow(
       "invalid_public_audit_published_score_v3_v2",
     );
     const valid = { ...published, appliedCapFindingRef: "tracking-before-choice" };
-    expect(() => parseOptionalPublishedScoreV3V2({ scoreV3: valid }, ["other-finding"])).toThrow(
+    expect(() => parseOptionalPublishedScoreV3V2({ scoreV3: valid }, [{ findingId: "other-finding", status: "accredited" }])).toThrow(
       "invalid_public_audit_published_score_v3_v2",
     );
   });

@@ -54,7 +54,7 @@ Con la bandera encendida, cada informe nuevo añade el bloque `scoreV3` (sin `se
 - `scoreV3.unavailableReason` cierra el motivo cuando no hay nota: `essential_observation_incomplete` (la observación esencial no está completa), `no_evaluable_dimensions` o `v3_input_unavailable` (la entrada de la V3 no se pudo construir). Nunca se publica un valor inventado.
 - Con una comprobación de ausencia de aviso pendiente, la nota es **provisional** y no admite sello.
 - **Estado en producción.** La entrada de la V3 (dimensiones, etapa de consentimiento y hechos de cookies) todavía no se construye en el flujo de análisis. Mientras tanto, la bandera encendida publica `scoreV3` con `essential_observation_incomplete` o `v3_input_unavailable` y la nota vigente es la V2.
-- La API expone la nota vigente de forma explícita: `vigentScore` en el informe y, en el historial, `score` (la nota vigente), `scoreSource` (`v3` o `v2`) y `scoreProvisional`.
+- La API expone `scoreV3` en el informe cuando existe. En el historial, `score` es la nota de `scoreV3` con `methodology: "current"` y la nota V2 con `methodology: "previous"`.
 
 ## 2. Lector de la política de cookies
 

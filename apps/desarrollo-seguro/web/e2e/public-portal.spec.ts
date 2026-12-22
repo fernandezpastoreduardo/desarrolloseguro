@@ -191,8 +191,8 @@ test("walks from the V2 history list to a report and back", async ({ page }) => 
   await page.route("**/api/desarrollo-seguro/v1/public-audit-v2/domains/example.org/history", async (route) => {
     await route.fulfill({
       json: [
-        { reportId, hostname: "example.org", status: "incomplete", completedAt: "2026-12-19T09:44:00.000Z", score: null },
-        { reportId: "123e4567-e89b-42d3-a456-426614174201", hostname: "example.org", status: "complete", completedAt: "2026-12-02T17:10:00.000Z", score: 61 },
+        { reportId, hostname: "example.org", status: "incomplete", completedAt: "2026-12-19T09:44:00.000Z", score: null, methodology: "previous" },
+        { reportId: "123e4567-e89b-42d3-a456-426614174201", hostname: "example.org", status: "complete", completedAt: "2026-12-02T17:10:00.000Z", score: 61, methodology: "previous" },
       ],
     });
   });

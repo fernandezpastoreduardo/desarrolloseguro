@@ -38,10 +38,6 @@ describe("PublicAuditV2ReadService", () => {
       hostname: HOSTNAME,
       policyVersion: "public-audit-published-report-v2",
     });
-    // Informe antiguo sin scoreV3: la nota vigente es la V2, explícita en la respuesta.
-    await expect(service.getReport(REPORT_ID)).resolves.toMatchObject({
-      vigentScore: { source: "v2", value: 100 },
-    });
     expect(readReportAggregate).toHaveBeenCalledWith(REPORT_ID);
   });
 
@@ -79,10 +75,29 @@ describe("PublicAuditV2ReadService", () => {
     const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory });
 
     await expect(service.getHistory("EXAMPLE.ORG.")).resolves.toEqual([
-      { reportId: "123e4567-e89b-42d3-a456-426614174202", hostname: HOSTNAME, status: "complete", completedAt: "2026-12-11T10:01:00.000Z", score: 100, scoreSource: "v2", scoreProvisional: false },
-      { reportId: "123e4567-e89b-42d3-a456-426614174200", hostname: HOSTNAME, status: "complete", completedAt: "2026-12-11T10:01:00.000Z", score: 100, scoreSource: "v2", scoreProvisional: false },
+      { reportId: "123e4567-e89b-42d3-a456-426614174202", hostname: HOSTNAME, status: "complete", completedAt: "2026-12-11T10:01:00.000Z", score: 100, methodology: "previous" },
+      { reportId: "123e4567-e89b-42d3-a456-426614174200", hostname: HOSTNAME, status: "complete", completedAt: "2026-12-11T10:01:00.000Z", score: 100, methodology: "previous" },
     ]);
     expect(readHistory).toHaveBeenCalledWith(HOSTNAME, 12);
+  });
+
+  it("marks V3 reports as current with the scoreV3 score and V2-only reports as previous, in a mixed history", async () => {
+    const withV3 = publicAuditStoredAggregateV2Fixture("123e4567-e89b-42d3-a456-426614174202");
+    (withV3.report as { scoreV3?: unknown }).scoreV3 = {
+      score: 84, unavailableReason: null, appliedCap: null, coverage: 100, completeness: "complete", provisional: false,
+      resolvedChecks: 5, totalChecks: 5, appliedCapFindingRef: null,
+    };
+    const previous = publicAuditStoredAggregateV2Fixture();
+    const service = new PublicAuditV2ReadService({
+      readReportAggregate: vi.fn(),
+      readHistory: vi.fn(async () => [withV3, previous]),
+    });
+
+    const entries = await service.getHistory(HOSTNAME);
+    expect(entries).toEqual([
+      expect.objectContaining({ reportId: "123e4567-e89b-42d3-a456-426614174202", score: 84, methodology: "current" }),
+      expect.objectContaining({ reportId: "123e4567-e89b-42d3-a456-426614174200", score: 100, methodology: "previous" }),
+    ]);
   });
 
   it("rejects malformed identifiers and hostnames before reading storage", async () => {

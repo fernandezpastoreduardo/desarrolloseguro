@@ -360,6 +360,43 @@ Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-di
 - Criterio de maquetación: la cobertura, el aviso de provisional y el tope van como fichas o textos breves junto a la nota (sección 7); el texto ampliado va en un plegable cerrado por defecto (D-UI-8).
 - Pruebas de literalidad y de vocabulario sobre todas las fixtures, con la lista de textos prohibidos de la norma 19.
 
+### T6-1. Nota V3 en el veredicto (implementa la fila «Tope visible», «Provisional», «Informes antiguos» y «Nota no disponible» de esta sección)
+
+Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-dictamen-16-etapa-consentimiento-evaluacion-global.md), apartados D1, D3, D4, D5 y D6. Los literales se fijan en `public-audit-v2/copy/score-v3-copy.ts` con su apartado de origen y un test que exige cada literal exacto. Dato de origen: `scoreV3?` del DTO (`core/src/public-audit-published-score-v3-v2.ts`).
+
+#### 12.1 Alcance
+
+Solo el bloque de veredicto (`report/blocks/verdict-*`). No toca core, API, worker ni `/app/` V1. Todos los textos son literales versionados, nunca generados.
+
+#### 12.2 Comportamiento
+
+| Caso | Se pinta |
+|---|---|
+| Informe con `scoreV3` y `score` numérico | La nota es `scoreV3.score` bajo «Evaluación global» (nombre y pie de UI-23 intactos). La nota V2 no se muestra. |
+| `scoreV3.provisional === true` | Chip «Provisional» junto a la nota; texto breve «Nota calculada con las comprobaciones que se pudieron evaluar.»; plegable (`TechnicalDetails`, cerrado) «Qué significa que la nota sea provisional» con el párrafo ampliado D6; si además `appliedCap !== null`, el segundo párrafo D6. Sin sello. |
+| `appliedCap` 39 o 50 (V3) | En el recuadro «Límites aplicados por hechos acreditados», el literal D3 con ese valor. No se escribe «incumplimiento legal acreditado» junto a la nota. |
+| Informe V2 sin `scoreV3` con tope | El mismo literal D3 con el menor `maximum` de `score.severityCaps` (en V2 solo llegan 39 y 50). Sustituye a la antigua frase «Hay un incumplimiento legal acreditado…». |
+| `score === null` | Chip «Sin nota»; causa concreta si hay texto aprobado (`essential_observation_incomplete`, el ya existente); si no (`no_evaluable_dimensions`), el respaldo D5: «No se dispone de resultados suficientes para calcular una nota mediante la metodología aplicable a este análisis.» |
+| Informe sin `scoreV3` con nota (antiguo) | Chip neutro «Metodología anterior» junto a la nota V2 y, debajo, el literal D4. |
+
+No se muestran `coverage` (porcentaje) ni `completeness`. Cobertura: «N de M comprobaciones resueltas.» (D1) solo cuando el DTO traiga `resolvedChecks` y `totalChecks` (campos de T6-0, aún no en main: no se inventan ni se pintan). Enlace «Consultar el hallazgo que determina este límite.» solo cuando exista `appliedCapFindingRef`, y sin anclas `href="#…"` (D-UI-4): la forma de enlazar (p. ej. botón con foco programático al hallazgo) queda por decidir antes de implementarlo.
+
+#### 12.3 Decisiones del abogado que sustituyen a las previas (norma 32)
+
+Decidido por el abogado (dictamen 16), sustituye a la decisión previa:
+
+- `capsLegalSentence` («Hay un incumplimiento legal acreditado, y eso limita la nota máxima posible.») pasa a ser el literal de tope D3.
+- «Rúbrica anterior» pasa a «Metodología anterior» (D4).
+- El texto provisional 13.2 pasa al texto breve y ampliado D6.
+- «Verificación pendiente» ya no va junto a la nota (el ejemplo aprobado D6 no lo incluye).
+
+#### 12.4 Criterios de aceptación
+
+1. Cada literal D3, D4, D5 y D6 coincide carácter a carácter con el dictamen (test sobre `score-v3-copy.ts` y sobre el DOM).
+2. Fixtures: V3 completa sin tope; V3 provisional con tope 39; V3 provisional sin tope; V3 sin nota (cada `unavailableReason`); V2 antiguo con y sin tope.
+3. Ni «Rúbrica anterior» ni `capsLegalSentence` quedan en uso; sin anclas en el veredicto.
+4. Capturas 390x844 y 1440x900, claro y oscuro, de «provisional con tope 39» y «Metodología anterior»; sin desborde horizontal ni peticiones externas.
+
 ## 13. P-1. Panel con trabajo en marcha y avance monótono
 
 Alcance: pantalla de espera V2 (`public-audit-v2/progress/`). No cambia el orden de las etapas ni los textos de las fases (P-3), estilos ni animaciones (P-2), ni el motor.

@@ -5,7 +5,12 @@ import type { PrivacyBrowserRequestGate } from "./privacy-browser-request-gate.j
 /** Contexto sin descargas ni service workers: la observación no persiste ni ejecuta código de fondo. */
 export const OBSERVATION_CONTEXT_OPTIONS = { acceptDownloads: false, serviceWorkers: "block" } as const;
 
+/** Viewport de las cargas de la etapa de consentimiento (spec T2b, sección 7): escritorio 1350×940. */
+export const CONSENT_STAGE_LOAD_VIEWPORT = { width: 1350, height: 940 } as const;
+
 export type GatedContextOptions = {
+  /** Viewport fijo del contexto. Ausente = el de Playwright (la observación principal no lo fija). */
+  viewport?: { width: number; height: number };
   gate: PrivacyBrowserRequestGate;
   ledger: PrivacyBrowserRequestLedger;
   /** Aviso de cada petición bloqueada por la puerta (lo usa la observación para contar y cortar por presupuesto). */
@@ -19,7 +24,10 @@ export type GatedContextOptions = {
  * Si la puerta no se puede instalar, el contexto se cierra antes de propagar el error.
  */
 export async function createGatedObservationContext(browser: Browser, options: GatedContextOptions): Promise<BrowserContext> {
-  const context = await browser.newContext(OBSERVATION_CONTEXT_OPTIONS);
+  const context = await browser.newContext({
+    ...OBSERVATION_CONTEXT_OPTIONS,
+    ...(options.viewport === undefined ? {} : { viewport: options.viewport }),
+  });
   options.onCreated?.(context);
   try {
     await installRequestGate(context, options.gate, options.ledger, options.onBlocked);

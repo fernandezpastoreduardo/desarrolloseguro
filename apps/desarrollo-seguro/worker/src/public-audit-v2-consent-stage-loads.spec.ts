@@ -51,6 +51,18 @@ describe("observeConsentStageLoads", () => {
     expect(result.ok).toBe(false);
   });
 
+  it("measures each load separately, also when one of them fails", async () => {
+    let calls = 0;
+    const observe = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) throw new Error("boom");
+      return observation({ consentStageCapture: CAPTURE });
+    });
+    const result = await observeConsentStageLoads(observe, URL_TARGET, signal());
+    expect(result.durationsMs).toHaveLength(2);
+    for (const duration of result.durationsMs) expect(duration).toBeGreaterThanOrEqual(0);
+  });
+
   it("accepts a failed observation as a load: the glue publishes it as indeterminate", async () => {
     const observe = vi.fn(async () => observation({ status: "failed", failureCode: "navigation_timeout", observedAt: "2026-12-22T10:00:05.000Z" }));
     const result = await observeConsentStageLoads(observe, URL_TARGET, signal());
@@ -65,7 +77,15 @@ describe("consentStageLoadOf", () => {
     expect(load.controlNodes).toEqual(CAPTURE.controlNodes);
     expect(load.cleanProfile).toBe(true);
     expect(load.passiveObservation).toBe(true);
-    expect(load.viewport).toBeNull();
+    expect(load.viewport).toEqual({ width: 1350, height: 940 });
+  });
+
+  it("marks the storage read complete only when observed and no entry was discarded (D4, option B)", () => {
+    expect(consentStageLoadOf(observation({ discardedEntries: 0 })).storageReadComplete).toBe(true);
+    expect(consentStageLoadOf(observation({ discardedEntries: 1 })).storageReadComplete).toBe(false);
+    expect(
+      consentStageLoadOf(observation({ status: "failed", failureCode: "navigation_timeout", discardedEntries: 0 })).storageReadComplete,
+    ).toBe(false);
   });
 
   it("leaves the snapshot undefined when the capture is a read failure", () => {

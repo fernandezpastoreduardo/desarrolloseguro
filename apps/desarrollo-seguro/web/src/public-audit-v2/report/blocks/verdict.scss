@@ -79,6 +79,19 @@
     font-size: tk.$type-note;
   }
 
+  &__score-chips {
+    margin: tk.$space-3xs 0 tk.$space-2xs;
+  }
+
+  &__score-note {
+    margin: 0 0 tk.$space-xs;
+  }
+
+  &__cap-sentence {
+    margin: 0 0 tk.$space-2xs;
+    font-weight: 600;
+  }
+
   &__strong {
     color: var(--ds-text);
     font-weight: 600;
