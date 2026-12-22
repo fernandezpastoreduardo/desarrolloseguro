@@ -369,14 +369,14 @@ Problema verificado: el motor publica solo la última pareja `{stage, code}`. Co
 Reglas:
 
 1. «En cola / Esperando turno» se muestra solo con `state === "queued"`.
-2. Con `state === "running"` y sin paso en curso porque la etapa actual está en `completed`, el panel muestra la última fase completada: eyebrow «En marcha», título = nombre de esa fase, texto «Terminada esta fase. Seguimos con la siguiente; esta página se actualiza sola.» y el pictograma de la fase. No afirma que otra fase esté en curso. Copy pendiente de aprobación del usuario.
-3. Con `running` y sin ningún avance publicado todavía, el panel usa el eyebrow «En marcha» y el título «Empezando el análisis» (copy pendiente de aprobación), nunca «En cola».
+2. Con `state === "running"` y sin paso en curso porque la etapa actual está en `completed`, el panel muestra la última fase completada: eyebrow «En marcha», título = nombre de esa fase, texto «Terminada esta fase. Seguimos con la siguiente; esta página se actualiza sola.» y el pictograma de la fase. No afirma que otra fase esté en curso. Copy aprobado por el usuario, modal 2026-12-22.
+3. Con `running` y sin ningún avance publicado todavía, el panel usa el eyebrow «En marcha» y el título «Empezando el análisis» (aprobado por el usuario, modal 2026-12-22), nunca «En cola».
 4. Durante la vida de la página, para un mismo `jobId`, el índice de etapa que alimenta al presentador nunca baja: un avance con índice menor que el máximo visto se sustituye por el máximo visto antes de calcular estados. Un avance del mismo índice sí actualiza el código. La memoria vive en un módulo puro y un hook, no en el presentador, y no se guarda nada en el navegador: una recarga parte de lo que diga el servidor.
 5. La región `aria-live` no añade anuncios por el estado «En marcha» y no anuncia retrocesos ni se repite.
 
 Criterios de aceptación: pruebas del presentador y de la tarjeta con `running`+`completed` (nunca «En cola»), `queued` («En cola»), `running` sin avance; pruebas del módulo de memoria (sube, no baja, mismo índice actualiza código, cambio de `jobId` reinicia); secuencia real del motor `navigation:started` → `deterministic_checks:completed` → `capture:completed` → `assembly:completed` sin retrocesos en la página; recarga que parte del servidor; e2e con la secuencia; capturas a 390 y 1440, claro y oscuro.
 
-## 13. P-2. Indicador animado por icono
+## 14. P-2. Indicador animado por icono
 
 Alcance: pantalla de espera V2 (`public-audit-v2/progress/`, `stage-track`, `progress-glyph`, `progress-visuals`). No cambia el orden de las etapas ni los textos (P-3), ni el motor. Lámina aprobada por el usuario (opción A, 2026-12-22): `references/vista-espera-v2-p2.html` y `.scss`.
 

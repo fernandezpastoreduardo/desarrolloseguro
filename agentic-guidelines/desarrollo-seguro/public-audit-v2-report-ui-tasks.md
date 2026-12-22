@@ -477,13 +477,13 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Objetivo:** que la tarjeta de la pantalla de espera no diga «En cola» con el análisis en marcha y que las fases superadas no retrocedan.
 - **Archivos:** `progress/progress-presenter.ts`, `progress/stage-now.tsx`, `progress/progress-copy.ts`, `progress/progress-page.tsx`, módulo y hook de memoria monótona nuevos en `progress/`, sus specs y `e2e/public-audit-v2-progress.spec.ts`.
 - **Reglas y aceptación:** spec §13 (P-1).
-- **Estado:** implementada (feat/v2-progress-p1-running-panel). «En cola» solo con `queued`; `running` sin paso en curso muestra la última fase completada («En marcha»); el índice de fase nunca baja durante la vida de la página (módulo `hold-stage-floor` y hook). Copy nuevo pendiente de aprobación del usuario.
+- **Estado:** implementada (feat/v2-progress-p1-running-panel). «En cola» solo con `queued`; `running` sin paso en curso muestra la última fase completada («En marcha»); el índice de fase nunca baja durante la vida de la página (módulo `hold-stage-floor` y hook). Copy aprobado por el usuario, modal 2026-12-22.
 
 ### P-2 · Pantalla de espera: indicador de actividad animado por icono
 
 - **Objetivo:** sustituir el anillo giratorio por la animación propia de cada glifo de fase y aclarar los fondos del contenedor del icono.
 - **Archivos:** `progress/progress-glyph.tsx`, `progress/progress-glyph-motion.scss` (nuevo), `progress/stage-track.tsx` y `.scss`, sus specs y `e2e/public-audit-v2-progress.spec.ts`.
-- **Reglas y aceptación:** spec §13 (P-2); lámina `references/vista-espera-v2-p2.html`.
+- **Reglas y aceptación:** spec §14 (P-2); lámina `references/vista-espera-v2-p2.html`.
 - **Estado:** implementada (feat/v2-progress-p2-icon-animation). Anillo eliminado; glifos con grupos `a-*` animados solo en la fase en curso (`svg.is-animated`), sin animación con movimiento reducido; fondos aclarados con `color-mix` sobre tokens.
 
 ### UI-21 · Reducir lo que se descarga antes del primer pintado en las vistas V2
