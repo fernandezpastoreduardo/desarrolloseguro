@@ -5,21 +5,28 @@
  */
 import { isIPv4, isIPv6 } from "node:net";
 
-const PRIVATE_IPV4_RANGES: readonly (readonly [string, number])[] = [
-  ["0.0.0.0", 8],
-  ["10.0.0.0", 8],
-  ["100.64.0.0", 10],
-  ["127.0.0.0", 8],
-  ["169.254.0.0", 16],
-  ["172.16.0.0", 12],
-  ["192.0.0.0", 24],
-  ["192.0.2.0", 24],
-  ["192.168.0.0", 16],
-  ["198.18.0.0", 15],
-  ["198.51.100.0", 24],
-  ["203.0.113.0", 24],
-  ["224.0.0.0", 4],
-  ["240.0.0.0", 4],
+/** Cuatro octetos de una IPv4 en orden de lectura (a.b.c.d). */
+type Ipv4Octets = readonly [number, number, number, number];
+
+/**
+ * Tabla de rangos IPv4 no públicos o reservados: dirección base (octetos) y longitud del prefijo CIDR.
+ * Se guarda en octetos numéricos, no como cadenas, para que cada base sea un valor estructurado.
+ */
+const PRIVATE_IPV4_RANGES: readonly (readonly [Ipv4Octets, number])[] = [
+  [[0, 0, 0, 0], 8], // "este red" (RFC 791)
+  [[10, 0, 0, 0], 8], // privado (RFC 1918)
+  [[100, 64, 0, 0], 10], // NAT de operador (RFC 6598)
+  [[127, 0, 0, 0], 8], // bucle local
+  [[169, 254, 0, 0], 16], // enlace local (incluye metadata de nube)
+  [[172, 16, 0, 0], 12], // privado (RFC 1918)
+  [[192, 0, 0, 0], 24], // asignaciones de protocolo IETF
+  [[192, 0, 2, 0], 24], // documentación (TEST-NET-1)
+  [[192, 168, 0, 0], 16], // privado (RFC 1918)
+  [[198, 18, 0, 0], 15], // pruebas de benchmark
+  [[198, 51, 100, 0], 24], // documentación (TEST-NET-2)
+  [[203, 0, 113, 0], 24], // documentación (TEST-NET-3)
+  [[224, 0, 0, 0], 4], // multicast
+  [[240, 0, 0, 0], 4], // reservado
 ];
 
 /** Indica si una IPv4 (en notación decimal con puntos) pertenece a un rango no público. */
@@ -27,8 +34,7 @@ export function isNonPublicIpv4(address: string): boolean {
   const value = ipv4ToInteger(address);
   if (value === null) return true;
   return PRIVATE_IPV4_RANGES.some(([base, prefix]) => {
-    const baseValue = ipv4ToInteger(base);
-    if (baseValue === null) return true;
+    const baseValue = ipv4OctetsToInteger(base);
     const mask = prefix === 0 ? 0 : (0xffffffff << (32 - prefix)) >>> 0;
     return (value & mask) >>> 0 === (baseValue & mask) >>> 0;
   });
@@ -93,17 +99,23 @@ function sixToFourEmbeddedIpv4(groups: readonly number[]): string {
 function ipv4ToInteger(address: string): number | null {
   if (!isIPv4(address)) return null;
   const parts = address.split(".").map((part) => Number(part));
-  return ((parts[0] << 24) | (parts[1] << 16) | (parts[2] << 8) | parts[3]) >>> 0;
+  return ipv4OctetsToInteger([parts[0], parts[1], parts[2], parts[3]]);
+}
+
+function ipv4OctetsToInteger(octets: Ipv4Octets): number {
+  return ((octets[0] << 24) | (octets[1] << 16) | (octets[2] << 8) | octets[3]) >>> 0;
 }
 
 /** Expande una IPv6 a sus ocho grupos de 16 bits. Devuelve null si el texto no es una IPv6 válida. */
 function expandIpv6(address: string): number[] | null {
   if (!isIPv6(address)) return null;
   let text = address.toLowerCase();
-  const embeddedTail = text.match(/(\d+\.\d+\.\d+\.\d+)$/);
-  if (embeddedTail) {
-    const v4 = embeddedTail[1].split(".").map((part) => Number(part));
-    text = text.slice(0, -embeddedTail[1].length) + `${((v4[0] << 8) | v4[1]).toString(16)}:${((v4[2] << 8) | v4[3]).toString(16)}`;
+  // Una IPv6 válida con punto solo puede tener una IPv4 embebida, y ocupa el tramo final tras el último ":".
+  const lastColon = text.lastIndexOf(":");
+  const embeddedTail = text.slice(lastColon + 1);
+  if (embeddedTail.includes(".")) {
+    const v4 = embeddedTail.split(".").map((part) => Number(part));
+    text = text.slice(0, -embeddedTail.length) + `${((v4[0] << 8) | v4[1]).toString(16)}:${((v4[2] << 8) | v4[3]).toString(16)}`;
   }
   const halves = text.split("::");
   const head = halves[0] === "" ? [] : halves[0].split(":");
