@@ -410,3 +410,81 @@ function makeResult() {
     metrics: { requestsCount: 0, bytesCount: 0, durationMs: 0, pagesCount: 0 },
   };
 }
+
+describe("RuntimeCoordinatorExecutor network progress (E-2b)", () => {
+  const JOB = { hostname: "sample.example.net", targetUrl: null, profileVersion: "transport-v1" as const };
+  const PHASES = [
+    { stage: "target_resolution", code: "completed" },
+    { stage: "navigation", code: "started" },
+    { stage: "navigation", code: "completed" },
+  ];
+
+  it("asks for network progress, delivers each phase before the final result, and keeps the final result intact", async () => {
+    const socketPath = await startCoordinator(
+      (request) => {
+        expect(request.networkProgress).toBe(true);
+        return { protocolVersion: 1, requestId: request.requestId, result: makeResult() };
+      },
+      undefined,
+      (request) => PHASES.map((phase) => ({ protocolVersion: 1, requestId: request.requestId, progress: phase })),
+    );
+    const socket = await stat(socketPath);
+    const executor = new RuntimeCoordinatorExecutor({ socketPath, expectedSocketUid: socket.uid, expectedSocketGid: socket.gid });
+    const received: unknown[] = [];
+
+    const result = await executor.executeWithNetworkProgress(JOB, new AbortController().signal, (event) => { received.push(event); });
+
+    expect(received).toEqual(PHASES);
+    expect(result.scannerVersion).toBe("transport-v1-network-adapter-1");
+  });
+
+  it("rejects a network progress line that belongs to another request", async () => {
+    const socketPath = await startCoordinator(
+      (request) => ({ protocolVersion: 1, requestId: request.requestId, result: makeResult() }),
+      undefined,
+      () => [{ protocolVersion: 1, requestId: "9b2e7c41-0000-4000-8000-000000000000", progress: PHASES[0] }],
+    );
+    const socket = await stat(socketPath);
+    const executor = new RuntimeCoordinatorExecutor({ socketPath, expectedSocketUid: socket.uid, expectedSocketGid: socket.gid });
+
+    await expect(executor.executeWithNetworkProgress(JOB, new AbortController().signal, () => undefined))
+      .rejects.toThrow("executor_response_invalid");
+  });
+
+  it("rejects network progress when the caller did not ask for it", async () => {
+    const socketPath = await startCoordinator(
+      (request) => ({ protocolVersion: 1, requestId: request.requestId, result: makeResult() }),
+      undefined,
+      (request) => [{ protocolVersion: 1, requestId: request.requestId, progress: PHASES[0] }],
+    );
+    const socket = await stat(socketPath);
+    const executor = new RuntimeCoordinatorExecutor({ socketPath, expectedSocketUid: socket.uid, expectedSocketGid: socket.gid });
+
+    await expect(executor.execute(JOB, new AbortController().signal)).rejects.toThrow("executor_response_invalid");
+  });
+
+  it("passes a sequence error from the caller through unchanged", async () => {
+    const socketPath = await startCoordinator(
+      (request) => ({ protocolVersion: 1, requestId: request.requestId, result: makeResult() }),
+      undefined,
+      (request) => [{ protocolVersion: 1, requestId: request.requestId, progress: PHASES[2] }],
+    );
+    const socket = await stat(socketPath);
+    const executor = new RuntimeCoordinatorExecutor({ socketPath, expectedSocketUid: socket.uid, expectedSocketGid: socket.gid });
+
+    await expect(executor.executeWithNetworkProgress(JOB, new AbortController().signal, () => {
+      throw new Error("public_audit_v2_progress_sequence_invalid");
+    })).rejects.toThrow("public_audit_v2_progress_sequence_invalid");
+  });
+
+  it("does not ask the coordinator for network progress on the V1 path", async () => {
+    const socketPath = await startCoordinator((request) => {
+      expect(request).not.toHaveProperty("networkProgress");
+      return { protocolVersion: 1, requestId: request.requestId, result: makeResult() };
+    });
+    const socket = await stat(socketPath);
+    const executor = new RuntimeCoordinatorExecutor({ socketPath, expectedSocketUid: socket.uid, expectedSocketGid: socket.gid });
+
+    await expect(executor.execute(JOB, new AbortController().signal)).resolves.toBeDefined();
+  });
+});

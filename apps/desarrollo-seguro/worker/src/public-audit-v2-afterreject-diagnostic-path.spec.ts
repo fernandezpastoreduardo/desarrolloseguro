@@ -7,6 +7,7 @@ import { createPublicAuditV2BrowserProcessor } from "./public-audit-v2-browser-p
 import type { PublicAuditV2AfterRejectNonAppliedStatus, PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import { createPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 import { createPublicAuditWorkerLoopV2 } from "./public-audit-worker-loop-v2.js";
+import { networkRunner } from "./public-audit-v2-network-runner-fixtures.js";
 
 /**
  * Recorrido completo del diagnóstico del paso de rechazo: procesador V2 real → bucle del worker real → serializador
@@ -61,7 +62,7 @@ async function runJourney(observation: PublicAuditV2BrowserObservation) {
     jobStore: { claimNext, renewLease: vi.fn(async () => true), updateProgress: vi.fn(async () => true), fail },
     reportStore: { publishV2UnderLease: publish },
     createProcessor: (onProgress) => createPublicAuditV2BrowserProcessor({
-      runner: { execute: vi.fn(async () => ({ checks: NETWORK_CHECKS })) } as never,
+      runner: { execute: vi.fn(networkRunner(NETWORK_CHECKS)) } as never,
       observeBeforeChoice: observe,
       afterReject: true,
       catalog: CATALOG,

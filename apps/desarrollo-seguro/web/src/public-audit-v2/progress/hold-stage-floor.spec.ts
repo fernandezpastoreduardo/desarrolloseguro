@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PublicAuditV2Job } from "../public-audit-v2-admission-api.js";
+import { PUBLIC_AUDIT_V2_STAGES, type PublicAuditV2Job } from "../public-audit-v2-admission-api.js";
 import { holdStageFloor } from "./hold-stage-floor.js";
 
 const job = (patch: Partial<PublicAuditV2Job> = {}): PublicAuditV2Job => ({
@@ -12,23 +12,27 @@ const at = (stage: NonNullable<PublicAuditV2Job["progress"]>["stage"], code: Non
 
 describe("holdStageFloor", () => {
   it("raises the floor on advance and never lowers it on a regression", () => {
-    const first = holdStageFloor(null, at("deterministic_checks", "completed"));
-    const back = holdStageFloor(first.floor, at("capture", "started"));
-    expect(back.job.progress).toEqual({ stage: "deterministic_checks", code: "completed" });
+    const first = holdStageFloor(null, at("capture", "completed"));
+    const back = holdStageFloor(first.floor, at("deterministic_checks", "started"));
+    expect(back.job.progress).toEqual({ stage: "capture", code: "completed" });
     expect(back.floor).toBe(first.floor);
     const next = holdStageFloor(back.floor, at("assembly", "completed"));
     expect(next.job.progress).toEqual({ stage: "assembly", code: "completed" });
   });
 
-  it("follows the real engine sequence without going back", () => {
-    const sequence = [at("navigation", "started"), at("deterministic_checks", "completed"), at("capture", "completed"), at("assembly", "completed")];
+  it("follows the canonical engine sequence phase by phase without jumps or regressions", () => {
+    const sequence = PUBLIC_AUDIT_V2_STAGES.flatMap((stage) => [at(stage, "started"), at(stage, "completed")]);
     let floor = null as ReturnType<typeof holdStageFloor>["floor"];
     const seen = sequence.map((item) => {
       const held = holdStageFloor(floor, item);
       floor = held.floor;
       return held.job.progress?.stage;
     });
-    expect(seen).toEqual(["navigation", "deterministic_checks", "deterministic_checks", "assembly"]);
+    // Cada evento llega tal cual: con el orden canónico el suelo nunca interviene.
+    expect(seen).toEqual(sequence.map((item) => item.progress?.stage));
+    expect(seen.map((stage) => PUBLIC_AUDIT_V2_STAGES.indexOf(stage!))).toEqual(
+      [...seen.map((stage) => PUBLIC_AUDIT_V2_STAGES.indexOf(stage!))].sort((a, b) => a - b),
+    );
   });
 
   it("lets the code change inside the same stage", () => {

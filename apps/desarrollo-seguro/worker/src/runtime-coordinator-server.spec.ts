@@ -73,7 +73,35 @@ describe("runtime coordinator server", () => {
       expect.objectContaining({ hostname: "sample.example.net", profileVersion: "transport-v1" }),
       expect.any(AbortSignal),
       expect.any(Function),
+      expect.any(Function),
     );
+  });
+
+  it("forwards network phases as progress lines before the final result, only for a request that asks for them", async () => {
+    const requestId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    const phases = [
+      { stage: "target_resolution", code: "completed" },
+      { stage: "navigation", code: "started" },
+      { stage: "navigation", code: "completed" },
+    ];
+    const runner: RuntimeCoordinatorRunner = {
+      execute: vi.fn(async (_request, _signal, _onProgress, onNetworkPhase) => {
+        for (const phase of phases) onNetworkPhase?.(phase as never);
+        return makeResult();
+      }),
+    };
+    const socketPath = await startCoordinator(runner);
+    const lines = await rawExchange(socketPath, {
+      protocolVersion: 1,
+      requestId,
+      hostname: "sample.example.net",
+      profileVersion: "transport-v1",
+      networkProgress: true,
+    });
+
+    expect(lines.map((line) => line.progress ?? "result")).toEqual([...phases, "result"]);
+    expect(lines.slice(0, -1).every((line) => line.requestId === requestId && line.protocolVersion === 1)).toBe(true);
+    expect(runner.execute).toHaveBeenCalledWith(expect.objectContaining({ networkProgress: true }), expect.any(AbortSignal), expect.any(Function), expect.any(Function));
   });
 
   it("registers the public rendezvous before one readiness line and strips its ID from the runner", async () => {

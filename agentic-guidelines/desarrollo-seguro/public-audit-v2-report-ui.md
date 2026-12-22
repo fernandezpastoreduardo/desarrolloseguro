@@ -240,7 +240,7 @@ Sin anclas ni índice dentro del informe (D-UI-4). Los bloques van en secuencia;
 | Orden | Bloque | Datos | Visual |
 |---|---|---|---|
 | 0 | Cabecera del informe | dominio, destino final, fecha, estado | Título, `StateBadge` |
-| 10 | Veredicto | `summaryCode`, `score`, `severityCaps`, recuento por nivel | `ScoreRing` + fichas de recuento |
+| 10 | Veredicto | `summaryCode`, `score`, `severityCaps`, recuento por nivel | `ScoreRing` + fichas de recuento. Con `confirmed_legal_violation` no se pinta el título/frase del resumen junto a la nota: decidido por el abogado (dictamen 16, D3), sustituye a la decisión previa UI-9a/UI-10 (T6-1e) |
 | 20 | Incumplimientos legales acreditados | `findings` legales acreditados + descargo | `FactCard` en rojo D7, siempre desplegadas |
 | 30 | Normativa y procedimiento | bloque común literal | Texto literal |
 | 40 | Pendiente de confirmar y pistas de revisión | candidatos, `modelAdvisories` | `FactCard` neutras |
@@ -441,6 +441,23 @@ Decidido por el usuario (2026-12-22, opción B). Amplía la decisión 4 de T6-1c
 4. Con destino legal todo sigue igual (T6-1c).
 5. e2e con capturas 390x844 y 1440x900, claro y oscuro, tras pulsar el control con destino técnico (plegable abierto, foco visible), sin desborde horizontal ni peticiones externas.
 
+### T6-1e. Sin «Incumplimiento legal acreditado» junto a la nota global
+
+Decidido por el usuario (2026-12-22, opción A) con el fundamento del dictamen 16, D3: no se recomienda usar «incumplimiento legal acreditado» directamente junto a la nota global. Decidido por el abogado (dictamen 16, D3), sustituye a la decisión previa UI-9a/UI-10.
+
+#### Decisiones
+
+1. Con `summaryCode === "confirmed_legal_violation"` el veredicto no pinta el título «Incumplimiento legal acreditado» ni su frase «La evidencia del informe acredita una conducta vinculada a los preceptos legales citados.». El presentador devuelve `summary: null`.
+2. Los otros cuatro resúmenes (`audit_complete`, `audit_incomplete`, `audit_failed`, `accredited_findings`) se pintan como hasta ahora. El copy sigue en core, sin cambios.
+3. Se mantienen, por la norma 19: el bloque de incumplimientos legales acreditados y el recuento por nivel con su ficha «Incumplimiento legal acreditado».
+4. Separación vertical: la explicación en negrita bajo la nota/plegable de «Provisional» lleva margen superior (`$space-xs`), para que no se peguen cuando falta el resumen.
+
+#### Criterios de aceptación
+
+1. Con `confirmed_legal_violation` el veredicto no contiene esa frase ni un `h3` de resumen; el recuento (ficha con su número) y las tarjetas legales siguen presentes.
+2. Con los demás `summaryCode` el `h3` y la frase se pintan.
+3. e2e con capturas 390x844 y 1440x900, claro y oscuro, de «provisional con tope 39» y «Metodología anterior con tope», sin desborde ni peticiones externas.
+
 ### T6-2. Etapa de consentimiento como cabecera de «Qué pasó antes y después de elegir»
 
 Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-dictamen-16-etapa-consentimiento-evaluacion-global.md), apartados A, B y C y matriz 2. Dato: `consentStage?: { status, motive }` (`core/src/public-audit-published-consent-stage-v2.ts`, 18 motivos cerrados). Decidido por el usuario (posición = cabecera del bloque, no del veredicto) y por el abogado (etiquetas y literales).
@@ -513,3 +530,22 @@ Decisiones:
 6. `aria-live` sin cambios; las animaciones no generan anuncios y el SVG sigue siendo decorativo (`aria-hidden`).
 
 Criterios de aceptación: una prueba por etapa con su glifo y su grupo animado; `is-animated` solo en la fase en curso y ninguno sin fase en curso; ausencia del anillo antiguo; e2e con `emulateMedia` que comprueba cero animaciones con `reduce` y la animación del glifo activo sin él; Lighthouse de `v2-progress` por encima de 96 en móvil y escritorio; capturas a 390 y 1440, claro, oscuro y movimiento reducido, sin desbordamiento horizontal ni peticiones externas.
+
+## 15. P-3. Orden canónico de las fases
+
+Alcance: pantalla de espera V2 (`public-audit-v2/progress/`, `public-audit-v2-admission-api.ts` solo en su lista de fases y los tipos que de ella dependen). No cambia los textos de las fases, estilos ni animaciones, ni el motor.
+
+Decisión del usuario (pregunta 1 de la espera, opción A): la interfaz sigue el orden real de ejecución del motor, que fija `PUBLIC_AUDIT_V2_PROGRESS_STAGES` en `core/src/public-audit-v2-progress.ts`:
+
+`target_resolution` → `navigation` → `deterministic_checks` → `capture` → `consent` → `luna_analysis` → `assembly`
+
+Pintadas: Localizar la web, Visitar la web, Hacer mediciones, Anotar qué ocurre, Probar el aviso de cookies, Revisar lo observado, Montar el informe.
+
+Reglas:
+
+1. Una única fuente: la web importa las fases y los códigos de progreso de `@desarrolloseguro/core/public-audit-v2-progress`. `PUBLIC_AUDIT_V2_STAGES` se conserva como reexportación del nombre en `public-audit-v2-admission-api.ts`; no hay lista propia.
+2. Excepción registrada (autorizada por el coordinador): para poder importar ese subpath se añade una única entrada `./public-audit-v2-progress` al `exports` de `core/package.json`, con el mismo formato que las demás. No cambia nada más de core.
+3. Todo lo que depende del índice (estados «Superado» de las fases anteriores, suelo monótono de P-1, número de paso del aviso `aria-live`) usa el orden canónico. Los glifos y pictogramas son por clave y no cambian.
+4. Ningún texto de fase cambia: ninguno hace referencia a otra fase.
+
+Criterios de aceptación: el orden pintado es exactamente el de core; la secuencia que emite el motor (`started` y resultado de cada fase, en orden) avanza fase a fase sin saltos ni retrocesos ni intervención del suelo; `deterministic_checks` completado ya no marca como superadas «Anotar qué ocurre» ni «Probar el aviso de cookies»; fixtures, specs y e2e con el orden canónico; capturas a 390 y 1440, claro y oscuro, con «Anotar qué ocurre» en curso, sin desbordamiento horizontal ni peticiones externas.

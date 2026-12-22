@@ -14,6 +14,7 @@ import {
 } from "./runtime-coordinator-public-audit-v2-browser.js";
 import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 import { listenRuntimeCoordinator, type RuntimeCoordinatorRunner } from "./runtime-coordinator-server.js";
+import { networkRunner } from "./public-audit-v2-network-runner-fixtures.js";
 
 /**
  * Recorrido por el socket real: cliente del worker -> transporte -> servidor del coordinador -> ruta V2 -> operación.
@@ -217,7 +218,7 @@ describe("worker to coordinator V2 browser round trip", () => {
     });
     const onProgress = vi.fn();
     const processor = createPublicAuditV2BrowserProcessorFromCoordinator({
-      runner: { execute: vi.fn(async () => ({ checks: NETWORK_CHECKS })) } as never,
+      runner: { execute: vi.fn(networkRunner(NETWORK_CHECKS)) } as never,
       coordinator: coordinator.options,
       exchange: createPublicAuditV2BrowserCoordinatorSocketExchange(coordinator.options),
       catalog: createDefaultPublicAuditTrackerCatalogV2(),

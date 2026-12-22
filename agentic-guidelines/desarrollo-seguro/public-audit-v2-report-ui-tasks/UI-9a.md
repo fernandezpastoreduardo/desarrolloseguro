@@ -1,0 +1,32 @@
+### UI-9a · Vista de progreso con URL propia
+
+- **Objetivo:** el progreso es una vista con URL `/app/v2/?audit-job=<id>&audit-host=<dominio>` (D-UI-2), con zona pantalla (D-UI-5) y solo pasos (D-UI-1).
+- **Archivos:**
+  - `public-audit-v2-routes.ts`: `buildJobHref` y lectura de `audit-job`;
+  - `public-audit-v2-page.tsx`: estado de página nuevo;
+  - `public-audit-v2/progress/*`: componentes `StageTrack` y vista, y un hook de sondeo de **un** trabajo reutilizando la lógica de `use-public-audit-v2-jobs.ts`, sin duplicarla;
+  - `public-audit-v2-request-form.tsx` o su sustituto: al admitirse, navega a la vista de progreso;
+  - e2e `e2e/public-audit-v2-progress.spec.ts`;
+  - `doc/public-audit-v2-admission.md`.
+- **Reglas:**
+  - spec §6.1;
+  - el `id` y el dominio de la URL se validan antes de llamar a la API; si no son válidos, mensaje de error y enlace a «Solicitar análisis»;
+  - una recarga reanuda el sondeo;
+  - nada en cookies ni en almacenamiento del navegador;
+  - `aria-live="polite"` solo cuando cambia el paso o el estado;
+  - paso actual con `aria-current="step"`;
+  - límite de sondeos con botón «Seguir comprobando».
+- **Aceptación:**
+  - e2e con API simulada que recorre `queued` → `running` (varias etapas y códigos) → `failed`, con recarga a mitad;
+  - teclado y reduced-motion;
+  - capturas;
+  - el e2e de `public-portal.spec.ts` que afirma «Capturando el tráfico» o «Análisis de esta sesión» se actualiza en la misma tarea;
+  - el objetivo Lighthouse `v2-progress` de UI-3 queda ≥ 96.
+- **Estado:** UI-9a aprobada por el desarrollador (2026-12-21): un análisis fallido muestra los siete pasos como «Sin información»; copy nuevo de la lámina aprobado; los literales #8a1d0e/#9c2414 pasaron a tokens (refactor previo a UI-17): `--ds-danger-ink` (chip/estado: #ffb9ae en oscuro, #8a1d0e en claro, ya existente) y `--ds-danger-text` (texto grande e iconos: #ff6a55 en oscuro, #9c2414 en claro, nuevo en `_themes.scss`). Una spec impide literales hexadecimales en los .scss de public-audit-v2/.
+- **Decisiones aprobadas por el desarrollador (2026-12-21):**
+  - UI-10: el chip «Completo» usa tono neutro, sin check.
+  - UI-13: las dos fases del estado del navegador comparten título y se distinguen por el eyebrow; el nombre accesible incluye el eyebrow.
+  - UI-11: los hechos acreditados no legales van en un plegable cerrado «Otros hechos acreditados (N)».
+  - UI-14a: una conexión es «Medido» si su certeza es `confirmed` e «Incompleto» si no.
+  - UI-15: sin explicación llana aparte (opción a); el bloque va como en la lámina b80 y la spec §6.2.
+  - UI-16a (aceptadas por el orquestador): ruta `/app/v2/?view=history` y enlace «Consultar informes anteriores».

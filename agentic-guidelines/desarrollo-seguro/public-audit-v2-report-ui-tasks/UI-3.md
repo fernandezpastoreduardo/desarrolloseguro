@@ -1,0 +1,23 @@
+### UI-3 · Lighthouse del informe y del progreso con fixtures
+
+- **Objetivo:** dar gate ≥ 96 al informe y a la vista de progreso. Hoy solo se mide `/app/v2/` vacío porque el servidor del laboratorio no sirve la API.
+- **Archivos:**
+  - `scripts/lighthouse-static-server.mjs` y `scripts/lighthouse-targets.mjs`;
+  - sus specs (`scripts/lighthouse-lab.spec.mjs` y los que correspondan);
+  - fixtures JSON en `scripts/fixtures/`;
+  - `agentic-guidelines/desarrollo-seguro/lighthouse-laboratory.md`.
+- **Fixtures:**
+  - un informe V2 válido, generado a partir de `publicAuditReportV2Fixture("browser-state")` de `apps/desarrollo-seguro/web/src/public-scan-portal/public-audit-report-test-fixture.ts` (o su nueva ruta tras UI-1) y validado con `parsePublicAuditPublicReportV2` en un test;
+  - un trabajo en estado `running` con `progress: { stage: "capture", code: "started" }` que valide el parser de `public-audit-v2-admission-api.ts`.
+- **Comportamiento del servidor:**
+  - responde **solo** a `GET /api/desarrollo-seguro/v1/public-audit-v2/reports/<id del fixture>` y a `GET …/domains/example.org/jobs/<id del fixture>`, con `Cache-Control: no-store`;
+  - cualquier otra ruta `/api/` sigue en 404;
+  - el laboratorio sigue con `--network none`.
+- **Objetivos nuevos de Lighthouse:**
+  - `v2-report`: `/app/v2/?audit-report=<id>&audit-host=example.org`;
+  - `v2-progress`: `/app/v2/?audit-job=<id>&audit-host=example.org`. Desde UI-9a esta URL pinta la vista de progreso.
+- **Aceptación:**
+  - tests del servidor: rutas servidas, ruta no servida y cabeceras;
+  - laboratorio local en Docker (comando de `lighthouse-laboratory.md`) con `v2`, `v2-report` y `v2-progress` en móvil y escritorio, y puntuaciones anotadas como línea base;
+  - si un objetivo queda hoy por debajo de 96, **no** lo silencies ni lo pases a informativo: informa de las causas al orquestador, que decide.
+- **No tocar:** el servidor de producción ni la API.

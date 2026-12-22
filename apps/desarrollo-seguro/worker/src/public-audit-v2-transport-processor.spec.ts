@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { ScanCheck } from "@desarrolloseguro/persistence";
 import { createPublicAuditV2TransportProcessor } from "./public-audit-v2-transport-processor.js";
 import type { PublicAuditProcessorClaimV2 } from "./public-audit-worker-loop-v2.js";
+import { withNetworkPhases } from "./public-audit-v2-network-runner-fixtures.js";
 
 const CLAIM: PublicAuditProcessorClaimV2 = {
   jobId: "123e4567-e89b-42d3-a456-426614174001", hostname: "example.org", profileVersion: "public-audit-v1",
@@ -27,7 +28,12 @@ function processor(execute: (...args: never[]) => Promise<{ checks: readonly Sca
   const onProgress = vi.fn();
   return {
     onProgress,
-    instance: createPublicAuditV2TransportProcessor({ runner: { execute } as never, onProgress, now: clock(), createId: randomUUID }),
+    instance: createPublicAuditV2TransportProcessor({
+      runner: { execute: withNetworkPhases(execute as () => Promise<{ checks: readonly ScanCheck[] }>) } as never,
+      onProgress,
+      now: clock(),
+      createId: randomUUID,
+    }),
   };
 }
 

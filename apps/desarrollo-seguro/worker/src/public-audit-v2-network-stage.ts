@@ -9,11 +9,23 @@ import type {
   PublicAuditProcessorFailureV2,
 } from "./public-audit-worker-loop-v2.js";
 import type { TransportV1ScanJob } from "./transport-v1-executor.js";
-import type { PublicAuditV2ProgressSequence } from "./public-audit-v2-progress-sequence.js";
+import {
+  failOpenProgressPhase,
+  PublicAuditV2ProgressSequenceError,
+  type PublicAuditV2ProgressSequence,
+} from "./public-audit-v2-progress-sequence.js";
+import type { PublicAuditV2NetworkPhaseEvent } from "./public-audit-v2-network-progress-line.js";
 
-/** The isolated transport run, reached through the runtime coordinator; the worker itself has no egress. */
+/**
+ * The isolated transport run, reached through the runtime coordinator; the worker itself has no egress.
+ * `onNetworkPhase` (E-2b) recibe Localizar y Visitar mientras la ejecución ocurre.
+ */
 export type PublicAuditTransportRunnerV2 = {
-  execute(job: TransportV1ScanJob, signal: AbortSignal): Promise<{ checks: readonly ScanCheck[] }>;
+  execute(
+    job: TransportV1ScanJob,
+    signal: AbortSignal,
+    onNetworkPhase?: (event: PublicAuditV2NetworkPhaseEvent) => void,
+  ): Promise<{ checks: readonly ScanCheck[] }>;
 };
 
 export type PublicAuditV2NetworkStageDependencies = {
@@ -56,21 +68,35 @@ export function createPublicAuditV2NetworkStage(dependencies: PublicAuditV2Netwo
       const fail = (stage: "capture" | "assembly", failureCode: "capture_failed" | "report_validation_failed"):
         PublicAuditProcessorFailureV2 => ({ outcome: "failed", analysisId: claim.analysisId, failureCode, stage });
       const startedAt = canonicalInstant(dependencies.now());
-      // La ejecución aislada resuelve el destino y visita la web en una sola llamada: el worker solo ve su final.
       progress.emit("target_resolution", "started");
+
+      // Localizar y Visitar llegan en curso desde la ejecución aislada (E-2b). Un error del emisor es de programación:
+      // se guarda y se relanza tal cual, nunca se convierte en fallo del informe.
+      let sequenceError: unknown;
+      let navigationClosed = false;
+      const onNetworkPhase = (event: PublicAuditV2NetworkPhaseEvent): void => {
+        try {
+          progress.emit(event.stage, event.code);
+        } catch (error) {
+          sequenceError = error;
+          throw error;
+        }
+        if (event.stage === "navigation" && event.code !== "started") navigationClosed = true;
+      };
 
       let checks: readonly ScanCheck[];
       try {
         checks = (await dependencies.runner.execute({
           hostname: claim.hostname, profileVersion: "transport-v1", targetUrl: null,
-        }, signal)).checks;
+        }, signal, onNetworkPhase)).checks;
       } catch {
-        progress.emit("target_resolution", "failed");
+        if (sequenceError !== undefined) throw sequenceError;
+        // Una fase de red abierta (Localizar o Visitar) se cierra como fallida antes de devolver el fallo del informe.
+        failOpenProgressPhase(progress);
         return fail("capture", "capture_failed");
       }
-      progress.emit("target_resolution", "completed");
-      progress.emit("navigation", "started");
-      progress.emit("navigation", "completed");
+      // Una ejecución correcta debe cerrar Localizar y Visitar: si no, la salida del child rompe el contrato.
+      if (progress.openStage() !== undefined || !navigationClosed) throw new PublicAuditV2ProgressSequenceError();
       progress.emit("deterministic_checks", "started");
 
       let measurement: PublicAuditV2NetworkMeasurement;

@@ -6,6 +6,7 @@ import type { PublicAuditV2BrowserCoordinatorExchange } from "./public-audit-v2-
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 import type { PublicAuditProcessorClaimV2 } from "./public-audit-worker-loop-v2.js";
+import { networkRunner } from "./public-audit-v2-network-runner-fixtures.js";
 
 const CLAIM: PublicAuditProcessorClaimV2 = {
   jobId: "123e4567-e89b-42d3-a456-426614174001", hostname: "example.org", profileVersion: "public-audit-v1",
@@ -36,7 +37,7 @@ function coordinatorReplying(answer: (requestId: string) => string) {
 
 function build(exchange: PublicAuditV2BrowserCoordinatorExchange, afterReject?: boolean, performance?: boolean) {
   const onProgress = vi.fn();
-  const execute = vi.fn(async () => ({ checks: NETWORK_CHECKS }));
+  const execute = vi.fn(networkRunner(NETWORK_CHECKS));
   const processor = createPublicAuditV2BrowserProcessorFromCoordinator({
     runner: { execute } as never,
     coordinator: { socketPath: "/run/ds/coordinator.sock", expectedSocketUid: 1101, expectedSocketGid: 1101 },

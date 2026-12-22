@@ -8,6 +8,7 @@ import { createPublicAuditV2TransportProcessor } from "./public-audit-v2-transpo
 import { createPublicAuditV2BrowserProcessor } from "./public-audit-v2-browser-processor.js";
 import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 import type { PublicAuditProcessorClaimV2, PublicAuditProcessorResultV2 } from "./public-audit-worker-loop-v2.js";
+import { withNetworkPhases } from "./public-audit-v2-network-runner-fixtures.js";
 
 /**
  * Real roles over PostgreSQL: `ds_api` admits and reads, the consumer runs as `ds_worker`. The
@@ -57,39 +58,39 @@ describePostgres.sequential("public audit V2 queue consumer over PostgreSQL", ()
     { controlId: "DS-HDR-01", evidence: { finalScheme: "https", hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: false } },
   ];
   const realProcessor = createPublicAuditV2TransportProcessor({
-    runner: { execute: async () => ({ checks: transportChecks as never }) },
+    runner: { execute: withNetworkPhases(async () => ({ checks: transportChecks as never })) },
     onProgress: () => undefined,
   });
 
   const expiredCertificateProcessor = createPublicAuditV2TransportProcessor({
     runner: {
-      execute: async () => ({
+      execute: withNetworkPhases(async () => ({
         checks: transportChecks.map((check) =>
           check.controlId === "DS-TLS-01" ? { ...check, evidence: { certificateFailureReason: "expired" } } : check) as never,
-      }),
+      })),
     },
     onProgress: () => undefined,
   });
 
   const serverErrorProcessor = createPublicAuditV2TransportProcessor({
     runner: {
-      execute: async () => ({
+      execute: withNetworkPhases(async () => ({
         checks: [
           ...transportChecks.filter((check) => check.controlId !== "DS-HTTP-01"),
           { controlId: "DS-HTTP-01", method: "HEAD", evidence: { statusCode: 503, redirectedToHttps: true, finalScheme: "https" } },
           { controlId: "DS-HTTP-01", method: "GET", evidence: { statusCode: 503, redirectedToHttps: true, finalScheme: "https" } },
         ] as never,
-      }),
+      })),
     },
     onProgress: () => undefined,
   });
 
   const nonPublicDnsProcessor = createPublicAuditV2TransportProcessor({
     runner: {
-      execute: async () => ({
+      execute: withNetworkPhases(async () => ({
         checks: transportChecks.map((check) =>
           check.controlId === "DS-DNS-01" ? { ...check, evidence: { addressClass: "reserved", aRecordCount: 1, aaaaRecordCount: 0 } } : check) as never,
-      }),
+      })),
     },
     onProgress: () => undefined,
   });
@@ -130,7 +131,7 @@ describePostgres.sequential("public audit V2 queue consumer over PostgreSQL", ()
 
   beforeAll(() => {
     browserProcessor = createPublicAuditV2BrowserProcessor({
-      runner: { execute: async () => ({ checks: transportChecks as never }) },
+      runner: { execute: withNetworkPhases(async () => ({ checks: transportChecks as never })) },
       observeBeforeChoice: async () => ({
         status: "observed", failureCode: null, requestedHostname: "example.org",
         pageLoad: "complete", pendingRequestCount: 0, observedAt: "2026-12-16T10:00:04.000Z",
