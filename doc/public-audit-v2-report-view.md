@@ -35,6 +35,8 @@ Muestra los siete pasos del análisis sobre una «pantalla» oscura (también en
 
 No hay porcentajes ni tiempos estimados: solo se indica la hora de inicio y el tiempo transcurrido. La página se actualiza sola.
 
+**La etapa en curso se mantiene a la vista.** Cuando el análisis pasa a otra etapa, la página se desplaza lo justo para que esa etapa quede visible (con movimiento suave, o de golpe si tienes activada la preferencia de reducir movimiento). Si ya se ve entera, no se mueve nada; si acabas de desplazarte tú (rueda, dedo o teclado) en los últimos 3 segundos, no te arrastra y vuelve a seguirla en el siguiente cambio. El foco del teclado nunca se mueve: así un lector de pantalla o quien navega con teclado no se ve interrumpido (el aviso de cada cambio ya lo da la región de estado). La etapa en curso lleva además un anillo que gira alrededor de su icono para que no parezca detenida; con reducir movimiento el anillo queda quieto, parcial y fijo.
+
 **Al terminar**, el informe se abre solo, sin recargar la página. El foco del teclado pasa al título del informe y un lector de pantalla oye «El análisis ha terminado. Se muestra el informe de <dominio>.». Si el análisis no se pudo terminar, no hay informe: se explica el motivo en lenguaje llano y se ofrecen **Solicitar de nuevo** y **Consultar historial**. El botón «Atrás» no vuelve a un análisis ya terminado.
 
 ## 3. El informe, bloque a bloque
