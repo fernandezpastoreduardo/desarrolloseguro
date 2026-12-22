@@ -12,6 +12,7 @@ import type { PublicAuditV2BrowserObserveOptions } from "./public-audit-v2-brows
 import { PublicAuditV2ProgressSequenceError } from "./public-audit-v2-progress-sequence.js";
 import { createPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 import type { PublicAuditProcessorClaimV2 } from "./public-audit-worker-loop-v2.js";
+import { networkRunner, withNetworkPhases } from "./public-audit-v2-network-runner-fixtures.js";
 
 const CLAIM: PublicAuditProcessorClaimV2 = {
   jobId: "123e4567-e89b-42d3-a456-426614174001", hostname: "example.org", profileVersion: "public-audit-v1",
@@ -65,10 +66,10 @@ function processor(options: {
 }) {
   const onProgress = vi.fn();
   const observe = vi.fn(options.observe ?? (async () => observed()));
-  const execute = vi.fn(async () => {
+  const execute = vi.fn(withNetworkPhases(async () => {
     if (options.runnerFails) throw new Error("secret internal detail");
     return { checks: options.checks ?? GOOD };
-  });
+  }));
   const instance = createPublicAuditV2BrowserProcessor({
     runner: { execute } as never,
     observeBeforeChoice: observe,
@@ -592,7 +593,7 @@ describe("createPublicAuditV2BrowserProcessor: progreso en curso (E-2)", () => {
   ) {
     const log: string[] = [];
     const instance = createPublicAuditV2BrowserProcessor({
-      runner: { execute: vi.fn(async () => ({ checks: GOOD })) } as never,
+      runner: { execute: vi.fn(networkRunner(GOOD)) } as never,
       observeBeforeChoice: async (_targetUrl, _signal, options) => script(options, (entry) => log.push(entry)),
       afterReject: true,
       catalog: CATALOG,

@@ -1,0 +1,145 @@
+import { describe, expect, it } from "vitest";
+import type { PublicAuditV2NetworkPhaseEvent } from "./public-audit-v2-network-progress-line.js";
+import { createPublicAuditV2NetworkStage, type PublicAuditTransportRunnerV2 } from "./public-audit-v2-network-stage.js";
+import {
+  createPublicAuditV2ProgressSequence,
+  PublicAuditV2ProgressSequenceError,
+  type PublicAuditV2ProgressSink,
+} from "./public-audit-v2-progress-sequence.js";
+import type { PublicAuditProcessorClaimV2 } from "./public-audit-worker-loop-v2.js";
+
+const CLAIM = {
+  analysisId: "123e4567-e89b-42d3-a456-426614174000",
+  hostname: "example.org",
+  targetUrl: null,
+} as unknown as PublicAuditProcessorClaimV2;
+
+type Sink = { events: { stage: string; code: string }[]; sink: PublicAuditV2ProgressSink };
+
+function recorder(): Sink {
+  const events: { stage: string; code: string }[] = [];
+  return { events, sink: (progress) => { events.push(progress); } };
+}
+
+function stageWith(runner: PublicAuditTransportRunnerV2) {
+  return createPublicAuditV2NetworkStage({
+    runner,
+    now: () => new Date("2026-12-22T10:00:00.000Z"),
+    createId: () => "5f0f3c0e-7f7b-4a57-9d2e-0c5f1b6a9e11",
+  });
+}
+
+describe("public audit V2 network stage (E-2b live phases)", () => {
+  it("forwards Localizar and Visitar to the sink while the run is still going", async () => {
+    const { events, sink } = recorder();
+    const seenBeforeResolve: { stage: string; code: string }[][] = [];
+    const runner: PublicAuditTransportRunnerV2 = {
+      execute: async (_job, _signal, onNetworkPhase) => {
+        onNetworkPhase?.({ stage: "target_resolution", code: "completed" });
+        onNetworkPhase?.({ stage: "navigation", code: "started" });
+        seenBeforeResolve.push([...events]);
+        onNetworkPhase?.({ stage: "navigation", code: "completed" });
+        return { checks: [] };
+      },
+    };
+
+    await stageWith(runner).measure(CLAIM, new AbortController().signal, createPublicAuditV2ProgressSequence(sink));
+
+    expect(seenBeforeResolve).toEqual([[
+      { stage: "target_resolution", code: "started" },
+      { stage: "target_resolution", code: "completed" },
+      { stage: "navigation", code: "started" },
+    ]]);
+    expect(events.slice(0, 4)).toEqual([
+      { stage: "target_resolution", code: "started" },
+      { stage: "target_resolution", code: "completed" },
+      { stage: "navigation", code: "started" },
+      { stage: "navigation", code: "completed" },
+    ]);
+  });
+
+  it("forwards partial phases as they arrive", async () => {
+    const { events, sink } = recorder();
+    const runner: PublicAuditTransportRunnerV2 = {
+      execute: async (_job, _signal, onNetworkPhase) => {
+        const phases: PublicAuditV2NetworkPhaseEvent[] = [
+          { stage: "target_resolution", code: "partial" },
+          { stage: "navigation", code: "started" },
+          { stage: "navigation", code: "partial" },
+        ];
+        for (const phase of phases) onNetworkPhase?.(phase);
+        return { checks: [] };
+      },
+    };
+
+    await stageWith(runner).measure(CLAIM, new AbortController().signal, createPublicAuditV2ProgressSequence(sink));
+
+    expect(events.slice(0, 4)).toEqual([
+      { stage: "target_resolution", code: "started" },
+      { stage: "target_resolution", code: "partial" },
+      { stage: "navigation", code: "started" },
+      { stage: "navigation", code: "partial" },
+    ]);
+  });
+
+  it("closes an open Visitar as failed when the run fails after it opened, and returns the closed capture failure", async () => {
+    const { events, sink } = recorder();
+    const runner: PublicAuditTransportRunnerV2 = {
+      execute: async (_job, _signal, onNetworkPhase) => {
+        onNetworkPhase?.({ stage: "target_resolution", code: "completed" });
+        onNetworkPhase?.({ stage: "navigation", code: "started" });
+        throw new Error("executor_failed");
+      },
+    };
+
+    const outcome = await stageWith(runner).measure(CLAIM, new AbortController().signal, createPublicAuditV2ProgressSequence(sink));
+
+    expect(outcome).toEqual({ outcome: "failed", analysisId: CLAIM.analysisId, failureCode: "capture_failed", stage: "capture" });
+    expect(events).toEqual([
+      { stage: "target_resolution", code: "started" },
+      { stage: "target_resolution", code: "completed" },
+      { stage: "navigation", code: "started" },
+      { stage: "navigation", code: "failed" },
+    ]);
+  });
+
+  it("closes an open Localizar as failed when the run fails before it resolves", async () => {
+    const { events, sink } = recorder();
+    const runner: PublicAuditTransportRunnerV2 = { execute: async () => { throw new Error("executor_failed"); } };
+
+    const outcome = await stageWith(runner).measure(CLAIM, new AbortController().signal, createPublicAuditV2ProgressSequence(sink));
+
+    expect(outcome).toMatchObject({ outcome: "failed", failureCode: "capture_failed" });
+    expect(events).toEqual([
+      { stage: "target_resolution", code: "started" },
+      { stage: "target_resolution", code: "failed" },
+    ]);
+  });
+
+  it("propagates a progress order violation instead of turning it into a report failure", async () => {
+    const { sink } = recorder();
+    const runner: PublicAuditTransportRunnerV2 = {
+      execute: async (_job, _signal, onNetworkPhase) => {
+        onNetworkPhase?.({ stage: "target_resolution", code: "completed" });
+        onNetworkPhase?.({ stage: "navigation", code: "completed" });
+        return { checks: [] };
+      },
+    };
+
+    await expect(stageWith(runner).measure(CLAIM, new AbortController().signal, createPublicAuditV2ProgressSequence(sink)))
+      .rejects.toBeInstanceOf(PublicAuditV2ProgressSequenceError);
+  });
+
+  it("refuses a successful run that leaves Visitar unclosed, as an output contract violation", async () => {
+    const { sink } = recorder();
+    const runner: PublicAuditTransportRunnerV2 = {
+      execute: async (_job, _signal, onNetworkPhase) => {
+        onNetworkPhase?.({ stage: "target_resolution", code: "completed" });
+        return { checks: [] };
+      },
+    };
+
+    await expect(stageWith(runner).measure(CLAIM, new AbortController().signal, createPublicAuditV2ProgressSequence(sink)))
+      .rejects.toBeInstanceOf(PublicAuditV2ProgressSequenceError);
+  });
+});

@@ -49,8 +49,8 @@ Secuencia de un análisis completado con navegador:
 
 | Fase | Evento | Origen |
 |------|--------|--------|
-| 1 `target_resolution` | `started`, `completed` (o `failed`) | fin de la ejecución aislada de red |
-| 2 `navigation` | `started`, `completed` | mismo punto (la visita ocurre en la ejecución aislada) |
+| 1 `target_resolution` | `started`, `completed` o `partial` (o `failed`) | en vivo desde la ejecución aislada de red (E-2b) |
+| 2 `navigation` | `started`, `completed`, `partial` o `failed` | en vivo desde la ejecución aislada de red (E-2b) |
 | 3 `deterministic_checks` | `started`, `completed` (o `failed`) | baseline determinista |
 | 4 `capture` | `started`; luego `completed`, `partial` o `failed` | observación de navegador y medición de rendimiento |
 | 5 `consent` | `unavailable`, o `started` + `completed`/`partial` | rechazo posterior (solo con la bandera de rechazo) |
@@ -61,7 +61,7 @@ Sin navegador (bandera apagada) el procesador de red emite `capture`, `consent` 
 
 Si una medición falla, el progreso se detiene en la fase fallida: no se emiten las posteriores.
 
-Desviaciones vigentes tras E-2: (1) `target_resolution` y `navigation` siguen emitiéndose al terminar la ejecución aislada de red, porque el worker solo ve su final (ver «Progreso en curso (E-2)»); (2) la medición de rendimiento se cuenta dentro de `capture`; (3) `luna_analysis` es siempre `unavailable` mientras Luna esté apagada.
+Desviaciones vigentes tras E-2b: (1) la medición de rendimiento se cuenta dentro de `capture`; (2) `luna_analysis` es siempre `unavailable` mientras Luna esté apagada. Las fases de red son en vivo (ver «Progreso en curso de red (E-2b)»).
 
 Criterios de aceptación de progreso:
 - Recorrido completo: secuencia monótona que cubre las siete fases en el orden canónico (`public-audit-v2-browser-processor.spec.ts`, `public-audit-v2-browser-wiring.integration.spec.ts`).
@@ -91,6 +91,47 @@ Criterios de aceptación E-2:
 - Procesador: `capture` y `consent` llegan al sumidero antes de que la observación termine, y el fallo tras la lectura cierra `consent` como `failed` (`public-audit-v2-browser-processor.spec.ts`).
 - Recorrido integrado con Chromium: `capture:completed` y `consent:started` llegan antes de que el intercambio devuelva la respuesta final, y la secuencia completa es monótona (`public-audit-v2-browser-wiring.integration.spec.ts`).
 - Sin navegador: la secuencia del procesador de red no cambia (`public-audit-v2-browser-wiring.integration.spec.ts`).
+
+## Progreso en curso de red (E-2b)
+
+Alcance: `target_resolution` (Localizar) y `navigation` (Visitar) se publican mientras ocurre la ejecución aislada de red, no al terminarla. Sin cambios de medición: las mismas cinco sondas, la misma concurrencia y el mismo informe.
+
+Sondas y fases (orden de `NETWORK_PROBE_OPERATIONS`):
+- Localizar: sonda `dns`.
+- Visitar: sondas `tls`, `http-head`, `http-get` y `headers`. Cuentan en Visitar por decisión del desarrollador, aunque `tls` corra en paralelo a `dns`.
+- Una sonda cuenta como «con evidencia» si su resultado tiene al menos una clave de `evidence`. Una sonda sin resultado (error del broker) cuenta como «sin evidencia».
+
+Contrato del canal:
+- Línea de progreso de red: `{"protocolVersion":1,"requestId":…,"progress":{"stage":…,"code":…}}` (mismo formato que la de navegador; el vocabulario que acepta cada canal es el suyo)., por el mismo canal que la observación de navegador: child de transporte (stdout) → adaptador Docker → sesión del coordinador → coordinador (socket) → `RuntimeCoordinatorExecutor` → procesador de red del worker.
+- Solo se emite si la petición pide progreso de red: campo nuevo `networkProgress: true` en `TransportV1ExecutorRequest`, presente solo cuando la ejecución la pide el procesador V2. Sin ese campo el child no escribe líneas de progreso y las ejecuciones V1 no cambian.
+- Eventos permitidos, y solo estos: `target_resolution` con `completed` o `partial`; `navigation` con `started`, y después `completed`, `partial` o `failed`. El `started` de `target_resolution` y el `failed` cuando la ejecución no tiene ninguna evidencia los emite el worker, como hoy: el child no los escribe.
+- Validación estricta en el destino: vocabulario cerrado, `requestId` propio, forma exacta (tres claves) y `protocolVersion` 1. Una línea inválida, o una línea de progreso sin haberla pedido, hace fallar la ejecución con `executor_response_invalid` en el worker; nunca se ignora en silencio.
+- Las líneas de progreso no forman parte de la respuesta final y cuentan dentro del tope de bytes de la respuesta. Ninguna línea de progreso sale tras la respuesta final.
+- Sin datos observados: ninguna línea lleva hostname, URL, cabeceras, cookies, IP ni valores de sonda.
+
+Reglas de la secuencia (en el child, con el resultado de cada sonda):
+1. Al terminar `dns` con evidencia: `target_resolution completed`, y después `navigation started`. El evento marca el momento en que se abre Visitar (cuando Localizar cierra), no el despacho de la primera sonda HTTP: con concurrencia 2, `tls` puede terminar antes que `dns` y la primera sonda HTTP puede despacharse antes.
+2. Al terminar `dns` sin evidencia: `target_resolution` queda abierto y `navigation` no se abre todavía. Al terminar la ejecución:
+   - si alguna sonda tiene evidencia, `target_resolution partial` y después `navigation started` y su cierre;
+   - si ninguna sonda tiene evidencia, la ejecución falla con `NetworkObservationUnavailableError` como hoy, y el worker cierra `target_resolution failed`.
+3. `navigation` se cierra cuando terminan sus cuatro sondas (`tls`, `http-head`, `http-get`, `headers`):
+   - `completed` si las cuatro tienen evidencia;
+   - `partial` si al menos una tiene evidencia y al menos una no;
+   - `failed` si ninguna tiene evidencia (la ejecución sigue con evidencia de `dns`, así que el informe se publica como parcial).
+4. Una fase de red nunca se cierra dos veces ni se cierra `navigation` antes de que cierre `target_resolution`.
+
+Reglas del procesador de red (`public-audit-v2-network-stage.ts`):
+- Cada línea válida se reenvía al emisor de secuencia en cuanto llega. Un error del emisor (`public_audit_v2_progress_sequence_invalid`) se propaga como error de programación y no se convierte en fallo del informe, aunque la ejecución haya llegado a fallar después.
+- Si la ejecución termina con éxito y alguna fase de red queda abierta, es una violación del contrato de salida: se lanza `public_audit_v2_progress_sequence_invalid`.
+- Si la ejecución falla con una fase de red abierta, esa fase se cierra `failed` (`target_resolution` si no hay `navigation` abierto; `navigation` en otro caso). Después el fallo sigue el camino actual (`capture_failed`).
+
+Criterios de aceptación E-2b:
+- Módulo: serialización, validación y rechazo de líneas de red, con forma exacta, `requestId` y vocabulario, y escritor que solo existe si se pide (`public-audit-v2-network-progress-line.spec.ts`); reglas de cada caso de la tabla anterior, incluido TLS terminando antes que DNS y DNS fallido con evidencia en otras sondas (`transport-v1-network-phase-tracker.spec.ts`); emisión en vivo por la ejecución de red, y cierre `partial` de Localizar (`transport-v1-executor.spec.ts`).
+- Protocolo: el campo `networkProgress` es opcional y solo admite `true`; sin él la validación V1 no cambia (`transport-v1-executor-protocol.spec.ts`).
+- Cadena: el adaptador Docker entrega las líneas en curso y las saca de la salida final (`docker-process-adapter.spec.ts`); `RuntimeCoordinatorExecutor` pide el progreso, valida cada línea y reenvía los errores del emisor (`runtime-coordinator-executor.spec.ts`); el servidor del coordinador escribe las líneas solo si se piden (`runtime-coordinator-server.spec.ts`).
+- Procesador: las fases de red llegan al sumidero antes de que termine la ejecución; una fase abierta que falla se cierra `failed`; un error de secuencia se propaga y no se vuelve fallo del informe; una ejecución correcta sin Visitar cerrada es violación del contrato (`public-audit-v2-network-stage.spec.ts`); el procesador de transporte conserva su secuencia (`public-audit-v2-transport-processor.spec.ts`).
+- Recorrido integrado: un ejecutor de red que emite Localizar y Visitar llega al sumidero en vivo a través del socket real del coordinador y del ejecutor del worker, y un fallo cierra Visitar como `failed` (`public-audit-v2-network-progress-chain.integration.spec.ts`). El recorrido completo con la observación de navegador conserva su orden (`public-audit-v2-browser-wiring.integration.spec.ts`).
+- Sin progreso pedido (V1): la secuencia de eventos del coordinador y de la sesión no cambia.
 
 ## Límites
 

@@ -9,6 +9,7 @@ import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-
 import { mapPerformanceStageRow } from "./public-audit-v2-performance-stage-row.js";
 import { createPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 import type { PublicAuditProcessorClaimV2 } from "./public-audit-worker-loop-v2.js";
+import { networkRunner } from "./public-audit-v2-network-runner-fixtures.js";
 
 /*
  * Etapa de rendimiento (tarea 7b) en el procesador V2: sin bandera no cambia nada; con filas, se publican con su
@@ -58,7 +59,7 @@ function measuredRows(): PublicAuditPerformanceMeasurementV1[] {
 
 function processor(measurePerformance?: (targetUrl: string, signal: AbortSignal) => Promise<PublicAuditPerformanceMeasurementV1[]>) {
   let tick = Date.parse("2026-12-16T10:00:00.000Z");
-  const execute = vi.fn(async () => ({ checks: GOOD }));
+  const execute = vi.fn(networkRunner(GOOD));
   const observe = vi.fn(async () => observed);
   const instance = createPublicAuditV2BrowserProcessor({
     runner: { execute } as never,

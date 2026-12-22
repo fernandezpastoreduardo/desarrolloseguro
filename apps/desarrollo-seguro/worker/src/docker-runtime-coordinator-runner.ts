@@ -37,6 +37,7 @@ import {
   type PublicAuditV2BrowserRunResult,
 } from "./public-audit-v2-browser-run-contract.js";
 import { parsePublicAuditV2BrowserProgressLine, type PublicAuditV2BrowserPhaseEvent } from "./public-audit-v2-browser-progress-line.js";
+import { parsePublicAuditV2NetworkProgressLine, type PublicAuditV2NetworkPhaseEvent } from "./public-audit-v2-network-progress-line.js";
 import {
   initializeBrokerVolume,
   isSafeBrokerStartupFailure,
@@ -106,9 +107,11 @@ export type DockerRuntimeCoordinatorRunnerOptions = {
 };
 
 export type DockerRuntimeSession = {
+  /** `onNetworkPhase` (E-2b) recibe las líneas de progreso de red ya validadas frente a la petición. */
   execute(
     request: TransportV1ExecutorRequest,
     signal: AbortSignal,
+    onNetworkPhase?: (event: PublicAuditV2NetworkPhaseEvent) => void,
   ): Promise<unknown>;
   observePrivacy?(request: TransportV1ExecutorRequest, signal: AbortSignal, onProgress?: (event: PublicAuditProgressEvent) => void): Promise<PrivacyBrowserObservation>;
   close(): Promise<void>;
@@ -129,7 +132,7 @@ export function createDockerRuntimeCoordinatorRunner(
 ): RuntimeCoordinatorRunner {
   const diagnostic = factory.diagnostic ?? createJsonLineRuntimeDiagnostic();
   return {
-    async execute(request, signal, onProgress): Promise<
+    async execute(request, signal, onProgress, onNetworkPhase): Promise<
       Omit<ScanRunInput, "jobId" | "leaseToken" | "hostname" | "profileVersion">
     > {
       if (signal.aborted) throw new Error("request_aborted");
@@ -152,7 +155,7 @@ export function createDockerRuntimeCoordinatorRunner(
         let responseInput: unknown;
         onProgress?.({ aspect: "security", state: "running" });
         try {
-          responseInput = await session.execute(request, signal);
+          responseInput = await session.execute(request, signal, onNetworkPhase);
         } catch (error) {
           throw withRuntimeBoundaryDiagnostic(error, "executor_execution");
         }
@@ -450,7 +453,7 @@ export function createDockerRuntimeSessionFactory(
       }
 
       return {
-        execute: async (executorRequest, executorSignal) => {
+        execute: async (executorRequest, executorSignal, onNetworkPhase) => {
           if (closed || executorSignal.aborted) throw new Error("request_aborted");
           executorMayExist = true;
           try {
@@ -463,6 +466,11 @@ export function createDockerRuntimeSessionFactory(
               true,
               getExecutorCommandTimeoutMs(executorRequest.profileVersion),
               dockerSocketPath,
+              undefined,
+              undefined,
+              undefined,
+              onNetworkPhase === undefined ? undefined : (line: string) =>
+                onNetworkPhase(parsePublicAuditV2NetworkProgressLine(line, executorRequest.requestId)),
             );
             try {
               return JSON.parse(output.trim()) as unknown;

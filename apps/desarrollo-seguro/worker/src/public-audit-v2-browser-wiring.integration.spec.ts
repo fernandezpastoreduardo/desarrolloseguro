@@ -33,6 +33,7 @@ import {
 } from "./public-audit-v2-browser-run-contract.js";
 import { createPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 import type { PublicAuditProcessorClaimV2, PublicAuditProcessorResultV2 } from "./public-audit-worker-loop-v2.js";
+import { networkRunner } from "./public-audit-v2-network-runner-fixtures.js";
 
 /*
  * Recorrido V2 de navegador, de extremo a extremo y sin Docker (W6 y especificación de carga completa):
@@ -265,7 +266,7 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
   ) {
     const onProgress = vi.fn(sink);
     const processor = createPublicAuditV2BrowserProcessorFromCoordinator({
-      runner: { execute: vi.fn(async () => ({ checks: GOOD_NETWORK })) } as never,
+      runner: { execute: vi.fn(networkRunner(GOOD_NETWORK)) } as never,
       coordinator: { socketPath: "/run/ds/coordinator.sock", expectedSocketUid: 1101, expectedSocketGid: 1101 },
       catalog: CATALOG,
       onProgress,
@@ -386,7 +387,7 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
   it("with the browser off the network phases keep their order and the browser phases stay unavailable (E-2)", async () => {
     const order: string[] = [];
     const transport = createPublicAuditV2TransportProcessor({
-      runner: { execute: vi.fn(async () => ({ checks: GOOD_NETWORK })) } as never,
+      runner: { execute: vi.fn(networkRunner(GOOD_NETWORK)) } as never,
       onProgress: (event) => order.push(`${event.stage}:${event.code}`),
       now: () => new Date("2026-12-16T10:00:00.000Z"),
       createId: randomUUID,

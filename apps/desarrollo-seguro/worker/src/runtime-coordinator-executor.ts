@@ -15,6 +15,7 @@ import { RUNTIME_COORDINATOR_CLIENT_TIMEOUT_MS } from "./runtime-coordinator-tim
 import { readRuntimeCoordinatorSocketTrust } from "./runtime-coordinator-socket-trust.js";
 import { parsePublicAuditProgressEvent, parseScanFailureDiagnostic, type PublicAuditProgressEvent, type ScanFailureDiagnostic } from "@desarrolloseguro/core";
 import { attachScanFailureDiagnostic } from "./runtime-diagnostics.js";
+import { parsePublicAuditV2NetworkProgressLine, type PublicAuditV2NetworkPhaseEvent } from "./public-audit-v2-network-progress-line.js";
 
 export type RuntimeCoordinatorExecutorOptions = {
   socketPath: string;
@@ -60,6 +61,20 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
     return this.executeRequest(job, signal, onProgress);
   }
 
+  /**
+   * Ejecución de red del procesador V2 (E-2b): pide progreso de Localizar y Visitar. Las líneas llegan en curso
+   * y se validan frente a la petición; sin pedirlas, el coordinador no las envía.
+   */
+  async executeWithNetworkProgress(
+    job: TransportV1ScanJob,
+    signal: AbortSignal,
+    onNetworkPhase?: (event: PublicAuditV2NetworkPhaseEvent) => void,
+  ): Promise<
+    Omit<ScanRunInput, "jobId" | "leaseToken" | "hostname" | "profileVersion">
+  > {
+    return this.executeRequest(job, signal, undefined, undefined, onNetworkPhase);
+  }
+
   /** Executes an explicitly public request and waits for its correlated rendezvous signal. */
   async executeWithPublicAuditCaptureReady(
     job: TransportV1ScanJob,
@@ -79,6 +94,7 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
     signal: AbortSignal,
     onProgress?: (event: PublicAuditProgressEvent) => Promise<void>,
     captureReady?: { analysisId: string; onCaptureReady: (event: PublicAuditCaptureReadyEventV1) => Promise<void> },
+    onNetworkPhase?: (event: PublicAuditV2NetworkPhaseEvent) => void,
   ): Promise<
     Omit<ScanRunInput, "jobId" | "leaseToken" | "hostname" | "profileVersion">
   > {
@@ -91,6 +107,7 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
         hostname: normalizeHostname(job.hostname),
         profileVersion: job.profileVersion,
         ...(captureReady ? { publicAuditAnalysisId: captureReady.analysisId } : {}),
+        ...(onNetworkPhase ? { networkProgress: true } : {}),
         ...(job.profileVersion === "domain-v5" && job.targetUrl !== null ? { targetUrl: job.targetUrl } : {}),
       });
     } catch {
@@ -102,7 +119,7 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
     }
 
     await this.assertReady();
-    return this.exchange(request, serializedRequest, signal, onProgress, captureReady?.onCaptureReady);
+    return this.exchange(request, serializedRequest, signal, onProgress, captureReady?.onCaptureReady, onNetworkPhase);
   }
 
   async assertReady(): Promise<void> {
@@ -121,6 +138,7 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
     signal: AbortSignal,
     onProgress?: (event: PublicAuditProgressEvent) => Promise<void>,
     onCaptureReady?: (event: PublicAuditCaptureReadyEventV1) => Promise<void>,
+    onNetworkPhase?: (event: PublicAuditV2NetworkPhaseEvent) => void,
   ): Promise<
     Omit<ScanRunInput, "jobId" | "leaseToken" | "hostname" | "profileVersion">
   > {
@@ -156,7 +174,20 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
         reject(error);
       };
 
-      const consumePayload = async (payload: unknown): Promise<void> => {
+      const consumePayload = async (payload: unknown, text: string): Promise<void> => {
+        if (hasNetworkProgressField(payload)) {
+          if (!onNetworkPhase) throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
+          let event: PublicAuditV2NetworkPhaseEvent;
+          try {
+            event = parsePublicAuditV2NetworkProgressLine(text, request.requestId);
+          } catch {
+            throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
+          }
+          // Un error del emisor de secuencia sale tal cual: el procesador de red lo distingue de un fallo del informe.
+          onNetworkPhase(event);
+          return;
+        }
+
         if (hasPublicAuditCaptureReadyField(payload)) {
           const ready = parsePublicAuditCaptureReadyMessage(payload, request.requestId, request.publicAuditAnalysisId);
           if (!onCaptureReady || !ready || captureReadyReceived) {
@@ -208,7 +239,7 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
             } catch {
               throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
             }
-            await consumePayload(payload);
+            await consumePayload(payload, line);
           }).catch((error: unknown) => {
             const attached = error instanceof Error && "scanFailureDiagnostic" in error
               ? parseScanFailureDiagnostic(error.scanFailureDiagnostic)
@@ -238,7 +269,7 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
             } catch {
               throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
             }
-            await consumePayload(payload);
+            await consumePayload(payload, finalLine);
           }
           if (responsePayload === undefined) throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
           const response = parseTransportV1ExecutorResponse(
@@ -302,6 +333,11 @@ function isProgressMessage(value: unknown, requestId: string): value is { progre
     (value as Record<string, unknown>).protocolVersion === 1 &&
     (value as Record<string, unknown>).requestId === requestId &&
     Object.hasOwn(value, "progressEvent");
+}
+
+/** Línea de progreso de red (E-2b): lleva `progress`, nunca la respuesta final. */
+function hasNetworkProgressField(value: unknown): boolean {
+  return typeof value === "object" && value !== null && !Array.isArray(value) && Object.hasOwn(value, "progress");
 }
 
 function hasPublicAuditCaptureReadyField(value: unknown): boolean {
