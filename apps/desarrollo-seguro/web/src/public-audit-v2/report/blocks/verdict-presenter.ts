@@ -28,7 +28,8 @@ export type VerdictModel = {
   readonly destination: { readonly kind: "final"; readonly hostname: string } | { readonly kind: "unknown" } | null;
   readonly observedAt: string;
   readonly status: PublicAuditReport["status"];
-  readonly summary: { readonly title: string; readonly description: string };
+  /** Resumen por nivel; `null` con `confirmed_legal_violation`: no va junto a la nota (dictamen 16, D3; T6-1e). */
+  readonly summary: { readonly title: string; readonly description: string } | null;
   readonly score: VerdictScore;
   readonly counts: { readonly legal: number; readonly pending: number; readonly unmeasured: number };
   readonly caps: readonly VerdictCap[];
@@ -136,7 +137,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     destination: selectDestination(report),
     observedAt: formatAuditDate(report.completedAt),
     status: report.status,
-    summary: resolvePublicAuditSummaryCopyV1(report.summaryCode),
+    summary: report.summaryCode === "confirmed_legal_violation" ? null : resolvePublicAuditSummaryCopyV1(report.summaryCode),
     score,
     counts: {
       legal: report.findings.filter(({ status, classification }) => status === "accredited" && classification === "legal").length,

@@ -30,8 +30,12 @@ export function VerdictBlock({ model }: { model: VerdictModel }) {
               {score.cause && <p>Causa: {score.cause}</p>}
             </div>
           )}
-          <h3>{model.summary.title}</h3>
-          <p>{model.summary.description}</p>
+          {model.summary !== null && (
+            <>
+              <h3>{model.summary.title}</h3>
+              <p>{model.summary.description}</p>
+            </>
+          )}
           <p className="ds-verdict__strong">{VERDICT_COPY.scoreExplanation}</p>
           <p>{VERDICT_COPY.unmeasuredSentence}</p>
         </div>

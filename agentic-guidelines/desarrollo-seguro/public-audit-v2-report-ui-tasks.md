@@ -542,6 +542,14 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Aceptación:** spec §12, T6-1d.
 - **Estado:** implementada (feat/v2-report-t6-1d-cap-link-technical): el presentador elige destino legal o técnico (pendiente o inexistente, ninguno) y el módulo de foco abre los `<details>` cerrados antes de enfocar el título.
 
+### T6-1e · Sin «Incumplimiento legal acreditado» junto a la nota
+
+- **Objetivo:** quitar del veredicto el resumen «Incumplimiento legal acreditado» y su frase, junto a la nota global (dictamen 16, D3).
+- **Archivos:** `report/blocks/verdict-*` y sus specs, `verdict.scss`, specs del veredicto, spec §12 T6-1e.
+- **Reglas:** spec §12, T6-1e. Se mantienen el recuento por nivel y el bloque legal (norma 19). Sin tocar core, API, worker, `progress/` ni `/app/` V1.
+- **Aceptación:** spec §12, T6-1e.
+- **Estado:** implementada (feat/v2-report-t6-1e-verdict-level-statement): `summary` es `null` con `confirmed_legal_violation`, el recuento y el bloque legal siguen, y la explicación bajo la nota gana margen superior.
+
 ### T6-2 · Etapa de consentimiento en «Qué pasó antes y después de elegir»
 
 - **Objetivo:** mostrar `consentStage` como cabecera del bloque del recorrido, con las etiquetas y literales del dictamen n.º 16 (A, B, C).

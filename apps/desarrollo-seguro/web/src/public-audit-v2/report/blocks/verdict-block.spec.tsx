@@ -4,6 +4,7 @@ import { PublicAuditReportView } from "../public-audit-report.js";
 import { publicAuditReportFixture, publicAuditReportV2Fixture } from "../public-audit-report-test-fixture.js";
 import { parsePublicAuditReportResponse } from "../public-audit-report-parser.js";
 import { selectVerdict } from "./verdict-presenter.js";
+import { legalCapReportWithScoreV3 } from "./verdict-legal-cap-fixtures.js";
 
 describe("Cabecera y veredicto del informe", () => {
   afterEach(cleanup);
@@ -81,5 +82,22 @@ describe("Cabecera y veredicto del informe", () => {
     const nonSourceAnchors = [...container.querySelectorAll("a[href^='#']")]
       .filter((anchor) => !anchor.getAttribute("href")?.startsWith("#public-audit-source-"));
     expect(nonSourceAnchors).toHaveLength(0);
+  });
+
+  it("T6-1e: con incumplimiento legal acreditado no hay resumen junto a la nota, pero sí recuento y bloque legal", () => {
+    const report = legalCapReportWithScoreV3();
+    expect(selectVerdict(report).summary).toBeNull();
+    const { container } = render(<PublicAuditReportView report={report} />);
+    const verdict = container.querySelector(".ds-verdict")!;
+    expect(verdict.textContent).not.toMatch(/acredita una conducta vinculada/u);
+    expect(verdict.querySelector(".ds-verdict__text h3")).toBeNull();
+    const counts = within(verdict as HTMLElement).getByRole("list", { name: "Recuento por nivel" });
+    expect(within(counts).getByText("Incumplimiento legal acreditado").closest("[role=listitem]")).toHaveTextContent("1");
+    expect(container.querySelector("[id^='legal-finding-']")).not.toBeNull();
+  });
+
+  it("T6-1e: los demás resúmenes se siguen pintando", () => {
+    const { container } = render(<PublicAuditReportView report={publicAuditReportFixture()} />);
+    expect(container.querySelector(".ds-verdict__text h3")).not.toBeNull();
   });
 });
