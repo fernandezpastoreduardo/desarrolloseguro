@@ -1,0 +1,103 @@
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { PublicAuditReportView } from "../public-audit-report.js";
+import { publicAuditReportV2Fixture } from "../public-audit-report-test-fixture.js";
+import { SCORE_V3_COPY, scoreCoverageSentence } from "../../copy/score-v3-copy.js";
+import { selectVerdict } from "./verdict-presenter.js";
+import { legalCapReportWithScoreV3 } from "./verdict-legal-cap-fixtures.js";
+import { reportWithScoreV3 } from "./verdict-score-v3-fixtures.js";
+
+function mockMotionPreference(reduce: boolean): void {
+  vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: reduce }));
+}
+
+describe("Cobertura D1 en el veredicto (T6-1c)", () => {
+  afterEach(cleanup);
+
+  it("provisional: «Provisional» seguido de «N de M comprobaciones resueltas.» y antes del texto breve", () => {
+    const { container } = render(<PublicAuditReportView report={reportWithScoreV3({ score: 70, provisional: true })} />);
+    const row = container.querySelector(".ds-verdict__score-chips") as HTMLElement;
+    expect(row.textContent).toBe("Provisional17 de 20 comprobaciones resueltas.");
+    expect(row.querySelector(".ds-verdict__coverage")?.textContent).toBe("17 de 20 comprobaciones resueltas.");
+    const text = container.querySelector(".ds-verdict__text")?.textContent ?? "";
+    expect(text.indexOf("17 de 20 comprobaciones resueltas.")).toBeLessThan(text.indexOf(SCORE_V3_COPY.provisionalShort));
+  });
+
+  it("no provisional con scoreV3: solo la cobertura, sin etiqueta", () => {
+    const { container } = render(<PublicAuditReportView report={reportWithScoreV3({ score: 81 })} />);
+    expect(container.querySelector(".ds-verdict__score-chips")?.textContent).toBe("20 de 20 comprobaciones resueltas.");
+    expect(container.querySelector(".ds-verdict__score-chips .ds-report-chip")).toBeNull();
+  });
+
+  it("«Sin nota» no muestra cobertura; nunca aparece un porcentaje", () => {
+    const { container } = render(<PublicAuditReportView report={reportWithScoreV3({ score: null, unavailableReason: "no_evaluable_dimensions" })} />);
+    expect(container.querySelector(".ds-verdict__score-chips")?.textContent).toBe("Sin nota");
+    expect(container.querySelector(".ds-verdict__coverage")).toBeNull();
+    expect(selectVerdict(reportWithScoreV3({ score: null })).coverage).toBeNull();
+  });
+
+  it("informe sin scoreV3 no muestra cobertura", () => {
+    const { container } = render(<PublicAuditReportView report={publicAuditReportV2Fixture("complete")} />);
+    expect(container.querySelector(".ds-verdict__coverage")).toBeNull();
+    expect(container.querySelector(".ds-verdict__text")?.textContent ?? "").not.toMatch(/comprobaciones resueltas|\d\s*%/u);
+  });
+
+  it("el presentador entrega las cifras tal cual y la frase sale del literal D1", () => {
+    expect(selectVerdict(reportWithScoreV3({ score: 70, provisional: true })).coverage).toEqual({ resolved: 17, total: 20 });
+    expect(scoreCoverageSentence(14, 20)).toBe("14 de 20 comprobaciones resueltas.");
+  });
+});
+
+describe("Control del hallazgo del tope D3 (T6-1c)", () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it("se pinta bajo el literal del tope, como botón sin href ni anclas", () => {
+    const { container } = render(<PublicAuditReportView report={legalCapReportWithScoreV3()} />);
+    const caps = screen.getByRole("group", { name: "Límites de nota por severidad acreditada" });
+    const button = within(caps).getByRole("button", { name: SCORE_V3_COPY.capFindingLink });
+    expect(button.tagName).toBe("BUTTON");
+    expect(button).not.toHaveAttribute("href");
+    expect(caps.querySelector(".ds-verdict__cap-sentence")?.nextElementSibling).toContainElement(button);
+    expect(container.querySelector("a[href^='#']")).toBeNull();
+    expect(selectVerdict(legalCapReportWithScoreV3()).capFindingTargetId).toMatch(/^legal-finding-/u);
+  });
+
+  it("al pulsarlo lleva el foco al título de la tarjeta, desplaza con animación y no cambia la URL", () => {
+    mockMotionPreference(false);
+    render(<PublicAuditReportView report={legalCapReportWithScoreV3()} />);
+    const title = document.querySelector("h3[id^='legal-finding-']") as HTMLElement;
+    title.scrollIntoView = vi.fn();
+    const before = window.location.href;
+    const historyLength = window.history.length;
+    fireEvent.click(screen.getByRole("button", { name: SCORE_V3_COPY.capFindingLink }));
+    expect(document.activeElement).toBe(title);
+    expect(title).toHaveAttribute("tabindex", "-1");
+    expect(title.scrollIntoView).toHaveBeenCalledWith({ block: "start", behavior: "smooth" });
+    expect(window.location.href).toBe(before);
+    expect(window.history.length).toBe(historyLength);
+  });
+
+  it("con prefers-reduced-motion usa desplazamiento sin animación", () => {
+    mockMotionPreference(true);
+    render(<PublicAuditReportView report={legalCapReportWithScoreV3()} />);
+    const title = document.querySelector("h3[id^='legal-finding-']") as HTMLElement;
+    title.scrollIntoView = vi.fn();
+    fireEvent.click(screen.getByRole("button", { name: SCORE_V3_COPY.capFindingLink }));
+    expect(title.scrollIntoView).toHaveBeenCalledWith({ block: "start", behavior: "auto" });
+  });
+
+  it("no se pinta sin tope ni sin referencia ni si el hallazgo no tiene tarjeta legal", () => {
+    // Sin tope.
+    expect(selectVerdict(reportWithScoreV3({ score: 81 })).capFindingTargetId).toBeNull();
+    // Tope sobre un hallazgo que no es incumplimiento legal acreditado: no hay tarjeta a la que ir.
+    const noCard = reportWithScoreV3({ score: 39, appliedCap: 39, provisional: true });
+    expect(selectVerdict(noCard).capFindingTargetId).toBeNull();
+    render(<PublicAuditReportView report={noCard} />);
+    expect(screen.getByText(SCORE_V3_COPY.capSentence39)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: SCORE_V3_COPY.capFindingLink })).not.toBeInTheDocument();
+  });
+
+  it("informe V2 sin scoreV3 con tope no pinta el control", () => {
+    expect(selectVerdict(publicAuditReportV2Fixture("critical-cap")).capFindingTargetId).toBeNull();
+  });
+});

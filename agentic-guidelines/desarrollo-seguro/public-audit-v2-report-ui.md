@@ -381,7 +381,7 @@ Solo el bloque de veredicto (`report/blocks/verdict-*`). No toca core, API, work
 | `score === null` | Chip «Sin nota»; causa concreta si hay texto aprobado (`essential_observation_incomplete`, el ya existente); si no (`no_evaluable_dimensions`), el respaldo D5: «No se dispone de resultados suficientes para calcular una nota mediante la metodología aplicable a este análisis.» |
 | Informe sin `scoreV3` con nota (antiguo) | Chip neutro «Metodología anterior» junto a la nota V2 y, debajo, el literal D4. |
 
-No se muestran `coverage` (porcentaje) ni `completeness`. Cobertura: «N de M comprobaciones resueltas.» (D1) solo cuando el DTO traiga `resolvedChecks` y `totalChecks` (campos de T6-0, aún no en main: no se inventan ni se pintan). Enlace «Consultar el hallazgo que determina este límite.» solo cuando exista `appliedCapFindingRef`, y sin anclas `href="#…"` (D-UI-4): la forma de enlazar (p. ej. botón con foco programático al hallazgo) queda por decidir antes de implementarlo.
+No se muestran `coverage` (porcentaje) ni `completeness`. Cobertura «N de M comprobaciones resueltas.» (D1) y enlace «Consultar el hallazgo que determina este límite.» (D3, botón con foco programático, sin anclas): ver T6-1c.
 
 #### 12.3 Decisiones del abogado que sustituyen a las previas (norma 32)
 
@@ -399,6 +399,72 @@ Decidido por el abogado (dictamen 16), sustituye a la decisión previa:
 3. Ni «Rúbrica anterior» ni `capsLegalSentence` quedan en uso; sin anclas en el veredicto.
 4. Capturas 390x844 y 1440x900, claro y oscuro, de «provisional con tope 39» y «Metodología anterior»; sin desborde horizontal ni peticiones externas.
 
+### T6-1c. Cobertura y enlace al hallazgo del tope (completa 12.2 una vez en main los campos de T6-0a)
+
+Fuente: dictamen n.º 16, D1 y D3. Decidido por el usuario (2026-12-22). Dato de origen: `scoreV3.resolvedChecks`, `scoreV3.totalChecks` y `scoreV3.appliedCapFindingRef`.
+
+#### Alcance
+
+Solo `report/blocks/verdict-*`, `copy/score-v3-copy.ts`, la primitiva `ui/report-link-button` y un módulo de foco `report/focus-report-target.ts`. No toca core, API, worker, `progress/` ni `/app/` V1.
+
+#### Decisiones
+
+1. **Cobertura.** Literal D1 «N de M comprobaciones resueltas.» (N = `resolvedChecks`, M = `totalChecks`, con punto final), en la misma fila que la etiqueta «Provisional» (si aplica) y antes del texto breve. Solo con `scoreV3` y nota numérica. Con «Sin nota» no se muestra; para ese caso queda **pendiente de confirmar** con el desarrollador si debe mostrarse la cobertura. Nunca como porcentaje: `coverage` sigue sin mostrarse.
+2. **Control del hallazgo (opción A).** `<button type="button">` nativo con aspecto de enlace de texto y una flecha ↓ final decorativa (`aria-hidden`), texto literal D3 «Consultar el hallazgo que determina este límite.», dentro del recuadro «Límites aplicados por hechos acreditados» y justo bajo el literal del tope. Sin `href`, sin hash, sin `pushState`: la URL y el historial no cambian (D-UI-4).
+3. **Acción.** Busca la tarjeta `legal-finding-<appliedCapFindingRef>`, hace `scrollIntoView({ block: "start" })` con `behavior: "smooth"` salvo con `prefers-reduced-motion: reduce` (`"auto"`) y lleva el foco al título de la tarjeta (`tabIndex = -1`, `focus({ preventScroll: true })`) con un contorno visible.
+4. **Cuándo se pinta.** Solo si `appliedCapFindingRef` no es null y corresponde a un hallazgo que el informe pinta como tarjeta legal acreditada (la comprobación se hace en el presentador, con el modelo, no con el DOM). Si no, el control no se pinta.
+5. **Módulo.** La lógica de foco y desplazamiento vive en `focus-report-target.ts` (función pura sobre `Document` y preferencia de movimiento), con pruebas propias.
+
+#### Criterios de aceptación
+
+1. Literales D1 y D3 fijados en `score-v3-copy.ts` con su fuente y un test que los exige exactos.
+2. Cobertura con y sin «Provisional»; ausente con «Sin nota», con informe sin `scoreV3` y nunca como porcentaje.
+3. Control presente con tope y hallazgo legal acreditado; ausente sin tope, con referencia null o con referencia a un hallazgo sin tarjeta legal.
+4. Al pulsarlo, el título de la tarjeta recibe el foco, se llama a `scrollIntoView` con `block: "start"` y el `behavior` correcto según `prefers-reduced-motion`, y `location` no cambia; sin `a[href^="#"]`.
+5. e2e con capturas 390x844 y 1440x900, claro y oscuro, del veredicto provisional con tope 39 y del estado tras pulsar el control; sin desborde horizontal ni peticiones externas.
+
+### T6-2. Etapa de consentimiento como cabecera de «Qué pasó antes y después de elegir»
+
+Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-dictamen-16-etapa-consentimiento-evaluacion-global.md), apartados A, B y C y matriz 2. Dato: `consentStage?: { status, motive }` (`core/src/public-audit-published-consent-stage-v2.ts`, 18 motivos cerrados). Decidido por el usuario (posición = cabecera del bloque, no del veredicto) y por el abogado (etiquetas y literales).
+
+#### 12.5 Alcance y comportamiento
+
+Solo el bloque `consent-journey` (`report/blocks/consent-journey-*`) y `copy/consent-stage-copy.ts`. No toca el veredicto, core, API, worker ni `/app/` V1. Etiqueta neutra (`ReportChip` tono `na`; ni rojo ni verde de logro); el significado va en el texto.
+
+| Caso | Se pinta |
+|---|---|
+| Sin `consentStage` (informes antiguos) | El bloque exactamente como antes, sin cabecera |
+| `not_applicable` | Cabecera «No aplica» + texto A1; sustituye al recorrido de cuatro fases y a la frase «Probamos la web en cuatro momentos». Se conserva el plegable de observaciones solo si el informe trae observaciones |
+| `applicable` | Cabecera «Evaluada» + texto del motivo (B1, B2 o B3) encima del recorrido, que no cambia |
+| `indeterminate` | Cabecera «No concluyente» + texto común C + frase del motivo (C1 a C14) encima del recorrido |
+| Estado que no corresponde al motivo | No se pinta cabecera (el worker no emite esas combinaciones; no se inventa texto) |
+
+El código del motivo (p. ej. `loads_discordant`) y el estado interno aparecen solo en un `TechnicalDetails` cerrado de la cabecera. B3 conserva su hallazgo candidato «Información sobre cookies no localizada» donde ya se pinte; no se duplica.
+
+#### 12.6 Tabla motivo, etiqueta y literal
+
+| Motivo | Etiqueta | Literal (dictamen 16) |
+|---|---|---|
+| `no_unexempt_cookies_two_loads` | No aplica | A1, redacción autónoma |
+| `consent_control_located` | Evaluada | B1 |
+| `unexempt_cookies_normal_flow` | Evaluada | B2 (dos párrafos) |
+| `cookie_policy_not_located` | Evaluada | B3 (dos párrafos) |
+| `location_not_declared` | No concluyente | común C + C1 (solo el primer literal, decisión MVP) |
+| `clean_profile_not_observed` … `consent_control_without_context` (13 motivos) | No concluyente | común C + C2 a C14 en el orden del dictamen |
+
+Los literales viven en `copy/consent-stage-copy.ts` (`Record` exhaustivo sobre el tipo de motivo, con la fuente por motivo) y un test comprueba que cada párrafo aparece tal cual en el dictamen.
+
+#### 12.7 Garantía de «Evaluada»
+
+El dictamen (B) permite «Evaluada» si la arquitectura garantiza que `applicable` solo se emite con la evaluación completa. `decideConsentStage` (`worker/src/public-audit-v2-consent-stage.ts`) devuelve `applicable` únicamente después de descartar ubicación no declarada, el primer problema de cada carga (perfil limpio, interacción, truncado, fallo de observación, carga incompleta, lectura de almacenamiento) y la discordancia entre cargas, que dan `indeterminate`. Lo demuestran los tests del worker `public-audit-v2-consent-stage.spec.ts`: «caso E antes que A: cargas discordantes con control siguen incompletas», «criterio 4: dos cargas con cookies no exentas que no concuerdan dan incompleto, nunca no aplica», «D1: perfil no limpio o con interacción deja incompleto», «D7: sin ubicación EU declarada no hay no aplica», «criterio 8: truncado por tree, dom, budget o time deja incompleto con el límite como detalle», «criterio 8: observation_read_failed deja incompleto y nunca no aplica», «criterio 8: carga incompleta (no llega a load o a la ventana) deja incompleto» y «criterio 9: lista vacía sin marca de completitud de almacenamiento no produce no aplica».
+
+#### 12.8 Criterios de aceptación
+
+1. Cada literal coincide carácter a carácter con el dictamen (test sobre el copy, presentador y DOM) para los 18 motivos.
+2. Fixtures por estado y los 18 motivos en un test parametrizado; sin `consentStage`; detalle técnico cerrado; el código del motivo solo en él.
+3. Sin vocabulario prohibido (§5.2 y «sin aviso», «sin banner», «cumple», «infracción», «incumplimiento», «riesgo», «sanción») y sin anclas.
+4. Capturas 390x844 y 1440x900, claro y oscuro, de «No aplica», «No concluyente» (`loads_discordant`) y «Evaluada» (B2), sin desborde horizontal ni peticiones externas.
+
 ## 13. P-1. Panel con trabajo en marcha y avance monótono
 
 Alcance: pantalla de espera V2 (`public-audit-v2/progress/`). No cambia el orden de las etapas ni los textos de las fases (P-3), estilos ni animaciones (P-2), ni el motor.
@@ -408,9 +474,24 @@ Problema verificado: el motor publica solo la última pareja `{stage, code}`. Co
 Reglas:
 
 1. «En cola / Esperando turno» se muestra solo con `state === "queued"`.
-2. Con `state === "running"` y sin paso en curso porque la etapa actual está en `completed`, el panel muestra la última fase completada: eyebrow «En marcha», título = nombre de esa fase, texto «Terminada esta fase. Seguimos con la siguiente; esta página se actualiza sola.» y el pictograma de la fase. No afirma que otra fase esté en curso. Copy pendiente de aprobación del usuario.
-3. Con `running` y sin ningún avance publicado todavía, el panel usa el eyebrow «En marcha» y el título «Empezando el análisis» (copy pendiente de aprobación), nunca «En cola».
+2. Con `state === "running"` y sin paso en curso porque la etapa actual está en `completed`, el panel muestra la última fase completada: eyebrow «En marcha», título = nombre de esa fase, texto «Terminada esta fase. Seguimos con la siguiente; esta página se actualiza sola.» y el pictograma de la fase. No afirma que otra fase esté en curso. Copy aprobado por el usuario, modal 2026-12-22.
+3. Con `running` y sin ningún avance publicado todavía, el panel usa el eyebrow «En marcha» y el título «Empezando el análisis» (aprobado por el usuario, modal 2026-12-22), nunca «En cola».
 4. Durante la vida de la página, para un mismo `jobId`, el índice de etapa que alimenta al presentador nunca baja: un avance con índice menor que el máximo visto se sustituye por el máximo visto antes de calcular estados. Un avance del mismo índice sí actualiza el código. La memoria vive en un módulo puro y un hook, no en el presentador, y no se guarda nada en el navegador: una recarga parte de lo que diga el servidor.
 5. La región `aria-live` no añade anuncios por el estado «En marcha» y no anuncia retrocesos ni se repite.
 
 Criterios de aceptación: pruebas del presentador y de la tarjeta con `running`+`completed` (nunca «En cola»), `queued` («En cola»), `running` sin avance; pruebas del módulo de memoria (sube, no baja, mismo índice actualiza código, cambio de `jobId` reinicia); secuencia real del motor `navigation:started` → `deterministic_checks:completed` → `capture:completed` → `assembly:completed` sin retrocesos en la página; recarga que parte del servidor; e2e con la secuencia; capturas a 390 y 1440, claro y oscuro.
+
+## 14. P-2. Indicador animado por icono
+
+Alcance: pantalla de espera V2 (`public-audit-v2/progress/`, `stage-track`, `progress-glyph`, `progress-visuals`). No cambia el orden de las etapas ni los textos (P-3), ni el motor. Lámina aprobada por el usuario (opción A, 2026-12-22): `references/vista-espera-v2-p2.html` y `.scss`.
+
+Decisiones:
+
+1. Se quita el anillo de tres lados que gira alrededor del icono de la fase en curso. Cada glifo anima su propio dibujo: globo (meridianos en `scaleX`, 2 s), ventana (contenido que entra deslizándose y puntos que laten, 1,8 s), aguja de medidor (barrido ±40°, 1,8 s), traza (amplitud `scaleY`, 1,4 s), galleta (balanceo ±14° y migas escalonadas, 2 s), ojo (pupila y parpadeo, 2 s) y documento (líneas que se escriben, 1,8 s). Solo `transform` y `opacity`, sin layout.
+2. La animación se aplica solo al glifo de la fase en curso (`svg.is-animated`).
+3. Fondos aclarados, sin literales de color: contenedor de icono inactivo `color-mix(white 9%, transparent)` y fase en curso `color-mix(accent 80%, white)`, como variables locales de `.ds-stage-track`.
+4. Glifos por etapa (`STAGE_GLYPHS`): `target_resolution` globo, `navigation` ventana, `capture` traza, `consent` galleta, `deterministic_checks` medidor con aguja, `luna_analysis` ojo, `assembly` documento. Los trazos animados se separan en grupos `a-*` sin cambiar el dibujo.
+5. Con `prefers-reduced-motion: reduce` no hay ninguna animación. La fase en curso se distingue por borde, fondo y etiqueta, sin indicador fijo extra.
+6. `aria-live` sin cambios; las animaciones no generan anuncios y el SVG sigue siendo decorativo (`aria-hidden`).
+
+Criterios de aceptación: una prueba por etapa con su glifo y su grupo animado; `is-animated` solo en la fase en curso y ninguno sin fase en curso; ausencia del anillo antiguo; e2e con `emulateMedia` que comprueba cero animaciones con `reduce` y la animación del glifo activo sin él; Lighthouse de `v2-progress` por encima de 96 en móvil y escritorio; capturas a 390 y 1440, claro, oscuro y movimiento reducido, sin desbordamiento horizontal ni peticiones externas.

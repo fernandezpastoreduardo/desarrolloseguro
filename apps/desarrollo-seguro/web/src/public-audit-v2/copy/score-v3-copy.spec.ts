@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SCORE_V3_COPY, isScoreCapValue, scoreCapSentence } from "./score-v3-copy.js";
+import { SCORE_V3_COPY, isScoreCapValue, scoreCapSentence, scoreCoverageSentence } from "./score-v3-copy.js";
 
 describe("Literales de la nota V3 (dictamen n.º 16)", () => {
   it("D6: etiqueta, texto breve y párrafos del plegable, exactos", () => {
@@ -20,6 +20,11 @@ describe("Literales de la nota V3 (dictamen n.º 16)", () => {
     expect(isScoreCapValue(39)).toBe(true);
     expect(isScoreCapValue(50)).toBe(true);
     expect(isScoreCapValue(45)).toBe(false);
+  });
+
+  it("D1: cobertura «N de M comprobaciones resueltas.», con punto final y sin porcentaje", () => {
+    expect(scoreCoverageSentence(17, 20)).toBe("17 de 20 comprobaciones resueltas.");
+    expect(scoreCoverageSentence(20, 20)).not.toMatch(/%/u);
   });
 
   it("D4: «Metodología anterior» y su texto, exactos", () => {
