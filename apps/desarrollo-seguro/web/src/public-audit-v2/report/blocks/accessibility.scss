@@ -1,0 +1,196 @@
+@use "../../styles/report-tokens" as tk;
+
+// El bloque ocupa todo el ancho aunque el contenedor del informe sea una rejilla de dos columnas.
+.ds-report-block:has(> .ds-accessibility) {
+  grid-column: 1 / -1;
+}
+
+// Lámina F2: dos columnas de perfil (apiladas en móvil), hechos, fichas de recuento y textos siempre visibles.
+.ds-accessibility {
+  display: grid;
+  gap: tk.$space-s;
+
+  &__icon,
+  &__glyph {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    color: var(--ds-accent);
+  }
+
+  &__state-note {
+    margin: 0;
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note + 1px;
+  }
+
+  &__global {
+    margin: 0;
+    padding: tk.$space-s tk.$space-s + 2px;
+    border: 1px solid var(--ds-border);
+    border-radius: tk.$radius-control + 4px;
+    background: var(--ds-surface-muted);
+    color: var(--ds-text);
+    font-size: tk.$type-body - 0.5px;
+  }
+
+  &__profiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: tk.$space-s - 2px;
+    align-items: start;
+
+    @media (max-width: tk.$breakpoint-mobile) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  &__profile {
+    display: grid;
+    gap: tk.$space-xs;
+    align-content: start;
+    min-width: 0;
+    padding: tk.$space-s;
+    border: 1px solid var(--ds-border);
+    border-radius: tk.$radius-card * 0.75;
+    background: var(--ds-surface-muted);
+
+    &[data-state="not-measured"] {
+      border-style: dashed;
+    }
+  }
+
+  &__profile-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: tk.$space-2xs tk.$space-xs;
+  }
+
+  &__profile-title {
+    display: flex;
+    align-items: center;
+    gap: tk.$space-xs;
+    margin: 0;
+    font-size: tk.$type-lead;
+  }
+
+  &__when {
+    margin: 0;
+    color: var(--ds-text-muted);
+    font-family: tk.$font-mono;
+    font-size: tk.$type-note;
+  }
+
+  &__facts {
+    display: grid;
+    gap: tk.$space-xs;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__fact {
+    display: grid;
+    gap: tk.$space-xs;
+    padding: tk.$space-s - 2px;
+    border: 1px solid var(--ds-border);
+    border-radius: tk.$radius-control + 4px;
+    background: var(--ds-surface);
+
+    &--not-evaluated {
+      border-style: dashed;
+      background: transparent;
+    }
+  }
+
+  &__fact-head {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: tk.$space-xs;
+    align-items: start;
+
+    @media (max-width: tk.$breakpoint-mobile) {
+      grid-template-columns: auto minmax(0, 1fr);
+
+      .ds-report-chip {
+        grid-column: 1 / -1;
+        justify-self: start;
+      }
+    }
+  }
+
+  &__fact-icon {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--ds-accent-border);
+    border-radius: tk.$radius-control;
+    color: var(--ds-accent);
+
+    .ds-accessibility__fact--not-evaluated & {
+      border-style: dashed;
+      border-color: var(--ds-border);
+      color: var(--ds-text-muted);
+    }
+  }
+
+  &__fact-title {
+    margin: 0;
+    font-size: tk.$type-body;
+    line-height: 1.3;
+  }
+
+  &__fact-text {
+    margin: 0;
+    color: var(--ds-text);
+    font-size: tk.$type-body - 1.5px;
+  }
+
+  &__tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: tk.$space-xs;
+  }
+
+  &__refs {
+    margin: 0;
+    color: var(--ds-text-muted);
+    font-family: tk.$font-mono;
+    font-size: tk.$type-note;
+  }
+
+  &__literals {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: tk.$space-xs;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    @media (max-width: tk.$breakpoint-mobile) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  &__literal {
+    padding: tk.$space-xs tk.$space-s - 2px;
+    border: 1px solid var(--ds-border);
+    border-radius: tk.$radius-control + 4px;
+    background: var(--ds-row);
+    color: var(--ds-text);
+    font-size: tk.$type-body - 1.5px;
+  }
+
+  &__technical-profile {
+    display: grid;
+    gap: tk.$space-2xs;
+  }
+
+  &__technical-head {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}

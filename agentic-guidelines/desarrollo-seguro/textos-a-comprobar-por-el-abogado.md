@@ -1,0 +1,29 @@
+# Textos a comprobar por el abogado
+
+Lista única de textos provisionales publicados o preparados en la interfaz sin aprobación jurídica previa. Por decisión del usuario (2026-12-22), un texto sin aprobar no bloquea una tarea: se redacta en lenguaje llano (o técnico si va en un desplegable o detalle técnico), se evita el vocabulario prohibido y se anota aquí. Cuando el abogado lo apruebe o lo sustituya, se aplica el texto del dictamen y se retira de esta lista.
+
+## Bloque «Accesibilidad» (F2)
+
+Los ids son los de la Consulta 13 A. El bloque queda registrado (orden 110). Una prueba (`accessibility-lawyer-list.spec.ts`) exige que cada id con código exista en `copy/accessibility-copy.ts` y que su texto coincida literalmente con esta tabla.
+
+| Id | Ubicación (archivo y constante, y dónde se ve) | Texto provisional | Motivo |
+|---|---|---|---|
+| A1 | `copy/accessibility-copy.ts` · `ACCESSIBILITY_PROVISIONAL_COPY.eyebrow` · rótulo superior del bloque | Accesibilidad básica | Hueco de la lámina; el adjetivo «básica» podría leerse como una valoración. |
+| A2 | `copy/accessibility-copy.ts` · `ACCESSIBILITY_PROVISIONAL_COPY.checkNames` · nombre de cada comprobación «No evaluada» | Idioma del documento · Título de la página · Alternativa textual de las imágenes · Nombre de los campos de formulario · Nombre de los enlaces y botones · Zoom del viewport | Los literales del dictamen n.º 9 solo titulan las incidencias; la fila «No evaluada» necesita un nombre llano sin calificativos. |
+| A3 | `copy/accessibility-copy.ts` · `ACCESSIBILITY_PROVISIONAL_COPY.restWithoutIncidents` · bajo los hechos de un perfil con incidencias o «No evaluada» | En las demás comprobaciones de esta lista no se ha publicado ninguna incidencia durante el análisis. | Dice algo de las comprobaciones sin hecho; puede leerse como valoración favorable. |
+| A4 | `copy/accessibility-copy.ts` · `ACCESSIBILITY_PROVISIONAL_COPY.profileWithoutIncidents` · perfil sin incidencias cuando no se muestra el texto global | En este perfil no se ha publicado ninguna incidencia en las comprobaciones evaluadas. | El texto global aprobado exige ambos perfiles; falta texto para un perfil solo. |
+| A5 | `copy/accessibility-copy.ts` · `ACCESSIBILITY_PROVISIONAL_COPY.unconfirmedCandidate` · perfil medido sin hechos y sin texto global | Se observó un posible problema que no pudo confirmarse; queda pendiente de revisión y no se publica como incidencia. | Un candidato no confirmado no se publica como incidencia; la interfaz lo infiere de que `noIssuesPublished` sea falso sin hechos. |
+| A6 | Sin código | Sin texto por perfil cuando el texto global ya lo dice todo. | Decisión del usuario propuesta al abogado: no hay texto, solo se anota. |
+| A7a | `copy/accessibility-copy.ts` · `ACCESSIBILITY_PROVISIONAL_COPY.singularImagesTextAlternative` · incidencia de imágenes con N = 1 | Se ha detectado 1 elemento de imagen para el que la comprobación automática no ha identificado una alternativa textual accesible ni una declaración decorativa reconocida. Su finalidad y la necesidad de dicha alternativa requieren una evaluación contextual. | Concordancia singular sobre el literal aprobado con recuento. |
+| A7b | `copy/accessibility-copy.ts` · `ACCESSIBILITY_PROVISIONAL_COPY.singularImagesAltOnly` · variante solo `alt` con N = 1 | Se ha detectado 1 imagen sin atributo alt en la página analizada. | Concordancia singular sobre el literal aprobado con recuento. |
+| A7c | `copy/accessibility-copy.ts` · `ACCESSIBILITY_PROVISIONAL_COPY.singularFormFields` · incidencia de campos con N = 1 | Se ha detectado 1 campo de formulario para el que no se ha identificado un nombre accesible mediante los mecanismos evaluados. Esta circunstancia puede dificultar su identificación y utilización por personas que emplean tecnologías de asistencia. | Concordancia singular sobre el literal aprobado con recuento. |
+| A7d | `copy/accessibility-copy.ts` · `ACCESSIBILITY_PROVISIONAL_COPY.singularLink` · «enlaces y botones» con un enlace | enlace | Concordancia singular dentro del literal aprobado «N enlaces y M botones». |
+| A7e | `copy/accessibility-copy.ts` · `ACCESSIBILITY_PROVISIONAL_COPY.singularButton` · «enlaces y botones» con un botón | botón | Concordancia singular dentro del literal aprobado «N enlaces y M botones». |
+| A7f | `copy/accessibility-copy.ts` · `ACCESSIBILITY_PROVISIONAL_COPY.singularTileImages` · ficha de recuento con 1 | elemento de imagen | Rótulo de la ficha de recuento en singular. |
+| A7g | `copy/accessibility-copy.ts` · `ACCESSIBILITY_PROVISIONAL_COPY.singularTileFields` · ficha de recuento con 1 | campo de formulario | Rótulo de la ficha de recuento en singular. |
+| A7h | `copy/accessibility-copy.ts` · `ACCESSIBILITY_PROVISIONAL_COPY.singularTileLinks` · ficha de recuento con 1 | enlace | Rótulo de la ficha de recuento en singular. |
+| A7i | `copy/accessibility-copy.ts` · `ACCESSIBILITY_PROVISIONAL_COPY.singularTileButtons` · ficha de recuento con 1 | botón | Rótulo de la ficha de recuento en singular. |
+| A8 | `copy/accessibility-copy.ts` · `ACCESSIBILITY_PROVISIONAL_COPY.zeroWeight` · siempre visible entre los textos del bloque | Estas comprobaciones se muestran a título informativo y no modifican la evaluación global. | El usuario decidió publicarla solo con texto del abogado; la regla del 2026-12-22 la desbloquea con este texto provisional. |
+| A9 | `copy/accessibility-copy.ts` · `ACCESSIBILITY_PROVISIONAL_COPY.observedOn` · fecha de cada perfil | Observado el | Rótulo de la fecha de observación. |
+| A10 | Sin código | Sin texto: no se publica nada sobre un idioma inválido. | Decisión pendiente: el dato no existe (un `lang` no vacío se da por bueno) y no hay texto aprobado para esa variante. |
+| A11 | Sin código | Sin texto: los seis literales jurídicos del bloque se ven siempre. | Decisión pendiente del abogado sobre cuáles pueden plegarse; mientras tanto ninguno se pliega (Q3 del usuario). |

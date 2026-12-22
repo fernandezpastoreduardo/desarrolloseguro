@@ -549,3 +549,28 @@ Reglas:
 4. Ningún texto de fase cambia: ninguno hace referencia a otra fase.
 
 Criterios de aceptación: el orden pintado es exactamente el de core; la secuencia que emite el motor (`started` y resultado de cada fase, en orden) avanza fase a fase sin saltos ni retrocesos ni intervención del suelo; `deterministic_checks` completado ya no marca como superadas «Anotar qué ocurre» ni «Probar el aviso de cookies»; fixtures, specs y e2e con el orden canónico; capturas a 390 y 1440, claro y oscuro, con «Anotar qué ocurre» en curso, sin desbordamiento horizontal ni peticiones externas.
+
+## 17. F2. Bloque de accesibilidad («Comprobaciones automáticas de accesibilidad»)
+
+Alcance: bloque del informe V2 que pinta `accessibilityMeasurements` (`PublicAuditAccessibilityMeasurementV1`, core). **Registrado** con orden 110 (§6.2), entre el interés legítimo (80) y la seguridad de la conexión (130). Código: `public-audit-v2/report/blocks/accessibility-*`, copy en `copy/accessibility-copy.ts`. Peso cero (dictamen n.º 9): ningún anillo, número ni nota, y el resumen «Notas por partes» sigue mostrando «Próximamente».
+
+Decisiones del usuario (modal del 2026-12-22):
+
+1. **Q1.** Se itemizan solo las incidencias confirmadas y las comprobaciones «No evaluada», más el texto global aprobado. Las comprobaciones sin incidencia no tienen fila.
+2. **Q2.** El chip de incidencia es neutro (`ReportChip` tono `na`, rótulo «Hecho medido»), sin tick ni icono de visto bueno.
+3. **Q3.** Todos los textos jurídicos del bloque (alcance de la página, alcance jurídico, limitaciones, texto común, revisión y rectificación) van siempre visibles, no plegados. Cuáles podrían plegarse (A11) sigue pendiente del abogado.
+4. **Q4.** En el MVP no se muestra la causa de que algo quede sin evaluar.
+5. **Q5.** «No evaluada» por comprobación y «No medido» por perfil. El bloque es «Medido» (ambos perfiles), «Incompleto» (uno) o «No medido» (ninguno).
+6. **Q6.** Se mantienen las teselas de recuento (`MetricTile`) de las incidencias con recuento.
+7. **Q7.** Una comprobación no completada en un perfil medido figura «No evaluada»; un candidato no confirmado solo cuenta como pendiente y usa el texto A5. El contrato no publica los candidatos: la interfaz lo infiere cuando un perfil medido no tiene hechos y su `noIssuesPublished` es falso.
+8. **Q8.** Pictograma `checks` (ventana con seis filas de comprobación y una discontinua).
+9. **Q9.** Dos columnas (móvil y escritorio) que se apilan por debajo de 820 px.
+10. **Q10.** La frase de peso cero (A8) se publica, con texto provisional, por la regla nueva.
+
+Regla nueva del usuario (2026-12-22): un texto sin aprobar por el abogado no bloquea la tarea. Los provisionales van en `ACCESSIBILITY_PROVISIONAL_COPY`, con el comentario `PROVISIONAL`, en lenguaje llano, sin «cumple», «incumplimiento», «infracción», «riesgo», «sanción», cuantías ni el vocabulario prohibido del dictamen n.º 9, y anotados en la lista única del abogado. Los aprobados (`ACCESSIBILITY_APPROVED_COPY`) son los literales del dictamen n.º 9. A7 (singular con N = 1) ajusta la concordancia de los literales con recuento; A10 (idioma inválido) no publica nada y A6 no añade texto por perfil.
+
+Textos por perfil: con el texto global «sin incidencias» (ambos perfiles medidos y `noIssuesPublished`) no hay texto por perfil. Sin él, un perfil con hechos y comprobaciones restantes dice A3; un perfil medido sin hechos dice A4, o A5 si `noIssuesPublished` es falso. Un perfil «No medido» no lleva texto de causa.
+
+Detalle técnico (`TechnicalDetails` cerrado, registro técnico): por perfil `measurementVersion`, `referenceVersion`, `status`, `observedAt`, `noIssuesPublished` y una tabla `code`, `state`, `variant`, `counts` y criterios WCAG relacionados. El contrato no incluye `evidenceRef`; no se inventa.
+
+Criterios de aceptación: sin el dato el presentador devuelve `null` y no se pinta; un recuento ausente en una incidencia confirmada lanza error (no se rellena); los literales aprobados coinciden con la spec de accesibilidad; la lista del abogado coincide con el código; vocabulario prohibido en verde; encabezados h2, h3 (perfil), h4 (comprobación) en orden; sin anclas; e2e en 390 y 1440, claro y oscuro, sin desbordamiento horizontal ni peticiones externas.
