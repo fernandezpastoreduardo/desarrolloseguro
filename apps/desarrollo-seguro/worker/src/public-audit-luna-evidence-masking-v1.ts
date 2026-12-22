@@ -63,9 +63,19 @@ export class PublicAuditLunaMaskingErrorV1 extends Error {
   }
 }
 
-// El userinfo de una URL (`https://usuario@host`) no es un correo: va precedido de `//` sin barra ni espacio intermedios.
+// Sin lookbehind de longitud variable: el userinfo de una URL (`https://usuario@host`) se descarta en `isUrlUserinfo`.
 const EMAIL_PATTERN =
-  /(?<![\p{L}\p{N}_%+.-])(?<!\/\/[^\s/]*)[\p{L}\p{N}_%+](?:[\p{L}\p{N}._%+-]*[\p{L}\p{N}_%+])?@(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+\p{L}{2,}(?![\p{L}\p{N}_-])/giu;
+  /(?<![\p{L}\p{N}_%+.-])[\p{L}\p{N}_%+][\p{L}\p{N}._%+-]*(?<=[\p{L}\p{N}_%+])@(?:(?=[\p{L}\p{N}])[\p{L}\p{N}-]*(?<![-])\.)+\p{L}{2,}(?![\p{L}\p{N}_-])/giu;
+
+/**
+ * Indica si el correo que empieza en `start` es en realidad el userinfo de una URL: va precedido de `//` y de
+ * caracteres que no son espacio ni barra. Recorre hacia atrás una sola vez, en tiempo lineal.
+ */
+function isUrlUserinfo(source: string, start: number): boolean {
+  let index = start;
+  while (index > 0 && !/[\s/]/u.test(source[index - 1])) index -= 1;
+  return index >= 2 && source[index - 1] === "/" && source[index - 2] === "/";
+}
 
 const PHONE_BEFORE = String.raw`(?<![\p{L}\p{N}_\/=?&#%@.+\-])`;
 const PHONE_AFTER = String.raw`(?![\p{L}\p{N}_\/=?&#%@\-]|\.[\p{L}\p{N}_\/=?&#%@\-])`;
@@ -120,7 +130,10 @@ export function maskPublicAuditLunaPersonalDataV1(
   let maskedPhones = 0;
   let maskedNumericData = 0;
 
-  const withoutEmails = text.replace(EMAIL_PATTERN, () => {
+  const withoutEmails = text.replace(EMAIL_PATTERN, (match: string, offset: number, source: string) => {
+    if (isUrlUserinfo(source, offset)) {
+      return match;
+    }
     maskedEmails += 1;
     return PUBLIC_AUDIT_LUNA_EMAIL_PLACEHOLDER_V1;
   });

@@ -477,3 +477,7 @@ Aplazados por decisión del desarrollador en la spec [`public-audit-v2-mvp-integ
 - **Verificación `ttp`.** Verificación de la cadena de confianza pendiente.
 - **Borrado de evidencias sin comprobar vencimiento.** El borrado no comprueba aún la fecha de vencimiento de la evidencia.
 - **Reparto de agentes en `AGENTS.md`.** La decisión Q9 de la spec (planificador Opus y ejecutores Sonnet para la presentación) no coincide con la norma de reparto de `AGENTS.md` (subagentes Haiku). Hay que alinear el texto antes de usarla.
+
+## Etapa de consentimiento: fuentes oficiales de contenedores de CMP
+
+Aplazado por decisión del desarrollador (2026-12-22). El catálogo `worker/src/public-audit-v2-cmp-signature-catalog.ts` no tiene contenedores de CMP con fuente oficial verificada (solo identificadores de controles). El criterio «información sobre cookies» (diálogo o región con vocabulario de cookies) cubre el MVP. Verificar las fuentes oficiales de los contenedores de Cookiebot y OneTrust (y de otros CMP del catálogo, p. ej. Iubenda) y añadirlos al catálogo con su `source`, subiendo `CMP_SIGNATURE_CATALOG_VERSION`. Su especificación vive en [`public-audit-v2-mvp-integration.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-mvp-integration.md), sección 9, Q13.
