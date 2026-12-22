@@ -327,7 +327,8 @@ Los hooks cargan `scripts/hook-pnpm-environment.sh`, que fija `PNPM_CONFIG_VERIF
 
 Varios worktrees o agentes pueden lanzar hooks a la vez y saturar el equipo (vitest y Chromium compiten por los núcleos y las pruebas fallan por timeout). Para evitarlo, la parte pesada de ambos hooks (typecheck, test, build y `quality:check` completo) se ejecuta dentro de una plaza de un semáforo común a toda la máquina:
 
-- Las plazas son directorios en `${TMPDIR:-/tmp}/ds-heavy-gate/slot-<n>`. Por defecto hay **3** plazas.
+- Las plazas son directorios en una carpeta fija de tu usuario, igual para todos los worktrees y agentes de la máquina: `~/Library/Caches/ds-heavy-gate` en macOS y `${XDG_CACHE_HOME:-~/.cache}/ds-heavy-gate` en otros sistemas. No depende de `TMPDIR`, así que un agente con su propio `TMPDIR` comparte el mismo semáforo. Por defecto hay **3** plazas.
+- Para usar otra carpeta, define `DS_HEAVY_GATE_DIR` con una ruta absoluta; debe ser la misma para todos los procesos que quieras limitar juntos. Las plazas de la carpeta antigua de `TMPDIR` se ignoran y caducan solas.
 - Cambia el número con `DS_HEAVY_GATE_SLOTS`, por ejemplo `DS_HEAVY_GATE_SLOTS=2 git commit ...`.
 - Si todas las plazas están ocupadas, el hook muestra `esperando plaza de suite pesada (n/N)` y espera con backoff. El tiempo máximo de espera es de 45 minutos y se configura con `DS_HEAVY_GATE_TIMEOUT_MS` (milisegundos). Al agotarlo el hook falla con un mensaje claro y **no ejecuta la suite sin plaza**.
 - Una plaza se libera siempre al terminar el hook, aunque falle o se interrumpa. Las plazas de procesos muertos, o de más de 6 horas, se recuperan solas.
