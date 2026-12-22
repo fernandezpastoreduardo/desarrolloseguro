@@ -336,3 +336,13 @@ Varios worktrees o agentes pueden lanzar hooks a la vez y saturar el equipo (vit
 
 El módulo es `scripts/heavy-gate.mjs`; puedes envolver cualquier comando con `node scripts/heavy-gate.mjs -- <comando> [argumentos]`.
 
+
+## Ramas, fusión y worktrees
+
+Varias personas y agentes trabajan a la vez en worktrees del mismo repositorio. Para que no se pisen:
+
+- **No uses `git stash`.** La lista de stashes es común a todos los worktrees: un `git stash pop` en otro worktree aplica un stash ajeno. Para guardar trabajo a medias, haz un commit WIP en una rama propia.
+- **`core.hooksPath` debe valer exactamente `.husky`.** Compruébalo con `node scripts/check-hooks-path.mjs` (también lo ejecuta `scripts/ci-preflight.sh`). Si no coincide, corrígelo en el checkout principal con `git config core.hooksPath .husky`. Un worktree puede probar sus hooks con `git -c core.hooksPath=<worktree>/.husky commit`.
+- **Fusión de PR.** Un PR agrupa un lote pequeño de 3 o 4 cambios coherentes. Fusiónalo con `scripts/ds-safe-merge.sh N`: solo fusiona si la CI de la cabeza del PR está verde sobre la base actual de `main`; si `main` avanzó, relanza la CI cerrando y reabriendo el PR (código de salida 2). Tras fusionar, `scripts/ds-sync-main.sh` pone `main` al día con `origin/main` (solo avance rápido y sin cambios sin confirmar).
+
+La especificación de estas reglas está en [`agentic-guidelines/desarrollo-seguro/git-hooks.md`](../agentic-guidelines/desarrollo-seguro/git-hooks.md).
