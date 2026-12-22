@@ -59,6 +59,18 @@ export function resolvePublicAuditV2ConsentStageEnabled(environment: NodeJS.Proc
 }
 
 /**
+ * Bandera de la lectura pasiva de la política de cookies (3b-5a). Apagada por defecto. Con ella apagada no se recogen
+ * los enlaces de la portada para la política y no se lee ninguna página de política. Cualquier valor distinto de
+ * `true`/`false` aborta el arranque.
+ */
+export function resolvePublicAuditV2CookiePolicyReadEnabled(environment: NodeJS.ProcessEnv): boolean {
+  const value = environment.DS_PUBLIC_AUDIT_V2_COOKIE_POLICY_READ_ENABLED;
+  if (value === undefined || value === "false") return false;
+  if (value === "true") return true;
+  throw new Error("public_audit_v2_cookie_policy_read_flag_invalid");
+}
+
+/**
  * Bandera de la etapa de rendimiento (tarea 7b de la spec de rendimiento). Apagada por defecto. Solo tiene efecto
  * junto con `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=true`: con ella apagada no se abre ningún contexto de rendimiento y el
  * informe no cambia. Solo la lee el worker; el coordinador no tiene bandera propia para esta etapa.

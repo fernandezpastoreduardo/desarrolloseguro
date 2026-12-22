@@ -4,6 +4,9 @@ import {
   MAX_CONSENT_CONTROL_NODES,
   MAX_CONSENT_CONTROL_TEXT_CHARS,
   MAX_NOTICE_NODE_CLASSES,
+  MAX_POLICY_LINK_CANDIDATES,
+  MAX_POLICY_LINK_HREF_CHARS,
+  MAX_POLICY_LINK_TEXT_CHARS,
 } from "./public-audit-v2-consent-stage-transport.js";
 import {
   MAX_NOTICE_DEPTH,
@@ -188,5 +191,54 @@ describe("consent stage capture transport contract (T2b, tarea 1)", () => {
     expect(consentStageCaptureIssues({ readFailure: "snapshot_missing" })).toEqual(["consent_stage_capture_invalid"]);
     expect(consentStageCaptureIssues({ readFailure: "observation_read_failed", snapshot: capture().snapshot }))
       .toEqual(["consent_stage_capture_invalid"]);
+  });
+});
+
+describe("policyLinks in the consent stage capture (T2b, tarea 3b-5a)", () => {
+  const LINK = { href: "https://example.org/politica-de-cookies", text: "Política de cookies", location: "footer" };
+
+  it("accepts a capture without policyLinks (not read) and one with an empty list (no links)", () => {
+    expect(consentStageCaptureIssues(capture())).toEqual([]);
+    expect(consentStageCaptureIssues(capture({ policyLinks: [] }))).toEqual([]);
+  });
+
+  it("accepts absolute http and https candidates with each closed location", () => {
+    const links = [
+      { ...LINK, location: "notice" },
+      { ...LINK, location: "footer" },
+      { href: "https://cmp.example.net/policy", text: "Cookies", location: "other" },
+      { href: "http://example.org/cookies", text: "", location: "other" },
+    ];
+    expect(consentStageCaptureIssues(capture({ policyLinks: links }))).toEqual([]);
+  });
+
+  it("rejects a link with a query, a fragment or credentials", () => {
+    for (const href of [
+      "https://example.org/cookies?session=1",
+      "https://example.org/cookies#section",
+      "https://user:pass@example.org/cookies",
+    ]) {
+      expect(consentStageCaptureIssues(capture({ policyLinks: [{ ...LINK, href }] }))).toEqual(["consent_stage_capture_invalid"]);
+    }
+  });
+
+  it("rejects a non-http scheme, a relative href and an unknown location", () => {
+    expect(consentStageCaptureIssues(capture({ policyLinks: [{ ...LINK, href: "javascript:alert(1)" }] }))).toEqual(["consent_stage_capture_invalid"]);
+    expect(consentStageCaptureIssues(capture({ policyLinks: [{ ...LINK, href: "/politica" }] }))).toEqual(["consent_stage_capture_invalid"]);
+    expect(consentStageCaptureIssues(capture({ policyLinks: [{ ...LINK, location: "header" }] }))).toEqual(["consent_stage_capture_invalid"]);
+  });
+
+  it("rejects extra keys and a non-array value", () => {
+    expect(consentStageCaptureIssues(capture({ policyLinks: [{ ...LINK, extra: true }] }))).toEqual(["consent_stage_capture_invalid"]);
+    expect(consentStageCaptureIssues(capture({ policyLinks: "https://example.org" }))).toEqual(["consent_stage_capture_invalid"]);
+  });
+
+  it("enforces the count and length limits with a limit code", () => {
+    const tooMany = Array.from({ length: MAX_POLICY_LINK_CANDIDATES + 1 }, () => LINK);
+    expect(consentStageCaptureIssues(capture({ policyLinks: tooMany }))).toEqual(["consent_stage_capture_limit_exceeded"]);
+    const longHref = `https://example.org/${"a".repeat(MAX_POLICY_LINK_HREF_CHARS)}`;
+    expect(consentStageCaptureIssues(capture({ policyLinks: [{ ...LINK, href: longHref }] }))).toEqual(["consent_stage_capture_limit_exceeded"]);
+    const longText = "x".repeat(MAX_POLICY_LINK_TEXT_CHARS + 1);
+    expect(consentStageCaptureIssues(capture({ policyLinks: [{ ...LINK, text: longText }] }))).toEqual(["consent_stage_capture_limit_exceeded"]);
   });
 });

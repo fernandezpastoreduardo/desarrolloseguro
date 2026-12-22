@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { withHeavySlot } from "./heavy-gate.mjs";
 import { packageFilterArguments, selectPreCommitScope } from "./pre-commit-scope.mjs";
 
 function run(command, args) {
@@ -19,11 +20,17 @@ const scope = selectPreCommitScope(staged.stdout.split("\n").filter(Boolean));
 if (scope.kind === "none") {
   process.stdout.write("pre-commit: documentation only; the full gate runs on pre-push and in CI.\n");
 } else if (scope.kind === "full") {
-  run("pnpm", ["quality:check"]);
+  await withHeavySlot(() => run("pnpm", ["quality:check"]), { label: "pre-commit quality:check" });
 } else {
   const filters = packageFilterArguments(scope.packages);
   process.stdout.write(`pre-commit: packages ${scope.packages.join(", ")} and their dependents.\n`);
-  for (const script of ["lint", "typecheck"]) run("pnpm", [...filters, "run", script]);
-  run("pnpm", [...filters, "--workspace-concurrency=1", "run", "test"]);
-  run("pnpm", [...filters, "run", "build"]);
+  run("pnpm", [...filters, "run", "lint"]);
+  await withHeavySlot(
+    () => {
+      run("pnpm", [...filters, "run", "typecheck"]);
+      run("pnpm", [...filters, "--workspace-concurrency=1", "run", "test"]);
+      run("pnpm", [...filters, "run", "build"]);
+    },
+    { label: "pre-commit typecheck, test y build" },
+  );
 }

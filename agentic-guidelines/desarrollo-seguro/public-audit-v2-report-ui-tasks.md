@@ -542,6 +542,14 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Aceptación:** spec §12, T6-1d.
 - **Estado:** implementada (feat/v2-report-t6-1d-cap-link-technical): el presentador elige destino legal o técnico (pendiente o inexistente, ninguno) y el módulo de foco abre los `<details>` cerrados antes de enfocar el título.
 
+### T6-2 · Etapa de consentimiento en «Qué pasó antes y después de elegir»
+
+- **Objetivo:** mostrar `consentStage` como cabecera del bloque del recorrido, con las etiquetas y literales del dictamen n.º 16 (A, B, C).
+- **Archivos:** `copy/consent-stage-copy.ts` (y su spec), `report/blocks/consent-journey-*`, `e2e/public-audit-v2-consent-stage.spec.ts`, `e2e/support/report-shots.ts`.
+- **Reglas:** spec §12 (T6-2). Sin tocar veredicto, core, API, worker ni `/app/` V1.
+- **Aceptación:** spec §12.8.
+- **Estado:** implementada (feat/v2-report-t6-2-consent-stage): cabecera «No aplica» (sustituye al recorrido), «Evaluada» y «No concluyente» con los 18 literales versionados y el código del motivo en un plegable técnico.
+
 ### F1–F4 · Bloques futuros
 
 Cada uno sigue el criterio de la spec §7 y empieza solo cuando su dato exista en `PublicAuditPublishedReportV2`:

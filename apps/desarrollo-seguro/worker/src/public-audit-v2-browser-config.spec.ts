@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   resolvePublicAuditV2ConsentStageEnabled,
+  resolvePublicAuditV2CookiePolicyReadEnabled,
   resolvePublicAuditV2BrowserCookielessEnabled,
   resolvePublicAuditV2BrowserEnabled,
   resolvePublicAuditV2BrowserLiOptionsEnabled,
@@ -90,3 +91,15 @@ describe("resolvePublicAuditV2ConsentStageEnabled (T2b, tarea 2)", () => {
   });
 });
 
+describe("resolvePublicAuditV2CookiePolicyReadEnabled (T2b, tarea 3b-5a)", () => {
+  it("is disabled by default and when false, and enabled only by the exact value true", () => {
+    expect(resolvePublicAuditV2CookiePolicyReadEnabled({})).toBe(false);
+    expect(resolvePublicAuditV2CookiePolicyReadEnabled({ DS_PUBLIC_AUDIT_V2_COOKIE_POLICY_READ_ENABLED: "false" })).toBe(false);
+    expect(resolvePublicAuditV2CookiePolicyReadEnabled({ DS_PUBLIC_AUDIT_V2_COOKIE_POLICY_READ_ENABLED: "true" })).toBe(true);
+  });
+
+  it.each(["TRUE", "1", "", "yes"])("aborts startup on %j", (value) => {
+    expect(() => resolvePublicAuditV2CookiePolicyReadEnabled({ DS_PUBLIC_AUDIT_V2_COOKIE_POLICY_READ_ENABLED: value }))
+      .toThrow("public_audit_v2_cookie_policy_read_flag_invalid");
+  });
+});

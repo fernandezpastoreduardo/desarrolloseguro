@@ -194,6 +194,46 @@ describe.skipIf(!chromiumAvailable)("public audit V2 browser observation Chromiu
     expect(withoutFlag).not.toHaveProperty("consentStageCapture");
   });
 
+  it("collects the http(s) links of the rendered home page with their location, without query or fragment, in real Chromium", { timeout: 90_000 }, async () => {
+    const LINKS_PAGE = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Fixture</title></head><body><main>
+<div id="ds-cookie-notice" role="dialog" aria-modal="true"><p>Usamos cookies.</p><a href="/politica-cookies?sesion=1#detalle">Política de cookies</a></div>
+<a href="/contacto">Contacto</a><a href="mailto:hola@example.org">Escribenos</a>
+</main><footer><a href="/aviso-legal">Aviso legal</a></footer></body></html>`;
+    const fixture = createServer((request, response) => {
+      if (request.url === "/") {
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        response.end(LINKS_PAGE);
+        return;
+      }
+      response.writeHead(404);
+      response.end();
+    });
+    servers.push(fixture);
+    const fixturePort = await listen(fixture);
+    const proxy = createServer((request, response) => forwardThroughProxy(request, response, fixturePort, []));
+    proxy.on("connect", (_request, socket) => socket.destroy());
+    servers.push(proxy);
+    const proxyPort = await listen(proxy);
+    const observation = await observePublicAuditV2BeforeChoice({
+      targetUrl: `http://${FIXTURE_HOST}/`,
+      proxyUrl: `http://127.0.0.1:${proxyPort}`,
+      signal: new AbortController().signal,
+      launcher: (options: Parameters<BrowserLauncher>[0]) => chromium.launch(options),
+      timeoutMs: 30_000,
+      consentStage: true,
+    });
+    expect(observation.status).toBe("observed");
+    const capture = observation.consentStageCapture;
+    if (capture === undefined || !("snapshot" in capture)) throw new Error("expected a consent stage capture");
+    expect(capture.policyLinks).toEqual(expect.arrayContaining([
+      { href: `http://${FIXTURE_HOST}/politica-cookies`, text: "Política de cookies", location: "notice" },
+      { href: `http://${FIXTURE_HOST}/contacto`, text: "Contacto", location: "other" },
+      { href: `http://${FIXTURE_HOST}/aviso-legal`, text: "Aviso legal", location: "footer" },
+    ]));
+    expect(capture.policyLinks?.some(({ href }) => href.startsWith("mailto:"))).toBe(false);
+    expect(capture.policyLinks?.every(({ href }) => !href.includes("?") && !href.includes("#"))).toBe(true);
+  });
+
   it("fails with navigation_timeout when the proxy accepts the request and never answers, with a closed internal cause only", { timeout: 60_000 }, async () => {
     const silentProxy = createServer(() => undefined);
     servers.push(silentProxy);

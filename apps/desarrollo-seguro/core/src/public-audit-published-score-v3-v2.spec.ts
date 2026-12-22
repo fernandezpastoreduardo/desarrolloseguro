@@ -72,6 +72,20 @@ describe("published score V3 V2 field (T6-0a)", () => {
     }
   });
 
+  it("accepts the closed reason v3_input_unavailable with no numeric note (V3 input not buildable)", () => {
+    expect(parse({
+      score: null,
+      unavailableReason: "v3_input_unavailable",
+      appliedCap: null,
+      coverage: 0,
+      completeness: "partial",
+      provisional: false,
+      resolvedChecks: 0,
+      totalChecks: 5,
+      appliedCapFindingRef: null,
+    }).scoreV3).toMatchObject({ score: null, unavailableReason: "v3_input_unavailable", resolvedChecks: 0 });
+  });
+
   it("rejects a reference that is not among the published findings", () => {
     expect(() => parse(CAPPED, [{ findingId: "tracking-before-choice", status: "accredited" }]))
       .toThrow("invalid_public_audit_published_score_v3_v2");

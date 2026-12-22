@@ -14,7 +14,15 @@
 import type { BrowserContext, Page } from "playwright";
 import { capturePublicAuditConsentUiV1, type PublicAuditConsentUiCaptureV1 } from "./public-audit-consent-ui-capture-v1.js";
 import { PUBLIC_AUDIT_V2_CONSENT_CONTROL_ROLES, type PublicAuditV2ConsentControlNode } from "./public-audit-v2-consent-control-candidates.js";
-import type { PublicAuditV2ConsentStageCapture } from "./public-audit-v2-consent-stage-transport.js";
+import {
+  MAX_POLICY_LINK_CANDIDATES,
+  MAX_POLICY_LINK_HREF_CHARS,
+  MAX_POLICY_LINK_TEXT_CHARS,
+  type PublicAuditV2ConsentStageCapture,
+  type PublicAuditV2PolicyLinkCandidate,
+  type PublicAuditV2PolicyLinkLocation,
+} from "./public-audit-v2-consent-stage-transport.js";
+import { NOTICE_CONSENT_ATTRIBUTE_PATTERN } from "./public-audit-v2-notice-vocabulary.js";
 import type { PublicAuditV2NoticeSnapshot } from "./public-audit-v2-notice-snapshot.js";
 
 export type ConsentStageCaptureInput = {
@@ -31,11 +39,83 @@ export async function captureConsentStageForLoad(input: ConsentStageCaptureInput
   try {
     const controlNodes = await captureControlNodes(input.page, input.context);
     if (controlNodes === null) return readFailure;
-    return { snapshot: input.snapshot, controlNodes };
+    const policyLinks = await capturePolicyLinksOrAbsent(input.page, input.signal);
+    return {
+      snapshot: input.snapshot,
+      controlNodes,
+      ...(policyLinks === undefined ? {} : { policyLinks }),
+    };
   } catch (error) {
     if (input.signal.aborted) throw error;
     return readFailure;
   }
+}
+
+/**
+ * Los enlaces no son parte del fallo de la etapa: si su lectura falla, el campo queda ausente (= no leído) y los nodos y el
+ * snapshot siguen. La cancelación sí se propaga.
+ */
+async function capturePolicyLinksOrAbsent(page: Page, signal: AbortSignal): Promise<PublicAuditV2PolicyLinkCandidate[] | undefined> {
+  try {
+    return await capturePolicyLinks(page);
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return undefined;
+  }
+}
+
+/**
+ * Enlaces http(s) de la portada renderizada, con ubicación (`notice`, `footer` u `other`). Solo el documento principal.
+ * Devuelve `undefined` (no leídos) si hay más enlaces que el tope o un enlace que supera la longitud permitida: no se
+ * recorta en silencio. Elimina consulta, fragmento y credenciales de cada href antes de salir del ejecutor.
+ */
+async function capturePolicyLinks(page: Page): Promise<PublicAuditV2PolicyLinkCandidate[] | undefined> {
+  const raw = await page.evaluate(
+    ({ limit, hrefChars, textChars, pattern }) => {
+      const consentPattern = new RegExp(pattern, "iu");
+      const classify = (anchor: HTMLAnchorElement): "notice" | "footer" | "other" => {
+        for (let element: Element | null = anchor; element !== null; element = element.parentElement) {
+          const className = typeof element.className === "string" ? element.className : "";
+          const isDialog = element.getAttribute("role") === "dialog" || element.getAttribute("role") === "alertdialog";
+          if (isDialog || consentPattern.test(`${element.id} ${className}`)) return "notice";
+        }
+        if (anchor.closest("footer, [role='contentinfo']") !== null) return "footer";
+        return "other";
+      };
+      const anchors = Array.from(document.querySelectorAll<HTMLAnchorElement>("a[href]"));
+      const links: { href: string; text: string; location: "notice" | "footer" | "other" }[] = [];
+      for (const anchor of anchors) {
+        const href = anchor.href;
+        if (!/^https?:\/\//iu.test(href)) continue;
+        if (href.length > hrefChars) return null;
+        links.push({
+          href,
+          text: (anchor.textContent ?? "").replace(/\s+/gu, " ").trim().slice(0, textChars),
+          location: classify(anchor),
+        });
+        if (links.length > limit) return null;
+      }
+      return links;
+    },
+    {
+      limit: MAX_POLICY_LINK_CANDIDATES,
+      hrefChars: MAX_POLICY_LINK_HREF_CHARS,
+      textChars: MAX_POLICY_LINK_TEXT_CHARS,
+      pattern: NOTICE_CONSENT_ATTRIBUTE_PATTERN.source,
+    },
+  );
+  if (raw === null) return undefined;
+  return raw.map(toCleanCandidate);
+}
+
+/** Quita consulta, fragmento y credenciales; un href que no se puede normalizar no se recoge. */
+function toCleanCandidate(link: { href: string; text: string; location: PublicAuditV2PolicyLinkLocation }): PublicAuditV2PolicyLinkCandidate {
+  const url = new URL(link.href);
+  url.search = "";
+  url.hash = "";
+  url.username = "";
+  url.password = "";
+  return { href: url.href, text: link.text, location: link.location };
 }
 
 /** Nodos de control con identificador DOM; `null` si la captura no está completa o trae un rol fuera de la proyección. */

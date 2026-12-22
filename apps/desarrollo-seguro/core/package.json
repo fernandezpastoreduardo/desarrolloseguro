@@ -100,6 +100,18 @@
       "types": "./dist/public-audit-rubric-v3-score.d.ts",
       "import": "./dist/public-audit-rubric-v3-score.js"
     },
+    "./public-audit-dimension-table-v3": {
+      "types": "./dist/public-audit-dimension-table-v3.d.ts",
+      "import": "./dist/public-audit-dimension-table-v3.js"
+    },
+    "./public-audit-dimension-scores-v3": {
+      "types": "./dist/public-audit-dimension-scores-v3.d.ts",
+      "import": "./dist/public-audit-dimension-scores-v3.js"
+    },
+    "./public-audit-performance-dimension-v3": {
+      "types": "./dist/public-audit-performance-dimension-v3.d.ts",
+      "import": "./dist/public-audit-performance-dimension-v3.js"
+    },
     "./public-audit-accessibility-load-v1": {
       "types": "./dist/public-audit-accessibility-load-v1.d.ts",
       "import": "./dist/public-audit-accessibility-load-v1.js"

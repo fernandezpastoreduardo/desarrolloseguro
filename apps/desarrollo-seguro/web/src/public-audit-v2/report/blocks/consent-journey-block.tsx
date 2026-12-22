@@ -7,6 +7,8 @@ import { ReportBlock } from "../../ui/report-block.js";
 import { StateBadge } from "../../ui/state-badge.js";
 import { TechnicalDetails } from "../../ui/technical-details.js";
 import { buildConsentJourneyModel, type ConsentJourneyPhase } from "./consent-journey-presenter.js";
+import { ConsentJourneyStageHeader } from "./consent-journey-stage-header.js";
+import { buildConsentStageModel } from "./consent-journey-stage-presenter.js";
 import "./consent-journey.scss";
 
 type Report = PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2;
@@ -30,17 +32,25 @@ function PhaseItem({ phase }: { phase: ConsentJourneyPhase }) {
   );
 }
 
-/** Bloque «Recorrido del consentimiento»: cuatro fases con estado llano; el detalle por observación va en el plegable técnico. */
+/**
+ * Bloque «Recorrido del consentimiento»: cuatro fases con estado llano; el detalle por observación va en el plegable
+ * técnico. Si el informe trae la etapa de consentimiento (T6-2), su cabecera va encima del recorrido; con «No aplica»
+ * la sustituye (no se pinta un recorrido vacío ni la frase «cuatro momentos») y solo se conserva el plegable de
+ * observaciones si el informe las trae.
+ */
 export function ConsentJourneyBlock({ report }: { report: Report }) {
   const phases = buildConsentJourneyModel(report);
+  const stage = buildConsentStageModel(report);
+  const replacesJourney = stage?.status === "not_applicable";
+  const hasObservations = report.observations.length > 0;
   return (
     <ReportBlock
       id={CONSENT_JOURNEY_COPY.id}
       eyebrow={CONSENT_JOURNEY_COPY.eyebrow}
       title={CONSENT_JOURNEY_COPY.title}
-      meaning={CONSENT_JOURNEY_COPY.meaning}
+      meaning={replacesJourney ? undefined : CONSENT_JOURNEY_COPY.meaning}
       pictogram={<Pictogram name="cookie" />}
-      technical={(
+      technical={replacesJourney && !hasObservations ? undefined : (
         <TechnicalDetails summary={CONSENT_JOURNEY_COPY.technicalSummary}>
           <dl className="ds-consent-journey__observations">
             {phases.map((phase) => (
@@ -55,9 +65,12 @@ export function ConsentJourneyBlock({ report }: { report: Report }) {
         </TechnicalDetails>
       )}
     >
-      <ol className="ds-consent-journey__list" aria-label={CONSENT_JOURNEY_COPY.listLabel}>
-        {phases.map((phase) => <PhaseItem key={phase.phase} phase={phase} />)}
-      </ol>
+      {stage === null ? null : <ConsentJourneyStageHeader stage={stage} />}
+      {replacesJourney ? null : (
+        <ol className="ds-consent-journey__list" aria-label={CONSENT_JOURNEY_COPY.listLabel}>
+          {phases.map((phase) => <PhaseItem key={phase.phase} phase={phase} />)}
+        </ol>
+      )}
     </ReportBlock>
   );
 }

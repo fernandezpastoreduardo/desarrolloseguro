@@ -439,6 +439,48 @@ Decidido por el usuario (2026-12-22, opción B). Amplía la decisión 4 de T6-1c
 4. Con destino legal todo sigue igual (T6-1c).
 5. e2e con capturas 390x844 y 1440x900, claro y oscuro, tras pulsar el control con destino técnico (plegable abierto, foco visible), sin desborde horizontal ni peticiones externas.
 
+### T6-2. Etapa de consentimiento como cabecera de «Qué pasó antes y después de elegir»
+
+Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-dictamen-16-etapa-consentimiento-evaluacion-global.md), apartados A, B y C y matriz 2. Dato: `consentStage?: { status, motive }` (`core/src/public-audit-published-consent-stage-v2.ts`, 18 motivos cerrados). Decidido por el usuario (posición = cabecera del bloque, no del veredicto) y por el abogado (etiquetas y literales).
+
+#### 12.5 Alcance y comportamiento
+
+Solo el bloque `consent-journey` (`report/blocks/consent-journey-*`) y `copy/consent-stage-copy.ts`. No toca el veredicto, core, API, worker ni `/app/` V1. Etiqueta neutra (`ReportChip` tono `na`; ni rojo ni verde de logro); el significado va en el texto.
+
+| Caso | Se pinta |
+|---|---|
+| Sin `consentStage` (informes antiguos) | El bloque exactamente como antes, sin cabecera |
+| `not_applicable` | Cabecera «No aplica» + texto A1; sustituye al recorrido de cuatro fases y a la frase «Probamos la web en cuatro momentos». Se conserva el plegable de observaciones solo si el informe trae observaciones |
+| `applicable` | Cabecera «Evaluada» + texto del motivo (B1, B2 o B3) encima del recorrido, que no cambia |
+| `indeterminate` | Cabecera «No concluyente» + texto común C + frase del motivo (C1 a C14) encima del recorrido |
+| Estado que no corresponde al motivo | No se pinta cabecera (el worker no emite esas combinaciones; no se inventa texto) |
+
+El código del motivo (p. ej. `loads_discordant`) y el estado interno aparecen solo en un `TechnicalDetails` cerrado de la cabecera. B3 conserva su hallazgo candidato «Información sobre cookies no localizada» donde ya se pinte; no se duplica.
+
+#### 12.6 Tabla motivo, etiqueta y literal
+
+| Motivo | Etiqueta | Literal (dictamen 16) |
+|---|---|---|
+| `no_unexempt_cookies_two_loads` | No aplica | A1, redacción autónoma |
+| `consent_control_located` | Evaluada | B1 |
+| `unexempt_cookies_normal_flow` | Evaluada | B2 (dos párrafos) |
+| `cookie_policy_not_located` | Evaluada | B3 (dos párrafos) |
+| `location_not_declared` | No concluyente | común C + C1 (solo el primer literal, decisión MVP) |
+| `clean_profile_not_observed` … `consent_control_without_context` (13 motivos) | No concluyente | común C + C2 a C14 en el orden del dictamen |
+
+Los literales viven en `copy/consent-stage-copy.ts` (`Record` exhaustivo sobre el tipo de motivo, con la fuente por motivo) y un test comprueba que cada párrafo aparece tal cual en el dictamen.
+
+#### 12.7 Garantía de «Evaluada»
+
+El dictamen (B) permite «Evaluada» si la arquitectura garantiza que `applicable` solo se emite con la evaluación completa. `decideConsentStage` (`worker/src/public-audit-v2-consent-stage.ts`) devuelve `applicable` únicamente después de descartar ubicación no declarada, el primer problema de cada carga (perfil limpio, interacción, truncado, fallo de observación, carga incompleta, lectura de almacenamiento) y la discordancia entre cargas, que dan `indeterminate`. Lo demuestran los tests del worker `public-audit-v2-consent-stage.spec.ts`: «caso E antes que A: cargas discordantes con control siguen incompletas», «criterio 4: dos cargas con cookies no exentas que no concuerdan dan incompleto, nunca no aplica», «D1: perfil no limpio o con interacción deja incompleto», «D7: sin ubicación EU declarada no hay no aplica», «criterio 8: truncado por tree, dom, budget o time deja incompleto con el límite como detalle», «criterio 8: observation_read_failed deja incompleto y nunca no aplica», «criterio 8: carga incompleta (no llega a load o a la ventana) deja incompleto» y «criterio 9: lista vacía sin marca de completitud de almacenamiento no produce no aplica».
+
+#### 12.8 Criterios de aceptación
+
+1. Cada literal coincide carácter a carácter con el dictamen (test sobre el copy, presentador y DOM) para los 18 motivos.
+2. Fixtures por estado y los 18 motivos en un test parametrizado; sin `consentStage`; detalle técnico cerrado; el código del motivo solo en él.
+3. Sin vocabulario prohibido (§5.2 y «sin aviso», «sin banner», «cumple», «infracción», «incumplimiento», «riesgo», «sanción») y sin anclas.
+4. Capturas 390x844 y 1440x900, claro y oscuro, de «No aplica», «No concluyente» (`loads_discordant`) y «Evaluada» (B2), sin desborde horizontal ni peticiones externas.
+
 ## 13. P-1. Panel con trabajo en marcha y avance monótono
 
 Alcance: pantalla de espera V2 (`public-audit-v2/progress/`). No cambia el orden de las etapas ni los textos de las fases (P-3), estilos ni animaciones (P-2), ni el motor.

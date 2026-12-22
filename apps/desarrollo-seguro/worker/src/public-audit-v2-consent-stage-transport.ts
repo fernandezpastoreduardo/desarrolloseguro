@@ -36,6 +36,13 @@ export const MAX_NOTICE_CLASS_CHARS = 64;
 /** Caracteres de `id` y de `role` de un nodo del snapshot. */
 export const MAX_NOTICE_ID_CHARS = 128;
 export const MAX_NOTICE_ROLE_CHARS = 32;
+/** Enlaces http(s) de la portada que se recogen para la política de cookies (3b-5a). Más de este número no se recoge. */
+export const MAX_POLICY_LINK_CANDIDATES = 256;
+export const MAX_POLICY_LINK_HREF_CHARS = 2048;
+export const MAX_POLICY_LINK_TEXT_CHARS = 128;
+/** Ubicación del enlace en la portada, según el criterio de la etapa de consentimiento. */
+export const POLICY_LINK_LOCATIONS = ["notice", "footer", "other"] as const;
+export type PublicAuditV2PolicyLinkLocation = (typeof POLICY_LINK_LOCATIONS)[number];
 /** Caracteres de la etiqueta HTML de un nodo (`tag`). */
 const TAG_PATTERN = /^[a-z][a-z0-9-]{0,31}$/u;
 
@@ -43,10 +50,26 @@ const TAG_PATTERN = /^[a-z][a-z0-9-]{0,31}$/u;
  * Captura previa a elegir de una carga: snapshot acotado y nodos de control, o un fallo de lectura cerrado (T2b, tarea 2).
  * El fallo de lectura no falla la observación: la etapa lo recibe como `observation_read_failed` y el informe sigue.
  */
+/**
+ * Enlace de la portada para la lectura pasiva de la política de cookies (3b-5a). `href` es absoluto http(s), sin
+ * consulta, sin fragmento y sin credenciales: lo elimina el ejecutor. `text` solo sirve para decidir si es candidato.
+ */
+export type PublicAuditV2PolicyLinkCandidate = {
+  href: string;
+  text: string;
+  location: PublicAuditV2PolicyLinkLocation;
+};
+
+/**
+ * Captura previa a elegir de una carga: snapshot acotado y nodos de control, o un fallo de lectura cerrado (T2b, tarea 2).
+ * `policyLinks` ausente = los enlaces no se leyeron (tarea 3b-5a); un arreglo vacío es una portada sin enlaces.
+ * El fallo de lectura no falla la observación: la etapa lo recibe como `observation_read_failed` y el informe sigue.
+ */
 export type PublicAuditV2ConsentStageCapture =
   | {
       snapshot: PublicAuditV2NoticeSnapshot;
       controlNodes: ReadonlyArray<PublicAuditV2ConsentControlNode>;
+      policyLinks?: ReadonlyArray<PublicAuditV2PolicyLinkCandidate>;
     }
   | { readFailure: "observation_read_failed" };
 
@@ -58,7 +81,9 @@ export const CONSENT_STAGE_CAPTURE_ISSUE_CODES = [
 ] as const;
 export type ConsentStageCaptureIssueCode = (typeof CONSENT_STAGE_CAPTURE_ISSUE_CODES)[number];
 
-const CAPTURE_KEYS = ["snapshot", "controlNodes"] as const;
+const CAPTURE_REQUIRED_KEYS = ["snapshot", "controlNodes"] as const;
+const CAPTURE_OPTIONAL_KEYS = ["policyLinks"] as const;
+const POLICY_LINK_KEYS = ["href", "text", "location"] as const;
 const READ_FAILURE_KEYS = ["readFailure"] as const;
 const SNAPSHOT_KEYS = ["truncation", "tcfApiPresent", "scopes"] as const;
 const NODE_REQUIRED_KEYS = ["tag"] as const;
@@ -79,10 +104,47 @@ export function consentStageCaptureIssues(value: unknown): ConsentStageCaptureIs
   if (isRecord(value) && hasExactKeys(value, READ_FAILURE_KEYS)) {
     return value.readFailure === "observation_read_failed" ? [] : ["consent_stage_capture_invalid"];
   }
-  if (!isRecord(value) || !hasExactKeys(value, CAPTURE_KEYS)) return ["consent_stage_capture_invalid"];
+  if (!isRecord(value) || !hasOnlyKeys(value, CAPTURE_REQUIRED_KEYS, CAPTURE_OPTIONAL_KEYS)) return ["consent_stage_capture_invalid"];
   checkSnapshot(value.snapshot, issues);
   checkControlNodes(value.controlNodes, issues);
+  if (value.policyLinks !== undefined) checkPolicyLinks(value.policyLinks, issues);
   return [...issues];
+}
+
+/** Enlaces de la portada: arreglo acotado de candidatos http(s) absolutos, sin consulta, fragmento ni credenciales. */
+function checkPolicyLinks(value: unknown, issues: Issues): void {
+  if (!Array.isArray(value)) {
+    issues.add("consent_stage_capture_invalid");
+    return;
+  }
+  if (value.length > MAX_POLICY_LINK_CANDIDATES) issues.add("consent_stage_capture_limit_exceeded");
+  for (const link of value) checkPolicyLink(link, issues);
+}
+
+function checkPolicyLink(value: unknown, issues: Issues): void {
+  if (!isRecord(value) || !hasExactKeys(value, POLICY_LINK_KEYS)) {
+    issues.add("consent_stage_capture_invalid");
+    return;
+  }
+  const { href, text, location } = value;
+  if (typeof href !== "string" || href.length > MAX_POLICY_LINK_HREF_CHARS) {
+    issues.add("consent_stage_capture_limit_exceeded");
+  } else if (!isCleanHttpUrl(href)) {
+    issues.add("consent_stage_capture_invalid");
+  }
+  if (typeof text !== "string" || text.length > MAX_POLICY_LINK_TEXT_CHARS) issues.add("consent_stage_capture_limit_exceeded");
+  if (!(POLICY_LINK_LOCATIONS as readonly unknown[]).includes(location)) issues.add("consent_stage_capture_invalid");
+}
+
+/** http(s) absoluta y sin consulta, fragmento ni credenciales: lo que el ejecutor deja pasar. */
+function isCleanHttpUrl(href: string): boolean {
+  try {
+    const url = new URL(href);
+    return (url.protocol === "http:" || url.protocol === "https:") &&
+      url.search === "" && url.hash === "" && url.username === "" && url.password === "";
+  } catch {
+    return false;
+  }
 }
 
 function checkSnapshot(value: unknown, issues: Issues): void {
