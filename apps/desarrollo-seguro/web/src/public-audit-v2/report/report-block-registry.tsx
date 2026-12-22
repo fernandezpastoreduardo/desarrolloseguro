@@ -14,6 +14,8 @@ import { MethodBlock } from "./blocks/method-block.js";
 import { selectMethod } from "./blocks/method-model.js";
 import { SourcesBlock } from "./blocks/sources-block.js";
 import { selectSources } from "./blocks/sources-model.js";
+import { PerformanceBlock } from "./blocks/performance-block.js";
+import { PERFORMANCE_BLOCK_ORDER, selectPerformance, type PerformanceModel } from "./blocks/performance-presenter.js";
 import { LegitimateInterestBlock } from "./blocks/legitimate-interest-block.js";
 import { selectLegitimateInterestOptions, type LegitimateInterestModel } from "./blocks/legitimate-interest-presenter.js";
 
@@ -71,6 +73,10 @@ export const REPORT_BLOCKS: readonly BoundReportBlock[] = [
   bindReportBlock<PublicAuditPublishedReportV2>({
     id: "measurements", order: 130, select: (report) => (isV2(report) ? report : null),
     Component: ({ model }) => <ConnectionSecurityBlock report={model} />,
+  }),
+  bindReportBlock<PerformanceModel>({
+    id: "performance", order: PERFORMANCE_BLOCK_ORDER, select: selectPerformance,
+    Component: ({ model }) => <PerformanceBlock model={model} />,
   }),
   bindReportBlock<EvidenceModel>({
     id: "browser-state", order: 60, select: selectBrowserEvidence,

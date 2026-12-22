@@ -1,0 +1,6 @@
+### F1b · Registro del bloque de rendimiento
+
+- **Objetivo:** registrar el bloque «Cuánto tarda en cargar» (F1) en el informe V2 con orden 100, con los textos B1-B11 provisionales según la regla del usuario (2026-12-22): un texto sin aprobar por el abogado no bloquea y se anota en la lista única. Especificación: [spec §16](../public-audit-v2-report-ui.md).
+- **Alcance:** `report-block-registry.tsx` (definición `performance`, `PERFORMANCE_BLOCK_ORDER`); `copy/performance-copy.ts` (`PERFORMANCE_PROVISIONAL_COPY` B1-B11, `PERFORMANCE_PROVISIONAL_IDS`); nota de escala B11 bajo la comparativa; sustitución de la prueba «no registrado» por la de registro; sección B1-B11 en [`textos-a-comprobar-por-el-abogado.md`](../textos-a-comprobar-por-el-abogado.md) y su prueba de correspondencia. No toca core, api, worker, persistence, `progress/` ni `/app/` V1. El presupuesto de tiempo Q7 queda del lado del motor.
+- **Aceptación:** spec §16; sin `performanceMeasurements` el informe no cambia; con ellos aparece el bloque con orden 100; cada Id de la lista existe en el código con texto literal.
+- **Estado:** implementada (feat/v2-report-f1b-performance-register). Bloque registrado con orden 100, B9-B11 añadidos, pruebas de registro y de correspondencia con la lista del abogado.

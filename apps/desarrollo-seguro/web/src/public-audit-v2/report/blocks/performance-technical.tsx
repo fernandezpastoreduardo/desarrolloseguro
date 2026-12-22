@@ -1,4 +1,4 @@
-import { PERFORMANCE_PENDING_COPY, PERFORMANCE_TECHNICAL_COPY } from "../../copy/performance-copy.js";
+import { PERFORMANCE_PROVISIONAL_COPY, PERFORMANCE_TECHNICAL_COPY } from "../../copy/performance-copy.js";
 import { ResponsiveTable } from "../../ui/responsive-table.js";
 import { TechnicalDetails } from "../../ui/technical-details.js";
 import type { PerformanceModel } from "./performance-presenter.js";
@@ -17,9 +17,9 @@ export function PerformanceTechnical({ technical }: { technical: PerformanceMode
     },
   }));
   return (
-    <TechnicalDetails summary={PERFORMANCE_PENDING_COPY.technicalSummary}>
-      <ResponsiveTable caption={PERFORMANCE_TECHNICAL_COPY.tableCaption} columns={columns} rows={rows} />
-      <span>{PERFORMANCE_TECHNICAL_COPY.unitsNote}</span>
+    <TechnicalDetails summary={PERFORMANCE_PROVISIONAL_COPY.technicalSummary}>
+      <ResponsiveTable caption={PERFORMANCE_PROVISIONAL_COPY.rawValuesTitle} columns={columns} rows={rows} />
+      <span>{PERFORMANCE_PROVISIONAL_COPY.unitsNote}</span>
     </TechnicalDetails>
   );
 }

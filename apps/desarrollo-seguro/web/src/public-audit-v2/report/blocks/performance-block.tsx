@@ -9,7 +9,7 @@ import { PerformanceTechnical } from "./performance-technical.js";
 import "./performance.scss";
 
 /**
- * Bloque «Cuánto tarda en cargar» (F1, orden 100 cuando se registre). Cifras por perfil con unidad, comparativa solo
+ * Bloque «Cuánto tarda en cargar» (F1, orden 100, registrado en F1b). Cifras por perfil con unidad, comparativa solo
  * con los dos perfiles medidos y valores crudos en el detalle técnico. Sin umbrales ni nota visible (Q2, Q4).
  */
 export function PerformanceBlock({ model }: { model: PerformanceModel }) {

@@ -552,7 +552,7 @@ Criterios de aceptación: el orden pintado es exactamente el de core; la secuenc
 
 ## 16. F1. Bloque de rendimiento («Cuánto tarda en cargar»)
 
-Alcance: bloque del informe V2 que pinta `performanceMeasurements` (`PublicAuditPerformanceMeasurementV1`, core). **Implementado y probado, pero sin registrar**: no está en `report-block-registry.tsx` y no se pinta en ningún informe hasta F1b, que lo registrará con los 8 textos de la Consulta 13 B aprobados. Posición prevista: orden 100 (§6.2). Código: `public-audit-v2/report/blocks/performance-*`, copy en `copy/performance-copy.ts`.
+Alcance: bloque del informe V2 que pinta `performanceMeasurements` (`PublicAuditPerformanceMeasurementV1`, core). **Registrado en F1b** (`report-block-registry.tsx`, orden 100 = `PERFORMANCE_BLOCK_ORDER`, §6.2): se pinta solo si el informe trae `performanceMeasurements` con al menos una fila. Los once textos B1-B11 de la Consulta 13 B son provisionales (regla del usuario, 2026-12-22: un texto sin aprobar no bloquea) y figuran en [`textos-a-comprobar-por-el-abogado.md`](textos-a-comprobar-por-el-abogado.md). El presupuesto de tiempo de la etapa (Q7) queda del lado del motor. Código: `public-audit-v2/report/blocks/performance-*`, copy en `copy/performance-copy.ts`.
 
 Decisiones del usuario (2026-12-22):
 
@@ -564,8 +564,8 @@ Decisiones del usuario (2026-12-22):
 6. **Comparativa** de barras móvil/escritorio solo con los dos perfiles medidos. Cada fila se escala a su propio máximo; la barra es decorativa (`aria-hidden`) y cada cifra va en texto con el nombre del perfil.
 7. Sin `performanceMeasurements` (o lista vacía) el presentador devuelve `null`: el bloque no se pinta. Una métrica `null` se muestra «—» sin cifra.
 
-Textos pendientes (Consulta 13 B, `PERFORMANCE_PENDING_COPY`, valor propuesto por la consulta): limitación móvil, sin limitación, causa de `not_measured_budget`, causa de `not_measured_failed`, nombre de TTFB, rótulo de la puntuación, título de la comparativa y título del plegable. Mientras exista ese objeto, una prueba fija que el bloque no está registrado.
+Textos provisionales (Consulta 13 B, `PERFORMANCE_PROVISIONAL_COPY`, B1-B11): limitación móvil, sin limitación, causa de `not_measured_budget`, causa de `not_measured_failed`, nombre de TTFB, rótulo de la puntuación, título de la comparativa, título del plegable, título de la tabla de valores, pie de unidades y nota de escala de las barras (B11, visible bajo la comparativa solo cuando hay barras). Una prueba compara cada texto con la tabla de la lista del abogado.
 
 Detalle técnico: tabla de campos del contrato por perfil (`scoringVersion`, `observedAt`, `evidenceRef`, valores crudos en ms/bytes, `score`), cerrada por defecto, en lenguaje técnico.
 
-Criterios de aceptación: pruebas del formateador, del presentador (ambos, uno, ninguno, presupuesto, fallo, métricas `null`, ausente), del bloque, del copy contra la lámina UI-0 y de no registro; e2e aislado (`e2e/harness/performance-block.html`) en 390 y 1440, claro y oscuro, sin desbordamiento horizontal ni peticiones externas; los chunks de página no cambian (el bloque no entra en ningún bundle).
+Criterios de aceptación: pruebas del formateador, del presentador (ambos, uno, ninguno, presupuesto, fallo, métricas `null`, ausente), del bloque, del copy contra la lámina UI-0, de registro (orden 100; se pinta con y no sin `performanceMeasurements`) y de correspondencia con la lista del abogado; e2e aislado (`e2e/harness/performance-block.html`) en 390 y 1440, claro y oscuro, sin desbordamiento horizontal ni peticiones externas; el bloque entra en el chunk del informe (no en los de página).

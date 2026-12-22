@@ -22,10 +22,12 @@ export const PERFORMANCE_COPY = {
 } as const;
 
 /**
- * Textos de interfaz sin aprobar (Consulta 13, sección B). PENDIENTE de aprobación (Consulta 13 B): mientras exista
- * este objeto, el bloque no se registra en el informe (F1b lo registrará con los textos aprobados).
+ * PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (B1-B11, sección «Bloque «Cuánto tarda en cargar» (F1/F1b)»).
+ * Textos de interfaz sin aprobación jurídica (Consulta 13, sección B). Por decisión del usuario (2026-12-22) no bloquean
+ * el registro del bloque. `PERFORMANCE_PROVISIONAL_IDS` enlaza cada Id de la lista con su clave; la prueba
+ * `performance-copy-register.spec.ts` compara cada texto con la tabla de la lista.
  */
-export const PERFORMANCE_PENDING_COPY = {
+export const PERFORMANCE_PROVISIONAL_COPY = {
   /** B1. Limitación del perfil móvil. */
   throttlingMobile: "Conexión móvil lenta simulada y procesador limitado",
   /** B2. Perfil de escritorio sin limitación. */
@@ -42,11 +44,30 @@ export const PERFORMANCE_PENDING_COPY = {
   comparisonTitle: "Móvil y escritorio, lado a lado",
   /** B8. Título del plegable técnico. */
   technicalSummary: "Detalle técnico: mediciones de rendimiento",
+  /** B9. Título de la tabla de valores del detalle técnico. */
+  rawValuesTitle: "Valores crudos por perfil",
+  /** B10. Pie con las unidades (detalle técnico). */
+  unitsNote: "Unidades del contrato: tiempos en ms, cls sin unidad, transferBytes en bytes, score entero 0-100 o null.",
+  /** B11. Nota de escala de las barras comparativas (visible bajo la comparativa). */
+  scaleNote: "La longitud de las barras solo sirve para comparar móvil y escritorio dentro de cada medición; no se pueden comparar barras de mediciones distintas.",
 } as const;
+
+/** Id de la lista del abogado -> clave de `PERFORMANCE_PROVISIONAL_COPY`. */
+export const PERFORMANCE_PROVISIONAL_IDS = {
+  B1: "throttlingMobile",
+  B2: "throttlingDesktop",
+  B3: "causeBudget",
+  B4: "causeFailed",
+  B5: "ttfb",
+  B6: "scoreLabel",
+  B7: "comparisonTitle",
+  B8: "technicalSummary",
+  B9: "rawValuesTitle",
+  B10: "unitsNote",
+  B11: "scaleNote",
+} as const satisfies Record<string, keyof typeof PERFORMANCE_PROVISIONAL_COPY>;
 
 /** Registro técnico del detalle (D-UI-6): nombres del contrato, sin traducir. */
 export const PERFORMANCE_TECHNICAL_COPY = {
-  tableCaption: "Valores crudos por perfil",
   fieldColumn: "Campo",
-  unitsNote: "Unidades del contrato: tiempos en ms, cls sin unidad, transferBytes en bytes, score entero 0-100 o null.",
 } as const;

@@ -3,12 +3,12 @@ import type {
   PublicAuditPerformanceMetricKeyV1,
   PublicAuditPerformanceProfileV1,
 } from "@desarrolloseguro/core/public-audit-performance-measurement-v1";
-import { PERFORMANCE_COPY, PERFORMANCE_PENDING_COPY } from "../../copy/performance-copy.js";
+import { PERFORMANCE_COPY, PERFORMANCE_PROVISIONAL_COPY } from "../../copy/performance-copy.js";
 import type { ReportStateId } from "../../copy/report-state-copy.js";
 import type { PublicAuditReport } from "../report-block.js";
 import { formatDuration, formatLayoutShift, formatTransfer, type FormattedMetric } from "./performance-format.js";
 
-/** Posición del bloque cuando se registre (spec §6.2); F1 no lo registra. */
+/** Posición del bloque en el informe (spec §6.2); registrado en F1b. */
 export const PERFORMANCE_BLOCK_ORDER = 100;
 
 const PROFILE_ORDER: readonly PublicAuditPerformanceProfileV1[] = ["mobile", "desktop"];
@@ -19,7 +19,7 @@ const METRIC_LABEL: Readonly<Record<PublicAuditPerformanceMetricKeyV1, string>> 
   lcpMs: PERFORMANCE_COPY.metrics.lcpMs,
   cls: PERFORMANCE_COPY.metrics.cls,
   tbtMs: PERFORMANCE_COPY.metrics.tbtMs,
-  ttfbMs: PERFORMANCE_PENDING_COPY.ttfb,
+  ttfbMs: PERFORMANCE_PROVISIONAL_COPY.ttfb,
   transferBytes: PERFORMANCE_COPY.metrics.transferBytes,
 };
 
@@ -77,7 +77,7 @@ function buildTile(row: PublicAuditPerformanceMeasurementV1, key: PublicAuditPer
 
 function causeOf(row: PublicAuditPerformanceMeasurementV1): string | null {
   if (row.status === "measured") return null;
-  return row.status === "not_measured_budget" ? PERFORMANCE_PENDING_COPY.causeBudget : PERFORMANCE_PENDING_COPY.causeFailed;
+  return row.status === "not_measured_budget" ? PERFORMANCE_PROVISIONAL_COPY.causeBudget : PERFORMANCE_PROVISIONAL_COPY.causeFailed;
 }
 
 function buildProfile(row: PublicAuditPerformanceMeasurementV1): PerformanceProfile {
@@ -85,7 +85,7 @@ function buildProfile(row: PublicAuditPerformanceMeasurementV1): PerformanceProf
     profile: row.profile,
     name: PERFORMANCE_COPY.profiles[row.profile],
     state: row.status === "measured" ? "measured" : "not-measured",
-    throttling: row.throttling === "none" ? PERFORMANCE_PENDING_COPY.throttlingDesktop : PERFORMANCE_PENDING_COPY.throttlingMobile,
+    throttling: row.throttling === "none" ? PERFORMANCE_PROVISIONAL_COPY.throttlingDesktop : PERFORMANCE_PROVISIONAL_COPY.throttlingMobile,
     cause: causeOf(row),
     tiles: METRIC_ORDER.map((key) => buildTile(row, key)),
   };
@@ -135,7 +135,7 @@ function buildTechnicalRows(rows: readonly PublicAuditPerformanceMeasurementV1[]
     field("status", (row) => row.status),
     field("throttling", (row) => row.throttling),
     ...METRIC_ORDER.map((key) => field(key, (row) => row.metrics[key])),
-    field("score", (row) => row.score, PERFORMANCE_PENDING_COPY.scoreLabel),
+    field("score", (row) => row.score, PERFORMANCE_PROVISIONAL_COPY.scoreLabel),
     field("scoringVersion", (row) => row.scoringVersion),
     field("observedAt", (row) => row.observedAt),
     field("evidenceRef", (row) => row.evidenceRef),

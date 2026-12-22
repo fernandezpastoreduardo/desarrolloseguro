@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { REPORT_STATE_COPY } from "./report-state-copy.js";
-import { PERFORMANCE_COPY, PERFORMANCE_PENDING_COPY } from "./performance-copy.js";
+import { PERFORMANCE_COPY, PERFORMANCE_PROVISIONAL_COPY } from "./performance-copy.js";
 
 // Este paquete no declara tipos de Node: se tipa a mano lo mínimo de node:fs. Vitest se ejecuta desde apps/desarrollo-seguro/web.
 interface NodeFs {
@@ -37,13 +37,13 @@ describe("copy del bloque de rendimiento", () => {
     expect(REPORT_STATE_COPY.incomplete.label).toBe("Incompleto");
   });
 
-  it("los ocho textos de la Consulta 13 B siguen pendientes de aprobación: el objeto existe y tiene exactamente ocho textos", () => {
-    expect(Object.keys(PERFORMANCE_PENDING_COPY)).toHaveLength(8);
-    for (const text of Object.values(PERFORMANCE_PENDING_COPY)) expect(text.trim()).not.toBe("");
+  it("los once textos provisionales B1-B11 existen y no están vacíos", () => {
+    expect(Object.keys(PERFORMANCE_PROVISIONAL_COPY)).toHaveLength(11);
+    for (const text of Object.values(PERFORMANCE_PROVISIONAL_COPY)) expect(text.trim()).not.toBe("");
   });
 
   it("ningún texto usa vocabulario valorativo ni jurídico prohibido", () => {
-    const all = [...Object.values(PERFORMANCE_PENDING_COPY), PERFORMANCE_COPY.meaning, PERFORMANCE_COPY.title].join(" ");
+    const all = [...Object.values(PERFORMANCE_PROVISIONAL_COPY), PERFORMANCE_COPY.meaning, PERFORMANCE_COPY.title].join(" ");
     expect(all).not.toMatch(/cumple|incumpl|infracci|riesgo|sanci|bueno|malo|rápid|lent[ao] (?!simulada)/iu);
   });
 });

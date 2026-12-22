@@ -1,4 +1,4 @@
-import { PERFORMANCE_COPY, PERFORMANCE_PENDING_COPY } from "../../copy/performance-copy.js";
+import { PERFORMANCE_COPY, PERFORMANCE_PROVISIONAL_COPY } from "../../copy/performance-copy.js";
 import type { PerformanceComparisonRow } from "./performance-presenter.js";
 import { PerformanceProfileIcon } from "./performance-profile-icon.js";
 
@@ -11,7 +11,7 @@ const TITLE_ID = `${PERFORMANCE_COPY.id}-comparison-title`;
 export function PerformanceComparison({ rows }: { rows: readonly PerformanceComparisonRow[] }) {
   return (
     <section className="ds-performance__comparison" aria-labelledby={TITLE_ID}>
-      <h3 id={TITLE_ID} className="ds-performance__comparison-title">{PERFORMANCE_PENDING_COPY.comparisonTitle}</h3>
+      <h3 id={TITLE_ID} className="ds-performance__comparison-title">{PERFORMANCE_PROVISIONAL_COPY.comparisonTitle}</h3>
       <ul className="ds-performance__comparison-list">
         {rows.map((row) => (
           <li key={row.key} className="ds-performance__comparison-row" data-metric={row.key}>
@@ -33,6 +33,7 @@ export function PerformanceComparison({ rows }: { rows: readonly PerformanceComp
           </li>
         ))}
       </ul>
+      <p className="ds-performance__scale-note">{PERFORMANCE_PROVISIONAL_COPY.scaleNote}</p>
     </section>
   );
 }
