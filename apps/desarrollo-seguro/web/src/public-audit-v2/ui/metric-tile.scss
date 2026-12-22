@@ -20,6 +20,13 @@
     color: var(--ds-text);
   }
 
+  // Texto en lugar de cifra («Sin dato»): mismo peso visual que una cifra pequeña, sin parecer un valor.
+  &__value--text {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+
   &__unit {
     margin-left: tk.$space-3xs;
     font-size: 14px;

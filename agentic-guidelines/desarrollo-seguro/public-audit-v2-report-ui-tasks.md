@@ -205,6 +205,8 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 
 ### [F1 · Bloque de rendimiento, sin registrar](public-audit-v2-report-ui-tasks/F1.md)
 
+### [F1b · Registro del bloque de rendimiento](public-audit-v2-report-ui-tasks/F1b.md)
+
 ### [F1–F4 · Bloques futuros](public-audit-v2-report-ui-tasks/F1-F4.md)
 
 ## Preguntas abiertas

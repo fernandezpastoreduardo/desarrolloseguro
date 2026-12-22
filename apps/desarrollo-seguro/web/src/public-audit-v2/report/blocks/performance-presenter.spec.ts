@@ -41,7 +41,7 @@ describe("selectPerformance", () => {
     const budget = select(PERFORMANCE_CASES.budget());
     expect(budget.state).toBe("incomplete");
     expect(budget.comparison).toBeNull();
-    expect(budget.profiles[1]).toMatchObject({ state: "not-measured", cause: expect.stringContaining("tiempo máximo") });
+    expect(budget.profiles[1]).toMatchObject({ state: "not-measured", cause: expect.stringContaining("tiempo previsto") });
     const failed = select(PERFORMANCE_CASES.failed());
     expect(failed.state).toBe("incomplete");
     expect(failed.profiles[0]).toMatchObject({ state: "not-measured", cause: expect.stringContaining("No se pudo completar") });
@@ -68,19 +68,19 @@ describe("selectPerformance", () => {
 
   it("rotula la limitación de cada perfil", () => {
     const model = select(PERFORMANCE_CASES.both());
-    expect(model.profiles[0]!.throttling).toBe("Conexión móvil lenta simulada y procesador limitado");
-    expect(model.profiles[1]!.throttling).toBe("Sin limitación de conexión ni de procesador");
+    expect(model.profiles[0]!.throttling).toBe("Perfil móvil con condiciones simuladas de conexión y procesamiento.");
+    expect(model.profiles[1]!.throttling).toBe("Sin limitaciones adicionales de conexión ni de procesamiento aplicadas por la prueba.");
   });
 
-  it("escala cada fila de la comparativa a su mayor valor, con un mínimo visible para valores no nulos", () => {
+  it("en cada métrica móvil y escritorio comparten escala, con origen en cero y sin mínimo artificial", () => {
     const model = select(PERFORMANCE_CASES.both());
     const fcp = model.comparison!.find((row) => row.key === "fcpMs")!;
-    expect(fcp.bars.map((bar) => bar.percent)).toEqual([100, 41]);
+    expect(fcp.bars.map((bar) => bar.percent)).toEqual([100, 40.7]);
     expect(fcp.bars.map((bar) => bar.text)).toEqual(["2,1 s", "870 ms"]);
     const tbt = model.comparison!.find((row) => row.key === "tbtMs")!;
     expect(tbt.bars.map((bar) => bar.percent)).toEqual([100, 0]);
     const tiny = select([measuredPerformance("mobile", { tbtMs: 100_000 }), measuredPerformance("desktop", { tbtMs: 1 })]);
-    expect(tiny.comparison!.find((row) => row.key === "tbtMs")!.bars.map((bar) => bar.percent)).toEqual([100, 1]);
+    expect(tiny.comparison!.find((row) => row.key === "tbtMs")!.bars.map((bar) => bar.percent)).toEqual([100, 0]);
   });
 
   it("si todos los valores de una fila son 0, las barras quedan en 0 sin dividir por cero", () => {
@@ -88,16 +88,28 @@ describe("selectPerformance", () => {
     expect(model.comparison!.find((row) => row.key === "tbtMs")!.bars.map((bar) => bar.percent)).toEqual([0, 0]);
   });
 
-  it("el detalle técnico lleva los valores crudos, la puntuación, la versión, la fecha y la evidencia", () => {
+  it("sin ninguna fila con valores en la comparativa, esta no existe (ni título ni nota)", () => {
+    const row = (profile: "mobile" | "desktop") => {
+      const measured = measuredPerformance(profile);
+      return { ...measured, metrics: { fcpMs: null, lcpMs: null, tbtMs: null, cls: null, ttfbMs: null, transferBytes: null } } as unknown as typeof measured;
+    };
+    expect(select([row("mobile"), row("desktop")]).comparison).toBeNull();
+  });
+
+  it("el detalle técnico lleva los valores numéricos, la puntuación con su texto, la versión, la fecha y la evidencia, con rótulos en español", () => {
     const model = select(PERFORMANCE_CASES.budget());
     expect(model.technical.profiles).toEqual(["mobile", "desktop"]);
-    const row = (field: string) => model.technical.rows.find((candidate) => candidate.field === field)!;
-    expect(row("fcpMs").values).toEqual(["2140", "null"]);
-    expect(row("score")).toMatchObject({ values: ["72", "null"], label: "Puntuación de la herramienta de medición (0-100)" });
-    expect(row("transferBytes").values).toEqual(["1834221", "null"]);
-    expect(row("scoringVersion").values).toEqual(["scan-performance-v1", "scan-performance-v1"]);
-    expect(row("status").values).toEqual(["measured", "not_measured_budget"]);
-    expect(row("observedAt").values[0]).toBe("2026-12-22T10:43:11.000Z");
-    expect(row("evidenceRef").values[1]).toBe(notMeasuredPerformance("desktop", "not_measured_budget").evidenceRef);
+    const row = (label: string) => model.technical.rows.find((candidate) => candidate.label === label)!;
+    expect(row("Primer contenido (FCP)").values).toEqual(["2140", "Sin dato"]);
+    expect(row("Puntuación técnica de rendimiento del perfil (0–100)")).toMatchObject({
+      values: ["72", "Sin dato"],
+      note: "Esta puntuación corresponde a la medición técnica de rendimiento del perfil y no equivale a la Evaluación global de DesarrolloSeguro.",
+    });
+    expect(row("Peso transferido").values).toEqual(["1834221", "Sin dato"]);
+    expect(row("Versión del cálculo de la puntuación").values).toEqual(["scan-performance-v1", "scan-performance-v1"]);
+    expect(row("Estado de la medición").values).toEqual(["Medido", "No medido"]);
+    expect(row("Observado el (UTC)").values[0]).toBe("2026-12-22T10:43:11.000Z");
+    expect(row("Referencia de la evidencia").values[1]).toBe(notMeasuredPerformance("desktop", "not_measured_budget").evidenceRef);
+    expect(model.technical.rows.filter((candidate) => candidate.note !== null)).toHaveLength(1);
   });
 });
