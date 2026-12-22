@@ -9,6 +9,9 @@ import { ConnectionSecurityBlock } from "./blocks/connection-security-block.js";
 import { ConsentJourneyBlock } from "./blocks/consent-journey-block.js";
 import { CoverageBlock } from "./blocks/coverage-block.js";
 import { selectCoverage } from "./blocks/coverage-model.js";
+import { AccessibilityBlock } from "./blocks/accessibility-block.js";
+import { ACCESSIBILITY_BLOCK_ORDER, selectAccessibility, type AccessibilityModel } from "./blocks/accessibility-presenter.js";
+import { ACCESSIBILITY_BLOCK_ID } from "../copy/accessibility-copy.js";
 import { DataFlowsBlock } from "./blocks/data-flows-block.js";
 import { MethodBlock } from "./blocks/method-block.js";
 import { selectMethod } from "./blocks/method-model.js";
@@ -77,6 +80,10 @@ export const REPORT_BLOCKS: readonly BoundReportBlock[] = [
   bindReportBlock<PerformanceModel>({
     id: "performance", order: PERFORMANCE_BLOCK_ORDER, select: selectPerformance,
     Component: ({ model }) => <PerformanceBlock model={model} />,
+  }),
+  bindReportBlock<AccessibilityModel>({
+    id: ACCESSIBILITY_BLOCK_ID, order: ACCESSIBILITY_BLOCK_ORDER, select: selectAccessibility,
+    Component: ({ model }) => <AccessibilityBlock model={model} />,
   }),
   bindReportBlock<EvidenceModel>({
     id: "browser-state", order: 60, select: selectBrowserEvidence,

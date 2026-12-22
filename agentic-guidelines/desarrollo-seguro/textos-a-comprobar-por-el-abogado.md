@@ -5,3 +5,7 @@ Lista única de textos provisionales publicados o preparados en la interfaz sin 
 ## Bloque «Cuánto tarda en cargar» (F1/F1b)
 
 Sin textos pendientes: aprobados por el dictamen n.º 18.
+
+## Bloque «Accesibilidad» (F2)
+
+Sin textos pendientes: aprobados por el dictamen n.º 18.
