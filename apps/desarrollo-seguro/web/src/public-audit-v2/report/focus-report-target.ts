@@ -10,14 +10,22 @@ type FocusReportTargetOptions = {
 /**
  * Desplaza el elemento con ese id al inicio de la vista y le da el foco sin volver a desplazar. No toca la URL ni el
  * historial. El elemento es un título: se hace enfocable por programa (`tabindex="-1"`) sin entrar en el orden de tabulación.
+ * Si está dentro de un `<details>` cerrado, abre antes esos plegables (nativos y sin estado de React) para que sea visible.
  */
 export function focusReportTarget(id: string, { doc, reducedMotion }: FocusReportTargetOptions): FocusReportTargetResult {
   const target = doc.getElementById(id);
   if (target === null) return "not-found";
+  openClosedAncestors(target);
   if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
   target.scrollIntoView({ block: "start", behavior: reducedMotion ? "auto" : "smooth" });
   target.focus({ preventScroll: true });
   return "focused";
+}
+
+function openClosedAncestors(target: HTMLElement): void {
+  for (let ancestor = target.parentElement?.closest("details"); ancestor; ancestor = ancestor.parentElement?.closest("details")) {
+    if (!ancestor.open) ancestor.open = true;
+  }
 }
 
 /** Lee la preferencia de movimiento del navegador. */

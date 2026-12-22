@@ -40,6 +40,23 @@ describe("focusReportTarget", () => {
     expect(window.location.href).toBe(before);
   });
 
+  it("abre los plegables cerrados que contienen el destino, también anidados, y deja abiertos los ya abiertos", () => {
+    document.body.innerHTML = `<details id="outer"><summary>a</summary><details id="inner" open><summary>b</summary><h3 id="t">Hecho</h3></details></details>`;
+    const title = document.getElementById("t") as HTMLElement;
+    title.scrollIntoView = vi.fn();
+    focusReportTarget("t", { doc: document, reducedMotion: false });
+    expect((document.getElementById("outer") as HTMLDetailsElement).open).toBe(true);
+    expect((document.getElementById("inner") as HTMLDetailsElement).open).toBe(true);
+    expect(document.activeElement).toBe(title);
+  });
+
+  it("no abre un plegable hermano que no contiene el destino", () => {
+    document.body.innerHTML = `<details id="other"><summary>a</summary></details><h3 id="t">Hecho</h3>`;
+    (document.getElementById("t") as HTMLElement).scrollIntoView = vi.fn();
+    focusReportTarget("t", { doc: document, reducedMotion: false });
+    expect((document.getElementById("other") as HTMLDetailsElement).open).toBe(false);
+  });
+
   it("lee prefers-reduced-motion", () => {
     const win = { matchMedia: vi.fn().mockReturnValue({ matches: true }) } as unknown as Window;
     expect(prefersReducedMotion(win)).toBe(true);
