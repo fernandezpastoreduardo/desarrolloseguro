@@ -15,6 +15,7 @@ export type PublicAuditV2HistoryEntry = {
   status: "complete" | "incomplete" | "failed";
   completedAt: string;
   score: number | null;
+  methodology: "current" | "previous";
 };
 
 export type PublicAuditV2ReadApi = ReturnType<typeof createPublicAuditV2ReadApi>;
@@ -100,7 +101,8 @@ export const publicAuditV2ReadApi = createPublicAuditV2ReadApi();
 function parseHistory(input: unknown, hostname: string): PublicAuditV2HistoryEntry[] {
   if (!Array.isArray(input) || input.length > HISTORY_LIMIT) invalidResponse();
   const entries = input.map((item): PublicAuditV2HistoryEntry => {
-    if (!isRecord(item) || !hasExactKeys(item, ["reportId", "hostname", "status", "completedAt", "score"]) ||
+    if (!isRecord(item) || !hasExactKeys(item, ["reportId", "hostname", "status", "completedAt", "score", "methodology"]) ||
+        !isOneOf(["current", "previous"] as const, item.methodology) ||
         typeof item.reportId !== "string" || !REPORT_ID.test(item.reportId) || item.hostname !== hostname ||
         !isOneOf(["complete", "incomplete", "failed"] as const, item.status) ||
         typeof item.completedAt !== "string" || !isCanonicalUtc(item.completedAt) ||
@@ -113,6 +115,7 @@ function parseHistory(input: unknown, hostname: string): PublicAuditV2HistoryEnt
       status: item.status,
       completedAt: item.completedAt,
       score: item.score as number | null,
+      methodology: item.methodology,
     };
   });
 

@@ -24,6 +24,7 @@ recursos. Ausente equivale a `false` en el código.
 | `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED` | Medición sin cookies (requiere navegador) | `false` | `true` |
 | `DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED` | Lectura de opciones de interés legítimo (requiere navegador) | `false` | `false` |
 | `DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED` | Etapa de rendimiento (requiere navegador) | `false` | `true` |
+| `DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED` | Nota V3 en los informes nuevos (requiere el consumidor; ver abajo) | `false` | `true` |
 | `DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED` | Captura previa a elegir (snapshot y controles de consentimiento) en la observación del navegador; aún no cambia el informe (requiere navegador) | `false` | `true` |
 | `DS_PUBLIC_AUDIT_V2_COOKIE_POLICY_READ_ENABLED` | Recogida de enlaces de la portada y lectura pasiva de la política de cookies dentro de la etapa de consentimiento (requiere navegador). Hasta la pieza 3b-5b solo se valida la bandera; no cambia el informe | `false` | `true` |
 
@@ -46,6 +47,15 @@ Puntos a tener en cuenta:
   procesador registrado: con ella apagada, el worker procesa solo con mediciones
   de red. La de opciones de interés legítimo abre paneles de la web y no debe
   encenderse sin revisar antes la observación que hace.
+
+### Nota V3 (`DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED`)
+
+Con la bandera encendida, cada informe nuevo añade el bloque `scoreV3` (sin `sealAllowed`: el sello no se publica en el MVP). La nota V3 sustituye a la V2 cuando tiene un valor numérico; en los demás casos la nota vigente sigue siendo la V2. Con la bandera apagada el informe no añade el bloque y no cambia. Los informes antiguos no se recalculan.
+
+- `scoreV3.unavailableReason` cierra el motivo cuando no hay nota: `essential_observation_incomplete` (la observación esencial no está completa), `no_evaluable_dimensions` o `v3_input_unavailable` (la entrada de la V3 no se pudo construir). Nunca se publica un valor inventado.
+- Con una comprobación de ausencia de aviso pendiente, la nota es **provisional** y no admite sello.
+- **Estado en producción.** La entrada de la V3 (dimensiones, etapa de consentimiento y hechos de cookies) todavía no se construye en el flujo de análisis. Mientras tanto, la bandera encendida publica `scoreV3` con `essential_observation_incomplete` o `v3_input_unavailable` y la nota vigente es la V2.
+- La API expone `scoreV3` en el informe cuando existe. En el historial, `score` es la nota de `scoreV3` con `methodology: "current"` y la nota V2 con `methodology: "previous"`.
 
 ## 2. Lector de la política de cookies
 

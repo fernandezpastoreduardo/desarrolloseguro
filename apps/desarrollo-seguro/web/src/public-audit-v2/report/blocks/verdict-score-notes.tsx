@@ -1,21 +1,31 @@
+import type { ReactNode } from "react";
 import { ReportChip } from "../../ui/report-chip.js";
 import { TechnicalDetails } from "../../ui/technical-details.js";
-import { SCORE_V3_COPY } from "../../copy/score-v3-copy.js";
+import { SCORE_V3_COPY, scoreCoverageSentence } from "../../copy/score-v3-copy.js";
 import type { VerdictModel } from "./verdict-presenter.js";
 
-/** Etiquetas de estado de la nota (dictamen 16, D4, D5, D6): «Sin nota», «Provisional» o «Metodología anterior». */
-export function VerdictScoreChips({ model }: { model: VerdictModel }) {
+function scoreStateChip(model: VerdictModel): ReactNode {
   const { score } = model;
-  if (score.kind === "unavailable") {
-    return <div className="ds-verdict__score-chips"><ReportChip tone="na" icon="dash">{SCORE_V3_COPY.noScoreLabel}</ReportChip></div>;
-  }
-  if (score.provisional) {
-    return <div className="ds-verdict__score-chips"><ReportChip tone="warn" icon="warn">{SCORE_V3_COPY.provisionalLabel}</ReportChip></div>;
-  }
-  if (score.methodology === "previous") {
-    return <div className="ds-verdict__score-chips"><ReportChip tone="na" icon="dot">{SCORE_V3_COPY.previousMethodologyLabel}</ReportChip></div>;
-  }
+  if (score.kind === "unavailable") return <ReportChip tone="na" icon="dash">{SCORE_V3_COPY.noScoreLabel}</ReportChip>;
+  if (score.provisional) return <ReportChip tone="warn" icon="warn">{SCORE_V3_COPY.provisionalLabel}</ReportChip>;
+  if (score.methodology === "previous") return <ReportChip tone="na" icon="dot">{SCORE_V3_COPY.previousMethodologyLabel}</ReportChip>;
   return null;
+}
+
+/**
+ * Etiqueta de estado de la nota (dictamen 16, D4, D5, D6: «Sin nota», «Provisional» o «Metodología anterior») seguida de
+ * la cobertura D1 «N de M comprobaciones resueltas.» cuando existe.
+ */
+export function VerdictScoreChips({ model }: { model: VerdictModel }) {
+  const chip = scoreStateChip(model);
+  const { coverage } = model;
+  if (chip === null && coverage === null) return null;
+  return (
+    <div className="ds-verdict__score-chips">
+      {chip}
+      {coverage !== null && <span className="ds-verdict__coverage">{scoreCoverageSentence(coverage.resolved, coverage.total)}</span>}
+    </div>
+  );
 }
 
 /** Textos literales bajo la nota: D6 (provisional, con su plegable cerrado) o D4 (metodología anterior). */

@@ -477,7 +477,14 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Objetivo:** que la tarjeta de la pantalla de espera no diga «En cola» con el análisis en marcha y que las fases superadas no retrocedan.
 - **Archivos:** `progress/progress-presenter.ts`, `progress/stage-now.tsx`, `progress/progress-copy.ts`, `progress/progress-page.tsx`, módulo y hook de memoria monótona nuevos en `progress/`, sus specs y `e2e/public-audit-v2-progress.spec.ts`.
 - **Reglas y aceptación:** spec §13 (P-1).
-- **Estado:** implementada (feat/v2-progress-p1-running-panel). «En cola» solo con `queued`; `running` sin paso en curso muestra la última fase completada («En marcha»); el índice de fase nunca baja durante la vida de la página (módulo `hold-stage-floor` y hook). Copy nuevo pendiente de aprobación del usuario.
+- **Estado:** implementada (feat/v2-progress-p1-running-panel). «En cola» solo con `queued`; `running` sin paso en curso muestra la última fase completada («En marcha»); el índice de fase nunca baja durante la vida de la página (módulo `hold-stage-floor` y hook). Copy aprobado por el usuario, modal 2026-12-22.
+
+### P-2 · Pantalla de espera: indicador de actividad animado por icono
+
+- **Objetivo:** sustituir el anillo giratorio por la animación propia de cada glifo de fase y aclarar los fondos del contenedor del icono.
+- **Archivos:** `progress/progress-glyph.tsx`, `progress/progress-glyph-motion.scss` (nuevo), `progress/stage-track.tsx` y `.scss`, sus specs y `e2e/public-audit-v2-progress.spec.ts`.
+- **Reglas y aceptación:** spec §14 (P-2); lámina `references/vista-espera-v2-p2.html`.
+- **Estado:** implementada (feat/v2-progress-p2-icon-animation). Anillo eliminado; glifos con grupos `a-*` animados solo en la fase en curso (`svg.is-animated`), sin animación con movimiento reducido; fondos aclarados con `color-mix` sobre tokens.
 
 ### UI-21 · Reducir lo que se descarga antes del primer pintado en las vistas V2
 
@@ -517,7 +524,23 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Archivos:** `copy/score-v3-copy.ts` (y su spec), `copy/verdict-copy.ts`, `report/blocks/verdict-*` (presentador, cabecera, bloque, scss, specs), fixtures de `report/public-audit-report-test-fixture.ts` y `e2e/`.
 - **Reglas:** spec §12. Sin tocar core, API, worker ni `/app/` V1; cobertura y enlace al hallazgo solo cuando existan `resolvedChecks`/`totalChecks`/`appliedCapFindingRef` en el DTO.
 - **Aceptación:** spec §12.4.
-- **Estado:** implementada (feat/v2-report-t6-1-score-v3): nota V3 con «Provisional», literales D3/D4/D5/D6 versionados, «Metodología anterior» y «Sin nota»; cobertura y enlace al hallazgo pendientes de T6-0.
+- **Estado:** implementada (feat/v2-report-t6-1-score-v3): nota V3 con «Provisional», literales D3/D4/D5/D6 versionados, «Metodología anterior» y «Sin nota»; cobertura y enlace al hallazgo en T6-1c.
+
+### T6-1c · Cobertura y enlace al hallazgo del tope
+
+- **Objetivo:** mostrar «N de M comprobaciones resueltas.» (D1) junto a la nota y el control «Consultar el hallazgo que determina este límite.» (D3) en el recuadro de límites.
+- **Archivos:** `copy/score-v3-copy.ts` (y spec), `report/blocks/verdict-*`, `report/focus-report-target.ts`, `ui/report-link-button.*`, `ui/fact-card.scss` (contorno de foco del título), `report/blocks/legal-findings-block.tsx`, fixtures y e2e.
+- **Reglas:** spec §12, T6-1c. Sin tocar core, API, worker, `progress/` ni `/app/` V1.
+- **Aceptación:** spec §12, T6-1c.
+- **Estado:** implementada (feat/v2-report-t6-1c-coverage-cap-link): cobertura en cifras y botón con foco programático al título del hallazgo que determina el tope.
+
+### T6-2 · Etapa de consentimiento en «Qué pasó antes y después de elegir»
+
+- **Objetivo:** mostrar `consentStage` como cabecera del bloque del recorrido, con las etiquetas y literales del dictamen n.º 16 (A, B, C).
+- **Archivos:** `copy/consent-stage-copy.ts` (y su spec), `report/blocks/consent-journey-*`, `e2e/public-audit-v2-consent-stage.spec.ts`, `e2e/support/report-shots.ts`.
+- **Reglas:** spec §12 (T6-2). Sin tocar veredicto, core, API, worker ni `/app/` V1.
+- **Aceptación:** spec §12.8.
+- **Estado:** implementada (feat/v2-report-t6-2-consent-stage): cabecera «No aplica» (sustituye al recorrido), «Evaluada» y «No concluyente» con los 18 literales versionados y el código del motivo en un plegable técnico.
 
 ### F1–F4 · Bloques futuros
 

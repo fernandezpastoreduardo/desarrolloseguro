@@ -7,14 +7,27 @@
  * referencia del hallazgo que origina el tope (`appliedCapFindingRef`, null sii no hay tope). El bloque completo sigue
  * siendo opcional en el informe. Ningún campo admite texto libre.
  *
- * La validación cruzada de `appliedCapFindingRef` con `findings` pertenece al parser del informe, no a este módulo.
+ * La validación cruzada de `appliedCapFindingRef` con `findings` la hace el parser del informe: la referencia debe ser
+ * un hallazgo publicado y acreditado (dictamen 16, D3: cada tope vinculado a hallazgo acreditado).
  */
 import { SCORE_CAP_VALUES, type ScoreResult } from "./public-audit-rubric-v3-score.js";
 
+/**
+ * Motivos cerrados de «nota V3 no disponible». Los dos primeros los produce `assessPublicAuditScoreV3`. El tercero lo
+ * publica el worker cuando la entrada de la V3 no se puede construir (T5b): sin valor inventado.
+ */
+export const PUBLIC_AUDIT_SCORE_V3_UNAVAILABLE_REASONS_V2 = [
+  "essential_observation_incomplete",
+  "no_evaluable_dimensions",
+  "v3_input_unavailable",
+] as const;
+export type PublicAuditScoreV3UnavailableReasonV2 = (typeof PUBLIC_AUDIT_SCORE_V3_UNAVAILABLE_REASONS_V2)[number];
+
 export type PublicAuditPublishedScoreV3V2 = Pick<
   ScoreResult,
-  "score" | "unavailableReason" | "appliedCap" | "coverage" | "completeness" | "provisional"
+  "score" | "appliedCap" | "coverage" | "completeness" | "provisional"
 > & {
+  unavailableReason: PublicAuditScoreV3UnavailableReasonV2 | null;
   /** N: comprobaciones resueltas (concluidas o no aplicables debidamente resueltas). */
   resolvedChecks: number;
   /** M: comprobaciones del catálogo de la versión aplicada. Entero mayor o igual que 1. */
@@ -27,7 +40,7 @@ const SCORE_V3_KEYS = [
   "score", "unavailableReason", "appliedCap", "coverage", "completeness", "provisional",
   "resolvedChecks", "totalChecks", "appliedCapFindingRef",
 ] as const;
-const UNAVAILABLE_REASONS = ["essential_observation_incomplete", "no_evaluable_dimensions"] as const;
+const UNAVAILABLE_REASONS: readonly string[] = PUBLIC_AUDIT_SCORE_V3_UNAVAILABLE_REASONS_V2;
 const COMPLETENESS_VALUES = ["complete", "partial"] as const;
 const ALLOWED_CAPS: readonly number[] = [...new Set(Object.values(SCORE_CAP_VALUES))];
 const FINDING_REF = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u;
@@ -35,18 +48,19 @@ const FINDING_REF = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u;
 /**
  * Valida el campo opcional. Ausente: no devuelve clave alguna (informes anteriores). Presente: exactamente las claves
  * de `SCORE_V3_KEYS`, con vocabularios cerrados e invariantes entre campos. `findingIds` son los `findingId` publicados
- * del informe; la referencia del tope debe estar entre ellos. Si no, lanza error.
+ * del informe con su estado; la referencia del tope debe ser uno de ellos con estado `accredited`. Si no, lanza error.
  */
 export function parseOptionalPublishedScoreV3V2(
   input: Record<string, unknown>,
-  findingIds: readonly string[],
+  findings: readonly { readonly findingId: string; readonly status: string }[],
 ): { scoreV3?: PublicAuditPublishedScoreV3V2 } {
   if (!Object.hasOwn(input, "scoreV3")) return {};
   const value = input.scoreV3;
   if (!isPlainRecord(value) || !hasExactKeys(value, SCORE_V3_KEYS) || !isValidScoreV3(value)) {
     throw new Error("invalid_public_audit_published_score_v3_v2");
   }
-  if (value.appliedCapFindingRef !== null && !findingIds.includes(value.appliedCapFindingRef as string)) {
+  if (value.appliedCapFindingRef !== null && !findings.some((finding) =>
+      finding.findingId === value.appliedCapFindingRef && finding.status === "accredited")) {
     throw new Error("invalid_public_audit_published_score_v3_v2");
   }
   return {
@@ -69,7 +83,7 @@ function isValidScoreV3(value: Record<string, unknown>): boolean {
   const { resolvedChecks, totalChecks, appliedCapFindingRef } = value;
   if (!isNullableScore(score)) return false;
   if (!(unavailableReason === null || (typeof unavailableReason === "string" &&
-      (UNAVAILABLE_REASONS as readonly string[]).includes(unavailableReason)))) return false;
+      UNAVAILABLE_REASONS.includes(unavailableReason)))) return false;
   if (!(appliedCap === null || (typeof appliedCap === "number" && ALLOWED_CAPS.includes(appliedCap)))) return false;
   if (typeof coverage !== "number" || !Number.isFinite(coverage) || coverage < 0 || coverage > 100) return false;
   if (typeof completeness !== "string" || !(COMPLETENESS_VALUES as readonly string[]).includes(completeness)) return false;

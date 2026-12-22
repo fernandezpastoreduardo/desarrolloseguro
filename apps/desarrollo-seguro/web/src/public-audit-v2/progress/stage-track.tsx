@@ -23,8 +23,7 @@ export function StageTrack({ steps }: { steps: readonly ProgressStep[] }) {
             aria-current={current?.stage === step.stage ? "step" : undefined}
           >
             <span className="ds-stage-track__icon">
-              <ProgressGlyph name={STAGE_GLYPHS[step.stage]} />
-              {current?.stage === step.stage ? <span className="ds-stage-track__spinner" aria-hidden="true" /> : null}
+              <ProgressGlyph name={STAGE_GLYPHS[step.stage]} animated={current?.stage === step.stage} />
             </span>
             <span className="ds-stage-track__text">
               <strong>{index + 1}. {step.name}</strong>

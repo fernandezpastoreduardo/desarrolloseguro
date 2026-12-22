@@ -168,7 +168,7 @@ test.describe("follows the active stage on a phone", () => {
     return rect !== undefined && rect.top >= -1 && rect.bottom <= window.innerHeight + 1;
   }, stage);
 
-  test("keeps the active stage in view with a spinner and without moving the focus", async ({ page }) => {
+  test("keeps the active stage in view with an animated glyph and without moving the focus", async ({ page }) => {
     await serveJob(page, [
       running("capture", "started"),
       running("consent", "started"),
@@ -186,19 +186,34 @@ test.describe("follows the active stage on a phone", () => {
       await page.clock.runFor(5_000);
       await expect(track.locator(`li[data-stage='${stage}']`)).toHaveAttribute("aria-current", "step");
       await expect.poll(() => inViewport(page, stage)).toBe(true);
-      await expect(track.locator(".ds-stage-track__spinner")).toHaveCount(1);
-      await expect(track.locator(`li[data-stage='${stage}'] .ds-stage-track__spinner`)).toHaveAttribute("aria-hidden", "true");
+      await expect(track.locator("svg.is-animated")).toHaveCount(1);
+      await expect(track.locator(`li[data-stage='${stage}'] svg.is-animated`)).toHaveAttribute("aria-hidden", "true");
+      await expect(track.locator(".ds-stage-track__spinner")).toHaveCount(0);
       expect(await page.evaluate(() => document.activeElement?.tagName)).toBe(focusBefore);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
   });
 
-  test("shows a static spinner with reduced motion", async ({ page }) => {
+  test("runs no animation at all with reduced motion", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await serveJob(page, [running("capture", "started")]);
     await page.goto(PROGRESS_URL);
-    const spinner = page.locator(".ds-stage-track__spinner");
-    await expect(spinner).toBeVisible();
-    expect(await spinner.evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
+    await expect(page.locator("li[aria-current='step'] svg.is-animated")).toHaveCount(1);
+    const names = await page.evaluate(() => document.getAnimations().map((a) => {
+      const target = (a.effect as KeyframeEffect | null)?.target as Element | null;
+      const anim = a as CSSAnimation & CSSTransition;
+      return `${anim.animationName ?? anim.transitionProperty ?? a.constructor.name} en ${target?.className ?? "?"}`;
+    }));
+    expect(names, `animaciones activas con movimiento reducido: ${names.join(", ")}`).toEqual([]);
+  });
+
+  test("animates only the active glyph without reduced motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await serveJob(page, [running("capture", "started")]);
+    await page.goto(PROGRESS_URL);
+    await expect(page.locator("li[aria-current='step'] svg.is-animated .a-wave")).toHaveCount(1);
+    const names = await page.evaluate(() => document.getAnimations().map((a) => (a as CSSAnimation).animationName));
+    expect(names).toContain("ds-glyph-wave");
+    expect(await page.evaluate(() => document.querySelectorAll(".ds-stage-track li:not([aria-current]) svg.is-animated").length)).toBe(0);
   });
 });

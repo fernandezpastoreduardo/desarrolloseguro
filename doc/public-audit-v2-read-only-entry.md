@@ -40,7 +40,9 @@ cobertura; una puntuación no evaluable no se convierte en una cifra.
 La API ofrece solo estas lecturas bajo el prefijo actual:
 
 - `GET /api/desarrollo-seguro/v1/public-audit-v2/domains/:hostname/history`
-  devuelve hasta 12 informes V2 del dominio.
+  devuelve hasta 12 informes V2 del dominio. Cada entrada indica con `methodology`
+  el método de su nota: `current` si el informe tiene la nota V3 (la nota mostrada
+  es la V3) o `previous` si solo tiene la nota V2 de una versión anterior.
 - `GET /api/desarrollo-seguro/v1/public-audit-v2/reports/:reportId` devuelve
   un informe V2 publicado y validado.
 

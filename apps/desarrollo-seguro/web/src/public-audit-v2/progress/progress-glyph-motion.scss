@@ -1,0 +1,67 @@
+// P-2: movimiento propio de cada glifo de fase (lámina vista-espera-v2-p2). Solo transform y opacity.
+// Solo anima el SVG con .is-animated (la fase en curso). Pose en reposo = pose final con movimiento reducido.
+.is-animated {
+  [class^="a-"] {
+    transform-box: view-box;
+    will-change: transform, opacity;
+  }
+}
+
+.a-globe-mer,
+.a-win-page,
+.a-win-dots,
+.a-wave,
+.a-cookie-body,
+.a-eye-lid,
+.a-eye-pupil {
+  transform-origin: 12px 12px;
+}
+
+.a-gauge-needle {
+  transform-origin: 12px 14px;
+  transform: rotate(38deg);
+}
+
+.a-doc-l1 {
+  transform-origin: 9px 13px;
+}
+
+.a-doc-l2 {
+  transform-origin: 9px 17px;
+}
+
+@mixin run($name, $dur, $ease: ease-in-out, $dir: normal) {
+  animation: $name $dur $ease infinite $dir;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .is-animated {
+    .a-globe-mer { @include run(ds-glyph-globe, 2s); }
+    .a-win-page { @include run(ds-glyph-win-slide, 1.8s, cubic-bezier(0.3, 0.7, 0.3, 1)); }
+    .a-win-dots { @include run(ds-glyph-win-dots, 1.8s); }
+    .a-gauge-needle { @include run(ds-glyph-needle, 0.9s, ease-in-out, alternate); }
+    .a-wave { @include run(ds-glyph-wave, 0.7s, ease-in-out, alternate); }
+    .a-cookie-body { @include run(ds-glyph-cookie, 1s, ease-in-out, alternate); }
+    .a-cookie-c1 { @include run(ds-glyph-crumb1, 2s, linear); }
+    .a-cookie-c2 { @include run(ds-glyph-crumb2, 2s, linear); }
+    .a-cookie-c3 { @include run(ds-glyph-crumb3, 2s, linear); }
+    .a-eye-lid { @include run(ds-glyph-blink, 2s); }
+    .a-eye-pupil { @include run(ds-glyph-look, 2s); }
+    .a-doc-l1 { @include run(ds-glyph-line1, 1.8s, cubic-bezier(0.3, 0.7, 0.3, 1)); }
+    .a-doc-l2 { @include run(ds-glyph-line2, 1.8s, cubic-bezier(0.3, 0.7, 0.3, 1)); }
+  }
+}
+
+@keyframes ds-glyph-globe { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(0.2); } }
+@keyframes ds-glyph-win-slide { 0% { transform: translateX(-7px); opacity: 0; } 35%, 75% { transform: none; opacity: 1; } 100% { transform: translateX(5px); opacity: 0; } }
+@keyframes ds-glyph-win-dots { 0%, 100% { opacity: 1; } 40% { opacity: 0.35; } }
+@keyframes ds-glyph-needle { from { transform: rotate(-40deg); } to { transform: rotate(40deg); } }
+@keyframes ds-glyph-wave { from { transform: scaleY(0.35); } to { transform: scaleY(1.15); } }
+@keyframes ds-glyph-cookie { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+@keyframes ds-glyph-crumb1 { 0%, 100% { opacity: 1; } 15%, 30% { opacity: 0.15; } 45% { opacity: 1; } }
+@keyframes ds-glyph-crumb2 { 0%, 25%, 100% { opacity: 1; } 40%, 55% { opacity: 0.15; } 70% { opacity: 1; } }
+@keyframes ds-glyph-crumb3 { 0%, 50%, 100% { opacity: 1; } 65%, 80% { opacity: 0.15; } 95% { opacity: 1; } }
+@keyframes ds-glyph-blink { 0%, 62%, 78%, 100% { transform: scaleY(1); } 70% { transform: scaleY(0.08); } }
+@keyframes ds-glyph-look { 0%, 62%, 78%, 100% { transform: translateX(0) scaleY(1); } 12% { transform: translateX(-2.6px); } 36% { transform: translateX(2.6px); } 52% { transform: translateX(0); } 70% { transform: translateX(0) scaleY(0.08); } }
+@keyframes ds-glyph-line1 { 0% { transform: scaleX(0); opacity: 0; } 25%, 80% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+@keyframes ds-glyph-line2 { 0%, 18% { transform: scaleX(0); opacity: 0; } 43%, 80% { transform: scaleX(1); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { formatHistoryDate, presentHistoryEntry } from "./public-audit-v2-history-presenter.js";
 
 const ID = "123e4567-e89b-42d3-a456-426614174200";
-const base = { reportId: ID, hostname: "example.org", completedAt: "2026-12-19T09:44:00.000Z" };
+const base = { reportId: ID, hostname: "example.org", completedAt: "2026-12-19T09:44:00.000Z", methodology: "previous" as const };
 
 describe("history presenter", () => {
   it("formats the date with the Madrid hour", () => {
