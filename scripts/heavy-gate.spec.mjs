@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { mkdir, mkdtemp, readdir, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,6 +11,7 @@ import {
   HeavyGateTimeoutError,
   STALE_OWNER_AGE_MS,
   acquireSlot,
+  isStale,
   resolveGateConfig,
   withHeavySlot,
 } from "./heavy-gate.mjs";
@@ -72,6 +73,39 @@ test("concurrency: a third holder waits until a slot is released", async () => {
     assert.equal(thirdSlot.directory, first.directory);
     second.release();
     thirdSlot.release();
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("race: a slot released between EEXIST and the staleness check is retaken without error", async () => {
+  const { directory, root } = await temporaryRoot();
+  try {
+    // Plaza sin owner.json: el mkdir da EEXIST y la comprobación de obsolescencia debe decidir.
+    const slotPath = await writeOwner(root, 1, { pid: process.pid, token: "x", startedAt: Date.now() });
+    await rm(join(slotPath, "owner.json"));
+    // Orden fijo de llamadas a now() en acquireSlot: 1 inicio de espera, 2 limpieza de tumbas,
+    // 3 argumento de isStale justo después del EEXIST. Ahí simulamos la liberación concurrente.
+    let clockCalls = 0;
+    const now = () => {
+      clockCalls += 1;
+      if (clockCalls === 3) rmSync(slotPath, { recursive: true, force: true });
+      return Date.now();
+    };
+    const slot = await acquireSlot({ root, slots: 1, timeoutMs: 5000, pollMs: FAST_POLL, report: quietReport, now });
+    assert.equal(slot.directory, join(root, "slot-1"));
+    assert.equal(clockCalls >= 3, true, "la liberación debe haberse simulado durante la comprobación");
+    slot.release();
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("race: isStale treats a vanished slot as not stale instead of failing", async () => {
+  const { directory, root } = await temporaryRoot();
+  try {
+    const missing = join(root, "slot-9");
+    assert.equal(await isStale(missing, Date.now()), false);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

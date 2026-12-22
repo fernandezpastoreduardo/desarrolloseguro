@@ -307,6 +307,10 @@ queda pendiente de un daemon local activo.
 
 `pnpm install` activa los hooks de `.husky/` (`core.hooksPath`). Al hacer commit se ejecutan lint, typecheck, tests y build solo de los paquetes que has tocado y de los que dependen de ellos; si tocas scripts, Dockerfile, lockfile o workflows se ejecuta `pnpm quality:check` completo, y un commit solo de documentación no ejecuta nada. Al hacer push se ejecutan `pnpm migrations:check` y `pnpm quality:check` completos, así que todas las pruebas pasan antes de que el código salga de tu máquina. Para saltarte un hook en un caso excepcional puedes usar `--no-verify`, pero el CI sigue aplicando todos los gates.
 
+### Los hooks no instalan dependencias
+
+Los hooks cargan `scripts/hook-pnpm-environment.sh`, que fija `PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN=error`. Así, si `node_modules` no coincide con el lockfile o falta, el hook **falla** con `Run "pnpm install"` y no instala nada. Ejecuta `pnpm install` tú, en tu checkout, y vuelve a hacer el commit o el push. CI, `pnpm` a mano y el resto de comandos conservan el comportamiento por defecto.
+
 ### Semáforo de suites pesadas
 
 Varios worktrees o agentes pueden lanzar hooks a la vez y saturar el equipo (vitest y Chromium compiten por los núcleos y las pruebas fallan por timeout). Para evitarlo, la parte pesada de ambos hooks (typecheck, test, build y `quality:check` completo) se ejecuta dentro de una plaza de un semáforo común a toda la máquina:

@@ -1,6 +1,7 @@
 #!/usr/bin/env sh
 set -eu
 
+. scripts/hook-pnpm-environment.sh
 pnpm migrations:check
 
 # The full gate runs once per push, and not when the push only deletes refs.
