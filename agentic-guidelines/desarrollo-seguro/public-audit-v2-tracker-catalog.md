@@ -98,3 +98,32 @@ Decidido por el abogado, sustituye a la decisión previa: la entrada `ttp` de la
 ### 7.4 Tarea derivada
 
 Catálogo (tarea de la sección 17.8 de la spec de política de cookies): incorporar `_epik`, `_derived_epik` y `_pin_aem` con fuente verificada; restringir `_pinterest_ct_ua` a `ct.pinterest.com`; retirar el reconocimiento de `ttp` hasta verificar su fuente. Criterio de aceptación: pruebas de cookies reconocidas y no reconocidas para cada una de estas entradas, incluidos los casos de dominio ajeno y de nombre parcial (`_ttp` no reconoce `ttp`).
+
+## 8. Dictamen #15 (dictamen n.º 15, 2026-12-22): `ttp` de TikTok
+
+Fuente: [`legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md`](legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md), apartado A.1. Confirma la sección 7.3 y no la modifica.
+
+### 8.1 Tres identificadores distintos
+
+| Identificador | Naturaleza | Tratamiento en el catálogo |
+|---|---|---|
+| `_ttp` | Cookie documentada por TikTok | Entrada propia, reconocida por la documentación oficial de relación con campañas. |
+| `ttp` (cookie) | Denominación cuya identificación específica como cookie **debe verificarse** | **Inerte** hasta completar la comprobación. |
+| `ttp` en Events API | Parámetro de comunicación | No acredita por sí mismo la existencia de una cookie homónima. |
+
+La coincidencia de nombres no permite equiparar tecnologías.
+
+### 8.2 Requisitos para activar `ttp` (todos obligatorios)
+
+1. Identificación literal de `ttp` como cookie en documentación oficial de TikTok (fuente primaria admisible: su política general de cookies).
+2. Finalidad expresamente documentada, para asignar categoría.
+3. Correspondencia con el dominio o contexto de utilización.
+4. Fuente y fecha de verificación (`sourceVerifiedAt`).
+5. Conservación del fragmento documental.
+6. Entrada diferenciada de `_ttp`; no se trasladan características de `_ttp` a `ttp`.
+
+### 8.3 Estado
+
+El abogado no ha podido verificar el contenido actual de la política oficial de TikTok. La reserva **no está cerrada**: `ttp` permanece inerte, sin reconocimiento, sin categoría y sin efecto en la regla de ausencia de aviso. No se recomienda activarla con la sola investigación comunicada por DesarrolloSeguro.
+
+Tarea derivada: `TTP-1` (sección 17.8 de la spec de política de cookies y tabla de tareas del dictamen n.º 15 en la spec de Luna).

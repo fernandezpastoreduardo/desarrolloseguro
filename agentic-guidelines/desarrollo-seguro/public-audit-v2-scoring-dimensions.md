@@ -313,3 +313,33 @@ La tabla de «Provisionalidad y sello» sigue vigente. Las filas con sello activ
 ### 14.5 Tarea derivada
 
 Sellos (tarea de la sección 17.8 de la spec de política de cookies): textos de 14.1 a 14.3, estados, plazos y registro de la fecha de reactivación; y la actualización de las condiciones públicas de concesión y mantenimiento antes de activar el régimen. Condición previa: esa actualización aprobada.
+
+## 15. Dictamen #15 (dictamen n.º 15, 2026-12-22)
+
+Fuente: [`legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md`](legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md), apartados B.5 y B.6.
+
+### 15.1 Denominación de la nota global (decidido por el abogado, sustituye a la decisión previa)
+
+La puntuación agregada de las seis dimensiones se denomina **«Evaluación global»** (p. ej., «Evaluación global: N de 100»). Sustituye a «Evaluación ética», que el dictamen considera admisible solo con delimitación expresa y no recomienda para una nota que combina privacidad, seguridad, accesibilidad, transparencia y rendimiento. «Evaluación ética digital» queda reservada para una valoración específica y delimitada, si se decide crearla.
+
+Pie aprobado bajo la nota: «Resultado basado en las comprobaciones y criterios definidos en la metodología de DesarrolloSeguro.»
+
+Texto aprobado para la explicación de la nota:
+
+> La evaluación global de DesarrolloSeguro combina los resultados de las dimensiones analizadas conforme a los criterios y ponderaciones establecidos en su metodología.
+>
+> La puntuación refleja exclusivamente el alcance de las comprobaciones efectuadas y no constituye una acreditación general de cumplimiento normativo ni de ausencia de riesgos.
+
+Denominaciones desaconsejadas: «Certificación de cumplimiento legal», «Certificación ética». «Evaluación integral» se evita por exagerar el alcance.
+
+### 15.2 Sin compensación entre dimensiones
+
+Puntuaciones altas en rendimiento o accesibilidad no neutralizan incumplimientos graves acreditados en privacidad, seguridad o cumplimiento legal. Los topes de la sección 13 y de la tabla de la sección «Nota final» se mantienen y se aplican sobre la nota final, con independencia de los resultados favorables de otras dimensiones. Los criterios de exclusión del sello son independientes de la media ponderada. Los topes son decisiones metodológicas de DesarrolloSeguro, no umbrales legales.
+
+### 15.3 Notas por partes sin ceros ni barras
+
+Hasta que existan puntuaciones independientes por dimensión, no se muestran ceros, barras de progreso ni puntuaciones ficticias (dictamen #15, B.4). El texto de la interfaz se fija en [`public-audit-v2-report-ui.md`](public-audit-v2-report-ui.md), sección 11.
+
+### 15.4 Sello
+
+El comportamiento del distintivo (fail closed, denominaciones de estado y textos de ficha y panel) se regula en [`footer-verified-badge.md`](footer-verified-badge.md), sección «Dictamen #15». Esta spec mantiene «Verificación pendiente» para la suspensión y los estados de la sección 14.
