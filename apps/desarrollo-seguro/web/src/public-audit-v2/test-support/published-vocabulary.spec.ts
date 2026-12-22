@@ -12,7 +12,7 @@ describe("findVocabularyViolations", () => {
     expect(findVocabularyViolations(text, { expectLegalConsequences: true })).toEqual([]);
   });
 
-  it.each(["ilegal", "Vende datos", "sanción impuesta", "susceptible de sanción", "posible incumplimiento"])(
+  it.each(["ilegal", "Vende datos", "sanción impuesta", "susceptible de sanción", "posible incumplimiento", "Evaluación ética"])(
     "rejects the forbidden phrase «%s»",
     (phrase) => {
       const violations = findVocabularyViolations(`Texto con ${phrase} aquí.`, { expectLegalConsequences: false });

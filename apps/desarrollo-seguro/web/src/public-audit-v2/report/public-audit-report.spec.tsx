@@ -13,7 +13,7 @@ describe("PublicAuditReportView", () => {
 
     expect(screen.getByRole("main", { name: "Informe público de auditoría" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: /example\.org/u })).toBeInTheDocument();
-    expect(screen.getByLabelText("Evaluación ética: 92 de 100")).toBeInTheDocument();
+    expect(screen.getByLabelText("Evaluación global: 92 de 100")).toBeInTheDocument();
     expect(screen.getByText(/No es una certificación ni un sello/u)).toBeInTheDocument();
     expect(screen.getByText(/Intervalo observado: 10 dic 2026, 11:58 – 10 dic 2026, 12:00 UTC/u)).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Cronología de la auditoría" }).children).toHaveLength(7);
@@ -39,7 +39,7 @@ describe("PublicAuditReportView", () => {
     expect(screen.getByText("Nota no disponible con la evidencia actual")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(/Fallo de saneamiento de evidencia/u);
     expect(screen.queryByText(/\d+ de 100/u)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/Evaluación ética: \d+ de 100/u)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Evaluación global: \d+ de 100/u)).not.toBeInTheDocument();
   });
 
   it("uses the score reason without claiming incomplete coverage when coverage is complete", () => {
@@ -88,7 +88,7 @@ describe("PublicAuditReportView", () => {
 
   it("shows a critical score cap of 39 without implying certification", () => {
     render(<PublicAuditReportView report={publicAuditReportV2Fixture("critical-cap")} />);
-    expect(screen.getByLabelText("Evaluación ética: 39 de 100")).toBeInTheDocument();
+    expect(screen.getByLabelText("Evaluación global: 39 de 100")).toBeInTheDocument();
     expect(screen.getByText(/Severidad del informe \(criterio interno\) crítica: máximo 39\/100/u)).toBeInTheDocument();
     expect(screen.getByText(/No es una certificación ni un sello/u)).toBeInTheDocument();
   });
@@ -111,7 +111,7 @@ describe("PublicAuditReportView", () => {
     // Las fuentes se citan como texto, sin ancla (D-UI-4).
     expect(hints.queryByRole("link")).not.toBeInTheDocument();
     expect(hints.getByText(/Fuentes:/u).closest("p")).toHaveTextContent("Registro de observación de red");
-    expect(screen.getByLabelText("Evaluación ética: 92 de 100")).toBeInTheDocument();
+    expect(screen.getByLabelText("Evaluación global: 92 de 100")).toBeInTheDocument();
   });
 
   it("does not render a number for not_evaluable and names an unknown final destination accurately", () => {

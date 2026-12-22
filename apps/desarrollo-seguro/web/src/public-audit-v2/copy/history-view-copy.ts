@@ -19,7 +19,7 @@ export const historyLoadingText = (hostname: string): string => `Consultando el 
 export const historyResultsHeading = (hostname: string): string => `Informes de ${hostname}`;
 export const historyEmptyHeading = (hostname: string): string => `Todavía no hay informes de ${hostname}`;
 export const historyEntryTitle = (date: string): string => `Informe del ${date}`;
-export const historyScoreText = (score: number): string => `Evaluación ética: ${score} de 100`;
+export const historyScoreText = (score: number): string => `Evaluación global: ${score} de 100`;
 export const historyNoScoreText = `Sin nota · ${HISTORY_VIEW_COPY.noScoreReason}`;
 
 /** Estado llano de un informe publicado; «failed» reutiliza el rótulo cerrado de §4.4. */

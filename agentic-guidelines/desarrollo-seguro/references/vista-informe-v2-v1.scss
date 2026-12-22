@@ -243,9 +243,11 @@ details.tech { margin-top: 14px; border-radius: 14px; border: 1px solid var(--bd
 .summary .sum-title { font-size: clamp(22px, 2.4vw, 30px); font-weight: 700; letter-spacing: -.02em; }
 .ring--lg { width: 150px; height: 150px; }
 .ring--md { width: 96px; height: 96px; .n { font-size: 22px; } }
-// Notas por partes (UI-22, copy aprobado 2026-12-21): estado estático «Próximamente», sin números.
+// Notas por partes (UI-22, copy aprobado 2026-12-21; copy del dictamen #15, 2026-12-22): «Previsto» en Seguridad y Transparencia, «Próximamente» en el resto, sin números.
 .parts { margin-top: 4px; }
 .parts-h { font-size: 18px; margin: 0 0 4px; }
+.parts-subtitle { margin: 0 0 4px; font-size: 14.5px; color: var(--mu); }
+.sum-footnote { margin: 2px 0 8px; font-size: 13.5px; color: var(--mu); }
 .parts-sentence { margin: 0 0 14px; font-size: 14.5px; }
 .parts-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; @include mobile { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
 .part { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 14px 10px; border-radius: 18px; border: 1px dashed var(--bd); background: var(--panel); align-content: start; }

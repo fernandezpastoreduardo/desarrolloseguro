@@ -5,7 +5,7 @@ import "./score-ring.scss";
 export type ScoreRingSize = "xl" | "lg" | "md" | "sm";
 
 interface ScoreRingBase {
-  /** Nombre de lo que se puntúa; «Evaluación ética» para la nota global (D-UI-7). */
+  /** Nombre de lo que se puntúa; «Evaluación global» para la nota global (D-UI-7, dictamen #15). */
   readonly label?: string;
   readonly size?: ScoreRingSize;
 }
@@ -21,7 +21,7 @@ export type ScoreRingProps =
  * «Sin nota» en vez de dibujarse como si fuera válida.
  */
 export function ScoreRing(props: ScoreRingProps) {
-  const { label = "Evaluación ética", size = "xl" } = props;
+  const { label = "Evaluación global", size = "xl" } = props;
   const gradientId = `ds-ring-${useId().replace(/:/g, "")}`;
   const score = normalizeScore(props.score);
   const reason = score === null ? (props.reason ?? "No se pudo calcular una nota.") : null;

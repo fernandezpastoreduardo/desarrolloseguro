@@ -16,7 +16,7 @@ describe("history presenter", () => {
       href: `/app/v2/?audit-report=${ID}&audit-host=example.org`,
       title: "Informe del 19 dic 2026, 10:44",
       statusLabel: "Completado",
-      scoreText: "Evaluación ética: 61 de 100",
+      scoreText: "Evaluación global: 61 de 100",
       hasScore: true,
     });
   });
@@ -31,7 +31,7 @@ describe("history presenter", () => {
   it("keeps a score of zero as a real score", () => {
     expect(presentHistoryEntry({ ...base, status: "failed", score: 0 })).toMatchObject({
       statusLabel: "No se completó",
-      scoreText: "Evaluación ética: 0 de 100",
+      scoreText: "Evaluación global: 0 de 100",
       hasScore: true,
     });
   });

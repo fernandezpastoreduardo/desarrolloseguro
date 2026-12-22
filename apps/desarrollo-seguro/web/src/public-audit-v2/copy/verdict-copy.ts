@@ -2,6 +2,10 @@
 export const VERDICT_COPY = {
   headerEyebrow: "Informe de análisis",
   verdictEyebrow: "Veredicto",
+  /** Denominación de la nota global (dictamen #15, B.5; decidido por el abogado, sustituye a «Evaluación global»). */
+  scoreName: "Evaluación global",
+  /** Pie aprobado por el abogado (dictamen #15, B.5), literal, bajo la nota global. */
+  scoreFootnote: "Resultado basado en las comprobaciones y criterios definidos en la metodología de DesarrolloSeguro.",
   /** Se muestra siempre junto a la nota: la cifra no es una certificación (norma 19 y spec §5). */
   scoreExplanation: "Es una nota de 0 a 100 sobre lo que pudimos comprobar desde fuera. No es una certificación ni un sello.",
   capsLegalSentence: "Hay un incumplimiento legal acreditado, y eso limita la nota máxima posible.",

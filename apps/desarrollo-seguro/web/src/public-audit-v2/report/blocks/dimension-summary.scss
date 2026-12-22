@@ -9,6 +9,12 @@
     font-size: tk.$type-h3;
   }
 
+  &__subtitle {
+    margin: 0 0 tk.$space-3xs;
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note;
+  }
+
   &__sentence {
     margin: 0 0 tk.$space-s;
     color: var(--ds-text-muted);

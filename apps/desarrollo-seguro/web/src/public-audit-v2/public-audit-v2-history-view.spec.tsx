@@ -42,7 +42,7 @@ describe("PublicAuditV2HistoryView", () => {
     expect(within(items[0]).getByRole("link", { name: "Informe del 2 dic 2026, 18:10" })).toHaveAttribute(
       "href", `/app/v2/?audit-report=${ID}&audit-host=example.org`);
     expect(items[0]).toHaveTextContent("Completado");
-    expect(items[0]).toHaveTextContent("Evaluación ética: 61 de 100");
+    expect(items[0]).toHaveTextContent("Evaluación global: 61 de 100");
     expect(items[1]).toHaveTextContent("Terminado con partes sin comprobar");
     expect(items[1]).toHaveTextContent("Sin nota · no se pudo comprobar lo suficiente");
     expect(items[1]).not.toHaveTextContent(/de 100/u);

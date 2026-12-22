@@ -143,7 +143,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
      - el bloque de interés legítimo;
      - un bloque «No medido»;
      - un bloque futuro de rendimiento;
-     - «Evaluación ética: N de 100» (D-UI-7);
+     - «Evaluación global: N de 100» (D-UI-7);
      - detalle técnico en plegables cerrados (D-UI-8).
   4. Estados vacío y de error.
   5. Botón de tema; ancho móvil y de escritorio.
@@ -283,7 +283,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 
 - **Archivos:** `public-audit-v2/ui/{score-ring,metric-tile,pictogram,responsive-table}.{tsx,scss,spec.tsx}`.
 - **Reglas:**
-  - `ScoreRing`: SVG con texto «Evaluación ética: N de 100» (D-UI-7) y estado «Sin nota» con su motivo; sin «%»;
+  - `ScoreRing`: SVG con texto «Evaluación global: N de 100» (D-UI-7) y estado «Sin nota» con su motivo; sin «%»;
   - `MetricTile`: sin cifra si el estado no es «Medido»;
   - pictogramas: SVG en línea, `aria-hidden`, 112×72, trazo 2;
   - `ResponsiveTable`: apila las filas a 390 px sin desbordar.
@@ -342,7 +342,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Archivos:** `report/report-view.tsx`, `report/blocks/verdict-*`, `public-audit-v2-page.tsx`, y las specs y e2e de la página.
 - **Reglas:**
   - se eliminan la cabecera con logotipo, el pie, el enlace de salto y la **barra de anclas** propios del informe (D-UI-4); quedan la cabecera y el pie del sitio;
-  - el veredicto usa `ScoreRing` con «Evaluación ética: N de 100» (D-UI-7), el título y la descripción de `resolvePublicAuditSummaryCopyV1` sin cambios, una explicación llana aparte y fichas con el recuento por nivel;
+  - el veredicto usa `ScoreRing` con «Evaluación global: N de 100» (D-UI-7), el título y la descripción de `resolvePublicAuditSummaryCopyV1` sin cambios, una explicación llana aparte y fichas con el recuento por nivel;
   - los topes por severidad llevan «Severidad del informe (criterio interno)»;
   - enlace «Ver otros informes de <dominio>» a la vista de historial.
 - **Aceptación:**
@@ -441,11 +441,11 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Reglas (D-UI-10, spec §6.3):**
   - vista propia con su `h1` y la ruta fijada en la lámina;
   - formulario de dominio;
-  - lista con fecha, estado llano y «Evaluación ética: N de 100» o «Sin nota» con su motivo (D-UI-7);
+  - lista con fecha, estado llano y «Evaluación global: N de 100» o «Sin nota» con su motivo (D-UI-7);
   - sin informes: explicación y enlace a «Solicitar análisis»;
   - las rutas con `audit-host` y `audit-report` no cambian.
 - **Aceptación:** pruebas de vacío, error y lista; e2e del recorrido historial → informe; capturas.
-- **Estado:** implementada. `/app/v2/?view=history` y `?audit-host=` abren `PublicAuditV2HistoryView` (h1 «Consulta el historial de una web», formulario «Buscar informes», lista con fecha y hora de Madrid, estado llano y «Evaluación ética: N de 100» o «Sin nota · no se pudo comprobar lo suficiente», vacío con enlace a «Solicitar análisis»). Presentador puro y copy en `copy/history-view-copy.ts`; `public-audit-v2-page.tsx` solo carga datos. Rutas sin cambios. El historial no trae códigos de motivo de nota, así que el motivo es la frase única de la lámina.
+- **Estado:** implementada. `/app/v2/?view=history` y `?audit-host=` abren `PublicAuditV2HistoryView` (h1 «Consulta el historial de una web», formulario «Buscar informes», lista con fecha y hora de Madrid, estado llano y «Evaluación global: N de 100» o «Sin nota · no se pudo comprobar lo suficiente», vacío con enlace a «Solicitar análisis»). Presentador puro y copy en `copy/history-view-copy.ts`; `public-audit-v2-page.tsx` solo carga datos. Rutas sin cambios. El historial no trae códigos de motivo de nota, así que el motivo es la frase única de la lámina.
 
 ### UI-17 · Integración, Lighthouse, limpieza y documentación
 
@@ -496,13 +496,21 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Aceptación:** pruebas de orden, etiqueta, nombre accesible, ausencia de números, literales, con y sin nota, fichas intactas y vocabulario; capturas 390 y 1440 en claro y oscuro; Lighthouse de `v2-report` sin bajar respecto a main.
 - **Estado:** implementada (feat/v2-report-ui-22). `DimensionSummaryBlock` (modelo estático de seis dimensiones, copy literal, SCSS con tokens) compuesto en el veredicto tras el cuerpo con el anillo global; sin tocar DTO, cálculo ni API. Lámina y `doc/` actualizadas.
 
+### UI-23 · Copy del dictamen #15 en la nota global y en «Notas por partes»
+
+- **Objetivo:** aplicar en la interfaz V2 el dictamen #15 (B.4 y B.5): «Evaluación global» en la nota global y el copy nuevo de «Notas por partes».
+- **Archivos:** `ui/score-ring.tsx`, `copy/verdict-copy.ts`, `copy/history-view-copy.ts`, `copy/dimension-summary-copy.ts`, `report/blocks/verdict-block.tsx`, `dimension-summary-*`, sus specs y e2e, `test-support/published-vocabulary.ts`, la lámina `references/vista-informe-v2-v1.html/.scss` (copy del dictamen #15, 2026-12-22) y `doc/`.
+- **Reglas:** decidido por el usuario y dictamen #15, sustituye a la decisión previa. Nota global: «Evaluación global: N de 100» (título del veredicto, etiqueta y anuncio del `ScoreRing`, motivo «sin nota», historial) con el pie literal «Resultado basado en las comprobaciones y criterios definidos en la metodología de DesarrolloSeguro.» bajo la nota (solo con nota). Notas por partes: subtítulo «Dimensiones previstas para futuras versiones de la evaluación.»; frase «Todavía no calculamos puntuaciones independientes por dimensión. La nota actual se basa únicamente en las comprobaciones disponibles.»; «Previsto» en Seguridad y Transparencia, «Próximamente» en Privacidad, Cumplimiento legal, Rendimiento y Accesibilidad, mismo estilo neutro; sin ceros, barras ni números; nombre accesible «X: próximamente» o «X: previsto». No se toca la filosofía de ética del resto del copy ni `/app/` V1. Sin conflicto con el dictamen.
+- **Aceptación:** pruebas de literalidad; «evaluación ética» en la lista de vocabulario prohibido de la interfaz V2 y comprobada sobre todas las fixtures; e2e en verde; capturas 390 y 1440 en claro y oscuro; Lighthouse de `v2-report` y `v2-history` móvil ≥ 96.
+- **Estado:** implementada (feat/v2-report-ui-23).
+
 ### F1–F4 · Bloques futuros
 
 Cada uno sigue el criterio de la spec §7 y empieza solo cuando su dato exista en `PublicAuditPublishedReportV2`:
 
 - **F1 · Rendimiento:** `performanceMeasurements`, según la spec del laboratorio.
 - **F2 · Accesibilidad:** dictamen #9, peso cero, vocabulario prohibido propio.
-- **F3 · Dimensiones:** según la spec de puntuación, bajo «Evaluación ética», con «rúbrica anterior» para los informes viejos.
+- **F3 · Dimensiones:** según la spec de puntuación, bajo «Evaluación global», con «rúbrica anterior» para los informes viejos.
 - **F4 · Prácticas de consentimiento y diseño multi-CMP:** dictámenes #3–#8, sin cuantías.
 
 Cada brief se redacta cuando se aborde, copiando el preámbulo común.

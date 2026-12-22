@@ -47,7 +47,7 @@ El informe se lee de arriba abajo, en bloques, sin índice ni saltos internos. C
 
 Orden de los bloques:
 
-1. **Cabecera y veredicto.** El dominio, el destino final observado, la fecha y la nota («Evaluación ética: N de 100»), con el recuento de cuántos hechos hay en cada nivel. Justo debajo de la nota global aparece «Notas por partes»: Privacidad, Cumplimiento legal, Rendimiento, Accesibilidad, Seguridad y Transparencia, cada una con un anillo discontinuo vacío y la etiqueta «Próximamente». Es un aviso fijo: todavía no calculamos esas partes por separado y la nota del informe no depende de ellas. No lleva números, no cuenta como «Comprobaciones sin medir» y se muestra igual con o sin nota global.
+1. **Cabecera y veredicto.** El dominio, el destino final observado, la fecha y la nota («Evaluación global: N de 100»), con el pie «Resultado basado en las comprobaciones y criterios definidos en la metodología de DesarrolloSeguro.» y el recuento de cuántos hechos hay en cada nivel. Justo debajo de la nota global aparece «Notas por partes»: Privacidad, Cumplimiento legal, Rendimiento, Accesibilidad, Seguridad y Transparencia, cada una con un anillo discontinuo vacío y una etiqueta neutra: «Previsto» en Seguridad y Transparencia (aún sin metodología definida) y «Próximamente» en las otras cuatro. Lleva el subtítulo «Dimensiones previstas para futuras versiones de la evaluación.» y un aviso fijo: «Todavía no calculamos puntuaciones independientes por dimensión. La nota actual se basa únicamente en las comprobaciones disponibles.» No lleva números, no cuenta como «Comprobaciones sin medir» y se muestra igual con o sin nota global.
 2. **Incumplimientos legales acreditados.** Solo aparecen si la evidencia medida demuestra una conducta prohibida. Se muestran siempre desplegados y con su descargo: es un hecho medido, no una resolución sancionadora.
 3. **Normativa y procedimiento.** El texto legal común, tal cual, una sola vez.
 4. **Pendiente de confirmar y pistas de revisión.** Cosas que se vieron pero que no bastan para afirmar un incumplimiento.
@@ -87,7 +87,7 @@ Cada comprobación usa uno de estos rótulos. Ninguno dice que un sitio «cumple
 
 Todo el detalle técnico (tablas de cookies y peticiones, cronología, versiones, cabeceras, base de la nota) está en plegables que empiezan **cerrados**. Se abren con teclado o con el ratón; usan lenguaje técnico a propósito. Lo importante para leer el informe está fuera de ellos. Un incumplimiento legal acreditado nunca va dentro de un plegable.
 
-### Cómo leer la evaluación ética
+### Cómo leer la evaluación global
 
 - Es una **nota de 0 a 100 sobre lo que se pudo comprobar desde fuera**. No es una certificación ni un sello, y no garantiza la seguridad completa del sitio.
 - **Lo que no se pudo medir no suma ni resta.** Una comprobación «No medida» no mejora la nota ni la empeora.
@@ -100,7 +100,7 @@ Todo el detalle técnico (tablas de cookies y peticiones, cronología, versiones
 
 ![Vista «Consultar historial»: formulario de dominio y lista de informes con fecha, estado y nota](img/public-audit-v2/historial.jpg)
 
-Escribe un dominio y pulsa **Buscar informes**: verás hasta 12 informes, del más reciente al más antiguo, con la fecha y la hora de Madrid, un estado llano («Completado» o «Terminado con partes sin comprobar») y la «Evaluación ética: N de 100» o «Sin nota · no se pudo comprobar lo suficiente». Si no hay informes, se explica y se ofrece **Solicitar análisis**. Consultar el historial no inicia ninguna auditoría. Más detalles en [public-audit-v2-read-only-entry.md](public-audit-v2-read-only-entry.md).
+Escribe un dominio y pulsa **Buscar informes**: verás hasta 12 informes, del más reciente al más antiguo, con la fecha y la hora de Madrid, un estado llano («Completado» o «Terminado con partes sin comprobar») y la «Evaluación global: N de 100» o «Sin nota · no se pudo comprobar lo suficiente». Si no hay informes, se explica y se ofrece **Solicitar análisis**. Consultar el historial no inicia ninguna auditoría. Más detalles en [public-audit-v2-read-only-entry.md](public-audit-v2-read-only-entry.md).
 
 ## Para quien desarrolla
 
