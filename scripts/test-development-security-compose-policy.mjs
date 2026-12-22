@@ -76,7 +76,11 @@ assert.match(database, /cap_drop:\s*\[ALL\]/u);
 assert.match(database, /read_only:\s*true/u);
 assert.doesNotMatch(database, /^\s+ports:/mu);
 assert.match(workflow, /image: pgvector\/pgvector:0\.8\.7-pg19-trixie/u);
-assert.match(workflow, /docker\/postgres\/Dockerfile/u);
+assert.match(
+  await readFile("scripts/build-production-images.sh", "utf8"),
+  /docker build --pull --file docker\/postgres\/Dockerfile/u,
+  "the PostgreSQL candidate image is built by the parallel production build script",
+);
 assert.match(workflow, /database_image=desarrolloseguro-postgres:pg19-candidate/u);
 assert.match(workflow, /--ignore-unfixed/u);
 assert.match(workflow, /desarrollo-seguro-trivy-raw-reports/u);

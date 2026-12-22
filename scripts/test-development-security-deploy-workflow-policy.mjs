@@ -113,6 +113,34 @@ assert.match(workflow, /run: pnpm ci:verify quality/u);
 assert.match(workflow, /run: pnpm test:e2e/u);
 assert.match(workflow, /run: pnpm ci:verify postgres/u);
 assert.match(workflow, /run: pnpm ci:verify audit/u);
+assert.match(
+  imageBuildJob,
+  /name: Build production images\n\s+shell: bash\n\s+env:\n\s+IMAGE_REVISION: \$\{\{ github\.sha \}\}\n\s+run: bash scripts\/build-production-images\.sh\n/u,
+  "the build step must delegate to the parallel script with the workflow revision",
+);
+assert.doesNotMatch(
+  workflow,
+  /docker build /u,
+  "image builds must live in the parallel script, not inline in the workflow",
+);
+assert.match(
+  imageBuildJob,
+  /name: Preserve image build logs\n\s+if: failure\(\)\n\s+uses: actions\/upload-artifact@[a-f0-9]{40}[\s\S]*?path: \$\{\{ runner\.temp \}\}\/desarrollo-seguro-image-build-logs\/\*\.log/u,
+  "per-image build logs must be preserved only when the image job fails",
+);
+const buildImagesScript = await readFile("scripts/build-production-images.sh", "utf8");
+assert.match(buildImagesScript, /^set -Eeuo pipefail$/mu);
+assert.match(buildImagesScript, /^readonly MAX_PARALLEL_BUILDS=4$/mu, "parallel image builds must be capped at four jobs");
+assert.match(buildImagesScript, /xargs -n 1 -P "\$MAX_PARALLEL_BUILDS"/u);
+assert.doesNotMatch(buildImagesScript, /wait -n/u, "the script must stay compatible with bash 3.2 for local runs");
+assert.match(buildImagesScript, /LOG_DIR="\$\{RUNNER_TEMP:-\$\(mktemp -d\)\}\/desarrollo-seguro-image-build-logs"/u);
+assert.match(buildImagesScript, /run_job "\$job" >"\$LOG_DIR\/\$job\.log" 2>&1/u, "each image must write its own log");
+assert.match(buildImagesScript, /printf 'ok %ss\\n'/u, "each image must record its own success state");
+assert.match(buildImagesScript, /printf 'failed %ss\\n'/u, "each image must record its own failure state");
+assert.match(buildImagesScript, /\[\[ "\$state" != ok\\ \* \]\]/u, "a missing or failed image state counts as a failure");
+assert.match(buildImagesScript, /Fallaron %d imagen\(es\)/u);
+assert.match(buildImagesScript, /if \(\(\$\{#failed\[@\]\} > 0\)\); then[\s\S]*?exit 1/u, "any failed image must fail the step");
+assert.match(buildImagesScript, /if \(\(xargs_status != 0\)\)/u);
 for (const target of [
   "development-security-production",
   "development-security-web",
@@ -123,8 +151,16 @@ for (const target of [
   "development-security-privacy-browser",
   "development-security-privacy-egress",
 ]) {
-  assert.match(workflow, new RegExp(`--target ${target} `, "u"));
+  assert.match(buildImagesScript, new RegExp(`--target ${target}\\b`, "u"));
 }
+assert.match(buildImagesScript, /docker build --pull --file docker\/postgres\/Dockerfile/u);
+assert.match(buildImagesScript, /docker pull pgvector\/pgvector:0\.8\.7-pg17-bookworm/u);
+assert.match(buildImagesScript, /--build-arg "DS_RELEASE_REVISION=\$\{IMAGE_REVISION\}"/u);
+assert.equal(
+  buildImagesScript.match(/--pull/gu)?.length,
+  9,
+  "every production image build must keep --pull so Trivy sees the current base layers",
+);
 assert.match(workflow, /aquasecurity\/setup-trivy@[a-f0-9]{40}/u);
 assert.match(workflow, /--severity HIGH,CRITICAL/u);
 assert.match(workflow, /--pkg-types os,library/u);
