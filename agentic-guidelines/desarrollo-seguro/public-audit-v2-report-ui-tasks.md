@@ -479,6 +479,13 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Reglas y aceptación:** spec §12 (P-1).
 - **Estado:** implementada (feat/v2-progress-p1-running-panel). «En cola» solo con `queued`; `running` sin paso en curso muestra la última fase completada («En marcha»); el índice de fase nunca baja durante la vida de la página (módulo `hold-stage-floor` y hook). Copy nuevo pendiente de aprobación del usuario.
 
+### P-2 · Pantalla de espera: indicador de actividad animado por icono
+
+- **Objetivo:** sustituir el anillo giratorio por la animación propia de cada glifo de fase y aclarar los fondos del contenedor del icono.
+- **Archivos:** `progress/progress-glyph.tsx`, `progress/progress-glyph-motion.scss` (nuevo), `progress/stage-track.tsx` y `.scss`, sus specs y `e2e/public-audit-v2-progress.spec.ts`.
+- **Reglas y aceptación:** spec §13 (P-2); lámina `references/vista-espera-v2-p2.html`.
+- **Estado:** implementada (feat/v2-progress-p2-icon-animation). Anillo eliminado; glifos con grupos `a-*` animados solo en la fase en curso (`svg.is-animated`), sin animación con movimiento reducido; fondos aclarados con `color-mix` sobre tokens.
+
 ### UI-21 · Reducir lo que se descarga antes del primer pintado en las vistas V2
 
 - **Objetivo:** dar margen real al Rendimiento móvil de `v2-progress` y `v2-report` (LCP simulado de 2,7 s fijado por la descarga del paquete JS de 178 kB y por el SVG del isotipo que el JS pedía al arrancar, no por la API: diagnóstico de UI-19, #314), y pasar `v2-report` a bloqueante.
