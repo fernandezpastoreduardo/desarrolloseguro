@@ -13,6 +13,7 @@ import {
 import { NAVIGATION_CAUSE_CODES } from "./public-audit-v2-browser-navigation-cause.js";
 import { PUBLIC_AUDIT_V2_LI_NOT_EVALUABLE_REASONS } from "./public-audit-v2-li-options-types.js";
 import { PUBLIC_AUDIT_V2_LI_MAX_RAW_CONTROLS_PER_FRAME } from "./public-audit-v2-li-options-panel-reader.js";
+import { consentStageCaptureIssues } from "./public-audit-v2-consent-stage-transport.js";
 
 /**
  * Códigos cerrados de incumplimiento del resultado de observación. Nunca contienen valores observados:
@@ -51,6 +52,10 @@ export const OBSERVATION_ISSUE_CODES = [
   "observation_li_options_missing",
   "observation_li_options_unexpected",
   "li_options_invalid",
+  "observation_consent_stage_capture_missing",
+  "observation_consent_stage_capture_unexpected",
+  "consent_stage_capture_invalid",
+  "consent_stage_capture_limit_exceeded",
 ] as const;
 
 export type ObservationIssueCode = (typeof OBSERVATION_ISSUE_CODES)[number];
@@ -65,7 +70,9 @@ const STORAGE_KEYS = ["storageKind", "keyName", "hostname"] as const;
  * Campos opcionales: `navigationCauseCode` solo aparece en fallos de navegación sin respuesta HTTP o de arranque
  * (causa interna); `afterReject` solo aparece en observaciones observadas cuando se pidió el paso posterior.
  */
-const OBSERVATION_OPTIONAL_KEYS = ["navigationCauseCode", "afterReject", "cookielessIdentifier", "legitimateInterestOptions"] as const;
+const OBSERVATION_OPTIONAL_KEYS = [
+  "navigationCauseCode", "afterReject", "cookielessIdentifier", "legitimateInterestOptions", "consentStageCapture",
+] as const;
 const LI_OPTION_KEYS = ["semantics", "state"] as const;
 const COOKIELESS_KEYS = ["status", "completedProofs", "providers"] as const;
 const COOKIELESS_PROVIDER_KEYS = ["providerId", "proof"] as const;
@@ -101,6 +108,8 @@ export type ObservationValidationOptions = {
   cookielessRequested?: boolean;
   /** Se pidieron las opciones de interés legítimo: la lectura F0 (y la F1 con `afterReject`) debe estar presente. */
   legitimateInterestRequested?: boolean;
+  /** Se pidió la captura previa a elegir (tarea 2 de T2b): una observación observada debe traerla. */
+  consentStageRequested?: boolean;
 };
 
 /**
@@ -116,6 +125,7 @@ export function observationIssues(
   const afterRejectRequested = options?.afterRejectRequested ?? false;
   const cookielessRequested = options?.cookielessRequested ?? false;
   const legitimateInterestRequested = options?.legitimateInterestRequested ?? false;
+  const consentStageRequested = options?.consentStageRequested ?? false;
   if (!isRecord(value) || !hasOnlyKeys(value, OBSERVATION_KEYS, OBSERVATION_OPTIONAL_KEYS)) return ["observation_shape_invalid"];
 
   const {
@@ -135,6 +145,7 @@ export function observationIssues(
   checkAfterReject(value, status, afterRejectRequested, cookielessRequested, legitimateInterestRequested, issues);
   checkCookieless(value, status, cookielessRequested, issues);
   checkLegitimateInterest(value, status, legitimateInterestRequested, issues);
+  checkConsentStageCapture(value, status, consentStageRequested, issues);
 
   checkList(cookies, MAX_COOKIES, "cookies", isCookie, issues);
   checkList(webStorage, MAX_STORAGE_KEYS, "web_storage", isStorageEntry, issues);
@@ -213,6 +224,27 @@ function checkLegitimateInterest(
     return;
   }
   for (const issue of legitimateInterestReadingIssues(value.legitimateInterestOptions)) issues.add(issue);
+}
+
+/**
+ * `consentStageCapture` (T2b) solo existe en observaciones observadas. Pedida y observada exige la presencia (tarea 2).
+ * Su forma y sus límites los valida el contrato de transporte. En cualquier otro estado su presencia es un incumplimiento.
+ */
+function checkConsentStageCapture(
+  value: Record<string, unknown>,
+  status: unknown,
+  requested: boolean,
+  issues: Set<ObservationIssueCode>,
+): void {
+  if (!Object.hasOwn(value, "consentStageCapture")) {
+    if (requested && status === "observed") issues.add("observation_consent_stage_capture_missing");
+    return;
+  }
+  if (status !== "observed") {
+    issues.add("observation_consent_stage_capture_unexpected");
+    return;
+  }
+  for (const issue of consentStageCaptureIssues(value.consentStageCapture)) issues.add(issue);
 }
 
 /** Forma de una lectura del panel LI: `measured` con opciones cerradas, o `not_evaluable` con motivo cerrado. */

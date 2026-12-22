@@ -108,3 +108,4 @@ export * from "./provider-documentation-contradictions.js";
 export * from "./provider-legal-rules.js";
 export * from "./legal-cookie-findings.js";
 export * from "./internal-audit-public-summary.js";
+export * from "./public-audit-v2-progress.js";

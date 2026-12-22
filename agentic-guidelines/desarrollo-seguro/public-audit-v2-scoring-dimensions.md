@@ -349,3 +349,90 @@ Hasta que existan puntuaciones independientes por dimensión, no se muestran cer
 ### 15.4 Sello
 
 El comportamiento del distintivo (fail closed, denominaciones de estado y textos de ficha y panel) se regula en [`footer-verified-badge.md`](footer-verified-badge.md), sección «Dictamen #15». Esta spec mantiene «Verificación pendiente» para la suspensión y los estados de la sección 14.
+
+## 16. Dictamen #16 — decidido por el abogado, sustituye a la decisión previa (dictamen n.º 16, 2026-12-22)
+
+Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-dictamen-16-etapa-consentimiento-evaluacion-global.md), secciones D1 a D6 y 2 y 3; consulta: [`legal-consulta-12-etapa-consentimiento-evaluacion-global.md`](legal-consulta-12-etapa-consentimiento-evaluacion-global.md). Los literales exactos viven en el dictamen. Mapa de etiquetas de la etapa de consentimiento: spec de consentimiento, sección 19.
+
+### 16.1 Cobertura visible (sustituye la decisión de mostrar cobertura como porcentaje)
+
+- Texto junto a la nota: **«N de M comprobaciones resueltas.»** Literal D1.
+- M: total de comprobaciones previstas en la versión de la metodología aplicable al informe. N: comprobaciones con conclusión, incluida la no aplicabilidad debidamente determinada. Las no concluyentes no incrementan N. Las funcionalidades «Próximamente» no forman parte de M.
+- Ejemplo del dictamen: «Cobertura del análisis — 17 de 20 — 14 evaluadas, 3 no aplican, 3 no concluyentes.»
+- La cobertura no es porcentaje de cumplimiento ni se confunde con la puntuación global.
+- Sustituye la cobertura visible como porcentaje del peso base (sección «Cobertura» de «Nota final» y sección 12.2 de la spec de consentimiento).
+
+### 16.2 Completitud (interna)
+
+- La completitud pasa a ser propiedad interna. No se muestra como etiqueta visible «Completa»/«Parcial» (sustituye 12.2 de consentimiento) ni el valor «Incompleta» de la columna Completitud de la tabla «Estados de comprobación no concluyente» (subsección del dictamen #13 de esta spec), que pasa a etiquetarse «No concluyente».
+- Si se publica «Completa», se entiende solo respecto de las comprobaciones previstas por DesarrolloSeguro, no de todas las obligaciones legales o técnicas del sitio. Puede mostrarse en el detalle ampliado de la metodología.
+
+### 16.3 Nota provisional
+
+- Etiqueta junto a la puntuación: **«Provisional»**, acompañada de la cobertura de 16.1.
+- Texto breve (sustituye el texto de la sección 13.2 y de «Provisionalidad y sello»): **«Nota calculada con las comprobaciones que se pudieron evaluar.»**
+- Texto ampliado: literal del dictamen, sección D6 (sustituye el apartado 6 del dictamen n.º 13 como texto del plegable).
+- Cuando conviven un tope acreditado y comprobaciones pendientes: se mantiene el texto ampliado y se añade el párrafo literal de D6 sobre las limitaciones de puntuación derivadas de los hallazgos acreditados.
+- Un informe provisional no invalida los hallazgos acreditados de forma independiente.
+
+### 16.4 Topes visibles (sustituyen la reutilización del texto del veredicto)
+
+- Tope 39: **«La metodología de DesarrolloSeguro limita esta nota a un máximo de 39 sobre 100 por un hallazgo acreditado que se detalla en este informe.»** Tope 50: mismo texto con «50». Literales D3.
+- Enlace bajo el tope: **«Consultar el hallazgo que determina este límite.»**
+- Sustituye la reutilización de `VERDICT_COPY.capsLegalSentence` («Hay un incumplimiento legal acreditado, y eso limita la nota máxima posible.»), que el dictamen retira. Los textos con «incumplimiento legal acreditado» junto a la nota no se usan.
+- Operación: nota final = mínimo entre la nota calculada y los topes acreditados aplicables. Los topes son criterios propios de DesarrolloSeguro, no graduaciones legales ni equivalencias con cuantías.
+
+### 16.5 Concurrencia de topes (no se acumulan)
+
+| Supuesto acreditado | Tope máximo |
+|---|---|
+| Tecnologías no exentas antes de elegir y ausencia acreditada de mecanismo de consentimiento en el escenario analizado | 39 |
+| Almacenamiento no exento previo al consentimiento con mecanismo localizado, según la regla aprobada | 50 |
+| Falta o insuficiencia de información acreditada | 50 |
+| Información sobre cookies no localizada, como mero candidato | Sin tope |
+| Concurrencia de topes de 39 y 50 | 39 |
+| Comprobaciones no concluyentes | Sin tope propio |
+
+- Los mismos hechos no generan penalizaciones duplicadas por reglas sustancialmente coincidentes.
+- Cada tope queda vinculado internamente a la regla y a la evidencia que lo justifican.
+
+### 16.6 «Metodología anterior» (sustituye «Rúbrica anterior»)
+
+- Etiqueta: **«Metodología anterior»**. Texto: «Nota calculada con una versión anterior de la metodología de DesarrolloSeguro. No es directamente comparable con las notas obtenidas mediante la metodología actual.»
+- Se conserva la versión concreta de la metodología empleada. No se recalculan informes históricos ni se presentan como resultados actualizados.
+- Afecta a las menciones de «rúbrica anterior» de esta spec (decisiones del usuario, punto 5; «Versionado y compatibilidad»; criterio de aceptación 7; troceo, tarea 5), a la tarea F3 de la spec de tareas de informe (`public-audit-v2-report-ui-tasks.md`) y al texto de la tarea T6 de la spec MVP (`public-audit-v2-mvp-integration.md`).
+
+### 16.7 Nota no disponible («Sin nota»)
+
+- Etiqueta: **«Sin nota»**, sustituye «Nota no disponible» (regla «Nota no disponible» de «Nota final» en esta spec y criterio T5-AC3 de la spec MVP).
+- Texto genérico de respaldo, cuando no hay causa concreta: «No se dispone de resultados suficientes para calcular una nota mediante la metodología aplicable a este análisis.» Si se conoce la causa, se muestra esa causa preferentemente.
+- Una nota nula no equivale a 0/100 ni a 100/100, no es valoración desfavorable, no permite obtener un sello y no entra en clasificaciones como puntuación numérica.
+
+### 16.8 Matriz de implementación
+
+| Situación | Penalización propia | Tope propio | Provisional | Permite conceder sello |
+|---|---|---|---|---|
+| A1 No aplica | 0 | No | No | Sí |
+| B1 Control localizado | 0 | No | No, si completa | Según resultado |
+| B2 Tecnologías no exentas | Según reglas | Según reglas | No, si completa | Según resultado |
+| B3 Información no localizada | 0 | No | No, si completa | Según resultado |
+| C1–C14 No concluyente | 0 | No | Sí | No |
+| Hallazgo acreditado e informe incompleto | Según reglas | Según reglas | Sí | No |
+| Sin nota | — | — | — | No |
+
+Con sello previamente concedido se aplica el régimen de suspensión, revisión y retirada de los dictámenes anteriores. La imposibilidad de conceder un sello nuevo no equivale a la retirada automática de uno vigente.
+
+### 16.9 Criterios de aceptación (dictamen, sección 3)
+
+1. Todos los textos publicables son literales versionados, no generados dinámicamente por una IA.
+2. Luna puede contribuir a identificar elementos visuales, pero no formula libremente conclusiones jurídicas publicables.
+3. Ningún motivo indeterminado genera por sí solo un hallazgo jurídico acreditado.
+4. Las comprobaciones no aplicables o no concluyentes no reciben puntuaciones favorables automáticamente.
+5. Cobertura, nota, completitud y topes se calculan de forma independiente y reproducible.
+6. Cada tope está vinculado internamente a la regla y a la evidencia que lo justifican.
+7. Si la evidencia de un tope se invalida después, se revisa la puntuación y se corrige el informe público.
+8. Una evaluación completa no se presenta como certificación integral de legalidad.
+
+### 16.10 Pregunta abierta (no decidida)
+
+- El criterio interno de sello («Sello permitido: cobertura 100», criterio 3b) se expresa hoy con pesos base. El dictamen define la cobertura visible como número de comprobaciones resueltas. Falta decidir si el criterio de sello usa pesos o comprobaciones. No se implementa hasta que el desarrollador lo decida.

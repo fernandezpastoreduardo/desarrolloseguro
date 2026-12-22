@@ -322,10 +322,18 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
       })]);
       expect((result.report as { summaryCode: string }).summaryCode).toBe("confirmed_legal_violation");
       expect(onProgress.mock.calls.map(([event]) => event)).toEqual([
-        { stage: "navigation", code: "started" },
-        { stage: "deterministic_checks", code: "completed" },
-        { stage: "capture", code: "completed" },
-        { stage: "assembly", code: "completed" },
+      { stage: "target_resolution", code: "started" },
+      { stage: "target_resolution", code: "completed" },
+      { stage: "navigation", code: "started" },
+      { stage: "navigation", code: "completed" },
+      { stage: "deterministic_checks", code: "started" },
+      { stage: "deterministic_checks", code: "completed" },
+      { stage: "capture", code: "started" },
+      { stage: "capture", code: "completed" },
+      { stage: "consent", code: "unavailable" },
+      { stage: "luna_analysis", code: "unavailable" },
+      { stage: "assembly", code: "started" },
+      { stage: "assembly", code: "completed" },
       ]);
       // 6. El informe publicado es válido frente al parser público V2.
       expectParsedPublishedReport(result);

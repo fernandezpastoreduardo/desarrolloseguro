@@ -82,7 +82,7 @@ export const PROGRESS_FAILURE_REASONS: Readonly<Record<ErrorCode, string>> = {
   lease_expired: "El análisis se interrumpió antes de terminar.",
 };
 
-// Panel «En marcha» (P-1): pendiente de aprobación del usuario (spec §12).
+// Panel «En marcha»: pendiente de aprobación P-1 (spec §13).
 export const PROGRESS_RUNNING_PANEL_COPY = {
   eyebrow: "En marcha",
   phaseDone: "Terminada esta fase. Seguimos con la siguiente; esta página se actualiza sola.",

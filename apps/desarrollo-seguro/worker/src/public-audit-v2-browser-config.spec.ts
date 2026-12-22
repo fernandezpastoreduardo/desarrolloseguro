@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  resolvePublicAuditV2ConsentStageEnabled,
   resolvePublicAuditV2BrowserCookielessEnabled,
   resolvePublicAuditV2BrowserEnabled,
   resolvePublicAuditV2BrowserLiOptionsEnabled,
@@ -75,3 +76,17 @@ describe("resolvePublicAuditV2BrowserPerformanceEnabled", () => {
       .toThrow("public_audit_v2_browser_performance_flag_invalid");
   });
 });
+
+describe("resolvePublicAuditV2ConsentStageEnabled (T2b, tarea 2)", () => {
+  it("is disabled by default and when false, and enabled only by the exact value true", () => {
+    expect(resolvePublicAuditV2ConsentStageEnabled({})).toBe(false);
+    expect(resolvePublicAuditV2ConsentStageEnabled({ DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED: "false" })).toBe(false);
+    expect(resolvePublicAuditV2ConsentStageEnabled({ DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED: "true" })).toBe(true);
+  });
+
+  it.each(["TRUE", "1", "", "yes"])("rejects %j before opening resources", (value) => {
+    expect(() => resolvePublicAuditV2ConsentStageEnabled({ DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED: value }))
+      .toThrow("public_audit_v2_consent_stage_flag_invalid");
+  });
+});
+
