@@ -40,6 +40,8 @@ export type PublicAuditV2ScoreV3SourceInput = {
   readonly performanceMeasurements?: readonly PublicAuditPerformanceMeasurementV1[];
   /** Estado de la etapa de consentimiento publicada. Ausente: `indeterminate`. Se pasa a la nota sin traducción. */
   readonly consentStage?: StageState;
+  /** Señal interna de la etapa de ausencia (spec T5c, «Señal interna»). Ausente o `null`: no determinable. */
+  readonly nonExemptCookiesBeforeChoice?: boolean | null;
 };
 
 export function buildPublicAuditScoreV3PublicationSource(
@@ -55,7 +57,7 @@ export function buildPublicAuditScoreV3PublicationSource(
   return {
     dimensions: { privacy: privacyAndLegal.privacy, legal: privacyAndLegal.legal, performance },
     consentStage: input.consentStage ?? "indeterminate",
-    nonExemptCookiesBeforeChoice: null,
+    nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice ?? null,
     activeFindings: capFindings(input.factGroups, input.rubricGroups),
   };
 }

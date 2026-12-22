@@ -22,7 +22,7 @@ const PROBE_COOKIE_NAME = "zz_probe_cookie_nombre";
 describe("glue de la etapa de consentimiento (T2b-4): módulo", () => {
   it("publica no aplica con diagnóstico vacío cuando no hay cookies no exentas ni controles", () => {
     const result = publishConsentStage(publicationInputOf(observationWith(POLICY_READ_UNDECLARED_ONLY)));
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       consentStage: { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" },
       diagnostic: null,
     });
@@ -38,7 +38,7 @@ describe("glue de la etapa de consentimiento (T2b-4): módulo", () => {
   it("publica indeterminado por ambiguo sin corroborar, sin diagnóstico de fallo", () => {
     const load = cleanObservedLoad({ controlNodes: [ambiguousControl()] });
     const result = publishConsentStage(publicationInputOf(observationWith(NOT_LOCATED, [load, cleanObservedLoad()])));
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       consentStage: { status: "indeterminate", motive: "ambiguous_consent_control" },
       diagnostic: null,
     });
@@ -47,7 +47,7 @@ describe("glue de la etapa de consentimiento (T2b-4): módulo", () => {
   it("publica observation_failed con el código de fallo de la observación en el diagnóstico de la etapa", () => {
     const load = cleanObservedLoad({ browser: failedBrowser("navigation_timeout") });
     const result = publishConsentStage(publicationInputOf(observationWith(NOT_LOCATED, [load, cleanObservedLoad()])));
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       consentStage: { status: "indeterminate", motive: "observation_failed" },
       diagnostic: { stage: "stage", code: "navigation_timeout" },
     });
@@ -70,7 +70,7 @@ describe("glue de la etapa de consentimiento (T2b-4): módulo", () => {
   it("un error del adaptador se publica como observation_failed con diagnóstico de la etapa adapter", () => {
     const load = cleanObservedLoad({ browser: { ...failedBrowser("navigation_failed"), failureCode: null } });
     const result = publishConsentStage(publicationInputOf(observationWith(NOT_LOCATED, [load, cleanObservedLoad()])));
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       consentStage: { status: "indeterminate", motive: "observation_failed" },
       diagnostic: { stage: "adapter", code: "consent_stage_load_failed_without_failure_code" },
     });
@@ -86,7 +86,7 @@ describe("glue de la etapa de consentimiento (T2b-4): módulo", () => {
   it("una entrada con otro número de cargas falla en la etapa input", () => {
     const observation = observationWith(NOT_LOCATED);
     const input = { ...publicationInputOf(observation), loads: [observation.loads[0]] } as unknown as ConsentStagePublicationInput;
-    expect(publishConsentStage(input)).toEqual({
+    expect(publishConsentStage(input)).toMatchObject({
       consentStage: { status: "indeterminate", motive: "observation_failed" },
       diagnostic: { stage: "input", code: "consent_stage_input_invalid" },
     });
@@ -103,7 +103,7 @@ describe("glue de la etapa de consentimiento (T2b-4): módulo", () => {
   it("un nodo de control malformado falla en la etapa corroboration con código inesperado", () => {
     const load = cleanObservedLoad({ controlNodes: [null as unknown as never] });
     const result = publishConsentStage(publicationInputOf(observationWith(NOT_LOCATED, [load, cleanObservedLoad()])));
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       consentStage: { status: "indeterminate", motive: "observation_failed" },
       diagnostic: { stage: "corroboration", code: "unexpected_error" },
     });

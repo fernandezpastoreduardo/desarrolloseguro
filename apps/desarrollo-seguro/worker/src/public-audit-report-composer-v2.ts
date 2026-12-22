@@ -29,7 +29,9 @@ const INPUT_KEYS = [
   "diagnostics", "limitations", "summaryCode",
 ];
 /** Campos opcionales de la entrada: ausentes, el informe no cambia. */
-const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "consentStage", "scoreV3"];
+const OPTIONAL_INPUT_KEYS = [
+  "legitimateInterestOptions", "performanceMeasurements", "consentStage", "scoreV3", "nonExemptCookiesBeforeChoice",
+];
 
 export type PublicAuditReportComposerV2Input = {
   runComposition: PublicAuditRunComposerV2Result;
@@ -50,6 +52,8 @@ export type PublicAuditReportComposerV2Input = {
   consentStage?: PublicAuditPublishedConsentStageV2;
   /** Nota V3 (T5b): ausente o apagada, el informe no lleva `scoreV3` y su nota vigente es la V2. */
   scoreV3?: PublicAuditScoreV3PublicationOption;
+  /** Señal interna de la etapa de ausencia (spec T5c). No se publica en el informe. */
+  nonExemptCookiesBeforeChoice?: boolean | null;
 };
 
 export type PublicAuditReportComposerV2Result = {
@@ -132,6 +136,7 @@ function scoreV3OptionFor(
       rubricGroups: rubric.groups,
       ...(input.performanceMeasurements === undefined ? {} : { performanceMeasurements: input.performanceMeasurements }),
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage.status }),
+      ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
     }),
   };
 }

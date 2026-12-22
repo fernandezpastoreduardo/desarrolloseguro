@@ -21,6 +21,8 @@ export type ConsentStageDecisionCode = "decided" | "indeterminate" | "policy_fai
 export type ConsentStageDecisionResult = {
   readonly code: ConsentStageDecisionCode;
   readonly consentStage: PublicAuditPublishedConsentStageV2;
+  /** Señal interna de la etapa de ausencia (no publicada). Spec T5c, «Señal interna». */
+  readonly nonExemptCookiesBeforeChoice: boolean | null;
 };
 
 export type ReadCookiePolicy = (input: PassiveCookiePolicyInput) => Promise<PassiveCookiePolicyResult>;
@@ -43,7 +45,7 @@ export async function decideConsentStageFromLoads(input: {
   const code: ConsentStageDecisionCode = policyFailed
     ? "policy_failed"
     : publication.diagnostic === null ? "decided" : "indeterminate";
-  return { code, consentStage: publication.consentStage };
+  return { code, consentStage: publication.consentStage, nonExemptCookiesBeforeChoice: publication.nonExemptCookiesBeforeChoice };
 }
 
 /** Enlaces de la portada recogidos en la captura de la carga. Sin captura de enlaces, no hay candidatos. */

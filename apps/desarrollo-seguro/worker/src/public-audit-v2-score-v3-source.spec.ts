@@ -68,3 +68,16 @@ describe("buildPublicAuditScoreV3PublicationSource: etapa de consentimiento publ
   });
 });
 
+describe("buildPublicAuditScoreV3PublicationSource: señal de ausencia (T5c, «Señal interna»)", () => {
+  it("pasa true, false y null de la señal interna a la fuente", () => {
+    for (const value of [true, false, null] as const) {
+      expect(buildPublicAuditScoreV3PublicationSource({ factGroups: [], rubricGroups: [], nonExemptCookiesBeforeChoice: value })
+        .nonExemptCookiesBeforeChoice).toBe(value);
+    }
+  });
+
+  it("sin señal, la fuente la marca como no determinable (null)", () => {
+    expect(buildPublicAuditScoreV3PublicationSource({ factGroups: [], rubricGroups: [] }).nonExemptCookiesBeforeChoice).toBeNull();
+  });
+});
+

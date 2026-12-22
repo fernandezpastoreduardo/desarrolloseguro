@@ -87,6 +87,14 @@ Banderas, en el patrón del proyecto (`DS_PUBLIC_AUDIT_V2_*_ENABLED`, valor por 
 - si no hay cookies no exentas instaladas antes de elegir, la etapa es `not_applicable`: la regla de ausencia solo actúa sobre ellas;
 - si las hay, la etapa es `indeterminate` con motivo `absence_pending_luna`. La nota queda provisional y sin sello.
 
+**Señal interna `nonExemptCookiesBeforeChoice` (decidido 2026-12-22, coordinador).** Dato interno del pipeline, no parte de `consentStage` publicado ni de su validación de claves exactas. Lo calcula `decideConsentStage` antes de cualquier salida temprana y viaja hasta el compositor de la nota V3 (`scoreV3OptionFor`), que lo convierte en `nonExemptCookiesBeforeChoice` de la fuente. Valores:
+
+- `true`: en ambas cargas concordantes hay cookies no exentas reconocidas antes de elegir. Ausencia: `indeterminate` (`absence_pending_luna`).
+- `false`: en ambas cargas concordantes no hay ninguna. Ausencia: `not_applicable`. Esto incluye los controles de consentimiento sin cookies no exentas y las salidas tardías por motivo `unrecognized_*`, `located_unread` o `consent_control_without_context`, porque la regla solo mira cookies no exentas.
+- `null`: no determinable. Cargas discordantes, primera carga con problema (`firstLoadProblem`), ubicación no declarada, o lectura de cargas fallida. Ausencia: `indeterminate`, sin inventar valor.
+
+Pruebas: un caso por valor y uno por cada salida temprana relevante; y una prueba de que el informe publicado es byte a byte igual con y sin el cambio (la señal no entra en `consentStage` ni en el informe).
+
 **Nota V3.** Se calcula con `assessPublicAuditScoreV3`. Con alguna etapa `indeterminate`, `provisional` es verdadero y `sealAllowed` es falso (que no se publica, sección 9, Q7). `completeness` es `partial`.
 
 **Observación esencial (`essentialObservation`).** Propuesta de correspondencia a validar contra la nota V2 actual en la tarea T5:
