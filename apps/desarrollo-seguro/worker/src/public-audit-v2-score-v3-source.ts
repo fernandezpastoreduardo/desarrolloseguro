@@ -4,13 +4,14 @@
  *
  * Reúne las dimensiones ya calculadas (privacidad y cumplimiento legal desde los grupos de la rúbrica; rendimiento desde
  * las filas `scan-performance-v1`). Lo que está fuera del MVP se declara explícitamente y nunca se supone resuelto:
- * - etapa de consentimiento: `indeterminate` (pendiente de su entrega en el MVP), así que la nota es provisional y sin sello;
+ * - etapa de consentimiento: la publicada en el informe (T2b, `consentStage`); sin etapa publicada, `indeterminate`, y la
+ *   nota es provisional y sin sello;
  * - regla de ausencia: hecho `null` (no determinado), que da etapa `indeterminate`;
  * - topes: solo el de instalación previa de cookies con mecanismo visible o resultado indeterminado (50, dictamen #10 §3)
  *   sobre grupos `tracker_storage_before_choice_v1` acreditados con gravedad grave o crítica. Es el único disparador
  *   verificable en el MVP: el de 39 (ausencia de aviso) queda fuera. El hallazgo que lo activa se publica por referencia.
  */
-import type { DimensionState } from "@desarrolloseguro/core/public-audit-rubric-v3-score";
+import type { DimensionState, StageState } from "@desarrolloseguro/core/public-audit-rubric-v3-score";
 import {
   calculatePublicAuditDimensionScoresV3,
   type PublicAuditDimensionFactGroupV3,
@@ -37,6 +38,8 @@ export type PublicAuditV2ScoreV3SourceInput = {
   readonly rubricGroups: readonly PublicAuditScoreV3RubricGroupInput[];
   /** Filas de rendimiento del informe. Ausentes: la dimensión de rendimiento no se evalúa. */
   readonly performanceMeasurements?: readonly PublicAuditPerformanceMeasurementV1[];
+  /** Estado de la etapa de consentimiento publicada. Ausente: `indeterminate`. Se pasa a la nota sin traducción. */
+  readonly consentStage?: StageState;
 };
 
 export function buildPublicAuditScoreV3PublicationSource(
@@ -51,7 +54,7 @@ export function buildPublicAuditScoreV3PublicationSource(
     : performanceDimensionV3(input.performanceMeasurements);
   return {
     dimensions: { privacy: privacyAndLegal.privacy, legal: privacyAndLegal.legal, performance },
-    consentStage: "indeterminate",
+    consentStage: input.consentStage ?? "indeterminate",
     nonExemptCookiesBeforeChoice: null,
     activeFindings: capFindings(input.factGroups, input.rubricGroups),
   };

@@ -55,3 +55,16 @@ describe("buildPublicAuditScoreV3PublicationSource", () => {
     expect(source.dimensions.performance).toEqual({ status: "scored", score: 81 });
   });
 });
+
+describe("buildPublicAuditScoreV3PublicationSource: etapa de consentimiento publicada (T5c, PR 2)", () => {
+  it("pasa el estado publicado de la etapa de consentimiento a la nota sin traducción", () => {
+    for (const state of ["not_applicable", "applicable", "indeterminate"] as const) {
+      expect(buildPublicAuditScoreV3PublicationSource({ factGroups: [], rubricGroups: [], consentStage: state }).consentStage).toBe(state);
+    }
+  });
+
+  it("sin etapa publicada, la etapa de consentimiento sigue indeterminada", () => {
+    expect(buildPublicAuditScoreV3PublicationSource({ factGroups: [], rubricGroups: [] }).consentStage).toBe("indeterminate");
+  });
+});
+

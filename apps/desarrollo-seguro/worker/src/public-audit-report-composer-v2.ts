@@ -131,6 +131,7 @@ function scoreV3OptionFor(
       factGroups: input.factGroups,
       rubricGroups: rubric.groups,
       ...(input.performanceMeasurements === undefined ? {} : { performanceMeasurements: input.performanceMeasurements }),
+      ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage.status }),
     }),
   };
 }
