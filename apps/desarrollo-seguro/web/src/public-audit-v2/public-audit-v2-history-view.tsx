@@ -8,6 +8,7 @@ import {
 import { presentHistoryEntry } from "./public-audit-v2-history-presenter.js";
 import type { PublicAuditV2HistoryEntry } from "./public-audit-v2-api.js";
 import { PUBLIC_AUDIT_V2_ROUTE } from "./public-audit-v2-routes.js";
+import { ReportChip } from "./ui/report-chip.js";
 import { Pictogram } from "./ui/pictogram.js";
 import "./public-audit-v2-history-view.scss";
 
@@ -100,7 +101,10 @@ function HistoryResults({ hostname, entries }: { hostname: string; entries: Publ
                 <a href={view.href}>{view.title}</a>
                 <p className="ds-history__status">{view.statusLabel}</p>
               </div>
-              <span className={view.hasScore ? "ds-history__score" : "ds-history__score ds-history__score--none"}>{view.scoreText}</span>
+              <div className="ds-history__score-cell">
+                <span className={view.hasScore ? "ds-history__score" : "ds-history__score ds-history__score--none"}>{view.scoreText}</span>
+                {view.methodologyChip !== null && <ReportChip tone="na" icon="dot">{view.methodologyChip}</ReportChip>}
+              </div>
             </li>
           );
         })}
