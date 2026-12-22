@@ -108,3 +108,57 @@ describe("consent stage capture in the executor (T2b, tarea 2)", () => {
     await expect(captureConsentStageForLoad(input(context, { signal: controller.signal }))).rejects.toThrow("aborted");
   });
 });
+
+describe("policy links in the consent stage capture (T2b, tarea 3b-5a)", () => {
+  /** Página de prueba: `evaluate` devuelve lo que la prueba indique (lo que vería el script del navegador). */
+  function pageWith(evaluate: (...args: unknown[]) => Promise<unknown>) {
+    return { evaluate: vi.fn(evaluate) } as unknown as Page;
+  }
+
+  function withPage(page: Page, context: BrowserContext, signal?: AbortSignal): ConsentStageCaptureInput {
+    return { page, context, snapshot: SNAPSHOT, signal: signal ?? new AbortController().signal };
+  }
+
+  beforeEach(() => {
+    capture.run.mockReset();
+    capture.run.mockResolvedValue(captured());
+  });
+
+  it("removes query, fragment and credentials from every link and keeps the closed location", async () => {
+    const page = pageWith(async () => [
+      { href: "https://example.org/politica-de-cookies?id=42#x", text: "Política de cookies", location: "footer" },
+      { href: "https://user:pw@cmp.example.net/cookies", text: "Cookies", location: "notice" },
+    ]);
+    const { context } = harness();
+    const result = await captureConsentStageForLoad(withPage(page, context));
+    expect(result).toMatchObject({
+      policyLinks: [
+        { href: "https://example.org/politica-de-cookies", text: "Política de cookies", location: "footer" },
+        { href: "https://cmp.example.net/cookies", text: "Cookies", location: "notice" },
+      ],
+    });
+  });
+
+  it("leaves policyLinks absent when the browser script reports too many or too long links", async () => {
+    const { context } = harness();
+    const result = await captureConsentStageForLoad(withPage(pageWith(async () => null), context));
+    expect(result).toEqual({ snapshot: SNAPSHOT, controlNodes: [{ role: "button", text: "Aceptar", domId: "onetrust-accept-btn-handler" }, { role: "link", text: "Configurar", domId: null }] });
+    expect(result).not.toHaveProperty("policyLinks");
+  });
+
+  it("keeps the snapshot and the control nodes when the link read throws, without the error text", async () => {
+    const { context } = harness();
+    const result = await captureConsentStageForLoad(withPage(pageWith(async () => { throw new Error("secret page detail"); }), context));
+    expect(result).toHaveProperty("snapshot");
+    expect(result).toHaveProperty("controlNodes");
+    expect(result).not.toHaveProperty("policyLinks");
+    expect(JSON.stringify(result)).not.toContain("secret page detail");
+  });
+
+  it("propagates a cancellation while reading the links", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const { context } = harness();
+    await expect(captureConsentStageForLoad(withPage(pageWith(async () => { throw new Error("aborted"); }), context, controller.signal))).rejects.toThrow("aborted");
+  });
+});
