@@ -26,7 +26,7 @@ type ProcessorFactory = NonNullable<PublicAuditWorkerCompositionDependenciesV2["
  */
 export function createPublicAuditV2ProcessorFactory(
   runner: PublicAuditTransportRunnerV2,
-  scoreV3: PublicAuditScoreV3PublicationOption = { enabled: false },
+  scoreV3: PublicAuditScoreV3PublicationOption,
 ): ProcessorFactory {
   return (onProgress) => createPublicAuditV2TransportProcessor({
     runner,
