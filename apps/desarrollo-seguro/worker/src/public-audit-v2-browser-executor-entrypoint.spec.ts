@@ -270,3 +270,35 @@ describe("C2a: medición sin cookies en el ejecutor", () => {
     expect(readPublicAuditV2BrowserRunFailureText(lines[0] as string)).toEqual(["observation_cookieless_missing"]);
   });
 });
+
+describe("public audit V2 browser executor entrypoint: progreso en curso (E-2)", () => {
+  it("writes the phase lines before the final line, on the progress channel only, with the request id", async () => {
+    const progress: string[] = [];
+    const observe = vi.fn(async (options: ObservePublicAuditV2BeforeChoiceOptions) => {
+      options.onPhase?.({ stage: "capture", code: "completed" });
+      options.onPhase?.({ stage: "consent", code: "started" });
+      return observation;
+    });
+    const { deps, lines } = dependencies({ observe, writeProgressLine: (line) => progress.push(line) });
+
+    expect(await runPublicAuditV2BrowserExecutor(deps)).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success);
+
+    expect(progress.map((line) => JSON.parse(line) as unknown)).toEqual([
+      { protocolVersion: 1, requestId: REQUEST_ID, progress: { stage: "capture", code: "completed" } },
+      { protocolVersion: 1, requestId: REQUEST_ID, progress: { stage: "consent", code: "started" } },
+    ]);
+    expect(lines).toHaveLength(1);
+    expect(parsePublicAuditV2BrowserRunOutputText(lines[0] as string, { requestId: REQUEST_ID, targetUrl: TARGET_URL }).observation).toEqual(observation);
+  });
+
+  it("without a progress channel the observation gets no phase callback and the output does not change", async () => {
+    const observe = vi.fn(async (options: ObservePublicAuditV2BeforeChoiceOptions) => {
+      expect(options.onPhase).toBeUndefined();
+      return observation;
+    });
+    const { deps, lines } = dependencies({ observe });
+
+    expect(await runPublicAuditV2BrowserExecutor(deps)).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success);
+    expect(lines).toHaveLength(1);
+  });
+});

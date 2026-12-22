@@ -88,8 +88,8 @@ function withPublicAuditV2BrowserObservation(
   cookielessEnabled: boolean,
   options: PublicAuditV2BrowserObservationOptions,
 ): RuntimeCoordinatorRunner {
-  const observe = (input: Parameters<typeof runPublicAuditV2BrowserObservation>[1], signal: AbortSignal) =>
-    runPublicAuditV2BrowserObservation(options, input, signal);
+  const observe = (input: Parameters<typeof runPublicAuditV2BrowserObservation>[1], signal: AbortSignal, onPhase?: Parameters<typeof runPublicAuditV2BrowserObservation>[3]) =>
+    runPublicAuditV2BrowserObservation(options, input, signal, onPhase);
   return {
     ...runner,
     observePublicAuditV2Browser: guardPublicAuditV2CookielessRequests(

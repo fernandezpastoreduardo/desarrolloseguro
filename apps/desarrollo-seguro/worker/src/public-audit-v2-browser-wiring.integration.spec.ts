@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { chromium } from "playwright";
+import { randomUUID } from "node:crypto";
+import { createPublicAuditV2TransportProcessor } from "./public-audit-v2-transport-processor.js";
 import {
   createPublicAuditCausalValidationV1,
   parsePublicAuditPublishedReportV2,
@@ -21,6 +23,7 @@ import {
   PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES,
   runPublicAuditV2BrowserExecutor,
 } from "./public-audit-v2-browser-executor-entrypoint.js";
+import { createPublicAuditV2RejectAfterObserve } from "./public-audit-v2-consent-reject-step.js";
 import { observePublicAuditV2BeforeChoice, type BrowserLauncher } from "./public-audit-v2-browser-observation.js";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import {
@@ -212,7 +215,7 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
    * coordinador y con la observación real. Registra la línea de entrada y la de salida de cada etapa.
    */
   function coordinatorExchange(proxyUrl: string, trace: Trace, timing: Timing = {}): PublicAuditV2BrowserCoordinatorExchange {
-    return async (line) => {
+    return async (line, _signal, onProgressLine) => {
       // Una entrada de rendimiento es una ejecución aparte: se registra aparte y usa el colector real con Chromium.
       if ((JSON.parse(line) as { performance?: true }).performance === true) {
         trace.performanceInputLine = line;
@@ -242,6 +245,9 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
         writeLine: (written) => {
           outputLine = written;
         },
+        // Como el coordinador real, las líneas de progreso llegan al destino sin el salto de línea final (E-2).
+        writeProgressLine: (progressLine) => onProgressLine?.(progressLine.trimEnd()),
+        createAfterObserve: () => createPublicAuditV2RejectAfterObserve(),
         proxyUrl,
         observe: (options) => observePublicAuditV2BeforeChoice({
           ...options, signal: new AbortController().signal, launcher: testLauncher, quietWindowMs: QUIET_WINDOW_MS, ...timing,
@@ -252,8 +258,12 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
     };
   }
 
-  function buildProcessor(exchange: PublicAuditV2BrowserCoordinatorExchange, flags: { performance?: boolean } = {}) {
-    const onProgress = vi.fn();
+  function buildProcessor(
+    exchange: PublicAuditV2BrowserCoordinatorExchange,
+    flags: { performance?: boolean; afterReject?: boolean } = {},
+    sink?: (event: { stage: string; code: string }) => void,
+  ) {
+    const onProgress = vi.fn(sink);
     const processor = createPublicAuditV2BrowserProcessorFromCoordinator({
       runner: { execute: vi.fn(async () => ({ checks: GOOD_NETWORK })) } as never,
       coordinator: { socketPath: "/run/ds/coordinator.sock", expectedSocketUid: 1101, expectedSocketGid: 1101 },
@@ -342,6 +352,53 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
         expect(published).not.toContain(secret);
       }
     });
+  });
+
+  it("publishes the browser phases while the run is still in progress, in order, on the real Chromium path", { timeout: 120_000 }, async () => {
+    const trace: Trace = { proxiedHosts: [] };
+    const fixturePort = await startFixture("complete");
+    const proxyPort = await startTunnelProxy(fixturePort, trace);
+    const base = coordinatorExchange(`http://127.0.0.1:${proxyPort}`, trace);
+    const order: string[] = [];
+    const { processor } = buildProcessor(
+      async (line, signal, onProgressLine) => {
+        const text = await base(line, signal, onProgressLine);
+        order.push("exchange:returned");
+        return text;
+      },
+      { afterReject: true },
+      (event) => order.push(`${event.stage}:${event.code}`),
+    );
+
+    const result = await processor.execute(CLAIM, new AbortController().signal);
+
+    expect(result).toMatchObject({ outcome: "incomplete", analysisId: CLAIM.analysisId });
+    // Las fases de captura y consentimiento se publican dentro de la llamada al navegador, no al terminar.
+    const returned = order.indexOf("exchange:returned");
+    expect(order.slice(0, returned)).toEqual([
+      "target_resolution:started", "target_resolution:completed", "navigation:started", "navigation:completed",
+      "deterministic_checks:started", "deterministic_checks:completed", "capture:started", "capture:completed", "consent:started",
+    ]);
+    expect(["consent:partial", "consent:completed"]).toContain(order[returned + 1]);
+    expect(order.slice(returned + 2)).toEqual(["luna_analysis:unavailable", "assembly:started", "assembly:completed"]);
+  });
+
+  it("with the browser off the network phases keep their order and the browser phases stay unavailable (E-2)", async () => {
+    const order: string[] = [];
+    const transport = createPublicAuditV2TransportProcessor({
+      runner: { execute: vi.fn(async () => ({ checks: GOOD_NETWORK })) } as never,
+      onProgress: (event) => order.push(`${event.stage}:${event.code}`),
+      now: () => new Date("2026-12-16T10:00:00.000Z"),
+      createId: randomUUID,
+    });
+
+    await transport.execute(CLAIM, new AbortController().signal);
+
+    expect(order).toEqual([
+      "target_resolution:started", "target_resolution:completed", "navigation:started", "navigation:completed",
+      "deterministic_checks:started", "deterministic_checks:completed",
+      "capture:unavailable", "consent:unavailable", "luna_analysis:unavailable", "assembly:started", "assembly:completed",
+    ]);
   });
 
   it("publishes the closed capture cause and keeps the closed navigation cause internal when the proxy cannot be reached", { timeout: 120_000 }, async () => {

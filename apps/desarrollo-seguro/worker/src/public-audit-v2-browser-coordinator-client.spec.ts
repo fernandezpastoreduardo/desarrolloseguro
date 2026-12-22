@@ -188,3 +188,49 @@ describe("createPublicAuditV2BrowserCoordinatorClient: paso 2a afterReject", () 
       .rejects.toThrow("observation_after_reject_missing");
   });
 });
+
+describe("createPublicAuditV2BrowserCoordinatorClient: progreso en curso (E-2)", () => {
+  const phaseLine = (requestId: string, stage: string, code: string) =>
+    `${JSON.stringify({ protocolVersion: 1, requestId, progress: { stage, code } })}\n`;
+
+  it("hands the validated phase events to onPhase before the observation resolves", async () => {
+    const events: string[] = [];
+    const exchange = vi.fn<PublicAuditV2BrowserCoordinatorExchange>(async (line, _signal, onProgressLine) => {
+      onProgressLine?.(phaseLine(requestOf(line).requestId, "capture", "completed").trimEnd());
+      onProgressLine?.(phaseLine(requestOf(line).requestId, "consent", "started").trimEnd());
+      events.push("final");
+      const withReject = observation({ afterReject: { status: "control_not_found" } });
+      return JSON.stringify({ protocolVersion: 1, requestId: requestOf(line).requestId, observation: withReject }) + "\n";
+    });
+    const client = createPublicAuditV2BrowserCoordinatorClient({ exchange, createRequestId: () => REQUEST_ID });
+
+    await client.observe("https://example.org/", new AbortController().signal, {
+      afterReject: true,
+      onPhase: (event) => events.push(`${event.stage}:${event.code}`),
+    });
+
+    expect(events).toEqual(["capture:completed", "consent:started", "final"]);
+  });
+
+  it("rejects a progress line that belongs to another request, before any phase is handed over", async () => {
+    const onPhase = vi.fn();
+    const exchange = vi.fn<PublicAuditV2BrowserCoordinatorExchange>(async (_line, _signal, onProgressLine) => {
+      onProgressLine?.(phaseLine("123e4567-e89b-42d3-a456-426614174099", "capture", "completed").trimEnd());
+      return "";
+    });
+    const client = createPublicAuditV2BrowserCoordinatorClient({ exchange, createRequestId: () => REQUEST_ID });
+
+    await expect(client.observe("https://example.org/", new AbortController().signal, { onPhase })).rejects.toThrow("public_audit_v2_browser_output_invalid");
+    expect(onPhase).not.toHaveBeenCalled();
+  });
+
+  it("without onPhase the exchange receives no progress receiver", async () => {
+    const exchange = vi.fn<PublicAuditV2BrowserCoordinatorExchange>(async (line) => JSON.stringify({
+      protocolVersion: 1, requestId: requestOf(line).requestId, observation: observation(),
+    }) + "\n");
+    const client = createPublicAuditV2BrowserCoordinatorClient({ exchange, createRequestId: () => REQUEST_ID });
+
+    await client.observe("https://example.org/", new AbortController().signal);
+    expect(exchange.mock.calls[0][2]).toBeUndefined();
+  });
+});

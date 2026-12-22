@@ -17,6 +17,7 @@ import { prepareRuntimeCoordinatorSocket } from "./runtime-coordinator-socket-po
 import { createRuntimeCoordinatorTraceWriter, type RuntimeCoordinatorTraceWriter } from "./runtime-coordinator-trace.js";
 import type { PublicAuditCaptureRendezvousRegistrationV1 } from "./public-audit-capture-rendezvous-registry-v1.js";
 import type { PublicAuditV2BrowserRunInput, PublicAuditV2BrowserRunResult } from "./public-audit-v2-browser-run-contract.js";
+import type { PublicAuditV2BrowserPhaseEvent } from "./public-audit-v2-browser-progress-line.js";
 import { dispatchPublicAuditV2BrowserRequest, isPublicAuditV2BrowserRequestText } from "./runtime-coordinator-public-audit-v2-browser.js";
 
 const MAX_ACTIVE_JOBS = 1;
@@ -32,7 +33,11 @@ export type RuntimeCoordinatorRunner = {
     Omit<ScanRunInput, "jobId" | "leaseToken" | "hostname" | "profileVersion">
   >;
   /** Observación V2 con navegador (W5). Ausente: las peticiones V2 reciben `request_invalid` como antes. */
-  observePublicAuditV2Browser?(input: PublicAuditV2BrowserRunInput, signal: AbortSignal): Promise<PublicAuditV2BrowserRunResult>;
+  observePublicAuditV2Browser?(
+    input: PublicAuditV2BrowserRunInput,
+    signal: AbortSignal,
+    onPhase?: (event: PublicAuditV2BrowserPhaseEvent) => void,
+  ): Promise<PublicAuditV2BrowserRunResult>;
 };
 
 export type RuntimeCoordinatorServerOptions = {
