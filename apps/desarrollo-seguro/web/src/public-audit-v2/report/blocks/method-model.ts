@@ -8,6 +8,8 @@ export type MethodModel = {
   redirects: Array<{ key: string; text: string }>;
   navigation: NavigationEventRow[] | null;
   versions: Array<{ name: string; value: string }>;
+  /** Solo si el informe publica la fila de Luna (`visualRecognitionMeasurements`); si no, `null` y no se pinta nada. */
+  visualRecognition: { criteriaVersion: string } | null;
 };
 
 /** Presentador puro del método: cronología, redirecciones, navegaciones y versiones de reglas y rúbrica. */
@@ -40,5 +42,12 @@ export function selectMethod(report: PublicAuditReport): MethodModel {
     })),
     navigation: selectNavigationEvents(report),
     versions,
+    visualRecognition: selectVisualRecognition(report),
   };
+}
+
+function selectVisualRecognition(report: PublicAuditReport): MethodModel["visualRecognition"] {
+  if (!("visualRecognitionMeasurements" in report)) return null;
+  const row = report.visualRecognitionMeasurements?.[0];
+  return row === undefined ? null : { criteriaVersion: row.criteriaVersion };
 }
