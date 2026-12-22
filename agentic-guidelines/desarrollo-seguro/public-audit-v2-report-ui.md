@@ -421,6 +421,24 @@ Solo `report/blocks/verdict-*`, `copy/score-v3-copy.ts`, la primitiva `ui/report
 4. Al pulsarlo, el título de la tarjeta recibe el foco, se llama a `scrollIntoView` con `block: "start"` y el `behavior` correcto según `prefers-reduced-motion`, y `location` no cambia; sin `a[href^="#"]`.
 5. e2e con capturas 390x844 y 1440x900, claro y oscuro, del veredicto provisional con tope 39 y del estado tras pulsar el control; sin desborde horizontal ni peticiones externas.
 
+### T6-1d. El control del tope también lleva a hechos técnicos acreditados
+
+Decidido por el usuario (2026-12-22, opción B). Amplía la decisión 4 de T6-1c.
+
+#### Decisiones
+
+1. **Destino.** El control «Consultar el hallazgo que determina este límite.» se pinta si `appliedCapFindingRef` apunta a un hallazgo acreditado del informe que sea legal (tarjeta `legal-finding-<id>`) o no legal (tarjeta `technical-finding-<id>`, dentro del plegable de hechos técnicos, cerrado por defecto). Un hallazgo pendiente (`candidate`, `pending-finding-*`) o inexistente no es destino: no se pinta el control. La decisión se toma en el presentador con el modelo (`capFindingTarget: { kind: "legal" | "technical", cardId }`), no con el DOM.
+2. **Acción.** `focusReportTarget` abre, de dentro hacia fuera, los `<details>` cerrados que contienen el destino (el plegable técnico es nativo y sin estado de React, así que su propiedad `open` es su API), y después hace scroll (smooth o auto con reduced-motion) y enfoca el título con `preventScroll`. Sin `href`, sin hash y sin cambios de historial.
+3. **Responsabilidades.** El presentador decide tipo e id; el módulo de foco solo sabe abrir plegables ancestros y enfocar; ni el control ni el plegable conocen al otro. El id técnico sale de `technicalFindingCardId`, compartido por la tarjeta y el presentador.
+
+#### Criterios de aceptación
+
+1. Presentador: destino legal, técnico, y nulo con hallazgo pendiente, ausente o sin tope.
+2. Con destino técnico (fixture validada por el parser real: tope 50 sobre `tls_certificate_expired`), el plegable empieza cerrado; al pulsar se abre y el foco va al título; `scrollIntoView` con `block: "start"` y `behavior` según reduced-motion; la URL y el historial no cambian; sin `a[href^="#"]`.
+3. `focusReportTarget` abre plegables anidados y no toca los que no contienen el destino.
+4. Con destino legal todo sigue igual (T6-1c).
+5. e2e con capturas 390x844 y 1440x900, claro y oscuro, tras pulsar el control con destino técnico (plegable abierto, foco visible), sin desborde horizontal ni peticiones externas.
+
 ## 13. P-1. Panel con trabajo en marcha y avance monótono
 
 Alcance: pantalla de espera V2 (`public-audit-v2/progress/`). No cambia el orden de las etapas ni los textos de las fases (P-3), estilos ni animaciones (P-2), ni el motor.
