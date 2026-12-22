@@ -4,6 +4,7 @@
  */
 import { countNonExemptCookies, type NonExemptCookieCount } from "./public-audit-non-exempt-cookies-classifier.js";
 import type { ConsentStageInput, ConsentStageLoadInput } from "./public-audit-v2-consent-stage-types.js";
+import { INTEGRATED_TRACKER_COOKIE_RECOGNIZER } from "./privacy-tracker-catalog.js";
 
 export const NO_NON_EXEMPT: NonExemptCookieCount = Object.freeze({
   total: 0,
@@ -60,7 +61,7 @@ const DESARROLLOSEGURO_TECHNICAL_COOKIES = [
  * hostname propio, no de una copia del escenario de grumphya.com.
  */
 export function desarrolloseguroInput(): ConsentStageInput {
-  const nonExempt = countNonExemptCookies(DESARROLLOSEGURO_TECHNICAL_COOKIES, DESARROLLOSEGURO_HOSTNAME);
+  const nonExempt = countNonExemptCookies(DESARROLLOSEGURO_TECHNICAL_COOKIES, DESARROLLOSEGURO_HOSTNAME, INTEGRATED_TRACKER_COOKIE_RECOGNIZER);
   return {
     captureLocation: "EU",
     cookiePolicy: "read",
@@ -73,7 +74,7 @@ export function desarrolloseguroInput(): ConsentStageInput {
  * (dictamen #12, 3.b): la etapa da indeterminate con `unrecognized_undeclared`.
  */
 export function desarrolloseguroWithUndeclaredCookieInput(): ConsentStageInput {
-  const nonExempt = countNonExemptCookies(DESARROLLOSEGURO_TECHNICAL_COOKIES, DESARROLLOSEGURO_HOSTNAME);
+  const nonExempt = countNonExemptCookies(DESARROLLOSEGURO_TECHNICAL_COOKIES, DESARROLLOSEGURO_HOSTNAME, INTEGRATED_TRACKER_COOKIE_RECOGNIZER);
   const unrecognizedKeys = [{ declaration: "undeclared" as const }];
   return {
     captureLocation: "EU",

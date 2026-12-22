@@ -94,9 +94,8 @@ describe("recorrido de la etapa de consentimiento (T7): procesador hasta el info
   });
 
   it("E2: cookie no exenta reconocida en ambas cargas da applicable y el flujo de rechazo sigue en el informe", async () => {
-    // La etapa clasifica con el catálogo integrado (no con el de la prueba): usa una cookie que ese catálogo reconoce.
-    const gaCookie = { ...analyticsCookie, name: "_ga", domain: ".google-analytics.com" };
-    const { instance } = consentProcessor(() => observed({ cookies: [gaCookie], consentStageCapture: EMPTY_CONSENT_CAPTURE }));
+    // La etapa clasifica con el catálogo del procesador (Q19), que en esta prueba reconoce `_sa` en stats.example.net.
+    const { instance } = consentProcessor(() => observed({ cookies: [analyticsCookie], consentStageCapture: EMPTY_CONSENT_CAPTURE }));
     const result = await instance.execute(CLAIM, signal()) as unknown as { report: Published };
     expect(result.report.consentStage).toEqual({ status: "applicable", motive: "cookie_policy_not_located" });
     expect(result.report.consentStage?.motive).toBe("cookie_policy_not_located");
@@ -205,8 +204,7 @@ describe("nota V3 con banderas encendidas (T7)", () => {
   });
 
   it("E2 con banderas encendidas: cookie no exenta deja la ausencia indeterminate y la nota provisional y parcial", async () => {
-    const gaCookie = { ...analyticsCookie, name: "_ga", domain: ".google-analytics.com" };
-    const { instance } = consentProcessorWithScore(() => observed({ cookies: [gaCookie], consentStageCapture: EMPTY_CONSENT_CAPTURE }));
+    const { instance } = consentProcessorWithScore(() => observed({ cookies: [analyticsCookie], consentStageCapture: EMPTY_CONSENT_CAPTURE }));
     const result = await instance.execute(CLAIM, signal()) as unknown as { report: ReportWithScore };
     expect(result.report.scoreV3).toMatchObject({ provisional: true, completeness: "partial" });
   });

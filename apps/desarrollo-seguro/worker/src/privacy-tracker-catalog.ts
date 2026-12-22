@@ -21,6 +21,9 @@ export type {
 } from "./privacy-tracker-catalog-types.js";
 export { PRIVACY_TRACKER_CURATED_V1 } from "./privacy-tracker-curated-v1.js";
 
+/** Reconocedor de cookies que consumen las etapas de medición: solo la clasificación de cookies del catálogo. */
+export type TrackerCookieRecognizer = Pick<PrivacyTrackerCatalog, "classifyTrackerCookie">;
+
 export interface PrivacyTrackerCatalog {
   /** Clasifica un hostname: primero la curación propia, después la semilla. Nunca lanza. */
   classifyTrackerHost(hostname: unknown): PrivacyTrackerHostClassification;
@@ -158,3 +161,9 @@ export const classifyTrackerCookie = (
   cookieDomain: unknown,
   siteHostname?: unknown,
 ): PrivacyTrackerCookieClassification => DEFAULT_CATALOG.classifyTrackerCookie(cookieName, cookieDomain, siteHostname);
+
+/**
+ * Reconocedor integrado (catálogo por defecto). Solo lo usan los llamadores que no reciben un catálogo inyectado
+ * (lectura de notice y accesorios de prueba). La etapa de consentimiento recibe el suyo del procesador.
+ */
+export const INTEGRATED_TRACKER_COOKIE_RECOGNIZER: TrackerCookieRecognizer = { classifyTrackerCookie };

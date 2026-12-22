@@ -10,6 +10,7 @@ import {
   nonExemptWith,
   withLoads,
 } from "./public-audit-v2-consent-stage-fixtures.js";
+import { INTEGRATED_TRACKER_COOKIE_RECOGNIZER } from "./privacy-tracker-catalog.js";
 
 const SITE = "www.desarrolloseguro.org";
 
@@ -45,14 +46,14 @@ describe("etapa de consentimiento «no aplica» (NA1): escenarios de referencia"
   });
 
   it("una cookie técnica propia que el clasificador no cuenta como no exenta no impide no aplicar", () => {
-    const technical = countNonExemptCookies([{ name: "PHPSESSID", domain: SITE }], SITE);
+    const technical = countNonExemptCookies([{ name: "PHPSESSID", domain: SITE }], SITE, INTEGRATED_TRACKER_COOKIE_RECOGNIZER);
     expect(technical.total).toBe(0);
     const result = decideConsentStage(withLoads(cleanLoad({ nonExempt: technical }), cleanLoad({ nonExempt: technical })));
     expect(result.status).toBe("not_applicable");
   });
 
   it("política no localizada con solo cookies no exentas (recuento vacío de D5) da no aplica", () => {
-    const technical = countNonExemptCookies([{ name: "PHPSESSID", domain: SITE }], SITE);
+    const technical = countNonExemptCookies([{ name: "PHPSESSID", domain: SITE }], SITE, INTEGRATED_TRACKER_COOKIE_RECOGNIZER);
     const result = decideConsentStage(
       withLoads(cleanLoad({ nonExempt: technical }), cleanLoad({ nonExempt: technical }), { cookiePolicy: "not_located" }),
     );

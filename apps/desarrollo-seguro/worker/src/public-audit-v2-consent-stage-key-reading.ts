@@ -7,7 +7,7 @@
  * - D10: cookies y claves que el catálogo no reconoce, cada una con su declaración en la política. Con una política no
  *   leída (`disabled`, `located_unread` o `not_located`), la declaración es `undeclared` (sección 9, Q6).
  */
-import { classifyTrackerCookie } from "./privacy-tracker-catalog.js";
+import type { TrackerCookieRecognizer } from "./privacy-tracker-catalog.js";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import type {
   ConsentStageCookiePolicyObservation,
@@ -22,16 +22,18 @@ export type ConsentStageKeyReading = {
   readonly unrecognizedKeys: ReadonlyArray<{ readonly declaration: UnrecognizedKeyDeclaration }>;
 };
 
+/** `recognizer` es el catálogo del procesador: la única fuente de clasificación de la etapa (Q19). */
 export function readConsentStageKeys(
   browser: PublicAuditV2BrowserObservation,
   cookiePolicy: ConsentStageCookiePolicyObservation,
+  recognizer: TrackerCookieRecognizer,
 ): ConsentStageKeyReading {
   const site = browser.requestedHostname;
   const unrecognizedKeys = allKeyRefs(browser)
-    .filter((key) => !classifyTrackerCookie(key.name, key.domain, site).recognized)
+    .filter((key) => !recognizer.classifyTrackerCookie(key.name, key.domain, site).recognized)
     .map((key) => Object.freeze({ declaration: declarationOf(key, cookiePolicy) }));
   return Object.freeze({
-    nonExempt: countNonExemptInstallations(browser),
+    nonExempt: countNonExemptInstallations(browser, recognizer),
     unrecognizedKeys: Object.freeze(unrecognizedKeys),
   });
 }

@@ -178,6 +178,7 @@ async function observeConsentStage(
     loads: consentLoads.loads,
     siteHostname: claim.hostname,
     readCookiePolicy: dependencies.readCookiePolicy,
+    recognizer: dependencies.catalog.classifier,
   });
   dependencies.onProgress({ stage: "consent_stage", code: decision.code });
   return { consentStage: decision.consentStage, nonExemptCookiesBeforeChoice: decision.nonExemptCookiesBeforeChoice };
