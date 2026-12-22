@@ -22,6 +22,7 @@ import { projectIdentifierTransmissionEvidenceV2 } from "./public-audit-identifi
 import { projectPublicAuditNavigationFactsToEventsV1 } from "./public-audit-navigation-facts-projector-v2.js";
 import { composePublicAuditRunV2, type PublicAuditRunComposerV2Result } from "./public-audit-run-composer-v2.js";
 import { composePublicAuditReportV2 } from "./public-audit-report-composer-v2.js";
+import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 
 export type PublicAuditBaselineAggregateInputV2 = {
   capture: PublicAuditBaselineCaptureInputV2;
@@ -37,6 +38,8 @@ export type PublicAuditBaselineAggregateInputV2 = {
    * incompleto, con la causa genérica. Presente: con transporte, navegador y etapa resuelta el agregado es COMPLETO.
    */
   consentStage?: PublicAuditPublishedConsentStageV2;
+  /** Nota V3 (T5b). Ausente o apagada, el informe no cambia. */
+  scoreV3?: PublicAuditScoreV3PublicationOption;
 };
 
 const UNREACHED = "capture_observation_incomplete";
@@ -157,6 +160,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     reportId: input.reportId,
     ...(capture.legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions: capture.legitimateInterestOptions }),
     ...(capture.performanceMeasurements === undefined ? {} : { performanceMeasurements: capture.performanceMeasurements }),
+    ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
     findings,
     modelAdvisories: [],
     factGroups,

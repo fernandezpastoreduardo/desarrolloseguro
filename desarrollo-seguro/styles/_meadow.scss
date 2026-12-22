@@ -164,4 +164,9 @@ body {
   .hog.is-walking .hog-svg * {
     animation: none;
   }
+
+  // El giro del erizo al cambiar de sentido tampoco se anima.
+  .hog-face {
+    transition: none;
+  }
 }

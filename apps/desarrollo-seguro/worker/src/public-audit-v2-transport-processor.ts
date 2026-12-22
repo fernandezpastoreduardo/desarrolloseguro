@@ -14,6 +14,7 @@ import type {
   PublicAuditProcessorClaimV2,
   PublicAuditProcessorResultV2,
 } from "./public-audit-worker-loop-v2.js";
+import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 
 export type { PublicAuditTransportRunnerV2 } from "./public-audit-v2-network-stage.js";
 
@@ -22,6 +23,8 @@ export type PublicAuditV2TransportProcessorDependencies = {
   onProgress: PublicAuditV2ProgressSink;
   now?: () => Date;
   createId?: () => string;
+  /** Nota V3 (T5b). Apagada, el informe no cambia. */
+  scoreV3?: PublicAuditScoreV3PublicationOption;
 };
 
 /**
@@ -49,6 +52,7 @@ export function createPublicAuditV2TransportProcessor(dependencies: PublicAuditV
       try {
         const result = assembleIncompleteProcessorResultV2({
           measurement, capture: measurement.capture, targetUrl: claim.targetUrl, createId,
+          scoreV3: dependencies.scoreV3,
         });
         progress.emit("assembly", "completed");
         return result;

@@ -1,6 +1,6 @@
 /**
  * Textos de la nota V3 («Evaluación global») del veredicto. Literales versionados del dictamen n.º 16 del abogado
- * (2026-12-22; agentic-guidelines/desarrollo-seguro/legal-dictamen-16-etapa-consentimiento-evaluacion-global.md), apartados D3, D4, D5 y D6. Se copian exactos: no se parafrasean ni se generan.
+ * (2026-12-22; agentic-guidelines/desarrollo-seguro/legal-dictamen-16-etapa-consentimiento-evaluacion-global.md), apartados D1, D3, D4, D5 y D6. Se copian exactos: no se parafrasean ni se generan.
  * Decidido por el abogado (dictamen 16), sustituye a las decisiones previas (norma 32).
  */
 export const SCORE_V3_COPY = {
@@ -19,7 +19,7 @@ export const SCORE_V3_COPY = {
   /** D3: literales de tope; se identifica por el valor máximo (39 o 50). */
   capSentence39: "La metodología de DesarrolloSeguro limita esta nota a un máximo de 39 sobre 100 por un hallazgo acreditado que se detalla en este informe.",
   capSentence50: "La metodología de DesarrolloSeguro limita esta nota a un máximo de 50 sobre 100 por un hallazgo acreditado que se detalla en este informe.",
-  /** D3: texto del enlace al hallazgo (solo cuando el DTO traiga `appliedCapFindingRef`). */
+  /** D3: texto del control que lleva al hallazgo del tope (solo con `appliedCapFindingRef` y tarjeta legal en el informe). */
   capFindingLink: "Consultar el hallazgo que determina este límite.",
   /** D4: etiqueta y texto de informes con nota de una versión anterior de la metodología. */
   previousMethodologyLabel: "Metodología anterior",
@@ -31,6 +31,11 @@ export const SCORE_V3_COPY = {
 } as const;
 
 /** Tope máximo de nota admitido por D3: la metodología solo emite 39 o 50. */
+/** D1: cobertura en cifras. N = comprobaciones resueltas, M = comprobaciones previstas; nunca un porcentaje. */
+export function scoreCoverageSentence(resolved: number, total: number): string {
+  return `${resolved} de ${total} comprobaciones resueltas.`;
+}
+
 export type ScoreCapValue = 39 | 50;
 
 export function isScoreCapValue(value: number): value is ScoreCapValue {

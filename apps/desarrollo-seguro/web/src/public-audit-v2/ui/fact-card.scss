@@ -36,6 +36,13 @@
     font-size: tk.$type-h3;
     line-height: 1.25;
     overflow-wrap: anywhere;
+
+    // Destino del enlace «Consultar el hallazgo…»: el foco programático debe verse.
+    &:focus {
+      outline: 2px solid var(--ds-accent);
+      outline-offset: 4px;
+      border-radius: 2px;
+    }
   }
 
   &__text {

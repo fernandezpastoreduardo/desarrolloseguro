@@ -50,7 +50,7 @@ export function StageNow({ view }: { view: ProgressView }) {
     );
   }
   if (view.state === "running") return <RunningBetweenSteps view={view} />;
-  // Terminado sin informe: panel sin texto propio, pendiente de aprobación P-1.
+  // Terminado sin informe: panel sin texto propio, copy de P-1 aprobado por el usuario, modal 2026-12-22.
   return (
     <div className="ds-stage-now">
       <p className="ds-stage-now__eyebrow">Terminado</p>

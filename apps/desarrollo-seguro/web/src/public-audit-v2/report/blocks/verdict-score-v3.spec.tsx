@@ -90,10 +90,10 @@ describe("Nota V3 en el veredicto (dictamen 16)", () => {
     expect(screen.getByText(SCORE_V3_COPY.previousMethodologyText)).toBeInTheDocument();
   });
 
-  it("no muestra cobertura ni completitud ni enlaces del veredicto, y sin «incumplimiento legal acreditado» junto a la nota", () => {
+  it("no muestra porcentaje de cobertura ni completitud ni anclas del veredicto, y sin «incumplimiento legal acreditado» junto a la nota", () => {
     const { container } = render(<PublicAuditReportView report={reportWithScoreV3({ score: 39, appliedCap: 39, provisional: true })} />);
     const text = container.querySelector(".ds-verdict__text")?.textContent ?? "";
-    expect(text).not.toMatch(/85\s*%|cobertura|completitud|comprobaciones resueltas/iu);
+    expect(text).not.toMatch(/85\s*%|completitud/iu);
     expect(text).not.toMatch(/incumplimiento legal acreditado/iu);
     expect(container.querySelector(".ds-verdict a")).toBeNull();
   });

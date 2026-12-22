@@ -12,10 +12,22 @@
  */
 import { SCORE_CAP_VALUES, type ScoreResult } from "./public-audit-rubric-v3-score.js";
 
+/**
+ * Motivos cerrados de «nota V3 no disponible». Los dos primeros los produce `assessPublicAuditScoreV3`. El tercero lo
+ * publica el worker cuando la entrada de la V3 no se puede construir (T5b): sin valor inventado.
+ */
+export const PUBLIC_AUDIT_SCORE_V3_UNAVAILABLE_REASONS_V2 = [
+  "essential_observation_incomplete",
+  "no_evaluable_dimensions",
+  "v3_input_unavailable",
+] as const;
+export type PublicAuditScoreV3UnavailableReasonV2 = (typeof PUBLIC_AUDIT_SCORE_V3_UNAVAILABLE_REASONS_V2)[number];
+
 export type PublicAuditPublishedScoreV3V2 = Pick<
   ScoreResult,
-  "score" | "unavailableReason" | "appliedCap" | "coverage" | "completeness" | "provisional"
+  "score" | "appliedCap" | "coverage" | "completeness" | "provisional"
 > & {
+  unavailableReason: PublicAuditScoreV3UnavailableReasonV2 | null;
   /** N: comprobaciones resueltas (concluidas o no aplicables debidamente resueltas). */
   resolvedChecks: number;
   /** M: comprobaciones del catálogo de la versión aplicada. Entero mayor o igual que 1. */
@@ -28,7 +40,7 @@ const SCORE_V3_KEYS = [
   "score", "unavailableReason", "appliedCap", "coverage", "completeness", "provisional",
   "resolvedChecks", "totalChecks", "appliedCapFindingRef",
 ] as const;
-const UNAVAILABLE_REASONS = ["essential_observation_incomplete", "no_evaluable_dimensions"] as const;
+const UNAVAILABLE_REASONS: readonly string[] = PUBLIC_AUDIT_SCORE_V3_UNAVAILABLE_REASONS_V2;
 const COMPLETENESS_VALUES = ["complete", "partial"] as const;
 const ALLOWED_CAPS: readonly number[] = [...new Set(Object.values(SCORE_CAP_VALUES))];
 const FINDING_REF = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u;
@@ -71,7 +83,7 @@ function isValidScoreV3(value: Record<string, unknown>): boolean {
   const { resolvedChecks, totalChecks, appliedCapFindingRef } = value;
   if (!isNullableScore(score)) return false;
   if (!(unavailableReason === null || (typeof unavailableReason === "string" &&
-      (UNAVAILABLE_REASONS as readonly string[]).includes(unavailableReason)))) return false;
+      UNAVAILABLE_REASONS.includes(unavailableReason)))) return false;
   if (!(appliedCap === null || (typeof appliedCap === "number" && ALLOWED_CAPS.includes(appliedCap)))) return false;
   if (typeof coverage !== "number" || !Number.isFinite(coverage) || coverage < 0 || coverage > 100) return false;
   if (typeof completeness !== "string" || !(COMPLETENESS_VALUES as readonly string[]).includes(completeness)) return false;

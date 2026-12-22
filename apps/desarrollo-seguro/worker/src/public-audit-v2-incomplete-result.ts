@@ -5,6 +5,7 @@ import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-
 import type { PublicAuditV2BrowserDiagnostic } from "./public-audit-v2-browser-diagnostic.js";
 import type { PublicAuditV2NetworkMeasurement } from "./public-audit-v2-network-stage.js";
 import type { PublicAuditProcessorSuccessV2 } from "./public-audit-worker-loop-v2.js";
+import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 
 export type PublicAuditIncompleteResultInputV2 = {
   measurement: PublicAuditV2NetworkMeasurement;
@@ -17,6 +18,8 @@ export type PublicAuditIncompleteResultInputV2 = {
   createId: () => string;
   /** Etapa de consentimiento publicable (T5c). Ausente con la bandera apagada. */
   consentStage?: PublicAuditPublishedConsentStageV2;
+  /** Nota V3 (T5b). Ausente o apagada, el resultado no cambia. */
+  scoreV3?: PublicAuditScoreV3PublicationOption;
 };
 
 /**
@@ -33,6 +36,7 @@ export function assembleIncompleteProcessorResultV2(input: PublicAuditIncomplete
     createId: input.createId,
     captureCauseCode: input.captureCauseCode,
     ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
+    ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
   });
   return {
     outcome: "incomplete",
