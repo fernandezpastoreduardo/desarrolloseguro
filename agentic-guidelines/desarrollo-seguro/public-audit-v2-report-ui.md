@@ -549,3 +549,23 @@ Reglas:
 4. Ningún texto de fase cambia: ninguno hace referencia a otra fase.
 
 Criterios de aceptación: el orden pintado es exactamente el de core; la secuencia que emite el motor (`started` y resultado de cada fase, en orden) avanza fase a fase sin saltos ni retrocesos ni intervención del suelo; `deterministic_checks` completado ya no marca como superadas «Anotar qué ocurre» ni «Probar el aviso de cookies»; fixtures, specs y e2e con el orden canónico; capturas a 390 y 1440, claro y oscuro, con «Anotar qué ocurre» en curso, sin desbordamiento horizontal ni peticiones externas.
+
+## 16. F1. Bloque de rendimiento («Cuánto tarda en cargar»)
+
+Alcance: bloque del informe V2 que pinta `performanceMeasurements` (`PublicAuditPerformanceMeasurementV1`, core). **Implementado y probado, pero sin registrar**: no está en `report-block-registry.tsx` y no se pinta en ningún informe hasta F1b, que lo registrará con los 8 textos de la Consulta 13 B aprobados. Posición prevista: orden 100 (§6.2). Código: `public-audit-v2/report/blocks/performance-*`, copy en `copy/performance-copy.ts`.
+
+Decisiones del usuario (2026-12-22):
+
+1. **Copy:** se reutiliza el del bloque 100 de la lámina UI-0 (título, «Qué significa», perfiles, FCP, LCP, CLS, TBT, «Peso transferido»). Eyebrow «Rendimiento».
+2. **Puntuación 0-100:** solo en el detalle técnico (`TechnicalDetails` cerrado); nunca como anillo ni cifra visible.
+3. **Unidades adaptativas** con formateador puro y coma decimal: ms si el valor redondeado es menor de 1000; s con un decimal desde 1 s; `transferBytes` en MB (1 MB = 1 000 000 bytes) con un decimal desde 1 MB y dos por debajo (evita «0,0 MB»); CLS sin unidad, dos decimales (tres si hace falta para no mostrar cero).
+4. **Sin umbrales** ni calificación de bueno o malo.
+5. **Estado del bloque:** «Medido» (los dos perfiles medidos), «Incompleto» (uno; con su explicación de §4.4), «No medido» (ninguno). Cada perfil es «Medido» o «No medido».
+6. **Comparativa** de barras móvil/escritorio solo con los dos perfiles medidos. Cada fila se escala a su propio máximo; la barra es decorativa (`aria-hidden`) y cada cifra va en texto con el nombre del perfil.
+7. Sin `performanceMeasurements` (o lista vacía) el presentador devuelve `null`: el bloque no se pinta. Una métrica `null` se muestra «—» sin cifra.
+
+Textos pendientes (Consulta 13 B, `PERFORMANCE_PENDING_COPY`, valor propuesto por la consulta): limitación móvil, sin limitación, causa de `not_measured_budget`, causa de `not_measured_failed`, nombre de TTFB, rótulo de la puntuación, título de la comparativa y título del plegable. Mientras exista ese objeto, una prueba fija que el bloque no está registrado.
+
+Detalle técnico: tabla de campos del contrato por perfil (`scoringVersion`, `observedAt`, `evidenceRef`, valores crudos en ms/bytes, `score`), cerrada por defecto, en lenguaje técnico.
+
+Criterios de aceptación: pruebas del formateador, del presentador (ambos, uno, ninguno, presupuesto, fallo, métricas `null`, ausente), del bloque, del copy contra la lámina UI-0 y de no registro; e2e aislado (`e2e/harness/performance-block.html`) en 390 y 1440, claro y oscuro, sin desbordamiento horizontal ni peticiones externas; los chunks de página no cambian (el bloque no entra en ningún bundle).

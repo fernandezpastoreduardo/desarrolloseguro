@@ -199,6 +199,8 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 
 ### [T6-2 · Etapa de consentimiento en «Qué pasó antes y después de elegir»](public-audit-v2-report-ui-tasks/T6-2.md)
 
+### [F1 · Bloque de rendimiento, sin registrar](public-audit-v2-report-ui-tasks/F1.md)
+
 ### [F1–F4 · Bloques futuros](public-audit-v2-report-ui-tasks/F1-F4.md)
 
 ## Preguntas abiertas
