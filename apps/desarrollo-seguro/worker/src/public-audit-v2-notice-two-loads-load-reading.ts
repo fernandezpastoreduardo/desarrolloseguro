@@ -30,7 +30,7 @@ export function readNoticeLoad(observation: PublicAuditV2BrowserObservation, sna
 }
 
 /** Cookies y claves de almacenamiento de la observación previa a elegir, clasificadas con el catálogo (E4). */
-function countNonExemptInstallations(observation: PublicAuditV2BrowserObservation): NonExemptCookieCount {
+export function countNonExemptInstallations(observation: PublicAuditV2BrowserObservation): NonExemptCookieCount {
   const site = observation.requestedHostname;
   const cookies = countNonExemptCookies(
     observation.cookies.map((cookie) => ({ name: cookie.name, domain: cookie.domain })),

@@ -1,0 +1,44 @@
+import { describe, expect, it } from "vitest";
+import type { ConsentStageCookiePolicyObservation, ConsentStageKeyRef } from "./public-audit-v2-consent-stage-observation-types.js";
+import { readConsentStageKeys } from "./public-audit-v2-consent-stage-key-reading.js";
+import { cookie, FIXTURE_SITE, observedBrowser } from "./public-audit-v2-consent-stage-observation-fixtures.js";
+
+describe("lectura de claves de la etapa de consentimiento (T2a)", () => {
+  it("las claves de almacenamiento cuentan en D5 igual que las cookies", () => {
+    const browser = observedBrowser({
+      webStorage: [{ storageKind: "local_storage", keyName: "_ga", hostname: FIXTURE_SITE }],
+    });
+    const reading = readConsentStageKeys(browser, { state: "disabled" });
+    expect(reading.nonExempt.total).toBe(1);
+  });
+
+  it("las claves de almacenamiento no reconocidas entran en D10 con su declaración", () => {
+    const browser = observedBrowser({
+      webStorage: [{ storageKind: "indexed_db", keyName: "zz_clave_probe", hostname: FIXTURE_SITE }],
+    });
+    const reading = readConsentStageKeys(browser, { state: "disabled" });
+    expect(reading.unrecognizedKeys).toEqual([{ declaration: "undeclared" }]);
+  });
+
+  it("la lectura de la política recibe nombre y dominio de cada clave no reconocida, sin devolverlos", () => {
+    const seen: ConsentStageKeyRef[] = [];
+    const policy: ConsentStageCookiePolicyObservation = {
+      state: "read",
+      declarationOf: (key) => {
+        seen.push(key);
+        return "declared_tracking";
+      },
+    };
+    const browser = observedBrowser({ cookies: [cookie("zz_cookie_probe", "tercero.test")] });
+    const reading = readConsentStageKeys(browser, policy);
+    expect(seen).toEqual([{ name: "zz_cookie_probe", domain: "tercero.test" }]);
+    expect(reading.unrecognizedKeys).toEqual([{ declaration: "declared_tracking" }]);
+    expect(JSON.stringify(reading)).not.toContain("zz_cookie_probe");
+  });
+
+  it("sin cookies ni claves, no hay recuento ni declaraciones", () => {
+    const reading = readConsentStageKeys(observedBrowser(), { state: "located_unread" });
+    expect(reading.nonExempt.total).toBe(0);
+    expect(reading.unrecognizedKeys).toEqual([]);
+  });
+});
