@@ -1,6 +1,6 @@
 # Reconocimiento visual de Luna para acreditar la ausencia de aviso (V2)
 
-Estado: especificación acordada en sus decisiones de 2026-12-21 (sección 13). LV0 cerrada. LV1 implementada (contrato en core, sin transporte, captura, combinador ni cableado). LV2 implementada (captura en worker, apagada por defecto, sin proveedor). Quedan preguntas abiertas (sección 12.2) que bloquean solo las tareas que indican. Fecha: 2026-12-21.
+Estado: especificación acordada en sus decisiones de 2026-12-21 (sección 13). LV0 cerrada. LV1 implementada (contrato en core, sin transporte, captura, combinador ni cableado). LV2 implementada (captura en worker, apagada por defecto, sin proveedor). LV3 implementada (transporte al proveedor en worker, sin cableado, con tope de cuerpo de 2,5 MiB; ver sección 11). Quedan preguntas abiertas (sección 12.2) que bloquean solo las tareas que indican. Fecha: 2026-12-21.
 
 Fuentes:
 
@@ -46,7 +46,7 @@ Si se aplica el rechazo, Luna no se llama. Su resultado queda como «no ejecutad
 
 **Dependencia.** Para que exista el estado `absent`, la spec de ausencia de aviso debe tener su detector negativo (E3 de [`public-audit-v2-no-notice-cookies.md`](public-audit-v2-no-notice-cookies.md), tarea T1 de esa spec) y la ventana de observación pasiva (tarea T2 de esa spec). Sin ellos Luna no tiene contra qué contrastarse.
 
-**Bandera.** La ejecución va detrás de la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_LUNA_VISION_ENABLED` (decidido por el desarrollador 2026-12-21, pregunta 5). Apagada por defecto en código; en `compose.production.yaml` su valor es `:-true`, de modo que en producción queda encendida. Quién puede cambiarla: pregunta 12.2.
+**Bandera.** La ejecución va detrás de la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_LUNA_VISION_ENABLED` (decidido por el desarrollador 2026-12-21, pregunta 5). Apagada por defecto en código; en `compose.production.yaml` su valor es `:-true`, de modo que en producción queda encendida. Quién puede cambiarla: solo el desarrollador, por variable de entorno al desplegar (decidido 2026-12-21, 12.2 E).
 
 **Tope diario.** Ver sección 5.2 (motivo `budget_exhausted`) y pregunta 4.
 
@@ -282,14 +282,30 @@ Reglas: solo se decide sobre una conservación `active`. `levantar` aplica `lift
 
 Fuente: [`legal-dictamen-15-anexo-enmascarado-userinfo-dni.md`](legal-dictamen-15-anexo-enmascarado-userinfo-dni.md) (cuestiones 7 y 8). Amplía el enmascarado de 8.1 y de la sección 15.6. Decidido por el abogado, sustituye a la decisión previa en los dos puntos siguientes: (i) cualquier lectura según la cual el correo dentro del componente userinfo de una URL podía quedar sin enmascarar; (ii) la consideración de DNI y NIE como fuera de alcance del enmascarado.
 
-**Userinfo de URL.**
+**Userinfo de URL (LV5d, módulo puro `public-audit-luna-evidence-userinfo-v1.ts`).**
 
-- Tratamiento mediante analizador estructurado de URL, no solo con expresiones regulares. Cubre correos codificados con percent-encoding, nombres de usuario, contraseñas y userinfo de naturaleza desconocida.
-- Preferencia: eliminar el componente completo para que la URL siga siendo un enlace válido. Etiqueta `[USERINFO ENMASCARADO]` cuando haya que dejar constancia documental del enmascarado.
-- Se conservan dominio y puerto; ruta, parámetros y fragmento siguen las reglas generales de minimización.
-- Ejemplo: `https://usuario@example.com/politica` → `https://example.com/politica`.
-- El enmascarado se aplica **antes** de persistir, de registrar en logs, de publicar o de enviar a Luna. Incluye URL en mensajes de error, evidencias de red y cadenas de redirección.
-- Si la transformación puede afectar al significado probatorio, se registra en los metadatos de transformación (8.1) que la URL fue minimizada.
+- Alcance: toda URL con esquema y `//` (`esquema://…`) presente en el texto. Cubre el userinfo con correo (`usuario@host`), correo codificado (`usuario%40correo.es@host`), nombre de usuario, contraseña (`usuario:clave@host`) y userinfo de naturaleza desconocida.
+- Analizador: el candidato se extrae desde `esquema://` hasta el primer espacio o comilla, sin signos finales de puntuación (`.`, `,`, `;`, `:`, `!`, `?`, `)`, `]`, `}`, comillas y `»`). Se analiza con el analizador WHATWG `URL`. Solo se actúa si `username` o `password` no están vacíos. Un candidato que no se puede analizar se deja intacto.
+- Sustitución (decidido por el agente principal, pregunta 1 de LV5d, 2026-12-22, opción A): se **elimina** el componente userinfo junto con su `@`, sin etiqueta. Se conservan el resto de la URL, esquema, dominio, puerto, ruta, parámetros y fragmento, sin reescribir. No se usa `[USERINFO ENMASCARADO]`. Ejemplos:
+  - `https://usuario:clave@example.com/` → `https://example.com/`
+  - `https://usuario%40correo.es@example.com/` → `https://example.com/`
+  - `https://usuario@example.com/politica` → `https://example.com/politica`
+- Regla general: todo userinfo no vacío se elimina, también `https://ana@ejemplo.es`, que pasa a `https://ejemplo.es`. Esto cambia el comportamiento anterior, que dejaba ese caso sin tocar (la exclusión `isUrlUserinfo` deja de aplicarse al userinfo).
+- Orden: la eliminación del userinfo va **antes** del enmascarado de correos, para que el correo del userinfo no quede como correo suelto.
+- Correos en la ruta o en parámetros, incluido un correo en la ruta de una URL sin barra final (`https://example.com/ana@ejemplo.es` → `https://example.com/[CORREO ENMASCARADO]`), siguen la regla general de correos.
+- Metadatos (8.1): los metadatos de transformación incluyen `urlUserinfoRemovals`, número de URL a las que se eliminó userinfo (0 si no hubo). Es un campo siempre presente, separado de `omissions`, que solo lista etiquetas.
+- Límites de LV5d: el módulo no se integra todavía en los mensajes de error, las evidencias de red ni las cadenas de redirección. Ese cableado queda pendiente (8.1).
+- El enmascarado se aplica **antes** de persistir, registrar, publicar o enviar a Luna.
+
+**Criterios de aceptación LV5d (userinfo).**
+
+1. Las URL de los tres ejemplos anteriores, con y sin barra final, dan la salida indicada; la salida no contiene el userinfo ni el correo.
+2. Un correo en la ruta de una URL sin barra final se enmascara como correo.
+3. Un candidato que el analizador no puede leer se deja intacto, sin excepción.
+4. Las entradas ya cubiertas por 8.1 (correos, teléfonos, datos numéricos, excepciones) mantienen su salida exacta.
+5. Los metadatos registran `urlUserinfoRemovals`.
+
+**DNI y NIE: pendiente de decisión del desarrollador.** Las cuestiones de formato (separadores, contexto identificativo, `[IDENTIFICADOR ENMASCARADO]` y NIF de empresa) no están cerradas. No se implementan en LV5d. La descripción siguiente es el criterio del anexo del abogado y no está implementada.
 
 **DNI y NIE.**
 
@@ -330,7 +346,7 @@ Se reutiliza el transporte Responses de V1 con estas condiciones:
 - V1 fija 30 s y 256 KiB; esta capacidad fija 20 s por llamada y 90 s por etapa, con llamadas secuenciales (preguntas 7 y 9).
 - Tope de respuesta: 1024 tokens de salida (pregunta 10; V1 usa 4096).
 - Tope de imagen: 512 KiB por JPEG (pregunta 10).
-- Tope de tamaño del cuerpo de la petición con tres imágenes: abierto (pregunta 12.2).
+- Tope del cuerpo JSON de la petición: 2,5 MiB, rechazo antes de red con código `luna_vision_input_body_size` (decidido 2026-12-21, 12.2 B). El total en bruto de tres JPEG es 1,5 MiB (3×512 KiB), que en base64 ocupa unos 2,0 MiB.
 
 **Privacidad.**
 
@@ -372,7 +388,7 @@ Cada tarea tiene su prueba, es revisable por separado y se ejecuta en el orden q
   - Fallos por instante (`dom_content_loaded_not_reached`, `load_not_reached`, `capture_failed`, `capture_rejected`) no detienen los demás; el resultado es `incomplete`. Nunca se sustituye una imagen.
   - Cableado: la observación acepta la opción `lunaVisionCapture` y el orquestador de dos cargas la pasa solo con `enabled: true`. Apagado por defecto. La lectura de la bandera de entorno no está cableada: es tarea de LV7.
   - Pendiente de revisión: el cambio de viewport durante la captura puede disparar eventos `resize` en la página; el tiempo de observación crece unos segundos por carga.
-- **LV3.** Cliente de transporte: Responses por carga, con reintento (salvo `refusal`), tiempos y secuencia de la sección 7, errores clasificados, clave inyectada, tope diario de análisis (ubicación propuesta, a confirmar). Depende de LV1. Pruebas con `fetch` simulado (aceptación 5, 7, 8, 14). Bloqueado para el tope de cuerpo y el conteo del tope diario hasta responder las preguntas 12.2 B y C.
+- **LV3. Implementada.** Cliente de transporte en worker (`public-audit-luna-vision-transport-v1.ts` y módulos hermanos): Responses por carga, con reintento solo de `invalid_response`, tiempos y secuencia de la sección 7, errores clasificados, clave inyectada y tope de cuerpo de 2,5 MiB validado antes de red (`public-audit-luna-vision-body-limit-v1.ts`). Pruebas con `fetch` simulado (aceptación 5, 7, 8). El tope diario de análisis (aceptación 14) no está en el transporte: lo cuenta el llamante al empezar la visión, y los reintentos no cuentan como análisis aparte (12.2 C, decidido 2026-12-21). Pendiente de cablear en LV4-LV7.
 - **LV4. Implementada (2026-12-21).** Combinador puro en worker: agregación de la sección 5.2 (`public-audit-v2-luna-visual-aggregate.ts`), hechos E1-E7 (`public-audit-v2-absence-evidence.ts`), tabla de la sección 6 (`public-audit-v2-absence-combiner.ts`) y topes con `Math.min` (`public-audit-v2-absence-score-caps.ts`). Pruebas puras para cada fila de la tabla y aceptación 1-4. Ambigüedades registradas en el PR: motivo interno `deterministic_not_evaluable` para `not_evaluable` + `absent` (la tabla no lo nombra) y motivo del indeterminado cuando varias capturas tienen motivos distintos (se toma el primero). La semántica de «present con aviso» (12.2 D) no está implementada: el combinador trata todo `present` como mecanismo visible, sin distinguir el gestor no visible antes de la instalación.
 - **LV5.** Evidencia y retención: almacenamiento interno de capturas, registro mínimo, retención y privacidad de la sección 8. **Retención nueva (decidido 2026-12-21; sustituye el plazo fijo de 30 días para todas las evidencias):** el plazo depende de la clase de la evidencia. `sin_hallazgo`: 30 días desde la captura. `candidato_publicado`: mientras el hallazgo esté publicado y 12 meses después de su retirada. `acreditado_publicado`: mientras esté publicado y 36 meses después de su retirada. `legal_hold` (conservación excepcional, sección 8.1): sin vencimiento fijo mientras esté activa. Sin retirada, una evidencia publicada no tiene vencimiento fijo. Los meses se suman en UTC y el día que no existe cae en el último del mes. Registro de búsqueda de la regla de ausencia de aviso: mismos plazos. Acceso solo interno; borrado a solicitud del titular salvo reclamación abierta (art. 17.3.e RGPD); enmascarado de correos y teléfonos al guardar. Módulos puros, sin cableado ni base de datos: `public-audit-luna-evidence-retention-v1.ts` (expiración por clase), `public-audit-luna-evidence-erasure-v1.ts` (decisión de borrado) y `public-audit-luna-evidence-masking-v1.ts` (enmascarado). LV5b implementada como módulos puros (sección 8.1). Pendiente el almacenamiento y el cableado. Depende de LV2 y de la custodia de evidencias. Pruebas de retención (aceptación 9).
 - **LV6.** Textos y presentación: línea de método, descargo del dictamen y ajuste de informe. Actualiza tests y fixtures que expresan el contrato anterior (norma 31). Depende de LV4 y de T5 de la spec de ausencia de aviso.
@@ -382,6 +398,8 @@ Cada tarea tiene su prueba, es revisable por separado y se ejecuta en el orden q
 Antes de tráfico real en producción, la llamada al proveedor se valida en un laboratorio aislado con coste medido. La cuantía del coste sigue abierta (pregunta 12.2 A) y la necesidad de esta validación previa a la activación, también (pregunta 12.2 F).
 
 ## 12. Preguntas
+
+Las preguntas 12.2 A-F quedan cerradas por decisión del desarrollador del 2026-12-21 (aprobadas tal cual; ver cada punto).
 
 ### 12.1 Cerradas (decidido por el desarrollador 2026-12-21, salvo indicación)
 
@@ -408,12 +426,12 @@ Antes de tráfico real en producción, la llamada al proveedor se valida en un l
 
 Cada una se formula al desarrollador una a una antes de la tarea que bloquea. No se resuelven por inferencia.
 
-- **A. Cuantía del coste (pregunta 4).** ¿Cuál es el coste máximo mensual y por análisis aceptado? Bloquea la validación de coste medido antes de tráfico real. Con reintento, cada análisis puede facturar hasta cuatro llamadas.
-- **B. Tope del cuerpo de la petición.** ¿Cuál es el tope en bytes del cuerpo con tres JPEG de hasta 512 KiB cada uno? Bloquea LV3. V1 fija 1 MiB.
-- **C. Conteo del tope diario.** ¿Cuándo cuenta un análisis contra los 200 diarios: al iniciarse, al completarse, o solo si llega a alguna llamada al proveedor? ¿Los reintentos cuentan como análisis? Bloquea LV3.
-- **D. «Present con aviso».** ¿Qué cambia en la salida o en el informe cuando un gestor existe pero no es visible antes de la instalación? Bloquea LV4 y LV6 para esa rama.
-- **E. Quién cambia la bandera y el tope diario (pregunta 5).** ¿Quién puede cambiar la bandera y el tope por entorno: solo el desarrollador? Bloquea LV7.
-- **F. Validación previa a producción.** Dado que la activación en producción está decidida, ¿se mantiene la exigencia de validar la llamada real en laboratorio con coste medido antes de activar (sección 11)? Bloquea la activación, no el código.
+- **A. Cuantía del coste (pregunta 4). Decidida 2026-12-21, aprobada tal cual:** sin tope en euros; se mide el coste real las primeras semanas. ¿Cuál es el coste máximo mensual y por análisis aceptado? Bloquea la validación de coste medido antes de tráfico real. Con reintento, cada análisis puede facturar hasta cuatro llamadas.
+- **B. Tope del cuerpo de la petición. Decidida 2026-12-21, aprobada tal cual:** 1,5 MiB de JPEG en bruto (3×512 KiB); tope del cuerpo JSON con base64 de 2,5 MiB, rechazo antes de red. ¿Cuál es el tope en bytes del cuerpo con tres JPEG de hasta 512 KiB cada uno? Bloquea LV3. V1 fija 1 MiB.
+- **C. Conteo del tope diario. Decidida 2026-12-21, aprobada tal cual:** el conteo no entra en LV3. Lo hace fuera del transporte la tarea que cablee el tope: cuenta un análisis al empezar la visión, y los reintentos no cuentan aparte. ¿Cuándo cuenta un análisis contra los 200 diarios: al iniciarse, al completarse, o solo si llega a alguna llamada al proveedor? ¿Los reintentos cuentan como análisis? Bloquea LV3.
+- **D. «Present con aviso». Decidida 2026-12-21, aprobada tal cual:** `present` más una nota informativa que no cambia la nota. ¿Qué cambia en la salida o en el informe cuando un gestor existe pero no es visible antes de la instalación? Bloquea LV4 y LV6 para esa rama.
+- **E. Quién cambia la bandera y el tope diario (pregunta 5). Decidida 2026-12-21, aprobada tal cual:** solo el desarrollador, por variable de entorno al desplegar. ¿Quién puede cambiar la bandera y el tope por entorno: solo el desarrollador? Bloquea LV7.
+- **F. Validación previa a producción. Decidida 2026-12-21, aprobada tal cual:** sin validación previa con coste en laboratorio; el coste se mide en producción. Dado que la activación en producción está decidida, ¿se mantiene la exigencia de validar la llamada real en laboratorio con coste medido antes de activar (sección 11)? Bloquea la activación, no el código.
 
 ## 13. Decisiones registradas
 
@@ -447,6 +465,10 @@ Decisiones del desarrollador del 2026-12-21 (cierran la sección 12):
 - **Severidad (P16, decidido por el abogado, dictamen #10, sustituye a la decisión previa):** el tope 39 es tope propio de `grave`.
 - **Spec de ausencia de aviso (P17, hecho):** actualizada con el dictamen #10.
 - **Transferencia (P18, decidido por el desarrollador 2026-12-21):** se activa en producción y se revisa después; el abogado puede revisar el envío de capturas sin bloquear la activación.
+
+## 13b. Decisiones de cierre de 12.2 (2026-12-21)
+
+- A-F cerradas tal cual (sección 12.2). Tope del cuerpo JSON de 2,5 MiB (B). Conteo diario fuera de LV3, al empezar la visión (C). `present` con aviso = `present` más nota informativa sin cambio de nota (D). Bandera y tope por variable de entorno, solo el desarrollador (E). Sin validación previa con coste en laboratorio (F).
 
 ## 14. Dictamen #13 — decidido por el abogado, sustituye a la decisión previa (dictamen #13, 2026-12-21)
 

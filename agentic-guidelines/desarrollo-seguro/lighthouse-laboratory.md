@@ -28,10 +28,10 @@ El bundle se construye en la imagen de desarrollo Alpine; el runner de navegador
 
 El laboratorio corre con `--network none` y sin API real. `scripts/lighthouse-api-fixtures.mjs` declara dos respuestas fijas que el servidor sirve con `Cache-Control: no-store` y `application/json`, solo con GET/HEAD:
 
-- `GET /api/desarrollo-seguro/v1/public-audit-v2/reports/123e4567-e89b-42d3-a456-426614174200` devuelve `scripts/fixtures/public-audit-v2-report.json`, generado desde `publicAuditReportV2Fixture("browser-state")`.
+- `GET /api/desarrollo-seguro/v1/public-audit-v2/reports/123e4567-e89b-42d3-a456-426614174200` devuelve `scripts/fixtures/public-audit-v2-report.json`, generado desde `lighthouseReportFixture()` (`public-audit-v2/lighthouse-report-fixture.ts`): el fixture `browser-state` más `performanceMeasurements` con los dos perfiles medidos (cada fila cita una evidencia del informe) y `accessibilityMeasurements` con incidencias en los dos perfiles. Así el laboratorio mide el coste real de los bloques de rendimiento (orden 100) y accesibilidad (orden 110), ya registrados.
 - `GET /api/desarrollo-seguro/v1/public-audit-v2/domains/example.org/jobs/123e4567-e89b-42d3-a456-426614174299` devuelve `scripts/fixtures/public-audit-v2-job-running.json` (estado `running`, progreso `capture`/`started`).
 
-Cualquier otra ruta `/api/` responde 404. Un test de la web (`public-audit-v2/lighthouse-fixtures.spec.ts`) comprueba que el informe coincide con el fixture TypeScript y lo valida `parsePublicAuditPublicReportV2`, y que el trabajo lo valida el cliente de admisión. Si cambia el fixture TypeScript o el esquema, se regenera el JSON en el mismo cambio.
+Cualquier otra ruta `/api/` responde 404. Un test de la web (`public-audit-v2/lighthouse-fixtures.spec.ts`) comprueba que el informe coincide con `lighthouseReportFixture()`, que trae los dos perfiles de rendimiento medidos y las incidencias de accesibilidad, y que lo valida `parsePublicAuditPublicReportV2`, y que el trabajo lo valida el cliente de admisión. Si cambia el fixture TypeScript o el esquema, se regenera el JSON en el mismo cambio.
 
 ### Estado tras el rediseño (UI-17, 2026-12-21, Docker local, `--network none`)
 
@@ -81,6 +81,19 @@ Resultados antes y después (Rendimiento / Accesibilidad / Buenas prácticas; LC
 | `portal` (`/app/`) | 97 (3 de 3); LCP 2,42 a 2,46 s | 97 a 98 (3 de 3); LCP 2,35 a 2,48 s | 100 (3 de 3); LCP de escritorio 0,35 s a 0,55 s sin efecto en la nota |
 
 Accesibilidad y Buenas prácticas 100 en todas. Las 20 ejecuciones móviles de `v2-progress` y `v2-report` después del cambio dan al menos 96 en las tres categorías: **`v2-report` pasa a bloqueante y la excepción de 2026-12-19 termina**. El margen del informe en móvil es de 1 a 2 puntos (96 con la máquina cargada, 97 en reposo); si volviera a fallar, la corrección es recortar más lo descargado antes del primer pintado, no bajar el umbral. Las ejecuciones puntuales con TBT alto aparecen cuando el equipo de medición está saturado, también antes del cambio.
+
+### Informe con los bloques de rendimiento y accesibilidad registrados (lote UI-3, 2026-12-22, Docker local, `--network none`)
+
+Medido con la fixture ampliada (rendimiento con dos perfiles medidos y accesibilidad con incidencias), diez ejecuciones por dispositivo y mediana, en la imagen `desarrolloseguro-lighthouse:local` con la CSP de producción. Línea base: `origin/main` (bloques sin registrar, misma fixture); integración: `main` más F1b (registro del bloque de rendimiento) y F2 (bloque de accesibilidad). Se verificó que ambos bloques se pintan en el laboratorio. SEO informativo (60, `noindex`).
+
+| `v2-report` | Rendimiento / Accesibilidad / Buenas prácticas (mediana y ejecuciones) | LCP simulado (mediana) | TBT (mediana) | CLS |
+|---|---|---|---|---|
+| Móvil, `origin/main` | 97 / 100 / 100 (10 de 10 con 97) | 2,50 s | 0 ms | 0 |
+| Móvil, integración | 97 / 100 / 100 (10 de 10 con 97) | 2,57 s | 17 ms | 0 |
+| Escritorio, `origin/main` | 100 / 100 / 100 (10 de 10) | 0,61 s | 0 ms | 0 |
+| Escritorio, integración | 100 / 100 / 100 (10 de 10) | 0,61 s | 0 ms | 0 |
+
+Los bloques añaden 0,86 kB (gzip) de CSS y 7,4 kB (gzip) de JS al paquete del informe (que solo se descarga con `?audit-report=`), con un efecto de +0,07 s en el LCP móvil que no cambia la nota. Todas las categorías quedan por encima de 96; no hizo falta optimizar.
 
 ### La CSP de producción y los paquetes diferidos (descubierto en UI-21)
 

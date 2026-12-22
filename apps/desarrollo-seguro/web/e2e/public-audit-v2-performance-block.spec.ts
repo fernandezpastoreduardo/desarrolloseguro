@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { E2E_HOST } from "./support/e2e-origin.js";
 
-// F1: bloque «Cuánto tarda en cargar» montado aislado (no está registrado en el informe). Solo se admiten peticiones al
+// F1: bloque «Cuánto tarda en cargar» montado aislado (el recorrido del informe completo está en public-audit-v2-performance-report.spec.ts). Solo se admiten peticiones al
 // host local. DS_E2E_SHOTS_DIR (opcional) guarda capturas del bloque fuera del repositorio.
 const HARNESS = "/app/e2e/harness/performance-block.html";
 const VIEWPORTS = [{ name: "movil", width: 390, height: 844 }, { name: "escritorio", width: 1440, height: 900 }] as const;

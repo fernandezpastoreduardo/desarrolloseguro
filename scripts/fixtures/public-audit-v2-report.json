@@ -411,5 +411,149 @@
       }
     ]
   },
-  "modelAdvisories": []
+  "modelAdvisories": [],
+  "performanceMeasurements": [
+    {
+      "evidenceRef": "123e4567-e89b-42d3-a456-426614174202",
+      "profile": "mobile",
+      "throttling": "mobile_slow_4g_cpu4x",
+      "observedAt": "2026-12-22T10:43:11.000Z",
+      "scoringVersion": "scan-performance-v1",
+      "status": "measured",
+      "metrics": {
+        "fcpMs": 2140,
+        "lcpMs": 3420,
+        "tbtMs": 310,
+        "cls": 0.08,
+        "ttfbMs": 640,
+        "transferBytes": 1834221
+      },
+      "score": 72
+    },
+    {
+      "evidenceRef": "123e4567-e89b-42d3-a456-426614174203",
+      "profile": "desktop",
+      "throttling": "none",
+      "observedAt": "2026-12-22T10:43:48.000Z",
+      "scoringVersion": "scan-performance-v1",
+      "status": "measured",
+      "metrics": {
+        "fcpMs": 870,
+        "lcpMs": 1630,
+        "tbtMs": 0,
+        "cls": 0.02,
+        "ttfbMs": 410,
+        "transferBytes": 1790442
+      },
+      "score": 94
+    }
+  ],
+  "accessibilityMeasurements": [
+    {
+      "measurementVersion": "public-audit-accessibility-measurement-v1",
+      "referenceVersion": "wcag-2.2-a-aa",
+      "profile": "mobile",
+      "status": "measured",
+      "observedAt": "2026-12-22T10:44:12.000Z",
+      "noIssuesPublished": false,
+      "checks": [
+        {
+          "code": "language_not_declared",
+          "state": "no_issue_published",
+          "variant": null,
+          "counts": null
+        },
+        {
+          "code": "page_title_missing",
+          "state": "no_issue_published",
+          "variant": null,
+          "counts": null
+        },
+        {
+          "code": "image_text_alternative_missing",
+          "state": "confirmed_issue",
+          "variant": "text_alternative",
+          "counts": {
+            "images": 7
+          }
+        },
+        {
+          "code": "form_field_name_missing",
+          "state": "confirmed_issue",
+          "variant": null,
+          "counts": {
+            "fields": 2
+          }
+        },
+        {
+          "code": "link_or_button_name_missing",
+          "state": "confirmed_issue",
+          "variant": null,
+          "counts": {
+            "links": 3,
+            "buttons": 1
+          }
+        },
+        {
+          "code": "viewport_zoom_restricted",
+          "state": "confirmed_issue",
+          "variant": null,
+          "counts": null
+        }
+      ]
+    },
+    {
+      "measurementVersion": "public-audit-accessibility-measurement-v1",
+      "referenceVersion": "wcag-2.2-a-aa",
+      "profile": "desktop",
+      "status": "measured",
+      "observedAt": "2026-12-22T10:44:31.000Z",
+      "noIssuesPublished": false,
+      "checks": [
+        {
+          "code": "language_not_declared",
+          "state": "no_issue_published",
+          "variant": null,
+          "counts": null
+        },
+        {
+          "code": "page_title_missing",
+          "state": "no_issue_published",
+          "variant": null,
+          "counts": null
+        },
+        {
+          "code": "image_text_alternative_missing",
+          "state": "confirmed_issue",
+          "variant": "text_alternative",
+          "counts": {
+            "images": 5
+          }
+        },
+        {
+          "code": "form_field_name_missing",
+          "state": "confirmed_issue",
+          "variant": null,
+          "counts": {
+            "fields": 1
+          }
+        },
+        {
+          "code": "link_or_button_name_missing",
+          "state": "confirmed_issue",
+          "variant": null,
+          "counts": {
+            "links": 3,
+            "buttons": 0
+          }
+        },
+        {
+          "code": "viewport_zoom_restricted",
+          "state": "no_issue_published",
+          "variant": null,
+          "counts": null
+        }
+      ]
+    }
+  ]
 }

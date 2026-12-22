@@ -29,8 +29,9 @@ describe("curated tracker data v1", () => {
   it("has official https sources, the review date and normalized hostnames", () => {
     for (const entry of PRIVACY_TRACKER_CURATED_V1) {
       expect(entry.sourceUrl.startsWith("https://")).toBe(true);
-      expect(["2026-12-16", "2026-12-21"]).toContain(entry.sourceVerifiedAt);
-      expect(entry.hostnames.length).toBeGreaterThan(0);
+      expect(["2026-12-16", "2026-12-21", "2026-12-22"]).toContain(entry.sourceVerifiedAt);
+      // Una entrada solo de primera parte (sin host de proveedor) debe declarar al menos un nombre de primera parte.
+      expect(entry.hostnames.length > 0 || entry.firstPartyNames.length > 0, entry.providerId).toBe(true);
       for (const hostname of entry.hostnames) {
         expect(hostname).toMatch(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/);
       }
@@ -297,7 +298,7 @@ describe("curated social-network providers (2026-12-21)", () => {
     expect(classifyTrackerHost("www.tiktok.com")).toMatchObject({ recognized: true, providerId: "tiktok-social", category: "social" });
     expect(classifyTrackerHost("analytics.tiktok.com")).toMatchObject({ providerId: "tiktok-pixel", category: "advertising" });
     expect(classifyTrackerCookie("ttwid", ".tiktok.com")).toMatchObject({ recognized: true, providerId: "tiktok-social", basis: "provider_domain" });
-    // `ttp` queda pendiente de verificación de fuente: no clasifica (dictamen n.º 13, 5.b).
+    // `ttp` queda pendiente de verificación de fuente: no clasifica (dictamen n.º 13, 5.b; dictamen n.º 15, 8.3).
     expect(classifyTrackerCookie("ttp", ".tiktok.com")).toMatchObject({ recognized: false });
     expect(PRIVACY_TRACKER_CURATED_V1.find((item) => item.providerId === "tiktok-social")?.pendingVerificationCookieNames).toEqual(["ttp"]);
     expect(classifyTrackerCookie("sid_tt", ".tiktok.com")).toMatchObject({ recognized: false });
@@ -360,9 +361,9 @@ describe("curated Pinterest cookies (2026-12-21)", () => {
 });
 
 describe("pending advertising cookies without verified official source (dictamen 14, 7.1)", () => {
-  const PENDING_NAMES = ["_epik", "_derived_epik", "_pin_aem"];
+  const PENDING_NAMES = ["_epik", "_derived_epik"];
 
-  it("lists _epik, _derived_epik and _pin_aem as pending, all advertising, without any value field", () => {
+  it("lists _epik and _derived_epik as pending, both advertising, without any value field", () => {
     expect(PRIVACY_TRACKER_PENDING_COOKIES.map((item) => item.cookieName)).toEqual(PENDING_NAMES);
     for (const item of PRIVACY_TRACKER_PENDING_COOKIES) {
       expect(item).toMatchObject({ referenceCategory: "advertising", status: "pending_official_source" });
@@ -393,6 +394,18 @@ describe("pending advertising cookies without verified official source (dictamen
     expect(classifyTrackerCookie("_epi", ".ct.pinterest.com")).toMatchObject({ recognized: false });
     expect(classifyTrackerCookie("epik", ".ct.pinterest.com", "example.com")).toMatchObject({ recognized: false });
     expect(classifyTrackerCookie("_pin_aem_x", ".ct.pinterest.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("_pin_aem_ls", "example.com", "example.com")).toMatchObject({ recognized: false });
+  });
+
+  it("recognizes _pin_aem (2026-12-22) only as first-party cookie of the audited site, never on Pinterest domains", () => {
+    expect(classifyTrackerCookie("_pin_aem", "example.com", "example.com")).toEqual({
+      recognized: true, providerId: "pinterest-enhanced-match", provider: "Pinterest Tag", category: "advertising", basis: "first_party_site",
+    });
+    expect(classifyTrackerCookie("_pin_aem", ".ct.pinterest.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("_pin_aem", ".pinterest.com", "example.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("_pin_aem", "other.example.org", "example.com")).toMatchObject({ recognized: false });
+    const entry = PRIVACY_TRACKER_CURATED_V1.find((item) => item.providerId === "pinterest-enhanced-match");
+    expect(entry).toMatchObject({ hostnames: [], referencePurpose: "advertising", referenceDuration: "1 año" });
   });
 
   it("keeps _pinterest_ct_ua recognized only on ct.pinterest.com, as the dictamen 14 restriction requires", () => {
@@ -401,9 +414,9 @@ describe("pending advertising cookies without verified official source (dictamen
     expect(classifyTrackerCookie("_pinterest_ct_ua", "www.pinterest.com")).toMatchObject({ recognized: false });
   });
 
-  it("keeps ttp unrecognized and does not extend _ttp to ttp (dictamen 14, 7.3)", () => {
-    expect(classifyTrackerCookie("ttp", ".tiktok.com")).toMatchObject({ recognized: false });
+  it("does not extend _ttp to ttp: ttp stays inert while _ttp keeps its own entry (dictamen 15, 8.2 and 8.3)", () => {
     expect(classifyTrackerCookie("ttp", ".analytics.tiktok.com")).toMatchObject({ recognized: false });
-    expect(classifyTrackerCookie("_ttp", ".analytics.tiktok.com")).toMatchObject({ recognized: true });
+    expect(classifyTrackerCookie("ttp", "example.com", "example.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("_ttp", ".analytics.tiktok.com")).toMatchObject({ recognized: true, providerId: "tiktok-pixel" });
   });
 });

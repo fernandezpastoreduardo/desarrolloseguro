@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   PUBLIC_AUDIT_BROWSER_MEASUREMENT_CONDITIONS_V1,
@@ -74,5 +75,41 @@ describe("public audit published copy v1", () => {
     expect(unknown.title).toBe("Hallazgo sin descripción disponible");
     expect(JSON.stringify(unknown)).not.toContain("raw");
     expect(JSON.stringify(unknown)).not.toContain("model prose");
+  });
+});
+
+describe("public audit published copy v1: no notice unexempt cookies", () => {
+  /** Lee la sección 4 del dictamen #10: párrafos de «Descripción jurídica» hasta «Descargo específico». */
+  function dictamenLegalDescription(): { title: string; paragraphs: string[] } {
+    const dictamen = readFileSync(
+      new URL("../../../../agentic-guidelines/desarrollo-seguro/legal-dictamen-no-notice-cookies.md", import.meta.url),
+      "utf8",
+    );
+    const section = dictamen.slice(dictamen.indexOf("## 4. Textos definitivos"), dictamen.indexOf("## 5. Reconocimiento visual"));
+    const lines = section.split("\n").map((line) => line.trim());
+    const at = (label: string): number => {
+      const index = lines.indexOf(label);
+      if (index === -1) throw new Error(`dictamen_label_missing:${label}`);
+      return index;
+    };
+    const between = (start: number, end: number): string[] => lines.slice(start + 1, end).filter((line) => line.length > 0);
+    return {
+      title: between(at("Título del hallazgo:"), at("Descripción jurídica:")).join(" "),
+      paragraphs: between(at("Descripción jurídica:"), at("Descargo específico:")),
+    };
+  }
+
+  it("publishes the title and the legal description literally from the dictamen", () => {
+    const copy = resolvePublicAuditFindingCopyV1("no_notice_unexempt_cookies_before_choice");
+    const dictamen = dictamenLegalDescription();
+    expect(copy.title).toBe(dictamen.title);
+    expect(copy.description.split("\n\n")).toEqual(dictamen.paragraphs);
+    expect(copy.description).not.toContain(PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1);
+  });
+
+  it("keeps the amount the dictamen approved and adds no other figure", () => {
+    const { description } = resolvePublicAuditFindingCopyV1("no_notice_unexempt_cookies_before_choice");
+    expect(description).toContain("hasta 30.000 euros");
+    expect(description).not.toMatch(/150\.000|20 M|4 %|Reglamento|RGPD/u);
   });
 });

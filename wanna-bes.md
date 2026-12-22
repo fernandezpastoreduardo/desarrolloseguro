@@ -416,12 +416,6 @@ Aplazado por decisión del desarrollador (2026-12-18). La tabla `identifier-purp
 
 Pendientes de fuente oficial: Meta (Facebook Pixel), TikTok, Microsoft Ads (UET), HubSpot (por nombre y endpoint con lista cerrada; mientras tanto, todo HubSpot es `undetermined`), Hotjar, Adobe Analytics, Yandex Metrica, Criteo, Taboola y el resto del catálogo sin documentación revisada.
 
-## Analítica de Google por http:// hacia dominios HSTS precargados
-
-Aplazado (baja prioridad). Las peticiones de analítica de Google por `http://` hacia dominios de la lista HSTS precargada de Chromium (`google-analytics.com`, `analytics.google.com`) se convierten en una redirección interna del navegador. La petición `https://` posterior puede no llegar al tracker, así que el laboratorio no la ve. Hay 4 tests de Chromium en `skip` en `apps/desarrollo-seguro/worker/src/public-audit-v2-browser-observation.chromium.integration.spec.ts` con este motivo.
-
-Medido el 2026-12-18 en casarurallola.com y cubbe.es: la medición no pierde las peticiones a Google Analytics en esos dos sitios (el problema solo se da si una página referencia Google por `http://`). Probablemente los sitios que aún usan `http://` tengan más hallazgos. Solución futura: un fixture HTTPS de laboratorio con túnel CONNECT, para verificar en Chromium real los casos de Google Analytics por http.
-
 ## Accesibilidad V2: comprobaciones aplazadas más allá de la primera versión
 
 Aplazado por decisión del desarrollador (2026-12-19). La primera versión de
@@ -469,11 +463,11 @@ Aplazados por decisión del desarrollador en la spec [`public-audit-v2-mvp-integ
 - **Distribución de penalizaciones y clase `privacy` / `verifiedOrganizations`.** No hay productor de estos datos. Se aplaza la distribución (`scaleBasis`) de [`public-audit-v2-scoring-dimensions.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-scoring-dimensions.md), pregunta 3.
 - **Publicación de hallazgos de política de cookies.** Requiere conservar el fragmento, su URL y una retención definida (MVP, Q2).
 - **Disparador del tope 50 informativo en el MVP.** El tope `informative_breach_accredited` queda implementado y probado en el módulo de nota, pero no hay fuente de hallazgo que lo active en el MVP. Falta definir y verificar su disparador (MVP, Q8).
-- **LV5d de Luna:** userinfo, DNI/NIE y correo en URL sin barra.
+- **LV5d de Luna: DNI/NIE.** Pendiente de decisión del desarrollador (formato de separadores, contexto identificativo, `[IDENTIFICADOR ENMASCARADO]` y NIF de empresa; sección 8.3 de `public-audit-v2-luna-vision.md`). El userinfo de URL ya está implementado.
 - **Sellos.** Concesión, publicación y gestión de sellos (MVP, Q7; dictámenes #13 y #14).
 - **Luna.** Captura por regiones y evaluación de interés legítimo o EIPD.
-- **Fuentes oficiales de `_epik`, `_derived_epik` y `_pin_aem`.** Catálogo de fuentes, sin fuente oficial verificada.
-- **Verificación `ttp`.** Verificación de la cadena de confianza pendiente.
+- **Fuentes oficiales de `_epik` y `_derived_epik`.** Pinterest documenta su finalidad, pero no declara su naturaleza de primera o tercera parte ni su duración (spec `public-audit-v2-tracker-catalog.md`, sección 9.2).
+- **Verificación `ttp`.** La política oficial de TikTok la identifica como cookie de primera parte con 1 año (sección 9.3). Falta la decisión del abogado para activarla (sección 9.4, pregunta 1).
 - **Borrado de evidencias sin comprobar vencimiento.** El borrado no comprueba aún la fecha de vencimiento de la evidencia.
 - **Reparto de agentes en `AGENTS.md`.** La decisión Q9 de la spec (planificador Opus y ejecutores Sonnet para la presentación) no coincide con la norma de reparto de `AGENTS.md` (subagentes Haiku). Hay que alinear el texto antes de usarla.
 
