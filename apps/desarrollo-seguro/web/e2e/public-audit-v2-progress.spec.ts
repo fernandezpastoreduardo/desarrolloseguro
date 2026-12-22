@@ -132,3 +132,46 @@ test("opens the incomplete report automatically without a reload", async ({ page
   await expect(page).toHaveURL("/app/v2/");
   expect([...hosts]).toEqual([E2E_HOST]);
 });
+
+test.describe("follows the active stage on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  const inViewport = (page: Page, stage: string) => page.evaluate((name) => {
+    const rect = document.querySelector(`li[data-stage='${name}']`)?.getBoundingClientRect();
+    return rect !== undefined && rect.top >= -1 && rect.bottom <= window.innerHeight + 1;
+  }, stage);
+
+  test("keeps the active stage in view with a spinner and without moving the focus", async ({ page }) => {
+    await serveJob(page, [
+      running("capture", "started"),
+      running("consent", "started"),
+      running("deterministic_checks", "started"),
+      running("luna_analysis", "started"),
+      running("assembly", "started"),
+    ]);
+    await page.clock.install();
+    await page.goto(PROGRESS_URL);
+    const track = page.getByRole("list", { name: "Pasos del análisis" });
+    await expect(track.locator("li[data-stage='capture']")).toHaveAttribute("aria-current", "step");
+    const focusBefore = await page.evaluate(() => document.activeElement?.tagName);
+
+    for (const stage of ["consent", "deterministic_checks", "luna_analysis", "assembly"]) {
+      await page.clock.runFor(5_000);
+      await expect(track.locator(`li[data-stage='${stage}']`)).toHaveAttribute("aria-current", "step");
+      await expect.poll(() => inViewport(page, stage)).toBe(true);
+      await expect(track.locator(".ds-stage-track__spinner")).toHaveCount(1);
+      await expect(track.locator(`li[data-stage='${stage}'] .ds-stage-track__spinner`)).toHaveAttribute("aria-hidden", "true");
+      expect(await page.evaluate(() => document.activeElement?.tagName)).toBe(focusBefore);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
+  });
+
+  test("shows a static spinner with reduced motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await serveJob(page, [running("capture", "started")]);
+    await page.goto(PROGRESS_URL);
+    const spinner = page.locator(".ds-stage-track__spinner");
+    await expect(spinner).toBeVisible();
+    expect(await spinner.evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
+  });
+});

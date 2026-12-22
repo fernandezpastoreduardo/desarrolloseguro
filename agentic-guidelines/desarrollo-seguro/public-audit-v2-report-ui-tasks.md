@@ -460,6 +460,18 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Aceptación:** criterios globales de la spec §9.
 - **Estado:** implementada (feat/v2-report-ui-17). e2e integrado `public-audit-v2-journey.spec.ts` (solicitar, progreso, apertura automática con foco y aviso, historial, informe; claro y oscuro; con y sin reduced-motion). Lighthouse: `v2-history` nuevo y bloqueante (100); CLS del informe corregido (79 a 96 en móvil) reservando el alto de pantalla durante la carga; `v2-progress` bloqueante en 96; `v2-report` sigue informativo (96, una ejecución de 95) porque el LCP lo fija la cadena HTML, JS y API (ver `lighthouse-laboratory.md`). Limpieza: SCSS huérfano de la página y del informe, seis secciones que solo delegaban (registradas ahora con los componentes de `blocks/`), el re-export del presentador del navegador y dos funciones de copy sin uso. Documentación: `doc/public-audit-v2-report-view.md` (nuevo) y actualizadas la de entrada de solo lectura, admisión y estado del navegador.
 
+### UI-18 · Seguir la etapa activa durante el análisis
+
+- **Objetivo:** que la etapa activa no se salga de la vista mientras el análisis avanza y que parezca viva (no atascada).
+- **Archivos:** `progress/use-follow-active-stage.ts` (hook nuevo), `progress/stage-track.tsx` y `.scss`, sus specs, `e2e/public-audit-v2-progress.spec.ts` y `doc/public-audit-v2-report-view.md`.
+- **Reglas:**
+  - «Focus» se interpreta como mantener la etapa activa **visible**, no como mover el foco del teclado. Un cambio de foco automático y repetido en cada etapa interrumpiría al lector de pantalla y a quien navega con teclado (WCAG 3.2.1 y 3.2.2, cambios de contexto inesperados); el anuncio ya lo hace la región `aria-live`. El hook nunca toca `document.activeElement`.
+  - Al cambiar la etapa activa se llama a `scrollIntoView({ block: "nearest", behavior })`: `"smooth"` salvo con `prefers-reduced-motion: reduce`, que usa `"auto"`. Con `nearest` no se mueve si ya está visible por completo.
+  - No se desplaza si hubo scroll manual (rueda, táctil o teclas de desplazamiento) en los últimos 3 s, ni en la primera pintura.
+  - La etapa activa lleva `aria-current="step"` (ya lo tenía) y un spinner: anillo SCSS con `var(--ds-screen-accent)`, `aria-hidden="true"`, sin texto nuevo. Con reduced-motion no gira: queda un anillo parcial fijo.
+- **Aceptación:** pruebas del hook (desplaza al cambiar, no tras scroll manual, `auto` con reduced-motion, no mueve el foco) y del spinner (solo en la activa, `aria-hidden`); e2e a 390x844 que avanza varias etapas y comprueba que la activa queda en el viewport y que el foco no se mueve; en reduced-motion el spinner no tiene animación; capturas a 390 y 1440 en claro y oscuro.
+- **Estado:** implementada (feat/v2-report-ui-18). Hook `useFollowActiveStage` aplicado en `StageTrack`, spinner con anillo de acento sobre el icono de la etapa activa y `scroll-margin-block` para no quedar bajo la cabecera fija. Pruebas unitarias y e2e en móvil; la guía de progreso de `doc/public-audit-v2-report-view.md` lo describe.
+
 ### UI-21 · Reducir lo que se descarga antes del primer pintado en las vistas V2
 
 - **Objetivo:** dar margen real al Rendimiento móvil de `v2-progress` y `v2-report` (LCP simulado de 2,7 s fijado por la descarga del paquete JS de 178 kB y por el SVG del isotipo que el JS pedía al arrancar, no por la API: diagnóstico de UI-19, #314), y pasar `v2-report` a bloqueante.
