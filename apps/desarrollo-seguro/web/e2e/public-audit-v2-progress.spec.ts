@@ -71,6 +71,33 @@ test("follows a job through its steps, resumes after a reload and ends failed wi
   expect([...hosts]).toEqual([E2E_HOST]);
 });
 
+test("never shows the queue while running and never goes back across the real engine sequence", async ({ page }) => {
+  await serveJob(page, [
+    running("navigation", "started"),
+    running("deterministic_checks", "completed"),
+    running("capture", "completed"),
+    running("assembly", "completed"),
+  ]);
+  await page.clock.install();
+  await page.goto(PROGRESS_URL);
+  const track = page.getByRole("list", { name: "Pasos del análisis" });
+  await expect(page.getByRole("heading", { level: 2, name: "Visitar la web" })).toBeVisible();
+
+  await page.clock.runFor(5_000);
+  await expect(page.getByRole("heading", { level: 2, name: "Hacer mediciones" })).toBeVisible();
+  await expect(page.getByText("En marcha")).toBeVisible();
+  await expect(page.getByText("Esperando turno")).toHaveCount(0);
+
+  await page.clock.runFor(5_000);
+  await expect(page.getByRole("heading", { level: 2, name: "Hacer mediciones" })).toBeVisible();
+  await expect(track.locator("li[data-stage='capture']")).toContainText("Superado");
+  await expect(track.getByText("Pendiente")).toHaveCount(2);
+
+  await page.clock.runFor(5_000);
+  await expect(page.getByRole("heading", { level: 2, name: "Montar el informe" })).toBeVisible();
+  await expect(track.getByText("Pendiente")).toHaveCount(0);
+});
+
 test("is reachable with the keyboard and respects reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await serveJob(page, [snapshot({ state: "failed", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "capture_failed" })]);
