@@ -84,6 +84,10 @@
       "types": "./dist/public-audit-accessibility-limits-v1.d.ts",
       "import": "./dist/public-audit-accessibility-limits-v1.js"
     },
+    "./public-audit-rubric-v3-score": {
+      "types": "./dist/public-audit-rubric-v3-score.d.ts",
+      "import": "./dist/public-audit-rubric-v3-score.js"
+    },
     "./public-audit-accessibility-load-v1": {
       "types": "./dist/public-audit-accessibility-load-v1.d.ts",
       "import": "./dist/public-audit-accessibility-load-v1.js"
