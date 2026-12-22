@@ -12,6 +12,8 @@ import {
   type PublicAuditLunaVisionCallDependenciesV1,
   requestPublicAuditLunaVisionLoadV1,
 } from "./public-audit-luna-vision-call-v1.js";
+import { buildPublicAuditLunaVisionRequestBodyV1 } from "./public-audit-luna-vision-request-v1.js";
+import { assertPublicAuditLunaVisionBodyWithinLimitV1 } from "./public-audit-luna-vision-body-limit-v1.js";
 
 /** Tiempo por llamada (spec sección 7). */
 export const PUBLIC_AUDIT_LUNA_VISION_CALL_TIMEOUT_MS_V1 = 20_000;
@@ -97,12 +99,18 @@ async function runLoad(
   }
 }
 
-/** Valida el conjunto completo antes de cualquier llamada: exactamente dos cargas, `load1` y después `load2`. */
+/**
+ * Valida el conjunto completo antes de cualquier llamada: exactamente dos cargas, `load1` y después `load2`, y el
+ * cuerpo de cada una dentro del tope de 2,5 MiB (spec 12.2 B).
+ */
 function parseLoadSet(inputs: readonly unknown[]): PublicAuditLunaVisionInputV1[] {
   if (!Array.isArray(inputs) || inputs.length !== 2) throw new PublicAuditLunaVisionContractError("luna_vision_transport_load_set");
   const parsed = inputs.map((input) => parsePublicAuditLunaVisionInputV1(input));
   const loads = parsed.map(loadOfInput);
   if (loads[0] !== "load1" || loads[1] !== "load2") throw new PublicAuditLunaVisionContractError("luna_vision_transport_load_set");
+  for (const input of parsed) {
+    assertPublicAuditLunaVisionBodyWithinLimitV1(buildPublicAuditLunaVisionRequestBodyV1(input));
+  }
   return parsed;
 }
 
