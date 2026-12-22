@@ -15,7 +15,7 @@ Desarrollo Seguro es una aplicación académica para observar controles técnico
 
 ## Requisitos
 
-Node.js `26.13.1`, pnpm `12.5.1` y Docker Compose para la base local o el stack aislado.
+Node.js `26.13.1`, pnpm `12.10.0` y Docker Compose para la base local o el stack aislado.
 
 ```sh
 pnpm install --frozen-lockfile
