@@ -43,3 +43,52 @@ de sellos ya existente.
    la verificación pública.
 5. La documentación humana describe la ubicación del sello y las condiciones
    bajo las que aparece.
+
+## Dictamen #15: comportamiento fail closed y denominaciones
+
+Fuente: [`legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md`](legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md), apartado B.6.
+
+### Widget incrustado
+
+- Validación en servidor con fail closed. Se muestra el sello solo si el token es válido, el sello está activo y el token está vinculado al dominio autorizado.
+- No se muestra el sello en ninguno de estos casos: token inexistente, inválido, manipulado, expirado, asociado a otro dominio, sello suspendido o retirado, servicio de verificación inaccesible o respuesta indeterminada.
+- No se reutiliza indefinidamente una respuesta favorable en caché.
+- No se incluyen imágenes alternativas que reproduzcan el sello activo cuando falla la verificación. Las condiciones de utilización prohíben reproducir manualmente una imagen estática del sello (art. 21 Ley 3/1991).
+- Un error técnico no se interpreta como incumplimiento del titular.
+- No se muestra un aviso negativo en su lugar: basta con no mostrar el sello.
+
+### Denominaciones (decidido por el abogado, sustituye a cualquier denominación que equiparara el fallo de validación del token con «sello caducado»)
+
+| Situación | Denominación |
+|---|---|
+| Token expirado | «Token de verificación expirado» |
+| Error temporal de comunicación | «Verificación no disponible» |
+| Sello suspendido | «Verificación pendiente» |
+| Retirado por incumplimiento | «Sello retirado» |
+| Retirado por falta de verificación | «Sello retirado por imposibilidad de verificación» |
+| Estado real desconocido | «Estado no verificable» |
+
+«Sello caducado» no se usa automáticamente cuando solo ha fallado la validación del token.
+
+### Ficha pública de verificación
+
+Texto de la ficha cuando no es posible confirmar el distintivo (título: «Estado del sello no verificable»):
+
+> En este momento no ha sido posible confirmar la validez del distintivo de DesarrolloSeguro asociado a este sitio web.
+>
+> Esta circunstancia no acredita por sí misma la existencia de incumplimientos ni permite determinar si el distintivo ha sido suspendido o retirado.
+
+### Panel privado del titular
+
+> El distintivo no se está mostrando en el sitio web porque no ha sido posible validar su token o confirmar su estado activo. Consulte el estado de la certificación y la configuración del mecanismo de integración.
+
+### Registros, directorio y condiciones
+
+- Directorio de sellos activos: excluir los suspendidos y los retirados.
+- Registros internos: conservar motivo y fecha de cada cambio de estado.
+- Los textos de suspensión y retirada del dictamen n.º 14 se usan en la ficha y en los mecanismos informativos de DesarrolloSeguro; no es obligatorio trasladarlos al sitio auditado.
+- Las condiciones de utilización prohíben reproducir manualmente el sello.
+
+### Tareas derivadas
+
+- `SEAL-1`: ficha pública (estado no verificable) y panel privado (texto de arriba), widget fail closed con las denominaciones de la tabla, exclusión del directorio. Pruebas: cada estado de la tabla, token de otro dominio, respuesta indeterminada y ausencia de imagen alternativa.

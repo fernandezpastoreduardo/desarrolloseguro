@@ -14,7 +14,7 @@ Respuestas a las preguntas abiertas P1–P10 de la primera versión de este plan
 | D-UI-4 | P4 · Índice dentro del informe | **B (sin anclas).** No hay anclas ni índice dentro del informe (la norma 28 se mantiene). Los bloques van en secuencia y se acortan con plegables. |
 | D-UI-5 | P5 · Dirección visual | **A.** Lenguaje de `references/vista-informe-v1.html` (anillos, fichas, tarjetas), sin ventanas modales para lo legal, y una «zona pantalla» oscura (`--ds-screen-*`) para el progreso. El orquestador presenta la lámina UI-0 al desarrollador para su aprobación. |
 | D-UI-6 | P6 · Registro del copy | Los títulos y los textos breves generales van en lenguaje llano. Lo que queda en un plegable, con más información, va en lenguaje técnico. Todo dentro de los límites de lo aprobado por el abogado y de lo que se infiere de ello. |
-| D-UI-7 | P7 · Nombre de la nota | **A.** «Evaluación ética: N de 100», con las dimensiones debajo cuando existan. |
+| D-UI-7 | P7 · Nombre de la nota | **A, denominación sustituida por el dictamen #15** (decidido por el abogado, sustituye a la decisión previa «Evaluación ética»): «Evaluación global: N de 100», con las dimensiones debajo cuando existan. |
 | D-UI-8 | P8 · Detalle técnico | **A.** Se conserva todo el detalle técnico en plegables **cerrados por defecto**. |
 | D-UI-9 | P9 · Interés legítimo | **A.** `legitimateInterestOptions` se muestra ya, en su bloque propio (UI-15), sin esperar a la bandera. El orquestador gestiona la activación de `DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED` en producción. |
 | D-UI-10 | P10 · Vista de entrada | **B.** Dos vistas separadas: «Solicitar análisis» y «Consultar historial». |
@@ -215,7 +215,7 @@ Implementado (UI-2): `public-audit-v2/legal-texts/approved-legal-texts.ts` reexp
 - Prohibido en todo texto de interfaz nuevo: «ilegal» o «ilegalmente», «vende datos», atribuir a un proveedor un tratamiento no observado, «el proveedor recibió datos» si la petición no se completó, «grave/gravedad» como calificación legal (la severidad es criterio interno), «sanción impuesta».
 - Cuantías: la única cifra económica visible es la que ya contiene `PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1`, una vez. La interfaz no calcula, suma, multiplica ni muestra importes por hallazgo, ni cuantías en los bloques de interés legítimo, prácticas abusivas, diseño del consentimiento o accesibilidad.
 - Accesibilidad (dictamen #9): en ese bloque, prohibidos «accesible» referido al sitio, «cumple», «certificada» y «100 %»; ni sanciones, ni organismos, ni régimen jurídico.
-- Nota: «Evaluación ética: N de 100» (D-UI-7), nunca «certificación» ni «sello».
+- Nota: «Evaluación global: N de 100» (D-UI-7, según el dictamen #15), nunca «certificación» ni «sello».
 - Registro (D-UI-6): llano en títulos y textos breves; técnico dentro de los plegables. Ninguno de los dos registros puede ir más allá de lo aprobado por el abogado o de lo que se infiere de ello: una explicación llana no añade calificaciones, atribuciones ni consecuencias.
 - Progreso: sin porcentajes ni tiempos estimados (no hay base observable); se muestran pasos.
 
@@ -262,8 +262,8 @@ Sin anclas ni índice dentro del informe (D-UI-4). Los bloques van en secuencia;
 Bajo el anillo de la nota global, dentro del veredicto (bloque 10), el informe muestra ya las notas por dimensión con un estado estático «Próximamente». Sirve para avanzar la maquetación sin datos reales.
 
 - **Dimensiones (P1, opción B), seis y en este orden (P2, opción A):** Privacidad, Cumplimiento legal, Rendimiento, Accesibilidad, Seguridad, Transparencia. Los nombres de las tres primeras y de accesibilidad son los de [`public-audit-v2-scoring-dimensions.md`](public-audit-v2-scoring-dimensions.md). Seguridad y Transparencia no tienen aún especificación; se incluyen por decisión del desarrollador porque el sitio es un piloto `noindex` sin usuarios reales. Donde la spec de puntuación dice «legal» a secas, la interfaz usa «Cumplimiento legal» (coincide con su tabla de dimensiones).
-- **Aspecto (P3, opción A), estado propio y neutro:** cada dimensión lleva su nombre, un anillo vacío con borde discontinuo y sin número, y la etiqueta «Próximamente» en gris neutro (sin rojo ni ámbar). El lector de pantalla anuncia «<Dimensión>: próximamente». No se reutilizan «Sin nota», «No disponible» ni los estados de `REPORT_STATE_COPY`: quedan reservados para cuando la dimensión exista y no se pueda calcular en un análisis.
-- **Relación (P4, opción A):** título literal «Notas por partes» y una sola frase común, literal: «Aún no calculamos estas partes por separado. La nota de este informe no depende de ellas.» No se suma a la ficha «Comprobaciones sin medir» ni a la cobertura. No toca el cálculo, la API ni el DTO. El bloque se pinta siempre, con o sin nota global, y no inventa notas.
+- **Aspecto (P3, opción A), estado propio y neutro:** cada dimensión lleva su nombre, un anillo vacío con borde discontinuo y sin número, y la etiqueta en gris neutro (sin rojo ni ámbar). Etiqueta según el dictamen #15 (decidido por el abogado): «Previsto» para **Seguridad** y **Transparencia**, que no tienen metodología definida; «Próximamente» para las demás. **Pendiente de decisión del desarrollador:** aplicar «Previsto» también a las cuatro restantes en la interfaz (no decidido; no se aplica por inferencia). El lector de pantalla anuncia «<Dimensión>: próximamente». No se reutilizan «Sin nota», «No disponible» ni los estados de `REPORT_STATE_COPY`: quedan reservados para cuando la dimensión exista y no se pueda calcular en un análisis.
+- **Relación (P4, opción A, según el dictamen #15):** título «Notas por partes», subtítulo «Dimensiones previstas para futuras versiones de la evaluación.» y una sola frase común, literal: «Todavía no calculamos puntuaciones independientes por dimensión. La nota actual se basa únicamente en las comprobaciones disponibles.» (sustituye, por decisión del abogado, a la frase anterior). Sin ceros ni barras de progreso. No se suma a la ficha «Comprobaciones sin medir» ni a la cobertura. No toca el cálculo, la API ni el DTO. El bloque se pinta siempre, con o sin nota global, y no inventa notas.
 - **Futuro (F3):** cuando existan, las notas por dimensión compondrán la nota final según [`public-audit-v2-scoring-dimensions.md`](public-audit-v2-scoring-dimensions.md). Entonces el estado «Próximamente» de cada dimensión se sustituye por su nota o por su estado de §4.4, sin cambiar el lugar del bloque.
 - **Criterios de aceptación:** seis dimensiones en el orden exacto; «Próximamente» en cada una; nombre accesible «X: próximamente»; ningún número dentro del bloque; título y frase literales; el bloque aparece con y sin nota; no altera las fichas ni la cobertura; vocabulario de §5.2 en verde; rejilla de 3×2 en escritorio y 2×3 en móvil de 390 px sin desbordamiento; sin JS ni imágenes nuevas.
 
@@ -324,3 +324,19 @@ Cualquier dato nuevo del informe se formatea así, sin rediseñar:
 ## 10. Preguntas abiertas
 
 P1–P10 están resueltas (§0). Pendiente fuera de esta spec: la spec de resultados parciales durante el análisis (D-UI-1, opción B de la versión anterior), que requiere cambios de API y worker. Cualquier duda nueva se plantea una por turno (normas 10 y 11) y no se responde por inferencia.
+
+## 11. Dictamen #15 (dictamen n.º 15, 2026-12-22): textos de notas por partes y nota global
+
+Fuente: [`legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md`](legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md), apartados B.4 y B.5. Decidido por el abogado; sustituye a las decisiones previas señaladas en D-UI-7 y en la sección 6.2.
+
+| Elemento | Antes | Ahora |
+|---|---|---|
+| Nombre de la nota global | «Evaluación ética: N de 100» | «Evaluación global: N de 100». Pie: «Resultado basado en las comprobaciones y criterios definidos en la metodología de DesarrolloSeguro.» |
+| Estado de Seguridad y Transparencia | «Próximamente» | «Previsto» |
+| Estado de las otras cuatro dimensiones | «Próximamente» | «Próximamente» hasta decidir por el desarrollador (**pendiente de aplicar en la interfaz**) |
+| Frase común de «Notas por partes» | «Aún no calculamos estas partes por separado. La nota de este informe no depende de ellas.» | «Todavía no calculamos puntuaciones independientes por dimensión. La nota actual se basa únicamente en las comprobaciones disponibles.» |
+| Subtítulo del bloque | ninguno | «Dimensiones previstas para futuras versiones de la evaluación.» |
+
+Reglas: sin ceros, sin barras de progreso y sin puntuaciones ficticias. No se usa el bloque en publicidad como prestación disponible. Las dimensiones previstas no se incluyen en la cobertura ni en las fichas.
+
+Tarea derivada: `UI-23` (sección «Dictamen #15» de la spec de tareas).

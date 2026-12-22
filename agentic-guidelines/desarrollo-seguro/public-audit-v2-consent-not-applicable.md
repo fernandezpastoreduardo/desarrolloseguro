@@ -166,13 +166,13 @@ Cada tarea tiene su prueba y se implementa solo cuando el desarrollador indique 
   - **NA2a. Detector puro de controles de consentimiento (2026-12-21): implementado y sin conectar.** Módulos `worker/src/public-audit-v2-consent-control-detector.ts` (función `detectPublicAuditV2ConsentControls`, salida `ConsentControlKind[]` en orden DOM, la que consume `decideConsentStage`), `public-audit-v2-consent-control-vocabulary.ts` (listas cerradas es/en de aceptar y configurar), `public-audit-v2-consent-control-candidates.ts` (selección común por rol, nombre o identificador DOM y visibilidad, extraída del localizador de rechazo, que la reutiliza sin cambios de comportamiento) y pruebas en `public-audit-v2-consent-control-detector.spec.ts`. Vocabulario de rechazo sin cambios, con el mismo identificador DOM. «Entendido», «Cerrar», «OK», «Continuar navegando» y «Guardar preferencias» no son controles (U4). Pendiente de NA2: el cableado en la captura con navegador, que sigue igual. Sin conectar al informe ni a la puntuación.
   - **NA2b. Clases del detector y vocabulario del dictamen #13 (2026-12-21): implementado y sin conectar.** Amplía la salida de NA2a a las clases de la sección 15. Cambia la salida y las comprobaciones de `decideConsentStage` (sección 15.4), sin cambiar sus decisiones previas. Cableado de captura pendiente, como en NA2a.
 - **NA3. Contrato y validador del informe.** Estados `not_applicable`, `finding_cookie_policy_not_located` (hallazgo candidato, sección 11.1) e `incomplete`, con sus motivos cerrados, validador y criterios 16 y 17. Depende de NA1.
-- **NA4. Texto y presentación.** Texto de la sección 6 y presentación en el informe. Bloqueada por la revisión del abogado (pendiente P-A). Actualiza tests y fixtures (norma 31). Criterios 18 y 19.
+- **NA4. Texto y presentación.** Texto de la sección 11.3 (aprobado por el dictamen #11) y presentación en el informe. Desbloqueada (decidido por el orquestador/desarrollador, 2026-12-22, con el dictamen #15 ya en `main`; sustituye al bloqueo previo por P-A). Actualiza tests y fixtures (norma 31). Criterios 18 y 19. Integración en el informe: `public-audit-v2-mvp-integration.md`, tarea T6.
 - **NA5. Puntuación.** Verifica que `not_applicable` no genera grupos, topes ni penalización, y que la nota no queda en `null` por esta etapa (criterios 1 y 2). Depende de NA3.
 - **NA6. Recorrido integrado y documentación.** Recorrido completo (criterio 21) y documentación para humanos en `doc/`. Limpieza de `wanna-bes.md` si procede (norma 7). Depende de NA2, NA4 y NA5.
 - **NA7. Hallazgo candidato de política no localizada.** Implementa el texto de la sección 11.2 para el caso H con cookies no exentas. Sin penalización numérica hasta 11.5, punto 1. El texto del escenario de incumplimiento acreditado requiere redacción del abogado (11.5, punto 2). Bloqueada por ese punto en la parte de penalización.
 - **NA8. Integración con la spec de política y unificación de categorías.** Actualiza la decisión 5 y el criterio 11 de la spec de política para la etapa de consentimiento sin cookies no exentas (ver sección 5, conflicto registrado), y la lista de E4 de la spec de ausencia de aviso con la de D5. Depende de NA1 y de CP3 de la spec de política.
 
-Orden sugerido (propuesta, no implementado): NA1 y NA3 son puros y se pueden preparar antes de NA2. NA8 puede hacerse junto a NA1, porque solo cambia textos de specs. NA4 espera al abogado (P-A). NA5 espera a NA3.
+Orden sugerido (propuesta, no implementado): NA1 y NA3 son puros y se pueden preparar antes de NA2. NA8 puede hacerse junto a NA1, porque solo cambia textos de specs. NA4 ya no espera al abogado (desbloqueada el 2026-12-22, ver NA4). NA5 espera a NA3.
 
 ## 10. Decisiones cerradas y puntos pendientes
 
@@ -481,3 +481,39 @@ Orden de evaluación, sin cambiar las decisiones previas de NA1:
 - Pruebas de módulo con fixtures sintéticos en `public-audit-v2-consent-control-detector.spec.ts`, `public-audit-v2-consent-control-normalize.spec.ts` y `public-audit-v2-consent-stage.spec.ts`. Prueba de integración detector → etapa en `public-audit-v2-consent-control-stage.integration.spec.ts`.
 - Vocabulario de 14.2 fijado en la prueba de la tabla (sinónimos, variantes con artículo y negativos como «No aceptar cookies»).
 - Un nodo con texto de aceptar y un identificador DOM de rechazo produce una sola clase (`accept`), y sin contexto cuenta un solo control sin contexto. Las pruebas de precedencia fallan con la versión anterior, que deduplicaba por vocabulario y no por nodo.
+
+## 18. Dictamen #15 (dictamen n.º 15, 2026-12-22)
+
+Fuente: [`legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md`](legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md), apartado A.2.b. Precisa la sección 14.1; no la sustituye.
+
+### 18.1 Control de rechazo sin contexto de consentimiento
+
+- Un control «Rechazar» que no pueda vincularse inequívocamente a la gestión del consentimiento **no se contabiliza** como control de rechazo (criterio de la sección 14.1, sin cambios).
+- Un control ambiguo **no obliga por sí solo** a declarar incompleta la etapa si existen otras evidencias suficientes para resolverla.
+- Un control inequívocamente ajeno a las cookies se ignora.
+
+| Escenario | Resultado |
+|---|---|
+| Control de rechazo con contexto acreditado | Rechazo identificado |
+| Control de rechazo inequívocamente ajeno a las cookies | Ignorar |
+| Control de rechazo con contexto indeterminado | No contabilizar |
+| Control ambiguo y ausencia de otras evidencias suficientes | No concluyente |
+| Ausencia de controles acreditada mediante comprobaciones suficientes | Evaluar conforme a la regla de ausencia de mecanismo |
+| Tecnologías exclusivamente exentas y evaluación suficiente | No aplica |
+
+La incertidumbre sobre un control **no** se transforma en declaración de inexistencia del mecanismo de consentimiento.
+
+### 18.2 Texto publicable para el estado no concluyente
+
+> Durante la auditoría no ha sido posible determinar de forma concluyente la existencia de controles destinados a gestionar el consentimiento del usuario.
+>
+> Las evidencias disponibles no permiten establecer si los elementos identificados cumplen dicha función. Este resultado no acredita por sí mismo un incumplimiento normativo.
+
+Penalización 0; completitud incompleta. Fundamento: art. 22.2 LSSI; arts. 4.11 y 7 y considerando 32 RGPD.
+
+### 18.3 Criterios de aceptación
+
+- Un «Rechazar» sin contexto no aumenta el número de rechazos identificados.
+- Un control ambiguo con otras evidencias suficientes no deja la etapa incompleta.
+- Un control ambiguo sin otras evidencias produce el estado no concluyente y el texto de 18.2; nunca «no aplica» ni ausencia de mecanismo.
+- Pruebas de cada fila de la tabla de 18.1.
