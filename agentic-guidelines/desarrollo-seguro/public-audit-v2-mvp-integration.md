@@ -293,6 +293,8 @@ Decisiones del orquestador y del desarrollador del 2026-12-22, marcadas como «d
     - Con el conjunto de contenedores vacío, el único criterio operativo es el de diálogo/región con vocabulario de cookies.
 - **Q14. Corroboración de `ambiguous` (T2b).** Decidido por el desarrollador (2026-12-22): un control `ambiguous` (p. ej. «OK», «De acuerdo») queda corroborado solo si, en el mismo mecanismo o contenedor, existe otro control con contexto de aceptar, rechazar o configurar. Si no, queda sin corroboración (dictamen #13, 2.a).
 - **Q15. Dos cargas y presupuesto (T2b).** Decidido por el desarrollador (2026-12-22): las dos cargas son independientes, cada una con navegador nuevo y **su propio presupuesto de observación**. No comparten presupuesto de la ejecución.
+- **Q16. Flags del piloto noindex (T7).** Decidido por el desarrollador (2026-12-22, confirmado por el coordinador): `DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED`, `DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED` y `DS_PUBLIC_AUDIT_V2_COOKIE_POLICY_READ_ENABLED` pueden quedar **encendidas** en `compose.production.yaml`. Es el piloto noindex sin usuarios reales, decisión previa del usuario. Cambiarlo requiere decisión explícita.
+- **Q17. Señal interna de ausencia (T5c).** Decidido por el coordinador (2026-12-22): `nonExemptCookiesBeforeChoice` viaja por el pipeline interno (sección 7, «Señal interna») y no se publica en `consentStage`. Su valor se deriva de las dos cargas, no de la etapa publicada.
 
 ## 10. Relación con otras specs
 
