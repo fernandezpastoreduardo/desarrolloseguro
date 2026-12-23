@@ -47,12 +47,27 @@ export const PUBLIC_AUDIT_V2_AFTER_REJECT_DIAGNOSTIC_CODES = [
 
 export type PublicAuditV2AfterRejectDiagnosticCode = (typeof PUBLIC_AUDIT_V2_AFTER_REJECT_DIAGNOSTIC_CODES)[number];
 
+/**
+ * Códigos del diagnóstico de la etapa de consentimiento (spec `public-audit-v2-consent-not-applicable.md`, sección 22.2).
+ * Solo describen por qué la etapa no decidió o qué lectura faltó; nunca nombres de cookies, valores ni URLs.
+ */
+export const PUBLIC_AUDIT_V2_CONSENT_STAGE_DIAGNOSTIC_CODES = [
+  "consent_storage_read_incomplete",
+  "consent_policy_failed",
+  "consent_observation_truncated",
+  "consent_stage_input_invalid",
+  "consent_stage_load_failed_without_failure_code",
+  "consent_stage_load_observed_without_page_load",
+  "consent_stage_unexpected_error",
+] as const;
+
 export const PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES = [
   ...PUBLIC_AUDIT_V2_COORDINATOR_DIAGNOSTIC_CODES,
   ...PUBLIC_AUDIT_V2_BROWSER_RUN_FAILURE_CODES,
   ...PUBLIC_AUDIT_V2_BROWSER_FAILURE_CODES,
   ...NAVIGATION_CAUSE_CODES,
   ...PUBLIC_AUDIT_V2_AFTER_REJECT_DIAGNOSTIC_CODES,
+  ...PUBLIC_AUDIT_V2_CONSENT_STAGE_DIAGNOSTIC_CODES,
 ] as const;
 
 export type PublicAuditV2BrowserDiagnosticCode = (typeof PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES)[number];

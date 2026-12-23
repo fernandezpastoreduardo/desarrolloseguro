@@ -1,4 +1,13 @@
 import { normalizeHostname } from "@desarrolloseguro/core";
+import {
+  readPublicAuditV2ConsentDiagnosis,
+  type PublicAuditV2ConsentDecisionSummary,
+  type PublicAuditV2ConsentDiagnosis,
+} from "./public-audit-v2-consent-stage-diagnosis.js";
+import type {
+  PublishedConsentStageMotiveV2,
+  PublishedConsentStageStatusV2,
+} from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import type { PublicAuditRequestedUrl404AdmissionContextV1 } from "@desarrolloseguro/core";
 import { PUBLIC_AUDIT_V2_PROGRESS_CODES, PUBLIC_AUDIT_V2_PROGRESS_STAGES } from "@desarrolloseguro/core";
 import type { PublicAuditFailureCodeV1 } from "@desarrolloseguro/persistence/public-audit-job-store";
@@ -53,6 +62,8 @@ export type PublicAuditProcessorSuccessV2 = {
    * diagnostic channel and never handed to the report store.
    */
   browserDiagnostic?: PublicAuditV2BrowserDiagnostic;
+  /** Diagnóstico cerrado de la etapa de consentimiento (spec «no aplica», sección 22). Solo lo lee el bucle. */
+  consentDiagnosis?: PublicAuditV2ConsentDiagnosis;
 };
 
 export type PublicAuditProcessorFailureV2 = {
@@ -73,13 +84,22 @@ export const PUBLIC_AUDIT_WORKER_LOOP_DIAGNOSTIC_CODES_V2 = [
   "public_progress_rejected", "public_processor_failed", "public_processor_result_invalid",
   "public_publish_failed", "public_fail_rejected", "public_job_failed", "public_job_lease_lost",
   "public_browser_observation_incomplete",
+  "public_consent_stage_incomplete", "public_consent_stage_decided", "public_report_published",
 ] as const;
 
 export type PublicAuditWorkerLoopEventV2 = {
   stage: (typeof PUBLIC_AUDIT_WORKER_LOOP_DIAGNOSTIC_STAGES_V2)[number];
   code: (typeof PUBLIC_AUDIT_WORKER_LOOP_DIAGNOSTIC_CODES_V2)[number];
-  /** Only with `public_browser_observation_incomplete`: the closed codes of the browser diagnosis. */
+  /** With `public_browser_observation_incomplete` and `public_consent_stage_incomplete`: the closed codes. */
   browserCodes?: PublicAuditV2BrowserDiagnosticCode[];
+  /** With `public_consent_stage_decided` and `public_report_published`: the published status (`none` without stage). */
+  consentStatus?: PublishedConsentStageStatusV2 | "none";
+  /** With `public_consent_stage_decided` and `public_report_published` (stage present): the published motive. */
+  consentMotive?: PublishedConsentStageMotiveV2;
+  /** With `public_consent_stage_decided`: the closed detail (truncation or failure code), when there is one. */
+  consentDetail?: PublicAuditV2BrowserDiagnosticCode;
+  /** With `public_report_published`: the report published for the job. */
+  reportId?: string;
 };
 
 /** Diagnostic emitted by the loop. `jobId` is present once the claim is known (absent for claim-stage failures). */
@@ -315,6 +335,7 @@ async function executeClaim(
         stage: "processor", code: "public_browser_observation_incomplete", browserCodes: parsed.browserDiagnostic.codes,
       });
     }
+    diagnoseConsentStage(dependencies, claim.jobId, parsed.consentDiagnosis);
     await publishResult(claim, parsed, dependencies);
   } finally {
     acceptingProgress = false;
@@ -418,7 +439,11 @@ async function publishResult(
       // Las evidencias publicadas se asocian cuando la escritura de evidencias exista (LV7). Hasta entonces, lista vacía.
       [],
     );
-    if (reportId !== result.reportId) diagnose(dependencies, claim.jobId, { stage: "publish", code: "public_publish_failed" });
+    if (reportId !== result.reportId) {
+      diagnose(dependencies, claim.jobId, { stage: "publish", code: "public_publish_failed" });
+    } else {
+      diagnose(dependencies, claim.jobId, reportPublishedEvent(reportId, result.consentDiagnosis?.decision));
+    }
   } catch {
     // C4 performs atomic publication. Uncertain outcomes are left for its idempotent retry/recovery path.
     diagnose(dependencies, claim.jobId, { stage: "publish", code: "public_publish_failed" });
@@ -473,11 +498,15 @@ function parseProcessorResult(input: unknown, claim: PublicAuditJobClaimV2): Pub
   if (!isPlainRecord(input) || input.analysisId !== claim.jobId) return null;
   if (input.outcome === "ready_for_persistence" || input.outcome === "incomplete") {
     const hasDiagnostic = Object.hasOwn(input, "browserDiagnostic");
+    const hasConsentDiagnosis = Object.hasOwn(input, "consentDiagnosis");
     const diagnosticValid = !hasDiagnostic || (input.outcome === "incomplete" &&
       readPublicAuditV2BrowserDiagnostic(input.browserDiagnostic) !== null);
-    if (!diagnosticValid) return null;
+    const consentDiagnosisValid = !hasConsentDiagnosis || (input.outcome === "incomplete" &&
+      readPublicAuditV2ConsentDiagnosis(input.consentDiagnosis) !== null);
+    if (!diagnosticValid || !consentDiagnosisValid) return null;
+    const optionalKeys = [...(hasDiagnostic ? ["browserDiagnostic"] : []), ...(hasConsentDiagnosis ? ["consentDiagnosis"] : [])];
     if (!exactKeys(input, ["outcome", "analysisId", "runId", "requestId", "reportId", "run", "captureFacts", "report",
-      "requestedUrl404Context"], hasDiagnostic ? ["browserDiagnostic"] : []) ||
+      "requestedUrl404Context"], optionalKeys) ||
         !isUuid(input.runId) || !isUuid(input.requestId) || !isUuid(input.reportId) ||
         new Set([claim.jobId, input.runId, input.requestId, input.reportId]).size !== 4 ||
         !isPlainRecord(input.captureFacts) || !isPlainRecord(input.run) || !isPlainRecord(input.report) ||
@@ -614,6 +643,33 @@ function isUuid(input: unknown): input is string {
 
 function isOneOf<const T extends readonly string[]>(values: T, input: unknown): input is T[number] {
   return typeof input === "string" && values.includes(input);
+}
+
+/** Un evento por etapa de consentimiento con códigos y otro con la decisión publicada. Sin etapa no hay evento. */
+function diagnoseConsentStage(
+  dependencies: PublicAuditWorkerLoopDependenciesV2,
+  jobId: string,
+  diagnosis: PublicAuditV2ConsentDiagnosis | undefined,
+): void {
+  if (diagnosis === undefined) return;
+  if (diagnosis.codes.length > 0) {
+    diagnose(dependencies, jobId, { stage: "processor", code: "public_consent_stage_incomplete", browserCodes: [...diagnosis.codes] });
+  }
+  const decision = diagnosis.decision;
+  if (decision === null) return;
+  diagnose(dependencies, jobId, {
+    stage: "processor", code: "public_consent_stage_decided", consentStatus: decision.status, consentMotive: decision.motive,
+    ...(decision.detail === null ? {} : { consentDetail: decision.detail }),
+  });
+}
+
+/** Enlaza el trabajo con el informe publicado y registra la etapa de consentimiento final (`none` sin etapa). */
+function reportPublishedEvent(
+  reportId: string,
+  decision: PublicAuditV2ConsentDecisionSummary | null | undefined,
+): PublicAuditWorkerLoopEventV2 {
+  if (decision === undefined || decision === null) return { stage: "publish", code: "public_report_published", reportId, consentStatus: "none" };
+  return { stage: "publish", code: "public_report_published", reportId, consentStatus: decision.status, consentMotive: decision.motive };
 }
 
 function diagnose(

@@ -4,6 +4,7 @@ import type { ScanCheck } from "@desarrolloseguro/persistence";
 import { isPublicAuditV2ProgressCode, isPublicAuditV2ProgressStage } from "@desarrolloseguro/core";
 import { createPrivacyTrackerSeed } from "./privacy-tracker-seed.js";
 import { createPublicAuditV2BrowserProcessor } from "./public-audit-v2-browser-processor.js";
+import { NAVIGATION_CAUSE_CODES } from "./public-audit-v2-browser-navigation-cause.js";
 import {
   PublicAuditV2BrowserContractError,
   PublicAuditV2BrowserRunFailedError,
@@ -852,5 +853,78 @@ describe("createPublicAuditV2BrowserProcessor: la etapa de consentimiento usa el
     const result = await instance.execute(CLAIM, signal()) as { report: { consentStage?: unknown } };
 
     expect(result.report.consentStage).toEqual({ status: "applicable", motive: "cookie_policy_not_located" });
+  });
+});
+
+describe("createPublicAuditV2BrowserProcessor consent stage diagnosis (spec no aplica, seccion 22)", () => {
+  const CAPTURE = {
+    snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document" as const, nodes: [] }] },
+    controlNodes: [],
+  };
+  const NOT_READ = async () => ({ status: "not_read", reason: "not_found" });
+
+  it("with the flag off, the report carries no consent diagnosis", async () => {
+    const { instance } = processor({ observe: async () => observed() });
+    const result = await instance.execute(CLAIM, signal()) as Record<string, unknown>;
+    expect(result).not.toHaveProperty("consentDiagnosis");
+  });
+
+  it("a consent load with unread storage entries emits consent_storage_read_incomplete and an indeterminate decision", async () => {
+    const { instance } = processor({
+      consentStage: true,
+      readCookiePolicy: NOT_READ,
+      observe: async (_url, _signal, options) => options.consentStage === true
+        ? observed({ consentStageCapture: CAPTURE, unreadEntries: 1 })
+        : observed(),
+    });
+    const result = await instance.execute(CLAIM, signal()) as { consentDiagnosis: unknown };
+    expect(result.consentDiagnosis).toEqual({
+      codes: ["consent_storage_read_incomplete"],
+      decision: { status: "indeterminate", motive: "storage_read_incomplete", detail: null },
+    });
+  });
+
+  it("a failed consent load keeps its closed failure code and navigation cause without copying any text", async () => {
+    const { instance } = processor({
+      consentStage: true,
+      readCookiePolicy: NOT_READ,
+      observe: async (_url, _signal, options) => options.consentStage === true
+        ? ({ ...observed(), status: "failed", failureCode: "navigation_timeout", pageLoad: null, pendingRequestCount: null,
+            navigationCauseCode: NAVIGATION_CAUSE_CODES[0] } as PublicAuditV2BrowserObservation)
+        : observed(),
+    });
+    const result = await instance.execute(CLAIM, signal()) as unknown as { consentDiagnosis: { codes: string[] } };
+    expect(result.consentDiagnosis.codes).toEqual(["navigation_timeout", NAVIGATION_CAUSE_CODES[0]]);
+    expect(JSON.stringify(result.consentDiagnosis)).not.toContain("http");
+  });
+
+  it("a cookie policy reading that throws emits consent_policy_failed", async () => {
+    const { instance } = processor({
+      consentStage: true,
+      readCookiePolicy: async () => { throw new Error("policy internal detail"); },
+      observe: async (_url, _signal, options) => options.consentStage === true ? observed({ consentStageCapture: CAPTURE }) : observed(),
+    });
+    const result = await instance.execute(CLAIM, signal()) as unknown as { consentDiagnosis: { codes: string[] } };
+    expect(result.consentDiagnosis.codes).toEqual(["consent_policy_failed"]);
+    expect(JSON.stringify(result)).not.toContain("policy internal detail");
+  });
+
+  it("a consent load that throws keeps the closed diagnosis of the error and publishes the same indeterminate stage", async () => {
+    let calls = 0;
+    const { instance } = processor({
+      consentStage: true,
+      readCookiePolicy: NOT_READ,
+      observe: async () => {
+        calls += 1;
+        if (calls === 2) throw new Error("secret internal detail");
+        return observed();
+      },
+    });
+    const result = await instance.execute(CLAIM, signal()) as { consentDiagnosis: unknown };
+    expect(result.consentDiagnosis).toEqual({
+      codes: ["observation_unexpected_error"],
+      decision: { status: "indeterminate", motive: "observation_failed", detail: null },
+    });
+    expect(JSON.stringify(result)).not.toContain("secret internal detail");
   });
 });
