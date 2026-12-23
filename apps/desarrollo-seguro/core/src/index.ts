@@ -57,6 +57,7 @@ export * from "./public-audit-published-report-v2.js";
 export * from "./public-audit-requested-url-404-v1.js";
 export * from "./public-audit-tls-certificate-v1.js";
 export * from "./public-audit-security-headers-v1.js";
+export * from "./public-audit-cookie-flags-v1.js";
 export * from "./public-audit-http-server-error-v1.js";
 export * from "./public-audit-dns-non-public-v1.js";
 export * from "./public-audit-browser-before-choice-facts-v2.js";

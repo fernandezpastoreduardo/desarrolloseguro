@@ -41,7 +41,7 @@ const INVALID_CASES: Array<[string, ContextChanges]> = [
 describe("public audit causal validation v1", () => {
   it("provides the immutable versioned catalog and validates a correlated requested URL 404", () => {
     const validation = createPublicAuditCausalValidationV1();
-    expect(validation.causalRuleRefs).toEqual(["requested_url_unavailable_404_v1", "tls_certificate_failure_v1", "security_header_absent_v1", "http_server_error_v1", "dns_no_public_address_v1", "tracker_storage_before_choice_v1", "tracker_storage_after_reject_v1", "tracker_request_after_reject_v1", "tracker_identifier_after_reject_v1", "tracker_identifier_before_choice_v1", "tracker_identifier_candidate_before_choice_v1", "tracker_identifier_accredited_after_reject_v1", "no_notice_unexempt_cookies_before_choice_v1"]);
+    expect(validation.causalRuleRefs).toEqual(["requested_url_unavailable_404_v1", "tls_certificate_failure_v1", "security_header_absent_v1", "cookie_flag_absent_v1", "http_server_error_v1", "dns_no_public_address_v1", "tracker_storage_before_choice_v1", "tracker_storage_after_reject_v1", "tracker_request_after_reject_v1", "tracker_identifier_after_reject_v1", "tracker_identifier_before_choice_v1", "tracker_identifier_candidate_before_choice_v1", "tracker_identifier_accredited_after_reject_v1", "no_notice_unexempt_cookies_before_choice_v1"]);
     expect(Object.isFrozen(validation)).toBe(true);
     expect(Object.isFrozen(validation.causalRuleRefs)).toBe(true);
     expect(validation.validateCausalGroup(GROUP, context())).toBe(true);
@@ -301,6 +301,39 @@ describe("public audit causal validation v1 for non-public DNS", () => {
     ["a legal classification", { finding: { classification: "legal" } }],
     ["another evidence type", { published: { type: "tls" } }],
     ["another hostname", { published: { hostname: "other.example" } }],
+  ])("rejects %s", (_name, changes) => {
+    expect(validatePublicAuditCausalGroupV1(group as never, context(changes))).toBe(false);
+  });
+});
+
+describe("public audit causal validation v1 for first-party cookie flags", () => {
+  const measured = { kind: "cookie", evidenceRef: EVIDENCE_REF, hostname: HOST, branch: "reject", phase: "before_consent",
+    checkpoint: "initial", name: "session", secure: false, httpOnly: true, sameSite: "lax", session: true, setBy: "unknown",
+    firstParty: true, recognition: null };
+  const finding = { findingId: FINDING_ID, findingCode: "cookie_secure_flag_absent", classification: "technical",
+    phase: "before_consent", status: "accredited", severity: "low", certainty: "confirmed",
+    evidenceRefs: [EVIDENCE_REF], sourceRefs: [], legalBasisRefs: [] };
+  const group = { factGroupRef: "cookie-flag-1", causalRuleRef: "cookie_flag_absent_v1",
+    findingIds: [FINDING_ID], evidenceRefs: [EVIDENCE_REF] };
+  const context = (changes: { finding?: object; published?: object; measured?: object } = {}) => ({
+    findings: [{ ...finding, ...changes.finding }],
+    evidence: [{ evidenceRef: EVIDENCE_REF, type: "cookie", phase: "before_consent", hostname: HOST, firstParty: true, ...changes.published }],
+    run: { hostname: HOST, deterministicMeasurements: { evidence: [{ ...measured, ...changes.measured }] } },
+  }) as never;
+
+  it("accepts a finding the measured first-party cookie proves", () => {
+    expect(validatePublicAuditCausalGroupV1(group as never, context())).toBe(true);
+  });
+
+  it.each([
+    ["a cookie that was actually secure", { measured: { secure: true } }],
+    ["a third-party cookie", { measured: { firstParty: false } }],
+    ["a published third-party cookie", { published: { firstParty: false } }],
+    ["a wrong severity", { finding: { severity: "moderate" } }],
+    ["a legal classification", { finding: { classification: "legal" } }],
+    ["another evidence type", { published: { type: "headers" } }],
+    ["another hostname", { published: { hostname: "other.example" } }],
+    ["an unknown finding code", { finding: { findingCode: "cookie_httponly_flag_absent" } }],
   ])("rejects %s", (_name, changes) => {
     expect(validatePublicAuditCausalGroupV1(group as never, context(changes))).toBe(false);
   });

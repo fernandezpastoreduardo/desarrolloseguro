@@ -255,3 +255,42 @@ describe("assemblePublicAuditBaselineAggregateV2 con etapa de consentimiento (T5
     expect(report.status).toBe("incomplete");
   });
 });
+
+describe("assemblePublicAuditBaselineAggregateV2 cookie flags (corte 3c-A)", () => {
+  /** First-party cookies observed before any choice, with the given Secure flag. */
+  function firstPartyCookies(...cookies: Array<{ name: string; secure: boolean }>) {
+    return annotateBrowserObservationWithRecognition({
+      observedAt: T,
+      pageLoad: "complete",
+      cookies: cookies.map(({ name, secure }) => ({
+        name, domain: SITE, secure, httpOnly: true, sameSite: "lax", session: true, setBy: "unknown",
+      })),
+      webStorage: [],
+      thirdPartyRequests: [],
+    }, SITE, CATALOG);
+  }
+
+  it("publishes one Secure finding with a causal group that lists every insecure first-party cookie", () => {
+    const { report } = aggregate(capture({
+      headers: { state: "observed", evidence: { hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: true } },
+      browser: firstPartyCookies({ name: "session", secure: false }, { name: "lang", secure: false }, { name: "safe", secure: true }),
+    }));
+    const findings = report.findings.filter(({ findingCode }) => findingCode === "cookie_secure_flag_absent");
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({ classification: "technical", severity: "low", certainty: "confirmed", status: "accredited" });
+    // Each insecure cookie has one measured row per branch (reject and accept_withdraw), as in rule A: 2 cookies x 2 rows.
+    expect(findings[0]!.evidenceRefs).toHaveLength(4);
+    expect(report.factGroups.filter(({ causalRuleRef }) => causalRuleRef === "cookie_flag_absent_v1")).toEqual([
+      expect.objectContaining({ findingIds: [findings[0]!.findingId], evidenceRefs: findings[0]!.evidenceRefs }),
+    ]);
+    expect(report.legalConsequences).toEqual([]);
+  });
+
+  it("publishes no cookie-flag finding when every first-party cookie is secure", () => {
+    const { report } = aggregate(capture({
+      browser: firstPartyCookies({ name: "session", secure: true }),
+    }));
+    expect(report.findings.map(({ findingCode }) => findingCode)).not.toContain("cookie_secure_flag_absent");
+    expect(report.factGroups.map(({ causalRuleRef }) => causalRuleRef)).not.toContain("cookie_flag_absent_v1");
+  });
+});

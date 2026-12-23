@@ -1,10 +1,12 @@
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import {
+  PUBLIC_AUDIT_COOKIE_FLAG_RULE_V1,
   PUBLIC_AUDIT_DNS_NON_PUBLIC_RULE_V1,
   PUBLIC_AUDIT_HTTP_SERVER_ERROR_RULE_V1,
   PUBLIC_AUDIT_SECURITY_HEADER_RULE_V1,
   PUBLIC_AUDIT_TLS_CERTIFICATE_RULE_V1,
   createPublicAuditCausalValidationV1,
+  evaluatePublicAuditCookieFlagFindingsV1,
   evaluatePublicAuditDnsNonPublicFindingV1,
   evaluatePublicAuditHttpServerErrorFindingV1,
   evaluatePublicAuditSecurityHeaderFindingsV1,
@@ -126,9 +128,11 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
   const headerFindings = evaluatePublicAuditSecurityHeaderFindingsV1(measuredRun, input.createId);
   const serverErrorFinding = evaluatePublicAuditHttpServerErrorFindingV1(measuredRun, input.createId());
   const dnsFinding = evaluatePublicAuditDnsNonPublicFindingV1(measuredRun, input.createId());
+  // Cookie-flag findings are created last so the identifiers of the findings above keep their order.
+  const cookieFlagFindings = evaluatePublicAuditCookieFlagFindingsV1(measuredRun, input.createId);
   const findings = [
     ...(dnsFinding ? [dnsFinding] : []), ...(tlsFinding ? [tlsFinding] : []), ...(serverErrorFinding ? [serverErrorFinding] : []),
-    ...headerFindings, ...legal.findings,
+    ...headerFindings, ...cookieFlagFindings, ...legal.findings,
   ];
   const factGroups = [
     ...(tlsFinding ? [{
@@ -152,6 +156,12 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     ...headerFindings.map((finding) => ({
       factGroupRef: `security-header-${finding.findingId}`,
       causalRuleRef: PUBLIC_AUDIT_SECURITY_HEADER_RULE_V1,
+      findingIds: [finding.findingId],
+      evidenceRefs: finding.evidenceRefs,
+    })),
+    ...cookieFlagFindings.map((finding) => ({
+      factGroupRef: `cookie-flag-${finding.findingId}`,
+      causalRuleRef: PUBLIC_AUDIT_COOKIE_FLAG_RULE_V1,
       findingIds: [finding.findingId],
       evidenceRefs: finding.evidenceRefs,
     })),

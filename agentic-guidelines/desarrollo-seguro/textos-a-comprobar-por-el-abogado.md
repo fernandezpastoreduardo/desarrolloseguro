@@ -29,3 +29,10 @@ Presentación en el informe de la línea de método y el descargo del reconocimi
 |---|---|---|---|
 | LV6-1 | `web/src/public-audit-v2/copy/luna-vision-copy.ts`, `LUNA_VISION_HEADING`; título dentro del plegable técnico de «Cómo se hizo» | Reconocimiento visual | La spec no da el rótulo del apartado. |
 | LV6-2 | `web/src/public-audit-v2/copy/luna-vision-copy.ts`, `LUNA_VISION_METHOD_LABEL`; etiqueta delante de la línea de método | Método: | La spec da la línea pero no la etiqueta que la introduce. |
+
+## Flags de cookies propias (corte 3c-A)
+
+| Id | Ubicación (archivo y constante, y dónde se ve) | Texto provisional | Motivo |
+|---|---|---|---|
+| 3C-1 | `apps/desarrollo-seguro/core/src/public-audit-published-copy-v1.ts`, entrada `cookie_secure_flag_absent`; tarjeta del hallazgo leve | Falta el atributo Secure en cookies propias | La spec no aprueba título ni descripción del hallazgo de Secure. |
+| 3C-2 | Misma entrada, descripción | Algunas cookies instaladas por el propio sitio no llevan el atributo Secure, así que el navegador puede enviarlas también por conexiones sin cifrar. | Texto llano provisional; no bloquea. |

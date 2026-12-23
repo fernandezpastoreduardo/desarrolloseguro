@@ -111,6 +111,10 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
     title: "Falta la política de referencia",
     description: "La respuesta del sitio no incluye Referrer-Policy, por lo que el navegador decide cuánta información de origen envía a otros sitios.",
   },
+  cookie_secure_flag_absent: {
+    title: "Falta el atributo Secure en cookies propias",
+    description: "Algunas cookies instaladas por el propio sitio no llevan el atributo Secure, así que el navegador puede enviarlas también por conexiones sin cifrar.",
+  },
   tracking_storage_before_choice: {
     title: "Incumplimiento legal acreditado: cookies de seguimiento antes de elegir",
     description: "Antes de cualquier elección de consentimiento, el navegador registró la instalación observada de cookies o almacenamiento de seguimiento de un proveedor de analítica, publicidad, mapas de calor o redes sociales. Esa instalación sin consentimiento incumple el artículo 22.2 de la LSSI. " + PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1,
