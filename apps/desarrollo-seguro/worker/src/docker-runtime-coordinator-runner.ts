@@ -21,6 +21,8 @@ import {
   PRIVACY_RUNTIME_IMAGES_MISSING,
   type PrivacyObservationPhase,
 } from "./privacy-observation-failure.js";
+import { recognizeObservationTrackerRequests } from "./privacy-tracker-observation-recognition.js";
+import { resolvePublicAuditV2TrackerCaptureEnabled } from "./privacy-tracker-capture-config.js";
 import type { PerformanceRuntimeDiagnostic } from "./performance-runtime-diagnostics.js";
 import { parsePrivacyBrowserObservation, PRIVACY_BROWSER_MAX_RESPONSE_BYTES } from "./privacy-browser-contract.js";
 import { getExecutorCommandTimeoutMs } from "./executor-timeout-policy.js";
@@ -536,6 +538,7 @@ export function createDockerRuntimeSessionFactory(
             const proxyStats = await stopPrivacyProxyAndReadStats({
               dockerBinary, dockerSocketPath, containerName: privacyProxyName, signal: privacySignal,
             }, runDocker);
+            writeLabTrackerRecognitionDiagnostic(observation, resolvePublicAuditV2TrackerCaptureEnabled(process.env));
             writeLabPrivacyObservationDiagnostic(observation, proxyStats);
             if (!proxyStats || proxyStats.receivedBytes > PRIVACY_BROWSER_BUDGET.receivedBytes || proxyStats.budgetExceeded) {
               observation = {
@@ -769,6 +772,13 @@ function writeSafePerformanceRuntimeDiagnostic(event: PerformanceRuntimeDiagnost
 function writeLabDockerFailureDiagnostic(command: string | undefined, output: string): void {
   if (!process.env.DS_LAB_RUN_ID) return;
   process.stderr.write(`${JSON.stringify(createLabDockerFailureDiagnostic(command, output))}\n`);
+}
+
+/** Con la captura de rastreadores encendida y un run de laboratorio, anota el reconocimiento (T4). Apagada: no escribe nada. */
+function writeLabTrackerRecognitionDiagnostic(observation: PrivacyBrowserObservation, enabled: boolean): void {
+  if (!enabled || !process.env.DS_LAB_RUN_ID) return;
+  const recognitions = recognizeObservationTrackerRequests(observation, { enabled });
+  process.stderr.write(`${JSON.stringify({ type: "tracker_recognition", recognitions })}\n`);
 }
 
 function writeLabPrivacyObservationDiagnostic(

@@ -34,6 +34,7 @@ export async function runPolicyLinkVisit(
   gate: PrivacyBrowserRequestGate,
   ledger: PrivacyBrowserRequestLedger,
   signal?: AbortSignal,
+  trackerCapture?: boolean,
 ): Promise<FirstEntryPolicyLinkVisit> {
   const initialLink = selectFirstEntryPolicyLink(initial.firstEntryPolicyLinks);
   if (!initialLink) {
@@ -58,7 +59,7 @@ export async function runPolicyLinkVisit(
     viewport: { width: 1365, height: 768 },
   });
   try {
-    const timeline = new PrivacyRequestTimeline();
+    const timeline = new PrivacyRequestTimeline({ trackerCapture });
     await installRequestGate(context, gate, ledger, (request) => timeline.markBlocked(request));
     const page = await context.newPage();
     page.setDefaultTimeout(ACTION_TIMEOUT_MS);

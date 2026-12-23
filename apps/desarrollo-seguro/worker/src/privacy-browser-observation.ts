@@ -9,6 +9,8 @@ import type { PublicAuditProgressEvent } from "@desarrolloseguro/core";
 
 export type PrivacyBrowserObservationOptions = {
   proxyUrl: string;
+  /** Captura de parámetros de rastreadores (T4). Lo fija el ejecutor desde `DS_PUBLIC_AUDIT_V2_TRACKER_CAPTURE_ENABLED`. */
+  trackerCapture?: boolean;
   createTimeoutSignal?: (durationMs: number) => AbortSignal;
   observePrivacy?: typeof observePrivacyBehavior;
   observePerformance?: typeof observePagePerformance;
@@ -29,6 +31,7 @@ export async function observePrivacyAndPerformance(
     options.onProgress?.({ aspect: "privacy", state: "running" });
     result = await observePrivacy(input, {
       proxyUrl: options.proxyUrl,
+      trackerCapture: options.trackerCapture,
       signal: createTimeoutSignal(PRIVACY_BROWSER_BUDGET.durationMs),
     });
   } catch {
