@@ -183,6 +183,8 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 
 ### [P-3b · Pantalla de espera: estado final antes de abrir el informe](public-audit-v2-report-ui-tasks/P-3b.md)
 
+### [P-4 · Pantalla de espera: brillo de la fase en curso e indicador de transición](public-audit-v2-report-ui-tasks/P-4.md)
+
 ### [UI-21 · Reducir lo que se descarga antes del primer pintado en las vistas V2](public-audit-v2-report-ui-tasks/UI-21.md)
 
 ### [UI-20 · Copy del paso 1 de «Solicitar análisis»](public-audit-v2-report-ui-tasks/UI-20.md)

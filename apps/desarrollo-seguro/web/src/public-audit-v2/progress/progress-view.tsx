@@ -41,7 +41,7 @@ export function ProgressViewPanel({ view, tracking, onResume, onOpenReport, time
       <div className="ds-progress__screen" role="group" aria-label="Pasos del análisis">
         <div className="ds-progress__bar" aria-hidden="true"><i /><i /><i /><span>/app/v2/?audit-job=…&amp;audit-host={view.hostname}</span></div>
         <div className="ds-progress__layout">
-          <StageTrack steps={view.steps} />
+          <StageTrack steps={view.steps} motion={view.motion} />
           <StageNow view={view} onOpenReport={onOpenReport} />
         </div>
       </div>
