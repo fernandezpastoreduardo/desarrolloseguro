@@ -1,3 +1,4 @@
+import { parseTransportV1HstsPolicyWire } from "./transport-v1-hsts-policy-wire.js";
 import { normalizeHostname } from "@desarrolloseguro/core";
 import type {
   TransportV1Evidence,
@@ -92,7 +93,7 @@ export function createTransportV1EgressBroker(
       if (signal.aborted) {
         return createBrokerResponse(request.requestId, emptyProbeResult());
       }
-      const validatedResult = validateProbeResult(result, budget);
+      const validatedResult = validateProbeResult(result, budget, request.operation);
       totalRequests += validatedResult.requestsCount;
       totalBytes += validatedResult.bytesCount;
       if (
@@ -196,9 +197,12 @@ function hasUnsafeTargetPathCharacters(value: string): boolean {
   });
 }
 
+const PROBE_RESULT_KEYS = new Set(["evidence", "requestsCount", "bytesCount", "errorCode", "hstsPolicy"]);
+
 function validateProbeResult(
   input: unknown,
   budget: ReturnType<typeof getTransportBudget>,
+  operation: TransportV1ProbeOperation,
 ): TransportV1ProbeResult {
   if (
     typeof input !== "object" ||
@@ -211,7 +215,7 @@ function validateProbeResult(
 
   const candidate = input as Record<string, unknown>;
   if (
-    (Reflect.ownKeys(candidate).length !== 3 && Reflect.ownKeys(candidate).length !== 4) ||
+    Reflect.ownKeys(candidate).some((key) => typeof key !== "string" || !PROBE_RESULT_KEYS.has(key)) ||
     !Object.hasOwn(candidate, "evidence") ||
     !Object.hasOwn(candidate, "requestsCount") ||
     !Object.hasOwn(candidate, "bytesCount") ||
@@ -228,6 +232,12 @@ function validateProbeResult(
     throw createBrokerRequestError();
   }
 
+  // La política HSTS solo tiene sentido en la respuesta de la cabecera; en otra operación no se acepta.
+  const hstsPolicy = Object.hasOwn(candidate, "hstsPolicy")
+    ? operation === "headers" ? parseTransportV1HstsPolicyWire(candidate.hstsPolicy) : null
+    : undefined;
+  if (Object.hasOwn(candidate, "hstsPolicy") && hstsPolicy === null) throw createBrokerRequestError();
+
   return {
     evidence: validateEvidence(candidate.evidence),
     requestsCount: candidate.requestsCount as number,
@@ -235,6 +245,7 @@ function validateProbeResult(
     ...(Object.hasOwn(candidate, "errorCode")
       ? { errorCode: candidate.errorCode as PinnedTransportErrorCode }
       : {}),
+    ...(hstsPolicy ? { hstsPolicy } : {}),
   };
 }
 

@@ -25,6 +25,8 @@ export type PublicAuditV2TransportProcessorDependencies = {
   createId?: () => string;
   /** Nota V3 (T5b). Apagada, el informe no cambia. */
   scoreV3?: PublicAuditScoreV3PublicationOption;
+  /** Bandera de hechos de transporte (DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED). Apagada, la medición no cambia. */
+  transportFactsEnabled?: boolean;
 };
 
 /**
@@ -39,6 +41,7 @@ export function createPublicAuditV2TransportProcessor(dependencies: PublicAuditV
     runner: dependencies.runner,
     now: dependencies.now ?? (() => new Date()),
     createId,
+    ...(dependencies.transportFactsEnabled === undefined ? {} : { transportFactsEnabled: dependencies.transportFactsEnabled }),
   });
   return {
     async execute(claim: PublicAuditProcessorClaimV2, signal: AbortSignal): Promise<PublicAuditProcessorResultV2> {

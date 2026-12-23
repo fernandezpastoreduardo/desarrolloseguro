@@ -418,6 +418,44 @@ describe("createTransportV1NetworkObserver", () => {
     expect(JSON.stringify(result)).not.toContain("tracking");
   });
 
+  it("carries the HSTS policy of the final HTTPS response on the headers probe, outside the evidence", async () => {
+    const observer = createTransportV1NetworkObserver({
+      dnsResolver: vi.fn().mockResolvedValue(PUBLIC_ADDRESSES),
+      lookupFactory: () => vi.fn(),
+      httpsRequestFactory: httpsFactory({ "strict-transport-security": "max-age=31536000; includeSubDomains" }),
+    });
+
+    const result = await observer.observeHeaders(HOSTNAME, new AbortController().signal);
+
+    expect(result.hstsPolicy).toEqual({ state: "active", maxAgeSeconds: 31536000, includeSubDomains: true });
+    expect(result.evidence).not.toHaveProperty("hstsPolicy");
+  });
+
+  it("omits the HSTS policy when the headers request cannot connect", async () => {
+    const requestFactory: HttpsRequestFactory = vi.fn(() => {
+      const request = new EventEmitter();
+      Object.assign(request, {
+        end() {
+          request.emit("error", Object.assign(new Error("private socket detail"), { code: "ECONNRESET" }));
+          return this;
+        },
+        destroy() {
+          return this;
+        },
+      });
+      return request as unknown as ClientRequest;
+    });
+    const observer = createTransportV1NetworkObserver({
+      dnsResolver: vi.fn().mockResolvedValue(PUBLIC_ADDRESSES),
+      lookupFactory: () => vi.fn(),
+      httpsRequestFactory: requestFactory,
+    });
+
+    const result = await observer.observeHeaders(HOSTNAME, new AbortController().signal);
+
+    expect(result).not.toHaveProperty("hstsPolicy");
+  });
+
   it("does not infer HTTPS header evidence from an unauthorized TLS response", async () => {
     const factory = vi.fn((_options: HttpsOptions, callback) => {
       const socket = Object.create(TLSSocket.prototype) as TLSSocket;

@@ -486,3 +486,7 @@ Alcance pendiente de diseñar:
 - **Sondeo de estado:** revisar las decenas de peticiones GET idénticas al endpoint del job mientras no cambia nada; aplicar backoff y parar en estado terminal.
 
 Pendiente de decisión de producto: textos exactos y si se ofrece reintento.
+
+## Diagnóstico del fallo del procesador con navegador
+
+Aplazado por decisión del agente principal (2026-12-23), tras el arreglo del gate de sandbox. En `worker/src/docker-runtime-coordinator-runner.ts`, la etapa `privacy_browser_observation` convierte cualquier error no catalogado de `observePrivacy` en `executor_application_failed`. El mensaje real no se conserva, así que un fallo del navegador y uno del ejecutor se ven igual en el diagnóstico. Propuesta: conservar un código seguro y catalogado por causa, sin exponer detalles internos, y cubrirlo con pruebas de recorrido. Lo descubrió el gate `sandbox` al aceptar una observación vacía por la carrera de DNS (ver el commit de la sonda TLS).

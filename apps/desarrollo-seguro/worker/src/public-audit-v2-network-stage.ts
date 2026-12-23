@@ -4,6 +4,9 @@ import { adaptPublicAuditBaselineToCaptureInputV2 } from "./public-audit-baselin
 import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
 import { createPublicAuditDeterministicBaselineV1 } from "./public-audit-deterministic-baseline-v1.js";
 import { createTransportChecksReplaySourceV2 } from "./public-audit-transport-replay-source-v2.js";
+import { buildTransportHttpHomepageFactV2 } from "./public-audit-transport-http-homepage-fact-v2.js";
+import { buildTransportHstsPolicyFactV2 } from "./public-audit-transport-hsts-policy-fact-v2.js";
+import type { PublicAuditHstsPolicyV2 } from "@desarrolloseguro/core";
 import type {
   PublicAuditProcessorClaimV2,
   PublicAuditProcessorFailureV2,
@@ -25,13 +28,15 @@ export type PublicAuditTransportRunnerV2 = {
     job: TransportV1ScanJob,
     signal: AbortSignal,
     onNetworkPhase?: (event: PublicAuditV2NetworkPhaseEvent) => void,
-  ): Promise<{ checks: readonly ScanCheck[] }>;
+  ): Promise<{ checks: readonly ScanCheck[]; transportHsts?: PublicAuditHstsPolicyV2 }>;
 };
 
 export type PublicAuditV2NetworkStageDependencies = {
   runner: PublicAuditTransportRunnerV2;
   now: () => Date;
   createId: () => string;
+  /** Bandera DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED. Ausente o false: la medición no lleva filas de transporte. */
+  transportFactsEnabled?: boolean;
 };
 
 /** The network measurement of one job: the unconsented baseline capture plus the identities of its report. */
@@ -43,6 +48,8 @@ export type PublicAuditV2NetworkMeasurement = {
   requestId: string;
   reportId: string;
   capture: PublicAuditBaselineCaptureInputV2;
+  /** Solo con la bandera encendida: filas `transport_http_homepage` construidas desde la baseline reproducida. */
+  transportHttpHomepage?: readonly unknown[];
 };
 
 export type PublicAuditV2NetworkStage = {
@@ -85,10 +92,13 @@ export function createPublicAuditV2NetworkStage(dependencies: PublicAuditV2Netwo
       };
 
       let checks: readonly ScanCheck[];
+      let transportHsts: PublicAuditHstsPolicyV2 | undefined;
       try {
-        checks = (await dependencies.runner.execute({
+        const executed = await dependencies.runner.execute({
           hostname: claim.hostname, profileVersion: "transport-v1", targetUrl: null,
-        }, signal, onNetworkPhase)).checks;
+        }, signal, onNetworkPhase);
+        checks = executed.checks;
+        transportHsts = executed.transportHsts;
       } catch {
         if (sequenceError !== undefined) throw sequenceError;
         // Una fase de red abierta (Localizar o Visitar) se cierra como fallida antes de devolver el fallo del informe.
@@ -109,7 +119,22 @@ export function createPublicAuditV2NetworkStage(dependencies: PublicAuditV2Netwo
         const reportId = dependencies.createId();
         const capture = adaptPublicAuditBaselineToCaptureInputV2(
           baseline, { analysisId: claim.analysisId, runId, requestId }, completedAt, readCertificateFailureReason(checks), readHeadStatusCode(checks));
-        measurement = { analysisId: claim.analysisId, startedAt, completedAt, runId, requestId, reportId, capture };
+        // Con la bandera: fila HTTP (si hubo respuesta http) y política HSTS; sin política de la sonda, `not_evaluated`.
+        const transportHttpHomepage = dependencies.transportFactsEnabled === true
+          ? [
+            ...buildTransportHttpHomepageFactV2({ baseline, evidenceRef: dependencies.createId(), observedAt: completedAt }),
+            buildTransportHstsPolicyFactV2({
+              policy: transportHsts ?? { state: "not_evaluated" },
+              hostname: claim.hostname,
+              evidenceRef: dependencies.createId(),
+              observedAt: completedAt,
+            }),
+          ]
+          : undefined;
+        measurement = {
+          analysisId: claim.analysisId, startedAt, completedAt, runId, requestId, reportId, capture,
+          ...(transportHttpHomepage === undefined ? {} : { transportHttpHomepage }),
+        };
       } catch {
         progress.emit("deterministic_checks", "failed");
         return fail("assembly", "report_validation_failed");

@@ -230,3 +230,78 @@ describe("createPublicAuditV2TransportProcessor", () => {
     expect(measurements.evidence.map(({ kind }) => kind)).toEqual(["dns", "dns"]);
   });
 });
+
+describe("createPublicAuditV2TransportProcessor: plain-http homepage through the report (variant A)", () => {
+  // The executor always sends HEAD and GET to the homepage; both answers come from plain http:// here.
+  const PLAIN_RUN = [
+    ...GOOD.filter((row) => row.controlId !== "DS-HTTP-01"),
+    check("DS-HTTP-01", { statusCode: 200, redirectedToHttps: false, finalScheme: "http" }, "HEAD"),
+    check("DS-HTTP-01", { statusCode: 200, redirectedToHttps: false, finalScheme: "http" }, "GET"),
+  ];
+
+  function processorWith(
+    checks: ScanCheck[],
+    options: { transportFactsEnabled?: boolean; scoreV3?: { enabled: true }; transportHsts?: unknown },
+  ) {
+    const { transportHsts, ...processorOptions } = options;
+    return createPublicAuditV2TransportProcessor({
+      runner: { execute: withNetworkPhases(async () => ({ checks, ...(transportHsts === undefined ? {} : { transportHsts }) })) } as never,
+      onProgress: vi.fn(),
+      now: clock(),
+      createId: randomUUID,
+      ...processorOptions,
+    });
+  }
+
+  // Busca el hecho publicado por su tipo en cualquier nivel del informe: el recorrido no depende de su forma exacta.
+  function publishedRowsOfKind(value: unknown, kind: string): Array<Record<string, unknown>> {
+    if (Array.isArray(value)) return value.flatMap((item) => publishedRowsOfKind(item, kind));
+    if (typeof value !== "object" || value === null) return [];
+    const record = value as Record<string, unknown>;
+    const own = record.kind === kind ? [record] : [];
+    return [...own, ...Object.values(record).flatMap((item) => publishedRowsOfKind(item, kind))];
+  }
+
+  it("publishes https_redirect_missing from reproduced checks when the flag is on; the network-only report stays unscored", async () => {
+    const result = await processorWith(PLAIN_RUN, { transportFactsEnabled: true, scoreV3: { enabled: true } })
+      .execute(CLAIM, new AbortController().signal);
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    const report = result.report as { findings: Array<Record<string, unknown>>; score: Record<string, unknown> };
+    expect(report.findings.find((candidate) => candidate.findingCode === "https_redirect_missing"))
+      .toMatchObject({ classification: "technical", status: "accredited", severity: "grave", certainty: "confirmed" });
+    expect(report.score).toMatchObject({ state: "not_evaluable" });
+  });
+
+  it("publishes no transport finding and no cap when the flag is off", async () => {
+    const result = await processorWith(PLAIN_RUN, { scoreV3: { enabled: true } }).execute(CLAIM, new AbortController().signal);
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    const report = result.report as { findings: Array<{ findingCode: string }>; score: Record<string, unknown> };
+    expect(report.findings.map(({ findingCode }) => findingCode)).not.toContain("https_redirect_missing");
+  });
+
+  it("publishes the executor HSTS policy as transport_hsts_policy in the report when the flag is on", async () => {
+    const result = await processorWith(PLAIN_RUN, {
+      transportFactsEnabled: true, transportHsts: { state: "active", maxAgeSeconds: 31536000, includeSubDomains: true },
+    }).execute(CLAIM, new AbortController().signal);
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    expect(publishedRowsOfKind(result.report, "transport_hsts_policy")).toEqual([
+      expect.objectContaining({ state: "active", maxAgeSeconds: 31536000, includeSubDomains: true }),
+    ]);
+  });
+
+  it("publishes not_evaluated for HSTS, never an invented policy, when the executor carried none", async () => {
+    const result = await processorWith(PLAIN_RUN, { transportFactsEnabled: true }).execute(CLAIM, new AbortController().signal);
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    expect(publishedRowsOfKind(result.report, "transport_hsts_policy")).toEqual([
+      expect.objectContaining({ state: "not_evaluated", maxAgeSeconds: null, includeSubDomains: null }),
+    ]);
+  });
+
+  it("publishes no transport_hsts_policy with the flag off", async () => {
+    const result = await processorWith(PLAIN_RUN, {
+      transportHsts: { state: "active", maxAgeSeconds: 1, includeSubDomains: false },
+    }).execute(CLAIM, new AbortController().signal);
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    expect(publishedRowsOfKind(result.report, "transport_hsts_policy")).toEqual([]);
+  });
+});

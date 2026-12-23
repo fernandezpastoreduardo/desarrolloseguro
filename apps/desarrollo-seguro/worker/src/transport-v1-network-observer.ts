@@ -323,6 +323,8 @@ export function createTransportV1NetworkObserver(
           } satisfies TransportV1Evidence,
           requestsCount: page.requestsCount + (policy?.requestsCount ?? 0),
           bytesCount: page.bytesCount + (policy?.bytesCount ?? 0),
+          // Canal aparte de la evidencia: solo con TLS autorizado, la política de la misma respuesta HTTPS final.
+          ...(page.tlsAuthorized ? { hstsPolicy: page.hstsPolicy } : {}),
         }),
         hostname,
         "headers",

@@ -40,6 +40,7 @@ export function assembleIncompleteProcessorResultV2(input: PublicAuditIncomplete
     completedAt: measurement.completedAt,
     createId: input.createId,
     captureCauseCode: input.captureCauseCode,
+    ...(measurement.transportHttpHomepage === undefined ? {} : { transportHttpHomepage: measurement.transportHttpHomepage }),
     ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
     ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
