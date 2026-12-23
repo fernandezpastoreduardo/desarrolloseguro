@@ -50,11 +50,12 @@ Objetivo: que un push no vuelva a ejecutar `pnpm quality:check` cuando el árbol
 
 ### Reglas del sello
 
-12. **Quién escribe.** Solo `scripts/run-pre-commit-quality.mjs` escribe sellos, y solo cuando ejecuta `pnpm quality:check` con alcance `full` (ver regla 15). Ningún otro proceso escribe sellos.
-13. **Contenido.** Un sello es un JSON con: `schema` (1), `gate` (`quality:check`), `scope` (`full`), `tree` (`git rev-parse <commit>^{tree}` del árbol validado), `fingerprint` (huella de los gates, regla 14), `nodeVersion` y `createdAt` (epoch en ms).
-14. **Huella de gate.** `fingerprint` es un SHA-256 de: la versión de Node, y el contenido en el árbol de trabajo de `pnpm-lock.yaml`, `pnpm-workspace.yaml`, cada `package.json` versionado, `.husky/pre-commit`, `.husky/pre-push`, `scripts/hook-pnpm-environment.sh`, `scripts/run-pre-commit-quality.mjs`, `scripts/heavy-gate.mjs`, `scripts/pre-commit-scope.mjs` y los módulos `scripts/gate-stamp-*.mjs` y `scripts/pre-push-*.mjs`. Un fichero ausente cuenta como «ausente», no como vacío. Cambiar cualquiera de ellos cambia la huella y deja sin valor los sellos anteriores.
+12. **Quién escribe.** Solo `scripts/run-pre-commit-quality.mjs` escribe sellos: sello completo tras `pnpm quality:check` con alcance `full`, o sello parcial tras lint, typecheck, test y build de los paquetes del alcance `packages` (ver regla 15 y «Sello parcial y reintento aislado»). Ningún otro proceso escribe sellos.
+13. **Contenido.** Un sello es un JSON con: `schema` (1), `gate` (`quality:check`), `scope` (`full` o `packages`), `tree` (`git rev-parse <commit>^{tree}` del árbol validado), `fingerprint` (huella de los gates, regla 14), `nodeVersion`, `createdAt` (epoch en ms), `isolatedRetries` (lista de repeticiones aisladas aprobadas durante el gate, regla 24; `[]` si no hubo) y, solo en el sello parcial, `packages` (lista ordenada y sin duplicados de los paquetes del alcance, sin dependientes).
+14. **Huella de gate.** `fingerprint` es un SHA-256 de: la versión de Node, y el contenido en el árbol de trabajo de `pnpm-lock.yaml`, `pnpm-workspace.yaml`, cada `package.json` versionado, `.husky/pre-commit`, `.husky/pre-push`, `scripts/hook-pnpm-environment.sh`, `scripts/run-pre-commit-quality.mjs`, `scripts/heavy-gate.mjs`, `scripts/pre-commit-scope.mjs` y los módulos `scripts/gate-stamp-*.mjs`, `scripts/pre-push-*.mjs`, `scripts/test-retry-*.mjs` y `scripts/vitest-run-with-retry.mjs`. Estos módulos se listan explícitamente en `GATE_INPUT_FILES` (y los `gate-stamp-*`/`pre-push-*` nuevos también). Un fichero ausente cuenta como «ausente», no como vacío. Cambiar cualquiera de ellos cambia la huella y deja sin valor los sellos anteriores.
 15. **Cuándo se escribe.** Un sello solo se escribe si se cumplen **todas** estas condiciones después de que `quality:check` pasa:
-    - el alcance decidido por `selectPreCommitScope` es `full`. Son alcance parcial (`packages`) o sin ejecución (`none`, solo documentación) no escriben sello;
+    - el alcance decidido por `selectPreCommitScope` es `full` (sello completo) o `packages` (sello parcial). El alcance `none` (solo documentación) no escribe sello;
+    - un sello parcial no reemplaza ni sobrescribe un sello completo existente para el mismo `(tree, huella)`: si existe, no se escribe nada y se informa;
     - `git write-tree` después del gate coincide con el árbol calculado antes del gate (el índice no cambió durante el gate);
     - no hay cambios sin preparar en ficheros versionados (`git diff --quiet`), porque el gate prueba el árbol de trabajo.
     Si alguna falla, el commit continúa (el gate ya pasó), pero se imprime el motivo y no hay sello. Un fallo al escribir el sello también se imprime y no detiene el commit.
@@ -66,7 +67,7 @@ Objetivo: que un push no vuelva a ejecutar `pnpm quality:check` cuando el árbol
 
 ### Casos de borde
 
-- **Commit con alcance parcial** (`packages`): no escribe sello; el push ejecuta el gate completo.
+- **Commit con alcance parcial** (`packages`): escribe sello parcial (regla 15). Su push solo omite `quality:check` si la regla 21 lo permite; en otro caso ejecuta el gate completo.
 - **Commit solo de documentación** (`none`): no escribe sello. Un push que contenga ese commit como punta ejecuta el gate completo.
 - **Amend** que cambia solo el mensaje: el árbol no cambia, el sello del árbol anterior sigue valiendo. Un amend que cambia contenido escribe un sello nuevo (pre-commit lo ejecuta de nuevo) o no lo escribe si el alcance no es `full`.
 - **Rebase**: si los commits replicados producen árboles nuevos, no hay sello y se ejecuta el gate. Si el árbol no cambia, el sello vale.
@@ -78,6 +79,35 @@ Objetivo: que un push no vuelva a ejecutar `pnpm quality:check` cuando el árbol
 - **Ausencia de git-common-dir** (directorio que no es repositorio, o git no disponible): no se escribe ni se lee sello; el pre-push ejecuta el gate completo.
 - **Huella o árbol cambiados entre el commit y el push** (por ejemplo, un `package.json` modificado sin preparar): la huella del árbol de trabajo no coincide con el sello y se ejecuta el gate.
 - **`--no-verify`**: no ejecuta pre-commit, no escribe sello, y el push ejecuta el gate completo.
+
+### Sello parcial y reintento aislado
+
+Contexto: el gate completo en el pre-push tardaba ~10 minutos en el semáforo de 3 plazas y se repetía por timeouts de carga. Decisión del desarrollador (2026-12-23): **A)** sello para alcance parcial; **B)** repetición aislada de tests por timeout. **No** se acota el pre-push de ramas de agente (C descartada): el gate completo sigue siendo la regla por defecto.
+
+21. **Aceptación del sello parcial en el pre-push.** Para cada ref que se empuja (no borrado) con punta `localSha`, `remoteRef` y `remoteSha`, el sello parcial vale para omitir `quality:check` solo si **todas** estas condiciones se cumplen; cualquier duda = gate completo:
+    - existe un sello `scope: packages` válido para `(localSha^{tree}, huella actual)` (campos de la regla 17, `packages` válido);
+    - `remoteRef` no es `refs/heads/main` ni empieza por `refs/heads/integracion/`. El sello parcial nunca se acepta para esas ramas;
+    - la base es calculable: si `remoteSha` existe en local, base = `git merge-base localSha remoteSha`; si es nuevo (`remoteSha` a ceros), base = `git merge-base localSha origin/main`. Sin base, gate completo;
+    - `git diff --name-only --no-renames <base> <localSha>` no es vacío, ningún fichero es entrada de la huella (regla 14, incluidos los `package.json`) y `selectPreCommitScope` sobre ese diff devuelve `packages` (un diff con alcance `full` o `none` = gate completo);
+    - los paquetes de ese diff están contenidos en `packages` del sello. El diff es el acumulado de todos los commits del push hasta la punta, no solo el último commit.
+    Si el sello parcial no se acepta, el motivo se informa (regla 20) y se ejecuta el gate completo. Un sello completo válido se acepta siempre, como antes.
+22. **Escritura del sello parcial.** Tras lint, typecheck, test y build del alcance `packages` pasados, se aplican las condiciones de la regla 15. Campos: los de la regla 13 con `scope: packages` y `packages` del alcance.
+23. **Reintento aislado de tests por timeout.** Los `package.json` de `apps/desarrollo-seguro/*` ejecutan Vitest mediante `scripts/vitest-run-with-retry.mjs`, que ejecuta el binario local `node_modules/.bin/vitest` del paquete. Si Vitest falla:
+    - se repite un fichero de test aislado (`vitest run <fichero>`) **una sola vez** solo si **todos** sus fallos son timeouts (`Test timed out in <n>ms` o `Hook timed out in <n>ms`) y no aparece ningún marcador de aserción (`AssertionError`, `Expected`, `Received`, `expected`); 
+    - si hay cualquier fallo que no sea timeout puro (aserción, error de carga, rechazo `listen EPERM` u otro) en cualquier fichero, **no se repite nada** y el gate falla;
+    - la salida muestra `repetido en aislado: <fichero>: pasó` o `repetido en aislado: <fichero>: falló`; si el aislado falla, el gate falla;
+    - nunca se repite un fallo de aserción; un fallo sin ficheros identificables no se repite.
+24. **Registro.** Cada repetición aprobada se añade a un registro temporal (`DS_GATE_RETRY_LOG`, fichero fuera del repositorio que crea el pre-commit) y el pre-commit lo copia en `isolatedRetries` del sello (`{ file, package, result: "passed" }`). Un sello sin repeticiones lleva `[]`. Las repeticiones no cambian la huella ni el gate: solo se registran.
+25. **Alcance del reintento.** El reintento aplica a cualquier ejecución de los scripts de test de paquetes (pre-commit, `quality:check`, CI). En CI también se registra en la salida; el sello no se escribe en CI.
+
+### Criterios de aceptación de sello parcial y reintento
+
+1. `scripts/gate-stamp-partial.spec.mjs` cubre la regla 21 con casos puros: sello parcial válido y aceptado; rama `main`, `integracion/*`; base no calculable; diff vacío; diff con alcance `full` o `none`; fichero de gate, lockfile o `package.json` tocado; paquete del diff fuera de `packages` del sello; sello `full` con `packages` mal formados.
+2. `scripts/test-retry-policy.spec.mjs` cubre la regla 23 con salidas de Vitest reales (timeout puro, timeout con aserción en el mismo fichero, timeout en un fichero y aserción en otro, `listen EPERM`, salida sin ficheros, salida con ANSI).
+3. `scripts/vitest-run-with-retry.spec.mjs` demuestra con paquetes temporales y un binario `vitest` falso: (a) timeout que pasa en aislado → exit 0, mensaje `repetido en aislado`, registro con el fichero; (b) timeout que falla otra vez → exit distinto de cero; (c) aserción → no repite; (d) un fichero de timeout y otro de aserción → no repite nada.
+4. `scripts/gate-stamp.spec.mjs` y `scripts/pre-push-gate.spec.mjs` se actualizan: un commit con alcance `packages` escribe sello parcial con `packages`; el pre-push omite `quality:check` solo con las condiciones de la regla 21; un commit con alcance `none` no escribe nada; un sello parcial no sobrescribe uno completo.
+5. Hallazgo operativo (2026-12-23): los `git push` de más de ~10 minutos se cortaban con exit 141 o reset SSH mientras el pre-push esperaba al gate. Para ramas de agente se usa `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=200 -o TCPKeepAlive=yes"`. Es un ajuste de cliente local, no cambia hooks ni CI.
+6. `doc/development.md` describe para personas el sello parcial, la repetición aislada y el `GIT_SSH_COMMAND` en el mismo commit.
 
 ### Criterios de aceptación
 

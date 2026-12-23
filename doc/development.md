@@ -312,10 +312,12 @@ queda pendiente de un daemon local activo.
 Cuando un commit con cambios de código o configuración pasa `pnpm quality:check` completo en el pre-commit, el hook escribe un sello en la carpeta común de Git (`.git/ds-gate-stamps/`, compartida por tus worktrees y fuera del árbol de trabajo). Al hacer push, si cada commit que empujas tiene un sello válido, el hook omite `quality:check` y muestra `sello válido para el árbol …`. `pnpm migrations:check` siempre se ejecuta.
 
 - El sello vale para el **árbol** exacto del commit. Un amend que solo cambia el mensaje lo mantiene; un rebase que cambia el contenido, no.
-- El sello se escribe solo si el gate fue completo. Un commit que solo toca un paquete (alcance parcial), o solo documentación, no escribe sello, así que su push ejecuta el gate completo.
+- Un commit que solo toca un paquete (alcance parcial) escribe un **sello parcial**: lint, typecheck, test y build de ese paquete y sus dependientes pasaron en el commit. Su push omite `quality:check` solo si el diff del push, contra `origin/main` (o contra la rama remota si ya existe), toca únicamente los paquetes del sello. Nunca se acepta para `main` ni para ramas `integracion/*`: en esos casos se ejecuta el gate completo. Un commit solo de documentación no escribe sello.
 - Se invalida si cambia el lockfile, un `package.json`, o cualquier fichero de los hooks y del gate, porque cambia la huella. También caduca a los 7 días.
+- Si un test de un paquete falla solo por **timeout** (el mensaje de Vitest `Test timed out` o `Hook timed out`), el gate repite ese fichero aislado una vez. Si pasa, la salida muestra `repetido en aislado: <fichero>: pasó` y el sello lo registra en `isolatedRetries`. Si falla otra vez, o si hay cualquier fallo de aserción u otro error, el gate falla sin repetir nada.
 - Si el sello falta, está corrupto o no es válido, el push ejecuta `pnpm quality:check` como antes y te dice el motivo.
 - `--no-verify` no escribe sello, y el push ejecuta el gate completo.
+- Si un `git push` de más de unos minutos se corta (`exit 141` o reset de SSH) mientras el hook ejecuta el gate, usa `GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=200 -o TCPKeepAlive=yes" git push …`. Es un ajuste del cliente local; no cambia los hooks ni el CI.
 
 La especificación y los casos de borde están en [`agentic-guidelines/desarrollo-seguro/git-hooks.md`](../agentic-guidelines/desarrollo-seguro/git-hooks.md).
 

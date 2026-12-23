@@ -10,7 +10,7 @@
     "start": "node dist/main.js",
     "start:dev": "tsx watch src/main.ts",
     "pretest": "pnpm --filter @desarrolloseguro/persistence build",
-    "test": "vitest run src",
+    "test": "node ../../../scripts/vitest-run-with-retry.mjs run src",
     "test:coverage": "vitest run src --coverage --coverage.reporter=lcov --coverage.reporter=text",
     "pretypecheck": "pnpm --filter @desarrolloseguro/persistence build",
     "typecheck": "tsc --noEmit -p tsconfig.json",

@@ -14,7 +14,12 @@ export function parsePushLines(text) {
     });
 }
 
-// verifyCommit(localSha) -> { valid: boolean, reason?: string, tree?: string }
+export function isZeroSha(sha) {
+  return ZERO_SHA.test(sha);
+}
+
+// verifyCommit(localSha, push) -> { valid: boolean, reason?: string, tree?: string, scope?: "full" | "packages" }
+// push es la línea completa de Git ({ localRef, localSha, remoteRef, remoteSha }) para evaluar la base del sello parcial.
 export function decidePrePush(pushes, verifyCommit) {
   const updates = pushes.filter((push) => push.localRef !== "(delete)");
   if (updates.length === 0) {
@@ -25,14 +30,15 @@ export function decidePrePush(pushes, verifyCommit) {
     if (ZERO_SHA.test(update.localSha)) {
       return { runGate: true, messages: [`pre-push: ${update.localRef} sin commit local; se ejecuta quality:check.`] };
     }
-    const verdict = verifyCommit(update.localSha);
+    const verdict = verifyCommit(update.localSha, update);
     if (!verdict.valid) {
       return {
         runGate: true,
         messages: [`pre-push: ${update.localRef} sin sello válido (${verdict.reason}); se ejecuta quality:check completo.`],
       };
     }
-    messages.push(`pre-push: ${update.localRef} con sello válido para el árbol ${verdict.tree}.`);
+    const partial = verdict.scope === "packages" ? ` (parcial: ${verdict.reason})` : "";
+    messages.push(`pre-push: ${update.localRef} con sello válido para el árbol ${verdict.tree}${partial}.`);
   }
   messages.push("pre-push: se omite quality:check porque todos los árboles tienen sello válido.");
   return { runGate: false, messages };
