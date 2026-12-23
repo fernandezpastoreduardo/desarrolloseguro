@@ -37,9 +37,11 @@ export function projectPublicAuditPublishedEvidenceV2(
       measurements.evidence.flatMap((measurement) => measurement.kind === "web_storage" ? [measurement] : []),
     );
     const evidence = [
-      ...measurements.evidence.map((measurement) => measurement.kind === "transport_http_homepage"
-        ? projectTransportHttpHomepage(measurement)
-        : projectEvidence(measurement, captureRows, storageLabels)),
+      ...measurements.evidence.map((measurement) => {
+        if (measurement.kind === "transport_http_homepage") return projectTransportHttpHomepage(measurement);
+        if (measurement.kind === "transport_hsts_policy") return projectTransportHstsPolicy(measurement);
+        return projectEvidence(measurement, captureRows, storageLabels);
+      }),
       ...projectIdentifierTransmissionEvidenceV2(facts),
     ];
     const parsed = parsePublicAuditPublishedEvidenceV1({
@@ -157,8 +159,24 @@ function projectTransportHttpHomepage(
   };
 }
 
+/** Política HSTS (HSTS-2): autocontenida como el hecho de transporte; la fila sale directamente de la medición validada. */
+function projectTransportHstsPolicy(
+  measurement: Extract<PublicAuditDeterministicEvidenceV1, { kind: "transport_hsts_policy" }>,
+): PublicAuditPublishedEvidenceV1 {
+  return {
+    evidenceRef: measurement.evidenceRef,
+    phase: measurement.phase,
+    observedAt: measurement.observedAt,
+    type: "transport_hsts_policy",
+    hostname: measurement.hostname,
+    state: measurement.state,
+    maxAgeSeconds: measurement.maxAgeSeconds,
+    includeSubDomains: measurement.includeSubDomains,
+  };
+}
+
 function projectEvidence(
-  measurement: Exclude<PublicAuditDeterministicEvidenceV1, { kind: "transport_http_homepage" }>,
+  measurement: Exclude<PublicAuditDeterministicEvidenceV1, { kind: "transport_http_homepage" | "transport_hsts_policy" }>,
   captureRows: readonly CaptureRow[],
   storageLabels: PublicAuditUnrecognizedStorageKeyLabelsV1,
 ): PublicAuditPublishedEvidenceV1 {

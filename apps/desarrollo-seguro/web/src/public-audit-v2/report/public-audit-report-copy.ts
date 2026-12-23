@@ -127,6 +127,7 @@ export function getEvidenceTypeLabel(type: PublicAuditPublishedReportV1["evidenc
     consent: "Control de consentimiento",
     entity_attribution: "Atribución con fuente",
     transport_http_homepage: "Portada por HTTP sin cifrar",
+    transport_hsts_policy: "Política HSTS del documento final",
     cookie: "Cookie",
     web_storage: "Almacenamiento web",
     third_party_request: "Petición a un tercero",

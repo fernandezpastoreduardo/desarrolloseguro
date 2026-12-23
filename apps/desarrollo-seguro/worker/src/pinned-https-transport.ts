@@ -5,10 +5,11 @@ import type { LookupFunction } from "node:net";
 import { TLSSocket } from "node:tls";
 import {
   assessSecurityHeaders,
+  evaluatePublicAuditHstsPolicyV2,
   getCanonicalScanPaths,
   normalizeHostname,
 } from "@desarrolloseguro/core";
-import type { SecurityHeaderEvidence } from "@desarrolloseguro/core";
+import type { PublicAuditHstsPolicyV2, SecurityHeaderEvidence } from "@desarrolloseguro/core";
 import { inspectPassivePageSignals } from "./passive-page-signals.js";
 import type { PassivePageSignalInput } from "./passive-page-signals.js";
 import {
@@ -60,6 +61,8 @@ export type PinnedHttpsResult = {
   tlsAuthorizationError?: string;
   tlsProtocol: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | undefined;
   securityHeaders: SecurityHeaderEvidence | null;
+  /** Política HSTS de esta misma respuesta HTTPS (HSTS-2). No sustituye al booleano `securityHeaders.hsts` de V1. */
+  hstsPolicy: PublicAuditHstsPolicyV2;
   passivePageSignals?: ReturnType<typeof inspectPassivePageSignals>;
   publicPolicyPageInspectable?: boolean;
   publicPolicyLinks?: PublicPolicyLink[];
@@ -171,6 +174,7 @@ export async function requestPinnedHttps(
         ...(result.tlsAuthorizationError === undefined ? {} : { tlsAuthorizationError: result.tlsAuthorizationError }),
         tlsProtocol: result.tlsProtocol,
         securityHeaders: result.securityHeaders,
+        hstsPolicy: result.hstsPolicy,
         ...(result.passivePageSignals
           ? { passivePageSignals: result.passivePageSignals }
           : {}),
@@ -246,6 +250,7 @@ type MakeRequestResult = {
   tlsAuthorizationError?: string;
   tlsProtocol: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | undefined;
   securityHeaders: SecurityHeaderEvidence | null;
+  hstsPolicy: PublicAuditHstsPolicyV2;
   bytesCount: number;
   passivePageSignals?: ReturnType<typeof inspectPassivePageSignals>;
   publicPolicyPageInspectable?: boolean;
@@ -377,6 +382,7 @@ function makeRequest(input: MakeRequestInput): Promise<MakeRequestResult> {
               response.headers,
               "https",
             ).evidence,
+            hstsPolicy: evaluatePublicAuditHstsPolicyV2({ finalScheme: "https", headers: response.headers }),
             bytesCount: getReceivedBytesCount(socket, receivedBytes),
             ...(passivePageSignals ? { passivePageSignals } : {}),
             ...(publicPolicyPageInspectable === undefined

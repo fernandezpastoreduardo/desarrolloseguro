@@ -7,6 +7,10 @@ import {
   PUBLIC_AUDIT_TRANSPORT_HTTP_HOMEPAGE_KIND_V2,
   parseTransportHttpHomepageEvidenceV2,
 } from "./public-audit-transport-http-homepage-v2.js";
+import {
+  PUBLIC_AUDIT_TRANSPORT_HSTS_POLICY_KIND_V2,
+  parseTransportHstsPolicyEvidenceV2,
+} from "./public-audit-transport-hsts-policy-v2.js";
 import type {
   PublicAuditPublishedDataFlowV1,
   PublicAuditPublishedEvidenceV1,
@@ -700,6 +704,15 @@ function validatePublicDestination(
 }
 
 function validateMeasurementEvidence(row: Record<string, unknown>): void {
+  if (row.kind === PUBLIC_AUDIT_TRANSPORT_HSTS_POLICY_KIND_V2) {
+    // Sin `branch`: como el hecho de transporte, la política HSTS es autocontenida y la valida su parser.
+    try {
+      parseTransportHstsPolicyEvidenceV2(row);
+    } catch {
+      invalid();
+    }
+    return;
+  }
   if (row.kind === PUBLIC_AUDIT_TRANSPORT_HTTP_HOMEPAGE_KIND_V2) {
     // Sin `branch`: el hecho de transporte es autocontenido y lo valida su propio parser.
     try {
