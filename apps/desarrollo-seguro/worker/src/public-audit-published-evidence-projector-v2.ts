@@ -37,7 +37,10 @@ export function projectPublicAuditPublishedEvidenceV2(
       measurements.evidence.flatMap((measurement) => measurement.kind === "web_storage" ? [measurement] : []),
     );
     const evidence = [
-      ...measurements.evidence.map((measurement) => projectEvidence(measurement, captureRows, storageLabels)),
+      // El hecho de transporte (tarea 2) aún no tiene fila publicable: su presentación es una tarea posterior.
+      ...measurements.evidence.flatMap((measurement) => measurement.kind === "transport_http_homepage"
+        ? []
+        : [projectEvidence(measurement, captureRows, storageLabels)]),
       ...projectIdentifierTransmissionEvidenceV2(facts),
     ];
     const parsed = parsePublicAuditPublishedEvidenceV1({
@@ -138,7 +141,7 @@ type CapturePhaseLike = {
 };
 
 function projectEvidence(
-  measurement: PublicAuditDeterministicEvidenceV1,
+  measurement: Exclude<PublicAuditDeterministicEvidenceV1, { kind: "transport_http_homepage" }>,
   captureRows: readonly CaptureRow[],
   storageLabels: PublicAuditUnrecognizedStorageKeyLabelsV1,
 ): PublicAuditPublishedEvidenceV1 {
