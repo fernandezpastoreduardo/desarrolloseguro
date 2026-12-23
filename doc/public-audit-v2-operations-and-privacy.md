@@ -210,3 +210,13 @@ Lista mínima de comprobación, por pieza:
    defecto en `compose.production.yaml` coincide con lo decidido.
 4. Si guarda evidencias, las reglas de la sección 3 están implementadas.
 5. El diagnóstico de fallos devuelve un motivo cerrado y seguro.
+
+## 6. Nota provisional por HTTP sin cifrar (informe incompleto)
+
+Cuando la observación esencial no está completa y el informe tiene un hallazgo
+técnico acreditado de «HTTP sin cifrar» respaldado por una respuesta HTTP 2xx de
+la portada, el veredicto muestra el aviso «Nota provisional…» con el texto
+aprobado. El aviso no tiene sello de conformidad y la nota no entra en
+rankings, comparativas ni medias. Spec: `agentic-guidelines/desarrollo-seguro/public-audit-v2-provisional-note-http.md`.
+Pendiente de decisión de producto: con observación incompleta el motor no
+calcula número, así que el aviso aparece sin cifra de nota.
