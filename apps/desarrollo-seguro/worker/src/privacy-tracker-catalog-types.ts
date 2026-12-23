@@ -44,7 +44,7 @@ export interface PrivacyTrackerCuratedEntry {
   /** Documentación oficial del proveedor verificada accesible. */
   readonly sourceUrl: string;
   /** Fecha de la última comprobación de `sourceUrl` y de los nombres/hosts declarados. */
-  readonly sourceVerifiedAt: "2026-12-16" | "2026-12-21" | "2026-12-22";
+  readonly sourceVerifiedAt: "2026-12-16" | "2026-12-21" | "2026-12-22" | "2026-12-23";
 }
 
 export type PrivacyTrackerHostClassification =

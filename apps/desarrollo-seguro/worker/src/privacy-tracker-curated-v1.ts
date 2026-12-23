@@ -212,7 +212,7 @@ export const PRIVACY_TRACKER_CURATED_V1: readonly PrivacyTrackerCuratedEntry[] =
     // `_pin_aem`: cookie de primera parte que el píxel de Pinterest fija en ciertas regiones al activar la coincidencia
     // mejorada automática; guarda información de clientes con hash (página oficial de parámetros y cookies, 2026-12-22)
     // y persiste un año (página oficial de coincidencia mejorada automática). Sin host: no se reconoce en dominios de
-    // Pinterest, solo como primera parte del sitio auditado. `_epik` y `_derived_epik` siguen pendientes.
+    // Pinterest, solo como primera parte del sitio auditado.
     providerId: "pinterest-enhanced-match",
     provider: "Pinterest Tag",
     referenceProvider: "Pinterest",
@@ -222,6 +222,23 @@ export const PRIVACY_TRACKER_CURATED_V1: readonly PrivacyTrackerCuratedEntry[] =
     firstPartyNames: ["_pin_aem"],
     sourceUrl: "https://help.pinterest.com/en/business/article/pinterest-tag-parameters-and-cookies",
     sourceVerifiedAt: "2026-12-22",
+    referencePurpose: "advertising",
+    referenceDuration: "1 año",
+  },
+  {
+    // `_epik` y `_derived_epik`: cookies de publicidad de la etiqueta de Pinterest que la página de parámetros y cookies
+    // describe en un contexto propio en el dominio del sitio, con duración de un año (decisión del desarrollador
+    // 2026-12-23, dictamen n.º 14, 9.2). Sin host: no se reconocen en dominios de Pinterest. La duración real sale de la
+    // cookie observada, no de esta referencia.
+    providerId: "pinterest-epik",
+    provider: "Pinterest Tag",
+    referenceProvider: "Pinterest",
+    category: "advertising",
+    hostnames: [],
+    cookieNames: ["_epik", "_derived_epik"],
+    firstPartyNames: ["_epik", "_derived_epik"],
+    sourceUrl: "https://help.pinterest.com/es/business/article/pinterest-tag-parameters-and-cookies",
+    sourceVerifiedAt: "2026-12-23",
     referencePurpose: "advertising",
     referenceDuration: "1 año",
   },

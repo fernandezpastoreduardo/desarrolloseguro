@@ -3,7 +3,6 @@ import { createPrivacyTrackerCatalog, classifyTrackerCookie, classifyTrackerHost
 import type { PrivacyTrackerCuratedEntry } from "./privacy-tracker-catalog-types.js";
 import { createPrivacyTrackerSeed, createPrivacyTrackerSeedV1, parseSeedDomains } from "./privacy-tracker-seed.js";
 import { PRIVACY_TRACKER_SEED_V1_DOMAINS } from "./privacy-tracker-seed-v1-data.js";
-import { PRIVACY_TRACKER_PENDING_COOKIES } from "./privacy-tracker-pending-cookies.js";
 
 const SYNTHETIC_CURATED: readonly PrivacyTrackerCuratedEntry[] = [
   {
@@ -29,7 +28,7 @@ describe("curated tracker data v1", () => {
   it("has official https sources, the review date and normalized hostnames", () => {
     for (const entry of PRIVACY_TRACKER_CURATED_V1) {
       expect(entry.sourceUrl.startsWith("https://")).toBe(true);
-      expect(["2026-12-16", "2026-12-21", "2026-12-22"]).toContain(entry.sourceVerifiedAt);
+      expect(["2026-12-16", "2026-12-21", "2026-12-22", "2026-12-23"]).toContain(entry.sourceVerifiedAt);
       // Una entrada solo de primera parte (sin host de proveedor) debe declarar al menos un nombre de primera parte.
       expect(entry.hostnames.length > 0 || entry.firstPartyNames.length > 0, entry.providerId).toBe(true);
       for (const hostname of entry.hostnames) {
@@ -360,41 +359,45 @@ describe("curated Pinterest cookies (2026-12-21)", () => {
   });
 });
 
-describe("pending advertising cookies without verified official source (dictamen 14, 7.1)", () => {
-  const PENDING_NAMES = ["_epik", "_derived_epik"];
+describe("advertising cookies _epik and _derived_epik (dictamen 14, 9.2, decision 2026-12-23)", () => {
+  const EPIK_NAMES = ["_epik", "_derived_epik"];
 
-  it("lists _epik and _derived_epik as pending, both advertising, without any value field", () => {
-    expect(PRIVACY_TRACKER_PENDING_COOKIES.map((item) => item.cookieName)).toEqual(PENDING_NAMES);
-    for (const item of PRIVACY_TRACKER_PENDING_COOKIES) {
-      expect(item).toMatchObject({ referenceCategory: "advertising", status: "pending_official_source" });
-      expect(Object.keys(item).sort()).toEqual(["cookieName", "referenceCategory", "referencePurpose", "status"]);
+  it("recognizes _epik and _derived_epik only as first-party cookies of the audited site", () => {
+    for (const name of EPIK_NAMES) {
+      expect(classifyTrackerCookie(name, "example.com", "example.com"), name).toEqual({
+        recognized: true, providerId: "pinterest-epik", provider: "Pinterest Tag", category: "advertising", basis: "first_party_site",
+      });
     }
   });
 
-  it("does not incorporate them into the curated catalog, so no entry carries their names or a verified source", () => {
-    for (const entry of PRIVACY_TRACKER_CURATED_V1) {
-      for (const name of PENDING_NAMES) {
-        expect(entry.cookieNames, `${entry.providerId} ${name}`).not.toContain(name);
-        expect(entry.firstPartyNames, `${entry.providerId} ${name}`).not.toContain(name);
-        expect(entry.pendingVerificationCookieNames ?? [], `${entry.providerId} ${name}`).not.toContain(name);
-      }
-    }
-  });
-
-  it("does not recognize them on any domain, including the Pinterest tag domain and the site itself", () => {
-    for (const name of PENDING_NAMES) {
-      for (const domain of [".ct.pinterest.com", ".pinterest.com", ".epik.com", "example.com"]) {
+  it("does not recognize them on Pinterest domains or other domains, with or without the audited site", () => {
+    for (const name of EPIK_NAMES) {
+      for (const domain of [".ct.pinterest.com", ".pinterest.com", "www.pinterest.com", ".epik.com", "other.example.org"]) {
         expect(classifyTrackerCookie(name, domain), `${name} ${domain}`).toMatchObject({ recognized: false });
         expect(classifyTrackerCookie(name, domain, "example.com"), `${name} ${domain} site`).toMatchObject({ recognized: false });
       }
     }
   });
 
-  it("does not treat a partial name as a match for a pending cookie", () => {
-    expect(classifyTrackerCookie("_epi", ".ct.pinterest.com")).toMatchObject({ recognized: false });
-    expect(classifyTrackerCookie("epik", ".ct.pinterest.com", "example.com")).toMatchObject({ recognized: false });
-    expect(classifyTrackerCookie("_pin_aem_x", ".ct.pinterest.com")).toMatchObject({ recognized: false });
-    expect(classifyTrackerCookie("_pin_aem_ls", "example.com", "example.com")).toMatchObject({ recognized: false });
+  it("does not treat partial, suffixed or differently cased names as _epik", () => {
+    expect(classifyTrackerCookie("_epi", "example.com", "example.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("epik", "example.com", "example.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("_epik_x", "example.com", "example.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("_EPIK", "example.com", "example.com")).toMatchObject({ recognized: false });
+  });
+
+  it("carries the Pinterest reference, 1 year and the help page verified on 2026-12-23, without host", () => {
+    const entry = PRIVACY_TRACKER_CURATED_V1.find((item) => item.providerId === "pinterest-epik");
+    expect(entry).toMatchObject({
+      hostnames: [],
+      cookieNames: EPIK_NAMES,
+      firstPartyNames: EPIK_NAMES,
+      category: "advertising",
+      referenceProvider: "Pinterest",
+      referencePurpose: "advertising",
+      referenceDuration: "1 año",
+      sourceVerifiedAt: "2026-12-23",
+    });
   });
 
   it("recognizes _pin_aem (2026-12-22) only as first-party cookie of the audited site, never on Pinterest domains", () => {

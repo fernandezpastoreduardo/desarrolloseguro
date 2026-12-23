@@ -69,7 +69,7 @@ Favorable a incorporarlas como tecnologías ordinariamente no exentas, sin perju
 Reglas de incorporación:
 
 - Cada entrada requiere `sourceUrl` oficial (https) y `reviewedAt`, como el resto de datos curados (regla 9). El dominio de cada entrada se fija con su fuente documental verificada; no se completa por inferencia.
-- Sin fuente oficial verificada para una entrada, esta no se incorpora y queda como pendiente de catálogo. Estado (2026-12-22): `_pin_aem` se incorpora como primera parte (sección 9.1). `_epik` y `_derived_epik` quedan en `src/privacy-tracker-pending-cookies.ts` como `pending_official_source`, sin entrada de curación porque su fuente oficial no fija dominio ni naturaleza de primera o tercera parte (sección 9.2). `_pinterest_ct_ua` ya estaba restringida a `ct.pinterest.com`. `ttp` sigue sin reconocerse (sección 9.3).
+- Sin fuente oficial verificada para una entrada, esta no se incorpora y queda como pendiente de catálogo. Estado (2026-12-23): `_pin_aem` se incorpora como primera parte (sección 9.1). `_epik` y `_derived_epik` se incorporan como primera parte del sitio auditado por decisión del desarrollador de 2026-12-23 (sección 9.2); la lista de pendientes `privacy-tracker-pending-cookies.ts` se retira. `_pinterest_ct_ua` ya estaba restringida a `ct.pinterest.com`. `ttp` sigue sin reconocerse (sección 9.3).
 - `_pin_aem`: aplicar hash a información personal no implica anonimización. No se afirma que la cookie contenga información anónima ni que el sitio transmita correos, teléfonos o nombres por detectar su presencia; eso requiere evidencias técnicas específicas. No se conserva el valor íntegro de la cookie cuando su nombre, dominio, atributos y momento de instalación bastan. Fundamento: art. 22.2 LSSI; arts. 4.1, 4.5, 5 y 6 RGPD.
 
 ### 7.2 `_pinterest_ct_ua`: dominio restringido
@@ -139,7 +139,18 @@ Definición: una cookie solo se incorpora al catálogo si una fuente oficial del
 - Literal (coincidencia mejorada): «Depending on the visitor's region, the tag uses either a first-party localStorage entry (_pin_aem_ls) or a first-party cookie (_pin_aem) on your site's domain. Both are first-party to your site, persist for one year and can be deleted by the person at any time».
 - Tratamiento: entrada `pinterest-enhanced-match` con `hostnames: []`, `cookieNames` y `firstPartyNames` = `["_pin_aem"]`. Se reconoce solo en el dominio del sitio auditado. No se reconoce en `.pinterest.com` ni en `ct.pinterest.com`. `_pin_aem_ls` (localStorage) no es cookie y no se reconoce. Categoría `advertising`, duración de referencia 1 año. Fundamento: dictamen n.º 14, 7.1 (favorable).
 
-### 9.2 `_epik` y `_derived_epik` (Pinterest): siguen pendientes
+### 9.2 `_epik` y `_derived_epik` (Pinterest): incorporadas como primera parte
+
+- Decisión del desarrollador (2026-12-23): incorporarlas con categoría publicidad, contexto de primera parte (dominio del sitio anunciante) y duración declarada de un año. Esta decisión sustituye al estado pendiente de la versión del 2026-12-22 de esta sección.
+- Fuente: [Parámetros de etiquetas y cookies de Pinterest](https://help.pinterest.com/es/business/article/pinterest-tag-parameters-and-cookies), verificada el 2026-12-23 contra el HTML de la página. Literales:
+  - «La etiqueta de Pinterest crea y accede a cookies en un contexto propio en el dominio de tu sitio, lo que aumenta la visibilidad del tráfico de Pinterest en tu sitio.»
+  - «Las cookies se conservan durante un año desde que instalas la etiqueta, pero la persona puede eliminarlas en cualquier momento.»
+  - Por nombre, la misma página lista `_epik` y `_derived_epik` entre las cookies que lee la etiqueta de Pinterest. Su finalidad de referencia es publicitaria (tabla de la sección 7.1).
+- Fuente no accesible: la página de la API de conversiones de developers.pinterest.com no pudo leerse en la verificación del 2026-12-23 (bloqueo de acceso), así que no se utiliza como respaldo.
+- Tratamiento: entrada curada `pinterest-epik` con `hostnames: []`, `cookieNames` y `firstPartyNames` = `["_epik", "_derived_epik"]`, `referenceDuration: "1 año"`, `sourceVerifiedAt: "2026-12-23"`. Se reconocen solo como primera parte del sitio auditado; no en `.pinterest.com`, `ct.pinterest.com` ni otros dominios.
+- Condición de acreditación: la coincidencia por nombre y dominio se presenta como «Tecnología asociada a Pinterest en el catálogo de referencia» (`catalog_match`). Para elevarla a hallazgo acreditado hace falta corroborar la asociación con Pinterest Tag en la observación, con el mismo mecanismo que `_pin_aem` (`observed_communication` con infraestructura identificada de Pinterest). El catálogo no lo produce por sí mismo.
+- Duración: la de referencia (1 año) es texto de la fuente. La duración real sale de la cookie observada, no del catálogo.
+- `ttp` de TikTok no se modifica en esta decisión.
 
 - Fuente: la misma página de parámetros y cookies. Literales: «_epik is placed by the JavaScript tag based on information sent from Pinterest with promoted traffic to help identify the user.» y «_derived_epik is placed by the Pinterest tag when a match is identified when no cookies are present, such as enhanced match.»
 - Lo que la fuente no declara: naturaleza de primera o tercera parte y dominio por cookie, y duración propia de cada una. La frase general «The cookies are persistent for one year from when you install the tag» no las menciona por nombre, y la frase «The Pinterest tag creates and accesses cookies in a first-party context on your site domain» tampoco las nombra. Atribuir a ambas la primera parte sería inferencia.
@@ -154,4 +165,4 @@ Definición: una cookie solo se incorpora al catálogo si una fuente oficial del
 ### 9.4 Preguntas pendientes
 
 1. Dictamen de Luna: ¿el fragmento de 9.3 satisface el requisito de comprobación documental independiente del dictamen n.º 15, 8.3, de forma que `ttp` pueda activarse como cookie de primera parte con categoría publicidad?
-2. Para `_epik` y `_derived_epik`: ¿hay fuente oficial de Pinterest que declare su naturaleza de primera o tercera parte y su duración? Si la respuesta es no, siguen pendientes sin dominio.
+2. Resuelta el 2026-12-23 por decisión del desarrollador: `_epik` y `_derived_epik` son de primera parte del sitio auditado con duración de referencia de un año (sección 9.2).
