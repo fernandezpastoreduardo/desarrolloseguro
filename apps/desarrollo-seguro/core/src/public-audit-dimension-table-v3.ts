@@ -30,6 +30,8 @@ export const PUBLIC_AUDIT_DIMENSION_TABLE_V1 = Object.freeze({
   tracker_request_after_reject_v1: "privacy",
   tracker_identifier_candidate_before_choice_v1: "candidate",
   tls_certificate_failure_v1: "outside_initial",
+  tls_obsolete_protocols_v1: "outside_initial",
+  https_redirect_missing_v1: "outside_initial",
   security_header_absent_v1: "outside_initial",
   http_server_error_v1: "outside_initial",
   dns_no_public_address_v1: "outside_initial",

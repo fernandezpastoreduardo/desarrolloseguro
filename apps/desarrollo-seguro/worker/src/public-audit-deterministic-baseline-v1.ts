@@ -40,6 +40,10 @@ export type PublicAuditDeterministicEvidenceV1 = {
   aaaaRecordCount?: number;
   certificateValid?: boolean;
   hostnameMatches?: boolean;
+  /** Solo cuando la sonda de versiones TLS se ejecutó: true = el handshake con TLS 1.0 se completó. */
+  tls10Accepted?: boolean;
+  /** Solo cuando la sonda de versiones TLS se ejecutó: true = el handshake con TLS 1.1 se completó. */
+  tls11Accepted?: boolean;
   protocol?: "TLSv1.2" | "TLSv1.3";
   statusCode?: number;
   redirectedToHttps?: boolean;
@@ -101,7 +105,8 @@ const CONTROL_DEFINITIONS: readonly ControlDefinition[] = [
   },
   {
     controlId: "DS-TLS-01",
-    allowedFields: new Set(["certificateValid", "hostnameMatches", "protocol"]),
+    // tls10Accepted/tls11Accepted are optional: present only when the transport-v1 version probe ran.
+    allowedFields: new Set(["certificateValid", "hostnameMatches", "protocol", "tls10Accepted", "tls11Accepted"]),
     requiredFields: ["certificateValid", "hostnameMatches", "protocol"],
     observe: (source, hostname, signal) => source.observeTls(hostname, signal, "/"),
   },
@@ -350,7 +355,7 @@ function hasRequiredField(
 }
 
 function isAllowedValue(field: string, value: unknown): boolean {
-  if (["certificateValid", "hostnameMatches", "redirectedToHttps", "hsts", "nosniff", "frameProtection", "referrerPolicy", "csp"].includes(field)) return typeof value === "boolean";
+  if (["certificateValid", "hostnameMatches", "redirectedToHttps", "hsts", "nosniff", "frameProtection", "referrerPolicy", "csp", "tls10Accepted", "tls11Accepted"].includes(field)) return typeof value === "boolean";
   if (["aRecordCount", "aaaaRecordCount"].includes(field)) return Number.isSafeInteger(value) && typeof value === "number" && value >= 0 && value <= 32;
   if (field === "statusCode") return isHttpStatus(value);
   if (field === "redirectStatusCode") return value === null || isHttpStatus(value);

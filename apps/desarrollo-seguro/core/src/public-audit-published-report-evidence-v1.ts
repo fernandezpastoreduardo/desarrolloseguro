@@ -6,6 +6,7 @@ import {
   type PublicAuditPerformanceStatusV1,
 } from "./public-audit-performance-measurement-v1.js";
 import { isRecord } from "./public-audit-strict-guards-v2.js";
+import { PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOL_FIELDS_V1 } from "./public-audit-tls-obsolete-protocols-v1.js";
 import {
   isPublicAuditCookieNameV2,
   isPublicAuditStorageKeyV2,
@@ -39,7 +40,7 @@ export const PUBLIC_AUDIT_PUBLISHED_EVIDENCE_TYPES_V1 = [
   "network", "dns", "tls", "headers", "storage", "websocket", "send_beacon",
   "iframe", "script", "form", "consent", "entity_attribution",
   "cookie", "web_storage", "third_party_request",
-  "identifier_measurement", "identifier_transmission", "performance_measurement",
+  "identifier_measurement", "identifier_transmission", "performance_measurement", "transport_http_homepage",
 ] as const;
 /** Filas de la medición sin cookies (C3b-1 y tras rechazar). Solo existen en `before_consent` o `rejected`; no declaran categoría de dato. */
 const IDENTIFIER_PROVIDER_ID = /^[a-z0-9-]{1,64}$/u;
@@ -61,7 +62,7 @@ type EvidenceBase = {
 export type PublicAuditPublishedEvidenceV1 = EvidenceBase & (
   | { type: "network"; hostname: string; resourceType: string; scheme: "http" | "https"; method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS" | "OTHER"; outcome: "completed" | "failed" | "blocked" | "pending"; statusCode: number | null; dataCategory: (typeof PUBLIC_AUDIT_DATA_CATEGORIES_V1)[number] }
   | { type: "dns"; hostname: string; status: "resolved" | "resolution_failed"; aRecordCount: number | null; aaaaRecordCount: number | null; addressClass: "all_public" | "contains_non_public" | "unknown"; authorization: "authorized" | "blocked" | "unknown" }
-  | { type: "tls"; hostname: string; protocol: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | "other" | null; certificate: "valid" | "invalid" | "expired" | "self_signed" | "unknown"; hostnameMatch: "match" | "mismatch" | "unknown" }
+  | { type: "tls"; hostname: string; protocol: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | "other" | null; certificate: "valid" | "invalid" | "expired" | "self_signed" | "unknown"; hostnameMatch: "match" | "mismatch" | "unknown"; tls10Accepted?: boolean; tls11Accepted?: boolean }
   | { type: "headers"; hostname: string; statusCode: number; hsts: boolean; nosniff: boolean; frameProtection: boolean; referrerPolicy: boolean; csp: boolean }
   | { type: "storage"; hostname: string; storageKind: "cookie" | "local_storage" | "session_storage" | "indexed_db"; operation: "read" | "write" | "delete"; dataCategory: (typeof PUBLIC_AUDIT_DATA_CATEGORIES_V1)[number] }
   | { type: "cookie"; hostname: string; name: string; secure: boolean; httpOnly: boolean; sameSite: (typeof PUBLIC_AUDIT_COOKIE_SAME_SITE_V2)[number]; session: boolean; setBy: (typeof PUBLIC_AUDIT_COOKIE_SET_BY_V2)[number]; firstParty: boolean; recognition: PublicAuditPublishedTrackerRecognitionV1 | null }
@@ -77,6 +78,8 @@ export type PublicAuditPublishedEvidenceV1 = EvidenceBase & (
   | { type: "identifier_transmission"; providerId: string; proof: PublicAuditIdentifierProofV1 }
   /** Referencia de la fila `performance_measurement` de un perfil (solo números, perfil y estado; sin URLs ni valores de página). */
   | { type: "performance_measurement"; profile: PublicAuditPerformanceProfileV1; status: PublicAuditPerformanceStatusV1 }
+  /** Respuesta de la portada por `http://` (hecho `transport_http_homepage`): host, esquema y código. Sin cuerpo ni cabeceras. */
+  | { type: "transport_http_homepage"; hostname: string; scheme: "http"; statusCode: number }
 );
 
 export type PublicAuditPublishedRecipientAttributionV1 = {
@@ -153,8 +156,9 @@ function parseEvidence(input: unknown, sourceRefs: ReadonlySet<string>, legacyMe
     return { ...base, type: "dns", hostname: host(input.hostname), status: enumValue(input.status, ["resolved", "resolution_failed"] as const), aRecordCount: nullableCount(input.aRecordCount), aaaaRecordCount: nullableCount(input.aaaaRecordCount), addressClass: enumValue(input.addressClass, ["all_public", "contains_non_public", "unknown"] as const), authorization: enumValue(input.authorization, ["authorized", "blocked", "unknown"] as const) };
   }
   if (input.type === "tls") {
-    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "protocol", "certificate", "hostnameMatch"]);
-    return { ...base, type: "tls", hostname: host(input.hostname), protocol: input.protocol === null ? null : enumValue(input.protocol, ["TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3", "other"] as const), certificate: enumValue(input.certificate, ["valid", "invalid", "expired", "self_signed", "unknown"] as const), hostnameMatch: enumValue(input.hostnameMatch, ["match", "mismatch", "unknown"] as const) };
+    const obsoleteFields = PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOL_FIELDS_V1.filter((field) => Object.hasOwn(input, field));
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "protocol", "certificate", "hostnameMatch", ...obsoleteFields]);
+    return { ...base, type: "tls", hostname: host(input.hostname), protocol: input.protocol === null ? null : enumValue(input.protocol, ["TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3", "other"] as const), certificate: enumValue(input.certificate, ["valid", "invalid", "expired", "self_signed", "unknown"] as const), hostnameMatch: enumValue(input.hostnameMatch, ["match", "mismatch", "unknown"] as const), ...(obsoleteFields.includes("tls10Accepted") ? { tls10Accepted: boolean(input.tls10Accepted) } : {}), ...(obsoleteFields.includes("tls11Accepted") ? { tls11Accepted: boolean(input.tls11Accepted) } : {}) };
   }
   if (input.type === "headers") {
     exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "statusCode", "hsts", "nosniff", "frameProtection", "referrerPolicy", "csp"]);
@@ -226,6 +230,11 @@ function parseEvidence(input: unknown, sourceRefs: ReadonlySet<string>, legacyMe
     exact(input, ["evidenceRef", "type", "phase", "observedAt", "profile", "status"]);
     if (base.phase !== "before_consent") invalid();
     return { ...base, type: "performance_measurement", profile: enumValue(input.profile, PUBLIC_AUDIT_PERFORMANCE_PROFILES_V1), status: enumValue(input.status, PUBLIC_AUDIT_PERFORMANCE_STATUSES_V1) };
+  }
+  if (input.type === "transport_http_homepage") {
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "scheme", "statusCode"]);
+    if (base.phase !== "before_consent") invalid();
+    return { ...base, type: "transport_http_homepage", hostname: host(input.hostname), scheme: enumValue(input.scheme, ["http"] as const), statusCode: status(input.statusCode) };
   }
   exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "attribute", "value", "sourceRefs"]);
   const entitySourceRefs = references(input.sourceRefs, sourceRefs, false);

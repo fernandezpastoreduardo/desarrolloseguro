@@ -2,6 +2,11 @@ import {
   parsePublicAuditPublishedReportV1,
   type PublicAuditPublishedReportV1,
 } from "./public-audit-published-report-v1.js";
+import { PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOL_FIELDS_V1 } from "./public-audit-tls-obsolete-protocols-v1.js";
+import {
+  PUBLIC_AUDIT_TRANSPORT_HTTP_HOMEPAGE_KIND_V2,
+  parseTransportHttpHomepageEvidenceV2,
+} from "./public-audit-transport-http-homepage-v2.js";
 import type {
   PublicAuditPublishedDataFlowV1,
   PublicAuditPublishedEvidenceV1,
@@ -695,6 +700,15 @@ function validatePublicDestination(
 }
 
 function validateMeasurementEvidence(row: Record<string, unknown>): void {
+  if (row.kind === PUBLIC_AUDIT_TRANSPORT_HTTP_HOMEPAGE_KIND_V2) {
+    // Sin `branch`: el hecho de transporte es autocontenido y lo valida su propio parser.
+    try {
+      parseTransportHttpHomepageEvidenceV2(row);
+    } catch {
+      invalid();
+    }
+    return;
+  }
   const base = ["evidenceRef", "phase", "observedAt", "branch", "checkpoint", "hostname", "kind"];
   const typeKeys: Record<string, string[]> = {
     dns: ["status", "aRecordCount", "aaaaRecordCount", "addressClass", "authorization"],
@@ -706,7 +720,9 @@ function validateMeasurementEvidence(row: Record<string, unknown>): void {
     third_party_request: ["resourceType", "statusCode", "outcome", "hasIdentifierParam", "recognition"],
   };
   const keys = typeKeys[String(row.kind)];
-  if (!keys || !hasExactKeys(row, [...base, ...keys]) || !["reject", "accept_withdraw"].includes(String(row.branch)) ||
+  const optionalKeys = row.kind === "tls" ? [...PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOL_FIELDS_V1] : [];
+  if (!keys || !hasExactKeys(row, [...base, ...keys], optionalKeys) || !["reject", "accept_withdraw"].includes(String(row.branch)) ||
+      optionalKeys.some((key) => Object.hasOwn(row, key) && typeof row[key] !== "boolean") ||
       !["initial", "after_action", "after_reload"].includes(String(row.checkpoint))) invalid();
   if (PUBLISHED_BROWSER_KINDS.includes(String(row.kind))) {
     validatePublishedBrowserRow(row);

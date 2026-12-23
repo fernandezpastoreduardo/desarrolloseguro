@@ -79,6 +79,15 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
     title: "Certificado TLS emitido para otro nombre",
     description: "El certificado es de confianza, pero no está emitido para el nombre del dominio auditado.",
   },
+  tls_obsolete_protocols_accepted: {
+    title: "El sitio acepta protocolos TLS obsoletos",
+    description: "El servidor acepta conexiones HTTPS con TLS 1.0 o TLS 1.1, versiones retiradas que tienen debilidades conocidas y ya no deberían usarse.",
+  },
+  // Texto aprobado (dictamen n.º 22, variante A). La dirección se sustituye en presentación con `fillPublicAuditExaminedAddressV1`.
+  https_redirect_missing: {
+    title: "El sitio sirve su contenido mediante HTTP sin cifrar",
+    description: `Durante el análisis se comprobó que, al acceder a [dirección examinada] mediante HTTP, el servidor sirvió contenido sin redirigir la conexión a HTTPS. Este resultado describe el comportamiento del servidor ante una solicitud directa de la herramienta de análisis. El comportamiento de un navegador que aplique una política HSTS puede ser diferente.`,
+  },
   tls_certificate_not_verifiable: {
     title: "Certificado TLS no verificable",
     description: "La conexión HTTPS no superó la verificación estricta del certificado por un motivo distinto de caducidad, autofirma o nombre.",
@@ -176,6 +185,17 @@ export function resolvePublicAuditSummaryCopyV1(
 export function removePublicAuditLegalConsequenceBlockV1(description: string): string {
   const suffix = ` ${PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1}`;
   return description.endsWith(suffix) ? description.slice(0, -suffix.length) : description;
+}
+
+/** Marcador de la dirección examinada en los textos aprobados (dictamen n.º 22). */
+export const PUBLIC_AUDIT_EXAMINED_ADDRESS_PLACEHOLDER_V1 = "[dirección examinada]";
+
+/**
+ * Sustituye el marcador por la dirección que la herramienta pidió (`http://<host>/`, la portada sin cifrar). El host
+ * procede del informe ya validado; el texto sin marcador no cambia.
+ */
+export function fillPublicAuditExaminedAddressV1(description: string, hostname: string): string {
+  return description.split(PUBLIC_AUDIT_EXAMINED_ADDRESS_PLACEHOLDER_V1).join(`http://${hostname}/`);
 }
 
 /** Unknown finding codes receive fixed copy; their raw value is never returned to presentation. */

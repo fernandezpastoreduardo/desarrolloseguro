@@ -14,11 +14,16 @@ const INPUT_KEYS = [
   "bundle", "navigationEvents", "runId", "hostname", "startedAt", "completedAt", "status", "profileVersion",
   "deterministicRulesVersion", "lunaModelVersion", "stages", "consentStates", "sources", "observations", "coverage",
 ];
+const OPTIONAL_INPUT_KEYS = ["transportHttpHomepage"];
 
 export type PublicAuditRunComposerV2Input = Omit<
   PublicAuditRunAssemblerV2Input,
   "navigationEvents" | "deterministicMeasurements"
-> & { navigationEvents: unknown };
+> & {
+  navigationEvents: unknown;
+  /** Hechos `transport_http_homepage` (tarea 2 del hallazgo B). Ausente: la run no cambia. */
+  transportHttpHomepage?: readonly unknown[];
+};
 
 export type PublicAuditRunComposerV2Result = {
   run: PublicAuditRunV2;
@@ -31,16 +36,18 @@ export type PublicAuditRunComposerV2Result = {
 /** Composes one correlated capture bundle into the validated Run and its published deterministic evidence. */
 export function composePublicAuditRunV2(input: PublicAuditRunComposerV2Input): PublicAuditRunComposerV2Result {
   try {
-    if (!isRecord(input) || !hasExactKeys(input, INPUT_KEYS)) invalid();
+    if (!isRecord(input) || !hasExactKeys(input, INPUT_KEYS, OPTIONAL_INPUT_KEYS)) invalid();
+    const { transportHttpHomepage, ...assemblerFields } = input;
     const bundle = requireValidatedPublicAuditCaptureBundleV2(input.bundle);
     const projection = projectPublicAuditRunEvidenceV2({
       bundle,
       navigationEvents: input.navigationEvents,
       startedAt: input.startedAt,
       completedAt: input.completedAt,
+      ...(transportHttpHomepage === undefined ? {} : { transportHttpHomepage }),
     });
     const runInput: PublicAuditRunAssemblerV2Input = {
-      ...input,
+      ...assemblerFields,
       navigationEvents: projection.navigationEvents,
       deterministicMeasurements: projection.deterministicMeasurements,
     };
@@ -62,9 +69,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
     (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 }
 
-function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+/** Claves exigidas más las opcionales presentes; una clave opcional nunca se añade vacía. */
+function hasExactKeys(value: Record<string, unknown>, keys: readonly string[], optional: readonly string[] = []): boolean {
   const actual = Reflect.ownKeys(value);
-  return actual.length === keys.length && actual.every((key) => typeof key === "string" && keys.includes(key));
+  return actual.every((key) => typeof key === "string" && (keys.includes(key) || optional.includes(key))) &&
+    keys.every((key) => Object.hasOwn(value, key));
 }
 
 function invalid(): never {

@@ -37,7 +37,9 @@ export function projectPublicAuditPublishedEvidenceV2(
       measurements.evidence.flatMap((measurement) => measurement.kind === "web_storage" ? [measurement] : []),
     );
     const evidence = [
-      ...measurements.evidence.map((measurement) => projectEvidence(measurement, captureRows, storageLabels)),
+      ...measurements.evidence.map((measurement) => measurement.kind === "transport_http_homepage"
+        ? projectTransportHttpHomepage(measurement)
+        : projectEvidence(measurement, captureRows, storageLabels)),
       ...projectIdentifierTransmissionEvidenceV2(facts),
     ];
     const parsed = parsePublicAuditPublishedEvidenceV1({
@@ -137,8 +139,26 @@ type CapturePhaseLike = {
   thirdPartyRequests: unknown;
 };
 
+/**
+ * El hecho de transporte es autocontenido: no se correlaciona con una fila de captura (la captura no lo contiene), así
+ * que su fila publicada sale directamente de la medición ya validada por su parser.
+ */
+function projectTransportHttpHomepage(
+  measurement: Extract<PublicAuditDeterministicEvidenceV1, { kind: "transport_http_homepage" }>,
+): PublicAuditPublishedEvidenceV1 {
+  return {
+    evidenceRef: measurement.evidenceRef,
+    phase: measurement.phase,
+    observedAt: measurement.observedAt,
+    type: "transport_http_homepage",
+    hostname: measurement.hostname,
+    scheme: measurement.scheme,
+    statusCode: measurement.statusCode,
+  };
+}
+
 function projectEvidence(
-  measurement: PublicAuditDeterministicEvidenceV1,
+  measurement: Exclude<PublicAuditDeterministicEvidenceV1, { kind: "transport_http_homepage" }>,
   captureRows: readonly CaptureRow[],
   storageLabels: PublicAuditUnrecognizedStorageKeyLabelsV1,
 ): PublicAuditPublishedEvidenceV1 {
@@ -181,6 +201,8 @@ function projectEvidence(
       return {
         ...base, type: "tls", hostname: measurement.hostname, protocol: measurement.protocol,
         certificate: measurement.certificate, hostnameMatch: measurement.hostnameMatch,
+        ...(measurement.tls10Accepted !== undefined ? { tls10Accepted: measurement.tls10Accepted } : {}),
+        ...(measurement.tls11Accepted !== undefined ? { tls11Accepted: measurement.tls11Accepted } : {}),
       };
     case "headers":
       return {
@@ -208,7 +230,8 @@ function correlates(measurement: PublicAuditDeterministicEvidenceV1, row: Captur
         row.value.addressClass === measurement.addressClass && row.value.authorization === measurement.authorization;
     case "tls":
       return row.value.protocol === measurement.protocol && row.value.certificate === measurement.certificate &&
-        row.value.hostnameMatch === measurement.hostnameMatch;
+        row.value.hostnameMatch === measurement.hostnameMatch &&
+        row.value.tls10Accepted === measurement.tls10Accepted && row.value.tls11Accepted === measurement.tls11Accepted;
     case "headers":
       return row.value.sequence === measurement.requestSequence &&
         row.value.statusCode === measurement.statusCode &&

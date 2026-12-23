@@ -29,3 +29,22 @@ Presentación en el informe de la línea de método y el descargo del reconocimi
 |---|---|---|---|
 | LV6-1 | `web/src/public-audit-v2/copy/luna-vision-copy.ts`, `LUNA_VISION_HEADING`; título dentro del plegable técnico de «Cómo se hizo» | Reconocimiento visual | La spec no da el rótulo del apartado. |
 | LV6-2 | `web/src/public-audit-v2/copy/luna-vision-copy.ts`, `LUNA_VISION_METHOD_LABEL`; etiqueta delante de la línea de método | Método: | La spec da la línea pero no la etiqueta que la introduce. |
+
+## Transporte V2: protocolos TLS obsoletos (corte 3b-3, hallazgo A)
+
+Textos del hallazgo `tls_obsolete_protocols_accepted` en `core/src/public-audit-published-copy-v1.ts` (`FINDING_COPY`). Literales aprobados por el dictamen n.º 21 (A.1, 2026-12-23): ya no son provisionales. Pendiente de aplicar en el código: el marcador `[versiones detectadas]` de TR-A2 necesita las versiones acreditadas del hallazgo, y el presentador web solo recibe el código; hasta entonces el código conserva el texto anterior.
+
+| Id | Ubicación (archivo y constante, y dónde se ve) | Literal (dictamen n.º 21) | Estado |
+|---|---|---|---|
+| TR-A1 | `FINDING_COPY.tls_obsolete_protocols_accepted.title`; título del hallazgo | El servidor acepta versiones obsoletas de TLS | Aprobado, pendiente de aplicar en el código. |
+| TR-A2 | `FINDING_COPY.tls_obsolete_protocols_accepted.description`; descripción | Durante el análisis se comprobó que el servidor acepta conexiones mediante versiones obsoletas de TLS ([versiones detectadas]), que no se recomiendan para proteger las comunicaciones actuales. | Aprobado; el marcador solo se rellena con las versiones acreditadas. |
+
+## Descargo de topes técnicos (dictamen n.º 21, D)
+
+Los topes técnicos (certificado caducado y redirección a HTTPS) no usan el descargo de incumplimientos legales. Literal: «La evaluación global está limitada a un máximo de [N] sobre 100 por una deficiencia técnica acreditada, conforme a los criterios de evaluación de DesarrolloSeguro.» Pendiente de aplicar en la presentación del informe: el código del informe aún no tiene un descargo específico para topes técnicos.
+
+## Transporte V2: criterio HSTS a confirmar (hallazgo B, dictamen n.º 22 §1.3)
+
+| Id | Criterio | Literal publicado | Estado |
+|---|---|---|---|
+| TR-B3 | Cabecera HSTS inválida, recibida solo por HTTP o con `max-age=0`: no se publica «activa» | «No se identificó una cabecera HSTS activa en las respuestas HTTPS examinadas.» | Decidido por el desarrollador (modales, 2026-12-23); pendiente de confirmación del abogado. |

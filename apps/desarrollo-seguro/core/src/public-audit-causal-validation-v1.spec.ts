@@ -41,7 +41,7 @@ const INVALID_CASES: Array<[string, ContextChanges]> = [
 describe("public audit causal validation v1", () => {
   it("provides the immutable versioned catalog and validates a correlated requested URL 404", () => {
     const validation = createPublicAuditCausalValidationV1();
-    expect(validation.causalRuleRefs).toEqual(["requested_url_unavailable_404_v1", "tls_certificate_failure_v1", "security_header_absent_v1", "http_server_error_v1", "dns_no_public_address_v1", "tracker_storage_before_choice_v1", "tracker_storage_after_reject_v1", "tracker_request_after_reject_v1", "tracker_identifier_after_reject_v1", "tracker_identifier_before_choice_v1", "tracker_identifier_candidate_before_choice_v1", "tracker_identifier_accredited_after_reject_v1", "no_notice_unexempt_cookies_before_choice_v1"]);
+    expect(validation.causalRuleRefs).toEqual(["requested_url_unavailable_404_v1", "tls_certificate_failure_v1", "tls_obsolete_protocols_v1", "https_redirect_missing_v1", "security_header_absent_v1", "http_server_error_v1", "dns_no_public_address_v1", "tracker_storage_before_choice_v1", "tracker_storage_after_reject_v1", "tracker_request_after_reject_v1", "tracker_identifier_after_reject_v1", "tracker_identifier_before_choice_v1", "tracker_identifier_candidate_before_choice_v1", "tracker_identifier_accredited_after_reject_v1", "no_notice_unexempt_cookies_before_choice_v1"]);
     expect(Object.isFrozen(validation)).toBe(true);
     expect(Object.isFrozen(validation.causalRuleRefs)).toBe(true);
     expect(validation.validateCausalGroup(GROUP, context())).toBe(true);
