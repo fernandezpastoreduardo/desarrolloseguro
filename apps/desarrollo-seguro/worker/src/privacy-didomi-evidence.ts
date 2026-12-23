@@ -36,6 +36,14 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
+// ISO 8601 con fecha, hora y desfase explícito (Z o ±hh:mm). Date.parse acepta otros formatos.
+const ISO_8601_UTC_OR_OFFSET =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/u;
+
+function isIso8601Timestamp(value: string): boolean {
+  return ISO_8601_UTC_OR_OFFSET.test(value) && !Number.isNaN(Date.parse(value));
+}
+
 export function buildDidomiEvidenceRecord(input: DidomiEvidenceInput): DidomiEvidenceResult {
   for (const field of DIDOMI_EVIDENCE_REQUIRED_FIELDS) {
     const value = input[field];
@@ -55,7 +63,7 @@ export function buildDidomiEvidenceRecord(input: DidomiEvidenceInput): DidomiEvi
   }
 
   const capturedAt = input.capturedAt as string;
-  if (Number.isNaN(Date.parse(capturedAt))) {
+  if (!isIso8601Timestamp(capturedAt)) {
     return { ok: false, code: "invalid_captured_at" };
   }
 

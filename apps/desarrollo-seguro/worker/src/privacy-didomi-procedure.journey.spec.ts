@@ -15,7 +15,7 @@ describe("procedimiento Didomi con dominio propio (recorrido)", () => {
 
     const detection = detectDidomi([
       { kind: "sdk_global" },
-      { kind: "cookie_created_after_init", afterSdkInit: true },
+      { kind: "cookie_created_after_init", afterSdkInit: true, cookieName: "didomi_token" },
     ]);
     expect(detection.status).toBe("detected");
 
@@ -39,10 +39,25 @@ describe("procedimiento Didomi con dominio propio (recorrido)", () => {
   });
 
   it("una sola señal en dominio propio queda indeterminada y no produce evidencia completa", () => {
-    const detection = detectDidomi([{ kind: "cookie_created_after_init", afterSdkInit: true }]);
+    const detection = detectDidomi([{ kind: "cookie_created_after_init", afterSdkInit: true, cookieName: "didomi_token" }]);
     expect(detection.status).toBe("indeterminate");
 
     const evidence = buildDidomiEvidenceRecord({ url: "https://consent.ejemplo.es/x.js", initiator: "https://www.ejemplo.es/" });
     expect(evidence).toEqual({ ok: false, code: "missing_field:responseStatus" });
+  });
+
+  it("dominio propio con cookie previa a init y nombre ajeno no alcanza detección", () => {
+    const detection = detectDidomi([
+      { kind: "sdk_global" },
+      { kind: "cookie_created_after_init", afterSdkInit: false, cookieName: "didomi_token" },
+      { kind: "cookie_created_after_init", afterSdkInit: true, cookieName: "didomi_token2" },
+    ]);
+    expect(detection).toEqual({ status: "indeterminate", distinctSignalKinds: ["sdk_global"] });
+  });
+
+  it("sitio en dominio de dos etiquetas (co.uk): el SDK de tercero no se trata como dominio propio", () => {
+    const pageHost = "www.empresa.co.uk";
+    expect(classifyDidomiSdkOrigin({ sdkHost: "consent.tercero.co.uk", pageHost })).toBe("other");
+    expect(classifyDidomiSdkOrigin({ sdkHost: "consent.empresa.co.uk", pageHost })).toBe("first_party_custom_domain");
   });
 });

@@ -37,6 +37,36 @@ describe("classifyDidomiSdkOrigin", () => {
     expect(classifyDidomiSdkOrigin({ sdkHost: "consent.ejemplo.es", pageHost: "  " })).toBe("unknown");
   });
 
+  it("con sufijo de dos etiquetas (co.uk) un tercero no es dominio propio", () => {
+    expect(classifyDidomiSdkOrigin({ sdkHost: "tercero.co.uk", pageHost: "www.empresa.co.uk" })).toBe("other");
+    expect(classifyDidomiSdkOrigin({ sdkHost: "co.uk", pageHost: "www.empresa.co.uk" })).toBe("other");
+  });
+
+  it("con sufijo de dos etiquetas el subdominio de la misma marca sí es dominio propio", () => {
+    expect(classifyDidomiSdkOrigin({ sdkHost: "consent.empresa.co.uk", pageHost: "www.empresa.co.uk" })).toBe(
+      "first_party_custom_domain",
+    );
+    expect(classifyDidomiSdkOrigin({ sdkHost: "empresa.co.uk", pageHost: "www.empresa.co.uk" })).toBe(
+      "first_party_custom_domain",
+    );
+  });
+
+  it("otros sufijos de dos etiquetas (com.au, gob.es) separan marcas distintas", () => {
+    expect(classifyDidomiSdkOrigin({ sdkHost: "otra.com.au", pageHost: "www.empresa.com.au" })).toBe("other");
+    expect(classifyDidomiSdkOrigin({ sdkHost: "cdn.otra.gob.es", pageHost: "www.empresa.gob.es" })).toBe("other");
+    expect(classifyDidomiSdkOrigin({ sdkHost: "consent.empresa.gob.es", pageHost: "www.empresa.gob.es" })).toBe(
+      "first_party_custom_domain",
+    );
+  });
+
+  it("una página cuyo host es un sufijo público no tiene base y todo lo ajeno es other", () => {
+    expect(classifyDidomiSdkOrigin({ sdkHost: "tercero.co.uk", pageHost: "co.uk" })).toBe("other");
+  });
+
+  it("didomi.io sigue siendo didomi_host con página en sufijo de dos etiquetas", () => {
+    expect(classifyDidomiSdkOrigin({ sdkHost: "sdk.didomi.io", pageHost: "www.empresa.co.uk" })).toBe("didomi_host");
+  });
+
   it("normaliza mayúsculas y punto final", () => {
     expect(classifyDidomiSdkOrigin({ sdkHost: "Consent.Ejemplo.ES.", pageHost: "www.ejemplo.es" })).toBe(
       "first_party_custom_domain",

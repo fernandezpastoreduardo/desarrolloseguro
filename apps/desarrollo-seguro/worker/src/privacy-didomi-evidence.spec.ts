@@ -51,4 +51,22 @@ describe("buildDidomiEvidenceRecord", () => {
       code: "invalid_captured_at",
     });
   });
+
+  it.each([
+    "23 Dec 2026 22:15:00 GMT",
+    "Wed, 23 Dec 2026 22:15:00 GMT",
+    "2026/12/23 22:15",
+    "2026-12-23",
+    "2026-12-23T22:15:00",
+  ])("rechaza %s porque no es ISO 8601 con desfase", (capturedAt) => {
+    const result = buildDidomiEvidenceRecord({ ...complete, capturedAt });
+    expect(result.ok).toBe(false);
+  });
+
+  it.each(["2026-12-23T22:15:00Z", "2026-12-23T22:15:00.123+01:00", "2026-12-23T22:15Z"])(
+    "acepta %s como ISO 8601",
+    (capturedAt) => {
+      expect(buildDidomiEvidenceRecord({ ...complete, capturedAt }).ok).toBe(true);
+    },
+  );
 });

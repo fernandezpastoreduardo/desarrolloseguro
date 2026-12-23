@@ -1,9 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
   classifyDidomiDcs,
+  DIDOMI_DCS_TECHNICAL_LITERAL,
   isDidomiDcsCookieName,
   type DidomiDcsUsageEvidence,
 } from "./privacy-didomi-dcs.js";
+
+// Literal aprobado (tarea T3, especificación didomi-procedure-custom-domains-v1.md, sección 4).
+const APPROVED_DCS_LITERAL =
+  "`didomi_dcs` se clasifica como almacenamiento técnico de gestión del consentimiento cuando su contenido y uso observado se limitan a conservar y aplicar las decisiones del usuario.";
+
+describe("DIDOMI_DCS_TECHNICAL_LITERAL", () => {
+  it("coincide carácter a carácter con el literal aprobado", () => {
+    expect(DIDOMI_DCS_TECHNICAL_LITERAL).toBe(APPROVED_DCS_LITERAL);
+  });
+});
 
 const exemptEvidence: DidomiDcsUsageEvidence = {
   contentLimitedToConsentState: true,

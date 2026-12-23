@@ -20,7 +20,8 @@ Alcance de esta v1: lógica pura y contratos. No incluye todavía la captura en 
 - Una sola señal, aunque se repita varias veces, produce **`indeterminate`** (indeterminada). Nunca se trata como detección.
 - Sin ninguna señal: **`not_detected`**.
 - Las señales de cookie observadas antes de la inicialización no cuentan.
-- Los nombres de cookie válidos para la señal de cookie son los del catálogo (`didomi_token`, `didomi_dcs`, `euconsent-v2`), con coincidencia exacta.
+- Los nombres de cookie válidos para la señal de cookie son los del catálogo (`didomi_token`, `didomi_dcs`, `euconsent-v2`), con coincidencia exacta. Una cookie sin nombre o con nombre ajeno no cuenta.
+- Todas las señales deben proceder de la misma sesión limpia (`sessionId`). Si la observación mezcla sesiones, el resultado es `indeterminate` con motivo `mixed_sessions` y sin tipos de señal.
 
 Resultado: `detected` | `indeterminate` | `not_detected`.
 
@@ -28,7 +29,7 @@ Resultado: `detected` | `indeterminate` | `not_detected`.
 
 - Se clasifica el host desde el que se sirve o al que apunta el SDK (`sdk_host`) frente al host de la página (`page_host`):
   - `didomi_host`: el host pertenece a Didomi (`didomi.io` o subdominio). No es dominio propio.
-  - `first_party_custom_domain`: el host no es de Didomi y es el host de la página o un subdominio suyo (comparación por las dos últimas etiquetas; aproximación documentada, no un PSL completo).
+  - `first_party_custom_domain`: el host no es de Didomi y es el host de la página o un subdominio suyo. La base registrable se aproxima por las dos últimas etiquetas, salvo bajo un ccTLD de dos letras con segunda etiqueta habitual (`co`, `com`, `org`, `net`, `gov`, `edu`, `ac`, `gob`, `nom`, `or`, `ne`, `go`), en cuyo caso son las tres últimas (`empresa.co.uk`). Es una lista mínima, no un PSL completo. Si el host de la página es en sí un sufijo de dos etiquetas (`co.uk`), no hay base y todo host ajeno es `other`.
   - `other`: cualquier otro host de tercero.
   - `unknown`: falta el host del SDK o de la página. Nunca se interpreta como uno de los anteriores.
 - Un dominio propio **no** basta por sí mismo para detectar Didomi; solo puede contar como señal de configuración si se combina con otra señal de la sección 1.
@@ -41,7 +42,7 @@ Para cada procedimiento se conserva, y solo en evidencia interna (nunca en el in
 - `initiator` (origen de la petición);
 - `responseStatus` (código HTTP);
 - `configPresent` (booleano; el contenido de la configuración no se guarda);
-- `capturedAt` (fecha ISO 8601).
+- `capturedAt` (fecha ISO 8601 con fecha, hora y desfase explícito: `Z` o `±hh:mm`; otros formatos que acepta `Date.parse`, como «23 Dec 2026», se rechazan con `invalid_captured_at`).
 
 Si falta cualquiera de estos campos, el registro se rechaza con un código explícito (`missing_field:<nombre>`). No se usan valores por defecto (norma 23).
 
