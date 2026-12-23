@@ -16,16 +16,6 @@ function openInPlace(event: MouseEvent<HTMLAnchorElement>, onOpenReport: (() => 
 /** Tarjeta «Qué estamos comprobando»: explica en llano el paso actual o el estado final. */
 export function StageNow({ view, onOpenReport }: { view: ProgressView; onOpenReport?: () => void }) {
   const step = findCurrentStep(view.steps);
-  if (view.state === "failed") {
-    return (
-      <div className="ds-stage-now">
-        <p className="ds-stage-now__eyebrow">No se pudo terminar</p>
-        <h2>El análisis se detuvo</h2>
-        <Pictogram name="error" tone="bad" className="ds-stage-now__picture" />
-        <p>De este análisis no hay informe.</p>
-      </div>
-    );
-  }
   if (view.openReport !== null) {
     return (
       <div className="ds-stage-now">

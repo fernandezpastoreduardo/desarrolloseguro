@@ -34,7 +34,7 @@ test("follows a job through its steps, resumes after a reload and ends failed wi
     running("capture", "started"),
     running("consent", "partial"),
     running("luna_analysis", "started"),
-    snapshot({ state: "failed", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "consent_incomplete" }),
+    snapshot({ state: "failed", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "luna_unavailable", progress: { stage: "luna_analysis", code: "started" } }),
   ]);
   await page.clock.install();
   await page.goto(PROGRESS_URL);
@@ -62,8 +62,9 @@ test("follows a job through its steps, resumes after a reload and ends failed wi
     .toEqual({ local: 0, session: 0, cookie: "" });
 
   await page.clock.runFor(5_000);
-  await expect(page.getByText("No se pudo completar la comprobación del consentimiento.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Solicitar de nuevo" })).toHaveAttribute("href", "/app/v2/");
+  await expect(page.getByRole("heading", { level: 2, name: "Se paró en «Revisar lo observado»" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Reintentar" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Volver" })).toHaveAttribute("href", "/app/v2/");
   await expect(page.getByRole("link", { name: "Consultar historial" })).toHaveAttribute("href", `/app/v2/?audit-host=${HOST}`);
   await expect(page.getByRole("link", { name: "Abrir el informe" })).toHaveCount(0);
   await expect(page).toHaveURL(PROGRESS_URL);
@@ -108,12 +109,12 @@ test("is reachable with the keyboard and respects reduced motion", async ({ page
   await page.emulateMedia({ reducedMotion: "reduce" });
   await serveJob(page, [snapshot({ state: "failed", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "capture_failed" })]);
   await page.goto(PROGRESS_URL);
-  const retry = page.getByRole("link", { name: "Solicitar de nuevo" });
+  const retry = page.getByRole("button", { name: "Reintentar" });
   await expect(retry).toBeVisible();
   await retry.focus();
   await expect(retry).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: "Consultar historial" })).toBeFocused();
+  await expect(page.getByRole("link", { name: "Volver" })).toBeFocused();
 
   await serveJob(page, [running("capture", "started")]);
   await page.reload();

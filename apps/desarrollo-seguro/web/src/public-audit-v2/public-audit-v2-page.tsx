@@ -116,7 +116,7 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
       <PublicAuditV2Frame announcement={announcementMessage}>
         <main className="ds-audit-v2 ds-progress" aria-labelledby="ds-audit-v2-heading">
           <div className="ds-progress__content">
-            <PublicAuditV2ProgressPage target={parsePublicAuditV2JobTarget(route)} api={admissionApi} onComplete={openReport} />
+            <PublicAuditV2ProgressPage target={parsePublicAuditV2JobTarget(route)} api={admissionApi} requestApi={admissionApi} onComplete={openReport} />
           </div>
         </main>
       </PublicAuditV2Frame>

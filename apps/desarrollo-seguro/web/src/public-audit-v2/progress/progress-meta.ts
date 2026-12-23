@@ -7,8 +7,13 @@ export const QUEUED_META = "Esperando turno · no hay nada que hacer, puedes cer
 /** Línea de tiempos de la cabecera. Sin estimaciones: solo lo que ya ocurrió. */
 export function buildProgressMeta(view: ProgressView, tracking: PublicAuditV2Tracking, timeZone?: string): string {
   if (view.startedAt === null) return QUEUED_META;
-  const started = `Empezó a las ${formatClock(view.startedAt, timeZone)}`;
-  if (view.finishedAt !== null) return `${started} · terminó a las ${formatClock(view.finishedAt, timeZone)}`;
-  if (tracking !== "active" || view.elapsedMs === null) return started;
-  return `${started} · lleva ${formatElapsed(view.elapsedMs)}`;
+  const times = describeRunTimes(view.startedAt, view.finishedAt, timeZone);
+  if (view.finishedAt !== null || tracking !== "active" || view.elapsedMs === null) return times;
+  return `${times} · lleva ${formatElapsed(view.elapsedMs)}`;
+}
+
+/** Hora de inicio y, si ya terminó, de fin. */
+export function describeRunTimes(startedAt: string, finishedAt: string | null, timeZone?: string): string {
+  const started = `Empezó a las ${formatClock(startedAt, timeZone)}`;
+  return finishedAt === null ? started : `${started} · terminó a las ${formatClock(finishedAt, timeZone)}`;
 }

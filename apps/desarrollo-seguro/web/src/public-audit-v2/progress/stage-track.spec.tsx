@@ -1,17 +1,16 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { PublicAuditV2Job } from "../public-audit-v2-admission-api.js";
-import { presentProgress, type ProgressView } from "./progress-presenter.js";
+import { presentProgress, type ProgressJob, type ProgressView } from "./progress-presenter.js";
 import { STAGE_GLYPHS } from "./progress-visuals.js";
 import { StageTrack } from "./stage-track.js";
 
-const job = (patch: Partial<PublicAuditV2Job>): PublicAuditV2Job => ({
+const job = (patch: Partial<ProgressJob>): ProgressJob => ({
   jobId: "7f8f3c52-5d0e-4e0a-9c1e-1d2f3a4b5c6d", hostname: "example.com", state: "running",
   queuedAt: "2026-12-19T10:00:00.000Z", startedAt: "2026-12-19T10:01:00.000Z", finishedAt: null,
   progress: null, errorCode: null, reportId: null, ...patch,
 });
-const present = (patch: Partial<PublicAuditV2Job>): ProgressView => presentProgress(job(patch), new Date("2026-12-19T10:05:00.000Z"));
-const track = (patch: Partial<PublicAuditV2Job>) => {
+const present = (patch: Partial<ProgressJob>): ProgressView => presentProgress(job(patch), new Date("2026-12-19T10:05:00.000Z"));
+const track = (patch: Partial<ProgressJob>) => {
   const view = present(patch);
   return <StageTrack steps={view.steps} motion={view.motion} />;
 };
@@ -53,7 +52,6 @@ describe("StageTrack", () => {
   it.each([
     ["complete", { state: "complete" as const, progress: null }],
     ["incomplete", { state: "incomplete" as const, progress: null }],
-    ["failed", { state: "failed" as const, progress: { stage: "consent" as const, code: "failed" as const } }],
     ["queued", { state: "queued" as const, startedAt: null }],
   ])("animates nothing when the job is %s", (_name, patch) => {
     render(track(patch));

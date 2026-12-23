@@ -129,7 +129,8 @@ function parseJob(input: unknown, hostname: string, jobId: string): PublicAuditV
   const finished = state === "complete" || state === "incomplete" || state === "failed";
   if ((state === "complete" || state === "incomplete") !== (reportId !== null) ||
       (state === "failed") !== (errorCode !== null) ||
-      (state === "running") !== (progress !== null) ||
+      // En curso publica siempre su fase; fallido conserva la última (null con una API o base anteriores).
+      (state === "running" && progress === null) || (state !== "running" && state !== "failed" && progress !== null) ||
       finished !== (input.finishedAt !== null)) invalid();
   return {
     jobId, hostname, state, progress, errorCode, reportId,

@@ -45,6 +45,19 @@ describe("holdStageFloor", () => {
     expect(holdStageFloor(first.floor, job()).job.progress).toEqual({ stage: "capture", code: "started" });
   });
 
+  it("never lowers the stage of a failed job below what this session saw", () => {
+    const first = holdStageFloor(null, at("consent", "started"));
+    const failed = job({ state: "failed", errorCode: "lease_expired", progress: { stage: "capture", code: "started" } });
+    expect(holdStageFloor(first.floor, failed).job.progress).toEqual({ stage: "consent", code: "started" });
+  });
+
+  it("gives a failed job without progress (older API) the stage seen in this session, and nothing if none", () => {
+    const first = holdStageFloor(null, at("consent", "started"));
+    const failed = job({ state: "failed", errorCode: "lease_expired" });
+    expect(holdStageFloor(first.floor, failed).job).toMatchObject({ state: "failed", progress: { stage: "consent", code: "started" } });
+    expect(holdStageFloor(null, failed).job.progress).toBeNull();
+  });
+
   it("passes finished jobs through and resets for another job id", () => {
     const first = holdStageFloor(null, at("assembly", "completed"));
     const done = job({ state: "complete", finishedAt: "2026-12-19T10:03:00.000Z", reportId: "r" });
