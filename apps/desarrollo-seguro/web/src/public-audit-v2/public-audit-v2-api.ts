@@ -8,6 +8,8 @@ const REPORT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[
 const MAX_REPORT_BYTES = 16 * 1024 * 1024;
 const MAX_HISTORY_BYTES = 64 * 1024;
 const HISTORY_LIMIT = 12;
+const HISTORY_REQUIRED_KEYS = ["reportId", "hostname", "status", "completedAt", "score", "methodology"] as const;
+const HISTORY_OPTIONAL_KEYS = ["provisionalHttpNote"] as const;
 
 export type PublicAuditV2HistoryEntry = {
   reportId: string;
@@ -103,8 +105,9 @@ export const publicAuditV2ReadApi = createPublicAuditV2ReadApi();
 function parseHistory(input: unknown, hostname: string): PublicAuditV2HistoryEntry[] {
   if (!Array.isArray(input) || input.length > HISTORY_LIMIT) invalidResponse();
   const entries = input.map((item): PublicAuditV2HistoryEntry => {
-    if (!isRecord(item) || !hasExactKeys(item, ["reportId", "hostname", "status", "completedAt", "score", "methodology", "provisionalHttpNote"]) ||
-        typeof item.provisionalHttpNote !== "boolean" ||
+    // provisionalHttpNote es opcional para despliegues desfasados: ausente equivale a false.
+    if (!isRecord(item) || !hasRequiredAndOptionalKeys(item, HISTORY_REQUIRED_KEYS, HISTORY_OPTIONAL_KEYS) ||
+        (item.provisionalHttpNote !== undefined && typeof item.provisionalHttpNote !== "boolean") ||
         !isOneOf(["current", "previous"] as const, item.methodology) ||
         typeof item.reportId !== "string" || !REPORT_ID.test(item.reportId) || item.hostname !== hostname ||
         !isOneOf(["complete", "incomplete", "failed"] as const, item.status) ||
@@ -119,7 +122,7 @@ function parseHistory(input: unknown, hostname: string): PublicAuditV2HistoryEnt
       completedAt: item.completedAt,
       score: item.score as number | null,
       methodology: item.methodology,
-      provisionalHttpNote: item.provisionalHttpNote,
+      provisionalHttpNote: item.provisionalHttpNote === true,
     };
   });
 
@@ -150,8 +153,9 @@ function isCanonicalUtc(input: string): boolean {
   return Number.isFinite(timestamp) && new Date(timestamp).toISOString() === input;
 }
 
-function hasExactKeys(record: Record<string, unknown>, expected: string[]): boolean {
-  return Object.keys(record).length === expected.length && expected.every((key) => Object.hasOwn(record, key));
+function hasRequiredAndOptionalKeys(record: Record<string, unknown>, required: readonly string[], optional: readonly string[]): boolean {
+  const allowed = new Set([...required, ...optional]);
+  return required.every((key) => Object.hasOwn(record, key)) && Object.keys(record).every((key) => allowed.has(key));
 }
 
 function isRecord(input: unknown): input is Record<string, unknown> {
