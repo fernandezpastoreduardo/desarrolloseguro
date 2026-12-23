@@ -20,6 +20,7 @@ node scripts/test-pre-push-hook.mjs
 node --test scripts/gate-stamp.spec.mjs
 node --test scripts/pre-push-gate.spec.mjs
 node --test scripts/gate-stamp-partial.spec.mjs
+node --test scripts/gate-stamp-git.spec.mjs
 node --test scripts/test-retry-policy.spec.mjs
 node --test scripts/vitest-run-with-retry.spec.mjs
 node --test scripts/check-hooks-path.spec.mjs
