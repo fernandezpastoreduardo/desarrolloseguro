@@ -125,6 +125,22 @@ describe("privacy browser response contract", () => {
     expect(() => parsePrivacyBrowserObservation({ ...observation, accept: { ...observation.accept,
       withdrawal: { ...withdrawal, reasonCode: "success" } } }, EXPECTED)).toThrow("executor_response_invalid");
   });
+
+  it("accepts tracker parameter names from the allowlist only and never values", () => {
+    const withParams = (trackerQueryParams: unknown) => {
+      const observation = makeObservation();
+      (observation.initial.phaseEvidence.networkRequests as unknown[]).push({ trackerQueryParams });
+      return observation;
+    };
+    expect(parsePrivacyBrowserObservation(withParams([]), EXPECTED).status).toBe("partial");
+    expect(parsePrivacyBrowserObservation(withParams(["mid", "Red3"]), EXPECTED).status).toBe("partial");
+    expect(() => parsePrivacyBrowserObservation(withParams(["email"]), EXPECTED)).toThrow("executor_response_invalid");
+    expect(() => parsePrivacyBrowserObservation(withParams(["mid", "mid"]), EXPECTED)).toThrow("executor_response_invalid");
+    expect(() => parsePrivacyBrowserObservation(withParams("mid=abc"), EXPECTED)).toThrow("executor_response_invalid");
+    expect(() => parsePrivacyBrowserObservation(withParams(["MID"]), EXPECTED)).toThrow("executor_response_invalid");
+    expect(() => parsePrivacyBrowserObservation(withParams([{ name: "mid", value: "abc" }]), EXPECTED))
+      .toThrow("executor_response_invalid");
+  });
 });
 
 function makeObservation() {

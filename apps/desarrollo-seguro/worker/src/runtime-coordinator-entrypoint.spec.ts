@@ -106,6 +106,17 @@ describe("startRuntimeCoordinator", () => {
     await expect(observe(input, new AbortController().signal)).rejects.toMatchObject({ codes: ["cookieless_disabled"] });
   });
 
+  it("rejects an invalid tracker capture flag before opening the socket (T4)", async () => {
+    const listen = vi.fn();
+
+    await expect(
+      startRuntimeCoordinator({ ...ENVIRONMENT, DS_PUBLIC_AUDIT_V2_TRACKER_CAPTURE_ENABLED: "TRUE" }, {
+        listen: listen as never,
+      }),
+    ).rejects.toThrow("public_audit_v2_tracker_capture_flag_invalid");
+    expect(listen).not.toHaveBeenCalled();
+  });
+
   it("rejects an invalid reject flag before opening the socket (paso 2a)", async () => {
     const listen = vi.fn();
 
