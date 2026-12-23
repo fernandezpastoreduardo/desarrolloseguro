@@ -30,8 +30,9 @@ pública Ed25519 se entrega por el canal operativo seguro; su huella SHA-256
 canónica sobre el DER SPKI es
 `b4aea1fe81f85f13370708dbb38fc22e0815b4aaf59dc5c869d74394b2d27caa`.
 La clave privada permanece en Desarrollo Seguro y nunca debe copiarse a
-Grumphya. La ruta observada de salida del VPS es `31.70.130.181`; el valor
-candidato para `AUDIT_ALLOWED_NETWORKS` es `31.70.130.181/32`, pendiente de
+Grumphya. La IP observada de salida del VPS se define en el entorno de despliegue
+(no se documenta aquí); el valor candidato para `AUDIT_ALLOWED_NETWORKS` tiene
+formato `<IP observada>/32` (ejemplo ficticio `203.0.113.10/32`), pendiente de
 confirmación por el proxy de Grumphya.
 
 ## Catálogo mínimo de recursos

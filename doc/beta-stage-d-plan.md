@@ -163,15 +163,14 @@ autorizada y sus límites se registran en el addendum operativo al final de este
 documento.
 
 En la misma fecha se comprobó desde el VPS la ruta de salida IPv4 del cliente
-de Desarrollo Seguro: `src=31.70.130.181` (IP pública observada por el host).
-Ese valor queda como candidato `31.70.130.181/32` para
+de Desarrollo Seguro hacia el destino de prueba (IP pública observada por el host; valor real no documentado en el repositorio). Ese valor queda como candidato `<IP observada>/32` (ejemplo ficticio `203.0.113.10/32`) para
 `AUDIT_ALLOWED_NETWORKS`; no se activa ni se considera válido hasta que el
 proxy de Grumphya confirme la IP que recibe realmente.
 
 ## Addendum operativo — 19 de noviembre de 2026
 
 El contrato externo quedó provisionado y el proxy de Grumphya confirmó la ACL
-real de hairpin (`172.30.0.1/32`). También están instaladas las claves públicas
+real de hairpin (valor definido en `AUDIT_ALLOWED_NETWORKS` del entorno de despliegue). También están instaladas las claves públicas
 JWT y de atestación, los `kid` allowlisted y los roles PostgreSQL separados.
 Con `AUDIT_ENABLED=true` en Grumphya, la auditoría privada completó las siete
 lecturas autenticadas y produjo un informe `incomplete` con `6/14` criterios.
