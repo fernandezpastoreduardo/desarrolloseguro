@@ -37,7 +37,8 @@ Lista cerrada de nombres (agrupados por idioma; la comparación es sobre la form
 
 - es: `Rechazar`, `Rechazar todo`, `Rechazar todas`, `Rechazar todas las cookies`, `Rechazar cookies`, `Rechazar opcionales`,
   `Rechazar cookies opcionales`, `Denegar`, `Denegar todo`, `No acepto`, `Solo necesarias`, `Solo las necesarias`, `Solo cookies necesarias`,
-  `Solo cookies esenciales`, `Continuar sin aceptar`.
+  `Solo cookies esenciales`, `Rechazar no esenciales` (añadido el 2026-12-23 por decisión del desarrollador, para el rechazo parcial de
+  talentoypersonas.com; el identificador `cookieRejectBtn` NO se añade a la lista de identificadores), `Continuar sin aceptar`.
 - en: `Reject`, `Reject all`, `Reject all cookies`, `Decline`, `Decline all`, `Refuse`, `Refuse all`, `Deny`, `Deny all`, `Necessary only`,
   `Only necessary`, `Only essential cookies`, `Continue without accepting`.
 - fr: `Refuser`, `Refuser tout`, `Tout refuser`, `Refuser les cookies`, `Uniquement les cookies nécessaires`, `Continuer sans accepter`.
