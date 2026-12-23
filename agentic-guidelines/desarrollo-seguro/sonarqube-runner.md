@@ -53,6 +53,19 @@ están co-localizados con el código.
   el binario fijado no existe, fallar con diagnóstico y preparar las dependencias
   por separado usando la ruta autorizada.
 
+## Procedimiento de arranque y parada por escaneo
+
+Con memoria limitada, SonarQube se mantiene parado entre análisis:
+
+- Antes de cada escaneo: `docker start` de la base de datos
+  `desarrolloseguro-sonar-development-security-sonar-database-1` y luego del
+  servidor `desarrolloseguro-sonar-development-security-sonarqube-1`; esperar
+  a que `http://localhost:9000/api/system/status` diga `UP` (sin credenciales).
+- Los escaneos pendientes se hacen seguidos, uno cada vez, para arrancar una sola vez.
+- Al terminar, también si falla, `docker stop` de ambos contenedores. Nunca
+  `docker rm`, nunca tocar volúmenes ni los contenedores `grumphya-*`.
+- El procedimiento completo está en `doc/sonarqube-local.md`.
+
 ## Criterios de aceptación
 
 1. `pnpm quality:sonar` conserva la generación previa de cobertura y finaliza con

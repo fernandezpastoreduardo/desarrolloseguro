@@ -69,3 +69,24 @@ docker compose --env-file .env.sonar.local -f compose.sonarqube.local.yaml down
 ```
 
 Esto detiene los contenedores y conserva los volúmenes. Para borrar intencionalmente el histórico local y la base de datos, usa `down --volumes`; no lo ejecutes durante una parada normal, y ten en cuenta que afecta a todos los worktrees.
+
+### Arrancar y parar por escaneo
+
+Cuando el equipo tenga poca memoria, mantén SonarQube parado entre análisis:
+
+1. Arranca solo la base de datos y luego el servidor, sin usar `compose up` completo:
+
+   ```sh
+   docker start desarrolloseguro-sonar-development-security-sonar-database-1
+   docker start desarrolloseguro-sonar-development-security-sonarqube-1
+   ```
+
+2. Espera a que `http://localhost:9000/api/system/status` responda `"status":"UP"` (sin credenciales) antes de escanear.
+3. Ejecuta los escaneos seguidos, uno cada vez, con `bash scripts/run-sonarqube-scan.sh`.
+4. Al terminar, también si falla, para ambos contenedores:
+
+   ```sh
+   docker stop desarrolloseguro-sonar-development-security-sonarqube-1 desarrolloseguro-sonar-development-security-sonar-database-1
+   ```
+
+Usa siempre `docker stop`, nunca `docker rm`, y no toques los volúmenes ni los contenedores `grumphya-*`.
