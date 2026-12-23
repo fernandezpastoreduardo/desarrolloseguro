@@ -37,6 +37,7 @@ const dockerBehavior = {
   hangExecutor: false,
   spawnErrorOnVolumeCreate: false,
   spawnErrorOnPrivacyBrowser: false,
+  spawnThrowOnPrivacyBrowser: false,
   privacyProxyStopped: false,
   privacyProxyNeverReady: false,
   privacyBrowserOutput: undefined as string | undefined,
@@ -63,6 +64,7 @@ beforeEach(() => {
     hangExecutor: false,
     spawnErrorOnVolumeCreate: false,
     spawnErrorOnPrivacyBrowser: false,
+    spawnThrowOnPrivacyBrowser: false,
     privacyProxyStopped: false,
     privacyProxyNeverReady: false,
     privacyBrowserOutput: undefined,
@@ -80,6 +82,10 @@ beforeEach(() => {
     const isBroker = containerName?.startsWith("development-security-broker-") === true;
     const isExecutor = containerName?.startsWith("development-security-executor-") === true;
     const isPrivacyBrowser = containerName?.startsWith("development-security-privacy-browser-") === true;
+    // Un spawn que lanza de forma síncrona (p. ej. EAGAIN del sistema) no pasa por el evento "error" del proceso.
+    if (isPrivacyBrowser && dockerBehavior.spawnThrowOnPrivacyBrowser) {
+      throw new Error("spawn EAGAIN private detail");
+    }
     let requestText = "";
     const child = new FakeDockerChild(() => {
       if (isBroker) {
@@ -221,6 +227,21 @@ describe("privacy observation failure diagnostics (recorrido)", () => {
     expect(diagnostics).toContainEqual({ type: "runtime_diagnostic", stage: "privacy_browser_observation", code: "executor_response_invalid" });
     expect(JSON.stringify(diagnostics)).not.toContain("private.example");
   });
+
+  it("reports an uncatalogued failure while the browser runs as privacy_browser_run_failed without echoing the error", async () => {
+    dockerBehavior.spawnThrowOnPrivacyBrowser = true;
+    const { runner, diagnostics } = runWithDiagnostics({});
+
+    const result = await runner.execute(REQUEST, new AbortController().signal);
+
+    expect(result.scannerVersion).toBe("transport-v1-network-adapter-1");
+    expect(result.privacyAssessment).toBeDefined();
+    expect(diagnostics.filter((event) => event.stage === "privacy_browser_observation")).toEqual([
+      { type: "runtime_diagnostic", stage: "privacy_browser_observation", code: "privacy_browser_run_failed" },
+    ]);
+    expect(JSON.stringify(diagnostics)).not.toContain("EAGAIN");
+    expect(dockerCalls.some((args) => args[0] === "rm" && args.some((arg) => arg.startsWith("development-security-privacy-proxy-")))).toBe(true);
+  }, 15_000);
 
   it("keeps catalogued Docker categories for a browser that cannot start", async () => {
     dockerBehavior.spawnErrorOnPrivacyBrowser = true;

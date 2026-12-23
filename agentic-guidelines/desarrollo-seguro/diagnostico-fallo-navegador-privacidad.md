@@ -50,8 +50,9 @@ stderr con la etapa `privacy_browser_observation` y el informe base se conserva.
 
 - Nuevos códigos en `SCAN_FAILURE_DIAGNOSTIC_CODES` (`core`): `privacy_browser_run_failed`,
   `privacy_proxy_unavailable`, `privacy_runtime_config_missing`.
-- Migración `094_privacy_observation_failure_diagnostics.sql`: amplía la lista de códigos admitidos por
-  `public.ds_fail_scan` (copia de la definición de la 074 con los tres códigos nuevos).
+- Migración `096_privacy_observation_failure_diagnostics.sql`: amplía la lista de códigos admitidos por
+  `public.ds_fail_scan` parcheando su definición vigente (la de la 093, que ya admite `checkFailure`), sin copiar la
+  función entera, para no perder parches anteriores.
 - Sin cambios en etapas, en el formato de `RuntimeDiagnosticEvent` ni en la API pública.
 
 ## Criterios de aceptación
