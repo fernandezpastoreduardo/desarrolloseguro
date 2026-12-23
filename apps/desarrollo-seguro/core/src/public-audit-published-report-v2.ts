@@ -2,6 +2,7 @@ import {
   parsePublicAuditPublishedReportV1,
   type PublicAuditPublishedReportV1,
 } from "./public-audit-published-report-v1.js";
+import { PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOL_FIELDS_V1 } from "./public-audit-tls-obsolete-protocols-v1.js";
 import type {
   PublicAuditPublishedDataFlowV1,
   PublicAuditPublishedEvidenceV1,
@@ -706,7 +707,9 @@ function validateMeasurementEvidence(row: Record<string, unknown>): void {
     third_party_request: ["resourceType", "statusCode", "outcome", "hasIdentifierParam", "recognition"],
   };
   const keys = typeKeys[String(row.kind)];
-  if (!keys || !hasExactKeys(row, [...base, ...keys]) || !["reject", "accept_withdraw"].includes(String(row.branch)) ||
+  const optionalKeys = row.kind === "tls" ? [...PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOL_FIELDS_V1] : [];
+  if (!keys || !hasExactKeys(row, [...base, ...keys], optionalKeys) || !["reject", "accept_withdraw"].includes(String(row.branch)) ||
+      optionalKeys.some((key) => Object.hasOwn(row, key) && typeof row[key] !== "boolean") ||
       !["initial", "after_action", "after_reload"].includes(String(row.checkpoint))) invalid();
   if (PUBLISHED_BROWSER_KINDS.includes(String(row.kind))) {
     validatePublishedBrowserRow(row);

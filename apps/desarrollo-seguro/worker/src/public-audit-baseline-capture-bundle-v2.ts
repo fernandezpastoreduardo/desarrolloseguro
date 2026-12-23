@@ -25,6 +25,10 @@ export type PublicAuditBaselineCaptureInputV2 = {
     protocol: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | "other" | null;
     certificate: "valid" | "invalid" | "expired" | "self_signed" | "unknown";
     hostnameMatch: "match" | "mismatch" | "unknown";
+    /** Solo cuando la sonda de versiones TLS se ejecutó: true = el handshake con TLS 1.0 se completó. */
+    tls10Accepted?: boolean;
+    /** Solo cuando la sonda de versiones TLS se ejecutó: true = el handshake con TLS 1.1 se completó. */
+    tls11Accepted?: boolean;
   }>;
   /** Main-document response of `https://hostname/`; a redirect is recorded but never followed here. */
   http: PublicAuditBaselineSourceV2<{
@@ -152,6 +156,8 @@ function baselinePhase(branch: Branch, input: PublicAuditBaselineCaptureInputV2)
       ...common, connectionSequence: 1, observedPhase: "before_consent" as const,
       protocol: input.tls.evidence.protocol, certificate: input.tls.evidence.certificate,
       hostnameMatch: input.tls.evidence.hostnameMatch,
+      ...(input.tls.evidence.tls10Accepted !== undefined ? { tls10Accepted: input.tls.evidence.tls10Accepted } : {}),
+      ...(input.tls.evidence.tls11Accepted !== undefined ? { tls11Accepted: input.tls.evidence.tls11Accepted } : {}),
     }],
   };
 }

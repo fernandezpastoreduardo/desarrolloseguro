@@ -181,6 +181,8 @@ function projectEvidence(
       return {
         ...base, type: "tls", hostname: measurement.hostname, protocol: measurement.protocol,
         certificate: measurement.certificate, hostnameMatch: measurement.hostnameMatch,
+        ...(measurement.tls10Accepted !== undefined ? { tls10Accepted: measurement.tls10Accepted } : {}),
+        ...(measurement.tls11Accepted !== undefined ? { tls11Accepted: measurement.tls11Accepted } : {}),
       };
     case "headers":
       return {
@@ -208,7 +210,8 @@ function correlates(measurement: PublicAuditDeterministicEvidenceV1, row: Captur
         row.value.addressClass === measurement.addressClass && row.value.authorization === measurement.authorization;
     case "tls":
       return row.value.protocol === measurement.protocol && row.value.certificate === measurement.certificate &&
-        row.value.hostnameMatch === measurement.hostnameMatch;
+        row.value.hostnameMatch === measurement.hostnameMatch &&
+        row.value.tls10Accepted === measurement.tls10Accepted && row.value.tls11Accepted === measurement.tls11Accepted;
     case "headers":
       return row.value.sequence === measurement.requestSequence &&
         row.value.statusCode === measurement.statusCode &&

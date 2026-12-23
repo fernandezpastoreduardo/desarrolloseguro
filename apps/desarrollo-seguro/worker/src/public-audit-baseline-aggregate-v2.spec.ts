@@ -295,3 +295,33 @@ describe("assemblePublicAuditBaselineAggregateV2 con etapa de consentimiento (T5
     expect(report.status).toBe("incomplete");
   });
 });
+
+describe("assemblePublicAuditBaselineAggregateV2 TLS obsoleto (corte 3b-3, hallazgo A)", () => {
+  const withTls = (evidence: Record<string, boolean | string>) => capture({
+    tls: { state: "observed", evidence: { protocol: "TLSv1.3", certificate: "valid", hostnameMatch: "match", ...evidence } as never },
+  });
+
+  it("publishes one technical moderate finding when TLS 1.0 is accepted, listing the measured version in the TLS row", () => {
+    const { run, report } = aggregate(withTls({ tls10Accepted: true, tls11Accepted: false }));
+
+    const obsolete = report.findings.filter(({ findingCode }) => findingCode === "tls_obsolete_protocols_accepted");
+    expect(obsolete).toEqual([expect.objectContaining({
+      classification: "technical", severity: "moderate", certainty: "confirmed", legalBasisRefs: [], sourceRefs: [],
+      acceptedVersions: ["TLS 1.0"],
+    })]);
+    const tlsRows = run.deterministicMeasurements.evidence.filter((row) => row.kind === "tls");
+    expect(tlsRows.some((row) => (row as { tls10Accepted?: boolean }).tls10Accepted === true)).toBe(true);
+  });
+
+  it("publishes no obsolete finding when both obsolete versions are rejected, and keeps the TLS rows without the new keys when the probe did not run", () => {
+    const rejected = aggregate(withTls({ tls10Accepted: false, tls11Accepted: false }));
+    expect(rejected.report.findings.map(({ findingCode }) => findingCode)).not.toContain("tls_obsolete_protocols_accepted");
+
+    const notMeasured = aggregate(withTls({}));
+    expect(notMeasured.report.findings.map(({ findingCode }) => findingCode)).not.toContain("tls_obsolete_protocols_accepted");
+    for (const row of notMeasured.run.deterministicMeasurements.evidence.filter((item) => item.kind === "tls")) {
+      expect(row).not.toHaveProperty("tls10Accepted");
+      expect(row).not.toHaveProperty("tls11Accepted");
+    }
+  });
+});

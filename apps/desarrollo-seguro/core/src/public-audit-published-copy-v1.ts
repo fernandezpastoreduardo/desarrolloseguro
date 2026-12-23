@@ -1,3 +1,8 @@
+import {
+  PUBLIC_AUDIT_OBSOLETE_TLS_VERSIONS_V1,
+  PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOLS_FINDING_CODE_V1,
+} from "./public-audit-tls-obsolete-protocols-v1.js";
+
 export const PUBLIC_AUDIT_PUBLISHED_COPY_VERSION_V1 = "public-audit-published-copy-v1" as const;
 export const PUBLIC_AUDIT_PUBLISHED_SUMMARY_CODES_V1 = [
   "audit_complete", "audit_incomplete", "audit_failed", "accredited_findings", "confirmed_legal_violation",
@@ -78,6 +83,10 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
   tls_certificate_hostname_mismatch: {
     title: "Certificado TLS emitido para otro nombre",
     description: "El certificado es de confianza, pero no está emitido para el nombre del dominio auditado.",
+  },
+  tls_obsolete_protocols_accepted: {
+    title: "El servidor acepta versiones obsoletas de TLS",
+    description: "Durante el análisis se comprobó que el servidor acepta conexiones mediante versiones obsoletas de TLS ([versiones detectadas]), que no se recomiendan para proteger las comunicaciones actuales.",
   },
   tls_certificate_not_verifiable: {
     title: "Certificado TLS no verificable",
@@ -178,10 +187,35 @@ export function removePublicAuditLegalConsequenceBlockV1(description: string): s
   return description.endsWith(suffix) ? description.slice(0, -suffix.length) : description;
 }
 
-/** Unknown finding codes receive fixed copy; their raw value is never returned to presentation. */
-export function resolvePublicAuditFindingCopyV1(findingCode: string): PublicAuditPublishedCopyV1 {
+const TLS_VERSIONS_MARKER_V1 = "[versiones detectadas]";
+
+/**
+ * Texto de las versiones acreditadas para el marcador del hallazgo TLS. Solo acepta valores de la lista cerrada:
+ * sin ellos no se publica la descripción (norma 23: no se inventa un texto por defecto).
+ */
+function describeAcceptedTlsVersionsV1(acceptedVersions: readonly string[] | undefined): string {
+  const allowed: readonly string[] = PUBLIC_AUDIT_OBSOLETE_TLS_VERSIONS_V1;
+  if (!acceptedVersions || acceptedVersions.length === 0 || !acceptedVersions.every((version) => allowed.includes(version))) {
+    throw new Error("public_audit_tls_versions_missing");
+  }
+  return acceptedVersions.join(" y ");
+}
+
+/**
+ * Unknown finding codes receive fixed copy; their raw value is never returned to presentation. The obsolete TLS
+ * finding needs its accepted versions to fill the description; its title does not depend on them.
+ */
+export function resolvePublicAuditFindingCopyV1(
+  findingCode: string,
+  acceptedVersions?: readonly string[],
+): PublicAuditPublishedCopyV1 {
+  const copy = FINDING_COPY[findingCode] ?? UNKNOWN_FINDING_COPY;
+  if (findingCode !== PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOLS_FINDING_CODE_V1) {
+    return { policyVersion: PUBLIC_AUDIT_PUBLISHED_COPY_VERSION_V1, ...copy };
+  }
   return {
     policyVersion: PUBLIC_AUDIT_PUBLISHED_COPY_VERSION_V1,
-    ...(FINDING_COPY[findingCode] ?? UNKNOWN_FINDING_COPY),
+    title: copy.title,
+    description: copy.description.replace(TLS_VERSIONS_MARKER_V1, describeAcceptedTlsVersionsV1(acceptedVersions)),
   };
 }

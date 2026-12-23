@@ -210,7 +210,9 @@ export function createTransportV1NetworkObserver(
           versionEvidence[evidenceKey] = result.evidence[evidenceKey];
         } else if (result.errorCode === "tls_handshake_failed") {
           versionEvidence[evidenceKey] = false;
-        } else if (result.errorCode) {
+        } else if (result.errorCode && Object.keys(negotiated.evidence).length > 0) {
+          // Si la conexión principal no observó nada (host no alcanzable), sus fallos de versión solo repiten esa
+          // causa: ya queda en `errorCode` y no se guardan como evidencia, para que una observación vacía siga vacía.
           versionEvidence[TLS_VERSION_PROBES[index].errorKey] = result.errorCode;
         }
       }

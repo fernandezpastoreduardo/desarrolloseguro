@@ -23,9 +23,9 @@ describe("transport observer profile options", () => {
     },
   );
 
-  it("diagnoses certificate failures only for the legacy profile that V2 consumes", () => {
+  it("diagnoses certificate failures and probes obsolete TLS versions only for the legacy profile that V2 consumes", () => {
     expect(getTransportV1ObserverProfileOptions("transport-v1")).toEqual({
-      inspectPage: false, probeTlsVersions: false, inspectPublicPolicies: false,
+      inspectPage: false, probeTlsVersions: true, inspectPublicPolicies: false,
       allowCustomTargetPath: false, diagnoseCertificateFailure: true,
     });
   });

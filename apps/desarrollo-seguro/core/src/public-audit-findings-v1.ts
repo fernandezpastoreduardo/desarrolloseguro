@@ -4,6 +4,11 @@ import {
   PUBLIC_AUDIT_SEVERITIES_V1,
   type PublicAuditPhaseV1,
 } from "./public-audit-contract-v1.js";
+import {
+  PUBLIC_AUDIT_OBSOLETE_TLS_VERSIONS_V1,
+  PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOLS_FINDING_CODE_V1,
+  type PublicAuditObsoleteTlsVersionV1,
+} from "./public-audit-tls-obsolete-protocols-v1.js";
 
 export const PUBLIC_AUDIT_FINDINGS_VERSION = "public-audit-findings-v1" as const;
 
@@ -24,6 +29,8 @@ export type PublicAuditFindingV1 = {
   evidenceRefs: string[];
   sourceRefs: string[];
   legalBasisRefs: string[];
+  /** Solo en el hallazgo de TLS obsoleto: versiones acreditadas, en orden fijo. */
+  acceptedVersions?: PublicAuditObsoleteTlsVersionV1[];
 };
 
 export type PublicAuditFindingContextV1 = {
@@ -58,7 +65,7 @@ function parseFinding(
   if (!isRecord(input) || !hasExactKeys(input, [
     "findingId", "findingCode", "classification", "phase", "status", "severity",
     "certainty", "evidenceRefs", "sourceRefs", "legalBasisRefs",
-  ])) invalid();
+  ], input.findingCode === PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOLS_FINDING_CODE_V1 ? ["acceptedVersions"] : [])) invalid();
   if (typeof input.findingId !== "string" || !FINDING_ID.test(input.findingId) || findingIds.has(input.findingId) ||
       typeof input.findingCode !== "string" || !FINDING_CODE.test(input.findingCode) ||
       !isOneOf(["technical", "privacy", "legal"] as const, input.classification) ||
@@ -78,6 +85,7 @@ function parseFinding(
       input.classification !== "legal" && legalBasisRefs.length !== 0 ||
       legalBasisRefs.some((reference) => !sourceRefs.includes(reference))) invalid();
 
+  const acceptedVersions = parseAcceptedVersions(input, input.status);
   findingIds.add(findingId);
   return {
     findingId,
@@ -90,7 +98,29 @@ function parseFinding(
     evidenceRefs,
     sourceRefs,
     legalBasisRefs,
+    ...(acceptedVersions ? { acceptedVersions } : {}),
   };
+}
+
+/**
+ * The obsolete TLS finding must list its accredited versions in the closed, fixed order; any other finding must not
+ * carry the list. A candidate TLS finding may omit it because it is not yet accredited.
+ */
+function parseAcceptedVersions(input: Record<string, unknown>, status: unknown): PublicAuditObsoleteTlsVersionV1[] | null {
+  const isTls = input.findingCode === PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOLS_FINDING_CODE_V1;
+  if (!Object.hasOwn(input, "acceptedVersions")) {
+    if (isTls && status === "accredited") invalid();
+    return null;
+  }
+  const value = input.acceptedVersions;
+  if (!Array.isArray(value) || value.length === 0 || value.length > PUBLIC_AUDIT_OBSOLETE_TLS_VERSIONS_V1.length) invalid();
+  let previous = -1;
+  for (const version of value) {
+    const index = PUBLIC_AUDIT_OBSOLETE_TLS_VERSIONS_V1.indexOf(version as PublicAuditObsoleteTlsVersionV1);
+    if (index <= previous) invalid();
+    previous = index;
+  }
+  return value as PublicAuditObsoleteTlsVersionV1[];
 }
 
 function parseReferences(input: unknown, available: ReadonlySet<unknown>, required: boolean): string[] {
@@ -107,9 +137,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function hasExactKeys(record: Record<string, unknown>, required: string[]): boolean {
+function hasExactKeys(record: Record<string, unknown>, required: string[], optional: string[] = []): boolean {
   const keys = Object.keys(record);
-  return keys.length === required.length && required.every((key) => Object.hasOwn(record, key));
+  return keys.every((key) => required.includes(key) || optional.includes(key)) &&
+    required.every((key) => Object.hasOwn(record, key));
 }
 
 function isOneOf<const T extends readonly string[]>(values: T, value: unknown): value is T[number] {
