@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Page, Request } from "playwright";
 import { PrivacyRequestTimeline, type PrivacyRequestPhase } from "./privacy-request-timeline.js";
+import { recognizeTrackerRequests } from "./privacy-tracker-request-recognition.js";
 
 describe("PrivacyRequestTimeline", () => {
   it("records request phases and only cookie names while redacting URL identifiers", async () => {
@@ -248,6 +249,38 @@ describe("PrivacyRequestTimeline", () => {
     expect(snapshot.complete).toBe(true);
   });
 
+  it("omits tracker parameter evidence while the capture flag is off (default)", async () => {
+    const harness = attachTimeline();
+    harness.emit("request", makeRequest("https://data.adobedc.net/b/ss/rsid/1/x?mid=abc123", {}));
+    const snapshot = await harness.timeline.snapshot();
+    expect(snapshot.events[0]).not.toHaveProperty("trackerQueryParams");
+  });
+
+  it("records only allowlisted parameter names with values when the capture flag is on", async () => {
+    const harness = attachTimeline({ trackerCapture: true });
+    harness.emit("request", makeRequest("https://data.adobedc.net/b/ss/rsid/1/x?mid=abc123&aid=&email=user@example.com", {}));
+    const snapshot = await harness.timeline.snapshot();
+    expect(snapshot.events[0]).toMatchObject({ trackerQueryParams: ["mid"], url: "https://data.adobedc.net/b/ss/rsid/1/x" });
+    const serialized = JSON.stringify(snapshot);
+    expect(serialized).not.toContain("abc123");
+    expect(serialized).not.toContain("user@example.com");
+  });
+
+  it("runs captured evidence through the contract and the approved rules end to end", async () => {
+    const harness = attachTimeline({ trackerCapture: true });
+    harness.emit("request", makeRequest("https://c.bing.com/c.gif?vid=visitor-secret&Red3=1", {}));
+    harness.emit("request", makeRequest("https://data.adobedc.net/b/ss/rsid/1/x?mid=ecid-secret", {}));
+    harness.emit("request", makeRequest("https://example.com/plain?vid=ignored", {}));
+    const { events } = await harness.timeline.snapshot();
+    const recognitions = recognizeTrackerRequests(events, { enabled: true });
+    expect(recognitions.map((item) => item.hostname)).toEqual(["c.bing.com", "data.adobedc.net"]);
+    expect(recognitions[0]?.microsoftAds).toMatchObject({ confidence: "high" });
+    expect(recognitions[1]?.adobeAnalytics).toMatchObject({ status: "confirmed", identifierTypes: ["ecid"] });
+    const serialized = JSON.stringify(recognitions);
+    expect(serialized).not.toContain("visitor-secret");
+    expect(serialized).not.toContain("ecid-secret");
+  });
+
   it("records an explicit phase timestamp and rejects unsupported phase values at compile time", () => {
     const timeline = new PrivacyRequestTimeline();
     const phase: PrivacyRequestPhase = "after_policy_link";
@@ -256,8 +289,8 @@ describe("PrivacyRequestTimeline", () => {
   });
 });
 
-function attachTimeline() {
-  const timeline = new PrivacyRequestTimeline();
+function attachTimeline(options: { trackerCapture?: boolean } = {}) {
+  const timeline = new PrivacyRequestTimeline(options);
   const listeners = new Map<string, ((value: never) => void)[]>();
   const page = {
     on: (event: string, listener: (value: never) => void) => {
