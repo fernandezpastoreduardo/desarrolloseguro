@@ -44,12 +44,17 @@ Cada salida del bucle para un job reclamado termina en un estado explícito bajo
 | Causa | Comportamiento |
 |---|---|
 | Progreso fuera del vocabulario, o mal formado | Se aborta el procesador y se cierra con `fail` (`report_validation_failed`, etapa `assembly`), si el lease sigue siendo nuestro. |
-| Plazo del procesador (`deadline`) | `fail` (`capture_failed`, etapa `capture`) tras confirmar la limpieza. |
-| Procesador sin confirmar la parada (`cleanup_unconfirmed`) | `fail` (`capture_failed`) bajo el lease y después el bucle termina con error. El proceso se detiene porque el procesador puede seguir vivo. |
+| Excepción del procesador | `fail` bajo el lease, con el código de la última fase publicada (ver abajo). |
+| Plazo del procesador (`deadline`) | Igual, tras confirmar la limpieza. |
+| Procesador sin confirmar la parada (`cleanup_unconfirmed`) | `fail` con el código de la última fase bajo el lease y después el bucle termina con error. El proceso se detiene porque el procesador puede seguir vivo. |
+| Fallo al publicar el informe | `fail` (`persistence_failed`) bajo el mismo lease, sin repetir el análisis. |
 | Resultado inválido | `fail` (`report_validation_failed`). |
 | Apagado del proceso o lease perdido | Sin `fail`: el job no es nuestro o el proceso se detiene. |
 
 El heartbeat se detiene antes de cualquier `fail`.
+
+La correspondencia entre fase y código está en la sección 2 de
+[`public-audit-v2-internal-error-view.md`](public-audit-v2-internal-error-view.md).
 
 ## Plazos
 
