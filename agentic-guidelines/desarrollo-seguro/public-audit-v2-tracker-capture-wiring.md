@@ -27,7 +27,9 @@ Fuera de alcance: presentar hallazgos en el informe o en la nota (depende de una
 - Reconocimiento: `privacy-tracker-observation-recognition.ts` aplica `recognizeTrackerRequests` a los eventos de `initial`, `accept`, `reject` e `informationNoticeAcknowledgement` de la observación validada.
 - Consumidor actual: el coordinador escribe `{ type: "tracker_recognition", recognitions }` en stderr **solo** con la bandera encendida y `DS_LAB_RUN_ID` definido (diagnóstico de laboratorio, mismo patrón que el diagnóstico de privacidad). Con la bandera apagada no escribe nada.
 - Fuera de este consumidor: el informe V2 (`public-audit-v2-browser-processor.ts`) no lee `trackerQueryParams`; su observación (`PublicAuditV2BrowserObservation`) no contiene eventos de red. Conectar el reconocimiento al informe requiere especificación propia de presentación.
-- Limitación: el contenedor del navegador se arranca sin reenviar la variable; para que el ejecutor la vea hay que añadir un `--env` en `privacyBrowserArguments`. Esto no se ha hecho: compose y los argumentos del contenedor no cambian.
+- Reenvío al navegador: `privacyBrowserArguments(name, network, image, trackerCaptureEnabled = false)` (`runtime-container-arguments.ts`) añade `--env DS_PUBLIC_AUDIT_V2_TRACKER_CAPTURE_ENABLED=true` justo antes de la imagen solo cuando la bandera está encendida. Con la bandera apagada los argumentos son idénticos a los de `main`.
+- El coordinador valida la bandera al arrancar (`resolvePublicAuditV2TrackerCaptureEnabled` en `runtime-coordinator-entrypoint.ts`; un valor inválido aborta antes de abrir el socket) y la pasa a la fábrica de sesiones como `privacyTrackerCaptureEnabled`, que solo afecta al navegador de privacidad V1 (`observePrivacy`).
+- Compose: `compose.production.yaml` declara `DS_PUBLIC_AUDIT_V2_TRACKER_CAPTURE_ENABLED: ${DS_PUBLIC_AUDIT_V2_TRACKER_CAPTURE_ENABLED:-false}` en el servicio del coordinador. Por defecto vale `false`; no se enciende en ningún archivo.
 
 ## Reconocimiento
 
@@ -61,6 +63,8 @@ Fuera de alcance: presentar hallazgos en el informe o en la nota (depende de una
 7. Con la bandera apagada, el recorrido completo no añade ningún campo ni reconocimiento: los eventos no tienen `trackerQueryParams` y el reconocimiento devuelve lista vacía.
 8. La variable de entorno solo acepta `true`/`false`; cualquier otro valor falla con `public_audit_v2_tracker_capture_flag_invalid`. Sin variable, vale la constante (apagada).
 9. El ejecutor pasa `trackerCapture` al observador (prueba de cableado con un observador sustituto).
+10. Argumentos del navegador de privacidad: con la bandera apagada, `privacyBrowserArguments` devuelve exactamente los de `main` (sin `--env`); encendida, añade `--env DS_PUBLIC_AUDIT_V2_TRACKER_CAPTURE_ENABLED=true` antes de la imagen y nada más cambia. Un valor inválido de la bandera impide arrancar el coordinador.
+11. `compose.production.yaml` declara la bandera en el coordinador con valor por defecto `false`; la comprobación de política (`scripts/test-development-security-compose-policy.mjs`) lo verifica.
 
 ## Textos
 
