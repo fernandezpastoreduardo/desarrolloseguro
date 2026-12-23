@@ -9,7 +9,12 @@ import {
 import {
   NO_NOTICE_CONDUCT_CODE,
   NO_NOTICE_FINDING_CODE,
-  NO_NOTICE_PROVISIONAL_TEXTS,
+  NO_NOTICE_CONDUCT_HEADING,
+  NO_NOTICE_CONDUCT_LABEL,
+  NO_NOTICE_DISCLAIMER_HEADING,
+  NO_NOTICE_INCONCLUSIVE_LABEL,
+  NO_NOTICE_INCONCLUSIVE_TEXT,
+  NO_NOTICE_QUALIFIED_NOTE,
   NO_NOTICE_SPECIFIC_DISCLAIMER,
   TRACKER_STORAGE_FINDING_CODE,
 } from "./no-notice-copy.js";
@@ -29,20 +34,6 @@ function dictamenDisclaimer(): string[] {
   return lines.slice(start + 1, end).filter((line) => line.length > 0);
 }
 
-/** Filas de la tabla de la sección «Ausencia de aviso con cookies no exentas (T5)» de la lista del abogado: Id y texto. */
-function lawyerListRows(): Map<string, string> {
-  const list = read("textos-a-comprobar-por-el-abogado.md");
-  const start = list.indexOf("## Ausencia de aviso con cookies no exentas (T5)");
-  if (start === -1) throw new Error("lawyer_list_section_missing");
-  const next = list.indexOf("\n## ", start + 1);
-  const rows = new Map<string, string>();
-  for (const line of list.slice(start, next === -1 ? undefined : next).split("\n")) {
-    const cells = line.split("|").map((cell) => cell.trim());
-    if (/^T5-\d+$/u.test(cells[1] ?? "")) rows.set(cells[1]!, cells[3] ?? "");
-  }
-  return rows;
-}
-
 describe("textos de la presentación de la ausencia de aviso", () => {
   it("el descargo específico coincide literalmente con el dictamen n.º 10", () => {
     expect([...NO_NOTICE_SPECIFIC_DISCLAIMER]).toEqual(dictamenDisclaimer());
@@ -54,14 +45,20 @@ describe("textos de la presentación de la ausencia de aviso", () => {
     expect(TRACKER_STORAGE_FINDING_CODE).toBe(PUBLIC_AUDIT_TRACKER_STORAGE_BEFORE_CHOICE_FINDING_CODE_V1);
   });
 
-  it("cada Id de la lista del abogado existe en el código con el mismo texto, y no hay textos provisionales sin anotar", () => {
-    const rows = lawyerListRows();
-    expect([...rows.keys()].sort()).toEqual(Object.keys(NO_NOTICE_PROVISIONAL_TEXTS).sort());
-    for (const [id, text] of rows) expect(NO_NOTICE_PROVISIONAL_TEXTS[id]).toBe(text);
+  it("los textos T5 son los literales del dictamen n.º 19", () => {
+    expect(NO_NOTICE_CONDUCT_LABEL).toBe(
+      "Cookies sujetas a consentimiento instaladas antes de cualquier elección, sin que se haya localizado un mecanismo visible de consentimiento durante la navegación analizada.");
+    expect(NO_NOTICE_CONDUCT_HEADING).toBe("Hecho observado");
+    expect(NO_NOTICE_QUALIFIED_NOTE).toBe(
+      "Este hallazgo incorpora, además de la instalación previa de las cookies, la falta de localización de un mecanismo visible de consentimiento durante la navegación analizada. La instalación de las mismas cookies no se penaliza dos veces.");
+    expect(NO_NOTICE_DISCLAIMER_HEADING).toBe("Alcance de este resultado");
+    expect(NO_NOTICE_INCONCLUSIVE_LABEL).toBe("No concluyente");
+    expect(NO_NOTICE_INCONCLUSIVE_TEXT).toBe(
+      "No se ha podido determinar si existía un mecanismo visible de consentimiento durante la navegación analizada. Esta comprobación adicional no genera una penalización propia.");
   });
 
-  it("los textos provisionales evitan el vocabulario prohibido del texto principal", () => {
+  it("los textos evitan el vocabulario prohibido del texto principal", () => {
     const forbidden = /cumpl|infracci|riesgo|sanci|€|multa|\d{2}\.\d{3}/iu;
-    for (const text of Object.values(NO_NOTICE_PROVISIONAL_TEXTS)) expect(text).not.toMatch(forbidden);
+    for (const text of [NO_NOTICE_CONDUCT_LABEL, NO_NOTICE_QUALIFIED_NOTE, NO_NOTICE_INCONCLUSIVE_TEXT]) expect(text).not.toMatch(forbidden);
   });
 });

@@ -3,6 +3,7 @@ import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/
 import { assemblePublicAuditBaselineAggregateV2 } from "./public-audit-baseline-aggregate-v2.js";
 import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
 import type { PublicAuditV2BrowserDiagnostic } from "./public-audit-v2-browser-diagnostic.js";
+import type { PublicAuditV2ConsentDiagnosis } from "./public-audit-v2-consent-stage-diagnosis.js";
 import type { PublicAuditV2NetworkMeasurement } from "./public-audit-v2-network-stage.js";
 import type { PublicAuditProcessorSuccessV2 } from "./public-audit-worker-loop-v2.js";
 import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
@@ -15,6 +16,8 @@ export type PublicAuditIncompleteResultInputV2 = {
   captureCauseCode?: PublicAuditCaptureCaptureCauseV2;
   /** Internal closed diagnosis of the browser observation. Travels with the result, never into the published report. */
   browserDiagnostic?: PublicAuditV2BrowserDiagnostic;
+  /** Diagnóstico de la etapa de consentimiento (spec «no aplica», sección 22). Ausente con la bandera apagada. */
+  consentDiagnosis?: PublicAuditV2ConsentDiagnosis;
   createId: () => string;
   /** Etapa de consentimiento publicable (T5c). Ausente con la bandera apagada. */
   consentStage?: PublicAuditPublishedConsentStageV2;
@@ -55,5 +58,6 @@ export function assembleIncompleteProcessorResultV2(input: PublicAuditIncomplete
       openedTargetUrls: { reject: targetUrl, accept_withdraw: targetUrl },
     },
     ...(input.browserDiagnostic === undefined ? {} : { browserDiagnostic: input.browserDiagnostic }),
+    ...(input.consentDiagnosis === undefined ? {} : { consentDiagnosis: input.consentDiagnosis }),
   };
 }

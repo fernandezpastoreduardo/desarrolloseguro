@@ -38,14 +38,34 @@
     color: var(--ds-screen-accent);
   }
 
-  &__pulse {
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    margin-right: tk.$space-2xs;
-    border-radius: 50%;
-    background: var(--ds-screen-accent);
-    animation: ds-stage-now-pulse 1.6s ease-in-out infinite;
+  // P-4: barra fina indeterminada de la transición entre fases; es el único movimiento del panel.
+  &__transition {
+    position: relative;
+    display: block;
+    height: 4px;
+    overflow: hidden;
+    border-radius: tk.$radius-pill;
+    background: var(--ds-screen-track);
+
+    i {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 35%;
+      border-radius: inherit;
+      background: var(--ds-screen-accent);
+      animation: ds-stage-now-sweep 1.6s ease-in-out infinite;
+    }
+
+    // Sin movimiento: puntos fijos en lugar del tramo que se desplaza.
+    @media (prefers-reduced-motion: reduce) {
+      background: radial-gradient(circle at center, var(--ds-screen-accent) 0 1.5px, transparent 2px) 0 50% / 8px 4px repeat-x;
+
+      i {
+        display: none;
+      }
+    }
   }
 
   // `a.…` (0,2,1) para ganar a `.ds-audit-v2 a` (0,1,1), que pintaba el texto del botón del color del fondo.
@@ -60,16 +80,9 @@
     text-decoration: none;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    &__pulse {
-      animation: none;
-    }
-  }
 }
 
-@keyframes ds-stage-now-pulse {
-  50% {
-    transform: scale(1.7);
-    opacity: 0.5;
-  }
+@keyframes ds-stage-now-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(286%); }
 }

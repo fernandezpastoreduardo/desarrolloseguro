@@ -102,6 +102,9 @@ describe("hallazgo de ausencia de aviso con cookies no exentas", () => {
     for (const paragraph of NO_NOTICE_SPECIFIC_DISCLAIMER) expect(screen.getByText(paragraph)).toBeVisible();
     expect(screen.getByText(NO_NOTICE_QUALIFIED_NOTE)).toBeVisible();
     expect(screen.getByText(NO_NOTICE_CONDUCT_LABEL, { exact: false })).toBeVisible();
+    expect(screen.getByText("Hecho observado:")).toBeVisible();
+    expect(screen.queryByText("Conducta:")).toBeNull();
+    expect(screen.getByText("Alcance de este resultado")).toBeVisible();
   });
 
   it("no pinta la nota «No concluyente» cuando la ausencia está acreditada", () => {
@@ -134,5 +137,16 @@ describe("estado «No concluyente» de la ausencia de aviso (oculto hasta T8)", 
       findingCode: "tracking_storage_persists_after_reject", phase: "rejected", conductCode: "tracker_storage_after_reject",
     }));
     expect(afterReject?.absenceNotice).toBeNull();
+  });
+
+  it("con el texto del dictamen n.º 19, la nota se distingue y no cuenta como hallazgo acreditado", () => {
+    const model = selectLegalFindings(legalPresentationReport())!;
+    const withNotice = { ...model, absenceNotice: { label: NO_NOTICE_INCONCLUSIVE_LABEL, text: NO_NOTICE_INCONCLUSIVE_TEXT } };
+    const { container } = render(<LegalFindingsBlock model={withNotice} />);
+    const note = screen.getByTestId("absence-notice");
+    expect(note).toHaveClass("ds-fact__note--inconclusive");
+    expect(note).toHaveTextContent(`No concluyente. ${NO_NOTICE_INCONCLUSIVE_TEXT}`);
+    expect(container.querySelectorAll("ul.ds-fact-list > li")).toHaveLength(model.cards.length);
+    expect(note.closest("li")).toBeNull();
   });
 });

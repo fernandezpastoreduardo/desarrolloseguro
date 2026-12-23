@@ -3,6 +3,10 @@ import {
   type PublicAuditV2BrowserDiagnosticCode,
 } from "./public-audit-v2-browser-diagnostic.js";
 import {
+  PUBLISHED_CONSENT_STAGE_MOTIVES_V2,
+  PUBLISHED_CONSENT_STAGE_STATUSES_V2,
+} from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
+import {
   PUBLIC_AUDIT_WORKER_LOOP_DIAGNOSTIC_CODES_V2,
   PUBLIC_AUDIT_WORKER_LOOP_DIAGNOSTIC_STAGES_V2,
   type PublicAuditWorkerLoopDiagnosticV2,
@@ -10,10 +14,17 @@ import {
 
 export type PublicAuditV2DiagnosticWriter = (line: string) => void;
 
-const ALLOWED_KEYS: ReadonlySet<string> = new Set(["stage", "code", "jobId", "browserCodes"]);
+const ALLOWED_KEYS: ReadonlySet<string> = new Set([
+  "stage", "code", "jobId", "browserCodes", "consentStatus", "consentMotive", "consentDetail", "reportId",
+]);
 const BROWSER_CODES: ReadonlySet<string> = new Set(PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES);
 const BROWSER_INCOMPLETE = "public_browser_observation_incomplete";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+const CONSENT_STATUSES: ReadonlySet<string> = new Set([...PUBLISHED_CONSENT_STAGE_STATUSES_V2, "none"]);
+const CONSENT_MOTIVES: ReadonlySet<string> = new Set(PUBLISHED_CONSENT_STAGE_MOTIVES_V2);
+const CONSENT_INCOMPLETE = "public_consent_stage_incomplete";
+const CONSENT_DECIDED = "public_consent_stage_decided";
+const REPORT_PUBLISHED = "public_report_published";
 
 /**
  * Emits the worker loop diagnostic as one JSON line on the worker telemetry channel. Only closed codes, the job
@@ -38,11 +49,12 @@ export function createJsonLinePublicAuditV2Diagnostic(
 
 function serializeSafeDiagnostic(event: unknown): string | null {
   if (!isPlainRecord(event) || Object.keys(event).some((key) => !ALLOWED_KEYS.has(key))) return null;
-  const { stage, code, jobId, browserCodes } = event;
+  const { stage, code, jobId, browserCodes, consentStatus, consentMotive, consentDetail, reportId } = event;
   if (!isOneOf(PUBLIC_AUDIT_WORKER_LOOP_DIAGNOSTIC_STAGES_V2, stage) ||
       !isOneOf(PUBLIC_AUDIT_WORKER_LOOP_DIAGNOSTIC_CODES_V2, code)) return null;
   if (jobId !== undefined && (typeof jobId !== "string" || !UUID.test(jobId))) return null;
-  if (code === BROWSER_INCOMPLETE) {
+  if (!hasValidConsentFields(event, code)) return null;
+  if (code === BROWSER_INCOMPLETE || code === CONSENT_INCOMPLETE) {
     if (!isBrowserCodeList(browserCodes)) return null;
   } else if (browserCodes !== undefined) {
     return null;
@@ -53,7 +65,31 @@ function serializeSafeDiagnostic(event: unknown): string | null {
     code,
     ...(jobId === undefined ? {} : { jobId }),
     ...(browserCodes === undefined ? {} : { browserCodes }),
+    ...(reportId === undefined ? {} : { reportId }),
+    ...(consentStatus === undefined ? {} : { consentStatus }),
+    ...(consentMotive === undefined ? {} : { consentMotive }),
+    ...(consentDetail === undefined ? {} : { consentDetail }),
   })}\n`;
+}
+
+/**
+ * Campos de consentimiento y de informe, solo para sus códigos (spec «no aplica», sección 22.3). Un evento de decisión
+ * exige estado y motivo cerrados; un informe publicado exige un UUID y un estado (`none` sin etapa, sin motivo).
+ */
+function hasValidConsentFields(event: Record<string, unknown>, code: string): boolean {
+  const { consentStatus, consentMotive, consentDetail, reportId } = event;
+  if (code === REPORT_PUBLISHED) {
+    if (typeof reportId !== "string" || !UUID.test(reportId)) return false;
+    if (!CONSENT_STATUSES.has(consentStatus as string)) return false;
+    if (consentStatus === "none") return consentMotive === undefined && consentDetail === undefined;
+    return CONSENT_MOTIVES.has(consentMotive as string) && consentDetail === undefined;
+  }
+  if (code === CONSENT_DECIDED) {
+    if (reportId !== undefined || !(PUBLISHED_CONSENT_STAGE_STATUSES_V2 as readonly string[]).includes(consentStatus as string)) return false;
+    if (!CONSENT_MOTIVES.has(consentMotive as string)) return false;
+    return consentDetail === undefined || (typeof consentDetail === "string" && BROWSER_CODES.has(consentDetail));
+  }
+  return reportId === undefined && consentStatus === undefined && consentMotive === undefined && consentDetail === undefined;
 }
 
 function isBrowserCodeList(value: unknown): value is PublicAuditV2BrowserDiagnosticCode[] {

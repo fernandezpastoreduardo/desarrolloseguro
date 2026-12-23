@@ -117,9 +117,8 @@ test("is reachable with the keyboard and respects reduced motion", async ({ page
 
   await serveJob(page, [running("capture", "started")]);
   await page.reload();
-  const pulse = page.locator(".ds-stage-now__pulse");
-  await expect(pulse).toBeVisible();
-  expect(await pulse.evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
+  await expect(page.getByText("Qué estamos comprobando")).toBeVisible();
+  await expect(page.locator(".ds-stage-now__pulse")).toHaveCount(0);
 });
 
 test("rejects a malformed link without calling the API", async ({ page }) => {
@@ -226,4 +225,47 @@ test.describe("follows the active stage on a phone", () => {
     expect(names).toContain("ds-glyph-wave");
     expect(await page.evaluate(() => document.querySelectorAll(".ds-stage-track li:not([aria-current]) svg.is-animated").length)).toBe(0);
   });
+
+  const animationNames = (page: Page) => page.evaluate(() => document.getAnimations().map((a) => (a as CSSAnimation).animationName).sort());
+
+  test("glows the step in progress next to its icon and shows no transition bar (P-4)", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await serveJob(page, [running("capture", "started")]);
+    await page.goto(PROGRESS_URL);
+    await expect(page.locator("li[aria-current='step'] .ds-stage-track__glow")).toHaveCount(1);
+    await expect(page.locator(".ds-stage-track__glow")).toHaveCount(1);
+    await expect(page.locator(".ds-stage-now__transition")).toHaveCount(0);
+    const names = await animationNames(page);
+    expect(names).toContain("ds-stage-glow-lap");
+    expect(names).toContain("ds-glyph-wave");
+    expect(names).not.toContain("ds-stage-now-sweep");
+    await expect(page.locator(".ds-stage-now__pulse")).toHaveCount(0);
+  });
+
+  test("moves only the indeterminate bar between phases (P-4)", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await serveJob(page, [running("deterministic_checks", "completed")]);
+    await page.goto(PROGRESS_URL);
+    await expect(page.locator(".ds-stage-now__transition")).toHaveAttribute("aria-hidden", "true");
+    await expect(page.locator(".ds-stage-track__glow")).toHaveCount(0);
+    expect(await animationNames(page)).toEqual(["ds-stage-now-sweep"]);
+  });
+
+  test("keeps both indications visible and static with reduced motion (P-4)", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await serveJob(page, [running("capture", "started")]);
+    await page.goto(PROGRESS_URL);
+    const glow = page.locator("li[aria-current='step'] .ds-stage-track__glow");
+    await expect(glow).toBeVisible();
+    expect(await glow.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("2px");
+    expect(await animationNames(page)).toEqual([]);
+
+    await serveJob(page, [running("deterministic_checks", "completed")]);
+    await page.reload();
+    const bar = page.locator(".ds-stage-now__transition");
+    await expect(bar).toBeVisible();
+    expect(await bar.evaluate((e) => getComputedStyle(e).backgroundImage)).toContain("radial-gradient");
+    expect(await animationNames(page)).toEqual([]);
+  });
 });
+

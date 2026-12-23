@@ -1,0 +1,56 @@
+@use "../styles/report-tokens" as tk;
+
+// P-4: brillo de marca que da la vuelta al contorno de la fase en curso.
+// El hueco se recorta con una máscara (borde menos relleno) y la luz recorre el contorno a velocidad
+// constante con `offset-path`: no cambia el tamaño ni la posición del paso (CLS 0). Sobre la zona pantalla,
+// siempre oscura: solo --ds-screen-*.
+$glow-ring: 2px;
+$glow-radius: tk.$radius-control + 2px;
+$glow-lap: 2.5s;
+
+.ds-stage-track__step {
+  --ds-stage-glow-radius: #{$glow-radius};
+  position: relative;
+}
+
+// Base sin movimiento: borde turquesa fijo de 2 px. Vale para movimiento reducido y para navegadores sin máscara o sin trayectoria.
+.ds-stage-track__glow {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  border: $glow-ring solid var(--ds-screen-accent);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((mask-composite: exclude) or (-webkit-mask-composite: xor)) and (offset-path: inset(0)) {
+    .ds-stage-track__glow {
+      border-color: transparent;
+      mask: linear-gradient(black 0 0) border-box, linear-gradient(black 0 0) padding-box;
+      mask-composite: exclude;
+      -webkit-mask-composite: xor;
+
+      // Cometa: cola que se funde hacia la cabeza, a lo largo del contorno.
+      &::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 96px;
+        height: 8px;
+        border-radius: 4px;
+        background: linear-gradient(90deg, transparent, var(--ds-screen-accent) 85%);
+        offset-path: inset(-#{$glow-ring * 0.5} round var(--ds-stage-glow-radius));
+        offset-rotate: auto;
+        animation: ds-stage-glow-lap $glow-lap linear infinite;
+        will-change: offset-distance;
+      }
+    }
+  }
+}
+
+@keyframes ds-stage-glow-lap {
+  from { offset-distance: 0%; }
+  to { offset-distance: 100%; }
+}

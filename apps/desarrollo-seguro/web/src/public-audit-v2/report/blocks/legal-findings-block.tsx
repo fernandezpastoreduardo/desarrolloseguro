@@ -2,6 +2,7 @@ import { FINDING_SEVERITY_LABEL } from "../public-audit-report-copy.js";
 import { Pictogram } from "../../ui/pictogram.js";
 import { FactCard } from "../../ui/fact-card.js";
 import { ReportBlock } from "../../ui/report-block.js";
+import { NO_NOTICE_CONDUCT_HEADING } from "../../copy/no-notice-copy.js";
 import { LEGAL_FINDINGS_COPY } from "../../copy/legal-findings-copy.js";
 import { MeasurementNotes } from "./measurement-notes.js";
 import { SourceReferences } from "./source-references.js";
@@ -28,7 +29,7 @@ export function LegalFindingsBlock({ model }: { model: LegalFindingsModel }) {
         ))}
       </ul>
       {model.absenceNotice ? (
-        <p className="ds-fact__note"><b>{model.absenceNotice.label}.</b> {model.absenceNotice.text}</p>
+        <p className="ds-fact__note ds-fact__note--inconclusive" data-testid="absence-notice"><b>{model.absenceNotice.label}.</b> {model.absenceNotice.text}</p>
       ) : null}
     </ReportBlock>
   );
@@ -40,7 +41,7 @@ function LegalFindingCard({ card }: { card: LegalFindingCardModel }) {
       {card.descriptionParagraphs.map((paragraph) => <p className="ds-fact__text" key={paragraph}>{paragraph}</p>)}
       {card.noNotice ? <p className="ds-fact__note">{card.noNotice.qualifiedNote}</p> : null}
       <MeasurementNotes observedAt={card.observedAt} disclaimer />
-      {card.conductLabel ? <p className="ds-fact__text"><b>Conducta:</b> {card.conductLabel}.</p> : null}
+      {card.conductLabel ? <ConductLine card={card} /> : null}
       {card.provisions.map((provision) => (
         <div className="ds-fact__provision" key={provision.key}>
           <p className="ds-fact__text"><b>Precepto:</b> {provision.lawTitle}, art. {provision.article}.</p>
@@ -62,6 +63,12 @@ function LegalFindingCard({ card }: { card: LegalFindingCardModel }) {
       {card.noNotice ? <NoNoticeDisclaimer notice={card.noNotice} /> : null}
     </FactCard>
   );
+}
+
+function ConductLine({ card }: { card: LegalFindingCardModel }) {
+  const heading = card.noNotice ? NO_NOTICE_CONDUCT_HEADING : "Conducta";
+  const text = card.conductLabel?.endsWith(".") ? card.conductLabel : `${card.conductLabel}.`;
+  return <p className="ds-fact__text"><b>{heading}:</b> {text}</p>;
 }
 
 function NoNoticeDisclaimer({ notice }: { notice: NoNoticeCardModel }) {

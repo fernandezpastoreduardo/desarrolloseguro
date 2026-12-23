@@ -23,15 +23,18 @@ export const NO_NOTICE_SPECIFIC_DISCLAIMER: readonly string[] = [
   "La calificación de severidad y su repercusión sobre la puntuación corresponden a la metodología de evaluación de DesarrolloSeguro y no constituyen una calificación administrativa oficial ni una resolución sancionadora.",
 ];
 
-// PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (T5-1)
+/** Dictamen n.º 19, T5-1 (sustituye al texto previo): literal; solo con los requisitos de acreditación del dictamen n.º 10. */
 export const NO_NOTICE_CONDUCT_LABEL =
-  "Cookies no exentas instaladas antes de cualquier elección, sin un mecanismo visible de consentimiento";
+  "Cookies sujetas a consentimiento instaladas antes de cualquier elección, sin que se haya localizado un mecanismo visible de consentimiento durante la navegación analizada.";
 
-// PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (T5-2)
+/** Rótulo recomendado por el dictamen n.º 19 en lugar de «Conducta» (solo en la tarjeta de ausencia de aviso). */
+export const NO_NOTICE_CONDUCT_HEADING = "Hecho observado";
+
+/** Dictamen n.º 19, T5-2 (sustituye al texto previo): literal. */
 export const NO_NOTICE_QUALIFIED_NOTE =
-  "Este hecho es una variante de «cookies de seguimiento antes de elegir»: además de la instalación previa, no se identificó ningún mecanismo visible de consentimiento. Las mismas cookies no se cuentan dos veces.";
+  "Este hallazgo incorpora, además de la instalación previa de las cookies, la falta de localización de un mecanismo visible de consentimiento durante la navegación analizada. La instalación de las mismas cookies no se penaliza dos veces.";
 
-// PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (T5-3)
+/** Dictamen n.º 19, T5-3: aprobado literal. El descargo específico va siempre visible junto a la tarjeta. */
 export const NO_NOTICE_DISCLAIMER_HEADING = "Alcance de este resultado";
 
 /**
@@ -44,14 +47,6 @@ export const NO_NOTICE_ABSENCE_CHECK_PUBLISHED = false;
 /** Etiqueta del estado de la comprobación cuando no se acredita la ausencia (dictamen n.º 16, apartado C). */
 export const NO_NOTICE_INCONCLUSIVE_LABEL = "No concluyente";
 
-// PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (T5-4)
+/** Dictamen n.º 19, T5-4 (sustituye al texto previo): literal que sigue a la etiqueta «No concluyente». */
 export const NO_NOTICE_INCONCLUSIVE_TEXT =
-  "En esta observación no se ha acreditado la ausencia de un aviso de consentimiento, así que esta comprobación concreta no se valora.";
-
-/** Textos provisionales por Id de la lista del abogado. La prueba exige que la lista y estos textos coincidan. */
-export const NO_NOTICE_PROVISIONAL_TEXTS: Readonly<Record<string, string>> = {
-  "T5-1": NO_NOTICE_CONDUCT_LABEL,
-  "T5-2": NO_NOTICE_QUALIFIED_NOTE,
-  "T5-3": NO_NOTICE_DISCLAIMER_HEADING,
-  "T5-4": NO_NOTICE_INCONCLUSIVE_TEXT,
-};
+  "No se ha podido determinar si existía un mecanismo visible de consentimiento durante la navegación analizada. Esta comprobación adicional no genera una penalización propia.";

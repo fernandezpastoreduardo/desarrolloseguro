@@ -92,3 +92,68 @@ describe("createJsonLinePublicAuditV2Diagnostic", () => {
     expect(write).not.toHaveBeenCalled();
   });
 });
+
+describe("createJsonLinePublicAuditV2Diagnostic: consent and report events", () => {
+  const reportId = "123e4567-e89b-42d3-a456-426614174031";
+
+  it("writes an incomplete consent stage with its closed codes", () => {
+    const { write, emit } = capture();
+
+    emit({ jobId, stage: "processor", code: "public_consent_stage_incomplete", browserCodes: ["consent_storage_read_incomplete", "navigation_timeout"] });
+
+    expect(JSON.parse(write.mock.calls[0]![0] as string)).toEqual({
+      type: "public_audit_v2_diagnostic", jobId, stage: "processor", code: "public_consent_stage_incomplete",
+      browserCodes: ["consent_storage_read_incomplete", "navigation_timeout"],
+    });
+  });
+
+  it("writes a decided consent stage with status, motive and closed detail", () => {
+    const { write, emit } = capture();
+
+    emit({
+      jobId, stage: "processor", code: "public_consent_stage_decided",
+      consentStatus: "indeterminate", consentMotive: "storage_read_incomplete", consentDetail: "consent_observation_truncated",
+    });
+
+    expect(JSON.parse(write.mock.calls[0]![0] as string)).toEqual({
+      type: "public_audit_v2_diagnostic", jobId, stage: "processor", code: "public_consent_stage_decided",
+      consentStatus: "indeterminate", consentMotive: "storage_read_incomplete", consentDetail: "consent_observation_truncated",
+    });
+  });
+
+  it("writes a published report linking the job with the report and its consent stage", () => {
+    const { write, emit } = capture();
+
+    emit({ jobId, stage: "publish", code: "public_report_published", reportId, consentStatus: "not_applicable", consentMotive: "no_unexempt_cookies_two_loads" });
+
+    expect(JSON.parse(write.mock.calls[0]![0] as string)).toEqual({
+      type: "public_audit_v2_diagnostic", jobId, stage: "publish", code: "public_report_published", reportId,
+      consentStatus: "not_applicable", consentMotive: "no_unexempt_cookies_two_loads",
+    });
+  });
+
+  it("writes a published report without consent stage as status none and no motive", () => {
+    const { write, emit } = capture();
+
+    emit({ jobId, stage: "publish", code: "public_report_published", reportId, consentStatus: "none" });
+
+    expect(write).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["an incomplete consent stage with free text", { stage: "processor", code: "public_consent_stage_incomplete", browserCodes: ["Cookie _ga=123"] }],
+    ["an incomplete consent stage without codes", { stage: "processor", code: "public_consent_stage_incomplete" }],
+    ["a decided consent stage with an unknown motive", { stage: "processor", code: "public_consent_stage_decided", consentStatus: "applicable", consentMotive: "https://example.org" }],
+    ["a decided consent stage with an unknown status", { stage: "processor", code: "public_consent_stage_decided", consentStatus: "maybe", consentMotive: "decided" }],
+    ["a decided consent stage with free text as detail", { stage: "processor", code: "public_consent_stage_decided", consentStatus: "applicable", consentMotive: "decided", consentDetail: "usuario@example.org" }],
+    ["a published report with a non-UUID report", { stage: "publish", code: "public_report_published", reportId: "no-es-uuid", consentStatus: "none" }],
+    ["a published report with a motive and no consent stage", { stage: "publish", code: "public_report_published", reportId, consentStatus: "none", consentMotive: "decided" }],
+    ["consent fields on a claim diagnostic", { stage: "claim", code: "public_claim_invalid", consentStatus: "applicable" }],
+  ])("drops %s", (_label, event) => {
+    const { write, emit } = capture();
+
+    emit(event as unknown as PublicAuditWorkerLoopDiagnosticV2);
+
+    expect(write).not.toHaveBeenCalled();
+  });
+});

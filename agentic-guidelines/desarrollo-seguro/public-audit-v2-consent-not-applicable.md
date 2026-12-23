@@ -593,3 +593,71 @@ Hallazgo de la comprobación en laboratorio con los flags de producción (desarr
 - **Progreso de la fase `consent`.** Una etapa «no aplica» decidida cierra la fase como `completed` aunque el paso de rechazo no tenga lectura (antes salía `partial` por la lectura posterior al rechazo).
 - **Hallazgo abierto (laboratorio, 2026-12-23).** grumphya.com tiene una clave `localStorage` propia que el catálogo no reconoce; la etapa queda `indeterminate / unrecognized_undeclared` (D10), no `not_applicable`. Eso es correcto por la regla vigente. Si se quiere que sea «no aplica», hace falta una clasificación acreditada de esa clave; decisión pendiente del desarrollador (no se rellena por inferencia).
 - **Pruebas.** Tracker y lectores de estado (contadores), validador (campo opcional), agregador de cargas de consentimiento (`public-audit-v2-consent-stage-loads.spec.ts`) y recorrido del agregado de «no aplica».
+
+## 22. Diagnóstico de la etapa de consentimiento en producción (2026-12-23)
+
+Decisión del desarrollador (2026-12-23): en producción, el registro del worker no mostraba ninguna causa para los casos que no llegaban a decidir (solo `after_reject_control_not_found`). Esta sección fija los eventos de diagnóstico que lo corrigen. Es **diagnóstico puro**: no cambia `consentStage`, motivos, estados de fase, causa de captura ni el informe publicado.
+
+### 22.1 Alcance y límites
+
+- Los eventos salen por el canal `public_audit_v2_diagnostic` (mismo formato JSON de una línea que los demás códigos del bucle).
+- Nunca contienen nombres de cookies, valores, textos de control, URLs (ni con query), cuerpos ni cabeceras. Solo códigos cerrados, `jobId`, `reportId` (UUID) y los valores cerrados de estado y motivo de la etapa.
+- Un diagnóstico que no cumple su lista cerrada se descarta (el validador del canal no lo escribe).
+- No hay eventos por informe ni por petición: un evento por ejecución y por decisión.
+
+### 22.2 Códigos cerrados nuevos
+
+Se añaden a la lista cerrada de diagnósticos del navegador (`public-audit-v2-browser-diagnostic.ts`):
+
+| Código | Cuándo |
+| --- | --- |
+| `consent_storage_read_incomplete` | Una carga observada sin marca de completitud de almacenamiento (`storageReadComplete` falso con observación `observed`). |
+| `consent_policy_failed` | La lectura pasiva de la política lanza; la etapa lo trata como `inaccessible`. |
+| `consent_observation_truncated` | La decisión de la etapa es `observation_truncated` (`tree`, `dom`, `budget` o `time` en el detalle). |
+| `consent_stage_input_invalid` | Error de contrato de la entrada del glue. |
+| `consent_stage_load_failed_without_failure_code` | Error de contrato del adaptador (carga fallida sin código). |
+| `consent_stage_load_observed_without_page_load` | Error de contrato del adaptador (observación sin `pageLoad`). |
+| `consent_stage_unexpected_error` | Error no previsto de una etapa del glue. |
+
+Los códigos de fallo de navegador de cada carga (`navigation_timeout`, `browser_launch_failed`, etc.) y sus causas de navegación ya son cerrados y se reutilizan.
+
+Chromium (punto 22.5): tres códigos nuevos de fallo de ejecución: `chromium_target_closed` (cierre o caída del navegador o de la página), `chromium_timeout` (espera agotada del navegador) y `chromium_network_error` (error de red devuelto por el navegador). Se añaden a la lista de fallos de ejecución del contrato.
+
+### 22.3 Eventos del bucle
+
+Todos llevan `jobId` cuando el trabajo ya está reclamado.
+
+- **`public_consent_stage_incomplete`** (`browserCodes`): hay al menos un código de consentimiento o de fallo de carga. Lista cerrada no vacía. Se emite aunque la decisión sea `indeterminate` o `not_applicable`, porque el diagnóstico es de carga, no de veredicto. Sustituye a la pérdida silenciosa de `consentLoads.diagnostics` y de los `failed` sin código.
+- **`public_consent_stage_decided`**: se emite una vez por ejecución que ejecutó la etapa, con `consentStatus` (`not_applicable`, `applicable` o `indeterminate`), `consentMotive` (motivo cerrado de la spec, sección 5) y `consentDetail` (truncado o código de fallo) cuando lo hay. Es la razón de `indeterminate` en lugar de `not_applicable`.
+- **`public_report_published`**: se emite cuando la publicación del informe confirma el `reportId` esperado. Enlaza `jobId` con `reportId` y registra `consentStatus` y `consentMotive` del informe publicado (`none` si la etapa no se ejecutó, con la bandera apagada).
+
+Sin etapa de consentimiento (bandera apagada), solo cambian `public_report_published` (con `consentStatus: "none"`) y la ausencia de los demás eventos.
+
+### 22.4 Propagación
+
+- El procesador devuelve, junto a `browserDiagnostic`, un diagnóstico de consentimiento: `codes` (lista cerrada, puede estar vacía) y `decision` (`status`, `motive`, `detail`) cuando la etapa decidió o el glue la publicó.
+- Las cargas `!ok` conservan sus diagnósticos (`diagnoseBrowserObservationError`) en lugar de descartarlos.
+- La decisión deja de descartar `publication.diagnostic`: su código se traslada a `codes` con el mapeo de la tabla 22.2.
+- El procesador no decide nada nuevo: solo transporta lo que ya calcula.
+
+### 22.5 Errores de Chromium
+
+El ejecutor de observación traduce los errores no previstos de Chromium a los códigos de la tabla 22.2 (`chromium_target_closed`, `chromium_timeout`, `chromium_network_error`), en lugar de `runtime_failed`. Un error que no se reconoce como uno de esos tres sigue como `runtime_failed`. No se copia el mensaje del error.
+
+### 22.6 Criterios de aceptación
+
+1. Una carga observada con `discardedEntries` > 0 por cookies no leídas (`unreadEntries` > 0) emite `consent_storage_read_incomplete`; sin lecturas no leídas, no lo emite.
+2. Una carga `failed` con causa de navegación emite su código de fallo y la causa; el veredicto no cambia.
+3. Una política que lanza emite `consent_policy_failed` y la etapa queda `indeterminate` como antes.
+4. Un error de carga `!ok` (excepción de observación) conserva su código cerrado en el diagnóstico.
+5. Cada ejecución con etapa emite `public_consent_stage_decided` con `consentStatus`, `consentMotive` y el `consentDetail` cuando lo hay.
+6. `public_report_published` aparece una sola vez por informe publicado, con el mismo `reportId` y el mismo `consentStatus` del informe.
+7. Un error de Chromium de cierre, timeout o red llega al bucle como su código cerrado; un error no previsto sigue como `runtime_failed`.
+8. Ningún evento contiene URL, cookie, valor ni texto libre: el canal descarta cualquier campo o valor fuera de su lista.
+9. Con las banderas apagadas, el informe publicado y el golden son idénticos.
+
+### 22.7 Pruebas
+
+- Módulo: diagnóstico de consentimiento (propagación y códigos) y validador del canal (`public-audit-v2-diagnostic-telemetry.spec.ts`).
+- Integración: el recorrido glue → procesador → bucle emite los eventos de los criterios 1 a 6 con evidencia de cada etapa.
+- Ejecutor: mapeo de errores de Chromium (criterio 7).

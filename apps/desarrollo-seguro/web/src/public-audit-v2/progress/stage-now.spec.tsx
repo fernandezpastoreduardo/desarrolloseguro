@@ -41,5 +41,30 @@ describe("StageNow", () => {
     show({ progress: { stage: "capture", code: "started" } });
     expect(screen.getByText("Qué estamos comprobando")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Anotar qué ocurre" })).toBeInTheDocument();
+    expect(document.querySelector(".ds-stage-now__pulse")).toBeNull();
+  });
+
+  const bar = () => document.querySelector(".ds-stage-now__transition");
+
+  it("shows the decorative indeterminate bar, as the only motion, in the transition between phases", () => {
+    show({ progress: { stage: "deterministic_checks", code: "completed" } });
+    expect(bar()).toHaveAttribute("aria-hidden", "true");
+    expect(bar()).toHaveTextContent("");
+  });
+
+  it("shows the bar while the analysis starts and no progress is published", () => {
+    show({ progress: null });
+    expect(bar()).not.toBeNull();
+  });
+
+  it.each([
+    ["a phase in progress", { progress: { stage: "capture" as const, code: "started" as const } }],
+    ["queued", { state: "queued" as const, startedAt: null }],
+    ["complete", { state: "complete" as const, reportId: "123e4567-e89b-42d3-a456-426614174000" }],
+    ["incomplete", { state: "incomplete" as const }],
+    ["failed", { state: "failed" as const }],
+  ])("shows no bar when %s", (_name, patch) => {
+    show(patch);
+    expect(bar()).toBeNull();
   });
 });
