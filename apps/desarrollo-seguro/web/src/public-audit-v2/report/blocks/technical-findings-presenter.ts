@@ -1,7 +1,11 @@
 import type { PublicAuditReport } from "../report-block.js";
 import { getCertaintyLabel, getFindingSeverityLabel, getPhaseLabel } from "../public-audit-report-copy.js";
 import { getFindingTitle, resolveSourceTitles } from "./findings-shared.js";
-import { removePublicAuditLegalConsequenceBlockV1, resolvePublicAuditFindingCopyV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
+import {
+  fillPublicAuditExaminedAddressV1,
+  removePublicAuditLegalConsequenceBlockV1,
+  resolvePublicAuditFindingCopyV1,
+} from "@desarrolloseguro/core/public-audit-published-copy-v1";
 
 export type TechnicalFindingModel = {
   findingId: string;
@@ -22,7 +26,12 @@ export function selectTechnicalFindings(report: PublicAuditReport): TechnicalFin
     .map((finding): TechnicalFindingModel => ({
       findingId: finding.findingId,
       title: getFindingTitle(finding),
-      description: removePublicAuditLegalConsequenceBlockV1(resolvePublicAuditFindingCopyV1(finding.findingCode, finding.acceptedVersions).description),
+      description: fillPublicAuditExaminedAddressV1(
+        removePublicAuditLegalConsequenceBlockV1(
+          resolvePublicAuditFindingCopyV1(finding.findingCode, finding.acceptedVersions).description,
+        ),
+        report.hostname,
+      ),
       severityLabel: getFindingSeverityLabel(finding.severity),
       certaintyLabel: getCertaintyLabel(finding.certainty),
       phaseLabel: getPhaseLabel(finding.phase),
