@@ -91,13 +91,23 @@ describe("assessGlobalScore", () => {
   });
 
   it("does not turn an unscored Privacy-only input into a global score with real assessments", () => {
-    const privacy = assessPrivacy({ criteria: [] });
-    const ethics = assessDomainEthics([]);
-    const result = assessGlobalScore(ethics, privacy);
+    const ethics = assessDomainEthics(
+      ["DS-DNS-01", "DS-TLS-01", "DS-TLS-02", "DS-HTTP-01", "DS-HDR-01", "DS-PRIV-04", "DS-PRIV-05", "DS-PRIV-06", "DS-QUAL-02"]
+        .map((controlId) => ({ controlId, status: "pass", summary: "Control verificado" })),
+    );
+    const privacy = assessPrivacy({
+      criteria: [{ id: "preference-before-tracking", status: "evaluated", findings: [] }],
+    });
 
+    expect(ethics.score).toBe(100);
+    expect(privacy.assessedCriteria).toBe(1);
+    expect(privacy.unknownCriteria).toBe(4);
     expect(privacy.score).toBeNull();
-    expect(result.status).not.toBe("scored");
-    expect(result.score).toBe(ethics.score);
-    expect(result.privacyCoverage).toMatchObject({ unknownCriteria: privacy.unknownCriteria });
+
+    expect(assessGlobalScore(ethics, privacy)).toMatchObject({
+      status: "review",
+      score: 100,
+      privacyCoverage: { assessedCriteria: 1, unknownCriteria: 4, totalCriteria: 5 },
+    });
   });
 });
