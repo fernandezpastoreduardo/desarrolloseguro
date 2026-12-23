@@ -311,6 +311,79 @@ document.querySelector("button").addEventListener("click", () => { localStorage.
     expect(result.afterReject.cookielessIdentifier).toEqual({ status: "measured", completedProofs: ["stored"], providers: [] });
     expect(JSON.stringify(result)).not.toContain(SECRET_STORAGE);
   });
+
+  // Controles sin rol (decisión del desarrollador, 2026-12-23): DIV con texto del vocabulario dentro de un contenedor de cookies.
+  const DIV_BANNER_SCRIPT = `
+<script>
+document.querySelector(".modal-cookies__button-container.reject").addEventListener("click", () => {
+  document.cookie = "ds_consent_seed=; Path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+  document.cookie = "ds_after_reject=${AFTER_COOKIE_VALUE}; Path=/";
+});
+</script>`;
+  // Geometría de los botones de bigmat.es (156 x 46 px): el mínimo de objetivo de la visibilidad exige 24 px.
+  const DIV_BANNER = `<style>.modal-cookies__button-container{display:flex;align-items:center;justify-content:center;min-width:156px;min-height:46px}</style>
+<section id="modal-cookies" class="modal-cookies">
+<h2 class="modal-cookies__title">Esta web utiliza cookies</h2>
+<div class="modal-cookies__buttons-container">
+<div class="modal-cookies__button-container config">Configurar</div>
+<div class="modal-cookies__button-container reject">Rechazar</div>
+<div class="modal-cookies__button-container accept">Aceptar</div>
+</div></section>`;
+
+  async function observeFixturePage(path: string, body: string): Promise<Awaited<ReturnType<typeof observePublicAuditV2BeforeChoice>>> {
+    const fixture = createServer((request, response) => {
+      if (request.url !== path) {
+        response.writeHead(404);
+        response.end();
+        return;
+      }
+      response.writeHead(200, {
+        "content-type": "text/html; charset=utf-8",
+        "set-cookie": `ds_consent_seed=${SEED_COOKIE_VALUE}; Path=/; SameSite=Lax`,
+      });
+      response.end(page(body));
+    });
+    const { proxyUrl } = await startFixtureAndProxy(fixture);
+    return observePublicAuditV2BeforeChoice({
+      targetUrl: `http://${FIXTURE_HOST}${path}`,
+      proxyUrl,
+      signal: new AbortController().signal,
+      launcher: (options) => chromium.launch(options),
+      timeoutMs: 30_000,
+      afterObserve: createPublicAuditV2RejectAfterObserve(),
+    });
+  }
+
+  it("applies the reject click on a DIV label inside a visible cookie container and reads state after it", { timeout: 60_000 }, async () => {
+    const result = await observeFixturePage("/div-banner", DIV_BANNER + DIV_BANNER_SCRIPT);
+
+    expect(result.status).toBe("observed");
+    expect(result.afterReject).toMatchObject({ status: "applied", pageLoad: "complete" });
+    if (result.afterReject?.status !== "applied") throw new Error("afterReject_not_applied");
+    expect(result.afterReject.cookies.map((cookie) => cookie.name).sort()).toEqual(["ds_after_reject"]);
+    expect(JSON.stringify(result)).not.toContain("Rechazar");
+  });
+
+  it("reports control_not_found for a DIV label outside any cookie container", { timeout: 60_000 }, async () => {
+    const result = await observeFixturePage("/loose-label", `<div class="actions"><div>Rechazar</div></div>`);
+
+    expect(result.afterReject).toEqual({ status: "control_not_found" });
+  });
+
+  it("reports control_not_found for a DIV label inside a hidden cookie container", { timeout: 60_000 }, async () => {
+    const result = await observeFixturePage(
+      "/hidden-banner",
+      `<section id="modal-cookies" class="modal-cookies" style="display:none"><div class="modal-cookies__button-container reject">Rechazar</div></section>`,
+    );
+
+    expect(result.afterReject).toEqual({ status: "control_not_found" });
+  });
+
+  it("reports control_ambiguous when a DIV reject label and a real button reject label coexist", { timeout: 60_000 }, async () => {
+    const result = await observeFixturePage("/div-and-button", `${DIV_BANNER}<button type="button">Rechazar</button>${DIV_BANNER_SCRIPT}`);
+
+    expect(result.afterReject).toEqual({ status: "control_ambiguous" });
+  });
 });
 
 function trackConnections(server: Server, sockets: Socket[]): void {

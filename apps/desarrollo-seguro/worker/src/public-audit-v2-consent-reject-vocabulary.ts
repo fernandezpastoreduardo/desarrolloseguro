@@ -21,6 +21,7 @@ export const PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES = [
   "Solo las necesarias",
   "Solo cookies necesarias",
   "Solo cookies esenciales",
+  "Rechazar no esenciales",
   "Continuar sin aceptar",
   // en
   "Reject",

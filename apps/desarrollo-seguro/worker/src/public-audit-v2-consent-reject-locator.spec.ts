@@ -9,6 +9,11 @@ type Node = { role: string; text: string };
 describe("locatePublicAuditV2RejectControl", () => {
   it.each<{ name: string; nodes: Node[]; expected: unknown }>([
     {
+      name: "rechazo parcial «Rechazar no esenciales» (texto del vocabulario cerrado)",
+      nodes: [{ role: "button", text: "Gestionar preferencias" }, { role: "button", text: "Rechazar no esenciales" }],
+      expected: { status: "found", nodeIndex: 1, role: "button" },
+    },
+    {
       name: "un único candidato de rechazo",
       nodes: [{ role: "text", text: "Aviso" }, { role: "button", text: "Rechazar" }],
       expected: { status: "found", nodeIndex: 1, role: "button" },

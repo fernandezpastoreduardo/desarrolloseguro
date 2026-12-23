@@ -17,6 +17,8 @@ import type {
 import { PageLoadWatch } from "./public-audit-v2-browser-page-load-watch.js";
 import { projectCookies, readWebStorage } from "./public-audit-v2-browser-state-readers.js";
 import { locatePublicAuditV2RejectControl } from "./public-audit-v2-consent-reject-locator.js";
+import { createDivAwareConsentControlPage } from "./public-audit-v2-div-control-page.js";
+import { readDivRejectControlTargets, type DivRejectControlTarget } from "./public-audit-v2-div-control-reader.js";
 
 /**
  * Paso posterior al rechazo del consentimiento. Es el único módulo de V2 que hace clic: captura el árbol de
@@ -96,10 +98,14 @@ async function rejectAndRead(
     return { status: "capture_failed" };
   }
 
-  const location = locatePublicAuditV2RejectControl(capture.nodes);
+  // Controles sin rol (DIV con texto de consentimiento dentro de un contenedor de cookies visible): se añaden como nodos de
+  // botón verificados en la página. Un fallo de lectura de esos candidatos no aborta: simplemente no aportan candidatos.
+  let divTargets = await readDivRejectControlTargets(session, capture.viewport);
+  const nodes = withDivTargets(capture.nodes, divTargets);
+  const location = locatePublicAuditV2RejectControl(nodes);
   if (location.status === "not_found") return { status: "control_not_found" };
   if (location.status === "ambiguous") return { status: "control_ambiguous" };
-  const node = capture.nodes[location.nodeIndex];
+  const node = nodes[location.nodeIndex];
   if (node === undefined) return { status: "capture_failed" };
 
   const remainingMs = deadline - performance.now();
@@ -119,15 +125,21 @@ async function rejectAndRead(
     // (bloqueo tardío), el corte puede desplazarse una posición.
     const clickIndex = context.tracker.entries().length;
     const action = await executePublicAuditConsentControlActionV1({
-      page,
-      currentCapture: capture,
+      page: createDivAwareConsentControlPage({
+        page,
+        session,
+        viewport: () => capture.viewport,
+        targets: () => divTargets,
+      }),
+      currentCapture: { ...capture, nodes },
       selection: { intent: REJECT_INTENT, role: location.role, label: node.text, nodeIndex: location.nodeIndex },
       allowedIntents: [REJECT_INTENT],
       expectedPhase: "before_consent",
       captureCurrent: async () => {
         const current = await capturePublicAuditConsentUiV1({ page, session, ...REJECT_CAPTURE_OPTIONS });
         if (current.status !== "complete") writeDiagnostic(captureDiagnostic("before_verify", current));
-        return current;
+        divTargets = await readDivRejectControlTargets(session, current.viewport);
+        return { ...current, nodes: withDivTargets(current.nodes, divTargets) };
       },
       signal,
     });
@@ -157,6 +169,14 @@ async function withCookielessAfterReject(
 ): Promise<PublicAuditV2AfterReject> {
   if (result.status !== "applied" || context.measureCookielessAfterReject === undefined) return result;
   return { ...result, cookielessIdentifier: await context.measureCookielessAfterReject() };
+}
+
+/** Añade a los nodos de la captura los candidatos sin rol verificados, como botones con su etiqueta del vocabulario. */
+function withDivTargets(
+  nodes: PublicAuditConsentUiCaptureV1["nodes"],
+  targets: ReadonlyArray<DivRejectControlTarget>,
+): PublicAuditConsentUiCaptureV1["nodes"] {
+  return [...nodes, ...targets.map((target) => ({ role: "button", text: target.label, states: {} }))];
 }
 
 function captureDiagnostic(
