@@ -6,7 +6,7 @@ const link = { hostname: "example.org", path: "/privacy", kind: "privacy" as con
 
 function observation(overrides: Partial<PrivacyBrowserObservation> = {}): PrivacyBrowserObservation {
   const flow: PrivacyBrowserObservation["initial"] = {
-    status: "evaluated", pageLoaded: true, consentPromptDetected: false,
+    status: "evaluated", pageLoaded: true, consentPromptDetected: false, rejectCandidatesEvaluated: 0,
     acceptVisibleAtFirstLayer: false, rejectVisibleAtFirstLayer: false,
     actionsToAccept: 0, actionsToReject: 0, preferenceWriteAllowed: false,
     rejectionPersistedAfterReload: null, signalHostsAfterChoice: ["analytics.example.net"], completedHostsAfterChoice: [],
@@ -28,6 +28,7 @@ function observation(overrides: Partial<PrivacyBrowserObservation> = {}): Privac
     status: "complete", context: { browser: "Chromium", locale: "es-ES", timezone: "Europe/Madrid", viewport: "desktop-1365x768" },
     initial: flow, policyLinkVisit: { status: "not_applicable", link: null, documentAccess: "not_checked", navigationStartedAtMs: null, beforeNavigation: null, afterNavigation: null },
     accept: flow, reject: flow, vendorControlCoverage: "not_applicable", vendorControlCount: 0,
+    bannerDetected: false, candidatesEvaluated: 0,
     vendorControls: [], requestCount: 1, blockedRequestCount: 0, requestBudgetExceeded: false,
     thirdPartyRequestHosts: ["analytics.example.net"], receivedBytes: 0,
     ...overrides,

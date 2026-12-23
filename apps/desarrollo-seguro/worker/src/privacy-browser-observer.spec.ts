@@ -71,6 +71,8 @@ describe("observePrivacyBehavior", () => {
     expect(result.status).toBe("complete");
     expect(result.hostname).toBe("grumphya.com");
     expect(result.initial.consentPromptDetected).toBe(false);
+    expect(result.bannerDetected).toBe(false);
+    expect(result.candidatesEvaluated).toBe(0);
     expect(result.initial.cookieReadComplete).toBe(true);
     expect(result.initial.storageReadComplete).toBe(true);
     expect(result.initial.signalHostsAfterChoice).toEqual(["grumphya.com"]);
@@ -177,6 +179,61 @@ describe("observePrivacyBehavior", () => {
     expect(result.initial.rejectVisibleAtFirstLayer).toBe(true);
     expect(result.reject.status).toBe("evaluated");
     expect(result.reject.actionsToReject).toBe(1);
+    expect(result.bannerDetected).toBe(true);
+    expect(result.candidatesEvaluated).toBe(1);
+    expect(result.initial.rejectCandidatesEvaluated).toBe(1);
+  });
+
+  it("counts a banner with only an accept control as a banner with zero reject candidates", async () => {
+    vi.stubGlobal("HTMLElement", MockElement);
+    vi.stubGlobal("HTMLButtonElement", MockButton);
+    vi.stubGlobal("HTMLInputElement", MockInput);
+    vi.stubGlobal("getComputedStyle", () => ({ display: "block", visibility: "visible", opacity: "1" }));
+    vi.stubGlobal("document", { getElementById: () => null });
+    const contexts = Array.from({ length: 4 }, () => makeContext(
+      [], undefined, ["Aceptar todas"], false, undefined, false, null, 2_000,
+    ));
+    const browser = { newContext: vi.fn(async () => contexts.shift()!), close: vi.fn(async () => undefined) };
+    const inspectPolicyLinks = vi.fn(async () => ({
+      status: "evaluated" as const,
+      consentComponentDetected: true,
+      consentComponentLink: null,
+      consentComponentDocumentAccess: "not_checked" as const,
+      informationNoticeLink: null,
+      informationNoticeDocumentAccess: "not_checked" as const,
+      footerLink: null,
+      footerLinkDocumentAccess: "not_checked" as const,
+    }));
+
+    const result = await observePrivacyBehavior({
+      protocolVersion: 1,
+      requestId: "947dd0c9-564c-4a30-8ce3-efb4ecae9136",
+      hostname: "grumphya.com",
+    }, {
+      proxyUrl: "http://privacy-egress:3128",
+      launchBrowser: vi.fn(async () => browser as never) as never,
+      inspectPolicyLinks: inspectPolicyLinks as never,
+    });
+
+    expect(result.bannerDetected).toBe(true);
+    expect(result.candidatesEvaluated).toBe(0);
+    expect(result.initial.rejectVisibleAtFirstLayer).toBe(false);
+  });
+
+  it("reports the control counters as null when the browser cannot be launched", async () => {
+    const result = await observePrivacyBehavior({
+      protocolVersion: 1,
+      requestId: "947dd0c9-564c-4a30-8ce3-efb4ecae9136",
+      hostname: "grumphya.com",
+    }, {
+      proxyUrl: "http://privacy-egress:3128",
+      launchBrowser: vi.fn(async () => { throw new Error("launch failed"); }) as never,
+    });
+
+    expect(result.status).toBe("unknown");
+    expect(result.bannerDetected).toBeNull();
+    expect(result.candidatesEvaluated).toBeNull();
+    expect(result.initial.rejectCandidatesEvaluated).toBeNull();
   });
 
   it("captures grumphya_anon only after opening the policy link without treating it as rejection failure", async () => {

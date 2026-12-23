@@ -120,6 +120,8 @@ async function main() {
       requestCount: observation.requestCount,
       vendorControlCoverage: observation.vendorControlCoverage,
       vendorControlCount: observation.vendorControlCount,
+      bannerDetected: observation.bannerDetected,
+      candidatesEvaluated: observation.candidatesEvaluated,
       withdrawal: observation.accept.withdrawal ? {
         status: observation.accept.withdrawal.status,
         reasonCode: observation.accept.withdrawal.reasonCode,

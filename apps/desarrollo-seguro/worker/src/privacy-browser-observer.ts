@@ -17,6 +17,7 @@ import {
   MAX_RECORDED_NAMES,
 } from "./privacy-browser-state-snapshot.js";
 import { safeHostname } from "./privacy-browser-hostname.js";
+import { countRejectCandidates } from "./privacy-reject-candidates.js";
 import {
   installRequestGate,
   type PrivacyBrowserRequestLedger,
@@ -82,6 +83,8 @@ export type PrivacyBrowserFlowObservation = {
   status: "evaluated" | "unknown" | "not_applicable";
   pageLoaded: boolean;
   consentPromptDetected: boolean | null;
+  /** Candidatos a control de rechazo en la primera capa (spec public-audit-v2-observation-counters). `null` si no se leyeron. */
+  rejectCandidatesEvaluated: number | null;
   acceptVisibleAtFirstLayer: boolean | null;
   rejectVisibleAtFirstLayer: boolean | null;
   actionsToAccept: number | null;
@@ -134,12 +137,17 @@ export type PrivacyBrowserObservation = {
   thirdPartyRequestHosts: string[];
   receivedBytes: number | null;
   performance?: PerformanceBrowserEvidence;
+  /** Spec public-audit-v2-observation-counters: hay al menos un control de consentimiento en la carga inicial. */
+  bannerDetected: boolean | null;
+  /** Spec public-audit-v2-observation-counters: candidatos a control de rechazo en la primera capa de la carga inicial. */
+  candidatesEvaluated: number | null;
 };
 
 const UNKNOWN_FLOW: PrivacyBrowserFlowObservation = {
   status: "unknown",
   pageLoaded: false,
   consentPromptDetected: null,
+  rejectCandidatesEvaluated: null,
   acceptVisibleAtFirstLayer: null,
   rejectVisibleAtFirstLayer: null,
   actionsToAccept: null,
@@ -307,6 +315,8 @@ export async function observePrivacyBehavior(
       requestBudgetExceeded: gate.hasExceededBudget(),
       thirdPartyRequestHosts: [...ledger.thirdPartyRequestHosts].slice(0, MAX_RECORDED_HOSTS),
       receivedBytes: null,
+      bannerDetected: initial.consentPromptDetected,
+      candidatesEvaluated: initial.rejectCandidatesEvaluated,
     };
   } catch {
     return {
@@ -327,6 +337,8 @@ export async function observePrivacyBehavior(
       requestBudgetExceeded: gate.hasExceededBudget(),
       thirdPartyRequestHosts: [...ledger.thirdPartyRequestHosts].slice(0, MAX_RECORDED_HOSTS),
       receivedBytes: null,
+      bannerDetected: null,
+      candidatesEvaluated: null,
     };
   } finally {
     await browser?.close().catch(() => undefined);
@@ -391,6 +403,7 @@ async function runFlow(
       if (openedPage !== page) void openedPage.close().catch(() => undefined);
     });
     const hasConsentControls = controls.length > 0;
+    const rejectCandidatesEvaluated = countRejectCandidates(controls);
     const firstEntryPolicyLinks = action === "initial" || action === "information_notice"
       ? await inspectPolicyLinks(page, hasConsentControls)
       : UNKNOWN_FLOW.firstEntryPolicyLinks;
@@ -402,6 +415,7 @@ async function runFlow(
         status: "evaluated",
         pageLoaded,
         consentPromptDetected: hasConsentControls,
+        rejectCandidatesEvaluated,
         acceptVisibleAtFirstLayer,
         rejectVisibleAtFirstLayer,
         actionsToAccept: acceptVisibleAtFirstLayer ? 1 : hasConsentControls ? null : 0,
@@ -426,6 +440,7 @@ async function runFlow(
         status: "not_applicable",
         pageLoaded,
         consentPromptDetected: hasConsentControls,
+        rejectCandidatesEvaluated,
         acceptVisibleAtFirstLayer: false,
         rejectVisibleAtFirstLayer: false,
         actionsToAccept: 0,
@@ -443,6 +458,7 @@ async function runFlow(
         ...UNKNOWN_FLOW,
         pageLoaded,
         consentPromptDetected: false,
+        rejectCandidatesEvaluated,
         acceptVisibleAtFirstLayer: false,
         rejectVisibleAtFirstLayer: false,
         actionsToAccept: 0,
@@ -458,6 +474,7 @@ async function runFlow(
         status: "not_applicable",
         pageLoaded,
         consentPromptDetected: false,
+        rejectCandidatesEvaluated,
         acceptVisibleAtFirstLayer: false,
         rejectVisibleAtFirstLayer: false,
         actionsToAccept: 0,
@@ -485,6 +502,7 @@ async function runFlow(
         ...UNKNOWN_FLOW,
         pageLoaded,
         consentPromptDetected: hasConsentControls,
+        rejectCandidatesEvaluated,
         phaseEvidence: { ...EMPTY_PHASE_EVIDENCE, beforeChoice: firstLayerSnapshot },
       }, timeline, ledger, flowHosts, completedHosts);
     }
@@ -543,6 +561,7 @@ async function runFlow(
       status: "evaluated",
       pageLoaded,
       consentPromptDetected: hasConsentControls,
+      rejectCandidatesEvaluated,
       acceptVisibleAtFirstLayer,
       rejectVisibleAtFirstLayer,
       actionsToAccept: action === "accept" ? steps : action === "information_notice" ? 0 : null,

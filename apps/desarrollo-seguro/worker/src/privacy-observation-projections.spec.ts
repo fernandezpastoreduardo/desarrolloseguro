@@ -13,7 +13,7 @@ import type { PrivacyBrowserFlowObservation, PrivacyBrowserObservation } from ".
 
 function flow(overrides: Partial<PrivacyBrowserFlowObservation> = {}): PrivacyBrowserFlowObservation {
   return {
-    status: "evaluated", pageLoaded: true, consentPromptDetected: true,
+    status: "evaluated", pageLoaded: true, consentPromptDetected: true, rejectCandidatesEvaluated: 1,
     acceptVisibleAtFirstLayer: true, rejectVisibleAtFirstLayer: true,
     actionsToAccept: 1, actionsToReject: 1, preferenceWriteAllowed: true,
     rejectionPersistedAfterReload: true, signalHostsAfterChoice: [], completedHostsAfterChoice: [],
@@ -33,6 +33,7 @@ function observation(overrides: Partial<PrivacyBrowserObservation> = {}): Privac
     initial: flow(), policyLinkVisit: { status: "not_applicable", link: null, documentAccess: "not_checked", navigationStartedAtMs: null, beforeNavigation: null, afterNavigation: null },
     accept: flow(), reject: flow(), vendorControlCoverage: "not_applicable", vendorControlCount: 0, vendorControls: [],
     requestCount: 1, blockedRequestCount: 0, requestBudgetExceeded: false, thirdPartyRequestHosts: [], receivedBytes: null,
+    bannerDetected: true, candidatesEvaluated: 1,
     ...overrides,
   };
 }

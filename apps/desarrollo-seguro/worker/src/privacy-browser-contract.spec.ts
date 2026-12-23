@@ -40,6 +40,7 @@ describe("privacy browser response contract", () => {
 
   it("validates an optional informational acknowledgement flow without changing the existing flows", () => {
     const flow = {
+      consentPromptDetected: null, rejectCandidatesEvaluated: null,
       phaseEvidence: { beforeChoice: null, afterChoice: null, afterReload: null, networkRequests: [] },
       cookiesAfterChoice: [], storageKeysAfterChoice: [], signalHostsAfterChoice: [], completedHostsAfterChoice: [],
     };
@@ -73,6 +74,43 @@ describe("privacy browser response contract", () => {
     expect(() => parsePrivacyBrowserObservation(invalidObservation, EXPECTED)).toThrow("executor_response_invalid");
   });
 
+  it("accepts the control counters when they agree with the initial load", () => {
+    const withBanner = withControlCounters(true, 2);
+    expect(parsePrivacyBrowserObservation(withBanner, EXPECTED)).toMatchObject({ bannerDetected: true, candidatesEvaluated: 2 });
+    expect(parsePrivacyBrowserObservation(withControlCounters(false, 0), EXPECTED))
+      .toMatchObject({ bannerDetected: false, candidatesEvaluated: 0 });
+    expect(parsePrivacyBrowserObservation(withControlCounters(null, null), EXPECTED))
+      .toMatchObject({ bannerDetected: null, candidatesEvaluated: null });
+  });
+
+  it("rejects missing, mistyped, negative or non-integer control counters", () => {
+    const invalid = [
+      { ...makeObservation(), bannerDetected: undefined },
+      { ...makeObservation(), candidatesEvaluated: undefined },
+      { ...makeObservation(), bannerDetected: "true" },
+      { ...withControlCounters(true, 1), candidatesEvaluated: -1 },
+      { ...withControlCounters(true, 1), candidatesEvaluated: 1.5 },
+      { ...withControlCounters(true, 1), candidatesEvaluated: "1" },
+      { ...withControlCounters(true, 1), initial: { ...withControlCounters(true, 1).initial, rejectCandidatesEvaluated: undefined } },
+    ];
+    for (const observation of invalid) {
+      expect(() => parsePrivacyBrowserObservation(observation, EXPECTED)).toThrow("executor_response_invalid");
+    }
+  });
+
+  it("rejects counters that disagree with the initial load or with each other", () => {
+    const invalid = [
+      { ...withControlCounters(true, 1), candidatesEvaluated: 2 },
+      { ...withControlCounters(true, 1), bannerDetected: false },
+      { ...withControlCounters(true, 1), bannerDetected: null },
+      { ...withControlCounters(false, 0), candidatesEvaluated: null },
+      { ...withControlCounters(false, 1), candidatesEvaluated: 1 },
+    ];
+    for (const observation of invalid) {
+      expect(() => parsePrivacyBrowserObservation(observation, EXPECTED)).toThrow("executor_response_invalid");
+    }
+  });
+
   it("accepts optional consent withdrawal evidence and rejects unbounded or raw evidence", () => {
     const withdrawal = {
       status: "evaluated", reasonCode: "withdrawal_persisted", actionsToWithdraw: 3,
@@ -91,6 +129,8 @@ describe("privacy browser response contract", () => {
 
 function makeObservation() {
   const flow = {
+    consentPromptDetected: null,
+    rejectCandidatesEvaluated: null,
     phaseEvidence: { beforeChoice: null, afterChoice: null, afterReload: null, networkRequests: [] },
     cookiesAfterChoice: [],
     storageKeysAfterChoice: [],
@@ -106,5 +146,14 @@ function makeObservation() {
     reject: flow,
     vendorControls: [],
     thirdPartyRequestHosts: [],
+    bannerDetected: null,
+    candidatesEvaluated: null,
   };
+}
+
+/** Observación con controles localizados en la carga inicial: banner presente y `n` candidatos de rechazo. */
+function withControlCounters(bannerDetected: boolean | null, candidatesEvaluated: number | null) {
+  const observation = makeObservation();
+  const initial = { ...observation.initial, consentPromptDetected: bannerDetected, rejectCandidatesEvaluated: candidatesEvaluated };
+  return { ...observation, initial, bannerDetected, candidatesEvaluated };
 }
