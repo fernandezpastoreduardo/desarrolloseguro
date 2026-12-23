@@ -58,9 +58,12 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
   const baselineObserved = capture.http.state === "observed";
   const checksComplete = [capture.dns, capture.tls, capture.http, capture.headers].every(({ state }) => state === "observed");
   const consent = input.consentStage;
+  // «No aplica» (sin cookies no exentas ni control de consentimiento) no tiene nada que rechazar: la ausencia de lectura
+  // del paso de rechazo (p. ej. `control_not_found`) no es un hueco de la observación esencial (spec «no aplica», 10.1).
+  const rejectObservationRequired = consent?.status !== "not_applicable";
   // Navegador completo: la etapa de consentimiento se publicó, no hubo causa de captura y la carga inicial se observó.
   const browserComplete = consent !== undefined && input.captureCauseCode === undefined && capture.browser !== undefined &&
-    capture.browserAfterReject !== undefined && baselineObserved;
+    (!rejectObservationRequired || capture.browserAfterReject !== undefined) && baselineObserved;
   const consentComplete = browserComplete && consent.status !== "indeterminate";
   const essentialComplete = checksComplete && consentComplete;
   // Sin etapa publicada la causa del consentimiento es la genérica de siempre; con etapa, la del navegador o la de la etapa.

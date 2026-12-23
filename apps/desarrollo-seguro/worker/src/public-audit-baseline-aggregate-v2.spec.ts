@@ -245,6 +245,46 @@ describe("assemblePublicAuditBaselineAggregateV2 con etapa de consentimiento (T5
     expect(report.status).toBe("incomplete");
   });
 
+  it("does not require the reject step when the consent stage is not applicable (sin cookies no exentas ni control de rechazo)", () => {
+    // El paso de rechazo devuelve `control_not_found`: no hay `browserAfterReject`. Sin cookies no exentas no hay nada que rechazar.
+    const { run, report } = withConsent(completeCapture({ browserAfterReject: undefined }), { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" });
+
+    expect(run.coverage).toMatchObject({ essentialObservationStatus: "complete", unobserved: [] });
+    expect(run.stages.find(({ stage }) => stage === "consent")).toEqual({ stage: "consent", state: "complete" });
+    expect(run.consentStates.rejected).toBe("unavailable");
+    expect(report).toMatchObject({
+      consentStage: { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" },
+      score: { state: "scored" },
+      coverage: { unobserved: [], essentialObservationStatus: "complete" },
+    });
+  });
+
+  it("keeps the reject step required when the consent stage is applicable without a reject observation", () => {
+    const { run, report } = withConsent(
+      completeCapture({ browserAfterReject: undefined }),
+      { status: "applicable", motive: "unexempt_cookies_normal_flow" },
+    );
+
+    expect(run.coverage.essentialObservationStatus).toBe("incomplete");
+    expect(run.stages.find(({ stage }) => stage === "consent")).toEqual({
+      stage: "consent", state: "incomplete", causeCode: "capture_observation_incomplete",
+    });
+    expect(report.score).toMatchObject({ state: "not_evaluable", reasonCodes: ["essential_observation_incomplete"] });
+  });
+
+  it("keeps a not applicable stage incomplete when the browser did not complete the observation", () => {
+    const { run } = assemblePublicAuditBaselineAggregateV2({
+      capture: completeCapture({ browserAfterReject: undefined }), reportId: randomUUID(), startedAt: "2026-12-15T10:00:00.000Z",
+      completedAt: "2026-12-15T10:00:10.000Z", createId: randomUUID, captureCauseCode: "capture_timeout",
+      consentStage: { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" },
+    });
+
+    expect(run.coverage.essentialObservationStatus).toBe("incomplete");
+    expect(run.stages.find(({ stage }) => stage === "consent")).toEqual({
+      stage: "consent", state: "incomplete", causeCode: "capture_timeout",
+    });
+  });
+
   it("keeps the generic consent cause when no consent stage is supplied (flag off)", () => {
     const { run, report } = aggregate(completeCapture());
 

@@ -557,3 +557,18 @@ Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-di
 1. Ningún texto de la etapa se genera dinámicamente: todos son literales versionados del dictamen n.º 16.
 2. Un motivo `indeterminate` nunca genera por sí solo un hallazgo jurídico acreditado.
 3. Las comprobaciones no aplicables o no concluyentes no reciben puntuación favorable automática.
+
+## 20. Paso de rechazo y observación esencial en «no aplica» (2026-12-23)
+
+Aclara la sección 10.1 («observación esencial», antes P5). Decisión del desarrollador ya cerrada en 10.1; esta sección fija su efecto técnico. No cambia D1 a D11 ni la tabla de casos.
+
+- **Regla.** Si la etapa de consentimiento es `not_applicable`, la observación esencial de consentimiento no exige el paso de rechazo. Un paso de rechazo sin lectura (`control_not_found`, `control_ambiguous`, `capture_failed`, `click_not_applied`, etc.) no deja incompleta la observación esencial ni la etapa de consentimiento. La etapa queda `complete` y la cobertura sin `DS-CONSENT-01` pendiente.
+- **Lo que no cambia.** `rejected` sigue `unavailable` sin lectura de rechazo. Una observación previa al consentimiento incompleta (causa de captura del navegador) sigue dejando la etapa incompleta con su causa. Una etapa `applicable` o `indeterminate` sin lectura de rechazo sigue incompleta como hasta ahora.
+- **Caso fronterizo abierto (no decidido).** Un sitio con cookies no exentas y sin control de rechazo (`applicable`, `unexempt_cookies_normal_flow`) sigue con la observación esencial incompleta, y la regla A se mantiene acreditada. Si el desarrollador quiere otra regla para ese caso, debe decidirse antes de cambiarla.
+- **Criterios de aceptación.**
+  1. Sitio sin cookies no exentas ni controles, sin `browserAfterReject`: `not_applicable`, observación esencial `complete`, nota calculada.
+  2. Mismo sitio con lectura de rechazo aplicada: sin cambios en el resultado.
+  3. Sitio con cookie de seguimiento reconocida y sin banner: `applicable`, regla A acreditada, nunca `not_applicable`, observación esencial `incomplete`.
+  4. Sitio con banner y rechazo funcional: flujo normal, observación esencial `complete`.
+  5. `not_applicable` con causa de captura del navegador: observación esencial `incomplete` con esa causa.
+- **Pruebas.** `public-audit-baseline-aggregate-v2.spec.ts` (módulo) y `public-audit-v2-consent-not-applicable-journey.integration.spec.ts` (recorrido: glue de consentimiento → agregado → informe, con los cinco criterios anteriores).
