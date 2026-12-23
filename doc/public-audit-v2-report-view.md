@@ -57,7 +57,7 @@ Orden de los bloques:
 8. **Opciones de interés legítimo.** Lo que el sitio ofrece al respecto, tal como lo publica el informe.
 9. **Seguridad de la conexión.** Comprobaciones técnicas de la conexión y las cabeceras.
 10. **Qué pudimos comprobar y qué no.** La cobertura: lo medido, lo no medido y los límites conocidos.
-11. **Cómo se hizo.** Cronología, redirecciones y versiones, en un plegable técnico.
+11. **Cómo se hizo.** Cronología, redirecciones y versiones, en un plegable técnico. Si el informe incluye reconocimiento visual asistido por IA, un descargo breve queda visible antes del plegable y el descargo completo va dentro.
 12. **De dónde sale lo que ves.** Las fuentes, como texto.
 
 Al final de la cabecera hay un enlace **Ver otros informes de <dominio>** que lleva al historial.

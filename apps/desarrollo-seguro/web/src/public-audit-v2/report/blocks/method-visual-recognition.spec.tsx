@@ -1,5 +1,6 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { LUNA_VISION_BRIEF_DISCLAIMER, LUNA_VISION_HEADING } from "../../copy/luna-vision-copy.js";
 import { NO_NOTICE_SPECIFIC_DISCLAIMER } from "../../copy/no-notice-copy.js";
 import { findVocabularyViolations } from "../../test-support/published-vocabulary.js";
 import { parsePublicAuditReportResponse } from "../public-audit-report-parser.js";
@@ -32,6 +33,11 @@ describe("método: reconocimiento visual de Luna (LV6)", () => {
     const details = container.querySelector("details")!;
     expect(details).not.toHaveAttribute("open");
     expect(details).toHaveTextContent("Método: reconocimiento visual asistido por IA, criterios v1.");
+    expect(details).toHaveTextContent(LUNA_VISION_HEADING);
+    // Nivel 1 del dictamen n.º 19: descargo breve siempre visible, fuera del plegable.
+    const brief = [...container.querySelectorAll("p")].find((p) => p.textContent === LUNA_VISION_BRIEF_DISCLAIMER);
+    expect(brief).toBeDefined();
+    expect(details.contains(brief!)).toBe(false);
     for (const paragraph of NO_NOTICE_SPECIFIC_DISCLAIMER) expect(details).toHaveTextContent(paragraph);
     expect(container.textContent).not.toContain(reasonCode);
     expect(container.textContent).not.toMatch(/gpt-6|prompt/iu);
@@ -50,5 +56,6 @@ describe("método: reconocimiento visual de Luna (LV6)", () => {
     const { container } = renderMethod({});
     expect(container.textContent).not.toMatch(/reconocimiento visual/iu);
     expect(container.textContent).not.toContain("Método:");
+    expect(container.textContent).not.toContain(LUNA_VISION_BRIEF_DISCLAIMER);
   });
 });

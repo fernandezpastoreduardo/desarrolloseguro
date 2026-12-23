@@ -24,7 +24,7 @@ export function ProgressSkeleton({ hostname }: { hostname: string }) {
       <div className="ds-progress__screen" role="group" aria-label="Pasos del análisis">
         <div className="ds-progress__bar" aria-hidden="true"><i /><i /><i /><span>/app/v2/?audit-job=…&amp;audit-host={hostname}</span></div>
         <div className="ds-progress__layout">
-          <StageTrack steps={PLACEHOLDER_STEPS} />
+          <StageTrack steps={PLACEHOLDER_STEPS} motion={{ kind: "none" }} />
           <div className="ds-stage-now" role="status" aria-live="polite">
             <p className="ds-stage-now__eyebrow">Un momento</p>
             <h2>Comprobando el estado del análisis</h2>
