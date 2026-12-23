@@ -173,6 +173,15 @@ Decisión del desarrollador (opción B): la política HSTS y el hecho HTTP viaja
 5. Captura intacta: `parseSecurityHeaders` sigue rechazando claves extra.
 6. Integración: run completa con bandera encendida produce ambos hechos en la composición y en la proyección publicada, con evidencia de cada etapa.
 
+### Producción de transport_http_homepage (bandera DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED)
+
+- Bandera: `DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED` (`resolvePublicAuditV2TransportFactsEnabled`). Solo `true` la enciende; ausente o `false` la deja apagada; cualquier otro valor aborta el arranque.
+- Con la bandera encendida, la etapa de red construye `transport_http_homepage` desde la fila DS-HTTP-01 de la baseline reproducida (`buildTransportHttpHomepageFactV2`) y la lleva en la medición (`transportHttpHomepage`). Sin respuesta HTTP observada, o con respuesta por https, no hay fila.
+- El procesador de solo red recibe la fila en el agregado y publica `https_redirect_missing` como acreditado de gravedad grave (prueba de recorrido). El procesador con navegador recibe la misma bandera por el registro y la medición; su recorrido no tiene prueba propia todavía.
+- Con la bandera apagada la medición no lleva la clave: el informe no cambia.
+- Límite conocido: el informe solo de red es «sin nota». La nota con tope exige observación esencial completa; con el documento final en http://, la línea base no produce respuesta final https (`baseline_response_missing`) y la observación queda incompleta. Por eso el tope de 50 no llega al informe en este corte; queda pendiente de decisión de producto.
+- HSTS (`transport_hsts_policy`) no entra en este corte. Su vía de producción es la opción B (campo `transportHsts` en el protocolo del ejecutor), a especificar aparte.
+
 ## Verificación
 
 - El informe V1 (`/app/`) queda idéntico (pruebas existentes sin modificar).
