@@ -25,6 +25,7 @@ import {
 } from "./public-audit-v2-consent-stage-observation-fixtures.js";
 import { rejectControlIn, publicationInputOf } from "./public-audit-v2-consent-stage-publication-fixtures.js";
 import { publishConsentStage } from "./public-audit-v2-consent-stage-publication.js";
+import { consentStageLoadOf } from "./public-audit-v2-consent-stage-loads.js";
 import type { ConsentStageObservation } from "./public-audit-v2-consent-stage-observation-types.js";
 import {
   annotateBrowserObservationWithRecognition,
@@ -94,6 +95,20 @@ describe("recorrido «no aplica»: sin cookies no exentas ni banner (sitio de pr
       coverage: { essentialObservationStatus: "complete" },
     });
     expect(report.findings.filter(({ classification }) => classification === "legal")).toEqual([]);
+  });
+
+  it("grumphya-like: solo peticiones bloqueadas por la puerta no impiden «no aplica» ni la observación esencial completa (spec 21, criterio 6)", () => {
+    // Tres peticiones bloqueadas cuentan en discardedEntries, pero ninguna cookie ni clave quedó sin leer.
+    const browser = observedBrowser({ discardedEntries: 3, unreadEntries: 0 });
+    const load = cleanObservedLoad({ browser, storageReadComplete: consentStageLoadOf(browser).storageReadComplete });
+    expect(load.storageReadComplete).toBe(true);
+
+    const published = publishStage(observationWith(POLICY_READ_UNDECLARED_ONLY, [load, load]));
+    expect(published.consentStage).toEqual({ status: "not_applicable", motive: "no_unexempt_cookies_two_loads" });
+
+    const { run, report } = assemble({ ...networkCapture(), browser: browserBeforeChoice([]) }, published.consentStage);
+    expect(run.coverage).toMatchObject({ essentialObservationStatus: "complete", unobserved: [] });
+    expect(report).toMatchObject({ consentStage: { status: "not_applicable" }, coverage: { essentialObservationStatus: "complete" } });
   });
 
   it("con un rechazo observado también publica «no aplica» sin cambiar la observación esencial", () => {

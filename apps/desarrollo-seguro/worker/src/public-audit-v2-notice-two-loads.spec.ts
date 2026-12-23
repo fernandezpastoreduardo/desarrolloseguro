@@ -13,7 +13,7 @@ const BASE: PublicAuditV2BrowserObservation = {
   cookies: [],
   webStorage: [],
   thirdPartyRequests: [],
-  discardedEntries: 0,
+  discardedEntries: 0, unreadEntries: 0,
 };
 
 const signal = new AbortController().signal;

@@ -50,7 +50,7 @@ type Harness = {
 function harness(): Harness {
   const page = new EventEmitter();
   Object.assign(page, { frames: () => [], url: () => "https://fixture.example.net/" });
-  const counter: DiscardCounter = { discardedEntries: 0 };
+  const counter: DiscardCounter = { discardedEntries: 0, unreadEntries: 0 };
   const tracker = new ThirdPartyRequestTracker("fixture.example.net", counter);
   tracker.attach(page as unknown as Page);
   const session = { send: vi.fn(async () => ({ nodes: [] })), detach: vi.fn(async () => undefined) };

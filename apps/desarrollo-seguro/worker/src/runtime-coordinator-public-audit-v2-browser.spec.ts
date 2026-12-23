@@ -13,7 +13,7 @@ const REQUEST_ID = "123e4567-e89b-42d3-a456-426614174020";
 
 const observation: PublicAuditV2BrowserObservation = {
   status: "observed", failureCode: null, requestedHostname: "example.org", pageLoad: "complete", pendingRequestCount: 0, observedAt: "2026-12-16T10:00:04.000Z",
-  cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0,
+  cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0, unreadEntries: 0,
 };
 
 function validInput(overrides: Record<string, unknown> = {}): string {

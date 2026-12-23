@@ -41,7 +41,7 @@ function observed(overrides: Partial<PublicAuditV2BrowserObservation> = {}): Pub
     cookies: [],
     webStorage: [],
     thirdPartyRequests: [],
-    discardedEntries: 0,
+    discardedEntries: 0, unreadEntries: 0,
     ...overrides,
   };
 }

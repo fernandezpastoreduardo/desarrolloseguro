@@ -77,6 +77,12 @@ export type PublicAuditV2BrowserObservation = {
    */
   discardedEntries: number;
   /**
+   * Solo en "observed": cookies y entradas de almacenamiento que no se pudieron leer o representar (dominio no normalizable,
+   * frame sin almacenamiento legible, IndexedDB sin nombre). No incluye duplicados ni peticiones bloqueadas por la puerta.
+   * Ausente en observaciones antiguas: la completitud de D4 lo trata como no completa.
+   */
+  unreadEntries?: number;
+  /**
    * Solo en "failed" con navegación sin respuesta HTTP: causa interna cerrada que el ejecutor transporta al worker
    * para el diagnóstico interno. Nunca forma parte del informe publicado.
    */

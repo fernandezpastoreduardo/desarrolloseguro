@@ -25,7 +25,7 @@ function observed(overrides: Record<string, unknown> = {}): Record<string, unkno
     cookies: [COOKIE],
     webStorage: [STORAGE],
     thirdPartyRequests: [THIRD_PARTY],
-    discardedEntries: 0,
+    discardedEntries: 0, unreadEntries: 0,
     ...overrides,
   };
 }
@@ -163,7 +163,7 @@ describe("observation validator: afterReject observedAt", () => {
 describe("observationIssues: medición sin cookies (C2a)", () => {
   const OBSERVED = {
     status: "observed", failureCode: null, requestedHostname: "example.org", observedAt: "2026-12-18T10:00:00.000Z",
-    pageLoad: "complete", pendingRequestCount: 0, cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0,
+    pageLoad: "complete", pendingRequestCount: 0, cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0, unreadEntries: 0,
   };
   const COOKIELESS_REQUESTED = { afterRejectRequested: false, cookielessRequested: true } as const;
   const COOKIELESS_MEASURED = { status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "google-analytics", proof: "stored" }] } as const;

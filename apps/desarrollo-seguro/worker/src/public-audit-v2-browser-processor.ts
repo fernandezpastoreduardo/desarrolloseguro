@@ -124,7 +124,7 @@ export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2B
         const consent = dependencies.consentStage === true ? await observeConsentStage(dependencies, claim, signal) : undefined;
         // La etapa de rendimiento es independiente: se ejecuta después de la observación y nunca cambia su resultado.
         const performance = await withPerformanceStage(dependencies, claim, signal, createId);
-        closeBrowserPhases(progress, live, browser, consent?.phaseCode);
+        closeBrowserPhases(progress, live, browser, consent);
         progress.emit("luna_analysis", "unavailable");
         const capture = performance === undefined ? browser.capture : { ...browser.capture, performanceMeasurements: performance };
         const assembled = runEndingAt(measurement, latestInstant(browser.lastObservedAt, performance));
@@ -157,6 +157,8 @@ export type ConsentStagePhaseCode = "completed" | "partial" | "failed";
  */
 type ObservedConsentStage = {
   readonly phaseCode: ConsentStagePhaseCode;
+  /** `true` si la etapa publicó «no aplica»: no hay nada que rechazar, así que la lectura posterior al rechazo no cuenta. */
+  readonly rejectNotRequired?: boolean;
   readonly published?: {
     readonly consentStage: PublicAuditPublishedConsentStageV2;
     readonly nonExemptCookiesBeforeChoice: boolean | null;
@@ -200,6 +202,7 @@ async function observeConsentStage(
   });
   return {
     phaseCode: decision.code === "decided" ? "completed" : "partial",
+    rejectNotRequired: decision.consentStage.status === "not_applicable",
     published: { consentStage: decision.consentStage, nonExemptCookiesBeforeChoice: decision.nonExemptCookiesBeforeChoice },
   };
 }
@@ -265,7 +268,7 @@ function closeBrowserPhases(
   progress: PublicAuditV2ProgressSequence,
   live: LivePhases,
   browser: BrowserOutcome,
-  stage: ConsentStagePhaseCode | undefined,
+  stage: ObservedConsentStage | undefined,
 ): void {
   const consent = consentPhaseResult(browser.consentCode, stage);
   if (!live.captureDone) {
@@ -306,9 +309,12 @@ const CONSENT_PHASE_SEVERITY: Record<ConsentPhaseResult, number> = { unavailable
  * Resultado de la fase `consent`: sin etapa de consentimiento es la lectura posterior al rechazo; con ella, el peor de
  * los dos. Así la fase nunca queda `unavailable` ni `completed` si la etapa falló o no decidió.
  */
-function consentPhaseResult(browserCode: ConsentPhaseResult, stage: ConsentStagePhaseCode | undefined): ConsentPhaseResult {
+function consentPhaseResult(browserCode: ConsentPhaseResult, stage: ObservedConsentStage | undefined): ConsentPhaseResult {
   if (stage === undefined) return browserCode;
-  return CONSENT_PHASE_SEVERITY[browserCode] >= CONSENT_PHASE_SEVERITY[stage] ? browserCode : stage;
+  // «No aplica» decidido: el rechazo no leído no es un resultado parcial de la fase (la etapa no tiene nada que rechazar).
+  if (stage.rejectNotRequired === true && stage.phaseCode === "completed") return "completed";
+  const stageCode = stage.phaseCode;
+  return CONSENT_PHASE_SEVERITY[browserCode] >= CONSENT_PHASE_SEVERITY[stageCode] ? browserCode : stageCode;
 }
 
 type BrowserObservationAttempt =

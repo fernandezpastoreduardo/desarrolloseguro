@@ -10,7 +10,7 @@ const OBSERVED_AT = "2026-12-16T10:00:04.000Z";
 
 const observation = (changes: Partial<PublicAuditV2BrowserObservation> = {}): PublicAuditV2BrowserObservation => ({
   status: "observed", failureCode: null, requestedHostname: "example.org", pageLoad: "complete", pendingRequestCount: 0, observedAt: OBSERVED_AT,
-  cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0, ...changes,
+  cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0, unreadEntries: 0, ...changes,
 });
 
 /** Transporte simulado: registra la línea enviada y responde con el texto indicado. */

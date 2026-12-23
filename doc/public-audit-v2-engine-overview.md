@@ -56,6 +56,14 @@ Resumen: lo que llega hoy al informe de producción desde esta lista es el
 del procesador con navegador y con su bandera. El resto es código probado pero
 aislado, o tiene el esquema preparado sin que nadie produzca sus datos.
 
+## Completitud de la etapa de consentimiento («no aplica»)
+
+- Si la etapa queda «no aplica» (sin cookies ni claves de almacenamiento no exentas y sin controles de consentimiento), el paso de rechazo no es necesario: un sitio sin control de rechazo no deja incompleta la observación esencial, y la nota se calcula.
+- La lectura de cookies y almacenamiento es completa cuando no se ha descartado ninguna entrada que no se pudiera leer (dominio no válido, frame sin almacenamiento legible, IndexedDB sin nombre). Los duplicados y las peticiones bloqueadas por la puerta de peticiones no cuentan para esa completitud.
+- Una clave de almacenamiento local que el catálogo no reconoce (por ejemplo, una preferencia propia del sitio) deja la etapa en «No concluyente» hasta que haya una clasificación acreditada. Así lo fija la spec de «no aplica», sección 3 (D10).
+
+Detalles de implementación: `agentic-guidelines/desarrollo-seguro/public-audit-v2-consent-not-applicable.md`, secciones 20 y 21.
+
 ## Banderas
 
 Las piezas que hacen observaciones de navegador (dos cargas, captura de aviso,

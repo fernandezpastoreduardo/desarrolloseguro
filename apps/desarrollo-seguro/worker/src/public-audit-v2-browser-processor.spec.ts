@@ -45,7 +45,7 @@ const OBSERVED_AT = "2026-12-16T10:00:04.000Z";
 const analyticsCookie = { name: "_sa", domain: "stats.example.net", secure: true, httpOnly: false, sameSite: "none" as const, session: false, setBy: "unknown" as const };
 const observed = (changes: Partial<PublicAuditV2BrowserObservation> = {}): PublicAuditV2BrowserObservation => ({
   status: "observed", failureCode: null, requestedHostname: "example.org", pageLoad: "complete", pendingRequestCount: 0, observedAt: OBSERVED_AT,
-  cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0, ...changes,
+  cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0, unreadEntries: 0, ...changes,
 });
 const failedObservation: PublicAuditV2BrowserObservation = {
   ...observed({ status: "failed", failureCode: "navigation_timeout", pageLoad: null, pendingRequestCount: null }),
@@ -588,6 +588,23 @@ describe("createPublicAuditV2BrowserProcessor consent stage request (T2b, tarea 
       consentStage: true,
       readCookiePolicy: async () => ({ status: "not_read", reason: "not_found" }),
       observe: async (_url, _signal, options) => options.consentStage === true ? observed({ consentStageCapture: EMPTY }) : observed(),
+    });
+    await instance.execute(CLAIM, signal());
+    expect(onProgress.mock.calls.filter(([e]) => e.stage === "consent")).toEqual([
+      [{ stage: "consent", code: "started" }],
+      [{ stage: "consent", code: "completed" }],
+    ]);
+  });
+
+  it("«no aplica» with the reject reading not applied closes the consent phase as completed, not partial (spec 21)", async () => {
+    const EMPTY = { snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document" as const, nodes: [] }] }, controlNodes: [] };
+    const { instance, onProgress } = processor({
+      afterReject: true,
+      consentStage: true,
+      readCookiePolicy: async () => ({ status: "not_read", reason: "not_found" }),
+      observe: async (_url, _signal, options) => options.consentStage === true
+        ? observed({ consentStageCapture: EMPTY })
+        : observed({ afterReject: { status: "control_not_found" } }),
     });
     await instance.execute(CLAIM, signal());
     expect(onProgress.mock.calls.filter(([e]) => e.stage === "consent")).toEqual([

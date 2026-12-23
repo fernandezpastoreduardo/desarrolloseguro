@@ -137,7 +137,7 @@ describePostgres.sequential("public audit V2 queue consumer over PostgreSQL", ()
         pageLoad: "complete", pendingRequestCount: 0, observedAt: "2026-12-16T10:00:04.000Z",
         // Microsoft Clarity is a verified curated heatmap provider: its cookie is a legal violation before any choice.
         cookies: [{ name: "_clck", domain: "clarity.ms", secure: true, httpOnly: false, sameSite: "none", session: false, setBy: "unknown" }],
-        webStorage: [], thirdPartyRequests: [], discardedEntries: 0,
+        webStorage: [], thirdPartyRequests: [], discardedEntries: 0, unreadEntries: 0,
       }),
       catalog: createDefaultPublicAuditTrackerCatalogV2(),
       onProgress: () => undefined,

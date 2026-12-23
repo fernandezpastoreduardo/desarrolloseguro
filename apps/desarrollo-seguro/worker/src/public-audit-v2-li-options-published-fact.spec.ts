@@ -15,7 +15,7 @@ function observation(legitimateInterestOptions?: PublicAuditV2LiPanelReading, st
     cookies: [],
     webStorage: [],
     thirdPartyRequests: [],
-    discardedEntries: 0,
+    discardedEntries: 0, unreadEntries: 0,
     ...(legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions }),
   };
 }
