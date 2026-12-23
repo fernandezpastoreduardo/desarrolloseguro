@@ -18,7 +18,8 @@ import type { PrivacyBrowserObservation } from "./privacy-browser-observer.js";
 import type { PerformanceRuntimeDiagnostic } from "./performance-runtime-diagnostics.js";
 import { parsePrivacyBrowserObservation, PRIVACY_BROWSER_MAX_RESPONSE_BYTES } from "./privacy-browser-contract.js";
 import { getExecutorCommandTimeoutMs } from "./executor-timeout-policy.js";
-import { MAX_DOCKER_COMMAND_OUTPUT_BYTES, runDockerProcess } from "./docker-process-adapter.js";
+import { MAX_DOCKER_COMMAND_OUTPUT_BYTES, runDockerProcess, type DockerProcessExit } from "./docker-process-adapter.js";
+import { createPublicAuditV2CoordinatorRequestWriter, type PublicAuditV2CoordinatorRequestEvent } from "./public-audit-v2-coordinator-request-event.js";
 import {
   executorArguments,
   privacyBrowserArguments,
@@ -584,7 +585,11 @@ export async function runPublicAuditV2BrowserObservation(
   if (signal.aborted) throw new Error("request_aborted");
   const { dockerBinary, dockerSocketPath, brokerNetwork, privacyBrowserImage, privacyEgressImage } = options;
   const serializedInput = serializePublicAuditV2BrowserRunInput(input);
-  const diagnostic = createJsonLineRuntimeDiagnostic();
+  const diagnostic = withRequestIdentity(createJsonLineRuntimeDiagnostic(), input);
+  const startedAt = performance.now();
+  let browserStartedAt: number | undefined;
+  let browserEndedAt: number | undefined;
+  let browserExit: DockerProcessExit | undefined;
   const runtimeId = randomUUID();
   const networkName = `${PRIVACY_NETWORK_PREFIX}${runtimeId}`;
   const proxyName = `${PRIVACY_PROXY_PREFIX}${runtimeId}`;
@@ -603,15 +608,24 @@ export async function runPublicAuditV2BrowserObservation(
     await waitForPrivacyProxy({ dockerBinary, dockerSocketPath, containerName: proxyName, signal }, runDocker);
 
     browserMayExist = true;
+    browserStartedAt = performance.now();
     const browserArguments = publicAuditV2BrowserArguments(browserName, networkName, privacyBrowserImage, PUBLIC_AUDIT_V2_PRIVACY_EGRESS_PROXY_URL);
     let text: string;
     try {
       // Las líneas de progreso V2 se reenvían en curso; una línea inválida corta la ejecución como fallo del navegador.
       const forwardPhase = onPhase === undefined ? undefined : (line: string) => onPhase(parsePublicAuditV2BrowserProgressLine(line, input.requestId));
-      text = await runDocker(dockerBinary, browserArguments, serializedInput, signal, PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES, true, PRIVACY_BROWSER_COMMAND_TIMEOUT_MS, dockerSocketPath, undefined, undefined, undefined, forwardPhase);
+      text = await runDockerProcess({
+        dockerBinary, dockerSocketPath, args: browserArguments, input: serializedInput, signal,
+        maxOutputBytes: PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES, allowNonZeroExit: true,
+        timeoutMs: PRIVACY_BROWSER_COMMAND_TIMEOUT_MS, onPublicAuditV2Progress: forwardPhase,
+        onExit: (exit) => { browserExit = exit; },
+        classifyFailure: classifyDockerCommandFailure, onCommandFailure: writeLabDockerFailureDiagnostic,
+      });
     } catch (error) {
+      browserEndedAt = performance.now();
       throw mapBrowserRunError(error, signal);
     }
+    browserEndedAt = performance.now();
     const proxyStats = await stopPrivacyProxyAndReadStats({ dockerBinary, dockerSocketPath, containerName: proxyName, signal }, runDocker);
     if (proxyStats === null) throw new PublicAuditV2BrowserRunFailedError(["proxy_stats_unavailable"]);
     if (proxyStats.budgetExceeded || proxyStats.receivedBytes > input.budget.maxReceivedBytes) {
@@ -635,14 +649,63 @@ export async function runPublicAuditV2BrowserObservation(
     operationError = error;
   }
 
+  const cleanupStartedAt = performance.now();
   let cleanupFailed = false;
   if (browserMayExist && !await removeContainer(dockerBinary, browserName, dockerSocketPath, "executor_container_cleanup", diagnostic, runDocker)) cleanupFailed = true;
   if (proxyMayExist && !await removeContainer(dockerBinary, proxyName, dockerSocketPath, "executor_container_cleanup", diagnostic, runDocker)) cleanupFailed = true;
   if (networkMayExist && !await removeNetwork(dockerBinary, networkName, dockerSocketPath, diagnostic, runDocker)) cleanupFailed = true;
 
+  const finishedAt = performance.now();
+  writePublicAuditV2RequestEvent(requestEventOf({
+    input,
+    exit: browserExit,
+    timings: { startedAt, browserStartedAt, browserEndedAt, cleanupStartedAt, finishedAt },
+    parseCode: operationError !== undefined ? parseCodeOf(operationError) : cleanupFailed || result === undefined ? "runtime_error" : "ok",
+    observed: operationError === undefined && !cleanupFailed && result !== undefined,
+  }));
   if (operationError !== undefined) throw operationError;
   if (cleanupFailed || result === undefined) throw new PublicAuditV2BrowserRunFailedError(["cleanup_failed"]);
   return result;
+}
+
+/** Escritor del evento por petición V2 (stderr, una línea). Un fallo del escritor no cambia la petición. */
+const writePublicAuditV2RequestEvent = createPublicAuditV2CoordinatorRequestWriter();
+
+/** Añade los identificadores de la petición a cada diagnóstico de la operación V2 (sin contenido). */
+function withRequestIdentity(write: RuntimeDiagnosticWriter, input: PublicAuditV2BrowserRunInput): RuntimeDiagnosticWriter {
+  return (event) => write({ ...event, requestId: input.requestId, ...(input.jobId === undefined ? {} : { jobId: input.jobId }) });
+}
+
+/** Código cerrado de cómo terminó la salida: contrato, fallo de ejecución o error interno. */
+function parseCodeOf(error: unknown): string {
+  if (error instanceof PublicAuditV2BrowserContractError) return error.issues[0] ?? "runtime_error";
+  if (error instanceof PublicAuditV2BrowserRunFailedError) return "run_failure";
+  return "runtime_error";
+}
+
+function requestEventOf(options: {
+  input: PublicAuditV2BrowserRunInput;
+  exit: DockerProcessExit | undefined;
+  timings: { startedAt: number; browserStartedAt: number | undefined; browserEndedAt: number | undefined; cleanupStartedAt: number; finishedAt: number };
+  parseCode: string;
+  observed: boolean;
+}): PublicAuditV2CoordinatorRequestEvent {
+  const { input, exit, timings, parseCode, observed } = options;
+  const browserRunMs = timings.browserStartedAt === undefined ? 0 : (timings.browserEndedAt ?? timings.browserStartedAt) - timings.browserStartedAt;
+  return {
+    type: "public_audit_v2_coordinator_request",
+    requestId: input.requestId,
+    ...(input.jobId === undefined ? {} : { jobId: input.jobId }),
+    exitCode: exit?.exitCode ?? null,
+    networkSetupMs: Math.round((timings.browserStartedAt ?? timings.cleanupStartedAt) - timings.startedAt),
+    browserRunMs: Math.round(browserRunMs),
+    cleanupMs: Math.round(timings.finishedAt - (timings.browserEndedAt ?? timings.cleanupStartedAt)),
+    stdoutBytes: exit?.stdoutBytes ?? 0,
+    stderrBytes: exit?.stderrBytes ?? 0,
+    maxBytes: PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES,
+    parseCode,
+    outcome: observed ? "observed" : "failed",
+  };
 }
 
 /** Un corte por señal se conserva; la salida excesiva es un fallo de contrato; el resto, de ejecución. */

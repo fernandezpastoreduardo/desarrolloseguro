@@ -1173,6 +1173,8 @@ describe("createDockerRuntimeSessionFactory", () => {
       code: "runtime_cleanup_failed",
       attempt: 3,
       causeCode: "docker_resource_in_use",
+      operation: "network_rm",
+      timeoutMs: 3000,
     });
     expect(dockerCalls.some((args) =>
       args[0] === "rm" && args[2]?.startsWith("development-security-broker-"),
@@ -1237,6 +1239,8 @@ describe("createDockerRuntimeSessionFactory", () => {
       code: "runtime_cleanup_retry",
       attempt: 1,
       causeCode: "docker_removal_in_progress",
+      operation: "container_rm",
+      timeoutMs: 3000,
     });
   });
 
@@ -1259,6 +1263,8 @@ describe("createDockerRuntimeSessionFactory", () => {
       code: "runtime_cleanup_failed",
       attempt: 3,
       causeCode: "docker_resource_in_use",
+      operation: "volume_rm",
+      timeoutMs: 3000,
     });
   });
 

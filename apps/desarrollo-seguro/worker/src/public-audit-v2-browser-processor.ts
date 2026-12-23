@@ -83,7 +83,11 @@ export type PublicAuditV2BrowserProcessorDependencies = {
    * Etapa de rendimiento (tarea 7b): ejecución aparte que devuelve dos filas `performance_measurement`. Ausente = la
    * bandera está apagada: no se ejecuta nada y el informe no cambia. Sus fallos se convierten en filas `not_measured_failed`.
    */
-  measurePerformance?(targetUrl: string, signal: AbortSignal): Promise<PublicAuditPerformanceMeasurementV1[]>;
+  measurePerformance?(
+    targetUrl: string,
+    signal: AbortSignal,
+    options?: { jobId?: string },
+  ): Promise<PublicAuditPerformanceMeasurementV1[]>;
   /** Nota V3 (T5b). Ausente o apagada, el informe no cambia. */
   scoreV3?: PublicAuditScoreV3PublicationOption;
   catalog: PublicAuditTrackerCatalogV2;
@@ -191,16 +195,21 @@ async function observeConsentStage(
   signal: AbortSignal,
 ): Promise<ObservedConsentStage> {
   const consentLoads = await observeConsentStageLoads(
-    (url, stop, options) => dependencies.observeBeforeChoice(url, stop, options),
+    (url, stop, options) => dependencies.observeBeforeChoice(url, stop, { ...options, jobId: claim.jobId }),
     claim.targetUrl,
     signal,
   );
   if (!consentLoads.ok) {
     const codes = [...new Set(consentLoads.diagnostics.flatMap((diagnostic) => diagnostic.codes))];
+    const responseShape = consentLoads.diagnostics.find((diagnostic) => diagnostic.responseShape !== undefined)?.responseShape;
     return {
       phaseCode: "failed",
       published: { consentStage: { status: "indeterminate", motive: "observation_failed" }, nonExemptCookiesBeforeChoice: null },
-      diagnosis: { codes, decision: { status: "indeterminate", motive: "observation_failed", detail: null } },
+      diagnosis: {
+        codes,
+        decision: { status: "indeterminate", motive: "observation_failed", detail: null },
+        ...(responseShape === undefined ? {} : { responseShape }),
+      },
     };
   }
   if (dependencies.readCookiePolicy === undefined) {
@@ -243,7 +252,7 @@ async function withPerformanceStage(
   if (dependencies.measurePerformance === undefined) return undefined;
   try {
     // Filas que no cumplen el contrato (cardinalidad, perfiles, forma) son un fallo de la etapa, no un informe roto.
-    return parsePublicAuditPerformanceMeasurementsV1(await dependencies.measurePerformance(claim.targetUrl, signal));
+    return parsePublicAuditPerformanceMeasurementsV1(await dependencies.measurePerformance(claim.targetUrl, signal, { jobId: claim.jobId }));
   } catch {
     const observedAt = (dependencies.now ?? (() => new Date()))().toISOString();
     return notMeasuredPerformanceRows({ mobile: createId(), desktop: createId() }, observedAt);
@@ -368,7 +377,7 @@ async function withBrowserObservation(
   measurement: PublicAuditV2NetworkMeasurement,
   onPhase: (event: PublicAuditV2BrowserPhaseEvent) => void,
 ): Promise<BrowserOutcome> {
-  const attempt = await observeBrowser(dependencies, claim.targetUrl, signal, onPhase);
+  const attempt = await observeBrowser(dependencies, claim.targetUrl, signal, onPhase, claim.jobId);
   if ("diagnostic" in attempt) {
     return {
       capture: measurement.capture, progressCode: "failed", consentCode: "unavailable",
@@ -425,10 +434,12 @@ async function observeBrowser(
   targetUrl: string,
   signal: AbortSignal,
   onPhase: (event: PublicAuditV2BrowserPhaseEvent) => void,
+  jobId: string,
 ): Promise<BrowserObservationAttempt> {
   let observation: PublicAuditV2BrowserObservation;
   try {
     observation = await dependencies.observeBeforeChoice(targetUrl, signal, {
+      jobId,
       afterReject: dependencies.afterReject === true,
       ...(dependencies.cookieless === true ? { cookieless: true } : {}),
       ...(dependencies.legitimateInterestOptions === true ? { legitimateInterestOptions: true } : {}),

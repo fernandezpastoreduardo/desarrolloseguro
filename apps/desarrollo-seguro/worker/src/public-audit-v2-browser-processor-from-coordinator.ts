@@ -54,7 +54,9 @@ export function createPublicAuditV2BrowserProcessorFromCoordinator(
     ...(options.scoreV3 === undefined ? {} : { scoreV3: options.scoreV3 }),
     observeBeforeChoice: (targetUrl, signal, observeOptions) => client.observe(targetUrl, signal, observeOptions),
     // Sin la bandera no se entrega dependencia: el procesador no ejecuta la etapa ni abre ningún contexto de rendimiento.
-    ...(options.performance === true ? { measurePerformance: (targetUrl: string, signal: AbortSignal) => client.measurePerformance(targetUrl, signal) } : {}),
+    ...(options.performance === true
+      ? { measurePerformance: (targetUrl: string, signal: AbortSignal, performanceOptions?: { jobId?: string }) => client.measurePerformance(targetUrl, signal, performanceOptions) }
+      : {}),
     // Sin la bandera no se entrega dependencia: no se abre ninguna conexión a la política de cookies.
     ...(options.cookiePolicyRead === true ? { readCookiePolicy: productionCookiePolicyReader() } : {}),
   });

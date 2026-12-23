@@ -4,6 +4,7 @@ import type {
   PublicAuditV2BrowserFailureCode,
 } from "./public-audit-v2-browser-observation-types.js";
 import { NAVIGATION_CAUSE_CODES, type NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
+import { isPublicAuditV2ResponseShape, type PublicAuditV2ResponseShape } from "./public-audit-v2-browser-response-shape.js";
 import { PUBLIC_AUDIT_V2_BROWSER_FAILURE_CODES } from "./public-audit-v2-browser-observation-types.js";
 import {
   PublicAuditV2BrowserContractError,
@@ -26,6 +27,7 @@ export const PUBLIC_AUDIT_V2_COORDINATOR_DIAGNOSTIC_CODES = [
   "coordinator_request_aborted",
   "coordinator_response_too_large",
   "coordinator_response_invalid",
+  "coordinator_response_progress_only",
   "contract_violation",
   "observation_unexpected_error",
   "network_baseline_missing",
@@ -75,6 +77,8 @@ export type PublicAuditV2BrowserDiagnosticCode = (typeof PUBLIC_AUDIT_V2_BROWSER
 export type PublicAuditV2BrowserDiagnostic = {
   /** Códigos únicos, en orden de aparición, de la lista cerrada. Nunca vacía. */
   codes: PublicAuditV2BrowserDiagnosticCode[];
+  /** Solo con `coordinator_response_invalid` por salida no JSON: forma segura (sin contenido). */
+  responseShape?: PublicAuditV2ResponseShape;
 };
 
 const DIAGNOSTIC_CODE_SET: ReadonlySet<string> = new Set(PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES);
@@ -88,6 +92,7 @@ const TRANSPORT_MESSAGE_CODES: Readonly<Record<string, PublicAuditV2BrowserDiagn
   coordinator_socket_untrusted: "coordinator_socket_untrusted",
   request_aborted: "coordinator_request_aborted",
   coordinator_response_too_large: "coordinator_response_too_large",
+  coordinator_response_progress_only: "coordinator_response_progress_only",
 };
 
 /** Traduce cualquier error del cliente V2 a un diagnóstico cerrado. Los errores no previstos quedan explícitos. */
@@ -95,7 +100,8 @@ export function diagnoseBrowserObservationError(error: unknown): PublicAuditV2Br
   if (error instanceof PublicAuditV2BrowserRunFailedError) return diagnosticOf(error.codes);
   if (error instanceof PublicAuditV2BrowserContractError) {
     const lead = error.direction === "output" ? "coordinator_response_invalid" : "contract_violation";
-    return diagnosticOf([lead, ...error.issues]);
+    const diagnostic = diagnosticOf([lead, ...error.issues]);
+    return error.shape === undefined ? diagnostic : { ...diagnostic, responseShape: error.shape };
   }
   if (error instanceof Error && Object.hasOwn(TRANSPORT_MESSAGE_CODES, error.message)) {
     return diagnosticOf([TRANSPORT_MESSAGE_CODES[error.message]!]);
@@ -149,16 +155,20 @@ export function diagnoseAfterRejectNotApplied(afterReject: PublicAuditV2AfterRej
 /** Valida un diagnóstico recibido por otra capa: objeto exacto, códigos únicos y cerrados, al menos uno. */
 export function readPublicAuditV2BrowserDiagnostic(value: unknown): PublicAuditV2BrowserDiagnostic | null {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
-  const keys = Object.keys(value);
-  if (keys.length !== 1 || keys[0] !== "codes") return null;
-  const codes = (value as { codes: unknown }).codes;
+  const record = value as Record<string, unknown>;
+  const keys = Object.keys(record);
+  if (!keys.every((key) => key === "codes" || key === "responseShape") || !Object.hasOwn(record, "codes")) return null;
+  const codes = record.codes;
   if (!Array.isArray(codes) || codes.length === 0 || codes.length > DIAGNOSTIC_CODE_SET.size) return null;
   const unique = new Set(codes);
   if (unique.size !== codes.length) return null;
   if (!codes.every((code): code is PublicAuditV2BrowserDiagnosticCode => typeof code === "string" && DIAGNOSTIC_CODE_SET.has(code))) {
     return null;
   }
-  return { codes: [...codes] as PublicAuditV2BrowserDiagnosticCode[] };
+  if (!Object.hasOwn(record, "responseShape")) return { codes: [...codes] as PublicAuditV2BrowserDiagnosticCode[] };
+  // La forma solo existe con `coordinator_response_invalid`: cualquier otra combinación se rechaza.
+  if (!codes.includes("coordinator_response_invalid") || !isPublicAuditV2ResponseShape(record.responseShape)) return null;
+  return { codes: [...codes] as PublicAuditV2BrowserDiagnosticCode[], responseShape: record.responseShape };
 }
 
 function diagnosticOf(codes: readonly (PublicAuditV2BrowserDiagnosticCode | PublicAuditV2BrowserRunFailureCode)[]): PublicAuditV2BrowserDiagnostic {

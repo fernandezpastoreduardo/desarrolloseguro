@@ -62,10 +62,29 @@ describe("runtime resource cleanup", () => {
     expect(runDocker).toHaveBeenCalledTimes(DOCKER_CLEANUP_ATTEMPTS);
     expect(DOCKER_CLEANUP_RETRY_DELAY_MS).toBe(100);
     expect(diagnostics).toEqual([
-      { type: "runtime_diagnostic", stage: "executor_container_cleanup", code: "runtime_cleanup_retry", attempt: 1, causeCode: "docker_resource_in_use" },
-      { type: "runtime_diagnostic", stage: "executor_container_cleanup", code: "runtime_cleanup_retry", attempt: 2, causeCode: "docker_resource_in_use" },
-      { type: "runtime_diagnostic", stage: "executor_container_cleanup", code: "runtime_cleanup_failed", attempt: 3, causeCode: "docker_resource_in_use" },
+      { type: "runtime_diagnostic", stage: "executor_container_cleanup", code: "runtime_cleanup_retry", attempt: 1, causeCode: "docker_resource_in_use", operation: "network_rm", timeoutMs: 3000 },
+      { type: "runtime_diagnostic", stage: "executor_container_cleanup", code: "runtime_cleanup_retry", attempt: 2, causeCode: "docker_resource_in_use", operation: "network_rm", timeoutMs: 3000 },
+      { type: "runtime_diagnostic", stage: "executor_container_cleanup", code: "runtime_cleanup_failed", attempt: 3, causeCode: "docker_resource_in_use", operation: "network_rm", timeoutMs: 3000 },
     ]);
+  });
+
+  it("names the closed operation and the configured timeout when a cleanup command times out", async () => {
+    vi.useFakeTimers();
+    const runDocker = vi.fn().mockRejectedValue(new Error("docker_command_timeout"));
+    const diagnostics: RuntimeDiagnosticEvent[] = [];
+
+    const cleanup = runDockerCleanup(
+      "docker", ["rm", "--force", "container-1"], "/run/docker.sock", /no such container:/iu,
+      "executor_container_cleanup", (event) => diagnostics.push(event), runDocker,
+    );
+    await vi.runAllTimersAsync();
+
+    await expect(cleanup).resolves.toBe(false);
+    expect(diagnostics[0]).toEqual({
+      type: "runtime_diagnostic", stage: "executor_container_cleanup", code: "runtime_cleanup_retry", attempt: 1,
+      causeCode: "docker_command_timeout", operation: "container_rm", timeoutMs: DOCKER_CLEANUP_COMMAND_TIMEOUT_MS,
+    });
+    expect(JSON.stringify(diagnostics)).not.toContain("container-1");
   });
 
   it("accepts a process already closed or waits for its close event", async () => {

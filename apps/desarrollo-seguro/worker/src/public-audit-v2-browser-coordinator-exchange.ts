@@ -57,6 +57,7 @@ function exchangeLine(
   return new Promise((resolve, reject) => {
     const socket = createConnection(socketPath);
     const finalLines: string[] = [];
+    let progressLines = 0;
     const decoder = new StringDecoder("utf8");
     let pending = "";
     let receivedBytes = 0;
@@ -76,6 +77,7 @@ function exchangeLine(
     /** Las líneas de progreso van al destino en cuanto llegan; el resto forma la respuesta final. Un fallo del destino cierra la petición. */
     const routeLine = (text: string): void => {
       if (onProgressLine !== undefined && isPublicAuditV2BrowserProgressLine(text)) {
+        progressLines += 1;
         try {
           onProgressLine(text);
         } catch (error) {
@@ -104,6 +106,11 @@ function exchangeLine(
     socket.once("end", () => {
       pending += decoder.end();
       if (pending.length > 0 && !settled) routeLine(pending);
+      // Solo progreso y ninguna respuesta final: código cerrado propio, no un texto vacío que parezca JSON inválido.
+      if (!settled && finalLines.length === 0 && progressLines > 0) {
+        settle(new Error("coordinator_response_progress_only"));
+        return;
+      }
       settle(null, finalLines.join(""));
     });
   });

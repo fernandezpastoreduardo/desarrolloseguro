@@ -99,3 +99,15 @@ describe("readPublicAuditV2ConsentDiagnosis", () => {
     expect(readPublicAuditV2ConsentDiagnosis({ decision: null })).toBeNull();
   });
 });
+
+describe("readPublicAuditV2ConsentDiagnosis response shape", () => {
+  const responseShape = { bytes: 3, lines: 1, nonJsonLines: 1, firstInvalidPosition: 0, firstInvalidCharCode: 91, empty: false };
+
+  it("accepts a valid shape only together with coordinator_response_invalid", () => {
+    expect(readPublicAuditV2ConsentDiagnosis({ codes: ["coordinator_response_invalid", "json_invalid"], decision: null, responseShape }))
+      .toEqual({ codes: ["coordinator_response_invalid", "json_invalid"], decision: null, responseShape });
+    expect(readPublicAuditV2ConsentDiagnosis({ codes: ["json_invalid"], decision: null, responseShape })).toBeNull();
+    expect(readPublicAuditV2ConsentDiagnosis({ codes: ["coordinator_response_invalid"], decision: null, responseShape: { bytes: -1 } })).toBeNull();
+  });
+});
+

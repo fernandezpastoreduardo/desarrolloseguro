@@ -103,7 +103,7 @@ describe("etapa de rendimiento en el procesador V2 (tarea 7b)", () => {
 
     const result = await instance.execute(CLAIM, signal());
 
-    expect(measurePerformance).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal));
+    expect(measurePerformance).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), { jobId: CLAIM.jobId });
     const report = publishedReport(result);
     expect(report.performanceMeasurements).toEqual(measuredRows());
     const performanceEvidence = report.evidence.filter(({ type }) => type === "performance_measurement");

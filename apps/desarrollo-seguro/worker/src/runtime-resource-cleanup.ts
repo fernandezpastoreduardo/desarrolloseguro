@@ -1,6 +1,7 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { getRuntimeDiagnosticCode } from "./runtime-failure-policy.js";
 import type {
+  RuntimeCleanupOperation,
   RuntimeDiagnosticCode,
   RuntimeDiagnosticStage,
   RuntimeDiagnosticWriter,
@@ -87,6 +88,7 @@ export async function runDockerCleanup(
   runDocker: RuntimeCleanupDockerCommand,
 ): Promise<boolean> {
   let lastCauseCode: RuntimeDiagnosticCode;
+  const operation = cleanupOperationOf(args);
   for (let attempt = 0; attempt < DOCKER_CLEANUP_ATTEMPTS; attempt += 1) {
     try {
       await runDocker(
@@ -110,6 +112,8 @@ export async function runDockerCleanup(
           code: "runtime_cleanup_failed",
           attempt: attempt + 1,
           causeCode: lastCauseCode,
+          operation,
+          timeoutMs: DOCKER_CLEANUP_COMMAND_TIMEOUT_MS,
         });
         return false;
       }
@@ -119,6 +123,8 @@ export async function runDockerCleanup(
         code: "runtime_cleanup_retry",
         attempt: attempt + 1,
         causeCode: lastCauseCode,
+        operation,
+        timeoutMs: DOCKER_CLEANUP_COMMAND_TIMEOUT_MS,
       });
       await new Promise((resolve) => setTimeout(resolve, DOCKER_CLEANUP_RETRY_DELAY_MS));
     }
@@ -144,4 +150,12 @@ export function waitForChildClose(
 
 export function isBrokerCleanupComplete(containerRemoved: boolean, processClosed: boolean): boolean {
   return containerRemoved || processClosed;
+}
+
+/** Nombre cerrado de la operación de limpieza, derivado de los argumentos conocidos (sin valores). */
+function cleanupOperationOf(args: readonly string[]): RuntimeCleanupOperation {
+  if (args[0] === "rm") return "container_rm";
+  if (args[0] === "network" && args[1] === "rm") return "network_rm";
+  if (args[0] === "volume" && args[1] === "rm") return "volume_rm";
+  return "docker_command";
 }
