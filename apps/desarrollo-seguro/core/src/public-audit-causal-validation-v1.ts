@@ -22,6 +22,11 @@ import {
   evaluatePublicAuditSecurityHeaderFindingV1,
 } from "./public-audit-security-headers-v1.js";
 import {
+  PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOLS_FINDING_CODE_V1,
+  PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOLS_RULE_V1,
+  evaluatePublicAuditTlsObsoleteProtocolsFindingV1,
+} from "./public-audit-tls-obsolete-protocols-v1.js";
+import {
   PUBLIC_AUDIT_TLS_CERTIFICATE_FINDING_CODES_V1,
   PUBLIC_AUDIT_TLS_CERTIFICATE_RULE_V1,
   evaluatePublicAuditTlsCertificateFindingV1,
@@ -116,6 +121,33 @@ function validateTlsCertificateGroup(
     return isRecord(published) && isRecord(measurement) && published.type === "tls" && measurement.kind === "tls" &&
       published.phase === "before_consent" && published.hostname === measurement.hostname &&
       published.certificate === measurement.certificate && published.hostnameMatch === measurement.hostnameMatch;
+  });
+}
+
+/**
+ * Verifies that an accredited obsolete-protocol finding is exactly what the measured TLS rows prove: the same
+ * version flags, published as measured (a flag absent on one side must be absent on the other).
+ */
+function validateTlsObsoleteProtocolsGroup(
+  group: PublicAuditFactGroupV2,
+  context: PublicAuditCausalGroupValidationContextV2,
+): boolean {
+  if (group.findingIds.length !== 1) return false;
+  const finding = context.findings.find(({ findingId }) => findingId === group.findingIds[0]);
+  if (!finding || finding.findingCode !== PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOLS_FINDING_CODE_V1 ||
+      finding.status !== "accredited" || finding.classification !== "technical" ||
+      finding.certainty !== "confirmed" || finding.phase !== "before_consent") return false;
+  const expected = evaluatePublicAuditTlsObsoleteProtocolsFindingV1(context.run, finding.findingId);
+  if (!expected || expected.severity !== finding.severity ||
+      !sameRefs(expected.evidenceRefs, finding.evidenceRefs) || !sameRefs(expected.evidenceRefs, group.evidenceRefs)) return false;
+  const publishedEvidence = new Map(context.evidence.map((evidence) => [evidence.evidenceRef, evidence]));
+  const measured = new Map(context.run.deterministicMeasurements.evidence.map((evidence) => [evidence.evidenceRef, evidence]));
+  return expected.evidenceRefs.every((evidenceRef) => {
+    const published = publishedEvidence.get(evidenceRef);
+    const measurement = measured.get(evidenceRef);
+    return isRecord(published) && isRecord(measurement) && published.type === "tls" && measurement.kind === "tls" &&
+      published.phase === "before_consent" && published.hostname === measurement.hostname &&
+      published.tls10Accepted === measurement.tls10Accepted && published.tls11Accepted === measurement.tls11Accepted;
   });
 }
 
@@ -435,6 +467,11 @@ export function validatePublicAuditCausalGroupV1(
         Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&
         Array.isArray(context.findings) && Array.isArray(context.evidence) && isRecord(context.run)) {
       return validateTlsCertificateGroup(group, context);
+    }
+    if (isRecord(group) && group.causalRuleRef === PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOLS_RULE_V1 &&
+        Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&
+        Array.isArray(context.findings) && Array.isArray(context.evidence) && isRecord(context.run)) {
+      return validateTlsObsoleteProtocolsGroup(group, context);
     }
     if (isRecord(group) && group.causalRuleRef === PUBLIC_AUDIT_DNS_NON_PUBLIC_RULE_V1 &&
         Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&

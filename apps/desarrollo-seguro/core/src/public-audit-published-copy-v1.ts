@@ -79,6 +79,10 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
     title: "Certificado TLS emitido para otro nombre",
     description: "El certificado es de confianza, pero no está emitido para el nombre del dominio auditado.",
   },
+  tls_obsolete_protocols_accepted: {
+    title: "El sitio acepta protocolos TLS obsoletos",
+    description: "El servidor acepta conexiones HTTPS con TLS 1.0 o TLS 1.1, versiones retiradas que tienen debilidades conocidas y ya no deberían usarse.",
+  },
   tls_certificate_not_verifiable: {
     title: "Certificado TLS no verificable",
     description: "La conexión HTTPS no superó la verificación estricta del certificado por un motivo distinto de caducidad, autofirma o nombre.",

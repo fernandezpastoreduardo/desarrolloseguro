@@ -141,6 +141,8 @@ function projectEvidence(
         kind: "tls", phase, observedAt: fact.observedAt, branch: branch.branch,
         checkpoint: fact.checkpoint, hostname: fact.hostname, protocol: fact.protocol,
         certificate: fact.certificate, hostnameMatch: fact.hostnameMatch,
+        ...(fact.tls10Accepted !== undefined ? { tls10Accepted: fact.tls10Accepted } : {}),
+        ...(fact.tls11Accepted !== undefined ? { tls11Accepted: fact.tls11Accepted } : {}),
       });
       rows.push(...browserEvidenceRows(branch.branch, phaseFacts));
       for (const fact of phaseFacts.events) {

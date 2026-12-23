@@ -25,6 +25,12 @@ El coordinador completa siempre el resultado con hechos de privacidad y de prime
 
 Cuando el motivo se conoce, el informe publica un **hallazgo técnico acreditado** de gravedad grave (`tls_certificate_expired`, `_self_signed`, `_hostname_mismatch` o `_not_verifiable`), sin precepto legal. Limita la puntuación a 50 cuando exista; el informe sigue siendo incompleto y sin puntuación mientras falten medidas. Si el handshake tolerante no llega a completarse, no hay hallazgo: la medida queda como no disponible, con una causa cerrada (`tls_validation_failed`). Los fallos propios del auditor nunca generan hallazgos. La vista del informe lo muestra en «Hallazgos» con el título del certificado y sin la fórmula «Incumplimiento legal acreditado», reservada a hallazgos legales.
 
+## Protocolos TLS obsoletos aceptados
+
+Para el perfil `transport-v1`, la sonda de versiones TLS intenta un handshake HTTPS con TLS 1.0 y con TLS 1.1 (además de 1.2 y 1.3), con el mismo presupuesto de peticiones y tiempo que el resto de la medición. Solo si el servidor completa el handshake con TLS 1.0 o 1.1, el informe publica un **hallazgo técnico acreditado** de gravedad moderada (`tls_obsolete_protocols_accepted`), sin precepto legal y sin límite de puntuación. El detalle técnico lista las versiones aceptadas en las filas TLS de la medición. Si una versión no se pudo comprobar (timeout, presupuesto agotado o fallo del auditor), no cuenta como aceptada y no genera hallazgo.
+
+Limitación: si el servidor solo acepta TLS 1.0 o 1.1 y no completa el handshake inicial, la medición del certificado queda no disponible y tampoco hay hallazgo. Especificación: [`public-audit-v2-transport-findings.md`](../agentic-guidelines/desarrollo-seguro/public-audit-v2-transport-findings.md).
+
 ## Cabeceras de seguridad ausentes
 
 Si la medición de cabeceras observó el documento principal por HTTPS, cada cabecera ausente genera su propio **hallazgo técnico acreditado**, sin precepto legal: moderado para HSTS y Content-Security-Policy; leve para nosniff, protección frente a marcos y Referrer-Policy. Si el documento se redirige o la medición no está disponible, no se publica ningún hallazgo de cabeceras. Especificación: [`public-audit-v2-security-header-findings.md`](../agentic-guidelines/desarrollo-seguro/public-audit-v2-security-header-findings.md).
