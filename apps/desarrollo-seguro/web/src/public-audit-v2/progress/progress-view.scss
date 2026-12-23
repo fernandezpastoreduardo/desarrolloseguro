@@ -56,12 +56,6 @@
       color: var(--ds-text);
       background: var(--ds-status-na-bg);
     }
-
-    &[data-tone="fail"] {
-      border-color: var(--ds-danger-chip-border);
-      color: var(--ds-danger-ink);
-      background: var(--ds-danger-bg);
-    }
   }
 
   &__meta {

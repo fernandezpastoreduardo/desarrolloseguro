@@ -49,7 +49,7 @@ export class PostgresPublicAuditV2JobReader implements PublicAuditV2JobReader {
       queuedAt: toIso(row.queued_at),
       startedAt: row.started_at === null ? null : toIso(row.started_at),
       finishedAt: row.finished_at === null ? null : toIso(row.finished_at),
-      progress: row.state === "running" ? row.progress_json : null,
+      progress: row.state === "running" || row.state === "failed" ? row.progress_json : null,
       errorCode: row.public_error_code,
       reportId: row.report_id,
     };

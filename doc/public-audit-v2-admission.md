@@ -21,8 +21,10 @@ ven y se leen las cuatro vistas (solicitar, progreso, informe e historial) está
    público; no hace falta cuenta.
 4. Se abre la vista de progreso, con su propia dirección:
    `/app/v2/?audit-job=<id>&audit-host=<dominio>`. Puedes guardar o compartir el enlace y recargar la
-   página: el seguimiento se reanuda con el mismo identificador. Se actualiza sola cada 5 segundos, hasta
-   10 minutos; si se detiene, **Seguir comprobando** lo retoma.
+   página: el seguimiento se reanuda con el mismo identificador. Se actualiza sola: empieza consultando cada
+   5 segundos y, mientras nada cambia, espacia las consultas hasta 20 segundos; en cuanto cambia el paso o el
+   estado vuelve a los 5. El seguimiento automático dura hasta 10 minutos; si se detiene,
+   **Seguir comprobando** lo retoma. Cuando el análisis termina, bien o mal, deja de consultar.
 
 La vista muestra los siete pasos del análisis en una «pantalla» oscura (en tema claro y oscuro) y, al lado,
 qué se está comprobando ahora. Los pasos anteriores al actual figuran como **Superado**: solo indica que
@@ -36,14 +38,30 @@ terminaron, su resultado se verá en el informe. No hay porcentajes ni tiempos e
 | No disponible | La web no lo permitió; el informe lo indicará como no comprobado. |
 | No se completó | El paso se interrumpió. |
 | Pendiente | Todavía no ha empezado. |
-| Sin información | El análisis falló y el servicio no indica en qué paso se detuvo. |
 
 | Estado del análisis | Qué ves |
 | --- | --- |
 | En cola | «Esperando turno». Puedes cerrar la pestaña y volver con el mismo enlace. |
 | Analizando | Los pasos avanzan y se indica la hora de inicio y el tiempo transcurrido. |
 | Terminado / Terminado con partes sin comprobar | El informe se abre automáticamente sin recargar la página. |
-| No se pudo terminar | El motivo en lenguaje llano y los enlaces **Solicitar de nuevo** y **Consultar historial**. No hay informe. |
+| No se pudo terminar | La vista de error, que sustituye a la de progreso (ver abajo). No hay informe. |
+
+### Si el análisis no se puede terminar
+
+La vista dice que no se ha podido terminar el análisis del dominio y que la persona no ha hecho nada mal, y
+dibuja el recorrido de los siete pasos como una línea (horizontal en escritorio, vertical en móvil): continua
+en los pasos **Superado**, cortada en el paso donde **Aquí se paró** y discontinua en los que **No llegó a
+hacerse**. Si no quedó registrado el paso, todos figuran **Sin información**. Debajo se explica qué significa,
+sin atribuir una causa que no se conoce, y se indican las horas de inicio y fin. No se muestran códigos
+internos ni el identificador del trabajo.
+
+- **Reintentar** pide un análisis nuevo del mismo dominio y abre su progreso (si ya hay uno activo, abre ese).
+  Mientras se envía indica «Reintentando…» y no admite un segundo envío. Si no se admite, el motivo aparece
+  junto al botón y se puede repetir. Nunca se reintenta solo.
+- **Volver** lleva a **Solicitar análisis**.
+- **Consultar historial** abre los informes anteriores del dominio.
+
+Los textos de esta vista son provisionales, pendientes de revisión jurídica.
 
 Si el enlace no contiene un identificador y un dominio válidos, la vista lo dice y ofrece volver a
 **Solicitar análisis**, sin consultar nada al servicio. Un lector de pantalla recibe un aviso cortés solo

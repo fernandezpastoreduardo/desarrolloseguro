@@ -1,0 +1,14 @@
+@use "report-tokens" as tk;
+
+// Botón primario de las vistas de V2 (solicitud, seguimiento y reintento). Solo tokens --ds-*.
+@mixin primary-button {
+  min-height: tk.$control-height;
+  padding: tk.$space-xs tk.$space-s;
+  border: 2px solid var(--ds-accent);
+  border-radius: tk.$radius-control;
+  color: var(--ds-btn-text);
+  background: var(--ds-brand);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}

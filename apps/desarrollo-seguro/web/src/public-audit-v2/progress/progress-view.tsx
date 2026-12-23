@@ -1,5 +1,4 @@
 import type { PublicAuditV2Tracking } from "../public-audit-v2-job-tracking.js";
-import { buildProgressAnnouncement } from "./progress-announcement.js";
 import { ProgressLegend } from "./progress-legend.js";
 import { buildProgressMeta } from "./progress-meta.js";
 import { ProgressNotice } from "./progress-notice.js";
@@ -8,10 +7,9 @@ import { StageNow } from "./stage-now.js";
 import { StageTrack } from "./stage-track.js";
 import "./progress-view.scss";
 
-type StateTone = "neutral" | "ok" | "warn" | "fail";
+type StateTone = "neutral" | "ok" | "warn";
 
 function stateTone(view: ProgressView, tracking: PublicAuditV2Tracking): StateTone {
-  if (view.state === "failed") return "fail";
   if (view.state === "incomplete" || tracking === "stopped") return "warn";
   return view.state === "queued" ? "neutral" : "ok";
 }
@@ -46,8 +44,7 @@ export function ProgressViewPanel({ view, tracking, onResume, onOpenReport, time
         </div>
       </div>
       <ProgressNotice view={view} tracking={tracking} onResume={onResume} />
-      <ProgressLegend steps={view.steps} />
-      <div className="ds-progress__live" role="status" aria-live="polite">{buildProgressAnnouncement(view, tracking)}</div>
+      <ProgressLegend />
     </>
   );
 }

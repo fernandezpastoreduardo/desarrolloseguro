@@ -1,0 +1,250 @@
+@use "../styles/report-tokens" as tk;
+
+// Continuación de la zona pantalla del progreso (siempre oscura, en ambos temas): solo tokens --ds-screen-*.
+// Sin movimiento. El aviso usa --ds-screen-warn*; nunca el rojo de infracción (D7).
+$node: 56px;
+$node-gap: 6px;
+$line: 4px;
+$break-gap: 14px;
+// Vertical: alto del tramo que llega a cada nodo.
+$run: 30px;
+$run-broken: 52px;
+
+.ds-failure-route {
+  padding: tk.$space-m + 4px;
+  border: 1px solid var(--ds-screen-border);
+  border-radius: tk.$radius-card + 2px;
+  color: var(--ds-screen-text);
+  background: var(--ds-screen-surface);
+  // Sombra corta: debajo hay texto y botones, y la sombra amplia del progreso les quita contraste en tema claro.
+  box-shadow: var(--ds-screen-shadow-small);
+
+  h2 {
+    margin: 0 0 tk.$space-s;
+    color: var(--ds-screen-text-muted);
+    font-size: tk.$type-small;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  &__list {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__step {
+    position: relative;
+    display: grid;
+    gap: tk.$space-xs;
+    justify-items: center;
+    align-content: start;
+    text-align: center;
+    overflow-wrap: break-word;
+  }
+
+  // Tramo desde el nodo anterior (o desde el borde, en el primero) hasta este.
+  &__link {
+    position: absolute;
+    top: calc(#{$node * 0.5} - #{$line * 0.5});
+    left: calc(-50% + #{$node * 0.5 + $node-gap});
+    right: calc(50% + #{$node * 0.5 + $node-gap});
+    height: $line;
+    border-radius: tk.$radius-pill;
+  }
+
+  &__step:first-child &__link {
+    left: 0;
+  }
+
+  &__step--passed &__link {
+    background: var(--ds-screen-accent);
+  }
+
+  &__step--unreached &__link,
+  &__step--unknown &__link {
+    background: repeating-linear-gradient(90deg, var(--ds-screen-text-muted) 0 6px, transparent 6px 12px);
+    opacity: 0.55;
+  }
+
+  &__step--broken &__link {
+    display: flex;
+    justify-content: space-between;
+
+    i {
+      position: relative;
+      width: calc(50% - #{$break-gap * 0.5});
+      border-radius: inherit;
+
+      // Marca de corte inclinada en cada extremo.
+      &::after {
+        content: "";
+        position: absolute;
+        top: -7px;
+        width: 3px;
+        height: 18px;
+        border-radius: tk.$radius-pill;
+        background: var(--ds-screen-warn);
+        transform: rotate(22deg);
+      }
+    }
+
+    i:first-child {
+      background: var(--ds-screen-accent);
+
+      &::after {
+        right: -2px;
+      }
+    }
+
+    i:last-child {
+      background: var(--ds-screen-warn);
+
+      &::after {
+        left: -2px;
+      }
+    }
+  }
+
+  &__node {
+    display: grid;
+    place-items: center;
+    width: $node;
+    height: $node;
+    border: 2px dashed var(--ds-screen-text-muted);
+    border-radius: 50%;
+    color: var(--ds-screen-text-muted);
+
+    svg {
+      width: 26px;
+      height: 26px;
+    }
+  }
+
+  &__step--passed &__node {
+    border-style: solid;
+    border-color: var(--ds-screen-accent);
+    color: var(--ds-screen-accent);
+    background: var(--ds-screen-ok-bg);
+  }
+
+  &__step--broken &__node {
+    border-style: solid;
+    border-color: var(--ds-screen-warn);
+    color: var(--ds-screen-warn);
+    box-shadow: 0 0 0 5px var(--ds-screen-warn-border);
+  }
+
+  &__text {
+    display: grid;
+    gap: tk.$space-3xs;
+    justify-items: center;
+    padding-inline: tk.$space-3xs;
+
+    strong {
+      font-size: 14.5px;
+      line-height: 1.3;
+    }
+  }
+
+  // Texto corrido con el icono dentro: en columnas estrechas parte en líneas sin dejar el icono suelto.
+  &__status {
+    color: var(--ds-screen-text-muted);
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 1.4;
+
+    svg {
+      display: inline-block;
+      width: 13px;
+      height: 13px;
+      margin-right: 5px;
+      vertical-align: -2px;
+    }
+  }
+
+  &__step--passed &__status {
+    color: var(--ds-screen-accent);
+  }
+
+  &__step--broken &__status {
+    color: var(--ds-screen-warn);
+    font-size: 14px;
+  }
+
+  @media (max-width: #{tk.$breakpoint-mobile}) {
+    padding: tk.$space-s;
+    border-radius: tk.$radius-card-mobile;
+
+    &__list {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    &__step {
+      grid-template-columns: #{$node} minmax(0, 1fr);
+      gap: tk.$space-s;
+      justify-items: start;
+      align-items: center;
+      padding-top: $run;
+      text-align: left;
+    }
+
+    &__link,
+    &__step:first-child &__link {
+      top: $node-gap * 0.5;
+      right: auto;
+      left: calc(#{$node * 0.5} - #{$line * 0.5});
+      width: $line;
+      height: $run - $node-gap;
+    }
+
+    &__step--unreached &__link,
+    &__step--unknown &__link {
+      background: repeating-linear-gradient(180deg, var(--ds-screen-text-muted) 0 5px, transparent 5px 10px);
+    }
+
+    // El tramo roto es más largo para que el corte se lea separado de los dos nodos.
+    &__step--broken {
+      padding-top: $run-broken;
+    }
+
+    &__step--broken &__link {
+      flex-direction: column;
+      height: $run-broken - $node-gap;
+
+      i {
+        width: auto;
+        height: calc(50% - #{$break-gap * 0.5});
+
+        &::after {
+          top: auto;
+          left: -7px;
+          right: auto;
+          width: 18px;
+          height: 3px;
+          transform: rotate(-22deg);
+        }
+      }
+
+      i:first-child::after {
+        bottom: -2px;
+      }
+
+      i:last-child::after {
+        top: -2px;
+      }
+    }
+
+    &__text {
+      justify-items: start;
+      padding-inline: 0;
+
+      strong {
+        font-size: 16px;
+      }
+    }
+  }
+}

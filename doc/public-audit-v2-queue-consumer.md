@@ -23,6 +23,32 @@ la auditoría privada ni el worker de análisis existente.
 Si el lease se pierde, el worker aborta ese trabajo sin publicar ni fallar nada. Los
 diagnósticos solo contienen etapa y código cerrados: nunca dominio, URL ni trazas.
 
+## Cuando un análisis falla
+
+Un trabajo fallado conserva la última fase publicada y la API la devuelve en `progress`
+(`null` si no hay ninguna válida), para poder decir en qué paso se paró.
+
+Si el procesador lanza un error, agota el plazo o no confirma que ha parado, el código de
+cierre sale de esa fase:
+
+| Última fase publicada | Código de cierre |
+| --- | --- |
+| ninguna, `target_resolution`, `navigation`, `capture` | `capture_failed` |
+| `consent` | `consent_incomplete` |
+| `deterministic_checks` | `deterministic_check_failed` |
+| `luna_analysis` | `luna_unavailable` |
+| `assembly` | `report_validation_failed` |
+
+Un fallo que el propio procesador devuelve conserva su código. Un progreso fuera de
+vocabulario o un resultado no válido cierran con `report_validation_failed`.
+
+Si la publicación del informe falla, el trabajo se cierra en el acto con `persistence_failed`
+y no se repite el análisis: lo pide la persona. Si la publicación sí se confirmó y solo se
+perdió la respuesta, el cierre no tiene efecto y el informe se conserva.
+
+Si el worker muere o pierde la base de datos no puede escribir el cierre: actúa la
+recuperación de leases y, agotados los 3 intentos, el trabajo termina en `lease_expired`.
+
 ## Activación
 
 | Variable | Valor por defecto | Efecto |

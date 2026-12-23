@@ -35,7 +35,9 @@ export function parsePublicAuditV2JobSnapshot(input: unknown, hostname: string, 
   const terminal = state === "complete" || state === "incomplete" || state === "failed";
   if ((state === "complete" || state === "incomplete") !== (reportId !== null)) fail();
   if ((state === "failed") !== (errorCode !== null)) fail();
-  if ((state === "running") !== (progress !== null)) fail();
+  // A running job must say where it is; a failed one keeps its last phase when there is one.
+  if (state === "running" && progress === null) fail();
+  if (state !== "running" && state !== "failed" && progress !== null) fail();
   if (terminal !== (finishedAt !== null)) fail();
   if (state === "running" && startedAt === null) fail();
   const queued = Date.parse(queuedAt);

@@ -20,8 +20,18 @@ describe("parsePublicAuditV2JobSnapshot", () => {
       .toBe("capture_failed");
   });
 
+  it("keeps the last phase of a failed job, or none", () => {
+    const failed = { state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "consent_incomplete" };
+    expect(parse({ ...failed, progress: { stage: "consent", code: "started" } }).progress)
+      .toEqual({ stage: "consent", code: "started" });
+    expect(parse(failed).progress).toBeNull();
+  });
+
   it.each([
     ["unknown state", { state: "paused" }],
+    ["failed with unknown stage", { state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "capture_failed", progress: { stage: "x", code: "started" } }],
+    ["complete with progress", { state: "complete", finishedAt: "2026-12-15T10:01:00.000Z", reportId: REPORT, progress: { stage: "assembly", code: "completed" } }],
+    ["incomplete with progress", { state: "incomplete", finishedAt: "2026-12-15T10:01:00.000Z", reportId: REPORT, progress: { stage: "assembly", code: "partial" } }],
     ["extra field", { cookie: "x" }],
     ["other hostname", { hostname: "other.org" }],
     ["other job", { jobId: REPORT }],

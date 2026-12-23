@@ -56,11 +56,21 @@ describe("loadJob", () => {
     expect((await apiWith(json(failed)).api.loadJob("example.org", JOB)).errorCode).toBe("capture_failed");
   });
 
+  it("accepts a failed job with its last phase, or without one from an older API", async () => {
+    const failed = { state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "consent_incomplete" };
+    const withProgress = await apiWith(json(job({ ...failed, progress: { stage: "consent", code: "started" } }))).api.loadJob("example.org", JOB);
+    expect(withProgress.progress).toEqual({ stage: "consent", code: "started" });
+    expect((await apiWith(json(job(failed))).api.loadJob("example.org", JOB)).progress).toBeNull();
+  });
+
   it.each([
     ["extra field", job({ cookie: "x" })], ["other host", job({ hostname: "other.org" })], ["other job", job({ jobId: REPORT })],
     ["unknown state", job({ state: "paused" })], ["running w/o progress", job({ state: "running" })],
     ["complete w/o report", job({ state: "complete", finishedAt: "2026-12-15T10:01:00.000Z" })],
     ["failed w/ unlisted code", job({ state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "stack" })],
+    ["queued with progress", job({ progress: { stage: "capture", code: "started" } })],
+    ["complete with progress", job({ state: "complete", finishedAt: "2026-12-15T10:01:00.000Z", reportId: REPORT, progress: { stage: "assembly", code: "completed" } })],
+    ["failed with unknown stage", job({ state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "capture_failed", progress: { stage: "other", code: "started" } })],
     ["bad timestamp", job({ queuedAt: "yesterday" })],
   ])("rejects %s", async (_n, body) => {
     expect(await code(apiWith(json(body)).api.loadJob("example.org", JOB))).toBe("invalid_response");

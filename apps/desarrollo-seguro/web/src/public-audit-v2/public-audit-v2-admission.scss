@@ -1,4 +1,5 @@
 @use "styles/report-tokens" as tk;
+@use "styles/report-buttons" as btn;
 
 
 .ds-audit-v2-admission {
@@ -27,16 +28,8 @@
     }
 
     button {
+      @include btn.primary-button;
       justify-self: start;
-      min-height: tk.$control-height;
-      padding: tk.$space-xs tk.$space-s;
-      border: 2px solid var(--ds-accent);
-      border-radius: tk.$radius-control;
-      color: var(--ds-btn-text);
-      background: var(--ds-brand);
-      font: inherit;
-      font-weight: 700;
-      cursor: pointer;
     }
 
     button:disabled {
