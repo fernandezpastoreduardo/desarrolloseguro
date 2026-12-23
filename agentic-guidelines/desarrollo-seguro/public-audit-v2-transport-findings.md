@@ -57,24 +57,54 @@ Dos hallazgos técnicos acreditados del informe V2 que nacen de la medición de 
 - Worker: el adaptador transmite los campos; el agregado publica el hallazgo solo si hay versión obsoleta aceptada; el perfil `transport-v1` pide la sonda y `domain-v1…v5` no cambian.
 - Recorrido integrado: un servidor que acepta TLS 1.0 produce el hallazgo; uno que solo acepta 1.2/1.3 no lo produce.
 
-## B. Sin redirección a HTTPS o final en HTTP
+## B. HTTP sin cifrar (corte: variante A y HSTS)
 
-### Medición
+Decisiones del desarrollador (modales, 2026-12-23) y dictamen n.º 22 (aprobado). Este corte cubre solo la variante A y HSTS. Las variantes B (navegación final en HTTP) y C (HTTPS redirige a HTTP) quedan en `wanna-bes.md` hasta autorizar medir la cadena. No se añade ninguna petición nueva.
 
-- La petición de `DS-HTTP-01` ya existente (`GET http://<host>:80/`) es la fuente. No se añade ninguna petición.
-- Evidencia `http` de la portada: `finalScheme` `http` con `statusCode` y `redirect` (cuando lo hay).
+### Contrato y medición
 
-### Reglas
+- La fuente es la respuesta de `DS-HTTP-01` (`GET http://<host>:80/`) que ya existe.
+- La portada respondida por `http://` NO entra en el bundle de captura ni en la navegación: el contrato de `navigation-events` no se relaja. El hallazgo se publica desde una medición de transporte separada. Cómo representar esa medición en el contrato de la run (nueva evidencia de transporte, su parser, evidencia publicada y validación causal) requiere decisión previa del desarrollador, porque toca contratos de core.
+- Tampoco cambia `DS-HTTP-01` para la portada en `https`.
 
-1. Hallazgo si la respuesta de la portada se obtiene por `http://` y el estado es 2xx (sirve contenido sin HTTPS), o si es un 3xx cuya cadena termina en `http://`.
-2. Sin hallazgo si la respuesta final es `https`, si la respuesta es 4xx/5xx (eso lo cubre otra regla), o si la medición no está disponible.
-3. Certeza `confirmed`, gravedad `grave`, tope de nota 50 (`https_redirect_missing` en el catálogo de topes).
+### Regla (variante A)
 
-### Criterios de aceptación
+1. Hallazgo solo si la respuesta de la portada por `http://` es 2xx: el servidor sirvió contenido sin redirigir a HTTPS. Certeza `confirmed`, gravedad `grave`, `classification: "technical"`, sin preceptos ni fuentes.
+2. Sin hallazgo si la respuesta es 3xx (no se sigue el destino; corresponde a B/C), si HTTP solo devuelve error 4xx/5xx o un rechazo de conexión, si HTTP está deshabilitado y HTTPS funciona. Estos casos se muestran como «Evaluada — Sin hallazgo», sin bloque público. El código HTTP por sí solo no decide: importa el contenido servido.
+3. Timeout: «No concluyente». Error de herramienta: «No evaluada».
+4. Tope de nota 50 con el literal técnico del descargo D (ver «Cableado de topes de transporte»).
 
-- Core: evaluación, copy, regla causal, tope de nota y validación causal con válidos y manipulados.
-- Worker: el adaptador conserva `finalScheme: "http"` en lugar de devolver `http_metadata_unavailable`; el agregado publica el hallazgo; los casos con `https` no cambian el informe.
-- Recorrido integrado con evidencia real en la sonda de transporte.
+### Literales (aprobados, dictamen n.º 22)
+
+- Título: «El sitio sirve su contenido mediante HTTP sin cifrar».
+- Variante A: «Durante el análisis se comprobó que, al acceder a [dirección examinada] mediante HTTP, el servidor sirvió contenido sin redirigir la conexión a HTTPS.»
+- Nota de origen, visible junto al hallazgo (no solo en el detalle técnico): «Este resultado describe el comportamiento del servidor ante una solicitud directa de la herramienta de análisis. El comportamiento de un navegador que aplique una política HSTS puede ser diferente.»
+
+### HSTS (RFC 6797)
+
+Se registra por separado el comportamiento del servidor y el del navegador.
+
+- Activa: «Durante el análisis se identificó una política HSTS activa. Los navegadores compatibles que ya conocen esta política utilizarán HTTPS para las conexiones comprendidas en su ámbito de aplicación.» Solo con una cabecera válida recibida por HTTPS y `max-age > 0`. Nunca si la cabecera es inválida, llega por HTTP o tiene `max-age=0`.
+- No observada: «No se identificó una cabecera HSTS activa en las respuestas HTTPS examinadas.»
+- No evaluada: «No se ha podido determinar la existencia de una política HSTS activa.»
+- Decidido por el desarrollador (modales, 2026-12-23), a confirmar por el abogado: una cabecera inválida, recibida solo por HTTP o con `max-age=0` se publica con el literal «No se identificó una cabecera HSTS activa en las respuestas HTTPS examinadas.» (coherente con el dictamen 22 §1.3).
+- Lectura NUEVA solo para V2 (`max-age`, `includeSubDomains`, vía HTTPS o HTTP). El booleano `hsts` de `DS-HDR-01` y todo lo que use V1 o `/app/` no cambia.
+
+### Criterios de aceptación (cuando se implemente)
+
+- Core: evidencia y regla de la variante A con válidos y no válidos; literales; nota de origen; validación causal con manipulados.
+- Worker: la medición separada produce el hallazgo solo con 2xx por HTTP; HTTP con solo error queda «Evaluada — Sin hallazgo»; timeout y error de herramienta no producen hallazgo.
+- Presentación: título, literal, nota de origen y tope visibles; HSTS con sus tres literales.
+- Los perfiles V1 (`/app/`) no cambian.
+
+## Cableado de topes de transporte
+
+- `SCORE_CAP_VALUES` declara `tls_certificate_expired` (50) y `https_redirect_missing` (50). El cálculo de topes debe activarlos desde los hallazgos publicados, no solo desde `tracker_storage_before_choice_v1`.
+- `capFindings` (worker, `public-audit-v2-score-v3-source.ts`) recibe el código de cada hallazgo. Activa:
+  - `tls_certificate_failure_v1` con código `tls_certificate_expired` y gravedad grave o crítica, con motivo `tls_certificate_expired`;
+  - `https_redirect_missing_v1` con gravedad grave o crítica, con motivo `https_redirect_missing`.
+  - Los otros códigos de certificado (autofirmado, nombre, no verificable) no tienen tope.
+- Criterios: prueba de nota con cada tope; regresión: un informe sin esos hallazgos produce la misma nota y las mismas filas (golden sin cambios).
 
 ## Verificación
 
