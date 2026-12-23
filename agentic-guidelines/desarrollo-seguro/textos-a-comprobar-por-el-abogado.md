@@ -32,12 +32,12 @@ Presentación en el informe de la línea de método y el descargo del reconocimi
 
 ## Transporte V2: protocolos TLS obsoletos (corte 3b-3, hallazgo A)
 
-Textos del hallazgo `tls_obsolete_protocols_accepted` en `core/src/public-audit-published-copy-v1.ts` (`FINDING_COPY`). Son provisionales y no bloquean la tarea; el lenguaje es llano y sin preceptos legales ni sanciones.
+Textos del hallazgo `tls_obsolete_protocols_accepted` en `core/src/public-audit-published-copy-v1.ts` (`FINDING_COPY`). Son los literales aprobados en el dictamen n.º 21 (2026-12-23); el marcador «[versiones detectadas]» se rellena con las versiones acreditadas (`acceptedVersions`).
 
 | Id | Ubicación (archivo y constante, y dónde se ve) | Texto provisional | Motivo |
 |---|---|---|---|
-| TR-A1 | `core/src/public-audit-published-copy-v1.ts`, `FINDING_COPY.tls_obsolete_protocols_accepted.title`; título del hallazgo en el informe | El sitio acepta protocolos TLS obsoletos | Título redactado en llano; el dictamen no fija el texto de este hallazgo técnico. |
-| TR-A2 | `core/src/public-audit-published-copy-v1.ts`, `FINDING_COPY.tls_obsolete_protocols_accepted.description`; descripción del hallazgo | El servidor acepta conexiones HTTPS con TLS 1.0 o TLS 1.1, versiones retiradas que tienen debilidades conocidas y ya no deberían usarse. | Explica el riesgo sin atribuir infracción; pendiente de revisión jurídica. |
+| TR-A1 | `core/src/public-audit-published-copy-v1.ts`, `FINDING_COPY.tls_obsolete_protocols_accepted.title`; título del hallazgo en el informe | El servidor acepta versiones obsoletas de TLS | Literal del dictamen n.º 21 (A.1). |
+| TR-A2 | `core/src/public-audit-published-copy-v1.ts`, `FINDING_COPY.tls_obsolete_protocols_accepted.description`; descripción del hallazgo | Durante el análisis se comprobó que el servidor acepta conexiones mediante versiones obsoletas de TLS ([versiones detectadas]), que no se recomiendan para proteger las comunicaciones actuales. | Literal del dictamen n.º 21 (A.1). El marcador se sustituye por «TLS 1.0», «TLS 1.1» o «TLS 1.0 y TLS 1.1» según la evidencia acreditada. |
 
 ## Transporte V2: redirección a HTTPS ausente (corte 3b-3, hallazgo B)
 

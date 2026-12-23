@@ -22,7 +22,7 @@ export function selectTechnicalFindings(report: PublicAuditReport): TechnicalFin
     .map((finding): TechnicalFindingModel => ({
       findingId: finding.findingId,
       title: getFindingTitle(finding),
-      description: removePublicAuditLegalConsequenceBlockV1(resolvePublicAuditFindingCopyV1(finding.findingCode).description),
+      description: removePublicAuditLegalConsequenceBlockV1(resolvePublicAuditFindingCopyV1(finding.findingCode, finding.acceptedVersions).description),
       severityLabel: getFindingSeverityLabel(finding.severity),
       certaintyLabel: getCertaintyLabel(finding.certainty),
       phaseLabel: getPhaseLabel(finding.phase),

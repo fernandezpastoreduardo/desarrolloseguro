@@ -44,9 +44,16 @@ Dos hallazgos técnicos acreditados del informe V2 que nacen de la medición de 
 - Se proyecta desde la evidencia acreditada: `"TLS 1.0"` si `tls10Accepted === true`, `"TLS 1.1"` si `tls11Accepted === true`, sobre las mismas filas que el hallazgo.
 - La validación causal compara la lista con la que sale de las mediciones; una lista distinta o ausente invalida el grupo. El contrato V1 (`public-audit-findings-v1`) no cambia para los demás códigos.
 
+### Textos publicados (dictamen 21, A.1)
+
+- Título: «El servidor acepta versiones obsoletas de TLS».
+- Descripción: «Durante el análisis se comprobó que el servidor acepta conexiones mediante versiones obsoletas de TLS ([versiones detectadas]), que no se recomiendan para proteger las comunicaciones actuales.». El marcador se rellena con `acceptedVersions` unidas por « y » (`TLS 1.0 y TLS 1.1`).
+- La resolución de copia exige una lista cerrada no vacía; sin ella lanza `public_audit_tls_versions_missing` y no publica una descripción por defecto. Los presentadores pasan `acceptedVersions` del hallazgo.
+
 ### Criterios de aceptación
 
-- Core: campos nuevos en la evidencia `tls` (medición, captura y publicación), evaluación `tls_obsolete_protocols_accepted` con `acceptedVersions`, copy, regla causal y validación causal con válidos y manipulados (lista distinta, ausente).
+- Core: campos nuevos en la evidencia `tls` (medición, captura y publicación), evaluación `tls_obsolete_protocols_accepted` con `acceptedVersions`, copy con literales del dictamen y marcador, regla causal y validación causal con válidos y manipulados (lista distinta, ausente).
+- Web: el informe muestra título y descripción del dictamen con las versiones acreditadas (`technical-findings-presenter.spec.ts`).
 - Worker: el adaptador transmite los campos; el agregado publica el hallazgo solo si hay versión obsoleta aceptada; el perfil `transport-v1` pide la sonda y `domain-v1…v5` no cambian.
 - Recorrido integrado: un servidor que acepta TLS 1.0 produce el hallazgo; uno que solo acepta 1.2/1.3 no lo produce.
 

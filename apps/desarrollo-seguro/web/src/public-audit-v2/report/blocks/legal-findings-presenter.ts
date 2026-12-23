@@ -81,7 +81,7 @@ function lawTitle(report: PublicAuditReport, lawCode: string): string {
 }
 
 function toCard(report: PublicAuditReport, finding: ReportFinding): LegalFindingCardModel {
-  const copy = resolvePublicAuditFindingCopyV1(finding.findingCode);
+  const copy = resolvePublicAuditFindingCopyV1(finding.findingCode, finding.acceptedVersions);
   const consequence = report.legalConsequences.find(({ findingId }) => findingId === finding.findingId);
   return {
     findingId: finding.findingId,

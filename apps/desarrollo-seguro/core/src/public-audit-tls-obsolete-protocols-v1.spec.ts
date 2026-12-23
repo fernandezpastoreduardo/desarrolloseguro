@@ -57,8 +57,25 @@ describe("TLS obsolete protocol finding", () => {
 
   it("registers the rule, the rule catalog and a reviewed copy", () => {
     expect(PUBLIC_AUDIT_CAUSAL_RULE_REFS_V1).toContain(PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOLS_RULE_V1);
-    expect(resolvePublicAuditFindingCopyV1(PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOLS_FINDING_CODE_V1).title)
+    expect(resolvePublicAuditFindingCopyV1(PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOLS_FINDING_CODE_V1, ["TLS 1.0"]).title)
       .not.toBe("Hallazgo sin descripción disponible");
+  });
+
+  it("publishes the lawyer-approved literals, filling the detected versions", () => {
+    const code = PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOLS_FINDING_CODE_V1;
+    expect(resolvePublicAuditFindingCopyV1(code, ["TLS 1.0", "TLS 1.1"])).toEqual({
+      policyVersion: expect.any(String),
+      title: "El servidor acepta versiones obsoletas de TLS",
+      description: "Durante el análisis se comprobó que el servidor acepta conexiones mediante versiones obsoletas de TLS (TLS 1.0 y TLS 1.1), que no se recomiendan para proteger las comunicaciones actuales.",
+    });
+    expect(resolvePublicAuditFindingCopyV1(code, ["TLS 1.1"]).description).toContain("de TLS (TLS 1.1), que no");
+  });
+
+  it("refuses to publish the description without a closed list of accepted versions", () => {
+    const code = PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOLS_FINDING_CODE_V1;
+    expect(() => resolvePublicAuditFindingCopyV1(code)).toThrow("public_audit_tls_versions_missing");
+    expect(() => resolvePublicAuditFindingCopyV1(code, [])).toThrow("public_audit_tls_versions_missing");
+    expect(() => resolvePublicAuditFindingCopyV1(code, ["TLSv1"])).toThrow("public_audit_tls_versions_missing");
   });
 });
 

@@ -13,7 +13,7 @@ export function getFindingHeading(classification: string, title: string): string
 }
 
 export function getFindingTitle(finding: ReportFinding): string {
-  return resolvePublicAuditFindingCopyV1(finding.findingCode).title;
+  return resolvePublicAuditFindingCopyV1(finding.findingCode, finding.acceptedVersions).title;
 }
 
 /** Títulos de las fuentes citadas. Se muestran como texto: el informe no tiene anclas internas (D-UI-4). */

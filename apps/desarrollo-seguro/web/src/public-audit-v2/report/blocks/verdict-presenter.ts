@@ -122,7 +122,7 @@ function selectCaps(report: PublicAuditReport): readonly VerdictCap[] {
     return {
       key: cap.factGroupRef,
       label: `${FINDING_SEVERITY_LABEL} ${cap.severity === "critical" ? "crítica" : "grave"}: máximo ${cap.maximum}/100.`,
-      groupTitles: findings.map(({ findingCode }) => resolvePublicAuditFindingCopyV1(findingCode).title),
+      groupTitles: findings.map((finding) => resolvePublicAuditFindingCopyV1(finding.findingCode, finding.acceptedVersions).title),
     };
   });
 }

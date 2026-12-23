@@ -36,7 +36,7 @@ export function selectPendingFindings(report: PublicAuditReport): PendingFinding
   const candidates = report.findings
     .filter(({ status }) => status === "candidate")
     .map((finding): PendingCandidateModel => {
-      const copy = resolvePublicAuditFindingCopyV1(finding.findingCode);
+      const copy = resolvePublicAuditFindingCopyV1(finding.findingCode, finding.acceptedVersions);
       return {
         findingId: finding.findingId,
         title: copy.title,
