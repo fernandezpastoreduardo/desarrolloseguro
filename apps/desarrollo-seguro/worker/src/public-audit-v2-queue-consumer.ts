@@ -7,7 +7,7 @@ import { resolvePublicAuditV2WorkerEnabled } from "./public-audit-v2-worker-conf
 type ProcessorFactory = NonNullable<PublicAuditWorkerCompositionDependenciesV2["createProcessor"]>;
 
 export type PublicAuditV2QueueConsumerDependencies = {
-  pool: Pick<Pool, "query">;
+  pool: Pick<Pool, "query" | "connect">;
   /** Production registers a real processor in V2-3+; until then it is absent and enabling aborts. */
   createProcessor?: ProcessorFactory;
   loopOptions?: PublicAuditWorkerCompositionDependenciesV2["loopOptions"];

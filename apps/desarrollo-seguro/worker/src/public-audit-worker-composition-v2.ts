@@ -6,7 +6,7 @@ import {
   type PublicAuditWorkerLoopDependenciesV2,
 } from "./public-audit-worker-loop-v2.js";
 
-type PublicAuditStorePoolV2 = Pick<Pool, "query">;
+type PublicAuditStorePoolV2 = Pick<Pool, "query" | "connect">;
 type LoopOptionsV2 = Pick<PublicAuditWorkerLoopDependenciesV2,
   "leaseDurationMs" | "heartbeatIntervalMs" | "processorTimeoutMs" | "cleanupGraceMs" |
   "idleDelayMs" | "errorDelayMs" | "sleep" | "onDiagnostic">;

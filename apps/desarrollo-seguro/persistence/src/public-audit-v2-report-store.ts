@@ -15,17 +15,24 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 type RequestedUrl404Context = NonNullable<PublicAuditCausalGroupValidationContextV2["requestedUrl404Context"]>;
 const CAUSAL_VALIDATION = createPublicAuditCausalValidationV1();
 
-/** Publishes a fully validated ReportV2 using the database's atomic, lease-fenced C4 operation. */
+/**
+ * Publishes a fully validated ReportV2 using the database's atomic, lease-fenced C4 operation.
+ * The report and its evidence retention records (migration 095) commit in one transaction.
+ */
 export class PostgresPublicAuditV2ReportStore {
-  constructor(private readonly pool: Pick<Pool, "query">) {}
+  constructor(private readonly pool: Pick<Pool, "connect">) {}
 
   async publishV2UnderLease(
     jobId: string,
     leaseToken: string,
     input: unknown,
     requestedUrl404Context: RequestedUrl404Context,
+    evidenceRefs: readonly string[],
   ): Promise<string> {
     if (!isUuid(jobId) || !isUuid(leaseToken)) throw new Error("invalid_public_audit_lease_identity");
+    if (!Array.isArray(evidenceRefs) || !evidenceRefs.every(isUuid) || new Set(evidenceRefs).size !== evidenceRefs.length) {
+      throw new Error("public_audit_evidence_publication_invalid");
+    }
     const serialized = serializeBoundedAggregate(input);
     const aggregateInput = JSON.parse(serialized) as { run: unknown; captureFacts: unknown; report: unknown };
     const captureFacts = parsePublicAuditCaptureDeterministicFactsV2(aggregateInput.captureFacts);
@@ -41,11 +48,25 @@ export class PostgresPublicAuditV2ReportStore {
     }
     const storedAggregate = serializeBoundedAggregate({ run, captureFacts, report });
 
-    const result = await this.pool.query<{ report_id: unknown }>(
-      "SELECT public.ds_publish_public_audit_report_v2_under_lease($1, $2, $3::jsonb) AS report_id",
-      [jobId, leaseToken, storedAggregate],
-    );
-    if (result.rows[0]?.report_id !== report.reportId) throw new Error("public_audit_report_write_failed");
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      const result = await client.query<{ report_id: unknown }>(
+        "SELECT public.ds_publish_public_audit_report_v2_under_lease($1, $2, $3::jsonb) AS report_id",
+        [jobId, leaseToken, storedAggregate],
+      );
+      if (result.rows[0]?.report_id !== report.reportId) throw new Error("public_audit_report_write_failed");
+      await client.query("SELECT public.ds_record_public_audit_evidence_publication_v1($1, $2::uuid[])", [
+        report.reportId,
+        [...evidenceRefs],
+      ]);
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
     return report.reportId;
   }
 }

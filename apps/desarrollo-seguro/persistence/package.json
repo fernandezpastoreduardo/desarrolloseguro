@@ -24,6 +24,10 @@
       "types": "./dist/public-audit-v2-report-store.d.ts",
       "import": "./dist/public-audit-v2-report-store.js"
     },
+    "./public-audit-evidence-retention-store": {
+      "types": "./dist/public-audit-evidence-retention-store.d.ts",
+      "import": "./dist/public-audit-evidence-retention-store.js"
+    },
     "./public-audit-v1-fixture": {
       "types": "./dist/public-audit-v1-fixture.d.ts",
       "import": "./dist/public-audit-v1-fixture.js"

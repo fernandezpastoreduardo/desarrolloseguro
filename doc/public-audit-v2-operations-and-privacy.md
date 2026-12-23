@@ -127,13 +127,15 @@ Notas:
 - Existe un almacén de evidencias de la V1 con una función de purga
   (`purgeExpired`), pero ningún flujo de producción lo llama. No es un proceso de
   purga conectado para V2.
-- El purgado del almacén respeta el régimen de retención por evidencia
-  (`retention.json`, spec `public-audit-evidence-retention-v1.md`, sección
-  «Registro de retención por evidencia»). Una evidencia publicada sin retirar, o
-  con conservación excepcional activa, no se borra. Sin registro, el purgado usa
-  el plazo de 30 días de la captura (decisión del desarrollador, 2026-12-22). Las
-  operaciones que publican, retiran o colocan y levantan conservaciones escriben
-  ese registro, pero ningún flujo de producción las llama todavía.
+- El purgado del almacén respeta el régimen de retención por evidencia, guardado en la
+  tabla `ds_public_audit_evidence_retention` (migración 095; spec
+  `public-audit-evidence-retention-v1.md`, sección «Registro de retención por evidencia»). Una
+  evidencia publicada sin retirar, o con conservación excepcional activa, no se borra. Sin fila, el
+  purgado usa el plazo de 30 días de la captura (decisión del desarrollador, 2026-12-22).
+- Publicar un informe registra en la misma transacción sus evidencias citadas. La clase
+  (candidato o acreditado) se deriva del informe. Hoy la lista de evidencias que se pasa es vacía
+  hasta que exista la escritura de evidencias en el flujo V2 (LV7). Retirar, retener y levantar
+  existen como funciones internas auditadas, sin ruta ni pantalla en producción.
 - Para V2 hay módulos puros de decisión (`public-audit-luna-evidence-retention-v1.ts`,
   `public-audit-luna-evidence-erasure-v1.ts`, `public-audit-luna-legal-hold-lift-v1.ts`
   y `public-audit-luna-legal-hold-review-v1.ts`). Sus pruebas los cubren, pero
@@ -148,7 +150,7 @@ Notas:
   abierta sobre el hallazgo. **Pendiente:** no hay procedimiento técnico para
   el borrado a solicitud.
 - **Enmascarado de datos personales.** Existe el módulo de enmascarado
-  (`public-audit-luna-evidence-masking-v1.ts`, versión `2.2.0`). Elimina el
+  (`public-audit-luna-evidence-masking-v1.ts`, versión `2.3.0`). Elimina el
   userinfo de las URL (`usuario:clave@`, correos en el userinfo) sin dejar
   etiqueta: `https://usuario:clave@example.com/politica` queda como
   `https://example.com/politica`. Sustituye los
@@ -157,7 +159,16 @@ Notas:
   `[DATO NUMÉRICO ENMASCARADO]`. Un número de nueve cifras solo se trata como
   teléfono si va precedido de «tel.», «teléfono», «móvil», «mobile», «llamar»,
   «phone», «telephone» o «WhatsApp» (o «fax») vinculado al número. Los números
-  técnicos que la evidencia necesita se declaran y no se sustituyen. Nombres,
+  técnicos que la evidencia necesita se declaran y no se sustituyen. Los DNI y
+  NIE solo se enmascaran si van precedidos de «DNI», «NIF», «NIE», «documento
+  nacional de identidad», «número de identidad de extranjero» o «documento»,
+  con el formato que corresponde (8 cifras o X/Y/Z más 7 cifras, más letra); el
+  DNI se sustituye por `[DNI ENMASCARADO]` y el NIE por `[NIE ENMASCARADO]`,
+  etiquetas fijadas por el dictamen jurídico n.º 15, que sustituyen a la etiqueta
+  de datos personales previa. Pueden llevar espacios, puntos o
+  guiones entre grupos de dígitos (un único tipo) y antes de la letra
+  (`DNI 12.345.678-Z`); el NIF de empresa no se enmascara. Un número sin ese
+  contexto no se enmascara como DNI. Nombres,
   direcciones y otros datos personales no se detectan en texto libre; el
   enmascarado reduce datos evidentes y no garantiza anonimización. **Pendiente:**
   el módulo todavía no está conectado al guardado de evidencias V2.
