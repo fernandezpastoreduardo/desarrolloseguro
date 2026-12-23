@@ -12,7 +12,28 @@ umask 077
 
 readonly IMAGE=desarrolloseguro-dev:local
 readonly SONAR_STATUS_URL=http://127.0.0.1:9000/api/system/status
-readonly SONAR_HOST_URL_IN_CONTAINER=http://host.docker.internal:9000
+
+# Según el SO del host, el contenedor alcanza SonarQube local de distinta forma.
+# En Linux (Docker Engine o WSL) compose publica Sonar solo en 127.0.0.1:9000, así
+# que el contenedor usa la red del host; en Docker Desktop (macOS) se usa
+# host.docker.internal. Ambas funciones son puras y se prueban sin Docker.
+sonar_host_url_for_os() {
+  case "$1" in
+    Linux) printf '%s\n' 'http://127.0.0.1:9000' ;;
+    *) printf '%s\n' 'http://host.docker.internal:9000' ;;
+  esac
+}
+
+docker_network_for_os() {
+  case "$1" in
+    Linux) printf '%s\n' 'host' ;;
+    *) printf '%s\n' 'bridge' ;;
+  esac
+}
+
+readonly HOST_OS=$(uname -s)
+readonly SONAR_HOST_URL_IN_CONTAINER=$(sonar_host_url_for_os "$HOST_OS")
+readonly DOCKER_NETWORK=$(docker_network_for_os "$HOST_OS")
 readonly ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 readonly RUN_ID="sonar-scan-$(date +%s)-$$"
 readonly CONTAINER_SCRIPT=$(cat <<'EOF'
@@ -101,6 +122,7 @@ create_snapshot() {
 
 run_scan() {
   docker run --rm \
+    --network "$DOCKER_NETWORK" \
     --label "com.desarrolloseguro.ephemeral=$RUN_ID" \
     --workdir /tmp \
     --mount "type=bind,source=$SNAPSHOT,target=/snapshot,readonly" \
@@ -109,10 +131,17 @@ run_scan() {
     "$IMAGE" bash -c "$CONTAINER_SCRIPT"
 }
 
-read_sonar_token
-check_docker_and_image
-check_sonar_server
-check_coverage_reports
-create_snapshot
-printf 'run-sonarqube-scan: snapshot de solo lectura preparado; análisis %s\n' "$RUN_ID" >&2
-run_scan
+main() {
+  read_sonar_token
+  check_docker_and_image
+  check_sonar_server
+  check_coverage_reports
+  create_snapshot
+  printf 'run-sonarqube-scan: snapshot de solo lectura preparado; análisis %s\n' "$RUN_ID" >&2
+  run_scan
+}
+
+# Solo se ejecuta el escaneo al invocar el script; los tests lo cargan sin efectos.
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+  main
+fi

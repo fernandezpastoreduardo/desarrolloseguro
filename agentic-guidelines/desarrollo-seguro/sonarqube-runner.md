@@ -41,6 +41,10 @@ están co-localizados con el código.
   contenedor efímero etiquetado `com.desarrolloseguro.ephemeral` con el snapshot en
   solo lectura, extrae solo `SONAR_TOKEN` y borra el snapshot en `EXIT`. Debe fallar
   con mensaje si faltan el token, la imagen, el servidor `UP` o los LCOV.
+  En Linux/WSL el contenedor usa `--network host` y alcanza Sonar en
+  `127.0.0.1:9000`; en macOS (Docker Desktop) usa `host.docker.internal:9000`.
+  La elección la hacen `sonar_host_url_for_os` y `docker_network_for_os`, probadas
+  en `scripts/run-sonarqube-scan.spec.mjs`.
 - El stack de SonarQube local tiene un único nombre de proyecto Compose
   (`desarrolloseguro-sonar`, fijado en `compose.sonarqube.local.yaml`) y es compartido
   por todos los worktrees; no se crean stacks ni volúmenes por directorio.
