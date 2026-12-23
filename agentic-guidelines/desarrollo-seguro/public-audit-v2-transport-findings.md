@@ -71,6 +71,9 @@ Decisiones del desarrollador (modales, 2026-12-23) y dictamen n.º 22 (aprobado)
 3. Timeout: «No concluyente». Error de herramienta: «No evaluada».
 4. Tope de nota 50 con el literal técnico del descargo D (ver «Cableado de topes de transporte»).
 
+Implementado (tarea 3b, tras la bandera apagada): regla `https_redirect_missing_v1` en el catálogo y en la tabla de dimensiones (`outside_initial`); validación causal (`validateHttpsRedirectMissingGroup`) que recalcula el hallazgo desde las filas `transport_http_homepage` de la run y exige la fila publicada con el mismo host y código; copy `https_redirect_missing` con título y variante A literales y la nota de origen en la descripción; la dirección se sustituye en presentación por `http://<host>/`. El agregado añade el hallazgo solo con filas transport presentes. El tope de 50 llega en la tarea c, no aquí.
+Pruebas: validación causal (6 casos), copy (3), agregado (200 produce el hallazgo, 404 no, sin entrada no cambia), presentación web (dirección sustituida, nota visible) y golden sin cambios.
+
 ### Literales (aprobados, dictamen n.º 22)
 
 - Título: «El sitio sirve su contenido mediante HTTP sin cifrar».
