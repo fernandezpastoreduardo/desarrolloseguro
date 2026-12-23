@@ -102,8 +102,9 @@ test("el sello solo se escribe con alcance full, índice estable, árbol limpio 
     commonDirectory: "/repo/.git",
   };
   assert.equal(stampRefusalReason(good), null);
-  assert.match(stampRefusalReason({ ...good, scopeKind: "packages" }), /no se escribe sello/u);
+  assert.equal(stampRefusalReason({ ...good, scopeKind: "packages" }), null);
   assert.match(stampRefusalReason({ ...good, scopeKind: "none" }), /no se escribe sello/u);
+  assert.match(stampRefusalReason({ ...good, scopeKind: "otro" }), /no se escribe sello/u);
   assert.match(stampRefusalReason({ ...good, treeAfter: OTHER_TREE }), /índice cambió/u);
   assert.match(stampRefusalReason({ ...good, workingTreeClean: false }), /cambios sin preparar/u);
   assert.match(stampRefusalReason({ ...good, commonDirectory: null }), /sin git-common-dir/u);
@@ -117,10 +118,10 @@ test("el almacén escribe atómicamente y el pre-push lee el sello del árbol y 
     const path = writeStamp(directory, validStamp(), FINGERPRINT);
     assert.equal(path, join(directory, stampFileName({ tree: TREE, fingerprint: FINGERPRINT })));
     assert.deepEqual(readdirSync(directory), [stampFileName({ tree: TREE, fingerprint: FINGERPRINT })]);
-    assert.deepEqual(inspectStamp(directory, { tree: TREE, fingerprint: FINGERPRINT, now: NOW }), {
-      valid: true,
-      tree: TREE,
-    });
+    const stored = inspectStamp(directory, { tree: TREE, fingerprint: FINGERPRINT, now: NOW });
+    assert.equal(stored.valid, true);
+    assert.equal(stored.tree, TREE);
+    assert.equal(stored.stamp.scope, "full");
     const missing = inspectStamp(directory, { tree: OTHER_TREE, fingerprint: FINGERPRINT, now: NOW });
     assert.equal(missing.valid, false);
     assert.match(missing.reason, /sin sello/u);

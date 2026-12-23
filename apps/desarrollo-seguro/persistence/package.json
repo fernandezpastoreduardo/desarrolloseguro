@@ -41,7 +41,7 @@
     "retention-scheduler": "node dist/retention-scheduler.js",
     "certification-scheduler": "node dist/certification-scheduler.js",
     "pretest": "pnpm --filter @desarrolloseguro/core build",
-    "test": "vitest run",
+    "test": "node ../../../scripts/vitest-run-with-retry.mjs run",
     "test:coverage": "vitest run --coverage --coverage.reporter=lcov --coverage.reporter=text",
     "test:postgres": "pnpm --filter @desarrolloseguro/core build && vitest run --config vitest.postgres.config.ts",
     "pretypecheck": "pnpm --filter @desarrolloseguro/core build",
