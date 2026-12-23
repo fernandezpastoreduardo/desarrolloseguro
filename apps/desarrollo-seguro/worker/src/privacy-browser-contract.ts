@@ -86,7 +86,8 @@ function isFlow(value: unknown): boolean {
       !Array.isArray(value.signalHostsAfterChoice) || !Array.isArray(value.completedHostsAfterChoice) ||
       !isCount(value.rejectCandidatesEvaluated) ||
       !value.phaseEvidence.networkRequests.every(isNetworkRequestMetadata) ||
-      value.withdrawal !== undefined && !isWithdrawal(value.withdrawal)) return false;
+      value.withdrawal !== undefined && !isWithdrawal(value.withdrawal) ||
+      value.didomi !== undefined && !isRecord(value.didomi)) return false;
   const { beforeChoice, afterChoice, afterReload } = value.phaseEvidence;
   return [beforeChoice, afterChoice, afterReload].every((snapshot) => snapshot === null ||
     isRecord(snapshot) && Array.isArray(snapshot.cookies) && Array.isArray(snapshot.storageKeys));
