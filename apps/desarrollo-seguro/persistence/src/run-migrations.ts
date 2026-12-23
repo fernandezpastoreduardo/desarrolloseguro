@@ -201,6 +201,7 @@ const MIGRATIONS = [
   { version: "093_probe_error_failure_details", file: "093_probe_error_failure_details.sql" },
   { version: "094_public_audit_admission_legacy_domain_profile", file: "094_public_audit_admission_legacy_domain_profile.sql" },
   { version: "095_public_audit_evidence_retention", file: "095_public_audit_evidence_retention.sql" },
+  { version: "097_public_audit_failed_job_progress", file: "097_public_audit_failed_job_progress.sql" },
 ] as const;
 
 export const DEVELOPMENT_SECURITY_MIGRATION_COUNT = MIGRATIONS.length;

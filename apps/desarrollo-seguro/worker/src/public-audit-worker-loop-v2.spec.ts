@@ -346,22 +346,146 @@ describe("public audit worker loop V2", () => {
     expect(ports.publish).not.toHaveBeenCalled();
   });
 
-  it("does not call V1 publication or finish separately if C4 publication fails", async () => {
+  it("closes the job with persistence_failed under the same lease if C4 publication fails", async () => {
+    const controller = new AbortController();
+    const order: string[] = [];
+    const diagnostics: PublicAuditWorkerLoopDiagnosticV2[] = [];
+    const ports = dependencies(controller, {
+      claimNext: vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
+        controller.abort();
+        return null;
+      }),
+      publish: vi.fn(async () => { order.push("publish"); throw new Error("external database detail"); }),
+      renewLease: vi.fn(async () => { order.push("renew"); return true; }),
+      fail: vi.fn(async () => { order.push("fail"); return true; }),
+      onDiagnostic: (event: PublicAuditWorkerLoopDiagnosticV2) => diagnostics.push(event),
+    });
+
+    await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
+
+    expect(order).toEqual(["publish", "renew", "fail"]);
+    expect(ports.execute).toHaveBeenCalledOnce();
+    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "persistence_failed");
+    expect(diagnostics).toContainEqual({ jobId: claim.jobId, stage: "publish", code: "public_publish_failed" });
+    expect(JSON.stringify(diagnostics)).not.toContain("external database detail");
+  });
+
+  it("leaves a job whose publication was committed but whose answer was lost", async () => {
     const controller = new AbortController();
     const ports = dependencies(controller, {
       claimNext: vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
         controller.abort();
         return null;
       }),
-      execute: vi.fn(async () => successResult()),
-      publish: vi.fn(async () => { throw new Error("external database detail"); }),
-      fail: vi.fn(async () => true),
+      publish: vi.fn(async () => { throw new Error("connection reset"); }),
+      renewLease: vi.fn(async () => false), // the job is no longer running
     });
 
     await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
 
-    expect(ports.publish).toHaveBeenCalledOnce();
     expect(ports.fail).not.toHaveBeenCalled();
+  });
+
+  it("does not turn a confirmed publication with another report id into a failure", async () => {
+    const controller = new AbortController();
+    const ports = dependencies(controller, {
+      claimNext: vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
+        controller.abort();
+        return null;
+      }),
+      publish: vi.fn(async () => "123e4567-e89b-42d3-a456-426614174099"),
+    });
+
+    await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
+
+    expect(ports.fail).not.toHaveBeenCalled();
+  });
+
+  it("does not close a failed publication while shutting down", async () => {
+    const controller = new AbortController();
+    const ports = dependencies(controller, {
+      claimNext: vi.fn().mockResolvedValueOnce(claim),
+      publish: vi.fn(async () => { controller.abort(); throw new Error("interrupted"); }),
+    });
+
+    await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
+
+    expect(ports.fail).not.toHaveBeenCalled();
+  });
+});
+
+describe("public audit worker loop V2 failure code of a processor that stops", () => {
+  type Stop = "rejects" | "times out" | "does not confirm cleanup";
+
+  async function stopAfter(stop: Stop, stages: string[], accepted: (stage: string) => boolean = () => true) {
+    const controller = new AbortController();
+    const ports = dependencies(controller, {
+      processorTimeoutMs: stop === "rejects" ? 10_000 : 5,
+      cleanupGraceMs: 5,
+      claimNext: vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
+        controller.abort();
+        return null;
+      }),
+      updateProgress: vi.fn(async (_job, _token, progress: { stage: string }) => accepted(progress.stage)),
+    });
+    const loop = createPublicAuditWorkerLoopV2({
+      ...ports.dependencies,
+      createProcessor: (onProgress: (input: unknown) => void) => ({
+        execute: (_claim: unknown, signal: AbortSignal) => {
+          for (const stage of stages) onProgress({ stage, code: "started" });
+          if (stop === "rejects") return Promise.reject(new Error("private processor detail"));
+          return new Promise((resolve) => {
+            if (stop === "times out") signal.addEventListener("abort", () => resolve(successResult()), { once: true });
+          });
+        },
+      }),
+    });
+    const run = loop.run(controller.signal);
+    if (stop === "does not confirm cleanup") await expect(run).rejects.toThrow("public_audit_processor_cleanup_unconfirmed");
+    else await run;
+    return ports;
+  }
+
+  it.each(["rejects", "times out", "does not confirm cleanup"] as const)(
+    "uses the last accepted phase when the processor %s", async (stop) => {
+      const ports = await stopAfter(stop, ["navigation", "consent"]);
+      expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "consent_incomplete");
+      expect(ports.publish).not.toHaveBeenCalled();
+    });
+
+  it.each([
+    ["deterministic_checks", "deterministic_check_failed"],
+    ["luna_analysis", "luna_unavailable"],
+    ["assembly", "report_validation_failed"],
+  ])("closes a processor that rejects at %s with %s", async (stage, code) => {
+    const ports = await stopAfter("rejects", [stage]);
+    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, code);
+  });
+
+  it("does not use a phase the store did not accept", async () => {
+    const ports = await stopAfter("rejects", ["navigation", "consent"], (stage) => stage !== "consent");
+    expect(ports.fail).not.toHaveBeenCalled(); // the lease is gone: nothing may be closed
+  });
+
+  it("keeps the code of a failure the processor reports itself", async () => {
+    const controller = new AbortController();
+    const ports = dependencies(controller, {
+      claimNext: vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
+        controller.abort();
+        return null;
+      }),
+    });
+    await createPublicAuditWorkerLoopV2({
+      ...ports.dependencies,
+      createProcessor: (onProgress: (input: unknown) => void) => ({
+        execute: async () => {
+          onProgress({ stage: "luna_analysis", code: "failed" });
+          return { outcome: "failed", analysisId: claim.jobId, failureCode: "capture_failed", stage: "capture" };
+        },
+      }),
+    }).run(controller.signal);
+
+    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "capture_failed");
   });
 });
 
