@@ -13,6 +13,10 @@ export const RUNTIME_DIAGNOSTIC_CODES = SCAN_FAILURE_DIAGNOSTIC_CODES;
 export type RuntimeDiagnosticStage = (typeof RUNTIME_DIAGNOSTIC_STAGES)[number];
 export type RuntimeDiagnosticCode = (typeof RUNTIME_DIAGNOSTIC_CODES)[number];
 
+/** Operaciones Docker de limpieza con nombre cerrado; nunca el comando completo ni sus argumentos. */
+export const RUNTIME_CLEANUP_OPERATIONS = ["container_rm", "network_rm", "volume_rm", "docker_command"] as const;
+export type RuntimeCleanupOperation = (typeof RUNTIME_CLEANUP_OPERATIONS)[number];
+
 export type RuntimeDiagnosticEvent = {
   type: "runtime_diagnostic";
   stage: RuntimeDiagnosticStage;
@@ -20,6 +24,10 @@ export type RuntimeDiagnosticEvent = {
   attempt?: number;
   causeCode?: RuntimeDiagnosticCode;
   probeFailures?: NetworkProbeFailure[];
+  /** Solo en la limpieza: nombre cerrado de la operación Docker que falló. */
+  operation?: RuntimeCleanupOperation;
+  /** Solo en la limpieza: timeout configurado de esa operación, en milisegundos. */
+  timeoutMs?: number;
 };
 
 export type RuntimeDiagnosticWriter = (event: RuntimeDiagnosticEvent) => void;
@@ -102,6 +110,8 @@ export function createJsonLineRuntimeDiagnostic(
         ...(event.attempt === undefined ? {} : { attempt: event.attempt }),
         ...(event.causeCode === undefined ? {} : { causeCode: event.causeCode }),
         ...(event.probeFailures === undefined ? {} : { probeFailures: event.probeFailures }),
+        ...(event.operation === undefined ? {} : { operation: event.operation }),
+        ...(event.timeoutMs === undefined ? {} : { timeoutMs: event.timeoutMs }),
       };
       write(`${JSON.stringify(safeEvent)}\n`);
     } catch {
@@ -117,6 +127,8 @@ function isSafeRuntimeDiagnosticEvent(event: RuntimeDiagnosticEvent): boolean {
     RUNTIME_DIAGNOSTIC_CODES.includes(event.code) &&
     (event.causeCode === undefined || RUNTIME_DIAGNOSTIC_CODES.includes(event.causeCode)) &&
     (event.probeFailures === undefined || isNetworkProbeFailureList(event.probeFailures)) &&
+    (event.operation === undefined || RUNTIME_CLEANUP_OPERATIONS.includes(event.operation)) &&
+    (event.timeoutMs === undefined || (Number.isSafeInteger(event.timeoutMs) && event.timeoutMs >= 1 && event.timeoutMs <= 600_000)) &&
     (event.attempt === undefined || (
       Number.isSafeInteger(event.attempt) && event.attempt >= 1 && event.attempt <= 3
     ))

@@ -2,6 +2,7 @@ import {
   PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES,
   type PublicAuditV2BrowserDiagnosticCode,
 } from "./public-audit-v2-browser-diagnostic.js";
+import { isPublicAuditV2ResponseShape, type PublicAuditV2ResponseShape } from "./public-audit-v2-browser-response-shape.js";
 import {
   PUBLISHED_CONSENT_STAGE_MOTIVES_V2,
   PUBLISHED_CONSENT_STAGE_STATUSES_V2,
@@ -15,7 +16,7 @@ import {
 export type PublicAuditV2DiagnosticWriter = (line: string) => void;
 
 const ALLOWED_KEYS: ReadonlySet<string> = new Set([
-  "stage", "code", "jobId", "browserCodes", "consentStatus", "consentMotive", "consentDetail", "reportId",
+  "stage", "code", "jobId", "browserCodes", "responseShape", "consentStatus", "consentMotive", "consentDetail", "reportId",
 ]);
 const BROWSER_CODES: ReadonlySet<string> = new Set(PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES);
 const BROWSER_INCOMPLETE = "public_browser_observation_incomplete";
@@ -49,7 +50,7 @@ export function createJsonLinePublicAuditV2Diagnostic(
 
 function serializeSafeDiagnostic(event: unknown): string | null {
   if (!isPlainRecord(event) || Object.keys(event).some((key) => !ALLOWED_KEYS.has(key))) return null;
-  const { stage, code, jobId, browserCodes, consentStatus, consentMotive, consentDetail, reportId } = event;
+  const { stage, code, jobId, browserCodes, responseShape, consentStatus, consentMotive, consentDetail, reportId } = event;
   if (!isOneOf(PUBLIC_AUDIT_WORKER_LOOP_DIAGNOSTIC_STAGES_V2, stage) ||
       !isOneOf(PUBLIC_AUDIT_WORKER_LOOP_DIAGNOSTIC_CODES_V2, code)) return null;
   if (jobId !== undefined && (typeof jobId !== "string" || !UUID.test(jobId))) return null;
@@ -59,12 +60,15 @@ function serializeSafeDiagnostic(event: unknown): string | null {
   } else if (browserCodes !== undefined) {
     return null;
   }
+  // La forma solo viaja con la salida no JSON del coordinador; una forma mal formada se descarta, el evento no.
+  const safeShape = responseShape !== undefined && isOwnResponseShape(responseShape, browserCodes) ? responseShape : undefined;
   return `${JSON.stringify({
     type: "public_audit_v2_diagnostic",
     stage,
     code,
     ...(jobId === undefined ? {} : { jobId }),
     ...(browserCodes === undefined ? {} : { browserCodes }),
+    ...(safeShape === undefined ? {} : { responseShape: safeShape }),
     ...(reportId === undefined ? {} : { reportId }),
     ...(consentStatus === undefined ? {} : { consentStatus }),
     ...(consentMotive === undefined ? {} : { consentMotive }),
@@ -90,6 +94,10 @@ function hasValidConsentFields(event: Record<string, unknown>, code: string): bo
     return consentDetail === undefined || (typeof consentDetail === "string" && BROWSER_CODES.has(consentDetail));
   }
   return reportId === undefined && consentStatus === undefined && consentMotive === undefined && consentDetail === undefined;
+}
+
+function isOwnResponseShape(value: unknown, browserCodes: unknown): value is PublicAuditV2ResponseShape {
+  return Array.isArray(browserCodes) && browserCodes.includes("coordinator_response_invalid") && isPublicAuditV2ResponseShape(value);
 }
 
 function isBrowserCodeList(value: unknown): value is PublicAuditV2BrowserDiagnosticCode[] {

@@ -5,6 +5,7 @@ import {
   type PublicAuditPerformanceMeasurementV1,
 } from "@desarrolloseguro/core";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
+import { describeNonJsonResponse, type PublicAuditV2ResponseShape } from "./public-audit-v2-browser-response-shape.js";
 import { OBSERVATION_ISSUE_CODES, type ObservationIssueCode, observationIssues } from "./public-audit-v2-browser-observation-validator.js";
 
 /**
@@ -109,6 +110,8 @@ export class PublicAuditV2BrowserContractError extends Error {
   constructor(
     readonly direction: "input" | "output",
     readonly issues: readonly PublicAuditV2BrowserContractIssue[],
+    /** Solo en una salida no JSON: forma segura de la respuesta (sin contenido). */
+    readonly shape?: PublicAuditV2ResponseShape,
   ) {
     super(`public_audit_v2_browser_${direction}_invalid: ${issues.join(",")}`);
     this.name = "PublicAuditV2BrowserContractError";
@@ -333,12 +336,17 @@ function decodeJson(direction: "input" | "output", text: string): unknown {
   try {
     return JSON.parse(text) as unknown;
   } catch {
+    if (direction === "output") throw contractError(direction, ["json_invalid"], describeNonJsonResponse(text));
     throw contractError(direction, ["json_invalid"]);
   }
 }
 
-function contractError(direction: "input" | "output", issues: readonly PublicAuditV2BrowserContractIssue[]): PublicAuditV2BrowserContractError {
-  return new PublicAuditV2BrowserContractError(direction, issues);
+function contractError(
+  direction: "input" | "output",
+  issues: readonly PublicAuditV2BrowserContractIssue[],
+  shape?: PublicAuditV2ResponseShape,
+): PublicAuditV2BrowserContractError {
+  return new PublicAuditV2BrowserContractError(direction, issues, shape);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

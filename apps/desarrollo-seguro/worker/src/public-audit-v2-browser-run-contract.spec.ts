@@ -337,6 +337,24 @@ describe("public audit V2 browser run output contract", () => {
     expect(issuesOf(() => parsePublicAuditV2BrowserRunOutputText("[", EXPECTED))).toEqual(["json_invalid"]);
   });
 
+  it("attaches the safe response shape to a non-JSON output, and only to outputs", () => {
+    const shapeOf = (run: () => unknown) => {
+      try {
+        run();
+      } catch (error) {
+        return (error as { shape?: unknown }).shape;
+      }
+      return "no error";
+    };
+    expect(shapeOf(() => parsePublicAuditV2BrowserRunOutputText("[", EXPECTED))).toEqual({
+      bytes: 1, lines: 1, nonJsonLines: 1, firstInvalidPosition: null, firstInvalidCharCode: null, empty: false,
+    });
+    expect(shapeOf(() => parsePublicAuditV2BrowserRunOutputText("", EXPECTED))).toEqual({
+      bytes: 0, lines: 0, nonJsonLines: 0, firstInvalidPosition: null, firstInvalidCharCode: null, empty: true,
+    });
+    expect(shapeOf(() => parsePublicAuditV2BrowserRunInputText("{no json"))).toBeUndefined();
+  });
+
   it("round-trips a full observation through the serialized line", () => {
     const line = serializePublicAuditV2BrowserRunOutput(output(), EXPECTED);
     const parsed = parsePublicAuditV2BrowserRunOutputText(line, EXPECTED);

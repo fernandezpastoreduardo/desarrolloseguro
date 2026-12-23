@@ -21,6 +21,26 @@ describe("createJsonLineRuntimeDiagnostic", () => {
     );
   });
 
+  it("writes the closed operation and a bounded timeout, and drops events with malformed values", () => {
+    const write = vi.fn();
+    const diagnostic = createJsonLineRuntimeDiagnostic(write);
+
+    diagnostic({
+      type: "runtime_diagnostic", stage: "executor_container_cleanup", code: "runtime_cleanup_failed",
+      attempt: 3, causeCode: "docker_command_timeout", operation: "volume_rm", timeoutMs: 3000,
+    });
+    diagnostic({
+      type: "runtime_diagnostic", stage: "executor_container_cleanup", code: "runtime_cleanup_failed",
+      operation: "rm -f secret-container", timeoutMs: -1,
+    } as never);
+
+    expect(write.mock.calls[0]![0]).toBe(
+      '{"type":"runtime_diagnostic","stage":"executor_container_cleanup","code":"runtime_cleanup_failed","attempt":3,"causeCode":"docker_command_timeout","operation":"volume_rm","timeoutMs":3000}\n',
+    );
+    // Un valor fuera del vocabulario descarta el evento completo, como el resto de campos del módulo.
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
   it("writes only allowlisted per-probe failure categories", () => {
     const write = vi.fn();
     const diagnostic = createJsonLineRuntimeDiagnostic(write);

@@ -49,6 +49,17 @@ describe("public audit V2 browser diagnostic (W6)", () => {
     expect(diagnoseBrowserObservationError(error)).toEqual({ codes: ["proxy_missing", "budget_unsupported"] });
   });
 
+  it("copies the safe response shape of a non-JSON output into the diagnostic", () => {
+    const responseShape = { bytes: 3, lines: 1, nonJsonLines: 1, firstInvalidPosition: 0, firstInvalidCharCode: 91, empty: false };
+    expect(diagnoseBrowserObservationError(new PublicAuditV2BrowserContractError("output", ["json_invalid"], responseShape)))
+      .toEqual({ codes: ["coordinator_response_invalid", "json_invalid"], responseShape });
+  });
+
+  it("maps a progress-only answer to its closed transport code without a shape", () => {
+    expect(diagnoseBrowserObservationError(new Error("coordinator_response_progress_only")))
+      .toEqual({ codes: ["coordinator_response_progress_only"] });
+  });
+
   it("leads an output contract error with coordinator_response_invalid and a input one with contract_violation", () => {
     expect(diagnoseBrowserObservationError(new PublicAuditV2BrowserContractError("output", ["json_invalid"])))
       .toEqual({ codes: ["coordinator_response_invalid", "json_invalid"] });

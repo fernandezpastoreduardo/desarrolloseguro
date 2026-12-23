@@ -197,10 +197,15 @@ async function observeConsentStage(
   );
   if (!consentLoads.ok) {
     const codes = [...new Set(consentLoads.diagnostics.flatMap((diagnostic) => diagnostic.codes))];
+    const responseShape = consentLoads.diagnostics.find((diagnostic) => diagnostic.responseShape !== undefined)?.responseShape;
     return {
       phaseCode: "failed",
       published: { consentStage: { status: "indeterminate", motive: "observation_failed" }, nonExemptCookiesBeforeChoice: null },
-      diagnosis: { codes, decision: { status: "indeterminate", motive: "observation_failed", detail: null } },
+      diagnosis: {
+        codes,
+        decision: { status: "indeterminate", motive: "observation_failed", detail: null },
+        ...(responseShape === undefined ? {} : { responseShape }),
+      },
     };
   }
   if (dependencies.readCookiePolicy === undefined) {
