@@ -79,6 +79,21 @@ describe("public audit deterministic baseline v1", () => {
     expect(result.coverage.controls[1]).toEqual({ controlId: "DS-TLS-01", status: "unknown", causeCode: "required_evidence_missing" });
   });
 
+  it("keeps DS-HDR-01 closed: HSTS detail keys from the probe are dropped, not kept as V1 evidence", async () => {
+    const source = makeSource({
+      observeHeaders: {
+        evidence: { ...complete.observeHeaders.evidence, hstsMaxAgeSeconds: 31536000 },
+        requestsCount: 1,
+        bytesCount: 256,
+      },
+    });
+
+    const result = await createPublicAuditDeterministicBaselineV1({ source }).execute("example.org", new AbortController().signal);
+
+    expect(result.observations[3].status).toBe("observed");
+    expect(result.observations[3].evidence).not.toHaveProperty("hstsMaxAgeSeconds");
+  });
+
   it("returns the observer's safe transport failure as unknown without leaking exception data", async () => {
     const source = makeSource({ observeDns: { evidence: {}, requestsCount: 0, bytesCount: 0, errorCode: "dns_resolution_failed" } });
 

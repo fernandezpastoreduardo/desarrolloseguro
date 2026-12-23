@@ -116,6 +116,46 @@ Se registra por separado el comportamiento del servidor y el del navegador.
   - Los otros códigos de certificado (autofirmado, nombre, no verificable) no tienen tope.
 - Criterios: prueba de nota con cada tope; regresión: un informe sin esos hallazgos produce la misma nota y las mismas filas (golden sin cambios).
 
+## Producción de los hechos de transporte (tarea 4, diseño opción B)
+
+Decisión del desarrollador (opción B): la política HSTS y el hecho HTTP viajan por un canal aditivo opcional, separado de la evidencia V1. Ninguna clave nueva entra en DS-HDR-01 ni en la captura.
+
+### Canal aditivo de la sonda
+
+- `observeHeaders` (`worker/src/transport-v1-network-observer.ts`) devuelve, además de `TransportV1ProbeResult`, un campo opcional `hstsPolicy: PublicAuditHstsPolicyV2`. Solo se rellena cuando `page.tlsAuthorized` es verdadero; si no, el campo está ausente.
+- `TransportV1ProbeResult.evidence` no cambia. El campo `hstsPolicy` nunca se escribe en `evidence`.
+- El ejecutor de red expone el campo a la baseline como salida opcional nueva (`transportHsts`), junto a las filas. No es una fila de control ni una clave de `allowedFields`.
+- Sin bandera o sin llamador productivo, el campo no se lee: la baseline, las filas y el golden quedan idénticos.
+
+### Contratos que NO se tocan
+
+- `allowedFields` y `requiredFields` de DS-HTTP-01 y DS-HDR-01 (`public-audit-deterministic-baseline-v1.ts`).
+- `TransportV1Evidence` y la evidencia V1 de DS-HDR-01.
+- Captura: `core/src/public-audit-navigation-events-v1.ts`, `core/src/public-audit-capture-deterministic-facts-v2.ts` (`parseSecurityHeaders` con claves exactas) y el adaptador `public-audit-baseline-adapter-v2.ts`.
+- Golden de flags apagados.
+
+### Productor (llamador de producción)
+
+- Módulo nuevo en `worker/` (`public-audit-transport-facts-producer-v2.ts`), con una sola responsabilidad: convertir la baseline y el canal aditivo en hechos. No hace peticiones.
+- `transport_http_homepage`: `buildTransportHttpHomepageFactV2` sobre la fila DS-HTTP-01 de la baseline. Sale de `requestPinnedHttpUpgrade`, no de la sonda HTTPS.
+- `transport_hsts_policy`: `buildTransportHstsPolicyFactV2` sobre el campo `transportHsts` del canal aditivo.
+- Se pasan al agregado (`transportHttpHomepage`, `transportHstsPolicy`) solo con la bandera de transporte V2 encendida. Con la bandera apagada el productor no se invoca.
+
+### Diagnóstico cuando la sonda no responde
+
+- Si DS-HDR-01 no está `observed`, o el canal no trae `hstsPolicy` por ausencia de TLS autorizado o error de sonda, el productor emite `transport_hsts_policy` con `state: "not_evaluated"` y campos `null`. No se inventa ni `active` ni `not_observed`.
+- La causa (`errorCode` o `headers_metadata_unavailable`) queda en la cobertura de la run, como hoy. El hecho no la repite.
+- Si DS-HTTP-01 no está `observed`, no se emite `transport_http_homepage` (no hay hecho que publicar).
+
+### Criterios de aceptación (tests antes del código)
+
+1. Sonda con TLS autorizado y cabecera: el canal lleva `hstsPolicy` y el productor produce `active`/`not_observed` según la evaluación.
+2. Sonda con TLS no autorizado o error: no hay campo; el productor produce `not_evaluated` con campos `null`.
+3. Con la bandera apagada: ni canal leído, ni productor invocado, ni claves nuevas en filas ni evidencia; golden idéntico.
+4. `allowedFields` de DS-HDR-01 y `TransportV1Evidence` sin cambios. `allowedFields` filtra: una clave de sonda fuera del conjunto se descarta, no hace fallar la fila. Test ya existente en `worker/src/public-audit-deterministic-baseline-v1.spec.ts` («keeps DS-HDR-01 closed…»): `hstsMaxAgeSeconds` no aparece en la evidencia.
+5. Captura intacta: `parseSecurityHeaders` sigue rechazando claves extra.
+6. Integración: run completa con bandera encendida produce ambos hechos en la composición y en la proyección publicada, con evidencia de cada etapa.
+
 ## Verificación
 
 - El informe V1 (`/app/`) queda idéntico (pruebas existentes sin modificar).
