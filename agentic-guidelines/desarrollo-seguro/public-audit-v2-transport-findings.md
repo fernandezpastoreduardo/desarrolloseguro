@@ -90,6 +90,20 @@ Se registra por separado el comportamiento del servidor y el del navegador.
 - Decidido por el desarrollador (modales, 2026-12-23), a confirmar por el abogado: una cabecera inválida, recibida solo por HTTP o con `max-age=0` se publica con el literal «No se identificó una cabecera HSTS activa en las respuestas HTTPS examinadas.» (coherente con el dictamen 22 §1.3).
 - Lectura NUEVA solo para V2 (`max-age`, `includeSubDomains`, vía HTTPS o HTTP). El booleano `hsts` de `DS-HDR-01` y todo lo que use V1 o `/app/` no cambia.
 
+### HSTS V2: contrato del evaluador (HSTS-1)
+
+Función pura en core (`evaluatePublicAuditHstsPolicyV2`), sin peticiones ni cableado todavía. Entrada: el esquema de la respuesta final y sus cabeceras (las mismas que ya recibe la sonda de DS-HDR-01, sin nueva petición). Salida: uno de tres estados.
+
+- Esquema final `https` y cabeceras válidas con `max-age > 0` → `active` (con `maxAgeSeconds` e `includeSubDomains`).
+- Esquema final `https` sin cabecera, con cabecera inválida, con `max-age=0`, o con más de una cabecera `Strict-Transport-Security` → `not_observed`. La más de una cabecera se trata como inválida (decisión de este contrato; el RFC 6797 diría «procesa solo la primera», y no se adopta para no publicar «activa» con una respuesta ambigua).
+- Esquema final `http` (cabecera recibida solo por HTTP, aunque esté presente) → `not_observed`, según la decisión del desarrollador.
+- Sin esquema final, cabeceras no legibles o no observadas → `not_evaluated`.
+- Validez de la cabecera: directivas separadas por `;`, sin distinguir mayúsculas; `max-age` exactamente una vez con dígitos (entero seguro); `includeSubDomains` sin valor y como mucho una vez; `preload` aceptada; directivas desconocidas se ignoran (RFC 6797 §6.1). Un valor en `includeSubDomains` o un `max-age` con texto no numérico hace la cabecera inválida.
+- Literales (dictamen 22 §1.3): `active` → «Durante el análisis se identificó una política HSTS activa. Los navegadores compatibles que ya conocen esta política utilizarán HTTPS para las conexiones comprendidas en su ámbito de aplicación.»; `not_observed` → «No se identificó una cabecera HSTS activa en las respuestas HTTPS examinadas.»; `not_evaluated` → «No se ha podido determinar la existencia de una política HSTS activa.». La nota de origen ya va en el texto de la variante A; aquí no se repite.
+- El booleano `hsts` de V1 (`assessSecurityHeaders`, mínimo de seis meses) no se modifica.
+
+Partición de la tarea (una a la vez, norma 17): HSTS-1 evaluador puro con tests (esta unidad); HSTS-2 lectura desde la respuesta HTTPS final de la sonda hacia la run V2 detrás de bandera, con medición y fila publicada; HSTS-3 presentación de los tres literales.
+
 ### Criterios de aceptación (cuando se implemente)
 
 - Core: evidencia y regla de la variante A con válidos y no válidos; literales; nota de origen; validación causal con manipulados.
