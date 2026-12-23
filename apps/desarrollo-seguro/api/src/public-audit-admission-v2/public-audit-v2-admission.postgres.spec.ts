@@ -41,9 +41,11 @@ const host = () => `v2-${randomBytes(4).toString("hex")}.example.net`;
 describePostgres.sequential("public audit V2 admission over PostgreSQL", () => {
   let api: Pool;
   let worker: Pool; // the real ds_worker role
+  let admin: Pool; // only to build states no runtime role can produce
   let service: PublicAuditV2AdmissionService;
 
   beforeAll(() => {
+    admin = runtimePool();
     api = runtimePool("ds_api", "desarrollo-seguro-api-test-only");
     worker = runtimePool("ds_worker", "desarrollo-seguro-worker-test-only");
     service = new PublicAuditV2AdmissionService(
@@ -52,7 +54,7 @@ describePostgres.sequential("public audit V2 admission over PostgreSQL", () => {
     );
   });
   afterAll(async () => {
-    await Promise.all([api?.end(), worker?.end()]);
+    await Promise.all([admin?.end(), api?.end(), worker?.end()]);
   });
 
   const request = (hostname: string) =>
@@ -84,7 +86,7 @@ describePostgres.sequential("public audit V2 admission over PostgreSQL", () => {
 
     await worker.query("SELECT public.ds_fail_public_audit($1, $2, 'capture_failed')", [first.jobId, token]);
     await expect(service.getJob(hostname, first.jobId)).resolves.toMatchObject({
-      state: "failed", progress: null, errorCode: "capture_failed", reportId: null,
+      state: "failed", progress: { stage: "capture", code: "partial" }, errorCode: "capture_failed", reportId: null,
     });
     expect((await service.getJob(hostname, first.jobId)).finishedAt).not.toBeNull();
 
@@ -94,6 +96,51 @@ describePostgres.sequential("public audit V2 admission over PostgreSQL", () => {
       "SELECT job_id, lease_token FROM public.ds_claim_next_public_audit(60000)",
     );
     await worker.query("SELECT public.ds_fail_public_audit($1, $2, 'lease_expired')", [retried.rows[0]!.job_id, retried.rows[0]!.lease_token]);
+  });
+
+  /** Admits one job and claims it as the Worker, leaving it at the given phase. */
+  async function claimAt(progress: { stage: string; code: string }) {
+    const hostname = host();
+    const { jobId } = await request(hostname);
+    const claimed = await worker.query<{ job_id: string; lease_token: string }>(
+      "SELECT job_id, lease_token FROM public.ds_claim_next_public_audit(60000)");
+    expect(claimed.rows[0]?.job_id).toBe(jobId);
+    const token = claimed.rows[0]!.lease_token;
+    await worker.query("SELECT public.ds_update_public_audit_progress($1, $2, $3::jsonb)",
+      [jobId, token, JSON.stringify(progress)]);
+    return { hostname, jobId, token };
+  }
+
+  it("reads a failed job with stored progress that is missing or invalid as having none", async () => {
+    const { hostname, jobId, token } = await claimAt({ stage: "consent", code: "started" });
+    await worker.query("SELECT public.ds_fail_public_audit($1, $2, 'consent_incomplete')", [jobId, token]);
+    await expect(service.getJob(hostname, jobId)).resolves.toMatchObject({
+      state: "failed", errorCode: "consent_incomplete", progress: { stage: "consent", code: "started" },
+    });
+    // Old or damaged rows can only be produced with the owner role.
+    for (const stored of [null, '{"stage":"consent_stage","code":"started"}', '{"stage":"consent"}', '{"stage":"consent","code":"started","extra":1}']) {
+      await admin.query("UPDATE public.ds_public_audit_jobs SET progress_json = $2::jsonb WHERE id = $1", [jobId, stored]);
+      await expect(service.getJob(hostname, jobId)).resolves.toMatchObject({ state: "failed", progress: null });
+    }
+  });
+
+  it("still rejects invalid progress on a running job", async () => {
+    const { hostname, jobId, token } = await claimAt({ stage: "capture", code: "started" });
+    await admin.query("UPDATE public.ds_public_audit_jobs SET progress_json = NULL WHERE id = $1", [jobId]);
+    // The service hides database errors, so the reader shows the reason.
+    await expect(new PostgresPublicAuditV2JobReader(api).readJob(hostname, jobId)).rejects.toThrow("invalid_public_audit_progress");
+    await worker.query("SELECT public.ds_fail_public_audit($1, $2, 'capture_failed')", [jobId, token]);
+  });
+
+  it("keeps the last phase when an exhausted lease ends as lease_expired", async () => {
+    const { hostname, jobId } = await claimAt({ stage: "luna_analysis", code: "started" });
+    await admin.query(
+      "UPDATE public.ds_public_audit_jobs SET attempts = 3, lease_until = clock_timestamp() - interval '1 second' WHERE id = $1",
+      [jobId]);
+    await worker.query("SELECT public.ds_recover_expired_public_audits(10)");
+    await expect(service.getJob(hostname, jobId)).resolves.toMatchObject({
+      state: "failed", errorCode: "lease_expired", progress: { stage: "luna_analysis", code: "started" },
+    });
   });
 
   it("does not return a job under another hostname", async () => {

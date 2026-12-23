@@ -473,20 +473,6 @@ Aplazados por decisión del desarrollador en la spec [`public-audit-v2-mvp-integ
 
 Aplazado por decisión del agente principal (2026-12-22, opción B, revisable). La lectura pasiva de la política de cookies (CP3) solo conserva las cinco categorías de R1. Una cookie no reconocida que la política declara técnica o necesaria se clasifica `undeclared`, no `declared_technical` (Q6 de [`public-audit-v2-mvp-integration.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-mvp-integration.md), sección 9). Opción A: ampliar el registro para conservar también esas declaraciones, con su cambio de spec y pruebas, y distinguir `declared_technical`.
 
-## Error interno del análisis V2 mostrado como etiqueta
-
-Aplazado por decisión del desarrollador (2026-12-23). Hoy, cuando un trabajo V2 falla (por ejemplo con `lease_expired` o con un fallo interno de la etapa de consentimiento), la interfaz tarda muchos minutos y muestra solo una etiqueta roja «No se pudo terminar» con «Empezó a las HH:MM · terminó a las HH:MM». Eso no es una forma aceptable de notificar un error interno. Decisión del desarrollador (2026-12-23): los fallos internos se arreglan; no se desactivan banderas para ocultarlos.
-
-Alcance pendiente de diseñar:
-
-- **Vista de error clara en lenguaje llano:** qué ha pasado, que no es culpa del usuario y qué puede hacer (reintentar, volver o avisar).
-- **Progreso conservado:** mostrar las fases completadas hasta el punto del fallo y marcar la fase fallida.
-- **Fallo temprano:** el worker debe fallar pronto con un código de etapa, no esperar minutos hasta mostrarlo.
-- **Sin códigos internos:** no mostrar al usuario códigos como `lease_expired`.
-- **Sondeo de estado:** revisar las decenas de peticiones GET idénticas al endpoint del job mientras no cambia nada; aplicar backoff y parar en estado terminal.
-
-Pendiente de decisión de producto: textos exactos y si se ofrece reintento.
-
 ## Diagnóstico del fallo del procesador con navegador
 
 Aplazado por decisión del agente principal (2026-12-23), tras el arreglo del gate de sandbox. En `worker/src/docker-runtime-coordinator-runner.ts`, la etapa `privacy_browser_observation` convierte cualquier error no catalogado de `observePrivacy` en `executor_application_failed`. El mensaje real no se conserva, así que un fallo del navegador y uno del ejecutor se ven igual en el diagnóstico. Propuesta: conservar un código seguro y catalogado por causa, sin exponer detalles internos, y cubrirlo con pruebas de recorrido. Lo descubrió el gate `sandbox` al aceptar una observación vacía por la carrera de DNS (ver el commit de la sonda TLS).

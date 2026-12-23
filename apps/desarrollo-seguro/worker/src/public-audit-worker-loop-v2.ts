@@ -21,6 +21,7 @@ import {
   RUNTIME_COORDINATOR_CLIENT_TIMEOUT_MS,
   RUNTIME_COORDINATOR_EXECUTION_TIMEOUT_MS,
 } from "./runtime-coordinator-timeouts.js";
+import { stageFailureV2 } from "./public-audit-v2-stage-failure-code.js";
 
 const DEFAULT_LEASE_DURATION_MS = 60_000;
 const DEFAULT_HEARTBEAT_INTERVAL_MS = 20_000;
@@ -201,6 +202,10 @@ async function executeClaim(
   if (shutdownSignal.aborted) processorController.abort();
 
   let acceptingProgress = true;
+  // Last phase the store accepted: it decides the code of a processor that stops without reporting one.
+  let lastStage: PublicAuditJobProgressV2["stage"] | undefined;
+  const stoppedFailure = (): PublicAuditProcessorFailureV2 =>
+    ({ outcome: "failed", analysisId: claim.jobId, ...stageFailureV2(lastStage) });
   let progressWrites = Promise.resolve();
   const onProgress = (input: unknown): void => {
     if (!acceptingProgress) {
@@ -233,7 +238,9 @@ async function executeClaim(
         state.leaseLost = true;
         processorController.abort();
         diagnose(dependencies, claim.jobId, { stage: "progress", code: "public_progress_rejected" });
+        return;
       }
+      lastStage = progress.stage;
     }).catch(() => {
       state.storeUnavailable = true;
       processorController.abort();
@@ -273,8 +280,7 @@ async function executeClaim(
       heartbeatController.abort();
       await heartbeatTask;
       if (canFinalizeFailure(shutdownSignal, state)) {
-        await failResult(claim, { outcome: "failed", analysisId: claim.jobId, failureCode: "capture_failed", stage: "capture" },
-          dependencies, leaseDurationMs, state);
+        await failResult(claim, stoppedFailure(), dependencies, leaseDurationMs, state);
       }
       throw new Error("public_audit_processor_cleanup_unconfirmed");
     }
@@ -293,8 +299,7 @@ async function executeClaim(
       heartbeatController.abort();
       await heartbeatTask;
       if (canFinalizeFailure(shutdownSignal, state)) {
-        await failResult(claim, { outcome: "failed", analysisId: claim.jobId, failureCode: "capture_failed", stage: "capture" },
-          dependencies, leaseDurationMs, state);
+        await failResult(claim, stoppedFailure(), dependencies, leaseDurationMs, state);
       }
       return;
     }
@@ -305,8 +310,7 @@ async function executeClaim(
       heartbeatController.abort();
       await heartbeatTask;
       if (canFinalizeFailure(shutdownSignal, state)) {
-        await failResult(claim, { outcome: "failed", analysisId: claim.jobId, failureCode: "capture_failed", stage: "capture" },
-          dependencies, leaseDurationMs, state);
+        await failResult(claim, stoppedFailure(), dependencies, leaseDurationMs, state);
       }
       return;
     }
@@ -340,7 +344,15 @@ async function executeClaim(
       });
     }
     diagnoseConsentStage(dependencies, claim.jobId, parsed.consentDiagnosis);
-    await publishResult(claim, parsed, dependencies);
+    if (await publishResult(claim, parsed, dependencies)) return;
+    // Closing under the same lease avoids repeating the whole analysis after it expires. If the publication was in fact
+    // committed, the job is no longer running and the lease check below leaves it untouched.
+    heartbeatController.abort();
+    await heartbeatTask;
+    if (canFinalizeFailure(shutdownSignal, state)) {
+      await failResult(claim, { outcome: "failed", analysisId: claim.jobId, failureCode: "persistence_failed", stage: "assembly" },
+        dependencies, leaseDurationMs, state);
+    }
   } finally {
     acceptingProgress = false;
     heartbeatController.abort();
@@ -433,7 +445,7 @@ async function publishResult(
   claim: PublicAuditJobClaimV2,
   result: PublicAuditProcessorSuccessV2,
   dependencies: PublicAuditWorkerLoopDependenciesV2,
-): Promise<void> {
+): Promise<boolean> {
   try {
     const reportId = await dependencies.reportStore.publishV2UnderLease(
       claim.jobId,
@@ -449,9 +461,10 @@ async function publishResult(
       diagnose(dependencies, claim.jobId, reportPublishedEvent(reportId, result.consentDiagnosis?.decision));
     }
   } catch {
-    // C4 performs atomic publication. Uncertain outcomes are left for its idempotent retry/recovery path.
     diagnose(dependencies, claim.jobId, { stage: "publish", code: "public_publish_failed" });
+    return false;
   }
+  return true;
 }
 
 async function failResult(

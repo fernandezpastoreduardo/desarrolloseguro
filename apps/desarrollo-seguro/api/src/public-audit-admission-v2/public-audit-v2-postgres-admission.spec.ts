@@ -50,8 +50,14 @@ describe("PostgresPublicAuditV2JobReader", () => {
     await expect(new PostgresPublicAuditV2JobReader(pool([]) as never).readJob("example.org", JOB)).resolves.toBeNull();
   });
 
-  it("does not forward progress for non-running jobs", async () => {
-    const result = await new PostgresPublicAuditV2JobReader(pool([{ ...row, state: "queued", started_at: null }]) as never).readJob("example.org", JOB);
+  it("forwards the last phase of a failed job", async () => {
+    const failed = { ...row, state: "failed", finished_at: new Date("2026-12-15T10:01:00Z"), public_error_code: "capture_failed" };
+    const result = await new PostgresPublicAuditV2JobReader(pool([failed]) as never).readJob("example.org", JOB);
+    expect(result).toMatchObject({ progress: { stage: "capture", code: "started" } });
+  });
+
+  it.each(["queued", "complete", "incomplete"])("does not forward progress for a %s job", async (state) => {
+    const result = await new PostgresPublicAuditV2JobReader(pool([{ ...row, state }]) as never).readJob("example.org", JOB);
     expect(result).toMatchObject({ progress: null });
   });
 });
