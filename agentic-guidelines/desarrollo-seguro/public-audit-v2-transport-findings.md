@@ -114,6 +114,15 @@ Función pura en core (`evaluatePublicAuditHstsPolicyV2`), sin peticiones ni cab
 
 Partición de la tarea (una a la vez, norma 17): HSTS-1 evaluador puro con tests (esta unidad); HSTS-2 lectura desde la respuesta HTTPS final de la sonda hacia la run V2 detrás de bandera, con medición y fila publicada; HSTS-3 presentación de los tres literales.
 
+### HSTS-2: lectura desde la respuesta HTTPS final (contrato)
+
+- La sonda HTTPS del documento final (`requestPinnedHttpsTransport`, la misma respuesta que ya usa DS-HDR-01) devuelve además `hstsPolicy`, calculado con `evaluatePublicAuditHstsPolicyV2` sobre sus cabeceras y el esquema `https`. No hay petición nueva. El campo `securityHeaders` (booleano `hsts` de V1) no cambia.
+- Hecho `transport_hsts_policy` (autocontenido, como `transport_http_homepage`): `kind`, `evidenceRef` (UUID), `phase` `before_consent`, `checkpoint` `initial`, `hostname` (el de la run), `observedAt` (dentro de la ventana de la run), `state` (`active` | `not_observed` | `not_evaluated`), `maxAgeSeconds` e `includeSubDomains`. Con `state` `active`, `maxAgeSeconds` es entero positivo e `includeSubDomains` booleano; con los otros dos estados ambos son `null`. Cualquier otra combinación es inválida.
+- Medición V2 (`deterministicMeasurements.evidence`) y fila publicada `transport_hsts_policy` (`type`, mismos campos; sin cabeceras ni cuerpo). Entran solo por la lista opcional de hechos de transporte de la run; con la bandera apagada no aparecen y el golden no cambia.
+- Sin hallazgo ni literal público en esta unidad: los tres literales del dictamen se presentan en HSTS-3.
+- Cuando la sonda HTTPS no produce respuesta, no hay fila: el estado «no evaluada» público llega en HSTS-3 (dictamen 22 §1.3).
+- Consultas al abogado (sin criterio jurídico todavía; comportamiento conservador hasta su dictamen): más de una cabecera `Strict-Transport-Security` = inválida (RFC 6797 diría «procesa solo la primera»); `includeSubDomains` o `preload` con valor = inválida. Textos en `textos-a-comprobar-por-el-abogado.md`.
+
 ### Criterios de aceptación (cuando se implemente)
 
 - Core: evidencia y regla de la variante A con válidos y no válidos; literales; nota de origen; validación causal con manipulados.

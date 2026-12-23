@@ -45,3 +45,9 @@ Los topes técnicos (certificado caducado y redirección a HTTPS) no usan el des
 | Id | Criterio | Literal publicado | Estado |
 |---|---|---|---|
 | TR-B3 | Cabecera HSTS inválida, recibida solo por HTTP o con `max-age=0`: no se publica «activa» | «No se identificó una cabecera HSTS activa en las respuestas HTTPS examinadas.» | Decidido por el desarrollador (modales, 2026-12-23); pendiente de confirmación del abogado. |
+
+### Consultas HSTS-2 (contrato técnico, conservador hasta dictamen)
+
+**TR-B4. Varias cabeceras `Strict-Transport-Security` en una misma respuesta HTTPS.** Pregunta: ¿se publica la política como no observada (el criterio actual, por ambigüedad), o se toma solo la primera cabecera como indica el RFC 6797 §8.1, que permitiría publicar «activa» con la primera? Motivo: el criterio afecta a qué literal se publica cuando el servidor envía dos cabeceras. Comportamiento mientras tanto: no observada, con el literal «No se identificó una cabecera HSTS activa en las respuestas HTTPS examinadas.»
+
+**TR-B5. Directivas `includeSubDomains` o `preload` con valor (p. ej. `includeSubDomains=1`), o `includeSubDomains` repetida.** Pregunta: ¿la cabecera entera es inválida (y se publica no observada), o se ignora solo la directiva defectuosa y la política sigue activa? Motivo: el RFC 6797 §6.1 no admite valor en estas directivas, pero no fija qué hacer con la cabecera. Comportamiento mientras tanto: cabecera inválida, no observada.

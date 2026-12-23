@@ -5,6 +5,11 @@ import {
   parseTransportHttpHomepageEvidenceV2,
 } from "./public-audit-transport-http-homepage-v2.js";
 import {
+  PUBLIC_AUDIT_TRANSPORT_HSTS_POLICY_KIND_V2,
+  parseTransportHstsPolicyEvidenceV2,
+  type TransportHstsPolicyEvidenceV2,
+} from "./public-audit-transport-hsts-policy-v2.js";
+import {
   indexPublicAuditBrowserBeforeChoiceFactsV1,
   parsePublicAuditBrowserBeforeChoiceEvidenceV1,
   type PublicAuditBrowserBeforeChoiceEvidenceV1,
@@ -145,6 +150,8 @@ export type PublicAuditDeterministicEvidenceV1 =
       scheme: "http";
       statusCode: number;
     }
+  /** Política HSTS de la respuesta HTTPS del documento final (HSTS-2). Autocontenida, como el hecho de transporte. */
+  | TransportHstsPolicyEvidenceV2
   | PublicAuditBrowserBeforeChoiceEvidenceV1;
 
 export type PublicAuditDeterministicMeasurementsV1 = {
@@ -252,6 +259,7 @@ function parseContext(input: PublicAuditDeterministicMeasurementsContextV1): Par
 function parseEvidence(input: unknown, context: ParsedContext): PublicAuditDeterministicEvidenceV1 {
   if (!isRecord(input)) invalid();
   if (input.kind === PUBLIC_AUDIT_TRANSPORT_HTTP_HOMEPAGE_KIND_V2) return parseTransportHttpHomepageEvidence(input, context);
+  if (input.kind === PUBLIC_AUDIT_TRANSPORT_HSTS_POLICY_KIND_V2) return parseTransportHstsPolicyEvidence(input, context);
   const baseKeys = ["evidenceRef", "kind", "phase", "observedAt", "branch", "checkpoint", "hostname"];
   if (typeof input.evidenceRef !== "string" || !UUID.test(input.evidenceRef) ||
       !isPhase(input.phase) || !isRunTime(input.observedAt, context) || !isOneOf(BRANCHES, input.branch) ||
@@ -281,6 +289,16 @@ function parseTransportHttpHomepageEvidence(
   const fact = parseTransportHttpHomepageEvidenceV2(input);
   if (!UUID.test(fact.evidenceRef) || !isRunTime(fact.observedAt, context) ||
       fact.hostname !== context.facts.requestedHostname) invalid();
+  return fact;
+}
+
+/** Política HSTS (HSTS-2): autocontenida como el hecho de transporte; debe ser del host de la run y de su ventana. */
+function parseTransportHstsPolicyEvidence(
+  input: Record<string, unknown>,
+  context: ParsedContext,
+): PublicAuditDeterministicEvidenceV1 {
+  const fact = parseTransportHstsPolicyEvidenceV2(input);
+  if (!isRunTime(fact.observedAt, context) || fact.hostname !== context.facts.requestedHostname) invalid();
   return fact;
 }
 
@@ -550,7 +568,7 @@ function hasRequiredObservedCoverage(
 ): boolean {
   const required = requiredCheckpoints(phase);
   const available = new Set(evidence.flatMap((row) =>
-    row.kind === "transport_http_homepage" ? [] : [`${row.branch}:${row.checkpoint}`]));
+    row.kind === "transport_http_homepage" || row.kind === "transport_hsts_policy" ? [] : [`${row.branch}:${row.checkpoint}`]));
   const source = CONTROL_SOURCE[control];
   return required.every(({ branch, checkpoint }) => {
     if (!available.has(`${branch}:${checkpoint}`)) return false;
