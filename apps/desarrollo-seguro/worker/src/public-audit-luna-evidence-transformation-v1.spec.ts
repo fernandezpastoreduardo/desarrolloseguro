@@ -63,6 +63,17 @@ describe("transformación de fragmentos de evidencia de Luna", () => {
     ]);
   });
 
+  it("registra el DNI o NIE con contexto como categoría dato_personal (LV5d)", () => {
+    const result = transformPublicAuditLunaEvidenceFragmentV1({
+      originalFragment: "DNI 12.345.678-Z y NIE X1234567L",
+      transformedAt: TRANSFORMED_AT,
+    });
+    expect(result.redactedFragment).toBe("DNI [DATO PERSONAL ENMASCARADO] y NIE [DATO PERSONAL ENMASCARADO]");
+    expect(result.transformation.omissions).toEqual([
+      { kind: "dato_personal", placeholder: "[DATO PERSONAL ENMASCARADO]", count: 2 },
+    ]);
+  });
+
   it("sin datos personales, no hay omisiones y el fragmento queda igual", () => {
     const result = transformPublicAuditLunaEvidenceFragmentV1({
       originalFragment: "Sin datos personales en este texto.",

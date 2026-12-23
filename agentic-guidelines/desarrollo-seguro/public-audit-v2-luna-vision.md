@@ -216,7 +216,7 @@ Decidido por el abogado (dictamen #13, §3.a a §3.d, 2026-12-21; [`legal-dictam
 
 **Cómputo de meses.** Zona horaria UTC. El plazo se cuenta de fecha a fecha desde la fecha de origen, sumando directamente el total de meses; nunca se encadenan sumas mensuales. Si el día no existe en el mes de vencimiento, vence el último día de ese mes. Los cinco ejemplos del dictamen son pruebas del módulo de calendario.
 
-**Hashes y transformación.** Por cada fragmento se calculan `originalHash` (SHA-256 del texto original, en UTF-8) y `redactedHash` (SHA-256 del fragmento enmascarado). El original no se conserva: la salida contiene el fragmento enmascarado, los dos hashes y los metadatos de transformación (versión del enmascarador `2.1.0`, instante de la transformación y, por categoría con al menos una omisión, etiqueta y recuento). Un hash no es información anónima ni demuestra por sí solo la correspondencia con un original eliminado. El fragmento enmascarado no se presenta como copia íntegra.
+**Hashes y transformación.** Por cada fragmento se calculan `originalHash` (SHA-256 del texto original, en UTF-8) y `redactedHash` (SHA-256 del fragmento enmascarado). El original no se conserva: la salida contiene el fragmento enmascarado, los dos hashes y los metadatos de transformación (versión del enmascarador vigente, `2.3.0` desde LV5d, instante de la transformación y, por categoría con al menos una omisión, etiqueta y recuento). Un hash no es información anónima ni demuestra por sí solo la correspondencia con un original eliminado. El fragmento enmascarado no se presenta como copia íntegra.
 
 **Enmascarado.**
 
@@ -264,7 +264,7 @@ Reglas: solo se decide sobre una conservación `active`. `levantar` aplica `lift
 
 **Módulos de apoyo.** Las etiquetas están en `public-audit-luna-evidence-labels-v1.ts` (ocho etiquetas entre corchetes, en el orden de la tabla 4.a del dictamen #14). Los campos compartidos (estado de la reclamación y validación de texto no vacío) están en `public-audit-luna-legal-hold-record-fields-v1.ts`.
 
-**Límites de LV5c.** Ningún módulo escribe en base de datos, borra o agenda tareas. El enmascarado detecta solo correos, teléfonos y datos numéricos ambiguos; nombres, direcciones, identificadores, credenciales y otros datos personales tienen etiqueta, pero el texto libre no los detecta (sección 8.1).
+**Límites de LV5c.** Ningún módulo escribe en base de datos, borra o agenda tareas. El enmascarado detecta solo correos, teléfonos, datos numéricos ambiguos y, con contexto, DNI y NIE (LV5d); nombres, direcciones, identificadores, credenciales y otros datos personales tienen etiqueta, pero el texto libre no los detecta (sección 8.1).
 
 **Pendiente (no implementado).** `decidePublicAuditLunaEvidenceErasureV1` no comprueba el vencimiento de la retención. Un llamante debe comprobar `expiresAt` (`computePublicAuditLunaEvidenceRetentionV1`) antes de borrar tras un levantamiento; esa comprobación se añadirá al cablear el borrado.
 
@@ -305,20 +305,27 @@ Fuente: [`legal-dictamen-15-anexo-enmascarado-userinfo-dni.md`](legal-dictamen-1
 4. Las entradas ya cubiertas por 8.1 (correos, teléfonos, datos numéricos, excepciones) mantienen su salida exacta.
 5. Los metadatos registran `urlUserinfoRemovals`.
 
-**DNI y NIE: pendiente de decisión del desarrollador.** Las cuestiones de formato (separadores, contexto identificativo, `[IDENTIFICADOR ENMASCARADO]` y NIF de empresa) no están cerradas. No se implementan en LV5d. La descripción siguiente es el criterio del anexo del abogado y no está implementada.
+**DNI y NIE (decidido por el desarrollador, modales 2026-12-23; cierra las cuestiones de formato abiertas en LV5d).** Se enmascaran en el módulo `public-audit-luna-evidence-masking-v1.ts`, versión `2.3.0`. Alcance: solo DNI (8 cifras + letra) y NIE (X, Y o Z + 7 cifras + letra). El NIF de empresa (p. ej. `A12345678`) queda **fuera de alcance**.
 
-**DNI y NIE.**
+Reglas:
 
-| Tipo | Etiqueta |
-|---|---|
-| DNI | `[DNI ENMASCARADO]` |
-| NIE (prefijos X, Y, Z) | `[NIE ENMASCARADO]` |
-| Identificador personal indeterminado | `[IDENTIFICADOR ENMASCARADO]` |
+1. **Separadores (decisión 1).** Opcionales, solo entre grupos de dígitos y antes de la letra (espacio, punto o guion). Un único tipo de separador por identificador: `12.345.678-Z` se enmascara; `12 345.678-Z` no. Sin separadores (`12345678Z`) también. El prefijo del NIE no admite separador antes de sus cifras.
+2. **Contexto obligatorio (decisión 2).** El identificador debe ir precedido de una palabra de contexto con la misma ventana (24 caracteres) y frontera de palabra que el contexto telefónico: solo espacios, dos puntos o «al/a/es» entre ambos. Palabras: `DNI`, `NIF`, «documento nacional de identidad», `NIE`, «número de identidad de extranjero» y «documento». Criterio de aplicación: `DNI`, `NIF` y «documento nacional de identidad» se aplican al formato de 8 cifras; `NIE` y «número de identidad de extranjero» al formato X/Y/Z; «documento» a ambos (pendiente de confirmar, ver más abajo).
+3. **Letra de control.** No es condición de enmascarado. Con contexto se enmascara aunque la letra no coincida (anexo del abogado, §8: no excluyente). Sin contexto no se enmascara ninguna cifra, aunque la letra sea válida: la decisión 2 prevalece sobre la regla del anexo que enmascaraba también sin contexto. Por tanto el cálculo de la letra (módulo 23) no altera la salida.
+4. **Etiqueta (decisión 3).** `[DATO PERSONAL ENMASCARADO]` para DNI y NIE. No se usa `[IDENTIFICADOR ENMASCARADO]`. Las etiquetas `[DNI ENMASCARADO]` y `[NIE ENMASCARADO]` del anexo no se implementan (ver «Conflicto de etiquetas»).
+5. **Números técnicos.** `preserveTokens` se aplica como en los demás números: el valor declarado, tal como aparece, no se sustituye.
+6. **Contorno.** La cifra no puede ir pegada a letras, dígitos, `_`, `/`, `=`, `?`, `&`, `#`, `%`, `@`, `.`, `+` o `-` (mismas reglas que teléfonos).
+7. **Metadatos.** El recuento va en `maskedPersonalIdentifiers`. La transformación lo registra como categoría `dato_personal` con la etiqueta de datos personales, solo si hay al menos una omisión.
+8. Un número de 8 cifras o de NIE sin contexto se conserva, con cualquier letra de control; el criterio conservador del anexo se aplica a los identificadores ambiguos.
 
-- Ocho cifras con letra de control válida: enmascarar. NIE con siete cifras y letra válida: enmascarar.
-- Espacios, puntos o guiones: normalizar para detectar y enmascarar (`12.345.678-Z` → `[DNI ENMASCARADO]`).
-- La letra de control es recomendada pero **no excluyente**: con contexto inequívoco de DNI o NIE se enmascara aunque la letra no coincida.
-- Ocho cifras sin contexto identificativo **no se clasifican** automáticamente como DNI; se conservan si son necesarias y no hay indicios de identificación personal. Un identificador ambiguo potencialmente personal aplica el criterio conservador.
+**Conflicto de etiquetas (decidido por el desarrollador 2026-12-23; sustituye al anexo en este punto).** El anexo del abogado (dictamen #15, §8) fija `[DNI ENMASCARADO]` y `[NIE ENMASCARADO]`. La decisión 3 del desarrollador excluye `[IDENTIFICADOR ENMASCARADO]` y pide la etiqueta de datos personales ya existente; se aplica `[DATO PERSONAL ENMASCARADO]` a DNI y NIE. Pendiente de confirmar por el desarrollador y el abogado (norma 32: si el desarrollador no lo confirma, el criterio jurídico sobre etiquetas publicables prevalece).
+
+**Pendiente de confirmar (no se rellena por inferencia):**
+- Agrupación de dígitos: la regla admite separadores entre cualquier par de cifras, sin fijar tamaños de grupo.
+- «DNI nº» no tiene contexto: «nº» no forma parte del contexto, igual que en el contexto telefónico.
+- Mapeo de «documento» a formato DNI, NIE o ambos (regla 2).
+- Ventana: las frases de DNI y NIE superan los 24 caracteres (“número de identidad de extranjero”, 33), así que la ventana de los identificadores es 24 + 40 caracteres. Confirmar si la ventana debe ser otra.
+- Letra de control: hoy no altera la salida. Si debe intervenir, requiere decisión.
 - Alcance: fragmentos, URL y parámetros, cabeceras, registros, evidencias de red, capturas (ocultación visual cuando proceda), datos enviados a Luna (antes del envío) e informes. La detección textual no alcanza a documentos en imágenes.
 - Conservación íntegra solo por excepción con necesidad probatoria concreta, base jurídica y medidas reforzadas; nunca para publicación ni para proveedores externos.
 - Ninguna penalización del sitio auditado por la mera presencia de estos datos.

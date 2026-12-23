@@ -470,7 +470,6 @@ Aplazados por decisión del desarrollador en la spec [`public-audit-v2-mvp-integ
 - **Publicación de hallazgos de política de cookies.** Requiere conservar el fragmento, su URL y una retención definida (MVP, Q2).
 - **Disparador del tope 50 informativo en el MVP.** El tope `informative_breach_accredited` queda implementado y probado en el módulo de nota, pero no hay fuente de hallazgo que lo active en el MVP. Falta definir y verificar su disparador (MVP, Q8).
 - **Cobertura con rendimiento bajo.** El módulo de nota calcula la cobertura con los pesos efectivos 40/40/20 cuando el rendimiento es menor de 80, y la spec pide la tabla base 45/45/10. Decidir si se acepta o se separan los pesos de cobertura en el módulo (T5a, `public-audit-v2-scoring-dimensions.md`, «Nota final»).
-- **LV5d de Luna: DNI/NIE.** Pendiente de decisión del desarrollador (formato de separadores, contexto identificativo, `[IDENTIFICADOR ENMASCARADO]` y NIF de empresa; sección 8.3 de `public-audit-v2-luna-vision.md`). El userinfo de URL ya está implementado.
 - **Sellos.** Concesión, publicación y gestión de sellos (MVP, Q7; dictámenes #13 y #14).
 - **Luna.** Captura por regiones y evaluación de interés legítimo o EIPD.
 - **Fuentes oficiales de `_epik`, `_derived_epik` y `_pin_aem`.** Catálogo de fuentes, sin fuente oficial verificada.
