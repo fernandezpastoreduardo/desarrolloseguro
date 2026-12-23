@@ -35,6 +35,11 @@ import type { PublicAuditV2BrowserPhaseEvent } from "./public-audit-v2-browser-p
 import type { PublicAuditProcessorClaimV2, PublicAuditProcessorResultV2 } from "./public-audit-worker-loop-v2.js";
 import { publishedLegitimateInterestFactOf } from "./public-audit-v2-li-options-published-fact.js";
 import { observeConsentStageLoads } from "./public-audit-v2-consent-stage-loads.js";
+import {
+  consentDecisionDetailOf,
+  consentStageCodesOf,
+  type PublicAuditV2ConsentDiagnosis,
+} from "./public-audit-v2-consent-stage-diagnosis.js";
 import { decideConsentStageFromLoads, type ReadCookiePolicy } from "./public-audit-v2-consent-stage-decision.js";
 import { notMeasuredPerformanceRows } from "./public-audit-v2-performance-run.js";
 import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
@@ -134,6 +139,7 @@ export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2B
           ...(browser.diagnostic === undefined ? {} : { browserDiagnostic: browser.diagnostic }),
           ...(consent?.published === undefined ? {} : { consentStage: consent.published.consentStage }),
           ...(consent?.published === undefined ? {} : { nonExemptCookiesBeforeChoice: consent.published.nonExemptCookiesBeforeChoice }),
+          ...(consent === undefined ? {} : { consentDiagnosis: consent.diagnosis }),
           ...(dependencies.scoreV3 === undefined ? {} : { scoreV3: dependencies.scoreV3 }),
         });
         progress.emit("assembly", "completed");
@@ -163,6 +169,8 @@ type ObservedConsentStage = {
     readonly consentStage: PublicAuditPublishedConsentStageV2;
     readonly nonExemptCookiesBeforeChoice: boolean | null;
   };
+  /** Diagnóstico cerrado de la etapa (spec «no aplica», sección 22). Solo lo lee el bucle; no cambia el veredicto. */
+  readonly diagnosis: PublicAuditV2ConsentDiagnosis;
 };
 
 /**
@@ -188,12 +196,19 @@ async function observeConsentStage(
     signal,
   );
   if (!consentLoads.ok) {
+    const codes = [...new Set(consentLoads.diagnostics.flatMap((diagnostic) => diagnostic.codes))];
     return {
       phaseCode: "failed",
       published: { consentStage: { status: "indeterminate", motive: "observation_failed" }, nonExemptCookiesBeforeChoice: null },
+      diagnosis: { codes, decision: { status: "indeterminate", motive: "observation_failed", detail: null } },
     };
   }
-  if (dependencies.readCookiePolicy === undefined) return { phaseCode: "partial" };
+  if (dependencies.readCookiePolicy === undefined) {
+    return {
+      phaseCode: "partial",
+      diagnosis: { codes: consentStageCodesOf({ loads: consentLoads.loads, policyFailed: false, diagnostic: null }), decision: null },
+    };
+  }
   const decision = await decideConsentStageFromLoads({
     loads: consentLoads.loads,
     siteHostname: claim.hostname,
@@ -204,6 +219,14 @@ async function observeConsentStage(
     phaseCode: decision.code === "decided" ? "completed" : "partial",
     rejectNotRequired: decision.consentStage.status === "not_applicable",
     published: { consentStage: decision.consentStage, nonExemptCookiesBeforeChoice: decision.nonExemptCookiesBeforeChoice },
+    diagnosis: {
+      codes: consentStageCodesOf({ loads: consentLoads.loads, policyFailed: decision.policyFailed, diagnostic: decision.diagnostic }),
+      decision: {
+        status: decision.consentStage.status,
+        motive: decision.consentStage.motive,
+        detail: consentDecisionDetailOf(decision.diagnostic),
+      },
+    },
   };
 }
 

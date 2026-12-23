@@ -1,4 +1,5 @@
 import { resolve } from "node:path";
+import { chromiumFailureCodeOf } from "./public-audit-v2-chromium-error-code.js";
 import { fileURLToPath } from "node:url";
 import { createPublicAuditV2RejectAfterObserve } from "./public-audit-v2-consent-reject-step.js";
 import {
@@ -139,8 +140,9 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
       legitimateInterestOptions: input.legitimateInterestOptions === true,
       consentStage: input.consentStage === true,
     });
-  } catch {
-    return fail(deps, ["runtime_failed"], PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.runtimeFailed);
+  } catch (error) {
+    // Un error de Chromium se reporta con su código cerrado (sección 22.5 de la spec); el resto sigue como fallo de ejecución.
+    return fail(deps, [chromiumFailureCodeOf(error) ?? "runtime_failed"], PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.runtimeFailed);
   }
   observation = withNavigationCause(observation, diagnostics);
 
