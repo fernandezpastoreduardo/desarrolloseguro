@@ -1,7 +1,7 @@
 import { resolvePublicAuditFindingCopyV1, resolvePublicAuditSummaryCopyV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
 import {
   buildPublicAuditProvisionalHttpNoteTextV1,
-  evaluatePublicAuditProvisionalHttpNoteV1,
+  evaluatePublicAuditProvisionalHttpNoteForReportV1,
 } from "@desarrolloseguro/core/public-audit-provisional-http-note-v1";
 import { SCORE_V3_COPY, isScoreCapValue, type ScoreCapValue } from "../../copy/score-v3-copy.js";
 import { FINDING_SEVERITY_LABEL, formatAuditDate, getCauseLabel, getStageLabel } from "../public-audit-report-copy.js";
@@ -140,11 +140,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
   const modelAdvisories = "modelAdvisories" in report ? report.modelAdvisories.length : 0;
   const score = selectScore(report);
   const capValue = selectCapValue(report, score);
-  const provisionalHttpNoteApplies = evaluatePublicAuditProvisionalHttpNoteV1({
-    essentialObservationStatus: report.coverage.essentialObservationStatus,
-    findings: report.findings.map(({ findingCode, status, severity }) => ({ findingCode, status, severity })),
-    httpHomepageStatusCodes: report.evidence.flatMap((row) => (row.type === "transport_http_homepage" ? [row.statusCode] : [])),
-  });
+  const provisionalHttpNoteApplies = evaluatePublicAuditProvisionalHttpNoteForReportV1(report);
   return {
     hostname: report.hostname,
     destination: selectDestination(report),

@@ -93,8 +93,8 @@ describe("PublicAuditV2ReadService", () => {
     const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory });
 
     await expect(service.getHistory("EXAMPLE.ORG.")).resolves.toEqual([
-      { reportId: "123e4567-e89b-42d3-a456-426614174202", hostname: HOSTNAME, status: "complete", completedAt: "2026-12-11T10:01:00.000Z", score: 100, methodology: "previous" },
-      { reportId: "123e4567-e89b-42d3-a456-426614174200", hostname: HOSTNAME, status: "complete", completedAt: "2026-12-11T10:01:00.000Z", score: 100, methodology: "previous" },
+      { reportId: "123e4567-e89b-42d3-a456-426614174202", hostname: HOSTNAME, status: "complete", completedAt: "2026-12-11T10:01:00.000Z", score: 100, methodology: "previous", provisionalHttpNote: false },
+      { reportId: "123e4567-e89b-42d3-a456-426614174200", hostname: HOSTNAME, status: "complete", completedAt: "2026-12-11T10:01:00.000Z", score: 100, methodology: "previous", provisionalHttpNote: false },
     ]);
     expect(readHistory).toHaveBeenCalledWith(HOSTNAME, 12);
   });

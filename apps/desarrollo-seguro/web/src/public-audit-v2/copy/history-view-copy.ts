@@ -20,6 +20,8 @@ export const historyResultsHeading = (hostname: string): string => `Informes de 
 export const historyEmptyHeading = (hostname: string): string => `Todavía no hay informes de ${hostname}`;
 export const historyEntryTitle = (date: string): string => `Informe del ${date}`;
 export const historyScoreText = (score: number): string => `Evaluación global: ${score} de 100`;
+/** T1: nota de un informe con aviso provisional por HTTP sin cifrar; marca mínima existente («Provisional», SCORE_V3_COPY). */
+export const historyProvisionalScoreText = (score: number): string => `${historyScoreText(score)} · Provisional`;
 export const historyNoScoreText = `Sin nota · ${HISTORY_VIEW_COPY.noScoreReason}`;
 
 /** Estado llano de un informe publicado; «failed» reutiliza el rótulo cerrado de §4.4. */
