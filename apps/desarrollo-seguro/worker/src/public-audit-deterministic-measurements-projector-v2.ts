@@ -12,6 +12,7 @@ import {
   type PublicAuditMeasurementCauseV1,
   type PublicAuditNavigationEventsV1,
   parsePublicAuditNavigationEventsV1,
+  parseTransportHttpHomepageEvidenceV2,
 } from "@desarrolloseguro/core";
 
 const MEASUREMENT_VERSION = "public-audit-deterministic-measurements-v1" as const;
@@ -40,6 +41,11 @@ export type PublicAuditMeasurementsProjectorContextV2 = {
   completedAt: string;
   facts: unknown;
   navigationEvents: unknown;
+  /**
+   * Hechos `transport_http_homepage` ya medidos por la sonda de transporte (tarea 2 del hallazgo B). Ausente o vacío:
+   * las mediciones no cambian. No forman parte de la captura de navegación.
+   */
+  transportHttpHomepage?: readonly unknown[];
 };
 
 /** Projects validated capture facts into the strict Core measurement DTO without observing anything. */
@@ -54,7 +60,9 @@ export function projectPublicAuditDeterministicMeasurementsV2(
       completedAt: contextInput.completedAt,
     });
     const context = { ...contextInput, facts, navigationEvents };
-    const evidence = projectEvidence(facts, navigationEvents);
+    const transportRows = (contextInput.transportHttpHomepage ?? []).map((row) =>
+      parseTransportHttpHomepageEvidenceV2(row));
+    const evidence = [...projectEvidence(facts, navigationEvents), ...transportRows];
     const observations = CONTROLS.flatMap((controlId) => PHASES.map((phase) => {
       const refs = evidence.filter((row) => row.kind === evidenceKind(controlId) && row.phase === phase)
         .map((row) => row.evidenceRef);
@@ -99,8 +107,8 @@ function hasCheckpointEvidence(
   phase: PublicAuditMeasurementPhaseV1,
   checkpoint: "initial" | "after_action" | "after_reload",
 ): boolean {
-  const rows = evidence.filter((row) => row.kind === evidenceKind(control) && row.phase === phase &&
-    row.branch === branch && row.checkpoint === checkpoint);
+  const rows = evidence.filter((row) => row.kind !== "transport_http_homepage" && row.kind === evidenceKind(control) &&
+    row.phase === phase && row.branch === branch && row.checkpoint === checkpoint);
   if (control === "DS-DNS-01") {
     const expected = new Set(phaseFacts.events.filter((event) => event.checkpoint === checkpoint)
       .flatMap((event) => [event.hostname, ...(event.redirect?.followed ? [event.redirect.toHostname] : [])]));

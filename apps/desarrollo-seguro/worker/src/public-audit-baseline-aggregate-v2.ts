@@ -28,6 +28,11 @@ import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-scor
 
 export type PublicAuditBaselineAggregateInputV2 = {
   capture: PublicAuditBaselineCaptureInputV2;
+  /**
+   * Hecho `transport_http_homepage` de la portada por http:// (tarea 2 del hallazgo B). Ausente (bandera apagada):
+   * la run y el informe no cambian.
+   */
+  transportHttpHomepage?: readonly unknown[];
   reportId: string;
   startedAt: string;
   completedAt: string;
@@ -86,6 +91,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
   const composeRun = (sources: PublicAuditRunV2["sources"]): PublicAuditRunComposerV2Result => composePublicAuditRunV2({
     bundle,
     navigationEvents,
+    ...(input.transportHttpHomepage === undefined ? {} : { transportHttpHomepage: input.transportHttpHomepage }),
     runId: capture.runId,
     hostname: capture.requestedHostname,
     startedAt: input.startedAt,

@@ -54,6 +54,14 @@ Decisiones del desarrollador (modales, 2026-12-23) y dictamen n.º 22 (aprobado)
 - La portada respondida por `http://` NO entra en el bundle de captura ni en la navegación: el contrato de `navigation-events` no se relaja. El hallazgo se publica desde una medición de transporte separada. Cómo representar esa medición en el contrato de la run (nueva evidencia de transporte, su parser, evidencia publicada y validación causal) requiere decisión previa del desarrollador, porque toca contratos de core.
 - Tampoco cambia `DS-HTTP-01` para la portada en `https`.
 
+### Composición del hecho de transporte (tarea 2)
+
+- El hecho `transport_http_homepage` (tipo y parser en core, `public-audit-transport-http-homepage-v2.ts`) entra en `deterministicMeasurements.evidence` de la run solo si el llamador lo aporta. Sin él (bandera apagada, por defecto) la run, el informe y el golden no cambian.
+- El hecho se construye desde la respuesta de DS-HTTP-01 ya existente, solo si `finalScheme` es `http` con estado numérico (`buildTransportHttpHomepageFactV2`). No hay peticiones nuevas.
+- El hecho es autocontenido: lleva `hostname`, `observedAt` y `statusCode`, y su validez la fija su parser (más: UUID, ventana temporal de la run y host de la run). No se cruza con el bundle de captura ni con la navegación, que no se tocan.
+- No se publica como evidencia (`evidence` del informe) todavía: el proyector de evidencia publicada lo omite. Su presentación y el hallazgo llegan en tareas posteriores.
+- Límite conocido: la persistencia de la run (esquemas y restricciones de base de datos sobre `evidence_json`) no se ha revisado para este tipo. Antes de activar la bandera hace falta esa revisión.
+
 ### Regla (variante A)
 
 1. Hallazgo solo si la respuesta de la portada por `http://` es 2xx: el servidor sirvió contenido sin redirigir a HTTPS. Certeza `confirmed`, gravedad `grave`, `classification: "technical"`, sin preceptos ni fuentes.

@@ -1,6 +1,10 @@
 import { normalizePublicAuditHostname as normalizeHostname } from "./hostname-policy.js";
 import { presentObsoleteProtocolFieldsV1 } from "./public-audit-tls-obsolete-protocols-v1.js";
 import {
+  PUBLIC_AUDIT_TRANSPORT_HTTP_HOMEPAGE_KIND_V2,
+  parseTransportHttpHomepageEvidenceV2,
+} from "./public-audit-transport-http-homepage-v2.js";
+import {
   indexPublicAuditBrowserBeforeChoiceFactsV1,
   parsePublicAuditBrowserBeforeChoiceEvidenceV1,
   type PublicAuditBrowserBeforeChoiceEvidenceV1,
@@ -127,6 +131,20 @@ export type PublicAuditDeterministicEvidenceV1 =
       referrerPolicy: boolean;
       csp: boolean;
     })
+  /**
+   * Respuesta de la portada por `http://` (hallazgo B). Es un hecho de transporte autocontenido: no pertenece a la
+   * captura de navegación, así que no lleva `branch` y su validez la fija su propio parser.
+   */
+  | {
+      kind: "transport_http_homepage";
+      evidenceRef: string;
+      phase: "before_consent";
+      checkpoint: "initial";
+      hostname: string;
+      observedAt: string;
+      scheme: "http";
+      statusCode: number;
+    }
   | PublicAuditBrowserBeforeChoiceEvidenceV1;
 
 export type PublicAuditDeterministicMeasurementsV1 = {
@@ -233,6 +251,7 @@ function parseContext(input: PublicAuditDeterministicMeasurementsContextV1): Par
 
 function parseEvidence(input: unknown, context: ParsedContext): PublicAuditDeterministicEvidenceV1 {
   if (!isRecord(input)) invalid();
+  if (input.kind === PUBLIC_AUDIT_TRANSPORT_HTTP_HOMEPAGE_KIND_V2) return parseTransportHttpHomepageEvidence(input, context);
   const baseKeys = ["evidenceRef", "kind", "phase", "observedAt", "branch", "checkpoint", "hostname"];
   if (typeof input.evidenceRef !== "string" || !UUID.test(input.evidenceRef) ||
       !isPhase(input.phase) || !isRunTime(input.observedAt, context) || !isOneOf(BRANCHES, input.branch) ||
@@ -249,6 +268,20 @@ function parseEvidence(input: unknown, context: ParsedContext): PublicAuditDeter
     case "third_party_request": return parsePublicAuditBrowserBeforeChoiceEvidenceV1(input, context.browser);
     default: return invalid();
   }
+}
+
+/**
+ * Hecho de transporte de la portada por http:// (tarea 2 del hallazgo B). Se valida con su parser propio y además debe
+ * pertenecer al host de la run y a su ventana temporal. No se cruza con la captura: la medición se autocontiene.
+ */
+function parseTransportHttpHomepageEvidence(
+  input: Record<string, unknown>,
+  context: ParsedContext,
+): PublicAuditDeterministicEvidenceV1 {
+  const fact = parseTransportHttpHomepageEvidenceV2(input);
+  if (!UUID.test(fact.evidenceRef) || !isRunTime(fact.observedAt, context) ||
+      fact.hostname !== context.facts.requestedHostname) invalid();
+  return fact;
 }
 
 function parseDnsEvidence(
@@ -516,7 +549,8 @@ function hasRequiredObservedCoverage(
   context: ParsedContext,
 ): boolean {
   const required = requiredCheckpoints(phase);
-  const available = new Set(evidence.map(({ branch, checkpoint }) => `${branch}:${checkpoint}`));
+  const available = new Set(evidence.flatMap((row) =>
+    row.kind === "transport_http_homepage" ? [] : [`${row.branch}:${row.checkpoint}`]));
   const source = CONTROL_SOURCE[control];
   return required.every(({ branch, checkpoint }) => {
     if (!available.has(`${branch}:${checkpoint}`)) return false;

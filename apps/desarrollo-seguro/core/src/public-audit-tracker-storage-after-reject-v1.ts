@@ -49,6 +49,7 @@ export function collectPublicAuditTrackerStorageAfterRejectGroupsV1(
   const evidence = run.deterministicMeasurements.evidence;
   const beforeRejectRefsByIdentity = new Map<string, string[]>();
   for (const row of evidence) {
+    if (row.kind === "transport_http_homepage") continue;
     if (row.phase !== "before_consent" || row.checkpoint !== "initial" || row.branch !== "reject") continue;
     const identity = storageIdentityV1(row);
     if (identity === null) continue;
