@@ -497,6 +497,8 @@ describe("public audit worker loop V2 afterReject diagnosis", () => {
     expect(diagnostics).toEqual([{
       jobId: claim.jobId, stage: "processor", code: "public_browser_observation_incomplete",
       browserCodes: ["after_reject_click_uncertain"],
+    }, {
+      jobId: claim.jobId, stage: "publish", code: "public_report_published", reportId: ids.reportId, consentStatus: "none",
     }]);
     expect(ports.publish).toHaveBeenCalledOnce();
     expect(ports.fail).not.toHaveBeenCalled();
@@ -516,5 +518,73 @@ describe("public audit worker loop V2 afterReject diagnosis", () => {
 
     expect(ports.publish).not.toHaveBeenCalled();
     expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "report_validation_failed");
+  });
+});
+
+describe("public audit worker loop V2 consent stage diagnosis", () => {
+  it.each([
+    [
+      "an incomplete consent stage with its closed codes and the decision",
+      { codes: ["consent_storage_read_incomplete"], decision: { status: "indeterminate", motive: "storage_read_incomplete", detail: null } },
+      [
+        { jobId: claim.jobId, stage: "processor", code: "public_consent_stage_incomplete", browserCodes: ["consent_storage_read_incomplete"] },
+        { jobId: claim.jobId, stage: "processor", code: "public_consent_stage_decided", consentStatus: "indeterminate", consentMotive: "storage_read_incomplete" },
+        { jobId: claim.jobId, stage: "publish", code: "public_report_published", reportId: ids.reportId, consentStatus: "indeterminate", consentMotive: "storage_read_incomplete" },
+      ],
+    ],
+    [
+      "a not applicable decision without codes emits only the decision and the report link",
+      { codes: [], decision: { status: "not_applicable", motive: "no_unexempt_cookies_two_loads", detail: null } },
+      [
+        { jobId: claim.jobId, stage: "processor", code: "public_consent_stage_decided", consentStatus: "not_applicable", consentMotive: "no_unexempt_cookies_two_loads" },
+        { jobId: claim.jobId, stage: "publish", code: "public_report_published", reportId: ids.reportId, consentStatus: "not_applicable", consentMotive: "no_unexempt_cookies_two_loads" },
+      ],
+    ],
+    [
+      "a truncated decision keeps the closed detail on the decision event",
+      { codes: ["consent_observation_truncated"], decision: { status: "indeterminate", motive: "observation_truncated", detail: "consent_observation_truncated" } },
+      [
+        { jobId: claim.jobId, stage: "processor", code: "public_consent_stage_incomplete", browserCodes: ["consent_observation_truncated"] },
+        { jobId: claim.jobId, stage: "processor", code: "public_consent_stage_decided", consentStatus: "indeterminate", consentMotive: "observation_truncated", consentDetail: "consent_observation_truncated" },
+        { jobId: claim.jobId, stage: "publish", code: "public_report_published", reportId: ids.reportId, consentStatus: "indeterminate", consentMotive: "observation_truncated" },
+      ],
+    ],
+  ])("emits the consent diagnostics for %s", async (_label, consentDiagnosis, expected) => {
+    const controller = new AbortController();
+    const diagnostics: PublicAuditWorkerLoopDiagnosticV2[] = [];
+    const aggregate = { ...successResult("incomplete"), consentDiagnosis };
+    const ports = dependencies(controller, {
+      claimNext: vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
+        controller.abort();
+        return null;
+      }),
+      execute: vi.fn(async () => aggregate),
+      onDiagnostic: (event: PublicAuditWorkerLoopDiagnosticV2) => diagnostics.push(event),
+    });
+
+    await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
+
+    expect(diagnostics).toEqual(expected);
+    expect(ports.publish).toHaveBeenCalledOnce();
+  });
+
+  it("fails closed when the consent diagnosis carries an open text code", async () => {
+    const controller = new AbortController();
+    const diagnostics: PublicAuditWorkerLoopDiagnosticV2[] = [];
+    const aggregate = { ...successResult("incomplete"), consentDiagnosis: { codes: ["Cookie _ga=valor"], decision: null } };
+    const ports = dependencies(controller, {
+      claimNext: vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
+        controller.abort();
+        return null;
+      }),
+      execute: vi.fn(async () => aggregate),
+      onDiagnostic: (event: PublicAuditWorkerLoopDiagnosticV2) => diagnostics.push(event),
+    });
+
+    await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
+
+    expect(diagnostics[0]).toEqual({ jobId: claim.jobId, stage: "processor", code: "public_processor_result_invalid" });
+    expect(diagnostics.some((event) => event.code === "public_consent_stage_incomplete")).toBe(false);
+    expect(ports.publish).not.toHaveBeenCalled();
   });
 });

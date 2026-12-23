@@ -13,7 +13,7 @@ import type { PolicyPageLink } from "./public-audit-v2-cookie-policy-link-select
 import type { PassiveCookiePolicyInput } from "./public-audit-v2-cookie-policy-passive-read.js";
 import type { TrackerCookieRecognizer } from "./privacy-tracker-catalog.js";
 import { consentStageCookiePolicyOf } from "./public-audit-v2-consent-stage-cookie-policy.js";
-import type { ConsentStagePublicationLoad } from "./public-audit-v2-consent-stage-publication-types.js";
+import type { ConsentStageDiagnostic, ConsentStagePublicationLoad } from "./public-audit-v2-consent-stage-publication-types.js";
 import { publishConsentStage } from "./public-audit-v2-consent-stage-publication.js";
 
 export type ConsentStageDecisionCode = "decided" | "indeterminate" | "policy_failed";
@@ -24,6 +24,10 @@ export type ConsentStageDecisionResult = {
   readonly consentStage: PublicAuditPublishedConsentStageV2;
   /** Señal interna de la etapa de ausencia (no publicada). Spec T5c, «Señal interna». */
   readonly nonExemptCookiesBeforeChoice: boolean | null;
+  /** Diagnóstico del glue (sección 22 de la spec de «no aplica»). Solo para el registro seguro; no cambia el veredicto. */
+  readonly diagnostic: ConsentStageDiagnostic | null;
+  /** `true` si la lectura de la política lanzó y se trató como `inaccessible`. */
+  readonly policyFailed: boolean;
 };
 
 export type ReadCookiePolicy = (input: PassiveCookiePolicyInput) => Promise<PassiveCookiePolicyResult>;
@@ -51,7 +55,13 @@ export async function decideConsentStageFromLoads(input: {
   const code: ConsentStageDecisionCode = policyFailed
     ? "policy_failed"
     : publication.diagnostic === null ? "decided" : "indeterminate";
-  return { code, consentStage: publication.consentStage, nonExemptCookiesBeforeChoice: publication.nonExemptCookiesBeforeChoice };
+  return {
+    code,
+    consentStage: publication.consentStage,
+    nonExemptCookiesBeforeChoice: publication.nonExemptCookiesBeforeChoice,
+    diagnostic: publication.diagnostic,
+    policyFailed,
+  };
 }
 
 /** Enlaces de la portada recogidos en la captura de la carga. Sin captura de enlaces, no hay candidatos. */

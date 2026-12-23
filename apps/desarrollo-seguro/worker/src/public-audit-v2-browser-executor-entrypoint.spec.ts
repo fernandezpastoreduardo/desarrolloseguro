@@ -157,6 +157,19 @@ describe("public audit V2 browser executor entrypoint", () => {
     expect(readPublicAuditV2BrowserRunFailureText(lines[0] as string)).toEqual(["budget_unsupported"]);
   });
 
+  it.each([
+    ["a Chromium timeout", Object.assign(new Error("Timeout 30000ms exceeded."), { name: "TimeoutError" }), "chromium_timeout"],
+    ["a closed browser target", Object.assign(new Error("Target page, context or browser has been closed"), { name: "TargetClosedError" }), "chromium_target_closed"],
+    ["a Chromium network error", new Error("net::ERR_NAME_NOT_RESOLVED at https://example.org/?token=1"), "chromium_network_error"],
+  ])("reports %s with its closed code and no message text", async (_label, error, code) => {
+    const { deps, lines } = dependencies({ observe: async () => { throw error; } });
+
+    expect(await runPublicAuditV2BrowserExecutor(deps)).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.runtimeFailed);
+    expect(readPublicAuditV2BrowserRunFailureText(lines[0] as string)).toEqual([code]);
+    expect(lines[0]).not.toContain("token");
+    expect(lines[0]).not.toContain("example.org");
+  });
+
   it("reports an unexpected observation error as a runtime failure with no output line", async () => {
     const { deps, lines } = dependencies({ observe: async () => { throw new Error("https://example.org/private?token=1"); } });
 

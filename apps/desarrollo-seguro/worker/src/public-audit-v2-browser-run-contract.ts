@@ -372,6 +372,9 @@ export const PUBLIC_AUDIT_V2_BROWSER_RUN_FAILURE_CODES = [
   "proxy_stats_unavailable",
   "proxy_budget_exceeded",
   "cleanup_failed",
+  "chromium_target_closed",
+  "chromium_timeout",
+  "chromium_network_error",
 ] as const;
 
 export type PublicAuditV2BrowserRunFailureCode = (typeof PUBLIC_AUDIT_V2_BROWSER_RUN_FAILURE_CODES)[number];

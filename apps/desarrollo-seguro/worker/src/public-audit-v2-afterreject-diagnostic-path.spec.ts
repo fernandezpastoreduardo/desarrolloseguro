@@ -93,10 +93,14 @@ describe("diagnóstico del paso de rechazo: procesador → bucle → línea de l
       const { lines, publish, fail, observe } = await runJourney(observed({ afterReject: { status } }));
 
       expect(observe).toHaveBeenCalledWith(claim.targetUrl, expect.any(AbortSignal), expect.objectContaining({ afterReject: true }));
-      expect(lines).toHaveLength(1);
+      expect(lines).toHaveLength(2);
       expect(JSON.parse(lines[0]!)).toEqual({
         type: "public_audit_v2_diagnostic", jobId: JOB_ID, stage: "processor",
         code: "public_browser_observation_incomplete", browserCodes: [code],
+      });
+      expect(JSON.parse(lines[1]!)).toEqual({
+        type: "public_audit_v2_diagnostic", jobId: JOB_ID, stage: "publish", code: "public_report_published",
+        reportId: expect.any(String), consentStatus: "none",
       });
       expect(lines[0]).not.toContain("example.org");
       expect(lines[0]).not.toContain("https");
@@ -112,6 +116,9 @@ describe("diagnóstico del paso de rechazo: procesador → bucle → línea de l
     expect(lines.map((line) => JSON.parse(line))).toEqual([{
       type: "public_audit_v2_diagnostic", jobId: JOB_ID, stage: "processor",
       code: "public_browser_observation_incomplete", browserCodes: ["after_reject_not_attempted"],
+    }, {
+      type: "public_audit_v2_diagnostic", jobId: JOB_ID, stage: "publish", code: "public_report_published",
+      reportId: expect.any(String), consentStatus: "none",
     }]);
     expect(publish).toHaveBeenCalledOnce();
     expect(fail).not.toHaveBeenCalled();
@@ -122,7 +129,8 @@ describe("diagnóstico del paso de rechazo: procesador → bucle → línea de l
       afterReject: { status: "applied", observedAt: "2026-12-20T10:00:05.000Z", cookies: [], webStorage: [], thirdPartyRequests: [], pageLoad: "complete", pendingRequestCount: 0 },
     }));
 
-    expect(lines).toEqual([]);
+    // Solo el evento de informe publicado: la lectura aplicada no produce diagnóstico de captura.
+    expect(lines.map((line) => JSON.parse(line).code)).toEqual(["public_report_published"]);
     expect(fail).not.toHaveBeenCalled();
     expect(publish).toHaveBeenCalledOnce();
   });
