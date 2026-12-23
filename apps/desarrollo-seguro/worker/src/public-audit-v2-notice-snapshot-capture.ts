@@ -154,7 +154,22 @@ function buildWalkVocabulary(): NoticeWalkVocabulary {
 
 /** Presencia de la API TCF en el documento principal: solo se comprueba que exista la función, nunca su contenido. */
 async function readTcfApiPresence(main: Frame): Promise<boolean> {
-  return main.evaluate(() => typeof (globalThis as Record<string, unknown>).__tcfapi === "function");
+  return withDeadline(
+    main.evaluate(() => typeof (globalThis as Record<string, unknown>).__tcfapi === "function"),
+    SMALL_EVALUATE_DEADLINE_MS,
+  );
+}
+
+/** Plazo de cada evaluación pequeña de la página: una página ocupada no bloquea la captura más allá de este límite. */
+const SMALL_EVALUATE_DEADLINE_MS = 5_000;
+
+/** Espera `work` como mucho `ms`; si vence, rechaza con el fallo de lectura de la observación (no supone ausencia). */
+export function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new BrowserObservationError("observation_read_failed")), ms);
+  });
+  return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
 }
 
 function originOf(url: string): string | null {

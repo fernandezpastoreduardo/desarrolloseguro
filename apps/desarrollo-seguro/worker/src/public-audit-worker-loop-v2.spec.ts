@@ -288,7 +288,7 @@ describe("public audit worker loop V2", () => {
     expect(ports.publish).not.toHaveBeenCalled();
   });
 
-  it("terminates the loop if the processor does not confirm cleanup within its grace", async () => {
+  it("fails the job under the lease before terminating when the processor does not confirm cleanup within its grace", async () => {
     const controller = new AbortController();
     const ports = dependencies(controller, {
       processorTimeoutMs: 1,
@@ -302,7 +302,7 @@ describe("public audit worker loop V2", () => {
 
     expect(ports.claimNext).toHaveBeenCalledOnce();
     expect(ports.publish).not.toHaveBeenCalled();
-    expect(ports.fail).not.toHaveBeenCalled();
+    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "capture_failed");
   });
 
   it("marks a processor cleanup failure only after confirming the same lease", async () => {
@@ -451,6 +451,32 @@ function assignDefined(target: Record<string, unknown>, values: Record<string, u
     if (value !== undefined) target[key] = value;
   }
 }
+
+describe("public audit worker loop V2 progress outside the closed vocabulary", () => {
+  it("closes the job under the lease with a failure when the processor emits an unknown progress stage", async () => {
+    const controller = new AbortController();
+    const ports = dependencies(controller, {
+      claimNext: vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
+        controller.abort();
+        return null;
+      }),
+    });
+    const deps = {
+      ...ports.dependencies,
+      createProcessor: (onProgress: (progress: { stage: string; code: string }) => void) => ({
+        execute: vi.fn(async () => {
+          onProgress({ stage: "consent_stage", code: "decided" });
+          return successResult();
+        }),
+      }),
+    };
+
+    await createPublicAuditWorkerLoopV2(deps).run(controller.signal);
+
+    expect(ports.publish).not.toHaveBeenCalled();
+    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "report_validation_failed");
+  });
+});
 
 describe("public audit worker loop V2 afterReject diagnosis", () => {
   it("accepts the closed after-reject code as the browser diagnosis and emits it on the internal channel", async () => {

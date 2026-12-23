@@ -8,6 +8,7 @@ import { captureNoticeSnapshot } from "./public-audit-v2-notice-snapshot-capture
 import { detectPublicAuditV2Notice } from "./public-audit-v2-notice-detector.js";
 import type { PublicAuditV2NoticeSnapshot } from "./public-audit-v2-notice-snapshot.js";
 import { NOTICE_SNAPSHOT_SETTLE_MS } from "./public-audit-v2-notice-snapshot-limits.js";
+import { consentStageCaptureIssues } from "./public-audit-v2-consent-stage-transport.js";
 
 /*
  * Chromium real contra fixtures servidos en loopback. Cada caso sirve su página y, cuando hace falta, un frame de otro
@@ -66,6 +67,28 @@ describe.skipIf(!chromiumAvailable)("public audit V2 notice snapshot capture (Ch
     });
     return snapshot;
   }
+
+  it("captures control labels with line breaks as a snapshot the consent stage transport accepts", { timeout: 60_000 }, async () => {
+    // Los textos de los controles reales llevan saltos de línea y sangrías del HTML: el validador de la etapa no los admite.
+    const origin = await serve({
+      "/": {
+        body: `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Fixture</title></head><body>
+<div id="cookie-banner" class="cookie-notice" role="dialog"><p>${PAGE_SECRET_TEXT}</p>
+  <button>
+    Rechazar
+    todo
+  </button>
+  <a href="/politica" aria-label="Configurar\ttodo">Configurar</a></div>
+<main><p>Portada</p></main></body></html>`,
+      },
+    });
+    const snapshot = await captureOn(`${origin}/`);
+    const labels = JSON.stringify(snapshot).match(/"labelText":"[^"]*"/gu) ?? [];
+
+    expect(labels.length).toBeGreaterThan(0);
+    expect(labels.some((label) => /\\[nt]/u.test(label))).toBe(false);
+    expect(consentStageCaptureIssues({ snapshot, controlNodes: [] })).toEqual([]);
+  });
 
   it("detects a banner with accept and reject controls in the main document, without leaking page text or URLs", { timeout: 60_000 }, async () => {
     const origin = await serve({

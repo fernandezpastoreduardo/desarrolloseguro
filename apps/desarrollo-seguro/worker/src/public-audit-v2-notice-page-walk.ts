@@ -52,9 +52,14 @@ export function walkNoticeScope(input: NoticeWalkInput): NoticeWalkResult {
     treeNodesEmitted: number;
   } = { truncation: null, domElementsVisited: 0, treeNodesEmitted: 0 };
 
+  /**
+   * Etiqueta de un control: espacios y caracteres de control colapsados a un espacio antes de recortar al límite. Así no
+   * sale ningún salto de línea ni tabulación (el validador de la etapa de consentimiento los rechaza).
+   */
   function labelOf(element: Element): string {
+    const collapse = (value: string): string => value.replace(/[\p{Cc}\s]+/gu, " ").trim();
     const ariaLabel = element.getAttribute("aria-label");
-    if (ariaLabel !== null && ariaLabel.trim() !== "") return ariaLabel.slice(0, input.labelChars);
+    if (ariaLabel !== null && collapse(ariaLabel) !== "") return collapse(ariaLabel).slice(0, input.labelChars);
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     let text = "";
     let current = walker.nextNode();
@@ -62,7 +67,7 @@ export function walkNoticeScope(input: NoticeWalkInput): NoticeWalkResult {
       text += current.textContent ?? "";
       current = walker.nextNode();
     }
-    return text.slice(0, input.labelChars);
+    return collapse(text).slice(0, input.labelChars);
   }
 
   function visitChildren(parent: ParentNode, depth: number): PublicAuditV2NoticeNode[] {

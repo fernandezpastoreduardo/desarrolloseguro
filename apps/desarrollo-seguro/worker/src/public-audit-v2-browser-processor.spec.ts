@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import type { ScanCheck } from "@desarrolloseguro/persistence";
+import { isPublicAuditV2ProgressCode, isPublicAuditV2ProgressStage } from "@desarrolloseguro/core";
 import { createPrivacyTrackerSeed } from "./privacy-tracker-seed.js";
 import { createPublicAuditV2BrowserProcessor } from "./public-audit-v2-browser-processor.js";
 import {
@@ -547,7 +548,7 @@ describe("createPublicAuditV2BrowserProcessor consent stage request (T2b, tarea 
     expect(observe).toHaveBeenNthCalledWith(1, CLAIM.targetUrl, expect.any(AbortSignal), expect.objectContaining({ afterReject: false }));
     expect(observe).toHaveBeenNthCalledWith(2, CLAIM.targetUrl, expect.any(AbortSignal), expect.objectContaining({ afterReject: false, consentStage: true }));
     expect(observe).toHaveBeenNthCalledWith(3, CLAIM.targetUrl, expect.any(AbortSignal), expect.objectContaining({ afterReject: false, consentStage: true }));
-    expect(onProgress).toHaveBeenCalledWith({ stage: "consent_stage", code: "completed" });
+    expect(onProgress).not.toHaveBeenCalledWith(expect.objectContaining({ stage: "consent_stage" }));
   });
 
   it("with the flag on, a consent load that throws does not change the report and is reported as failed", async () => {
@@ -564,8 +565,48 @@ describe("createPublicAuditV2BrowserProcessor consent stage request (T2b, tarea 
     const { instance: offInstance } = processor({ observe: async () => observed() });
     const offResult = await offInstance.execute(CLAIM, signal()) as { outcome: string };
     expect(result.outcome).toBe(offResult.outcome);
-    expect(onProgress).toHaveBeenCalledWith({ stage: "consent_stage", code: "failed" });
+    expect(onProgress).not.toHaveBeenCalledWith(expect.objectContaining({ stage: "consent_stage" }));
     expect(JSON.stringify(result)).not.toContain("secret internal detail");
+  });
+
+  it("with the flag on, every progress event belongs to the closed core vocabulary (the worker rejects any other and aborts the job)", async () => {
+    const { instance, onProgress } = processor({
+      consentStage: true,
+      readCookiePolicy: async () => ({ status: "not_read", reason: "not_found" }),
+      observe: async () => observed({ consentStageCapture: CAPTURE }),
+    });
+    await instance.execute(CLAIM, signal());
+    const invalid = onProgress.mock.calls
+      .map(([event]) => event as { stage: string; code: string })
+      .filter((event) => !isPublicAuditV2ProgressStage(event.stage) || !isPublicAuditV2ProgressCode(event.code));
+    expect(invalid).toEqual([]);
+  });
+
+  it("with the flag on and a decided stage, the consent phase closes as completed through the sequence", async () => {
+    const EMPTY = { snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document" as const, nodes: [] }] }, controlNodes: [] };
+    const { instance, onProgress } = processor({
+      consentStage: true,
+      readCookiePolicy: async () => ({ status: "not_read", reason: "not_found" }),
+      observe: async (_url, _signal, options) => options.consentStage === true ? observed({ consentStageCapture: EMPTY }) : observed(),
+    });
+    await instance.execute(CLAIM, signal());
+    expect(onProgress.mock.calls.filter(([e]) => e.stage === "consent")).toEqual([
+      [{ stage: "consent", code: "started" }],
+      [{ stage: "consent", code: "completed" }],
+    ]);
+  });
+
+  it("with the flag on and a consent load that fails, the consent phase closes as failed", async () => {
+    const { instance, onProgress } = processor({
+      consentStage: true,
+      readCookiePolicy: async () => ({ status: "not_read", reason: "not_found" }),
+      observe: async (_url, _signal, options) => {
+        if (options.consentStage === true) throw new Error("secret internal detail");
+        return observed();
+      },
+    });
+    await instance.execute(CLAIM, signal());
+    expect(onProgress.mock.calls.filter(([e]) => e.stage === "consent").at(-1)).toEqual([{ stage: "consent", code: "failed" }]);
   });
 
   it("with the flag off, no consent load runs and no consent progress is emitted", async () => {
@@ -590,7 +631,7 @@ describe("createPublicAuditV2BrowserProcessor cookie policy read (T2b, tarea 3b-
     policyLinks: [{ href: "https://example.org/politica-cookies", text: "Política", location: "footer" }],
   } as const;
 
-  it("with the consent stage and the reader, reads the policy after the two loads and reports the decision as progress only", async () => {
+  it("with the consent stage and the reader, reads the policy after the two loads and keeps the decision out of progress", async () => {
     const readCookiePolicy = vi.fn(async () => ({ status: "not_read", reason: "not_found" }));
     const { instance, observe, onProgress } = processor({
       consentStage: true,
@@ -601,7 +642,7 @@ describe("createPublicAuditV2BrowserProcessor cookie policy read (T2b, tarea 3b-
     expect(observe).toHaveBeenCalledTimes(3);
     expect(readCookiePolicy).toHaveBeenCalledTimes(1);
     expect(readCookiePolicy).toHaveBeenCalledWith({ siteHostname: CLAIM.hostname, links: [{ href: "https://example.org/politica-cookies", text: "Política", location: "footer" }] });
-    expect(onProgress).toHaveBeenCalledWith({ stage: "consent_stage", code: "decided" });
+    expect(onProgress).not.toHaveBeenCalledWith(expect.objectContaining({ stage: "consent_stage" }));
     expect(JSON.stringify(result)).not.toContain("politica-cookies");
   });
 
@@ -615,7 +656,7 @@ describe("createPublicAuditV2BrowserProcessor cookie policy read (T2b, tarea 3b-
     const { instance: plain } = processor({ consentStage: true, observe: async () => observed({ consentStageCapture: LINK_CAPTURE }) });
     const withoutReader = await plain.execute(CLAIM, signal()) as { outcome: string };
     expect(withFailure.outcome).toBe(withoutReader.outcome);
-    expect(onProgress).toHaveBeenCalledWith({ stage: "consent_stage", code: "policy_failed" });
+    expect(onProgress).not.toHaveBeenCalledWith(expect.objectContaining({ stage: "consent_stage" }));
     expect(JSON.stringify(withFailure)).not.toContain("secret page detail");
   });
 
@@ -652,7 +693,7 @@ describe("createPublicAuditV2BrowserProcessor consent stage in the report (T5c, 
     const result = await instance.execute(CLAIM, signal()) as { report: Record<string, unknown> };
     const report = result.report as { consentStage?: unknown; coverage: { essentialObservationStatus: string }; score: { state: string } };
 
-    expect(onProgress).toHaveBeenCalledWith({ stage: "consent_stage", code: "decided" });
+    expect(onProgress).not.toHaveBeenCalledWith(expect.objectContaining({ stage: "consent_stage" }));
     expect(report.consentStage).toEqual({ status: "not_applicable", motive: "no_unexempt_cookies_two_loads" });
     expect(report.coverage.essentialObservationStatus).toBe("complete");
     expect(report.score.state).toBe("scored");
