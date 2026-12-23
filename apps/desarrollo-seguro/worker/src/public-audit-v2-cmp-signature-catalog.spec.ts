@@ -41,8 +41,13 @@ describe("catálogo de CMP: reconocimiento", () => {
     expect(findCmpIdsByDomId("CybotCookiebotDialogBodyButtonDecline")).toEqual(["cookiebot"]);
   });
 
+  it("reconoce el contenedor de Cookiebot documentado, sin distinguir mayúsculas", () => {
+    expect(findCmpIdsByDomId("CybotCookiebotDialog")).toEqual(["cookiebot"]);
+    expect(findCmpIdsByDomId("cybotcookiebotdialog")).toEqual(["cookiebot"]);
+  });
+
   it("no reconoce identificadores no documentados en fuentes verificadas", () => {
-    expect(findCmpIdsByDomId("CybotCookiebotDialog")).toEqual([]);
+    expect(findCmpIdsByDomId("CybotCookiebotDialogBody")).toEqual([]);
     expect(findCmpIdsByDomId("iubenda-cs-container")).toEqual([]);
     expect(findCmpIdsByDomId("onetrust-pc-sdk")).toEqual([]);
   });

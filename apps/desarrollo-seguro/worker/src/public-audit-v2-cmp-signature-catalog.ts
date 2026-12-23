@@ -7,7 +7,7 @@
  * de verificación (`agentic-guidelines/desarrollo-seguro/public-audit-v2-cmp-containers.md`). Sin fuente verificada no se añade.
  */
 
-export const CMP_SIGNATURE_CATALOG_VERSION = "2026-12-22.1";
+export const CMP_SIGNATURE_CATALOG_VERSION = "2026-12-23.1";
 
 /** Contenedor de CMP con fuente oficial verificada. */
 export type CmpContainerEntry = {
@@ -62,7 +62,15 @@ export const CMP_SIGNATURE_CATALOG: readonly CmpSignatureEntry[] = [
     source:
       "https://support.cookiebot.com/hc/en-us/articles/360003921454-Can-I-build-my-own-fully-customized-cookie-consent-banner-Cookiebot-Admin",
     domIds: ["CybotCookiebotDialogBodyButtonDecline"],
-    containers: [],
+    containers: [
+      {
+        domId: "CybotCookiebotDialog",
+        source:
+          "https://support.cookiebot.com/hc/en-us/articles/360003922714-Overriding-styles-for-the-cookie-banner-with-an-external-stylesheet",
+        quote: "#CybotCookiebotDialog input:checked+.CybotCookiebotDialogBodyLevelButtonSlider { background-color: #1032CF; }",
+        verifiedOn: "2026-12-23",
+      },
+    ],
   },
   {
     id: "iubenda",

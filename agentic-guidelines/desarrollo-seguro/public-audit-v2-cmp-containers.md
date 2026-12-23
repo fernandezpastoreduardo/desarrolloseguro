@@ -30,16 +30,19 @@ No incluye: derivar `consentContainer` en la captura (sigue pendiente de la tare
 | OneTrust | `onetrust-banner-sdk` | [Configuring the Banner and Preference Center for Paywall Compatibility](https://docs.onetrust.com/en/consent--preferences/cookie-consent/interactive-advertising-bureau-iab/configuring-the-banner-and-preference-center-for-paywall-compatibility) | «#onetrust-banner-sdk» en el bloque «Banner Custom CSS» (paso 2, Styling) |
 | OneTrust | `onetrust-consent-sdk` | Misma página | «#onetrust-consent-sdk» en el bloque «Banner Custom CSS» (paso 2) |
 | iubenda | `iubenda-cs-banner` | [How to Configure Your Privacy Controls and Cookie Solution (Advanced Guide)](https://www.iubenda.com/en/help/1205-how-to-configure-your-cookie-solution-advanced-guide-2/), sección 5.1 «Banner settings» | «#iubenda-cs-banner + *» y «the HTML code of the banner is injected into the site as the first element of the BODY» |
+| Cookiebot | `CybotCookiebotDialog` | [Overriding styles for the cookie banner with an external stylesheet](https://support.cookiebot.com/hc/en-us/articles/360003922714-Overriding-styles-for-the-cookie-banner-with-an-external-stylesheet) (`verifiedOn` 2026-12-23) | «#CybotCookiebotDialog input:checked+.CybotCookiebotDialogBodyLevelButtonSlider { background-color: #1032CF; }» (bloque CSS del artículo). La página también dice «Nearly every element on a Cookiebot banner has a unique ID or a CSS class.» |
+
+Nota de verificación: la lectura de la página de Cookiebot la hizo el desarrollador en su navegador (la URL responde 403 a la lectura automática del agente) y pegó el texto para el catálogo. No es una lectura del agente. Las citas se tomaron de ese texto pegado.
 
 ## 5. Pendiente y excluido
 
-- **Cookiebot (`CybotCookiebotDialog`).** No añadido. Las páginas de soporte de Cookiebot (`support.cookiebot.com`) responden 403 a la lectura directa (WebFetch y curl). Los extractos de búsqueda citan `#CybotCookiebotDialog` como prefijo de estilos, pero no hay cita literal verificada. Queda pendiente de una lectura de la página o de otra fuente oficial legible.
+- **Cookiebot, controles de botones.** `CybotCookiebotDialogBodyButtonDecline` sigue como estaba (verificado por extracto en la spec de observación de rechazo). Los ids `CybotCookiebotDialogBodyButtonAccept` y `CybotCookiebotDialogBodyLevelButtonCustomize` no están citados en la página verificada, así que no se añaden. Queda pendiente encontrar una fuente oficial que los cite.
 - **OneTrust `onetrust-pc-sdk`** (centro de preferencias) y el botón de rechazo ya cubierto: no añadidos en esta tarea; la página del centro de preferencias no describe el identificador más allá de bloques de CSS.
 
 ## 6. Criterios de aceptación
 
-- AC1. Test de módulo: `findCmpIdsByDomId` reconoce `onetrust-banner-sdk`, `onetrust-consent-sdk` e `iubenda-cs-banner` (sin distinguir mayúsculas) y devuelve `onetrust` / `iubenda`.
-- AC2. Test de módulo: no reconoce `CybotCookiebotDialog`, `iubenda-cs-container` ni `onetrust-pc-sdk` (no documentados en fuentes verificadas).
+- AC1. Test de módulo: `findCmpIdsByDomId` reconoce `onetrust-banner-sdk`, `onetrust-consent-sdk`, `iubenda-cs-banner` y `CybotCookiebotDialog` (sin distinguir mayúsculas) y devuelve `onetrust` / `iubenda` / `cookiebot`.
+- AC2. Test de módulo: no reconoce `CybotCookiebotDialogBody`, `iubenda-cs-container` ni `onetrust-pc-sdk` (no documentados en fuentes verificadas).
 - AC3. Test de catálogo: cada contenedor tiene `source` https, `quote` no vacía que contiene su `domId` y `verifiedOn` con formato de fecha.
 - AC4. El control `onetrust-reject-all-handler` y `CybotCookiebotDialogBodyButtonDecline` se siguen reconociendo.
 - AC5. Regresión MVP: el criterio «información sobre cookies» y la regla de ausencia de aviso no cambian en los tests existentes del detector de aviso, dos cargas y captura del snapshot, salvo la versión del catálogo.
