@@ -31,12 +31,15 @@ No incluye: derivar `consentContainer` en la captura (sigue pendiente de la tare
 | OneTrust | `onetrust-consent-sdk` | Misma página | «#onetrust-consent-sdk» en el bloque «Banner Custom CSS» (paso 2) |
 | iubenda | `iubenda-cs-banner` | [How to Configure Your Privacy Controls and Cookie Solution (Advanced Guide)](https://www.iubenda.com/en/help/1205-how-to-configure-your-cookie-solution-advanced-guide-2/), sección 5.1 «Banner settings» | «#iubenda-cs-banner + *» y «the HTML code of the banner is injected into the site as the first element of the BODY» |
 | Cookiebot | `CybotCookiebotDialog` | [Overriding styles for the cookie banner with an external stylesheet](https://support.cookiebot.com/hc/en-us/articles/360003922714-Overriding-styles-for-the-cookie-banner-with-an-external-stylesheet) (`verifiedOn` 2026-12-23) | «#CybotCookiebotDialog input:checked+.CybotCookiebotDialogBodyLevelButtonSlider { background-color: #1032CF; }» (bloque CSS del artículo). La página también dice «Nearly every element on a Cookiebot banner has a unique ID or a CSS class.» |
+| Cookiebot | `CybotCookiebotDialogBodyButtonsWrapper` | Observado en un despliegue real (`sourceType` `observed_real_deployment`, 2026-12-23) | «<div id="CybotCookiebotDialogBodyButtonsWrapper">» |
 
 Nota de verificación: la lectura de la página de Cookiebot la hizo el desarrollador en su navegador (la URL responde 403 a la lectura automática del agente) y pegó el texto para el catálogo. No es una lectura del agente. Las citas se tomaron de ese texto pegado.
 
+Excepción acotada a Cookiebot (decisión del desarrollador, 2026-12-23): el envoltorio de botones se acepta como contenedor observado en un despliegue real. No es documentación oficial. El HTML estaba traducido automáticamente por el navegador; el sitio original es probablemente inglés. La cita conserva solo el atributo id literal. Este contenedor no cambia el criterio de reconocimiento. El control `CybotCookiebotDialogBodyButtonDecline` queda verificado por esta misma vía de observación.
+
 ## 5. Pendiente y excluido
 
-- **Cookiebot, controles de botones.** `CybotCookiebotDialogBodyButtonDecline` sigue como estaba (verificado por extracto en la spec de observación de rechazo). Los ids `CybotCookiebotDialogBodyButtonAccept` y `CybotCookiebotDialogBodyLevelButtonCustomize` no están citados en la página verificada, así que no se añaden. Queda pendiente encontrar una fuente oficial que los cite.
+- **Cookiebot, controles de botones.** Observados en el mismo despliegue real, pero no añadidos como controles en esta tarea (el alcance acordado era contenedor y Decline): `CybotCookiebotDialogBodyLevelButtonLevelOptinAllowAll` («Permitir todas»), `CybotCookiebotDialogBodyLevelButtonCustomize` («Personalizar») y `CybotCookiebotDialogBodyLevelButtonLevelOptinAllowallSelection` («Permitir la selección»). Decidir si se incorporan como controles con la misma excepción observada.
 - **OneTrust `onetrust-pc-sdk`** (centro de preferencias) y el botón de rechazo ya cubierto: no añadidos en esta tarea; la página del centro de preferencias no describe el identificador más allá de bloques de CSS.
 
 ## 6. Criterios de aceptación

@@ -14,14 +14,35 @@ describe("catálogo de CMP: entradas", () => {
     }
   });
 
-  it("cada contenedor tiene fuente https, cita literal con su identificador y fecha de verificación", () => {
+  it("cada contenedor tiene cita literal con su identificador y fecha de verificación", () => {
     for (const entry of CMP_SIGNATURE_CATALOG) {
       for (const container of entry.containers) {
-        expect(container.source).toMatch(/^https:\/\//u);
         expect(container.quote).toContain(container.domId);
         expect(container.verifiedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/u);
       }
     }
+  });
+
+  it("un contenedor de documentación oficial tiene fuente https; uno observado no declara URL", () => {
+    for (const entry of CMP_SIGNATURE_CATALOG) {
+      for (const container of entry.containers) {
+        if (container.sourceType === "official_documentation") {
+          expect(container.source).toMatch(/^https:\/\//u);
+        } else {
+          expect(container.sourceType).toBe("observed_real_deployment");
+          expect("source" in container).toBe(false);
+        }
+      }
+    }
+  });
+
+  it("el contenedor observado de Cookiebot se registra como observado en un despliegue real", () => {
+    const cookiebot = CMP_SIGNATURE_CATALOG.find((entry) => entry.id === "cookiebot");
+    const wrapper = cookiebot?.containers.find((container) => container.domId === "CybotCookiebotDialogBodyButtonsWrapper");
+    expect(wrapper).toMatchObject({
+      sourceType: "observed_real_deployment",
+      verifiedOn: "2026-12-23",
+    });
   });
 
   it("la versión del catálogo está en formato fecha.número", () => {
@@ -44,6 +65,10 @@ describe("catálogo de CMP: reconocimiento", () => {
   it("reconoce el contenedor de Cookiebot documentado, sin distinguir mayúsculas", () => {
     expect(findCmpIdsByDomId("CybotCookiebotDialog")).toEqual(["cookiebot"]);
     expect(findCmpIdsByDomId("cybotcookiebotdialog")).toEqual(["cookiebot"]);
+  });
+
+  it("reconoce el envoltorio de botones de Cookiebot observado en despliegue real", () => {
+    expect(findCmpIdsByDomId("CybotCookiebotDialogBodyButtonsWrapper")).toEqual(["cookiebot"]);
   });
 
   it("no reconoce identificadores no documentados en fuentes verificadas", () => {

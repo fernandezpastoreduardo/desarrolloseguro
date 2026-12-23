@@ -470,10 +470,6 @@ Aplazados por decisión del desarrollador en la spec [`public-audit-v2-mvp-integ
 - **Verificación `ttp`.** Verificación de la cadena de confianza pendiente.
 - **Reparto de agentes en `AGENTS.md`.** La decisión Q9 de la spec (planificador Opus y ejecutores Sonnet para la presentación) no coincide con la norma de reparto de `AGENTS.md` (subagentes Haiku). Hay que alinear el texto antes de usarla.
 
-## Etapa de consentimiento: fuentes oficiales de contenedores de CMP
-
-Aplazado por decisión del desarrollador (2026-12-22). Pendiente solo Cookiebot, controles de botones: `CybotCookiebotDialogBodyButtonAccept` y `CybotCookiebotDialogBodyLevelButtonCustomize` no están citados en una fuente oficial verificada. Hay que encontrar esa cita en documentación oficial de Cookiebot o Usercentrics, o descartarlos, antes de añadirlos al catálogo, subiendo `CMP_SIGNATURE_CATALOG_VERSION`. El contenedor `CybotCookiebotDialog` ya está en el catálogo (2026-12-23, lectura del desarrollador). Especificación: [`public-audit-v2-cmp-containers.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-cmp-containers.md).
-
 ## Registro pasivo de la política con declaraciones técnicas o necesarias
 
 Aplazado por decisión del agente principal (2026-12-22, opción B, revisable). La lectura pasiva de la política de cookies (CP3) solo conserva las cinco categorías de R1. Una cookie no reconocida que la política declara técnica o necesaria se clasifica `undeclared`, no `declared_technical` (Q6 de [`public-audit-v2-mvp-integration.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-mvp-integration.md), sección 9). Opción A: ampliar el registro para conservar también esas declaraciones, con su cambio de spec y pruebas, y distinguir `declared_technical`.
