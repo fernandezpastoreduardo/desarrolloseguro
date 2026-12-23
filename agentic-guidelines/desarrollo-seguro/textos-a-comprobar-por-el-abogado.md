@@ -32,7 +32,5 @@ Presentación en el informe de la línea de método y el descargo del reconocimi
 
 ## Flags de cookies propias (corte 3c-A)
 
-| Id | Ubicación (archivo y constante, y dónde se ve) | Texto provisional | Motivo |
-|---|---|---|---|
-| 3C-1 | `apps/desarrollo-seguro/core/src/public-audit-published-copy-v1.ts`, entrada `cookie_secure_flag_absent`; tarjeta del hallazgo leve | Falta el atributo Secure en cookies propias | La spec no aprueba título ni descripción del hallazgo de Secure. |
-| 3C-2 | Misma entrada, descripción | Algunas cookies instaladas por el propio sitio no llevan el atributo Secure, así que el navegador puede enviarlas también por conexiones sin cifrar. | Texto llano provisional; no bloquea. |
+Sin textos pendientes: aprobados por el dictamen n.º 21 (A.2). Literales definitivos en `cookie_secure_flag_absent` de `public-audit-published-copy-v1.ts`.
+

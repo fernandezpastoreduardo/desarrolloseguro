@@ -6,6 +6,8 @@ Cuando el navegador observa, antes de que el usuario elija nada en el aviso de c
 
 El atributo `Secure` indica al navegador que la cookie solo puede enviarse por conexiones cifradas. Sin él, la cookie puede viajar también por conexiones sin cifrar.
 
+El hallazgo se titula «Cookies del dominio analizado sin atributo Secure» y dice: «Se han identificado cookies del dominio analizado que no incorporan el atributo Secure. En determinadas condiciones, el navegador podría enviarlas mediante conexiones HTTP sin cifrar.»
+
 El hallazgo:
 
 - es **leve** (gravedad baja) y no tiene precepto legal, ni multa, ni tope de nota;

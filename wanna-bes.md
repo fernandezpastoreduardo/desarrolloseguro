@@ -480,10 +480,21 @@ Aplazado por decisión del agente principal (2026-12-22, opción B, revisable). 
 
 ## Cookies propias: atributos HttpOnly y SameSite
 
-Aplazado por decisión del desarrollador (2026-12-23). El corte 3c-A del hallazgo de cookies propias solo evalúa el atributo `Secure`. Retomar `HttpOnly` y `SameSite` exige:
+Aplazado por decisión del desarrollador (2026-12-23). Especificación lista para implementar en otra tarea; criterios del dictamen n.º 22, §7 (abogado prevalece, norma 32). El corte 3c-A solo evalúa `Secure`.
 
-- un lector de la política de cookies por cookie que empareje el nombre exacto con la declaración;
-- los términos que cuentan como «sesión» o «técnica» en esa declaración;
-- revisión jurídica de esos criterios.
+**Regla.** No se exige `HttpOnly` ni `SameSite` de forma indiscriminada.
 
-Solo se evaluarían cookies propias que la política declare de sesión o técnicas. Las no declaradas quedan como evidencia sin hallazgo. Especificación: [`public-audit-v2-cookie-flags-findings.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-cookie-flags-findings.md), sección «Pendiente».
+- **HttpOnly:** solo para una cookie de sesión autenticada acreditada (hallazgo moderado, sin tope, naturaleza técnica). Sin acreditación de sesión autenticada no hay hallazgo.
+- **SameSite:** `Strict`, `Lax` o `None` con `Secure` no generan hallazgo. `None` sin `Secure` se evalúa. Si la cookie de sesión autenticada no declara `SameSite`, es informativo, sin penalización. Una finalidad desconocida no se eleva a hallazgo.
+
+**Vocabulario documental.** «técnica», «sesión», «autenticación», «identificador de sesión» y «no técnica» solo cuentan en declaraciones atribuidas al sitio en su política. No se clasifica por una palabra aislada; se respetan contexto y negaciones.
+
+**Emparejamiento con la política.** Nombre exacto (distingue mayúsculas), asociación inequívoca, dominio compatible y sin contradicciones. Comodines solo si están documentados. Nunca por subcadena. Se conservan URL, fecha y fragmento de la política. Los atributos se verifican de forma independiente.
+
+**Literales propuestos (no aprobados como definitivos hasta su implementación):**
+
+- HttpOnly, hallazgo: «Se ha identificado una cookie utilizada para gestionar una sesión autenticada que no incorpora el atributo HttpOnly. La ausencia de este atributo puede permitir que su contenido sea accesible mediante código JavaScript ejecutado en el sitio web.»
+- HttpOnly, respaldo documental: «Según la información publicada por el sitio web, esta cookie se utiliza para gestionar una sesión autenticada. Durante el análisis se observó que no incorporaba el atributo HttpOnly.»
+- SameSite ausente, informativo: «Se ha identificado una cookie utilizada para gestionar una sesión autenticada sin una declaración explícita del atributo SameSite. Las restricciones aplicadas a su envío pueden depender del comportamiento predeterminado del navegador.»
+
+Especificación: [`public-audit-v2-cookie-flags-findings.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-cookie-flags-findings.md), sección «Pendiente».

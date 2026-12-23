@@ -112,8 +112,8 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
     description: "La respuesta del sitio no incluye Referrer-Policy, por lo que el navegador decide cuánta información de origen envía a otros sitios.",
   },
   cookie_secure_flag_absent: {
-    title: "Falta el atributo Secure en cookies propias",
-    description: "Algunas cookies instaladas por el propio sitio no llevan el atributo Secure, así que el navegador puede enviarlas también por conexiones sin cifrar.",
+    title: "Cookies del dominio analizado sin atributo Secure",
+    description: "Se han identificado cookies del dominio analizado que no incorporan el atributo Secure. En determinadas condiciones, el navegador podría enviarlas mediante conexiones HTTP sin cifrar.",
   },
   tracking_storage_before_choice: {
     title: "Incumplimiento legal acreditado: cookies de seguimiento antes de elegir",

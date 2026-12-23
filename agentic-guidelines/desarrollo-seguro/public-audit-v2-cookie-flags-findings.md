@@ -27,9 +27,11 @@ Regla causal: `cookie_flag_absent_v1`. Grupo causal por hallazgo, `factGroupRef`
 
 ## Textos (español llano; detalle técnico fuera del texto principal)
 
-Títulos y descripciones provisionales: no bloquean el corte. Se registran en [`textos-a-comprobar-por-el-abogado.md`](textos-a-comprobar-por-el-abogado.md).
+Textos aprobados por el dictamen n.º 21 (ver lista [`textos-a-comprobar-por-el-abogado.md`](textos-a-comprobar-por-el-abogado.md), sección de flags de cookies).
 
-- `cookie_secure_flag_absent`: título provisional «Falta el atributo Secure en cookies propias». Descripción provisional: «Algunas cookies instaladas por el propio sitio no llevan el atributo Secure, así que el navegador puede enviarlas también por conexiones sin cifrar.»
+- `cookie_secure_flag_absent`: título «Cookies del dominio analizado sin atributo Secure». Descripción: «Se han identificado cookies del dominio analizado que no incorporan el atributo Secure. En determinadas condiciones, el navegador podría enviarlas mediante conexiones HTTP sin cifrar.»
+- Condiciones del texto (dictamen n.º 21, A.2): los atributos se verifican directamente; el dominio y el nombre de la cookie se identifican; nunca se publica su valor; el texto no afirma transmisión efectiva. Naturaleza técnica, gravedad leve, sin tope de nota, sin calificación jurídica ni cuantía sancionadora (fuente: RFC 6265, sección 4.1.2.5).
+- Decidido por el abogado (dictamen n.º 21), sustituye la decisión previa del desarrollador: los textos provisionales anteriores quedan aprobados con esta redacción, sin pasar por la lista de textos pendientes.
 
 ## Criterios de aceptación (corte 3c-A)
 
@@ -39,6 +41,11 @@ Títulos y descripciones provisionales: no bloquean el corte. Se registran en [`
 
 ## Pendiente (corte 3c-B: HttpOnly y SameSite), aplazado
 
-Aplazado por decisión del desarrollador (2026-12-23) en [`wanna-bes.md`](../../wanna-bes.md). Regla prevista: `HttpOnly` y `SameSite` solo se evalúan en cookies que la política de cookies o de privacidad del sitio declare como de sesión o técnicas. Las no declaradas quedan como evidencia sin hallazgo; si la política no está disponible o no identifica la cookie, no hay hallazgo.
+Aplazado por decisión del desarrollador (2026-12-23) en [`wanna-bes.md`](../../wanna-bes.md). Criterios vigentes: dictamen n.º 22, §7, que sustituye la regla anterior de cookies declaradas de sesión o técnicas (decidido por el abogado, sustituye a la decisión previa).
 
-**Bloqueo para retomarlo.** El lector actual de la política de cookies solo extrae las categorías de no exención (`analytics`, `advertising`, `tracking`, `heatmap`, `social`); las declaraciones técnicas, funcionales o necesarias se ignoran por contrato (`public-audit-v2-cookie-policy-categories.ts`). Hace falta: un lector por cookie que empareje el nombre exacto con la declaración, los términos que cuentan como «sesión» o «técnica», y revisión jurídica de esos criterios.
+- **HttpOnly:** solo para cookie de sesión autenticada acreditada: hallazgo moderado, sin tope, técnico.
+- **SameSite:** `Strict`, `Lax` o `None`+`Secure` sin hallazgo; `None` sin `Secure` se evalúa; ausente en sesión autenticada = informativo sin penalización.
+- **Vocabulario:** solo en declaraciones atribuidas de la política; sin clasificar por palabra aislada; nunca por subcadena.
+- **Emparejamiento:** nombre exacto, asociación inequívoca, dominio compatible, sin contradicciones; se conservan URL, fecha y fragmento.
+
+**Bloqueo para retomarlo.** El lector actual de la política solo extrae las categorías de no exención; las declaraciones técnicas se ignoran por contrato (`public-audit-v2-cookie-policy-categories.ts`). Falta el lector por cookie con las reglas anteriores y sus pruebas.
