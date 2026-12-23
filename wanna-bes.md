@@ -470,10 +470,6 @@ Aplazados por decisión del desarrollador en la spec [`public-audit-v2-mvp-integ
 - **Verificación `ttp`.** Verificación de la cadena de confianza pendiente.
 - **Reparto de agentes en `AGENTS.md`.** La decisión Q9 de la spec (planificador Opus y ejecutores Sonnet para la presentación) no coincide con la norma de reparto de `AGENTS.md` (subagentes Haiku). Hay que alinear el texto antes de usarla.
 
-## Etapa de consentimiento: fuentes oficiales de contenedores de CMP
-
-Aplazado por decisión del desarrollador (2026-12-22). Pendiente solo Cookiebot: el contenedor `CybotCookiebotDialog` no tiene una cita literal verificada, porque las páginas de soporte de Cookiebot responden 403 a la lectura directa. Hay que leer esa documentación por otra vía o encontrar otra fuente oficial legible y añadir el contenedor al catálogo con su `source`, `quote` y `verifiedOn`, subiendo `CMP_SIGNATURE_CATALOG_VERSION`. OneTrust (`onetrust-banner-sdk`, `onetrust-consent-sdk`) e iubenda (`iubenda-cs-banner`) ya están en el catálogo. Especificación: [`public-audit-v2-cmp-containers.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-cmp-containers.md).
-
 ## Registro pasivo de la política con declaraciones técnicas o necesarias
 
 Aplazado por decisión del agente principal (2026-12-22, opción B, revisable). La lectura pasiva de la política de cookies (CP3) solo conserva las cinco categorías de R1. Una cookie no reconocida que la política declara técnica o necesaria se clasifica `undeclared`, no `declared_technical` (Q6 de [`public-audit-v2-mvp-integration.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-mvp-integration.md), sección 9). Opción A: ampliar el registro para conservar también esas declaraciones, con su cambio de spec y pruebas, y distinguir `declared_technical`.
