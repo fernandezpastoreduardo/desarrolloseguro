@@ -57,3 +57,16 @@ export function evaluatePublicAuditCookieFlagFindingsV1(
     .map((code) => evaluatePublicAuditCookieFlagFindingV1(run, code, createId()))
     .filter((finding): finding is PublicAuditFindingV1 => finding !== null);
 }
+
+/**
+ * Nombres de las cookies afectadas, cada uno una sola vez y ordenados. Una misma cookie aparece en una fila por rama
+ * medida (rechazar y retirar), así que el recuento y la lista se hacen por nombre. Las referencias internas del
+ * hallazgo no cambian: sigue conservando una por fila medida.
+ */
+export function listPublicAuditCookieFlagCookieNamesV1(
+  rows: readonly { evidenceRef: string; name: string }[],
+  evidenceRefs: readonly string[],
+): string[] {
+  const wanted = new Set(evidenceRefs);
+  return [...new Set(rows.filter(({ evidenceRef }) => wanted.has(evidenceRef)).map(({ name }) => name))].sort();
+}

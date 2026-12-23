@@ -6,6 +6,7 @@ import {
   PUBLIC_AUDIT_COOKIE_FLAG_RULE_V1,
   evaluatePublicAuditCookieFlagFindingV1,
   evaluatePublicAuditCookieFlagFindingsV1,
+  listPublicAuditCookieFlagCookieNamesV1,
 } from "./public-audit-cookie-flags-v1.js";
 import type { PublicAuditRunV2 } from "./public-audit-run-v2.js";
 
@@ -42,6 +43,24 @@ describe("cookie Secure flag findings", () => {
     const findings = evaluatePublicAuditCookieFlagFindingsV1(run(cookie("a", { secure: false })), () => `id-${++n}`);
     expect(findings.map(({ findingCode }) => findingCode)).toEqual(["cookie_secure_flag_absent"]);
     expect(new Set(findings.map(({ findingId }) => findingId)).size).toBe(findings.length);
+  });
+
+  it("lists the affected cookies by name once each, while the finding keeps every measured row", () => {
+    const rows = [
+      cookie("a", { name: "session", secure: false }),
+      cookie("b", { name: "session", secure: false, branch: "accept_withdraw" }),
+      cookie("c", { name: "lang", secure: false }),
+      cookie("d", { name: "lang", secure: false, branch: "accept_withdraw" }),
+    ];
+    const finding = evaluatePublicAuditCookieFlagFindingV1(run(...rows), "cookie_secure_flag_absent", FINDING_ID);
+    expect(finding?.evidenceRefs).toEqual(["a", "b", "c", "d"]);
+    expect(listPublicAuditCookieFlagCookieNamesV1(rows, finding?.evidenceRefs ?? [])).toEqual(["lang", "session"]);
+  });
+
+  it("ignores evidence rows outside the finding when listing names", () => {
+    const rows = [cookie("a", { name: "session", secure: false }), cookie("b", { name: "other", secure: true })];
+    expect(listPublicAuditCookieFlagCookieNamesV1(rows, ["a"])).toEqual(["session"]);
+    expect(listPublicAuditCookieFlagCookieNamesV1(rows, ["missing"])).toEqual([]);
   });
 
   it("registers the rule and a reviewed copy for every code", () => {

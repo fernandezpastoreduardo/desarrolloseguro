@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { assemblePublicAuditBaselineAggregateV2 } from "./public-audit-baseline-aggregate-v2.js";
+import { listPublicAuditCookieFlagCookieNamesV1 } from "@desarrolloseguro/core";
 import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
 import { createPrivacyTrackerSeed } from "./privacy-tracker-seed.js";
 import {
@@ -280,6 +281,9 @@ describe("assemblePublicAuditBaselineAggregateV2 cookie flags (corte 3c-A)", () 
     expect(findings[0]).toMatchObject({ classification: "technical", severity: "low", certainty: "confirmed", status: "accredited" });
     // Each insecure cookie has one measured row per branch (reject and accept_withdraw), as in rule A: 2 cookies x 2 rows.
     expect(findings[0]!.evidenceRefs).toHaveLength(4);
+    // The list shown per cookie is by name, once each, although the internal evidence keeps one row per branch.
+    const publishedCookies = report.evidence.flatMap((row) => row.type === "cookie" ? [row] : []);
+    expect(listPublicAuditCookieFlagCookieNamesV1(publishedCookies, findings[0]!.evidenceRefs)).toEqual(["lang", "session"]);
     expect(report.factGroups.filter(({ causalRuleRef }) => causalRuleRef === "cookie_flag_absent_v1")).toEqual([
       expect.objectContaining({ findingIds: [findings[0]!.findingId], evidenceRefs: findings[0]!.evidenceRefs }),
     ]);

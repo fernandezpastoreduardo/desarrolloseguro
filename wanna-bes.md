@@ -477,3 +477,13 @@ Aplazado por decisión del desarrollador (2026-12-22). Pendiente solo Cookiebot:
 ## Registro pasivo de la política con declaraciones técnicas o necesarias
 
 Aplazado por decisión del agente principal (2026-12-22, opción B, revisable). La lectura pasiva de la política de cookies (CP3) solo conserva las cinco categorías de R1. Una cookie no reconocida que la política declara técnica o necesaria se clasifica `undeclared`, no `declared_technical` (Q6 de [`public-audit-v2-mvp-integration.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-mvp-integration.md), sección 9). Opción A: ampliar el registro para conservar también esas declaraciones, con su cambio de spec y pruebas, y distinguir `declared_technical`.
+
+## Cookies propias: atributos HttpOnly y SameSite
+
+Aplazado por decisión del desarrollador (2026-12-23). El corte 3c-A del hallazgo de cookies propias solo evalúa el atributo `Secure`. Retomar `HttpOnly` y `SameSite` exige:
+
+- un lector de la política de cookies por cookie que empareje el nombre exacto con la declaración;
+- los términos que cuentan como «sesión» o «técnica» en esa declaración;
+- revisión jurídica de esos criterios.
+
+Solo se evaluarían cookies propias que la política declare de sesión o técnicas. Las no declaradas quedan como evidencia sin hallazgo. Especificación: [`public-audit-v2-cookie-flags-findings.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-cookie-flags-findings.md), sección «Pendiente».
