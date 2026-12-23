@@ -29,7 +29,7 @@ Antes de contribuir lee [`AGENTS.md`](AGENTS.md), que contiene las normas de tra
 
 ## 1. Requisitos previos (macOS)
 
-macOS es el sistema principal de desarrollo. El repositorio no documenta instrucciones para Windows; CI corre en Ubuntu 24.04.
+macOS es el sistema principal de desarrollo. Para Windows 11 la vía recomendada es WSL 2 con Ubuntu 24.04: ver la sección [1.1 Windows 11 (WSL 2)](#11-windows-11-wsl-2). CI corre en Ubuntu 24.04.
 
 | Herramienta | Versión | Notas |
 | --- | --- | --- |
@@ -69,6 +69,130 @@ pnpm --version  # debe mostrar 12.10.0
 ```
 
 El repositorio no documenta el método de instalación de pnpm; esta es la forma estándar con npm.
+
+## 1.1 Windows 11 (WSL 2)
+
+Esta sección recoge solo lo que cambia respecto a macOS. Lo demás (Node.js, pnpm, hooks, pruebas, SonarQube, PostgreSQL) se sigue igual que en las secciones 1 a 11, pero con los comandos de la terminal de Linux de WSL.
+
+**Por qué WSL 2.** El repositorio no admite desarrollo nativo en Windows:
+
+- Los hooks `.husky/pre-commit` y `.husky/pre-push` son `sh`, y `scripts/hook-pnpm-environment.sh` se carga con `.`.
+- `pnpm ci:verify`, `pnpm sandbox:check`, `pnpm audit:identity:provision` y 21 scripts `.sh` de `scripts/` son `bash`.
+- Los laboratorios y el escaneo de SonarQube montan rutas POSIX en contenedores Docker.
+
+CI corre en Ubuntu 24.04, así que el trabajo se hace dentro de una distribución Ubuntu 24.04 de WSL 2.
+
+Documentación oficial: [Instalar WSL](https://learn.microsoft.com/en-us/windows/wsl/install), [Docker Desktop con WSL 2](https://docs.docker.com/desktop/features/wsl/) y [VS Code con WSL](https://code.visualstudio.com/docs/remote/wsl).
+
+### Requisitos previos (Windows)
+
+| Herramienta | Notas |
+| --- | --- |
+| Windows 11 | Con WSL 2 disponible. |
+| Visual Studio Code | Instalado en Windows, con la opción «Add to PATH». Es lo único que hay que tener instalado antes de empezar. |
+| WSL 2 con Ubuntu 24.04 | Se instala en el paso 1. |
+| Docker Desktop | Con backend WSL 2, se instala en el paso 3. |
+
+### Pasos
+
+1. **Instala WSL 2 con Ubuntu 24.04.** Abre PowerShell como administrador y ejecuta:
+
+   ```powershell
+   wsl --install -d Ubuntu-24.04
+   ```
+
+   Reinicia el equipo si el instalador lo pide. Al primer arranque de Ubuntu crea tu usuario y contraseña de Linux. Comprueba desde PowerShell que la distribución usa WSL 2:
+
+   ```powershell
+   wsl --list --verbose   # la columna VERSION debe mostrar 2
+   ```
+
+   Si no aparece 2: `wsl --set-version Ubuntu-24.04 2`. El nombre exacto `Ubuntu-24.04` en `wsl --list --online` está pendiente de verificar en Windows.
+
+2. **Actualiza WSL** desde PowerShell con `wsl --update`. Pendiente de verificar en Windows: la página de instalación consultada solo documenta la variante `wsl.exe --update --pre-release`.
+
+3. **Instala Docker Desktop con backend WSL 2.** Tras arrancarlo:
+
+   - En **Settings > General**, deja activado **Use WSL 2 based engine**.
+   - En **Settings > Resources > WSL Integration**, activa tu distribución `Ubuntu-24.04` y pulsa **Apply**.
+
+   Según la documentación de Docker, WSL debe ser 2.1.5 o superior y no puede haber un Docker Engine instalado dentro de la distribución (si lo hay, desinstálalo antes). Desde Ubuntu comprueba:
+
+   ```sh
+   docker version
+   docker compose version
+   ```
+
+   Si no aparece la pestaña **WSL Integration**, Docker está en modo de contenedores Windows: elige **Switch to Linux containers** desde el menú de Docker.
+
+4. **Instala la extensión «WSL» en VS Code** (`ms-vscode-remote.remote-wsl`, nombre «WSL» o «Remote - WSL») desde el marketplace de VS Code en Windows.
+
+5. **Clona el repositorio dentro del sistema de archivos de WSL**, no en `/mnt/c`. Abre la terminal de Ubuntu:
+
+   ```sh
+   cd ~
+   git clone <URL-del-repositorio> desarrolloseguro
+   cd desarrolloseguro
+   code .
+   ```
+
+   `code .` abre VS Code conectado a WSL. La primera vez instala sus componentes dentro de la distribución. Motivo: `/mnt/c` monta archivos de Windows y, con los metadatos desactivados (valor por defecto de WSL), los permisos de Linux no se conservan. Los hooks de Git y los scripts dependen de esos permisos. Pendiente de verificar en Windows: el impacto exacto en rendimiento y en los permisos de `.husky/` y `scripts/` dentro de `/mnt/c`.
+
+6. **Git y finales de línea.** Usa el Git de Ubuntu (`sudo apt install git`; pendiente de verificar en Windows). El repositorio no tiene `.gitattributes` ni `.editorconfig`, y los ficheros del índice están guardados con finales LF (`git ls-files --eol` muestra `i/lf`). Por eso no configures `core.autocrlf=true` ni uses el Git de Windows sobre este clon: convertir a CRLF rompe los scripts `sh` y `bash`. Comprueba que no hay conversión:
+
+   ```sh
+   git config --get core.autocrlf   # no debe devolver nada o debe ser input
+   ```
+
+7. **Node.js y pnpm dentro de WSL.** Instala nvm para Linux siguiendo su documentación oficial y usa las mismas versiones que en macOS. No uses el Node de Windows para este repositorio:
+
+   ```sh
+   cd ~/desarrolloseguro
+   nvm install   # lee .nvmrc: 26.13.1
+   nvm use
+   npm install -g pnpm@12.10.0
+   ```
+
+8. **Dependencias, Chromium y comprobación.** Sigue la sección 2 tal cual, en la terminal de WSL:
+
+   ```sh
+   pnpm install --frozen-lockfile
+   pnpm --filter @desarrolloseguro/web exec playwright install chromium
+   pnpm --filter @desarrolloseguro/worker exec playwright install chromium
+   node scripts/check-hooks-path.mjs
+   ```
+
+   El repositorio no documenta dependencias del sistema para Chromium en Ubuntu. Si Chromium no arranca por librerías que faltan, la opción `--with-deps` de Playwright podría instalarlas. No está verificada en esta sesión ni en el repositorio. Pendiente de verificar en Windows.
+
+9. **Claves SSH para GitHub dentro de WSL.** Crea las claves en `~/.ssh` de Ubuntu y no reutilices las de Windows. Pendiente de verificar en Windows: la configuración concreta con `ssh-keygen` y la clave pública en GitHub. Para los pushes largos, usa la misma variable del apartado «Hooks de Git»:
+
+   ```sh
+   GIT_SSH_COMMAND="ssh -o ServerAliveInterval=20 -o ServerAliveCountMax=200 -o TCPKeepAlive=yes" git push
+   ```
+
+10. **Acceso desde el navegador de Windows.** WSL 2 reenvía `localhost` a Windows por defecto (`localhostForwarding=true`, documentación de WSL), así que `http://localhost:<puerto-de-vite>/app/` debe abrirse en el navegador de Windows mientras `pnpm dev` corre en Ubuntu. Pendiente de verificar en Windows con `pnpm dev` real.
+
+11. **Memoria de WSL.** Crea `%UserProfile%\.wslconfig` en Windows con:
+
+    ```ini
+    [wsl2]
+    memory=4GB
+    ```
+
+    Después ejecuta `wsl --shutdown` en PowerShell y vuelve a abrir Ubuntu. Los 4 GB son la recomendación que cita este README para SonarQube. Pendiente de verificar en Windows si basta para el flujo completo (Docker, SonarQube y pruebas a la vez).
+
+### Problemas típicos en WSL
+
+| Síntoma | Causa y solución |
+| --- | --- |
+| `Permission denied` al ejecutar hooks o scripts, o `sh: 1: …: not found` | El clon está en `/mnt/c` o tiene finales CRLF. Vuelve a clonar dentro de `~` (paso 5) y revisa el paso 6. Pendiente de verificar en Windows: el mensaje exacto. |
+| `docker` no responde en Ubuntu | Docker Desktop no está arrancado o la distribución no está en **WSL Integration** (paso 3). |
+| Montajes de Docker rechazados desde `/home` | La documentación de Docker indica que con Docker VMM solo se admiten montajes desde unidades de Windows (`/mnt/c`). Pendiente de verificar en Windows con los laboratorios y `scripts/run-sonarqube-scan.sh`. |
+| SonarQube no alcanza `host.docker.internal:9000` | Pendiente de verificar en Windows. El escaneo usa esa dirección desde el contenedor (`scripts/run-sonarqube-scan.sh`). |
+| `core.hooksPath` no vale `.husky` | Ejecuta `git config core.hooksPath .husky` en el clon de WSL. |
+| `wsl --list --verbose` muestra VERSION 1 | `wsl --set-version Ubuntu-24.04 2`. |
+| Puerto ocupado | Cambia `DS_API_PORT` o deja que Vite use otro. Para e2e, quita `DS_E2E_PORT`. Un proceso de Windows puede ocupar el mismo puerto: pendiente de verificar en Windows. |
+| Lighthouse en Docker no arranca | Pendiente de verificar en Windows. El comando del apartado 6 es el mismo que en macOS. |
 
 ## 2. Clonar e instalar dependencias
 
