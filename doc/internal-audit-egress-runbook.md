@@ -36,7 +36,7 @@ La red permite una salida concreta, pero la ACL debe basarse en la IP que
 observe Caddy. El candidato actual es:
 
 ```text
-31.70.130.181/32
+<IP-publica-de-salida>/32
 ```
 
 Grumphya debe confirmar esa IP con una petición real o una prueba de rechazo
