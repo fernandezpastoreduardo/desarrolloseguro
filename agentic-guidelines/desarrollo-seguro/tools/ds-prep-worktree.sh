@@ -16,6 +16,14 @@ case "$NAME" in ""|*/*|.|..) echo "nombre-worktree no válido: $NAME" >&2; exit 
 ROOT="${DS_WORKTREES_ROOT:?define DS_WORKTREES_ROOT con la carpeta que contiene los worktrees}"
 MAIN="$ROOT/main"
 WT="$ROOT/$NAME"
+# Reescritura de rutas absolutas del checkout principal ($MAIN) por el worktree ($WT) en el estado de pnpm.
+# Delimitador de sed: un byte de control que no aparece en rutas; se escapan los metacaracteres BRE del
+# patrón y los del reemplazo (\ y &), así la ruta sirve en cualquier máquina (Mac, Linux/WSL).
+SED_DELIM=$'\001'
+escape_bre() { printf '%s' "$1" | sed -e 's/[][\\.*^$]/\\&/g'; }
+escape_repl() { printf '%s' "$1" | sed -e 's/[\\&]/\\&/g'; }
+MAIN_SED_RE="$(escape_bre "$MAIN")"
+WT_SED_RE="$(escape_repl "$WT")"
 SKIP_RE='^(\.pnpm|\.bin|@desarrolloseguro|\.pnpm-task-run-state-v1|\.pnpm-workspace-state-v1\.json)$'
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.nvm/versions/node/v26.13.1/bin"
 
@@ -51,7 +59,7 @@ mirror() {
     ln -sfn "$e" "$dst/$n"
   done
   if [ -f "$src/.pnpm-workspace-state-v1.json" ]; then
-    sed "s#desarrolloseguro.worktrees/main#desarrolloseguro.worktrees/$NAME#g" "$src/.pnpm-workspace-state-v1.json" > "$dst/.pnpm-workspace-state-v1.json"
+    sed "s${SED_DELIM}${MAIN_SED_RE}${SED_DELIM}${WT_SED_RE}${SED_DELIM}g" "$src/.pnpm-workspace-state-v1.json" > "$dst/.pnpm-workspace-state-v1.json"
     chmod 600 "$dst/.pnpm-workspace-state-v1.json"
   fi
 }
