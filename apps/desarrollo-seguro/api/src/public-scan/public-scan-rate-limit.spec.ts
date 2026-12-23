@@ -1,4 +1,4 @@
-import { HttpException } from "@nestjs/common";
+import { HttpException, ServiceUnavailableException } from "@nestjs/common";
 import { describe, expect, it, vi } from "vitest";
 import type { ExecutionContext } from "@nestjs/common";
 import { PublicScanRateLimitGuard } from "./public-scan-rate-limit.js";
@@ -374,6 +374,105 @@ describe("PublicScanRateLimitGuard", () => {
       expect((error as HttpException).getStatus()).toBe(429);
     }
     expect(response.setHeader).toHaveBeenCalledWith("Retry-After", "60");
+  });
+});
+
+describe("PublicScanRateLimitGuard HTTP edge cases", () => {
+  it("falls back to the socket address when Express provides no usable request.ip", () => {
+    const limiter = new PublicScanRateLimiter();
+    const consume = vi.spyOn(limiter, "consume");
+    const guard = new PublicScanRateLimitGuard(limiter);
+
+    expect(
+      guard.canActivate(
+        createContext({
+          ip: "   ",
+          socket: { remoteAddress: "203.0.113.50" },
+          params: {},
+        }),
+      ),
+    ).toBe(true);
+    expect(consume).toHaveBeenLastCalledWith(
+      expect.objectContaining({ clientIp: "203.0.113.50" }),
+    );
+  });
+
+  it("groups clients without any resolvable address into one shared 'unknown' bucket", () => {
+    const limiter = new PublicScanRateLimiter();
+    const consume = vi.spyOn(limiter, "consume");
+    const guard = new PublicScanRateLimitGuard(limiter);
+
+    for (let request = 0; request < ORIGIN_LIMIT; request += 1) {
+      expect(guard.canActivate(createContext({ params: {} }))).toBe(true);
+    }
+    expect(consume).toHaveBeenLastCalledWith(
+      expect.objectContaining({ clientIp: "unknown" }),
+    );
+    expect(() =>
+      guard.canActivate(createContext({ socket: {}, params: {} })),
+    ).toThrow(HttpException);
+  });
+
+  it("drops a malformed hostname from the domain bucket instead of rejecting the request", () => {
+    const limiter = new PublicScanRateLimiter();
+    const consume = vi.spyOn(limiter, "consume");
+    const guard = new PublicScanRateLimitGuard(limiter);
+
+    expect(
+      guard.canActivate(
+        createContext({ ip: "203.0.113.60", params: { hostname: "bad host!" } }),
+      ),
+    ).toBe(true);
+    expect(consume).toHaveBeenLastCalledWith(
+      expect.objectContaining({ hostname: null }),
+    );
+  });
+
+  it("sets no-store on allowed responses and Retry-After only on 429 responses", () => {
+    const limiter = new PublicScanRateLimiter();
+    const guard = new PublicScanRateLimitGuard(limiter);
+    const response = { setHeader: vi.fn() };
+    const context = createContext(
+      { ip: "203.0.113.61", params: {} },
+      response,
+    );
+
+    expect(guard.canActivate(context)).toBe(true);
+    expect(response.setHeader).toHaveBeenCalledWith(
+      "Cache-Control",
+      "no-store",
+    );
+    expect(response.setHeader).not.toHaveBeenCalledWith(
+      "Retry-After",
+      expect.anything(),
+    );
+  });
+
+  it("maps a capacity rejection to 503 with the catalogued code and no Retry-After", () => {
+    const limiter = new PublicScanRateLimiter();
+    vi.spyOn(limiter, "consume").mockReturnValue({
+      allowed: false,
+      kind: "rate_limit_capacity_reached",
+    });
+    const guard = new PublicScanRateLimitGuard(limiter);
+    const response = { setHeader: vi.fn() };
+
+    let thrown: unknown = null;
+    try {
+      guard.canActivate(
+        createContext({ ip: "203.0.113.62", params: {} }, response),
+      );
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(ServiceUnavailableException);
+    expect((thrown as ServiceUnavailableException).getStatus()).toBe(503);
+    expect((thrown as Error).message).toBe("development_security_capacity_reached");
+    expect(response.setHeader).not.toHaveBeenCalledWith(
+      "Retry-After",
+      expect.anything(),
+    );
   });
 });
 
