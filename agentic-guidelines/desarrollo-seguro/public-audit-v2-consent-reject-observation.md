@@ -25,8 +25,9 @@ hallazgos ni cambia el informe público** (pasos 2-5). Sin Luna (paso 6). `/app/
 
 ## Localizador determinista
 
-Entrada: nodos AX de la captura (rol, nombre y, si se pidió, `domId`). Solo son candidatos los nodos de rol `button` o `link`. Un nodo
-es candidato si cumple **una** de estas dos vías (ambas exactas, sin coincidencia parcial ni heurística de contenido):
+Entrada: nodos AX de la captura (rol, nombre y, si se pidió, `domId`). Solo son candidatos los nodos de rol `button` o `link`, salvo la
+excepción acotada de «Controles sin rol» (2026-12-23, más abajo). Un nodo es candidato si cumple **una** de estas dos vías (ambas exactas,
+sin coincidencia parcial ni heurística de contenido):
 
 1. **Vía por nombre.** El nombre normalizado (minúsculas, sin acentos, espacios colapsados, sin puntuación final) es **igual** a uno de los
    nombres de la lista cerrada `PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES`.
@@ -147,6 +148,51 @@ del banner (CookieYes «Reject All» y WebToffee «Rechazar»); en casarurallola
   3. Proyección `standard` y opciones por defecto: salida idéntica a la V1 (test de comparación).
   4. Paso de rechazo: ambas capturas usan la proyección y las opciones; una captura incompleta da `capture_failed` con diagnóstico de causa.
   5. Chromium real: un banner tras más de 300 nodos recibe el clic y produce `applied`; con más de 512 controles produce `capture_failed` con causa.
+
+## Controles sin rol (decidido por el desarrollador, 2026-12-23)
+
+Motivo: en bigmat.es el banner es un `DIV` con clase de cookies («Rechazar», «Aceptar», «Configurar»). El árbol AX lo expone como texto
+(`StaticText`), no como botón, y la regla de rol dejaba la página sin control de rechazo (`control_not_found`). La decisión amplía esa regla
+solo para este caso.
+
+Criterio. Un texto `StaticText` del árbol AX es candidato a control de rechazo sin rol si se cumplen **todas** estas condiciones:
+
+1. Su nombre normalizado está en la lista cerrada `PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES` (misma lista que los botones; no se amplía).
+2. El elemento que contiene el texto es un `DIV` o `SPAN` cuyo texto visible es **exactamente** la etiqueta (tras colapsar espacios).
+3. El elemento no tiene un ancestro interactivo (botón, enlace, `input`, `label` o rol interactivo): ese caso ya lo cubre el árbol AX.
+4. No tiene `aria-disabled="true"` en sí mismo ni en sus tres ancestros inmediatos.
+5. Tiene un contenedor de cookies en los ocho ancestros primeros: su clase o id contiene `cookie`, `consent`, `gdpr` o `rgpd`, o es un
+   diálogo (`dialog`, `alertdialog` o `aria-modal="true"`) cuyo texto contiene ese vocabulario. Ese contenedor está renderizado y visible
+   (`display` distinto de `none`, `visibility` visible y caja no vacía).
+6. Supera la misma visibilidad mínima que los controles con rol: caja dentro del viewport, opacidad mayor que cero, `visibility` visible, centro
+   no tapado por otro elemento y al menos 24 × 24 px (`isPublicAuditV2ConsentControlVisible`).
+
+Mecánica (sin cambios en la página):
+
+- Se leen los nodos `StaticText` del árbol AX con nombre de la lista y `backendDOMNodeId`; como máximo 64.
+- Cada candidato se verifica con `DOM.resolveNode` y una función de solo lectura (`Runtime.callFunctionOn`) que devuelve booleanos y una medición.
+  Se libera el objeto remoto (`Runtime.releaseObject`). Cualquier fallo o forma inesperada deja el candidato fuera (fallo cerrado).
+- Los candidatos que cumplen se añaden a la lista de nodos del paso como botones con su etiqueta; el localizador de rechazo sigue siendo
+  el único que decide (un único candidato → `found`; dos distintos o un DIV y un botón con el mismo texto → `control_ambiguous`).
+- La acción V1 se reutiliza tal cual. Para un candidato sin rol, la página se adapta: `count`, `isVisible` e `isEnabled` revalidan el
+  elemento; `click` es **un** clic de ratón del CDP (`Input.dispatchMouseEvent`: movimiento, pulsación y liberación) en el centro de la caja.
+  Si el elemento ya no cumple el criterio en el momento del clic, no se envía nada y el resultado es `click_uncertain` por la acción V1.
+- No se usa ningún identificador DOM nuevo, no se escribe en la página y no sale ningún texto de la página ni el identificador del nodo.
+
+Criterios de aceptación (la decisión los fija; las pruebas están en `public-audit-v2-div-control-decision.spec.ts`,
+`public-audit-v2-div-control-reader.spec.ts` y el test de Chromium real del paso de rechazo):
+
+1. DIV con la etiqueta exacta dentro de un contenedor de cookies visible, de 156 × 46 px (geometría de bigmat.es): `applied` con lecturas
+   posteriores al clic, en Chromium real.
+2. Negativos (cada uno sin lecturas): texto de DIV suelto fuera de contenedor de cookies → `control_not_found`; contenedor oculto
+   (`display: none`) → `control_not_found`; DIV de rechazo y botón real con la misma etiqueta → `control_ambiguous`.
+3. Criterios de visibilidad y decisión: tabla de casos (texto distinto, ancestro interactivo, deshabilitado, sin contenedor, contenedor oculto,
+   sin caja, `visibility` hidden, opacidad cero, centro tapado, tamaño menor de 24 px, fuera de viewport, viewport desconocido).
+4. Lector: solo nodos `StaticText` con etiqueta de la lista y `backendDOMNodeId`; tope de 64; forma de la medición validada; objetos remotos
+   liberados; un clic de tres eventos en el centro; sin evento si el elemento ya no cumple.
+
+Fuera de alcance: DIV sin texto exacto de la lista, controles de aceptar o de configurar, controles sin contenedor de cookies y cualquier
+control en iframes u otro origen.
 
 ## Estado y limitaciones conocidas (paso 1 implementado, 2026-12-18)
 

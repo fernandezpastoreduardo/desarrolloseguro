@@ -141,6 +141,9 @@ Cómo encuentra el control de rechazo (sin IA, sin coincidencias parciales):
 - Los contenedores de aviso de OneTrust (`onetrust-banner-sdk`, `onetrust-consent-sdk`) e iubenda (`iubenda-cs-banner`) también identifican el CMP cuando aparecen en la página, para reconocer el aviso. No se usan para buscar el botón de rechazo. Cookiebot todavía no tiene contenedor en el catálogo, porque su documentación oficial no se pudo verificar.
 - Si el control encontrado no es único (por ejemplo, dos botones de rechazo distintos), el informe no publica la fase «tras rechazar».
 - Si la página tiene un botón de rechazo sin texto reconocible y sin un identificador conocido, no se encuentra y el informe no publica esa fase.
+- Un control de rechazo que es un `DIV` o `SPAN` (sin rol de botón, como en bigmat.es) también cuenta si su texto es exactamente uno de la
+  misma lista, está dentro de un contenedor de cookies visible y mide al menos 24 × 24 px. Se hace clic en él con el ratón. Un texto suelto
+  fuera de un banner de cookies no cuenta.
 - La lectura del árbol de accesibilidad para este paso solo recoge botones y enlaces (hasta 512) y no toma captura de pantalla. Así, un banner
   que aparece tras cientos de otros elementos de la página sigue siendo localizable. Si la página tiene más de 512 botones o enlaces, la lectura
   se considera incompleta, no se hace clic y el informe no publica esa fase. El motivo queda solo en el registro técnico del worker.
