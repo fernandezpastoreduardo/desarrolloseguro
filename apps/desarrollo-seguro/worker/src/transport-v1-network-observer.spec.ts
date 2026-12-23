@@ -230,6 +230,34 @@ describe("createTransportV1NetworkObserver", () => {
     expect(JSON.stringify(result)).not.toContain("private socket detail");
   });
 
+  it("does not turn an unreachable host into TLS observation evidence, even when the version probes fail with another code", async () => {
+    const requestFactory: HttpsRequestFactory = vi.fn((options) => {
+      const request = new EventEmitter();
+      Object.assign(request, {
+        end() {
+          const code = options.maxVersion ? "ENOTFOUND" : "ECONNRESET";
+          request.emit("error", Object.assign(new Error("private socket detail"), { code }));
+          return this;
+        },
+        destroy() {
+          return this;
+        },
+      });
+      return request as unknown as ClientRequest;
+    });
+    const observer = createTransportV1NetworkObserver({
+      lookupFactory: () => vi.fn(),
+      httpsRequestFactory: requestFactory,
+      probeTlsVersions: true,
+    });
+
+    const result = await observer.observeTls(HOSTNAME, new AbortController().signal);
+
+    expect(result.errorCode).toBe("connection_failed");
+    expect(result.evidence).toEqual({});
+    expect(JSON.stringify(result)).not.toContain("private socket detail");
+  });
+
   it("records a rejected legacy TLS version as an explicit negative", async () => {
     const requestFactory: HttpsRequestFactory = vi.fn((options, callback) => {
       const request = new EventEmitter();
