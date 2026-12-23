@@ -59,6 +59,10 @@ Con la bandera encendida, cada informe nuevo añade el bloque `scoreV3` (sin `se
 - Con `DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED` encendida, el bloque añade `dimensions` con el estado de privacidad, cumplimiento legal y rendimiento (`scored` con nota 0-100, `not_applicable` o `not_evaluated`). Sin observación completa no hay dimensiones. La nota, los topes y el resto del bloque no cambian. Encenderla exige que el parser de F3-1 esté desplegado antes que el worker.
 - La API expone `scoreV3` en el informe cuando existe. En el historial, `score` es la nota de `scoreV3` con `methodology: "current"` y la nota V2 con `methodology: "previous"`.
 
+### Textos de la captura de consentimiento
+
+La captura previa a elegir guarda las etiquetas de los botones y los nombres de los controles sin saltos de línea ni sangrías: el texto se colapsa en espacios sencillos y se recorta antes de clasificarlo. Una etiqueta que queda vacía se descarta y el control sigue contando sin nombre. Los textos sirven solo para clasificar y nunca se publican.
+
 ## 2. Lector de la política de cookies
 
 La lectura de la política del sitio tiene límites fijos. Son el contrato de

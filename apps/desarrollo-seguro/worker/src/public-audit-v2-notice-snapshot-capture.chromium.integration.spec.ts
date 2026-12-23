@@ -6,6 +6,7 @@ import { chromium, type Browser, type Page } from "playwright";
 import { observePublicAuditV2BeforeChoice, type BrowserLauncher } from "./public-audit-v2-browser-observation.js";
 import { captureNoticeSnapshot } from "./public-audit-v2-notice-snapshot-capture.js";
 import { detectPublicAuditV2Notice } from "./public-audit-v2-notice-detector.js";
+import { consentStageCaptureIssues } from "./public-audit-v2-consent-stage-transport.js";
 import type { PublicAuditV2NoticeSnapshot } from "./public-audit-v2-notice-snapshot.js";
 import { NOTICE_SNAPSHOT_SETTLE_MS } from "./public-audit-v2-notice-snapshot-limits.js";
 
@@ -67,6 +68,28 @@ describe.skipIf(!chromiumAvailable)("public audit V2 notice snapshot capture (Ch
     return snapshot;
   }
 
+  it("captures control labels with line breaks as a snapshot the consent stage transport accepts", { timeout: 60_000 }, async () => {
+    // Los textos de los controles reales llevan saltos de línea y sangrías del HTML: el validador de la etapa no los admite.
+    const origin = await serve({
+      "/": {
+        body: `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Fixture</title></head><body>
+<div id="cookie-banner" class="cookie-notice" role="dialog"><p>${PAGE_SECRET_TEXT}</p>
+  <button>
+    Rechazar
+    todo
+  </button>
+  <a href="/politica" aria-label="Configurar\ttodo">Configurar</a></div>
+<main><p>Portada</p></main></body></html>`,
+      },
+    });
+    const snapshot = await captureOn(`${origin}/`);
+    const labels = JSON.stringify(snapshot).match(/"labelText":"[^"]*"/gu) ?? [];
+
+    expect(labels.length).toBeGreaterThan(0);
+    expect(labels.some((label) => /\\[nt]/u.test(label))).toBe(false);
+    expect(consentStageCaptureIssues({ snapshot, controlNodes: [] })).toEqual([]);
+  });
+
   it("detects a banner with accept and reject controls in the main document, without leaking page text or URLs", { timeout: 60_000 }, async () => {
     const origin = await serve({
       "/": {
@@ -99,6 +122,35 @@ describe.skipIf(!chromiumAvailable)("public audit V2 notice snapshot capture (Ch
     expect(detection.state).toBe("notice_present_not_recognized");
     expect(detection.reasons).toEqual(expect.arrayContaining(["accept_control_present", "generic_notice_signal"]));
     expect(detection.reasons).not.toContain("reject_control_present");
+  });
+
+  it("delivers labels with line breaks and indentation normalized, so the consent stage validator accepts them", { timeout: 60_000 }, async () => {
+    // Formato real de los sitios: la etiqueta llega con saltos de línea y sangrías del marcado.
+    const origin = await serve({
+      "/": {
+        body: `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Fixture</title></head><body>
+<div id="cookie-banner" class="cookie-notice" role="dialog"><p>Privacidad</p>
+  <button>
+              
+  Para personas
+   </button>
+  <button>
+    Rechazar   todo
+  </button>
+  <button>
+     
+  </button>
+  <button>${" ".repeat(80)}Aceptar</button>
+</div><main><p>Portada</p></main></body></html>`,
+      },
+    });
+    const snapshot = await captureOn(`${origin}/`);
+
+    expect(consentStageCaptureIssues({ snapshot, controlNodes: [] })).toEqual([]);
+    const buttons = snapshot.scopes.flatMap((scope) => (scope.kind === "document" ? scope.nodes : []))
+      .flatMap((node) => node.children ?? [])
+      .filter((node) => node.tag === "button");
+    expect(buttons.map((node) => node.labelText)).toEqual(["Para personas", "Rechazar todo", undefined, "Aceptar"]);
   });
 
   it("marks a cross-origin iframe as frame_inaccessible and keeps the document scope", { timeout: 60_000 }, async () => {

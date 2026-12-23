@@ -243,8 +243,25 @@ async function executeClaim(
     acceptingProgress = false;
     await progressWrites;
     if (completion.kind === "cleanup_unconfirmed") {
+      // El procesador no confirmó su parada: el job se cierra bajo el lease antes de detener el bucle. Así no queda colgado
+      // hasta caducar el lease. El error posterior detiene el proceso, que puede seguir con el procesador vivo.
       diagnose(dependencies, claim.jobId, { stage: "processor", code: "public_processor_failed" });
+      heartbeatController.abort();
+      await heartbeatTask;
+      if (canFinalizeFailure(shutdownSignal, state)) {
+        await failResult(claim, { outcome: "failed", analysisId: claim.jobId, failureCode: "capture_failed", stage: "capture" },
+          dependencies, leaseDurationMs, state);
+      }
       throw new Error("public_audit_processor_cleanup_unconfirmed");
+    }
+    // Progreso fuera del vocabulario cerrado: el procesador se aborta y el job se cierra bajo el lease. Antes salía sin
+    // finalizar y el lease caducaba (`lease_expired`), con el job colgado en la última fase publicada.
+    if (state.progressInvalid && !shutdownSignal.aborted && !state.leaseLost && !state.storeUnavailable) {
+      heartbeatController.abort();
+      await heartbeatTask;
+      await failResult(claim, { outcome: "failed", analysisId: claim.jobId, failureCode: "report_validation_failed", stage: "assembly" },
+        dependencies, leaseDurationMs, state);
+      return;
     }
     if (completion.kind === "aborted") return;
     if (completion.kind === "rejected") {

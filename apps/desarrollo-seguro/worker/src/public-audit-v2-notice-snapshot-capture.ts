@@ -11,6 +11,7 @@ import type {
   PublicAuditV2NoticeSnapshot,
   PublicAuditV2NoticeTruncationReason,
 } from "./public-audit-v2-notice-snapshot.js";
+import { normalizeNoticeNodeLabels } from "./public-audit-v2-captured-text.js";
 import {
   NOTICE_CONSENT_ATTRIBUTE_PATTERN,
   NOTICE_CONTROL_ROLES,
@@ -81,7 +82,7 @@ export async function captureNoticeSnapshot(input: CaptureNoticeSnapshotInput): 
       treeNodesRemaining: Math.max(0, limits.treeNodes - counts.treeNodesEmitted),
       domElementsRemaining: Math.max(0, limits.domElements - counts.domElementsVisited),
       depth: limits.depth,
-      labelChars: limits.labelChars,
+      labelRawChars: limits.labelRawChars,
     };
     const result = await frame.evaluate(walkNoticeScope, walkInput);
     counts.domElementsVisited += result.domElementsVisited;
@@ -97,7 +98,7 @@ export async function captureNoticeSnapshot(input: CaptureNoticeSnapshotInput): 
     throw new BrowserObservationError("observation_read_failed");
   }
   counts.scopes += 1;
-  scopes.push({ kind: "document", nodes: mainResult.nodes });
+  scopes.push({ kind: "document", nodes: normalizeNoticeNodeLabels(mainResult.nodes, limits.labelChars) });
   truncation ??= mainResult.truncation;
   const tcfApiPresent = await readTcfApiPresence(main);
 
@@ -132,7 +133,7 @@ export async function captureNoticeSnapshot(input: CaptureNoticeSnapshotInput): 
       continue;
     }
     truncation ??= frameResult.truncation;
-    scopes.push({ kind: "frame", nodes: frameResult.nodes });
+    scopes.push({ kind: "frame", nodes: normalizeNoticeNodeLabels(frameResult.nodes, limits.labelChars) });
   }
 
   return {
@@ -154,7 +155,22 @@ function buildWalkVocabulary(): NoticeWalkVocabulary {
 
 /** Presencia de la API TCF en el documento principal: solo se comprueba que exista la función, nunca su contenido. */
 async function readTcfApiPresence(main: Frame): Promise<boolean> {
-  return main.evaluate(() => typeof (globalThis as Record<string, unknown>).__tcfapi === "function");
+  return withDeadline(
+    main.evaluate(() => typeof (globalThis as Record<string, unknown>).__tcfapi === "function"),
+    SMALL_EVALUATE_DEADLINE_MS,
+  );
+}
+
+/** Plazo de cada evaluación pequeña de la página: una página ocupada no bloquea la captura más allá de este límite. */
+const SMALL_EVALUATE_DEADLINE_MS = 5_000;
+
+/** Espera `work` como mucho `ms`; si vence, rechaza con el fallo de lectura de la observación (no supone ausencia). */
+export function withDeadline<T>(work: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new BrowserObservationError("observation_read_failed")), ms);
+  });
+  return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
 }
 
 function originOf(url: string): string | null {

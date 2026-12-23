@@ -67,6 +67,16 @@ describe("consent stage capture in the executor (T2b, tarea 2)", () => {
     expect(session.detach).toHaveBeenCalledTimes(1);
   });
 
+  it("normalizes control names with line breaks and indentation before they reach the validator", async () => {
+    capture.run.mockResolvedValue(captured({ nodes: [{ role: "button", text: "\n              \n  Para personas\n   ", states: {} }] }));
+    const { context } = harness();
+    const result = await captureConsentStageForLoad(input(context));
+    expect(result).toEqual({
+      snapshot: SNAPSHOT,
+      controlNodes: [{ role: "button", text: "Para personas", domId: null }],
+    });
+  });
+
   it("requests the reject-controls projection with identifiers and without a screenshot", async () => {
     capture.run.mockResolvedValue(captured());
     const { context } = harness();
