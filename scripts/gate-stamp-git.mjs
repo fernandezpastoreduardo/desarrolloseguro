@@ -33,6 +33,19 @@ export function indexTree(cwd) {
   return result.ok ? firstLine(result.stdout) : null;
 }
 
+// Ancestro común de dos commits, o null si no existe (ref ausente, sin historia común o sin git).
+export function mergeBaseOf(cwd, left, right) {
+  const result = git(cwd, ["merge-base", left, right]);
+  return result.ok ? firstLine(result.stdout) : null;
+}
+
+// Ficheros que cambian entre base y tip (sin detección de renombrados), o null si git no puede calcularlo.
+export function changedFilesBetween(cwd, base, tip) {
+  const result = git(cwd, ["diff", "--name-only", "--no-renames", base, tip]);
+  if (!result.ok) return null;
+  return result.stdout.split("\n").map((line) => line.trim()).filter(Boolean);
+}
+
 // Árbol de un commit, o null si el objeto no existe o no es un commit.
 export function commitTree(cwd, sha) {
   const result = git(cwd, ["rev-parse", "--verify", "--quiet", `${sha}^{tree}`]);

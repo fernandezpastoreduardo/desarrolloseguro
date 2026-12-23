@@ -115,16 +115,67 @@ test("cambiar el lockfile invalida el sello; revertirlo lo restablece", () => {
   }
 });
 
-test("commit con alcance parcial no escribe sello y el push ejecuta quality:check", () => {
+function commitCoreProbe(f, name = "probe.ts") {
+  mkdirSync(join(f.repo, "apps", "desarrollo-seguro", "core"), { recursive: true });
+  writeFileSync(join(f.repo, "apps", "desarrollo-seguro", "core", name), "export {};\n");
+  f.git("add", `apps/desarrollo-seguro/core/${name}`);
+  return f.commit(`feat: core ${name}`);
+}
+
+test("commit con alcance parcial escribe sello parcial; en main el push ejecuta quality:check", () => {
   const f = fixture();
   try {
-    mkdirSync(join(f.repo, "apps", "desarrollo-seguro", "core"), { recursive: true });
-    writeFileSync(join(f.repo, "apps", "desarrollo-seguro", "core", "probe.ts"), "export {};\n");
-    f.git("add", "apps/desarrollo-seguro/core/probe.ts");
-    assert.equal(f.commit("feat: core").status, 0);
-    assert.equal(f.stampCount(), 0);
+    assert.equal(commitCoreProbe(f).status, 0);
+    assert.equal(f.stampCount(), 1);
     f.resetCommands();
     assert.equal(f.pushHook(f.head()).status, 0);
+    assert.deepEqual(f.commands(), ["migrations:check", "quality:check"]);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("sello parcial acepta el push de una rama de agente cuyo diff cae en el paquete del sello", () => {
+  const f = fixture();
+  try {
+    f.git("update-ref", "refs/remotes/origin/main", "HEAD");
+    assert.equal(commitCoreProbe(f).status, 0);
+    f.resetCommands();
+    const push = sh(f.repo, f.env, "sh", [".husky/pre-push"], `refs/heads/feat/core ${f.head()} refs/heads/feat/core ${ZERO}\n`);
+    assert.equal(push.status, 0, push.stderr);
+    assert.deepEqual(f.commands(), ["migrations:check"]);
+    assert.match(push.stdout, /sello válido/u);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("sello parcial sin base calculable (sin origin/main) ejecuta quality:check", () => {
+  const f = fixture();
+  try {
+    assert.equal(commitCoreProbe(f).status, 0);
+    f.resetCommands();
+    const push = sh(f.repo, f.env, "sh", [".husky/pre-push"], `refs/heads/feat/core ${f.head()} refs/heads/feat/core ${ZERO}\n`);
+    assert.equal(push.status, 0, push.stderr);
+    assert.deepEqual(f.commands(), ["migrations:check", "quality:check"]);
+    assert.match(push.stdout, /base/u);
+  } finally {
+    f.cleanup();
+  }
+});
+
+test("sello parcial de un paquete no acepta un push que toca otro paquete", () => {
+  const f = fixture();
+  try {
+    f.git("update-ref", "refs/remotes/origin/main", "HEAD");
+    assert.equal(commitCoreProbe(f).status, 0);
+    mkdirSync(join(f.repo, "apps", "desarrollo-seguro", "api"), { recursive: true });
+    writeFileSync(join(f.repo, "apps", "desarrollo-seguro", "api", "x.ts"), "export {};\n");
+    f.git("add", "apps/desarrollo-seguro/api/x.ts");
+    assert.equal(f.commit("feat: api").status, 0);
+    f.resetCommands();
+    const push = sh(f.repo, f.env, "sh", [".husky/pre-push"], `refs/heads/feat/mix ${f.head()} refs/heads/feat/mix ${ZERO}\n`);
+    assert.equal(push.status, 0, push.stderr);
     assert.deepEqual(f.commands(), ["migrations:check", "quality:check"]);
   } finally {
     f.cleanup();
