@@ -15,6 +15,12 @@ import { mergePrivacyBrowserChecks } from "./privacy-public-browser-evidence.js"
 import { buildLegalCookieFindings } from "./privacy-legal-cookie-findings.js";
 import { assessFirstEntryPolicyAccessObservation } from "./privacy-first-entry-policy-access.js";
 import type { PrivacyBrowserObservation } from "./privacy-browser-observer.js";
+import {
+  classifyPrivacyObservationFailure,
+  isRequestAbortedError,
+  PRIVACY_RUNTIME_IMAGES_MISSING,
+  type PrivacyObservationPhase,
+} from "./privacy-observation-failure.js";
 import type { PerformanceRuntimeDiagnostic } from "./performance-runtime-diagnostics.js";
 import { parsePrivacyBrowserObservation, PRIVACY_BROWSER_MAX_RESPONSE_BYTES } from "./privacy-browser-contract.js";
 import { getExecutorCommandTimeoutMs } from "./executor-timeout-policy.js";
@@ -196,7 +202,9 @@ export function createDockerRuntimeCoordinatorRunner(
           observation = await session.observePrivacy?.(request, signal, onProgress);
         } catch (error) {
           observation = undefined;
+          if (isRequestAbortedError(error) || signal.aborted) throw new Error("request_aborted", { cause: error });
           const message = error instanceof Error ? error.message : "";
+          // El proveedor de observación ya clasifica sus fallos; un error ajeno sin código se registra como ejecutor.
           const code = RUNTIME_DIAGNOSTIC_CODES.includes(message as RuntimeDiagnosticCode)
             ? message as RuntimeDiagnosticCode
             : "executor_application_failed";
@@ -490,25 +498,29 @@ export function createDockerRuntimeSessionFactory(
           }
         },
         observePrivacy: async (privacyRequest, privacySignal, onProgress) => {
-          if (!options.privacyBrowserImage || !options.privacyEgressImage) {
-            throw new Error("privacy_runtime_images_missing");
-          }
-          if (closed || privacySignal.aborted) throw new Error("request_aborted");
-          const browserInput = JSON.stringify({
-            protocolVersion: 1,
-            requestId: privacyRequest.requestId,
-            hostname: privacyRequest.hostname,
-            ...(privacyRequest.targetUrl ? { targetUrl: privacyRequest.targetUrl } : {}),
-          });
-          privacyNetworkMayExist = true;
-          await runDocker(dockerBinary, ["network", "create", "--internal", "--label", "io.desarrolloseguro.role=ephemeral-privacy", privacyNetworkName], undefined, privacySignal, undefined, undefined, undefined, dockerSocketPath);
-          privacyProxyMayExist = true;
-          await runDocker(dockerBinary, ["run", "--detach", "--name", privacyProxyName, "--network", brokerNetwork, "--read-only", "--user", "1000:1000", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--pids-limit", "64", "--memory", "128m", "--cpus", "0.25", "--tmpfs", "/tmp:rw,noexec,nosuid,size=16m,uid=1000,gid=1000", "--env", `DS_PRIVACY_MAX_RECEIVED_BYTES=${PRIVACY_BROWSER_BUDGET.receivedBytes}`, options.privacyEgressImage], undefined, privacySignal, undefined, undefined, undefined, dockerSocketPath);
-          await runDocker(dockerBinary, ["network", "connect", "--alias", "privacy-egress", privacyNetworkName, privacyProxyName], undefined, privacySignal, undefined, undefined, undefined, dockerSocketPath);
-          await waitForPrivacyProxy({ dockerBinary, dockerSocketPath, containerName: privacyProxyName, signal: privacySignal }, runDocker);
-          privacyBrowserMayExist = true;
-          const output = await runDocker(dockerBinary, privacyBrowserArguments(privacyBrowserName, privacyNetworkName, options.privacyBrowserImage), `${browserInput}\n`, privacySignal, PRIVACY_BROWSER_MAX_RESPONSE_BYTES, false, PRIVACY_BROWSER_COMMAND_TIMEOUT_MS, dockerSocketPath, undefined, onProgress, writeSafePerformanceRuntimeDiagnostic);
+          // La fase en curso decide el código de diagnóstico si el error no trae uno catalogado (ver privacy-observation-failure.ts).
+          let phase: PrivacyObservationPhase = "network_setup";
           try {
+            if (!options.privacyBrowserImage || !options.privacyEgressImage) {
+              throw new Error(PRIVACY_RUNTIME_IMAGES_MISSING);
+            }
+            if (closed || privacySignal.aborted) throw new Error("request_aborted");
+            const browserInput = JSON.stringify({
+              protocolVersion: 1,
+              requestId: privacyRequest.requestId,
+              hostname: privacyRequest.hostname,
+              ...(privacyRequest.targetUrl ? { targetUrl: privacyRequest.targetUrl } : {}),
+            });
+            privacyNetworkMayExist = true;
+            await runDocker(dockerBinary, ["network", "create", "--internal", "--label", "io.desarrolloseguro.role=ephemeral-privacy", privacyNetworkName], undefined, privacySignal, undefined, undefined, undefined, dockerSocketPath);
+            privacyProxyMayExist = true;
+            await runDocker(dockerBinary, ["run", "--detach", "--name", privacyProxyName, "--network", brokerNetwork, "--read-only", "--user", "1000:1000", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--pids-limit", "64", "--memory", "128m", "--cpus", "0.25", "--tmpfs", "/tmp:rw,noexec,nosuid,size=16m,uid=1000,gid=1000", "--env", `DS_PRIVACY_MAX_RECEIVED_BYTES=${PRIVACY_BROWSER_BUDGET.receivedBytes}`, options.privacyEgressImage], undefined, privacySignal, undefined, undefined, undefined, dockerSocketPath);
+            await runDocker(dockerBinary, ["network", "connect", "--alias", "privacy-egress", privacyNetworkName, privacyProxyName], undefined, privacySignal, undefined, undefined, undefined, dockerSocketPath);
+            await waitForPrivacyProxy({ dockerBinary, dockerSocketPath, containerName: privacyProxyName, signal: privacySignal }, runDocker);
+            privacyBrowserMayExist = true;
+            phase = "browser_run";
+            const output = await runDocker(dockerBinary, privacyBrowserArguments(privacyBrowserName, privacyNetworkName, options.privacyBrowserImage), `${browserInput}\n`, privacySignal, PRIVACY_BROWSER_MAX_RESPONSE_BYTES, false, PRIVACY_BROWSER_COMMAND_TIMEOUT_MS, dockerSocketPath, undefined, onProgress, writeSafePerformanceRuntimeDiagnostic);
+            phase = "browser_output";
             let observation = parsePrivacyBrowserObservation(JSON.parse(output.trim()) as unknown, privacyRequest);
             for (const profile of observation.performance?.profiles ?? []) {
               if (profile.status === "unknown" && profile.diagnostic) {
@@ -520,6 +532,7 @@ export function createDockerRuntimeSessionFactory(
                 })}\n`);
               }
             }
+            phase = "proxy_stats";
             const proxyStats = await stopPrivacyProxyAndReadStats({
               dockerBinary, dockerSocketPath, containerName: privacyProxyName, signal: privacySignal,
             }, runDocker);
@@ -548,8 +561,8 @@ export function createDockerRuntimeSessionFactory(
             }
             return observation;
           } catch (error) {
-            if (error instanceof Error && RUNTIME_DIAGNOSTIC_CODES.includes(error.message as RuntimeDiagnosticCode)) throw error;
-            throw new Error("executor_response_invalid", { cause: error });
+            if (isRequestAbortedError(error)) throw error;
+            throw new Error(classifyPrivacyObservationFailure(error, phase), { cause: error });
           }
         },
         close,

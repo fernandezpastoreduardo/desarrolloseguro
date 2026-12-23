@@ -38,6 +38,7 @@ const dockerBehavior = {
   spawnErrorOnVolumeCreate: false,
   spawnErrorOnPrivacyBrowser: false,
   privacyProxyStopped: false,
+  privacyProxyNeverReady: false,
   privacyBrowserOutput: undefined as string | undefined,
   privacyBrowserStderr: undefined as string | undefined,
 };
@@ -63,6 +64,7 @@ beforeEach(() => {
     spawnErrorOnVolumeCreate: false,
     spawnErrorOnPrivacyBrowser: false,
     privacyProxyStopped: false,
+    privacyProxyNeverReady: false,
     privacyBrowserOutput: undefined,
     privacyBrowserStderr: undefined,
   });
@@ -119,7 +121,9 @@ beforeEach(() => {
     } else if (args[0] === "logs") {
       const output = dockerBehavior.privacyProxyStopped
         ? '{"event":"privacy_proxy_stats","openedConnections":4,"receivedBytes":321,"budgetExceeded":false}\n'
-        : '{"event":"privacy_proxy_ready","port":3128}\n';
+        : dockerBehavior.privacyProxyNeverReady
+          ? "proxy starting\n"
+          : '{"event":"privacy_proxy_ready","port":3128}\n';
       queueMicrotask(() => child.finish(0, output));
     } else if (args[0] === "stop") {
       dockerBehavior.privacyProxyStopped = true;
@@ -166,6 +170,78 @@ beforeEach(() => {
 });
 
 let activeBroker: FakeDockerChild | undefined;
+
+describe("privacy observation failure diagnostics (recorrido)", () => {
+  const PRIVACY_IMAGES = {
+    executorImage: "executor:local", brokerImage: "broker:local",
+    privacyBrowserImage: "privacy-browser:local", privacyEgressImage: "privacy-egress:local",
+    brokerNetwork: "development-security-egress",
+  };
+
+  function runWithDiagnostics(options: Partial<Parameters<typeof createDockerRuntimeSessionFactory>[0]>) {
+    const diagnostics: RuntimeDiagnosticEvent[] = [];
+    const runner = createDockerRuntimeCoordinatorRunner(createDockerRuntimeSessionFactory({
+      ...PRIVACY_IMAGES,
+      diagnostic: (event) => diagnostics.push(event),
+      ...options,
+    }));
+    return { runner, diagnostics };
+  }
+
+  it("reports a missing privacy image configuration as a catalogued code and keeps the base report", async () => {
+    const { runner, diagnostics } = runWithDiagnostics({ privacyBrowserImage: undefined, privacyEgressImage: undefined });
+
+    const result = await runner.execute(REQUEST, new AbortController().signal);
+
+    expect(result.scannerVersion).toBe("transport-v1-network-adapter-1");
+    expect(result.privacyAssessment).toBeDefined();
+    expect(diagnostics).toEqual([{ type: "runtime_diagnostic", stage: "privacy_browser_observation", code: "privacy_runtime_config_missing" }]);
+    expect(dockerCalls.some((args) => args[0] === "network" && args[1] === "create")).toBe(false);
+  });
+
+  it("reports a proxy that never becomes ready as privacy_proxy_unavailable and removes its containers", async () => {
+    dockerBehavior.privacyProxyNeverReady = true;
+    const { runner, diagnostics } = runWithDiagnostics({});
+
+    const result = await runner.execute(REQUEST, new AbortController().signal);
+
+    expect(result.scannerVersion).toBe("transport-v1-network-adapter-1");
+    expect(diagnostics).toContainEqual({ type: "runtime_diagnostic", stage: "privacy_browser_observation", code: "privacy_proxy_unavailable" });
+    expect(dockerCalls.some((args) => args[0] === "run" && args.includes("privacy-browser:local"))).toBe(false);
+    expect(dockerCalls.some((args) => args[0] === "rm" && args.some((arg) => arg.startsWith("development-security-privacy-proxy-")))).toBe(true);
+  }, 15_000);
+
+  it("reports an unparseable browser output as executor_response_invalid without echoing its content", async () => {
+    dockerBehavior.privacyBrowserOutput = "private https://private.example/?token=x not json\n";
+    const { runner, diagnostics } = runWithDiagnostics({});
+
+    const result = await runner.execute(REQUEST, new AbortController().signal);
+
+    expect(result.scannerVersion).toBe("transport-v1-network-adapter-1");
+    expect(diagnostics).toContainEqual({ type: "runtime_diagnostic", stage: "privacy_browser_observation", code: "executor_response_invalid" });
+    expect(JSON.stringify(diagnostics)).not.toContain("private.example");
+  });
+
+  it("keeps catalogued Docker categories for a browser that cannot start", async () => {
+    dockerBehavior.spawnErrorOnPrivacyBrowser = true;
+    const { runner, diagnostics } = runWithDiagnostics({});
+
+    await runner.execute(REQUEST, new AbortController().signal);
+
+    expect(diagnostics).toContainEqual({ type: "runtime_diagnostic", stage: "privacy_browser_observation", code: "docker_runtime_unavailable" });
+    expect(diagnostics.filter((event) => event.stage === "privacy_browser_observation")).toHaveLength(1);
+  });
+
+  it("propagates a cancellation during privacy observation instead of recording a partial report", async () => {
+    const { runner, diagnostics } = runWithDiagnostics({});
+    const controller = new AbortController();
+
+    await expect(runner.execute(REQUEST, controller.signal, (event) => {
+      if (event.aspect === "privacy") controller.abort();
+    })).rejects.toThrow("request_aborted");
+    expect(diagnostics.filter((event) => event.stage === "privacy_browser_observation")).toHaveLength(0);
+  });
+});
 
 describe("createLabPrivacyObservationDiagnostic", () => {
   it("records only aggregate flow and proxy state without URLs or cookie values", () => {
