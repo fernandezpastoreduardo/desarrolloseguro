@@ -35,18 +35,27 @@ Fuera de alcance:
 ## 3. Comportamiento propuesto (PROPUESTA, pendiente de aprobación)
 
 - **Fuente**: árbol de accesibilidad del navegador, con el nivel calculado por el propio navegador (`aria-level` o nivel nativo).
-- **Estados por comprobación**: `no_issue_published`, `issue_candidate`, `not_evaluable`, `not_measured_failed`, siguiendo la nomenclatura de la spec padre.
+- **Estados por carga** (nomenclatura de la spec padre, sección «Estados»): `evaluated_pass`, `evaluated_issue`, `not_evaluable`, `error`. Un candidato de esta sección es un `evaluated_issue` en esa carga.
+- **Estados publicados** (nomenclatura de la spec padre): `no_issue_published` (decisión 3 del 2026-12-21), «incidencia confirmada», «incidencia no confirmada» (interna) y «no evaluada». Estado de la medición: `measured` o `not_measured_failed`.
 - **Incidencias candidatas**: (a) ausencia de `h1`; (b) más de un `h1`; (c) salto de nivel hacia abajo; (d) encabezado sin nombre accesible. Cada tipo se cuenta por separado.
+- **Salto de nivel hacia abajo (tipo c), pendiente de la pregunta 1 de la sección 9**:
+  - Alternativa A: es incidencia confirmable, con la confirmación de la spec padre.
+  - Alternativa B: es solo un hecho informativo, sin efecto en las seis comprobaciones y sin publicación como incidencia.
+- **`h1` visualmente oculto (tipo a), pendiente de la pregunta 2 de la sección 9**:
+  - Alternativa A: cuenta como `h1` presente.
+  - Alternativa B: no cuenta; solo se consideran los `h1` visibles.
 - **Recuento**: el menor entre las cargas que confirman, según la regla 2 de «Decisiones del desarrollador (2026-12-21)» de la spec padre.
-- **Publicación**: recuento y tipo, sin texto del encabezado.
+- **Publicación (pendiente de la pregunta 3 de la sección 9)**:
+  - Alternativa A: recuento y tipo, sin texto del encabezado.
+  - Alternativa B: solo recuento total, sin tipo.
 
 ## 4. Criterios de aceptación (para la futura implementación)
 
-- CA1: una página con `h1`, `h2` y `h4` (sin `h3`) produce un candidato de salto de nivel y, con confirmación, incidencia de tipo (c).
+- CA1: una página con `h1`, `h2` y `h4` (sin `h3`) produce un candidato de salto de nivel. Con la alternativa A de la pregunta 1, y con confirmación, produce incidencia de tipo (c); con la alternativa B, produce solo un hecho informativo.
 - CA2: una página sin `h1` produce incidencia de tipo (a).
 - CA3: una página con dos `h1` produce incidencia de tipo (b).
 - CA4: un encabezado sin nombre accesible produce incidencia de tipo (d).
-- CA5: un árbol de accesibilidad no legible produce `not_evaluable`, nunca `no_issue_published`.
+- CA5: un árbol de accesibilidad no legible produce `not_evaluable`, nunca `evaluated_pass` ni `no_issue_published`.
 - CA6: el texto publicado no contiene vocabulario prohibido (prueba de textos).
 - CA7: la comprobación no altera la nota V2 (prueba de peso cero).
 - CA8: el recorrido completo se verifica en orden con evidencia por etapa (normas 21 a 23).

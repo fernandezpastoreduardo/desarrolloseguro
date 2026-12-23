@@ -31,21 +31,30 @@ Fuera de alcance:
 - No se usa ninguna librería externa de análisis de contraste sin autorización (norma 9). Si se propone una, antes se revisan sus términos, cookies y telemetría.
 - Las medidas se hacen dentro del laboratorio, sin red de terceros y sin fuentes externas.
 - El texto publicado no usa las palabras prohibidas por el dictamen #9: «accesible», «cumple», «certificada», «100 %».
-- Un fondo que no puede determinarse con fiabilidad produce «no evaluable», nunca «sin incidencia».
+- Un fondo que no puede determinarse con fiabilidad produce `not_evaluable`, nunca `evaluated_pass`.
 
 ## 3. Comportamiento propuesto (PROPUESTA, pendiente de aprobación)
 
 - **Cálculo**: para cada texto con contenido visible, se obtiene el color efectivo de primer plano y el fondo más cercano que lo rodea, y se calcula el ratio de contraste.
-- **Umbral**: 4,5:1 para texto normal y 3:1 para texto grande (criterio 1.4.3). El umbral de «texto grande» es una pregunta abierta (sección 9).
-- **Fondos con imagen o degradado**: se muestrea el fondo detrás del texto y se usa el peor caso de la muestra. Si la muestra no cubre el texto completo, el resultado es «no evaluable».
-- **Texto superpuesto** a otro elemento: se marca «no evaluable» salvo que el fondo efectivo sea un color sólido.
-- **Estados posibles por texto**: `pass`, `issue_candidate`, `not_evaluable`. Solo `issue_candidate` confirmado en dos cargas evaluadas (regla de la spec padre) pasa a incidencia.
-- **Publicación**: solo recuento y ejemplos mínimos (texto truncado, sin datos personales), no capturas.
+- **Umbral de texto normal**: 4,5:1 (criterio 1.4.3).
+- **Umbral de texto grande (pendiente de la pregunta 1 de la sección 9)**:
+  - Alternativa A: 3:1 para texto grande, con la definición de tamaño y peso que fije el desarrollador.
+  - Alternativa B: 4,5:1 para todo el texto, sin distinguir tamaño.
+- **Fondos con imagen o degradado (pendiente de la pregunta 2 de la sección 9)**:
+  - Alternativa A: se muestrea el fondo detrás del texto y se usa el peor caso de la muestra; si la muestra no cubre el texto completo, el resultado es `not_evaluable`.
+  - Alternativa B: todo texto sobre imagen o degradado es `not_evaluable`, sin muestreo.
+- **Texto superpuesto a otro elemento (pendiente de la pregunta 3 de la sección 9)**:
+  - Alternativa A: `not_evaluable` por defecto, salvo que el fondo efectivo sea un color sólido.
+  - Alternativa B: se mide con la regla que fije el desarrollador, sin propuesta de regla en esta spec.
+- **Estados por carga** (nomenclatura de la spec padre, sección «Estados»): `evaluated_pass`, `evaluated_issue`, `not_evaluable`, `error`. Solo un `evaluated_issue` confirmado en dos cargas evaluadas del perfil (regla de la spec padre) pasa a incidencia. Un `error` deja la comprobación como no evaluada.
+- **Publicación (pendiente de la pregunta 4 de la sección 9)**:
+  - Alternativa A: recuento y ejemplos mínimos (texto truncado, sin datos personales), sin capturas.
+  - Alternativa B: solo recuento, sin ejemplos de texto.
 
 ## 4. Criterios de aceptación (para la futura implementación)
 
-- CA1: un texto de color sólido sobre fondo sólido con ratio inferior al umbral produce `issue_candidate` y, con dos cargas que lo confirman, incidencia.
-- CA2: un texto sobre imagen o degradado con muestra incompleta produce `not_evaluable` y nunca `pass`.
+- CA1: un texto de color sólido sobre fondo sólido con ratio inferior al umbral produce `evaluated_issue` y, con dos cargas que lo confirman, incidencia.
+- CA2: un texto sobre imagen o degradado con muestra incompleta produce `not_evaluable` y nunca `evaluated_pass`.
 - CA3: un error de medición deja la comprobación como «no evaluada» y no publica incidencia (regla de error de la spec padre).
 - CA4: el texto publicado no contiene vocabulario prohibido por el dictamen #9 (prueba de textos).
 - CA5: la comprobación no altera la nota V2 (prueba de peso cero).

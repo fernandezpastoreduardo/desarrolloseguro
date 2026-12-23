@@ -21,7 +21,7 @@ Dentro de alcance (si se aprueba):
 Fuera de alcance:
 
 - Atajos de teclado propios de la aplicación de la web de terceros.
-- Componentes que requieren interacción compleja (menús desplegables, diálogos abiertos por clic, carruseles) salvo que sean visibles en el estado inicial.
+- Componentes que requieren interacción compleja (diálogos abiertos por clic, carruseles) salvo que sean visibles en el estado inicial. Los menús desplegables dependen de la pregunta 4 de la sección 9 (ver sección 3).
 - Lectores de pantalla y pruebas con usuarios (fuera del producto, spec padre).
 - Puntuación: peso cero.
 
@@ -34,15 +34,23 @@ Fuera de alcance:
 
 ## 3. Comportamiento propuesto (PROPUESTA, pendiente de aprobación)
 
-- **Foco visible**: se compara el estilo computado del elemento enfocado con el del estado sin foco. Si no hay cambio medible de contorno, sombra, borde o fondo, es candidato. Un cambio solo de color de texto sin contorno no basta para considerar visible el foco.
-- **Orden**: se compara la secuencia de foco con el orden del DOM y con la posición visual. Una divergencia clara (saltos de columna o de bloque) es candidata; una divergencia pequeña dentro del mismo bloque no lo es.
-- **Trampa de foco**: se considera candidato si el foco no sale de un contenedor tras un número fijo de pulsaciones de Tab sin haber alcanzado otros elementos de la página. El número es una pregunta abierta.
-- **Estados**: `no_issue_published`, `issue_candidate`, `not_evaluable`, `not_measured_failed`.
+- **Foco visible**: se compara el estilo computado del elemento enfocado con el del estado sin foco. Un cambio solo de color de texto sin contorno no basta para considerar visible el foco (propuesta de esta spec, no recogida en las preguntas de la sección 9).
+  - Pendiente de la pregunta 3 de la sección 9, sobre el cambio de fondo:
+    - Alternativa A: el foco visible exige cambio de contorno, borde o sombra; un cambio solo de fondo no basta. Sin ese cambio, el elemento es candidato.
+    - Alternativa B: un cambio de color de fondo también cuenta como foco visible.
+- **Orden (pendiente de la pregunta 2 de la sección 9)**: se compara la secuencia de foco con el orden del DOM y con la posición visual.
+  - Alternativa A: solo es candidata una divergencia entre bloques (saltos de columna o de bloque); una divergencia dentro del mismo bloque no lo es.
+  - Alternativa B: también es candidata una divergencia dentro del mismo bloque.
+- **Trampa de foco**: se considera candidato si el foco no sale de un contenedor tras un número fijo de pulsaciones de Tab sin haber alcanzado otros elementos de la página. El número es la pregunta 1 de la sección 9.
+- **Menús desplegables (pendiente de la pregunta 4 de la sección 9)**:
+  - Alternativa A: solo se recorre la página de inicio en su estado inicial.
+  - Alternativa B: se recorre también el menú de navegación desplegado.
+- **Estados por carga** (nomenclatura de la spec padre, sección «Estados»): `evaluated_pass`, `evaluated_issue`, `not_evaluable`, `error`. Un candidato de esta sección es un `evaluated_issue`. Estados publicados: `no_issue_published` (decisión 3 del 2026-12-21), «incidencia confirmada» y «no evaluada». Estado de la medición: `measured` o `not_measured_failed`.
 - **Publicación**: recuento por tipo (foco no visible, orden, trampa), sin capturas.
 
 ## 4. Criterios de aceptación (para la futura implementación)
 
-- CA1: un enlace sin cambio visual de foco produce candidato de foco no visible y, con confirmación, incidencia.
+- CA1: un enlace sin cambio visual de foco produce `evaluated_issue` (candidato de foco no visible) y, con confirmación, incidencia.
 - CA2: un elemento con cambio de contorno al enfocarse no produce incidencia de foco.
 - CA3: una secuencia de foco que salta de la columna derecha a la izquierda sin razón visual produce candidato de orden.
 - CA4: un contenedor que retiene el foco produce candidato de trampa de foco.

@@ -13,8 +13,9 @@ Naturaleza: esta spec describe una capacidad de **corrección de hechos ya publi
 
 ## 1. Situación actual (hechos verificados en la documentación)
 
-- `public.ds_public_audit_reports` es inmutable: el trigger `ds_reject_report_mutation` rechaza `UPDATE` y `DELETE`.
-- No existe función para retirar ni para reemitir un informe.
+- `public.ds_public_audit_reports` es inmutable: el trigger `ds_public_audit_reports_immutable` (migración 085, línea 29) ejecuta la función `ds_reject_report_mutation()`, que rechaza `UPDATE` y `DELETE`.
+- No existe función para retirar, anotar ni reemitir un **informe** publicado.
+- Existe una retirada distinta, sobre **evidencias**: `ds_withdraw_public_audit_evidence_v1` (migración 095) marca `withdrawn_at` en `public.ds_public_audit_evidence_retention` y registra el evento `withdrawn` en `ds_public_audit_evidence_retention_events`. No modifica el informe. Es el régimen LV5 de [`public-audit-evidence-retention-v1.md`](public-audit-evidence-retention-v1.md). Esta spec trata de informes, no de evidencias: en esta spec, `withdrawn` es una decisión sobre un informe, y `withdrawn_at` de la migración 095 es una marca sobre una evidencia. No deben confundirse.
 - El informe público no muestra marca de rectificación ni enlace al procedimiento.
 - La lectura pública filtra por `domains.opted_out_at IS NULL`, pero la aplicación no fija esa marca.
 - `ds_purge_expired_reports` elimina informes con más de 90 días desde su finalización. Tras la purga no hay datos para reproducir el hallazgo original.
@@ -31,7 +32,7 @@ Dentro de alcance (si se aprueba):
 
 Fuera de alcance:
 
-- Modificar, borrar o reescribir la fila de `ds_public_audit_reports` ni relajar el trigger `ds_reject_report_mutation`.
+- Modificar, borrar o reescribir la fila de `ds_public_audit_reports` ni relajar el trigger `ds_public_audit_reports_immutable` o la función `ds_reject_report_mutation()`.
 - Retirar hallazgos acreditados por desacuerdo con su calificación legal (procedimiento, sección «Causas que NO son motivo de rectificación»).
 - Formularios públicos, buzones automatizados o servicios de terceros para recibir solicitudes.
 - La administración de conservaciones y retiradas de evidencias (LV5, `ds_withdraw_public_audit_evidence_v1`), que se aplaza en `wanna-bes.md` y tiene su propia spec (`public-audit-evidence-retention-v1.md`).
@@ -65,7 +66,7 @@ Dado que la tabla de informes es inmutable, la corrección se guarda en una tabl
 ## 6. Criterios de aceptación (para la futura implementación)
 
 - CA1: la migración crea la tabla de correcciones; un intento de `UPDATE` o `DELETE` sobre ella falla con error de trigger (prueba de integración).
-- CA2: el trigger `ds_reject_report_mutation` sobre `ds_public_audit_reports` no cambia (comparación de definición en la migración).
+- CA2: el trigger `ds_public_audit_reports_immutable` y la función `ds_reject_report_mutation()` no cambian (comparación de definición en la migración).
 - CA3: una corrección `annotated` muestra la marca en la lectura pública y no altera el cuerpo del informe (prueba de integración y de presentación).
 - CA4: una corrección `withdrawn` excluye el informe de la lectura pública y del historial, pero conserva la fila (prueba de integración con PostgreSQL aislado: `pnpm ci:verify postgres`).
 - CA5: una corrección que referencia un informe inexistente se rechaza.

@@ -29,24 +29,28 @@ Fuera de alcance:
 
 - Sin navegar a subpáginas: la búsqueda se limita a los enlaces de la página de inicio.
 - Sin librerías externas (norma 9).
-- Un enlace a un dominio distinto del auditado se describe como «no evaluable», no como «localizada».
+- Un enlace a un dominio distinto del auditado (pregunta 3 de la sección 9): alternativa A, `no_evaluable`; alternativa B, `localizada`. Sin decisión en esta spec.
 - Vocabulario del dictamen #9: sin «accesible» referido al sitio, sin «cumple», sin «certificada», sin «100 %».
 
 ## 3. Comportamiento propuesto (PROPUESTA, pendiente de aprobación)
 
 - **Búsqueda**: se recorren los enlaces de la página de inicio y se compara su texto accesible y su destino con una lista cerrada de términos por idioma (por ejemplo «accesibilidad» y equivalentes).
-- **Estados**:
-  - `localizada`: hay un enlace del propio dominio con término de la lista, en ambas cargas.
-  - `no_localizada`: no hay ningún enlace con término de la lista en la página de inicio, en ambas cargas evaluadas.
-  - `no_evaluable`: la página no se pudo leer completa, el enlace apunta fuera del dominio o las cargas no coinciden.
+- **Ámbito de la búsqueda (pregunta 2 de la sección 9)**:
+  - Alternativa A: solo la portada, es decir, los enlaces de la página de inicio.
+  - Alternativa B: la portada y el pie de página completo.
+- **Confirmación por perfil**: se aplica la regla de la spec padre («Confirmación en dos cargas independientes» y decisión 1 del 2026-12-21). Dos cargas por perfil. Si coinciden, vale su estado. Si difieren, se hace una tercera carga y vale el estado que se repite en dos de las tres. Si ninguno se repite, o no hay dos cargas evaluadas coincidentes, el estado es `no_evaluable`. Las cargas son independientes y no comparten contexto.
+- **Estados** (por perfil, tras la confirmación):
+  - `localizada`: hay un enlace del propio dominio con término de la lista.
+  - `no_localizada`: no hay ningún enlace con término de la lista en la página de inicio.
+  - `no_evaluable`: equivale a `not_evaluable` por carga en la spec padre. La página no se pudo leer completa, o el enlace apunta fuera del dominio según la alternativa de la pregunta 3.
 - **Publicación**: un texto neutro por estado, sin valoración de cumplimiento. El texto de «no localizada» queda pendiente de dictamen (sección 9).
 - **Sin puntuación**: el estado no entra en la nota ni como dimensión ni como tope.
 
 ## 4. Criterios de aceptación (para la futura implementación)
 
-- CA1: una página con enlace del dominio cuyo texto contiene el término de la lista produce `localizada` en ambas cargas.
-- CA2: una página sin ningún enlace con término de la lista produce `no_localizada` en ambas cargas evaluadas.
-- CA3: un enlace que apunta a un dominio distinto produce `no_evaluable`.
+- CA1: una página con enlace del dominio cuyo texto contiene el término de la lista produce `localizada` en las dos primeras cargas del perfil, o en dos de tres si una de ellas difiere (confirmación de la spec padre).
+- CA2: una página sin ningún enlace con término de la lista produce `no_localizada` en dos cargas evaluadas del perfil, con la misma regla de tercera carga.
+- CA3: un enlace que apunta a un dominio distinto produce `no_evaluable` con la alternativa A de la pregunta 3, y `localizada` con la alternativa B.
 - CA4: un fallo de carga o un muro produce `no_evaluable`, nunca `no_localizada`.
 - CA5: el estado no modifica la nota V2 (prueba de peso cero).
 - CA6: los textos publicados no contienen vocabulario prohibido ni cuantías (prueba de textos).
