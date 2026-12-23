@@ -139,7 +139,11 @@ Partición de la tarea (una a la vez, norma 17): HSTS-1 evaluador puro con tests
   - `tls_certificate_failure_v1` con código `tls_certificate_expired` y gravedad grave o crítica, con motivo `tls_certificate_expired`;
   - `https_redirect_missing_v1` con gravedad grave o crítica, con motivo `https_redirect_missing`.
   - Los otros códigos de certificado (autofirmado, nombre, no verificable) no tienen tope.
-- Criterios: prueba de nota con cada tope; regresión: un informe sin esos hallazgos produce la misma nota y las mismas filas (golden sin cambios).
+- Solo cuentan hallazgos acreditados de gravedad grave o crítica; los candidatos y los de gravedad moderada o inferior no limitan la nota.
+- El tope mínimo prevalece y no se acumulan (`assessPublicAuditScoreV3`).
+- Literal de la nota de tope (dictamen #21 D), visible en la presentación solo detrás de la bandera, generado por `buildPublicAuditTechnicalCapNoteV1` (core): «La evaluación global está limitada a un máximo de [N] sobre 100 por una deficiencia técnica acreditada, conforme a los criterios de evaluación de DesarrolloSeguro.» La presentación todavía no pinta topes; la nota no tiene consumidor web hasta que exista la presentación de la nota V3.
+- Sin el argumento `findings` (bandera apagada) no hay topes técnicos.
+- Criterios: prueba de nota con cada tope (worker `public-audit-v2-score-v3-technical-caps.spec.ts`); regresión: un informe sin esos hallazgos produce la misma nota y las mismas filas (golden sin cambios).
 
 ## Producción de los hechos de transporte (tarea 4, diseño opción B)
 

@@ -7,6 +7,9 @@
  * - etapa de consentimiento: la publicada en el informe (T2b, `consentStage`); sin etapa publicada, `indeterminate`, y la
  *   nota es provisional y sin sello;
  * - regla de ausencia: hecho `null` (no determinado), que da etapa `indeterminate`;
+ * - topes técnicos (dictamen #21 D, 50): hallazgos acreditados `tls_certificate_expired` y `https_redirect_missing`
+ *   (variante A, con hecho de transporte presente). Se leen de `findings`; sin ese argumento no hay topes técnicos.
+ *   El tope mínimo prevalece y no se acumulan (core, `assessPublicAuditScoreV3`).
  * - topes: solo el de instalación previa de cookies con mecanismo visible o resultado indeterminado (50, dictamen #10 §3)
  *   sobre grupos `tracker_storage_before_choice_v1` acreditados con gravedad grave o crítica. Es el único disparador
  *   verificable en el MVP: el de 39 (ausencia de aviso) queda fuera. El hallazgo que lo activa se publica por referencia.
@@ -19,7 +22,8 @@ import {
 } from "@desarrolloseguro/core/public-audit-dimension-scores-v3";
 import { performanceDimensionV3 } from "@desarrolloseguro/core/public-audit-performance-dimension-v3";
 import type { PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core/public-audit-performance-measurement-v1";
-import type { ActiveFinding } from "@desarrolloseguro/core/public-audit-rubric-v3-score";
+import type { ActiveFinding, ScoreCapReason } from "@desarrolloseguro/core/public-audit-rubric-v3-score";
+import type { PublicAuditFindingV1 } from "@desarrolloseguro/core";
 import type { PublicAuditScoreV3PublicationSource } from "./public-audit-v2-score-v3-publication.js";
 
 /** Resultado de grupo de la rúbrica con la gravedad y los hallazgos que necesita el tope. */
@@ -42,7 +46,15 @@ export type PublicAuditV2ScoreV3SourceInput = {
   readonly consentStage?: StageState;
   /** Señal interna de la etapa de ausencia (spec T5c, «Señal interna»). Ausente o `null`: no determinable. */
   readonly nonExemptCookiesBeforeChoice?: boolean | null;
+  /** Hallazgos del informe. Ausentes: no se aplican topes técnicos. */
+  readonly findings?: readonly PublicAuditFindingV1[];
 };
+
+/** Código de hallazgo técnico acreditado que limita la nota, y su motivo de tope. */
+const TECHNICAL_CAP_BY_FINDING_CODE: ReadonlyMap<string, ScoreCapReason> = new Map([
+  ["tls_certificate_expired", "tls_certificate_expired"],
+  ["https_redirect_missing", "https_redirect_missing"],
+]);
 
 export function buildPublicAuditScoreV3PublicationSource(
   input: PublicAuditV2ScoreV3SourceInput,
@@ -58,11 +70,22 @@ export function buildPublicAuditScoreV3PublicationSource(
     dimensions: { privacy: privacyAndLegal.privacy, legal: privacyAndLegal.legal, performance },
     consentStage: input.consentStage ?? "indeterminate",
     nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice ?? null,
-    activeFindings: capFindings(input.factGroups, input.rubricGroups),
+    activeFindings: [...capFindings(input.factGroups, input.rubricGroups), ...technicalCapFindings(input.findings ?? [])],
   };
 }
 
 /** Hallazgos con tope: instalación previa acreditada de gravedad grave o crítica. Sin ellos no hay tope. */
+function technicalCapFindings(findings: readonly PublicAuditFindingV1[]): ActiveFinding[] {
+  const active: ActiveFinding[] = [];
+  for (const finding of findings) {
+    if (finding.status !== "accredited" || (finding.severity !== "grave" && finding.severity !== "critical")) continue;
+    const capReason = TECHNICAL_CAP_BY_FINDING_CODE.get(finding.findingCode);
+    if (capReason === undefined) continue;
+    active.push({ findingRef: finding.findingId, capReason });
+  }
+  return active;
+}
+
 function capFindings(
   factGroups: PublicAuditV2ScoreV3SourceInput["factGroups"],
   rubricGroups: readonly PublicAuditScoreV3RubricGroupInput[],
