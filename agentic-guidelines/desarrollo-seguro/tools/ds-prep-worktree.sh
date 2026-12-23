@@ -1,7 +1,7 @@
 #!/bin/bash
 # Crea o relinka un worktree de agente de DesarrolloSeguro sin pnpm install (git-hooks.md, P7-P10).
 # Uso: ds-prep-worktree.sh <nombre-worktree> <rama> <base>
-#   <nombre-worktree>  carpeta bajo .../Proyectos/desarrolloseguro.worktrees/
+#   <nombre-worktree>  carpeta bajo DS_WORKTREES_ROOT
 #   <rama>             rama de entrega (se crea si el worktree no existe)
 #   <base>             punto de partida, p. ej. origin/main (solo si el worktree no existe)
 set -euo pipefail
@@ -14,8 +14,8 @@ NAME="$1"; BRANCH="$2"; BASE="$3"
 case "$NAME" in ""|*/*|.|..) echo "nombre-worktree no válido: $NAME" >&2; exit 2 ;; esac
 
 ROOT="${DS_WORKTREES_ROOT:?define DS_WORKTREES_ROOT con la carpeta que contiene los worktrees}"
-# DS_MAIN_CHECKOUT (opcional) indica el checkout principal si no está en $ROOT/main (p. ej. WSL, con
-# el install en /srv/ds y los worktrees en /srv/ds-wt). Sin definir, el comportamiento no cambia.
+# DS_MAIN_CHECKOUT (opcional) indica el checkout principal si no está en $ROOT/main (p. ej. cuando el
+# install y los worktrees viven en carpetas hermanas). Sin definir, el comportamiento no cambia.
 MAIN="${DS_MAIN_CHECKOUT:-$ROOT/main}"
 WT="$ROOT/$NAME"
 # Reescritura de rutas absolutas del checkout principal ($MAIN) por el worktree ($WT) en el estado de pnpm.

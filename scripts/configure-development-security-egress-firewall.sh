@@ -4,7 +4,6 @@ set -euo pipefail
 readonly BRIDGE_NAME="br-ds-egress"
 readonly CHAIN_NAME="DS_DEVSEC_EGRESS"
 readonly NETWORK_NAME="development-security-egress"
-readonly HOST_PUBLIC_IPV4="${DS_HOST_PUBLIC_IPV4:-31.70.130.181}"
 readonly PRIVATE_CIDRS=(
   0.0.0.0/8
   10.0.0.0/8
@@ -27,6 +26,21 @@ readonly PRIVATE_CIDRS=(
 mode="${1:-verify}"
 if [[ "$#" -gt 1 || ( "$mode" != apply && "$mode" != verify && "$mode" != remove ) ]]; then
   printf 'usage: %s [apply|verify|remove]\n' "$0" >&2
+  exit 2
+fi
+
+# La IP pública del host la define el desarrollador por entorno (agentic-guidelines/desarrollo-seguro/
+# configuracion-por-variables-de-entorno.md). No hay valor por defecto: una ausencia o un formato inválido
+# detiene el script antes de tocar iptables o Docker.
+HOST_PUBLIC_IPV4="${DS_HOST_PUBLIC_IPV4:-}"
+if [[ -z "$HOST_PUBLIC_IPV4" ]]; then
+  printf 'development_security_config_missing=DS_HOST_PUBLIC_IPV4\n' >&2
+  exit 2
+fi
+readonly HOST_PUBLIC_IPV4
+IPV4_OCTET='(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
+if [[ ! "$HOST_PUBLIC_IPV4" =~ ^${IPV4_OCTET}\.${IPV4_OCTET}\.${IPV4_OCTET}\.${IPV4_OCTET}$ ]]; then
+  printf 'development_security_config_invalid=DS_HOST_PUBLIC_IPV4\n' >&2
   exit 2
 fi
 

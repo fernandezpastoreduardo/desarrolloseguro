@@ -30,7 +30,7 @@ espera a que su healthcheck confirme el socket antes de actualizar el worker.
 Esto es necesario porque el `up` del worker usa `--no-deps` y no inicia sus
 dependencias. El auditor monta únicamente las dos claves necesarias desde
 `/opt/desarrollo-seguro/audit-secrets` y usa la ACL
-de egress exacta confirmada `172.30.0.1/32`. El inventario conserva scope
+de egress exacta confirmada (valor definido en `AUDIT_ALLOWED_NETWORKS` del entorno de despliegue). El inventario conserva scope
 `privacy`; la operación adicional ejecuta las siete rutas D allowlisted con
 scopes acotados y devuelve solo los 14 estados públicos, nunca el informe
 privado ni su puntuación. La prueba de despliegue requiere un informe

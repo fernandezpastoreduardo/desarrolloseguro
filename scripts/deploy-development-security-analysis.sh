@@ -16,6 +16,13 @@ if [[ ! "$RELEASE_REVISION" =~ ^[a-f0-9]{40,64}$ ]]; then
   exit 2
 fi
 
+# Red o CIDR de host permitido para la auditoría (agentic-guidelines/desarrollo-seguro/
+# configuracion-por-variables-de-entorno.md). Sin valor por defecto: se exige antes de cualquier efecto.
+if [[ -z "${AUDIT_ALLOWED_NETWORKS:-}" ]]; then
+  printf 'development_security_config_missing=AUDIT_ALLOWED_NETWORKS\n' >&2
+  exit 2
+fi
+
 if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
   printf 'development_security_deploy_requires_root\n' >&2
   exit 2
@@ -50,7 +57,7 @@ install -o root -g root -m 0400 \
   "$DEVELOPMENT_SECURITY_SECRETS_DIR/release_attestation_public.pem" \
   "$PROCESSOR_AUDIT_SECRETS_DIR/release_attestation_public.pem"
 export DEVELOPMENT_SECURITY_AUDIT_SECRETS_DIR="$PROCESSOR_AUDIT_SECRETS_DIR"
-export AUDIT_ALLOWED_NETWORKS="${AUDIT_ALLOWED_NETWORKS:-172.30.0.1/32}"
+export AUDIT_ALLOWED_NETWORKS
 
 install -d -o root -g root -m 0700 "$DEVELOPMENT_SECURITY_SECRETS_DIR"
 readonly BADGE_ISSUER_SECRET="$DEVELOPMENT_SECURITY_SECRETS_DIR/development_security_badge_issuer_token"

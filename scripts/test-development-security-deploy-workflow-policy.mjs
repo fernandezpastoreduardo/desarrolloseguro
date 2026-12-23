@@ -325,7 +325,8 @@ assert.match(deployScript, /install -o root -g root -m 0400/u);
 assert.match(deployScript, /audit_jwt_private\.pem/u);
 assert.match(deployScript, /release_attestation_public\.pem/u);
 assert.match(deployScript, /export DEVELOPMENT_SECURITY_AUDIT_SECRETS_DIR="\$PROCESSOR_AUDIT_SECRETS_DIR"/u);
-assert.match(deployScript, /172\.30\.0\.1\/32/u);
+assert.match(deployScript, /development_security_config_missing=AUDIT_ALLOWED_NETWORKS/u);
+assert.doesNotMatch(deployScript, /AUDIT_ALLOWED_NETWORKS:-[^}]/u, "AUDIT_ALLOWED_NETWORKS must not have a default value");
 assert.match(deployScript, /development_security_badge_issuer_token/u);
 assert.match(deployScript, /scripts\/configure-development-security-egress-firewall\.sh verify/u);
 assert.match(
