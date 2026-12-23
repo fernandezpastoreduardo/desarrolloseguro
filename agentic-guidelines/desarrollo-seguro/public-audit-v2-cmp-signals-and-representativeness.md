@@ -33,7 +33,7 @@ Verificación de nombres, 2026-12-23, en la documentación pública de Didomi (r
 | `isConsentRequired()` | **Obsoleta**. Reemplazo: `getCurrentUserStatus().regulation`. | No es fuente. No se usa para publicar nada, ni como auxiliar. Si el SDK la expone, se ignora y se registra solo el recuento en diagnóstico interno. |
 | `getCurrentUserStatus().regulation` | Vigente. Valores documentados: `GDPR`, `CCPA`, `CPRA`, `NONE`. | Fuente primaria de «regulación activa». `NONE` significa que el SDK no identifica regulación activa en esa sesión (dictamen 20, variante 2). |
 | `shouldUserStatusBeCollected()` | Vigente (sustituye al antiguo `shouldConsentBeCollected`). Devuelve booleano. | Fuente de «no es necesario solicitar preferencias en este momento» (dictamen 20, variante 3). `false` puede deberse a decisiones previas; con perfil limpio se interpreta solo en combinación (A.3). |
-| `gdprApplies` | **No aparece en la API del SDK** de Didomi. Es un campo del marco TCF (`__tcfapi`). | No es señal de Didomi. Su valor `false` ya lo trata el lector TCF como «no evaluable» (`gdpr_not_applicable`). Nunca se publica como exención ni como ausencia de obligación (dictamen 20, sección 1.2). |
+| `gdprApplies` | **No aparece en la API del SDK** de Didomi. Es un campo del marco TCF (`__tcfapi`). | No es señal de Didomi. Su valor `false` **no determina estado ni provoca exclusión automática**: si la salida a España de la sesión queda acreditada, la evaluación continúa; si el origen no es verificable, el resultado es «No concluyente»; `undefined` o SDK no inicializado no se interpreta como `false` (dictamen 21, L5). Nunca se publica como exención ni como ausencia de obligación (dictamen 20, sección 1.2). |
 
 Interpretación obligatoria de cada señal según la documentación del proveedor, con el SDK correctamente inicializado. Cualquier campo no documentado se trata como ausente.
 
@@ -219,6 +219,8 @@ L3. ¿Una configuración documentada de Didomi que exima a agentes automatizados
 L4. ¿Puede acreditarse la representatividad con el registro de salidas declaradas (T1) y la comprobación propia (T2), o exige una fuente de atribución de IP de terceros? Hace falta respuesta antes de acreditar ausencia.
 
 L5. ¿El campo `gdprApplies` (TCF) con valor `false` debe tratarse siempre como no evaluable, sin publicar nada, como se propone en A.2?
+
+> **Respuesta del abogado (dictamen 21, L5): decidido por el abogado, sustituye a la decisión previa.** `gdprApplies=false` no determina estado. Con salida a España acreditada, la evaluación continúa; con origen no verificable, «No concluyente»; `undefined` o SDK no inicializado no se interpreta como `false`. Se elimina la exclusión automática que proponía A.2. Literal permitido: «El gestor de consentimiento comunicó, mediante la interfaz TCF, que consideraba que el Reglamento General de Protección de Datos no era aplicable a la sesión analizada.» con el descargo L1.
 
 L6. ¿Qué tratamiento corresponde a las cookies de Didomi no clasificadas en el dictamen 20 (`didomi_dcs`, `euconsent-v2`)? El dictamen solo clasifica `didomi_token`.
 
