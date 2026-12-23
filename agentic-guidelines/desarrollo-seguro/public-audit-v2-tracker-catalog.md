@@ -69,7 +69,7 @@ Favorable a incorporarlas como tecnologías ordinariamente no exentas, sin perju
 Reglas de incorporación:
 
 - Cada entrada requiere `sourceUrl` oficial (https) y `reviewedAt`, como el resto de datos curados (regla 9). El dominio de cada entrada se fija con su fuente documental verificada; no se completa por inferencia.
-- Sin fuente oficial verificada para una entrada, esta no se incorpora y queda como pendiente de catálogo. Estado (2026-12-23): `_pin_aem` se incorpora como primera parte (sección 9.1). `_epik` y `_derived_epik` se incorporan como primera parte del sitio auditado por decisión del desarrollador de 2026-12-23 (sección 9.2); la lista de pendientes `privacy-tracker-pending-cookies.ts` se retira. `_pinterest_ct_ua` ya estaba restringida a `ct.pinterest.com`. `ttp` sigue sin reconocerse (sección 9.3).
+- Sin fuente oficial verificada para una entrada, esta no se incorpora y queda como pendiente de catálogo. Estado (2026-12-23): `_pin_aem` se incorpora como primera parte (sección 9.1). `_epik` y `_derived_epik` se incorporan como primera parte del sitio auditado por decisión del desarrollador de 2026-12-23 (sección 9.2); la lista de pendientes `privacy-tracker-pending-cookies.ts` se retira. `_pinterest_ct_ua` ya estaba restringida a `ct.pinterest.com`. `ttp` sigue sin reconocerse: la [política general de cookies de TikTok](https://www.tiktok.com/legal/page/global/cookie-policy/en) la menciona como cookie propia de un año, pero la comprobación independiente del dictamen n.º 15, 8.3 no está cerrada. En la [Events API de TikTok](https://business-api.tiktok.com/portal/docs) `ttp` es un parámetro, no una cookie.
 - `_pin_aem`: aplicar hash a información personal no implica anonimización. No se afirma que la cookie contenga información anónima ni que el sitio transmita correos, teléfonos o nombres por detectar su presencia; eso requiere evidencias técnicas específicas. No se conserva el valor íntegro de la cookie cuando su nombre, dominio, atributos y momento de instalación bastan. Fundamento: art. 22.2 LSSI; arts. 4.1, 4.5, 5 y 6 RGPD.
 
 ### 7.2 `_pinterest_ct_ua`: dominio restringido
@@ -157,7 +157,7 @@ Definición: una cookie solo se incorpora al catálogo si una fuente oficial del
 
 - `_ttp` es cookie de publicidad (entrada `tiktok-pixel`), con duración declarada de 13 meses. Se reconoce como primera parte en el dominio del sitio anunciante (13 meses declarados) y como tercera parte en `.tiktok.com` (13 meses). El dominio de cookie es el campo `cookieDomains`, separado de `hostnames`: `tiktok.com` sigue siendo de `tiktok-social` para las peticiones (`ttwid`). La duración real sale de la cookie observada.
 - `ttp` es un campo de la Events API de TikTok (parámetro), no un nombre de cookie. No clasifica. Como cookie en un dominio arbitrario de anunciante, sigue con reserva: inerte, sin regla general (dictamen n.º 22, 3).
-- La sección 9.3 (fragmento de `ttp` en la política de cookies) sigue sin verificar independientemente.
+- El fragmento de `ttp` en la [política general de cookies de TikTok](https://www.tiktok.com/legal/page/global/cookie-policy/en) sigue sin verificar independientemente. Especificación de la tarea T2: `agentic-guidelines/desarrollo-seguro/noche/T2-cookie-ttp.md`.
 - `ttp` en el propio dominio de TikTok (`.tiktok.com`) sería publicitaria con 1 año según su política; no se registra en esta versión porque implicaría una entrada nueva para `ttp` en `tiktok-social`, que hoy la excluye. Pendiente.
 
 - Fuente: la misma página de parámetros y cookies. Literales: «_epik is placed by the JavaScript tag based on information sent from Pinterest with promoted traffic to help identify the user.» y «_derived_epik is placed by the Pinterest tag when a match is identified when no cookies are present, such as enhanced match.»
@@ -172,5 +172,5 @@ Definición: una cookie solo se incorpora al catálogo si una fuente oficial del
 
 ### 9.4 Preguntas pendientes
 
-1. Dictamen de Luna: ¿el fragmento de 9.3 satisface el requisito de comprobación documental independiente del dictamen n.º 15, 8.3, de forma que `ttp` pueda activarse como cookie de primera parte con categoría publicidad?
+1. Dictamen de Luna: ¿el fragmento de la política de cookies de TikTok citado en este apartado satisface el requisito de comprobación documental independiente del dictamen n.º 15, 8.3, de forma que `ttp` pueda activarse como cookie de primera parte con categoría publicidad?
 2. Resuelta el 2026-12-23 por decisión del desarrollador: `_epik` y `_derived_epik` son de primera parte del sitio auditado con duración de referencia de un año (sección 9.2).
