@@ -75,6 +75,14 @@ export const POSTGRES_INTEGRATION_STEPS = [
     ),
   },
   {
+    name: "public audit evidence retention PostgreSQL",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/public-audit-evidence-retention-store.postgres.spec.ts",
+    ),
+  },
+  {
     name: "worker PostgreSQL integration",
     args: vitest(
       "@desarrolloseguro/worker",

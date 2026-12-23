@@ -44,11 +44,14 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true, force: true })));
 });
 
+/** Sin fila en el registro de retención: el purgado usa el plazo de 30 días del sidecar. */
+const NO_RETENTION_ROW = async () => null;
+
 describe("public audit evidence filesystem store v1", () => {
   it("atomically writes exact bytes and safe metadata with restricted modes", async () => {
     const root = await createRoot();
     const candidate = admittedArtifact(0);
-    const result = await new PublicAuditEvidenceFilesystemStoreV1(root).store(candidate);
+    const result = await new PublicAuditEvidenceFilesystemStoreV1(root, NO_RETENTION_ROW).store(candidate);
 
     expect(result).toMatchObject({ status: "stored", metadata: {
       runId: RUN_ID,
@@ -75,19 +78,19 @@ describe("public audit evidence filesystem store v1", () => {
     roots.push(symlinkRoot);
     await symlink(insecureRoot, symlinkRoot);
 
-    await expect(new PublicAuditEvidenceFilesystemStoreV1("relative/path").store(admittedArtifact(0)))
+    await expect(new PublicAuditEvidenceFilesystemStoreV1("relative/path", NO_RETENTION_ROW).store(admittedArtifact(0)))
       .resolves.toMatchObject({ status: "rejected", reasonCode: "storage_unavailable" });
-    await expect(new PublicAuditEvidenceFilesystemStoreV1(missingRoot).store(admittedArtifact(1)))
+    await expect(new PublicAuditEvidenceFilesystemStoreV1(missingRoot, NO_RETENTION_ROW).store(admittedArtifact(1)))
       .resolves.toMatchObject({ status: "rejected", reasonCode: "storage_unavailable" });
-    await expect(new PublicAuditEvidenceFilesystemStoreV1(symlinkRoot).store(admittedArtifact(2)))
+    await expect(new PublicAuditEvidenceFilesystemStoreV1(symlinkRoot, NO_RETENTION_ROW).store(admittedArtifact(2)))
       .resolves.toMatchObject({ status: "rejected", reasonCode: "storage_unavailable" });
-    await expect(new PublicAuditEvidenceFilesystemStoreV1(insecureRoot).store(admittedArtifact(3)))
+    await expect(new PublicAuditEvidenceFilesystemStoreV1(insecureRoot, NO_RETENTION_ROW).store(admittedArtifact(3)))
       .resolves.toMatchObject({ status: "rejected", reasonCode: "storage_unavailable" });
   });
 
   it("rejects an unadmitted value and does not overwrite an existing reference", async () => {
     const root = await createRoot();
-    const store = new PublicAuditEvidenceFilesystemStoreV1(root);
+    const store = new PublicAuditEvidenceFilesystemStoreV1(root, NO_RETENTION_ROW);
     const candidate = admittedArtifact(0);
     const tampered = structuredClone(candidate);
     tampered.artifact.bytes[0] = 0x78;
@@ -105,14 +108,14 @@ describe("public audit evidence filesystem store v1", () => {
 
   it("reconstructs run usage after restart and enforces the 16 MiB quota concurrently", async () => {
     const root = await createRoot();
-    const store = new PublicAuditEvidenceFilesystemStoreV1(root);
+    const store = new PublicAuditEvidenceFilesystemStoreV1(root, NO_RETENTION_ROW);
     const oneMiB = new Uint8Array(1024 * 1024).fill(0x61);
     const candidates = Array.from({ length: 17 }, (_, index) => admittedArtifact(index, oneMiB));
 
     const results = await Promise.all(candidates.slice(0, 16).map((candidate) => store.store(candidate)));
     expect(results.every(({ status }) => status === "stored")).toBe(true);
 
-    const restartedStore = new PublicAuditEvidenceFilesystemStoreV1(root);
+    const restartedStore = new PublicAuditEvidenceFilesystemStoreV1(root, NO_RETENTION_ROW);
     await expect(restartedStore.store(candidates[16]))
       .resolves.toMatchObject({ status: "rejected", reasonCode: "run_quota_exceeded" });
     expect(await readdir(join(root, RUN_ID))).toHaveLength(16);
@@ -120,7 +123,7 @@ describe("public audit evidence filesystem store v1", () => {
 
   it("fails closed when an existing object is corrupt or uses a symlink", async () => {
     const root = await createRoot();
-    const store = new PublicAuditEvidenceFilesystemStoreV1(root);
+    const store = new PublicAuditEvidenceFilesystemStoreV1(root, NO_RETENTION_ROW);
     const first = admittedArtifact(0);
     const next = admittedArtifact(1);
     expect((await store.store(first)).status).toBe("stored");
@@ -138,7 +141,7 @@ describe("public audit evidence filesystem store v1", () => {
 
   it("fails closed on malformed sidecar metadata and invalid candidates", async () => {
     const root = await createRoot();
-    const store = new PublicAuditEvidenceFilesystemStoreV1(root);
+    const store = new PublicAuditEvidenceFilesystemStoreV1(root, NO_RETENTION_ROW);
     const first = admittedArtifact(0);
     const next = admittedArtifact(1);
     expect((await store.store(first)).status).toBe("stored");
@@ -151,7 +154,7 @@ describe("public audit evidence filesystem store v1", () => {
 
   it("retains evidence before its exact expiry and purges it at expiry", async () => {
     const root = await createRoot();
-    const store = new PublicAuditEvidenceFilesystemStoreV1(root);
+    const store = new PublicAuditEvidenceFilesystemStoreV1(root, NO_RETENTION_ROW);
     const expired = admittedArtifact(0, undefined, "2026-11-01T10:00:00.000Z");
     expect((await store.store(expired)).status).toBe("stored");
     const expiresAt = "2026-12-01T10:00:00.000Z";
@@ -165,7 +168,7 @@ describe("public audit evidence filesystem store v1", () => {
 
   it("purges idempotently and keeps the run for unexpired evidence", async () => {
     const root = await createRoot();
-    const store = new PublicAuditEvidenceFilesystemStoreV1(root);
+    const store = new PublicAuditEvidenceFilesystemStoreV1(root, NO_RETENTION_ROW);
     await store.store(admittedArtifact(0, undefined, "2026-11-01T10:00:00.000Z"));
     await store.store(admittedArtifact(1, undefined, "2026-12-08T10:00:00.000Z"));
 
@@ -178,7 +181,7 @@ describe("public audit evidence filesystem store v1", () => {
 
   it("rejects invalid time and does not delete corrupted objects", async () => {
     const root = await createRoot();
-    const store = new PublicAuditEvidenceFilesystemStoreV1(root);
+    const store = new PublicAuditEvidenceFilesystemStoreV1(root, NO_RETENTION_ROW);
     const evidence = admittedArtifact(0, undefined, "2026-11-01T10:00:00.000Z");
     await store.store(evidence);
     await writeFile(join(root, RUN_ID, evidence.artifact.evidenceRef, "body"), "tampered");

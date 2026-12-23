@@ -84,6 +84,7 @@ describePostgres.sequential("public audit V2 worker persistence PostgreSQL", () 
       randomUUID(),
       aggregate,
       requestedUrl404Context,
+      [],
     )).rejects.toThrow("public_audit_lease_lost");
     const uncommittedReport = await admin.query(
       "SELECT count(*)::integer AS count FROM public.ds_public_audit_reports WHERE id = $1",
@@ -96,6 +97,7 @@ describePostgres.sequential("public audit V2 worker persistence PostgreSQL", () 
       claimed!.leaseToken,
       aggregate,
       requestedUrl404Context,
+      [],
     )).resolves.toBe(reportId);
 
     const terminalJob = await admin.query<{ state: string; run_id: string; report_id: string }>(

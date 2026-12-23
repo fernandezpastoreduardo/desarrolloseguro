@@ -128,7 +128,7 @@ describe("V2 processor registry with the browser flag", () => {
     const environment = { DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: "true" };
     const createProcessor = vi.fn(() => ({ execute: vi.fn() }));
 
-    const consumer = createPublicAuditV2QueueConsumer(environment, { pool: { query: vi.fn() }, createProcessor });
+    const consumer = createPublicAuditV2QueueConsumer(environment, { pool: { query: vi.fn(), connect: vi.fn() }, createProcessor });
 
     expect(consumer).toBeNull();
     expect(createProcessor).not.toHaveBeenCalled();
@@ -139,7 +139,7 @@ describe("V2 processor registry with the browser flag", () => {
   it("worker flag on and browser flag off: the consumer is created with the transport processor factory", () => {
     const environment = { DS_PUBLIC_AUDIT_V2_WORKER_ENABLED: "true" };
     const consumer = createPublicAuditV2QueueConsumer(environment, {
-      pool: { query: vi.fn() },
+      pool: { query: vi.fn(), connect: vi.fn() },
       createProcessor: selectPublicAuditV2ProcessorFactory(environment, DEPENDENCIES),
     });
 
