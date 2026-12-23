@@ -72,10 +72,10 @@ Decisiones del desarrollador (modales, 2026-12-23) y dictamen n.º 22 (aprobado)
 - El hecho `transport_http_homepage` (tipo y parser en core, `public-audit-transport-http-homepage-v2.ts`) entra en `deterministicMeasurements.evidence` de la run solo si el llamador lo aporta. Sin él (bandera apagada, por defecto) la run, el informe y el golden no cambian.
 - El hecho se construye desde la respuesta de DS-HTTP-01 ya existente, solo si `finalScheme` es `http` con estado numérico (`buildTransportHttpHomepageFactV2`). No hay peticiones nuevas.
 - El hecho es autocontenido: lleva `hostname`, `observedAt` y `statusCode`, y su validez la fija su parser (más: UUID, ventana temporal de la run y host de la run). No se cruza con el bundle de captura ni con la navegación, que no se tocan.
-- No se publica como evidencia (`evidence` del informe) todavía: el proyector de evidencia publicada lo omite. Su presentación y el hallazgo llegan en tareas posteriores.
+- Evidencia publicada (tarea 3a): el hecho se publica como fila `transport_http_homepage` (`type`, `hostname`, `scheme` `http`, `statusCode`, `phase` `before_consent`, sin cuerpo ni cabeceras). El proyector la construye directamente desde la medición (no hay fila de captura que correlacionar) y el validador del informe la acepta vía `parsePublicAuditPublishedEvidenceV1`. Con la bandera apagada no aparece ninguna fila y el golden no cambia. Su presentación y el hallazgo llegan en tareas posteriores.
 - Persistencia revisada: la restricción `ds_public_audit_reports_v2_aggregate_check` (migración 090) solo valida versión de política, identificador de run, host y versión del contrato de captura; ninguna restricción enumera tipos de evidencia V2. La run se guarda como JSON y la validación del tipo ocurre en core al publicar. No hace falta migración para este tipo.
 - Prueba con socket real (`public-audit-transport-http-homepage-socket-v2.spec.ts`): un servidor HTTP de loopback responde 200 por HTTP; la sonda DS-HTTP-01 existente se ejecuta sin cambios (solo se redirige el destino de la conexión a loopback) y el hecho resultante lleva a hallazgo variante A.
-- Pendiente antes de activar la bandera: publicar el hecho como evidencia del informe (el proyector de evidencia publicada aún lo omite) y validar con `pnpm ci:verify postgres`.
+- Pendiente antes de activar la bandera: validar con `pnpm ci:verify postgres` (tarea aparte) y la regla/hallazgo de la variante A (tarea 3b).
 
 ### Regla (variante A)
 
