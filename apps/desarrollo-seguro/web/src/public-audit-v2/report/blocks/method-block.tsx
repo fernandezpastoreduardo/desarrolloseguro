@@ -1,3 +1,4 @@
+import { LUNA_VISION_BRIEF_DISCLAIMER } from "../../copy/luna-vision-copy.js";
 import { METHOD_COPY } from "../../copy/method-copy.js";
 import { Pictogram } from "../../ui/pictogram.js";
 import { ReportBlock } from "../../ui/report-block.js";
@@ -10,7 +11,10 @@ import { MethodVersions } from "./method-versions.js";
 import { MethodVisualRecognition } from "./method-visual-recognition.js";
 import "./method-block.scss";
 
-/** Bloque «Cómo se hizo» (UI-14b): todo el recorrido técnico va en un plegable cerrado. */
+/**
+ * Bloque «Cómo se hizo» (UI-14b): el recorrido técnico va en un plegable cerrado. Con la fila de Luna, el descargo breve
+ * del reconocimiento visual (dictamen n.º 19, B3 nivel 1) queda siempre visible, fuera del plegable.
+ */
 export function MethodBlock({ model }: { model: MethodModel }) {
   return (
     <ReportBlock
@@ -28,6 +32,8 @@ export function MethodBlock({ model }: { model: MethodModel }) {
           <MethodVisualRecognition visualRecognition={model.visualRecognition} />
         </TechnicalDetails>
       )}
-    />
+    >
+      {model.visualRecognition ? <p className="ds-method__brief-disclaimer">{LUNA_VISION_BRIEF_DISCLAIMER}</p> : null}
+    </ReportBlock>
   );
 }
