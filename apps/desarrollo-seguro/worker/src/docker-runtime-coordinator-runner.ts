@@ -108,6 +108,8 @@ export type DockerRuntimeCoordinatorRunnerOptions = {
   brokerImage: string;
   privacyBrowserImage?: string;
   privacyEgressImage?: string;
+  /** Reenvía `DS_PUBLIC_AUDIT_V2_TRACKER_CAPTURE_ENABLED=true` al navegador de privacidad. Por defecto apagado. */
+  privacyTrackerCaptureEnabled?: boolean;
   dockerBinary?: string;
   dockerSocketPath?: string;
   brokerNetwork?: string;
@@ -521,7 +523,7 @@ export function createDockerRuntimeSessionFactory(
             await waitForPrivacyProxy({ dockerBinary, dockerSocketPath, containerName: privacyProxyName, signal: privacySignal }, runDocker);
             privacyBrowserMayExist = true;
             phase = "browser_run";
-            const output = await runDocker(dockerBinary, privacyBrowserArguments(privacyBrowserName, privacyNetworkName, options.privacyBrowserImage), `${browserInput}\n`, privacySignal, PRIVACY_BROWSER_MAX_RESPONSE_BYTES, false, PRIVACY_BROWSER_COMMAND_TIMEOUT_MS, dockerSocketPath, undefined, onProgress, writeSafePerformanceRuntimeDiagnostic);
+            const output = await runDocker(dockerBinary, privacyBrowserArguments(privacyBrowserName, privacyNetworkName, options.privacyBrowserImage, options.privacyTrackerCaptureEnabled === true), `${browserInput}\n`, privacySignal, PRIVACY_BROWSER_MAX_RESPONSE_BYTES, false, PRIVACY_BROWSER_COMMAND_TIMEOUT_MS, dockerSocketPath, undefined, onProgress, writeSafePerformanceRuntimeDiagnostic);
             phase = "browser_output";
             let observation = parsePrivacyBrowserObservation(JSON.parse(output.trim()) as unknown, privacyRequest);
             for (const profile of observation.performance?.profiles ?? []) {
