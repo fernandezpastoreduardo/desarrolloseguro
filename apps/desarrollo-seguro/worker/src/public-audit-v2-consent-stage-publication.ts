@@ -12,6 +12,8 @@
  */
 import type { TrackerCookieRecognizer } from "./privacy-tracker-catalog.js";
 import { adaptConsentStageObservation } from "./public-audit-v2-consent-stage-input-adapter.js";
+import { bindPageContext } from "./privacy-tracker-page-context.js";
+import { detectPageContext } from "./privacy-page-signal-detector.js";
 import { nonExemptCookiesBeforeChoiceOf } from "./public-audit-v2-consent-stage-absence-signal.js";
 import { isAmbiguousCorroborated } from "./public-audit-v2-consent-stage-corroboration.js";
 import { diagnoseConsentStageError } from "./public-audit-v2-consent-stage-failure-diagnostic.js";
@@ -42,7 +44,10 @@ export function publishConsentStage(
   const observation = runStage("corroboration", () => withCorroboration(validated.value));
   if (!observation.ok) return failed(observation.diagnostic);
 
-  const stageInput = runStage("adapter", () => adaptConsentStageObservation(observation.value, recognizer));
+  // Señales de Didomi: solo con SDK operativo observado (dictamen 21). La captura del SDK en el navegador aún no
+  // existe: sin observación no hay señal y las cookies técnicas de Didomi quedan desconocidas.
+  const bound = bindPageContext(recognizer, detectPageContext(null));
+  const stageInput = runStage("adapter", () => adaptConsentStageObservation(observation.value, bound));
   if (!stageInput.ok) return failed(stageInput.diagnostic);
 
   // La señal de ausencia se calcula antes de decidir: no depende de las salidas tempranas de la etapa.

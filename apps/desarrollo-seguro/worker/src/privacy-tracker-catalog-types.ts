@@ -14,7 +14,7 @@
 export type PrivacyTrackerCategory = "analytics" | "advertising" | "heatmap" | "social" | "technical";
 
 /** Señales observadas en la carga que una entrada curada puede exigir para reconocer sus cookies. */
-export type PrivacyPageSignal = "didomi_script";
+export type PrivacyPageSignal = "didomi_sdk_operative";
 
 /** Contexto de página por carga. Sin señales, las entradas que exigen una señal no reconocen nada. */
 export type PrivacyTrackerPageContext = { readonly signals: readonly PrivacyPageSignal[] };

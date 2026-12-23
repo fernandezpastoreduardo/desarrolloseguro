@@ -39,6 +39,7 @@ describe("readPublicAuditV2TcfUserActionString (puerto de __tcfapi)", () => {
     await expect(readPublicAuditV2TcfUserActionString(api, timers, 1000)).resolves.toEqual({
       status: "read",
       tcString: "CQ.AA",
+      gdprApplies: true,
     });
     expect(calls).toEqual([
       ["addEventListener", 2, undefined],
@@ -81,11 +82,10 @@ describe("readPublicAuditV2TcfUserActionString (puerto de __tcfapi)", () => {
     await expect(pending).resolves.toEqual({ status: "not_evaluable", reason: "timeout" });
   });
 
-  it("reports unsuccessful, cmp_error, gdpr_not_applicable and no_tc_string for their own situations", async () => {
+  it("reports unsuccessful, cmp_error and no_tc_string for their own situations", async () => {
     const cases: [unknown, boolean, string][] = [
       [{ eventStatus: "useractioncomplete", tcString: "CQ" }, false, "unsuccessful"],
       [{ eventStatus: "tcloaded", cmpStatus: "error" }, true, "cmp_error"],
-      [{ eventStatus: "useractioncomplete", gdprApplies: false, tcString: "CQ" }, true, "gdpr_not_applicable"],
       [{ eventStatus: "useractioncomplete", gdprApplies: true }, true, "no_tc_string"],
     ];
     for (const [tcData, success, reason] of cases) {
@@ -117,6 +117,25 @@ describe("readPublicAuditV2TcfUserActionString (puerto de __tcfapi)", () => {
     await expect(readPublicAuditV2TcfUserActionString(api, manualTimers(), 1000)).resolves.toEqual({
       status: "read",
       tcString: "CQ",
+      gdprApplies: true,
     });
+  });
+
+  it("gdprApplies false o ausente no excluye la lectura: solo se informa (dictamen 21, L5)", async () => {
+    const cases: [unknown, boolean | null][] = [
+      [{ eventStatus: "useractioncomplete", gdprApplies: false, tcString: "CQ" }, false],
+      [{ eventStatus: "useractioncomplete", tcString: "CQ" }, null],
+      [{ eventStatus: "useractioncomplete", gdprApplies: "false", tcString: "CQ" }, null],
+    ];
+    for (const [tcData, gdprApplies] of cases) {
+      const api = (_command: string, _version: number, callback: PublicAuditV2TcfApiCallback): void => {
+        callback(tcData, true);
+      };
+      await expect(readPublicAuditV2TcfUserActionString(api, manualTimers(), 1000)).resolves.toEqual({
+        status: "read",
+        tcString: "CQ",
+        gdprApplies,
+      });
+    }
   });
 });

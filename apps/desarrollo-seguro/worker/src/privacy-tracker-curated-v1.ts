@@ -364,19 +364,21 @@ export const PRIVACY_TRACKER_CURATED_V1: readonly PrivacyTrackerCuratedEntry[] =
     referenceDuration: null,
   },
   {
-    // Ampliación técnica (2026-12-23, dictamen 20, sección 2). Cookie `didomi_token`: la fuente oficial de Didomi la
-    // describe como cookie que aparece antes de elegir y exenta por usarse para recoger el consentimiento. Solo se
-    // reconoce con la señal `didomi_script` (petición de script a *.didomi.io completada en la carga). No se
-    // reconocen `didomi_dcs` ni `euconsent-v2`, que no constan como exentas en la fuente leída.
-    // Fuente leída: support.didomi.io (citas literales en la spec). developers.didomi.io no se pudo leer.
+    // Técnicas exentas condicionadas de Didomi (dictamen 21, L6 y L8; decidido por el abogado, sustituye a la decisión
+    // previa del dictamen 20). Solo se reconocen con SDK operativo en la carga (señal `didomi_sdk_operative`); una
+    // petición de script a *.didomi.io no basta. Sin duración fija. El dominio de primera parte lo exige el catálogo.
+    // `didomi_token` y `euconsent-v2` constan en la fuente leída (support.didomi.io, citas en la spec). `didomi_dcs`
+    // se incluye por el dictamen 21 pero la fuente leída no la describe: provisional (lista del abogado).
+    // `euconsent-v2` no es exclusiva de Didomi: solo se atribuye con SDK operativo de Didomi.
+    // developers.didomi.io no se pudo leer.
     providerId: "didomi",
     provider: "Didomi",
     referenceProvider: "Didomi",
     category: "technical",
     hostnames: [],
-    cookieNames: ["didomi_token"],
-    firstPartyNames: ["didomi_token"],
-    requiresPageSignal: "didomi_script",
+    cookieNames: ["didomi_token", "didomi_dcs", "euconsent-v2"],
+    firstPartyNames: ["didomi_token", "didomi_dcs", "euconsent-v2"],
+    requiresPageSignal: "didomi_sdk_operative",
     sourceUrl: "https://support.didomi.io/how-to-check-the-implementation",
     sourceVerifiedAt: "2026-12-23",
     referencePurpose: null,

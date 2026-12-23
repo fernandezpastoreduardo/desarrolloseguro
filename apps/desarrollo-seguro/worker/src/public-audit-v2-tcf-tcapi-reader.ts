@@ -13,7 +13,6 @@ export type PublicAuditV2TcfApiReason =
   | "unsuccessful"
   | "invalid_tc_data"
   | "cmp_error"
-  | "gdpr_not_applicable"
   | "no_tc_string";
 
 export type PublicAuditV2TcfApiCallback = (tcData: unknown, success: boolean) => void;
@@ -31,7 +30,11 @@ export interface PublicAuditV2TcfTimers {
 }
 
 export type PublicAuditV2TcfApiReadResult =
-  | { readonly status: "read"; readonly tcString: string }
+  /**
+   * `gdprApplies` se devuelve solo como dato informativo (dictamen 21, L5): `null` si el CMP no lo informó o el
+   * valor no es booleano. Nunca determina el estado ni excluye la evaluación.
+   */
+  | { readonly status: "read"; readonly tcString: string; readonly gdprApplies: boolean | null }
   | { readonly status: "not_evaluable"; readonly reason: PublicAuditV2TcfApiReason };
 
 const USER_ACTION_COMPLETE = "useractioncomplete";
@@ -80,9 +83,9 @@ export function readPublicAuditV2TcfUserActionString(
       if (data.listenerId !== undefined) listenerId = data.listenerId;
       if (data.cmpStatus === "error") return fail("cmp_error");
       if (data.eventStatus !== USER_ACTION_COMPLETE) return;
-      if (data.gdprApplies === false) return fail("gdpr_not_applicable");
       if (typeof data.tcString !== "string") return fail("no_tc_string");
-      finish({ status: "read", tcString: data.tcString });
+      const gdprApplies = typeof data.gdprApplies === "boolean" ? data.gdprApplies : null;
+      finish({ status: "read", tcString: data.tcString, gdprApplies });
     };
 
     timer = timers.set(() => fail("timeout"), timeoutMs);
