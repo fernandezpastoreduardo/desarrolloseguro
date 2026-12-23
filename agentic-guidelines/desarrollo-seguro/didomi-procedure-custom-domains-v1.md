@@ -1,0 +1,85 @@
+# Procedimiento Didomi con dominios personalizados y clasificación de `didomi_dcs` (v1)
+
+Estado: especificación previa a implementación (norma 6 de `AGENTS.md`). Tarea T3 de la noche 2026-12-23.
+Fuentes que gobiernan esta especificación:
+
+- Dictamen 20 (2026-12-23) y la clasificación de `didomi_token` en él.
+- Literal interno aprobado para `didomi_dcs` (tarea T3): «`didomi_dcs` se clasifica como almacenamiento técnico de gestión del consentimiento cuando su contenido y uso observado se limitan a conservar y aplicar las decisiones del usuario.»
+- Catálogo de conocimiento: `apps/desarrollo-seguro/worker/src/privacy-knowledge-catalog.ts` (proveedor `didomi`, host `didomi.io`).
+- Especificación de señales CMP: [`public-audit-v2-cmp-signals-and-representativeness.md`](public-audit-v2-cmp-signals-and-representativeness.md) (sección A, lectura de señales; no se reabre aquí).
+
+Alcance de esta v1: lógica pura y contratos. No incluye todavía la captura en navegador (eso depende de la ventana de observación existente y se difiere a una tarea posterior). No instala dependencias ni llama a servicios externos.
+
+## 1. Detección de Didomi: dos señales concordantes
+
+- Didomi se considera **detectado** solo si hay al menos **dos tipos distintos** de señal observada en la misma sesión limpia. Tipos válidos:
+  1. `sdk_global`: presencia de la API global del SDK (`Didomi`, `didomiConfig`).
+  2. `sdk_event`: evento o callback del SDK (p. ej. `didomiOnReady`) disparado.
+  3. `config_object`: objeto de configuración del CMP leído en la página.
+  4. `cookie_created_after_init`: cookie de Didomi creada **después** de la inicialización del SDK (no antes).
+- Una sola señal, aunque se repita varias veces, produce **`indeterminate`** (indeterminada). Nunca se trata como detección.
+- Sin ninguna señal: **`not_detected`**.
+- Las señales de cookie observadas antes de la inicialización no cuentan.
+- Los nombres de cookie válidos para la señal de cookie son los del catálogo (`didomi_token`, `didomi_dcs`, `euconsent-v2`), con coincidencia exacta.
+
+Resultado: `detected` | `indeterminate` | `not_detected`.
+
+## 2. Dominio propio del SDK
+
+- Se clasifica el host desde el que se sirve o al que apunta el SDK (`sdk_host`) frente al host de la página (`page_host`):
+  - `didomi_host`: el host pertenece a Didomi (`didomi.io` o subdominio). No es dominio propio.
+  - `first_party_custom_domain`: el host no es de Didomi y es el host de la página o un subdominio suyo (comparación por las dos últimas etiquetas; aproximación documentada, no un PSL completo).
+  - `other`: cualquier otro host de tercero.
+  - `unknown`: falta el host del SDK o de la página. Nunca se interpreta como uno de los anteriores.
+- Un dominio propio **no** basta por sí mismo para detectar Didomi; solo puede contar como señal de configuración si se combina con otra señal de la sección 1.
+
+## 3. Evidencia conservada
+
+Para cada procedimiento se conserva, y solo en evidencia interna (nunca en el informe publicado):
+
+- `url` del recurso del SDK o de la petición de configuración;
+- `initiator` (origen de la petición);
+- `responseStatus` (código HTTP);
+- `configPresent` (booleano; el contenido de la configuración no se guarda);
+- `capturedAt` (fecha ISO 8601).
+
+Si falta cualquiera de estos campos, el registro se rechaza con un código explícito (`missing_field:<nombre>`). No se usan valores por defecto (norma 23).
+
+## 4. `didomi_dcs`: exención técnica condicionada
+
+`didomi_dcs` se clasifica con uno de estos resultados:
+
+- `technical_consent_management`: **exenta** solo si se cumplen **todas** las condiciones:
+  - contenido limitado a estado o preferencias de consentimiento (`contentLimitedToConsentState === true`);
+  - usada solo por el CMP (`usedOnlyByCmp === true`);
+  - sin finalidad publicitaria, analítica ni de seguimiento (`advertisingAnalyticsOrTracking === false`);
+  - sin compartir con terceros (`sharedWithThirdParties === false`);
+  - sin correlación de usuarios entre sitios (`correlatesUsersAcrossSites === false`).
+- `not_automatically_exempt`: **no** exenta automáticamente si alguna condición está en su valor de descalificación: `contentLimitedToConsentState === false`, `usedOnlyByCmp === false`, `advertisingAnalyticsOrTracking === true`, `sharedWithThirdParties === true` o `correlatesUsersAcrossSites === true`. En particular, la correlación entre sitios hace que deje de ser exenta automática.
+- `undetermined`: falta evidencia para cualquiera de las condiciones (valor `undefined`) y ninguna descalifica. Se trata como evidencia pendiente, no como exención.
+
+Literal interno: «`didomi_dcs` se clasifica como almacenamiento técnico de gestión del consentimiento cuando su contenido y uso observado se limitan a conservar y aplicar las decisiones del usuario.»
+
+Nombre exacto: solo `didomi_dcs`. Variantes como `didomi_dcs2`, `Didomi_DCS` o `didomi_dcsx` no se clasifican con esta regla.
+
+## 5. Criterios de aceptación
+
+- CA1. Una señal aislada produce `indeterminate`; dos tipos distintos producen `detected`; ninguna señal produce `not_detected`.
+- CA2. Una cookie anterior a la inicialización del SDK no cuenta como señal.
+- CA3. Un host de Didomi no es dominio propio; un subdominio de la página sí; un host de tercero es `other`; host ausente es `unknown`.
+- CA4. Un registro de evidencia sin algún campo obligatorio se rechaza con su código; no se rellena.
+- CA5. `didomi_dcs` solo es `technical_consent_management` con todas las condiciones de la sección 4.
+- CA6. Cualquier correlación entre sitios hace `not_automatically_exempt`.
+- CA7. `didomi_dcs` con evidencia incompleta es `undetermined`, nunca exenta.
+- CA8. Nombres de cookie cercanos (`didomi_dcs2`, `Didomi_DCS`) no se clasifican.
+- CA9. Ninguna dependencia nueva; módulos puros con pruebas unitarias y de recorrido sobre la combinación de las funciones.
+
+## 6. Pruebas
+
+- Unitarias por módulo: detección (positivo, negativo, indeterminado, cookie previa a init), origen del SDK (los cuatro resultados), evidencia (campo faltante), `didomi_dcs` (exenta, descalificada por cada condición, indeterminada, nombres cercanos).
+- Recorrido integrado: un procedimiento completo con fixtures (SDK en dominio propio y cookie tras init) que produce `detected`, host de dominio propio y evidencia completa.
+
+## 7. Pendiente (no bloquea esta v1)
+
+- Verificar en la documentación de Didomi los hosts del SDK en dominio propio antes de captura real (la lista actual solo contiene `didomi.io`, del catálogo).
+- Pregunta L6 del dictamen 20 sobre el tratamiento de `didomi_dcs`: esta v1 aplica la regla interna aprobada; si el abogado la cambia, prevalece su criterio (norma 32).
