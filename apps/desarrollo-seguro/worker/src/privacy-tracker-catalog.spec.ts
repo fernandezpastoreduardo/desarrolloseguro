@@ -417,6 +417,24 @@ describe("advertising cookies _epik and _derived_epik (dictamen 14, 9.2, decisio
     expect(classifyTrackerCookie("_pinterest_ct_ua", "www.pinterest.com")).toMatchObject({ recognized: false });
   });
 
+  it("TikTok Pixel: _ttp is third-party on .tiktok.com through a cookie-domain list separate from the host list (dictamen 22, 3)", () => {
+    expect(classifyTrackerCookie("_ttp", ".tiktok.com")).toEqual({
+      recognized: true, providerId: "tiktok-pixel", provider: "TikTok Pixel", category: "advertising", basis: "provider_domain",
+    });
+    expect(classifyTrackerCookie("_ttp", "example.com", "example.com")).toMatchObject({ recognized: true, basis: "first_party_site" });
+    expect(classifyTrackerCookie("_ttp", "example.com")).toMatchObject({ recognized: false });
+    // El host de la página de TikTok sigue siendo de la red social: el dominio de cookie no altera la clasificación de hosts.
+    expect(classifyTrackerHost("www.tiktok.com")).toMatchObject({ providerId: "tiktok-social" });
+    expect(classifyTrackerHost("analytics.tiktok.com")).toMatchObject({ providerId: "tiktok-pixel" });
+    const entry = PRIVACY_TRACKER_CURATED_V1.find((item) => item.providerId === "tiktok-pixel");
+    expect(entry).toMatchObject({ hostnames: ["analytics.tiktok.com"], cookieDomains: ["tiktok.com"] });
+  });
+
+  it("keeps ttp inert on .tiktok.com and on advertiser sites after the _ttp change (dictamen 22, 3)", () => {
+    expect(classifyTrackerCookie("ttp", ".tiktok.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("ttp", "example.com", "example.com")).toMatchObject({ recognized: false });
+  });
+
   it("does not extend _ttp to ttp: ttp stays inert while _ttp keeps its own entry (dictamen 15, 8.2 and 8.3)", () => {
     expect(classifyTrackerCookie("ttp", ".analytics.tiktok.com")).toMatchObject({ recognized: false });
     expect(classifyTrackerCookie("ttp", "example.com", "example.com")).toMatchObject({ recognized: false });

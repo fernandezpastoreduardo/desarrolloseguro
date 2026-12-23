@@ -73,6 +73,9 @@ export const PRIVACY_TRACKER_CURATED_V1: readonly PrivacyTrackerCuratedEntry[] =
     referenceProvider: "TikTok Pixel",
     category: "advertising",
     hostnames: ["analytics.tiktok.com"],
+    // `_ttp` de tercera parte en `.tiktok.com` (dictamen n.º 22, 3). Dominio de cookie, no host: `tiktok.com` sigue siendo
+    // de `tiktok-social` para las peticiones.
+    cookieDomains: ["tiktok.com"],
     cookieNames: ["_ttp", "ttcsid_*", "ttclid"],
     firstPartyNames: ["_ttp", "ttcsid_*", "ttclid"],
     // Cookie `_ttp` (y `ttcsid_*`, `ttclid`): ayuda oficial del píxel, que describe `_ttp` como cookie para relacionar

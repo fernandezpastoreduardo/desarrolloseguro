@@ -28,6 +28,11 @@ export interface PrivacyTrackerCuratedEntry {
    */
   readonly firstPartyNames: readonly string[];
   /**
+   * Dominios donde el proveedor fija cookies de tercera parte (dictamen n.º 22, 3). Separados de `hostnames`: los hosts
+   * clasifican peticiones y no se amplían con estos dominios. Coinciden por sufijo con límite de etiqueta.
+   */
+  readonly cookieDomains?: readonly string[];
+  /**
    * Nombres que aparecen en una fuente oficial sin que esta acredite su naturaleza de cookie (p. ej. `ttp`).
    * No clasifican: se documentan hasta verificar la fuente, y no se usan en `cookieNames`.
    */
