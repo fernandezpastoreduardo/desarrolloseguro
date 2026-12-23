@@ -90,6 +90,18 @@ describe("createPublicAuditV2BrowserCoordinatorClient", () => {
       .rejects.toThrow("output_hostname_mismatch");
   });
 
+  it("sends the jobId of the claim in the request line when the caller provides it", async () => {
+    const jobId = "0b6f2a4e-1c3d-4e5f-8a9b-0c1d2e3f4a5b";
+    const exchange = simulatedExchange((line) => JSON.stringify({
+      protocolVersion: 1, requestId: requestOf(line).requestId, observation: observation(),
+    }));
+    const client = createPublicAuditV2BrowserCoordinatorClient({ exchange, createRequestId: () => REQUEST_ID });
+
+    await client.observe("https://example.org/", new AbortController().signal, { jobId });
+
+    expect(JSON.parse(exchange.mock.calls[0]![0]).jobId).toBe(jobId);
+  });
+
   it("does not send anything for a target that is not a public https URL", async () => {
     const exchange = simulatedExchange(() => "");
     const client = createPublicAuditV2BrowserCoordinatorClient({ exchange, createRequestId: () => REQUEST_ID });

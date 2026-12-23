@@ -63,6 +63,20 @@ describe("Docker process adapter", () => {
     })).resolves.toBe(final.toString("utf8"));
   });
 
+  it("reports the exit code and the raw byte counts of stdout and stderr once the process closes", async () => {
+    const child = new FakeChild();
+    const onExit = vi.fn();
+    child.onInputEnd = () => child.finish(0, "output-text", undefined, "warn");
+
+    await runDockerProcess({
+      dockerBinary: "docker", dockerSocketPath: "/sock", args: ["run"], timeoutMs: 1_000,
+      spawnProcess: vi.fn(() => child.asChildProcess()), classifyFailure: () => "classified",
+      onPublicAuditV2Progress: () => undefined, onExit,
+    });
+
+    expect(onExit).toHaveBeenCalledExactlyOnceWith({ exitCode: 0, stdoutBytes: 11, stderrBytes: 4 });
+  });
+
   it("fails the run when the V2 progress consumer rejects a line", async () => {
     const child = new FakeChild();
     child.onInputEnd = () => child.finish(0, '{"protocolVersion":1,"requestId":"r1","progress":{"stage":"navigation","code":"failed"}}\n');

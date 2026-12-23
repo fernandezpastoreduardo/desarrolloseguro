@@ -19,6 +19,7 @@ import {
 } from "./public-audit-v2-browser-observation-types.js";
 
 const REQUEST_ID = "123e4567-e89b-42d3-a456-426614174000";
+const JOB_ID = "0b6f2a4e-1c3d-4e5f-8a9b-0c1d2e3f4a5b";
 const TARGET = "https://example.org/";
 const BUDGET = { timeoutMs: 120_000, maxRequests: 1_000, maxReceivedBytes: 64 * 1024 * 1024 };
 const MIB = 1024 * 1024;
@@ -202,6 +203,21 @@ describe("public audit V2 browser run input contract", () => {
     const oversized = JSON.stringify(input()) + " ".repeat(PUBLIC_AUDIT_V2_BROWSER_RUN_INPUT_MAX_BYTES);
     expect(issuesOf(() => parsePublicAuditV2BrowserRunInputText(oversized))).toEqual(["input_too_large"]);
     expect(issuesOf(() => parsePublicAuditV2BrowserRunInputText("{no json"))).toEqual(["json_invalid"]);
+  });
+
+  it("accepts an optional jobId, keeps it in the canonical line, and omits it when absent", () => {
+    const withJob = parsePublicAuditV2BrowserRunInput(input({ jobId: JOB_ID }));
+    expect(withJob.jobId).toBe(JOB_ID);
+    expect(serializePublicAuditV2BrowserRunInput(withJob)).toContain(`"jobId":"${JOB_ID}"`);
+    const withoutJob = parsePublicAuditV2BrowserRunInput(input());
+    expect(withoutJob).not.toHaveProperty("jobId");
+    expect(serializePublicAuditV2BrowserRunInput(withoutJob)).not.toContain("jobId");
+  });
+
+  it("rejects a jobId that is not a UUID or not a string, with a closed issue", () => {
+    expect(issuesOf(() => parsePublicAuditV2BrowserRunInput(input({ jobId: "trabajo-1" })))).toEqual(["job_id_invalid"]);
+    expect(issuesOf(() => parsePublicAuditV2BrowserRunInput(input({ jobId: 7 })))).toEqual(["job_id_invalid"]);
+    expect(issuesOf(() => parsePublicAuditV2BrowserRunInput(input({ jobId: null })))).toEqual(["job_id_invalid"]);
   });
 
   it("round-trips through the serialized line", () => {

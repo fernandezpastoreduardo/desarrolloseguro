@@ -118,6 +118,8 @@ Además, el procesador conserva un diagnóstico interno con una lista cerrada de
 
 Cuando el coordinador responde algo que no es JSON válido, el diagnóstico añade `responseShape` solo con `coordinator_response_invalid`: bytes UTF-8 de la respuesta final, número de líneas, número de líneas no JSON, posición y código (`charCode`) del primer carácter que el parser rechaza, y si estaba vacía (`empty`). Una respuesta con solo líneas de progreso, sin respuesta final, produce `coordinator_response_progress_only`. Los números son los únicos datos de la respuesta que salen; nunca su contenido. Los eventos de limpieza Docker que agotan sus reintentos indican la operación cerrada (`operation`: `container_rm`, `network_rm`, `volume_rm` o `docker_command`) y su `timeoutMs` configurado, sin comando ni argumentos.
 
+Cada petición V2 lleva un `jobId` opcional (el identificador del trabajo del worker, un UUID). Sin él, la petición se procesa igual, por compatibilidad con peticiones anteriores; con un valor mal formado se rechaza con `job_id_invalid` sin ejecutar Docker. El coordinador escribe además, en su registro de error (stderr), una línea `public_audit_v2_coordinator_request` por petición: `requestId`, `jobId` si existe, `exitCode` del navegador, duración de la red, del navegador y de la limpieza en milisegundos, bytes de salida y de error, el límite de salida, el código de cómo terminó la salida (`ok`, `run_failure`, `runtime_error` o el código de contrato) y `outcome`. No contiene URL ni contenido.
+
 ## Limitaciones
 
 - Frames que no exponen su almacenamiento se descartan y cuentan en `discardedEntries`.

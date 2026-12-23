@@ -9,6 +9,9 @@ import { dockerCommandArguments } from "./runtime-container-arguments.js";
 export const MAX_DOCKER_COMMAND_OUTPUT_BYTES = 256 * 1024;
 export const MAX_DOCKER_ERROR_OUTPUT_BYTES = 4 * 1024;
 
+/** Resultado bruto de un proceso Docker al cerrar: código de salida y bytes recibidos por cada flujo. */
+export type DockerProcessExit = { exitCode: number | null; stdoutBytes: number; stderrBytes: number };
+
 export type DockerProcessAdapterOptions = {
   dockerBinary: string;
   dockerSocketPath: string;
@@ -24,6 +27,8 @@ export type DockerProcessAdapterOptions = {
   /** Recibe cada línea de progreso V2 completa, sin validar: el destino la valida y un fallo corta la ejecución. */
   onPublicAuditV2Progress?: (line: string) => void;
   onRuntimeDiagnostic?: (event: PerformanceRuntimeDiagnostic) => void;
+  /** Recibe el resultado bruto al cerrar el proceso; un fallo del destino no cambia la ejecución. */
+  onExit?: (exit: DockerProcessExit) => void;
   classifyFailure: (stderr: string) => string;
   onCommandFailure?: (command: string | undefined, stderr: string) => void;
 };
@@ -36,7 +41,7 @@ export async function runDockerProcess(options: DockerProcessAdapterOptions): Pr
     dockerBinary, dockerSocketPath, args, input, signal,
     maxOutputBytes = MAX_DOCKER_COMMAND_OUTPUT_BYTES,
     allowNonZeroExit = false, timeoutMs, acceptNonZeroStderr,
-    onProgress, onPublicAuditV2Progress, onRuntimeDiagnostic, classifyFailure, onCommandFailure,
+    onProgress, onPublicAuditV2Progress, onRuntimeDiagnostic, onExit, classifyFailure, onCommandFailure,
     spawnProcess = spawn,
   } = options;
   if (signal?.aborted) throw new Error("request_aborted");
@@ -109,6 +114,7 @@ export async function runDockerProcess(options: DockerProcessAdapterOptions): Pr
     // El proceso puede salir sin leer stdin (EPIPE): mismo fallo del adaptador, sin excepción no manejada.
     child.stdin?.on("error", () => finish(new Error("docker_runtime_unavailable")));
     child.once("close", (code) => {
+      try { onExit?.({ exitCode: code, stdoutBytes: receivedBytes, stderrBytes: receivedErrorBytes }); } catch { /* Exit reporting must not change the run. */ }
       pendingStdout += stdoutDecoder.end();
       if (pendingStdout.length > 0) chunks.push(Buffer.from(pendingStdout));
       if (onRuntimeDiagnostic && errorChunks.length > 0) {

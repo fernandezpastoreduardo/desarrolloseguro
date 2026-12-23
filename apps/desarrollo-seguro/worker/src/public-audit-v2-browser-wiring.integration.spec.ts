@@ -298,7 +298,7 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
       // 1. Entrada: una línea, cuatro claves, validada por el contrato; ninguna proxyUrl viaja desde el worker.
       if (trace.inputLine === undefined) throw new Error("stage input was not reached");
       expect(trace.inputLine.endsWith("\n")).toBe(true);
-      expect(Object.keys(JSON.parse(trace.inputLine) as object).sort()).toEqual(["budget", "protocolVersion", "requestId", "targetUrl"]);
+      expect(Object.keys(JSON.parse(trace.inputLine) as object).sort()).toEqual(["budget", "jobId", "protocolVersion", "requestId", "targetUrl"]);
       expect(parsePublicAuditV2BrowserRunInputText(trace.inputLine).targetUrl).toBe(CLAIM.targetUrl);
 
       // 2. Observación: Chromium salió por el proxy; la carga es completa y no queda ninguna petición abierta.

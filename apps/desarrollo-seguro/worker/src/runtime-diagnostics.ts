@@ -28,9 +28,14 @@ export type RuntimeDiagnosticEvent = {
   operation?: RuntimeCleanupOperation;
   /** Solo en la limpieza: timeout configurado de esa operación, en milisegundos. */
   timeoutMs?: number;
+  /** Identificadores de la petición V2 que causó el diagnóstico (UUID); nunca contenido. */
+  requestId?: string;
+  jobId?: string;
 };
 
 export type RuntimeDiagnosticWriter = (event: RuntimeDiagnosticEvent) => void;
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 export type RuntimeDiagnosticSink = (line: string) => void;
 
 export function readScanFailureDiagnostic(error: unknown): ScanFailureDiagnostic | null {
@@ -112,6 +117,8 @@ export function createJsonLineRuntimeDiagnostic(
         ...(event.probeFailures === undefined ? {} : { probeFailures: event.probeFailures }),
         ...(event.operation === undefined ? {} : { operation: event.operation }),
         ...(event.timeoutMs === undefined ? {} : { timeoutMs: event.timeoutMs }),
+        ...(event.requestId === undefined ? {} : { requestId: event.requestId }),
+        ...(event.jobId === undefined ? {} : { jobId: event.jobId }),
       };
       write(`${JSON.stringify(safeEvent)}\n`);
     } catch {
@@ -129,6 +136,8 @@ function isSafeRuntimeDiagnosticEvent(event: RuntimeDiagnosticEvent): boolean {
     (event.probeFailures === undefined || isNetworkProbeFailureList(event.probeFailures)) &&
     (event.operation === undefined || RUNTIME_CLEANUP_OPERATIONS.includes(event.operation)) &&
     (event.timeoutMs === undefined || (Number.isSafeInteger(event.timeoutMs) && event.timeoutMs >= 1 && event.timeoutMs <= 600_000)) &&
+    (event.requestId === undefined || UUID_PATTERN.test(event.requestId)) &&
+    (event.jobId === undefined || UUID_PATTERN.test(event.jobId)) &&
     (event.attempt === undefined || (
       Number.isSafeInteger(event.attempt) && event.attempt >= 1 && event.attempt <= 3
     ))
