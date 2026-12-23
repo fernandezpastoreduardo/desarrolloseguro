@@ -3,11 +3,13 @@
  * fuente oficial. Ampliarlo exige cambiar `CMP_SIGNATURE_CATALOG_VERSION` y registrar la fuente en esta entrada.
  *
  * Controles (`domIds`): identificadores de botones documentados en `agentic-guidelines/desarrollo-seguro/public-audit-v2-consent-reject-observation.md`.
+ * Controles observados (`observedControls`): botones vistos en un despliegue real, con texto literal y fecha, sin rol asignado
+ * (no son de rechazo). Ver `agentic-guidelines/desarrollo-seguro/public-audit-v2-cmp-containers.md`, sección 4.
  * Contenedores (`containers`): elementos que envuelven el banner o el diálogo, cada uno con su fuente, cita literal y fecha
  * de verificación (`agentic-guidelines/desarrollo-seguro/public-audit-v2-cmp-containers.md`). Sin fuente verificada no se añade.
  */
 
-export const CMP_SIGNATURE_CATALOG_VERSION = "2026-12-23.2";
+export const CMP_SIGNATURE_CATALOG_VERSION = "2026-12-23.3";
 
 type CmpContainerBase = {
   /** Identificador DOM exacto (sin distinguir mayúsculas). */
@@ -33,6 +35,21 @@ export type CmpObservedContainerEntry = CmpContainerBase & {
   sourceType: "observed_real_deployment";
 };
 
+/**
+ * Control observado en un despliegue real (decisión del desarrollador, 2026-12-23). No es documentación oficial: el
+ * texto es el del sitio original tal como se observó, sin traducción, y no declara URL. No cambia el rol del control:
+ * no entra en el vocabulario de rechazo.
+ */
+export type CmpObservedControlEntry = {
+  /** Identificador DOM exacto (sin distinguir mayúsculas). */
+  domId: string;
+  /** Texto literal del botón tal como se observó. */
+  quote: string;
+  sourceType: "observed_real_deployment";
+  /** Fecha de verificación, formato AAAA-MM-DD. */
+  verifiedOn: string;
+};
+
 /** Contenedor de CMP con fuente verificada. */
 export type CmpContainerEntry = CmpOfficialContainerEntry | CmpObservedContainerEntry;
 
@@ -43,6 +60,8 @@ export type CmpSignatureEntry = {
   source: string;
   /** Identificadores DOM exactos (sin distinguir mayúsculas) de controles que solo aparecen con el CMP desplegado. */
   domIds: readonly string[];
+  /** Controles observados en un despliegue real, con texto literal y fecha (no documentación oficial). */
+  observedControls: readonly CmpObservedControlEntry[];
   /** Contenedores de banner o diálogo con fuente oficial verificada. */
   containers: readonly CmpContainerEntry[];
 };
@@ -54,6 +73,7 @@ export const CMP_SIGNATURE_CATALOG: readonly CmpSignatureEntry[] = [
     source:
       "https://docs.onetrust.com/en/consent--preferences/cookie-consent/third-party-integrations-and-blocking-guidance/cookie-consent-integration-with-adobe-launch",
     domIds: ["onetrust-reject-all-handler"],
+    observedControls: [],
     containers: [
       {
         domId: "onetrust-consent-sdk",
@@ -79,6 +99,26 @@ export const CMP_SIGNATURE_CATALOG: readonly CmpSignatureEntry[] = [
     source:
       "https://support.cookiebot.com/hc/en-us/articles/360003921454-Can-I-build-my-own-fully-customized-cookie-consent-banner-Cookiebot-Admin",
     domIds: ["CybotCookiebotDialogBodyButtonDecline"],
+    observedControls: [
+      {
+        domId: "CybotCookiebotDialogBodyLevelButtonLevelOptinAllowAll",
+        quote: "Permitir todas",
+        sourceType: "observed_real_deployment",
+        verifiedOn: "2026-12-23",
+      },
+      {
+        domId: "CybotCookiebotDialogBodyLevelButtonCustomize",
+        quote: "Personalizar",
+        sourceType: "observed_real_deployment",
+        verifiedOn: "2026-12-23",
+      },
+      {
+        domId: "CybotCookiebotDialogBodyLevelButtonLevelOptinAllowallSelection",
+        quote: "Permitir la selección",
+        sourceType: "observed_real_deployment",
+        verifiedOn: "2026-12-23",
+      },
+    ],
     containers: [
       {
         domId: "CybotCookiebotDialog",
@@ -101,6 +141,7 @@ export const CMP_SIGNATURE_CATALOG: readonly CmpSignatureEntry[] = [
     name: "iubenda",
     source: "https://www.iubenda.com/en/help/1205-how-to-configure-your-cookie-solution-advanced-guide-2/",
     domIds: [],
+    observedControls: [],
     containers: [
       {
         domId: "iubenda-cs-banner",
@@ -117,6 +158,7 @@ export const CMP_SIGNATURE_CATALOG: readonly CmpSignatureEntry[] = [
 export function listCmpCatalogDomIds(): string[] {
   return CMP_SIGNATURE_CATALOG.flatMap((entry) => [
     ...entry.domIds,
+    ...entry.observedControls.map((control) => control.domId),
     ...entry.containers.map((container) => container.domId),
   ]).map((domId) => domId.toLowerCase());
 }
@@ -125,7 +167,11 @@ export function listCmpCatalogDomIds(): string[] {
 export function findCmpIdsByDomId(domId: string): string[] {
   const normalized = domId.toLowerCase();
   return CMP_SIGNATURE_CATALOG.filter((entry) =>
-    [...entry.domIds, ...entry.containers.map((container) => container.domId)].some(
+    [
+      ...entry.domIds,
+      ...entry.observedControls.map((control) => control.domId),
+      ...entry.containers.map((container) => container.domId),
+    ].some(
       (candidate) => candidate.toLowerCase() === normalized,
     ),
   ).map((entry) => entry.id);

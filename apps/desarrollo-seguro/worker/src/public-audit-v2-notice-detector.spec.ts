@@ -67,6 +67,12 @@ describe("detectPublicAuditV2Notice", () => {
     expect(result.recognizedCmpIds).toEqual(["cookiebot"]);
   });
 
+  it("reconoce un botón observado de Cookiebot de aceptación como aviso presente reconocido", () => {
+    const result = detectPublicAuditV2Notice(knownCmpBanner("CybotCookiebotDialogBodyLevelButtonLevelOptinAllowAll"));
+    expect(result.state).toBe("notice_present_recognized");
+    expect(result.recognizedCmpIds).toEqual(["cookiebot"]);
+  });
+
   it("no reconoce un CMP desconocido con señales de TCF", () => {
     const result = detectPublicAuditV2Notice(unknownCmpWithSignals());
     expect(result.state).toBe("notice_present_not_recognized");
