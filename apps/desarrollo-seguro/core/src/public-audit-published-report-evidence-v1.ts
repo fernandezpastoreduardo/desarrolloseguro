@@ -40,7 +40,7 @@ export const PUBLIC_AUDIT_PUBLISHED_EVIDENCE_TYPES_V1 = [
   "network", "dns", "tls", "headers", "storage", "websocket", "send_beacon",
   "iframe", "script", "form", "consent", "entity_attribution",
   "cookie", "web_storage", "third_party_request",
-  "identifier_measurement", "identifier_transmission", "performance_measurement",
+  "identifier_measurement", "identifier_transmission", "performance_measurement", "transport_http_homepage",
 ] as const;
 /** Filas de la medición sin cookies (C3b-1 y tras rechazar). Solo existen en `before_consent` o `rejected`; no declaran categoría de dato. */
 const IDENTIFIER_PROVIDER_ID = /^[a-z0-9-]{1,64}$/u;
@@ -78,6 +78,8 @@ export type PublicAuditPublishedEvidenceV1 = EvidenceBase & (
   | { type: "identifier_transmission"; providerId: string; proof: PublicAuditIdentifierProofV1 }
   /** Referencia de la fila `performance_measurement` de un perfil (solo números, perfil y estado; sin URLs ni valores de página). */
   | { type: "performance_measurement"; profile: PublicAuditPerformanceProfileV1; status: PublicAuditPerformanceStatusV1 }
+  /** Respuesta de la portada por `http://` (hecho `transport_http_homepage`): host, esquema y código. Sin cuerpo ni cabeceras. */
+  | { type: "transport_http_homepage"; hostname: string; scheme: "http"; statusCode: number }
 );
 
 export type PublicAuditPublishedRecipientAttributionV1 = {
@@ -228,6 +230,11 @@ function parseEvidence(input: unknown, sourceRefs: ReadonlySet<string>, legacyMe
     exact(input, ["evidenceRef", "type", "phase", "observedAt", "profile", "status"]);
     if (base.phase !== "before_consent") invalid();
     return { ...base, type: "performance_measurement", profile: enumValue(input.profile, PUBLIC_AUDIT_PERFORMANCE_PROFILES_V1), status: enumValue(input.status, PUBLIC_AUDIT_PERFORMANCE_STATUSES_V1) };
+  }
+  if (input.type === "transport_http_homepage") {
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "scheme", "statusCode"]);
+    if (base.phase !== "before_consent") invalid();
+    return { ...base, type: "transport_http_homepage", hostname: host(input.hostname), scheme: enumValue(input.scheme, ["http"] as const), statusCode: status(input.statusCode) };
   }
   exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "attribute", "value", "sourceRefs"]);
   const entitySourceRefs = references(input.sourceRefs, sourceRefs, false);
