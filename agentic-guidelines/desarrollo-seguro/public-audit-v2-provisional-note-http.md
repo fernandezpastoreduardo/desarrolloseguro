@@ -6,7 +6,7 @@ Presentación, en el veredicto del informe V2, de la nota provisional cuando se 
 
 1. la observación esencial del sitio está incompleta (`coverage.essentialObservationStatus` distinto de `complete`);
 2. hay un hallazgo técnico acreditado `https_redirect_missing` de gravedad `grave` (variante A de `public-audit-v2-transport-findings.md`);
-3. ese hallazgo está acreditado por una respuesta HTTP que sirvió contenido: la medición publicada contiene una fila `transport_http_homepage` con código **200** (ver «Evidencia de contenido» más abajo).
+3. ese hallazgo está acreditado por una respuesta HTTP reproducible (contenido real servido por HTTP; no si es solo sospechado). Condición aprobada en el dictamen 23 A. La regla de activación actual (código **200**) es una implementación provisional; ver «Decisión abierta» más abajo.
 
 Base jurídica: dictamen n.º 23 A. Literal aprobado (no se reescribe):
 
@@ -38,6 +38,10 @@ La fila publicada `transport_http_homepage` lleva solo `hostname`, `scheme` y `s
 - El literal se pinta con el componente de texto existente bajo la nota del veredicto (`VerdictScoreNotes`), también cuando la nota no tiene número.
 - Historial: la entrada de la API lleva `provisionalHttpNote` (booleano). Si hay nota numérica y el aviso aplica, se muestra «Evaluación global: N de 100 · Provisional» (marca mínima existente, `SCORE_V3_COPY.provisionalLabel`). Sin nota numérica no cambia el texto «Sin nota».
 - Recorrido: el informe de prueba se construye con los helpers reales de core (`evaluatePublicAuditHttpsMissingFindingV2`, `parseTransportHttpHomepageEvidenceV2`) y se valida una sola vez con `parsePublicAuditPublicReportV2`. No se muta el DTO después de validarlo. Un informe con observación incompleta y hallazgo acreditado usa resumen `accredited_findings` (el parser lo exige).
+
+## Decisión pendiente: activación con 200 de cuerpo vacío (no decidida)
+
+La regla implementada solo exige código 200. Un 200 sin cuerpo activa el aviso aunque no haya contenido servido, y la condición aprobada exige contenido real. Los datos publicados no pueden probarlo («Sin cuerpo ni cabeceras»). Este texto deja la regla tal como está y la marca como decisión pendiente del desarrollador/abogado. No se cambia en esta tarea: o se acepta la laguna, o se amplía el contrato de evidencia (sonda, hecho y fila publicada) para comprobar el cuerpo.
 
 ## Decisión abierta (no implementada)
 
