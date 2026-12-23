@@ -1,16 +1,15 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import type { PublicAuditV2Job } from "../public-audit-v2-admission-api.js";
-import { presentProgress } from "./progress-presenter.js";
+import { presentProgress, type ProgressJob } from "./progress-presenter.js";
 import { StageNow } from "./stage-now.js";
 
 const NOW = new Date("2026-12-19T10:05:00.000Z");
-const job = (patch: Partial<PublicAuditV2Job>): PublicAuditV2Job => ({
+const job = (patch: Partial<ProgressJob>): ProgressJob => ({
   jobId: "7f8f3c52-5d0e-4e0a-9c1e-1d2f3a4b5c6d", hostname: "example.com", state: "running",
   queuedAt: "2026-12-19T10:00:00.000Z", startedAt: "2026-12-19T10:01:00.000Z", finishedAt: null,
   progress: null, errorCode: null, reportId: null, ...patch,
 });
-const show = (patch: Partial<PublicAuditV2Job>) => render(<StageNow view={presentProgress(job(patch), NOW)} />);
+const show = (patch: Partial<ProgressJob>) => render(<StageNow view={presentProgress(job(patch), NOW)} />);
 
 afterEach(cleanup);
 
@@ -62,7 +61,6 @@ describe("StageNow", () => {
     ["queued", { state: "queued" as const, startedAt: null }],
     ["complete", { state: "complete" as const, reportId: "123e4567-e89b-42d3-a456-426614174000" }],
     ["incomplete", { state: "incomplete" as const }],
-    ["failed", { state: "failed" as const }],
   ])("shows no bar when %s", (_name, patch) => {
     show(patch);
     expect(bar()).toBeNull();

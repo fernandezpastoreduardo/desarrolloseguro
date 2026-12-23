@@ -86,12 +86,6 @@ export const PICTOGRAM_SHAPES = {
       <path d="M40 46h32" strokeDasharray="4 4" />
     </>
   ),
-  error: (
-    <>
-      <path d="M44 28 32 40a10 10 0 0 0 14 14l8-8M68 44l12-12a10 10 0 0 0-14-14l-8 8" />
-      <path d="M46 20l-3-8M68 52l3 8M80 40h10M22 32h-10" />
-    </>
-  ),
   shield: (
     <>
       <path d="M56 6 82 16v18c0 15-11 26-26 32C41 60 30 49 30 34V16Z" fill="currentColor" fillOpacity=".08" />

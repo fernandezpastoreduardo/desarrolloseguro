@@ -1,0 +1,61 @@
+@use "../styles/report-tokens" as tk;
+
+.ds-failure {
+  &__head {
+    margin-bottom: tk.$space-s + 4px;
+
+    h1 {
+      margin: tk.$space-2xs 0 tk.$space-xs;
+      font-size: clamp(28px, 3.6vw, 46px);
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+    }
+
+    p:last-child {
+      max-width: 60ch;
+      margin: 0;
+      font-size: tk.$type-lead;
+    }
+  }
+
+  &__body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+    gap: tk.$space-s + 4px tk.$space-m;
+    align-items: start;
+    margin-top: tk.$space-m;
+
+    @media (max-width: #{tk.$breakpoint-mobile}) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  &__meaning {
+    padding: tk.$space-s tk.$space-s + 4px;
+    border: 1px solid var(--ds-border);
+    border-radius: tk.$radius-card-mobile;
+    background: var(--ds-surface);
+
+    h2 {
+      margin: 0 0 tk.$space-2xs;
+      font-size: tk.$type-h3;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+
+    p {
+      margin: 0;
+    }
+  }
+
+  &__result {
+    margin-top: tk.$space-xs !important;
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note;
+  }
+
+  // `p.…` (0,1,1) para ganar al margen nulo de `.ds-progress__meta`.
+  p#{&}__times {
+    margin-top: tk.$space-s;
+  }
+}

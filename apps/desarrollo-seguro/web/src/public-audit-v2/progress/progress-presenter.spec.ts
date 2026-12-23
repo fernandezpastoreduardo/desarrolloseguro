@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  PUBLIC_AUDIT_V2_ERROR_CODES,
   PUBLIC_AUDIT_V2_STAGES,
-  type PublicAuditV2Job,
 } from "../public-audit-v2-admission-api.js";
-import { PROGRESS_FAILURE_REASONS, PROGRESS_STEP_COPY } from "./progress-copy.js";
-import { findCurrentStep, findLastCompletedStep, presentProgress } from "./progress-presenter.js";
+import { PROGRESS_STEP_COPY } from "./progress-copy.js";
+import { findCurrentStep, findLastCompletedStep, presentProgress, type ProgressJob } from "./progress-presenter.js";
 
 const NOW = new Date("2026-12-19T10:05:00.000Z");
 const CODES = ["started", "completed", "partial", "unavailable", "failed"] as const;
@@ -13,7 +11,7 @@ const CODE_LABELS = {
   started: "En curso", completed: "Superado", partial: "Incompleto", unavailable: "No disponible", failed: "No se completó",
 } as const;
 
-function job(overrides: Partial<PublicAuditV2Job>): PublicAuditV2Job {
+function job(overrides: Partial<ProgressJob>): ProgressJob {
   return {
     jobId: "7f8f3c52-5d0e-4e0a-9c1e-1d2f3a4b5c6d", hostname: "example.com", state: "running",
     queuedAt: "2026-12-19T10:00:00.000Z", startedAt: "2026-12-19T10:01:00.000Z", finishedAt: null,
@@ -46,7 +44,6 @@ describe("presentProgress", () => {
         else expect(step.statusLabel).toBe("Pendiente");
       });
       expect(view.openReport).toBeNull();
-      expect(view.failureReason).toBeNull();
     });
   });
 
@@ -71,18 +68,10 @@ describe("presentProgress", () => {
     );
     expect(view.stateLabel).toBe(label);
     expect(view.openReport).toEqual({ reportId: "0b6c1f9e-2a41-4c5d-8e3f-9a7b6c5d4e3f" });
-    expect(view.failureReason).toBeNull();
   });
 
   it("terminado sin reportId no emite apertura", () => {
     expect(presentProgress(job({ state: "complete", reportId: null }), NOW).openReport).toBeNull();
-  });
-
-  it.each(PUBLIC_AUDIT_V2_ERROR_CODES)("failed con %s muestra el motivo llano y no abre el informe", (errorCode) => {
-    const view = presentProgress(job({ state: "failed", errorCode, progress: { stage: "capture", code: "failed" } }), NOW);
-    expect(view.stateLabel).toBe("No se pudo terminar");
-    expect(view.failureReason).toBe(PROGRESS_FAILURE_REASONS[errorCode]);
-    expect(view.openReport).toBeNull();
   });
 
   it("terminado sin etapa publicada: todos los pasos superados y el tiempo se congela en finishedAt", () => {
@@ -95,20 +84,10 @@ describe("presentProgress", () => {
     expect(view.elapsedMs).toBe(2 * 60 * 1000);
   });
 
-  it("failed sin etapa publicada: no inventa en qué paso falló", () => {
-    const view = presentProgress(job({ state: "failed", errorCode: "capture_failed", finishedAt: "2026-12-19T10:03:00.000Z" }), NOW);
-    expect(view.steps.every((step) => step.status === "unknown" && step.statusLabel === "Sin información")).toBe(true);
-    expect(findCurrentStep(view.steps)).toBeNull();
-  });
-
   it("findCurrentStep devuelve el paso en curso, parcial, no disponible o fallido", () => {
     expect(findCurrentStep(presentProgress(job({ progress: null }), NOW).steps)).toBeNull();
     const view = presentProgress(job({ progress: { stage: "consent", code: "partial" } }), NOW);
     expect(findCurrentStep(view.steps)?.stage).toBe("consent");
-  });
-
-  it("failed sin código no inventa motivo", () => {
-    expect(presentProgress(job({ state: "failed" }), NOW).failureReason).toBeNull();
   });
 
   it("no incluye porcentajes ni estimaciones en ningún texto", () => {
@@ -144,7 +123,7 @@ describe("motion", () => {
 
   it("is none when queued or finished, whatever the last progress was", () => {
     expect(presentProgress(job({ state: "queued", startedAt: null }), NOW).motion).toEqual({ kind: "none" });
-    for (const state of ["complete", "incomplete", "failed"] as const) {
+    for (const state of ["complete", "incomplete"] as const) {
       const progress = { stage: "capture", code: "started" } as const;
       expect(presentProgress(job({ state, progress }), NOW).motion).toEqual({ kind: "none" });
       expect(presentProgress(job({ state, progress: null }), NOW).motion).toEqual({ kind: "none" });

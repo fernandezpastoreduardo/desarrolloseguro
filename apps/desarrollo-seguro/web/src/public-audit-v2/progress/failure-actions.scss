@@ -1,0 +1,66 @@
+@use "../styles/report-tokens" as tk;
+@use "../styles/report-buttons" as btn;
+
+.ds-failure-actions {
+  display: grid;
+  gap: tk.$space-xs;
+  align-content: start;
+  justify-items: start;
+
+  p {
+    margin: 0;
+  }
+
+  &__row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: tk.$space-xs tk.$space-s;
+  }
+
+  &__retry {
+    @include btn.primary-button;
+    min-width: 10rem;
+
+    &[aria-disabled="true"] {
+      cursor: progress;
+      opacity: 0.7;
+    }
+  }
+
+  // `a.…` (0,2,1) para ganar a `.ds-audit-v2 a` (0,1,1).
+  a#{&}__back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: tk.$control-height;
+    min-width: 8rem;
+    padding: tk.$space-xs tk.$space-s;
+    border: 2px solid var(--ds-accent);
+    border-radius: tk.$radius-control;
+    color: var(--ds-accent);
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  &__error {
+    padding: tk.$space-xs tk.$space-s;
+    border: 1px dashed var(--ds-status-unknown-border);
+    border-radius: tk.$radius-control;
+    color: var(--ds-status-unknown-ink);
+    background: var(--ds-status-unknown-bg);
+    font-weight: 600;
+  }
+
+  &__hint {
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note;
+  }
+
+  // Enlace discreto, con 44 px de alto para el dedo.
+  a#{&}__history {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    font-size: tk.$type-note;
+  }
+}

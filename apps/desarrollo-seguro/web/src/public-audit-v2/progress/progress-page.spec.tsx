@@ -1,6 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PublicAuditV2AdmissionApiError, type PublicAuditV2Job } from "../public-audit-v2-admission-api.js";
+import {
+  PUBLIC_AUDIT_V2_ERROR_CODES, PUBLIC_AUDIT_V2_STAGES, PublicAuditV2AdmissionApiError, type PublicAuditV2Job,
+} from "../public-audit-v2-admission-api.js";
 import { PublicAuditV2ProgressPage } from "./progress-page.js";
 import { FINAL_STATE_HOLD_MS } from "./report-opening.js";
 
@@ -172,19 +174,90 @@ describe("PublicAuditV2ProgressPage", () => {
     expect(screen.getByText(/ha comprobado solo una parte/u)).toBeInTheDocument();
   });
 
-  it("shows the plain reason and the way out of a failed analysis, without a report link", async () => {
-    const loadJob = vi.fn().mockResolvedValue(snap({
-      state: "failed", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "consent_incomplete",
-    }));
+  const failedSnap = (patch: Partial<PublicAuditV2Job> = {}) => snap({
+    state: "failed", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "consent_incomplete",
+    progress: { stage: "consent", code: "started" }, ...patch,
+  });
+  const routeItem = (stage: string) => document.querySelector(`.ds-failure-route li[data-stage='${stage}']`) as HTMLElement;
+
+  it("replaces the progress screen with the failure view, without a report link", async () => {
+    const loadJob = vi.fn().mockResolvedValue(failedSnap());
     render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} timeZone="UTC" />);
     await tick(0);
-    expect(screen.getAllByText("No se pudo terminar").length).toBeGreaterThan(0);
-    expect(screen.getByText("No se pudo completar la comprobación del consentimiento.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Solicitar de nuevo" })).toHaveAttribute("href", "/app/v2/");
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1, name: "No hemos podido terminar el análisis de example.org" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Se paró en «Probar el aviso de cookies»" })).toBeInTheDocument();
+    expect(routeItem("consent")).toHaveTextContent("Aquí se paró");
+    expect(routeItem("capture")).toHaveTextContent("Superado");
+    expect(routeItem("assembly")).toHaveTextContent("No llegó a hacerse");
+    expect(screen.getByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Volver" })).toHaveAttribute("href", "/app/v2/");
     expect(screen.getByRole("link", { name: "Consultar historial" })).toHaveAttribute("href", "/app/v2/?audit-host=example.org");
-    expect(screen.getAllByText("Sin información")).toHaveLength(7);
+    expect(screen.queryByRole("list", { name: "Pasos del análisis" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Abrir el informe" })).not.toBeInTheDocument();
     expect(screen.getByText("Empezó a las 10:00 · terminó a las 10:01")).toBeInTheDocument();
+  });
+
+  it("keeps the same live region from running to failed, announces it and stops polling", async () => {
+    const loadJob = vi.fn()
+      .mockResolvedValueOnce(running("consent", "started"))
+      .mockResolvedValue(failedSnap());
+    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} />);
+    await tick(0);
+    const live = document.querySelector(".ds-progress__live") as HTMLElement;
+    expect(live).toHaveTextContent("Paso 5 de 7");
+    await tick(1000);
+    expect(document.querySelector(".ds-progress__live")).toBe(live);
+    expect(live).toHaveAttribute("aria-live", "polite");
+    expect(live).toHaveTextContent("No hemos podido terminar el análisis de example.org. Se paró en «Probar el aviso de cookies».");
+    const calls = loadJob.mock.calls.length;
+    await tick(60_000);
+    expect(loadJob).toHaveBeenCalledTimes(calls);
+  });
+
+  it("uses the stage seen in this session when the failed job comes without progress", async () => {
+    const loadJob = vi.fn()
+      .mockResolvedValueOnce(running("capture", "started"))
+      .mockResolvedValue(failedSnap({ progress: null }));
+    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} />);
+    await tick(0);
+    await tick(1000);
+    expect(routeItem("capture")).toHaveTextContent("Aquí se paró");
+    expect(routeItem("navigation")).toHaveTextContent("Superado");
+  });
+
+  it("says it does not know the step when there is none", async () => {
+    const loadJob = vi.fn().mockResolvedValue(failedSnap({ progress: null, startedAt: null }));
+    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} />);
+    await tick(0);
+    expect(screen.getByRole("heading", { level: 2, name: "No sabemos en qué paso se paró" })).toBeInTheDocument();
+    expect(screen.getAllByText("Sin información")).toHaveLength(7);
+    expect(screen.queryByText(/Empezó a las/u)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Esperando turno/u)).not.toBeInTheDocument();
+  });
+
+  it.each(PUBLIC_AUDIT_V2_ERROR_CODES)("shows no internal code nor the job id for %s", async (errorCode) => {
+    const loadJob = vi.fn().mockResolvedValue(failedSnap({ errorCode }));
+    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} />);
+    await tick(0);
+    // data-stage ya existía y se admite; el resto del documento (texto y atributos) no lleva nombres internos.
+    const html = document.body.innerHTML.replace(/ data-stage="[a-z_]+"/gu, "");
+    for (const internal of [...PUBLIC_AUDIT_V2_ERROR_CODES, ...PUBLIC_AUDIT_V2_STAGES.filter((stage) => stage.includes("_")), JOB]) {
+      expect(html).not.toContain(internal);
+    }
+  });
+
+  it("retries the same domain once and navigates to the new job", async () => {
+    const NEW_JOB = "33333333-3333-4333-8333-333333333333";
+    const loadJob = vi.fn().mockResolvedValue(failedSnap());
+    const requestAnalysis = vi.fn().mockResolvedValue({ hostname: "example.org", jobId: NEW_JOB, state: "queued" });
+    const navigate = vi.fn();
+    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} requestApi={{ requestAnalysis }} navigate={navigate} />);
+    await tick(0);
+    expect(requestAnalysis).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Reintentar" })); });
+    expect(requestAnalysis).toHaveBeenCalledExactlyOnceWith("example.org");
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(`/app/v2/?audit-job=${NEW_JOB}&audit-host=example.org`);
   });
 
   it("offers the report link when the analysis finished", async () => {
