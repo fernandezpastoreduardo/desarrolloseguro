@@ -135,6 +135,7 @@ function scoreV3OptionFor(
     source: buildPublicAuditScoreV3PublicationSource({
       factGroups: input.factGroups,
       rubricGroups: rubric.groups,
+      findings: input.findings,
       ...(input.performanceMeasurements === undefined ? {} : { performanceMeasurements: input.performanceMeasurements }),
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage.status }),
       ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),

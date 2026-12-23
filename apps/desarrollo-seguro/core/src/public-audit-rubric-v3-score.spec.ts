@@ -167,6 +167,7 @@ describe("assessPublicAuditScoreV3 - topes", () => {
     ["non_exempt_installation_visible_or_indeterminate", 50],
     ["informative_breach_accredited", 50],
     ["tls_certificate_expired", 50],
+    ["https_redirect_missing", 50],
   ] as const)("el motivo %s limita la nota a %i", (capReason, cap) => {
     const result = assessPublicAuditScoreV3(input({
       activeFindings: [finding("f1", capReason)],
