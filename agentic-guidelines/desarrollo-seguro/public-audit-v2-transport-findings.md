@@ -97,7 +97,7 @@ Se registra por separado el comportamiento del servidor y el del navegador.
 - Activa: «Durante el análisis se identificó una política HSTS activa. Los navegadores compatibles que ya conocen esta política utilizarán HTTPS para las conexiones comprendidas en su ámbito de aplicación.» Solo con una cabecera válida recibida por HTTPS y `max-age > 0`. Nunca si la cabecera es inválida, llega por HTTP o tiene `max-age=0`.
 - No observada: «No se identificó una cabecera HSTS activa en las respuestas HTTPS examinadas.»
 - No evaluada: «No se ha podido determinar la existencia de una política HSTS activa.»
-- Decidido por el desarrollador (modales, 2026-12-23), a confirmar por el abogado: una cabecera inválida, recibida solo por HTTP o con `max-age=0` se publica con el literal «No se identificó una cabecera HSTS activa en las respuestas HTTPS examinadas.» (coherente con el dictamen 22 §1.3).
+- Dictamen 23 (B1, decidido por el abogado; sustituye la decisión previa del desarrollador en lo que choque): una cabecera inválida, recibida solo por HTTP o ausente se publica como «No se identificó una cabecera HSTS activa en las respuestas HTTPS examinadas.». Con `max-age=0` el literal es «La respuesta HTTPS observada indicaba `max-age=0`, valor que desactiva la política HSTS para ese host.». El motivo interno (solo HTTP, inválida, `max-age=0`, ausencia) se distingue en el evaluador; la presentación del literal específico llega con HSTS-3.
 - Lectura NUEVA solo para V2 (`max-age`, `includeSubDomains`, vía HTTPS o HTTP). El booleano `hsts` de `DS-HDR-01` y todo lo que use V1 o `/app/` no cambia.
 
 ### HSTS V2: contrato del evaluador (HSTS-1)
@@ -108,8 +108,10 @@ Función pura en core (`evaluatePublicAuditHstsPolicyV2`), sin peticiones ni cab
 - Esquema final `https` sin cabecera, con cabecera inválida, con `max-age=0`, o con más de una cabecera `Strict-Transport-Security` → `not_observed`. La más de una cabecera se trata como inválida (decisión de este contrato; el RFC 6797 diría «procesa solo la primera», y no se adopta para no publicar «activa» con una respuesta ambigua).
 - Esquema final `http` (cabecera recibida solo por HTTP, aunque esté presente) → `not_observed`, según la decisión del desarrollador.
 - Sin esquema final, cabeceras no legibles o no observadas → `not_evaluated`.
-- Validez de la cabecera: directivas separadas por `;`, sin distinguir mayúsculas; `max-age` exactamente una vez con dígitos (entero seguro); `includeSubDomains` sin valor y como mucho una vez; `preload` aceptada; directivas desconocidas se ignoran (RFC 6797 §6.1). Un valor en `includeSubDomains` o un `max-age` con texto no numérico hace la cabecera inválida.
-- Literales (dictamen 22 §1.3): `active` → «Durante el análisis se identificó una política HSTS activa. Los navegadores compatibles que ya conocen esta política utilizarán HTTPS para las conexiones comprendidas en su ámbito de aplicación.»; `not_observed` → «No se identificó una cabecera HSTS activa en las respuestas HTTPS examinadas.»; `not_evaluated` → «No se ha podido determinar la existencia de una política HSTS activa.». La nota de origen ya va en el texto de la variante A; aquí no se repite.
+- Validez de la cabecera: directivas separadas por `;`, sin distinguir mayúsculas; `max-age` exactamente una vez con dígitos (entero seguro); `includeSubDomains` sin valor y como mucho una vez; `preload` sin valor se ignora y el `max-age` válido sigue activo; directivas desconocidas se ignoran (RFC 6797 §6.1). Un valor en `includeSubDomains` o un `max-age` con texto no numérico hace la cabecera inválida. `preload` con valor no está resuelto por el dictamen: se trata como no conforme (consulta completa en `textos-a-comprobar-por-el-abogado.md`, TR-B6).
+- Varias cabeceras `Strict-Transport-Security` por HTTPS: se evalúa solo la primera (RFC 6797 §8.1, dictamen 23 B2). Las demás se conservan como evidencia. Con más de una, el evaluador entrega la nota de método «Cuando se observaron varias cabeceras HSTS, se evaluó la primera conforme al RFC 6797 §8.1.».
+- Literales (dictamen 22 §1.3): `active` → «Durante el análisis se identificó una política HSTS activa. Los navegadores compatibles que ya conocen esta política utilizarán HTTPS para las conexiones comprendidas en su ámbito de aplicación.»; `not_observed` → «No se identificó una cabecera HSTS activa en las respuestas HTTPS examinadas.»; `not_evaluated` → «No se ha podido determinar la existencia de una política HSTS activa.». La nota de origen ya va en el texto de la variante A; aquí no se repite. Dictamen 23: `max_age_zero` y la nota de método (ver arriba).
+- `evaluatePublicAuditHstsDetailV2` devuelve además el motivo interno (`active`, `http_only`, `invalid_header`, `max_age_zero`, `absent`, `not_evaluated`), el número de cabeceras y la nota de método. `evaluatePublicAuditHstsPolicyV2` sigue devolviendo solo la política.
 - El booleano `hsts` de V1 (`assessSecurityHeaders`, mínimo de seis meses) no se modifica.
 
 Partición de la tarea (una a la vez, norma 17): HSTS-1 evaluador puro con tests (esta unidad); HSTS-2 lectura desde la respuesta HTTPS final de la sonda hacia la run V2 detrás de bandera, con medición y fila publicada; HSTS-3 presentación de los tres literales.
@@ -178,6 +180,54 @@ Decisión del desarrollador (opción B): la política HSTS y el hecho HTTP viaja
 4. `allowedFields` de DS-HDR-01 y `TransportV1Evidence` sin cambios. `allowedFields` filtra: una clave de sonda fuera del conjunto se descarta, no hace fallar la fila. Test ya existente en `worker/src/public-audit-deterministic-baseline-v1.spec.ts` («keeps DS-HDR-01 closed…»): `hstsMaxAgeSeconds` no aparece en la evidencia.
 5. Captura intacta: `parseSecurityHeaders` sigue rechazando claves extra.
 6. Integración: run completa con bandera encendida produce ambos hechos en la composición y en la proyección publicada, con evidencia de cada etapa.
+
+### Producción de transport_http_homepage (bandera DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED)
+
+- Bandera: `DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED` (`resolvePublicAuditV2TransportFactsEnabled`). Solo `true` la enciende; ausente o `false` la deja apagada; cualquier otro valor aborta el arranque.
+- Con la bandera encendida, la etapa de red construye `transport_http_homepage` desde la fila DS-HTTP-01 de la baseline reproducida (`buildTransportHttpHomepageFactV2`) y la lleva en la medición (`transportHttpHomepage`). Sin respuesta HTTP observada, o con respuesta por https, no hay fila.
+- El procesador de solo red recibe la fila en el agregado y publica `https_redirect_missing` como acreditado de gravedad grave (prueba de recorrido). El procesador con navegador recibe la misma bandera por el registro y la medición; su recorrido no tiene prueba propia todavía.
+- Con la bandera apagada la medición no lleva la clave: el informe no cambia.
+- Límite conocido: el informe solo de red es «sin nota». La nota con tope exige observación esencial completa; con el documento final en http://, la línea base no produce respuesta final https (`baseline_response_missing`) y la observación queda incompleta. Por eso el tope de 50 no llega al informe en este corte; queda pendiente de decisión de producto.
+- HSTS (`transport_hsts_policy`) no entra en este corte. Su vía de producción es la opción B (campo `transportHsts` en el protocolo del ejecutor), a especificar aparte.
+
+### HSTS en producción: campo `transportHsts` en el protocolo del ejecutor (opción B)
+
+Decisión del desarrollador (2026-12-23). La política HSTS viaja fuera de los checks: no entra en la evidencia de ningún control, en el sanitizador ni en la persistencia de checks. Su único destino es el hecho `transport_hsts_policy` de la medición V2.
+
+**Contrato de la sonda.** `TransportV1ProbeResult` gana `hstsPolicy?: PublicAuditHstsPolicyV2`. Solo lo lleva el resultado de la operación `headers` y solo si `tlsAuthorized` es verdadero. Sin esa condición la clave está ausente.
+
+**Forma estricta de `PublicAuditHstsPolicyV2`** (exactamente estas claves):
+- `{ state: "active", maxAgeSeconds: entero 0..2147483647, includeSubDomains: boolean }`
+- `{ state: "not_observed" }`
+- `{ state: "not_evaluated" }`
+Cualquier otra clave, tipo o estado invalida el valor completo.
+
+**Fronteras (cada una valida, ninguna reenvía lo que no reconoce):**
+1. Broker (`worker/src/transport-v1-egress-broker.ts`, `validateProbeResult`): acepta `hstsPolicy` solo en `headers` y con la forma estricta. Si no, la operación termina con `broker_failed`, como cualquier otra respuesta inválida.
+2. Cliente IPC (`worker/src/transport-v1-egress-ipc.ts`): reconstruye el resultado. Acepta `hstsPolicy` con la misma regla y, si es inválido, lanza `egress_broker_response_invalid`.
+3. Protocolo del ejecutor (`worker/src/transport-v1-executor-protocol.ts`): `ScanExecutorResult.transportHsts?` con la forma estricta. Solo para el perfil `transport-v1`. Si está presente e inválido, lanza `executor_result_invalid` y el trabajo falla cerrado.
+4. Coordinador y su adaptador (`runtime-executor-response-adapter.ts`): pasan el resultado sin reinterpretarlo.
+
+**Ejecutor.** `TransportV1NetworkExecutor` añade `transportHsts` al resultado solo cuando la sonda `headers` trajo `hstsPolicy`. Con cualquier otro caso, la clave está ausente. No cambia `checks`, `verdict` ni `metrics`.
+
+**Etapa de red.** El runner devuelve `{ checks, transportHsts? }`. Con la bandera `DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED` encendida, la etapa construye `transport_hsts_policy` con `buildTransportHstsPolicyFactV2`:
+- `transportHsts` presente → su política.
+- `transportHsts` ausente (sonda sin TLS autorizado, o DS-HDR-01 no observada) → `{ state: "not_evaluated" }`. No se infiere ni `active` ni `not_observed`.
+- La fila se añade a la lista `transportHttpHomepage` de la medición, que el proyector despacha por `kind`. Un nombre más preciso es pendiente de limpieza.
+Con la bandera apagada la medición no cambia.
+
+**Decidido por el responsable técnico; sin objeción previa del desarrollador.** Un `transportHsts` malformado falla cerrado (`executor_result_invalid`), coherente con los demás contratos estrictos y con la norma 23: no se esconde un error de la sonda con un estado ambiguo. `not_evaluated` se reserva para campo ausente o sonda sin respuesta.
+
+**Criterios de aceptación.**
+1. Forma estricta: aceptar las tres formas; rechazar claves extra, tipos y rangos inválidos.
+2. Broker: `hstsPolicy` solo en `headers`; con forma inválida, `broker_failed`.
+3. Cliente IPC: misma regla; forma inválida, `egress_broker_response_invalid`.
+4. Protocolo: `transportHsts` solo en `transport-v1`; forma inválida, `executor_result_invalid`.
+5. Ejecutor: adjunta `transportHsts` solo con `hstsPolicy` en la sonda `headers`.
+6. Etapa de red con bandera: presente → política; ausente → `not_evaluated`; sin fila si la respuesta HTTP no existe (no cambia).
+7. Bandera apagada: medición idéntica al golden.
+8. V1 intacto: `checks`, `allowedFields`, evidencia de DS-HDR-01 y sanitizador sin cambios.
+9. Recorrido integrado: ejecutor → etapa de red → agregado → informe publica `transport_hsts_policy` con el estado correcto.
 
 ## Verificación
 
