@@ -17,7 +17,7 @@ const CAPTURE: PublicAuditV2ConsentStageCapture = {
 
 const observation = (changes: Partial<PublicAuditV2BrowserObservation> = {}): PublicAuditV2BrowserObservation => ({
   status: "observed", failureCode: null, requestedHostname: "example.org", pageLoad: "complete", pendingRequestCount: 0,
-  observedAt: "2026-12-22T10:00:04.000Z", cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0, ...changes,
+  observedAt: "2026-12-22T10:00:04.000Z", cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0, unreadEntries: 0, ...changes,
 });
 
 const signal = () => new AbortController().signal;
@@ -80,12 +80,22 @@ describe("consentStageLoadOf", () => {
     expect(load.viewport).toEqual({ width: 1350, height: 940 });
   });
 
-  it("marks the storage read complete only when observed and no entry was discarded (D4, option B)", () => {
-    expect(consentStageLoadOf(observation({ discardedEntries: 0 })).storageReadComplete).toBe(true);
-    expect(consentStageLoadOf(observation({ discardedEntries: 1 })).storageReadComplete).toBe(false);
+  it("marks the storage read complete only when observed and no cookie or storage entry was unread (D4, spec 21)", () => {
+    expect(consentStageLoadOf(observation({ unreadEntries: 0 })).storageReadComplete).toBe(true);
+    expect(consentStageLoadOf(observation({ unreadEntries: 1 })).storageReadComplete).toBe(false);
     expect(
-      consentStageLoadOf(observation({ status: "failed", failureCode: "navigation_timeout", discardedEntries: 0 })).storageReadComplete,
+      consentStageLoadOf(observation({ status: "failed", failureCode: "navigation_timeout", unreadEntries: 0 })).storageReadComplete,
     ).toBe(false);
+  });
+
+  it("does not treat gate-blocked requests or duplicates as unread storage (spec 21, criterios 1 y 2)", () => {
+    // Una petición bloqueada cuenta en discardedEntries pero no es una lectura de cookies ni de almacenamiento.
+    expect(consentStageLoadOf(observation({ discardedEntries: 3, unreadEntries: 0 })).storageReadComplete).toBe(true);
+  });
+
+  it("treats an observation without unreadEntries as not complete (spec 21, criterio 5)", () => {
+    const withoutCount = { ...observation(), unreadEntries: undefined } as unknown as PublicAuditV2BrowserObservation;
+    expect(consentStageLoadOf(withoutCount).storageReadComplete).toBe(false);
   });
 
   it("leaves the snapshot undefined when the capture is a read failure", () => {

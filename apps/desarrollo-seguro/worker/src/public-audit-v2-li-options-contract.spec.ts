@@ -21,7 +21,7 @@ function observed(extra: Record<string, unknown> = {}): Record<string, unknown> 
     cookies: [],
     webStorage: [],
     thirdPartyRequests: [],
-    discardedEntries: 0,
+    discardedEntries: 0, unreadEntries: 0,
     ...extra,
   };
 }

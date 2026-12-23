@@ -13,7 +13,7 @@ const CAPTURE: PublicAuditV2ConsentStageCapture = {
 
 const observation = (changes: Partial<PublicAuditV2BrowserObservation> = {}): PublicAuditV2BrowserObservation => ({
   status: "observed", failureCode: null, requestedHostname: "example.org", pageLoad: "complete", pendingRequestCount: 0,
-  observedAt: "2026-12-16T10:00:04.000Z", cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0, ...changes,
+  observedAt: "2026-12-16T10:00:04.000Z", cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0, unreadEntries: 0, ...changes,
 });
 
 /** Transporte simulado que responde con la observación indicada y registra la línea enviada. */

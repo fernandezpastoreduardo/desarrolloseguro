@@ -41,7 +41,7 @@ const OBSERVED_AT = "2026-12-16T10:00:04.000Z";
 const analyticsCookie = { name: "_sa", domain: "stats.example.net", secure: true, httpOnly: false, sameSite: "none" as const, session: false, setBy: "unknown" as const };
 const observed = (changes: Partial<PublicAuditV2BrowserObservation> = {}): PublicAuditV2BrowserObservation => ({
   status: "observed", failureCode: null, requestedHostname: "example.org", pageLoad: "complete", pendingRequestCount: 0, observedAt: OBSERVED_AT,
-  cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0, ...changes,
+  cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0, unreadEntries: 0, ...changes,
 });
 const afterRejectClean = {
   status: "applied" as const, observedAt: OBSERVED_AT, cookies: [], webStorage: [],

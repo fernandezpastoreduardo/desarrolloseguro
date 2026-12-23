@@ -89,7 +89,7 @@ export function consentStageLoadOf(observation: PublicAuditV2BrowserObservation)
     controlNodes: readable?.controlNodes ?? [],
     cleanProfile: true,
     passiveObservation: true,
-    storageReadComplete: observation.status === "observed" && observation.discardedEntries === 0,
+    storageReadComplete: observation.status === "observed" && observation.unreadEntries === 0,
     viewport: CONSENT_STAGE_LOAD_VIEWPORT,
   };
 }

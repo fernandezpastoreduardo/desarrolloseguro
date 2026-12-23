@@ -744,7 +744,7 @@ describe("observePublicAuditV2BeforeChoice: presupuesto propio de las pruebas si
       status: "observed",
       pageLoad: "incomplete",
       pendingRequestCount: 1,
-      discardedEntries: 0,
+      discardedEntries: 0, unreadEntries: 0,
       cookielessIdentifier: { status: "not_measured_budget", completedProofs: [], providers: [] },
     });
     expect(result.thirdPartyRequests).toEqual([expect.objectContaining({ hostname: "tracker.example.org", outcome: "pending" })]);
@@ -1054,7 +1054,7 @@ describe("observePublicAuditV2BeforeChoice afterObserve step", () => {
     const result = await observe(harness);
     expect(result.status).toBe("observed");
     expect(Object.keys(result).sort()).toEqual(
-      ["cookies", "discardedEntries", "failureCode", "observedAt", "pageLoad", "pendingRequestCount", "requestedHostname", "status", "thirdPartyRequests", "webStorage"].sort(),
+      ["cookies", "discardedEntries", "failureCode", "observedAt", "pageLoad", "pendingRequestCount", "requestedHostname", "status", "thirdPartyRequests", "unreadEntries", "webStorage"].sort(),
     );
     expect(result).not.toHaveProperty("afterReject");
   });
@@ -1118,7 +1118,7 @@ describe("observePublicAuditV2BeforeChoice afterObserve step", () => {
     expect(ctx.page).toBe(harness.page);
     expect(ctx.context).toBe(harness.context);
     expect(typeof ctx.tracker.entries).toBe("function");
-    expect(ctx.counter).toEqual({ discardedEntries: 0 });
+    expect(ctx.counter).toEqual({ discardedEntries: 0, unreadEntries: 0 });
     expect(ctx.signal.aborted).toBe(false);
     expect(ctx.remainingMs).toBeGreaterThan(0);
     expect(ctx.remainingMs).toBeLessThanOrEqual(60_000);

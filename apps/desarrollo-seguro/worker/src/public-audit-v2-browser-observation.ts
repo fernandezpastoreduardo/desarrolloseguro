@@ -183,7 +183,7 @@ export async function observePublicAuditV2BeforeChoice(
   const { hostname: requestedHostname, href } = target;
   const proxyServer = parseObservationProxyUrl(options.proxyUrl);
   if (proxyServer === null) return failedObservation("invalid_proxy", requestedHostname, 0, now);
-  const counter: DiscardCounter = { discardedEntries: 0 };
+  const counter: DiscardCounter = { discardedEntries: 0, unreadEntries: 0 };
   if (options.signal.aborted) return failedObservation("observation_aborted", requestedHostname, 0, now);
 
   const timeoutMs = Math.min(options.timeoutMs ?? DEFAULT_OBSERVATION_TIMEOUT_MS, MAX_OBSERVATION_DURATION_MS);
@@ -383,6 +383,7 @@ export async function observePublicAuditV2BeforeChoice(
       webStorage,
       thirdPartyRequests,
       discardedEntries: counter.discardedEntries,
+      unreadEntries: counter.unreadEntries,
       ...(afterReject === undefined ? {} : { afterReject }),
       ...(cookielessIdentifier === undefined ? {} : { cookielessIdentifier }),
       ...(legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions }),
