@@ -28,6 +28,11 @@ export interface PrivacyTrackerCuratedEntry {
    */
   readonly firstPartyNames: readonly string[];
   /**
+   * Dominios donde el proveedor fija cookies de tercera parte (dictamen n.º 22, 3). Separados de `hostnames`: los hosts
+   * clasifican peticiones y no se amplían con estos dominios. Coinciden por sufijo con límite de etiqueta.
+   */
+  readonly cookieDomains?: readonly string[];
+  /**
    * Nombres que aparecen en una fuente oficial sin que esta acredite su naturaleza de cookie (p. ej. `ttp`).
    * No clasifican: se documentan hasta verificar la fuente, y no se usan en `cookieNames`.
    */
@@ -44,7 +49,7 @@ export interface PrivacyTrackerCuratedEntry {
   /** Documentación oficial del proveedor verificada accesible. */
   readonly sourceUrl: string;
   /** Fecha de la última comprobación de `sourceUrl` y de los nombres/hosts declarados. */
-  readonly sourceVerifiedAt: "2026-12-16" | "2026-12-21" | "2026-12-22";
+  readonly sourceVerifiedAt: "2026-12-16" | "2026-12-21" | "2026-12-22" | "2026-12-23";
 }
 
 export type PrivacyTrackerHostClassification =
