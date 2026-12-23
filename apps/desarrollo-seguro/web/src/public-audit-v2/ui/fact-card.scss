@@ -57,6 +57,14 @@
     color: var(--ds-text-muted);
     font-size: tk.$type-small;
     overflow-wrap: anywhere;
+
+    // Comprobación adicional «No concluyente»: no es un hallazgo acreditado y se distingue de las tarjetas.
+    &--inconclusive {
+      margin-top: tk.$space-xs;
+      padding: tk.$space-xs tk.$space-s;
+      border: 1px dashed var(--ds-text-muted);
+      border-radius: 6px;
+    }
   }
 
   &__meta {

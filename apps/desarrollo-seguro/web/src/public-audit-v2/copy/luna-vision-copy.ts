@@ -9,14 +9,15 @@ export function lunaVisionMethodLine(criteriaVersion: string): string {
   return `reconocimiento visual asistido por IA, criterios ${criteriaVersion}`;
 }
 
-// PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (LV6-1)
-export const LUNA_VISION_HEADING = "Reconocimiento visual";
+/** Dictamen n.º 19, LV6-1 (sustituye al texto previo). Se refiere a elementos de la interfaz web, no a reconocimiento facial. */
+export const LUNA_VISION_HEADING = "Reconocimiento visual asistido por IA";
 
-// PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (LV6-2)
+/** Dictamen n.º 19, LV6-2: aprobado literal. */
 export const LUNA_VISION_METHOD_LABEL = "Método:";
 
-/** Textos provisionales por Id de la lista del abogado. La prueba exige que la lista y estos textos coincidan. */
-export const LUNA_VISION_PROVISIONAL_TEXTS: Readonly<Record<string, string>> = {
-  "LV6-1": LUNA_VISION_HEADING,
-  "LV6-2": LUNA_VISION_METHOD_LABEL,
-};
+/**
+ * Dictamen n.º 19, B3 nivel 1: descargo breve, siempre visible (fuera del plegable) cuando la fila de Luna está presente.
+ * El nivel 2 (método, versión de criterios, descargo completo del dictamen n.º 10) va en «Cómo se hizo».
+ */
+export const LUNA_VISION_BRIEF_DISCLAIMER =
+  "El reconocimiento visual asistido por inteligencia artificial es una técnica complementaria de observación. La ausencia de detección de un elemento no acredita por sí sola su inexistencia.";
