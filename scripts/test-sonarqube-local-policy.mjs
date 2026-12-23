@@ -51,7 +51,8 @@ const scanScript = await readFile("scripts/run-sonarqube-scan.sh", "utf8");
 
 assert.match(scanScript, /^set -euo pipefail$/mu);
 assert.match(scanScript, /desarrolloseguro-dev:local/u);
-assert.match(scanScript, /SONAR_HOST_URL_IN_CONTAINER=http:\/\/host\.docker\.internal:9000/u);
+assert.match(scanScript, /http:\/\/host\.docker\.internal:9000/u);
+assert.match(scanScript, /--network "\$DOCKER_NETWORK"/u);
 assert.match(scanScript, /--exclude='\.git'/u);
 assert.match(scanScript, /--exclude='\.env\*'/u);
 assert.match(scanScript, /--exclude='node_modules'/u);
