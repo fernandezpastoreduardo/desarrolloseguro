@@ -11,7 +11,9 @@
 
 import { parseCanonicalUtcInstantV1 } from "./public-audit-luna-evidence-calendar-v1.js";
 import {
+  PUBLIC_AUDIT_LUNA_DNI_PLACEHOLDER_V1,
   PUBLIC_AUDIT_LUNA_EMAIL_PLACEHOLDER_V1,
+  PUBLIC_AUDIT_LUNA_NIE_PLACEHOLDER_V1,
   PUBLIC_AUDIT_LUNA_NUMERIC_DATA_PLACEHOLDER_V1,
   PUBLIC_AUDIT_LUNA_PHONE_PLACEHOLDER_V1,
 } from "./public-audit-luna-evidence-labels-v1.js";
@@ -22,7 +24,7 @@ import {
 } from "./public-audit-luna-evidence-masking-v1.js";
 import { sha256HexV1 } from "./public-audit-luna-evidence-hash-v1.js";
 
-export type PublicAuditLunaOmissionKindV1 = "correo" | "telefono" | "dato_numerico";
+export type PublicAuditLunaOmissionKindV1 = "correo" | "telefono" | "dato_numerico" | "dni" | "nie";
 
 export type PublicAuditLunaOmissionV1 = {
   kind: PublicAuditLunaOmissionKindV1;
@@ -93,11 +95,15 @@ function listOmissions(counts: {
   maskedEmails: number;
   maskedPhones: number;
   maskedNumericData: number;
+  maskedDnis: number;
+  maskedNies: number;
 }): PublicAuditLunaOmissionV1[] {
   const candidates: PublicAuditLunaOmissionV1[] = [
     { kind: "correo", placeholder: PUBLIC_AUDIT_LUNA_EMAIL_PLACEHOLDER_V1, count: counts.maskedEmails },
     { kind: "telefono", placeholder: PUBLIC_AUDIT_LUNA_PHONE_PLACEHOLDER_V1, count: counts.maskedPhones },
     { kind: "dato_numerico", placeholder: PUBLIC_AUDIT_LUNA_NUMERIC_DATA_PLACEHOLDER_V1, count: counts.maskedNumericData },
+    { kind: "dni", placeholder: PUBLIC_AUDIT_LUNA_DNI_PLACEHOLDER_V1, count: counts.maskedDnis },
+    { kind: "nie", placeholder: PUBLIC_AUDIT_LUNA_NIE_PLACEHOLDER_V1, count: counts.maskedNies },
   ];
   return candidates.filter((omission) => omission.count > 0);
 }

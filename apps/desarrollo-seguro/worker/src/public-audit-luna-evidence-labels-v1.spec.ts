@@ -6,13 +6,15 @@ import {
   PUBLIC_AUDIT_LUNA_IDENTIFIER_PLACEHOLDER_V1,
   PUBLIC_AUDIT_LUNA_NAME_PLACEHOLDER_V1,
   PUBLIC_AUDIT_LUNA_NUMERIC_DATA_PLACEHOLDER_V1,
+  PUBLIC_AUDIT_LUNA_NIE_PLACEHOLDER_V1,
+  PUBLIC_AUDIT_LUNA_DNI_PLACEHOLDER_V1,
   PUBLIC_AUDIT_LUNA_PERSONAL_DATA_PLACEHOLDER_V1,
   PUBLIC_AUDIT_LUNA_PHONE_PLACEHOLDER_V1,
   PUBLIC_AUDIT_LUNA_PLACEHOLDERS_V1,
 } from "./public-audit-luna-evidence-labels-v1.js";
 
-describe("etiquetas de enmascarado (dictamen #14 §4.a)", () => {
-  it("son exactamente las ocho etiquetas entre corchetes, en el orden de la tabla", () => {
+describe("etiquetas de enmascarado (dictamen #14 §4.a; DNI y NIE, dictamen #15 §8.a)", () => {
+  it("son las ocho etiquetas del dictamen #14 y las de DNI y NIE del dictamen #15, en ese orden", () => {
     expect(PUBLIC_AUDIT_LUNA_PLACEHOLDERS_V1).toEqual([
       "[CORREO ENMASCARADO]",
       "[TELÉFONO ENMASCARADO]",
@@ -22,6 +24,8 @@ describe("etiquetas de enmascarado (dictamen #14 §4.a)", () => {
       "[IDENTIFICADOR ENMASCARADO]",
       "[DATO CONFIDENCIAL ENMASCARADO]",
       "[DATO PERSONAL ENMASCARADO]",
+      "[DNI ENMASCARADO]",
+      "[NIE ENMASCARADO]",
     ]);
   });
 
@@ -35,6 +39,8 @@ describe("etiquetas de enmascarado (dictamen #14 §4.a)", () => {
       PUBLIC_AUDIT_LUNA_IDENTIFIER_PLACEHOLDER_V1,
       PUBLIC_AUDIT_LUNA_CONFIDENTIAL_PLACEHOLDER_V1,
       PUBLIC_AUDIT_LUNA_PERSONAL_DATA_PLACEHOLDER_V1,
+      PUBLIC_AUDIT_LUNA_DNI_PLACEHOLDER_V1,
+      PUBLIC_AUDIT_LUNA_NIE_PLACEHOLDER_V1,
     ]);
   });
 
