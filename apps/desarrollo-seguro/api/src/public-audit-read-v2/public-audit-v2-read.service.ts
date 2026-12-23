@@ -7,6 +7,7 @@ import {
 } from "@nestjs/common";
 import {
   normalizePublicAuditHostname,
+  evaluatePublicAuditProvisionalHttpNoteForReportV1,
   getPublicAuditCausalRuleRefsV1,
   parsePublicAuditCaptureDeterministicFactsV2,
   parsePublicAuditRunV2,
@@ -33,6 +34,8 @@ export type PublicAuditV2HistoryEntry = {
   score: number | null;
   /** `current` si el informe trae `scoreV3`; `previous` si solo tiene la nota V2 (informes anteriores). */
   methodology: "current" | "previous";
+  /** `true` si aplica la nota provisional por HTTP sin cifrar (T1): la nota, si la hay, va marcada como provisional. */
+  provisionalHttpNote: boolean;
 };
 
 @Injectable()
@@ -111,6 +114,7 @@ function toHistoryEntry(report: PublicAuditPublishedReportV2): PublicAuditV2Hist
     completedAt: report.completedAt,
     score: current ? report.scoreV3!.score : report.score.value,
     methodology: current ? "current" : "previous",
+    provisionalHttpNote: evaluatePublicAuditProvisionalHttpNoteForReportV1(report),
   };
 }
 

@@ -1,48 +1,100 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import {
+  calculatePublicAuditRubricV2,
+  evaluatePublicAuditHttpsMissingFindingV2,
+  parsePublicAuditPublicReportV2,
+  parseTransportHttpHomepageEvidenceV2,
+  type PublicAuditPublishedReportV2,
+} from "@desarrolloseguro/core";
 import { PUBLIC_AUDIT_PROVISIONAL_HTTP_NOTE_LITERAL_V1 } from "@desarrolloseguro/core/public-audit-provisional-http-note-v1";
+import { publicAuditReportV2Fixture } from "../public-audit-report-test-fixture.js";
 import { VerdictScoreNotes } from "./verdict-score-notes.js";
 import { selectVerdict } from "./verdict-presenter.js";
-import { reportWithScoreV3 } from "./verdict-score-v3-fixtures.js";
 
-type ReportLike = ReturnType<typeof reportWithScoreV3>;
+const TRANSPORT_EVIDENCE_REF = "123e4567-e89b-42d3-a456-426614174230";
+const HTTPS_FINDING_ID = "123e4567-e89b-42d3-a456-426614174231";
+const TIMESTAMP = "2026-12-10T12:00:00.000Z";
 
 /**
- * Informe con observación incompleta, hallazgo `https_redirect_missing` acreditado grave y una fila
- * `transport_http_homepage` con el código indicado. Se muta el DTO publicado tal cual (sin pasar por el parser): la
- * prueba cubre el presentador y el veredicto, no la validación causal (ya cubierta en core).
+ * Informe publicado por el parser real (`parsePublicAuditPublicReportV2`), sin mutar nada después de validarlo.
+ * Con `statusCode` se añade la fila `transport_http_homepage` y el hallazgo que produce la regla de core (solo si la
+ * respuesta es 2xx); con `null` no hay respuesta HTTP medida.
  */
-function reportWithHttpNote(statusCode: number | null, observation: "complete" | "incomplete" = "incomplete"): ReportLike {
-  const base = reportWithScoreV3({ score: null, unavailableReason: "essential_observation_incomplete" }, observation);
-  const finding = { ...base.findings[0], findingCode: "https_redirect_missing", status: "accredited", severity: "grave" };
-  const evidence = statusCode === null ? base.evidence : [
+function publishedReport(
+  observation: "complete" | "incomplete",
+  statusCode: number | null,
+): PublishedReport {
+  const base = publicAuditReportV2Fixture(observation);
+  const transportFact = statusCode === null ? null : parseTransportHttpHomepageEvidenceV2({
+    kind: "transport_http_homepage",
+    evidenceRef: TRANSPORT_EVIDENCE_REF,
+    hostname: base.hostname,
+    phase: "before_consent",
+    checkpoint: "initial",
+    observedAt: TIMESTAMP,
+    scheme: "http",
+    statusCode,
+  });
+  const httpsFinding = transportFact === null ? null : evaluatePublicAuditHttpsMissingFindingV2([transportFact], HTTPS_FINDING_ID);
+  const evidence = transportFact === null ? base.evidence : [
     ...base.evidence,
-    { type: "transport_http_homepage", hostname: base.hostname, scheme: "http", statusCode },
+    { evidenceRef: TRANSPORT_EVIDENCE_REF, type: "transport_http_homepage", phase: "before_consent", observedAt: TIMESTAMP, hostname: base.hostname, scheme: "http", statusCode },
   ];
-  return { ...base, findings: [finding], evidence } as unknown as ReportLike;
+  const findings = httpsFinding === null ? base.findings : [...base.findings, httpsFinding];
+  const factGroups = httpsFinding === null ? base.factGroups : [...base.factGroups, {
+    factGroupRef: "transport-https-missing",
+    findingIds: [HTTPS_FINDING_ID],
+    evidenceRefs: [TRANSPORT_EVIDENCE_REF],
+  }];
+  const essentialObservationStatus = observation === "complete" ? "complete" : "incomplete";
+  const rubric = calculatePublicAuditRubricV2({
+    essentialObservationStatus,
+    findings: findings as never,
+    factGroups: factGroups.map(({ factGroupRef, findingIds, evidenceRefs }) => ({ factGroupRef, findingIds, evidenceRefs })) as never,
+    evidenceRefs: evidence.map(({ evidenceRef }) => evidenceRef),
+    sourceRefs: base.sources.map(({ sourceRef }) => sourceRef),
+  });
+  return parsePublicAuditPublicReportV2({
+    ...base,
+    // Con un hallazgo acreditado, el resumen del informe es «accredited_findings» (también con observación incompleta).
+    ...(httpsFinding === null ? {} : { summaryCode: "accredited_findings" }),
+    evidence,
+    findings,
+    factGroups: factGroups.map((group) => ({ ...group, causalRuleRef: "transport.https-redirect-missing.v1" })),
+    rubric,
+    rubricVersion: rubric.rubricVersion,
+    score: rubric.score === null
+      ? { ...base.score, state: "not_evaluable", value: null, reasonCodes: ["essential_observation_incomplete"], severityCaps: rubric.severityCaps }
+      : { ...base.score, state: "scored", value: rubric.score, reasonCodes: [], severityCaps: rubric.severityCaps },
+  });
 }
 
-describe("Nota provisional por HTTP sin cifrar en informe incompleto (T1)", () => {
+type PublishedReport = PublicAuditPublishedReportV2;
+
+describe("Nota provisional por HTTP sin cifrar en informe incompleto (T1), con el parser real", () => {
   afterEach(cleanup);
 
   it("aplica: el veredicto muestra el literal aprobado y el modelo excluye la nota de rankings", () => {
-    const report = reportWithHttpNote(200);
-    const model = selectVerdict(report);
+    const model = selectVerdict(publishedReport("incomplete", 200));
     expect(model.provisionalHttpNote).toBe(PUBLIC_AUDIT_PROVISIONAL_HTTP_NOTE_LITERAL_V1);
     expect(model.rankingEligible).toBe(false);
-    // El componente del veredicto pinta el literal con los elementos existentes (el DTO mutado no pasa el parser de vista).
     render(<VerdictScoreNotes model={model} />);
     expect(screen.getByText(PUBLIC_AUDIT_PROVISIONAL_HTTP_NOTE_LITERAL_V1)).toBeInTheDocument();
   });
 
-  it("no aplica con observación completa: sin literal y ranking permitido", () => {
-    const model = selectVerdict(reportWithHttpNote(200, "complete"));
+  it("no aplica con observación completa, aunque haya HTTP 200", () => {
+    const model = selectVerdict(publishedReport("complete", 200));
     expect(model.provisionalHttpNote).toBeNull();
     expect(model.rankingEligible).toBe(true);
   });
 
-  it("no aplica sin respuesta HTTP 2xx reproducible", () => {
-    expect(selectVerdict(reportWithHttpNote(404)).provisionalHttpNote).toBeNull();
-    expect(selectVerdict(reportWithHttpNote(null)).provisionalHttpNote).toBeNull();
+  it("no aplica con 204: el hallazgo existe pero no prueba contenido", () => {
+    expect(selectVerdict(publishedReport("incomplete", 204)).provisionalHttpNote).toBeNull();
+  });
+
+  it("no aplica con 404 ni sin fila HTTP", () => {
+    expect(selectVerdict(publishedReport("incomplete", 404)).provisionalHttpNote).toBeNull();
+    expect(selectVerdict(publishedReport("incomplete", null)).provisionalHttpNote).toBeNull();
   });
 });

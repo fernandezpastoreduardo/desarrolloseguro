@@ -3,6 +3,7 @@ import {
   PUBLIC_AUDIT_PROVISIONAL_HTTP_NOTE_CAP_V1,
   PUBLIC_AUDIT_PROVISIONAL_HTTP_NOTE_LITERAL_V1,
   buildPublicAuditProvisionalHttpNoteTextV1,
+  evaluatePublicAuditProvisionalHttpNoteForReportV1,
   evaluatePublicAuditProvisionalHttpNoteV1,
   type ProvisionalHttpNoteInput,
 } from "./public-audit-provisional-http-note-v1.js";
@@ -45,9 +46,41 @@ describe("evaluatePublicAuditProvisionalHttpNoteV1 (T1, dictamen 23 A)", () => {
     expect(evaluatePublicAuditProvisionalHttpNoteV1({ ...base, httpHomepageStatusCodes: [500] })).toBe(false);
   });
 
-  it("con varias filas, basta una 2xx; un valor no entero no cuenta como 2xx", () => {
-    expect(evaluatePublicAuditProvisionalHttpNoteV1({ ...base, httpHomepageStatusCodes: [404, 204] })).toBe(true);
+  it("con varias filas, basta un 200; un valor no entero no cuenta", () => {
+    expect(evaluatePublicAuditProvisionalHttpNoteV1({ ...base, httpHomepageStatusCodes: [404, 200] })).toBe(true);
     expect(evaluatePublicAuditProvisionalHttpNoteV1({ ...base, httpHomepageStatusCodes: [200.5] })).toBe(false);
+  });
+
+  it("204 y 205 no prueban contenido; 201, 202, 203 y 206 tampoco (ante la duda, no se activa)", () => {
+    for (const statusCode of [204, 205, 201, 202, 203, 206]) {
+      expect(evaluatePublicAuditProvisionalHttpNoteV1({ ...base, httpHomepageStatusCodes: [statusCode] }), String(statusCode)).toBe(false);
+    }
+    expect(evaluatePublicAuditProvisionalHttpNoteV1({ ...base, httpHomepageStatusCodes: [204, 205, 203] })).toBe(false);
+  });
+});
+
+describe("evaluatePublicAuditProvisionalHttpNoteForReportV1", () => {
+  const report = {
+    coverage: { essentialObservationStatus: "incomplete" as const },
+    findings: [{ findingCode: "https_redirect_missing", status: "accredited", severity: "grave" }],
+    evidence: [
+      { type: "network", statusCode: 200 },
+      { type: "transport_http_homepage", statusCode: 200 },
+    ],
+  };
+
+  it("lee solo las filas transport_http_homepage y aplica con 200", () => {
+    expect(evaluatePublicAuditProvisionalHttpNoteForReportV1(report)).toBe(true);
+  });
+
+  it("un 200 de otra fila no cuenta, y un 204 de transporte no activa", () => {
+    expect(evaluatePublicAuditProvisionalHttpNoteForReportV1({
+      ...report, evidence: [{ type: "network", statusCode: 200 }, { type: "transport_http_homepage", statusCode: 204 }],
+    })).toBe(false);
+  });
+
+  it("con observación completa no aplica", () => {
+    expect(evaluatePublicAuditProvisionalHttpNoteForReportV1({ ...report, coverage: { essentialObservationStatus: "complete" } })).toBe(false);
   });
 });
 
