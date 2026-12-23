@@ -10,6 +10,7 @@ import {
 } from "./public-audit-v2-browser-diagnostic.js";
 import type { ConsentStageDiagnostic, ConsentStagePublicationLoad } from "./public-audit-v2-consent-stage-publication-types.js";
 import { PUBLIC_AUDIT_V2_NOTICE_TRUNCATION_REASONS } from "./public-audit-v2-notice-snapshot.js";
+import { isPublicAuditV2ResponseShape, type PublicAuditV2ResponseShape } from "./public-audit-v2-browser-response-shape.js";
 import {
   PUBLISHED_CONSENT_STAGE_MOTIVES_V2,
   PUBLISHED_CONSENT_STAGE_STATUSES_V2,
@@ -31,11 +32,13 @@ export type PublicAuditV2ConsentDecisionSummary = {
 export type PublicAuditV2ConsentDiagnosis = {
   readonly codes: readonly PublicAuditV2BrowserDiagnosticCode[];
   readonly decision: PublicAuditV2ConsentDecisionSummary | null;
+  /** Solo con `coordinator_response_invalid`: forma segura de la respuesta no JSON de una carga. */
+  readonly responseShape?: PublicAuditV2ResponseShape;
 };
 
 const BROWSER_CODE_SET: ReadonlySet<string> = new Set(PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES);
 const TRUNCATION_REASON_SET: ReadonlySet<string> = new Set(PUBLIC_AUDIT_V2_NOTICE_TRUNCATION_REASONS);
-const CONSENT_DIAGNOSIS_KEYS = ["codes", "decision"] as const;
+const CONSENT_DIAGNOSIS_KEYS = ["codes", "decision", "responseShape"] as const;
 const DECISION_KEYS = ["status", "motive", "detail"] as const;
 const MAX_CODES = PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES.length;
 
@@ -85,7 +88,10 @@ export function readPublicAuditV2ConsentDiagnosis(value: unknown): PublicAuditV2
   }
   const decision = Object.hasOwn(value, "decision") ? value.decision : null;
   if (decision !== null && !isDecisionSummary(decision)) return null;
-  return { codes: [...codes], decision };
+  if (!Object.hasOwn(value, "responseShape")) return { codes: [...codes], decision };
+  const responseShape = value.responseShape;
+  if (!codes.includes("coordinator_response_invalid") || !isPublicAuditV2ResponseShape(responseShape)) return null;
+  return { codes: [...codes], decision, responseShape };
 }
 
 function isDecisionSummary(value: unknown): value is PublicAuditV2ConsentDecisionSummary {

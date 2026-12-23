@@ -160,6 +160,16 @@ describe("createPublicAuditV2BrowserCoordinatorSocketExchange: líneas de progre
     })).rejects.toThrow("progress_refused");
   });
 
+  it("rejects with a closed code when the coordinator sends only progress and no final answer", async () => {
+    const coordinator = await fakeCoordinator((socket) => {
+      socket.once("data", () => socket.end(PROGRESS_A));
+    });
+    const exchange = createPublicAuditV2BrowserCoordinatorSocketExchange(coordinator.options);
+
+    await expect(exchange("{}\n", new AbortController().signal, () => undefined))
+      .rejects.toThrow("coordinator_response_progress_only");
+  });
+
   it("without a receiver the progress lines are simply part of the text, as before E-2", async () => {
     const coordinator = await fakeCoordinator((socket) => {
       socket.once("data", () => socket.end(PROGRESS_A + FINAL));

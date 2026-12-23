@@ -25,6 +25,8 @@ export type PublicAuditV2BrowserCoordinatorClientOptions = {
 
 /** Opciones de la observación. `afterReject: false` (o ausente) no cambia la entrada ni la expectativa. */
 export type PublicAuditV2BrowserObserveOptions = {
+  /** Identificador opaco del trabajo que pide la observación (UUID). Ausente = la petición no lleva jobId. */
+  jobId?: string;
   afterReject?: boolean;
   /** Pide la medición sin cookies (C2a). `false` o ausente no cambia la entrada ni la expectativa. */
   cookieless?: boolean;
@@ -35,6 +37,9 @@ export type PublicAuditV2BrowserObserveOptions = {
   /** Recibe el progreso en curso de la observación (E-2), ya validado frente a esta petición. Ausente = no se pide progreso. */
   onPhase?: (event: PublicAuditV2BrowserPhaseEvent) => void;
 };
+
+/** Opciones de la etapa de rendimiento: solo el identificador del trabajo. */
+export type PublicAuditV2PerformanceRequestOptions = { jobId?: string };
 
 /** Observación antes de elegir: la firma coincide con `observeBeforeChoice` del procesador V2. */
 export type PublicAuditV2BrowserCoordinatorClient = {
@@ -47,7 +52,11 @@ export type PublicAuditV2BrowserCoordinatorClient = {
    * Etapa de rendimiento (tarea 7b): una ejecución aparte en el coordinador que devuelve las dos filas de P7. Un fallo
    * del coordinador lanza `PublicAuditV2BrowserRunFailedError`; el procesador lo convierte en filas `not_measured_failed`.
    */
-  measurePerformance(targetUrl: string, signal: AbortSignal): Promise<PublicAuditPerformanceMeasurementV1[]>;
+  measurePerformance(
+    targetUrl: string,
+    signal: AbortSignal,
+    options?: PublicAuditV2PerformanceRequestOptions,
+  ): Promise<PublicAuditPerformanceMeasurementV1[]>;
 };
 
 /**
@@ -70,6 +79,7 @@ export function createPublicAuditV2BrowserCoordinatorClient(
       const line = serializePublicAuditV2BrowserRunInput({
         protocolVersion: 1,
         requestId,
+        ...(observeOptions?.jobId === undefined ? {} : { jobId: observeOptions.jobId }),
         targetUrl: canonicalUrl,
         budget: {
           timeoutMs: PRIVACY_BROWSER_BUDGET.durationMs,
@@ -92,12 +102,13 @@ export function createPublicAuditV2BrowserCoordinatorClient(
         requestId, targetUrl: canonicalUrl, afterReject, cookieless, legitimateInterestOptions, consentStage,
       }).observation;
     },
-    async measurePerformance(targetUrl, signal) {
+    async measurePerformance(targetUrl, signal, performanceOptions) {
       const canonicalUrl = parseScanTargetUrl(targetUrl).targetUrl;
       const requestId = createRequestId();
       const line = serializePublicAuditV2BrowserRunInput({
         protocolVersion: 1,
         requestId,
+        ...(performanceOptions?.jobId === undefined ? {} : { jobId: performanceOptions.jobId }),
         targetUrl: canonicalUrl,
         budget: {
           timeoutMs: PRIVACY_BROWSER_BUDGET.durationMs,

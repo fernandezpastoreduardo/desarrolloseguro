@@ -5,6 +5,7 @@ import {
   type PublicAuditPerformanceMeasurementV1,
 } from "@desarrolloseguro/core";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
+import { describeNonJsonResponse, type PublicAuditV2ResponseShape } from "./public-audit-v2-browser-response-shape.js";
 import { OBSERVATION_ISSUE_CODES, type ObservationIssueCode, observationIssues } from "./public-audit-v2-browser-observation-validator.js";
 
 /**
@@ -47,6 +48,8 @@ export type PublicAuditV2BrowserRunInput = {
    * el resto de peticiones (`afterReject`, `cookieless`, `legitimateInterestOptions`) y su salida no es una observación.
    */
   performance?: true;
+  /** Identificador opaco del trabajo del worker (UUID). Ausente en peticiones anteriores; nunca se rellena por defecto. */
+  jobId?: string;
 };
 
 export type PublicAuditV2BrowserRunOutput = {
@@ -81,6 +84,7 @@ export type PublicAuditV2BrowserRunExpectation = {
 /** Códigos cerrados de incumplimiento del contrato de ejecución (además de los de observación). */
 export const PUBLIC_AUDIT_V2_BROWSER_RUN_ISSUE_CODES = [
   "input_too_large",
+  "job_id_invalid",
   "output_too_large",
   "json_invalid",
   "protocol_version_invalid",
@@ -109,6 +113,8 @@ export class PublicAuditV2BrowserContractError extends Error {
   constructor(
     readonly direction: "input" | "output",
     readonly issues: readonly PublicAuditV2BrowserContractIssue[],
+    /** Solo en una salida no JSON: forma segura de la respuesta (sin contenido). */
+    readonly shape?: PublicAuditV2ResponseShape,
   ) {
     super(`public_audit_v2_browser_${direction}_invalid: ${issues.join(",")}`);
     this.name = "PublicAuditV2BrowserContractError";
@@ -118,7 +124,7 @@ export class PublicAuditV2BrowserContractError extends Error {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const INPUT_KEYS = ["protocolVersion", "requestId", "targetUrl", "budget"] as const;
 /** Campos opcionales de la entrada. Cualquier otra clave se rechaza. */
-const INPUT_OPTIONAL_KEYS = ["afterReject", "cookieless", "legitimateInterestOptions", "consentStage", "performance"] as const;
+const INPUT_OPTIONAL_KEYS = ["afterReject", "cookieless", "legitimateInterestOptions", "consentStage", "performance", "jobId"] as const;
 const BUDGET_KEYS = ["timeoutMs", "maxRequests", "maxReceivedBytes"] as const;
 const OUTPUT_KEYS = ["protocolVersion", "requestId", "observation"] as const;
 const PERFORMANCE_OUTPUT_KEYS = ["protocolVersion", "requestId", "performanceMeasurements"] as const;
@@ -137,6 +143,9 @@ export function parsePublicAuditV2BrowserRunInput(value: unknown): PublicAuditV2
   );
   const consentStage = parseOptionalFlag(value, "consentStage", "input_consent_stage_invalid", issues);
   const performance = parseOptionalFlag(value, "performance", "input_performance_invalid", issues);
+  // jobId es opcional por compatibilidad con peticiones anteriores; si viene, debe ser un UUID (sin valor por defecto).
+  const hasJobId = Object.hasOwn(value, "jobId");
+  if (hasJobId && !isUuid(value.jobId)) issues.add("job_id_invalid");
   // La etapa de rendimiento es una ejecución aparte: no puede mezclarse con las lecturas del consentimiento.
   if (performance && (afterReject || cookieless || legitimateInterestOptions || consentStage)) issues.add("input_performance_invalid");
 
@@ -159,6 +168,7 @@ export function parsePublicAuditV2BrowserRunInput(value: unknown): PublicAuditV2
     ...(legitimateInterestOptions ? { legitimateInterestOptions: true as const } : {}),
     ...(consentStage ? { consentStage: true as const } : {}),
     ...(performance ? { performance: true as const } : {}),
+    ...(hasJobId ? { jobId: value.jobId as string } : {}),
   };
 }
 
@@ -333,12 +343,17 @@ function decodeJson(direction: "input" | "output", text: string): unknown {
   try {
     return JSON.parse(text) as unknown;
   } catch {
+    if (direction === "output") throw contractError(direction, ["json_invalid"], describeNonJsonResponse(text));
     throw contractError(direction, ["json_invalid"]);
   }
 }
 
-function contractError(direction: "input" | "output", issues: readonly PublicAuditV2BrowserContractIssue[]): PublicAuditV2BrowserContractError {
-  return new PublicAuditV2BrowserContractError(direction, issues);
+function contractError(
+  direction: "input" | "output",
+  issues: readonly PublicAuditV2BrowserContractIssue[],
+  shape?: PublicAuditV2ResponseShape,
+): PublicAuditV2BrowserContractError {
+  return new PublicAuditV2BrowserContractError(direction, issues, shape);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

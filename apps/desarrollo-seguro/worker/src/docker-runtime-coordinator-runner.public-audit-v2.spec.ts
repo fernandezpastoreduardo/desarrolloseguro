@@ -163,11 +163,37 @@ function performanceInput(): PublicAuditV2BrowserRunInput {
   return parsePublicAuditV2BrowserRunInput({ protocolVersion: 1, requestId: REQUEST_ID, targetUrl: TARGET_URL, budget: BUDGET, performance: true });
 }
 
+const JOB_ID = "0b6f2a4e-1c3d-4e5f-8a9b-0c1d2e3f4a5b";
+
+function inputWithJob(): PublicAuditV2BrowserRunInput {
+  return parsePublicAuditV2BrowserRunInput({ protocolVersion: 1, requestId: REQUEST_ID, jobId: JOB_ID, targetUrl: TARGET_URL, budget: BUDGET });
+}
+
 function inputWithAfterReject(): PublicAuditV2BrowserRunInput {
   return parsePublicAuditV2BrowserRunInput({ protocolVersion: 1, requestId: REQUEST_ID, targetUrl: TARGET_URL, budget: BUDGET, afterReject: true });
 }
 
 describe("runPublicAuditV2BrowserObservation", () => {
+  it("writes one request event with the requestId and the jobId of the request, and no URL or command", async () => {
+    const write = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      await runPublicAuditV2BrowserObservation(OPTIONS, inputWithJob(), new AbortController().signal);
+      const events = write.mock.calls
+        .map((call) => String(call[0]))
+        .filter((line) => line.includes("public_audit_v2_coordinator_request"));
+      expect(events).toHaveLength(1);
+      const event = JSON.parse(events[0]!) as Record<string, unknown>;
+      expect(event).toMatchObject({
+        type: "public_audit_v2_coordinator_request", requestId: REQUEST_ID, jobId: JOB_ID,
+        exitCode: 0, parseCode: "ok", outcome: "observed",
+      });
+      expect(typeof event.networkSetupMs).toBe("number");
+      expect(events[0]).not.toContain(TARGET_URL);
+    } finally {
+      write.mockRestore();
+    }
+  });
+
   it("returns the validated observation and tears down every resource on success", async () => {
     const result = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal);
 

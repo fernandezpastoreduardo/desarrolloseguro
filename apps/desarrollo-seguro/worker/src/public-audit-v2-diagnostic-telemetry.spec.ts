@@ -27,6 +27,29 @@ describe("createJsonLinePublicAuditV2Diagnostic", () => {
     });
   });
 
+  it("writes the safe response shape only with coordinator_response_invalid, and drops any malformed shape", () => {
+    const shape = { bytes: 3, lines: 1, nonJsonLines: 1, firstInvalidPosition: 0, firstInvalidCharCode: 91, empty: false };
+    const { write, emit } = capture();
+
+    emit({
+      jobId, stage: "processor", code: "public_browser_observation_incomplete",
+      browserCodes: ["coordinator_response_invalid", "json_invalid"], responseShape: shape,
+    } as unknown as PublicAuditWorkerLoopDiagnosticV2);
+    emit({
+      jobId, stage: "processor", code: "public_browser_observation_incomplete",
+      browserCodes: ["coordinator_response_invalid", "json_invalid"], responseShape: { ...shape, text: "leak" },
+    } as unknown as PublicAuditWorkerLoopDiagnosticV2);
+    emit({
+      jobId, stage: "processor", code: "public_browser_observation_incomplete",
+      browserCodes: ["navigation_timeout"], responseShape: shape,
+    } as unknown as PublicAuditWorkerLoopDiagnosticV2);
+
+    const lines = write.mock.calls.map((call) => JSON.parse(call[0] as string) as Record<string, unknown>);
+    expect(lines[0]).toMatchObject({ responseShape: shape });
+    expect(lines[1]).not.toHaveProperty("responseShape");
+    expect(lines[2]).not.toHaveProperty("responseShape");
+  });
+
   it("writes a claim-stage diagnostic without job identifier or browser codes", () => {
     const { write, emit } = capture();
 

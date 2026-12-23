@@ -1,4 +1,5 @@
 import { normalizeHostname } from "@desarrolloseguro/core";
+import type { PublicAuditV2ResponseShape } from "./public-audit-v2-browser-response-shape.js";
 import {
   readPublicAuditV2ConsentDiagnosis,
   type PublicAuditV2ConsentDecisionSummary,
@@ -92,6 +93,8 @@ export type PublicAuditWorkerLoopEventV2 = {
   code: (typeof PUBLIC_AUDIT_WORKER_LOOP_DIAGNOSTIC_CODES_V2)[number];
   /** With `public_browser_observation_incomplete` and `public_consent_stage_incomplete`: the closed codes. */
   browserCodes?: PublicAuditV2BrowserDiagnosticCode[];
+  /** With `coordinator_response_invalid` in `browserCodes`: the safe, content-free shape of the non-JSON answer. */
+  responseShape?: PublicAuditV2ResponseShape;
   /** With `public_consent_stage_decided` and `public_report_published`: the published status (`none` without stage). */
   consentStatus?: PublishedConsentStageStatusV2 | "none";
   /** With `public_consent_stage_decided` and `public_report_published` (stage present): the published motive. */
@@ -333,6 +336,7 @@ async function executeClaim(
     if (parsed.browserDiagnostic !== undefined) {
       diagnose(dependencies, claim.jobId, {
         stage: "processor", code: "public_browser_observation_incomplete", browserCodes: parsed.browserDiagnostic.codes,
+        ...(parsed.browserDiagnostic.responseShape === undefined ? {} : { responseShape: parsed.browserDiagnostic.responseShape }),
       });
     }
     diagnoseConsentStage(dependencies, claim.jobId, parsed.consentDiagnosis);
@@ -653,7 +657,10 @@ function diagnoseConsentStage(
 ): void {
   if (diagnosis === undefined) return;
   if (diagnosis.codes.length > 0) {
-    diagnose(dependencies, jobId, { stage: "processor", code: "public_consent_stage_incomplete", browserCodes: [...diagnosis.codes] });
+    diagnose(dependencies, jobId, {
+      stage: "processor", code: "public_consent_stage_incomplete", browserCodes: [...diagnosis.codes],
+      ...(diagnosis.responseShape === undefined ? {} : { responseShape: diagnosis.responseShape }),
+    });
   }
   const decision = diagnosis.decision;
   if (decision === null) return;
