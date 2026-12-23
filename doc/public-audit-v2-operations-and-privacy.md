@@ -147,8 +147,10 @@ Notas:
   técnicos que la evidencia necesita se declaran y no se sustituyen. Los DNI y
   NIE solo se enmascaran si van precedidos de «DNI», «NIF», «NIE», «documento
   nacional de identidad», «número de identidad de extranjero» o «documento»,
-  con el formato que corresponde (8 cifras o X/Y/Z más 7 cifras, más letra); se
-  sustituyen por `[DATO PERSONAL ENMASCARADO]`. Pueden llevar espacios, puntos o
+  con el formato que corresponde (8 cifras o X/Y/Z más 7 cifras, más letra); el
+  DNI se sustituye por `[DNI ENMASCARADO]` y el NIE por `[NIE ENMASCARADO]`,
+  etiquetas fijadas por el dictamen jurídico n.º 15, que sustituyen a la etiqueta
+  de datos personales previa. Pueden llevar espacios, puntos o
   guiones entre grupos de dígitos (un único tipo) y antes de la letra
   (`DNI 12.345.678-Z`); el NIF de empresa no se enmascara. Un número sin ese
   contexto no se enmascara como DNI. Nombres,

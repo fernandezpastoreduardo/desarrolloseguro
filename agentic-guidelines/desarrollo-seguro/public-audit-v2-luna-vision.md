@@ -305,20 +305,20 @@ Fuente: [`legal-dictamen-15-anexo-enmascarado-userinfo-dni.md`](legal-dictamen-1
 4. Las entradas ya cubiertas por 8.1 (correos, teléfonos, datos numéricos, excepciones) mantienen su salida exacta.
 5. Los metadatos registran `urlUserinfoRemovals`.
 
-**DNI y NIE (decidido por el desarrollador, modales 2026-12-23; cierra las cuestiones de formato abiertas en LV5d).** Se enmascaran en el módulo `public-audit-luna-evidence-masking-v1.ts`, versión `2.3.0`. Alcance: solo DNI (8 cifras + letra) y NIE (X, Y o Z + 7 cifras + letra). El NIF de empresa (p. ej. `A12345678`) queda **fuera de alcance**.
+**DNI y NIE (decidido por el desarrollador, modales 2026-12-23; cierra las cuestiones de formato abiertas en LV5d).** Se enmascaran en el módulo `public-audit-luna-evidence-masking-v1.ts`, versión `2.3.1`. Alcance: solo DNI (8 cifras + letra) y NIE (X, Y o Z + 7 cifras + letra). El NIF de empresa (p. ej. `A12345678`) queda **fuera de alcance**.
 
 Reglas:
 
 1. **Separadores (decisión 1).** Opcionales, solo entre grupos de dígitos y antes de la letra (espacio, punto o guion). Un único tipo de separador por identificador: `12.345.678-Z` se enmascara; `12 345.678-Z` no. Sin separadores (`12345678Z`) también. El prefijo del NIE no admite separador antes de sus cifras.
 2. **Contexto obligatorio (decisión 2).** El identificador debe ir precedido de una palabra de contexto con la misma ventana (24 caracteres) y frontera de palabra que el contexto telefónico: solo espacios, dos puntos o «al/a/es» entre ambos. Palabras: `DNI`, `NIF`, «documento nacional de identidad», `NIE`, «número de identidad de extranjero» y «documento». Criterio de aplicación: `DNI`, `NIF` y «documento nacional de identidad» se aplican al formato de 8 cifras; `NIE` y «número de identidad de extranjero» al formato X/Y/Z; «documento» a ambos (pendiente de confirmar, ver más abajo).
 3. **Letra de control.** No es condición de enmascarado. Con contexto se enmascara aunque la letra no coincida (anexo del abogado, §8: no excluyente). Sin contexto no se enmascara ninguna cifra, aunque la letra sea válida: la decisión 2 prevalece sobre la regla del anexo que enmascaraba también sin contexto. Por tanto el cálculo de la letra (módulo 23) no altera la salida.
-4. **Etiqueta (decisión 3).** `[DATO PERSONAL ENMASCARADO]` para DNI y NIE. No se usa `[IDENTIFICADOR ENMASCARADO]`. Las etiquetas `[DNI ENMASCARADO]` y `[NIE ENMASCARADO]` del anexo no se implementan (ver «Conflicto de etiquetas»).
+4. **Etiqueta.** `[DNI ENMASCARADO]` para el DNI y `[NIE ENMASCARADO]` para el NIE, tal como fija el anexo del abogado (dictamen #15, §8.a). No se usa `[IDENTIFICADOR ENMASCARADO]` ni `[DATO PERSONAL ENMASCARADO]` para estos datos (ver «Conflicto de etiquetas»).
 5. **Números técnicos.** `preserveTokens` se aplica como en los demás números: el valor declarado, tal como aparece, no se sustituye.
 6. **Contorno.** La cifra no puede ir pegada a letras, dígitos, `_`, `/`, `=`, `?`, `&`, `#`, `%`, `@`, `.`, `+` o `-` (mismas reglas que teléfonos).
-7. **Metadatos.** El recuento va en `maskedPersonalIdentifiers`. La transformación lo registra como categoría `dato_personal` con la etiqueta de datos personales, solo si hay al menos una omisión.
+7. **Metadatos.** El enmascarador cuenta por separado `maskedDnis` y `maskedNies`; `maskedPersonalIdentifiers` es su suma. La transformación registra cada tipo como categoría propia, `dni` (`[DNI ENMASCARADO]`) y `nie` (`[NIE ENMASCARADO]`), solo si hay al menos una omisión.
 8. Un número de 8 cifras o de NIE sin contexto se conserva, con cualquier letra de control; el criterio conservador del anexo se aplica a los identificadores ambiguos.
 
-**Conflicto de etiquetas (decidido por el desarrollador 2026-12-23; sustituye al anexo en este punto).** El anexo del abogado (dictamen #15, §8) fija `[DNI ENMASCARADO]` y `[NIE ENMASCARADO]`. La decisión 3 del desarrollador excluye `[IDENTIFICADOR ENMASCARADO]` y pide la etiqueta de datos personales ya existente; se aplica `[DATO PERSONAL ENMASCARADO]` a DNI y NIE. Pendiente de confirmar por el desarrollador y el abogado (norma 32: si el desarrollador no lo confirma, el criterio jurídico sobre etiquetas publicables prevalece).
+**Conflicto de etiquetas (decidido por el abogado, sustituye a la decisión previa).** La decisión previa del desarrollador (modales 2026-12-23) aplicaba `[DATO PERSONAL ENMASCARADO]` a DNI y NIE. El anexo del abogado (dictamen #15, §8.a) fija `[DNI ENMASCARADO]` para el DNI y `[NIE ENMASCARADO]` para el NIE; por la norma 32 del AGENTS.md prevalece el dictamen del abogado. Se aplica el dictamen: cada formato usa su etiqueta. La etiqueta `[DATO PERSONAL ENMASCARADO]` se mantiene solo para «Otro dato personal» (dictamen #14, §4.a).
 
 **Pendiente de confirmar (no se rellena por inferencia):**
 - Agrupación de dígitos: la regla admite separadores entre cualquier par de cifras, sin fijar tamaños de grupo.

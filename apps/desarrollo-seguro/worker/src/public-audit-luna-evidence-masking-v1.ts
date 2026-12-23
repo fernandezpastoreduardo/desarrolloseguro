@@ -35,26 +35,29 @@
  * Limitación conocida: un número de 9 cifras que empiece por 6-9 y aparezca suelto en texto libre se trata como dato
  * numérico ambiguo; si la evidencia depende de ese número, debe revisarse antes de usarla como fundamento.
  *
- * DNI y NIE (LV5d, `public-audit-v2-luna-vision.md`, sección 8.3; decidido por el desarrollador 2026-12-23):
- * - `[DATO PERSONAL ENMASCARADO]`: DNI (8 cifras + letra) y NIE (X, Y o Z + 7 cifras + letra) solo con contexto
- *   inequívoco justo antes (`DNI`, `NIF`, `NIE`, «documento nacional de identidad», «número de identidad de extranjero»,
- *   «documento»). La letra de control no es condición. Los separadores entre grupos de dígitos son de un único tipo; el
- *   separador antes de la letra puede ser cualquiera de los tres. El NIF de empresa queda fuera de alcance.
+ * DNI y NIE (LV5d, `public-audit-v2-luna-vision.md`, sección 8.3; etiquetas decididas por el abogado, dictamen n.º 15
+ * §8.a, que sustituye a la decisión previa del desarrollador de 2026-12-23):
+ * - `[DNI ENMASCARADO]`: DNI (8 cifras + letra) y `[NIE ENMASCARADO]`: NIE (X, Y o Z + 7 cifras + letra), solo con
+ *   contexto inequívoco justo antes (`DNI`, `NIF`, `NIE`, «documento nacional de identidad», «número de identidad de
+ *   extranjero», «documento»). La letra de control no es condición. Los separadores entre grupos de dígitos son de un
+ *   único tipo; el separador antes de la letra puede ser cualquiera de los tres. El NIF de empresa queda fuera de alcance.
  */
 
 import {
+  PUBLIC_AUDIT_LUNA_DNI_PLACEHOLDER_V1,
   PUBLIC_AUDIT_LUNA_EMAIL_PLACEHOLDER_V1,
+  PUBLIC_AUDIT_LUNA_NIE_PLACEHOLDER_V1,
   PUBLIC_AUDIT_LUNA_NUMERIC_DATA_PLACEHOLDER_V1,
-  PUBLIC_AUDIT_LUNA_PERSONAL_DATA_PLACEHOLDER_V1,
   PUBLIC_AUDIT_LUNA_PHONE_PLACEHOLDER_V1,
 } from "./public-audit-luna-evidence-labels-v1.js";
 import { removePublicAuditLunaUrlUserinfoV1 } from "./public-audit-luna-evidence-userinfo-v1.js";
 
 /**
+ * Versión 2.3.1: DNI y NIE con etiquetas propias `[DNI ENMASCARADO]` y `[NIE ENMASCARADO]` (dictamen n.º 15 §8.a).
  * Versión 2.3.0: DNI y NIE con contexto (LV5d). Versión 2.2.0: userinfo de URL eliminado antes del enmascarado de
  * correos (LV5d). Versión 2.1.0: etiquetas entre corchetes (dictamen #14 §4.a) y contexto telefónico en inglés (LV5c).
  */
-export const PUBLIC_AUDIT_LUNA_MASKER_VERSION_V1 = "2.3.0";
+export const PUBLIC_AUDIT_LUNA_MASKER_VERSION_V1 = "2.3.1";
 
 export type PublicAuditLunaMaskedTextV1 = {
   text: string;
@@ -63,8 +66,12 @@ export type PublicAuditLunaMaskedTextV1 = {
   maskedEmails: number;
   maskedPhones: number;
   maskedNumericData: number;
-  /** DNI y NIE enmascarados con contexto (LV5d). */
+  /** DNI y NIE enmascarados con contexto (LV5d): suma de `maskedDnis` y `maskedNies`. */
   maskedPersonalIdentifiers: number;
+  /** DNI enmascarados con contexto, etiqueta `[DNI ENMASCARADO]`. */
+  maskedDnis: number;
+  /** NIE enmascarados con contexto, etiqueta `[NIE ENMASCARADO]`. */
+  maskedNies: number;
 };
 
 export type PublicAuditLunaMaskingOptionsV1 = {
@@ -155,7 +162,8 @@ export function maskPublicAuditLunaPersonalDataV1(
   let maskedEmails = 0;
   let maskedPhones = 0;
   let maskedNumericData = 0;
-  let maskedPersonalIdentifiers = 0;
+  let maskedDnis = 0;
+  let maskedNies = 0;
 
   const userinfo = removePublicAuditLunaUrlUserinfoV1(text);
   const withoutEmails = userinfo.text.replace(EMAIL_PATTERN, () => {
@@ -168,8 +176,12 @@ export function maskPublicAuditLunaPersonalDataV1(
       if (preserved.has(match) || !isContextualPersonalIdentifier(match, offset, whole)) {
         return match;
       }
-      maskedPersonalIdentifiers += 1;
-      return PUBLIC_AUDIT_LUNA_PERSONAL_DATA_PLACEHOLDER_V1;
+      if (/^[XYZ]/i.test(match)) {
+        maskedNies += 1;
+        return PUBLIC_AUDIT_LUNA_NIE_PLACEHOLDER_V1;
+      }
+      maskedDnis += 1;
+      return PUBLIC_AUDIT_LUNA_DNI_PLACEHOLDER_V1;
     },
   );
   const withoutInternational = withoutIdentifiers.replace(INTERNATIONAL_PHONE_PATTERN, (match: string) => {
@@ -204,7 +216,9 @@ export function maskPublicAuditLunaPersonalDataV1(
     maskedEmails,
     maskedPhones,
     maskedNumericData,
-    maskedPersonalIdentifiers,
+    maskedPersonalIdentifiers: maskedDnis + maskedNies,
+    maskedDnis,
+    maskedNies,
   };
 }
 

@@ -9,6 +9,8 @@ import {
 const EMAIL = "[CORREO ENMASCARADO]";
 const PHONE = "[TELÉFONO ENMASCARADO]";
 const NUMERIC = "[DATO NUMÉRICO ENMASCARADO]";
+const DNI = "[DNI ENMASCARADO]";
+const NIE = "[NIE ENMASCARADO]";
 
 function maskedText(text: string, options?: PublicAuditLunaMaskingOptionsV1): string {
   return maskPublicAuditLunaPersonalDataV1(text, options).text;
@@ -20,8 +22,8 @@ function counts(text: string): { maskedEmails: number; maskedPhones: number; mas
 }
 
 describe("versión del enmascarador", () => {
-  it("expone la versión 2.3.0 (DNI y NIE, LV5d)", () => {
-    expect(PUBLIC_AUDIT_LUNA_MASKER_VERSION_V1).toBe("2.3.0");
+  it("expone la versión 2.3.1 (etiquetas DNI y NIE, LV5d)", () => {
+    expect(PUBLIC_AUDIT_LUNA_MASKER_VERSION_V1).toBe("2.3.1");
   });
 });
 
@@ -47,6 +49,8 @@ describe("enmascarado de correos", () => {
       maskedPhones: 0,
       maskedNumericData: 0,
       maskedPersonalIdentifiers: 0,
+      maskedDnis: 0,
+      maskedNies: 0,
     });
   });
 
@@ -66,6 +70,8 @@ describe("enmascarado de correos", () => {
       maskedPhones: 0,
       maskedNumericData: 0,
       maskedPersonalIdentifiers: 0,
+      maskedDnis: 0,
+      maskedNies: 0,
     });
   });
 });
@@ -146,6 +152,8 @@ describe("números de nueve cifras sin contexto (etiqueta [DATO NUMÉRICO ENMASC
       maskedPhones: 0,
       maskedNumericData: 0,
       maskedPersonalIdentifiers: 0,
+      maskedDnis: 0,
+      maskedNies: 0,
     });
   });
 
@@ -203,6 +211,8 @@ describe("teléfonos internacionales (etiqueta [TELÉFONO ENMASCARADO])", () => 
       maskedPhones: 1,
       maskedNumericData: 0,
       maskedPersonalIdentifiers: 0,
+      maskedDnis: 0,
+      maskedNies: 0,
     });
   });
 
@@ -242,6 +252,8 @@ describe("sin falsos positivos en URLs, identificadores y cifras", () => {
       maskedPhones: 0,
       maskedNumericData: 0,
       maskedPersonalIdentifiers: 0,
+      maskedDnis: 0,
+      maskedNies: 0,
     });
   });
 
@@ -259,6 +271,8 @@ describe("sin falsos positivos en URLs, identificadores y cifras", () => {
       maskedPhones: 0,
       maskedNumericData: 0,
       maskedPersonalIdentifiers: 0,
+      maskedDnis: 0,
+      maskedNies: 0,
     });
   });
 });
@@ -275,6 +289,8 @@ describe("resultado combinado", () => {
       maskedPhones: 1,
       maskedNumericData: 1,
       maskedPersonalIdentifiers: 0,
+      maskedDnis: 0,
+      maskedNies: 0,
     });
   });
 
@@ -338,6 +354,8 @@ describe("números técnicos declarados como necesarios (LV5c, opción preserveT
       maskedPhones: 0,
       maskedNumericData: 0,
       maskedPersonalIdentifiers: 0,
+      maskedDnis: 0,
+      maskedNies: 0,
     });
   });
 
@@ -365,24 +383,23 @@ describe("números técnicos declarados como necesarios (LV5c, opción preserveT
   });
 });
 
-describe("DNI y NIE (LV5d, decidido por el desarrollador 2026-12-23)", () => {
-  const PERSONAL = "[DATO PERSONAL ENMASCARADO]";
+describe("DNI y NIE (LV5d; decidido por el abogado, dictamen n.º 15 §8.a, sustituye a la decisión previa del desarrollador 2026-12-23)", () => {
 
   it.each([
-    ["DNI con contexto DNI", "DNI 12345678Z", `DNI ${PERSONAL}`],
-    ["DNI con dos puntos", "DNI: 12345678Z", `DNI: ${PERSONAL}`],
-    ["DNI con separadores de punto y guion", "DNI: 12.345.678-Z", `DNI: ${PERSONAL}`],
-    ["DNI con separadores de espacio", "DNI 12 345 678 Z", `DNI ${PERSONAL}`],
-    ["DNI con guion antes de la letra", "DNI 12345678-Z", `DNI ${PERSONAL}`],
-    ["NIF de persona física con ocho cifras", "NIF 12345678Z", `NIF ${PERSONAL}`],
-    ["documento nacional de identidad", "documento nacional de identidad 12345678Z", `documento nacional de identidad ${PERSONAL}`],
-    ["NIE con prefijo X", "NIE X1234567L", `NIE ${PERSONAL}`],
-    ["NIE con guion antes de la letra", "NIE X1234567-L", `NIE ${PERSONAL}`],
-    ["número de identidad de extranjero", "número de identidad de extranjero Z1234567R", `número de identidad de extranjero ${PERSONAL}`],
-    ["documento con DNI", "documento 12345678Z", `documento ${PERSONAL}`],
-    ["documento con NIE", "documento Y1234567Z", `documento ${PERSONAL}`],
-    ["contexto enlazado por «es»", "DNI es 12345678Z", `DNI es ${PERSONAL}`],
-    ["letra de control incorrecta con contexto", "DNI 12345678A", `DNI ${PERSONAL}`],
+    ["DNI con contexto DNI", "DNI 12345678Z", `DNI ${DNI}`],
+    ["DNI con dos puntos", "DNI: 12345678Z", `DNI: ${DNI}`],
+    ["DNI con separadores de punto y guion", "DNI: 12.345.678-Z", `DNI: ${DNI}`],
+    ["DNI con separadores de espacio", "DNI 12 345 678 Z", `DNI ${DNI}`],
+    ["DNI con guion antes de la letra", "DNI 12345678-Z", `DNI ${DNI}`],
+    ["NIF de persona física con ocho cifras", "NIF 12345678Z", `NIF ${DNI}`],
+    ["documento nacional de identidad", "documento nacional de identidad 12345678Z", `documento nacional de identidad ${DNI}`],
+    ["NIE con prefijo X", "NIE X1234567L", `NIE ${NIE}`],
+    ["NIE con guion antes de la letra", "NIE X1234567-L", `NIE ${NIE}`],
+    ["número de identidad de extranjero", "número de identidad de extranjero Z1234567R", `número de identidad de extranjero ${NIE}`],
+    ["documento con DNI", "documento 12345678Z", `documento ${DNI}`],
+    ["documento con NIE", "documento Y1234567Z", `documento ${NIE}`],
+    ["contexto enlazado por «es»", "DNI es 12345678Z", `DNI es ${DNI}`],
+    ["letra de control incorrecta con contexto", "DNI 12345678A", `DNI ${DNI}`],
   ])("enmascara %s", (_label, input, expected) => {
     expect(maskedText(input)).toBe(expected);
   });
@@ -418,16 +435,20 @@ describe("DNI y NIE (LV5d, decidido por el desarrollador 2026-12-23)", () => {
       maskedPhones: 0,
       maskedNumericData: 0,
       maskedPersonalIdentifiers: 0,
+      maskedDnis: 0,
+      maskedNies: 0,
     });
   });
 
   it("cuenta cada DNI o NIE y los separa de los teléfonos y datos numéricos", () => {
     expect(maskPublicAuditLunaPersonalDataV1("DNI 12345678Z, NIE X1234567L, tel. 612345678 y 987654321")).toEqual({
-      text: `DNI ${PERSONAL}, NIE ${PERSONAL}, tel. ${PHONE} y ${NUMERIC}`,
+      text: `DNI ${DNI}, NIE ${NIE}, tel. ${PHONE} y ${NUMERIC}`,
       urlUserinfoRemovals: 0,
       maskedEmails: 0,
       maskedPhones: 1,
       maskedNumericData: 1,
+      maskedDnis: 1,
+      maskedNies: 1,
       maskedPersonalIdentifiers: 2,
     });
   });
@@ -437,7 +458,7 @@ describe("DNI y NIE (LV5d, decidido por el desarrollador 2026-12-23)", () => {
   });
 
   it("no conserva un identificador distinto aunque tenga los mismos dígitos", () => {
-    expect(maskedText("DNI 12.345.678-Z", { preserveTokens: ["12345678Z"] })).toBe(`DNI ${PERSONAL}`);
+    expect(maskedText("DNI 12.345.678-Z", { preserveTokens: ["12345678Z"] })).toBe(`DNI ${DNI}`);
   });
 
   it("no enmascara un DNI dentro de una URL", () => {
