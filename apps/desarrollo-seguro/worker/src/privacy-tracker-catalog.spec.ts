@@ -29,7 +29,7 @@ describe("curated tracker data v1", () => {
   it("has official https sources, the review date and normalized hostnames", () => {
     for (const entry of PRIVACY_TRACKER_CURATED_V1) {
       expect(entry.sourceUrl.startsWith("https://")).toBe(true);
-      expect(["2026-12-16", "2026-12-21", "2026-12-22"]).toContain(entry.sourceVerifiedAt);
+      expect(["2026-12-16", "2026-12-21", "2026-12-22", "2026-12-23"]).toContain(entry.sourceVerifiedAt);
       // Una entrada solo de primera parte (sin host de proveedor) debe declarar al menos un nombre de primera parte.
       expect(entry.hostnames.length > 0 || entry.firstPartyNames.length > 0, entry.providerId).toBe(true);
       for (const hostname of entry.hostnames) {

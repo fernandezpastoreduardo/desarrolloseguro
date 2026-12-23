@@ -23,7 +23,8 @@ export type PreChoiceCookieObservation = {
 /** Coincidencia de una cookie con un proveedor curado del catálogo de rastreadores. */
 export type CatalogCookieMatch = {
   readonly providerId: string;
-  readonly category: PrivacyTrackerCategory;
+  /** Sin `technical`: una cookie técnica exenta no se cruza con la política (dictamen 20). */
+  readonly category: Exclude<PrivacyTrackerCategory, "technical">;
   readonly basis: PrivacyTrackerCookieBasis;
 };
 

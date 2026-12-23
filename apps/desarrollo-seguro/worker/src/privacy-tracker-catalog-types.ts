@@ -7,7 +7,17 @@
  * - Solo los proveedores curados tienen categoría y nombre; la semilla devuelve `unclassified_tracker`.
  */
 
-export type PrivacyTrackerCategory = "analytics" | "advertising" | "heatmap" | "social";
+/**
+ * `technical`: tecnología técnica de gestión del consentimiento (dictamen 20). No cuenta como no exenta ni como
+ * rastreador; solo se reconoce con la señal de página que exige su entrada curada.
+ */
+export type PrivacyTrackerCategory = "analytics" | "advertising" | "heatmap" | "social" | "technical";
+
+/** Señales observadas en la carga que una entrada curada puede exigir para reconocer sus cookies. */
+export type PrivacyPageSignal = "didomi_script";
+
+/** Contexto de página por carga. Sin señales, las entradas que exigen una señal no reconocen nada. */
+export type PrivacyTrackerPageContext = { readonly signals: readonly PrivacyPageSignal[] };
 
 export type PrivacyTrackerClassificationCategory = PrivacyTrackerCategory | "unclassified_tracker";
 
@@ -33,6 +43,11 @@ export interface PrivacyTrackerCuratedEntry {
    */
   readonly pendingVerificationCookieNames?: readonly string[];
   /**
+   * Si existe, las cookies de esta entrada solo se reconocen cuando la carga contiene esta señal de página
+   * (p. ej. `didomi_script`). Sin la señal la entrada se ignora y la cookie queda desconocida.
+   */
+  readonly requiresPageSignal?: PrivacyPageSignal;
+  /**
    * Proveedor tal como lo nombra la fuente de referencia. Solo sirve para la atribución publicable
    * (`privacy-tracker-attribution.ts`); no es una comprobación de que el proveedor interviniera en la sesión.
    */
@@ -44,7 +59,7 @@ export interface PrivacyTrackerCuratedEntry {
   /** Documentación oficial del proveedor verificada accesible. */
   readonly sourceUrl: string;
   /** Fecha de la última comprobación de `sourceUrl` y de los nombres/hosts declarados. */
-  readonly sourceVerifiedAt: "2026-12-16" | "2026-12-21" | "2026-12-22";
+  readonly sourceVerifiedAt: "2026-12-16" | "2026-12-21" | "2026-12-22" | "2026-12-23";
 }
 
 export type PrivacyTrackerHostClassification =

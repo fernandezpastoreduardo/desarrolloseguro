@@ -10,6 +10,7 @@ import type {
   PrivacyTrackerCookieClassification,
   PrivacyTrackerCuratedEntry,
   PrivacyTrackerHostClassification,
+  PrivacyTrackerPageContext,
 } from "./privacy-tracker-catalog-types.js";
 
 export type {
@@ -18,6 +19,8 @@ export type {
   PrivacyTrackerCookieClassification,
   PrivacyTrackerCuratedEntry,
   PrivacyTrackerHostClassification,
+  PrivacyTrackerPageContext,
+  PrivacyPageSignal,
 } from "./privacy-tracker-catalog-types.js";
 export { PRIVACY_TRACKER_CURATED_V1 } from "./privacy-tracker-curated-v1.js";
 
@@ -32,8 +35,14 @@ export interface PrivacyTrackerCatalog {
    * - su dominio pertenece a los hostnames del proveedor, o
    * - el nombre es de primera parte, el dominio de la cookie es el del sitio (o un ancestro con 2+ etiquetas)
    *   y se indica `siteHostname`.
+   * Una entrada con `requiresPageSignal` solo se evalúa si `pageContext` contiene esa señal.
    */
-  classifyTrackerCookie(cookieName: unknown, cookieDomain: unknown, siteHostname?: unknown): PrivacyTrackerCookieClassification;
+  classifyTrackerCookie(
+    cookieName: unknown,
+    cookieDomain: unknown,
+    siteHostname?: unknown,
+    pageContext?: PrivacyTrackerPageContext,
+  ): PrivacyTrackerCookieClassification;
 }
 
 const NOT_RECOGNIZED_HOST: PrivacyTrackerHostClassification = Object.freeze({
@@ -121,7 +130,12 @@ export function createPrivacyTrackerCatalog(
       return NOT_RECOGNIZED_HOST;
     },
 
-    classifyTrackerCookie(cookieName: unknown, cookieDomain: unknown, siteHostname?: unknown): PrivacyTrackerCookieClassification {
+    classifyTrackerCookie(
+      cookieName: unknown,
+      cookieDomain: unknown,
+      siteHostname?: unknown,
+      pageContext?: PrivacyTrackerPageContext,
+    ): PrivacyTrackerCookieClassification {
       if (typeof cookieName !== "string" || cookieName.length === 0) return NOT_RECOGNIZED_COOKIE;
       const domain = normalizeCookieDomain(cookieDomain);
       if (domain === null) return NOT_RECOGNIZED_COOKIE;
@@ -129,6 +143,7 @@ export function createPrivacyTrackerCatalog(
 
       for (const entry of curated) {
         if (!cookieNameMatchesAny(cookieName, entry.cookieNames)) continue;
+        if (entry.requiresPageSignal !== undefined && !pageContext?.signals.includes(entry.requiresPageSignal)) continue;
 
         const belongsToProvider = entry.hostnames.some((hostname) => {
           const normalized = normalizeTrackerHostname(hostname);
@@ -160,7 +175,8 @@ export const classifyTrackerCookie = (
   cookieName: unknown,
   cookieDomain: unknown,
   siteHostname?: unknown,
-): PrivacyTrackerCookieClassification => DEFAULT_CATALOG.classifyTrackerCookie(cookieName, cookieDomain, siteHostname);
+  pageContext?: PrivacyTrackerPageContext,
+): PrivacyTrackerCookieClassification => DEFAULT_CATALOG.classifyTrackerCookie(cookieName, cookieDomain, siteHostname, pageContext);
 
 /**
  * Reconocedor integrado (catálogo por defecto). Solo lo usan los llamadores que no reciben un catálogo inyectado

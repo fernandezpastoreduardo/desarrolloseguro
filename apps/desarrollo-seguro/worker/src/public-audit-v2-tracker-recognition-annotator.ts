@@ -175,7 +175,8 @@ function cookieRecognition(
   catalog: PublicAuditTrackerCatalogV2,
 ): PublicAuditBrowserRecognitionV2 | null {
   const classification = catalog.classifier.classifyTrackerCookie(cookie.name, cookie.domain, siteHostname);
-  if (!classification.recognized) return null;
+  // Las técnicas exentas (dictamen 20) no se publican como rastreador; sin contexto de página no se producen.
+  if (!classification.recognized || classification.category === "technical") return null;
   return {
     catalogVersion: catalog.catalogVersion,
     origin: "curated",
@@ -207,6 +208,8 @@ export function hostRecognition(hostname: string, catalog: PublicAuditTrackerCat
   if (classification.origin === "seed") {
     return { catalogVersion: catalog.catalogVersion, origin: "seed", providerId: null, category: "unclassified_tracker" };
   }
+  // Un host curado nunca es técnica exenta (dictamen 20): esas entradas no declaran hosts.
+  if (classification.category === "technical") return null;
   return {
     catalogVersion: catalog.catalogVersion,
     origin: "curated",

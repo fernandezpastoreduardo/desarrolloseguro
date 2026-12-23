@@ -44,7 +44,7 @@ La etapa de consentimiento sale como **no aplica** solo si se cumplen **todas** 
 - **D2. Dos cargas independientes y concordantes (E5).** Se realizan dos cargas independientes. Ambas cumplen D1 a D11 y producen el mismo resultado en D5 y D10. Si una carga tiene cookies no exentas y la otra no, no hay concordancia: la etapa queda incompleta.
 - **D3. Carga completa.** Cada carga llega al evento `load` y observa la ventana de 5 segundos (E2). No hay truncado en ninguna de sus capturas: ni `tree`, ni `dom`, ni `budget`, ni `time` (límites de T2a). No hay `observation_read_failed` ni errores de carga que invaliden la observación.
 - **D4. Lectura completa de almacenamiento antes de elegir.** La lectura de cookies y claves de almacenamiento se hace en la fase `before_consent`, checkpoint `initial`, y es **completa**. Requisito explícito: la lectura debe llevar una marca de completitud. Una lista vacía no basta, porque las listas vacías significan «no observado» (sección 3.1 de la spec de ausencia de aviso). Si el modelo actual no tiene esa marca, su incorporación es trabajo de NA1 y NA2.
-- **D5. Ninguna cookie ni clave no exenta reconocida por el catálogo.** En la lectura de D4 no hay ninguna cookie ni clave de almacenamiento que el clasificador T3 reconozca en una de estas categorías: **seguimiento, analítica, publicidad, mapa de calor o redes sociales**. Esta lista es la misma que la de E4 de la spec de ausencia de aviso, que se unifica con ella en esta decisión (ver NA8). El catálogo prevalece: una cookie que el catálogo reconoce como técnica o funcional no cuenta, aunque la política la declare de seguimiento. Las exclusiones de la regla A (`google-tag-manager`, `matomo-cloud` y los nombres de finalidad no determinada de Hotjar) se aplican igual.
+- **D5. Ninguna cookie ni clave no exenta reconocida por el catálogo.** En la lectura de D4 no hay ninguna cookie ni clave de almacenamiento que el clasificador T3 reconozca en una de estas categorías: **seguimiento, analítica, publicidad, mapa de calor o redes sociales**. Esta lista es la misma que la de E4 de la spec de ausencia de aviso, que se unifica con ella en esta decisión (ver NA8). El catálogo prevalece: una cookie que el catálogo reconoce como técnica o funcional no cuenta, aunque la política la declare de seguimiento. Excepción decidida por el abogado (dictamen 20, decidido por el abogado, sustituye a la decisión previa; ver sección 20): `didomi_token` no es clave desconocida cuando la carga contiene la señal Didomi. Las exclusiones de la regla A (`google-tag-manager`, `matomo-cloud` y los nombres de finalidad no determinada de Hotjar) se aplican igual.
 - **D6. Aviso indistinto.** La presencia o ausencia de un aviso informativo no altera el «no aplica». Lo que lo altera es la presencia de controles de consentimiento (D8).
 - **D7. Ubicación declarada.** El informe declara la ubicación de observación: salida desde UE (E6). El «no aplica» vale para esa ubicación.
 - **D8. Sin controles de consentimiento localizados.** En ambas cargas, el localizador no encuentra ningún control de consentimiento: ni de aceptar, ni de rechazar, ni de configurar. Si encuentra alguno, la etapa se evalúa con el flujo normal, con independencia de que el aviso sea de un CMP reconocido o no (decisiones P3 y P4). Ver pendiente U4 sobre los controles que solo cierran el aviso.
@@ -557,3 +557,33 @@ Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-di
 1. Ningún texto de la etapa se genera dinámicamente: todos son literales versionados del dictamen n.º 16.
 2. Un motivo `indeterminate` nunca genera por sí solo un hallazgo jurídico acreditado.
 3. Las comprobaciones no aplicables o no concluyentes no reciben puntuación favorable automática.
+
+## 20. Dictamen #20 — didomi_token como técnica exenta (decidido por el abogado, sustituye a la decisión previa)
+
+**Fuentes.** Leída directamente: Didomi, «How to check the web implementation of a consent notice?», <https://support.didomi.io/how-to-check-the-implementation>, copyright 2026, sin fecha de última actualización visible. Citas literales verificadas el 2026-12-23:
+- «You should find a Didomi cookie that appears before the user makes a choice whatever it is on the banner: `didomi_token`.»
+- «The `didomi_token` cookie is exempt from consent because it is used to collect consent.»
+
+**No leída.** `developers.didomi.io` (cookies del SDK) no pudo leerse desde la herramienta de verificación; no se cita literalmente. Su contenido solo consta como resumen de búsqueda, no como cita.
+
+**Clasificación del catálogo** (entrada `didomi` en `privacy-tracker-curated-v1.ts`):
+- Proveedor Didomi; categoría `technical` (técnica exenta, no cuenta como rastreador); subcategoría «Gestión del consentimiento».
+- Finalidad ordinaria: gestión y almacenamiento de preferencias de consentimiento.
+- Tratamiento: exenta en su uso estrictamente necesario. Penalización por instalación en primera carga: ninguna.
+- Cookie reconocida: `didomi_token`, solo de primera parte (dominio del sitio o ancestro, como el resto de reglas de primera parte). `didomi_dcs` y `euconsent-v2` no se reconocen: no constan como exentas en la fuente leída.
+
+**Condición de reconocimiento (no lista blanca por nombre).** La entrada exige la señal `didomi_script`: una petición de tipo `script`, completada en la carga, a un host `*.didomi.io`. Sin esa señal, `didomi_token` queda desconocida y la etapa sigue el caso I (sin «no aplica»). Con la señal, la cookie no cuenta como desconocida ni como no exenta.
+
+**Límite documentado.** Si el SDK de Didomi se sirve desde un host fuera de `didomi.io`, la señal no se detecta y la cookie no se excluye. Es un criterio conservador: no se excluye por no poder confirmar el uso de Didomi.
+
+**Alcance.** La señal se calcula por carga, solo para la etapa de consentimiento. Las demás lecturas (lectura de avisos, cruce con la política, anotación de rastreadores) no reciben contexto de página y mantienen el comportamiento anterior. Una cookie técnica nunca se publica ni se cruza como rastreador.
+
+**Criterios de aceptación.**
+1. Con señal Didomi, `didomi_token` de primera parte no aparece en las claves desconocidas (D10) ni en el recuento de no exentas (D5).
+2. Sin señal Didomi, `didomi_token` sigue como clave desconocida con su declaración (comportamiento anterior).
+3. Un script de Didomi bloqueado, de otro tipo o de un host que no es `*.didomi.io` no activa la señal.
+4. Una cookie `didomi_token` de un dominio ajeno al sitio no se reconoce aunque haya señal.
+5. Otras cookies no cambian de clasificación con la señal presente.
+6. Recorrido completo: con señal en ambas cargas y sin controles ni cookies no exentas, la etapa da «no aplica» (`no_unexempt_cookies_two_loads`); sin señal, da `indeterminate` (`unrecognized_undeclared`).
+
+**Pruebas:** `privacy-tracker-page-context.spec.ts`, `public-audit-v2-didomi-technical.spec.ts` y las pruebas del catálogo y de lectura de claves.

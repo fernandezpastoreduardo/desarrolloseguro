@@ -81,3 +81,12 @@ Decisiones del abogado, sustituyen a las anteriores. Dictamen completo: [`agenti
 ## Dictamen #15: estado de `ttp`
 
 El dictamen n.º 15 (2026-12-22) confirma que `ttp` queda inerte hasta que se verifique documentalmente, de forma independiente, que TikTok la identifica como cookie. `_ttp` no cambia. Dictamen completo: [`legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md`](../agentic-guidelines/desarrollo-seguro/legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md), apartado A.1.
+
+## Técnica exenta: `didomi_token`
+
+La cookie `didomi_token` del gestor de consentimiento Didomi se reconoce como tecnología técnica de gestión del consentimiento asociada a Didomi, según la documentación oficial del proveedor. Su finalidad ordinaria documentada es gestionar y conservar información relacionada con las preferencias de consentimiento.
+
+- Solo se reconoce si la carga contiene una petición de script completada a un host `*.didomi.io`. Sin esa señal, la cookie se trata como desconocida.
+- No cuenta como cookie no exenta ni impide «no aplica» en la etapa de consentimiento.
+- Límite: si Didomi sirve su SDK desde otro host, la señal no se detecta y la cookie no se excluye.
+- Fuente: la guía oficial de Didomi «How to check the web implementation of a consent notice?» (<https://support.didomi.io/how-to-check-the-implementation>), consultada el 2026-12-23.

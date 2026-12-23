@@ -33,9 +33,11 @@ export function crossCheckCookiePolicy(
   const declarationsByName = indexDeclarationsByName(input.policy);
   const cookies = input.observedCookies.map((observation) => {
     const classification = recognizer.classifyTrackerCookie(observation.name, observation.domain, input.siteHostname);
-    const match: CatalogCookieMatch | null = classification.recognized
-      ? { providerId: classification.providerId, category: classification.category, basis: classification.basis }
-      : null;
+    // Una cookie técnica exenta (p. ej. didomi_token) no es un rastreador: no se cruza con la política (dictamen 20).
+    const match: CatalogCookieMatch | null =
+      classification.recognized && classification.category !== "technical"
+        ? { providerId: classification.providerId, category: classification.category, basis: classification.basis }
+        : null;
     const declaredCategories =
       declarationsByName === null ? null : (declarationsByName.get(observation.name) ?? []);
     return crossCheckCookie(observation.name, match, declaredCategories);

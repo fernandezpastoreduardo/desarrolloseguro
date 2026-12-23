@@ -363,4 +363,23 @@ export const PRIVACY_TRACKER_CURATED_V1: readonly PrivacyTrackerCuratedEntry[] =
     referencePurpose: null,
     referenceDuration: null,
   },
+  {
+    // Ampliación técnica (2026-12-23, dictamen 20, sección 2). Cookie `didomi_token`: la fuente oficial de Didomi la
+    // describe como cookie que aparece antes de elegir y exenta por usarse para recoger el consentimiento. Solo se
+    // reconoce con la señal `didomi_script` (petición de script a *.didomi.io completada en la carga). No se
+    // reconocen `didomi_dcs` ni `euconsent-v2`, que no constan como exentas en la fuente leída.
+    // Fuente leída: support.didomi.io (citas literales en la spec). developers.didomi.io no se pudo leer.
+    providerId: "didomi",
+    provider: "Didomi",
+    referenceProvider: "Didomi",
+    category: "technical",
+    hostnames: [],
+    cookieNames: ["didomi_token"],
+    firstPartyNames: ["didomi_token"],
+    requiresPageSignal: "didomi_script",
+    sourceUrl: "https://support.didomi.io/how-to-check-the-implementation",
+    sourceVerifiedAt: "2026-12-23",
+    referencePurpose: null,
+    referenceDuration: null,
+  },
 ];

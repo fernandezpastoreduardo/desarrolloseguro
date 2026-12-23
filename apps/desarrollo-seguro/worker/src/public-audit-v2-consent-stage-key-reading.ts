@@ -16,6 +16,8 @@ import type {
 import type { UnrecognizedKeyDeclaration } from "./public-audit-v2-consent-stage-types.js";
 import type { NonExemptCookieCount } from "./public-audit-non-exempt-cookies-classifier.js";
 import { countNonExemptInstallations } from "./public-audit-v2-notice-two-loads-load-reading.js";
+import { bindPageContext } from "./privacy-tracker-page-context.js";
+import { detectPageContext } from "./privacy-page-signal-detector.js";
 
 export type ConsentStageKeyReading = {
   readonly nonExempt: NonExemptCookieCount;
@@ -29,11 +31,13 @@ export function readConsentStageKeys(
   recognizer: TrackerCookieRecognizer,
 ): ConsentStageKeyReading {
   const site = browser.requestedHostname;
+  // Señales de la propia carga (p. ej. SDK de Didomi): solo habilitan las entradas curadas que las exigen.
+  const bound = bindPageContext(recognizer, detectPageContext(browser.thirdPartyRequests));
   const unrecognizedKeys = allKeyRefs(browser)
-    .filter((key) => !recognizer.classifyTrackerCookie(key.name, key.domain, site).recognized)
+    .filter((key) => !bound.classifyTrackerCookie(key.name, key.domain, site).recognized)
     .map((key) => Object.freeze({ declaration: declarationOf(key, cookiePolicy) }));
   return Object.freeze({
-    nonExempt: countNonExemptInstallations(browser, recognizer),
+    nonExempt: countNonExemptInstallations(browser, bound),
     unrecognizedKeys: Object.freeze(unrecognizedKeys),
   });
 }
