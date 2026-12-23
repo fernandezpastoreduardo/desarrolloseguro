@@ -98,6 +98,7 @@ type PublicAuditReportPublisherPortV2 = {
     leaseToken: string,
     aggregate: { run: unknown; captureFacts: unknown; report: unknown },
     requestedUrl404Context: PublicAuditRequestedUrl404AdmissionContextV1,
+    evidenceRefs: readonly string[],
   ): Promise<string>;
 };
 
@@ -397,6 +398,8 @@ async function publishResult(
       claim.leaseToken,
       { run: result.run, captureFacts: result.captureFacts, report: result.report },
       result.requestedUrl404Context,
+      // Las evidencias publicadas se asocian cuando la escritura de evidencias exista (LV7). Hasta entonces, lista vacía.
+      [],
     );
     if (reportId !== result.reportId) diagnose(dependencies, claim.jobId, { stage: "publish", code: "public_publish_failed" });
   } catch {

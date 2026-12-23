@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { assertPublicAuditV2StartupAllowed, createPublicAuditV2QueueConsumer } from "./public-audit-v2-queue-consumer.js";
 
-const pool = { query: vi.fn() };
+const pool = { query: vi.fn(), connect: vi.fn() };
 
 describe("createPublicAuditV2QueueConsumer", () => {
   it("is absent when the flag is off, even with a processor", () => {

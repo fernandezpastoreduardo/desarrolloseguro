@@ -47,7 +47,7 @@ describe("public audit worker loop V2", () => {
     expect(ports.publish).toHaveBeenCalledOnce();
     expect(ports.publish).toHaveBeenCalledWith(claim.jobId, claim.leaseToken,
       { run: aggregate.run, captureFacts: aggregate.captureFacts, report: aggregate.report },
-      aggregate.requestedUrl404Context);
+      aggregate.requestedUrl404Context, []);
     expect(ports.fail).not.toHaveBeenCalled();
     expect(calls).toEqual(["publish"]);
   });
@@ -91,7 +91,7 @@ describe("public audit worker loop V2", () => {
     });
     expect(ports.publish).toHaveBeenCalledWith(claim.jobId, claim.leaseToken,
       { run: aggregate.run, captureFacts: aggregate.captureFacts, report: aggregate.report },
-      aggregate.requestedUrl404Context);
+      aggregate.requestedUrl404Context, []);
     expect(JSON.stringify(ports.publish.mock.calls)).not.toContain("navigation_timeout");
     expect(ports.fail).not.toHaveBeenCalled();
   });

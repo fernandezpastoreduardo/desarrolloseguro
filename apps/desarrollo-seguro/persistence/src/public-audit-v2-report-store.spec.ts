@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import type { Pool } from "pg";
 import { describe, expect, it, vi } from "vitest";
 import { publicAuditV2PersistenceFixture } from "./public-audit-v2-persistence-fixture.js";
 import { PostgresPublicAuditV2ReportStore } from "./public-audit-v2-report-store.js";
@@ -18,23 +19,32 @@ const requestedUrl404Context = {
   },
 };
 
+/** Pool con un único cliente: `connect` devuelve el mismo `query` para que las pruebas vean la transacción completa. */
 function poolReturning(rows: Record<string, unknown>[]) {
-  return { query: vi.fn().mockResolvedValue({ rows }) };
+  const query = vi.fn(async (...args: [statement: string, params?: unknown[]]) =>
+    args[0].includes("ds_publish_public_audit_report_v2_under_lease") ? { rows } : { rows: [] });
+  const release = vi.fn();
+  return { query, release, connect: vi.fn(async () => ({ query, release })) };
+}
+
+function publishArgs(pool: ReturnType<typeof poolReturning>): unknown[] {
+  const call = pool.query.mock.calls.find(([statement]) => String(statement).includes("ds_publish_public_audit_report_v2_under_lease"));
+  return (call?.[1] ?? []) as unknown[];
 }
 
 describe("PostgresPublicAuditV2ReportStore", () => {
   it("validates and publishes the V2 aggregate through the lease-fenced V2 function", async () => {
     const aggregate = publicAuditV2PersistenceFixture({ reportId: REPORT_ID });
     const pool = poolReturning([{ report_id: REPORT_ID }]);
-    const store = new PostgresPublicAuditV2ReportStore(pool);
+    const store = new PostgresPublicAuditV2ReportStore(pool as unknown as Pool);
     const stringify = vi.spyOn(JSON, "stringify");
 
-    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, aggregate, requestedUrl404Context)).resolves.toBe(REPORT_ID);
+    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, aggregate, requestedUrl404Context, [])).resolves.toBe(REPORT_ID);
     expect(pool.query).toHaveBeenCalledWith(
       "SELECT public.ds_publish_public_audit_report_v2_under_lease($1, $2, $3::jsonb) AS report_id",
       [JOB_ID, LEASE_TOKEN, expect.any(String)],
     );
-    const storedAggregate = pool.query.mock.calls[0]?.[1]?.[2] as string;
+    const storedAggregate = publishArgs(pool)[2] as string;
     expect(Buffer.byteLength(storedAggregate, "utf8")).toBeLessThanOrEqual(16 * 1024 * 1024);
     expect(JSON.parse(storedAggregate)).toEqual(aggregate);
     expect(stringify.mock.calls.some(([value]) => isAggregate(value))).toBe(false);
@@ -45,11 +55,11 @@ describe("PostgresPublicAuditV2ReportStore", () => {
   it("validates a V2 report with browser facts and stores its published measurement without catalog versions", async () => {
     const aggregate = JSON.parse(readFileSync(BROWSER_AGGREGATE_URL, "utf8")) as { report: { reportId: string } };
     const pool = poolReturning([{ report_id: aggregate.report.reportId }]);
-    const store = new PostgresPublicAuditV2ReportStore(pool);
+    const store = new PostgresPublicAuditV2ReportStore(pool as unknown as Pool);
 
-    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, aggregate, requestedUrl404Context))
+    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, aggregate, requestedUrl404Context, []))
       .resolves.toBe(aggregate.report.reportId);
-    const storedAggregate = pool.query.mock.calls[0]?.[1]?.[2] as string;
+    const storedAggregate = publishArgs(pool)[2] as string;
     expect(JSON.parse(storedAggregate)).toEqual(aggregate);
     // The stored run keeps the internal catalog version; the published report must not carry it.
     const storedReport = JSON.stringify(JSON.parse(storedAggregate).report);
@@ -79,11 +89,11 @@ describe("PostgresPublicAuditV2ReportStore", () => {
       },
     } as typeof source;
     const pool = poolReturning([{ report_id: aggregate.report.reportId }]);
-    const store = new PostgresPublicAuditV2ReportStore(pool);
+    const store = new PostgresPublicAuditV2ReportStore(pool as unknown as Pool);
 
-    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, aggregate, requestedUrl404Context))
+    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, aggregate, requestedUrl404Context, []))
       .resolves.toBe(aggregate.report.reportId);
-    const storedAggregate = pool.query.mock.calls[0]?.[1]?.[2] as string;
+    const storedAggregate = publishArgs(pool)[2] as string;
     const storedReport = JSON.parse(storedAggregate).report as Record<string, unknown>;
     expect(storedReport.consentStage).toEqual({ status: "not_applicable", motive: "no_unexempt_cookies_two_loads" });
     expect(storedReport.scoreV3).toEqual(aggregate.report.scoreV3);
@@ -91,24 +101,24 @@ describe("PostgresPublicAuditV2ReportStore", () => {
 
   it("rejects malformed, mismatched, or oversized data before SQL", async () => {
     const pool = poolReturning([]);
-    const store = new PostgresPublicAuditV2ReportStore(pool);
+    const store = new PostgresPublicAuditV2ReportStore(pool as unknown as Pool);
     const aggregate = publicAuditV2PersistenceFixture({ reportId: REPORT_ID });
 
-    await expect(store.publishV2UnderLease("bad", LEASE_TOKEN, aggregate, requestedUrl404Context))
+    await expect(store.publishV2UnderLease("bad", LEASE_TOKEN, aggregate, requestedUrl404Context, []))
       .rejects.toThrow("invalid_public_audit_lease_identity");
-    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, { ...aggregate, extra: true }, requestedUrl404Context))
+    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, { ...aggregate, extra: true }, requestedUrl404Context, []))
       .rejects.toThrow("public_audit_published_report_v2_invalid");
 
     const mismatched = structuredClone(aggregate);
     mismatched.report.runId = "123e4567-e89b-42d3-a456-426614174299";
-    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, mismatched, requestedUrl404Context))
+    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, mismatched, requestedUrl404Context, []))
       .rejects.toThrow("public_audit_published_report_v2_invalid");
 
     const oversized = structuredClone(aggregate);
     const oversizedText = "\u0000".repeat(3 * 1024 * 1024);
     oversized.report.limitations = [oversizedText];
     const stringify = vi.spyOn(JSON, "stringify");
-    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, oversized, requestedUrl404Context))
+    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, oversized, requestedUrl404Context, []))
       .rejects.toThrow("public_audit_report_aggregate_too_large");
     expect(stringify.mock.calls.some(([value]) => value === oversized)).toBe(false);
     expect(stringify.mock.calls.some(([value]) => value === oversizedText)).toBe(false);
@@ -118,22 +128,22 @@ describe("PostgresPublicAuditV2ReportStore", () => {
 
   it("rejects cycles and accessor properties before serialization", async () => {
     const pool = poolReturning([]);
-    const store = new PostgresPublicAuditV2ReportStore(pool);
+    const store = new PostgresPublicAuditV2ReportStore(pool as unknown as Pool);
     const cyclic = publicAuditV2PersistenceFixture({ reportId: REPORT_ID });
     cyclic.report.limitations = [cyclic];
-    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, cyclic, requestedUrl404Context))
+    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, cyclic, requestedUrl404Context, []))
       .rejects.toThrow("public_audit_published_report_v2_invalid");
 
     const withGetter = publicAuditV2PersistenceFixture({ reportId: REPORT_ID });
     Object.defineProperty(withGetter.report, "summaryCode", { get: () => "getter", enumerable: true });
-    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, withGetter, requestedUrl404Context))
+    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, withGetter, requestedUrl404Context, []))
       .rejects.toThrow("public_audit_published_report_v2_invalid");
 
     let nested: unknown = "leaf";
     for (let depth = 0; depth < 130; depth += 1) nested = [nested];
     const tooDeep = publicAuditV2PersistenceFixture({ reportId: REPORT_ID });
     tooDeep.report.limitations = [nested];
-    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, tooDeep, requestedUrl404Context))
+    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, tooDeep, requestedUrl404Context, []))
       .rejects.toThrow("public_audit_published_report_v2_invalid");
     expect(pool.query).not.toHaveBeenCalled();
   });
@@ -144,3 +154,53 @@ function isAggregate(value: unknown): boolean {
     Reflect.ownKeys(value).length === 3 &&
     ["run", "captureFacts", "report"].every((key) => Object.hasOwn(value, key));
 }
+
+describe("PostgresPublicAuditV2ReportStore evidence retention in the same transaction", () => {
+  const EVIDENCE_REF = "123e4567-e89b-42d3-a456-426614174300";
+
+  it("runs publication and evidence records between BEGIN and COMMIT, in that order", async () => {
+    const aggregate = publicAuditV2PersistenceFixture({ reportId: REPORT_ID });
+    const pool = poolReturning([{ report_id: REPORT_ID }]);
+    const store = new PostgresPublicAuditV2ReportStore(pool as unknown as Pool);
+
+    await store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, aggregate, requestedUrl404Context, [EVIDENCE_REF]);
+    const statements = pool.query.mock.calls.map(([statement]) => String(statement));
+    expect(statements).toEqual([
+      "BEGIN",
+      "SELECT public.ds_publish_public_audit_report_v2_under_lease($1, $2, $3::jsonb) AS report_id",
+      "SELECT public.ds_record_public_audit_evidence_publication_v1($1, $2::uuid[])",
+      "COMMIT",
+    ]);
+    expect(pool.query.mock.calls[2]?.[1]).toEqual([REPORT_ID, [EVIDENCE_REF]]);
+    expect(pool.release).toHaveBeenCalledOnce();
+  });
+
+  it("rolls back and releases the client when the evidence records are rejected", async () => {
+    const aggregate = publicAuditV2PersistenceFixture({ reportId: REPORT_ID });
+    const pool = poolReturning([{ report_id: REPORT_ID }]);
+    pool.query.mockImplementation(async (statement: string) => {
+      if (String(statement).includes("ds_record_public_audit_evidence_publication_v1")) throw new Error("public_audit_evidence_not_cited");
+      return { rows: [{ report_id: REPORT_ID }] };
+    });
+    const store = new PostgresPublicAuditV2ReportStore(pool as unknown as Pool);
+
+    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, aggregate, requestedUrl404Context, [EVIDENCE_REF]))
+      .rejects.toThrow("public_audit_evidence_not_cited");
+    const statements = pool.query.mock.calls.map(([statement]) => String(statement));
+    expect(statements).toContain("ROLLBACK");
+    expect(statements).not.toContain("COMMIT");
+    expect(pool.release).toHaveBeenCalledOnce();
+  });
+
+  it("rejects duplicated or malformed evidence references before any SQL", async () => {
+    const aggregate = publicAuditV2PersistenceFixture({ reportId: REPORT_ID });
+    const pool = poolReturning([{ report_id: REPORT_ID }]);
+    const store = new PostgresPublicAuditV2ReportStore(pool as unknown as Pool);
+
+    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, aggregate, requestedUrl404Context, [EVIDENCE_REF, EVIDENCE_REF]))
+      .rejects.toThrow("public_audit_evidence_publication_invalid");
+    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, aggregate, requestedUrl404Context, ["not-a-uuid"]))
+      .rejects.toThrow("public_audit_evidence_publication_invalid");
+    expect(pool.connect).not.toHaveBeenCalled();
+  });
+});
