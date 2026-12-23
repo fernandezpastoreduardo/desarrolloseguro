@@ -21,8 +21,11 @@ export const MAX_NOTICE_DEPTH = 64;
 /** Ámbitos inspeccionados: documento principal más frames accesibles (`truncation: "budget"`). */
 export const MAX_NOTICE_SCOPES = 32;
 
-/** Caracteres de la etiqueta visible o nombre accesible de un control. Solo para clasificar. */
+/** Caracteres de la etiqueta visible o nombre accesible de un control, ya normalizados. Solo para clasificar. */
 export const MAX_NOTICE_LABEL_CHARS = 64;
+
+/** Caracteres leídos del DOM antes de normalizar (saltos de línea y sangrías incluidos). Nunca se publican. */
+export const MAX_NOTICE_LABEL_RAW_CHARS = 512;
 
 export type NoticeSnapshotLimits = {
   settleMs: number;
@@ -32,6 +35,7 @@ export type NoticeSnapshotLimits = {
   depth: number;
   scopes: number;
   labelChars: number;
+  labelRawChars: number;
 };
 
 export const DEFAULT_NOTICE_SNAPSHOT_LIMITS: NoticeSnapshotLimits = {
@@ -42,4 +46,5 @@ export const DEFAULT_NOTICE_SNAPSHOT_LIMITS: NoticeSnapshotLimits = {
   depth: MAX_NOTICE_DEPTH,
   scopes: MAX_NOTICE_SCOPES,
   labelChars: MAX_NOTICE_LABEL_CHARS,
+  labelRawChars: MAX_NOTICE_LABEL_RAW_CHARS,
 };

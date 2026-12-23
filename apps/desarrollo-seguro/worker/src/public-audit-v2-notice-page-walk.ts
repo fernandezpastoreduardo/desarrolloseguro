@@ -27,7 +27,7 @@ export type NoticeWalkInput = {
   treeNodesRemaining: number;
   domElementsRemaining: number;
   depth: number;
-  labelChars: number;
+  labelRawChars: number;
 };
 
 export type NoticeWalkResult = {
@@ -54,15 +54,15 @@ export function walkNoticeScope(input: NoticeWalkInput): NoticeWalkResult {
 
   function labelOf(element: Element): string {
     const ariaLabel = element.getAttribute("aria-label");
-    if (ariaLabel !== null && ariaLabel.trim() !== "") return ariaLabel.slice(0, input.labelChars);
+    if (ariaLabel !== null && ariaLabel.trim() !== "") return ariaLabel.slice(0, input.labelRawChars);
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     let text = "";
     let current = walker.nextNode();
-    while (current !== null && text.length < input.labelChars) {
+    while (current !== null && text.length < input.labelRawChars) {
       text += current.textContent ?? "";
       current = walker.nextNode();
     }
-    return text.slice(0, input.labelChars);
+    return text.slice(0, input.labelRawChars);
   }
 
   function visitChildren(parent: ParentNode, depth: number): PublicAuditV2NoticeNode[] {
