@@ -466,13 +466,8 @@ Aplazados por decisión del desarrollador en la spec [`public-audit-v2-mvp-integ
 - **LV5d de Luna: DNI/NIE.** Pendiente de decisión del desarrollador (formato de separadores, contexto identificativo, `[IDENTIFICADOR ENMASCARADO]` y NIF de empresa; sección 8.3 de `public-audit-v2-luna-vision.md`). El userinfo de URL ya está implementado.
 - **Sellos.** Concesión, publicación y gestión de sellos (MVP, Q7; dictámenes #13 y #14).
 - **Luna.** Captura por regiones y evaluación de interés legítimo o EIPD.
-- **Fuentes oficiales de `_epik`, `_derived_epik` y `_pin_aem`.** Catálogo de fuentes, sin fuente oficial verificada.
-- **Verificación `ttp`.** Verificación de la cadena de confianza pendiente.
+- **Verificación `ttp`.** La política oficial de TikTok la identifica como cookie de primera parte con 1 año (sección 9.3). Falta la decisión del abogado para activarla (sección 9.4, pregunta 1).
 - **Reparto de agentes en `AGENTS.md`.** La decisión Q9 de la spec (planificador Opus y ejecutores Sonnet para la presentación) no coincide con la norma de reparto de `AGENTS.md` (subagentes Haiku). Hay que alinear el texto antes de usarla.
-
-## Etapa de consentimiento: fuentes oficiales de contenedores de CMP
-
-Aplazado por decisión del desarrollador (2026-12-22). Pendiente solo Cookiebot: el contenedor `CybotCookiebotDialog` no tiene una cita literal verificada, porque las páginas de soporte de Cookiebot responden 403 a la lectura directa. Hay que leer esa documentación por otra vía o encontrar otra fuente oficial legible y añadir el contenedor al catálogo con su `source`, `quote` y `verifiedOn`, subiendo `CMP_SIGNATURE_CATALOG_VERSION`. OneTrust (`onetrust-banner-sdk`, `onetrust-consent-sdk`) e iubenda (`iubenda-cs-banner`) ya están en el catálogo. Especificación: [`public-audit-v2-cmp-containers.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-cmp-containers.md).
 
 ## Registro pasivo de la política con declaraciones técnicas o necesarias
 

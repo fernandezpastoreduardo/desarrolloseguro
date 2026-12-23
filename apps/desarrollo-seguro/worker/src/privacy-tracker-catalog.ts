@@ -130,7 +130,7 @@ export function createPrivacyTrackerCatalog(
       for (const entry of curated) {
         if (!cookieNameMatchesAny(cookieName, entry.cookieNames)) continue;
 
-        const belongsToProvider = entry.hostnames.some((hostname) => {
+        const belongsToProvider = [...entry.hostnames, ...(entry.cookieDomains ?? [])].some((hostname) => {
           const normalized = normalizeTrackerHostname(hostname);
           return normalized !== null && hostBelongsToDomain(domain, normalized);
         });
