@@ -14,7 +14,9 @@ NAME="$1"; BRANCH="$2"; BASE="$3"
 case "$NAME" in ""|*/*|.|..) echo "nombre-worktree no válido: $NAME" >&2; exit 2 ;; esac
 
 ROOT="${DS_WORKTREES_ROOT:?define DS_WORKTREES_ROOT con la carpeta que contiene los worktrees}"
-MAIN="$ROOT/main"
+# DS_MAIN_CHECKOUT (opcional) indica el checkout principal si no está en $ROOT/main (p. ej. WSL, con
+# el install en /srv/ds y los worktrees en /srv/ds-wt). Sin definir, el comportamiento no cambia.
+MAIN="${DS_MAIN_CHECKOUT:-$ROOT/main}"
 WT="$ROOT/$NAME"
 # Reescritura de rutas absolutas del checkout principal ($MAIN) por el worktree ($WT) en el estado de pnpm.
 # Delimitador de sed: un byte de control que no aparece en rutas; se escapan los metacaracteres BRE del

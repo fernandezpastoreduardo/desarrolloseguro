@@ -31,8 +31,7 @@ function git(cwd, args) {
 
 // Checkout principal en <root>/main con commit, dependencias falsas y un estado de pnpm
 // que apunta a su ruta absoluta (como tras un pnpm install original).
-async function fixture(root) {
-  const main = join(root, "main");
+async function fixture(main) {
   await mkdir(join(main, "node_modules"), { recursive: true });
   for (const pkg of ["core", "persistence", "worker"]) {
     const bin = join(main, "apps", "desarrollo-seguro", pkg, "node_modules", ".bin");
@@ -53,17 +52,18 @@ async function fixture(root) {
   return main;
 }
 
-function prep(root, name) {
+// extra: variables adicionales (p. ej. DS_MAIN_CHECKOUT) para el script.
+function prep(root, name, extra = {}) {
   const result = spawnSync("bash", [PREP, name, `fix/${name}`, "HEAD"], {
     encoding: "utf8",
-    env: { ...cleanEnv(), DS_WORKTREES_ROOT: root },
+    env: { ...cleanEnv(), DS_WORKTREES_ROOT: root, ...extra },
   });
   assert.equal(result.status, 0, `prep: ${result.stdout}\n${result.stderr}`);
   return join(root, name);
 }
 
 async function scenario(root, name) {
-  const main = await fixture(root);
+  const main = await fixture(join(root, "main"));
   const wt = prep(root, name);
   const rewritten = await readFile(join(wt, "node_modules", ".pnpm-workspace-state-v1.json"), "utf8");
   assert.equal(rewritten.includes(main), false, "no debe quedar la ruta del checkout principal");
@@ -92,6 +92,27 @@ test("reescribe la ruta del checkout principal en rutas sin desarrolloseguro.wor
     const root = join(base, "srv", "ds-wt.&[x]*");
     await mkdir(root, { recursive: true });
     await scenario(root, "wt-a");
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+});
+
+test("usa DS_MAIN_CHECKOUT cuando el checkout principal está fuera de DS_WORKTREES_ROOT", async () => {
+  const base = await mkdtemp(join(tmpdir(), "ds-prep-wt-main-"));
+  try {
+    // Como en WSL: install en <base>/srv/ds y worktrees en <base>/srv/ds-wt.
+    const main = join(base, "srv", "ds");
+    const root = join(base, "srv", "ds-wt");
+    await mkdir(root, { recursive: true });
+    await fixture(main);
+    const wt = prep(root, "tools-main", { DS_MAIN_CHECKOUT: main });
+    const rewritten = await readFile(join(wt, "node_modules", ".pnpm-workspace-state-v1.json"), "utf8");
+    // /srv/ds es prefijo de /srv/ds-wt: se compara la ruta entrecomillada para no dar falsos positivos.
+    assert.equal(rewritten.includes(JSON.stringify(main)), false, "no debe quedar la ruta del checkout principal");
+    assert.equal(
+      rewritten,
+      JSON.stringify({ root: wt, extra: join(wt, "node_modules", ".pnpm") }),
+    );
   } finally {
     await rm(base, { recursive: true, force: true });
   }
