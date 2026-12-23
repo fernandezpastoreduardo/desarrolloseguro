@@ -27,7 +27,7 @@ export type NoticeWalkInput = {
   treeNodesRemaining: number;
   domElementsRemaining: number;
   depth: number;
-  labelChars: number;
+  labelRawChars: number;
 };
 
 export type NoticeWalkResult = {
@@ -53,21 +53,20 @@ export function walkNoticeScope(input: NoticeWalkInput): NoticeWalkResult {
   } = { truncation: null, domElementsVisited: 0, treeNodesEmitted: 0 };
 
   /**
-   * Etiqueta de un control: espacios y caracteres de control colapsados a un espacio antes de recortar al límite. Así no
-   * sale ningún salto de línea ni tabulación (el validador de la etapa de consentimiento los rechaza).
+   * Etiqueta cruda de un control, recortada a `labelRawChars`. La normalización (espacios y caracteres de control) la
+   * hace después el módulo `public-audit-v2-captured-text`, para no duplicarla aquí.
    */
   function labelOf(element: Element): string {
-    const collapse = (value: string): string => value.replace(/[\p{Cc}\s]+/gu, " ").trim();
     const ariaLabel = element.getAttribute("aria-label");
-    if (ariaLabel !== null && collapse(ariaLabel) !== "") return collapse(ariaLabel).slice(0, input.labelChars);
+    if (ariaLabel !== null && ariaLabel.trim() !== "") return ariaLabel.slice(0, input.labelRawChars);
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     let text = "";
     let current = walker.nextNode();
-    while (current !== null && text.length < input.labelChars) {
+    while (current !== null && text.length < input.labelRawChars) {
       text += current.textContent ?? "";
       current = walker.nextNode();
     }
-    return collapse(text).slice(0, input.labelChars);
+    return text.slice(0, input.labelRawChars);
   }
 
   function visitChildren(parent: ParentNode, depth: number): PublicAuditV2NoticeNode[] {

@@ -12,6 +12,7 @@
  *   datos en el ejecutor: sin ese campo el detector no clasifica el control.
  */
 import type { BrowserContext, Page } from "playwright";
+import { collapseCapturedWhitespace } from "./public-audit-v2-captured-text.js";
 import { capturePublicAuditConsentUiV1, type PublicAuditConsentUiCaptureV1 } from "./public-audit-consent-ui-capture-v1.js";
 import { PUBLIC_AUDIT_V2_CONSENT_CONTROL_ROLES, type PublicAuditV2ConsentControlNode } from "./public-audit-v2-consent-control-candidates.js";
 import {
@@ -138,7 +139,7 @@ async function captureControlNodes(page: Page, context: BrowserContext): Promise
   const nodes: PublicAuditV2ConsentControlNode[] = [];
   for (const node of capture.nodes) {
     if (!(PUBLIC_AUDIT_V2_CONSENT_CONTROL_ROLES as readonly string[]).includes(node.role)) return null;
-    nodes.push({ role: node.role as PublicAuditV2ConsentControlNode["role"], text: node.text, domId: node.domId ?? null });
+    nodes.push({ role: node.role as PublicAuditV2ConsentControlNode["role"], text: collapseCapturedWhitespace(node.text), domId: node.domId ?? null });
   }
   return nodes;
 }

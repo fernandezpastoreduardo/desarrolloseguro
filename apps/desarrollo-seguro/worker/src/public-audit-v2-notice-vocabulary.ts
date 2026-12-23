@@ -1,4 +1,5 @@
 import { PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES } from "./public-audit-v2-consent-reject-vocabulary.js";
+import { collapseCapturedWhitespace } from "./public-audit-v2-captured-text.js";
 
 /**
  * Vocabulario del detector negativo de aviso (V2, T1). El de rechazo se reutiliza del localizador de rechazo para no
@@ -56,7 +57,7 @@ const TRAILING_NOTICE_PUNCTUATION = ".!:";
 
 /** Normaliza una etiqueta: minúsculas, espacios colapsados y sin puntuación final. */
 export function normalizeNoticeLabel(label: string): string {
-  return removeTrailingNoticePunctuation(label.trim().replace(/\s+/gu, " ")).toLowerCase();
+  return removeTrailingNoticePunctuation(collapseCapturedWhitespace(label)).toLowerCase();
 }
 
 /** Quita los signos `.`, `!` y `:` del final. Recorre desde el final: una regex `[.!:]+$` retrocede en cadenas largas. */

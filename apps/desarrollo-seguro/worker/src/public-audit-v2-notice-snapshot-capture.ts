@@ -11,6 +11,7 @@ import type {
   PublicAuditV2NoticeSnapshot,
   PublicAuditV2NoticeTruncationReason,
 } from "./public-audit-v2-notice-snapshot.js";
+import { normalizeNoticeNodeLabels } from "./public-audit-v2-captured-text.js";
 import {
   NOTICE_CONSENT_ATTRIBUTE_PATTERN,
   NOTICE_CONTROL_ROLES,
@@ -81,7 +82,7 @@ export async function captureNoticeSnapshot(input: CaptureNoticeSnapshotInput): 
       treeNodesRemaining: Math.max(0, limits.treeNodes - counts.treeNodesEmitted),
       domElementsRemaining: Math.max(0, limits.domElements - counts.domElementsVisited),
       depth: limits.depth,
-      labelChars: limits.labelChars,
+      labelRawChars: limits.labelRawChars,
     };
     const result = await frame.evaluate(walkNoticeScope, walkInput);
     counts.domElementsVisited += result.domElementsVisited;
@@ -97,7 +98,7 @@ export async function captureNoticeSnapshot(input: CaptureNoticeSnapshotInput): 
     throw new BrowserObservationError("observation_read_failed");
   }
   counts.scopes += 1;
-  scopes.push({ kind: "document", nodes: mainResult.nodes });
+  scopes.push({ kind: "document", nodes: normalizeNoticeNodeLabels(mainResult.nodes, limits.labelChars) });
   truncation ??= mainResult.truncation;
   const tcfApiPresent = await readTcfApiPresence(main);
 
@@ -132,7 +133,7 @@ export async function captureNoticeSnapshot(input: CaptureNoticeSnapshotInput): 
       continue;
     }
     truncation ??= frameResult.truncation;
-    scopes.push({ kind: "frame", nodes: frameResult.nodes });
+    scopes.push({ kind: "frame", nodes: normalizeNoticeNodeLabels(frameResult.nodes, limits.labelChars) });
   }
 
   return {
