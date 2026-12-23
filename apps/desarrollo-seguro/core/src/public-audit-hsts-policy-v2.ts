@@ -9,33 +9,71 @@ export type PublicAuditHstsPolicyV2 =
   | { state: "not_observed" }
   | { state: "not_evaluated" };
 
-/** Literales aprobados del dictamen n.º 22 §1.3, sin cambios de palabra. */
+/** Literales aprobados del dictamen n.º 22 §1.3, sin cambios de palabra; `max_age_zero` y la nota de método, dictamen n.º 23 (B1, B2). */
 export const PUBLIC_AUDIT_HSTS_LITERALS_V2 = Object.freeze({
   active: "Durante el análisis se identificó una política HSTS activa. Los navegadores compatibles que ya conocen esta política utilizarán HTTPS para las conexiones comprendidas en su ámbito de aplicación.",
   not_observed: "No se identificó una cabecera HSTS activa en las respuestas HTTPS examinadas.",
   not_evaluated: "No se ha podido determinar la existencia de una política HSTS activa.",
+  max_age_zero: "La respuesta HTTPS observada indicaba `max-age=0`, valor que desactiva la política HSTS para ese host.",
+  multiple_headers: "Cuando se observaron varias cabeceras HSTS, se evaluó la primera conforme al RFC 6797 §8.1.",
 });
 
+/** Motivo interno de una evaluación HSTS. Solo `max_age_zero` cambia el literal publicado de «no observada». */
+export type PublicAuditHstsReasonV2 =
+  | "active" | "http_only" | "invalid_header" | "max_age_zero" | "absent" | "not_evaluated";
+
+export type PublicAuditHstsEvaluationV2 = {
+  policy: PublicAuditHstsPolicyV2;
+  reason: PublicAuditHstsReasonV2;
+  /** Cabeceras `Strict-Transport-Security` recibidas. Todas se conservan; solo la primera se evalúa. */
+  observedHeaderCount: number;
+  /** Nota de método cuando se recibió más de una cabecera por HTTPS; `null` en el resto de casos. */
+  methodNote: string | null;
+};
+
 /**
- * Evalúa la política HSTS de la respuesta final sin hacer peticiones. Solo cuenta como `active` una cabecera válida
- * recibida por HTTPS con `max-age` mayor que cero. Cabeceras inválidas, repetidas, con `max-age=0` o recibidas solo
- * por HTTP dan `not_observed`. Sin esquema final o con cabeceras no legibles, `not_evaluated`.
+ * Evalúa la política HSTS de la respuesta final sin hacer peticiones. Solo cuenta como `active` la primera cabecera
+ * recibida por HTTPS si es válida y tiene `max-age` mayor que cero (RFC 6797 §8.1). Cabeceras inválidas, con
+ * `max-age=0` o recibidas solo por HTTP dan `not_observed`. Sin esquema final o con cabeceras no legibles, `not_evaluated`.
  */
 export function evaluatePublicAuditHstsPolicyV2(input: {
   finalScheme: unknown;
   headers: unknown;
 }): PublicAuditHstsPolicyV2 {
-  if (input.finalScheme !== "https" && input.finalScheme !== "http") return { state: "not_evaluated" };
-  if (typeof input.headers !== "object" || input.headers === null || Array.isArray(input.headers)) {
-    return { state: "not_evaluated" };
-  }
-  const values = headerValues(input.headers as Record<string, unknown>);
-  if (values === null) return { state: "not_evaluated" };
-  if (input.finalScheme === "http" || values.length !== 1) return { state: "not_observed" };
+  return evaluatePublicAuditHstsDetailV2(input).policy;
+}
 
-  const policy = parseHstsHeader(values[0]!);
-  if (policy === null || policy.maxAgeSeconds === 0) return { state: "not_observed" };
-  return { state: "active", maxAgeSeconds: policy.maxAgeSeconds, includeSubDomains: policy.includeSubDomains };
+/** Misma evaluación que `evaluatePublicAuditHstsPolicyV2`, con el motivo interno y la nota de método. */
+export function evaluatePublicAuditHstsDetailV2(input: {
+  finalScheme: unknown;
+  headers: unknown;
+}): PublicAuditHstsEvaluationV2 {
+  const notEvaluated = { policy: { state: "not_evaluated" as const }, reason: "not_evaluated" as const, observedHeaderCount: 0, methodNote: null };
+  if (input.finalScheme !== "https" && input.finalScheme !== "http") return notEvaluated;
+  if (typeof input.headers !== "object" || input.headers === null || Array.isArray(input.headers)) return notEvaluated;
+  const values = headerValues(input.headers as Record<string, unknown>);
+  if (values === null) return notEvaluated;
+  const observedHeaderCount = values.length;
+  if (input.finalScheme === "http") {
+    return { policy: { state: "not_observed" }, reason: "http_only", observedHeaderCount, methodNote: null };
+  }
+  const methodNote = observedHeaderCount > 1 ? PUBLIC_AUDIT_HSTS_LITERALS_V2.multiple_headers : null;
+  if (observedHeaderCount === 0) {
+    return { policy: { state: "not_observed" }, reason: "absent", observedHeaderCount, methodNote };
+  }
+  const parsed = parseHstsHeader(values[0]!);
+  if (parsed === null) {
+    return { policy: { state: "not_observed" }, reason: "invalid_header", observedHeaderCount, methodNote };
+  }
+  if (parsed.maxAgeSeconds === 0) {
+    return { policy: { state: "not_observed" }, reason: "max_age_zero", observedHeaderCount, methodNote };
+  }
+  return {
+    policy: { state: "active", maxAgeSeconds: parsed.maxAgeSeconds, includeSubDomains: parsed.includeSubDomains },
+    reason: "active",
+    observedHeaderCount,
+    methodNote,
+  };
 }
 
 /** Valores de la cabecera HSTS, sin distinguir mayúsculas. Un valor que no sea texto hace la lectura no evaluable. */
