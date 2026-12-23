@@ -1,3 +1,4 @@
+import { parseTransportV1HstsPolicyWire } from "./transport-v1-hsts-policy-wire.js";
 import { normalizeHostname, parseScanTargetUrl, SCAN_FAILURE_CODES, parseFirstEntryPolicyAccess, parseLegalCookieFindings, parsePrivacyAssessment, parsePublicPolicyTransparencyAssessment, parsePublicServiceComparison, parsePublicServiceDeclarations, parseScanFailureDiagnostic, type ScanFailureCode, type ScanFailureDiagnostic } from "@desarrolloseguro/core";
 import type { ScanCheck, ScanRunInput } from "@desarrolloseguro/persistence";
 import { isNetworkProbeFailureList, type NetworkProbeFailure } from "./transport-v1-probe-failure-contract.js";
@@ -188,6 +189,12 @@ function parseExecutorResult(
     const privacyAssessment = parsePrivacyAssessment(value.privacyAssessment);
     if (!privacyAssessment) throw new Error("executor_result_invalid");
     result.privacyAssessment = privacyAssessment;
+  }
+  if (value.transportHsts !== undefined) {
+    // Solo el perfil transport-v1 transporta la política; la forma es la estricta del canal del ejecutor.
+    const policy = profileVersion === "transport-v1" ? parseTransportV1HstsPolicyWire(value.transportHsts) : null;
+    if (!policy) throw new Error("executor_result_invalid");
+    result.transportHsts = policy;
   }
   if (value.publicPolicyTransparencyAssessment !== undefined) {
     if (!isPublicPolicyProfileScanner(profileVersion, value.scannerVersion)) {

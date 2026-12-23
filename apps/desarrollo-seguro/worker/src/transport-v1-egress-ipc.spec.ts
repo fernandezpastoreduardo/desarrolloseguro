@@ -178,6 +178,26 @@ describe("transport-v1 egress IPC", () => {
     }
   });
 
+  it("carries a strict HSTS policy from the headers operation across the Unix socket", async () => {
+    const path = await socketPath();
+    const policy = { state: "active", maxAgeSeconds: 31536000, includeSubDomains: false };
+    const source: TransportV1ObservationSource = {
+      sourceKind: "network",
+      observeDns: vi.fn().mockResolvedValue({ evidence: {}, requestsCount: 0, bytesCount: 0 }),
+      observeTls: vi.fn().mockResolvedValue({ evidence: {}, requestsCount: 0, bytesCount: 0 }),
+      observeHttp: vi.fn().mockResolvedValue({ evidence: {}, requestsCount: 0, bytesCount: 0 }),
+      observeHeaders: vi.fn().mockResolvedValue({ evidence: { hsts: true }, requestsCount: 1, bytesCount: 8, hstsPolicy: policy }),
+    };
+    const broker = await listenTransportV1EgressBroker(path, HOSTNAME, source);
+    try {
+      await expect(
+        createUnixSocketObservationSource(path).observeHeaders(HOSTNAME, new AbortController().signal),
+      ).resolves.toMatchObject({ evidence: { hsts: true }, hstsPolicy: policy });
+    } finally {
+      await broker.close();
+    }
+  });
+
   it("preserves safe probe error categories across the Unix socket", async () => {
     const path = await socketPath();
     const source: TransportV1ObservationSource = {
