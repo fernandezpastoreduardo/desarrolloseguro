@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { assessGlobalScore } from "./global-score.js";
 import type { DomainEthicsAssessment } from "./domain-ethics-score.js";
-import type { PrivacyAssessment } from "./privacy-score.js";
+import { assessDomainEthics } from "./domain-ethics-score.js";
+import { assessPrivacy, type PrivacyAssessment } from "./privacy-score.js";
 
 const ETHICS: DomainEthicsAssessment = {
   policyVersion: "domain-ethics-v3",
@@ -66,5 +67,37 @@ describe("assessGlobalScore", () => {
       score: 0,
       legalViolationAccredited: true,
     });
+  });
+
+  it("keeps the global score unavailable for complete Privacy when Ethics has no score", () => {
+    expect(assessGlobalScore({ ...ETHICS, score: null }, PRIVACY)).toMatchObject({
+      status: "review",
+      score: null,
+      ethicsCoverage: { assessedCriteria: 8, totalCriteria: 8 },
+    });
+  });
+
+  it("keeps the global score unavailable when Ethics is fully assessed but its score is missing", () => {
+    expect(assessGlobalScore({ ...ETHICS, score: null, assessedCriteria: 8 }, { ...PRIVACY, score: null }))
+      .toMatchObject({ status: "review", score: null });
+  });
+
+  it("scores zero for an accredited legal violation even without any Ethics or Privacy assessment", () => {
+    expect(assessGlobalScore({ ...ETHICS, score: null, assessedCriteria: 0 }, null, true)).toMatchObject({
+      status: "scored",
+      score: 0,
+      privacyCoverage: null,
+    });
+  });
+
+  it("does not turn an unscored Privacy-only input into a global score with real assessments", () => {
+    const privacy = assessPrivacy({ criteria: [] });
+    const ethics = assessDomainEthics([]);
+    const result = assessGlobalScore(ethics, privacy);
+
+    expect(privacy.score).toBeNull();
+    expect(result.status).not.toBe("scored");
+    expect(result.score).toBe(ethics.score);
+    expect(result.privacyCoverage).toMatchObject({ unknownCriteria: privacy.unknownCriteria });
   });
 });
