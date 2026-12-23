@@ -40,7 +40,7 @@ export function StageNow({ view, onOpenReport }: { view: ProgressView; onOpenRep
   if (step !== null) {
     return (
       <div className="ds-stage-now">
-        <p className="ds-stage-now__eyebrow"><span className="ds-stage-now__pulse" aria-hidden="true" />Qué estamos comprobando</p>
+        <p className="ds-stage-now__eyebrow">Qué estamos comprobando</p>
         <h2>{step.name}</h2>
         <Pictogram name={STAGE_PICTOGRAMS[step.stage]} className="ds-stage-now__picture" />
         <p>{step.working}</p>
@@ -74,10 +74,12 @@ function RunningBetweenSteps({ view }: { view: ProgressView }) {
   const copy = PROGRESS_RUNNING_PANEL_COPY;
   return (
     <div className="ds-stage-now">
-      <p className="ds-stage-now__eyebrow"><span className="ds-stage-now__pulse" aria-hidden="true" />{copy.eyebrow}</p>
+      <p className="ds-stage-now__eyebrow">{copy.eyebrow}</p>
       <h2>{done === null ? copy.starting.title : done.name}</h2>
       <Pictogram name={done === null ? "assemble" : STAGE_PICTOGRAMS[done.stage]} className="ds-stage-now__picture" />
       <p>{done === null ? copy.starting.text : copy.phaseDone}</p>
+      {/* Único movimiento de la transición (P-4): decorativo, el texto ya informa y no hay aria-live nuevo. */}
+      <span className="ds-stage-now__transition" aria-hidden="true"><i /></span>
     </div>
   );
 }

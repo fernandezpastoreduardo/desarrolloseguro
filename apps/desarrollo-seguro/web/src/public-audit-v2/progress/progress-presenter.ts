@@ -18,11 +18,22 @@ export type ProgressStep = {
   statusLabel: string;
 };
 
+/**
+ * Qué se mueve en la pantalla de espera (P-4). Un único dato explícito para la lista y el panel:
+ * `stage`: hay una fase en curso (brillo e icono); `transition`: el análisis sigue pero ninguna fase está en curso
+ * (solo la barra del panel); `none`: en cola o terminado, nada se anima.
+ */
+export type ProgressMotion =
+  | { kind: "stage"; stage: ProgressStep["stage"] }
+  | { kind: "transition" }
+  | { kind: "none" };
+
 export type ProgressView = {
   hostname: string;
   state: PublicAuditV2Job["state"];
   stateLabel: string;
   steps: ProgressStep[];
+  motion: ProgressMotion;
   openReport: { reportId: string } | null;
   failureReason: string | null;
   startedAt: string | null;
@@ -48,6 +59,12 @@ function elapsedSince(startedAt: string | null, until: Date): number | null {
   return Number.isNaN(started) ? null : Math.max(0, until.getTime() - started);
 }
 
+function progressMotion(state: PublicAuditV2Job["state"], steps: readonly ProgressStep[]): ProgressMotion {
+  if (state !== "running") return { kind: "none" };
+  const current = findCurrentStep(steps);
+  return current === null ? { kind: "transition" } : { kind: "stage", stage: current.stage };
+}
+
 export function presentProgress(job: PublicAuditV2Job, now: Date): ProgressView {
   const currentIndex = job.progress === null ? -1 : PUBLIC_AUDIT_V2_STAGES.indexOf(job.progress.stage);
   const steps = PUBLIC_AUDIT_V2_STAGES.map((stage, index): ProgressStep => {
@@ -60,6 +77,7 @@ export function presentProgress(job: PublicAuditV2Job, now: Date): ProgressView 
     state: job.state,
     stateLabel: PROGRESS_STATE_LABELS[job.state],
     steps,
+    motion: progressMotion(job.state, steps),
     openReport: finished && job.reportId !== null ? { reportId: job.reportId } : null,
     failureReason: job.state === "failed" && job.errorCode !== null ? PROGRESS_FAILURE_REASONS[job.errorCode] : null,
     startedAt: job.startedAt,

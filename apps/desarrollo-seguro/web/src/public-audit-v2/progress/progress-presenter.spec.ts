@@ -130,3 +130,24 @@ describe("findLastCompletedStep", () => {
     expect(findLastCompletedStep(presentProgress(job({ progress: null }), NOW))).toBeNull();
   });
 });
+
+describe("motion", () => {
+  it("is the stage in progress while a running job has one", () => {
+    expect(presentProgress(job({ progress: { stage: "capture", code: "started" } }), NOW).motion).toEqual({ kind: "stage", stage: "capture" });
+    expect(presentProgress(job({ progress: { stage: "consent", code: "partial" } }), NOW).motion).toEqual({ kind: "stage", stage: "consent" });
+  });
+
+  it("is a transition when the job runs but no phase is in progress", () => {
+    expect(presentProgress(job({ progress: { stage: "deterministic_checks", code: "completed" } }), NOW).motion).toEqual({ kind: "transition" });
+    expect(presentProgress(job({ progress: null }), NOW).motion).toEqual({ kind: "transition" });
+  });
+
+  it("is none when queued or finished, whatever the last progress was", () => {
+    expect(presentProgress(job({ state: "queued", startedAt: null }), NOW).motion).toEqual({ kind: "none" });
+    for (const state of ["complete", "incomplete", "failed"] as const) {
+      const progress = { stage: "capture", code: "started" } as const;
+      expect(presentProgress(job({ state, progress }), NOW).motion).toEqual({ kind: "none" });
+      expect(presentProgress(job({ state, progress: null }), NOW).motion).toEqual({ kind: "none" });
+    }
+  });
+});
