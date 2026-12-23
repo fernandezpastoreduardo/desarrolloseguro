@@ -46,6 +46,23 @@ describe("Docker process adapter", () => {
     expect(lines).toEqual([first, second]);
   });
 
+  it("decodes stdout split inside a multi-byte character without corrupting the V2 output", async () => {
+    const child = new FakeChild();
+    const final = Buffer.from('{"protocolVersion":1,"requestId":"r1","label":"Configuración y aceptación"}', "utf8");
+    const cut = final.indexOf(Buffer.from("ó", "utf8")) + 1;
+    child.onInputEnd = () => {
+      child.stdout.write(final.subarray(0, cut));
+      child.stdout.write(final.subarray(cut));
+      child.finish(0);
+    };
+
+    await expect(runDockerProcess({
+      dockerBinary: "docker", dockerSocketPath: "/sock", args: ["run"], timeoutMs: 1_000,
+      spawnProcess: vi.fn(() => child.asChildProcess()), classifyFailure: () => "classified",
+      onPublicAuditV2Progress: () => undefined,
+    })).resolves.toBe(final.toString("utf8"));
+  });
+
   it("fails the run when the V2 progress consumer rejects a line", async () => {
     const child = new FakeChild();
     child.onInputEnd = () => child.finish(0, '{"protocolVersion":1,"requestId":"r1","progress":{"stage":"navigation","code":"failed"}}\n');

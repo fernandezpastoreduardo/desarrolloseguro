@@ -1,4 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { StringDecoder } from "node:string_decoder";
 import type { PublicAuditProgressEvent } from "@desarrolloseguro/core";
 import { isBrowserProgressMessage } from "./browser-progress-message.js";
 import { isPublicAuditV2BrowserProgressLine } from "./public-audit-v2-browser-progress-line.js";
@@ -48,6 +49,8 @@ export async function runDockerProcess(options: DockerProcessAdapterOptions): Pr
     let receivedBytes = 0;
     let receivedErrorBytes = 0;
     let pendingStdout = "";
+    /** Un carácter UTF-8 puede partirse entre fragmentos: el decodificador lo conserva hasta completarlo. */
+    const stdoutDecoder = new StringDecoder("utf8");
     let settled = false;
     const timeout = setTimeout(() => {
       child.kill("SIGTERM");
@@ -76,7 +79,7 @@ export async function runDockerProcess(options: DockerProcessAdapterOptions): Pr
         chunks.push(Buffer.from(chunk));
         return;
       }
-      pendingStdout += chunk.toString("utf8");
+      pendingStdout += stdoutDecoder.write(chunk);
       let newline = pendingStdout.indexOf("\n");
       while (newline >= 0) {
         const line = pendingStdout.slice(0, newline);
@@ -106,6 +109,7 @@ export async function runDockerProcess(options: DockerProcessAdapterOptions): Pr
     // El proceso puede salir sin leer stdin (EPIPE): mismo fallo del adaptador, sin excepción no manejada.
     child.stdin?.on("error", () => finish(new Error("docker_runtime_unavailable")));
     child.once("close", (code) => {
+      pendingStdout += stdoutDecoder.end();
       if (pendingStdout.length > 0) chunks.push(Buffer.from(pendingStdout));
       if (onRuntimeDiagnostic && errorChunks.length > 0) {
         const stderr = Buffer.concat(errorChunks).toString("utf8");
