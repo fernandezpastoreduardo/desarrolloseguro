@@ -206,6 +206,7 @@ function flow(links: Partial<FirstEntryPolicyLinkDiscovery>): PrivacyBrowserFlow
     status: "evaluated",
     pageLoaded: true,
     consentPromptDetected: true,
+    rejectCandidatesEvaluated: 1,
     acceptVisibleAtFirstLayer: true,
     rejectVisibleAtFirstLayer: true,
     actionsToAccept: 1,

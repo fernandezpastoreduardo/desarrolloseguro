@@ -1374,7 +1374,7 @@ function makeDomainV4Result(): ReturnType<typeof makeResult> & Record<string, un
 
 function makePrivacyObservation(): PrivacyBrowserObservation {
   const flow = (): PrivacyBrowserFlowObservation => ({
-    status: "evaluated", pageLoaded: true, consentPromptDetected: false,
+    status: "evaluated", pageLoaded: true, consentPromptDetected: false, rejectCandidatesEvaluated: 0,
     acceptVisibleAtFirstLayer: false, rejectVisibleAtFirstLayer: false,
     actionsToAccept: 0, actionsToReject: 0, preferenceWriteAllowed: false,
     rejectionPersistedAfterReload: null, signalHostsAfterChoice: [], completedHostsAfterChoice: [],
@@ -1391,6 +1391,7 @@ function makePrivacyObservation(): PrivacyBrowserObservation {
     accept: flow(), reject: flow(), requestCount: 1, blockedRequestCount: 0,
     vendorControlCoverage: "not_applicable", vendorControlCount: 0, vendorControls: [],
     requestBudgetExceeded: false, thirdPartyRequestHosts: [], receivedBytes: null,
+    bannerDetected: false, candidatesEvaluated: 0,
   };
 }
 

@@ -8,6 +8,7 @@ export function projectionFlow(
     status: "evaluated",
     pageLoaded: true,
     consentPromptDetected: true,
+    rejectCandidatesEvaluated: 1,
     acceptVisibleAtFirstLayer: true,
     rejectVisibleAtFirstLayer: true,
     actionsToAccept: 1,
@@ -69,6 +70,8 @@ export function projectionObservation(
     requestBudgetExceeded: false,
     thirdPartyRequestHosts: [],
     receivedBytes: null,
+    bannerDetected: true,
+    candidatesEvaluated: 1,
     ...overrides,
   };
 }

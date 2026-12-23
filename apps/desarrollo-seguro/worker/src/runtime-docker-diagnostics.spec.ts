@@ -92,6 +92,7 @@ function makePrivacyObservation(): PrivacyBrowserObservation {
     status: "evaluated",
     pageLoaded: true,
     consentPromptDetected: false,
+    rejectCandidatesEvaluated: 0,
     acceptVisibleAtFirstLayer: false,
     rejectVisibleAtFirstLayer: false,
     actionsToAccept: 0,
@@ -156,6 +157,8 @@ function makePrivacyObservation(): PrivacyBrowserObservation {
     requestBudgetExceeded: false,
     thirdPartyRequestHosts: [],
     receivedBytes: null,
+    bannerDetected: false,
+    candidatesEvaluated: 0,
   };
 }
 
