@@ -16,6 +16,8 @@ export type PublicAuditV2HistoryEntry = {
   completedAt: string;
   score: number | null;
   methodology: "current" | "previous";
+  /** T1: nota provisional por HTTP sin cifrar; la nota del informe se muestra marcada como «Provisional». */
+  provisionalHttpNote: boolean;
 };
 
 export type PublicAuditV2ReadApi = ReturnType<typeof createPublicAuditV2ReadApi>;
@@ -101,7 +103,8 @@ export const publicAuditV2ReadApi = createPublicAuditV2ReadApi();
 function parseHistory(input: unknown, hostname: string): PublicAuditV2HistoryEntry[] {
   if (!Array.isArray(input) || input.length > HISTORY_LIMIT) invalidResponse();
   const entries = input.map((item): PublicAuditV2HistoryEntry => {
-    if (!isRecord(item) || !hasExactKeys(item, ["reportId", "hostname", "status", "completedAt", "score", "methodology"]) ||
+    if (!isRecord(item) || !hasExactKeys(item, ["reportId", "hostname", "status", "completedAt", "score", "methodology", "provisionalHttpNote"]) ||
+        typeof item.provisionalHttpNote !== "boolean" ||
         !isOneOf(["current", "previous"] as const, item.methodology) ||
         typeof item.reportId !== "string" || !REPORT_ID.test(item.reportId) || item.hostname !== hostname ||
         !isOneOf(["complete", "incomplete", "failed"] as const, item.status) ||
@@ -116,6 +119,7 @@ function parseHistory(input: unknown, hostname: string): PublicAuditV2HistoryEnt
       completedAt: item.completedAt,
       score: item.score as number | null,
       methodology: item.methodology,
+      provisionalHttpNote: item.provisionalHttpNote,
     };
   });
 

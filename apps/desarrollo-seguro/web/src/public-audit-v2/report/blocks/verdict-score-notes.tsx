@@ -30,11 +30,14 @@ export function VerdictScoreChips({ model }: { model: VerdictModel }) {
 
 /** Textos literales bajo la nota: D6 (provisional, con su plegable cerrado) o D4 (metodología anterior). */
 export function VerdictScoreNotes({ model }: { model: VerdictModel }) {
-  const { score, capValue } = model;
-  if (score.kind !== "scored") return null;
+  const { score, capValue, provisionalHttpNote } = model;
+  // Aviso T1 (HTTP sin cifrar, observación incompleta): texto aprobado, visible aunque la nota no tenga número.
+  const httpNote = provisionalHttpNote === null ? null : <p className="ds-verdict__score-note">{provisionalHttpNote}</p>;
+  if (score.kind !== "scored") return httpNote;
   if (score.provisional) {
     return (
       <>
+        {httpNote}
         <p className="ds-verdict__score-note">{SCORE_V3_COPY.provisionalShort}</p>
         <TechnicalDetails summary={SCORE_V3_COPY.provisionalSummary}>
           <p>{SCORE_V3_COPY.provisionalExtended}</p>
@@ -43,6 +46,13 @@ export function VerdictScoreNotes({ model }: { model: VerdictModel }) {
       </>
     );
   }
-  if (score.methodology === "previous") return <p className="ds-verdict__score-note">{SCORE_V3_COPY.previousMethodologyText}</p>;
-  return null;
+  if (score.methodology === "previous") {
+    return (
+      <>
+        {httpNote}
+        <p className="ds-verdict__score-note">{SCORE_V3_COPY.previousMethodologyText}</p>
+      </>
+    );
+  }
+  return httpNote;
 }
