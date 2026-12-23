@@ -31,11 +31,17 @@ Sin textos pendientes: aprobados por el dictamen n.º 19 (Consulta 14). Decidido
 
 Textos del hallazgo `tls_obsolete_protocols_accepted` en `core/src/public-audit-published-copy-v1.ts` (`FINDING_COPY`). Son los literales aprobados en el dictamen n.º 21 (2026-12-23); el marcador «[versiones detectadas]» se rellena con las versiones acreditadas (`acceptedVersions`).
 
-| Id | Ubicación (archivo y constante, y dónde se ve) | Texto provisional | Motivo |
+| Id | Ubicación (archivo y constante, y dónde se ve) | Literal (dictamen n.º 21) | Estado |
 |---|---|---|---|
 | TR-A1 | `core/src/public-audit-published-copy-v1.ts`, `FINDING_COPY.tls_obsolete_protocols_accepted.title`; título del hallazgo en el informe | El servidor acepta versiones obsoletas de TLS | Literal del dictamen n.º 21 (A.1). |
 | TR-A2 | `core/src/public-audit-published-copy-v1.ts`, `FINDING_COPY.tls_obsolete_protocols_accepted.description`; descripción del hallazgo | Durante el análisis se comprobó que el servidor acepta conexiones mediante versiones obsoletas de TLS ([versiones detectadas]), que no se recomiendan para proteger las comunicaciones actuales. | Literal del dictamen n.º 21 (A.1). El marcador se sustituye por «TLS 1.0», «TLS 1.1» o «TLS 1.0 y TLS 1.1» según la evidencia acreditada. |
 
-## Transporte V2: redirección a HTTPS ausente (corte 3b-3, hallazgo B)
+## Descargo de topes técnicos (dictamen n.º 21, D)
 
-Pendiente de la implementación del hallazgo B; sus textos se añadirán aquí en el mismo commit.
+Los topes técnicos (certificado caducado y redirección a HTTPS) no usan el descargo de incumplimientos legales. Literal: «La evaluación global está limitada a un máximo de [N] sobre 100 por una deficiencia técnica acreditada, conforme a los criterios de evaluación de DesarrolloSeguro.» Pendiente de aplicar en la presentación del informe: el código del informe aún no tiene un descargo específico para topes técnicos.
+
+## Transporte V2: criterio HSTS a confirmar (hallazgo B, dictamen n.º 22 §1.3)
+
+| Id | Criterio | Literal publicado | Estado |
+|---|---|---|---|
+| TR-B3 | Cabecera HSTS inválida, recibida solo por HTTP o con `max-age=0`: no se publica «activa» | «No se identificó una cabecera HSTS activa en las respuestas HTTPS examinadas.» | Decidido por el desarrollador (modales, 2026-12-23); pendiente de confirmación del abogado. |

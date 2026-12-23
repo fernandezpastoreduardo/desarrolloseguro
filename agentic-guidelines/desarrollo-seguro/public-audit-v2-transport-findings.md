@@ -57,24 +57,104 @@ Dos hallazgos técnicos acreditados del informe V2 que nacen de la medición de 
 - Worker: el adaptador transmite los campos; el agregado publica el hallazgo solo si hay versión obsoleta aceptada; el perfil `transport-v1` pide la sonda y `domain-v1…v5` no cambian.
 - Recorrido integrado: un servidor que acepta TLS 1.0 produce el hallazgo; uno que solo acepta 1.2/1.3 no lo produce.
 
-## B. Sin redirección a HTTPS o final en HTTP
+## B. HTTP sin cifrar (corte: variante A y HSTS)
 
-### Medición
+Decisiones del desarrollador (modales, 2026-12-23) y dictamen n.º 22 (aprobado). Este corte cubre solo la variante A y HSTS. Las variantes B (navegación final en HTTP) y C (HTTPS redirige a HTTP) quedan en `wanna-bes.md` hasta autorizar medir la cadena. No se añade ninguna petición nueva.
 
-- La petición de `DS-HTTP-01` ya existente (`GET http://<host>:80/`) es la fuente. No se añade ninguna petición.
-- Evidencia `http` de la portada: `finalScheme` `http` con `statusCode` y `redirect` (cuando lo hay).
+### Contrato y medición
 
-### Reglas
+- La fuente es la respuesta de `DS-HTTP-01` (`GET http://<host>:80/`) que ya existe.
+- La portada respondida por `http://` NO entra en el bundle de captura ni en la navegación: el contrato de `navigation-events` no se relaja. El hallazgo se publica desde una medición de transporte separada. Cómo representar esa medición en el contrato de la run (nueva evidencia de transporte, su parser, evidencia publicada y validación causal) requiere decisión previa del desarrollador, porque toca contratos de core.
+- Tampoco cambia `DS-HTTP-01` para la portada en `https`.
 
-1. Hallazgo si la respuesta de la portada se obtiene por `http://` y el estado es 2xx (sirve contenido sin HTTPS), o si es un 3xx cuya cadena termina en `http://`.
-2. Sin hallazgo si la respuesta final es `https`, si la respuesta es 4xx/5xx (eso lo cubre otra regla), o si la medición no está disponible.
-3. Certeza `confirmed`, gravedad `grave`, tope de nota 50 (`https_redirect_missing` en el catálogo de topes).
+### Composición del hecho de transporte (tarea 2)
 
-### Criterios de aceptación
+- El hecho `transport_http_homepage` (tipo y parser en core, `public-audit-transport-http-homepage-v2.ts`) entra en `deterministicMeasurements.evidence` de la run solo si el llamador lo aporta. Sin él (bandera apagada, por defecto) la run, el informe y el golden no cambian.
+- El hecho se construye desde la respuesta de DS-HTTP-01 ya existente, solo si `finalScheme` es `http` con estado numérico (`buildTransportHttpHomepageFactV2`). No hay peticiones nuevas.
+- El hecho es autocontenido: lleva `hostname`, `observedAt` y `statusCode`, y su validez la fija su parser (más: UUID, ventana temporal de la run y host de la run). No se cruza con el bundle de captura ni con la navegación, que no se tocan.
+- Evidencia publicada (tarea 3a): el hecho se publica como fila `transport_http_homepage` (`type`, `hostname`, `scheme` `http`, `statusCode`, `phase` `before_consent`, sin cuerpo ni cabeceras). El proyector la construye directamente desde la medición (no hay fila de captura que correlacionar) y el validador del informe la acepta vía `parsePublicAuditPublishedEvidenceV1`. Con la bandera apagada no aparece ninguna fila y el golden no cambia. Su presentación y el hallazgo llegan en tareas posteriores.
+- Persistencia revisada: la restricción `ds_public_audit_reports_v2_aggregate_check` (migración 090) solo valida versión de política, identificador de run, host y versión del contrato de captura; ninguna restricción enumera tipos de evidencia V2. La run se guarda como JSON y la validación del tipo ocurre en core al publicar. No hace falta migración para este tipo.
+- Prueba con socket real (`public-audit-transport-http-homepage-socket-v2.spec.ts`): un servidor HTTP de loopback responde 200 por HTTP; la sonda DS-HTTP-01 existente se ejecuta sin cambios (solo se redirige el destino de la conexión a loopback) y el hecho resultante lleva a hallazgo variante A.
+- Pendiente antes de activar la bandera: validar con `pnpm ci:verify postgres` (tarea aparte) y la regla/hallazgo de la variante A (tarea 3b).
 
-- Core: evaluación, copy, regla causal, tope de nota y validación causal con válidos y manipulados.
-- Worker: el adaptador conserva `finalScheme: "http"` en lugar de devolver `http_metadata_unavailable`; el agregado publica el hallazgo; los casos con `https` no cambian el informe.
-- Recorrido integrado con evidencia real en la sonda de transporte.
+### Regla (variante A)
+
+1. Hallazgo solo si la respuesta de la portada por `http://` es 2xx: el servidor sirvió contenido sin redirigir a HTTPS. Certeza `confirmed`, gravedad `grave`, `classification: "technical"`, sin preceptos ni fuentes.
+2. Sin hallazgo si la respuesta es 3xx (no se sigue el destino; corresponde a B/C), si HTTP solo devuelve error 4xx/5xx o un rechazo de conexión, si HTTP está deshabilitado y HTTPS funciona. Estos casos se muestran como «Evaluada — Sin hallazgo», sin bloque público. El código HTTP por sí solo no decide: importa el contenido servido.
+3. Timeout: «No concluyente». Error de herramienta: «No evaluada».
+4. Tope de nota 50 con el literal técnico del descargo D (ver «Cableado de topes de transporte»).
+
+### Literales (aprobados, dictamen n.º 22)
+
+- Título: «El sitio sirve su contenido mediante HTTP sin cifrar».
+- Variante A: «Durante el análisis se comprobó que, al acceder a [dirección examinada] mediante HTTP, el servidor sirvió contenido sin redirigir la conexión a HTTPS.»
+- Nota de origen, visible junto al hallazgo (no solo en el detalle técnico): «Este resultado describe el comportamiento del servidor ante una solicitud directa de la herramienta de análisis. El comportamiento de un navegador que aplique una política HSTS puede ser diferente.»
+
+### HSTS (RFC 6797)
+
+Se registra por separado el comportamiento del servidor y el del navegador.
+
+- Activa: «Durante el análisis se identificó una política HSTS activa. Los navegadores compatibles que ya conocen esta política utilizarán HTTPS para las conexiones comprendidas en su ámbito de aplicación.» Solo con una cabecera válida recibida por HTTPS y `max-age > 0`. Nunca si la cabecera es inválida, llega por HTTP o tiene `max-age=0`.
+- No observada: «No se identificó una cabecera HSTS activa en las respuestas HTTPS examinadas.»
+- No evaluada: «No se ha podido determinar la existencia de una política HSTS activa.»
+- Decidido por el desarrollador (modales, 2026-12-23), a confirmar por el abogado: una cabecera inválida, recibida solo por HTTP o con `max-age=0` se publica con el literal «No se identificó una cabecera HSTS activa en las respuestas HTTPS examinadas.» (coherente con el dictamen 22 §1.3).
+- Lectura NUEVA solo para V2 (`max-age`, `includeSubDomains`, vía HTTPS o HTTP). El booleano `hsts` de `DS-HDR-01` y todo lo que use V1 o `/app/` no cambia.
+
+### Criterios de aceptación (cuando se implemente)
+
+- Core: evidencia y regla de la variante A con válidos y no válidos; literales; nota de origen; validación causal con manipulados.
+- Worker: la medición separada produce el hallazgo solo con 2xx por HTTP; HTTP con solo error queda «Evaluada — Sin hallazgo»; timeout y error de herramienta no producen hallazgo.
+- Presentación: título, literal, nota de origen y tope visibles; HSTS con sus tres literales.
+- Los perfiles V1 (`/app/`) no cambian.
+
+## Cableado de topes de transporte
+
+- `SCORE_CAP_VALUES` declara `tls_certificate_expired` (50) y `https_redirect_missing` (50). El cálculo de topes debe activarlos desde los hallazgos publicados, no solo desde `tracker_storage_before_choice_v1`.
+- `capFindings` (worker, `public-audit-v2-score-v3-source.ts`) recibe el código de cada hallazgo. Activa:
+  - `tls_certificate_failure_v1` con código `tls_certificate_expired` y gravedad grave o crítica, con motivo `tls_certificate_expired`;
+  - `https_redirect_missing_v1` con gravedad grave o crítica, con motivo `https_redirect_missing`.
+  - Los otros códigos de certificado (autofirmado, nombre, no verificable) no tienen tope.
+- Criterios: prueba de nota con cada tope; regresión: un informe sin esos hallazgos produce la misma nota y las mismas filas (golden sin cambios).
+
+## Producción de los hechos de transporte (tarea 4, diseño opción B)
+
+Decisión del desarrollador (opción B): la política HSTS y el hecho HTTP viajan por un canal aditivo opcional, separado de la evidencia V1. Ninguna clave nueva entra en DS-HDR-01 ni en la captura.
+
+### Canal aditivo de la sonda
+
+- `observeHeaders` (`worker/src/transport-v1-network-observer.ts`) devuelve, además de `TransportV1ProbeResult`, un campo opcional `hstsPolicy: PublicAuditHstsPolicyV2`. Solo se rellena cuando `page.tlsAuthorized` es verdadero; si no, el campo está ausente.
+- `TransportV1ProbeResult.evidence` no cambia. El campo `hstsPolicy` nunca se escribe en `evidence`.
+- El ejecutor de red expone el campo a la baseline como salida opcional nueva (`transportHsts`), junto a las filas. No es una fila de control ni una clave de `allowedFields`.
+- Sin bandera o sin llamador productivo, el campo no se lee: la baseline, las filas y el golden quedan idénticos.
+
+### Contratos que NO se tocan
+
+- `allowedFields` y `requiredFields` de DS-HTTP-01 y DS-HDR-01 (`public-audit-deterministic-baseline-v1.ts`).
+- `TransportV1Evidence` y la evidencia V1 de DS-HDR-01.
+- Captura: `core/src/public-audit-navigation-events-v1.ts`, `core/src/public-audit-capture-deterministic-facts-v2.ts` (`parseSecurityHeaders` con claves exactas) y el adaptador `public-audit-baseline-adapter-v2.ts`.
+- Golden de flags apagados.
+
+### Productor (llamador de producción)
+
+- Módulo nuevo en `worker/` (`public-audit-transport-facts-producer-v2.ts`), con una sola responsabilidad: convertir la baseline y el canal aditivo en hechos. No hace peticiones.
+- `transport_http_homepage`: `buildTransportHttpHomepageFactV2` sobre la fila DS-HTTP-01 de la baseline. Sale de `requestPinnedHttpUpgrade`, no de la sonda HTTPS.
+- `transport_hsts_policy`: `buildTransportHstsPolicyFactV2` sobre el campo `transportHsts` del canal aditivo.
+- Se pasan al agregado (`transportHttpHomepage`, `transportHstsPolicy`) solo con la bandera de transporte V2 encendida. Con la bandera apagada el productor no se invoca.
+
+### Diagnóstico cuando la sonda no responde
+
+- Si DS-HDR-01 no está `observed`, o el canal no trae `hstsPolicy` por ausencia de TLS autorizado o error de sonda, el productor emite `transport_hsts_policy` con `state: "not_evaluated"` y campos `null`. No se inventa ni `active` ni `not_observed`.
+- La causa (`errorCode` o `headers_metadata_unavailable`) queda en la cobertura de la run, como hoy. El hecho no la repite.
+- Si DS-HTTP-01 no está `observed`, no se emite `transport_http_homepage` (no hay hecho que publicar).
+
+### Criterios de aceptación (tests antes del código)
+
+1. Sonda con TLS autorizado y cabecera: el canal lleva `hstsPolicy` y el productor produce `active`/`not_observed` según la evaluación.
+2. Sonda con TLS no autorizado o error: no hay campo; el productor produce `not_evaluated` con campos `null`.
+3. Con la bandera apagada: ni canal leído, ni productor invocado, ni claves nuevas en filas ni evidencia; golden idéntico.
+4. `allowedFields` de DS-HDR-01 y `TransportV1Evidence` sin cambios. `allowedFields` filtra: una clave de sonda fuera del conjunto se descarta, no hace fallar la fila. Test ya existente en `worker/src/public-audit-deterministic-baseline-v1.spec.ts` («keeps DS-HDR-01 closed…»): `hstsMaxAgeSeconds` no aparece en la evidencia.
+5. Captura intacta: `parseSecurityHeaders` sigue rechazando claves extra.
+6. Integración: run completa con bandera encendida produce ambos hechos en la composición y en la proyección publicada, con evidencia de cada etapa.
 
 ## Verificación
 

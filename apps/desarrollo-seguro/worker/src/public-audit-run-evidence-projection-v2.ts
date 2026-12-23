@@ -12,12 +12,15 @@ import { projectPublicAuditDeterministicMeasurementsV2 } from "./public-audit-de
 import { projectPublicAuditPublishedEvidenceV2 } from "./public-audit-published-evidence-projector-v2.js";
 
 const INPUT_KEYS = ["bundle", "navigationEvents", "startedAt", "completedAt"];
+const OPTIONAL_INPUT_KEYS = ["transportHttpHomepage"];
 
 export type PublicAuditRunEvidenceProjectionV2Input = {
   bundle: PublicAuditCaptureBundleV2;
   navigationEvents: unknown;
   startedAt: string;
   completedAt: string;
+  /** Hechos `transport_http_homepage` (tarea 2 del hallazgo B). Ausente: las mediciones no cambian. */
+  transportHttpHomepage?: readonly unknown[];
 };
 
 export type PublicAuditRunEvidenceProjectionV2 = {
@@ -33,7 +36,7 @@ export function projectPublicAuditRunEvidenceV2(
   input: PublicAuditRunEvidenceProjectionV2Input,
 ): PublicAuditRunEvidenceProjectionV2 {
   try {
-    if (!isRecord(input) || !hasExactKeys(input, INPUT_KEYS) || !isCanonicalUtc(input.startedAt) ||
+    if (!isRecord(input) || !hasExactKeys(input, INPUT_KEYS, OPTIONAL_INPUT_KEYS) || !isCanonicalUtc(input.startedAt) ||
         !isCanonicalUtc(input.completedAt) || Date.parse(input.startedAt) > Date.parse(input.completedAt)) invalid();
     const bundle = requireValidatedPublicAuditCaptureBundleV2(input.bundle);
     const navigationEvents = parsePublicAuditNavigationEventsV1(input.navigationEvents, {
@@ -46,6 +49,7 @@ export function projectPublicAuditRunEvidenceV2(
       completedAt: input.completedAt,
       facts: bundle.deterministicFacts,
       navigationEvents,
+      ...(input.transportHttpHomepage === undefined ? {} : { transportHttpHomepage: input.transportHttpHomepage }),
     });
     const publishedEvidence = projectPublicAuditPublishedEvidenceV2(
       bundle.deterministicFacts,
@@ -68,9 +72,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
     (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 }
 
-function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+function hasExactKeys(value: Record<string, unknown>, keys: readonly string[], optional: readonly string[] = []): boolean {
   const actual = Reflect.ownKeys(value);
-  return actual.length === keys.length && actual.every((key) => typeof key === "string" && keys.includes(key));
+  return actual.every((key) => typeof key === "string" && (keys.includes(key) || optional.includes(key))) &&
+    keys.every((key) => Object.hasOwn(value, key));
 }
 
 function isCanonicalUtc(value: unknown): value is string {
