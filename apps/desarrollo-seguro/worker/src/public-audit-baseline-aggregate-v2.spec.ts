@@ -307,6 +307,7 @@ describe("assemblePublicAuditBaselineAggregateV2 TLS obsoleto (corte 3b-3, halla
     const obsolete = report.findings.filter(({ findingCode }) => findingCode === "tls_obsolete_protocols_accepted");
     expect(obsolete).toEqual([expect.objectContaining({
       classification: "technical", severity: "moderate", certainty: "confirmed", legalBasisRefs: [], sourceRefs: [],
+      acceptedVersions: ["TLS 1.0"],
     })]);
     const tlsRows = run.deterministicMeasurements.evidence.filter((row) => row.kind === "tls");
     expect(tlsRows.some((row) => (row as { tls10Accepted?: boolean }).tls10Accepted === true)).toBe(true);

@@ -27,8 +27,15 @@ describe("TLS obsolete protocol finding", () => {
     expect(finding).toEqual({
       findingId: FINDING_ID, findingCode: "tls_obsolete_protocols_accepted", classification: "technical",
       phase: "before_consent", status: "accredited", severity: "moderate", certainty: "confirmed",
-      evidenceRefs: ["a", "b"], sourceRefs: [], legalBasisRefs: [],
+      evidenceRefs: ["a", "b"], sourceRefs: [], legalBasisRefs: [], acceptedVersions: ["TLS 1.0", "TLS 1.1"],
     });
+  });
+
+  it("lists only the accepted versions, in fixed order, as published labels", () => {
+    expect(evaluatePublicAuditTlsObsoleteProtocolsFindingV1(
+      run(tls("a", { tls11Accepted: true })), FINDING_ID)?.acceptedVersions).toEqual(["TLS 1.1"]);
+    expect(evaluatePublicAuditTlsObsoleteProtocolsFindingV1(
+      run(tls("a", { tls10Accepted: true })), FINDING_ID)?.acceptedVersions).toEqual(["TLS 1.0"]);
   });
 
   it("credits nothing when the obsolete versions are rejected, absent or measured after a consent action", () => {
@@ -59,7 +66,7 @@ describe("validation of the TLS obsolete protocol group", () => {
   const measuredEvidence = tls("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", { tls10Accepted: true, tls11Accepted: false });
   const finding = { findingId: FINDING_ID, findingCode: "tls_obsolete_protocols_accepted", classification: "technical",
     phase: "before_consent", status: "accredited", severity: "moderate", certainty: "confirmed",
-    evidenceRefs: [measuredEvidence.evidenceRef], sourceRefs: [], legalBasisRefs: [] };
+    evidenceRefs: [measuredEvidence.evidenceRef], sourceRefs: [], legalBasisRefs: [], acceptedVersions: ["TLS 1.0"] };
   const group = { factGroupRef: "tls-obsolete-protocols-1", causalRuleRef: PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOLS_RULE_V1,
     findingIds: [FINDING_ID], evidenceRefs: [measuredEvidence.evidenceRef] };
   const publishedRow = { evidenceRef: measuredEvidence.evidenceRef, type: "tls", phase: "before_consent", hostname: HOST,
@@ -79,6 +86,8 @@ describe("validation of the TLS obsolete protocol group", () => {
     ["a published flag that differs", { published: { tls10Accepted: false } }],
     ["a published flag removed", { published: { tls10Accepted: undefined } }],
     ["a wrong severity", { finding: { severity: "grave" } }],
+    ["a version list that differs from the measurement", { finding: { acceptedVersions: ["TLS 1.1"] } }],
+    ["a missing version list", { finding: { acceptedVersions: undefined } }],
     ["a legal classification", { finding: { classification: "legal" } }],
     ["another evidence type", { published: { type: "dns" } }],
   ])("rejects %s", (_name, changes) => {

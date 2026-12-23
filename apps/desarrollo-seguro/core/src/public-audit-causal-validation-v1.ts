@@ -139,7 +139,8 @@ function validateTlsObsoleteProtocolsGroup(
       finding.certainty !== "confirmed" || finding.phase !== "before_consent") return false;
   const expected = evaluatePublicAuditTlsObsoleteProtocolsFindingV1(context.run, finding.findingId);
   if (!expected || expected.severity !== finding.severity ||
-      !sameRefs(expected.evidenceRefs, finding.evidenceRefs) || !sameRefs(expected.evidenceRefs, group.evidenceRefs)) return false;
+      !sameRefs(expected.evidenceRefs, finding.evidenceRefs) || !sameRefs(expected.evidenceRefs, group.evidenceRefs) ||
+      !finding.acceptedVersions || !sameRefs(expected.acceptedVersions ?? [], finding.acceptedVersions)) return false;
   const publishedEvidence = new Map(context.evidence.map((evidence) => [evidence.evidenceRef, evidence]));
   const measured = new Map(context.run.deterministicMeasurements.evidence.map((evidence) => [evidence.evidenceRef, evidence]));
   return expected.evidenceRefs.every((evidenceRef) => {

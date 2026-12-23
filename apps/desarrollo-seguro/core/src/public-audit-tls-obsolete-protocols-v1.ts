@@ -7,6 +7,15 @@ export const PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOLS_FINDING_CODE_V1 = "tls_obsolete
 /** Campos de versión obsoleta de la evidencia TLS. Solo existen cuando la sonda de versiones se ejecutó. */
 export const PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOL_FIELDS_V1 = ["tls10Accepted", "tls11Accepted"] as const;
 
+/** Versiones publicables del hallazgo, en orden fijo. Cierra el contrato: no admite texto libre. */
+export const PUBLIC_AUDIT_OBSOLETE_TLS_VERSIONS_V1 = ["TLS 1.0", "TLS 1.1"] as const;
+export type PublicAuditObsoleteTlsVersionV1 = (typeof PUBLIC_AUDIT_OBSOLETE_TLS_VERSIONS_V1)[number];
+
+const VERSION_FIELD_V1: Record<PublicAuditObsoleteTlsVersionV1, (typeof PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOL_FIELDS_V1)[number]> = {
+  "TLS 1.0": "tls10Accepted",
+  "TLS 1.1": "tls11Accepted",
+};
+
 type TlsEvidence = Extract<PublicAuditRunV2["deterministicMeasurements"]["evidence"][number], { kind: "tls" }>;
 
 /**
@@ -41,11 +50,12 @@ export function evaluatePublicAuditTlsObsoleteProtocolsFindingV1(
   run: PublicAuditRunV2,
   findingId: string,
 ): PublicAuditFindingV1 | null {
-  const evidenceRefs = run.deterministicMeasurements.evidence
+  const accepting = run.deterministicMeasurements.evidence
     .filter((evidence): evidence is TlsEvidence => evidence.kind === "tls" && evidence.phase === "before_consent" &&
-      evidence.checkpoint === "initial" && acceptedObsoleteTlsVersionsV1(evidence).length > 0)
-    .map(({ evidenceRef }) => evidenceRef);
-  if (evidenceRefs.length === 0) return null;
+      evidence.checkpoint === "initial" && acceptedObsoleteTlsVersionsV1(evidence).length > 0);
+  if (accepting.length === 0) return null;
+  const acceptedVersions = PUBLIC_AUDIT_OBSOLETE_TLS_VERSIONS_V1.filter((version) =>
+    accepting.some((evidence) => evidence[VERSION_FIELD_V1[version]] === true));
   return {
     findingId,
     findingCode: PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOLS_FINDING_CODE_V1,
@@ -54,7 +64,8 @@ export function evaluatePublicAuditTlsObsoleteProtocolsFindingV1(
     status: "accredited",
     severity: "moderate",
     certainty: "confirmed",
-    evidenceRefs: [...new Set(evidenceRefs)],
+    evidenceRefs: [...new Set(accepting.map(({ evidenceRef }) => evidenceRef))],
+    acceptedVersions,
     sourceRefs: [],
     legalBasisRefs: [],
   };

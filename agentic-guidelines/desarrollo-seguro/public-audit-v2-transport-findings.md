@@ -38,9 +38,15 @@ Dos hallazgos técnicos acreditados del informe V2 que nacen de la medición de 
 2. Sin hallazgo si ambos valores son `false` o ausentes.
 3. Gravedad `moderate`, certeza `confirmed`, sin tope de nota.
 
+### Contrato publicado de las versiones
+
+- El hallazgo publicado lleva `acceptedVersions`: lista cerrada de los valores `"TLS 1.0"` y `"TLS 1.1"`, en ese orden fijo, sin texto libre, sin duplicados ni listas vacías. Solo existe en `tls_obsolete_protocols_accepted`; es obligatoria en el hallazgo acreditado y prohibida en el resto de hallazgos. Un candidato puede omitirla.
+- Se proyecta desde la evidencia acreditada: `"TLS 1.0"` si `tls10Accepted === true`, `"TLS 1.1"` si `tls11Accepted === true`, sobre las mismas filas que el hallazgo.
+- La validación causal compara la lista con la que sale de las mediciones; una lista distinta o ausente invalida el grupo. El contrato V1 (`public-audit-findings-v1`) no cambia para los demás códigos.
+
 ### Criterios de aceptación
 
-- Core: campos nuevos en la evidencia `tls` (medición, captura y publicación), evaluación `tls_obsolete_protocols_accepted`, copy, regla causal y validación causal con válidos y manipulados.
+- Core: campos nuevos en la evidencia `tls` (medición, captura y publicación), evaluación `tls_obsolete_protocols_accepted` con `acceptedVersions`, copy, regla causal y validación causal con válidos y manipulados (lista distinta, ausente).
 - Worker: el adaptador transmite los campos; el agregado publica el hallazgo solo si hay versión obsoleta aceptada; el perfil `transport-v1` pide la sonda y `domain-v1…v5` no cambian.
 - Recorrido integrado: un servidor que acepta TLS 1.0 produce el hallazgo; uno que solo acepta 1.2/1.3 no lo produce.
 

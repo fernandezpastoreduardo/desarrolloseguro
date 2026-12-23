@@ -99,6 +99,42 @@ describe("parsePublicAuditFindingsV1", () => {
   });
 });
 
+describe("acceptedVersions of the obsolete TLS finding", () => {
+  const tlsFinding = () => ({
+    ...accreditedFinding(),
+    findingCode: "tls_obsolete_protocols_accepted",
+    classification: "technical",
+    severity: "moderate",
+    phase: "before_consent",
+    acceptedVersions: ["TLS 1.0", "TLS 1.1"],
+  });
+
+  it("accepts the closed list of obsolete versions in fixed order", () => {
+    expect(parsePublicAuditFindingsV1([tlsFinding()], context)).toMatchObject([{ acceptedVersions: ["TLS 1.0", "TLS 1.1"] }]);
+    expect(parsePublicAuditFindingsV1([{ ...tlsFinding(), acceptedVersions: ["TLS 1.1"] }], context))
+      .toMatchObject([{ acceptedVersions: ["TLS 1.1"] }]);
+  });
+
+  it.each([
+    ["free text", ["TLSv1.1"]],
+    ["an unknown version", ["TLS 1.2"]],
+    ["an empty list", []],
+    ["a duplicate", ["TLS 1.1", "TLS 1.1"]],
+    ["an unordered list", ["TLS 1.1", "TLS 1.0"]],
+    ["a non-array value", "TLS 1.0"],
+  ])("rejects %s", (_name, acceptedVersions) => {
+    expect(() => parsePublicAuditFindingsV1([{ ...tlsFinding(), acceptedVersions }], context))
+      .toThrow("public_audit_findings_invalid");
+  });
+
+  it("requires the list on an accredited obsolete TLS finding and forbids it on other findings", () => {
+    const withoutList = { ...tlsFinding(), acceptedVersions: undefined };
+    expect(() => parsePublicAuditFindingsV1([withoutList], context)).toThrow("public_audit_findings_invalid");
+    expect(() => parsePublicAuditFindingsV1([{ ...accreditedFinding(), acceptedVersions: ["TLS 1.0"] }], context))
+      .toThrow("public_audit_findings_invalid");
+  });
+});
+
 function candidateFinding() {
   return {
     findingId: "c4f6db14-e640-47be-8f02-dcb32e745d23",
