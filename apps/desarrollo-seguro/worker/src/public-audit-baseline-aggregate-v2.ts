@@ -2,15 +2,18 @@ import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/
 import {
   PUBLIC_AUDIT_DNS_NON_PUBLIC_RULE_V1,
   PUBLIC_AUDIT_HTTP_SERVER_ERROR_RULE_V1,
+  PUBLIC_AUDIT_HTTPS_MISSING_RULE_V2,
   PUBLIC_AUDIT_SECURITY_HEADER_RULE_V1,
   PUBLIC_AUDIT_TLS_CERTIFICATE_RULE_V1,
   PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOLS_RULE_V1,
   createPublicAuditCausalValidationV1,
   evaluatePublicAuditDnsNonPublicFindingV1,
   evaluatePublicAuditHttpServerErrorFindingV1,
+  evaluatePublicAuditHttpsMissingFindingV2,
   evaluatePublicAuditSecurityHeaderFindingsV1,
   evaluatePublicAuditTlsCertificateFindingV1,
   evaluatePublicAuditTlsObsoleteProtocolsFindingV1,
+  parseTransportHttpHomepageEvidenceV2,
   type PublicAuditCaptureCaptureCauseV2,
   type PublicAuditFindingV1,
   type PublicAuditRunV2,
@@ -136,12 +139,21 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
   const obsoleteProtocolsFinding = obsoleteProtocolsProbe === null
     ? null
     : { ...obsoleteProtocolsProbe, findingId: input.createId() };
+  // Reads only the transport rows the run measured (absent with the flag off): no identifier is consumed without them.
+  const transportRows = measuredRun.deterministicMeasurements.evidence
+    .filter((evidence) => evidence.kind === "transport_http_homepage")
+    .map((evidence) => parseTransportHttpHomepageEvidenceV2(evidence));
+  const httpsMissingProbe = evaluatePublicAuditHttpsMissingFindingV2(transportRows, "pending");
+  const httpsMissingFinding = httpsMissingProbe === null
+    ? null
+    : { ...httpsMissingProbe, findingId: input.createId() };
   const headerFindings = evaluatePublicAuditSecurityHeaderFindingsV1(measuredRun, input.createId);
   const serverErrorFinding = evaluatePublicAuditHttpServerErrorFindingV1(measuredRun, input.createId());
   const dnsFinding = evaluatePublicAuditDnsNonPublicFindingV1(measuredRun, input.createId());
   const findings = [
     ...(dnsFinding ? [dnsFinding] : []), ...(tlsFinding ? [tlsFinding] : []),
     ...(obsoleteProtocolsFinding ? [obsoleteProtocolsFinding] : []),
+    ...(httpsMissingFinding ? [httpsMissingFinding] : []),
     ...(serverErrorFinding ? [serverErrorFinding] : []),
     ...headerFindings, ...legal.findings,
   ];
@@ -157,6 +169,12 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
       causalRuleRef: PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOLS_RULE_V1,
       findingIds: [obsoleteProtocolsFinding.findingId],
       evidenceRefs: obsoleteProtocolsFinding.evidenceRefs,
+    }] : []),
+    ...(httpsMissingFinding ? [{
+      factGroupRef: `https-redirect-missing-${httpsMissingFinding.findingId}`,
+      causalRuleRef: PUBLIC_AUDIT_HTTPS_MISSING_RULE_V2,
+      findingIds: [httpsMissingFinding.findingId],
+      evidenceRefs: httpsMissingFinding.evidenceRefs,
     }] : []),
     ...(dnsFinding ? [{
       factGroupRef: `dns-no-public-address-${dnsFinding.findingId}`,

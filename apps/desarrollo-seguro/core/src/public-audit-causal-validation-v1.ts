@@ -27,6 +27,11 @@ import {
   evaluatePublicAuditTlsObsoleteProtocolsFindingV1,
 } from "./public-audit-tls-obsolete-protocols-v1.js";
 import {
+  PUBLIC_AUDIT_HTTPS_MISSING_FINDING_CODE_V2,
+  PUBLIC_AUDIT_HTTPS_MISSING_RULE_V2,
+  validatePublicAuditHttpsMissingFindingV2,
+} from "./public-audit-transport-http-homepage-v2.js";
+import {
   PUBLIC_AUDIT_TLS_CERTIFICATE_FINDING_CODES_V1,
   PUBLIC_AUDIT_TLS_CERTIFICATE_RULE_V1,
   evaluatePublicAuditTlsCertificateFindingV1,
@@ -148,6 +153,30 @@ function validateTlsObsoleteProtocolsGroup(
     return isRecord(published) && isRecord(measurement) && published.type === "tls" && measurement.kind === "tls" &&
       published.phase === "before_consent" && published.hostname === measurement.hostname &&
       published.tls10Accepted === measurement.tls10Accepted && published.tls11Accepted === measurement.tls11Accepted;
+  });
+}
+
+/**
+ * Verifies that an accredited plain-http finding is exactly what the measured `transport_http_homepage` rows prove: the
+ * finding is recomputed from the run's rows, and each cited evidence has its published row with the same host and status.
+ */
+function validateHttpsRedirectMissingGroup(
+  group: PublicAuditFactGroupV2,
+  context: PublicAuditCausalGroupValidationContextV2,
+): boolean {
+  if (group.findingIds.length !== 1) return false;
+  const finding = context.findings.find(({ findingId }) => findingId === group.findingIds[0]);
+  if (!finding || finding.findingCode !== PUBLIC_AUDIT_HTTPS_MISSING_FINDING_CODE_V2 ||
+      finding.status !== "accredited" || finding.classification !== "technical" ||
+      finding.certainty !== "confirmed" || finding.phase !== "before_consent") return false;
+  const measured = context.run.deterministicMeasurements.evidence.filter((evidence) => evidence.kind === "transport_http_homepage");
+  if (!validatePublicAuditHttpsMissingFindingV2(finding, measured) || !sameRefs(finding.evidenceRefs, group.evidenceRefs)) return false;
+  const published = new Map(context.evidence.map((evidence) => [evidence.evidenceRef, evidence]));
+  return group.evidenceRefs.every((evidenceRef) => {
+    const row = published.get(evidenceRef);
+    const measurement = measured.find((evidence) => evidence.evidenceRef === evidenceRef);
+    return isRecord(row) && isRecord(measurement) && row.type === "transport_http_homepage" &&
+      row.hostname === measurement.hostname && row.statusCode === measurement.statusCode;
   });
 }
 
@@ -472,6 +501,11 @@ export function validatePublicAuditCausalGroupV1(
         Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&
         Array.isArray(context.findings) && Array.isArray(context.evidence) && isRecord(context.run)) {
       return validateTlsObsoleteProtocolsGroup(group, context);
+    }
+    if (isRecord(group) && group.causalRuleRef === PUBLIC_AUDIT_HTTPS_MISSING_RULE_V2 &&
+        Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&
+        Array.isArray(context.findings) && Array.isArray(context.evidence) && isRecord(context.run)) {
+      return validateHttpsRedirectMissingGroup(group, context);
     }
     if (isRecord(group) && group.causalRuleRef === PUBLIC_AUDIT_DNS_NON_PUBLIC_RULE_V1 &&
         Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&
