@@ -40,7 +40,7 @@ export function StageNow({ view, onOpenReport }: { view: ProgressView; onOpenRep
   if (step !== null) {
     return (
       <div className="ds-stage-now">
-        <p className="ds-stage-now__eyebrow"><span className="ds-stage-now__pulse" aria-hidden="true" />Qué estamos comprobando</p>
+        <p className="ds-stage-now__eyebrow">Qué estamos comprobando</p>
         <h2>{step.name}</h2>
         <Pictogram name={STAGE_PICTOGRAMS[step.stage]} className="ds-stage-now__picture" />
         <p>{step.working}</p>

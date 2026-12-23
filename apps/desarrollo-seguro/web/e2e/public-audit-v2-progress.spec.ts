@@ -117,9 +117,8 @@ test("is reachable with the keyboard and respects reduced motion", async ({ page
 
   await serveJob(page, [running("capture", "started")]);
   await page.reload();
-  const pulse = page.locator(".ds-stage-now__pulse");
-  await expect(pulse).toBeVisible();
-  expect(await pulse.evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
+  await expect(page.getByText("Qué estamos comprobando")).toBeVisible();
+  await expect(page.locator(".ds-stage-now__pulse")).toHaveCount(0);
 });
 
 test("rejects a malformed link without calling the API", async ({ page }) => {
@@ -240,6 +239,7 @@ test.describe("follows the active stage on a phone", () => {
     expect(names).toContain("ds-stage-glow-lap");
     expect(names).toContain("ds-glyph-wave");
     expect(names).not.toContain("ds-stage-now-sweep");
+    await expect(page.locator(".ds-stage-now__pulse")).toHaveCount(0);
   });
 
   test("moves only the indeterminate bar between phases (P-4)", async ({ page }) => {

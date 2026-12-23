@@ -41,6 +41,7 @@ describe("StageNow", () => {
     show({ progress: { stage: "capture", code: "started" } });
     expect(screen.getByText("Qué estamos comprobando")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Anotar qué ocurre" })).toBeInTheDocument();
+    expect(document.querySelector(".ds-stage-now__pulse")).toBeNull();
   });
 
   const bar = () => document.querySelector(".ds-stage-now__transition");
@@ -49,7 +50,6 @@ describe("StageNow", () => {
     show({ progress: { stage: "deterministic_checks", code: "completed" } });
     expect(bar()).toHaveAttribute("aria-hidden", "true");
     expect(bar()).toHaveTextContent("");
-    expect(document.querySelector(".ds-stage-now__pulse")).toBeNull();
   });
 
   it("shows the bar while the analysis starts and no progress is published", () => {

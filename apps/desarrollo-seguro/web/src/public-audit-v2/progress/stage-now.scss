@@ -38,16 +38,6 @@
     color: var(--ds-screen-accent);
   }
 
-  &__pulse {
-    display: inline-block;
-    width: 8px;
-    height: 8px;
-    margin-right: tk.$space-2xs;
-    border-radius: 50%;
-    background: var(--ds-screen-accent);
-    animation: ds-stage-now-pulse 1.6s ease-in-out infinite;
-  }
-
   // P-4: barra fina indeterminada de la transición entre fases; es el único movimiento del panel.
   &__transition {
     position: relative;
@@ -90,18 +80,6 @@
     text-decoration: none;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    &__pulse {
-      animation: none;
-    }
-  }
-}
-
-@keyframes ds-stage-now-pulse {
-  50% {
-    transform: scale(1.7);
-    opacity: 0.5;
-  }
 }
 
 @keyframes ds-stage-now-sweep {
