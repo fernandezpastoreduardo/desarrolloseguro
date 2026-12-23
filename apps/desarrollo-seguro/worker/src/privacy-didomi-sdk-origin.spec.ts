@@ -67,6 +67,12 @@ describe("classifyDidomiSdkOrigin", () => {
     expect(classifyDidomiSdkOrigin({ sdkHost: "sdk.didomi.io", pageHost: "www.empresa.co.uk" })).toBe("didomi_host");
   });
 
+  it("una IP como host de página solo coincide consigo misma, no con otra IP del mismo rango", () => {
+    expect(classifyDidomiSdkOrigin({ sdkHost: "5.0.0.1", pageHost: "9.0.0.1" })).toBe("other");
+    expect(classifyDidomiSdkOrigin({ sdkHost: "127.0.0.1", pageHost: "127.0.0.1" })).toBe("first_party_custom_domain");
+    expect(classifyDidomiSdkOrigin({ sdkHost: "10.0.0.1", pageHost: "127.0.0.1" })).toBe("other");
+  });
+
   it("normaliza mayúsculas y punto final", () => {
     expect(classifyDidomiSdkOrigin({ sdkHost: "Consent.Ejemplo.ES.", pageHost: "www.ejemplo.es" })).toBe(
       "first_party_custom_domain",

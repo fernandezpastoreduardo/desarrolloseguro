@@ -21,9 +21,17 @@ function isSameOrSubdomain(host: string, parent: string): boolean {
 // No es un PSL completo: solo cubre estos sufijos de dos etiquetas; el resto usa las dos últimas.
 const SECOND_LEVEL_LABELS = new Set(["co", "com", "org", "net", "gov", "edu", "ac", "gob", "nom", "or", "ne", "go"]);
 
+function isIpLiteral(host: string): boolean {
+  return /^\d{1,3}(\.\d{1,3}){3}$/u.test(host) || host.includes(":");
+}
+
 // Aproximación del dominio base de la página. Devuelve undefined si el host es un sufijo público
 // de dos etiquetas (p. ej. "co.uk"): en ese caso no hay base registrable que comparar.
 function registrableApproximation(host: string): string | undefined {
+  // Una IP no tiene dominio base: solo coincide con ella misma (no con «0.1» de «5.0.0.1»).
+  if (isIpLiteral(host)) {
+    return host;
+  }
   const labels = host.split(".");
   const last = labels[labels.length - 1] ?? "";
   const secondLast = labels[labels.length - 2] ?? "";
