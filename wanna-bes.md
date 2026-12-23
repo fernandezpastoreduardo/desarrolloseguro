@@ -467,7 +467,6 @@ Aplazados por decisión del desarrollador en la spec [`public-audit-v2-mvp-integ
 - **Sellos.** Concesión, publicación y gestión de sellos (MVP, Q7; dictámenes #13 y #14).
 - **Luna.** Captura por regiones y evaluación de interés legítimo o EIPD.
 - **Verificación `ttp`.** La política oficial de TikTok la identifica como cookie de primera parte con 1 año (sección 9.3). Falta la decisión del abogado para activarla (sección 9.4, pregunta 1).
-- **Reparto de agentes en `AGENTS.md`.** La decisión Q9 de la spec (planificador Opus y ejecutores Sonnet para la presentación) no coincide con la norma de reparto de `AGENTS.md` (subagentes Haiku). Hay que alinear el texto antes de usarla.
 
 ## Registro pasivo de la política con declaraciones técnicas o necesarias
 
