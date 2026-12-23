@@ -1,3 +1,5 @@
+import { parseTransportV1HstsPolicyWire } from "./transport-v1-hsts-policy-wire.js";
+const PROBE_RESULT_WIRE_KEYS = new Set(["evidence", "requestsCount", "bytesCount", "errorCode", "hstsPolicy"]);
 import { randomUUID } from "node:crypto";
 import { chmod, stat } from "node:fs/promises";
 import { createConnection, createServer, type Server, type Socket } from "node:net";
@@ -218,8 +220,7 @@ async function requestOperation(
     response.protocolVersion !== 1 ||
     response.requestId !== request.requestId ||
     !isRecord(response.result) ||
-    (Reflect.ownKeys(response.result).length !== 3 &&
-      Reflect.ownKeys(response.result).length !== 4) ||
+    Reflect.ownKeys(response.result).some((key) => typeof key !== "string" || !PROBE_RESULT_WIRE_KEYS.has(key)) ||
     !isRecord(response.result.evidence) ||
     !Number.isSafeInteger(response.result.requestsCount) ||
     (response.result.requestsCount as number) < 0 ||
@@ -245,6 +246,11 @@ async function requestOperation(
   ) {
     throw new Error("egress_broker_response_invalid");
   }
+  // Misma regla que el broker: la política HSTS solo viene de la cabecera y con forma estricta.
+  const hstsPolicy = Object.hasOwn(response.result, "hstsPolicy")
+    ? request.operation === "headers" ? parseTransportV1HstsPolicyWire(response.result.hstsPolicy) : null
+    : undefined;
+  if (Object.hasOwn(response.result, "hstsPolicy") && hstsPolicy === null) throw new Error("egress_broker_response_invalid");
   return {
     evidence: response.result.evidence as TransportV1ProbeResult["evidence"],
     requestsCount: response.result.requestsCount as number,
@@ -252,6 +258,7 @@ async function requestOperation(
     ...(typeof response.result.errorCode === "string"
       ? { errorCode: response.result.errorCode as TransportV1ProbeResult["errorCode"] }
       : {}),
+    ...(hstsPolicy ? { hstsPolicy } : {}),
   };
 }
 

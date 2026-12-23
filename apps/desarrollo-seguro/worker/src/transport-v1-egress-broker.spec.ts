@@ -161,6 +161,36 @@ describe("createTransportV1EgressBroker", () => {
     });
   });
 
+  it("relays a strict HSTS policy only from the headers operation", async () => {
+    const source = makeSource();
+    const policy = { state: "active" as const, maxAgeSeconds: 31536000, includeSubDomains: true };
+    vi.mocked(source.observeHeaders).mockResolvedValue({ evidence: { hsts: true }, requestsCount: 1, bytesCount: 4, hstsPolicy: policy });
+    const broker = createTransportV1EgressBroker(HOSTNAME, source);
+    const brokerRequest = request("headers");
+
+    await expect(broker(brokerRequest, new AbortController().signal)).resolves.toMatchObject({
+      result: { hstsPolicy: policy },
+    });
+  });
+
+  it("fails the operation when an HSTS policy arrives on another operation or has an invalid shape", async () => {
+    const source = makeSource();
+    vi.mocked(source.observeDns).mockResolvedValue({
+      evidence: { ok: true }, requestsCount: 0, bytesCount: 0, hstsPolicy: { state: "not_observed" },
+    });
+    const broker = createTransportV1EgressBroker(HOSTNAME, source);
+    await expect(broker(request("dns"), new AbortController().signal)).resolves.toMatchObject({
+      result: { evidence: {}, requestsCount: 0, bytesCount: 0, errorCode: "broker_failed" },
+    });
+
+    vi.mocked(source.observeHeaders).mockResolvedValue({
+      evidence: { ok: true }, requestsCount: 1, bytesCount: 4, hstsPolicy: { state: "active", maxAgeSeconds: -1, includeSubDomains: true } as never,
+    });
+    await expect(broker(request("headers"), new AbortController().signal)).resolves.toMatchObject({
+      result: { evidence: {}, errorCode: "broker_failed" },
+    });
+  });
+
   it("relays the certificate failure reason together with the strict verification error", async () => {
     const source = makeSource();
     vi.mocked(source.observeTls).mockResolvedValue({

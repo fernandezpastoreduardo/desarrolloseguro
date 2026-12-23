@@ -182,6 +182,45 @@ Decisión del desarrollador (opción B): la política HSTS y el hecho HTTP viaja
 - Límite conocido: el informe solo de red es «sin nota». La nota con tope exige observación esencial completa; con el documento final en http://, la línea base no produce respuesta final https (`baseline_response_missing`) y la observación queda incompleta. Por eso el tope de 50 no llega al informe en este corte; queda pendiente de decisión de producto.
 - HSTS (`transport_hsts_policy`) no entra en este corte. Su vía de producción es la opción B (campo `transportHsts` en el protocolo del ejecutor), a especificar aparte.
 
+### HSTS en producción: campo `transportHsts` en el protocolo del ejecutor (opción B)
+
+Decisión del desarrollador (2026-12-23). La política HSTS viaja fuera de los checks: no entra en la evidencia de ningún control, en el sanitizador ni en la persistencia de checks. Su único destino es el hecho `transport_hsts_policy` de la medición V2.
+
+**Contrato de la sonda.** `TransportV1ProbeResult` gana `hstsPolicy?: PublicAuditHstsPolicyV2`. Solo lo lleva el resultado de la operación `headers` y solo si `tlsAuthorized` es verdadero. Sin esa condición la clave está ausente.
+
+**Forma estricta de `PublicAuditHstsPolicyV2`** (exactamente estas claves):
+- `{ state: "active", maxAgeSeconds: entero 0..2147483647, includeSubDomains: boolean }`
+- `{ state: "not_observed" }`
+- `{ state: "not_evaluated" }`
+Cualquier otra clave, tipo o estado invalida el valor completo.
+
+**Fronteras (cada una valida, ninguna reenvía lo que no reconoce):**
+1. Broker (`worker/src/transport-v1-egress-broker.ts`, `validateProbeResult`): acepta `hstsPolicy` solo en `headers` y con la forma estricta. Si no, la operación termina con `broker_failed`, como cualquier otra respuesta inválida.
+2. Cliente IPC (`worker/src/transport-v1-egress-ipc.ts`): reconstruye el resultado. Acepta `hstsPolicy` con la misma regla y, si es inválido, lanza `egress_broker_response_invalid`.
+3. Protocolo del ejecutor (`worker/src/transport-v1-executor-protocol.ts`): `ScanExecutorResult.transportHsts?` con la forma estricta. Solo para el perfil `transport-v1`. Si está presente e inválido, lanza `executor_result_invalid` y el trabajo falla cerrado.
+4. Coordinador y su adaptador (`runtime-executor-response-adapter.ts`): pasan el resultado sin reinterpretarlo.
+
+**Ejecutor.** `TransportV1NetworkExecutor` añade `transportHsts` al resultado solo cuando la sonda `headers` trajo `hstsPolicy`. Con cualquier otro caso, la clave está ausente. No cambia `checks`, `verdict` ni `metrics`.
+
+**Etapa de red.** El runner devuelve `{ checks, transportHsts? }`. Con la bandera `DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED` encendida, la etapa construye `transport_hsts_policy` con `buildTransportHstsPolicyFactV2`:
+- `transportHsts` presente → su política.
+- `transportHsts` ausente (sonda sin TLS autorizado, o DS-HDR-01 no observada) → `{ state: "not_evaluated" }`. No se infiere ni `active` ni `not_observed`.
+- La fila se añade a la lista `transportHttpHomepage` de la medición, que el proyector despacha por `kind`. Un nombre más preciso es pendiente de limpieza.
+Con la bandera apagada la medición no cambia.
+
+**Decisión pendiente del desarrollador.** Un `transportHsts` inválido hoy falla cerrado (el resultado del ejecutor se rechaza). La alternativa sería tratarlo como `not_evaluated`, lo que oculta el error de la sonda. Se implementa la primera hasta que el desarrollador decida otra cosa.
+
+**Criterios de aceptación.**
+1. Forma estricta: aceptar las tres formas; rechazar claves extra, tipos y rangos inválidos.
+2. Broker: `hstsPolicy` solo en `headers`; con forma inválida, `broker_failed`.
+3. Cliente IPC: misma regla; forma inválida, `egress_broker_response_invalid`.
+4. Protocolo: `transportHsts` solo en `transport-v1`; forma inválida, `executor_result_invalid`.
+5. Ejecutor: adjunta `transportHsts` solo con `hstsPolicy` en la sonda `headers`.
+6. Etapa de red con bandera: presente → política; ausente → `not_evaluated`; sin fila si la respuesta HTTP no existe (no cambia).
+7. Bandera apagada: medición idéntica al golden.
+8. V1 intacto: `checks`, `allowedFields`, evidencia de DS-HDR-01 y sanitizador sin cambios.
+9. Recorrido integrado: ejecutor → etapa de red → agregado → informe publica `transport_hsts_policy` con el estado correcto.
+
 ## Verificación
 
 - El informe V1 (`/app/`) queda idéntico (pruebas existentes sin modificar).

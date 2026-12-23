@@ -324,6 +324,54 @@ describe("TransportV1 executors", () => {
       .toMatchObject({ status: "fail", evidence: { tls10Accepted: true } });
   });
 
+  it("adds the headers HSTS policy as transportHsts outside the checks, and only when the probe carried it", async () => {
+    const policy = { state: "active" as const, maxAgeSeconds: 31536000, includeSubDomains: true };
+    const sourceWith = (hstsPolicy?: typeof policy): TransportV1ObservationSource => ({
+      sourceKind: "network",
+      observeDns: async () => ({ evidence: { addressClass: "public", aRecordCount: 1, aaaaRecordCount: 0 }, requestsCount: 0, bytesCount: 0 }),
+      observeTls: async () => ({ evidence: { protocol: "TLSv1.3", certificateValid: true, hostnameMatches: true }, requestsCount: 1, bytesCount: 1 }),
+      observeHttp: async () => ({ evidence: { statusCode: 200, redirectedToHttps: true, finalScheme: "https" }, requestsCount: 1, bytesCount: 1 }),
+      observeHeaders: async () => ({
+        evidence: { finalScheme: "https", hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: true },
+        requestsCount: 1, bytesCount: 1, ...(hstsPolicy === undefined ? {} : { hstsPolicy }),
+      }),
+    });
+
+    const withPolicy = await new TransportV1NetworkExecutor(sourceWith(policy)).execute({ ...JOB, targetUrl: null }, new AbortController().signal);
+    const without = await new TransportV1NetworkExecutor(sourceWith()).execute({ ...JOB, targetUrl: null }, new AbortController().signal);
+
+    expect(withPolicy.transportHsts).toEqual(policy);
+    expect(without).not.toHaveProperty("transportHsts");
+    expect(withPolicy.checks.find(({ controlId }) => controlId === "DS-HDR-01")?.evidence).not.toHaveProperty("hstsPolicy");
+  });
+
+  it("parses transportHsts on the transport-v1 wire only in its strict shape", async () => {
+    const policy = { state: "not_observed" as const };
+    const source: TransportV1ObservationSource = {
+      sourceKind: "network",
+      observeDns: async () => ({ evidence: { addressClass: "public", aRecordCount: 1, aaaaRecordCount: 0 }, requestsCount: 0, bytesCount: 0 }),
+      observeTls: async () => ({ evidence: { protocol: "TLSv1.3", certificateValid: true, hostnameMatches: true }, requestsCount: 1, bytesCount: 1 }),
+      observeHttp: async () => ({ evidence: { statusCode: 200, redirectedToHttps: true, finalScheme: "https" }, requestsCount: 1, bytesCount: 1 }),
+      observeHeaders: async () => ({
+        evidence: { finalScheme: "https", hsts: false, nosniff: true, frameProtection: true, referrerPolicy: true, csp: true },
+        requestsCount: 1, bytesCount: 1, hstsPolicy: policy,
+      }),
+    };
+    const result = await new TransportV1NetworkExecutor(source).execute({ ...JOB, targetUrl: null }, new AbortController().signal);
+    const wire = (value: Record<string, unknown>, profileVersion: "transport-v1" | "domain-v4" = "transport-v1") => parseTransportV1ExecutorResponse(
+      { protocolVersion: 1, requestId: JOB.id, result: { ...(JSON.parse(JSON.stringify(result)) as Record<string, unknown>), ...value } },
+      JOB.id,
+      profileVersion,
+      "/",
+    );
+
+    const parsed = wire({});
+    expect("result" in parsed ? parsed.result : undefined).toMatchObject({ transportHsts: policy });
+    expect(() => wire({ transportHsts: { state: "active", maxAgeSeconds: 1 } })).toThrow("executor_result_invalid");
+    expect(() => wire({ transportHsts: { state: "not_observed", extra: true } })).toThrow("executor_result_invalid");
+    expect(() => wire({ transportHsts: policy }, "domain-v4")).toThrow("executor_result_invalid");
+  });
+
   it("emits Localizar and Visitar live while the network probes run, and the same result as execute", async () => {
     const source: TransportV1ObservationSource = {
       sourceKind: "network",

@@ -1,3 +1,4 @@
+import type { PublicAuditHstsPolicyV2 } from "@desarrolloseguro/core";
 import { normalizeHostname } from "@desarrolloseguro/core";
 import type { ScanRunInput } from "@desarrolloseguro/persistence";
 
@@ -28,6 +29,8 @@ export type PublicPolicyDocumentFailureCode =
 export type ScanExecutorResult = Omit<ScanRunInput, "jobId" | "leaseToken" | "hostname" | "profileVersion"> & {
   /** Ephemeral crawler output; worker cataloging consumes it before report persistence. */
   publicPolicyDiscoveredDocuments?: PublicPolicyDiscoveredDocument[];
+  /** Solo transport-v1: política HSTS de la respuesta HTTPS final. Fuera de `checks`; no se persiste como evidencia. */
+  transportHsts?: PublicAuditHstsPolicyV2;
 };
 
 const MAX_DOCUMENTS = 40;
