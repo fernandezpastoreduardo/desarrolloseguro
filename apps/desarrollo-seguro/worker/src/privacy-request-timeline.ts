@@ -1,4 +1,5 @@
 import type { Page, Request } from "playwright";
+import { TRACKER_CAPTURE_ENABLED_BY_DEFAULT, presentTrackerQueryParams, type TrackerQueryParamName } from "./privacy-tracker-query-params.js";
 
 const MAX_REQUESTS = 400;
 const MAX_COOKIE_NAMES_PER_REQUEST = 3;
@@ -23,6 +24,8 @@ export type PrivacyRequestEvidence = {
   responseContentLength?: number | null;
   redirectedFromHostname?: string | null;
   redirectToHostname?: string | null;
+  /** Solo con la captura de rastreadores activa: nombres de la lista blanca con valor no vacío (nunca valores). */
+  trackerQueryParams?: TrackerQueryParamName[];
   blockedByAudit: boolean;
   failed: boolean;
   sentCookieNames: string[];
@@ -38,6 +41,11 @@ export class PrivacyRequestTimeline {
   private readonly blockedRequests = new WeakSet<Request>();
   private readonly pending = new Set<Promise<void>>();
   private overflowed = false;
+  private readonly trackerCapture: boolean;
+
+  constructor(options: { trackerCapture?: boolean } = {}) {
+    this.trackerCapture = options.trackerCapture ?? TRACKER_CAPTURE_ENABLED_BY_DEFAULT;
+  }
 
   attach(page: Page): void {
     page.on("request", (request) => this.recordRequest(request));
@@ -75,7 +83,9 @@ export class PrivacyRequestTimeline {
     }
     const requestUrl = safeRequestUrl(request.url());
     if (!requestUrl) return;
+    const trackerParams = this.trackerCapture ? { trackerQueryParams: presentTrackerQueryParams(request.url()) } : {};
     const entry: PrivacyRequestEvidence = {
+      ...trackerParams,
       phaseAtStart: this.currentPhase,
       responsePhase: null,
       responseAtMs: null,
