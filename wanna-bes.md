@@ -466,7 +466,7 @@ Aplazados por decisión del desarrollador en la spec [`public-audit-v2-mvp-integ
 - **Vía de administración de conservaciones y retiradas de evidencias (LV5).** Ruta o herramienta para colocar y levantar una conservación excepcional y para marcar una evidencia publicada como retirada. Hoy solo existen funciones internas auditadas (`ds_place_public_audit_evidence_hold_v1`, `ds_lift_public_audit_evidence_hold_v1`, `ds_withdraw_public_audit_evidence_v1`), sin ruta ni pantalla. Decidido por el desarrollador (2026-12-23): se aplaza. Spec en `public-audit-evidence-retention-v1.md`.
 - **Sellos.** Concesión, publicación y gestión de sellos (MVP, Q7; dictámenes #13 y #14).
 - **Luna.** Captura por regiones y evaluación de interés legítimo o EIPD.
-- **Verificación `ttp`.** La política oficial de TikTok la identifica como cookie de primera parte con 1 año (sección 9.3). Falta la decisión del abogado para activarla (sección 9.4, pregunta 1).
+- **Verificación `ttp`.** La política oficial de TikTok la identifica como cookie de primera parte con 1 año ([política general de cookies de TikTok](https://www.tiktok.com/legal/page/global/cookie-policy/en)). Falta la decisión del abogado para activarla (sección 9.4, pregunta 1).
 - **Reparto de agentes en `AGENTS.md`.** La decisión Q9 de la spec (planificador Opus y ejecutores Sonnet para la presentación) no coincide con la norma de reparto de `AGENTS.md` (subagentes Haiku). Hay que alinear el texto antes de usarla.
 
 ## Registro pasivo de la política con declaraciones técnicas o necesarias
