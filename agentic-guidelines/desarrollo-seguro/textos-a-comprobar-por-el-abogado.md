@@ -29,3 +29,16 @@ Presentación en el informe de la línea de método y el descargo del reconocimi
 |---|---|---|---|
 | LV6-1 | `web/src/public-audit-v2/copy/luna-vision-copy.ts`, `LUNA_VISION_HEADING`; título dentro del plegable técnico de «Cómo se hizo» | Reconocimiento visual | La spec no da el rótulo del apartado. |
 | LV6-2 | `web/src/public-audit-v2/copy/luna-vision-copy.ts`, `LUNA_VISION_METHOD_LABEL`; etiqueta delante de la línea de método | Método: | La spec da la línea pero no la etiqueta que la introduce. |
+
+## Transporte V2: protocolos TLS obsoletos (corte 3b-3, hallazgo A)
+
+Textos del hallazgo `tls_obsolete_protocols_accepted` en `core/src/public-audit-published-copy-v1.ts` (`FINDING_COPY`). Son provisionales y no bloquean la tarea; el lenguaje es llano y sin preceptos legales ni sanciones.
+
+| Id | Ubicación (archivo y constante, y dónde se ve) | Texto provisional | Motivo |
+|---|---|---|---|
+| TR-A1 | `core/src/public-audit-published-copy-v1.ts`, `FINDING_COPY.tls_obsolete_protocols_accepted.title`; título del hallazgo en el informe | El sitio acepta protocolos TLS obsoletos | Título redactado en llano; el dictamen no fija el texto de este hallazgo técnico. |
+| TR-A2 | `core/src/public-audit-published-copy-v1.ts`, `FINDING_COPY.tls_obsolete_protocols_accepted.description`; descripción del hallazgo | El servidor acepta conexiones HTTPS con TLS 1.0 o TLS 1.1, versiones retiradas que tienen debilidades conocidas y ya no deberían usarse. | Explica el riesgo sin atribuir infracción; pendiente de revisión jurídica. |
+
+## Transporte V2: redirección a HTTPS ausente (corte 3b-3, hallazgo B)
+
+Pendiente de la implementación del hallazgo B; sus textos se añadirán aquí en el mismo commit.

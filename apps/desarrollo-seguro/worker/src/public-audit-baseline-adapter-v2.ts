@@ -35,7 +35,7 @@ export function adaptPublicAuditBaselineToCaptureInputV2(
     dns: adaptDns(find("DS-DNS-01")),
     tls: certificateFailureReason === undefined
       ? adaptTls(find("DS-TLS-01"))
-      : adaptCertificateFailure(certificateFailureReason),
+      : adaptCertificateFailure(certificateFailureReason, find("DS-TLS-01")),
     http,
     // Headers of a redirecting document cannot be attributed to the redirect response that is recorded.
     headers: redirected
@@ -84,7 +84,22 @@ function adaptTls(row: PublicAuditDeterministicControlObservationV1 | undefined)
       protocol: e.protocol,
       certificate: e.certificateValid ? "valid" : "invalid",
       hostnameMatch: e.hostnameMatches ? "match" : "mismatch",
+      ...obsoleteProtocolFieldsOf(row),
     },
+  };
+}
+
+/**
+ * Versiones obsoletas medidas por la sonda de versiones. Solo se copian los booleanos presentes: una versión no medida
+ * no aparece en la evidencia, y el hallazgo no la cuenta.
+ */
+function obsoleteProtocolFieldsOf(
+  row: PublicAuditDeterministicControlObservationV1 | undefined,
+): { tls10Accepted?: boolean; tls11Accepted?: boolean } {
+  const e = row?.evidence;
+  return {
+    ...(typeof e?.tls10Accepted === "boolean" ? { tls10Accepted: e.tls10Accepted } : {}),
+    ...(typeof e?.tls11Accepted === "boolean" ? { tls11Accepted: e.tls11Accepted } : {}),
   };
 }
 
@@ -92,7 +107,10 @@ function adaptTls(row: PublicAuditDeterministicControlObservationV1 | undefined)
  * A failed strict verification with a diagnosed cause is a measured fact, not a missing one. A name mismatch is only
  * reported by Node after the chain verified, so the certificate itself is "valid" in that case.
  */
-function adaptCertificateFailure(reason: CertificateFailureReason): PublicAuditBaselineCaptureInputV2["tls"] {
+function adaptCertificateFailure(
+  reason: CertificateFailureReason,
+  row: PublicAuditDeterministicControlObservationV1 | undefined,
+): PublicAuditBaselineCaptureInputV2["tls"] {
   const table: Record<CertificateFailureReason, readonly [TlsEvidence["certificate"], TlsEvidence["hostnameMatch"]]> = {
     expired: ["expired", "unknown"],
     self_signed: ["self_signed", "unknown"],
@@ -100,7 +118,7 @@ function adaptCertificateFailure(reason: CertificateFailureReason): PublicAuditB
     not_verifiable: ["invalid", "unknown"],
   };
   const [certificate, hostnameMatch] = table[reason];
-  return { state: "observed", evidence: { protocol: null, certificate, hostnameMatch } };
+  return { state: "observed", evidence: { protocol: null, certificate, hostnameMatch, ...obsoleteProtocolFieldsOf(row) } };
 }
 
 function adaptHttp(row: PublicAuditDeterministicControlObservationV1 | undefined): PublicAuditBaselineCaptureInputV2["http"] {

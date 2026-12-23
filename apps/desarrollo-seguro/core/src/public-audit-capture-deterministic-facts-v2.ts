@@ -7,6 +7,7 @@ import {
   type PublicAuditCaptureThirdPartyRequestFactV2,
   type PublicAuditCaptureWebStorageFactV2,
 } from "./public-audit-browser-before-choice-facts-v2.js";
+import { presentObsoleteProtocolFieldsV1 } from "./public-audit-tls-obsolete-protocols-v1.js";
 import {
   parsePublicAuditIdentifierTransmissionV1,
   type PublicAuditIdentifierTransmissionV1,
@@ -103,6 +104,10 @@ export type PublicAuditCaptureTlsFactV2 = {
   protocol: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | "other" | null;
   certificate: "valid" | "invalid" | "expired" | "self_signed" | "unknown";
   hostnameMatch: "match" | "mismatch" | "unknown";
+  /** Solo presente cuando la sonda de versiones TLS se ejecutó y midió esta versión. */
+  tls10Accepted?: boolean;
+  /** Solo presente cuando la sonda de versiones TLS se ejecutó y midió esta versión. */
+  tls11Accepted?: boolean;
   observedAt: string;
 };
 
@@ -529,9 +534,10 @@ function parseTlsFact(
   phase: PublicAuditCapturePhaseV2,
   checkpoints: ReadonlyMap<PublicAuditCaptureCheckpointV2, PublicAuditCaptureCheckpointFactV2>,
 ): PublicAuditCaptureTlsFactV2 {
-  if (!isRecord(input) || !hasExactKeys(input, [
+  const obsoleteFields = isRecord(input) ? presentObsoleteProtocolFieldsV1(input) : null;
+  if (!isRecord(input) || obsoleteFields === null || !hasExactKeys(input, [
     "branch", "connectionSequence", "hostname", "observedPhase", "checkpoint", "protocol",
-    "certificate", "hostnameMatch", "observedAt",
+    "certificate", "hostnameMatch", "observedAt", ...obsoleteFields,
   ]) || input.branch !== branch || !isIntegerInRange(input.connectionSequence, 1, MAX_SOURCE_FACTS_PER_BRANCH) ||
       !isCanonicalHostname(input.hostname) || input.observedPhase !== phase ||
       !isOneOf(PUBLIC_AUDIT_CAPTURE_CHECKPOINTS_V2, input.checkpoint) ||
@@ -549,6 +555,8 @@ function parseTlsFact(
     protocol: input.protocol as PublicAuditCaptureTlsFactV2["protocol"],
     certificate: input.certificate as PublicAuditCaptureTlsFactV2["certificate"],
     hostnameMatch: input.hostnameMatch as PublicAuditCaptureTlsFactV2["hostnameMatch"],
+    ...(input.tls10Accepted !== undefined ? { tls10Accepted: input.tls10Accepted as boolean } : {}),
+    ...(input.tls11Accepted !== undefined ? { tls11Accepted: input.tls11Accepted as boolean } : {}),
     observedAt: input.observedAt,
   };
 }

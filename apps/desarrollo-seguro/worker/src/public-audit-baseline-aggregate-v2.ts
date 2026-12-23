@@ -4,11 +4,13 @@ import {
   PUBLIC_AUDIT_HTTP_SERVER_ERROR_RULE_V1,
   PUBLIC_AUDIT_SECURITY_HEADER_RULE_V1,
   PUBLIC_AUDIT_TLS_CERTIFICATE_RULE_V1,
+  PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOLS_RULE_V1,
   createPublicAuditCausalValidationV1,
   evaluatePublicAuditDnsNonPublicFindingV1,
   evaluatePublicAuditHttpServerErrorFindingV1,
   evaluatePublicAuditSecurityHeaderFindingsV1,
   evaluatePublicAuditTlsCertificateFindingV1,
+  evaluatePublicAuditTlsObsoleteProtocolsFindingV1,
   type PublicAuditCaptureCaptureCauseV2,
   type PublicAuditFindingV1,
   type PublicAuditRunV2,
@@ -123,11 +125,18 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     : composeRun(legal.sources.map(({ sourceRef, version }) => ({ sourceRef, version })));
   const measuredRun = runComposition.run as PublicAuditRunV2;
   const tlsFinding = evaluatePublicAuditTlsCertificateFindingV1(measuredRun, input.createId());
+  // The identifier is consumed only when the finding exists, so runs without obsolete TLS keep their identifiers.
+  const obsoleteProtocolsProbe = evaluatePublicAuditTlsObsoleteProtocolsFindingV1(measuredRun, "pending");
+  const obsoleteProtocolsFinding = obsoleteProtocolsProbe === null
+    ? null
+    : { ...obsoleteProtocolsProbe, findingId: input.createId() };
   const headerFindings = evaluatePublicAuditSecurityHeaderFindingsV1(measuredRun, input.createId);
   const serverErrorFinding = evaluatePublicAuditHttpServerErrorFindingV1(measuredRun, input.createId());
   const dnsFinding = evaluatePublicAuditDnsNonPublicFindingV1(measuredRun, input.createId());
   const findings = [
-    ...(dnsFinding ? [dnsFinding] : []), ...(tlsFinding ? [tlsFinding] : []), ...(serverErrorFinding ? [serverErrorFinding] : []),
+    ...(dnsFinding ? [dnsFinding] : []), ...(tlsFinding ? [tlsFinding] : []),
+    ...(obsoleteProtocolsFinding ? [obsoleteProtocolsFinding] : []),
+    ...(serverErrorFinding ? [serverErrorFinding] : []),
     ...headerFindings, ...legal.findings,
   ];
   const factGroups = [
@@ -136,6 +145,12 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
       causalRuleRef: PUBLIC_AUDIT_TLS_CERTIFICATE_RULE_V1,
       findingIds: [tlsFinding.findingId],
       evidenceRefs: tlsFinding.evidenceRefs,
+    }] : []),
+    ...(obsoleteProtocolsFinding ? [{
+      factGroupRef: `tls-obsolete-protocols-${obsoleteProtocolsFinding.findingId}`,
+      causalRuleRef: PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOLS_RULE_V1,
+      findingIds: [obsoleteProtocolsFinding.findingId],
+      evidenceRefs: obsoleteProtocolsFinding.evidenceRefs,
     }] : []),
     ...(dnsFinding ? [{
       factGroupRef: `dns-no-public-address-${dnsFinding.findingId}`,

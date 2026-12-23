@@ -1,4 +1,5 @@
 import { normalizePublicAuditHostname as normalizeHostname } from "./hostname-policy.js";
+import { presentObsoleteProtocolFieldsV1 } from "./public-audit-tls-obsolete-protocols-v1.js";
 import {
   indexPublicAuditBrowserBeforeChoiceFactsV1,
   parsePublicAuditBrowserBeforeChoiceEvidenceV1,
@@ -97,6 +98,10 @@ export type PublicAuditDeterministicEvidenceV1 =
       protocol: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | "other" | null;
       certificate: "valid" | "invalid" | "expired" | "self_signed" | "unknown";
       hostnameMatch: "match" | "mismatch" | "unknown";
+      /** Solo presente cuando la sonda de versiones TLS se ejecutó: true = el handshake con TLS 1.0 se completó. */
+      tls10Accepted?: boolean;
+      /** Solo presente cuando la sonda de versiones TLS se ejecutó: true = el handshake con TLS 1.1 se completó. */
+      tls11Accepted?: boolean;
     })
   | (EvidenceBaseV1 & {
       kind: "http";
@@ -283,14 +288,16 @@ function parseTlsEvidence(
   baseKeys: readonly string[],
   context: ParsedContext,
 ): PublicAuditDeterministicEvidenceV1 {
-  if (!hasExactKeys(input, [...baseKeys, "protocol", "certificate", "hostnameMatch"]) ||
+  const obsoleteFields = presentObsoleteProtocolFieldsV1(input);
+  if (obsoleteFields === null || !hasExactKeys(input, [...baseKeys, "protocol", "certificate", "hostnameMatch", ...obsoleteFields]) ||
       !isNullableOneOf(["TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3", "other"] as const, input.protocol) ||
       !isOneOf(["valid", "invalid", "expired", "self_signed", "unknown"] as const, input.certificate) ||
       !isOneOf(["match", "mismatch", "unknown"] as const, input.hostnameMatch)) invalid();
   const fact = captureFacts(context).tls.find((candidate) =>
     evidenceBaseMatches(input, candidate.branch, candidate.phase, candidate.checkpoint, candidate.hostname, candidate.observedAt) &&
     input.protocol === candidate.protocol && input.certificate === candidate.certificate &&
-    input.hostnameMatch === candidate.hostnameMatch);
+    input.hostnameMatch === candidate.hostnameMatch &&
+    input.tls10Accepted === candidate.tls10Accepted && input.tls11Accepted === candidate.tls11Accepted);
   if (!fact) invalid();
   return {
     evidenceRef: input.evidenceRef as string,
@@ -303,6 +310,8 @@ function parseTlsEvidence(
     protocol: input.protocol as "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | "other" | null,
     certificate: input.certificate as "valid" | "invalid" | "expired" | "self_signed" | "unknown",
     hostnameMatch: input.hostnameMatch as "match" | "mismatch" | "unknown",
+    ...(input.tls10Accepted !== undefined ? { tls10Accepted: input.tls10Accepted as boolean } : {}),
+    ...(input.tls11Accepted !== undefined ? { tls11Accepted: input.tls11Accepted as boolean } : {}),
   };
 }
 
@@ -574,7 +583,7 @@ function indexEvidence(evidence: PublicAuditDeterministicEvidenceV1[]): Map<stri
 
 function captureFacts(context: ParsedContext): {
   dns: Array<{ branch: PublicAuditCaptureBranchV2; phase: PublicAuditMeasurementPhaseV1; checkpoint: PublicAuditCaptureCheckpointV2; hostname: string; observedAt: string; status: string; aRecordCount: number | null; aaaaRecordCount: number | null; addressClass: string; authorization: string }>;
-  tls: Array<{ branch: PublicAuditCaptureBranchV2; phase: PublicAuditMeasurementPhaseV1; checkpoint: PublicAuditCaptureCheckpointV2; hostname: string; observedAt: string; protocol: string | null; certificate: string; hostnameMatch: string }>;
+  tls: Array<{ branch: PublicAuditCaptureBranchV2; phase: PublicAuditMeasurementPhaseV1; checkpoint: PublicAuditCaptureCheckpointV2; hostname: string; observedAt: string; protocol: string | null; certificate: string; hostnameMatch: string; tls10Accepted?: boolean; tls11Accepted?: boolean }>;
   network: Array<{ branch: PublicAuditCaptureBranchV2; phase: PublicAuditMeasurementPhaseV1; responsePhase: PublicAuditCaptureDeterministicFactsV2["branches"][number]["phases"][number]["events"][number]["responsePhase"]; checkpoint: PublicAuditCaptureCheckpointV2; hostname: string; observedAt: string; sequence: number; documentSequence: number | null; scheme: string; resourceType: string; outcome: string; statusCode: number | null; isMainDocument: boolean; redirect: { toHostname: string; toScheme: string; followed: boolean } | null; securityHeaders: { hsts: boolean; nosniff: boolean; frameProtection: boolean; referrerPolicy: boolean; csp: boolean } | null }>;
 } {
   const dns: ReturnType<typeof captureFacts>["dns"] = [];
@@ -588,6 +597,8 @@ function captureFacts(context: ParsedContext): {
         branch: branch.branch, checkpoint: fact.checkpoint, hostname: fact.hostname,
         observedAt: fact.observedAt, protocol: fact.protocol, certificate: fact.certificate,
         hostnameMatch: fact.hostnameMatch, phase: phaseToPublic(fact.observedPhase),
+        ...(fact.tls10Accepted !== undefined ? { tls10Accepted: fact.tls10Accepted } : {}),
+        ...(fact.tls11Accepted !== undefined ? { tls11Accepted: fact.tls11Accepted } : {}),
       });
       for (const fact of phase.events) network.push({
         branch: branch.branch, phase: phaseName, checkpoint: fact.checkpoint, hostname: fact.hostname,

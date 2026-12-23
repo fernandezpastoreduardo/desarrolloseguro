@@ -12,7 +12,9 @@ export function getTransportV1ObserverProfileOptions(profileVersion: ScanProfile
     profileVersion === "domain-v4" || profileVersion === "domain-v5";
   return {
     inspectPage: domain,
-    probeTlsVersions: profileVersion === "domain-v3" || profileVersion === "domain-v4" || profileVersion === "domain-v5",
+    // Legacy profile consumed only by V2: the TLS 1.0/1.1 acceptance is measured for the obsolete-protocol finding.
+    probeTlsVersions: profileVersion === "domain-v3" || profileVersion === "domain-v4" || profileVersion === "domain-v5" ||
+      profileVersion === "transport-v1",
     inspectPublicPolicies: profileVersion === "domain-v4" || profileVersion === "domain-v5",
     allowCustomTargetPath: profileVersion === "domain-v5",
     // Legacy profile consumed only by V2: it adds one handshake that reads why verification failed.

@@ -56,6 +56,7 @@ export * from "./public-audit-published-deterministic-measurements-v1.js";
 export * from "./public-audit-published-report-v2.js";
 export * from "./public-audit-requested-url-404-v1.js";
 export * from "./public-audit-tls-certificate-v1.js";
+export * from "./public-audit-tls-obsolete-protocols-v1.js";
 export * from "./public-audit-security-headers-v1.js";
 export * from "./public-audit-http-server-error-v1.js";
 export * from "./public-audit-dns-non-public-v1.js";
