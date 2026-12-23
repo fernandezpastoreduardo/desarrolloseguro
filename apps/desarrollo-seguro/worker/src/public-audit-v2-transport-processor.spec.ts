@@ -230,3 +230,39 @@ describe("createPublicAuditV2TransportProcessor", () => {
     expect(measurements.evidence.map(({ kind }) => kind)).toEqual(["dns", "dns"]);
   });
 });
+
+describe("createPublicAuditV2TransportProcessor: plain-http homepage through the report (variant A)", () => {
+  // The executor always sends HEAD and GET to the homepage; both answers come from plain http:// here.
+  const PLAIN_RUN = [
+    ...GOOD.filter((row) => row.controlId !== "DS-HTTP-01"),
+    check("DS-HTTP-01", { statusCode: 200, redirectedToHttps: false, finalScheme: "http" }, "HEAD"),
+    check("DS-HTTP-01", { statusCode: 200, redirectedToHttps: false, finalScheme: "http" }, "GET"),
+  ];
+
+  function processorWith(checks: ScanCheck[], options: { transportFactsEnabled?: boolean; scoreV3?: { enabled: true } }) {
+    return createPublicAuditV2TransportProcessor({
+      runner: { execute: withNetworkPhases(async () => ({ checks })) } as never,
+      onProgress: vi.fn(),
+      now: clock(),
+      createId: randomUUID,
+      ...options,
+    });
+  }
+
+  it("publishes https_redirect_missing from reproduced checks when the flag is on; the network-only report stays unscored", async () => {
+    const result = await processorWith(PLAIN_RUN, { transportFactsEnabled: true, scoreV3: { enabled: true } })
+      .execute(CLAIM, new AbortController().signal);
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    const report = result.report as { findings: Array<Record<string, unknown>>; score: Record<string, unknown> };
+    expect(report.findings.find((candidate) => candidate.findingCode === "https_redirect_missing"))
+      .toMatchObject({ classification: "technical", status: "accredited", severity: "grave", certainty: "confirmed" });
+    expect(report.score).toMatchObject({ state: "not_evaluable" });
+  });
+
+  it("publishes no transport finding and no cap when the flag is off", async () => {
+    const result = await processorWith(PLAIN_RUN, { scoreV3: { enabled: true } }).execute(CLAIM, new AbortController().signal);
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    const report = result.report as { findings: Array<{ findingCode: string }>; score: Record<string, unknown> };
+    expect(report.findings.map(({ findingCode }) => findingCode)).not.toContain("https_redirect_missing");
+  });
+});

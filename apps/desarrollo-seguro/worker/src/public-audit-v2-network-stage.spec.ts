@@ -7,6 +7,7 @@ import {
   type PublicAuditV2ProgressSink,
 } from "./public-audit-v2-progress-sequence.js";
 import type { PublicAuditProcessorClaimV2 } from "./public-audit-worker-loop-v2.js";
+import { withNetworkPhases } from "./public-audit-v2-network-runner-fixtures.js";
 
 const CLAIM = {
   analysisId: "123e4567-e89b-42d3-a456-426614174000",
@@ -141,5 +142,41 @@ describe("public audit V2 network stage (E-2b live phases)", () => {
 
     await expect(stageWith(runner).measure(CLAIM, new AbortController().signal, createPublicAuditV2ProgressSequence(sink)))
       .rejects.toBeInstanceOf(PublicAuditV2ProgressSequenceError);
+  });
+});
+
+describe("public audit V2 network stage: transport_http_homepage behind the flag", () => {
+  const HTTP_CHECK = (finalScheme: string, statusCode = 200) => ({
+    controlId: "DS-HTTP-01", method: "GET", evidence: { statusCode, redirectedToHttps: false, finalScheme },
+  }) as never;
+  const BASE_CHECKS = [
+    { controlId: "DS-DNS-01", evidence: { addressClass: "public", aRecordCount: 1, aaaaRecordCount: 0 } },
+    { controlId: "DS-TLS-01", evidence: { protocol: "TLSv1.3", certificateValid: true, hostnameMatches: true } },
+    { controlId: "DS-HDR-01", evidence: { finalScheme: "https", hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: true } },
+  ];
+  const runWith = async (checks: unknown[], transportFactsEnabled?: boolean) => {
+    const stage = createPublicAuditV2NetworkStage({
+      runner: { execute: withNetworkPhases(async () => ({ checks: [...BASE_CHECKS, ...checks] as never })) },
+      now: () => new Date("2026-12-22T10:00:00.000Z"),
+      createId: () => "5f0f3c0e-7f7b-4a57-9d2e-0c5f1b6a9e11",
+      ...(transportFactsEnabled === undefined ? {} : { transportFactsEnabled }),
+    });
+    const { sink } = recorder();
+    return stage.measure(CLAIM, new AbortController().signal, createPublicAuditV2ProgressSequence(sink));
+  };
+
+  it("keeps the measurement exactly as before when the flag is off (no transport key)", async () => {
+    const measurement = await runWith([HTTP_CHECK("http")]);
+    expect(measurement).not.toHaveProperty("transportHttpHomepage");
+  });
+
+  it("builds one transport_http_homepage row from a plain-http answer when the flag is on", async () => {
+    const measurement = await runWith([HTTP_CHECK("http")], true);
+    expect(measurement).toMatchObject({ transportHttpHomepage: [expect.objectContaining({ kind: "transport_http_homepage", scheme: "http", statusCode: 200 })] });
+  });
+
+  it("produces no transport row when the homepage was answered over https", async () => {
+    const measurement = await runWith([HTTP_CHECK("https")], true);
+    expect(measurement).toMatchObject({ transportHttpHomepage: [] });
   });
 });

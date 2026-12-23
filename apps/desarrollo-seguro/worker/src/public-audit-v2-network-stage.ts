@@ -4,6 +4,7 @@ import { adaptPublicAuditBaselineToCaptureInputV2 } from "./public-audit-baselin
 import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
 import { createPublicAuditDeterministicBaselineV1 } from "./public-audit-deterministic-baseline-v1.js";
 import { createTransportChecksReplaySourceV2 } from "./public-audit-transport-replay-source-v2.js";
+import { buildTransportHttpHomepageFactV2 } from "./public-audit-transport-http-homepage-fact-v2.js";
 import type {
   PublicAuditProcessorClaimV2,
   PublicAuditProcessorFailureV2,
@@ -32,6 +33,8 @@ export type PublicAuditV2NetworkStageDependencies = {
   runner: PublicAuditTransportRunnerV2;
   now: () => Date;
   createId: () => string;
+  /** Bandera DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED. Ausente o false: la medición no lleva filas de transporte. */
+  transportFactsEnabled?: boolean;
 };
 
 /** The network measurement of one job: the unconsented baseline capture plus the identities of its report. */
@@ -43,6 +46,8 @@ export type PublicAuditV2NetworkMeasurement = {
   requestId: string;
   reportId: string;
   capture: PublicAuditBaselineCaptureInputV2;
+  /** Solo con la bandera encendida: filas `transport_http_homepage` construidas desde la baseline reproducida. */
+  transportHttpHomepage?: readonly unknown[];
 };
 
 export type PublicAuditV2NetworkStage = {
@@ -109,7 +114,13 @@ export function createPublicAuditV2NetworkStage(dependencies: PublicAuditV2Netwo
         const reportId = dependencies.createId();
         const capture = adaptPublicAuditBaselineToCaptureInputV2(
           baseline, { analysisId: claim.analysisId, runId, requestId }, completedAt, readCertificateFailureReason(checks), readHeadStatusCode(checks));
-        measurement = { analysisId: claim.analysisId, startedAt, completedAt, runId, requestId, reportId, capture };
+        const transportHttpHomepage = dependencies.transportFactsEnabled === true
+          ? buildTransportHttpHomepageFactV2({ baseline, evidenceRef: dependencies.createId(), observedAt: completedAt })
+          : undefined;
+        measurement = {
+          analysisId: claim.analysisId, startedAt, completedAt, runId, requestId, reportId, capture,
+          ...(transportHttpHomepage === undefined ? {} : { transportHttpHomepage }),
+        };
       } catch {
         progress.emit("deterministic_checks", "failed");
         return fail("assembly", "report_validation_failed");
