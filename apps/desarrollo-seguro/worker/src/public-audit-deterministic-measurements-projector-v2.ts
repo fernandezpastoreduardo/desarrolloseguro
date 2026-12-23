@@ -13,6 +13,7 @@ import {
   type PublicAuditNavigationEventsV1,
   parsePublicAuditNavigationEventsV1,
   parseTransportHttpHomepageEvidenceV2,
+  parseTransportHstsPolicyEvidenceV2,
 } from "@desarrolloseguro/core";
 
 const MEASUREMENT_VERSION = "public-audit-deterministic-measurements-v1" as const;
@@ -61,7 +62,7 @@ export function projectPublicAuditDeterministicMeasurementsV2(
     });
     const context = { ...contextInput, facts, navigationEvents };
     const transportRows = (contextInput.transportHttpHomepage ?? []).map((row) =>
-      parseTransportHttpHomepageEvidenceV2(row));
+      isTransportHstsPolicyRow(row) ? parseTransportHstsPolicyEvidenceV2(row) : parseTransportHttpHomepageEvidenceV2(row));
     const evidence = [...projectEvidence(facts, navigationEvents), ...transportRows];
     const observations = CONTROLS.flatMap((controlId) => PHASES.map((phase) => {
       const refs = evidence.filter((row) => row.kind === evidenceKind(controlId) && row.phase === phase)
@@ -107,7 +108,8 @@ function hasCheckpointEvidence(
   phase: PublicAuditMeasurementPhaseV1,
   checkpoint: "initial" | "after_action" | "after_reload",
 ): boolean {
-  const rows = evidence.filter((row) => row.kind !== "transport_http_homepage" && row.kind === evidenceKind(control) &&
+  const rows = evidence.filter((row) => row.kind !== "transport_http_homepage" && row.kind !== "transport_hsts_policy" &&
+    row.kind === evidenceKind(control) &&
     row.phase === phase && row.branch === branch && row.checkpoint === checkpoint);
   if (control === "DS-DNS-01") {
     const expected = new Set(phaseFacts.events.filter((event) => event.checkpoint === checkpoint)
@@ -269,6 +271,11 @@ function publicPhase(phase: PublicAuditCapturePhaseV2): PublicAuditMeasurementPh
 
 function latestEvidenceTime(rows: PublicAuditDeterministicEvidenceV1[]): string | null {
   return rows.map(({ observedAt }) => observedAt).sort(compareUtcInstants).at(-1) ?? null;
+}
+
+/** Los hechos de transporte llegan en una misma lista; el kind decide qué parser los valida. */
+function isTransportHstsPolicyRow(row: unknown): boolean {
+  return typeof row === "object" && row !== null && (row as { kind?: unknown }).kind === "transport_hsts_policy";
 }
 
 function compareUtcInstants(left: string, right: string): number {

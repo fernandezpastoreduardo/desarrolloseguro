@@ -40,7 +40,7 @@ export const PUBLIC_AUDIT_PUBLISHED_EVIDENCE_TYPES_V1 = [
   "network", "dns", "tls", "headers", "storage", "websocket", "send_beacon",
   "iframe", "script", "form", "consent", "entity_attribution",
   "cookie", "web_storage", "third_party_request",
-  "identifier_measurement", "identifier_transmission", "performance_measurement", "transport_http_homepage",
+  "identifier_measurement", "identifier_transmission", "performance_measurement", "transport_http_homepage", "transport_hsts_policy",
 ] as const;
 /** Filas de la medición sin cookies (C3b-1 y tras rechazar). Solo existen en `before_consent` o `rejected`; no declaran categoría de dato. */
 const IDENTIFIER_PROVIDER_ID = /^[a-z0-9-]{1,64}$/u;
@@ -80,6 +80,8 @@ export type PublicAuditPublishedEvidenceV1 = EvidenceBase & (
   | { type: "performance_measurement"; profile: PublicAuditPerformanceProfileV1; status: PublicAuditPerformanceStatusV1 }
   /** Respuesta de la portada por `http://` (hecho `transport_http_homepage`): host, esquema y código. Sin cuerpo ni cabeceras. */
   | { type: "transport_http_homepage"; hostname: string; scheme: "http"; statusCode: number }
+  /** Política HSTS de la respuesta HTTPS del documento final (HSTS-2). Solo `active` lleva `maxAgeSeconds` e `includeSubDomains`. */
+  | { type: "transport_hsts_policy"; hostname: string; state: "active" | "not_observed" | "not_evaluated"; maxAgeSeconds: number | null; includeSubDomains: boolean | null }
 );
 
 export type PublicAuditPublishedRecipientAttributionV1 = {
@@ -230,6 +232,17 @@ function parseEvidence(input: unknown, sourceRefs: ReadonlySet<string>, legacyMe
     exact(input, ["evidenceRef", "type", "phase", "observedAt", "profile", "status"]);
     if (base.phase !== "before_consent") invalid();
     return { ...base, type: "performance_measurement", profile: enumValue(input.profile, PUBLIC_AUDIT_PERFORMANCE_PROFILES_V1), status: enumValue(input.status, PUBLIC_AUDIT_PERFORMANCE_STATUSES_V1) };
+  }
+  if (input.type === "transport_hsts_policy") {
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "state", "maxAgeSeconds", "includeSubDomains"]);
+    if (base.phase !== "before_consent") invalid();
+    const state = enumValue(input.state, ["active", "not_observed", "not_evaluated"] as const);
+    if (state === "active") {
+      if (!Number.isSafeInteger(input.maxAgeSeconds) || (input.maxAgeSeconds as number) <= 0 || typeof input.includeSubDomains !== "boolean") invalid();
+    } else if (input.maxAgeSeconds !== null || input.includeSubDomains !== null) {
+      invalid();
+    }
+    return { ...base, type: "transport_hsts_policy", hostname: host(input.hostname), state, maxAgeSeconds: input.maxAgeSeconds as number | null, includeSubDomains: input.includeSubDomains as boolean | null };
   }
   if (input.type === "transport_http_homepage") {
     exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "scheme", "statusCode"]);
