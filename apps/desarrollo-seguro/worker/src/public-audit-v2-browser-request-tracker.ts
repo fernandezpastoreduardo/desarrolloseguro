@@ -7,8 +7,12 @@ import {
 import { hasIdentifierParam, hostnameFromUrl } from "./public-audit-v2-browser-urls.js";
 import { isChromiumHstsInternalRedirect } from "./public-audit-v2-network-response.js";
 
-/** Contador compartido de entradas descartadas por la observación. */
-export type DiscardCounter = { discardedEntries: number };
+/**
+ * Contador compartido de la observación. `discardedEntries` cuenta todo lo descartado (duplicados, hostnames inválidos,
+ * peticiones bloqueadas por la puerta). `unreadEntries` cuenta solo las cookies y entradas de almacenamiento que no se
+ * pudieron leer o representar: es la base de la completitud de la etapa de consentimiento (D4).
+ */
+export type DiscardCounter = { discardedEntries: number; unreadEntries: number };
 
 /**
  * Aviso opcional por cada petición de tercero registrada, con su URL viva (solo en memoria). El receptor no debe

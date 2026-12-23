@@ -16,7 +16,7 @@ const LINKS = [
 function load(policyLinks?: typeof LINKS): ConsentStagePublicationLoad {
   const browser = {
     status: "observed", failureCode: null, requestedHostname: "example.org", pageLoad: "complete", pendingRequestCount: 0,
-    observedAt: "2026-12-22T10:00:04.000Z", cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0,
+    observedAt: "2026-12-22T10:00:04.000Z", cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0, unreadEntries: 0,
     consentStageCapture: { snapshot: SNAPSHOT, controlNodes: [{ role: "button", text: "Rechazar" }], ...(policyLinks === undefined ? {} : { policyLinks }) },
   } as PublicAuditV2BrowserObservation;
   return consentStageLoadOf(browser);

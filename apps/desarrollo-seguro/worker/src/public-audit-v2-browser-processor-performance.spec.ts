@@ -40,7 +40,7 @@ const GOOD: ScanCheck[] = [
 const OBSERVED_AT = "2026-12-16T10:00:04.000Z";
 const observed: PublicAuditV2BrowserObservation = {
   status: "observed", failureCode: null, requestedHostname: "example.org", pageLoad: "complete", pendingRequestCount: 0,
-  observedAt: OBSERVED_AT, cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0,
+  observedAt: OBSERVED_AT, cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0, unreadEntries: 0,
 };
 const CAUSAL = createPublicAuditCausalValidationV1();
 const PERFORMANCE_AT = "2026-12-16T10:05:00.000Z";

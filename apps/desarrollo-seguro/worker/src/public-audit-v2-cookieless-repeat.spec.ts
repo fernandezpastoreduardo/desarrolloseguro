@@ -109,7 +109,7 @@ async function runProbe(scenario: Scenario) {
   const measurement = new CookielessIdentifierMeasurement({ catalog: CATALOG, writeDiagnostic: (value) => diagnostics.push(value) });
   const firstPage = new FakePage(START_URL, { reload: async () => undefined, goto: async () => undefined });
   const entries: PublicAuditV2BrowserThirdPartyRequest[] = [];
-  const firstTracker = new ThirdPartyRequestTracker(HOST, { discardedEntries: 0 }, (request, entry) => {
+  const firstTracker = new ThirdPartyRequestTracker(HOST, { discardedEntries: 0, unreadEntries: 0 }, (request, entry) => {
     entries.push(entry);
     measurement.recordTrackedRequest(request, entry);
   }, (response, entry) => measurement.recordTrackedResponse(response, entry));
@@ -333,7 +333,7 @@ describe("prueba «repetido» (C2b)", () => {
   });
 
   it("does not record the reload in the observation tracker once it is paused", () => {
-    const counter = { discardedEntries: 0 };
+    const counter = { discardedEntries: 0, unreadEntries: 0 };
     const page = new FakePage(START_URL, { reload: async () => undefined, goto: async () => undefined });
     const tracker = new ThirdPartyRequestTracker(HOST, counter);
     tracker.attach(page as unknown as Page);

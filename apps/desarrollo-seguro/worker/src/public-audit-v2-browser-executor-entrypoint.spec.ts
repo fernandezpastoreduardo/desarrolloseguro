@@ -26,7 +26,7 @@ const observation: PublicAuditV2BrowserObservation = {
   cookies: [],
   webStorage: [],
   thirdPartyRequests: [],
-  discardedEntries: 0,
+  discardedEntries: 0, unreadEntries: 0,
 };
 
 function dependencies(overrides: Partial<PublicAuditV2BrowserExecutorDependencies> = {}) {

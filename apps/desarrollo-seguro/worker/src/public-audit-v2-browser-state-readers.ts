@@ -50,6 +50,7 @@ export function projectCookies(cookies: readonly Cookie[], counter: DiscardCount
     const hostname = hostnameOrNull(cookie.domain.replace(/^\./u, ""));
     if (hostname === null) {
       counter.discardedEntries += 1;
+      counter.unreadEntries += 1;
       continue;
     }
     const identity = `${cookie.name}\u0000${hostname}`;
@@ -104,6 +105,7 @@ export async function readWebStorage(page: Page, counter: DiscardCounter): Promi
     const hostname = hostnameFromUrl(frame.url());
     if (hostname === null) {
       counter.discardedEntries += 1;
+      counter.unreadEntries += 1;
       continue;
     }
     let names: StorageNames;
@@ -111,6 +113,7 @@ export async function readWebStorage(page: Page, counter: DiscardCounter): Promi
       names = await readFrameStorageNames(frame);
     } catch {
       counter.discardedEntries += 1;
+      counter.unreadEntries += 1;
       continue;
     }
     for (const keyName of names.localKeys) push("local_storage", keyName, hostname);
@@ -118,6 +121,7 @@ export async function readWebStorage(page: Page, counter: DiscardCounter): Promi
     for (const keyName of names.indexedDbNames) {
       if (keyName === null || keyName.length === 0) {
         counter.discardedEntries += 1;
+        counter.unreadEntries += 1;
         continue;
       }
       push("indexed_db", keyName, hostname);

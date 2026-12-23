@@ -572,3 +572,24 @@ Aclara la sección 10.1 («observación esencial», antes P5). Decisión del des
   4. Sitio con banner y rechazo funcional: flujo normal, observación esencial `complete`.
   5. `not_applicable` con causa de captura del navegador: observación esencial `incomplete` con esa causa.
 - **Pruebas.** `public-audit-baseline-aggregate-v2.spec.ts` (módulo) y `public-audit-v2-consent-not-applicable-journey.integration.spec.ts` (recorrido: glue de consentimiento → agregado → informe, con los cinco criterios anteriores).
+
+## 21. Completitud de la lectura de almacenamiento (D4) (2026-12-23)
+
+Hallazgo de la comprobación en laboratorio con los flags de producción (desarrolloseguro.org y grumphya.com, cargas de consentimiento con navegador real): en grumphya.com la etapa quedaba `indeterminate / storage_read_incomplete` aunque no había cookies ni claves de almacenamiento no exentas. La causa era que `discardedEntries` contaba las peticiones bloqueadas por la puerta de peticiones (ver `public-audit-v2-browser-observation.md`, 5 y 6), que no son lecturas de cookies ni de almacenamiento. D4 debe depender solo de lo que no se ha podido leer.
+
+- **Definición.** La marca de completitud de D4 (`storageReadComplete`) es verdadera solo si la observación es `observed` y `unreadEntries` = 0. Una observación sin ese recuento (contrato antiguo) cuenta como no completa.
+- **Cuentan como no leídas (`unreadEntries`).** Cookie cuyo dominio no se puede normalizar; frame cuyo almacenamiento no se puede leer (sandbox, desmontado); entrada de IndexedDB sin nombre; cualquier otra entrada de cookies o de almacenamiento que se descarte sin representarse.
+- **No cuentan.** Duplicados (`(name, domain)` en cookies, `(storageKind, keyName, hostname)` en almacenamiento): la primera entrada conserva la identidad que usan D5 y D10, así que no hay pérdida de información. Peticiones bloqueadas por la puerta y entradas de terceros descartadas por ser host final: no son cookies ni almacenamiento.
+- **`discardedEntries` no cambia de significado.** Sigue contando todo lo descartado, incluidas las peticiones bloqueadas, como dice la spec de observación. Solo D4 deja de usarlo.
+- **Efecto.** Las peticiones bloqueadas o los duplicados no dejan la etapa en `indeterminate`. Una cookie o entrada ilegible sí, con `storage_read_incomplete`.
+- **Criterios de aceptación.**
+  1. Solo peticiones bloqueadas por la puerta (sin cookies ni claves ilegibles): `storageReadComplete` verdadero y la etapa puede llegar a `not_applicable`.
+  2. Cookie duplicada `(name, domain)` sin otras lecturas incompletas: verdadero.
+  3. Cookie con dominio no normalizable: falso, `storage_read_incomplete`.
+  4. Frame con almacenamiento no legible: falso.
+  5. Observación sin `unreadEntries`: falso.
+  6. Recorrido: sitio sin cookies ni controles, con una petición de tercero bloqueada, da `not_applicable` y observación esencial `complete` en el agregado.
+- **Cambio sobre 3b-3.** La regla «`discardedEntries` = 0» de la spec de MVP (3b-3, opción B) queda sustituida por esta sección. Motivo: el laboratorio mostró que las peticiones bloqueadas por la puerta (grumphya.com) dejaban la etapa en `storage_read_incomplete` sin ninguna lectura incompleta.
+- **Progreso de la fase `consent`.** Una etapa «no aplica» decidida cierra la fase como `completed` aunque el paso de rechazo no tenga lectura (antes salía `partial` por la lectura posterior al rechazo).
+- **Hallazgo abierto (laboratorio, 2026-12-23).** grumphya.com tiene una clave `localStorage` propia que el catálogo no reconoce; la etapa queda `indeterminate / unrecognized_undeclared` (D10), no `not_applicable`. Eso es correcto por la regla vigente. Si se quiere que sea «no aplica», hace falta una clasificación acreditada de esa clave; decisión pendiente del desarrollador (no se rellena por inferencia).
+- **Pruebas.** Tracker y lectores de estado (contadores), validador (campo opcional), agregador de cargas de consentimiento (`public-audit-v2-consent-stage-loads.spec.ts`) y recorrido del agregado de «no aplica».

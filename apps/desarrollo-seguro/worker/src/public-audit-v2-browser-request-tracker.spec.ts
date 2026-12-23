@@ -30,7 +30,7 @@ function fakeResponse(request: Request, status: number, headers: Record<string, 
 
 function setup() {
   const page = new FakePage();
-  const counter: DiscardCounter = { discardedEntries: 0 };
+  const counter: DiscardCounter = { discardedEntries: 0, unreadEntries: 0 };
   const onTrackedResponse = vi.fn();
   const tracker = new ThirdPartyRequestTracker(HOST, counter, undefined, onTrackedResponse);
   tracker.attach(page as unknown as Page);
@@ -152,7 +152,7 @@ describe("ThirdPartyRequestTracker: bytes de cargas auxiliares", () => {
   it("reports the bytes of a counted request to the auxiliary sink, and none of a paused one", async () => {
     const page = new FakePage();
     const sink = vi.fn();
-    const tracker = new ThirdPartyRequestTracker(HOST, { discardedEntries: 0 }, undefined, undefined, sink);
+    const tracker = new ThirdPartyRequestTracker(HOST, { discardedEntries: 0, unreadEntries: 0 }, undefined, undefined, sink);
     tracker.attach(page as unknown as Page);
     page.emit("requestfinished", fakeSizedRequest("https://static.hotjar.com/a.js", 120));
     tracker.pause();
@@ -189,7 +189,7 @@ describe("ThirdPartyRequestTracker: entradas no contables y bloqueos", () => {
   const CDN_HOST = `cdn.${OWN_HOST}`;
   const setupOwn = () => {
     const page = new FakePage();
-    const counter: DiscardCounter = { discardedEntries: 0 };
+    const counter: DiscardCounter = { discardedEntries: 0, unreadEntries: 0 };
     const tracker = new ThirdPartyRequestTracker(OWN_HOST, counter);
     tracker.attach(page as unknown as Page);
     return { page, counter, tracker };

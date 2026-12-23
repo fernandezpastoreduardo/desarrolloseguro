@@ -36,7 +36,7 @@ function observed(overrides: Partial<PublicAuditV2BrowserObservation> = {}): Pub
     cookies: [{ name: "session", domain: "example.org", secure: true, httpOnly: true, sameSite: "lax", session: true, setBy: "unknown" }],
     webStorage: [{ storageKind: "local_storage", keyName: "theme", hostname: "example.org" }],
     thirdPartyRequests: [{ hostname: "tracker.example.net", resourceType: "script", statusCode: 200, outcome: "completed", hasIdentifierParam: true }],
-    discardedEntries: 0,
+    discardedEntries: 0, unreadEntries: 0,
     ...overrides,
   };
 }

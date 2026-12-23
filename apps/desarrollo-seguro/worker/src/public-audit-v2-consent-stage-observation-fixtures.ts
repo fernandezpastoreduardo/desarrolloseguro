@@ -26,6 +26,7 @@ export function observedBrowser(overrides: Partial<PublicAuditV2BrowserObservati
     webStorage: [],
     thirdPartyRequests: [],
     discardedEntries: 0,
+    unreadEntries: 0,
     ...overrides,
   };
 }

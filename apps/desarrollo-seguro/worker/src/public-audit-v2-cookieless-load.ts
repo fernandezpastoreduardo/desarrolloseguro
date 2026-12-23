@@ -40,7 +40,7 @@ export async function loadOnce(
   options: LoadOptions,
   navigate: (timeoutMs: number) => Promise<unknown>,
 ): Promise<PublicAuditV2BrowserThirdPartyRequest[]> {
-  const counter: DiscardCounter = { discardedEntries: 0 };
+  const counter: DiscardCounter = { discardedEntries: 0, unreadEntries: 0 };
   const tracker = new ThirdPartyRequestTracker(
     options.requestedHostname,
     counter,
