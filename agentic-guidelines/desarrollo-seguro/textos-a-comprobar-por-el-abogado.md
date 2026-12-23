@@ -29,3 +29,14 @@ Presentación en el informe de la línea de método y el descargo del reconocimi
 |---|---|---|---|
 | LV6-1 | `web/src/public-audit-v2/copy/luna-vision-copy.ts`, `LUNA_VISION_HEADING`; título dentro del plegable técnico de «Cómo se hizo» | Reconocimiento visual | La spec no da el rótulo del apartado. |
 | LV6-2 | `web/src/public-audit-v2/copy/luna-vision-copy.ts`, `LUNA_VISION_METHOD_LABEL`; etiqueta delante de la línea de método | Método: | La spec da la línea pero no la etiqueta que la introduce. |
+
+## Adobe Analytics (dictamen n.º 22, sección 4)
+
+Consultas completas, no implementadas. La regla `adobe-analytics` solo reconoce hoy `mid` en `data.adobedc.net` o `2o7.net` con ruta `/b/ss/` (spec `public-audit-v2-adobe-analytics.md`). Los puntos siguientes no están claros en el dictamen y quedan sin implementar.
+
+| Id | Consulta | Por qué hace falta la respuesta |
+|---|---|---|
+| ADB-1 | ¿Se reconocen subdominios de `2o7.net` (p. ej. `<cuenta>.2o7.net`) y de `data.adobedc.net`? | El dictamen cita los hosts, pero las peticiones reales de Adobe suelen usar subdominios. Hoy solo se acepta el host exacto. |
+| ADB-2 | ¿Qué identificadores `aid` y `vid` se reconocen y con qué literal? | El dictamen los cita junto a `mid`, pero solo da la frase ECID para `mid`. No hay literal aprobado para `aid` ni `vid`. |
+| ADB-3 | ¿Cómo se acredita un dominio propio con vinculación a Adobe (SDK, infraestructura, DNS) y qué evidencia debe conservarse? | El dictamen exige vinculación acreditada, pero no fija el procedimiento ni la evidencia. |
+| ADB-4 | ¿El prefijo `/b/ss/` es la ruta exacta o el inicio de la ruta? | Se ha implementado como prefijo (las rutas reales llevan segmentos tras `/b/ss/`). Confirmar. |
