@@ -1,3 +1,12 @@
+# Rotación de los logs json-file de Docker: sin límites el fichero crece sin fin.
+# Aplica a cada contenedor creado; los contenedores ya existentes conservan su
+# configuración hasta que se recreen.
+x-json-file-logging: &json-file-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   development-security-database:
     image: ${DEVELOPMENT_SECURITY_DATABASE_IMAGE:-desarrolloseguro-postgres:local}
@@ -5,6 +14,7 @@ services:
       context: .
       dockerfile: docker/postgres/Dockerfile
     restart: unless-stopped
+    logging: *json-file-logging
     environment:
       PGDATA: ${DEVELOPMENT_SECURITY_POSTGRES_DATA_DIRECTORY:-/var/lib/postgresql/19/docker}
       POSTGRES_USER: ds_bootstrap
@@ -57,6 +67,7 @@ services:
       dockerfile: Dockerfile
       target: development-security-production
     restart: "no"
+    logging: *json-file-logging
     user: "0:0"
     privileged: false
     cap_drop: [ALL]
@@ -109,6 +120,7 @@ services:
       dockerfile: Dockerfile
       target: development-security-production
     restart: unless-stopped
+    logging: *json-file-logging
     user: "0:0"
     privileged: false
     cap_drop: [ALL]
@@ -183,6 +195,7 @@ services:
       dockerfile: Dockerfile
       target: development-security-runtime-coordinator
     restart: unless-stopped
+    logging: *json-file-logging
     user: "0:1000"
     privileged: false
     cap_drop: [ALL]
@@ -239,6 +252,7 @@ services:
       args:
         DS_RELEASE_REVISION: ${DEVELOPMENT_SECURITY_RELEASE_REVISION:-}
     restart: unless-stopped
+    logging: *json-file-logging
     user: "0:0"
     privileged: false
     cap_drop: [ALL]
@@ -308,6 +322,7 @@ services:
       dockerfile: Dockerfile
       target: development-security-worker
     restart: unless-stopped
+    logging: *json-file-logging
     user: "0:1000"
     privileged: false
     cap_drop: [ALL]
@@ -364,6 +379,7 @@ services:
     profiles: [internal-audit]
     image: ${DEVELOPMENT_SECURITY_WORKER_IMAGE:-desarrolloseguro-worker:local}
     restart: "no"
+    logging: *json-file-logging
     user: "0:0"
     privileged: false
     cap_drop: [ALL]
@@ -411,6 +427,7 @@ services:
       dockerfile: Dockerfile
       target: development-security-production
     restart: unless-stopped
+    logging: *json-file-logging
     user: "0:0"
     privileged: false
     cap_drop: [ALL]
@@ -455,6 +472,7 @@ services:
       dockerfile: Dockerfile
       target: development-security-production
     restart: unless-stopped
+    logging: *json-file-logging
     user: "0:0"
     privileged: false
     cap_drop: [ALL]
@@ -499,6 +517,7 @@ services:
       dockerfile: Dockerfile
       target: development-security-web
     restart: unless-stopped
+    logging: *json-file-logging
     user: "0:0"
     privileged: false
     cap_drop: [ALL]
