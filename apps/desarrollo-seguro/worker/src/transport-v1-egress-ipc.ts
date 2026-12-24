@@ -1,10 +1,18 @@
 import { parseTransportV1HstsPolicyWire } from "./transport-v1-hsts-policy-wire.js";
-const PROBE_RESULT_WIRE_KEYS = new Set(["evidence", "requestsCount", "bytesCount", "errorCode", "hstsPolicy", "certificateForensics"]);
+const PROBE_RESULT_WIRE_KEYS = new Set([
+  "evidence", "requestsCount", "bytesCount", "errorCode", "hstsPolicy", "certificateForensics", "certificateForensicsRejection",
+]);
 import { randomUUID } from "node:crypto";
 import { chmod, stat } from "node:fs/promises";
 import { createConnection, createServer, type Server, type Socket } from "node:net";
 import { dirname } from "node:path";
-import { normalizeHostname, readTlsCertificateForensicsWireV1, type TlsCertificateForensicsInputV1 } from "@desarrolloseguro/core";
+import {
+  isTlsCertificateForensicsWireRejectionV1,
+  normalizeHostname,
+  readTlsCertificateForensicsWireV1,
+  type TlsCertificateForensicsInputV1,
+  type TlsCertificateForensicsWireRejectionV1,
+} from "@desarrolloseguro/core";
 import {
   createTransportV1EgressBroker,
   type TransportV1BrokerRequest,
@@ -263,14 +271,26 @@ async function requestOperation(
   };
 }
 
-// Mismo criterio que el broker: el registro TLS-E solo desde la sonda tls y con forma estricta; si no, se descarta.
+// Mismo criterio que el broker: el registro TLS-E solo desde la sonda tls. Un motivo de descarte llega como código
+// cerrado; cualquier otro valor en ese campo es una respuesta mal formada y no se cuenta como descarte válido.
 function readCertificateForensicsFromWire(
   result: Record<string, unknown>,
   operation: TransportV1ProbeOperation,
-): { certificateForensics?: TlsCertificateForensicsInputV1 } {
-  if (operation !== "tls" || !Object.hasOwn(result, "certificateForensics")) return {};
-  const record = readTlsCertificateForensicsWireV1(result.certificateForensics);
-  return record === null ? {} : { certificateForensics: record };
+): { certificateForensics?: TlsCertificateForensicsInputV1; certificateForensicsRejection?: TlsCertificateForensicsWireRejectionV1 } {
+  if (operation !== "tls") return {};
+  if (Object.hasOwn(result, "certificateForensics")) {
+    const read = readTlsCertificateForensicsWireV1(result.certificateForensics);
+    return read.status === "accepted"
+      ? { certificateForensics: read.record }
+      : { certificateForensicsRejection: read.rejection };
+  }
+  if (Object.hasOwn(result, "certificateForensicsRejection")) {
+    if (!isTlsCertificateForensicsWireRejectionV1(result.certificateForensicsRejection)) {
+      throw new Error("egress_broker_response_invalid");
+    }
+    return { certificateForensicsRejection: result.certificateForensicsRejection };
+  }
+  return {};
 }
 
 function exchange(

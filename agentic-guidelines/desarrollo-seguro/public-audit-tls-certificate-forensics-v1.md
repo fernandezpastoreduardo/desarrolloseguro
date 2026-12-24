@@ -76,7 +76,7 @@ El registro sale del broker de egreso (sin BD, dentro del sandbox) por el mismo 
 1. **Forma de entrada:** `parseTlsCertificateForensicsWireV1` acepta exactamente los campos del registro sin `expiresAt`. Cualquier clave extra (incluido `jobId`, `pem`, IP remota) se rechaza. Tipos y tamaños: host ≤ 256; cadena de 1 a 10 huellas que empieza por la hoja; SAN ≤ 100; textos ≤ 256; código de error con formato de código Node.
 2. **El jobId no lo pone el sandbox.** Ningún punto de paso lo añade ni lo acepta: el procesador de confianza lo toma de la reclamación. Además, el `host` del registro debe ser exactamente el host del trabajo reclamado; si no coincide, no se guarda (evita colgar un certificado de un host ajeno en el trabajo de otro).
 3. **Puntos de paso:** la sonda `tls` lo devuelve en `certificateForensics` (broker → IPC → ejecutor). El protocolo del ejecutor (`parseExecutorResult`) lo acepta solo en `transport-v1` como `tlsCertificateForensics`.
-4. **Tolerancia:** un registro que no cumple la forma se descarta en cada punto de paso (`readTlsCertificateForensicsWireV1` → `null`), sin tumbar la sonda ni el análisis y sin registrar su contenido.
+4. **Descarte contado, no silencioso (norma 23):** un registro que no cumple la forma no tumba la sonda ni el análisis, pero no desaparece en silencio. `readTlsCertificateForensicsWireV1` devuelve `accepted` o `rejected` con un motivo de un conjunto cerrado: `not_plain_object`, `unexpected_field` (clave extra, incluido `jobId`, `pem` o IP remota) o `invalid_value` (tipo, tamaño, formato o cadena que no empieza por la hoja). El motivo viaja como `certificateForensicsRejection` por broker → IPC → observador/ejecutor → `tlsCertificateForensicsRejection` del resultado interno, y el procesador lo cuenta con el evento `tls_certificate_forensics_record_rejected` (`jobId` y `rejection`). Nunca viajan el valor rechazado, el nombre del campo, el host ni datos del certificado. Un motivo fuera del conjunto cerrado en el canal se trata como `invalid_value` en el broker y como error de respuesta en el ejecutor.
 5. **Fuera del resultado persistido:** el procesador separa `tlsCertificateForensics` antes de `completeScan`; nunca entra en `checks`, `metrics`, evidencia ni API.
 6. **Sin permisos nuevos:** el broker sigue sin credenciales de BD, sin redes ni montajes nuevos; el sandbox no escribe nada fuera del canal de resultado.
 
@@ -86,7 +86,7 @@ El registro sale del broker de egreso (sin BD, dentro del sandbox) por el mismo 
 2. Huellas malformadas, fechas no válidas, host vacío o una cadena que no empieza por la hoja provocan error; no se sustituyen por valores por defecto. Un límite de 10 certificados en la cadena y de 100 entradas SAN evita registros sin tope.
 3. La categoría derivada usa la misma tabla que `transport-v1-certificate-failure-reason.ts`.
 4. La evidencia publicada de la sonda (`TransportV1ProbeResult.evidence`) no cambia: solo añade `certificateFailureReason`, como antes.
-5. El observador no escribe nada: devuelve el registro en `certificateForensics` de la sonda `tls`. Un registro mal formado se descarta y el observador registra solo `tls_certificate_forensics_record_invalid`.
+5. El observador no escribe nada: devuelve el registro en `certificateForensics` de la sonda `tls`. Un registro mal formado o un fallo al resumir el certificado devuelve `certificateForensicsRejection` y registra solo `tls_certificate_forensics_record_rejected` con su motivo.
 
 ## Pruebas de aceptación
 
@@ -101,8 +101,9 @@ El registro sale del broker de egreso (sin BD, dentro del sandbox) por el mismo 
 9. Permisos negativos: `ds_worker` no puede leer, actualizar ni borrar; `ds_retention` no puede leer ni borrar directamente; `ds_api`, `ds_read` y `ds_migrator` sin acceso a la tabla ni a la función de purga.
 10. Ningún endpoint de API, informe ni interfaz lee la tabla: la prueba de contrato lo verifica.
 11. Un fallo de escritura no cambia el resultado del análisis y deja solo el evento `tls_certificate_forensics_store_failed` con el `jobId`.
-12. Canal hostil: un registro con `jobId` inyectado, campos extra, tipos erróneos, tamaños excesivos o cadena que no empieza por la hoja se descarta sin tumbar el análisis (pruebas `transport-v1-tls-forensics-channel.spec.ts`, `parseTlsCertificateForensicsWireV1` y `scan-job-processor.tls-forensics.spec.ts`).
+12. Canal hostil: un registro con `jobId` inyectado, campos extra, tipos erróneos, tamaños excesivos o cadena que no empieza por la hoja no tumba el análisis y se cuenta con su motivo cerrado, sin contenido (pruebas `transport-v1-tls-forensics-channel.spec.ts`, `transport-v1-egress-broker.tls-forensics.spec.ts`, `transport-v1-egress-ipc.spec.ts`, `parseTlsCertificateForensicsWireV1`, `readTlsCertificateForensicsWireV1` y `scan-job-processor.tls-forensics.spec.ts`).
 13. Recorrido integrado en PostgreSQL 19: procesador real + almacén real reclaman un trabajo de `ds_scan_jobs`, completan el análisis y dejan una fila ligada a ese `jobId`; un `jobId` del ejecutor no llega a la tabla (`scan-job-processor.tls-forensics.postgres.spec.ts`).
+14. Salto IPC: la sonda `tls` atraviesa el socket del broker con el registro íntegro o con su motivo de descarte, y la evidencia sigue vacía (`transport-v1-egress-ipc.spec.ts`).
 
 ## Límites
 

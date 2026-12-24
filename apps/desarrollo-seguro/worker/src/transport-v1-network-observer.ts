@@ -1,6 +1,10 @@
 import type { LookupFunction } from "node:net";
 import type { DetailedPeerCertificate } from "node:tls";
-import { parseTlsCertificateForensicsWireV1, type TlsCertificateForensicsInputV1 } from "@desarrolloseguro/core";
+import {
+  readTlsCertificateForensicsWireV1,
+  type TlsCertificateForensicsInputV1,
+  type TlsCertificateForensicsWireRejectionV1,
+} from "@desarrolloseguro/core";
 import { summarizeTlsPeerCertificateChainV1 } from "./transport-v1-certificate-forensics.js";
 import {
   createEgressAuthorizedLookup,
@@ -138,12 +142,13 @@ export function createTransportV1NetworkObserver(
           }
         }
         // El registro viaja solo en el canal interno de la sonda, nunca en `evidence`. Un registro mal formado no tumba
-        // el análisis y su log solo lleva el código, sin datos del certificado.
+        // el análisis: se cuenta por su motivo cerrado, sin datos del certificado.
         let certificateForensics: TlsCertificateForensicsInputV1 | undefined;
+        let certificateForensicsRejection: TlsCertificateForensicsWireRejectionV1 | undefined;
         if (forensicsSource !== undefined) {
           try {
             const chain = summarizeTlsPeerCertificateChainV1(forensicsSource.peer);
-            certificateForensics = parseTlsCertificateForensicsWireV1({
+            const read = readTlsCertificateForensicsWireV1({
               host: hostname,
               observedAt: new Date().toISOString(),
               authorizationErrorCode: forensicsSource.authorizationError,
@@ -152,8 +157,13 @@ export function createTransportV1NetworkObserver(
               chainSha256: chain.chainSha256,
               trustStore: dependencies.httpsCa === undefined ? "node_default_root_store" : "custom_ca_bundle",
             });
+            if (read.status === "accepted") certificateForensics = read.record;
+            else certificateForensicsRejection = read.rejection;
           } catch {
-            diagnosticWriter(JSON.stringify({ type: "tls_certificate_forensics_record_invalid" }));
+            certificateForensicsRejection = "invalid_value";
+          }
+          if (certificateForensicsRejection !== undefined) {
+            diagnosticWriter(JSON.stringify({ type: "tls_certificate_forensics_record_rejected", rejection: certificateForensicsRejection }));
           }
         }
         return {
@@ -162,6 +172,7 @@ export function createTransportV1NetworkObserver(
           requestsCount: strict.requestsCount + requestsCount,
           bytesCount: strict.bytesCount + bytesCount,
           ...(certificateForensics === undefined ? {} : { certificateForensics }),
+          ...(certificateForensicsRejection === undefined ? {} : { certificateForensicsRejection }),
         };
       };
       const negotiated = await collectProbe(

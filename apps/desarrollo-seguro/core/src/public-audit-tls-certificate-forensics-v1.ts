@@ -97,12 +97,40 @@ export function buildTlsCertificateForensicsV1(input: TlsCertificateForensicsInp
 }
 
 /**
+ * Motivo cerrado por el que un registro del canal no cumple la forma de entrada. Es el único dato que sale del punto
+ * de descarte: nunca el valor ni el nombre del campo, para que el diagnóstico no lleve datos del certificado.
+ */
+export const TLS_CERTIFICATE_FORENSICS_WIRE_REJECTIONS_V1 = [
+  "not_plain_object",
+  "unexpected_field",
+  "invalid_value",
+] as const;
+
+export type TlsCertificateForensicsWireRejectionV1 = (typeof TLS_CERTIFICATE_FORENSICS_WIRE_REJECTIONS_V1)[number];
+
+export function isTlsCertificateForensicsWireRejectionV1(value: unknown): value is TlsCertificateForensicsWireRejectionV1 {
+  return typeof value === "string" && (TLS_CERTIFICATE_FORENSICS_WIRE_REJECTIONS_V1 as readonly string[]).includes(value);
+}
+
+/** Error interno que lleva el motivo cerrado; sigue siendo un TypeError para quien solo quiera fallar. */
+class TlsCertificateForensicsWireRejectedError extends TypeError {
+  readonly rejection: TlsCertificateForensicsWireRejectionV1;
+
+  constructor(rejection: TlsCertificateForensicsWireRejectionV1, message: string) {
+    super(message);
+    this.rejection = rejection;
+  }
+}
+
+/**
  * Valida el registro que llega por el canal del ejecutor (broker → ejecutor → proceso de confianza). Solo admite la
  * forma de entrada: sin `jobId` (lo asigna el proceso de confianza) y sin `expiresAt` (lo deriva `buildTlsCertificate
  * ForensicsV1`). Cualquier otro valor se rechaza con TypeError; nunca se completa por defecto.
  */
 export function parseTlsCertificateForensicsWireV1(value: unknown): TlsCertificateForensicsInputV1 {
-  if (!isPlainRecord(value)) throw new TypeError("forensic wire record must be a plain object");
+  if (!isPlainRecord(value)) {
+    throw new TlsCertificateForensicsWireRejectedError("not_plain_object", "forensic wire record must be a plain object");
+  }
   const record = buildTlsCertificateForensicsV1(value as TlsCertificateForensicsInputV1);
   return {
     host: record.host,
@@ -115,15 +143,21 @@ export function parseTlsCertificateForensicsWireV1(value: unknown): TlsCertifica
   };
 }
 
+export type TlsCertificateForensicsWireReadV1 =
+  | { readonly status: "accepted"; readonly record: TlsCertificateForensicsInputV1 }
+  | { readonly status: "rejected"; readonly rejection: TlsCertificateForensicsWireRejectionV1 };
+
 /**
- * Variante tolerante para los puntos de paso del canal: un registro que no cumple la forma estricta se descarta
- * (null) sin tumbar el análisis. Quien lo descarta no registra su contenido.
+ * Variante para los puntos de paso del canal: un registro que no cumple la forma estricta no tumba el análisis, pero
+ * tampoco desaparece en silencio. Devuelve el motivo cerrado para que el proceso de confianza lo cuente; nunca el
+ * contenido rechazado.
  */
-export function readTlsCertificateForensicsWireV1(value: unknown): TlsCertificateForensicsInputV1 | null {
+export function readTlsCertificateForensicsWireV1(value: unknown): TlsCertificateForensicsWireReadV1 {
   try {
-    return parseTlsCertificateForensicsWireV1(value);
-  } catch {
-    return null;
+    return { status: "accepted", record: parseTlsCertificateForensicsWireV1(value) };
+  } catch (error) {
+    const rejection = error instanceof TlsCertificateForensicsWireRejectedError ? error.rejection : "invalid_value";
+    return { status: "rejected", rejection };
   }
 }
 
@@ -153,7 +187,9 @@ function buildLeaf(leaf: TlsCertificateLeafFactsV1): TlsCertificateLeafFactsV1 {
 
 function rejectUnexpectedFields(value: object, allowed: readonly string[], label: string): void {
   for (const key of Object.keys(value)) {
-    if (!allowed.includes(key)) throw new TypeError(`unexpected field in ${label}: ${key}`);
+    if (!allowed.includes(key)) {
+      throw new TlsCertificateForensicsWireRejectedError("unexpected_field", `unexpected field in ${label}`);
+    }
   }
 }
 

@@ -225,6 +225,63 @@ describe("transport-v1 egress IPC", () => {
     }
   });
 
+  it("carries the TLS-E record from the tls probe across the socket and keeps its evidence empty", async () => {
+    const path = await socketPath();
+    const fingerprint = Array.from({ length: 32 }, () => "AB").join(":");
+    const record = {
+      host: HOSTNAME,
+      observedAt: "2026-12-24T10:00:00.000Z",
+      authorizationErrorCode: "CERT_HAS_EXPIRED",
+      derivedCategory: "expired",
+      leaf: {
+        sha256: fingerprint,
+        commonName: HOSTNAME,
+        subjectAltNames: [`DNS:${HOSTNAME}`],
+        issuerCommonName: "Test CA",
+        issuerOrganization: null,
+        validFrom: "2026-01-01T00:00:00.000Z",
+        validTo: "2026-06-01T00:00:00.000Z",
+      },
+      chainSha256: [fingerprint],
+      trustStore: "node_default_root_store",
+    };
+    const source: TransportV1ObservationSource = {
+      ...makeSource(),
+      observeTls: vi.fn().mockResolvedValue({ evidence: {}, requestsCount: 1, bytesCount: 10, certificateForensics: record }),
+    };
+    const broker = await listenTransportV1EgressBroker(path, HOSTNAME, source);
+    try {
+      const result = await createUnixSocketObservationSource(path).observeTls(HOSTNAME, new AbortController().signal);
+      expect(result.certificateForensics).toEqual(record);
+      expect(result).not.toHaveProperty("certificateForensicsRejection");
+      expect(result.evidence).toEqual({});
+    } finally {
+      await broker.close();
+    }
+  });
+
+  it("reports a record with an injected job identifier as a rejection code across the socket, without the record", async () => {
+    const path = await socketPath();
+    const source: TransportV1ObservationSource = {
+      ...makeSource(),
+      observeTls: vi.fn().mockResolvedValue({
+        evidence: {},
+        requestsCount: 1,
+        bytesCount: 10,
+        certificateForensics: { host: HOSTNAME, jobId: "d1d1d1d1-d1d1-41d1-81d1-d1d1d1d1d1d1" },
+      }),
+    };
+    const broker = await listenTransportV1EgressBroker(path, HOSTNAME, source);
+    try {
+      const result = await createUnixSocketObservationSource(path).observeTls(HOSTNAME, new AbortController().signal);
+      expect(result).not.toHaveProperty("certificateForensics");
+      expect(result.certificateForensicsRejection).toBe("unexpected_field");
+      expect(JSON.stringify(result)).not.toContain("d1d1d1d1");
+    } finally {
+      await broker.close();
+    }
+  });
+
   it("rejects a hostname outside the job scope before network observation", async () => {
     const path = await socketPath();
     const source = makeSource();

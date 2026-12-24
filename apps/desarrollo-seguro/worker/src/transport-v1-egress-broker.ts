@@ -1,5 +1,11 @@
 import { parseTransportV1HstsPolicyWire } from "./transport-v1-hsts-policy-wire.js";
-import { normalizeHostname, readTlsCertificateForensicsWireV1, type TlsCertificateForensicsInputV1 } from "@desarrolloseguro/core";
+import {
+  isTlsCertificateForensicsWireRejectionV1,
+  normalizeHostname,
+  readTlsCertificateForensicsWireV1,
+  type TlsCertificateForensicsInputV1,
+  type TlsCertificateForensicsWireRejectionV1,
+} from "@desarrolloseguro/core";
 import type {
   TransportV1Evidence,
   TransportV1ObservationSource,
@@ -197,7 +203,9 @@ function hasUnsafeTargetPathCharacters(value: string): boolean {
   });
 }
 
-const PROBE_RESULT_KEYS = new Set(["evidence", "requestsCount", "bytesCount", "errorCode", "hstsPolicy", "certificateForensics"]);
+const PROBE_RESULT_KEYS = new Set([
+  "evidence", "requestsCount", "bytesCount", "errorCode", "hstsPolicy", "certificateForensics", "certificateForensicsRejection",
+]);
 
 function validateProbeResult(
   input: unknown,
@@ -250,14 +258,27 @@ function validateProbeResult(
   };
 }
 
-// El registro TLS-E solo viaja desde la sonda tls y con la forma estricta; si no la cumple se descarta sin tumbar la sonda.
+// El registro TLS-E solo viaja desde la sonda tls. Si no cumple la forma estricta no tumba la sonda: se devuelve su
+// motivo cerrado para contarlo aguas abajo, nunca el contenido rechazado.
 function readCertificateForensicsFromProbe(
   candidate: Record<string, unknown>,
   operation: TransportV1ProbeOperation,
-): { certificateForensics?: TlsCertificateForensicsInputV1 } {
-  if (operation !== "tls" || !Object.hasOwn(candidate, "certificateForensics")) return {};
-  const record = readTlsCertificateForensicsWireV1(candidate.certificateForensics);
-  return record === null ? {} : { certificateForensics: record };
+): { certificateForensics?: TlsCertificateForensicsInputV1; certificateForensicsRejection?: TlsCertificateForensicsWireRejectionV1 } {
+  if (operation !== "tls") return {};
+  if (Object.hasOwn(candidate, "certificateForensics")) {
+    const read = readTlsCertificateForensicsWireV1(candidate.certificateForensics);
+    return read.status === "accepted"
+      ? { certificateForensics: read.record }
+      : { certificateForensicsRejection: read.rejection };
+  }
+  if (Object.hasOwn(candidate, "certificateForensicsRejection")) {
+    return {
+      certificateForensicsRejection: isTlsCertificateForensicsWireRejectionV1(candidate.certificateForensicsRejection)
+        ? candidate.certificateForensicsRejection
+        : "invalid_value",
+    };
+  }
+  return {};
 }
 
 function validateEvidence(input: unknown): TransportV1Evidence {

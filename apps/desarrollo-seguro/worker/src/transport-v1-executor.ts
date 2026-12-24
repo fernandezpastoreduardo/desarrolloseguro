@@ -1,4 +1,4 @@
-import type { PublicAuditHstsPolicyV2, TlsCertificateForensicsInputV1 } from "@desarrolloseguro/core";
+import type { PublicAuditHstsPolicyV2, TlsCertificateForensicsInputV1, TlsCertificateForensicsWireRejectionV1 } from "@desarrolloseguro/core";
 import { randomUUID } from "node:crypto";
 import {
   assessPublicPolicyTransparency,
@@ -78,6 +78,8 @@ export type TransportV1ProbeResult = {
   hstsPolicy?: PublicAuditHstsPolicyV2;
   /** Solo la sonda `tls` con diagnóstico de certificado (TLS-E). Canal interno: no entra en `evidence` ni en métricas. */
   certificateForensics?: TlsCertificateForensicsInputV1;
+  /** Solo la sonda `tls`: motivo cerrado por el que se descartó el registro. Nunca lleva datos del certificado. */
+  certificateForensicsRejection?: TlsCertificateForensicsWireRejectionV1;
 };
 
 export type TransportV1ScanJob = Pick<
@@ -328,6 +330,9 @@ export class TransportV1NetworkExecutor {
       ...(profileVersion === "transport-v1" && probes[4]?.hstsPolicy ? { transportHsts: probes[4].hstsPolicy } : {}),
       ...(profileVersion === "transport-v1" && probes[1]?.certificateForensics
         ? { tlsCertificateForensics: probes[1].certificateForensics }
+        : {}),
+      ...(profileVersion === "transport-v1" && probes[1]?.certificateForensicsRejection
+        ? { tlsCertificateForensicsRejection: probes[1].certificateForensicsRejection }
         : {}),
       metrics: {
         requestsCount: probes.reduce((sum, probe) => sum + (probe?.requestsCount ?? 0), 0),

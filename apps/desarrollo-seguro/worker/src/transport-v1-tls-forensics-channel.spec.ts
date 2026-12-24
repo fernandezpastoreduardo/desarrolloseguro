@@ -83,15 +83,27 @@ describe("transport-v1 TLS forensics on the executor channel (trusted side)", ()
   });
 
   it.each([
-    ["an oversized host", { ...WIRE_RECORD, host: "h".repeat(257) }],
-    ["a numeric observation time", { ...WIRE_RECORD, observedAt: 1_767_000_000 }],
-    ["an extra raw certificate field", { ...WIRE_RECORD, pem: "-----BEGIN CERTIFICATE-----" }],
-    ["a chain that does not start with the leaf", { ...WIRE_RECORD, chainSha256: ["CD:CD"] }],
-  ])("drops a record with %s without failing the response", (_label, record) => {
+    ["an oversized host", { ...WIRE_RECORD, host: "h".repeat(257) }, "invalid_value"],
+    ["a numeric observation time", { ...WIRE_RECORD, observedAt: 1_767_000_000 }, "invalid_value"],
+    ["an extra raw certificate field", { ...WIRE_RECORD, pem: "-----BEGIN CERTIFICATE-----" }, "unexpected_field"],
+    ["a chain that does not start with the leaf", { ...WIRE_RECORD, chainSha256: ["CD:CD"] }, "invalid_value"],
+  ])("reports a record with %s as a rejection code without failing the response", (_label, record, rejection) => {
     const response = parse(transportResult({ tlsCertificateForensics: record }));
     if ("errorCode" in response) throw new Error("unexpected failure response");
     expect(response.result.tlsCertificateForensics).toBeUndefined();
+    expect(response.result.tlsCertificateForensicsRejection).toBe(rejection);
     expect(response.result.checks).toHaveLength(5);
+    expect(JSON.stringify(response)).not.toContain(FINGERPRINT);
+  });
+
+  it("reports a non-object record as not_plain_object and a valid one without any rejection code", () => {
+    const rejected = parse(transportResult({ tlsCertificateForensics: "record" }));
+    if ("errorCode" in rejected) throw new Error("unexpected failure response");
+    expect(rejected.result.tlsCertificateForensicsRejection).toBe("not_plain_object");
+
+    const accepted = parse(transportResult({ tlsCertificateForensics: WIRE_RECORD }));
+    if ("errorCode" in accepted) throw new Error("unexpected failure response");
+    expect(accepted.result).not.toHaveProperty("tlsCertificateForensicsRejection");
   });
 
   it("never lets the record reach the published metrics or verdict", () => {

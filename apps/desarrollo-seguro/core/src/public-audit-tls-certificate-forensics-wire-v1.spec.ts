@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   parseTlsCertificateForensicsWireV1,
+  readTlsCertificateForensicsWireV1,
   type TlsCertificateForensicsInputV1,
 } from "./public-audit-tls-certificate-forensics-v1.js";
 
@@ -87,5 +88,18 @@ describe("TLS certificate forensics wire record (TLS-E, strict channel)", () => 
     })],
   ])("rejects %s", (_label, mutate) => {
     expect(() => parseTlsCertificateForensicsWireV1(mutate(validWire()))).toThrow(TypeError);
+  });
+
+  it("reads a well-formed record as accepted and a malformed one as rejected with a closed code, never with its data", () => {
+    expect(readTlsCertificateForensicsWireV1(validWire())).toEqual({ status: "accepted", record: validWire() });
+    expect(readTlsCertificateForensicsWireV1({ ...validWire(), jobId: JOB_ID })).toEqual({
+      status: "rejected",
+      rejection: "unexpected_field",
+    });
+    expect(readTlsCertificateForensicsWireV1("record")).toEqual({ status: "rejected", rejection: "not_plain_object" });
+    expect(readTlsCertificateForensicsWireV1({ ...validWire(), observedAt: 1 })).toEqual({
+      status: "rejected",
+      rejection: "invalid_value",
+    });
   });
 });

@@ -68,11 +68,12 @@ describe("egress broker keeps the TLS-E record only on the tls probe, without to
 
     expect(response.result.errorCode).toBeUndefined();
     expect(response.result).not.toHaveProperty("certificateForensics");
+    expect(response.result.certificateForensicsRejection).toBe("unexpected_field");
     expect(response.result.requestsCount).toBe(1);
     expect(JSON.stringify(response)).not.toContain(JOB_ID);
   });
 
-  it("drops a record with an oversized host or a wrong type without failing the probe", async () => {
+  it("reports an oversized host or a wrong type as a counted rejection code, without failing the probe", async () => {
     const oversized = createTransportV1EgressBroker(
       HOSTNAME,
       sourceReturning("tls", { certificateForensics: { ...WIRE_RECORD, host: "h".repeat(257) } as never }),
@@ -86,6 +87,8 @@ describe("egress broker keeps the TLS-E record only on the tls probe, without to
       const response = await broker(request("tls"), new AbortController().signal);
       expect(response.result.errorCode).toBeUndefined();
       expect(response.result).not.toHaveProperty("certificateForensics");
+      expect(response.result.certificateForensicsRejection).toBe("invalid_value");
+      expect(JSON.stringify(response)).not.toContain("h".repeat(257));
     }
   });
 });

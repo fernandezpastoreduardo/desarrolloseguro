@@ -1,5 +1,5 @@
 import { parseTransportV1HstsPolicyWire } from "./transport-v1-hsts-policy-wire.js";
-import { normalizeHostname, parseScanTargetUrl, readTlsCertificateForensicsWireV1, SCAN_FAILURE_CODES, parseFirstEntryPolicyAccess, parseLegalCookieFindings, parsePrivacyAssessment, parsePublicPolicyTransparencyAssessment, parsePublicServiceComparison, parsePublicServiceDeclarations, parseScanFailureDiagnostic, type ScanFailureCode, type ScanFailureDiagnostic } from "@desarrolloseguro/core";
+import { isTlsCertificateForensicsWireRejectionV1, normalizeHostname, parseScanTargetUrl, readTlsCertificateForensicsWireV1, SCAN_FAILURE_CODES, parseFirstEntryPolicyAccess, parseLegalCookieFindings, parsePrivacyAssessment, parsePublicPolicyTransparencyAssessment, parsePublicServiceComparison, parsePublicServiceDeclarations, parseScanFailureDiagnostic, type ScanFailureCode, type ScanFailureDiagnostic } from "@desarrolloseguro/core";
 import type { ScanCheck, ScanRunInput } from "@desarrolloseguro/persistence";
 import { isNetworkProbeFailureList, type NetworkProbeFailure } from "./transport-v1-probe-failure-contract.js";
 import { isScanProfileVersion, type ScanProfileVersion } from "./scan-profile-contract.js";
@@ -249,11 +249,19 @@ function parseExecutorResult(
     if (value.firstEntryPolicyAccess !== null && !access) throw new Error("executor_result_invalid");
     result.firstEntryPolicyAccess = access;
   }
-  if (value.tlsCertificateForensics !== undefined && profileVersion === "transport-v1") {
-    // Registro TLS-E: solo forma estricta y sin jobId (lo asigna el proceso de confianza). Si no cumple, se descarta
-    // sin tumbar el análisis; el contenido del registro nunca se registra.
-    const record = readTlsCertificateForensicsWireV1(value.tlsCertificateForensics);
-    if (record !== null) result.tlsCertificateForensics = record;
+  if (profileVersion === "transport-v1") {
+    // Registro TLS-E: solo forma estricta y sin jobId (lo asigna el proceso de confianza). Si no cumple, no tumba el
+    // análisis: se conserva solo su motivo cerrado para contarlo; el contenido del registro nunca se registra.
+    if (value.tlsCertificateForensics !== undefined) {
+      const read = readTlsCertificateForensicsWireV1(value.tlsCertificateForensics);
+      if (read.status === "accepted") result.tlsCertificateForensics = read.record;
+      else result.tlsCertificateForensicsRejection = read.rejection;
+    } else if (value.tlsCertificateForensicsRejection !== undefined) {
+      if (!isTlsCertificateForensicsWireRejectionV1(value.tlsCertificateForensicsRejection)) {
+        throw new Error("executor_result_invalid");
+      }
+      result.tlsCertificateForensicsRejection = value.tlsCertificateForensicsRejection;
+    }
   }
   return result;
 }

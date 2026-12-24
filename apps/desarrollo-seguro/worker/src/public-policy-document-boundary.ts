@@ -1,4 +1,4 @@
-import type { PublicAuditHstsPolicyV2, TlsCertificateForensicsInputV1 } from "@desarrolloseguro/core";
+import type { PublicAuditHstsPolicyV2, TlsCertificateForensicsInputV1, TlsCertificateForensicsWireRejectionV1 } from "@desarrolloseguro/core";
 import { normalizeHostname } from "@desarrolloseguro/core";
 import type { ScanRunInput } from "@desarrolloseguro/persistence";
 
@@ -36,6 +36,8 @@ export type ScanExecutorResult = Omit<ScanRunInput, "jobId" | "leaseToken" | "ho
    * Lo guarda el proceso de confianza tras completar el análisis; nunca se persiste como parte del resultado.
    */
   tlsCertificateForensics?: TlsCertificateForensicsInputV1;
+  /** Solo transport-v1: motivo cerrado por el que el registro TLS-E no cumplió la forma; se cuenta, no se persiste. */
+  tlsCertificateForensicsRejection?: TlsCertificateForensicsWireRejectionV1;
 };
 
 const MAX_DOCUMENTS = 40;

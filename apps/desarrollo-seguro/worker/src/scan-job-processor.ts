@@ -1,5 +1,6 @@
 import {
   buildTlsCertificateForensicsV1,
+  type TlsCertificateForensicsWireRejectionV1,
   evaluateVerdict,
   normalizeHostname,
   sanitizeScanObservations,
@@ -53,8 +54,14 @@ export type TlsCertificateForensicsSink = {
 };
 
 export type ScanJobTelemetryEvent = {
-  type: "scan_job_outcome" | "scan_job_error" | "scan_job_failure" | "tls_certificate_forensics_store_failed";
+  type:
+    | "scan_job_outcome"
+    | "scan_job_error"
+    | "scan_job_failure"
+    | "tls_certificate_forensics_store_failed"
+    | "tls_certificate_forensics_record_rejected";
   outcome?: ScanJobOutcome;
+  rejection?: TlsCertificateForensicsWireRejectionV1;
   code?: ScanJobErrorCode;
   stage?: ScanJobProcessingStage;
   failureCode?: ScanFailureCode;
@@ -251,7 +258,7 @@ export class ScanJobProcessor {
       resultStage = "persist_success";
       setStage("persist_success");
       // El registro TLS-E no forma parte del resultado persistido: se separa aquí y se guarda tras completar el análisis.
-      const { tlsCertificateForensics, ...resultWithoutForensics } = result;
+      const { tlsCertificateForensics, tlsCertificateForensicsRejection, ...resultWithoutForensics } = result;
       const persistedResult = { ...resultWithoutForensics };
       delete persistedResult.publicPolicyDiscoveredDocuments;
       await this.store.completeScan({
@@ -262,7 +269,7 @@ export class ScanJobProcessor {
         hostname: claimed.hostname,
         profileVersion: claimed.profileVersion,
       });
-      await this.storeTlsCertificateForensics(claimed, tlsCertificateForensics);
+      await this.storeTlsCertificateForensics(claimed, tlsCertificateForensics, tlsCertificateForensicsRejection);
       return "completed";
     } catch (error) {
       if (error instanceof ScanLeaseLostError) {
@@ -301,10 +308,23 @@ export class ScanJobProcessor {
   private async storeTlsCertificateForensics(
     claimed: ClaimedScanJob,
     wire: TlsCertificateForensicsInputV1 | undefined,
+    rejection: TlsCertificateForensicsWireRejectionV1 | undefined,
   ): Promise<void> {
-    if (wire === undefined || this.tlsCertificateForensics === undefined) return;
     const jobId = claimed.id;
     const startedAt = performance.now();
+    if (wire === undefined) {
+      // Un registro descartado en el canal se cuenta por su motivo cerrado: sin valores, sin host, sin datos del certificado.
+      if (rejection !== undefined) {
+        this.telemetry?.({
+          type: "tls_certificate_forensics_record_rejected",
+          jobId,
+          rejection,
+          durationMs: performance.now() - startedAt,
+        });
+      }
+      return;
+    }
+    if (this.tlsCertificateForensics === undefined) return;
     try {
       const record = buildTlsCertificateForensicsV1(wire);
       // El registro debe describir el host del trabajo reclamado: un ejecutor no puede colgarlo de otro host.
