@@ -111,6 +111,29 @@ export async function runInactivePublicReportCleanup(
   return deletedRows;
 }
 
+/**
+ * Purga los registros internos de certificado TLS (TLS-E) caducados a los 90 días desde su observación. La función
+ * SQL borra solo las filas con `expires_at <= now`; el planificador no decide cuáles.
+ */
+export async function runTlsCertificateForensicsPurge(
+  pool: Pick<Pool, "query">,
+  now: () => Date = () => new Date(),
+): Promise<number> {
+  const result = await pool.query<{ deleted_rows: unknown }>(
+    "SELECT public.ds_purge_tls_certificate_forensics_v1($1) AS deleted_rows",
+    [now()],
+  );
+  const deletedRows = result.rows[0]?.deleted_rows;
+  if (
+    typeof deletedRows !== "number" ||
+    !Number.isSafeInteger(deletedRows) ||
+    deletedRows < 0
+  ) {
+    throw new Error(RETENTION_RESULT_INVALID);
+  }
+  return deletedRows;
+}
+
 export async function runRetentionScheduler(
   pool: Pick<Pool, "query">,
   options: {
@@ -136,6 +159,11 @@ export async function runRetentionScheduler(
     }
     try {
       affectedCount += await runInactivePublicReportCleanup(pool, options.now);
+    } catch {
+      failed = true;
+    }
+    try {
+      affectedCount += await runTlsCertificateForensicsPurge(pool, options.now);
     } catch {
       failed = true;
     }

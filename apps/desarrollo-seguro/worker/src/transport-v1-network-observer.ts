@@ -62,7 +62,7 @@ export type TransportV1NetworkObserverDependencies = {
   publicPolicyFetchDocument?: PublicPolicyFetchDocument;
   diagnosticWriter?: NetworkProbeDiagnosticWriter;
   /** Internal sink for the certificate forensic record (TLS-E). Never part of the published evidence. */
-  certificateForensicsReceiver?: (record: TlsCertificateForensicsV1) => void;
+  certificateForensicsReceiver?: (record: TlsCertificateForensicsV1) => void | Promise<void>;
 };
 
 /**
@@ -140,16 +140,21 @@ export function createTransportV1NetworkObserver(
           }
         }
         if (dependencies.certificateForensicsReceiver !== undefined && forensicsSource !== undefined) {
-          const chain = summarizeTlsPeerCertificateChainV1(forensicsSource.peer);
-          dependencies.certificateForensicsReceiver(buildTlsCertificateForensicsV1({
-            host: hostname,
-            observedAt: new Date().toISOString(),
-            authorizationErrorCode: forensicsSource.authorizationError,
-            derivedCategory: reason ?? null,
-            leaf: chain.leaf,
-            chainSha256: chain.chainSha256,
-            trustStore: dependencies.httpsCa === undefined ? "node_default_root_store" : "custom_ca_bundle",
-          }));
+          // Un fallo al construir o guardar el registro no tumba el análisis; solo deja su código, sin datos del certificado.
+          try {
+            const chain = summarizeTlsPeerCertificateChainV1(forensicsSource.peer);
+            await dependencies.certificateForensicsReceiver(buildTlsCertificateForensicsV1({
+              host: hostname,
+              observedAt: new Date().toISOString(),
+              authorizationErrorCode: forensicsSource.authorizationError,
+              derivedCategory: reason ?? null,
+              leaf: chain.leaf,
+              chainSha256: chain.chainSha256,
+              trustStore: dependencies.httpsCa === undefined ? "node_default_root_store" : "custom_ca_bundle",
+            }));
+          } catch {
+            diagnosticWriter(JSON.stringify({ type: "tls_certificate_forensics_store_failed", hostname }));
+          }
         }
         return {
           ...strict,

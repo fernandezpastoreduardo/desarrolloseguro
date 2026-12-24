@@ -438,6 +438,8 @@ describePostgres.sequential(
         can_purge_reports: boolean;
         can_purge_inactive_public_reports: boolean;
         can_enqueue_due_certification_scans: boolean;
+        can_purge_tls_certificate_forensics: boolean;
+        can_touch_tls_certificate_forensics_table: boolean;
         can_execute_worker_functions: boolean;
         can_read_reports: boolean;
         can_write_reports: boolean;
@@ -447,6 +449,11 @@ describePostgres.sequential(
          has_function_privilege(current_user, 'public.ds_purge_expired_reports(timestamptz)', 'EXECUTE') AS can_purge_reports,
          has_function_privilege(current_user, 'public.ds_purge_inactive_public_reports(timestamptz)', 'EXECUTE') AS can_purge_inactive_public_reports,
          has_function_privilege(current_user, 'public.ds_enqueue_due_certification_scans(timestamptz)', 'EXECUTE') AS can_enqueue_due_certification_scans,
+         has_function_privilege(current_user, 'public.ds_purge_tls_certificate_forensics_v1(timestamptz)', 'EXECUTE') AS can_purge_tls_certificate_forensics,
+         (has_table_privilege(current_user, 'public.ds_tls_certificate_forensics', 'SELECT')
+           OR has_table_privilege(current_user, 'public.ds_tls_certificate_forensics', 'INSERT')
+           OR has_table_privilege(current_user, 'public.ds_tls_certificate_forensics', 'UPDATE')
+           OR has_table_privilege(current_user, 'public.ds_tls_certificate_forensics', 'DELETE')) AS can_touch_tls_certificate_forensics_table,
          (has_function_privilege(current_user, 'public.ds_claim_next_scan(integer)', 'EXECUTE')
            OR has_function_privilege(current_user, 'public.ds_renew_scan_lease(uuid,uuid,integer)', 'EXECUTE')
            OR has_function_privilege(current_user, 'public.ds_recover_expired_scan_leases(integer)', 'EXECUTE')
@@ -465,6 +472,8 @@ describePostgres.sequential(
         can_purge_reports: true,
         can_purge_inactive_public_reports: true,
         can_enqueue_due_certification_scans: true,
+        can_purge_tls_certificate_forensics: true,
+        can_touch_tls_certificate_forensics_table: false,
         can_execute_worker_functions: false,
         can_read_reports: false,
         can_write_reports: false,

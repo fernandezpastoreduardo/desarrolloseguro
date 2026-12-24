@@ -614,8 +614,10 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
     ) FROM ${WORKER_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_purge_expired_reports(timestamptz),
       public.ds_purge_inactive_public_reports(timestamptz),
-      public.ds_enqueue_due_certification_scans(timestamptz)
+      public.ds_enqueue_due_certification_scans(timestamptz),
+      public.ds_purge_tls_certificate_forensics_v1(timestamptz)
       TO ${RETENTION_ROLE};
+    GRANT INSERT ON public.ds_tls_certificate_forensics TO ${WORKER_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_ensure_fresh_scan(text, text, text)
       TO ${API_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_request_on_demand_scan(text)

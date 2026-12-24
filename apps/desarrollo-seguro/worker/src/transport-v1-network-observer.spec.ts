@@ -672,7 +672,9 @@ describe("certificate failure diagnosis", () => {
       lookupFactory: () => vi.fn(),
       httpsRequestFactory: factory,
       diagnoseCertificateFailure: true,
-      certificateForensicsReceiver: (record) => received.push(record),
+      certificateForensicsReceiver: (record) => {
+        received.push(record);
+      },
     }).observeTls(HOSTNAME, new AbortController().signal);
 
     expect(result.evidence).toEqual({ certificateFailureReason: "expired" });
@@ -692,6 +694,26 @@ describe("certificate failure diagnosis", () => {
     const factory = certificatePeerFactory("CERT_HAS_EXPIRED", FORENSIC_LEAF_FINGERPRINT);
     const result = await observe(factory, true);
     expect(result.evidence).toEqual({ certificateFailureReason: "expired" });
+  });
+
+  it("keeps the analysis when the forensic store fails and logs only the failure code", async () => {
+    const diagnosticWriter = vi.fn();
+    const factory = certificatePeerFactory("CERT_HAS_EXPIRED", FORENSIC_LEAF_FINGERPRINT);
+    const result = await createTransportV1NetworkObserver({
+      diagnosticWriter,
+      dnsResolver: vi.fn().mockResolvedValue(PUBLIC_ADDRESSES),
+      lookupFactory: () => vi.fn(),
+      httpsRequestFactory: factory,
+      diagnoseCertificateFailure: true,
+      certificateForensicsReceiver: async () => {
+        throw new Error(`database rejected ${FORENSIC_LEAF_FINGERPRINT}`);
+      },
+    }).observeTls(HOSTNAME, new AbortController().signal);
+
+    expect(result.errorCode).toBe("tls_certificate_invalid");
+    expect(result.evidence).toEqual({ certificateFailureReason: "expired" });
+    expect(diagnosticWriter).toHaveBeenCalledWith(expect.stringContaining("tls_certificate_forensics_store_failed"));
+    expect(diagnosticWriter.mock.calls.flat().join("\n")).not.toContain(FORENSIC_LEAF_FINGERPRINT);
   });
 });
 

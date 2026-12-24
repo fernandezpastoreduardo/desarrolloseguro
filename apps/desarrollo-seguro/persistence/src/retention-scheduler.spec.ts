@@ -12,6 +12,7 @@ import {
   runInactivePublicReportCleanup,
   runRetentionCycle,
   runRetentionScheduler,
+  runTlsCertificateForensicsPurge,
   runRetentionSchedulerEntry,
 } from "./retention-scheduler.js";
 
@@ -49,6 +50,17 @@ describe("report retention scheduler", () => {
     );
   });
 
+  it("purges TLS certificate forensic records through the function that removes only expired rows", async () => {
+    const now = new Date("2026-11-10T12:00:00.000Z");
+    const query = vi.fn().mockResolvedValue({ rows: [{ deleted_rows: 2 }] });
+
+    await expect(runTlsCertificateForensicsPurge({ query }, () => now)).resolves.toBe(2);
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.ds_purge_tls_certificate_forensics_v1($1) AS deleted_rows",
+      [now],
+    );
+  });
+
   it("rejects an invalid deletion count instead of masking database errors", async () => {
     const query = vi.fn().mockResolvedValue({ rows: [{ deleted_rows: "many" }] });
 
@@ -69,14 +81,15 @@ describe("report retention scheduler", () => {
       onSuccess,
     });
 
-    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(2));
+    // Cada ciclo ejecuta tres purgas: informes, publicaciones inactivas y registros TLS-E.
+    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(3));
     expect(onSuccess).toHaveBeenCalledWith("retention_cycle_completed", 0);
     await vi.advanceTimersByTimeAsync(RETENTION_INTERVAL_MS);
-    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(4));
+    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(6));
 
     controller.abort();
     await scheduler;
-    expect(query).toHaveBeenCalledTimes(4);
+    expect(query).toHaveBeenCalledTimes(6);
   });
 
   it("keeps running after a safe failure report and exits promptly on abort", async () => {
@@ -96,7 +109,7 @@ describe("report retention scheduler", () => {
     await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
     expect(onError).toHaveBeenCalledWith("retention_cycle_failed");
     await vi.advanceTimersByTimeAsync(RETENTION_INTERVAL_MS);
-    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(4));
+    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(6));
 
     controller.abort();
     await scheduler;

@@ -430,6 +430,7 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       uuid, uuid, timestamptz, text, timestamptz, text, jsonb, jsonb, jsonb,
       jsonb, jsonb, jsonb, jsonb, jsonb, jsonb, text
     ) FROM ds_worker;
+    GRANT INSERT ON public.ds_tls_certificate_forensics TO ds_worker;
     ALTER DEFAULT PRIVILEGES FOR ROLE ds_migrator IN SCHEMA public
       REVOKE SELECT ON TABLES FROM ds_read;
     ALTER DEFAULT PRIVILEGES FOR ROLE ds_migrator IN SCHEMA public

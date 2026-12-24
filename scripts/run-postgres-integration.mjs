@@ -124,6 +124,14 @@ export const POSTGRES_INTEGRATION_STEPS = [
       "src/scan-admission-hostname.postgres.spec.ts",
     ),
   },
+  {
+    name: "TLS certificate forensics PostgreSQL",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/tls-certificate-forensics-store.postgres.spec.ts",
+    ),
+  },
 ];
 
 export function runPostgresIntegration(
