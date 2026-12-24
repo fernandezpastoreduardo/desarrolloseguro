@@ -40,24 +40,24 @@ async function writeOwner(root, slot, owner) {
 }
 
 test("H1: default root is a fixed user cache directory, independent of TMPDIR", () => {
-  const home = "/Users/agente";
+  const home = "/Users/ejemplo";
   assert.equal(
     defaultGateRoot({ env: {}, platform: "darwin", home }),
-    "/Users/agente/Library/Caches/ds-heavy-gate",
+    "/Users/ejemplo/Library/Caches/ds-heavy-gate",
   );
-  assert.equal(defaultGateRoot({ env: {}, platform: "linux", home: "/home/agente" }), "/home/agente/.cache/ds-heavy-gate");
+  assert.equal(defaultGateRoot({ env: {}, platform: "linux", home: "/home/ejemplo" }), "/home/ejemplo/.cache/ds-heavy-gate");
   assert.equal(
-    defaultGateRoot({ env: { XDG_CACHE_HOME: "/srv/cache" }, platform: "linux", home: "/home/agente" }),
+    defaultGateRoot({ env: { XDG_CACHE_HOME: "/srv/cache" }, platform: "linux", home: "/home/ejemplo" }),
     "/srv/cache/ds-heavy-gate",
   );
   assert.equal(
-    defaultGateRoot({ env: { XDG_CACHE_HOME: "relativo" }, platform: "linux", home: "/home/agente" }),
-    "/home/agente/.cache/ds-heavy-gate",
+    defaultGateRoot({ env: { XDG_CACHE_HOME: "relativo" }, platform: "linux", home: "/home/ejemplo" }),
+    "/home/ejemplo/.cache/ds-heavy-gate",
     "XDG_CACHE_HOME relativo se ignora",
   );
   const withTmp = resolveGateConfig({ TMPDIR: "/var/x" }, { platform: "darwin", home });
   const withOtherTmp = resolveGateConfig({ TMPDIR: "/var/y" }, { platform: "darwin", home });
-  assert.equal(withTmp.root, "/Users/agente/Library/Caches/ds-heavy-gate");
+  assert.equal(withTmp.root, "/Users/ejemplo/Library/Caches/ds-heavy-gate");
   assert.equal(withTmp.root, withOtherTmp.root, "TMPDIR no cambia la raíz");
 });
 

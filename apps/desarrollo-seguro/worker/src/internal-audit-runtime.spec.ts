@@ -24,7 +24,7 @@ describe("internal audit runtime configuration", () => {
       AUDIT_JWT_PRIVATE_KEY_FILE: privatePath,
       AUDIT_TECHNICAL_AUTH_KID: "ds-auditor-2026",
       AUDIT_TECHNICAL_AUTH_ALLOWED_KIDS: "ds-auditor-2026",
-      AUDIT_ALLOWED_NETWORKS: "31.70.130.181/32",
+      AUDIT_ALLOWED_NETWORKS: "203.0.113.10/32",
       AUDIT_RELEASE_ATTESTATION_PUBLIC_KEY_FILE: publicPath,
       AUDIT_RELEASE_ATTESTATION_KID: "grumphya-release-2026",
     });
@@ -64,7 +64,7 @@ describe("internal audit runtime configuration", () => {
       AUDIT_JWT_PRIVATE_KEY_FILE: privatePath,
       AUDIT_TECHNICAL_AUTH_KID: "ds-auditor-2026",
       AUDIT_TECHNICAL_AUTH_ALLOWED_KIDS: "ds-auditor-2026",
-      AUDIT_ALLOWED_NETWORKS: "31.70.130.181/32",
+      AUDIT_ALLOWED_NETWORKS: "203.0.113.10/32",
       AUDIT_RELEASE_ATTESTATION_PUBLIC_KEY_FILE: publicPath,
       AUDIT_RELEASE_ATTESTATION_KID: "grumphya-release-2026",
     });
@@ -90,7 +90,7 @@ describe("internal audit runtime configuration", () => {
       AUDIT_JWT_PRIVATE_KEY_FILE: privatePath,
       AUDIT_TECHNICAL_AUTH_KID: "ds-auditor-2026",
       AUDIT_TECHNICAL_AUTH_ALLOWED_KIDS: "ds-auditor-2026",
-      AUDIT_ALLOWED_NETWORKS: "31.70.130.181/32",
+      AUDIT_ALLOWED_NETWORKS: "203.0.113.10/32",
       AUDIT_RELEASE_ATTESTATION_PUBLIC_KEY_FILE: publicPath,
       AUDIT_RELEASE_ATTESTATION_KID: "grumphya-release-2026",
     })).toThrow("internal_audit_scopes_invalid");
@@ -112,7 +112,7 @@ describe("internal audit runtime configuration", () => {
       AUDIT_JWT_PRIVATE_KEY_FILE: privatePath,
       AUDIT_TECHNICAL_AUTH_KID: "ds-auditor-2026",
       AUDIT_TECHNICAL_AUTH_ALLOWED_KIDS: "ds-auditor-2026",
-      AUDIT_ALLOWED_NETWORKS: "31.70.130.181/32",
+      AUDIT_ALLOWED_NETWORKS: "203.0.113.10/32",
       AUDIT_RELEASE_ATTESTATION_PUBLIC_KEY_FILE: publicPath,
       AUDIT_RELEASE_ATTESTATION_KID: "grumphya-release-2026",
     }, {
@@ -151,7 +151,7 @@ describe("internal audit runtime configuration", () => {
       AUDIT_JWT_PRIVATE_KEY_FILE: privatePath,
       AUDIT_TECHNICAL_AUTH_KID: "ds-auditor-2026",
       AUDIT_TECHNICAL_AUTH_ALLOWED_KIDS: "ds-auditor-2026",
-      AUDIT_ALLOWED_NETWORKS: "31.70.130.181/32",
+      AUDIT_ALLOWED_NETWORKS: "203.0.113.10/32",
       AUDIT_RELEASE_ATTESTATION_PUBLIC_KEY_FILE: attestationPath,
       AUDIT_RELEASE_ATTESTATION_KID: "grumphya-release-2026",
     })).toThrow("internal_audit_attestation_key_invalid");
@@ -176,12 +176,12 @@ describe("internal audit runtime configuration", () => {
     expect(() => createInternalAuditRuntime({
       ...base,
       AUDIT_TECHNICAL_AUTH_ALLOWED_KIDS: "next-key",
-      AUDIT_ALLOWED_NETWORKS: "31.70.130.181/32",
+      AUDIT_ALLOWED_NETWORKS: "203.0.113.10/32",
     })).toThrow("internal_audit_kids_invalid");
     expect(() => createInternalAuditRuntime({
       ...base,
       AUDIT_TECHNICAL_AUTH_ALLOWED_KIDS: "ds-auditor-2026",
-      AUDIT_ALLOWED_NETWORKS: "31.70.130.0/24",
+      AUDIT_ALLOWED_NETWORKS: "203.0.113.0/24",
     })).toThrow("internal_audit_networks_invalid");
     rmSync(directory, { recursive: true, force: true });
   });
@@ -200,7 +200,7 @@ describe("internal audit runtime configuration", () => {
       AUDIT_JWT_PRIVATE_KEY_FILE: privatePath,
       AUDIT_TECHNICAL_AUTH_KID: "ds-auditor-2026",
       AUDIT_TECHNICAL_AUTH_ALLOWED_KIDS: "ds-auditor-2026",
-      AUDIT_ALLOWED_NETWORKS: "31.70.130.181/32",
+      AUDIT_ALLOWED_NETWORKS: "203.0.113.10/32",
       AUDIT_RELEASE_ATTESTATION_PUBLIC_KEY_FILE: publicPath,
       AUDIT_RELEASE_ATTESTATION_KID: "grumphya-release-2026",
     }, {

@@ -6,6 +6,13 @@ efímero conectado a `development-security-egress`.
 
 ## 1. Comprobar la red y el firewall
 
+Antes de ejecutar los comandos, define en el entorno `DS_HOST_PUBLIC_IPV4`
+(IPv4 pública del VPS). Si falta o tiene formato inválido, el script se detiene
+con `development_security_config_missing=DS_HOST_PUBLIC_IPV4` o
+`development_security_config_invalid=DS_HOST_PUBLIC_IPV4`. Los valores de
+ejemplo de esta guía son ficticios (`203.0.113.10`); el real no se escribe en el
+repositorio. Ver `agentic-guidelines/desarrollo-seguro/configuracion-por-variables-de-entorno.md`.
+
 ```sh
 scripts/create-development-security-egress-network.sh verify
 scripts/configure-development-security-egress-firewall.sh verify
@@ -33,13 +40,14 @@ elimina al terminar.
 ## 3. Confirmar la ACL
 
 La red permite una salida concreta, pero la ACL debe basarse en la IP que
-observe Caddy. El candidato actual es:
+observe Caddy. Se define en la variable `AUDIT_ALLOWED_NETWORKS` del entorno de
+despliegue. Formato con valor ficticio de ejemplo:
 
 ```text
-31.70.130.181/32
+203.0.113.10/32
 ```
 
-Grumphya debe confirmar esa IP con una petición real o una prueba de rechazo
+Grumphya debe confirmar la IP real con una petición real o una prueba de rechazo
 autenticada. No se acepta `/24`, una subnet Docker ni `0.0.0.0/0`.
 
 ## 4. Activación posterior
