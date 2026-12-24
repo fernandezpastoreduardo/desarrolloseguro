@@ -90,3 +90,13 @@ Provisionales en registro llano. Fuente: `apps/desarrollo-seguro/web/src/public-
 | DS-1 | Subtítulo de «Notas por partes» con notas | Resultado de las partes que ya medimos. Las demás se incorporarán en futuras versiones de la evaluación. | Provisional; sustituye, solo con notas, al subtítulo aprobado «Dimensiones previstas para futuras versiones de la evaluación.», que deja de ser exacto. |
 | DS-2 | Frase bajo el subtítulo, con notas | Cada parte se calcula por separado. Una parte sin cifra no se mide en este informe y no suma ni resta en la evaluación global. | Provisional; sustituye, solo con notas, a «Todavía no calculamos puntuaciones independientes por dimensión…». |
 | DS-3 | Estado de una parte medida sin cifra | «No aplica» (la parte no corresponde a este sitio) y «No evaluada» (no se pudo medir en este informe) | Reutiliza etiquetas aprobadas en otros bloques (dictámenes n.º 16 y n.º 18); su uso como estado de una dimensión está sin comprobar. |
+
+## Informe V2: tarjeta «Seguridad» en «Notas por partes» (SEC2, 2026-12-24)
+
+Solo se ven con `DS_PUBLIC_AUDIT_V2_SECURITY_DIMENSION_ENABLED` encendida. Fuente: `apps/desarrollo-seguro/web/src/public-audit-v2/copy/security-dimension-copy.ts`.
+
+| Id | Dónde se ve | Literal | Estado |
+|---|---|---|---|
+| SEC-1 | Fila «Seguridad» con cifra, mientras no entre en la nota global | «No cuenta en la nota global todavía» | Provisional (criterio del desarrollador). Pendiente del abogado. |
+| SEC-2 | Estado de la fila con cifra | «Medida» | Provisional; mismo literal que ACC-1. |
+| SEC-3 | Fila con cifra parcial o sin cifra | «Provisional», «N de M comprobaciones resueltas.», «Nota provisional no disponible.», «No evaluada», «No aplica» | Literales ya aprobados en otros lugares (dictámenes n.º 16 y n.º 31); su uso en esta fila está sin comprobar (ver J-doc-2 y DS-3). |

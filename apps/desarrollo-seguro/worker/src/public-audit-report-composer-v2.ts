@@ -23,6 +23,7 @@ import {
   resolvePublicAuditScoreV3ForReport,
   type PublicAuditScoreV3PublicationOption,
 } from "./public-audit-v2-score-v3-publication.js";
+import { buildPublishedSecurityDimensionV2 } from "./public-audit-v2-security-dimension-publication.js";
 import { buildPublicAuditScoreV3PublicationSource } from "./public-audit-v2-score-v3-source.js";
 
 const INPUT_KEYS = [
@@ -32,6 +33,7 @@ const INPUT_KEYS = [
 /** Campos opcionales de la entrada: ausentes, el informe no cambia. */
 const OPTIONAL_INPUT_KEYS = [
   "legitimateInterestOptions", "performanceMeasurements", "consentStage", "scoreV3", "nonExemptCookiesBeforeChoice",
+  "securityDimension",
 ];
 
 export type PublicAuditReportComposerV2Input = {
@@ -55,6 +57,8 @@ export type PublicAuditReportComposerV2Input = {
   scoreV3?: PublicAuditScoreV3PublicationOption;
   /** Señal interna de la etapa de ausencia (spec T5c). No se publica en el informe. */
   nonExemptCookiesBeforeChoice?: boolean | null;
+  /** Bandera de la dimensión de seguridad. Ausente o `false`, el informe no cambia. */
+  securityDimension?: boolean;
 };
 
 export type PublicAuditReportComposerV2Result = {
@@ -82,6 +86,9 @@ export function composePublicAuditReportV2(
       scoreV3OptionFor(input, composition, evidence),
       composition.run.coverage.essentialObservationStatus,
     );
+    const securityDimension = input.securityDimension === true
+      ? buildPublishedSecurityDimensionV2(composition.run)
+      : undefined;
     const report = assemblePublicAuditReportV2({
       reportId: input.reportId,
       run: composition.run,
@@ -101,6 +108,7 @@ export function composePublicAuditReportV2(
       ...(input.performanceMeasurements === undefined ? {} : { performanceMeasurements: input.performanceMeasurements }),
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
       ...(scoreV3 === undefined ? {} : { scoreV3 }),
+      ...(securityDimension === undefined ? {} : { securityDimension }),
     }, causalValidation, requestedUrl404Context);
     return { run: composition.run, report };
   } catch (error) {

@@ -53,6 +53,10 @@ import {
   type PublicAuditPublishedConsentStageV2,
 } from "./public-audit-published-consent-stage-v2.js";
 import {
+  parsePublicAuditPublishedSecurityDimensionV1,
+  type PublicAuditPublishedSecurityDimensionV1,
+} from "./public-audit-published-security-dimension-v1.js";
+import {
   parseOptionalPublishedScoreV3V2,
   type PublicAuditPublishedScoreV3V2,
 } from "./public-audit-published-score-v3-v2.js";
@@ -98,6 +102,8 @@ export type PublicAuditPublishedReportV2 = Omit<
   consentStage?: PublicAuditPublishedConsentStageV2;
   /** Opcional: nota V3 sin `sealAllowed` (el sello no se publica en el MVP). Ausente en informes anteriores. */
   scoreV3?: PublicAuditPublishedScoreV3V2;
+  /** Opcional: nota propia de la dimensión de seguridad; no entra en la nota global. Ausente = bandera apagada. */
+  securityDimension?: PublicAuditPublishedSecurityDimensionV1;
   timeline: Array<PublicAuditPublishedReportV1["timeline"][number] & { diagnosticCode?: "assessment_incomplete" }>;
   coverage: Omit<PublicAuditPublishedReportV1["coverage"], "unobserved"> & {
     unobserved: Array<PublicAuditPublishedReportV1["coverage"]["unobserved"][number] & { diagnosticCode: "assessment_incomplete" }>;
@@ -148,7 +154,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       "evidence", "recipientObservationStatus", "dataFlows", "legalConsequences", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "scoreV3"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+    if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "scoreV3", "securityDimension"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
         input.rubricVersion !== "public-audit-rubric-v2" ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId ||
@@ -223,6 +229,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       ...optionalPerformanceMeasurements(input, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef)),
       ...optionalAccessibilityMeasurements(input),
       ...optionalVisualRecognitionMeasurements(input),
+      ...optionalSecurityDimension(input),
       score,
     };
   } catch {
@@ -268,7 +275,7 @@ function parseReport(
       "evidence", "recipientObservationStatus", "dataFlows", "legalConsequences", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, v2Keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "scoreV3"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+    if (!hasExactKeys(input, v2Keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "scoreV3", "securityDimension"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
         input.rubricVersion !== "public-audit-rubric-v2" ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId) invalid();
@@ -368,11 +375,19 @@ function parseReport(
       ...optionalPerformanceMeasurements(input, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef)),
       ...optionalAccessibilityMeasurements(input),
       ...optionalVisualRecognitionMeasurements(input),
+      ...optionalSecurityDimension(input),
       score,
     };
   } catch {
     throw new Error("public_audit_published_report_v2_invalid");
   }
+}
+
+function optionalSecurityDimension(
+  input: Record<string, unknown>,
+): { securityDimension?: PublicAuditPublishedSecurityDimensionV1 } {
+  if (!Object.hasOwn(input, "securityDimension")) return {};
+  return { securityDimension: parsePublicAuditPublishedSecurityDimensionV1(input.securityDimension) };
 }
 
 function makeV1Projection(input: Record<string, unknown>, run: PublicAuditRunV2): Record<string, unknown> {

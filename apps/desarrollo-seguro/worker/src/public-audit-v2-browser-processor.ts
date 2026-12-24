@@ -96,6 +96,8 @@ export type PublicAuditV2BrowserProcessorDependencies = {
   createId?: () => string;
   /** Bandera de hechos de transporte (DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED). Apagada, la medición no cambia. */
   transportFactsEnabled?: boolean;
+  /** Bandera de la dimensión de seguridad. Apagada, el informe no cambia. */
+  securityDimension?: boolean;
 };
 
 /**
@@ -148,6 +150,7 @@ export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2B
           ...(consent?.published === undefined ? {} : { nonExemptCookiesBeforeChoice: consent.published.nonExemptCookiesBeforeChoice }),
           ...(consent === undefined ? {} : { consentDiagnosis: consent.diagnosis }),
           ...(dependencies.scoreV3 === undefined ? {} : { scoreV3: dependencies.scoreV3 }),
+          ...(dependencies.securityDimension === undefined ? {} : { securityDimension: dependencies.securityDimension }),
         });
         progress.emit("assembly", "completed");
         return result;
