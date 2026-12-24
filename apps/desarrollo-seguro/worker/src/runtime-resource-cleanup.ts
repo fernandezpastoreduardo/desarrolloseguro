@@ -16,6 +16,32 @@ export const DOCKER_CLEANUP_CONTAINER_TIMEOUT_MS = 10_000;
 export const DOCKER_CLEANUP_ATTEMPTS = 3;
 export const DOCKER_CLEANUP_RETRY_DELAY_MS = 100;
 
+/**
+ * Una línea por comando de limpieza forzada (diagnóstico de producción). Solo lleva operación, etapa, intento,
+ * resultado, código cerrado de causa y duración: nunca nombres de contenedor, volumen o red.
+ */
+export type RuntimeCleanupCommandLogEvent = {
+  type: "runtime_cleanup_command";
+  operation: RuntimeCleanupOperation | "broker_process_stop";
+  stage: RuntimeDiagnosticStage;
+  attempt?: number;
+  result: "removed" | "failed" | "closed" | "killed";
+  causeCode?: RuntimeDiagnosticCode;
+  durationMs: number;
+  timeoutMs?: number;
+};
+
+export type RuntimeCleanupCommandLogWriter = (event: RuntimeCleanupCommandLogEvent) => void;
+
+/** Escritor por defecto: stderr, una línea JSON. Un fallo del escritor no cambia la limpieza. */
+export function writeRuntimeCleanupCommandLog(event: RuntimeCleanupCommandLogEvent): void {
+  try {
+    process.stderr.write(`${JSON.stringify(event)}\n`);
+  } catch {
+    // Logging must not alter cleanup.
+  }
+}
+
 export type RuntimeCleanupDockerCommand = (
   dockerBinary: string,
   args: string[],
@@ -51,6 +77,7 @@ export async function removeContainer(
   stage: RuntimeDiagnosticStage,
   diagnostic: RuntimeDiagnosticWriter,
   runDocker: RuntimeCleanupDockerCommand,
+  log: RuntimeCleanupCommandLogWriter = writeRuntimeCleanupCommandLog,
 ): Promise<boolean> {
   const operation: RuntimeCleanupOperation = "container_rm";
   const startedAt = Date.now();
@@ -62,6 +89,7 @@ export async function removeContainer(
     const remainingMs = DOCKER_CLEANUP_CONTAINER_BUDGET_MS - elapsedMs();
     if (remainingMs <= 0) break;
     const timeoutMs = Math.min(DOCKER_CLEANUP_CONTAINER_TIMEOUT_MS, remainingMs);
+    const attemptStartedAt = performance.now();
     try {
       await runDocker(
         dockerBinary,
@@ -74,9 +102,14 @@ export async function removeContainer(
         dockerSocketPath,
         CONTAINER_ABSENT_PATTERN,
       );
+      // Resolución DG4 + DG2: se registra cada intento (sin nombres de recurso). Solo un rm con éxito confirma.
+      logCleanupCommand(log, { operation, stage, attempt, result: "removed", durationMs: performance.now() - attemptStartedAt, timeoutMs });
       return true;
     } catch (error) {
       lastCauseCode = getRuntimeDiagnosticCode(error);
+      logCleanupCommand(log, {
+        operation, stage, attempt, result: "failed", causeCode: lastCauseCode, durationMs: performance.now() - attemptStartedAt, timeoutMs,
+      });
     }
     // Fallos transitorios (el daemon sigue borrando o el CLI venció su timeout): sondeo dentro del presupuesto.
     // Cualquier otro fallo mantiene los reintentos rápidos y acotados por intentos de siempre.
@@ -105,6 +138,7 @@ export async function removeVolume(
   dockerSocketPath: string,
   diagnostic: RuntimeDiagnosticWriter,
   runDocker: RuntimeCleanupDockerCommand,
+  log: RuntimeCleanupCommandLogWriter = writeRuntimeCleanupCommandLog,
 ): Promise<boolean> {
   return runDockerCleanup(
     dockerBinary,
@@ -114,6 +148,8 @@ export async function removeVolume(
     "volume_cleanup",
     diagnostic,
     runDocker,
+    DOCKER_CLEANUP_COMMAND_TIMEOUT_MS,
+    log,
   );
 }
 
@@ -123,6 +159,7 @@ export async function removeNetwork(
   dockerSocketPath: string,
   diagnostic: RuntimeDiagnosticWriter,
   runDocker: RuntimeCleanupDockerCommand,
+  log: RuntimeCleanupCommandLogWriter = writeRuntimeCleanupCommandLog,
 ): Promise<boolean> {
   return runDockerCleanup(
     dockerBinary,
@@ -132,6 +169,8 @@ export async function removeNetwork(
     "executor_container_cleanup",
     diagnostic,
     runDocker,
+    DOCKER_CLEANUP_COMMAND_TIMEOUT_MS,
+    log,
   );
 }
 
@@ -144,10 +183,12 @@ export async function runDockerCleanup(
   diagnostic: RuntimeDiagnosticWriter,
   runDocker: RuntimeCleanupDockerCommand,
   timeoutMs = DOCKER_CLEANUP_COMMAND_TIMEOUT_MS,
+  log: RuntimeCleanupCommandLogWriter = writeRuntimeCleanupCommandLog,
 ): Promise<boolean> {
   let lastCauseCode: RuntimeDiagnosticCode;
   const operation = cleanupOperationOf(args);
   for (let attempt = 0; attempt < DOCKER_CLEANUP_ATTEMPTS; attempt += 1) {
+    const startedAt = performance.now();
     try {
       await runDocker(
         dockerBinary,
@@ -160,9 +201,13 @@ export async function runDockerCleanup(
         dockerSocketPath,
         absentResourcePattern,
       );
+      logCleanupCommand(log, { operation, stage, attempt: attempt + 1, result: "removed", durationMs: elapsedMs(startedAt), timeoutMs });
       return true;
     } catch (error) {
       lastCauseCode = getRuntimeDiagnosticCode(error);
+      logCleanupCommand(log, {
+        operation, stage, attempt: attempt + 1, result: "failed", causeCode: lastCauseCode, durationMs: elapsedMs(startedAt), timeoutMs,
+      });
       if (attempt + 1 === DOCKER_CLEANUP_ATTEMPTS) {
         diagnostic({
           type: "runtime_diagnostic",
@@ -208,6 +253,30 @@ export function waitForChildClose(
 
 export function isBrokerCleanupComplete(containerRemoved: boolean, processClosed: boolean): boolean {
   return containerRemoved || processClosed;
+}
+
+/** Escribe la línea de diagnóstico de un comando de limpieza; sin nombres de recursos. */
+export function logCleanupCommand(
+  log: RuntimeCleanupCommandLogWriter,
+  event: {
+    operation: RuntimeCleanupCommandLogEvent["operation"];
+    stage: RuntimeDiagnosticStage;
+    attempt?: number;
+    result: RuntimeCleanupCommandLogEvent["result"];
+    causeCode?: RuntimeDiagnosticCode;
+    durationMs: number;
+    timeoutMs?: number;
+  },
+): void {
+  try {
+    log({ type: "runtime_cleanup_command", ...event, durationMs: Math.round(event.durationMs) });
+  } catch {
+    // Logging must not alter cleanup.
+  }
+}
+
+function elapsedMs(startedAt: number): number {
+  return performance.now() - startedAt;
 }
 
 /** Nombre cerrado de la operación de limpieza, derivado de los argumentos conocidos (sin valores). */
