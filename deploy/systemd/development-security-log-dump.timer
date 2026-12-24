@@ -1,0 +1,12 @@
+# Temporizador diario del volcado (D4). Se instala aparte en el host; no lo activa este repositorio.
+[Unit]
+Description=Temporizador diario del volcado de logs de evidencias
+
+[Timer]
+OnCalendar=*-*-* 04:15:00 UTC
+Persistent=true
+RandomizedDelaySec=300
+Unit=development-security-log-dump.service
+
+[Install]
+WantedBy=timers.target

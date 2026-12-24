@@ -618,3 +618,37 @@ No se fija ningún plazo sin fuente. Los dictámenes 25 y 26-28 deben incorporar
 - **P-h. Cumplimiento de la frase de 30 días con la realidad del host.** La
   rotación `json-file` es por tamaño, no por edad; `error_log` de nginx, journald
   y otros componentes también pueden superar 30 días. Ver el informe de P3.
+
+## 18. Purga por antigüedad de los logs json-file (decisión del desarrollador, 2026-12-24)
+
+Complementa el volcado: el `json-file` de cada contenedor no tiene límite de tiempo
+(H2). Script `scripts/log-dump/purge-json-logs.sh`, cuarta etapa de `run.sh`.
+
+- **Regla.** Una entrada se elimina solo si su marca `time` es anterior a
+  `min(ahora - 30 días, watermark del volcado)`. Nunca se purga lo que no consta volcado.
+- **Fail-closed.** Sin watermark no se purga. Un legal hold activo (`liftedAt` = `-`)
+  suspende la purga entera. Si el filtrado falla, no se toca el fichero.
+- **Alcance.** Solo ficheros rotados `<id>-json.log.N` (N ≥ 1). El fichero actual
+  `<id>-json.log` no se modifica, porque dockerd lo tiene abierto mientras el
+  contenedor vive.
+- **Escritura.** Filtrado a un temporal y copia sobre el mismo inodo (conserva
+  propietario y modo). No cambia el nombre del fichero ni renombra.
+- **Riesgo J1 (aceptado con límites).** Reescribir un fichero que otro proceso
+  puede rotar en el mismo instante puede perder líneas o dejar un fichero
+  inconsistente. Mitigación: solo ficheros rotados (dockerd no los escribe) y
+  ejecución diaria a hora de poca actividad. Pendiente de demostrar con un
+  contenedor efímero propio y etiquetado (P-i).
+- **Qué no cubre (riesgo residual, a declarar).** Las entradas del fichero actual
+  de un contenedor vivo pueden superar 30 días hasta que el contenedor se recree
+  o el fichero rote. Lo mismo aplica al `error_log` de nginx (su salida es
+  `/dev/stderr`), a journald y a cualquier otro componente que no use esta purga.
+  Ver el informe de lote 2.
+- **Pruebas.** `scripts/log-dump-purge.spec.mjs`, con fixtures temporales. No se
+  ejecuta contra `/var/lib/docker` de ningún equipo.
+
+### 18.1 Pendientes añadidos
+
+- **P-i.** Demostrar la reescritura de ficheros rotados con un contenedor efímero
+  propio (etiqueta `com.desarrolloseguro.ephemeral=<runId>`, borrado por id).
+- **P-j.** Medir si las entradas del fichero actual superan 30 días con la rotación
+  real de `max-size: 50m` y `max-file: 5` (D9).

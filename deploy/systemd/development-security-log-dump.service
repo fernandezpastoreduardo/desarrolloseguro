@@ -1,0 +1,22 @@
+# Volcado diario de logs de evidencias (persistent-logs-dump.md §8 y D4).
+# NO se instala desde el repositorio. La instalación en el VPS es una operación del desarrollador (P-e).
+# Valores del host (rutas, usuario de despliegue, certificado) van en EnvironmentFile, fuera de Git.
+[Unit]
+Description=Volcado cifrado y rotación de logs de evidencias (desarrollo-seguro)
+Documentation=file:///srv/ds/agentic-guidelines/desarrollo-seguro/persistent-logs-dump.md
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+# Usuario de despliegue del VPS (D3). Ajustar en el host.
+User=ds-deploy
+Group=ds-deploy
+EnvironmentFile=/etc/desarrollo-seguro/log-dump.env
+WorkingDirectory=/srv/ds
+ExecStart=/srv/ds/scripts/log-dump/run.sh
+# Fail-closed: si falla, no se reintenta a ciegas ni se borra nada fuera de run.sh.
+Restart=no
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes

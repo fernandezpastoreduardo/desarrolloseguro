@@ -1,0 +1,103 @@
+// Pruebas de la purga por antigüedad de logs json-file (purge-json-logs.sh). Solo fixtures en directorio temporal:
+// nunca se ejecuta contra /var/lib/docker de este equipo. Ver persistent-logs-dump.md §18.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { test } from "node:test";
+
+const PURGE = join(dirname(fileURLToPath(import.meta.url)), "log-dump", "purge-json-logs.sh");
+const NOW = Date.parse("2026-12-24T12:00:00Z") / 1000;
+const jl = (time, msg = "x") => JSON.stringify({ log: `${msg}\n`, stream: "stdout", time });
+
+function setup(t) {
+  const root = mkdtempSync(join(tmpdir(), "logpurge-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const containers = join(root, "containers");
+  const state = join(root, "state");
+  mkdirSync(join(containers, "aaa"), { recursive: true });
+  mkdirSync(state, { recursive: true, mode: 0o700 });
+  chmodSync(state, 0o700);
+  return {
+    containers, state,
+    env: { ...process.env, DS_LOG_DUMP_DOCKER_LOG_DIR: containers, DS_LOG_DUMP_STATE_DIR: state, DS_LOG_DUMP_NOW: String(NOW) },
+  };
+}
+const run = (s, extra = {}) => spawnSync("bash", [PURGE], { env: { ...s.env, ...extra }, encoding: "utf8" });
+const writeWm = (s, ts) => writeFileSync(join(s.state, "watermark"), `${ts}\n`);
+
+test("purga por antigüedad: solo entradas anteriores al corte en ficheros rotados", (t) => {
+  const s = setup(t);
+  writeWm(s, "2026-12-24T11:59:59.000000000Z");
+  const rotated = join(s.containers, "aaa", "aaa-json.log.1");
+  writeFileSync(rotated, [
+    jl("2026-11-01T10:00:00.000000001Z", "vieja"),
+    jl("2026-12-01T10:00:00.000000001Z", "reciente"),
+    "línea sin JSON reconocible",
+    JSON.stringify({ log: "sin marca\n", stream: "stdout" }),
+  ].join("\n") + "\n");
+  const r = run(s);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /purgedLines=1 /u);
+  const left = readFileSync(rotated, "utf8");
+  assert.ok(!left.includes("vieja") && left.includes("reciente") && left.includes("sin JSON") && left.includes("sin marca"));
+});
+
+test("el fichero actual (-json.log) no se toca aunque tenga entradas antiguas", (t) => {
+  const s = setup(t);
+  writeWm(s, "2026-12-24T11:59:59.000000000Z");
+  const current = join(s.containers, "aaa", "aaa-json.log");
+  const content = jl("2026-10-01T00:00:00.000000001Z", "muy vieja") + "\n";
+  writeFileSync(current, content);
+  assert.equal(run(s).status, 0);
+  assert.equal(readFileSync(current, "utf8"), content);
+});
+
+test("sin watermark no se purga nada (fail-closed)", (t) => {
+  const s = setup(t);
+  const rotated = join(s.containers, "aaa", "aaa-json.log.1");
+  const content = jl("2026-10-01T00:00:00.000000001Z") + "\n";
+  writeFileSync(rotated, content);
+  const r = run(s);
+  assert.equal(r.status, 0);
+  assert.match(r.stdout, /reason=no_watermark/u);
+  assert.equal(readFileSync(rotated, "utf8"), content);
+});
+
+test("el corte nunca supera el watermark: lo no volcado no se purga", (t) => {
+  const s = setup(t);
+  writeWm(s, "2026-11-15T00:00:00.000000000Z");
+  const rotated = join(s.containers, "aaa", "aaa-json.log.1");
+  writeFileSync(rotated, [jl("2026-11-10T00:00:00.000000001Z", "A-dumped"), jl("2026-11-20T00:00:00.000000001Z", "B-kept")].join("\n") + "\n");
+  assert.equal(run(s).status, 0);
+  const left = readFileSync(rotated, "utf8");
+  assert.ok(!left.includes("A-dumped") && left.includes("B-kept"));
+});
+
+test("legal hold activo suspende la purga; un hold levantado no", (t) => {
+  const s = setup(t);
+  writeWm(s, "2026-12-24T11:59:59.000000000Z");
+  const rotated = join(s.containers, "aaa", "aaa-json.log.1");
+  const content = jl("2026-10-01T00:00:00.000000001Z") + "\n";
+  writeFileSync(rotated, content);
+  writeFileSync(join(s.state, "holds.tsv"), "H-1\tCASO-1\tdevelopment-security-api\t2026-10-01\t2026-10-31\treclamacion\t2026-12-24T00:00:00Z\tdesarrollador\t2027-03-24\t-\t-\n");
+  const held = run(s);
+  assert.match(held.stdout, /reason=legal_hold/u);
+  assert.equal(readFileSync(rotated, "utf8"), content);
+  writeFileSync(join(s.state, "holds.tsv"), "H-1\tCASO-1\tdevelopment-security-api\t2026-10-01\t2026-10-31\treclamacion\t2026-12-24T00:00:00Z\tdesarrollador\t2027-03-24\t2026-12-24T12:00:00Z\tdesarrollador\n");
+  assert.equal(run(s).status, 0);
+  assert.ok(!readFileSync(rotated, "utf8").includes("2026-10-01"));
+});
+
+test("la reescritura conserva el modo del fichero", (t) => {
+  const s = setup(t);
+  writeWm(s, "2026-12-24T11:59:59.000000000Z");
+  const rotated = join(s.containers, "aaa", "aaa-json.log.2");
+  writeFileSync(rotated, jl("2026-10-01T00:00:00.000000001Z") + "\n" + jl("2026-12-20T00:00:00.000000001Z") + "\n");
+  chmodSync(rotated, 0o640);
+  assert.equal(run(s).status, 0);
+  assert.equal(statSync(rotated).mode & 0o777, 0o640);
+  assert.ok(!existsSync(rotated + ".purge-tmp"), "sin temporales");
+});
