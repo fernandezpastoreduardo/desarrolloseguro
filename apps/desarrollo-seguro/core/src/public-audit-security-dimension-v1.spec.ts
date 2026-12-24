@@ -6,6 +6,7 @@ import {
   PUBLIC_AUDIT_SECURITY_DIMENSION_VERSION_V1,
   SECURITY_DIMENSION_FIXED_WEIGHT_V1,
   SECURITY_PENALTY_V1,
+  TLS_CAP_TEXT_V1,
   TLS_CERTIFICATE_CAP_VALUE_V1,
   combinePublicAuditGlobalScoreWithCreditV1,
   evaluatePublicAuditSecurityDimensionV1,
@@ -34,7 +35,7 @@ const CAP_OK: TlsCapFactsV1 = {
   auxiliaryValidationOnly: false,
   navigationCertificateValid: false,
   hostFailsReproducibly: true,
-  exposureCircumstance: "final_destination_http",
+  exposureCircumstance: "navigation_ends_http",
 };
 
 const SESSION_COOKIE: CookieFactV1 = {
@@ -61,7 +62,7 @@ function clean(): SecurityDimensionFactsV1 {
     redirect: { kind: "measured", fact: "redirect_to_https" },
     hsts: {
       kind: "measured",
-      fact: { httpsEvaluable: true, header: "conforming", validityCriterion: "max_age_positive" },
+      fact: { httpsEvaluable: true, header: "conforming" },
     },
     headers: { kind: "measured", fact: { ...PRESENT_HEADERS, frameAncestors: "absent" } },
     cookies: { kind: "measured", fact: [SESSION_COOKIE] },
@@ -201,7 +202,7 @@ describe("C3 redirección HTTP→HTTPS", () => {
 });
 
 describe("C4 HSTS", () => {
-  const hsts = (fact: { httpsEvaluable: boolean; header: "absent" | "only_in_http" | "max_age_zero" | "non_conforming" | "conforming"; validityCriterion: "max_age_positive" | null }) =>
+  const hsts = (fact: { httpsEvaluable: boolean; header: "absent" | "only_in_http" | "max_age_zero" | "non_conforming" | "conforming" }) =>
     facts({ hsts: { kind: "measured", fact } });
 
   it.each([
@@ -211,30 +212,22 @@ describe("C4 HSTS", () => {
     ["no conforme", "non_conforming"],
   ] as const)("%s con HTTPS evaluable → acreditado, 5 puntos", (_name, header) => {
     const control = controlStatus(evaluatePublicAuditSecurityDimensionV1(
-      hsts({ httpsEvaluable: true, header, validityCriterion: "max_age_positive" }), true), "C4");
+      hsts({ httpsEvaluable: true, header }), true), "C4");
     expect(control.status).toBe("accredited");
     expect(control.penalty).toBe(5);
   });
 
-  it("activa válida con criterio decidido → medida sin hallazgo", () => {
+  it("activa válida (max-age mayor que cero y sintaxis correcta, sin umbral) → medida sin hallazgo", () => {
     const control = controlStatus(evaluatePublicAuditSecurityDimensionV1(
-      hsts({ httpsEvaluable: true, header: "conforming", validityCriterion: "max_age_positive" }), true), "C4");
+      hsts({ httpsEvaluable: true, header: "conforming" }), true), "C4");
     expect(control.status).toBe("measured_no_finding");
     expect(control.penalty).toBe(0);
   });
 
-  it("activa válida sin criterio decidido (P8) → no medida, falla cerrado", () => {
-    const control = controlStatus(evaluatePublicAuditSecurityDimensionV1(
-      hsts({ httpsEvaluable: true, header: "conforming", validityCriterion: null }), true), "C4");
-    expect(control.status).toBe("not_measured");
-    expect(control.reason).toBe("undecided_hsts_criterion");
-    expect(control.penalty).toBe(0);
-  });
-
   it.each(["absent", "only_in_http", "max_age_zero", "conforming"] as const)(
-    "sin HTTPS evaluable (%s) → no medida y sin penalización", (header) => {
+    "sin HTTPS evaluable (%s) → no medida y sin penalización (dictamen 34)", (header) => {
       const control = controlStatus(evaluatePublicAuditSecurityDimensionV1(
-        hsts({ httpsEvaluable: false, header, validityCriterion: "max_age_positive" }), true), "C4");
+        hsts({ httpsEvaluable: false, header }), true), "C4");
       expect(control.status).toBe("not_measured");
       expect(control.reason).toBe("https_not_evaluable");
       expect(control.penalty).toBe(0);
@@ -267,10 +260,10 @@ describe("C5 cabeceras de seguridad", () => {
     expect(control.reason).toBe("header_not_observed");
   });
 
-  it("una cabecera presente pero sin validar deja C5 sin medir (validez de CSP sin decidir)", () => {
-    const control = controlStatus(evaluatePublicAuditSecurityDimensionV1(headers({ csp: "present_unvalidated" }), true), "C5");
-    expect(control.status).toBe("not_measured");
-    expect(control.reason).toBe("undecided_header_validity");
+  it("solo la ausencia penaliza: una cabecera presente no resta aunque su contenido no se valide (dictamen 34)", () => {
+    const control = controlStatus(evaluatePublicAuditSecurityDimensionV1(headers({ csp: "present" }), true), "C5");
+    expect(control.status).toBe("measured_no_finding");
+    expect(control.penalty).toBe(0);
   });
 });
 
@@ -319,20 +312,20 @@ describe("C6 banderas de cookies de sesión o identificación", () => {
     expect(control.penalty).toBe(0);
   });
 
-  it("una cookie de autenticación (definición sin decidir) deja C6 sin medir", () => {
+  it("una cookie de autenticación se trata como de sesión (dictamen 34)", () => {
     const control = controlStatus(evaluatePublicAuditSecurityDimensionV1(
       cookies({ ...SESSION_COOKIE, purpose: "authentication", httpOnly: false }), true), "C6");
-    expect(control.status).toBe("not_measured");
-    expect(control.reason).toBe("undecided_authentication_definition");
+    expect(control.status).toBe("accredited");
+    expect(control.penalty).toBe(3);
   });
 
-  it("fallos en dos dominios distintos dejan C6 sin medir (agrupación P4 sin decidir)", () => {
+  it("una protección ausente penaliza una vez en todo el sitio aunque falle en dos dominios (dictamen 34)", () => {
     const control = controlStatus(evaluatePublicAuditSecurityDimensionV1(cookies(
       { ...SESSION_COOKIE, httpOnly: false },
       { ...SESSION_COOKIE, domain: "otro.test", httpOnly: false },
     ), true), "C6");
-    expect(control.status).toBe("not_measured");
-    expect(control.reason).toBe("undecided_cookie_grouping");
+    expect(control.status).toBe("accredited");
+    expect(control.penalty).toBe(3);
   });
 
   it("aplica el techo de 15 al conjunto de banderas", () => {
@@ -406,6 +399,23 @@ describe("tope de certificado", () => {
     expect(result.tlsCap?.unmetConditions).toEqual(["exposure_circumstance"]);
   });
 
+  it.each([
+    ["contenido recibido por HTTP", "content_over_http"],
+    ["navegación que sigue la redirección y termina en HTTP", "navigation_ends_http"],
+    ["datos transmitidos en la petición HTTP", "data_in_http_request"],
+    ["recursos entregados por HTTP", "resources_over_http"],
+  ] as const)("exposición efectiva por %s aplica el tope (dictamen 34, D2)", (_name, exposureCircumstance) => {
+    const result = evaluatePublicAuditSecurityDimensionV1(facts({
+      certificate: expiredCertificate({ exposureCircumstance }),
+    }), true);
+    expect(result.tlsCap).toEqual({ value: 50, applies: true, unmetConditions: [] });
+  });
+
+  it("el texto común del tope es el aprobado (dictamen 34, E3)", () => {
+    expect(TLS_CAP_TEXT_V1).toBe(
+      "La evaluación global está limitada a un máximo de 50 sobre 100 por una deficiencia técnica TLS acreditada y con exposición efectiva en el flujo observado.");
+  });
+
   it("sin certificado acreditado no hay decisión de tope", () => {
     const result = evaluatePublicAuditSecurityDimensionV1(clean(), true);
     expect(result.tlsCap).toBeNull();
@@ -438,7 +448,7 @@ describe("dimensión de seguridad", () => {
       certificate: expiredCertificate(),
       protocols: { kind: "measured", fact: { tls10Accepted: true, tls11Accepted: false } },
       redirect: { kind: "measured", fact: "https_to_http" },
-      hsts: { kind: "measured", fact: { httpsEvaluable: true, header: "absent", validityCriterion: null } },
+      hsts: { kind: "measured", fact: { httpsEvaluable: true, header: "absent" } },
       headers: { kind: "measured", fact: { csp: "absent", nosniff: "absent", referrerPolicy: "absent", xFrameOptions: "absent", frameAncestors: "absent" } },
       cookies: { kind: "measured", fact: [{ ...SESSION_COOKIE, secure: false, httpOnly: false, sameSite: "absent" }] },
     }), true);

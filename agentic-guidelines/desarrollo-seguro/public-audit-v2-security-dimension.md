@@ -186,13 +186,16 @@ Se cumplen **todas** estas condiciones:
 - El usuario no puede establecer una conexión HTTPS autenticada con el host examinado.
 - No existe ruta equivalente correcta en el flujo analizado.
 
-Y se da **una** de estas circunstancias en el flujo analizado:
+Y se da **una** de estas circunstancias en el flujo analizado (dictamen 34, D2):
 
-- El host inicial sirve contenido o una conexión no válida.
-- El destino final de la navegación es HTTP.
-- El flujo deja al usuario expuesto a la conexión no válida.
+- Se recibe contenido por HTTP.
+- La navegación sigue la redirección y termina en HTTP.
+- Se transmiten datos en la petición HTTP.
+- El flujo entrega recursos o información por HTTP.
 
-**Una redirección a otro dominio no justifica el tope por sí sola.**
+**Un 3xx a `http://` por sí solo no basta. Una redirección HTTP→HTTP a otro host es un hecho técnico sin tope.** Una redirección a otro dominio no justifica el tope por sí sola.
+
+El tope se aplica una sola vez por informe, aunque concurran varias categorías TLS (dictamen 34, E3). Texto común: «La evaluación global está limitada a un máximo de 50 sobre 100 por una deficiencia técnica TLS acreditada y con exposición efectiva en el flujo observado.»
 
 ### 6.4 Tope y penalización del mismo hecho
 
@@ -413,7 +416,8 @@ Sustituye al troceo S1 a S10 para la implementación. Cada tarea es un cambio re
 
 - **I1. Núcleo: controles y fórmula.** Módulo puro con C1 a C6, crédito parcial `w'_d = w_d · m_d / n_d`, topes (mínimo tras restar 40) y estados. Pruebas de los criterios de la sección 14. No cambia la nota publicada.
   - **Estado (SEC1):** implementado en `apps/desarrollo-seguro/core/src/public-audit-security-dimension-v1.ts` con su spec. Apagado por defecto (`PUBLIC_AUDIT_SECURITY_DIMENSION_FLAG_DEFAULT_V1 = false`) y sin importar desde ningún otro módulo: worker, API y web no están cableados. La rúbrica vigente (`public-audit-rubric-v3-score.ts`) no cambia.
-  - **Falla cerrado, sin decidir:** P8 (criterio de HSTS «activa válida»: cabecera conforme sin criterio → C4 no medido); validez de CSP y de cabeceras presentes sin validar (C5 no medido); definición de «autenticación» (C6 no medido si hay cookies de ese tipo); agrupación de cookies P4 (C6 no medido si los fallos abarcan más de un dominio); HSTS sin HTTPS evaluable (C4 no medido, no «no aplica»); el tope de certificado cubre las cuatro categorías con las condiciones de la sección 6.2 (dictamen 31, decidido por el abogado; corrige la lectura anterior de la sección 6.1).
+  - **Dictamen 34 (aplicado en SEC1, prevalece; texto íntegro en `legal-dictamen-34.md`):** HSTS válida con max-age > 0 y sintaxis correcta, sin umbral; solo la ausencia de cabeceras penaliza; la cookie de autenticación se trata como de sesión o identificación; cada protección ausente penaliza una vez en el conjunto del sitio (techo 15); HSTS sin respuesta HTTPS utilizable no se mide y no resta 5; el tope TLS se aplica una vez por informe y solo con exposición efectiva (contenido por HTTP, navegación que termina en HTTP, datos o recursos por HTTP; un 3xx a http:// por sí solo no basta).
+  - **Sin decidir en este módulo:** ninguno de los puntos del dictamen 34. Lo que el dictamen no fija, como la asignación de la penalización de HSTS en un sitio que solo sirve HTTP (cubierto por C3), queda como no medido.
   - **Pendiente de I2 a I5:** nombre definitivo de la rúbrica (P2; este módulo usa el identificador de módulo `public-audit-security-dimension-v1`), y la condición de exposición en el adaptador del worker.
 - **I2. Adaptador del worker.** Hechos de `before_consent` (checkpoint `initial`) a controles; penalización por `findingCode`; HSTS como C4 y CSP en C5. Depende de I1.
 - **I3. DTO y API.** Campos de dimensión de seguridad, nota provisional, etiqueta «Metodología anterior». Depende de I2.

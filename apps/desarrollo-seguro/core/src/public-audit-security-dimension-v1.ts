@@ -38,6 +38,10 @@ export const SECURITY_PENALTY_V1 = {
 /** Valor del tope de certificado sobre la evaluación global (sección 6.1, dictamen 33). */
 export const TLS_CERTIFICATE_CAP_VALUE_V1 = 50;
 
+/** Texto común aprobado del tope TLS (dictamen 34, E3): una vez por informe. */
+export const TLS_CAP_TEXT_V1 =
+  "La evaluación global está limitada a un máximo de 50 sobre 100 por una deficiencia técnica TLS acreditada y con exposición efectiva en el flujo observado." as const;
+
 /** Cobertura mínima para publicar una cifra provisional (sección 7.4, dictamen 31). */
 export const PROVISIONAL_MIN_COVERAGE_V1 = 0.5;
 
@@ -57,16 +61,12 @@ export function resolveSecurityDimensionFlagV1(raw: string | undefined): boolean
 
 export type SecurityControlIdV1 = "C1" | "C2" | "C3" | "C4" | "C5" | "C6";
 
-/** Motivos por los que un control no se mide. Los «undecided_*» son los puntos que la spec deja sin decidir. */
+/** Motivos por los que un control no se mide. */
 export type NotMeasuredReasonV1 =
   | "inconclusive"
   | "budget_or_failure"
-  | "undecided_hsts_criterion"
   | "https_not_evaluable"
-  | "header_not_observed"
-  | "undecided_header_validity"
-  | "undecided_authentication_definition"
-  | "undecided_cookie_grouping";
+  | "header_not_observed";
 
 /** Observación de un control: medido con hechos, no medido con motivo, o no aplica. */
 export type ObservationV1<T> =
@@ -76,7 +76,15 @@ export type ObservationV1<T> =
 
 export type TlsFailureCategoryV1 = "expired" | "not_verifiable" | "hostname_mismatch" | "self_signed";
 
-export type ExposureCircumstanceV1 = "initial_host_invalid_connection" | "final_destination_http" | "flow_exposes_user";
+/**
+ * Exposición efectiva por HTTP en el flujo observado (dictamen 34, D2). Un 3xx a http:// sin contenido, navegación
+ * ni transmisión por HTTP no es exposición.
+ */
+export type ExposureCircumstanceV1 =
+  | "content_over_http"
+  | "navigation_ends_http"
+  | "data_in_http_request"
+  | "resources_over_http";
 
 /** Hechos para decidir el tope de certificado (sección 6.2 y 6.3). `null` en equivalentRouteCorrect: sin hechos. */
 export type TlsCapFactsV1 = {
@@ -112,14 +120,14 @@ export type HttpRedirectOutcomeV1 =
 
 export type HstsHeaderStateV1 = "absent" | "only_in_http" | "max_age_zero" | "non_conforming" | "conforming";
 
+/** `conforming`: cabecera con sintaxis correcta y max-age mayor que cero (dictamen 34, D3.1). */
 export type HstsFactV1 = {
   readonly httpsEvaluable: boolean;
   readonly header: HstsHeaderStateV1;
-  /** null: el criterio de «activa válida» (P8) no está decidido. */
-  readonly validityCriterion: "max_age_positive" | null;
 };
 
-export type HeaderPresenceV1 = "present" | "absent" | "not_observed" | "present_unvalidated";
+/** Solo la ausencia penaliza (dictamen 34, D3.2). `not_observed`: fallo de la sonda, no medido. */
+export type HeaderPresenceV1 = "present" | "absent" | "not_observed";
 
 export type SecurityHeadersFactV1 = {
   readonly csp: HeaderPresenceV1;
@@ -361,7 +369,6 @@ function evaluateHsts(observation: ObservationV1<HstsFactV1>): Evaluation {
       case "non_conforming":
         return { result: findingRow("C4", true, SECURITY_PENALTY_V1.c4HstsAbsentOrInvalid) };
       case "conforming":
-        if (fact.validityCriterion === null) return { result: unmeasured("C4", "undecided_hsts_criterion") };
         return { result: findingRow("C4", false, SECURITY_PENALTY_V1.c4HstsAbsentOrInvalid) };
       default:
         return assertNever(fact.header);
@@ -373,7 +380,6 @@ function evaluateHeaders(observation: ObservationV1<SecurityHeadersFactV1>): Eva
   return observe("C5", observation, (fact) => {
     const all = [fact.csp, fact.nosniff, fact.referrerPolicy, fact.xFrameOptions, fact.frameAncestors];
     if (all.includes("not_observed")) return { result: unmeasured("C5", "header_not_observed") };
-    if (all.includes("present_unvalidated")) return { result: unmeasured("C5", "undecided_header_validity") };
     const frameMissing = fact.xFrameOptions !== "present" && fact.frameAncestors !== "present";
     const penalty = (fact.csp === "absent" ? SECURITY_PENALTY_V1.c5CspAbsent : 0) +
       (fact.nosniff === "absent" ? SECURITY_PENALTY_V1.c5NosniffAbsent : 0) +
@@ -385,19 +391,14 @@ function evaluateHeaders(observation: ObservationV1<SecurityHeadersFactV1>): Eva
 
 function evaluateCookies(observation: ObservationV1<readonly CookieFactV1[]>): Evaluation {
   return observe("C6", observation, (cookies) => {
-    if (cookies.some((cookie) => cookie.purpose === "authentication")) {
-      return { result: unmeasured("C6", "undecided_authentication_definition") };
-    }
-    const relevant = cookies.filter((cookie) => cookie.purpose === "session" || cookie.purpose === "identification");
+    // Dictamen 34 (D3.3 y D3.4): la autenticación cuenta como sesión o identificación, y cada protección
+    // ausente penaliza una vez en el conjunto del sitio, sin multiplicarse por cookie ni por dominio.
+    const relevant = cookies.filter((cookie) => cookie.purpose !== "preferences" && cookie.purpose !== "cmp");
     if (relevant.length === 0) return { result: { control: "C6", status: "not_applicable", penalty: 0 } };
     const secureFailing = relevant.filter((cookie) => cookie.setOverHttps && !cookie.secure);
     const httpOnlyFailing = relevant.filter((cookie) => !cookie.httpOnly);
     const sameSiteFailing = relevant.filter((cookie) => cookie.sameSite === "absent" ||
       (cookie.sameSite === "None" && !cookie.secure));
-    const groups = [secureFailing, httpOnlyFailing, sameSiteFailing];
-    if (groups.some((group) => new Set(group.map((cookie) => cookie.domain)).size > 1)) {
-      return { result: unmeasured("C6", "undecided_cookie_grouping") };
-    }
     const penalty = (secureFailing.length > 0 ? SECURITY_PENALTY_V1.c6SecureAbsent : 0) +
       (httpOnlyFailing.length > 0 ? SECURITY_PENALTY_V1.c6HttpOnlyAbsent : 0) +
       (sameSiteFailing.length > 0 ? SECURITY_PENALTY_V1.c6SameSiteAbsent : 0);
