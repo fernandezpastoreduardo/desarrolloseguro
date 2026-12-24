@@ -583,3 +583,24 @@ test("reconciliación con nodo/U1: una sola configuración de nginx (error a tub
   assert.equal((compose.match(/^x-[a-z-]*logging:/gmu) || []).length, 1, "un único anclaje de logging json-file");
   assert.doesNotMatch(compose, /x-json-file-logging/u, "el anclaje 10m×3 de nodo/U1 no se fusiona: gobierna x-ds-json-logging");
 });
+
+// Dictamen LH1, 8.c: la conservación excepcional por decisión interna se llama «conservación preventiva interna»
+// (motivo propio, no deber_legal). El motivo deber_legal exige norma, requerimiento u orden documentados fuera del sistema.
+test("dictamen LH1 8.c: hold.sh acepta el motivo conservacion_preventiva para una conservación preventiva interna", (t) => {
+  const s = setup(t);
+  const args = ["h10", "CASO-10", "development-security-web", "2026-08-01", "2026-10-01", "conservacion_preventiva", "responsable", "2027-03-01", "error_nginx"];
+  const r = run(join(LOGDUMP, "hold.sh"), ["place", ...args], s.env);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const row = readFileSync(join(s.state, "holds.tsv"), "utf8").trim().split("\t");
+  assert.equal(row[5], "conservacion_preventiva");
+});
+
+// Dictamen LH1 8.a–8.c: documentación de minimización del registro, del hold por líneas y de la conservación interna,
+// con los residuales explícitos. Copia idéntica del dictamen en agentic-guidelines.
+test("dictamen LH1 8.a–8.c: documento de minimización y hold, con residuales, y copia idéntica del dictamen", () => {
+  const doc = readFileSync(join(ROOT, "doc", "legal-hold-and-minimization.md"), "utf8");
+  for (const marker of ["8.a", "8.b", "8.c", "conservacion_preventiva", "Residual", "deber_legal", "URI", "referer", "user-agent"]) {
+    assert.ok(doc.includes(marker), `falta «${marker}» en doc/legal-hold-and-minimization.md`);
+  }
+  assert.ok(existsSync(join(ROOT, "agentic-guidelines", "desarrollo-seguro", "legal-dictamen-lh1.md")), "falta la copia del dictamen LH1");
+});

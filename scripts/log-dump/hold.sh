@@ -5,7 +5,9 @@
 #   hold.sh place <holdId> <caseRef> <services,separados,por,comas> <desde> <hasta> <motivo> <colocadoPor> <revisión> <categorías>
 #   hold.sh lift  <holdId> <levantadoPor>
 # Categorías (lista cerrada, separadas por comas): json (json-file de contenedores), error_nginx (error_log de nginx).
-# Motivos cerrados (dictamen): incidencia, reclamacion, investigacion, deber_legal.
+# Motivos cerrados (dictamen): incidencia, reclamacion, investigacion, conservacion_preventiva, deber_legal.
+# Dictamen LH1 8.c: conservacion_preventiva = decisión interna (interés legítimo o defensa de reclamaciones), NO es deber legal.
+# deber_legal solo con norma, requerimiento, orden judicial, investigación formal u obligación concreta documentada.
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/common.sh"
 require_env DS_LOG_DUMP_STATE_DIR
@@ -14,7 +16,7 @@ NOW=$(now_epoch)
 NOW_ISO=$(epoch_to_iso "$NOW")
 ISO_DATE='^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
 ID_RE='^[A-Za-z0-9-]{1,32}$'
-REASONS=" incidencia reclamacion investigacion deber_legal "
+REASONS=" incidencia reclamacion investigacion conservacion_preventiva deber_legal "
 
 cmd=${1:-}
 case "$cmd" in
