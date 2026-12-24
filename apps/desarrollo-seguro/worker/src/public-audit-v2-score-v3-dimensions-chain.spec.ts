@@ -16,10 +16,14 @@ const rubric = (factGroupRef: string, severity: "none" | "low" | "moderate" | "g
 
 describe("recorrido integrado de las dimensiones de la nota V3 (T5c)", () => {
   it("etapa 1-3: almacenamiento grave acreditado → legal 50, tope 50 con su hallazgo, nota 50 provisional y referencia válida", () => {
-    // Etapa 1: grupos y rúbrica → dimensiones y tope.
+    // Etapa 1: grupos y rúbrica → dimensiones y tope. El tope L1 exige la comprobación de ausencia de mecanismo visible
+    // (SEC4W-6): etapa aplicable con motivo sin control visible y cookies no exentas reproducibles.
     const source = buildPublicAuditScoreV3PublicationSource({
       factGroups: [{ factGroupRef: "g-store", causalRuleRef: "tracker_storage_before_choice_v1" }],
       rubricGroups: [rubric("g-store", "grave", 50, [FINDING_ID])],
+      consentStage: "applicable",
+      consentStageMotive: "unexempt_cookies_normal_flow",
+      nonExemptCookiesBeforeChoice: true,
     });
     expect(source.dimensions).toEqual({
       privacy: { status: "scored", score: 100 },
@@ -37,7 +41,7 @@ describe("recorrido integrado de las dimensiones de la nota V3 (T5c)", () => {
       coverage: 90,
       completeness: "partial",
       provisional: true,
-      resolvedChecks: 2,
+      resolvedChecks: 3,
       totalChecks: 5,
       appliedCapFindingRef: FINDING_ID,
     });
@@ -61,6 +65,9 @@ describe("recorrido integrado de las dimensiones de la nota V3 (T5c)", () => {
     const source = buildPublicAuditScoreV3PublicationSource({
       factGroups: [{ factGroupRef: "g-store", causalRuleRef: "tracker_storage_before_choice_v1" }],
       rubricGroups: [rubric("g-store", "grave", 50, [FINDING_ID])],
+      consentStage: "applicable",
+      consentStageMotive: "unexempt_cookies_normal_flow",
+      nonExemptCookiesBeforeChoice: true,
     });
     expect(publishPublicAuditScoreV3({ essentialObservation: "incomplete", source })).toMatchObject({
       score: null, unavailableReason: "essential_observation_incomplete", appliedCap: 50, appliedCapFindingRef: FINDING_ID,

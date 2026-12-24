@@ -155,7 +155,9 @@ function scoreV3OptionFor(
         .filter((finding) => evaluatePublicAuditTlsTechnicalCapV1(composition.run, finding).applies)
         .map((finding) => finding.findingId),
       ...(input.performanceMeasurements === undefined ? {} : { performanceMeasurements: input.performanceMeasurements }),
-      ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage.status }),
+      ...(input.consentStage === undefined
+        ? {}
+        : { consentStage: input.consentStage.status, consentStageMotive: input.consentStage.motive }),
       ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
     }),
   };

@@ -14,8 +14,13 @@
  * - topes: solo el de instalación previa de cookies con mecanismo visible o resultado indeterminado (50, dictamen #10 §3)
  *   sobre grupos `tracker_storage_before_choice_v1` acreditados con gravedad grave o crítica. Es el único disparador
  *   verificable en el MVP: el de 39 (ausencia de aviso) queda fuera. El hallazgo que lo activa se publica por referencia.
+ *   SEC4W-6 (dictamen 37 p.1, dictamen 39 §5): el tope L1 solo se aplica con la comprobación de `l1CapVerifiedV3`
+ *   (ausencia de mecanismo visible y reproducibilidad). Sin ella el hallazgo cuenta en la dimensión y no limita la nota.
+ *   «Política de cookies no localizada» no es ausencia de mecanismo visible.
  */
 import type { DimensionState, StageState } from "@desarrolloseguro/core/public-audit-rubric-v3-score";
+import type { PublishedConsentStageMotiveV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
+import { l1CapVerifiedV3 } from "./public-audit-l1-cap-verification-v3.js";
 import {
   calculatePublicAuditDimensionScoresV3,
   type PublicAuditDimensionFactGroupV3,
@@ -45,6 +50,11 @@ export type PublicAuditV2ScoreV3SourceInput = {
   readonly performanceMeasurements?: readonly PublicAuditPerformanceMeasurementV1[];
   /** Estado de la etapa de consentimiento publicada. Ausente: `indeterminate`. Se pasa a la nota sin traducción. */
   readonly consentStage?: StageState;
+  /**
+   * Motivo publicado de la etapa de consentimiento (SEC4W-6). Lo necesita el tope L1 para comprobar la ausencia de
+   * mecanismo visible. Ausente: el tope L1 no se verifica y no se aplica.
+   */
+  readonly consentStageMotive?: PublishedConsentStageMotiveV2;
   /** Señal interna de la etapa de ausencia (spec T5c, «Señal interna»). Ausente o `null`: no determinable. */
   readonly nonExemptCookiesBeforeChoice?: boolean | null;
   /** Hallazgos del informe. Ausentes: no se aplican topes técnicos. */
@@ -72,12 +82,18 @@ export function buildPublicAuditScoreV3PublicationSource(
   const performance: DimensionState = input.performanceMeasurements === undefined
     ? { status: "not_evaluated" }
     : performanceDimensionV3(input.performanceMeasurements);
+  const nonExemptCookiesBeforeChoice = input.nonExemptCookiesBeforeChoice ?? null;
+  // SEC4W-6: el tope L1 exige la comprobación de ausencia de mecanismo visible y reproducibilidad; si no, no limita la nota.
+  const l1Verified = input.consentStage !== undefined && input.consentStageMotive !== undefined && l1CapVerifiedV3(
+    { status: input.consentStage, motive: input.consentStageMotive },
+    nonExemptCookiesBeforeChoice,
+  );
   return {
     dimensions: { privacy: privacyAndLegal.privacy, legal: privacyAndLegal.legal, performance },
     consentStage: input.consentStage ?? "indeterminate",
-    nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice ?? null,
+    nonExemptCookiesBeforeChoice,
     activeFindings: [
-      ...capFindings(input.factGroups, input.rubricGroups),
+      ...(l1Verified ? capFindings(input.factGroups, input.rubricGroups) : []),
       ...technicalCapFindings(input.findings ?? [], new Set(input.tlsCapEligibleFindingIds ?? [])),
     ],
   };

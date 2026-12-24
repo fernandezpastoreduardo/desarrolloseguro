@@ -30,9 +30,12 @@ antes de elegir con carga completa; L3 si la señal de cookies no exentas no es 
 (`core/src/public-audit-privacy-legal-controls-v3.ts`). Un control no medido deja la nota provisional.
 Tope del control 5 (L1, SEC4W-5): solo con ausencia de mecanismo visible y reproducibilidad comprobadas
 (`worker/src/public-audit-l1-cap-verification-v3.ts`): etapa de consentimiento aplicable con motivo
-`unexempt_cookies_normal_flow` o `cookie_policy_not_located`, y señal de cookies no exentas concordante en dos cargas.
-Sin estas condiciones el hallazgo cuenta en la dimensión, pero no limita la nota. Solo afecta a la ruta de Seguridad: con
-la bandera apagada la salida no cambia.
+`unexempt_cookies_normal_flow`, y señal de cookies no exentas concordante en dos cargas. Desde SEC4W-6 «política de cookies no
+localizada» (`cookie_policy_not_located`) no cuenta como ausencia de mecanismo visible y no activa el tope (dictamen 39, §5).
+Sin estas condiciones el hallazgo cuenta en la dimensión, pero no limita la nota. La comprobación se aplica en la ruta de
+Seguridad (`securityScoreV3For`) y, desde SEC4W-6, también en la ruta V3 sin Seguridad (`buildPublicAuditScoreV3PublicationSource`,
+bandera `DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED`): sin la comprobación, esa ruta tampoco aplica el tope L1. Con la bandera de
+Seguridad apagada la salida de esa ruta no cambia.
 Pendientes: textos de la Consulta 30, mediciones C1–C5 a la nota, C6 «no medido», y la publicación de los controles
 medidos en el informe (hoy solo se calculan en el productor).
 

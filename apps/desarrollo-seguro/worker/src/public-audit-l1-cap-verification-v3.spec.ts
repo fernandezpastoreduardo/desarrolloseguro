@@ -7,7 +7,7 @@ const stage = (status: "applicable" | "indeterminate" | "not_applicable", motive
 describe("tope del control 5 (L1): solo con ausencia de mecanismo visible y reproducibilidad", () => {
   it("verificado: etapa aplicable sin control visible y cookies no exentas en dos cargas concordantes", () => {
     expect(l1CapVerifiedV3(stage("applicable", "unexempt_cookies_normal_flow"), true)).toBe(true);
-    expect(l1CapVerifiedV3(stage("applicable", "cookie_policy_not_located"), true)).toBe(true);
+    expect(l1CapVerifiedV3(stage("applicable", "cookie_policy_not_located"), true)).toBe(false);
   });
 
   it("sin comprobación: un control de consentimiento visible no es ausencia de mecanismo", () => {
