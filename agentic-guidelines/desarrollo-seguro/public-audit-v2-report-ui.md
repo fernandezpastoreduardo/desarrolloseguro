@@ -356,6 +356,16 @@ Ya no hace falta esperar a «puntuaciones independientes»: privacidad, cumplimi
 
 Orden del veredicto en el DOM y en lectura, en cualquier ancho: cabecera, nota y sus textos, recuadro «Límites aplicados por hechos acreditados» (literal del tope y enlace al hallazgo), «Notas por partes», recuento por nivel y descargo. El motivo que limita la nota se lee junto a ella, antes del desglose.
 
+### 11.3 Sin cifra de nota no se explica la nota (decidido por el desarrollador, 2026-12-24)
+
+No hay cifra cuando el informe no tiene nota o el aviso provisional HTTP (T1) la oculta. En ese caso el veredicto no pinta:
+
+- el texto breve «Nota calculada con las comprobaciones que se pudieron evaluar.», el plegable «Qué significa que la nota sea provisional» ni la etiqueta y el texto de «Metodología anterior»;
+- el recuadro «Límites aplicados por hechos acreditados» (literal de tope, enlace al hallazgo y lista de límites);
+- la explicación «Es una nota de 0 a 100…», que la norma exige junto a la nota.
+
+Tampoco la etiqueta «Provisional» en un informe sin nota. **Excepción (dictámenes n.º 24, apartado 7, y n.º 25, que mandan):** con el aviso T1 siguen visibles la etiqueta «Provisional», la cobertura y el literal del aviso. No se añade ningún texto.
+
 ## 12. Dictamen #16 (dictamen n.º 16, 2026-12-22): presentación de la etapa de consentimiento y de la nota global
 
 Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-dictamen-16-etapa-consentimiento-evaluacion-global.md). Decidido por el abogado; sustituye a las decisiones previas señaladas en cada punto. Literales en el dictamen; esta sección fija dónde van en la interfaz.

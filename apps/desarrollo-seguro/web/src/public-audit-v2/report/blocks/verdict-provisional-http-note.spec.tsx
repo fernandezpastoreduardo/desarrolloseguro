@@ -12,6 +12,9 @@ import { publicAuditReportV2Fixture } from "../public-audit-report-test-fixture.
 import { VerdictBlock } from "./verdict-block.js";
 import { VerdictScoreNotes } from "./verdict-score-notes.js";
 import { selectVerdict } from "./verdict-presenter.js";
+import { SCORE_V3_COPY } from "../../copy/score-v3-copy.js";
+import { VERDICT_COPY } from "../../copy/verdict-copy.js";
+import { reportWithScoreV3 } from "./verdict-score-v3-fixtures.js";
 
 const TRANSPORT_EVIDENCE_REF = "123e4567-e89b-42d3-a456-426614174230";
 const HTTPS_FINDING_ID = "123e4567-e89b-42d3-a456-426614174231";
@@ -111,5 +114,51 @@ describe("Nota provisional por HTTP sin cifrar en informe incompleto (T1), con e
   it("no aplica con 404 ni sin fila HTTP", () => {
     expect(selectVerdict(publishedReport("incomplete", 404)).provisionalHttpNote).toBeNull();
     expect(selectVerdict(publishedReport("incomplete", null)).provisionalHttpNote).toBeNull();
+  });
+});
+
+/** Textos que solo tienen sentido junto a una cifra (spec de UI 11.3). */
+const FIGURE_ONLY_TEXTS = [
+  SCORE_V3_COPY.provisionalShort, SCORE_V3_COPY.provisionalSummary, SCORE_V3_COPY.provisionalExtended,
+  SCORE_V3_COPY.capSentence39, SCORE_V3_COPY.capSentence50, SCORE_V3_COPY.capFindingLink,
+  SCORE_V3_COPY.previousMethodologyText, VERDICT_COPY.capsHeading, VERDICT_COPY.scoreExplanation,
+];
+
+function verdictText(report: PublishedReport): string {
+  const { container } = render(<VerdictBlock model={selectVerdict(report)} />);
+  return container.textContent ?? "";
+}
+
+describe("Sin cifra de nota no se explica la nota (spec de UI 11.3)", () => {
+  afterEach(cleanup);
+
+  it.each([
+    ["V3 sin nota", () => reportWithScoreV3({ score: null })],
+    ["V2 sin nota", () => publicAuditReportV2Fixture("incomplete")],
+    ["V2 sin nota con límites por severidad y aviso T1", () => publishedReport("incomplete", 200)],
+  ])("%s: sin «Provisional», textos de la nota, límite ni explicación", (_name, build) => {
+    const text = verdictText(build());
+    for (const forbidden of [...FIGURE_ONLY_TEXTS, SCORE_V3_COPY.provisionalLabel + SCORE_V3_COPY.provisionalShort]) {
+      expect(text).not.toContain(forbidden);
+    }
+    expect(screen.queryByText(SCORE_V3_COPY.provisionalLabel, { exact: true })).toBeNull();
+    expect(text).toContain(VERDICT_COPY.disclaimer);
+  });
+
+  it("cifra oculta por T1: quedan el aviso, «Provisional» y la cobertura (dictamen 25); el resto no", () => {
+    const base = publishedReport("incomplete", 200);
+    const report = parsePublicAuditPublicReportV2({
+      ...base,
+      scoreV3: {
+        score: 50, unavailableReason: null, appliedCap: 50, coverage: 85, completeness: "partial", provisional: true,
+        resolvedChecks: 17, totalChecks: 20, appliedCapFindingRef: HTTPS_FINDING_ID,
+      },
+    });
+    expect(selectVerdict(report).scoreHidden).toBe(true);
+    const text = verdictText(report);
+    for (const forbidden of FIGURE_ONLY_TEXTS) expect(text).not.toContain(forbidden);
+    expect(screen.getByText(SCORE_V3_COPY.provisionalLabel)).toBeInTheDocument();
+    expect(text).toContain("17 de 20 comprobaciones resueltas.");
+    expect(text).toContain(PUBLIC_AUDIT_PROVISIONAL_HTTP_NOTE_LITERAL_V1);
   });
 });

@@ -2,7 +2,7 @@ import { VERDICT_COPY } from "../../copy/verdict-copy.js";
 import { SCORE_V3_COPY, scoreCapSentence } from "../../copy/score-v3-copy.js";
 import { ReportLinkButton } from "../../ui/report-link-button.js";
 import { focusReportTarget, prefersReducedMotion } from "../focus-report-target.js";
-import type { VerdictModel } from "./verdict-presenter.js";
+import { showsScoreFigure, type VerdictModel } from "./verdict-presenter.js";
 
 /**
  * «Límites aplicados por hechos acreditados»: literal D3 del dictamen 16 con el tope vigente (39 o 50) y, en informes
@@ -11,7 +11,7 @@ import type { VerdictModel } from "./verdict-presenter.js";
  */
 export function VerdictCaps({ model }: { model: VerdictModel }) {
   const { caps, capValue, capFindingTarget } = model;
-  if (capValue === null && caps.length === 0) return null;
+  if (!showsScoreFigure(model) || (capValue === null && caps.length === 0)) return null;
   return (
     <div className="ds-verdict__caps" role="group" aria-label={VERDICT_COPY.capsGroupLabel}>
       <h3>{VERDICT_COPY.capsHeading}</h3>

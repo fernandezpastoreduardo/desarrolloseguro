@@ -2,13 +2,13 @@ import type { ReactNode } from "react";
 import { ReportChip } from "../../ui/report-chip.js";
 import { TechnicalDetails } from "../../ui/technical-details.js";
 import { SCORE_V3_COPY, scoreCoverageSentence } from "../../copy/score-v3-copy.js";
-import type { VerdictModel } from "./verdict-presenter.js";
+import { showsScoreFigure, type VerdictModel } from "./verdict-presenter.js";
 
 function scoreStateChip(model: VerdictModel): ReactNode {
   const { score } = model;
   if (score.kind === "unavailable") return <ReportChip tone="na" icon="dash">{SCORE_V3_COPY.noScoreLabel}</ReportChip>;
   if (score.provisional) return <ReportChip tone="warn" icon="warn">{SCORE_V3_COPY.provisionalLabel}</ReportChip>;
-  if (score.methodology === "previous") return <ReportChip tone="na" icon="dot">{SCORE_V3_COPY.previousMethodologyLabel}</ReportChip>;
+  if (score.methodology === "previous" && showsScoreFigure(model)) return <ReportChip tone="na" icon="dot">{SCORE_V3_COPY.previousMethodologyLabel}</ReportChip>;
   return null;
 }
 
@@ -33,13 +33,13 @@ export function VerdictScoreNotes({ model }: { model: VerdictModel }) {
   const { score, capValue, provisionalHttpNote } = model;
   // Aviso T1 (HTTP sin cifrar, observación incompleta): texto aprobado, visible aunque la nota no tenga número.
   const httpNote = provisionalHttpNote === null ? null : <p className="ds-verdict__score-note">{provisionalHttpNote}</p>;
-  if (score.kind !== "scored") return httpNote;
+  if (score.kind !== "scored" || !showsScoreFigure(model)) return httpNote;
   if (score.provisional) {
     return (
       <>
         {httpNote}
         <p className="ds-verdict__score-note">{SCORE_V3_COPY.provisionalShort}</p>
-        {model.missingPerformanceMeasurement && !model.scoreHidden && (
+        {model.missingPerformanceMeasurement && (
           <p className="ds-verdict__score-note">{SCORE_V3_COPY.provisionalMissingPerformance}</p>
         )}
         <TechnicalDetails summary={SCORE_V3_COPY.provisionalSummary}>

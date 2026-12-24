@@ -63,6 +63,11 @@ export type VerdictModel = {
   readonly dimensions: PublishedDimensions | null;
 };
 
+/** Hay cifra de nota a la vista: sin ella no se pinta nada que la explique o la limite (spec de UI 11.3). */
+export function showsScoreFigure({ score, scoreHidden }: VerdictModel): boolean {
+  return score.kind === "scored" && !scoreHidden;
+}
+
 function selectDestination(report: PublicAuditReport): VerdictModel["destination"] {
   if (report.finalHostname !== null && report.finalHostname !== report.hostname) return { kind: "final", hostname: report.finalHostname };
   if (report.policyVersion === "public-audit-published-report-v2" && report.finalHostname === null) return { kind: "unknown" };

@@ -6,14 +6,14 @@ import { VerdictBlockingObservations } from "./verdict-blocking-observations.js"
 import { VerdictCaps } from "./verdict-caps.js";
 import { VerdictHeader } from "./verdict-header.js";
 import { VerdictScoreChips, VerdictScoreNotes } from "./verdict-score-notes.js";
-import type { VerdictModel } from "./verdict-presenter.js";
+import { showsScoreFigure, type VerdictModel } from "./verdict-presenter.js";
 import "./verdict.scss";
 
 /** Cabecera y veredicto (spec §6.2, bloque 10). Nada se pliega: es lo primero que lee la persona. */
 export function VerdictBlock({ model }: { model: VerdictModel }) {
-  const { score, counts, scoreHidden } = model;
+  const { score, counts } = model;
   // Con aviso T1 (dictamen 25) no se muestra la cifra: el anillo y el título usan un texto sin número.
-  const showNumber = score.kind === "scored" && !scoreHidden;
+  const showNumber = showsScoreFigure(model);
   const ringReason = score.kind === "unavailable"
     ? score.reason
     : "Nota provisional no disponible";
@@ -43,7 +43,7 @@ export function VerdictBlock({ model }: { model: VerdictModel }) {
               <p>{model.summary.description}</p>
             </>
           )}
-          <p className="ds-verdict__strong">{VERDICT_COPY.scoreExplanation}</p>
+          {showNumber && <p className="ds-verdict__strong">{VERDICT_COPY.scoreExplanation}</p>}
         </div>
       </div>
       <VerdictCaps model={model} />
