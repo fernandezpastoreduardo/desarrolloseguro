@@ -3,9 +3,9 @@
  * consentimiento», 2026-12-24, lote 2, CAP3).
  *
  * Un control es candidato solo si cumple a la vez: nombre normalizado en la lista de apertura, rol `button` o `link`, y
- * contexto de contenedor de consentimiento (`consentContainer === true`, criterio Q13). El contexto se lee sobre el
- * identificador DOM del control. Fallo cerrado: sin identificador, con identificador no único, sin contexto o con una
- * lectura que falla, el control no es candidato y no se hace ningún clic.
+ * contexto de contenedor de consentimiento (criterio Q13, derivado de los ancestros del DOM del control). El contexto se
+ * lee sobre el identificador DOM del control. Fallo cerrado: sin identificador, con identificador no único, sin contexto o
+ * con una lectura que falla, el control no es candidato y no se hace ningún clic.
  */
 import type { Page } from "playwright";
 import type { PublicAuditConsentUiCaptureV1 } from "./public-audit-consent-ui-capture-v1.js";

@@ -354,10 +354,10 @@ document.querySelector(".modal-cookies__button-container.reject").addEventListen
     });
   }
 
-  // Segundo nivel (CAP3). «Configurar cookies» dentro de un diálogo de cookies abre un panel con «Rechazar todo».
+  // Segundo nivel (CAP3). «Configurar» (nombre aprobado) dentro de un diálogo de cookies abre un panel con «Rechazar todo».
   const SECOND_LEVEL_DIALOG = `<section role="dialog" aria-label="Cookies" id="cookie-dialog">
 <p>Usamos cookies para medir la audiencia.</p>
-<button type="button" id="open-in">Configurar cookies</button>
+<button type="button" id="open-in">Configurar</button>
 <div id="cookie-panel" hidden><button type="button" id="reject-in">Rechazar todo</button></div>
 </section>
 <script>
@@ -367,9 +367,9 @@ document.getElementById("reject-in").addEventListener("click", () => {
   document.cookie = "ds_after_reject=${AFTER_COOKIE_VALUE}; Path=/";
 });
 </script>`;
-  // «Ajustes» de un reproductor, fuera de cualquier contenedor de consentimiento: nunca se clica.
+  // «Settings» (nombre aprobado) de un reproductor, fuera de cualquier contenedor de consentimiento: nunca se clica.
   const PLAYER_SETTINGS_PAGE = `<section class="video-player"><p>Reproductor</p>
-<button type="button" id="open-out">Ajustes</button>
+<button type="button" id="open-out">Settings</button>
 <div id="player-panel" hidden><button type="button" id="reject-out">Rechazar todo</button></div>
 </section>
 <script>

@@ -740,3 +740,18 @@ Base normativa: arts. 5, 6, 24, 25, 28, 32, 35, 36 y 44 a 49 RGPD, según corres
 ### 17.3 Pruebas durante el desarrollo (3.4)
 
 Mientras Luna esté fuera del MVP, las pruebas solo pueden usar capturas sintéticas, páginas de prueba sin datos personales, capturas efectivamente anonimizadas o mocks de respuestas del proveedor. Si una prueba empieza a tratar datos personales, aunque sea en entorno privado, piloto o `noindex`, las obligaciones de esta sección y de la 17.2 se aplican desde ese momento. Las obligaciones ya vigentes del motor determinista no se aplazan.
+
+### 17.4 Lista previa al primer dato real (dictamen 39, §8)
+
+Antes del primer dato real (cualquier dato personal, también en pruebas, piloto o `noindex`) deben estar documentados, como mínimo, estos puntos. Luna sigue apagada y sin cablear; esta lista no la activa.
+
+1. Base jurídica.
+2. Evaluación de interés legítimo (LIA), si se invoca el interés legítimo.
+3. Necesidad y proporcionalidad.
+4. Cribado de EIPD; si el riesgo es alto, EIPD completa antes del tratamiento.
+5. Contrato de encargado del tratamiento con el proveedor (art. 28 RGPD).
+6. Transferencias internacionales: evaluación y garantías antes de realizarlas.
+7. Retención y eliminación de capturas y resultados.
+8. Enmascarado local de los datos antes del envío.
+9. No entrenamiento del proveedor y no reutilización de los datos enviados.
+10. Límites económicos y de volumen de llamadas y de capturas.

@@ -5,8 +5,6 @@ import { executePublicAuditConsentControlActionV1 } from "./public-audit-consent
 import { capturePublicAuditConsentUiV1, type PublicAuditConsentUiCaptureV1 } from "./public-audit-consent-ui-capture-v1.js";
 import type { PublicAuditV2AfterObserveContext } from "./public-audit-v2-browser-observation.js";
 import { ThirdPartyRequestTracker, type DiscardCounter } from "./public-audit-v2-browser-request-tracker.js";
-import { PUBLIC_AUDIT_V2_OPEN_CONSENT_NAMES } from "./public-audit-v2-consent-open-vocabulary.js";
-import { PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES } from "./public-audit-v2-consent-reject-vocabulary.js";
 import { readConsentAncestorsByDomId } from "./public-audit-v2-consent-container-context.js";
 import { createPublicAuditV2RejectAfterObserve } from "./public-audit-v2-consent-reject-step.js";
 
@@ -23,10 +21,10 @@ vi.mock("./public-audit-v2-consent-container-context.js", async (importOriginal)
  * dentro del contenedor de consentimiento», CAP3) se sustituye por ancestros fijos por identificador DOM.
  */
 
-const OPENER = { role: "button", text: "Configurar cookies", states: {}, domId: "open-in" } as const;
+const OPENER = { role: "button", text: "Configurar", states: {}, domId: "open-in" } as const;
 const REJECT = { role: "button", text: "Rechazar todo", states: {}, domId: "reject-in" } as const;
-/** Ajustes de un reproductor, fuera de cualquier contenedor de consentimiento. */
-const PLAYER_SETTINGS = { role: "button", text: "Ajustes", states: {}, domId: "open-out" } as const;
+/** «Settings» (nombre aprobado) de un reproductor, fuera de cualquier contenedor de consentimiento. */
+const PLAYER_SETTINGS = { role: "button", text: "Settings", states: {}, domId: "open-out" } as const;
 /** Control de apertura sin identificador DOM: sin contexto demostrable. */
 const OPENER_NO_ID = { role: "button", text: "Configurar", states: {} } as const;
 
@@ -76,6 +74,14 @@ describe("rechazo en segundo nivel (apertura única y luego rechazo)", () => {
 
   it("Ajustes de un reproductor fuera de contenedor de consentimiento no se clica", async () => {
     vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture([PLAYER_SETTINGS]));
+    vi.mocked(executePublicAuditConsentControlActionV1).mockResolvedValue({ status: "applied" });
+
+    await expect(step()(context())).resolves.toEqual({ status: "control_not_found" });
+    expect(executePublicAuditConsentControlActionV1).not.toHaveBeenCalled();
+  });
+
+  it("«Configurar cookies» dentro de un diálogo de cookies no se clica: no está en la lista aprobada", async () => {
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture([{ ...OPENER, text: "Configurar cookies" }]));
     vi.mocked(executePublicAuditConsentControlActionV1).mockResolvedValue({ status: "applied" });
 
     await expect(step()(context())).resolves.toEqual({ status: "control_not_found" });
@@ -132,19 +138,5 @@ describe("rechazo en segundo nivel (apertura única y luego rechazo)", () => {
     await expect(step()(context())).resolves.toEqual({ status: "click_not_applied" });
     const intents = vi.mocked(executePublicAuditConsentControlActionV1).mock.calls.map(([options]) => options.allowedIntents);
     expect(intents).toEqual([["reject_consent"]]);
-  });
-});
-
-describe("vocabulario de apertura", () => {
-  it("es el literal aprobado del dictamen y no solapa aceptar ni rechazar", () => {
-    expect(PUBLIC_AUDIT_V2_OPEN_CONSENT_NAMES).toEqual(expect.arrayContaining([
-      "Configurar", "Configurar cookies", "Personalizar", "Gestionar cookies", "Gestionar consentimiento",
-      "Configurar las cookies", "Configuración de cookies", "Gestionar las cookies", "Configure cookies", "Manage cookies",
-    ]));
-    const reject = new Set<string>(PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES.map((name) => name.toLowerCase()));
-    for (const accept of ["Aceptar", "Aceptar todo", "Accept all", "Allow all"]) {
-      expect(PUBLIC_AUDIT_V2_OPEN_CONSENT_NAMES).not.toContain(accept);
-      expect(reject.has(accept.toLowerCase())).toBe(false);
-    }
   });
 });

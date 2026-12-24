@@ -26,7 +26,7 @@ vi.mock("./public-audit-v2-consent-container-context.js", async (importOriginal)
  */
 
 const REJECT = { role: "button", text: "Rechazar todo", states: {} } as const;
-const OPENER_IN_DIALOG = { role: "button", text: "Configurar cookies", states: {}, domId: "open-in" } as const;
+const OPENER_IN_DIALOG = { role: "button", text: "Configurar", states: {}, domId: "open-in" } as const;
 const COOKIE_DIALOG_ANCESTORS = [{ tag: "div", id: "", role: "dialog", classes: "", text: "Usamos cookies para medir la audiencia" }];
 const HIDDEN_MEASURE = { box: { x: 10, y: 10, width: 120, height: 40 }, opacity: 0, visibility: "visible", centerCovered: false };
 
@@ -58,7 +58,7 @@ describe("paso de rechazo con la bandera apagada (igual que main)", () => {
     vi.mocked(readConsentAncestorsByDomId).mockReset();
   });
 
-  it("no hace clic de apertura aunque «Configurar cookies» esté dentro de un diálogo de cookies", async () => {
+  it("no hace clic de apertura aunque «Configurar» esté dentro de un diálogo de cookies", async () => {
     vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture([OPENER_IN_DIALOG]));
     vi.mocked(readConsentAncestorsByDomId).mockResolvedValue({ "open-in": COOKIE_DIALOG_ANCESTORS });
     vi.mocked(executePublicAuditConsentControlActionV1).mockResolvedValue({ status: "not_applied", causeCode: "consent_control_stale" });

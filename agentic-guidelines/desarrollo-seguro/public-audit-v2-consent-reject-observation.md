@@ -348,11 +348,19 @@ Decisión del coordinador del mismo día, con base en el vocabulario aprobado po
 `public-audit-v2-consent-not-applicable.md`. El dictamen clasifica estos controles; **no prescribe un clic de apertura**. Esta
 sección lo fija por decisión del coordinador y queda sujeta a revisión jurídica.
 
-### Vocabulario de apertura (lista cerrada, literal del dictamen)
+### Vocabulario de apertura (lista cerrada, literal del dictamen 39, §4)
 
-Configurar; Configurar cookies; Configurar las cookies; Configuración de cookies; Personalizar; Gestionar cookies; Gestionar las
-cookies; Gestionar consentimiento; Ajustes; Settings; Preferencias; Cookie settings; Privacy settings; Manage preferences;
-Customize; Configure cookies; Manage cookies.
+Lista positiva: Configurar; Personalizar; Gestionar cookies; Gestionar preferencias; Preferencias; Ajustes de privacidad;
+Configuración de privacidad; Settings; Manage cookies; Manage preferences; Privacy settings; Customize.
+
+Lista negativa (nunca apertura, ni aceptar, rechazar o guardar): Continuar; Entendido; De acuerdo; OK; Cerrar; Ver más;
+Más información; Ir a la política.
+
+«Guardar preferencias» no es apertura: es la confirmación tras modificar opciones, y se trata como guardar. No se incluye en
+ninguna de las dos listas.
+
+Se pulsa solo dentro de un contenedor de consentimiento (criterio Q13). «Configurar cookies», «Ajustes» y los demás nombres
+que no figuran en la lista positiva no abren opciones.
 
 Comparación: nombre normalizado (minúsculas, acentos, espacios, puntuación y artículos), igualdad exacta, roles `button` y `link`.
 La lista de apertura es disjunta de las listas de aceptar y de rechazar: un nombre de aceptación nunca es apertura.
@@ -408,8 +416,9 @@ podía abrirse como si fuera el panel de consentimiento.
 - El resto del flujo no cambia: un único clic de apertura, una captura nueva, rechazo habitual solo si hay un único rechazo.
 
 Criterios de aceptación:
-1. «Configurar cookies» dentro de un diálogo de cookies → un clic de apertura y después el clic de rechazo.
-2. «Ajustes» dentro de un reproductor (fuera de contenedor de consentimiento) → sin clic de apertura; `control_not_found`.
+1. «Configurar» dentro de un diálogo de cookies → un clic de apertura y después el clic de rechazo.
+2. «Settings» dentro de un reproductor (fuera de contenedor de consentimiento) → sin clic de apertura; `control_not_found`.
+2b. «Configurar cookies» (fuera de la lista positiva) dentro de un diálogo de cookies → sin clic de apertura; `control_not_found`.
 3. «Configurar» sin identificador DOM (sin contexto demostrable) → sin clic de apertura; `control_not_found`.
 4. El localizador de rechazo y la acción de rechazo no cambian.
 
