@@ -240,3 +240,14 @@ describe("assessDomainEthics", () => {
     expect(assessDomainEthicsV6(allPublicControlsPass, review)).toMatchObject({ score: 100, assessedCriteria: 7 });
   });
 });
+
+describe("rótulo Legalidad en los textos de interpretación", () => {
+  it("nombra la categoría como Legalidad en los informes nuevos (v3 y v5)", () => {
+    const checks = [check("DS-DNS-01", "pass")];
+
+    expect(assessDomainEthics(checks).interpretation).toMatch(/^Legalidad no es una opinión moral:/);
+    expect(assessDomainEthicsV5(checks, null).interpretation).toMatch(/^Legalidad no es una opinión moral:/);
+    expect(assessDomainEthicsV5(checks, null, {}).interpretation).toMatch(/^Legalidad resume señales públicas/);
+    expect(assessDomainEthics(checks).interpretation).not.toMatch(/Ética/);
+  });
+});

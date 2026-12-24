@@ -383,15 +383,6 @@ usuario revisará titular, cinta de hallazgos, «Cinco lentes», pasos, público
 servicios y llamada final. Al hacerlo, actualizar la home, sus tests y
 `doc/desarrollo-seguro.md`, y eliminar este apartado.
 
-## Rótulo «Ética» en los textos de interpretación del motor
-
-Aplazado en T9g del rediseño (2026-12-16). El informe de `/app/` nombra
-«Legalidad» a la categoría `ethics`, pero los textos `interpretation` de
-`apps/desarrollo-seguro/core/src/domain-ethics-score.ts` aún empiezan por
-«Ética…». Esos textos viajan dentro de los informes guardados, así que
-cambiarlos afecta a datos persistidos y a tests del worker y la API. Al
-abordarlo, decidir si los informes ya publicados conservan su texto.
-
 ## Auditoría de consentimiento tras rechazar: pendiente (2026-12-18)
 
 El rechazo del consentimiento y la publicación de la fase «tras rechazar» ya están activos en producción. Queda pendiente:
@@ -467,7 +458,6 @@ Aplazados por decisión del desarrollador en la spec [`public-audit-v2-mvp-integ
 - **Sellos.** Concesión, publicación y gestión de sellos (MVP, Q7; dictámenes #13 y #14).
 - **Luna.** Captura por regiones y evaluación de interés legítimo o EIPD.
 - **Verificación `ttp`.** La política oficial de TikTok la identifica como cookie de primera parte con 1 año ([política general de cookies de TikTok](https://www.tiktok.com/legal/page/global/cookie-policy/en)). Falta la decisión del abogado para activarla (sección 9.4, pregunta 1).
-- **Reparto de agentes en `AGENTS.md`.** La decisión Q9 de la spec (planificador Opus y ejecutores Sonnet para la presentación) no coincide con la norma de reparto de `AGENTS.md` (subagentes Haiku). Hay que alinear el texto antes de usarla.
 
 ## Registro pasivo de la política con declaraciones técnicas o necesarias
 
