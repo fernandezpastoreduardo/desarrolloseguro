@@ -59,7 +59,7 @@ Cuando la evidencia acredita cookies o almacenamiento de un proveedor de analít
 - **Clasificación:** infracción administrativa.
 - **Vía de actuación:** de oficio o por denuncia; la denuncia no es requisito.
 
-El bloque legal común aparece una sola vez en esa sección, antes de la lista de conductas. Incluye la fecha de observación, la versión de metodología, las referencias de evidencia de los hallazgos legales, la calificación legal (infracción leve, artículo 38.4.g de la LSSI), el organismo competente (Agencia Española de Protección de Datos, AEPD), la multa máxima prevista y el procedimiento de revisión. La cifra es la máxima que la fuente prevé: no es una sanción impuesta ni automática y no se acumula con otros hallazgos.
+El bloque legal común aparece una sola vez en esa sección, antes de la lista de conductas. Incluye la fecha de observación, la versión de metodología, las referencias de evidencia de los hallazgos legales, el texto jurídico aprobado por el abogado (dictamen 37 §6), el organismo competente (Agencia Española de Protección de Datos, AEPD) y el procedimiento de revisión. No se muestra cuantía ni artículo sancionador (AMT1).
 
 Junto al hallazgo se muestran la fecha de observación, las condiciones de medición y un descargo: es un hecho medido, no una resolución sancionadora, y la calificación definitiva corresponde a la AEPD. La severidad del informe (`grave`) aparece etiquetada como «Severidad del informe (criterio interno)»; es un criterio de la nota, no la calificación legal.
 

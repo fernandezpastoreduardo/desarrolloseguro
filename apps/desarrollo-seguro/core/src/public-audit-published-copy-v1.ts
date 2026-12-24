@@ -22,22 +22,20 @@ export const PUBLIC_AUDIT_BROWSER_MEASUREMENT_CONDITIONS_V1 =
 export const PUBLIC_AUDIT_LEGAL_FINDING_DISCLAIMER_V1 =
   "Es un hecho medido, no una resolución sancionadora. El precepto, la calificación y la autoridad indicados se aplican si el titular opera en España; si lo rige la normativa de otro país, pueden ser otros. La calificación definitiva corresponde a la Agencia Española de Protección de Datos (AEPD). El informe no evalúa la finalidad de la cookie ni las exenciones del artículo 22.2 de la LSSI." as const;
 
-/** Bloque jurídico común de los hallazgos legales acreditados con consecuencia LSSI (aplicable si resulta la legislación española). */
+/**
+ * Bloque jurídico común de los hallazgos de cookies. Literal aprobado por el abogado (dictamen 37 §6, AMT1): no contiene
+ * cuantía, multa, tipificación ni artículos sancionadores; la calificación corresponde a la autoridad competente.
+ */
 export const PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1 =
-  "Calificación legal: infracción leve, artículo 38.4.g de la LSSI. Multa máxima legal: 30.000 €, conforme al artículo 39.1.c. Organismo competente: Agencia Española de Protección de Datos, conforme al artículo 43.1. La severidad asignada por Desarrollo Seguro es un criterio interno del informe. La cuantía indicada corresponde al máximo legal previsto para este tipo de infracción, no a una sanción impuesta, y no se acumula automáticamente con otros hallazgos. La aplicación de este bloque requiere que resulte aplicable la legislación española. La mera accesibilidad de una web desde España no resulta suficiente para determinarlo.";
+  "Estos hechos pueden ser incompatibles con las obligaciones previstas en el artículo 22.2 de la Ley 34/2002, de servicios de la sociedad de la información y de comercio electrónico. La calificación administrativa de los hechos y la eventual imposición de medidas o sanciones corresponden a la autoridad competente." as const;
 
 /**
- * Descripción jurídica literal del hallazgo de ausencia de aviso (dictamen #10, 2026-12-21, sección 4;
- * `legal-dictamen-no-notice-cookies.md`). Un párrafo por elemento; la descripción publicada los une con una línea en
- * blanco y la presentación los separa de nuevo. La prueba `public-audit-published-copy-v1.spec.ts` los compara con el
- * dictamen. No se reescriben ni se parafrasean. El descargo específico es texto del web, no de este catálogo.
+ * Descripción jurídica del hallazgo de ausencia de aviso: literal aprobado por el abogado (dictamen 37 §6, AMT1). Sustituye
+ * al texto del dictamen #10, que citaba cuantía (30.000 euros) y artículos sancionadores. Copia íntegra del dictamen 37 en
+ * `agentic-guidelines/desarrollo-seguro/legal-dictamen-37-2026-12-24.md`. El descargo específico es texto del web.
  */
 export const NO_NOTICE_LEGAL_DESCRIPTION_V1: readonly string[] = Object.freeze([
-  "Durante la primera carga de la página analizada, en un navegador sin cookies ni preferencias de consentimiento previamente almacenadas, se ha acreditado la instalación de cookies no exentas de la obligación de obtener el consentimiento del usuario.",
-  "Asimismo, durante el periodo de observación no se ha identificado un mecanismo visible que permita al usuario manifestar su consentimiento antes de dicha instalación.",
-  "La instalación de estas cookies sin consentimiento previo resulta incompatible con las obligaciones establecidas en el artículo 22.2 de la Ley 34/2002, de servicios de la sociedad de la información y de comercio electrónico (LSSI).",
-  "Esta conducta puede constituir una infracción administrativa leve conforme al artículo 38.4.g de la citada ley, sancionable con una multa de hasta 30.000 euros, de acuerdo con su artículo 39.1.c.",
-  "La Agencia Española de Protección de Datos es el organismo competente para determinar la existencia de una infracción administrativa y, en su caso, imponer la sanción correspondiente, conforme al artículo 43.1 de la LSSI.",
+  "Durante la primera carga de la página analizada, realizada en un navegador sin cookies ni preferencias de consentimiento previamente almacenadas, se acreditó la instalación de cookies no exentas antes de una elección del usuario. Durante el periodo de observación no se identificó un mecanismo visible que permitiera manifestar el consentimiento antes de dicha instalación. Estos hechos pueden ser incompatibles con las obligaciones previstas en el artículo 22.2 de la Ley 34/2002, de servicios de la sociedad de la información y de comercio electrónico. La calificación administrativa de los hechos y la eventual imposición de medidas o sanciones corresponden a la autoridad competente.",
 ]);
 
 const SUMMARY_COPY: Record<(typeof PUBLIC_AUDIT_PUBLISHED_SUMMARY_CODES_V1)[number], Omit<PublicAuditPublishedCopyV1, "policyVersion">> = {

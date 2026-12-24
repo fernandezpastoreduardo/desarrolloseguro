@@ -27,21 +27,19 @@ describe("public audit published copy v1", () => {
     expect(description).not.toMatch(/vulnera|infracci[óo]n tipificada|LSSI/u);
   });
 
-  it("describes the legal tracker breach as an observed installation with its legal qualification, not as grave", () => {
+  it("describes the legal tracker breach as an observed installation with the approved legal block (AMT1), not as grave", () => {
     const description = resolvePublicAuditFindingCopyV1("tracking_storage_before_choice").description;
     expect(description).toContain("instalación observada");
-    expect(description).toContain("Calificación legal: infracción leve, artículo 38.4.g de la LSSI.");
-    expect(description).toContain("criterio interno");
-    expect(description).toContain("La cuantía indicada corresponde al máximo legal previsto para este tipo de infracción, no a una sanción impuesta, y no se acumula automáticamente con otros hallazgos.");
-    expect(description).toContain("La mera accesibilidad de una web desde España no resulta suficiente para determinarlo.");
+    expect(description).toContain("La calificación administrativa de los hechos y la eventual imposición de medidas o sanciones corresponden a la autoridad competente.");
+    expect(description).not.toMatch(/Calificación legal|criterio interno|30\.000|38\.4|39\.1|43\.1|multa|€/iu);
     expect(description).not.toMatch(/acceso|vulnera|grave/iu);
   });
 
-  it("includes the non-accumulation and Spanish-law applicability sentences in the shared legal block", () => {
+  it("includes the approved closing sentences in the shared legal block of every legal tracker finding (AMT1)", () => {
     for (const code of ["tracking_storage_persists_after_reject", "tracking_storage_appears_after_reject"] as const) {
       const description = resolvePublicAuditFindingCopyV1(code).description;
-      expect(description).toContain("La cuantía indicada corresponde al máximo legal previsto para este tipo de infracción, no a una sanción impuesta, y no se acumula automáticamente con otros hallazgos.");
-      expect(description).toContain("La aplicación de este bloque requiere que resulte aplicable la legislación española. La mera accesibilidad de una web desde España no resulta suficiente para determinarlo.");
+      expect(description).toContain(PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1);
+      expect(description).not.toMatch(/30\.000|multa|no a una sanción impuesta|aplicable la legislación española/iu);
     }
   });
 
@@ -99,17 +97,25 @@ describe("public audit published copy v1: no notice unexempt cookies", () => {
     };
   }
 
-  it("publishes the title and the legal description literally from the dictamen", () => {
+  /** Literal aprobado por el abogado (dictamen 37 §6, «Texto: «…»»). AMT1 sustituye al texto del dictamen #10. */
+  function approvedLegalLiteralV1(): string {
+    const dictamen = readFileSync(
+      new URL("../../../../agentic-guidelines/desarrollo-seguro/legal-dictamen-37-2026-12-24.md", import.meta.url),
+      "utf8",
+    );
+    const match = /Texto: «([^»]+)»/u.exec(dictamen);
+    if (!match?.[1]) throw new Error("dictamen_37_literal_missing");
+    return match[1];
+  }
+
+  it("publishes the title of the dictamen #10 and the approved legal literal of dictamen 37 §6", () => {
     const copy = resolvePublicAuditFindingCopyV1("no_notice_unexempt_cookies_before_choice");
-    const dictamen = dictamenLegalDescription();
-    expect(copy.title).toBe(dictamen.title);
-    expect(copy.description.split("\n\n")).toEqual(dictamen.paragraphs);
-    expect(copy.description).not.toContain(PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1);
+    expect(copy.title).toBe(dictamenLegalDescription().title);
+    expect(copy.description.split("\n\n")).toEqual([approvedLegalLiteralV1()]);
   });
 
-  it("keeps the amount the dictamen approved and adds no other figure", () => {
+  it("adds no amount, sanction article or authority decision to the legal description (AMT1)", () => {
     const { description } = resolvePublicAuditFindingCopyV1("no_notice_unexempt_cookies_before_choice");
-    expect(description).toContain("hasta 30.000 euros");
-    expect(description).not.toMatch(/150\.000|20 M|4 %|Reglamento|RGPD/u);
+    expect(description).not.toMatch(/30\.000|euros|38\.4|39\.1|43\.1|multa|infracción administrativa leve|sancionable|150\.000|20 M|4 %|Reglamento|RGPD/iu);
   });
 });

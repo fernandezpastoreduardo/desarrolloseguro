@@ -87,14 +87,16 @@ describe("hallazgo de ausencia de aviso con cookies no exentas", () => {
     return { model, ...render(<LegalFindingsBlock model={model} />) };
   }
 
-  it("pinta el título y los cinco párrafos literales del dictamen, siempre visibles", () => {
+  it("pinta el título y el párrafo literal aprobado (dictamen 37 §6), siempre visible y sin cuantía (AMT1)", () => {
     const { model, container } = renderNoNotice();
     expect(model.cards[0]?.heading).toBe(
       "Incumplimiento legal acreditado: Instalación de cookies no exentas sin mecanismo visible de consentimiento");
-    expect(model.cards[0]?.descriptionParagraphs).toHaveLength(5);
+    expect(model.cards[0]?.descriptionParagraphs).toHaveLength(1);
     expect(container.querySelector("details")).toBeNull();
-    expect(screen.getByText(/artículo 38\.4\.g de la citada ley, sancionable con una multa de hasta 30\.000 euros/u)).toBeVisible();
-    expect(screen.getByText(/La Agencia Española de Protección de Datos es el organismo competente/u)).toBeVisible();
+    expect(screen.getByText(/Durante el periodo de observación no se identificó un mecanismo visible/u)).toBeVisible();
+    // Las dos últimas frases del literal forman el bloque jurídico común: se muestran una sola vez en «Normativa y procedimiento».
+    expect(screen.queryByText(/La calificación administrativa de los hechos/u)).toBeNull();
+    expect(container.textContent).not.toMatch(/30\.000|multa|38\.4\.g|39\.1\.c|43\.1/iu);
   });
 
   it("muestra el descargo específico literal y la relación con la regla A", () => {
