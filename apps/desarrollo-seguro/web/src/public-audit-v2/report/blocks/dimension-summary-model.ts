@@ -31,18 +31,50 @@ export type PublishedDimensionState =
 
 export type PublishedDimensions = Readonly<Record<"privacy" | "legal" | "performance", PublishedDimensionState>>;
 
-/** Lo que pinta una fila: nota, estado de dimensión medida sin cifra, o el estado estático previo. */
+/** Lo que pinta una fila: nota, estado de dimensión sin cifra, o el estado estático previo. */
 export type DimensionRowState =
   | { readonly kind: "scored"; readonly score: number }
+  | { readonly kind: "measured" }
   | { readonly kind: "not_applicable" }
   | { readonly kind: "not_evaluated" }
   | { readonly kind: "planned" | "soon" };
 
 /**
+ * Estado de la tarjeta «Accesibilidad» (ACC1; spec public-audit-v2-accessibility.md, «Tarjeta en «Notas por partes»»).
+ * Peso cero: nunca lleva cifra.
+ */
+export type AccessibilityCardState = "measured" | "not_evaluated" | "not_applicable";
+
+/** Subconjunto de `PublicAuditAccessibilityMeasurementV1` que necesita la tarjeta. */
+export interface AccessibilityMeasurementInput {
+  readonly profile: "mobile" | "desktop";
+  readonly status: "measured" | "not_measured_failed";
+}
+
+/**
+ * «Medida»: hay una medición por perfil y las dos están medidas. «No aplica»: el informe no trae mediciones de
+ * accesibilidad. «No evaluada»: hay mediciones, pero falta un perfil o alguno no está medido.
+ */
+export function resolveAccessibilityCardState(
+  rows: readonly AccessibilityMeasurementInput[] | null | undefined,
+): AccessibilityCardState {
+  if (rows === null || rows === undefined || rows.length === 0) return "not_applicable";
+  const profiles = new Set(rows.map((row) => row.profile));
+  const complete = profiles.has("mobile") && profiles.has("desktop") && rows.length === profiles.size;
+  return complete && rows.every((row) => row.status === "measured") ? "measured" : "not_evaluated";
+}
+
+/**
  * Estado de cada fila. Sin dimensiones publicadas (informe anterior, bandera apagada o cifra oculta) todas conservan su
  * estado estático. Con ellas, solo las tres calculadas cambian; el resto sigue «Próximamente» o «Previsto».
+ * La fila de accesibilidad toma `accessibility` cuando se pasa; sin él conserva el estado estático.
  */
-export function resolveDimensionRowState(item: DimensionSummaryItem, dimensions: PublishedDimensions | null): DimensionRowState {
+export function resolveDimensionRowState(
+  item: DimensionSummaryItem,
+  dimensions: PublishedDimensions | null,
+  accessibility?: AccessibilityCardState,
+): DimensionRowState {
+  if (item.key === "accessibility" && accessibility !== undefined) return { kind: accessibility };
   if (dimensions === null || item.publishedKey === undefined) return { kind: item.status };
   const published = dimensions[item.publishedKey];
   return published.status === "scored" ? { kind: "scored", score: published.score } : { kind: published.status };

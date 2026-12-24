@@ -90,3 +90,9 @@ Provisionales en registro llano. Fuente: `apps/desarrollo-seguro/web/src/public-
 | DS-1 | Subtítulo de «Notas por partes» con notas | Resultado de las partes que ya medimos. Las demás se incorporarán en futuras versiones de la evaluación. | Provisional; sustituye, solo con notas, al subtítulo aprobado «Dimensiones previstas para futuras versiones de la evaluación.», que deja de ser exacto. |
 | DS-2 | Frase bajo el subtítulo, con notas | Cada parte se calcula por separado. Una parte sin cifra no se mide en este informe y no suma ni resta en la evaluación global. | Provisional; sustituye, solo con notas, a «Todavía no calculamos puntuaciones independientes por dimensión…». |
 | DS-3 | Estado de una parte medida sin cifra | «No aplica» (la parte no corresponde a este sitio) y «No evaluada» (no se pudo medir en este informe) | Reutiliza etiquetas aprobadas en otros bloques (dictámenes n.º 16 y n.º 18); su uso como estado de una dimensión está sin comprobar. |
+
+## Informe V2: tarjeta «Accesibilidad» en «Notas por partes» (ACC1, 2026-12-24)
+
+| Id | Dónde se ve | Literal provisional | Estado |
+|---|---|---|---|
+| ACC-1 | Estado de la fila «Accesibilidad» cuando las dos mediciones están completas | «Medida» | Provisional, registro llano; sin cifra. Pendiente del abogado. «No evaluada» y «No aplica» son los de DS-3. |

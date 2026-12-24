@@ -261,6 +261,24 @@ Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el
 8. **Integración.** Conexión tras la bandera, orden de etapas y recorrido completo. Depende de 5 y de 7.
 9. **Documentación para personas y limpieza.** Actualización de `doc/` y de `wanna-bes.md` solo con lo implementado. Depende de 8.
 
+## Tarjeta en «Notas por partes» (ACC1, 2026-12-24)
+
+Decisión del desarrollador (2026-12-24): la dimensión Accesibilidad entra ya en el producto básico según el dictamen #9. Peso **cero** en la nota global, sin sanciones y sin cifra. Se pinta en la fila «Accesibilidad» del resumen «Notas por partes» con uno de tres estados, derivados de `accessibilityMeasurements` del informe publicado (sin cambiar la versión del informe ni el parser):
+
+- **Medida:** el informe trae una medición por perfil (móvil y escritorio) y las dos tienen `status: measured`.
+- **No evaluada:** el informe trae mediciones, pero alguna no es `measured` (p. ej. `not_measured_failed`), o solo trae un perfil.
+- **No aplica:** el informe no trae `accessibilityMeasurements` (informes anteriores a la etapa o sin esa medición).
+
+Reglas:
+
+- La tarjeta nunca lleva cifra ni anillo de nota; el anillo es decorativo, como en las filas sin nota.
+- Sin datos de accesibilidad en el presentador (llamada sin la prop `accessibility`), la fila conserva «Próximamente» (comportamiento de UI-22).
+- Textos: «Medida», «No evaluada» y «No aplica». «No evaluada» y «No aplica» ya están en el copy del resumen; «Medida» es provisional y figura en `textos-a-comprobar-por-el-abogado.md` (ACC-1).
+- Sin cambio de versión de informe ni de migración: el parser V2 ya acepta `accessibilityMeasurements`. Orden de despliegue: el parser (core) y el presentador (web) ya están en `main`; no hay productor nuevo en esta tarea.
+- Pendiente de decisión (no bloquea): si «No aplica» debe significar también «la etapa no corrió por bandera apagada». Por ahora se trata como ausencia de medición.
+
+Pendiente en el worker (no cubierto aquí): colector de navegador y ensamblado de `accessibilityMeasurements` dentro de la etapa de rendimiento (tareas 5 y 8). Sin ese productor, el informe real muestra «No aplica».
+
 ## Preguntas abiertas
 
 Cada pregunta indica qué tarea bloquea. Se formulan una por turno cuando el desarrollador decida abordar la tarea.
