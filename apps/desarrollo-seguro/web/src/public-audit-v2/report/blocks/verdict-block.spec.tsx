@@ -90,7 +90,7 @@ describe("Cabecera y veredicto del informe", () => {
     const { container } = render(<PublicAuditReportView report={report} />);
     const verdict = container.querySelector(".ds-verdict")!;
     expect(verdict.textContent).not.toMatch(/acredita una conducta vinculada/u);
-    expect(verdict.querySelector(".ds-verdict__text h3")).toBeNull();
+    expect(verdict.querySelector(".ds-verdict__lead")).toBeNull();
     const counts = within(verdict as HTMLElement).getByRole("list", { name: "Recuento por nivel" });
     expect(within(counts).getByText("Incumplimiento legal acreditado").closest("[role=listitem]")).toHaveTextContent("1");
     expect(container.querySelector("[id^='legal-finding-']")).not.toBeNull();
@@ -98,6 +98,6 @@ describe("Cabecera y veredicto del informe", () => {
 
   it("T6-1e: los demás resúmenes se siguen pintando", () => {
     const { container } = render(<PublicAuditReportView report={publicAuditReportFixture()} />);
-    expect(container.querySelector(".ds-verdict__text h3")).not.toBeNull();
+    expect(container.querySelector(".ds-verdict__lead")?.textContent).toMatch(/\S\. \S/u);
   });
 });

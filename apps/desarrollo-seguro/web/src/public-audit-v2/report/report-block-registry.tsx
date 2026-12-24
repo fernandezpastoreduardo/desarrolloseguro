@@ -1,4 +1,5 @@
 import { createElement } from "react";
+import { ReportFoldContext } from "../ui/report-fold-context.js";
 import type { ReactElement } from "react";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import type { BoundReportBlock, PublicAuditReport, ReportBlockDefinition } from "./report-block.js";
@@ -29,7 +30,9 @@ export function bindReportBlock<M>(definition: ReportBlockDefinition<M>): BoundR
     order: definition.order,
     render(report) {
       const model = definition.select(report);
-      return model === null ? null : createElement(definition.Component, { key: definition.id, model });
+      if (model === null) return null;
+      if (!definition.fold) return createElement(definition.Component, { key: definition.id, model });
+      return createElement(ReportFoldContext.Provider, { key: definition.id, value: true }, createElement(definition.Component, { model }));
     },
   };
 }
@@ -54,7 +57,7 @@ export const REPORT_BLOCKS: readonly BoundReportBlock[] = [
     Component: ({ model }) => <ConsentJourneyBlock report={model} />,
   }),
   bindReportBlock<PublicAuditReport>({
-    id: "data", order: 70, select: (report) => report,
+    id: "data", order: 70, fold: true, select: (report) => report,
     Component: ({ model }) => <DataFlowsBlock report={model} />,
   }),
   bindReportBlock<LegitimateInterestModel>({
@@ -66,15 +69,15 @@ export const REPORT_BLOCKS: readonly BoundReportBlock[] = [
     Component: ({ model }) => <PublicAuditReportFindingsSection report={model} />,
   }),
   bindReportBlock<PublicAuditReport>({
-    id: "sources", order: 160, select: (report) => report,
+    id: "sources", order: 160, fold: true, select: (report) => report,
     Component: ({ model }) => <SourcesBlock model={selectSources(model)} />,
   }),
   bindReportBlock<PublicAuditReport>({
-    id: "coverage", order: 140, select: (report) => report,
+    id: "coverage", order: 140, fold: true, select: (report) => report,
     Component: ({ model }) => <CoverageBlock model={selectCoverage(model)} />,
   }),
   bindReportBlock<PublicAuditPublishedReportV2>({
-    id: "measurements", order: 130, select: (report) => (isV2(report) ? report : null),
+    id: "measurements", order: 130, fold: true, select: (report) => (isV2(report) ? report : null),
     Component: ({ model }) => <ConnectionSecurityBlock report={model} />,
   }),
   bindReportBlock<PerformanceModel>({
@@ -86,11 +89,11 @@ export const REPORT_BLOCKS: readonly BoundReportBlock[] = [
     Component: ({ model }) => <AccessibilityBlock model={model} />,
   }),
   bindReportBlock<EvidenceModel>({
-    id: "browser-state", order: 60, select: selectBrowserEvidence,
+    id: "browser-state", order: 60, fold: true, select: selectBrowserEvidence,
     Component: ({ model }) => <PublicAuditReportBrowserStateSection evidence={model.evidence} />,
   }),
   bindReportBlock<EvidenceModel>({
-    id: "browser-state-rejected", order: 61, select: selectBrowserEvidence,
+    id: "browser-state-rejected", order: 61, fold: true, select: selectBrowserEvidence,
     Component: ({ model }) => <PublicAuditReportBrowserStateSection evidence={model.evidence} phase="rejected" />,
   }),
 ];

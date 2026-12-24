@@ -85,6 +85,14 @@
     }
   }
 
+  &__status {
+    color: var(--ds-text);
+    font-size: tk.$type-small;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
   &__state {
     color: var(--ds-text-muted);
     font-size: tk.$type-note;

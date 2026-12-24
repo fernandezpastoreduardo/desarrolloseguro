@@ -9,6 +9,8 @@ export const DIMENSION_SUMMARY_COPY = {
   sentence: "Todavía no calculamos puntuaciones independientes por dimensión. La nota actual se basa únicamente en las comprobaciones disponibles.",
   /** «Previsto»: dimensión sin metodología definida; «Próximamente»: dimensión con metodología en curso. Mismo estilo neutro. */
   stateLabels: { planned: "Previsto", soon: "Próximamente" },
+  /** Estado corto de una parte con notas publicadas (spec de UI 6.3). Rótulos de interfaz, sin contenido jurídico. */
+  statusLabels: { scored: "Medida", not_evaluated: "No evaluada", not_applicable: "No aplica" },
   /**
    * Con notas por parte publicadas (T5c). Literales exactos aprobados por el abogado (dictamen n.º 29, apartado 29.C;
    * el explicativo, dictamen n.º 30): no se parafrasean. «No aplica» solo se usa cuando se ha determinado que la dimensión no corresponde.

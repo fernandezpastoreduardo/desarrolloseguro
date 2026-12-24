@@ -1,8 +1,10 @@
-import type { ReactNode } from "react";
+import { useContext, type ReactNode } from "react";
+import { REPORT_FOLD_SUMMARY } from "../copy/report-explainer-copy.js";
 import type { ReportLevelId } from "../copy/report-level-copy.js";
 import type { ReportStateId } from "../copy/report-state-copy.js";
 import { LevelBadge } from "./level-badge.js";
 import { PlainExplainer } from "./plain-explainer.js";
+import { ReportFoldContext } from "./report-fold-context.js";
 import { StateBadge } from "./state-badge.js";
 import "./report-block.scss";
 
@@ -20,13 +22,16 @@ type ReportBlockProps = {
   level?: ReportLevelId;
   /** Pictograma decorativo (`aria-hidden`), por ejemplo `Pictogram`. */
   pictogram?: ReactNode;
+  /** Contenido que no se pliega nunca (notas que deben verse aunque el bloque esté cerrado). */
+  pinned?: ReactNode;
   children?: ReactNode;
   /** Pie de detalle técnico: un `TechnicalDetails`. */
   technical?: ReactNode;
 };
 
 /** Contenedor de bloque del informe: cabecera, frase «Qué significa», estado, contenido y detalle técnico. */
-export function ReportBlock({ id, eyebrow, nameIncludesEyebrow, title, meaning, state, level, pictogram, children, technical }: ReportBlockProps) {
+export function ReportBlock({ id, eyebrow, nameIncludesEyebrow, title, meaning, state, level, pictogram, pinned, children, technical }: ReportBlockProps) {
+  const folded = useContext(ReportFoldContext);
   const titleId = `${id}-title`;
   const eyebrowId = `${id}-eyebrow`;
   const labelledBy = nameIncludesEyebrow && eyebrow ? `${eyebrowId} ${titleId}` : titleId;
@@ -53,8 +58,24 @@ export function ReportBlock({ id, eyebrow, nameIncludesEyebrow, title, meaning, 
         </div>
       </div>
       {meaning ? <PlainExplainer text={meaning} /> : null}
-      {children}
-      {technical ?? null}
+      {pinned ?? null}
+      {folded ? (
+        <details className="ds-report-fold">
+          <summary className="ds-report-fold__summary">
+            {REPORT_FOLD_SUMMARY}
+            <span className="ds-report-fold__name">: {nameIncludesEyebrow && eyebrow ? `${eyebrow}, ${title}` : title}</span>
+          </summary>
+          <div className="ds-report-fold__body">
+            {children}
+            {technical ?? null}
+          </div>
+        </details>
+      ) : (
+        <>
+          {children}
+          {technical ?? null}
+        </>
+      )}
     </section>
   );
 }

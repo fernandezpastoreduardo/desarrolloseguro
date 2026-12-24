@@ -141,7 +141,7 @@ describe("resumen «Notas por partes»", () => {
         dimensions: { privacy: { status: "scored", score: 90 }, legal: { status: "not_applicable" }, performance: { status: "not_applicable" } },
       })} />);
       const legal = container.querySelector('[data-dimension="legal-compliance"]') as HTMLElement;
-      expect(normalized(legal)).toBe("Cumplimiento legal: No aplica a este sitio o servicio.");
+      expect(normalized(legal)).toBe("Cumplimiento legalNo aplica: No aplica a este sitio o servicio.");
       expect(legal.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
       expect(legal.textContent).not.toMatch(/\d/u);
     });

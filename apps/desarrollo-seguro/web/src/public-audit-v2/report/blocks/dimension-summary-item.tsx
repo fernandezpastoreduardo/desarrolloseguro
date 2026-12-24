@@ -19,6 +19,9 @@ export function DimensionSummaryRow({ item, state }: { item: DimensionSummaryIte
   return (
     <li className="ds-dimension-summary__item" data-dimension={item.key} data-state={state.kind === "soon" || state.kind === "planned" ? undefined : state.kind}>
       <span className="ds-dimension-summary__name">{item.name}</span>
+      {state.kind !== "soon" && state.kind !== "planned" && (
+        <span className="ds-dimension-summary__status">{DIMENSION_SUMMARY_COPY.statusLabels[state.kind]}</span>
+      )}
       {state.kind === "scored"
         ? <ScoreRing score={state.score} label={item.name} size="sm" />
         : (

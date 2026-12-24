@@ -83,6 +83,10 @@ Cada comprobación usa uno de estos rótulos. Ninguno dice que un sitio «cumple
 | Hecho medido | Algo observado, sin juicio legal. |
 | Pista de revisión | Una sugerencia para que una persona revise; no es una conclusión. |
 
+### Cómo se lee: resumen arriba, detalle debajo
+
+Primero el veredicto (la frase del resumen, la nota o «Sin nota» y, si es «Provisional», por qué), las notas por partes con su estado («Medida», «No evaluada» o «No aplica», este último solo si el informe lo declara) y hasta tres hallazgos acreditados, ordenados por la severidad del informe, con un botón que lleva a cada uno en el detalle. Debajo, el detalle completo. Los bloques de estado del navegador, datos y destinatarios, seguridad de la conexión, cobertura y fuentes empiezan plegados: «Ver el detalle» los abre. Los incumplimientos acreditados, la normativa, lo pendiente de confirmar, el recorrido del consentimiento, el interés legítimo, el rendimiento y la accesibilidad no se pliegan.
+
 ### Los plegables técnicos
 
 Todo el detalle técnico (tablas de cookies y peticiones, cronología, versiones, cabeceras, base de la nota) está en plegables que empiezan **cerrados**. Se abren con teclado o con el ratón; usan lenguaje técnico a propósito. Lo importante para leer el informe está fuera de ellos. Un incumplimiento legal acreditado nunca va dentro de un plegable.

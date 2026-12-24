@@ -64,12 +64,17 @@
       margin: tk.$space-3xs 0 tk.$space-2xs;
     }
 
-    h3 {
-      margin: tk.$space-xs 0 tk.$space-3xs;
-    }
-
     p {
       margin: 0 0 tk.$space-2xs;
+    }
+
+    .ds-verdict__lead {
+      margin-top: tk.$space-3xs;
+      font-size: tk.$type-lead;
+    }
+
+    .ds-verdict__strong {
+      margin-top: tk.$space-xs;
     }
   }
 
@@ -106,7 +111,6 @@
   }
 
   &__strong {
-    margin-top: tk.$space-xs;
     color: var(--ds-text);
     font-weight: 600;
   }

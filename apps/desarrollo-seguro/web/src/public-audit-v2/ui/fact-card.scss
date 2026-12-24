@@ -77,7 +77,9 @@
 
     > div {
       display: flex;
-      gap: tk.$space-2xs;
+      // En pantallas estrechas el valor baja de línea en lugar de partirse.
+      flex-wrap: wrap;
+      column-gap: tk.$space-2xs;
     }
 
     dt {

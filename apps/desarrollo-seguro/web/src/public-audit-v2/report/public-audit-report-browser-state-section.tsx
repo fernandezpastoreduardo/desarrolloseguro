@@ -40,11 +40,15 @@ export function PublicAuditReportBrowserStateSection({
       meaning={BROWSER_STATE_MEANING}
       pictogram={<Pictogram name="wire" />}
       technical={<BrowserStateTable model={model} />}
+      pinned={(
+        <div className="ds-browser-state">
+          <p>{copy.intro} {BROWSER_STATE_PUBLISHED_NOTE}</p>
+          <p>{BROWSER_STATE_UNRECOGNIZED_KEYS_NOTE}</p>
+          <MeasurementNotes observedAt={model.observedAt} disclaimer={false} />
+        </div>
+      )}
     >
       <div className="ds-browser-state">
-        <p>{copy.intro} {BROWSER_STATE_PUBLISHED_NOTE}</p>
-        <p>{BROWSER_STATE_UNRECOGNIZED_KEYS_NOTE}</p>
-        <MeasurementNotes observedAt={model.observedAt} disclaimer={false} />
         <BrowserStateTotals counts={model.counts} />
         <BrowserStateLegend />
         <BrowserStateProviders idPrefix={copy.id} model={model} />

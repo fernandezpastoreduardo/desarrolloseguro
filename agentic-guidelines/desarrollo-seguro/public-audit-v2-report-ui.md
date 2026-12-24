@@ -257,6 +257,20 @@ Sin anclas ni índice dentro del informe (D-UI-4). Los bloques van en secuencia;
 | 150 | Cómo se hizo | `timeline`, `redirectChain`, `navigationEvents`, rúbrica | `TechnicalDetails` |
 | 160 | Fuentes | `sources` | Lista |
 
+### 6.3 Informe legible: resumen arriba, detalle debajo (RV1, decidido por el desarrollador, 2026-12-24)
+
+Prioridad: que el informe terminado se entienda sin recorrerlo entero. Sin anclas (D-UI-4) y sin textos jurídicos nuevos.
+
+**Orden.** (1) Veredicto: cabecera; **frase de veredicto** (título y descripción aprobados del resumen, antes de la nota; con `confirmed_legal_violation` no hay frase, dictamen 16, D3); nota global o «Sin nota» con su motivo; si es parcial, la etiqueta «Provisional» y su motivo ya aprobado (no se introduce la etiqueta «Parcial»: dictamen 16, D2 y D6); tope; notas por partes; recuentos y descargo. (2) «Los hallazgos más importantes». (3) Bloques de detalle, en el orden de 6.2.
+
+**Estado de cada parte.** Sobre privacidad, cumplimiento legal y rendimiento con `dimensions` se escribe «Medida», «No evaluada» o «No aplica». «No aplica» sale solo del estado `not_applicable` del informe; la interfaz no lo deduce (hoy el worker no lo emite: el criterio no está decidido). Las partes sin metodología y los informes sin `dimensions` conservan «Próximamente» o «Previsto».
+
+**Los hallazgos más importantes.** Hasta tres, solo `accredited` (un candidato es «pendiente de confirmar» y no entra). Orden: severidad del informe (`critical`, `grave`, `moderate`, `low`); a igualdad, primero los legales; a igualdad, el orden del informe. Sin ninguno, la sección no se pinta. Cada uno lleva su título, nivel, «Severidad del informe (criterio interno)», la descripción aprobada íntegra, su evidencia (fase, certeza, fecha de observación y fuentes) y un botón que lleva a su tarjeta del detalle (abre el plegable si hace falta). Con algún hallazgo legal, las condiciones de medición y el descargo aprobados van una vez bajo la lista; el de ausencia de aviso lleva además su nota y su descargo específico.
+
+**Detalle plegable.** Cada bloque plegable mantiene visibles encabezado, «Qué significa» y estado; el contenido va en un `details` nativo cerrado («Ver el detalle», con el nombre del bloque en su nombre accesible). Se pliegan: estado del navegador (los dos; siguen visibles la introducción, las notas de publicación y las condiciones de medición), datos y destinatarios, seguridad de la conexión, qué se pudo comprobar y fuentes. **No se pliegan:** incumplimientos legales acreditados y normativa (norma 19), pendiente de confirmar y pistas, recorrido del consentimiento (literales del dictamen 16), interés legítimo (dictamen 6), rendimiento y accesibilidad (textos siempre visibles del dictamen 18). «Cómo se hizo» ya es plegable, con su descargo visible.
+
+**Aceptación:** presentador de los tres hallazgos (orden y exclusiones); DOM y orden; plegables cerrados, operables con teclado; bloques obligatorios fuera de `details`; e2e con capturas del informe completo, parcial y sin nota en 390 y 1440, claro y oscuro, sin desborde.
+
 #### Resumen de notas por partes (UI-22, decidido por el desarrollador el 2026-12-21)
 
 Bajo el anillo de la nota global, dentro del veredicto (bloque 10), el informe muestra ya las notas por dimensión con un estado estático «Próximamente». Sirve para avanzar la maquetación sin datos reales.
@@ -479,8 +493,8 @@ Decidido por el usuario (2026-12-22, opción A) con el fundamento del dictamen 1
 
 #### Criterios de aceptación
 
-1. Con `confirmed_legal_violation` el veredicto no contiene esa frase ni un `h3` de resumen; el recuento (ficha con su número) y las tarjetas legales siguen presentes.
-2. Con los demás `summaryCode` el `h3` y la frase se pintan.
+1. Con `confirmed_legal_violation` el veredicto no contiene esa frase ni frase de veredicto; el recuento (ficha con su número) y las tarjetas legales siguen presentes.
+2. Con los demás `summaryCode` el título y la frase se pintan como frase de veredicto (6.3; sustituye al `h3`).
 3. e2e con capturas 390x844 y 1440x900, claro y oscuro, de «provisional con tope 39» y «Metodología anterior con tope», sin desborde ni peticiones externas.
 
 ### T6-1b. Chip «Metodología anterior» en el historial

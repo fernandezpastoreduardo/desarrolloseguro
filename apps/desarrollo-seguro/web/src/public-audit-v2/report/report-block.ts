@@ -13,6 +13,8 @@ export type ReportBlockDefinition<M> = {
   id: string;
   /** Posición en la lectura; el registro ordena de menor a mayor. */
   order: number;
+  /** El contenido del bloque va plegado (spec de UI 6.3). Sin definir: nada con texto de obligada visibilidad se pliega. */
+  fold?: boolean;
   select(report: PublicAuditReport): M | null;
   Component: (props: { model: M }) => ReactElement | null;
 };

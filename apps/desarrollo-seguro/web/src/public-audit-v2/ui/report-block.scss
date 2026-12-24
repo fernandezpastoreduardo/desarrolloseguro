@@ -65,3 +65,52 @@
     gap: tk.$space-2xs;
   }
 }
+
+// Plegable de bloque (spec de UI 6.3): control nativo, con objetivo táctil de al menos 44 px.
+.ds-report-fold {
+  margin-top: tk.$space-s;
+  border-top: 1px solid var(--ds-border);
+
+  &__summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: tk.$space-xs;
+    min-height: 44px;
+    padding: tk.$space-2xs 0;
+    color: var(--ds-accent);
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::after {
+      content: "+";
+      font-family: tk.$font-mono;
+      font-size: 18px;
+    }
+  }
+
+  &[open] > &__summary::after {
+    content: "\2212";
+  }
+
+  // El nombre del bloque ya está a la vista en su encabezado: solo completa el nombre accesible.
+  &__name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  &__body {
+    min-width: 0;
+    padding-top: tk.$space-2xs;
+  }
+}

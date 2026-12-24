@@ -1,0 +1,23 @@
+@use "../../styles/report-tokens" as tk;
+
+.ds-top-findings {
+  margin-bottom: tk.$space-l * 0.625;
+
+  &__list {
+    display: grid;
+    gap: tk.$space-s;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__legal-notes {
+    margin-top: tk.$space-s;
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note;
+  }
+
+  &__open {
+    margin: tk.$space-xs 0 0;
+  }
+}

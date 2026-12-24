@@ -26,6 +26,9 @@ export function VerdictBlock({ model }: { model: VerdictModel }) {
           : <ScoreRing score={null} reason={ringReason} />}
         <div className="ds-verdict__text">
           <p className="ds-verdict__eyebrow">{VERDICT_COPY.verdictEyebrow}</p>
+          {model.summary !== null && (
+            <p className="ds-verdict__lead"><strong>{model.summary.title}.</strong> {model.summary.description}</p>
+          )}
           <h2>{score.kind === "scored" && showNumber ? `${VERDICT_COPY.scoreName}: ${score.value} de 100` : VERDICT_COPY.noScoreTitle}</h2>
           <VerdictScoreChips model={model} />
           {score.kind === "scored" && showNumber && <p className="ds-verdict__score-footnote">{VERDICT_COPY.scoreFootnote}</p>}
@@ -36,12 +39,6 @@ export function VerdictBlock({ model }: { model: VerdictModel }) {
               {score.stage && <p>Etapa: {score.stage}.</p>}
               {score.cause && <p>Causa: {score.cause}</p>}
             </div>
-          )}
-          {model.summary !== null && (
-            <>
-              <h3>{model.summary.title}</h3>
-              <p>{model.summary.description}</p>
-            </>
           )}
           {showNumber && <p className="ds-verdict__strong">{VERDICT_COPY.scoreExplanation}</p>}
         </div>
