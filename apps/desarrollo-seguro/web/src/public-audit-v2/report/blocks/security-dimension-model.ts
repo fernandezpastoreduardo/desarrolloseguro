@@ -14,8 +14,11 @@ export type SecurityCardState =
   | { readonly kind: "not_evaluated"; readonly scoreWithheld: boolean }
   | { readonly kind: "not_applicable" };
 
-/** Versiones de informe cuya nota global no incluye Seguridad. La versión que la incluya no se añade aquí. */
-const REPORT_VERSIONS_WITHOUT_SECURITY_IN_GLOBAL: ReadonlySet<string> = new Set(["public-audit-published-report-v2"]);
+/**
+ * Solo la rúbrica V3 suma Seguridad a la nota global (SEC4W, pesos 35/35/10/20). El informe V2 no la suma, aunque su
+ * versión de política sea la misma que la de los informes V3: el criterio es la rúbrica, no la política.
+ */
+const RUBRIC_VERSION_WITH_SECURITY_IN_GLOBAL = "public-audit-rubric-v3";
 
 /** `null` si el informe no trae la dimensión (bandera apagada o informe anterior): la fila sigue como estaba. */
 export function resolveSecurityCardState(report: PublicAuditReport): SecurityCardState | null {
@@ -28,6 +31,6 @@ export function resolveSecurityCardState(report: PublicAuditReport): SecurityCar
     score: dimension.score,
     measured: dimension.measured,
     applicable: dimension.applicable,
-    countsInGlobal: !REPORT_VERSIONS_WITHOUT_SECURITY_IN_GLOBAL.has(report.policyVersion),
+    countsInGlobal: report.rubricVersion === RUBRIC_VERSION_WITH_SECURITY_IN_GLOBAL,
   };
 }
