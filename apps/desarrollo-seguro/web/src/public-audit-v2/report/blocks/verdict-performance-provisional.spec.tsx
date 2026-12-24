@@ -44,6 +44,18 @@ describe("veredicto y medición de rendimiento ausente (dictamen 30)", () => {
     expect(model.rankingEligible).toBe(true);
   });
 
+  it("no depende de que la API sirva la versión: basta con las dimensiones publicadas", () => {
+    const served = {
+      ...reportWithScoreV3({
+        score: 70, provisional: true,
+        dimensions: { privacy: { status: "scored", score: 85 }, legal: { status: "scored", score: 55 }, performance: { status: "not_evaluated" } },
+      }),
+      performanceMeasurements: PERFORMANCE_CASES.budget(),
+    };
+    render(<VerdictBlock model={selectVerdict(served)} />);
+    expect(screen.getByText(NOTE)).toBeInTheDocument();
+  });
+
   it("un informe anterior a la versión de metodología no muestra el literal aunque sea provisional", () => {
     const old = { ...reportWithScoreV3({ score: 70, provisional: true }), performanceMeasurements: PERFORMANCE_CASES.budget() };
     render(<VerdictBlock model={selectVerdict(old)} />);

@@ -67,7 +67,7 @@ Con la bandera encendida, cada informe nuevo añade el bloque `scoreV3` (sin `se
 2. Comprobar que el despliegue ha terminado y dar margen para que se recarguen las pestañas abiertas (una pestaña anterior fallará al leer tras el paso 3 hasta recargarse).
 3. Cambiar en `compose.production.yaml` el valor por defecto a `true` y desplegar de nuevo. Se aplica también a los informes guardados en el paso 1: no hay que recalcular.
 
-Con la bandera apagada los informes nuevos no muestran el aviso de medición ausente ni «Provisional» en el historial; el explicativo de las notas por parte es ya el del dictamen n.º 30. **Vuelta atrás:** una API anterior a este cambio no puede leer informes guardados con la versión; no retroceder la API después de que el worker nuevo haya publicado informes.
+Con la bandera apagada los informes nuevos no muestran «Provisional» en el historial; con las dimensiones publicadas, el explicativo de las notas por parte y el aviso de medición de rendimiento ausente ya se ven. **Vuelta atrás:** una API anterior a este cambio no puede leer informes guardados con la versión; no retroceder la API después de que el worker nuevo haya publicado informes.
 
 ### Textos de la captura de consentimiento
 

@@ -155,11 +155,20 @@ function isProvisionalityAware(report: PublicAuditReport): boolean {
 }
 
 /**
- * Exactamente una de las dos mediciones de rendimiento sin obtener en una nota provisional calculada con la regla del
- * dictamen n.º 30. Los perfiles no declaran «No aplica»: ambos corresponden siempre.
+ * La provisionalidad la pudo causar el rendimiento (dictamen n.º 30): el informe trae la versión de metodología o, si la
+ * API no la sirve, publica la dimensión de rendimiento «no evaluada». Los informes anteriores no publican dimensiones.
+ */
+function countsPerformanceAsProvisionalCause(report: PublicAuditReport): boolean {
+  if (isProvisionalityAware(report)) return true;
+  return "scoreV3" in report && report.scoreV3?.dimensions?.performance.status === "not_evaluated";
+}
+
+/**
+ * Exactamente una de las dos mediciones de rendimiento sin obtener en una nota provisional por esa regla. Los perfiles no
+ * declaran «No aplica»: ambos corresponden siempre.
  */
 function isMissingOnePerformanceMeasurement(report: PublicAuditReport, score: VerdictScore): boolean {
-  if (score.kind !== "scored" || !score.provisional || !isProvisionalityAware(report) || !("performanceMeasurements" in report)) return false;
+  if (score.kind !== "scored" || !score.provisional || !countsPerformanceAsProvisionalCause(report) || !("performanceMeasurements" in report)) return false;
   return report.performanceMeasurements?.filter(({ status }) => status !== "measured").length === 1;
 }
 
