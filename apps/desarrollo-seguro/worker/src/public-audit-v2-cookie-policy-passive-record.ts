@@ -27,6 +27,8 @@ export type PassiveCookiePolicyRecord =
       readonly status: "read";
       readonly source: PassiveCookiePolicySource;
       readonly declarations: readonly CookiePolicyDeclaration[];
+      /** Nombres exactos declarados como técnicos o necesarios (decisión A del 2026-12-24); no cuentan como no exención. */
+      readonly technicalNames: readonly string[];
       /** Número de nombres distintos declarados. */
       readonly declaredCount: number;
       /** SHA-256 hexadecimal del texto normalizado (Q11). */

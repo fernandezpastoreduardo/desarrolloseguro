@@ -28,3 +28,16 @@ const LABEL_TO_CATEGORY: ReadonlyMap<string, PolicyCookieCategory> = new Map(
 export function categoryOfLabel(label: string): PolicyCookieCategory | null {
   return LABEL_TO_CATEGORY.get(normalizeLabel(label)) ?? null;
 }
+
+/**
+ * Grupo técnico o necesario (decisión del desarrollador, 2026-12-24, opción A). No es una categoría de R1: sus nombres no
+ * producen no exención. Solo se conservan como `technicalNames` para la correspondencia Q6 de la etapa de consentimiento.
+ */
+const TECHNICAL_LABELS: ReadonlySet<string> = new Set(
+  ["técnica", "técnicas", "necesaria", "necesarias"].map(normalizeLabel),
+);
+
+/** True si la etiqueta coincide exactamente con un sinónimo del grupo técnico o necesario. */
+export function isTechnicalLabel(label: string): boolean {
+  return TECHNICAL_LABELS.has(normalizeLabel(label));
+}

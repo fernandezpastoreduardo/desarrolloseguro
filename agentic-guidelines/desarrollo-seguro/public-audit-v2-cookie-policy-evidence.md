@@ -61,7 +61,9 @@ El catálogo de rastreadores solo reconoce proveedores curados y cookies de esos
   - **Mapas de calor:** mapa de calor, mapas de calor.
   - **Redes sociales:** redes sociales.
 
-  Los grupos de sinónimos se escriben aquí y no se amplían sin decisión del desarrollador. Cualquier otra declaración (p. ej. técnica, funcional, necesaria) se ignora y no produce no exención. Una declaración que no coincida con ningún grupo se ignora.
+  Los grupos de sinónimos se escriben aquí y no se amplían sin decisión del desarrollador. Cualquier otra declaración (p. ej. funcional) se ignora y no produce no exención. Una declaración que no coincida con ningún grupo se ignora.
+
+  **Grupo técnico (decisión del desarrollador, 2026-12-24, opción A; sustituye a la opción B del 2026-12-22).** Aparte de las cinco categorías, la lectura reconoce el grupo **técnica / necesaria**, con los sinónimos exactos «técnica», «técnicas», «necesaria» y «necesarias» (en encabezados, texto libre y celdas de tabla, con las mismas reglas de R3 y R4). Sus nombres no son declaraciones de R1: no producen no exención ni hallazgo, y no cuentan para R10 ni para el cruce de CP4 (criterio 2). Se conservan como `technicalNames`, solo como nombres exactos, para la correspondencia Q6 de la etapa de consentimiento (`declared_technical`). Si un mismo nombre aparece en una categoría de R1 y en el grupo técnico, prevalece la categoría de R1 (`declared_tracking`; decisión del agente, 2026-12-24, revisable). La lista de sinónimos técnicos queda sujeta a la revisión del abogado (sección 8, punto 2).
 - **R2. Coincidencia exacta.** El nombre debe coincidir exactamente con el nombre observado (distingue mayúsculas). No hay coincidencia por prefijo ni por parecido.
 - **R3. Encabezado de una sola categoría.** Bajo un encabezado que agrupa varias categorías, ninguna cookie cuenta como declarada.
 - **R4. Tablas HTML.** Una tabla cuenta si tiene una columna de nombre y una columna de categoría. Una celda de categoría con varias categorías no cuenta.

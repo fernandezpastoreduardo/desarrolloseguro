@@ -22,6 +22,8 @@ export type CookiePolicyReading =
       readonly declarations: readonly CookiePolicyDeclaration[];
       /** Número de nombres distintos declarados. */
       readonly declaredCount: number;
+      /** Nombres exactos declarados como técnicos o necesarios (grupo técnico, decisión A del 2026-12-24). No cuentan. */
+      readonly technicalNames: readonly string[];
       readonly textSha256: string;
     }
   | { readonly status: "not_read"; readonly reason: CookiePolicyNotReadReason };
@@ -45,11 +47,12 @@ export function readCookiePolicy(markup: string): CookiePolicyReading {
     return { status: "not_read", reason: "not_interpretable" };
   }
 
-  const declarations = collectPolicyDeclarations(document.blocks);
+  const { declarations, technicalNames } = collectPolicyDeclarations(document.blocks);
   return {
     status: "read",
     declarations,
     declaredCount: new Set(declarations.map((declaration) => declaration.name)).size,
+    technicalNames,
     textSha256: sha256OfPolicyText(document.normalizedText),
   };
 }

@@ -83,6 +83,7 @@ describe("lectura pasiva de la política de cookies (CP3)", () => {
         status: "read",
         source: { priority: 2, cmpId: null, tieBreak: false, otherCandidatesCount: 0 },
         declarations: [{ name: "_ga", category: "analytics" }],
+        technicalNames: [],
         declaredCount: 1,
         textSha256: hashOf(USABLE_HTML_WITH_TABLE),
       });
@@ -312,6 +313,7 @@ describe("lectura pasiva de la política de cookies (CP3)", () => {
         "declaredCount",
         "source",
         "status",
+        "technicalNames",
         "textSha256",
       ]);
     });

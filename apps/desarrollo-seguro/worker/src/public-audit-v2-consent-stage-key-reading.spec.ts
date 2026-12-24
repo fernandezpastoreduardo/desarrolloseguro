@@ -3,6 +3,7 @@ import type { ConsentStageCookiePolicyObservation, ConsentStageKeyRef } from "./
 import { readConsentStageKeys } from "./public-audit-v2-consent-stage-key-reading.js";
 import { cookie, FIXTURE_SITE, observedBrowser } from "./public-audit-v2-consent-stage-observation-fixtures.js";
 import { INTEGRATED_TRACKER_COOKIE_RECOGNIZER } from "./privacy-tracker-catalog.js";
+import { consentStageCookiePolicyOf } from "./public-audit-v2-consent-stage-cookie-policy.js";
 
 const readKeys = (browser: Parameters<typeof readConsentStageKeys>[0], policy: Parameters<typeof readConsentStageKeys>[1]) =>
   readConsentStageKeys(browser, policy, INTEGRATED_TRACKER_COOKIE_RECOGNIZER);
@@ -22,6 +23,21 @@ describe("lectura de claves de la etapa de consentimiento (T2a)", () => {
     });
     const reading = readKeys(browser, { state: "disabled" });
     expect(reading.unrecognizedKeys).toEqual([{ declaration: "undeclared" }]);
+  });
+
+  it("D10 desde la lectura pasiva: una clave declarada solo técnica o necesaria entra como declared_technical", () => {
+    const policy = consentStageCookiePolicyOf({
+      status: "read",
+      source: { priority: 1, cmpId: null, tieBreak: false, otherCandidatesCount: 0 },
+      declarations: [],
+      technicalNames: ["zz_clave_probe"],
+      declaredCount: 0,
+      textSha256: "b".repeat(64),
+    });
+    const browser = observedBrowser({
+      webStorage: [{ storageKind: "indexed_db", keyName: "zz_clave_probe", hostname: FIXTURE_SITE }],
+    });
+    expect(readKeys(browser, policy).unrecognizedKeys).toEqual([{ declaration: "declared_technical" }]);
   });
 
   it("la lectura de la política recibe nombre y dominio de cada clave no reconocida, sin devolverlos", () => {

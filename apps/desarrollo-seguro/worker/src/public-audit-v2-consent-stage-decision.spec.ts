@@ -26,6 +26,7 @@ const READ: PassiveCookiePolicyResult = {
   status: "read",
   source: { priority: 2, cmpId: null, tieBreak: false, otherCandidatesCount: 0 },
   declarations: [{ name: "_ga", category: "analytics" }],
+  technicalNames: [],
   declaredCount: 1,
   textSha256: "b".repeat(64),
 } as PassiveCookiePolicyResult;

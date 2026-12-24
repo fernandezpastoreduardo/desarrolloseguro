@@ -64,6 +64,7 @@ export async function readPassiveCookiePolicy(
     status: "read",
     source: passiveSourceOf(location.selection),
     declarations: reading.declarations,
+    technicalNames: reading.technicalNames,
     declaredCount: reading.declaredCount,
     textSha256: reading.textSha256,
   };

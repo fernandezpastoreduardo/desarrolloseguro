@@ -138,16 +138,46 @@ describe("lector de declaraciones de la política de cookies", () => {
     });
   });
 
-  describe("cookies técnicas declaradas", () => {
-    it("una cookie declarada solo como técnica no cuenta ni se devuelve", () => {
+  describe("cookies técnicas o necesarias declaradas", () => {
+    it("una cookie declarada solo como técnica no cuenta como declaración de R1, pero se conserva como técnica", () => {
       const markup = `<h2>Técnica</h2><ul><li>session_id</li></ul>`;
 
       expect(readCookiePolicy(markup)).toEqual({
         status: "read",
         declarations: [],
         declaredCount: 0,
+        technicalNames: ["session_id"],
         textSha256: expect.stringMatching(/^[0-9a-f]{64}$/u),
       });
+    });
+
+    it("conserva como técnicas los nombres bajo «Necesarias» y «Técnicas» en lista y en texto libre", () => {
+      const markup = `<h3>Necesarias</h3><ul><li>csrf_token</li></ul><h3>Técnicas</h3><ul><li>lang</li></ul>`;
+      const text = "Necesaria\nPHPSESSID\n\nTécnicas\nsid";
+
+      expect(readCookiePolicy(markup)).toMatchObject({ status: "read", declarations: [], technicalNames: ["csrf_token", "lang"] });
+      expect(readCookiePolicy(text)).toMatchObject({ status: "read", declarations: [], technicalNames: ["PHPSESSID", "sid"] });
+    });
+
+    it("una cookie técnica en tabla se conserva como técnica sin contar como declaración de R1", () => {
+      const markup = `<table><tr><th>Cookie</th><th>Finalidad</th></tr>
+        <tr><td>sid</td><td>Técnica</td></tr><tr><td>_ga</td><td>Analítica</td></tr></table>`;
+
+      expect(readCookiePolicy(markup)).toMatchObject({ status: "read", technicalNames: ["sid"] });
+      expect(declaredPairs(markup)).toEqual(["analytics:_ga"]);
+    });
+
+    it("un encabezado técnico corta la categoría anterior: sus nombres no heredan analítica", () => {
+      const markup = `<h2>Analítica</h2><ul><li>_ga</li></ul><h2>Técnica</h2><ul><li>sid</li></ul>`;
+
+      expect(readCookiePolicy(markup)).toMatchObject({ status: "read", technicalNames: ["sid"] });
+      expect(declaredPairs(markup)).toEqual(["analytics:_ga"]);
+    });
+
+    it("una categoría ajena al grupo técnico (funcional) no se conserva como técnica", () => {
+      const markup = `<h2>Funcional</h2><ul><li>lang</li></ul>`;
+
+      expect(readCookiePolicy(markup)).toMatchObject({ status: "read", declarations: [], technicalNames: [] });
     });
 
     it("una cookie técnica en tabla no anula la declaración de analítica de otra fila", () => {

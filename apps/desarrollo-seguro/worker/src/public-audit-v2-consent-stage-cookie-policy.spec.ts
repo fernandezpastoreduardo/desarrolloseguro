@@ -7,6 +7,7 @@ const READ: PassiveCookiePolicyResult = {
   status: "read",
   source: { priority: 1, cmpId: null, tieBreak: false, otherCandidatesCount: 0 },
   declarations: [{ name: "_ga", category: "analytics" }],
+  technicalNames: ["PHPSESSID"],
   declaredCount: 1,
   textSha256: "a".repeat(64),
 } as PassiveCookiePolicyResult;
@@ -33,20 +34,38 @@ describe("consentStageCookiePolicyOf", () => {
     expect(observation.declarationOf(KEY)).toBe("declared_tracking");
   });
 
-  it("declares any other key as undeclared, including a technical one that R1 does not record (decision B)", () => {
+  it("declares a key declared only as technical or necessary as declared_technical (decision A, 2026-12-24)", () => {
     const observation = consentStageCookiePolicyOf(READ);
     if (observation.state !== "read") throw new Error("expected read");
-    expect(observation.declarationOf({ name: "PHPSESSID", domain: "example.org" })).toBe("undeclared");
+    expect(observation.declarationOf({ name: "PHPSESSID", domain: "example.org" })).toBe("declared_technical");
+  });
+
+  it("when a name is both in R1 and technical, R1 prevails (declared_tracking)", () => {
+    const observation = consentStageCookiePolicyOf({ ...READ, technicalNames: ["_ga"] } as PassiveCookiePolicyResult);
+    if (observation.state !== "read") throw new Error("expected read");
+    expect(observation.declarationOf(KEY)).toBe("declared_tracking");
+  });
+
+  it("declares any name in neither list as undeclared", () => {
+    const observation = consentStageCookiePolicyOf(READ);
+    if (observation.state !== "read") throw new Error("expected read");
+    expect(observation.declarationOf({ name: "zz_no_declarada", domain: "example.org" })).toBe("undeclared");
   });
 
   it("matches the name exactly, not by domain or case", () => {
     const observation = consentStageCookiePolicyOf(READ);
     if (observation.state !== "read") throw new Error("expected read");
     expect(observation.declarationOf({ name: "_GA", domain: "example.org" })).toBe("undeclared");
+    expect(observation.declarationOf({ name: "PHPSESSID", domain: "tercero.test" })).toBe("declared_technical");
   });
 
   it("a read policy with no declarations makes every key undeclared", () => {
-    const observation = consentStageCookiePolicyOf({ ...READ, declarations: [], declaredCount: 0 } as PassiveCookiePolicyResult);
+    const observation = consentStageCookiePolicyOf({
+      ...READ,
+      declarations: [],
+      technicalNames: [],
+      declaredCount: 0,
+    } as PassiveCookiePolicyResult);
     if (observation.state !== "read") throw new Error("expected read");
     expect(observation.declarationOf(KEY)).toBe("undeclared");
   });

@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { categoryOfLabel, POLICY_COOKIE_CATEGORIES } from "./public-audit-v2-cookie-policy-categories.js";
+import { categoryOfLabel, isTechnicalLabel, POLICY_COOKIE_CATEGORIES } from "./public-audit-v2-cookie-policy-categories.js";
+
+describe("grupo técnico o necesario (decisión A, 2026-12-24)", () => {
+  it.each(["técnica", "Técnicas", "necesaria", "NECESARIAS", "  Técnica  "])("reconoce «%s» como grupo técnico", (label) => {
+    expect(isTechnicalLabel(label)).toBe(true);
+    expect(categoryOfLabel(label)).toBeNull();
+  });
+
+  it.each(["funcional", "técnica o necesaria", "Cookies técnicas", "Analítica", ""])(
+    "no reconoce «%s» como grupo técnico",
+    (label) => {
+      expect(isTechnicalLabel(label)).toBe(false);
+    },
+  );
+});
 
 describe("categorías cerradas de R1", () => {
   it("expone exactamente las cinco categorías de no exención", () => {

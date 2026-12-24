@@ -469,10 +469,6 @@ Aplazados por decisión del desarrollador en la spec [`public-audit-v2-mvp-integ
 - **Verificación `ttp`.** La política oficial de TikTok la identifica como cookie de primera parte con 1 año ([política general de cookies de TikTok](https://www.tiktok.com/legal/page/global/cookie-policy/en)). Falta la decisión del abogado para activarla (sección 9.4, pregunta 1).
 - **Reparto de agentes en `AGENTS.md`.** La decisión Q9 de la spec (planificador Opus y ejecutores Sonnet para la presentación) no coincide con la norma de reparto de `AGENTS.md` (subagentes Haiku). Hay que alinear el texto antes de usarla.
 
-## Registro pasivo de la política con declaraciones técnicas o necesarias
-
-Aplazado por decisión del agente principal (2026-12-22, opción B, revisable). La lectura pasiva de la política de cookies (CP3) solo conserva las cinco categorías de R1. Una cookie no reconocida que la política declara técnica o necesaria se clasifica `undeclared`, no `declared_technical` (Q6 de [`public-audit-v2-mvp-integration.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-mvp-integration.md), sección 9). Opción A: ampliar el registro para conservar también esas declaraciones, con su cambio de spec y pruebas, y distinguir `declared_technical`.
-
 ## Error interno del análisis V2 mostrado como etiqueta
 
 Aplazado por decisión del desarrollador (2026-12-23). Hoy, cuando un trabajo V2 falla (por ejemplo con `lease_expired` o con un fallo interno de la etapa de consentimiento), la interfaz tarda muchos minutos y muestra solo una etiqueta roja «No se pudo terminar» con «Empezó a las HH:MM · terminó a las HH:MM». Eso no es una forma aceptable de notificar un error interno. Decisión del desarrollador (2026-12-23): los fallos internos se arreglan; no se desactivan banderas para ocultarlos.

@@ -88,14 +88,17 @@ Reglas de destino (solo lectura de URLs):
   metadatos de nube) y otros rangos reservados.
 - Cada petición es un GET sin cookies, sin cabeceras de sesión y sin cuerpo. Las
   redirecciones las sigue el lector y cuentan en el presupuesto.
-- Solo se leen las categorías cerradas: analítica, publicidad, seguimiento,
-  mapas de calor y redes sociales, con sus sinónimos. Cualquier otra declaración
-  (técnica, funcional, necesaria) se ignora.
+- Solo cuentan como no exención las categorías cerradas: analítica, publicidad,
+  seguimiento, mapas de calor y redes sociales, con sus sinónimos. Las
+  declaraciones técnicas o necesarias («técnica», «técnicas», «necesaria»,
+  «necesarias») no cuentan como no exención, pero el lector las conserva aparte
+  como nombres técnicos, solo para la etapa de consentimiento. Cualquier otra
+  declaración (funcional, p. ej.) se ignora.
 
 Qué guarda y qué no: el lector devuelve nombres de cookie declarados, su
-categoría, el recuento y un hash SHA-256 del texto normalizado. No conserva el
-texto de la política. La decisión sobre qué se conserva como evidencia está en
-la sección 3.
+categoría, los nombres técnicos declarados, el recuento y un hash SHA-256 del
+texto normalizado. No conserva el texto de la política. La decisión sobre qué se
+conserva como evidencia está en la sección 3.
 
 Cuando la lectura no es posible, devuelve un motivo cerrado de no lectura, no
 un valor por defecto. Hoy ese motivo no llega a ningún flujo de producción,

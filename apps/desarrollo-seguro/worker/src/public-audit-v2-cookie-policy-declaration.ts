@@ -6,6 +6,11 @@ export type CookiePolicyDeclaration = {
   readonly category: PolicyCookieCategory;
 };
 
+/** Elimina nombres repetidos conservando el orden de aparición. */
+export function uniqueNames(names: readonly string[]): string[] {
+  return [...new Set(names)];
+}
+
 /** Elimina duplicados exactos (mismo nombre y misma categoría) conservando el orden de aparición. */
 export function uniqueDeclarations(declarations: readonly CookiePolicyDeclaration[]): CookiePolicyDeclaration[] {
   const seen = new Set<string>();
