@@ -5,7 +5,7 @@ Esta guía explica qué muestra el bloque **«Qué guarda tu navegador y con qui
 ## Cuándo aparece
 
 - Solo aparece en informes V2 que incluyen evidencia de navegador antes de elegir. Si el informe no la tiene, el bloque no se dibuja. El informe no tiene índice ni enlaces internos: los bloques se leen en secuencia.
-- **Tras rechazar.** Cuando la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED` está activa (activada en producción desde 2026-12-18; con `false` el informe es el anterior) y el clic de rechazo se aplicó, el informe incluye un segundo bloque con el mismo título y la etiqueta **«Estado observado tras rechazar»**, con las mismas columnas y totales propios. Solo muestra lo observado después del rechazo; nunca mezcla esas filas con las de antes de elegir. Si no hubo lectura tras rechazar, el bloque no se dibuja. Las dos fases se distinguen por esa etiqueta (la de la primera es **«Estado observado antes de elegir»**).
+- **Tras rechazar.** Cuando la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED` está activa (activada en producción desde 2026-12-18; con `false` el informe es el anterior) y el clic de rechazo se aplicó, el informe incluye un segundo bloque con el mismo título y la etiqueta **«Estado observado tras rechazar»**, con las mismas columnas y totales propios. Solo muestra lo observado después del rechazo; nunca mezcla esas filas con las de antes de elegir. Si no hubo lectura tras rechazar, el bloque no se dibuja. Las dos fases se distinguen por esa etiqueta (la de la primera es **«Estado observado antes de elegir»**). El bloque de tras rechazar muestra la fecha de observación, pero no las condiciones de medición de antes de elegir, porque estas dicen que no se interactuó con el aviso.
 - Los informes de producción incluyen esa evidencia desde el 2026-12-17, porque el procesador con navegador está activado. La vista la muestra cuando está presente.
 
 ## Qué contiene, en orden
@@ -33,7 +33,7 @@ Esta guía explica qué muestra el bloque **«Qué guarda tu navegador y con qui
    | Identificador en la URL | Sí o No para peticiones (si la URL contiene un parámetro de identificador). «No aplica» para cookies y almacenamiento |
    | Reconocimiento | «Reconocido: proveedor» o «No reconocido» |
 
-   La tabla es desplazable en horizontal en pantallas estrechas y se puede recorrer con teclado.
+   Si la columna de la tabla es estrecha, cada elemento se apila en filas con el nombre de la columna delante.
 
 ## Qué no se muestra nunca
 

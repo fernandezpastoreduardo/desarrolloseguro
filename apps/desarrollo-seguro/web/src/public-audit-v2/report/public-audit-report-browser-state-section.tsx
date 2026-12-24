@@ -44,7 +44,7 @@ export function PublicAuditReportBrowserStateSection({
       <div className="ds-browser-state">
         <p>{copy.intro} {BROWSER_STATE_PUBLISHED_NOTE}</p>
         <p>{BROWSER_STATE_UNRECOGNIZED_KEYS_NOTE}</p>
-        <MeasurementNotes observedAt={model.observedAt} disclaimer={false} />
+        <MeasurementNotes observedAt={model.observedAt} disclaimer={false} conditions={phase === "before_consent"} />
         <BrowserStateTotals counts={model.counts} />
         <BrowserStateLegend />
         <BrowserStateProviders idPrefix={copy.id} model={model} />

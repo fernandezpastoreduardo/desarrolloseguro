@@ -131,7 +131,7 @@ Cada hallazgo legal de la regla A muestra, junto a su calificación:
 
 Si el `observedAt` no se encuentra en la evidencia citada, el descargo lo indica expresamente («Fecha de observación no disponible»). No se usa una fecha por defecto.
 
-La sección «Cookies, almacenamiento y terceros antes de elegir» muestra las mismas condiciones de medición y la fecha de observación.
+La sección «Cookies, almacenamiento y terceros antes de elegir» muestra las mismas condiciones de medición y la fecha de observación. La sección del estado observado tras rechazar muestra la fecha, pero no estas condiciones: niegan haber interactuado con el aviso y en esa fase hubo un clic de rechazo.
 
 ### Presentación del bloque común (2026-12-18)
 
