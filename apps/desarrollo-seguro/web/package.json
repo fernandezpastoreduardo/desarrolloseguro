@@ -9,7 +9,7 @@
   "scripts": {
     "predev": "pnpm --filter @desarrolloseguro/core build",
     "dev": "vite --host 0.0.0.0",
-    "test": "node ../../../scripts/vitest-run-with-retry.mjs run && node --test scripts/e2e-port.spec.mjs scripts/build-public-site-assets.spec.mjs scripts/check-app-chunks.spec.mjs && cd ../../.. && node --test scripts/public-cache-policy.spec.mjs && node scripts/test-public-site-pages.mjs && node scripts/test-public-theme-cookies.mjs && node scripts/test-report-badge-issuer.mjs",
+    "test": "node ../../../scripts/vitest-run-with-retry.mjs run && node --test scripts/e2e-port.spec.mjs scripts/build-public-site-assets.spec.mjs scripts/check-app-chunks.spec.mjs && cd ../../.. && node --test scripts/public-cache-policy.spec.mjs && node scripts/test-public-site-pages.mjs && node scripts/test-public-theme-cookies.mjs && node scripts/test-public-style-src-policy.mjs && node scripts/test-report-badge-issuer.mjs",
     "test:public-static-caching": "cd ../../.. && node scripts/test-public-static-caching.mjs",
     "test:e2e": "playwright test",
     "test:coverage": "vitest run --coverage --coverage.reporter=lcov --coverage.reporter=text",

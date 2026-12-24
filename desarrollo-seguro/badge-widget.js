@@ -7,18 +7,30 @@ const BADGE_WIDGET_LOGO_SVG = "__DS_BADGE_WIDGET_LOGO_SVG__";
 const BADGE_REQUEST_TIMEOUT_MS = 10_000;
 
 const widgets = document.querySelectorAll("[data-ds-verified-badge]");
-installWidgetStyles();
+const stylesReady = installWidgetStyles();
 
 for (const widget of widgets) {
-  void initializeBadge(widget);
+  if (stylesReady) {
+    void initializeBadge(widget);
+  } else {
+    // Fallo cerrado: sin hoja construible el sello no se revela (ver agentic-guidelines/desarrollo-seguro/csp-style-src-sin-unsafe-inline.md).
+    widget.dataset.state = "invalid";
+    widget.dataset.diagnostic = "styles_unsupported";
+    widget.hidden = true;
+  }
 }
 
+// Los estilos compilados desde badge-widget.scss se aplican como hoja construible, no como elemento
+// <style>, para no requerir 'unsafe-inline' en la CSP del sitio que muestra el sello.
 function installWidgetStyles() {
-  if (BADGE_WIDGET_STYLES === "__DS_BADGE_WIDGET_STYLES__" || document.querySelector("style[data-ds-badge-widget]")) return;
-  const style = document.createElement("style");
-  style.dataset.dsBadgeWidget = "";
-  style.textContent = BADGE_WIDGET_STYLES;
-  document.head.append(style);
+  if (BADGE_WIDGET_STYLES === "__DS_BADGE_WIDGET_STYLES__") return true;
+  if (!("adoptedStyleSheets" in document) || typeof CSSStyleSheet !== "function") return false;
+  if (document.adoptedStyleSheets.some((sheet) => sheet.dsBadgeWidget === true)) return true;
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(BADGE_WIDGET_STYLES);
+  sheet.dsBadgeWidget = true;
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  return true;
 }
 
 async function initializeBadge(widget) {

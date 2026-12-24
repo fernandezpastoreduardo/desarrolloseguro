@@ -693,7 +693,8 @@ assert.match(widgetScript, /async function fetchJsonWithTimeout[\s\S]*?await res
 assert.match(widgetScript, /widget\.hidden = false/u, "badge link is exposed only after server verification");
 assert.match(widgetScript, /widget\.dataset\.diagnostic = result\.code[\s\S]*?widget\.hidden = true/u, "failed verification keeps the dynamic seal hidden while retaining a safe diagnostic");
 assert.match(widgetScript, /createBrandLogo\(/u, "the verified badge displays the approved brand logo");
-assert.match(widgetScript, /createElement\("style"\)/u, "the widget applies its build-time Sass styles under the host CSP");
+assert.match(widgetScript, /new CSSStyleSheet\(\)[\s\S]*?replaceSync\(BADGE_WIDGET_STYLES\)/u, "the widget applies its build-time Sass styles as a constructable stylesheet under the host CSP");
+assert.doesNotMatch(widgetScript, /createElement\("style"\)/u, "the widget never inserts a style element that needs 'unsafe-inline'");
 assert.match(badgeWidgetStyles, /width:\s*min\(270px,\s*100%\)/u, "the compact badge stays within a narrow footer column");
 assert.match(widgetScript, /Beta activa/u, "the badge summarizes current beta approval");
 assert.match(widgetScript, /"desarrolloseguro\.org"/u, "the widget authorizes the Desarrollo Seguro identity");
