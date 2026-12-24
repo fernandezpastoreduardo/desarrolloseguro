@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { httpsUrlOrUndefined } from "./https-url.js";
+import { httpsUrlOrUndefined } from "./public-links.js";
 
 describe("httpsUrlOrUndefined", () => {
   it("acepta URLs https absolutas y devuelve el valor original", () => {

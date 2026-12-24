@@ -1,6 +1,7 @@
 import type { PrivacyBrowserObservation } from "./privacy-browser-observer.js";
 import type { LighthouseRuntimeFailure, PerformanceDiagnosticCode, PerformanceDiagnosticField } from "./performance-browser-observer.js";
 import { DIDOMI_SIGNAL_COOKIE_NAMES, DIDOMI_SIGNAL_KINDS } from "./privacy-didomi-detection.js";
+import { TRACKER_QUERY_PARAM_NAMES, isTrackerQueryParamName } from "./privacy-tracker-query-params.js";
 
 export const PRIVACY_BROWSER_MAX_RESPONSE_BYTES = 1024 * 1024;
 
@@ -180,12 +181,18 @@ function isNetworkRequestMetadata(value: unknown): boolean {
       (typeof contentLength !== "number" || !Number.isSafeInteger(contentLength) || contentLength < 0)) return false;
   if (redirectedFromHostname !== undefined && redirectedFromHostname !== null && !isSafeHostname(redirectedFromHostname)) return false;
   if (redirectHostname !== undefined && redirectHostname !== null && !isSafeHostname(redirectHostname)) return false;
+  if (value.trackerQueryParams !== undefined && !isTrackerQueryParamList(value.trackerQueryParams)) return false;
   return true;
 }
 
 // Labels as the browser's URL parser emits them: underscores stay allowed (WHATWG accepts them) and
 // bracketed IPv6 literals are left to the URL parser. Only the empty-label and hyphen-edge defects are new here.
 const DNS_LABEL_PATTERN = /^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?$/iu;
+/** Solo nombres de la lista blanca, sin duplicados, como array; los valores nunca se transportan. */
+function isTrackerQueryParamList(value: unknown): boolean {
+  if (!Array.isArray(value) || value.length > TRACKER_QUERY_PARAM_NAMES.length) return false;
+  return value.every(isTrackerQueryParamName) && new Set(value).size === value.length;
+}
 
 function isSafeHostname(value: unknown): boolean {
   if (typeof value !== "string" || value.length < 1 || value.length > 253) return false;

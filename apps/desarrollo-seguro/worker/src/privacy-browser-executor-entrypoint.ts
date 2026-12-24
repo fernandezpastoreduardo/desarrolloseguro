@@ -2,6 +2,7 @@ import { type PrivacyBrowserInput } from "./privacy-browser-observer.js";
 import { observePrivacyAndPerformance } from "./privacy-browser-observation.js";
 import { parseScanTargetUrl } from "@desarrolloseguro/core";
 import { PRIVACY_BROWSER_MAX_RESPONSE_BYTES } from "./privacy-browser-contract.js";
+import { resolvePublicAuditV2TrackerCaptureEnabled } from "./privacy-tracker-capture-config.js";
 
 const MAX_INPUT_BYTES = 4 * 1024;
 // This URL is reachable only on the per-job internal Docker network; CONNECT payloads remain end-to-end TLS.
@@ -19,6 +20,7 @@ async function main(): Promise<void> {
 
   const result = await observePrivacyAndPerformance(input, {
     proxyUrl: PROXY_URL,
+    trackerCapture: resolvePublicAuditV2TrackerCaptureEnabled(process.env),
     onProgress: (progressEvent) => process.stdout.write(`${JSON.stringify({ protocolVersion: 1, requestId: input.requestId, progressEvent })}\n`),
   });
   const serialized = `${JSON.stringify(result)}\n`;

@@ -21,6 +21,8 @@ import {
   PRIVACY_RUNTIME_IMAGES_MISSING,
   type PrivacyObservationPhase,
 } from "./privacy-observation-failure.js";
+import { recognizeObservationTrackerRequests } from "./privacy-tracker-observation-recognition.js";
+import { resolvePublicAuditV2TrackerCaptureEnabled } from "./privacy-tracker-capture-config.js";
 import type { PerformanceRuntimeDiagnostic } from "./performance-runtime-diagnostics.js";
 import { parsePrivacyBrowserObservation, PRIVACY_BROWSER_MAX_RESPONSE_BYTES } from "./privacy-browser-contract.js";
 import { getExecutorCommandTimeoutMs } from "./executor-timeout-policy.js";
@@ -106,6 +108,8 @@ export type DockerRuntimeCoordinatorRunnerOptions = {
   brokerImage: string;
   privacyBrowserImage?: string;
   privacyEgressImage?: string;
+  /** Reenvía `DS_PUBLIC_AUDIT_V2_TRACKER_CAPTURE_ENABLED=true` al navegador de privacidad. Por defecto apagado. */
+  privacyTrackerCaptureEnabled?: boolean;
   dockerBinary?: string;
   dockerSocketPath?: string;
   brokerNetwork?: string;
@@ -519,7 +523,7 @@ export function createDockerRuntimeSessionFactory(
             await waitForPrivacyProxy({ dockerBinary, dockerSocketPath, containerName: privacyProxyName, signal: privacySignal }, runDocker);
             privacyBrowserMayExist = true;
             phase = "browser_run";
-            const output = await runDocker(dockerBinary, privacyBrowserArguments(privacyBrowserName, privacyNetworkName, options.privacyBrowserImage), `${browserInput}\n`, privacySignal, PRIVACY_BROWSER_MAX_RESPONSE_BYTES, false, PRIVACY_BROWSER_COMMAND_TIMEOUT_MS, dockerSocketPath, undefined, onProgress, writeSafePerformanceRuntimeDiagnostic);
+            const output = await runDocker(dockerBinary, privacyBrowserArguments(privacyBrowserName, privacyNetworkName, options.privacyBrowserImage, options.privacyTrackerCaptureEnabled === true), `${browserInput}\n`, privacySignal, PRIVACY_BROWSER_MAX_RESPONSE_BYTES, false, PRIVACY_BROWSER_COMMAND_TIMEOUT_MS, dockerSocketPath, undefined, onProgress, writeSafePerformanceRuntimeDiagnostic);
             phase = "browser_output";
             let observation = parsePrivacyBrowserObservation(JSON.parse(output.trim()) as unknown, privacyRequest);
             for (const profile of observation.performance?.profiles ?? []) {
@@ -536,6 +540,7 @@ export function createDockerRuntimeSessionFactory(
             const proxyStats = await stopPrivacyProxyAndReadStats({
               dockerBinary, dockerSocketPath, containerName: privacyProxyName, signal: privacySignal,
             }, runDocker);
+            writeLabTrackerRecognitionDiagnostic(observation, resolvePublicAuditV2TrackerCaptureEnabled(process.env));
             writeLabPrivacyObservationDiagnostic(observation, proxyStats);
             if (!proxyStats || proxyStats.receivedBytes > PRIVACY_BROWSER_BUDGET.receivedBytes || proxyStats.budgetExceeded) {
               observation = {
@@ -769,6 +774,13 @@ function writeSafePerformanceRuntimeDiagnostic(event: PerformanceRuntimeDiagnost
 function writeLabDockerFailureDiagnostic(command: string | undefined, output: string): void {
   if (!process.env.DS_LAB_RUN_ID) return;
   process.stderr.write(`${JSON.stringify(createLabDockerFailureDiagnostic(command, output))}\n`);
+}
+
+/** Con la captura de rastreadores encendida y un run de laboratorio, anota el reconocimiento (T4). Apagada: no escribe nada. */
+function writeLabTrackerRecognitionDiagnostic(observation: PrivacyBrowserObservation, enabled: boolean): void {
+  if (!enabled || !process.env.DS_LAB_RUN_ID) return;
+  const recognitions = recognizeObservationTrackerRequests(observation, { enabled });
+  process.stderr.write(`${JSON.stringify({ type: "tracker_recognition", recognitions })}\n`);
 }
 
 function writeLabPrivacyObservationDiagnostic(

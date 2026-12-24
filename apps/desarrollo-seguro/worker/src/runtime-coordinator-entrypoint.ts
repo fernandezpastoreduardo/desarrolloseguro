@@ -12,6 +12,7 @@ import {
   resolveRuntimeCoordinatorConfiguration,
   type RuntimeCoordinatorConfiguration,
 } from "./runtime-coordinator-configuration.js";
+import { resolvePublicAuditV2TrackerCaptureEnabled } from "./privacy-tracker-capture-config.js";
 import {
   resolvePublicAuditV2BrowserCookielessEnabled,
   resolvePublicAuditV2BrowserEnabled,
@@ -37,8 +38,9 @@ export async function startRuntimeCoordinator(
   const browserEnabled = resolvePublicAuditV2BrowserEnabled(environment);
   const rejectEnabled = resolvePublicAuditV2BrowserRejectEnabled(environment);
   const cookielessEnabled = resolvePublicAuditV2BrowserCookielessEnabled(environment);
+  const trackerCaptureEnabled = resolvePublicAuditV2TrackerCaptureEnabled(environment);
   const runner = dependencies.createRunner?.(configuration)
-    ?? createDefaultRuntimeCoordinatorRunner(configuration, browserEnabled, rejectEnabled, cookielessEnabled);
+    ?? createDefaultRuntimeCoordinatorRunner(configuration, browserEnabled, rejectEnabled, cookielessEnabled, trackerCaptureEnabled);
   const listen = dependencies.listen ?? listenRuntimeCoordinator;
   return listen(
     {
@@ -59,6 +61,7 @@ function createDefaultRuntimeCoordinatorRunner(
   browserEnabled: boolean,
   rejectEnabled: boolean,
   cookielessEnabled: boolean,
+  trackerCaptureEnabled: boolean,
 ): RuntimeCoordinatorRunner {
   const runner = createDockerRuntimeCoordinatorRunner(
     createDockerRuntimeSessionFactory({
@@ -66,6 +69,7 @@ function createDefaultRuntimeCoordinatorRunner(
       brokerImage: configuration.brokerImage,
       privacyBrowserImage: configuration.privacyBrowserImage,
       privacyEgressImage: configuration.privacyEgressImage,
+      privacyTrackerCaptureEnabled: trackerCaptureEnabled,
       dockerBinary: configuration.dockerBinary,
       dockerSocketPath: configuration.dockerSocketPath,
       brokerNetwork: configuration.egressNetwork,

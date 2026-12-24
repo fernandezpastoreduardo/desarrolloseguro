@@ -116,6 +116,10 @@ La CSP generada por `build-public-site-assets.mjs` usa hashes y `'strict-dynamic
 - No cambia ningún umbral, ninguna puerta ni dependencias. El artefacto solo sirve para ver LCP, TBT y demás métricas de una ejecución concreta.
 - Cubierto por `scripts/lighthouse-lab.spec.mjs` (`lighthouseJsonOutputDirectory`).
 
+## Chunks en la cadena crítica del informe
+
+El informe V2 (`v2-report`) se mide con la cadena HTML, guion de arranque, paquete de entrada, paquete del informe y sus hojas de estilo. Cada chunk JS o CSS extra en esa cadena es una petición más y baja el LCP móvil (1-2 puntos de margen). Por eso un módulo compartido por paquetes diferidos debe vivir en el paquete de entrada (ver `href-https-defense.md`, regla 6). `pnpm build` falla si aparece un chunk de `safe-url` menor de 1 KiB (`check-app-chunks.mjs`). Antes de abrir PR con cambios de bundle, compárese la lista de `dist/assets` con la de la última línea base: no debe aparecer ningún chunk nuevo en la cadena del informe.
+
 ## Interruptor de las páginas estáticas (D10)
 
 - Variable de entorno `LIGHTHOUSE_STATIC_GATE` que controla los objetivos de `/desarrollo-seguro/`:

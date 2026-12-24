@@ -1,19 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import "./public-navigation.scss";
-
-const LINKS = [
-  { href: "/desarrollo-seguro/", label: "Inicio" },
-  { href: "/desarrollo-seguro/metodologia.html", label: "Qué hacemos" },
-  { href: "/desarrollo-seguro/para-personas.html", label: "Para personas" },
-  { href: "/desarrollo-seguro/para-empresas.html", label: "Para empresas" },
-  { href: "/desarrollo-seguro/actualidad.html", label: "Actualidad" },
-];
-
-const FOOTER_LINKS = [
-  ...LINKS,
-  { href: "/app/", label: "Analizar una web" },
-  { href: "/desarrollo-seguro/politica-de-privacidad.html", label: "Política de privacidad" },
-];
+import { FOOTER_LINKS, LINKS } from "./public-links.js";
 
 const BRAND_ISOTYPE = "/desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg";
 const THEME_TOGGLE_LABEL = (darkTheme: boolean) => darkTheme ? "Modo claro" : "Modo oscuro";

@@ -112,6 +112,7 @@ describe("createTransportV1NetworkObserver", () => {
     const tlsFactory = httpsFactory();
     const httpFactory = httpRedirectFactory();
     const observer = createTransportV1NetworkObserver({
+      diagnosticWriter: vi.fn(),
       dnsResolver: vi.fn().mockResolvedValue(PUBLIC_ADDRESSES),
       lookupFactory: () => vi.fn(),
       httpRequestFactory: httpFactory,
@@ -167,6 +168,7 @@ describe("createTransportV1NetworkObserver", () => {
   it("measures each supported TLS version with a version-pinned read-only probe", async () => {
     const requestFactory = httpsFactory();
     const observer = createTransportV1NetworkObserver({
+      diagnosticWriter: vi.fn(),
       dnsResolver: vi.fn().mockResolvedValue(PUBLIC_ADDRESSES),
       lookupFactory: () => vi.fn(),
       httpsRequestFactory: requestFactory,
@@ -214,6 +216,7 @@ describe("createTransportV1NetworkObserver", () => {
       return request as unknown as ClientRequest;
     });
     const observer = createTransportV1NetworkObserver({
+      diagnosticWriter: vi.fn(),
       lookupFactory: () => vi.fn(),
       httpsRequestFactory: requestFactory,
       probeTlsVersions: true,
@@ -246,6 +249,7 @@ describe("createTransportV1NetworkObserver", () => {
       return request as unknown as ClientRequest;
     });
     const observer = createTransportV1NetworkObserver({
+      diagnosticWriter: vi.fn(),
       lookupFactory: () => vi.fn(),
       httpsRequestFactory: requestFactory,
       probeTlsVersions: true,
@@ -277,6 +281,7 @@ describe("createTransportV1NetworkObserver", () => {
       return request as unknown as ClientRequest;
     });
     const observer = createTransportV1NetworkObserver({
+      diagnosticWriter: vi.fn(),
       lookupFactory: () => vi.fn(),
       httpsRequestFactory: requestFactory,
       probeTlsVersions: true,
@@ -314,6 +319,7 @@ describe("createTransportV1NetworkObserver", () => {
       return request as unknown as ClientRequest;
     });
     const observer = createTransportV1NetworkObserver({
+      diagnosticWriter: vi.fn(),
       lookupFactory: () => vi.fn(),
       httpsRequestFactory: requestFactory,
       probeTlsVersions: true,
@@ -332,6 +338,7 @@ describe("createTransportV1NetworkObserver", () => {
 
   it("passes only aggregate cookie signals across the broker evidence boundary", async () => {
     const observer = createTransportV1NetworkObserver({
+      diagnosticWriter: vi.fn(),
       lookupFactory: () => vi.fn(),
       httpsRequestFactory: httpsFactory(
         {
@@ -388,6 +395,7 @@ describe("createTransportV1NetworkObserver", () => {
       redirectCount: 0,
     });
     const observer = createTransportV1NetworkObserver({
+      diagnosticWriter: vi.fn(),
       lookupFactory: () => vi.fn(),
       httpsRequestFactory: httpsFactory(
         { "content-type": "text/html; charset=utf-8" },
@@ -420,6 +428,7 @@ describe("createTransportV1NetworkObserver", () => {
 
   it("carries the HSTS policy of the final HTTPS response on the headers probe, outside the evidence", async () => {
     const observer = createTransportV1NetworkObserver({
+      diagnosticWriter: vi.fn(),
       dnsResolver: vi.fn().mockResolvedValue(PUBLIC_ADDRESSES),
       lookupFactory: () => vi.fn(),
       httpsRequestFactory: httpsFactory({ "strict-transport-security": "max-age=31536000; includeSubDomains" }),
@@ -446,6 +455,7 @@ describe("createTransportV1NetworkObserver", () => {
       return request as unknown as ClientRequest;
     });
     const observer = createTransportV1NetworkObserver({
+      diagnosticWriter: vi.fn(),
       dnsResolver: vi.fn().mockResolvedValue(PUBLIC_ADDRESSES),
       lookupFactory: () => vi.fn(),
       httpsRequestFactory: requestFactory,
@@ -492,6 +502,7 @@ describe("createTransportV1NetworkObserver", () => {
       return request as unknown as ClientRequest;
     });
     const observer = createTransportV1NetworkObserver({
+      diagnosticWriter: vi.fn(),
       lookupFactory: () => vi.fn(),
       httpsRequestFactory: factory,
     });
@@ -516,6 +527,7 @@ describe("createTransportV1NetworkObserver", () => {
       return request as unknown as ClientRequest;
     });
     const observer = createTransportV1NetworkObserver({
+      diagnosticWriter: vi.fn(),
       lookupFactory: () => vi.fn(),
       httpRequestFactory: httpFactory,
     });
@@ -600,6 +612,7 @@ describe("certificate failure diagnosis", () => {
 
   function observe(factory: HttpsRequestFactory, diagnoseCertificateFailure: boolean) {
     return createTransportV1NetworkObserver({
+      diagnosticWriter: vi.fn(),
       dnsResolver: vi.fn().mockResolvedValue(PUBLIC_ADDRESSES),
       lookupFactory: () => vi.fn(),
       httpsRequestFactory: factory,
