@@ -11,7 +11,7 @@ export const VERDICT_COPY = {
   unmeasuredSentence: "Lo que no se pudo medir no suma ni resta.",
   noScoreTitle: "Nota no disponible con la evidencia actual",
   countsLabel: "Recuento por nivel",
-  countLegal: "Incumplimiento legal acreditado",
+  countLegal: "Hallazgos jurídicos acreditados",
   countPending: "Pendientes de confirmar o de revisar",
   countUnmeasured: "Comprobaciones sin medir",
   capsHeading: "Límites aplicados por hechos acreditados",

@@ -1,10 +1,12 @@
 # Hallazgo legal de cookies de seguimiento antes de elegir (motor V2)
 
+> **Dictamen 39, p.2 (vigente).** Los textos publicados de V2 ya no califican la conducta ni indican gravedad sancionadora ni cuantías: citan el artículo 22.2 como requisito y usan «La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente.». Donde este documento describe «infracción leve» o multas, queda sustituido.
+
 ## Qué detecta
 
-Cuando el navegador observa, antes de que el usuario elija nada en el aviso de cookies, la instalación de una cookie o una clave de almacenamiento de un proveedor de analítica, publicidad, mapas de calor o redes sociales reconocido por el catálogo, el informe muestra un **incumplimiento legal acreditado** por proveedor.
+Cuando el navegador observa, antes de que el usuario elija nada en el aviso de cookies, la instalación de una cookie o una clave de almacenamiento de un proveedor de analítica, publicidad, mapas de calor o redes sociales reconocido por el catálogo, el informe muestra un **hallazgo jurídico acreditado** por proveedor.
 
-El hallazgo se llama «Incumplimiento legal acreditado: cookies de seguimiento antes de elegir» y cita:
+El hallazgo se llama «Hallazgo jurídico acreditado: cookies de seguimiento antes de elegir» y cita:
 
 - la evidencia: las cookies o claves del proveedor en cada rama de la auditoría donde aparecieron antes de elegir;
 - el precepto: artículo 22.2 de la Ley 34/2002 (LSSI);
@@ -14,7 +16,7 @@ El hallazgo se llama «Incumplimiento legal acreditado: cookies de seguimiento a
 - la severidad del informe (`grave`): es un **criterio interno** que pesa en la nota. No es la calificación legal y el informe no la usa como adjetivo de la infracción;
 - la fecha de observación, las condiciones de medición y un descargo: es un hecho medido, no una resolución sancionadora; la calificación definitiva corresponde a la AEPD; el informe no evalúa la finalidad de la cookie ni las exenciones del artículo 22.2 de la LSSI.
 
-Las condiciones de medición son: observación pasiva en un navegador de perfil limpio, sin historial ni cookies previas, sin interactuar con el aviso de cookies. Si la fecha de observación no puede localizarse en la evidencia citada, el informe lo dice; no usa una fecha por defecto.
+Las condiciones de medición son: observación pasiva en un navegador de perfil limpio, sin historial ni cookies previas, sin interactuar con el aviso de cookies. En los hallazgos observados tras rechazar, la frase sobre el aviso se sustituye por lo ocurrido: que el robot seleccionó «Rechazar» (con el nombre de la cookie o clave cuando se acredita su instalación y el informe lo trae) o, en los candidatos, que la observación no determina la finalidad jurídica de la tecnología. Los informes publicados antes se muestran también con estos textos. Si la fecha de observación no puede localizarse en la evidencia citada, el informe lo dice; no usa una fecha por defecto.
 
 ## Qué no detecta
 
@@ -33,8 +35,8 @@ Un hallazgo solo aparece si la evidencia lo demuestra y el validador lo recalcul
 
 Cuando la auditoría ha pulsado «rechazar» en el aviso de cookies y el navegador vuelve a leer cookies y almacenamiento, el informe puede mostrar otro incumplimiento legal acreditado por proveedor de analítica, publicidad, mapas de calor o redes sociales reconocido por el catálogo. Hay dos variantes, según lo observado:
 
-- **Siguen presentes tras rechazar** (`tracking_storage_persists_after_reject`): título «Incumplimiento legal acreditado: almacenamiento de seguimiento sin consentimiento que persiste tras el rechazo». La misma cookie o clave de almacenamiento ya estaba antes de elegir y continúa tras rechazar. Cita las filas medidas tras rechazar y las de antes de elegir.
-- **Aparecen tras rechazar** (`tracking_storage_appears_after_reject`): título «Incumplimiento legal acreditado: instalación de almacenamiento de seguimiento sin consentimiento tras el rechazo». La cookie o clave no se observó antes de elegir y se instala después de rechazar. Cita solo las filas medidas tras rechazar.
+- **Siguen presentes tras rechazar** (`tracking_storage_persists_after_reject`): título «Hallazgo jurídico acreditado: almacenamiento de seguimiento sin consentimiento que persiste tras el rechazo». La misma cookie o clave de almacenamiento ya estaba antes de elegir y continúa tras rechazar. Cita las filas medidas tras rechazar y las de antes de elegir.
+- **Aparecen tras rechazar** (`tracking_storage_appears_after_reject`): título «Hallazgo jurídico acreditado: instalación de almacenamiento de seguimiento sin consentimiento tras el rechazo». La cookie o clave no se observó antes de elegir y se instala después de rechazar. Cita solo las filas medidas tras rechazar.
 
 Ambas usan el mismo precepto (artículo 22.2 de la LSSI), calificación (infracción leve, artículo 38.4.g), multa máxima legal de 30.000 € (artículo 39.1.c), autoridad (Agencia Española de Protección de Datos, artículo 43.1), descargo y condiciones de medición que el hallazgo de antes de elegir. El texto indica que la cuantía es el máximo legal previsto para este tipo de infracción, no una sanción impuesta, que no se acumula automáticamente con otros hallazgos, y que el bloque requiere que resulte aplicable la legislación española. La mera accesibilidad de una web desde España no resulta suficiente para determinarlo. Solo cuentan las cookies y claves de seguimiento reconocidas; las exenciones que no se descartan (Google Tag Manager y Matomo Cloud) no producen hallazgo. La conducta publicada es «Cookies o almacenamiento de seguimiento presentes tras rechazar el consentimiento».
 
@@ -70,7 +72,7 @@ Solo con la medición sin cookies activa (`DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS
 
 ### Hallazgo acreditado: prueba «almacenado»
 
-Si la prueba incluye «almacenado» (el valor ya estaba guardado en el navegador antes de la petición de la recarga), el informe muestra un **hallazgo legal acreditado** en la lista de hallazgos, con el título «Incumplimiento legal acreditado: acceso a identificadores de seguimiento sin consentimiento».
+Si la prueba incluye «almacenado» (el valor ya estaba guardado en el navegador antes de la petición de la recarga), el informe muestra un **hallazgo legal acreditado** en la lista de hallazgos, con el título «Hallazgo jurídico acreditado: acceso a identificadores de seguimiento sin consentimiento».
 
 - Cubre la prueba `stored` y `both`. Con `both` el mismo valor cumple «almacenado» y «repetido». Si las dos pruebas recaen en valores distintos, el informe publica solo «almacenado».
 - Fundamento: el mismo que la instalación de cookies antes de elegir (LSSI art. 22.2). Se muestra en «Normativa y procedimiento» con la conducta «Acceso a información del equipo terminal y transmisión de un identificador de seguimiento antes de cualquier elección de consentimiento», la calificación, el máximo legal de 30.000 € y la AEPD como autoridad competente. No hay multa por hallazgo y las cuantías no se suman.
@@ -91,7 +93,7 @@ Solo con la medición sin cookies activa (`DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS
 
 - Solo se mide la prueba «almacenado»: el valor ya estaba guardado antes de la recarga posterior al rechazo. No hay prueba «repetido» ni contexto limpio tras rechazar, porque reproducir el estado de rechazo en un contexto limpio no es fiable. Por eso no aparece ningún candidato de esta fase.
 - Si la recarga no cabe en 15 segundos, la medición queda como «presupuesto agotado»; si falla, como «fallida». En esos casos no hay hallazgo y el informe no afirma nada sobre el sitio tras rechazar.
-- Si se completa, el informe muestra un **hallazgo legal acreditado** en la fase «Tras rechazar», con el título «Incumplimiento legal acreditado: acceso a identificadores de seguimiento tras rechazar el consentimiento». Su fundamento, cuantía máxima, autoridad y forma de presentarlo son los mismos que el hallazgo de antes de elegir (LSSI art. 22.2), con la conducta «Acceso a información del equipo terminal y transmisión de un identificador de seguimiento tras rechazar el consentimiento». No hay multa por hallazgo y las cuantías no se suman.
+- Si se completa, el informe muestra un **hallazgo legal acreditado** en la fase «Tras rechazar», con el título «Hallazgo jurídico acreditado: acceso a identificadores de seguimiento tras rechazar el consentimiento». Su fundamento, cuantía máxima, autoridad y forma de presentarlo son los mismos que el hallazgo de antes de elegir (LSSI art. 22.2), con la conducta «Acceso a información del equipo terminal y transmisión de un identificador de seguimiento tras rechazar el consentimiento». No hay multa por hallazgo y las cuantías no se suman.
 - Un proveedor puede aparecer a la vez con este hallazgo acreditado y con el candidato por URL tras rechazar (la petición con un parámetro identificador). Son hechos distintos y se muestran en sus secciones respectivas; cómo se acumulan en la nota está pendiente de decisión.
 - Especificación: [`agentic-guidelines/desarrollo-seguro/public-audit-v2-cookieless-identifier-tracking.md`](../agentic-guidelines/desarrollo-seguro/public-audit-v2-cookieless-identifier-tracking.md), sección «Variante tras rechazar».
 

@@ -5,7 +5,7 @@ Esta guía explica qué muestra el bloque **«Qué guarda tu navegador y con qui
 ## Cuándo aparece
 
 - Solo aparece en informes V2 que incluyen evidencia de navegador antes de elegir. Si el informe no la tiene, el bloque no se dibuja. El informe no tiene índice ni enlaces internos: los bloques se leen en secuencia.
-- **Tras rechazar.** Cuando la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED` está activa (activada en producción desde 2026-12-18; con `false` el informe es el anterior) y el clic de rechazo se aplicó, el informe incluye un segundo bloque con el mismo título y la etiqueta **«Estado observado tras rechazar»**, con las mismas columnas y totales propios. Solo muestra lo observado después del rechazo; nunca mezcla esas filas con las de antes de elegir. Si no hubo lectura tras rechazar, el bloque no se dibuja. Las dos fases se distinguen por esa etiqueta (la de la primera es **«Estado observado antes de elegir»**).
+- **Tras rechazar.** Cuando la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED` está activa (activada en producción desde 2026-12-18; con `false` el informe es el anterior) y el clic de rechazo se aplicó, el informe incluye un segundo bloque con el mismo título y la etiqueta **«Estado observado tras rechazar»**, con las mismas columnas y totales propios. Solo muestra lo observado después del rechazo; nunca mezcla esas filas con las de antes de elegir. Si no hubo lectura tras rechazar, el bloque no se dibuja. Las dos fases se distinguen por esa etiqueta (la de la primera es **«Estado observado antes de elegir»**). El bloque de tras rechazar muestra la fecha de observación, pero no las condiciones de medición de antes de elegir, porque estas dicen que no se interactuó con el aviso.
 - Los informes de producción incluyen esa evidencia desde el 2026-12-17, porque el procesador con navegador está activado. La vista la muestra cuando está presente.
 
 ## Qué contiene, en orden
@@ -33,7 +33,7 @@ Esta guía explica qué muestra el bloque **«Qué guarda tu navegador y con qui
    | Identificador en la URL | Sí o No para peticiones (si la URL contiene un parámetro de identificador). «No aplica» para cookies y almacenamiento |
    | Reconocimiento | «Reconocido: proveedor» o «No reconocido» |
 
-   La tabla es desplazable en horizontal en pantallas estrechas y se puede recorrer con teclado.
+   Si la columna de la tabla es estrecha, cada elemento se apila en filas con el nombre de la columna delante.
 
 ## Qué no se muestra nunca
 
@@ -52,14 +52,13 @@ El informe solo recibe el identificador de catálogo del proveedor (por ejemplo,
 
 ## Hallazgo legal relacionado
 
-Cuando la evidencia acredita cookies o almacenamiento de un proveedor de analítica, publicidad, mapa de calor o red social antes de elegir, el informe muestra un **incumplimiento legal acreditado** en la sección de hallazgos, con el título «Incumplimiento legal acreditado: cookies de seguimiento antes de elegir». Su bloque «Normativa y procedimiento» indica:
+Cuando la evidencia acredita cookies o almacenamiento de un proveedor de analítica, publicidad, mapa de calor o red social antes de elegir, el informe muestra un **hallazgo jurídico acreditado** en la sección de hallazgos, con el título «Hallazgo jurídico acreditado: cookies de seguimiento antes de elegir». Su bloque «Normativa y procedimiento» indica:
 
 - **Conducta:** instalación observada de cookies o almacenamiento de seguimiento antes de cualquier elección de consentimiento.
-- **Precepto:** Ley 34/2002 (texto consolidado), artículo 22.2.
-- **Clasificación:** infracción administrativa.
+- **Requisito indicado:** Ley 34/2002 (texto consolidado), artículo 22.2; sin clasificación administrativa (dictamen 39, p.2).
 - **Vía de actuación:** de oficio o por denuncia; la denuncia no es requisito.
 
-El bloque legal común aparece una sola vez en esa sección, antes de la lista de conductas. Incluye la fecha de observación, la versión de metodología, las referencias de evidencia de los hallazgos legales, la calificación legal (infracción leve, artículo 38.4.g de la LSSI), el organismo competente (Agencia Española de Protección de Datos, AEPD), la multa máxima prevista y el procedimiento de revisión. La cifra es la máxima que la fuente prevé: no es una sanción impuesta ni automática y no se acumula con otros hallazgos.
+El bloque legal común aparece una sola vez en esa sección, antes de la lista de conductas. Incluye la fecha de observación, la versión de metodología, las referencias de evidencia de los hallazgos legales, el literal prudente del dictamen 39 (la calificación administrativa definitiva corresponde, en su caso, a la autoridad competente), la aplicabilidad de la legislación española y el procedimiento de revisión. No muestra calificación ni cuantías.
 
 Junto al hallazgo se muestran la fecha de observación, las condiciones de medición y un descargo: es un hecho medido, no una resolución sancionadora, y la calificación definitiva corresponde a la AEPD. La severidad del informe (`grave`) aparece etiquetada como «Severidad del informe (criterio interno)»; es un criterio de la nota, no la calificación legal.
 
