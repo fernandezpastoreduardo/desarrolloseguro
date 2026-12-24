@@ -244,3 +244,56 @@ paso 2b decidirá cómo se anota en el informe.
 - Decidir cómo se anota `afterReject` en el informe (sin reglas de cumplimiento aún: pasos 3 a 5).
 - Validación con Chromium real del clic y del flag activo en el entorno de laboratorio.
 
+
+## Recuperación acotada antes del clic (2026-12-24, lote 2, WB3)
+
+Motivo: en producción, una falla transitoria (banner que aparece tarde, dos controles mientras el banner se renderiza, captura no
+completa) abandonaba el paso a la primera. Requisito del desarrollador: el consentimiento no debe fallar por una condición transitoria.
+
+- Antes de cualquier clic, los estados `control_not_found`, `control_ambiguous` y `capture_failed` (captura no `complete` o nodo
+  inexistente) se reintentan. Se hacen **como máximo 3 intentos** (1 inicial y 2 reintentos). Cada intento repite captura, lectura de
+  identificadores DOM y localización.
+- Entre intentos se espera **750 ms**. Un reintento nunca supera el presupuesto restante (`remainingMs`) y no se inicia si la señal
+  de parada está activa; en ese caso el resultado es el del último intento ejecutado.
+- Cada captura incompleta emite su diagnóstico (una línea por intento), como hoy.
+- Tras un clic aplicado o no aplicado no hay reintento. `click_not_applied`, `click_uncertain` y `reading_failed` no se reintentan:
+  repetir un clic no es seguro.
+- Si los 3 intentos fallan, el resultado es el estado cerrado actual (sin cambios de vocabulario). El informe lo presenta como
+  «No evaluado» con el motivo en lenguaje llano solo si existe texto aprobado; si no, queda como pendiente de texto del abogado.
+
+### Fuera de este paso (pendiente de decisión)
+
+- **Rechazo en segundo nivel** (abrir un panel de opciones con un control de apertura y luego rechazar): requiere un vocabulario
+  cerrado de controles de apertura y un segundo clic que no es de rechazo. La spec lo excluye sin decisión expresa; queda pendiente
+  de que el desarrollador apruebe ese vocabulario.
+- **`cleanup_failed`**: lo emite el coordinador de ejecución en contenedores (`docker-runtime-coordinator-runner.ts`), fuera de este
+  paso. Su recuperación queda pendiente de una especificación propia.
+
+### Criterios de aceptación de la recuperación
+
+1. Control que aparece en el segundo intento: `applied` tras un solo clic y sin reintentos tras el clic.
+2. Sin control en 3 intentos: `control_not_found`, 3 capturas, ningún clic.
+3. Captura incompleta en el primer intento y completa después: continúa y puede llegar a `applied`.
+4. Dos controles en el primer intento y uno en el segundo: continúa (no es `control_ambiguous`).
+5. Tras un clic no aplicado no hay segunda acción de clic.
+6. Presupuesto agotado antes de un reintento: no se reintenta.
+
+## Luna como respaldo solo para consentimiento (2026-12-24, lote 2, WB3)
+
+Estado: **bandera apagada por defecto** (`DS_PUBLIC_AUDIT_V2_CONSENT_LUNA_FALLBACK_ENABLED` con `:-false`). Sin clave de API en el
+repositorio: las pruebas usan un doble del cliente.
+
+- Solo se invoca cuando, tras los reintentos de la sección anterior, el resultado es `control_not_found`, `control_ambiguous` o
+  `capture_failed` **y no se ha hecho ningún clic**.
+- Entrada: únicamente la captura visual de una página pública auditada, sin datos personales, ya aprobada por el pipeline de
+  captura. No se envían URL, cookies, valores de almacenamiento, textos de peticiones ni identificadores DOM.
+- Modelo y proveedor: los de la V1 (`gpt-6-luna`, Responses API, `store:false`, sin herramientas), mediante el cliente existente.
+- Límites: tope de coste por análisis en tokens (variable de configuración, valor por defecto cerrado en código); tiempo límite de
+  la llamada (no mayor que el `remainingMs`); una sola llamada por análisis.
+- Salida permitida: solo la localización de un control de rechazo ya validada contra los nodos de la captura. Luna nunca hace clic
+  ni decide cumplimiento. Si responde algo que no se valida, o hay error, timeout o tope excedido, el resultado es «No evaluado».
+- **Nunca** se hace clic en un control de aceptación como sustituto de rechazar, y nunca se infiere un rechazo sin evidencia
+  (lectura posterior al clic `applied`).
+- **Condición de activación:** la bandera solo puede activarse tras cumplir los requisitos del dictamen n.º 17
+  (`legal-dictamen-17-regimen-sancionador-consolidacion-luna.md`, apartado 3: evaluación de interés legítimo y EIPD). Esta spec no
+  declara cumplidos esos requisitos; hasta entonces la bandera permanece apagada.

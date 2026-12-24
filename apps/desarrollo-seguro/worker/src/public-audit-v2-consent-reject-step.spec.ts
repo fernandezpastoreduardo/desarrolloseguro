@@ -124,8 +124,9 @@ describe("createPublicAuditV2RejectAfterObserve (dobles)", () => {
       nodes: Array.from({ length: 512 }, () => REJECT_NODE),
     }));
 
-    await expect(createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic)(contextOf(h))).resolves.toEqual({ status: "capture_failed" });
-    expect(writeDiagnostic).toHaveBeenCalledTimes(1);
+    await expect(createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic, { retryDelayMs: 0 })(contextOf(h))).resolves.toEqual({ status: "capture_failed" });
+    // Recuperación acotada: un diagnóstico por cada intento antes del clic (3).
+    expect(writeDiagnostic).toHaveBeenCalledTimes(3);
     expect(writeDiagnostic).toHaveBeenCalledWith({
       type: "public_audit_v2_reject_capture",
       stage: "before_click",

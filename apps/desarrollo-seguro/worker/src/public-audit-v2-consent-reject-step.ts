@@ -16,7 +16,7 @@ import type {
 } from "./public-audit-v2-browser-observation-types.js";
 import { PageLoadWatch } from "./public-audit-v2-browser-page-load-watch.js";
 import { projectCookies, readWebStorage } from "./public-audit-v2-browser-state-readers.js";
-import { locatePublicAuditV2RejectControl } from "./public-audit-v2-consent-reject-locator.js";
+import { locatePublicAuditV2RejectControl, type PublicAuditV2RejectControlLocation } from "./public-audit-v2-consent-reject-locator.js";
 import { createDivAwareConsentControlPage } from "./public-audit-v2-div-control-page.js";
 import { readDivRejectControlTargets, type DivRejectControlTarget } from "./public-audit-v2-div-control-reader.js";
 
@@ -58,17 +58,29 @@ const writeStderrDiagnostic: PublicAuditV2RejectDiagnosticWriter = (diagnostic) 
 };
 
 /** Fábrica inyectable en el entrypoint: crea el paso posterior al rechazo para una observación. */
+/** Opciones de la fábrica. `retryDelayMs` (750 ms por defecto) solo se cambia en pruebas. */
+export type PublicAuditV2RejectStepOptions = { retryDelayMs?: number };
+
+/** Intentos antes del clic: 1 inicial y 2 reintentos (spec «Recuperación acotada antes del clic»). */
+const MAX_LOCATE_ATTEMPTS = 3;
+const DEFAULT_LOCATE_RETRY_DELAY_MS = 750;
+/** Estados previos al clic que se reintentan. Nunca se reintenta tras un clic. */
+const RETRYABLE_BEFORE_CLICK: ReadonlyArray<PublicAuditV2AfterReject["status"]> = ["control_not_found", "control_ambiguous", "capture_failed"];
+
 export function createPublicAuditV2RejectAfterObserve(
   now: () => Date = () => new Date(),
   writeDiagnostic: PublicAuditV2RejectDiagnosticWriter = writeStderrDiagnostic,
+  options: PublicAuditV2RejectStepOptions = {},
 ): PublicAuditV2AfterObserve {
-  return (context) => runRejectStep(context, now, writeDiagnostic);
+  const retryDelayMs = options.retryDelayMs ?? DEFAULT_LOCATE_RETRY_DELAY_MS;
+  return (context) => runRejectStep(context, now, writeDiagnostic, retryDelayMs);
 }
 
 async function runRejectStep(
   context: PublicAuditV2AfterObserveContext,
   now: () => Date,
   writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
+  retryDelayMs: number,
 ): Promise<PublicAuditV2AfterReject> {
   const deadline = performance.now() + context.remainingMs;
   let session: CDPSession;
@@ -78,10 +90,66 @@ async function runRejectStep(
     return { status: "capture_failed" };
   }
   try {
-    return await rejectAndRead(context, session, deadline, now, writeDiagnostic);
+    return await rejectAndRead(context, session, deadline, now, writeDiagnostic, retryDelayMs);
   } finally {
     await session.detach().catch(() => undefined);
   }
+}
+
+type LocatedControl = {
+  capture: PublicAuditConsentUiCaptureV1;
+  divTargets: ReadonlyArray<DivRejectControlTarget>;
+  nodes: PublicAuditConsentUiCaptureV1["nodes"];
+  location: Extract<PublicAuditV2RejectControlLocation, { status: "found" }>;
+  node: PublicAuditConsentUiCaptureV1["nodes"][number];
+};
+type LocateOutcome = { kind: "located"; located: LocatedControl } | { kind: "failed"; status: "capture_failed" | "control_not_found" | "control_ambiguous" };
+
+/** Una pasada de captura, lectura de candidatos sin rol y localización. No hace clic. */
+async function captureAndLocate(
+  context: PublicAuditV2AfterObserveContext,
+  session: CDPSession,
+  writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
+): Promise<LocateOutcome> {
+  const { page } = context;
+  const capture = await capturePublicAuditConsentUiV1({ page, session, ...REJECT_CAPTURE_OPTIONS });
+  if (capture.status !== "complete") {
+    writeDiagnostic(captureDiagnostic("before_click", capture));
+    return { kind: "failed", status: "capture_failed" };
+  }
+
+  // Controles sin rol (DIV con texto de consentimiento dentro de un contenedor de cookies visible): se añaden como nodos de
+  // botón verificados en la página. Un fallo de lectura de esos candidatos no aborta: simplemente no aportan candidatos.
+  const divTargets = await readDivRejectControlTargets(session, capture.viewport);
+  const nodes = withDivTargets(capture.nodes, divTargets);
+  const location = locatePublicAuditV2RejectControl(nodes);
+  if (location.status === "not_found") return { kind: "failed", status: "control_not_found" };
+  if (location.status === "ambiguous") return { kind: "failed", status: "control_ambiguous" };
+  const node = nodes[location.nodeIndex];
+  if (node === undefined) return { kind: "failed", status: "capture_failed" };
+  return { kind: "located", located: { capture, divTargets, nodes, location, node } };
+}
+
+/**
+ * Reintenta la captura y la localización antes del clic, como mucho `MAX_LOCATE_ATTEMPTS` veces, con pausa de
+ * `retryDelayMs`. No reintenta si el presupuesto no alcanza para la pausa ni si la observación se ha detenido.
+ */
+async function locateWithRetries(
+  context: PublicAuditV2AfterObserveContext,
+  session: CDPSession,
+  deadline: number,
+  writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
+  retryDelayMs: number,
+): Promise<LocateOutcome> {
+  let outcome = await captureAndLocate(context, session, writeDiagnostic);
+  for (let attempt = 1; outcome.kind === "failed" && attempt < MAX_LOCATE_ATTEMPTS; attempt++) {
+    if (!RETRYABLE_BEFORE_CLICK.includes(outcome.status)) break;
+    if (context.signal.aborted || deadline - performance.now() <= retryDelayMs) break;
+    await new Promise<void>((resolve) => setTimeout(resolve, retryDelayMs));
+    if (context.signal.aborted) break;
+    outcome = await captureAndLocate(context, session, writeDiagnostic);
+  }
+  return outcome;
 }
 
 async function rejectAndRead(
@@ -90,23 +158,13 @@ async function rejectAndRead(
   deadline: number,
   now: () => Date,
   writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
+  retryDelayMs: number,
 ): Promise<PublicAuditV2AfterReject> {
   const { page, signal } = context;
-  const capture = await capturePublicAuditConsentUiV1({ page, session, ...REJECT_CAPTURE_OPTIONS });
-  if (capture.status !== "complete") {
-    writeDiagnostic(captureDiagnostic("before_click", capture));
-    return { status: "capture_failed" };
-  }
-
-  // Controles sin rol (DIV con texto de consentimiento dentro de un contenedor de cookies visible): se añaden como nodos de
-  // botón verificados en la página. Un fallo de lectura de esos candidatos no aborta: simplemente no aportan candidatos.
-  let divTargets = await readDivRejectControlTargets(session, capture.viewport);
-  const nodes = withDivTargets(capture.nodes, divTargets);
-  const location = locatePublicAuditV2RejectControl(nodes);
-  if (location.status === "not_found") return { status: "control_not_found" };
-  if (location.status === "ambiguous") return { status: "control_ambiguous" };
-  const node = nodes[location.nodeIndex];
-  if (node === undefined) return { status: "capture_failed" };
+  const outcome = await locateWithRetries(context, session, deadline, writeDiagnostic, retryDelayMs);
+  if (outcome.kind === "failed") return { status: outcome.status };
+  const { capture, nodes, location, node } = outcome.located;
+  let divTargets = outcome.located.divTargets;
 
   const remainingMs = deadline - performance.now();
   if (remainingMs <= 0 || signal.aborted) return { status: "reading_failed" };
