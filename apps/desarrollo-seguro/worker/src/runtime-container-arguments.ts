@@ -58,15 +58,22 @@ export function restrictedPrivacyBrowserArguments(network: string): string[] {
   ];
 }
 
+/**
+ * Argumentos del navegador de privacidad V1. Con la captura de rastreadores apagada (por defecto) son
+ * exactamente los de siempre; encendida, reenvía `DS_PUBLIC_AUDIT_V2_TRACKER_CAPTURE_ENABLED=true` al ejecutor.
+ * Especificación: agentic-guidelines/desarrollo-seguro/public-audit-v2-tracker-capture-wiring.md
+ */
 export function privacyBrowserArguments(
   containerName: string,
   network: string,
   image: string,
+  trackerCaptureEnabled = false,
 ): string[] {
   return [
     "run", "--interactive",
     "--name", containerName,
     ...restrictedPrivacyBrowserArguments(network),
+    ...(trackerCaptureEnabled ? ["--env", "DS_PUBLIC_AUDIT_V2_TRACKER_CAPTURE_ENABLED=true"] : []),
     image,
   ];
 }

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Pool, type PoolClient } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { assessPrivacy } from "@desarrolloseguro/core";
 import {
   provisionDevelopmentSecurityDatabase,
@@ -1190,5 +1190,110 @@ describePostgres.sequential(
       const evidence = evidenceByControl[controlId];
       return evidence ?? {};
     }
+  },
+);
+
+// D14: caracterización de los códigos de roles y propietario de desarrollo que
+// no tenían prueba. Cada caso arranca con el clúster limpio y borra lo que crea.
+type CodedFailure = { code: string; safeCause: string | undefined };
+
+async function failureOf(run: Promise<void>): Promise<CodedFailure> {
+  try {
+    await run;
+  } catch (error: unknown) {
+    return error as CodedFailure;
+  }
+  throw new Error("expected development provisioning to fail");
+}
+
+describePostgres.sequential(
+  "Development Security provisioning failure codes on a clean cluster",
+  () => {
+    const CHARACTERIZATION_DATABASE = "development_security_test_dev_error_codes";
+    let characterizationAdminPool: Pool | undefined;
+
+    function characterizationPool(): Pool {
+      if (!characterizationAdminPool) {
+        throw new Error("DS_TEST_DATABASE_URL_required");
+      }
+      return characterizationAdminPool;
+    }
+
+    function characterizationSettings(): ProvisioningSettings {
+      if (!ADMIN_DATABASE_URL) throw new Error("DS_TEST_DATABASE_URL_required");
+      return {
+        adminUrl: ADMIN_DATABASE_URL,
+        databaseName: CHARACTERIZATION_DATABASE,
+        migratorPassword: MIGRATOR_PASSWORD,
+        apiPassword: API_PASSWORD,
+        workerPassword: WORKER_PASSWORD,
+        isolatedTestOptIn: POSTGRES_TEST_OPT_IN_VALUE_FROM_ENV,
+      };
+    }
+
+    async function dropCharacterizationObjects(): Promise<void> {
+      const pool = characterizationPool();
+      await pool.query(`DROP DATABASE IF EXISTS "${CHARACTERIZATION_DATABASE}"`);
+      await pool.query("DROP ROLE IF EXISTS ds_worker, ds_api, ds_read, ds_migrator");
+    }
+
+    beforeAll(async () => {
+      if (!ADMIN_DATABASE_URL) return;
+      characterizationAdminPool = new Pool({ connectionString: ADMIN_DATABASE_URL, max: 1 });
+      const existing = await characterizationPool().query<{
+        database_exists: boolean;
+        role_count: number;
+      }>(
+        `SELECT
+           EXISTS(SELECT 1 FROM pg_database WHERE datname = $1) AS database_exists,
+           (SELECT count(*)::integer FROM pg_roles
+             WHERE rolname = ANY($2)) AS role_count`,
+        [CHARACTERIZATION_DATABASE, ["ds_read", "ds_migrator", "ds_api", "ds_worker"]],
+      );
+      if (
+        existing.rows[0]?.database_exists ||
+        existing.rows[0]?.role_count !== 0
+      ) {
+        throw new Error("development_security_test_cluster_must_be_clean");
+      }
+    });
+
+    afterEach(async () => {
+      if (!characterizationAdminPool) return;
+      await dropCharacterizationObjects();
+    });
+
+    afterAll(async () => {
+      if (!characterizationAdminPool) return;
+      try {
+        await dropCharacterizationObjects();
+      } finally {
+        await characterizationAdminPool.end();
+      }
+    });
+
+    it("fails with development_security_role_name_collision when ds_read exists without the managed comment", async () => {
+      await characterizationPool().query("CREATE ROLE ds_read NOLOGIN");
+
+      const failure = await failureOf(
+        provisionDevelopmentSecurityDatabase(characterizationSettings()),
+      );
+
+      expect(failure.code).toBe("development_security_role_name_collision");
+      expect(failure.safeCause).toBeUndefined();
+    });
+
+    it("fails with development_security_database_owner_mismatch when the target database is not owned by ds_migrator", async () => {
+      await characterizationPool().query(
+        `CREATE DATABASE "${CHARACTERIZATION_DATABASE}" OWNER postgres TEMPLATE template0 ENCODING 'UTF8'`,
+      );
+
+      const failure = await failureOf(
+        provisionDevelopmentSecurityDatabase(characterizationSettings()),
+      );
+
+      expect(failure.code).toBe("development_security_database_owner_mismatch");
+      expect(failure.safeCause).toBeUndefined();
+    });
   },
 );

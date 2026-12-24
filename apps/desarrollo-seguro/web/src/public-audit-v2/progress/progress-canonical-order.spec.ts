@@ -43,13 +43,15 @@ describe("orden canónico de las fases de la pantalla de espera", () => {
       const current = steps.findIndex((step) => step.status === "started");
       const passed = steps.filter((step) => step.statusLabel === "Superado").length;
       const stageIndex = Math.floor(position / 2);
-      // Antes de la fase actual todo es Superado y después todo Pendiente.
+      // Con `completed`, la siguiente fase (si la hay) aparece En curso a la espera de su started real (P-4).
+      const nextInProgress = event.progress?.code === "completed" && stageIndex + 1 < steps.length ? stageIndex + 1 : -1;
+      // Antes de la fase actual todo es Superado y después todo Pendiente, salvo esa siguiente En curso.
       steps.forEach((step, index) => {
         if (index < stageIndex) expect(step.statusLabel).toBe("Superado");
-        if (index > stageIndex) expect(step.statusLabel).toBe("Pendiente");
+        if (index > stageIndex) expect(step.statusLabel).toBe(index === nextInProgress ? "En curso" : "Pendiente");
       });
       if (current >= 0) {
-        expect(current).toBe(stageIndex);
+        expect(current).toBe(nextInProgress >= 0 ? nextInProgress : stageIndex);
         expect(current).toBeGreaterThanOrEqual(previousCurrent);
         previousCurrent = current;
       }
@@ -59,12 +61,12 @@ describe("orden canónico de las fases de la pantalla de espera", () => {
     expect(previousPassed).toBe(7);
   });
 
-  it("deterministic_checks completado ya no da por superadas «Anotar» ni «Probar el aviso»", () => {
+  it("deterministic_checks completado no da por superadas «Anotar» ni «Probar el aviso»; «Anotar» aparece En curso (P-4)", () => {
     const steps = presentProgress(at("deterministic_checks", "completed"), NOW).steps;
     const status = Object.fromEntries(steps.map((step) => [step.stage, step.statusLabel]));
     expect(status).toMatchObject({
       target_resolution: "Superado", navigation: "Superado", deterministic_checks: "Superado",
-      capture: "Pendiente", consent: "Pendiente", luna_analysis: "Pendiente", assembly: "Pendiente",
+      capture: "En curso", consent: "Pendiente", luna_analysis: "Pendiente", assembly: "Pendiente",
     });
   });
 });

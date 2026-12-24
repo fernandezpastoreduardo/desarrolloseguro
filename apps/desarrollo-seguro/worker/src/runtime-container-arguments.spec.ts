@@ -97,6 +97,33 @@ describe("runtime container arguments", () => {
     ]);
   });
 
+  it("keeps the privacy browser command identical to main when the tracker capture flag is off", () => {
+    const mainArguments = privacyBrowserArguments("browser-job", "privacy-egress-network", "privacy-browser:test");
+
+    expect(privacyBrowserArguments("browser-job", "privacy-egress-network", "privacy-browser:test", false)).toEqual(mainArguments);
+    expect(mainArguments).not.toContain("--env");
+    expect(mainArguments.join(" ")).not.toContain("DS_PUBLIC_AUDIT_V2_TRACKER_CAPTURE_ENABLED");
+  });
+
+  it("forwards the tracker capture flag to the privacy browser only as an env pair before the image", () => {
+    expect(privacyBrowserArguments("browser-job", "privacy-egress-network", "privacy-browser:test", true)).toEqual([
+      "run", "--interactive",
+      "--name", "browser-job",
+      "--network", "privacy-egress-network",
+      "--read-only",
+      "--user", "1001:1001",
+      "--cap-drop", "ALL",
+      "--security-opt", "no-new-privileges",
+      "--pids-limit", "128",
+      "--memory", "1024m",
+      "--cpus", "1",
+      "--shm-size", "128m",
+      "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m,uid=1001,gid=1001",
+      "--env", "DS_PUBLIC_AUDIT_V2_TRACKER_CAPTURE_ENABLED=true",
+      "privacy-browser:test",
+    ]);
+  });
+
   it("targets a caller-supplied Docker socket without changing remaining arguments", () => {
     expect(dockerCommandArguments("/run/docker/custom.sock", ["ps", "--quiet"])).toEqual([
       "--host", "unix:///run/docker/custom.sock", "ps", "--quiet",

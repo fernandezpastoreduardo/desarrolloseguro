@@ -21,7 +21,7 @@ Escribe solo el dominio (por ejemplo `example.org`, sin `https://`) y pulsa **So
 
 ![Vista de progreso: siete pasos sobre una pantalla oscura y, al lado, lo que se está comprobando ahora](img/public-audit-v2/progreso.jpg)
 
-Muestra los siete pasos del análisis sobre una «pantalla» oscura (también en tema claro) y, al lado, qué se está comprobando ahora. El estado de cada paso va siempre en texto, nunca solo en color:
+Muestra los siete pasos del análisis sobre una «pantalla» oscura (también en tema claro) y, al lado, qué se está comprobando ahora. Al terminar un paso, el siguiente se marca «En curso» enseguida, sin esperar a que el servidor confirme su inicio, para que la pantalla no parezca parada; tras el último paso se explica que se está dejando listo el informe. El estado de cada paso va siempre en texto, nunca solo en color:
 
 | Estado | Qué significa |
 | --- | --- |

@@ -14,6 +14,12 @@ import {
   quoteIdentifier,
   quoteLiteral,
 } from "./provisioning-sql-helpers.js";
+import {
+  createProvisioningErrorMapper,
+  PRODUCTION_SETUP_FAILED,
+  ProductionProvisioningError,
+  type ProvisioningError,
+} from "./provisioning-error.js";
 
 const BOOTSTRAP_ENABLED_VALUE = "1";
 const PRODUCTION_DATABASE_NAME = "desarrollo_seguro";
@@ -35,6 +41,24 @@ const ADMIN_URL_ERROR = "DS_PRODUCTION_ADMIN_URL_invalid";
 const CA_ERROR = "DS_PRODUCTION_TLS_CA_invalid";
 const PEM_CERTIFICATE_PATTERN =
   /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g;
+// La clase, el catálogo y el mapeador viven en provisioning-error.ts; aquí solo
+// se fija el código de respaldo de producción y se reexporta la clase.
+export { ProductionProvisioningError };
+
+const productionFailureMapper = createProvisioningErrorMapper(
+  PRODUCTION_SETUP_FAILED,
+  (code, safeCause) => new ProductionProvisioningError(code, safeCause),
+);
+
+export function toProductionProvisioningError(
+  error: unknown,
+): ProvisioningError {
+  return productionFailureMapper.toError(error);
+}
+
+export function describeProductionProvisioningFailure(error: unknown): string {
+  return productionFailureMapper.describe(error);
+}
 
 export interface ProductionProvisioningSettings {
   adminUrl: string;
@@ -136,6 +160,16 @@ export function assertSafeProductionProvisioningTarget(
 }
 
 export async function provisionProductionDevelopmentSecurityDatabase(
+  rawSettings: unknown,
+): Promise<void> {
+  try {
+    await runProductionProvisioningSteps(rawSettings);
+  } catch (error) {
+    throw toProductionProvisioningError(error);
+  }
+}
+
+async function runProductionProvisioningSteps(
   rawSettings: unknown,
 ): Promise<void> {
   const settings = assertSafeProductionProvisioningTarget(rawSettings);
@@ -630,10 +664,8 @@ if (
       readProductionProvisioningSettingsFromEnvironment(process.env),
     );
     process.stdout.write("development_security_production_database_ready\n");
-  } catch {
-    process.stderr.write(
-      "development_security_production_database_setup_failed\n",
-    );
+  } catch (error: unknown) {
+    process.stderr.write(`${describeProductionProvisioningFailure(error)}\n`);
     process.exitCode = 1;
   }
 }
