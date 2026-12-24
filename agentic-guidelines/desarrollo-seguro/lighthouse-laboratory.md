@@ -133,4 +133,4 @@ La CSP generada por `build-public-site-assets.mjs` usa hashes y `'strict-dynamic
 
 ## Paridad de la imagen Docker
 
-La etapa `development-security-lighthouse` del `Dockerfile` usa la imagen oficial de Playwright con la **misma versión** que `@playwright/test` de `apps/desarrollo-seguro/web`, porque el laboratorio resuelve Chromium a través de ese paquete. Un test de `scripts/lighthouse-lab.spec.mjs` lo comprueba. Si se actualiza uno, se actualiza el otro en el mismo cambio.
+La etapa `development-security-lighthouse` del `Dockerfile` usa la imagen oficial de Playwright con la **misma versión** que `@playwright/test` de `apps/desarrollo-seguro/web`, porque el laboratorio resuelve Chromium a través de ese paquete. Un test de `scripts/lighthouse-lab.spec.mjs` lo comprueba. Si se actualiza uno, se actualiza el otro en el mismo cambio. La etapa `development-security-privacy-browser` sigue la misma regla con `playwright` de `apps/desarrollo-seguro/worker`. Ambas comprobaciones están en `scripts/playwright-image-version-policy.spec.mjs`, que se ejecuta en `scripts/ci-preflight.sh`.
