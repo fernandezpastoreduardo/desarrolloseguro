@@ -202,6 +202,7 @@ const MIGRATIONS = [
   { version: "094_public_audit_admission_legacy_domain_profile", file: "094_public_audit_admission_legacy_domain_profile.sql" },
   { version: "095_public_audit_evidence_retention", file: "095_public_audit_evidence_retention.sql" },
   { version: "096_privacy_observation_failure_diagnostics", file: "096_privacy_observation_failure_diagnostics.sql" },
+  { version: "097_public_audit_reserved_hostname_suffix", file: "097_public_audit_reserved_hostname_suffix.sql" },
   { version: "098_public_audit_failure_category", file: "098_public_audit_failure_category.sql" },
   { version: "099_public_audit_failure_category_retention", file: "099_public_audit_failure_category_retention.sql" },
 ] as const;

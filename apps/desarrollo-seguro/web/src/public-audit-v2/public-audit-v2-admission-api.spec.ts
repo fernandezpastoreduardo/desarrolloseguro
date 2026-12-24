@@ -30,6 +30,27 @@ describe("requestAnalysis", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("rejects a percent sign with its own code before any request (T6, regla de «%»)", async () => {
+    const { api, fetchMock } = apiWith(json({}));
+    expect(await code(api.requestAnalysis("ex%41mple.com"))).toBe("hostname_percent_encoding");
+    expect(await code(api.requestAnalysis("example%2Ecom"))).toBe("hostname_percent_encoding");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects a reserved name or suffix with hostname_reserved_suffix before any request (H6)", async () => {
+    const { api, fetchMock } = apiWith(json({}));
+    for (const input of ["localhost", "x.test", "printer.local", "x.example.localhost"]) {
+      expect(await code(api.requestAnalysis(input))).toBe("hostname_reserved_suffix");
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps accepting a valid IDN hostname in canonical form (T6, criterio 5)", async () => {
+    const { api, fetchMock } = apiWith(json({ hostname: "xn--bcher-kva.de", targetUrl: "https://xn--bcher-kva.de/", state: "queued", jobId: JOB }, 202));
+    await expect(api.requestAnalysis("bücher.de")).resolves.toEqual({ hostname: "xn--bcher-kva.de", jobId: JOB, state: "queued" });
+    expect((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[0]).toBe("/api/desarrollo-seguro/v1/public-audit-v2/domains/xn--bcher-kva.de/analysis-requests");
+  });
+
   it.each([
     [404, {}, "unavailable"], [429, {}, "rate_limited"], [409, {}, "domain_unavailable"],
     [503, { message: "public_audit_v2_capacity_reached" }, "capacity"], [503, { message: "development_security_unavailable" }, "http_error"],

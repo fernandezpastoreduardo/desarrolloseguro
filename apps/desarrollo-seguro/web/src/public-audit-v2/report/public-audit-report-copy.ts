@@ -37,7 +37,7 @@ const CAUSE_LABELS: Record<string, string> = {
   capture_protocol_failed: "El navegador de captura no pudo abrir o recorrer la página.",
   capture_budget_exceeded: "La observación superó los límites de peticiones o de tamaño y se detuvo.",
   assessment_incomplete: "La evaluación no pudo completarse con la evidencia disponible.",
-  consent_browser_navigation_blocked: "El navegador no pudo cargar la página para la etapa de consentimiento por una navegación bloqueada.",
+  consent_browser_navigation_blocked: "El navegador no pudo cargar la página para la etapa de consentimiento porque la navegación no pudo finalizar.",
   consent_browser_timeout: "El navegador no pudo cargar la página para la etapa de consentimiento por tiempo agotado.",
   consent_browser_network_failed: "El navegador no pudo cargar la página para la etapa de consentimiento por un fallo de red.",
   consent_browser_other_failure: "El navegador no pudo cargar la página para la etapa de consentimiento por otro fallo del navegador.",

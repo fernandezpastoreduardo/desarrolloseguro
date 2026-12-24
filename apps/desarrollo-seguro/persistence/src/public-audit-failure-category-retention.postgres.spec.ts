@@ -22,6 +22,14 @@ function cutoffDaysAgo(days: number): Date {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1_000);
 }
 
+// La función compara el corte con now() de la base; un corte calculado en el reloj del cliente justo en la
+// frontera de 90 días puede quedar por delante por unos milisegundos (sesgo de reloj). Un margen de un minuto
+// mantiene el corte dentro de «anterior a 90 días» y evita esa carrera.
+const PURGE_BOUNDARY_MARGIN_MS = 60_000;
+function purgeCutoff(): Date {
+  return new Date(cutoffDaysAgo(RETENTION_CUTOFF_DAYS).getTime() - PURGE_BOUNDARY_MARGIN_MS);
+}
+
 type JobRow = {
   id: string;
   state: string;
@@ -88,7 +96,7 @@ describePostgres.sequential("public audit V2 failure category retention PostgreS
 
     const result = await admin.query<{ cleared: number }>(
       "SELECT public.ds_purge_failed_job_categories($1) AS cleared",
-      [cutoffDaysAgo(RETENTION_CUTOFF_DAYS)],
+      [purgeCutoff()],
     );
     expect(result.rows[0]?.cleared).toBeGreaterThanOrEqual(1);
 
@@ -102,7 +110,7 @@ describePostgres.sequential("public audit V2 failure category retention PostgreS
   });
 
   it("is idempotent: a second run over the same window clears nothing", async () => {
-    const cutoff = cutoffDaysAgo(RETENTION_CUTOFF_DAYS);
+    const cutoff = purgeCutoff();
     await admin.query("SELECT public.ds_purge_failed_job_categories($1)", [cutoff]);
     const second = await admin.query<{ cleared: number }>(
       "SELECT public.ds_purge_failed_job_categories($1) AS cleared",

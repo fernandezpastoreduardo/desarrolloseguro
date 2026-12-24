@@ -362,7 +362,13 @@ function parseReferences(input: unknown, available: ReadonlySet<string>): string
 }
 
 function isCanonicalHostname(input: unknown): input is string {
-  return typeof input === "string" && normalizeHostname(input) === input;
+  if (typeof input !== "string") return false;
+  try {
+    return normalizeHostname(input) === input;
+  } catch {
+    // El módulo canónico lanza ante entradas no válidas (p. ej. «%»): no son canónicas.
+    return false;
+  }
 }
 
 function isCanonicalUtc(input: unknown): input is string {

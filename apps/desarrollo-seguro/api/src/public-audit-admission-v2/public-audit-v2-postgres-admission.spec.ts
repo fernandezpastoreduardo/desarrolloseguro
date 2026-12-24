@@ -18,6 +18,8 @@ describe("PostgresPublicAuditV2RequestQueue", () => {
       .rejects.toMatchObject({ name: "ScanHostnameError", code: "scan_hostname_not_canonical" });
     await expect(new PostgresPublicAuditV2RequestQueue(p as never).enqueue("example.org.", "https://example.org/"))
       .rejects.toMatchObject({ code: "scan_hostname_not_canonical" });
+    await expect(new PostgresPublicAuditV2RequestQueue(p as never).enqueue("ex%41mple.org", "https://example.org/"))
+      .rejects.toMatchObject({ code: "scan_hostname_not_canonical" });
     expect(p.query).not.toHaveBeenCalled();
   });
 
