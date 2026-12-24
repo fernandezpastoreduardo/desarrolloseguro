@@ -72,7 +72,7 @@ Estas reglas proceden de [`../legal-evidence-and-sanctions.md`](../legal-evidenc
 
 Las siguientes capacidades **no existen hoy** y no se implementan con este procedimiento. Quedan registradas en [`../../wanna-bes.md`](../../wanna-bes.md) como pendientes:
 
-- **Retirar o anotar un informe publicado.** `public.ds_public_audit_reports` es inmutable: un trigger (`ds_reject_report_mutation`) rechaza `UPDATE` y `DELETE`. No hay función de retirada ni de anotación del informe anterior; la corrección se hace solo publicando un informe nuevo.
+- **Retirar o anotar un informe publicado.** `public.ds_public_audit_reports` es inmutable: el trigger `ds_public_audit_reports_immutable` (migración 085) ejecuta `ds_reject_report_mutation()` y rechaza `UPDATE` y `DELETE`. No hay función de retirada ni de anotación del informe anterior; la corrección se hace solo publicando un informe nuevo.
 - **Aviso visible de rectificación en el informe.** El informe público no muestra ninguna marca de corrección ni enlace al procedimiento.
 - **Exclusión de un dominio del historial.** La lectura pública filtra por `domains.opted_out_at IS NULL`, pero la aplicación no establece esa marca. No hay flujo para hacerlo desde una solicitud.
 - **Registro de solicitudes en base de datos.** No existe tabla ni función para registrar casos. La constancia es manual y fuera del sistema.
