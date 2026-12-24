@@ -182,3 +182,9 @@ test("cleanup removes only this run's labeled resources and the exact Compose pr
   assert.ok(runner.indexOf("compose stop --timeout 30 development-security-worker") < runner.indexOf("cleanup_labeled_runtime_resources || status=1"));
   assert.ok(runner.lastIndexOf("compose down --volumes --remove-orphans") < runner.lastIndexOf("cleanup_labeled_runtime_resources || status=1"));
 });
+
+test("LAB-04 enables the V2 transport facts flag on the worker and coordinator (EE1: sin bandera no hay hallazgo https ni nota)", () => {
+  // Sin DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED=true la portada http sin redirección no produce la fila transport_http_homepage.
+  assert.match(runner, /development-security-worker:\n\s+environment:\n\s+NODE_ENV: production\n\s+DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED: "true"/u);
+  assert.match(runner, /development-security-runtime-coordinator:\n\s+environment:\n\s+DS_RUNTIME_EXECUTOR_IMAGE[^\n]*\n(?:\s+[A-Z_]+:[^\n]*\n)*?\s+DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED: "true"/u);
+});

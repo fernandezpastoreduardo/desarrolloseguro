@@ -277,6 +277,7 @@ services:
       DS_LAB_BROKER_IMAGE: "desarrolloseguro-public-audit-lab-broker:${RUN_ID}"
       DS_LAB_PRIVACY_EGRESS_IMAGE: "desarrolloseguro-public-audit-lab-privacy-egress:${RUN_ID}"
       DS_LAB_DOCKER_REAL_BIN: /usr/bin/docker
+      DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED: "true"
     volumes:
       - type: bind
         source: "${SHIM_SOURCE}"
@@ -285,6 +286,7 @@ services:
   development-security-worker:
     environment:
       NODE_ENV: production
+      DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED: "true"
   development-security-processor-auditor:
     environment:
       AUDIT_ENABLED: "false"
