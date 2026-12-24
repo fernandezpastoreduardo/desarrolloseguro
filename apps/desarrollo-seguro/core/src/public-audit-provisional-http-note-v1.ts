@@ -10,7 +10,7 @@ export const PUBLIC_AUDIT_PROVISIONAL_HTTP_NOTE_CAP_V1 = 50;
 
 /** Literal aprobado (dictamen n.º 23 A). No se reescribe ni se parafrasea. */
 export const PUBLIC_AUDIT_PROVISIONAL_HTTP_NOTE_LITERAL_V1 =
-  "Nota provisional. La evaluación global está limitada a un máximo de 50 sobre 100 por una deficiencia técnica acreditada, conforme a los criterios de evaluación de DesarrolloSeguro. La observación del sitio quedó incompleta y la nota podría cambiar si se completa el análisis.";
+  "Nota provisional no disponible. La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo acreditado. La observación quedó incompleta y no permite calcular una nota numérica completa.";
 
 export type ProvisionalHttpNoteFindingInput = {
   readonly findingCode: string;
