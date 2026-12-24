@@ -367,6 +367,33 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
     expect(result).toEqual({ outcome: "failed", analysisId: CLAIM.analysisId, failureCode: "report_validation_failed", stage: "assembly", failureCause: "assembly_failed" });
   });
 
+  it("records the safe exception name and message of an assembly failure without cookie or host data", async () => {
+    const written: string[] = [];
+    const spy = vi.spyOn(process.stderr, "write").mockImplementation((chunk: string | Uint8Array) => {
+      written.push(String(chunk));
+      return true;
+    });
+    try {
+      const { instance } = processor({
+        observe: async () => observed({
+          cookies: [
+            { ...analyticsCookie, name: "sid", domain: "example.org" },
+            { ...analyticsCookie, name: "sid", domain: "example.org", session: true },
+          ],
+        }),
+      });
+      await instance.execute(CLAIM, signal());
+    } finally {
+      spy.mockRestore();
+    }
+    const lines = written.join("").split("\n").filter((line) => line.includes("public_audit_stage_error"));
+    expect(lines).toHaveLength(1);
+    const event = JSON.parse(lines[0]!) as Record<string, unknown>;
+    expect(event).toMatchObject({ type: "public_audit_stage_error", stage: "assembly", errorName: expect.any(String), errorMessage: expect.any(String) });
+    expect(lines[0]).not.toContain("sid");
+    expect(lines[0]).not.toContain("example.org");
+  });
+
   it("paso 2b-ii: a non-applied afterReject publishes nothing in the rejected phase", async () => {
     const { instance } = processor({
       afterReject: true,

@@ -1,5 +1,6 @@
 import { normalizeHostname } from "@desarrolloseguro/core";
 import type { PublicAuditV2ResponseShape } from "./public-audit-v2-browser-response-shape.js";
+import { writeSafeStageError } from "./public-audit-safe-error.js";
 import {
   readPublicAuditV2ConsentDiagnosis,
   type PublicAuditV2ConsentDecisionSummary,
@@ -270,7 +271,10 @@ async function executeClaim(
 
     const execution = Promise.resolve().then(() =>
       processor.execute({ ...claim, analysisId: claim.jobId }, processorController.signal))
-      .then((result): ProcessorSettlementV2 => ({ kind: "fulfilled", result }), (): ProcessorSettlementV2 => ({ kind: "rejected" }));
+      .then((result): ProcessorSettlementV2 => ({ kind: "fulfilled", result }), (error: unknown): ProcessorSettlementV2 => {
+        writeSafeStageError("processor", error);
+        return { kind: "rejected" };
+      });
     const completion = await waitForProcessor(execution, processorController, processorTimeoutMs, cleanupGraceMs);
     acceptingProgress = false;
     await progressWrites;

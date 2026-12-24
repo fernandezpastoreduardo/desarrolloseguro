@@ -1341,7 +1341,7 @@ describe("createDockerRuntimeSessionFactory", () => {
       attempt: 1,
       causeCode: "docker_removal_in_progress",
       operation: "container_rm",
-      timeoutMs: 3000,
+      timeoutMs: 10000,
     });
   });
 

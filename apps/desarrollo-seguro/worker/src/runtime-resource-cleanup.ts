@@ -8,6 +8,11 @@ import type {
 } from "./runtime-diagnostics.js";
 
 export const DOCKER_CLEANUP_COMMAND_TIMEOUT_MS = 3_000;
+/**
+ * `docker rm --force` espera a detener y desmontar el contenedor: bajo carga supera los 3 s.
+ * Al vencer el timeout el CLI se corta, pero el daemon sigue eliminando el contenedor.
+ */
+export const DOCKER_CLEANUP_CONTAINER_TIMEOUT_MS = 10_000;
 export const DOCKER_CLEANUP_ATTEMPTS = 3;
 export const DOCKER_CLEANUP_RETRY_DELAY_MS = 100;
 
@@ -31,14 +36,16 @@ export async function removeContainer(
   diagnostic: RuntimeDiagnosticWriter,
   runDocker: RuntimeCleanupDockerCommand,
 ): Promise<boolean> {
+  // Idempotente: «no such container» o «removal ... is already in progress» (un rm anterior sigue borrándolo) = eliminado.
   return runDockerCleanup(
     dockerBinary,
     ["rm", "--force", containerName],
     dockerSocketPath,
-    /\bno such container:/iu,
+    /\bno such container:|\bremoval of container\b.*\bis already in progress\b/iu,
     stage,
     diagnostic,
     runDocker,
+    DOCKER_CLEANUP_CONTAINER_TIMEOUT_MS,
   );
 }
 
@@ -86,6 +93,7 @@ export async function runDockerCleanup(
   stage: RuntimeDiagnosticStage,
   diagnostic: RuntimeDiagnosticWriter,
   runDocker: RuntimeCleanupDockerCommand,
+  timeoutMs = DOCKER_CLEANUP_COMMAND_TIMEOUT_MS,
 ): Promise<boolean> {
   let lastCauseCode: RuntimeDiagnosticCode;
   const operation = cleanupOperationOf(args);
@@ -98,7 +106,7 @@ export async function runDockerCleanup(
         undefined,
         undefined,
         false,
-        DOCKER_CLEANUP_COMMAND_TIMEOUT_MS,
+        timeoutMs,
         dockerSocketPath,
         absentResourcePattern,
       );
@@ -113,7 +121,7 @@ export async function runDockerCleanup(
           attempt: attempt + 1,
           causeCode: lastCauseCode,
           operation,
-          timeoutMs: DOCKER_CLEANUP_COMMAND_TIMEOUT_MS,
+          timeoutMs,
         });
         return false;
       }
@@ -124,7 +132,7 @@ export async function runDockerCleanup(
         attempt: attempt + 1,
         causeCode: lastCauseCode,
         operation,
-        timeoutMs: DOCKER_CLEANUP_COMMAND_TIMEOUT_MS,
+        timeoutMs,
       });
       await new Promise((resolve) => setTimeout(resolve, DOCKER_CLEANUP_RETRY_DELAY_MS));
     }

@@ -37,6 +37,8 @@ describe("classifyDockerCommandFailure", () => {
     ["permission denied; cannot connect to the docker daemon", "docker_permission_denied"],
     ["cannot connect to the docker daemon", "docker_daemon_unavailable"],
     ["removal is already in progress", "docker_removal_in_progress"],
+    // Texto real del daemon (Docker 29, medido en laboratorio): el nombre del contenedor va en medio.
+    ["Error response from daemon: removal of container development-security-executor-1 is already in progress", "docker_removal_in_progress"],
     ["volume is in use", "docker_resource_in_use"],
     ["unclassified failure", "docker_runtime_command_failed"],
   ])("maps Docker output to %s", (output, code) => {

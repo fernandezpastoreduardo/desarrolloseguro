@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   DOCKER_CLEANUP_ATTEMPTS,
   DOCKER_CLEANUP_COMMAND_TIMEOUT_MS,
+  DOCKER_CLEANUP_CONTAINER_TIMEOUT_MS,
   DOCKER_CLEANUP_RETRY_DELAY_MS,
   isBrokerCleanupComplete,
   removeContainer,
@@ -28,7 +29,7 @@ describe("runtime resource cleanup", () => {
     const call = runDocker.mock.calls[0]!;
     expect(call.slice(0, 8)).toEqual([
       "docker", ["rm", "--force", "worker-1"], undefined, undefined,
-      undefined, false, DOCKER_CLEANUP_COMMAND_TIMEOUT_MS, "/run/docker.sock",
+      undefined, false, DOCKER_CLEANUP_CONTAINER_TIMEOUT_MS, "/run/docker.sock",
     ]);
     expect((call[8] as RegExp).test("Error response from daemon: No such container: worker-1")).toBe(true);
     expect(diagnostic).not.toHaveBeenCalled();
@@ -85,6 +86,40 @@ describe("runtime resource cleanup", () => {
       causeCode: "docker_command_timeout", operation: "container_rm", timeoutMs: DOCKER_CLEANUP_COMMAND_TIMEOUT_MS,
     });
     expect(JSON.stringify(diagnostics)).not.toContain("container-1");
+  });
+
+  it("treats a container removal already in progress as removed after a slow forced rm", async () => {
+    vi.useFakeTimers();
+    // Daemon falso: la eliminación forzada de worker-1 tarda 15 s en completarse. El CLI del primer intento
+    // se corta al vencer su timeout, pero el daemon sigue borrando; el reintento ve «already in progress».
+    const DAEMON_REMOVAL_MS = 15_000;
+    let daemonRemoving = false;
+    const diagnostics: RuntimeDiagnosticEvent[] = [];
+    const runDocker = vi.fn((
+      _bin: string, _args: string[], _input?: string, _signal?: AbortSignal, _max?: number,
+      _allowNonZero?: boolean, timeoutMs?: number, _sock?: string, accept?: RegExp,
+    ): Promise<string> => {
+      if (runDocker.mock.calls.length === 1) {
+        daemonRemoving = true;
+        setTimeout(() => { daemonRemoving = false; }, DAEMON_REMOVAL_MS);
+        return new Promise<string>((_resolve, reject) => {
+          setTimeout(() => reject(new Error("docker_command_timeout")), timeoutMs);
+        });
+      }
+      const stderr = "Error response from daemon: removal of container worker-1 is already in progress";
+      if (daemonRemoving && accept?.test(stderr)) return Promise.resolve("");
+      return Promise.reject(new Error("docker_runtime_command_failed"));
+    });
+
+    const removed = removeContainer("docker", "worker-1", "/run/docker.sock", "executor_container_cleanup", (event) => diagnostics.push(event), runDocker);
+    await vi.runAllTimersAsync();
+
+    await expect(removed).resolves.toBe(true);
+    expect(runDocker).toHaveBeenCalledTimes(2);
+    expect(runDocker.mock.calls[0]?.[6]).toBe(DOCKER_CLEANUP_CONTAINER_TIMEOUT_MS);
+    // Escenario válido: el daemon termina después de que el CLI haya vencido su timeout.
+    expect(DAEMON_REMOVAL_MS).toBeGreaterThan(DOCKER_CLEANUP_CONTAINER_TIMEOUT_MS);
+    expect(diagnostics.map((event) => event.code)).toEqual(["runtime_cleanup_retry"]);
   });
 
   it("accepts a process already closed or waits for its close event", async () => {
