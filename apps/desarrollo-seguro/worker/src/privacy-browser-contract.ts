@@ -111,14 +111,25 @@ function isNetworkRequestMetadata(value: unknown): boolean {
   return true;
 }
 
+// Labels as the browser's URL parser emits them: underscores stay allowed (WHATWG accepts them) and
+// bracketed IPv6 literals are left to the URL parser. Only the empty-label and hyphen-edge defects are new here.
+const DNS_LABEL_PATTERN = /^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?$/iu;
+
 function isSafeHostname(value: unknown): boolean {
   if (typeof value !== "string" || value.length < 1 || value.length > 253) return false;
+  if (!hasWellFormedLabels(value)) return false;
   try {
     const parsed = new URL(`https://${value}`);
     return parsed.hostname.toLowerCase() === value.toLowerCase() && !parsed.username && !parsed.password;
   } catch {
     return false;
   }
+}
+
+function hasWellFormedLabels(value: string): boolean {
+  if (/^\[.*\]$/u.test(value)) return true;
+  const name = value.endsWith(".") ? value.slice(0, -1) : value;
+  return name.split(".").every((label) => DNS_LABEL_PATTERN.test(label));
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

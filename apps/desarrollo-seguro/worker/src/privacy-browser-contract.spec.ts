@@ -87,6 +87,23 @@ describe("privacy browser response contract", () => {
     expect(() => parsePrivacyBrowserObservation({ ...observation, accept: { ...observation.accept,
       withdrawal: { ...withdrawal, reasonCode: "success" } } }, EXPECTED)).toThrow("executor_response_invalid");
   });
+
+  it("rejects redirect hostnames with malformed DNS labels", () => {
+    for (const hostname of ["a..b.example.com", "-a.example.com", "a-.example.com", `${"a".repeat(64)}.example.com`]) {
+      const observation = makeObservation();
+      (observation.initial.phaseEvidence.networkRequests as unknown[]).push({ redirectToHostname: hostname });
+      expect(() => parsePrivacyBrowserObservation(observation, EXPECTED), hostname).toThrow("executor_response_invalid");
+    }
+  });
+
+  it("keeps accepting redirect hostnames that the browser reports as valid", () => {
+    for (const hostname of ["EXAMPLE.com", "example.com.", "a_b.example.com", "192.0.2.1", "[2001:db8::1]",
+      `${"a".repeat(63)}.example.com`, "xn--espaa-rta.example"]) {
+      const observation = makeObservation();
+      (observation.initial.phaseEvidence.networkRequests as unknown[]).push({ redirectToHostname: hostname });
+      expect(parsePrivacyBrowserObservation(observation, EXPECTED).status, hostname).toBe("partial");
+    }
+  });
 });
 
 function makeObservation() {
