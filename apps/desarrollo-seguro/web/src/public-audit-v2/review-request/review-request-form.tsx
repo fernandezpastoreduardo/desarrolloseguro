@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { REVIEW_REQUEST_COPY as copy } from "../copy/review-request-copy.js";
 import type { ReviewRequestApi, ReviewRequestBody } from "./review-request-api.js";
 import { REVIEW_TEXT_LIMIT, ReviewRequestTextArea, reviewTextLength } from "./review-request-text-area.js";
@@ -19,7 +19,8 @@ export function ReviewRequestForm({ reportId, hostname, api }: Props) {
   const evidenceRef = useRef<HTMLTextAreaElement>(null);
   const acknowledgementRef = useRef<HTMLParagraphElement>(null);
 
-  useEffect(() => {
+  // En la misma tarea que pinta el acuse: el botón desaparece y el foco no pasa ni un instante por <body>.
+  useLayoutEffect(() => {
     if (status === "received") acknowledgementRef.current?.focus();
   }, [status]);
 

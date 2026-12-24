@@ -138,7 +138,7 @@ Toda solicitud identificable recibe una respuesta de cierre. **No es admisible r
 3. Una solicitud RGPD sin verificación de identidad no se admite y se pide la verificación.
 4. Toda solicitud identificable recibe una de las cuatro respuestas de cierre; no existe cierre sin respuesta.
 5. La respuesta desestimada usa el texto literal del dictamen.
-6. Tras el envío se muestra el acuse literal; el aviso literal aparece antes del envío.
+6. Tras el envío se muestra el acuse literal; el aviso literal aparece antes del envío. El acuse entra en la página ya con el foco (no en una tarea posterior al pintado).
 7. El enlace de un informe caducado muestra «Este informe ya no está disponible.» y no revela si existió.
 8. El informe publicado no se modifica en ningún caso (trigger intacto).
 9. El formulario no carga scripts ni recursos de terceros; no hay rastreadores.
