@@ -502,14 +502,61 @@ describe("ScanJobProcessor", () => {
     expect(JSON.stringify(savedReport)).not.toContain("93.184.216.34");
   });
 
-  it("validates the claimed hostname before invoking the executor", async () => {
+  it("terminally fails a claimed job with an invalid hostname instead of leaving it claimed", async () => {
     const unsafeJob = { ...JOB, hostname: "127.0.0.1" };
     const store = makeStore(unsafeJob);
+    // Doble con estado: el trabajo se reclama una vez; si queda colgado, no volvería a ser "idle".
+    vi.mocked(store.claimNextScan)
+      .mockResolvedValueOnce(unsafeJob)
+      .mockResolvedValue(null);
+    const finalStates: string[] = [];
+    vi.mocked(store.failScan).mockImplementation(async (_id, _lease, code) => {
+      finalStates.push(`failed:${code}`);
+      return "failed";
+    });
     const executor = { execute: vi.fn().mockResolvedValue(RESULT) };
     const processor = new ScanJobProcessor(store, executor);
 
-    await expect(processor.processNext()).rejects.toThrow("invalid_hostname");
+    await expect(processor.processNext()).resolves.toBe("failed");
     expect(executor.execute).not.toHaveBeenCalled();
+    expect(store.completeScan).not.toHaveBeenCalled();
+    expect(store.failScan).toHaveBeenCalledWith(
+      JOB.id,
+      JOB.leaseToken,
+      "executor_failed",
+      unsafeJob.attempts,
+      { stage: "executor", code: "executor_application_failed" },
+    );
+    await expect(processor.processNext()).resolves.toBe("idle");
+    expect(finalStates).toEqual(["failed:executor_failed"]);
+  });
+
+  it("marks the job lease lost when a progress report finds the lease replaced", async () => {
+    const store = {
+      ...makeStore(JOB),
+      // Progreso inicial aceptado; el primer evento del ejecutor encuentra el lease reemplazado.
+      updateScanProgress: vi.fn()
+        .mockResolvedValueOnce(true)
+        .mockResolvedValueOnce(false),
+    };
+    let receivedSignal: AbortSignal | undefined;
+    const executor = {
+      execute: vi.fn(async (
+        _job: ClaimedScanJob,
+        signal: AbortSignal,
+        onProgress?: (event: { aspect: "ethics"; state: "running" }) => Promise<void>,
+      ) => {
+        receivedSignal = signal;
+        await onProgress?.({ aspect: "ethics", state: "running" });
+        return RESULT;
+      }),
+    };
+    const processor = new ScanJobProcessor(store, executor);
+
+    await expect(processor.processNext()).resolves.toBe("lease_lost");
+    expect(receivedSignal?.aborted).toBe(true);
+    expect(store.completeScan).not.toHaveBeenCalled();
+    expect(store.failScan).not.toHaveBeenCalled();
   });
 
   it("retries and does not persist a verdict that contradicts the required checks", async () => {
