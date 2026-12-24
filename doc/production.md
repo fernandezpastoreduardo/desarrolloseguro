@@ -10,7 +10,7 @@ Desarrollo Seguro tiene su propio archivo [`compose.production.yaml`](../compose
 - `development-security-worker`: consume trabajos y solo tiene acceso a PostgreSQL y al socket Unix del coordinador.
 - `development-security-processor-auditor`: auditor de procesadores; el worker depende de él (`depends_on`).
 - `development-security-runtime-coordinator`: proceso aislado sin red con acceso al socket Docker; crea únicamente executor/broker por trabajo.
-- `development-security-retention-scheduler`: scheduler diario con el rol `ds_retention`, sin puertos ni egress.
+- `development-security-retention-scheduler`: scheduler diario con el rol `ds_retention`, sin puertos ni egress. Si su configuración es inválida, emite `retention_scheduler_failed` por stderr con un código catalogado (sin URI, usuario ni contraseña) y termina con código 1.
 - `development-security-certification-scheduler`: revisa cada cinco minutos si hay auditorías de certificación de más de 40 minutos y las encola con el rol `ds_retention`, sin puertos ni egress.
 - `development-security-web`: Nginx con archivos estáticos y proxy TLS a la API. No publica puertos del host y se une a la red de entrada dedicada `development-security-ingress`.
 
