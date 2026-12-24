@@ -5,6 +5,7 @@ import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-
 import type { PublicAuditV2BrowserDiagnostic } from "./public-audit-v2-browser-diagnostic.js";
 import type { PublicAuditV2ConsentDiagnosis } from "./public-audit-v2-consent-stage-diagnosis.js";
 import type { PublicAuditV2NetworkMeasurement } from "./public-audit-v2-network-stage.js";
+import { consentBrowserCauseOf } from "./public-audit-v2-consent-browser-cause.js";
 import type { PublicAuditProcessorSuccessV2 } from "./public-audit-worker-loop-v2.js";
 import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 
@@ -33,6 +34,7 @@ export type PublicAuditIncompleteResultInputV2 = {
  */
 export function assembleIncompleteProcessorResultV2(input: PublicAuditIncompleteResultInputV2): PublicAuditProcessorSuccessV2 {
   const { measurement, targetUrl } = input;
+  const consentObservationCause = input.consentDiagnosis === undefined ? null : consentBrowserCauseOf(input.consentDiagnosis.codes);
   const { run, captureFacts, report } = assemblePublicAuditBaselineAggregateV2({
     capture: input.capture,
     reportId: measurement.reportId,
@@ -42,6 +44,7 @@ export function assembleIncompleteProcessorResultV2(input: PublicAuditIncomplete
     captureCauseCode: input.captureCauseCode,
     ...(measurement.transportHttpHomepage === undefined ? {} : { transportHttpHomepage: measurement.transportHttpHomepage }),
     ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
+    ...(consentObservationCause === null ? {} : { consentObservationCause }),
     ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
   });

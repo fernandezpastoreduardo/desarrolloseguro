@@ -27,6 +27,7 @@ import { projectIdentifierTransmissionEvidenceV2 } from "./public-audit-identifi
 import { projectPublicAuditNavigationFactsToEventsV1 } from "./public-audit-navigation-facts-projector-v2.js";
 import { composePublicAuditRunV2, type PublicAuditRunComposerV2Result } from "./public-audit-run-composer-v2.js";
 import { composePublicAuditReportV2 } from "./public-audit-report-composer-v2.js";
+import type { ConsentBrowserCauseV2 } from "./public-audit-v2-consent-browser-cause.js";
 import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 
 export type PublicAuditBaselineAggregateInputV2 = {
@@ -48,6 +49,11 @@ export type PublicAuditBaselineAggregateInputV2 = {
    * incompleto, con la causa genérica. Presente: con transporte, navegador y etapa resuelta el agregado es COMPLETO.
    */
   consentStage?: PublicAuditPublishedConsentStageV2;
+  /**
+   * Causa pública del navegador en la etapa de consentimiento con motivo `observation_failed` (spec
+   * `public-audit-v2-observation-causes.md`, sección 3). Ausente: la causa sigue siendo `consent_observation_failed`.
+   */
+  consentObservationCause?: ConsentBrowserCauseV2;
   /** Nota V3 (T5b). Ausente o apagada, el informe no cambia. */
   scoreV3?: PublicAuditScoreV3PublicationOption;
   /** Señal interna de la etapa de ausencia (spec T5c). Solo alimenta la nota V3; no entra en el informe. */
@@ -55,6 +61,10 @@ export type PublicAuditBaselineAggregateInputV2 = {
 };
 
 const UNREACHED = "capture_observation_incomplete";
+
+function consentStageCauseOf(motive: string, browserCause: ConsentBrowserCauseV2 | undefined): string {
+  return motive === "observation_failed" && browserCause !== undefined ? browserCause : `consent_${motive}`;
+}
 const PROFILE_VERSION = "public-audit-v1";
 const RULES_VERSION = "public-audit-rules-v1";
 
@@ -78,7 +88,8 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
   const essentialComplete = checksComplete && consentComplete;
   // Sin etapa publicada la causa del consentimiento es la genérica de siempre; con etapa, la del navegador o la de la etapa.
   const consentCause = consent === undefined ? UNREACHED
-    : browserComplete ? `consent_${consent.motive}` : (input.captureCauseCode ?? UNREACHED);
+    : browserComplete ? consentStageCauseOf(consent.motive, input.consentObservationCause)
+    : (input.captureCauseCode ?? UNREACHED);
   const stages: PublicAuditRunV2["stages"] = [
     { stage: "target_resolution", state: "complete" },
     { stage: "navigation", state: "complete" },

@@ -32,6 +32,11 @@ describe("navigationCauseOf", () => {
     expect(navigationCauseOf(playwrightError(message))).toBe(code);
   });
 
+  it("classifies a request blocked by the browser or a response policy as navigation_blocked", () => {
+    expect(navigationCauseOf(new Error("page.goto: net::ERR_BLOCKED_BY_CLIENT at https://example.org/"))).toBe("navigation_blocked");
+    expect(navigationCauseOf(new Error("page.goto: net::ERR_BLOCKED_BY_RESPONSE at https://example.org/"))).toBe("navigation_blocked");
+  });
+
   it("falls back to navigation_other_error for an unrecognised message", () => {
     expect(navigationCauseOf(playwrightError("net::ERR_CERT_AUTHORITY_INVALID"))).toBe("navigation_other_error");
     expect(navigationCauseOf(playwrightError(""))).toBe("navigation_other_error");
