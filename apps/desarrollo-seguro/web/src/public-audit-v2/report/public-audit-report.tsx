@@ -1,8 +1,9 @@
 import { parsePublicAuditReportResponse } from "./public-audit-report-parser.js";
 import { ReportView } from "./report-view.js";
 import type { PublicAuditReport } from "./report-block.js";
+import type { PublicAuditV2Rectification } from "../public-audit-v2-rectification.js";
 
-export function PublicAuditReportView({ report: input }: { report: unknown }) {
+export function PublicAuditReportView({ report: input, rectification }: { report: unknown; rectification?: PublicAuditV2Rectification }) {
   let report: PublicAuditReport;
   try {
     report = parsePublicAuditReportResponse(input);
@@ -18,5 +19,5 @@ export function PublicAuditReportView({ report: input }: { report: unknown }) {
     );
   }
 
-  return <ReportView report={report} />;
+  return <ReportView report={report} rectification={rectification} />;
 }

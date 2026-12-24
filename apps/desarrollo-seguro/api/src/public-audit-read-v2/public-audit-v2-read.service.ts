@@ -16,6 +16,7 @@ import {
 } from "@desarrolloseguro/core";
 import {
   PUBLIC_AUDIT_V2_REPORT_READER,
+  type PublicAuditV2RectificationReader,
   type PublicAuditV2ReportReader,
 } from "./public-audit-v2-read.tokens.js";
 
@@ -38,14 +39,19 @@ export type PublicAuditV2HistoryEntry = {
   provisionalHttpNote: boolean;
 };
 
+/** El informe publicado, con la marca aparte cuando el aviso está encendido y el informe anotado. */
+export type PublicAuditV2ReportResponse = PublicAuditPublishedReportV2 & { rectification?: { annotatedAt: string } };
+
 @Injectable()
 export class PublicAuditV2ReadService {
   constructor(
     @Inject(PUBLIC_AUDIT_V2_REPORT_READER)
     private readonly reports: PublicAuditV2ReportReader,
+    /** `null` con el aviso de rectificación apagado: no se consulta la marca. */
+    private readonly rectifications: PublicAuditV2RectificationReader | null = null,
   ) {}
 
-  async getReport(reportIdInput: unknown): Promise<PublicAuditPublishedReportV2> {
+  async getReport(reportIdInput: unknown): Promise<PublicAuditV2ReportResponse> {
     const reportId = normalizeReportId(reportIdInput);
     try {
       const stored = await this.reports.readReportAggregate(reportId);
@@ -53,7 +59,8 @@ export class PublicAuditV2ReadService {
       if (isV1Report(stored)) throw new NotFoundException(REPORT_NOT_FOUND);
       const report = parseStoredV2Report(stored);
       if (report.reportId !== reportId) throw new Error("public_audit_v2_report_identity_invalid");
-      return report;
+      const annotatedAt = this.rectifications === null ? null : await this.rectifications.readAnnotatedAt(reportId);
+      return annotatedAt === null ? report : { ...report, rectification: { annotatedAt } };
     } catch (error) {
       if (error instanceof NotFoundException || error instanceof BadRequestException) throw error;
       throw new ServiceUnavailableException(STORAGE_UNAVAILABLE);

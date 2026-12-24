@@ -76,3 +76,12 @@ Provisionales en registro llano. Fuente: `apps/desarrollo-seguro/web/src/public-
 | DS-1 | Subtítulo de «Notas por partes» con notas | Resultado de las partes que ya medimos. Las demás se incorporarán en futuras versiones de la evaluación. | Provisional; sustituye, solo con notas, al subtítulo aprobado «Dimensiones previstas para futuras versiones de la evaluación.», que deja de ser exacto. |
 | DS-2 | Frase bajo el subtítulo, con notas | Cada parte se calcula por separado. Una parte sin cifra no se mide en este informe y no suma ni resta en la evaluación global. | Provisional; sustituye, solo con notas, a «Todavía no calculamos puntuaciones independientes por dimensión…». |
 | DS-3 | Estado de una parte medida sin cifra | «No aplica» (la parte no corresponde a este sitio) y «No evaluada» (no se pudo medir en este informe) | Reutiliza etiquetas aprobadas en otros bloques (dictámenes n.º 16 y n.º 18); su uso como estado de una dimensión está sin comprobar. |
+
+## Informe V2: marca de rectificación (W4, 2026-12-24)
+
+Provisionales en registro llano. Fuente: `apps/desarrollo-seguro/web/src/public-audit-v2/copy/rectification-copy.ts`. **No se publican sin dictamen**: el aviso está tras `DS_PUBLIC_AUDIT_V2_RECTIFICATION_NOTICE_ENABLED`, apagada por defecto, que no se enciende hasta que este texto se apruebe o se sustituya.
+
+| Id | Dónde se ve | Literal provisional | Estado |
+|---|---|---|---|
+| RE-1 | Encabezado del aviso, antes del veredicto | Informe rectificado | Provisional, pendiente de dictamen. |
+| RE-2 | Texto del aviso | Tras una revisión, marcamos este informe como rectificado el [fecha] UTC. El informe se muestra tal como se publicó, sin cambios. | Provisional, pendiente de dictamen. |

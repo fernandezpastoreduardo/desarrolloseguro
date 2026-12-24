@@ -17,7 +17,7 @@ No hay formulario ni buzón automatizado.
 1. **Recibir.** Al llegar un correo, anota la fecha de recepción y asigna un número de caso. Responde con el acuse de recibo en 5 días hábiles.
 2. **Comprobar la admisibilidad.** Verifica que el informe existe y que el hallazgo está identificado. La causa debe ser una de estas: error de medición reproducible, falso positivo del catálogo o de una regla, cambio posterior demostrable en el sitio o error de redacción. Si el motivo es solo el desacuerdo con la calificación legal de una conducta acreditada, no es una causa de rectificación; indícalo en la respuesta.
 3. **Reproducir.** Repite la verificación con los datos conservados del informe (run, hechos de captura, versión del catálogo y de la regla). Si no bastan, haz una captura nueva con el mismo perfil y en el mismo laboratorio. Guarda el resultado de ambas.
-4. **Decidir.** Para cada hallazgo, elige entre mantenerlo (si la evidencia se reproduce) o reconocer el error (si el hecho no se reproduce o la clasificación, el texto o la atribución son erróneos). Si el error queda demostrado, publica un informe nuevo corregido con un nuevo análisis del sitio y comunícalo al solicitante. El informe anterior no se modifica y caduca según la retención.
+4. **Decidir.** Para cada hallazgo, elige entre mantenerlo (si la evidencia se reproduce) o reconocer el error (si el hecho no se reproduce o la clasificación, el texto o la atribución son erróneos). Si el error queda demostrado, publica un informe nuevo corregido con un nuevo análisis del sitio, marca el informe anterior como rectificado (ver abajo) y comunícalo al solicitante. El informe anterior no se modifica ni se borra y caduca según la retención.
 5. **Constancia.** Registra el caso fuera del repositorio y de la base de datos: número de caso, fechas, identificador del informe, hallazgo, causa, resultado de la reproducción, versión del catálogo y de la regla, decisión y fecha de respuesta.
 6. **Responder.** Envía la decisión motivada en el plazo objetivo. Si el caso necesita una captura nueva o una revisión jurídica, comunica el motivo del retraso y la fecha prevista.
 
@@ -28,15 +28,25 @@ No hay formulario ni buzón automatizado.
 - Las evidencias con datos de terceros se usan solo para la revisión y no se publican.
 - Conserva la correspondencia y la constancia durante el plazo propuesto de 12 meses desde el cierre (pendiente de confirmación).
 
+## Marcar un informe como rectificado
+
+La marca se guarda aparte; el informe original no cambia. No hay página ni API para colocarla. Una persona operadora ejecuta en la base de datos, con la credencial propietaria del esquema (`ds_migrator`) o la administradora:
+
+```sql
+SELECT public.ds_annotate_public_audit_report_rectification_v1('<identificador del informe>');
+```
+
+Devuelve la fecha de la marca. Repetirlo no cambia la fecha. Falla con `public_audit_rectification_report_unavailable` si no hay un informe V2 con ese identificador. No existe forma de quitar la marca: comprueba el identificador antes.
+
+El aviso al público depende de `DS_PUBLIC_AUDIT_V2_RECTIFICATION_NOTICE_ENABLED` en la API, **apagada por defecto**. No la enciendas hasta que el abogado apruebe o sustituya el texto. Mientras esté apagada, la marca queda registrada pero el informe se ve igual que antes. Encendida, el informe marcado muestra el aviso antes del veredicto; si la base no puede leer la marca, el informe no se sirve (503).
+
 ## Qué no puede hacer hoy el procedimiento
 
-No existe todavía un mecanismo técnico para:
+No existe mecanismo técnico para:
 
-- retirar o anotar un informe publicado: la tabla de informes es inmutable y rechaza cambios y borrados. La corrección se hace solo publicando un informe nuevo;
-- mostrar una marca de rectificación en el informe público;
+- retirar, borrar o editar un informe publicado;
+- mostrar la marca en el historial de un dominio: solo aparece al abrir el informe;
 - excluir un dominio del historial desde una solicitud;
 - registrar los casos en la base de datos.
 
-Por eso, una corrección aceptada se traduce en un informe nuevo que se comunica por escrito, y el informe anterior no cambia. Los informes se purgan a los 90 días desde su finalización; pasado ese plazo, la reproducción solo es posible con una captura nueva.
-
-La capacidad pendiente está registrada en [`wanna-bes.md`](../wanna-bes.md).
+La retención de los informes es de 90 días desde su finalización y la marca se borra con su informe; pasado ese plazo, la reproducción solo es posible con una captura nueva. Aviso: hoy la purga de esos 90 días falla con los informes publicados por un trabajo (la referencia desde `ds_public_audit_jobs` la impide); está pendiente de corregir.

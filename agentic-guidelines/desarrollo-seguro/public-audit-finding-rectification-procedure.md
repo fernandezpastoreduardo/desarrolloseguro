@@ -7,7 +7,7 @@ DesarrolloSeguro.org publica informes de análisis públicos sobre webs (`/app/`
 Este procedimiento:
 
 - corrige errores demostrados en un informe publicado: mediciones irreproducibles, falsos positivos del catálogo o de una regla, cambios posteriores del sitio o errores de redacción;
-- es **interno**, con un **aviso público** en la web y sin formularios, servicios nuevos ni persistencia nueva;
+- es **interno**, con un **aviso público** en la web y sin formularios ni servicios nuevos. La única persistencia propia es la marca de rectificación (ver «Marca de rectificación en el informe»);
 - no suaviza los hallazgos acreditados. Un hallazgo que se reproduce con la evidencia conservada se mantiene, con su calificación legal, aunque la persona afectada no esté de acuerdo.
 
 El procedimiento aplica a los informes publicados de análisis públicos. No cubre el análisis privado de auditoría interna ni las solicitudes de acceso, supresión u oposición regidas por la política de privacidad, que siguen la vía de `contacto@desarrolloseguro.org` descrita en la política.
@@ -51,7 +51,7 @@ Estas reglas proceden de [`../legal-evidence-and-sanctions.md`](../legal-evidenc
    - **Mantener**: la evidencia se reproduce y la causa no se acredita. Se responde con la razón.
    - **Reconocer el error**: el hecho no se reproduce con evidencia suficiente, o la clasificación, el texto o la atribución son erróneos según lo demostrado.
    Si los datos conservados ya no existen y la nueva captura tampoco reproduce el hecho, se reconoce el error. Si la nueva captura lo reproduce, se mantiene.
-5. **Aplicación.** Si el error queda demostrado, se publica un informe nuevo corregido, generado con un nuevo análisis del mismo sitio. El informe anterior no se modifica y caduca según la retención. Se comunica esa publicación al solicitante. No existe hoy un mecanismo para retirar o anotar el informe anterior (ver «Límites técnicos»).
+5. **Aplicación.** Si el error queda demostrado, se publica un informe nuevo corregido, generado con un nuevo análisis del mismo sitio. El informe anterior no se modifica ni se borra: se le coloca la marca de rectificación (ver «Marca de rectificación en el informe») y caduca según la retención. Se comunica la publicación al solicitante.
 6. **Constancia.** Se registra en un documento interno fuera del repositorio y de la base de datos: número de caso, fecha de recepción, identificador del informe, hallazgo, causa, resultado de la reproducción, versión del catálogo y de la regla, decisión, fecha de decisión y fecha de respuesta.
 7. **Respuesta.** Se responde por correo con la decisión, la razón y, si corresponde, el hallazgo corregido. La respuesta indica que el hallazgo acreditado se mantiene cuando la evidencia lo sostiene, y que la persona puede acudir a la Agencia Española de Protección de Datos u otro organismo competente.
 
@@ -68,18 +68,52 @@ Estas reglas proceden de [`../legal-evidence-and-sanctions.md`](../legal-evidenc
 - No se añaden rastreadores, formularios de terceros ni servicios de análisis al procedimiento.
 - Correspondencia y registro de constancia: se conservan solo mientras sean necesarios para la respuesta y para acreditar la decisión. Plazo propuesto de conservación: 12 meses desde el cierre. Pendiente de confirmación por el desarrollador.
 
+## Marca de rectificación en el informe
+
+Decisión del desarrollador (2026-12-24): **solo anotar**. Un informe publicado con un error reconocido recibe una marca visible; el informe original no se borra, no se retira y no se modifica. `public.ds_public_audit_reports` sigue siendo inmutable.
+
+### Alcance y límites
+
+- Solo informes V2 (`public-audit-published-report-v2`). V1 y la auditoría privada quedan fuera.
+- La marca solo dice que el informe se ha rectificado y cuándo. No lleva causa, texto libre, datos del solicitante ni enlace al informe corregido: la constancia del caso sigue fuera del sistema (paso 6).
+- No hay ruta pública, API ni interfaz de escritura. No hay forma de quitar la marca.
+- No cambian el contrato del informe, la nota, los hallazgos ni el historial público.
+
+### Persistencia (migración 101)
+
+- Tabla `public.ds_public_audit_report_rectifications`: `report_id` (clave primaria, referencia al informe con `ON DELETE CASCADE`, para que la purga por antigüedad elimine informe y marca a la vez), `annotated_at` y `annotated_by` (rol de sesión que la colocó). El trigger `ds_reject_report_mutation` impide cambiar o borrar la fila fuera del propietario.
+- `ds_annotate_public_audit_report_rectification_v1(report_id)`: única vía de escritura. `SECURITY DEFINER`, devuelve la fecha de la marca, es idempotente (repetirla conserva la fecha y el autor originales) y falla con `public_audit_rectification_report_unavailable` si no existe un informe V2 con ese identificador.
+- `ds_read_public_audit_report_rectification_v1(report_id)`: devuelve la fecha de la marca o `NULL`; no expone `annotated_by` y respeta `opted_out_at` igual que la lectura del informe.
+
+### Roles
+
+- **Anotar:** ningún rol de ejecución (`ds_api`, `ds_worker`, `ds_read`, `ds_retention`, `PUBLIC`) recibe `EXECUTE` ni privilegios sobre la tabla. La ejecuta una persona operadora con la credencial propietaria del esquema (`ds_migrator`) o administradora de la base.
+- **Leer:** solo `ds_api` recibe `EXECUTE` sobre la función de lectura, en ambos aprovisionadores.
+
+### Lectura pública y aviso
+
+- Bandera `DS_PUBLIC_AUDIT_V2_RECTIFICATION_NOTICE_ENABLED`, **apagada por defecto**; solo admite `true` o `false`. No se enciende sin dictamen jurídico sobre el texto (ver [textos a comprobar](textos-a-comprobar-por-el-abogado.md)).
+- Apagada: la API no consulta la marca y la respuesta del informe es idéntica a la anterior.
+- Encendida: `GET public-audit-v2/reports/:reportId` añade `rectification: { "annotatedAt": <ISO UTC> }` solo en los informes marcados. Si la marca no se puede leer, la petición responde 503: nunca se sirve el informe callando una marca que puede existir.
+- El navegador valida ese campo por separado, valida el informe con el contrato público sin él y muestra el aviso antes del veredicto.
+
+### Criterios de aceptación
+
+- Integración PostgreSQL: la anotación no cambia la fila del informe; es idempotente; rechaza informes inexistentes; `ds_api`, `ds_worker` y `ds_read` no pueden anotar ni tocar la tabla; `ds_api` puede leer la marca; la purga del informe elimina la marca.
+- API: con la bandera apagada no se lee la marca; encendida, se añade solo si existe, y un fallo de lectura es 503.
+- Web: sin campo no hay aviso; con campo válido se ve el aviso con su fecha; un campo mal formado invalida la respuesta.
+
 ## Límites técnicos (pendiente)
 
-Las siguientes capacidades **no existen hoy** y no se implementan con este procedimiento. Quedan registradas en [`../../wanna-bes.md`](../../wanna-bes.md) como pendientes:
+Las siguientes capacidades **no existen**:
 
-- **Retirar o anotar un informe publicado.** `public.ds_public_audit_reports` es inmutable: el trigger `ds_public_audit_reports_immutable` (migración 085) ejecuta `ds_reject_report_mutation()` y rechaza `UPDATE` y `DELETE`. No hay función de retirada ni de anotación del informe anterior; la corrección se hace solo publicando un informe nuevo.
-- **Aviso visible de rectificación en el informe.** El informe público no muestra ninguna marca de corrección ni enlace al procedimiento.
+- **Retirar o reemitir un informe.** Descartado por la decisión de solo anotar.
+- **Marca en el historial público.** El aviso solo aparece al abrir el informe.
 - **Exclusión de un dominio del historial.** La lectura pública filtra por `domains.opted_out_at IS NULL`, pero la aplicación no establece esa marca. No hay flujo para hacerlo desde una solicitud.
 - **Registro de solicitudes en base de datos.** No existe tabla ni función para registrar casos. La constancia es manual y fuera del sistema.
 - **Catálogo en el informe público.** El `catalogVersion` se elimina del informe publicado y queda solo en la medición interna del run (`run_json`). La reproducción depende de esos datos internos, que no se muestran al público.
 - **Purga por antigüedad.** `ds_purge_expired_reports` elimina informes con más de 90 días desde su finalización (la función rechaza cortes más recientes). Tras la purga no hay datos para reproducir el hallazgo original; en ese caso solo cabe la nueva captura del paso 3.
-
-Cuando se acuerde implementar la retirada o la anotación del informe anterior, debe escribirse primero una spec de la capacidad con su migración, sus pruebas de integración y su efecto en el historial público.
+- **La purga falla con informes publicados por un trabajo** (comprobado 2026-12-24, anterior a la marca): `ds_purge_expired_reports` borra de `ds_public_audit_reports` sin desvincular antes `ds_public_audit_jobs`, y la clave foránea `ds_public_audit_jobs_report_id_fkey` aborta la función. Pendiente de corrección aparte.
 
 ## Criterios de aceptación
 
@@ -87,5 +121,4 @@ Cuando se acuerde implementar la retirada o la anotación del informe anterior, 
 - El aviso remite únicamente a `contacto@desarrolloseguro.org` y no introduce formularios ni servicios de terceros.
 - La documentación humana en `doc/` describe el procedimiento operativo y los pasos de constancia.
 - Las pruebas de páginas estáticas verifican el aviso y el canal de contacto.
-- `wanna-bes.md` deja de listar «procedimiento de rectificación» como pendiente del dictamen y añade el apartado técnico de los límites anteriores.
-- Ninguna parte del procedimiento modifica un informe publicado ni su base de datos.
+- Ninguna parte del procedimiento modifica ni borra un informe publicado; la marca se guarda aparte.
