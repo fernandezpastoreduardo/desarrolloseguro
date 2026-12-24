@@ -55,9 +55,9 @@
   &__error {
     margin: 0;
     padding: tk.$space-xs tk.$space-s;
-    border: 1px solid var(--ds-status-fail-ink);
+    border: 1px solid var(--ds-danger-ink);
     border-radius: tk.$radius-control;
-    color: var(--ds-status-fail-ink);
+    color: var(--ds-danger-ink);
     background: var(--ds-status-fail-bg);
   }
 

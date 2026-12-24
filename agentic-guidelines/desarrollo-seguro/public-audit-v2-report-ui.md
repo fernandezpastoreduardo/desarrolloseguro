@@ -182,6 +182,11 @@ Implementado (UI-6a): `public-audit-v2/ui/{report-block,state-badge,level-badge,
 - Mixins: se reutiliza `_surface-mixins.scss` (`pointer-glow-card`) en lugar de copiar reglas. Un mixin nuevo de V2 vive en `public-audit-v2/styles/`.
 - SCSS exclusivo (norma 8); un parcial por componente.
 
+#### 4.3.1 Legibilidad de los mensajes de error (WB2, 2026-12-24)
+
+- El texto de un mensaje de error de `/app/v2/` usa `--ds-danger-ink`. `--ds-status-fail-ink` conserva en claro el tono del oscuro (D7) y sobre el fondo crema no se lee: no se usa como color de texto en `public-audit-v2/`. El fondo del aviso sigue siendo `--ds-status-fail-bg`.
+- Aceptación: los errores de «Solicitar análisis» y «Consultar historial» tienen un contraste de al menos 4,5:1 en claro y en oscuro (`e2e/public-audit-v2-error-legibility.spec.ts`).
+
 ### 4.4 Vocabulario cerrado de estados (copy de interfaz; registro según D-UI-6, textos finales en la lámina UI-0)
 
 | Estado interno | Rótulo | Explicación llana | Señal visual |

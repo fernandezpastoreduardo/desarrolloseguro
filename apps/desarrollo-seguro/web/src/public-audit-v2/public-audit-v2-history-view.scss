@@ -88,8 +88,8 @@
     background: var(--ds-fill);
 
     &--error {
-      border-color: var(--ds-status-fail-ink);
-      color: var(--ds-status-fail-ink);
+      border-color: var(--ds-danger-ink);
+      color: var(--ds-danger-ink);
       background: var(--ds-status-fail-bg);
     }
   }

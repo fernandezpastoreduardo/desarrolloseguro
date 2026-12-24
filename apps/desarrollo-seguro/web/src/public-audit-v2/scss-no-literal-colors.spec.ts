@@ -41,6 +41,11 @@ describe("SCSS de public-audit-v2: sin colores hexadecimales literales", () => {
     expect(withoutCommentsAndInterpolation(source).match(HEX_COLOR) ?? []).toEqual([]);
   });
 
+  // Spec §4.3.1: ese tono no se redefine en claro y como texto no se lee sobre crema.
+  it.each(watched)("%s no usa --ds-status-fail-ink como color de texto", (path) => {
+    expect(fs.readFileSync(ROOT + path, "utf8")).not.toMatch(/(?<![-\w])color:\s*var\(--ds-status-fail-ink\)/);
+  });
+
   it("detecta un literal si reaparece", () => {
     expect(withoutCommentsAndInterpolation(".x { color: #9c2414; }").match(HEX_COLOR)).toEqual(["#9c2414"]);
   });

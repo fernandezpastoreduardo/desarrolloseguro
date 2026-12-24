@@ -102,6 +102,10 @@ Todo el detalle técnico (tablas de cookies y peticiones, cronología, versiones
 
 Escribe un dominio y pulsa **Buscar informes**: verás hasta 12 informes, del más reciente al más antiguo, con la fecha y la hora de Madrid, un estado llano («Completado» o «Terminado con partes sin comprobar») y la «Evaluación global: N de 100» o «Sin nota · no se pudo comprobar lo suficiente». Si no hay informes, se explica y se ofrece **Solicitar análisis**. Consultar el historial no inicia ninguna auditoría. Más detalles en [public-audit-v2-read-only-entry.md](public-audit-v2-read-only-entry.md).
 
+## Mensajes de error
+
+Los errores de «Solicitar análisis» y «Consultar historial» y el aviso de informe no válido se escriben en rojo oscuro en el tema claro y en rojo claro en el oscuro, sobre un fondo rojizo suave, con contraste de al menos 4,5:1.
+
 ## Para quien desarrolla
 
 - El código vive en `apps/desarrollo-seguro/web/src/public-audit-v2/`: `ui/` (primitivas reutilizables), `copy/` (textos), `progress/` (vista de progreso) y `report/` (registro de bloques y un directorio `blocks/` con un presentador puro, un componente y su SCSS por bloque).
