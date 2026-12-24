@@ -83,7 +83,10 @@ actuales. La respuesta del widget usa `Cache-Control: no-store` para que el
 navegador cargue siempre su versión vigente.
 
 El widget genera la insignia compacta con el logo aprobado y estilos Sass
-incluidos en el propio script. El logo SVG se entrega mediante una URL `blob:`
+incluidos en el propio script. Esos estilos se aplican como hoja construible
+(`adoptedStyleSheets`), no como elemento `<style>`, de modo que las páginas de
+Desarrollo Seguro no necesitan `'unsafe-inline'` en `style-src`. Si el navegador
+no admite hojas construibles, el sello no se muestra (fallo cerrado). El logo SVG se entrega mediante una URL `blob:`
 para que pueda mostrarse bajo la CSP de Grumphya, que permite imágenes `blob:`
 pero no imágenes externas. La insignia aparece solo después de verificar el
 sello; enlaza a la página pública anterior. En el sitio de Desarrollo Seguro,

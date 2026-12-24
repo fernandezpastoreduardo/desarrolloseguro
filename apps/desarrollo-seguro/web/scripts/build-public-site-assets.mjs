@@ -133,7 +133,7 @@ export async function buildPublicSiteAssets(outputDirectory = defaultOutputDirec
     "frame-ancestors 'none'",
     "form-action 'self'",
     "img-src 'self' data:",
-    "style-src 'self' 'unsafe-inline'",
+    "style-src 'self'",
     `script-src ${[...scriptHashes].sort((left, right) => left.localeCompare(right, "en")).join(" ")} 'strict-dynamic'`,
     "connect-src 'self'",
   ].join("; ");
