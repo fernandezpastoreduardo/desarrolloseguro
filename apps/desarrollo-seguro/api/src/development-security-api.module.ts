@@ -20,9 +20,12 @@ import { ReportBadgeController } from "./report-badge/report-badge.controller.js
 import { ReportBadgeService } from "./report-badge/report-badge.service.js";
 import { PublicAuditV2ReadController } from "./public-audit-read-v2/public-audit-v2-read.controller.js";
 import { PublicAuditV2ReadService } from "./public-audit-read-v2/public-audit-v2-read.service.js";
-import { PUBLIC_AUDIT_V2_REPORT_READER } from "./public-audit-read-v2/public-audit-v2-read.tokens.js";
+import { PUBLIC_AUDIT_V2_PROVISIONAL_FIELDS, PUBLIC_AUDIT_V2_REPORT_READER } from "./public-audit-read-v2/public-audit-v2-read.tokens.js";
 import { PostgresPublicAuditV2ReportReader } from "./public-audit-read-v2/public-audit-v2-postgres-reader.js";
-import { resolvePublicAuditV2ReadEnabled } from "./public-audit-read-v2/public-audit-v2-read-config.js";
+import {
+  resolvePublicAuditV2ProvisionalFieldsEnabled,
+  resolvePublicAuditV2ReadEnabled,
+} from "./public-audit-read-v2/public-audit-v2-read-config.js";
 import { PublicAuditV2AdmissionController } from "./public-audit-admission-v2/public-audit-v2-admission.controller.js";
 import { PublicAuditV2AdmissionService } from "./public-audit-admission-v2/public-audit-v2-admission.service.js";
 import { resolvePublicAuditV2AdmissionEnabled } from "./public-audit-admission-v2/public-audit-v2-admission-config.js";
@@ -107,11 +110,12 @@ export class DevelopmentSecurityApiModule {
   static register(environment: NodeJS.ProcessEnv): DynamicModule {
     const readEnabled = resolvePublicAuditV2ReadEnabled(environment);
     const admissionEnabled = resolvePublicAuditV2AdmissionEnabled(environment);
+    const provisionalFields = resolvePublicAuditV2ProvisionalFieldsEnabled(environment);
     const controllers: NonNullable<DynamicModule["controllers"]> = [];
     const providers: NonNullable<DynamicModule["providers"]> = [];
     if (readEnabled) {
       controllers.push(PublicAuditV2ReadController);
-      providers.push(...publicAuditV2ReadProviders());
+      providers.push(...publicAuditV2ReadProviders(provisionalFields));
     }
     if (admissionEnabled) {
       controllers.push(PublicAuditV2AdmissionController);
@@ -122,8 +126,9 @@ export class DevelopmentSecurityApiModule {
   }
 }
 
-function publicAuditV2ReadProviders(): Provider[] {
+function publicAuditV2ReadProviders(provisionalFields: boolean): Provider[] {
   return [
+    { provide: PUBLIC_AUDIT_V2_PROVISIONAL_FIELDS, useValue: provisionalFields },
     {
       provide: PUBLIC_AUDIT_V2_REPORT_READER,
       inject: [DevelopmentSecurityDatabase],
@@ -132,9 +137,9 @@ function publicAuditV2ReadProviders(): Provider[] {
     },
     {
       provide: PublicAuditV2ReadService,
-      inject: [PUBLIC_AUDIT_V2_REPORT_READER],
-      useFactory: (reader: PostgresPublicAuditV2ReportReader) =>
-        new PublicAuditV2ReadService(reader),
+      inject: [PUBLIC_AUDIT_V2_REPORT_READER, PUBLIC_AUDIT_V2_PROVISIONAL_FIELDS],
+      useFactory: (reader: PostgresPublicAuditV2ReportReader, enabled: boolean) =>
+        new PublicAuditV2ReadService(reader, enabled),
     },
   ];
 }

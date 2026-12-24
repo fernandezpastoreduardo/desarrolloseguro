@@ -17,6 +17,7 @@ recursos. Ausente equivale a `false` en el código.
 | Variable | Qué activa | Código sin definir | `compose.production.yaml` sin definir |
 | --- | --- | --- | --- |
 | `DS_PUBLIC_AUDIT_V2_READ_ENABLED` | Lectura de análisis V2 en la API | `false` | `true` |
+| `DS_PUBLIC_AUDIT_V2_PROVISIONAL_FIELDS_ENABLED` | La API sirve `scoreV3.methodologyVersion` y `provisional` del historial (encendido posterior al despliegue) | `false` | `false` |
 | `DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED` | Solicitud de análisis V2 en la API | `false` | `true` |
 | `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED` | Consumidor de la cola V2 en el worker | `false` | `true` |
 | `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` | Procesador con navegador (solo con el consumidor activo) | `false` | `true` |
@@ -60,6 +61,13 @@ Con la bandera encendida, cada informe nuevo añade el bloque `scoreV3` (sin `se
 - **Estado en producción.** La entrada de la V3 (dimensiones, etapa de consentimiento y hechos de cookies) todavía no se construye en el flujo de análisis. Mientras tanto, la bandera encendida publica `scoreV3` con `essential_observation_incomplete` o `v3_input_unavailable` y la nota vigente es la V2.
 - Con `DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED` encendida, el bloque añade `dimensions` con el estado de privacidad, cumplimiento legal y rendimiento (`scored` con nota 0-100, `not_applicable` o `not_evaluated`). Sin observación completa no hay dimensiones. La nota, los topes y el resto del bloque no cambian. Encenderla exige que el parser de F3-1 esté desplegado antes que el worker.
 - La API expone `scoreV3` en el informe cuando existe. En el historial, `score` es la nota de `scoreV3` con `methodology: "current"` y la nota V2 con `methodology: "previous"`.
+
+**Encendido de los campos nuevos (`DS_PUBLIC_AUDIT_V2_PROVISIONAL_FIELDS_ENABLED`, API, apagada por defecto).** El script de despliegue actualiza API, web y worker en un mismo paso, así que no se puede publicar la web antes que el worker.
+1. Desplegar con la bandera apagada. El worker ya guarda `scoreV3.methodologyVersion`; la API la omite en la lectura y no envía `provisional` en el historial, de modo que una pestaña abierta con la web anterior sigue leyendo informes e historial.
+2. Comprobar que el despliegue ha terminado y dar margen para que se recarguen las pestañas abiertas (una pestaña anterior fallará al leer tras el paso 3 hasta recargarse).
+3. Cambiar en `compose.production.yaml` el valor por defecto a `true` y desplegar de nuevo. Se aplica también a los informes guardados en el paso 1: no hay que recalcular.
+
+Con la bandera apagada los informes nuevos se ven como los anteriores (explicativo del dictamen n.º 29, sin el aviso de medición ausente y sin «Provisional» en el historial). **Vuelta atrás:** una API anterior a este cambio no puede leer informes guardados con la versión; no retroceder la API después de que el worker nuevo haya publicado informes.
 
 ### Textos de la captura de consentimiento
 

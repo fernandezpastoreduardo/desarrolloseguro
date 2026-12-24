@@ -5,7 +5,7 @@ import { NestFactory } from "@nestjs/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PublicAuditV2ReadController } from "./public-audit-v2-read.controller.js";
 import { PublicAuditV2ReadService } from "./public-audit-v2-read.service.js";
-import { PUBLIC_AUDIT_V2_REPORT_READER } from "./public-audit-v2-read.tokens.js";
+import { PUBLIC_AUDIT_V2_PROVISIONAL_FIELDS, PUBLIC_AUDIT_V2_REPORT_READER } from "./public-audit-v2-read.tokens.js";
 
 const API_PREFIX = "api/desarrollo-seguro/v1";
 
@@ -23,6 +23,7 @@ const reader = {
   providers: [
     PublicAuditV2ReadService,
     { provide: PUBLIC_AUDIT_V2_REPORT_READER, useValue: reader },
+    { provide: PUBLIC_AUDIT_V2_PROVISIONAL_FIELDS, useValue: false },
   ],
 })
 class PublicAuditV2ReadHostnameHttpTestModule {}

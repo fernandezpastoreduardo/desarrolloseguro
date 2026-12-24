@@ -145,6 +145,9 @@ services:
       DS_DATABASE_TLS_REQUIRED: "true"
       DS_PUBLIC_AUDIT_V2_READ_ENABLED: ${DS_PUBLIC_AUDIT_V2_READ_ENABLED:-true}
       DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED: ${DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED:-true}
+      # Campos que el parser anterior rechaza. Encender (true) en un despliegue posterior al que actualiza API y web.
+      # Ver doc/public-audit-v2-operations-and-privacy.md.
+      DS_PUBLIC_AUDIT_V2_PROVISIONAL_FIELDS_ENABLED: ${DS_PUBLIC_AUDIT_V2_PROVISIONAL_FIELDS_ENABLED:-false}
       # Proxies de confianza para req.ip: 172.29.0.0/24 = edge (nginx "web").
       # 172.28.0.0/24 = red de entrada externa (ingress) del proxy publico del VPS.
       # Esa subred NO la define este repositorio: la fija el VPS (172.28.0.0/24 hoy).

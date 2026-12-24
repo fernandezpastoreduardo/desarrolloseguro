@@ -15,6 +15,7 @@ import {
   type PublicAuditPublishedReportV2,
 } from "@desarrolloseguro/core";
 import {
+  PUBLIC_AUDIT_V2_PROVISIONAL_FIELDS,
   PUBLIC_AUDIT_V2_REPORT_READER,
   type PublicAuditV2ReportReader,
 } from "./public-audit-v2-read.tokens.js";
@@ -34,8 +35,8 @@ export type PublicAuditV2HistoryEntry = {
   score: number | null;
   /** `current` si el informe trae `scoreV3`; `previous` si solo tiene la nota V2 (informes anteriores). */
   methodology: "current" | "previous";
-  /** `true` si la nota de `scoreV3` es provisional (dato ya guardado en el informe). Campo aditivo. */
-  provisional: boolean;
+  /** `true` si la nota de `scoreV3` es provisional (dato ya guardado). Campo aditivo: solo con la bandera encendida. */
+  provisional?: boolean;
   /** `true` si aplica la nota provisional por HTTP sin cifrar (T1): la nota, si la hay, va marcada como provisional. */
   provisionalHttpNote: boolean;
 };
@@ -45,6 +46,8 @@ export class PublicAuditV2ReadService {
   constructor(
     @Inject(PUBLIC_AUDIT_V2_REPORT_READER)
     private readonly reports: PublicAuditV2ReportReader,
+    @Inject(PUBLIC_AUDIT_V2_PROVISIONAL_FIELDS)
+    private readonly provisionalFields: boolean,
   ) {}
 
   async getReport(reportIdInput: unknown): Promise<PublicAuditPublishedReportV2> {
@@ -55,7 +58,7 @@ export class PublicAuditV2ReadService {
       if (isV1Report(stored)) throw new NotFoundException(REPORT_NOT_FOUND);
       const report = parseStoredV2Report(stored);
       if (report.reportId !== reportId) throw new Error("public_audit_v2_report_identity_invalid");
-      return report;
+      return this.provisionalFields ? report : withoutMethodologyVersion(report);
     } catch (error) {
       if (error instanceof NotFoundException || error instanceof BadRequestException) throw error;
       throw new ServiceUnavailableException(STORAGE_UNAVAILABLE);
@@ -73,7 +76,7 @@ export class PublicAuditV2ReadService {
         if (isV1Report(record)) continue;
         const report = parseStoredV2Report(record);
         if (report.hostname !== hostname) invalidStoredData();
-        entries.push(toHistoryEntry(report));
+        entries.push(toHistoryEntry(report, this.provisionalFields));
       }
 
       if (new Set(entries.map(({ reportId }) => reportId)).size !== entries.length ||
@@ -107,7 +110,15 @@ function getCausalRuleRefs(): readonly string[] {
   return rules;
 }
 
-function toHistoryEntry(report: PublicAuditPublishedReportV2): PublicAuditV2HistoryEntry {
+/** El informe tal como lo admite un parser anterior a la versión de metodología. */
+function withoutMethodologyVersion(report: PublicAuditPublishedReportV2): PublicAuditPublishedReportV2 {
+  if (report.scoreV3 === undefined) return report;
+  const scoreV3 = { ...report.scoreV3 };
+  delete scoreV3.methodologyVersion;
+  return { ...report, scoreV3 };
+}
+
+function toHistoryEntry(report: PublicAuditPublishedReportV2, provisionalFields: boolean): PublicAuditV2HistoryEntry {
   const current = report.scoreV3 !== undefined;
   return {
     reportId: report.reportId,
@@ -116,7 +127,7 @@ function toHistoryEntry(report: PublicAuditPublishedReportV2): PublicAuditV2Hist
     completedAt: report.completedAt,
     score: current ? report.scoreV3!.score : report.score.value,
     methodology: current ? "current" : "previous",
-    provisional: report.scoreV3?.provisional ?? false,
+    ...(provisionalFields ? { provisional: report.scoreV3?.provisional ?? false } : {}),
     provisionalHttpNote: evaluatePublicAuditProvisionalHttpNoteForReportV1(report),
   };
 }

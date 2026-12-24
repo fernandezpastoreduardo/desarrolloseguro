@@ -63,7 +63,8 @@ describe("DevelopmentSecurityApiModule V2 read-only registration", () => {
   it("registers the dedicated GET-only V2 reader without admission routes", () => {
     const dynamic = DevelopmentSecurityApiModule.register({ DS_PUBLIC_AUDIT_V2_READ_ENABLED: "true" });
     expect(dynamic.controllers).toEqual([PublicAuditV2ReadController]);
-    expect(dynamic.providers).toHaveLength(2);
+    // Lector, bandera de campos nuevos y servicio.
+    expect(dynamic.providers).toHaveLength(3);
   });
 
   it("registers admission independently of the read flag and keeps the reader POST-free", () => {
