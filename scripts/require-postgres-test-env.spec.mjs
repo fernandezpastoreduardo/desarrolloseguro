@@ -82,3 +82,25 @@ test("accepts IPv6 loopback when URL.hostname includes brackets", () => {
       "postgresql://postgres:password@[::1]:5432/development_security_test_admin",
   }), true);
 });
+
+test("reports a malformed percent-encoded database name with its own code, without the URL", () => {
+  assert.throws(
+    () => validatePostgresTestEnvironment({
+      ...valid,
+      DS_TEST_DATABASE_URL:
+        "postgresql://postgres:s3cr3t-pass@127.0.0.1:5432/development_security_test_%E0%A4%A",
+    }),
+    (error) => {
+      assert.equal(error.message, "postgres_test_database_name_malformed");
+      assert.equal(String(error.stack ?? "").includes("s3cr3t-pass"), false);
+      return true;
+    },
+  );
+});
+
+test("accepts an escaped reserved character in the database name as pg keeps it", () => {
+  assert.equal(validatePostgresTestEnvironment({
+    ...valid,
+    DS_TEST_DATABASE_URL: "postgresql://postgres:password@127.0.0.1/development_security_test_a%2Fb",
+  }), true);
+});

@@ -7,6 +7,7 @@ import {
   createInitialPublicAuditProgress,
   advancePublicAuditProgress,
   parsePublicAuditProgressEvent,
+  type PublicAuditProgress,
   type PublicAuditProgressEvent,
 } from "@desarrolloseguro/core";
 import {
@@ -73,6 +74,20 @@ const DEFAULT_LEASE_DURATION_MS = 30_000;
 const HEARTBEAT_INTERVAL_MS = 10_000;
 const MAX_EXECUTOR_ATTEMPTS = 3;
 const DEFAULT_LEASE_RECOVERY_INTERVAL_MS = 15_000;
+const INVALID_CLAIMED_JOB_FAILURE_DIAGNOSTIC: ScanFailureDiagnostic = {
+  stage: "executor",
+  code: "executor_application_failed",
+};
+
+/** normalizeHostname lanza `invalid_hostname` ante entradas mal formadas; otros errores se propagan. */
+function isCanonicalClaimedHostname(hostname: string): boolean {
+  try {
+    return normalizeHostname(hostname) === hostname;
+  } catch (error) {
+    if (error instanceof Error && error.message === "invalid_hostname") return false;
+    throw error;
+  }
+}
 
 export class ScanJobProcessor {
   private lastLeaseRecoveryAt: number | null = null;
@@ -120,8 +135,8 @@ export class ScanJobProcessor {
     if (!claimed) return "idle";
 
     setStage("validate_job");
-    if (normalizeHostname(claimed.hostname) !== claimed.hostname) {
-      throw new Error("invalid_hostname");
+    if (!isCanonicalClaimedHostname(claimed.hostname)) {
+      return this.failInvalidClaimedJob(claimed, startedAt, setStage);
     }
 
     const abortController = new AbortController();
@@ -154,18 +169,29 @@ export class ScanJobProcessor {
     let result: ScanExecutorResult | undefined;
     let executorFailed = false;
     let executorError: unknown;
+    // Un progreso rechazado por el store significa lease perdido: se marca aquí
+    // para que el resultado o fallo del ejecutor nunca llegue a persistirse.
+    const reportProgress = async (next: PublicAuditProgress): Promise<void> => {
+      // Un store sin registro de progreso no tiene nada que informar; solo `false` significa lease perdido.
+      if (!this.store.updateScanProgress) return;
+      const updated = await this.store.updateScanProgress(claimed.id, claimed.leaseToken, next);
+      if (updated !== true) {
+        leaseLost = true;
+        abortController.abort();
+        throw new ScanLeaseLostError();
+      }
+    };
     try {
       setStage("execute");
       let progress = createInitialPublicAuditProgress();
-      await this.store.updateScanProgress?.(claimed.id, claimed.leaseToken, progress);
+      await reportProgress(progress);
       result = await this.executor.execute(claimed, abortController.signal, async (input) => {
         const event = parsePublicAuditProgressEvent(input);
         if (!event) throw new Error("scan_progress_event_invalid");
         const next = advancePublicAuditProgress(progress, event);
         if (!next) throw new Error("scan_progress_transition_invalid");
         if (next === progress) return;
-        const updated = await this.store.updateScanProgress?.(claimed.id, claimed.leaseToken, next);
-        if (!updated) throw new ScanLeaseLostError();
+        await reportProgress(next);
         progress = next;
       });
     } catch (error: unknown) {
@@ -252,6 +278,40 @@ export class ScanJobProcessor {
         if (failureError instanceof ScanLeaseLostError) return "lease_lost";
         throw failureError;
       }
+    }
+  }
+
+  /**
+   * Un hostname reclamado que no cumple la política no es reintentable: se cierra
+   * como fallo terminal en el mismo intento (attempts >= maxAttempts). El motivo
+   * real (`invalid_hostname`) queda en telemetría; persistido solo va el código catalogado.
+   */
+  private async failInvalidClaimedJob(
+    claimed: ClaimedScanJob,
+    startedAt: number,
+    setStage: (stage: ScanJobProcessingStage) => void,
+  ): Promise<ScanJobOutcome> {
+    const error = new Error("invalid_hostname");
+    const context = {
+      hostname: claimed.hostname,
+      profileVersion: claimed.profileVersion,
+      jobId: claimed.id,
+    };
+    try {
+      setStage("persist_failure");
+      this.emitError(error, "validate_job", startedAt, context);
+      const outcome = await this.store.failScan(
+        claimed.id,
+        claimed.leaseToken,
+        "executor_failed",
+        claimed.attempts,
+        INVALID_CLAIMED_JOB_FAILURE_DIAGNOSTIC,
+      );
+      this.emitFailure("executor_failed", INVALID_CLAIMED_JOB_FAILURE_DIAGNOSTIC, outcome, startedAt);
+      return outcome;
+    } catch (failureError) {
+      if (failureError instanceof ScanLeaseLostError) return "lease_lost";
+      throw failureError;
     }
   }
 

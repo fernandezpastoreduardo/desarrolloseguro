@@ -48,6 +48,32 @@ describe("privacy observation matchers", () => {
     expect(isCleanText("cookie\nname")).toBe(false);
   });
 
+  it("rejects malformed DNS hostnames: empty labels, hyphen edges and labels over 63 characters", () => {
+    for (const hostname of [
+      "a..b.example.com",
+      "-leading.example.com",
+      "trailing-.example.com",
+      "ok.-leading.example.com",
+      `${"a".repeat(64)}.example.com`,
+    ]) {
+      expect(isSafeHostname(hostname), hostname).toBe(false);
+    }
+  });
+
+  it("accepts valid hostnames: punycode, numeric labels, subdomains, exactly 63-character labels and dot edges", () => {
+    for (const hostname of [
+      "xn--maana-pta.es",
+      "sub.region1.google-analytics.com",
+      "123.example.com",
+      "1.2.3.4",
+      `${"a".repeat(63)}.example.com`,
+      "EXAMPLE.COM",
+      ".example.com.",
+    ]) {
+      expect(isSafeHostname(hostname), hostname).toBe(true);
+    }
+  });
+
   it("deduplicates corroborating hosts and keeps only third-party observations", () => {
     const observedFlow = flow({
       completedHostsAfterChoice: ["cdn.example.net", "cdn.example.net"],
@@ -185,6 +211,17 @@ describe("observed public services projection", () => {
       { providerId: "google-analytics", domain: "www.google-analytics.com" },
       expect.objectContaining({ domain: "unknown-destination.net" }),
     ]);
+  });
+
+  it("drops malformed observed hostnames from public services and public evidence", () => {
+    const input = observation({
+      initial: flow({
+        completedHostsAfterChoice: ["a..b.example.net", "valid.example.net"],
+        cookiesAfterChoice: [{ name: "_x", domain: `.${"a".repeat(64)}.example.net`, secure: true, httpOnly: false }],
+      }),
+    });
+    expect(getObservedPublicServices(input)).toEqual([{ providerId: expect.any(String), domain: "valid.example.net" }]);
+    expect(projectPublicPrivacyEvidence(input).domains).toEqual(["valid.example.net"]);
   });
 
   it("caps each provider at eight domains and the total inventory at thirty entries", () => {

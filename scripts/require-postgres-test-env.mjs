@@ -33,11 +33,12 @@ export function validatePostgresTestEnvironment(environment) {
   if (url.searchParams.size > 0 || url.hash.length > 0) {
     throw new Error("postgres_test_database_url_overrides_forbidden");
   }
+  // Igual que pg-connection-string (index.js:67): decodeURI, no decodeURIComponent.
   let databaseName;
   try {
-    databaseName = decodeURIComponent(url.pathname.slice(1));
+    databaseName = decodeURI(url.pathname.slice(1));
   } catch {
-    throw new Error("postgres_test_database_name_invalid");
+    throw new Error("postgres_test_database_name_malformed");
   }
   if (!databaseName.startsWith(SAFE_DATABASE_PREFIX)) {
     throw new Error("postgres_test_database_name_invalid");

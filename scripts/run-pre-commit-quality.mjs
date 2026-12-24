@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { withHeavySlot } from "./heavy-gate.mjs";
 import { packageFilterArguments, selectPreCommitScope } from "./pre-commit-scope.mjs";
 import { captureTree, recordGateStamp } from "./gate-stamp-recorder.mjs";
+import { stagedFiles } from "./gate-stamp-git.mjs";
 import { RETRY_LOG_ENV, readRetryRecords } from "./test-retry-log.mjs";
 
 function run(command, args) {
@@ -51,15 +52,13 @@ async function runPackagesGate(packages) {
 }
 
 async function main() {
-  const staged = spawnSync("git", ["diff", "--cached", "--name-only", "--diff-filter=ACMRD"], {
-    encoding: "utf8",
-  });
-  if (staged.status !== 0) {
+  const staged = stagedFiles(process.cwd());
+  if (staged === null) {
     process.stderr.write("pre-commit: could not read the staged files\n");
     return 1;
   }
 
-  const scope = selectPreCommitScope(staged.stdout.split("\n").filter(Boolean));
+  const scope = selectPreCommitScope(staged);
   if (scope.kind === "none") {
     process.stdout.write("pre-commit: documentation only; the full gate runs on pre-push and in CI.\n");
     return 0;

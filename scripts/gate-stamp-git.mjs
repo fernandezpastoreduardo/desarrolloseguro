@@ -39,11 +39,24 @@ export function mergeBaseOf(cwd, left, right) {
   return result.ok ? firstLine(result.stdout) : null;
 }
 
+// Lista separada por NUL (salida con -z): rutas literales, sin comillas ni recorte de espacios.
+function nulSeparatedPaths(output) {
+  return output.split("\0").filter(Boolean);
+}
+
 // Ficheros que cambian entre base y tip (sin detección de renombrados), o null si git no puede calcularlo.
 export function changedFilesBetween(cwd, base, tip) {
-  const result = git(cwd, ["diff", "--name-only", "--no-renames", base, tip]);
+  const result = git(cwd, ["diff", "--name-only", "-z", "--no-renames", base, tip]);
   if (!result.ok) return null;
-  return result.stdout.split("\n").map((line) => line.trim()).filter(Boolean);
+  return nulSeparatedPaths(result.stdout);
+}
+
+// Ficheros del índice que cambiaría el próximo commit, o null si git no puede leerlos.
+// Sin detección de renombrados: un git mv de paquete a doc/ aparece como borrado en el paquete y alta en doc/.
+export function stagedFiles(cwd) {
+  const result = git(cwd, ["diff", "--cached", "-z", "--name-only", "--no-renames", "--diff-filter=ACMRD"]);
+  if (!result.ok) return null;
+  return nulSeparatedPaths(result.stdout);
 }
 
 // Árbol de un commit, o null si el objeto no existe o no es un commit.

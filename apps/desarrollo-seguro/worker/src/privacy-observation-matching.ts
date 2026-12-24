@@ -37,11 +37,14 @@ export function isConsentMatch(match: PrivacyKnowledgeMatch): boolean {
   return match.classification === "confirmed" && match.category === "consent";
 }
 
+const DNS_LABEL_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/iu;
+
 export function isSafeHostname(value: string): boolean {
   let normalized = value;
   while (normalized.startsWith(".")) normalized = normalized.slice(1);
   while (normalized.endsWith(".")) normalized = normalized.slice(0, -1);
-  return normalized.length <= 253 && /^[a-z0-9.-]+$/iu.test(normalized);
+  if (normalized.length === 0 || normalized.length > 253) return false;
+  return normalized.split(".").every((label) => DNS_LABEL_PATTERN.test(label));
 }
 
 export function normalizeHostname(value: string): string {

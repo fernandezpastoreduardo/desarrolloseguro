@@ -31,3 +31,22 @@ delega en este adaptador.
 4. Se ejecutan localmente calidad, PostgreSQL 19, navegador/Lighthouse, LAB-01,
    LAB-04, auditoría de dependencias, Sonar y escaneo de imágenes antes de CI.
    Deploy queda omitido durante P4.
+
+## Cierre del procesador de análisis (`ScanJobProcessor`)
+
+- **Hostname reclamado no válido:** el trabajo no queda colgado en `claimed`. Se
+  cierra como fallo terminal en el mismo intento (`failScan` con `maxAttempts`
+  igual a los intentos reclamados) con el código `executor_failed` y el
+  diagnóstico `{ stage: "executor", code: "executor_application_failed" }`. El
+  motivo real `invalid_hostname` solo va a telemetría. Pendiente de decisión de
+  producto: un código de fallo propio exigiría ampliar `SCAN_FAILURE_CODES`, la
+  función SQL `ds_fail_scan` y los lectores de diagnóstico.
+- **Lease perdido al informar progreso:** si `updateScanProgress` no devuelve
+  `true`, el procesador marca `leaseLost`, aborta el ejecutor y devuelve
+  `lease_lost`. Un trabajo con lease perdido no escribe resultado ni fallo. Un
+  store sin método de progreso no informa progreso y no se toma como lease perdido.
+- **Verificación PostgreSQL:** `worker/src/scan-job-processor.postgres.spec.ts`
+  reclama trabajos con la admisión real y comprueba la fila persistida: fallo
+  terminal para hostname inválido (`failed`, `executor_failed`,
+  `executor_application_failed`, sin ejecuciones) y lease reemplazado durante la
+  ejecución (`lease_lost`, estado `running`, sin código ni diagnóstico ni ejecución).

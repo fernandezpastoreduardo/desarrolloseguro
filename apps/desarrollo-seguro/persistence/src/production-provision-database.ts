@@ -4,7 +4,10 @@ import { X509Certificate } from "node:crypto";
 import { checkServerIdentity } from "node:tls";
 import { Pool, type PoolConfig } from "pg";
 import { runDevelopmentSecurityMigrations } from "./run-migrations.js";
-import { assertSafePostgresTestTarget } from "./postgres-test-safety.js";
+import {
+  assertSafePostgresTestTarget,
+  postgresTestDatabaseName,
+} from "./postgres-test-safety.js";
 import {
   isSafeDatabaseName,
   quoteIdentifier,
@@ -80,7 +83,7 @@ export function assertSafeProductionProvisioningTarget(
       settings.adminUrl,
       settings.testPostgresIsolated,
     );
-    const adminDatabaseName = decodeURIComponent(target.pathname.slice(1));
+    const adminDatabaseName = postgresTestDatabaseName(target);
     if (
       !isSafeDatabaseName(settings.databaseName) ||
       !settings.databaseName.startsWith(TEST_DATABASE_PREFIX) ||
