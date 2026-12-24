@@ -111,3 +111,17 @@ Fuente: `web/src/public-audit-v2/progress/progress-copy.ts` y `progress-meta.ts`
 | PR-3 | Panel con «Conexión» en curso | Estamos conectando con la web: comprobamos que el dominio existe, la abrimos y medimos la conexión y las cabeceras. | Provisional. |
 | PR-4 | Paso con un fallo publicado | Este paso no se ha podido completar. | Provisional. |
 | PR-5 | Cabecera al terminar | Empezó a las HH:MM · terminó a las HH:MM · duró X min YY s | Provisional. |
+
+## Plazo de conservación de las copias de la base de datos (OPS2)
+
+Texto técnico, no visible para el usuario final: plazo de conservación de los volcados de la base de datos de
+DesarrolloSeguro, que contienen datos personales. Fijado de forma provisional en 30 días (`OPS_BACKUP_RETENTION_DAYS` en
+`scripts/ops/lib-ops.sh`). Lo borra `scripts/ops/db-backup-purge.sh` cuando se ejecuta; hoy no está programado.
+
+Duda para el abogado:
+
+- ¿Es 30 días el plazo adecuado para estas copias, o debe fijarlo otro?
+- La purga conserva siempre la copia verificada más reciente, aunque supere el plazo. ¿Es correcto, o la copia debe borrarse
+  también en ese caso?
+
+Estado: provisional. Decisión técnica pendiente de aprobación jurídica.
