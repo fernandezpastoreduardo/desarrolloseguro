@@ -89,15 +89,27 @@ Nombre exacto: solo `didomi_dcs`. Variantes como `didomi_dcs2`, `Didomi_DCS` o `
 
 ## 8. Captura en navegador (fase inicial)
 
-- Alcance: solo la fase `initial` del observador (`privacy-browser-observer.ts`). Resultado en `initial.didomi` (campo opcional de `PrivacyBrowserFlowObservation`). No se usa en el informe publicado.
+- Alcance: solo la fase `initial` del observador (`privacy-browser-observer.ts`). Resultado en `initial.didomi` (campo opcional de `PrivacyBrowserFlowObservation`), validado por forma exacta en `privacy-browser-contract.ts`. No se usa en el informe publicado.
+- Indicio: hay indicio de Didomi si existe `window.Didomi` o `didomiConfig` (objeto) en la línea base o tras la espera, o si se ha registrado al menos una petición candidata. Sin indicio, `captureDidomiProcedure` devuelve `null`, el observador no añade `initial.didomi` y la salida es la misma que sin captura. Una cookie del catálogo sin SDK ni petición candidata no crea bloque `didomi`.
+- Espera: solo si hay indicio. Entonces se sondea hasta 3 s (12 × 250 ms) a la espera de `window.Didomi`. Sin indicio no hay espera.
 - Lecturas de página: presencia de `window.Didomi`, `window.didomiConfig` (objeto) y cola `didomiOnReady` vacía. Sin valores de configuración.
-- Línea base: nombres de cookie y lectura de la página tras la carga (`domcontentloaded`). Después se sondea hasta 3 s (12 × 250 ms) a la espera de `window.Didomi`.
+- Línea base: nombres de cookie y lectura de la página tras la carga (`domcontentloaded`).
 - Cookie tras init: nombre nuevo del catálogo respecto a la línea base, solo si el SDK no estaba inicializado en la línea base. Sin valores de cookie.
-- Peticiones: respuestas de `didomi.io` (y subdominios) o de un dominio propio con `didomi` en la ruta. Se guardan URL, iniciador (URL del marco), estado HTTP y fecha ISO 8601; `configPresent` procede de la lectura de página. Máximo 50 respuestas.
-- Detección y evidencia: se alimentan `detectDidomi` (sesión `initial`), `classifyDidomiSdkOrigin` (host de la primera petición candidata) y `buildDidomiEvidenceRecord`. Si la captura falla, `captureStatus` es `failed` y el resto queda a `null`: no equivale a «no detectado».
+- Peticiones: respuestas de `didomi.io` (y subdominios) o de un dominio propio con `didomi` en la ruta. Se guardan `url` e `initiator` **saneados**: solo origen + ruta, sin query, fragmento ni credenciales (`sanitizeUrlForEvidence`, `privacy-didomi-browser-probe.ts`). Además se guardan estado HTTP, fecha ISO 8601 y `configPresent` (de la lectura de página). Máximo 50 respuestas.
+- Detección y evidencia: se alimentan `detectDidomi` (sesión `initial`), `classifyDidomiSdkOrigin` (host de la primera petición candidata) y `buildDidomiEvidenceRecord`. Si la captura falla, `captureStatus` es `failed` y el resto queda a `null`: no equivale a «no detectado». Un fallo se publica en `initial.didomi` aunque no haya indicio, porque es diagnóstico de error y no afirma nada sobre Didomi.
 - Limitación: el filtro de egreso del observador puede bloquear peticiones a terceros, en cuyo caso no se registran y la evidencia es incompleta.
+
+Limitaciones conocidas de la v1 (documentadas, sin corregir en esta versión):
+- `sdk_event` es heurístico: se deriva de la misma condición que `sdk_global` (`window.Didomi` definido y cola `didomiOnReady` vacía). Con solo `window.Didomi` las dos señales salen juntas; no son concordancia independiente.
+- `sessionId` es constante (`"initial"`) en la captura real, así que la regla `mixed_sessions` no se activa en producción; la lógica pura sí está probada.
+- `euconsent-v2` es una cookie TCF de IAB usada por muchos CMP: el nombre no basta para atribuirla a Didomi.
+- `didomi_dcs` en navegador se marca siempre como `undetermined` cuando aparece (no hay evidencia de finalidad ni de uso): es un marcador, no una clasificación.
+- Coste: en una observación con indicio sin SDK visible, la espera añade hasta 3 s; sin indicio, no hay espera.
 
 Criterios de aceptación (sección 8):
 - CA10. Con SDK en dominio propio y cookie del catálogo creada tras init, `detected`, `first_party_custom_domain` y evidencia completa (Chromium real, fixture en loopback).
-- CA11. Sin Didomi, `not_detected`, sin origen ni peticiones.
+- CA11. Sin Didomi, la captura devuelve `null` sin esperar, y el observador no añade `initial.didomi`.
 - CA12. Cookie de nombre cercano no produce señal de cookie.
+- CA13. `url` e `initiator` del registro no contienen query, fragmento ni credenciales (prueba unitaria de `sanitizeUrlForEvidence` y prueba con Chromium real).
+- CA14. El contrato `parsePrivacyBrowserObservation` acepta solo la forma exacta de `initial.didomi` y rechaza URL con query o fragmento, claves extra y valores fuera de catálogo.
+- CA15. Recorrido con el observador (`observePrivacyBehavior`): sin indicio la salida no contiene `didomi`; con captura, `initial.didomi` llega intacto y pasa el contrato.

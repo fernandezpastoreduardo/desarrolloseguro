@@ -425,7 +425,9 @@ async function runFlow(
         firstEntryPolicyLinks,
         phaseEvidence: { ...EMPTY_PHASE_EVIDENCE, beforeChoice: firstLayerSnapshot },
       }, timeline, ledger, flowHosts, completedHosts);
-      return { ...captured, didomi: await captureDidomiProcedure({ context, page, responses: didomiResponses }) };
+      // Sin indicio de Didomi no se añade la clave: la salida coincide con la de antes de la captura.
+      const didomi = await captureDidomiProcedure({ context, page, responses: didomiResponses });
+      return didomi === null ? captured : { ...captured, didomi };
     }
 
     if (action === "information_notice" && (hasConsentControls || !firstEntryPolicyLinks.informationNoticeLink)) {

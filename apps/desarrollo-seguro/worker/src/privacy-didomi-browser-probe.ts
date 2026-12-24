@@ -83,19 +83,32 @@ export function classifyDidomiResponseUrl(url: string, pageHost: string | undefi
   return null;
 }
 
-// Registra respuestas candidatas durante la navegación. Sin contenido: solo URL, iniciador, estado y fecha.
+// Solo origen + ruta: sin query, fragmento ni credenciales (pueden llevar identificadores o tokens).
+// Devuelve null si no es http(s); el llamador deja "" y la evidencia lo rechaza con missing_field.
+export function sanitizeUrlForEvidence(raw: string): string | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+  return `${parsed.origin}${parsed.pathname}`;
+}
+
+// Registra respuestas candidatas durante la navegación. Sin contenido: URL saneada, iniciador, estado y fecha.
 export function attachDidomiResponseRecorder(page: Page, pageHost: string | null): DidomiResponseRecord[] {
   const records: DidomiResponseRecord[] = [];
   // null (host de página desconocido) se trata como undefined: la clasificación devuelve null y no se registra.
   const knownPageHost = pageHost ?? undefined;
   page.on("response", (response: Response) => {
     if (records.length >= MAX_RECORDED_DIDOMI_RESPONSES) return;
-    const url = response.url();
-    const sdkOrigin = classifyDidomiResponseUrl(url, knownPageHost);
+    const rawUrl = response.url();
+    const sdkOrigin = classifyDidomiResponseUrl(rawUrl, knownPageHost);
     if (sdkOrigin === null) return;
     records.push({
-      url,
-      initiator: frameUrlOf(response),
+      url: sanitizeUrlForEvidence(rawUrl) ?? "",
+      initiator: sanitizeUrlForEvidence(frameUrlOf(response)) ?? "",
       responseStatus: response.status(),
       capturedAt: new Date().toISOString(),
       sdkOrigin,

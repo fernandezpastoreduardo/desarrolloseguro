@@ -73,6 +73,43 @@ describe("privacy browser response contract", () => {
     expect(() => parsePrivacyBrowserObservation(invalidObservation, EXPECTED)).toThrow("executor_response_invalid");
   });
 
+  it("validates the exact initial.didomi shape and rejects values outside the specification", () => {
+    const didomi = {
+      captureStatus: "complete",
+      detection: { status: "indeterminate", distinctSignalKinds: ["sdk_global"] },
+      sdkOrigin: "first_party_custom_domain",
+      sdkRequests: [
+        { ok: true, record: { url: "https://www.ejemplo.es/didomi/loader.js", initiator: "https://www.ejemplo.es/",
+          responseStatus: 200, configPresent: true, capturedAt: "2026-12-23T22:15:00.000Z" } },
+        { ok: false, code: "missing_field:initiator" },
+      ],
+      cookiesCreatedAfterInit: ["didomi_dcs"],
+      didomiDcs: "undetermined",
+    };
+    const withDidomi = (value: unknown) => ({ ...makeObservation(), initial: { ...makeObservation().initial, didomi: value } });
+    expect(parsePrivacyBrowserObservation(withDidomi(didomi), EXPECTED).initial.didomi).toEqual(didomi);
+    expect(parsePrivacyBrowserObservation(withDidomi({ ...didomi, detection: null, sdkOrigin: null, didomiDcs: null,
+      cookiesCreatedAfterInit: [], sdkRequests: [], captureStatus: "failed" }), EXPECTED).initial.didomi).toBeDefined();
+
+    const invalid: unknown[] = [
+      {},
+      { ...didomi, captureStatus: "ok" },
+      { ...didomi, rawBody: "secret" },
+      { ...didomi, detection: { status: "detected", distinctSignalKinds: ["cookie_value"] } },
+      { ...didomi, sdkOrigin: "tercero" },
+      { ...didomi, didomiDcs: "exempt" },
+      { ...didomi, cookiesCreatedAfterInit: ["_ga"] },
+      { ...didomi, sdkRequests: [{ ok: true, record: { ...didomi.sdkRequests[0]!.record, url: "https://www.ejemplo.es/didomi/loader.js?uid=1" } }] },
+      { ...didomi, sdkRequests: [{ ok: true, record: { ...didomi.sdkRequests[0]!.record, initiator: "https://www.ejemplo.es/?a=1#b" } }] },
+      { ...didomi, sdkRequests: [{ ok: true, record: { ...didomi.sdkRequests[0]!.record, url: "https://user:pw@www.ejemplo.es/x.js" } }] },
+      { ...didomi, sdkRequests: [{ ok: true, record: { ...didomi.sdkRequests[0]!.record, responseStatus: 700 } }] },
+      { ...didomi, sdkRequests: [{ ok: true, record: { ...didomi.sdkRequests[0]!.record, extra: 1 } }] },
+    ];
+    for (const value of invalid) {
+      expect(() => parsePrivacyBrowserObservation(withDidomi(value), EXPECTED)).toThrow("executor_response_invalid");
+    }
+  });
+
   it("accepts optional consent withdrawal evidence and rejects unbounded or raw evidence", () => {
     const withdrawal = {
       status: "evaluated", reasonCode: "withdrawal_persisted", actionsToWithdraw: 3,

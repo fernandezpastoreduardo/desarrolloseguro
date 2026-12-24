@@ -22,13 +22,19 @@ async function canLaunchHeadlessChromium(): Promise<boolean> {
 
 const chromiumAvailable = await canLaunchHeadlessChromium();
 
+// El loader responde enseguida, pero el SDK se inicializa 1 s después: la lectura base (tras la respuesta) ve el SDK sin iniciar.
 const SDK_LOADER = `
-window.didomiConfig = { version: 1 };
-window.didomiOnReady = window.didomiOnReady || [];
-window.Didomi = { version: "fixture" };
-document.cookie = "__COOKIE__=fixture-value; path=/";
-window.didomiOnReady.splice(0).forEach((callback) => callback(window.Didomi));
+setTimeout(function () {
+  window.didomiConfig = { version: 1 };
+  window.didomiOnReady = window.didomiOnReady || [];
+  window.Didomi = { version: "fixture" };
+  document.cookie = "__COOKIE__=fixture-value; path=/";
+  window.didomiOnReady.splice(0).forEach((callback) => callback(window.Didomi));
+}, 1000);
 `;
+
+// La URL del loader lleva query y fragmento a propósito: la evidencia no debe conservarlos.
+const SDK_SRC_WITH_IDENTIFIERS = "/didomi/loader.js?uid=secreto-usuario-7&utm=campana#fragmento-privado";
 
 function page(scriptSrc: string | null, cookieName: string | null): string {
   const loader = scriptSrc === null
@@ -53,7 +59,11 @@ describe.skipIf(!chromiumAvailable)("procedimiento Didomi en navegador (Chromium
     return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   }
 
-  async function observeFixture(siteHandler: (base: string) => (request: IncomingMessage, response: ServerResponse) => void) {
+  // awaitSdk: espera a la respuesta del SDK antes de capturar (en el observador lo hace la fase previa de navegación).
+  async function observeFixture(
+    siteHandler: (base: string) => (request: IncomingMessage, response: ServerResponse) => void,
+    options: { awaitSdk: boolean; path?: string } = { awaitSdk: false },
+  ) {
     let base = "";
     base = await serve((request, response) => siteHandler(base)(request, response));
     const browser = await chromium.launch({ headless: true });
@@ -61,8 +71,13 @@ describe.skipIf(!chromiumAvailable)("procedimiento Didomi en navegador (Chromium
     const context = await browser.newContext({ serviceWorkers: "block" });
     const fixturePage = await context.newPage();
     const responses = attachDidomiResponseRecorder(fixturePage, "127.0.0.1");
-    await fixturePage.goto(`${base}/`, { waitUntil: "domcontentloaded" });
-    return captureDidomiProcedure({ context, page: fixturePage, responses });
+    const sdkLoaded = options.awaitSdk
+      ? fixturePage.waitForResponse((response) => new URL(response.url()).pathname === "/didomi/loader.js")
+      : null;
+    await fixturePage.goto(`${base}${options.path ?? "/"}`, { waitUntil: "domcontentloaded" });
+    if (sdkLoaded) await sdkLoaded;
+    const observation = await captureDidomiProcedure({ context, page: fixturePage, responses });
+    return { observation, base };
   }
 
   function html(body: string) {
@@ -74,51 +89,69 @@ describe.skipIf(!chromiumAvailable)("procedimiento Didomi en navegador (Chromium
 
   function sdkSite(cookieName: string) {
     return (base: string) => (request: IncomingMessage, response: ServerResponse) => {
-      if (request.url === "/didomi/loader.js") {
+      if (new URL(request.url ?? "/", base).pathname === "/didomi/loader.js") {
         response.writeHead(200, { "content-type": "text/javascript; charset=utf-8" });
         response.end(SDK_LOADER.replace("__COOKIE__", cookieName));
         return;
       }
-      html(page(`${base}/didomi/loader.js`, null))(request, response);
+      html(page(`${base}${SDK_SRC_WITH_IDENTIFIERS}`, null))(request, response);
     };
   }
 
   it("detecta Didomi en dominio propio con cookie creada tras init y conserva la evidencia", { timeout: 60_000 }, async () => {
-    const observation = await observeFixture(sdkSite("didomi_token"));
+    const { observation, base } = await observeFixture(sdkSite("didomi_token"), { awaitSdk: true });
 
-    expect(observation.captureStatus).toBe("complete");
-    expect(observation.detection?.status).toBe("detected");
-    expect(observation.detection?.distinctSignalKinds).toEqual(
+    expect(observation).not.toBeNull();
+    expect(observation?.captureStatus).toBe("complete");
+    expect(observation?.detection?.status).toBe("detected");
+    expect(observation?.detection?.distinctSignalKinds).toEqual(
       expect.arrayContaining(["sdk_global", "sdk_event", "config_object", "cookie_created_after_init"]),
     );
-    expect(observation.sdkOrigin).toBe("first_party_custom_domain");
-    expect(observation.cookiesCreatedAfterInit).toEqual(["didomi_token"]);
-    expect(observation.sdkRequests.length).toBeGreaterThanOrEqual(1);
-    const first = observation.sdkRequests[0];
+    expect(observation?.sdkOrigin).toBe("first_party_custom_domain");
+    expect(observation?.cookiesCreatedAfterInit).toEqual(["didomi_token"]);
+    expect(observation?.sdkRequests.length).toBeGreaterThanOrEqual(1);
+    const first = observation?.sdkRequests[0];
     expect(first).toMatchObject({ ok: true, record: { responseStatus: 200, configPresent: true } });
     if (first?.ok) {
-      expect(first.record.url).toContain("/didomi/loader.js");
-      expect(first.record.initiator).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/$/u);
+      // Solo origen + ruta: ni la query del loader ni el fragmento aparecen en el registro.
+      expect(first.record.url).toBe(`${base}/didomi/loader.js`);
+      expect(first.record.url).not.toMatch(/[?#]|secreto-usuario|campana|fragmento-privado/u);
+      expect(first.record.initiator).toBe(`${base}/`);
       expect(new Date(first.record.capturedAt).toISOString()).toBe(first.record.capturedAt);
     }
-    expect(observation.didomiDcs).toBeNull();
+    // La cookie del fixture es didomi_token, no didomi_dcs: no hay clasificación de didomi_dcs.
+    expect(observation?.didomiDcs).toBeNull();
   });
 
-  it("una página sin Didomi no detecta nada y no inventa evidencia", { timeout: 60_000 }, async () => {
-    const observation = await observeFixture(() => html(page(null, null)));
+  it("sin query ni fragmento en la página, el iniciador conserva solo origen y ruta", { timeout: 60_000 }, async () => {
+    const { observation, base } = await observeFixture(sdkSite("didomi_token"), {
+      awaitSdk: true,
+      path: "/?email=persona%40ejemplo.es#seccion",
+    });
 
-    expect(observation.captureStatus).toBe("complete");
-    expect(observation.detection?.status).toBe("not_detected");
-    expect(observation.sdkOrigin).toBeNull();
-    expect(observation.sdkRequests).toEqual([]);
-    expect(observation.cookiesCreatedAfterInit).toEqual([]);
+    const first = observation?.sdkRequests[0];
+    expect(first?.ok).toBe(true);
+    if (first?.ok) {
+      expect(first.record.initiator).toBe(`${base}/`);
+      expect(first.record.initiator).not.toMatch(/[?#]|persona/u);
+    }
+  });
+
+  it("una página sin Didomi no detecta nada: la captura devuelve null y no espera al SDK", { timeout: 60_000 }, async () => {
+    const started = Date.now();
+    const { observation } = await observeFixture(() => html(page(null, null)));
+    const elapsedMs = Date.now() - started;
+
+    expect(observation).toBeNull();
+    // Sin indicio no hay sondeo de 3 s: el tiempo total de la navegación de prueba queda muy por debajo.
+    expect(elapsedMs).toBeLessThan(2_500);
   });
 
   it("una cookie de nombre cercano tras init no cuenta como señal de cookie", { timeout: 60_000 }, async () => {
-    const observation = await observeFixture(sdkSite("didomi_token2"));
+    const { observation } = await observeFixture(sdkSite("didomi_token2"), { awaitSdk: true });
 
-    expect(observation.cookiesCreatedAfterInit).toEqual([]);
-    expect(observation.detection?.distinctSignalKinds).not.toContain("cookie_created_after_init");
-    expect(observation.detection?.distinctSignalKinds).toEqual(expect.arrayContaining(["sdk_global", "config_object"]));
+    expect(observation?.cookiesCreatedAfterInit).toEqual([]);
+    expect(observation?.detection?.distinctSignalKinds).not.toContain("cookie_created_after_init");
+    expect(observation?.detection?.distinctSignalKinds).toEqual(expect.arrayContaining(["sdk_global", "config_object"]));
   });
 });
