@@ -40,7 +40,7 @@ describe("consentStageCookiePolicyOf", () => {
     expect(observation.declarationOf({ name: "PHPSESSID", domain: "example.org" })).toBe("declared_technical");
   });
 
-  it("when a name is both in R1 and technical, R1 prevails (declared_tracking)", () => {
+  it("a name both in R1 and in the technical group is ambiguous and maps to declared_tracking (Q6 conservative)", () => {
     const observation = consentStageCookiePolicyOf({ ...READ, technicalNames: ["_ga"] } as PassiveCookiePolicyResult);
     if (observation.state !== "read") throw new Error("expected read");
     expect(observation.declarationOf(KEY)).toBe("declared_tracking");

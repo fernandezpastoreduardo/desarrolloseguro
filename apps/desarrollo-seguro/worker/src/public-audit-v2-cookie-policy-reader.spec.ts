@@ -174,10 +174,22 @@ describe("lector de declaraciones de la política de cookies", () => {
       expect(declaredPairs(markup)).toEqual(["analytics:_ga"]);
     });
 
-    it("una categoría ajena al grupo técnico (funcional) no se conserva como técnica", () => {
-      const markup = `<h2>Funcional</h2><ul><li>lang</li></ul>`;
+    it("una etiqueta fuera de R1 y del grupo técnico no se conserva", () => {
+      const markup = `<h2>Otras cookies</h2><ul><li>lang</li></ul>`;
 
       expect(readCookiePolicy(markup)).toMatchObject({ status: "read", declarations: [], technicalNames: [] });
+    });
+
+    it("los sinónimos del grupo técnico ampliado (funcional, sesión, gestión del CMP) se conservan como técnicos", () => {
+      const markup = `<h2>Funcional</h2><ul><li>lang</li></ul><h2>Gestión del CMP</h2><ul><li>cmp_state</li></ul>`;
+
+      expect(readCookiePolicy(markup)).toMatchObject({ status: "read", declarations: [], technicalNames: ["lang", "cmp_state"] });
+    });
+
+    it("un nombre en R1 y en el grupo técnico es ambiguo: queda en declarations y también en technicalNames", () => {
+      const markup = `<h2>Analítica</h2><ul><li>_ga</li></ul><h2>Técnica</h2><ul><li>_ga</li></ul>`;
+
+      expect(readCookiePolicy(markup)).toMatchObject({ status: "read", declarations: [{ name: "_ga", category: "analytics" }], technicalNames: ["_ga"] });
     });
 
     it("una cookie técnica en tabla no anula la declaración de analítica de otra fila", () => {
