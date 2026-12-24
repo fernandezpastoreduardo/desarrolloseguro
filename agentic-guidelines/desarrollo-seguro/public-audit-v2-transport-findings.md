@@ -97,10 +97,35 @@ Pruebas: validación causal (6 casos), copy (3), agregado (200 produce el hallaz
 
 Se registra por separado el comportamiento del servidor y el del navegador.
 
-- Activa: «Durante el análisis se identificó una política HSTS activa. Los navegadores compatibles que ya conocen esta política utilizarán HTTPS para las conexiones comprendidas en su ámbito de aplicación.» Solo con una cabecera válida recibida por HTTPS y `max-age > 0`. Nunca si la cabecera es inválida, llega por HTTP o tiene `max-age=0`.
-- No observada: «No se identificó una cabecera HSTS activa en las respuestas HTTPS examinadas.»
+- Activa: «Se identificó una política HSTS activa en la respuesta HTTPS examinada.» Solo con una cabecera válida recibida por HTTPS y `max-age > 0` (dictamen 24 §2; sustituye al literal del dictamen 22 «Durante el análisis se identificó…»).
+- No observada (ausente o solo HTTP): «No se identificó una cabecera HSTS activa en las respuestas HTTPS examinadas.»
+- No conforme (cabecera inválida): «No se identificó una política HSTS activa en la respuesta HTTPS examinada porque la cabecera observada no cumplía la sintaxis aplicable.» (dictamen 24 §2, sustituye al literal de no observada que fijó el dictamen 23 B1 para cabecera inválida).
+- `max-age=0`: «La respuesta HTTPS observada indicaba max-age=0, valor que desactiva la política HSTS para el host.» (dictamen 24 §2, sustituye al texto del dictamen 23 B1).
 - No evaluada: «No se ha podido determinar la existencia de una política HSTS activa.»
-- Dictamen 23 (B1, decidido por el abogado; sustituye la decisión previa del desarrollador en lo que choque): una cabecera inválida, recibida solo por HTTP o ausente se publica como «No se identificó una cabecera HSTS activa en las respuestas HTTPS examinadas.». Con `max-age=0` el literal es «La respuesta HTTPS observada indicaba `max-age=0`, valor que desactiva la política HSTS para ese host.». El motivo interno (solo HTTP, inválida, `max-age=0`, ausencia) se distingue en el evaluador; la presentación del literal específico llega con HSTS-3.
+- Dictamen 23 (B1): el motivo interno (solo HTTP, inválida, `max-age=0`, ausencia) se distingue en el evaluador. La presentación de los literales llega con HSTS-3.
+
+### Dictamen 24 §2: HSTS con preload y valor (decidido por el abogado, sustituye la decisión previa)
+
+Texto íntegro en `legal-dictamen-24-tls-hsts-storage-logs-t7-t1.md`. Resuelve TR-B6 y sustituye la decisión previa de tratar `preload` con valor como cabecera no conforme.
+
+| Caso | Decisión del evaluador | Literal publicado |
+|---|---|---|
+| Activa (`max-age=600; includeSubDomains`) | `active` | Activa |
+| Ausente por HTTPS | `not_observed` (motivo `absent`) | No observada |
+| Solo HTTP, aunque sea válida | `not_observed` (`http_only`) | No observada |
+| `max-age=0` | `not_observed` (`max_age_zero`) | `max-age=0` |
+| `preload` sin valor | se ignora; `max-age` válido activo | Activa |
+| `preload=1` (valor) | `active`, `preloadUnrecognized = true`; no se afirma inclusión en preload | «Se observó una política HSTS activa. La cabecera incluía una directiva preload con un formato no reconocido; este análisis no acredita la inclusión del dominio en una lista preload.» |
+| `includeSubDomains=1` | cabecera no conforme (`invalid_header`), no activa | No conforme |
+| `includeSubDomains` repetida | cabecera no conforme; no se elige ninguna repetición | No conforme |
+| `preload` repetida (con o sin valor) | cabecera no conforme | No conforme |
+| `max-age` duplicado, no numérico, vacío o ausente | cabecera no conforme | No conforme |
+| Varias cabeceras HSTS | se evalúa la primera (RFC 6797 §8.1); si es válida, activa | Literal de la primera + «Se observaron varias cabeceras HSTS. La evaluación se realizó sobre la primera, conforme al RFC 6797 §8.1.» como nota de método |
+| Mayúsculas, espacios alrededor de `;` y de `=` | se tratan como antes (sin distinguir mayúsculas; espacios tolerados) | Según el caso |
+| Directiva desconocida | se ignora (RFC 6797 §6.1) | Según el caso |
+
+- Regla de conflicto: «decidido por el abogado, sustituye a la decisión previa». La cabecera con `preload=1` nunca se publica como no conforme ni como inclusión en lista preload. El texto «preload=1» y la nota de preload quedan en el evaluador (`preloadUnrecognized`); la fila publicada `transport_hsts_policy` solo lleva `state`, `maxAgeSeconds` e `includeSubDomains`, así que la nota de preload y la de método se publican con HSTS-3.
+- Contrato estricto: ante datos mal formados el evaluador falla cerrado y no «arregla» cabeceras.
 - Lectura NUEVA solo para V2 (`max-age`, `includeSubDomains`, vía HTTPS o HTTP). El booleano `hsts` de `DS-HDR-01` y todo lo que use V1 o `/app/` no cambia.
 
 ### HSTS V2: contrato del evaluador (HSTS-1)
@@ -108,13 +133,13 @@ Se registra por separado el comportamiento del servidor y el del navegador.
 Función pura en core (`evaluatePublicAuditHstsPolicyV2`), sin peticiones ni cableado todavía. Entrada: el esquema de la respuesta final y sus cabeceras (las mismas que ya recibe la sonda de DS-HDR-01, sin nueva petición). Salida: uno de tres estados.
 
 - Esquema final `https` y cabeceras válidas con `max-age > 0` → `active` (con `maxAgeSeconds` e `includeSubDomains`).
-- Esquema final `https` sin cabecera, con cabecera inválida, con `max-age=0`, o con más de una cabecera `Strict-Transport-Security` → `not_observed`. La más de una cabecera se trata como inválida (decisión de este contrato; el RFC 6797 diría «procesa solo la primera», y no se adopta para no publicar «activa» con una respuesta ambigua).
+- Esquema final `https` sin cabecera, con cabecera inválida o con `max-age=0` → `not_observed`. Con varias cabeceras `Strict-Transport-Security` se evalúa la primera (RFC 6797 §8.1, dictamen 23 B2; ver abajo).
 - Esquema final `http` (cabecera recibida solo por HTTP, aunque esté presente) → `not_observed`, según la decisión del desarrollador.
 - Sin esquema final, cabeceras no legibles o no observadas → `not_evaluated`.
-- Validez de la cabecera: directivas separadas por `;`, sin distinguir mayúsculas; `max-age` exactamente una vez con dígitos (entero seguro); `includeSubDomains` sin valor y como mucho una vez; `preload` sin valor se ignora y el `max-age` válido sigue activo; directivas desconocidas se ignoran (RFC 6797 §6.1). Un valor en `includeSubDomains` o un `max-age` con texto no numérico hace la cabecera inválida. `preload` con valor no está resuelto por el dictamen: se trata como no conforme (consulta completa en `textos-a-comprobar-por-el-abogado.md`, TR-B6).
-- Varias cabeceras `Strict-Transport-Security` por HTTPS: se evalúa solo la primera (RFC 6797 §8.1, dictamen 23 B2). Las demás se conservan como evidencia. Con más de una, el evaluador entrega la nota de método «Cuando se observaron varias cabeceras HSTS, se evaluó la primera conforme al RFC 6797 §8.1.».
-- Literales (dictamen 22 §1.3): `active` → «Durante el análisis se identificó una política HSTS activa. Los navegadores compatibles que ya conocen esta política utilizarán HTTPS para las conexiones comprendidas en su ámbito de aplicación.»; `not_observed` → «No se identificó una cabecera HSTS activa en las respuestas HTTPS examinadas.»; `not_evaluated` → «No se ha podido determinar la existencia de una política HSTS activa.». La nota de origen ya va en el texto de la variante A; aquí no se repite. Dictamen 23: `max_age_zero` y la nota de método (ver arriba).
-- `evaluatePublicAuditHstsDetailV2` devuelve además el motivo interno (`active`, `http_only`, `invalid_header`, `max_age_zero`, `absent`, `not_evaluated`), el número de cabeceras y la nota de método. `evaluatePublicAuditHstsPolicyV2` sigue devolviendo solo la política.
+- Validez de la cabecera: directivas separadas por `;`, sin distinguir mayúsculas; `max-age` exactamente una vez con dígitos (entero seguro); `includeSubDomains` sin valor y como mucho una vez; `preload` sin valor se ignora y el `max-age` válido sigue activo; `preload` con valor se registra como formato no reconocido y no invalida la cabecera (dictamen 24 §2). Directivas desconocidas se ignoran (RFC 6797 §6.1). Un valor en `includeSubDomains`, un `max-age` con texto no numérico y cualquier directiva `max-age`, `includeSubDomains` o `preload` repetida hacen la cabecera no conforme (dictamen 24 §2: se ignora la cabecera entera, no se elige la primera repetición).
+- Varias cabeceras `Strict-Transport-Security` por HTTPS: se evalúa solo la primera (RFC 6797 §8.1, dictamen 23 B2). Las demás se conservan como evidencia. Con más de una, el evaluador entrega la nota de método «Se observaron varias cabeceras HSTS. La evaluación se realizó sobre la primera, conforme al RFC 6797 §8.1.» (dictamen 24 §2).
+- Literales (dictamen 24 §2, con las ausencias según el dictamen 22 §1.3): `active`, `active_preload_unrecognized`, `invalid_header`, `max_age_zero`, `multiple_headers`, `not_observed` y `not_evaluated` como en la tabla de la sección «Dictamen 24 §2». La nota de origen ya va en el texto de la variante A; aquí no se repite.
+- `evaluatePublicAuditHstsDetailV2` devuelve además el motivo interno (`active`, `http_only`, `invalid_header`, `max_age_zero`, `absent`, `not_evaluated`), el número de cabeceras, la nota de método, `preloadUnrecognized` y el literal publicable del estado (`literal`). `evaluatePublicAuditHstsPolicyV2` sigue devolviendo solo la política.
 - El booleano `hsts` de V1 (`assessSecurityHeaders`, mínimo de seis meses) no se modifica.
 
 Partición de la tarea (una a la vez, norma 17): HSTS-1 evaluador puro con tests (esta unidad); HSTS-2 lectura desde la respuesta HTTPS final de la sonda hacia la run V2 detrás de bandera, con medición y fila publicada; HSTS-3 presentación de los tres literales.
@@ -126,7 +151,7 @@ Partición de la tarea (una a la vez, norma 17): HSTS-1 evaluador puro con tests
 - Medición V2 (`deterministicMeasurements.evidence`) y fila publicada `transport_hsts_policy` (`type`, mismos campos; sin cabeceras ni cuerpo). Entran solo por la lista opcional de hechos de transporte de la run; con la bandera apagada no aparecen y el golden no cambia.
 - Sin hallazgo ni literal público en esta unidad: los tres literales del dictamen se presentan en HSTS-3.
 - Cuando la sonda HTTPS no produce respuesta, no hay fila: el estado «no evaluada» público llega en HSTS-3 (dictamen 22 §1.3).
-- Consultas al abogado (sin criterio jurídico todavía; comportamiento conservador hasta su dictamen): más de una cabecera `Strict-Transport-Security` = inválida (RFC 6797 diría «procesa solo la primera»); `includeSubDomains` o `preload` con valor = inválida. Textos en `textos-a-comprobar-por-el-abogado.md`.
+- Criterios HSTS resueltos por el abogado (dictámenes 23 y 24 §2, sustituyen a la decisión previa): varias cabeceras se evalúan por la primera; `preload` con valor no invalida la cabecera y se registra como formato no reconocido; `includeSubDomains` con valor o repetida, y cualquier directiva `preload` repetida, hacen la cabecera no conforme. Ver `legal-dictamen-24-tls-hsts-storage-logs-t7-t1.md`.
 
 ### Criterios de aceptación (cuando se implemente)
 
