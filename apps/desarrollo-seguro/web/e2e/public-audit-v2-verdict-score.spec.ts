@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { legalCapReportWithScoreV3 } from "../src/public-audit-v2/report/blocks/verdict-legal-cap-fixtures.js";
 import { technicalCapReportWithScoreV3 } from "../src/public-audit-v2/report/blocks/verdict-technical-cap-fixtures.js";
+import { reportWithScoreV3 } from "../src/public-audit-v2/report/blocks/verdict-score-v3-fixtures.js";
 import { publicAuditReportV2Fixture } from "../src/public-audit-v2/report/public-audit-report-test-fixture.js";
 import { SCORE_V3_COPY, scoreCapSentence, scoreCoverageSentence } from "../src/public-audit-v2/copy/score-v3-copy.js";
 import { E2E_HOST } from "./support/e2e-origin.js";
@@ -55,6 +56,20 @@ const CASES = [
       await expect(title).toBeInViewport();
       await expect(page.locator("details.ds-report-tech").filter({ has: title })).toHaveAttribute("open", "");
       expect(new URL(page.url()).hash).toBe("");
+    },
+    shot: true,
+  },
+  {
+    id: "notas-por-partes",
+    report: () => reportWithScoreV3({
+      score: 70,
+      dimensions: { privacy: { status: "scored", score: 85 }, legal: { status: "scored", score: 40 }, performance: { status: "not_evaluated" } },
+    }),
+    expectations: async (page: Page) => {
+      const summary = page.locator(".ds-dimension-summary");
+      await expect(summary.getByRole("img", { name: "Privacidad: 85 de 100" })).toBeVisible();
+      await expect(summary.getByRole("img", { name: "Cumplimiento legal: 40 de 100" })).toBeVisible();
+      await expect(summary.locator(".ds-dimension-summary__state")).toHaveText(["No evaluada", "Próximamente", "Previsto", "Previsto"]);
     },
     shot: true,
   },
