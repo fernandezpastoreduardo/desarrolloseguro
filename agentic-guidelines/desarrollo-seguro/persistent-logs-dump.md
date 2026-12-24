@@ -1,0 +1,552 @@
+# Volcado persistente de logs de aplicación y evidencias
+
+> Estado: **especificación para revisión del desarrollador**. No autoriza
+> implementación. Las decisiones marcadas como «decisión pendiente del
+> desarrollador» no se han cerrado y bloquean la implementación de la parte
+> correspondiente.
+
+Fuentes normativas: dictamen #25 §1 (logs persistentes) y dictamen #24 §5
+(régimen provisional de logs), ambos en la memoria de sesión del desarrollador.
+Decisión del desarrollador (2026-12-24): el alcance del volcado es **solo logs de
+la aplicación y evidencias; sin log de acceso de nginx**.
+
+## 1. Finalidad
+
+Conservar, durante un plazo máximo de 90 días, las trazas de la aplicación que
+permiten **ejecutar, reproducir, proteger y documentar un análisis** y atender
+reclamaciones. El volcado no es un sistema de observabilidad: los logs
+operativos siguen en `docker logs` para diagnóstico en vivo.
+
+Finalidades excluidas: analítica de usuarios, perfilado, marketing, depuración
+de cuerpos HTTP o cualquier uso fuera de auditoría, seguridad y defensa de
+reclamaciones.
+
+Reglas del abogado que esta especificación debe cumplir:
+
+- Evidencias de auditoría, trazas de seguridad y registros para reproducir un
+  análisis: **máximo 90 días**.
+- Metadatos agregados o anonimizados: hasta 90 días.
+- Ampliación solo por **legal hold** documentado y limitado al caso.
+- Finalidad documentada, plazo máximo, acceso restringido, cifrado, integridad
+  por hash, separación entre logs operativos y evidencias, eliminación
+  automática, exclusión de secretos y de datos innecesarios.
+- Sin tokens, cookies, cabeceras `Authorization`, cuerpos de petición ni valores
+  completos de identificadores.
+- Ningún volcado ilimitado en el tiempo.
+
+## 2. Qué entra y qué no
+
+### 2.1 Entra (lista cerrada, por servicio de `compose.production.yaml`)
+
+Principio: **denegación por defecto**. Solo se conservan líneas que cumplen una
+entrada de esta lista. Cualquier otra línea se descarta y se cuenta.
+
+| Servicio Compose | Origen en el código | Eventos que entran | Campos conservados |
+|---|---|---|---|
+| `development-security-worker` | `scan-job-telemetry.ts` (stdout, JSON) | `scan_job_outcome` | `type`, `outcome`, `durationMs` |
+| | | `scan_job_failure` | `type`, `outcome`, `failureCode`, `failureDiagnostic` (`stage`, `code`), `durationMs` |
+| | | `scan_job_error` | `type`, `code`, `stage`, `hostname`, `profileVersion`, `jobId` truncado (ver §4), `exception` solo si vuelve a pasar la allowlist, `durationMs` |
+| | stderr | `scan_worker_startup_or_shutdown_failed` | línea exacta |
+| `development-security-retention-scheduler` | `scheduler-notification.ts` (stdout y stderr, JSON) | `ds_scheduler_notification` | `event`, `category`, `observedAt`, `affectedCount` si existe |
+| `development-security-certification-scheduler` | igual | igual | igual |
+| `development-security-api` | `main.ts` (stderr) | `development_security_api_startup_failed category=<token>` | línea exacta con token allowlisted |
+| | Nest `Logger` en `public-scan.service.ts` | `PUBLIC_SCAN_READ_FAILED`, `PUBLIC_SCAN_ADMISSION_FAILED` | solo el mensaje constante, sin contexto de petición |
+
+El campo `observedAt` de `ds_scheduler_notification` y el prefijo de tiempo que
+Docker añade con `--timestamps` son la marca temporal del evento. Las líneas de
+`scan_job_*` no llevan marca propia; se usa la de Docker (RFC 3339, UTC).
+
+Pendiente de inventario antes de implementar (por defecto **no entran**):
+`development-security-runtime-coordinator`, `development-security-processor-auditor`
+y el evento `public-audit-v2-diagnostic` de `public-audit-v2-diagnostic-telemetry.ts`.
+Entrarán solo cuando se revise su esquema y se añada su tipo a la allowlist.
+
+Evidencias en base de datos: la tabla
+`ds_public_audit_evidence_retention_events` es inmutable y tiene su propio
+ciclo, pero **no entra en el volcado por defecto**. Ver decisión D7.
+
+### 2.2 No entra
+
+- Todo `development-security-web` (nginx): access log y error log. Decisión
+  del desarrollador. Ver hueco H1, que es el más grave.
+- `development-security-database` (PostgreSQL): sus logs pueden contener SQL con
+  parámetros en errores. Fuera hasta un análisis propio.
+- `development-security-migrate`, `development-security-internal-audit` (perfil
+  desactivado en despliegue normal).
+- Contenedores efímeros de runtime (executor, broker, privacy-browser,
+  privacy-egress): los crea el coordinador con `docker run` y se borran al
+  terminar. Sus logs no se capturan (hueco H4).
+- Cualquier contenedor que no sea un servicio del proyecto Compose
+  `desarrollo-seguro`. Se fuerza con `--project-name desarrollo-seguro` y
+  `docker compose logs <servicios explícitos>`.
+- Cabeceras HTTP, cookies, `Authorization`, cuerpos, query strings, URLs
+  completas, IPs de visitantes (la API no las escribe en logs; el limitador
+  las mantiene solo en memoria), mensajes de excepción sin allowlist, rutas
+  locales, SQL, payloads del navegador o del executor.
+
+## 3. Mecanismo de volcado en el despliegue
+
+### 3.1 Momento
+
+El volcado se ejecuta en `scripts/deploy-development-security-analysis.sh`
+**después de las comprobaciones de red y firewall y antes de cualquier `up` o
+`build` que recree contenedores**. Motivo: `docker compose up` que recrea un
+contenedor descarta su log `json-file`. Si el volcado va después, esas líneas se
+pierden.
+
+Política de fallo: **fail-closed** (propuesta). Si el volcado falla, el despliegue
+se detiene antes de recrear contenedores. Ver D5.
+
+### 3.2 Piezas
+
+Todo el proceso se reparte en módulos pequeños. Cada uno se prueba por separado.
+
+| Módulo | Responsabilidad | Entradas / salidas |
+|---|---|---|
+| `M1 allowlist` | Tabla de servicios, tipos, campos y patrones de texto permitidos | Constante versionada, sin I/O |
+| `M2 redact-line` | Parsea una línea, valida, proyecta campos, trunca `jobId`, rechaza tokens prohibidos | línea → registro o descarte con categoría |
+| `M3 partition` | Asigna cada registro a su día UTC | registro → fichero diario |
+| `M4 redact-cli` | Lee stdin, aplica M2/M3, escribe en el spool en claro (solo RAM), imprime contadores | corre en contenedor one-shot sin red |
+| `M5 dump` (shell) | Watermark, `docker compose logs`, contenedor one-shot, cifrado con `openssl`, hash, manifiesto | host, root |
+| `M6 verify` (shell) | Recalcula hashes del manifiesto y comprueba la cadena | solo lectura |
+| `M7 rotate` (shell) | Borrado a 90 días y aplicación de legal holds | host, root |
+
+### 3.3 Flujo de `M5 dump`
+
+1. Verificar variables (§3.4), permisos de directorios y que el spool está montado
+   como `tmpfs`. Si no, fallo.
+2. Verificar el manifiesto (`M6`). Si falla, fallo; no se escribe nada nuevo.
+3. Leer el watermark (última marca procesada). Calcular
+   `since = max(watermark, ahora - 90 días)`. Primera ejecución: `since = ahora - 90 días`.
+4. `docker compose --project-name desarrollo-seguro -f compose.production.yaml logs --no-color --timestamps --since <since> <servicios permitidos>` y se canaliza a:
+5. `docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp --mount type=bind,src=<DS_LOG_DUMP_SPOOL_DIR>,dst=/spool --label com.desarrolloseguro.ephemeral=<runId> <imagen API> node <entrada M4> --out /spool`.
+   El contenedor **no monta el socket Docker, ni la base de datos, ni secretos,
+   ni el directorio de volcados**. Solo escribe en el spool.
+6. Por cada fichero diario del spool: cifrar (§5), calcular SHA-256 del fichero
+   cifrado, añadir una línea al manifiesto, y borrar el fichero en claro del spool.
+7. Actualizar el watermark solo si todo lo anterior ha terminado bien. Guardar
+   también los hashes de las líneas con la marca exacta del watermark, para no
+   duplicar en la siguiente ejecución.
+8. Imprimir solo contadores: `dumped`, `droppedUnknownType`, `droppedInvalid`,
+   `droppedForbidden`, `files`. Nunca líneas ni nombres de dominio.
+
+Los contadores van al log de despliegue. Ese log no debe contener contenido de
+evidencias.
+
+### 3.4 Variables de entorno (valores fuera del repositorio)
+
+El repositorio no contiene rutas reales, IP del VPS ni nombres de disco. Los
+valores viven en el fichero de entorno del host, fuera de Git.
+
+| Variable | Contenido |
+|---|---|
+| `DS_LOG_DUMP_DIR` | Directorio de volcados cifrados. Modo `0700`, propiedad root. |
+| `DS_LOG_DUMP_STATE_DIR` | Watermark, manifiesto y holds. Modo `0700`, root. Puede ser subdirectorio de `DS_LOG_DUMP_DIR`. |
+| `DS_LOG_DUMP_SPOOL_DIR` | Punto de montaje `tmpfs` en el host (RAM), tamaño suficiente para un día, modo `0700`. Nunca disco. |
+| `DS_LOG_DUMP_KEY_FILE` | Clave simétrica (opción A) o certificado público (opción B). Ver §5. |
+| `DS_LOG_DUMP_PRIVATE_KEY_FILE` | Solo en la opción B, y solo en el equipo del desarrollador, nunca en el VPS. |
+
+El despliegue monta `tmpfs` en `DS_LOG_DUMP_SPOOL_DIR` si no está montado. El
+tamaño se fija en la implementación según el volumen medido.
+
+## 4. Campos y redacción
+
+Reglas aplicadas por `M2` a cada línea, en este orden:
+
+1. **Tipo de línea.** Si no es JSON válido y no coincide con una línea de texto
+   exacta de §2.1, se descarta (`droppedInvalid`). No se intenta reparar.
+2. **Tipo permitido.** Si el campo `type` (o `event`) no está en la allowlist, se
+   descarta (`droppedUnknownType`).
+3. **Proyección.** Solo se copian las claves listadas en §2.1. Claves
+   desconocidas se eliminan sin error.
+4. **Validación de valores.** Cada valor se valida con su patrón:
+   - `hostname`: `^[a-z0-9.-]{1,253}$`. Es el dominio examinado, que el abogado
+     permite. Se mantiene.
+   - `profileVersion`: `^[a-z0-9-]{1,64}$`.
+   - `code`, `stage`, `failureCode`, `outcome`, `category`: solo valores de la
+     lista cerrada del código fuente. Un valor fuera de ella descarta la línea.
+   - `durationMs`, `affectedCount`: enteros seguros no negativos.
+   - `exception`: se conserva solo si pasa de nuevo `isSafeException`. Si no,
+     se elimina el campo.
+5. **Truncado de identificadores.** `jobId` (UUID completo) se reduce a sus
+   8 primeros caracteres hexadecimales. Es decisión D6.
+6. **Rechazo de material prohibido (defensa en profundidad).** Si cualquier valor
+   o la línea entera contiene `?`, `#`, `@`, `://`, `Authorization`, `Cookie`,
+   `Set-Cookie`, `token`, `secret`, `password`, `Bearer`, `/home/`, `/opt/`,
+   `/var/`, la línea completa se descarta y se cuenta como `droppedForbidden`.
+   El filtro es pequeño, conservador y cubierto por pruebas. No es una garantía
+   de ausencia.
+7. **Salida.** Una línea NDJSON con claves en orden fijo:
+   `{"ts": "<RFC3339 UTC de Docker>", "service": "<servicio>", "record": {...}}`.
+   El nombre del servicio sale del mapa de §2.1, no del texto de la línea.
+
+Pruebas de M2 (tabla): cada tipo permitido pasa; cada tipo no permitido se
+descarta; una clave extra se elimina; un `hostname` inválido descarta la línea;
+un `jobId` se trunca; un `exception` no allowlisted se elimina; un token o URL
+descarta la línea; una línea de texto no allowlisted se descarta; un JSON
+malformado se descarta.
+
+## 5. Cifrado en reposo
+
+### 5.1 Propuesta por defecto (opción A, simétrica, sin dependencias nuevas)
+
+- Herramienta: `openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -md sha256
+  -pass file:<DS_LOG_DUMP_KEY_FILE>`. `openssl` ya lo usa
+  `deploy-development-security-analysis.sh` para generar el token de badge.
+- Clave: 32 bytes aleatorios generados con `openssl rand -hex 32`, en un fichero
+  `0400` root dentro del directorio de secretos del host, fuera de
+  `DS_LOG_DUMP_DIR` y fuera de cualquier copia que incluya los volcados.
+- Descifrado (solo para revisión autorizada):
+  `openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -md sha256 -pass file:<clave> -in <fichero>.enc -out <salida en tmpfs>`.
+
+Qué protege, de forma real:
+- Copias de `DS_LOG_DUMP_DIR` que salen del VPS sin su clave (snapshot del
+  disco, copia de seguridad de datos, sincronización, cuenta de almacenamiento
+  mal configurada). Sin la clave, el contenido no es legible.
+- Lectura del fichero por usuarios sin privilegios del host, si los permisos
+  fallan.
+
+Qué **no** protege:
+- Un atacante con root en el VPS. La clave está en el mismo host y root la
+  lee. Tampoco protege frente a un atacante que obtenga a la vez el directorio
+  y la clave.
+
+### 5.2 Alternativa recomendada (opción B, asimétrica con openssl)
+
+- El VPS solo tiene el **certificado público**. Cifra con
+  `openssl cms -encrypt -aes256 -binary -recip <cert> -in <x> -out <x>.cms`.
+- La clave privada vive **fuera del VPS** (equipo del desarrollador, sin copia
+  en el repositorio). Descifra con `openssl cms -decrypt -recip <cert> -inkey <clave>`.
+- Qué protege: que un VPS comprometido no pueda leer evidencias ya volcadas.
+  Es la única opción que protege de root en el VPS.
+- Coste: el desarrollador debe custodiar la clave privada. Si la pierde, las
+  evidencias son ilegibles. Si la expone, todo el histórico queda expuesto.
+  Requiere procedimiento de revocación y rotación de clave, y el descifrado
+  pasa a ser una operación manual.
+
+Por defecto la implementación soporta ambas opciones con la misma interfaz
+(§3.4). Ver D1.
+
+### 5.3 Sin opción defendible
+
+No se propone cifrado sin clave ni clave en el repositorio ni en variables del
+contenedor de la aplicación. No se propone usar `journald` ni servicios
+externos de logs, porque suponen dependencias o transferencias nuevas.
+
+## 6. Integridad
+
+- **Hash por fichero cifrado.** Al crear cada `events-YYYY-MM-DD-<runId>.jsonl.enc`,
+  se calcula su SHA-256 y se añade al manifiesto. Verificable sin clave.
+- **Manifiesto encadenado.** `manifest.tsv` (un registro por línea, solo se añade)
+  guarda: `utcDate`, `runId`, `file`, `sha256`, `bytes`, `records`, `createdAt`,
+  `prevLineSha256`. Modificar o borrar una línea rompe la cadena.
+- **Verificación (M6).** Antes de cada volcado y bajo demanda. Recalcula todos
+  los hashes y la cadena. Un fallo detiene el volcado y no borra nada.
+- **Borrados registrados.** `M7` añade una línea `deleted` con `file`,
+  `sha256` previo y motivo (`retention_90d`). Así se prueba qué se borró y
+  cuándo sin conservar su contenido.
+- **Límite.** El manifiesto está en el mismo host. Protege contra alteraciones
+  accidentales y contra modificaciones sin acceso root. Un root que reescriba
+  el manifiesto completo no queda detectado. Para ese caso hace falta una copia
+  externa del último `sha256` de la cadena (D2).
+
+## 7. Permisos de acceso
+
+| Recurso | Propietario y modo | Quién accede |
+|---|---|---|
+| Spool (RAM) | root, `0700` | `M5` y el contenedor one-shot (solo escritura) |
+| `DS_LOG_DUMP_DIR` | root, `0700`; ficheros `0400` | root |
+| `DS_LOG_DUMP_STATE_DIR` | root, `0700`; watermark y manifiesto `0600` | root |
+| Clave o certificado | root, `0400` | root |
+| Clave privada (opción B) | fuera del VPS | desarrollador |
+| Contenedor one-shot | sin red, sin socket, sin secretos, `read-only`, `cap-drop ALL`, usuario no root si la imagen lo permite | solo escribe en el spool |
+
+Quién accede más allá de root en el VPS: decisión D3. Cada descifrado debe
+dejar una línea en un registro de accesos fuera del volcado (fecha, operador,
+ficheros, motivo). La forma del registro es decisión pendiente.
+
+## 8. Rotación y borrado a 90 días
+
+Regla exacta: un fichero del día UTC `D` se borra cuando `ahora >= D + 90 días`
+a las 00:00:00 UTC, salvo que lo proteja un legal hold activo.
+
+Motivo: el fichero contiene eventos entre `D 00:00` y `D 23:59:59`. Con esta
+regla ningún evento se conserva más de 90 días desde su marca temporal. Algunos
+eventos del final del día se borran hasta 24 horas antes. Eso es compatible con
+«hasta 90 días».
+
+Ejecución:
+- `M7` se ejecuta **también en cada despliegue**, después de `M5`.
+- Con la decisión D4 se programa además una ejecución diaria en el host (no en
+  el repositorio ni en el contenedor de scheduler, que no debe montar el
+  directorio de volcados).
+- Un fallo de `M7` no detiene el despliegue, pero se registra y se trata como
+  incidencia (decisión D5).
+
+## 9. Legal hold
+
+- Fichero `holds.tsv` en `DS_LOG_DUMP_STATE_DIR`: `holdId`, `caseRef`
+  (identificador interno no personal), `services`, `fromUtcDate`, `toUtcDate`,
+  `reason` (categoría cerrada), `placedAt`, `placedBy`, `reviewDate`,
+  `liftedAt`.
+- Efecto: `M7` no borra ficheros cuyo día esté en el rango y cuyo servicio
+  coincida, mientras `liftedAt` esté vacío.
+- Límites: el rango de días y los servicios limitan el hold al caso. No se
+  permite hold sin `reviewDate`. No se reutiliza un `holdId`.
+- Quién puede colocar un hold, la duración máxima y el procedimiento de
+  levantamiento son decisión D8.
+
+## 10. Separación de logs operativos y evidencias
+
+| | Operativos | Evidencias (este volcado) |
+|---|---|---|
+| Finalidad | diagnóstico en vivo | auditoría, seguridad, reclamaciones |
+| Contenido | todo lo que escriban los contenedores | solo la allowlist de §2.1 y campos de §4 |
+| Dónde | `json-file` de Docker | `DS_LOG_DUMP_DIR`, cifrado |
+| Retención | la que fije H2 | 90 días, con holds documentados |
+| Acceso | operador con acceso Docker | root y quien decida D3 |
+| Clave | ninguna | `DS_LOG_DUMP_KEY_FILE` (distinta de cualquier secreto de la aplicación) |
+
+Ningún script de evidencias lee `/var/lib/docker` directamente. Solo usa
+`docker compose logs`, para que la lista de servicios sea la única fuente.
+
+## 11. Política de privacidad
+
+### 11.1 Texto aprobado para los logs
+
+Texto de dictamen #25 §1 (bloque «Texto aprobado para logs»), que se publicará
+literal en el apartado de logs de la política:
+
+> DesarrolloSeguro puede tratar datos técnicos generados durante los análisis, como direcciones IP, fecha y hora, agente de usuario, dominio examinado, resultados de conexión, eventos de seguridad y referencias de evidencia. Estos datos se utilizan para ejecutar, reproducir, proteger y documentar los análisis, atender reclamaciones y defender posibles responsabilidades. Los registros de acceso en bruto se conservan durante un plazo limitado y, con carácter general, se eliminan a los 30 días. Las evidencias de auditoría pueden conservarse hasta 90 días, salvo que exista una reclamación, investigación o deber legal que justifique una conservación adicional. Cuando sea posible, los datos se agregan, truncan o enmascaran.
+
+### 11.2 Qué cambia en el archivo de la política
+
+El archivo es `agentic-guidelines/desarrollo-seguro/legal-privacy-notice-and-policy.md`,
+que contiene la especificación de la política pública. Cambios:
+
+- **Punto 1 «Visita y uso del portal».** Hoy dice que el access log de nginx
+  «permanecen hasta su borrado manual» y que «no existe un plazo automático».
+  Eso sigue siendo cierto mientras H1 no esté resuelto, pero **no puede publicarse
+  con el texto aprobado**, que afirma un plazo de 30 días para los registros en
+  bruto. El texto aprobado **no se publica** hasta cerrar D6.
+- **Nuevo párrafo sobre evidencias.** Se añade el texto aprobado de §11.1 al
+  apartado de logs. Sustituye al punto 1 en lo relativo a logs.
+- **Discrepancia a revisar por el abogado.** El texto menciona «direcciones IP»
+  y «agente de usuario». El volcado de §2.1 no conserva IP de visitantes ni
+  agentes de usuario. El texto describe categorías de datos, no el contenido
+  exacto del volcado, pero la discrepancia debe registrarse en el dictamen. No
+  se modifica el literal sin el abogado.
+- No prometer anonimización absoluta. El texto ya dice «cuando sea posible».
+
+## 12. Criterios de aceptación
+
+1. `M2`: la tabla de pruebas de §4 pasa. Ningún valor de la lista de material
+   prohibido sale en la salida.
+2. `M3`: una línea de las 23:59:59.999Z va al fichero de ese día; la de
+   00:00:00.000Z va al siguiente.
+3. `M5`, con `docker` simulado en el `PATH` de la prueba: primera ejecución crea
+   ficheros cifrados y manifiesto; segunda ejecución con la misma entrada no
+   duplica registros ni cambia el watermark; con entrada nueva añade solo lo
+   nuevo.
+4. Descifrado con `openssl` y comprobación de SHA-256 de cada fichero, en
+   ambas opciones (A y B).
+5. `M5` no escribe texto en claro fuera del spool, y ningún fichero plano queda
+   en `DS_LOG_DUMP_DIR` ni en `DS_LOG_DUMP_STATE_DIR` después de una ejecución.
+6. Un fallo en cualquier paso (docker, contenedor, cifrado, escritura del
+   manifiesto) no actualiza el watermark ni borra ficheros, y devuelve un código
+   de salida distinto de cero.
+7. `M6`: manipular un byte de un fichero, borrar una línea del manifiesto o
+   reordenarlas se detecta.
+8. `M7` con reloj fijado: un fichero de `D` sobrevive en `D + 90 días - 1 s` y se
+   borra en `D + 90 días`. Un hold activo lo protege. Un hold levantado no lo
+   protege.
+9. Ninguna salida de los scripts (contadores, deploy log) contiene líneas,
+   hostnames ni nombres de servicio fuera de la lista.
+10. La política aprobada no se publica hasta cerrar D6 y D1.
+
+### 12.1 Pruebas
+
+Tres niveles, cada uno independiente:
+
+- **Módulos** (`M1`–`M4`, `M7` como funciones puras): tests unitarios en el
+  mismo patrón que `scripts/*.spec.mjs`. Sin Docker ni `openssl`.
+- **Contratos de shell** (`M5`, `M6`, `M7`): tests con directorios temporales
+  y `docker` simulado en el `PATH`, con los mismos datos sintéticos que los
+  fixtures de `M2`. Se usa `openssl` real.
+- **Recorrido de despliegue en simulacro**: proyecto Compose efímero con nombre
+  `ds-logdump-sim-<runId>`, servicios sintéticos que emiten líneas de la
+  allowlist y de las no permitidas, etiquetas `com.desarrolloseguro.ephemeral=<runId>`,
+  spool en `tmpfs` de prueba, clave de prueba generada para la ejecución.
+  Recorrido: `M6` → `M5` → `M7` → segunda ejecución de `M5` → descifrado y
+  verificación. Al terminar, `docker rm --force --volumes` y borrado de redes e
+  imágenes de prueba, identificados por su etiqueta. No se toca producción ni
+  el proyecto `desarrollo-seguro`.
+- No se ejecuta el despliegue real hasta cerrar las decisiones D1 a D5.
+
+## 13. Decisiones pendientes del desarrollador
+
+Ninguna de estas decisiones se ha inventado. Cada una tiene opciones y una
+recomendación. La implementación no puede empezar en su parte sin respuesta.
+
+**D1. Clave de cifrado** (bloquea §5 y la publicación de la política).
+- Opción A: simétrica (§5.1). Simple, sin dependencias. Protege copias sin clave,
+  no protege de root en el VPS.
+- Opción B: asimétrica con clave privada fuera del VPS (§5.2). Protege de root
+  en el VPS. Exige custodiar la clave privada.
+- Recomendación: **B**, porque la clave privada no vive en el mismo host que las
+  evidencias. Si no se puede custodiar la clave privada fuera del VPS, **A**.
+
+**D2. Destino físico** (bloquea la implementación de `M5`).
+- Opción a: mismo disco del VPS, directorio dedicado. Sin coste; un fallo del
+  disco pierde evidencias.
+- Opción b: volumen o disco separado. Mejor aislamiento; hay que aprovisionarlo
+  fuera del repositorio.
+- Opción c: copia externa cifrada del último hash del manifiesto y, si se
+  decide, de los ficheros. Implica una transferencia que el abogado debe revisar.
+- Recomendación: **a** para la primera versión, con **c** limitado al hash del
+  manifiesto (sin datos), que no requiere revisión de transferencia de datos.
+
+**D3. Quién accede** (bloquea §7).
+- Opción a: solo root del VPS y el desarrollador.
+- Opción b: además un segundo operador con rol delegado.
+- Recomendación: **a**. Cualquier ampliación requiere una nueva decisión.
+
+**D4. Rotación programada** (bloquea la garantía de 90 días entre despliegues).
+- Opción a: solo en despliegue. Riesgo: sin despliegues no se borra nada.
+- Opción b: además un temporizador diario del host (systemd o cron), fuera del
+  repositorio, que ejecuta `M7`.
+- Recomendación: **b**.
+
+**D5. Política ante fallo del volcado** (bloquea `deploy-development-security-analysis.sh`).
+- Opción a: fail-closed. El despliegue se detiene antes de recrear contenedores
+  y se exige intervención.
+- Opción b: fail-open. Se continúa y se registra la incidencia. Las líneas de
+  los contenedores que se recreen se pierden.
+- Recomendación: **a**. Es la única opción que no pierde evidencias por un
+  despliegue. Su coste es un despliegue bloqueado hasta resolver el fallo.
+
+**D6. Log de acceso de nginx y registros de acceso en bruto** (bloquea la
+publicación de la política; ver H1).
+- Opción a: desactivar `access_log` en nginx (`access_log off`). No quedan
+  registros en bruto. El texto aprobado debe revisarse, porque dice que se
+  conservan 30 días. Lo decide el abogado.
+- Opción b: mantener el log con `log_format` sin query, IP truncada y sin
+  cabeceras, y un límite de 30 días. Requiere un control de rotación por tiempo
+  que hoy no existe.
+- Opción c: no tocar nginx y publicar el texto con la limitación. No es
+  defendible: el texto afirma un plazo que no se cumple.
+- Recomendación: **a**, con consulta al abogado para ajustar el texto. Es la
+  única opción que cumple sin construir un control nuevo.
+- Adicional: el identificador de trabajo `jobId`. Opción 8 caracteres (propuesta
+  de §4) o completo (mejor trazabilidad, contra la regla de identificadores
+  completos). Recomendación: **8 caracteres**. La reproducción se apoya en el
+  registro de la base de datos, con su propio plazo.
+
+**D7. Evidencias de la base de datos** (no bloquea la primera versión).
+- Opción a: no incluir. Las evidencias quedan en su tabla con su retención.
+- Opción b: exportar `ds_public_audit_evidence_retention_events` cada despliegue
+  con un rol de solo lectura nuevo. Requiere un nuevo secreto y una migración de rol.
+- Recomendación: **a** en la primera versión; **b** cuando se decida si la
+  reproducción de análisis lo necesita.
+
+**D8. Legal hold** (bloquea §9).
+- Quién puede colocarlo y levantarlo (solo el desarrollador en la primera versión).
+- Duración máxima sin revisión. Recomendación: revisión cada 90 días. El
+  abogado no ha fijado duración máxima; hay que consultarlo.
+- Forma del registro de accesos a descifrados (§7).
+
+**D9. Retención de logs operativos** (riesgo H2, no bloquea el volcado).
+- Opción a: `max-size` y `max-file` en el driver `json-file` de los servicios
+  del proyecto. Limita tamaño, no tiempo.
+- Opción b: driver `journald` con `MaxRetentionSec`. Afecta a todo el journal
+  del host, incluidas otras aplicaciones del VPS, y no se permite sin revisión.
+- Recomendación: **a**, con el riesgo documentado. Ningún log operativo se
+  presenta como evidencia.
+
+## 14. Riesgos y huecos
+
+**H1. Logs en bruto de nginx sin control de tiempo (crítico).** El servicio web
+envía `access_log` a stdout. Docker lo guarda en `json-file` sin límite de
+tamaño ni de tiempo. La configuración del despliegue no tiene `logging`. El
+dictamen exige 30 días para estos registros. Hoy no se cumple, con
+independencia del volcado. Ver D6.
+
+**H2. Logs operativos en `json-file` sin límite de tiempo (alto).** Docker conserva
+los logs de cada contenedor hasta que se recrea o se borra. El volcado no los
+elimina: solo copia lo permitido. Hasta resolver D9, esos ficheros siguen
+conteniendo texto que el volcado no conserva (incluido el de nginx de H1).
+
+**H3. Pérdida de logs si un `up` recrea un contenedor antes del volcado (alto).**
+Mitigado por el orden de §3.1. Si alguien ejecuta `docker compose up` a mano
+fuera del script, la pérdida es posible. Hay que documentarlo en
+`doc/production.md` cuando se implemente.
+
+**H4. Contenedores efímeros del runtime sin captura.** Los logs de executor,
+broker y navegador se pierden al borrar el contenedor. El worker registra el
+resultado (`scan_job_*`), pero no el detalle interno. Es un límite de
+reproducibilidad a aceptar explícitamente o a resolver con un resumen emitido
+por el coordinador (decisión propia, no incluida aquí).
+
+**H5. Ausencia de logs de PostgreSQL.** Fuera del alcance. Si un fallo de base
+de datos se investiga, no hay trazas en el volcado.
+
+**H6. Solo un VPS.** Si el disco falla, se pierden las evidencias (D2).
+
+**H7. Discrepancia IP y agente de usuario.** Ver §11.2. El abogado debe
+confirmarla.
+
+**H8. Root del VPS puede leer todo con la opción A.** Ver §5.1 y D1.
+
+**H9. El manifiesto no se protege contra reescritura completa por root.** Ver
+§6 y D2.
+
+**H10. Identificadores y dominios.** `hostname` se conserva como dominio
+examinado, como permite el abogado. `jobId` truncado no permite por sí solo
+enlazar con el registro completo. Eso es intencionado (D6).
+
+**H11. Dependencias.** No se añade ninguna dependencia de npm ni de sistema. El
+host ya tiene `docker`, `openssl`, `install` y `sha256sum` (o `shasum`, a
+verificar en el VPS). Si `node` no está en el host, `M4` corre dentro de la
+imagen de la API. Si `openssl` no está en la imagen de la API, no hace falta:
+el cifrado ocurre en el host.
+
+**H12. Imagen de la API.** `M4` añade código a la imagen de la API, que no lo
+ejecuta. Aumenta un poco la superficie de la imagen. Alternativa: imagen propia
+de solo tratamiento. Decisión menor de implementación; se recomienda la imagen
+de la API para no añadir una imagen nueva.
+
+## 15. Plan de implementación propuesto (tareas pequeñas)
+
+No empezar ninguna hasta cerrar las decisiones que la bloquean (norma 17 y
+norma 33).
+
+1. Cerrar D6 con el abogado y aplicar H1 (`access_log` o log controlado).
+2. Cerrar D1, D2, D3, D5 y añadir la especificación de cada parte.
+3. Implementar `M1` y `M2` con sus tests.
+4. Implementar `M3` y `M4`, con tests unitarios.
+5. Implementar `M6` y el formato del manifiesto, con tests de manipulación.
+6. Implementar `M5` con tests de shell y `docker` simulado.
+7. Implementar `M7` y los holds, con reloj fijado.
+8. Integrar en `deploy-development-security-analysis.sh` (fail-closed según D5) y
+   documentar en `doc/production.md`.
+9. Simulacro de despliegue de §12.1.
+10. Actualizar la política (§11.2) solo cuando 1 a 9 estén validados.
+
+## 16. Trazabilidad con el dictamen
+
+| Regla del abogado | Dónde se cumple en esta especificación |
+|---|---|
+| 90 días para evidencias | §8 |
+| Metadatos agregados o anonimizados hasta 90 días | §2, §4 (campos mínimos), §8 |
+| Legal hold documentado y limitado | §9, D8 |
+| Finalidad documentada | §1 |
+| Plazo máximo | §8 |
+| Acceso restringido | §7 |
+| Cifrado | §5, D1 |
+| Integridad por hash | §6 |
+| Separación operativos/evidencias | §10 |
+| Eliminación automática | §8, D4 |
+| Exclusión de secretos y datos innecesarios | §2.2, §4 |
+| Sin ilimitado en el tiempo | §8, H1, H2, D9 |
+| No prometer anonimización absoluta | §11.2 |
+| Nginx 30 días | H1, D6 (no incluido en el volcado por decisión del desarrollador) |
