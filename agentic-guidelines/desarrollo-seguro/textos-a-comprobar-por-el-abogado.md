@@ -111,3 +111,44 @@ Fuente: `web/src/public-audit-v2/progress/progress-copy.ts` y `progress-meta.ts`
 | PR-3 | Panel con «Conexión» en curso | Estamos conectando con la web: comprobamos que el dominio existe, la abrimos y medimos la conexión y las cabeceras. | Provisional. |
 | PR-4 | Paso con un fallo publicado | Este paso no se ha podido completar. | Provisional. |
 | PR-5 | Cabecera al terminar | Empezó a las HH:MM · terminó a las HH:MM · duró X min YY s | Provisional. |
+
+## Formulario de solicitud de revisión (FORM, pendiente)
+
+Textos del formulario según `formulario-retirada-informe.md`. El formulario no se publica hasta que el abogado apruebe los textos pendientes. Los literales ya aprobados por el dictamen 38 (aviso §5, acuse §6, respuesta desestimada §7, marca «en revisión» §8, «Este informe ya no está disponible.») y por el dictamen 39 (estimada, incompleta y fuera de alcance de §7; etiquetas de §3; política de §9; correo interno de §16.7) figuran en la especificación y no se repiten aquí.
+
+### Pendientes de aprobación
+
+| Id | Dónde (spec) | Texto que falta | Qué debe cubrir |
+|---|---|---|---|
+| FR-2 | §3 | Etiqueta del campo del enlace o identificador del informe | Nombre del campo que acepta el identificador o el enlace del informe. |
+| FR-5 | §3 | Etiqueta del nombre o denominación (opcional) | Campo opcional. |
+| FR-6 | §3 y §16.7 | Opciones del tipo de solicitud | El formulario tiene cuatro opciones (error factual; rectificación de datos personales; supresión de datos personales; otra revisión). El correo interno (dictamen 39) usa otros cuatro valores: corrección; retirada; solicitud de derechos; otra. Hay que unificarlos. |
+| FR-7 | §3 | Texto del campo de verificación de identidad | Aclara que solo se pide en solicitudes sobre datos personales. |
+| FR-9 | §4.2 | Forma de la verificación de identidad en solicitudes RGPD | Qué prueba aporta el solicitante. El dictamen 38 pide verificación proporcionada, pero no fija la forma. |
+| FR-10 | §6 | Plantilla del correo de acuse al solicitante, y del correo de respuesta al solicitante | Acuse por correo tras la recepción y respuestas enviadas al solicitante. |
+| FR-14 | §7 | Cómputo del plazo RGPD (un mes, prorrogable dos) y aviso de prórroga | Cómo se cuenta el plazo y qué se comunica al solicitante. |
+| FR-17 | §10 | Texto del botón para auditar de nuevo el dominio | Etiqueta del botón de la página de enlace caducado. |
+| FR-18 | §15 | Casilla «Confirmación de autorización, cuando el análisis o la actuación solicitada lo requiera» | Conflicto: el dictamen 39 la lista como etiqueta de este formulario; el dictamen 38, punto 5, y la spec §15 la sitúan en el formulario de análisis. Decisión del abogado. |
+
+Pendiente del usuario, no del abogado:
+- FR-19. Canal de derechos de la política (§9): propuesta `contacto@desarrolloseguro.org`, sin confirmar.
+
+### Resueltos por el dictamen 39 (pendientes de aplicar en el código)
+
+Estos textos quedan decididos y salen de la lista de pendientes. El código aún tiene el texto antiguo, así que el cambio queda como tarea.
+
+| Id | Qué se resolvió | Texto actual en el código | Código que debe cambiar |
+|---|---|---|---|
+| TP-1 | «Tras rechazar»: el texto de observación pasa a «Después de que el robot seleccionara «Rechazar», se observó el comportamiento indicado en este hallazgo durante el periodo de comprobación.». Si es instalación: «Después de seleccionar «Rechazar», se observó la instalación o transmisión de [tecnología o identificador] durante el periodo de comprobación.». Si no se confirma finalidad o titular: «La observación describe el comportamiento detectado después del rechazo y no determina por sí sola la finalidad jurídica de la tecnología observada.» | «No se interactuó con el aviso de cookies.» (`core/src/public-audit-published-copy-v1.ts:19`; `web/src/public-audit-v2/report/public-audit-report-browser-state-section.spec.tsx:122`) | `core/src/public-audit-published-copy-v1.ts:19` y su spec de la sección de estado. |
+| TP-3 | Sustituto de «Incumplimientos legales acreditados»: bloque «Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro». | «Incumplimientos legales acreditados» (`web/src/public-audit-v2/copy/legal-findings-copy.ts:4`) | `legal-findings-copy.ts:4` y los specs que buscan esa región (`web/e2e/public-audit-v2-no-notice-finding.spec.ts:25`, `legal-findings-block.spec.tsx`). |
+| TP-4 | Sustitutos aprobados: individual «Se ha acreditado un hecho incompatible con el requisito indicado en este informe.»; conexión sólida «Se ha acreditado el incumplimiento del requisito indicado, conforme al alcance y a las reglas de esta auditoría.»; prudente «La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente.»; recuento «3 hallazgos jurídicos acreditados». Sin «infracción», «multa» ni «sanción» como consecuencia automática. | «Incumplimiento legal acreditado: …» (`core/src/public-audit-published-copy-v1.ts:164`, `core/src/public-audit-tracker-identifier-accredited-after-reject-v1.ts`) | Títulos del hallazgo y su spec (`public-audit-tracker-identifier-after-reject-v1.spec.ts:40`, `:112` de la copia en `web/`). |
+| TP-5 | «No cumple»: NO aprobado. Sin texto sustituto; no aparece como texto visible. | Solo en comentarios de código (`core/src/public-audit-performance-measurement-parser-v1.ts:39`, `core/src/public-audit-accessibility-measurement-parser-v1.ts:39`) | Ninguno en la interfaz. |
+| TP-6 | «Comprobación incumplida»: NO aprobado. Sustituto no decidido en el dictamen 39. | `web/src/public-scan-portal/first-entry-policy-access-section.tsx:6` | Pendiente de decidir el texto. |
+| TP-7 | «Incumplimiento observado»: NO aprobado. Sustituto no decidido en el dictamen 39. | `web/src/public-scan-portal/public-service-comparison-section.tsx:13` (y specs `processor-transparency-section.spec.tsx:147`, `public-scan-portal.spec.tsx:929`) | Pendiente de decidir el texto. |
+| TP-8 a TP-11 | «infracciones legales acreditadas», «3 infracciones acreditadas», «Las infracciones, con nombre y apellidos», «La evidencia permite nombrar incumplimientos concretos»: NO aprobados. No se localizaron en el repositorio. | Ninguno | No usar. Si aparecen, sustituir por los textos del bloque de hallazgos jurídicos (TP-4). |
+| TP-12 | Vocabulario «Configurar» de segundo nivel: aprobado (Configurar; Personalizar; Gestionar cookies; Gestionar preferencias; Preferencias; Ajustes de privacidad; Configuración de privacidad; Settings; Manage cookies; Manage preferences; Privacy settings; Customize). Solo se pulsa si el contexto indica pantalla de elección o preferencias. No se tratan como aceptar, rechazar ni guardar: Continuar; Entendido; De acuerdo; OK; Cerrar; Ver más; Más información; Ir a la política. «Guardar preferencias» sí confirma el consentimiento tras modificar opciones. La bandera la enciende la central tras validar. | No localizado con búsqueda de texto exacto en el repositorio | Pendiente de implementar, con bandera de la central. |
+
+### Preguntas resueltas (dictamen 39, §5, SEC4W)
+
+- P-1. Ruta V3 sin Seguridad y tope L1. Resuelta: la ruta V3 sin Seguridad sí debe verificar el tope L1 y todo tope jurídico aplicable, la cobertura, la provisionalidad y la ausencia de sello si falta una dimensión obligatoria. Referencia de código: `core/src/public-audit-rubric-v3-score.ts`, líneas 91 a 112 y 151 a 155. Revisar si el código cumple esta regla es trabajo pendiente, no comprobado en el encargo FORM.
+- P-2. «Política de cookies no localizada» y «sin mecanismo visible». Resuelta: no son lo mismo. La falta de política no activa por sí sola el tope del control 5. Referencias de código: `worker/src/public-audit-v2-cookie-policy-copy-texts.ts:21` y `worker/src/public-audit-v2-consent-stage-types.ts`, líneas 47, 48 y 108.

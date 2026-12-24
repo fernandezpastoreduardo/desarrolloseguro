@@ -630,6 +630,11 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       public.ds_read_public_audit_job(text, uuid),
       public.ds_read_public_audit_failure_category(text, uuid)
       TO ${API_ROLE};
+    GRANT EXECUTE ON FUNCTION public.ds_insert_public_review_request(
+      uuid, timestamptz, text, uuid, text, text, text, text, boolean, text),
+      public.ds_claim_public_review_mail(integer, integer),
+      public.ds_settle_public_review_mail(uuid, text, timestamptz, text)
+      TO ${API_ROLE};
     ALTER DEFAULT PRIVILEGES FOR ROLE ${MIGRATOR_ROLE} IN SCHEMA public
       REVOKE SELECT ON TABLES FROM ${READ_ROLE};
     ALTER DEFAULT PRIVILEGES FOR ROLE ${MIGRATOR_ROLE} IN SCHEMA public

@@ -34,6 +34,16 @@ import {
   PostgresPublicAuditV2JobReader,
   PostgresPublicAuditV2RequestQueue,
 } from "./public-audit-admission-v2/public-audit-v2-postgres-admission.js";
+import { PublicReviewRequestController } from "./public-review-request/public-review-request.controller.js";
+import { PublicReviewRequestRateLimitGuard } from "./public-review-request/public-review-request-rate-limit.guard.js";
+import { PublicReviewRequestRateLimiter } from "./public-review-request/public-review-request-rate-limiter.js";
+import { resolvePublicReviewRequestEnabled } from "./public-review-request/public-review-request-config.js";
+import { PublicReviewRequestService } from "./public-review-request/public-review-request.service.js";
+import { PostgresReviewRequestStore } from "./public-review-request/public-review-request.postgres.js";
+import { resolveReviewMailConfig } from "./review-mail/review-mail-config.js";
+import { createReviewMailDispatcher } from "./review-mail/review-mail-dispatcher-factory.js";
+import { ReviewMailDispatcher } from "./review-mail/review-mail-dispatcher.js";
+import { ReviewMailScheduler } from "./review-mail/review-mail-scheduler.js";
 
 @Injectable()
 export class DevelopmentSecurityDatabase implements OnApplicationShutdown {
@@ -107,6 +117,7 @@ export class DevelopmentSecurityApiModule {
   static register(environment: NodeJS.ProcessEnv): DynamicModule {
     const readEnabled = resolvePublicAuditV2ReadEnabled(environment);
     const admissionEnabled = resolvePublicAuditV2AdmissionEnabled(environment);
+    const reviewRequestEnabled = resolvePublicReviewRequestEnabled(environment);
     const controllers: NonNullable<DynamicModule["controllers"]> = [];
     const providers: NonNullable<DynamicModule["providers"]> = [];
     if (readEnabled) {
@@ -116,6 +127,10 @@ export class DevelopmentSecurityApiModule {
     if (admissionEnabled) {
       controllers.push(PublicAuditV2AdmissionController);
       providers.push(...publicAuditV2AdmissionProviders());
+    }
+    if (reviewRequestEnabled) {
+      controllers.push(PublicReviewRequestController);
+      providers.push(...publicReviewRequestProviders(environment));
     }
     if (controllers.length === 0) return { module: DevelopmentSecurityApiModule };
     return { module: DevelopmentSecurityApiModule, controllers, providers };
@@ -135,6 +150,39 @@ function publicAuditV2ReadProviders(): Provider[] {
       inject: [PUBLIC_AUDIT_V2_REPORT_READER],
       useFactory: (reader: PostgresPublicAuditV2ReportReader) =>
         new PublicAuditV2ReadService(reader),
+    },
+  ];
+}
+
+/**
+ * Solicitud de revisión (bandera apagada por defecto). La configuración SMTP se resuelve al arrancar: si falta
+ * o es inválida, el proceso no arranca y el error nombra solo la variable.
+ */
+function publicReviewRequestProviders(environment: NodeJS.ProcessEnv): Provider[] {
+  return [
+    PublicReviewRequestRateLimiter,
+    PublicReviewRequestRateLimitGuard,
+    {
+      provide: PostgresReviewRequestStore,
+      inject: [DevelopmentSecurityDatabase],
+      useFactory: (database: DevelopmentSecurityDatabase) => new PostgresReviewRequestStore(database.pool),
+    },
+    {
+      provide: ReviewMailDispatcher,
+      inject: [PostgresReviewRequestStore],
+      useFactory: async (store: PostgresReviewRequestStore) =>
+        createReviewMailDispatcher(await resolveReviewMailConfig(environment), store),
+    },
+    {
+      provide: ReviewMailScheduler,
+      inject: [ReviewMailDispatcher],
+      useFactory: (dispatcher: ReviewMailDispatcher) => new ReviewMailScheduler(dispatcher),
+    },
+    {
+      provide: PublicReviewRequestService,
+      inject: [PostgresReviewRequestStore, ReviewMailScheduler],
+      useFactory: (store: PostgresReviewRequestStore, scheduler: ReviewMailScheduler) =>
+        new PublicReviewRequestService(store, scheduler),
     },
   ];
 }

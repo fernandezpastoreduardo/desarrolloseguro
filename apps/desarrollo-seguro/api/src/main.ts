@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import { DevelopmentSecurityApiModule } from "./development-security-api.module.js";
+import { ReviewMailConfigError } from "./review-mail/review-mail-config.js";
 import { resolveHttpsListenerOptions } from "./https-listener.js";
 import { parseTrustedProxyCidrs } from "./trusted-proxy-cidrs.js";
 
@@ -38,6 +39,7 @@ bootstrap().catch((error: unknown) => {
 });
 
 function getSafeStartupFailureCategory(error: unknown): string {
+  if (error instanceof ReviewMailConfigError) return `review_mail_config_invalid:${error.variable}`;
   if (!(error instanceof Error)) return "unknown";
   if (/^[a-z][a-z0-9_]*$/u.test(error.message)) return error.message;
 
