@@ -1,21 +1,28 @@
 #!/usr/bin/env bash
 # Copia protegida de los registros de un caso bajo legal hold (dictamen 31; persistent-logs-dump.md §20.6).
-# Uso: hold-copy.sh <idContenedor> <servicio> <dirLogsDelContenedor>
-# Para cada hold activo que cubra el servicio, selecciona las líneas del json-file cuya fecha cae en [desde, hasta]
-# o que no tienen fecha reconocible (criterio conservador: no se pierde nada que pudiera ser del caso), las cifra con la
-# clave PÚBLICA (CMS, como el volcado), registra sha256 y recuento, verifica la estructura y anota el acceso.
+# Uso: hold-copy.sh <idContenedor> <servicio> <dirLogs> [json|error_nginx]
+# Para cada hold activo que cubra el servicio Y la categoría (columna 12; holds antiguos sin columna = todas), selecciona
+# las líneas cuya fecha cae en [desde, hasta] o que no tienen fecha reconocible (criterio conservador: no se pierde nada
+# que pudiera ser del caso), las cifra con la clave PÚBLICA (CMS, como el volcado), registra sha256 y recuento, verifica
+# la estructura y anota el acceso. json: json-file del contenedor. error_nginx: error.log activo y archivados de nginx
+# (dictamen 34 A4: se copia ANTES de rotarlo; sin fecha reconocible, todo entra en la copia).
 # Solo copia: no borra ni recrea nada. Falla cerrado: cualquier fallo sale distinto de cero y el ciclo no recrea.
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/common.sh"
-[ "$#" -eq 3 ] || die "uso: hold-copy.sh <idContenedor> <servicio> <dirLogs>"
-CID=$1 SVC=$2 LDIR=$3
+[ "$#" -eq 3 ] || [ "$#" -eq 4 ] || die "uso: hold-copy.sh <idContenedor> <servicio> <dirLogs> [json|error_nginx]"
+CID=$1 SVC=$2 LDIR=$3 KIND=${4:-json}
+case "$KIND" in
+  json) LOGPAT='*-json.log*' ;;
+  error_nginx) LOGPAT='error.log*' ;;
+  *) die "tipo de log desconocido: $KIND" ;;
+esac
 require_env DS_LOG_DUMP_STATE_DIR DS_LOG_HOLD_DIR DS_LOG_DUMP_CERT_FILE
 H="$DS_LOG_DUMP_STATE_DIR/holds.tsv"
 [ -f "$H" ] || exit 0
 check_mode "$DS_LOG_HOLD_DIR" 700
 [ -r "$DS_LOG_DUMP_CERT_FILE" ] || die "certificado público no legible"
 shopt -s nullglob
-logs=("$LDIR"/*-json.log*)
+logs=("$LDIR"/$LOGPAT)
 [ "${#logs[@]}" -gt 0 ] || exit 0
 ACCESS="$DS_LOG_HOLD_DIR/access.tsv"
 NOW_ISO=$(epoch_to_iso "$(now_epoch)")
@@ -55,9 +62,11 @@ copy_one() {
   echo "hold_copy=$hid service=$SVC lines=$n"
 }
 
-while IFS=$'\t' read -r hid _case services from to _reason _placed _by _review lifted _lb; do
+while IFS=$'\t' read -r hid _case services from to _reason _placed _by _review lifted _lb cats; do
   [ "$lifted" = "-" ] || continue
+  [ -n "$cats" ] && [ "$cats" != "-" ] || cats="json,error_nginx"
   case ",$services," in *",$SVC,"*) ;; *) continue ;; esac
+  case ",$cats," in *",$KIND,"*) ;; *) continue ;; esac
   copy_one "$hid" "$from" "$to"
 done < "$H"
 exit 0

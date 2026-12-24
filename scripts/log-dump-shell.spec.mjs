@@ -287,7 +287,7 @@ test("M7 hold activo protege el día; hold levantado no", (t) => {
   writeFileSync(s.compose, fixtureA());
   assert.equal(dumpRun(s).status, 0);
   const d = Date.parse(`${DAY}T00:00:00Z`) / 1000;
-  const h = spawnSync("bash", [HOLD, "place", "H-001", "CASO-1", ALLOWED_SERVICES.join(","), DAY, DAY, "reclamacion", "desarrollador", "2027-03-24"], { env: s.env, encoding: "utf8" });
+  const h = spawnSync("bash", [HOLD, "place", "H-001", "CASO-1", ALLOWED_SERVICES.join(","), DAY, DAY, "reclamacion", "desarrollador", "2027-03-24", "json,error_nginx"], { env: s.env, encoding: "utf8" });
   assert.equal(h.status, 0, h.stderr);
   assert.equal(rotate(s, d + 40 * DAY_S).status, 0);
   assert.equal(cmsFiles(s).length, 1, "hold activo: no se borra");
@@ -303,10 +303,10 @@ test("M7 hold activo protege el día; hold levantado no", (t) => {
 test("hold: sin reviewDate, con motivo fuera de la lista o con holdId reutilizado se rechaza", (t) => {
   const s = setup(t);
   const place = (args) => spawnSync("bash", [HOLD, "place", ...args], { env: s.env, encoding: "utf8" });
-  assert.notEqual(place(["H-2", "CASO-2", WORKER, DAY, DAY, "reclamacion", "desarrollador", ""]).status, 0, "sin reviewDate");
-  assert.notEqual(place(["H-3", "CASO-3", WORKER, DAY, DAY, "capricho", "desarrollador", "2027-03-24"]).status, 0, "motivo cerrado");
-  assert.equal(place(["H-4", "CASO-4", WORKER, DAY, DAY, "reclamacion", "desarrollador", "2027-03-24"]).status, 0);
-  assert.notEqual(place(["H-4", "CASO-5", WORKER, DAY, DAY, "reclamacion", "desarrollador", "2027-03-24"]).status, 0, "holdId reutilizado");
+  assert.notEqual(place(["H-2", "CASO-2", WORKER, DAY, DAY, "reclamacion", "desarrollador", "", "json"]).status, 0, "sin reviewDate");
+  assert.notEqual(place(["H-3", "CASO-3", WORKER, DAY, DAY, "capricho", "desarrollador", "2027-03-24", "json"]).status, 0, "motivo cerrado");
+  assert.equal(place(["H-4", "CASO-4", WORKER, DAY, DAY, "reclamacion", "desarrollador", "2027-03-24", "json"]).status, 0);
+  assert.notEqual(place(["H-4", "CASO-5", WORKER, DAY, DAY, "reclamacion", "desarrollador", "2027-03-24", "json"]).status, 0, "holdId reutilizado");
 });
 
 test("recorrido: run.sh verifica, vuelca y rota en orden; salida sin contenido de evidencias", (t) => {

@@ -515,3 +515,71 @@ test("despliegue: exporta el proyecto, exige la carpeta de nginx y ejecuta la re
   assert.ok(upIdx > 0 && cycleIdx > upIdx, "la recreación por antigüedad va después de levantar los servicios");
   assert.ok(checkIdx > cycleIdx, "la comprobación va después de la recreación");
 });
+
+// Dictamen 34 (A4): copiar y aislar el error_log activo ANTES de rotarlo; el hold fija categorías.
+// Fila de 12 columnas: ... liftedAt liftedBy categorias.
+const HOLD_ROW = (services, categories) =>
+  ["h1", "CASO-1", services, "2026-08-01", "2026-10-01", "reclamacion", "2026-12-01T00:00:00Z", "dev", "2027-03-01", "-", "-", categories].join("\t") + "\n";
+const NGINX_LINE = "2026/12/20 10:00:00 [error] 1#1: client: 203.0.113.9, request: \"GET /app/x\"\n";
+const nginxCopiesOf = (s) => copiesOf(s).filter((f) => f.startsWith("development-security-web-cid-developm"));
+
+test("dictamen 34 A4: el error_log activo de nginx se copia cifrado ANTES de archivarlo si un hold lo cubre", (t) => {
+  const s = setup(t);
+  writeFileSync(logOf(s, WEB), `${jl(OLD_ISO)}\n`);
+  writeFileSync(join(s.nginx, "error.log"), NGINX_LINE);
+  writeFileSync(join(s.state, "holds.tsv"), HOLD_ROW("development-security-web", "error_nginx"));
+  const r = cycle(s, "over-age");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const files = nginxCopiesOf(s);
+  assert.equal(files.length, 1, "una copia cifrada del error_log activo");
+  const plain = spawnSync("openssl", ["cms", "-decrypt", "-inform", "DER", "-in", join(s.holdDir, "h1", files[0]), "-recip", s.cert, "-inkey", s.key], { encoding: "utf8" });
+  assert.equal(plain.status, 0, plain.stderr);
+  assert.equal(plain.stdout, NGINX_LINE, "la copia contiene el error_log activo completo");
+  const archived = readdirSync(s.nginx).filter((f) => /^error\.log\.[0-9TZ]+$/u.test(f));
+  assert.equal(archived.length, 1, "el activo se archiva después de la copia");
+});
+
+test("dictamen 34 A4: si la copia del error_log de nginx falla, no se archiva ni se recrea nada (rc 9)", (t) => {
+  const s = setup(t);
+  writeFileSync(logOf(s, WEB), `${jl(OLD_ISO)}\n`);
+  writeFileSync(join(s.nginx, "error.log"), NGINX_LINE);
+  writeFileSync(join(s.state, "holds.tsv"), HOLD_ROW("development-security-web", "error_nginx"));
+  const r = cycle({ ...s, env: { ...s.env, DS_LOG_DUMP_CERT_FILE: join(s.root, "no-existe.pem") } }, "over-age");
+  assert.equal(r.status, 9, r.stdout + r.stderr);
+  assert.ok(existsSync(join(s.nginx, "error.log")), "el error_log activo sigue en su sitio");
+  assert.doesNotMatch(s.calls(), /compose:up:development-security-web/u);
+});
+
+test("dictamen 34 A4: un hold limitado a json no copia el error_log de nginx", (t) => {
+  const s = setup(t);
+  writeFileSync(logOf(s, WEB), `${jl(OLD_ISO)}\n`);
+  writeFileSync(join(s.nginx, "error.log"), NGINX_LINE);
+  writeFileSync(join(s.state, "holds.tsv"), HOLD_ROW("development-security-web", "json"));
+  const r = cycle(s, "over-age");
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(nginxCopiesOf(s).length, 0, "categoría json no cubre error_nginx");
+});
+
+test("dictamen 34 A4: hold.sh place exige 10 argumentos y categorías de la lista cerrada, y las guarda", (t) => {
+  const s = setup(t);
+  const args = ["h9", "CASO-9", "development-security-web", "2026-08-01", "2026-10-01", "reclamacion", "responsable", "2027-03-01"];
+  const ok = run(join(LOGDUMP, "hold.sh"), ["place", ...args, "error_nginx,json"], s.env);
+  assert.equal(ok.status, 0, ok.stderr);
+  const row = readFileSync(join(s.state, "holds.tsv"), "utf8").trim().split("\t");
+  assert.equal(row.length, 12);
+  assert.equal(row[11], "error_nginx,json");
+  const bad = run(join(LOGDUMP, "hold.sh"), ["place", "h8", ...args.slice(1), "tarta"], s.env);
+  assert.notEqual(bad.status, 0, "categoría fuera de la lista cerrada");
+  const short = run(join(LOGDUMP, "hold.sh"), ["place", ...args], s.env);
+  assert.notEqual(short.status, 0, "sin categorías no se coloca el hold");
+});
+
+test("reconciliación con nodo/U1: una sola configuración de nginx (error a tubería filtrada, access_log off) y un único anclaje json-file", () => {
+  const conf = readFileSync(NGINX_CONF, "utf8");
+  assert.match(conf, /^\s*access_log off;/mu);
+  assert.doesNotMatch(conf, /error_log\s+\/dev\/(stdout|stderr)/u, "nada de error_log a stdout/stderr (U1 y E2 coinciden en no sacar IP por stdout)");
+  assert.match(conf, /error_log\s+\/var\/log\/nginx-ds\/error\.pipe\s+warn;/u);
+  const compose = readFileSync(COMPOSE, "utf8");
+  assert.equal((compose.match(/^x-[a-z-]*logging:/gmu) || []).length, 1, "un único anclaje de logging json-file");
+  assert.doesNotMatch(compose, /x-json-file-logging/u, "el anclaje 10m×3 de nodo/U1 no se fusiona: gobierna x-ds-json-logging");
+});

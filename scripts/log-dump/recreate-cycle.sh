@@ -218,6 +218,10 @@ for svc in "${targets[@]}"; do
   bash "$HERE/pre-replace.sh" "$svc" || pre_rc=$?
   if [ "$pre_rc" -ne 0 ]; then echo "recreate=refused service=$svc rc=$pre_rc" >&2; exit "$pre_rc"; fi
   if [ "$svc" = "$DS_LOG_RECREATE_NGINX_SERVICE" ] && [ -f "$DS_LOG_NGINX_ERROR_DIR/error.log" ]; then
+    # Dictamen 34 A4: primero la copia protegida del error_log activo (si un hold lo cubre); después, el archivo.
+    ngx_cid=$(compose ps -q "$svc" | head -n 1) || die "no se puede identificar el contenedor de nginx"
+    bash "$HERE/hold-copy.sh" "${ngx_cid:-sin-cid}" "$svc" "$DS_LOG_NGINX_ERROR_DIR" error_nginx \
+      || { echo "recreate=refused reason=nginx_hold_copy_failed (no se ha archivado nada)" >&2; exit 9; }
     mv -- "$DS_LOG_NGINX_ERROR_DIR/error.log" "$DS_LOG_NGINX_ERROR_DIR/error.log.$(date -u -d "@$now" +%Y%m%dT%H%M%SZ)" \
       || die "no se puede archivar el error_log de nginx"
   fi
