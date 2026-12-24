@@ -24,7 +24,7 @@ import {
   type PublicAuditV2ConsentLunaInterpreter,
 } from "./public-audit-v2-consent-luna-fallback.js";
 import { processConsentLunaBudget, type ConsentLunaBudget } from "./public-audit-v2-consent-luna-limits.js";
-import { isOpenConsentOptionsName } from "./public-audit-v2-consent-open-vocabulary.js";
+import { findConsentContainerOpeners } from "./public-audit-v2-consent-opener.js";
 import { readDivRejectControlTargets, type DivRejectControlTarget } from "./public-audit-v2-div-control-reader.js";
 
 /**
@@ -154,11 +154,8 @@ async function openSecondLevel(
 
   const { capture, nodes } = outcome.snapshot;
   let divTargets = outcome.snapshot.divTargets;
-  const openers = nodes.flatMap((node, nodeIndex) => {
-    if (node.role !== "button" && node.role !== "link") return [];
-    const role: "button" | "link" = node.role === "link" ? "link" : "button";
-    return isOpenConsentOptionsName(node.text) ? [{ role, label: node.text, nodeIndex }] : [];
-  });
+  // Solo controles de apertura dentro de un contenedor de consentimiento detectado (fallo cerrado).
+  const openers = await findConsentContainerOpeners(page, nodes);
   const opener = openers.length === 1 ? openers[0] : undefined;
   if (opener === undefined) return outcome;
 
