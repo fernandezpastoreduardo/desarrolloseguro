@@ -11,7 +11,7 @@ Módulo del worker que abre la portada de un sitio en un navegador nuevo y regis
 
 ## Qué no hace
 
-- No pulsa, rellena ni interactúa con ningún elemento de la página.
+- Antes de elegir, no pulsa, rellena ni interactúa con ningún elemento de la página. La única pulsación es el clic en el control de rechazo de la observación posterior al rechazo (ver «Nota del paso 2a»).
 - No sigue enlaces.
 - No guarda valores de cookies ni de almacenamiento, ni URLs completas, ni valores de parámetros, ni cuerpos de respuesta.
 - No sale a internet directamente: el navegador solo puede salir por un proxy de egreso obligatorio (`http://`). Si la dirección del proxy no es válida, la observación no arranca.

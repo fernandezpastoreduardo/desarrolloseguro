@@ -27,6 +27,7 @@ recursos. Ausente equivale a `false` en el código.
 | `DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED` | Nota V3 en los informes nuevos (requiere el consumidor; ver abajo) | `false` | `true` |
 | `DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED` | Publica `scoreV3.dimensions` (privacidad, cumplimiento legal y rendimiento) en los informes nuevos con la nota V3 y observación completa. Sin efecto con la nota V3 apagada | `false` | `false` (pendiente de decisión del desarrollador tras comprobar el orden de despliegue) |
 | `DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED` | Captura previa a elegir (snapshot y controles de consentimiento) en la observación del navegador; aún no cambia el informe (requiere navegador) | `false` | `true` |
+| `DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED` | Hechos de transporte (`transport_http_homepage`, HSTS) en el informe V2 (`public-audit-v2-worker-config.ts`). Solo `true` lo enciende | `false` | No definida (apagada) |
 | `DS_PUBLIC_AUDIT_V2_COOKIE_POLICY_READ_ENABLED` | Recogida de enlaces de la portada y lectura pasiva de la política de cookies dentro de la etapa de consentimiento (requiere navegador). Hasta la pieza 3b-5b solo se valida la bandera; no cambia el informe | `false` | `true` |
 
 Puntos a tener en cuenta:
@@ -150,7 +151,7 @@ Notas:
   abierta sobre el hallazgo. **Pendiente:** no hay procedimiento técnico para
   el borrado a solicitud.
 - **Enmascarado de datos personales.** Existe el módulo de enmascarado
-  (`public-audit-luna-evidence-masking-v1.ts`, versión `2.3.0`). Elimina el
+  (`public-audit-luna-evidence-masking-v1.ts`, versión `2.3.1`). Elimina el
   userinfo de las URL (`usuario:clave@`, correos en el userinfo) sin dejar
   etiqueta: `https://usuario:clave@example.com/politica` queda como
   `https://example.com/politica`. Sustituye los
