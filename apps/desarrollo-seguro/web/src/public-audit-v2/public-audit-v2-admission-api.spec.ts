@@ -59,6 +59,14 @@ describe("requestAnalysis", () => {
     expect(await code(apiWith(json(body, status)).api.requestAnalysis("example.org"))).toBe(expected);
   });
 
+  it.each(["hostname_reserved_suffix", "hostname_percent_encoding"])(
+    "keeps the server's own 400 code %s instead of collapsing it into invalid_input (H6, T6)",
+    async (message) => {
+      const body = { message, error: "Bad Request", statusCode: 400 };
+      expect(await code(apiWith(json(body, 400)).api.requestAnalysis("example.org"))).toBe(message);
+    },
+  );
+
   it("classifies network failures and malformed answers without exposing content", async () => {
     expect(await code(apiWith(new Error("boom")).api.requestAnalysis("example.org"))).toBe("http_error");
     expect(await code(apiWith(json({ hostname: "other.org", targetUrl: "https://other.org/", state: "queued", jobId: JOB }, 202)).api.requestAnalysis("example.org"))).toBe("invalid_response");

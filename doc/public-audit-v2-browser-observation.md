@@ -11,8 +11,9 @@ Módulo del worker que abre la portada de un sitio en un navegador nuevo y regis
 
 ## Qué no hace
 
-- Antes de elegir, no pulsa, rellena ni interactúa con ningún elemento de la página. La única pulsación es el clic en el control de rechazo de la observación posterior al rechazo (ver «Nota del paso 2a»).
-- No sigue enlaces.
+- No rellena campos ni escribe en la página.
+- Pulsa controles, en estos casos: (a) el control elegido en cada flujo, aceptar o rechazar; (b) si la portada no muestra aceptar ni rechazar en primer nivel, primero un control de «gestionar» o configuración para buscar el de rechazo (`privacy-browser-observer.ts`, bloque de elección, en torno a las líneas 500-510); (c) el control de aviso informativo, si existe (`clickInformationNoticeDismissal`); (d) en el flujo de aceptación, la comprobación de retirada del consentimiento: gestionar, guardar y recargar (`privacy-consent-withdrawal-observer.ts`, invocado desde `privacy-browser-observer.ts:567`). La observación posterior al rechazo (ver «Nota del paso 2a») es uno de esos flujos.
+- No sigue enlaces por clic. Sí carga, una vez, la página de política de cookies enlazada desde la portada (`verifyFirstEntryPolicyDocument`, `privacy-first-entry-policy-link.ts:163`, una navegación directa a la URL de esa política).
 - No guarda valores de cookies ni de almacenamiento, ni URLs completas, ni valores de parámetros, ni cuerpos de respuesta.
 - No sale a internet directamente: el navegador solo puede salir por un proxy de egreso obligatorio (`http://`). Si la dirección del proxy no es válida, la observación no arranca.
 - No envía ni observa peticiones que no sean de lectura (GET y HEAD) a http(s) en los puertos 80 y 443. Esas peticiones se bloquean y se cuentan como descartadas; no aparecen como terceros.

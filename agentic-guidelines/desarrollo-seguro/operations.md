@@ -67,10 +67,12 @@ de datos están en
 docker compose --file compose.production.yaml config --quiet
 docker compose --file compose.production.yaml build
 docker compose --file compose.production.yaml up --detach
-curl --fail http://127.0.0.1:18080/desarrollo-seguro/
+docker compose --file compose.production.yaml exec development-security-web wget -q -O /dev/null http://127.0.0.1:8080/desarrollo-seguro/
 ```
 
-El portal sirve `/desarrollo-seguro/` y `/app/`. El proxy web reenvía `/api/desarrollo-seguro/v1/` únicamente a la API DS y valida su certificado con la CA configurada. La API permite cabeceras de proxy solo desde la subred interna dedicada.
+El servicio web no publica puerto en el host (`compose.production.yaml`): la comprobación se hace dentro del contenedor. Desde el exterior, el portal solo es accesible a través del proxy público en la red `development-security-ingress`.
+
+El portal sirve `/desarrollo-seguro/` y `/app/`. El proxy web reenvía `/api/desarrollo-seguro/v1/` únicamente a la API DS y valida su certificado con la CA configurada. La API acepta cabeceras de proxy solo desde las subredes de `DS_TRUSTED_PROXY_CIDRS` (`172.29.0.0/24` y `172.28.0.0/24` en `compose.production.yaml`).
 
 Para detener los contenedores sin borrar los datos:
 

@@ -113,7 +113,11 @@ function classify(status: number, message: string): PublicAuditV2AdmissionErrorC
   if (status === 429) return "rate_limited";
   if (status === 409) return "domain_unavailable";
   if (status === 503 && message === "public_audit_v2_capacity_reached") return "capacity";
-  if (status === 400) return "invalid_input";
+  if (status === 400) {
+    // El servidor devuelve sus propios códigos de hostname en el cuerpo (api: mapAdmissionError / normalizeRequestHostname).
+    if (message === "hostname_percent_encoding" || message === "hostname_reserved_suffix") return message;
+    return "invalid_input";
+  }
   return "http_error";
 }
 
