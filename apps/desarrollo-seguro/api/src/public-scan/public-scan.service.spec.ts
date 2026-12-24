@@ -907,6 +907,99 @@ describe("PublicScanService", () => {
     expect(result.providerCatalogVersion).toBe("a".repeat(64));
   });
 
+  it("does not serve sanction amounts, sanction articles or sanction classification (AMT2)", async () => {
+    const legalSanctionFinding = {
+      ruleId: "lssi-cookie-no-prior-consent-v1",
+      ruleVersion: "1.0.0",
+      status: "accredited",
+      title: "Cookies no exentas instaladas antes de la elección",
+      description: "Instalación de cookies antes de una elección del usuario.",
+      jurisdiction: "ES",
+      articles: ["22.2", "38.4.g", "39.1.c", "43.1"].map((article) => ({
+        law: "LSSI",
+        article,
+        url: "https://www.boe.es/buscar/act.php?id=BOE-A-2002-13758",
+      })),
+      infringementClass: "minor",
+      sanction: { type: "statutory_maximum", currency: "EUR", maximum: 30000 },
+      authority: "Agencia Española de Protección de Datos",
+      evidence: [{
+        flow: "initial",
+        phase: "before_choice",
+        capturedAtMs: 1,
+        cookieName: "_ga",
+        cookieDomain: "example.com",
+        provider: "Analítica",
+        purpose: "Medición",
+        attributionRuleId: "rule-1",
+        correlatedRequestHosts: ["example.com"],
+      }],
+      evidenceComplete: true,
+    };
+    const report = makeReport({
+      hostname: "example.com",
+      profileVersion: "domain-v5",
+      scannerVersion: "domain-v5-network-adapter-2",
+      legalCookieFindings: [legalSanctionFinding],
+      publicServiceComparison: {
+        policyVersion: "public-service-comparison-v1",
+        status: "fail",
+        reasonCode: "observed_service_undisclosed",
+        items: [],
+        providerDocumentation: [{
+          providerId: "google-analytics",
+          status: "contradiction_confirmed",
+          comparisons: [{
+            factId: "fact-1",
+            siteStatement: { title: "t", url: "https://example.com", excerpt: "e" },
+            siteValue: false,
+            providerFact: { title: "t", url: "https://provider.example", excerpt: "e" },
+            providerValue: true,
+            relation: "opposes",
+            legalFinding: {
+              status: "infraccion_legal_acreditada",
+              instrument: "RGPD",
+              articles: ["5", "13", "83"],
+              authority: "AEPD",
+              sanction: { alternatives: [{ type: "fixed_amount", amount: 20000000, currency: "EUR" }] },
+            },
+          }],
+        }],
+      },
+    });
+    const service = new PublicScanService({
+      scanStore: {
+        readPublicDomainSnapshot: vi.fn(),
+        readPublicReport: vi.fn().mockResolvedValue(report),
+      },
+    });
+
+    const result = await service.getReport(REPORT_ID);
+    const serialized = JSON.stringify(result);
+
+    expect(serialized).not.toMatch(/30000|20000000|statutory_maximum|infringementClass|"sanction"|38\.4\.g|39\.1\.c|43\.1/u);
+    expect(result.legalCookieFindings?.[0]?.articles.map(({ article }) => article)).toEqual(["22.2"]);
+
+    const forbidden = /30000|20000000|statutory_maximum|infringementClass|"sanction"|"classification"|nationalClassification|38\.4\.g|39\.1\.c|43\.1|"83\(5\)|"percentage"/u;
+    const status = await new PublicScanService({
+      scanStore: {
+        readPublicDomainSnapshot: vi.fn().mockResolvedValue({
+          optedOut: false, enrollment: "on_demand", activeJobId: null, lastReport: report, lastFailure: null,
+        }),
+        readPublicReport: vi.fn(),
+      },
+    }).getDomainStatus("example.com");
+    const history = await new PublicScanService({
+      scanStore: {
+        readPublicDomainSnapshot: vi.fn(),
+        readPublicReport: vi.fn(),
+        readPublicReportHistory: vi.fn().mockResolvedValue([report]),
+      },
+    }).getReportHistory("example.com");
+
+    for (const response of [result, status, history]) expect(JSON.stringify(response)).not.toMatch(forbidden);
+  });
+
   it("publishes the equal-weight MVP score only when both dimensions have full coverage", async () => {
     const controlIds = [
       "DS-DNS-01", "DS-TLS-01", "DS-TLS-02", "DS-HTTP-01", "DS-HDR-01",

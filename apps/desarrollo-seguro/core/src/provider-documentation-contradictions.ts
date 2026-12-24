@@ -133,7 +133,14 @@ export type ProviderDocumentationContradiction = {
 };
 
 /** Validates contradiction data before it crosses a report or persistence boundary. */
-export function parseProviderDocumentationContradiction(value: unknown): ProviderDocumentationContradiction | null {
+/**
+ * `publicOutput` valida la forma de salida (AMT2): el hallazgo legal no lleva escala sancionadora, clasificación
+ * ni artículos RGPD 83/84. El almacenamiento usa siempre la validación completa (sin opción).
+ */
+export function parseProviderDocumentationContradiction(
+  value: unknown,
+  options: { publicOutput?: boolean } = {},
+): ProviderDocumentationContradiction | null {
   if (!isRecord(value) || !exactKeys(value, ["providerId", "status", "reasonCode", "comparisons"], ["sourceEvidence"]) ||
       typeof value.providerId !== "string" || !PROVIDER_ID.test(value.providerId) ||
       !["contradiction_confirmed", "consistent", "not_comparable", "source_not_located", "source_unavailable"].includes(String(value.status)) ||
@@ -151,7 +158,7 @@ export function parseProviderDocumentationContradiction(value: unknown): Provide
         entry.relation !== (entry.siteValue === entry.providerValue ? "supports" : "opposes") ||
         entry.relation === "opposes" && !isIndependentEvidencePair(entry.siteStatement as ProviderEvidenceSource, entry.providerFact as ProviderEvidenceSource) ||
         entry.legalMappingStatus !== undefined && !["not_available", "elements_not_satisfied"].includes(String(entry.legalMappingStatus)) ||
-        entry.legalFinding !== undefined && !isValidLegalFinding(entry.legalFinding)) return null;
+        entry.legalFinding !== undefined && !isValidLegalFinding(entry.legalFinding, options.publicOutput === true)) return null;
     comparisons.push({
       factId: entry.factId,
       siteStatement: entry.siteStatement as ProviderEvidenceSource,
@@ -314,7 +321,21 @@ function isValidSource(source: ProviderEvidenceSource): boolean {
   }
 }
 
-function isValidLegalFinding(value: unknown): value is ProviderLegalFinding {
+/** Forma pública (AMT2): sin escala, clasificación ni artículos RGPD 83/84. */
+function isValidPublicLegalFinding(value: unknown): boolean {
+  return isRecord(value) && value.status === "infraccion_legal_acreditada" &&
+    typeof value.ruleId === "string" && /^gdpr-recipient-disclosure-article-(13|14)-v1$/u.test(value.ruleId) &&
+    value.catalogVersion === PROVIDER_LEGAL_CATALOG_VERSION && typeof value.instrument === "string" &&
+    typeof value.authority === "string" && Array.isArray(value.articles) && value.articles.length >= 1 &&
+    value.articles.length <= 5 &&
+    value.articles.every((item) => typeof item === "string" && item.length <= 32 && !/^8[34](?!\d)/u.test(item)) &&
+    isValidOfficialLegalSources(value.officialSources) && isRecord(value.supportingEvidence) &&
+    !Object.hasOwn(value, "sanction") && !Object.hasOwn(value, "classification") &&
+    !Object.hasOwn(value, "nationalClassification");
+}
+
+function isValidLegalFinding(value: unknown, publicOutput = false): value is ProviderLegalFinding {
+  if (publicOutput) return isValidPublicLegalFinding(value);
   if (!isRecord(value) || value.status !== "infraccion_legal_acreditada" ||
       typeof value.ruleId !== "string" || !/^gdpr-recipient-disclosure-article-(13|14)-v1$/u.test(value.ruleId) ||
       value.catalogVersion !== PROVIDER_LEGAL_CATALOG_VERSION || typeof value.instrument !== "string" ||

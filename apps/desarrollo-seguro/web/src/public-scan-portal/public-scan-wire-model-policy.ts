@@ -1,5 +1,5 @@
 import type { FirstEntryPolicyAccess } from "@desarrolloseguro/core/first-entry-policy-access";
-import type { LegalCookieFinding } from "@desarrolloseguro/core/legal-cookie-findings";
+import type { PublicLegalCookieFinding } from "@desarrolloseguro/core/legal-cookie-findings";
 import type { PrivacyAssessment } from "@desarrolloseguro/core/privacy-score";
 import type { PublicAuditProgress } from "@desarrolloseguro/core/public-audit-progress";
 import type { InternalAuditDiagnostic as CoreInternalAuditDiagnostic } from "@desarrolloseguro/core/internal-audit-diagnostic";
@@ -167,7 +167,6 @@ export type PublicServiceComparison = {
         instrument: string;
         articles: string[];
         authority: string;
-        sanction: { alternatives: Array<{ type: string; amount?: number; percentage?: number; currency?: string }> };
         officialSources?: Array<{ sourceId: string; title: string; url: string; issuer: string; version: string; checkedAt: string }>;
         supportingSources?: Record<string, Array<{ sourceId: string; title: string; url: string; excerpt: string }>>;
       };
@@ -243,7 +242,7 @@ export type PublicReport = {
   processorTransparencyAssessment: PublicProcessorTransparencyAssessment | null;
   publicPolicyTransparencyAssessment: PublicPolicyTransparencyAssessment | null;
   publicServiceComparison?: PublicServiceComparison | null;
-  legalCookieFindings?: LegalCookieFinding[];
+  legalCookieFindings?: PublicLegalCookieFinding[];
   providerCatalogVersion?: string | null;
   firstEntryPolicyAccess?: FirstEntryPolicyAccess | null;
   internalAuditSummary?: InternalAuditPublicSummary | null;

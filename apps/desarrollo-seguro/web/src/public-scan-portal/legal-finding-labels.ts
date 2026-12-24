@@ -1,4 +1,4 @@
-import type { LegalCookieFinding } from "@desarrolloseguro/core/legal-cookie-findings";
+import type { PublicLegalCookieFinding } from "@desarrolloseguro/core/legal-cookie-findings";
 
 /**
  * Único precepto que la web muestra en un hallazgo legal (AMT1, dictamen 37 §6): el deber incumplido, art. 22.2 LSSI.
@@ -6,7 +6,7 @@ import type { LegalCookieFinding } from "@desarrolloseguro/core/legal-cookie-fin
  */
 const PUBLISHED_PRECEPT_ARTICLE = "22.2";
 
-export function getLegalFindingPublishedArticles(finding: LegalCookieFinding): LegalCookieFinding["articles"] {
+export function getLegalFindingPublishedArticles(finding: PublicLegalCookieFinding): PublicLegalCookieFinding["articles"] {
   return finding.articles.filter(({ article }) => article === PUBLISHED_PRECEPT_ARTICLE);
 }
 

@@ -66,7 +66,6 @@ describe("PublicServiceComparisonSection", () => {
               instrument: "RGPD",
               articles: ["5", "13"],
               authority: "AEPD",
-              sanction: { alternatives: [{ type: "fixed_amount", amount: 20000, currency: "EUR" }] },
               officialSources: [{ sourceId: "rgpd", title: "Reglamento (UE) 2016/679", url: "https://eur-lex.europa.eu/eli/reg/2016/679/oj", issuer: "Unión Europea", version: "2016", checkedAt: "2026-11-01T00:00:00Z" }],
               supportingSources: {
                 provider_receives_matching_data: [{ sourceId: "provider", title: "Política del proveedor", url: "https://policies.google.com/privacy", excerpt: "Datos recibidos." }],

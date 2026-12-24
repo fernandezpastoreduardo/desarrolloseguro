@@ -1,10 +1,10 @@
 import { ExternalLink } from "../safe-url/safe-external-link.js";
-import { type LegalCookieFinding } from "@desarrolloseguro/core/legal-cookie-findings";
+import { type PublicLegalCookieFinding } from "@desarrolloseguro/core/legal-cookie-findings";
 import { LegalFindingEvidenceList } from "./legal-finding-evidence-list.js";
 import "./legal-chip.scss";
 import { getLegalFindingPrecept, getLegalFindingPublishedArticles } from "./legal-finding-labels.js";
 
-export function LegalFindingArticle({ finding }: { finding: LegalCookieFinding }) {
+export function LegalFindingArticle({ finding }: { finding: PublicLegalCookieFinding }) {
   const publishedArticles = getLegalFindingPublishedArticles(finding);
   return (
     <article className="ds-portal__legal-finding" data-status="infraccion_legal_acreditada">

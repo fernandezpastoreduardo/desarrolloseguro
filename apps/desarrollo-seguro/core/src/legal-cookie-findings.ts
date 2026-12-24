@@ -50,6 +50,56 @@ export function parseLegalCookieFindings(value: unknown): LegalCookieFinding[] |
   return findings;
 }
 
+/**
+ * Forma pública (AMT2): sin cuantía, sin clasificación sancionadora y solo con el deber LSSI 22.2.
+ * El almacenamiento conserva la forma completa; la API proyecta a esta forma antes de servir.
+ */
+export type PublicLegalCookieFinding = Omit<LegalCookieFinding, "infringementClass" | "sanction">;
+
+const PUBLISHED_DUTY_ARTICLE = "22.2";
+const LSSI_URL = "https://www.boe.es/buscar/act.php?id=BOE-A-2002-13758";
+
+export function toPublicLegalCookieFindings(findings: readonly LegalCookieFinding[]): PublicLegalCookieFinding[] {
+  return findings.map((finding) => ({
+    ruleId: finding.ruleId,
+    ruleVersion: finding.ruleVersion,
+    status: finding.status,
+    title: finding.title,
+    description: finding.description,
+    jurisdiction: finding.jurisdiction,
+    articles: finding.articles.filter(({ article }) => article === PUBLISHED_DUTY_ARTICLE),
+    authority: finding.authority,
+    evidence: finding.evidence,
+    evidenceComplete: finding.evidenceComplete,
+  }));
+}
+
+/** Valida la forma pública. Rechaza `sanction`, `infringementClass` y cualquier artículo sancionador. */
+export function parsePublicLegalCookieFindings(value: unknown): PublicLegalCookieFinding[] | null {
+  if (!Array.isArray(value) || value.length > 2) return null;
+  const findings: PublicLegalCookieFinding[] = [];
+  const seenRules = new Set<string>();
+  for (const item of value) {
+    if (!isRecord(item) || Object.hasOwn(item, "sanction") || Object.hasOwn(item, "infringementClass") ||
+        !Array.isArray(item.evidence) || item.evidence.length < 1 || item.evidence.length > 50 ||
+        (item.ruleId !== "lssi-cookie-no-prior-consent-v1" && item.ruleId !== "lssi-cookie-after-rejection-v1") ||
+        item.ruleVersion !== "1.0.0" || item.status !== "accredited" || item.jurisdiction !== "ES" ||
+        item.authority !== "Agencia Española de Protección de Datos" ||
+        item.evidenceComplete !== true || !isSafeToken(item.title, 180) || !isSafeToken(item.description, 300) ||
+        seenRules.has(item.ruleId) || !Array.isArray(item.articles) || item.articles.length !== 1 ||
+        !isPublishedDutyArticle(item.articles[0])) return null;
+    const evidence = item.evidence.map(parseEvidence);
+    if (evidence.some((entry) => entry === null)) return null;
+    findings.push(item as PublicLegalCookieFinding);
+    seenRules.add(item.ruleId);
+  }
+  return findings;
+}
+
+function isPublishedDutyArticle(value: unknown): boolean {
+  return isRecord(value) && value.law === "LSSI" && value.article === PUBLISHED_DUTY_ARTICLE && value.url === LSSI_URL;
+}
+
 function isArticle(value: unknown): boolean {
   return isRecord(value) && value.law === "LSSI" &&
     ["22.2", "38.4.g", "39.1.c", "43.1"].includes(String(value.article)) &&
