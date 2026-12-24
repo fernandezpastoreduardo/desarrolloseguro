@@ -32,6 +32,7 @@ const INPUT_KEYS = [
 /** Campos opcionales de la entrada: ausentes, el informe no cambia. */
 const OPTIONAL_INPUT_KEYS = [
   "legitimateInterestOptions", "performanceMeasurements", "consentStage", "scoreV3", "nonExemptCookiesBeforeChoice",
+  "scoreObservationComplete",
 ];
 
 export type PublicAuditReportComposerV2Input = {
@@ -55,6 +56,11 @@ export type PublicAuditReportComposerV2Input = {
   scoreV3?: PublicAuditScoreV3PublicationOption;
   /** Señal interna de la etapa de ausencia (spec T5c). No se publica en el informe. */
   nonExemptCookiesBeforeChoice?: boolean | null;
+  /**
+   * Consentimiento «no concluyente» con nota provisional (CAP4): la nota V3 usa la observación esencial como completa.
+   * Solo afecta a `scoreV3`; `run` y la nota V2 no cambian. Ausente o `false`: el criterio de siempre.
+   */
+  scoreObservationComplete?: boolean;
 };
 
 export type PublicAuditReportComposerV2Result = {
@@ -78,9 +84,10 @@ export function composePublicAuditReportV2(
     const evidence = input.performanceMeasurements === undefined
       ? composition.evidence
       : [...composition.evidence, ...performanceEvidenceOf(input.performanceMeasurements)];
+    const scoreEssential = scoreEssentialObservationOf(input, composition);
     const scoreV3 = resolvePublicAuditScoreV3ForReport(
       scoreV3OptionFor(input, composition, evidence),
-      composition.run.coverage.essentialObservationStatus,
+      scoreEssential,
     );
     const report = assemblePublicAuditReportV2({
       reportId: input.reportId,
@@ -120,7 +127,7 @@ function scoreV3OptionFor(
 ): PublicAuditScoreV3PublicationOption | undefined {
   const option = input.scoreV3;
   if (option === undefined || !option.enabled || option.source !== undefined ||
-      composition.run.coverage.essentialObservationStatus !== "complete") {
+      scoreEssentialObservationOf(input, composition) !== "complete") {
     return option;
   }
   const rubric = deriveRubricV2({
@@ -145,6 +152,17 @@ function scoreV3OptionFor(
       ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
     }),
   };
+}
+
+/**
+ * Observación esencial con la que se calcula la nota V3. Es la del `run`, salvo el consentimiento «no concluyente» con nota
+ * provisional (CAP4), que cuenta como completa para la nota.
+ */
+function scoreEssentialObservationOf(
+  input: PublicAuditReportComposerV2Input,
+  composition: PublicAuditRunComposerV2Result,
+): "complete" | "incomplete" | "failed" {
+  return input.scoreObservationComplete === true ? "complete" : composition.run.coverage.essentialObservationStatus;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

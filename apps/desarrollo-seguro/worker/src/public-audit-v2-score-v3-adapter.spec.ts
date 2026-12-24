@@ -10,6 +10,7 @@ import {
   resolveAppliedCapFindingRef,
   type PublicAuditV2ScoreV3Source,
 } from "./public-audit-v2-score-v3-adapter.js";
+import { SCORE_V3_CHECK_CATALOG_V1 } from "@desarrolloseguro/core/public-audit-score-v3-check-catalog-v1";
 import {
   PUBLIC_AUDIT_SCORE_V3_WEIGHTS_V1,
   resolveScoreV3WeightTable,
@@ -219,5 +220,20 @@ describe("buildPublicAuditV2PublishedScoreV3", () => {
     const input = buildPublicAuditV2ScoreV3Input({ ...base, activeFindings: [finding("informative", "informative_breach_accredited")] });
     const result = { ...assessPublicAuditScoreV3(input), appliedCap: 39 };
     expect(() => buildPublicAuditV2PublishedScoreV3(result, input)).toThrow("public_audit_score_v3_cap_finding_mismatch");
+  });
+});
+
+describe("checkpoints de aceptación y retirada: sin peso ni control obligatorio (dictamen 37 §8)", () => {
+  it("no tienen entrada en el catálogo ni en la entrada de la nota: su captura incompleta no vuelve provisional la nota", () => {
+    expect(SCORE_V3_CHECK_CATALOG_V1.map(({ checkRef }) => checkRef))
+      .toEqual(["privacy", "legal", "performance", "consent_stage", "absence_notice_rule"]);
+    const input = buildPublicAuditV2ScoreV3Input(source({ consentStage: "applicable", nonExemptCookiesBeforeChoice: false }));
+    expect(input.stages.map(({ stageRef }) => stageRef)).toEqual([CONSENT_STAGE_REF, ABSENCE_NOTICE_STAGE_REF]);
+    expect(assessPublicAuditScoreV3(input)).toMatchObject({ score: 100, completeness: "complete", provisional: false });
+  });
+
+  it("una etapa con peso que queda indeterminada sí vuelve provisional la nota", () => {
+    const input = buildPublicAuditV2ScoreV3Input(source({ consentStage: "indeterminate", nonExemptCookiesBeforeChoice: false }));
+    expect(assessPublicAuditScoreV3(input)).toMatchObject({ completeness: "partial", provisional: true, sealAllowed: false });
   });
 });

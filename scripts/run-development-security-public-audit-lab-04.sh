@@ -141,7 +141,14 @@ cleanup() {
           --command "SELECT json_build_object('state', state, 'public_error_code', public_error_code, 'failure_diagnostic', failure_diagnostic)::text FROM public.ds_scan_jobs WHERE hostname = '${HOSTNAME}' ORDER BY queued_at;" >&2 || true
       fi
     fi
+    # EE1: stderr de los contenedores del recorrido (navegador V2, ejecutor, proxies) antes de borrarlos.
     if [[ -f $OVERRIDE_FILE ]]; then
+      printf 'LAB-04 scoped runtime container stderr (before removal):\n' >&2
+      while IFS= read -r run_container; do
+        [[ -n $run_container ]] || continue
+        printf -- '--- container %s\n' "$run_container" >&2
+        docker logs --tail 80 "$run_container" 2>&1 >&2 || true
+      done < <(docker ps -a --filter "label=${LABEL_KEY}=${RUN_ID}" --format '{{.Names}}' 2>/dev/null || true)
       compose stop --timeout 30 development-security-worker >/dev/null 2>&1 || status=1
       compose stop --timeout 10 development-security-runtime-coordinator >/dev/null 2>&1 || status=1
     fi
@@ -270,6 +277,7 @@ services:
       DS_LAB_BROKER_IMAGE: "desarrolloseguro-public-audit-lab-broker:${RUN_ID}"
       DS_LAB_PRIVACY_EGRESS_IMAGE: "desarrolloseguro-public-audit-lab-privacy-egress:${RUN_ID}"
       DS_LAB_DOCKER_REAL_BIN: /usr/bin/docker
+      DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED: "true"
     volumes:
       - type: bind
         source: "${SHIM_SOURCE}"
@@ -278,6 +286,7 @@ services:
   development-security-worker:
     environment:
       NODE_ENV: production
+      DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED: "true"
   development-security-processor-auditor:
     environment:
       AUDIT_ENABLED: "false"
@@ -374,6 +383,7 @@ docker run --detach --name "$FIXTURE_CONTAINER" \
   --volume "$FIXTURE_ENTRYPOINT:$WORKER_DIR/fixture-container.mjs:ro" \
   --volume "$FIXTURE_SOURCE:$WORKER_DIR/https-fixture.mjs:ro" \
   --env "DS_LAB_RUN_ID=${RUN_ID}" \
+  --env DS_LAB_FIXTURE_PROFILE=normal-site \
   --env DS_LAB_TLS_KEY_FILE=/run/lab-tls/fixture.key \
   --env DS_LAB_TLS_CERT_FILE=/run/lab-tls/fixture.crt \
   --entrypoint node "desarrolloseguro-public-audit-lab-broker:${RUN_ID}" \
@@ -486,7 +496,8 @@ cat > "$TEMP_ROOT/ui-runner.mjs" <<'NODE'
 import { chromium } from 'playwright';
 const runId = process.env.DS_LAB_RUN_ID;
 const hostname = `scan-${runId}.example.net`;
-const targetUrl = `https://${hostname}/consent?lab=${runId}`;
+// Perfil «sitio normal»: el aviso y la política viven en la portada; el análisis audita la raíz del dominio.
+const targetUrl = `https://${hostname}/`;
 const stage = (name, phase, details = {}) => {
   const fields = Object.entries(details).map(([key, value]) => `${key}=${value}`).join(' ');
   process.stdout.write(`LAB-04_STAGE stage=${name} phase=${phase}${fields ? ` ${fields}` : ''}\n`);
@@ -674,8 +685,9 @@ for (const [phase, snapshot] of Object.entries({
 })) {
   if (!snapshot?.complete || snapshot.cookieCount === null) throw new Error(`lab_privacy_cookie_phase_incomplete:${phase}`);
 }
-if (cookieAudit.initial.cookieCount !== 1 || cookieAudit.reject.afterChoice.cookieCount !== 0 ||
-    cookieAudit.reject.afterReload.cookieCount !== 1 || cookieAudit.accept.afterChoice.cookieCount !== 1) {
+// Perfil «sitio normal»: la cookie de análisis solo existe tras aceptar (antes de elegir y tras rechazar, 0).
+if (cookieAudit.initial.cookieCount !== 0 || cookieAudit.reject.afterChoice.cookieCount !== 0 ||
+    cookieAudit.reject.afterReload.cookieCount !== 0 || cookieAudit.accept.afterChoice.cookieCount !== 1) {
   throw new Error(`lab_privacy_cookie_phase_counts_unexpected:${JSON.stringify({ initial: cookieAudit.initial.cookieCount, accept: cookieAudit.accept.afterChoice.cookieCount, reject: cookieAudit.reject.afterChoice.cookieCount, rejectReload: cookieAudit.reject.afterReload.cookieCount })}`);
 }
 const performance = report.checks?.find((check) => check.controlId === 'DS-QUAL-02');
@@ -690,6 +702,48 @@ for (const profile of ['mobile', 'desktop']) {
   }
 }
 if (errors.length) throw new Error(`lab_browser_page_error:${errors.join('|').slice(0, 500)}`);
+// EE1: recorrido V2 sobre la misma pila (alta -> job -> informe por reportId). Un job fallido debe llevar failureCategory.
+const V2_CATEGORIES = ['network_error', 'timeout_page', 'timeout_probe', 'timeout_global', 'timeout_model', 'restricted_access', 'reproducible_block', 'unprocessable_format', 'internal_failure', 'own_egress_failure', 'undetermined_cause'];
+const v2Base = `/api/desarrollo-seguro/v1/public-audit-v2/domains/${encodeURIComponent(hostname)}`;
+stage('v2_admission', 'started');
+const v2Admission = await page.evaluate(async ({ base, targetUrl }) => {
+  const response = await fetch(`${base}/analysis-requests`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ authorized: true, targetUrl }) });
+  return { status: response.status, body: response.ok ? await response.json() : null };
+}, { base: v2Base, targetUrl: `https://${hostname}/` });
+stage('v2_admission', 'completed', { httpStatus: v2Admission.status });
+if (v2Admission.status !== 202 || typeof v2Admission.body?.jobId !== 'string') throw new Error(`lab_v2_admission_failed:${v2Admission.status}`);
+stage('v2_job', 'started');
+let v2Job = null;
+const v2Deadline = Date.now() + 240_000;
+for (;;) {
+  v2Job = await page.evaluate(async ({ base, jobId }) => {
+    const response = await fetch(`${base}/jobs/${jobId}`);
+    return { status: response.status, body: response.ok ? await response.json() : null };
+  }, { base: v2Base, jobId: v2Admission.body.jobId });
+  if (v2Job.status !== 200 || v2Job.body === null) throw new Error(`lab_v2_job_http_${v2Job.status}`);
+  if (['complete', 'incomplete', 'failed'].includes(v2Job.body.state)) break;
+  if (Date.now() >= v2Deadline) throw new Error(`lab_v2_job_timeout:${v2Job.body.state}`);
+  await page.waitForTimeout(5_000);
+}
+const v2State = v2Job.body.state;
+stage('v2_job', 'completed', { state: v2State, errorCode: v2Job.body.errorCode ?? 'none', failureCategory: v2Job.body.failureCategory ?? 'none' });
+if (v2State === 'failed') {
+  if (!V2_CATEGORIES.includes(v2Job.body.failureCategory)) throw new Error(`lab_v2_failed_without_failure_category:${v2Job.body.errorCode ?? 'none'}`);
+} else {
+  if (typeof v2Job.body.reportId !== 'string') throw new Error(`lab_v2_terminal_without_report:${v2State}`);
+  const v2Report = await page.evaluate(async ({ base, reportId }) => {
+    const response = await fetch(`${base.replace(/\/domains\/.*$/u, '')}/reports/${reportId}`);
+    return { status: response.status, body: response.ok ? await response.json() : null };
+  }, { base: v2Base, reportId: v2Job.body.reportId });
+  if (v2Report.status !== 200 || v2Report.body === null) throw new Error(`lab_v2_report_http_${v2Report.status}`);
+  const report = v2Report.body;
+  if (!Array.isArray(report.coverage?.unobserved)) throw new Error('lab_v2_report_coverage_missing');
+  if (!['scored', 'not_evaluable'].includes(report.score?.state)) throw new Error(`lab_v2_report_score_invalid:${report.score?.state ?? 'none'}`);
+  if (report.score.state === 'scored' && typeof report.score.value !== 'number') throw new Error('lab_v2_report_score_invalid:value');
+  if (report.consentStage !== undefined && (typeof report.consentStage?.status !== 'string' || typeof report.consentStage?.motive !== 'string')) throw new Error('lab_v2_report_consent_stage_invalid');
+  if (v2Job.body.failureCategory !== null && v2Job.body.failureCategory !== undefined) throw new Error('lab_v2_completed_with_failure_category');
+  stage('v2_report', 'completed', { state: v2State, reportStatus: v2Report.status, scoreState: report.score.state, scoreValue: report.score.value ?? 'none', consentStageStatus: report.consentStage?.status ?? 'none', consentStageMotive: report.consentStage?.motive ?? 'none', unobservedCount: report.coverage.unobserved.length, failureCategory: v2Job.body.failureCategory ?? 'none' });
+}
 stage('runner_complete', 'completed');
 process.stdout.write('LAB-04 real UI retry, cookie phases, performance profiles and report passed\n');
 await browser.close();

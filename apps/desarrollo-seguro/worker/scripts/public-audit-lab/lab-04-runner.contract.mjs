@@ -56,6 +56,24 @@ test("LAB-04 proves browser retry, persisted cookie phases, and both performance
   assert.match(runner, /--network "\$\{PROJECT\}-egress"/u);
 });
 
+test("LAB-04 V2 verifies report state, score, consentStage, coverage.unobserved and failureCategory", () => {
+  assert.match(runner, /report\.coverage\?\.unobserved/u);
+  assert.match(runner, /lab_v2_report_coverage_missing/u);
+  assert.match(runner, /\['scored', 'not_evaluable'\]\.includes\(report\.score\?\.state\)/u);
+  assert.match(runner, /lab_v2_report_score_invalid/u);
+  assert.match(runner, /report\.consentStage !== undefined/u);
+  assert.match(runner, /lab_v2_report_consent_stage_invalid/u);
+  assert.match(runner, /lab_v2_completed_with_failure_category/u);
+  assert.match(runner, /stage\('v2_report', 'completed', \{ state: v2State, reportStatus: v2Report\.status/u);
+});
+
+test("LAB-04 makes the browser runner readable by the container user (EE1: EACCES con umask 077)", () => {
+  // El runner se escribe con umask 077 (modo 0600, propiedad del host) y el contenedor lo lee como pwuser.
+  assert.match(runner, /chmod 0444 "\$TEMP_ROOT\/ui-runner\.mjs"/u);
+  assert.ok(runner.indexOf('chmod 0444 "$TEMP_ROOT/ui-runner.mjs"') > runner.indexOf("cat > \"$TEMP_ROOT/ui-runner.mjs\""));
+  assert.ok(runner.indexOf('chmod 0444 "$TEMP_ROOT/ui-runner.mjs"') < runner.indexOf('docker run --interactive --name "$UI_CONTAINER"'));
+});
+
 test("LAB-04 preflights fixture HTTPS on the isolated egress network before browser execution", () => {
   const preflight = runner.indexOf("LAB fixture HTTPS network probe passed");
   const browser = runner.indexOf('"$WORKER_DIR/ui-runner.mjs" <"$UI_STDIN"');
@@ -163,4 +181,10 @@ test("cleanup removes only this run's labeled resources and the exact Compose pr
   assert.equal((runner.match(/docker network connect --alias "\$FIXTURE_ALIAS"/gu) ?? []).length, 1);
   assert.ok(runner.indexOf("compose stop --timeout 30 development-security-worker") < runner.indexOf("cleanup_labeled_runtime_resources || status=1"));
   assert.ok(runner.lastIndexOf("compose down --volumes --remove-orphans") < runner.lastIndexOf("cleanup_labeled_runtime_resources || status=1"));
+});
+
+test("LAB-04 enables the V2 transport facts flag on the worker and coordinator (EE1: sin bandera no hay hallazgo https ni nota)", () => {
+  // Sin DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED=true la portada http sin redirección no produce la fila transport_http_homepage.
+  assert.match(runner, /development-security-worker:\n\s+environment:\n\s+NODE_ENV: production\n\s+DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED: "true"/u);
+  assert.match(runner, /development-security-runtime-coordinator:\n\s+environment:\n\s+DS_RUNTIME_EXECUTOR_IMAGE[^\n]*\n(?:\s+[A-Z_]+:[^\n]*\n)*?\s+DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED: "true"/u);
 });

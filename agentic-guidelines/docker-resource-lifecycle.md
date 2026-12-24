@@ -66,6 +66,11 @@ reutilización si compromete el aislamiento o la reproducibilidad.
   cambios del proyecto.
 - No inspecciones ni exportes el contenido de bases de datos para probar la
   limpieza. Usa datos sintéticos en recursos aislados creados para la prueba.
+- Dobles de `docker` o `df` para pruebas solo en un directorio creado con
+  `mktemp` y comprobado como no vacío antes de usarlo. Como root, una variable
+  vacía convierte `"$D/bin/docker"` en `/bin/docker` (o `/usr/bin/docker`) y el
+  script sobrescribe el binario real. Ocurrió el 24/12/2026 en el equipo de
+  trabajo: el binario quedó en 0 bytes.
 
 ## Cambios y validación
 

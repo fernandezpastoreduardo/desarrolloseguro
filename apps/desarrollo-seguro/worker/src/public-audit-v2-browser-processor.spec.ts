@@ -770,7 +770,10 @@ describe("createPublicAuditV2BrowserProcessor consent stage in the report (T5c, 
     expect(report.consentStage).toEqual({ status: "indeterminate", motive: "observation_failed" });
     expect(report.coverage.essentialObservationStatus).toBe("incomplete");
     // El fallo de carga es un `navigation_timeout` del navegador: la causa pública es su categoría (spec de causas V2).
-    expect(report.coverage.unobserved.map(({ causeCode }) => causeCode)).toEqual(["consent_browser_timeout"]);
+    // La captura de aceptación y retirada queda declarada como `DS-CAPTURE-01` (sección 4.1 de la spec de causas).
+    expect(report.coverage.unobserved.map(({ causeCode }) => causeCode)).toEqual([
+      "consent_browser_timeout", "capture_observation_incomplete",
+    ]);
   });
 
   it("with the flag on but no policy reader, the report carries no consent stage and keeps the generic cause", async () => {

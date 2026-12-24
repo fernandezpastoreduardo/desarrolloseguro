@@ -94,6 +94,13 @@ test("consent fixture sets one catalogued cookie only on its exact host", async 
   const fixture = await createHttpsFixture({ runId, httpsPort: 0 });
   t.after(() => fixture.close());
 
+  // EE1: la raíz del dominio (única URL que admite V2) muestra el mismo aviso que /consent.
+  const rootResponse = await requestFixture(fixture, { path: "/" });
+  assert.equal(rootResponse.statusCode, 200);
+  assert.match(rootResponse.headers["set-cookie"][0], new RegExp(`^_ga=lab-${runId};`));
+  assert.match(rootResponse.body, /id="cookie-consent" class="cookie-consent"/u);
+  assert.match(rootResponse.body, /Rechazar no esenciales/u);
+
   const requestTarget = `/consent?phase=initial&run=${runId}`;
   const response = await requestFixture(fixture, { path: requestTarget });
   assert.equal(response.statusCode, 200);

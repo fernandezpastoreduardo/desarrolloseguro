@@ -9,7 +9,7 @@
   "rubricVersion": "public-audit-rubric-v2",
   "presentationCatalogVersion": "public-audit-published-copy-v1",
   "summaryCode": "accredited_findings",
-  "status": "incomplete",
+  "status": "complete",
   "startedAt": "2026-12-16T10:00:01.000Z",
   "completedAt": "2026-12-16T10:00:04.000Z",
   "redirectChain": [],
@@ -49,7 +49,7 @@
     {
       "stage": "luna_analysis",
       "state": "skipped",
-      "causeCode": "capture_observation_incomplete",
+      "causeCode": "assisted_analysis_not_available",
       "diagnosticCode": "assessment_incomplete",
       "startedAt": "2026-12-16T10:00:01.000Z",
       "completedAt": "2026-12-16T10:00:04.000Z"
@@ -228,7 +228,14 @@
   "legalConsequences": [],
   "coverage": {
     "observedControlCount": 0,
-    "unobserved": [],
+    "unobserved": [
+      {
+        "controlId": "DS-CAPTURE-01",
+        "stage": "capture",
+        "causeCode": "capture_observation_incomplete",
+        "diagnosticCode": "assessment_incomplete"
+      }
+    ],
     "essentialObservationStatus": "complete"
   },
   "diagnostics": {
@@ -240,9 +247,15 @@
         "effect": "stage_failed"
       },
       {
-        "stage": "luna_analysis",
+        "stage": "capture",
         "code": "assessment_incomplete",
-        "effect": "stage_failed"
+        "effect": "coverage_gap",
+        "controlId": "DS-CAPTURE-01"
+      },
+      {
+        "stage": "luna_analysis",
+        "code": "assisted_analysis_not_available",
+        "effect": "stage_skipped"
       }
     ],
     "limitations": []

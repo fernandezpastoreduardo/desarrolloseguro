@@ -44,6 +44,35 @@ describe("public audit lab egress broker startup", () => {
     expect(configuration.targetPath).not.toContain("#");
   });
 
+  it("accepts the transport-v1 startup request that the V2 network stage sends without a targetPath", () => {
+    const configuration = parseLabEgressConfiguration(environment, {
+      protocolVersion: 1,
+      hostname,
+      profileVersion: "transport-v1",
+    });
+
+    expect(configuration).toMatchObject({
+      runId,
+      hostname,
+      profileVersion: "transport-v1",
+      targetPath: "/",
+    });
+  });
+
+  it("accepts the transport-v1 request as the product startup parser normalizes it (targetPath \"/\")", () => {
+    const configuration = parseLabEgressConfiguration(environment, {
+      protocolVersion: 1,
+      hostname,
+      profileVersion: "transport-v1",
+      targetPath: "/",
+    });
+
+    expect(configuration).toMatchObject({
+      profileVersion: "transport-v1",
+      targetPath: "/",
+    });
+  });
+
   it("rejects a runtime hostname that does not match this run id", () => {
     expect(() => parseLabEgressConfiguration(environment, {
       ...request,

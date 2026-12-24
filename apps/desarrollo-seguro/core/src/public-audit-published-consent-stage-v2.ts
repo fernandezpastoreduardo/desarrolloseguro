@@ -29,6 +29,7 @@ export const PUBLISHED_CONSENT_STAGE_MOTIVES_V2 = [
   "cookie_policy_located_unread",
   "ambiguous_consent_control",
   "consent_control_without_context",
+  "reject_observation_not_evaluated",
 ] as const;
 export type PublishedConsentStageMotiveV2 = (typeof PUBLISHED_CONSENT_STAGE_MOTIVES_V2)[number];
 

@@ -49,7 +49,8 @@ export function assembleIncompleteProcessorResultV2(input: PublicAuditIncomplete
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
   });
   return {
-    outcome: "incomplete",
+    // El estado del run decide el resultado: `complete` cuando la observación esencial está completa (Luna informativa).
+    outcome: run.status === "complete" ? "ready_for_persistence" : "incomplete",
     analysisId: measurement.analysisId,
     runId: measurement.runId,
     requestId: measurement.requestId,

@@ -29,6 +29,8 @@ const REQUIRED_BUILD_FILES = [
   "lab-egress-broker.mjs",
   "lab-privacy-egress-entrypoint.mjs",
   "lab-privacy-browser-entrypoint.mjs",
+  "lab-fixture-trust.mjs",
+  "lab-fixture-trust-preload.mjs",
   "egress-adapters.mjs",
 ];
 

@@ -136,6 +136,13 @@ export const CONSENT_STAGE_MOTIVE_COPY: Readonly<Record<PublishedConsentStageMot
       "Se localizaron controles cuyo texto podría estar relacionado con el consentimiento, pero no se pudo establecer su relación con el uso de cookies o tecnologías similares.",
     ],
   },
+  // CAP4: rechazo no observado con control localizado. Etiqueta y texto común de «No concluyente» (dictamen 16, C). La
+  // etiqueta «No evaluado» pedida en el encargo choca con la «Etiqueta pública única» del dictamen 16: pendiente de main.
+  reject_observation_not_evaluated: {
+    status: "indeterminate",
+    source: "Dictamen n.º 16, C1–C14 (solo texto común de «No concluyente»; motivo nuevo de CAP4, pendiente de confirmación del abogado)",
+    paragraphs: [CONSENT_STAGE_INDETERMINATE_COMMON],
+  },
 };
 
 /** Textos de interfaz del detalle técnico de la cabecera (registro técnico, D-UI-6). */

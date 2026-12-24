@@ -13,7 +13,8 @@ const MAX_LAB_CA_BYTES = 16 * 1024;
 const LAB_CA_MOUNT = "/run/public-audit-lab";
 const RUN_ID_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/u;
 const FIXTURE_HOSTNAME_PATTERN = /^scan-[a-z0-9-]{1,48}\.example\.net$/u;
-const SUPPORTED_PROFILE = "domain-v5";
+// Perfiles que lanza el worker: domain-v5 (V1, con targetPath) y transport-v1 (fase de red V2, sin targetPath).
+const SUPPORTED_PROFILES = new Set(["domain-v5", "transport-v1"]);
 
 function parsePort(value) {
   if (typeof value !== "string" || !/^\d{1,5}$/u.test(value)) {
@@ -42,9 +43,13 @@ export function parseLabEgressConfiguration(environment, request) {
   ) {
     throw new Error("lab_egress_hostname_mismatch");
   }
+  const isDomainV5 = request.profileVersion === "domain-v5";
   if (
-    request.profileVersion !== SUPPORTED_PROFILE ||
-    !isSafeDomainV5TargetPath(request.targetPath)
+    !SUPPORTED_PROFILES.has(request.profileVersion) ||
+    // transport-v1 llega sin ruta o normalizado a "/" por el parser de arranque del producto.
+    (isDomainV5
+      ? !isSafeDomainV5TargetPath(request.targetPath)
+      : Object.hasOwn(request, "targetPath") && request.targetPath !== "/")
   ) {
     throw new Error("lab_egress_request_invalid");
   }
@@ -73,8 +78,9 @@ export function parseLabEgressConfiguration(environment, request) {
     httpsPort,
     httpPort,
     certificatePath,
-    profileVersion: SUPPORTED_PROFILE,
-    targetPath: request.targetPath,
+    profileVersion: request.profileVersion,
+    // Igual que el broker de producción: transport-v1 no lleva ruta y usa "/".
+    targetPath: isDomainV5 ? request.targetPath : "/",
     brokerSocket: LAB_BROKER_SOCKET,
   });
 }
@@ -212,8 +218,11 @@ async function main() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  void main().catch(() => {
-    process.stderr.write("lab_egress_broker_startup_failed\n");
+  void main().catch((error) => {
+    // Diagnóstico de laboratorio: solo códigos seguros (sin rutas, URLs ni contenido de peticiones).
+    const safe = (value) => typeof value === "string" && /^[A-Za-z0-9_.:-]{1,80}$/u.test(value) ? value : undefined;
+    const detail = [safe(error?.message), safe(error?.code)].filter((value) => value !== undefined).join(":") || "unsafe_error";
+    process.stderr.write(`lab_egress_broker_startup_failed:${detail}\n`);
     process.exitCode = 1;
   });
 }
