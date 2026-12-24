@@ -47,7 +47,9 @@ function stepStatus(index: number, job: PublicAuditV2Job): ProgressStepStatus {
   if (job.state === "queued") return "pending";
   // El trabajo terminado no publica etapa actual: el análisis llegó al final.
   if (job.state === "complete" || job.state === "incomplete") return "passed";
-  // Sin fase publicada no se inventa dónde falló un trabajo.
+  // Trabajo fallido con la fase que publica la API: el paso de esa fase es «No se completó» (FLW2-T4).
+  if (job.state === "failed" && job.failureStage) return failedStepStatus(index, job.failureStage);
+  // Sin fase de la API, el último progreso visto por la pantalla (retenido al fallar) marca el paso; si no hay, nada.
   if (job.progress === null) return job.state === "failed" ? "unknown" : "pending";
   const current = locateApiStage(job.progress.stage);
   if (index < current.index) return "passed";
@@ -55,6 +57,13 @@ function stepStatus(index: number, job: PublicAuditV2Job): ProgressStepStatus {
   // Un paso de varias fases sigue en curso hasta el resultado de la última, salvo que alguna falle.
   if (!current.closesStep && job.progress.code !== "failed") return "started";
   return PROGRESS_CODE_TO_STATUS[job.progress.code];
+}
+
+/** Pasos de un trabajo fallido: anteriores «Superado», el de la fase del fallo «No se completó», posteriores «Pendiente». */
+function failedStepStatus(index: number, failureStage: NonNullable<PublicAuditV2Job["failureStage"]>): ProgressStepStatus {
+  const failed = locateApiStage(failureStage);
+  if (index < failed.index) return "passed";
+  return index === failed.index ? "failed" : "pending";
 }
 
 /**

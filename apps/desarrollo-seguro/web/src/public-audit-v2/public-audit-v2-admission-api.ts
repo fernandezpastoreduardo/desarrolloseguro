@@ -17,6 +17,7 @@ const MAX_BYTES = 8 * 1024;
 const RETRY_AFTER_SECONDS = /^[1-9]\d{0,3}$/u;
 const MAX_RETRY_AFTER_SECONDS = 3_600;
 
+const ADMITTED_STATES = ["queued", "running", "complete", "incomplete"] as const;
 export const PUBLIC_AUDIT_V2_JOB_STATES = ["queued", "running", "complete", "incomplete", "failed"] as const;
 /** Fases en el orden real de ejecución del motor: una única fuente, la de core. */
 export const PUBLIC_AUDIT_V2_STAGES = PUBLIC_AUDIT_V2_PROGRESS_STAGES;
@@ -38,9 +39,12 @@ export type PublicAuditV2Job = {
   errorCode: (typeof PUBLIC_AUDIT_V2_ERROR_CODES)[number] | null;
   /** Categoría cerrada del fallo; ausente o nula fuera de `failed` y en fallos anteriores a la categoría. */
   failureCategory: PublicAuditV2FailureCategory | null;
+  /** Fase en la que se detuvo el trabajo; solo en `failed`. Ausente (API antigua) se lee como `null`. */
+  failureStage: (typeof PUBLIC_AUDIT_V2_STAGES)[number] | null;
   reportId: string | null;
 };
-export type PublicAuditV2Admitted = { hostname: string; jobId: string; state: "queued" | "running" };
+// complete/incomplete: informe de hace menos de 10 min; la API devuelve ese trabajo (FLW2-T6).
+export type PublicAuditV2Admitted = { hostname: string; jobId: string; state: "queued" | "running" | "complete" | "incomplete" };
 
 export type PublicAuditV2AdmissionErrorCode =
   | "invalid_input" | "hostname_percent_encoding" | "hostname_reserved_suffix" | "unavailable" | "capacity" | "domain_unavailable" | "rate_limited" | "http_error" | "invalid_response";
@@ -134,14 +138,16 @@ function readRetryAfter(headers: Headers): number | undefined {
 function parseAdmitted(input: unknown, hostname: string): PublicAuditV2Admitted {
   if (!isRecord(input) || !hasExactKeys(input, ["hostname", "targetUrl", "state", "jobId"]) ||
       input.hostname !== hostname || input.targetUrl !== `https://${hostname}/` ||
-      (input.state !== "queued" && input.state !== "running") ||
+      !oneOf(ADMITTED_STATES, input.state) ||
       typeof input.jobId !== "string" || !UUID.test(input.jobId)) invalid();
   return { hostname, jobId: input.jobId.toLowerCase(), state: input.state };
 }
 
 function parseJob(input: unknown, hostname: string, jobId: string): PublicAuditV2Job {
-  const keys = ["jobId", "hostname", "state", "queuedAt", "startedAt", "finishedAt", "progress", "errorCode", "reportId"];
-  if (!isRecord(input) || !hasExactKeys(input, Object.hasOwn(input, "failureCategory") ? [...keys, "failureCategory"] : keys) ||
+  // Campos aditivos opcionales: una API antigua no los envía (se leen como null).
+  const optionalKeys = isRecord(input) ? ["failureCategory", "failureStage"].filter((key) => Object.hasOwn(input, key)) : [];
+  const keys = ["jobId", "hostname", "state", "queuedAt", "startedAt", "finishedAt", "progress", "errorCode", "reportId", ...optionalKeys];
+  if (!isRecord(input) || !hasExactKeys(input, keys) ||
       input.hostname !== hostname || typeof input.jobId !== "string" || input.jobId.toLowerCase() !== jobId ||
       !oneOf(PUBLIC_AUDIT_V2_JOB_STATES, input.state)) invalid();
   const state = input.state;
@@ -149,15 +155,18 @@ function parseJob(input: unknown, hostname: string, jobId: string): PublicAuditV
   const errorCode = input.errorCode === null ? null : oneOf(PUBLIC_AUDIT_V2_ERROR_CODES, input.errorCode) ? input.errorCode : invalid();
   const failureCategory = input.failureCategory === undefined || input.failureCategory === null ? null
     : oneOf(PUBLIC_AUDIT_V2_FAILURE_CATEGORIES, input.failureCategory) ? input.failureCategory : invalid();
+  const failureStage = input.failureStage === undefined || input.failureStage === null ? null
+    : oneOf(PUBLIC_AUDIT_V2_STAGES, input.failureStage) ? input.failureStage : invalid();
   const reportId = input.reportId === null ? null : typeof input.reportId === "string" && UUID.test(input.reportId) ? input.reportId.toLowerCase() : invalid();
   const finished = state === "complete" || state === "incomplete" || state === "failed";
   if ((state === "complete" || state === "incomplete") !== (reportId !== null) ||
       (state === "failed") !== (errorCode !== null) ||
       (state === "running") !== (progress !== null) ||
       finished !== (input.finishedAt !== null) ||
-      (failureCategory !== null && state !== "failed")) invalid();
+      (failureCategory !== null && state !== "failed") ||
+      (failureStage !== null && state !== "failed")) invalid();
   return {
-    jobId, hostname, state, progress, errorCode, failureCategory, reportId,
+    jobId, hostname, state, progress, errorCode, failureCategory, failureStage, reportId,
     queuedAt: timestamp(input.queuedAt),
     startedAt: input.startedAt === null ? null : timestamp(input.startedAt),
     finishedAt: input.finishedAt === null ? null : timestamp(input.finishedAt),

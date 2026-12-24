@@ -7,7 +7,7 @@ const target = { jobId: "11111111-1111-4111-8111-111111111111", hostname: "examp
 const running: PublicAuditV2Job = {
   jobId: target.jobId, hostname: target.hostname, state: "running", queuedAt: "2026-12-15T10:00:00.000Z",
   startedAt: "2026-12-15T10:00:05.000Z", finishedAt: null, progress: { stage: "capture", code: "started" },
-  errorCode: null, failureCategory: null, reportId: null,
+  errorCode: null, failureCategory: null, failureStage: null, reportId: null,
 };
 const tick = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 const meta = () => document.querySelector(".ds-progress__meta") as HTMLElement;

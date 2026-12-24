@@ -472,6 +472,48 @@ function assignDefined(target: Record<string, unknown>, values: Record<string, u
   }
 }
 
+// T4 (FLW2): la última fase anunciada debe quedar escrita antes de `fail`, aunque el plazo del procesador expire
+// mientras la escritura anterior sigue pendiente. Antes la cadena descartaba esa escritura al abortar el procesador.
+describe("public audit worker loop V2 failure stage", () => {
+  it("writes the last announced stage before failing when the deadline expires behind a pending write", async () => {
+    const controller = new AbortController();
+    let releaseFirstWrite: (() => void) | undefined;
+    const updateProgress = vi.fn()
+      .mockImplementationOnce(() => new Promise<boolean>((resolve) => { releaseFirstWrite = () => resolve(true); }))
+      .mockImplementation(async () => true);
+    const ports = dependencies(controller, {
+      updateProgress,
+      processorTimeoutMs: 20,
+      cleanupGraceMs: 5,
+      claimNext: vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
+        controller.abort();
+        return null;
+      }),
+    });
+    const deps = {
+      ...ports.dependencies,
+      createProcessor: (onProgress: (progress: { stage: string; code: string }) => void) => ({
+        execute: vi.fn(async (_input: unknown, signal: AbortSignal) => {
+          onProgress({ stage: "capture", code: "started" });
+          onProgress({ stage: "consent", code: "started" });
+          return new Promise((resolve) => {
+            signal.addEventListener("abort", () => resolve(successResult()), { once: true });
+          });
+        }),
+      }),
+    };
+    const release = setTimeout(() => releaseFirstWrite?.(), 50);
+
+    await createPublicAuditWorkerLoopV2(deps).run(controller.signal);
+    clearTimeout(release);
+
+    expect(updateProgress).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, { stage: "consent", code: "started" });
+    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "capture_failed", "timeout_global");
+    const consentWrite = updateProgress.mock.invocationCallOrder[1] ?? Number.POSITIVE_INFINITY;
+    expect(consentWrite).toBeLessThan(ports.fail.mock.invocationCallOrder[0] ?? 0);
+  });
+});
+
 describe("public audit worker loop V2 progress outside the closed vocabulary", () => {
   it("closes the job under the lease with a failure when the processor emits an unknown progress stage", async () => {
     const controller = new AbortController();

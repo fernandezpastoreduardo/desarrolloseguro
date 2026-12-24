@@ -379,7 +379,8 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       public.ds_read_public_audit_v2_history(text, integer),
       public.ds_enqueue_public_audit(text, text),
       public.ds_read_public_audit_job(text, uuid),
-      public.ds_read_public_audit_failure_category(text, uuid)
+      public.ds_read_public_audit_failure_category(text, uuid),
+      public.ds_read_public_audit_failure_stage(text, uuid)
       TO ds_api;
     REVOKE UPDATE, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA public
       FROM ds_read, ds_api, ds_worker;

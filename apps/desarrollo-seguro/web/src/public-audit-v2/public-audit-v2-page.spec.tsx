@@ -212,7 +212,7 @@ describe("public audit V2 entry", () => {
       loadJob: vi.fn().mockResolvedValue({
         jobId: JOB, hostname: "example.org", state: "running", queuedAt: "2026-12-15T10:00:00.000Z",
         startedAt: "2026-12-15T10:00:05.000Z", finishedAt: null, progress: { stage: "capture", code: "started" },
-        errorCode: null, failureCategory: null, reportId: null,
+        errorCode: null, failureCategory: null, failureStage: null, reportId: null,
       }),
     };
     render(<PublicAuditV2Page api={api} admissionApi={admissionApi} />);
