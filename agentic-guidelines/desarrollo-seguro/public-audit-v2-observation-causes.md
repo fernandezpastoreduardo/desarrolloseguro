@@ -1,0 +1,124 @@
+# Causas públicas de observación no completada (V2)
+
+Estado: especificación para implementar (2026-12-24). Decisión del desarrollador (modal 2026-12-24): conservar y mostrar
+las causas reales. No cambia el alcance de la sonda de cabeceras (no se siguen redirecciones de ruta) ni la nota.
+
+## 1. Problema
+
+Hoy dos fallos reales llegan al informe público sin causa concreta:
+
+- Cualquier fallo de la sonda de cabeceras (`DS-HDR-01`) se publica como `headers_metadata_unavailable`, con
+  independencia de su código (`redirect_path_not_allowlisted`, `https_request_failed`, `required_evidence_missing`...).
+  El `else` genérico de `unavailable()` en `worker/src/public-audit-baseline-adapter-v2.ts` lo absorbe todo.
+- Un fallo de carga del navegador en la etapa de consentimiento se publica como `consent_observation_failed`. La causa
+  concreta (`navigation_*`, `navigation_failed`, `observation_read_failed`...) solo viaja en el diagnóstico interno.
+
+Esta especificación define causas públicas cerradas para esos dos casos. Las causas genéricas anteriores se conservan.
+
+## 2. Causas de cabeceras
+
+Fuente: `headers` del adaptador. Un fallo de la sonda se mapea por el código real que devuelve la sonda en la fila
+`DS-HDR-01` (`causeCode` de la fila, que llega desde `transport-v1-network-observer.ts`, `observeHeaders`).
+
+| Código real de la sonda | Causa pública nueva | Rótulo técnico neutro (referencia para la pantalla) |
+|---|---|---|
+| `dns_resolution_failed` | `headers_dns_resolution_failed` | La resolución DNS no devolvió direcciones para la sonda de cabeceras |
+| `connection_failed` | `headers_connection_failed` | La conexión con el servidor no se estableció |
+| `broker_failed` | `headers_broker_failed` | El intermediario de salida no completó la petición |
+| `https_request_failed` | `headers_https_request_failed` | La petición HTTPS no obtuvo respuesta utilizable |
+| `http_request_failed` | `headers_http_request_failed` | La petición HTTP no obtuvo respuesta utilizable |
+| `invalid_http_response` | `headers_invalid_http_response` | La respuesta HTTP no tenía un formato válido |
+| `response_size_limit_exceeded` | `headers_response_size_limit_exceeded` | La respuesta superó el límite de tamaño de la sonda |
+| `redirect_limit_exceeded` | `headers_redirect_limit_exceeded` | La cadena de redirecciones superó el límite de la sonda |
+| `redirect_origin_not_allowlisted` | `headers_redirect_origin_not_observed` | La redirección apunta a un origen que la sonda no observa |
+| `redirect_path_not_allowlisted` | `headers_redirect_path_not_observed` | La redirección apunta a una ruta que la sonda no observa |
+| `tls_certificate_invalid` | `headers_tls_certificate_invalid` | El certificado no superó la validación en la petición de cabeceras |
+| `tls_handshake_failed` | `headers_tls_handshake_failed` | El establecimiento TLS no se completó en la petición de cabeceras |
+| `transport_failed` | `headers_transport_failed` | El transporte no completó la petición de cabeceras |
+| `required_evidence_missing` (fila `unknown` sin código de sonda) | `headers_required_evidence_missing` | La respuesta no incluyó todas las cabeceras medidas |
+| (fila observada, respuesta final redirigida) | `headers_redirect_response_not_attributable` | Las cabeceras de una respuesta redirigida no se atribuyen a la redirección registrada |
+
+Reglas:
+
+- Los códigos `request_aborted`, `request_timeout`, `analysis_budget_exceeded`, `observer_result_invalid` y
+  `transport_metrics_unavailable` conservan su mapeo actual (`capture_timeout`, `capture_budget_exceeded`,
+  `capture_protocol_failed`).
+- Una fila de cabeceras `observed` con una respuesta redirigida produce `headers_redirect_response_not_attributable`.
+  Si la fila no está observada, prevalece la causa de la sonda (más específica) aunque la respuesta esté redirigida.
+- Una fila ausente, o `unknown` sin código, o con evidencia de forma inválida, conserva `headers_metadata_unavailable`
+  (causa legacy: se usa solo cuando no hay causa real conocida).
+- Ninguna causa de cabecera atribuye culpa al sitio: son hechos de la observación técnica.
+
+## 3. Causa de consentimiento por fallo del navegador
+
+Se aplica cuando la etapa de consentimiento queda `indeterminate` con motivo `observation_failed` y la captura
+del navegador sí se completó (caso que hoy produce `consent_observation_failed`).
+
+El diagnóstico interno de las cargas (`PublicAuditV2ConsentDiagnosis.codes`) se reduce a una categoría pública con la
+función pura `consentBrowserCauseOf(codes)`. Precedencia cuando aparecen varias: 1) bloqueada, 2) tiempo agotado,
+3) red, 4) otra.
+
+| Categoría | Códigos internos de origen | Causa pública |
+|---|---|---|
+| Navegación bloqueada | `navigation_blocked` (nuevo: `ERR_BLOCKED_BY_CLIENT`, `ERR_BLOCKED_BY_RESPONSE`) | `consent_browser_navigation_blocked` |
+| Tiempo agotado | `navigation_timeout_without_headers`, `navigation_deadline_exceeded`, `setup_timeout`, `navigation_timeout` | `consent_browser_timeout` |
+| Red | `navigation_dns_failed`, `navigation_proxy_failed`, `navigation_connection_failed`, `navigation_no_response` | `consent_browser_network_failed` |
+| Otra | `navigation_failed`, `navigation_other_error`, `browser_launch_failed`, `invalid_target`, `invalid_proxy`, `request_budget_exceeded`, `observation_aborted`, `observation_read_failed` | `consent_browser_other_failure` |
+
+Sin ningún código de fallo de navegador (p. ej. solo códigos de etapa como `consent_stage_input_invalid`), la causa sigue
+siendo `consent_observation_failed` (legacy). Esta categoría no se usa cuando el motivo no es `observation_failed`.
+
+Rótulos de referencia para la pantalla: «El navegador no pudo cargar la página para la etapa de consentimiento por una
+navegación bloqueada», «... por tiempo agotado», «... por un fallo de red», «... por otro fallo del navegador».
+
+## 4. Publicación
+
+- Cabeceras: la causa viaja por el canal existente. `checkpoints[].sourceCauses.headers` y `causes.headers` de
+  las facts de captura; la medición `DS-HDR-01` del informe publicado (`deterministicMeasurements`) expone su
+  `causeCode`. No se añade una entrada nueva a `coverage.unobserved` por cabeceras (la cobertura de la etapa de
+  consentimiento sigue siendo la única entrada de ese array). `diagnostics` mantiene `assessment_incomplete`.
+- Consentimiento: `stages[consent].causeCode` y `coverage.unobserved[DS-CONSENT-01].causeCode` toman la causa pública
+  de la sección 3.
+- El diagnóstico interno (`browserDiagnostic`, `consentDiagnosis`) conserva sus códigos cerrados y no se publica.
+
+## 5. Compatibilidad
+
+- Ningún código legacy se retira: `headers_metadata_unavailable` y `consent_observation_failed` siguen siendo válidos
+  en validadores, lectores y goldens. Los informes ya publicados siguen siendo válidos y no necesitan migración.
+- Las listas cerradas de causas de core se amplían (no se reemplazan). No hay enumeraciones de causa en persistencia
+  (SQL), por lo que no hay migración de base de datos.
+- No se sube versión de contrato: la ampliación es aditiva y los lectores V2 existentes aceptan los códigos nuevos
+  porque comparten los parsers de core.
+
+## 6. Fuera de alcance
+
+- Causas de DNS, TLS y red (`dns_*`, `tls_*`, `http_metadata_unavailable`) siguen como hoy.
+- Pantalla y textos (`web`): los hace otro ejecutor sobre el contrato de esta especificación.
+- Cualquier cambio de la sonda (seguir redirecciones, ampliar `allowedPaths`) o de la nota.
+- Causas de consentimiento distintas de `observation_failed` por navegador.
+
+## 7. Criterios de aceptación
+
+1. Cada código real de la tabla de la sección 2 produce exactamente su causa pública en el adaptador y en el bundle.
+2. Una respuesta redirigida con sonda observada produce `headers_redirect_response_not_attributable`; con sonda fallida,
+   la causa de la sonda.
+3. Una fila de cabeceras sin código o ausente mantiene `headers_metadata_unavailable`.
+4. Las facts de captura y el contrato de core aceptan todas las causas nuevas de cabeceras y rechazan una causa de
+   otra fuente en `headers` (p. ej. `tls_*`).
+5. `consentBrowserCauseOf` devuelve la categoría por la precedencia de la sección 3 y `null` sin códigos de navegador.
+6. Con `observation_failed` y categoría, `coverage.unobserved` y `stages[consent]` publican la causa nueva; sin
+   categoría, `consent_observation_failed`.
+7. Un informe ya publicado con causas legacy sigue parseándose con los parsers de core y el lector V2.
+8. Recorrido integrado: un fallo de la sonda de cabeceras (`redirect_path_not_allowlisted`) llega desde el observador
+   hasta el JSON público como `deterministicMeasurements[DS-HDR-01].causeCode = headers_redirect_path_not_observed`.
+
+## 8. Pruebas
+
+- Adaptador: tabla de códigos reales, redirección observada y fallida, fila ausente, legacy.
+- Mapeo de cabeceras: cobertura exhaustiva de `PinnedTransportErrorCode` más `required_evidence_missing`.
+- Bundle y facts de captura: causas nuevas aceptadas en `headers` y rechazadas en otras fuentes.
+- Core: parsers de facts y del informe publicado con causas nuevas y legacy.
+- Navegación: `ERR_BLOCKED_BY_CLIENT` → `navigation_blocked`.
+- Consentimiento: `consentBrowserCauseOf` por categoría y precedencia; agregado con y sin categoría.
+- Recorrido integrado desde el error de la sonda hasta el JSON público (criterio 8).
+- Goldens y fixtures afectados se actualizan en la misma tarea (norma 31).

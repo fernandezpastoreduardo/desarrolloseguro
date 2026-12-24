@@ -111,6 +111,29 @@
     font-weight: 600;
   }
 
+  &__blocking {
+    margin: tk.$space-2xs 0;
+    padding: tk.$space-xs tk.$space-s;
+    border-left: 4px solid var(--ds-status-unknown-border);
+    border-radius: 4px tk.$radius-control tk.$radius-control 4px;
+    background: var(--ds-status-unknown-bg);
+    color: var(--ds-status-unknown-ink);
+    overflow-wrap: anywhere;
+
+    h3 {
+      margin: 0 0 tk.$space-3xs;
+    }
+
+    ul {
+      margin: 0 0 tk.$space-2xs;
+      padding-left: tk.$space-m;
+    }
+
+    li {
+      margin-bottom: tk.$space-3xs;
+    }
+  }
+
   &__no-score {
     margin: tk.$space-2xs 0;
     padding: tk.$space-xs tk.$space-s;

@@ -40,6 +40,7 @@ export * from "./public-audit-diagnostics-v1.js";
 export * from "./public-audit-score-v1.js";
 export * from "./public-audit-source-registry-v1.js";
 export * from "./hostname-policy.js";
+export * from "./public-audit-observation-causes-v2.js";
 export * from "./public-audit-capture-deterministic-facts-v2.js";
 export * from "./public-audit-identifier-transmission-v1.js";
 export * from "./public-audit-causal-rule-catalog-v1.js";

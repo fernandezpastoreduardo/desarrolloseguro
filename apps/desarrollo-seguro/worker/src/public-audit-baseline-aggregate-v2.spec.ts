@@ -215,6 +215,32 @@ describe("assemblePublicAuditBaselineAggregateV2 con etapa de consentimiento (T5
     expect(report.score.value).toEqual(expect.any(Number));
   });
 
+  it("publishes the browser category of a failed consent observation instead of the generic motive", () => {
+    const capture = completeCapture();
+    const { run, report } = assemblePublicAuditBaselineAggregateV2({
+      capture, reportId: randomUUID(), startedAt: "2026-12-15T10:00:00.000Z", completedAt: "2026-12-15T10:00:10.000Z",
+      createId: randomUUID, consentStage: { status: "indeterminate", motive: "observation_failed" },
+      consentObservationCause: "consent_browser_timeout",
+    });
+
+    expect(run.stages.find(({ stage }) => stage === "consent")).toEqual({
+      stage: "consent", state: "incomplete", causeCode: "consent_browser_timeout",
+    });
+    expect(run.coverage.unobserved).toEqual([{ controlId: "DS-CONSENT-01", stage: "consent", causeCode: "consent_browser_timeout" }]);
+    expect(report.coverage.unobserved).toEqual([
+      { controlId: "DS-CONSENT-01", stage: "consent", causeCode: "consent_browser_timeout", diagnosticCode: "assessment_incomplete" },
+    ]);
+  });
+
+  it("keeps the legacy consent cause when the failure has no browser category", () => {
+    const { run } = assemblePublicAuditBaselineAggregateV2({
+      capture: completeCapture(), reportId: randomUUID(), startedAt: "2026-12-15T10:00:00.000Z",
+      completedAt: "2026-12-15T10:00:10.000Z", createId: randomUUID,
+      consentStage: { status: "indeterminate", motive: "observation_failed" },
+    });
+    expect(run.coverage.unobserved).toEqual([{ controlId: "DS-CONSENT-01", stage: "consent", causeCode: "consent_observation_failed" }]);
+  });
+
   it("keeps the report incomplete with the concrete consent motive when the stage is indeterminate", () => {
     const { run, report } = withConsent(completeCapture(), { status: "indeterminate", motive: "observation_failed" });
 

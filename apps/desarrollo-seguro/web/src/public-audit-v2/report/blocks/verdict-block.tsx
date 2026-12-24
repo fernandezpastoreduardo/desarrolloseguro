@@ -2,6 +2,7 @@ import { MetricTile } from "../../ui/metric-tile.js";
 import { ScoreRing } from "../../ui/score-ring.js";
 import { VERDICT_COPY } from "../../copy/verdict-copy.js";
 import { DimensionSummaryBlock } from "./dimension-summary-block.js";
+import { VerdictBlockingObservations } from "./verdict-blocking-observations.js";
 import { VerdictCaps } from "./verdict-caps.js";
 import { VerdictHeader } from "./verdict-header.js";
 import { VerdictScoreChips, VerdictScoreNotes } from "./verdict-score-notes.js";
@@ -29,7 +30,8 @@ export function VerdictBlock({ model }: { model: VerdictModel }) {
           <VerdictScoreChips model={model} />
           {score.kind === "scored" && showNumber && <p className="ds-verdict__score-footnote">{VERDICT_COPY.scoreFootnote}</p>}
           <VerdictScoreNotes model={model} />
-          {score.kind === "unavailable" && (score.stage || score.cause) && (
+          {score.kind === "unavailable" && <VerdictBlockingObservations items={score.blocking} />}
+          {score.kind === "unavailable" && score.blocking.length === 0 && (score.stage || score.cause) && (
             <div className="ds-verdict__no-score" role="status">
               {score.stage && <p>Etapa: {score.stage}.</p>}
               {score.cause && <p>Causa: {score.cause}</p>}

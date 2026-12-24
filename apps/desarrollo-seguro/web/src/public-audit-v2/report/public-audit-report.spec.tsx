@@ -38,6 +38,7 @@ describe("PublicAuditReportView", () => {
     const mode = "incomplete" as const;
     render(<PublicAuditReportView report={publicAuditReportFixture(mode)} />);
     expect(screen.getByText("Nota no disponible con la evidencia actual")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(/No se pudo completar esta comprobación/u);
     expect(screen.getByRole("status")).toHaveTextContent(/Fallo de saneamiento de evidencia/u);
     expect(screen.queryByText(/\d+ de 100/u)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Evaluación global: \d+ de 100/u)).not.toBeInTheDocument();
