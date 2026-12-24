@@ -1581,12 +1581,12 @@ describe("PublicScanPortal", () => {
     expect(screen.getByText("Se ha acreditado un hecho incompatible con el requisito indicado en este informe. La puntuación global es 0/100. Las valoraciones técnicas por área se muestran por separado.")).toBeVisible();
     expect(screen.getAllByText("Cookie no esencial antes del consentimiento").length).toBeGreaterThan(0);
     expect(screen.getAllByText(/LSSI, artículo 22\.2/u)[0]).toBeVisible();
-    expect(screen.queryByText(/38\.4\.g|39\.1\.c|43\.1|Multa legal máxima/u)).toBeNull();
+    expect(screen.queryByText(/(?<![\d.])(?:38\.4|39\.1|43\.1)(?!\d)|Multa legal máxima/u)).toBeNull();
     expect(screen.getByText(/bloqueada por el auditor antes de transmitirse/u)).toBeVisible();
     expect(screen.getByText(/la puntuación global es 0\/100/i)).toBeVisible();
     expect(screen.getAllByText("Observación técnica").length).toBeGreaterThan(0);
     expect(screen.queryByText("Incumplimiento legal acreditado")).not.toBeInTheDocument();
-    expect(document.body.textContent).not.toMatch(/multa|30\.000|30000|€|38\.4\.g|39\.1\.c|43\.1|infracción leve/iu);
+    expect(document.body.textContent).not.toMatch(/multa|30\.000|30000|€|(?<![\d.])(?:38\.4|39\.1|43\.1)(?!\d)|infracción leve/iu);
   });
 
   it("lets an authorized user request a fresh analysis when a historical report exists", async () => {

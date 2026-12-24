@@ -50,7 +50,7 @@ describe("LegalCookieFindingsSection", () => {
     expect(within(section).getByText("Agencia Española de Protección de Datos")).toBeVisible();
     expect(within(section).queryByText("Multa legal máxima")).toBeNull();
     expect(within(section).queryByText(/Hasta 30\.000/u)).toBeNull();
-    expect(section.textContent).not.toMatch(/38\.4|39\.1|43\.1/u);
+    expect(section.textContent).not.toMatch(/(?<![\d.])(?:38\.4|39\.1|43\.1)(?!\d)/u);
     expect(within(section).getByText(/Cookie _ga en example\.net; Google Analytics, finalidad analytics; antes de elegir \(250 ms\)/u)).toBeVisible();
     expect(within(section).getByText(/bloqueada por el auditor antes de transmitirse/u)).toBeVisible();
     expect(within(section).getAllByRole("link")).toHaveLength(1);

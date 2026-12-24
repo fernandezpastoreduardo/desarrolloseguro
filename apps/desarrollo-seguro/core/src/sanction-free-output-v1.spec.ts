@@ -79,7 +79,8 @@ describe("salida pública sin cuantías ni clasificación sancionadora (AMT2)", 
     expect(publicFinding!.articles.map(({ article }) => article)).toEqual(["22.2"]);
     expect(publicFinding).not.toHaveProperty("sanction");
     expect(publicFinding).not.toHaveProperty("infringementClass");
-    expect(serialized).not.toMatch(/38\.4\.g|39\.1\.c|43\.1|30000|statutory_maximum|infringementClass/u);
+    // Provisiones y cuantías como valores completos: «39.1» dentro de una marca de tiempo (…:39.152Z) no cuenta.
+    expect(serialized).not.toMatch(/(?<![\d.])(?:38\.4|39\.1|43\.1)(?!\d)|(?<![\d.,])30000(?!\d)|statutory_maximum|infringementClass/u);
   });
 
   it("keeps the accreditation facts, the authority and the evidence", () => {

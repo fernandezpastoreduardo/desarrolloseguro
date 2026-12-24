@@ -24,7 +24,7 @@ const storedFinding = {
   evidenceComplete: true,
 } as unknown as LegalCookieFinding;
 
-const FORBIDDEN_V1 = /30\.000|30000|38\.4|39\.1|43\.1|Multa|multa|€|Tipificación|Infracción leve/u;
+const FORBIDDEN_V1 = /30\.000|30000|(?<![\d.])(?:38\.4|39\.1|43\.1)(?!\d)|Multa|multa|€|Tipificación|Infracción leve/u;
 
 describe("AMT1 · tarjeta legal almacenada sin cuantía ni artículos sancionadores", () => {
   it("no muestra multa, tipificación ni artículos distintos de 22.2", () => {
