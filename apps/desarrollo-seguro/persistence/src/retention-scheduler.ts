@@ -111,6 +111,31 @@ export async function runInactivePublicReportCleanup(
   return deletedRows;
 }
 
+// Margen frente a la frontera SQL: la función compara el corte con now() de la base de datos y rechaza cortes
+// más recientes que 90 días. El reloj de la aplicación puede ir por delante, así que el corte se retrasa un minuto.
+export const FAILED_CATEGORY_BOUNDARY_MARGIN_MS = 60_000;
+
+// T7c: la categoría de fallo de un trabajo V2 se conserva como máximo 90 días (dictamen 27.9).
+export async function runFailedJobCategoryPurge(
+  pool: Pick<Pool, "query">,
+  now: () => Date = () => new Date(),
+): Promise<number> {
+  const cutoff = new Date(now().getTime() - RETENTION_WINDOW_MS - FAILED_CATEGORY_BOUNDARY_MARGIN_MS);
+  const result = await pool.query<{ cleared_rows: unknown }>(
+    "SELECT public.ds_purge_failed_job_categories($1) AS cleared_rows",
+    [cutoff],
+  );
+  const clearedRows = result.rows[0]?.cleared_rows;
+  if (
+    typeof clearedRows !== "number" ||
+    !Number.isSafeInteger(clearedRows) ||
+    clearedRows < 0
+  ) {
+    throw new Error(RETENTION_RESULT_INVALID);
+  }
+  return clearedRows;
+}
+
 export async function runRetentionScheduler(
   pool: Pick<Pool, "query">,
   options: {
@@ -136,6 +161,11 @@ export async function runRetentionScheduler(
     }
     try {
       affectedCount += await runInactivePublicReportCleanup(pool, options.now);
+    } catch {
+      failed = true;
+    }
+    try {
+      affectedCount += await runFailedJobCategoryPurge(pool, options.now);
     } catch {
       failed = true;
     }

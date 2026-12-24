@@ -62,7 +62,9 @@ export function createPublicAuditV2TransportProcessor(dependencies: PublicAuditV
       } catch (error) {
         if (error instanceof PublicAuditV2ProgressSequenceError) throw error;
         failOpenProgressPhase(progress);
-        return { outcome: "failed", analysisId: claim.analysisId, failureCode: "report_validation_failed", stage: "assembly" };
+        return {
+          outcome: "failed", analysisId: claim.analysisId, failureCode: "report_validation_failed", stage: "assembly", failureCause: "assembly_failed",
+        };
       }
     },
   };

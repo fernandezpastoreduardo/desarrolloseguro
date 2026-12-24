@@ -216,6 +216,12 @@ describe("public audit browser navigation producer v1", () => {
     expect(session.detached).toBe(true);
   });
 
+  it("valida hostnames de entrada y finales con el módulo canónico V2 de core, no con la política V1", () => {
+    const source = readFileSync(fileURLToPath(import.meta.url).replace(/\.spec\.ts$/u, ".ts"), "utf8");
+    expect(source).toMatch(/import \{ normalizePublicAuditHostname \} from "@desarrolloseguro\/core";/u);
+    expect(source).not.toMatch(/\bnormalizeHostname\b/u);
+  });
+
   it("keeps the producer's relative import graph outside private browser and runtime modules", () => {
     const sourcePath = fileURLToPath(import.meta.url).replace(/\.spec\.ts$/u, ".ts");
     const visited = new Set<string>();

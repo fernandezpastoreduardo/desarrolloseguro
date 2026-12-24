@@ -95,7 +95,7 @@ describe("public audit V2 network stage (E-2b live phases)", () => {
 
     const outcome = await stageWith(runner).measure(CLAIM, new AbortController().signal, createPublicAuditV2ProgressSequence(sink));
 
-    expect(outcome).toEqual({ outcome: "failed", analysisId: CLAIM.analysisId, failureCode: "capture_failed", stage: "capture" });
+    expect(outcome).toEqual({ outcome: "failed", analysisId: CLAIM.analysisId, failureCode: "capture_failed", stage: "capture", failureCause: "network_run_failed" });
     expect(events).toEqual([
       { stage: "target_resolution", code: "started" },
       { stage: "target_resolution", code: "completed" },

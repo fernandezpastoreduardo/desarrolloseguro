@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { createServer, request as httpRequest, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createServer as createHttpsServer, type Server as HttpsServer } from "node:https";
 import type { AddressInfo, Server as NetServer, Socket } from "node:net";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { chromium } from "playwright";
 import {
   observePublicAuditV2BeforeChoice,
@@ -13,6 +13,11 @@ import {
 import type { PublicAuditV2CookielessDiagnostic } from "./public-audit-v2-cookieless-measurement.js";
 import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 import { COOKIELESS_AUX_MAX_REQUESTS } from "./public-audit-v2-cookieless-aux-budget.js";
+
+vi.mock("./public-audit-v2-identifier-purpose-rules-table.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./public-audit-v2-identifier-purpose-rules-table.js")>()),
+  IDENTIFIER_PURPOSE_RULES: (await import("./public-audit-v2-identifier-rules-test-fixture.js")).TEST_IDENTIFIER_PURPOSE_RULES,
+}));
 
 /*
  * Chromium real contra un servidor loopback, a través de un proxy HTTP loopback mínimo que este test levanta.

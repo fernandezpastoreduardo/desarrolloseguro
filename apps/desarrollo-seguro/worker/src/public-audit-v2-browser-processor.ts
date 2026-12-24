@@ -155,7 +155,9 @@ export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2B
         // Un orden de progreso roto es un error de programación: no se convierte en fallo del informe.
         if (error instanceof PublicAuditV2ProgressSequenceError) throw error;
         failOpenProgressPhase(progress);
-        return { outcome: "failed", analysisId: claim.analysisId, failureCode: "report_validation_failed", stage: "assembly" };
+        return {
+          outcome: "failed", analysisId: claim.analysisId, failureCode: "report_validation_failed", stage: "assembly", failureCause: "assembly_failed",
+        };
       }
     },
   };

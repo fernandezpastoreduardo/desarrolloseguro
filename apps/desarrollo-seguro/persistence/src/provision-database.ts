@@ -378,7 +378,8 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
     GRANT EXECUTE ON FUNCTION public.ds_read_public_audit_report(uuid),
       public.ds_read_public_audit_v2_history(text, integer),
       public.ds_enqueue_public_audit(text, text),
-      public.ds_read_public_audit_job(text, uuid)
+      public.ds_read_public_audit_job(text, uuid),
+      public.ds_read_public_audit_failure_category(text, uuid)
       TO ds_api;
     REVOKE UPDATE, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA public
       FROM ds_read, ds_api, ds_worker;
@@ -405,6 +406,7 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       public.ds_update_public_audit_progress(uuid, uuid, jsonb),
       public.ds_recover_expired_public_audits(integer),
       public.ds_fail_public_audit(uuid, uuid, text),
+      public.ds_fail_public_audit_with_category(uuid, uuid, text, text),
       public.ds_publish_public_audit_report_v2_under_lease(uuid, uuid, jsonb),
       public.ds_record_public_audit_evidence_publication_v1(uuid, uuid[]),
       public.ds_withdraw_public_audit_evidence_v1(uuid, uuid),

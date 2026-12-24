@@ -44,8 +44,24 @@ describe("PostgresPublicAuditV2JobReader", () => {
     expect(result).toEqual({
       jobId: JOB, hostname: "example.org", profileVersion: "public-audit-v1", state: "running",
       queuedAt: "2026-12-15T10:00:00.000Z", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: null,
-      progress: { stage: "capture", code: "started" }, errorCode: null, reportId: null,
+      progress: { stage: "capture", code: "started" }, errorCode: null, failureCategory: null, reportId: null,
     });
+  });
+
+  it("reads the failure category only for failed jobs, through its own closed function", async () => {
+    const failedRow = { ...row, state: "failed", started_at: new Date("2026-12-15T10:00:05Z"), finished_at: new Date("2026-12-15T10:01:00Z"), public_error_code: "capture_failed", progress_json: null };
+    const p = { query: vi.fn().mockResolvedValueOnce({ rows: [failedRow] }).mockResolvedValueOnce({ rows: [{ failure_category: "timeout_global" }] }) };
+    const result = await new PostgresPublicAuditV2JobReader(p as never).readJob("example.org", JOB);
+    expect(result).toMatchObject({ state: "failed", errorCode: "capture_failed", failureCategory: "timeout_global" });
+    expect(p.query).toHaveBeenLastCalledWith("SELECT public.ds_read_public_audit_failure_category($1, $2::uuid) AS failure_category", ["example.org", JOB]);
+  });
+
+  it("keeps a failed job from before the category as null and rejects a malformed category response", async () => {
+    const failedRow = { ...row, state: "failed", finished_at: new Date("2026-12-15T10:01:00Z"), public_error_code: "capture_failed", progress_json: null };
+    const old = { query: vi.fn().mockResolvedValueOnce({ rows: [failedRow] }).mockResolvedValueOnce({ rows: [{ failure_category: null }] }) };
+    await expect(new PostgresPublicAuditV2JobReader(old as never).readJob("example.org", JOB)).resolves.toMatchObject({ failureCategory: null });
+    const broken = { query: vi.fn().mockResolvedValueOnce({ rows: [failedRow] }).mockResolvedValueOnce({ rows: [] }) };
+    await expect(new PostgresPublicAuditV2JobReader(broken as never).readJob("example.org", JOB)).rejects.toThrow("public_audit_v2_failure_category_response_invalid");
   });
 
   it("returns null when the function returns no row", async () => {

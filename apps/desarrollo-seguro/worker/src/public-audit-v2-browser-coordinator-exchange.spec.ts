@@ -6,7 +6,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   createPublicAuditV2BrowserCoordinatorSocketExchange,
 } from "./public-audit-v2-browser-coordinator-exchange.js";
-import { PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES } from "./public-audit-v2-browser-run-contract.js";
+import { createPublicAuditV2BrowserCoordinatorClient } from "./public-audit-v2-browser-coordinator-client.js";
+import {
+  PublicAuditV2BrowserRunFailedError,
+  PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES,
+} from "./public-audit-v2-browser-run-contract.js";
 
 const directories: string[] = [];
 const servers: Server[] = [];
@@ -54,6 +58,26 @@ describe("createPublicAuditV2BrowserCoordinatorSocketExchange", () => {
 
     expect(received.join("")).toBe('{"probe":true}\n');
     expect(text).toBe('{"protocolVersion":1,"failure":{"codes":["runtime_failed"]}}\n');
+  });
+
+  it("lets a consent observation without a progress receiver read the final answer after progress lines", async () => {
+    const requestId = "7d1b2c3e-4f5a-4b6c-8d9e-0f1a2b3c4d5e";
+    const progress = JSON.stringify({ protocolVersion: 1, requestId, progress: { stage: "capture", code: "completed" } });
+    const failure = JSON.stringify({ protocolVersion: 1, failure: { codes: ["runtime_failed"] } });
+    const coordinator = await fakeCoordinator((socket) => {
+      socket.once("data", () => socket.end(`${progress}\n${failure}\n`));
+    });
+    const client = createPublicAuditV2BrowserCoordinatorClient({
+      exchange: createPublicAuditV2BrowserCoordinatorSocketExchange(coordinator.options),
+      createRequestId: () => requestId,
+    });
+    // requestId de la prueba: UUID válido (la entrada del contrato lo exige).
+
+    const outcome = await client.observe("https://scan-fixture.example.net/", new AbortController().signal, { consentStage: true })
+      .then(() => "observed", (error: unknown) => error);
+
+    expect(outcome).toBeInstanceOf(PublicAuditV2BrowserRunFailedError);
+    expect((outcome as PublicAuditV2BrowserRunFailedError).codes).toEqual(["runtime_failed"]);
   });
 
   it("refuses a socket path that is not a protected socket, before connecting", async () => {

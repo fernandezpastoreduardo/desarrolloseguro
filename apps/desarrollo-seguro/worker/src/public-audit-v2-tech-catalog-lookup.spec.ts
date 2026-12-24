@@ -50,7 +50,7 @@ describe("lookupTechCatalog storage queries", () => {
     if (result.status === "catalogued") {
       expect(result.purpose).toBe("individualized_tracking");
       expect(result.entry.providerId).toBe("example-analytics");
-      expect(result.catalogVersion).toBe("tech-catalog-v1");
+      expect(result.catalogVersion).toBe("tech-catalog-v2");
     }
   });
 
