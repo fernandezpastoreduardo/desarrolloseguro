@@ -3,6 +3,10 @@ set -euo pipefail
 
 node scripts/test-development-security-production-smoke-policy.mjs
 node scripts/test-development-security-deploy-workflow-policy.mjs
+# Retención del deploy (tramo real con dobles en mktemp: rc=0, rc=3, otros) y sintaxis de todos los scripts.
+node --test scripts/development-security-retention.spec.mjs
+node --test scripts/development-security-egress-scripts.spec.mjs
+for script in scripts/*.sh; do bash -n "$script"; done
 node --test scripts/smoke-public-domain-scan.spec.mjs
 node scripts/test-development-security-compose-policy.mjs
 node scripts/test-development-security-dockerignore-policy.mjs
