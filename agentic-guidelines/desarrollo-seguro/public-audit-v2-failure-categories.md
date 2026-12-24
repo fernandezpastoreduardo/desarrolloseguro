@@ -121,8 +121,9 @@ y su convivencia con el texto previo. No afecta a los literales de esta sección
 8. La purga pone `failure_category` a `NULL` solo en trabajos `failed` con `finished_at` anterior a 90 días; no borra
    filas ni toca otras columnas (sección 8, pruebas T7c).
 9. La purga rechaza un corte más reciente que 90 días y es repetible: la migración 099 se aplica dos veces sin error.
-10. El planificador de retención ejecuta la purga en su ciclo diario y, si falla, registra solo la categoría segura
-    `retention_cycle_failed`.
+10. El planificador de retención ejecuta la purga en su ciclo diario y, si falla una etapa, registra solo su categoría
+    segura (`retention_reports_purge_failed`, `retention_inactive_purge_failed` o
+    `retention_failure_category_purge_failed`); las demás etapas se ejecutan igualmente (R1).
 
 ## 8. Retención y purga de la categoría (T7c)
 
@@ -142,7 +143,7 @@ Fuente: dictamen 27.9 (90 días) y decisión del desarrollador (modal de 2026-12
 - Permisos: `EXECUTE` solo para el rol `ds_retention`, en `production-provision-database.ts`. No se conceden `UPDATE`
   sobre la tabla.
 - Planificador: `runFailedJobCategoryPurge` en `persistence/src/retention-scheduler.ts`, tercer paso del ciclo diario
-  junto a los dos existentes. Un fallo cuenta como `retention_cycle_failed` sin detalles de la base de datos.
+  junto a los dos existentes. Un fallo cuenta como `retention_failure_category_purge_failed` sin detalles de la base de datos (R1).
 - Diagnóstico: solo el código de categoría y el recuento. Sin hostname, job id, IP ni mensaje de error de base de datos.
 
 Pruebas T7c:

@@ -91,6 +91,14 @@ export const POSTGRES_INTEGRATION_STEPS = [
     ),
   },
   {
+    name: "public audit report retention with linked jobs PostgreSQL",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/public-audit-report-retention.postgres.spec.ts",
+    ),
+  },
+  {
     name: "public audit V2 queue lease PostgreSQL",
     args: vitest(
       persistenceFilter,
@@ -114,6 +122,14 @@ export const POSTGRES_INTEGRATION_STEPS = [
       "@desarrolloseguro/api",
       "vitest.postgres.config.ts",
       "src/public-audit-admission-v2/public-audit-v2-admission.postgres.spec.ts",
+    ),
+  },
+  {
+    name: "public audit report link retention journey PostgreSQL",
+    args: vitest(
+      "@desarrolloseguro/api",
+      "vitest.postgres.config.ts",
+      "src/public-audit-read-v2/public-audit-v2-retention-journey.postgres.spec.ts",
     ),
   },
   {

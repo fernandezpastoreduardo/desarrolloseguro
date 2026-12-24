@@ -1,4 +1,5 @@
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
+import { parsePublicAuditReportSummaryV1, type PublicAuditReportSummaryV1 } from "@desarrolloseguro/core/public-audit-report-summary-v1";
 import { normalizePublicAuditHostname } from "@desarrolloseguro/core/public-audit-hostname";
 import { loadPublicAuditReportChunk } from "./report/load-report-chunk.js";
 import { readBoundedJson } from "./public-audit-v2-bounded-json.js";
@@ -9,6 +10,7 @@ const REPORT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[
 const MAX_REPORT_BYTES = 16 * 1024 * 1024;
 const MAX_HISTORY_BYTES = 64 * 1024;
 const HISTORY_LIMIT = 12;
+const MAX_SUMMARY_BYTES = 8 * 1024;
 const HISTORY_REQUIRED_KEYS = ["reportId", "hostname", "status", "completedAt", "score", "methodology"] as const;
 const HISTORY_OPTIONAL_KEYS = ["provisionalHttpNote"] as const;
 
@@ -73,6 +75,23 @@ export function createPublicAuditV2ReadApi(fetchImpl: typeof fetch = (...args) =
       );
       try {
         return parseHistory(input, hostname);
+      } catch {
+        throw new PublicAuditV2ReadApiError("invalid_response");
+      }
+    },
+
+    /** Informe de más de 90 días: solo queda el resumen. */
+    async loadReportSummary(reportIdInput: string, expectedHostnameInput?: string): Promise<PublicAuditReportSummaryV1> {
+      const reportId = normalizeReportId(reportIdInput);
+      const expectedHostname = expectedHostnameInput === undefined
+        ? undefined
+        : normalizeHostname(expectedHostnameInput);
+      const input = await getJson(`${API_ROOT}/reports/${encodeURIComponent(reportId)}/summary`, MAX_SUMMARY_BYTES);
+      try {
+        const summary = parsePublicAuditReportSummaryV1(input);
+        if (summary.reportId !== reportId ||
+            expectedHostname !== undefined && summary.hostname !== expectedHostname) invalidResponse();
+        return summary;
       } catch {
         throw new PublicAuditV2ReadApiError("invalid_response");
       }

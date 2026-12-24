@@ -62,117 +62,18 @@ describe("retención de evidencias de Luna: sin hallazgo", () => {
   });
 });
 
-describe("retención de evidencias de Luna: candidato publicado", () => {
-  it("sin retirar, no tiene vencimiento fijo: se conserva mientras esté publicado", () => {
+// Dictámenes 34 (A1) y LH1 6.c: evidencia detallada ordinaria 90 días; ninguna clase crea 12 ni 36 meses.
+describe.each(["candidato_publicado", "acreditado_publicado"] as const)("retención de evidencias de Luna: %s", (clase) => {
+  it.each([
+    ["publicada", null],
+    ["retirada", "2027-01-15T08:00:00.000Z"],
+    ["retirada mucho después", "2028-03-15T08:00:00.000Z"],
+  ])("%s: 90 días desde la publicación", (_name, withdrawnAt) => {
     expect(
       computePublicAuditLunaEvidenceRetentionV1({
-        clase: "candidato_publicado",
-        capturedAt: CAPTURED,
-        publishedAt: "2027-01-10T09:00:00.000Z",
-        withdrawnAt: null,
+        clase, capturedAt: CAPTURED, publishedAt: "2027-01-10T09:00:00.000Z", withdrawnAt,
       }),
-    ).toEqual({ expiresAt: null, basis: "published_not_withdrawn", reviewDueAt: null });
-  });
-
-  it("tras la retirada conserva 12 meses adicionales", () => {
-    expect(
-      computePublicAuditLunaEvidenceRetentionV1({
-        clase: "candidato_publicado",
-        capturedAt: CAPTURED,
-        publishedAt: "2027-01-10T09:00:00.000Z",
-        withdrawnAt: "2027-03-15T08:00:00.000Z",
-      }),
-    ).toEqual({
-      expiresAt: "2028-03-15T08:00:00.000Z",
-      basis: "candidate_withdrawn_plus_12_months",
-      reviewDueAt: null,
-    });
-  });
-
-  it("la retirada el mismo instante de la publicación cuenta como retirada válida", () => {
-    expect(
-      computePublicAuditLunaEvidenceRetentionV1({
-        clase: "candidato_publicado",
-        capturedAt: CAPTURED,
-        publishedAt: "2027-01-10T09:00:00.000Z",
-        withdrawnAt: "2027-01-10T09:00:00.000Z",
-      }).expiresAt,
-    ).toBe("2028-01-10T09:00:00.000Z");
-  });
-
-  it("el 29 de febrero + 12 meses cae el 28 de febrero del año siguiente", () => {
-    expect(
-      computePublicAuditLunaEvidenceRetentionV1({
-        clase: "candidato_publicado",
-        capturedAt: "2028-01-01T00:00:00.000Z",
-        publishedAt: "2028-01-02T00:00:00.000Z",
-        withdrawnAt: "2028-02-29T12:30:00.000Z",
-      }).expiresAt,
-    ).toBe("2029-02-28T12:30:00.000Z");
-  });
-
-  it("el cambio de año no altera la hora ni los milisegundos", () => {
-    expect(
-      computePublicAuditLunaEvidenceRetentionV1({
-        clase: "candidato_publicado",
-        capturedAt: "2026-06-01T00:00:00.000Z",
-        publishedAt: "2026-06-02T00:00:00.000Z",
-        withdrawnAt: "2026-12-31T23:59:59.999Z",
-      }).expiresAt,
-    ).toBe("2027-12-31T23:59:59.999Z");
-  });
-});
-
-describe("retención de evidencias de Luna: incumplimiento acreditado publicado", () => {
-  it("sin retirar, no tiene vencimiento fijo", () => {
-    expect(
-      computePublicAuditLunaEvidenceRetentionV1({
-        clase: "acreditado_publicado",
-        capturedAt: CAPTURED,
-        publishedAt: "2027-01-10T09:00:00.000Z",
-        withdrawnAt: null,
-      }),
-    ).toEqual({ expiresAt: null, basis: "published_not_withdrawn", reviewDueAt: null });
-  });
-
-  it("tras la retirada conserva 3 años adicionales", () => {
-    expect(
-      computePublicAuditLunaEvidenceRetentionV1({
-        clase: "acreditado_publicado",
-        capturedAt: CAPTURED,
-        publishedAt: "2027-01-10T09:00:00.000Z",
-        withdrawnAt: "2027-03-15T08:00:00.000Z",
-      }),
-    ).toEqual({ expiresAt: "2030-03-15T08:00:00.000Z", basis: "accredited_withdrawn_plus_36_months", reviewDueAt: null });
-  });
-
-  it("el 29 de febrero + 3 años cae el 28 de febrero", () => {
-    expect(
-      computePublicAuditLunaEvidenceRetentionV1({
-        clase: "acreditado_publicado",
-        capturedAt: "2028-01-01T00:00:00.000Z",
-        publishedAt: "2028-01-02T00:00:00.000Z",
-        withdrawnAt: "2028-02-29T00:00:00.000Z",
-      }).expiresAt,
-    ).toBe("2031-02-28T00:00:00.000Z");
-  });
-
-  it("el régimen acreditado es distinto del de candidato: 36 meses frente a 12", () => {
-    const withdrawn = "2027-05-05T05:05:05.005Z";
-    const candidate = computePublicAuditLunaEvidenceRetentionV1({
-      clase: "candidato_publicado",
-      capturedAt: CAPTURED,
-      publishedAt: "2027-01-10T09:00:00.000Z",
-      withdrawnAt: withdrawn,
-    });
-    const accredited = computePublicAuditLunaEvidenceRetentionV1({
-      clase: "acreditado_publicado",
-      capturedAt: CAPTURED,
-      publishedAt: "2027-01-10T09:00:00.000Z",
-      withdrawnAt: withdrawn,
-    });
-    expect(candidate.expiresAt).toBe("2028-05-05T05:05:05.005Z");
-    expect(accredited.expiresAt).toBe("2030-05-05T05:05:05.005Z");
+    ).toEqual({ expiresAt: "2027-04-10T09:00:00.000Z", basis: "published_plus_90_days", reviewDueAt: null });
   });
 });
 
@@ -234,9 +135,9 @@ describe("retención de evidencias de Luna: conservación excepcional (legal_hol
           publishedAt: "2027-01-10T09:00:00.000Z",
           withdrawnAt: "2027-03-15T08:00:00.000Z",
         },
-        hold: liftedHold("2027-06-01T00:00:00.000Z"),
+        hold: liftedHold("2027-02-01T00:00:00.000Z"),
       }),
-    ).toEqual({ expiresAt: "2028-03-15T08:00:00.000Z", basis: "legal_hold_lifted", reviewDueAt: null });
+    ).toEqual({ expiresAt: "2027-04-10T09:00:00.000Z", basis: "legal_hold_lifted", reviewDueAt: null });
   });
 
   it("levantada, la expiración es la posterior entre el vencimiento ordinario y la revisión jurídica (revisión posterior)", () => {
@@ -249,14 +150,14 @@ describe("retención de evidencias de Luna: conservación excepcional (legal_hol
     ).toEqual({ expiresAt: "2028-01-10T00:00:00.000Z", basis: "legal_hold_lifted", reviewDueAt: null });
   });
 
-  it("levantada sobre una evidencia que sigue publicada, no tiene vencimiento fijo", () => {
+  it("levantada sobre una evidencia que sigue publicada, vuelve el plazo ordinario o la fecha de revisión", () => {
     expect(
       computePublicAuditLunaEvidenceRetentionV1({
         clase: "legal_hold",
         underlying: { clase: "candidato_publicado", capturedAt: CAPTURED, publishedAt: "2027-01-10T09:00:00.000Z", withdrawnAt: null },
         hold: liftedHold("2027-06-01T00:00:00.000Z"),
       }),
-    ).toEqual({ expiresAt: null, basis: "legal_hold_lifted", reviewDueAt: null });
+    ).toEqual({ expiresAt: "2027-06-01T00:00:00.000Z", basis: "legal_hold_lifted", reviewDueAt: null });
   });
 
   it("rechaza una colocación anterior a la captura", () => {
@@ -380,7 +281,7 @@ describe("retención de evidencias de Luna: validación de entradas", () => {
         publishedAt: CAPTURED,
         withdrawnAt: null,
       }).basis,
-    ).toBe("published_not_withdrawn");
+    ).toBe("published_plus_90_days");
   });
 
   it("rechaza una retirada anterior a la publicación", () => {
