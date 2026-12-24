@@ -21,8 +21,8 @@ mediciones ni publica informes: eso llega con el worker V2 (entrega V2-2).
   `ds_read_public_audit_job`, migración 086). No se añaden migraciones salvo que
   una prueba demuestre que hace falta.
 - Sin dependencias nuevas. Estilos solo en SCSS.
-- Puede pedir análisis cualquier persona sobre cualquier dominio. La pantalla no pide
-  confirmación de autorización (se lanza al pulsar el botón o Enter en el campo del dominio).
+- Puede pedir análisis cualquier persona sobre cualquier dominio. La pantalla exige
+  marcar la casilla de autorización antes de pedirlo (dictamen 37, punto 5; ver «Web»).
   Sin cuentas ni cookies.
 - La bandera de admisión es independiente de la de lectura y está **activada en
   producción desde el 2026-12-17** (`DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED=true` por defecto en Compose). Sin worker activo, un trabajo encolado no avanza; por eso ambas banderas se activan juntas.
@@ -37,9 +37,8 @@ de lectura V2 sigue sin exponer ningún `POST`.
 
 1. `POST /public-audit-v2/domains/:hostname/analysis-requests`
    - Cuerpo exacto: `{ "authorized": true, "targetUrl": string }`. Cualquier otra
-     forma → 400 `analysis_authorization_required`. `authorized` es una constante de
-     protocolo: la API la mantiene, pero la web ya no la pide al usuario y el cliente
-     siempre envía `true`.
+     forma → 400 `analysis_authorization_required`. La API exige
+     `authorized: true`; el cliente web solo envía la petición con la casilla de autorización marcada.
    - `targetUrl` debe ser exactamente `https://<hostname>/` (solo raíz, sin
      query ni fragmento, mismo hostname que la ruta): el usuario introduce un
      dominio. Una ruta distinta se rechaza como `invalid_public_audit_v2_request`.
@@ -58,7 +57,10 @@ de lectura V2 sigue sin exponer ningún `POST`.
    - Se valida cada fila: forma, estados y que `progress.stage`/`code` estén en
      las listas permitidas. Una fila inválida → 503, nunca datos crudos.
    - Trabajo inexistente o de otro hostname → 404.
-3. Ambas rutas usan `PublicScanRateLimitGuard`.
+3. Ambas rutas usan `PublicScanRateLimitGuard`. Su 429 lleva `Retry-After` en segundos; la web lo lee y, al pedir o
+   reintentar un análisis, dice «Has hecho demasiadas solicitudes. Espera N segundos y vuelve a intentarlo.». Solo
+   acepta un entero de 1 a 3600; sin él, no inventa una cifra y dice «Espera un momento.». El sondeo del progreso no
+   muestra la cifra.
 
 ## Persistencia
 
@@ -82,9 +84,26 @@ de lectura V2 sigue sin exponer ningún `POST`.
 
 ## Web (`/app/v2/`)
 
-- Sección «Solicitar análisis»: campo de dominio y botón de envío. Sin casilla
-  ni texto de autorización: Enter en el campo y el botón envían la misma petición.
+- Sección «Solicitar análisis»: campo de dominio y botón «Auditar», sin placeholder de ejemplo ni pista bajo el campo.
+  Junto al botón, y como su descripción accesible, una frase llana y sin contenido legal dice qué se va a hacer
+  (decisión del desarrollador, 2026-12-24); es informativa y no sustituye a la casilla.
+  **Confirmación obligatoria** (dictamen 37, punto 5; decidido por el abogado, sustituye a la decisión previa «sin
+  casilla»): casilla sin marcar por defecto, con el literal «Confirmo que soy titular del sitio o que tengo autorización para solicitar este análisis y acepto que DesarrolloSeguro realice una observación automatizada del dominio indicado.».
+  Sin marcarla no se envía nada: aparece junto a ella «Marca la casilla para confirmar la autorización antes de
+  solicitar el análisis.», la casilla queda `aria-invalid`, descrita por el mensaje, y recibe el foco (si además el
+  dominio no vale, se muestran los dos errores y el foco va al campo). «Reintentar», en un trabajo fallido, muestra la
+  misma casilla y la exige: pide un análisis nuevo. «Solicitar de nuevo», «Solicitar análisis» y el historial solo
+  enlazan a la entrada. La casilla no se guarda en el navegador y se desmarca tras una solicitud admitida.
+  La API sigue exigiendo `authorized: true`.
+  La entrada no ofrece «Consultar informes anteriores» ni otra opción (decisión del desarrollador, 2026-12-24); la
+  vista de historial se conserva.
+  La entrada se comprueba antes de llamar a la API y el error, en lenguaje llano y según la causa (vacío, usuario o «@»,
+  espacios, dirección IP, sin terminación, otro), aparece justo debajo del campo. «%» y nombres reservados conservan
+  sus textos aprobados. Enter en el campo y el botón
+  envían la misma petición.
   Validación local del dominio antes de llamar a la API.
+  El campo admite pegar una dirección web, que se reduce a su dominio (ver
+  [política de hostname](public-audit-v2-hostname-policy.md), «Dirección pegada»).
 - Al admitirse, la web navega a la vista de progreso `/app/v2/?audit-job=<id>&audit-host=<dominio>` (UI-9a). No hay lista
   de sesión ni almacenamiento en el navegador: el estado vive en la URL.
 - La vista valida el identificador (UUID) y el dominio antes de llamar a la API; si no son válidos, muestra el error y un
@@ -95,7 +114,8 @@ de lectura V2 sigue sin exponer ningún `POST`.
   «Superado», los siguientes «Pendiente». Un trabajo terminado no publica etapa: todos «Superado». Un trabajo
   fallido tampoco: todos «Sin información», salvo que la pantalla hubiera recibido ya el fallo de una fase.
 - Estado `complete`/`incomplete` con `reportId`: botón «Abrir el informe» (la apertura automática es UI-9b).
-- `failed`: muestra el motivo llano (`PROGRESS_FAILURE_REASONS`) y enlaces a solicitar de nuevo o al historial.
+- `failed`: muestra el motivo llano (`PROGRESS_FAILURE_REASONS`), la casilla de autorización con «Reintentar» y
+  enlaces a solicitar de nuevo o al historial.
 - Respuesta 404 en el POST: «El análisis V2 todavía no está disponible».
   503 por capacidad: mensaje propio. Nada de contenido crudo de la respuesta.
 - Conserva navegación y pie comunes. No cambia la consulta de historial.

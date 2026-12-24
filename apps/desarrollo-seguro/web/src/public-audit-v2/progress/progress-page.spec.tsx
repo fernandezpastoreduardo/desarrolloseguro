@@ -21,6 +21,8 @@ const stepNamed = (name: RegExp) =>
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
+const authorize = () => fireEvent.click(screen.getByRole("checkbox", { name: /^Confirmo que soy titular/u }));
+
 describe("PublicAuditV2ProgressPage", () => {
   it.each(["complete", "incomplete"] as const)("opens a %s report once", async (state) => {
     const onComplete = vi.fn();
@@ -208,12 +210,28 @@ describe("PublicAuditV2ProgressPage", () => {
     expect(screen.getByText(/La causa indicada aparece a continuación/u)).toBeInTheDocument();
   });
 
+  it("«Reintentar» no pide nada sin la casilla y lo explica junto a ella", async () => {
+    const loadJob = vi.fn().mockResolvedValue(snap({ state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", failureCategory: null }));
+    const requestAnalysis = vi.fn();
+    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} requestApi={{ requestAnalysis }} navigate={vi.fn()} />);
+    await tick(0);
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    await tick(0);
+    expect(requestAnalysis).not.toHaveBeenCalled();
+    const box = screen.getByRole("checkbox", { name: /^Confirmo que soy titular/u });
+    expect(box).toBeRequired();
+    expect(box).toHaveAttribute("aria-invalid", "true");
+    expect(box).toHaveAccessibleDescription("Marca la casilla para confirmar la autorización antes de solicitar el análisis.");
+    expect(box).toHaveFocus();
+  });
+
   it("«Reintentar» pide un único análisis del mismo dominio y navega al trabajo nuevo", async () => {
     const loadJob = vi.fn().mockResolvedValue(snap({ state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", failureCategory: null }));
     const requestAnalysis = vi.fn().mockResolvedValue({ jobId: REPORT, hostname: "example.org" });
     const navigate = vi.fn();
     render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} requestApi={{ requestAnalysis }} navigate={navigate} />);
     await tick(0);
+    authorize();
     const button = screen.getByRole("button", { name: "Reintentar" });
     fireEvent.click(button);
     fireEvent.click(button);
@@ -231,6 +249,7 @@ describe("PublicAuditV2ProgressPage", () => {
     const navigate = vi.fn();
     render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} requestApi={{ requestAnalysis }} navigate={navigate} />);
     await tick(0);
+    authorize();
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     await tick(0);
     expect(screen.getByRole("alert")).toHaveTextContent("Hay demasiados análisis en cola. Inténtalo de nuevo en unos minutos.");

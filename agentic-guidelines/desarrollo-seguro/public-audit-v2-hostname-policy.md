@@ -26,6 +26,25 @@ Validación y canonicalización del dominio que una persona introduce para pedir
 5. **Regla de `%` (sección 4):** se rechaza antes de cualquier decodificación.
 6. **Nombres y sufijos reservados (sección 5):** se rechazan después de canonicalizar, con `hostname_reserved_suffix`.
 
+## Dirección pegada en la entrada de `/app/v2/`
+
+Decisión del desarrollador (2026-12-24): el campo de la vista de entrada admite pegar una dirección web. La web
+(`web/src/public-audit-v2/public-audit-v2-pasted-address.ts`) la reduce al nombre de host **antes** de aplicar la
+política canónica, que no cambia:
+
+1. Quita el esquema `http://` o `https://` (sin distinguir mayúsculas). Ningún otro esquema se quita.
+2. Corta en el primer `/`, `?` o `#` (ruta, consulta y fragmento).
+3. Quita un puerto numérico (0–65535). Las mayúsculas las resuelve la canonicalización.
+4. Si la autoridad lleva `@` (credenciales) o espacios, no se reduce nada y la política la rechaza. `\` no se trata
+   como separador y se rechaza.
+
+El resultado pasa por las reglas de esta especificación sin excepciones: IP, `localhost`, sufijos reservados y `%` en
+el host siguen rechazados. Un `%` en la ruta o la consulta se descarta con ellas (la regla de `%` es del nombre de host).
+
+**Frontera de confianza:** la API, la cola y la lectura no cambian. No reciben la dirección pegada, solo
+`hostname` y `https://<hostname>/`, y lo validan como antes; una URL completa en `:hostname` sigue siendo
+`invalid_hostname`. Esta reducción no se usa en historial ni en rutas.
+
 ## Canónico
 
 - Forma ASCII en minúsculas (IDNA, `xn--` para etiquetas Unicode). Ejemplos: `  WWW.Example.COM.  ` → `www.example.com`; `bücher.de` → `xn--bcher-kva.de`.

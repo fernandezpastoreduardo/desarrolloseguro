@@ -111,3 +111,20 @@ Fuente: `web/src/public-audit-v2/progress/progress-copy.ts` y `progress-meta.ts`
 | PR-3 | Panel con «Conexión» en curso | Estamos conectando con la web: comprobamos que el dominio existe, la abrimos y medimos la conexión y las cabeceras. | Provisional. |
 | PR-4 | Paso con un fallo publicado | Este paso no se ha podido completar. | Provisional. |
 | PR-5 | Cabecera al terminar | Empezó a las HH:MM · terminó a las HH:MM · duró X min YY s | Provisional. |
+## Entrada de `/app/v2/`: botón y errores del dominio (ENT1, 2026-12-24)
+
+Textos de interfaz sin contenido legal, sin comprobar. Fuente: `apps/desarrollo-seguro/web/src/public-audit-v2/copy/request-view-copy.ts`. Los textos de «%» y de nombres reservados no cambian.
+
+| Id | Dónde se ve | Literal |
+|---|---|---|
+| ENT-1 | Botón de la entrada | Auditar |
+| ENT-2 | Campo vacío | Escribe un dominio. |
+| ENT-3 | Entrada con «@» | No escribas correos ni usuarios: solo la dirección de la web. |
+| ENT-4 | Entrada con espacios | La dirección no puede llevar espacios. |
+| ENT-5 | Dirección IP | Una dirección IP no vale. Escribe el nombre de la web. |
+| ENT-6 | Nombre sin punto | Al dominio le falta la terminación, lo que va después del punto. |
+| ENT-7 | Cualquier otra entrada no válida | Eso no parece la dirección de una web. Revisa que esté bien escrita. |
+| ENT-8 | Junto al botón «Auditar» | Al pulsar «Auditar», visitaremos la web como lo haría cualquier persona y prepararemos un informe. |
+| ENT-9 | Límite de solicitudes, al pedir o reintentar | Has hecho demasiadas solicitudes. Espera N segundos y vuelve a intentarlo. («1 segundo» en singular) |
+| ENT-10 | Casilla obligatoria, en la entrada y junto a «Reintentar» | Confirmo que soy titular del sitio o que tengo autorización para solicitar este análisis y acepto que DesarrolloSeguro realice una observación automatizada del dominio indicado. (**aprobado**, dictamen 37, punto 5; literal fijo, no requiere comprobación) |
+| ENT-11 | Junto a la casilla, si se intenta pedir sin marcarla | Marca la casilla para confirmar la autorización antes de solicitar el análisis. (sin comprobar) |

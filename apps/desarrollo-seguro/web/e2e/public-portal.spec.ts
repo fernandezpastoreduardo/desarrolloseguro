@@ -168,8 +168,8 @@ test("opens the V2 history route directly and shows an empty domain history", as
   await page.goto("/app/v2/");
   await expect(page.getByRole("heading", { level: 1, name: "Mira qué hace una web con tus datos" })).toBeVisible();
   await expect(page.getByText("Qué pasa al solicitarlo")).toBeVisible();
-  await page.getByRole("link", { name: "Consultar informes anteriores" }).click();
-  await expect(page).toHaveURL(/\/app\/v2\/\?view=history$/u);
+  await expect(page.getByRole("link", { name: "Consultar informes anteriores" })).toHaveCount(0);
+  await page.goto("/app/v2/?view=history");
   await expect(page.getByRole("heading", { level: 1, name: "Consulta el historial de una web" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Solicitar un análisis nuevo" })).toHaveAttribute("href", "/app/v2/");
 
@@ -243,20 +243,21 @@ test("requests a V2 analysis with the button and lands on its progress view with
   const requests = await mockV2Admission(page, jobId);
 
   await page.goto("/app/v2/");
-  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await page.getByRole("checkbox", { name: /^Confirmo que soy titular/u }).check();
   await page.getByLabel("Dominio a analizar").fill("example.org");
-  await page.getByRole("button", { name: "Solicitar análisis" }).click();
+  await page.getByRole("button", { name: "Auditar" }).click();
   await expect(page).toHaveURL(new RegExp(`/app/v2/\\?audit-job=${jobId}&audit-host=example\\.org$`, "u"));
   await expect(page.getByRole("heading", { level: 1, name: "example.org" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "Esperando turno" })).toBeVisible();
   expect(requests.every((entry) => entry.includes("/public-audit-v2/"))).toBe(true);
 });
 
-test("requests a V2 analysis by pressing Enter in the domain field, without any confirmation step", async ({ page }) => {
+test("requests a V2 analysis by pressing Enter in the domain field after confirming the authorization", async ({ page }) => {
   const jobId = "11111111-1111-4111-8111-111111111111";
   await mockV2Admission(page, jobId);
 
   await page.goto("/app/v2/");
+  await page.getByRole("checkbox", { name: /^Confirmo que soy titular/u }).check();
   await page.getByLabel("Dominio a analizar").fill("example.org");
   await page.getByLabel("Dominio a analizar").press("Enter");
   await expect(page).toHaveURL(new RegExp(`/app/v2/\\?audit-job=${jobId}&audit-host=example\\.org$`, "u"));
