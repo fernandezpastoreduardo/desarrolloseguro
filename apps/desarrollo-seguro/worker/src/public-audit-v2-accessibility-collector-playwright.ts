@@ -2,7 +2,7 @@ import type { Browser, CDPSession, Page } from "playwright";
 import { isThirdPartyPrivacyHost, type PublicAuditAccessibilityCheckCodeV1, type PublicAuditAccessibilityProfileV1 } from "@desarrolloseguro/core";
 import { PrivacyBrowserRequestGate } from "./privacy-browser-request-gate.js";
 import { installRequestGate, type PrivacyBrowserRequestLedger } from "./privacy-browser-request-recorder.js";
-import { ACCESSIBILITY_LOAD_MAX_REQUESTS } from "./public-audit-v2-accessibility-budget.js";
+import { ACCESSIBILITY_LOAD_MAX_REQUESTS, ACCESSIBILITY_STAGE_BUDGET } from "./public-audit-v2-accessibility-budget.js";
 import { evaluateAccessibilityLoadV1, type AccessibilityPageSnapshotV1 } from "./public-audit-v2-accessibility-load-evaluator.js";
 import type { AccessibilityLoadRunnerV1 } from "./public-audit-v2-accessibility-profile-measurement.js";
 import type {
@@ -30,6 +30,9 @@ export const ACCESSIBILITY_ELEMENT_SELECTOR = "meta, img, input, textarea, selec
 
 /** Tope de elementos candidatos por carga. Pasarlo es un fallo de la carga, no una medición parcial. */
 const MAX_ELEMENTS_PER_LOAD = 5000;
+/** Lecturas que se intentan si el DOM cambia entre la lectura de la página y el enlace CDP (H5). */
+const DOM_READ_ATTEMPTS = 3;
+const DOM_MISMATCH_PREFIX = "accessibility_dom_mismatch:";
 const CONSENT_STATE = "not_interacted";
 const NAV_ERROR_FALLBACK_REASON = "server_error";
 
@@ -43,16 +46,29 @@ export type AccessibilityLoadRunnerOptionsV1 = {
   readonly timeoutMs: number;
 };
 
+/** Consumo de la etapa, compartido por todas sus cargas (H3). Lo crea un solo `createPlaywrightAccessibilityLoadRunner`. */
+type StageUsageV1 = { requests: number; receivedBytes: number };
+
+export const ACCESSIBILITY_REQUEST_BUDGET_ERROR = "accessibility_request_budget_exceeded";
+export const ACCESSIBILITY_BYTE_BUDGET_ERROR = "accessibility_byte_budget_exceeded";
+
 export function createPlaywrightAccessibilityLoadRunner(options: AccessibilityLoadRunnerOptionsV1): AccessibilityLoadRunnerV1 {
-  return (profile, loadNumber, codes) => measureLoad(options, profile, loadNumber, codes);
+  const usage: StageUsageV1 = { requests: 0, receivedBytes: 0 };
+  return (profile, loadNumber, codes) => measureLoad(options, usage, profile, loadNumber, codes);
 }
 
+/**
+ * Una carga. Peticiones y bytes cuentan contra el presupuesto de la etapa: el cupo de la puerta es el que queda. Si la
+ * carga desborda (peticiones o bytes), lanza y el perfil queda «No evaluada»; nunca se evalúa una página incompleta.
+ */
 async function measureLoad(
   options: AccessibilityLoadRunnerOptionsV1,
+  usage: StageUsageV1,
   profile: PublicAuditAccessibilityProfileV1,
   loadNumber: AccessibilityConfirmationLoadNumberV1,
   codes: readonly PublicAuditAccessibilityCheckCodeV1[],
 ) {
+  if (usage.requests >= ACCESSIBILITY_STAGE_BUDGET.maxRequests) throw new Error(ACCESSIBILITY_REQUEST_BUDGET_ERROR);
   const settings = PERFORMANCE_COLLECTOR_PROFILES[profile];
   const context = await options.browser.newContext({
     viewport: { width: settings.viewport.width, height: settings.viewport.height },
@@ -62,20 +78,34 @@ async function measureLoad(
     serviceWorkers: "block",
   });
   try {
-    // La misma puerta que la medición de rendimiento: solo lecturas a destinos públicos, con su cupo de peticiones.
+    // La misma puerta que la medición de rendimiento: solo lecturas a destinos públicos. Su cupo es el de la carga, sin
+    // pasar del que queda en la etapa.
     const gate = new PrivacyBrowserRequestGate({
       requestedHostname: new URL(options.targetUrl).hostname,
       isThirdPartyHost: isThirdPartyPrivacyHost,
-      maxRequests: ACCESSIBILITY_LOAD_MAX_REQUESTS,
+      maxRequests: Math.min(ACCESSIBILITY_LOAD_MAX_REQUESTS, ACCESSIBILITY_STAGE_BUDGET.maxRequests - usage.requests),
     });
     await installRequestGate(context, gate, emptyRequestLedger());
     const page = await context.newPage();
     const cdp = await context.newCDPSession(page);
-    const observation = await navigate(page, options);
+    await cdp.send("Network.enable");
+    cdp.on("Network.dataReceived", (event: { encodedDataLength?: unknown }) => {
+      // Un tamaño que no es un número finito no se puede contar: se trata como desbordamiento (fallo cerrado).
+      const bytes = event.encodedDataLength;
+      usage.receivedBytes += typeof bytes === "number" && Number.isFinite(bytes) && bytes >= 0 ? bytes : Number.POSITIVE_INFINITY;
+    });
+    let observation: PublicAuditAccessibilityPageObservationV1;
+    try {
+      observation = await navigate(page, options);
+    } finally {
+      usage.requests += gate.getRequestCount();
+    }
+    assertWithinStageBudget(gate, usage);
     const snapshot: AccessibilityPageSnapshotV1 =
       observation.status === "blocked"
         ? { observation, htmlLang: null, title: null, elements: [] }
         : await readSnapshot(page, cdp);
+    assertWithinStageBudget(gate, usage);
     return evaluateAccessibilityLoadV1(
       snapshot,
       {
@@ -112,6 +142,14 @@ async function navigate(page: Page, options: AccessibilityLoadRunnerOptionsV1): 
   return { status: "observed" };
 }
 
+/** Desbordamiento de la puerta (peticiones) o de bytes de la etapa: la carga no es evaluable. */
+function assertWithinStageBudget(gate: PrivacyBrowserRequestGate, usage: StageUsageV1): void {
+  if (gate.hasExceededBudget() || usage.requests > ACCESSIBILITY_STAGE_BUDGET.maxRequests) {
+    throw new Error(ACCESSIBILITY_REQUEST_BUDGET_ERROR);
+  }
+  if (usage.receivedBytes > ACCESSIBILITY_STAGE_BUDGET.maxReceivedBytes) throw new Error(ACCESSIBILITY_BYTE_BUDGET_ERROR);
+}
+
 function emptyRequestLedger(): PrivacyBrowserRequestLedger {
   return { requestCount: 0, blockedRequestCount: 0, thirdPartyRequestHosts: new Set(), signalHosts: new Set(), overflow: false };
 }
@@ -127,13 +165,38 @@ type CdpAxValue = { value?: string; sources?: CdpAxSource[] };
 type CdpAxSource = { type?: string; attribute?: string; nativeSource?: string; superseded?: boolean; value?: unknown };
 type CdpAxNode = { backendDOMNodeId?: number; name?: CdpAxValue };
 
+/**
+ * Lee la página y la vincula con CDP. Si el DOM cambia entre la lectura y el enlace (un script de la página inserta o
+ * quita un elemento), la discrepancia se relee hasta `DOM_READ_ATTEMPTS` veces (H5); solo si persiste, la carga falla
+ * con el diagnóstico de la última lectura.
+ */
 async function readSnapshot(page: Page, cdp: CDPSession): Promise<AccessibilityPageSnapshotV1> {
-  const raw = (await page.evaluate(READ_PAGE_EXPRESSION)) as RawSnapshot;
-  if (raw.elements.length > MAX_ELEMENTS_PER_LOAD) throw new Error("accessibility_too_many_elements");
   await cdp.send("DOM.enable");
   await cdp.send("Accessibility.enable");
-  const backendIds = await candidateBackendIds(cdp, raw.elements);
-  const names = await accessibleNamesByBackendId(cdp);
+  let lastError: unknown;
+  for (let attempt = 0; attempt < DOM_READ_ATTEMPTS; attempt += 1) {
+    const raw = (await page.evaluate(READ_PAGE_EXPRESSION)) as RawSnapshot;
+    if (raw.elements.length > MAX_ELEMENTS_PER_LOAD) throw new Error("accessibility_too_many_elements");
+    try {
+      const backendIds = await candidateBackendIds(cdp, raw.elements);
+      return snapshotOf(raw, backendIds, await accessibleNamesByBackendId(cdp));
+    } catch (error) {
+      if (!isDomMismatch(error)) throw error;
+      lastError = error;
+    }
+  }
+  throw lastError;
+}
+
+function isDomMismatch(error: unknown): boolean {
+  return error instanceof Error && error.message.startsWith(DOM_MISMATCH_PREFIX);
+}
+
+function snapshotOf(
+  raw: RawSnapshot,
+  backendIds: readonly number[],
+  names: Map<number, CdpAxNode>,
+): AccessibilityPageSnapshotV1 {
   const elements: PublicAuditAccessibilityElementV1[] = raw.elements.map((element, position) => {
     const backendId = backendIds[position];
     const ax = backendId === undefined ? undefined : names.get(backendId);
@@ -166,13 +229,13 @@ async function candidateBackendIds(cdp: CDPSession, expected: readonly RawElemen
     selector: ACCESSIBILITY_ELEMENT_SELECTOR,
   })) as { nodeIds: number[] };
   if (matched.nodeIds.length !== expected.length) {
-    throw new Error(`accessibility_dom_mismatch:count:${matched.nodeIds.length}/${expected.length}`);
+    throw new Error(`${DOM_MISMATCH_PREFIX}count:${matched.nodeIds.length}/${expected.length}`);
   }
   const backendIds: number[] = [];
   for (const [index, nodeId] of matched.nodeIds.entries()) {
     const described = (await cdp.send("DOM.describeNode", { nodeId, depth: 0 })) as { node: CdpNode };
     if (described.node.nodeName.toLowerCase() !== expected[index]?.tag) {
-      throw new Error(`accessibility_dom_mismatch:tag:${index}`);
+      throw new Error(`${DOM_MISMATCH_PREFIX}tag:${index}`);
     }
     backendIds.push(described.node.backendNodeId);
   }

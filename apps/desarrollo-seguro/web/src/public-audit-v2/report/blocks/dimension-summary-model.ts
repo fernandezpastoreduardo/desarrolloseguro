@@ -52,13 +52,14 @@ export interface AccessibilityMeasurementInput {
 }
 
 /**
- * «Medida»: hay una medición por perfil y las dos están medidas. «No aplica»: el informe no trae mediciones de
- * accesibilidad. «No evaluada»: hay mediciones, pero falta un perfil o alguno no está medido.
+ * «Medida»: hay una medición por perfil y las dos están medidas. «No evaluada»: hay mediciones, pero falta un perfil o
+ * alguno no está medido. Sin mediciones en el informe (informe anterior o bandera apagada) devuelve `undefined`: no
+ * sabemos si la dimensión se midió, así que la fila conserva su estado estático («Próximamente»), nunca «No aplica».
  */
 export function resolveAccessibilityCardState(
   rows: readonly AccessibilityMeasurementInput[] | null | undefined,
-): AccessibilityCardState {
-  if (rows === null || rows === undefined || rows.length === 0) return "not_applicable";
+): AccessibilityCardState | undefined {
+  if (rows === null || rows === undefined || rows.length === 0) return undefined;
   const profiles = new Set(rows.map((row) => row.profile));
   const complete = profiles.has("mobile") && profiles.has("desktop") && rows.length === profiles.size;
   return complete && rows.every((row) => row.status === "measured") ? "measured" : "not_evaluated";

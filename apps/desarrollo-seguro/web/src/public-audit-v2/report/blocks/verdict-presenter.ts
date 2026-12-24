@@ -53,8 +53,8 @@ export type VerdictModel = {
   readonly rankingEligible: boolean;
   /** Notas por parte (T5c) si el informe las publica y la cifra no está oculta; `null` en el resto de casos. */
   readonly dimensions: PublishedDimensions | null;
-  /** Tarjeta «Accesibilidad» (ACC1): «Medida», «No evaluada» o «No aplica». Sin cifra; peso cero. */
-  readonly accessibility: AccessibilityCardState;
+  /** Tarjeta «Accesibilidad» (ACC1): «Medida» o «No evaluada»; `undefined` sin mediciones en el informe (fila estática). */
+  readonly accessibility: AccessibilityCardState | undefined;
 };
 
 function selectDestination(report: PublicAuditReport): VerdictModel["destination"] {

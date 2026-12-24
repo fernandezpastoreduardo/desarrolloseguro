@@ -19,6 +19,7 @@ function fakeBrowser() {
     evaluate: vi.fn(async () => ({ htmlLang: "es", title: "Portada", elements: [] })),
   };
   const cdp = {
+    on: vi.fn(),
     send: vi.fn(async (method: string) => {
       if (method === "DOM.getDocument") return { root: { nodeId: 1 } };
       if (method === "DOM.querySelectorAll") return { nodeIds: [] };

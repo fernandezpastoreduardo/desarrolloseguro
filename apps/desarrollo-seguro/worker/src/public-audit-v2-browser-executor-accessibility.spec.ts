@@ -45,12 +45,19 @@ describe("runPublicAuditV2BrowserExecutor con entrada de accesibilidad", () => {
     const { exitCode, lines, measureAccessibility, observe, measurePerformance } = executor(accessibilityLine());
 
     expect(await exitCode).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success);
-    expect(measureAccessibility).toHaveBeenCalledWith({ targetUrl: "https://example.org/", proxyUrl: PROXY_URL, timeoutMs: ACCESSIBILITY_STAGE_BUDGET.timeoutMs });
+    expect(measureAccessibility).toHaveBeenCalledWith({ targetUrl: "https://example.org/", proxyUrl: PROXY_URL, stageTimeoutMs: ACCESSIBILITY_STAGE_BUDGET.timeoutMs });
     expect(observe).not.toHaveBeenCalled();
     expect(measurePerformance).not.toHaveBeenCalled();
     expect(lines).toHaveLength(1);
     const parsed = parsePublicAuditV2AccessibilityRunOutputText(lines[0]!, { requestId: REQUEST_ID });
     expect(parsed.accessibilityMeasurements.map((row) => row.profile)).toEqual(["mobile", "desktop"]);
+  });
+
+  it("el tiempo del presupuesto de la entrada es el tiempo efectivo de la etapa (H4)", async () => {
+    const { exitCode, measureAccessibility } = executor(accessibilityLine({ budget: { ...ACCESSIBILITY_STAGE_BUDGET, timeoutMs: 30_000 } }));
+
+    expect(await exitCode).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success);
+    expect(measureAccessibility).toHaveBeenCalledWith(expect.objectContaining({ stageTimeoutMs: 30_000 }));
   });
 
   it("con un presupuesto distinto del de la etapa responde budget_unsupported sin medir", async () => {

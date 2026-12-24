@@ -112,8 +112,8 @@ describe("resumen «Notas por partes»", () => {
       expect(within(summary).getByRole("img", { name: "Privacidad: 85 de 100" })).toBeInTheDocument();
       expect(within(summary).getByRole("img", { name: "Cumplimiento legal: 40 de 100" })).toBeInTheDocument();
       const states = [...summary.querySelectorAll(".ds-dimension-summary__state")].map((node) => node.textContent);
-      // Accesibilidad (ACC1) muestra «No aplica» porque el informe no trae mediciones de accesibilidad.
-      expect(states).toEqual(["No evaluada", "No aplica", "Previsto", "Previsto"]);
+      // Accesibilidad sin mediciones en el informe conserva su estado estático «Próximamente» (ACC1, H1).
+      expect(states).toEqual(["No evaluada", "Próximamente", "Previsto", "Previsto"]);
       expect(summary.textContent).toContain(DIMENSION_SUMMARY_COPY.published.sentence);
       expect(summary.textContent).not.toContain(DIMENSION_SUMMARY_COPY.sentence);
       expect(summary.querySelectorAll("li")).toHaveLength(6);
@@ -130,12 +130,12 @@ describe("resumen «Notas por partes»", () => {
       expect(legal.textContent).not.toMatch(/\d/u);
     });
 
-    it("sin dimensiones en el informe (informe anterior o bandera apagada) las partes siguen sin estado; accesibilidad, «No aplica» (ACC1)", () => {
+    it("sin dimensiones ni mediciones en el informe, todas las partes conservan su estado estático; accesibilidad, «Próximamente» (ACC1, H1)", () => {
       const { container } = render(<PublicAuditReportView report={reportWithScoreV3({ score: 70 })} />);
       const summary = container.querySelector(".ds-dimension-summary") as HTMLElement;
-      const stated = summary.querySelectorAll("[data-state]");
-      expect(stated).toHaveLength(1);
-      expect(stated[0]).toHaveAttribute("data-dimension", "accessibility");
+      expect(summary.querySelectorAll("[data-state]")).toHaveLength(0);
+      const accessibility = summary.querySelector('[data-dimension="accessibility"]') as HTMLElement;
+      expect(accessibility.querySelector(".ds-dimension-summary__state")?.textContent).toBe("Próximamente");
       expect(summary.textContent).not.toMatch(/\d/u);
     });
 

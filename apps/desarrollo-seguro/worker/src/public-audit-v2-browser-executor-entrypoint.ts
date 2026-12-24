@@ -80,7 +80,7 @@ export type PublicAuditV2BrowserExecutorDependencies = {
    * `not_measured_failed`. Ausente con una entrada `accessibility` = fallo cerrado `runtime_failed`, nunca una salida vacía.
    * En producción, `runPublicAuditV2AccessibilityRun`.
    */
-  measureAccessibility?(options: { targetUrl: string; proxyUrl: string; timeoutMs: number }): Promise<PublicAuditAccessibilityMeasurementV1[]>;
+  measureAccessibility?(options: { targetUrl: string; proxyUrl: string; stageTimeoutMs: number }): Promise<PublicAuditAccessibilityMeasurementV1[]>;
 };
 
 /**
@@ -230,7 +230,7 @@ async function runAccessibility(
   }
   let rows: PublicAuditAccessibilityMeasurementV1[];
   try {
-    rows = await deps.measureAccessibility({ targetUrl: input.targetUrl, proxyUrl, timeoutMs: input.budget.timeoutMs });
+    rows = await deps.measureAccessibility({ targetUrl: input.targetUrl, proxyUrl, stageTimeoutMs: input.budget.timeoutMs });
   } catch {
     return fail(deps, ["runtime_failed"], PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.runtimeFailed);
   }

@@ -16,10 +16,10 @@ const row = (profile: "mobile" | "desktop", status: AccessibilityMeasurementInpu
 describe("tarjeta «Accesibilidad» del resumen «Notas por partes»", () => {
   afterEach(cleanup);
 
-  it("sin mediciones en el informe (informe anterior o sin la etapa) es «No aplica»", () => {
-    expect(resolveAccessibilityCardState(undefined)).toBe("not_applicable");
-    expect(resolveAccessibilityCardState(null)).toBe("not_applicable");
-    expect(resolveAccessibilityCardState([])).toBe("not_applicable");
+  it("sin mediciones en el informe (informe anterior, bandera apagada) no hay estado: la fila conserva «Próximamente»", () => {
+    expect(resolveAccessibilityCardState(undefined)).toBeUndefined();
+    expect(resolveAccessibilityCardState(null)).toBeUndefined();
+    expect(resolveAccessibilityCardState([])).toBeUndefined();
   });
 
   it("con los dos perfiles medidos es «Medida»", () => {
