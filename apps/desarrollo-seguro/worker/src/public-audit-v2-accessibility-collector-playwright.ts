@@ -1,5 +1,8 @@
 import type { Browser, CDPSession, Page } from "playwright";
-import type { PublicAuditAccessibilityCheckCodeV1, PublicAuditAccessibilityProfileV1 } from "@desarrolloseguro/core";
+import { isThirdPartyPrivacyHost, type PublicAuditAccessibilityCheckCodeV1, type PublicAuditAccessibilityProfileV1 } from "@desarrolloseguro/core";
+import { PrivacyBrowserRequestGate } from "./privacy-browser-request-gate.js";
+import { installRequestGate, type PrivacyBrowserRequestLedger } from "./privacy-browser-request-recorder.js";
+import { ACCESSIBILITY_LOAD_MAX_REQUESTS } from "./public-audit-v2-accessibility-budget.js";
 import { evaluateAccessibilityLoadV1, type AccessibilityPageSnapshotV1 } from "./public-audit-v2-accessibility-load-evaluator.js";
 import type { AccessibilityLoadRunnerV1 } from "./public-audit-v2-accessibility-profile-measurement.js";
 import type {
@@ -59,6 +62,13 @@ async function measureLoad(
     serviceWorkers: "block",
   });
   try {
+    // La misma puerta que la medición de rendimiento: solo lecturas a destinos públicos, con su cupo de peticiones.
+    const gate = new PrivacyBrowserRequestGate({
+      requestedHostname: new URL(options.targetUrl).hostname,
+      isThirdPartyHost: isThirdPartyPrivacyHost,
+      maxRequests: ACCESSIBILITY_LOAD_MAX_REQUESTS,
+    });
+    await installRequestGate(context, gate, emptyRequestLedger());
     const page = await context.newPage();
     const cdp = await context.newCDPSession(page);
     const observation = await navigate(page, options);
@@ -100,6 +110,10 @@ async function navigate(page: Page, options: AccessibilityLoadRunnerOptionsV1): 
   if (response === null) throw new Error("accessibility_navigation_without_response");
   if (response.status() >= 400) return { status: "blocked", reasonCode: "server_error" };
   return { status: "observed" };
+}
+
+function emptyRequestLedger(): PrivacyBrowserRequestLedger {
+  return { requestCount: 0, blockedRequestCount: 0, thirdPartyRequestHosts: new Set(), signalHosts: new Set(), overflow: false };
 }
 
 function isTimeout(error: unknown): boolean {

@@ -15,6 +15,8 @@ import {
 } from "./public-audit-v2-browser-observation.js";
 import { parseObservationProxyUrl } from "./public-audit-v2-browser-proxy.js";
 import { runPublicAuditV2PerformanceRun } from "./public-audit-v2-performance-run.js";
+import { runPublicAuditV2AccessibilityRun } from "./public-audit-v2-accessibility-run.js";
+import { ACCESSIBILITY_STAGE_BUDGET, ACCESSIBILITY_STAGE_TIMEOUT_MS } from "./public-audit-v2-accessibility-budget.js";
 import {
   PERFORMANCE_BUDGET_DEFAULT_STAGE_MAX_RECEIVED_BYTES,
   PERFORMANCE_BUDGET_DEFAULT_STAGE_MAX_REQUESTS,
@@ -26,6 +28,7 @@ import {
   parsePublicAuditV2BrowserRunInputText,
   serializePublicAuditV2BrowserRunFailure,
   serializePublicAuditV2BrowserRunOutput,
+  serializePublicAuditV2AccessibilityRunOutput,
   serializePublicAuditV2PerformanceRunOutput,
   type PublicAuditV2BrowserRunFailureCode,
   type PublicAuditV2BrowserRunInput,
@@ -34,7 +37,7 @@ import {
   serializePublicAuditV2BrowserProgressLine,
   type PublicAuditV2BrowserPhaseEvent,
 } from "./public-audit-v2-browser-progress-line.js";
-import type { PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core";
+import type { PublicAuditAccessibilityMeasurementV1, PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core";
 
 /** Códigos de salida del entrypoint. Todo fallo también emite su línea de fallo en stdout. */
 export const PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES = {
@@ -72,6 +75,12 @@ export type PublicAuditV2BrowserExecutorDependencies = {
    * `not_measured_failed`. Inyectable para pruebas; en producción, `runPublicAuditV2PerformanceRun`.
    */
   measurePerformance(options: { targetUrl: string; proxyUrl: string }): Promise<PublicAuditPerformanceMeasurementV1[]>;
+  /**
+   * Etapa de accesibilidad (entrada `accessibility`, ACC1). Devuelve una fila por perfil; sus fallos ya son
+   * `not_measured_failed`. Ausente con una entrada `accessibility` = fallo cerrado `runtime_failed`, nunca una salida vacía.
+   * En producción, `runPublicAuditV2AccessibilityRun`.
+   */
+  measureAccessibility?(options: { targetUrl: string; proxyUrl: string; timeoutMs: number }): Promise<PublicAuditAccessibilityMeasurementV1[]>;
 };
 
 /**
@@ -101,6 +110,10 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
   // Ejecución de rendimiento: independiente de la observación, con su propio presupuesto y sin consentimiento.
   if (input.performance === true) {
     return runPerformance(deps, input, deps.proxyUrl);
+  }
+  // Medición de accesibilidad: ejecución aparte, con su propio presupuesto y sin observación ni consentimiento.
+  if (input.accessibility === true) {
+    return runAccessibility(deps, input, deps.proxyUrl);
   }
   // La observación solo acepta el tiempo como presupuesto variable; las peticiones y los bytes usan
   // los máximos de V1. Un presupuesto menor no se aplicaría, así que se rechaza en lugar de ignorarse.
@@ -198,6 +211,42 @@ async function runPerformance(
   return PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success;
 }
 
+/**
+ * Ejecuta la medición de accesibilidad y escribe sus dos filas. El presupuesto debe ser el de la etapa: bytes y peticiones
+ * iguales, y tiempo no mayor que el de la etapa. Un fallo de la etapa llega como filas `not_measured_failed`.
+ */
+async function runAccessibility(
+  deps: PublicAuditV2BrowserExecutorDependencies,
+  input: PublicAuditV2BrowserRunInput,
+  proxyUrl: string,
+): Promise<number> {
+  if (input.budget.maxRequests !== ACCESSIBILITY_STAGE_BUDGET.maxRequests ||
+      input.budget.maxReceivedBytes !== ACCESSIBILITY_STAGE_BUDGET.maxReceivedBytes ||
+      input.budget.timeoutMs > ACCESSIBILITY_STAGE_TIMEOUT_MS) {
+    return fail(deps, ["budget_unsupported"], PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.configInvalid);
+  }
+  if (deps.measureAccessibility === undefined) {
+    return fail(deps, ["runtime_failed"], PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.runtimeFailed);
+  }
+  let rows: PublicAuditAccessibilityMeasurementV1[];
+  try {
+    rows = await deps.measureAccessibility({ targetUrl: input.targetUrl, proxyUrl, timeoutMs: input.budget.timeoutMs });
+  } catch {
+    return fail(deps, ["runtime_failed"], PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.runtimeFailed);
+  }
+  let line: string;
+  try {
+    line = serializePublicAuditV2AccessibilityRunOutput(
+      { protocolVersion: 1, requestId: input.requestId, accessibilityMeasurements: rows },
+      { requestId: input.requestId },
+    );
+  } catch (error) {
+    return fail(deps, codesOf(error), PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.runtimeFailed);
+  }
+  deps.writeLine(line);
+  return PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success;
+}
+
 /** Adjunta la causa interna de navegación a un fallo `failed`; el resto de observaciones no cambian. */
 function withNavigationCause(
   observation: PublicAuditV2BrowserObservation,
@@ -252,6 +301,7 @@ async function main(): Promise<number> {
     observe: observePublicAuditV2BeforeChoice,
     createAfterObserve: () => createPublicAuditV2RejectAfterObserve(),
     measurePerformance: (options) => runPublicAuditV2PerformanceRun(options),
+    measureAccessibility: (options) => runPublicAuditV2AccessibilityRun(options),
   });
 }
 
