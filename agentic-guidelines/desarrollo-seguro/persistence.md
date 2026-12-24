@@ -14,6 +14,8 @@ La API expone lecturas públicas y una solicitud explícita de análisis; esta �
 
 Las URL de administración y de roles de runtime del aprovisionador de producción (`production-provision-database.ts`) y el usuario de la URL de retención decodifican su usuario y contraseña con `decodeURIComponent`. Un escape mal formado no escapa como `URIError`: se reporta con el código de la URL afectada (`DS_PRODUCTION_ADMIN_URL_invalid`, `DS_PRODUCTION_API_DATABASE_URL_invalid`, `DS_PRODUCTION_WORKER_DATABASE_URL_invalid`, `DS_PRODUCTION_RETENTION_DATABASE_URL_invalid` o `retention_configuration_invalid` en retención). Esos códigos no son `DS_TEST_*` y se usan también en modo de test de la URL de admin, porque el aprovisionador de producción es el mismo módulo. Los mensajes nunca incluyen la URI, el usuario ni la contraseña.
 
+El aprovisionador de desarrollo (`provision-database.ts`) rechaza con `DevelopmentProvisioningError`. Su `code` es un código del catálogo (`DS_*`, `development_security_*`, o `DS_TEST_*` de `postgres-test-safety`) o, si el fallo no es catalogado, `development_security_database_provisioning_failed`. Su causa segura (`safeCause`) es un SQLSTATE (p. ej. `28P01`) o un código de sistema (p. ej. `ECONNREFUSED`); nunca el mensaje crudo de la librería. El proceso escribe `<code>` o `<code> cause=<causa>` en stderr.
+
 CI crea un servicio temporal pgvector para esta suite. No usa credenciales ni infraestructura externa. Las pruebas locales no validan TLS de producción, egress, firewall, rendimiento ni recuperación de backups.
 
 ## Datos y operación
