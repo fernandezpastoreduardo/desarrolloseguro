@@ -379,3 +379,16 @@ La lista de apertura es disjunta de las listas de aceptar y de rechazar: un nomb
 - Criterios: (a) apertura única y luego rechazo; (b) sin rechazo tras apertura → `control_not_found` con un solo clic; (c) apertura
   no aplicada → `click_not_applied` sin rechazo; (d) apertura incierta → `click_uncertain` sin rechazo; (e) con rechazo visible desde el
   principio no hay clic de apertura; (f) ningún nombre de la lista de apertura coincide con la lista de aceptar ni de rechazar.
+
+## Controles ocultos fuera del localizador (2026-12-24, lote 2, CAP2)
+
+- Antes de localizar, la captura de rechazo mide cada botón y enlace (caja, opacidad efectiva de los ancestros, `visibility` y si
+  otro elemento cubre su centro). Se descartan los que no se muestran: caja vacía, desplazados fuera de la anchura del viewport,
+  opacidad 0, `visibility` distinta de `visible` o cubiertos en el centro.
+- Un control bajo el pliegue (desplazado en vertical) sigue contando como mostrado: el clic lo lleva a la vista. En este paso no
+  se aplica el tamaño mínimo de 24 px a los botones de rechazo; ese criterio sigue en el predicado de visibilidad del localizador
+  por mecanismos, sin cambios.
+- Sin medición (no se pudo leer el elemento) el nodo no se filtra: se mantiene el comportamiento anterior.
+- Prueba: `public-audit-v2-consent-processor-fixture.chromium.integration.spec.ts` (Chromium real, procesador completo). Antes del
+  cambio, un «Rechazar» oculto fuera de pantalla daba `control_ambiguous`: sin lectura posterior al rechazo y con
+  `capture_observation_incomplete` como causa de la observación esencial. Tras el cambio aplica el rechazo visible.
