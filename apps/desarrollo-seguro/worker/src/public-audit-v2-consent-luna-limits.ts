@@ -9,8 +9,26 @@ export const CONSENT_LUNA_MAX_SCREENSHOT_BYTES = 262_144;
 /** Tope de llamadas a Luna por día UTC, para todo el proceso. */
 export const CONSENT_LUNA_DAILY_CALL_CAP = 50;
 
-export type ConsentLunaLimitReason = "luna_analysis_call_limit" | "luna_input_too_large" | "luna_daily_cap_reached";
+export type ConsentLunaLimitReason =
+  | "luna_analysis_call_limit"
+  | "luna_input_too_large"
+  | "luna_daily_cap_reached"
+  | "luna_full_capture_forbidden";
 export type ConsentLunaReservation = { ok: true } | { ok: false; reason: ConsentLunaLimitReason };
+
+/*
+ * Alcance de la captura con pantalla que puede enviarse a Luna (dictamen 37, punto 2, 2026-12-24). La captura completa del
+ * viewport queda descartada para producción: redimensionarla no basta. Solo el recorte a la región del aviso es admisible,
+ * y ese recorte aún no existe (pendiente, no implementado).
+ */
+export type ConsentLunaCaptureScope = "full_viewport" | "notice_region_crop";
+
+export type ConsentLunaCaptureScopeDecision = { ok: true } | { ok: false; reason: "luna_full_capture_forbidden" };
+
+/** Guardia pura: solo permite el recorte a la región del aviso. Cualquier otro alcance, en particular la captura completa, se rechaza. */
+export function consentLunaCaptureScopeAllowed(scope: ConsentLunaCaptureScope): ConsentLunaCaptureScopeDecision {
+  return scope === "notice_region_crop" ? { ok: true } : { ok: false, reason: "luna_full_capture_forbidden" };
+}
 
 /** Cupo de un análisis: como máximo una llamada, con la captura dentro del tope de bytes y del cupo diario. */
 export type ConsentLunaAnalysisBudget = { reserve(screenshotBytes: number): ConsentLunaReservation };

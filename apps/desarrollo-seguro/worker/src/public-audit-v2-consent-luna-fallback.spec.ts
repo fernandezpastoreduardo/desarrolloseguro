@@ -134,24 +134,18 @@ describe("paso de rechazo con respaldo de Luna (dobles)", () => {
     expect(executePublicAuditConsentControlActionV1).not.toHaveBeenCalled();
   });
 
-  it("con la bandera activa y una propuesta válida hace un único clic de rechazo y lee el estado", async () => {
+  it("con la bandera activa y captura completa no llama a Luna aunque su propuesta fuera válida, y no hace clic (dictamen 37)", async () => {
     const { context } = harness();
     const interpret = vi.fn(async () => proposal());
-    // Tres pasadas deterministas sin control; la captura con pantalla de Luna sí contiene el botón.
-    vi.mocked(capturePublicAuditConsentUiV1)
-      .mockResolvedValueOnce(capture({ nodes: [OTHER] }))
-      .mockResolvedValueOnce(capture({ nodes: [OTHER] }))
-      .mockResolvedValueOnce(capture({ nodes: [OTHER] }))
-      .mockResolvedValue(capture());
-    vi.mocked(executePublicAuditConsentControlActionV1).mockResolvedValue({ status: "not_applied", causeCode: "consent_control_stale" });
+    // La guardia del alcance corta antes de la captura con pantalla: el camino «propuesta válida → clic» no se alcanza.
+    // Ese camino vuelve a ser alcanzable solo con un recorte a la región del aviso (pendiente, no implementado).
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({ nodes: [OTHER] }));
 
     const step = createPublicAuditV2RejectAfterObserve(undefined, vi.fn(), { retryDelayMs: 0, consentLuna: { enabled: true, interpret } });
-    await expect(step(context)).resolves.toEqual({ status: "click_not_applied" });
-    expect(interpret).toHaveBeenCalledTimes(1);
-    expect(executePublicAuditConsentControlActionV1).toHaveBeenCalledWith(expect.objectContaining({
-      selection: { intent: "reject_consent", role: "button", label: "Rechazar todo", nodeIndex: 1 },
-      allowedIntents: ["reject_consent"],
-    }));
+    await expect(step(context)).resolves.toEqual({ status: "control_not_found" });
+    expect(interpret).not.toHaveBeenCalled();
+    expect(vi.mocked(capturePublicAuditConsentUiV1).mock.calls.some(([options]) => options.includeScreenshot === true)).toBe(false);
+    expect(executePublicAuditConsentControlActionV1).not.toHaveBeenCalled();
   });
 
   it("con una propuesta no válida no hace clic y mantiene el estado determinista", async () => {

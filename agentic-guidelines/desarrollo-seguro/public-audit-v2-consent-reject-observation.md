@@ -286,7 +286,7 @@ repositorio: las pruebas usan un doble del cliente.
 - Solo se invoca cuando, tras los reintentos de la sección anterior, el resultado es `control_not_found` o `control_ambiguous` **y no
   se ha hecho ningún clic**. No se invoca tras `capture_failed`: sin captura completa no hay entrada para Luna y el resultado sigue
   siendo `capture_failed`.
-- Una sola captura adicional con pantalla (`includeScreenshot: true`, misma proyección `reject_controls`) y una sola llamada por
+- *Decidido por el abogado, sustituye a la decisión previa: la captura completa queda descartada para producción; ver «Límites del dictamen 37».* Una sola captura adicional con pantalla (`includeScreenshot: true`, misma proyección `reject_controls`) y una sola llamada por
   análisis. Si esa captura no es `complete`, no hay llamada.
 - Validación determinista de la respuesta (`interpretation` de `public-audit-consent-ui-interpretation-v1`). Solo se acepta si:
   `bannerPresence` es `visible`; hay **exactamente un** control de intención `reject_all` o `reject_optional` con `certainty`
@@ -295,7 +295,7 @@ repositorio: las pruebas usan un doble del cliente.
   Cualquier otra cosa se descarta y el estado no cambia.
 - Tras una propuesta válida, el clic sigue la misma ruta que el rechazo determinista (acción V1 con intención `reject_consent`, que
   revalida nombre y rol antes de clicar).
-- Entrada: únicamente la captura visual de una página pública auditada, sin datos personales, ya aprobada por el pipeline de
+- *Decidido por el abogado, sustituye a la decisión previa: solo capturas sintéticas o datos artificiales; ver «Límites del dictamen 37».* Entrada: únicamente la captura visual de una página pública auditada, sin datos personales, ya aprobada por el pipeline de
   captura. No se envían URL, cookies, valores de almacenamiento, textos de peticiones ni identificadores DOM.
 - Modelo y proveedor: los de la V1 (`gpt-6-luna`, Responses API, `store:false`, sin herramientas), mediante el cliente existente.
 - Límites: tope de coste por análisis en tokens (variable de configuración, valor por defecto cerrado en código); tiempo límite de
@@ -307,6 +307,29 @@ repositorio: las pruebas usan un doble del cliente.
 - **Condición de activación:** la bandera solo puede activarse tras cumplir los requisitos del dictamen n.º 17
   (`legal-dictamen-17-regimen-sancionador-consolidacion-luna.md`, apartado 3: evaluación de interés legítimo y EIPD). Esta spec no
   declara cumplidos esos requisitos; hasta entonces la bandera permanece apagada.
+
+### Límites del dictamen 37 (2026-12-24)
+
+Fuente: dictamen 37 del abogado, punto 2 (vinculante). Prevalece por la norma 32 de `AGENTS.md`: cada punto que cambia la redacción anterior
+está marcado como «decidido por el abogado, sustituye a la decisión previa».
+
+- **Datos de prueba.** *Decidido por el abogado, sustituye a la decisión previa.* Luna no se activa con datos reales. Solo se usan
+  capturas sintéticas o datos artificiales. El piloto se hace solo con sintéticos.
+- **Captura completa descartada para producción.** *Decidido por el abogado, sustituye a la decisión previa.* La captura completa
+  queda descartada para producción. Redimensionarla no basta: hace falta un recorte a la región del aviso. La guardia del worker
+  (`consentLunaCaptureScopeAllowed` en `public-audit-v2-consent-luna-limits.ts`) solo admite el alcance «recorte a la región del aviso».
+  Con la captura actual (captura completa del viewport) devuelve no permitido: no se toma la captura con pantalla, no se llama a
+  `luna.interpret` y el resultado previo se conserva sin clic. Mientras no exista el recorte, con la bandera activa Luna no se invoca en
+  ningún caso. Es un bloqueo explícito y probado (`public-audit-v2-consent-reject-step.spec.ts`), no una desactivación silenciosa.
+- **Recorte a la región del aviso (PENDIENTE, no implementado).** Debe eliminar formularios, nombres, correos, teléfonos, contenido
+  ajeno, iframes no necesarios, y los textos y atributos con datos personales. Ninguno de estos pasos existe todavía; la guardia no
+  admite otro alcance.
+- **Evaluación del proveedor (PENDIENTE, no actualizada).** Debe cubrir almacenamiento, entrenamiento, subencargados, localización,
+  transferencias, retención, eliminación, seguridad y el contrato del art. 28. Sin proveedor externo con datos de personas reales.
+  La parte jurídica la tratan otros informes; aquí solo consta como pendiente.
+- **LIA y evaluación de necesidad (PENDIENTE).** Deben existir antes de cualquier dato real.
+- **EIPD (PENDIENTE).** Debe existir antes del primer tratamiento.
+- **Bandera.** Sigue apagada: `DS_PUBLIC_AUDIT_V2_CONSENT_LUNA_FALLBACK_ENABLED` vale `false` por defecto. Esta entrega no cambia el valor por defecto.
 
 ## Límites del respaldo con Luna y motivo llano (2026-12-24, lote 2, WB3, tramos 2b y 3)
 

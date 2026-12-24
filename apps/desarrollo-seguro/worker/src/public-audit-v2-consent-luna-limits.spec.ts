@@ -8,6 +8,7 @@ import { ThirdPartyRequestTracker, type DiscardCounter } from "./public-audit-v2
 import {
   CONSENT_LUNA_DAILY_CALL_CAP,
   CONSENT_LUNA_MAX_SCREENSHOT_BYTES,
+  consentLunaCaptureScopeAllowed,
   createConsentLunaBudget,
   rejectMotiveOf,
 } from "./public-audit-v2-consent-luna-limits.js";
@@ -27,6 +28,11 @@ describe("límites del respaldo con Luna", () => {
   it("fija los topes de la spec", () => {
     expect(CONSENT_LUNA_MAX_SCREENSHOT_BYTES).toBe(262_144);
     expect(CONSENT_LUNA_DAILY_CALL_CAP).toBe(50);
+  });
+
+  it("guardia de alcance (dictamen 37, punto 2): solo admite el recorte a la región del aviso", () => {
+    expect(consentLunaCaptureScopeAllowed("notice_region_crop")).toEqual({ ok: true });
+    expect(consentLunaCaptureScopeAllowed("full_viewport")).toEqual({ ok: false, reason: "luna_full_capture_forbidden" });
   });
 
   it("permite una única llamada por análisis", () => {

@@ -82,6 +82,32 @@ function applyClickWithRequest(h: Harness, url: string): void {
   });
 }
 
+describe("respaldo con Luna y captura completa (dictamen 37, punto 2)", () => {
+  beforeEach(() => {
+    vi.mocked(capturePublicAuditConsentUiV1).mockReset();
+    vi.mocked(executePublicAuditConsentControlActionV1).mockReset();
+  });
+
+  it("con la bandera activa y una captura completa con pantalla no llama a Luna ni clica, y conserva el resultado previo", async () => {
+    const h = harness();
+    const interpret = vi.fn(async () => null);
+    // Dos controles de rechazo: el localizador determinista devuelve control_ambiguous, así que Luna sería el siguiente paso.
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({
+      nodes: [REJECT_NODE, { role: "button", text: "Rechazar todo", states: {} }],
+    }));
+
+    const outcome = await createPublicAuditV2RejectAfterObserve(undefined, vi.fn(), {
+      retryDelayMs: 0,
+      consentLuna: { enabled: true, interpret },
+    })(contextOf(h));
+
+    expect(outcome).toEqual({ status: "control_ambiguous" });
+    expect(interpret).not.toHaveBeenCalled();
+    expect(vi.mocked(capturePublicAuditConsentUiV1).mock.calls.some(([options]) => options.includeScreenshot === true)).toBe(false);
+    expect(executePublicAuditConsentControlActionV1).not.toHaveBeenCalled();
+  });
+});
+
 describe("createPublicAuditV2RejectAfterObserve (dobles)", () => {
   beforeEach(() => {
     vi.mocked(capturePublicAuditConsentUiV1).mockReset();

@@ -23,7 +23,12 @@ import {
   validateConsentLunaRejectProposal,
   type PublicAuditV2ConsentLunaInterpreter,
 } from "./public-audit-v2-consent-luna-fallback.js";
-import { processConsentLunaBudget, type ConsentLunaBudget } from "./public-audit-v2-consent-luna-limits.js";
+import {
+  consentLunaCaptureScopeAllowed,
+  processConsentLunaBudget,
+  type ConsentLunaBudget,
+  type ConsentLunaCaptureScope,
+} from "./public-audit-v2-consent-luna-limits.js";
 import { findConsentContainerOpeners } from "./public-audit-v2-consent-opener.js";
 import { readDivRejectControlTargets, type DivRejectControlTarget } from "./public-audit-v2-div-control-reader.js";
 
@@ -47,6 +52,13 @@ const REJECT_CAPTURE_OPTIONS = {
   includeScreenshot: false,
   projection: "reject_controls",
 } as const;
+
+/**
+ * Alcance de la captura que se enviaría a Luna. Hoy es la captura completa del viewport, que el dictamen 37 descarta para
+ * producción: la guardia de `locateWithConsentLuna` la rechaza, así que con la bandera activa Luna no se llama. Solo un
+ * recorte a la región del aviso (pendiente, no implementado) podrá cambiar este valor.
+ */
+const CONSENT_LUNA_CAPTURE_SCOPE: ConsentLunaCaptureScope = "full_viewport";
 
 /** Diagnóstico seguro de una captura no completa: solo estado, causa cerrada y recuento. Nunca datos de la página. */
 export type PublicAuditV2RejectCaptureDiagnostic = {
@@ -230,8 +242,10 @@ async function locateWithRetries(
 
 /**
  * Respaldo con Luna (spec 2026-12-24). Solo tras `control_not_found` o `control_ambiguous`, sin clic previo, con una captura
- * completa con pantalla y una única llamada. Una propuesta válida sustituye al localizador determinista; cualquier otro caso
+ * con pantalla y una única llamada. Una propuesta válida sustituye al localizador determinista; cualquier otro caso
  * conserva el resultado anterior sin clic.
+ * Guardia del dictamen 37 (punto 2): el alcance actual es la captura completa, no admitida para producción. Mientras sea
+ * así no se toma la captura con pantalla ni se llama a `luna.interpret`; el resultado previo se conserva sin clic.
  */
 async function locateWithConsentLuna(
   context: PublicAuditV2AfterObserveContext,
@@ -245,6 +259,10 @@ async function locateWithConsentLuna(
   if (outcome.status !== "control_not_found" && outcome.status !== "control_ambiguous") return outcome;
   const remainingMs = deadline - performance.now();
   if (context.signal.aborted || remainingMs <= 0) return outcome;
+
+  // Guardia del dictamen 37 (punto 2): sin recorte a la región del aviso no hay captura admisible para Luna. Se corta aquí,
+  // antes de tomar la captura con pantalla, así que no hay llamada a `interpret` ni reserva de cupo.
+  if (!consentLunaCaptureScopeAllowed(CONSENT_LUNA_CAPTURE_SCOPE).ok) return outcome;
 
   const capture = await capturePublicAuditConsentUiV1({ page: context.page, session, ...REJECT_CAPTURE_OPTIONS, includeScreenshot: true });
   if (capture.status !== "complete" || capture.screenshot === null) {
