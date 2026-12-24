@@ -111,3 +111,13 @@ Fuente: `web/src/public-audit-v2/progress/progress-copy.ts` y `progress-meta.ts`
 | PR-3 | Panel con «Conexión» en curso | Estamos conectando con la web: comprobamos que el dominio existe, la abrimos y medimos la conexión y las cabeceras. | Provisional. |
 | PR-4 | Paso con un fallo publicado | Este paso no se ha podido completar. | Provisional. |
 | PR-5 | Cabecera al terminar | Empezó a las HH:MM · terminó a las HH:MM · duró X min YY s | Provisional. |
+
+## Informe V2: tarjeta «Seguridad» en «Notas por partes» (SEC2, 2026-12-24)
+
+Solo se ven con `DS_PUBLIC_AUDIT_V2_SECURITY_DIMENSION_ENABLED` encendida. Fuente: `apps/desarrollo-seguro/web/src/public-audit-v2/copy/security-dimension-copy.ts`.
+
+| Id | Dónde se ve | Literal | Estado |
+|---|---|---|---|
+| SEC-1 | Fila «Seguridad» con cifra, mientras no entre en la nota global | «No cuenta en la nota global todavía» | Provisional (criterio del desarrollador). Pendiente del abogado. |
+| SEC-2 | Estado de la fila con cifra | «Medida» | Provisional; mismo literal que ACC-1. |
+| SEC-3 | Fila con cifra parcial o sin cifra | «Provisional», «N de M comprobaciones resueltas.», «Nota provisional no disponible.», «No evaluada», «No aplica» | Literales ya aprobados en otros lugares (dictámenes n.º 16 y n.º 31); su uso en esta fila está sin comprobar (ver J-doc-2 y DS-3). |

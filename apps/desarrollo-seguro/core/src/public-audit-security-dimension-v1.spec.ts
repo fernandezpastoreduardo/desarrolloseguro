@@ -620,12 +620,12 @@ describe("regresión de la rúbrica vigente", () => {
     expect(capped).toMatchObject({ score: 50, appliedCap: 50 });
   });
 
-  it("el módulo nuevo no lo importa ningún otro archivo de src (sin cablear)", () => {
+  it("en core solo lo importa el contrato publicado de la dimensión", () => {
     const dir = new URL("./", import.meta.url);
-    const own = new Set(["public-audit-security-dimension-v1.ts", "public-audit-security-dimension-v1.spec.ts"]);
-    const others = readdirSync(dir).filter((name) => name.endsWith(".ts") && !own.has(name));
+    const allowed = /^public-audit-(published-)?security-dimension-v1(\.spec)?\.ts$/u;
+    const others = readdirSync(dir).filter((name) => name.endsWith(".ts") && !allowed.test(name));
     for (const name of others) {
-      expect(readFileSync(new URL(name, dir), "utf8"), name).not.toContain("public-audit-security-dimension-v1");
+      expect(readFileSync(new URL(name, dir), "utf8"), name).not.toMatch(/from "\.\/public-audit-security-dimension-v1/u);
     }
   });
 });

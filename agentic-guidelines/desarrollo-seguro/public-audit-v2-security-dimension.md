@@ -424,7 +424,9 @@ Sustituye al troceo S1 a S10 para la implementación. Cada tarea es un cambio re
   - El hecho de navegación del tope TLS (`navigationCertificateValid`) pasa a `null` (no observado): el tope no se aplica hasta que existan esos hechos. Motivo nuevo: `rule_pending_decision`.
   - La penalización se aplica por control (C1 a C6) en el módulo de dimensión. La asignación por `findingCode` de la sección 3 no está implementada: queda pendiente.
 - **I3. DTO y API.** Campos de dimensión de seguridad, nota provisional, etiqueta «Metodología anterior». Depende de I2.
+  - **Estado (SEC2, paso 2):** campo aditivo `securityDimension` con la nota propia, sin etiqueta «Metodología anterior» ni cambio de rúbrica. Ver [`public-audit-v2-security-dimension-view.md`](public-audit-v2-security-dimension-view.md).
 - **I4. Tarjeta de UI con la bandera apagada.** Presentación sin cifra cuando no hay nota (dictamen 15 §15.3); spec de vista aparte. Depende de I3.
+  - **Estado (SEC2, paso 2):** implementada según la spec de vista, detrás de `DS_PUBLIC_AUDIT_V2_SECURITY_DIMENSION_ENABLED`, apagada.
 - **I5. Versión nueva de rúbrica.** Nombre (P2), parser de dos versiones y sin recálculo de informes publicados. Depende de I1 a I4 y del desarrollador.
 
 ## 14. Criterios de aceptación

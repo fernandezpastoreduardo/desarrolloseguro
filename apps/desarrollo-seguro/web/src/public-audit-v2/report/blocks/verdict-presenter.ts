@@ -10,6 +10,7 @@ import { technicalFindingCardId } from "./technical-finding-card-id.js";
 import { getScoreReasonLabel } from "../public-audit-report-score-reason.js";
 import type { PublicAuditReport } from "../report-block.js";
 import type { PublishedDimensions } from "./dimension-summary-model.js";
+import { resolveSecurityCardState, type SecurityCardState } from "./security-dimension-model.js";
 import { selectBlockingObservations, type BlockingObservation } from "./blocking-observations.js";
 
 export type VerdictScore =
@@ -53,6 +54,8 @@ export type VerdictModel = {
   readonly rankingEligible: boolean;
   /** Notas por parte (T5c) si el informe las publica y la cifra no está oculta; `null` en el resto de casos. */
   readonly dimensions: PublishedDimensions | null;
+  /** Tarjeta «Seguridad»; `null` si el informe no la trae o la cifra global está oculta. */
+  readonly security: SecurityCardState | null;
 };
 
 function selectDestination(report: PublicAuditReport): VerdictModel["destination"] {
@@ -168,5 +171,6 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     scoreHidden: provisionalHttpNoteApplies,
     rankingEligible: !provisionalHttpNoteApplies,
     dimensions: provisionalHttpNoteApplies ? null : ("scoreV3" in report ? report.scoreV3?.dimensions ?? null : null),
+    security: provisionalHttpNoteApplies ? null : resolveSecurityCardState(report),
   };
 }

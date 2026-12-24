@@ -4,8 +4,9 @@
  * con las reglas del anexo A y la fórmula de la sección 8.2 (dictámenes 30, 31, 33 y C.bis).
  *
  * Módulo puro: recibe hechos ya medidos en la fase antes de elegir y devuelve estados, penalizaciones y crédito.
- * Está apagado por defecto (`PUBLIC_AUDIT_SECURITY_DIMENSION_FLAG_DEFAULT_V1`) y no lo importa ningún otro módulo
- * de core, worker, API ni web. La nota publicada y la rúbrica vigente (`public-audit-rubric-v3-score.ts`) no cambian.
+ * Está apagado por defecto (`PUBLIC_AUDIT_SECURITY_DIMENSION_FLAG_DEFAULT_V1`); con la bandera encendida el worker
+ * publica su nota propia como `securityDimension` (public-audit-v2-security-dimension-view.md). La nota global y la
+ * rúbrica vigente (`public-audit-rubric-v3-score.ts`) no cambian.
  *
  * Lo que la spec deja «sin decidir» falla cerrado: el control queda no medido con su motivo, sin inventar valores.
  */

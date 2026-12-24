@@ -1,3 +1,4 @@
+import { resolvePublicAuditV2SecurityDimensionEnabled } from "./public-audit-v2-security-dimension-config.js";
 import { resolvePublicAuditV2TransportFactsEnabled } from "./public-audit-v2-worker-config.js";
 import { createPublicAuditV2TransportProcessor, type PublicAuditTransportRunnerV2 } from "./public-audit-v2-transport-processor.js";
 import type { PublicAuditWorkerCompositionDependenciesV2 } from "./public-audit-worker-composition-v2.js";
@@ -34,12 +35,14 @@ export function createPublicAuditV2ProcessorFactory(
   runner: PublicAuditTransportRunnerV2,
   scoreV3: PublicAuditScoreV3PublicationOption,
   transportFactsEnabled = false,
+  securityDimension = false,
 ): ProcessorFactory {
   return (onProgress) => createPublicAuditV2TransportProcessor({
     runner,
     onProgress: (progress) => onProgress(progress),
     scoreV3,
     transportFactsEnabled,
+    ...(securityDimension ? { securityDimension } : {}),
   });
 }
 
@@ -65,8 +68,11 @@ export function selectPublicAuditV2ProcessorFactory(
     ? { enabled: true, publishDimensions }
     : { enabled: false };
   const transportFactsEnabled = resolvePublicAuditV2TransportFactsEnabled(environment);
+  const securityDimension = resolvePublicAuditV2SecurityDimensionEnabled(environment);
   if (!resolvePublicAuditV2BrowserEnabled(environment)) {
-    return createPublicAuditV2ProcessorFactory(dependencies.transportRunner, scoreV3, transportFactsEnabled);
+    return createPublicAuditV2ProcessorFactory(
+      dependencies.transportRunner, scoreV3, transportFactsEnabled, securityDimension,
+    );
   }
   return createPublicAuditV2BrowserProcessorFactory(
     dependencies,
@@ -78,6 +84,7 @@ export function selectPublicAuditV2ProcessorFactory(
     resolvePublicAuditV2CookiePolicyReadEnabled(environment),
     scoreV3,
     transportFactsEnabled,
+    securityDimension,
   );
 }
 
@@ -92,6 +99,7 @@ function createPublicAuditV2BrowserProcessorFactory(
   cookiePolicyRead: boolean,
   scoreV3: PublicAuditScoreV3PublicationOption,
   transportFactsEnabled: boolean,
+  securityDimension: boolean,
 ): ProcessorFactory {
   let catalog: PublicAuditTrackerCatalogV2 | undefined;
   return (onProgress, onActivity) => {
@@ -108,6 +116,7 @@ function createPublicAuditV2BrowserProcessorFactory(
       cookiePolicyRead,
       scoreV3,
       transportFactsEnabled,
+      ...(securityDimension ? { securityDimension } : {}),
       onProgress: (progress) => onProgress(progress),
       onActivity,
     });

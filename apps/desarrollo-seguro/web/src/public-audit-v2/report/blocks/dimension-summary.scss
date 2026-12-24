@@ -89,4 +89,10 @@
     color: var(--ds-text-muted);
     font-size: tk.$type-note;
   }
+
+  &__note {
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note;
+    overflow-wrap: anywhere;
+  }
 }
