@@ -94,9 +94,8 @@ pantalla usa el texto genérico de la sección 6.
 - Lectura: `public.ds_read_public_audit_failure_category(hostname, job_id)` devuelve la categoría solo si el trabajo
   está `failed` y el dominio no tiene opt-out. Se usa aparte para no cambiar la firma de `ds_read_public_audit_job`.
 - Retención: la categoría es evidencia de auditoría de hasta 90 días (27.9), guardada solo como valor cerrado, sin
-  detalles de sonda, IP ni trazas. Los detalles técnicos siguen su plazo propio. Si no existe ya un proceso de purga
-  de filas de `ds_public_audit_jobs`, la categoría se conserva con la fila; esta decisión queda pendiente de
-  confirmación del desarrollador.
+  detalles de sonda, IP ni trazas. Los detalles técnicos siguen su plazo propio. La purga de la categoría se
+  especifica en la sección 8 (decisión del desarrollador, modal de 2026-12-24).
 
 ## 6. Compatibilidad
 
@@ -115,3 +114,35 @@ pantalla usa el texto genérico de la sección 6.
 5. La migración se aplica dos veces seguidas sobre PostgreSQL sin error.
 6. `ci:verify postgres` pasa en un cluster efímero.
 7. La API y la web aceptan trabajos fallidos antiguos con `failureCategory` nulo.
+8. La purga pone `failure_category` a `NULL` solo en trabajos `failed` con `finished_at` anterior a 90 días; no borra
+   filas ni toca otras columnas (sección 8, pruebas T7c).
+9. La purga rechaza un corte más reciente que 90 días y es repetible: la migración 099 se aplica dos veces sin error.
+10. El planificador de retención ejecuta la purga en su ciclo diario y, si falla, registra solo la categoría segura
+    `retention_cycle_failed`.
+
+## 8. Retención y purga de la categoría (T7c)
+
+Fuente: dictamen 27.9 (90 días) y decisión del desarrollador (modal de 2026-12-24).
+
+- Marca de plazo: `finished_at` de `ds_public_audit_jobs`. Ya la fija `ds_finish_public_audit` al pasar el trabajo a
+  `failed` (también en la recuperación de leases agotados). Un trabajo sin `finished_at` no se purga.
+- Regla: pasados 90 días desde `finished_at`, `failure_category` pasa a `NULL` en trabajos con `state = 'failed'`. El
+  trabajo, su `errorCode` y el resto de columnas se conservan.
+- Función: `public.ds_purge_failed_job_categories(p_cutoff timestamptz) RETURNS integer`, en la migración 099. Sigue el
+  patrón de `ds_purge_inactive_public_reports` (024/085): `SECURITY DEFINER`, `SET search_path = pg_catalog, public,
+  pg_temp`, `REVOKE ALL FROM PUBLIC`. Lanza `public_failure_category_retention_window_not_reached` si `p_cutoff` es más
+  reciente que `now() - 90 días`. Devuelve el número de categorías purgadas.
+- Permisos: `EXECUTE` solo para el rol `ds_retention`, en `production-provision-database.ts`. No se conceden `UPDATE`
+  sobre la tabla.
+- Planificador: `runFailedJobCategoryPurge` en `persistence/src/retention-scheduler.ts`, tercer paso del ciclo diario
+  junto a los dos existentes. Un fallo cuenta como `retention_cycle_failed` sin detalles de la base de datos.
+- Diagnóstico: solo el código de categoría y el recuento. Sin hostname, job id, IP ni mensaje de error de base de datos.
+
+Pruebas T7c:
+
+- Unitaria del planificador: consulta con el corte de 90 días y rechaza recuentos no válidos; el ciclo ejecuta tres
+  consultas por ciclo.
+- SQL en PostgreSQL 19 efímero (`pgvector/pgvector:0.8.7-pg19-trixie`, o `ci:verify postgres` en el cluster de pruebas):
+  trabajos fallidos de 89 y 91 días con categoría; solo se limpia el de 91 días; un `complete`/`incomplete` antiguo y un
+  `failed` sin categoría no cambian; `errorCode`, `finished_at` y `state` se conservan; la migración 099 se aplica dos
+  veces.

@@ -203,6 +203,7 @@ const MIGRATIONS = [
   { version: "095_public_audit_evidence_retention", file: "095_public_audit_evidence_retention.sql" },
   { version: "096_privacy_observation_failure_diagnostics", file: "096_privacy_observation_failure_diagnostics.sql" },
   { version: "098_public_audit_failure_category", file: "098_public_audit_failure_category.sql" },
+  { version: "099_public_audit_failure_category_retention", file: "099_public_audit_failure_category_retention.sql" },
 ] as const;
 
 export const DEVELOPMENT_SECURITY_MIGRATION_COUNT = MIGRATIONS.length;
