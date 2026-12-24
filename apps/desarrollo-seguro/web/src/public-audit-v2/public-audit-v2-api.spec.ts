@@ -42,7 +42,17 @@ describe("public audit V2 read API", () => {
     const fetchImpl = vi.fn();
     const api = createPublicAuditV2ReadApi(fetchImpl);
 
-    await expect(api.loadHistory("localhost")).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(api.loadHistory("localhost")).rejects.toMatchObject({ code: "hostname_reserved_suffix" });
+    await expect(api.loadHistory("x.test")).rejects.toMatchObject({ code: "hostname_reserved_suffix" });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("rejects a percent sign with hostname_percent_encoding before any request (T6, regla de «%»)", async () => {
+    const fetchImpl = vi.fn();
+    const api = createPublicAuditV2ReadApi(fetchImpl);
+
+    await expect(api.loadHistory("ex%41mple.com")).rejects.toMatchObject({ code: "hostname_percent_encoding" });
+    await expect(api.loadHistory("example%2Ecom")).rejects.toMatchObject({ code: "hostname_percent_encoding" });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 

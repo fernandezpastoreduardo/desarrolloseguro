@@ -6,7 +6,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from "@nestjs/common";
-import { normalizeHostname } from "@desarrolloseguro/core";
+import { normalizePublicAuditHostname } from "@desarrolloseguro/core";
 import { parsePublicAuditV2JobSnapshot, type PublicAuditV2JobSnapshot } from "./public-audit-v2-job-snapshot.js";
 import { validatePublicAuditV2TargetUrl } from "./public-audit-v2-target-url.js";
 import {
@@ -71,14 +71,25 @@ function mapAdmissionError(error: unknown): Error {
   if (error instanceof ServiceUnavailableException) return error;
   const code = error instanceof Error ? error.message : "";
   if (code === "invalid_public_audit_admission") return new BadRequestException(code);
+  if (code === "hostname_reserved_suffix") return new BadRequestException(code);
   if (code === "public_audit_domain_unavailable") return new ConflictException(code);
   return new ServiceUnavailableException(STORAGE_UNAVAILABLE);
 }
 
+/**
+ * Política única V2 (core `normalizePublicAuditHostname`). Un «%» y un nombre o sufijo reservado se rechazan
+ * con su código propio; el resto de entradas inválidas conserva `invalid_hostname`.
+ */
 function normalizeRequestHostname(input: unknown): string {
   try {
-    return normalizeHostname(input);
-  } catch {
+    return normalizePublicAuditHostname(input);
+  } catch (error) {
+    if (error instanceof Error && error.message === "hostname_percent_encoding") {
+      throw new BadRequestException("hostname_percent_encoding");
+    }
+    if (error instanceof Error && error.message === "hostname_reserved_suffix") {
+      throw new BadRequestException("hostname_reserved_suffix");
+    }
     throw new BadRequestException("invalid_hostname");
   }
 }

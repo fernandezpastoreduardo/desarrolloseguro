@@ -52,6 +52,62 @@ describe("PublicAuditV2AdmissionService.requestAnalysis", () => {
     expect(queue.enqueue).not.toHaveBeenCalled();
   });
 
+  it.each(["localhost", "x.test", "x.localhost", "printer.local", "x.invalid", "x.example", "x.internal", "x.onion", "x.home.arpa"])(
+    "rejects reserved hostname %s with hostname_reserved_suffix without touching storage (H6)",
+    async (hostInput) => {
+      const { service, queue } = build();
+      const failure = await service.requestAnalysis(hostInput, body).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(BadRequestException);
+      expect(failure).toMatchObject({ message: "hostname_reserved_suffix" });
+      expect(queue.enqueue).not.toHaveBeenCalled();
+    },
+  );
+
+  it("the host «%» rule does not apply to a URL path: %20 in the target URL is refused for its own reason (H6)", async () => {
+    const { service, queue } = build();
+    const failure = await service.requestAnalysis("example.org", { authorized: true, targetUrl: "https://example.org/%20" })
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(BadRequestException);
+    expect(failure).toMatchObject({ message: "invalid_public_audit_v2_request" });
+    expect(queue.enqueue).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["ex%41mple.org", "ex%41mple.org"],
+    ["example%2Eorg", "example%2Eorg"],
+    ["  example%2eorg  ", "example%2eorg"],
+  ])("rejects percent-encoded hostname %s with hostname_percent_encoding without touching storage", async (_label, hostInput) => {
+    const { service, queue } = build();
+    const failure = await service.requestAnalysis(hostInput, body).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(BadRequestException);
+    expect(failure).toMatchObject({ message: "hostname_percent_encoding" });
+    expect(queue.enqueue).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["127.0.0.1", "invalid_hostname"],
+    ["example.org/path", "invalid_hostname"],
+    ["example.org:443", "invalid_hostname"],
+    ["example.org..", "invalid_hostname"],
+    ["exa mple.org", "invalid_hostname"],
+    ["", "invalid_hostname"],
+  ])("keeps the admission code %s -> %s for other invalid hostnames", async (hostInput, code) => {
+    const { service, queue } = build();
+    await expect(service.requestAnalysis(hostInput, body)).rejects.toMatchObject({ status: 400, message: code });
+    expect(queue.enqueue).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["xn--bcher-kva.de", "xn--bcher-kva.de"],
+    ["bücher.de", "xn--bcher-kva.de"],
+    ["WWW.Example.ORG.", "www.example.org"],
+  ])("still accepts valid hostname %s as %s", async (hostInput, canonical) => {
+    const { service, queue } = build();
+    await expect(service.requestAnalysis(hostInput, { authorized: true, targetUrl: `https://${canonical}/` }))
+      .resolves.toMatchObject({ hostname: canonical });
+    expect(queue.enqueue).toHaveBeenCalledWith(canonical, `https://${canonical}/`);
+  });
+
   it("maps capacity to 503 with its public code", async () => {
     const { service } = build({ enqueue: vi.fn<Enqueue>().mockResolvedValue({ outcome: "capacity_reached" }) });
     await expect(service.requestAnalysis("example.org", body)).rejects.toMatchObject({ message: "public_audit_v2_capacity_reached" });

@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
-import { assertCanonicalScanHostname } from "@desarrolloseguro/persistence";
+import { normalizePublicAuditHostname } from "@desarrolloseguro/core";
+import { ScanHostnameError } from "@desarrolloseguro/persistence";
 import type { PublicAuditV2Admission, PublicAuditV2JobReader, PublicAuditV2RequestQueue } from "./public-audit-v2-admission.tokens.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
@@ -8,7 +9,7 @@ export class PostgresPublicAuditV2RequestQueue implements PublicAuditV2RequestQu
   constructor(private readonly pool: Pick<Pool, "query">) {}
 
   async enqueue(hostname: string, targetUrl: string): Promise<PublicAuditV2Admission> {
-    assertCanonicalScanHostname(hostname);
+    assertCanonicalPublicAuditHostname(hostname);
     const result = await this.pool.query<{ outcome: unknown; job_id: unknown }>(
       "SELECT outcome, job_id FROM public.ds_enqueue_public_audit($1, $2)",
       [hostname, targetUrl],
@@ -56,6 +57,18 @@ export class PostgresPublicAuditV2JobReader implements PublicAuditV2JobReader {
       reportId: row.report_id,
     };
   }
+}
+
+/** Compuerta de canonicidad de la cola V2: política única V2; mismo código de error que la capa de persistencia. */
+function assertCanonicalPublicAuditHostname(input: unknown): string {
+  let canonical: string;
+  try {
+    canonical = normalizePublicAuditHostname(input);
+  } catch {
+    throw new ScanHostnameError("scan_hostname_not_canonical");
+  }
+  if (canonical !== input) throw new ScanHostnameError("scan_hostname_not_canonical");
+  return canonical;
 }
 
 function toIso(input: unknown): unknown {
