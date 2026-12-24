@@ -60,10 +60,4 @@
     color: var(--ds-status-fail-ink);
     background: var(--ds-status-fail-bg);
   }
-
-  &__hint {
-    margin: 0;
-    color: var(--ds-text-muted);
-    font-size: tk.$type-note;
-  }
 }

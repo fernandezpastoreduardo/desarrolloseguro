@@ -90,3 +90,17 @@ Provisionales en registro llano. Fuente: `apps/desarrollo-seguro/web/src/public-
 | DS-1 | Subtítulo de «Notas por partes» con notas | Resultado de las partes que ya medimos. Las demás se incorporarán en futuras versiones de la evaluación. | Provisional; sustituye, solo con notas, al subtítulo aprobado «Dimensiones previstas para futuras versiones de la evaluación.», que deja de ser exacto. |
 | DS-2 | Frase bajo el subtítulo, con notas | Cada parte se calcula por separado. Una parte sin cifra no se mide en este informe y no suma ni resta en la evaluación global. | Provisional; sustituye, solo con notas, a «Todavía no calculamos puntuaciones independientes por dimensión…». |
 | DS-3 | Estado de una parte medida sin cifra | «No aplica» (la parte no corresponde a este sitio) y «No evaluada» (no se pudo medir en este informe) | Reutiliza etiquetas aprobadas en otros bloques (dictámenes n.º 16 y n.º 18); su uso como estado de una dimensión está sin comprobar. |
+
+## Entrada de `/app/v2/`: botón y errores del dominio (ENT1, 2026-12-24)
+
+Textos de interfaz sin contenido legal, sin comprobar. Fuente: `apps/desarrollo-seguro/web/src/public-audit-v2/copy/request-view-copy.ts`. Los textos de «%» y de nombres reservados no cambian.
+
+| Id | Dónde se ve | Literal |
+|---|---|---|
+| ENT-1 | Botón de la entrada | Auditar |
+| ENT-2 | Campo vacío | Escribe un dominio. |
+| ENT-3 | Entrada con «@» | No escribas correos ni usuarios: solo la dirección de la web. |
+| ENT-4 | Entrada con espacios | La dirección no puede llevar espacios. |
+| ENT-5 | Dirección IP | Una dirección IP no vale. Escribe el nombre de la web. |
+| ENT-6 | Nombre sin punto | Al dominio le falta la terminación, lo que va después del punto. |
+| ENT-7 | Cualquier otra entrada no válida | Eso no parece la dirección de una web. Revisa que esté bien escrita. |

@@ -82,7 +82,10 @@ de lectura V2 sigue sin exponer ningún `POST`.
 
 ## Web (`/app/v2/`)
 
-- Sección «Solicitar análisis»: campo de dominio y botón de envío. Sin casilla
+- Sección «Solicitar análisis»: campo de dominio y botón «Auditar», sin placeholder de ejemplo ni pista bajo el campo.
+  La entrada se comprueba antes de llamar a la API y el error, en lenguaje llano y según la causa (vacío, usuario o «@»,
+  espacios, dirección IP, sin terminación, otro), aparece justo debajo del campo. «%» y nombres reservados conservan
+  sus textos aprobados. Sin casilla
   ni texto de autorización: Enter en el campo y el botón envían la misma petición.
   Validación local del dominio antes de llamar a la API.
   El campo admite pegar una dirección web, que se reduce a su dominio (ver

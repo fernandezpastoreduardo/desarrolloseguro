@@ -18,9 +18,10 @@ ven y se leen las cuatro vistas (solicitar, progreso, informe e historial) está
 2. Escribe el dominio o pega la dirección de la web. Solo se analiza el dominio: el esquema, la ruta, la
    consulta, el fragmento y el puerto se descartan. Las direcciones con usuario o contraseña, las IP, `localhost`
    y los sufijos reservados se rechazan.
-3. Pulsa **Solicitar análisis** o pulsa Enter en el campo del dominio. El análisis se lanza directamente,
+3. Pulsa **Auditar** o pulsa Enter en el campo del dominio. El análisis se lanza directamente,
    sin casillas ni confirmaciones (la casilla de autorización se retiró). Cualquier persona puede solicitar el análisis de cualquier dominio
    público; no hace falta cuenta.
+   Si la entrada no vale, el motivo aparece debajo del campo y no se envía nada.
 4. Se abre la vista de progreso, con su propia dirección:
    `/app/v2/?audit-job=<id>&audit-host=<dominio>`. Puedes guardar o compartir el enlace y recargar la
    página: el seguimiento se reanuda con el mismo identificador. Se actualiza sola cada 5 segundos, hasta
