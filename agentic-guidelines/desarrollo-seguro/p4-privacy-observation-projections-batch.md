@@ -33,6 +33,11 @@ El builder seguirá evaluando los criterios y componiendo `PrivacyAssessment`.
   alcance de observación del navegador.
 - El nombre del archivo o módulo no debe insinuar certificación ni conclusión
   legal: son proyecciones de evidencia observada.
+- `isSafeHostname` acepta un hostname DNS de hasta 253 caracteres cuyas etiquetas
+  son alfanuméricas o con guion interno, de 1 a 63 caracteres cada una (incluye
+  punycode `xn--`, dígitos, mayúsculas y un punto inicial o final opcional). Rechaza
+  etiquetas vacías (`a..b`), etiquetas que empiezan o acaban en guion, etiquetas de
+  más de 63 caracteres y guion bajo.
 
 ## Criterios de aceptación
 
