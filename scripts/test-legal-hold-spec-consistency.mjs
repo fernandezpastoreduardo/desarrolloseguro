@@ -37,7 +37,19 @@ assert.ok(
 // Las preguntas 6, 8 quedan cerradas por el dictamen LH1; no pueden seguir marcadas como abiertas en sus subpuntos.
 const cerradas = spec.split("Cerrada por el dictamen LH1").length - 1;
 assert.ok(cerradas >= 2, `las preguntas 6 y 8 deben marcarse como cerradas por el dictamen LH1 (encontradas: ${cerradas})`);
-assert.ok(spec.includes("Pendiente 6.a"), "la pregunta 6.a debe seguir pendiente: el dictamen LH1 no la resuelve");
+// Dictamen 35 (punto 1) cierra la 6.a: 12 meses desde la publicación o hasta su sustitución, lo que antes ocurra.
+const DICTAMEN35_PATH = "agentic-guidelines/desarrollo-seguro/legal-dictamen-35.md";
+const dictamen35 = await readFile(DICTAMEN35_PATH, "utf8").catch(() => "");
+assert.ok(
+  dictamen35.includes("12 meses desde su publicación o hasta que sean sustituidos por una versión posterior, lo que ocurra antes"),
+  "falta el literal del punto 1 del dictamen 35 (plazo de 12 meses)",
+);
+assert.ok(spec.includes("legal-dictamen-35.md"), "la spec debe enlazar el dictamen 35");
+assert.ok(
+  spec.includes("hasta que sean sustituidos por una versión posterior, lo que ocurra antes"),
+  "la spec debe recoger el plazo de 12 meses del dictamen 35 (6.a cerrada)",
+);
+assert.ok(!spec.includes("Pendiente 6.a"), "la pregunta 6.a ya no debe figurar como pendiente");
 for (const abierta of [
   "(b) qué ocurre con el informe o su resumen",
   "(c) si las clases candidato/acreditado",
