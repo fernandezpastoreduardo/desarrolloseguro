@@ -9,7 +9,7 @@ const describePostgres = isSafePostgresTestTarget(ADMIN_DATABASE_URL, process.en
   ? describe
   : describe.skip;
 const MIGRATION_103 = new URL("../migrations/103_public_audit_report_retention.sql", import.meta.url);
-const MIGRATION_104 = new URL("../migrations/104_public_audit_report_retention_hold.sql", import.meta.url);
+const MIGRATION_105 = new URL("../migrations/105_public_audit_report_retention_hold.sql", import.meta.url);
 const EXPIRED_DAYS = 100;
 const REPORT_WINDOW_DAYS = 90;
 const INACTIVITY_WINDOW_DAYS = 30;
@@ -228,8 +228,8 @@ describePostgres.sequential("public audit report retention with linked jobs Post
     expect(await reportExists(heldReportId)).toBe(true);
   });
 
-  it("applies migrations 103 and 104 twice; the registry has no foreign key to reports", async () => {
-    for (const file of [MIGRATION_103, MIGRATION_104]) {
+  it("applies migrations 103 and 105 twice; the registry has no foreign key to reports", async () => {
+    for (const file of [MIGRATION_103, MIGRATION_105]) {
       const sql = readFileSync(file, "utf8");
       await admin.query(sql);
       await admin.query(sql);

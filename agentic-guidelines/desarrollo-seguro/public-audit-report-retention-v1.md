@@ -1,6 +1,6 @@
 # Retención de informes públicos con trabajo asociado v1 (R1)
 
-> Estado: migraciones 103 (trabajo conserva su fila; API; planificador) y 104 (dictamen 34: sin exclusión por evidencia
+> Estado: migraciones 103 (trabajo conserva su fila; API; planificador) y 105 (dictamen 34: sin exclusión por evidencia
 > publicada; bloqueo solo por hold activo; registro de evidencias sin FK al informe). Texto literal del dictamen:
 > [`legal-dictamen-34.md`](legal-dictamen-34.md), sección A1.
 
@@ -29,15 +29,15 @@
 
 1. **El trabajo conserva su fila (103).** La FK es `ON DELETE SET NULL`. Al borrar el informe, el trabajo conserva estado,
    fechas, código y categoría; pierde solo `report_id`.
-2. **El registro de evidencias sobrevive al informe (104).** Las FK de `ds_public_audit_evidence_retention.report_id` y de
+2. **El registro de evidencias sobrevive al informe (105).** Las FK de `ds_public_audit_evidence_retention.report_id` y de
    `ds_public_audit_evidence_retention_events.report_id` se eliminan; la columna guarda el identificador sin referenciarlo.
    Motivo: el registro (clase, fechas de publicación, retirada y conservación, eventos) no contiene evidencia personal
    y el dictamen lo mantiene tras el borrado del informe. Sin este cambio, el borrado del informe fallaría. La tabla de
    eventos sigue siendo inmutable; esta migración no la modifica.
-3. **Un hold activo bloquea la purga de ese informe (104).** Las dos purgas excluyen un informe si existe una fila de
+3. **Un hold activo bloquea la purga de ese informe (105).** Las dos purgas excluyen un informe si existe una fila de
    `ds_public_audit_evidence_retention` con su `report_id` y `hold_status = 'active'`. Afecta solo al expediente con hold.
    Un hold levantado no bloquea. Un hold sin informe (evidencia no publicada) no afecta a las purgas de informes.
-4. **Sin exclusión por evidencia publicada (104).** Un informe con evidencia publicada y sin hold activo se purga a los 90
+4. **Sin exclusión por evidencia publicada (105).** Un informe con evidencia publicada y sin hold activo se purga a los 90
    días como cualquier otro.
 5. **Informes no vencidos intactos.** Los cortes y ventanas (90 y 30 días) no cambian.
 6. **Diagnóstico por etapa (103).** `retention_reports_purge_failed`, `retention_inactive_purge_failed` y
@@ -70,8 +70,8 @@ elimina la evidencia detallada en ese plazo y queda dentro del máximo de 12 mes
 ## Migraciones
 
 - **103** (`103_public_audit_report_retention.sql`): FK de trabajos `ON DELETE SET NULL`; purgas con exclusión de informes
-  con registro de evidencia (regla sustituida por la 104).
-- **104** (`104_public_audit_report_retention_hold.sql`): elimina las FK de `report_id` en el registro de evidencias y sus
+  con registro de evidencia (regla sustituida por la 105).
+- **105** (`105_public_audit_report_retention_hold.sql`): elimina las FK de `report_id` en el registro de evidencias y sus
   eventos; sustituye las purgas: sin exclusión por evidencia, con bloqueo solo por hold activo.
 
 Ambas son repetibles. Dependen de 085, 086 y 095; no de 100, 101 ni 102.
@@ -87,7 +87,7 @@ Ambas son repetibles. Dependen de 085, 086 y 095; no de 100, 101 ni 102.
 5. Informe de 100 días con evidencia publicada y hold activo: no se borra y la llamada no falla; los demás vencidos sí.
 6. Informe de 100 días con hold levantado: se borra.
 7. La purga de inactividad (30 días, `on_demand`) cumple 1, 2, 5 y 6 con su propio corte.
-8. Las migraciones 103 y 104 se aplican dos veces sin error y sobre `main` sin 100 a 102.
+8. Las migraciones 103 y 105 se aplican dos veces sin error y sobre `main` sin 100 a 102.
 9. El planificador notifica la etapa fallida con su código seguro y ejecuta las demás.
 
 ## Límites
