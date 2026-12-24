@@ -18,7 +18,7 @@ históricos sin evaluación `privacy-v1` no reciben una nota global combinada.
 
 ## Cómo se realiza el análisis
 
-Cada análisis usa Chromium 1.65.0 en un contenedor efímero y un proxy de salida
+Cada análisis usa Chromium 1.66.1 en un contenedor efímero y un proxy de salida
 dedicado. El navegador se configura en español (`es-ES`) y zona horaria de
 Madrid; el informe identifica ese contexto. Solo se visita `/` del host
 analizado. Se observan la carga inicial, aceptar, rechazar, la persistencia del

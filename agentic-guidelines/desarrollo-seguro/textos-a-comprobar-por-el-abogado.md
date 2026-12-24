@@ -18,14 +18,36 @@ Sin textos pendientes: aprobados por el dictamen n.º 19 (Consulta 14). Decidido
 
 Sin textos pendientes: aprobados por el dictamen n.º 19 (Consulta 14). Decidido por el abogado (dictamen 19), sustituye a la decisión previa: LV6-1 («Reconocimiento visual asistido por IA»), LV6-2 («Método:») y el descargo breve del reconocimiento visual (nivel 1, siempre visible fuera del plegable) son literales del dictamen. El descargo completo y la línea de método siguen los textos ya aprobados.
 
-## Pendiente de consulta (dictamen 19)
+## Aprobados por el dictamen 26-27-28 (2026-12-24)
 
-| Id | Ubicación | Texto | Motivo |
+Sin textos pendientes en esta sección. Literales y reglas en `legal-dictamen-26-27-28.md` (§28.4). Decidido por el abogado, sustituye a la decisión previa del dictamen 19 cuando procede.
+
+| Id | Ubicación | Texto | Estado |
 |---|---|---|---|
-| LV6-1 | `web/src/public-audit-v2/copy/luna-vision-copy.ts`, `LUNA_VISION_HEADING`; título dentro del plegable técnico de «Cómo se hizo» | Reconocimiento visual | La spec no da el rótulo del apartado. |
-| LV6-2 | `web/src/public-audit-v2/copy/luna-vision-copy.ts`, `LUNA_VISION_METHOD_LABEL`; etiqueta delante de la línea de método | Método: | La spec da la línea pero no la etiqueta que la introduce. |
-| RIA-1 | Sin implementar. Candidato para «Cómo se hizo» (descargo del reconocimiento visual, nivel 2) | El Reglamento europeo de Inteligencia Artificial no impone indistintamente una etiqueta visible para cualquier utilización interna de IA. La obligación concreta depende del sistema y del uso efectuado. La transparencia aquí recomendada constituye una garantía metodológica adicional de DesarrolloSeguro. | El ejemplo del dictamen 19 incluye una fecha «27.07.2026» cuyo sentido no está claro. No se publica hasta que el abogado la aclare. |
-| T5-5 | Sin implementar. Solo si hay que mostrar la comprobación no ejecutada (cuarto supuesto de T5-4) | Etiqueta «No evaluada». Texto: «No se ha realizado la comprobación específica de la presencia de un mecanismo visible de consentimiento.» | El dictamen 19 lo deja condicionado a que se muestre; hoy no se muestra. |
+| LV6-1 | `web/src/public-audit-v2/copy/luna-vision-copy.ts`, `LUNA_VISION_HEADING`; título dentro del plegable técnico de «Cómo se hizo» | Reconocimiento visual | Aprobado por el dictamen 26-27-28 (2026-12-24). |
+| LV6-2 | `web/src/public-audit-v2/copy/luna-vision-copy.ts`, `LUNA_VISION_METHOD_LABEL`; etiqueta delante de la línea de método | Método: | Aprobado por el dictamen 26-27-28 (2026-12-24). |
+| RIA-1 | Candidato para «Cómo se hizo» (descargo del reconocimiento visual, nivel 2). Sin implementar. | El Reglamento europeo de Inteligencia Artificial no impone indistintamente una etiqueta visible para cualquier utilización interna de IA. La obligación concreta depende del sistema y del uso efectuado. La transparencia aquí recomendada constituye una garantía metodológica adicional de DesarrolloSeguro. | Aprobado por el dictamen 26-27-28 (2026-12-24), sin fecha. |
+| T5-5 | Sin implementar. Solo si hay que mostrar la comprobación no ejecutada (cuarto supuesto de T5-4) | Etiqueta «No evaluada». Texto: «No se ha realizado la comprobación específica de la presencia de un mecanismo visible de consentimiento.» solo si la comprobación NO se ejecutó; si se ejecutó y no concluye, «No concluyente». | Aprobado por el dictamen 26-27-28 (2026-12-24), con esa condición. |
+
+## Dictamen 29, parte A: literales de fallo (resueltos, aplicados)
+
+Dictamen 29 (2026-12-24), `legal-dictamen-29.md` §A. Resueltos: literales aplicados en `core/src/public-audit-v2-failure-category.ts`, con la frase común una sola vez (en el literal o en la pantalla, nunca ambas).
+
+| Id | Categoría | Estado |
+|---|---|---|
+| F29-A1 | `internal_failure` (sin frase común) | Resuelto: aplicado por el dictamen 29 (2026-12-24). |
+| F29-A2 | `timeout_probe` y `timeout_model` | Resuelto: aplicado por el dictamen 29 (2026-12-24). |
+| F29-A3 | `network_error` (no DNS; sustituye el literal DNS del dictamen 27.6) | Resuelto: aplicado por el dictamen 29 (2026-12-24). |
+| F29-A4 | `unprocessable_format` | Resuelto: aplicado por el dictamen 29 (2026-12-24). |
+| F29-A5 | `reproducible_block` (con evidencia acreditada) | Resuelto: aplicado por el dictamen 29 (2026-12-24). |
+
+Pendiente del mismo dictamen: consulta 30 (explicativo de «Notas por partes») en `legal-dictamen-29.md` §E-30. No es un literal de fallo.
+
+## Dominio reservado en el análisis V2 (H6)
+
+| Id | Ubicación | Texto | Estado |
+|---|---|---|---|
+| H6-1 | `core/src/hostname-policy.ts`, `HOSTNAME_RESERVED_SUFFIX_MESSAGE`; mensaje al rechazar un nombre o sufijo reservado en el formulario V2 y en la consulta de `/app/` | Dominio no válido para una auditoría pública: no se admiten nombres de host ni sufijos reservados, como «localhost» o «.test». | Aprobado por el dictamen 29 (2026-12-24). |
 
 ## Transporte V2: protocolos TLS obsoletos (corte 3b-3, hallazgo A)
 
@@ -48,15 +70,23 @@ Resueltos por el dictamen n.º 24 (2026-12-24), decidido por el abogado, sustitu
 
 Resueltos por el dictamen n.º 25 (2026-12-24), decidido por el abogado, sustituye a la decisión previa del desarrollador (dictamen 24): espacios alrededor de `=` dentro de una directiva hacen la cabecera no conforme (ya no se toleran); literal de ausente «No se identificó una cabecera HSTS en las respuestas HTTPS examinadas.»; literal de solo HTTP «Se observó una cabecera HSTS únicamente en una respuesta HTTP. Las cabeceras HSTS recibidas por HTTP no establecen una política HSTS válida.»; nota de preload «Se observó una directiva preload, pero esta comprobación no acredita la inclusión del dominio en una lista preload.». Ver `legal-dictamen-25-logs-hsts-t7-t1.md` §2 (en la memoria del desarrollador) y `public-audit-v2-transport-findings.md`, sección «Dictamen 25 §2».
 
-### Consultas pendientes HSTS
-
-- **Pendiente de confirmar (dictamen 25 frente a 24):** para `preload` con valor, ¿el texto publicado es un literal único combinado («Se observó una política HSTS activa. La cabecera incluía una directiva preload con un formato no reconocido…») o dos frases (literal de activa «Se identificó una política HSTS activa…» más la nota de preload del dictamen 25)? Implementado: dos frases. Mientras no se confirme, no se publica el literal combinado.
-- Queda abierta solo la presentación de las notas de preload y de método en el informe (HSTS-3), que no altera el criterio jurídico. Queda abierta solo la presentación de las notas de preload y de método en el informe (HSTS-3), que no altera el criterio jurídico.
+Aprobado por el dictamen 26-27-28 (2026-12-24), §26.1: para `preload` con valor se usan dos piezas, el estado «Se identificó una política HSTS activa en la respuesta HTTPS examinada.» y la nota metodológica «Se observó una directiva preload, pero esta comprobación no acredita la inclusión del dominio en una lista preload.». El literal combinado queda descartado: esta decisión sustituye al dictamen 24 y elimina la consulta pendiente.
 
 ## Informe V2: lista «Qué faltó para calcular la nota» (P-5, 2026-12-24)
 
-Provisionales, texto llano; fuente `apps/desarrollo-seguro/web/src/public-audit-v2/copy/blocking-observation-copy.ts` y rótulos técnicos en `public-audit-report-copy.ts`.
+Aprobados por el dictamen 26-27-28 (2026-12-24), apartado 28.1. Fuente `apps/desarrollo-seguro/web/src/public-audit-v2/copy/blocking-observation-copy.ts` (literales comprobados en `blocking-observation-copy.spec.ts`); rótulos técnicos del plegable en `public-audit-report-copy.ts`.
 
 - Título: «Qué faltó para calcular la nota». Control: «Consentimiento», «Cabeceras de seguridad». Plegable: «Ver el detalle técnico de cada causa». Respaldo: «No se pudo completar esta comprobación.»
-- Consentimiento: «El navegador de la auditoría no pudo cargar la página porque la navegación fue bloqueada / se agotó el tiempo disponible / por un fallo de red / por otro fallo del navegador.»; legacy: «No se pudo completar la observación del consentimiento.»
-- Cabeceras: «No se encontró el servidor al pedir las cabeceras.»; «No se pudo conectar con el servidor al pedir las cabeceras.»; «La petición de cabeceras no se completó por un fallo de la infraestructura de salida de la auditoría.»; «La petición segura (HTTPS) no obtuvo una respuesta utilizable.»; «La petición HTTP no obtuvo una respuesta utilizable.»; «La respuesta del servidor no tenía un formato que se pudiera leer.»; «La respuesta era más grande de lo que admite esta comprobación.»; «Había más redirecciones seguidas de las que esta comprobación sigue.»; «La página redirige a otro sitio / a otra ruta que esta comprobación no sigue.»; «El certificado no pasó la validación al pedir las cabeceras.»; «No se pudo establecer la conexión cifrada al pedir las cabeceras.»; «La conexión no llegó a completar la petición de cabeceras.»; «La respuesta no incluía todas las cabeceras que se miden.»; «Las cabeceras recibidas eran de una redirección y no se pueden atribuir a la página final.»; legacy: «No se pudieron obtener las cabeceras de la página.»
+- Consentimiento: «No se pudo completar la observación del consentimiento porque la navegación no pudo finalizar.» / «…porque se agotó el tiempo disponible.» / «…debido a un error de red.» / «…debido a otro fallo del navegador.»; genérica: «No se pudo completar la observación del consentimiento.» «La navegación fue bloqueada» solo con categoría de bloqueo acreditada (hoy no existe).
+- Cabeceras (dieciséis, como en 28.1): «No se pudo resolver el nombre del servidor al solicitar las cabeceras.»; «No se pudo conectar con el servidor al solicitar las cabeceras.»; «La petición de cabeceras no se completó debido a un fallo de la infraestructura de salida de la auditoría.»; «La petición segura mediante HTTPS no obtuvo una respuesta utilizable.»; «La petición HTTP no obtuvo una respuesta utilizable.»; «La respuesta del servidor no tenía un formato que se pudiera leer.»; «La respuesta era más grande de lo que admite esta comprobación.»; «Se alcanzó el número máximo de redirecciones que sigue esta comprobación.»; «La comprobación no sigue una redirección a otro sitio.»; «La comprobación no sigue una redirección a otra ruta.»; «El certificado no pasó la validación al solicitar las cabeceras.»; «No se pudo establecer la conexión cifrada al solicitar las cabeceras.»; «La conexión no llegó a completar la petición de cabeceras.»; «La respuesta no incluía todas las cabeceras que mide esta comprobación.»; «Las cabeceras recibidas correspondían a una redirección y no podían atribuirse a la página final.»; «No se pudieron obtener las cabeceras de la página.»
+- Las frases de redirección valen como limitación de la comprobación, no como valoración del sitio.
+
+## Informe V2: «Notas por partes» con notas publicadas (DS, 2026-12-24)
+
+Provisionales en registro llano. Fuente: `apps/desarrollo-seguro/web/src/public-audit-v2/copy/dimension-summary-copy.ts` (`published`). Se ven solo cuando el informe trae `scoreV3.dimensions` y la cifra global no está oculta.
+
+| Id | Dónde se ve | Literal provisional | Estado |
+|---|---|---|---|
+| DS-1 | Subtítulo de «Notas por partes» con notas | Resultado de las partes que ya medimos. Las demás se incorporarán en futuras versiones de la evaluación. | Provisional; sustituye, solo con notas, al subtítulo aprobado «Dimensiones previstas para futuras versiones de la evaluación.», que deja de ser exacto. |
+| DS-2 | Frase bajo el subtítulo, con notas | Cada parte se calcula por separado. Una parte sin cifra no se mide en este informe y no suma ni resta en la evaluación global. | Provisional; sustituye, solo con notas, a «Todavía no calculamos puntuaciones independientes por dimensión…». |
+| DS-3 | Estado de una parte medida sin cifra | «No aplica» (la parte no corresponde a este sitio) y «No evaluada» (no se pudo medir en este informe) | Reutiliza etiquetas aprobadas en otros bloques (dictámenes n.º 16 y n.º 18); su uso como estado de una dimensión está sin comprobar. |

@@ -209,7 +209,7 @@ describe("createPublicAuditV2TransportProcessor", () => {
   it("fails the job with a closed code, without detail, when the isolated run fails", async () => {
     const { instance, onProgress } = processor(async () => { throw new Error("secret internal detail"); });
     const result = await instance.execute(CLAIM, new AbortController().signal);
-    expect(result).toEqual({ outcome: "failed", analysisId: CLAIM.analysisId, failureCode: "capture_failed", stage: "capture" });
+    expect(result).toEqual({ outcome: "failed", analysisId: CLAIM.analysisId, failureCode: "capture_failed", stage: "capture", failureCause: "network_run_failed" });
     expect(onProgress.mock.calls.map(([event]) => event)).toEqual([
       { stage: "target_resolution", code: "started" },
       { stage: "target_resolution", code: "failed" },

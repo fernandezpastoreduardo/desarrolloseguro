@@ -46,7 +46,7 @@
           <p class="eyebrow">02 · DATOS Y FINALIDADES</p>
           <h2 id="privacy-data-title">Qué datos se tratan</h2>
           <ul>
-            <li><strong>Solicitudes al portal:</strong> la configuración de Nginx registra la fecha, el método y la URI completa (incluida la consulta), el estado HTTP, el referente y el user-agent. La dirección que Nginx registra es la del proxy Caddy que se conecta con él; Nginx no está configurado para sustituirla por la IP real del visitante.</li>
+            <li><strong>Solicitudes al portal:</strong> DesarrolloSeguro puede tratar datos técnicos generados durante los análisis y por sus componentes de infraestructura, como fecha y hora, dominio examinado, resultados de conexión, eventos de error, datos técnicos de seguridad y referencias de evidencia. Actualmente, el servidor web no genera registros persistentes de acceso ordinario y conserva únicamente registros de error necesarios para diagnosticar fallos y proteger la infraestructura. Estos registros se conservan durante un plazo limitado y se eliminan o anonimizan dentro del plazo indicado en esta política, salvo que exista una incidencia, reclamación, investigación o deber legal que justifique una conservación adicional.</li>
             <li><strong>URL auditada:</strong> si solicitas un análisis, se procesa la URL HTTPS que introduces, incluida su ruta y consulta. Esta información queda en el informe público. La consulta puede contener datos personales o secretos: no incluyas correos, tokens, credenciales ni datos privados en la URL.</li>
             <li><strong>Informe técnico:</strong> dominio, alcance, fecha, resultados, mediciones y evidencias técnicas limitadas necesarias para explicar la auditoría. El sistema no publica una copia completa de la página analizada.</li>
             <li><strong>Contacto por correo:</strong> dirección y contenido que envíes al responsable, utilizados para responder a tu mensaje.</li>
@@ -68,8 +68,7 @@
           </ul>
           <p>Ambas usan <code>SameSite=Lax</code> y, al servir la web por HTTPS, el atributo <code>Secure</code>. No contienen datos personales ni sensibles. Puedes eliminarlas desde la configuración del navegador; al borrar la cookie del aviso, volverá a aparecer el diálogo informativo.</p>
           <p>Un informe conserva su vigencia durante 60 minutos. Al vencer, deja de ser el informe vigente, pero el enlace público sigue disponible. En producción, los informes se eliminan tras superar 90 días desde su finalización, en un ciclo diario de purga; por ello, pueden permanecer algo más de 90 días.</p>
-          <p>El servidor web utilizado por DesarrolloSeguro no genera registros de acceso persistentes.</p>
-          <p>Los registros técnicos se conservan durante los plazos definidos en la configuración de cada componente y se revisan para limitar su conservación a lo necesario para la seguridad, la operación y la reproducción de los análisis.</p>
+          <p>Otros componentes técnicos pueden conservar durante un plazo limitado datos de conexión necesarios para la seguridad, la operación y la reproducción de los análisis. Los registros rotados, los ficheros activos y los registros del sistema se eliminan o anonimizan dentro de los 30 días, salvo que exista una incidencia, reclamación, investigación o deber legal documentado que justifique una conservación más larga.</p>
         </section>
         <section class="legal-section" aria-labelledby="privacy-recipients-title">
           <p class="eyebrow">05 · DESTINATARIOS Y TRANSFERENCIAS</p>

@@ -20,6 +20,10 @@
       "types": "./dist/public-audit-v2-progress.d.ts",
       "import": "./dist/public-audit-v2-progress.js"
     },
+    "./public-audit-v2-failure-category": {
+      "types": "./dist/public-audit-v2-failure-category.d.ts",
+      "import": "./dist/public-audit-v2-failure-category.js"
+    },
     "./public-service-comparison": {
       "types": "./dist/public-service-comparison.d.ts",
       "import": "./dist/public-service-comparison.js"

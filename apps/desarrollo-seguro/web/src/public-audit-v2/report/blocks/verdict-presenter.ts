@@ -9,6 +9,7 @@ import { legalFindingCardId } from "./legal-finding-card-id.js";
 import { technicalFindingCardId } from "./technical-finding-card-id.js";
 import { getScoreReasonLabel } from "../public-audit-report-score-reason.js";
 import type { PublicAuditReport } from "../report-block.js";
+import type { PublishedDimensions } from "./dimension-summary-model.js";
 import { selectBlockingObservations, type BlockingObservation } from "./blocking-observations.js";
 
 export type VerdictScore =
@@ -50,6 +51,8 @@ export type VerdictModel = {
   readonly scoreHidden: boolean;
   /** `false` cuando el aviso aplica: la nota no entra en rankings, comparativas ni medias (T1). */
   readonly rankingEligible: boolean;
+  /** Notas por parte (T5c) si el informe las publica y la cifra no está oculta; `null` en el resto de casos. */
+  readonly dimensions: PublishedDimensions | null;
 };
 
 function selectDestination(report: PublicAuditReport): VerdictModel["destination"] {
@@ -164,5 +167,6 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     provisionalHttpNote: buildPublicAuditProvisionalHttpNoteTextV1(provisionalHttpNoteApplies),
     scoreHidden: provisionalHttpNoteApplies,
     rankingEligible: !provisionalHttpNoteApplies,
+    dimensions: provisionalHttpNoteApplies ? null : ("scoreV3" in report ? report.scoreV3?.dimensions ?? null : null),
   };
 }

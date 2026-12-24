@@ -19,13 +19,19 @@ clientes.
 - El informe queda vigente 60 minutos. Vencer no lo elimina ni lo hace privado;
   la purga de producción se ejecuta a diario al superar 90 días desde el
   cierre, así que los datos pueden conservarse algo más de 90 días.
-- Nginx envía logs de acceso a stdout y errores warning o superiores a stderr.
-  El formato de acceso puede incluir URI con query, fecha, método, estado,
-  referente y user-agent. El campo de dirección remota de Nginx corresponde al
-  proxy Caddy; Nginx no sustituye ese valor por la IP real del visitante.
-- En el VPS, Docker usa el controlador `json-file` sin opciones de tamaño o
-  rotación. Por eso no existe borrado automático configurado para los logs; la
-  política pública lo indica en lugar de atribuirles un plazo ficticio.
+- Nginx no registra accesos (`access_log off`) y envía a stderr solo los errores
+  de nivel crit (`error_log /dev/stderr crit`). En niveles inferiores Nginx
+  escribe la dirección del cliente en cada error; por eso no se usa `warn`.
+  La prueba `scripts/test-development-security-nginx-log-output.mjs` comprueba
+  con Nginx real que no sale ninguna IP completa por stdout ni stderr.
+- Los contenedores de `compose.production.yaml` usan `json-file` con `max-size`
+  10m y `max-file` 3 (anchor `x-json-file-logging`). La opción se aplica al crear
+  cada contenedor; los existentes conservan su configuración hasta recrearse.
+  No hay rotación por edad: el plazo de los ficheros activos no está garantizado.
+  La política publica el texto A2 del dictamen 34, cuyo plazo de 30 días exige
+  rotación forzada, límite efectivo, configuración conocida de journald y purga
+  verificable. Nada de eso está implementado en esta rama: no desplegar hasta
+  cumplirlo o revisar A2 con el abogado (ver `agentic-guidelines/desarrollo-seguro/legal-dictamen-34.md`).
 - IONOS presta el VPS para la web, API y base de datos y trata allí los datos
   alojados para suministrar la infraestructura. El responsable confirma que la
   configuración actual no transfiere esos datos fuera del EEE.

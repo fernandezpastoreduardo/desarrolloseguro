@@ -6,7 +6,7 @@ import { PublicAuditV2AdmissionService } from "./public-audit-v2-admission.servi
 const JOB = "11111111-1111-4111-8111-111111111111";
 const snapshot = {
   jobId: JOB, hostname: "example.org", profileVersion: "public-audit-v1", state: "queued",
-  queuedAt: "2026-12-15T10:00:00.000Z", startedAt: null, finishedAt: null, progress: null, errorCode: null, reportId: null,
+  queuedAt: "2026-12-15T10:00:00.000Z", startedAt: null, finishedAt: null, progress: null, errorCode: null, failureCategory: null, reportId: null,
 };
 
 type Enqueue = PublicAuditV2RequestQueue["enqueue"];
@@ -50,6 +50,62 @@ describe("PublicAuditV2AdmissionService.requestAnalysis", () => {
     await expect(service.requestAnalysis("127.0.0.1", body)).rejects.toBeInstanceOf(BadRequestException);
     await expect(service.requestAnalysis("example.org", { authorized: true, targetUrl: "https://other.org/" })).rejects.toBeInstanceOf(BadRequestException);
     expect(queue.enqueue).not.toHaveBeenCalled();
+  });
+
+  it.each(["localhost", "x.test", "x.localhost", "printer.local", "x.invalid", "x.example", "x.internal", "x.onion", "x.home.arpa"])(
+    "rejects reserved hostname %s with hostname_reserved_suffix without touching storage (H6)",
+    async (hostInput) => {
+      const { service, queue } = build();
+      const failure = await service.requestAnalysis(hostInput, body).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(BadRequestException);
+      expect(failure).toMatchObject({ message: "hostname_reserved_suffix" });
+      expect(queue.enqueue).not.toHaveBeenCalled();
+    },
+  );
+
+  it("the host «%» rule does not apply to a URL path: %20 in the target URL is refused for its own reason (H6)", async () => {
+    const { service, queue } = build();
+    const failure = await service.requestAnalysis("example.org", { authorized: true, targetUrl: "https://example.org/%20" })
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(BadRequestException);
+    expect(failure).toMatchObject({ message: "invalid_public_audit_v2_request" });
+    expect(queue.enqueue).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["ex%41mple.org", "ex%41mple.org"],
+    ["example%2Eorg", "example%2Eorg"],
+    ["  example%2eorg  ", "example%2eorg"],
+  ])("rejects percent-encoded hostname %s with hostname_percent_encoding without touching storage", async (_label, hostInput) => {
+    const { service, queue } = build();
+    const failure = await service.requestAnalysis(hostInput, body).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(BadRequestException);
+    expect(failure).toMatchObject({ message: "hostname_percent_encoding" });
+    expect(queue.enqueue).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["127.0.0.1", "invalid_hostname"],
+    ["example.org/path", "invalid_hostname"],
+    ["example.org:443", "invalid_hostname"],
+    ["example.org..", "invalid_hostname"],
+    ["exa mple.org", "invalid_hostname"],
+    ["", "invalid_hostname"],
+  ])("keeps the admission code %s -> %s for other invalid hostnames", async (hostInput, code) => {
+    const { service, queue } = build();
+    await expect(service.requestAnalysis(hostInput, body)).rejects.toMatchObject({ status: 400, message: code });
+    expect(queue.enqueue).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["xn--bcher-kva.de", "xn--bcher-kva.de"],
+    ["bücher.de", "xn--bcher-kva.de"],
+    ["WWW.Example.ORG.", "www.example.org"],
+  ])("still accepts valid hostname %s as %s", async (hostInput, canonical) => {
+    const { service, queue } = build();
+    await expect(service.requestAnalysis(hostInput, { authorized: true, targetUrl: `https://${canonical}/` }))
+      .resolves.toMatchObject({ hostname: canonical });
+    expect(queue.enqueue).toHaveBeenCalledWith(canonical, `https://${canonical}/`);
   });
 
   it("maps capacity to 503 with its public code", async () => {

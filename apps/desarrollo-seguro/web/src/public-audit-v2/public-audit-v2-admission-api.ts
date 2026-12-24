@@ -4,7 +4,12 @@ import {
   PUBLIC_AUDIT_V2_PROGRESS_STAGES,
   type PublicAuditV2Progress,
 } from "@desarrolloseguro/core/public-audit-v2-progress";
+import {
+  PUBLIC_AUDIT_V2_FAILURE_CATEGORIES,
+  type PublicAuditV2FailureCategory,
+} from "@desarrolloseguro/core/public-audit-v2-failure-category";
 import { readBoundedJson } from "./public-audit-v2-bounded-json.js";
+import { hostnameInputErrorCode } from "./public-audit-v2-hostname-input.js";
 
 const API_ROOT = "/api/desarrollo-seguro/v1/public-audit-v2";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -29,12 +34,14 @@ export type PublicAuditV2Job = {
   finishedAt: string | null;
   progress: PublicAuditV2Progress | null;
   errorCode: (typeof PUBLIC_AUDIT_V2_ERROR_CODES)[number] | null;
+  /** Categoría cerrada del fallo; ausente o nula fuera de `failed` y en fallos anteriores a la categoría. */
+  failureCategory: PublicAuditV2FailureCategory | null;
   reportId: string | null;
 };
 export type PublicAuditV2Admitted = { hostname: string; jobId: string; state: "queued" | "running" };
 
 export type PublicAuditV2AdmissionErrorCode =
-  | "invalid_input" | "unavailable" | "capacity" | "domain_unavailable" | "rate_limited" | "http_error" | "invalid_response";
+  | "invalid_input" | "hostname_percent_encoding" | "hostname_reserved_suffix" | "unavailable" | "capacity" | "domain_unavailable" | "rate_limited" | "http_error" | "invalid_response";
 
 export class PublicAuditV2AdmissionApiError extends Error {
   constructor(readonly code: PublicAuditV2AdmissionErrorCode, readonly status?: number) {
@@ -119,20 +126,24 @@ function parseAdmitted(input: unknown, hostname: string): PublicAuditV2Admitted 
 }
 
 function parseJob(input: unknown, hostname: string, jobId: string): PublicAuditV2Job {
-  if (!isRecord(input) || !hasExactKeys(input, ["jobId", "hostname", "state", "queuedAt", "startedAt", "finishedAt", "progress", "errorCode", "reportId"]) ||
+  const keys = ["jobId", "hostname", "state", "queuedAt", "startedAt", "finishedAt", "progress", "errorCode", "reportId"];
+  if (!isRecord(input) || !hasExactKeys(input, Object.hasOwn(input, "failureCategory") ? [...keys, "failureCategory"] : keys) ||
       input.hostname !== hostname || typeof input.jobId !== "string" || input.jobId.toLowerCase() !== jobId ||
       !oneOf(PUBLIC_AUDIT_V2_JOB_STATES, input.state)) invalid();
   const state = input.state;
   const progress = input.progress === null ? null : parseProgress(input.progress);
   const errorCode = input.errorCode === null ? null : oneOf(PUBLIC_AUDIT_V2_ERROR_CODES, input.errorCode) ? input.errorCode : invalid();
+  const failureCategory = input.failureCategory === undefined || input.failureCategory === null ? null
+    : oneOf(PUBLIC_AUDIT_V2_FAILURE_CATEGORIES, input.failureCategory) ? input.failureCategory : invalid();
   const reportId = input.reportId === null ? null : typeof input.reportId === "string" && UUID.test(input.reportId) ? input.reportId.toLowerCase() : invalid();
   const finished = state === "complete" || state === "incomplete" || state === "failed";
   if ((state === "complete" || state === "incomplete") !== (reportId !== null) ||
       (state === "failed") !== (errorCode !== null) ||
       (state === "running") !== (progress !== null) ||
-      finished !== (input.finishedAt !== null)) invalid();
+      finished !== (input.finishedAt !== null) ||
+      (failureCategory !== null && state !== "failed")) invalid();
   return {
-    jobId, hostname, state, progress, errorCode, reportId,
+    jobId, hostname, state, progress, errorCode, failureCategory, reportId,
     queuedAt: timestamp(input.queuedAt),
     startedAt: input.startedAt === null ? null : timestamp(input.startedAt),
     finishedAt: input.finishedAt === null ? null : timestamp(input.finishedAt),
@@ -153,8 +164,8 @@ function timestamp(input: unknown): string {
 function normalizeHostname(input: unknown): string {
   try {
     return normalizePublicAuditHostname(input);
-  } catch {
-    throw new PublicAuditV2AdmissionApiError("invalid_input");
+  } catch (error) {
+    throw new PublicAuditV2AdmissionApiError(hostnameInputErrorCode(error));
   }
 }
 

@@ -1,11 +1,11 @@
 import { PUBLIC_AUDIT_V2_STAGES, type PublicAuditV2Job } from "../public-audit-v2-admission-api.js";
 import {
   PROGRESS_CODE_TO_STATUS,
-  PROGRESS_FAILURE_REASONS,
   PROGRESS_STATE_LABELS,
   PROGRESS_STEP_COPY,
   PROGRESS_STEP_STATUS_LABELS,
 } from "./progress-copy.js";
+import { explainFailure, type FailureExplanation } from "./failure-explanation.js";
 
 export type ProgressStepStatus = keyof typeof PROGRESS_STEP_STATUS_LABELS;
 
@@ -35,7 +35,7 @@ export type ProgressView = {
   steps: ProgressStep[];
   motion: ProgressMotion;
   openReport: { reportId: string } | null;
-  failureReason: string | null;
+  failure: FailureExplanation | null;
   startedAt: string | null;
   finishedAt: string | null;
   elapsedMs: number | null;
@@ -88,7 +88,7 @@ export function presentProgress(job: PublicAuditV2Job, now: Date): ProgressView 
     steps,
     motion: progressMotion(job.state, steps),
     openReport: finished && job.reportId !== null ? { reportId: job.reportId } : null,
-    failureReason: job.state === "failed" && job.errorCode !== null ? PROGRESS_FAILURE_REASONS[job.errorCode] : null,
+    failure: job.state === "failed" ? explainFailure(job.failureCategory) : null,
     startedAt: job.startedAt,
     finishedAt: job.finishedAt,
     // Terminado: el tiempo se congela en finishedAt; en curso, corre hasta ahora.

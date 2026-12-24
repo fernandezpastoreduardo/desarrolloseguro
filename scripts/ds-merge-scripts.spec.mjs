@@ -124,8 +124,13 @@ case "$*" in
   "repo view"*) echo "owner/repo" ;;
   *"--json state,baseRefName"*) printf '%s\\n' "$FAKE_PR_STATE" ;;
   *"--json state -q .state"*) printf '%s\\n' "$FAKE_FINAL_STATE" ;;
-  "api repos/owner/repo/branches/main"*) printf '%s\\n' "$FAKE_MAIN_SHA" ;;
+  "api repos/owner/repo/branches/main"*)
+    # Desde la segunda consulta de main devuelve FAKE_MAIN_SHA_LATE si está definido (main avanzó).
+    n=$(grep -c "branches/main" "$FAKE_GH_LOG")
+    if [ "$n" -ge 2 ] && [ -n "\${FAKE_MAIN_SHA_LATE:-}" ]; then printf '%s\\n' "$FAKE_MAIN_SHA_LATE"; else printf '%s\\n' "$FAKE_MAIN_SHA"; fi ;;
   "api repos/owner/repo/actions/runs"*) printf '%s\\n' "$FAKE_RUN" ;;
+  *"--json mergeCommit"*) printf '%s\\n' "$FAKE_MERGE_OID" ;;
+  "api repos/owner/repo/commits/"*) printf '%s\\n' "$FAKE_MERGE_PARENT" ;;
   "pr merge"*) echo merged ;;
 esac
 exit 0
@@ -143,6 +148,8 @@ async function fakeGhEnvironment(overrides) {
     FAKE_FINAL_STATE: "MERGED",
     FAKE_MAIN_SHA: "NEWSHA",
     FAKE_RUN: "1\tcompleted\tsuccess\tNEWSHA",
+    FAKE_MERGE_OID: "MERGEOID",
+    FAKE_MERGE_PARENT: "NEWSHA",
     ...overrides,
   };
   return { dir, env: { PATH: `${bin}:${process.env.PATH}`, ...base } };
@@ -166,7 +173,7 @@ test("ds-safe-merge fusiona con CI verde sobre la base actual y sincroniza main"
     const result = await runSafeMerge(repo, {});
     assert.equal(result.status, 0, result.stdout);
     assert.match(result.stdout, /PR 7: MERGED/);
-    assert.match(result.log, /pr merge 7 --merge/);
+    assert.match(result.log, /pr merge 7 --merge --match-head-commit HEADSHA/);
     assert.doesNotMatch(result.log, /pr close|pr reopen/);
   } finally {
     await rm(repo.root, { recursive: true, force: true });
@@ -210,6 +217,33 @@ test("ds-safe-merge rechaza PR no abierto o con base distinta de main (código 4
     assert.equal(otherBase.status, 4);
     assert.match(otherBase.stdout, /no main/);
     assert.doesNotMatch(otherBase.log, /pr merge/);
+  } finally {
+    await rm(repo.root, { recursive: true, force: true });
+  }
+});
+
+test("ds-safe-merge no fusiona si main avanza entre la comprobación de base y la fusión (código 2)", async () => {
+  const repo = await fixture();
+  try {
+    // La primera consulta ve NEWSHA (la CI probó contra NEWSHA); antes de fusionar main ya es LATESHA.
+    const result = await runSafeMerge(repo, { FAKE_MAIN_SHA_LATE: "LATESHA" });
+    assert.equal(result.status, 2, result.stdout);
+    assert.match(result.stdout, /Base obsoleta/);
+    assert.doesNotMatch(result.log, /pr merge/);
+    assert.match(result.log, /pr close 7/);
+  } finally {
+    await rm(repo.root, { recursive: true, force: true });
+  }
+});
+
+test("ds-safe-merge falla (código 5) si la fusión quedó sobre una base distinta de la comprobada", async () => {
+  const repo = await fixture();
+  try {
+    // La fusión real tiene como primer padre otro SHA: main avanzó dentro de la ventana no cubierta por la re-verificación.
+    const result = await runSafeMerge(repo, { FAKE_MERGE_PARENT: "OTHERSHA" });
+    assert.equal(result.status, 5, result.stdout);
+    assert.match(result.stdout, /BASE NO PROBADA/);
+    assert.match(result.log, /pr merge 7/);
   } finally {
     await rm(repo.root, { recursive: true, force: true });
   }

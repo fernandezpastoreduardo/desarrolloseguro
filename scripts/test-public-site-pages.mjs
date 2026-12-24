@@ -397,10 +397,13 @@ assert.match(privacyPolicy, /contacto@desarrolloseguro\.org/u);
 assert.match(privacyPolicy, /ds-first-entry-notice-dismissed/u);
 assert.match(privacyPolicy, /60 minutos/u);
 assert.match(privacyPolicy, /90 días/u);
-assert.match(privacyPolicy, /El servidor web utilizado por DesarrolloSeguro no genera registros de acceso persistentes\./u);
-assert.match(privacyPolicy, /Los registros técnicos se conservan durante los plazos definidos en la configuración de cada componente y se revisan para limitar su conservación a lo necesario para la seguridad, la operación y la reproducción de los análisis\./u);
-assert.doesNotMatch(privacyPolicy, /se eliminan, como regla general, a los 30 días/u);
-assert.doesNotMatch(privacyPolicy, /no hay rotación ni plazo de borrado automático/u);
+// Dictamen 34, A2 (texto aprobado de retención de logs).
+assert.match(privacyPolicy, /Otros componentes técnicos pueden conservar durante un plazo limitado datos de conexión necesarios para la seguridad, la operación y la reproducción de los análisis\. Los registros rotados, los ficheros activos y los registros del sistema se eliminan o anonimizan dentro de los 30 días, salvo que exista una incidencia, reclamación, investigación o deber legal documentado que justifique una conservación más larga\./u);
+// Dictamen 34, A3 (texto aprobado sobre nginx tras access_log off).
+assert.match(privacyPolicy, /DesarrolloSeguro puede tratar datos técnicos generados durante los análisis y por sus componentes de infraestructura, como fecha y hora, dominio examinado, resultados de conexión, eventos de error, datos técnicos de seguridad y referencias de evidencia\. Actualmente, el servidor web no genera registros persistentes de acceso ordinario y conserva únicamente registros de error necesarios para diagnosticar fallos y proteger la infraestructura\./u);
+assert.doesNotMatch(privacyPolicy, /registra la fecha, el método y la URI completa/u, "nginx must not be described as logging method and full URI");
+assert.doesNotMatch(privacyPolicy, /Los registros técnicos se conservan durante los plazos definidos/u, "the formula replaced by dictamen 34 A2 must not survive");
+assert.doesNotMatch(privacyPolicy, /permanecen hasta que se eliminen manualmente/u, "the old retention sentence must not survive");
 assert.match(privacyPolicy, /artículo 6\.1\.f del RGPD/u);
 assert.match(privacyPolicy, /Según la configuración actual del servicio, confirmada por el responsable, los datos de usuarios alojados no se transfieren fuera del Espacio Económico Europeo/u);
 assert.match(privacyPolicy, /contrato de tratamiento, disponible para VPS/u);

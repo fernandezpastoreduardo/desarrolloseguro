@@ -5,7 +5,7 @@ import {
   isCleanText,
   isSafeHostname,
   matchCookie,
-  normalizeHostname,
+  normalizeObservationHostname,
   thirdPartyHosts,
 } from "./privacy-observation-matching.js";
 import { projectCookieAuditEvidence, projectPublicPrivacyEvidence } from "./privacy-evidence-projection.js";
@@ -42,7 +42,7 @@ describe("privacy observation matchers", () => {
   it("matches known cookies and normalizes safe hostnames without control characters", () => {
     expect(matchCookie("_ga", ".talentoypersonas.com", ["region1.google-analytics.com"]).map(({ ruleId }) => ruleId))
       .toContain("google-analytics-cookie-ga-v1");
-    expect(normalizeHostname(".REGION1.GOOGLE-ANALYTICS.COM.")).toBe("region1.google-analytics.com");
+    expect(normalizeObservationHostname(".REGION1.GOOGLE-ANALYTICS.COM.")).toBe("region1.google-analytics.com");
     expect(isSafeHostname(".region1.google-analytics.com.")).toBe(true);
     expect(isSafeHostname("region1.google-analytics.com\n.evil")).toBe(false);
     expect(isCleanText("cookie_name")).toBe(true);

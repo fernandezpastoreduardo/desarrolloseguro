@@ -10,7 +10,7 @@ const target = { jobId: JOB, hostname: "example.org" };
 const OPTIONS = { intervalMs: 1000, maxPolls: 3 };
 const snap = (patch: Partial<PublicAuditV2Job> = {}): PublicAuditV2Job => ({
   jobId: JOB, hostname: "example.org", state: "queued", queuedAt: "2026-12-15T10:00:00.000Z",
-  startedAt: null, finishedAt: null, progress: null, errorCode: null, reportId: null, ...patch,
+  startedAt: null, finishedAt: null, progress: null, errorCode: null, failureCategory: null, reportId: null, ...patch,
 });
 const running = (stage: NonNullable<PublicAuditV2Job["progress"]>["stage"], code: NonNullable<PublicAuditV2Job["progress"]>["code"]) =>
   snap({ state: "running", startedAt: "2026-12-15T10:00:05.000Z", progress: { stage, code } });
@@ -172,19 +172,54 @@ describe("PublicAuditV2ProgressPage", () => {
     expect(screen.getByText(/ha comprobado solo una parte/u)).toBeInTheDocument();
   });
 
-  it("shows the plain reason and the way out of a failed analysis, without a report link", async () => {
+  it("shows the approved cause and the way out of a failed analysis, without a report link", async () => {
     const loadJob = vi.fn().mockResolvedValue(snap({
-      state: "failed", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "consent_incomplete",
+      state: "failed", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "consent_incomplete", failureCategory: "timeout_page",
     }));
     render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} timeZone="UTC" />);
     await tick(0);
     expect(screen.getAllByText("No se pudo terminar").length).toBeGreaterThan(0);
-    expect(screen.getByText("No se pudo completar la comprobación del consentimiento.")).toBeInTheDocument();
+    expect(screen.getByText("La página no terminó de responder dentro del tiempo previsto para esta observación. La comprobación quedó incompleta.")).toBeInTheDocument();
+    expect(screen.getByText("El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.")).toBeInTheDocument();
+    expect(screen.getByText("De este intento no se emite informe ni nota.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Solicitar de nuevo" })).toHaveAttribute("href", "/app/v2/");
     expect(screen.getByRole("link", { name: "Consultar historial" })).toHaveAttribute("href", "/app/v2/?audit-host=example.org");
     expect(screen.getAllByText("Sin información")).toHaveLength(7);
     expect(screen.queryByRole("link", { name: "Abrir el informe" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/consent_incomplete|Fallo interno|Error de red/u)).not.toBeInTheDocument();
     expect(screen.getByText("Empezó a las 10:00 · terminó a las 10:01")).toBeInTheDocument();
+  });
+
+  it("«Reintentar» pide un único análisis del mismo dominio y navega al trabajo nuevo", async () => {
+    const loadJob = vi.fn().mockResolvedValue(snap({ state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", failureCategory: null }));
+    const requestAnalysis = vi.fn().mockResolvedValue({ jobId: REPORT, hostname: "example.org" });
+    const navigate = vi.fn();
+    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} requestApi={{ requestAnalysis }} navigate={navigate} />);
+    await tick(0);
+    const button = screen.getByRole("button", { name: "Reintentar" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await tick(0);
+    expect(requestAnalysis).toHaveBeenCalledTimes(1);
+    expect(requestAnalysis).toHaveBeenCalledWith("example.org");
+    expect(navigate).toHaveBeenCalledWith(`/app/v2/?audit-job=${REPORT}&audit-host=example.org`);
+  });
+
+  it("si el reintento no se admite muestra el motivo en un aviso y permite repetir", async () => {
+    const loadJob = vi.fn().mockResolvedValue(snap({ state: "failed", finishedAt: "2026-12-15T10:01:00.000Z" }));
+    const requestAnalysis = vi.fn()
+      .mockRejectedValueOnce(new PublicAuditV2AdmissionApiError("capacity"))
+      .mockResolvedValue({ jobId: REPORT, hostname: "example.org" });
+    const navigate = vi.fn();
+    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} requestApi={{ requestAnalysis }} navigate={navigate} />);
+    await tick(0);
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    await tick(0);
+    expect(screen.getByRole("alert")).toHaveTextContent("Hay demasiados análisis en cola. Inténtalo de nuevo en unos minutos.");
+    expect(navigate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    await tick(0);
+    expect(navigate).toHaveBeenCalledOnce();
   });
 
   it("offers the report link when the analysis finished", async () => {

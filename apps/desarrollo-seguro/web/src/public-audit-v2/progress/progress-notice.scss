@@ -21,11 +21,6 @@
     background: var(--ds-status-na-bg);
   }
 
-  &--fail {
-    border-color: var(--ds-danger-border);
-    background: var(--ds-danger-bg);
-  }
-
   &__actions {
     display: flex;
     flex-wrap: wrap;
@@ -36,6 +31,10 @@
     a:not(.ds-progress-notice__button) {
       font-weight: 600;
     }
+  }
+
+  &__error {
+    font-weight: 600;
   }
 
   &__button {
@@ -49,5 +48,10 @@
     font-weight: 700;
     text-decoration: none;
     cursor: pointer;
+
+    &[aria-disabled="true"] {
+      cursor: progress;
+      opacity: 0.7;
+    }
   }
 }

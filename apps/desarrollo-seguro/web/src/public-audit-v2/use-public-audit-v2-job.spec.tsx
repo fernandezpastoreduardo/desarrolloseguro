@@ -8,7 +8,7 @@ const REPORT = "22222222-2222-4222-8222-222222222222";
 const target = { jobId: JOB, hostname: "example.org" };
 const snapshot = (patch: Partial<PublicAuditV2Job> = {}): PublicAuditV2Job => ({
   jobId: JOB, hostname: "example.org", state: "queued", queuedAt: "2026-12-15T10:00:00.000Z",
-  startedAt: null, finishedAt: null, progress: null, errorCode: null, reportId: null, ...patch,
+  startedAt: null, finishedAt: null, progress: null, errorCode: null, failureCategory: null, reportId: null, ...patch,
 });
 const tick = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
 function setup(loadJob: PublicAuditV2JobLoader["loadJob"], options = { intervalMs: 1000, maxPolls: 3 }) {

@@ -1,5 +1,11 @@
 import type { Pool } from "pg";
-import { normalizeHostname, PUBLIC_AUDIT_V2_PROGRESS_CODES, PUBLIC_AUDIT_V2_PROGRESS_STAGES } from "@desarrolloseguro/core";
+import {
+  isPublicAuditV2FailureCategory,
+  normalizePublicAuditHostname,
+  PUBLIC_AUDIT_V2_PROGRESS_CODES,
+  PUBLIC_AUDIT_V2_PROGRESS_STAGES,
+  type PublicAuditV2FailureCategory,
+} from "@desarrolloseguro/core";
 
 const PROFILE_VERSION = "public-audit-v1" as const;
 const MIN_LEASE_DURATION_MS = 30_000;
@@ -76,15 +82,21 @@ export class PostgresPublicAuditJobStore {
     return recovered;
   }
 
-  async fail(jobId: string, leaseToken: string, errorCode: PublicAuditFailureCodeV1): Promise<boolean> {
+  /** Cierra el trabajo como fallido con su código público y su categoría cerrada (sin detalles internos). */
+  async fail(
+    jobId: string, leaseToken: string, errorCode: PublicAuditFailureCodeV1, failureCategory: PublicAuditV2FailureCategory,
+  ): Promise<boolean> {
     assertLeaseIdentity(jobId, leaseToken);
     if (typeof errorCode !== "string" || !FAILURE_CODES.includes(errorCode as PublicAuditFailureCodeV1)) {
       throw new Error("invalid_public_audit_failure_code");
     }
-    const result = await this.pool.query<{ ds_fail_public_audit: unknown }>(
-      "SELECT public.ds_fail_public_audit($1, $2, $3)", [jobId, leaseToken, errorCode],
+    if (!isPublicAuditV2FailureCategory(failureCategory)) {
+      throw new Error("invalid_public_audit_failure_category");
+    }
+    const result = await this.pool.query<{ ds_fail_public_audit_with_category: unknown }>(
+      "SELECT public.ds_fail_public_audit_with_category($1, $2, $3, $4)", [jobId, leaseToken, errorCode, failureCategory],
     );
-    return parseBoolean(result.rows[0]?.ds_fail_public_audit, "public_audit_finish_response_invalid");
+    return parseBoolean(result.rows[0]?.ds_fail_public_audit_with_category, "public_audit_finish_response_invalid");
   }
 }
 
@@ -93,7 +105,7 @@ type ClaimedPublicAuditJobRow = { job_id: unknown; hostname: unknown; profile_ve
 function parseHostnameResponse(input: unknown): string {
   if (typeof input !== "string") throw new Error("public_audit_claim_response_invalid");
   try {
-    if (normalizeHostname(input) !== input) throw new Error();
+    if (normalizePublicAuditHostname(input) !== input) throw new Error();
     return input;
   } catch {
     throw new Error("public_audit_claim_response_invalid");
@@ -107,7 +119,7 @@ function parseTargetUrlResponse(input: unknown, hostname: string): string {
   try {
     const url = new URL(input);
     if ((url.protocol !== "http:" && url.protocol !== "https:") || url.username !== "" || url.password !== "" ||
-        normalizeHostname(url.hostname) !== hostname || url.search !== "" || url.hash !== "" || url.toString() !== input) {
+        normalizePublicAuditHostname(url.hostname) !== hostname || url.search !== "" || url.hash !== "" || url.toString() !== input) {
       throw new Error();
     }
     return input;

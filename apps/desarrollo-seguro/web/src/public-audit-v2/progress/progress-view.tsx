@@ -2,17 +2,16 @@ import type { PublicAuditV2Tracking } from "../public-audit-v2-job-tracking.js";
 import { buildProgressAnnouncement } from "./progress-announcement.js";
 import { ProgressLegend } from "./progress-legend.js";
 import { buildProgressMeta } from "./progress-meta.js";
-import { ProgressNotice } from "./progress-notice.js";
+import { ProgressNotice, type ProgressNoticeRetry } from "./progress-notice.js";
 import type { ProgressView } from "./progress-presenter.js";
 import { StageNow } from "./stage-now.js";
 import { StageTrack } from "./stage-track.js";
 import "./progress-view.scss";
 
-type StateTone = "neutral" | "ok" | "warn" | "fail";
+type StateTone = "neutral" | "ok" | "warn";
 
 function stateTone(view: ProgressView, tracking: PublicAuditV2Tracking): StateTone {
-  if (view.state === "failed") return "fail";
-  if (view.state === "incomplete" || tracking === "stopped") return "warn";
+  if (view.state === "failed" || view.state === "incomplete" || tracking === "stopped") return "warn";
   return view.state === "queued" ? "neutral" : "ok";
 }
 
@@ -24,9 +23,11 @@ export type ProgressViewProps = {
   onOpenReport?: () => void;
   /** Solo en pruebas: fija la zona horaria de las horas mostradas. */
   timeZone?: string;
+  /** Reintento de un análisis fallido: la API de solicitud y la navegación al trabajo nuevo. */
+  retry: ProgressNoticeRetry;
 };
 
-export function ProgressViewPanel({ view, tracking, onResume, onOpenReport, timeZone }: ProgressViewProps) {
+export function ProgressViewPanel({ view, tracking, onResume, onOpenReport, timeZone, retry }: ProgressViewProps) {
   const running = view.state === "queued" || view.state === "running";
   return (
     <>
@@ -45,7 +46,7 @@ export function ProgressViewPanel({ view, tracking, onResume, onOpenReport, time
           <StageNow view={view} onOpenReport={onOpenReport} />
         </div>
       </div>
-      <ProgressNotice view={view} tracking={tracking} onResume={onResume} />
+      <ProgressNotice view={view} tracking={tracking} onResume={onResume} retry={retry} />
       <ProgressLegend steps={view.steps} />
       <div className="ds-progress__live" role="status" aria-live="polite">{buildProgressAnnouncement(view, tracking)}</div>
     </>

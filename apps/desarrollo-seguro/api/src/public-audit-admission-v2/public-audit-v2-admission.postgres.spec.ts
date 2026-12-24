@@ -64,7 +64,7 @@ describePostgres.sequential("public audit V2 admission over PostgreSQL", () => {
     expect(first).toMatchObject({ hostname, state: "queued" });
     expect((await request(hostname)).jobId).toBe(first.jobId);
     await expect(service.getJob(hostname, first.jobId)).resolves.toMatchObject({
-      state: "queued", progress: null, startedAt: null, finishedAt: null, reportId: null, errorCode: null,
+      state: "queued", progress: null, startedAt: null, finishedAt: null, reportId: null, errorCode: null, failureCategory: null,
     });
 
     const claimed = await worker.query<{ job_id: string; lease_token: string }>(
@@ -84,7 +84,7 @@ describePostgres.sequential("public audit V2 admission over PostgreSQL", () => {
 
     await worker.query("SELECT public.ds_fail_public_audit($1, $2, 'capture_failed')", [first.jobId, token]);
     await expect(service.getJob(hostname, first.jobId)).resolves.toMatchObject({
-      state: "failed", progress: null, errorCode: "capture_failed", reportId: null,
+      state: "failed", progress: null, errorCode: "capture_failed", failureCategory: null, reportId: null,
     });
     expect((await service.getJob(hostname, first.jobId)).finishedAt).not.toBeNull();
 
@@ -109,6 +109,19 @@ describePostgres.sequential("public audit V2 admission over PostgreSQL", () => {
       .rejects.toMatchObject({ message: "invalid_hostname" });
     await expect(new PostgresPublicAuditV2RequestQueue(api).enqueue("a.example.net", "https://b.example.net/"))
       .rejects.toThrow("invalid_public_audit_admission");
+    // Coherencia SQL con la regla de «%»: el servicio lo rechaza antes de la base, y ds_enqueue_public_audit
+    // tampoco admite un «%» aunque llegue sin pasar por la API (su charset excluye «%»).
+    await expect(service.requestAnalysis("ex%41mple.example.net", { authorized: true, targetUrl: "https://example.example.net/" }))
+      .rejects.toMatchObject({ message: "hostname_percent_encoding" });
+    await expect(new PostgresPublicAuditV2RequestQueue(api).enqueue("ex%41mple.example.net", "https://ex%41mple.example.net/"))
+      .rejects.toMatchObject({ code: "scan_hostname_not_canonical" });
+    await expect(api.query("SELECT outcome, job_id FROM public.ds_enqueue_public_audit($1, $2)", ["ex%41mple.example.net", "https://ex%41mple.example.net/"]))
+      .rejects.toThrow("invalid_public_audit_admission");
+    // H6: ds_enqueue_public_audit rechaza sufijos reservados con su código propio, aunque llegue sin la API.
+    await expect(service.requestAnalysis("printer.local", { authorized: true, targetUrl: "https://printer.local/" }))
+      .rejects.toMatchObject({ message: "hostname_reserved_suffix" });
+    await expect(api.query("SELECT outcome, job_id FROM public.ds_enqueue_public_audit($1, $2)", ["x.test", "https://x.test/"]))
+      .rejects.toThrow("hostname_reserved_suffix");
   });
 
   it("grants the API admission and status but no queue mutation", async () => {

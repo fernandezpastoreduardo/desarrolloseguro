@@ -1,30 +1,29 @@
 import { useId } from "react";
 import { DIMENSION_SUMMARY_COPY } from "../../copy/dimension-summary-copy.js";
-import { DIMENSION_SUMMARY_ITEMS } from "./dimension-summary-model.js";
+import { DimensionSummaryRow } from "./dimension-summary-item.js";
+import { DIMENSION_SUMMARY_ITEMS, resolveDimensionRowState, type PublishedDimensions } from "./dimension-summary-model.js";
 import "./dimension-summary.scss";
 
 /**
- * Resumen «Notas por partes» (UI-22): las dimensiones con su estado estático «Previsto» o «Próximamente». No recibe datos, no
- * pinta cifras y no depende de si la nota global existe. El anillo discontinuo es decorativo; el nombre y el estado
- * son texto visible y el separador de lectores de pantalla deja el nombre accesible en «Privacidad: próximamente» o «Seguridad: previsto».
+ * Resumen «Notas por partes». Sin `dimensions` (informes anteriores, bandera de publicación apagada o cifra oculta por
+ * el aviso provisional) es el resumen estático de UI-22: todas «Próximamente» o «Previsto», sin cifras. Con `dimensions`
+ * pinta la nota de privacidad, cumplimiento legal y rendimiento; accesibilidad, seguridad y transparencia siguen igual.
  */
-export function DimensionSummaryBlock() {
+export function DimensionSummaryBlock({ dimensions = null }: { dimensions?: PublishedDimensions | null }) {
   const titleId = `ds-dimension-summary-${useId().replace(/:/g, "")}`;
+  const published = dimensions !== null;
   return (
     <section className="ds-dimension-summary" aria-labelledby={titleId}>
       <h3 id={titleId} className="ds-dimension-summary__title">{DIMENSION_SUMMARY_COPY.title}</h3>
-      <p className="ds-dimension-summary__subtitle">{DIMENSION_SUMMARY_COPY.subtitle}</p>
-      <p className="ds-dimension-summary__sentence">{DIMENSION_SUMMARY_COPY.sentence}</p>
+      <p className="ds-dimension-summary__subtitle">
+        {published ? DIMENSION_SUMMARY_COPY.published.subtitle : DIMENSION_SUMMARY_COPY.subtitle}
+      </p>
+      <p className="ds-dimension-summary__sentence">
+        {published ? DIMENSION_SUMMARY_COPY.published.sentence : DIMENSION_SUMMARY_COPY.sentence}
+      </p>
       <ul className="ds-dimension-summary__list">
         {DIMENSION_SUMMARY_ITEMS.map((item) => (
-          <li key={item.key} className="ds-dimension-summary__item" data-dimension={item.key}>
-            <span className="ds-dimension-summary__name">{item.name}</span>
-            <span className="ds-dimension-summary__separator">{DIMENSION_SUMMARY_COPY.screenReaderSeparator}</span>
-            <svg className="ds-dimension-summary__ring" viewBox="0 0 84 84" aria-hidden="true" focusable="false">
-              <circle cx="42" cy="42" r="32" />
-            </svg>
-            <span className="ds-dimension-summary__state">{DIMENSION_SUMMARY_COPY.stateLabels[item.status]}</span>
-          </li>
+          <DimensionSummaryRow key={item.key} item={item} state={resolveDimensionRowState(item, dimensions)} />
         ))}
       </ul>
     </section>
