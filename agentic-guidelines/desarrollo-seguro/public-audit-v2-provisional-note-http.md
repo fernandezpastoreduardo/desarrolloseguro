@@ -8,9 +8,9 @@ Presentación, en el veredicto del informe V2, de la nota provisional cuando se 
 2. hay un hallazgo técnico acreditado `https_redirect_missing` de gravedad `grave` (variante A de `public-audit-v2-transport-findings.md`);
 3. ese hallazgo está acreditado por una respuesta HTTP reproducible (contenido real servido por HTTP; no si es solo sospechado). Condición aprobada en el dictamen 23 A. La regla de activación actual (código **200**) es una implementación provisional; ver «Decisión abierta» más abajo.
 
-Base jurídica: dictamen n.º 23 A y dictamen complementario n.º 25. Literal vigente, aprobado por el abogado en el dictamen 25; decidido por el abogado, sustituye a la decisión previa (el literal del dictamen 23 A: «…por una deficiencia técnica acreditada, conforme a los criterios de evaluación de DesarrolloSeguro…»). No se reescribe:
+Base jurídica: dictamen n.º 23 A, dictamen complementario n.º 25 y dictamen n.º 38 (2026-12-24), punto 6. Literal vigente: el del dictamen 38, que sustituye al del dictamen 25 («…por un hallazgo acreditado…») por instrucción expresa del abogado (norma 32: decidido por el abogado, sustituye a la decisión previa). No se reescribe:
 
-> Nota provisional no disponible. La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo acreditado. La observación quedó incompleta y no permite calcular una nota numérica completa.
+> Nota provisional no disponible. La evaluación global está limitada a un máximo de 50 sobre 100 por una deficiencia técnica acreditada. La observación quedó incompleta y no permite calcular una nota numérica completa.
 
 No incluye: el tope de certificado caducado (regla propia pendiente de consulta al abogado), HSTS, variantes B y C, ni ninguna interfaz nueva.
 
