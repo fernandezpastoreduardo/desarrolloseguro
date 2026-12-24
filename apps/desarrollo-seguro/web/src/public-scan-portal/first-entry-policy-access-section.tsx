@@ -3,7 +3,7 @@ import { type FirstEntryPolicyAccess } from "@desarrolloseguro/core/first-entry-
 
 export function FirstEntryPolicyAccessSection({ access }: { access: FirstEntryPolicyAccess }) {
   const statusLabel = access.status === "pass" ? "Enlace comprobado"
-    : access.status === "fail" ? "Comprobación incumplida"
+    : access.status === "fail" ? "Observación técnica"
       : "No se pudo comprobar";
   const summary = access.reasonCode === "consent_component_link_accessible"
     ? "El aviso de consentimiento contiene un enlace visible y accesible a documentación legal."

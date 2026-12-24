@@ -79,7 +79,7 @@ describe("ReportCategoryCard", () => {
       legalFindings={[{ id: "cookie-before-consent", title: "Cookies de seguimiento previas al consentimiento" }]}
     />);
 
-    expect(screen.getByText("1 incumplimiento legal acreditado")).toBeVisible();
+    expect(screen.getByText("1 hallazgo jurídico acreditado")).toBeVisible();
     expect(screen.getByText("Observación técnica")).toBeVisible();
     expect(screen.getByText("Cookies de seguimiento previas al consentimiento")).toBeVisible();
     expect(document.querySelector(".ds-portal__report-category")).toHaveAttribute("data-legal-violation", "true");

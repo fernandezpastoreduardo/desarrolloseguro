@@ -119,7 +119,7 @@ describe("PublicServiceComparisonSection", () => {
     const section = document.querySelector('[data-embedded="true"]');
     expect(section).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Servicios externos detectados" })).toBeNull();
-    expect(screen.queryByText(/Incumplimiento observado/u)).toBeNull();
+    expect(screen.queryByText(/Observación técnica: se detectó/u)).toBeNull();
     expect(screen.getByText("Declarado · no observado en esta revisión")).toBeVisible();
   });
 });

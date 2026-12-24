@@ -945,7 +945,7 @@ function getReportTakeaway(report: PublicReport, state: string): string {
   const problems = assessed.filter((criterion) => criterion.status === "fail").length;
   const unknown = criteria.length - assessed.length;
   if (report.globalAssessment.legalViolationAccredited) {
-    return "Se ha acreditado un incumplimiento legal; la puntuación global es 0/100. Las valoraciones técnicas por área se muestran por separado.";
+    return "Se ha acreditado un hecho incompatible con el requisito indicado en este informe. La puntuación global es 0/100. Las valoraciones técnicas por área se muestran por separado.";
   }
   if (report.globalAssessment.status === "not_available") {
     return state === "updating"
@@ -958,11 +958,11 @@ function getReportTakeaway(report: PublicReport, state: string): string {
     }
     if (state !== "updating") {
       return problems > 0
-        ? `En Legalidad hay ${problems} criterio${problems === 1 ? "" : "s"} que no se cumple${problems === 1 ? "" : "n"} y ${unknown} que no se pudo${unknown === 1 ? "" : "n"} comprobar.`
+        ? `En Legalidad hay ${problems} criterio${problems === 1 ? "" : "s"} con observación técnica y ${unknown} que no se pudo${unknown === 1 ? "" : "n"} comprobar.`
         : "El informe terminó con comprobaciones sin completar.";
     }
     return problems > 0
-      ? "Hay criterios de Legalidad que no se cumplen y la revisión sigue en curso."
+      ? "Hay criterios de Legalidad con observación técnica y la revisión sigue en curso."
       : "La revisión sigue en curso.";
   }
   if (assessed.length === 0) {
@@ -971,7 +971,7 @@ function getReportTakeaway(report: PublicReport, state: string): string {
       : "El informe terminó sin datos suficientes para una valoración.";
   }
   if (problems > 0) {
-    return `En Legalidad hay ${problems} criterio${problems === 1 ? "" : "s"} que no se cumple${problems === 1 ? "" : "n"}. Consulta el detalle.`;
+    return `En Legalidad hay ${problems} criterio${problems === 1 ? "" : "s"} con observación técnica. Consulta el detalle.`;
   }
   if (unknown > 0) {
     return state === "updating"

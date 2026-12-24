@@ -180,7 +180,7 @@ describe("PublicScanPortal", () => {
     expect(screen.getAllByText("consent_state").length).toBeGreaterThan(0);
     expect(screen.getAllByText(/Sin coincidencia en el catálogo consultado; finalidad no clasificada\./u).length).toBeGreaterThan(0);
     expect(screen.queryByText(/cookies técnicas/u)).not.toBeInTheDocument();
-    expect(screen.queryByText(/incumplimiento legal/u)).not.toBeInTheDocument();
+    expect(screen.queryByText(/hallazgos? jurídicos? acreditados?/iu)).not.toBeInTheDocument();
   });
 
   it("shows complete profile scores when the independent HTTP probe exceeds its size limit", async () => {
@@ -959,7 +959,7 @@ describe("PublicScanPortal", () => {
     await user.click(screen.getByRole("button", { name: SEARCH_BUTTON_NAME }));
 
     expect(await screen.findByRole("heading", { name: "Servicios externos detectados" })).toBeVisible();
-    expect(screen.getByText(/incumplimiento observado: se detectó un servicio externo sin información pública/i)).toBeVisible();
+    expect(screen.getByText(/observación técnica: se detectó un servicio externo sin información pública/i)).toBeVisible();
     expect(screen.getByText("Correcto · observado y explicado")).toBeVisible();
     expect(screen.getAllByText("Servicio observado · sin finalidad declarada")).toHaveLength(2);
     expect(screen.getByText("Declarado · no observado en esta revisión")).toBeVisible();
@@ -1034,7 +1034,7 @@ describe("PublicScanPortal", () => {
     await user.click(screen.getByRole("button", { name: SEARCH_BUTTON_NAME }));
 
     expect(await screen.findByRole("heading", { name: "Acceso a información legal" })).toBeVisible();
-    expect(screen.getByText("Comprobación incumplida")).toBeVisible();
+    expect(screen.getByText("Observación técnica", { selector: "strong" })).toBeVisible();
     expect(screen.getByText(/el aviso de consentimiento no contiene un enlace visible/i)).toBeVisible();
     expect(screen.getByText("Cookie de terceros").parentElement).toHaveTextContent("Detectada");
   });
@@ -1213,7 +1213,7 @@ describe("PublicScanPortal", () => {
     expect(screen.getByRole("img", { name: "Seguridad: 100 de 100 puntos; 1 de 4 aspectos evaluados" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Rendimiento: sin puntuación; 0 de 1 aspectos evaluados" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Superadas: 1 de 8 criterios (13%)" })).toBeVisible();
-    expect(screen.getByRole("img", { name: "Incumplimientos detectados: 0 de 8 criterios (0%)" })).toBeVisible();
+    expect(screen.getByRole("img", { name: "Observación técnica: 0 de 8 criterios (0%)" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Sin resultado: 7 de 8 criterios (88%)" })).toBeVisible();
     expect(screen.getByText(/instrucciones que ayudan al navegador a proteger/i)).toBeVisible();
     expect(screen.getByText("Política que restringe contenido cargado (CSP)")).toBeInTheDocument();
@@ -1570,7 +1570,8 @@ describe("PublicScanPortal", () => {
     render(<PublicScanPortal />);
 
     expect(await screen.findByRole("img", { name: "Puntuación global: 0 de 100 puntos" })).toBeVisible();
-    expect(screen.getByText("Incumplimientos legales acreditados")).toBeVisible();
+    expect(screen.getByText("Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro")).toBeVisible();
+    expect(screen.getByText("Se ha acreditado un hecho incompatible con el requisito indicado en este informe. La puntuación global es 0/100. Las valoraciones técnicas por área se muestran por separado.")).toBeVisible();
     expect(screen.getAllByText("Cookie no esencial antes del consentimiento").length).toBeGreaterThan(0);
     expect(screen.getAllByText(/LSSI, artículo 22\.2/u)[0]).toBeVisible();
     expect(screen.queryByText(/38\.4\.g|39\.1\.c|43\.1|Multa legal máxima/u)).toBeNull();
@@ -1844,7 +1845,7 @@ describe("PublicScanPortal", () => {
     await user.click(screen.getAllByRole("button", { name: "Ver detalle" })[1]);
     expect(await screen.findByText(/coincidencias con la tabla local Analytics\/Marketing: 1/i)).toBeInTheDocument();
     expect(screen.getByText(/no se interactuó con el banner de consentimiento/i)).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: /Incumplimientos detectados: 1 de 8 criterios/ })).toBeVisible();
+    expect(screen.getByRole("img", { name: /Observación técnica: 1 de 8 criterios/ })).toBeVisible();
   });
 
   it("shows domain-v2 tracker and response evidence in readable categories", async () => {

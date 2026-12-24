@@ -17,6 +17,26 @@ No incluye `public-audit-v2` (ni su copy publicado), la auditoría privada ni Gr
    en tema claro el texto de los chips usa la tinta `--ds-danger-ink` (contraste AA).
 4. **Multa judicial a Vueling:** sin ninguna mención en el producto público.
 5. **Casilla de autorización** (componente común con `/app/v2/`).
+6. **Literales del dictamen 39, punto 2** (tabla siguiente): sustituyen en `/app/`, la home y `para-empresas` a los textos
+   no aprobados. Ningún texto presenta una infracción, multa o sanción como consecuencia automática.
+
+## Literales del dictamen 39, punto 2
+
+| Dónde | Literal |
+|---|---|
+| Título del bloque de hallazgos (`/app/`), título de la lente legal (home) y de la tarjeta 05 (`para-empresas`) | «Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro» |
+| Recuento (ficha de categoría y home) | «3 hallazgos jurídicos acreditados» («1 hallazgo jurídico acreditado») |
+| Resumen con hallazgo (`/app/`) y criterio fallido sin texto propio | «Se ha acreditado un hecho incompatible con el requisito indicado en este informe.» |
+| Texto de la lente legal (home) y tarjeta 01 (`para-empresas`) | «La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente.» |
+
+Compuestos con esos literales y con «Observación técnica» (dictamen 38, B3), pendientes de confirmar por el abogado: la
+entradilla de la home («…y hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro»), «En Legalidad hay N
+criterios con observación técnica», «Hay controles con observación técnica», «Observación técnica: se detectó un servicio
+externo…», el nivel «Observación técnica» del gráfico y la etiqueta de acceso a la política.
+
+Sin cambiar, también pendientes: «Problema detectado», las negaciones («No se detectaron incumplimientos…»,
+«No se detectó un incumplimiento…»), «sin base legal» en la cinta de la home, los textos de `metodologia.html` y el motivo
+de certificación «existe un incumplimiento crítico» que sirve la API sin que `/app/` lo muestre.
 
 ## Casilla en `/app/`
 

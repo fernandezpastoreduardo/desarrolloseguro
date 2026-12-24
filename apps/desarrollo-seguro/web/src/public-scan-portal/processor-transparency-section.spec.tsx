@@ -144,7 +144,7 @@ describe("ProcessorTransparencySection", () => {
 
     const evidence = screen.getByText("Cómo se revisa la información").closest("details");
     await user.click(within(evidence!).getByText("Cómo se revisa la información"));
-    expect(within(evidence!).getByText("Incumplimiento observado: se detectó un servicio externo sin información pública del sitio que identifique su finalidad.")).toBeVisible();
+    expect(within(evidence!).getByText("Observación técnica: se detectó un servicio externo sin información pública del sitio que identifique su finalidad.")).toBeVisible();
     expect(within(evidence!).getByText("metrics.example.net")).toBeVisible();
     expect(within(evidence!).getByText(/Versión del catálogo oficial aplicado/u)).toHaveTextContent("2026-11");
   });

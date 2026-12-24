@@ -195,7 +195,7 @@ const sceneDomains = [...scene.matchAll(/\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,
 assert.ok(sceneDomains.length >= 3, "scene names its example data sources");
 for (const domain of sceneDomains) assert.match(domain, /\.example$/u, `${domain} in the scene is a reserved example domain`);
 assert.match(scene, />56<\/span>/u, "scene states the final ethical score in the markup");
-assert.match(scene, /3 infracciones acreditadas/u, "scene states the three accredited infractions");
+assert.match(scene, /3 hallazgos jurídicos acreditados/u, "scene states the three accredited legal findings (dictamen 39, 2)");
 // Cinta de hallazgos y cinco lentes (T6, lámina v3).
 const heroEnd = home.indexOf("</section>", home.indexOf('<section class="home-scan-hero"')) + "</section>".length;
 const tickerStart = home.indexOf('<div class="home-ticker"');
@@ -229,6 +229,12 @@ assert.match(lenses, /<dd>7 cookies no técnicas antes de decidir<\/dd>/u, "lega
 assert.match(lenses, /<dd>Art\. 22\.2 LSSI-CE<\/dd>/u, "legal lens cites Art. 22.2 LSSI-CE");
 assert.match(lenses, /<dd>AEPD<\/dd>/u, "legal lens names the AEPD as competent body");
 assert.match(lenses, /<p class="home-lens__stamp">OBSERVACIÓN TÉCNICA<\/p>/u, "legal lens carries a methodological stamp (dictamen 38, B3)");
+assert.ok(lenses.includes(">Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro</h3>"), "legal lens title is the approved block literal (dictamen 39, 2)");
+assert.ok(lenses.includes("<p class=\"home-lens__text\">La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente.</p>"), "legal lens text is the approved prudent literal (dictamen 39, 2)");
+assert.match(home, />3 hallazgos jurídicos acreditados<\/small>/u, "home score note uses the approved count (dictamen 39, 2)");
+for (const file of ["desarrollo-seguro/index.html", "desarrollo-seguro/para-empresas.html"]) {
+  assert.doesNotMatch(await readFile(file, "utf8"), /infracci|incumplimientos? (?:legal|concreto)|nombre y apellidos/iu, `${file} keeps only approved legal wording (dictamen 39, 2)`);
+}
 assert.doesNotMatch(home, /INFRACCIÓN ACREDITADA|>Infracción:</u, "no sanction-suggesting chip on the home (dictamen 38, B3)");
 for (const file of ["desarrollo-seguro/index.html", "desarrollo-seguro/para-empresas.html"]) {
   const page = await readFile(file, "utf8");
@@ -327,7 +333,7 @@ const audienceExpectations = {
     steps: 0,
   },
   "desarrollo-seguro/para-empresas.html": {
-    h2: ["La calidad se demuestra en cómo funciona el servicio", "Entender antes de cambiar", "Mejorar el software que ya tenéis", "Crear desde el inicio con criterios éticos", "La evidencia permite nombrar incumplimientos concretos"],
+    h2: ["La calidad se demuestra en cómo funciona el servicio", "Entender antes de cambiar", "Mejorar el software que ya tenéis", "Crear desde el inicio con criterios éticos", "Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro"],
     ordinals: ["01 / RESPONSABILIDAD", "02 / ANÁLISIS", "03 / ADECUACIÓN", "04 / DESARROLLO", "05 / EJEMPLOS LEGALES DOCUMENTADOS"],
     steps: 2, // Sin el precedente de la multa judicial (dictamen 38, B4).
   },

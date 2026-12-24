@@ -5,7 +5,7 @@ type PublicEthicsCriterion = PublicReport["ethicsAssessment"]["criteria"][number
 
 const EVALUATION_LEVELS = [
   { id: "passed", label: "Superadas", statuses: ["pass"] },
-  { id: "findings", label: "Incumplimientos detectados", statuses: ["fail"] },
+  { id: "findings", label: "Observación técnica", statuses: ["fail"] },
   { id: "unknown", label: "Sin resultado", statuses: ["unknown"] },
 ] as const;
 
@@ -18,7 +18,7 @@ export function BetaEvaluationCharts({ criteria }: { criteria: PublicEthicsCrite
           <h3 id="beta-evaluation-heading">Niveles de evaluación</h3>
         </div>
         <p>
-          Un incumplimiento detectado significa que la comprobación se ejecutó y falló; sin resultado significa que no pudo completarse.
+          «Observación técnica» significa que la comprobación se ejecutó y falló; sin resultado significa que no pudo completarse.
         </p>
       </div>
       <div className="ds-portal__beta-charts">

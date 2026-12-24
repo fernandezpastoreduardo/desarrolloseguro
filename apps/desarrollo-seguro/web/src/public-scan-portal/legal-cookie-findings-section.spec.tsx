@@ -40,7 +40,7 @@ describe("LegalCookieFindingsSection", () => {
   it("presents the accredited finding, the duty precept, authority and observed facts, without fine or sanction articles (AMT1)", () => {
     render(<LegalCookieFindingsSection findings={[finding]} />);
 
-    const section = screen.getByRole("region", { name: "Incumplimientos legales acreditados" });
+    const section = screen.getByRole("region", { name: "Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro" });
     expect(within(section).getByRole("heading", { name: finding.title })).toBeVisible();
     expect(within(section).getAllByText(/LSSI, artículo 22\.2/u)[0]).toBeVisible();
     expect(within(section).getByText("Observación técnica")).toBeVisible();

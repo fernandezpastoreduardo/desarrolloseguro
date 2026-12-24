@@ -10,7 +10,7 @@ export function getPublicServiceComparisonSummary(comparison: PublicServiceCompa
     return "No se encontró información pública suficiente para conocer y contrastar los servicios externos del sitio.";
   }
   if (comparison.reasonCode === "observed_service_undisclosed") {
-    return "Incumplimiento observado: se detectó un servicio externo sin información pública del sitio que identifique su finalidad.";
+    return "Observación técnica: se detectó un servicio externo sin información pública del sitio que identifique su finalidad.";
   }
   if (comparison.reasonCode === "provider_documentation_contradiction") {
     return "Se confirmó una contradicción entre lo que declara el sitio y la documentación oficial de un proveedor.";

@@ -595,7 +595,7 @@ test(
   await expect(page.getByText(/Comprobación:/i).first()).toBeVisible();
   await expect(page.getByText(/Qué implica:/i).first()).toBeVisible();
   await expect(page.locator(".ds-portal__report-takeaway")).toBeVisible();
-  await expect(page.getByText("Hay controles observados que no se cumplen")).toBeVisible();
+  await expect(page.getByText("Hay controles con observación técnica")).toBeVisible();
   await page.getByRole("button", { name: "Cerrar detalle" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const internalAudit = page.getByRole("region", { name: "Lo que ocurre dentro de Grumphya" });
