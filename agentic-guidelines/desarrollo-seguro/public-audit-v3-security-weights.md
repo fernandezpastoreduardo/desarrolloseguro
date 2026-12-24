@@ -12,7 +12,10 @@ v2: pasar la rúbrica a v3 queda pendiente.
 Controles (SEC4W-2, punto 2): C1–C5 entran en la puntuación de Seguridad; C6 (cookies) queda no medido con motivo
 `rule_pending_decision` hasta resolver P4 y P9, y la nota es provisional. Tope TLS: con Seguridad evaluada, un hallazgo
 `tls_certificate_expired` limita la nota solo si el módulo confirma exposición efectiva (`tlsCap.applies`, dictamen 34
-E3), una sola vez por informe (mínimo de los topes activos); sin Seguridad evaluada se mantiene el tope del hallazgo. Pendientes: textos de la Consulta 30, mediciones C1–C5 a la nota, C6 «no
+E3), una sola vez por informe (mínimo de los topes activos); sin Seguridad evaluada se mantiene el tope del hallazgo.
+Revisión REV2 (SEC4W-3): F1, el texto base de la nota de un informe V3 es propio (`score-basis-presenter.ts`); F2, un
+informe con rúbrica V3 sin `scoreV3` es metodología «current» en el historial y su nota es la de su rúbrica; F4, prueba
+de que la penalización compartida cambia la V3 y no la V2 (`public-audit-rubric-v3-shared-evidence.spec.ts`). Pendientes: textos de la Consulta 30, mediciones C1–C5 a la nota, C6 «no
 medido», dictamen 37 (pesos por control, regla de cookies compartidas).
 
 Fuentes: dictamen 31 (Seguridad y pesos fijos), dictamen 33 y Consulta 30 (fórmula y renormalización), dictamen 34

@@ -106,13 +106,15 @@ function getCausalRuleRefs(): readonly string[] {
 }
 
 function toHistoryEntry(report: PublicAuditPublishedReportV2): PublicAuditV2HistoryEntry {
-  const current = report.scoreV3 !== undefined;
+  // SEC4W (REV2 F2): un informe con rúbrica V3 es metodología actual aunque no lleve scoreV3; su nota es la de su rúbrica.
+  const scoreV3 = report.scoreV3;
+  const current = scoreV3 !== undefined || report.rubricVersion === "public-audit-rubric-v3";
   return {
     reportId: report.reportId,
     hostname: report.hostname,
     status: report.status,
     completedAt: report.completedAt,
-    score: current ? report.scoreV3!.score : report.score.value,
+    score: scoreV3 !== undefined ? scoreV3.score : report.score.value,
     methodology: current ? "current" : "previous",
     provisionalHttpNote: evaluatePublicAuditProvisionalHttpNoteForReportV1(report),
   };
