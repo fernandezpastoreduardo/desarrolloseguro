@@ -694,6 +694,9 @@ stage('runner_complete', 'completed');
 process.stdout.write('LAB-04 real UI retry, cookie phases, performance profiles and report passed\n');
 await browser.close();
 NODE
+# mktemp/umask 077 crea el runner con modo 0600 propiedad del host; el contenedor del navegador
+# lo lee como pwuser (uid distinto) y fallaba con EACCES antes de llegar a la UI.
+chmod 0444 "$TEMP_ROOT/ui-runner.mjs"
 
 wait_for_log() {
   local needle=$1 timeout=$2 start=$SECONDS logs state

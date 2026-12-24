@@ -56,6 +56,13 @@ test("LAB-04 proves browser retry, persisted cookie phases, and both performance
   assert.match(runner, /--network "\$\{PROJECT\}-egress"/u);
 });
 
+test("LAB-04 makes the browser runner readable by the container user (EE1: EACCES con umask 077)", () => {
+  // El runner se escribe con umask 077 (modo 0600, propiedad del host) y el contenedor lo lee como pwuser.
+  assert.match(runner, /chmod 0444 "\$TEMP_ROOT\/ui-runner\.mjs"/u);
+  assert.ok(runner.indexOf('chmod 0444 "$TEMP_ROOT/ui-runner.mjs"') > runner.indexOf("cat > \"$TEMP_ROOT/ui-runner.mjs\""));
+  assert.ok(runner.indexOf('chmod 0444 "$TEMP_ROOT/ui-runner.mjs"') < runner.indexOf('docker run --interactive --name "$UI_CONTAINER"'));
+});
+
 test("LAB-04 preflights fixture HTTPS on the isolated egress network before browser execution", () => {
   const preflight = runner.indexOf("LAB fixture HTTPS network probe passed");
   const browser = runner.indexOf('"$WORKER_DIR/ui-runner.mjs" <"$UI_STDIN"');
