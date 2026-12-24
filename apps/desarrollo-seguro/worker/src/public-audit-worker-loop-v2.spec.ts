@@ -626,6 +626,28 @@ describe("public audit worker loop V2 stalled job", () => {
     }
   });
 
+  it("does not fail a job when the worker is shut down in the middle of a long stage", async () => {
+    vi.useFakeTimers();
+    try {
+      const controller = new AbortController();
+      const ports = dependencies(controller, {
+        claimNext: oneClaim(controller),
+        execute: vi.fn(async (_input, signal: AbortSignal) => { await untilAborted(signal); return successResult(); }),
+      });
+      const run = createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
+
+      await vi.advanceTimersByTimeAsync(250_000);
+      controller.abort();
+      await vi.advanceTimersByTimeAsync(400_000);
+      await run;
+
+      expect(ports.fail).not.toHaveBeenCalled();
+      expect(ports.publish).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each(["progress", "activity"] as const)(
     "does not cut a job longer than five minutes whose internal steps keep reporting %s", async (kind) => {
       vi.useFakeTimers();

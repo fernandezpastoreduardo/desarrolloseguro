@@ -1,8 +1,9 @@
 # Trabajo V2 sin avance: fallo temprano y vista de error (W5)
 
 Decisión provisional del desarrollador (2026-12-24, ítem «Error interno del análisis V2» de `wanna-bes.md`): un trabajo V2
-que pasa 5 minutos sin avanzar de fase se considera fallido; la pantalla lo explica en lenguaje llano y ofrece reintentar
-a mano. No cambia las categorías de fallo ni su detección (`public-audit-v2-failure-categories.md`).
+que pasa 5 minutos sin avanzar se considera fallido; la pantalla lo explica en lenguaje llano y ofrece reintentar a mano.
+La regla solo se aplica con el worker vivo (lease vigente). Con el lease caducado (worker caído o despliegue) el trabajo se
+reintenta como hasta ahora. No cambia las categorías de fallo ni su detección (`public-audit-v2-failure-categories.md`).
 
 ## 1. Por qué no basta con mirar la fase pública
 
@@ -26,18 +27,13 @@ coordinador, con límite de 245 s para el navegador (más la preparación y limp
   `public_processor_stalled`.
 - El plazo global de 435 s no cambia.
 
-## 3. Lease caducado (worker caído o publicación incierta)
+## 3. Lease caducado (worker caído o despliegue)
 
-Migración 102. Columnas `furthest_stage` y `stage_advanced_at`, mantenidas por un disparador: la marca solo cambia al
-alcanzar una fase posterior a todas las anteriores, también entre intentos.
+Sin cambios ni migración: `ds_recover_expired_public_audits` devuelve el trabajo a la cola y solo lo termina como
+`failed` / `lease_expired` tras 3 intentos, dure lo que dure la fase en la que estaba. Cada intento tiene su propio plazo
+sin avance. Al apagar el worker no se falla ningún trabajo.
 
-`ds_recover_expired_public_audits` termina el trabajo como `failed` / `lease_expired` (conservando la fase) si ya lleva 3
-intentos **o** si la última fase nueva es de hace más de 5 minutos. Si no, lo devuelve a la cola como antes. Un trabajo con
-lease vigente nunca se toca; un trabajo en curso al migrar (sin marca) se recupera como antes.
-
-Límites: aquí solo se ve la fase pública, así que un despliegue o caída en mitad de una fase larga hace fallar el trabajo
-en vez de reintentarlo; y la recuperación corre dentro del worker, así que sin ningún worker vivo nada cambia de estado
-hasta que vuelve uno.
+Límite: la recuperación corre dentro del worker, así que sin ningún worker vivo nada cambia de estado hasta que vuelve uno.
 
 ## 4. Vista de error
 
@@ -47,7 +43,8 @@ texto provisional ERR-1 de `textos-a-comprobar-por-el-abogado.md`. No atribuye e
 
 ## 5. Pruebas
 
-- `public-audit-worker-loop-v2.spec.ts`: fallo a los 300 s sin avance; trabajo de 400 s con avance no se corta.
+- `public-audit-worker-loop-v2.spec.ts`: fallo a los 300 s sin avance; trabajo de 400 s con avance no se corta; apagado en
+  mitad de una fase larga, sin `fail`.
 - `public-audit-v2-browser-processor.spec.ts`: aviso tras cada ejecución del coordinador.
-- `public-audit-v2-queue-lease.postgres.spec.ts`: recuperación según la última fase nueva.
+- `public-audit-v2-queue-lease.postgres.spec.ts`: lease caducado en mitad de una fase de 10 minutos → reintento.
 - `progress-page.spec.tsx`: texto ERR-1.
