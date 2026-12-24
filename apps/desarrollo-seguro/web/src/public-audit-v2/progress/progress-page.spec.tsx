@@ -10,7 +10,7 @@ const target = { jobId: JOB, hostname: "example.org" };
 const OPTIONS = { intervalMs: 1000, maxPolls: 3 };
 const snap = (patch: Partial<PublicAuditV2Job> = {}): PublicAuditV2Job => ({
   jobId: JOB, hostname: "example.org", state: "queued", queuedAt: "2026-12-15T10:00:00.000Z",
-  startedAt: null, finishedAt: null, progress: null, errorCode: null, reportId: null, ...patch,
+  startedAt: null, finishedAt: null, progress: null, errorCode: null, failureCategory: null, reportId: null, ...patch,
 });
 const running = (stage: NonNullable<PublicAuditV2Job["progress"]>["stage"], code: NonNullable<PublicAuditV2Job["progress"]>["code"]) =>
   snap({ state: "running", startedAt: "2026-12-15T10:00:05.000Z", progress: { stage, code } });

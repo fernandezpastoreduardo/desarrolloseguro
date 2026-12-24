@@ -6,7 +6,7 @@ import { PublicAuditV2AdmissionService } from "./public-audit-v2-admission.servi
 const JOB = "11111111-1111-4111-8111-111111111111";
 const snapshot = {
   jobId: JOB, hostname: "example.org", profileVersion: "public-audit-v1", state: "queued",
-  queuedAt: "2026-12-15T10:00:00.000Z", startedAt: null, finishedAt: null, progress: null, errorCode: null, reportId: null,
+  queuedAt: "2026-12-15T10:00:00.000Z", startedAt: null, finishedAt: null, progress: null, errorCode: null, failureCategory: null, reportId: null,
 };
 
 type Enqueue = PublicAuditV2RequestQueue["enqueue"];

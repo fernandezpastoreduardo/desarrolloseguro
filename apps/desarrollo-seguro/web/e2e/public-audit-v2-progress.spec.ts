@@ -10,7 +10,7 @@ const JOB_ROUTE = `**/api/desarrollo-seguro/v1/public-audit-v2/domains/${HOST}/j
 type Snapshot = Record<string, unknown>;
 const snapshot = (patch: Snapshot): Snapshot => ({
   jobId: JOB, hostname: HOST, state: "queued", queuedAt: "2026-12-15T10:00:00.000Z", startedAt: null,
-  finishedAt: null, progress: null, errorCode: null, reportId: null, ...patch,
+  finishedAt: null, progress: null, errorCode: null, failureCategory: null, reportId: null, ...patch,
 });
 const running = (stage: string, code: string): Snapshot =>
   snapshot({ state: "running", startedAt: "2026-12-15T10:00:05.000Z", progress: { stage, code } });

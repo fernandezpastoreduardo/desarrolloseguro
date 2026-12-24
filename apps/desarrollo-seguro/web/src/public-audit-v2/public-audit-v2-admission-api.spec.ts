@@ -6,7 +6,7 @@ const REPORT = "22222222-2222-4222-8222-222222222222";
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const job = (patch: Record<string, unknown> = {}) => ({
   jobId: JOB, hostname: "example.org", state: "queued", queuedAt: "2026-12-15T10:00:00.000Z",
-  startedAt: null, finishedAt: null, progress: null, errorCode: null, reportId: null, ...patch,
+  startedAt: null, finishedAt: null, progress: null, errorCode: null, failureCategory: null, reportId: null, ...patch,
 });
 const apiWith = (response: Response | Error) => {
   const fetchMock = vi.fn(async () => { if (response instanceof Error) throw response; return response; });
@@ -54,6 +54,10 @@ describe("loadJob", () => {
     expect((await apiWith(json(done)).api.loadJob("example.org", JOB)).reportId).toBe(REPORT);
     const failed = job({ state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "capture_failed" });
     expect((await apiWith(json(failed)).api.loadJob("example.org", JOB)).errorCode).toBe("capture_failed");
+    const categorized = job({ state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "capture_failed", failureCategory: "timeout_global" });
+    expect((await apiWith(json(categorized)).api.loadJob("example.org", JOB)).failureCategory).toBe("timeout_global");
+    const legacy = job({ state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "capture_failed", failureCategory: null });
+    expect((await apiWith(json(legacy)).api.loadJob("example.org", JOB)).failureCategory).toBeNull();
   });
 
   it.each([
@@ -62,6 +66,8 @@ describe("loadJob", () => {
     ["complete w/o report", job({ state: "complete", finishedAt: "2026-12-15T10:01:00.000Z" })],
     ["failed w/ unlisted code", job({ state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "stack" })],
     ["bad timestamp", job({ queuedAt: "yesterday" })],
+    ["category outside the vocabulary", job({ state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "capture_failed", failureCategory: "restricted_access_maybe" })],
+    ["category on a queued job", job({ failureCategory: "timeout_global" })],
   ])("rejects %s", async (_n, body) => {
     expect(await code(apiWith(json(body)).api.loadJob("example.org", JOB))).toBe("invalid_response");
   });

@@ -231,7 +231,7 @@ async function mockV2Admission(page: Page, jobId: string): Promise<string[]> {
       contentType: "application/json",
       body: JSON.stringify({
         jobId, hostname: "example.org", state: "queued", queuedAt: "2026-12-15T10:00:00.000Z", startedAt: null,
-        finishedAt: null, progress: null, errorCode: null, reportId: null,
+        finishedAt: null, progress: null, errorCode: null, failureCategory: null, reportId: null,
       }),
     });
   });
