@@ -52,10 +52,17 @@ const RESERVED_HOSTNAMES: unknown[] = [
   "router.home.arpa",
 ];
 
+// Mínimo exigido por el dictamen 29: localhost, .localhost, .test, .invalid y .example.
+const REQUIRED_RESERVED_SAMPLES = ["localhost", "x.localhost", "tienda.test", "x.invalid", "tienda.example"];
+
 // Etiquetas que solo se parecen a un sufijo reservado: deben seguir aceptándose.
 const RESERVED_LOOKALIKES = ["local.example.com", "testsite.com", "notlocalhost.com", "invalid-site.org", "example.net"];
 
 describe("public audit hostname policy parity", () => {
+  it.each(REQUIRED_RESERVED_SAMPLES)("rechaza el mínimo reservado del dictamen 29 con hostname_reserved_suffix: %s", (hostname) => {
+    expect(() => normalizePublicAuditHostname(hostname)).toThrow("hostname_reserved_suffix");
+  });
+
   it.each(RESERVED_HOSTNAMES)("rechaza el nombre o sufijo reservado con hostname_reserved_suffix (V2): %s", (hostname) => {
     expect(() => normalizePublicAuditHostname(hostname)).toThrow("hostname_reserved_suffix");
     expect(() => normalizeHostname(hostname)).toThrow("invalid_hostname");
