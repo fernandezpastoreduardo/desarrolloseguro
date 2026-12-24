@@ -795,6 +795,100 @@ describe("ScanJobProcessor", () => {
     );
   });
 
+  it("rejects an invalid progress event and persists only the generic executor failure", async () => {
+    const store = makeStore(JOB);
+    const updateScanProgress = vi.fn().mockResolvedValue(true);
+    const executor = {
+      execute: vi.fn(async (
+        _job: ClaimedScanJob,
+        _signal: AbortSignal,
+        onProgress?: (event: unknown) => Promise<void>,
+      ) => {
+        await onProgress?.({ aspect: "not-an-aspect", state: "running" });
+        return RESULT;
+      }),
+    };
+    const processor = new ScanJobProcessor(
+      { ...store, updateScanProgress } as typeof store & { updateScanProgress: typeof updateScanProgress },
+      executor,
+    );
+
+    await expect(processor.processNext()).resolves.toBe("retrying");
+    expect(updateScanProgress).toHaveBeenCalledOnce();
+    expect(updateScanProgress).toHaveBeenCalledWith(
+      JOB.id,
+      JOB.leaseToken,
+      expect.objectContaining({
+        aspects: expect.objectContaining({ ethics: "pending" }),
+      }),
+    );
+    expect(store.completeScan).not.toHaveBeenCalled();
+    expect(store.failScan).toHaveBeenCalledWith(
+      JOB.id,
+      JOB.leaseToken,
+      "executor_failed",
+      3,
+      { stage: "executor", code: "executor_application_failed" },
+    );
+    expect(JSON.stringify(vi.mocked(store.failScan).mock.calls)).not.toContain(
+      "scan_progress_event_invalid",
+    );
+  });
+
+  it("stops with lease_lost when the progress update reports a replaced lease", async () => {
+    const store = makeStore(JOB);
+    // Initial progress write succeeds; the progress write for the event reports the lease is gone.
+    const updateScanProgress = vi
+      .fn()
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    // The guarded store rejects a stale-token failure write with ScanLeaseLostError.
+    vi.mocked(store.failScan).mockRejectedValue(new ScanLeaseLostError());
+    const executor = {
+      execute: vi.fn(async (
+        _job: ClaimedScanJob,
+        _signal: AbortSignal,
+        onProgress?: (event: unknown) => Promise<void>,
+      ) => {
+        await onProgress?.({ aspect: "ethics", state: "running" });
+        return RESULT;
+      }),
+    };
+    const processor = new ScanJobProcessor(
+      { ...store, updateScanProgress } as typeof store & { updateScanProgress: typeof updateScanProgress },
+      executor,
+    );
+
+    await expect(processor.processNext()).resolves.toBe("lease_lost");
+    expect(updateScanProgress).toHaveBeenCalledTimes(2);
+    expect(store.completeScan).not.toHaveBeenCalled();
+    // Documents current behaviour: the progress loss is not flagged as leaseLost, so the
+    // processor still attempts a failure write with the stale token and relies on the store.
+    expect(store.failScan).toHaveBeenCalledWith(
+      JOB.id,
+      JOB.leaseToken,
+      "executor_failed",
+      3,
+      { stage: "executor", code: "executor_application_failed" },
+    );
+  });
+
+  it("documents that an invalid claimed hostname leaves the job unclosed until its lease expires", async () => {
+    const unsafeJob = { ...JOB, hostname: "127.0.0.1" };
+    const store = makeStore(unsafeJob);
+    const executor = { execute: vi.fn().mockResolvedValue(RESULT) };
+    const processor = new ScanJobProcessor(store, executor);
+
+    await expect(processor.processNext()).rejects.toThrow("invalid_hostname");
+    // Current behaviour: the job was claimed but is neither failed nor released here;
+    // it stays leased and is only recovered later by recoverExpiredLeases.
+    expect(store.claimNextScan).toHaveBeenCalledOnce();
+    expect(store.renewScanLease).not.toHaveBeenCalled();
+    expect(store.failScan).not.toHaveBeenCalled();
+    expect(store.completeScan).not.toHaveBeenCalled();
+    expect(executor.execute).not.toHaveBeenCalled();
+  });
+
   function makeStore(job: ClaimedScanJob | null): ScanJobStore & {
     claimNextScan: ReturnType<typeof vi.fn>;
     recoverExpiredLeases: ReturnType<typeof vi.fn>;
