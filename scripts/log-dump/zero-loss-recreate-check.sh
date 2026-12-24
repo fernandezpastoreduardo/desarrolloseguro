@@ -79,7 +79,7 @@ else
 fi
 
 export DS_LOG_DUMP_DOCKER_LOG_DIR=/var/lib/docker/containers DS_LOG_DUMP_STATE_DIR="$D/state"
-export DS_LOG_DUMP_PROJECT="$P" DS_LOG_DUMP_NOW="$(date -u +%s)" DS_LOG_NGINX_ERROR_DIR="$D/nginx"
+export DS_LOG_DUMP_PROJECT="$P" DS_LOG_DUMP_NOW="$(date -u +%s)" DS_LOG_NGINX_ERROR_DIR="$D/nginx" DS_LOG_JSON_FAIL_BYTES=52428800
 export DS_LOG_RECREATE_COMPOSE_FILE="$D/compose.yaml"
 export DS_LOG_RECREATE_SERVICES="development-security-worker development-security-api"
 export DS_LOG_RECREATE_NGINX_SERVICE=development-security-web DS_LOG_RECREATE_GATE="$D/gate.sh"

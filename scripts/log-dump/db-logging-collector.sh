@@ -6,6 +6,9 @@
 # Uso:  db-logging-collector.sh check   → solo comprobaciones previas (no reinicia, no cambia nada)
 #       db-logging-collector.sh apply   → guarda valores previos, ALTER SYSTEM, UN reinicio, comprobaciones posteriores
 #       db-logging-collector.sh revert  → restaura los valores previos guardados, UN reinicio, comprobación
+#       db-logging-collector.sh quiet   → log_connections y log_disconnections a off recargando la configuración (sin reinicio)
+# NOTA (datos reales, 2026-12-24): PostgreSQL escribe a su json-file; el volumen es ~0,005 MB/h. apply/revert NO se
+# recomiendan: logging_collector solo se activaría si se justifica como lo más simple. Ver persistent-logs-dump.md §20.9.
 # Códigos: 0 ok · 2 configuración · 4 fuera de ventana · 5 comprobación previa fallida · 6 falta aprobación ·
 #          7 ya aplicado (no se reinicia otra vez) · 8 comprobación posterior fallida → revertido (rc 0 de revert) ·
 #          9 comprobación posterior fallida y la reversión también falla (intervención manual).
@@ -23,7 +26,7 @@ die() { echo "db-logging-collector: $*" >&2; exit "$1"; }
 need() { eval "v=\${$1-}"; [ -n "$v" ] || die 2 "falta la variable $1"; }
 
 mode=${1-}
-case "$mode" in check|apply|revert) ;; *) die 2 "uso: $0 check|apply|revert" ;; esac
+case "$mode" in check|apply|revert|quiet) ;; *) die 2 "uso: $0 check|apply|revert|quiet" ;; esac
 for v in DS_DB_CONTAINER DS_DB_SUPERUSER DS_DB_STATE_DIR DS_DB_WINDOW_UTC_HOURS DS_DB_MAX_ACTIVE_SESSIONS DS_DB_MIN_FREE_KB; do need "$v"; done
 [ "$mode" != apply ] || [ -n "${DS_DB_APPROVAL-}" ] || die 6 "falta DS_DB_APPROVAL (aprobación del coordinador)"
 
@@ -132,6 +135,15 @@ case "$mode" in
       rm -f "$MARKER"
       die 8 "comprobación posterior fallida; revertido con un reinicio"
     fi
+    ;;
+  quiet)
+    # Sin reinicio: log_connections y log_disconnections registran la IP del cliente. Solo se recarga la configuración.
+    precheck
+    q "ALTER SYSTEM SET log_connections = off"
+    q "ALTER SYSTEM SET log_disconnections = off"
+    q "select pg_reload_conf()" >/dev/null
+    [ "$(q "show log_connections")" = off ] && [ "$(q "show log_disconnections")" = off ] || die 5 "log_connections/log_disconnections no quedaron en off"
+    echo "quiet: log_connections y log_disconnections en off, sin reinicio"
     ;;
   revert)
     [ -s "$SNAP" ] || die 2 "no hay valores previos guardados en $SNAP"

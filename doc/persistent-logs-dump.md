@@ -102,6 +102,7 @@ abogado aún no ha fijado una duración máxima (P-d).
   filtro. El cifrado en reposo del fichero activo no está implementado.
 - **Vigilancia del json-file.** `scripts/log-dump/json-log-watch-all.sh` mide el tamaño
   y la tasa de cada contenedor y alerta cerca del límite de 50 MB. Está pensado para
-  ejecutarse en cada volcado horario, pero todavía no está conectado al temporizador.
+  ejecutarse cada hora por `development-security-log-watch.timer` (:05 UTC). Las alertas salen
+  al journal del host; `check-retention.sh` falla si el json-file activo supera `DS_LOG_JSON_FAIL_BYTES`.
 - **Root del VPS.** Con cifrado asimétrico el VPS no puede leer lo ya volcado, pero
   root puede reescribir el manifiesto completo (H9).

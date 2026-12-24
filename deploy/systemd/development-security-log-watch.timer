@@ -1,0 +1,12 @@
+# Temporizador horario de la vigilancia del json-file: a :05 UTC, antes del volcado de :15.
+# Se instala aparte en el host; no lo activa este repositorio. Ver persistent-logs-dump.md §20.8.
+[Unit]
+Description=Temporizador horario de la vigilancia de json-file (desarrollo-seguro)
+
+[Timer]
+OnCalendar=*-*-* *:05:00 UTC
+Persistent=true
+Unit=development-security-log-watch.service
+
+[Install]
+WantedBy=timers.target

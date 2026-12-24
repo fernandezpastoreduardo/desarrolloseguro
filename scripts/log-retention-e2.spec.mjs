@@ -132,6 +132,7 @@ function setup(t, { ids = [API, DB, WEB], controlled = true } = {}) {
     DS_LOG_DUMP_NOW: String(NOW),
     DS_LOG_DUMP_PROJECT: PROJECT,
     DS_LOG_NGINX_ERROR_DIR: nginx,
+    DS_LOG_JSON_FAIL_BYTES: "52428800",
     DS_LOG_RECREATE_COMPOSE_FILE: join(root, "compose.yaml"),
     DS_LOG_RECREATE_SERVICES: "development-security-api development-security-web",
     DS_LOG_RECREATE_NGINX_SERVICE: "development-security-web",
@@ -156,6 +157,27 @@ test("comprobación: una línea de un contenedor controlado con más de 30 días
   const r = check(s);
   assert.notEqual(r.status, 0, r.stdout);
   assert.match(r.stdout, / old=1 /u);
+});
+
+test("comprobación de tamaño: un json-file controlado por encima de DS_LOG_JSON_FAIL_BYTES hace fallar", (t) => {
+  const s = setup(t);
+  writeFileSync(logOf(s, API), `${jl(NEW_ISO)}\n${jl(NEW_ISO)}\n`);
+  const r = run(CHECK, [], { ...s.env, DS_LOG_JSON_FAIL_BYTES: "10" });
+  assert.notEqual(r.status, 0, r.stdout);
+  assert.match(r.stdout, / oversize=1 /u);
+  const ok = run(CHECK, [], { ...s.env, DS_LOG_JSON_FAIL_BYTES: "100000000" });
+  assert.equal(ok.status, 0, ok.stdout);
+  assert.match(ok.stdout, / oversize=0 /u);
+});
+
+test("comprobación de tamaño: sin DS_LOG_JSON_FAIL_BYTES la comprobación no arranca (sin valor por defecto)", (t) => {
+  const s = setup(t);
+  writeFileSync(logOf(s, API), `${jl(NEW_ISO)}\n`);
+  const env = { ...s.env };
+  delete env.DS_LOG_JSON_FAIL_BYTES;
+  const r = run(CHECK, [], env);
+  assert.notEqual(r.status, 0);
+  assert.match(r.stderr, /DS_LOG_JSON_FAIL_BYTES/u);
 });
 
 test("comprobación: los contenedores ajenos al proyecto quedan excluidos y no cuentan", (t) => {

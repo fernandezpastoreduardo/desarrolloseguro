@@ -61,6 +61,7 @@ function setup(t, { failStage = "", omitEnv = "" } = {}) {
   const env = {
     ...process.env, PATH: `${bin}:${process.env.PATH}`, AUDIT_ALLOWED_NETWORKS: "10.0.0.0/8", ...LOG_DUMP_ENV,
     DS_LOG_NGINX_ERROR_DIR: join(root, "nginx-error"),
+    DS_LOG_JSON_FAIL_BYTES: "52428800",
   };
   for (const k of omitEnv ? [omitEnv] : []) delete env[k];
   return { root, calls, env };

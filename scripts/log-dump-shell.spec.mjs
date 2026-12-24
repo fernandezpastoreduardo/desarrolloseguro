@@ -81,6 +81,7 @@ function setup(t) {
       DS_LOG_DUMP_DOCKER_LOG_DIR: join(root, "containers"),
       DS_LOG_DUMP_PROJECT: "desarrollo-seguro",
       DS_LOG_NGINX_ERROR_DIR: join(root, "nginx-error"),
+      DS_LOG_JSON_FAIL_BYTES: "52428800",
       DS_LOG_DUMP_CERT_FILE: cert,
       DS_LOG_DUMP_COMPOSE_FILE: "compose.production.yaml",
       DS_LOG_DUMP_API_IMAGE: "desarrolloseguro-api:test",

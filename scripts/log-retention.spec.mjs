@@ -37,6 +37,7 @@ function setup(t) {
     env: {
       ...process.env, PATH: `${bin}:${process.env.PATH}`, DS_STUB_CONTAINERS: containers, DS_LOG_DUMP_PROJECT: "desarrollo-seguro",
       DS_LOG_NGINX_ERROR_DIR: nginx, DS_LOG_DUMP_DOCKER_LOG_DIR: containers, DS_LOG_DUMP_NOW: String(NOW),
+      DS_LOG_JSON_FAIL_BYTES: "52428800",
     },
   };
 }

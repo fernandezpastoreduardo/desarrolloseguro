@@ -121,6 +121,20 @@ test("segunda aplicación: rechaza (ya aplicado) y no reinicia otra vez", async 
   assert.equal(await startedAt(), before);
 });
 
+// Modo «quiet» (datos reales: PostgreSQL escribe al json-file, no a fichero): no registra conexiones ni desconexiones
+// (que llevan la IP del cliente). Solo recarga la configuración: NO reinicia la base de datos.
+test("quiet: desactiva log_connections y log_disconnections recargando la configuración, sin reinicio", async () => {
+  await docker("exec", CONTAINER, "psql", "-X", "-U", "postgres", "-d", "postgres", "-qAt", "-c", "ALTER SYSTEM SET log_connections = on");
+  await docker("exec", CONTAINER, "psql", "-X", "-U", "postgres", "-d", "postgres", "-qAt", "-c", "select pg_reload_conf()");
+  assert.equal(await setting("log_connections"), "on");
+  const before = await startedAt();
+  const r = await run("quiet");
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(await startedAt(), before, "quiet no debe reiniciar");
+  assert.equal(await setting("log_connections"), "off");
+  assert.equal(await setting("log_disconnections"), "off");
+});
+
 test("revert: restaura los valores previos con un reinicio y vuelve a logging_collector off", async () => {
   const before = await startedAt();
   const r = await run("revert");

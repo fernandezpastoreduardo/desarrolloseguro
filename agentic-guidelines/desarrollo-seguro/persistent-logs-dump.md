@@ -893,17 +893,23 @@ la comprobación de tmpfs del spool no tiene excepciones (E-4); las pruebas simu
 
 - **Volcado cada hora:** `deploy/systemd/development-security-log-dump.timer` pasa a `*:15:00 UTC` (antes, diario a las
   04:15). Sigue sin instalarse en el repositorio; la instalación es del host.
-- **Supuesto (no medido en el VPS):** volumen normal ≤ 10 MB/h por contenedor. Con `max-size 50m` el margen es 5x: el
-  fichero activo no rota entre dos volcados horarios con ese tráfico.
+- **Medido en producción (solo lectura, 2026-12-24):** ~0,55 MB/h en total (worker 0,47; web 0,074; BD 4,4 MB en 794 h,
+  ~0,005 MB/h). Con ese volumen el json-file no llega a 50 MB en semanas: **manda la edad, no el tamaño**. El presupuesto
+  es un parámetro del host (`DS_LOG_JSON_BUDGET_BYTES_PER_HOUR`); el coordinador lo mide.
+- **Comprobación de tamaño:** `check-retention.sh` falla (rc 1) si el json-file activo de un contenedor controlado
+  alcanza `DS_LOG_JSON_FAIL_BYTES` (obligatoria, sin valor por defecto). Cuenta en `oversize=N`.
+- **Temporizador de vigilancia:** `deploy/systemd/development-security-log-watch.{service,timer}` ejecuta
+  `json-log-watch-all.sh` a :05 UTC. Las alertas salen por stdout → journal del host. rc 3 no marca la unidad como fallida.
+  Sin correo ni servicios externos.
 - **Presupuesto y alerta:** 25 MB/h por contenedor (la mitad del `max-size`); alerta si el fichero activo llega al 80%,
   si la tasa medida entre muestras supera el presupuesto, si el fichero rota entre muestras o si desaparece un rotado.
 - **Medición:** `scripts/log-dump/json-log-watch-all.sh` (cada hora, junto al volcado) llama a
   `scripts/log-dump/json-log-watch.mjs` por contenedor del proyecto. Guarda la muestra en `$DS_LOG_DUMP_STATE_DIR/json-watch.json`.
   Salida 3 con alertas. Todas sus variables son obligatorias (`DS_LOG_JSON_MAX_BYTES`, `DS_LOG_JSON_ALERT_PCT`,
   `DS_LOG_JSON_BUDGET_BYTES_PER_HOUR`).
-- **Pendiente:** conectar `json-log-watch-all.sh` al temporizador horario (todavía no lo llama ningún servicio),
-  conectar el aviso a un canal (hoy solo sale por stdout y código de salida) y medir el tráfico real
-  durante una semana antes de dar el supuesto por bueno.
+- **Pendiente:** instalar el servicio y el temporizador en el host (decisión del desarrollador) y completar
+  `DS_LOG_JSON_MAX_BYTES`, `DS_LOG_JSON_ALERT_PCT`, `DS_LOG_JSON_BUDGET_BYTES_PER_HOUR`, `DS_LOG_JSON_FAIL_BYTES` en
+  `/etc/desarrollo-seguro/log-dump.env`.
 
 ### 20.9 Base de datos: procedimiento de activación (E2, no ejecutado)
 
@@ -919,12 +925,15 @@ la comprobación de tmpfs del spool no tiene excepciones (E-4); las pruebas simu
 - Si una comprobación posterior falla, revierte: restaura los valores guardados y hace **otro** reinicio (código 8). Si la
   reversión falla, código 9: intervención manual.
 - `revert`: restaura los valores previos con un reinicio y comprueba `logging_collector`.
-- **Efectos que hay que aceptar:** las líneas de PostgreSQL dejan de salir por stderr (json-file) y pasan a
-  `$PGDATA/log` (volumen de datos). Sus 30 días los debe cumplir una purga propia que **aún no existe**. Los mensajes de
-  PostgreSQL pueden contener IP (ver §20.7).
-- Prueba: `scripts/db-logging-collector.integration.mjs` contra `pgvector/pgvector:0.8.7-pg19-trixie` efímero (6 pruebas,
-  en verde: previas, ventana, sin aprobación, apply con un reinicio y sonda, segunda aplicación, revert). Nunca toca una
-  base real.
+- **Recomendación vigente (datos reales):** no activar `logging_collector`. PostgreSQL hoy escribe a su json-file
+  (no hay `$PGDATA/log`), y el volumen es ínfimo. Modo `quiet`: `log_connections` y `log_disconnections` a `off`
+  recargando la configuración, **sin reinicio** (prueba: `db-logging-collector.integration.mjs`, 7/7).
+- **Residual:** los mensajes de rechazo (p. ej. «no pg_hba.conf entry for host») pueden llevar la IP del cliente y
+  no se silencian por parámetro. No pasan por el filtro. Abierto: cómo acotar el json-file de la base de datos a 30 días
+  sin reiniciarla fuera de ventana (recreación en ventana con la base de datos en el volcado, o aceptar la excepción).
+- Prueba: `scripts/db-logging-collector.integration.mjs` contra `pgvector/pgvector:0.8.7-pg19-trixie` efímero (7 pruebas,
+  en verde: previas, ventana, sin aprobación, apply con un reinicio y sonda, segunda aplicación, quiet sin reinicio,
+  revert). Nunca toca una base real.
 
 ### 20.5 Base de datos: sin rotación por edad sin reinicio (E2, decisión del desarrollador)
 
