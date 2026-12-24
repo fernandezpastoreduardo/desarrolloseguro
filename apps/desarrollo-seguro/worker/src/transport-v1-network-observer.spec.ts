@@ -9,6 +9,7 @@ import type { RequestOptions as HttpOptions } from "node:http";
 import { createTransportV1NetworkObserver } from "./transport-v1-network-observer.js";
 import type { HttpRequestFactory } from "./pinned-http-upgrade.js";
 import type { HttpsRequestFactory } from "./pinned-https-transport.js";
+import { getTransportV1ObserverProfileOptions } from "./transport-v1-observer-profile-options.js";
 
 const HOSTNAME = "sample.example.net";
 const PUBLIC_ADDRESSES: LookupAddress[] = [
@@ -684,6 +685,23 @@ describe("certificate failure diagnosis", () => {
       trustStore: "node_default_root_store",
     });
     expect(result.certificateForensics).not.toHaveProperty("expiresAt");
+  });
+
+  it("keeps the diagnosis with the options the transport-v1 broker really uses", async () => {
+    const factory = certificatePeerFactory("CERT_HAS_EXPIRED", FORENSIC_LEAF_FINGERPRINT);
+    const result = await createTransportV1NetworkObserver({
+      ...getTransportV1ObserverProfileOptions("transport-v1"),
+      diagnosticWriter: vi.fn(),
+      dnsResolver: vi.fn().mockResolvedValue(PUBLIC_ADDRESSES),
+      lookupFactory: () => vi.fn(),
+      httpsRequestFactory: factory,
+    }).observeTls(HOSTNAME, new AbortController().signal);
+
+    expect(result.evidence).toMatchObject({ certificateFailureReason: "expired" });
+    expect(result.certificateForensics).toMatchObject({ host: HOSTNAME, leaf: { sha256: FORENSIC_LEAF_FINGERPRINT } });
+    // Negociacion estricta, diagnostico y las cuatro versiones: todas cuentan para el presupuesto.
+    expect(factory).toHaveBeenCalledTimes(6);
+    expect(result.requestsCount).toBe(6);
   });
 
   it("returns no forensic record when the diagnosis is off", async () => {

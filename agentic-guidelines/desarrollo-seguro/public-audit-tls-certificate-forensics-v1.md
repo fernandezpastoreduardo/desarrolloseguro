@@ -87,6 +87,7 @@ El registro sale del broker de egreso (sin BD, dentro del sandbox) por el mismo 
 3. La categoría derivada usa la misma tabla que `transport-v1-certificate-failure-reason.ts`.
 4. La evidencia publicada de la sonda (`TransportV1ProbeResult.evidence`) no cambia: solo añade `certificateFailureReason`, como antes.
 5. El observador no escribe nada: devuelve el registro en `certificateForensics` de la sonda `tls`. Un registro mal formado o un fallo al resumir el certificado devuelve `certificateForensicsRejection` y registra solo `tls_certificate_forensics_record_rejected` con su motivo.
+6. El diagnóstico (causa, registro y gasto del handshake adicional) se conserva también cuando la sonda `tls` comprueba las versiones del protocolo, que es la configuración del perfil `transport-v1`.
 
 ## Pruebas de aceptación
 
