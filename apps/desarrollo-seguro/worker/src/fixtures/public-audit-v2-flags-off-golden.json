@@ -1008,15 +1008,15 @@
             "effect": "stage_failed"
           },
           {
-            "stage": "luna_analysis",
-            "code": "assessment_incomplete",
-            "effect": "stage_failed"
-          },
-          {
             "stage": "consent",
             "code": "assessment_incomplete",
             "effect": "coverage_gap",
             "controlId": "DS-CONSENT-01"
+          },
+          {
+            "stage": "luna_analysis",
+            "code": "assisted_analysis_not_available",
+            "effect": "stage_skipped"
           }
         ],
         "limitations": []
@@ -2619,15 +2619,15 @@
             "effect": "stage_failed"
           },
           {
-            "stage": "luna_analysis",
-            "code": "assessment_incomplete",
-            "effect": "stage_failed"
-          },
-          {
             "stage": "consent",
             "code": "assessment_incomplete",
             "effect": "coverage_gap",
             "controlId": "DS-CONSENT-01"
+          },
+          {
+            "stage": "luna_analysis",
+            "code": "assisted_analysis_not_available",
+            "effect": "stage_skipped"
           }
         ],
         "limitations": []

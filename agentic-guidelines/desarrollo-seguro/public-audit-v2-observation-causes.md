@@ -90,7 +90,14 @@ navegación bloqueada», «... por tiempo agotado», «... por un fallo de red»
   «El análisis asistido no forma parte de esta versión del informe; no afecta a la nota.» (pendiente de aprobación en
   `textos-a-comprobar-por-el-abogado.md`, AA-1). Los informes ya publicados con la causa antigua siguen siendo válidos y
   su texto se conserva en la interfaz.
-- Orden de despliegue: primero `web` y `core` (la interfaz debe conocer la causa nueva), después `worker`, único productor.
+- En `diagnostics` la omisión tiene efecto propio: `{ stage: luna_analysis, code: assisted_analysis_not_available,
+  effect: stage_skipped }`, sin `controlId`. No es un fallo ni aparece como `assessment_incomplete`. Un fallo real de
+  Luna (etapa no completa y no omitida) sigue como `assessment_incomplete` con `stage_failed`. El parser v1 de
+  `diagnostics` acepta el efecto nuevo; los informes antiguos con `assessment_incomplete` siguen siendo válidos.
+  La línea `timeline` de Luna conserva `diagnosticCode: assessment_incomplete` porque el invariante de etapa no
+  completa lo exige (pendiente de decisión, ver el informe EE1-run20).
+- Orden de despliegue: primero `core`, `web` y `api` (consumen el parser nuevo de `diagnostics`), después `worker`,
+  único productor de `stage_skipped`. Desplegar `worker` antes que `core` hace que los informes nuevos no se lean.
 - Con la observación esencial completa (`coverage.essentialObservationStatus: complete`) el run y el informe son
   `complete`. Con la etapa de consentimiento publicada, la captura de aceptación y retirada (que el navegador no observa)
   queda `stages[capture]: incomplete` y **debe** aparecer en `coverage.unobserved` como `DS-CAPTURE-01`, con
