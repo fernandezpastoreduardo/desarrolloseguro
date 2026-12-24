@@ -7,18 +7,31 @@ import type { PublicAuditV2AfterObserveContext } from "./public-audit-v2-browser
 import { ThirdPartyRequestTracker, type DiscardCounter } from "./public-audit-v2-browser-request-tracker.js";
 import { PUBLIC_AUDIT_V2_OPEN_CONSENT_NAMES } from "./public-audit-v2-consent-open-vocabulary.js";
 import { PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES } from "./public-audit-v2-consent-reject-vocabulary.js";
+import { readConsentAncestorsByDomId } from "./public-audit-v2-consent-container-context.js";
 import { createPublicAuditV2RejectAfterObserve } from "./public-audit-v2-consent-reject-step.js";
 
 vi.mock("./public-audit-consent-ui-capture-v1.js", () => ({ capturePublicAuditConsentUiV1: vi.fn() }));
 vi.mock("./public-audit-consent-control-action-v1.js", () => ({ executePublicAuditConsentControlActionV1: vi.fn() }));
+vi.mock("./public-audit-v2-consent-container-context.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./public-audit-v2-consent-container-context.js")>()),
+  readConsentAncestorsByDomId: vi.fn(),
+}));
 
 /*
  * Rechazo en segundo nivel (spec «Rechazo en segundo nivel con vocabulario aprobado», 2026-12-24). Dobles: la captura y la
- * acción V1 se sustituyen; el localizador es real.
+ * acción V1 se sustituyen; el localizador es real. El contexto de contenedor (`consentContainer`, spec «Segundo nivel solo
+ * dentro del contenedor de consentimiento», CAP3) se sustituye por ancestros fijos por identificador DOM.
  */
 
-const OPENER = { role: "button", text: "Configurar cookies", states: {} } as const;
-const REJECT = { role: "button", text: "Rechazar todo", states: {} } as const;
+const OPENER = { role: "button", text: "Configurar cookies", states: {}, domId: "open-in" } as const;
+const REJECT = { role: "button", text: "Rechazar todo", states: {}, domId: "reject-in" } as const;
+/** Ajustes de un reproductor, fuera de cualquier contenedor de consentimiento. */
+const PLAYER_SETTINGS = { role: "button", text: "Ajustes", states: {}, domId: "open-out" } as const;
+/** Control de apertura sin identificador DOM: sin contexto demostrable. */
+const OPENER_NO_ID = { role: "button", text: "Configurar", states: {} } as const;
+
+const COOKIE_DIALOG = { tag: "div", id: "", role: "dialog", classes: "", text: "Usamos cookies para medir la audiencia" };
+const PLAYER_CONTEXT = { tag: "div", id: "", role: null, classes: "video-player", text: "Reproductor de vídeo Ajustes" };
 
 function capture(nodes: PublicAuditConsentUiCaptureV1["nodes"]): PublicAuditConsentUiCaptureV1 {
   return {
@@ -55,6 +68,26 @@ describe("rechazo en segundo nivel (apertura única y luego rechazo)", () => {
   beforeEach(() => {
     vi.mocked(capturePublicAuditConsentUiV1).mockReset();
     vi.mocked(executePublicAuditConsentControlActionV1).mockReset();
+    vi.mocked(readConsentAncestorsByDomId).mockReset();
+    vi.mocked(readConsentAncestorsByDomId).mockResolvedValue({
+      "open-in": [COOKIE_DIALOG], "reject-in": [COOKIE_DIALOG], "open-out": [PLAYER_CONTEXT],
+    });
+  });
+
+  it("Ajustes de un reproductor fuera de contenedor de consentimiento no se clica", async () => {
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture([PLAYER_SETTINGS]));
+    vi.mocked(executePublicAuditConsentControlActionV1).mockResolvedValue({ status: "applied" });
+
+    await expect(step()(context())).resolves.toEqual({ status: "control_not_found" });
+    expect(executePublicAuditConsentControlActionV1).not.toHaveBeenCalled();
+  });
+
+  it("«Configurar» sin identificador DOM (sin contexto demostrable) no se clica", async () => {
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture([OPENER_NO_ID]));
+    vi.mocked(executePublicAuditConsentControlActionV1).mockResolvedValue({ status: "applied" });
+
+    await expect(step()(context())).resolves.toEqual({ status: "control_not_found" });
+    expect(executePublicAuditConsentControlActionV1).not.toHaveBeenCalled();
   });
 
   it("abre con un único clic de apertura y luego hace el clic de rechazo", async () => {

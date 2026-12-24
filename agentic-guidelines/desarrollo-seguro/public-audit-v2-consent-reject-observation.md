@@ -392,3 +392,55 @@ La lista de apertura es disjunta de las listas de aceptar y de rechazar: un nomb
 - Prueba: `public-audit-v2-consent-processor-fixture.chromium.integration.spec.ts` (Chromium real, procesador completo). Antes del
   cambio, un «Rechazar» oculto fuera de pantalla daba `control_ambiguous`: sin lectura posterior al rechazo y con
   `capture_observation_incomplete` como causa de la observación esencial. Tras el cambio aplica el rechazo visible.
+
+## Segundo nivel solo dentro del contenedor de consentimiento (2026-12-24, lote 2, CAP3)
+
+Motivo: el clic de apertura del rechazo en segundo nivel no comprobaba contexto. Un «Ajustes» o «Settings» de un reproductor
+podía abrirse como si fuera el panel de consentimiento.
+
+- El clic de apertura exige **las tres** condiciones: nombre normalizado en `PUBLIC_AUDIT_V2_OPEN_CONSENT_NAMES` (lista de
+  `public-audit-v2-consent-open-vocabulary.ts`), rol `button` o `link`, y `consentContainer === true` (criterio Q13 de
+  `public-audit-v2-consent-container-context.ts`: ancestro contenedor de CMP del catálogo o diálogo con «cookie(s)»).
+- El contexto se deriva en el momento de la apertura, sobre el identificador DOM del control (`includeDomIds`). Sin
+  identificador, con identificador no único en el documento principal, o con una lectura que falla, el control queda sin
+  contexto (`consentContainer` `null` o `false`) y **no se abre**. Fallo cerrado.
+- Un control de apertura fuera de un contenedor de consentimiento no se clica nunca, aunque su nombre esté en la lista.
+- El resto del flujo no cambia: un único clic de apertura, una captura nueva, rechazo habitual solo si hay un único rechazo.
+
+Criterios de aceptación:
+1. «Configurar cookies» dentro de un diálogo de cookies → un clic de apertura y después el clic de rechazo.
+2. «Ajustes» dentro de un reproductor (fuera de contenedor de consentimiento) → sin clic de apertura; `control_not_found`.
+3. «Configurar» sin identificador DOM (sin contexto demostrable) → sin clic de apertura; `control_not_found`.
+4. El localizador de rechazo y la acción de rechazo no cambian.
+
+Pruebas: `public-audit-v2-consent-open-second-level.spec.ts`.
+
+## Ausencia de mecanismo de rechazo (2026-12-24, lote 2, CAP3) — pendiente de contrato
+
+Estado: **especificación provisional, sin implementar.** Requiere ampliar el contrato publicado (motivos cerrados de
+`consentStage` en `apps/desarrollo-seguro/core`) y su texto de hallazgo; el cambio de contrato se coordina con «main» antes
+de tocar el productor (parser antes que productor).
+
+- Banner sin control de rechazo: la nota **no es nula**, es **provisional**, sin tope adicional, y el consentimiento se
+  publica con el hallazgo de ausencia. Textos (literales del dictamen 22, dos variantes no intercambiables):
+  - general: «No se localizó ningún mecanismo que permitiera rechazar las cookies sujetas a consentimiento en el aviso observado.»
+  - solo primera capa: «No se localizó ningún mecanismo directo para rechazar las cookies sujetas a consentimiento en la primera capa del aviso observado.»
+- Solo se afirma ausencia si se cumplen **todas**: hay tecnologías sujetas a consentimiento; sesión representativa; aviso
+  cargado completo; sin mecanismos equivalentes; sin alternativa de acceso («Pagar y rechazar» **no** es ausencia absoluta);
+  y capas pertinentes examinadas.
+- Rechazo solo dentro de la configuración ⇒ variante de primera capa. Solo primera capa es la única afirmación posible.
+- Captura incompleta, ambigua o sesión diferenciada ⇒ «No concluyente»: consentimiento «No evaluado» + nota parcial
+  (decisión del desarrollador: nunca se anula toda la nota).
+- Nunca se afirma que las cookies persisten tras rechazar.
+- **Bloqueo actual (CAP3, 2026-12-24):** hoy no existen en el pipeline (a) un detector de «Pagar y rechazar» ni de otra
+  alternativa de acceso, y (b) una señal de sesión representativa. Sin ellos la condición de ausencia no se puede
+  verificar, así que la variante general no se publicaría nunca. Antes de implementar: definir ambos detectores (con su
+  spec y su literal de decisión) y el cambio de contrato de `consentStage` en `apps/desarrollo-seguro/core`, coordinado con
+  «main» (parser antes que productor).
+- Motivos de «No evaluado»: literales de los dictámenes 19/20 ya en `agentic-guidelines`; si falta alguno, queda como
+  provisional en la lista de textos del abogado, sin marcador visible.
+
+## Sin banner (2026-12-24, lote 2, CAP3)
+
+Sin cambio de criterio (dictámenes 10 y 12). Sin banner con cookies no exentas: se mantiene como hoy. Sin banner y sin
+cookies: «no aplica» con nota calculada. Pruebas de regresión que lo fijan en `public-audit-v2-consent-no-banner-regression.spec.ts`.
