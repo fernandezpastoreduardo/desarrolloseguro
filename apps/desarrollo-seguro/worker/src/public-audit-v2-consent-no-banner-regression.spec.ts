@@ -62,7 +62,11 @@ describe("sin banner: criterio de los dictámenes 10 y 12 (regresión)", () => {
   it("sin cookies no exentas («no aplica») no requiere paso de rechazo y la nota se calcula", () => {
     const { run, report } = aggregate({ status: "not_applicable", motive: "no_unexempt_cookies_two_loads" });
 
-    expect(run.coverage).toMatchObject({ essentialObservationStatus: "complete", unobserved: [] });
+    expect(run).toMatchObject({ status: "complete" });
+    expect(run.coverage).toMatchObject({
+      essentialObservationStatus: "complete",
+      unobserved: [{ controlId: "DS-CAPTURE-01", stage: "capture", causeCode: "capture_observation_incomplete" }],
+    });
     expect(run.stages.find(({ stage }) => stage === "consent")).toEqual({ stage: "consent", state: "complete" });
     expect(report.consentStage).toEqual({ status: "not_applicable", motive: "no_unexempt_cookies_two_loads" });
     expect(report.score).toMatchObject({ state: "scored" });

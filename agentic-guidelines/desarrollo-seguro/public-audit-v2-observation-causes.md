@@ -75,11 +75,25 @@ navegación bloqueada», «... por tiempo agotado», «... por un fallo de red»
 
 - Cabeceras: la causa viaja por el canal existente. `checkpoints[].sourceCauses.headers` y `causes.headers` de
   las facts de captura; la medición `DS-HDR-01` del informe publicado (`deterministicMeasurements`) expone su
-  `causeCode`. No se añade una entrada nueva a `coverage.unobserved` por cabeceras (la cobertura de la etapa de
-  consentimiento sigue siendo la única entrada de ese array). `diagnostics` mantiene `assessment_incomplete`.
+  `causeCode`. No se añade una entrada nueva a `coverage.unobserved` por cabeceras (la cobertura de consentimiento y
+  la captura `DS-CAPTURE-01`, sección 4.1, son las únicas entradas de ese array). `diagnostics` mantiene `assessment_incomplete`.
 - Consentimiento: `stages[consent].causeCode` y `coverage.unobserved[DS-CONSENT-01].causeCode` toman la causa pública
   de la sección 3.
 - El diagnóstico interno (`browserDiagnostic`, `consentDiagnosis`) conserva sus códigos cerrados y no se publica.
+
+### 4.1 Estado `complete` con Luna fuera del MVP y captura declarada
+
+- Luna es una etapa informativa de peso cero (fuera del MVP): `stages[luna_analysis]` queda `skipped` y `lunaModelVersion`
+  es `null`. Luna no vuelve provisional la nota ni impide `complete`.
+- Con la observación esencial completa (`coverage.essentialObservationStatus: complete`) el run y el informe son
+  `complete`. Con la etapa de consentimiento publicada, la captura de aceptación y retirada (que el navegador no observa)
+  queda `stages[capture]: incomplete` y **debe** aparecer en `coverage.unobserved` como `DS-CAPTURE-01`, con
+  `stage: capture` y la causa de la captura. Es la única excepción a la regla «etapa incompleta ⇒ no `complete`».
+- La entrada `DS-CAPTURE-01` no bloquea la nota: la interfaz no la lista en «Qué faltó para calcular la nota» mientras la
+  observación esencial esté completa.
+- Sin etapa de consentimiento (bandera apagada) el agregado no cambia: sigue `incomplete` y sin `DS-CAPTURE-01`.
+- Un informe `complete` sin `DS-CAPTURE-01` (y con la captura incompleta) no es válido; un `incomplete` ya publicado sigue
+  siendo válido.
 
 ## 5. Compatibilidad
 

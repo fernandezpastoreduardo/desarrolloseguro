@@ -9,7 +9,7 @@
   "rubricVersion": "public-audit-rubric-v2",
   "presentationCatalogVersion": "public-audit-published-copy-v1",
   "summaryCode": "accredited_findings",
-  "status": "incomplete",
+  "status": "complete",
   "startedAt": "2026-12-16T10:00:01.000Z",
   "completedAt": "2026-12-16T10:00:04.000Z",
   "redirectChain": [],
@@ -228,7 +228,14 @@
   "legalConsequences": [],
   "coverage": {
     "observedControlCount": 0,
-    "unobserved": [],
+    "unobserved": [
+      {
+        "controlId": "DS-CAPTURE-01",
+        "stage": "capture",
+        "causeCode": "capture_observation_incomplete",
+        "diagnosticCode": "assessment_incomplete"
+      }
+    ],
     "essentialObservationStatus": "complete"
   },
   "diagnostics": {
@@ -243,6 +250,12 @@
         "stage": "luna_analysis",
         "code": "assessment_incomplete",
         "effect": "stage_failed"
+      },
+      {
+        "stage": "capture",
+        "code": "assessment_incomplete",
+        "effect": "coverage_gap",
+        "controlId": "DS-CAPTURE-01"
       }
     ],
     "limitations": []
