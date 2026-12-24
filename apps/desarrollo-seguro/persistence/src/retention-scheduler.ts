@@ -3,6 +3,7 @@ import { X509Certificate } from "node:crypto";
 import { checkServerIdentity } from "node:tls";
 import { pathToFileURL } from "node:url";
 import { Pool, type PoolConfig } from "pg";
+import { decodeUriComponentOrThrow } from "./database-uri-component.js";
 import { emitSchedulerNotification } from "./scheduler-notification.js";
 
 export const RETENTION_WINDOW_MS = 90 * 24 * 60 * 60 * 1_000;
@@ -34,13 +35,18 @@ export function resolveRetentionPoolConfig(
   } catch {
     throw new Error(RETENTION_CONFIGURATION_INVALID);
   }
+  const username = decodeUriComponentOrThrow(
+    parsedUrl.username,
+    RETENTION_CONFIGURATION_INVALID,
+  );
+  decodeUriComponentOrThrow(parsedUrl.password, RETENTION_CONFIGURATION_INVALID);
   if (
     (parsedUrl.protocol !== "postgres:" &&
       parsedUrl.protocol !== "postgresql:") ||
     parsedUrl.hostname !== RETENTION_HOST ||
     parsedUrl.port !== "5432" ||
     parsedUrl.pathname !== `/${RETENTION_DATABASE}` ||
-    decodeURIComponent(parsedUrl.username) !== RETENTION_ROLE ||
+    username !== RETENTION_ROLE ||
     !parsedUrl.password ||
     parsedUrl.search ||
     parsedUrl.hash
