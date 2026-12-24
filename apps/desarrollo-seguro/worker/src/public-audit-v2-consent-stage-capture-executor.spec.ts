@@ -39,9 +39,22 @@ function harness(options: { newCDPSession?: () => Promise<unknown> } = {}) {
   return { context, newCDPSession, session };
 }
 
+/**
+ * Página simulada con dos lecturas en orden: la primera es la de ancestros de los controles (criterio Q13) y responde
+ * «sin ancestros» para el control de prueba; la segunda es la que la prueba indique (enlaces de la portada).
+ */
+function sequencedPage(second: (...args: unknown[]) => Promise<unknown>): Page {
+  let call = 0;
+  const evaluate = vi.fn((...args: unknown[]) => {
+    call += 1;
+    return call === 1 ? Promise.resolve({ "onetrust-accept-btn-handler": [] }) : second(...args);
+  });
+  return { evaluate } as unknown as Page;
+}
+
 function input(context: BrowserContext, overrides: { snapshot?: PublicAuditV2NoticeSnapshot; noSnapshot?: boolean; signal?: AbortSignal } = {}): ConsentStageCaptureInput {
   return {
-    page: {} as Page,
+    page: sequencedPage(async () => null),
     context,
     snapshot: overrides.noSnapshot === true ? undefined : (overrides.snapshot ?? SNAPSHOT),
     signal: overrides.signal ?? new AbortController().signal,
@@ -60,8 +73,8 @@ describe("consent stage capture in the executor (T2b, tarea 2)", () => {
     expect(result).toEqual({
       snapshot: SNAPSHOT,
       controlNodes: [
-        { role: "button", text: "Aceptar", domId: "onetrust-accept-btn-handler" },
-        { role: "link", text: "Configurar", domId: null },
+        { role: "button", text: "Aceptar", domId: "onetrust-accept-btn-handler", consentContainer: false },
+        { role: "link", text: "Configurar", domId: null, consentContainer: null },
       ],
     });
     expect(session.detach).toHaveBeenCalledTimes(1);
@@ -122,7 +135,7 @@ describe("consent stage capture in the executor (T2b, tarea 2)", () => {
 describe("policy links in the consent stage capture (T2b, tarea 3b-5a)", () => {
   /** Página de prueba: `evaluate` devuelve lo que la prueba indique (lo que vería el script del navegador). */
   function pageWith(evaluate: (...args: unknown[]) => Promise<unknown>) {
-    return { evaluate: vi.fn(evaluate) } as unknown as Page;
+    return sequencedPage(evaluate);
   }
 
   function withPage(page: Page, context: BrowserContext, signal?: AbortSignal): ConsentStageCaptureInput {
@@ -152,7 +165,7 @@ describe("policy links in the consent stage capture (T2b, tarea 3b-5a)", () => {
   it("leaves policyLinks absent when the browser script reports too many or too long links", async () => {
     const { context } = harness();
     const result = await captureConsentStageForLoad(withPage(pageWith(async () => null), context));
-    expect(result).toEqual({ snapshot: SNAPSHOT, controlNodes: [{ role: "button", text: "Aceptar", domId: "onetrust-accept-btn-handler" }, { role: "link", text: "Configurar", domId: null }] });
+    expect(result).toEqual({ snapshot: SNAPSHOT, controlNodes: [{ role: "button", text: "Aceptar", domId: "onetrust-accept-btn-handler", consentContainer: false }, { role: "link", text: "Configurar", domId: null, consentContainer: null }] });
     expect(result).not.toHaveProperty("policyLinks");
   });
 

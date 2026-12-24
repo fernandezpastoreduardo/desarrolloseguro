@@ -8,13 +8,18 @@
  *   la proyección) se devuelve como `{ readFailure: "observation_read_failed" }`. No falla la observación ni publica nodos
  *   parciales: la etapa lo recibe como fallo de lectura y el informe sigue.
  * - La cancelación externa sí se propaga: no es un fallo de lectura de la etapa.
- * - `consentContainer` no se fija aquí. El criterio de contexto (decisión Q13 de la spec MVP) todavía no tiene fuente de
- *   datos en el ejecutor: sin ese campo el detector no clasifica el control.
+ * - `consentContainer` se deriva aquí con el criterio Q13 (contenedor de CMP del catálogo o diálogo con «cookie(s)»,
+ *   `public-audit-v2-consent-container-context.ts`). Sin contexto demostrable queda `null` o `false`: no cuenta.
  */
 import type { BrowserContext, Page } from "playwright";
 import { collapseCapturedWhitespace } from "./public-audit-v2-captured-text.js";
 import { capturePublicAuditConsentUiV1, type PublicAuditConsentUiCaptureV1 } from "./public-audit-consent-ui-capture-v1.js";
 import { PUBLIC_AUDIT_V2_CONSENT_CONTROL_ROLES, type PublicAuditV2ConsentControlNode } from "./public-audit-v2-consent-control-candidates.js";
+import {
+  hasConsentContainerContext,
+  listConsentContainerDomIds,
+  readConsentAncestorsByDomId,
+} from "./public-audit-v2-consent-container-context.js";
 import {
   MAX_POLICY_LINK_CANDIDATES,
   MAX_POLICY_LINK_HREF_CHARS,
@@ -141,5 +146,22 @@ async function captureControlNodes(page: Page, context: BrowserContext): Promise
     if (!(PUBLIC_AUDIT_V2_CONSENT_CONTROL_ROLES as readonly string[]).includes(node.role)) return null;
     nodes.push({ role: node.role as PublicAuditV2ConsentControlNode["role"], text: collapseCapturedWhitespace(node.text), domId: node.domId ?? null });
   }
+  await attachConsentContainerContext(page, nodes);
   return nodes;
+}
+
+/**
+ * Criterio Q13: fija `consentContainer` en cada control con identificador DOM. Sin identificador único en el documento
+ * principal queda `null` (sin contexto). Un fallo de lectura lanza y lo recoge `captureConsentStageForLoad` como fallo de
+ * lectura de la etapa: nunca se publica un contexto inventado.
+ */
+async function attachConsentContainerContext(page: Page, nodes: PublicAuditV2ConsentControlNode[]): Promise<void> {
+  const domIds = nodes.flatMap((node) => (node.domId ? [node.domId] : []));
+  if (domIds.length === 0) return;
+  const ancestorsByDomId = await readConsentAncestorsByDomId(page, domIds);
+  const containerDomIds = listConsentContainerDomIds();
+  for (const node of nodes) {
+    const ancestors = node.domId ? (ancestorsByDomId[node.domId] ?? null) : null;
+    node.consentContainer = ancestors === null ? null : hasConsentContainerContext(ancestors, containerDomIds);
+  }
 }
