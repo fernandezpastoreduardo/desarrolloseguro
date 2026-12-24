@@ -88,6 +88,8 @@ COPY --from=development-security-build --chown=node:node /workspace/apps/desarro
 COPY --from=development-security-build --chown=node:node /workspace/apps/desarrollo-seguro/core/dist /workspace/apps/desarrollo-seguro/core/dist
 COPY --from=development-security-build --chown=node:node /workspace/apps/desarrollo-seguro/persistence/dist /workspace/apps/desarrollo-seguro/persistence/dist
 COPY --chown=node:node apps/desarrollo-seguro/persistence/migrations /workspace/apps/desarrollo-seguro/persistence/migrations
+# M4 del volcado de logs (persistent-logs-dump.md §3.2): se ejecuta con node en un contenedor one-shot sin red.
+COPY --chown=node:node scripts/log-dump/allowlist.mjs scripts/log-dump/partition.mjs scripts/log-dump/redact-line.mjs scripts/log-dump/redact-cli.mjs /workspace/scripts/log-dump/
 
 USER node
 

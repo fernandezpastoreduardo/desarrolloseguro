@@ -562,6 +562,13 @@ el cifrado ocurre en el host.
 ejecuta. Aumenta un poco la superficie de la imagen. Alternativa: imagen propia
 de solo tratamiento. Decisión menor de implementación; se recomienda la imagen
 de la API para no añadir una imagen nueva.
+**Estado (P4, 2026-12-24):** la etapa `development-security-production` del
+`Dockerfile` copia solo los cuatro módulos ESM de M4 (`allowlist`, `partition`,
+`redact-line`, `redact-cli`) a `/workspace/scripts/log-dump/`; no entran los scripts
+de shell. Comprobado: la capa, con la misma línea `COPY`, sobre la imagen local de la
+API, se construye sin red y M4 corre dentro con `rc 0`. **No se ha construido la
+etapa real**: su primer paso (`apk upgrade`) y el `pnpm install` necesitan red, y no
+se ha abierto red para ello. Pendiente de construir en un entorno con red.
 
 ## 15. Plan de implementación propuesto (tareas pequeñas)
 
