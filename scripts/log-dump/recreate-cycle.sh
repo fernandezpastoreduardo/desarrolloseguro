@@ -31,13 +31,15 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 
 MODE="${1:-}"
 case "$MODE" in
-  full|over-age) ;;
-  *) echo "uso: recreate-cycle.sh full|over-age" >&2; exit 2 ;;
+  full|over-age|plan) ;;
+  *) echo "uso: recreate-cycle.sh full|over-age|plan" >&2; exit 2 ;;
 esac
+# plan: solo el inventario (sin efectos). El despliegue lo ejecuta antes de construir o levantar nada, para no quedar a
+# medias si la base de datos tiene líneas viejas (riesgo RO §21, punto 4).
 require_env DS_LOG_DUMP_DOCKER_LOG_DIR DS_LOG_DUMP_STATE_DIR DS_LOG_DUMP_PROJECT DS_LOG_NGINX_ERROR_DIR \
   DS_LOG_RECREATE_COMPOSE_FILE DS_LOG_RECREATE_SERVICES DS_LOG_RECREATE_NGINX_SERVICE DS_LOG_RECREATE_GATE \
   DS_LOG_RECREATE_HEALTH_TIMEOUT_S DS_LOG_RECREATE_STABLE_S DS_LOG_RECREATE_WINDOW_UTC_HOURS DS_LOG_HOLD_DIR \
-  DS_LOG_DUMP_CERT_FILE
+  DS_LOG_DUMP_CERT_FILE DS_LOG_JSON_FAIL_BYTES
 
 read -r -a SERVICES_ORDER <<< "$DS_LOG_RECREATE_SERVICES"
 [ "${#SERVICES_ORDER[@]}" -gt 0 ] || die "DS_LOG_RECREATE_SERVICES está vacía"
@@ -158,6 +160,11 @@ while IFS= read -r id; do
     exit 8
   fi
 done <<< "$ids"
+
+if [ "$MODE" = plan ]; then
+  echo "recreate=plan ok (sin efectos)"
+  exit 0
+fi
 
 targets=()
 removals=()

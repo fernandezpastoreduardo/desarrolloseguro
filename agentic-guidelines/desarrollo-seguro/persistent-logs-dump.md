@@ -935,6 +935,26 @@ la comprobación de tmpfs del spool no tiene excepciones (E-4); las pruebas simu
   en verde: previas, ventana, sin aprobación, apply con un reinicio y sonda, segunda aplicación, quiet sin reinicio,
   revert). Nunca toca una base real.
 
+### 20.10 Riesgos del primer despliegue (análisis RO, lote 2, E2)
+
+- **RO-1, filtro antes que web.** nginx no falla sin FIFO: crea `error.pipe` como fichero normal y escribiría la IP
+  completa en disco (demostrado con nginx real: `scripts/nginx-error-pipe.integration.mjs`). Por eso: el despliegue
+  levanta `development-security-error-filter` con `--wait` antes de web; el healthcheck exige el FIFO y `node` como PID 1;
+  `web` depende del filtro con `service_healthy`.
+- **RO-2, variable del corte.** `recreate-cycle.sh` exige `DS_LOG_JSON_FAIL_BYTES` antes de cualquier efecto.
+- **RO-3, variables de la vigilancia.** El despliegue exige `DS_LOG_JSON_MAX_BYTES`, `DS_LOG_JSON_ALERT_PCT`,
+  `DS_LOG_JSON_BUDGET_BYTES_PER_HOUR` y `DS_LOG_JSON_FAIL_BYTES` en la comprobación previa, con código 2 y sin efectos.
+- **RO-4, corte por antigüedad de la base de datos (decisión conservadora).** La base de datos tiene ~794 h de logs
+  y su json-file no rota por edad. Sin reiniciarla, `recreate-cycle over-age` sale con 8 y el despliegue con 4, pero
+  **después** de haber recreado la aplicación: estado a medias. Solución adoptada: `recreate-cycle.sh plan` (solo
+  inventario, sin efectos) se ejecuta **antes de cualquier construcción o up**. Si devuelve error, el despliegue sale
+  con código 4 (`development_security_log_retention_blocked`) sin tocar nada. **Consecuencia:** con los datos actuales el
+  primer despliegue queda bloqueado hasta que el desarrollador decida. Opciones: (a) excepción explícita y documentada
+  para la base de datos, sin reiniciarla; (b) recreación en ventana con la base de datos incluida en el volcado.
+  No se implementa ninguna de las dos.
+- **Ventana residual:** si una línea de la base de datos cruza los 30 días entre el plan y el `over-age` (minutos), el
+  despliegue puede quedar a medias. Es raro, pero no está cubierto por ninguna prueba.
+
 ### 20.5 Base de datos: sin rotación por edad sin reinicio (E2, decisión del desarrollador)
 
 - La base de datos **no se recrea ni se reinicia**, ni en el primer despliegue ni en `over-age` ni en `full`.

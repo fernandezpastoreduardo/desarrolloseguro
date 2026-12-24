@@ -75,7 +75,14 @@ test("filtro de error_log: servicio sin red, con el volumen de logs, el script y
   assert.match(body, /^ {4}read_only: true$/mu);
 });
 
-test("compose: nginx arranca después del filtro (su FIFO necesita lector)", () => {
+test("compose: nginx espera a que el filtro esté sano (FIFO creado y con lector)", () => {
   const web = serviceBlocks(compose).get("development-security-web").join("\n");
-  assert.match(web, /^ {6}development-security-error-filter:\n {8}condition: service_started$/mu);
+  assert.match(web, /^ {6}development-security-error-filter:\n {8}condition: service_healthy$/mu);
+});
+
+// RO §21 (1): sin FIFO nginx crea un fichero normal. El healthcheck exige el FIFO y el proceso del filtro como PID 1.
+test("filtro de error_log: healthcheck que exige el FIFO y el proceso node", () => {
+  const block = serviceBlocks(compose).get("development-security-error-filter").join("\n");
+  assert.match(block, /^ {4}healthcheck:$/mu);
+  assert.match(block, /test -p \/var\/log\/nginx-ds\/error\.pipe && grep -aq node \/proc\/1\/cmdline/u);
 });

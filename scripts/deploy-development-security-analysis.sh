@@ -38,7 +38,8 @@ for log_dump_variable in DS_LOG_DUMP_DIR DS_LOG_DUMP_STATE_DIR DS_LOG_DUMP_SPOOL
   DS_LOG_DUMP_COMPOSE_FILE DS_LOG_DUMP_API_IMAGE DS_LOG_DUMP_ENTRY DS_LOG_DUMP_DOCKER_LOG_DIR \
   DS_LOG_NGINX_ERROR_DIR DS_LOG_RECREATE_SERVICES DS_LOG_RECREATE_NGINX_SERVICE \
   DS_LOG_RECREATE_HEALTH_TIMEOUT_S DS_LOG_RECREATE_STABLE_S DS_LOG_RECREATE_WINDOW_UTC_HOURS DS_LOG_HOLD_DIR \
-  DS_LOG_DUMP_SPOOL_UID DS_LOG_JSON_FAIL_BYTES; do
+  DS_LOG_DUMP_SPOOL_UID DS_LOG_JSON_FAIL_BYTES DS_LOG_JSON_MAX_BYTES DS_LOG_JSON_ALERT_PCT \
+  DS_LOG_JSON_BUDGET_BYTES_PER_HOUR; do
   if [[ -z "${!log_dump_variable:-}" ]]; then
     printf 'development_security_log_dump_config_missing=%s\n' "$log_dump_variable" >&2
     exit 2
@@ -86,6 +87,13 @@ install -o root -g root -m 0400 \
 export DEVELOPMENT_SECURITY_AUDIT_SECRETS_DIR="$PROCESSOR_AUDIT_SECRETS_DIR"
 export AUDIT_ALLOWED_NETWORKS
 
+# Riesgo RO §21 (4): plan de retención ANTES de cualquier efecto. Si la base de datos tiene líneas viejas (corte que
+# no puede hacerse sin reiniciarla), el despliegue se detiene aquí con código 4 y no deja nada a medias.
+bash scripts/log-dump/recreate-cycle.sh plan || {
+  printf 'development_security_log_retention_blocked\n' >&2
+  exit 4
+}
+
 install -d -o root -g root -m 0700 "$DEVELOPMENT_SECURITY_SECRETS_DIR"
 readonly BADGE_ISSUER_SECRET="$DEVELOPMENT_SECURITY_SECRETS_DIR/development_security_badge_issuer_token"
 if [[ ! -s "$BADGE_ISSUER_SECRET" ]]; then
@@ -119,6 +127,10 @@ docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" \
 # auditor explicitly before replacing the worker that consumes its socket.
 docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" \
   up --detach --no-deps --wait development-security-processor-auditor
+# Riesgo RO §21 (1): el filtro de error_log crea el FIFO y debe estar sano ANTES de web. Sin FIFO, nginx crearía un
+# fichero normal y escribiría IP sin filtrar. --wait espera al healthcheck del filtro (FIFO y proceso node).
+docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" \
+  up --detach --no-deps --wait development-security-error-filter
 docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" \
   up --detach --no-deps --wait \
   development-security-api development-security-worker \

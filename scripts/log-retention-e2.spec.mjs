@@ -180,6 +180,34 @@ test("comprobación de tamaño: sin DS_LOG_JSON_FAIL_BYTES la comprobación no a
   assert.match(r.stderr, /DS_LOG_JSON_FAIL_BYTES/u);
 });
 
+// Fallos del riesgo RO (§21): nada de recrear ocurre si falta una variable o si la base de datos tiene líneas viejas.
+test("recreate-cycle: sin DS_LOG_JSON_FAIL_BYTES falla antes de cualquier llamada que cambie contenedores", (t) => {
+  const s = setup(t);
+  writeFileSync(logOf(s, API), `${jl(OLD_ISO)}\n`);
+  const env = { ...s.env };
+  delete env.DS_LOG_JSON_FAIL_BYTES;
+  const r = run(CYCLE, ["over-age"], env);
+  assert.notEqual(r.status, 0, r.stdout);
+  assert.match(r.stderr, /DS_LOG_JSON_FAIL_BYTES/u);
+  assert.doesNotMatch(s.calls(), /\b(up|rm|stop|restart)\b/u);
+});
+
+test("recreate-cycle plan: con líneas viejas en la base de datos devuelve 8 y no cambia ningún contenedor", (t) => {
+  const s = setup(t);
+  writeFileSync(logOf(s, DB), `${jl(OLD_ISO)}\n`);
+  const r = cycle(s, "plan");
+  assert.equal(r.status, 8, r.stderr);
+  assert.doesNotMatch(s.calls(), /\b(up|rm|stop|restart)\b/u);
+});
+
+test("recreate-cycle plan: sin líneas viejas devuelve 0 y no cambia ningún contenedor", (t) => {
+  const s = setup(t);
+  writeFileSync(logOf(s, API), `${jl(NEW_ISO)}\n`);
+  const r = cycle(s, "plan");
+  assert.equal(r.status, 0, r.stderr);
+  assert.doesNotMatch(s.calls(), /\b(up|rm|stop|restart)\b/u);
+});
+
 test("comprobación: los contenedores ajenos al proyecto quedan excluidos y no cuentan", (t) => {
   const s = setup(t);
   writeFileSync(logOf(s, THIRD), `${jl(OLD_ISO)}\nsin marca\n`);

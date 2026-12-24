@@ -514,6 +514,13 @@ services:
     logging: *ds-json-logging
     entrypoint: [sh, /opt/ds/entrypoint.sh]
     restart: unless-stopped
+    # Sano solo si el FIFO existe y el proceso node es el PID 1. Sin FIFO, nginx crearía un fichero normal y escribiría IP sin filtrar.
+    healthcheck:
+      test: ["CMD-SHELL", "test -p /var/log/nginx-ds/error.pipe && grep -aq node /proc/1/cmdline"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
     user: "0:0"
     network_mode: none
     cap_drop: [ALL]
@@ -558,7 +565,7 @@ services:
       development-security-api:
         condition: service_healthy
       development-security-error-filter:
-        condition: service_started
+        condition: service_healthy
     healthcheck:
       test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/]
       interval: 10s

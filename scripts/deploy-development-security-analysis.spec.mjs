@@ -62,6 +62,9 @@ function setup(t, { failStage = "", omitEnv = "" } = {}) {
     ...process.env, PATH: `${bin}:${process.env.PATH}`, AUDIT_ALLOWED_NETWORKS: "10.0.0.0/8", ...LOG_DUMP_ENV,
     DS_LOG_NGINX_ERROR_DIR: join(root, "nginx-error"),
     DS_LOG_JSON_FAIL_BYTES: "52428800",
+    DS_LOG_JSON_MAX_BYTES: "52428800",
+    DS_LOG_JSON_ALERT_PCT: "80",
+    DS_LOG_JSON_BUDGET_BYTES_PER_HOUR: "26214400",
   };
   for (const k of omitEnv ? [omitEnv] : []) delete env[k];
   return { root, calls, env };
@@ -129,6 +132,39 @@ test("E-2: antes del primer up que puede sustituir contenedores controlados se p
     assert.match(block, new RegExp(svc, "u"), `pre-replace debe cubrir ${svc}`);
   }
   assert.doesNotMatch(block, /development-security-database/u, "la base de datos nunca se recrea ni se para");
+});
+
+// Riesgo RO §21 (1): nginx escribe su error_log al FIFO del filtro. El filtro debe estar sano ANTES de web: sin FIFO,
+// nginx crearía un fichero normal y escribiría IP sin filtrar. Prueba estática (el despliegue real exige root y /opt).
+test("RO-1: el filtro de error_log arranca y se espera sano antes del up que incluye web", () => {
+  const src = readFileSync(DEPLOY, "utf8");
+  const filterUp = src.indexOf("up --detach --no-deps --wait development-security-error-filter");
+  const webUp = src.indexOf("development-security-api development-security-worker");
+  assert.ok(filterUp > 0, "falta el up del filtro de error_log");
+  assert.ok(webUp > filterUp, "el filtro debe levantarse antes del up que incluye web");
+  assert.doesNotMatch(src.slice(filterUp, webUp), /development-security-web/u);
+});
+
+// Riesgo RO §21 (4): el corte por antigüedad de la base de datos no debe fallar después de recrear la aplicación.
+// El plan (recreate-cycle plan) se ejecuta antes de cualquier construcción o up: si la base de datos tiene líneas
+// viejas, el despliegue se detiene con código 4 sin haber cambiado nada.
+test("RO-4: el plan de retención se ejecuta antes de construir o levantar nada", () => {
+  const src = readFileSync(DEPLOY, "utf8");
+  const plan = src.indexOf("recreate-cycle.sh plan");
+  const firstBuild = src.indexOf("docker build");
+  assert.ok(plan > 0, "falta el plan de retención");
+  assert.ok(plan < firstBuild, "el plan debe ir antes del primer docker build");
+  assert.match(src.slice(plan, plan + 200), /exit 4/u);
+});
+
+// Riesgo RO §21 (3): todas las variables que json-log-watch-all.sh exige se validan antes de cualquier efecto.
+test("RO-3: sin DS_LOG_JSON_MAX_BYTES el despliegue falla antes de cualquier efecto", (t) => {
+  const skip = skipReason(); if (skip) return t.skip(skip);
+  const s = setup(t, { omitEnv: "DS_LOG_JSON_MAX_BYTES" });
+  const r = runDeploy(s);
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /DS_LOG_JSON_MAX_BYTES/u);
+  assert.deepEqual(callsOf(s), ["egress", "firewall"]);
 });
 
 test("la purga por antigüedad no forma parte del despliegue (sigue pendiente de decisión)", (t) => {

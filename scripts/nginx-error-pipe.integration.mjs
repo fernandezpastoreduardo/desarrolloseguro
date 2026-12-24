@@ -5,7 +5,7 @@
 // Único cambio respecto a producción: se quitan la línea include del CSP y el bloque de proxy al API (no hay upstream).
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -182,6 +182,38 @@ test("rotación de recreate-cycle: tras mover error.log, las líneas nuevas van 
 
 // Caída real del filtro por fallo cerrado: una línea no UTF-8 hace salir al proceso con código 1 (sin escribir nada).
 // Docker lo reinicia (restart: unless-stopped). Un «docker kill» no sirve: cuenta como parada manual.
+// Riesgo RO §21 (1): sin FIFO, nginx NO falla: crea error.pipe como fichero normal y escribe la IP completa en disco.
+// Por eso el filtro debe estar sano antes de web, y el healthcheck del filtro (mismo comando que compose) debe fallar
+// cuando no hay FIFO. Ambas cosas se comprueban con nginx y el filtro reales en contenedores efímeros.
+test("sin FIFO: nginx crea un fichero normal con la IP completa, y el healthcheck del filtro falla", async () => {
+  const bare = mkdtempSync(join(tmpdir(), "nodo-e2-nofifo-"));
+  const web2 = `nodo-e2-nginx2-${TAG}`;
+  try {
+    await docker("run", "-d", "--name", web2, "--label", LABEL, "--network", NET,
+      "-v", `${bare}:/var/log/nginx-ds`, "-v", `${confDir}/default.conf:/etc/nginx/conf.d/default.conf:ro`, NGINX_IMAGE);
+    const statusOf = async (path) => {
+      try {
+        await execFileAsync("docker", ["exec", CLIENT, "wget", "-S", "-O", "/dev/null", `http://${web2}:8080${path}`]);
+        return 200;
+      } catch (err) {
+        const m = /HTTP\/1\.1 (\d{3})/u.exec(err.stderr ?? "");
+        return m ? Number(m[1]) : 0;
+      }
+    };
+    await waitFor(async () => (await statusOf("/app/listo")) === 500, "nginx sin FIFO responde");
+    await statusOf("/app/sin-filtro");
+    const st = lstatSync(join(bare, "error.pipe"));
+    assert.ok(st.isFile() && !st.isFIFO(), "sin FIFO, error.pipe es un fichero normal");
+    assert.ok(readFileSync(join(bare, "error.pipe"), "utf8").includes(clientIp), "la IP completa queda en disco: por eso el filtro va primero");
+    const health = await execFileAsync("docker", ["run", "--rm", "-v", `${bare}:/var/log/nginx-ds`, NODE_IMAGE, "sh", "-c",
+      "test -p /var/log/nginx-ds/error.pipe && grep -aq node /proc/1/cmdline"]).then(() => 0, (err) => err.code);
+    assert.notEqual(health, 0, "el healthcheck del filtro debe fallar sin FIFO");
+  } finally {
+    await execFileAsync("docker", ["rm", "-f", web2]).catch(() => {});
+    rmSync(bare, { recursive: true, force: true });
+  }
+});
+
 test("si el filtro sale con error, Docker lo reinicia y vuelve a filtrar", async () => {
   await execFileAsync("docker", ["exec", FILTER, "sh", "-c", "printf '\\377\\376\\n' > /var/log/nginx-ds/error.pipe"]).catch(() => {});
   await waitFor(async () => (await docker("inspect", "-f", "{{.State.Running}} {{.RestartCount}}", FILTER)).trim() === "true 1", "filtro reiniciado");
