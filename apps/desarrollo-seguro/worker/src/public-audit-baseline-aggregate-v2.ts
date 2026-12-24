@@ -28,6 +28,7 @@ import { projectPublicAuditNavigationFactsToEventsV1 } from "./public-audit-navi
 import { composePublicAuditRunV2, type PublicAuditRunComposerV2Result } from "./public-audit-run-composer-v2.js";
 import { composePublicAuditReportV2 } from "./public-audit-report-composer-v2.js";
 import type { ConsentBrowserCauseV2 } from "./public-audit-v2-consent-browser-cause.js";
+import { nonConclusiveConsentOf } from "./public-audit-v2-consent-non-conclusive.js";
 import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 
 export type PublicAuditBaselineAggregateInputV2 = {
@@ -86,6 +87,12 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     (!rejectObservationRequired || capture.browserAfterReject !== undefined) && baselineObserved;
   const consentComplete = browserComplete && consent.status !== "indeterminate";
   const essentialComplete = checksComplete && consentComplete;
+  // Consentimiento «no concluyente» (CAP4): la nota V3 se calcula con las partes medidas, provisional y sin sello. Solo si
+  // la captura del navegador y los checks están completos; el `run` (observación esencial, etapa y causas) no cambia.
+  const nonConclusive = consent !== undefined && baselineObserved && checksComplete &&
+    input.captureCauseCode === undefined && capture.browser !== undefined
+    ? nonConclusiveConsentOf(consent, capture.browserAfterReject !== undefined)
+    : null;
   // Sin etapa publicada la causa del consentimiento es la genérica de siempre; con etapa, la del navegador o la de la etapa.
   const consentCause = consent === undefined ? UNREACHED
     : browserComplete ? consentStageCauseOf(consent.motive, input.consentObservationCause)
@@ -224,7 +231,8 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     diagnostics: { policyVersion: "public-audit-diagnostics-v1", diagnostics: [], limitations: [] },
     limitations: [],
     summaryCode: summaryCodeFor(findings),
-    ...(consent === undefined ? {} : { consentStage: consent }),
+    ...(consent === undefined ? {} : { consentStage: nonConclusive?.publishedStage ?? consent }),
+    ...(nonConclusive === null ? {} : { scoreObservationComplete: true }),
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
   }, createPublicAuditCausalValidationV1());
   return { run, captureFacts: runComposition.captureFacts, report };
