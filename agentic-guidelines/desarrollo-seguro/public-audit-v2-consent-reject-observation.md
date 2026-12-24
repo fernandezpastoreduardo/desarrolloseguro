@@ -283,8 +283,18 @@ completa) abandonaba el paso a la primera. Requisito del desarrollador: el conse
 Estado: **bandera apagada por defecto** (`DS_PUBLIC_AUDIT_V2_CONSENT_LUNA_FALLBACK_ENABLED` con `:-false`). Sin clave de API en el
 repositorio: las pruebas usan un doble del cliente.
 
-- Solo se invoca cuando, tras los reintentos de la sección anterior, el resultado es `control_not_found`, `control_ambiguous` o
-  `capture_failed` **y no se ha hecho ningún clic**.
+- Solo se invoca cuando, tras los reintentos de la sección anterior, el resultado es `control_not_found` o `control_ambiguous` **y no
+  se ha hecho ningún clic**. No se invoca tras `capture_failed`: sin captura completa no hay entrada para Luna y el resultado sigue
+  siendo `capture_failed`.
+- Una sola captura adicional con pantalla (`includeScreenshot: true`, misma proyección `reject_controls`) y una sola llamada por
+  análisis. Si esa captura no es `complete`, no hay llamada.
+- Validación determinista de la respuesta (`interpretation` de `public-audit-consent-ui-interpretation-v1`). Solo se acepta si:
+  `bannerPresence` es `visible`; hay **exactamente un** control de intención `reject_all` o `reject_optional` con `certainty`
+  `confirmed`; no hay ningún control `accept_all`; su `nodeIndex` existe en la captura y su `role` (`button` o `link`) y su `label`
+  coinciden exactamente con ese nodo; y el nombre normalizado del `label` está en la lista cerrada `PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES`.
+  Cualquier otra cosa se descarta y el estado no cambia.
+- Tras una propuesta válida, el clic sigue la misma ruta que el rechazo determinista (acción V1 con intención `reject_consent`, que
+  revalida nombre y rol antes de clicar).
 - Entrada: únicamente la captura visual de una página pública auditada, sin datos personales, ya aprobada por el pipeline de
   captura. No se envían URL, cookies, valores de almacenamiento, textos de peticiones ni identificadores DOM.
 - Modelo y proveedor: los de la V1 (`gpt-6-luna`, Responses API, `store:false`, sin herramientas), mediante el cliente existente.

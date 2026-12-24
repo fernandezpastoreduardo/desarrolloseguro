@@ -18,6 +18,10 @@ import { PageLoadWatch } from "./public-audit-v2-browser-page-load-watch.js";
 import { projectCookies, readWebStorage } from "./public-audit-v2-browser-state-readers.js";
 import { locatePublicAuditV2RejectControl, type PublicAuditV2RejectControlLocation } from "./public-audit-v2-consent-reject-locator.js";
 import { createDivAwareConsentControlPage } from "./public-audit-v2-div-control-page.js";
+import {
+  validateConsentLunaRejectProposal,
+  type PublicAuditV2ConsentLunaInterpreter,
+} from "./public-audit-v2-consent-luna-fallback.js";
 import { readDivRejectControlTargets, type DivRejectControlTarget } from "./public-audit-v2-div-control-reader.js";
 
 /**
@@ -57,9 +61,14 @@ const writeStderrDiagnostic: PublicAuditV2RejectDiagnosticWriter = (diagnostic) 
   process.stderr.write(`${JSON.stringify(diagnostic)}\n`);
 };
 
-/** Fábrica inyectable en el entrypoint: crea el paso posterior al rechazo para una observación. */
 /** Opciones de la fábrica. `retryDelayMs` (750 ms por defecto) solo se cambia en pruebas. */
-export type PublicAuditV2RejectStepOptions = { retryDelayMs?: number };
+export type PublicAuditV2RejectStepOptions = {
+  retryDelayMs?: number;
+  /** Respaldo con Luna (spec 2026-12-24). Apagado salvo `enabled: true`; el entrypoint lo activa con la bandera de entorno. */
+  consentLuna?: { enabled: boolean; interpret: PublicAuditV2ConsentLunaInterpreter };
+};
+
+type RejectStepSettings = { retryDelayMs: number; consentLuna: { enabled: boolean; interpret: PublicAuditV2ConsentLunaInterpreter } | undefined };
 
 /** Intentos antes del clic: 1 inicial y 2 reintentos (spec «Recuperación acotada antes del clic»). */
 const MAX_LOCATE_ATTEMPTS = 3;
@@ -67,20 +76,24 @@ const DEFAULT_LOCATE_RETRY_DELAY_MS = 750;
 /** Estados previos al clic que se reintentan. Nunca se reintenta tras un clic. */
 const RETRYABLE_BEFORE_CLICK: ReadonlyArray<PublicAuditV2AfterReject["status"]> = ["control_not_found", "control_ambiguous", "capture_failed"];
 
+/** Fábrica inyectable en el entrypoint: crea el paso posterior al rechazo para una observación. */
 export function createPublicAuditV2RejectAfterObserve(
   now: () => Date = () => new Date(),
   writeDiagnostic: PublicAuditV2RejectDiagnosticWriter = writeStderrDiagnostic,
   options: PublicAuditV2RejectStepOptions = {},
 ): PublicAuditV2AfterObserve {
-  const retryDelayMs = options.retryDelayMs ?? DEFAULT_LOCATE_RETRY_DELAY_MS;
-  return (context) => runRejectStep(context, now, writeDiagnostic, retryDelayMs);
+  const settings: RejectStepSettings = {
+    retryDelayMs: options.retryDelayMs ?? DEFAULT_LOCATE_RETRY_DELAY_MS,
+    consentLuna: options.consentLuna,
+  };
+  return (context) => runRejectStep(context, now, writeDiagnostic, settings);
 }
 
 async function runRejectStep(
   context: PublicAuditV2AfterObserveContext,
   now: () => Date,
   writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
-  retryDelayMs: number,
+  settings: RejectStepSettings,
 ): Promise<PublicAuditV2AfterReject> {
   const deadline = performance.now() + context.remainingMs;
   let session: CDPSession;
@@ -90,7 +103,7 @@ async function runRejectStep(
     return { status: "capture_failed" };
   }
   try {
-    return await rejectAndRead(context, session, deadline, now, writeDiagnostic, retryDelayMs);
+    return await rejectAndRead(context, session, deadline, now, writeDiagnostic, settings);
   } finally {
     await session.detach().catch(() => undefined);
   }
@@ -152,16 +165,56 @@ async function locateWithRetries(
   return outcome;
 }
 
+/**
+ * Respaldo con Luna (spec 2026-12-24). Solo tras `control_not_found` o `control_ambiguous`, sin clic previo, con una captura
+ * completa con pantalla y una única llamada. Una propuesta válida sustituye al localizador determinista; cualquier otro caso
+ * conserva el resultado anterior sin clic.
+ */
+async function locateWithConsentLuna(
+  context: PublicAuditV2AfterObserveContext,
+  session: CDPSession,
+  deadline: number,
+  outcome: LocateOutcome,
+  writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
+  luna: RejectStepSettings["consentLuna"],
+): Promise<LocateOutcome> {
+  if (outcome.kind === "located" || luna === undefined || !luna.enabled) return outcome;
+  if (outcome.status !== "control_not_found" && outcome.status !== "control_ambiguous") return outcome;
+  const remainingMs = deadline - performance.now();
+  if (context.signal.aborted || remainingMs <= 0) return outcome;
+
+  const capture = await capturePublicAuditConsentUiV1({ page: context.page, session, ...REJECT_CAPTURE_OPTIONS, includeScreenshot: true });
+  if (capture.status !== "complete") {
+    writeDiagnostic(captureDiagnostic("before_click", capture));
+    return outcome;
+  }
+  const interpretation = await luna.interpret(capture, { signal: context.signal, timeoutMs: remainingMs });
+  const proposal = validateConsentLunaRejectProposal(interpretation, capture);
+  const node = proposal === null ? undefined : capture.nodes[proposal.nodeIndex];
+  if (proposal === null || node === undefined) return outcome;
+  return {
+    kind: "located",
+    located: {
+      capture,
+      divTargets: [],
+      nodes: capture.nodes,
+      location: { status: "found", nodeIndex: proposal.nodeIndex, role: proposal.role },
+      node,
+    },
+  };
+}
+
 async function rejectAndRead(
   context: PublicAuditV2AfterObserveContext,
   session: CDPSession,
   deadline: number,
   now: () => Date,
   writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
-  retryDelayMs: number,
+  settings: RejectStepSettings,
 ): Promise<PublicAuditV2AfterReject> {
   const { page, signal } = context;
-  const outcome = await locateWithRetries(context, session, deadline, writeDiagnostic, retryDelayMs);
+  const retried = await locateWithRetries(context, session, deadline, writeDiagnostic, settings.retryDelayMs);
+  const outcome = await locateWithConsentLuna(context, session, deadline, retried, writeDiagnostic, settings.consentLuna);
   if (outcome.kind === "failed") return { status: outcome.status };
   const { capture, nodes, location, node } = outcome.located;
   let divTargets = outcome.located.divTargets;
