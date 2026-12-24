@@ -164,6 +164,14 @@ export const POSTGRES_INTEGRATION_STEPS = [
       "src/public-audit-recent-report.postgres.spec.ts",
     ),
   },
+  {
+    name: "public audit report rectification PostgreSQL",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/public-audit-report-rectification.postgres.spec.ts",
+    ),
+  },
 ];
 
 export function runPostgresIntegration(

@@ -91,6 +91,19 @@ Provisionales en registro llano. Fuente: `apps/desarrollo-seguro/web/src/public-
 | DS-2 | Frase bajo el subtítulo, con notas | Cada parte se calcula por separado. Una parte sin cifra no se mide en este informe y no suma ni resta en la evaluación global. | Provisional; sustituye, solo con notas, a «Todavía no calculamos puntuaciones independientes por dimensión…». |
 | DS-3 | Estado de una parte medida sin cifra | «No aplica» (la parte no corresponde a este sitio) y «No evaluada» (no se pudo medir en este informe) | Reutiliza etiquetas aprobadas en otros bloques (dictámenes n.º 16 y n.º 18); su uso como estado de una dimensión está sin comprobar. |
 
+## Informe V2: marca de rectificación (W4, 2026-12-24)
+
+RE-1 (rótulo) y RE-2 (cuerpo) **resueltos por el dictamen 33**, decidido por el abogado, sustituye a la decisión previa (textos provisionales). Literales en `public-audit-finding-rectification-procedure.md` y `web/src/public-audit-v2/copy/rectification-copy.ts`. El aviso sigue tras `DS_PUBLIC_AUDIT_V2_RECTIFICATION_NOTICE_ENABLED`, apagada.
+
+El literal del cambio posterior del sitio («El sitio fue observado posteriormente con un comportamiento diferente.») es del [dictamen 34, C2](legal-dictamen-34.md), que lo excluye de la rectificación: se muestra en un aviso aparte, sin rótulo ni fecha.
+
+El hueco [elemento] del dictamen se rellena con los tres huecos aprobados por el dictamen 37, punto 7 (2026-12-24), con el título ya publicado del hallazgo entre comillas curvas:
+
+| Id | Dónde se ve | Literal | Estado |
+|---|---|---|---|
+| RE-3 | Frase «La rectificación afecta…» | «La rectificación afecta al hallazgo “[título]”» (hecho o presencia); «…a la clasificación del hallazgo “[título]”» (categoría, gravedad o estado); «…a la nota» (cálculo) | Aprobado por el dictamen 37, punto 7. Sustituye la composición anterior con «» (decidido por el abogado, sustituye a la decisión previa). |
+
+
 ## Informe V2: análisis parado antes de terminar (W5, 2026-12-24)
 
 ERR-1 resuelto por el dictamen n.º 33, decidido por el abogado; sustituye al texto provisional (la frase «No se debe a nada que hayas hecho al pedirlo» no se aprueba). Se ve en la tarjeta de todo trabajo V2 fallido, encima de la causa. Constante `PROGRESS_FAILED_PLAIN_COPY` en `web/src/public-audit-v2/progress/progress-copy.ts`. Especificación: `public-audit-v2-stalled-job.md`.

@@ -4,9 +4,9 @@ import {
   PublicAuditV2ReadApiError,
   publicAuditV2ReadApi,
   type PublicAuditV2HistoryEntry,
+  type PublicAuditV2LoadedReport,
   type PublicAuditV2ReadApi as PublicAuditV2ReadClient,
 } from "./public-audit-v2-api.js";
-import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import type { PublicAuditReportSummaryV1 } from "@desarrolloseguro/core/public-audit-report-summary-v1";
 import { loadPublicAuditReportChunk, type PublicAuditReportChunk } from "./report/load-report-chunk.js";
 import { PublicAuditV2Frame } from "./public-audit-v2-frame.js";
@@ -32,7 +32,7 @@ type PageState =
   | { kind: "history-ready"; hostname: string; entries: PublicAuditV2HistoryEntry[] }
   | { kind: "history-error"; message: string }
   | { kind: "report-loading" }
-  | { kind: "report-ready"; report: PublicAuditPublishedReportV2; ReportView: PublicAuditReportChunk["PublicAuditReportView"] }
+  | { kind: "report-ready"; report: PublicAuditV2LoadedReport; ReportView: PublicAuditReportChunk["PublicAuditReportView"] }
   | { kind: "report-error"; message: string }
   | { kind: "summary-ready"; summary: PublicAuditReportSummaryV1; SummaryView: PublicAuditSummaryChunk["PublicAuditV2SummaryView"] };
 
@@ -138,13 +138,14 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
   }
 
   if (state.kind === "report-ready") {
+    const { rectifications, ...publishedReport } = state.report;
     return (
       <PublicAuditV2Frame announcement={announcementMessage}>
         <div className="ds-audit-v2-report-page" ref={reportContainer}>
           <nav className="ds-audit-v2-report-page__navigation" aria-label="Navegación del informe V2">
             <a href={buildHistoryHref(state.report.hostname)}>Volver al historial de {state.report.hostname}</a>
           </nav>
-          <state.ReportView report={state.report} />
+          <state.ReportView report={publishedReport} rectifications={rectifications} />
         </div>
       </PublicAuditV2Frame>
     );

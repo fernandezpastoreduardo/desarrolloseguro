@@ -22,6 +22,7 @@ test("runs provisioner suites separately before restoring runtime roles", () => 
     "public audit report link retention journey PostgreSQL",
     "public audit V2 queue consumer PostgreSQL integration",
     "scan admission hostname canonicality PostgreSQL",
+    "public audit report rectification PostgreSQL",
   ]);
   assert.notEqual(
     POSTGRES_INTEGRATION_STEPS[2].args,
@@ -67,6 +68,9 @@ test("runs provisioner suites separately before restoring runtime roles", () => 
   ]);
   assert.deepEqual(POSTGRES_INTEGRATION_STEPS[16].args.slice(-1), [
     "src/scan-admission-hostname.postgres.spec.ts",
+  ]);
+  assert.deepEqual(POSTGRES_INTEGRATION_STEPS[15].args.slice(-1), [
+    "src/public-audit-report-rectification.postgres.spec.ts",
   ]);
 });
 

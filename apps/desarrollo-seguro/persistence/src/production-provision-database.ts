@@ -630,7 +630,8 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       public.ds_enqueue_public_audit(text, text),
       public.ds_read_public_audit_job(text, uuid),
       public.ds_read_public_audit_failure_category(text, uuid),
-      public.ds_read_public_audit_failure_stage(text, uuid)
+      public.ds_read_public_audit_failure_stage(text, uuid),
+      public.ds_read_public_audit_report_rectifications_v1(uuid)
       TO ${API_ROLE};
     ALTER DEFAULT PRIVILEGES FOR ROLE ${MIGRATOR_ROLE} IN SCHEMA public
       REVOKE SELECT ON TABLES FROM ${READ_ROLE};
