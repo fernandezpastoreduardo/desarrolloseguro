@@ -70,6 +70,14 @@ delete_rule() {
 
 apply_ipv4_rules() {
   iptables -N "$CHAIN_NAME" 2>/dev/null || true
+  # Fail closed while the chain is rebuilt. Vaciar o repoblar una cadena que ya tiene salto desde
+  # DOCKER-USER dejaría pasar el tráfico del puente, así que primero se retira el salto y un DROP
+  # temporal, situado antes que todo lo demás, descarta el tráfico del puente durante la reconstrucción.
+  delete_rule iptables DOCKER-USER -i "$BRIDGE_NAME" -j DROP
+  iptables -I DOCKER-USER 1 -i "$BRIDGE_NAME" -j DROP
+  delete_rule iptables DOCKER-USER -i "$BRIDGE_NAME" -j "$CHAIN_NAME"
+  delete_rule iptables DOCKER-USER -i "$BRIDGE_NAME" -p tcp -m conntrack --ctorigdst "$HOST_PUBLIC_IPV4" --ctorigdstport 80 -j ACCEPT
+  delete_rule iptables DOCKER-USER -i "$BRIDGE_NAME" -p tcp -m conntrack --ctorigdst "$HOST_PUBLIC_IPV4" --ctorigdstport 443 -j ACCEPT
   iptables -F "$CHAIN_NAME"
   for cidr in "${PRIVATE_CIDRS[@]}"; do
     iptables -A "$CHAIN_NAME" -d "$cidr" -j DROP
@@ -79,12 +87,10 @@ apply_ipv4_rules() {
   # A scan may target a public domain hosted on this VPS. Docker DNATs these
   # connections to the shared public reverse proxy, so allow only the original
   # VPS IPv4 destination and web ports before the private-network deny rules.
-  delete_rule iptables DOCKER-USER -i "$BRIDGE_NAME" -j "$CHAIN_NAME"
-  delete_rule iptables DOCKER-USER -i "$BRIDGE_NAME" -p tcp -m conntrack --ctorigdst "$HOST_PUBLIC_IPV4" --ctorigdstport 80 -j ACCEPT
-  delete_rule iptables DOCKER-USER -i "$BRIDGE_NAME" -p tcp -m conntrack --ctorigdst "$HOST_PUBLIC_IPV4" --ctorigdstport 443 -j ACCEPT
   iptables -I DOCKER-USER 1 -i "$BRIDGE_NAME" -j "$CHAIN_NAME"
-  iptables -I DOCKER-USER 1 -i "$BRIDGE_NAME" -p tcp -m conntrack --ctorigdst "$HOST_PUBLIC_IPV4" --ctorigdstport 80 -j ACCEPT
   iptables -I DOCKER-USER 1 -i "$BRIDGE_NAME" -p tcp -m conntrack --ctorigdst "$HOST_PUBLIC_IPV4" --ctorigdstport 443 -j ACCEPT
+  iptables -I DOCKER-USER 1 -i "$BRIDGE_NAME" -p tcp -m conntrack --ctorigdst "$HOST_PUBLIC_IPV4" --ctorigdstport 80 -j ACCEPT
+  delete_rule iptables DOCKER-USER -i "$BRIDGE_NAME" -j DROP
   delete_rule iptables INPUT -i "$BRIDGE_NAME" -j DROP
   iptables -I INPUT 1 -i "$BRIDGE_NAME" -j DROP
 }

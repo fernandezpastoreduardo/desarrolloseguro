@@ -50,12 +50,8 @@ for audit_key in audit_jwt_private.pem release_attestation_public.pem; do
   fi
 done
 install -d -o root -g root -m 0700 "$PROCESSOR_AUDIT_SECRETS_DIR"
-install -o root -g root -m 0400 \
-  "$DEVELOPMENT_SECURITY_SECRETS_DIR/audit_jwt_private.pem" \
-  "$PROCESSOR_AUDIT_SECRETS_DIR/audit_jwt_private.pem"
-install -o root -g root -m 0400 \
-  "$DEVELOPMENT_SECURITY_SECRETS_DIR/release_attestation_public.pem" \
-  "$PROCESSOR_AUDIT_SECRETS_DIR/release_attestation_public.pem"
+scripts/copy-development-security-secret.sh "$DEVELOPMENT_SECURITY_SECRETS_DIR/audit_jwt_private.pem" "$PROCESSOR_AUDIT_SECRETS_DIR/audit_jwt_private.pem"
+scripts/copy-development-security-secret.sh "$DEVELOPMENT_SECURITY_SECRETS_DIR/release_attestation_public.pem" "$PROCESSOR_AUDIT_SECRETS_DIR/release_attestation_public.pem"
 export DEVELOPMENT_SECURITY_AUDIT_SECRETS_DIR="$PROCESSOR_AUDIT_SECRETS_DIR"
 export AUDIT_ALLOWED_NETWORKS
 
@@ -64,7 +60,9 @@ readonly BADGE_ISSUER_SECRET="$DEVELOPMENT_SECURITY_SECRETS_DIR/development_secu
 if [[ ! -s "$BADGE_ISSUER_SECRET" ]]; then
   readonly BADGE_ISSUER_SECRET_TEMP="$BADGE_ISSUER_SECRET.tmp"
   umask 077
-  openssl rand -hex 32 > "$BADGE_ISSUER_SECRET_TEMP"
+  # Un .tmp preexistente, incluido un enlace simbólico, se retira; set -C hace que la escritura falle si el fichero existe.
+  rm -f -- "$BADGE_ISSUER_SECRET_TEMP"
+  (set -C; openssl rand -hex 32 > "$BADGE_ISSUER_SECRET_TEMP")
   chmod 0400 "$BADGE_ISSUER_SECRET_TEMP"
   mv "$BADGE_ISSUER_SECRET_TEMP" "$BADGE_ISSUER_SECRET"
 fi

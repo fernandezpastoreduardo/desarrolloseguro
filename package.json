@@ -14,6 +14,7 @@
     "test:lighthouse": "node scripts/lighthouse-lab.mjs",
     "test:coverage": "pnpm -r build && pnpm --workspace-concurrency=1 -r test:coverage",
     "test:postgres": "node scripts/run-postgres-integration.mjs",
+    "test:ds-infra": "node scripts/test-development-security-egress-policy.mjs && node scripts/test-development-security-egress-firewall-window.mjs && node scripts/test-development-security-audit-key-copy.mjs",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint",
     "migrations:check": "node scripts/check-migration-registry.mjs",

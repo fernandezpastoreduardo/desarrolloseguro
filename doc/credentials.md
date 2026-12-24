@@ -65,7 +65,8 @@ egress. El stack ordinario no lo arranca.
 El despliegue ordinario usa el lector separado para `GET /audit/processors`.
 El script de deploy copia únicamente `audit_jwt_private.pem` y
 `release_attestation_public.pem` a `/opt/desarrollo-seguro/audit-secrets` con
-propietario root y modo `0400`; ese directorio dedicado es el único montaje de
+propietario root y modo `0400` (mediante `scripts/copy-development-security-secret.sh`,
+que no sigue enlaces simbólicos aparecidos durante la copia); ese directorio dedicado es el único montaje de
 credenciales visible para el contenedor. El lector queda habilitado con scope
 `privacy`; el perfil `internal-audit` completo continúa apagado. El deploy
 inicia `development-security-processor-auditor` y espera a que el healthcheck
