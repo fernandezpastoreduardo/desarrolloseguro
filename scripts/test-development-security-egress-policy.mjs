@@ -18,7 +18,9 @@ assert.doesNotMatch(networkScript, /grumphya|DOCKER-USER|iptables|ufw/iu);
 assert.match(firewallScript, /BRIDGE_NAME="br-ds-egress"/u);
 assert.match(firewallScript, /CHAIN_NAME="DS_DEVSEC_EGRESS"/u);
 assert.match(firewallScript, /NETWORK_NAME="development-security-egress"/u);
-assert.match(firewallScript, /HOST_PUBLIC_IPV4="\$\{DS_HOST_PUBLIC_IPV4:-31\.70\.130\.181\}"/u);
+assert.match(firewallScript, /HOST_PUBLIC_IPV4="\$\{DS_HOST_PUBLIC_IPV4:-\}"/u);
+assert.match(firewallScript, /development_security_config_missing=DS_HOST_PUBLIC_IPV4/u);
+assert.doesNotMatch(firewallScript, /31\.70\.130\.181/u);
 assert.match(firewallScript, /10\.0\.0\.0\/8/u);
 assert.match(firewallScript, /172\.16\.0\.0\/12/u);
 assert.match(firewallScript, /192\.168\.0\.0\/16/u);
@@ -40,6 +42,8 @@ assert.doesNotMatch(
 );
 assert.match(deployScript, /create-development-security-egress-network\.sh verify/u);
 assert.match(deployScript, /configure-development-security-egress-firewall\.sh verify/u);
+assert.match(deployScript, /development_security_config_missing=AUDIT_ALLOWED_NETWORKS/u);
+assert.doesNotMatch(deployScript, /172\.30\.0\.1|AUDIT_ALLOWED_NETWORKS="\$\{AUDIT_ALLOWED_NETWORKS:-[^}]/u);
 assert.match(deployScript, /DEVELOPMENT_SECURITY_SECRETS_DIR="\/opt\/desarrollo-seguro\/secrets"/u);
 assert.match(
   deployScript.replace(/\\\n/gu, " "),

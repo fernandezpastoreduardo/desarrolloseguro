@@ -22,6 +22,8 @@ run_static() {
   node scripts/test-internal-audit-route-policy.mjs
   node --test scripts/check-certification-transition.spec.mjs
   node --test scripts/require-postgres-test-env.spec.mjs
+  node --test scripts/operational-config-variables.spec.mjs
+  node scripts/test-development-security-egress-policy.mjs
   bash scripts/ci-preflight.sh
   pnpm lint
   pnpm typecheck
