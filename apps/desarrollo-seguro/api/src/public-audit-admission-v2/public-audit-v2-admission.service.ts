@@ -6,7 +6,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from "@nestjs/common";
-import { normalizeHostname } from "@desarrolloseguro/core";
+import { normalizePublicAuditHostname } from "@desarrolloseguro/core";
 import { parsePublicAuditV2JobSnapshot, type PublicAuditV2JobSnapshot } from "./public-audit-v2-job-snapshot.js";
 import { validatePublicAuditV2TargetUrl } from "./public-audit-v2-target-url.js";
 import {
@@ -75,10 +75,17 @@ function mapAdmissionError(error: unknown): Error {
   return new ServiceUnavailableException(STORAGE_UNAVAILABLE);
 }
 
+/**
+ * Política única V2 (core `normalizePublicAuditHostname`). Un «%» se rechaza con su código propio
+ * (regla PROVISIONAL, decisión 2026-12-24); el resto de entradas inválidas conserva `invalid_hostname`.
+ */
 function normalizeRequestHostname(input: unknown): string {
   try {
-    return normalizeHostname(input);
-  } catch {
+    return normalizePublicAuditHostname(input);
+  } catch (error) {
+    if (error instanceof Error && error.message === "hostname_percent_encoding") {
+      throw new BadRequestException("hostname_percent_encoding");
+    }
     throw new BadRequestException("invalid_hostname");
   }
 }

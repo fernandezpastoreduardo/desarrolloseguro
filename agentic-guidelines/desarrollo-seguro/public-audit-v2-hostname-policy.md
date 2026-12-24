@@ -3,8 +3,8 @@
 ## Estado
 
 - **Especificación** (norma 6: antes del código). Fecha: 2026-12-24.
-- **Implementación:** T1 (pruebas de paridad en `core`) y T3 (módulo canónico V2 en `core/src/hostname-policy.ts`, con la regla de `%`) están hechas. T4 (migración de admisión y job store), T5 (lectura) y T6 (wrappers web) **no** están hechas: los llamadores siguen en sus implementaciones anteriores.
-- **Regla de `%` (sección 4): cumplida en el módulo canónico V2** (`normalizePublicAuditHostname` lanza `hostname_percent_encoding`). **No cumplida todavía en las capas:** admisión, lectura y web siguen con sus propios caminos hasta T4–T6. `scan-policy.normalizeHostname` (V1) no cambia y sigue decodificando `%`. Las pruebas de `core/src/hostname-policy-parity.spec.ts` verifican la regla sobre el módulo canónico.
+- **Implementación:** T1 (pruebas de paridad en `core`) y T3 (módulo canónico V2 en `core/src/hostname-policy.ts`, con la regla de `%`) están hechas. T4 (admisión V2 y job store V2) está hecha: ambos usan `normalizePublicAuditHostname`. T5 (lectura) y T6 (wrappers web) **no** están hechas: sus llamadores siguen en sus implementaciones anteriores.
+- **Regla de `%` (sección 4): cumplida en el módulo canónico V2, en admisión V2 y en el job store V2.** **No cumplida todavía en lectura ni en web** (T5–T6). `scan-policy.normalizeHostname` (V1) no cambia y sigue decodificando `%`. Las pruebas de `core/src/hostname-policy-parity.spec.ts` verifican la regla sobre el módulo canónico.
 
 ## Alcance
 
@@ -51,7 +51,8 @@ El código nuevo `hostname_percent_encoding` se propaga tal cual en las tres cap
 - Texto visible (provisional): «Dominio no válido: no se admiten caracteres codificados con «%». [PROVISIONAL: pendiente del abogado]».
 - Esto incluye `%41` (`ex%41mple.com`), `%2E` (`example%2Ecom`) y cualquier otro `%` seguido o no de dígitos hexadecimales.
 - Se rechaza también un `%` que aparezca tras el recorte de espacios.
-- **Estado actual:** implementado en el módulo canónico V2 (T3): `ex%41mple.com` y `example%2Ecom` lanzan `hostname_percent_encoding`. El texto visible queda exportado como `HOSTNAME_PERCENT_ENCODING_MESSAGE_PROVISIONAL` en `hostname-policy.ts`. Admisión, lectura y web aún no lo aplican: se verifica en T4 y T5. `scan-policy` (V1) no cambia.
+- **Estado actual:** implementado en el módulo canónico V2 (T3): `ex%41mple.com` y `example%2Ecom` lanzan `hostname_percent_encoding`. El texto visible queda exportado como `HOSTNAME_PERCENT_ENCODING_MESSAGE_PROVISIONAL` en `hostname-policy.ts`. Admisión V2 y job store V2 lo aplican desde T4 (`POST` de análisis y `GET` de trabajo en admisión; reclamación del job store). Lectura y web: pendientes (T5–T6). `scan-policy` (V1) no cambia.
+- **Coherencia con SQL (T4):** `ds_enqueue_public_audit` (migraciones 086 y 094) valida el hostname con un patrón que solo admite `[a-z0-9-]` y puntos, así que un `%` ya no puede registrarse aunque llegue sin pasar por la API; lo rechaza con `invalid_public_audit_admission`. La API lo rechaza antes con `hostname_percent_encoding`. **T4 no cambia el SQL ni añade migraciones.** Ese patrón no excluye sufijos reservados (`.test`, `.localhost`…); eso lo rechaza la API y no es objeto de T4.
 
 ## Criterios de aceptación
 
@@ -66,4 +67,9 @@ El código nuevo `hostname_percent_encoding` se propaga tal cual en las tres cap
 
 - `core/src/hostname-policy-parity.spec.ts`: tabla de aceptación, tabla de rechazo, barrido determinista y las dos pruebas pendientes de `%`.
 - `core/src/hostname-policy.spec.ts`: caso `%65xample.com` retirado de los válidos, porque daba por bueno decodificar `%`.
-- Pendiente en T4–T6: pruebas de admisión (400 con `invalid_hostname`, aceptación con entrada válida), job store, lectura de historial e informe (400 con `invalid_public_audit_v2_hostname`) y wrappers web.
+- T4 (hechas):
+  - `api/src/public-audit-admission-v2/public-audit-v2-postgres-admission.ts`: la compuerta de canonicidad de la cola V2 usa `normalizePublicAuditHostname` (antes, el validador V1 de persistencia); mantiene el código `scan_hostname_not_canonical` de la capa de persistencia. `%` se rechaza ahí también, antes de llamar al SQL.
+  - `api/src/public-audit-admission-v2/public-audit-v2-admission.service.spec.ts`: `%` → `hostname_percent_encoding` sin llamar a la cola (incluye `ex%41mple.org`, `example%2Eorg` y entrada con espacios); otros inválidos conservan `invalid_hostname`; hostnames válidos (`xn--bcher-kva.de`, `bücher.de`, mayúsculas con punto final) siguen aceptándose.
+  - `api/src/public-audit-admission-v2/public-audit-v2-admission.postgres.spec.ts`: el servicio rechaza `%` antes de la base y `ds_enqueue_public_audit` rechaza el mismo valor (coherencia SQL).
+  - `persistence/src/public-audit-job-store.spec.ts`: hostnames y URL objetivo ya guardados y válidos (`audit.example.org`, `xn--bcher-kva.de`, etiqueta de 63 caracteres) siguen reclamándose; un `%` en hostname o en la URL objetivo produce `public_audit_claim_response_invalid`.
+- Pendiente en T5–T6: lectura de historial e informe (400 con `invalid_public_audit_v2_hostname`, y `hostname_percent_encoding` para `%`), wrappers web, y criterio 5 con la lectura.

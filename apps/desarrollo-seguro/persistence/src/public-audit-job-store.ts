@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import { normalizeHostname, PUBLIC_AUDIT_V2_PROGRESS_CODES, PUBLIC_AUDIT_V2_PROGRESS_STAGES } from "@desarrolloseguro/core";
+import { normalizePublicAuditHostname, PUBLIC_AUDIT_V2_PROGRESS_CODES, PUBLIC_AUDIT_V2_PROGRESS_STAGES } from "@desarrolloseguro/core";
 
 const PROFILE_VERSION = "public-audit-v1" as const;
 const MIN_LEASE_DURATION_MS = 30_000;
@@ -93,7 +93,7 @@ type ClaimedPublicAuditJobRow = { job_id: unknown; hostname: unknown; profile_ve
 function parseHostnameResponse(input: unknown): string {
   if (typeof input !== "string") throw new Error("public_audit_claim_response_invalid");
   try {
-    if (normalizeHostname(input) !== input) throw new Error();
+    if (normalizePublicAuditHostname(input) !== input) throw new Error();
     return input;
   } catch {
     throw new Error("public_audit_claim_response_invalid");
@@ -107,7 +107,7 @@ function parseTargetUrlResponse(input: unknown, hostname: string): string {
   try {
     const url = new URL(input);
     if ((url.protocol !== "http:" && url.protocol !== "https:") || url.username !== "" || url.password !== "" ||
-        normalizeHostname(url.hostname) !== hostname || url.search !== "" || url.hash !== "" || url.toString() !== input) {
+        normalizePublicAuditHostname(url.hostname) !== hostname || url.search !== "" || url.hash !== "" || url.toString() !== input) {
       throw new Error();
     }
     return input;
