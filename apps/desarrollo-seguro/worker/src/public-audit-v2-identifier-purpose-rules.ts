@@ -6,6 +6,7 @@
  * identificador de finalidad no exenta ni entra en la regla candidata.
  */
 import { IDENTIFIER_PURPOSE_RULES, type IdentifierPurposeRule } from "./public-audit-v2-identifier-purpose-rules-table.js";
+import { hostMatches, pathMatches } from "./public-audit-v2-rule-matching.js";
 
 export { IDENTIFIER_PURPOSE_RULES_VERSION } from "./public-audit-v2-identifier-purpose-rules-table.js";
 
@@ -21,26 +22,20 @@ export type IdentifierPurposeInput = {
 
 export type IdentifierPurpose = "non_exempt_tracking" | "undetermined";
 
-export function classifyIdentifierPurpose(input: IdentifierPurposeInput): IdentifierPurpose {
+/** `rules` por defecto es la tabla versionada; el parámetro existe para probar la rama de coincidencia. */
+export function classifyIdentifierPurpose(
+  input: IdentifierPurposeInput,
+  rules: readonly IdentifierPurposeRule[] = IDENTIFIER_PURPOSE_RULES,
+): IdentifierPurpose {
   const providerId = input.providerId;
   const hostname = input.hostname.toLowerCase();
   const pathname = input.pathname.toLowerCase();
   const paramName = input.paramName.toLowerCase();
-  const matched = IDENTIFIER_PURPOSE_RULES.some((rule) =>
+  const matched = rules.some((rule) =>
     rule.providerId === providerId
-    && hostMatches(hostname, rule)
+    && hostMatches(hostname, rule.hostnames)
     && pathMatches(pathname, rule.pathPrefix)
     && rule.paramNames.includes(paramName),
   );
   return matched ? "non_exempt_tracking" : "undetermined";
-}
-
-/** Host exacto o subdominio por sufijo de dominio completo: `x.google-analytics.com` sí, `evilgoogle-analytics.com` no. */
-function hostMatches(hostname: string, rule: IdentifierPurposeRule): boolean {
-  return rule.hostnames.some((listed) => hostname === listed || hostname.endsWith(`.${listed}`));
-}
-
-/** Ruta exacta o ruta bajo el prefijo por segmentos: `/collect/x` sí, `/collection` no. */
-function pathMatches(pathname: string, pathPrefix: string): boolean {
-  return pathname === pathPrefix || pathname.startsWith(`${pathPrefix}/`);
 }
