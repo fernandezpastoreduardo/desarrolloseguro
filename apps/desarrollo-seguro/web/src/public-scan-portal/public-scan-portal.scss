@@ -1114,7 +1114,7 @@ $ds-space-block: 40px;
 .ds-portal__category-modal .ds-portal__ethics-criteria li[data-status="fail"] > span,
 .ds-portal__category-modal .ds-portal__checks li[data-status="fail"] div span {
   border-color: var(--ds-status-fail-border);
-  color: var(--ds-status-fail-ink);
+  color: var(--ds-danger-ink);
   background: var(--ds-status-fail-bg);
 }
 

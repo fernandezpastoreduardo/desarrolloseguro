@@ -1,4 +1,4 @@
-// Sello de incumplimiento legal acreditado (T9g). Usa el rojo de infracción (D7) en ambos temas.
+// Sello de incumplimiento legal acreditado (T9g). Borde y relleno con el rojo D7 en ambos temas; texto legible en claro.
 .ds-portal__legal-chip {
   display: inline-flex;
   align-items: center;
@@ -8,7 +8,7 @@
   border: 1px solid var(--ds-danger-chip-border);
   border-radius: 999px;
   padding: 5px 11px;
-  color: var(--ds-danger-chip-text);
+  color: var(--ds-danger-ink);
   background: var(--ds-danger-bg);
   font-size: 13px;
   font-weight: 600;
