@@ -75,18 +75,22 @@ free_pct() {
   echo $(( avail * 100 / total ))
 }
 
-# Deja en REPORT_FREE el peor libre (%) entre el directorio del proyecto y DockerRootDir.
+# Deja en REPORT_FREE el peor libre (%) de las medidas válidas: directorio del proyecto y DockerRootDir.
+# Una medida que no se puede tomar se avisa y no cuenta. REPORT_FREE queda "unknown" solo si no hay ninguna.
 disk_report() {
-  local label="$1" docker_root="" project_pct="unknown" docker_pct="unknown"
+  local label="$1" docker_root="" project_pct="unknown" docker_pct="unknown" pct="" worst=""
   docker_root="$(docker info --format '{{.DockerRootDir}}' 2>/dev/null)" || docker_root=""
   project_pct="$(free_pct "$project_parent")" || project_pct="unknown"
   if [[ -n "$docker_root" ]]; then
     docker_pct="$(free_pct "$docker_root")" || docker_pct="unknown"
   fi
-  REPORT_FREE="unknown"
-  if [[ "$project_pct" =~ ^[0-9]+$ && "$docker_pct" =~ ^[0-9]+$ ]]; then
-    REPORT_FREE=$(( project_pct < docker_pct ? project_pct : docker_pct ))
-  fi
+  [[ "$project_pct" =~ ^[0-9]+$ ]] || warn "disk_unmeasured target=project_parent phase=${label}"
+  [[ "$docker_pct" =~ ^[0-9]+$ ]] || warn "disk_unmeasured target=docker_root phase=${label}"
+  for pct in "$project_pct" "$docker_pct"; do
+    [[ "$pct" =~ ^[0-9]+$ ]] || continue
+    if [[ -z "$worst" ]] || (( pct < worst )); then worst="$pct"; fi
+  done
+  REPORT_FREE="${worst:-unknown}"
   log "disk_${label} free_pct=${REPORT_FREE} project_free_pct=${project_pct} docker_root_free_pct=${docker_pct}"
 }
 
@@ -247,7 +251,11 @@ prune_builder
 
 disk_report after
 disk_after="$REPORT_FREE"
-if [[ "$disk_after" =~ ^[0-9]+$ ]] && (( disk_after >= MIN_FREE_PCT )); then
+if [[ "$disk_after" == unknown ]]; then
+  warn "result disk_unmeasured_no_threshold free_before=${disk_before} free_after=unknown"
+  exit 0
+fi
+if (( disk_after >= MIN_FREE_PCT )); then
   log "result ok free_before=${disk_before} free_after=${disk_after}"
   exit 0
 fi

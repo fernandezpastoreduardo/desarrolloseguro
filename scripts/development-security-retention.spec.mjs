@@ -17,7 +17,9 @@ const FAKE_DOCKER = `#!/usr/bin/env bash
 F="$FAKE_DIR"
 echo "$*" >> "$F/docker.log"
 case "$1" in
-  info) echo "$FAKE_DOCKER_ROOT"; exit 0 ;;
+  info)
+    [ "\${FAKE_INFO_FAIL:-0}" = 1 ] && exit 1
+    echo "$FAKE_DOCKER_ROOT"; exit 0 ;;
   ps)
     [ "\${FAKE_PS_FAIL:-0}" = 1 ] && exit 1
     [ -f "$F/containers.tsv" ] && awk '{print "c" NR}' "$F/containers.tsv"
@@ -46,6 +48,7 @@ esac
 
 const FAKE_DF = `#!/usr/bin/env bash
 echo "$*" >> "$FAKE_DIR/df.log"
+if [ -n "\${FAKE_DF_FAIL_PATH:-}" ] && [[ "$*" == *"$FAKE_DF_FAIL_PATH"* ]]; then exit 1; fi
 if [ -f "$FAKE_DIR/builder-pruned" ]; then pct="$FAKE_DF_AFTER"; else pct="$FAKE_DF_BEFORE"; fi
 echo "Filesystem 1B-blocks Used Available Capacity Mounted on"
 echo "fake 1000 $((1000 - pct * 10)) $((pct * 10)) $((100 - pct))% /"
@@ -285,4 +288,57 @@ test("el deploy invoca la retención antes del primer docker build, en modo appl
   assert.match(deploy, /retention_rc -eq 3/u, "el código 3 (umbral) debe abortar el deploy");
   // El script se commitea sin bit de ejecución: el deploy debe invocarlo con bash, no por ruta.
   assert.match(deploy, /^bash scripts\/development-security-retention\.sh --mode apply /mu, "invocar con bash");
+});
+
+// Medición: el umbral solo aborta con una medida válida por debajo del 10 %.
+// Una medida imposible avisa, pero no bloquea el deploy si la otra medida está sana.
+test("docker info falla y df del proyecto mide 50 %: no aborta (código 0) y avisa del disco no medido", () => {
+  const fx = fixture({ dfBefore: 50, dfAfter: 50 });
+  makeReleases(fx, 14);
+  writeFixtureFile(fx, "containers.tsv", []);
+  fx.env.FAKE_INFO_FAIL = "1";
+  const result = runRetention(fx);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout + result.stderr, /development_security_retention_warning disk_unmeasured/u);
+  assert.match(result.stdout, /disk_after free_pct=50 /u, "la medida disponible es la que se registra");
+});
+
+test("sin ninguna medida (docker info falla y df no da datos): avisa y no aborta (código 0)", () => {
+  const fx = fixture({ dfBefore: 50, dfAfter: 50 });
+  makeReleases(fx, 14);
+  writeFixtureFile(fx, "containers.tsv", []);
+  fx.env.FAKE_INFO_FAIL = "1";
+  fx.env.FAKE_DF_FAIL_PATH = "/";
+  const result = runRetention(fx);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout + result.stderr, /development_security_retention_warning disk_unmeasured/u);
+  assert.match(result.stdout, /disk_after free_pct=unknown /u);
+});
+
+test("df no mide el proyecto pero DockerRootDir mide 50 %: no aborta (código 0) y avisa", () => {
+  const fx = fixture({ dfBefore: 50, dfAfter: 50 });
+  makeReleases(fx, 14);
+  writeFixtureFile(fx, "containers.tsv", []);
+  fx.env.FAKE_DF_FAIL_PATH = "opt-ds";
+  const result = runRetention(fx);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout + result.stderr, /development_security_retention_warning disk_unmeasured/u);
+});
+
+test("docker info falla pero el proyecto mide 8 %: aborta con código 3 (la medida válida basta)", () => {
+  const fx = fixture({ dfBefore: 50, dfAfter: 8 });
+  makeReleases(fx, 14);
+  writeFixtureFile(fx, "containers.tsv", []);
+  fx.env.FAKE_INFO_FAIL = "1";
+  const result = runRetention(fx);
+  assert.equal(result.status, 3, result.stdout + result.stderr);
+});
+
+test("df no mide el proyecto y DockerRootDir mide 8 %: aborta con código 3", () => {
+  const fx = fixture({ dfBefore: 50, dfAfter: 8 });
+  makeReleases(fx, 14);
+  writeFixtureFile(fx, "containers.tsv", []);
+  fx.env.FAKE_DF_FAIL_PATH = "opt-ds";
+  const result = runRetention(fx);
+  assert.equal(result.status, 3, result.stdout + result.stderr);
 });

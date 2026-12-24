@@ -83,9 +83,13 @@ y **antes** de cualquier build, `compose config` o `up`. Motivos:
 
 ## Umbrales y códigos de salida
 
-- Umbral: si el espacio libre tras la poda es menor del **10 %**, el script sale con código **3** y
-  el deploy falla. El libre se mide en el sistema de ficheros de `/opt/desarrollo-seguro` y en el
-  de `DockerRootDir`; se usa el peor de los dos. Si no se puede medir, también falla (cerrado).
+- Umbral: el script sale con código **3** solo si hay **al menos una medida válida** por debajo del
+  **10 %** tras la poda, y el deploy falla. El libre se mide en el sistema de ficheros de
+  `/opt/desarrollo-seguro` y en el de `DockerRootDir`; si las dos son válidas se usa la peor.
+- Medida imposible: si una de las dos no se puede tomar (`docker info` falla, o `df` no da datos),
+  el script emite `development_security_retention_warning disk_unmeasured target=<…>` y usa la otra.
+  Si no hay ninguna medida, avisa `disk_unmeasured_no_threshold` y **no aborta** (código 0): no hay
+  base para afirmar que el disco está lleno.
 - Errores de poda que no son umbral (un `rm` o `image rm` que falla, `docker builder prune` que
   falla): se registran como `development_security_retention_warning` y el deploy continúa.
 - Un fallo al inventariar contenedores (`docker ps`/`inspect`) impide borrar releases y tags:
