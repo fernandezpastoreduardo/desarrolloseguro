@@ -7,7 +7,7 @@ import { FINAL_STATE_HOLD_MS } from "./report-opening.js";
 const JOB = "11111111-1111-4111-8111-111111111111";
 const REPORT = "22222222-2222-4222-8222-222222222222";
 const target = { jobId: JOB, hostname: "example.org" };
-const OPTIONS = { intervalMs: 1000, maxPolls: 3 };
+const OPTIONS = { intervalMs: 1000, budgetMs: 60_000 };
 const snap = (patch: Partial<PublicAuditV2Job> = {}): PublicAuditV2Job => ({
   jobId: JOB, hostname: "example.org", state: "queued", queuedAt: "2026-12-15T10:00:00.000Z",
   startedAt: null, finishedAt: null, progress: null, errorCode: null, failureCategory: null, reportId: null, ...patch,
@@ -111,7 +111,7 @@ describe("PublicAuditV2ProgressPage", () => {
       .mockResolvedValueOnce(running("deterministic_checks", "completed"))
       .mockResolvedValueOnce(running("capture", "completed"))
       .mockResolvedValue(running("assembly", "completed"));
-    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={{ intervalMs: 1000, maxPolls: 10 }} />);
+    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} />);
     await tick(0);
     expect(screen.getByRole("heading", { level: 2, name: "Visitar la web" })).toBeInTheDocument();
     await tick(1000);
@@ -149,7 +149,7 @@ describe("PublicAuditV2ProgressPage", () => {
       .mockResolvedValueOnce(running("consent", "started"))
       .mockResolvedValueOnce(running("consent", "started"))
       .mockResolvedValue(running("luna_analysis", "started"));
-    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={{ intervalMs: 1000, maxPolls: 10 }} />);
+    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} />);
     await tick(0);
     const live = document.querySelector(".ds-progress__live") as HTMLElement;
     const first = live.textContent;
@@ -160,7 +160,7 @@ describe("PublicAuditV2ProgressPage", () => {
     await Promise.resolve();
     expect(live.textContent).toBe(first);
     expect(mutations).not.toHaveBeenCalled();
-    await tick(1000);
+    await tick(2000);
     expect(live.textContent).toContain("Paso 6 de 7");
   });
 
@@ -234,7 +234,8 @@ describe("PublicAuditV2ProgressPage", () => {
 
   it("stops after the poll budget and resumes with «Seguir comprobando»", async () => {
     const loadJob = vi.fn().mockResolvedValue(running("capture", "started"));
-    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={{ intervalMs: 1000, maxPolls: 2 }} />);
+    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={{ intervalMs: 1000, budgetMs: 1000 }} />);
+    await tick(0);
     await tick(1000);
     expect(screen.getByText(/Se detuvo el seguimiento automático/u, { selector: "strong" })).toBeInTheDocument();
     const calls = loadJob.mock.calls.length;

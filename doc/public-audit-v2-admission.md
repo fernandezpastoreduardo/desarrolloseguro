@@ -21,8 +21,9 @@ ven y se leen las cuatro vistas (solicitar, progreso, informe e historial) está
    público; no hace falta cuenta.
 4. Se abre la vista de progreso, con su propia dirección:
    `/app/v2/?audit-job=<id>&audit-host=<dominio>`. Puedes guardar o compartir el enlace y recargar la
-   página: el seguimiento se reanuda con el mismo identificador. Se actualiza sola cada 5 segundos, hasta
-   10 minutos; si se detiene, **Seguir comprobando** lo retoma.
+   página: el seguimiento se reanuda con el mismo identificador. Se actualiza sola durante 10 minutos: a los
+   5 segundos y, mientras la etapa no cambie, cada vez más espaciado (10, 20 y como máximo 30 segundos); al
+   cambiar de etapa vuelve a 5. Si se detiene, **Seguir comprobando** lo retoma.
 
 La vista muestra los siete pasos del análisis en una «pantalla» oscura (en tema claro y oscuro) y, al lado,
 qué se está comprobando ahora. Los pasos anteriores al actual figuran como **Superado**: solo indica que

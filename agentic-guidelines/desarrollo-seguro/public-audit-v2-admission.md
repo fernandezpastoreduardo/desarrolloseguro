@@ -88,7 +88,8 @@ de lectura V2 sigue sin exponer ningún `POST`.
 - Al admitirse, la web navega a la vista de progreso `/app/v2/?audit-job=<id>&audit-host=<dominio>` (UI-9a). No hay lista
   de sesión ni almacenamiento en el navegador: el estado vive en la URL.
 - La vista valida el identificador (UUID) y el dominio antes de llamar a la API; si no son válidos, muestra el error y un
-  enlace a «Solicitar análisis». Consulta al montar (una recarga reanuda) y luego cada 5 s, hasta 120 consultas; al
+  enlace a «Solicitar análisis». Consulta al montar (una recarga reanuda) y luego con espera creciente durante 10 minutos
+  ([sondeo con espera creciente](public-audit-v2-progress-polling-backoff.md)); al
   agotarse, el botón «Seguir comprobando» reanuda el seguimiento.
 - Presenta los siete pasos (`progress-presenter.ts`): etapas anteriores a la actual «Superado», la actual con su
   `code` traducido, las siguientes «Pendiente». Un trabajo terminado no publica etapa: todos «Superado». Un trabajo

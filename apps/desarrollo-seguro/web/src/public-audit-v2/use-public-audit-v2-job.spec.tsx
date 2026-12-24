@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PublicAuditV2AdmissionApiError, type PublicAuditV2Job } from "./public-audit-v2-admission-api.js";
-import { usePublicAuditV2Job, type PublicAuditV2JobLoader } from "./use-public-audit-v2-job.js";
+import { usePublicAuditV2Job, type PublicAuditV2JobLoader, type PublicAuditV2JobOptions } from "./use-public-audit-v2-job.js";
 
 const JOB = "11111111-1111-4111-8111-111111111111";
 const REPORT = "22222222-2222-4222-8222-222222222222";
@@ -10,8 +10,16 @@ const snapshot = (patch: Partial<PublicAuditV2Job> = {}): PublicAuditV2Job => ({
   jobId: JOB, hostname: "example.org", state: "queued", queuedAt: "2026-12-15T10:00:00.000Z",
   startedAt: null, finishedAt: null, progress: null, errorCode: null, failureCategory: null, reportId: null, ...patch,
 });
-const tick = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
-function setup(loadJob: PublicAuditV2JobLoader["loadJob"], options = { intervalMs: 1000, maxPolls: 3 }) {
+/** Avanza en pasos de 1 s: React solo programa la siguiente consulta al cerrar cada `act`. */
+const tick = async (ms: number) => {
+  let left = ms;
+  do {
+    const step = Math.min(left, 1_000);
+    await act(async () => { await vi.advanceTimersByTimeAsync(step); });
+    left -= step;
+  } while (left > 0);
+};
+function setup(loadJob: PublicAuditV2JobLoader["loadJob"], options: PublicAuditV2JobOptions = { intervalMs: 1000, budgetMs: 60_000 }) {
   const api: PublicAuditV2JobLoader = { loadJob };
   return renderHook(() => usePublicAuditV2Job(api, target, options));
 }
@@ -25,7 +33,7 @@ describe("usePublicAuditV2Job", () => {
       .mockResolvedValueOnce(snapshot())
       .mockResolvedValueOnce(snapshot({ state: "running", startedAt: "2026-12-15T10:00:05.000Z", progress: { stage: "capture", code: "started" } }))
       .mockResolvedValue(snapshot({ state: "complete", finishedAt: "2026-12-15T10:01:00.000Z", reportId: REPORT }));
-    const { result } = setup(loadJob, { intervalMs: 1000, maxPolls: 10 });
+    const { result } = setup(loadJob, { intervalMs: 1000, budgetMs: 60_000 });
 
     await tick(0);
     expect(loadJob).toHaveBeenCalledWith("example.org", JOB);
@@ -38,24 +46,103 @@ describe("usePublicAuditV2Job", () => {
     expect(loadJob).toHaveBeenCalledTimes(3);
   });
 
-  it("stops after the poll budget and resumes on request", async () => {
-    const loadJob = vi.fn<PublicAuditV2JobLoader["loadJob"]>().mockResolvedValue(snapshot());
-    const { result } = setup(loadJob, { intervalMs: 1000, maxPolls: 2 });
-    await tick(1000);
-    expect(result.current.tracked).toMatchObject({ tracking: "stopped", polls: 2 });
-    await tick(3000);
-    expect(loadJob).toHaveBeenCalledTimes(2);
+  /** Instantes (ms desde el montaje) en los que se consultó, con las opciones reales salvo que se indiquen. */
+  function recorder(answer: () => PublicAuditV2Job = () => snapshot()) {
+    const origin = Date.now();
+    const times: number[] = [];
+    const loadJob = vi.fn<PublicAuditV2JobLoader["loadJob"]>().mockImplementation(async () => {
+      times.push(Date.now() - origin);
+      return answer();
+    });
+    return { loadJob, times };
+  }
+  const unchangedSchedule = [0, 5_000, 15_000, ...Array.from({ length: 19 }, (_, i) => 35_000 + i * 30_000), 600_000];
+
+  it("backs off 5, 10, 20 and then 30 s, and spends the same ten minutes in total", async () => {
+    const { loadJob, times } = recorder();
+    const { result } = setup(loadJob, {});
+    await tick(0);
+    await tick(599_999);
+    expect(result.current.tracked.tracking).toBe("active");
+    await tick(1);
+    expect(times).toEqual(unchangedSchedule);
+    expect(result.current.tracked.tracking).toBe("stopped");
+    expect(vi.getTimerCount()).toBe(0);
+    await tick(600_000);
+    expect(loadJob).toHaveBeenCalledTimes(23);
+  });
+
+  it("goes back to 5 s when the stage changes, but not when only the code does", async () => {
+    let current = snapshot();
+    const { loadJob, times } = recorder(() => current);
+    setup(loadJob, {});
+    await tick(0);
+    await tick(15_000);
+    current = snapshot({ state: "running", progress: { stage: "capture", code: "started" } });
+    await tick(35_000 - 15_000 + 15_000);
+    expect(times).toEqual([0, 5_000, 15_000, 35_000, 40_000, 50_000]);
+    current = snapshot({ state: "running", progress: { stage: "capture", code: "completed" } });
+    await tick(40_000);
+    expect(times.slice(6)).toEqual([70_000]);
+  });
+
+  it("keeps backing off through transient errors", async () => {
+    const origin = Date.now();
+    const times: number[] = [];
+    const loadJob = vi.fn<PublicAuditV2JobLoader["loadJob"]>().mockImplementation(async () => {
+      times.push(Date.now() - origin);
+      throw new PublicAuditV2AdmissionApiError("http_error", 500);
+    });
+    setup(loadJob, {});
+    await tick(0);
+    await tick(65_000);
+    expect(times).toEqual([0, 5_000, 15_000, 35_000, 65_000]);
+  });
+
+  it("resumes on request with an immediate query and a fresh budget", async () => {
+    const { loadJob, times } = recorder();
+    const { result } = setup(loadJob, {});
+    await tick(700_000);
+    expect(result.current.tracked.tracking).toBe("stopped");
 
     await act(async () => result.current.resume());
-    expect(loadJob).toHaveBeenCalledTimes(3);
     expect(result.current.tracked).toMatchObject({ tracking: "active", polls: 1 });
+    await tick(600_000);
+    expect(times.slice(23)).toEqual(unchangedSchedule.map((ms) => ms + 700_000));
+    expect(result.current.tracked.tracking).toBe("stopped");
+  });
+
+  it.each(["complete", "incomplete", "failed"] as const)("leaves no timer once the job is %s", async (state) => {
+    const { loadJob } = recorder(() => snapshot({ state }));
+    setup(loadJob, {});
+    await tick(0);
+    expect(vi.getTimerCount()).toBe(0);
+    await tick(600_000);
+    expect(loadJob).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves no timer after unmounting, even if a query answers later", async () => {
+    let release: (job: PublicAuditV2Job) => void = () => undefined;
+    const loadJob = vi.fn<PublicAuditV2JobLoader["loadJob"]>()
+      .mockResolvedValueOnce(snapshot())
+      .mockImplementation(() => new Promise((resolve) => { release = resolve; }));
+    const waiting = setup(loadJob, {});
+    await tick(0);
+    waiting.unmount();
+    expect(vi.getTimerCount()).toBe(0);
+
+    const pending = setup(loadJob, {});
+    await tick(0);
+    pending.unmount();
+    await act(async () => { release(snapshot()); });
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("keeps polling through a transient error but stops on a permanent one", async () => {
     const loadJob = vi.fn<PublicAuditV2JobLoader["loadJob"]>()
       .mockRejectedValueOnce(new PublicAuditV2AdmissionApiError("http_error", 500))
       .mockRejectedValueOnce(new PublicAuditV2AdmissionApiError("invalid_response"));
-    const { result } = setup(loadJob, { intervalMs: 1000, maxPolls: 10 });
+    const { result } = setup(loadJob, { intervalMs: 1000, budgetMs: 60_000 });
     await tick(0);
     expect(result.current.tracked).toMatchObject({ tracking: "active", polls: 1 });
     await tick(1000);
@@ -65,9 +152,13 @@ describe("usePublicAuditV2Job", () => {
   it("does not start a second request while the previous poll is pending", async () => {
     let release: (job: PublicAuditV2Job) => void = () => undefined;
     const loadJob = vi.fn<PublicAuditV2JobLoader["loadJob"]>().mockImplementation(() => new Promise((resolve) => { release = resolve; }));
-    setup(loadJob, { intervalMs: 1000, maxPolls: 10 });
-    await tick(3000);
+    setup(loadJob, { intervalMs: 1000, budgetMs: 60_000 });
+    await tick(30_000);
     expect(loadJob).toHaveBeenCalledTimes(1);
     await act(async () => { release(snapshot()); });
+    await tick(999);
+    expect(loadJob).toHaveBeenCalledTimes(1);
+    await tick(1);
+    expect(loadJob).toHaveBeenCalledTimes(2);
   });
 });
