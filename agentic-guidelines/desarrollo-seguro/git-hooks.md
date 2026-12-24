@@ -7,7 +7,7 @@ Que Git ejecute realmente las comprobaciones locales sin repetir trabajo: pre-co
 ## Reglas
 
 1. `pnpm install` ejecuta el script `prepare` (`git config core.hooksPath .husky || true`); sin Git (por ejemplo en Docker) no falla. Sin dependencias nuevas.
-2. **pre-commit** (`scripts/run-pre-commit-quality.mjs`) elige el alcance con `scripts/pre-commit-scope.mjs` a partir de los ficheros en el índice:
+2. **pre-commit** (`scripts/run-pre-commit-quality.mjs`) elige el alcance con `scripts/pre-commit-scope.mjs` a partir de los ficheros en el índice, listados con `git diff --cached --name-only -z --no-renames` (`stagedFiles` en `scripts/gate-stamp-git.mjs`). Sin detección de renombrados, un `git mv` de código de un paquete a `doc/` cuenta como borrado en el paquete y alta en `doc/`, así que el gate del paquete se ejecuta igual que en el pre-push:
    - solo documentación (`doc/`, `agentic-guidelines/`, `*.md`): no ejecuta nada de paquetes;
    - solo ficheros de `apps/desarrollo-seguro/<paquete>/` (más documentación): ejecuta lint, typecheck, test y build de esos paquetes y de los que dependen de ellos (`--filter "...{./apps/desarrollo-seguro/<paquete>}"`);
    - cualquier otro fichero (scripts, Dockerfile, lockfile, workflows, hooks): `pnpm quality:check` completo.
