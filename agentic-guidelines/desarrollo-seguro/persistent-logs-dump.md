@@ -362,7 +362,19 @@ que contiene la especificación de la política pública. Cambios:
   se modifica el literal sin el abogado.
 - No prometer anonimización absoluta. El texto ya dice «cuando sea posible».
 
-### 11.3 Propuesta de redacción si la frase de 30 días no puede cumplirse (P4, no aplicada)
+### 11.3 Redacción aplicada: fórmula alternativa del dictamen 29 (lote 2, E)
+
+**Decidido por el abogado (dictamen 29), sustituye a la frase de 30 días aplicada en P3.** La condición E.3 no se
+cumple (§19), así que la política usa la fórmula alternativa literal del dictamen y no el texto E.2. Queda así en
+`desarrollo-seguro/politica-de-privacidad.html`, con prueba en `scripts/test-public-site-pages.mjs` y
+`scripts/log-retention.spec.mjs`:
+
+> Los registros técnicos se conservan durante los plazos definidos en la configuración de cada componente y se revisan para limitar su conservación a lo necesario para la seguridad, la operación y la reproducción de los análisis.
+
+Historial: la propuesta de P4 y el texto de P3 con «a los 30 días» quedan sin efecto por el dictamen 29 (norma 32).
+Justificación original de la propuesta P4, para el historial:
+
+
 
 La frase aprobada («Estos registros se eliminan, como regla general, a los 30 días…»)
 no se cumple hoy para el fichero activo de un contenedor ni para `journald`. No se ha
@@ -706,3 +718,25 @@ Complementa el volcado: el `json-file` de cada contenedor no tiene límite de ti
   el VPS solo con autorización expresa.
 - **P-j.** Medir si las entradas del fichero actual superan 30 días con la rotación
   real de `max-size: 50m` y `max-file: 5` (D9).
+
+## 19. Retención de 30 días: condiciones E.3 y decisión (dictamen 29, lote 2 E)
+
+El abogado (dictamen 29) fija el texto E.2 («Otros componentes técnicos pueden conservar…» con eliminación o anonimización
+«como regla general dentro de los 30 días») **solo si** se garantizan las cinco condiciones E.3. Si alguna falla, se usa
+la fórmula alternativa literal de §11.3. Esta sección registra la comprobación. Norma 32: el dictamen sustituye a la
+decisión previa de publicar «30 días» para todos los componentes («decidido por el abogado, sustituye a la decisión previa»).
+
+| Condición E.3 | Estado | Prueba o motivo |
+|---|---|---|
+| 1. Rotación forzada periódica de ficheros activos (también con poco tráfico) | **No garantizada** | dockerd rota `json-file` solo por tamaño y no hay orden de rotación externa. Truncar el fichero activo sin parar el contenedor pierde las líneas escritas durante la copia (la misma clase de defecto que P4). Parar contenedores de producción para rotar no lo decide este lote. No implementada. |
+| 2. Límite máximo real de 30 días (periodo de rotación + plazo de purga + retraso del timer ≤ 30 d) | **No garantizada** | Sin la condición 1 el periodo de rotación del activo es indefinido. Purga y timer diarios (1 d) no bastan. |
+| 3. Configuración conocida de journald | **No garantizada** | La configuración del journal del host no se conoce y no se toca (instrucción del lote). La plantilla `deploy/journald/development-security-journald.conf` (MaxRetentionSec=21d, MaxFileSec=1d, SystemMaxUse=1G; 21+1 ≤ 30) no está aplicada en ningún equipo. |
+| 4. Exclusión de logs heredados o de terceros no controlados | **No garantizada** | El `journald` del host es compartido con otros servicios del VPS. La purga cubre los `json-file` de todos los contenedores de `/var/lib/docker/containers`, incluidos los que no son de `compose.production.yaml`. |
+| 5. Eliminación o anonimización verificable | **No garantizada** | Lo rotado se purga y se verifica (P4, `log-dump-purge.spec.mjs`). Las líneas sin marca temporal se conservan siempre, y `docker logs` deja de leer el resto de un fichero con una línea inválida (P4). |
+
+Consecuencias:
+- **`error_log` de nginx** (stderr, es decir `json-file` del contenedor web): sin límite de edad del fichero activo. Mismo fallo que la condición 1.
+- **Política publicada:** se usa la fórmula alternativa de §11.3 (dictamen 29), no E.2.
+- **Comprobación `scripts/log-dump/check-retention.sh`:** falla (código 1) si cualquier línea de `<id>-json.log*` tiene más de 30 días o no tiene marca temporal reconocible. Es la guarda de lo anterior: fallaría en cuanto haya un fichero activo viejo, que es justo el caso no garantizado. Se enganchó a `run.sh` como etapa `check`, después de `purge`, así que el timer del host fallaría en vez de callar. No se enganchó al despliegue: el despliegue no debe depender de una condición que hoy no se cumple.
+- **Simulación** (`out/E-sim.log`): contenedor propio `ds-purge-test-E-target` (etiqueta `com.desarrolloseguro.ephemeral=E`), con copia de sus ficheros en staging. S1 entradas de hoy: rc 0. S2 entrada de 2026-09-01 en el activo: rc 1, `old=1`. S3 línea sin JSON en un rotado: rc 1, `unknown=1`. Contenedor y staging borrados.
+- **Pendiente para el desarrollador:** un mecanismo de rotación forzada sin pérdida (p. ej. recrear contenedores en ventana de mantenimiento, o un driver de logs distinto), la configuración de journald del host incluyendo a los servicios de terceros, y `error_log` de nginx en un fichero con rotación por edad (cambio de volumen en Compose). Si uno de ellos se resuelve, se puede volver a E.2 con su prueba.

@@ -305,7 +305,7 @@ test("recorrido: run.sh verifica, vuelca y rota en orden; salida sin contenido d
   const r = spawnSync("bash", [RUN], { env: s.env, encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr + r.stdout);
   const stages = [...r.stdout.matchAll(/stage=(\w+) rc=(\d+)/gu)].map((m) => m[1]);
-  assert.deepEqual(stages, ["verify", "dump", "rotate", "purge"]);
+  assert.deepEqual(stages, ["verify", "dump", "rotate", "purge", "check"]);
   assert.equal(decryptAll(s).join("").split("\n").filter(Boolean).length, 3);
   assert.ok(!r.stdout.includes("ejemplo.org") && !r.stdout.includes("scan_job_outcome"));
 });
