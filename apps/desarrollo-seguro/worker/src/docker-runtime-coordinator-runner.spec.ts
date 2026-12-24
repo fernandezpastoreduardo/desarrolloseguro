@@ -1128,6 +1128,7 @@ describe("createDockerRuntimeSessionFactory", () => {
     const runner = createDockerRuntimeCoordinatorRunner(createDockerRuntimeSessionFactory({
       executorImage: "executor:test",
       brokerImage: "broker:test",
+      diagnostic: vi.fn(),
     }));
 
     await expect(runner.execute(REQUEST, new AbortController().signal)).rejects.toThrow(
@@ -1195,6 +1196,7 @@ describe("createDockerRuntimeSessionFactory", () => {
     const runner = createDockerRuntimeCoordinatorRunner(createDockerRuntimeSessionFactory({
       executorImage: "executor:test",
       brokerImage: "broker:test",
+      diagnostic: vi.fn(),
     }));
 
     await expect(runner.execute(REQUEST, new AbortController().signal)).rejects.toThrow(
@@ -1286,6 +1288,7 @@ describe("createDockerRuntimeSessionFactory", () => {
       brokerImage: "broker:test",
       privacyBrowserImage: "privacy-browser:test",
       privacyEgressImage: "privacy-egress:test",
+      diagnostic: vi.fn(),
     }));
 
     await expect(runner.execute(REQUEST, new AbortController().signal)).resolves.toMatchObject(makeResult());
@@ -1305,6 +1308,7 @@ describe("createDockerRuntimeSessionFactory", () => {
       brokerImage: "broker:test",
       privacyBrowserImage: "privacy-browser:test",
       privacyEgressImage: "privacy-egress:test",
+      diagnostic: vi.fn(),
     }));
 
     await expect(runner.execute(REQUEST, new AbortController().signal)).rejects.toThrow("runtime_volume_failed");

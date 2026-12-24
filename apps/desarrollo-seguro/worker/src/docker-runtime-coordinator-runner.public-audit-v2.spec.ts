@@ -351,13 +351,19 @@ describe("runPublicAuditV2BrowserObservation", () => {
 
   it("reports cleanup failure when the operation itself succeeded", async () => {
     behavior.failNetworkRemove = true;
+    // runPublicAuditV2BrowserObservation no admite inyeccion de diagnostico (escribe a process.stderr fijo):
+    // el espia de stderr se limita a este test y se restaura siempre.
+    const stderrWrite = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    try {
+      const error = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal).catch((caught: unknown) => caught);
 
-    const error = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal).catch((caught: unknown) => caught);
-
-    expect(error).toBeInstanceOf(PublicAuditV2BrowserRunFailedError);
-    expect((error as PublicAuditV2BrowserRunFailedError).codes).toEqual(["cleanup_failed"]);
-    // Browser and proxy are removed once; the network removal is retried DOCKER_CLEANUP_ATTEMPTS (3) times.
-    expect(removals()).toHaveLength(5);
+      expect(error).toBeInstanceOf(PublicAuditV2BrowserRunFailedError);
+      expect((error as PublicAuditV2BrowserRunFailedError).codes).toEqual(["cleanup_failed"]);
+      // Browser and proxy are removed once; the network removal is retried DOCKER_CLEANUP_ATTEMPTS (3) times.
+      expect(removals()).toHaveLength(5);
+    } finally {
+      stderrWrite.mockRestore();
+    }
   }, 20_000);
 
   it("does not start any container when the signal is already aborted", async () => {
