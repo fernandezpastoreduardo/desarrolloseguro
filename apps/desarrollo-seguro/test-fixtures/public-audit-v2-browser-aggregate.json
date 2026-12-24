@@ -1127,7 +1127,7 @@
     "finalHostname": "example.org",
     "profileVersion": "public-audit-v1",
     "deterministicRulesVersion": "public-audit-rules-v1",
-    "rubricVersion": "public-audit-rubric-v2",
+    "rubricVersion": "public-audit-rubric-v3",
     "presentationCatalogVersion": "public-audit-published-copy-v1",
     "summaryCode": "confirmed_legal_violation",
     "status": "incomplete",
@@ -1257,7 +1257,7 @@
     ],
     "score": {
       "policyVersion": "public-audit-score-v2",
-      "rubricVersion": "public-audit-rubric-v2",
+      "rubricVersion": "public-audit-rubric-v3",
       "state": "not_evaluable",
       "value": null,
       "reasonCodes": [
@@ -1272,7 +1272,7 @@
       ]
     },
     "rubric": {
-      "rubricVersion": "public-audit-rubric-v2",
+      "rubricVersion": "public-audit-rubric-v3",
       "score": null,
       "reasonCode": "essential_observation_incomplete",
       "groups": [

@@ -15,7 +15,7 @@ import { evaluatePublicAuditTlsTechnicalCapV1 } from "@desarrolloseguro/core";
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import {
   assemblePublicAuditReportV2,
-  deriveRubricV2,
+  deriveRubric,
 } from "./public-audit-report-assembler-v2.js";
 import { performanceEvidenceOf } from "./public-audit-v2-performance-evidence.js";
 import type { PublicAuditRunComposerV2Result } from "./public-audit-run-composer-v2.js";
@@ -123,7 +123,7 @@ function scoreV3OptionFor(
       composition.run.coverage.essentialObservationStatus !== "complete") {
     return option;
   }
-  const rubric = deriveRubricV2({
+  const rubric = deriveRubric({
     run: composition.run,
     findings: input.findings,
     factGroups: input.factGroups,

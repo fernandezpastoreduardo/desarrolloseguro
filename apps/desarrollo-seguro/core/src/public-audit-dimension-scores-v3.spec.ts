@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calculatePublicAuditDimensionScoresV3 } from "./public-audit-dimension-scores-v3.js";
 
-const fact = (factGroupRef: string, causalRuleRef: string) => ({ factGroupRef, causalRuleRef });
+const fact = (factGroupRef: string, causalRuleRef: string) => ({ factGroupRef, causalRuleRef, evidenceRefs: [`row-${factGroupRef}`] });
 const rubric = (factGroupRef: string, consequencePenalty: number, distributionPenalty = 0) =>
   ({ factGroupRef, consequencePenalty, distributionPenalty });
 

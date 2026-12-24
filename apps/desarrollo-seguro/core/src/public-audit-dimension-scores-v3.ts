@@ -7,11 +7,14 @@
  * Un grupo de candidato o fuera de las dimensiones iniciales no penaliza.
  */
 import { dimensionAssignmentOfCausalRuleV3 } from "./public-audit-dimension-table-v3.js";
+import { sumPenaltiesOnSharedEvidenceV1, type SharedEvidencePenaltyItemV1 } from "./public-audit-shared-evidence-penalty-v1.js";
 import type { DimensionState } from "./public-audit-rubric-v3-score.js";
 
 export type PublicAuditDimensionFactGroupV3 = {
   readonly factGroupRef: string;
   readonly causalRuleRef: string;
+  /** Filas de evidencia del grupo. Grupos de la misma dimensión que comparten una fila penalizan una vez (PL1). */
+  readonly evidenceRefs: readonly string[];
 };
 
 /** Resultado de grupo de `calculatePublicAuditRubricV2` (solo los campos que usa este cálculo). */
@@ -39,7 +42,7 @@ export function calculatePublicAuditDimensionScoresV3(input: {
   const rubricByRef = indexRubricGroups(input.rubricGroups);
   if (input.factGroups.length !== rubricByRef.size) throw new Error(INVALID);
   const factRefs = new Set<string>();
-  const penalties = { privacy: 0, legal: 0 };
+  const items: Record<"privacy" | "legal", SharedEvidencePenaltyItemV1[]> = { privacy: [], legal: [] };
 
   for (const group of input.factGroups) {
     if (factRefs.has(group.factGroupRef)) throw new Error(INVALID);
@@ -48,13 +51,16 @@ export function calculatePublicAuditDimensionScoresV3(input: {
     if (rubricGroup === undefined) throw new Error(INVALID);
     const assignment = dimensionAssignmentOfCausalRuleV3(group.causalRuleRef);
     if (assignment === "privacy" || assignment === "legal") {
-      penalties[assignment] += rubricGroup.consequencePenalty + rubricGroup.distributionPenalty;
+      items[assignment].push({
+        evidenceRefs: group.evidenceRefs,
+        penalty: rubricGroup.consequencePenalty + rubricGroup.distributionPenalty,
+      });
     }
   }
 
   return {
-    privacy: scoredFromPenalties(penalties.privacy),
-    legal: scoredFromPenalties(penalties.legal),
+    privacy: scoredFromPenalties(sumPenaltiesOnSharedEvidenceV1(items.privacy)),
+    legal: scoredFromPenalties(sumPenaltiesOnSharedEvidenceV1(items.legal)),
   };
 }
 

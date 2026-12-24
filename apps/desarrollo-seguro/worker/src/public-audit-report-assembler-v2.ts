@@ -1,7 +1,7 @@
 import {
   parsePublicAuditPublishedReportV2,
   publishDeterministicMeasurementsV1,
-  calculatePublicAuditRubricV2,
+  calculatePublicAuditRubricV3,
   type PublicAuditFactGroupV2,
   type PublicAuditPublishedReportV2,
   type PublicAuditPublishedReportV2Context,
@@ -72,7 +72,7 @@ export function assemblePublicAuditReportV2(
         evidenceRefs: input.evidence.map(({ evidenceRef }) => evidenceRef),
       });
     if (facts.runId !== run.runId || facts.requestedHostname !== run.hostname || facts.requestId !== run.deterministicMeasurements.requestId) invalid();
-    const rubric = deriveRubricV2(input);
+    const rubric = deriveRubric(input);
     const candidate = {
       policyVersion: "public-audit-published-report-v2",
       reportId: input.reportId,
@@ -82,7 +82,7 @@ export function assemblePublicAuditReportV2(
       finalScheme: run.finalScheme,
       profileVersion: run.profileVersion,
       deterministicRulesVersion: run.deterministicRulesVersion,
-      rubricVersion: "public-audit-rubric-v2",
+      rubricVersion: rubric.rubricVersion,
       presentationCatalogVersion: "public-audit-published-copy-v1",
       summaryCode: input.summaryCode,
       status: run.status,
@@ -108,9 +108,9 @@ export function assemblePublicAuditReportV2(
       causalGroupingVersion: "public-audit-fact-grouping-v1",
       factGroups: input.factGroups,
       score: rubric.score === null
-        ? { policyVersion: "public-audit-score-v2", rubricVersion: "public-audit-rubric-v2",
+        ? { policyVersion: "public-audit-score-v2", rubricVersion: rubric.rubricVersion,
           state: "not_evaluable", value: null, reasonCodes: ["essential_observation_incomplete"], severityCaps: rubric.severityCaps }
-        : { policyVersion: "public-audit-score-v2", rubricVersion: "public-audit-rubric-v2",
+        : { policyVersion: "public-audit-score-v2", rubricVersion: rubric.rubricVersion,
           state: "scored", value: rubric.score, reasonCodes: [], severityCaps: rubric.severityCaps },
       rubric,
       sources: input.sources,
@@ -145,9 +145,12 @@ export function assemblePublicAuditReportV2(
   }
 }
 
-/** Rúbrica V2 del informe. Pura: el compositor la reutiliza para repartir penalizaciones por dimensión (T5c). */
-export function deriveRubricV2(input: Pick<PublicAuditReportAssemblerV2Input, "run" | "findings" | "factGroups" | "evidence" | "sources">) {
-  return calculatePublicAuditRubricV2({
+/**
+ * Rúbrica de los informes nuevos (PL1: `public-audit-rubric-v3`). Pura: el compositor la reutiliza para repartir penalizaciones
+ * por dimensión (T5c). Los informes ya publicados con V2 no pasan por aquí: el parser los recalcula con su versión.
+ */
+export function deriveRubric(input: Pick<PublicAuditReportAssemblerV2Input, "run" | "findings" | "factGroups" | "evidence" | "sources">) {
+  return calculatePublicAuditRubricV3({
     essentialObservationStatus: input.run.coverage.essentialObservationStatus,
     findings: input.findings,
     factGroups: input.factGroups.map((group) => ({

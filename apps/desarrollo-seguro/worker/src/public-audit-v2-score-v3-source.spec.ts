@@ -23,7 +23,7 @@ describe("buildPublicAuditScoreV3PublicationSource", () => {
 
   it("reparte la penalización grave de almacenamiento antes de elegir a legal y activa el tope de 50 con su hallazgo", () => {
     const source = buildPublicAuditScoreV3PublicationSource({
-      factGroups: [{ factGroupRef: "g-store", causalRuleRef: "tracker_storage_before_choice_v1" }],
+      factGroups: [{ factGroupRef: "g-store", causalRuleRef: "tracker_storage_before_choice_v1", evidenceRefs: ["row-g-store"] }],
       rubricGroups: [rubric("g-store", "grave", 50, [ID_A, ID_B])],
     });
     expect(source.dimensions.legal).toEqual({ status: "scored", score: 50 });
@@ -34,8 +34,8 @@ describe("buildPublicAuditScoreV3PublicationSource", () => {
   it("no activa tope con gravedad moderada o baja, ni con otras reglas", () => {
     const source = buildPublicAuditScoreV3PublicationSource({
       factGroups: [
-        { factGroupRef: "g-store", causalRuleRef: "tracker_storage_before_choice_v1" },
-        { factGroupRef: "g-req", causalRuleRef: "tracker_request_after_reject_v1" },
+        { factGroupRef: "g-store", causalRuleRef: "tracker_storage_before_choice_v1", evidenceRefs: ["row-g-store"] },
+        { factGroupRef: "g-req", causalRuleRef: "tracker_request_after_reject_v1", evidenceRefs: ["row-g-req"] },
       ],
       rubricGroups: [rubric("g-store", "moderate", 8, [ID_A]), rubric("g-req", "grave", 50, [ID_B])],
     });

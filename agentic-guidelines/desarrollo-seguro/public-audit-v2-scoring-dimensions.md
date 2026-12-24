@@ -269,6 +269,7 @@ Ejemplo ilustrativo (no es un caso medido): si las cuatro dimensiones están com
 - Un mismo hecho no genera penalizaciones en dos dimensiones. Los hechos distintos de un mismo proveedor sí pueden penalizar en dos dimensiones (decisión 9).
 - Un tope (sección 8) **no es una penalización**. Limita la evaluación global. Cuando el hecho que activa un tope también tiene penalización en su dimensión, el tope se aplica sobre la evaluación global una sola vez, y la penalización no se repite. Esta coexistencia es la única permitida y queda documentada en el informe.
 - Varias condiciones sobre los mismos hechos no suman topes (sección 8.5).
+- **Filas de evidencia compartidas (PL1, decisión del desarrollador 2026-12-24).** Grupos de la misma dimensión que comparten una fila de evidencia forman un bloque y penalizan una sola vez, con la mayor penalización del bloque. Así L1 y L3 (`tracker_storage_before_choice_v1` y `no_notice_unexempt_cookies_before_choice_v1`) no suman 50 + 50 sobre las mismas filas. Se aplica en la rúbrica `public-audit-rubric-v3` y en las dimensiones V3. La rúbrica `public-audit-rubric-v2` no cambia y sigue en los informes ya publicados, que no se recalculan con la V3.
 
 ## 7. Evaluación global
 

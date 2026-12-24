@@ -18,7 +18,7 @@ describe("recorrido integrado de las dimensiones de la nota V3 (T5c)", () => {
   it("etapa 1-3: almacenamiento grave acreditado → legal 50, tope 50 con su hallazgo, nota 50 provisional y referencia válida", () => {
     // Etapa 1: grupos y rúbrica → dimensiones y tope.
     const source = buildPublicAuditScoreV3PublicationSource({
-      factGroups: [{ factGroupRef: "g-store", causalRuleRef: "tracker_storage_before_choice_v1" }],
+      factGroups: [{ factGroupRef: "g-store", causalRuleRef: "tracker_storage_before_choice_v1", evidenceRefs: ["row-g-store"] }],
       rubricGroups: [rubric("g-store", "grave", 50, [FINDING_ID])],
     });
     expect(source.dimensions).toEqual({
@@ -59,7 +59,7 @@ describe("recorrido integrado de las dimensiones de la nota V3 (T5c)", () => {
 
   it("con observación no completa no hay nota, aunque el tope del hallazgo siga referenciado", () => {
     const source = buildPublicAuditScoreV3PublicationSource({
-      factGroups: [{ factGroupRef: "g-store", causalRuleRef: "tracker_storage_before_choice_v1" }],
+      factGroups: [{ factGroupRef: "g-store", causalRuleRef: "tracker_storage_before_choice_v1", evidenceRefs: ["row-g-store"] }],
       rubricGroups: [rubric("g-store", "grave", 50, [FINDING_ID])],
     });
     expect(publishPublicAuditScoreV3({ essentialObservation: "incomplete", source })).toMatchObject({
