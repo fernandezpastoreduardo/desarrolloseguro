@@ -83,6 +83,14 @@ export const POSTGRES_INTEGRATION_STEPS = [
     ),
   },
   {
+    name: "public audit V2 failure category retention PostgreSQL",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/public-audit-failure-category-retention.postgres.spec.ts",
+    ),
+  },
+  {
     name: "public audit V2 queue lease PostgreSQL",
     args: vitest(
       persistenceFilter,

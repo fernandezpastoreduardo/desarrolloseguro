@@ -1,21 +1,16 @@
-import { buildHistoryHref, PUBLIC_AUDIT_V2_ROUTE } from "../public-audit-v2-routes.js";
 import type { PublicAuditV2Tracking } from "../public-audit-v2-job-tracking.js";
 import { findCurrentStep, type ProgressView } from "./progress-presenter.js";
+import { FailureActions, type FailureActionsProps } from "./failure-actions.js";
 import "./progress-notice.scss";
 
-const FALLBACK_FAILURE = "No se pudo terminar el análisis.";
+export type ProgressNoticeRetry = Omit<FailureActionsProps, "hostname">;
 
 /** Aviso bajo la pantalla: paso incompleto o no disponible, seguimiento detenido o análisis fallido. */
-export function ProgressNotice({ view, tracking, onResume }: { view: ProgressView; tracking: PublicAuditV2Tracking; onResume: () => void }) {
+export function ProgressNotice({ view, tracking, onResume, retry }: { view: ProgressView; tracking: PublicAuditV2Tracking; onResume: () => void; retry: ProgressNoticeRetry }) {
   if (view.state === "failed") {
     return (
-      <div className="ds-progress-notice ds-progress-notice--fail">
-        <p><strong>{view.failureReason ?? FALLBACK_FAILURE}</strong></p>
-        <p>Puedes volver a solicitar el análisis o consultar el historial.</p>
-        <div className="ds-progress-notice__actions">
-          <a className="ds-progress-notice__button" href={PUBLIC_AUDIT_V2_ROUTE}>Solicitar de nuevo</a>
-          <a href={buildHistoryHref(view.hostname)}>Consultar historial</a>
-        </div>
+      <div className="ds-progress-notice ds-progress-notice--warn">
+        <FailureActions hostname={view.hostname} api={retry.api} navigate={retry.navigate} />
       </div>
     );
   }

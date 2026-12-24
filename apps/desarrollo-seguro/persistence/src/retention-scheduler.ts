@@ -111,6 +111,27 @@ export async function runInactivePublicReportCleanup(
   return deletedRows;
 }
 
+// T7c: la categoría de fallo de un trabajo V2 se conserva como máximo 90 días (dictamen 27.9).
+export async function runFailedJobCategoryPurge(
+  pool: Pick<Pool, "query">,
+  now: () => Date = () => new Date(),
+): Promise<number> {
+  const cutoff = new Date(now().getTime() - RETENTION_WINDOW_MS);
+  const result = await pool.query<{ cleared_rows: unknown }>(
+    "SELECT public.ds_purge_failed_job_categories($1) AS cleared_rows",
+    [cutoff],
+  );
+  const clearedRows = result.rows[0]?.cleared_rows;
+  if (
+    typeof clearedRows !== "number" ||
+    !Number.isSafeInteger(clearedRows) ||
+    clearedRows < 0
+  ) {
+    throw new Error(RETENTION_RESULT_INVALID);
+  }
+  return clearedRows;
+}
+
 export async function runRetentionScheduler(
   pool: Pick<Pool, "query">,
   options: {
@@ -136,6 +157,11 @@ export async function runRetentionScheduler(
     }
     try {
       affectedCount += await runInactivePublicReportCleanup(pool, options.now);
+    } catch {
+      failed = true;
+    }
+    try {
+      affectedCount += await runFailedJobCategoryPurge(pool, options.now);
     } catch {
       failed = true;
     }

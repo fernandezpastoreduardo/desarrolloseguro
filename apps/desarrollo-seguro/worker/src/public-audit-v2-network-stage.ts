@@ -1,4 +1,5 @@
 import type { ScanCheck } from "@desarrolloseguro/persistence";
+import type { PublicAuditFailureCauseV2 } from "./public-audit-failure-category-map.js";
 import { CERTIFICATE_FAILURE_REASONS, type CertificateFailureReason } from "./transport-v1-certificate-failure-reason.js";
 import { adaptPublicAuditBaselineToCaptureInputV2 } from "./public-audit-baseline-adapter-v2.js";
 import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
@@ -72,8 +73,8 @@ export type PublicAuditV2NetworkStage = {
 export function createPublicAuditV2NetworkStage(dependencies: PublicAuditV2NetworkStageDependencies): PublicAuditV2NetworkStage {
   return {
     async measure(claim, signal, progress) {
-      const fail = (stage: "capture" | "assembly", failureCode: "capture_failed" | "report_validation_failed"):
-        PublicAuditProcessorFailureV2 => ({ outcome: "failed", analysisId: claim.analysisId, failureCode, stage });
+      const fail = (stage: "capture" | "assembly", failureCode: "capture_failed" | "report_validation_failed", failureCause: PublicAuditFailureCauseV2):
+        PublicAuditProcessorFailureV2 => ({ outcome: "failed", analysisId: claim.analysisId, failureCode, stage, failureCause });
       const startedAt = canonicalInstant(dependencies.now());
       progress.emit("target_resolution", "started");
 
@@ -103,7 +104,7 @@ export function createPublicAuditV2NetworkStage(dependencies: PublicAuditV2Netwo
         if (sequenceError !== undefined) throw sequenceError;
         // Una fase de red abierta (Localizar o Visitar) se cierra como fallida antes de devolver el fallo del informe.
         failOpenProgressPhase(progress);
-        return fail("capture", "capture_failed");
+        return fail("capture", "capture_failed", "network_run_failed");
       }
       // Una ejecución correcta debe cerrar Localizar y Visitar: si no, la salida del child rompe el contrato.
       if (progress.openStage() !== undefined || !navigationClosed) throw new PublicAuditV2ProgressSequenceError();
@@ -137,7 +138,7 @@ export function createPublicAuditV2NetworkStage(dependencies: PublicAuditV2Netwo
         };
       } catch {
         progress.emit("deterministic_checks", "failed");
-        return fail("assembly", "report_validation_failed");
+        return fail("assembly", "report_validation_failed", "assembly_failed");
       }
       progress.emit("deterministic_checks", "completed");
       return measurement;

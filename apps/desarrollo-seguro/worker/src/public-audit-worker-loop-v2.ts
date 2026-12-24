@@ -12,6 +12,8 @@ import type {
 import type { PublicAuditRequestedUrl404AdmissionContextV1 } from "@desarrolloseguro/core";
 import { PUBLIC_AUDIT_V2_PROGRESS_CODES, PUBLIC_AUDIT_V2_PROGRESS_STAGES } from "@desarrolloseguro/core";
 import type { PublicAuditFailureCodeV1 } from "@desarrolloseguro/persistence/public-audit-job-store";
+import type { PublicAuditV2FailureCategory } from "@desarrolloseguro/core";
+import { publicAuditFailureCategoryOf, type PublicAuditFailureCauseV2 } from "./public-audit-failure-category-map.js";
 import {
   type PublicAuditV2BrowserDiagnosticCode,
   readPublicAuditV2BrowserDiagnostic,
@@ -72,6 +74,8 @@ export type PublicAuditProcessorFailureV2 = {
   analysisId: string;
   failureCode: PublicAuditFailureCodeV1;
   stage: "admission" | "capture" | "deterministic_checks" | "luna" | "assembly" | "cleanup";
+  /** Causa interna cerrada del fallo. Sin causa declarada, la categoría es `undetermined_cause`. Nunca sale del worker. */
+  failureCause?: PublicAuditFailureCauseV2;
 };
 
 export type PublicAuditProcessorResultV2 = PublicAuditProcessorSuccessV2 | PublicAuditProcessorFailureV2;
@@ -112,7 +116,7 @@ type PublicAuditJobStorePortV2 = {
   claimNext(leaseDurationMs: number): Promise<unknown | null>;
   renewLease(jobId: string, leaseToken: string, leaseDurationMs: number): Promise<boolean>;
   updateProgress(jobId: string, leaseToken: string, progress: PublicAuditJobProgressV2): Promise<boolean>;
-  fail(jobId: string, leaseToken: string, failureCode: PublicAuditFailureCodeV1): Promise<boolean>;
+  fail(jobId: string, leaseToken: string, failureCode: PublicAuditFailureCodeV1, failureCategory: PublicAuditV2FailureCategory): Promise<boolean>;
 };
 
 type PublicAuditReportPublisherPortV2 = {
@@ -254,7 +258,7 @@ async function executeClaim(
       heartbeatController.abort();
       await heartbeatTask;
       if (canFinalizeFailure(shutdownSignal, state)) {
-        await failResult(claim, { outcome: "failed", analysisId: claim.jobId, failureCode: "capture_failed", stage: "admission" },
+        await failResult(claim, { outcome: "failed", analysisId: claim.jobId, failureCode: "capture_failed", stage: "admission", failureCause: "processor_factory_failed" },
           dependencies, leaseDurationMs, state);
       }
       return;
@@ -273,7 +277,7 @@ async function executeClaim(
       heartbeatController.abort();
       await heartbeatTask;
       if (canFinalizeFailure(shutdownSignal, state)) {
-        await failResult(claim, { outcome: "failed", analysisId: claim.jobId, failureCode: "capture_failed", stage: "capture" },
+        await failResult(claim, { outcome: "failed", analysisId: claim.jobId, failureCode: "capture_failed", stage: "capture", failureCause: "processor_cleanup_unconfirmed" },
           dependencies, leaseDurationMs, state);
       }
       throw new Error("public_audit_processor_cleanup_unconfirmed");
@@ -283,7 +287,7 @@ async function executeClaim(
     if (state.progressInvalid && !shutdownSignal.aborted && !state.leaseLost && !state.storeUnavailable) {
       heartbeatController.abort();
       await heartbeatTask;
-      await failResult(claim, { outcome: "failed", analysisId: claim.jobId, failureCode: "report_validation_failed", stage: "assembly" },
+      await failResult(claim, { outcome: "failed", analysisId: claim.jobId, failureCode: "report_validation_failed", stage: "assembly", failureCause: "progress_invalid" },
         dependencies, leaseDurationMs, state);
       return;
     }
@@ -293,7 +297,7 @@ async function executeClaim(
       heartbeatController.abort();
       await heartbeatTask;
       if (canFinalizeFailure(shutdownSignal, state)) {
-        await failResult(claim, { outcome: "failed", analysisId: claim.jobId, failureCode: "capture_failed", stage: "capture" },
+        await failResult(claim, { outcome: "failed", analysisId: claim.jobId, failureCode: "capture_failed", stage: "capture", failureCause: "processor_rejected" },
           dependencies, leaseDurationMs, state);
       }
       return;
@@ -305,7 +309,7 @@ async function executeClaim(
       heartbeatController.abort();
       await heartbeatTask;
       if (canFinalizeFailure(shutdownSignal, state)) {
-        await failResult(claim, { outcome: "failed", analysisId: claim.jobId, failureCode: "capture_failed", stage: "capture" },
+        await failResult(claim, { outcome: "failed", analysisId: claim.jobId, failureCode: "capture_failed", stage: "capture", failureCause: "processor_deadline" },
           dependencies, leaseDurationMs, state);
       }
       return;
@@ -319,7 +323,7 @@ async function executeClaim(
       await heartbeatTask;
       if (canFinalizeFailure(shutdownSignal, state)) {
         await failResult(claim, {
-          outcome: "failed", analysisId: claim.jobId, failureCode: "report_validation_failed", stage: "assembly",
+          outcome: "failed", analysisId: claim.jobId, failureCode: "report_validation_failed", stage: "assembly", failureCause: "processor_result_invalid",
         }, dependencies, leaseDurationMs, state);
       }
       return;
@@ -479,7 +483,9 @@ async function failResult(
     return;
   }
   try {
-    const failed = await dependencies.jobStore.fail(claim.jobId, claim.leaseToken, result.failureCode);
+    const failed = await dependencies.jobStore.fail(
+      claim.jobId, claim.leaseToken, result.failureCode, publicAuditFailureCategoryOf(result.failureCause),
+    );
     if (!failed) diagnose(dependencies, claim.jobId, { stage: "fail", code: "public_fail_rejected" });
   } catch {
     diagnose(dependencies, claim.jobId, { stage: "fail", code: "public_store_unavailable" });

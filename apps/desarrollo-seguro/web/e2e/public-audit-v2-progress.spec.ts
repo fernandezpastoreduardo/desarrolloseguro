@@ -10,7 +10,7 @@ const JOB_ROUTE = `**/api/desarrollo-seguro/v1/public-audit-v2/domains/${HOST}/j
 type Snapshot = Record<string, unknown>;
 const snapshot = (patch: Snapshot): Snapshot => ({
   jobId: JOB, hostname: HOST, state: "queued", queuedAt: "2026-12-15T10:00:00.000Z", startedAt: null,
-  finishedAt: null, progress: null, errorCode: null, reportId: null, ...patch,
+  finishedAt: null, progress: null, errorCode: null, failureCategory: null, reportId: null, ...patch,
 });
 const running = (stage: string, code: string): Snapshot =>
   snapshot({ state: "running", startedAt: "2026-12-15T10:00:05.000Z", progress: { stage, code } });
@@ -34,7 +34,7 @@ test("follows a job through its steps, resumes after a reload and ends failed wi
     running("capture", "started"),
     running("consent", "partial"),
     running("luna_analysis", "started"),
-    snapshot({ state: "failed", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "consent_incomplete" }),
+    snapshot({ state: "failed", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "consent_incomplete", failureCategory: "timeout_page" }),
   ]);
   await page.clock.install();
   await page.goto(PROGRESS_URL);
@@ -62,7 +62,8 @@ test("follows a job through its steps, resumes after a reload and ends failed wi
     .toEqual({ local: 0, session: 0, cookie: "" });
 
   await page.clock.runFor(5_000);
-  await expect(page.getByText("No se pudo completar la comprobación del consentimiento.")).toBeVisible();
+  await expect(page.getByText("La página no terminó de responder dentro del tiempo previsto para esta observación. La comprobación quedó incompleta.")).toBeVisible();
+  await expect(page.getByText("De este intento no se emite informe ni nota.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Solicitar de nuevo" })).toHaveAttribute("href", "/app/v2/");
   await expect(page.getByRole("link", { name: "Consultar historial" })).toHaveAttribute("href", `/app/v2/?audit-host=${HOST}`);
   await expect(page.getByRole("link", { name: "Abrir el informe" })).toHaveCount(0);
@@ -110,10 +111,12 @@ test("is reachable with the keyboard and respects reduced motion", async ({ page
   await page.emulateMedia({ reducedMotion: "reduce" });
   await serveJob(page, [snapshot({ state: "failed", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "capture_failed" })]);
   await page.goto(PROGRESS_URL);
-  const retry = page.getByRole("link", { name: "Solicitar de nuevo" });
+  const retry = page.getByRole("button", { name: "Reintentar" });
   await expect(retry).toBeVisible();
   await retry.focus();
   await expect(retry).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Solicitar de nuevo" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Consultar historial" })).toBeFocused();
 
@@ -281,3 +284,56 @@ test.describe("follows the active stage on a phone", () => {
   });
 });
 
+
+const FAILED = (patch: Snapshot = {}): Snapshot =>
+  snapshot({ state: "failed", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "capture_failed", ...patch });
+const ANALYSIS_REQUESTS = `**/api/desarrollo-seguro/v1/public-audit-v2/domains/${HOST}/analysis-requests`;
+const NEW_JOB = "33333333-3333-4333-8333-333333333333";
+
+test.describe("failed analysis view", () => {
+  for (const viewport of [{ width: 390, height: 844 }, { width: 1440, height: 900 }]) {
+    for (const scheme of ["light", "dark"] as const) {
+      test(`fits ${viewport.width}px in ${scheme} without horizontal overflow`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.emulateMedia({ colorScheme: scheme });
+        await serveJob(page, [FAILED({ failureCategory: "restricted_access" })]);
+        await page.goto(PROGRESS_URL);
+        await expect(page.getByText("Se observó una respuesta que impidió completar el acceso durante la observación.", { exact: false })).toBeVisible();
+        await expect(page.getByText("El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.")).toBeVisible();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
+        if (process.env.DS_FAILURE_SHOTS) await page.screenshot({ path: `${process.env.DS_FAILURE_SHOTS}/failed-${viewport.width}-${scheme}.png`, fullPage: true });
+      });
+    }
+  }
+
+  test("shows the generic cause without a category and omits the common phrase for an internal failure", async ({ page }) => {
+    await serveJob(page, [FAILED({ failureCategory: "internal_failure" })]);
+    await page.goto(PROGRESS_URL);
+    await expect(page.getByText("No se pudo determinar la causa del fallo de la observación.")).toBeVisible();
+    await expect(page.getByText("El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.")).toHaveCount(0);
+    await expect(page.locator("body")).not.toContainText(/capture_failed|Fallo interno|Error de red/u);
+  });
+
+  test("retry sends one request for the same domain and opens the new job", async ({ page }) => {
+    await serveJob(page, [FAILED()]);
+    const posts: string[] = [];
+    await page.route(ANALYSIS_REQUESTS, async (route) => {
+      posts.push(route.request().postData() ?? "");
+      await route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({ jobId: NEW_JOB, hostname: HOST, targetUrl: `https://${HOST}/`, state: "queued" }) });
+    });
+    await page.goto(PROGRESS_URL);
+    await page.getByRole("button", { name: "Reintentar" }).click();
+    await expect(page).toHaveURL(`/app/v2/?audit-job=${NEW_JOB}&audit-host=${HOST}`);
+    expect(posts).toHaveLength(1);
+  });
+
+  test("a rejected retry shows the reason and allows trying again", async ({ page }) => {
+    await serveJob(page, [FAILED()]);
+    await page.route(ANALYSIS_REQUESTS, (route) => route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: "rate_limited" }) }));
+    await page.goto(PROGRESS_URL);
+    await page.getByRole("button", { name: "Reintentar" }).click();
+    await expect(page.getByRole("alert")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Reintentar" })).toBeVisible();
+    await expect(page).toHaveURL(PROGRESS_URL);
+  });
+});

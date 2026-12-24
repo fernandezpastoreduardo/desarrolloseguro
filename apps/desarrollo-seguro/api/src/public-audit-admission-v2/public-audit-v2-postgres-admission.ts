@@ -54,8 +54,19 @@ export class PostgresPublicAuditV2JobReader implements PublicAuditV2JobReader {
       finishedAt: row.finished_at === null ? null : toIso(row.finished_at),
       progress: row.state === "running" ? row.progress_json : null,
       errorCode: row.public_error_code,
+      failureCategory: row.state === "failed" ? await this.readFailureCategory(hostname, jobId) : null,
       reportId: row.report_id,
     };
+  }
+
+  /** Categoría cerrada de un trabajo fallido. Se lee aparte para no cambiar la firma de ds_read_public_audit_job. */
+  private async readFailureCategory(hostname: string, jobId: string): Promise<unknown> {
+    const result = await this.pool.query<{ failure_category: unknown }>(
+      "SELECT public.ds_read_public_audit_failure_category($1, $2::uuid) AS failure_category",
+      [hostname, jobId],
+    );
+    if (result.rows.length !== 1) throw new Error("public_audit_v2_failure_category_response_invalid");
+    return result.rows[0]!.failure_category;
   }
 }
 
