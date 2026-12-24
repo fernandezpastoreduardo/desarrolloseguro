@@ -12,6 +12,7 @@ import {
   runFailedJobCategoryPurge,
   runInactivePublicReportCleanup,
   runRetentionCycle,
+  runReviewRequestPurge,
   runRetentionScheduler,
   runRetentionSchedulerEntry,
 } from "./retention-scheduler.js";
@@ -96,6 +97,13 @@ describe("report retention scheduler", () => {
     );
   });
 
+  it("redacts closed review requests past their 12 months, with the database clock", async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [{ deleted_rows: 2 }] });
+
+    await expect(runReviewRequestPurge({ query })).resolves.toBe(2);
+    expect(query).toHaveBeenCalledWith("SELECT public.ds_purge_closed_review_requests() AS deleted_rows");
+  });
+
   it("runs once at startup, then serially on the fixed daily interval", async () => {
     vi.useFakeTimers();
     const query = vi.fn().mockResolvedValue({ rows: [{ deleted_rows: 0, cleared_rows: 0 }] });
@@ -109,14 +117,14 @@ describe("report retention scheduler", () => {
     });
 
     await vi.waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
-    expect(query).toHaveBeenCalledTimes(3);
+    expect(query).toHaveBeenCalledTimes(4);
     expect(onSuccess).toHaveBeenCalledWith("retention_cycle_completed", 0);
     await vi.advanceTimersByTimeAsync(RETENTION_INTERVAL_MS);
-    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(6));
+    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(8));
 
     controller.abort();
     await scheduler;
-    expect(query).toHaveBeenCalledTimes(6);
+    expect(query).toHaveBeenCalledTimes(8);
   });
 
   it("keeps running after a safe failure report and exits promptly on abort", async () => {
@@ -136,7 +144,7 @@ describe("report retention scheduler", () => {
     await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
     expect(onError).toHaveBeenCalledWith("retention_reports_purge_failed");
     await vi.advanceTimersByTimeAsync(RETENTION_INTERVAL_MS);
-    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(6));
+    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(8));
 
     controller.abort();
     await scheduler;
@@ -161,7 +169,8 @@ describe("report retention scheduler", () => {
     await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(2));
     expect(onError).toHaveBeenNthCalledWith(1, "retention_reports_purge_failed");
     expect(onError).toHaveBeenNthCalledWith(2, "retention_inactive_purge_failed");
-    expect(query).toHaveBeenCalledTimes(3);
+    // Cuatro etapas: informes, inactividad, categorías de fallo y solicitudes de revisión (FORM).
+    expect(query).toHaveBeenCalledTimes(4);
     expect(onSuccess).not.toHaveBeenCalled();
 
     controller.abort();

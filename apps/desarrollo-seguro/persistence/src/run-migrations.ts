@@ -212,6 +212,8 @@ const MIGRATIONS = [
   { version: "107_public_audit_recent_report_gate", file: "107_public_audit_recent_report_gate.sql" },
   { version: "109_public_audit_report_rectification", file: "109_public_audit_report_rectification.sql" },
   { version: "110_public_audit_summary_coverage", file: "110_public_audit_summary_coverage.sql" },
+  { version: "114_public_review_requests", file: "114_public_review_requests.sql" },
+  { version: "115_public_review_request_closure", file: "115_public_review_request_closure.sql" },
 ] as const;
 
 export const DEVELOPMENT_SECURITY_MIGRATION_COUNT = MIGRATIONS.length;

@@ -10,7 +10,7 @@ La página [Metodología](../desarrollo-seguro/metodologia.html) incluye el apar
 - qué se revisa y el plazo objetivo de 10 días hábiles;
 - que un incumplimiento legal acreditado con evidencia reproducible no se retira por desacuerdo con su calificación.
 
-No hay formulario ni buzón automatizado.
+Hay un formulario construido al final del informe V2, pero no se muestra: está apagado en el backend (`DS_PUBLIC_REVIEW_REQUEST_ENABLED`, apagada por defecto). No la enciendas hasta que el abogado apruebe los textos provisionales de [la lista](../agentic-guidelines/desarrollo-seguro/textos-a-comprobar-por-el-abogado.md). Hoy el canal es el correo.
 
 ## Cómo tramitar una petición
 
@@ -21,12 +21,25 @@ No hay formulario ni buzón automatizado.
 5. **Constancia.** Registra el caso fuera del repositorio y de la base de datos: número de caso, fechas, identificador del informe, hallazgo, causa, resultado de la reproducción, versión del catálogo y de la regla, decisión y fecha de respuesta.
 6. **Responder.** Envía la decisión motivada en el plazo objetivo. Si el caso necesita una captura nueva o una revisión jurídica, comunica el motivo del retraso y la fecha prevista.
 
+## Cerrar una solicitud del formulario
+
+Envía primero la respuesta de cierre. Después, en la base de datos y con el rol propietario del esquema:
+
+```sql
+-- resultado: accepted, rejected, incomplete u out_of_scope
+SELECT public.ds_close_public_review_request('<id>', 'rejected', '<fecha decisión>', '<fecha respuesta>');
+-- solo si hay reclamación, investigación o deber legal (false para levantarlo)
+SELECT public.ds_set_public_review_legal_hold('<id>', true);
+```
+
+A los 12 meses del cierre, el programador de retención borra motivo, correo, nombre y evidencia, salvo retención en suspenso. Borra a mano las copias del buzón.
+
 ## Datos del solicitante
 
 - Conserva solo lo necesario: nombre o denominación, correo, dirección del informe, hallazgo, causa y evidencia aportada.
 - No pidas documentos de identidad ni contraseñas.
 - Las evidencias con datos de terceros se usan solo para la revisión y no se publican.
-- Conserva la correspondencia y la constancia durante el plazo propuesto de 12 meses desde el cierre (pendiente de confirmación).
+- Conserva la correspondencia 12 meses desde el cierre (dictámenes 38 y 39), salvo retención en suspenso.
 
 ## Marcar un informe como rectificado
 
