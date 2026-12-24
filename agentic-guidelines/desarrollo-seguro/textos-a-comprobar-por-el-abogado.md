@@ -96,7 +96,7 @@ La frase de conservación de la política (`desarrollo-seguro/politica-de-privac
 
 ## Dudas abiertas de retención (R1, 2026-12-24, migración 110)
 
-- **RET-D1. Conservación interna del resumen.** Tras 12 meses el resumen sale de la API pública, pero queda en tabla interna. El dictamen 36 (6.b) no fija plazo para esa información mínima. Pregunta: ¿cuánto tiempo?
+- **RET-D1. Conservación interna del resumen (plazo provisional, decisión confirmada).** Tras 12 meses el resumen sale de la API pública y queda en tabla interna **5 años** más; se borra al cumplirse (6 años desde la publicación), salvo hold activo. El dictamen 36 (6.b) no fija plazo para esa información mínima. Pregunta: ¿es correcto el plazo de 5 años y su cómputo desde el fin de los 12 meses (y no desde la publicación)? Constante única: `ds_internal_summary_retention()` en la migración 110.
 - **RET-D2. Informe sustituido antes de 90 días.** Hoy sale de la API pública al ser sustituido; la evidencia se borra a los 90 días. Pregunta: ¿se debe retirar antes el informe sustituido?
 - **RET-D3. Purga de inactividad de 30 días (dominios on_demand).** Borra ejecuciones, métricas, checks y trabajos a los 30 días. No borra informes ni resúmenes. Pregunta: ¿la norma aplicable fija 30 días para esa evidencia o debe alinearse con los 90 días del informe?
 - **RET-D4. Resumen de informes sin código de resultado.** `summary_code` queda NULL. Pregunta: ¿qué se muestra al público en ese caso?

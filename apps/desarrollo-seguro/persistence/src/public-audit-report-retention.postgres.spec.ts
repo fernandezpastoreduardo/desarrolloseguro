@@ -340,6 +340,48 @@ describePostgres.sequential("public audit report retention with linked jobs Post
     expect(await publicSummaryOf(reportId)).toBeUndefined();
   });
 
+  // Registro interno mínimo: 12 meses de resumen público + 5 años internos (provisional, decisión confirmada).
+  // Se inserta como propietario con una antigüedad dada (intervalo SQL) para no esperar años reales.
+  async function seedInternalSummary(hostname: string, id: string, age: string): Promise<void> {
+    await admin.query(
+      `INSERT INTO public.ds_public_audit_report_summaries
+         (report_id, hostname, profile_version, status, completed_at, summary_code, score_value, methodology, report_sha256)
+       VALUES ($1::uuid, $2, 'public-audit-v1', 'complete', now() - $3::interval, 'audit_complete', NULL, 'previous', $4)`,
+      [id, hostname, age, "0".repeat(64)],
+    );
+  }
+
+  it("keeps the internal summary until five years after the twelve-month window", async () => {
+    const hostname = await seedDomain();
+    const summaryId = randomUUID();
+    await seedInternalSummary(hostname, summaryId, "5 years 11 months");
+
+    await admin.query("SELECT public.ds_purge_expired_reports($1)", [cutoffDaysAgo(REPORT_WINDOW_DAYS)]);
+
+    expect((await summaryOf(summaryId))?.report_id).toBe(summaryId);
+  });
+
+  it("deletes the internal summary once five years after the twelve-month window have passed", async () => {
+    const hostname = await seedDomain();
+    const summaryId = randomUUID();
+    await seedInternalSummary(hostname, summaryId, "6 years 1 day");
+
+    await admin.query("SELECT public.ds_purge_expired_reports($1)", [cutoffDaysAgo(REPORT_WINDOW_DAYS)]);
+
+    expect(await summaryOf(summaryId)).toBeUndefined();
+  });
+
+  it("keeps an internal summary beyond the five-year window while its report is on hold", async () => {
+    const hostname = await seedDomain();
+    const reportId = await seedReport(hostname, 400);
+    await seedPublishedEvidence(reportId, "active");
+    await seedInternalSummary(hostname, reportId, "7 years");
+
+    await admin.query("SELECT public.ds_purge_expired_reports($1)", [cutoffDaysAgo(REPORT_WINDOW_DAYS)]);
+
+    expect((await summaryOf(reportId))?.report_id).toBe(reportId);
+  });
+
   it("summarises an expired policy v1 report at ninety days", async () => {
     const hostname = await seedDomain();
     const reportId = randomUUID();

@@ -67,11 +67,12 @@ formato antes de desplegarse o documentar el suyo.
 
 ## Purgas (105)
 
-- **90 días** (`ds_purge_expired_reports`): guarda el resumen (V2, no sustituido), copia al expediente separado los
-  informes con hold activo, borra todos los informes vencidos de la tabla de informes, borra resúmenes de más de 12
-  meses o sustituidos y borra expedientes cuyo hold ya no está activo.
-- **12 meses:** no queda resumen en la API ni en base. La «referencia mínima de archivo» interna que LH1 6.b permite
-  (identificador, fecha, resultado, versión de reglas y huella) **no se crea**: es facultativa y no tiene plazo.
+- **90 días** (`ds_purge_expired_reports`, 110): guarda el resumen de todo informe vencido, copia al expediente separado
+  los informes con hold activo, borra los informes vencidos de la tabla de informes, borra el registro interno de más de
+  12 meses + 5 años sin hold activo y borra expedientes cuyo hold ya no está activo.
+- **12 meses:** el resumen sale de la API pública (`ds_read_public_audit_report_summary`) pero queda en la tabla interna
+  hasta 5 años después (ver «Decisión del coordinador»). La «referencia mínima de archivo» de LH1 6.b (identificador,
+  fecha, resultado, versión de reglas y huella) es esa tabla interna.
 - **Inactividad 30 días** (`ds_purge_inactive_public_reports`): **ya no borra `ds_public_audit_reports`**. Antes
   eliminaba a los 30 días los informes de dominios `on_demand` sin certificación, incompatible con «completo hasta 90
   días y resumen hasta 12 meses» y con la política publicada. Sigue purgando fichas, runs y trabajos como antes.
@@ -91,8 +92,8 @@ el controlador de lectura V2, así que sigue a `DS_PUBLIC_AUDIT_V2_READ_ENABLED`
 - **Sustitución antes de 90 días.** El literal del dictamen 35.1 dice «hasta que sean sustituidos por una versión
   posterior»; hoy el informe anterior sigue legible hasta sus 90 días y el historial lo lista. Retirarlo al instante
   vaciaría el historial. **Debe decidirse antes de publicar la política.**
-- **Archivo interno tras 12 meses** (LH1 6.b): si se quiere, falta fijar plazo, acceso y declararlo en la política. El
-  texto recomendado está en el dictamen.
+- **Archivo interno tras 12 meses** (LH1 6.b): plazo provisional de 5 años fijado (ver «Decisión del coordinador»; duda
+  RET-D1). Pendiente: acceso formal y si se declara en la política.
 - **Registro de clasificación candidato/acreditado** (LH1 6.c, cinco años): el registro de 095 no tiene purga; ninguna
   fila puede alcanzar cinco años antes de 2031. Sus eventos son inmutables.
 - **Renovación documentada** de sello o ficha.
@@ -118,7 +119,12 @@ el controlador de lectura V2, así que sigue a `DS_PUBLIC_AUDIT_V2_READ_ENABLED`
 - El resumen (identificador, hostname, fecha, estado, código de resultado, puntuación si existe, versión de reglas/metodología y huella) se guarda en `ds_public_audit_report_summaries` ANTES de borrar la evidencia. Todo informe vencido genera resumen, también los `public-audit-published-report-v1` y los de código no estándar. Sin código, `summary_code` queda NULL; no se inventa valor.
 - La huella es solo referencia de integridad: no permite reconstruir la evidencia eliminada.
 - La API pública muestra el resumen solo entre 90 días y 12 meses y si no está sustituido por una versión posterior (`ds_read_public_audit_report_summary`).
-- A los 12 meses el resumen sale de la API pública y se conserva solo internamente, con acceso restringido (dictamen 36, 6.b). No se borra en la purga. Plazo de conservación interna: sin fijar; ver `textos-a-comprobar-por-el-abogado.md`.
+- A los 12 meses el resumen sale de la API pública y se conserva solo internamente, con acceso restringido (dictamen 36, 6.b).
+- **Plazo interno (PROVISIONAL, decisión confirmada):** el registro interno se conserva **5 años** después de la ventana
+  pública de 12 meses, es decir, se borra a los **6 años** desde la publicación. La purga de 90 días (`ds_purge_expired_reports`)
+  lo borra al cumplirse, salvo hold activo sobre el informe. El plazo es la constante única `public.ds_internal_summary_retention()`
+  (migración 110): para cambiarlo basta con cambiar ese valor. La lectura lo interpreta como 12 meses + 5 años (no 5 años desde la publicación); duda RET-D1 en `textos-a-comprobar-por-el-abogado.md`.
+- La purga de 30 días de inactividad solo afecta a evidencia (ejecuciones, métricas, checks y trabajos); no toca resúmenes.
 - Reclamación, investigación o hold: el informe completo va a `ds_public_audit_report_hold_files` (expediente separado) mientras dure el hold.
 - Purga de inactividad de 30 días (dominios `on_demand`): borra solo ejecuciones, métricas, checks y trabajos (evidencia). No borra informes ni resúmenes.
 - Historial de rectificaciones: no lo gestiona esta migración. nodo/W4 (migración 109) crea `ds_public_audit_report_rectifications`, sin clave externa a informes; la purga de 90 días no la toca. Pendiente de integración en la rama que la incorpore.

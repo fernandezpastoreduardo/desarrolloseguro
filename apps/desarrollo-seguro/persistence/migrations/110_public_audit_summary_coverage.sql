@@ -6,11 +6,25 @@
 --   1. Todo informe vencido genera resumen, también los policy v1 y los de código de resumen no estándar (antes se borraban sin resumen).
 --   2. summary_code pasa a admitir NULL: informe sin código; no se inventa un valor.
 --   3. La purga ya no borra resúmenes a los 12 meses ni al ser sustituidos: quedan en la tabla interna.
+--   4. El registro interno se borra 5 años después de la ventana pública de 12 meses (total: 6 años desde
+--      la publicación). Plazo PROVISIONAL, decisión confirmada; duda en textos-a-comprobar-por-el-abogado.md.
+--      Un resumen con hold activo sobre su informe no se borra. Constante única: ds_internal_summary_retention().
 -- Repetible: CREATE OR REPLACE y DROP NOT NULL son idempotentes. No reescribe 085 ni 105.
 -- Depende de 105. Lista en run-migrations.ts.
 
 ALTER TABLE public.ds_public_audit_report_summaries
   ALTER COLUMN summary_code DROP NOT NULL;
+
+-- Constante única del plazo interno del resumen, contado desde el fin de la ventana pública de 12 meses.
+-- Para cambiar el plazo, cambiar solo este valor (y su nota en la spec y en textos-a-comprobar-por-el-abogado.md).
+CREATE OR REPLACE FUNCTION public.ds_internal_summary_retention()
+RETURNS interval
+LANGUAGE sql
+IMMUTABLE
+AS $$
+  SELECT interval '5 years'
+$$;
+REVOKE ALL ON FUNCTION public.ds_internal_summary_retention() FROM PUBLIC;
 
 -- 1. Fuente del resumen: sin filtro de política ni de código (antes solo v2 con cinco códigos).
 CREATE OR REPLACE VIEW public.ds_public_audit_report_summary_source AS
@@ -104,6 +118,15 @@ BEGIN
   DELETE FROM public.ds_public_audit_reports WHERE completed_at < p_cutoff;
   GET DIAGNOSTICS deleted_rows = ROW_COUNT;
   total_deleted := total_deleted + deleted_rows;
+
+  -- Registro interno: fuera 5 años después de la ventana pública de 12 meses. Con hold activo, no se borra.
+  DELETE FROM public.ds_public_audit_report_summaries AS summaries
+  WHERE summaries.completed_at < now() - interval '12 months' - public.ds_internal_summary_retention()
+    AND NOT EXISTS (
+      SELECT 1 FROM public.ds_public_audit_evidence_retention AS retention
+      WHERE retention.report_id = summaries.report_id AND retention.hold_status = 'active'
+    );
+  -- Sus filas no entran en el valor devuelto (que sigue contando informes, runs, checks y métricas).
 
   -- El expediente dura lo que dure el hold.
   DELETE FROM public.ds_public_audit_report_hold_files AS files
