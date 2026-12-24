@@ -28,6 +28,10 @@ clientes.
   10m y `max-file` 3 (anchor `x-json-file-logging`). La opción se aplica al crear
   cada contenedor; los existentes conservan su configuración hasta recrearse.
   No hay rotación por edad: el plazo de los ficheros activos no está garantizado.
+  La política publica el texto A2 del dictamen 34, cuyo plazo de 30 días exige
+  rotación forzada, límite efectivo, configuración conocida de journald y purga
+  verificable. Nada de eso está implementado en esta rama: no desplegar hasta
+  cumplirlo o revisar A2 con el abogado (ver `agentic-guidelines/desarrollo-seguro/legal-dictamen-34.md`).
 - IONOS presta el VPS para la web, API y base de datos y trata allí los datos
   alojados para suministrar la infraestructura. El responsable confirma que la
   configuración actual no transfiere esos datos fuera del EEE.

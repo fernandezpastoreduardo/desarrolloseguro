@@ -16,16 +16,14 @@ despliegue actual; no promete prácticas o garantías que no estén configuradas
 
 ## Tratamientos que debe explicar la política
 
-1. **Visita y uso del portal:** solicitudes HTTP(S) al servidor y registros de
-   acceso. La configuración desplegada envía el access log de Nginx a stdout y
-   Docker lo guarda con `json-file`, sin límites de tamaño ni rotación. El
-   formato Nginx predeterminado puede incluir la dirección del proxy Caddy que
-   conecta con Nginx, fecha, método y URI completa (incluida query), estado,
-   referente y user-agent. Nginx no está configurado para sustituir esa
-   dirección por la IP real del visitante. La política debe indicar que no
-   existe un plazo automático ni rotación configurada para esos logs;
-   permanecen hasta su borrado manual o la sustitución/eliminación del
-   contenedor. No atribuirles una retención de una hora.
+1. **Visita y uso del portal:** solicitudes HTTP(S) al servidor. Desde el commit
+   de U1 (rama nodo/U1, sin desplegar) Nginx tiene `access_log off` y envía a
+   stderr solo errores de nivel crit; Docker los guarda con `json-file` con
+   `max-size` 10m y `max-file` 3. Esa rotación es solo por tamaño: no hay
+   rotación forzada por edad ni eliminación a 30 días. La política (dictamen 34,
+   A2 y A3) no puede describir un plazo de 30 días para estos ficheros hasta que
+   se cumplan las condiciones de A2 (ver `legal-dictamen-34.md`).
+   La base de datos y `journald` del host no están cubiertos por esta rama.
 2. **Solicitud de auditoría:** el visitante entrega una URL HTTPS completa con
    ruta y query. La ruta y query quedan ligadas al informe público; el destino
    recibe solicitudes desde el VPS y sus recursos autorizados pueden ser

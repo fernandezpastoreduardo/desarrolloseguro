@@ -36,6 +36,10 @@ try {
   mkdirSync(join(htmlDir, "app"), { recursive: true });
   writeFileSync(join(htmlDir, "desarrollo-seguro", "index.html"), "<!doctype html><title>t</title>\n");
   writeFileSync(join(htmlDir, "app", "index.html"), "<!doctype html><title>t</title>\n");
+  // Unreadable by the nginx worker user: open() fails and nginx logs a file error with the client address.
+  const unreadablePath = join(htmlDir, "sin-permiso-ds-test.txt");
+  writeFileSync(unreadablePath, "secreto\n");
+  chmodSync(unreadablePath, 0o000);
   const snippetPath = join(workDir, "csp.conf");
   writeFileSync(snippetPath, "add_header Content-Security-Policy \"default-src 'self'\" always;\n");
   const caPath = join(workDir, "internal_tls_ca.crt");
@@ -70,6 +74,7 @@ try {
     { path: "/desarrollo-seguro/", expected: 200 },
     { path: "/app/", expected: 200 },
     { path: "/no-existe-ds-test", expected: 404 },
+    { path: "/sin-permiso-ds-test.txt", expected: 404 },
     { path: "/api/desarrollo-seguro/v1/health", expected: 502 },
   ];
   const statuses = [];
