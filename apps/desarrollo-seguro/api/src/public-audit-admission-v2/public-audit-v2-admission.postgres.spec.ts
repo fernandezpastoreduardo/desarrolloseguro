@@ -84,7 +84,7 @@ describePostgres.sequential("public audit V2 admission over PostgreSQL", () => {
 
     await worker.query("SELECT public.ds_fail_public_audit($1, $2, 'capture_failed')", [first.jobId, token]);
     await expect(service.getJob(hostname, first.jobId)).resolves.toMatchObject({
-      state: "failed", progress: null, errorCode: "capture_failed", failureCategory: null, reportId: null,
+      state: "failed", progress: null, errorCode: "capture_failed", failureCategory: "undetermined_cause", reportId: null,
     });
     expect((await service.getJob(hostname, first.jobId)).finishedAt).not.toBeNull();
 
