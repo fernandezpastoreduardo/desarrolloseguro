@@ -33,6 +33,7 @@ const SCREENS: Screen[] = [
     open: async (page) => {
       await page.goto("/app/v2/");
       await page.getByLabel("Dominio a analizar").fill("miweb");
+      await page.getByRole("checkbox").check();
       await page.getByRole("button", { name: "Auditar" }).click();
       return page.getByRole("alert");
     },

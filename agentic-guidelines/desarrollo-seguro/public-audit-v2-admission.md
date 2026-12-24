@@ -27,6 +27,10 @@ mediciones ni publica informes: eso llega con el worker V2 (entrega V2-2).
 - La bandera de admisión es independiente de la de lectura y está **activada en
   producción desde el 2026-12-17** (`DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED=true` por defecto en Compose). Sin worker activo, un trabajo encolado no avanza; por eso ambas banderas se activan juntas.
 
+- **Divergencia conocida con V1:** `/app/` (V1) no se toca (límite permanente). El punto 5 del dictamen 37 se
+  aplica a la entrada V2; `/app/` sigue pidiendo análisis sin casilla al consultar una URL sin informe. Pendiente de
+  preguntar al abogado si el dictamen cubre ese disparo automático de V1.
+
 ## API
 
 Bandera `DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED` (en Compose de producción vale `true` por defecto desde el 2026-12-17; para apagarla, fijar `false` y redesplegar): ausente o `false` apaga; `true`

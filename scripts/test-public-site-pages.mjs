@@ -429,6 +429,8 @@ assert.match(themeStyles, /^:root \{\n  color-scheme: dark;/mu, "the site defaul
 assert.match(themeStyles, /\[data-theme="light"\] \{\n  color-scheme: light;/u, "the light theme is selected explicitly with data-theme");
 assert.match(themeStyles, /--ds-logo-tile: #f4efe6;/u, "the logo tile is the same in both themes");
 assert.equal((themeStyles.match(/--ds-danger:/gu) ?? []).length, 1, "the infraction red is declared once, so it is identical in both themes");
+assert.match(lensesStyles, /\.home-lens__chip--danger \{[^}]*border-color: var\(--ds-danger-chip-border\);\s*color: var\(--ds-danger-ink\);\s*background: var\(--ds-danger-bg\)/su, "infraction chip text uses the readable ink while border and fill keep the D7 red");
+assert.doesNotMatch(themeStyles, /--ds-danger-chip-text/u, "no unused infraction chip text token remains");
 for (const sassFile of staticStyleSources) {
   const source = await readFile(sassFile, "utf8");
   assert.doesNotMatch(source, /#[0-9a-fA-F]{3,8}\b|rgba?\(/u, `${sassFile} uses theme tokens instead of color literals`);
