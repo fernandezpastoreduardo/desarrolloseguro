@@ -11,16 +11,15 @@
  *   transporte presente) y `tls_certificate_expired`, este último solo si el hallazgo figura entre los elegibles
  *   (dictamen 24 §1.3, `evaluatePublicAuditTlsTechnicalCapV1`). Se leen de `findings`; sin ese argumento no hay topes
  *   técnicos. El tope mínimo prevalece y no se acumulan (core, `assessPublicAuditScoreV3`).
- * - topes: solo el de instalación previa de cookies con mecanismo visible o resultado indeterminado (50, dictamen #10 §3)
- *   sobre grupos `tracker_storage_before_choice_v1` acreditados con gravedad grave o crítica. Es el único disparador
- *   verificable en el MVP: el de 39 (ausencia de aviso) queda fuera. El hallazgo que lo activa se publica por referencia.
- *   SEC4W-6 (dictamen 37 p.1, dictamen 39 §5): el tope L1 solo se aplica con la comprobación de `l1CapVerifiedV3`
- *   (ausencia de mecanismo visible y reproducibilidad). Sin ella el hallazgo cuenta en la dimensión y no limita la nota.
- *   «Política de cookies no localizada» no es ausencia de mecanismo visible.
+ * - topes L1: sobre grupos `tracker_storage_before_choice_v1` acreditados con gravedad grave o crítica, el motivo lo decide
+ *   `l1CapReasonV3` con la etapa publicada (SEC4W-7, dictamen 10 §3, dictamen 37 p.1, dictamen 39 §5, spec §8.6): 39 con
+ *   ausencia de mecanismo visible comprobada y reproducible; 50 con mecanismo visible o resultado indeterminado; sin
+ *   etapa, motivo o comprobación, sin tope: el hallazgo no entra en `activeFindings`, pero sí cuenta en la dimensión.
+ *   «Política de cookies no localizada» no es ausencia de mecanismo visible y no activa el 39.
  */
 import type { DimensionState, StageState } from "@desarrolloseguro/core/public-audit-rubric-v3-score";
 import type { PublishedConsentStageMotiveV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
-import { l1CapVerifiedV3 } from "./public-audit-l1-cap-verification-v3.js";
+import { l1CapReasonV3, type L1CapReasonV3 } from "./public-audit-l1-cap-verification-v3.js";
 import {
   calculatePublicAuditDimensionScoresV3,
   type PublicAuditDimensionFactGroupV3,
@@ -38,10 +37,8 @@ export type PublicAuditScoreV3RubricGroupInput = PublicAuditDimensionRubricGroup
   readonly findingIds: readonly string[];
 };
 
-/** Regla cuyo hallazgo acreditado y grave o crítico activa el tope de 50 en el MVP. */
+/** Regla cuyo hallazgo acreditado y grave o crítico puede activar el tope L1 (39 o 50, según la etapa publicada). */
 export const CAP_TRIGGER_CAUSAL_RULE_V3 = "tracker_storage_before_choice_v1";
-/** Motivo de tope del dictamen #10 §3 para instalación con mecanismo visible o indeterminado. */
-export const CAP_TRIGGER_REASON_V3 = "non_exempt_installation_visible_or_indeterminate" as const;
 
 export type PublicAuditV2ScoreV3SourceInput = {
   readonly factGroups: readonly PublicAuditDimensionFactGroupV3[];
@@ -83,17 +80,16 @@ export function buildPublicAuditScoreV3PublicationSource(
     ? { status: "not_evaluated" }
     : performanceDimensionV3(input.performanceMeasurements);
   const nonExemptCookiesBeforeChoice = input.nonExemptCookiesBeforeChoice ?? null;
-  // SEC4W-6: el tope L1 exige la comprobación de ausencia de mecanismo visible y reproducibilidad; si no, no limita la nota.
-  const l1Verified = input.consentStage !== undefined && input.consentStageMotive !== undefined && l1CapVerifiedV3(
-    { status: input.consentStage, motive: input.consentStageMotive },
-    nonExemptCookiesBeforeChoice,
-  );
+  // SEC4W-7: el motivo del tope L1 (39 o 50) lo decide la etapa publicada con su comprobación; sin etapa o motivo, no hay tope.
+  const l1Reason = input.consentStage === undefined || input.consentStageMotive === undefined
+    ? null
+    : l1CapReasonV3({ status: input.consentStage, motive: input.consentStageMotive }, nonExemptCookiesBeforeChoice);
   return {
     dimensions: { privacy: privacyAndLegal.privacy, legal: privacyAndLegal.legal, performance },
     consentStage: input.consentStage ?? "indeterminate",
     nonExemptCookiesBeforeChoice,
     activeFindings: [
-      ...(l1Verified ? capFindings(input.factGroups, input.rubricGroups) : []),
+      ...(l1Reason === null ? [] : capFindings(input.factGroups, input.rubricGroups, l1Reason)),
       ...technicalCapFindings(input.findings ?? [], new Set(input.tlsCapEligibleFindingIds ?? [])),
     ],
   };
@@ -118,6 +114,7 @@ function technicalCapFindings(
 function capFindings(
   factGroups: PublicAuditV2ScoreV3SourceInput["factGroups"],
   rubricGroups: readonly PublicAuditScoreV3RubricGroupInput[],
+  capReason: L1CapReasonV3,
 ): ActiveFinding[] {
   const rubricByRef = new Map(rubricGroups.map((group) => [group.factGroupRef, group]));
   const findings: ActiveFinding[] = [];
@@ -127,7 +124,7 @@ function capFindings(
     if (rubricGroup === undefined || (rubricGroup.severity !== "grave" && rubricGroup.severity !== "critical")) continue;
     const findingRef = [...rubricGroup.findingIds].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0))[0];
     if (findingRef === undefined) throw new Error("public_audit_score_v3_cap_finding_missing");
-    findings.push({ findingRef, capReason: CAP_TRIGGER_REASON_V3 });
+    findings.push({ findingRef, capReason });
   }
   return findings;
 }

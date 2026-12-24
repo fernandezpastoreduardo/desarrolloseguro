@@ -241,6 +241,7 @@ Alcance: solo cookies de **sesión, autenticación o identificación** observada
 - Puntuación: media redondeada de las puntuaciones `scan-performance-v1` de móvil y escritorio. Es un único control binario: exige ambos perfiles medidos, sin crédito parcial. Si falta uno, la dimensión queda incompleta: se excluye, se renormalizan las demás y la evaluación global es provisional (dictamen 30; sección 9.5). No se sustituye por el otro perfil. Si el perfil no corresponde al servicio, la parte es «no aplica» y sale sin provisionalidad.
 - No tiene penalizaciones de grupos.
 - Si no se mide por presupuesto o por fallo propio, no puntúa ni penaliza (decisión 8).
+- **Decidido por el abogado (dictamen 37, punto 8). Sustituye a la decisión previa 8 en lo relativo a la completitud:** una dimensión con peso no medida (rendimiento con una de las dos mediciones o sin ninguna) hace la evaluación parcial (`completeness` «partial»), la nota **provisional** y **sin sello**. Sigue sin puntuar ni penalizar. Los informes ya publicados no se recalculan.
 
 ### 6.4 Crédito parcial por dimensión
 
@@ -386,6 +387,14 @@ Topes de privacidad y cumplimiento legal, sin cambios en esta versión (dictamen
 | Información sobre cookies no localizada (candidato) o comprobaciones no concluyentes | Sin tope |
 
 Texto visible del tope 39 o 50: «La metodología de DesarrolloSeguro limita esta nota a un máximo de 39 sobre 100 por un hallazgo acreditado que se detalla en este informe.» (dictamen 16 §16.4, con «50» en el segundo caso). Cada tope queda vinculado internamente a la regla y a la evidencia que lo justifican (dictamen 16 §16.9.6).
+
+**Cableado de los topes L1 (SEC4W-7, decisión del abogado; sustituye al cableado de SEC4W-5/6, que aplicaba 50 a todo L1 verificado):**
+
+- **39**: solo con ausencia de mecanismo visible **verificada y reproducible en dos cargas**. Es la etapa aplicable con motivo `unexempt_cookies_normal_flow` y señal de cookies no exentas `true`.
+- **50**: con mecanismo visible (motivo `consent_control_located`) o con resultado visual indeterminado (etapa `indeterminate`).
+- **Sin tope** (el hallazgo cuenta en la dimensión y no limita la nota): sin etapa publicada, etapa no aplicable, ausencia sin reproducibilidad, y «Política de cookies no localizada» (`cookie_policy_not_located`), que **nunca** activa el 39 ni el 50.
+- La rama de topes sin criterio escrito en un dictamen (tope 50 por incumplimiento informativo acreditado, dictamen 12 §2.b) no está cableada a ningún hallazgo: no existe una regla escrita que diga qué hallazgo es ese incumplimiento. Su valor 50 se mantiene en la tabla. Queda anotada en `textos-a-comprobar-por-el-abogado.md`.
+- Un informe publicado con `appliedCap` 39 lo acepta el parser público desde su versión actual: 39 ya figura en los valores permitidos (`SCORE_CAP_VALUES`). No hay motivos ni campos nuevos en el informe.
 
 ## 9. Estados de la evaluación y categorías
 

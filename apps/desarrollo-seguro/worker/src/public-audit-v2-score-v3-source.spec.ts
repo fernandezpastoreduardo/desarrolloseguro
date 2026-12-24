@@ -31,7 +31,7 @@ describe("buildPublicAuditScoreV3PublicationSource", () => {
     });
     expect(source.dimensions.legal).toEqual({ status: "scored", score: 50 });
     expect(source.dimensions.privacy).toEqual({ status: "scored", score: 100 });
-    expect(source.activeFindings).toEqual([{ findingRef: ID_B, capReason: "non_exempt_installation_visible_or_indeterminate" }]);
+    expect(source.activeFindings).toEqual([{ findingRef: ID_B, capReason: "no_notice_non_exempt_cookies" }]);
   });
 
   it("no activa tope con gravedad moderada o baja, ni con otras reglas", () => {
@@ -89,7 +89,8 @@ describe("buildPublicAuditScoreV3PublicationSource: tope L1 verificado en la rut
     factGroups: [{ factGroupRef: "g-store", causalRuleRef: "tracker_storage_before_choice_v1" }],
     rubricGroups: [rubric("g-store", "grave", 50, [ID_A])],
   };
-  const CAP_FINDING = [{ findingRef: ID_A, capReason: "non_exempt_installation_visible_or_indeterminate" }];
+  const CAP_39 = [{ findingRef: ID_A, capReason: "no_notice_non_exempt_cookies" }];
+  const CAP_50 = [{ findingRef: ID_A, capReason: "non_exempt_installation_visible_or_indeterminate" }];
 
   it("sin motivo publicado de la etapa, el tope L1 no se aplica aunque la instalación sea grave y reproducible", () => {
     expect(buildPublicAuditScoreV3PublicationSource({ ...STORE_GRAVE, consentStage: "applicable", nonExemptCookiesBeforeChoice: true })
@@ -107,13 +108,22 @@ describe("buildPublicAuditScoreV3PublicationSource: tope L1 verificado en la rut
     }
   });
 
-  it("con mecanismo visible comprobado (consent_control_located) el tope L1 no se aplica", () => {
+  it("con mecanismo visible comprobado (consent_control_located) el tope es 50", () => {
     expect(buildPublicAuditScoreV3PublicationSource({
       ...STORE_GRAVE,
       consentStage: "applicable",
       consentStageMotive: "consent_control_located",
       nonExemptCookiesBeforeChoice: true,
-    }).activeFindings).toEqual([]);
+    }).activeFindings).toEqual(CAP_50);
+  });
+
+  it("con resultado indeterminado (etapa indeterminada) el tope es 50", () => {
+    expect(buildPublicAuditScoreV3PublicationSource({
+      ...STORE_GRAVE,
+      consentStage: "indeterminate",
+      consentStageMotive: "ambiguous_consent_control",
+      nonExemptCookiesBeforeChoice: null,
+    }).activeFindings).toEqual(CAP_50);
   });
 
   it("la política de cookies no localizada NO cuenta como ausencia de mecanismo visible: no activa el tope", () => {
@@ -125,24 +135,22 @@ describe("buildPublicAuditScoreV3PublicationSource: tope L1 verificado en la rut
     }).activeFindings).toEqual([]);
   });
 
-  it("con etapa indeterminada o no aplicable, el tope L1 no se aplica", () => {
-    for (const stage of ["indeterminate", "not_applicable"] as const) {
-      expect(buildPublicAuditScoreV3PublicationSource({
-        ...STORE_GRAVE,
-        consentStage: stage,
-        consentStageMotive: "unexempt_cookies_normal_flow",
-        nonExemptCookiesBeforeChoice: true,
-      }).activeFindings).toEqual([]);
-    }
+  it("con etapa no aplicable, el tope L1 no se aplica", () => {
+    expect(buildPublicAuditScoreV3PublicationSource({
+      ...STORE_GRAVE,
+      consentStage: "not_applicable",
+      consentStageMotive: "no_unexempt_cookies_two_loads",
+      nonExemptCookiesBeforeChoice: true,
+    }).activeFindings).toEqual([]);
   });
 
-  it("con ausencia de mecanismo comprobada y reproducible, el tope L1 sí se aplica", () => {
+  it("con ausencia de mecanismo comprobada y reproducible, el tope es 39", () => {
     expect(buildPublicAuditScoreV3PublicationSource({
       ...STORE_GRAVE,
       consentStage: "applicable",
       consentStageMotive: "unexempt_cookies_normal_flow",
       nonExemptCookiesBeforeChoice: true,
-    }).activeFindings).toEqual(CAP_FINDING);
+    }).activeFindings).toEqual(CAP_39);
   });
 
   it("el tope TLS y el de HTTP no dependen del tope L1 y siguen aplicándose sin etapa publicada", () => {

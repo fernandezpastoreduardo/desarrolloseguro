@@ -28,10 +28,12 @@ cuenta como evaluada si se midió, tenga o no hallazgo (`worker/src/public-audit
 P1 y P3 por su medición sin cookies de la fase; P2, P4 y L2 por la fase tras rechazar con carga completa; L1 por la fase
 antes de elegir con carga completa; L3 si la señal de cookies no exentas no es nula. P2 y P4 no penalizan por sí solos
 (`core/src/public-audit-privacy-legal-controls-v3.ts`). Un control no medido deja la nota provisional.
-Tope del control 5 (L1, SEC4W-5): solo con ausencia de mecanismo visible y reproducibilidad comprobadas
-(`worker/src/public-audit-l1-cap-verification-v3.ts`): etapa de consentimiento aplicable con motivo
-`unexempt_cookies_normal_flow`, y señal de cookies no exentas concordante en dos cargas. Desde SEC4W-6 «política de cookies no
-localizada» (`cookie_policy_not_located`) no cuenta como ausencia de mecanismo visible y no activa el tope (dictamen 39, §5).
+Tope del control 5 (L1, SEC4W-5 y SEC4W-7; `worker/src/public-audit-l1-cap-verification-v3.ts`, función `l1CapReasonV3`):
+**39** solo con ausencia de mecanismo visible verificada y reproducible en dos cargas (etapa aplicable con motivo
+`unexempt_cookies_normal_flow` y señal de cookies no exentas `true`); **50** con mecanismo visible (`consent_control_located`)
+o con etapa indeterminada; sin tope en los demás casos. «Política de cookies no localizada» (`cookie_policy_not_located`) no
+activa ni el 39 ni el 50 (dictamen 39, §5). Sin etapa publicada, el tope no se aplica. Decisión del abogado sobre la regla, con
+sus ramas abiertas, en `textos-a-comprobar-por-el-abogado.md` (sección SEC4W-7).
 Sin estas condiciones el hallazgo cuenta en la dimensión, pero no limita la nota. La comprobación se aplica en la ruta de
 Seguridad (`securityScoreV3For`) y, desde SEC4W-6, también en la ruta V3 sin Seguridad (`buildPublicAuditScoreV3PublicationSource`,
 bandera `DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED`): sin la comprobación, esa ruta tampoco aplica el tope L1. Con la bandera de

@@ -24,8 +24,7 @@ import {
   type PublicAuditScoreV3PublicationOption,
 } from "./public-audit-v2-score-v3-publication.js";
 import { buildPublishedSecurityDimensionV2 } from "./public-audit-v2-security-dimension-publication.js";
-import { buildPublicAuditScoreV3PublicationSource, CAP_TRIGGER_REASON_V3 } from "./public-audit-v2-score-v3-source.js";
-import { l1CapVerifiedV3 } from "./public-audit-l1-cap-verification-v3.js";
+import { buildPublicAuditScoreV3PublicationSource } from "./public-audit-v2-score-v3-source.js";
 import { measurePrivacyLegalControlsV3 } from "./public-audit-privacy-legal-control-measurement-v3.js";
 import type { PublicAuditPublishedScoreV3V2 } from "@desarrolloseguro/core/public-audit-published-score-v3-v2";
 import { evaluatePublicAuditSecurityDimensionV1 } from "@desarrolloseguro/core/public-audit-security-dimension-v1";
@@ -187,13 +186,11 @@ function securityScoreV3For(
     )
     : undefined;
   const nonExempt = input.nonExemptCookiesBeforeChoice ?? null;
-  // SEC4W-5: el tope del control 5 (L1) solo con ausencia de mecanismo visible y reproducibilidad comprobadas.
-  const l1CapVerified = l1CapVerifiedV3(input.consentStage, nonExempt);
+  // SEC4W-7: el tope L1 (39 o 50) ya lo decide la fuente con la misma etapa y señal que recibe esta ruta.
   return publishPublicAuditScoreV3Security({
     essentialObservation: "complete",
     dimensions: sourceOption.source.dimensions,
-    activeFindings: sourceOption.source.activeFindings.filter((finding) =>
-      finding.capReason !== CAP_TRIGGER_REASON_V3 || l1CapVerified),
+    activeFindings: sourceOption.source.activeFindings,
     security: evaluation === undefined ? { status: "not_evaluated" } : securityDimensionStateOf(evaluation),
     // Sin certificado acreditado (tlsCap null) no hay tope TLS; con Seguridad no evaluada, la decisión es desconocida.
     securityTlsCapApplies: evaluation === undefined ? null : evaluation.tlsCap?.applies ?? false,

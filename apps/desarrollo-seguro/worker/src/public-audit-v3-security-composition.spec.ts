@@ -78,23 +78,22 @@ describe("composición real con la nota V3 con Seguridad (SEC4W)", () => {
     expect(report.scoreV3).toMatchObject({ coverage: 53, completeness: "partial", provisional: true, totalChecks: 4 });
   });
 
-  it("tope L1 verificado (etapa sin mecanismo visible y cookies no exentas concordantes): la nota queda limitada a 50", () => {
+  it("tope L1 de ausencia verificada (sin mecanismo visible y cookies no exentas concordantes): la nota queda limitada a 39", () => {
     const { report } = aggregate({
       capture: completeCapture({ browser: ANALYTICS_BEFORE_CHOICE }),
       consentStage: STAGE_NORMAL_FLOW, nonExemptCookiesBeforeChoice: true,
       scoreV3: SCORE_V3_SECURITY, securityDimension: true,
     });
-    expect(report.scoreV3).toMatchObject({ score: 50, appliedCap: 50 });
+    expect(report.scoreV3).toMatchObject({ score: 39, appliedCap: 39 });
   });
 
-  it("tope L1 sin verificar (hay control de consentimiento visible): el hallazgo cuenta, pero no limita la nota", () => {
+  it("tope L1 con mecanismo visible (consent_control_located): el tope es 50, no 39", () => {
     const { report } = aggregate({
       capture: completeCapture({ browser: ANALYTICS_BEFORE_CHOICE }),
       consentStage: { status: "applicable", motive: "consent_control_located" }, nonExemptCookiesBeforeChoice: true,
       scoreV3: SCORE_V3_SECURITY, securityDimension: true,
     });
-    expect(report.scoreV3).toMatchObject({ appliedCap: null });
-    expect(report.scoreV3).toMatchObject({ score: expect.any(Number) });
-    expect((report.scoreV3 as { score: number }).score).toBeGreaterThan(50);
+    expect(report.scoreV3).toMatchObject({ appliedCap: 50 });
+    expect((report.scoreV3 as { score: number }).score).toBeLessThanOrEqual(50);
   });
 });

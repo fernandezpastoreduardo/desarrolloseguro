@@ -121,3 +121,17 @@ Solo se ven con `DS_PUBLIC_AUDIT_V2_SECURITY_DIMENSION_ENABLED` encendida. Fuent
 | SEC-1 | Fila «Seguridad» con cifra, mientras no entre en la nota global | «No cuenta en la nota global todavía» | Provisional (criterio del desarrollador). Pendiente del abogado. |
 | SEC-2 | Estado de la fila con cifra | «Medida» | Provisional; mismo literal que ACC-1. |
 | SEC-3 | Fila con cifra parcial o sin cifra | «Provisional», «N de M comprobaciones resueltas.», «Nota provisional no disponible.», «No evaluada», «No aplica» | Literales ya aprobados en otros lugares (dictámenes n.º 16 y n.º 31); su uso en esta fila está sin comprobar (ver J-doc-2 y DS-3). |
+
+## Topes y provisionalidad de la nota V3 (SEC4W-7, 2026-12-24)
+
+Decisiones del abogado ya aplicadas (no están abiertas): dictamen 37 punto 8 (dimensión con peso no medida ⇒ evaluación parcial, provisional y sin sello; sustituye a la decisión 8) y dictamen 10 §3 con dictamen 39 §5 (39 solo con ausencia verificada y reproducible; 50 con mecanismo visible o indeterminado; «política no localizada» sin tope). Fuente de la regla: `public-audit-v2-scoring-dimensions.md` §6.3, §8.6; `public-audit-v3-security-weights.md`.
+
+Abiertas, con el valor que el código aplica hoy:
+
+| Id | Rama | Qué aplica el código | Pregunta al abogado |
+|---|---|---|---|
+| TOP-1 | Tope 50 por «incumplimiento informativo acreditado» (dictamen 12 §2.b; spec §8.6) | No se aplica a ningún hallazgo. El valor 50 existe en la tabla `SCORE_CAP_VALUES`, pero ninguna regla produce ese motivo. | ¿Qué hallazgo o regla es un incumplimiento informativo acreditado? Sin esa correspondencia no se cablea. |
+| TOP-2 | Etapa de consentimiento «indeterminada» con cualquier motivo (`loads_discordant`, `observation_truncated`, `ambiguous_consent_control`, `cookie_policy_located_unread`, etc.) | Tope 50 para todos, porque el dictamen 10 §3 solo distingue «resultado visual indeterminado». | ¿Algún motivo de indeterminación debe quedar sin tope o con 39? |
+| TOP-3 | Sin etapa de consentimiento publicada (no hay motivo que comprobar) | Sin tope; el hallazgo cuenta en la dimensión. Dictamen 37 punto 1: «candidato o no concluyente». | ¿Confirma que sin etapa no hay tope, en lugar de 50? |
+| TOP-4 | Mecanismo visible | Solo el motivo `consent_control_located` cuenta como mecanismo visible (tope 50). Los demás controles ambiguos caen en «indeterminada» (TOP-2). | ¿Es suficiente con ese motivo? |
+| TOP-5 | Reproducibilidad del 39 | Sin dos cargas concordantes con cookies no exentas no hay 39 ni 50 (sin tope). | ¿Confirma que una ausencia sin reproducibilidad es «sin tope» y no 50? |
