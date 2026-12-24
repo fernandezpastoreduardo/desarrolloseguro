@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import { normalizePublicAuditHostname } from "./hostname-policy.js";
 import { normalizeHostname } from "./scan-policy.js";
 
-// Paridad entre la política de admisión V2 (scan-policy.normalizeHostname) y la de
-// lectura V2 (hostname-policy.normalizePublicAuditHostname). Ambas deben aceptar,
-// rechazar y canonicalizar igual. Las pruebas de paridad NO fijan como deseada la
-// decodificación de «%»: ese caso se expresa abajo como regla pendiente.
+// Paridad entre la política V1 legacy (scan-policy.normalizeHostname) y la canónica V2
+// (hostname-policy.normalizePublicAuditHostname). Desde H1–H6 y lote B, toda la V2 usa la
+// canónica: admisión, job store, lectura, web y el productor de navegación del worker
+// (public-audit-browser-navigation-producer-v1.ts). Esta prueba sigue existiendo mientras
+// scan-policy exista (V1 y persistence/scan-hostname.ts), para detectar divergencias.
+// Las pruebas de paridad NO fijan como deseada la decodificación de «%»: ese caso se
+// expresa abajo como regla pendiente, y scan-policy (V1) la sigue decodificando.
 
 type Outcome = { ok: true; value: string } | { ok: false; error: string };
 

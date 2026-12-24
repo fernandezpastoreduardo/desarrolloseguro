@@ -21,8 +21,10 @@ export function StageNow({ view, onOpenReport }: { view: ProgressView; onOpenRep
       <div className="ds-stage-now">
         <p className="ds-stage-now__eyebrow">No se pudo terminar</p>
         <h2>El análisis se detuvo</h2>
-        <Pictogram name="error" tone="bad" className="ds-stage-now__picture" />
-        <p>De este análisis no hay informe.</p>
+        <Pictogram name="error" className="ds-stage-now__picture" />
+        {view.failure !== null && <p>{view.failure.cause}</p>}
+        {view.failure?.commonPhrase != null && <p>{view.failure.commonPhrase}</p>}
+        {view.failure !== null && <p>{view.failure.noReport}</p>}
       </div>
     );
   }

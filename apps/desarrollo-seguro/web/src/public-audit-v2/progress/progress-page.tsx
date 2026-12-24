@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { PublicAuditV2RequestApi } from "../public-audit-v2-admission-submit.js";
 import { publicAuditV2AdmissionApi } from "../public-audit-v2-admission-api.js";
 import type { PublicAuditV2JobTarget } from "../public-audit-v2-routes.js";
 import { usePublicAuditV2Job, type PublicAuditV2JobLoader, type PublicAuditV2JobOptions } from "../use-public-audit-v2-job.js";
@@ -11,12 +12,20 @@ import { useHeldJob } from "./use-held-job.js";
 
 const CLOCK_TICK_MS = 10_000;
 
+function navigateTo(href: string): void {
+  window.location.assign(href);
+}
+
 export type PublicAuditV2ProgressPageProps = {
   /** Identificador y dominio ya validados; null si el enlace no era válido. */
   target: PublicAuditV2JobTarget | null;
   api?: PublicAuditV2JobLoader;
   options?: PublicAuditV2JobOptions;
   timeZone?: string;
+  /** API de solicitud para «Reintentar»; por defecto la real. */
+  requestApi?: PublicAuditV2RequestApi;
+  /** Navegación al trabajo nuevo tras «Reintentar»; por defecto, la del navegador. */
+  navigate?: (href: string) => void;
   onComplete?: (reportId: string, hostname: string) => void;
 };
 
@@ -32,7 +41,7 @@ export function PublicAuditV2ProgressPage({ target, ...rest }: PublicAuditV2Prog
   return <ProgressFollower target={target} {...rest} />;
 }
 
-function ProgressFollower({ target, api = publicAuditV2AdmissionApi, options, timeZone, onComplete }: Omit<PublicAuditV2ProgressPageProps, "target"> & { target: PublicAuditV2JobTarget }) {
+function ProgressFollower({ target, api = publicAuditV2AdmissionApi, options, timeZone, requestApi = publicAuditV2AdmissionApi, navigate = navigateTo, onComplete }: Omit<PublicAuditV2ProgressPageProps, "target"> & { target: PublicAuditV2JobTarget }) {
   const { tracked, resume } = usePublicAuditV2Job(api, target, options);
   const now = useClock(tracked.tracking === "active");
   const job = useHeldJob(tracked.job);
@@ -57,7 +66,7 @@ function ProgressFollower({ target, api = publicAuditV2AdmissionApi, options, ti
   if (view === null) {
     return <ProgressSkeleton hostname={target.hostname} />;
   }
-  return <ProgressViewPanel view={view} tracking={tracked.tracking} onResume={resume} onOpenReport={openNow} timeZone={timeZone} />;
+  return <ProgressViewPanel view={view} tracking={tracked.tracking} onResume={resume} onOpenReport={openNow} timeZone={timeZone} retry={{ api: requestApi, navigate }} />;
 }
 
 /** Reloj grueso para el tiempo transcurrido; solo corre mientras el seguimiento está activo. */

@@ -113,7 +113,7 @@ describe("public audit worker loop V2", () => {
     await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
 
     expect(ports.publish).not.toHaveBeenCalled();
-    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "report_validation_failed");
+    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "report_validation_failed", "internal_failure");
   });
 
   it("rejects a browser diagnosis on a complete result", async () => {
@@ -129,7 +129,7 @@ describe("public audit worker loop V2", () => {
     await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
 
     expect(ports.publish).not.toHaveBeenCalled();
-    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "report_validation_failed");
+    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "report_validation_failed", "internal_failure");
   });
 
   it("rejects an unknown profile before processor, fail or publisher", async () => {
@@ -166,7 +166,7 @@ describe("public audit worker loop V2", () => {
     await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
 
     expect(ports.publish).not.toHaveBeenCalled();
-    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "report_validation_failed");
+    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "report_validation_failed", "internal_failure");
   });
 
   it("rejects an admission context that differs from the claimed target", async () => {
@@ -190,7 +190,7 @@ describe("public audit worker loop V2", () => {
     await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
 
     expect(ports.publish).not.toHaveBeenCalled();
-    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "report_validation_failed");
+    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "report_validation_failed", "internal_failure");
   });
 
   it("aborts and does not publish when the heartbeat loses the lease", async () => {
@@ -284,7 +284,7 @@ describe("public audit worker loop V2", () => {
 
     await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
 
-    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "capture_failed");
+    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "capture_failed", "timeout_global");
     expect(ports.publish).not.toHaveBeenCalled();
   });
 
@@ -302,7 +302,7 @@ describe("public audit worker loop V2", () => {
 
     expect(ports.claimNext).toHaveBeenCalledOnce();
     expect(ports.publish).not.toHaveBeenCalled();
-    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "capture_failed");
+    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "capture_failed", "internal_failure");
   });
 
   it("marks a processor cleanup failure only after confirming the same lease", async () => {
@@ -324,7 +324,7 @@ describe("public audit worker loop V2", () => {
     await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
 
     expect(order, JSON.stringify(diagnostics)).toEqual(["renew", "fail"]);
-    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "capture_failed");
+    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "capture_failed", "undetermined_cause");
     expect(ports.publish).not.toHaveBeenCalled();
   });
 
@@ -474,7 +474,7 @@ describe("public audit worker loop V2 progress outside the closed vocabulary", (
     await createPublicAuditWorkerLoopV2(deps).run(controller.signal);
 
     expect(ports.publish).not.toHaveBeenCalled();
-    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "report_validation_failed");
+    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "report_validation_failed", "internal_failure");
   });
 });
 
@@ -517,7 +517,7 @@ describe("public audit worker loop V2 afterReject diagnosis", () => {
     await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
 
     expect(ports.publish).not.toHaveBeenCalled();
-    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "report_validation_failed");
+    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "report_validation_failed", "internal_failure");
   });
 });
 

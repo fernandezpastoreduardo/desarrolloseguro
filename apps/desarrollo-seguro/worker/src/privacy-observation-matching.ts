@@ -47,7 +47,11 @@ export function isSafeHostname(value: string): boolean {
   return normalized.split(".").every((label) => DNS_LABEL_PATTERN.test(label));
 }
 
-export function normalizeHostname(value: string): string {
+/**
+ * Normaliza un host ya observado para agrupar evidencias (minúsculas, sin puntos iniciales ni finales).
+ * No valida ni canoniza IDN: la validación pública V2 vive en core (`normalizePublicAuditHostname`).
+ */
+export function normalizeObservationHostname(value: string): string {
   let normalized = value.toLowerCase();
   while (normalized.startsWith(".")) normalized = normalized.slice(1);
   while (normalized.endsWith(".")) normalized = normalized.slice(0, -1);

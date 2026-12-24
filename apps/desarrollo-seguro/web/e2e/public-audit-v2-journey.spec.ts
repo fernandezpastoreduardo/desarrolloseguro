@@ -12,7 +12,7 @@ const API = "**/api/desarrollo-seguro/v1/public-audit-v2";
 
 const snapshot = (patch: Record<string, unknown>): Record<string, unknown> => ({
   jobId: JOB, hostname: HOST, state: "queued", queuedAt: "2026-12-15T10:00:00.000Z", startedAt: null,
-  finishedAt: null, progress: null, errorCode: null, reportId: null, ...patch,
+  finishedAt: null, progress: null, errorCode: null, failureCategory: null, reportId: null, ...patch,
 });
 const STARTED = "2026-12-15T10:00:05.000Z";
 const FINISHED = "2026-12-15T10:01:00.000Z";

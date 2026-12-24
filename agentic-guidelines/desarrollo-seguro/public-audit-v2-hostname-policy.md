@@ -3,6 +3,7 @@
 ## Estado
 
 - **Especificación** (norma 6: antes del código). Fecha: 2026-12-24; ampliada en H6 (nombres y sufijos reservados, código `hostname_reserved_suffix`).
+- **Consumidores V2 del módulo canónico (lote B, 2026-12-24):** además de admisión, job store, lectura y web, el productor de navegación del worker (`worker/src/public-audit-browser-navigation-producer-v1.ts`, `normalizeInputHostname` y `readFinalHostname`) usa `normalizePublicAuditHostname`. Sus códigos se conservan: `public_audit_navigation_target_invalid` (entrada) y `public_audit_final_target_invalid` (host final de redirección). Comprobado: `scan-policy` y la canónica dan el mismo resultado en el barrido de paridad salvo el `%`, que el productor ya rechazaba en entrada y que `page.url()` no contiene.
 - **Implementación:** T1 (pruebas de paridad en `core`), T3 (módulo canónico V2 en `core/src/hostname-policy.ts`, con la regla de `%`), T4 (admisión V2 y job store V2, que usan `normalizePublicAuditHostname`), T5 (lectura V2 de historial, que usa el mismo módulo), T6 (wrappers web, `public-audit-v2-hostname-input.ts`) y H6 (sufijos reservados en el módulo canónico, admisión, lectura, web y `ds_enqueue_public_audit` en la migración 097) están hechas.
 - **Regla de `%` (sección 4): aprobada por el abogado (2026-12-24).** Se aplica en el módulo canónico V2, en admisión V2, en el job store V2, en la lectura V2 de historial y en los wrappers web. `scan-policy.normalizeHostname` (V1) no cambia y sigue decodificando `%`.
 - **Lectura de informe (`GET reports/:reportId`):** no recibe hostname; no hay entrada de dominio que validar, así que la regla de `%` y la de sufijos reservados no le aplican.
@@ -13,7 +14,7 @@
 Validación y canonicalización del dominio que una persona introduce para pedir un análisis V2 y del dominio que se lee de un trabajo o de un informe V2. Cubre admisión (`/api/desarrollo-seguro/v1/public-audit-v2/`), persistencia del job store V2, la cola `ds_enqueue_public_audit` y lectura de historial e informe. No cubre:
 
 - `normalizeHostname` de `scan-policy.ts`: pertenece a V1 y a la compatibilidad; se retira con V1 (diferido). Mantiene `invalid_hostname` para los sufijos reservados.
-- `normalizeOwnershipHostname`, la normalización de trackers, la base de conocimiento, `normalizePublicHostname` de `scan-target-url.ts` y `normalizeHostname` de `privacy-observation-matching.ts`. Tienen propósito propio (pertenencia, matching, búsqueda o URL objetivo) y no son admisión.
+- `normalizeOwnershipHostname`, la normalización de trackers, la base de conocimiento, `normalizePublicHostname` de `scan-target-url.ts` y `normalizeObservationHostname` de `privacy-observation-matching.ts` (antes `normalizeHostname`; renombrado en el lote B). Tienen propósito propio (pertenencia, matching, búsqueda o URL objetivo) y no son admisión.
 - Los hostnames que `provider-discovery` acepta con sufijos privados (`.lan`, `.home`, `.corp`, `.intranet`, `.private`): política de discovery. Las listas de sufijos de `first-entry-policy-access`, `provider-discovery-input-policy`, `public-policy-https-fetcher`, `public-policy-link-extractor`, `worker/public-audit-v2-cookie-policy-url-guard` y las migraciones 045/050/051 son listas propias de otros flujos y no cambian en H6.
 
 ## Entrada
@@ -81,7 +82,7 @@ Los códigos nuevos (`hostname_percent_encoding`, `hostname_reserved_suffix`) se
 - **`example.com`, `example.net` y `example.org` NO se rechazan.** RFC 2606 §3 los reserva como nombres de documentación, pero no son sufijos reservados y son dominios reales que se usan en pruebas. Entrar en la lista es una decisión del desarrollador.
 - **Etiquetas parecidas no son sufijos reservados:** `local.example.com`, `testsite.com`, `notlocalhost.com`, `invalid-site.org` se aceptan.
 - **Código:** `hostname_reserved_suffix` (módulo canónico, admisión, lectura, web). En SQL, `ds_enqueue_public_audit` lo lanza con la migración 097 (`CREATE OR REPLACE`, repetible: se aplicó dos veces sin error en PostgreSQL 19 de prueba). Un nombre reservado de un solo nivel (`localhost`) pasa a este código; antes respondía `invalid_hostname`. Los demás nombres sin punto siguen en `invalid_hostname`.
-- **Texto visible** (provisional): «Dominio no válido: no se admiten nombres ni sufijos reservados, como «localhost» o «.test». [PROVISIONAL: pendiente del abogado]». Constante `HOSTNAME_RESERVED_SUFFIX_MESSAGE_PROVISIONAL`.
+- **Texto visible** (aprobado por el abogado, dictamen 29, 2026-12-24): «Dominio no válido para una auditoría pública: no se admiten nombres de host ni sufijos reservados, como «localhost» o «.test».». Constante `HOSTNAME_RESERVED_SUFFIX_MESSAGE`. La validación rechaza como mínimo `localhost`, `.localhost`, `.test`, `.invalid` y `.example`.
 - **Hostnames ya guardados con sufijo reservado (histórico):**
   - La API ya rechazaba estos sufijos antes de H6 (`invalid_hostname`). Solo podían existir filas si entraron por SQL directo, porque `ds_enqueue_public_audit` antes filtraba solo el patrón de caracteres.
   - El job store (`parseHostnameResponse`) **no** devuelve un trabajo con sufijo reservado: sigue respondiendo `public_audit_claim_response_invalid`, como antes de H6. Es el mismo comportamiento que tenía, con el mismo código.
@@ -103,6 +104,7 @@ Los códigos nuevos (`hostname_percent_encoding`, `hostname_reserved_suffix`) se
 ## Pruebas
 
 - `core/src/hostname-policy-parity.spec.ts`: tabla de aceptación, tabla de rechazo, barrido determinista, `%` (`ex%41mple.com`, `example%2Ecom`) y nombres reservados (H6): V2 da `hostname_reserved_suffix`; V1 sigue en `invalid_hostname`.
+- `worker/src/public-audit-browser-navigation-producer-v1.spec.ts`: prueba estructural (en rojo antes del cambio) de que el productor importa `normalizePublicAuditHostname` de core y no `normalizeHostname`. El comportamiento no cambia: `%` ya se rechazaba en entrada y el host final no lo contiene.
 - `core/src/hostname-policy.spec.ts`: caso `%65xample.com` retirado de los válidos; nombres reservados (H6) con `hostname_reserved_suffix` y etiquetas parecidas aceptadas.
 - T4 (hechas):
   - `api/src/public-audit-admission-v2/public-audit-v2-postgres-admission.ts`: la compuerta de canonicidad de la cola V2 usa `normalizePublicAuditHostname`; mantiene `scan_hostname_not_canonical`. `%` se rechaza ahí también, antes de llamar al SQL.

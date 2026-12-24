@@ -8,7 +8,7 @@ import {
   isSafeHostname,
   matchCookie,
   matchRequestHost,
-  normalizeHostname,
+  normalizeObservationHostname,
 } from "./privacy-observation-matching.js";
 import type { PrivacyBrowserObservation } from "./privacy-browser-observer.js";
 
@@ -31,7 +31,7 @@ export function getObservedPublicServices(
         const providerId = normalizePublicServiceProviderId(match.provider);
         if (!providerId) continue;
         const domains = services.get(providerId) ?? new Set<string>();
-        domains.add(normalizeHostname(hostname));
+        domains.add(normalizeObservationHostname(hostname));
         services.set(providerId, domains);
       }
     }
@@ -41,7 +41,7 @@ export function getObservedPublicServices(
         const providerId = normalizePublicServiceProviderId(match.provider);
         if (!providerId) continue;
         const domains = services.get(providerId) ?? new Set<string>();
-        domains.add(normalizeHostname(cookie.domain));
+        domains.add(normalizeObservationHostname(cookie.domain));
         services.set(providerId, domains);
       }
     }

@@ -1,3 +1,5 @@
+import { isPublicAuditV2FailureCategory, type PublicAuditV2FailureCategory } from "@desarrolloseguro/core";
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const STATES = ["queued", "running", "complete", "incomplete", "failed"] as const;
 const STAGES = ["target_resolution", "navigation", "capture", "consent", "deterministic_checks", "luna_analysis", "assembly"] as const;
@@ -6,7 +8,7 @@ const ERROR_CODES = [
   "capture_failed", "consent_incomplete", "deterministic_check_failed", "luna_unavailable",
   "report_validation_failed", "persistence_failed", "lease_expired",
 ] as const;
-const KEYS = ["jobId", "hostname", "profileVersion", "state", "queuedAt", "startedAt", "finishedAt", "progress", "errorCode", "reportId"];
+const KEYS = ["jobId", "hostname", "profileVersion", "state", "queuedAt", "startedAt", "finishedAt", "progress", "errorCode", "failureCategory", "reportId"];
 const INVALID = "public_audit_v2_job_snapshot_invalid";
 
 export type PublicAuditV2JobSnapshot = {
@@ -18,6 +20,8 @@ export type PublicAuditV2JobSnapshot = {
   finishedAt: string | null;
   progress: { stage: (typeof STAGES)[number]; code: (typeof PROGRESS_CODES)[number] } | null;
   errorCode: (typeof ERROR_CODES)[number] | null;
+  /** Categoría cerrada del fallo: solo en trabajos `failed`; `null` también para fallos anteriores a la categoría. */
+  failureCategory: PublicAuditV2FailureCategory | null;
   reportId: string | null;
 };
 
@@ -34,13 +38,15 @@ export function parsePublicAuditV2JobSnapshot(input: unknown, hostname: string, 
   const errorCode = input.errorCode === null ? null : oneOf(ERROR_CODES, input.errorCode) ? input.errorCode : fail();
   const terminal = state === "complete" || state === "incomplete" || state === "failed";
   if ((state === "complete" || state === "incomplete") !== (reportId !== null)) fail();
+  const failureCategory = input.failureCategory === null ? null : isPublicAuditV2FailureCategory(input.failureCategory) ? input.failureCategory : fail();
   if ((state === "failed") !== (errorCode !== null)) fail();
+  if (failureCategory !== null && state !== "failed") fail();
   if ((state === "running") !== (progress !== null)) fail();
   if (terminal !== (finishedAt !== null)) fail();
   if (state === "running" && startedAt === null) fail();
   const queued = Date.parse(queuedAt);
   if ((startedAt !== null && Date.parse(startedAt) < queued) || (finishedAt !== null && Date.parse(finishedAt) < queued)) fail();
-  return { jobId, hostname, state, queuedAt, startedAt, finishedAt, progress, errorCode, reportId };
+  return { jobId, hostname, state, queuedAt, startedAt, finishedAt, progress, errorCode, failureCategory, reportId };
 }
 
 function parseProgress(input: unknown): NonNullable<PublicAuditV2JobSnapshot["progress"]> {

@@ -4,7 +4,7 @@ import { applyFailure, applySnapshot, resumeTracking, startTracking } from "./pu
 
 const job = (state: PublicAuditV2Job["state"]): PublicAuditV2Job => ({
   jobId: "11111111-1111-4111-8111-111111111111", hostname: "example.org", state, queuedAt: "2026-12-15T10:00:00.000Z",
-  startedAt: null, finishedAt: null, progress: null, errorCode: null, reportId: null,
+  startedAt: null, finishedAt: null, progress: null, errorCode: null, failureCategory: null, reportId: null,
 });
 const start = () => startTracking({ jobId: "11111111-1111-4111-8111-111111111111", hostname: "example.org" });
 

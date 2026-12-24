@@ -66,21 +66,29 @@ describe("PostgresPublicAuditJobStore", () => {
         .mockResolvedValueOnce({ rows: [{ ds_renew_public_audit_lease: true }] })
         .mockResolvedValueOnce({ rows: [{ ds_update_public_audit_progress: true }] })
         .mockResolvedValueOnce({ rows: [{ ds_recover_expired_public_audits: 1 }] })
-        .mockResolvedValueOnce({ rows: [{ ds_fail_public_audit: true }] }),
+        .mockResolvedValueOnce({ rows: [{ ds_fail_public_audit_with_category: true }] }),
     };
     const store = new PostgresPublicAuditJobStore(pool);
 
     await expect(store.renewLease(JOB_ID, LEASE_TOKEN, 60_000)).resolves.toBe(true);
     await expect(store.updateProgress(JOB_ID, LEASE_TOKEN, { stage: "capture", code: "completed" })).resolves.toBe(true);
     await expect(store.recoverExpired(5)).resolves.toBe(1);
-    await expect(store.fail(JOB_ID, LEASE_TOKEN, "capture_failed")).resolves.toBe(true);
+    await expect(store.fail(JOB_ID, LEASE_TOKEN, "capture_failed", "internal_failure")).resolves.toBe(true);
     expect(pool.query.mock.calls).toEqual([
       ["SELECT public.ds_renew_public_audit_lease($1, $2, $3)", [JOB_ID, LEASE_TOKEN, 60_000]],
       ["SELECT public.ds_update_public_audit_progress($1, $2, $3::jsonb)", [JOB_ID, LEASE_TOKEN, '{"stage":"capture","code":"completed"}']],
       ["SELECT public.ds_recover_expired_public_audits($1)", [5]],
-      ["SELECT public.ds_fail_public_audit($1, $2, $3)", [JOB_ID, LEASE_TOKEN, "capture_failed"]],
+      ["SELECT public.ds_fail_public_audit_with_category($1, $2, $3, $4)", [JOB_ID, LEASE_TOKEN, "capture_failed", "internal_failure"]],
     ]);
     expect(pool.query.mock.calls.join(" ")).not.toContain("ds_finish_public_audit");
+  });
+
+  it("rejects a failure category outside the closed vocabulary before any database call", async () => {
+    const pool = { query: vi.fn() };
+    const store = new PostgresPublicAuditJobStore(pool);
+    await expect(store.fail(JOB_ID, LEASE_TOKEN, "capture_failed", "restricted_access_maybe" as never))
+      .rejects.toThrow("invalid_public_audit_failure_category");
+    expect(pool.query).not.toHaveBeenCalled();
   });
 
   it("rejects unsafe inputs and malformed SQL results before further database calls", async () => {
@@ -93,7 +101,7 @@ describe("PostgresPublicAuditJobStore", () => {
     await expect(empty.updateProgress(JOB_ID, LEASE_TOKEN, { stage: "capture", code: "completed", extra: "secret" } as never))
       .rejects.toThrow("invalid_public_audit_progress");
     await expect(empty.recoverExpired(101)).rejects.toThrow("invalid_public_audit_recovery_limit");
-    await expect(empty.fail(JOB_ID, LEASE_TOKEN, "database_error" as never))
+    await expect(empty.fail(JOB_ID, LEASE_TOKEN, "database_error" as never, "undetermined_cause"))
       .rejects.toThrow("invalid_public_audit_failure_code");
     await expect(empty.renewLease("bad", LEASE_TOKEN, 60_000)).rejects.toThrow("invalid_public_audit_lease_identity");
     expect(pool.query).toHaveBeenCalledOnce();
