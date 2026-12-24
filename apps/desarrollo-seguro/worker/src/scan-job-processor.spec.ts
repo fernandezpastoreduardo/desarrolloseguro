@@ -835,10 +835,6 @@ describe("ScanJobProcessor", () => {
     );
   });
 
-  it.todo("stops with lease_lost when the progress update reports a replaced lease — PENDIENTE: la prueba fijaba un intento de failScan con token obsoleto, que es un hueco y no el comportamiento deseado; rehacer cuando el processor no escriba con un lease perdido");
-
-  it.todo("does not leave a claimed job unclosed when its hostname is invalid — PENDIENTE: hoy el trabajo queda reclamado sin fallar ni liberar hasta que caduque el lease (recoverExpiredLeases); la prueba fijaba ese defecto; rehacer cuando el processor cierre o libere el trabajo");
-
   function makeStore(job: ClaimedScanJob | null): ScanJobStore & {
     claimNextScan: ReturnType<typeof vi.fn>;
     recoverExpiredLeases: ReturnType<typeof vi.fn>;
