@@ -23,6 +23,16 @@ Por decisión del desarrollador, los umbrales y los textos de esta dimensión **
 8. Sin doble cómputo con Privacidad ni con Cumplimiento legal. La comparación entre lo declarado y lo observado se queda en esas dimensiones.
 9. Presentación: resumen en lenguaje llano arriba y detalle plegable, legible a 390 y 1440 px por una persona sin conocimientos.
 
+## Decisiones posteriores (2026-12-24, recibidas a través del coordinador)
+
+Sustituyen, donde difieran, a las decisiones anteriores.
+
+10. Solo lo declarado. No se listan sexo ni poder adquisitivo salvo que sean categorías TCF declaradas.
+11. La lista de proveedores TCF se lee **solo de la copia que cargue el CMP del sitio**. Sin descarga propia ni licencia externa. Si no es legible, las señales que dependen de ella quedan «no medida».
+12. «Política sin información esencial» queda sin medir.
+13. **No se publican nombres de socios**, solo recuentos y categorías, mientras no haya otra decisión.
+14. El número de socios **no penaliza** hasta tener datos: solo se informa. Esto suspende esa parte de las decisiones 2 y 3.
+
 ## Alcance y fuera de alcance
 
 Dentro: señales de forma sobre la página de inicio y su mecanismo de consentimiento; lista agregada de lo declarado; nota de la dimensión y su cobertura.
@@ -44,7 +54,7 @@ Cada dato publicado conserva su origen:
 | Dato | Origen |
 |---|---|
 | Socios que presenta el sitio | Panel del CMP, leído sin guardar, y segmento `disclosedVendors` de la cadena TCF (decodificador de la pieza C de interés legítimo). Se conservan las dos cifras (dictamen #8, bloque A). |
-| Categorías de datos, finalidades y funciones por socio | Declaración que el propio CMP presenta o carga. Con la GVL: los campos `dataDeclaration`, `purposes`, `legIntPurposes`, `specialPurposes`, `features` y `specialFeatures` de la versión indicada por el sitio. |
+| Categorías de datos, finalidades y funciones por socio | Copia de la GVL que carga el CMP del sitio durante la visita: los campos `dataDeclaration`, `purposes`, `legIntPurposes`, `specialPurposes`, `features` y `specialFeatures` de esa copia. Sin copia legible, no medido. |
 | Cookies declaradas | Lista de cookies que presenta el CMP. |
 | Clics, capas, casillas y forma de los controles | Observación del navegador en los flujos ya definidos. |
 
@@ -64,25 +74,16 @@ Los puntos, los techos y los umbrales son **PROPUESTA**. Son criterios propios d
 | | `TR-B2` | Alguna finalidad no necesaria aparece activada con consentimiento antes de actuar. No cuenta el interés legítimo. | 15 |
 | | `TR-B3` | Aceptar y rechazar están en la misma capa y rechazar es un enlace de texto frente a un botón, o su área visible es menor que la mitad de la de aceptar. | 10 |
 | | `TR-B4` | «Paga o acepta», con todas las condiciones del dictamen #8 (bloque B). Un «indicio» no resta. | 25 |
-| C. Socios declarados (20) | `TR-C1` | Número de socios declarados, por tramo (abajo). | 0 a 15 |
-| | `TR-C2` | La declaración lista al menos un socio sin ninguna finalidad ni finalidad especial. | 5 |
+| C. Socios declarados (5) | `TR-C2` | La declaración lista al menos un socio sin ninguna finalidad ni finalidad especial. | 5 |
 | D. Información esencial (15) | `TR-D1` | No se identifica al responsable del sitio en el aviso. | 10 |
 | | `TR-D2` | El aviso no indica para qué se usan los datos. | 5 |
 
-Tramos de `TR-C1` (PROPUESTA; umbral de entrada: **más de 50**):
-
-| Socios declarados | Resta |
-|---|---:|
-| 0 a 50 | 0 |
-| 51 a 150 | 5 |
-| 151 a 400 | 10 |
-| 401 o más | 15 |
-
-Si el panel y la cadena TCF dan cifras distintas, `TR-C1` usa la **menor** y el detalle muestra las dos.
+**Número de socios (`TR-C1`): dato informativo, sin puntos.** Se publica «Socios declarados en el aviso: N.», sin umbral, comparación ni aviso. No cuenta en la cobertura de la nota. Si el panel y la cadena TCF dan cifras distintas, se publican las dos con su origen. Un umbral solo se propondrá cuando haya datos de dominios reales.
 
 Reglas de medición:
 
 - El área y la forma de `TR-B3` se miden con las cajas renderizadas en 390 y 1440 px. Basta que ocurra en un perfil confirmado en dos cargas independientes.
+- `TR-C2` y la lista agregada exigen la copia legible de la GVL (decisión 11). Sin ella quedan «no medida».
 - `TR-A1` a `TR-A4` exigen una observación completa. Un fallo nuestro, un muro o un bloqueo dejan la señal «no medida».
 - `TR-A2` comprueba la respuesta del enlace; no interpreta el texto.
 - `TR-D1` y `TR-D2`: en la versión 1 solo se miden si el CMP expone ese dato en un campo o control identificado por un adaptador validado. No hay adaptador definido, así que quedan **«no medida»**. No se sustituyen por una lectura de texto libre. Ver preguntas abiertas.
@@ -92,7 +93,7 @@ Reglas de medición:
 
 1. Cada señal queda en un estado: `detected`, `not_detected`, `not_applicable` o `not_measured`.
 2. Por familia: suma de las señales `detected`, limitada al techo.
-3. Nota: `100 − suma de familias`. Los techos suman 100, así que nunca es negativa.
+3. Nota: `100 − suma de familias`. Los techos suman 85 (25 + 40 + 5 + 15), así que la nota mínima actual es 15.
 4. Cobertura: texto aprobado «N de M comprobaciones resueltas.» (dictamen #16). M no incluye funciones aún no publicadas; `not_applicable` cuenta como resuelta.
 5. Con alguna señal `not_measured`, la nota lleva «Provisional» y «Nota calculada con las comprobaciones que se pudieron evaluar.»
 6. Si ninguna señal está `detected` ni `not_detected`, no hay nota: «Sin nota».
@@ -112,7 +113,7 @@ Mientras `TR-D1` y `TR-D2` no tengan adaptador, todo informe con aviso será pro
 ## Lista agregada de lo declarado
 
 - Unión sin repeticiones, por identificador de categoría, de lo que declara cada socio presentado por el sitio. Los socios se deduplican por identificador TCF; sin identificador, por nombre exacto.
-- Cada categoría indica cuántos socios la declaran y cuáles son.
+- Cada categoría indica cuántos socios la declaran. No se publican nombres ni identificadores de socios (decisión 13).
 - Los socios marcados como eliminados en la versión usada no se muestran. Un socio presentado sin datos en la fuente cuenta en el total y figura como «sin información declarada».
 - Una categoría desconocida por nuestra tabla no se traduce ni se descarta: figura como «Categoría no reconocida (número N)» y marca la lista como incompleta.
 - Si la lista es parcial, se dice. Lista vacía por fallo de lectura nunca significa «no recogen datos».
@@ -158,9 +159,9 @@ Orden en el informe: nota y cobertura, resumen, señales, detalle plegable.
 >
 > Es lo que se declara en el aviso de este sitio y en la información de sus socios. No hemos comprobado que hayan recibido tus datos.
 >
-> Fuente: aviso de consentimiento de este sitio (FECHA) y lista de proveedores TCF, versión V.
+> Fuente: aviso de consentimiento de este sitio (FECHA) y la lista de proveedores TCF que carga ese aviso, versión V.
 
-La segunda parte de la fuente solo aparece si se ha usado la lista.
+Sin copia legible de la lista no se muestra la rejilla: solo el número de socios, si se conoce, con fuente «aviso de consentimiento de este sitio (FECHA)».
 
 Estados sin lista:
 
@@ -180,15 +181,14 @@ Estados sin lista:
 | `TR-B2` | Hay opciones ya activadas | El panel presenta N finalidades activadas antes de elegir. |
 | `TR-B3` | El botón de rechazar se ve menos | Aceptar y rechazar no se presentan con el mismo tamaño o formato. |
 | `TR-B4` | Hay que aceptar el seguimiento o pagar | No hemos localizado una opción gratuita sin seguimiento en el recorrido analizado. |
-| `TR-C1` | Muchos socios declarados | El aviso declara N socios. Restamos puntos a partir de 51; es un criterio de nuestro método. |
 | `TR-C2` | Socios sin finalidad declarada | N socios figuran sin ninguna finalidad. |
 | `TR-D1` | No se identifica al responsable en el aviso | En el aviso examinado no figura quién responde del sitio. |
 | `TR-D2` | El aviso no explica para qué usa los datos | No hemos localizado las finalidades en el aviso examinado. |
 
 ### Detalle plegable
 
-- Un desplegable por categoría, cerrado por defecto: etiqueta, nombre oficial, «N de M socios lo declaran», lista alfabética de socios y fuente.
-- Las listas largas se cargan al abrir y no desbordan la página.
+- Un desplegable por categoría, cerrado por defecto: etiqueta, nombre oficial, «N de M socios lo declaran» y fuente. Sin nombres de socios.
+- El contenido abierto no desborda la página.
 
 ### Reglas editoriales
 
@@ -232,53 +232,47 @@ Sin confirmar:
 4. Si la regla de caché obliga también a no participantes y cómo encaja con conservar evidencia por informe.
 5. El resto de las políticas no leído (la página se revisó en parte).
 
-Formas de lectura, de menor a mayor exposición:
+**Forma de lectura decidida (decisión 11):** la copia de la lista que el propio CMP carga durante la visita ya auditada. No se añade ninguna petición, no hay descarga propia desde el servidor ni desde el navegador de la persona usuaria, y no se pide licencia externa. El repositorio no incluye la lista, el informe no la republica y la web no carga nada de terceros.
 
-| Opción | Cómo | Telemetría o conexión nueva | Condición |
-|---|---|---|---|
-| A | Solo lo que el panel del CMP muestra por socio. | Ninguna. | Adaptador por CMP; cobertura limitada. |
-| B (PROPUESTA para v1) | Además, la copia de la lista que el propio CMP carga durante la visita ya auditada. | Ninguna petición añadida. | Que el CMP la cargue en formato legible (no confirmado). |
-| C | Descarga periódica desde el servidor, nunca por auditoría ni desde el navegador de la persona usuaria; `GET` sin cookies, referente ni parámetros, con agente de usuario genérico, por el egreso aislado. | IP del servidor visible para el dominio. | Confirmación escrita del permiso y autorización del desarrollador. |
-
-En las tres, el repositorio no incluye la lista, el informe guarda solo la versión, los identificadores y las categorías usadas, y la web no carga nada de terceros. El permiso para la opción C se pediría a `framework@iabeurope.eu`; enviar esa consulta es decisión del desarrollador.
+No está confirmado que los CMP carguen la lista en un formato legible; donde no ocurra, el resultado es «no medida». No descargarla no resuelve los puntos 1 y 2: el informe publica recuentos y categorías derivados de ella, sin permiso de reutilización confirmado.
 
 ## Evidencia
 
-Por informe: origen y fecha de cada dato, versión de la lista, identificadores y nombres de socios presentados, identificadores de categorías y funciones, clics y capas, medidas de los controles y estado de cada señal. No se guardan cadenas TCF completas, valores de cookies ni identificadores de la persona usuaria. Retención: la del dictamen #8.
+Por informe: origen y fecha de cada dato, versión de la lista, recuentos de socios, identificadores de categorías y funciones, clics y capas, medidas de los controles y estado de cada señal. Los identificadores de socio se usan para deduplicar y no se publican. No se guardan copias de la lista, cadenas TCF completas, valores de cookies ni identificadores de la persona usuaria. Retención: la del dictamen #8.
 
 ## Relación con decisiones anteriores
 
-- **Número de proveedores.** La respuesta Q10 del desarrollador (dato sin comparación ni efecto en la nota) queda sustituida solo dentro de Transparencia por las decisiones 2 y 3.
+- **Número de proveedores.** Se mantiene la respuesta Q10 del desarrollador: dato sin comparación ni efecto en la nota (decisión 14).
 - **Magnitudes internas del dictamen #4.** Los recuentos de socios enumerados, activados, con interés legítimo o contactados siguen sin publicarse.
 - **Informe V2.** Al implementar, «Transparencia» deja de mostrarse como «Previsto» en [`public-audit-v2-report-ui.md`](public-audit-v2-report-ui.md); ese cambio y el de la spec de puntuación van con su código.
 
 ## Criterios de aceptación
 
-1. Con dos socios que declaran la misma categoría, el resumen la muestra una vez y el detalle nombra a los dos.
-2. Ninguna categoría aparece sin al menos un socio y una fuente que la declaren.
+1. Con dos socios que declaran la misma categoría, el resumen la muestra una vez y el detalle dice «2 de M».
+2. Ninguna categoría aparece sin al menos un socio y una fuente que la declaren. Ningún texto, atributo ni dato del informe público contiene nombres o identificadores de socios.
 3. Una categoría desconocida no se traduce ni desaparece.
-4. Con 50 socios `TR-C1` no resta; con 51 resta 5; con 151, 10; con 401, 15.
+4. La nota es la misma con 1 socio que con 1.000; solo cambia el número informado.
 5. Una familia nunca resta más que su techo.
 6. Una señal `not_measured` no resta, baja la cobertura y marca «Provisional».
 7. La evaluación global, sus topes y las otras dimensiones son idénticas con la dimensión activada y desactivada.
 8. Rechazar fuera de la primera capa resta por `TR-B1` y no además por `TR-B3`.
 9. Ningún texto contiene los términos prohibidos; una prueba de presentación lo verifica.
 10. A 390 y 1440 px no hay desplazamiento horizontal y cada icono tiene texto.
-11. La auditoría no pulsa «Aceptar» ni «Guardar» y no hace peticiones a terceros que la visita no hiciera (opciones A y B).
+11. La auditoría no pulsa «Aceptar» ni «Guardar» y no hace peticiones a terceros que la visita no hiciera .
 
 ## Troceo propuesto
 
 1. Contrato de señales, estados y cálculo (módulo puro).
 2. Agregador de la declaración (módulo puro, entradas sintéticas). Depende de 1.
-3. Lectura de socios y categorías: opción A, después B. Depende de 2 y de las piezas A y C de interés legítimo.
+3. Lectura del número de socios y de la copia de la lista que carga el CMP. Depende de 2 y de las piezas A y C de interés legítimo.
 4. Señales de la familia B. Depende de los bloques A y B de prácticas abusivas; `TR-B2` y `TR-B3` son nuevas.
 5. Señales de las familias A y C. Depende de 1 y 3.
 6. Presentación y textos. Depende de 1 y 2.
-7. Calibración con dominios reales antes de cualquier peso mayor que cero.
+7. Recogida de datos y calibración con dominios reales antes de cualquier peso mayor que cero o umbral de socios.
 
 ## Preguntas abiertas
 
-1. ¿Se aprueban los tramos de socios, los puntos y los techos? Bloquea 1.
-2. ¿Qué opción de lectura (A, B o C)? Bloquea 3.
-3. `TR-D1` y `TR-D2` no se pueden medir sin leer texto. ¿Se admite leer el texto del **aviso** (no la política) con vocabulario cerrado, o siguen «no medida»? Bloquea esas dos señales.
-4. ¿La nota de la dimensión se muestra desde el inicio, con peso cero, o solo las señales y la lista? La spec propone mostrarla.
+1. ¿Se aprueban los puntos y los techos? Bloquea 1.
+2. ¿Se publicarán en algún momento los nombres de los socios? Hasta entonces, no (decisión 13).
+3. ¿La nota de la dimensión se muestra desde el inicio, con peso cero, o solo las señales y la lista? La spec propone mostrarla.
+4. Umbral de socios: pendiente de datos (decisión 14).
