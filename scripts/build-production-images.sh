@@ -23,6 +23,8 @@ readonly ALL_JOBS=(
 : "${IMAGE_REVISION:?IMAGE_REVISION debe contener la revisión a construir}"
 export IMAGE_REVISION
 export BUILDKIT_PROGRESS=plain
+# Paridad (norma 24): árbol git del código de la aplicación. LAB-04 lo compara con las imágenes antes de arrancar.
+SOURCE_TREE_LABEL_ARG=(--label "com.desarrolloseguro.source-tree=$(git rev-parse HEAD:apps/desarrollo-seguro)")
 
 LOG_DIR="${RUNNER_TEMP:-$(mktemp -d)}/desarrollo-seguro-image-build-logs"
 export LOG_DIR
@@ -41,36 +43,36 @@ is_known_job() {
 run_job() {
   case "$1" in
     api)
-      docker build --pull --target development-security-production \
+      docker build --pull "${SOURCE_TREE_LABEL_ARG[@]}" --target development-security-production \
         --tag "desarrolloseguro-api:${IMAGE_REVISION}" .
       ;;
     web)
-      docker build --pull --target development-security-web \
+      docker build --pull "${SOURCE_TREE_LABEL_ARG[@]}" --target development-security-web \
         --tag "desarrolloseguro-web:${IMAGE_REVISION}" .
       ;;
     worker)
-      docker build --pull --build-arg "DS_RELEASE_REVISION=${IMAGE_REVISION}" \
+      docker build --pull "${SOURCE_TREE_LABEL_ARG[@]}" --build-arg "DS_RELEASE_REVISION=${IMAGE_REVISION}" \
         --target development-security-worker \
         --tag "desarrolloseguro-worker:${IMAGE_REVISION}" .
       ;;
     runtime)
-      docker build --pull --target development-security-runtime-coordinator \
+      docker build --pull "${SOURCE_TREE_LABEL_ARG[@]}" --target development-security-runtime-coordinator \
         --tag "desarrolloseguro-runtime:${IMAGE_REVISION}" .
       ;;
     executor)
-      docker build --pull --target development-security-executor \
+      docker build --pull "${SOURCE_TREE_LABEL_ARG[@]}" --target development-security-executor \
         --tag "desarrolloseguro-executor:${IMAGE_REVISION}" .
       ;;
     egress-broker)
-      docker build --pull --target development-security-egress-broker \
+      docker build --pull "${SOURCE_TREE_LABEL_ARG[@]}" --target development-security-egress-broker \
         --tag "desarrolloseguro-egress-broker:${IMAGE_REVISION}" .
       ;;
     privacy-browser)
-      docker build --pull --target development-security-privacy-browser \
+      docker build --pull "${SOURCE_TREE_LABEL_ARG[@]}" --target development-security-privacy-browser \
         --tag "desarrolloseguro-privacy-browser:${IMAGE_REVISION}" .
       ;;
     privacy-egress)
-      docker build --pull --target development-security-privacy-egress \
+      docker build --pull "${SOURCE_TREE_LABEL_ARG[@]}" --target development-security-privacy-egress \
         --tag "desarrolloseguro-privacy-egress:${IMAGE_REVISION}" .
       ;;
     postgres)

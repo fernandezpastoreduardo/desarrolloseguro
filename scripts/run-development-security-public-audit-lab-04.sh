@@ -45,6 +45,12 @@ readonly FIXTURE_GID="$(id -g)"
 readonly POSTGRES_HOST='development-security-database'
 readonly POSTGRES_DB='desarrollo_seguro'
 
+# Paridad de imágenes (norma 24): cada imagen de la aplicación debe llevar el árbol git actual de apps/desarrollo-seguro
+# y el árbol no puede tener cambios sin commitear. Falla antes de crear ningún recurso Docker. PostgreSQL no entra.
+node "${ROOT}/scripts/lab-04-image-parity.mjs" "$ROOT" \
+  "$API_IMAGE" "$WEB_IMAGE" "$WORKER_IMAGE" "$RUNTIME_IMAGE" "$EXECUTOR_IMAGE" \
+  "$BROKER_BASE_IMAGE" "$PRIVACY_EGRESS_BASE_IMAGE" "$PRIVACY_BROWSER_BASE_IMAGE"
+
 compose() {
   local -a files=(--file "$ROOT/compose.production.yaml" --file "$OVERRIDE_FILE")
   if [[ -f $RUNTIME_EGRESS_OVERRIDE_FILE ]]; then

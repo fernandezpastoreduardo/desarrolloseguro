@@ -36,7 +36,7 @@ La fila publicada `transport_http_homepage` lleva solo `hostname`, `scheme` y `s
 - `evaluatePublicAuditProvisionalHttpNoteForReportV1` (core) aplica la misma regla a un informe publicado: lee solo las filas `transport_http_homepage`. La usan la presentación web (`selectVerdict`) y la API (historial).
 - La presentación (`selectVerdict`) añade `provisionalHttpNote`: el literal si aplica, `null` si no. `rankingEligible` vale `false` cuando hay aviso y `true` en otro caso.
 - El literal se pinta con el componente de texto existente bajo la nota del veredicto (`VerdictScoreNotes`), también cuando la nota no tiene número.
-- Historial: la entrada de la API lleva `provisionalHttpNote` (booleano). Si hay nota numérica y el aviso aplica, se muestra «Evaluación global: N de 100 · Provisional» (marca mínima existente, `SCORE_V3_COPY.provisionalLabel`). Sin nota numérica no cambia el texto «Sin nota».
+- Historial: la entrada de la API lleva `provisionalHttpNote` (booleano). Si el aviso aplica, **no se muestra cifra** (dictamen 25, «decidido por el abogado»; sustituye a la decisión previa): la entrada muestra el literal «Nota provisional no disponible», tenga o no nota numérica en core. Sin aviso, el texto de la nota no cambia.
 - Recorrido: el informe de prueba se construye con los helpers reales de core (`evaluatePublicAuditHttpsMissingFindingV2`, `parseTransportHttpHomepageEvidenceV2`) y se valida una sola vez con `parsePublicAuditPublicReportV2`. No se muta el DTO después de validarlo. Un informe con observación incompleta y hallazgo acreditado usa resumen `accredited_findings` (el parser lo exige).
 
 ## Decisión pendiente: activación con 200 de cuerpo vacío (no decidida)
@@ -53,9 +53,11 @@ En core, `essentialObservation` incompleta produce `score: null` (`essential_obs
 2. Core, negativos: observación `complete` → no aplica; candidato → no; moderado → no; código `https_redirect_missing_x` → no; sin fila HTTP, fila 3xx/4xx/5xx → no; 204, 205, 201, 202, 203, 206 → no; `failed` aplica igual que `incomplete` (observación no completa).
 3. Presentación: el modelo lleva el literal exacto y `rankingEligible: false`; sin condiciones, `provisionalHttpNote: null` y `rankingEligible: true`.
 4. Recorrido: informe V2 construido y validado por `parsePublicAuditPublicReportV2` con esas condiciones → el veredicto muestra el literal; el mismo informe con observación completa no lo muestra; con 204 no lo muestra.
-5. Historial: la entrada con aviso y nota numérica muestra «· Provisional»; sin aviso, el texto no cambia.
+5. Historial: la entrada con aviso muestra el literal «Nota provisional no disponible» y ninguna cifra, con nota numérica o sin ella; sin aviso, el texto no cambia.
 6. Sin cambios en `scoreV3`, en el golden de V2 ni en `/app/`.
 
 ## Presentación sin cifra (dictamen 25)
 
 Decidido por el abogado, sustituye a la decisión previa: cuando aplica el aviso, la cifra no se muestra ni en el anillo ni en el título del veredicto, ni en el historial («Evaluación global: N de 100» no se pinta). El historial muestra el literal «Nota provisional no disponible». Siguen visibles el estado «Provisional», la cobertura, la ausencia de sello y la exclusión de comparativas. La API conserva la nota numérica; solo cambia la presentación.
+
+**Pendiente de consulta al abogado:** la instrucción «nunca sin nota» no aparece en las normas ni en las especificaciones del repositorio. Si se refiere a una regla general que choca con mostrar el aviso sin cifra, no se cambia nada hasta consultarlo.
