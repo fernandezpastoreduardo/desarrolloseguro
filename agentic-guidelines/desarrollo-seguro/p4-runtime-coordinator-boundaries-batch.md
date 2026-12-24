@@ -55,3 +55,29 @@ Dos extracciones mecánicas de `worker/src/docker-runtime-coordinator-runner.ts`
   durante P4.
 - No cambiar comportamiento de auditoría, evidencia, puntuación, criterios,
   permisos de red, aislamiento de contenedor ni payloads.
+
+## Respuesta de slot ocupado (DG4)
+
+El coordinador admite una sola ejecución (`MAX_ACTIVE_JOBS = 1`). Si llega una
+conexión con el slot tomado, responde una única línea y cierra, antes de leer la
+petición y sin ejecutar nada:
+
+```
+{"protocolVersion":1,"slot":"busy"}\n
+```
+
+- Es la única forma aceptada: exactamente dos claves, `protocolVersion` 1 y
+  `slot` `"busy"`. Cualquier otra línea sigue siendo `executor_response_invalid`.
+- El cliente (`RuntimeCoordinatorExecutor`) reintenta solo ante esa línea, cada
+  500 ms, con presupuesto `RUNTIME_COORDINATOR_BUSY_RETRY_BUDGET_MS` (150 s). Respeta
+  la señal de cancelación: al abortar, falla con `request_aborted`. Agotado el
+  presupuesto, falla con `coordinator_unavailable`.
+- Un cierre sin esa línea (sin bytes, reset, respuesta inválida) no se reintenta.
+  El cliente no puede distinguir ese cierre de un trabajo aceptado que cae, y
+  reintentar duplicaría la ejecución.
+- Orden de despliegue: **primero el worker, después el coordinador**. Un worker
+  nuevo con un coordinador antiguo no recibe la línea y conserva el comportamiento
+  anterior. Un worker antiguo con un coordinador nuevo ve una línea que no es una
+  respuesta válida: falla como `transport_failed` con diagnóstico
+  `executor_response_invalid` en vez de `runtime_coordinator_unavailable`. Ese es el
+  único cambio visible en ese orden.

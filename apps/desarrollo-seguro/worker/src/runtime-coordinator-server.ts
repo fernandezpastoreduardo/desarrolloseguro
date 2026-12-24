@@ -112,7 +112,9 @@ export async function listenRuntimeCoordinator(
   server.on("connection", (socket) => {
     if (activeJobs >= MAX_ACTIVE_JOBS) {
       writeSlotLog({ type: "runtime_coordinator_slot", event: "rejected_busy", active: activeJobs });
-      socket.destroy();
+      // Línea explícita de ocupado: el cliente reintenta solo ante ella. Se drena la petición que llegue después.
+      socket.resume();
+      socket.end(`${JSON.stringify({ protocolVersion: 1, slot: "busy" })}\n`);
       return;
     }
     activeJobs += 1;

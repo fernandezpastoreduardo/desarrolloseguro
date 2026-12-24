@@ -722,6 +722,33 @@ describe("runtime coordinator server", () => {
     });
   });
 
+  it("answers a busy slot with the explicit busy line before closing, and no other bytes", async () => {
+    const pending = createDeferred<ReturnType<typeof makeResult>>();
+    const runner: RuntimeCoordinatorRunner = {
+      execute: vi.fn(() => pending.promise),
+    };
+    const socketPath = await startCoordinator(runner);
+    const executor = await createClient(socketPath);
+    const signal = new AbortController().signal;
+    const firstExecution = executor.execute(
+      { hostname: "sample.example.net", targetUrl: null, profileVersion: "transport-v1" },
+      signal,
+    );
+    await vi.waitFor(() => expect(runner.execute).toHaveBeenCalledOnce());
+
+    const bytes = await new Promise<string>((resolve, reject) => {
+      const socket = createConnection(socketPath);
+      let received = "";
+      socket.on("data", (chunk) => { received += chunk.toString("utf8"); });
+      socket.once("error", reject);
+      socket.once("end", () => resolve(received));
+    });
+    expect(bytes).toBe(`${JSON.stringify({ protocolVersion: 1, slot: "busy" })}\n`);
+
+    pending.resolve(makeResult());
+    await expect(firstExecution).resolves.toMatchObject({ scannerVersion: "transport-v1-network-adapter-1" });
+  });
+
   it("logs slot acquisition, busy rejection and release with counts and durations only", async () => {
     const pending = createDeferred<ReturnType<typeof makeResult>>();
     const runner: RuntimeCoordinatorRunner = {
@@ -868,6 +895,8 @@ async function createClient(socketPath: string): Promise<RuntimeCoordinatorExecu
     socketPath,
     expectedSocketUid: socket.uid,
     expectedSocketGid: socket.gid,
+    // Sin reintento de ocupado: estos casos comprueban el rechazo con el slot tomado.
+    busyRetryBudgetMs: 0,
   });
 }
 
