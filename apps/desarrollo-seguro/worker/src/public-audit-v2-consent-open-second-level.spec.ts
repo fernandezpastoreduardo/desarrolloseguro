@@ -54,7 +54,7 @@ function context(): PublicAuditV2AfterObserveContext {
   };
 }
 
-const step = () => createPublicAuditV2RejectAfterObserve(undefined, vi.fn(), { retryDelayMs: 0 });
+const step = () => createPublicAuditV2RejectAfterObserve(undefined, vi.fn(), { retryDelayMs: 0, locatorV2: true });
 
 /** Tres pasadas de reintento sin rechazo (la última sirve de instantánea para el clic de apertura), después la captura posterior. */
 function captureSequence(after: PublicAuditConsentUiCaptureV1["nodes"]): void {

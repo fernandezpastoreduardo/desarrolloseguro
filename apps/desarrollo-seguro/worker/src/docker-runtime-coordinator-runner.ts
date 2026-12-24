@@ -586,6 +586,8 @@ export type PublicAuditV2BrowserObservationOptions = {
   brokerNetwork: string;
   privacyBrowserImage: string;
   privacyEgressImage: string;
+  /** Reenvía `DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED=true` al navegador V2. Por defecto apagado. */
+  consentLocatorV2Enabled?: boolean;
 };
 
 /**
@@ -601,7 +603,7 @@ export async function runPublicAuditV2BrowserObservation(
   onPhase?: (event: PublicAuditV2BrowserPhaseEvent) => void,
 ): Promise<PublicAuditV2BrowserRunResult> {
   if (signal.aborted) throw new Error("request_aborted");
-  const { dockerBinary, dockerSocketPath, brokerNetwork, privacyBrowserImage, privacyEgressImage } = options;
+  const { dockerBinary, dockerSocketPath, brokerNetwork, privacyBrowserImage, privacyEgressImage, consentLocatorV2Enabled } = options;
   const serializedInput = serializePublicAuditV2BrowserRunInput(input);
   const diagnostic = withRequestIdentity(createJsonLineRuntimeDiagnostic(), input);
   const startedAt = performance.now();
@@ -627,7 +629,7 @@ export async function runPublicAuditV2BrowserObservation(
 
     browserMayExist = true;
     browserStartedAt = performance.now();
-    const browserArguments = publicAuditV2BrowserArguments(browserName, networkName, privacyBrowserImage, PUBLIC_AUDIT_V2_PRIVACY_EGRESS_PROXY_URL);
+    const browserArguments = publicAuditV2BrowserArguments(browserName, networkName, privacyBrowserImage, PUBLIC_AUDIT_V2_PRIVACY_EGRESS_PROXY_URL, consentLocatorV2Enabled === true);
     let text: string;
     try {
       // Las líneas de progreso V2 se reenvían en curso; una línea inválida corta la ejecución como fallo del navegador.

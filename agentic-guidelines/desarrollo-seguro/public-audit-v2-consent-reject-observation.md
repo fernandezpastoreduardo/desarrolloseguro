@@ -415,6 +415,25 @@ Criterios de aceptación:
 
 Pruebas: `public-audit-v2-consent-open-second-level.spec.ts`.
 
+Implementación: el criterio se deriva de los ancestros del DOM del control (`readConsentAncestorsByDomId` y
+`hasConsentContainerContext`, en `public-audit-v2-consent-opener.ts`). El ejecutor **no** lee el campo `consentContainer` de la
+captura; el valor `true`/`false`/`null` de la descripción anterior es el resultado conceptual de ese mismo predicado.
+
+## Bandera del localizador de rechazo v2 (2026-12-24, lote 2, CAP3)
+
+- **Bandera** `DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED`: `true` o `false` estrictos; sin variable vale `false`; cualquier
+  otro valor aborta el arranque del coordinador. En `compose.production.yaml` va en el coordinador con `:-false`. El coordinador
+  la reenvía al navegador V2 como `--env` (solo si es `true`).
+- **Agrupa** tres cambios, todos apagados sin la bandera: el rechazo en segundo nivel (sección anterior), el descarte de
+  controles medidos ocultos y la medición de visibilidad que lo alimenta (sección «Controles ocultos»), y los reintentos de
+  captura y localización antes del clic (sección «Recuperación acotada»).
+- **Con la bandera apagada** el paso de rechazo es el de la rama principal anterior a estos cambios: una sola captura sin
+  medición, sin clic de apertura y sin filtro de ocultos. Prueba: `public-audit-v2-consent-locator-flag-off.spec.ts`.
+- **Con la bandera encendida** se aplican los tres. Prueba Chromium: `public-audit-v2-consent-reject-step.chromium.integration.spec.ts`
+  («with the locator flag on…»).
+- **Respaldo con Luna** sigue fuera de esta bandera y sin cablear: ningún entrypoint pasa `consentLuna`, así que no hay llamadas
+  a Luna en producción. Activarlo requiere una decisión y un cableado aparte.
+
 ## Ausencia de mecanismo de rechazo (2026-12-24, lote 2, CAP3) — pendiente de contrato
 
 Estado: **especificación provisional, sin implementar.** Requiere ampliar el contrato publicado (motivos cerrados de

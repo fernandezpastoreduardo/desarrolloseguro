@@ -330,7 +330,7 @@ document.querySelector(".modal-cookies__button-container.reject").addEventListen
 <div class="modal-cookies__button-container accept">Aceptar</div>
 </div></section>`;
 
-  async function observeFixturePage(path: string, body: string): Promise<Awaited<ReturnType<typeof observePublicAuditV2BeforeChoice>>> {
+  async function observeFixturePage(path: string, body: string, locatorV2 = false): Promise<Awaited<ReturnType<typeof observePublicAuditV2BeforeChoice>>> {
     const fixture = createServer((request, response) => {
       if (request.url !== path) {
         response.writeHead(404);
@@ -350,9 +350,53 @@ document.querySelector(".modal-cookies__button-container.reject").addEventListen
       signal: new AbortController().signal,
       launcher: (options) => chromium.launch(options),
       timeoutMs: 30_000,
-      afterObserve: createPublicAuditV2RejectAfterObserve(),
+      afterObserve: createPublicAuditV2RejectAfterObserve(undefined, undefined, { locatorV2 }),
     });
   }
+
+  // Segundo nivel (CAP3). «Configurar cookies» dentro de un diálogo de cookies abre un panel con «Rechazar todo».
+  const SECOND_LEVEL_DIALOG = `<section role="dialog" aria-label="Cookies" id="cookie-dialog">
+<p>Usamos cookies para medir la audiencia.</p>
+<button type="button" id="open-in">Configurar cookies</button>
+<div id="cookie-panel" hidden><button type="button" id="reject-in">Rechazar todo</button></div>
+</section>
+<script>
+document.getElementById("open-in").addEventListener("click", () => { document.getElementById("cookie-panel").hidden = false; });
+document.getElementById("reject-in").addEventListener("click", () => {
+  document.cookie = "ds_consent_seed=; Path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+  document.cookie = "ds_after_reject=${AFTER_COOKIE_VALUE}; Path=/";
+});
+</script>`;
+  // «Ajustes» de un reproductor, fuera de cualquier contenedor de consentimiento: nunca se clica.
+  const PLAYER_SETTINGS_PAGE = `<section class="video-player"><p>Reproductor</p>
+<button type="button" id="open-out">Ajustes</button>
+<div id="player-panel" hidden><button type="button" id="reject-out">Rechazar todo</button></div>
+</section>
+<script>
+document.getElementById("open-out").addEventListener("click", () => { document.getElementById("player-panel").hidden = false; });
+</script>`;
+
+  it("with the locator flag on, opens the second level inside a cookie dialog and applies the reject click", { timeout: 60_000 }, async () => {
+    const result = await observeFixturePage("/second-level", SECOND_LEVEL_DIALOG, true);
+
+    expect(result.status).toBe("observed");
+    expect(result.afterReject).toMatchObject({ status: "applied", pageLoad: "complete" });
+    if (result.afterReject?.status !== "applied") throw new Error("afterReject_not_applied");
+    expect(result.afterReject.cookies.map((cookie) => cookie.name)).toEqual(["ds_after_reject"]);
+    expect(JSON.stringify(result)).not.toContain("Rechazar todo");
+  });
+
+  it("with the locator flag off, the same cookie dialog stays control_not_found with no opening click", { timeout: 60_000 }, async () => {
+    const result = await observeFixturePage("/second-level-off", SECOND_LEVEL_DIALOG, false);
+
+    expect(result.afterReject).toEqual({ status: "control_not_found" });
+  });
+
+  it("with the locator flag on, does not click an opener outside a consent container", { timeout: 60_000 }, async () => {
+    const result = await observeFixturePage("/player-settings", PLAYER_SETTINGS_PAGE, true);
+
+    expect(result.afterReject).toEqual({ status: "control_not_found" });
+  });
 
   it("applies the reject click on a DIV label inside a visible cookie container and reads state after it", { timeout: 60_000 }, async () => {
     const result = await observeFixturePage("/div-banner", DIV_BANNER + DIV_BANNER_SCRIPT);

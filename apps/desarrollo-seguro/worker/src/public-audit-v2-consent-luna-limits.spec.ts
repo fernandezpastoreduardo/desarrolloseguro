@@ -106,6 +106,7 @@ describe("paso de rechazo con límites de Luna (dobles)", () => {
 
     const step = createPublicAuditV2RejectAfterObserve(undefined, vi.fn(), {
       retryDelayMs: 0,
+      locatorV2: true,
       consentLuna: { enabled: true, interpret, budget },
     });
     await expect(step(context())).resolves.toEqual({ status: "control_not_found" });

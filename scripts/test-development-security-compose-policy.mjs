@@ -161,6 +161,9 @@ assert.match(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED:
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED:-true\}/u);
 assert.match(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_TRACKER_CAPTURE_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_TRACKER_CAPTURE_ENABLED:-false\}/u);
 assert.doesNotMatch(worker, /DS_PUBLIC_AUDIT_V2_TRACKER_CAPTURE_ENABLED/u);
+// Localizador de rechazo v2 (CAP3): apagado por defecto y solo lo lee el coordinador, que lo reenvía al ejecutor.
+assert.match(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED:-false\}/u);
+assert.doesNotMatch(worker, /DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED/u);
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED:-false\}/u);
 assert.doesNotMatch(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED/u);
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED:-true\}/u);

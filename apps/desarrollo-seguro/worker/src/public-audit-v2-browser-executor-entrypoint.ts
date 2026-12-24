@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 import { chromiumFailureCodeOf } from "./public-audit-v2-chromium-error-code.js";
 import { fileURLToPath } from "node:url";
 import { createPublicAuditV2RejectAfterObserve } from "./public-audit-v2-consent-reject-step.js";
+import { resolvePublicAuditV2ConsentLocatorV2Enabled } from "./public-audit-v2-consent-locator-config.js";
 import {
   MAX_OBSERVATION_RECEIVED_BYTES,
   MAX_OBSERVATION_REQUESTS,
@@ -240,6 +241,8 @@ async function readFirstLine(stream: AsyncIterable<unknown>): Promise<string> {
 }
 
 async function main(): Promise<number> {
+  // Bandera del localizador v2 (apagada por defecto). Un valor inválido aborta antes de leer ninguna entrada.
+  const locatorV2 = resolvePublicAuditV2ConsentLocatorV2Enabled(process.env);
   return runPublicAuditV2BrowserExecutor({
     readInput: () => readFirstLine(process.stdin),
     writeLine: (line) => {
@@ -250,7 +253,7 @@ async function main(): Promise<number> {
     },
     proxyUrl: process.env.DS_PRIVACY_PROXY_URL,
     observe: observePublicAuditV2BeforeChoice,
-    createAfterObserve: () => createPublicAuditV2RejectAfterObserve(),
+    createAfterObserve: () => createPublicAuditV2RejectAfterObserve(undefined, undefined, { locatorV2 }),
     measurePerformance: (options) => runPublicAuditV2PerformanceRun(options),
   });
 }

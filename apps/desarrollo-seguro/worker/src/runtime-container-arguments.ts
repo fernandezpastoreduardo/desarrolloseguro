@@ -121,12 +121,15 @@ export function publicAuditV2BrowserArguments(
   network: string,
   image: string,
   proxyUrl: string,
+  consentLocatorV2Enabled = false,
 ): string[] {
   return [
     "run", "--interactive",
     "--name", containerName,
     ...restrictedPrivacyBrowserArguments(network),
     "--env", `DS_PRIVACY_PROXY_URL=${proxyUrl}`,
+    // Bandera del localizador de rechazo v2: solo se reenvía encendida; apagada, los argumentos son los de siempre.
+    ...(consentLocatorV2Enabled ? ["--env", "DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED=true"] : []),
     "--entrypoint", "node",
     image,
     PUBLIC_AUDIT_V2_BROWSER_ENTRYPOINT,
