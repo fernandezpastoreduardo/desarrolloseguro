@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { publicAuditReportSha256V1 } from "./public-audit-report-hash.js";
+import { CANONICAL_VECTOR } from "./public-audit-report-hash-vector.js";
 import { isSafePostgresTestTarget, POSTGRES_TEST_OPT_IN } from "./postgres-test-safety.js";
 
 const ADMIN_DATABASE_URL = process.env.DS_TEST_DATABASE_URL;
@@ -56,20 +58,28 @@ describePostgres.sequential("public audit report retention with linked jobs Post
   }
 
   // Informe publicado: se inserta como propietario (la inmutabilidad solo bloquea UPDATE y DELETE ajenos).
-  async function seedReport(hostname: string, completedDaysAgo: number): Promise<string> {
+  async function seedReport(hostname: string, completedDaysAgo: number, extra: object = {}): Promise<string> {
     const id = randomUUID();
     await admin.query(
-      `INSERT INTO public.ds_public_audit_reports(id, hostname, status, completed_at, report_json)
+      `INSERT INTO public.ds_public_audit_reports(id, hostname, status, completed_at, report_json, run_json, capture_facts_json)
        VALUES ($1::uuid, $2, 'complete', now() - make_interval(days => $3),
          jsonb_build_object(
-           'policyVersion', 'public-audit-published-report-v1',
+           'runId', md5($1::uuid::text)::uuid::text,
+           'policyVersion', 'public-audit-published-report-v2',
+           'summaryCode', 'audit_complete',
+           'coverage', jsonb_build_object('essentialObservationStatus', 'complete'),
+           'findings', '[]'::jsonb,
+           'evidence', '[]'::jsonb,
+           'score', jsonb_build_object('state', 'scored', 'value', null),
            'reportId', $1::uuid::text,
            'hostname', $2::text,
            'profileVersion', 'public-audit-v1',
            'status', 'complete',
            'completedAt', to_jsonb(now() - make_interval(days => $3))
-         ))`,
-      [id, hostname, completedDaysAgo],
+         ) || $4::jsonb,
+         jsonb_build_object('policyVersion', 'public-audit-run-v2', 'runId', md5($1::uuid::text)::uuid::text, 'hostname', $2::text),
+         jsonb_build_object('contractVersion', 2, 'runId', md5($1::uuid::text)::uuid::text, 'requestedHostname', $2::text))`,
+      [id, hostname, completedDaysAgo, extra],
     );
     return id;
   }
@@ -190,7 +200,15 @@ describePostgres.sequential("public audit report retention with linked jobs Post
     expect(events.rows[0]?.count).toBeGreaterThanOrEqual(1);
   });
 
-  it("keeps an expired report under an active hold without failing the rest of the purge", async () => {
+  async function holdFileCount(id: string): Promise<number> {
+    const result = await admin.query<{ count: number }>(
+      "SELECT count(*)::integer AS count FROM public.ds_public_audit_report_hold_files WHERE report_id = $1",
+      [id],
+    );
+    return result.rows[0]!.count;
+  }
+
+  it("files a held expired report apart without failing the rest of the purge", async () => {
     const hostname = await seedDomain();
     const heldReportId = await seedReport(hostname, EXPIRED_DAYS);
     await seedPublishedEvidence(heldReportId, "active");
@@ -198,8 +216,32 @@ describePostgres.sequential("public audit report retention with linked jobs Post
 
     await admin.query("SELECT public.ds_purge_expired_reports($1)", [cutoffDaysAgo(REPORT_WINDOW_DAYS)]);
 
-    expect(await reportExists(heldReportId)).toBe(true);
+    expect(await reportExists(heldReportId)).toBe(false);
+    expect(await holdFileCount(heldReportId)).toBe(1);
     expect(await reportExists(purgedReportId)).toBe(false);
+    expect(await holdFileCount(purgedReportId)).toBe(0);
+    await expect(
+      admin.query("UPDATE public.ds_public_audit_report_hold_files SET hostname = 'x' WHERE report_id = $1", [heldReportId]),
+    ).rejects.toThrow("public_audit_report_summary_immutable");
+
+    await admin.query(
+      `UPDATE public.ds_public_audit_evidence_retention SET hold_status = 'lifted', hold_lifted_at = now(),
+         hold_reason = 'cierre del expediente', hold_legal_review_date = current_date WHERE report_id = $1`,
+      [heldReportId],
+    );
+    await admin.query("SELECT public.ds_purge_expired_reports($1)", [cutoffDaysAgo(REPORT_WINDOW_DAYS)]);
+    expect(await holdFileCount(heldReportId)).toBe(0);
+  });
+
+  it("gives no runtime role access to the hold files, the summaries or their source", async () => {
+    const result = await admin.query<{ allowed: boolean }>(
+      `SELECT bool_or(has_table_privilege(role, relation, 'SELECT, INSERT, UPDATE, DELETE')) AS allowed
+       FROM unnest(ARRAY['ds_api', 'ds_read', 'ds_worker', 'ds_retention']::text[]) AS role
+       JOIN pg_roles ON pg_roles.rolname = role
+       CROSS JOIN unnest(ARRAY['public.ds_public_audit_report_hold_files', 'public.ds_public_audit_report_summaries',
+         'public.ds_public_audit_report_summary_source']) AS relation`,
+    );
+    expect(result.rows[0]?.allowed).toBe(false);
   });
 
   it("purges an expired report whose hold has been lifted", async () => {
@@ -212,29 +254,26 @@ describePostgres.sequential("public audit report retention with linked jobs Post
     expect(await reportExists(reportId)).toBe(false);
   });
 
-  it("purges expired inactive public reports with a linked job and keeps those under an active hold", async () => {
+  it("the 30-day inactivity purge leaves public audit reports to the 90-day regime", async () => {
     const hostname = await seedDomain();
-    const reportId = await seedReport(hostname, EXPIRED_DAYS);
-    const jobId = await seedJob(hostname, reportId, EXPIRED_DAYS);
-    const heldReportId = await seedReport(hostname, EXPIRED_DAYS);
-    await seedPublishedEvidence(heldReportId, "active");
+    const reportId = await seedReport(hostname, 40);
+    const jobId = await seedJob(hostname, reportId, 40);
 
     await admin.query("SELECT public.ds_purge_inactive_public_reports($1)", [
       cutoffDaysAgo(INACTIVITY_WINDOW_DAYS),
     ]);
 
-    expect(await reportExists(reportId)).toBe(false);
-    expect((await readJob(jobId)).report_id).toBeNull();
-    expect(await reportExists(heldReportId)).toBe(true);
+    expect(await reportExists(reportId)).toBe(true);
+    expect((await readJob(jobId)).report_id).toBe(reportId);
   });
 
   // Decisión del desarrollador (2026-12-24): resumen con huella tras 90 días, sustitución y plazo de 12 meses.
   async function reportHash(id: string): Promise<string> {
-    const result = await admin.query<{ sha: string }>(
-      "SELECT encode(sha256(convert_to(report_json::text, 'UTF8')), 'hex') AS sha FROM public.ds_public_audit_reports WHERE id = $1",
+    const result = await admin.query<{ report_json: unknown }>(
+      "SELECT report_json FROM public.ds_public_audit_reports WHERE id = $1",
       [id],
     );
-    return result.rows[0]!.sha;
+    return publicAuditReportSha256V1(result.rows[0]!.report_json);
   }
 
   async function summaryOf(id: string): Promise<{ report_id: string; hostname: string; status: string; score_value: number | null; report_sha256: string } | undefined> {
@@ -291,15 +330,16 @@ describePostgres.sequential("public audit report retention with linked jobs Post
     expect(await summaryOf(reportId)).toBeUndefined();
   });
 
-  it("keeps an expired report and creates no summary while its hold is active", async () => {
+  it("drops the public summary of a held report at twelve months and keeps only the hold file", async () => {
     const hostname = await seedDomain();
-    const reportId = await seedReport(hostname, EXPIRED_DAYS);
+    const reportId = await seedReport(hostname, 400);
     await seedPublishedEvidence(reportId, "active");
 
     await admin.query("SELECT public.ds_purge_expired_reports($1)", [cutoffDaysAgo(REPORT_WINDOW_DAYS)]);
 
-    expect(await reportExists(reportId)).toBe(true);
+    expect(await reportExists(reportId)).toBe(false);
     expect(await summaryOf(reportId)).toBeUndefined();
+    expect(await holdFileCount(reportId)).toBe(1);
   });
 
   it("rejects updates to the summary table", async () => {
@@ -310,6 +350,88 @@ describePostgres.sequential("public audit report retention with linked jobs Post
     await expect(
       admin.query("UPDATE public.ds_public_audit_report_summaries SET status = 'incomplete' WHERE report_id = $1", [reportId]),
     ).rejects.toThrow("public_audit_report_summary_immutable");
+  });
+
+  // Lectura pública: la edad se evalúa al leer, haya corrido o no la purga.
+  async function publicRead(id: string): Promise<{ full: number; summary: number }> {
+    const full = await admin.query("SELECT report_id FROM public.ds_read_public_audit_report($1)", [id]);
+    const summary = await admin.query("SELECT report_id FROM public.ds_read_public_audit_report_summary($1)", [id]);
+    return { full: full.rows.length, summary: summary.rows.length };
+  }
+
+  it.each([
+    [89, "none", { full: 1, summary: 0 }],
+    [91, "none", { full: 0, summary: 1 }],
+    [91, "active", { full: 0, summary: 1 }],
+    [400, "none", { full: 0, summary: 0 }],
+    [400, "active", { full: 0, summary: 0 }],
+  ] as const)("public read of a %i-day report with hold %s", async (days, holdStatus, expected) => {
+    const hostname = await seedDomain();
+    const reportId = await seedReport(hostname, days);
+    if (holdStatus === "active") await seedPublishedEvidence(reportId, "active");
+
+    expect(await publicRead(reportId)).toEqual(expected);
+  });
+
+  it("publishes neither report nor summary once substituted after 90 days, nor for an excluded domain", async () => {
+    const hostname = await seedDomain();
+    const olderId = await seedReport(hostname, 120);
+    await seedReport(hostname, 100);
+    expect(await publicRead(olderId)).toEqual({ full: 0, summary: 0 });
+
+    const excluded = await seedDomain();
+    const excludedId = await seedReport(excluded, 100);
+    await admin.query("UPDATE public.ds_domains SET opted_out_at = now() WHERE hostname = $1", [excluded]);
+    expect(await publicRead(excludedId)).toEqual({ full: 0, summary: 0 });
+  });
+
+  it("lists only complete reports in the history", async () => {
+    const hostname = await seedDomain();
+    const heldId = await seedReport(hostname, 100);
+    await seedPublishedEvidence(heldId, "active");
+    const freshId = await seedReport(hostname, 10);
+
+    const history = await admin.query<{ report_id: string }>(
+      "SELECT report_id FROM public.ds_read_public_audit_v2_history($1, 12)",
+      [hostname],
+    );
+    expect(history.rows.map((row) => row.report_id)).toEqual([freshId]);
+  });
+
+  const HTTP_NOTE = {
+    status: "complete",
+    coverage: { essentialObservationStatus: "incomplete" },
+    findings: [{ findingCode: "https_redirect_missing", status: "accredited", severity: "grave" }],
+    evidence: [{ type: "transport_http_homepage", statusCode: 200 }],
+    scoreV3: { score: 50, provisional: true },
+  };
+
+  it.each([
+    ["previous score", { score: { state: "scored", value: 72 } }, { score_value: 72, methodology: "previous", score_note: null }],
+    ["current score", { scoreV3: { score: 64, provisional: false } }, { score_value: 64, methodology: "current", score_note: null }],
+    ["provisional score", { scoreV3: { score: 64, provisional: true } }, { score_value: 64, methodology: "current", score_note: "provisional" }],
+    ["unavailable score", { scoreV3: { score: null, provisional: true } }, { score_value: null, methodology: "current", score_note: null }],
+    ["unencrypted HTTP note (T1)", HTTP_NOTE, { score_value: null, methodology: "current", score_note: "provisional_http" }],
+  ])("summarizes what the report showed: %s", async (_name, extra, expected) => {
+    const hostname = await seedDomain();
+    const reportId = await seedReport(hostname, EXPIRED_DAYS, extra);
+
+    await admin.query("SELECT public.ds_purge_expired_reports($1)", [cutoffDaysAgo(REPORT_WINDOW_DAYS)]);
+
+    const result = await admin.query(
+      "SELECT score_value, methodology, score_note FROM public.ds_public_audit_report_summaries WHERE report_id = $1",
+      [reportId],
+    );
+    expect(result.rows).toEqual([expected]);
+  });
+
+  it("serializes the documented canonical vector in SQL exactly as TypeScript does", async () => {
+    const result = await admin.query<{ canonical: string; sha: string }>(
+      `SELECT public.ds_canonical_json_v1($1::jsonb) AS canonical,
+         encode(sha256(convert_to(public.ds_canonical_json_v1($1::jsonb), 'UTF8')), 'hex') AS sha`,
+      [CANONICAL_VECTOR.source],
+    );
+    expect(result.rows[0]).toEqual({ canonical: CANONICAL_VECTOR.canonical, sha: CANONICAL_VECTOR.sha256 });
   });
 
   it("applies migrations 103 and 105 twice; the registry has no foreign key to reports", async () => {

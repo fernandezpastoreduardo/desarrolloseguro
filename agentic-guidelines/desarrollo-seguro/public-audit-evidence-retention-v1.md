@@ -85,8 +85,8 @@ respetaba una conservación excepcional.
   vía de administración queda aplazada en `wanna-bes.md`.
 - **Ausencia de registro (decidido por el desarrollador, 2026-12-22).** Si no hay fila, manda el
   `expiresAt` del sidecar (plazo de 30 días).
-- **Retención de hallazgo publicado.** Con publicación y sin retirada, la expiración es nula: no se
-  purga. Una conservación activa tampoco se purga.
+- **Retención de hallazgo publicado** (dictamen LH1 6.c). 90 días desde la publicación; la clase acreditada no amplía
+  el plazo. Solo una conservación activa (reclamación, investigación, defensa de derechos o legal hold) lo suspende.
 
 ### Modelo de datos (migración 095)
 
@@ -122,9 +122,10 @@ leer la fila hace fallar con `storage_unavailable`. En ambos casos no se borra n
 2. Una evidencia de la lista que el informe no cita rechaza la publicación y no deja nada escrito.
 3. La clase se deriva del informe: acreditado si la cita un hallazgo acreditado, candidato si la cita
    otra parte, y nunca la elige quien publica.
-4. Una evidencia publicada sin retirar no se purga, aunque su sidecar haya vencido.
-5. Retirada de un candidato: se conserva hasta retirada + 12 meses; de un acreditado, hasta retirada
-   + 36 meses. El instante exacto cuenta.
+4. Una evidencia publicada no se purga antes de publicación + 90 días, aunque su sidecar haya vencido.
+5. Evidencia publicada, candidata o acreditada, retirada o no: se conserva hasta publicación + 90 días. El instante
+   exacto cuenta. Decidido por el abogado ([`legal-dictamen-lh1.md`](legal-dictamen-lh1.md) 6.c y dictamen 34),
+   sustituye a la decisión previa (12 y 36 meses tras la retirada).
 6. Una conservación activa no permite purgar; levantada con fecha de revisión, la expiración es la
    posterior entre el vencimiento ordinario y la fecha de revisión.
 7. Sin fila, el purgado usa el sidecar a 30 días.

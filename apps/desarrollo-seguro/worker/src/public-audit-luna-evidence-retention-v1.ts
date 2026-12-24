@@ -5,19 +5,18 @@
  *
  * Régimen:
  * - Sin hallazgo: 30 días desde la captura.
- * - Candidato publicado: mientras el hallazgo esté publicado y 12 meses después de su retirada.
- * - Incumplimiento acreditado publicado: mientras esté publicado y 36 meses después de su retirada.
+ * - Candidato o incumplimiento acreditado publicado: 90 días desde la publicación, se retire o no (dictámenes n.º 34 A1
+ *   y LH1 6.c, deciden sobre los 12 y 36 meses anteriores). La clase se conserva solo como clasificación.
  * - Conservación excepcional (`legal_hold`, dictamen #13 §3.a): activa, no tiene vencimiento fijo y no caduca por el
  *   transcurso del plazo ni por el cierre de la incidencia. Levantada, la expiración es la posterior entre el
  *   vencimiento ordinario y la fecha de revisión jurídica que la levanta. Mientras esté activa, su revisión periódica
  *   vence cada 6 meses.
  *
- * Convenciones: los meses se cuentan de fecha a fecha en UTC, sin sumas sucesivas (`public-audit-luna-evidence-calendar-v1.ts`).
+ * Convenciones: los días son de 24 h; los meses se cuentan de fecha a fecha en UTC, sin sumas sucesivas (`public-audit-luna-evidence-calendar-v1.ts`).
  * Los errores de la conservación excepcional son `PublicAuditLunaLegalHoldErrorV1` (`public-audit-luna-evidence-legal-hold-v1.ts`).
  */
 
 import {
-  addUtcMonthsV1,
   laterUtcInstantV1,
   parseCanonicalUtcInstantV1,
 } from "./public-audit-luna-evidence-calendar-v1.js";
@@ -28,8 +27,7 @@ import {
 } from "./public-audit-luna-evidence-legal-hold-v1.js";
 
 export const PUBLIC_AUDIT_LUNA_EVIDENCE_DEFAULT_CAPTURE_DAYS_V1 = 30;
-export const PUBLIC_AUDIT_LUNA_EVIDENCE_CANDIDATE_TAIL_MONTHS_V1 = 12;
-export const PUBLIC_AUDIT_LUNA_EVIDENCE_ACCREDITED_TAIL_MONTHS_V1 = 36;
+export const PUBLIC_AUDIT_LUNA_EVIDENCE_PUBLISHED_DETAIL_DAYS_V1 = 90;
 
 export const PUBLIC_AUDIT_LUNA_EVIDENCE_RETENTION_CLASSES_V1 = [
   "sin_hallazgo",
@@ -47,7 +45,7 @@ export type PublicAuditLunaEvidenceOrdinaryRetentionInputV1 =
       clase: "candidato_publicado" | "acreditado_publicado";
       capturedAt: string;
       publishedAt: string;
-      /** `null` mientras el hallazgo sigue publicado. */
+      /** `null` mientras el hallazgo sigue publicado. No cambia el plazo; se valida su coherencia. */
       withdrawnAt: string | null;
     };
 
@@ -62,14 +60,12 @@ export type PublicAuditLunaEvidenceRetentionInputV1 =
 
 export type PublicAuditLunaEvidenceRetentionBasisV1 =
   | "default_capture_period"
-  | "candidate_withdrawn_plus_12_months"
-  | "accredited_withdrawn_plus_36_months"
-  | "published_not_withdrawn"
+  | "published_plus_90_days"
   | "legal_hold_active"
   | "legal_hold_lifted";
 
 /**
- * `expiresAt` es `null` cuando no hay vencimiento fijo todavía (publicada sin retirar, o conservación excepcional activa).
+ * `expiresAt` es `null` solo mientras hay una conservación excepcional activa.
  * `reviewDueAt` solo tiene valor mientras la conservación excepcional está activa.
  */
 export type PublicAuditLunaEvidenceRetentionResultV1 = {
@@ -133,23 +129,12 @@ function computePublishedRetention(
   if (publishedMs < capturedMs) {
     throw new PublicAuditLunaEvidenceRetentionErrorV1("publication_before_capture");
   }
-  if (input.withdrawnAt === null) {
-    return { expiresAt: null, basis: "published_not_withdrawn", reviewDueAt: null };
-  }
-  const withdrawnMs = parseInstant(input.withdrawnAt);
-  if (withdrawnMs < publishedMs) {
+  if (input.withdrawnAt !== null && parseInstant(input.withdrawnAt) < publishedMs) {
     throw new PublicAuditLunaEvidenceRetentionErrorV1("withdrawal_before_publication");
   }
-  if (input.clase === "candidato_publicado") {
-    return {
-      expiresAt: addUtcMonthsV1(input.withdrawnAt, PUBLIC_AUDIT_LUNA_EVIDENCE_CANDIDATE_TAIL_MONTHS_V1),
-      basis: "candidate_withdrawn_plus_12_months",
-      reviewDueAt: null,
-    };
-  }
   return {
-    expiresAt: addUtcMonthsV1(input.withdrawnAt, PUBLIC_AUDIT_LUNA_EVIDENCE_ACCREDITED_TAIL_MONTHS_V1),
-    basis: "accredited_withdrawn_plus_36_months",
+    expiresAt: new Date(publishedMs + PUBLIC_AUDIT_LUNA_EVIDENCE_PUBLISHED_DETAIL_DAYS_V1 * MS_PER_DAY).toISOString(),
+    basis: "published_plus_90_days",
     reviewDueAt: null,
   };
 }
@@ -172,12 +157,8 @@ function computeLegalHold(
       reviewDueAt: computePublicAuditLunaLegalHoldReviewDueV1(hold),
     };
   }
-  if (ordinary.expiresAt === null) {
-    // La evidencia sigue publicada: no tiene vencimiento fijo aunque la conservación esté levantada.
-    return { expiresAt: null, basis: "legal_hold_lifted", reviewDueAt: null };
-  }
   return {
-    expiresAt: laterUtcInstantV1(ordinary.expiresAt, hold.legalReviewDate),
+    expiresAt: laterUtcInstantV1(ordinary.expiresAt!, hold.legalReviewDate),
     basis: "legal_hold_lifted",
     reviewDueAt: null,
   };

@@ -77,10 +77,19 @@ Provisionales en registro llano. Fuente: `apps/desarrollo-seguro/web/src/public-
 | DS-2 | Frase bajo el subtítulo, con notas | Cada parte se calcula por separado. Una parte sin cifra no se mide en este informe y no suma ni resta en la evaluación global. | Provisional; sustituye, solo con notas, a «Todavía no calculamos puntuaciones independientes por dimensión…». |
 | DS-3 | Estado de una parte medida sin cifra | «No aplica» (la parte no corresponde a este sitio) y «No evaluada» (no se pudo medir en este informe) | Reutiliza etiquetas aprobadas en otros bloques (dictámenes n.º 16 y n.º 18); su uso como estado de una dimensión está sin comprobar. |
 
-## Retención de informes públicos (decisión del desarrollador, 2026-12-24; R1)
+## Retención de informes públicos (dictámenes 34 A1, 35 punto 1 y LH1 6.b; R1)
 
-Frase añadida a la política publicada (`desarrollo-seguro/politica-de-privacidad.html`, párrafo de informes). **No aprobada literalmente por el abogado**: el dictamen 34 (A1) fija el régimen, pero no el texto. Se publica porque describe lo que implementa el código (migración 105 y purga diaria); cualquier cambio del código o del plazo exige revisar esta frase.
+La frase de conservación de la política (`desarrollo-seguro/politica-de-privacidad.html`) es el **literal aprobado** del dictamen 35 (1); sustituye a la antigua RET-1. Lo siguiente **no está aprobado literalmente**.
 
 | Id | Dónde se ve | Literal provisional | Estado |
 |---|---|---|---|
-| RET-1 | Política de privacidad, párrafo de informes (tras «…algo más de 90 días.») | «Después se conserva un resumen con la fecha, la puntuación y una huella (hash) del informe, sin evidencia personal ni cruda, durante como máximo 12 meses o hasta que el dominio reciba un informe posterior, lo que ocurra antes. Una conservación excepcional por reclamación o investigación se limita al expediente afectado.» | **No aprobado literalmente.** Régimen del dictamen 34 (A1), no su redacción. Pendiente de revisión jurídica. |
+| RET-2 | Política, tras el literal | «La huella digital (hash) se conserva únicamente como referencia de integridad y no permite reconstruir la evidencia eliminada.» | Redacción mínima de la aclaración que exige el dictamen 35 (1). |
+| RET-3 | Política, a continuación | «La eliminación se ejecuta en un ciclo diario, por lo que puede completarse algo después de cumplirse el plazo.» | Hecho del código (purga diaria). |
+| RES-1 | Vista de resumen, antetítulo y título | «Informe de más de 90 días» · «Resumen del informe de {dominio}» | Provisional. |
+| RES-2 | Vista de resumen, entradilla | «La evidencia técnica detallada de este informe se elimina a los 90 días. Queda este resumen.» | Provisional. |
+| RES-3 | Vista de resumen, rótulos | «Fecha del informe», «Resultado», «Estado del análisis», «Explicación resumida», «Huella digital del informe (SHA-256)» | Provisional. |
+| RES-4 | Vista de resumen, huella | «La huella digital (hash) se conserva únicamente como referencia de integridad y no permite reconstruir la evidencia eliminada.» | Igual que RET-2. |
+| RES-5 | Explicación resumida | «Algunas observaciones esenciales no pudieron completarse.» y las de `audit_complete` y `audit_failed` | Frases aprobadas del catálogo; la primera, recortada (se quita «Consulta la etapa y la causa indicadas.»). |
+| RES-6 | Explicación resumida | «El informe recogió hechos acreditados durante el análisis.» y «El informe acreditó una conducta vinculada a preceptos legales.» | Provisional: las frases del catálogo remiten a evidencia y preceptos que ya no se muestran. **Preguntar** si la segunda puede ir junto a la nota (dictamen 16, D3). |
+
+**Antes de publicar la política:** el literal dice «hasta que sean sustituidos por una versión posterior», pero el informe anterior sigue legible hasta sus 90 días (ver la spec de retención, «Sin decidir»).

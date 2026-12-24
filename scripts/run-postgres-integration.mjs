@@ -125,6 +125,14 @@ export const POSTGRES_INTEGRATION_STEPS = [
     ),
   },
   {
+    name: "public audit report link retention journey PostgreSQL",
+    args: vitest(
+      "@desarrolloseguro/api",
+      "vitest.postgres.config.ts",
+      "src/public-audit-read-v2/public-audit-v2-retention-journey.postgres.spec.ts",
+    ),
+  },
+  {
     name: "public audit V2 queue consumer PostgreSQL integration",
     args: vitest(
       "@desarrolloseguro/worker",
