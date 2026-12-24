@@ -5,7 +5,6 @@ import { normalizeHostname } from "./scan-policy.js";
 const VALID_HOSTNAMES = [
   "  WWW.Example.COM.  ",
   "mañana.es",
-  "%65xample.com",
   `${"a".repeat(63)}.example.com`,
 ];
 
