@@ -59,13 +59,13 @@ Aplica solo a la dimensión de rendimiento, que es la media redondeada de móvil
 |---|---|---|
 | Ambos perfiles `applicable` y medidos | Sin cambio: media de los dos. | Vigente |
 | Ambos aplicables, uno no medido (`not_measured_*`) | Sin cambio: dimensión `null`, nota provisional. | Vigente |
-| Un perfil `not_applicable`, el otro medido | **Sin decidir.** Ver opciones abajo. | Sin decidir |
+| Un perfil `not_applicable`, el otro medido | Perfil `not_applicable` fuera del denominador, sin provisionalidad y sin sustituirlo por el otro (opción B, dictamen 34). | Decidido (dictamen 34) |
 | Ambos `not_applicable` | Dimensión `null` y excluida como «no aplica». La nota sale de las demás dimensiones. Si ninguna queda, `null` con `no_evaluable_dimensions` (ya existe). | Propuesta |
 
 Opciones para un perfil `not_applicable` con el otro medido:
 
 - **A.** La dimensión toma la puntuación del perfil medido, sin provisionalidad. Contradice el dictamen 30 («no se sustituye por el otro»). Requiere decisión del desarrollador y dictamen del abogado.
-- **B.** La dimensión sale como «no aplica» y se excluye de la nota, sin provisionalidad. Es la opción que encaja con la regla vigente de «parte no aplicable» (spec de dimensiones, «Nota final»). Recomendada, pendiente de decisión.
+- **B. Decidida por el abogado (dictamen 34, prevalece según la norma 32).** El perfil no aplicable queda fuera del denominador, sin provisionalidad y sin sustituirlo por el otro. Si el perfil sí corresponde y no se midió, se rotula «No evaluada» y la nota es provisional.
 - **C.** La dimensión toma la puntuación del perfil medido, pero la nota queda provisional. Mantiene la provisionalidad sin una medición que falte.
 
 Renormalización (derivada de la regla vigente; **sin decidir** si se confirma): si la dimensión de rendimiento sale de la nota, los pesos de privacidad y cumplimiento legal se renormalizan con la tabla base, sin el tramo de rendimiento bajo (40/40/20 no aplica). Esto es una consecuencia de la opción B, no una decisión separada.
@@ -78,7 +78,9 @@ Rankings: solo una nota no provisional entra en `isPublishedScoreRankingEligible
 
 5.1. **Medición ausente.** Con ambos perfiles aplicables y uno no medido, el aviso actual no cambia. Con un perfil `not_applicable`, el aviso «falta una medición de rendimiento» **no** se muestra, porque nada falta.
 
-5.2. **Texto del perfil no aplicable.** **Sin decidir, pendiente del abogado.** El dictamen 29 aprobó «No aplica a este sitio o servicio.», pero solo para una dimensión. Su uso para un perfil requiere literal propio. Propuesta no aprobada, para que la revise el abogado: «Esta medición no corresponde a este sitio o servicio.»
+5.2. **Texto del perfil no aplicable (dictamen 34, aprobado literal):** «No aplica a este sitio o servicio. Este perfil no forma parte de la evaluación correspondiente.»
+
+5.2 bis. **Perfil que corresponde y no se midió:** se rotula «No evaluada» y la nota es provisional, con el texto de medición ausente de la sección 5.1.
 
 5.3. **Explicativo de partes.** Si la nota es no provisional y la dimensión de rendimiento sale como «no aplica», aplica el texto del dictamen 30. El del dictamen 29 se conserva solo para «no evaluada», como hoy. **Sin decidir:** confirmación del abogado.
 
@@ -129,8 +131,8 @@ Ninguna se empieza sin que el desarrollador indique cuál abordar. El orden lo e
 
 **Para el desarrollador:**
 
-1. ¿Qué criterio declara un perfil «No aplica» (sección 6)?
-2. ¿Qué opción de la sección 4 (A, B o C) y qué renormalización?
+1. ¿Qué criterio declara un perfil «No aplica» (sección 6)? Sigue sin decidir: el dictamen 34 no lo indica.
+2. ¿Qué renormalización confirma (sección 4)? La opción B ya está decidida por el dictamen 34.
 3. ¿Qué forma de fila (2.3)?
 4. ¿Hay nueva versión de metodología (2.4)?
 5. ¿Un sitio con un perfil «No aplica» entra en rankings?
@@ -139,7 +141,7 @@ Ninguna se empieza sin que el desarrollador indique cuál abordar. El orden lo e
 
 **Para el abogado:**
 
-1. ¿Puede excluirse un perfil sin provisionalidad, si el dictamen 30 prohíbe sustituir un perfil por el otro?
-2. ¿Qué literal corresponde al perfil no aplicable (5.2)? La propuesta no está aprobada.
+1. Resuelto por el dictamen 34: perfil no aplicable fuera del denominador, sin provisionalidad, sin sustituirlo por el otro (opción B).
+2. Resuelto por el dictamen 34: literal del perfil no aplicable (5.2).
 3. ¿Cambia el explicativo del dictamen 30 si un perfil sale como «no aplica» (5.3)?
 4. Si el criterio es por tipo de servicio (opción 2 de la sección 6), ¿qué base jurídica y qué revisión exige?
