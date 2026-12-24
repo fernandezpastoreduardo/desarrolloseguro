@@ -64,6 +64,11 @@ import {
   withdrawalUnavailable,
   type PrivacyConsentWithdrawalEvidence,
 } from "./privacy-consent-withdrawal-observer.js";
+import {
+  attachDidomiResponseRecorder,
+  captureDidomiProcedure,
+  type PrivacyDidomiObservation,
+} from "./privacy-didomi-browser-capture.js";
 
 const NAVIGATION_TIMEOUT_MS = 15_000;
 const CONSENT_SETTLE_MS = 1_000;
@@ -92,6 +97,8 @@ export type PrivacyBrowserFlowObservation = {
   preferenceWriteAllowed: boolean;
   rejectionPersistedAfterReload: boolean | null;
   withdrawal?: PrivacyConsentWithdrawalEvidence;
+  // Opcional: solo en la fase inicial. Evidencia interna del procedimiento Didomi.
+  didomi?: PrivacyDidomiObservation;
   signalHostsAfterChoice: string[];
   completedHostsAfterChoice: string[];
   cookiesAfterChoice: Array<{ name: string; domain: string; secure: boolean; httpOnly: boolean }>;
@@ -384,6 +391,7 @@ async function runFlow(
     page.setDefaultTimeout(ACTION_TIMEOUT_MS);
     page.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS);
     timeline.attach(page);
+    const didomiResponses = action === "initial" ? attachDidomiResponseRecorder(page, safeHostname(targetUrl)) : [];
     page.on("requestfinished", (request) => {
       const requestHostname = safeHostname(request.url());
       if (requestHostname) completedHosts.add(requestHostname);
@@ -431,7 +439,9 @@ async function runFlow(
         firstEntryPolicyLinks,
         phaseEvidence: { ...EMPTY_PHASE_EVIDENCE, beforeChoice: firstLayerSnapshot },
       }, timeline, ledger, flowHosts, completedHosts);
-      return captured;
+      // Sin indicio de Didomi no se añade la clave: la salida coincide con la de antes de la captura.
+      const didomi = await captureDidomiProcedure({ context, page, responses: didomiResponses });
+      return didomi === null ? captured : { ...captured, didomi };
     }
 
     if (action === "information_notice" && (hasConsentControls || !firstEntryPolicyLinks.informationNoticeLink)) {
