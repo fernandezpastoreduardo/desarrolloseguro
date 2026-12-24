@@ -94,7 +94,14 @@ y su convivencia con el texto previo. No afecta a los literales de esta sección
 - Escritura: `public.ds_fail_public_audit_with_category(job, lease, error_code, failure_category)`. Valida el
   `errorCode` como hoy y la categoría contra el vocabulario; finaliza el trabajo con `ds_finish_public_audit` y, si
   finaliza, escribe la categoría en la misma transacción. Rechaza valores fuera del vocabulario.
-- `public.ds_fail_public_audit` (tres argumentos) se mantiene sin cambios; deja la categoría nula.
+- `public.ds_fail_public_audit` (tres argumentos) delega en `ds_fail_public_audit_with_category` con `undetermined_cause`
+  (migración 100, FC1). Sin causa declarada, el trabajo nunca queda `failed` sin categoría.
+- Recuperación de leases agotados (`public.ds_recover_expired_public_audits`, tercer intento, `lease_expired`): guarda
+  `internal_failure` en la misma escritura (migración 100, FC1). El cierre lo hace el sistema, no un procesador.
+- Regla: ningún camino de base de datos o de worker deja un trabajo `failed` con categoría nula. Los trabajos
+  anteriores a la migración 100 conservan `NULL` y la pantalla les muestra el texto genérico (sección 6).
+- Excepción conocida: la purga de retención (sección 8) vuelve a poner `NULL` en trabajos `failed` con más de 90 días;
+  esos trabajos también muestran el texto genérico. Decisión del desarrollador pendiente de confirmar (ver informe FC1).
 - Lectura: `public.ds_read_public_audit_failure_category(hostname, job_id)` devuelve la categoría solo si el trabajo
   está `failed` y el dominio no tiene opt-out. Se usa aparte para no cambiar la firma de `ds_read_public_audit_job`.
 - Retención: la categoría es evidencia de auditoría de hasta 90 días (27.9), guardada solo como valor cerrado, sin

@@ -81,6 +81,14 @@ describePostgres.sequential("public audit V2 queue lease PostgreSQL behaviour", 
     return result.rows[0]!;
   }
 
+  async function failureCategoryOf(jobId: string): Promise<string | null> {
+    const result = await admin.query<{ failure_category: string | null }>(
+      "SELECT failure_category FROM public.ds_public_audit_jobs WHERE id = $1",
+      [jobId],
+    );
+    return result.rows[0]!.failure_category;
+  }
+
   it("rejects renew, progress and finish from a stale lease token while the lease is live", async () => {
     const jobId = await enqueue();
     const current = await claim();
@@ -159,6 +167,30 @@ describePostgres.sequential("public audit V2 queue lease PostgreSQL behaviour", 
 
     const none = await worker.query("SELECT job_id FROM public.ds_claim_next_public_audit($1)", [LEASE_MS]);
     expect(none.rows).toHaveLength(0);
+  });
+
+  // Cada ruta de la base de datos que deja un trabajo en `failed` debe guardar una categoría cerrada (no nula).
+  // Rutas: recuperación de lease agotado (tercer intento) y el `ds_fail_public_audit` de tres argumentos.
+  // Spec: agentic-guidelines/desarrollo-seguro/public-audit-v2-failure-categories.md (sección 5).
+  it("stores a non-null closed failure category when an expired lease exhausts the retries", async () => {
+    const jobId = await enqueue();
+    await claim();
+    await admin.query("UPDATE public.ds_public_audit_jobs SET attempts = 3 WHERE id = $1", [jobId]);
+    await expireLease(jobId);
+    await worker.query("SELECT ds_recover_expired_public_audits($1)", [10]);
+
+    expect(await jobRow(jobId)).toMatchObject({ state: "failed", public_error_code: "lease_expired" });
+    expect(await failureCategoryOf(jobId)).not.toBeNull();
+  });
+
+  it("stores a non-null closed failure category when the legacy three-argument fail closes a job", async () => {
+    const jobId = await enqueue();
+    const current = await claim();
+    await expect(worker.query("SELECT ds_fail_public_audit($1, $2, 'capture_failed')", [jobId, current.lease_token]))
+      .resolves.toMatchObject({ rows: [{ ds_fail_public_audit: true }] });
+
+    expect(await jobRow(jobId)).toMatchObject({ state: "failed", public_error_code: "capture_failed" });
+    expect(await failureCategoryOf(jobId)).not.toBeNull();
   });
 
   it("refuses to claim a queued job whose attempts already reached the retry bound", async () => {
