@@ -41,6 +41,7 @@ export const SCAN_FAILURE_DIAGNOSTIC_CODES = [
   "provider_catalog_discovery_merge_snapshot_mismatch", "provider_catalog_discovery_merge_document_mismatch",
   "provider_catalog_version_collision", "database_unique_constraint_failed",
   "database_check_constraint_failed", "scan_evidence_invalid",
+  "privacy_browser_run_failed", "privacy_proxy_unavailable", "privacy_runtime_config_missing",
 ] as const;
 
 export const SCAN_DIAGNOSTIC_PROBE_OPERATIONS = ["dns", "tls", "http-head", "http-get", "headers"] as const;

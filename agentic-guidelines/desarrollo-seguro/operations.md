@@ -137,6 +137,11 @@ construir hallazgos de cookies, comparar servicios declarados/observados,
 evaluar el acceso inicial a la política y validar la respuesta final. Una
 excepción de una fase se convierte en su código fijo; no se oculta como fallo
 de auditoría de privacidad ni se reduce a `executor_application_failed`.
+La observación de privacidad con navegador clasifica sus fallos por fase de
+red, navegador, salida o estadísticas del proxy con los códigos
+`privacy_proxy_unavailable`, `privacy_browser_run_failed`,
+`privacy_runtime_config_missing` o `executor_response_invalid`; detalle en
+[`diagnostico-fallo-navegador-privacidad.md`](diagnostico-fallo-navegador-privacidad.md).
 Si la capa inferior no aporta fase, también se registran por separado la
 creación de sesión, la ejecución del executor y la limpieza del runtime.
 El protocolo del executor aislado también transporta las fases de observación
