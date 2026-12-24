@@ -90,3 +90,9 @@ petición y sin ejecutar nada:
   respuesta válida: falla como `transport_failed` con diagnóstico
   `executor_response_invalid` en vez de `runtime_coordinator_unavailable`. Ese es el
   único cambio visible en ese orden.
+- Pruebas de integración (`runtime-coordinator-busy-integration.spec.ts`), con el
+  coordinador real en un socket Unix y el slot tomado: V1 y V2 reciben la línea,
+  reintentan y completan al liberarse; un cliente que corta la conexión no tumba el
+  coordinador; un worker nuevo con un coordinador anterior a DG4 hace una sola conexión
+  y falla sin reintento; un worker antiguo recibe la línea como respuesta inválida.
+  Un rechazo por ocupado no escribe diagnóstico `runtime_coordinator_exchange_shape`.

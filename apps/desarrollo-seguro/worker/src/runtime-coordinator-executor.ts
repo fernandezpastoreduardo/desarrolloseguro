@@ -332,6 +332,11 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
             }
             await consumePayload(payload, line);
           }).catch((error: unknown) => {
+            // Ocupado no es una respuesta inválida: sin diagnóstico de forma (el reintento lo reconoce por su código).
+            if (error instanceof Error && error.message === RUNTIME_COORDINATOR_BUSY_MESSAGE) {
+              finishWithError(RUNTIME_COORDINATOR_BUSY_MESSAGE);
+              return;
+            }
             const attached = error instanceof Error && "scanFailureDiagnostic" in error
               ? parseScanFailureDiagnostic(error.scanFailureDiagnostic)
               : null;
