@@ -1,4 +1,4 @@
-import { normalizeHostname } from "@desarrolloseguro/core";
+import { normalizePublicAuditHostname } from "@desarrolloseguro/core";
 import type {
   PublicAuditCdpCaptureSnapshotV1,
   PublicAuditCdpSessionV1,
@@ -169,7 +169,7 @@ export async function openPublicAuditBrowserNavigationSessionV1(
 
 function normalizeInputHostname(value: unknown): string {
   try {
-    if (typeof value !== "string" || normalizeHostname(value) !== value) {
+    if (typeof value !== "string" || normalizePublicAuditHostname(value) !== value) {
       throw new Error("public_audit_navigation_target_invalid");
     }
     return value;
@@ -184,7 +184,7 @@ function readFinalHostname(value: string): string {
     if ((url.protocol !== "http:" && url.protocol !== "https:") || url.username !== "" || url.password !== "") {
       throw new Error("public_audit_final_target_invalid");
     }
-    return normalizeHostname(url.hostname);
+    return normalizePublicAuditHostname(url.hostname);
   } catch {
     throw new Error("public_audit_final_target_invalid");
   }
