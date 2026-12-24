@@ -15,7 +15,9 @@ ven y se leen las cuatro vistas (solicitar, progreso, informe e historial) está
 
 1. Abre `/app/v2/` (también vale `/app/V2/`: la ruta no distingue mayúsculas). Es la vista **Solicitar análisis**,
    con el título «Mira qué hace una web con tus datos» y tres pasos que explican qué ocurre.
-2. Escribe el dominio (por ejemplo `example.org`). Solo se analiza el dominio, no una ruta.
+2. Escribe el dominio o pega la dirección de la web. Solo se analiza el dominio: el esquema, la ruta, la
+   consulta, el fragmento y el puerto se descartan. Las direcciones con usuario o contraseña, las IP, `localhost`
+   y los sufijos reservados se rechazan.
 3. Pulsa **Solicitar análisis** o pulsa Enter en el campo del dominio. El análisis se lanza directamente,
    sin casillas ni confirmaciones (la casilla de autorización se retiró). Cualquier persona puede solicitar el análisis de cualquier dominio
    público; no hace falta cuenta.

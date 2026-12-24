@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { REQUEST_VIEW_COPY } from "./copy/request-view-copy.js";
+import { hostnameFromPastedAddress } from "./public-audit-v2-pasted-address.js";
 import type { SubmitResult } from "./public-audit-v2-admission-submit.js";
 
 export type PublicAuditV2RequestFormProps = {
@@ -18,7 +19,7 @@ export function PublicAuditV2RequestForm({ onSubmit, secondaryAction }: PublicAu
     event.preventDefault();
     setPending(true);
     setError(null);
-    const result = await onSubmit(hostname.trim());
+    const result = await onSubmit(hostnameFromPastedAddress(hostname));
     setPending(false);
     if (result.ok) setHostname("");
     else setError(result.message);

@@ -85,6 +85,8 @@ de lectura V2 sigue sin exponer ningún `POST`.
 - Sección «Solicitar análisis»: campo de dominio y botón de envío. Sin casilla
   ni texto de autorización: Enter en el campo y el botón envían la misma petición.
   Validación local del dominio antes de llamar a la API.
+  El campo admite pegar una dirección web, que se reduce a su dominio (ver
+  [política de hostname](public-audit-v2-hostname-policy.md), «Dirección pegada»).
 - Al admitirse, la web navega a la vista de progreso `/app/v2/?audit-job=<id>&audit-host=<dominio>` (UI-9a). No hay lista
   de sesión ni almacenamiento en el navegador: el estado vive en la URL.
 - La vista valida el identificador (UUID) y el dominio antes de llamar a la API; si no son válidos, muestra el error y un

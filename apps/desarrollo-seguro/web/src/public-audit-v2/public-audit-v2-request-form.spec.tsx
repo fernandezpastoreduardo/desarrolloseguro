@@ -43,6 +43,15 @@ describe("PublicAuditV2RequestForm", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
+  it("reduces a pasted web address to its domain before requesting", () => {
+    const onSubmit = vi.fn().mockResolvedValue({ ok: false, message: "x" });
+    render(<PublicAuditV2RequestForm onSubmit={onSubmit} />);
+    fill("  HTTPS://WWW.Example.org:443/a/b?q=1#f ");
+    fireEvent.submit(screen.getByLabelText("Dominio a analizar").closest("form")!);
+    // Las mayúsculas las canonicaliza la política al pedir el análisis.
+    expect(onSubmit).toHaveBeenCalledWith("WWW.Example.org");
+  });
+
   it("shows the failure message, keeps the input and marks it invalid for assistive tech", async () => {
     const onSubmit = vi.fn().mockResolvedValue({ ok: false, message: "Escribe un dominio público válido." });
     render(<PublicAuditV2RequestForm onSubmit={onSubmit} />);
