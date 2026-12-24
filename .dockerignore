@@ -5,7 +5,12 @@
 !.github/workflows/ci.yml
 .env
 .env.*
+**/.env
+**/.env.*
 .secrets/
+**/.secrets/
+.audit-secrets/
+**/.audit-secrets/
 .aws/
 .codex/
 .agents/
