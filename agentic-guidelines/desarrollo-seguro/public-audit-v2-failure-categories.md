@@ -1,0 +1,117 @@
+# Categorías de fallo del análisis V2 (T7a)
+
+Estado: especificación de backend y contrato. La pantalla de error se implementa en una tarea posterior.
+Fuente jurídica: dictamen 26-27-28 (2026-12-24), secciones 26.2, 27 y 28.1. Decidido por el abogado; sustituye a decisiones previas.
+
+## 1. Alcance
+
+- Aplica a los trabajos de análisis público V2 que terminan en `state = 'failed'`.
+- Un trabajo `incomplete` o `complete` no lleva categoría de fallo. Sus observaciones incompletas siguen publicando su
+  causa de captura cerrada en el informe, como hasta ahora (no es un trabajo fallido).
+- No amplía los siete `errorCode` existentes (`capture_failed`, `consent_incomplete`, `deterministic_check_failed`,
+  `luna_unavailable`, `report_validation_failed`, `persistence_failed`, `lease_expired`). La categoría se guarda en un
+  campo nuevo, `failureCategory`, junto al `errorCode`.
+- No toca `/app/`, la auditoría privada ni otros servicios.
+
+## 2. Vocabulario cerrado de categorías
+
+Once valores, en este orden:
+
+`network_error`, `timeout_page`, `timeout_probe`, `timeout_global`, `timeout_model`, `restricted_access`,
+`reproducible_block`, `unprocessable_format`, `internal_failure`, `own_egress_failure`, `undetermined_cause`.
+
+Fuente única: `@desarrolloseguro/core`, módulo `public-audit-v2-failure-category.ts`.
+
+## 3. Causas internas de fallo de trabajo
+
+El worker asigna a cada fallo de trabajo una causa interna cerrada (`PublicAuditFailureCauseV2`). Si un camino no
+declara causa, la categoría es `undetermined_cause` (regla 27.1). Causas:
+
+| Causa interna | Origen en el worker | Categoría |
+| --- | --- | --- |
+| `processor_deadline` | El procesador supera el límite global del trabajo (bucle, rama `deadline`) | `timeout_global` |
+| `processor_rejected` | El procesador lanza un error sin causa conocida (bucle, rama `rejected`) | `undetermined_cause` |
+| `processor_factory_failed` | No se puede crear el procesador (bucle, `createProcessor`) | `internal_failure` |
+| `processor_cleanup_unconfirmed` | El procesador no confirma su parada (bucle, `cleanup_unconfirmed`) | `internal_failure` |
+| `processor_result_invalid` | El resultado del procesador no supera la validación del bucle | `internal_failure` |
+| `progress_invalid` | Progreso fuera del vocabulario cerrado | `internal_failure` |
+| `network_run_failed` | La ejecución de red (transporte) falla sin código cerrado disponible | `undetermined_cause` |
+| `assembly_failed` | Fallo de ensamblado o validación del informe en nuestro componente tras una respuesta válida (procesadores y etapa de red) | `internal_failure` |
+
+Reglas aplicadas:
+
+- 27.1: una causa desconocida nunca es `internal_failure` ni `network_error`; va a `undetermined_cause`.
+- 27.2: los cuatro tiempos agotados son distintos. Solo `timeout_global` tiene causa hoy; `timeout_page`,
+  `timeout_probe` y `timeout_model` están en el vocabulario sin productor en el camino de trabajo fallido.
+- 27.3: se clasifica por la fase que falló. Un fallo de parser o componente propio tras respuesta válida es `internal_failure`.
+- 27.4: `restricted_access` y `reproducible_block` exigen mismo recurso y fase, dos observaciones independientes,
+  respuesta del servidor, ausencia de evidencia de bloqueo por nuestro proxy y cabeceras/fecha conservadas. El código
+  actual no conserva esa evidencia; por tanto **ninguna causa produce estas dos categorías**.
+- 27.5: fallo del proxy o de la conexión de salida propios es `own_egress_failure`. En el camino de trabajo fallido
+  no hay causa de salida propia separable hoy; la categoría queda en el vocabulario sin productor.
+- 27.6: un fallo DNS es `network_error` con el texto de DNS. Tampoco hay causa DNS en el camino de trabajo fallido hoy.
+
+Las causas de captura publicadas en los informes incompletos (`captureCauseCode`) no se mapean a categorías: no
+producen trabajos fallidos.
+
+## 4. Textos visibles
+
+Los textos son literales aprobados. Si una categoría no tiene literal aprobado, su texto es `null` y la pantalla debe
+mostrar el texto genérico de la sección 6. No se redactan textos nuevos.
+
+| Categoría | Texto visible | Frase común (26.2.b) |
+| --- | --- | --- |
+| `network_error` | «No se pudo resolver el nombre del servidor durante la observación. La comprobación no permite determinar si el dominio estaba disponible para otros usuarios o desde otra red.» (solo el caso DNS) | Sí |
+| `timeout_page` | «La página no terminó de responder dentro del tiempo previsto para esta observación. La comprobación quedó incompleta.» | Sí |
+| `timeout_probe` | `null` (sin literal aprobado) | Sí |
+| `timeout_global` | «No se pudo completar el trabajo dentro del tiempo máximo previsto. La observación quedó incompleta.» | Sí |
+| `timeout_model` | `null` (sin literal aprobado) | Sí |
+| `restricted_access` | «Se observó una respuesta que impidió completar el acceso durante la observación. No se ha podido determinar si la causa procede del sitio, de su infraestructura o de la red utilizada.» | Sí |
+| `reproducible_block` | `null` (sin literal aprobado; solo con categoría de bloqueo acreditada) | Sí |
+| `unprocessable_format` | `null` (sin literal aprobado) | Sí |
+| `internal_failure` | `null` (sin literal aprobado) | No |
+| `own_egress_failure` | «No se pudo completar la observación debido a un problema de la infraestructura de salida de DesarrolloSeguro.» | No |
+| `undetermined_cause` | «No se pudo determinar la causa del fallo de la observación.» | Sí |
+
+Texto común a todo trabajo fallido, sin informe ni nota (27.7): «De este intento no se emite informe ni nota.»
+
+Frase común (26.2.b), que se muestra solo cuando la categoría impide extraer una conclusión sobre el sitio:
+«El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.»
+No se muestra en `internal_failure` ni en `own_egress_failure`, cuyo texto ya deja claro que el fallo es interno.
+
+Las categorías con `null` requieren literal del abogado antes de mostrarse con texto propio. Hasta entonces, la
+pantalla usa el texto genérico de la sección 6.
+
+## 5. Persistencia
+
+- Columna `failure_category text` en `public.ds_public_audit_jobs`, nula por defecto.
+- `CHECK (failure_category IS NULL OR failure_category IN (<once valores>))`.
+- `CHECK (failure_category IS NULL OR state = 'failed')`.
+- Escritura: `public.ds_fail_public_audit_with_category(job, lease, error_code, failure_category)`. Valida el
+  `errorCode` como hoy y la categoría contra el vocabulario; finaliza el trabajo con `ds_finish_public_audit` y, si
+  finaliza, escribe la categoría en la misma transacción. Rechaza valores fuera del vocabulario.
+- `public.ds_fail_public_audit` (tres argumentos) se mantiene sin cambios; deja la categoría nula.
+- Lectura: `public.ds_read_public_audit_failure_category(hostname, job_id)` devuelve la categoría solo si el trabajo
+  está `failed` y el dominio no tiene opt-out. Se usa aparte para no cambiar la firma de `ds_read_public_audit_job`.
+- Retención: la categoría es evidencia de auditoría de hasta 90 días (27.9), guardada solo como valor cerrado, sin
+  detalles de sonda, IP ni trazas. Los detalles técnicos siguen su plazo propio. Si no existe ya un proceso de purga
+  de filas de `ds_public_audit_jobs`, la categoría se conserva con la fila; esta decisión queda pendiente de
+  confirmación del desarrollador.
+
+## 6. Compatibilidad
+
+- Trabajos fallidos anteriores a esta migración: `failureCategory` es `null`. La pantalla lo trata como categoría
+  desconocida y muestra: «No se pudo determinar la causa del fallo de la observación.»
+- Proyección API: `failureCategory` se añade al objeto de estado del trabajo. Es `null` en estados que no son `failed`.
+  El parser de la API exige la clave; el de la web la acepta ausente o `null` para no romper clientes existentes.
+- `errorCode` no cambia.
+
+## 7. Criterios de aceptación
+
+1. Cada causa interna de la tabla de la sección 3 produce su categoría (test por causa).
+2. Ninguna causa produce `restricted_access` ni `reproducible_block`.
+3. El bucle y los procesadores asignan causa a cada fallo de trabajo; un fallo sin causa declarada queda `undetermined_cause`.
+4. La persistencia rechaza categorías fuera del vocabulario y categorías en trabajos que no están `failed`.
+5. La migración se aplica dos veces seguidas sobre PostgreSQL sin error.
+6. `ci:verify postgres` pasa en un cluster efímero.
+7. La API y la web aceptan trabajos fallidos antiguos con `failureCategory` nulo.
