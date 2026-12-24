@@ -111,3 +111,28 @@ Fuente: `web/src/public-audit-v2/progress/progress-copy.ts` y `progress-meta.ts`
 | PR-3 | Panel con «Conexión» en curso | Estamos conectando con la web: comprobamos que el dominio existe, la abrimos y medimos la conexión y las cabeceras. | Provisional. |
 | PR-4 | Paso con un fallo publicado | Este paso no se ha podido completar. | Provisional. |
 | PR-5 | Cabecera al terminar | Empezó a las HH:MM · terminó a las HH:MM · duró X min YY s | Provisional. |
+
+## Retención de informes públicos (dictámenes 34 A1, 35 punto 1 y LH1 6.b; R1)
+
+La frase de conservación de la política (`desarrollo-seguro/politica-de-privacidad.html`) es el **literal aprobado** del dictamen 35 (1); sustituye a la antigua RET-1. Lo siguiente **no está aprobado literalmente**.
+
+| Id | Dónde se ve | Literal provisional | Estado |
+|---|---|---|---|
+| RET-2 | Política, tras el literal | «La huella digital (hash) se conserva únicamente como referencia de integridad y no permite reconstruir la evidencia eliminada.» | Redacción mínima de la aclaración que exige el dictamen 35 (1). |
+| RET-3 | Política, a continuación | «La eliminación se ejecuta en un ciclo diario, por lo que puede completarse algo después de cumplirse el plazo.» | Hecho del código (purga diaria). |
+| RES-1 | Vista de resumen, antetítulo y título | «Informe de más de 90 días» · «Resumen del informe de {dominio}» | Provisional. |
+| RES-2 | Vista de resumen, entradilla | «La evidencia técnica detallada de este informe se elimina a los 90 días. Queda este resumen.» | Provisional. |
+| RES-3 | Vista de resumen, rótulos | «Fecha del informe», «Resultado», «Estado del análisis», «Explicación resumida», «Huella digital del informe (SHA-256)» | Provisional. |
+| RES-4 | Vista de resumen, huella | «La huella digital (hash) se conserva únicamente como referencia de integridad y no permite reconstruir la evidencia eliminada.» | Igual que RET-2. |
+| RES-5 | Explicación resumida | «Algunas observaciones esenciales no pudieron completarse.» y las de `audit_complete` y `audit_failed` | Frases aprobadas del catálogo; la primera, recortada (se quita «Consulta la etapa y la causa indicadas.»). |
+| RES-6 | Explicación resumida | «El informe recogió hechos acreditados durante el análisis.» y «El informe acreditó una conducta vinculada a preceptos legales.» | Provisional: las frases del catálogo remiten a evidencia y preceptos que ya no se muestran. **Preguntar** si la segunda puede ir junto a la nota (dictamen 16, D3). |
+
+**Antes de publicar la política:** el literal dice «hasta que sean sustituidos por una versión posterior», pero el informe anterior sigue legible hasta sus 90 días (ver la spec de retención, «Sin decidir»).
+
+## Dudas abiertas de retención (R1, 2026-12-24, migración 110)
+
+- **RET-D1. Conservación interna del resumen (plazo provisional, decisión confirmada).** Tras 12 meses el resumen sale de la API pública y queda en tabla interna **5 años** más; se borra al cumplirse (6 años desde la publicación), salvo hold activo. El dictamen 36 (6.b) no fija plazo para esa información mínima. Pregunta: ¿es correcto el plazo de 5 años y su cómputo desde el fin de los 12 meses (y no desde la publicación)? Constante única: `ds_internal_summary_retention()` en la migración 110.
+- **RET-D2. Informe sustituido antes de 90 días.** Hoy sale de la API pública al ser sustituido; la evidencia se borra a los 90 días. Pregunta: ¿se debe retirar antes el informe sustituido?
+- **RET-D3. Purga de inactividad de 30 días (dominios on_demand).** Borra ejecuciones, métricas, checks y trabajos a los 30 días. No borra informes ni resúmenes. Pregunta: ¿la norma aplicable fija 30 días para esa evidencia o debe alinearse con los 90 días del informe?
+- **RET-D4. Resumen de informes sin código de resultado.** `summary_code` queda NULL. Pregunta: ¿qué se muestra al público en ese caso?
+

@@ -16,6 +16,9 @@ describe("parsePublicAuditV2JobSnapshot", () => {
     expect(parse({ state: "running", startedAt: "2026-12-15T10:00:05.000Z", progress: { stage: "capture", code: "started" } }).progress)
       .toEqual({ stage: "capture", code: "started" });
     expect(parse({ state: "complete", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", reportId: REPORT }).reportId).toBe(REPORT);
+    // Informe retirado por la retención (migración 103): el trabajo terminal conserva estado y fechas sin informe.
+    expect(parse({ state: "complete", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", reportId: null }).reportId).toBeNull();
+    expect(parse({ state: "incomplete", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", reportId: null }).state).toBe("incomplete");
     expect(parse({ state: "failed", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "capture_failed" }).errorCode)
       .toBe("capture_failed");
   });
@@ -36,8 +39,8 @@ describe("parsePublicAuditV2JobSnapshot", () => {
     ["queued with progress", { progress: { stage: "capture", code: "started" } }],
     ["running without progress", { state: "running", startedAt: "2026-12-15T10:00:05.000Z" }],
     ["running with unknown stage", { state: "running", startedAt: "2026-12-15T10:00:05.000Z", progress: { stage: "x", code: "started" } }],
-    ["complete without report", { state: "complete", finishedAt: "2026-12-15T10:01:00.000Z" }],
     ["queued with report", { reportId: REPORT }],
+    ["failed with report", { state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "capture_failed", reportId: REPORT }],
     ["failed without code", { state: "failed", finishedAt: "2026-12-15T10:01:00.000Z" }],
     ["failed with unlisted code", { state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "stack trace" }],
     ["terminal without finishedAt", { state: "failed", errorCode: "capture_failed" }],

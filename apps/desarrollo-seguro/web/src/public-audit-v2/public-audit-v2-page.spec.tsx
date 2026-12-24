@@ -258,7 +258,7 @@ function createReadApi(options: {
   historyError?: Error;
   reportPending?: boolean;
   report?: { reportId: string; hostname: string };
-}): PublicAuditV2ReadApi & { loadHistory: ReturnType<typeof vi.fn>; loadReport: ReturnType<typeof vi.fn> } {
+}): PublicAuditV2ReadApi & { loadHistory: ReturnType<typeof vi.fn>; loadReport: ReturnType<typeof vi.fn>; loadReportSummary: ReturnType<typeof vi.fn> } {
   const loadHistory = vi.fn(async () => {
     if (options.historyError) throw options.historyError;
     return options.history ?? [];
@@ -268,7 +268,10 @@ function createReadApi(options: {
     if (!options.report) throw new Error("unexpected_report_read");
     return options.report as never;
   });
-  return { loadHistory, loadReport };
+  const loadReportSummary = vi.fn(async (): Promise<never> => {
+    throw new PublicAuditV2ReadApiError("http_error", 404);
+  });
+  return { loadHistory, loadReport, loadReportSummary };
 }
 
 function liveRegion(): HTMLElement {

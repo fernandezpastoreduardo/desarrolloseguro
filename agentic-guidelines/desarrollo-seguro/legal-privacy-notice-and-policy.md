@@ -32,15 +32,18 @@ despliegue actual; no promete prácticas o garantías que no estén configuradas
    contactados durante la auditoría. La query puede contener datos personales o
    secretos; la interfaz y la política deben advertir que no se incluyan.
 3. **Informes:** el informe queda vigente para consulta/caché durante 60 minutos.
-   Eso es caducidad de vigencia, no borrado físico. En producción, la purga
-   general puede conservar los datos del informe hasta 90 días desde su
-   finalización. La política debe distinguir ambos plazos. El perfil actual
-   `domain-v5` no entra en la purga de inactividad de 30 días, que cubre perfiles
-   anteriores.
-4. **Informes públicos:** los informes pueden consultarse por su identificador
-   público mientras se conservan. La caducidad a 60 minutos solo marca que el
-   informe ya no está vigente para la consulta actual; no lo vuelve privado ni
-   lo borra.
+   Eso es caducidad de vigencia, no borrado físico. Conservación (literal del
+   [dictamen 35](legal-dictamen-35.md), punto 1; decidido por el abogado,
+   sustituye a la decisión previa):
+   «Los informes públicos se conservan durante un máximo de 12 meses desde su publicación o hasta que sean sustituidos por una versión posterior, lo que ocurra antes. La evidencia técnica detallada se elimina a los 90 días. Después solo se conservan una explicación resumida, la fecha, el resultado y la huella digital del informe, salvo que exista una reclamación, investigación o deber legal que justifique una conservación adicional.»
+   Debe aclararse además: «La huella digital (hash) se conserva únicamente como referencia de integridad y no permite reconstruir la evidencia eliminada.» La política añade que la eliminación se
+   ejecuta en un ciclo diario. Régimen implementado y límites en
+   [`public-audit-report-retention-v1.md`](public-audit-report-retention-v1.md);
+   la purga de inactividad de 30 días ya no borra informes de auditoría pública.
+4. **Informes públicos:** el enlace por identificador público muestra el informe
+   completo durante 90 días; después, solo el resumen, hasta 12 meses y mientras
+   no haya sido sustituido. La caducidad a 60 minutos solo marca que el informe
+   ya no está vigente para la consulta actual; no lo vuelve privado ni lo borra.
 5. **Transparencia de servicios:** desarrolloseguro.org se somete al mismo
    informe público y auditoría que los dominios de clientes. Además, se publica
    el inventario interno versionado de los proveedores que alojan o procesan el
