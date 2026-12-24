@@ -28,6 +28,9 @@ export const SCORE_V3_COPY = {
   /** D5: etiqueta y texto genérico de respaldo cuando no hay nota. */
   noScoreLabel: "Sin nota",
   noScoreFallback: "No se dispone de resultados suficientes para calcular una nota mediante la metodología aplicable a este análisis.",
+  /** Dictamen 39, apartado 7: aviso de informes V3 sin la dimensión Seguridad. Literal; no recalcula la nota. */
+  rubricWithoutSecurityText:
+    "Rúbrica anterior. Este informe se calculó con una versión de la metodología que no incorporaba la dimensión Seguridad. La nota no debe interpretarse como una evaluación completa de los controles de Seguridad ni compararse directamente con informes calculados con la metodología actual.",
 } as const;
 
 /** Tope máximo de nota admitido por D3: la metodología solo emite 39 o 50. */

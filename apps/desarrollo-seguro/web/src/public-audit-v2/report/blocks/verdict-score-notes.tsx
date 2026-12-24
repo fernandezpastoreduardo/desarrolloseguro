@@ -28,8 +28,19 @@ export function VerdictScoreChips({ model }: { model: VerdictModel }) {
   );
 }
 
-/** Textos literales bajo la nota: D6 (provisional, con su plegable cerrado) o D4 (metodología anterior). */
+/** Aviso de rúbrica sin Seguridad (dictamen 39, p. 7) y, después, los textos literales bajo la nota. */
 export function VerdictScoreNotes({ model }: { model: VerdictModel }) {
+  const notice = model.rubricNotice === null ? null : <p className="ds-verdict__score-note">{model.rubricNotice}</p>;
+  return (
+    <>
+      {notice}
+      <ScoreNotesBody model={model} />
+    </>
+  );
+}
+
+/** Textos literales bajo la nota: D6 (provisional, con su plegable cerrado) o D4 (metodología anterior). */
+function ScoreNotesBody({ model }: { model: VerdictModel }) {
   const { score, capValue, provisionalHttpNote } = model;
   // Aviso T1 (HTTP sin cifrar, observación incompleta): texto aprobado, visible aunque la nota no tenga número.
   const httpNote = provisionalHttpNote === null ? null : <p className="ds-verdict__score-note">{provisionalHttpNote}</p>;
