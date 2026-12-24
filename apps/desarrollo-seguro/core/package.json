@@ -112,6 +112,10 @@
       "types": "./dist/public-audit-rubric-v3-score.d.ts",
       "import": "./dist/public-audit-rubric-v3-score.js"
     },
+    "./public-audit-score-v3-security-v1": {
+      "types": "./dist/public-audit-score-v3-security-v1.d.ts",
+      "import": "./dist/public-audit-score-v3-security-v1.js"
+    },
     "./public-audit-published-security-dimension-v1": {
       "types": "./dist/public-audit-published-security-dimension-v1.d.ts",
       "import": "./dist/public-audit-published-security-dimension-v1.js"

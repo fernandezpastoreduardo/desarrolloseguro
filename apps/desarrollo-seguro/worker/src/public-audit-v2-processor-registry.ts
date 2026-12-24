@@ -20,6 +20,7 @@ import {
   resolvePublicAuditV2ScoreV3Enabled,
 } from "./public-audit-v2-score-v3-config.js";
 import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
+import { resolvePublicAuditV3SecurityScoreEnabled } from "./public-audit-v3-security-producer.js";
 import {
   createDefaultPublicAuditTrackerCatalogV2,
   type PublicAuditTrackerCatalogV2,
@@ -64,8 +65,10 @@ export function selectPublicAuditV2ProcessorFactory(
   // aborte el arranque (T5b, F3-2). Las dimensiones solo importan con la nota V3 encendida.
   const scoreV3Enabled = resolvePublicAuditV2ScoreV3Enabled(environment);
   const publishDimensions = resolvePublicAuditV2ScoreV3DimensionsPublishEnabled(environment);
+  // SEC4W-2: la nota con Seguridad solo cambia la salida con la nota V3 encendida y su propia bandera encendida.
+  const securityScore = resolvePublicAuditV3SecurityScoreEnabled(environment);
   const scoreV3: PublicAuditScoreV3PublicationOption = scoreV3Enabled
-    ? { enabled: true, publishDimensions }
+    ? { enabled: true, publishDimensions, ...(securityScore ? { securityScore: true } : {}) }
     : { enabled: false };
   const transportFactsEnabled = resolvePublicAuditV2TransportFactsEnabled(environment);
   const securityDimension = resolvePublicAuditV2SecurityDimensionEnabled(environment);

@@ -1,8 +1,15 @@
 # Auditoría pública: nota V3 con Seguridad (pesos fijos 35/35/10/20)
 
-**Estado de la unidad SEC4W-1: núcleo puro de la nota y aviso de la tarjeta.** El productor de informes V3, la
-bandera de activación, los textos de la Consulta 30 y las mediciones C1–C5 conectadas a la nota no están
-implementados todavía. Esta unidad no cambia la nota de ningún informe publicado ni la salida actual.
+**Estado:** SEC4W-1 (núcleo puro y aviso de la tarjeta) y SEC4W-2, punto 1 (productor de la nota con Seguridad detrás
+de la bandera `DS_PUBLIC_AUDIT_V3_SECURITY_SCORE_ENABLED`, apagada por defecto en código y en `compose.production.yaml`).
+Con la bandera apagada la salida no cambia (golden `public-audit-v2-flags-off-golden.spec.ts`). Con la bandera
+encendida, la nota con Seguridad se publica en `scoreV3` (`worker/src/public-audit-v3-security-producer.ts`) solo con
+observación esencial completa, la nota V3 encendida (`DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED=true`) y la dimensión de
+seguridad encendida; si no, Seguridad queda no evaluada. Convenciones del productor: una dimensión resuelve si no aplica
+o si está puntuada con todos sus controles evaluados (m = n); privacidad, legal y rendimiento entran con m = n = 1
+hasta aplicar los recuentos del dictamen 37; N = dimensiones resueltas de M = 4. El informe conserva `rubricVersion`
+v2: pasar la rúbrica a v3 queda pendiente. Pendientes: textos de la Consulta 30, mediciones C1–C5 a la nota, C6 «no
+medido», dictamen 37 (pesos por control, regla de cookies compartidas).
 
 Fuentes: dictamen 31 (Seguridad y pesos fijos), dictamen 33 y Consulta 30 (fórmula y renormalización), dictamen 34
 (topes, penalizaciones), dictamen 35 (penalización compartida de L1/L3, punto 7). Si un dictamen choca con una

@@ -25,6 +25,10 @@ import {
 } from "./public-audit-v2-score-v3-publication.js";
 import { buildPublishedSecurityDimensionV2 } from "./public-audit-v2-security-dimension-publication.js";
 import { buildPublicAuditScoreV3PublicationSource } from "./public-audit-v2-score-v3-source.js";
+import type { PublicAuditPublishedScoreV3V2 } from "@desarrolloseguro/core/public-audit-published-score-v3-v2";
+import { evaluatePublicAuditSecurityDimensionV1 } from "@desarrolloseguro/core/public-audit-security-dimension-v1";
+import { projectSecurityDimensionFactsV2 } from "./public-audit-security-dimension-facts-v2.js";
+import { publishPublicAuditScoreV3Security, securityDimensionStateOf } from "./public-audit-v3-security-producer.js";
 
 const INPUT_KEYS = [
   "runComposition", "reportId", "findings", "modelAdvisories", "factGroups", "sources", "legalConsequences",
@@ -82,7 +86,7 @@ export function composePublicAuditReportV2(
     const evidence = input.performanceMeasurements === undefined
       ? composition.evidence
       : [...composition.evidence, ...performanceEvidenceOf(input.performanceMeasurements)];
-    const scoreV3 = resolvePublicAuditScoreV3ForReport(
+    const scoreV3 = securityScoreV3For(input, composition, evidence) ?? resolvePublicAuditScoreV3ForReport(
       scoreV3OptionFor(input, composition, evidence),
       composition.run.coverage.essentialObservationStatus,
     );
@@ -153,6 +157,37 @@ function scoreV3OptionFor(
       ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
     }),
   };
+}
+
+/**
+ * SEC4W-2: nota V3 con Seguridad. Solo con la opción `securityScore`, observación completa y entrada construida; en
+ * cualquier otro caso devuelve `undefined` y el bloque es el de siempre. Con la dimensión de seguridad apagada,
+ * Seguridad queda no evaluada (informe provisional), nunca como cero.
+ */
+function securityScoreV3For(
+  input: PublicAuditReportComposerV2Input,
+  composition: PublicAuditRunComposerV2Result,
+  evidence: PublicAuditPublishedEvidenceV1[],
+): PublicAuditPublishedScoreV3V2 | undefined {
+  const option = input.scoreV3;
+  if (option === undefined || !option.enabled || option.securityScore !== true ||
+      composition.run.coverage.essentialObservationStatus !== "complete") {
+    return undefined;
+  }
+  const sourceOption = scoreV3OptionFor(input, composition, evidence);
+  if (sourceOption === undefined || !sourceOption.enabled || sourceOption.source === undefined) return undefined;
+  const security = input.securityDimension === true
+    ? securityDimensionStateOf(evaluatePublicAuditSecurityDimensionV1(
+      projectSecurityDimensionFactsV2({ evidence: composition.run.deterministicMeasurements.evidence }),
+      true,
+    ))
+    : { status: "not_evaluated" as const };
+  return publishPublicAuditScoreV3Security({
+    essentialObservation: "complete",
+    dimensions: sourceOption.source.dimensions,
+    activeFindings: sourceOption.source.activeFindings,
+    security,
+  });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
