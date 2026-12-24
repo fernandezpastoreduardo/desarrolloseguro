@@ -228,6 +228,90 @@ describePostgres.sequential("public audit report retention with linked jobs Post
     expect(await reportExists(heldReportId)).toBe(true);
   });
 
+  // Decisión del desarrollador (2026-12-24): resumen con huella tras 90 días, sustitución y plazo de 12 meses.
+  async function reportHash(id: string): Promise<string> {
+    const result = await admin.query<{ sha: string }>(
+      "SELECT encode(sha256(convert_to(report_json::text, 'UTF8')), 'hex') AS sha FROM public.ds_public_audit_reports WHERE id = $1",
+      [id],
+    );
+    return result.rows[0]!.sha;
+  }
+
+  async function summaryOf(id: string): Promise<{ report_id: string; hostname: string; status: string; score_value: number | null; report_sha256: string } | undefined> {
+    const result = await admin.query<{ report_id: string; hostname: string; status: string; score_value: number | null; report_sha256: string }>(
+      `SELECT report_id, hostname, status, score_value, report_sha256
+       FROM public.ds_public_audit_report_summaries WHERE report_id = $1`,
+      [id],
+    );
+    return result.rows[0];
+  }
+
+  it("keeps a summary with the report hash after the detail is purged", async () => {
+    const hostname = await seedDomain();
+    const reportId = await seedReport(hostname, EXPIRED_DAYS);
+    const expectedHash = await reportHash(reportId);
+
+    await admin.query("SELECT public.ds_purge_expired_reports($1)", [cutoffDaysAgo(REPORT_WINDOW_DAYS)]);
+
+    expect(await reportExists(reportId)).toBe(false);
+    expect(await summaryOf(reportId)).toEqual({
+      report_id: reportId,
+      hostname,
+      status: "complete",
+      score_value: null,
+      report_sha256: expectedHash,
+    });
+    const columns = await admin.query<{ count: number }>(
+      `SELECT count(*)::integer AS count FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'ds_public_audit_report_summaries' AND column_name = 'report_json'`,
+    );
+    expect(columns.rows[0]?.count).toBe(0);
+  });
+
+  it("does not keep a summary for a report substituted by a newer report of the same domain", async () => {
+    const hostname = await seedDomain();
+    const substitutedId = await seedReport(hostname, EXPIRED_DAYS);
+    const newerId = await seedReport(hostname, 50);
+
+    await admin.query("SELECT public.ds_purge_expired_reports($1)", [cutoffDaysAgo(REPORT_WINDOW_DAYS)]);
+
+    expect(await reportExists(substitutedId)).toBe(false);
+    expect(await summaryOf(substitutedId)).toBeUndefined();
+    expect(await reportExists(newerId)).toBe(true);
+    expect(await summaryOf(newerId)).toBeUndefined();
+  });
+
+  it("removes the summary of a report older than twelve months", async () => {
+    const hostname = await seedDomain();
+    const reportId = await seedReport(hostname, 400);
+
+    await admin.query("SELECT public.ds_purge_expired_reports($1)", [cutoffDaysAgo(REPORT_WINDOW_DAYS)]);
+
+    expect(await reportExists(reportId)).toBe(false);
+    expect(await summaryOf(reportId)).toBeUndefined();
+  });
+
+  it("keeps an expired report and creates no summary while its hold is active", async () => {
+    const hostname = await seedDomain();
+    const reportId = await seedReport(hostname, EXPIRED_DAYS);
+    await seedPublishedEvidence(reportId, "active");
+
+    await admin.query("SELECT public.ds_purge_expired_reports($1)", [cutoffDaysAgo(REPORT_WINDOW_DAYS)]);
+
+    expect(await reportExists(reportId)).toBe(true);
+    expect(await summaryOf(reportId)).toBeUndefined();
+  });
+
+  it("rejects updates to the summary table", async () => {
+    const hostname = await seedDomain();
+    const reportId = await seedReport(hostname, EXPIRED_DAYS);
+    await admin.query("SELECT public.ds_purge_expired_reports($1)", [cutoffDaysAgo(REPORT_WINDOW_DAYS)]);
+
+    await expect(
+      admin.query("UPDATE public.ds_public_audit_report_summaries SET status = 'incomplete' WHERE report_id = $1", [reportId]),
+    ).rejects.toThrow("public_audit_report_summary_immutable");
+  });
+
   it("applies migrations 103 and 105 twice; the registry has no foreign key to reports", async () => {
     for (const file of [MIGRATION_103, MIGRATION_105]) {
       const sql = readFileSync(file, "utf8");

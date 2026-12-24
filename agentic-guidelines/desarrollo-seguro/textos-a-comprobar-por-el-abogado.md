@@ -76,3 +76,11 @@ Provisionales en registro llano. Fuente: `apps/desarrollo-seguro/web/src/public-
 | DS-1 | Subtítulo de «Notas por partes» con notas | Resultado de las partes que ya medimos. Las demás se incorporarán en futuras versiones de la evaluación. | Provisional; sustituye, solo con notas, al subtítulo aprobado «Dimensiones previstas para futuras versiones de la evaluación.», que deja de ser exacto. |
 | DS-2 | Frase bajo el subtítulo, con notas | Cada parte se calcula por separado. Una parte sin cifra no se mide en este informe y no suma ni resta en la evaluación global. | Provisional; sustituye, solo con notas, a «Todavía no calculamos puntuaciones independientes por dimensión…». |
 | DS-3 | Estado de una parte medida sin cifra | «No aplica» (la parte no corresponde a este sitio) y «No evaluada» (no se pudo medir en este informe) | Reutiliza etiquetas aprobadas en otros bloques (dictámenes n.º 16 y n.º 18); su uso como estado de una dimensión está sin comprobar. |
+
+## Retención de informes públicos (decisión del desarrollador, 2026-12-24; R1)
+
+Frase añadida a la política publicada (`desarrollo-seguro/politica-de-privacidad.html`, párrafo de informes). **No aprobada literalmente por el abogado**: el dictamen 34 (A1) fija el régimen, pero no el texto. Se publica porque describe lo que implementa el código (migración 105 y purga diaria); cualquier cambio del código o del plazo exige revisar esta frase.
+
+| Id | Dónde se ve | Literal provisional | Estado |
+|---|---|---|---|
+| RET-1 | Política de privacidad, párrafo de informes (tras «…algo más de 90 días.») | «Después se conserva un resumen con la fecha, la puntuación y una huella (hash) del informe, sin evidencia personal ni cruda, durante como máximo 12 meses o hasta que el dominio reciba un informe posterior, lo que ocurra antes. Una conservación excepcional por reclamación o investigación se limita al expediente afectado.» | **No aprobado literalmente.** Régimen del dictamen 34 (A1), no su redacción. Pendiente de revisión jurídica. |
