@@ -663,3 +663,21 @@ Decisiones:
 **Ampliación P-4b (decisión del desarrollador 2026-12-24: el siguiente paso aparece «En curso»; el agente principal recomendó un indicador genérico por no inventar progreso):** cuando el último evento publicado de una fase es `completed`, el trabajo sigue `running` y existe una fase siguiente, esa fase se muestra «En curso» (estado visible y accesible «En curso», brillo, icono animado, `aria-current="step"`, panel «Qué estamos comprobando» con su texto) en lugar de «Pendiente» sin ningún paso en curso. Reglas: (a) solo con `job.state === "running"`; nunca en cola, `complete`, `incomplete` ni `failed`; (b) si la fase publicada es la final (`assembly`) no hay «siguiente»: sigue la transición con la barra fina y el texto «Terminada la última fase. Estamos dejando el informe listo; esta página se actualiza sola.» (copy provisional); (c) es un estado derivado de la etapa publicada, que ya es monótona (`hold-stage-floor`): el `started` real de esa fase u otro evento prevalece y nunca retrocede; (d) con movimiento reducido, borde fijo; (e) la barra de transición solo aparece sin avance publicado o tras la fase final, porque con siguiente fase la lista ya muestra actividad; (f) el anuncio `aria-live` incluye «Paso N de 7: …, en curso» una vez por cambio de paso, idéntico entre sondeos. Sustituye en lo contrario al punto 2.
 
 Criterios de aceptación: pruebas del presentador (`motion`) y de la lista y el panel (fase en curso: brillo e icono y ninguna barra; transición: barra y ningún brillo ni icono animado; terminado, fallido y en cola: nada); e2e con recuento de `document.getAnimations()` (en curso: brillo e icono, sin punto pulsante en el panel; transición: solo la barra; reduced-motion: 0); capturas a 390 y 1440, claro y oscuro, sin desbordamiento ni peticiones externas; Lighthouse de `v2-progress` y `v2-report` por encima de 96.
+
+## P-5. «Nota no disponible»: lista de observaciones que bloquean la nota
+
+Decisión del desarrollador (modal 2026-12-24). Alcance: bloque de veredicto del informe V2; no cambia la cobertura, la nota ni el motor. Complementa `public-audit-v2-observation-causes.md`.
+
+Problema: con nota no disponible solo se mostraba la primera entrada de `coverage.unobserved` y las causas nuevas caían en «Causa técnica registrada».
+
+Reglas:
+
+1. **Elementos.** Sección «Qué faltó para calcular la nota» (`h3`, lista `ul` semántica, `role="status"`): una entrada por observación esencial no completada, con el control en negrita y la causa llana. No depende del color.
+2. **Derivación (`selectBlockingObservations`).** Todas las entradas de `coverage.unobserved` más la medición `DS-HDR-01` de `deterministicMeasurements.observations` si no está observada y trae `causeCode`, sin duplicar el control. Sin dato no se inventa nada.
+3. **Orden.** Consentimiento (`DS-CONSENT-01`), cabeceras (`DS-HDR-01`), resto por orden de cobertura.
+4. **Etiquetas.** Causa llana (texto principal) en `copy/blocking-observation-copy.ts` para las `headers_*` y `consent_browser_*` nuevas y las legacy `headers_metadata_unavailable` y `consent_observation_failed`. Rótulo técnico en `CAUSE_LABELS`, dentro de un plegable cerrado.
+5. **Causa desconocida.** Texto llano «No se pudo completar esta comprobación.»; nunca el código crudo ni «Causa técnica registrada» como texto principal; sin rótulo técnico.
+6. **Respaldo.** Sin ninguna entrada se conserva el bloque anterior «Etapa/Causa».
+7. **Vocabulario.** Sin «cumple/incumple/vulnerable/infracción/ilegal»; ninguna causa culpa al sitio. Textos provisionales listados para el abogado.
+
+Criterios de aceptación: pruebas de presentador y vista (consentimiento y cabeceras, solo una, legacy, desconocida, orden, plegable cerrado, sin código crudo); golden de Luna regenerado; e2e a 390 y 1440 sin desbordamiento (`scrollWidth === innerWidth`) y solo host local; Lighthouse de `v2-report` móvil medido por el nodo antes del PR.

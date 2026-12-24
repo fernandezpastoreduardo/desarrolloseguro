@@ -5,6 +5,7 @@ import { legalFindingCardId } from "./legal-finding-card-id.js";
 import { technicalFindingCardId } from "./technical-finding-card-id.js";
 import { getScoreReasonLabel } from "../public-audit-report-score-reason.js";
 import type { PublicAuditReport } from "../report-block.js";
+import { selectBlockingObservations, type BlockingObservation } from "./blocking-observations.js";
 
 export type VerdictScore =
   | {
@@ -15,7 +16,7 @@ export type VerdictScore =
     /** Solo con `scoreV3`: la nota se calculó con las comprobaciones evaluables (dictamen 16, D6). */
     readonly provisional: boolean;
   }
-  | { readonly kind: "unavailable"; readonly reason: string; readonly stage: string | null; readonly cause: string | null };
+  | { readonly kind: "unavailable"; readonly reason: string; readonly stage: string | null; readonly cause: string | null; readonly blocking: readonly BlockingObservation[] };
 
 export type VerdictCap = { readonly key: string; readonly label: string; readonly groupTitles: readonly string[] };
 
@@ -57,6 +58,7 @@ function selectUnavailable(report: PublicAuditReport, reason: string): VerdictSc
     reason,
     stage: stage ? getStageLabel(stage) : null,
     cause: cause ? getCauseLabel(cause) : null,
+    blocking: selectBlockingObservations(report),
   };
 }
 
