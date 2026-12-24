@@ -227,6 +227,30 @@ describe("computePartialNoteV1 (dictamen 26.3)", () => {
     });
   });
 
+  it("accepts an integer 0-100 as express partial credit per criterion", () => {
+    const { profile } = build([
+      ["d1", "A", 45, "superado"],
+      ["d2", "A", 55, "superado"],
+    ]);
+    expect(computePartialNoteV1(profile, { d1: 80, d2: 40 })).toMatchObject({
+      kind: "con_cifra",
+      // (45·80 + 55·40) / 100 = 58
+      notaSinTope: 58,
+      valor: 50,
+      pesoEvaluado: 100,
+    });
+  });
+
+  it("rejects a partial credit outside 0-100 or not an integer", () => {
+    const { profile } = build([
+      ["d1", "A", 1, "superado"],
+      ["d2", "A", 1, "superado"],
+    ]);
+    for (const credit of [101, -1, 50.5, Number.NaN]) {
+      expect(() => computePartialNoteV1(profile, { d1: 10, d2: credit })).toThrow();
+    }
+  });
+
   it("rejects a non-integer weight instead of rounding it", () => {
     const { profile, results } = ONE_DIM([["c1", 1.5, "superado"]]);
     expect(() => computePartialNoteV1(profile, results)).toThrow();

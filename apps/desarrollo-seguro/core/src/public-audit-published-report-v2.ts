@@ -56,6 +56,7 @@ import {
   parseOptionalPublishedScoreV3V2,
   type PublicAuditPublishedScoreV3V2,
 } from "./public-audit-published-score-v3-v2.js";
+import { parseOptionalPublishedPartialNoteV1, type PublicAuditPublishedPartialNoteV1 } from "./public-audit-published-partial-note-v1.js";
 
 export const PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 = "public-audit-published-report-v2" as const;
 export const PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 = "public-audit-fact-grouping-v1" as const;
@@ -98,6 +99,8 @@ export type PublicAuditPublishedReportV2 = Omit<
   consentStage?: PublicAuditPublishedConsentStageV2;
   /** Opcional: nota V3 sin `sealAllowed` (el sello no se publica en el MVP). Ausente en informes anteriores. */
   scoreV3?: PublicAuditPublishedScoreV3V2;
+  /** Opcional y aditivo: nota parcial numérica v1 (provisional, fuera de rankings). Ausente con la bandera apagada. */
+  partialNoteV1?: PublicAuditPublishedPartialNoteV1;
   timeline: Array<PublicAuditPublishedReportV1["timeline"][number] & { diagnosticCode?: "assessment_incomplete" }>;
   coverage: Omit<PublicAuditPublishedReportV1["coverage"], "unobserved"> & {
     unobserved: Array<PublicAuditPublishedReportV1["coverage"]["unobserved"][number] & { diagnosticCode: "assessment_incomplete" }>;
@@ -148,7 +151,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       "evidence", "recipientObservationStatus", "dataFlows", "legalConsequences", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "scoreV3"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+    if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "scoreV3", "partialNoteV1"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
         input.rubricVersion !== "public-audit-rubric-v2" ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId ||
@@ -220,6 +223,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       ...optionalLegitimateInterestOptions(input),
       ...parseOptionalPublishedConsentStageV2(input),
       ...parseOptionalPublishedScoreV3V2(input, findings),
+      ...parseOptionalPublishedPartialNoteV1(input),
       ...optionalPerformanceMeasurements(input, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef)),
       ...optionalAccessibilityMeasurements(input),
       ...optionalVisualRecognitionMeasurements(input),
@@ -268,7 +272,7 @@ function parseReport(
       "evidence", "recipientObservationStatus", "dataFlows", "legalConsequences", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, v2Keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "scoreV3"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+    if (!hasExactKeys(input, v2Keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "scoreV3", "partialNoteV1"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
         input.rubricVersion !== "public-audit-rubric-v2" ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId) invalid();
@@ -365,6 +369,7 @@ function parseReport(
       ...optionalLegitimateInterestOptions(input),
       ...parseOptionalPublishedConsentStageV2(input),
       ...parseOptionalPublishedScoreV3V2(input, findings),
+      ...parseOptionalPublishedPartialNoteV1(input),
       ...optionalPerformanceMeasurements(input, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef)),
       ...optionalAccessibilityMeasurements(input),
       ...optionalVisualRecognitionMeasurements(input),

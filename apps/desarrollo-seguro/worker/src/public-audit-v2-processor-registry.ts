@@ -18,6 +18,7 @@ import {
   resolvePublicAuditV2ScoreV3DimensionsPublishEnabled,
   resolvePublicAuditV2ScoreV3Enabled,
 } from "./public-audit-v2-score-v3-config.js";
+import { resolvePublicAuditV2PartialNoteV1Enabled } from "./public-audit-v2-partial-note-v1-config.js";
 import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 import {
   createDefaultPublicAuditTrackerCatalogV2,
@@ -61,8 +62,10 @@ export function selectPublicAuditV2ProcessorFactory(
   // aborte el arranque (T5b, F3-2). Las dimensiones solo importan con la nota V3 encendida.
   const scoreV3Enabled = resolvePublicAuditV2ScoreV3Enabled(environment);
   const publishDimensions = resolvePublicAuditV2ScoreV3DimensionsPublishEnabled(environment);
+  const partialNoteV1Enabled = resolvePublicAuditV2PartialNoteV1Enabled(environment);
+  if (partialNoteV1Enabled && !scoreV3Enabled) throw new Error("public_audit_v2_partial_note_v1_requires_score_v3");
   const scoreV3: PublicAuditScoreV3PublicationOption = scoreV3Enabled
-    ? { enabled: true, publishDimensions }
+    ? { enabled: true, publishDimensions, ...(partialNoteV1Enabled ? { partialNoteV1: true } : {}) }
     : { enabled: false };
   const transportFactsEnabled = resolvePublicAuditV2TransportFactsEnabled(environment);
   if (!resolvePublicAuditV2BrowserEnabled(environment)) {

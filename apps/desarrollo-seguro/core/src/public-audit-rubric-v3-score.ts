@@ -4,8 +4,9 @@
  *
  * Recibe notas por dimensión, estados de etapa e hallazgos activos y devuelve
  * nota, tope aplicado, cobertura, completitud, provisionalidad y permiso de sello.
- * No conoce informes, API ni textos. Los pesos se reciben como parámetro porque
- * aún no están aprobados (pregunta abierta 2 de la spec).
+ * No conoce informes, API ni textos. Los pesos se reciben como parámetro: el valor vigente (45/45/10; con
+ * rendimiento bajo, 40/40/20) está en el worker (`PUBLIC_AUDIT_SCORE_V3_WEIGHTS_V1`) y decidido en
+ * `public-audit-v2-scoring-dimensions.md`, sección «Nota final».
  */
 
 export const DIMENSION_KEYS = ["privacy", "legal", "performance"] as const;

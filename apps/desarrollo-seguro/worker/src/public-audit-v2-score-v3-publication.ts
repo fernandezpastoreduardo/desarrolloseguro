@@ -35,6 +35,8 @@ export type PublicAuditScoreV3PublicationOption =
   | {
     readonly enabled: true;
     readonly publishDimensions?: boolean;
+    /** Nota parcial numérica v1 (`partialNoteV1`): solo con la nota V3 encendida. Ausente o `false`, el informe no la lleva. */
+    readonly partialNoteV1?: boolean;
     readonly source?: PublicAuditScoreV3PublicationSource;
   };
 

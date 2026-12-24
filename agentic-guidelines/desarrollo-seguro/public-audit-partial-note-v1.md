@@ -74,10 +74,24 @@ Nota del caso 4: con pesos 30 Sup y 10 Fal y 50 Sup, `pesoSuperado = 80`, `pesoE
 (el NoEv de 10 queda fuera). Evaluado 90 % ≥ 50 %. Nota = floor((200×80 + 90)/(2×90)) = floor(16090/180) = floor(89,39) = 89.
 Se fija la tabla con este resultado: `notaSinTope: 89`.
 
+## Dimensiones V3
+
+Decisión del desarrollador, 2026-12-24. El abogado confirmó los 4 criterios del dictamen 29.B y debe revisar el uso de la
+puntuación de dimensión como crédito parcial expreso.
+
+- Cada dimensión V3 medida es un criterio con su peso (`privacy` 45, `legal` 45, `performance` 10; tabla normal de
+  `PUBLIC_AUDIT_SCORE_V3_WEIGHTS_V1`) y su puntuación entera 0-100 como crédito parcial.
+- Denominador: suma de pesos de las dimensiones medidas. Numerador: suma de peso × puntuación.
+- `not_applicable` queda fuera de numerador y denominador (dimensión excluida). `not_evaluated` es no evaluada: baja la cobertura.
+- Valor mostrado = `min(nota, 50)`. Sin cifra si se midió menos del 50 % del peso del perfil.
+- Fuera de rankings y comparativas; siempre provisional, con cobertura y completitud.
+- Activación: bandera `DS_PUBLIC_AUDIT_V2_PARTIAL_NOTE_V1_ENABLED`, apagada por defecto en código. Requiere la nota V3 encendida
+  (si no, el arranque aborta). El campo `partialNoteV1` del informe es opcional y aditivo; sin la bandera el informe no cambia.
+
 ## Decisiones y puntos no cubiertos por el dictamen
 
-- Criterio fallido: 0 puntos. Crédito parcial solo si la rúbrica lo declara expresamente (dictamen 29.B). La rúbrica V3
-  (`public-audit-rubric-v3-score.ts`) no lo declara por criterio, así que el módulo no lo admite.
+- Criterio fallido: 0 puntos. Crédito parcial solo si la rúbrica lo declara expresamente. El módulo admite un resultado
+  entero 0-100 como crédito parcial expreso; las dimensiones V3 lo usan (ver «Dimensiones V3»).
 - Dictamen 29.B (2026-12-24, decidido por el abogado; sustituye a la decisión previa de «no hay crédito parcial» como supuesto
   abierto y a la pregunta 5 sobre `excluidaDeRankings`): fuera de rankings y comparativas incluso al 100 %; siempre provisional,
   con cobertura y completitud; no equivale a la nota global ordinaria. Los puntos de numerador y redondeo ya coinciden con la regla 4.

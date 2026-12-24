@@ -22,7 +22,13 @@ export type PartialNoteProfileV1 = {
   readonly excludedDimensions: readonly string[];
 };
 
-export type PartialNoteResultsV1 = Readonly<Record<string, PartialNoteStatusV1>>;
+/**
+ * Resultado de un criterio: estado cerrado, o un entero 0-100 que es crédito parcial expreso (p. ej. la puntuación de una
+ * dimensión V3, decisión del desarrollador 2026-12-24). `superado` vale 100 y `fallido` vale 0.
+ */
+export type PartialNoteCreditV1 = PartialNoteStatusV1 | number;
+
+export type PartialNoteResultsV1 = Readonly<Record<string, PartialNoteCreditV1>>;
 
 /** Tope de la cifra publicada (dictamen 26.3). */
 export const PARTIAL_NOTE_PUBLISHED_CAP_V1 = 50;
@@ -71,21 +77,19 @@ export function computePartialNoteV1(
   const excluded = new Set(profile.excludedDimensions);
   let pesoPerfil = 0;
   let pesoEvaluado = 0;
-  let pesoSuperado = 0;
+  let puntosPonderados = 0;
   let sinResultado = 0;
 
   for (const criterion of profile.criteria) {
     if (excluded.has(criterion.dimension)) continue;
     pesoPerfil += criterion.weight;
-    const status = results[criterion.id];
-    if (status === "superado") {
-      pesoEvaluado += criterion.weight;
-      pesoSuperado += criterion.weight;
-    } else if (status === "fallido") {
-      pesoEvaluado += criterion.weight;
-    } else {
+    const credit = results[criterion.id];
+    if (credit === "no_evaluado" || credit === undefined) {
       sinResultado += 1;
+      continue;
     }
+    pesoEvaluado += criterion.weight;
+    puntosPonderados += criterion.weight * creditPoints(credit);
   }
 
   if (pesoPerfil === 0) throw new Error(INVALID);
@@ -104,7 +108,8 @@ export function computePartialNoteV1(
     return { kind: "sin_cifra", ...common };
   }
 
-  const notaSinTope = Math.floor((200 * pesoSuperado + pesoEvaluado) / (2 * pesoEvaluado));
+  // nota = puntosPonderados / pesoEvaluado (entero), redondeada al entero más próximo con .5 hacia arriba.
+  const notaSinTope = Math.floor((2 * puntosPonderados + pesoEvaluado) / (2 * pesoEvaluado));
   return {
     kind: "con_cifra",
     ...common,
@@ -131,9 +136,19 @@ function validateInput(profile: PartialNoteProfileV1, results: PartialNoteResult
 
   for (const id of Object.keys(results)) {
     if (!ids.has(id)) throw new Error(INVALID);
-    const status = results[id];
-    if (status === undefined || !STATUSES.has(status)) throw new Error(INVALID);
+    if (!isValidCredit(results[id])) throw new Error(INVALID);
   }
+}
+
+function isValidCredit(credit: PartialNoteCreditV1 | undefined): credit is PartialNoteCreditV1 {
+  if (typeof credit === "number") return Number.isInteger(credit) && credit >= 0 && credit <= 100;
+  return credit !== undefined && STATUSES.has(credit);
+}
+
+/** Puntos 0-100 de un resultado evaluado. Solo se llama con resultados evaluados o validados. */
+function creditPoints(credit: PartialNoteCreditV1): number {
+  if (typeof credit === "number") return credit;
+  return credit === "superado" ? 100 : 0;
 }
 
 /** Un criterio de dimensión excluida no necesita resultado: no entra en el perfil aplicable. */

@@ -68,6 +68,18 @@
       "types": "./dist/public-audit-published-score-v3-v2.d.ts",
       "import": "./dist/public-audit-published-score-v3-v2.js"
     },
+    "./public-audit-partial-note-v1": {
+      "types": "./dist/public-audit-partial-note-v1.d.ts",
+      "import": "./dist/public-audit-partial-note-v1.js"
+    },
+    "./public-audit-partial-note-dimensions-v1": {
+      "types": "./dist/public-audit-partial-note-dimensions-v1.d.ts",
+      "import": "./dist/public-audit-partial-note-dimensions-v1.js"
+    },
+    "./public-audit-published-partial-note-v1": {
+      "types": "./dist/public-audit-published-partial-note-v1.d.ts",
+      "import": "./dist/public-audit-published-partial-note-v1.js"
+    },
     "./public-audit-published-copy-v1": {
       "types": "./dist/public-audit-published-copy-v1.d.ts",
       "import": "./dist/public-audit-published-copy-v1.js"

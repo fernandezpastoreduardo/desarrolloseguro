@@ -24,6 +24,7 @@ import {
   type PublicAuditScoreV3PublicationOption,
 } from "./public-audit-v2-score-v3-publication.js";
 import { buildPublicAuditScoreV3PublicationSource } from "./public-audit-v2-score-v3-source.js";
+import { resolvePublicAuditPartialNoteV1ForReport } from "./public-audit-v2-partial-note-v1.js";
 
 const INPUT_KEYS = [
   "runComposition", "reportId", "findings", "modelAdvisories", "factGroups", "sources", "legalConsequences",
@@ -33,6 +34,7 @@ const INPUT_KEYS = [
 const OPTIONAL_INPUT_KEYS = [
   "legitimateInterestOptions", "performanceMeasurements", "consentStage", "scoreV3", "nonExemptCookiesBeforeChoice",
 ];
+
 
 export type PublicAuditReportComposerV2Input = {
   runComposition: PublicAuditRunComposerV2Result;
@@ -78,10 +80,12 @@ export function composePublicAuditReportV2(
     const evidence = input.performanceMeasurements === undefined
       ? composition.evidence
       : [...composition.evidence, ...performanceEvidenceOf(input.performanceMeasurements)];
+    const scoreOption = scoreV3OptionFor(input, composition, evidence);
     const scoreV3 = resolvePublicAuditScoreV3ForReport(
-      scoreV3OptionFor(input, composition, evidence),
+      scoreOption,
       composition.run.coverage.essentialObservationStatus,
     );
+    const partialNoteV1 = resolvePublicAuditPartialNoteV1ForReport(scoreOption);
     const report = assemblePublicAuditReportV2({
       reportId: input.reportId,
       run: composition.run,
@@ -101,6 +105,7 @@ export function composePublicAuditReportV2(
       ...(input.performanceMeasurements === undefined ? {} : { performanceMeasurements: input.performanceMeasurements }),
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
       ...(scoreV3 === undefined ? {} : { scoreV3 }),
+      ...(partialNoteV1 === undefined ? {} : { partialNoteV1 }),
     }, causalValidation, requestedUrl404Context);
     return { run: composition.run, report };
   } catch (error) {
@@ -133,6 +138,7 @@ function scoreV3OptionFor(
   return {
     enabled: true,
     ...(option.publishDimensions === undefined ? {} : { publishDimensions: option.publishDimensions }),
+    ...(option.partialNoteV1 === undefined ? {} : { partialNoteV1: option.partialNoteV1 }),
     source: buildPublicAuditScoreV3PublicationSource({
       factGroups: input.factGroups,
       rubricGroups: rubric.groups,
