@@ -283,4 +283,6 @@ test("el deploy invoca la retención antes del primer docker build, en modo appl
   assert.ok(firstBuild > call, "la retención debe correr antes del primer docker build");
   assert.match(deploy, /development-security-retention\.sh --mode apply --releases-root \/opt\/desarrollo-seguro\/releases --current "\$PWD"/u);
   assert.match(deploy, /retention_rc -eq 3/u, "el código 3 (umbral) debe abortar el deploy");
+  // El script se commitea sin bit de ejecución: el deploy debe invocarlo con bash, no por ruta.
+  assert.match(deploy, /^bash scripts\/development-security-retention\.sh --mode apply /mu, "invocar con bash");
 });

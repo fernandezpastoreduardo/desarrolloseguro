@@ -33,7 +33,7 @@ fi
 # queda menos del 10 % libre (código 3) el deploy aborta sin tocar contenedores. Otros
 # fallos de poda se avisan y no detienen un despliegue sano.
 retention_rc=0
-scripts/development-security-retention.sh --mode apply --releases-root /opt/desarrollo-seguro/releases --current "$PWD" || retention_rc=$?
+bash scripts/development-security-retention.sh --mode apply --releases-root /opt/desarrollo-seguro/releases --current "$PWD" || retention_rc=$?
 if (( retention_rc -eq 3 )); then
   printf 'development_security_disk_threshold_failed_deploy_aborted\n' >&2
   exit 3
