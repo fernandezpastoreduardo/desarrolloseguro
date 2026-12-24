@@ -116,6 +116,10 @@
       "types": "./dist/public-audit-score-v3-security-v1.d.ts",
       "import": "./dist/public-audit-score-v3-security-v1.js"
     },
+    "./public-audit-privacy-legal-controls-v3": {
+      "types": "./dist/public-audit-privacy-legal-controls-v3.d.ts",
+      "import": "./dist/public-audit-privacy-legal-controls-v3.js"
+    },
     "./public-audit-published-security-dimension-v1": {
       "types": "./dist/public-audit-published-security-dimension-v1.d.ts",
       "import": "./dist/public-audit-published-security-dimension-v1.js"

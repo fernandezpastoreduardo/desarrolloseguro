@@ -9,7 +9,8 @@
  * - una dimensión «resuelve» si está puntuada con todos sus controles evaluados (m = n) o si no aplica; una puntuada
  *   con controles sin evaluar no resuelve y hace el informe provisional;
  * - N = dimensiones resueltas, M = 4 (privacidad, cumplimiento legal, rendimiento y seguridad).
- * Privacidad y cumplimiento legal entran con m = n = 1 mientras no se apliquen los recuentos de control del dictamen 37.
+ * Privacidad (n = 4) y cumplimiento legal (n = 3) entran con los controles medidos del dictamen 37, punto 1 (SEC4W-5); el
+ * rendimiento sigue con m = n = 1.
  */
 import {
   assessPublicAuditScoreV3WithSecurity,
@@ -20,7 +21,9 @@ import {
 import type { PublicAuditPublishedScoreV3V2 } from "@desarrolloseguro/core/public-audit-published-score-v3-v2";
 import type { ActiveFinding, DimensionKey, DimensionState } from "@desarrolloseguro/core/public-audit-rubric-v3-score";
 import type { SecurityDimensionResultV1 } from "@desarrolloseguro/core/public-audit-security-dimension-v1";
+import { controlCountsV3 } from "@desarrolloseguro/core/public-audit-privacy-legal-controls-v3";
 import { resolveAppliedCapFindingRef } from "./public-audit-v2-score-v3-adapter.js";
+import type { PrivacyLegalControlMeasurementV3 } from "./public-audit-privacy-legal-control-measurement-v3.js";
 
 /** Bandera del productor. Ausente o `false`: apagado. Cualquier otro valor distinto de `true` aborta el arranque. */
 export function resolvePublicAuditV3SecurityScoreEnabled(environment: NodeJS.ProcessEnv): boolean {
@@ -44,6 +47,11 @@ export type PublicAuditV3SecurityProducerInput = {
    * Seguridad evaluada, `null`, y el hallazgo mantiene su tope.
    */
   readonly securityTlsCapApplies: boolean | null;
+  /**
+   * Controles P1–P4 y L1–L3 medidos (`measurePrivacyLegalControlsV3`), tengan o no hallazgo (SEC4W-5, dictamen 37, punto
+   * 1). Privacidad y cumplimiento legal pesan según los controles medidos; un control no medido deja la nota provisional.
+   */
+  readonly controls: PrivacyLegalControlMeasurementV3;
 };
 
 const DIMENSION_TOTAL_V3 = 4;
@@ -98,18 +106,26 @@ function activeFindingsFor(input: PublicAuditV3SecurityProducerInput): readonly 
 function toSecurityDimensions(
   input: PublicAuditV3SecurityProducerInput,
 ): Record<SecurityScoreV3Key, SecurityScoreV3DimensionState> {
+  const counts = controlCountsV3(input.controls);
   return {
-    privacy: fromRubricDimension(input.dimensions.privacy),
-    legal: fromRubricDimension(input.dimensions.legal),
-    performance: fromRubricDimension(input.dimensions.performance),
+    privacy: fromRubricDimension(input.dimensions.privacy, counts.privacy),
+    legal: fromRubricDimension(input.dimensions.legal, counts.legal),
+    performance: fromRubricDimension(input.dimensions.performance, { measured: 1, total: 1 }),
     security: input.security,
   };
 }
 
-/** Una dimensión de privacidad, legal o rendimiento se trata como un único control evaluado (m = n = 1). */
-function fromRubricDimension(state: DimensionState): SecurityScoreV3DimensionState {
-  if (state.status === "scored") return { status: "scored", score: state.score, evaluatedControls: 1, totalControls: 1 };
-  return state.status === "not_applicable" ? { status: "not_applicable" } : { status: "not_evaluated" };
+/**
+ * Privacidad y cumplimiento legal: `m` controles medidos de `n` (dictamen 37, punto 1). Una dimensión puntuada sin ningún
+ * control medido no se puede sostener: se trata como no evaluada. El rendimiento sigue con un único control (n = 1).
+ */
+function fromRubricDimension(
+  state: DimensionState,
+  control: { readonly measured: number; readonly total: number },
+): SecurityScoreV3DimensionState {
+  if (state.status === "not_applicable") return { status: "not_applicable" };
+  if (state.status !== "scored" || control.measured === 0) return { status: "not_evaluated" };
+  return { status: "scored", score: state.score, evaluatedControls: control.measured, totalControls: control.total };
 }
 
 /** Una dimensión resuelve si no aplica o si está puntuada con todos sus controles evaluados. */

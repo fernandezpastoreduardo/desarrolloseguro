@@ -12,6 +12,8 @@ const scored = (score: number): DimensionState => ({ status: "scored", score });
 const DIMENSIONS = { privacy: scored(80), legal: scored(80), performance: scored(70) };
 const SECURITY_COMPLETE = { status: "scored", score: 80, evaluatedControls: 6, totalControls: 6 } as const;
 
+const ALL_CONTROLS = { P1: true, P2: true, P3: true, P4: true, L1: true, L2: true, L3: true } as const;
+
 function input(overrides: Partial<PublicAuditV3SecurityProducerInput> = {}): PublicAuditV3SecurityProducerInput {
   return {
     essentialObservation: "complete",
@@ -19,9 +21,34 @@ function input(overrides: Partial<PublicAuditV3SecurityProducerInput> = {}): Pub
     security: SECURITY_COMPLETE,
     activeFindings: [],
     securityTlsCapApplies: false,
+    controls: ALL_CONTROLS,
     ...overrides,
   };
 }
+
+describe("pesos por control (dictamen 37, punto 1)", () => {
+  it("privacidad con 2 de 4 controles medidos pesa 17,5: nota 79 y provisional", () => {
+    // (17,5·80 + 35·80 + 10·70 + 20·80) / 82,5 = 78,79 → 79; cobertura 82,5 % → 83 (redondeo de .5 hacia arriba)
+    const published = publishPublicAuditScoreV3Security(input({
+      controls: { ...ALL_CONTROLS, P2: false, P4: false },
+    }));
+    expect(published).toMatchObject({
+      score: 79, coverage: 83, completeness: "partial", provisional: true, resolvedChecks: 3, totalChecks: 4,
+    });
+  });
+
+  it("privacidad puntuada sin ningún control medido no es una puntuación: no evaluada y provisional", () => {
+    // Sin privacidad: (35·80 + 10·70 + 20·80) / 65 = 5100 / 65 = 78,46 → 78
+    const published = publishPublicAuditScoreV3Security(input({
+      controls: { ...ALL_CONTROLS, P1: false, P2: false, P3: false, P4: false },
+    }));
+    expect(published).toMatchObject({ score: 78, provisional: true, resolvedChecks: 3 });
+  });
+
+  it("con todos los controles medidos, la nota es la misma que sin desglose por control", () => {
+    expect(publishPublicAuditScoreV3Security(input())).toMatchObject({ score: 79, coverage: 100, provisional: false });
+  });
+});
 
 describe("productor V3 con Seguridad (bandera apagada por defecto)", () => {
   it("la bandera ausente o «false» apaga el productor; un valor no reconocido aborta", () => {

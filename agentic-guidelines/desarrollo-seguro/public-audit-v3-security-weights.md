@@ -6,8 +6,9 @@ Con la bandera apagada la salida no cambia (golden `public-audit-v2-flags-off-go
 encendida, la nota con Seguridad se publica en `scoreV3` (`worker/src/public-audit-v3-security-producer.ts`) solo con
 observación esencial completa, la nota V3 encendida (`DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED=true`) y la dimensión de
 seguridad encendida; si no, Seguridad queda no evaluada. Convenciones del productor: una dimensión resuelve si no aplica
-o si está puntuada con todos sus controles evaluados (m = n); privacidad, legal y rendimiento entran con m = n = 1
-hasta aplicar los recuentos del dictamen 37; N = dimensiones resueltas de M = 4. El informe conserva `rubricVersion`
+o si está puntuada con todos sus controles evaluados (m = n). Privacidad (n = 4) y cumplimiento legal (n = 3) entran con
+los controles medidos del dictamen 37, punto 1 (SEC4W-5); rendimiento entra con m = n = 1; N = dimensiones resueltas de
+M = 4. El informe conserva `rubricVersion`
 v2: pasar la rúbrica a v3 queda pendiente.
 Controles (SEC4W-2, punto 2): C1–C5 entran en la puntuación de Seguridad; C6 (cookies) queda no medido con motivo
 `rule_pending_decision` hasta resolver P4 y P9, y la nota es provisional. Tope TLS: con Seguridad evaluada, un hallazgo
@@ -22,10 +23,18 @@ una penalización de 50). Grupos con filas distintas no se funden, aunque se sol
 (`public-audit-shared-evidence-penalty-v1.ts`). Si el abogado quiere fundir hechos solapados, debe decidirlo por escrito.
 Numeración de controles del dictamen 37 frente a la lista PL1 (`informes/PL1.md`, sección 2): 1–4 = P1–P4 (privacidad),
 5–7 = L1–L3 (legal). Los controles 2 y 4 (P2, P4) son candidatos hoy y no penalizan.
-Pendiente del dictamen 37: pesos por control (privacidad 4 × 8,75, legal 3 × 11,67) con m y n por control, que exige
-medir cada regla de PL1 por separado; la nota del productor sigue con m = n = 1 por dimensión. Tope del control 5 solo
-con comprobación de ausencia de mecanismo visible y reproducibilidad: sin implementar. Pendientes: textos de la Consulta 30, mediciones C1–C5 a la nota, C6 «no
-medido», dictamen 37 (pesos por control, regla de cookies compartidas).
+Pesos por control (SEC4W-5, dictamen 37, punto 1): privacidad 4 × 8,75 (P1–P4) y legal 3 × 11,67 (L1–L3). Cada regla
+cuenta como evaluada si se midió, tenga o no hallazgo (`worker/src/public-audit-privacy-legal-control-measurement-v3.ts`):
+P1 y P3 por su medición sin cookies de la fase; P2, P4 y L2 por la fase tras rechazar con carga completa; L1 por la fase
+antes de elegir con carga completa; L3 si la señal de cookies no exentas no es nula. P2 y P4 no penalizan por sí solos
+(`core/src/public-audit-privacy-legal-controls-v3.ts`). Un control no medido deja la nota provisional.
+Tope del control 5 (L1, SEC4W-5): solo con ausencia de mecanismo visible y reproducibilidad comprobadas
+(`worker/src/public-audit-l1-cap-verification-v3.ts`): etapa de consentimiento aplicable con motivo
+`unexempt_cookies_normal_flow` o `cookie_policy_not_located`, y señal de cookies no exentas concordante en dos cargas.
+Sin estas condiciones el hallazgo cuenta en la dimensión, pero no limita la nota. Solo afecta a la ruta de Seguridad: con
+la bandera apagada la salida no cambia.
+Pendientes: textos de la Consulta 30, mediciones C1–C5 a la nota, C6 «no medido», y la publicación de los controles
+medidos en el informe (hoy solo se calculan en el productor).
 
 Fuentes: dictamen 31 (Seguridad y pesos fijos), dictamen 33 y Consulta 30 (fórmula y renormalización), dictamen 34
 (topes, penalizaciones), dictamen 35 (penalización compartida de L1/L3, punto 7). Si un dictamen choca con una
@@ -35,8 +44,8 @@ decisión previa, prevalece el dictamen (norma 32).
 
 | Dimensión | Peso | Nota |
 |---|---|---|
-| Privacidad | 35 | Controles actuales. Las filas de evidencia compartidas con L1/L3 cuentan una vez (dictamen 35, punto 7). |
-| Cumplimiento legal | 35 | Igual que privacidad. |
+| Privacidad | 35 | 4 controles P1–P4 de 8,75 cada uno (dictamen 37, punto 1). Las filas de evidencia compartidas con L1/L3 cuentan una vez (dictamen 35, punto 7). |
+| Cumplimiento legal | 35 | 3 controles L1–L3 de 11,67 cada uno (dictamen 37, punto 1). |
 | Rendimiento | 10 | Fijo. **No se duplica** con rendimiento inferior a 80 (dictamen 31, punto 2). |
 | Seguridad | 20 | Seis controles C1–C6. |
 
@@ -76,8 +85,8 @@ La tarjeta indica «No cuenta en la nota global todavía» solo si el informe no
 2. Textos de la Consulta 30 en la tarjeta y la metodología. Para Seguridad con cobertura inferior al 50 % no se usa
    «Una parte sin cifra no se mide…» (dictamen 31, punto 5): se muestra «No evaluada» con la cobertura.
 3. Mediciones C1–C5 a la nota; C6 «no medido» hasta resolver P4 y P9.
-4. Pesos por control de Privacidad y Legal según el dictamen 37, punto 1, con los controles 2 y 4 como evidencia de
-   apoyo y la penalización única de las mismas cookies (50).
+4. Hecho en SEC4W-5: pesos por control de Privacidad y Legal (dictamen 37, punto 1), controles 2 y 4 como apoyo y tope
+   del control 5 con comprobación. Pendiente: publicar los controles medidos en el informe (cambia el esquema estricto).
 5. Goldens del productor.
 
 ## 7. Activación, rollback y orden de despliegue
