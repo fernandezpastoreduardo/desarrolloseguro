@@ -66,6 +66,11 @@ Aprobados por el dictamen 26-27-28 (2026-12-24), apartado 28.1. Fuente `apps/des
 Aprobados por el dictamen n.º 29 (2026-12-24), apartado 29.C; sustituyen a DS-1 a DS-3, que se retiran. Fuente: `apps/desarrollo-seguro/web/src/public-audit-v2/copy/dimension-summary-copy.ts` (`published`).
 
 - Introducción: «Resultado de las partes que se han medido en este informe. Las demás partes no se calculan por separado en esta versión de la evaluación.»
-- Explicativo: «Cada parte se calcula por separado. Una parte sin cifra no se ha medido en este informe y no modifica la evaluación global.»
+- Explicativo (dictamen n.º 30, decidido por el abogado, sustituye a la decisión previa; norma 32): «Cada parte se calcula por separado. Una parte sin cifra no se ha medido en este informe. La evaluación global se calcula únicamente con las partes medidas y se indica como provisional cuando falta una parte que corresponde al sitio.»
 - Estado «No aplica»: «No aplica a este sitio o servicio.» (solo cuando se haya determinado que la dimensión no corresponde).
 - Estado «No evaluada»: «No se pudo completar la medición de esta parte en este informe.»
+
+Aprobados por el dictamen n.º 30 (2026-12-24), sin textos pendientes. Se retira «Lo que no se pudo medir no suma ni resta.».
+
+- Veredicto, nota provisional con una de las dos mediciones de rendimiento ausente: «La evaluación global es provisional porque falta una medición de rendimiento correspondiente a este sitio. La nota se ha calculado únicamente con las partes disponibles.»
+- Metodología: «Cuando falta una parte evaluable, su peso se excluye y los pesos de las partes medidas se renormalizan para calcular una nota provisional.»

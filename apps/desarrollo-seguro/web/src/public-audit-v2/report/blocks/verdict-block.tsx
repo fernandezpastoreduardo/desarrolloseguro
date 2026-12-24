@@ -44,7 +44,6 @@ export function VerdictBlock({ model }: { model: VerdictModel }) {
             </>
           )}
           <p className="ds-verdict__strong">{VERDICT_COPY.scoreExplanation}</p>
-          <p>{VERDICT_COPY.unmeasuredSentence}</p>
         </div>
       </div>
       <DimensionSummaryBlock dimensions={model.dimensions} />

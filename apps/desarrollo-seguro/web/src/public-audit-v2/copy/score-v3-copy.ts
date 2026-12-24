@@ -8,6 +8,9 @@ export const SCORE_V3_COPY = {
   provisionalLabel: "Provisional",
   /** D6: texto breve. */
   provisionalShort: "Nota calculada con las comprobaciones que se pudieron evaluar.",
+  /** Dictamen n.º 30 (decidido por el abogado): nota provisional con una de las dos mediciones de rendimiento ausente. */
+  provisionalMissingPerformance:
+    "La evaluación global es provisional porque falta una medición de rendimiento correspondiente a este sitio. La nota se ha calculado únicamente con las partes disponibles.",
   /** Título del plegable de D6 (rótulo de interfaz, sin contenido jurídico). */
   provisionalSummary: "Qué significa que la nota sea provisional",
   /** D6: párrafo ampliado del plegable. */

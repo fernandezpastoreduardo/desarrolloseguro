@@ -72,7 +72,7 @@ const CASES = [
       await expect(summary.getByRole("img", { name: "Cumplimiento legal: 40 de 100" })).toBeVisible();
       await expect(summary.locator(".ds-dimension-summary__state")).toHaveText(["No se pudo completar la medición de esta parte en este informe.", "Próximamente", "Previsto", "Previsto"]);
       await expect(summary.getByText("Resultado de las partes que se han medido en este informe. Las demás partes no se calculan por separado en esta versión de la evaluación.")).toBeVisible();
-      await expect(summary.getByText("Cada parte se calcula por separado. Una parte sin cifra no se ha medido en este informe y no modifica la evaluación global.")).toBeVisible();
+      await expect(summary.getByText("Cada parte se calcula por separado. Una parte sin cifra no se ha medido en este informe. La evaluación global se calcula únicamente con las partes medidas y se indica como provisional cuando falta una parte que corresponde al sitio.")).toBeVisible();
       await expect(page.locator(".ds-verdict__score-chips")).toContainText(SCORE_V3_COPY.provisionalLabel);
     },
     shot: true,

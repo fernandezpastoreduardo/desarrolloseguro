@@ -84,7 +84,12 @@ export type ScoreResult = {
 
 const INVALID = "public_audit_score_v3_invalid_input";
 
-/** Calcula la nota V3 a partir de dimensiones, etapas e hallazgos activos. */
+/**
+ * Calcula la nota V3 a partir de dimensiones, etapas e hallazgos activos.
+ *
+ * Renormalización (dictamen n.º 30), igual en todos los casos: una dimensión sin nota («no evaluada» o «no aplica») no
+ * entra ni en el numerador ni en el denominador, así que los pesos efectivos de las puntuadas se reparten el total.
+ */
 export function assessPublicAuditScoreV3(input: ScoreInput): ScoreResult {
   validateInput(input);
 

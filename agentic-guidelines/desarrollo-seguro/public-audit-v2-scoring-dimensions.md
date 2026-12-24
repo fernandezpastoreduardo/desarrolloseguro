@@ -98,14 +98,19 @@ Reglas de la tabla:
 - Por cada grupo acreditado y confirmado de la dimensión: penalización por consecuencia según su gravedad más la penalización por distribución, si el grupo la tiene.
 - La dimensión es `max(0, 100 − suma)`. Si no hay grupos, vale 100.
 - Los topes no se aplican dentro de la dimensión. Se aplican sobre la nota final (ver «Nota final»).
-- **Rendimiento:** su valor es la media redondeada de las puntuaciones `scan-performance-v1` de móvil y escritorio, aprobada el 2026-12-22 (T5c). Exige que ambos perfiles estén medidos: si falta uno, la dimensión no se evalúa (`null`) y no se sustituye por el otro. No se le restan penalizaciones. No entra en la nota si no se mide (decisión 7).
+- **Rendimiento:** su valor es la media redondeada de las puntuaciones `scan-performance-v1` de móvil y escritorio, aprobada el 2026-12-22 (T5c). Exige que ambos perfiles estén medidos: si falta uno, la dimensión no se evalúa (`null`) y no se sustituye por el otro (dictamen n.º 30: la nota queda provisional; ver «Nota final»). No se le restan penalizaciones. No entra en la nota si no se mide (decisión 7).
 - Si la observación esencial no está completa, la nota final queda en `null` con el motivo, igual que hoy.
 
 ## Nota final
 
-Fórmula (PROPUESTA, pendiente de aprobación):
+Fórmula. **Decidido por el abogado (dictamen n.º 30, 2026-12-24), sustituye a la decisión previa (norma 32):**
 
-`nota = redondeo( Σ peso_d × dimensión_d / Σ peso_d )`, sobre las dimensiones evaluadas.
+`nota = redondeo( Σ peso_d × dimensión_d / Σ peso_d )`, sobre las dimensiones puntuadas.
+
+**Renormalización.** «Cuando falta una parte evaluable, su peso se excluye y los pesos de las partes medidas se renormalizan para calcular una nota provisional.» Una dimensión «no evaluada» o «no aplica» sale del numerador y del denominador; se aplica igual siempre, con la tabla de pesos que corresponda (`assessPublicAuditScoreV3`). La frase citada figura en la página de metodología (`desarrollo-seguro/metodologia.html`).
+
+- **Parte obligatoria no medida** («no evaluada»): nota provisional. **Parte no aplicable:** excluida, sin provisionalidad.
+- **Rendimiento:** si falta una de las dos mediciones (móvil o escritorio), ambas con peso y sin «No aplica», la dimensión queda incompleta y fuera del cálculo, la nota es provisional con las partes disponibles y queda fuera de rankings. El informe añade: «La evaluación global es provisional porque falta una medición de rendimiento correspondiente a este sitio. La nota se ha calculado únicamente con las partes disponibles.» Un perfil que no corresponda al servicio sería «No aplica» y no volvería provisional la nota; hoy ni las mediciones publicadas ni el worker representan esa circunstancia, así que ambos perfiles corresponden siempre.
 
 Pesos fijos y versionados:
 

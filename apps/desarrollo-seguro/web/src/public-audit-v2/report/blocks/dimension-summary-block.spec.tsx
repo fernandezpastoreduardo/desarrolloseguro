@@ -114,7 +114,7 @@ describe("resumen «Notas por partes»", () => {
       const states = [...summary.querySelectorAll(".ds-dimension-summary__state")].map((node) => node.textContent);
       expect(states).toEqual(["No se pudo completar la medición de esta parte en este informe.", "Próximamente", "Previsto", "Previsto"]);
       expect(within(summary).getByText("Resultado de las partes que se han medido en este informe. Las demás partes no se calculan por separado en esta versión de la evaluación.")).toBeInTheDocument();
-      expect(within(summary).getByText("Cada parte se calcula por separado. Una parte sin cifra no se ha medido en este informe y no modifica la evaluación global.")).toBeInTheDocument();
+      expect(within(summary).getByText("Cada parte se calcula por separado. Una parte sin cifra no se ha medido en este informe. La evaluación global se calcula únicamente con las partes medidas y se indica como provisional cuando falta una parte que corresponde al sitio.")).toBeInTheDocument();
       expect(summary.textContent).not.toContain(DIMENSION_SUMMARY_COPY.sentence);
       expect(summary.querySelectorAll("li")).toHaveLength(6);
     });

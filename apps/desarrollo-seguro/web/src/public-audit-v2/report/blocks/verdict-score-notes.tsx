@@ -39,6 +39,9 @@ export function VerdictScoreNotes({ model }: { model: VerdictModel }) {
       <>
         {httpNote}
         <p className="ds-verdict__score-note">{SCORE_V3_COPY.provisionalShort}</p>
+        {model.missingPerformanceMeasurement && !model.scoreHidden && (
+          <p className="ds-verdict__score-note">{SCORE_V3_COPY.provisionalMissingPerformance}</p>
+        )}
         <TechnicalDetails summary={SCORE_V3_COPY.provisionalSummary}>
           <p>{SCORE_V3_COPY.provisionalExtended}</p>
           {capValue !== null && <p>{SCORE_V3_COPY.provisionalWithCap}</p>}

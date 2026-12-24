@@ -49,7 +49,12 @@ export type VerdictModel = {
   readonly provisionalHttpNote: string | null;
   /** T1 (dictamen 25): con aviso provisional la cifra no se muestra; el estado y la cobertura sí. */
   readonly scoreHidden: boolean;
-  /** `false` cuando el aviso aplica: la nota no entra en rankings, comparativas ni medias (T1). */
+  /** Dictamen n.º 30: nota provisional y exactamente una de las dos mediciones de rendimiento sin obtener. */
+  readonly missingPerformanceMeasurement: boolean;
+  /**
+   * `false` con el aviso provisional (T1) o con nota provisional sin alguna medición de rendimiento (dictamen n.º 30):
+   * la nota no entra en rankings, comparativas ni medias.
+   */
   readonly rankingEligible: boolean;
   /** Notas por parte (T5c) si el informe las publica y la cifra no está oculta; `null` en el resto de casos. */
   readonly dimensions: PublishedDimensions | null;
@@ -142,12 +147,22 @@ function selectCaps(report: PublicAuditReport): readonly VerdictCap[] {
   });
 }
 
+/**
+ * Mediciones de rendimiento sin obtener en una nota provisional. Sale de las filas publicadas; una nota publicada como no
+ * provisional no cambia de estado. Los perfiles no declaran «No aplica»: ambos corresponden siempre.
+ */
+function countMissingPerformance(report: PublicAuditReport, score: VerdictScore): number {
+  if (score.kind !== "scored" || !score.provisional || !("performanceMeasurements" in report)) return 0;
+  return report.performanceMeasurements?.filter(({ status }) => status !== "measured").length ?? 0;
+}
+
 /** Presentador puro de la cabecera y el veredicto: todo sale del DTO publicado, nada se inventa. */
 export function selectVerdict(report: PublicAuditReport): VerdictModel {
   const modelAdvisories = "modelAdvisories" in report ? report.modelAdvisories.length : 0;
   const score = selectScore(report);
   const capValue = selectCapValue(report, score);
   const provisionalHttpNoteApplies = evaluatePublicAuditProvisionalHttpNoteForReportV1(report);
+  const missingPerformance = countMissingPerformance(report, score);
   return {
     hostname: report.hostname,
     destination: selectDestination(report),
@@ -166,7 +181,8 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     capFindingTarget: selectCapFindingTarget(report, capValue),
     provisionalHttpNote: buildPublicAuditProvisionalHttpNoteTextV1(provisionalHttpNoteApplies),
     scoreHidden: provisionalHttpNoteApplies,
-    rankingEligible: !provisionalHttpNoteApplies,
+    missingPerformanceMeasurement: missingPerformance === 1,
+    rankingEligible: !provisionalHttpNoteApplies && missingPerformance === 0,
     dimensions: provisionalHttpNoteApplies ? null : ("scoreV3" in report ? report.scoreV3?.dimensions ?? null : null),
   };
 }
