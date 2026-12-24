@@ -9,6 +9,7 @@ import { publicAuditReportFixture } from "../public-audit-report-test-fixture.js
 import { DimensionSummaryBlock } from "./dimension-summary-block.js";
 import { DIMENSION_SUMMARY_ITEMS } from "./dimension-summary-model.js";
 import { selectVerdict } from "./verdict-presenter.js";
+import { PERFORMANCE_CASES } from "./performance-fixtures.js";
 import { reportWithScoreV3 } from "./verdict-score-v3-fixtures.js";
 
 const EXPECTED_NAMES = ["Privacidad", "Cumplimiento legal", "Rendimiento", "Accesibilidad", "Seguridad", "Transparencia"];
@@ -17,43 +18,26 @@ const normalized = (element: Element) => (element.textContent ?? "").replace(/\s
 describe("resumen «Notas por partes»", () => {
   afterEach(cleanup);
 
-  it("lista las seis dimensiones en el orden decidido", () => {
+  it("el catálogo conserva las seis dimensiones en el orden decidido", () => {
     expect(DIMENSION_SUMMARY_ITEMS.map((item) => item.name)).toEqual(EXPECTED_NAMES);
-    render(<DimensionSummaryBlock />);
-    const items = within(screen.getByRole("list")).getAllByRole("listitem");
-    expect(items).toHaveLength(6);
-    expect(items.map((item) => item.querySelector(".ds-dimension-summary__name")?.textContent)).toEqual(EXPECTED_NAMES);
   });
 
-  it("Seguridad y Transparencia muestran «Previsto»; el resto, «Próximamente», y se leen «X: estado»", () => {
-    render(<DimensionSummaryBlock />);
-    const expectedStates = ["próximamente", "próximamente", "próximamente", "próximamente", "previsto", "previsto"];
-    for (const [index, item] of within(screen.getByRole("list")).getAllByRole("listitem").entries()) {
-      const visible = expectedStates[index] === "previsto" ? "Previsto" : "Próximamente";
-      expect(item.querySelector(".ds-dimension-summary__state")?.textContent).toBe(visible);
-      expect(normalized(item).toLowerCase()).toBe(`${EXPECTED_NAMES[index]}: ${expectedStates[index]}`.toLowerCase());
-    }
-  });
-
-  it("el anillo es decorativo: aria-hidden y sin texto ni número", () => {
+  it("sin notas por partes solo quedan las que aún no existen, solo texto, y se leen «X: estado»", () => {
     const { container } = render(<DimensionSummaryBlock />);
-    const rings = container.querySelectorAll("svg");
-    expect(rings).toHaveLength(6);
-    for (const ring of rings) {
-      expect(ring).toHaveAttribute("aria-hidden", "true");
-      expect(ring.querySelector("text")).toBeNull();
-      expect(ring.querySelector("title")).toBeNull();
-    }
+    const items = within(screen.getByRole("list")).getAllByRole("listitem");
+    expect(items.map(normalized)).toEqual(["Accesibilidad: Próximamente", "Seguridad: Previsto", "Transparencia: Previsto"]);
+    expect(container.querySelectorAll("svg")).toHaveLength(0);
   });
 
-  it("título, subtítulo y frase literales del dictamen #15, sin ningún número ni estado reservado", () => {
+  it("sin notas por partes no hay frase de cálculo ni el literal retirado del dictamen #15", () => {
     const { container } = render(<DimensionSummaryBlock />);
     expect(screen.getByRole("heading", { level: 3, name: "Notas por partes" })).toBeInTheDocument();
     expect(screen.getByText("Dimensiones previstas para futuras versiones de la evaluación.")).toBeInTheDocument();
-    expect(screen.getByText("Todavía no calculamos puntuaciones independientes por dimensión. La nota actual se basa únicamente en las comprobaciones disponibles.")).toBeInTheDocument();
-    expect(container.textContent ?? "").not.toContain("Aún no calculamos estas partes por separado");
-    expect(container.textContent ?? "").not.toMatch(/\d/u);
     const text = container.textContent ?? "";
+    expect(text).not.toContain("Todavía no calculamos");
+    expect(text).not.toContain("Aún no calculamos");
+    expect(container.querySelector(".ds-dimension-summary__sentence")).toBeNull();
+    expect(text).not.toMatch(/\d/u);
     for (const reserved of ["Sin nota", "No disponible", ...Object.values(REPORT_STATE_COPY).map((state) => state.label)]) {
       expect(text).not.toContain(reserved);
     }
@@ -80,7 +64,7 @@ describe("resumen «Notas por partes»", () => {
     expect(screen.getByRole("img", { name: "Evaluación global: sin nota" })).toBeInTheDocument();
     const summary = container.querySelector(".ds-dimension-summary")!;
     expect(summary).not.toBeNull();
-    expect(within(summary as HTMLElement).getAllByRole("listitem")).toHaveLength(6);
+    expect(within(summary as HTMLElement).getAllByRole("listitem")).toHaveLength(3);
     expect(summary.textContent ?? "").not.toMatch(/\d/u);
   });
 
@@ -111,11 +95,14 @@ describe("resumen «Notas por partes»", () => {
       const summary = container.querySelector(".ds-dimension-summary") as HTMLElement;
       expect(within(summary).getByRole("img", { name: "Privacidad: 85 de 100" })).toBeInTheDocument();
       expect(within(summary).getByRole("img", { name: "Cumplimiento legal: 40 de 100" })).toBeInTheDocument();
+      expect(summary.querySelector('[data-dimension="privacy"] .ds-dimension-summary__bar rect[data-value]')).toHaveAttribute("width", "85");
+      expect(summary.querySelector("circle")).toBeNull();
+      expect(summary.querySelector('[data-dimension="performance"] .ds-dimension-summary__icon')).toHaveAttribute("aria-hidden", "true");
       const states = [...summary.querySelectorAll(".ds-dimension-summary__state")].map((node) => node.textContent);
       expect(states).toEqual(["No se pudo completar la medición de esta parte en este informe.", "Próximamente", "Previsto", "Previsto"]);
       expect(within(summary).getByText("Resultado de las partes que se han medido en este informe. Las demás partes no se calculan por separado en esta versión de la evaluación.")).toBeInTheDocument();
       expect(within(summary).getByText("Cada parte se calcula por separado. Una parte sin cifra no se ha medido en este informe. La evaluación global se calcula únicamente con las partes medidas y se indica como provisional cuando falta una parte que corresponde al sitio.")).toBeInTheDocument();
-      expect(summary.textContent).not.toContain(DIMENSION_SUMMARY_COPY.sentence);
+      expect(summary.textContent).not.toContain("Todavía no calculamos");
       expect(summary.querySelectorAll("li")).toHaveLength(6);
     });
 
@@ -141,15 +128,16 @@ describe("resumen «Notas por partes»", () => {
         dimensions: { privacy: { status: "scored", score: 90 }, legal: { status: "not_applicable" }, performance: { status: "not_applicable" } },
       })} />);
       const legal = container.querySelector('[data-dimension="legal-compliance"]') as HTMLElement;
-      expect(normalized(legal)).toBe("Cumplimiento legalNo aplica: No aplica a este sitio o servicio.");
-      expect(legal.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+      expect(normalized(legal)).toBe("Cumplimiento legal: No aplica a este sitio o servicio.");
+      expect(legal.querySelector("svg")).toBeNull();
       expect(legal.textContent).not.toMatch(/\d/u);
     });
 
-    it("sin dimensiones en el informe (informe anterior o bandera apagada) se conserva el resumen estático", () => {
+    it("sin dimensiones en el informe (informe anterior o bandera apagada) no pinta las tres que sí existen", () => {
       const { container } = render(<PublicAuditReportView report={reportWithScoreV3({ score: 70 })} />);
       const summary = container.querySelector(".ds-dimension-summary") as HTMLElement;
       expect(summary.querySelector("[data-state]")).toBeNull();
+      expect(summary.querySelector('[data-dimension="privacy"]')).toBeNull();
       expect(summary.textContent).not.toMatch(/\d/u);
     });
 
@@ -157,6 +145,19 @@ describe("resumen «Notas por partes»", () => {
       const model = selectVerdict(parsePublicAuditReportResponse(reportWithScoreV3({ score: 70, dimensions: DIMENSIONS })));
       expect(model.dimensions).toEqual(DIMENSIONS);
       expect(selectVerdict(parsePublicAuditReportResponse(publicAuditReportFixture())).dimensions).toBeNull();
+    });
+
+    it.each([
+      ["not_measured_budget", ["No se obtuvo una medición completa dentro del tiempo previsto para esta etapa."]],
+      ["not_measured_failed", []],
+    ] as const)("rendimiento «no evaluada» por %s: solo el motivo que aporta algo", (status, causes) => {
+      const base = reportWithScoreV3({ score: 70, provisional: true, dimensions: DIMENSIONS });
+      const rows = (status === "not_measured_budget" ? PERFORMANCE_CASES.budget() : PERFORMANCE_CASES.failed())
+        .map((row) => ({ ...row, evidenceRef: base.evidence[0]!.evidenceRef }));
+      expect(rows.some((row) => row.status === status)).toBe(true);
+      const { container } = render(<PublicAuditReportView report={{ ...base, performanceMeasurements: rows }} />);
+      const card = container.querySelector('.ds-dimension-summary [data-dimension="performance"]')!;
+      expect([...card.querySelectorAll(".ds-dimension-summary__cause")].map((node) => node.textContent)).toEqual(causes);
     });
 
     it("el vocabulario publicado sigue en verde con notas", () => {

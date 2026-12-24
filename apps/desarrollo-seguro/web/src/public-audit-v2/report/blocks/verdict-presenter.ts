@@ -13,7 +13,8 @@ import { legalFindingCardId } from "./legal-finding-card-id.js";
 import { technicalFindingCardId } from "./technical-finding-card-id.js";
 import { getScoreReasonLabel } from "../public-audit-report-score-reason.js";
 import type { PublicAuditReport } from "../report-block.js";
-import type { PublishedDimensions } from "./dimension-summary-model.js";
+import { PERFORMANCE_APPROVED_COPY } from "../../copy/performance-copy.js";
+import type { DimensionCauses, PublishedDimensions } from "./dimension-summary-model.js";
 import { selectBlockingObservations, type BlockingObservation } from "./blocking-observations.js";
 
 export type VerdictScore =
@@ -61,6 +62,8 @@ export type VerdictModel = {
   readonly rankingEligible: boolean;
   /** Notas por parte (T5c) si el informe las publica y la cifra no está oculta; `null` en el resto de casos. */
   readonly dimensions: PublishedDimensions | null;
+  /** Motivos que el informe trae para las partes «no evaluada» (spec de UI 6.4). */
+  readonly dimensionCauses: DimensionCauses;
 };
 
 /** Hay cifra de nota a la vista: sin ella no se pinta nada que la explique o la limite (spec de UI 11.3). */
@@ -177,6 +180,13 @@ function isMissingOnePerformanceMeasurement(report: PublicAuditReport, score: Ve
   return report.performanceMeasurements?.filter(({ status }) => status !== "measured").length === 1;
 }
 
+/** B3 del dictamen 18 para el presupuesto agotado; B4 (`not_measured_failed`) no aporta motivo y no se repite. */
+function selectDimensionCauses(report: PublicAuditReport): DimensionCauses {
+  if (!("performanceMeasurements" in report)) return {};
+  const budget = report.performanceMeasurements?.some(({ status }) => status === "not_measured_budget") ?? false;
+  return budget ? { performance: [PERFORMANCE_APPROVED_COPY.causeBudget] } : {};
+}
+
 /**
  * Decide el explicativo de las notas por parte con datos que ya sirve cualquier versión de la API: una nota publicada como
  * definitiva con una parte «no evaluada» se calculó con la regla anterior. Todo cálculo vigente la marca provisional.
@@ -219,5 +229,6 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
       provisionalHttpNote: provisionalHttpNoteApplies,
     }),
     dimensions,
+    dimensionCauses: selectDimensionCauses(report),
   };
 }

@@ -47,3 +47,14 @@ export function resolveDimensionRowState(item: DimensionSummaryItem, dimensions:
   const published = dimensions[item.publishedKey];
   return published.status === "scored" ? { kind: "scored", score: published.score } : { kind: published.status };
 }
+
+/**
+ * Filas que se pintan. Sin dimensiones publicadas solo quedan las que aún no existen: privacidad, cumplimiento legal y
+ * rendimiento existen y el informe no dice su estado (spec de UI 6.4).
+ */
+export function visibleDimensionItems(dimensions: PublishedDimensions | null): readonly DimensionSummaryItem[] {
+  return dimensions === null ? DIMENSION_SUMMARY_ITEMS.filter((item) => item.publishedKey === undefined) : DIMENSION_SUMMARY_ITEMS;
+}
+
+/** Motivos aprobados que el informe trae para una dimensión «no evaluada»; solo rendimiento los publica. */
+export type DimensionCauses = Partial<Record<keyof PublishedDimensions, readonly string[]>>;

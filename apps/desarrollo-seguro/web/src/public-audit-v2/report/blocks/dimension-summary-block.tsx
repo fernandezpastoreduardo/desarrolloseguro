@@ -1,18 +1,18 @@
 import { useId } from "react";
 import { DIMENSION_SUMMARY_COPY } from "../../copy/dimension-summary-copy.js";
 import { DimensionSummaryRow } from "./dimension-summary-item.js";
-import { DIMENSION_SUMMARY_ITEMS, resolveDimensionRowState, type PublishedDimensions } from "./dimension-summary-model.js";
+import { resolveDimensionRowState, visibleDimensionItems, type DimensionCauses, type PublishedDimensions } from "./dimension-summary-model.js";
 import "./dimension-summary.scss";
 
 /**
- * Resumen «Notas por partes». Sin `dimensions` (informes anteriores, bandera de publicación apagada o cifra oculta por
- * el aviso provisional) es el resumen estático de UI-22: todas «Próximamente» o «Previsto», sin cifras. Con `dimensions`
- * pinta la nota de privacidad, cumplimiento legal y rendimiento; accesibilidad, seguridad y transparencia siguen igual.
+ * Resumen «Notas por partes» (spec de UI 6.4). Sin `dimensions` (informes anteriores, bandera de publicación apagada o
+ * cifra oculta por el aviso provisional) solo lista las dimensiones que aún no existen, sin frase de cálculo.
  */
-export function DimensionSummaryBlock({ dimensions = null, followsProvisionalRule = true }: {
+export function DimensionSummaryBlock({ dimensions = null, followsProvisionalRule = true, causes = {} }: {
   dimensions?: PublishedDimensions | null;
   /** `false` si el informe contradice la regla vigente: conserva el explicativo anterior. */
   followsProvisionalRule?: boolean;
+  causes?: DimensionCauses;
 }) {
   const titleId = `ds-dimension-summary-${useId().replace(/:/g, "")}`;
   const published = dimensions !== null;
@@ -25,12 +25,15 @@ export function DimensionSummaryBlock({ dimensions = null, followsProvisionalRul
       <p className="ds-dimension-summary__subtitle">
         {published ? DIMENSION_SUMMARY_COPY.published.subtitle : DIMENSION_SUMMARY_COPY.subtitle}
       </p>
-      <p className="ds-dimension-summary__sentence">
-        {published ? publishedSentence : DIMENSION_SUMMARY_COPY.sentence}
-      </p>
+      {published && <p className="ds-dimension-summary__sentence">{publishedSentence}</p>}
       <ul className="ds-dimension-summary__list">
-        {DIMENSION_SUMMARY_ITEMS.map((item) => (
-          <DimensionSummaryRow key={item.key} item={item} state={resolveDimensionRowState(item, dimensions)} />
+        {visibleDimensionItems(dimensions).map((item) => (
+          <DimensionSummaryRow
+            key={item.key}
+            item={item}
+            state={resolveDimensionRowState(item, dimensions)}
+            causes={item.publishedKey === undefined ? undefined : causes[item.publishedKey]}
+          />
         ))}
       </ul>
     </section>

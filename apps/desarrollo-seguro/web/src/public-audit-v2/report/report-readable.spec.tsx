@@ -71,7 +71,7 @@ describe("Informe legible (spec de UI 6.3)", () => {
   it("cada parte dice su estado; «No aplica» solo si el informe lo trae", () => {
     const { container } = render(<PublicAuditReportView report={reportWithScoreV3({ score: 70, provisional: true, dimensions: { privacy: { status: "scored", score: 85 }, legal: { status: "not_applicable" }, performance: { status: "not_evaluated" } } })} />);
     const state = (key: string) => container.querySelector(`[data-dimension="${key}"] .ds-dimension-summary__status`)?.textContent ?? null;
-    expect([state("privacy"), state("legal-compliance"), state("performance"), state("security")]).toEqual(["Medida", "No aplica", "No evaluada", null]);
+    expect([state("privacy"), state("legal-compliance"), state("performance"), state("security")]).toEqual(["Medida", null, "No evaluada", null]);
   });
 
   it("el detalle se pliega con su nombre; lo obligatorio queda visible", () => {

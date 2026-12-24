@@ -1,4 +1,4 @@
-export type ChipIconName = "check" | "warn" | "clock" | "eye" | "dot" | "dash";
+export type ChipIconName = "check" | "warn" | "clock" | "eye" | "dot" | "dash" | "blocked";
 
 const ICON_PATHS: Readonly<Record<ChipIconName, string>> = {
   check: "M3 8.5 6.5 12 13 4.5",
@@ -7,6 +7,7 @@ const ICON_PATHS: Readonly<Record<ChipIconName, string>> = {
   eye: "M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8ZM8 6.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6Z",
   dot: "M8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",
   dash: "M4 8h8",
+  blocked: "M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2ZM3.8 12.2l8.4-8.4",
 };
 
 /** Icono de 14 px, decorativo: el significado siempre está en el texto visible del chip. */

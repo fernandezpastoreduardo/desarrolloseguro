@@ -1,16 +1,16 @@
 /**
- * Textos del resumen «Notas por partes» del veredicto (UI-22 y UI-23). Copy literal del dictamen #15, B.4 (decidido
- * por el abogado y por el desarrollador el 2026-12-22): sustituye a la frase y a la etiqueta únicas de UI-22. No se
+ * Textos del resumen «Notas por partes» del veredicto (UI-22 y UI-23). Subtítulo y etiquetas del dictamen #15, B.4; su
+ * frase común se retiró (decidido por el desarrollador, 2026-12-24). No se
  * reutilizan los estados de `REPORT_STATE_COPY`, reservados para dimensiones que existan y no se puedan calcular.
  */
 export const DIMENSION_SUMMARY_COPY = {
   title: "Notas por partes",
   subtitle: "Dimensiones previstas para futuras versiones de la evaluación.",
-  sentence: "Todavía no calculamos puntuaciones independientes por dimensión. La nota actual se basa únicamente en las comprobaciones disponibles.",
   /** «Previsto»: dimensión sin metodología definida; «Próximamente»: dimensión con metodología en curso. Mismo estilo neutro. */
   stateLabels: { planned: "Previsto", soon: "Próximamente" },
   /** Estado corto de una parte con notas publicadas (spec de UI 6.3). Rótulos de interfaz, sin contenido jurídico. */
-  statusLabels: { scored: "Medida", not_evaluated: "No evaluada", not_applicable: "No aplica" },
+  statusLabels: { scored: "Medida", not_evaluated: "No evaluada" },
+  scoreScale: "de 100",
   /**
    * Con notas por parte publicadas (T5c). Literales exactos aprobados por el abogado (dictamen n.º 29, apartado 29.C;
    * el explicativo, dictamen n.º 30): no se parafrasean. «No aplica» solo se usa cuando se ha determinado que la dimensión no corresponde.

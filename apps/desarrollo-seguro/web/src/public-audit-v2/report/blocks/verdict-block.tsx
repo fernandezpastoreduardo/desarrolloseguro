@@ -44,7 +44,7 @@ export function VerdictBlock({ model }: { model: VerdictModel }) {
         </div>
       </div>
       <VerdictCaps model={model} />
-      <DimensionSummaryBlock dimensions={model.dimensions} followsProvisionalRule={model.followsProvisionalRule} />
+      <DimensionSummaryBlock dimensions={model.dimensions} followsProvisionalRule={model.followsProvisionalRule} causes={model.dimensionCauses} />
       <div className="ds-verdict__counts" role="list" aria-label={VERDICT_COPY.countsLabel}>
         <MetricTile role="listitem" state="measured" value={String(counts.legal)} label={VERDICT_COPY.countLegal} tone={counts.legal > 0 ? "fail" : "default"} />
         <MetricTile role="listitem" state="measured" value={String(counts.pending)} label={VERDICT_COPY.countPending} />

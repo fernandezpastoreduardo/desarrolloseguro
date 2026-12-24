@@ -88,10 +88,10 @@ for (const { colorScheme, reducedMotion } of MODES) {
     await expect(notice).toHaveText(`El análisis ha terminado. Se muestra el informe de ${HOST}.`);
     await expect(notice).toHaveAttribute("aria-live", "polite");
     expect(await page.locator("a[href^='#']").count()).toBe(0);
-    // UI-22: el veredicto trae «Notas por partes» con seis dimensiones («Previsto» en Seguridad y Transparencia, «Próximamente» en el resto), también sin nota global.
+    // UI-22: el veredicto trae «Notas por partes» también sin nota global; sin notas por partes, solo las tres que aún no existen (spec de UI 6.4).
     await expect(page.getByRole("heading", { level: 3, name: "Notas por partes" })).toBeVisible();
-    await expect(page.locator(".ds-dimension-summary__item")).toHaveCount(6);
-    await expect(page.locator(".ds-dimension-summary__state")).toHaveText(["Próximamente", "Próximamente", "Próximamente", "Próximamente", "Previsto", "Previsto"]);
+    await expect(page.locator(".ds-dimension-summary__item")).toHaveCount(3);
+    await expect(page.locator(".ds-dimension-summary__state")).toHaveText(["Próximamente", "Previsto", "Previsto"]);
 
     await page.getByRole("link", { name: `Volver al historial de ${HOST}` }).click();
     await expect(page).toHaveURL(`/app/v2/?audit-host=${HOST}`);
