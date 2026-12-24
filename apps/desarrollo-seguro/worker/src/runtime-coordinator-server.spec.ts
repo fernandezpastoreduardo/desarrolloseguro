@@ -749,6 +749,45 @@ describe("runtime coordinator server", () => {
     await expect(firstExecution).resolves.toMatchObject({ scannerVersion: "transport-v1-network-adapter-1" });
   });
 
+  it("keeps the coordinator alive when a busy client resets its connection after reading the busy line (DG4 LAB-04)", async () => {
+    const pending = createDeferred<ReturnType<typeof makeResult>>();
+    const runner: RuntimeCoordinatorRunner = {
+      execute: vi.fn(() => pending.promise),
+    };
+    const socketPath = await startCoordinator(runner);
+    const executor = await createClient(socketPath);
+    const signal = new AbortController().signal;
+    const firstExecution = executor.execute(
+      { hostname: "sample.example.net", targetUrl: null, profileVersion: "transport-v1" },
+      signal,
+    );
+    await vi.waitFor(() => expect(runner.execute).toHaveBeenCalledOnce());
+
+    // Un error de socket sin escuchador en el coordinador tumba el proceso entero (EPIPE/ECONNRESET en la conexión rechazada).
+    const uncaught: unknown[] = [];
+    const onUncaught = (error: unknown) => { uncaught.push(error); };
+    process.on("uncaughtException", onUncaught);
+    try {
+      await new Promise<void>((resolve, reject) => {
+        // El cliente no lee la línea de ocupado: al cerrar con datos sin leer el núcleo envía RST, como un cliente que se rinde.
+        const socket = createConnection(socketPath);
+        socket.pause();
+        socket.once("error", reject);
+        socket.once("connect", () => setTimeout(() => {
+          socket.destroy();
+          resolve();
+        }, 50));
+      });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(uncaught).toEqual([]);
+    } finally {
+      process.off("uncaughtException", onUncaught);
+    }
+
+    pending.resolve(makeResult());
+    await expect(firstExecution).resolves.toMatchObject({ scannerVersion: "transport-v1-network-adapter-1" });
+  });
+
   it("logs slot acquisition, busy rejection and release with counts and durations only", async () => {
     const pending = createDeferred<ReturnType<typeof makeResult>>();
     const runner: RuntimeCoordinatorRunner = {

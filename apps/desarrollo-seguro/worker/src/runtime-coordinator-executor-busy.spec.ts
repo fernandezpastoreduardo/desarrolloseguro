@@ -19,7 +19,7 @@ afterEach(async () => {
  * Coordinador falso: `answer(n)` decide la respuesta de la conexión n (1-based). Devuelve la ruta y el contador.
  * Con `"busy"` escribe la línea explícita de ocupado y cierra; con `"close"` cierra sin ningún byte.
  */
-async function startFakeCoordinator(answer: (connection: number) => "busy" | "close" | "result"): Promise<{ socketPath: string; connections: () => number }> {
+async function startFakeCoordinator(answer: (connection: number) => "busy" | "close" | "empty" | "result"): Promise<{ socketPath: string; connections: () => number }> {
   const directory = await mkdtemp(join(tmpdir(), "ds-runtime-busy-"));
   directories.push(directory);
   const socketPath = join(directory, "coordinator.sock");
@@ -31,6 +31,11 @@ async function startFakeCoordinator(answer: (connection: number) => "busy" | "cl
     const action = answer(current);
     if (action === "close") {
       socket.destroy();
+      return;
+    }
+    if (action === "empty") {
+      // Responde con cierre limpio y ningún byte: el cliente no recibe respuesta alguna.
+      socket.on("data", () => socket.end());
       return;
     }
     if (action === "busy") {
@@ -93,6 +98,23 @@ describe("RuntimeCoordinatorExecutor busy slot", () => {
 
     await expect(executor.execute(JOB, new AbortController().signal)).rejects.toThrow();
     expect(coordinator.connections()).toBe(1);
+  });
+
+  it("reports the reason and sizes of a closed exchange with no answer, never its content (DG4 LAB-04)", async () => {
+    const coordinator = await startFakeCoordinator(() => "empty");
+    const shapes: unknown[] = [];
+    const executor = new RuntimeCoordinatorExecutor({
+      socketPath: coordinator.socketPath,
+      expectedSocketUid: process.getuid?.() ?? 0,
+      expectedSocketGid: process.getgid?.() ?? 0,
+      busyRetryBudgetMs: 0,
+      writeShape: (event) => shapes.push(event),
+    });
+
+    await expect(executor.execute(JOB, new AbortController().signal)).rejects.toThrow("transport_failed");
+    expect(shapes).toEqual([
+      { type: "runtime_coordinator_exchange_shape", reason: "no_response", bytes: 0, lines: 0, lineKinds: [] },
+    ]);
   });
 
   it("stops waiting for a busy slot when the caller aborts", async () => {

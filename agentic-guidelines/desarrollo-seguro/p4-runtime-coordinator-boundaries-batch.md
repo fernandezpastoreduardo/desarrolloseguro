@@ -68,10 +68,19 @@ petición y sin ejecutar nada:
 
 - Es la única forma aceptada: exactamente dos claves, `protocolVersion` 1 y
   `slot` `"busy"`. Cualquier otra línea sigue siendo `executor_response_invalid`.
-- El cliente (`RuntimeCoordinatorExecutor`) reintenta solo ante esa línea, cada
-  500 ms, con presupuesto `RUNTIME_COORDINATOR_BUSY_RETRY_BUDGET_MS` (150 s). Respeta
-  la señal de cancelación: al abortar, falla con `request_aborted`. Agotado el
-  presupuesto, falla con `coordinator_unavailable`.
+- Los dos clientes del coordinador reintentan solo ante esa línea, cada 500 ms, con
+  presupuesto `RUNTIME_COORDINATOR_BUSY_RETRY_BUDGET_MS` (150 s): el ejecutor V1
+  (`RuntimeCoordinatorExecutor`) y el intercambio V2 del navegador
+  (`createPublicAuditV2BrowserCoordinatorSocketExchange`). Ambos reconocen la línea con
+  `runtime-coordinator-busy.ts`. Respetan la señal de cancelación: al abortar, fallan
+  con `request_aborted`. Agotado el presupuesto, fallan con `coordinator_unavailable`.
+- El coordinador no cae por un cliente que resetea su conexión: cada conexión aceptada
+  tiene escuchador de error y se cierra solo esa conexión. Antes, un ECONNRESET o EPIPE
+  sin escuchador tumbaba el proceso y mataba la ejecución en curso (LAB-04).
+- Diagnóstico sin contenido: `runtime_coordinator_exchange_shape` (motivo cerrado,
+  bytes, líneas y clase de cada línea) cuando el cliente recibe una respuesta inválida,
+  y `runtime_coordinator_request_closed` (banderas) cuando el coordinador cierra una
+  petición aceptada sin escribir respuesta final.
 - Un cierre sin esa línea (sin bytes, reset, respuesta inválida) no se reintenta.
   El cliente no puede distinguir ese cierre de un trabajo aceptado que cae, y
   reintentar duplicaría la ejecución.
