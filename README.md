@@ -37,6 +37,6 @@ Consulta [desarrollo local](doc/development.md), [verificación](doc/verificatio
 
 ## Stack Docker aislado
 
-`compose.production.yaml` ejecuta la API, el portal web y PostgreSQL en contenedores y redes propios. Solo publica el portal en `127.0.0.1:18080`; la base de datos y la API no publican puertos al host. Un proxy externo puede dirigir el dominio elegido a ese puerto. El archivo no modifica ni depende de los contenedores o datos de otros proyectos.
+`compose.production.yaml` ejecuta la API, el portal web y PostgreSQL en contenedores y redes propios. Ningún servicio publica puertos al host: el portal se une solo a la red `development-security-ingress`, a la que debe conectarse el proxy público; la base de datos y la API no publican puertos. El archivo no modifica ni depende de los contenedores o datos de otros proyectos.
 
 El stack requiere secretos propios bajo `.secrets/`. No se guardan credenciales ni certificados en el repositorio. La preparación y los límites operativos se describen en [credenciales](doc/credentials.md) y [producción](doc/production.md).

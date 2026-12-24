@@ -13,7 +13,7 @@ pnpm install
 pnpm dev
 ```
 
-Para ejecutar la pila contenerizada independiente, consulta [Producción](production.md). Compose publica únicamente el frontend en `127.0.0.1:18080` por defecto; base de datos y API no publican puertos del host.
+Para ejecutar la pila contenerizada independiente, consulta [Producción](production.md). Compose no publica puertos del host: el frontend se expone solo a través de la red `development-security-ingress` del proxy público; base de datos y API tampoco publican puertos.
 
 ## Calidad
 
