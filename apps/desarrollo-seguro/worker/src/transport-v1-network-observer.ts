@@ -55,6 +55,11 @@ export type TransportV1NetworkObserverDependencies = {
   probeTlsVersions?: boolean;
   /** Adds one tolerant handshake that reads why strict certificate verification failed. */
   diagnoseCertificateFailure?: boolean;
+  /**
+   * Con sondas de versión, conserva el diagnóstico de certificado y sus peticiones. Sin ella se pierden (conducta
+   * actual del sandbox). Solo la pide la verificación del proceso de confianza, que está apagada por defecto.
+   */
+  keepCertificateDiagnosis?: boolean;
   allowCustomTargetPath?: boolean;
   publicPolicyFetchDocument?: PublicPolicyFetchDocument;
   diagnosticWriter?: NetworkProbeDiagnosticWriter;
@@ -200,8 +205,9 @@ export function createTransportV1NetworkObserver(
         ));
       }
       const versionEvidence: TransportV1Evidence = {};
-      let requestsCount = negotiated.requestsCount;
-      let bytesCount = negotiated.bytesCount;
+      const primary = dependencies.keepCertificateDiagnosis === true ? diagnosed : negotiated;
+      let requestsCount = primary.requestsCount;
+      let bytesCount = primary.bytesCount;
       for (const [index, result] of versionResults.entries()) {
         requestsCount += result.requestsCount;
         bytesCount += result.bytesCount;
@@ -217,7 +223,7 @@ export function createTransportV1NetworkObserver(
         }
       }
       return {
-        evidence: { ...negotiated.evidence, ...versionEvidence },
+        evidence: { ...primary.evidence, ...versionEvidence },
         requestsCount,
         bytesCount,
         ...(negotiated.errorCode ? { errorCode: negotiated.errorCode } : {}),

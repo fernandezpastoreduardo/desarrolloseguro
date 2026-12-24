@@ -11,8 +11,8 @@ import { getTransportV1ObserverProfileOptions } from "./transport-v1-observer-pr
 import { verifyTransportTlsFacts } from "./transport-v1-tls-fact-verification.js";
 import { isScanProfileVersion, type ScanProfileVersion } from "./scan-profile-contract.js";
 
-/** Una negociación estricta y cuatro sondas de versión (o una sola y el diagnóstico de certificado). */
-const MAX_OWN_REQUESTS = 5;
+/** Una negociación estricta, el diagnóstico de certificado y cuatro sondas de versión. */
+const MAX_OWN_REQUESTS = 6;
 /** Margen mínimo de bytes del trabajo para abrir la observación propia. */
 const MIN_REMAINING_BYTES = 64 * 1024;
 const OBSERVATION_TIMEOUT_MS = 20_000;
@@ -35,6 +35,8 @@ export type TransportTlsVerificationDependencies = {
   writeDiagnostic?: (line: string) => void;
   /** Solo pruebas: desvía las conexiones a loopback. La composición del worker no lo pasa. */
   observer?: TransportV1NetworkObserverDependencies;
+  /** Solo pruebas y laboratorio: acorta el plazo de la observación propia. */
+  observationTimeoutMs?: number;
 };
 
 /**
@@ -60,7 +62,7 @@ export function createTransportTlsVerifiedExecutor(
     const withinBudget = budget.maxRequests - result.metrics.requestsCount >= MAX_OWN_REQUESTS &&
       budget.maxBytes - result.metrics.bytesCount >= MIN_REMAINING_BYTES;
     const observation = withinBudget
-      ? await observeOwnTls(job, job.profileVersion, hostname, signal, dependencies.observer)
+      ? await observeOwnTls(job, job.profileVersion, hostname, signal, dependencies)
       : { evidence: {}, requestsCount: 0, bytesCount: 0 };
     if (signal.aborted) throw new Error("request_aborted");
     const verified = verifyTransportTlsFacts({
@@ -105,20 +107,20 @@ function observeOwnTls(
   profileVersion: ScanProfileVersion,
   hostname: string,
   signal: AbortSignal,
-  observerOverrides: TransportV1NetworkObserverDependencies | undefined,
+  dependencies: TransportTlsVerificationDependencies,
 ): Promise<TransportV1ProbeResult> {
-  const { diagnoseCertificateFailure, allowCustomTargetPath } = getTransportV1ObserverProfileOptions(profileVersion);
-  // Solo los perfiles con DS-TLS-02 publican las versiones. `transport-v1` las descarta al sanear y, además, el
-  // observador pierde el diagnóstico de certificado cuando se piden las dos cosas a la vez.
-  const probeTlsVersions = profileVersion === "domain-v3" || profileVersion === "domain-v4" || profileVersion === "domain-v5";
+  const { probeTlsVersions, diagnoseCertificateFailure, allowCustomTargetPath } =
+    getTransportV1ObserverProfileOptions(profileVersion);
   const targetPath = profileVersion === "domain-v5" ? parseScanTargetUrl(job.targetUrl).targetPath : "/";
   const observer = createTransportV1NetworkObserver({
     probeTlsVersions,
     diagnoseCertificateFailure,
     allowCustomTargetPath,
-    ...observerOverrides,
+    keepCertificateDiagnosis: true,
+    ...dependencies.observer,
   });
-  return observer.observeTls(hostname, AbortSignal.any([signal, AbortSignal.timeout(OBSERVATION_TIMEOUT_MS)]), targetPath);
+  const timeout = AbortSignal.timeout(dependencies.observationTimeoutMs ?? OBSERVATION_TIMEOUT_MS);
+  return observer.observeTls(hostname, AbortSignal.any([signal, timeout]), targetPath);
 }
 
 function resolveTransportTlsVerificationEnabled(environment: NodeJS.ProcessEnv): boolean {

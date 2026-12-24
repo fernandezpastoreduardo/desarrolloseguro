@@ -33,6 +33,7 @@ export function verifyTransportTlsFacts(input: {
     const observed = own.get(claim.controlId);
     if (!observed) throw new Error("transport_tls_verification_check_invalid");
     if (isDeepStrictEqual({ ...claim.evidence }, { ...observed.evidence })) return observed;
+    if (isUnclaimedCertificateFailure(claim.evidence, observed.evidence)) return observed;
     const code = Object.keys(observed.evidence).length === 0 ? "verification_unavailable" : "verification_mismatch";
     failures.push({ controlId: claim.controlId, code });
     return projectOwnTlsChecks({ ...input, observed: {} }).get(claim.controlId)!;
@@ -60,6 +61,16 @@ function projectOwnTlsChecks(input: {
     if (isTlsControlId(check.controlId)) own.set(check.controlId, check);
   }
   return own;
+}
+
+/**
+ * El sandbox no afirma nada y la observación propia diagnostica un fallo de certificado: se publica el diagnóstico,
+ * cuya procedencia es el proceso de confianza. Es lo que envía hoy el sandbox en `transport-v1`, porque pierde el
+ * diagnóstico al pedir también las versiones.
+ */
+function isUnclaimedCertificateFailure(claimed: object, observed: object): boolean {
+  return Object.keys(claimed).length === 0 &&
+    isDeepStrictEqual(Object.keys(observed), ["certificateFailureReason"]);
 }
 
 function isTlsControlId(controlId: string): controlId is TransportTlsControlId {

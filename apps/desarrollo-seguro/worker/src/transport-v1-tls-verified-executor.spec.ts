@@ -15,12 +15,21 @@ import {
   createTransportTlsVerifiedExecutor,
   type TransportTlsVerifiableExecutor,
 } from "./transport-v1-tls-verified-executor.js";
-import type { TransportV1NetworkObserverDependencies } from "./transport-v1-network-observer.js";
+import {
+  createTransportV1NetworkObserver,
+  type TransportV1NetworkObserverDependencies,
+} from "./transport-v1-network-observer.js";
+import { getTransportV1ObserverProfileOptions } from "./transport-v1-observer-profile-options.js";
 
 const HOSTNAME = "scan-fixture.example.net";
 const ENABLED = { DS_TRANSPORT_TLS_VERIFICATION_ENABLED: "true" };
 const VALID = { protocol: "TLSv1.3", certificateValid: true, hostnameMatches: true };
 const SELF_SIGNED = { certificateFailureReason: "self_signed" };
+const CAPTURE_IDS = {
+  analysisId: "123e4567-e89b-42d3-a456-426614174000",
+  runId: "123e4567-e89b-42d3-a456-426614174001",
+  requestId: "123e4567-e89b-42d3-a456-426614174002",
+};
 const VERSIONS = { tls10Accepted: false, tls11Accepted: false, tls12Accepted: true, tls13Accepted: true };
 const fixtureModule = createRequire(import.meta.url)("../test/fixtures/https-fixture.cjs") as {
   createEphemeralHttpsFixture: () => { certificate: string; privateKey: string };
@@ -158,6 +167,70 @@ describe("verificación TLS propia del proceso de confianza (T1b-1)", () => {
     expect(codes).toEqual([]);
   });
 
+  it("publica el diagnóstico propio cuando el sandbox no afirma nada, y llega al hecho V2", async () => {
+    const { port } = await startTlsServer();
+
+    // Lo que hoy envía el sandbox real ante un certificado no válido: las sondas de versión pisan el diagnóstico.
+    const { result, tls, codes } = await verify({}, loopbackObserver(port, false));
+    const baseline = await createPublicAuditDeterministicBaselineV1({ source: createTransportChecksReplaySourceV2(result.checks) })
+      .execute(HOSTNAME, new AbortController().signal);
+
+    expect(tls?.evidence).toEqual(SELF_SIGNED);
+    expect(codes).toEqual([]);
+    const capture = adaptPublicAuditBaselineToCaptureInputV2(baseline, CAPTURE_IDS, "2026-12-24T10:00:02.000Z", "self_signed");
+    expect(capture.tls).toMatchObject({ state: "observed", evidence: { certificate: "self_signed" } });
+  });
+
+  it("no publica hechos de certificado válido que el sandbox no afirma", async () => {
+    const { port } = await startTlsServer();
+
+    const { tls, codes } = await verify({}, loopbackObserver(port, true));
+
+    expect(tls?.evidence).toEqual({});
+    expect(codes).toEqual(["verification_mismatch"]);
+  });
+
+  it("el observador solo conserva diagnóstico y versiones a la vez cuando se le pide", async () => {
+    const { port } = await startTlsServer();
+    const observe = (keepCertificateDiagnosis: boolean) => createTransportV1NetworkObserver({
+      ...getTransportV1ObserverProfileOptions("transport-v1"),
+      ...loopbackObserver(port, false),
+      ...(keepCertificateDiagnosis ? { keepCertificateDiagnosis } : {}),
+    }).observeTls(HOSTNAME, new AbortController().signal);
+
+    const current = await observe(false);
+    const kept = await observe(true);
+
+    expect(current.evidence).not.toHaveProperty("certificateFailureReason");
+    expect(kept.evidence).toEqual({ ...current.evidence, certificateFailureReason: "self_signed" });
+    expect(kept.requestsCount).toBe(current.requestsCount + 1);
+    expect(kept.errorCode).toBe("tls_certificate_invalid");
+  });
+
+  it("corta la observación propia en el plazo cuando el servidor no responde", async () => {
+    const silent = createSocketServer(() => undefined);
+    const sockets: Array<{ destroy(): void }> = [];
+    silent.on("connection", (socket) => sockets.push(socket));
+    servers.push(silent);
+    await new Promise<void>((resolve) => silent.listen(0, "127.0.0.1", resolve));
+    const lines: string[] = [];
+    const executor = createTransportTlsVerifiedExecutor(ENABLED, inner(sandboxResult(VALID)), {
+      observer: loopbackObserver((silent.address() as AddressInfo).port, true),
+      observationTimeoutMs: 300,
+      writeDiagnostic: (line) => lines.push(line),
+    });
+
+    const startedAt = performance.now();
+    const result = await executor.execute(job, new AbortController().signal);
+    const elapsedMs = performance.now() - startedAt;
+    sockets.forEach((socket) => socket.destroy());
+
+    expect(elapsedMs).toBeLessThan(2_000);
+    expect(result.checks.find((candidate) => candidate.controlId === "DS-TLS-01")?.evidence).toEqual({});
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("verification_unavailable");
+  });
+
   it("trata como discrepancia un campo añadido a una afirmación correcta", async () => {
     const { port } = await startTlsServer();
 
@@ -281,11 +354,7 @@ describe("verificación TLS propia del proceso de confianza (T1b-1)", () => {
       .execute(HOSTNAME, new AbortController().signal);
     const capture = adaptPublicAuditBaselineToCaptureInputV2(
       baseline,
-      {
-        analysisId: "123e4567-e89b-42d3-a456-426614174000",
-        runId: "123e4567-e89b-42d3-a456-426614174001",
-        requestId: "123e4567-e89b-42d3-a456-426614174002",
-      },
+      CAPTURE_IDS,
       "2026-12-24T10:00:02.000Z",
     );
 
