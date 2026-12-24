@@ -79,8 +79,9 @@ Provisionales en registro llano. Fuente: `apps/desarrollo-seguro/web/src/public-
 
 ## Informe V2: análisis parado antes de terminar (W5, 2026-12-24)
 
-Provisional en registro llano (decisión del desarrollador). Se ve en la tarjeta de todo trabajo V2 fallido, encima de la causa aprobada. Especificación: `public-audit-v2-stalled-job.md`.
+ERR-1 resuelto por el dictamen n.º 33, decidido por el abogado; sustituye al texto provisional (la frase «No se debe a nada que hayas hecho al pedirlo» no se aprueba). Se ve en la tarjeta de todo trabajo V2 fallido, encima de la causa. Constante `PROGRESS_FAILED_PLAIN_COPY` en `web/src/public-audit-v2/progress/progress-copy.ts`. Especificación: `public-audit-v2-stalled-job.md`.
 
-| Id | Ubicación (archivo y constante) | Literal provisional | Estado |
+| Id | Cuándo se ve | Literal (dictamen n.º 33) | Estado |
 |---|---|---|---|
-| ERR-1 | `web/src/public-audit-v2/progress/progress-copy.ts`, `PROGRESS_FAILED_PLAIN_MESSAGE` | El análisis se ha parado antes de terminar. No se debe a nada que hayas hecho al pedirlo. Puedes pulsar «Reintentar» para empezar uno nuevo. | Provisional; pendiente del abogado. |
+| ERR-1 | Debajo se muestra una causa | El análisis se ha parado antes de terminar. La causa indicada aparece a continuación. Puedes pulsar «Reintentar» para empezar uno nuevo. | Resuelto. |
+| ERR-1 | Debajo solo se dice que la causa no se pudo determinar | El análisis se ha parado antes de terminar. Puedes pulsar «Reintentar» para empezar uno nuevo. | Resuelto. |

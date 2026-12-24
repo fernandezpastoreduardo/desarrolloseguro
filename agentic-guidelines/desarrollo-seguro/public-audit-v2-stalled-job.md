@@ -37,9 +37,12 @@ Límite: la recuperación corre dentro del worker, así que sin ningún worker v
 
 ## 4. Vista de error
 
-Encima de la causa aprobada (`public-audit-v2-failure-categories.md`, sección 9.1), la tarjeta del trabajo fallido añade el
-texto provisional ERR-1 de `textos-a-comprobar-por-el-abogado.md`. No atribuye el fallo al sitio ni muestra códigos.
-«Reintentar» ya existía (sección 9.3): un solo envío, nunca automático.
+Encima de la causa aprobada (`public-audit-v2-failure-categories.md`, sección 9.1), la tarjeta del trabajo fallido añade
+ERR-1 (dictamen n.º 33, decidido por el abogado; sustituye al texto provisional). Dos literales, en
+`textos-a-comprobar-por-el-abogado.md`: el que anuncia «La causa indicada aparece a continuación» solo se usa cuando la
+causa mostrada no es el texto genérico «No se pudo determinar la causa del fallo de la observación.»; con el genérico
+(sin categoría, `undetermined_cause` o categoría sin literal) se usa el otro. No atribuye el fallo al sitio ni muestra
+códigos. «Reintentar» ya existía (sección 9.3): un solo envío, nunca automático.
 
 ## 5. Pruebas
 
@@ -47,4 +50,4 @@ texto provisional ERR-1 de `textos-a-comprobar-por-el-abogado.md`. No atribuye e
   mitad de una fase larga, sin `fail`.
 - `public-audit-v2-browser-processor.spec.ts`: aviso tras cada ejecución del coordinador.
 - `public-audit-v2-queue-lease.postgres.spec.ts`: lease caducado en mitad de una fase de 10 minutos → reintento.
-- `progress-page.spec.tsx`: texto ERR-1.
+- `progress-page.spec.tsx`: los dos literales de ERR-1.

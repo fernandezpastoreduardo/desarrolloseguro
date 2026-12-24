@@ -151,7 +151,7 @@ Pruebas T7c:
 
 Vista `/app/v2/?audit-job=…` cuando `state = 'failed'`. Sustituye al aviso rojo con el motivo por `errorCode` (los textos
 `PROGRESS_FAILURE_REASONS` no están aprobados y se eliminan). El `errorCode` no se muestra. Solo literales aprobados:
-no hay texto nuevo salvo las etiquetas de acción de la sección 9.3 y el texto provisional ERR-1 de
+no hay texto nuevo salvo las etiquetas de acción de la sección 9.3 y el texto ERR-1 (dictamen n.º 33) de
 `public-audit-v2-stalled-job.md`, que precede a la causa.
 
 ### 9.1 Contenido, en orden
