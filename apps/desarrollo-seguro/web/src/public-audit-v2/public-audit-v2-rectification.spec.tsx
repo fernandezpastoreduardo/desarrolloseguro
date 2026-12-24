@@ -13,7 +13,8 @@ const affects = (element: string) =>
   `${COMMON}La rectificación afecta ${element}. El resultado original puede contener un error en ese aspecto.`;
 const UNDETERMINED = `${COMMON}La revisión afecta a uno o más elementos del análisis que requieren comprobación adicional. `
   + "El resultado original puede contener un error.";
-const TITLE = "«Actividad analítica antes de la elección»";
+// Título publicado del hallazgo (sin comillas); la composición añade las comillas curvas del dictamen 37, punto 7.
+const TITLE = "Actividad analítica antes de la elección";
 const mark = (element: unknown, siteChange: unknown = false) => ({ reviewedAt: REVIEWED_AT, element, siteChange });
 // Literal del dictamen 34, C2.
 const SITE_CHANGE = "El sitio fue observado posteriormente con un comportamiento diferente.";
@@ -43,9 +44,9 @@ describe("public audit V2 rectification notice", () => {
   });
 
   it.each<[string, unknown, string]>([
-    ["a finding", { kind: "finding", findingCode: "analytics_before_choice" }, affects(`al hallazgo ${TITLE}`)],
+    ["a finding", { kind: "finding", findingCode: "analytics_before_choice" }, affects(`al hallazgo “${TITLE}”`)],
     ["the classification of a finding", { kind: "finding_classification", findingCode: "analytics_before_choice" },
-      affects(`a la clasificación del hallazgo ${TITLE}`)],
+      affects(`a la clasificación del hallazgo “${TITLE}”`)],
     ["the score", { kind: "score" }, affects("a la nota")],
     ["an undetermined element", null, UNDETERMINED],
   ])("shows the approved literal for %s before the verdict", async (_case, element, literal) => {

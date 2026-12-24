@@ -84,9 +84,9 @@ El [elemento] sale de una lista cerrada, sin texto libre ni datos personales:
 
 | `element_kind` | Se muestra | Validación |
 |---|---|---|
-| `finding` | al hallazgo «título publicado» | El código está entre los hallazgos del informe. |
-| `finding_classification` | a la clasificación del hallazgo «título publicado» | Igual. |
-| `score` | a la nota | El informe muestra una nota y no lleva código. |
+| `finding` | al hallazgo “título publicado” | El código está entre los hallazgos del informe. Hecho o presencia (dictamen 37, punto 7). |
+| `finding_classification` | a la clasificación del hallazgo “título publicado” | Igual. Categoría, gravedad o estado (dictamen 37, punto 7). |
+| `score` | a la nota | El informe muestra una nota y no lleva código. Cálculo (dictamen 37, punto 7). |
 | sin valor | frases de elemento no determinado | No lleva código. |
 
 Otro «elemento concreto» (una medición suelta, por ejemplo) no está en la lista: se anota sin determinar.

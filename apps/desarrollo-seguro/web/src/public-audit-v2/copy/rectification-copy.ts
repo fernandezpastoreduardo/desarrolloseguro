@@ -17,9 +17,12 @@ export function rectificationElementText(element: string): string {
   return `La rectificación afecta ${element}. El resultado original puede contener un error en ese aspecto.`;
 }
 
-/** El [elemento] del dictamen: hallazgo, clasificación o nota. El título es el ya publicado del hallazgo. */
+/**
+ * El [elemento] del dictamen 37, punto 7: hallazgo (hecho o presencia), clasificación (categoría, gravedad o estado)
+ * o nota (cálculo). El título es el ya publicado del hallazgo, entre comillas curvas (“ ”).
+ */
 export const RECTIFICATION_ELEMENT = {
-  finding: (title: string) => `al hallazgo «${title}»`,
-  finding_classification: (title: string) => `a la clasificación del hallazgo «${title}»`,
+  finding: (title: string) => `al hallazgo “${title}”`,
+  finding_classification: (title: string) => `a la clasificación del hallazgo “${title}”`,
   score: "a la nota",
 } as const;
