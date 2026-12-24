@@ -1,4 +1,4 @@
-import type { PublicAuditCaptureSourceCauseV2, PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core";
+import type { PublicAuditAccessibilityMeasurementV1, PublicAuditCaptureSourceCauseV2, PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core";
 import {
   createPublicAuditCaptureBundleV2,
   type PublicAuditCaptureBundleV2,
@@ -58,6 +58,11 @@ export type PublicAuditBaselineCaptureInputV2 = {
    * Viajan hasta el contrato del informe público con su evidencia; no forman parte del bundle de captura.
    */
   performanceMeasurements?: PublicAuditPerformanceMeasurementV1[];
+  /**
+   * Filas de la medición de accesibilidad (ACC1): una por perfil. Ausentes si la bandera está apagada. Viajan hasta el
+   * contrato del informe público; no forman parte del bundle de captura y no entran en la nota.
+   */
+  accessibilityMeasurements?: PublicAuditAccessibilityMeasurementV1[];
 };
 
 const UNREACHED = "capture_observation_incomplete" as const;
