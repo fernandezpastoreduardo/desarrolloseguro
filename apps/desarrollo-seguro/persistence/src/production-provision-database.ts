@@ -8,6 +8,7 @@ import {
   assertSafePostgresTestTarget,
   postgresTestDatabaseName,
 } from "./postgres-test-safety.js";
+import { decodeUriComponentOrThrow } from "./database-uri-component.js";
 import {
   isSafeDatabaseName,
   quoteIdentifier,
@@ -92,7 +93,7 @@ export function assertSafeProductionProvisioningTarget(
     ) {
       throw new Error("DS_TEST_DATABASE_URL_must_target_isolated_database");
     }
-    if (decodeURIComponent(target.username) !== TEST_ADMIN_ROLE) {
+    if (decodeUriComponentOrThrow(target.username, ADMIN_URL_ERROR) !== TEST_ADMIN_ROLE) {
       throw new Error(ADMIN_URL_ERROR);
     }
   }
@@ -146,6 +147,8 @@ export async function provisionProductionDevelopmentSecurityDatabase(
     max: 1,
     ...tls,
   });
+  // Las contraseñas ya se decodificaron sin error en assertSafeProductionProvisioningTarget
+  // (parseRuntimeDatabaseUrl), así que aquí no pueden lanzar URIError.
   const apiPassword = decodeURIComponent(
     parseRuntimeDatabaseUrl(
       settings.apiDatabaseUrl,
@@ -284,6 +287,10 @@ function parseAdminUrl(adminUrl: string, testMode: boolean): URL {
   const isLoopback = new Set(["localhost", "127.0.0.1", "::1"]).has(
     parsed.hostname.replace(/^\[|\]$/gu, "").toLowerCase(),
   );
+  // Un escape mal formado en el usuario se reporta con el código de la URL de admin
+  // en ambos modos: DS_PRODUCTION_ADMIN_URL_invalid no es un código DS_TEST_*.
+  const username = decodeUriComponentOrThrow(parsed.username, ADMIN_URL_ERROR);
+  decodeUriComponentOrThrow(parsed.password, ADMIN_URL_ERROR);
   if (
     !protocolIsPostgres ||
     parsed.search ||
@@ -295,7 +302,7 @@ function parseAdminUrl(adminUrl: string, testMode: boolean): URL {
       (parsed.hostname !== PRODUCTION_DATABASE_HOST ||
         parsed.port !== "5432" ||
         parsed.pathname !== "/postgres" ||
-        decodeURIComponent(parsed.username) !== PRODUCTION_ADMIN_ROLE))
+        username !== PRODUCTION_ADMIN_ROLE))
   ) {
     throw new Error(ADMIN_URL_ERROR);
   }
@@ -326,12 +333,16 @@ function parseRuntimeDatabaseUrl(
       hostname === adminUrl.hostname.replace(/^\[|\]$/gu, "").toLowerCase() &&
       parsed.port === adminUrl.port
     : hostname === PRODUCTION_DATABASE_HOST;
+  const username = decodeUriComponentOrThrow(parsed.username, invalidUrlCode);
+  // La contraseña se valida aquí para que un escape mal formado falle en la
+  // validación y no durante el aprovisionamiento.
+  decodeUriComponentOrThrow(parsed.password, invalidUrlCode);
   if (
     (parsed.protocol !== "postgres:" && parsed.protocol !== "postgresql:") ||
     !exactHostIsValid ||
     (!testMode && parsed.port !== "5432") ||
     parsed.pathname !== `/${databaseName}` ||
-    decodeURIComponent(parsed.username) !== expectedRole ||
+    username !== expectedRole ||
     !parsed.password ||
     parsed.search ||
     parsed.hash
