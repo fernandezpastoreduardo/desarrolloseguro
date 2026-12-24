@@ -10,7 +10,7 @@ import { ProgressViewPanel } from "./progress-view.js";
 import { useReportOpening } from "./report-opening.js";
 import { useHeldJob } from "./use-held-job.js";
 
-const CLOCK_TICK_MS = 10_000;
+const CLOCK_TICK_MS = 1_000;
 
 function navigateTo(href: string): void {
   window.location.assign(href);
@@ -69,7 +69,7 @@ function ProgressFollower({ target, api = publicAuditV2AdmissionApi, options, ti
   return <ProgressViewPanel view={view} tracking={tracked.tracking} onResume={resume} onOpenReport={openNow} timeZone={timeZone} retry={{ api: requestApi, navigate }} />;
 }
 
-/** Reloj grueso para el tiempo transcurrido; solo corre mientras el seguimiento está activo. */
+/** Reloj de un segundo para el tiempo transcurrido, ajeno al sondeo; solo corre mientras el seguimiento está activo. */
 function useClock(active: boolean): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {

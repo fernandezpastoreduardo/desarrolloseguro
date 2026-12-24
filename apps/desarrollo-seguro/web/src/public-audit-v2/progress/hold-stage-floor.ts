@@ -17,8 +17,9 @@ const indexOf = (progress: Progress): number => PUBLIC_AUDIT_V2_STAGES.indexOf(p
 export function holdStageFloor(floor: StageFloor, job: PublicAuditV2Job): HeldJob {
   const current = floor !== null && floor.jobId === job.jobId ? floor : null;
   if (job.progress === null) {
-    // Un trabajo en marcha no pierde el avance ya visto; los demás estados no publican etapa.
-    if (job.state === "running" && current !== null) return { floor: current, job: { ...job, progress: current.progress } };
+    // Un trabajo en marcha no pierde el avance ya visto, ni uno fallido el fallo de fase que ya se publicó.
+    const keeps = job.state === "running" || (job.state === "failed" && current?.progress.code === "failed");
+    if (keeps && current !== null) return { floor: current, job: { ...job, progress: current.progress } };
     return { floor: current, job };
   }
   if (current === null || indexOf(job.progress) > indexOf(current.progress)) {

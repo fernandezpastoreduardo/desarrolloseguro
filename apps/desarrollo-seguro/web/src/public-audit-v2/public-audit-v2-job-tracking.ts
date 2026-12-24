@@ -9,23 +9,37 @@ export type TrackedPublicAuditV2Job = {
   job: PublicAuditV2Job | null;
   tracking: PublicAuditV2Tracking;
   polls: number;
+  /** Consultas seguidas sin cambio de etapa, contando la que lo mostró; alarga la espera siguiente. */
+  unchangedPolls: number;
 };
 
+const MAX_BACKOFF_FACTOR = 6;
+
 export function startTracking(target: { jobId: string; hostname: string }): TrackedPublicAuditV2Job {
-  return { hostname: target.hostname, jobId: target.jobId, state: "queued", job: null, tracking: "active", polls: 0 };
+  return { hostname: target.hostname, jobId: target.jobId, state: "queued", job: null, tracking: "active", polls: 0, unchangedPolls: 0 };
 }
 
-export function applySnapshot(current: TrackedPublicAuditV2Job, job: PublicAuditV2Job, maxPolls: number): TrackedPublicAuditV2Job {
+/** Espera antes de la siguiente consulta: 1, 2, 4 y desde ahí 6 veces la base (5, 10, 20 y 30 s). */
+export function nextDelayMs(unchangedPolls: number, baseMs: number): number {
+  return baseMs * Math.min(2 ** (unchangedPolls - 1), MAX_BACKOFF_FACTOR);
+}
+
+function stageOf(job: PublicAuditV2Job): string {
+  return `${job.state}:${job.progress === null ? "" : job.progress.stage}`;
+}
+
+export function applySnapshot(current: TrackedPublicAuditV2Job, job: PublicAuditV2Job, expired: boolean): TrackedPublicAuditV2Job {
   const finished = job.state === "complete" || job.state === "incomplete" || job.state === "failed";
-  const polls = current.polls + 1;
-  return { ...current, job, state: job.state, polls, tracking: finished ? "finished" : polls >= maxPolls ? "stopped" : "active" };
+  const changed = current.job !== null && stageOf(current.job) !== stageOf(job);
+  const unchangedPolls = changed ? 1 : current.unchangedPolls + 1;
+  return { ...current, job, state: job.state, polls: current.polls + 1, unchangedPolls, tracking: finished ? "finished" : expired ? "stopped" : "active" };
 }
 
-export function applyFailure(current: TrackedPublicAuditV2Job, permanent: boolean, maxPolls: number): TrackedPublicAuditV2Job {
-  const polls = current.polls + 1;
-  return { ...current, polls, tracking: permanent ? "error" : polls >= maxPolls ? "stopped" : "active" };
+export function applyFailure(current: TrackedPublicAuditV2Job, permanent: boolean, expired: boolean): TrackedPublicAuditV2Job {
+  const tracking = permanent ? "error" : expired ? "stopped" : "active";
+  return { ...current, polls: current.polls + 1, unchangedPolls: current.unchangedPolls + 1, tracking };
 }
 
 export function resumeTracking(current: TrackedPublicAuditV2Job): TrackedPublicAuditV2Job {
-  return current.tracking === "stopped" ? { ...current, tracking: "active", polls: 0 } : current;
+  return current.tracking === "stopped" ? { ...current, tracking: "active", polls: 0, unchangedPolls: 0 } : current;
 }

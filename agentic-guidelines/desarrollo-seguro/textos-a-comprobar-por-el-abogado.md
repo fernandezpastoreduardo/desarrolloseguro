@@ -29,6 +29,20 @@ Sin textos pendientes en esta sección. Literales y reglas en `legal-dictamen-26
 | RIA-1 | Candidato para «Cómo se hizo» (descargo del reconocimiento visual, nivel 2). Sin implementar. | El Reglamento europeo de Inteligencia Artificial no impone indistintamente una etiqueta visible para cualquier utilización interna de IA. La obligación concreta depende del sistema y del uso efectuado. La transparencia aquí recomendada constituye una garantía metodológica adicional de DesarrolloSeguro. | Aprobado por el dictamen 26-27-28 (2026-12-24), sin fecha. |
 | T5-5 | Sin implementar. Solo si hay que mostrar la comprobación no ejecutada (cuarto supuesto de T5-4) | Etiqueta «No evaluada». Texto: «No se ha realizado la comprobación específica de la presencia de un mecanismo visible de consentimiento.» solo si la comprobación NO se ejecutó; si se ejecutó y no concluye, «No concluyente». | Aprobado por el dictamen 26-27-28 (2026-12-24), con esa condición. |
 
+## Dictamen 29, parte A: literales de fallo (resueltos, aplicados)
+
+Dictamen 29 (2026-12-24), `legal-dictamen-29.md` §A. Resueltos: literales aplicados en `core/src/public-audit-v2-failure-category.ts`, con la frase común una sola vez (en el literal o en la pantalla, nunca ambas).
+
+| Id | Categoría | Estado |
+|---|---|---|
+| F29-A1 | `internal_failure` (sin frase común) | Resuelto: aplicado por el dictamen 29 (2026-12-24). |
+| F29-A2 | `timeout_probe` y `timeout_model` | Resuelto: aplicado por el dictamen 29 (2026-12-24). |
+| F29-A3 | `network_error` (no DNS; sustituye el literal DNS del dictamen 27.6) | Resuelto: aplicado por el dictamen 29 (2026-12-24). |
+| F29-A4 | `unprocessable_format` | Resuelto: aplicado por el dictamen 29 (2026-12-24). |
+| F29-A5 | `reproducible_block` (con evidencia acreditada) | Resuelto: aplicado por el dictamen 29 (2026-12-24). |
+
+Pendiente del mismo dictamen: consulta 30 (explicativo de «Notas por partes») en `legal-dictamen-29.md` §E-30. No es un literal de fallo.
+
 ## Dominio reservado en el análisis V2 (H6)
 
 | Id | Ubicación | Texto | Estado |
@@ -88,3 +102,25 @@ El hueco [elemento] del dictamen se rellena con los tres huecos aprobados por el
 | Id | Dónde se ve | Literal | Estado |
 |---|---|---|---|
 | RE-3 | Frase «La rectificación afecta…» | «La rectificación afecta al hallazgo “[título]”» (hecho o presencia); «…a la clasificación del hallazgo “[título]”» (categoría, gravedad o estado); «…a la nota» (cálculo) | Aprobado por el dictamen 37, punto 7. Sustituye la composición anterior con «» (decidido por el abogado, sustituye a la decisión previa). |
+
+
+## Informe V2: análisis parado antes de terminar (W5, 2026-12-24)
+
+ERR-1 resuelto por el dictamen n.º 33, decidido por el abogado; sustituye al texto provisional (la frase «No se debe a nada que hayas hecho al pedirlo» no se aprueba). Se ve en la tarjeta de todo trabajo V2 fallido, encima de la causa. Constante `PROGRESS_FAILED_PLAIN_COPY` en `web/src/public-audit-v2/progress/progress-copy.ts`. Especificación: `public-audit-v2-stalled-job.md`.
+
+| Id | Cuándo se ve | Literal (dictamen n.º 33) | Estado |
+|---|---|---|---|
+| ERR-1 | Debajo se muestra una causa | El análisis se ha parado antes de terminar. La causa indicada aparece a continuación. Puedes pulsar «Reintentar» para empezar uno nuevo. | Resuelto. |
+| ERR-1 | Debajo solo se dice que la causa no se pudo determinar | El análisis se ha parado antes de terminar. Puedes pulsar «Reintentar» para empezar uno nuevo. | Resuelto. |
+
+## Progreso V2: pasos reales y tiempos (V34, 2026-12-24)
+
+Fuente: `web/src/public-audit-v2/progress/progress-copy.ts` y `progress-meta.ts`. Especificación: `public-audit-v2-progress-steps.md`. Las descripciones de «Captura», «Consentimiento» e «Informe» no cambian.
+
+| Id | Cuándo se ve | Literal | Estado |
+|---|---|---|---|
+| PR-1 | Nombres de los pasos | Conexión · Captura · Consentimiento · Informe | Fijados por el desarrollador. |
+| PR-2 | Descripción de «Conexión» | Localizamos la web, la abrimos y medimos la conexión. | Provisional. |
+| PR-3 | Panel con «Conexión» en curso | Estamos conectando con la web: comprobamos que el dominio existe, la abrimos y medimos la conexión y las cabeceras. | Provisional. |
+| PR-4 | Paso con un fallo publicado | Este paso no se ha podido completar. | Provisional. |
+| PR-5 | Cabecera al terminar | Empezó a las HH:MM · terminó a las HH:MM · duró X min YY s | Provisional. |

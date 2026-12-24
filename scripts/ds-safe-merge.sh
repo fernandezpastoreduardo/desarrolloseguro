@@ -2,7 +2,11 @@
 # Fusión segura de un PR: exige CI verde sobre el SHA actual del PR y sobre la base ACTUAL de main.
 # Sustituye a la cola de fusión de GitHub (no disponible en repos de cuenta personal).
 # Uso: scripts/ds-safe-merge.sh N
-# Códigos: 0 fusionado, 2 base obsoleta (CI relanzada cerrando/reabriendo), 3 CI no verde o pendiente, 4 otro motivo.
+# Códigos: 0 fusionado, 2 base obsoleta (CI relanzada cerrando/reabriendo), 3 CI no verde o pendiente, 4 otro motivo,
+#          5 fusionado pero sobre una base distinta de la probada por CI (no se revierte: revisar main).
+# Ventana residual: entre la última comprobación de main y la petición de fusión a GitHub, main todavía puede
+# avanzar. `--match-head-commit` fija solo la cabeza de la PR, no la base. El código 5 detecta ese caso después
+# de fusionar; evitarlo del todo exige la protección de rama «require branches to be up to date» (decisión del repo).
 set -u
 export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 script_dir="$(cd "$(dirname "$0")" && pwd)"
@@ -31,8 +35,26 @@ if [ -n "$rbase" ] && [ "$rbase" != "$main_sha" ]; then
   exit 2
 fi
 
-gh pr merge "$N" --merge >/dev/null 2>&1
+# Re-verificación de la base justo antes de fusionar: si main avanzó desde la comprobación anterior,
+# la CI no probó la base que se va a fusionar.
+main_now=$(gh api "repos/$R/branches/main" -q .commit.sha 2>/dev/null | tail -1)
+if [ "$main_now" != "$main_sha" ]; then
+  echo "Base obsoleta: main avanzó durante la comprobación (${main_sha:0:8} -> ${main_now:0:8}). Relanzo CI (cerrar/reabrir)."
+  gh pr close "$N" >/dev/null 2>&1 && gh pr reopen "$N" >/dev/null 2>&1
+  exit 2
+fi
+
+# --match-head-commit impide fusionar una cabeza de PR distinta de la probada por CI.
+gh pr merge "$N" --merge --match-head-commit "$head" >/dev/null 2>&1
 fin=$(gh pr view "$N" --json state -q .state 2>/dev/null | tail -1)
 echo "PR $N: $fin"
 [ "$fin" = "MERGED" ] || exit 4
+
+# Comprobación posterior: el primer padre de la fusión debe ser la base que probó la CI.
+merge_oid=$(gh pr view "$N" --json mergeCommit -q .mergeCommit.oid 2>/dev/null | tail -1)
+merge_parent=$(gh api "repos/$R/commits/$merge_oid" -q '.parents[0].sha' 2>/dev/null | tail -1)
+if [ "$merge_parent" != "$main_sha" ]; then
+  echo "PR $N: FUSIÓN SOBRE BASE NO PROBADA: primer padre ${merge_parent:0:8}, CI probó ${main_sha:0:8}. No se revierte automáticamente; revisar main."
+  exit 5
+fi
 bash "$script_dir/ds-sync-main.sh" 2>&1 | tail -1

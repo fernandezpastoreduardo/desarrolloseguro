@@ -1,6 +1,7 @@
 import { EventEmitter } from "node:events";
 import type { BrowserContext, Page, Request, Response } from "playwright";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
 import type { PublicAuditV2BrowserThirdPartyRequest } from "./public-audit-v2-browser-observation-types.js";
 import { ThirdPartyRequestTracker } from "./public-audit-v2-browser-request-tracker.js";
 import { CookielessAuxStages } from "./public-audit-v2-cookieless-aux-budget.js";
@@ -11,6 +12,11 @@ import type { PublicAuditV2CookielessDiagnostic } from "./public-audit-v2-cookie
 import type { StoredValuesReader } from "./public-audit-v2-cookieless-stored-values.js";
 import { isRealNetworkResponse } from "./public-audit-v2-network-response.js";
 import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
+
+vi.mock("./public-audit-v2-identifier-purpose-rules-table.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./public-audit-v2-identifier-purpose-rules-table.js")>()),
+  IDENTIFIER_PURPOSE_RULES: (await import("./public-audit-v2-identifier-rules-test-fixture.js")).TEST_IDENTIFIER_PURPOSE_RULES,
+}));
 
 /*
  * Prueba «repetido» (C2b) con páginas y contextos falsos: los eventos de red se emiten a mano, así se comprueban

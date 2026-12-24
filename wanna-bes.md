@@ -411,7 +411,7 @@ Aplazado por decisión del usuario (2026-12-17). Valorar si una carga incompleta
 
 ## Ampliar la finalidad no exenta con fuentes oficiales
 
-Aplazado por decisión del desarrollador (2026-12-18). La tabla `identifier-purpose-rules-v1` (`apps/desarrollo-seguro/worker/src/public-audit-v2-identifier-purpose-rules-table.ts`) solo tiene Google Analytics, con fuente oficial para `/g/collect` y pendiente de fuente para `/collect`. Todo lo demás es `undetermined` y no genera identificador de finalidad no exenta. Al abordarlo, para cada proveedor: citar la documentación oficial que describa el endpoint y el parámetro identificador, revisar sus condiciones, añadir la entrada y sus tests, y actualizar la versión de reglas.
+Aplazado por decisión del desarrollador (2026-12-18). La tabla `identifier-purpose-rules-v2` (`apps/desarrollo-seguro/worker/src/public-audit-v2-identifier-purpose-rules-table.ts`) está vacía desde el dictamen 32 (2026-12-24), que retiró las reglas de Google Analytics `/g/collect` y `/collect` con `cid`. Todo es `undetermined` y no genera identificador de finalidad no exenta. La regla `/mp/collect` existe inactiva en la tabla de tecnología por petición, pendiente de cumplir sus condiciones. Al abordarlo, para cada proveedor: citar la documentación oficial que describa el endpoint y el parámetro identificador, revisar sus condiciones, añadir la entrada y sus tests, y actualizar la versión de reglas.
 
 Pendientes de fuente oficial: Meta (Facebook Pixel), TikTok, Microsoft Ads (UET), HubSpot (por nombre y endpoint con lista cerrada; mientras tanto, todo HubSpot es `undetermined`), Hotjar, Adobe Analytics, Yandex Metrica, Criteo, Taboola y el resto del catálogo sin documentación revisada.
 
@@ -482,6 +482,5 @@ Alcance pendiente de diseñar:
 - **Progreso conservado:** mostrar las fases completadas hasta el punto del fallo y marcar la fase fallida.
 - **Fallo temprano:** el worker debe fallar pronto con un código de etapa, no esperar minutos hasta mostrarlo.
 - **Sin códigos internos:** no mostrar al usuario códigos como `lease_expired`.
-- **Sondeo de estado:** revisar las decenas de peticiones GET idénticas al endpoint del job mientras no cambia nada; aplicar backoff y parar en estado terminal.
 
-Pendiente de decisión de producto: textos exactos y si se ofrece reintento.
+Decisión provisional (2026-12-24): con el worker vivo, 5 minutos sin avanzar es fallo y el reintento es manual (un worker caído o un despliegue se reintentan solos); hecho en `agentic-guidelines/desarrollo-seguro/public-audit-v2-stalled-job.md`. Texto ERR-1 resuelto (dictamen n.º 33). Pendiente: el sondeo de estado.

@@ -216,7 +216,7 @@ describe("public audit V2 entry", () => {
     };
     render(<PublicAuditV2Page api={api} admissionApi={admissionApi} />);
 
-    expect(await screen.findByRole("heading", { level: 2, name: "Anotar qué ocurre" }, ASYNC_WAIT)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Captura" }, ASYNC_WAIT)).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Pasos del análisis" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "example.org" })).toBeInTheDocument();
     expectSharedPublicShell();

@@ -102,7 +102,7 @@ Queda **excluido de la rectificación**: se publica solo el literal «El sitio f
 - El público ve la fecha y hora de la revisión y el elemento, o el aviso de cambio posterior. El resto del historial es interno. La identidad del solicitante y la correspondencia siguen fuera del sistema (paso 6).
 - No cambian el contrato del informe, la nota, los hallazgos ni el listado del historial del dominio.
 
-### Persistencia (migración 101)
+### Persistencia (migración 109)
 
 Tabla `public.ds_public_audit_report_rectifications`, de solo adición. Una fila por rectificación:
 

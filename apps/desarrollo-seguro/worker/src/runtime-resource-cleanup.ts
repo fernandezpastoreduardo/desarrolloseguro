@@ -8,6 +8,11 @@ import type {
 } from "./runtime-diagnostics.js";
 
 export const DOCKER_CLEANUP_COMMAND_TIMEOUT_MS = 3_000;
+/**
+ * `docker rm --force` espera a detener y desmontar el contenedor: bajo carga supera los 3 s.
+ * Al vencer el timeout el CLI se corta, pero el daemon sigue eliminando el contenedor.
+ */
+export const DOCKER_CLEANUP_CONTAINER_TIMEOUT_MS = 10_000;
 export const DOCKER_CLEANUP_ATTEMPTS = 3;
 export const DOCKER_CLEANUP_RETRY_DELAY_MS = 100;
 
@@ -23,6 +28,22 @@ export type RuntimeCleanupDockerCommand = (
   acceptNonZeroStderr?: RegExp,
 ) => Promise<string>;
 
+/**
+ * Presupuesto total de un borrado de contenedor: el peor caso de `DOCKER_CLEANUP_ATTEMPTS` intentos con su timeout
+ * (3 × 10 s; antes además 2 × 100 ms de espera, 30,2 s). Ningún intento ni espera lo supera.
+ */
+export const DOCKER_CLEANUP_CONTAINER_BUDGET_MS = DOCKER_CLEANUP_CONTAINER_TIMEOUT_MS * DOCKER_CLEANUP_ATTEMPTS;
+/** Espera entre reintentos mientras el daemon sigue borrando («removal ... is already in progress» o timeout del CLI). */
+export const DOCKER_CLEANUP_IN_PROGRESS_POLL_MS = 1_000;
+
+// Solo la ausencia confirmada por el daemon cuenta como eliminado. «in progress» y timeouts no confirman nada.
+const CONTAINER_ABSENT_PATTERN = /\bno such container:/iu;
+
+/**
+ * Borra un contenedor con `rm --force` y devuelve true solo si el daemon confirma que ya no existe
+ * («no such container» en un reintento, o un `rm` con éxito). Ante «in progress» o timeout reintenta
+ * hasta agotar el presupuesto; si no se confirma, devuelve false y emite `runtime_cleanup_failed`.
+ */
 export async function removeContainer(
   dockerBinary: string,
   containerName: string,
@@ -31,15 +52,51 @@ export async function removeContainer(
   diagnostic: RuntimeDiagnosticWriter,
   runDocker: RuntimeCleanupDockerCommand,
 ): Promise<boolean> {
-  return runDockerCleanup(
-    dockerBinary,
-    ["rm", "--force", containerName],
-    dockerSocketPath,
-    /\bno such container:/iu,
-    stage,
-    diagnostic,
-    runDocker,
-  );
+  const operation: RuntimeCleanupOperation = "container_rm";
+  const startedAt = Date.now();
+  const elapsedMs = (): number => Date.now() - startedAt;
+  let lastCauseCode: RuntimeDiagnosticCode = "docker_runtime_command_failed";
+  let attempt = 0;
+  for (;;) {
+    attempt += 1;
+    const remainingMs = DOCKER_CLEANUP_CONTAINER_BUDGET_MS - elapsedMs();
+    if (remainingMs <= 0) break;
+    const timeoutMs = Math.min(DOCKER_CLEANUP_CONTAINER_TIMEOUT_MS, remainingMs);
+    try {
+      await runDocker(
+        dockerBinary,
+        ["rm", "--force", containerName],
+        undefined,
+        undefined,
+        undefined,
+        false,
+        timeoutMs,
+        dockerSocketPath,
+        CONTAINER_ABSENT_PATTERN,
+      );
+      return true;
+    } catch (error) {
+      lastCauseCode = getRuntimeDiagnosticCode(error);
+    }
+    // Fallos transitorios (el daemon sigue borrando o el CLI venció su timeout): sondeo dentro del presupuesto.
+    // Cualquier otro fallo mantiene los reintentos rápidos y acotados por intentos de siempre.
+    const transient = lastCauseCode === "docker_removal_in_progress" || lastCauseCode === "docker_command_timeout";
+    if (!transient && attempt >= DOCKER_CLEANUP_ATTEMPTS) break;
+    const waitMs = transient
+      ? Math.min(DOCKER_CLEANUP_IN_PROGRESS_POLL_MS, DOCKER_CLEANUP_CONTAINER_BUDGET_MS - elapsedMs())
+      : DOCKER_CLEANUP_RETRY_DELAY_MS;
+    if (waitMs <= 0) break;
+    diagnostic({
+      type: "runtime_diagnostic", stage, code: "runtime_cleanup_retry", attempt, causeCode: lastCauseCode,
+      operation, timeoutMs,
+    });
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+  }
+  diagnostic({
+    type: "runtime_diagnostic", stage, code: "runtime_cleanup_failed", attempt, causeCode: lastCauseCode,
+    operation, timeoutMs: DOCKER_CLEANUP_CONTAINER_TIMEOUT_MS,
+  });
+  return false;
 }
 
 export async function removeVolume(
@@ -86,6 +143,7 @@ export async function runDockerCleanup(
   stage: RuntimeDiagnosticStage,
   diagnostic: RuntimeDiagnosticWriter,
   runDocker: RuntimeCleanupDockerCommand,
+  timeoutMs = DOCKER_CLEANUP_COMMAND_TIMEOUT_MS,
 ): Promise<boolean> {
   let lastCauseCode: RuntimeDiagnosticCode;
   const operation = cleanupOperationOf(args);
@@ -98,7 +156,7 @@ export async function runDockerCleanup(
         undefined,
         undefined,
         false,
-        DOCKER_CLEANUP_COMMAND_TIMEOUT_MS,
+        timeoutMs,
         dockerSocketPath,
         absentResourcePattern,
       );
@@ -113,7 +171,7 @@ export async function runDockerCleanup(
           attempt: attempt + 1,
           causeCode: lastCauseCode,
           operation,
-          timeoutMs: DOCKER_CLEANUP_COMMAND_TIMEOUT_MS,
+          timeoutMs,
         });
         return false;
       }
@@ -124,7 +182,7 @@ export async function runDockerCleanup(
         attempt: attempt + 1,
         causeCode: lastCauseCode,
         operation,
-        timeoutMs: DOCKER_CLEANUP_COMMAND_TIMEOUT_MS,
+        timeoutMs,
       });
       await new Promise((resolve) => setTimeout(resolve, DOCKER_CLEANUP_RETRY_DELAY_MS));
     }

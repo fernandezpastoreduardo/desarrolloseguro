@@ -8,7 +8,7 @@ import {
 
 type PublicAuditStorePoolV2 = Pick<Pool, "query" | "connect">;
 type LoopOptionsV2 = Pick<PublicAuditWorkerLoopDependenciesV2,
-  "leaseDurationMs" | "heartbeatIntervalMs" | "processorTimeoutMs" | "cleanupGraceMs" |
+  "leaseDurationMs" | "heartbeatIntervalMs" | "processorTimeoutMs" | "stallTimeoutMs" | "cleanupGraceMs" |
   "idleDelayMs" | "errorDelayMs" | "sleep" | "onDiagnostic">;
 
 export type PublicAuditWorkerCompositionConfigurationV2 = {
