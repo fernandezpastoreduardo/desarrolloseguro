@@ -141,7 +141,14 @@ cleanup() {
           --command "SELECT json_build_object('state', state, 'public_error_code', public_error_code, 'failure_diagnostic', failure_diagnostic)::text FROM public.ds_scan_jobs WHERE hostname = '${HOSTNAME}' ORDER BY queued_at;" >&2 || true
       fi
     fi
+    # EE1: stderr de los contenedores del recorrido (navegador V2, ejecutor, proxies) antes de borrarlos.
     if [[ -f $OVERRIDE_FILE ]]; then
+      printf 'LAB-04 scoped runtime container stderr (before removal):\n' >&2
+      while IFS= read -r run_container; do
+        [[ -n $run_container ]] || continue
+        printf -- '--- container %s\n' "$run_container" >&2
+        docker logs --tail 80 "$run_container" 2>&1 >&2 || true
+      done < <(docker ps -a --filter "label=${LABEL_KEY}=${RUN_ID}" --format '{{.Names}}' 2>/dev/null || true)
       compose stop --timeout 30 development-security-worker >/dev/null 2>&1 || status=1
       compose stop --timeout 10 development-security-runtime-coordinator >/dev/null 2>&1 || status=1
     fi
@@ -694,10 +701,10 @@ if (errors.length) throw new Error(`lab_browser_page_error:${errors.join('|').sl
 const V2_CATEGORIES = ['network_error', 'timeout_page', 'timeout_probe', 'timeout_global', 'timeout_model', 'restricted_access', 'reproducible_block', 'unprocessable_format', 'internal_failure', 'own_egress_failure', 'undetermined_cause'];
 const v2Base = `/api/desarrollo-seguro/v1/public-audit-v2/domains/${encodeURIComponent(hostname)}`;
 stage('v2_admission', 'started');
-const v2Admission = await page.evaluate(async ({ base, hostname }) => {
-  const response = await fetch(`${base}/analysis-requests`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ authorized: true, targetUrl: `https://${hostname}/` }) });
+const v2Admission = await page.evaluate(async ({ base, targetUrl }) => {
+  const response = await fetch(`${base}/analysis-requests`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ authorized: true, targetUrl }) });
   return { status: response.status, body: response.ok ? await response.json() : null };
-}, { base: v2Base, hostname });
+}, { base: v2Base, targetUrl: `https://${hostname}/` });
 stage('v2_admission', 'completed', { httpStatus: v2Admission.status });
 if (v2Admission.status !== 202 || typeof v2Admission.body?.jobId !== 'string') throw new Error(`lab_v2_admission_failed:${v2Admission.status}`);
 stage('v2_job', 'started');

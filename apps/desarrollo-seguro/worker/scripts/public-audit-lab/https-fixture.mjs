@@ -124,7 +124,8 @@ function fixtureRequestHandler(hostname, pendingTimers, certificatePem) {
       return;
     }
 
-    if (parsedUrl.pathname === "/consent") {
+    // EE1: la raíz del dominio es la única URL que admite V2; el sitio de prueba debe mostrar su aviso ahí.
+    if (parsedUrl.pathname === "/consent" || parsedUrl.pathname === "/") {
       const consentPage = `<!doctype html><html lang="es"><meta charset="utf-8"><title>Preferencias de cookies</title><body><main id="cookie-consent" class="cookie-consent"><h1>Preferencias de cookies</h1><p>Cookies analíticas de Google Analytics</p><a href="/privacy-policy">Política de privacidad</a><button id="accept" type="button">Aceptar todas</button><button id="reject" type="button">Rechazar no esenciales</button></main><script>
         document.querySelector("#accept").addEventListener("click", () => {
           localStorage.setItem("fixture-consent", "accepted");
