@@ -55,17 +55,25 @@ competente (AMT1 y dictamen 37 §6).
    serializa `reports/:id`, el estado del dominio (`lastReport`) y el historial, y comprueba que ninguno contenga
    cuantías ni referencias sancionadoras.
 
-## 4. Pendiente: v2 (bloqueado por contrato, no implementado)
+## 4. v2 (`legalConsequences`): implementado en esta entrega
 
-`parsePublicAuditPublicReportV2` valida `legalConsequences` con el mismo parser que la v1
-(`parsePublicAuditPublishedLegalConsequencesV1`, vía `makeV1CompatibilityProjection`). Ese parser exige en cada
-provisión `sanction` con claves exactas, `classification` y `article`. Quitar esos campos en la salida v2 exige:
+Cambio de contrato en dos pasos, en este orden:
 
-- Un DTO v2 con `legalConsequences` sin cuantía ni clasificación, es decir **un cambio de contrato** (nuevo
-  `policyVersion` o nuevo validador de salida). Es un cambio de versión, no un filtro.
-- La web (`public-audit-report-parser.ts`) debe aceptar ese DTO antes de que la API lo sirva.
+1. **Parsers (core y web) aceptan la ausencia de `legalConsequences`** en V2. El tipo lo declara opcional. Los
+   informes antiguos con `sanction` siguen siendo válidos y se devuelven intactos al parsearlos. El parser V1 se
+   llama con `legalConsequencesOmitted` solo desde V2: sin esa opción, su comportamiento no cambia.
+2. **La API v2 deja de servirlo**: `getReport` quita `legalConsequences` al servir (`toServedReportV2`). La BD no
+   cambia, no hay migración ni recálculo. La web muestra el informe sin normativa ni procedimiento si falta.
 
-Hasta que eso exista, la API v2 **sigue sirviendo** `legalConsequences` con cuantía. Es el riesgo abierto de AMT2.
+Pruebas: `core/src/public-audit-published-report-v2-legal-omitted.spec.ts` (ausencia aceptada, antiguo intacto),
+`api/src/public-audit-read-v2/public-audit-v2-read.service.spec.ts` («AMT2: la API v2 no sirve…», con
+`expectNoSanctionData` de `api/src/sanction-free-expectations.ts`), `web/.../blocks/legal-omitted-presenters.spec.ts`.
+
+Alcance de «clasificación sancionadora» en la v2: se retira `legalConsequences` completo (provisiones,
+`classification`, `sanction`, artículos). La `classification` de los hallazgos (`legal`, `privacy`) es la categoría
+del hallazgo y se sigue sirviendo.
+
+La generación de informes nuevos sigue igual (§5): los informes nuevos siguen guardando `legalConsequences` en BD.
 
 ## 5. Generación de informes nuevos (punto 2): no se cambia sin migración
 
@@ -83,10 +91,14 @@ de salida impide que se sirva.
 1. **Core y web** (`core/src/legal-cookie-findings.ts`, `sanction-free-output-v1.ts`, web). La web acepta ambas formas,
    así que funciona con la API antigua y con la nueva.
 2. **API** (`public-scan.service.ts`). Desde aquí la v1 deja de servir cuantías y artículos sancionadores.
-3. **v2**: cuando exista el DTO sin cuantía (§4), en un despliegue posterior y con la web primero.
+3. **v2 (§4)**: primero core y web (parsers que aceptan la ausencia), después la API v2 (filtro al servir).
+   Puede ir en el mismo despliegue que el paso 2, siempre con core y web antes que la API.
 
-Revertir la API no rompe la web (acepta la forma completa). Revertir la web antes de la API sí, porque
-la forma pública no estaría aceptada. Por eso la web va primero.
+Revertir la API no rompe la web (acepta la forma completa y la ausente). Revertir la web antes que la API sí rompe,
+porque la forma pública no estaría aceptada. Por eso la web va primero.
+
+**Rollback.** Revertir la API devuelve `legalConsequences` y `sanction` a la salida; no toca la BD ni los informes.
+Revertir core o web solo después de revertir la API. No hay migración que deshacer.
 
 ## 7. Criterios de aceptación
 
@@ -96,7 +108,9 @@ la forma pública no estaría aceptada. Por eso la web va primero.
 - [ ] `PublicScanService.getReport` no sirve cuantías ni artículos sancionadores en `legalCookieFindings` ni en `publicServiceComparison`.
 - [ ] La web acepta la forma pública y la completa.
 - [ ] No se editan migraciones existentes ni se recalculan informes almacenados.
-- [ ] v2: **pendiente**, según §4.
+- [x] v2: los parsers aceptan la ausencia de `legalConsequences` y la API v2 no la sirve (§4).
+- [x] Ninguna respuesta v2 de `reports/:id` ni del historial contiene cuantías, artículos sancionadores ni clasificación
+  sancionadora (`expectNoSanctionData`).
 
 ## 8. Conflicto resuelto
 
