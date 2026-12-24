@@ -64,7 +64,8 @@
     padding: tk.$space-xs tk.$space-s;
     border: 1px solid var(--ds-status-fail-ink);
     border-radius: tk.$radius-control;
-    color: var(--ds-status-fail-ink);
+    // El tema claro no define los tokens de fallo: la tinta hereda la del oscuro y no se lee sobre su fondo.
+    color: var(--ds-text);
     background: var(--ds-status-fail-bg);
   }
 }
