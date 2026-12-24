@@ -383,6 +383,7 @@ docker run --detach --name "$FIXTURE_CONTAINER" \
   --volume "$FIXTURE_ENTRYPOINT:$WORKER_DIR/fixture-container.mjs:ro" \
   --volume "$FIXTURE_SOURCE:$WORKER_DIR/https-fixture.mjs:ro" \
   --env "DS_LAB_RUN_ID=${RUN_ID}" \
+  --env DS_LAB_FIXTURE_PROFILE=normal-site \
   --env DS_LAB_TLS_KEY_FILE=/run/lab-tls/fixture.key \
   --env DS_LAB_TLS_CERT_FILE=/run/lab-tls/fixture.crt \
   --entrypoint node "desarrolloseguro-public-audit-lab-broker:${RUN_ID}" \
@@ -495,7 +496,8 @@ cat > "$TEMP_ROOT/ui-runner.mjs" <<'NODE'
 import { chromium } from 'playwright';
 const runId = process.env.DS_LAB_RUN_ID;
 const hostname = `scan-${runId}.example.net`;
-const targetUrl = `https://${hostname}/consent?lab=${runId}`;
+// Perfil «sitio normal»: el aviso y la política viven en la portada; el análisis audita la raíz del dominio.
+const targetUrl = `https://${hostname}/`;
 const stage = (name, phase, details = {}) => {
   const fields = Object.entries(details).map(([key, value]) => `${key}=${value}`).join(' ');
   process.stdout.write(`LAB-04_STAGE stage=${name} phase=${phase}${fields ? ` ${fields}` : ''}\n`);
@@ -683,8 +685,9 @@ for (const [phase, snapshot] of Object.entries({
 })) {
   if (!snapshot?.complete || snapshot.cookieCount === null) throw new Error(`lab_privacy_cookie_phase_incomplete:${phase}`);
 }
-if (cookieAudit.initial.cookieCount !== 1 || cookieAudit.reject.afterChoice.cookieCount !== 0 ||
-    cookieAudit.reject.afterReload.cookieCount !== 1 || cookieAudit.accept.afterChoice.cookieCount !== 1) {
+// Perfil «sitio normal»: la cookie de análisis solo existe tras aceptar (antes de elegir y tras rechazar, 0).
+if (cookieAudit.initial.cookieCount !== 0 || cookieAudit.reject.afterChoice.cookieCount !== 0 ||
+    cookieAudit.reject.afterReload.cookieCount !== 0 || cookieAudit.accept.afterChoice.cookieCount !== 1) {
   throw new Error(`lab_privacy_cookie_phase_counts_unexpected:${JSON.stringify({ initial: cookieAudit.initial.cookieCount, accept: cookieAudit.accept.afterChoice.cookieCount, reject: cookieAudit.reject.afterChoice.cookieCount, rejectReload: cookieAudit.reject.afterReload.cookieCount })}`);
 }
 const performance = report.checks?.find((check) => check.controlId === 'DS-QUAL-02');

@@ -13,6 +13,12 @@ import { randomUUID } from "node:crypto";
 const MAX_DELAY_MS = 10_000;
 const MAX_REQUEST_TARGET_LENGTH = 4_096;
 const ALLOWED_LISTEN_HOSTS = new Set(["127.0.0.1", "0.0.0.0"]);
+// Perfiles del sitio de prueba. «legacy-consent»: portada http sin redirección y raíz de aviso (fixture original).
+// «normal-site»: http redirige con 301 a https, portada con aviso («Rechazar todo» dentro de un contenedor de
+// consentimiento), cookie de análisis solo tras aceptar y política de cookies enlazada y legible.
+export const FIXTURE_PROFILE_LEGACY_CONSENT = "legacy-consent";
+export const FIXTURE_PROFILE_NORMAL_SITE = "normal-site";
+const FIXTURE_PROFILES = new Set([FIXTURE_PROFILE_LEGACY_CONSENT, FIXTURE_PROFILE_NORMAL_SITE]);
 
 function validateRunId(runId) {
   if (typeof runId !== "string" || !/^[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,46}[a-zA-Z0-9])?$/.test(runId)) {
@@ -88,7 +94,49 @@ function textResponse(response, statusCode, body, method = "GET") {
   response.end(method === "HEAD" ? undefined : body);
 }
 
-function fixtureRequestHandler(hostname, pendingTimers, certificatePem) {
+function normalSiteHomepage(hostname) {
+  const policyUrl = `https://${hostname}/politica-de-cookies`;
+  return `<!doctype html><html lang="es"><meta charset="utf-8"><title>Inicio · Laboratorio público</title><body><header><h1>Laboratorio público</h1><nav><a href="/">Inicio</a> <a href="/privacy-policy">Privacidad</a></nav></header><main><h2>Bienvenida</h2><p>Página de ejemplo con contenido normal para la prueba de laboratorio.</p></main><footer><a href="${policyUrl}">Política de cookies</a></footer><div role="dialog" id="cookie-banner" class="cookie-banner"><p>Usamos cookies propias y de análisis para medir el uso del sitio.</p><a href="${policyUrl}">Política de cookies</a><button id="accept" type="button">Aceptar todas</button><button id="reject" type="button">Rechazar todo</button></div><script>
+        const banner = document.querySelector("#cookie-banner");
+        if (localStorage.getItem("fixture-consent") !== null) banner.remove();
+        document.querySelector("#accept").addEventListener("click", () => {
+          localStorage.setItem("fixture-consent", "accepted");
+          document.cookie = "_ga=lab-analytics; Path=/; Max-Age=3600; Secure; SameSite=Lax";
+          banner.remove();
+        });
+        document.querySelector("#reject").addEventListener("click", () => {
+          localStorage.setItem("fixture-consent", "rejected");
+          banner.remove();
+        });
+      </script></body></html>`;
+}
+
+const NORMAL_SITE_POLICY_PAGE = "<!doctype html><html lang=\"es\"><meta charset=\"utf-8\"><title>Política de cookies</title><body><main><h1>Política de cookies</h1><p>Esta política explica qué cookies utiliza el sitio y para qué. Las cookies técnicas son necesarias para que la página funcione y no requieren consentimiento.</p><p>Con su consentimiento, el sitio utiliza una cookie analítica de Google Analytics para medir las visitas. Puede aceptarla o rechazarla en el aviso de cookies, y rechazarla no impide navegar por la página.</p><p>Puede cambiar su elección en cualquier momento desde el enlace Política de cookies del pie de página.</p></main></body></html>";
+
+// En el perfil «normal-site» la portada http solo redirige; el contenido se sirve únicamente por https.
+function httpRedirectHandler(hostname) {
+  return (request, response) => {
+    const requestHost = request.headers.host?.split(":", 1)[0]?.toLowerCase();
+    if (requestHost !== hostname) {
+      textResponse(response, 421, "unexpected_fixture_host", request.method);
+      return;
+    }
+    const requestTarget = request.url ?? "/";
+    if (!["GET", "HEAD"].includes(request.method ?? "") || !requestTarget.startsWith("/") ||
+        requestTarget.length > MAX_REQUEST_TARGET_LENGTH) {
+      textResponse(response, 400, "invalid_fixture_request", request.method);
+      return;
+    }
+    response.writeHead(301, {
+      Location: `https://${hostname}${requestTarget}`,
+      "Cache-Control": "no-store",
+      "Content-Length": 0,
+    });
+    response.end();
+  };
+}
+
+function fixtureRequestHandler(hostname, pendingTimers, certificatePem, profile = FIXTURE_PROFILE_LEGACY_CONSENT) {
   return (request, response) => {
     const requestTarget = request.url ?? "/";
     const requestHost = request.headers.host?.split(":", 1)[0]?.toLowerCase();
@@ -124,7 +172,17 @@ function fixtureRequestHandler(hostname, pendingTimers, certificatePem) {
       return;
     }
 
-    // EE1: la raíz del dominio es la única URL que admite V2; el sitio de prueba debe mostrar su aviso ahí.
+    if (profile === FIXTURE_PROFILE_NORMAL_SITE && parsedUrl.pathname === "/") {
+      htmlResponse(response, normalSiteHomepage(hostname), requestTarget, {}, request.method);
+      return;
+    }
+
+    if (profile === FIXTURE_PROFILE_NORMAL_SITE && parsedUrl.pathname === "/politica-de-cookies") {
+      htmlResponse(response, NORMAL_SITE_POLICY_PAGE, requestTarget, {}, request.method);
+      return;
+    }
+
+    // EE1: la raíz del dominio es la única URL que admite V2; en el perfil legacy el sitio de prueba muestra su aviso ahí.
     if (parsedUrl.pathname === "/consent" || parsedUrl.pathname === "/") {
       const consentPage = `<!doctype html><html lang="es"><meta charset="utf-8"><title>Preferencias de cookies</title><body><main id="cookie-consent" class="cookie-consent"><h1>Preferencias de cookies</h1><p>Cookies analíticas de Google Analytics</p><a href="/privacy-policy">Política de privacidad</a><button id="accept" type="button">Aceptar todas</button><button id="reject" type="button">Rechazar no esenciales</button></main><script>
         document.querySelector("#accept").addEventListener("click", () => {
@@ -224,10 +282,14 @@ export async function createHttpsFixture({
   httpPort = null,
   privateKeyPem,
   certificatePem: suppliedCertificatePem,
+  profile = FIXTURE_PROFILE_LEGACY_CONSENT,
 } = {}) {
   const safeRunId = validateRunId(runId);
   if (!ALLOWED_LISTEN_HOSTS.has(listenHost)) {
     throw new TypeError("public_audit_lab_listen_host_invalid");
+  }
+  if (!FIXTURE_PROFILES.has(profile)) {
+    throw new TypeError("public_audit_lab_profile_invalid");
   }
   if (!Number.isInteger(httpsPort) || httpsPort < 0 || httpsPort > 65_535) {
     throw new TypeError("public_audit_lab_https_port_invalid");
@@ -265,7 +327,7 @@ export async function createHttpsFixture({
         }
         callback(null, secureContext);
       },
-    }, fixtureRequestHandler(hostname, pendingTimers, certificatePem));
+    }, fixtureRequestHandler(hostname, pendingTimers, certificatePem, profile));
 
     await new Promise((resolve, reject) => {
       httpsServer.once("error", reject);
@@ -278,7 +340,9 @@ export async function createHttpsFixture({
 
     let boundHttpPort = null;
     if (httpPort !== null) {
-      httpServer = createHttpServer(fixtureRequestHandler(hostname, pendingTimers, certificatePem));
+      httpServer = createHttpServer(profile === FIXTURE_PROFILE_NORMAL_SITE
+        ? httpRedirectHandler(hostname)
+        : fixtureRequestHandler(hostname, pendingTimers, certificatePem, profile));
       await new Promise((resolve, reject) => {
         httpServer.once("error", reject);
         httpServer.listen(httpPort, listenHost, resolve);
@@ -299,6 +363,7 @@ export async function createHttpsFixture({
       httpsPort: httpsAddress.port,
       httpPort: boundHttpPort,
       certificatePem,
+      profile,
       baseUrl: `https://${hostname}`,
       httpBaseUrl: boundHttpPort === null ? null : `http://${hostname}`,
       async close() {

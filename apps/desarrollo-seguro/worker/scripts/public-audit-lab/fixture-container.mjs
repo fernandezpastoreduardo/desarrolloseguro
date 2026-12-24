@@ -14,6 +14,7 @@ async function main() {
     stage = "listen";
     const fixture = await createHttpsFixture({
       runId,
+      profile: readProfile(process.env.DS_LAB_FIXTURE_PROFILE),
       listenHost: "0.0.0.0",
       httpsPort: readPort(process.env.DS_LAB_HTTPS_PORT, 8443),
       httpPort: readPort(process.env.DS_LAB_HTTP_PORT, 8080),
@@ -58,6 +59,16 @@ async function main() {
 function requiredEnvironment(name) {
   const value = process.env[name];
   if (typeof value !== "string" || value.length === 0 || value.includes("\n")) {
+    throw new Error("public_audit_lab_configuration_invalid");
+  }
+  return value;
+}
+
+// Sin variable, el perfil es el original («legacy-consent») para que los demás laboratorios no cambien.
+// Un valor distinto de los perfiles conocidos falla en lugar de usar otro perfil en silencio.
+function readProfile(value) {
+  if (value === undefined) return "legacy-consent";
+  if (value !== "legacy-consent" && value !== "normal-site") {
     throw new Error("public_audit_lab_configuration_invalid");
   }
   return value;
