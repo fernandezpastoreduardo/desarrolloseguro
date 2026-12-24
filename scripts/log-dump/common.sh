@@ -43,6 +43,10 @@ SERVICES=(
   development-security-api
 )
 
+# Base de datos: nunca se recrea ni se reinicia (decisión del desarrollador, E2). Sus json-file no tienen rotación
+# por edad sin reinicio; ver persistent-logs-dump.md §20.5.
+DB_SERVICE=development-security-database
+
 # Retención de los registros técnicos controlados (dictamen 29, E.3; persistent-logs-dump.md §19-§20).
 LOG_RETENTION_SECONDS=$((30 * 86400))
 retention_cut() { epoch_to_iso $(( $(now_epoch) - LOG_RETENTION_SECONDS )) | cut -c1-19; }

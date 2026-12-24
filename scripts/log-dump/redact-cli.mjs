@@ -14,6 +14,14 @@ import { normalizeTs, utcDayOf } from "./partition.mjs";
 const COMPOSE_PREFIX = /^(\S+)\s+\|\s(\S+)\s(.*)$/u;
 const sha256 = (s) => createHash("sha256").update(s).digest("hex");
 
+// compose 2.x antepone «<servicio>-<n>» (nombre del contenedor) al prefijo. Solo se quita el índice si el resto es un
+// servicio de la allowlist; cualquier otro nombre queda igual y se descarta como ajeno.
+export function serviceOf(name) {
+  if (ALLOWED_SERVICES.includes(name)) return name;
+  const m = /^(.+)-\d+$/u.exec(name);
+  return m && ALLOWED_SERVICES.includes(m[1]) ? m[1] : name;
+}
+
 export function parseArgs(argv) {
   const i = argv.indexOf("--out");
   if (i < 0 || !argv[i + 1]) throw new Error("uso: --out <dir>");
@@ -39,7 +47,8 @@ export function dumpText(text, prev) {
   for (const raw of lines) {
     const m = COMPOSE_PREFIX.exec(raw);
     if (!m) { counters.droppedInvalid++; continue; }
-    const [, service, rawTs, payload] = m;
+    const [, rawService, rawTs, payload] = m;
+    const service = serviceOf(rawService);
     const ts = normalizeTs(rawTs);
     const day = utcDayOf(rawTs);
     if (ts === null) { counters.droppedInvalid++; continue; }

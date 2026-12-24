@@ -25,8 +25,11 @@ const LOG_DUMP_ENV = {
   DS_LOG_DUMP_ENTRY: "scripts/log-dump/redact-cli.mjs",
   DS_LOG_DUMP_DOCKER_LOG_DIR: "/dummy/containers",
   DS_LOG_RECREATE_SERVICES: "development-security-api development-security-web",
+  DS_LOG_HOLD_DIR: "/srv/desarrollo-seguro-holds-test",
   DS_LOG_RECREATE_NGINX_SERVICE: "development-security-web",
   DS_LOG_RECREATE_HEALTH_TIMEOUT_S: "1",
+  DS_LOG_RECREATE_STABLE_S: "1",
+  DS_LOG_DUMP_SPOOL_UID: "1000",
   DS_LOG_RECREATE_WINDOW_UTC_HOURS: "3-4",
 };
 const skipReason = () => {
@@ -48,7 +51,7 @@ function setup(t, { failStage = "", omitEnv = "" } = {}) {
   for (const n of ["create-development-security-egress-network.sh", "configure-development-security-egress-firewall.sh"]) {
     writeFileSync(join(root, "scripts", n), record(n.includes("egress-network") ? "egress" : "firewall"), { mode: 0o755 });
   }
-  for (const stage of [...STUB_STAGES, "recreate-cycle", "check-retention"]) {
+  for (const stage of [...STUB_STAGES, "recreate-cycle", "check-retention", "pre-replace"]) {
     writeFileSync(join(root, "scripts", "log-dump", `${stage}.sh`), record(stage), { mode: 0o755 });
   }
   const bin = join(root, "bin");
@@ -110,6 +113,21 @@ test("con todas las etapas correctas, el orden es verify, dump, rotate y solo de
   assert.equal(r.status, 2, r.stderr);
   assert.match(r.stderr, /development_security_processor_audit_credential_missing/u);
   assert.deepEqual(callsOf(s), ["egress", "firewall", "verify", "dump", "rotate"]);
+});
+
+// E-2 (revisión dotese-sec): antes del primer `up` que puede sustituir contenedores controlados debe ir
+// pre-replace.sh (parar → volcar → copiar holds). Prueba estática: el despliegue real exige root y credenciales en /opt.
+test("E-2: antes del primer up que puede sustituir contenedores controlados se para, vuelca y copia (pre-replace.sh)", () => {
+  const src = readFileSync(DEPLOY, "utf8");
+  const pre = src.indexOf("scripts/log-dump/pre-replace.sh");
+  const firstUp = src.indexOf("up --detach --no-deps --wait development-security-runtime-coordinator");
+  assert.ok(pre > 0, "el despliegue debe llamar a pre-replace.sh");
+  assert.ok(firstUp > pre, "pre-replace.sh debe ir antes del primer up");
+  const block = src.slice(pre, firstUp);
+  for (const svc of ["development-security-worker", "development-security-api", "development-security-web"]) {
+    assert.match(block, new RegExp(svc, "u"), `pre-replace debe cubrir ${svc}`);
+  }
+  assert.doesNotMatch(block, /development-security-database/u, "la base de datos nunca se recrea ni se para");
 });
 
 test("la purga por antigüedad no forma parte del despliegue (sigue pendiente de decisión)", (t) => {

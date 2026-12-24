@@ -36,8 +36,15 @@ case "$cmd" in
     [ "$#" -eq 3 ] || die "lift: se esperan 2 argumentos"
     id=$2; by=$3
     [ -f "$H" ] || die "no hay holds"
+    require_env DS_LOG_HOLD_DIR
     awk -F'\t' -v id="$id" -v OFS='\t' '$1 == id { if ($10 != "-") bad = 1 } END { exit bad }' "$H" \
       || die "el hold ya estaba levantado"
+    # Al levantar el hold se eliminan sus copias protegidas (dictamen 31). Si no se pueden borrar, el hold sigue activo.
+    if [ -d "$DS_LOG_HOLD_DIR/$id" ]; then
+      rm -rf -- "$DS_LOG_HOLD_DIR/$id" || die "no se pueden borrar las copias protegidas; el hold sigue activo"
+    fi
+    printf '%s\tdeleted\t%s\t-\t-\t-\n' "$NOW_ISO" "$id" >> "$DS_LOG_HOLD_DIR/access.tsv"
+    chmod 600 "$DS_LOG_HOLD_DIR/access.tsv"
     awk -F'\t' -v id="$id" -v OFS='\t' -v at="$NOW_ISO" -v by="$by" \
       '$1 == id { $10 = at; $11 = by; hit = 1 } { print } END { exit !hit }' "$H" > "$H.tmp" \
       || { rm -f "$H.tmp"; die "holdId inexistente"; }

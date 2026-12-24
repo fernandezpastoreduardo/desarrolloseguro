@@ -15,13 +15,15 @@
 # que el worker (el worker usa su socket), web (edge) el último.
 #
 # Puerta fail-closed: antes de cualquier efecto, DS_LOG_RECREATE_GATE (verify + dump) debe salir 0; si no, no se recrea
-# nada ni se archiva nada. Un legal hold activo impide recrear (suspender la purga no basta: recrear borra la carpeta).
+# nada ni se archiva nada. Legal hold (dictamen 31): no impide la recreación; antes se aíslan en copia protegida los
+# registros del caso (hold-copy.sh). Si la copia no se crea y verifica, no se borra nada (código 9).
 # Cada servicio se comprueba tras recrearse (health o estado running). Si no queda sano, se vuelve a levantar una vez
 # (reversión con la misma configuración e imagen del compose) y el ciclo se detiene.
 #
 # Códigos: 0 ok o nada que hacer · 2 uso/configuración · 3 puerta de volcado fallida · 4 fuera de ventana (full) ·
 #          5 servicio no sano (reversión intentada, ciclo detenido) · 6 comprobación posterior fallida ·
-#          7 legal hold activo · 8 servicio controlado en marcha sin orden de recreación.
+#          7 reservado (ya no se usa: el legal hold no bloquea) · 8 servicio controlado en marcha sin orden de recreación
+#          (o base de datos con líneas viejas) · 9 copia protegida de un legal hold no creada o no verificada.
 # error_log de nginx: antes de recrear el servicio web, error.log se archiva como error.log.<AAAAMMDDTHHMMSSZ> y se
 # eliminan por nombre los archivos de más de 30 días.
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -34,10 +36,18 @@ case "$MODE" in
 esac
 require_env DS_LOG_DUMP_DOCKER_LOG_DIR DS_LOG_DUMP_STATE_DIR DS_LOG_DUMP_PROJECT DS_LOG_NGINX_ERROR_DIR \
   DS_LOG_RECREATE_COMPOSE_FILE DS_LOG_RECREATE_SERVICES DS_LOG_RECREATE_NGINX_SERVICE DS_LOG_RECREATE_GATE \
-  DS_LOG_RECREATE_HEALTH_TIMEOUT_S DS_LOG_RECREATE_WINDOW_UTC_HOURS
+  DS_LOG_RECREATE_HEALTH_TIMEOUT_S DS_LOG_RECREATE_STABLE_S DS_LOG_RECREATE_WINDOW_UTC_HOURS DS_LOG_HOLD_DIR \
+  DS_LOG_DUMP_CERT_FILE
 
 read -r -a SERVICES_ORDER <<< "$DS_LOG_RECREATE_SERVICES"
 [ "${#SERVICES_ORDER[@]}" -gt 0 ] || die "DS_LOG_RECREATE_SERVICES está vacía"
+# Decisión del desarrollador (E2): la base de datos nunca se recrea ni se reinicia. Se rechaza en la configuración.
+for s in "${SERVICES_ORDER[@]}"; do
+  if [ "$s" = "$DB_SERVICE" ]; then
+    echo "recreate=refused reason=database_never_recreated service=$s (quítala de DS_LOG_RECREATE_SERVICES)" >&2
+    exit 2
+  fi
+done
 PERIOD_SECONDS=$((7 * 86400))
 shopt -s nullglob
 
@@ -56,18 +66,26 @@ in_list() {
 }
 
 # Espera a que el servicio esté sano (si tiene healthcheck) o en ejecución (si no lo tiene).
+#   Con healthcheck: solo «healthy». Sin healthcheck (Health ausente, estado «running»): solo si no reinicia durante
+#   DS_LOG_RECREATE_STABLE_S segundos seguidos (E-5: un bucle de reinicios no es un servicio sano).
 wait_healthy() {
-  local svc=$1 cid st deadline
+  local svc=$1 cid st restarts now_s deadline seen_restarts="" stable_since=0
   deadline=$(( $(date +%s) + DS_LOG_RECREATE_HEALTH_TIMEOUT_S ))
   while :; do
     cid=$(compose ps -q "$svc") || return 1
     [ -n "$cid" ] || return 1
     st=$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid") || return 1
+    now_s=$(date +%s)
     case "$st" in
-      healthy|running) return 0 ;;
+      healthy) return 0 ;;
+      running)
+        restarts=$(docker inspect --format '{{.RestartCount}}' "$cid") || return 1
+        if [ "$restarts" != "$seen_restarts" ]; then seen_restarts=$restarts; stable_since=$now_s; fi
+        (( now_s - stable_since >= DS_LOG_RECREATE_STABLE_S )) && return 0
+        ;;
     esac
-    [ "$(date +%s)" -lt "$deadline" ] || return 1
-    sleep 2
+    (( now_s < deadline )) || return 1
+    sleep 1
   done
 }
 
@@ -118,10 +136,6 @@ if [ "$MODE" = full ]; then
       exit 0
     fi
   fi
-  if active_hold; then
-    echo "recreate=refused reason=legal_hold" >&2
-    exit 7
-  fi
 fi
 
 # Inventario de contenedores controlados: servicio, estado y líneas de más de 30 días o sin fecha.
@@ -138,6 +152,11 @@ while IFS= read -r id; do
   svc_of[$id]=$svc
   running_of[$id]=$running
   bad_of[$id]=$((old + unk))
+  if [ "$svc" = "$DB_SERVICE" ] && [ "${bad_of[$id]}" -gt 0 ]; then
+    # Sin reinicio no hay forma de acotar su json-file por edad: se informa y no se toca nada (sin efectos).
+    echo "recreate=refused reason=database_over_age service=$svc old_or_unknown=${bad_of[$id]}" >&2
+    exit 8
+  fi
 done <<< "$ids"
 
 targets=()
@@ -170,19 +189,27 @@ if [ "${#targets[@]}" -eq 0 ] && [ "${#removals[@]}" -eq 0 ]; then
   finish
 fi
 
-if active_hold; then
-  echo "recreate=refused reason=legal_hold" >&2
-  exit 7
+# Retirada de contenedores ya parados (no hay escritura en curso): puerta de volcado y copia de holds de cada uno y solo
+# después docker rm. Sin parada previa porque ya están parados.
+if [ "${#removals[@]}" -gt 0 ]; then
+  bash "$DS_LOG_RECREATE_GATE" || { echo "recreate=refused reason=dump_gate" >&2; exit 3; }
+  for id in "${removals[@]}"; do
+    bash "$HERE/hold-copy.sh" "$id" "${svc_of[$id]}" "$DS_LOG_DUMP_DOCKER_LOG_DIR/$id" \
+      || { echo "recreate=refused reason=hold_copy_failed service=${svc_of[$id]} (no se ha borrado nada)" >&2; exit 9; }
+  done
+  for id in "${removals[@]}"; do
+    docker rm "$id" >/dev/null || die "no se puede retirar un contenedor parado"
+    echo "removed_stopped=$id"
+  done
 fi
-bash "$DS_LOG_RECREATE_GATE" || { echo "recreate=refused reason=dump_gate" >&2; exit 3; }
 
-for id in "${removals[@]+"${removals[@]}"}"; do
-  docker rm "$id" >/dev/null || die "no se puede retirar un contenedor parado"
-  echo "removed_stopped=$id"
-done
-
+# Servicios: servicio a servicio. Cada uno se para, se vuelca y se copian sus holds (pre-replace.sh) y solo después se
+# recrea. Así no hay escritura sin volcar entre el volcado y la sustitución (E-1).
 for svc in "${targets[@]}"; do
   echo "aviso=indisponibilidad_temporal service=$svc"
+  pre_rc=0
+  bash "$HERE/pre-replace.sh" "$svc" || pre_rc=$?
+  if [ "$pre_rc" -ne 0 ]; then echo "recreate=refused service=$svc rc=$pre_rc" >&2; exit "$pre_rc"; fi
   if [ "$svc" = "$DS_LOG_RECREATE_NGINX_SERVICE" ] && [ -f "$DS_LOG_NGINX_ERROR_DIR/error.log" ]; then
     mv -- "$DS_LOG_NGINX_ERROR_DIR/error.log" "$DS_LOG_NGINX_ERROR_DIR/error.log.$(date -u -d "@$now" +%Y%m%dT%H%M%SZ)" \
       || die "no se puede archivar el error_log de nginx"

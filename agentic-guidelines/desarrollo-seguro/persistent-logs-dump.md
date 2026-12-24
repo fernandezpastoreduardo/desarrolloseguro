@@ -767,25 +767,37 @@ fechas.
   `DS_LOG_RECREATE_SERVICES`, en orden.
 - **Modo `over-age`** (despliegue): recrea los servicios con líneas de más de 30 días o sin fecha. Si uno se recrea, se
   recrean también los posteriores de la lista (dependencias: el auditor antes que el worker, que usa su socket).
-- **Orden recomendado:** `development-security-database`, `development-security-runtime-coordinator`,
+- **Orden recomendado (sin la base de datos):** `development-security-runtime-coordinator`,
   `development-security-processor-auditor`, `development-security-worker`, `development-security-api`,
   `development-security-retention-scheduler`, `development-security-certification-scheduler`, `development-security-web`.
+- **La base de datos no se recrea ni se reinicia (decisión del desarrollador, E2).** Si aparece en
+  `DS_LOG_RECREATE_SERVICES`, el ciclo sale con 2 (`database_never_recreated`) antes de cualquier efecto. Si su json-file
+  tiene líneas de más de 30 días o sin fecha, el ciclo sale con 8 (`database_over_age`) sin recrear ni retirar nada.
+- **Orden por servicio (E-1, revisión dotese-sec).** Para cada servicio a recrear: `pre-replace.sh` **para** el servicio,
+  pasa la **puerta de volcado** (`DS_LOG_RECREATE_GATE`, verify → dump) con el contenedor ya parado, copia sus holds y solo
+  después `compose up --force-recreate`. Así lo escrito justo antes de parar entra en el volcado y nada se escribe sin volcar
+  entre el volcado y la sustitución. Si la puerta o una copia fallan, se rearrancan solo los servicios que estaban en marcha
+  y no se recrea ni se borra nada. Las retiradas de contenedores ya parados pasan puerta y copia antes de `docker rm`.
+  Prueba con dockerd real: `scripts/log-dump/zero-loss-recreate-check.sh` (dos escritores con números continuos durante el
+  ciclo): con el código anterior (6e675a29) hubo 127 huecos; con el actual, 0.
 - **Puerta fail-closed.** Antes de cualquier efecto, `scripts/log-dump/verify-dump.sh` (verify → dump) debe salir 0. Si
-  falla, no se recrea ni se archiva nada (código 3). Un legal hold activo impide recrear (código 7): recrear borra la
-  carpeta de logs, y el hold exige conservarla.
-- **Salud y reversión.** Tras cada recreación se espera a `healthy` o `running` durante
+  falla, no se recrea ni se archiva nada (código 3). Legal hold: ya no impide recrear (dictamen 31, §20.6).
+- **Salud y reversión.** Tras cada recreación se espera a `healthy` (con healthcheck). Sin healthcheck, `running` solo
+  vale si no reinicia durante `DS_LOG_RECREATE_STABLE_S` segundos seguidos (E-5), dentro de
   `DS_LOG_RECREATE_HEALTH_TIMEOUT_S`. Si no, se vuelve a levantar el servicio con la misma configuración e imagen y el ciclo
   se detiene (código 5).
 - **Indisponibilidad.** Recrear un servicio lo interrumpe durante segundos o minutos. La base de datos interrumpe a todo
   lo que depende de ella hasta que vuelve. El ciclo lo anuncia en la salida (`aviso=indisponibilidad_temporal`).
 - **Códigos:** 0 ok o nada que hacer · 2 uso o configuración · 3 puerta de volcado · 4 fuera de ventana · 5 servicio no
-  sano · 6 comprobación posterior · 7 legal hold · 8 servicio controlado en marcha sin orden de recreación.
+  sano · 6 comprobación posterior · 7 reservado (ya no se usa) · 8 servicio controlado en marcha sin orden de recreación
+  o base de datos con líneas viejas · 9 copia protegida de hold no creada o no verificada (no se ha borrado nada).
 
 ### 20.2 Primer despliegue
 
 Los contenedores actuales tienen logs de antes de esta versión, de más de 30 días en la mayoría de casos. El despliegue
 los encuentra y ejecuta `recreate-cycle.sh over-age`: vuelca (puerta), recrea en cascada desde el primer servicio afectado
-y comprueba. Si la base de datos tiene líneas viejas, la cascada reinicia toda la pila una vez, durante minutos. Si la
+y comprueba. Si la base de datos tiene líneas viejas, el despliegue **se detiene** (código 8, `database_over_age`): sin
+reiniciarla no hay forma de acotar su json-file, y el desarrollador debe decidir (§20.5). Si la
 puerta o una recreación fallan, el despliegue se detiene (código 4) sin borrar nada, y se reintenta en el siguiente. No
 hay bloqueo irresoluble: la recreación elimina las líneas viejas, incluidas las que no tienen fecha, y los contenedores
 parados del proyecto se retiran. Alternativa: ejecutar `recreate-cycle.sh full` en la ventana antes del despliegue. El
@@ -795,18 +807,82 @@ coste es el mismo, pero queda fuera del despliegue.
 
 `DS_LOG_NGINX_ERROR_DIR`, `DS_LOG_DUMP_PROJECT` (lo exporta el despliegue; el temporizador no pasa por él),
 `DS_LOG_RECREATE_COMPOSE_FILE`, `DS_LOG_RECREATE_GATE` (`scripts/log-dump/verify-dump.sh`), `DS_LOG_RECREATE_SERVICES`,
-`DS_LOG_RECREATE_NGINX_SERVICE`, `DS_LOG_RECREATE_HEALTH_TIMEOUT_S`, `DS_LOG_RECREATE_WINDOW_UTC_HOURS`. Además de las
-de §3.4. Sin valores por defecto: si falta una, el script aborta.
+`DS_LOG_RECREATE_NGINX_SERVICE`, `DS_LOG_RECREATE_HEALTH_TIMEOUT_S`, `DS_LOG_RECREATE_STABLE_S` (estabilidad sin
+healthcheck, E-5), `DS_LOG_RECREATE_WINDOW_UTC_HOURS`, `DS_LOG_HOLD_DIR` (copias protegidas, 700) y `DS_LOG_DUMP_CERT_FILE`.
+Además de las de §3.4. Sin valores por defecto: si falta una, el script aborta. `DS_LOG_DUMP_TEST_NO_TMPFS` ya no existe:
+la comprobación de tmpfs del spool no tiene excepciones (E-4); las pruebas simulan `stat -f` en su PATH.
 
 ### 20.4 Lo que no está hecho (decisiones del desarrollador)
 
 1. Instalar el temporizador de recreación y el de volcado en el VPS. Nada de esto se ha instalado ni aplicado.
 2. Aplicar la plantilla de journald (`apply-journald.sh --apply` con la confirmación explícita). Decidir cómo afecta a los
    servicios de terceros del mismo journal.
-3. **Conflicto con el legal hold (abogado, P-d):** mientras un hold esté activo, la recreación se rechaza y los logs
-   superan los 30 días. Eso contradice la regla de 30 días. Es una decisión jurídica, no técnica.
+3. **Legal hold (decidido por el abogado, sustituye a la decisión previa del desarrollador).** Dictamen 31, norma 32: el
+   hold no bloquea la recreación; los registros del caso se aíslan en copia protegida (§20.6). Ver también la
+   pregunta abierta de §20.6.
 4. La recreación descarta las líneas del json-file que no están en la lista cerrada del volcado. Es la misma consecuencia
    que tenía la purga después de 30 días; hay que decirlo en la política si se usa E.2.
 5. Verificar en el VPS la primera recreación con el volcado real (la simulación usa una puerta de prueba) y la
    configuración de nginx con certificados reales (no disponibles aquí).
 6. Si se resuelven 2 y 3, volver a E.2 con su prueba.
+7. **E-5, segunda parte (no cerrada):** el json-file de Docker rota por tamaño (`max-size 50m`, `max-file 5`, unos 250 MB).
+   Si un contenedor escribe más de eso entre dos volcados, la rotación elimina líneas antes de volcarlas. Cerrarlo exige
+   una decisión: subir el límite (cambio de compose, con recreación), volcar más a menudo o alertar al rotar.
+8. **E-3 (pregunta para el abogado):** `error.log` de nginx contiene IP de cliente y URI en texto plano en el host
+   (root 0750), fuera del volcado cifrado, y `access_log off`. ¿Lo cubre el dictamen 29? ¿Debe pasar por el volcado cifrado
+   o minimizarse la IP?
+9. **Base de datos (requisito de activación, no hecho).** Su log no puede acotarse por edad sin reinicio (§20.5). La
+   decisión de activar `logging_collector` con reinicio planificado sigue abierta.
+
+### 20.6 Legal hold: copia protegida y recreación normal (dictamen 31)
+
+- Con un hold activo, la recreación **no se rechaza**. Antes de recrear o retirar un contenedor, `hold-copy.sh` aísla
+  los registros del caso en `DS_LOG_HOLD_DIR/<holdId>/`: CMS cifrado con la clave pública (`DS_LOG_DUMP_CERT_FILE`),
+  `copies.tsv` (fecha, contenedor, servicio, sha256, recuento, fichero), y `access.tsv` con cada creación y borrado.
+  La carpeta es de modo 700 y la clave privada no está en el host ni en el repositorio.
+- **Selección (automática, criterio a confirmar por el abogado):** líneas del json-file de los servicios del hold cuya
+  fecha UTC cae en `[fromUtcDate, toUtcDate]`, más las líneas sin fecha reconocible (criterio conservador). Lo demás se
+  rota/recrea con normalidad. Un hold sin líneas en el rango no genera copia.
+- **Falla cerrada:** si una copia no se cifra, no se verifica su estructura o no se publica, el ciclo sale con 9 antes de
+  borrar nada, y el log activo sigue en su sitio. La verificación no descifra (no hay clave privada en el host); prueba
+  el descifrado con la clave de prueba en el spec.
+- **Al levantar el hold** (`hold.sh lift`) se borran sus copias y se anota `deleted` en `access.tsv`. Si no se pueden
+  borrar, el hold sigue activo.
+- **Pregunta abierta para el abogado:** (1) ¿es ese el alcance del caso (servicio + rango de fechas, incluidas las
+  líneas sin fecha), o hay que acotar por contenido o por contenedor? La selección por contenido no se automatiza aquí.
+  (2) ¿Quién puede leer `DS_LOG_HOLD_DIR` y el `access.tsv` y con qué revisión? (3) El purgado ordinario de
+  `purge-json-logs.sh` y `rotate.sh` sigue consultando holds como antes: ¿debe seguir suspendido para el resto de
+  registros o pasar a ser igual que la recreación?
+- Texto literal propuesto por el abogado para la política (no aplicado todavía: la alternativa sigue vigente porque E.3
+  no está cubierta por completo, §20.5): «Cuando exista una reclamación, investigación o deber legal de conservación, los
+  registros relevantes podrán aislarse en una copia protegida y conservarse durante el tiempo estrictamente necesario. La
+  activación de esta excepción no impide la rotación y eliminación ordinarias de los registros activos no relacionados
+  con el caso.»
+
+### 20.7 error_log de nginx e IP (dictamen 32, E-3): estado
+
+- Dictamen 32: la IP se trunca **antes** de escribir a disco (IPv4 último octeto a 0; IPv6 /48); fichero cifrado en
+  reposo coherente con el volcado; acceso restringido; máximo 30 días; IP completa solo con necesidad documentada.
+- **Hecho:** filtro puro `scripts/log-dump/anonymize-ip.mjs` (IPv4, IPv6, horas sin falsos positivos), con
+  `scripts/nginx-ip-anonymize.spec.mjs` en verde.
+- **No hecho:** el error_log de nginx sigue escribiéndose en claro con la IP completa (`error.log` en el volumen,
+  root 0750). nginx no puede formatear error_log. Para truncar antes de disco hace falta una FIFO con un proceso
+  intermedio: si ese proceso cae, nginx pierde líneas o se bloquea, y eso debe probarse con nginx real. Además, el cifrado
+  en reposo del fichero activo no es alcanzable sin una decisión de infraestructura (clave, rotación cifrada).
+- **Por tanto, el texto de política del dictamen 32 NO se publica todavía:** sería falso con lo implementado.
+- Pregunta para el abogado: si el dictamen acepta un cifrado en reposo solo para las copias rotadas (no para el
+  fichero activo) mientras la truncación ya está activa, o si exige cifrado continuo.
+
+### 20.5 Base de datos: sin rotación por edad sin reinicio (E2, decisión del desarrollador)
+
+- La base de datos **no se recrea ni se reinicia**, ni en el primer despliegue ni en `over-age` ni en `full`.
+- Su json-file de Docker solo rota por tamaño. Sin reinicio no hay forma de acotarlo a 30 días:
+  - `logging_collector` es un parámetro de contexto *postmaster*: exige reinicio. Es **requisito de activación**
+    (no está hecho): `logging_collector=on`, `log_directory` en un volumen propio, `log_rotation_age=1d` y
+    `log_truncate_on_rotation=on`, aplicado en una ventana aprobada por el desarrollador con reinicio planificado.
+  - Truncar el json-file activo desde fuera (o moverlo) puede perder líneas y no se hace.
+  - Las opciones `max-size`/`max-file` de `json-file` solo se fijan al crear el contenedor (también exigen recrearlo).
+- Consecuencia hasta activarlo: el ciclo detecta líneas viejas de la base de datos y **se detiene** (código 8 en
+  `over-age`; código 6 en `check-retention` si `full` o la comprobación diaria las ven). El desarrollador decide entre
+  (a) activar el requisito con reinicio planificado y aceptar la excepción temporal, o (b) mantener la fórmula alternativa
+  y declararla en la política. Hasta entonces, la garantía de 30 días **no cubre** los logs de la base de datos.

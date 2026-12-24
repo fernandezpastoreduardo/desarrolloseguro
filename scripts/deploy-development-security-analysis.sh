@@ -37,7 +37,8 @@ scripts/configure-development-security-egress-firewall.sh verify
 for log_dump_variable in DS_LOG_DUMP_DIR DS_LOG_DUMP_STATE_DIR DS_LOG_DUMP_SPOOL_DIR DS_LOG_DUMP_CERT_FILE \
   DS_LOG_DUMP_COMPOSE_FILE DS_LOG_DUMP_API_IMAGE DS_LOG_DUMP_ENTRY DS_LOG_DUMP_DOCKER_LOG_DIR \
   DS_LOG_NGINX_ERROR_DIR DS_LOG_RECREATE_SERVICES DS_LOG_RECREATE_NGINX_SERVICE \
-  DS_LOG_RECREATE_HEALTH_TIMEOUT_S DS_LOG_RECREATE_WINDOW_UTC_HOURS; do
+  DS_LOG_RECREATE_HEALTH_TIMEOUT_S DS_LOG_RECREATE_STABLE_S DS_LOG_RECREATE_WINDOW_UTC_HOURS DS_LOG_HOLD_DIR \
+  DS_LOG_DUMP_SPOOL_UID; do
   if [[ -z "${!log_dump_variable:-}" ]]; then
     printf 'development_security_log_dump_config_missing=%s\n' "$log_dump_variable" >&2
     exit 2
@@ -105,6 +106,13 @@ docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" \
 # Apply the DS schema with its dedicated migrator against the existing DS database.
 docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" \
   run --rm --no-deps development-security-migrate
+# E-2 (revisión dotese-sec): el volcado de arriba es único y anterior a la construcción. Justo antes de los `up` que
+# pueden sustituir contenedores, los servicios controlados se paran, se vuelcan y se copian sus holds (pre-replace.sh).
+# Sin esto, un `up` que recrea un contenedor borra sus logs sin volcar. La base de datos no está en la lista.
+bash scripts/log-dump/pre-replace.sh \
+  development-security-runtime-coordinator development-security-processor-auditor development-security-worker \
+  development-security-api development-security-retention-scheduler development-security-certification-scheduler \
+  development-security-web
 docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" \
   up --detach --no-deps --wait development-security-runtime-coordinator
 # The worker uses --no-deps below, so start and verify its isolated inventory

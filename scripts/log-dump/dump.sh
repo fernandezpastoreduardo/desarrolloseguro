@@ -6,7 +6,7 @@
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/common.sh"
 require_env DS_LOG_DUMP_DIR DS_LOG_DUMP_STATE_DIR DS_LOG_DUMP_SPOOL_DIR DS_LOG_DUMP_CERT_FILE \
-  DS_LOG_DUMP_COMPOSE_FILE DS_LOG_DUMP_API_IMAGE DS_LOG_DUMP_ENTRY
+  DS_LOG_DUMP_COMPOSE_FILE DS_LOG_DUMP_API_IMAGE DS_LOG_DUMP_ENTRY DS_LOG_DUMP_PROJECT DS_LOG_DUMP_SPOOL_UID
 
 D="$DS_LOG_DUMP_DIR"
 S="$DS_LOG_DUMP_STATE_DIR"
@@ -17,9 +17,12 @@ RUN="${DS_LOG_DUMP_RUN_ID:-$(date -u +%Y%m%dT%H%M%SZ)-$$}"
 check_mode "$D" 700
 check_mode "$S" 700
 check_mode "$P" 700
-if [ -z "${DS_LOG_DUMP_TEST_NO_TMPFS:-}" ]; then
-  [ "$(stat -f -c %T "$P")" = tmpfs ] || die "el spool no es tmpfs (RAM)"
-fi
+# Sin excepciones por variable de entorno (E-4): el spool en claro debe estar en tmpfs. Las pruebas lo simulan con un
+# `stat` de mentira en su PATH, no con un interruptor en el script.
+[ "$(stat -f -c %T "$P")" = tmpfs ] || die "el spool no es tmpfs (RAM)"
+# El contenedor de volcado corre como el usuario de la imagen (node, uid 1000): el spool debe ser suyo para escribir.
+# Sin valor por defecto: el host lo define (DS_LOG_DUMP_SPOOL_UID=1000 en el despliegue).
+chown "$DS_LOG_DUMP_SPOOL_UID" "$P" || die "no se puede entregar el spool al usuario del contenedor"
 [ -r "$DS_LOG_DUMP_CERT_FILE" ] || die "certificado público no legible"
 
 cleanup() {
@@ -41,10 +44,11 @@ if [ -f "$WM" ]; then
     [[ "$wsec" > "$floor" ]] && since="$wsec"
   fi
   cp "$WM" "$P/prev-watermark"
+  chown "$DS_LOG_DUMP_SPOOL_UID" "$P/prev-watermark" || die "no se puede entregar el watermark previo al contenedor"
 fi
 
 # Pipeline: si compose o el contenedor fallan, pipefail devuelve distinto de cero.
-docker compose --project-name desarrollo-seguro -f "$DS_LOG_DUMP_COMPOSE_FILE" \
+docker compose --project-name "$DS_LOG_DUMP_PROJECT" -f "$DS_LOG_DUMP_COMPOSE_FILE" \
     logs --no-color --timestamps --since "$since" "${SERVICES[@]}" \
   | docker run --rm -i --network none --read-only --cap-drop ALL --security-opt no-new-privileges \
       --tmpfs /tmp --mount "type=bind,src=$P,dst=/spool" \

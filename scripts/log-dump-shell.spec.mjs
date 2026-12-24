@@ -66,6 +66,8 @@ function setup(t) {
   const k = spawnSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", cert, "-days", "2", "-subj", "/CN=log-dump-test"], { encoding: "utf8" });
   assert.equal(k.status, 0, k.stderr);
   writeFileSync(join(bin, "docker"), FAKE_DOCKER, { mode: 0o755 });
+  // El spool debe estar en tmpfs: en la prueba, `stat -f` finge tmpfs (no se puede montar tmpfs sin root).
+  writeFileSync(join(bin, "stat"), '#!/usr/bin/env bash\nif [ "$1" = "-f" ]; then echo tmpfs; else exec /usr/bin/stat "$@"; fi\n', { mode: 0o755 });
   const compose = join(root, "compose.txt");
   writeFileSync(compose, "");
   return {
@@ -84,7 +86,7 @@ function setup(t) {
       DS_LOG_DUMP_API_IMAGE: "desarrolloseguro-api:test",
       DS_LOG_DUMP_ENTRY: ENTRY,
       DS_LOG_DUMP_NOW: String(NOW),
-      DS_LOG_DUMP_TEST_NO_TMPFS: "1",
+      DS_LOG_DUMP_SPOOL_UID: String(process.getuid()),
       DS_FAKE_COMPOSE_OUT: compose,
       DS_FAKE_DOCKER_LOG: join(root, "docker.log"),
     },
@@ -288,7 +290,11 @@ test("M7 hold activo protege el día; hold levantado no", (t) => {
   assert.equal(h.status, 0, h.stderr);
   assert.equal(rotate(s, d + 40 * DAY_S).status, 0);
   assert.equal(cmsFiles(s).length, 1, "hold activo: no se borra");
-  assert.equal(spawnSync("bash", [HOLD, "lift", "H-001", "desarrollador"], { env: s.env, encoding: "utf8" }).status, 0);
+  const holdDir = join(s.root, "hold-protegido");
+  mkdirSync(holdDir, { mode: 0o700 });
+  chmodSync(holdDir, 0o700);
+  const lift = spawnSync("bash", [HOLD, "lift", "H-001", "desarrollador"], { env: { ...s.env, DS_LOG_HOLD_DIR: holdDir }, encoding: "utf8" });
+  assert.equal(lift.status, 0, lift.stderr);
   assert.equal(rotate(s, d + 40 * DAY_S).status, 0);
   assert.equal(cmsFiles(s).length, 0, "hold levantado: se borra");
 });
@@ -327,7 +333,9 @@ test("el volcado solo recoge los servicios de la allowlist de §2.1", () => {
   assert.match(readFileSync(DUMP, "utf8"), /common\.sh/u);
   for (const svc of ALLOWED_SERVICES) assert.ok(dumpSrc.includes(svc), `falta ${svc} en dump.sh`);
   assert.ok(!dumpSrc.includes(WEB), "nginx no se vuelca");
-  assert.ok(!dumpSrc.includes("development-security-database"), "PostgreSQL no se vuelca");
+  const allowBlock = /(?:^|\n)SERVICES=\(([\s\S]*?)\)/u.exec(readFileSync(join(HERE, "common.sh"), "utf8"));
+  assert.ok(allowBlock, "bloque SERVICES en common.sh");
+  assert.ok(!allowBlock[1].includes("development-security-database"), "PostgreSQL no se vuelca");
 });
 
 test("unidades systemd en el repositorio: service y timer diario, sin instalar", () => {
