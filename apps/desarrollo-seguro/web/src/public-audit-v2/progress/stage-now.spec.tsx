@@ -21,6 +21,12 @@ describe("StageNow", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Esperando turno" })).toBeInTheDocument();
   });
 
+  it("in the queue, does not claim there are other analyses ahead: the API does not say so", () => {
+    show({ state: "queued", startedAt: null });
+    expect(screen.getByText("Empezará solo; esta página sigue comprobando.")).toBeInTheDocument();
+    expect(screen.queryByText(/otros análisis/u)).not.toBeInTheDocument();
+  });
+
   it("never says queued while running: after a completed stage the next one is the current step", () => {
     show({ progress: { stage: "deterministic_checks", code: "completed" } });
     expect(screen.queryByText("En cola")).not.toBeInTheDocument();

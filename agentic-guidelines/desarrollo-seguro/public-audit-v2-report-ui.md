@@ -237,6 +237,7 @@ Implementado (UI-2): `public-audit-v2/legal-texts/approved-legal-texts.ts` reexp
    - Con `finishedAt`, la línea es «Empezó a las HH:MM · terminó a las HH:MM · duró X min YY s» (sin minutos, «duró Y s»), calculada entre `startedAt` y `finishedAt`: no avanza ni depende del reloj del navegador.
    - La línea queda fuera de toda región `aria-live`: el cambio de cada segundo no se anuncia a los lectores de pantalla.
    - Criterios de aceptación: con temporizadores falsos, «lleva» avanza de segundo en segundo con una sola consulta; la región de anuncios no cambia; terminado el trabajo, «duró» no cambia al pasar el tiempo; a 390 y 1440 px no hay desbordamiento horizontal.
+8. **Panel en cola (S4, aprobado por el desarrollador, 2026-12-24):** la API no publica la posición en la cola ni cuántos trabajos hay delante, así que el panel no lo afirma. Su texto es «Empezará solo; esta página sigue comprobando.». Criterio de aceptación: con un trabajo `queued` se ve esa frase exacta y ninguna mención a otros análisis.
 
 ### 6.2 Vista del informe (orden de bloques)
 

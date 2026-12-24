@@ -55,7 +55,7 @@ export function StageNow({ view, onOpenReport }: { view: ProgressView; onOpenRep
         <p className="ds-stage-now__eyebrow">En cola</p>
         <h2>Esperando turno</h2>
         <Pictogram name="assemble" className="ds-stage-now__picture" />
-        <p>Hay otros análisis delante. Empezará solo; esta página sigue comprobando.</p>
+        <p>Empezará solo; esta página sigue comprobando.</p>
       </div>
     );
   }
