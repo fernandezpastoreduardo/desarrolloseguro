@@ -3,6 +3,7 @@ import {
   classifyDidomiResponseUrl,
   cookieSignalsCreatedAfterInit,
   interpretDidomiProbe,
+  sanitizeUrlForEvidence,
 } from "./privacy-didomi-browser-probe.js";
 import { detectDidomi } from "./privacy-didomi-detection.js";
 
@@ -61,6 +62,25 @@ describe("cookieSignalsCreatedAfterInit", () => {
     expect(
       cookieSignalsCreatedAfterInit({ baselineNames: [], currentNames: ["didomi_token", "didomi_token"], sdkInitAtBaseline: false }),
     ).toHaveLength(1);
+  });
+});
+
+describe("sanitizeUrlForEvidence", () => {
+  it("conserva solo origen y ruta: sin query, fragmento ni credenciales", () => {
+    const secret = "uid=usuario-42&email=persona%40ejemplo.es&token=abc123";
+    const sanitized = sanitizeUrlForEvidence(`https://user:clave-secreta@consent.ejemplo.es/didomi/loader.js?${secret}#frag-token`);
+    expect(sanitized).toBe("https://consent.ejemplo.es/didomi/loader.js");
+    expect(sanitized).not.toMatch(/[?#@]|usuario-42|persona|abc123|clave-secreta|frag-token/u);
+  });
+
+  it("una URL sin query ni fragmento queda igual", () => {
+    expect(sanitizeUrlForEvidence("http://127.0.0.1:8080/")).toBe("http://127.0.0.1:8080/");
+  });
+
+  it("un esquema que no es http(s) o una URL inválida no produce URL", () => {
+    expect(sanitizeUrlForEvidence("about:blank")).toBeNull();
+    expect(sanitizeUrlForEvidence("data:text/plain,hola")).toBeNull();
+    expect(sanitizeUrlForEvidence("no es una url")).toBeNull();
   });
 });
 

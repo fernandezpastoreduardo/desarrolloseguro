@@ -1,6 +1,7 @@
 import type { PrivacyBrowserObservation } from "./privacy-browser-observer.js";
 import type { LighthouseRuntimeFailure, PerformanceDiagnosticCode, PerformanceDiagnosticField } from "./performance-browser-observer.js";
 import { TRACKER_QUERY_PARAM_NAMES, isTrackerQueryParamName } from "./privacy-tracker-query-params.js";
+import { DIDOMI_SIGNAL_COOKIE_NAMES, DIDOMI_SIGNAL_KINDS } from "./privacy-didomi-detection.js";
 
 export const PRIVACY_BROWSER_MAX_RESPONSE_BYTES = 1024 * 1024;
 
@@ -88,10 +89,60 @@ function isFlow(value: unknown): boolean {
       !isCount(value.rejectCandidatesEvaluated) ||
       !value.phaseEvidence.networkRequests.every(isNetworkRequestMetadata) ||
       value.withdrawal !== undefined && !isWithdrawal(value.withdrawal) ||
-      value.didomi !== undefined && !isRecord(value.didomi)) return false;
+      value.didomi !== undefined && !isDidomiObservation(value.didomi)) return false;
   const { beforeChoice, afterChoice, afterReload } = value.phaseEvidence;
   return [beforeChoice, afterChoice, afterReload].every((snapshot) => snapshot === null ||
     isRecord(snapshot) && Array.isArray(snapshot.cookies) && Array.isArray(snapshot.storageKeys));
+}
+
+const DIDOMI_KEYS = ["captureStatus", "detection", "sdkOrigin", "sdkRequests", "cookiesCreatedAfterInit", "didomiDcs"] as const;
+const DIDOMI_DETECTION_KEYS = ["status", "distinctSignalKinds", "reason"] as const;
+const DIDOMI_EVIDENCE_RECORD_KEYS = ["url", "initiator", "responseStatus", "configPresent", "capturedAt"] as const;
+
+// Forma exacta de initial.didomi (privacy-didomi-browser-capture.ts). Sin claves extra ni valores fuera de catálogo.
+function isDidomiObservation(value: unknown): boolean {
+  if (!isRecord(value) || Object.keys(value).some((key) => !(DIDOMI_KEYS as readonly string[]).includes(key)) ||
+      DIDOMI_KEYS.some((key) => !Object.hasOwn(value, key))) return false;
+  const { captureStatus, detection, sdkOrigin, sdkRequests, cookiesCreatedAfterInit, didomiDcs } = value;
+  return ["complete", "failed"].includes(String(captureStatus)) &&
+    (detection === null || isDidomiDetection(detection)) &&
+    (sdkOrigin === null || ["didomi_host", "first_party_custom_domain", "other", "unknown"].includes(String(sdkOrigin))) &&
+    Array.isArray(sdkRequests) && sdkRequests.every(isDidomiEvidenceEntry) &&
+    Array.isArray(cookiesCreatedAfterInit) &&
+    cookiesCreatedAfterInit.every((name) => (DIDOMI_SIGNAL_COOKIE_NAMES as readonly unknown[]).includes(name)) &&
+    (didomiDcs === null || ["technical_consent_management", "not_automatically_exempt", "undetermined"].includes(String(didomiDcs)));
+}
+
+function isDidomiDetection(value: unknown): boolean {
+  return isRecord(value) && Object.keys(value).every((key) => (DIDOMI_DETECTION_KEYS as readonly string[]).includes(key)) &&
+    ["detected", "indeterminate", "not_detected"].includes(String(value.status)) &&
+    Array.isArray(value.distinctSignalKinds) && value.distinctSignalKinds.every((kind) => (DIDOMI_SIGNAL_KINDS as readonly unknown[]).includes(kind)) &&
+    (value.reason === undefined || value.reason === "mixed_sessions");
+}
+
+function isDidomiEvidenceEntry(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  if (value.ok === false) {
+    return Object.keys(value).every((key) => key === "ok" || key === "code") && typeof value.code === "string";
+  }
+  if (value.ok !== true || Object.keys(value).some((key) => key !== "ok" && key !== "record") || !isRecord(value.record)) return false;
+  const record = value.record;
+  return Object.keys(record).length === DIDOMI_EVIDENCE_RECORD_KEYS.length &&
+    DIDOMI_EVIDENCE_RECORD_KEYS.every((key) => Object.hasOwn(record, key)) &&
+    isSanitizedHttpUrl(record.url) && isSanitizedHttpUrl(record.initiator) &&
+    Number.isInteger(record.responseStatus) && (record.responseStatus as number) >= 100 && (record.responseStatus as number) <= 599 &&
+    typeof record.configPresent === "boolean" && typeof record.capturedAt === "string";
+}
+
+// Solo http(s) y origen + ruta exactos: cualquier query, fragmento o credencial hace la URL inválida.
+function isSanitizedHttpUrl(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  try {
+    const parsed = new URL(value);
+    return (parsed.protocol === "http:" || parsed.protocol === "https:") && value === `${parsed.origin}${parsed.pathname}`;
+  } catch {
+    return false;
+  }
 }
 
 function isWithdrawal(value: unknown): boolean {
