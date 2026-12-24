@@ -244,3 +244,138 @@ paso 2b decidirá cómo se anota en el informe.
 - Decidir cómo se anota `afterReject` en el informe (sin reglas de cumplimiento aún: pasos 3 a 5).
 - Validación con Chromium real del clic y del flag activo en el entorno de laboratorio.
 
+
+## Recuperación acotada antes del clic (2026-12-24, lote 2, WB3)
+
+Motivo: en producción, una falla transitoria (banner que aparece tarde, dos controles mientras el banner se renderiza, captura no
+completa) abandonaba el paso a la primera. Requisito del desarrollador: el consentimiento no debe fallar por una condición transitoria.
+
+- Antes de cualquier clic, los estados `control_not_found`, `control_ambiguous` y `capture_failed` (captura no `complete` o nodo
+  inexistente) se reintentan. Se hacen **como máximo 3 intentos** (1 inicial y 2 reintentos). Cada intento repite captura, lectura de
+  identificadores DOM y localización.
+- Entre intentos se espera **750 ms**. Un reintento nunca supera el presupuesto restante (`remainingMs`) y no se inicia si la señal
+  de parada está activa; en ese caso el resultado es el del último intento ejecutado.
+- Cada captura incompleta emite su diagnóstico (una línea por intento), como hoy.
+- Tras un clic aplicado o no aplicado no hay reintento. `click_not_applied`, `click_uncertain` y `reading_failed` no se reintentan:
+  repetir un clic no es seguro.
+- Si los 3 intentos fallan, el resultado es el estado cerrado actual (sin cambios de vocabulario). El informe lo presenta como
+  «No evaluado» con el motivo en lenguaje llano solo si existe texto aprobado; si no, queda como pendiente de texto del abogado.
+
+### Fuera de este paso (pendiente de decisión)
+
+- **Rechazo en segundo nivel** (abrir un panel de opciones con un control de apertura y luego rechazar): requiere un vocabulario
+  cerrado de controles de apertura y un segundo clic que no es de rechazo. La spec lo excluye sin decisión expresa; queda pendiente
+  de que el desarrollador apruebe ese vocabulario.
+- **`cleanup_failed`**: lo emite el coordinador de ejecución en contenedores (`docker-runtime-coordinator-runner.ts`), fuera de este
+  paso. Su recuperación queda pendiente de una especificación propia.
+
+### Criterios de aceptación de la recuperación
+
+1. Control que aparece en el segundo intento: `applied` tras un solo clic y sin reintentos tras el clic.
+2. Sin control en 3 intentos: `control_not_found`, 3 capturas, ningún clic.
+3. Captura incompleta en el primer intento y completa después: continúa y puede llegar a `applied`.
+4. Dos controles en el primer intento y uno en el segundo: continúa (no es `control_ambiguous`).
+5. Tras un clic no aplicado no hay segunda acción de clic.
+6. Presupuesto agotado antes de un reintento: no se reintenta.
+
+## Luna como respaldo solo para consentimiento (2026-12-24, lote 2, WB3)
+
+Estado: **bandera apagada por defecto** (`DS_PUBLIC_AUDIT_V2_CONSENT_LUNA_FALLBACK_ENABLED` con `:-false`). Sin clave de API en el
+repositorio: las pruebas usan un doble del cliente.
+
+- Solo se invoca cuando, tras los reintentos de la sección anterior, el resultado es `control_not_found` o `control_ambiguous` **y no
+  se ha hecho ningún clic**. No se invoca tras `capture_failed`: sin captura completa no hay entrada para Luna y el resultado sigue
+  siendo `capture_failed`.
+- Una sola captura adicional con pantalla (`includeScreenshot: true`, misma proyección `reject_controls`) y una sola llamada por
+  análisis. Si esa captura no es `complete`, no hay llamada.
+- Validación determinista de la respuesta (`interpretation` de `public-audit-consent-ui-interpretation-v1`). Solo se acepta si:
+  `bannerPresence` es `visible`; hay **exactamente un** control de intención `reject_all` o `reject_optional` con `certainty`
+  `confirmed`; no hay ningún control `accept_all`; su `nodeIndex` existe en la captura y su `role` (`button` o `link`) y su `label`
+  coinciden exactamente con ese nodo; y el nombre normalizado del `label` está en la lista cerrada `PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES`.
+  Cualquier otra cosa se descarta y el estado no cambia.
+- Tras una propuesta válida, el clic sigue la misma ruta que el rechazo determinista (acción V1 con intención `reject_consent`, que
+  revalida nombre y rol antes de clicar).
+- Entrada: únicamente la captura visual de una página pública auditada, sin datos personales, ya aprobada por el pipeline de
+  captura. No se envían URL, cookies, valores de almacenamiento, textos de peticiones ni identificadores DOM.
+- Modelo y proveedor: los de la V1 (`gpt-6-luna`, Responses API, `store:false`, sin herramientas), mediante el cliente existente.
+- Límites: tope de coste por análisis en tokens (variable de configuración, valor por defecto cerrado en código); tiempo límite de
+  la llamada (no mayor que el `remainingMs`); una sola llamada por análisis.
+- Salida permitida: solo la localización de un control de rechazo ya validada contra los nodos de la captura. Luna nunca hace clic
+  ni decide cumplimiento. Si responde algo que no se valida, o hay error, timeout o tope excedido, el resultado es «No evaluado».
+- **Nunca** se hace clic en un control de aceptación como sustituto de rechazar, y nunca se infiere un rechazo sin evidencia
+  (lectura posterior al clic `applied`).
+- **Condición de activación:** la bandera solo puede activarse tras cumplir los requisitos del dictamen n.º 17
+  (`legal-dictamen-17-regimen-sancionador-consolidacion-luna.md`, apartado 3: evaluación de interés legítimo y EIPD). Esta spec no
+  declara cumplidos esos requisitos; hasta entonces la bandera permanece apagada.
+
+## Límites del respaldo con Luna y motivo llano (2026-12-24, lote 2, WB3, tramos 2b y 3)
+
+Decisión del coordinador del mismo día. Complementa la sección anterior; donde se contradigan, prevalece esta.
+
+### Límites (todos obligatorios para llamar a Luna)
+
+1. **Solo tras fallo determinista con sus reintentos:** tras `control_not_found` o `control_ambiguous` que queden así después de los 3 intentos.
+2. **Máximo 1 llamada por análisis** (contador por ejecución del paso).
+3. **Tope de entrada por análisis:** la captura con pantalla no puede superar `CONSENT_LUNA_MAX_SCREENSHOT_BYTES` = 262 144 bytes. Por encima, no hay llamada (motivo `luna_input_too_large`).
+4. **Tope diario global:** como máximo `CONSENT_LUNA_DAILY_CALL_CAP` = 50 llamadas por día UTC para todo el proceso. El contador de esta versión vive en memoria del proceso: **pendiente** de persistir en base de datos para que sea global entre procesos. Al superarlo no hay llamada (motivo `luna_daily_cap_reached`).
+5. **Tiempo límite** de 15 s y no mayor que el presupuesto restante.
+6. **Al superar cualquier límite:** no se llama a Luna, el estado determinista no cambia y el análisis queda con consentimiento «No evaluado» en la salida pública con su motivo (ver abajo). Sin reintentos de Luna.
+7. **Captura redimensionada y sin datos personales:** la captura de Luna se toma a la resolución de la ventana de consentimiento (viewport de la captura, 800×600 en el paso). **Pendiente:** redimensionar la imagen por debajo de ese tamaño requiere una dependencia de imágenes, que necesita autorización del desarrollador (norma 9); hasta entonces se aplican solo los topes de bytes. La ausencia de datos personales se garantiza solo para páginas públicas auditadas; el dictamen n.º 17 sigue siendo condición previa de activación.
+
+### Motivo llano de «No evaluado» tras rechazar (pendiente de texto aprobado)
+
+Cuando la observación tras rechazar no se completa, el consentimiento se muestra como «No evaluado» con un motivo en lenguaje llano. Cada motivo es un código cerrado; el texto de cada uno **no está aprobado** y se marca como pendiente hasta que el abogado o el desarrollador lo fijen. No se publica texto inventado.
+
+| Estado `afterReject` | Código de motivo | Texto |
+|---|---|---|
+| `control_not_found` | `reject_control_not_found` | PENDIENTE DE TEXTO |
+| `control_ambiguous` | `reject_control_ambiguous` | PENDIENTE DE TEXTO |
+| `capture_failed` | `reject_capture_failed` | PENDIENTE DE TEXTO |
+| `click_not_applied` | `reject_click_not_applied` | PENDIENTE DE TEXTO |
+| `click_uncertain` | `reject_click_uncertain` | PENDIENTE DE TEXTO |
+| `reading_failed` | `reject_reading_failed` | PENDIENTE DE TEXTO |
+| límite de Luna excedido | `reject_luna_limit_reached` | PENDIENTE DE TEXTO |
+
+Reglas:
+- El motivo nunca contiene datos de la página, URL, identificadores ni nombres de controles.
+- Este tramo **no cambia la versión del informe público** en esta entrega: añadir el bloque publicado exige decidir la versión del contrato y su validador. Queda pendiente y se anunciará como cambio de versión cuando se implemente.
+- Un estado `applied` nunca produce motivo.
+
+## Rechazo en segundo nivel con vocabulario aprobado (2026-12-24, lote 2, WB3)
+
+Decisión del coordinador del mismo día, con base en el vocabulario aprobado por el abogado: clase `configure` del dictamen #13
+(sección 2.b y 3.b de `legal-dictamen-texts-controls-evidence.md` y `legal-dictamen-14-texts-catalog-luna.md`) y sección 15.1 de
+`public-audit-v2-consent-not-applicable.md`. El dictamen clasifica estos controles; **no prescribe un clic de apertura**. Esta
+sección lo fija por decisión del coordinador y queda sujeta a revisión jurídica.
+
+### Vocabulario de apertura (lista cerrada, literal del dictamen)
+
+Configurar; Configurar cookies; Configurar las cookies; Configuración de cookies; Personalizar; Gestionar cookies; Gestionar las
+cookies; Gestionar consentimiento; Ajustes; Settings; Preferencias; Cookie settings; Privacy settings; Manage preferences;
+Customize; Configure cookies; Manage cookies.
+
+Comparación: nombre normalizado (minúsculas, acentos, espacios, puntuación y artículos), igualdad exacta, roles `button` y `link`.
+La lista de apertura es disjunta de las listas de aceptar y de rechazar: un nombre de aceptación nunca es apertura.
+
+### Flujo
+
+1. Se aplican los reintentos antes del clic de la sección «Recuperación acotada».
+2. Si el resultado es `control_not_found` (no `control_ambiguous`) y la captura contiene **exactamente un** control de apertura,
+   se hace **un único clic de apertura** por la acción V1 con intención `open_consent_options` (`allowedIntents` solo esa).
+3. Tras el clic de apertura, se toma **una** captura nueva con la misma proyección. Si contiene exactamente un control de rechazo, se
+   continúa con el clic de rechazo habitual (acción V1 `reject_consent`). Si no, el resultado es `control_not_found`.
+4. Estados: `click_not_applied` o `click_uncertain` del clic de apertura terminan el paso sin clic de rechazo. Nunca hay un segundo
+   clic de apertura.
+5. Luna solo se invoca si, tras el paso 3, el resultado sigue siendo `control_not_found` o `control_ambiguous` (sin cambios de sus
+   límites).
+
+### Límites y criterios
+
+- Un clic de apertura como máximo más un clic de rechazo. Lo anterior sobre «un único clic» queda sustituido por este párrafo.
+- Ningún clic sobre controles de aceptación; el rechazo sigue validado por la acción V1 (nombre y rol).
+- **Brecha conocida:** el dictamen exige contexto de consentimiento para `configure` y no fija un criterio determinista de contexto.
+  Esta versión sustituye el contexto por la observación de que el rechazo aparezca tras la apertura. Pendiente de confirmación jurídica
+  sobre qué constituye contexto.
+- Criterios: (a) apertura única y luego rechazo; (b) sin rechazo tras apertura → `control_not_found` con un solo clic; (c) apertura
+  no aplicada → `click_not_applied` sin rechazo; (d) apertura incierta → `click_uncertain` sin rechazo; (e) con rechazo visible desde el
+  principio no hay clic de apertura; (f) ningún nombre de la lista de apertura coincide con la lista de aceptar ni de rechazar.
