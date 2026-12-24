@@ -77,3 +77,8 @@ export const PROGRESS_RUNNING_PANEL_COPY = {
   phaseDone: "Terminada la última fase. Estamos dejando el informe listo; esta página se actualiza sola.",
   starting: { title: "Empezando el análisis", text: "El análisis ya está en marcha; esta página se actualiza sola." },
 } as const;
+
+// Qué ha pasado y qué puede hacer la persona ante un análisis fallido. Provisional (decisión del desarrollador, W5):
+// pendiente del abogado, textos-a-comprobar-por-el-abogado.md, ERR-1.
+export const PROGRESS_FAILED_PLAIN_MESSAGE =
+  "El análisis se ha parado antes de terminar. No se debe a nada que hayas hecho al pedirlo. Puedes pulsar «Reintentar» para empezar uno nuevo.";

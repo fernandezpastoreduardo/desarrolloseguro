@@ -1,7 +1,7 @@
 import type { MouseEvent } from "react";
 import { Pictogram } from "../ui/pictogram.js";
 import { buildReportHref } from "../public-audit-v2-routes.js";
-import { PROGRESS_RUNNING_PANEL_COPY } from "./progress-copy.js";
+import { PROGRESS_FAILED_PLAIN_MESSAGE, PROGRESS_RUNNING_PANEL_COPY } from "./progress-copy.js";
 import { findCurrentStep, findLastCompletedStep, type ProgressView } from "./progress-presenter.js";
 import { STAGE_PICTOGRAMS } from "./progress-visuals.js";
 import "./stage-now.scss";
@@ -22,6 +22,7 @@ export function StageNow({ view, onOpenReport }: { view: ProgressView; onOpenRep
         <p className="ds-stage-now__eyebrow">No se pudo terminar</p>
         <h2>El análisis se detuvo</h2>
         <Pictogram name="error" className="ds-stage-now__picture" />
+        <p>{PROGRESS_FAILED_PLAIN_MESSAGE}</p>
         {view.failure !== null && <p>{view.failure.cause}</p>}
         {view.failure?.commonPhrase != null && <p>{view.failure.commonPhrase}</p>}
         {view.failure !== null && <p>{view.failure.noReport}</p>}

@@ -174,3 +174,102 @@ describePostgres.sequential("public audit V2 queue lease PostgreSQL behaviour", 
       .rejects.toThrow("invalid_public_audit_recovery_limit");
   });
 });
+
+// Spec: agentic-guidelines/desarrollo-seguro/public-audit-v2-stalled-job.md
+describePostgres.sequential("public audit V2 stalled job PostgreSQL behaviour", () => {
+  let admin: Pool;
+  let worker: Pool;
+
+  beforeAll(() => {
+    admin = new Pool({ connectionString: runtimeUrl(), max: 1 });
+    worker = new Pool({ connectionString: runtimeUrl("ds_worker", WORKER_PASSWORD), max: 1 });
+  });
+
+  afterAll(async () => {
+    await Promise.all([admin.end(), worker.end()]);
+  });
+
+  beforeEach(async () => {
+    await admin.query("DELETE FROM public.ds_public_audit_jobs");
+  });
+
+  async function claimNew(): Promise<Claimed> {
+    const hostname = `stall-${randomUUID().replaceAll("-", "")}.example.org`;
+    await admin.query(
+      `INSERT INTO public.ds_domains(hostname, enrollment, profile_version)
+       VALUES ($1, 'on_demand', 'public-audit-v1')`, [hostname]);
+    await admin.query("INSERT INTO public.ds_public_audit_jobs(hostname, target_url) VALUES ($1, $2)",
+      [hostname, `https://${hostname}/`]);
+    return claim();
+  }
+
+  async function claim(): Promise<Claimed> {
+    const result = await worker.query<Claimed>(
+      "SELECT job_id, lease_token FROM public.ds_claim_next_public_audit($1)", [LEASE_MS]);
+    expect(result.rows).toHaveLength(1);
+    return result.rows[0]!;
+  }
+
+  async function progress(current: Claimed, stage: string, code = "started"): Promise<void> {
+    await worker.query("SELECT ds_update_public_audit_progress($1, $2, $3::jsonb)",
+      [current.job_id, current.lease_token, JSON.stringify({ stage, code })]);
+  }
+
+  async function ageLastAdvance(jobId: string, seconds: number): Promise<void> {
+    await admin.query(
+      "UPDATE public.ds_public_audit_jobs SET stage_advanced_at = stage_advanced_at - $2 * interval '1 second' WHERE id = $1",
+      [jobId, seconds]);
+  }
+
+  async function lastAdvance(jobId: string): Promise<string> {
+    const result = await admin.query<{ at: string; stage: number }>(
+      "SELECT stage_advanced_at::text AS at, furthest_stage AS stage FROM public.ds_public_audit_jobs WHERE id = $1", [jobId]);
+    return `${result.rows[0]!.stage}@${result.rows[0]!.at}`;
+  }
+
+  async function expireAndRecover(jobId: string) {
+    await admin.query(
+      "UPDATE public.ds_public_audit_jobs SET lease_until = clock_timestamp() - interval '1 second' WHERE id = $1", [jobId]);
+    await worker.query("SELECT ds_recover_expired_public_audits($1)", [10]);
+    const result = await admin.query(
+      "SELECT state, attempts, public_error_code, progress_json, finished_at IS NOT NULL AS finished FROM public.ds_public_audit_jobs WHERE id = $1",
+      [jobId]);
+    return result.rows[0]!;
+  }
+
+  it("fails on lease expiry, without another attempt, a job stuck in a stage for more than five minutes", async () => {
+    const current = await claimNew();
+    await progress(current, "consent");
+    await ageLastAdvance(current.job_id, 301);
+
+    expect(await expireAndRecover(current.job_id)).toMatchObject({
+      state: "failed", attempts: 1, public_error_code: "lease_expired", finished: true,
+      progress_json: { stage: "consent", code: "started" },
+    });
+  });
+
+  it("requeues a job whose last advance is recent", async () => {
+    const current = await claimNew();
+    await progress(current, "consent");
+    await ageLastAdvance(current.job_id, 240);
+
+    expect(await expireAndRecover(current.job_id)).toMatchObject({ state: "queued", attempts: 1 });
+  });
+
+  it("counts only a stage further than any reached before: a retry that repeats stages does not restart the clock", async () => {
+    const first = await claimNew();
+    await progress(first, "capture");
+    const reached = await lastAdvance(first.job_id);
+    await progress(first, "capture", "completed");
+    expect(await lastAdvance(first.job_id)).toBe(reached);
+    await expireAndRecover(first.job_id);
+
+    const second = await claim();
+    await progress(second, "navigation");
+    await progress(second, "capture");
+    expect(await lastAdvance(second.job_id)).toBe(reached);
+
+    await progress(second, "consent");
+    expect(await lastAdvance(second.job_id)).not.toBe(reached);
+  });
+});

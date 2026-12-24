@@ -182,6 +182,7 @@ describe("PublicAuditV2ProgressPage", () => {
     expect(screen.getByText("La página no terminó de responder dentro del tiempo previsto para esta observación. La comprobación quedó incompleta.")).toBeInTheDocument();
     expect(screen.getByText("El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.")).toBeInTheDocument();
     expect(screen.getByText("De este intento no se emite informe ni nota.")).toBeInTheDocument();
+    expect(screen.getByText("El análisis se ha parado antes de terminar. No se debe a nada que hayas hecho al pedirlo. Puedes pulsar «Reintentar» para empezar uno nuevo.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Solicitar de nuevo" })).toHaveAttribute("href", "/app/v2/");
     expect(screen.getByRole("link", { name: "Consultar historial" })).toHaveAttribute("href", "/app/v2/?audit-host=example.org");
     expect(screen.getAllByText("Sin información")).toHaveLength(7);
