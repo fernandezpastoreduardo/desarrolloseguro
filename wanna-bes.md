@@ -486,3 +486,9 @@ Alcance pendiente de diseñar:
 - **Sondeo de estado:** revisar las decenas de peticiones GET idénticas al endpoint del job mientras no cambia nada; aplicar backoff y parar en estado terminal.
 
 Pendiente de decisión de producto: textos exactos y si se ofrece reintento.
+
+## Retención de informes con evidencia publicada (R1)
+
+- Los informes con registro de evidencia publicada no se purgan a los 90 días (migración 103). Decidir con el abogado
+  la regla de retención de esos informes y sus evidencias; hasta entonces se conservan.
+- Texto de la web para un trabajo terminal cuyo informe fue retirado por retención. Pendiente de decisión de producto.
