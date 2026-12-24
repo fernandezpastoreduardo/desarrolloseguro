@@ -3,7 +3,7 @@ import {
   buildPublicAuditProvisionalHttpNoteTextV1,
   evaluatePublicAuditProvisionalHttpNoteForReportV1,
 } from "@desarrolloseguro/core/public-audit-provisional-http-note-v1";
-import { SCORE_V3_COPY, isScoreCapValue, type ScoreCapValue } from "../../copy/score-v3-copy.js";
+import { SCORE_V3_COPY, isScoreCapValue, type ScoreCapOrigin, type ScoreCapValue } from "../../copy/score-v3-copy.js";
 import { FINDING_SEVERITY_LABEL, formatAuditDate, getCauseLabel, getStageLabel } from "../public-audit-report-copy.js";
 import { legalFindingCardId } from "./legal-finding-card-id.js";
 import { technicalFindingCardId } from "./technical-finding-card-id.js";
@@ -41,6 +41,8 @@ export type VerdictModel = {
   readonly caps: readonly VerdictCap[];
   /** Tope de nota (39 o 50) que se explica con el literal D3; `null` si no hay tope. */
   readonly capValue: ScoreCapValue | null;
+  /** Origen del tope (técnico, jurídico o desconocido) según el hallazgo publicado; `null` exactamente cuando `capValue` es `null`. */
+  readonly capOrigin: ScoreCapOrigin | null;
   /** D1: «N de M comprobaciones resueltas.»; solo con `scoreV3` y nota numérica. */
   readonly coverage: { readonly resolved: number; readonly total: number } | null;
   /** Tarjeta que origina el tope, solo si el informe la pinta; `null` si no hay control que mostrar. */
@@ -128,6 +130,21 @@ function selectCapFindingTarget(report: PublicAuditReport, capValue: ScoreCapVal
     : { kind: "technical", cardId: technicalFindingCardId(ref) };
 }
 
+/**
+ * Origen del tope: `classification` del hallazgo que indica `appliedCapFindingRef` en el informe publicado.
+ * Si no hay referencia, no existe ese hallazgo o su clasificación no es técnica ni legal (informes V2 sin `scoreV3`
+ * incluidos), el origen es desconocido y se usa el literal jurídico.
+ */
+function selectCapOrigin(report: PublicAuditReport, capValue: ScoreCapValue | null): ScoreCapOrigin | null {
+  if (capValue === null) return null;
+  const scoreV3 = "scoreV3" in report ? report.scoreV3 : undefined;
+  const ref = scoreV3?.appliedCapFindingRef ?? null;
+  const finding = ref === null ? undefined : report.findings.find(({ findingId }) => findingId === ref);
+  if (finding?.classification === "technical") return "technical";
+  if (finding?.classification === "legal") return "legal";
+  return "unknown";
+}
+
 /** Lista de límites por severidad: solo informes V2 sin `scoreV3` (con `scoreV3` el límite es `appliedCap`). */
 function selectCaps(report: PublicAuditReport): readonly VerdictCap[] {
   if (report.policyVersion !== "public-audit-published-report-v2" || report.scoreV3 !== undefined) return [];
@@ -162,6 +179,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     },
     caps: selectCaps(report),
     capValue,
+    capOrigin: selectCapOrigin(report, capValue),
     coverage: selectCoverage(report, score),
     capFindingTarget: selectCapFindingTarget(report, capValue),
     provisionalHttpNote: buildPublicAuditProvisionalHttpNoteTextV1(provisionalHttpNoteApplies),

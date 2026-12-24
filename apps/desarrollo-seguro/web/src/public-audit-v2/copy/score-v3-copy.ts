@@ -16,9 +16,6 @@ export const SCORE_V3_COPY = {
   /** D6: segundo párrafo cuando conviven tope acreditado y nota provisional. */
   provisionalWithCap:
     "La nota también incorpora las limitaciones de puntuación derivadas de los hallazgos acreditados en este informe. Su carácter provisional se debe exclusivamente a las comprobaciones que permanecen pendientes de resolución. Un informe provisional no invalida los hallazgos que hayan sido acreditados de manera independiente.",
-  /** D3: literales de tope; se identifica por el valor máximo (39 o 50). */
-  capSentence39: "La metodología de DesarrolloSeguro limita esta nota a un máximo de 39 sobre 100 por una deficiencia técnica acreditada que se detalla en este informe.",
-  capSentence50: "La metodología de DesarrolloSeguro limita esta nota a un máximo de 50 sobre 100 por una deficiencia técnica acreditada que se detalla en este informe.",
   /** D3: texto del control que lleva al hallazgo del tope (solo con `appliedCapFindingRef` y tarjeta legal en el informe). */
   capFindingLink: "Consultar el hallazgo que determina este límite.",
   /** D4: etiqueta y texto de informes con nota de una versión anterior de la metodología. */
@@ -42,6 +39,22 @@ export function isScoreCapValue(value: number): value is ScoreCapValue {
   return value === 39 || value === 50;
 }
 
-export function scoreCapSentence(cap: ScoreCapValue): string {
-  return cap === 39 ? SCORE_V3_COPY.capSentence39 : SCORE_V3_COPY.capSentence50;
+/**
+ * Origen del tope, según el hallazgo que lo determina en el informe publicado:
+ * - `technical`: hallazgo técnico acreditado (certificado, HTTPS, TLS…; dictámenes 24 y 38 p.6).
+ * - `legal`: hallazgo legal acreditado (dictamen 16, literal jurídico).
+ * - `unknown`: el informe no permite identificar el hallazgo; se usa el literal jurídico, sin frase inventada.
+ */
+export type ScoreCapOrigin = "legal" | "technical" | "unknown";
+
+/** D3: fragmento que sigue a «por» según el origen del tope. */
+const CAP_PHRASE_BY_ORIGIN: Record<ScoreCapOrigin, string> = {
+  legal: "por un hallazgo acreditado",
+  technical: "por una deficiencia técnica acreditada",
+  unknown: "por un hallazgo acreditado",
+};
+
+/** D3: literal completo del tope 39 o 50 con el origen indicado. El origen es obligatorio: no hay valor por defecto. */
+export function scoreCapSentence(cap: ScoreCapValue, origin: ScoreCapOrigin): string {
+  return `La metodología de DesarrolloSeguro limita esta nota a un máximo de ${cap} sobre 100 ${CAP_PHRASE_BY_ORIGIN[origin]} que se detalla en este informe.`;
 }

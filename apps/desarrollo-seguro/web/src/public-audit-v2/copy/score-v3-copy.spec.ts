@@ -13,18 +13,28 @@ describe("Literales de la nota V3 (dictamen n.º 16)", () => {
     );
   });
 
-  it("D3: literales de tope 39 y 50 y texto del enlace, exactos", () => {
-    expect(scoreCapSentence(39)).toBe("La metodología de DesarrolloSeguro limita esta nota a un máximo de 39 sobre 100 por una deficiencia técnica acreditada que se detalla en este informe.");
-    expect(scoreCapSentence(50)).toBe("La metodología de DesarrolloSeguro limita esta nota a un máximo de 50 sobre 100 por una deficiencia técnica acreditada que se detalla en este informe.");
+  it("D3: topes 39 y 50 de origen técnico, con «por una deficiencia técnica acreditada», exactos", () => {
+    expect(scoreCapSentence(39, "technical")).toBe("La metodología de DesarrolloSeguro limita esta nota a un máximo de 39 sobre 100 por una deficiencia técnica acreditada que se detalla en este informe.");
+    expect(scoreCapSentence(50, "technical")).toBe("La metodología de DesarrolloSeguro limita esta nota a un máximo de 50 sobre 100 por una deficiencia técnica acreditada que se detalla en este informe.");
     expect(SCORE_V3_COPY.capFindingLink).toBe("Consultar el hallazgo que determina este límite.");
     expect(isScoreCapValue(39)).toBe(true);
     expect(isScoreCapValue(50)).toBe(true);
     expect(isScoreCapValue(45)).toBe(false);
   });
 
-  it("D3: ningún tope usa el texto anterior «por un hallazgo acreditado»", () => {
-    expect(scoreCapSentence(39)).not.toContain("por un hallazgo acreditado");
-    expect(scoreCapSentence(50)).not.toContain("por un hallazgo acreditado");
+  it("D3: topes 39 y 50 de origen jurídico, con «por un hallazgo acreditado», exactos", () => {
+    expect(scoreCapSentence(39, "legal")).toBe("La metodología de DesarrolloSeguro limita esta nota a un máximo de 39 sobre 100 por un hallazgo acreditado que se detalla en este informe.");
+    expect(scoreCapSentence(50, "legal")).toBe("La metodología de DesarrolloSeguro limita esta nota a un máximo de 50 sobre 100 por un hallazgo acreditado que se detalla en este informe.");
+  });
+
+  it("D3: origen desconocido usa el literal jurídico (no inventa frase)", () => {
+    expect(scoreCapSentence(39, "unknown")).toBe(scoreCapSentence(39, "legal"));
+    expect(scoreCapSentence(50, "unknown")).toBe(scoreCapSentence(50, "legal"));
+  });
+
+  it("D3: el tope jurídico no lleva la frase técnica y el técnico no lleva la jurídica", () => {
+    expect(scoreCapSentence(39, "legal")).not.toContain("deficiencia técnica");
+    expect(scoreCapSentence(50, "technical")).not.toContain("por un hallazgo acreditado");
   });
 
   it("D1: cobertura «N de M comprobaciones resueltas.», con punto final y sin porcentaje", () => {

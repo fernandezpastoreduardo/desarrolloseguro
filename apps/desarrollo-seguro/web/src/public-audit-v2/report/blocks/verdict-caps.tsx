@@ -10,12 +10,12 @@ import type { VerdictModel } from "./verdict-presenter.js";
  * pinta si el presentador confirmó que esa tarjeta (legal o técnica) existe en el informe.
  */
 export function VerdictCaps({ model }: { model: VerdictModel }) {
-  const { caps, capValue, capFindingTarget } = model;
+  const { caps, capValue, capOrigin, capFindingTarget } = model;
   if (capValue === null && caps.length === 0) return null;
   return (
     <div className="ds-verdict__caps" role="group" aria-label={VERDICT_COPY.capsGroupLabel}>
       <h3>{VERDICT_COPY.capsHeading}</h3>
-      {capValue !== null && <p className="ds-verdict__cap-sentence">{scoreCapSentence(capValue)}</p>}
+      {capValue !== null && capOrigin !== null && <p className="ds-verdict__cap-sentence">{scoreCapSentence(capValue, capOrigin)}</p>}
       {capFindingTarget !== null && (
         <p className="ds-verdict__cap-link">
           <ReportLinkButton onClick={() => focusReportTarget(capFindingTarget.cardId, { doc: document, reducedMotion: prefersReducedMotion(window) })}>

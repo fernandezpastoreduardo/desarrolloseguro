@@ -5,6 +5,8 @@ import { publicAuditReportFixture, publicAuditReportV2Fixture } from "../public-
 import { SCORE_V3_COPY, scoreCapSentence } from "../../copy/score-v3-copy.js";
 import { selectVerdict } from "./verdict-presenter.js";
 import { reportWithScoreV3 } from "./verdict-score-v3-fixtures.js";
+import { legalCapReportWithScoreV3 } from "./verdict-legal-cap-fixtures.js";
+import { technicalCapReportWithScoreV3 } from "./verdict-technical-cap-fixtures.js";
 
 describe("Nota V3 en el veredicto (dictamen 16)", () => {
   afterEach(cleanup);
@@ -16,7 +18,7 @@ describe("Nota V3 en el veredicto (dictamen 16)", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Evaluación global: 81 de 100" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Evaluación global: 81 de 100" })).toBeInTheDocument();
     const text = container.textContent ?? "";
-    for (const forbidden of [SCORE_V3_COPY.provisionalLabel, SCORE_V3_COPY.previousMethodologyLabel, SCORE_V3_COPY.previousMethodologyText, SCORE_V3_COPY.capSentence39, SCORE_V3_COPY.capSentence50, "Verificación pendiente", "Rúbrica anterior"]) {
+    for (const forbidden of [SCORE_V3_COPY.provisionalLabel, SCORE_V3_COPY.previousMethodologyLabel, SCORE_V3_COPY.previousMethodologyText, scoreCapSentence(39, "legal"), scoreCapSentence(50, "legal"), scoreCapSentence(39, "technical"), scoreCapSentence(50, "technical"), "Verificación pendiente", "Rúbrica anterior"]) {
       expect(text).not.toContain(forbidden);
     }
     expect(screen.queryByRole("group", { name: "Límites de nota por severidad acreditada" })).not.toBeInTheDocument();
@@ -33,7 +35,8 @@ describe("Nota V3 en el veredicto (dictamen 16)", () => {
     expect(within(details as HTMLElement).getByText(SCORE_V3_COPY.provisionalExtended)).toBeInTheDocument();
     expect(within(details as HTMLElement).getByText(SCORE_V3_COPY.provisionalWithCap)).toBeInTheDocument();
     const caps = screen.getByRole("group", { name: "Límites de nota por severidad acreditada" });
-    expect(within(caps).getByText(scoreCapSentence(39))).toBeInTheDocument();
+    // El hallazgo que referencia el fixture base es de clase `privacy`: origen desconocido, literal jurídico.
+    expect(within(caps).getByText(scoreCapSentence(39, "unknown"))).toBeInTheDocument();
     expect(container.querySelector(".ds-verdict__caps li")).toBeNull();
   });
 
@@ -47,8 +50,28 @@ describe("Nota V3 en el veredicto (dictamen 16)", () => {
 
   it("V3 con tope 50 completa: literal D3 de 50 y sin «Provisional»", () => {
     render(<PublicAuditReportView report={reportWithScoreV3({ score: 50, appliedCap: 50 })} />);
-    expect(screen.getByText(scoreCapSentence(50))).toBeInTheDocument();
+    expect(screen.getByText(scoreCapSentence(50, "unknown"))).toBeInTheDocument();
     expect(screen.queryByText(SCORE_V3_COPY.provisionalLabel)).not.toBeInTheDocument();
+  });
+
+  it("tope de origen jurídico (hallazgo legal acreditado) pinta el literal jurídico, no el técnico", () => {
+    render(<PublicAuditReportView report={legalCapReportWithScoreV3()} />);
+    expect(screen.getByText(scoreCapSentence(39, "legal"))).toBeInTheDocument();
+    expect(screen.queryByText(scoreCapSentence(39, "technical"))).not.toBeInTheDocument();
+  });
+
+  it("tope de origen técnico (hecho técnico acreditado) pinta el literal técnico, no el jurídico", () => {
+    render(<PublicAuditReportView report={technicalCapReportWithScoreV3()} />);
+    expect(screen.getByText(scoreCapSentence(50, "technical"))).toBeInTheDocument();
+    expect(screen.queryByText(scoreCapSentence(50, "legal"))).not.toBeInTheDocument();
+  });
+
+  it("presentador: origen del tope según la clasificación del hallazgo referido", () => {
+    expect(selectVerdict(legalCapReportWithScoreV3()).capOrigin).toBe("legal");
+    expect(selectVerdict(technicalCapReportWithScoreV3()).capOrigin).toBe("technical");
+    expect(selectVerdict(reportWithScoreV3({ score: 39, appliedCap: 39, provisional: true })).capOrigin).toBe("unknown");
+    expect(selectVerdict(publicAuditReportV2Fixture("grave-cap")).capOrigin).toBe("unknown");
+    expect(selectVerdict(publicAuditReportV2Fixture("complete")).capOrigin).toBeNull();
   });
 
   it("V3 sin nota por observación esencial incompleta: «Sin nota» y causa ya aprobada", () => {
@@ -79,7 +102,8 @@ describe("Nota V3 en el veredicto (dictamen 16)", () => {
   it.each([["grave-cap", 50], ["critical-cap", 39]] as const)("V2 antiguo con tope «%s»: literal D3 de %i y no la frase anterior", (mode, cap) => {
     const { container } = render(<PublicAuditReportView report={publicAuditReportV2Fixture(mode)} />);
     const caps = screen.getByRole("group", { name: "Límites de nota por severidad acreditada" });
-    expect(within(caps).getByText(scoreCapSentence(cap))).toBeInTheDocument();
+    // Informe V2 sin `scoreV3`: sin hallazgo referido, el origen es desconocido.
+    expect(within(caps).getByText(scoreCapSentence(cap, "unknown"))).toBeInTheDocument();
     expect(caps.querySelectorAll("li").length).toBeGreaterThan(0);
     expect(container.textContent ?? "").not.toContain("Hay un incumplimiento legal acreditado, y eso limita");
     expect(screen.getByText(SCORE_V3_COPY.previousMethodologyText)).toBeInTheDocument();
