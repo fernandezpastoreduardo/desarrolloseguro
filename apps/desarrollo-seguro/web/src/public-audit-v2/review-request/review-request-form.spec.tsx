@@ -23,6 +23,22 @@ async function fill() {
   change("Correo de contacto", "persona@example.com");
 }
 
+/**
+ * Anota si el elemento ya tenía el foco al entrar en el DOM. El observador corre como microtarea tras el
+ * pintado, antes que cualquier tarea diferida: el resultado no depende del reloj ni de la carga.
+ */
+function watchFocusOnArrival(selector: string): boolean[] {
+  const focused: boolean[] = [];
+  const observer = new MutationObserver(() => {
+    const element = document.querySelector(selector);
+    if (element === null) return;
+    focused.push(document.activeElement === element);
+    observer.disconnect();
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  return focused;
+}
+
 describe("ReviewRequestGate", () => {
   it("with the backend flag off paints nothing and asks only once whether it is on", async () => {
     // Con la bandera apagada la ruta no existe: la API responde 404.
@@ -56,9 +72,11 @@ describe("ReviewRequestGate", () => {
     const client = api();
     view(client);
     await fill();
+    const focusOnArrival = watchFocusOnArrival('[role="status"]');
     send();
     const acknowledgement = await screen.findByRole("status");
     expect(acknowledgement).toHaveTextContent(COPY.acknowledgement);
+    expect(focusOnArrival, "el acuse entró en la página sin el foco: el foco se aplica en una tarea posterior al pintado").toEqual([true]);
     expect(acknowledgement).toHaveFocus();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
     expect(client.submit).toHaveBeenCalledWith({
