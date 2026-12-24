@@ -111,3 +111,16 @@ el controlador de lectura V2, así que sigue a `DS_PUBLIC_AUDIT_V2_READ_ENABLED`
 7. El resumen no admite `UPDATE` y no tiene columna `report_json`; el expediente tampoco admite `UPDATE`.
 8. 103 y 105 son repetibles.
 9. La web muestra el resumen a 390 y 1440 px, claro y oscuro, sin desbordamiento, con un único `h1`.
+
+## Decisión del coordinador (2026-12-24) — migración 110
+
+- A los 90 días la purga elimina solo la evidencia: el informe completo (`ds_public_audit_reports`), sus métricas, checks y ejecuciones.
+- El resumen (identificador, hostname, fecha, estado, código de resultado, puntuación si existe, versión de reglas/metodología y huella) se guarda en `ds_public_audit_report_summaries` ANTES de borrar la evidencia. Todo informe vencido genera resumen, también los `public-audit-published-report-v1` y los de código no estándar. Sin código, `summary_code` queda NULL; no se inventa valor.
+- La huella es solo referencia de integridad: no permite reconstruir la evidencia eliminada.
+- La API pública muestra el resumen solo entre 90 días y 12 meses y si no está sustituido por una versión posterior (`ds_read_public_audit_report_summary`).
+- A los 12 meses el resumen sale de la API pública y se conserva solo internamente, con acceso restringido (dictamen 36, 6.b). No se borra en la purga. Plazo de conservación interna: sin fijar; ver `textos-a-comprobar-por-el-abogado.md`.
+- Reclamación, investigación o hold: el informe completo va a `ds_public_audit_report_hold_files` (expediente separado) mientras dure el hold.
+- Purga de inactividad de 30 días (dominios `on_demand`): borra solo ejecuciones, métricas, checks y trabajos (evidencia). No borra informes ni resúmenes.
+- Historial de rectificaciones: no lo gestiona esta migración. nodo/W4 (migración 109) crea `ds_public_audit_report_rectifications`, sin clave externa a informes; la purga de 90 días no la toca. Pendiente de integración en la rama que la incorpore.
+- Número 112 reservado para R1: no usado.
+

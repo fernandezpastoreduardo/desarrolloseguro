@@ -307,7 +307,15 @@ describePostgres.sequential("public audit report retention with linked jobs Post
     expect(columns.rows[0]?.count).toBe(0);
   });
 
-  it("does not keep a summary for a report substituted by a newer report of the same domain", async () => {
+  async function publicSummaryOf(id: string): Promise<{ report_id: string } | undefined> {
+    const result = await admin.query<{ report_id: string }>(
+      "SELECT report_id FROM public.ds_read_public_audit_report_summary($1)",
+      [id],
+    );
+    return result.rows[0];
+  }
+
+  it("keeps the internal summary of a substituted report and hides it from the public read", async () => {
     const hostname = await seedDomain();
     const substitutedId = await seedReport(hostname, EXPIRED_DAYS);
     const newerId = await seedReport(hostname, 50);
@@ -315,22 +323,43 @@ describePostgres.sequential("public audit report retention with linked jobs Post
     await admin.query("SELECT public.ds_purge_expired_reports($1)", [cutoffDaysAgo(REPORT_WINDOW_DAYS)]);
 
     expect(await reportExists(substitutedId)).toBe(false);
-    expect(await summaryOf(substitutedId)).toBeUndefined();
+    expect((await summaryOf(substitutedId))?.report_id).toBe(substitutedId);
+    expect(await publicSummaryOf(substitutedId)).toBeUndefined();
     expect(await reportExists(newerId)).toBe(true);
     expect(await summaryOf(newerId)).toBeUndefined();
   });
 
-  it("removes the summary of a report older than twelve months", async () => {
+  it("keeps the internal summary of a report older than twelve months and hides it from the public read", async () => {
     const hostname = await seedDomain();
     const reportId = await seedReport(hostname, 400);
 
     await admin.query("SELECT public.ds_purge_expired_reports($1)", [cutoffDaysAgo(REPORT_WINDOW_DAYS)]);
 
     expect(await reportExists(reportId)).toBe(false);
-    expect(await summaryOf(reportId)).toBeUndefined();
+    expect((await summaryOf(reportId))?.report_id).toBe(reportId);
+    expect(await publicSummaryOf(reportId)).toBeUndefined();
   });
 
-  it("drops the public summary of a held report at twelve months and keeps only the hold file", async () => {
+  it("summarises an expired policy v1 report at ninety days", async () => {
+    const hostname = await seedDomain();
+    const reportId = randomUUID();
+    await admin.query(
+      `INSERT INTO public.ds_public_audit_reports(id, hostname, status, completed_at, report_json)
+       VALUES ($1::uuid, $2, 'complete', now() - make_interval(days => $3),
+         jsonb_build_object('policyVersion', 'public-audit-published-report-v1', 'summaryCode', 'audit_complete',
+           'hostname', $2::text))`,
+      [reportId, hostname, EXPIRED_DAYS],
+    );
+
+    await admin.query("SELECT public.ds_purge_expired_reports($1)", [cutoffDaysAgo(REPORT_WINDOW_DAYS)]);
+
+    expect(await reportExists(reportId)).toBe(false);
+    const summary = await summaryOf(reportId);
+    expect(summary?.hostname).toBe(hostname);
+    expect(summary?.report_sha256).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it("keeps the internal summary of a held report and keeps only the hold file for the detail", async () => {
     const hostname = await seedDomain();
     const reportId = await seedReport(hostname, 400);
     await seedPublishedEvidence(reportId, "active");
@@ -338,7 +367,8 @@ describePostgres.sequential("public audit report retention with linked jobs Post
     await admin.query("SELECT public.ds_purge_expired_reports($1)", [cutoffDaysAgo(REPORT_WINDOW_DAYS)]);
 
     expect(await reportExists(reportId)).toBe(false);
-    expect(await summaryOf(reportId)).toBeUndefined();
+    expect((await summaryOf(reportId))?.report_id).toBe(reportId);
+    expect(await publicSummaryOf(reportId)).toBeUndefined();
     expect(await holdFileCount(reportId)).toBe(1);
   });
 
