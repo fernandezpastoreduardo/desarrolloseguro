@@ -56,6 +56,17 @@ test("LAB-04 proves browser retry, persisted cookie phases, and both performance
   assert.match(runner, /--network "\$\{PROJECT\}-egress"/u);
 });
 
+test("LAB-04 V2 verifies report state, score, consentStage, coverage.unobserved and failureCategory", () => {
+  assert.match(runner, /report\.coverage\?\.unobserved/u);
+  assert.match(runner, /lab_v2_report_coverage_missing/u);
+  assert.match(runner, /\['scored', 'not_evaluable'\]\.includes\(report\.score\?\.state\)/u);
+  assert.match(runner, /lab_v2_report_score_invalid/u);
+  assert.match(runner, /report\.consentStage !== undefined/u);
+  assert.match(runner, /lab_v2_report_consent_stage_invalid/u);
+  assert.match(runner, /lab_v2_completed_with_failure_category/u);
+  assert.match(runner, /stage\('v2_report', 'completed', \{ state: v2State, reportStatus: v2Report\.status/u);
+});
+
 test("LAB-04 makes the browser runner readable by the container user (EE1: EACCES con umask 077)", () => {
   // El runner se escribe con umask 077 (modo 0600, propiedad del host) y el contenedor lo lee como pwuser.
   assert.match(runner, /chmod 0444 "\$TEMP_ROOT\/ui-runner\.mjs"/u);

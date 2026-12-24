@@ -724,7 +724,13 @@ if (v2State === 'failed') {
     return { status: response.status, body: response.ok ? await response.json() : null };
   }, { base: v2Base, reportId: v2Job.body.reportId });
   if (v2Report.status !== 200 || v2Report.body === null) throw new Error(`lab_v2_report_http_${v2Report.status}`);
-  stage('v2_report', 'completed', { state: v2State, reportStatus: v2Report.status });
+  const report = v2Report.body;
+  if (!Array.isArray(report.coverage?.unobserved)) throw new Error('lab_v2_report_coverage_missing');
+  if (!['scored', 'not_evaluable'].includes(report.score?.state)) throw new Error(`lab_v2_report_score_invalid:${report.score?.state ?? 'none'}`);
+  if (report.score.state === 'scored' && typeof report.score.value !== 'number') throw new Error('lab_v2_report_score_invalid:value');
+  if (report.consentStage !== undefined && (typeof report.consentStage?.status !== 'string' || typeof report.consentStage?.motive !== 'string')) throw new Error('lab_v2_report_consent_stage_invalid');
+  if (v2Job.body.failureCategory !== null && v2Job.body.failureCategory !== undefined) throw new Error('lab_v2_completed_with_failure_category');
+  stage('v2_report', 'completed', { state: v2State, reportStatus: v2Report.status, scoreState: report.score.state, scoreValue: report.score.value ?? 'none', consentStageStatus: report.consentStage?.status ?? 'none', consentStageMotive: report.consentStage?.motive ?? 'none', unobservedCount: report.coverage.unobserved.length, failureCategory: v2Job.body.failureCategory ?? 'none' });
 }
 stage('runner_complete', 'completed');
 process.stdout.write('LAB-04 real UI retry, cookie phases, performance profiles and report passed\n');
