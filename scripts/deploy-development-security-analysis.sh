@@ -31,6 +31,23 @@ fi
 scripts/create-development-security-egress-network.sh verify
 scripts/configure-development-security-egress-firewall.sh verify
 
+# Volcado persistente de logs (persistent-logs-dump.md §3.3 y §8; decisión D5). Orden fijo M6 → M5 → M7.
+# Fail-closed: cualquier fallo detiene el despliegue antes de tocar /opt o docker, y no se borra nada si M6 no verifica.
+# Sin valores por defecto: cada ruta y la imagen de la API deben venir del entorno del host.
+for log_dump_variable in DS_LOG_DUMP_DIR DS_LOG_DUMP_STATE_DIR DS_LOG_DUMP_SPOOL_DIR DS_LOG_DUMP_CERT_FILE \
+  DS_LOG_DUMP_COMPOSE_FILE DS_LOG_DUMP_API_IMAGE DS_LOG_DUMP_ENTRY; do
+  if [[ -z "${!log_dump_variable:-}" ]]; then
+    printf 'development_security_log_dump_config_missing=%s\n' "$log_dump_variable" >&2
+    exit 2
+  fi
+done
+for log_dump_stage in verify dump rotate; do
+  if ! bash "scripts/log-dump/$log_dump_stage.sh"; then
+    printf 'development_security_log_dump_failed=%s\n' "$log_dump_stage" >&2
+    exit 3
+  fi
+done
+
 export DEVELOPMENT_SECURITY_RUNTIME_IMAGE="desarrolloseguro-runtime:local"
 export DEVELOPMENT_SECURITY_WORKER_IMAGE="desarrolloseguro-worker:local"
 export DEVELOPMENT_SECURITY_WEB_IMAGE="desarrolloseguro-web:local"

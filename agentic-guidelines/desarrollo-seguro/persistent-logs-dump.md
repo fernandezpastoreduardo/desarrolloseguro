@@ -96,6 +96,12 @@ El volcado se ejecuta en `scripts/deploy-development-security-analysis.sh`
 contenedor descarta su log `json-file`. Si el volcado va después, esas líneas se
 pierden.
 
+**Estado (P4, 2026-12-24):** integrado en el script con orden `verify` → `dump` →
+`rotate` y código de salida 3 ante cualquier fallo; las variables `DS_LOG_DUMP_*`
+se exigen sin valores por defecto (código 2). Probado solo con dobles en
+`scripts/deploy-development-security-analysis.spec.mjs` (6 pruebas). No se ha
+ejecutado ningún despliegue. La purga por antigüedad no está en el despliegue.
+
 Política de fallo: **fail-closed** (decidido 2026-12-24, D5). Si el volcado falla,
 se avisa, el despliegue se detiene antes de recrear contenedores y **no se borra
 nada**. Ver D5.
