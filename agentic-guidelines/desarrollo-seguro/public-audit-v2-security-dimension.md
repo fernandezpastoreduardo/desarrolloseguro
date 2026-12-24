@@ -1,6 +1,6 @@
 # V2: dimensión de seguridad (conexión, cabeceras, cookies)
 
-Estado: **especificación. Sin implementar.** Ninguna pieza de esta spec se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`). Las cifras marcadas «PROPUESTA pendiente del abogado» no son decisiones: son valores de partida para la revisión jurídica y para calibrar con dominios reales. Los hallazgos de la sección «Estado actual del código» se describen tal como están hoy en el repositorio; no se ha cambiado código. Actualizada el 2026-12-24 con las decisiones posteriores de la sección 1.
+Estado: **especificación. Sin implementar.** Ninguna pieza de esta spec se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`). Las cifras marcadas «PROPUESTA pendiente del abogado» no son decisiones: son valores de partida para la revisión jurídica y para calibrar con dominios reales. Los hallazgos de la sección «Estado actual del código» se describen tal como están hoy en el repositorio; no se ha cambiado código. Actualizada el 2026-12-24 con las decisiones posteriores de la sección 1 (decisión 11: rendimiento bajo con cuatro dimensiones).
 
 Relación con otras specs:
 
@@ -26,6 +26,7 @@ Decisiones posteriores del desarrollador (2026-12-24):
 8. **Certificado inválido:** resta 40 dentro de la dimensión de seguridad. **No hay tope de 50 dentro de la dimensión.** El tope global de 50 sigue sujeto al dictamen 24 y solo se aplica si el usuario queda efectivamente expuesto («exposición efectiva»).
 9. **Cabeceras:** HSTS y CSP son leves, con techo conjunto. Valores propuestos en la sección 4.
 10. **Seguridad dentro de la nota.** La seguridad entra en la nota final. Es una versión nueva de la rúbrica; los informes antiguos quedan intactos y no se recalculan.
+11. **Rendimiento bajo con cuatro dimensiones (resuelve P1b).** Si el rendimiento es menor de 80, su peso base se dobla (10 → 20) y los cuatro pesos se renormalizan a 100 sobre 110: Privacidad 35/110, Legal 35/110, Rendimiento 20/110, Seguridad 20/110. Redondeado a una cifra decimal para lectura: 31,8 / 31,8 / 18,2 / 18,2. Esos decimales son informativos y no se usan en ningún cálculo (sección 8.1). **PROPUESTA pendiente del abogado.**
 
 ## 2. Alcance
 
@@ -153,22 +154,30 @@ Puntos que esta spec deja sin resolver para el abogado (detalle en el informe `l
 
 ### 8.1 Pesos base (decididos por el desarrollador; PROPUESTA pendiente del abogado)
 
-| Dimensión | Peso base |
-|---|---:|
-| Privacidad | 35 |
-| Cumplimiento legal | 35 |
-| Rendimiento | 10 |
-| Seguridad | 20 |
-| **Suma** | **100** |
+| Dimensión | Peso base (rendimiento ≥ 80) | Peso con rendimiento < 80 (divisor 110) |
+|---|---:|---:|
+| Privacidad | 35 | 35 |
+| Cumplimiento legal | 35 | 35 |
+| Rendimiento | 10 | 20 |
+| Seguridad | 20 | 20 |
+| **Suma** | **100** | **110** |
 
-Ejemplo de comprobación (ilustrativo, no es un caso medido): privacidad 50, legal 100, rendimiento 70, seguridad 80, con rendimiento ≥ 80 **no** aplica; con los pesos base: (35·50 + 35·100 + 10·70 + 20·80) / 100 = 17,5 + 35 + 7 + 16 = 75,5 → **76** (redondeo de .5 hacia arriba). Este ejemplo no cubre rendimiento bajo.
+**Cálculo de la nota final (decisión 11; PROPUESTA pendiente del abogado).** P, L, R y S son las puntuaciones enteras 0-100 de privacidad, legal, rendimiento y seguridad.
 
-**Rendimiento bajo (< 80): INDETERMINADO. No se inventa tabla.**
+- **Rendimiento mayor o igual que 80** (80 exacto usa pesos base): nota = (35·P + 35·L + 10·R + 20·S) / 100.
+- **Rendimiento menor que 80** (estricto): se dobla el peso de rendimiento (10 → 20) y se renormaliza sobre 110: nota = (35·P + 35·L + 20·R + 20·S) / 110. Equivale a los pesos 35/110 = 7/22, 35/110 = 7/22, 20/110 = 2/11 y 20/110 = 2/11.
+- **Sin redondeos intermedios.** Los pesos de la tabla son enteros y el denominador es 100 o 110. Los decimales 31,8 / 18,2 de la decisión 11 son solo para lectura: no se usan ni en pruebas ni en código.
+- **Redondeo final, una sola vez.** Con numerador entero N y denominador D (100 o 110), la cifra publicada es ⌊N/D + 1/2⌋, es decir, mitad hacia arriba. Equivale a ⌊(2N + D) / (2D)⌋.
+- **Topes.** Se aplican después de la media, sobre la nota final (sección 6). El orden exacto entre redondeo y tope no está fijado en esta spec.
 
-- La tabla 40/40/20 de la spec de dimensiones tiene solo tres dimensiones y no incluye seguridad. No puede reutilizarse: con seguridad sumaría 40+40+20+20 = 120, no 100.
-- La decisión del desarrollador no fija ninguna tabla para rendimiento bajo con cuatro dimensiones. Queda como pregunta P1b.
-- **Regla propuesta de implementación (no decidida): fallo cerrado.** Si el rendimiento es menor de 80 y no existe una tabla aprobada, el módulo no calcula la nota numérica y la deja como `null` con motivo propio (p. ej. «tabla de rendimiento bajo no definida»). No debe usar en silencio la tabla base ni la 40/40/20. Mientras tanto, la nota con rendimiento < 80 no está especificada.
-- La cobertura no cambia con el rendimiento: usa siempre los pesos base.
+Ejemplos (ilustrativos, no son casos medidos):
+
+- Rendimiento 90, privacidad 50, legal 100, seguridad 80: (35·50 + 35·100 + 10·90 + 20·80) / 100 = 7750/100 = 77,5 → **78**.
+- Rendimiento 70, privacidad 50, legal 100, seguridad 80: (35·50 + 35·100 + 20·70 + 20·80) / 110 = 8250/110 = 75 exacto → **75**.
+
+**Rendimiento no medido (`null`).** No hay umbral que evaluar y la regla de rendimiento bajo no se aplica. Cómo se renormalizan los pesos cuando una dimensión es `null` (incluida seguridad) no lo fija la decisión 11: pregunta P12.
+
+- La cobertura no cambia con el rendimiento: usa siempre los pesos base 35/35/10/20 (sección 7).
 
 ### 8.2 Versionado
 
@@ -198,7 +207,8 @@ Consecuencia: cualquier cifra o literal atribuido a 21, 22, 23 o 25 en esta spec
 Estas preguntas bloquean tareas concretas. Las jurídicas están numeradas en el informe `lote2/informes/H7.md` para el abogado.
 
 - **P1 (resuelta en parte).** Pesos base 35/35/10/20: decididos por el desarrollador, pendientes del abogado y de calibración.
-- **P1b (bloquea S2, rendimiento bajo).** Tabla de pesos con rendimiento < 80 y cuatro dimensiones. Indeterminada (sección 8.1). Hasta decidirla, aplica la regla de fallo cerrado propuesta.
+- **P1b (resuelta, decisión 11 del 2026-12-24).** Rendimiento < 80: pesos 35/35/20/20 sobre 110 (sección 8.1). PROPUESTA pendiente del abogado.
+- **P12 (bloquea S2).** Renormalización cuando una dimensión es `null`, incluida seguridad. La decisión 11 no la fija. Pendiente del desarrollador.
 - **P2 (bloquea S2 y S6).** Nombre de la rúbrica nueva: `public-audit-rubric-v3` o `public-audit-rubric-v4`.
 - **P3 (bloquea S1).** Penalización del certificado: ¿40 para todas las causas o distinta por causa (caducado frente a autofirmado)?
 - **P4 (bloquea S3, cookies).** Agrupación de cookies: ¿por hostname y bandera, por proveedor (`tracker` reconocido) o por cookie concreta?
@@ -211,7 +221,7 @@ Estas preguntas bloquean tareas concretas. Las jurídicas están numeradas en el
 
 ## 11. Contradicciones detectadas
 
-- **C1. Pesos.** Resuelta por la decisión 7: base 35/35/10/20. Queda abierta solo la tabla de rendimiento bajo (P1b), que no está definida. La spec de dimensiones sigue con 45/45/10 y 40/40/20 hasta que se anote o reemplace (sección 15).
+- **C1. Pesos.** Resuelta por las decisiones 7 y 11: base 35/35/10/20; con rendimiento < 80, 35/35/20/20 sobre 110. La spec de dimensiones sigue con 45/45/10 y 40/40/20 hasta que se anote o reemplace (sección 15).
 - **C2. Exclusión de la nota.** Resuelta por la decisión 10: la seguridad entra en la nota. La spec de dimensiones dice lo contrario («Fuera de alcance», criterio 9); se ha añadido una anotación en esa spec (sección 15) y su texto original se mantiene.
 - **C3. Penalización grave.** La decisión 8 fija 40 para el certificado dentro de seguridad. `penaltyForSeverity` (grave = 50, en `public-audit-rubric-v2.ts`) sigue siendo la escala de privacidad y legal. Falta decidir si la escala de seguridad es propia en todo (J2).
 - **C4. Severidad de cabeceras.** El código y `public-audit-v2-security-header-findings.md` dan `moderate` a HSTS y CSP. La decisión 9 los pasa a leves (5). Es un cambio de severidad pendiente de implementar, no una contradicción de decisión.
@@ -249,9 +259,9 @@ Piezas existentes para reutilizar: `core/src/public-audit-dimension-table-v3.ts`
 
 Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el desarrollador indique cuál abordar.
 
-- **S0. Aprobación.** Esta spec, con las decisiones 7 a 10, las preguntas P1b a P10 y las cifras del abogado. Depende del desarrollador y del abogado.
+- **S0. Aprobación.** Esta spec, con las decisiones 7 a 10, las preguntas P2 a P12 (P1b resuelta por la decisión 11) y las cifras del abogado. Depende del desarrollador y del abogado.
 - **S1. Tabla y penalización por hallazgo (core).** Tabla v2, extensión de la penalización a `findingCode`, validador que rechaza grupos sin entrada. Sin cambio de nota. Depende de S0 (P3).
-- **S2. Dimensión y nota con cuatro dimensiones (core).** `calculatePublicAuditDimensionScoresV3` con seguridad, regla de `null` por control requerido, pesos base 35/35/10/20 y regla de fallo cerrado para rendimiento bajo. Depende de S1, de P1b, de P2 y de P7.
+- **S2. Dimensión y nota con cuatro dimensiones (core).** `calculatePublicAuditDimensionScoresV3` con seguridad, regla de `null` por control requerido, pesos base 35/35/10/20 y, con rendimiento < 80, pesos 35/35/20/20 sobre 110 (decisión 11). Depende de S1, de P2, de P7 y de P12.
 - **S3. Productor de hechos de cookies y regla (core y worker).** `cookie_security_flag_v1` sobre los hechos `before-choice`, con agrupación por P4 y P6. Spec de detalle aparte. Depende de P4, P5, P6, P9.
 - **S4. HSTS-3 y hallazgo HSTS (core y worker).** Literales, regla `hsts_policy_v1` y criterio de P8. Depende de P8 y del HSTS-2 ya existente.
 - **S5. Adaptador del worker.** `public-audit-v2-score-v3-source.ts` pasa los grupos de seguridad y los topes con la condición de exposición. Depende de S2 y de C6 resuelta.
@@ -270,8 +280,8 @@ Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el
 5. El tope de 50 del certificado no altera la dimensión de seguridad, solo la nota final.
 6. Una cookie sin bandera solo penaliza si es de sesión o identificación. Una cookie de preferencias (o no clasificada) no penaliza. Hay prueba para cada caso.
 7. Un hallazgo que aparece en dos grupos o un grupo en dos dimensiones se rechaza.
-8. Pesos base 35/35/10/20 con suma 100. La prueba de módulo reproduce el ejemplo de la sección 8.1 (76) y la cobertura usa estos pesos base.
-8b. Con rendimiento menor de 80 y sin tabla aprobada, la nota no se calcula en silencio: queda `null` con motivo propio. Ninguna prueba debe usar 40/40/20 para cuatro dimensiones.
+8. Pesos base 35/35/10/20 con suma 100. La prueba de módulo reproduce los dos ejemplos de la sección 8.1 (rendimiento 90: 77,5 → 78; rendimiento 70: 8250/110 = 75) y la cobertura usa estos pesos base.
+8b. Con rendimiento menor de 80, la nota usa 35/35/20/20 sobre 110 (decisión 11). La prueba comprueba el caso de 75 y que ningún cálculo usa 40/40/20 ni los decimales 31,8 / 18,2. Con rendimiento `null` esta regla no se aplica (P12).
 9. Informes con la rúbrica anterior se leen igual, sin recálculo, y se etiquetan «Metodología anterior».
 10. Con el flag de transporte apagado, la nota no cambia respecto a la versión anterior de seguridad salvo lo que dependa de cabeceras y certificado. Hay golden de regresión.
 11. Ningún texto del resultado contiene cuantías, importes ni palabras de sanción (criterio 8 de la spec de dimensiones).
@@ -280,5 +290,5 @@ Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el
 
 ## 15. Cambios en otros documentos
 
-- [`public-audit-v2-scoring-dimensions.md`](public-audit-v2-scoring-dimensions.md): se ha añadido **una anotación** al principio de la sección «Fuentes», que dice que la seguridad entra en la nota final (decisión del 2026-12-24), que los pesos 45/45/10 y 40/40/20 quedan a la espera de la versión con seguridad, y que la tabla de rendimiento bajo con seguridad no está definida. El resto de esa spec (incluidos «Fuera de alcance» y el criterio 9) **no se ha reescrito**; quedan desactualizados hasta una revisión explícita de esa spec (tarea S10).
+- [`public-audit-v2-scoring-dimensions.md`](public-audit-v2-scoring-dimensions.md): se ha añadido **una anotación** al principio de la sección «Fuentes», que dice que la seguridad entra en la nota final (decisión del 2026-12-24), que los pesos 45/45/10 y 40/40/20 quedan a la espera de la versión con seguridad, y que, con cuatro dimensiones, el rendimiento menor de 80 usa 35/35/20/20 sobre 110 (decisión 11 del 2026-12-24, PROPUESTA pendiente del abogado). El resto de esa spec (incluidos «Fuera de alcance» y el criterio 9) **no se ha reescrito**; quedan desactualizados hasta una revisión explícita de esa spec (tarea S10).
 - Ningún otro documento del repositorio cambia por esta spec.
