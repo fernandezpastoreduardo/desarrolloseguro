@@ -22,7 +22,7 @@ vi.mock("./public-audit-consent-control-action-v1.js", () => ({ executePublicAud
  */
 
 const REJECT = { role: "button", text: "Rechazar todo", states: {} } as const;
-const OTHER = { role: "button", text: "Configurar", states: {} } as const;
+const OTHER = { role: "button", text: "Más información", states: {} } as const;
 
 function capture(overrides: Partial<PublicAuditConsentUiCaptureV1> = {}): PublicAuditConsentUiCaptureV1 {
   return {

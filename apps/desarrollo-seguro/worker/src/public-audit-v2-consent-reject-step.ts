@@ -22,6 +22,8 @@ import {
   validateConsentLunaRejectProposal,
   type PublicAuditV2ConsentLunaInterpreter,
 } from "./public-audit-v2-consent-luna-fallback.js";
+import { processConsentLunaBudget, type ConsentLunaBudget } from "./public-audit-v2-consent-luna-limits.js";
+import { isOpenConsentOptionsName } from "./public-audit-v2-consent-open-vocabulary.js";
 import { readDivRejectControlTargets, type DivRejectControlTarget } from "./public-audit-v2-div-control-reader.js";
 
 /**
@@ -65,10 +67,13 @@ const writeStderrDiagnostic: PublicAuditV2RejectDiagnosticWriter = (diagnostic) 
 export type PublicAuditV2RejectStepOptions = {
   retryDelayMs?: number;
   /** Respaldo con Luna (spec 2026-12-24). Apagado salvo `enabled: true`; el entrypoint lo activa con la bandera de entorno. */
-  consentLuna?: { enabled: boolean; interpret: PublicAuditV2ConsentLunaInterpreter };
+  consentLuna?: ConsentLunaSettings;
 };
 
-type RejectStepSettings = { retryDelayMs: number; consentLuna: { enabled: boolean; interpret: PublicAuditV2ConsentLunaInterpreter } | undefined };
+/** Respaldo con Luna: bandera, intérprete inyectado y presupuesto (por defecto, el del proceso). */
+type ConsentLunaSettings = { enabled: boolean; interpret: PublicAuditV2ConsentLunaInterpreter; budget?: ConsentLunaBudget };
+
+type RejectStepSettings = { retryDelayMs: number; consentLuna: ConsentLunaSettings | undefined };
 
 /** Intentos antes del clic: 1 inicial y 2 reintentos (spec «Recuperación acotada antes del clic»). */
 const MAX_LOCATE_ATTEMPTS = 3;
@@ -116,7 +121,64 @@ type LocatedControl = {
   location: Extract<PublicAuditV2RejectControlLocation, { status: "found" }>;
   node: PublicAuditConsentUiCaptureV1["nodes"][number];
 };
-type LocateOutcome = { kind: "located"; located: LocatedControl } | { kind: "failed"; status: "capture_failed" | "control_not_found" | "control_ambiguous" };
+type LocateOutcome = {
+  kind: "located";
+  located: LocatedControl;
+} | {
+  kind: "failed";
+  status: "capture_failed" | "control_not_found" | "control_ambiguous" | "click_not_applied" | "click_uncertain";
+  /** Última captura completa sin rechazo, para buscar el control de apertura sin volver a capturar. */
+  snapshot?: { capture: PublicAuditConsentUiCaptureV1; divTargets: ReadonlyArray<DivRejectControlTarget>; nodes: PublicAuditConsentUiCaptureV1["nodes"] };
+};
+
+/** Intención del clic de apertura de opciones (segundo nivel). Solo admitida en ese paso. */
+const OPEN_INTENT = "open_consent_options";
+
+/**
+ * Rechazo en segundo nivel (spec 2026-12-24). Solo si el localizador no encuentra rechazo y la captura tiene exactamente un
+ * control de apertura del vocabulario aprobado: un clic de apertura, una captura nueva y, si hay un único rechazo, el
+ * localizador habitual. Nunca hay un segundo clic de apertura.
+ */
+async function openSecondLevel(
+  context: PublicAuditV2AfterObserveContext,
+  session: CDPSession,
+  deadline: number,
+  outcome: LocateOutcome,
+  writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
+): Promise<LocateOutcome> {
+  if (outcome.kind === "located" || outcome.status !== "control_not_found" || outcome.snapshot === undefined) return outcome;
+  const { page, signal } = context;
+  if (signal.aborted || deadline - performance.now() <= 0) return outcome;
+
+  const { capture, nodes } = outcome.snapshot;
+  let divTargets = outcome.snapshot.divTargets;
+  const openers = nodes.flatMap((node, nodeIndex) => {
+    if (node.role !== "button" && node.role !== "link") return [];
+    const role: "button" | "link" = node.role === "link" ? "link" : "button";
+    return isOpenConsentOptionsName(node.text) ? [{ role, label: node.text, nodeIndex }] : [];
+  });
+  const opener = openers.length === 1 ? openers[0] : undefined;
+  if (opener === undefined) return outcome;
+
+  const action = await executePublicAuditConsentControlActionV1({
+    page: createDivAwareConsentControlPage({ page, session, viewport: () => capture.viewport, targets: () => divTargets }),
+    currentCapture: { ...capture, nodes },
+    selection: { intent: OPEN_INTENT, role: opener.role, label: opener.label, nodeIndex: opener.nodeIndex },
+    allowedIntents: [OPEN_INTENT],
+    expectedPhase: "before_consent",
+    captureCurrent: async () => {
+      const current = await capturePublicAuditConsentUiV1({ page, session, ...REJECT_CAPTURE_OPTIONS });
+      if (current.status !== "complete") writeDiagnostic(captureDiagnostic("before_verify", current));
+      divTargets = await readDivRejectControlTargets(session, current.viewport);
+      return { ...current, nodes: withDivTargets(current.nodes, divTargets) };
+    },
+    signal,
+  });
+  if (action.status === "not_applied") return { kind: "failed", status: "click_not_applied" };
+  if (action.status === "uncertain") return { kind: "failed", status: "click_uncertain" };
+  // Tras la apertura: una sola captura nueva. Sin rechazo visible, el resultado es control_not_found.
+  return await captureAndLocate(context, session, writeDiagnostic);
+}
 
 /** Una pasada de captura, lectura de candidatos sin rol y localización. No hace clic. */
 async function captureAndLocate(
@@ -136,7 +198,9 @@ async function captureAndLocate(
   const divTargets = await readDivRejectControlTargets(session, capture.viewport);
   const nodes = withDivTargets(capture.nodes, divTargets);
   const location = locatePublicAuditV2RejectControl(nodes);
-  if (location.status === "not_found") return { kind: "failed", status: "control_not_found" };
+  if (location.status === "not_found") {
+    return { kind: "failed", status: "control_not_found", snapshot: { capture, divTargets, nodes } };
+  }
   if (location.status === "ambiguous") return { kind: "failed", status: "control_ambiguous" };
   const node = nodes[location.nodeIndex];
   if (node === undefined) return { kind: "failed", status: "capture_failed" };
@@ -176,7 +240,7 @@ async function locateWithConsentLuna(
   deadline: number,
   outcome: LocateOutcome,
   writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
-  luna: RejectStepSettings["consentLuna"],
+  luna: ConsentLunaSettings | undefined,
 ): Promise<LocateOutcome> {
   if (outcome.kind === "located" || luna === undefined || !luna.enabled) return outcome;
   if (outcome.status !== "control_not_found" && outcome.status !== "control_ambiguous") return outcome;
@@ -184,10 +248,13 @@ async function locateWithConsentLuna(
   if (context.signal.aborted || remainingMs <= 0) return outcome;
 
   const capture = await capturePublicAuditConsentUiV1({ page: context.page, session, ...REJECT_CAPTURE_OPTIONS, includeScreenshot: true });
-  if (capture.status !== "complete") {
+  if (capture.status !== "complete" || capture.screenshot === null) {
     writeDiagnostic(captureDiagnostic("before_click", capture));
     return outcome;
   }
+  // Una única reserva por análisis, con la captura dentro del tope de bytes y del cupo diario. Sin reserva, no hay llamada.
+  const reservation = (luna.budget ?? processConsentLunaBudget).forAnalysis().reserve(capture.screenshot.byteLength);
+  if (!reservation.ok) return outcome;
   const interpretation = await luna.interpret(capture, { signal: context.signal, timeoutMs: remainingMs });
   const proposal = validateConsentLunaRejectProposal(interpretation, capture);
   const node = proposal === null ? undefined : capture.nodes[proposal.nodeIndex];
@@ -214,7 +281,8 @@ async function rejectAndRead(
 ): Promise<PublicAuditV2AfterReject> {
   const { page, signal } = context;
   const retried = await locateWithRetries(context, session, deadline, writeDiagnostic, settings.retryDelayMs);
-  const outcome = await locateWithConsentLuna(context, session, deadline, retried, writeDiagnostic, settings.consentLuna);
+  const opened = await openSecondLevel(context, session, deadline, retried, writeDiagnostic);
+  const outcome = await locateWithConsentLuna(context, session, deadline, opened, writeDiagnostic, settings.consentLuna);
   if (outcome.kind === "failed") return { status: outcome.status };
   const { capture, nodes, location, node } = outcome.located;
   let divTargets = outcome.located.divTargets;

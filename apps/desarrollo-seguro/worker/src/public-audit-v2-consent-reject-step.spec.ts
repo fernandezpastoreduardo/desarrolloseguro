@@ -168,7 +168,7 @@ describe("createPublicAuditV2RejectAfterObserve (dobles)", () => {
 
   it("devuelve control_not_found sin ningún clic", async () => {
     const h = harness();
-    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({ nodes: [{ role: "button", text: "Configurar", states: {} }] }));
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({ nodes: [{ role: "button", text: "Más información", states: {} }] }));
 
     await expect(createPublicAuditV2RejectAfterObserve()(contextOf(h))).resolves.toEqual({ status: "control_not_found" });
     expect(executePublicAuditConsentControlActionV1).not.toHaveBeenCalled();
