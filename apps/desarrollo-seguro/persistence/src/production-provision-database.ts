@@ -35,6 +35,51 @@ const ADMIN_URL_ERROR = "DS_PRODUCTION_ADMIN_URL_invalid";
 const CA_ERROR = "DS_PRODUCTION_TLS_CA_invalid";
 const PEM_CERTIFICATE_PATTERN =
   /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g;
+const PRODUCTION_PROVISIONING_FAILED =
+  "development_security_production_database_setup_failed";
+const CATALOG_CODE_PATTERN = /^(DS_[A-Za-z0-9_]+|development_security_[a-z0-9_]+)$/u;
+const SQLSTATE_PATTERN = /^[0-9A-Z]{5}$/u;
+const SYSTEM_CODE_PATTERN = /^E[A-Z0-9_]{2,30}$/u;
+
+// Error del aprovisionamiento de producción: `code` pertenece al catálogo y
+// `safeCause` es un SQLSTATE o un código de sistema. Nunca lleva la URI, el
+// usuario, la contraseña ni el mensaje crudo de la librería.
+export class ProductionProvisioningError extends Error {
+  constructor(
+    readonly code: string,
+    readonly safeCause: string | undefined,
+  ) {
+    super(code);
+    this.name = "ProductionProvisioningError";
+  }
+}
+
+export function toProductionProvisioningError(
+  error: unknown,
+): ProductionProvisioningError {
+  if (error instanceof ProductionProvisioningError) return error;
+  const rawCode =
+    typeof error === "object" && error !== null && "code" in error
+      ? error.code
+      : undefined;
+  const safeCause =
+    typeof rawCode === "string" &&
+    (SQLSTATE_PATTERN.test(rawCode) || SYSTEM_CODE_PATTERN.test(rawCode))
+      ? rawCode
+      : undefined;
+  const code =
+    error instanceof Error && CATALOG_CODE_PATTERN.test(error.message)
+      ? error.message
+      : PRODUCTION_PROVISIONING_FAILED;
+  return new ProductionProvisioningError(code, safeCause);
+}
+
+export function describeProductionProvisioningFailure(error: unknown): string {
+  const failure = toProductionProvisioningError(error);
+  return failure.safeCause === undefined
+    ? failure.code
+    : `${failure.code} cause=${failure.safeCause}`;
+}
 
 export interface ProductionProvisioningSettings {
   adminUrl: string;
@@ -136,6 +181,16 @@ export function assertSafeProductionProvisioningTarget(
 }
 
 export async function provisionProductionDevelopmentSecurityDatabase(
+  rawSettings: unknown,
+): Promise<void> {
+  try {
+    await runProductionProvisioningSteps(rawSettings);
+  } catch (error) {
+    throw toProductionProvisioningError(error);
+  }
+}
+
+async function runProductionProvisioningSteps(
   rawSettings: unknown,
 ): Promise<void> {
   const settings = assertSafeProductionProvisioningTarget(rawSettings);
@@ -630,10 +685,8 @@ if (
       readProductionProvisioningSettingsFromEnvironment(process.env),
     );
     process.stdout.write("development_security_production_database_ready\n");
-  } catch {
-    process.stderr.write(
-      "development_security_production_database_setup_failed\n",
-    );
+  } catch (error: unknown) {
+    process.stderr.write(`${describeProductionProvisioningFailure(error)}\n`);
     process.exitCode = 1;
   }
 }
