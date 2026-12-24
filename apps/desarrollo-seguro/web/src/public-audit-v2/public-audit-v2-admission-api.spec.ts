@@ -37,6 +37,14 @@ describe("requestAnalysis", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("rejects a reserved name or suffix with hostname_reserved_suffix before any request (H6)", async () => {
+    const { api, fetchMock } = apiWith(json({}));
+    for (const input of ["localhost", "x.test", "printer.local", "x.example.localhost"]) {
+      expect(await code(api.requestAnalysis(input))).toBe("hostname_reserved_suffix");
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("keeps accepting a valid IDN hostname in canonical form (T6, criterio 5)", async () => {
     const { api, fetchMock } = apiWith(json({ hostname: "xn--bcher-kva.de", targetUrl: "https://xn--bcher-kva.de/", state: "queued", jobId: JOB }, 202));
     await expect(api.requestAnalysis("bücher.de")).resolves.toEqual({ hostname: "xn--bcher-kva.de", jobId: JOB, state: "queued" });

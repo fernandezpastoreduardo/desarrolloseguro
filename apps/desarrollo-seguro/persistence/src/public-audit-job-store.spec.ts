@@ -48,7 +48,11 @@ describe("PostgresPublicAuditJobStore", () => {
     ["ex%41mple.org", "https://example.org/"],
     ["example%2Eorg", "https://example.org/"],
     ["example.org", "https://ex%41mple.org/"],
-  ])("rejects a stored percent-encoded hostname or target %s before returning a job", async (hostname, targetUrl) => {
+    // H6: un hostname guardado con sufijo reservado no se devuelve como trabajo (histórico: el código de la API
+    // antes ya lo rechazaba; la cola solo filtra por el patrón del SQL). Se mantiene el código de la capa de persistencia.
+    ["printer.local", "https://printer.local/"],
+    ["x.test", "https://x.test/"],
+  ])("rejects a stored percent-encoded or reserved hostname or target %s before returning a job", async (hostname, targetUrl) => {
     const pool = poolReturning([{
       job_id: JOB_ID, hostname, profile_version: "public-audit-v1", target_url: targetUrl, lease_token: LEASE_TOKEN,
     }]);

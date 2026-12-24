@@ -125,8 +125,18 @@ describe("PublicAuditV2ReadService", () => {
     const service = new PublicAuditV2ReadService({ readReportAggregate, readHistory });
 
     await expect(service.getReport("bad-id")).rejects.toBeInstanceOf(BadRequestException);
-    await expect(service.getHistory("localhost")).rejects.toBeInstanceOf(BadRequestException);
+    await expect(service.getHistory("127.0.0.1")).rejects.toBeInstanceOf(BadRequestException);
     expect(readReportAggregate).not.toHaveBeenCalled();
+    expect(readHistory).not.toHaveBeenCalled();
+  });
+
+  it("rejects a reserved name or suffix with hostname_reserved_suffix before reading storage (H6)", async () => {
+    const readHistory = vi.fn();
+    const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory });
+
+    for (const input of ["localhost", "x.test", "  Printer.LOCAL. ", "x.example", "x.home.arpa"]) {
+      await expect(service.getHistory(input)).rejects.toMatchObject({ message: "hostname_reserved_suffix" });
+    }
     expect(readHistory).not.toHaveBeenCalled();
   });
 
@@ -144,7 +154,7 @@ describe("PublicAuditV2ReadService", () => {
     const readHistory = vi.fn();
     const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory });
 
-    for (const input of ["localhost", "127.0.0.1", "example.org/path", "example.org:443", "example.org..", "exa mple.org", 42]) {
+    for (const input of ["127.0.0.1", "example.org/path", "example.org:443", "example.org..", "exa mple.org", 42]) {
       await expect(service.getHistory(input)).rejects.toMatchObject({ message: "invalid_public_audit_v2_hostname" });
     }
     expect(readHistory).not.toHaveBeenCalled();

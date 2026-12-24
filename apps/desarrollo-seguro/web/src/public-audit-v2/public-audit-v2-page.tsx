@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { HOSTNAME_PERCENT_ENCODING_MESSAGE_PROVISIONAL, normalizePublicAuditHostname } from "@desarrolloseguro/core/public-audit-hostname";
+import { HOSTNAME_PERCENT_ENCODING_MESSAGE, HOSTNAME_RESERVED_SUFFIX_MESSAGE_PROVISIONAL, normalizePublicAuditHostname } from "@desarrolloseguro/core/public-audit-hostname";
 import {
   PublicAuditV2ReadApiError,
   publicAuditV2ReadApi,
@@ -200,7 +200,10 @@ function initialState(route: PublicAuditV2Route): PageState {
 
 function getSafeErrorMessage(error: unknown, report: boolean): string {
   if (error instanceof PublicAuditV2ReadApiError && error.code === "hostname_percent_encoding") {
-    return HOSTNAME_PERCENT_ENCODING_MESSAGE_PROVISIONAL;
+    return HOSTNAME_PERCENT_ENCODING_MESSAGE;
+  }
+  if (error instanceof PublicAuditV2ReadApiError && error.code === "hostname_reserved_suffix") {
+    return HOSTNAME_RESERVED_SUFFIX_MESSAGE_PROVISIONAL;
   }
   if (error instanceof PublicAuditV2ReadApiError && error.code === "invalid_input") {
     return report ? "El identificador o el dominio del informe no es válido." : "Escribe un dominio público válido.";

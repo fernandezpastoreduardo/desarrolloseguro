@@ -117,6 +117,11 @@ describePostgres.sequential("public audit V2 admission over PostgreSQL", () => {
       .rejects.toMatchObject({ code: "scan_hostname_not_canonical" });
     await expect(api.query("SELECT outcome, job_id FROM public.ds_enqueue_public_audit($1, $2)", ["ex%41mple.example.net", "https://ex%41mple.example.net/"]))
       .rejects.toThrow("invalid_public_audit_admission");
+    // H6: ds_enqueue_public_audit rechaza sufijos reservados con su código propio, aunque llegue sin la API.
+    await expect(service.requestAnalysis("printer.local", { authorized: true, targetUrl: "https://printer.local/" }))
+      .rejects.toMatchObject({ message: "hostname_reserved_suffix" });
+    await expect(api.query("SELECT outcome, job_id FROM public.ds_enqueue_public_audit($1, $2)", ["x.test", "https://x.test/"]))
+      .rejects.toThrow("hostname_reserved_suffix");
   });
 
   it("grants the API admission and status but no queue mutation", async () => {

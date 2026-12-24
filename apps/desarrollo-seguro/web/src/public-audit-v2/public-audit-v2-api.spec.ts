@@ -41,7 +41,8 @@ describe("public audit V2 read API", () => {
     const fetchImpl = vi.fn();
     const api = createPublicAuditV2ReadApi(fetchImpl);
 
-    await expect(api.loadHistory("localhost")).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(api.loadHistory("localhost")).rejects.toMatchObject({ code: "hostname_reserved_suffix" });
+    await expect(api.loadHistory("x.test")).rejects.toMatchObject({ code: "hostname_reserved_suffix" });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 

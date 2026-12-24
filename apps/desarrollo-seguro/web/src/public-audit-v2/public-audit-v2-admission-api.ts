@@ -35,7 +35,7 @@ export type PublicAuditV2Job = {
 export type PublicAuditV2Admitted = { hostname: string; jobId: string; state: "queued" | "running" };
 
 export type PublicAuditV2AdmissionErrorCode =
-  | "invalid_input" | "hostname_percent_encoding" | "unavailable" | "capacity" | "domain_unavailable" | "rate_limited" | "http_error" | "invalid_response";
+  | "invalid_input" | "hostname_percent_encoding" | "hostname_reserved_suffix" | "unavailable" | "capacity" | "domain_unavailable" | "rate_limited" | "http_error" | "invalid_response";
 
 export class PublicAuditV2AdmissionApiError extends Error {
   constructor(readonly code: PublicAuditV2AdmissionErrorCode, readonly status?: number) {

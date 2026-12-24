@@ -38,14 +38,10 @@ const REJECTED_CASES: unknown[] = [
   "0x7f.1",
   "2130706433",
   "2001:db8::1",
-  "localhost",
-  "x.test",
-  "service.local",
   "example.com..",
   "a..example.com",
   "-bad.example.com",
   "a_b.example.com",
-  "example.com.localhost",
   "exam\u0020ple.com",
   `${"a".repeat(64)}.example.com`,
   null,
@@ -90,6 +86,15 @@ describe("hostname policy parity: admisión V2 frente a lectura V2", () => {
     expect(() => normalizeHostname(input)).toThrow("invalid_hostname");
     expect(() => normalizePublicAuditHostname(input)).toThrow("invalid_hostname");
   });
+
+  // Nombres y sufijos reservados (lista cerrada, H6): la política V2 usa su código propio; V1 no cambia.
+  it.each(["localhost", "x.test", "service.local", "example.com.localhost", "x.example", "x.home.arpa"])(
+    "reserva %s con hostname_reserved_suffix en V2 y sigue en invalid_hostname en V1",
+    (input) => {
+      expect(() => normalizePublicAuditHostname(input)).toThrow("hostname_reserved_suffix");
+      expect(() => normalizeHostname(input)).toThrow("invalid_hostname");
+    },
+  );
 
   it("produce el mismo resultado en un barrido determinista de 4000 cadenas (semilla fija)", () => {
     const divergences: Array<{ input: string; admission: Outcome; read: Outcome }> = [];

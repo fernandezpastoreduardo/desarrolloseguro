@@ -23,7 +23,7 @@ export type PublicAuditV2ReadApi = ReturnType<typeof createPublicAuditV2ReadApi>
 
 export class PublicAuditV2ReadApiError extends Error {
   constructor(
-    readonly code: "invalid_input" | "hostname_percent_encoding" | "http_error" | "invalid_response",
+    readonly code: "invalid_input" | "hostname_percent_encoding" | "hostname_reserved_suffix" | "http_error" | "invalid_response",
     readonly status?: number,
   ) {
     super(code);

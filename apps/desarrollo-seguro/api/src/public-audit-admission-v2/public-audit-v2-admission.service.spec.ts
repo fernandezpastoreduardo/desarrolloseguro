@@ -52,6 +52,26 @@ describe("PublicAuditV2AdmissionService.requestAnalysis", () => {
     expect(queue.enqueue).not.toHaveBeenCalled();
   });
 
+  it.each(["localhost", "x.test", "x.localhost", "printer.local", "x.invalid", "x.example", "x.internal", "x.onion", "x.home.arpa"])(
+    "rejects reserved hostname %s with hostname_reserved_suffix without touching storage (H6)",
+    async (hostInput) => {
+      const { service, queue } = build();
+      const failure = await service.requestAnalysis(hostInput, body).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(BadRequestException);
+      expect(failure).toMatchObject({ message: "hostname_reserved_suffix" });
+      expect(queue.enqueue).not.toHaveBeenCalled();
+    },
+  );
+
+  it("the host «%» rule does not apply to a URL path: %20 in the target URL is refused for its own reason (H6)", async () => {
+    const { service, queue } = build();
+    const failure = await service.requestAnalysis("example.org", { authorized: true, targetUrl: "https://example.org/%20" })
+      .catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(BadRequestException);
+    expect(failure).toMatchObject({ message: "invalid_public_audit_v2_request" });
+    expect(queue.enqueue).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["ex%41mple.org", "ex%41mple.org"],
     ["example%2Eorg", "example%2Eorg"],
@@ -66,7 +86,6 @@ describe("PublicAuditV2AdmissionService.requestAnalysis", () => {
 
   it.each([
     ["127.0.0.1", "invalid_hostname"],
-    ["localhost", "invalid_hostname"],
     ["example.org/path", "invalid_hostname"],
     ["example.org:443", "invalid_hostname"],
     ["example.org..", "invalid_hostname"],

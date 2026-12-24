@@ -1,4 +1,4 @@
-import { HOSTNAME_PERCENT_ENCODING_MESSAGE_PROVISIONAL } from "@desarrolloseguro/core/public-audit-hostname";
+import { HOSTNAME_PERCENT_ENCODING_MESSAGE, HOSTNAME_RESERVED_SUFFIX_MESSAGE_PROVISIONAL } from "@desarrolloseguro/core/public-audit-hostname";
 import { PublicAuditV2AdmissionApiError, type PublicAuditV2AdmissionApi } from "./public-audit-v2-admission-api.js";
 import { buildJobHref } from "./public-audit-v2-routes.js";
 
@@ -19,7 +19,8 @@ export function describeAdmissionError(error: unknown): string {
   const code = error instanceof PublicAuditV2AdmissionApiError ? error.code : "http_error";
   switch (code) {
     case "invalid_input": return "Escribe un dominio público válido.";
-    case "hostname_percent_encoding": return HOSTNAME_PERCENT_ENCODING_MESSAGE_PROVISIONAL;
+    case "hostname_percent_encoding": return HOSTNAME_PERCENT_ENCODING_MESSAGE;
+    case "hostname_reserved_suffix": return HOSTNAME_RESERVED_SUFFIX_MESSAGE_PROVISIONAL;
     case "unavailable": return "El análisis V2 todavía no está disponible.";
     case "capacity": return "Hay demasiados análisis en cola. Inténtalo de nuevo en unos minutos.";
     case "domain_unavailable": return "Este dominio no admite análisis.";

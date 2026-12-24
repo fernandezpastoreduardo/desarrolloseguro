@@ -115,9 +115,8 @@ function toHistoryEntry(report: PublicAuditPublishedReportV2): PublicAuditV2Hist
 }
 
 /**
- * Política única V2 (core `normalizePublicAuditHostname`). Un «%» se rechaza con su código propio
- * (regla PROVISIONAL, decisión 2026-12-24); el resto de entradas inválidas conserva
- * `invalid_public_audit_v2_hostname`.
+ * Política única V2 (core `normalizePublicAuditHostname`). Un «%» y un nombre o sufijo reservado se rechazan
+ * con su código propio; el resto de entradas inválidas conserva `invalid_public_audit_v2_hostname`.
  */
 function normalizeHostname(input: unknown): string {
   try {
@@ -125,6 +124,9 @@ function normalizeHostname(input: unknown): string {
   } catch (error) {
     if (error instanceof Error && error.message === "hostname_percent_encoding") {
       throw new BadRequestException("hostname_percent_encoding");
+    }
+    if (error instanceof Error && error.message === "hostname_reserved_suffix") {
+      throw new BadRequestException("hostname_reserved_suffix");
     }
     throw new BadRequestException("invalid_public_audit_v2_hostname");
   }

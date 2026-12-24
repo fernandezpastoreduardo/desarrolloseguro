@@ -18,8 +18,6 @@ const INVALID_HOSTNAMES: unknown[] = [
   "0x7f.1",
   "2130706433",
   "2001:db8::1",
-  "localhost",
-  "service.local",
   "example.com?next=other.example",
   "example.com#fragment",
   "example.com..",
@@ -27,9 +25,6 @@ const INVALID_HOSTNAMES: unknown[] = [
   "-label.example.com",
   "label-.example.com",
   "under_score.example.com",
-  "example.com.localhost",
-  "example.example",
-  "hidden.onion",
   `${"a".repeat(64)}.example.com`,
   `${"a".repeat(250)}.com`,
   null,
@@ -41,7 +36,35 @@ const INVALID_HOSTNAMES: unknown[] = [
   "   ",
 ];
 
+// Sufijos y nombres reservados (lista cerrada de hostname-policy.ts, especificación H6). Código propio en V2;
+// la política V1 (scan-policy) no cambia y sigue devolviendo invalid_hostname.
+const RESERVED_HOSTNAMES: unknown[] = [
+  "localhost",
+  "LOCALHOST.",
+  "example.com.localhost",
+  "service.local",
+  "printer.local",
+  "app.internal",
+  "x.test",
+  "example.invalid",
+  "example.example",
+  "hidden.onion",
+  "router.home.arpa",
+];
+
+// Etiquetas que solo se parecen a un sufijo reservado: deben seguir aceptándose.
+const RESERVED_LOOKALIKES = ["local.example.com", "testsite.com", "notlocalhost.com", "invalid-site.org", "example.net"];
+
 describe("public audit hostname policy parity", () => {
+  it.each(RESERVED_HOSTNAMES)("rechaza el nombre o sufijo reservado con hostname_reserved_suffix (V2): %s", (hostname) => {
+    expect(() => normalizePublicAuditHostname(hostname)).toThrow("hostname_reserved_suffix");
+    expect(() => normalizeHostname(hostname)).toThrow("invalid_hostname");
+  });
+
+  it.each(RESERVED_LOOKALIKES)("no confunde una etiqueta parecida con un sufijo reservado: %s", (hostname) => {
+    expect(normalizePublicAuditHostname(hostname)).toBe(hostname);
+  });
+
   it.each(VALID_HOSTNAMES)("canonicalizes public hostnames like the shared policy: %s", (hostname) => {
     expect(normalizePublicAuditHostname(hostname)).toBe(normalizeHostname(hostname));
   });
