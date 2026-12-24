@@ -20,6 +20,7 @@ const MARKS = [
 const reports = () => ({
   readReportAggregate: vi.fn(async () => publicAuditStoredAggregateV2Fixture()),
   readHistory: vi.fn(),
+  readReportSummary: vi.fn(),
 });
 
 describe("public audit V2 rectification mark", () => {
