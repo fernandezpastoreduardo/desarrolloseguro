@@ -91,9 +91,9 @@ de lectura V2 sigue sin exponer ningún `POST`.
   enlace a «Solicitar análisis». Consulta al montar (una recarga reanuda) y luego con espera creciente durante 10 minutos
   ([sondeo con espera creciente](public-audit-v2-progress-polling-backoff.md)); al
   agotarse, el botón «Seguir comprobando» reanuda el seguimiento.
-- Presenta los siete pasos (`progress-presenter.ts`): etapas anteriores a la actual «Superado», la actual con su
-  `code` traducido, las siguientes «Pendiente». Un trabajo terminado no publica etapa: todos «Superado». Un trabajo
-  fallido tampoco: todos «Sin información» (no se inventa en qué paso falló).
+- Presenta los cuatro pasos reales ([pasos del progreso](public-audit-v2-progress-steps.md)): los anteriores al actual
+  «Superado», los siguientes «Pendiente». Un trabajo terminado no publica etapa: todos «Superado». Un trabajo
+  fallido tampoco: todos «Sin información», salvo que la pantalla hubiera recibido ya el fallo de una fase.
 - Estado `complete`/`incomplete` con `reportId`: botón «Abrir el informe» (la apertura automática es UI-9b).
 - `failed`: muestra el motivo llano (`PROGRESS_FAILURE_REASONS`) y enlaces a solicitar de nuevo o al historial.
 - Respuesta 404 en el POST: «El análisis V2 todavía no está disponible».

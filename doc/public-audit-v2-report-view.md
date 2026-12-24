@@ -19,9 +19,9 @@ Escribe solo el dominio (por ejemplo `example.org`, sin `https://`) y pulsa **So
 
 ## 2. Progreso
 
-![Vista de progreso: siete pasos sobre una pantalla oscura y, al lado, lo que se está comprobando ahora](img/public-audit-v2/progreso.jpg)
+![Vista de progreso: cuatro pasos sobre una pantalla oscura y, al lado, lo que se está comprobando ahora](img/public-audit-v2/progreso.jpg)
 
-Muestra los siete pasos del análisis sobre una «pantalla» oscura (también en tema claro) y, al lado, qué se está comprobando ahora. Al terminar un paso, el siguiente se marca «En curso» enseguida, sin esperar a que el servidor confirme su inicio, para que la pantalla no parezca parada; tras el último paso se explica que se está dejando listo el informe. El estado de cada paso va siempre en texto, nunca solo en color:
+Muestra cuatro pasos del análisis (**Conexión**, **Captura**, **Consentimiento** e **Informe**) sobre una «pantalla» oscura (también en tema claro) y, al lado, qué se está comprobando ahora. Al terminar un paso, el siguiente se marca «En curso» enseguida, sin esperar a que el servidor confirme su inicio, para que la pantalla no parezca parada; tras el último paso se explica que se está dejando listo el informe. El estado de cada paso va siempre en texto, nunca solo en color:
 
 | Estado | Qué significa |
 | --- | --- |
@@ -32,6 +32,8 @@ Muestra los siete pasos del análisis sobre una «pantalla» oscura (también en
 | No se completó | El paso se interrumpió. |
 | Pendiente | Todavía no ha empezado. |
 | Sin información | El análisis falló y el servicio no dice en qué paso se detuvo. |
+
+Si el fallo de un paso llega a publicarse, ese paso dice «Este paso no se ha podido completar.». No hay un paso propio de análisis: hoy esa fase no se ejecuta.
 
 No hay porcentajes ni tiempos estimados: solo se indica la hora de inicio y el tiempo transcurrido, que avanza cada segundo (un lector de pantalla no lo va anunciando). Al terminar, la misma línea dice cuánto duró y ya no cambia. La página se actualiza sola.
 

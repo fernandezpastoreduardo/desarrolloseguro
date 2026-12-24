@@ -1,48 +1,35 @@
 import type { PublicAuditV2Job } from "../public-audit-v2-admission-api.js";
+import type { ProgressStepId } from "./progress-steps.js";
 
 // Textos de la lámina aprobada vista-informe-v2-v1 (D-UI-6, registro llano).
 // Sin porcentajes ni estimaciones de tiempo: no hay base observable.
 
-type Stage = NonNullable<PublicAuditV2Job["progress"]>["stage"];
 type StageCode = NonNullable<PublicAuditV2Job["progress"]>["code"];
 
-export const PROGRESS_STEP_COPY: Readonly<Record<Stage, { name: string; description: string; working: string }>> = {
-  target_resolution: {
-    name: "Localizar la web",
-    description: "Comprobamos que el dominio existe y a qué dirección lleva.",
-    working: "Estamos comprobando que el dominio existe y a dónde apunta.",
-  },
-  navigation: {
-    name: "Visitar la web",
-    description: "La abrimos como lo haría cualquier visitante.",
-    working: "Estamos abriendo la web como lo haría cualquier visitante.",
+export const PROGRESS_STEP_COPY: Readonly<Record<ProgressStepId, { name: string; description: string; working: string }>> = {
+  connection: {
+    name: "Conexión",
+    description: "Localizamos la web, la abrimos y medimos la conexión.",
+    working: "Estamos conectando con la web: comprobamos que el dominio existe, la abrimos y medimos la conexión y las cabeceras.",
   },
   capture: {
-    name: "Anotar qué ocurre",
+    name: "Captura",
     description: "Registramos qué archivos carga y con qué servidores se conecta.",
     working: "Estamos anotando qué archivos carga la página y con qué servidores se conecta.",
   },
   consent: {
-    name: "Probar el aviso de cookies",
+    name: "Consentimiento",
     description: "Miramos qué pasa antes de elegir y después de rechazar.",
     working: "Estamos probando el aviso de cookies: qué ocurre antes de elegir y después de rechazar.",
   },
-  deterministic_checks: {
-    name: "Hacer mediciones",
-    description: "Medimos aspectos técnicos de la conexión y de las cabeceras.",
-    working: "Estamos midiendo aspectos técnicos de la conexión y de las cabeceras.",
-  },
-  luna_analysis: {
-    name: "Revisar lo observado",
-    description: "Repasamos la evidencia. Las pistas que surjan se marcan como pistas de revisión.",
-    working: "Estamos repasando la evidencia recogida. Las pistas que surjan se marcan como pistas de revisión.",
-  },
-  assembly: {
-    name: "Montar el informe",
+  report: {
+    name: "Informe",
     description: "Ordenamos lo comprobado y lo no comprobado en un solo informe.",
     working: "Estamos ordenando lo comprobado y lo no comprobado en un solo informe.",
   },
 };
+
+export const PROGRESS_STEP_FAILED_TEXT = "Este paso no se ha podido completar.";
 
 export const PROGRESS_STATE_LABELS = {
   queued: "En cola",

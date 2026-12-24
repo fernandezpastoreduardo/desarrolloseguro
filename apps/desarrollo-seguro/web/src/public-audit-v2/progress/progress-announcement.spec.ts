@@ -15,13 +15,13 @@ describe("buildProgressAnnouncement", () => {
   it("names the state and the current step, and is identical between polls of the same step", () => {
     const first = buildProgressAnnouncement(presentProgress(job({}), NOW), "active");
     const later = buildProgressAnnouncement(presentProgress(job({}), new Date("2026-12-19T10:09:00.000Z")), "active");
-    expect(first).toBe("example.com: Analizando. Paso 5 de 7: Probar el aviso de cookies, en curso.");
+    expect(first).toBe("example.com: Analizando. Paso 3 de 4: Consentimiento, en curso.");
     expect(later).toBe(first);
   });
 
   it("changes when the step or the state change", () => {
     const next = buildProgressAnnouncement(presentProgress(job({ progress: { stage: "luna_analysis", code: "started" } }), NOW), "active");
-    expect(next).toContain("Paso 6 de 7");
+    expect(next).toContain("Paso 4 de 4");
     expect(buildProgressAnnouncement(presentProgress(job({ progress: null, state: "queued", startedAt: null }), NOW), "active"))
       .toBe("example.com: En cola.");
   });
@@ -29,7 +29,7 @@ describe("buildProgressAnnouncement", () => {
   it("announces the next step as in progress after a completed one and stays identical across polls", () => {
     const between = () => presentProgress(job({ progress: { stage: "deterministic_checks", code: "completed" } }), NOW);
     const text = buildProgressAnnouncement(between(), "active");
-    expect(text).toBe("example.com: Analizando. Paso 4 de 7: Anotar qué ocurre, en curso.");
+    expect(text).toBe("example.com: Analizando. Paso 2 de 4: Captura, en curso.");
     expect(buildProgressAnnouncement(between(), "active")).toBe(text);
     expect(buildProgressAnnouncement(presentProgress(job({ progress: { stage: "capture", code: "started" } }), NOW), "active")).toBe(text);
   });

@@ -25,7 +25,7 @@ ven y se leen las cuatro vistas (solicitar, progreso, informe e historial) está
    5 segundos y, mientras la etapa no cambie, cada vez más espaciado (10, 20 y como máximo 30 segundos); al
    cambiar de etapa vuelve a 5. Si se detiene, **Seguir comprobando** lo retoma.
 
-La vista muestra los siete pasos del análisis en una «pantalla» oscura (en tema claro y oscuro) y, al lado,
+La vista muestra cuatro pasos (**Conexión**, **Captura**, **Consentimiento** e **Informe**) en una «pantalla» oscura (en tema claro y oscuro) y, al lado,
 qué se está comprobando ahora. Los pasos anteriores al actual figuran como **Superado**: solo indica que
 terminaron, su resultado se verá en el informe. No hay porcentajes ni tiempos estimados.
 

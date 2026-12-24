@@ -32,14 +32,14 @@ describe("StageNow", () => {
     expect(screen.queryByText("En cola")).not.toBeInTheDocument();
     expect(screen.queryByText("Esperando turno")).not.toBeInTheDocument();
     expect(screen.getByText("Qué estamos comprobando")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Anotar qué ocurre" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Captura" })).toBeInTheDocument();
     expect(screen.queryByText(/Terminada/u)).not.toBeInTheDocument();
   });
 
   it("after the final stage completes, says the report is being left ready", () => {
     show({ progress: { stage: "assembly", code: "completed" } });
     expect(screen.getByText("En marcha")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Montar el informe" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Informe" })).toBeInTheDocument();
     expect(screen.getByText("Terminada la última fase. Estamos dejando el informe listo; esta página se actualiza sola.")).toBeInTheDocument();
   });
 
@@ -53,7 +53,7 @@ describe("StageNow", () => {
   it("keeps the current-step panel while a stage is in progress", () => {
     show({ progress: { stage: "capture", code: "started" } });
     expect(screen.getByText("Qué estamos comprobando")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Anotar qué ocurre" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Captura" })).toBeInTheDocument();
     expect(document.querySelector(".ds-stage-now__pulse")).toBeNull();
   });
 

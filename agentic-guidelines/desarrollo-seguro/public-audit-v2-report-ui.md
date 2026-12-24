@@ -223,6 +223,8 @@ Implementado (UI-2): `public-audit-v2/legal-texts/approved-legal-texts.ts` reexp
 
 ### 6.1 Vista de progreso (D-UI-1, D-UI-2, D-UI-3, D-UI-5)
 
+Desde el 2026-12-24 la lista tiene los cuatro pasos de [`public-audit-v2-progress-steps.md`](public-audit-v2-progress-steps.md), que sustituye a las siete etapas del punto 2.
+
 - **Ruta:** `/app/v2/?audit-job=<id>&audit-host=<dominio>`. Al admitirse una solicitud, la vista «Solicitar análisis» navega a esta URL. Una recarga reanuda el sondeo con el mismo identificador. No se escribe nada en cookies, `localStorage`, `sessionStorage` ni IndexedDB. El identificador y el dominio de la URL se validan como hoy (UUID y `normalizePublicAuditHostname`) antes de consultar la API.
 - **Zona pantalla:** el bloque de pasos se pinta como una «pantalla» oscura con los tokens `--ds-screen-*`, en ambos temas.
 
