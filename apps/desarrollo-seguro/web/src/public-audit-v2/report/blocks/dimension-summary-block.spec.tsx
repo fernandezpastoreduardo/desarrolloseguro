@@ -107,7 +107,7 @@ describe("resumen «Notas por partes»", () => {
     } as const;
 
     it("pinta la nota de privacidad y legal con el anillo de nota; rendimiento sin cifra; las otras tres no cambian", () => {
-      const { container } = render(<PublicAuditReportView report={reportWithScoreV3({ score: 70, dimensions: DIMENSIONS, methodologyVersion: "public-audit-score-v3-methodology-v2" })} />);
+      const { container } = render(<PublicAuditReportView report={reportWithScoreV3({ score: 70, provisional: true, dimensions: DIMENSIONS, methodologyVersion: "public-audit-score-v3-methodology-v2" })} />);
       const summary = container.querySelector(".ds-dimension-summary") as HTMLElement;
       expect(within(summary).getByRole("img", { name: "Privacidad: 85 de 100" })).toBeInTheDocument();
       expect(within(summary).getByRole("img", { name: "Cumplimiento legal: 40 de 100" })).toBeInTheDocument();
@@ -119,7 +119,16 @@ describe("resumen «Notas por partes»", () => {
       expect(summary.querySelectorAll("li")).toHaveLength(6);
     });
 
-    it("un informe anterior a la versión de metodología conserva el explicativo que tenía", () => {
+    it.each([
+      ["con una parte sin medir y nota provisional", { score: 70, provisional: true, dimensions: DIMENSIONS }],
+      ["con todas las partes medidas", { score: 70, dimensions: { ...DIMENSIONS, performance: { status: "scored", score: 90 } } }],
+    ])("el explicativo vigente no depende de que la API sirva la versión de metodología: %s", (_name, scoreV3) => {
+      const { container } = render(<PublicAuditReportView report={reportWithScoreV3(scoreV3 as Parameters<typeof reportWithScoreV3>[0])} />);
+      const summary = container.querySelector(".ds-dimension-summary") as HTMLElement;
+      expect(within(summary).getByText("Cada parte se calcula por separado. Una parte sin cifra no se ha medido en este informe. La evaluación global se calcula únicamente con las partes medidas y se indica como provisional cuando falta una parte que corresponde al sitio.")).toBeInTheDocument();
+    });
+
+    it("un informe con una parte sin medir y nota no provisional (regla anterior) conserva el explicativo que tenía", () => {
       const { container } = render(<PublicAuditReportView report={reportWithScoreV3({ score: 70, dimensions: DIMENSIONS })} />);
       const summary = container.querySelector(".ds-dimension-summary") as HTMLElement;
       expect(within(summary).getByText("Cada parte se calcula por separado. Una parte sin cifra no se ha medido en este informe y no modifica la evaluación global.")).toBeInTheDocument();

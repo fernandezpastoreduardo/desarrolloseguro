@@ -131,6 +131,7 @@ describe("PublicAuditV2ReadService", () => {
       (aggregate.report as { scoreV3?: unknown }).scoreV3 = {
         score: 84, unavailableReason: null, appliedCap: null, coverage: 90, completeness: "partial", provisional: true,
         resolvedChecks: 4, totalChecks: 5, appliedCapFindingRef: null, methodologyVersion: VERSION,
+        dimensions: { privacy: { status: "scored", score: 100 }, legal: { status: "scored", score: 68 }, performance: { status: "not_evaluated" } },
       };
       return aggregate;
     }
