@@ -5,6 +5,8 @@ export const REPORT_TTL_MS = 60 * 60 * 1000;
 const INVALID_HOSTNAME_ERROR = "invalid_hostname";
 
 const HOSTNAME_LABEL_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+// Dictamen 34: nombres reservados que se rechazan solo en exacto (el apex «home.arpa»).
+const RESERVED_NAMES = ["home.arpa"];
 const RESERVED_SUFFIXES = [
   ".localhost",
   ".local",
@@ -58,6 +60,7 @@ export function normalizeHostname(input: unknown): string {
     asciiHostname.length > 253 ||
     isIP(asciiHostname) !== 0 ||
     !asciiHostname.includes(".") ||
+    RESERVED_NAMES.includes(asciiHostname) ||
     RESERVED_SUFFIXES.some((suffix) => asciiHostname.endsWith(suffix))
   ) {
     throw new Error(INVALID_HOSTNAME_ERROR);

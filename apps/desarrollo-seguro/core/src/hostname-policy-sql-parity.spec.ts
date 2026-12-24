@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { describe, expect, it } from "vitest";
-import { RESERVED_NAME, RESERVED_SUFFIXES } from "./hostname-policy.js";
+import { RESERVED_NAMES, RESERVED_SUFFIXES } from "./hostname-policy.js";
 
 // Paridad entre la lista cerrada TS (hostname-policy.ts) y la regex de ds_enqueue_public_audit en SQL.
 // La migración vigente que define la función es la 104 (la 097 la introdujo y 104 la sustituye con la lista ampliada).
@@ -16,9 +16,10 @@ async function sqlReservedLabels(): Promise<string[]> {
   return match[1]!.split("|").map((alternative) => alternative.replace(/\\\./gu, "."));
 }
 
-// «localhost» es el nombre exacto y también el sufijo «.localhost»: la regex SQL lo expresa una sola vez.
+// Nombres exactos (localhost, home.arpa) y sufijos sin el punto inicial. Un mismo rótulo puede aparecer dos veces
+// (p. ej. «home.arpa» como nombre exacto y como sufijo «.home.arpa»); la regex SQL lo expresa una sola vez.
 function tsReservedLabels(): string[] {
-  return [...new Set([RESERVED_NAME, ...RESERVED_SUFFIXES.map((suffix) => suffix.slice(1))])].sort();
+  return [...new Set([...RESERVED_NAMES, ...RESERVED_SUFFIXES.map((suffix) => suffix.slice(1))])].sort();
 }
 
 describe("reserved hostname list parity: TS frente a SQL (ds_enqueue_public_audit)", () => {

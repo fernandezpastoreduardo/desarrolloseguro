@@ -20,7 +20,7 @@ function productionSources(dir: string): string[] {
 
 describe("ningún texto de interfaz lleva la marca de provisional", () => {
   it("el mensaje de sufijo reservado es llano y sin marca", () => {
-    expect(HOSTNAME_RESERVED_SUFFIX_MESSAGE).toBe("Dominio no válido para una auditoría pública: no se admiten nombres de host ni sufijos reservados, como «localhost» o «.test».");
+    expect(HOSTNAME_RESERVED_SUFFIX_MESSAGE).toBe("Este nombre pertenece a un espacio reservado, especial o destinado a redes internas y no puede utilizarse para una auditoría pública.");
     expect(HOSTNAME_RESERVED_SUFFIX_MESSAGE).not.toContain(MARKER);
   });
 

@@ -1,6 +1,9 @@
--- H-1 (decisión del desarrollador, 2026-12-24): ds_enqueue_public_audit amplía la lista de sufijos reservados con
--- .lan .home .corp .intranet .localdomain. Mantiene la regla H6 (097) y añade esos sufijos. No añade .arpa.
--- La lista debe coincidir con core/src/hostname-policy.ts (RESERVED_NAME, RESERVED_SUFFIXES); el test
+-- Dictamen 34 (2026-12-24) y H-1: ds_enqueue_public_audit rechaza nombres y sufijos reservados de la lista vigente:
+-- localhost, .localhost, .test, .example, .invalid, .local, home.arpa (también exacto), .home.arpa, y los sufijos
+-- de red interna .lan .home .corp .intranet .localdomain (estos últimos son decisión de política, no norma).
+-- No añade .arpa en general.
+-- La regex de la línea IF cubre el apex exacto «home.arpa» porque (^|\.) admite el inicio de cadena.
+-- La lista debe coincidir con core/src/hostname-policy.ts (RESERVED_NAMES, RESERVED_SUFFIXES); el test
 -- core/src/hostname-policy-sql-parity.spec.ts compara ambas. Repetible: CREATE OR REPLACE con la definición vigente
 -- (097) más la lista ampliada; los privilegios existentes se mantienen.
 CREATE OR REPLACE FUNCTION public.ds_enqueue_public_audit(p_hostname text, p_target_url text)

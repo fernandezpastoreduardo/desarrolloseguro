@@ -88,7 +88,7 @@ describe("hostname policy parity: admisión V2 frente a lectura V2", () => {
   });
 
   // Nombres y sufijos reservados (lista cerrada, H6): la política V2 usa su código propio; V1 no cambia.
-  it.each(["localhost", "x.test", "service.local", "example.com.localhost", "x.example", "x.home.arpa", "printer.lan", "nas.localdomain"])(
+  it.each(["localhost", "x.test", "service.local", "example.com.localhost", "x.example", "x.home.arpa", "home.arpa", "printer.lan", "nas.localdomain"])(
     "reserva %s con hostname_reserved_suffix en V2 y sigue en invalid_hostname en V1",
     (input) => {
       expect(() => normalizePublicAuditHostname(input)).toThrow("hostname_reserved_suffix");

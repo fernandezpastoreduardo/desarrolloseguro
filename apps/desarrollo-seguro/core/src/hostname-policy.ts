@@ -3,15 +3,16 @@ const PERCENT_ENCODING_ERROR = "hostname_percent_encoding";
 const RESERVED_SUFFIX_ERROR = "hostname_reserved_suffix";
 /** Texto visible aprobado por el abogado (regla de «%» sobre el nombre de host, no sobre una URL completa). */
 export const HOSTNAME_PERCENT_ENCODING_MESSAGE = "Dominio no válido: no se admiten caracteres codificados con «%».";
-/** Texto visible aprobado por el abogado (dictamen 29, 2026-12-24) para nombres y sufijos reservados (H6). */
+/** Texto visible aprobado por el abogado (dictamen 34, 2026-12-24; sustituye al del dictamen 29) para nombres y sufijos reservados. */
 export const HOSTNAME_RESERVED_SUFFIX_MESSAGE =
-  "Dominio no válido para una auditoría pública: no se admiten nombres de host ni sufijos reservados, como «localhost» o «.test».";
+  "Este nombre pertenece a un espacio reservado, especial o destinado a redes internas y no puede utilizarse para una auditoría pública.";
 const HOSTNAME_LABEL_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u;
 /**
  * Lista CERRADA de nombres y sufijos reservados (especificación H6). Cambiarla exige revisar
  * public-audit-v2-hostname-policy.md y la función ds_enqueue_public_audit (migración 104), que repite la lista.
  */
-export const RESERVED_NAME = "localhost";
+/** Nombres reservados que se rechazan solo en exacto (dictamen 34: el apex «home.arpa»). */
+export const RESERVED_NAMES = ["localhost", "home.arpa"];
 export const RESERVED_SUFFIXES = [
   ".localhost", // RFC 2606 §2 y RFC 6761 §6.3
   ".test", // RFC 2606 §2 y RFC 6761 §6.2
@@ -78,7 +79,7 @@ export function isCanonicalPublicAuditHostname(input: unknown): input is string 
 }
 
 function isReservedHostname(hostname: string): boolean {
-  return hostname === RESERVED_NAME || RESERVED_SUFFIXES.some((suffix) => hostname.endsWith(suffix));
+  return RESERVED_NAMES.includes(hostname) || RESERVED_SUFFIXES.some((suffix) => hostname.endsWith(suffix));
 }
 
 function invalid(): never {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizePublicAuditHostname } from "./hostname-policy.js";
+import { HOSTNAME_RESERVED_SUFFIX_MESSAGE, normalizePublicAuditHostname } from "./hostname-policy.js";
 import { normalizeHostname } from "./scan-policy.js";
 
 const VALID_HOSTNAMES = [
@@ -50,6 +50,9 @@ const RESERVED_HOSTNAMES: unknown[] = [
   "example.example",
   "hidden.onion",
   "router.home.arpa",
+  // Dictamen 34 (prevalece, norma 32): el apex «home.arpa» también se rechaza, en cualquier mayúscula y con punto final.
+  "home.arpa",
+  "HOME.ARPA.",
   // Decisión del desarrollador (H-1, 2026-12-24): sufijos privados añadidos a la lista cerrada.
   "printer.lan",
   "nas.home",
@@ -63,6 +66,10 @@ const RESERVED_HOSTNAMES: unknown[] = [
   "NAS.HOME.",
   "deep.sub.domain.corp",
 ];
+
+// Dictamen 34 (2026-12-24): texto visible literal que sustituye al del dictamen 29 en V2.
+const DICTAMEN_34_MESSAGE =
+  "Este nombre pertenece a un espacio reservado, especial o destinado a redes internas y no puede utilizarse para una auditoría pública.";
 
 // Mínimo exigido por el dictamen 29: localhost, .localhost, .test, .invalid y .example.
 const REQUIRED_RESERVED_SAMPLES = ["localhost", "x.localhost", "tienda.test", "x.invalid", "tienda.example"];
@@ -87,6 +94,12 @@ const RESERVED_LOOKALIKES = [
   // .arpa no está reservado (solo home.arpa, ya listado).
   "1.0.0.10.in-addr.arpa",
 ];
+
+describe("texto visible de nombres reservados (dictamen 34)", () => {
+  it("usa el texto literal aprobado por el abogado", () => {
+    expect(HOSTNAME_RESERVED_SUFFIX_MESSAGE).toBe(DICTAMEN_34_MESSAGE);
+  });
+});
 
 describe("public audit hostname policy parity", () => {
   it.each(REQUIRED_RESERVED_SAMPLES)("rechaza el mínimo reservado del dictamen 29 con hostname_reserved_suffix: %s", (hostname) => {
