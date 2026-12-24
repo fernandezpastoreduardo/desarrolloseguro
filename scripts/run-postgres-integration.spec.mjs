@@ -31,9 +31,10 @@ test("runs provisioner suites separately before restoring runtime roles", () => 
     "vitest.postgres.config.ts",
     "src/public-audit-evidence-retention-store.postgres.spec.ts",
   ]);
-  assert.deepEqual(POSTGRES_INTEGRATION_STEPS[9].args.slice(-2), [
+  assert.deepEqual(POSTGRES_INTEGRATION_STEPS[9].args.slice(-3), [
     "src/transport-v1-postgres.integration.postgres.spec.ts",
     "src/internal-audit-postgres.integration.postgres.spec.ts",
+    "src/scan-job-processor.postgres.spec.ts",
   ]);
   assert.deepEqual(POSTGRES_INTEGRATION_STEPS[10].args.slice(-2), [
     "vitest.postgres.config.ts",

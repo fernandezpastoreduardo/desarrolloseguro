@@ -45,3 +45,8 @@ delega en este adaptador.
   `true`, el procesador marca `leaseLost`, aborta el ejecutor y devuelve
   `lease_lost`. Un trabajo con lease perdido no escribe resultado ni fallo. Un
   store sin método de progreso no informa progreso y no se toma como lease perdido.
+- **Verificación PostgreSQL:** `worker/src/scan-job-processor.postgres.spec.ts`
+  reclama trabajos con la admisión real y comprueba la fila persistida: fallo
+  terminal para hostname inválido (`failed`, `executor_failed`,
+  `executor_application_failed`, sin ejecuciones) y lease reemplazado durante la
+  ejecución (`lease_lost`, estado `running`, sin código ni diagnóstico ni ejecución).

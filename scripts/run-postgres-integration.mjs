@@ -89,6 +89,7 @@ export const POSTGRES_INTEGRATION_STEPS = [
       "vitest.postgres.config.ts",
       "src/transport-v1-postgres.integration.postgres.spec.ts",
       "src/internal-audit-postgres.integration.postgres.spec.ts",
+      "src/scan-job-processor.postgres.spec.ts",
     ),
   },
   {
