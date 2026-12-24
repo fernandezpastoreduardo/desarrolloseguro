@@ -17,8 +17,8 @@ export const SCORE_V3_COPY = {
   provisionalWithCap:
     "La nota también incorpora las limitaciones de puntuación derivadas de los hallazgos acreditados en este informe. Su carácter provisional se debe exclusivamente a las comprobaciones que permanecen pendientes de resolución. Un informe provisional no invalida los hallazgos que hayan sido acreditados de manera independiente.",
   /** D3: literales de tope; se identifica por el valor máximo (39 o 50). */
-  capSentence39: "La metodología de DesarrolloSeguro limita esta nota a un máximo de 39 sobre 100 por un hallazgo acreditado que se detalla en este informe.",
-  capSentence50: "La metodología de DesarrolloSeguro limita esta nota a un máximo de 50 sobre 100 por un hallazgo acreditado que se detalla en este informe.",
+  capSentence39: "La metodología de DesarrolloSeguro limita esta nota a un máximo de 39 sobre 100 por una deficiencia técnica acreditada que se detalla en este informe.",
+  capSentence50: "La metodología de DesarrolloSeguro limita esta nota a un máximo de 50 sobre 100 por una deficiencia técnica acreditada que se detalla en este informe.",
   /** D3: texto del control que lleva al hallazgo del tope (solo con `appliedCapFindingRef` y tarjeta legal en el informe). */
   capFindingLink: "Consultar el hallazgo que determina este límite.",
   /** D4: etiqueta y texto de informes con nota de una versión anterior de la metodología. */

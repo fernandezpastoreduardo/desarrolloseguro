@@ -380,7 +380,7 @@ Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-di
 
 ### 16.4 Topes visibles (sustituyen la reutilización del texto del veredicto)
 
-- Tope 39: **«La metodología de DesarrolloSeguro limita esta nota a un máximo de 39 sobre 100 por un hallazgo acreditado que se detalla en este informe.»** Tope 50: mismo texto con «50». Literales D3.
+- Tope 39: **«La metodología de DesarrolloSeguro limita esta nota a un máximo de 39 sobre 100 por una deficiencia técnica acreditada que se detalla en este informe.»** Tope 50: mismo texto con «50». Literales D3.
 - Enlace bajo el tope: **«Consultar el hallazgo que determina este límite.»**
 - Sustituye la reutilización de `VERDICT_COPY.capsLegalSentence` («Hay un incumplimiento legal acreditado, y eso limita la nota máxima posible.»), que el dictamen retira. Los textos con «incumplimiento legal acreditado» junto a la nota no se usan.
 - Operación: nota final = mínimo entre la nota calculada y los topes acreditados aplicables. Los topes son criterios propios de DesarrolloSeguro, no graduaciones legales ni equivalencias con cuantías.
