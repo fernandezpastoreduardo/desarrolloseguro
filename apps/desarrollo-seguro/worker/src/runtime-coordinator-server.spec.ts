@@ -722,6 +722,36 @@ describe("runtime coordinator server", () => {
     });
   });
 
+  it("logs slot acquisition, busy rejection and release with counts and durations only", async () => {
+    const pending = createDeferred<ReturnType<typeof makeResult>>();
+    const runner: RuntimeCoordinatorRunner = {
+      execute: vi.fn(() => pending.promise),
+    };
+    const slotLog: Array<Record<string, unknown>> = [];
+    const socketPath = await startCoordinator(runner, undefined, undefined, undefined, (event) => {
+      slotLog.push(event as Record<string, unknown>);
+    });
+    const executor = await createClient(socketPath);
+    const signal = new AbortController().signal;
+    const firstExecution = executor.execute(
+      { hostname: "sample.example.net", targetUrl: null, profileVersion: "transport-v1" },
+      signal,
+    );
+    await vi.waitFor(() => expect(runner.execute).toHaveBeenCalledOnce());
+    await expect(executor.execute(
+      { hostname: "sample.example.net", targetUrl: null, profileVersion: "transport-v1" },
+      signal,
+    )).rejects.toThrow("coordinator_unavailable");
+
+    pending.resolve(makeResult());
+    await expect(firstExecution).resolves.toMatchObject({ scannerVersion: "transport-v1-network-adapter-1" });
+    await vi.waitFor(() => expect(slotLog.map((event) => event.event)).toEqual(["acquired", "rejected_busy", "released"]));
+    expect(slotLog[0]).toEqual({ type: "runtime_coordinator_slot", event: "acquired", active: 1 });
+    expect(slotLog[1]).toEqual({ type: "runtime_coordinator_slot", event: "rejected_busy", active: 1 });
+    expect(slotLog[2]).toEqual({ type: "runtime_coordinator_slot", event: "released", active: 0, heldMs: expect.any(Number) });
+    expect(JSON.stringify(slotLog)).not.toContain("sample.example.net");
+  });
+
   it("aborts an active runtime request when its client disconnects", async () => {
     let wasAborted = false;
     const runner: RuntimeCoordinatorRunner = {
@@ -790,6 +820,7 @@ async function startCoordinator(
     signal: AbortSignal;
     deadlineAt: number;
   }) => PublicAuditCaptureRendezvousRegistrationV1 | null,
+  writeSlotLog?: (event: unknown) => void,
 ): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), "ds-runtime-supervisor-"));
   directories.push(directory);
@@ -801,6 +832,7 @@ async function startCoordinator(
     socketGid: directoryMetadata.gid,
     ...(executionTimeoutMs === undefined ? {} : { executionTimeoutMs }),
     writeTrace: writeTrace as never,
+    ...(writeSlotLog === undefined ? {} : { writeSlotLog: writeSlotLog as never }),
     ...(registerPublicAuditCaptureRendezvous === undefined
       ? {}
       : { registerPublicAuditCaptureRendezvous }),

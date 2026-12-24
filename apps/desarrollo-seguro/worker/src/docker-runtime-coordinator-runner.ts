@@ -77,11 +77,13 @@ import {
   runRuntimePhase,
 } from "./runtime-failure-policy.js";
 import {
+  logCleanupCommand,
   removeContainer,
   removeNetwork,
   removeVolume,
   isBrokerCleanupComplete,
   waitForChildClose,
+  writeRuntimeCleanupCommandLog,
 } from "./runtime-resource-cleanup.js";
 export { runRuntimePhase } from "./runtime-failure-policy.js";
 export {
@@ -391,7 +393,15 @@ export function createDockerRuntimeSessionFactory(
             diagnostic,
             runDocker,
           );
+          const stopStartedAt = performance.now();
           const processClosed = await waitForChildClose(brokerProcess, BROKER_STOP_TIMEOUT_MS);
+          logCleanupCommand(writeRuntimeCleanupCommandLog, {
+            operation: "broker_process_stop",
+            stage: "broker_container_cleanup",
+            result: processClosed ? "closed" : "killed",
+            durationMs: performance.now() - stopStartedAt,
+            timeoutMs: BROKER_STOP_TIMEOUT_MS,
+          });
           if (!isBrokerCleanupComplete(removed, processClosed)) cleanupFailed = true;
           if (!processClosed) brokerProcess.kill("SIGKILL");
           brokerProcess = undefined;

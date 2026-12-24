@@ -43,12 +43,34 @@ export type RuntimeCoordinatorRunner = {
   ): Promise<PublicAuditV2BrowserRunResult>;
 };
 
+/**
+ * Diagnóstico del único slot de ejecución: adquisición, rechazo por ocupado y liberación con su duración.
+ * Solo cuenta slots y tiempos; no lleva nombres de host, identificadores de petición ni rutas.
+ */
+export type RuntimeCoordinatorSlotLogEvent = {
+  type: "runtime_coordinator_slot";
+  event: "acquired" | "rejected_busy" | "released";
+  active: number;
+  heldMs?: number;
+};
+
+export type RuntimeCoordinatorSlotLogWriter = (event: RuntimeCoordinatorSlotLogEvent) => void;
+
+function writeRuntimeCoordinatorSlotLog(event: RuntimeCoordinatorSlotLogEvent): void {
+  try {
+    process.stderr.write(`${JSON.stringify(event)}\n`);
+  } catch {
+    // Logging must not alter coordinator execution.
+  }
+}
+
 export type RuntimeCoordinatorServerOptions = {
   socketPath: string;
   socketUid: number;
   socketGid: number;
   executionTimeoutMs?: number;
   writeTrace?: RuntimeCoordinatorTraceWriter;
+  writeSlotLog?: RuntimeCoordinatorSlotLogWriter;
   registerPublicAuditCaptureRendezvous?: (input: {
     analysisId: string;
     hostname: string;
@@ -85,12 +107,17 @@ export async function listenRuntimeCoordinator(
   const activeTasks = new Set<Promise<void>>();
   const executionTimeoutMs = options.executionTimeoutMs ?? RUNTIME_COORDINATOR_EXECUTION_TIMEOUT_MS;
   const writeTrace = options.writeTrace ?? createRuntimeCoordinatorTraceWriter();
+  const writeSlotLog = options.writeSlotLog ?? writeRuntimeCoordinatorSlotLog;
+  let slotAcquiredAt = 0;
   server.on("connection", (socket) => {
     if (activeJobs >= MAX_ACTIVE_JOBS) {
+      writeSlotLog({ type: "runtime_coordinator_slot", event: "rejected_busy", active: activeJobs });
       socket.destroy();
       return;
     }
     activeJobs += 1;
+    slotAcquiredAt = performance.now();
+    writeSlotLog({ type: "runtime_coordinator_slot", event: "acquired", active: activeJobs });
     clients.add(socket);
     handleRequest(
       socket,
@@ -103,6 +130,12 @@ export async function listenRuntimeCoordinator(
       () => {
         activeJobs -= 1;
         clients.delete(socket);
+        writeSlotLog({
+          type: "runtime_coordinator_slot",
+          event: "released",
+          active: activeJobs,
+          heldMs: Math.round(performance.now() - slotAcquiredAt),
+        });
       },
     );
   });
