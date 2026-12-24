@@ -15,7 +15,7 @@ Todas comparten la cabecera y el pie del sitio. Funcionan con teclado y con lect
 
 ![Vista «Solicitar análisis»: campo de dominio, botón y tres pasos explicados](img/public-audit-v2/solicitar.jpg)
 
-Escribe el dominio o pega la dirección de la web y pulsa **Auditar** o Enter. No hace falta cuenta ni confirmar nada más. A la derecha se explica qué pasa: nos dices el dominio, lo observamos desde fuera y te damos el informe. El enlace **Consultar informes anteriores** lleva al historial. Los detalles de operación están en [public-audit-v2-admission.md](public-audit-v2-admission.md).
+Escribe el dominio o pega la dirección de la web, marca la casilla en la que confirmas que eres titular del sitio o tienes autorización y pulsa **Auditar** o Enter. No hace falta cuenta. A la derecha se explica qué pasa: nos dices el dominio, lo observamos desde fuera y te damos el informe. Los detalles de operación están en [public-audit-v2-admission.md](public-audit-v2-admission.md).
 
 ## 2. Progreso
 

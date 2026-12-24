@@ -4,28 +4,61 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { PublicAuditV2RequestForm } from "./public-audit-v2-request-form.js";
 
 afterEach(cleanup);
+const AUTHORIZATION = "Confirmo que soy titular del sitio o que tengo autorización para solicitar este análisis y acepto que DesarrolloSeguro realice una observación automatizada del dominio indicado.";
+const authorize = () => fireEvent.click(screen.getByRole("checkbox", { name: AUTHORIZATION }));
 const fill = (host: string) => {
   fireEvent.change(screen.getByLabelText("Dominio a analizar"), { target: { value: host } });
 };
 
 describe("PublicAuditV2RequestForm", () => {
-  it("has no authorization checkbox or consent text", () => {
+  it("asks for an explicit, required, unchecked confirmation with the approved literal (dictamen 37, 5)", () => {
     render(<PublicAuditV2RequestForm onSubmit={vi.fn()} />);
-    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Confirmo que puedo/u)).not.toBeInTheDocument();
+    const box = screen.getByRole("checkbox", { name: AUTHORIZATION });
+    expect(box).toBeRequired();
+    expect(box).not.toBeChecked();
+    expect(box).not.toHaveAttribute("aria-invalid");
   });
 
-  it("submits directly with the button, without asking for any confirmation", async () => {
+  it.each(["button", "Enter"])("sends nothing without the confirmation (%s), explains it next to the box and focuses it", (way) => {
+    const onSubmit = vi.fn();
+    render(<PublicAuditV2RequestForm onSubmit={onSubmit} />);
+    fill("example.org");
+    if (way === "button") fireEvent.click(screen.getByRole("button", { name: "Auditar" }));
+    else fireEvent.submit(screen.getByLabelText("Dominio a analizar").closest("form")!);
+    expect(onSubmit).not.toHaveBeenCalled();
+    const box = screen.getByRole("checkbox", { name: AUTHORIZATION });
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Marca la casilla para confirmar la autorización antes de solicitar el análisis.");
+    expect(box).toHaveAttribute("aria-invalid", "true");
+    expect(box).toHaveAccessibleDescription("Marca la casilla para confirmar la autorización antes de solicitar el análisis.");
+    expect(box.closest("label")!.nextElementSibling).toBe(alert);
+    expect(box).toHaveFocus();
+    expect(screen.getByLabelText("Dominio a analizar")).not.toHaveAttribute("aria-invalid");
+    fireEvent.click(box);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(box).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("shows both errors at once when the domain is not valid and the box is unchecked", () => {
+    render(<PublicAuditV2RequestForm onSubmit={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Auditar" }));
+    expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual(["Escribe un dominio.", "Marca la casilla para confirmar la autorización antes de solicitar el análisis."]);
+    expect(screen.getByLabelText("Dominio a analizar")).toHaveFocus();
+  });
+
+  it("submits with the button once the box is checked", async () => {
     const onSubmit = vi.fn().mockResolvedValue({ ok: false, message: "x" });
     render(<PublicAuditV2RequestForm onSubmit={onSubmit} />);
+    authorize();
     fill("example.org");
     fireEvent.click(screen.getByRole("button", { name: "Auditar" }));
     expect(onSubmit).toHaveBeenCalledWith("example.org");
   });
 
-  it("submits directly when Enter is pressed in the domain field", async () => {
+  it("submits when Enter is pressed in the domain field once the box is checked", async () => {
     const onSubmit = vi.fn().mockResolvedValue({ ok: false, message: "x" });
     render(<PublicAuditV2RequestForm onSubmit={onSubmit} />);
+    authorize();
     fill("example.org");
     fireEvent.submit(screen.getByLabelText("Dominio a analizar").closest("form")!);
     expect(onSubmit).toHaveBeenCalledWith("example.org");
@@ -35,6 +68,7 @@ describe("PublicAuditV2RequestForm", () => {
     let resolve: (value: { ok: true; href: string }) => void = () => undefined;
     const onSubmit = vi.fn(() => new Promise<{ ok: true; href: string }>((r) => { resolve = r; }));
     render(<PublicAuditV2RequestForm onSubmit={onSubmit} />);
+    authorize();
     fill("  example.org ");
     fireEvent.click(screen.getByRole("button", { name: "Auditar" }));
     expect(onSubmit).toHaveBeenCalledWith("example.org");
@@ -42,11 +76,13 @@ describe("PublicAuditV2RequestForm", () => {
     resolve({ ok: true, href: "/app/v2/" });
     await waitFor(() => expect(screen.getByLabelText("Dominio a analizar")).toHaveValue(""));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: AUTHORIZATION })).not.toBeChecked();
   });
 
   it("reduces a pasted web address to its domain before requesting", () => {
     const onSubmit = vi.fn().mockResolvedValue({ ok: false, message: "x" });
     render(<PublicAuditV2RequestForm onSubmit={onSubmit} />);
+    authorize();
     fill("  HTTPS://WWW.Example.org:443/a/b?q=1#f ");
     fireEvent.submit(screen.getByLabelText("Dominio a analizar").closest("form")!);
     expect(onSubmit).toHaveBeenCalledWith("www.example.org");
@@ -55,6 +91,7 @@ describe("PublicAuditV2RequestForm", () => {
   it("shows the failure message, keeps the input and marks it invalid for assistive tech", async () => {
     const onSubmit = vi.fn().mockResolvedValue({ ok: false, message: "Escribe un dominio público válido." });
     render(<PublicAuditV2RequestForm onSubmit={onSubmit} />);
+    authorize();
     fill("nope.example.org");
     fireEvent.click(screen.getByRole("button", { name: "Auditar" }));
     const alert = await screen.findByRole("alert");
@@ -65,13 +102,13 @@ describe("PublicAuditV2RequestForm", () => {
     expect(input.getAttribute("aria-describedby")?.split(" ")).toContain(alert.id);
   });
 
-  it("says next to the button what is going to happen, without asking to confirm it", () => {
+  it("keeps the informative sentence next to the button, in addition to the box", () => {
     render(<PublicAuditV2RequestForm onSubmit={vi.fn()} />);
     const button = screen.getByRole("button", { name: "Auditar" });
     const phrase = "Al pulsar «Auditar», visitaremos la web como lo haría cualquier persona y prepararemos un informe.";
     expect(button).toHaveAccessibleDescription(phrase);
     expect(button.nextElementSibling).toHaveTextContent(phrase);
-    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: AUTHORIZATION })).toBeInTheDocument();
   });
 
   it("has no example placeholder and no hint about the scheme", () => {
@@ -95,6 +132,7 @@ describe("PublicAuditV2RequestForm", () => {
   ])("explains «%s» next to the field and sends nothing", (entry, message) => {
     const onSubmit = vi.fn();
     render(<PublicAuditV2RequestForm onSubmit={onSubmit} />);
+    authorize();
     fill(entry);
     fireEvent.click(screen.getByRole("button", { name: "Auditar" }));
     const alert = screen.getByRole("alert");

@@ -18,11 +18,11 @@ ven y se leen las cuatro vistas (solicitar, progreso, informe e historial) está
 2. Escribe el dominio o pega la dirección de la web. Solo se analiza el dominio: el esquema, la ruta, la
    consulta, el fragmento y el puerto se descartan. Las direcciones con usuario o contraseña, las IP, `localhost`
    y los sufijos reservados se rechazan.
-3. Junto al botón se dice qué va a pasar. Pulsa **Auditar** o pulsa Enter en el campo del dominio. El análisis se lanza directamente,
-   sin casillas ni confirmaciones (la casilla de autorización se retiró). Cualquier persona puede solicitar el análisis de cualquier dominio
-   público; no hace falta cuenta.
-   Si la entrada no vale, el motivo aparece debajo del campo y no se envía nada.
-4. Se abre la vista de progreso, con su propia dirección:
+3. Marca la casilla «Confirmo que soy titular del sitio o que tengo autorización para solicitar este análisis y acepto que DesarrolloSeguro realice una observación automatizada del dominio indicado.» Es obligatoria y
+   empieza sin marcar.
+4. Junto al botón se dice qué va a pasar. Pulsa **Auditar** o pulsa Enter en el campo del dominio. No hace falta cuenta.
+   Si falta la casilla o la entrada no vale, el motivo aparece junto a ella o junto al campo y no se envía nada.
+5. Se abre la vista de progreso, con su propia dirección:
    `/app/v2/?audit-job=<id>&audit-host=<dominio>`. Puedes guardar o compartir el enlace y recargar la
    página: el seguimiento se reanuda con el mismo identificador. Se actualiza sola cada 5 segundos, hasta
    10 minutos; si se detiene, **Seguir comprobando** lo retoma.
@@ -46,7 +46,7 @@ terminaron, su resultado se verá en el informe. No hay porcentajes ni tiempos e
 | En cola | «Esperando turno». Puedes cerrar la pestaña y volver con el mismo enlace. |
 | Analizando | Los pasos avanzan y se indica la hora de inicio y el tiempo transcurrido. |
 | Terminado / Terminado con partes sin comprobar | El informe se abre automáticamente sin recargar la página. |
-| No se pudo terminar | El motivo en lenguaje llano y los enlaces **Solicitar de nuevo** y **Consultar historial**. No hay informe. |
+| No se pudo terminar | El motivo en lenguaje llano, el botón **Reintentar** con su casilla de autorización (también obligatoria) y los enlaces **Solicitar de nuevo** y **Consultar historial**. No hay informe. |
 
 Si el enlace no contiene un identificador y un dominio válidos, la vista lo dice y ofrece volver a
 **Solicitar análisis**, sin consultar nada al servicio. Un lector de pantalla recibe un aviso cortés solo
@@ -66,8 +66,8 @@ Al abrirse el informe, el foco pasa a su título y el lector de pantalla anuncia
 - Un dominio dado de baja no admite análisis.
 - Mientras la función esté apagada, el formulario responde «El análisis V2 todavía no está
   disponible».
-- El formulario ya no pide confirmación de autorización. La API mantiene el campo `authorized: true`
-  en el cuerpo de la petición como constante del protocolo; el cliente web lo envía siempre.
+- Sin marcar la casilla de autorización no se pide ningún análisis. La API exige además `authorized: true` en el
+  cuerpo de la petición.
 
 ## Operación
 

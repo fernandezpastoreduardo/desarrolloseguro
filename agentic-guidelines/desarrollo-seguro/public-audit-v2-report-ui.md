@@ -275,7 +275,7 @@ Dos vistas separadas, cada una con su `h1` y su URL:
 
 | Vista | Ruta (PROPUESTA) | Contenido |
 |---|---|---|
-| Solicitar análisis | `/app/v2/` | Qué hace el análisis (pictograma y tres frases llanas), dominio y botón «Auditar», sin ejemplos; los errores de entrada van junto al campo antes de enviar. No hay casilla de autorización: el envío se produce con el botón o con Enter en el campo del dominio. Al admitirse, navega a la vista de progreso. Sin enlace al historial (decisión del desarrollador, 2026-12-24). |
+| Solicitar análisis | `/app/v2/` | Qué hace el análisis (pictograma y tres frases llanas), dominio y botón «Auditar», sin ejemplos; los errores de entrada van junto al campo antes de enviar. Casilla de autorización obligatoria con el literal del dictamen 37, punto 5 (decidido por el abogado, sustituye a la decisión previa «sin casilla»): sin marcarla no se envía, ni con el botón ni con Enter, y se explica junto a ella; «Reintentar» la exige igual. Al admitirse, navega a la vista de progreso. Sin enlace al historial (decisión del desarrollador, 2026-12-24). |
 | Consultar historial | `/app/v2/?audit-host=<dominio>` (formulario sin dominio: `/app/v2/?view=history`) | Formulario de dominio y lista de informes (fecha, estado llano, «Evaluación global: N de 100» o «Sin nota» con motivo). Sin informes: explicación y enlace a «Solicitar análisis». |
 
 La ruta concreta del historial vacío se fija en la lámina UI-0; las rutas con `audit-host`, `audit-report` y `audit-job` no cambian de significado.
