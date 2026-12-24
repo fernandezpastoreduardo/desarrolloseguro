@@ -113,8 +113,7 @@ export const INSUFFICIENT_INFORMATION_COPY = Object.freeze({
   ] as readonly string[],
   after: [
     "Estas deficiencias resultan incompatibles con el deber de información clara y completa establecido en el artículo 22.2 de la LSSI.",
-    "Esta conducta puede constituir una infracción administrativa leve conforme al artículo 38.4.g de dicha ley, sancionable con una multa de hasta 30.000 euros de acuerdo con su artículo 39.1.c.",
-    "Corresponde a la Agencia Española de Protección de Datos determinar la existencia de una infracción administrativa y, en su caso, imponer la sanción correspondiente.",
+    "La calificación administrativa de los hechos y la eventual imposición de medidas o sanciones corresponden a la autoridad competente.",
   ] as readonly string[],
 });
 

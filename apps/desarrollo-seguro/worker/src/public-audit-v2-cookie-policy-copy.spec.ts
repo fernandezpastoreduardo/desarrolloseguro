@@ -65,6 +65,9 @@ function literalOriginFound(text: CookiePolicyCopyText, documents: readonly (rea
 /** Cierre de la lista de omisiones del dictamen n.º 14, 1.d (la sanción procede del dictamen n.º 13). */
 const DICTAMEN_14_INSUFFICIENT_CLOSING =
   "Estas deficiencias resultan incompatibles con el deber de información clara y completa establecido en el artículo 22.2 de la LSSI.";
+/** Cierre aprobado por el abogado (dictamen 37 §6, AMT1): sustituye a las frases de multa y AEPD del dictamen 13. */
+const AMT1_APPROVED_CLOSING_V1 =
+  "La calificación administrativa de los hechos y la eventual imposición de medidas o sanciones corresponden a la autoridad competente.";
 
 /** Literales del dictamen n.º 13 (apartados 1.a a 1.e), copiados byte a byte. El archivo se comprueba aparte. */
 const DICTAMEN_13_LITERALS = {
@@ -183,7 +186,7 @@ describe("textos publicables de cookies (CP5): literales del dictamen n.º 13", 
         ...DICTAMEN_13_LITERALS.insufficientInformation.before.map((text) => ({ kind: "paragraph", text })),
         { kind: "bullets", items: [DICTAMEN_13_LITERALS.omissions.purpose, DICTAMEN_13_LITERALS.omissions.duration] },
         { kind: "paragraph", text: DICTAMEN_14_INSUFFICIENT_CLOSING },
-        ...DICTAMEN_13_LITERALS.insufficientInformation.after.slice(1).map((text) => ({ kind: "paragraph", text })),
+        { kind: "paragraph", text: AMT1_APPROVED_CLOSING_V1 },
       ],
     });
   });

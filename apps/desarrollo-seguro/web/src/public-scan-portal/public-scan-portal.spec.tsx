@@ -1538,7 +1538,8 @@ describe("PublicScanPortal", () => {
     expect(await screen.findByRole("img", { name: "Puntuación global: 0 de 100 puntos" })).toBeVisible();
     expect(screen.getByText("Incumplimientos legales acreditados")).toBeVisible();
     expect(screen.getAllByText("Cookie no esencial antes del consentimiento").length).toBeGreaterThan(0);
-    expect(screen.getByText(/LSSI, artículos 22.2, 38.4.g, 39.1.c, 43.1/u)).toBeVisible();
+    expect(screen.getAllByText(/LSSI, artículo 22\.2/u)[0]).toBeVisible();
+    expect(screen.queryByText(/38\.4\.g|39\.1\.c|43\.1|Multa legal máxima/u)).toBeNull();
     expect(screen.getByText(/bloqueada por el auditor antes de transmitirse/u)).toBeVisible();
     expect(screen.getByText(/la puntuación global es 0\/100/i)).toBeVisible();
   });

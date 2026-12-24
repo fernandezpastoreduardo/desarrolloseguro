@@ -37,22 +37,23 @@ const finding: LegalCookieFinding = {
 describe("LegalCookieFindingsSection", () => {
   afterEach(cleanup);
 
-  it("presents the accredited finding, official provisions, authority, maximum and observed facts", () => {
+  it("presents the accredited finding, the duty precept, authority and observed facts, without fine or sanction articles (AMT1)", () => {
     render(<LegalCookieFindingsSection findings={[finding]} />);
 
     const section = screen.getByRole("region", { name: "Incumplimientos legales acreditados" });
     expect(within(section).getByRole("heading", { name: finding.title })).toBeVisible();
-    expect(within(section).getByText(/LSSI, artículos 22\.2, 38\.4\.g, 39\.1\.c, 43\.1/u)).toBeVisible();
+    expect(within(section).getAllByText(/LSSI, artículo 22\.2/u)[0]).toBeVisible();
     expect(within(section).getByText("Incumplimiento legal acreditado")).toBeVisible();
     expect(within(section).getByText(finding.description)).toBeVisible();
-    expect(within(section).getByText("Infracción leve")).toBeVisible();
+    expect(within(section).queryByText("Infracción leve")).toBeNull();
     expect(within(section).getByText("Organismo competente")).toBeVisible();
     expect(within(section).getByText("Agencia Española de Protección de Datos")).toBeVisible();
-    expect(within(section).getByText("Multa legal máxima")).toBeVisible();
-    expect(within(section).getByText("Hasta 30.000 €")).toBeVisible();
+    expect(within(section).queryByText("Multa legal máxima")).toBeNull();
+    expect(within(section).queryByText(/Hasta 30\.000/u)).toBeNull();
+    expect(section.textContent).not.toMatch(/38\.4|39\.1|43\.1/u);
     expect(within(section).getByText(/Cookie _ga en example\.net; Google Analytics, finalidad analytics; antes de elegir \(250 ms\)/u)).toBeVisible();
     expect(within(section).getByText(/bloqueada por el auditor antes de transmitirse/u)).toBeVisible();
-    expect(within(section).getAllByRole("link")).toHaveLength(4);
+    expect(within(section).getAllByRole("link")).toHaveLength(1);
     expect(within(section).getAllByRole("link", { name: "LSSI, artículo 22.2" })[0]).toHaveAttribute(
       "href",
       "https://www.boe.es/buscar/act.php?id=BOE-A-2002-13758",

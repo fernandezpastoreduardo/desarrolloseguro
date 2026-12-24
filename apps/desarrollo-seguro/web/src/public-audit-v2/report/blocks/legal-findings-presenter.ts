@@ -15,19 +15,22 @@ import {
   getCertaintyLabel,
   getFindingSeverityLabel,
   getLegalActionRouteLabel,
-  getLegalConditionLabel,
   getLegalConductLabel,
   getPhaseLabel,
 } from "../public-audit-report-copy.js";
 import { findingObservedAt, getFindingHeading, resolveSourceTitles, type ReportFinding } from "./findings-shared.js";
 
+/**
+ * Precepto que el informe muestra para un hallazgo legal: el deber incumplido (art. 22.2 LSSI, dictamen 37 §6, AMT1).
+ * Los artículos sancionadores y la clasificación del dato almacenado no se muestran.
+ */
+const PUBLISHED_DUTY_ARTICLE_V1 = "22.2" as const;
+
 export type LegalProvisionModel = {
   key: string;
   lawTitle: string;
   article: string;
-  classificationLabel: string;
   actionRouteLabel: string;
-  conditionLabels: string[];
   reviewedAt: string;
   sourceTitles: string[];
 };
@@ -65,13 +68,6 @@ export type LegalFindingsModel = {
   absenceNotice: AbsenceNoticeModel | null;
 };
 
-const CONSEQUENCE_LABELS = {
-  infringement: "infracción",
-  administrative_offence: "infracción administrativa",
-  civil_liability: "responsabilidad civil",
-  other: "consecuencia prevista por la fuente",
-} as const;
-
 function humanizeCode(value: string): string {
   return value.replace(/[-_]+/gu, " ");
 }
@@ -98,10 +94,8 @@ function toCard(report: PublicAuditReport, finding: ReportFinding): LegalFinding
     provisions: (consequence?.provisions ?? []).map((provision) => ({
       key: `${provision.lawCode}:${provision.version}:${provision.article}`,
       lawTitle: lawTitle(report, provision.lawCode),
-      article: provision.article,
-      classificationLabel: CONSEQUENCE_LABELS[provision.classification],
+      article: PUBLISHED_DUTY_ARTICLE_V1,
       actionRouteLabel: getLegalActionRouteLabel(provision.actionRouteCode),
-      conditionLabels: provision.sanction.conditionCodes.map(getLegalConditionLabel),
       reviewedAt: formatAuditDate(provision.reviewedAt),
       sourceTitles: resolveSourceTitles(report, provision.sourceRefs),
     })),

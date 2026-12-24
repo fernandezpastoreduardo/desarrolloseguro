@@ -149,9 +149,6 @@ export function PublicServiceComparisonSection({
                       </span>
                     ))}.</p>
                   )}
-                  <p>Escala sancionadora prevista: {item.legalFinding.sanction.alternatives.map((scale) =>
-                    scale.type === "fixed_amount" ? `${scale.amount?.toLocaleString("es-ES")} ${scale.currency}` : `${scale.percentage} % del volumen de negocio mundial anual`,
-                  ).join(" o ")} (la cuantía concreta la determina el organismo competente).</p>
                   {item.legalFinding.supportingSources && (
                     <LegalSupportingSources
                       sources={item.legalFinding.supportingSources}

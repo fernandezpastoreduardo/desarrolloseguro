@@ -8,9 +8,8 @@ El hallazgo se llama «Incumplimiento legal acreditado: cookies de seguimiento a
 
 - la evidencia: las cookies o claves del proveedor en cada rama de la auditoría donde aparecieron antes de elegir;
 - el precepto: artículo 22.2 de la Ley 34/2002 (LSSI);
-- la calificación legal: **infracción leve**, artículo 38.4.g de la LSSI;
-- la multa legal prevista: hasta 30.000 € según el artículo 39 de la LSSI. Es un máximo legal del tipo de infracción, no una multa impuesta y no se acumula automáticamente con otros hallazgos; la cuantía final depende de los criterios del artículo 40 y no hay resolución;
-- la autoridad competente: la Agencia Española de Protección de Datos, según el artículo 43.1. Puede actuar de oficio o por denuncia; la denuncia no es necesaria;
+- la consecuencia publicada: el texto aprobado por el abogado (dictamen 37 §6, AMT1). No se publica ni la calificación como infracción leve, ni la cuantía, ni los artículos sancionadores (38.4.g, 39.1.c, 43.1);
+- la autoridad competente: la Agencia Española de Protección de Datos. Puede actuar de oficio o por denuncia; la denuncia no es necesaria;
 - la severidad del informe (`grave`): es un **criterio interno** que pesa en la nota. No es la calificación legal y el informe no la usa como adjetivo de la infracción;
 - la fecha de observación, las condiciones de medición y un descargo: es un hecho medido, no una resolución sancionadora; la calificación definitiva corresponde a la AEPD; el informe no evalúa la finalidad de la cookie ni las exenciones del artículo 22.2 de la LSSI.
 
@@ -36,7 +35,7 @@ Cuando la auditoría ha pulsado «rechazar» en el aviso de cookies y el navegad
 - **Siguen presentes tras rechazar** (`tracking_storage_persists_after_reject`): título «Incumplimiento legal acreditado: almacenamiento de seguimiento sin consentimiento que persiste tras el rechazo». La misma cookie o clave de almacenamiento ya estaba antes de elegir y continúa tras rechazar. Cita las filas medidas tras rechazar y las de antes de elegir.
 - **Aparecen tras rechazar** (`tracking_storage_appears_after_reject`): título «Incumplimiento legal acreditado: instalación de almacenamiento de seguimiento sin consentimiento tras el rechazo». La cookie o clave no se observó antes de elegir y se instala después de rechazar. Cita solo las filas medidas tras rechazar.
 
-Ambas usan el mismo precepto (artículo 22.2 de la LSSI), calificación (infracción leve, artículo 38.4.g), multa máxima legal de 30.000 € (artículo 39.1.c), autoridad (Agencia Española de Protección de Datos, artículo 43.1), descargo y condiciones de medición que el hallazgo de antes de elegir. El texto indica que la cuantía es el máximo legal previsto para este tipo de infracción, no una sanción impuesta, que no se acumula automáticamente con otros hallazgos, y que el bloque requiere que resulte aplicable la legislación española. La mera accesibilidad de una web desde España no resulta suficiente para determinarlo. Solo cuentan las cookies y claves de seguimiento reconocidas; las exenciones que no se descartan (Google Tag Manager y Matomo Cloud) no producen hallazgo. La conducta publicada es «Cookies o almacenamiento de seguimiento presentes tras rechazar el consentimiento».
+Ambas usan el mismo precepto (artículo 22.2 de la LSSI), la autoridad competente (Agencia Española de Protección de Datos), el descargo y las condiciones de medición que el hallazgo de antes de elegir. El bloque jurídico común se limita a las frases aprobadas por el abogado (dictamen 37 §6, AMT1): la calificación administrativa de los hechos y la eventual imposición de medidas o sanciones corresponden a la autoridad competente. No se publica cuantía ni artículo sancionador. Solo cuentan las cookies y claves de seguimiento reconocidas; las exenciones que no se descartan (Google Tag Manager y Matomo Cloud) no producen hallazgo. La conducta publicada es «Cookies o almacenamiento de seguimiento presentes tras rechazar el consentimiento».
 
 En el informe, la descripción de cada hallazgo no repite el bloque legal común: ese bloque aparece una sola vez en la sección «Normativa y procedimiento», junto con la fecha de observación del informe, la versión de metodología, las referencias de evidencia de los hallazgos legales y el procedimiento para pedir su revisión o rectificación (enlace a «Si un informe es erróneo» en la metodología). Allí es el único aviso de cuantía: el máximo legal por tipo de infracción, que no se suma ni se acumula automáticamente con otros hallazgos. No se muestra importe por hallazgo. Si las evidencias citadas no tienen fecha de observación, la fecha del bloque es la de finalización de la auditoría y se indica como tal.
 
@@ -101,8 +100,8 @@ Implementado en el núcleo y con pruebas, y conectado a la composición del info
 
 ## Revisión jurídica de la regla de cookies (dictamen 17)
 
-La referencia normativa de este hallazgo (artículos 22.2, 38.4.g, 39.1.c y 43.1 de la LSSI) está contrastada por el abogado (dictamen 17). Para el hallazgo, esto significa:
+La referencia normativa de este hallazgo (artículo 22.2 de la LSSI) está contrastada por el abogado (dictamen 17) y fijada por el dictamen 37 §6 (AMT1). Para el hallazgo, esto significa:
 
-- La reincidencia no se deduce de que el mismo hallazgo aparezca en varios análisis, de cuántos rastreadores haya ni de cuánto dure el comportamiento. La calificación legal sigue siendo infracción leve.
+- La reincidencia no se deduce de que el mismo hallazgo aparezca en varios análisis, de cuántos rastreadores haya ni de cuánto dure el comportamiento. La calificación legal no cambia y no se publica como infracción leve (AMT1).
 - La severidad `grave` del informe es un criterio interno de la metodología. No cambia la calificación legal ni los topes de nota.
-- El informe no publica nuevas cuantías sancionadoras. La cuantía que muestra hoy es el máximo legal con su descargo; su retirada o mantenimiento está pendiente de decisión del desarrollador.
+- El informe no publica cuantías sancionadoras ni artículos sancionadores (dictamen 37 §6, AMT1): la retirada de la cuantía de 30.000 euros es decisión jurídica del abogado y no se reabre.

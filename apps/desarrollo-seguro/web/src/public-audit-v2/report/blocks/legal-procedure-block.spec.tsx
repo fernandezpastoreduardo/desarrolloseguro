@@ -22,13 +22,13 @@ describe("LegalProcedureBlock", () => {
     const region = screen.getByRole("region", { name: "Normativa y procedimiento" });
     expect(within(region).getAllByText(PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1)).toHaveLength(1);
     expect(container.querySelector("details")).toBeNull();
-    expect(container.textContent?.match(/€/gu)).toHaveLength(1);
+    expect(container.textContent?.match(/€/gu)).toBeNull();
   });
 
-  it("en el informe completo, el bloque común aparece una vez y la cuantía no se repite en las tarjetas", () => {
+  it("en el informe completo, el bloque común aparece una vez y no aparece cuantía (AMT1)", () => {
     const { container } = render(<PublicAuditReportFindingsSection report={legalPresentationReport()} />);
     expect(container.textContent?.split(PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1)).toHaveLength(2);
-    expect(container.textContent?.match(/€/gu)).toHaveLength(1);
+    expect(container.textContent?.match(/€/gu)).toBeNull();
     expect(container.querySelectorAll('a[href^="#"]')).toHaveLength(0);
   });
 });

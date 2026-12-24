@@ -45,7 +45,7 @@ describe("PublicServiceComparisonSection", () => {
     expect(screen.getByText("Versión del catálogo oficial aplicado:").parentElement).toHaveTextContent("2026-11");
   });
 
-  it("shows accredited legal evidence, sanction scale and source documents for a confirmed contradiction", async () => {
+  it("shows accredited legal evidence and source documents for a confirmed contradiction, without a sanction scale (AMT1)", async () => {
     const user = userEvent.setup();
     render(<PublicServiceComparisonSection
       comparison={comparison({
@@ -82,7 +82,7 @@ describe("PublicServiceComparisonSection", () => {
     expect(screen.getByText("Se confirmó una contradicción entre lo que declara el sitio y la documentación oficial de un proveedor.")).toBeVisible();
     expect(screen.getByText("Incumplimiento legal acreditado")).toBeVisible();
     expect(screen.getByText(/RGPD, artículos 5, 13\. Organismo competente: AEPD/u)).toBeVisible();
-    expect(screen.getByText(/20\.000 EUR/u)).toBeVisible();
+    expect(screen.queryByText(/Escala sancionadora prevista|20\.000 EUR/u)).toBeNull();
     expect(screen.getByRole("link", { name: "Reglamento (UE) 2016/679" })).toHaveAttribute("href", "https://eur-lex.europa.eu/eli/reg/2016/679/oj");
     await user.click(screen.getByText("Fuentes de los elementos legales"));
     expect(screen.getByRole("link", { name: "Política del proveedor" })).toBeVisible();

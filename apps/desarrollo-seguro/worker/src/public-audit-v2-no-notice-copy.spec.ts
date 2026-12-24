@@ -31,16 +31,27 @@ function dictamenSection4Copy(): { title: string; legalDescription: string[]; sp
   };
 }
 
+/** Literal aprobado por el abogado (dictamen 37 §6, «Texto: «…»»). AMT1 sustituye el párrafo jurídico del dictamen #10. */
+function approvedLegalLiteralV1(): string {
+  const dictamen = readFileSync(
+    new URL("../../../../agentic-guidelines/desarrollo-seguro/legal-dictamen-37-2026-12-24.md", import.meta.url),
+    "utf8",
+  );
+  const match = /Texto: «([^»]+)»/u.exec(dictamen);
+  if (!match?.[1]) throw new Error("dictamen_37_literal_missing");
+  return match[1];
+}
+
 describe("textos publicables de la regla de ausencia de aviso", () => {
-  it("coincide literalmente, párrafo a párrafo, con la sección 4 del dictamen #10", () => {
-    expect(PUBLIC_AUDIT_V2_NO_NOTICE_COPY).toEqual(dictamenSection4Copy());
+  it("mantiene título y descargo del dictamen #10 y usa el literal aprobado del dictamen 37 §6 (AMT1)", () => {
+    const dictamen10 = dictamenSection4Copy();
+    expect(PUBLIC_AUDIT_V2_NO_NOTICE_COPY.title).toBe(dictamen10.title);
+    expect(PUBLIC_AUDIT_V2_NO_NOTICE_COPY.specificDisclaimer).toEqual(dictamen10.specificDisclaimer);
+    expect(PUBLIC_AUDIT_V2_NO_NOTICE_COPY.legalDescription).toEqual([approvedLegalLiteralV1()]);
   });
 
-  it("mantiene la cuantía y el precepto del dictamen sin cifras de RGPD ni de 150.000 euros", () => {
+  it("no contiene cuantía, multa, artículos sancionadores ni cifras de RGPD (AMT1)", () => {
     const text = PUBLIC_AUDIT_V2_NO_NOTICE_COPY.legalDescription.join(" ");
-    expect(text).toContain("artículo 38.4.g");
-    expect(text).toContain("hasta 30.000 euros");
-    expect(text).toContain("artículo 43.1 de la LSSI");
-    expect(text).not.toMatch(/150\.000|20 M|4 %|Reglamento|RGPD/u);
+    expect(text).not.toMatch(/30\.000|euros|38\.4|39\.1|43\.1|multa|infracción administrativa leve|150\.000|20 M|4 %|Reglamento|RGPD/iu);
   });
 });
