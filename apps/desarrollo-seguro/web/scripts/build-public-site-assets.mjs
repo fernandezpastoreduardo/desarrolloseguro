@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as sass from "sass";
@@ -117,8 +117,10 @@ export async function buildPublicSiteAssets(outputDirectory = defaultOutputDirec
     if (!isFileMissing(error)) throw error;
   }
   if (appIndex !== null) {
-    appIndex = await inlineAppDocument(appIndex, (source) => readFile(resolveScriptPath(source, outputDirectory), "utf8"));
+    const inlined = await inlineAppDocument(appIndex, (source) => readFile(resolveScriptPath(source, outputDirectory), "utf8"));
+    appIndex = inlined.html;
     await writeFile(appIndexPath, appIndex);
+    await Promise.all(inlined.discarded.map((source) => rm(resolveScriptPath(source, outputDirectory))));
   }
   await Promise.all(publicAssets.map(async (asset) => {
     const source = await readFile(join(repositoryRoot, "desarrollo-seguro", asset));

@@ -13,6 +13,8 @@ Solo `dist/index.html`, el documento de `/app/` (y de sus rutas, `/app/v2/` incl
 
 Los módulos de entrada y diferidos, sus hojas y las imágenes no cambian. No se incrusta nada más.
 
+Una vez incrustado, la compilación elimina `assets/boot-*.js` de `dist`: ningún documento lo pide. `theme.js` se conserva (lo usan las páginas estáticas).
+
 ## Regla de seguridad
 
 - Cada `<script>` incrustado tiene su `'sha256-…'` en `script-src`; cada `<style>` incrustado, el suyo en `style-src`. El hash se calcula sobre el texto exacto que queda entre las etiquetas, con los saltos de línea normalizados a LF (lo que ve el navegador).
@@ -22,7 +24,19 @@ Los módulos de entrada y diferidos, sus hojas y las imágenes no cambian. No se
 
 ## Caché
 
-`/app/` se sirve con `no-store` (`static-cache-versioning.md`), así que `theme.js` (para `/app/`), el guion de arranque y la hoja de entrada se descargan en cada visita dentro del HTML; antes, el guion de arranque y la hoja se guardaban un año. `theme.js` sigue revalidándose con `ETag` en las páginas estáticas. No cambia ninguna cabecera de caché.
+`/app/` se sirve con `no-store` (`static-cache-versioning.md`): `theme.js` (para `/app/`), el guion de arranque y la hoja de entrada se descargan en cada visita dentro del HTML. No cambia ninguna cabecera de caché; `theme.js` sigue revalidándose con `ETag` en las páginas estáticas.
+
+Coste aceptado, medido en la tarea L1 (2026-12-24; las cifras varían con cada cambio de la hoja o de los guiones):
+
+| Recurso | Bruto | gzip | Caché perdida en `/app/` |
+|---|---|---|---|
+| HTML de `/app/`, antes | 1,3 kB | 0,7 kB | — |
+| HTML de `/app/`, ahora (`no-store`) | 39,9 kB | 9,3 kB | — |
+| Hoja de entrada | 34,5 kB | 7,1 kB | 1 año, `immutable` |
+| Guion de arranque | 1,3 kB | 0,7 kB | 1 año, `immutable` |
+| `theme.js` | 3,1 kB | 1,2 kB | revalidación con `ETag` |
+
+Cada visita repetida a `/app/` descarga unos 8,6 kB comprimidos más.
 
 ## Criterios de aceptación
 

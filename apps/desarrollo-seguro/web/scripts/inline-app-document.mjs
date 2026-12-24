@@ -4,7 +4,8 @@
 
 const RESOURCES = [
   { element: "script", source: /^\/desarrollo-seguro\/theme\.js$/u },
-  { element: "script", source: /^\/app\/assets\/boot-[0-9a-f]{8}\.js$/u },
+  // El guion de arranque solo existe para incrustarse: una vez dentro, nadie lo pide.
+  { element: "script", source: /^\/app\/assets\/boot-[0-9a-f]{8}\.js$/u, discard: true },
   { element: "style", source: /^\/app\/assets\/index-[\w-]+\.css$/u },
 ];
 
@@ -27,20 +28,23 @@ function embed(element, content) {
   return `<${element}>${text}</${element}>`;
 }
 
+// Devuelve el documento y las rutas cuyo fichero sobra una vez incrustado.
 export async function inlineAppDocument(html, readResource) {
   let result = html;
-  for (const { element, source } of RESOURCES) {
+  const discarded = [];
+  for (const { element, source, discard } of RESOURCES) {
     const tags = [...result.matchAll(TAGS[element])].filter((match) => source.test(match.groups.source));
     if (tags.length !== 1) throw new Error(`app_index_inline_tag_missing:${source.source}`);
     const [tag] = tags;
     const embedded = embed(element, await readResource(tag.groups.source));
     result = result.slice(0, tag.index) + embedded + result.slice(tag.index + tag[0].length);
+    if (discard) discarded.push(tag.groups.source);
   }
   const markup = result.replace(/<(script|style)>[\s\S]*?<\/\1>/giu, "");
   if (/<script\b[^>]*\bsrc=|<link\b[^>]*\brel="stylesheet"/iu.test(markup)) {
     throw new Error("app_index_inline_tag_left");
   }
-  return result;
+  return { html: result, discarded };
 }
 
 export function embeddedContents(html, element) {

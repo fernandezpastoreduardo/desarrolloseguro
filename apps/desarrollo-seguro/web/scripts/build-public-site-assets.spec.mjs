@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -31,6 +31,8 @@ async function buildApp({ html = APP_HTML, boot = BOOT, css = CSS } = {}) {
     return {
       html: await readFile(join(directory, "index.html"), "utf8"),
       policy: header.match(/Content-Security-Policy "([^"]+)"/u)[1],
+      assets: await readdir(join(directory, "assets")),
+      publicFiles: await readdir(join(directory, "desarrollo-seguro")),
     };
   } finally {
     await rm(directory, { recursive: true, force: true });
@@ -55,6 +57,12 @@ test("the CSP authorizes exactly the inlined content, without unsafe-inline", as
   assert.deepEqual(directive(policy, "style-src"), ["'self'", hashOf(CSS)]);
   for (const content of [theme, BOOT]) assert.ok(directive(policy, "script-src").includes(hashOf(content)));
   assert.doesNotMatch(policy, /unsafe-inline|unsafe-hashes/u);
+});
+
+test("the inlined boot script is removed from the distribution and theme.js stays for the static pages", async () => {
+  const { assets, publicFiles } = await buildApp();
+  assert.deepEqual(assets.filter((name) => name.startsWith("boot-")), []);
+  assert.ok(publicFiles.includes("theme.js"));
 });
 
 test("line endings are normalized to what the browser hashes", async () => {
