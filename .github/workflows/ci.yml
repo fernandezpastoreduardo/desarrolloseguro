@@ -196,9 +196,14 @@ jobs:
         run: pnpm test:e2e
         env:
           DS_E2E_PORT: "4173"
+      - name: Build web app (also used by the build browser tests and Lighthouse)
+        run: pnpm --filter @desarrolloseguro/web build
+      - name: Run browser tests against the build with the real CSP
+        run: pnpm --filter @desarrolloseguro/web test:e2e:build
       - name: Run privacy-preserving Lighthouse laboratory gate
         run: pnpm test:lighthouse
         env:
+          LIGHTHOUSE_USE_PREBUILT_DIST: "true"
           LIGHTHOUSE_JSON_OUTPUT_DIR: ${{ runner.temp }}/lighthouse-json
       - name: Preserve Lighthouse JSON reports
         if: always()

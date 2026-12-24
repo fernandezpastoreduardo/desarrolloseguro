@@ -65,6 +65,11 @@ test("the inlined boot script is removed from the distribution and theme.js stay
   assert.ok(publicFiles.includes("theme.js"));
 });
 
+test("the inlined entry stylesheet is removed from the distribution, as the boot script is", async () => {
+  const { assets } = await buildApp();
+  assert.deepEqual(assets.filter((name) => name.startsWith("index-")), []);
+});
+
 test("line endings are normalized to what the browser hashes", async () => {
   const { html, policy } = await buildApp({ boot: "a();\r\nb();\r\n" });
   assert.ok(html.includes("<script>a();\nb();\n</script>"));

@@ -4,9 +4,9 @@
 
 const RESOURCES = [
   { element: "script", source: /^\/desarrollo-seguro\/theme\.js$/u },
-  // El guion de arranque solo existe para incrustarse: una vez dentro, nadie lo pide.
+  // El guion de arranque y la hoja de entrada solo existen para incrustarse: una vez dentro, nadie los pide.
   { element: "script", source: /^\/app\/assets\/boot-[0-9a-f]{8}\.js$/u, discard: true },
-  { element: "style", source: /^\/app\/assets\/index-[\w-]+\.css$/u },
+  { element: "style", source: /^\/app\/assets\/index-[\w-]+\.css$/u, discard: true },
 ];
 
 const TAGS = {

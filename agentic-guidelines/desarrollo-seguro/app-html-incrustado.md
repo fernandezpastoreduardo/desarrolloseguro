@@ -13,7 +13,7 @@ Solo `dist/index.html`, el documento de `/app/` (y de sus rutas, `/app/v2/` incl
 
 Los módulos de entrada y diferidos, sus hojas y las imágenes no cambian. No se incrusta nada más.
 
-Una vez incrustado, la compilación elimina `assets/boot-*.js` de `dist`: ningún documento lo pide. `theme.js` se conserva (lo usan las páginas estáticas).
+Una vez incrustado, la compilación elimina `assets/boot-*.js` e `assets/index-*.css` de `dist`: ningún documento los pide. La hoja de entrada se emite primero (lo hace Vite) y se descarta después, así que no queda en el despliegue. `theme.js` se conserva (lo usan las páginas estáticas).
 
 ## Regla de seguridad
 
@@ -42,4 +42,6 @@ Cada visita repetida a `/app/` descarga unos 8,6 kB comprimidos más.
 
 - `node --test scripts/build-public-site-assets.spec.mjs` (en `web/`) y `node scripts/test-public-style-src-policy.mjs` pasan. El segundo falla con un hash que no corresponda al contenido, con un `<style>` sin hash y con `'unsafe-inline'`.
 - Con la CSP real, `/app/`, `/app/v2/`, el informe y el progreso se pintan sin violaciones ni errores a 390 y 1440 px, con `scrollWidth === innerWidth`.
+- E2E contra build (`pnpm test:e2e:build`, en el job e2e de CI tras compilar `web`): `/app/` y la portada (`/desarrollo-seguro/`) servidas desde `dist` con la política de `nginx-security-headers.conf` no producen **ninguna** violación. Se escucha `securitypolicyviolation` en cada documento y los mensajes de consola que Chromium emite al bloquear («Content Security Policy», «Refused to»). Para que el recorrido no pase en vacío, `/app/` debe haber renderizado su raíz y ambas páginas deben tener hojas con reglas aplicadas. Debe fallar con un hash erróneo en `style-src` y con un `<style>` sin hash (probado en local; ver el informe L1).
+- `dist` no contiene `assets/index-*.css` tras la compilación (`build-public-site-assets.spec.mjs`).
 - Los umbrales de `lighthouse-laboratory.md` no cambian.
