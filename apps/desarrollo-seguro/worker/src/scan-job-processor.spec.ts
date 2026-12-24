@@ -795,6 +795,50 @@ describe("ScanJobProcessor", () => {
     );
   });
 
+  it("rejects an invalid progress event and persists only the generic executor failure", async () => {
+    const store = makeStore(JOB);
+    const updateScanProgress = vi.fn().mockResolvedValue(true);
+    const executor = {
+      execute: vi.fn(async (
+        _job: ClaimedScanJob,
+        _signal: AbortSignal,
+        onProgress?: (event: unknown) => Promise<void>,
+      ) => {
+        await onProgress?.({ aspect: "not-an-aspect", state: "running" });
+        return RESULT;
+      }),
+    };
+    const processor = new ScanJobProcessor(
+      { ...store, updateScanProgress } as typeof store & { updateScanProgress: typeof updateScanProgress },
+      executor,
+    );
+
+    await expect(processor.processNext()).resolves.toBe("retrying");
+    expect(updateScanProgress).toHaveBeenCalledOnce();
+    expect(updateScanProgress).toHaveBeenCalledWith(
+      JOB.id,
+      JOB.leaseToken,
+      expect.objectContaining({
+        aspects: expect.objectContaining({ ethics: "pending" }),
+      }),
+    );
+    expect(store.completeScan).not.toHaveBeenCalled();
+    expect(store.failScan).toHaveBeenCalledWith(
+      JOB.id,
+      JOB.leaseToken,
+      "executor_failed",
+      3,
+      { stage: "executor", code: "executor_application_failed" },
+    );
+    expect(JSON.stringify(vi.mocked(store.failScan).mock.calls)).not.toContain(
+      "scan_progress_event_invalid",
+    );
+  });
+
+  it.todo("stops with lease_lost when the progress update reports a replaced lease — PENDIENTE: la prueba fijaba un intento de failScan con token obsoleto, que es un hueco y no el comportamiento deseado; rehacer cuando el processor no escriba con un lease perdido");
+
+  it.todo("does not leave a claimed job unclosed when its hostname is invalid — PENDIENTE: hoy el trabajo queda reclamado sin fallar ni liberar hasta que caduque el lease (recoverExpiredLeases); la prueba fijaba ese defecto; rehacer cuando el processor cierre o libere el trabajo");
+
   function makeStore(job: ClaimedScanJob | null): ScanJobStore & {
     claimNextScan: ReturnType<typeof vi.fn>;
     recoverExpiredLeases: ReturnType<typeof vi.fn>;
