@@ -147,12 +147,13 @@ export function createTransportV1NetworkObserver(
         let certificateForensicsRejection: TlsCertificateForensicsWireRejectionV1 | undefined;
         if (forensicsSource !== undefined) {
           try {
-            const chain = summarizeTlsPeerCertificateChainV1(forensicsSource.peer);
+            const chain = summarizeTlsPeerCertificateChainV1(forensicsSource.peer, hostname);
             const read = readTlsCertificateForensicsWireV1({
               host: hostname,
               observedAt: new Date().toISOString(),
               authorizationErrorCode: forensicsSource.authorizationError,
               derivedCategory: reason ?? null,
+              hostCertificateRelation: chain.hostCertificateRelation,
               leaf: chain.leaf,
               chainSha256: chain.chainSha256,
               trustStore: dependencies.httpsCa === undefined ? "node_default_root_store" : "custom_ca_bundle",

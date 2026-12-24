@@ -14,6 +14,8 @@ CREATE TABLE public.ds_tls_certificate_forensics (
     CHECK (authorization_error_code ~ '^[A-Z][A-Z0-9_]{0,63}$'),
   derived_category text NULL
     CHECK (derived_category IN ('expired', 'self_signed', 'hostname_mismatch', 'not_verifiable')),
+  -- Conservación selectiva (decidido por el abogado, dictamen 32): CN y SAN solo si la hoja no cubre el host.
+  host_certificate_relation text NOT NULL CHECK (host_certificate_relation IN ('covered', 'not_covered')),
   leaf_sha256 text NOT NULL
     CHECK (leaf_sha256 ~ '^[0-9A-F]{2}(:[0-9A-F]{2}){31}$'),
   leaf_common_name text NULL CHECK (leaf_common_name IS NULL OR length(leaf_common_name) BETWEEN 1 AND 256),
@@ -27,7 +29,9 @@ CREATE TABLE public.ds_tls_certificate_forensics (
   chain_sha256 text[] NOT NULL
     CHECK (cardinality(chain_sha256) BETWEEN 1 AND 10 AND chain_sha256[1] = leaf_sha256),
   trust_store text NOT NULL CHECK (trust_store IN ('node_default_root_store', 'custom_ca_bundle')),
-  CHECK (expires_at = observed_at + interval '2160 hours')
+  CHECK (expires_at = observed_at + interval '2160 hours'),
+  CHECK (host_certificate_relation = 'not_covered'
+    OR (leaf_common_name IS NULL AND cardinality(leaf_subject_alt_names) = 0))
 );
 
 CREATE INDEX ds_tls_certificate_forensics_expires_at
@@ -55,3 +59,27 @@ $$;
 
 REVOKE ALL ON TABLE public.ds_tls_certificate_forensics FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.ds_purge_tls_certificate_forensics_v1(timestamptz) FROM PUBLIC;
+
+-- El diagnóstico de transport-v1 añade a DS-TLS-01 la causa cerrada del fallo del certificado, que el contrato de core
+-- ya declara. Sin esta regla, un análisis con certificado inválido no se puede completar. La vista pública no la expone.
+DO $$
+DECLARE
+  function_definition text;
+  updated_definition text;
+BEGIN
+  SELECT pg_get_functiondef('public.ds_validate_check_result_before_insert()'::regprocedure)
+  INTO function_definition;
+
+  updated_definition := replace(function_definition,
+    $old$WHEN 'hostnameMatches' THEN 'boolean'$old$,
+    $new$WHEN 'hostnameMatches' THEN 'boolean'
+        WHEN 'certificateFailureReason' THEN 'enum:expired,self_signed,hostname_mismatch,not_verifiable'$new$);
+
+  IF updated_definition = function_definition
+    OR position('certificateFailureReason' IN updated_definition) = 0 THEN
+    RAISE EXCEPTION 'certificate_failure_reason_contract_extension_failed';
+  END IF;
+
+  EXECUTE updated_definition;
+END;
+$$;

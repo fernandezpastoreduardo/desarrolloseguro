@@ -13,6 +13,7 @@ const validInput = (): TlsCertificateForensicsInputV1 => ({
   observedAt: "2026-12-24T10:00:00.000Z",
   authorizationErrorCode: "CERT_HAS_EXPIRED",
   derivedCategory: "expired",
+  hostCertificateRelation: "not_covered",
   leaf: {
     sha256: FINGERPRINT,
     commonName: "sitio.example",
@@ -32,7 +33,7 @@ describe("internal TLS certificate forensics (TLS-E)", () => {
     const record = buildTlsCertificateForensicsV1(validInput());
     expect(record.expiresAt).toBe("2027-03-24T10:00:00.000Z");
     expect(Object.keys(record).sort()).toEqual([
-      "authorizationErrorCode", "chainSha256", "derivedCategory", "expiresAt", "host", "leaf", "observedAt", "trustStore",
+      "authorizationErrorCode", "chainSha256", "derivedCategory", "expiresAt", "host", "hostCertificateRelation", "leaf", "observedAt", "trustStore",
     ]);
     expect(Object.keys(record.leaf).sort()).toEqual([
       "commonName", "issuerCommonName", "issuerOrganization", "sha256", "subjectAltNames", "validFrom", "validTo",
@@ -49,7 +50,25 @@ describe("internal TLS certificate forensics (TLS-E)", () => {
     expect(() => buildTlsCertificateForensicsV1({ ...validInput(), remoteAddress: "203.0.113.7" } as never)).toThrow(/unexpected field/u);
   });
 
+  it("keeps CN and SAN only when the certificate does not cover the examined host (dictamen 32)", () => {
+    const covered = { ...validInput(), hostCertificateRelation: "covered" as const };
+    const bare = { ...covered, leaf: { ...covered.leaf, commonName: null, subjectAltNames: [] } };
+    expect(buildTlsCertificateForensicsV1(bare).leaf).toMatchObject({ commonName: null, subjectAltNames: [] });
+    expect(() => buildTlsCertificateForensicsV1({ ...covered, leaf: { ...bare.leaf, commonName: "sitio.example" } })).toThrow(/covers the host/u);
+    expect(() => buildTlsCertificateForensicsV1({ ...covered, leaf: { ...bare.leaf, subjectAltNames: ["DNS:tercero.example"] } })).toThrow(/covers the host/u);
+    expect(buildTlsCertificateForensicsV1(validInput()).leaf.subjectAltNames).toEqual(validInput().leaf.subjectAltNames);
+  });
+
+  it.each(["IP Address:203.0.113.7", "email:persona@example.net", "URI:https://example.net/u"])(
+    "rejects a subject alternative name that is not a DNS name: %s",
+    (entry) => {
+      expect(() => buildTlsCertificateForensicsV1({ ...validInput(), leaf: { ...validInput().leaf, subjectAltNames: [entry] } })).toThrow(/DNS/u);
+    },
+  );
+
   it.each([
+    ["an unknown host relation", (input: TlsCertificateForensicsInputV1) => ({ ...input, hostCertificateRelation: "maybe" as never })],
+    ["a missing host relation", (input: TlsCertificateForensicsInputV1) => ({ ...input, hostCertificateRelation: undefined as never })],
     ["a fingerprint with the wrong length", (input: TlsCertificateForensicsInputV1) => ({ ...input, leaf: { ...input.leaf, sha256: "AB:CD" } })],
     ["a lowercase fingerprint", (input: TlsCertificateForensicsInputV1) => ({ ...input, leaf: { ...input.leaf, sha256: FINGERPRINT.toLowerCase() } })],
     ["a chain entry that is not a fingerprint", (input: TlsCertificateForensicsInputV1) => ({ ...input, chainSha256: ["nope"] })],

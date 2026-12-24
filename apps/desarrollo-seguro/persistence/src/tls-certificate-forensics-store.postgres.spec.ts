@@ -43,6 +43,7 @@ function recordObservedAt(observedAt: Date, host: string): TlsCertificateForensi
     observedAt: observedAt.toISOString(),
     authorizationErrorCode: "CERT_HAS_EXPIRED",
     derivedCategory: "expired",
+    hostCertificateRelation: "not_covered",
     leaf: {
       sha256: FINGERPRINT,
       commonName: host,
@@ -144,6 +145,21 @@ describePostgres("TLS certificate forensics store (PostgreSQL)", () => {
       new PostgresTlsCertificateForensicsStore(worker).save(jobId, { ...record, expiresAt: "2099-01-01T00:00:00.000Z" }),
     ).rejects.toThrow(TypeError);
     await expect(new PostgresTlsCertificateForensicsStore(worker).save("not-a-uuid", record)).rejects.toThrow(TypeError);
+  });
+
+  it("refuses in the database to keep CN or SAN for a certificate that covers the host (dictamen 32)", async () => {
+    const hostname = `tls-e-${randomUUID().replaceAll("-", "")}.example.org`;
+    const jobId = await createJob(admin, hostname);
+    const insert = (relation: string, commonName: string | null, names: string[]) => admin.query(
+      `INSERT INTO ds_tls_certificate_forensics (job_id, host, observed_at, expires_at, authorization_error_code,
+         host_certificate_relation, leaf_sha256, leaf_common_name, leaf_subject_alt_names, chain_sha256, trust_store)
+       VALUES ($1, $2, now(), now() + interval '2160 hours', 'CERT_HAS_EXPIRED', $3, $4, $5, $6, ARRAY[$4::text], 'node_default_root_store')`,
+      [jobId, hostname, relation, FINGERPRINT, commonName, names],
+    );
+    await expect(insert("covered", hostname, [])).rejects.toMatchObject({ code: "23514" });
+    await expect(insert("covered", null, [`DNS:${hostname}`])).rejects.toMatchObject({ code: "23514" });
+    await expect(insert("maybe", null, [])).rejects.toMatchObject({ code: "23514" });
+    await expect(insert("covered", null, [])).resolves.toMatchObject({ rowCount: 1 });
   });
 
   it("purges exactly the records whose 90-day expiry has passed", async () => {

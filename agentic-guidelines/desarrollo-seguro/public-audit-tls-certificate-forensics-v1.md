@@ -22,8 +22,9 @@ Cada registro corresponde a una observación de la sonda `transport-v1` con el d
 | `authorizationErrorCode` | Código original de Node (`socket.authorizationError`), sin traducir. |
 | `derivedCategory` | `expired`, `self_signed`, `hostname_mismatch`, `not_verifiable` o `null` si el código no está en la tabla de categorías. Nunca se infiere. |
 | `leaf.sha256` | Huella SHA-256 del certificado hoja, formato `AA:BB:…` (32 bytes). |
-| `leaf.commonName` | CN del sujeto de la hoja, o `null` si no consta. |
-| `leaf.subjectAltNames` | Entradas SAN de la hoja tal como las devuelve Node (`DNS:…`, `IP Address:…`). Lista vacía si no hay. |
+| `hostCertificateRelation` | `covered` o `not_covered`: si los nombres de la hoja cubren el host examinado, con la misma regla que Node (`tls.checkServerIdentity`), sea cual sea el código de error informado. |
+| `leaf.commonName` | CN del sujeto, **solo con `not_covered`**; en otro caso `null`. |
+| `leaf.subjectAltNames` | Entradas SAN `DNS:…`, **solo con `not_covered`**; en otro caso lista vacía. |
 | `leaf.issuerCommonName` / `leaf.issuerOrganization` | CN y O del emisor de la hoja, o `null`. |
 | `leaf.validFrom` / `leaf.validTo` | Fechas de validez en ISO 8601 UTC, o `null` si el formato no puede interpretarse. |
 | `chainSha256` | Huellas SHA-256 de la cadena **tal como la presentó el servidor**, de la hoja a la raíz (máximo 10). |
@@ -32,6 +33,17 @@ Cada registro corresponde a una observación de la sonda `transport-v1` con el d
 ### Almacén de confianza
 
 El handshake de diagnóstico usa la misma opción `ca` que el handshake estricto. Así, la categoría y el almacén registrado describen la misma validación. Sin `ca` configurada, el almacén es el de Node (`node_default_root_store`); con ella, `custom_ca_bundle`.
+
+## Conservación selectiva a 90 días (decidido por el abogado, dictamen 32)
+
+- **Se conserva:** host examinado, huella SHA-256, emisor, fechas de validez y relación host–certificado.
+- **CN y SAN:** solo cuando son relevantes para demostrar una discrepancia o hallazgo, es decir, cuando la hoja no cubre el host. Si lo cubre (caducado, autofirmado, cadena no verificable), no se guardan. De los SAN solo las entradas `DNS:`; las de IP, correo, URI u otro tipo nunca.
+- **No se guardan por defecto:** número de serie, IP, cabeceras completas ni SAN irrelevantes.
+- **Huellas (hashes) de nombres:** solo serían evidencia adicional, nunca la única. Hoy no se guarda ninguna.
+- **Acceso y publicación:** fuera de la API y del informe público; acceso controlado (ningún rol de aplicación puede leer la tabla).
+- **Borrado:** a los 90 días, salvo reclamación. **La excepción por reclamación no está implementada** (véase Límites).
+- La regla se aplica en el resumen del certificado (broker), se revalida en `buildTlsCertificateForensicsV1` (canal y almacén) y la impone un `CHECK` de la migración 100.
+- El emisor se conserva siempre: en un certificado autofirmado coincide con el sujeto.
 
 ## Lo que no se registra
 
@@ -104,11 +116,13 @@ El registro sale del broker de egreso (sin BD, dentro del sandbox) por el mismo 
 11. Un fallo de escritura no cambia el resultado del análisis y deja solo el evento `tls_certificate_forensics_store_failed` con el `jobId`.
 12. Canal hostil: un registro con `jobId` inyectado, campos extra, tipos erróneos, tamaños excesivos o cadena que no empieza por la hoja no tumba el análisis y se cuenta con su motivo cerrado, sin contenido (pruebas `transport-v1-tls-forensics-channel.spec.ts`, `transport-v1-egress-broker.tls-forensics.spec.ts`, `transport-v1-egress-ipc.spec.ts`, `parseTlsCertificateForensicsWireV1`, `readTlsCertificateForensicsWireV1` y `scan-job-processor.tls-forensics.spec.ts`).
 13. Recorrido integrado en PostgreSQL 19: procesador real + almacén real reclaman un trabajo de `ds_scan_jobs`, completan el análisis y dejan una fila ligada a ese `jobId`; un `jobId` del ejecutor no llega a la tabla (`scan-job-processor.tls-forensics.postgres.spec.ts`).
-14. Salto IPC: la sonda `tls` atraviesa el socket del broker con el registro íntegro o con su motivo de descarte, y la evidencia sigue vacía (`transport-v1-egress-ipc.spec.ts`).
+14. Un análisis `transport-v1` con certificado inválido se completa: la base de datos admite la causa cerrada `certificateFailureReason` en `DS-TLS-01` (migración 100), la vista pública no la expone y el registro queda ligado al trabajo (`scan-job-processor.tls-forensics.postgres.spec.ts`).
+15. Salto IPC: la sonda `tls` atraviesa el socket del broker con el registro íntegro o con su motivo de descarte, y la evidencia sigue vacía (`transport-v1-egress-ipc.spec.ts`).
 
 ## Límites
 
 - Las pruebas no cubren un almacén real de producción ni el borrado físico al vencer el plazo en un entorno desplegado.
 - El registro lo produce el observador dentro del broker de egreso (sin BD) y llega al proceso de confianza por el canal del ejecutor descrito arriba. El broker sigue sin credenciales de BD y no se amplían permisos, redes ni montajes.
 - Las pruebas de la sonda usan certificados sintéticos en loopback; no se ha probado contra ningún host real.
+- **Reclamación:** la purga borra todo lo caducado. Conservar un registro por una reclamación exige un mecanismo nuevo (retención marcada por fila, con motivo, fecha de revisión legal, rol autorizado y purga que la respete); está pendiente de decisión y no se ha implementado.
 - El tope técnico de 50 sigue sin aplicarse y queda pendiente hasta que los hechos reproducidos en el host examinado permitan acreditar sus condiciones.

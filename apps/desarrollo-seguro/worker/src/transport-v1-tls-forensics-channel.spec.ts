@@ -10,6 +10,7 @@ const WIRE_RECORD = {
   observedAt: "2026-12-24T10:00:00.000Z",
   authorizationErrorCode: "CERT_HAS_EXPIRED",
   derivedCategory: "expired",
+  hostCertificateRelation: "not_covered",
   leaf: {
     sha256: FINGERPRINT,
     commonName: "sample.example.net",

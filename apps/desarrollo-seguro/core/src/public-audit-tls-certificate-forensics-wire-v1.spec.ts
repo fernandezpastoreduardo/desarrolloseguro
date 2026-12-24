@@ -13,6 +13,7 @@ const validWire = (): TlsCertificateForensicsInputV1 => ({
   observedAt: "2026-12-24T10:00:00.000Z",
   authorizationErrorCode: "CERT_HAS_EXPIRED",
   derivedCategory: "expired",
+  hostCertificateRelation: "not_covered",
   leaf: {
     sha256: FINGERPRINT,
     commonName: "sample.example.net",
@@ -74,6 +75,7 @@ describe("TLS certificate forensics wire record (TLS-E, strict channel)", () => 
       host: wire.host,
       observedAt: wire.observedAt,
       authorizationErrorCode: wire.authorizationErrorCode,
+      hostCertificateRelation: wire.hostCertificateRelation,
       leaf: wire.leaf,
       chainSha256: wire.chainSha256,
       trustStore: wire.trustStore,

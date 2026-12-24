@@ -1,9 +1,10 @@
-import type { DetailedPeerCertificate } from "node:tls";
-import type { TlsCertificateLeafFactsV1 } from "@desarrolloseguro/core";
+import { checkServerIdentity, type DetailedPeerCertificate } from "node:tls";
+import type { TlsCertificateHostRelationV1, TlsCertificateLeafFactsV1 } from "@desarrolloseguro/core";
 
 const MAX_CHAIN_LENGTH = 10;
 
 export type TlsPeerCertificateChainFactsV1 = {
+  readonly hostCertificateRelation: TlsCertificateHostRelationV1;
   readonly leaf: TlsCertificateLeafFactsV1;
   /** Fingerprints in the order the server presented them, leaf first, following issuerCertificate. */
   readonly chainSha256: readonly string[];
@@ -11,9 +12,13 @@ export type TlsPeerCertificateChainFactsV1 = {
 
 /**
  * Reads the facts of the leaf and the presented chain from Node's peer certificate. Only the minimal set reaches the
- * record; unreadable dates or names become null and a missing fingerprint throws instead of being guessed.
+ * record; unreadable dates or names become null and a missing fingerprint throws instead of being guessed. CN and SAN
+ * are kept only when they show that the certificate does not cover the examined host, and only DNS entries.
  */
-export function summarizeTlsPeerCertificateChainV1(peer: DetailedPeerCertificate): TlsPeerCertificateChainFactsV1 {
+export function summarizeTlsPeerCertificateChainV1(
+  peer: DetailedPeerCertificate,
+  hostname: string,
+): TlsPeerCertificateChainFactsV1 {
   if (typeof peer.fingerprint256 !== "string") {
     throw new TypeError("peer certificate has no SHA-256 fingerprint");
   }
@@ -25,11 +30,14 @@ export function summarizeTlsPeerCertificateChainV1(peer: DetailedPeerCertificate
     if (!next || typeof next.fingerprint256 !== "string" || next.fingerprint256 === current.fingerprint256) break;
     current = next;
   }
+  // La misma regla de nombres que aplica Node al verificar, independiente del primer error que haya informado.
+  const covered = checkServerIdentity(hostname, peer) === undefined;
   return {
+    hostCertificateRelation: covered ? "covered" : "not_covered",
     leaf: {
       sha256: peer.fingerprint256,
-      commonName: firstText(peer.subject?.CN),
-      subjectAltNames: splitSubjectAltNames(peer.subjectaltname),
+      commonName: covered ? null : firstText(peer.subject?.CN),
+      subjectAltNames: covered ? [] : splitSubjectAltNames(peer.subjectaltname).filter((entry) => entry.startsWith("DNS:")),
       issuerCommonName: firstText(peer.issuer?.CN),
       issuerOrganization: firstText(peer.issuer?.O),
       validFrom: parseCertificateDate(peer.valid_from),

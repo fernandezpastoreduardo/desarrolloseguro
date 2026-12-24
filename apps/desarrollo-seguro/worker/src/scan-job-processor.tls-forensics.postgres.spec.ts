@@ -2,6 +2,7 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PostgresScanStore, PostgresTlsCertificateForensicsStore } from "@desarrolloseguro/persistence";
 import { ScanJobProcessor, type ScanExecutor } from "./scan-job-processor.js";
+import { TransportV1NetworkExecutor, type TransportV1ObservationSource } from "./transport-v1-executor.js";
 
 // Recorrido integrado: reclamar trabajo real → ejecutor (simulado) → completar en BD → guardar el registro TLS-E
 // con el jobId asignado por el procesador. Solo se ejecuta contra el clúster PostgreSQL aislado del laboratorio.
@@ -17,6 +18,7 @@ const WIRE_RECORD = {
   observedAt: "2026-12-24T10:00:00.000Z",
   authorizationErrorCode: "CERT_HAS_EXPIRED",
   derivedCategory: "expired" as const,
+  hostCertificateRelation: "not_covered" as const,
   leaf: {
     sha256: FINGERPRINT,
     commonName: HOSTNAME,
@@ -141,6 +143,38 @@ describeIsolatedPostgres.sequential("ScanJobProcessor stores the TLS-E record ov
     await expect(processor.processNext()).resolves.toBe("idle");
     const rows = await pool.query("SELECT job_id FROM ds_tls_certificate_forensics");
     expect(rows.rows).toHaveLength(0);
+  });
+
+  it("completes a transport-v1 scan whose certificate failed and keeps both the reason and the record", async () => {
+    const hostname = "tls-transport.example.net";
+    await store.ensureDomain(hostname, "on_demand", "transport-v1");
+    const queued = await store.ensureFreshScan({ hostname, profileVersion: "transport-v1", trigger: "requested" });
+    if (queued.kind !== "queued") throw new Error("expected_queued_scan_job");
+    const failed = { requestsCount: 1, bytesCount: 0, errorCode: "tls_certificate_invalid" as const };
+    const source: TransportV1ObservationSource = {
+      sourceKind: "network",
+      observeDns: async () => ({ evidence: { addressClass: "public", aRecordCount: 1, aaaaRecordCount: 0 }, requestsCount: 0, bytesCount: 0 }),
+      observeTls: async () => ({
+        ...failed,
+        evidence: { certificateFailureReason: "expired" },
+        certificateForensics: { ...WIRE_RECORD, host: hostname },
+      }),
+      observeHttp: async () => ({ ...failed, evidence: {} }),
+      observeHeaders: async () => ({ ...failed, evidence: {} }),
+    };
+    const processor = new ScanJobProcessor(
+      store, new TransportV1NetworkExecutor(source), undefined, undefined, undefined, undefined, forensics);
+
+    await expect(processor.processNext()).resolves.toBe("completed");
+
+    const reason = await pool.query<{ reason: string }>(
+      "SELECT evidence_json->>'certificateFailureReason' AS reason FROM ds_check_results WHERE control_id = 'DS-TLS-01'");
+    expect(reason.rows).toEqual([{ reason: "expired" }]);
+    const published = await pool.query(
+      "SELECT 1 FROM ds_public_check_results WHERE evidence_json ? 'certificateFailureReason'");
+    expect(published.rows).toHaveLength(0);
+    const rows = await pool.query<{ job_id: string }>("SELECT job_id FROM ds_tls_certificate_forensics");
+    expect(rows.rows).toEqual([{ job_id: queued.jobId }]);
   });
 
   async function enqueue(hostname: string): Promise<string> {

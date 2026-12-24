@@ -680,7 +680,8 @@ describe("certificate failure diagnosis", () => {
       host: HOSTNAME,
       authorizationErrorCode: "CERT_HAS_EXPIRED",
       derivedCategory: "expired",
-      leaf: { sha256: FORENSIC_LEAF_FINGERPRINT, commonName: HOSTNAME, subjectAltNames: [`DNS:${HOSTNAME}`] },
+      hostCertificateRelation: "covered",
+      leaf: { sha256: FORENSIC_LEAF_FINGERPRINT, commonName: null, subjectAltNames: [] },
       chainSha256: [FORENSIC_LEAF_FINGERPRINT],
       trustStore: "node_default_root_store",
     });

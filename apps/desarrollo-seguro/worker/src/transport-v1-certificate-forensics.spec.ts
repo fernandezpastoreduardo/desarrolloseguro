@@ -112,10 +112,12 @@ describe("transport-v1 certificate forensics on real synthetic certificates", ()
     const { authorizationError, peer } = await handshake(expired, true);
     expect(authorizationError).toBe("CERT_HAS_EXPIRED");
 
-    const facts = summarizeTlsPeerCertificateChainV1(peer);
+    const facts = summarizeTlsPeerCertificateChainV1(peer, SERVER_NAME);
     expect(facts.leaf.sha256).toBe(expired.fingerprint);
-    expect(facts.leaf.commonName).toBe(SERVER_NAME);
-    expect(facts.leaf.subjectAltNames).toEqual([`DNS:${SERVER_NAME}`]);
+    // El certificado cubre el host: el hallazgo es la caducidad, así que CN y SAN no se conservan.
+    expect(facts.hostCertificateRelation).toBe("covered");
+    expect(facts.leaf.commonName).toBeNull();
+    expect(facts.leaf.subjectAltNames).toEqual([]);
     expect(facts.leaf.issuerCommonName).toBe("Autoridad de prueba");
     expect(facts.leaf.validFrom).toBe("2020-01-01T00:00:00.000Z");
     expect(facts.leaf.validTo).toBe("2021-01-01T00:00:00.000Z");
@@ -126,7 +128,7 @@ describe("transport-v1 certificate forensics on real synthetic certificates", ()
   it("records a self-signed certificate by its default-store verification error", async () => {
     const { authorizationError, peer } = await handshake(selfSigned, false);
     expect(authorizationError).toBe("DEPTH_ZERO_SELF_SIGNED_CERT");
-    const facts = summarizeTlsPeerCertificateChainV1(peer);
+    const facts = summarizeTlsPeerCertificateChainV1(peer, SERVER_NAME);
     expect(facts.leaf.sha256).toBe(selfSigned.fingerprint);
     expect(facts.chainSha256).toEqual([selfSigned.fingerprint]);
   });
@@ -134,22 +136,34 @@ describe("transport-v1 certificate forensics on real synthetic certificates", ()
   it("records a name that does not match the examined host", async () => {
     const { authorizationError, peer } = await handshake(mismatch, true);
     expect(authorizationError).toBe("ERR_TLS_CERT_ALTNAME_INVALID");
-    const facts = summarizeTlsPeerCertificateChainV1(peer);
+    const facts = summarizeTlsPeerCertificateChainV1(peer, SERVER_NAME);
     expect(facts.leaf.sha256).toBe(mismatch.fingerprint);
+    expect(facts.hostCertificateRelation).toBe("not_covered");
+    expect(facts.leaf.commonName).toBe(OTHER_NAME);
+    expect(facts.leaf.subjectAltNames).toEqual([`DNS:${OTHER_NAME}`]);
+  });
+
+  it("keeps only the DNS names that show the mismatch, never IP, mail or URI entries", () => {
+    const facts = summarizeTlsPeerCertificateChainV1({
+      fingerprint256: "AB:CD", subject: { CN: OTHER_NAME }, issuer: {},
+      subjectaltname: `DNS:${OTHER_NAME}, IP Address:203.0.113.7, email:persona@example.net, URI:https://example.net/u`,
+      valid_from: "", valid_to: "", raw: Buffer.alloc(0),
+    } as unknown as DetailedPeerCertificate, SERVER_NAME);
+    expect(facts.hostCertificateRelation).toBe("not_covered");
     expect(facts.leaf.subjectAltNames).toEqual([`DNS:${OTHER_NAME}`]);
   });
 
   it("a valid certificate verifies with the trusted CA and yields no verification error", async () => {
     const { authorizationError, peer } = await handshake(valid, true);
     expect(authorizationError).toBeNull();
-    expect(summarizeTlsPeerCertificateChainV1(peer).leaf.sha256).toBe(valid.fingerprint);
+    expect(summarizeTlsPeerCertificateChainV1(peer, SERVER_NAME).leaf.sha256).toBe(valid.fingerprint);
   });
 
   it("returns null for dates it cannot read instead of inventing them", () => {
     const facts = summarizeTlsPeerCertificateChainV1({
       fingerprint256: "AB:CD", subject: { CN: "x" }, subjectaltname: "", issuer: {},
       valid_from: "no es una fecha", valid_to: "", raw: Buffer.alloc(0),
-    } as unknown as DetailedPeerCertificate);
+    } as unknown as DetailedPeerCertificate, "x");
     expect(facts.leaf.validFrom).toBeNull();
     expect(facts.leaf.validTo).toBeNull();
     expect(facts.leaf.issuerCommonName).toBeNull();

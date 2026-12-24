@@ -6,8 +6,8 @@ const JOB_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f
 const INSERT_SQL = `INSERT INTO public.ds_tls_certificate_forensics (
   job_id, host, observed_at, expires_at, authorization_error_code, derived_category, leaf_sha256,
   leaf_common_name, leaf_subject_alt_names, leaf_issuer_common_name, leaf_issuer_organization,
-  leaf_valid_from, leaf_valid_to, chain_sha256, trust_store
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`;
+  leaf_valid_from, leaf_valid_to, chain_sha256, trust_store, host_certificate_relation
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`;
 
 /**
  * Escritor del registro interno de certificado TLS (TLS-E), ligado a un trabajo de auditoría. Solo ejecuta INSERT:
@@ -42,6 +42,7 @@ export class PostgresTlsCertificateForensicsStore {
       checked.leaf.validTo,
       [...checked.chainSha256],
       checked.trustStore,
+      checked.hostCertificateRelation,
     ]);
   }
 }

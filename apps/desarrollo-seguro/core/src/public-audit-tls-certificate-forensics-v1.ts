@@ -26,11 +26,17 @@ export const TLS_CERTIFICATE_TRUST_STORES_V1 = ["node_default_root_store", "cust
 
 export type TlsCertificateTrustStoreV1 = (typeof TLS_CERTIFICATE_TRUST_STORES_V1)[number];
 
+/** Relación entre el host examinado y la hoja: si sus nombres lo cubren o no. */
+export const TLS_CERTIFICATE_HOST_RELATIONS_V1 = ["covered", "not_covered"] as const;
+
+export type TlsCertificateHostRelationV1 = (typeof TLS_CERTIFICATE_HOST_RELATIONS_V1)[number];
+
 export type TlsCertificateLeafFactsV1 = {
   /** SHA-256 fingerprint of the leaf certificate, `AA:BB:…`. */
   readonly sha256: string;
+  /** Solo cuando la hoja no cubre el host examinado; si lo cubre, null (decidido por el abogado, dictamen 32). */
   readonly commonName: string | null;
-  /** SAN entries as reported by Node, e.g. `DNS:host`. */
+  /** Entradas SAN `DNS:` tal como las devuelve Node; vacía si la hoja cubre el host examinado. */
   readonly subjectAltNames: readonly string[];
   readonly issuerCommonName: string | null;
   readonly issuerOrganization: string | null;
@@ -46,6 +52,7 @@ export type TlsCertificateForensicsV1 = {
   readonly authorizationErrorCode: string;
   /** Category derived from the code by a closed table; null when the code is not in that table. */
   readonly derivedCategory: TlsCertificateDerivedCategoryV1 | null;
+  readonly hostCertificateRelation: TlsCertificateHostRelationV1;
   readonly leaf: TlsCertificateLeafFactsV1;
   /** Fingerprints of the chain as presented by the server, leaf first. */
   readonly chainSha256: readonly string[];
@@ -55,7 +62,8 @@ export type TlsCertificateForensicsV1 = {
 export type TlsCertificateForensicsInputV1 = Omit<TlsCertificateForensicsV1, "expiresAt">;
 
 const TOP_LEVEL_FIELDS = [
-  "host", "observedAt", "authorizationErrorCode", "derivedCategory", "leaf", "chainSha256", "trustStore",
+  "host", "observedAt", "authorizationErrorCode", "derivedCategory", "hostCertificateRelation", "leaf",
+  "chainSha256", "trustStore",
 ] as const;
 const LEAF_FIELDS = [
   "sha256", "commonName", "subjectAltNames", "issuerCommonName", "issuerOrganization", "validFrom", "validTo",
@@ -74,6 +82,9 @@ export function buildTlsCertificateForensicsV1(input: TlsCertificateForensicsInp
   if (input.derivedCategory !== null && !TLS_CERTIFICATE_DERIVED_CATEGORIES_V1.includes(input.derivedCategory)) {
     throw new TypeError("derivedCategory is not in the closed category table");
   }
+  if (!TLS_CERTIFICATE_HOST_RELATIONS_V1.includes(input.hostCertificateRelation)) {
+    throw new TypeError("hostCertificateRelation is not in the closed relation table");
+  }
   if (!TLS_CERTIFICATE_TRUST_STORES_V1.includes(input.trustStore)) {
     throw new TypeError("trustStore is not in the closed trust store table");
   }
@@ -84,12 +95,16 @@ export function buildTlsCertificateForensicsV1(input: TlsCertificateForensicsInp
   if (input.chainSha256[0] !== leaf.sha256) {
     throw new TypeError("chainSha256 must start with the leaf fingerprint");
   }
+  if (input.hostCertificateRelation === "covered" && (leaf.commonName !== null || leaf.subjectAltNames.length > 0)) {
+    throw new TypeError("leaf names are not kept when the certificate covers the host");
+  }
   return {
     host,
     observedAt,
     expiresAt: addDaysIso(observedAt, TLS_CERTIFICATE_FORENSICS_RETENTION_DAYS),
     authorizationErrorCode,
     derivedCategory: input.derivedCategory,
+    hostCertificateRelation: input.hostCertificateRelation,
     leaf,
     chainSha256: input.chainSha256.map(requireFingerprint),
     trustStore: input.trustStore,
@@ -137,6 +152,7 @@ export function parseTlsCertificateForensicsWireV1(value: unknown): TlsCertifica
     observedAt: record.observedAt,
     authorizationErrorCode: record.authorizationErrorCode,
     derivedCategory: record.derivedCategory,
+    hostCertificateRelation: record.hostCertificateRelation,
     leaf: record.leaf,
     chainSha256: record.chainSha256,
     trustStore: record.trustStore,
@@ -177,7 +193,7 @@ function buildLeaf(leaf: TlsCertificateLeafFactsV1): TlsCertificateLeafFactsV1 {
   return {
     sha256: requireFingerprint(leaf.sha256),
     commonName: optionalText(leaf.commonName, "leaf.commonName"),
-    subjectAltNames: leaf.subjectAltNames.map((entry) => requireText(entry, "leaf.subjectAltNames entry")),
+    subjectAltNames: leaf.subjectAltNames.map(requireDnsName),
     issuerCommonName: optionalText(leaf.issuerCommonName, "leaf.issuerCommonName"),
     issuerOrganization: optionalText(leaf.issuerOrganization, "leaf.issuerOrganization"),
     validFrom: optionalIsoInstant(leaf.validFrom, "leaf.validFrom"),
@@ -198,6 +214,12 @@ function requireFingerprint(value: unknown): string {
     throw new TypeError("fingerprint must be 32 uppercase hex bytes separated by colons");
   }
   return value;
+}
+
+function requireDnsName(value: unknown): string {
+  const entry = requireText(value, "leaf.subjectAltNames entry");
+  if (!entry.startsWith("DNS:")) throw new TypeError("leaf.subjectAltNames only keeps DNS names");
+  return entry;
 }
 
 function requireHost(value: unknown): string {
