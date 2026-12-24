@@ -221,7 +221,7 @@ describe("PublicAuditV2ProgressPage", () => {
     const box = screen.getByRole("checkbox", { name: /^Confirmo que soy titular/u });
     expect(box).toBeRequired();
     expect(box).toHaveAttribute("aria-invalid", "true");
-    expect(box).toHaveAccessibleDescription("Marca la casilla para confirmar la autorización antes de solicitar el análisis.");
+    expect(box).toHaveAccessibleDescription("Debes confirmar que eres titular del sitio o que tienes autorización para solicitar este análisis. El análisis no se iniciará hasta que confirmes esta autorización.");
     expect(box).toHaveFocus();
   });
 

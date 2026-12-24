@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 const HOST = "example.org";
 const JOB = "11111111-1111-4111-8111-111111111111";
 const AUTHORIZATION = "Confirmo que soy titular del sitio o que tengo autorización para solicitar este análisis y acepto que DesarrolloSeguro realice una observación automatizada del dominio indicado.";
-const MISSING = "Marca la casilla para confirmar la autorización antes de solicitar el análisis.";
+const MISSING = "Debes confirmar que eres titular del sitio o que tienes autorización para solicitar este análisis. El análisis no se iniciará hasta que confirmes esta autorización.";
 const API = "**/api/desarrollo-seguro/v1/public-audit-v2";
 
 test("no se pide el análisis sin la casilla, ni al entrar ni al reintentar (teclado)", async ({ page }) => {
