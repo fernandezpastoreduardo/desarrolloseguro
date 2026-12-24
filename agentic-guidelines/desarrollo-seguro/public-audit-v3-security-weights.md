@@ -8,7 +8,11 @@ observación esencial completa, la nota V3 encendida (`DS_PUBLIC_AUDIT_V2_SCORE_
 seguridad encendida; si no, Seguridad queda no evaluada. Convenciones del productor: una dimensión resuelve si no aplica
 o si está puntuada con todos sus controles evaluados (m = n); privacidad, legal y rendimiento entran con m = n = 1
 hasta aplicar los recuentos del dictamen 37; N = dimensiones resueltas de M = 4. El informe conserva `rubricVersion`
-v2: pasar la rúbrica a v3 queda pendiente. Pendientes: textos de la Consulta 30, mediciones C1–C5 a la nota, C6 «no
+v2: pasar la rúbrica a v3 queda pendiente.
+Controles (SEC4W-2, punto 2): C1–C5 entran en la puntuación de Seguridad; C6 (cookies) queda no medido con motivo
+`rule_pending_decision` hasta resolver P4 y P9, y la nota es provisional. Tope TLS: con Seguridad evaluada, un hallazgo
+`tls_certificate_expired` limita la nota solo si el módulo confirma exposición efectiva (`tlsCap.applies`, dictamen 34
+E3), una sola vez por informe (mínimo de los topes activos); sin Seguridad evaluada se mantiene el tope del hallazgo. Pendientes: textos de la Consulta 30, mediciones C1–C5 a la nota, C6 «no
 medido», dictamen 37 (pesos por control, regla de cookies compartidas).
 
 Fuentes: dictamen 31 (Seguridad y pesos fijos), dictamen 33 y Consulta 30 (fórmula y renormalización), dictamen 34

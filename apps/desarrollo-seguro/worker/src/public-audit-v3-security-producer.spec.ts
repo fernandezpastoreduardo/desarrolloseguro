@@ -18,6 +18,7 @@ function input(overrides: Partial<PublicAuditV3SecurityProducerInput> = {}): Pub
     dimensions: DIMENSIONS,
     security: SECURITY_COMPLETE,
     activeFindings: [],
+    securityTlsCapApplies: false,
     ...overrides,
   };
 }
@@ -58,12 +59,38 @@ describe("productor V3 con Seguridad (bandera apagada por defecto)", () => {
 
   it("tope TLS de 50 aplicado una vez, con la referencia del hallazgo, y el parser lo acepta", () => {
     const findings: ActiveFinding[] = [{ findingRef: "f-tls", capReason: "tls_certificate_expired" }];
-    const published = publishPublicAuditScoreV3Security(input({ activeFindings: findings }));
+    const published = publishPublicAuditScoreV3Security(input({ activeFindings: findings, securityTlsCapApplies: true }));
     expect(published).toMatchObject({ score: 50, appliedCap: 50, appliedCapFindingRef: "f-tls" });
     expect(parseOptionalPublishedScoreV3V2(
       { scoreV3: structuredClone(published) },
       [{ findingId: "f-tls", status: "accredited" }],
     )).toEqual({ scoreV3: published });
+  });
+
+  it("con Seguridad evaluada, el tope TLS del hallazgo solo se aplica si el módulo confirma exposición efectiva", () => {
+    // Sin exposición efectiva (dictamen 34, E3) el hallazgo TLS no limita la nota: 79, sin tope ni referencia.
+    const findings: ActiveFinding[] = [{ findingRef: "f-tls", capReason: "tls_certificate_expired" }];
+    expect(publishPublicAuditScoreV3Security(input({ activeFindings: findings, securityTlsCapApplies: false })))
+      .toMatchObject({ score: 79, appliedCap: null, appliedCapFindingRef: null });
+  });
+
+  it("sin Seguridad evaluada, el tope TLS del hallazgo se mantiene como antes", () => {
+    const findings: ActiveFinding[] = [{ findingRef: "f-tls", capReason: "tls_certificate_expired" }];
+    expect(publishPublicAuditScoreV3Security(input({
+      activeFindings: findings, security: { status: "not_evaluated" }, securityTlsCapApplies: null,
+    }))).toMatchObject({ score: 50, appliedCap: 50, appliedCapFindingRef: "f-tls", provisional: true });
+  });
+
+  it("con Seguridad evaluada, la comprobación TLS sin confirmar es un error de entrada", () => {
+    expect(() => publishPublicAuditScoreV3Security(input({ securityTlsCapApplies: null })))
+      .toThrow("public_audit_v3_security_tls_cap_unknown");
+  });
+
+  it("C6 no medida: Seguridad con 5 de 6 controles deja la nota provisional y la comprobación sin resolver", () => {
+    const published = publishPublicAuditScoreV3Security(input({
+      security: { status: "scored", score: 80, evaluatedControls: 5, totalControls: 6 },
+    }));
+    expect(published).toMatchObject({ score: 79, provisional: true, completeness: "partial", resolvedChecks: 3, totalChecks: 4 });
   });
 
   it("observación esencial incompleta: sin nota y con motivo", () => {

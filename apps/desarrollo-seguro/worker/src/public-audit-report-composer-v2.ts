@@ -176,17 +176,19 @@ function securityScoreV3For(
   }
   const sourceOption = scoreV3OptionFor(input, composition, evidence);
   if (sourceOption === undefined || !sourceOption.enabled || sourceOption.source === undefined) return undefined;
-  const security = input.securityDimension === true
-    ? securityDimensionStateOf(evaluatePublicAuditSecurityDimensionV1(
+  const evaluation = input.securityDimension === true
+    ? evaluatePublicAuditSecurityDimensionV1(
       projectSecurityDimensionFactsV2({ evidence: composition.run.deterministicMeasurements.evidence }),
       true,
-    ))
-    : { status: "not_evaluated" as const };
+    )
+    : undefined;
   return publishPublicAuditScoreV3Security({
     essentialObservation: "complete",
     dimensions: sourceOption.source.dimensions,
     activeFindings: sourceOption.source.activeFindings,
-    security,
+    security: evaluation === undefined ? { status: "not_evaluated" } : securityDimensionStateOf(evaluation),
+    // Sin certificado acreditado (tlsCap null) no hay tope TLS; con Seguridad no evaluada, la decisión es desconocida.
+    securityTlsCapApplies: evaluation === undefined ? null : evaluation.tlsCap?.applies ?? false,
   });
 }
 

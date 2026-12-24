@@ -38,6 +38,12 @@ export type PublicAuditV3SecurityProducerInput = {
   readonly security: SecurityScoreV3DimensionState;
   /** Hallazgos activos con su tope. Solo los que tienen `capReason` limitan la nota. */
   readonly activeFindings: readonly ActiveFinding[];
+  /**
+   * Decisión del tope TLS del módulo de Seguridad (`tlsCap.applies`, exposición efectiva, dictamen 34 E3). Con Seguridad
+   * evaluada es obligatoria: un hallazgo TLS solo limita la nota si el módulo también confirma la exposición. Sin
+   * Seguridad evaluada, `null`, y el hallazgo mantiene su tope.
+   */
+  readonly securityTlsCapApplies: boolean | null;
 };
 
 const DIMENSION_TOTAL_V3 = 4;
@@ -54,10 +60,11 @@ export function securityDimensionStateOf(
 /** Bloque `scoreV3` de un informe con la nota V3 con Seguridad. */
 export function publishPublicAuditScoreV3Security(input: PublicAuditV3SecurityProducerInput): PublicAuditPublishedScoreV3V2 {
   const dimensions = toSecurityDimensions(input);
+  const findings = activeFindingsFor(input);
   const result = assessPublicAuditScoreV3WithSecurity({
     essentialObservation: input.essentialObservation,
     dimensions,
-    capReasons: input.activeFindings.flatMap((finding) => (finding.capReason === null ? [] : [finding.capReason])),
+    capReasons: findings.flatMap((finding) => (finding.capReason === null ? [] : [finding.capReason])),
   });
   const keys = Object.keys(PUBLIC_AUDIT_SCORE_V3_SECURITY_WEIGHTS) as SecurityScoreV3Key[];
   const resolved = keys.filter((key) => isResolved(dimensions[key])).length;
@@ -73,8 +80,19 @@ export function publishPublicAuditScoreV3Security(input: PublicAuditV3SecurityPr
     provisional: result.provisional,
     resolvedChecks: resolved,
     totalChecks: DIMENSION_TOTAL_V3,
-    appliedCapFindingRef: resolveAppliedCapFindingRef(input.activeFindings),
+    appliedCapFindingRef: resolveAppliedCapFindingRef(findings),
   };
+}
+
+/**
+ * Con Seguridad evaluada, el tope TLS lo decide el módulo (exposición efectiva): el hallazgo TLS solo cuenta si
+ * `securityTlsCapApplies` es verdadero. Sin Seguridad evaluada se conservan los hallazgos tal cual.
+ */
+function activeFindingsFor(input: PublicAuditV3SecurityProducerInput): readonly ActiveFinding[] {
+  if (input.security.status === "not_evaluated") return input.activeFindings;
+  if (input.securityTlsCapApplies === null) throw new Error("public_audit_v3_security_tls_cap_unknown");
+  if (input.securityTlsCapApplies) return input.activeFindings;
+  return input.activeFindings.filter((finding) => finding.capReason !== "tls_certificate_expired");
 }
 
 function toSecurityDimensions(
