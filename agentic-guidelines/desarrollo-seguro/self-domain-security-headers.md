@@ -22,7 +22,9 @@ despliegue del proxy perteneciente a otra aplicación.
   hashes o nonces válidos y, opcionalmente, `'strict-dynamic'`.
 - Los scripts externos servidos por el propio dominio deben llevar un atributo
   SRI que coincida con el hash autorizado por la CSP. No se autoriza `'self'`,
-  `unsafe-inline`, comodines ni orígenes externos en `script-src`.
+  `unsafe-inline`, comodines ni orígenes externos en `script-src`. Los dos
+  scripts que `/app/` incrusta en su HTML no llevan SRI: los autoriza el hash
+  de su contenido (`app-html-incrustado.md`).
 - La política se genera a partir de los artefactos JavaScript efectivos del
   build, incluidos el bundle de la SPA y `verificar.js`. Un cambio de contenido
   debe actualizar automáticamente el SRI y la CSP del artefacto desplegado.
@@ -43,7 +45,8 @@ Lighthouse permanece aislado, local y sin recursos externos.
 1. La respuesta pública final presenta una sola instancia de cada cabecera
    evaluada que exige unicidad; `DS-HDR-01` devuelve `pass`.
 2. El build genera hashes y atributos SRI reproducibles para todos los
-   elementos `<script src>` de las páginas incluidas.
+   elementos `<script src>` de las páginas incluidas, y el hash de cada script
+   incrustado.
 3. La SPA y la página de verificación cargan y completan sus flujos sin
    violaciones CSP en escritorio y móvil; las páginas sin scripts no ejecutan
    código.

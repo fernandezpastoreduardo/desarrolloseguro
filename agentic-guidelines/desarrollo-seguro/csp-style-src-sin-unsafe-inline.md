@@ -11,8 +11,8 @@ Afecta a las páginas públicas `/desarrollo-seguro/*` y a `/app/` (incluida la 
 
 ## Regla
 
-1. `style-src` vale exactamente `'self'`. No se admite `'unsafe-inline'`, `'unsafe-hashes'`, nonces ni hashes de estilo.
-2. Los estilos se entregan como hojas externas del mismo origen, compiladas desde SCSS (`styles.scss`, `badge-widget.scss`).
+1. `style-src` vale `'self'`. No se admite `'unsafe-inline'`, `'unsafe-hashes'` ni nonces. La única excepción son los `'sha256-…'` de los `<style>` que la compilación incrusta en `/app/` (`app-html-incrustado.md`, tarea L1): cada hash corresponde exactamente a un contenido incrustado y no hay hashes de más. Las metaetiquetas de las páginas estáticas siguen en `'self'`.
+2. Los estilos se compilan desde SCSS y se entregan como hojas externas del mismo origen; en `/app/`, la hoja de entrada se incrusta en el HTML.
 3. Las páginas públicas no contienen atributos `style=` ni elementos `<style>`.
 4. Los estilos aplicados desde JavaScript usan CSSOM (`element.style.setProperty(...)`, la propiedad `style` de React). CSP no los bloquea y no introducen CSS de texto en el documento. No se usa `setAttribute("style", ...)`, `cssText` con cadenas dinámicas ni `innerHTML` con atributos `style`.
 5. Las imágenes y fotografías no cambian con esta regla.
@@ -27,7 +27,7 @@ El widget aplica sus estilos compilados desde `badge-widget.scss` mediante una h
 
 ## Criterios de aceptación
 
-- `node scripts/test-public-style-src-policy.mjs` pasa. Falla si reaparece `'unsafe-inline'` en `style-src` (build o metas), si una página pública contiene `style=` o `<style>`, o si el widget vuelve a crear un `<style>`.
+- `node scripts/test-public-style-src-policy.mjs` pasa. Falla si reaparece `'unsafe-inline'` en `style-src` (build o metas), si un `<style>` de `/app/` no tiene su hash o hay un hash que no corresponde a ningún contenido, si una página pública contiene `style=` o `<style>`, o si el widget vuelve a crear un `<style>`.
 - Capturas headless (Playwright en contenedor, con la CSP real en cabecera y meta) de todas las vistas del laboratorio, escritorio y móvil: `scrollWidth === innerWidth`, cero violaciones de CSP en consola y en el evento `securitypolicyviolation`, y capturas iguales píxel a píxel a las de `main` anterior al cambio.
 - El test de política queda registrado en la cadena `test` de `apps/desarrollo-seguro/web/package.json`, junto a las demás políticas de páginas públicas.
 

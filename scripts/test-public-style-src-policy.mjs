@@ -1,8 +1,10 @@
-// Política de estilos de las páginas públicas: `style-src` sin 'unsafe-inline' (ver
-// agentic-guidelines/desarrollo-seguro/csp-style-src-sin-unsafe-inline.md).
+// Política de estilos: `style-src` sin 'unsafe-inline' (ver
+// agentic-guidelines/desarrollo-seguro/csp-style-src-sin-unsafe-inline.md). Los únicos estilos
+// incrustados son los de /app/, autorizados por el hash de su contenido (app-html-incrustado.md).
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -15,23 +17,61 @@ function styleSrcDirectives(policy) {
   return [...policy.matchAll(/(?:^|[;"])\s*style-src\s+([^;"]*)/gu)].map(([, sources]) => sources.trim());
 }
 
-// 1. La cabecera que genera la compilación.
-const buildScript = await readFile(join(repositoryRoot, buildScriptPath), "utf8");
-const buildStyleSrc = styleSrcDirectives(buildScript);
-assert.deepEqual(buildStyleSrc, ["'self'"], "la CSP de la compilación fija style-src exactamente a 'self'");
+const hashOf = (content) => `'sha256-${createHash("sha256").update(content).digest("base64")}'`;
 
-const buildDirectory = await mkdtemp(join(tmpdir(), "development-security-style-src-"));
-try {
-  const build = spawnSync(process.execPath, [join(repositoryRoot, buildScriptPath), "--output-dir", buildDirectory], { encoding: "utf8" });
-  assert.equal(build.status, 0, build.stderr || build.stdout);
-  const headerSource = await readFile(join(buildDirectory, "nginx-security-headers.conf"), "utf8");
-  const headerPolicy = headerSource.match(/add_header Content-Security-Policy "([^"]+)" always;/u)?.[1] ?? "";
-  assert.ok(headerPolicy, "la compilación genera la cabecera CSP");
-  assert.deepEqual(styleSrcDirectives(headerPolicy), ["'self'"], "la cabecera generada no admite estilos inline");
-  assert.doesNotMatch(headerPolicy, /unsafe-inline/u, "la cabecera generada no contiene 'unsafe-inline'");
-} finally {
-  await rm(buildDirectory, { recursive: true, force: true });
+// Regla: style-src es 'self' más, exactamente, el sha256 de cada <style> del documento.
+function assertStylePolicy(policy, html) {
+  const directives = styleSrcDirectives(policy);
+  assert.equal(directives.length, 1, "hay una sola directiva style-src");
+  const styles = [...html.matchAll(/<style(?:\s[^>]*)?>([\s\S]*?)<\/style>/giu)].map(([, content]) => content);
+  assert.deepEqual(
+    directives[0].split(/\s+/u).sort(),
+    ["'self'", ...styles.map(hashOf)].sort(),
+    "style-src solo admite 'self' y los hashes del contenido incrustado",
+  );
+  assert.doesNotMatch(policy, /unsafe-inline|unsafe-hashes/u, "la cabecera no contiene 'unsafe-inline' ni 'unsafe-hashes'");
+  assert.doesNotMatch(html, /\sstyle="/u, "el documento no usa atributos style=");
 }
+
+// La regla rechaza lo que debe rechazar.
+const sample = "<style>a{color:red}</style>";
+assertStylePolicy(`style-src 'self' ${hashOf("a{color:red}")}`, sample);
+assert.throws(() => assertStylePolicy(`style-src 'self' ${hashOf("a{color:blue}")}`, sample), /hashes del contenido/u, "hash erróneo");
+assert.throws(() => assertStylePolicy("style-src 'self'", sample), /hashes del contenido/u, "<style> sin hash");
+assert.throws(() => assertStylePolicy(`style-src 'self' ${hashOf("a{color:red}")}`, "<p></p>"), /hashes del contenido/u, "hash sin contenido");
+assert.throws(() => assertStylePolicy("style-src 'self' 'unsafe-inline'", sample), /hashes del contenido/u, "unsafe-inline");
+
+// 1. La cabecera que genera la compilación, sin y con el documento de /app/.
+const buildScript = await readFile(join(repositoryRoot, buildScriptPath), "utf8");
+assert.doesNotMatch(buildScript, /unsafe-inline|unsafe-hashes/u, "la compilación no menciona fuentes inseguras");
+
+async function buildPolicy(appFiles) {
+  const buildDirectory = await mkdtemp(join(tmpdir(), "development-security-style-src-"));
+  try {
+    await mkdir(join(buildDirectory, "assets"));
+    for (const [name, content] of Object.entries(appFiles)) await writeFile(join(buildDirectory, name), content);
+    const build = spawnSync(process.execPath, [join(repositoryRoot, buildScriptPath), "--output-dir", buildDirectory], { encoding: "utf8" });
+    assert.equal(build.status, 0, build.stderr || build.stdout);
+    const headerSource = await readFile(join(buildDirectory, "nginx-security-headers.conf"), "utf8");
+    const policy = headerSource.match(/add_header Content-Security-Policy "([^"]+)" always;/u)?.[1] ?? "";
+    assert.ok(policy, "la compilación genera la cabecera CSP");
+    const html = appFiles["index.html"] === undefined ? "" : await readFile(join(buildDirectory, "index.html"), "utf8");
+    return { policy, html };
+  } finally {
+    await rm(buildDirectory, { recursive: true, force: true });
+  }
+}
+
+const publicOnly = await buildPolicy({});
+assertStylePolicy(publicOnly.policy, publicOnly.html);
+
+const app = await buildPolicy({
+  "index.html": '<!doctype html><head><script src="/desarrollo-seguro/theme.js"></script><script src="/app/assets/boot-abc12345.js"></script><link rel="stylesheet" href="/app/assets/index-abc12345.css"></head>',
+  "assets/boot-abc12345.js": "void 0;\n",
+  "assets/index-abc12345.css": "body{color:#000}\n",
+});
+assert.match(app.html, /<style>body\{color:#000\}\n<\/style>/u, "/app/ incrusta su hoja de entrada");
+assertStylePolicy(app.policy, app.html);
 
 // 2. Metaetiquetas CSP y estilos en las páginas públicas estáticas.
 const htmlFiles = (await readdir(publicSiteDirectory, { recursive: true }))

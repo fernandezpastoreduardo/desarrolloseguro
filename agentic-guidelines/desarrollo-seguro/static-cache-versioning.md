@@ -40,6 +40,7 @@ Cada respuesta `200` de la web estática recibe exactamente una de estas tres po
 Reglas adicionales:
 
 - Nunca se aplica `max-age` ni `immutable` a una ruta sin huella de contenido.
+- `/app/index.html` lleva incrustados `theme.js`, el guion de arranque y la hoja de entrada (`app-html-incrustado.md`), que por eso siguen la política `no-store` del documento.
 - Las cabeceras de caché son las únicas que cambian; la CSP, `Permissions-Policy`, `Cross-Origin-Resource-Policy` del sello y las rutas públicas quedan intactas.
 - El laboratorio Lighthouse aplica la misma clasificación que producción mediante `scripts/public-cache-policy.mjs`, para que el rendimiento medido sea el de producción.
 - Caddy no debe añadir `Cache-Control` propio.

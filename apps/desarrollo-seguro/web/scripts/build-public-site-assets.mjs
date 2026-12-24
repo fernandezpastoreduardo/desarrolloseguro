@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import * as sass from "sass";
+import { embeddedContents, inlineAppDocument } from "./inline-app-document.mjs";
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(scriptDirectory, "../../../..");
@@ -107,14 +108,17 @@ export async function buildPublicSiteAssets(outputDirectory = defaultOutputDirec
     const target = join(publicSiteDirectory, page);
     await writeFile(target, await addScriptIntegrity(await readFile(target, "utf8"), outputDirectory));
   }));
-  // /app/ referencia theme.js de la web pública: debe existir antes de calcular su integridad.
+  // /app/ incrusta theme.js de la web pública: debe estar ya generado.
   const appIndexPath = join(outputDirectory, "index.html");
   let appIndex = null;
   try {
     appIndex = await readFile(appIndexPath, "utf8");
-    await writeFile(appIndexPath, await addScriptIntegrity(appIndex, outputDirectory));
   } catch (error) {
     if (!isFileMissing(error)) throw error;
+  }
+  if (appIndex !== null) {
+    appIndex = await inlineAppDocument(appIndex, (source) => readFile(resolveScriptPath(source, outputDirectory), "utf8"));
+    await writeFile(appIndexPath, appIndex);
   }
   await Promise.all(publicAssets.map(async (asset) => {
     const source = await readFile(join(repositoryRoot, "desarrollo-seguro", asset));
@@ -123,9 +127,10 @@ export async function buildPublicSiteAssets(outputDirectory = defaultOutputDirec
     await writeFile(target, source);
   }));
   const scriptHashes = await collectScriptHashes([
-    ...(appIndex === null ? [] : [await readFile(appIndexPath, "utf8")]),
+    ...(appIndex === null ? [] : [appIndex]),
     ...await Promise.all(htmlPages.map((page) => readFile(join(publicSiteDirectory, page), "utf8"))),
   ], outputDirectory);
+  const styleHashes = appIndex === null ? [] : embeddedContents(appIndex, "style").map(hashSource);
   const csp = [
     "default-src 'self'",
     "base-uri 'self'",
@@ -133,7 +138,7 @@ export async function buildPublicSiteAssets(outputDirectory = defaultOutputDirec
     "frame-ancestors 'none'",
     "form-action 'self'",
     "img-src 'self' data:",
-    "style-src 'self'",
+    ["style-src 'self'", ...styleHashes].join(" "),
     `script-src ${[...scriptHashes].sort((left, right) => left.localeCompare(right, "en")).join(" ")} 'strict-dynamic'`,
     "connect-src 'self'",
   ].join("; ");
@@ -173,11 +178,16 @@ async function collectScriptHashes(htmlDocuments, outputDirectory) {
     const sources = [...html.matchAll(/<script\b[^>]*?\bsrc=(['"])([^'"]+)\1[^>]*>/giu)];
     for (const [, , source] of sources) {
       const content = await readFile(resolveScriptPath(source, outputDirectory));
-      hashes.add(`'sha256-${createHash("sha256").update(content).digest("base64")}'`);
+      hashes.add(hashSource(content));
     }
+    for (const content of embeddedContents(html, "script")) hashes.add(hashSource(content));
   }
   if (hashes.size === 0) throw new Error("public_site_script_hashes_missing");
   return hashes;
+}
+
+function hashSource(content) {
+  return `'sha256-${createHash("sha256").update(content).digest("base64")}'`;
 }
 
 function resolveScriptPath(source, outputDirectory) {
@@ -203,8 +213,8 @@ function getOutputDirectory(argv) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   buildPublicSiteAssets(getOutputDirectory(process.argv.slice(2)))
     .then((stylesheetName) => process.stdout.write(`Generated fingerprinted public stylesheet ${stylesheetName}.\n`))
-    .catch(() => {
-      process.stderr.write("public_site_asset_build_failed\n");
+    .catch((error) => {
+      process.stderr.write(`public_site_asset_build_failed: ${error.message}\n`);
       process.exitCode = 1;
     });
 }
