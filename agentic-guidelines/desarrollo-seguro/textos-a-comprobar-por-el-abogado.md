@@ -44,6 +44,8 @@ Los topes técnicos (certificado caducado y redirección a HTTPS) no usan el des
 
 Resueltos por el dictamen n.º 23 (2026-12-23), decidido por el abogado, sustituye a la decisión previa del desarrollador: TR-B3 (literal de no observada para cabecera inválida, solo HTTP o ausente, y literal específico para `max-age=0`), TR-B4 (se evalúa solo la primera cabecera, RFC 6797 §8.1) y TR-B5 (`includeSubDomains` con valor o repetida hace no conforme la cabecera; `preload` sin valor se ignora). Ver `public-audit-v2-transport-findings.md`, sección B.
 
-### Consulta pendiente HSTS-2
+Resueltos por el dictamen n.º 24 (2026-12-24), decidido por el abogado, sustituye a la decisión previa del desarrollador: TR-B3 (literal de cabecera no conforme distinto del de ausente o solo HTTP, y literal de `max-age=0` redactado de nuevo) y **TR-B6** (`preload` con valor: la política sigue activa, `max-age` válido, con el literal «Se observó una política HSTS activa…», sin afirmar inclusión en lista preload; `preload` repetida hace la cabecera no conforme). Ver `legal-dictamen-24-tls-hsts-storage-logs-t7-t1.md` §2 y `public-audit-v2-transport-findings.md`, sección HSTS.
 
-**TR-B6. Directiva `preload` con valor (p. ej. `preload=1`).** Pregunta: ¿la cabecera es no conforme (y no se publica «activa»), como en `includeSubDomains=1`, o se ignora el valor de `preload` y la política sigue activa? Motivo: el RFC 6797 no define `preload` como directiva con valor y el dictamen 23 no la trata. Comportamiento mientras tanto: cabecera no conforme, no observada, sin distinguirla de las demás inválidas en el literal publicado.
+### Consultas pendientes HSTS
+
+Ninguna. Queda abierta solo la presentación de las notas de preload y de método en el informe (HSTS-3), que no altera el criterio jurídico.
