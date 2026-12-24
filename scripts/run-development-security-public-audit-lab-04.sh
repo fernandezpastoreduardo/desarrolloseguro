@@ -694,8 +694,7 @@ stage('runner_complete', 'completed');
 process.stdout.write('LAB-04 real UI retry, cookie phases, performance profiles and report passed\n');
 await browser.close();
 NODE
-# mktemp/umask 077 crea el runner con modo 0600 propiedad del host; el contenedor del navegador
-# lo lee como pwuser (uid distinto) y fallaba con EACCES antes de llegar a la UI.
+# umask 077 del laboratorio lo dejaría 0600 propiedad de root, ilegible para el usuario del contenedor del navegador.
 chmod 0444 "$TEMP_ROOT/ui-runner.mjs"
 
 wait_for_log() {
@@ -763,4 +762,18 @@ wait "$UI_DOCKER_PID" || ui_exit=$?
 if (( ui_exit != 0 )); then cat "$UI_LOG" >&2; exit "$ui_exit"; fi
 cat "$UI_LOG"
 grep -Fq 'LAB-04 real UI retry, cookie phases, performance profiles and report passed' "$UI_LOG"
+# Diagnóstico de solo lectura del informe publicado del sitio de prueba (completitud de la observación y consentimiento).
+printf 'LAB-04_DIAG job_row_begin\n'
+docker exec "${PROJECT}-development-security-database-1" \
+  psql --username ds_bootstrap --dbname "$POSTGRES_DB" --no-psqlrc --tuples-only --no-align \
+  --command "SELECT json_build_object('state', state, 'public_error_code', public_error_code, 'report_id', report_id, 'progress', progress_json)::text FROM public.ds_public_audit_jobs WHERE hostname = '${HOSTNAME}' ORDER BY queued_at;" || true
+printf 'LAB-04_DIAG job_row_end\n'
+printf 'LAB-04_DIAG report_row_begin\n'
+docker exec "${PROJECT}-development-security-database-1" \
+  psql --username ds_bootstrap --dbname "$POSTGRES_DB" --no-psqlrc --tuples-only --no-align \
+  --command "SELECT r.report_json::text FROM public.ds_public_audit_reports r JOIN public.ds_public_audit_jobs j ON j.report_id = r.id WHERE j.hostname = '${HOSTNAME}' ORDER BY j.queued_at DESC LIMIT 1;" || true
+printf 'LAB-04_DIAG report_row_end\n'
+printf 'LAB-04_DIAG worker_diagnostics_begin\n'
+compose logs --no-color development-security-worker 2>/dev/null | grep -i -E 'diagnostic|consent|observ|coordinator|public_audit' | tail -n 80 || true
+printf 'LAB-04_DIAG worker_diagnostics_end\n'
 printf 'LAB-04 passed: production UI, API, worker, runtime, executor, cookie evidence, performance profiles and report persistence traversed on isolated Docker resources.\n'
