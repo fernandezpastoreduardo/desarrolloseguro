@@ -1,12 +1,18 @@
 import { EventEmitter } from "node:events";
 import { CookielessAuxStages } from "./public-audit-v2-cookieless-aux-budget.js";
 import type { Page, Request, Response } from "playwright";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
 import { CookielessIdentifierMeasurement, type CookielessAfterRejectInput } from "./public-audit-v2-cookieless-measurement.js";
 import { afterRejectCookielessIdentifier, runStoredProofAfterReject } from "./public-audit-v2-cookieless-after-reject.js";
 import type { PublicAuditV2CookielessDiagnostic } from "./public-audit-v2-cookieless-diagnostics.js";
 import type { CookielessLoadRecorder } from "./public-audit-v2-cookieless-load-recorder.js";
 import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
+
+vi.mock("./public-audit-v2-identifier-purpose-rules-table.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./public-audit-v2-identifier-purpose-rules-table.js")>()),
+  IDENTIFIER_PURPOSE_RULES: (await import("./public-audit-v2-identifier-rules-test-fixture.js")).TEST_IDENTIFIER_PURPOSE_RULES,
+}));
 
 /*
  * Prueba «almacenado» tras rechazar (variante posterior al rechazo) con una página falsa: los eventos de red se emiten a

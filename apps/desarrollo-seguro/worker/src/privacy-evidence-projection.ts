@@ -1,6 +1,6 @@
 import { isThirdPartyPrivacyHost, type PrivacyAssessment } from "@desarrolloseguro/core";
 import { PRIVACY_KNOWLEDGE_RULES } from "./privacy-knowledge-catalog.js";
-import { cookieCorroboratingHosts, matchCookie, isCleanText, isSafeHostname, matchRequestHost, normalizeHostname } from "./privacy-observation-matching.js";
+import { cookieCorroboratingHosts, matchCookie, isCleanText, isSafeHostname, matchRequestHost, normalizeObservationHostname } from "./privacy-observation-matching.js";
 import type { PrivacyBrowserFlowObservation, PrivacyBrowserObservation } from "./privacy-browser-observer.js";
 
 export function projectPublicPrivacyEvidence(
@@ -16,10 +16,10 @@ export function projectPublicPrivacyEvidence(
       if (name.length > 0 && name.length <= 128 && isCleanText(name)) cookieNames.add(name);
     }
     for (const hostname of [...flow.signalHostsAfterChoice, ...flow.completedHostsAfterChoice]) {
-      if (isThirdPartyPrivacyHost(observation.hostname, hostname) && isSafeHostname(hostname)) domains.add(normalizeHostname(hostname));
+      if (isThirdPartyPrivacyHost(observation.hostname, hostname) && isSafeHostname(hostname)) domains.add(normalizeObservationHostname(hostname));
     }
     for (const cookie of flow.cookiesAfterChoice) {
-      if (isThirdPartyPrivacyHost(observation.hostname, cookie.domain) && isSafeHostname(cookie.domain)) domains.add(normalizeHostname(cookie.domain));
+      if (isThirdPartyPrivacyHost(observation.hostname, cookie.domain) && isSafeHostname(cookie.domain)) domains.add(normalizeObservationHostname(cookie.domain));
       for (const match of matchCookie(cookie.name, cookie.domain, cookieCorroboratingHosts(flow))) providers.add(match.provider);
     }
     for (const hostname of flow.completedHostsAfterChoice) {
@@ -30,11 +30,11 @@ export function projectPublicPrivacyEvidence(
   for (const check of observation.vendorControls) {
     if (isCleanText(check.provider) && check.provider.length > 0 && check.provider.length <= 100) providers.add(check.provider);
     for (const hostname of [...check.signalHostsAfterDisable, ...check.completedHostsAfterDisable]) {
-      if (isThirdPartyPrivacyHost(observation.hostname, hostname) && isSafeHostname(hostname)) domains.add(normalizeHostname(hostname));
+      if (isThirdPartyPrivacyHost(observation.hostname, hostname) && isSafeHostname(hostname)) domains.add(normalizeObservationHostname(hostname));
     }
     for (const cookie of check.cookiesAfterDisable) {
       if (cookie.name.length > 0 && cookie.name.length <= 128 && isCleanText(cookie.name)) cookieNames.add(cookie.name);
-      if (isThirdPartyPrivacyHost(observation.hostname, cookie.domain) && isSafeHostname(cookie.domain)) domains.add(normalizeHostname(cookie.domain));
+      if (isThirdPartyPrivacyHost(observation.hostname, cookie.domain) && isSafeHostname(cookie.domain)) domains.add(normalizeObservationHostname(cookie.domain));
     }
   }
   return {

@@ -18,6 +18,7 @@ import {
 
 const DATABASE_URL =
   "postgresql://ds_retention:secret@development-security-database:5432/desarrollo_seguro";
+const ONE_MINUTE_MS = 60_000;
 let temporaryDirectory: string | undefined;
 
 describe("report retention scheduler", () => {
@@ -57,8 +58,26 @@ describe("report retention scheduler", () => {
     await expect(runFailedJobCategoryPurge({ query }, () => now)).resolves.toBe(2);
     expect(query).toHaveBeenCalledWith(
       "SELECT public.ds_purge_failed_job_categories($1) AS cleared_rows",
-      [new Date(now.getTime() - RETENTION_WINDOW_MS)],
+      [new Date(now.getTime() - RETENTION_WINDOW_MS - ONE_MINUTE_MS)],
     );
+  });
+
+  it("keeps a one-minute margin so the database boundary never rejects the cutoff", async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [{ cleared_rows: 0 }] });
+
+    await runFailedJobCategoryPurge({ query }, () => new Date("2026-11-10T12:00:00.000Z"));
+    const [, parameters] = query.mock.calls[0] as [string, [Date]];
+    expect(parameters[0].toISOString()).toBe("2026-08-12T11:59:00.000Z");
+  });
+
+  it("uses the application clock for the failure-category cutoff even when it runs ahead of the database", async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [{ cleared_rows: 0 }] });
+    const databaseNow = new Date("2026-11-10T12:00:00.000Z");
+    const applicationNow = new Date(databaseNow.getTime() + 30_000);
+
+    await runFailedJobCategoryPurge({ query }, () => applicationNow);
+    const [, parameters] = query.mock.calls[0] as [string, [Date]];
+    expect(parameters[0].getTime()).toBeLessThan(databaseNow.getTime() - RETENTION_WINDOW_MS);
   });
 
   it("rejects an invalid category-clearing count", async () => {

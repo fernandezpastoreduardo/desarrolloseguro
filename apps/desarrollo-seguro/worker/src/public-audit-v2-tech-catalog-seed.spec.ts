@@ -36,7 +36,7 @@ describe("tech catalog seed", () => {
     ]);
   });
 
-  it("classifies the GA client cookie and the /g/collect endpoint as individualized tracking", () => {
+  it("classifies the GA client cookie as individualized tracking and no longer catalogues /g/collect (dictamen 32)", () => {
     const byCookie = lookupTechCatalog(SEED_CATALOG, {
       kind: "storage", type: "cookie", name: "_ga",
     });
@@ -48,7 +48,8 @@ describe("tech catalog seed", () => {
     });
     expect(byCookie).toMatchObject({ status: "catalogued", purpose: "individualized_tracking" });
     expect(byContainerCookie).toMatchObject({ status: "catalogued", purpose: "individualized_tracking" });
-    expect(byEndpoint).toMatchObject({ status: "catalogued", purpose: "individualized_tracking" });
+    expect(byEndpoint).toEqual({ status: "not_catalogued", purpose: "not_evaluated" });
+    expect(TECH_CATALOG_SEED_ENTRIES[0].endpoints).toEqual([]);
   });
 
   it("does not catalogue Google Tag Manager, whose presence assigns no purpose", () => {

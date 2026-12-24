@@ -1,10 +1,16 @@
 import type { Request, Response } from "playwright";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
 import type { PublicAuditV2BrowserThirdPartyRequest } from "./public-audit-v2-browser-observation-types.js";
 import type { CookielessDiagnosticCause, CookielessDiagnosticStage } from "./public-audit-v2-cookieless-diagnostics.js";
 import { CookielessLoadRecorder } from "./public-audit-v2-cookieless-load-recorder.js";
 import { createIdentifierFingerprinter } from "./public-audit-v2-identifier-fingerprints.js";
 import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
+
+vi.mock("./public-audit-v2-identifier-purpose-rules-table.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./public-audit-v2-identifier-purpose-rules-table.js")>()),
+  IDENTIFIER_PURPOSE_RULES: (await import("./public-audit-v2-identifier-rules-test-fixture.js")).TEST_IDENTIFIER_PURPOSE_RULES,
+}));
 
 /*
  * Registro de huellas de una carga auxiliar, con peticiones y respuestas falsas. Comprueba: solo finalidad no exenta

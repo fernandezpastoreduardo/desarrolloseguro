@@ -67,8 +67,10 @@ de datos están en
 docker compose --file compose.production.yaml config --quiet
 docker compose --file compose.production.yaml build
 docker compose --file compose.production.yaml up --detach
-curl --fail http://127.0.0.1:18080/desarrollo-seguro/
+docker compose --file compose.production.yaml exec development-security-web wget -q -O /dev/null http://127.0.0.1:8080/desarrollo-seguro/
 ```
+
+El compose no publica puertos del host (ver arriba), así que la comprobación se hace desde dentro del contenedor web, en el puerto 8080 que usa también su healthcheck.
 
 El portal sirve `/desarrollo-seguro/` y `/app/`. El proxy web reenvía `/api/desarrollo-seguro/v1/` únicamente a la API DS y valida su certificado con la CA configurada. La API permite cabeceras de proxy solo desde la subred interna dedicada.
 

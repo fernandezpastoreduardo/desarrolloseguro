@@ -11,7 +11,7 @@ export function resolvePublicAuditV2ScoreV3Enabled(environment: NodeJS.ProcessEn
 }
 
 /**
- * Bandera de `scoreV3.dimensions` (F3-2). Apagada por defecto en código y sin encender en `compose.production.yaml`.
+ * Bandera de `scoreV3.dimensions` (F3-2). Apagada por defecto en código; `compose.production.yaml` la enciende desde 2026-12-24.
  * Solo tiene efecto con la nota V3 encendida. Cualquier valor distinto de `true`/`false` aborta el arranque.
  */
 export function resolvePublicAuditV2ScoreV3DimensionsPublishEnabled(environment: NodeJS.ProcessEnv): boolean {

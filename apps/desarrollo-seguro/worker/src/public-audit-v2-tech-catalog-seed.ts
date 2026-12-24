@@ -20,11 +20,9 @@ export const TECH_CATALOG_SEED_ENTRIES: readonly TechCatalogEntry[] = [
     },
     scope: "first_party",
     hostnames: ["google-analytics.com", "analytics.google.com"],
-    endpoints: [
-      // `/g/collect` del Measurement Protocol de GA4, con el parámetro `cid` de cliente (regla vigente de identificadores).
-      { hostname: "google-analytics.com", pathPrefix: "/g/collect" },
-      { hostname: "analytics.google.com", pathPrefix: "/g/collect" },
-    ],
+    // Endpoints retirados del catálogo confirmado (dictamen 32, 2026-12-24): `/g/collect` queda indeterminado y no
+    // identifica la tecnología. La cookie `_ga` sigue siendo la entrada de la tecnología.
+    endpoints: [],
     // Dictamen 34, B2: la cookie se reconoce solo con contexto de Google Analytics o de Google Tag (gtag/js).
     // No es un contexto la etiqueta de Tag Manager (gtm.js). No se usan los endpoints retirados para confirmarlo.
     contextEvidence: [
@@ -33,7 +31,7 @@ export const TECH_CATALOG_SEED_ENTRIES: readonly TechCatalogEntry[] = [
       { hostname: "googletagmanager.com", pathPrefix: "/gtag/js" },
     ],
     purpose: "individualized_tracking",
-    purposeDescription: "Medición con identificador de cliente persistente (cookie _ga y parámetro cid del endpoint /g/collect).",
+    purposeDescription: "Medición con identificador de cliente persistente (cookie _ga de primera parte).",
     // No verificado en la lista de proveedores del TCF: no se asigna identificador.
     tcf: { vendorId: null, purposeIds: [] },
     primarySourceUrl: "https://support.google.com/analytics/answer/11397207",
@@ -41,7 +39,7 @@ export const TECH_CATALOG_SEED_ENTRIES: readonly TechCatalogEntry[] = [
     exceptions: [],
     reviewedAt: "2026-12-18",
     ruleVersion: "tech-catalog-rule-v1",
-    // Confianza media: la cookie está en la fuente oficial, pero la URL oficial del endpoint aún no está citada en el repo.
+    // Confianza media: la cookie está en la fuente oficial; ningún endpoint de Google Analytics se considera confirmado.
     confidence: "medium",
   },
 ];

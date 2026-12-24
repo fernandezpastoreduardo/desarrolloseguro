@@ -56,31 +56,35 @@ producen trabajos fallidos.
 
 ## 4. Textos visibles
 
-Los textos son literales aprobados. Si una categoría no tiene literal aprobado, su texto es `null` y la pantalla debe
-mostrar el texto genérico de la sección 6. No se redactan textos nuevos.
+Los textos son literales aprobados (dictamen 26-27-28 y dictamen 29, parte A, decidido por el abogado el 2026-12-24).
+La pantalla muestra el literal completo de la categoría; si ya incluye la frase común no la repite. No se redactan textos nuevos.
 
-| Categoría | Texto visible | Frase común (26.2.b) |
+| Categoría | Texto visible | Frase común |
 | --- | --- | --- |
-| `network_error` | «No se pudo resolver el nombre del servidor durante la observación. La comprobación no permite determinar si el dominio estaba disponible para otros usuarios o desde otra red.» (solo el caso DNS) | Sí |
-| `timeout_page` | «La página no terminó de responder dentro del tiempo previsto para esta observación. La comprobación quedó incompleta.» | Sí |
-| `timeout_probe` | `null` (sin literal aprobado) | Sí |
-| `timeout_global` | «No se pudo completar el trabajo dentro del tiempo máximo previsto. La observación quedó incompleta.» | Sí |
-| `timeout_model` | `null` (sin literal aprobado) | Sí |
-| `restricted_access` | «Se observó una respuesta que impidió completar el acceso durante la observación. No se ha podido determinar si la causa procede del sitio, de su infraestructura o de la red utilizada.» | Sí |
-| `reproducible_block` | `null` (sin literal aprobado; solo con categoría de bloqueo acreditada) | Sí |
-| `unprocessable_format` | `null` (sin literal aprobado) | Sí |
-| `internal_failure` | `null` (sin literal aprobado) | No |
+| `network_error` | «No se pudo establecer la conexión con el servidor durante la observación. La comprobación no permite determinar si el sitio estaba disponible desde otra red. El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.» (dictamen 29.A; sustituye el literal DNS del 27.6) | Incluida en el literal |
+| `timeout_page` | «La página no terminó de responder dentro del tiempo previsto para esta observación. La comprobación quedó incompleta.» | Aparte (pantalla) |
+| `timeout_probe` | «No se pudo completar una de las comprobaciones dentro del tiempo previsto. La observación quedó incompleta. El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.» | Incluida en el literal |
+| `timeout_global` | «No se pudo completar el trabajo dentro del tiempo máximo previsto. La observación quedó incompleta.» | Aparte (pantalla) |
+| `timeout_model` | «No se pudo completar una de las comprobaciones dentro del tiempo previsto. La observación quedó incompleta. El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.» | Incluida en el literal |
+| `restricted_access` | «Se observó una respuesta que impidió completar el acceso durante la observación. No se ha podido determinar si la causa procede del sitio, de su infraestructura o de la red utilizada.» | Aparte (pantalla) |
+| `reproducible_block` | «El acceso fue rechazado de forma reproducible durante la observación. El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.» (con evidencia acreditada; hoy ninguna causa la produce) | Incluida en el literal |
+| `unprocessable_format` | «La respuesta del sitio tenía un formato que no se pudo procesar en esta observación. El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.» | Incluida en el literal |
+| `internal_failure` | «La observación no pudo completarse por un problema técnico de DesarrolloSeguro. Esta comprobación no se ha podido evaluar.» | No (el texto ya indica fallo interno) |
 | `own_egress_failure` | «No se pudo completar la observación debido a un problema de la infraestructura de salida de DesarrolloSeguro.» | No |
-| `undetermined_cause` | «No se pudo determinar la causa del fallo de la observación.» | Sí |
+| `undetermined_cause` | «No se pudo determinar la causa del fallo de la observación.» | Aparte (pantalla) |
 
 Texto común a todo trabajo fallido, sin informe ni nota (27.7): «De este intento no se emite informe ni nota.»
 
-Frase común (26.2.b), que se muestra solo cuando la categoría impide extraer una conclusión sobre el sitio:
-«El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.»
-No se muestra en `internal_failure` ni en `own_egress_failure`, cuyo texto ya deja claro que el fallo es interno.
+Frase común (26.2.b y 29.A): «El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.»
+La pantalla la muestra como línea aparte solo cuando la categoría impide extraer una conclusión sobre el sitio y su
+literal no la incluye ya (`PUBLIC_AUDIT_V2_FAILURE_TEXTS_WITH_COMMON_PHRASE`). Nunca aparece dos veces.
+No se muestra en `internal_failure` ni en `own_egress_failure`.
 
-Las categorías con `null` requieren literal del abogado antes de mostrarse con texto propio. Hasta entonces, la
-pantalla usa el texto genérico de la sección 6.
+Sin literal aprobado, la pantalla usa el texto genérico de la sección 6. Tras el dictamen 29.A ninguna categoría del
+vocabulario carece de literal; el texto genérico queda solo para trabajos anteriores sin categoría.
+
+Pendiente del abogado (dictamen 29, consulta 30): el explicativo de la nota parcial («Una parte sin cifra no se ha medido…»)
+y su convivencia con el texto previo. No afecta a los literales de esta sección.
 
 ## 5. Persistencia
 
@@ -128,6 +132,9 @@ Fuente: dictamen 27.9 (90 días) y decisión del desarrollador (modal de 2026-12
   `failed` (también en la recuperación de leases agotados). Un trabajo sin `finished_at` no se purga.
 - Regla: pasados 90 días desde `finished_at`, `failure_category` pasa a `NULL` en trabajos con `state = 'failed'`. El
   trabajo, su `errorCode` y el resto de columnas se conservan.
+- Margen de frontera: el planificador resta un minuto adicional al corte (`FAILED_CATEGORY_BOUNDARY_MARGIN_MS`), porque la
+  función compara con `now()` de la base de datos y un reloj de aplicación adelantado produciría
+  `public_failure_category_retention_window_not_reached`.
 - Función: `public.ds_purge_failed_job_categories(p_cutoff timestamptz) RETURNS integer`, en la migración 099. Sigue el
   patrón de `ds_purge_inactive_public_reports` (024/085): `SECURITY DEFINER`, `SET search_path = pg_catalog, public,
   pg_temp`, `REVOKE ALL FROM PUBLIC`. Lanza `public_failure_category_retention_window_not_reached` si `p_cutoff` es más
@@ -140,8 +147,8 @@ Fuente: dictamen 27.9 (90 días) y decisión del desarrollador (modal de 2026-12
 
 Pruebas T7c:
 
-- Unitaria del planificador: consulta con el corte de 90 días y rechaza recuentos no válidos; el ciclo ejecuta tres
-  consultas por ciclo.
+- Unitaria del planificador: consulta con el corte de 90 días más el margen de un minuto y rechaza recuentos no válidos;
+  el ciclo ejecuta tres consultas por ciclo.
 - SQL en PostgreSQL 19 efímero (`pgvector/pgvector:0.8.7-pg19-trixie`, o `ci:verify postgres` en el cluster de pruebas):
   trabajos fallidos de 89 y 91 días con categoría; solo se limpia el de 91 días; un `complete`/`incomplete` antiguo y un
   `failed` sin categoría no cambian; `errorCode`, `finished_at` y `state` se conservan; la migración 099 se aplica dos
