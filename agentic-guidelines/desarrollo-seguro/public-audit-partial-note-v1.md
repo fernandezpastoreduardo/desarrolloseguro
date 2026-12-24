@@ -23,14 +23,18 @@ no añade textos visibles y no define pesos: los pesos llegan como parámetro de
 5. **Cifra publicada.** `valor = min(nota, 50)`. El tope no publica un 50 automático: la cifra es la nota real limitada a 50.
 6. **Sin cifra.** Si `pesoEvaluado × 2 < pesoPerfil` (evaluado estrictamente menor que el 50 % del peso del perfil), no hay cifra.
    Exactamente el 50 % sí tiene cifra. Si no se evaluó nada, tampoco hay cifra.
-7. **Rankings.** Toda salida de esta función lleva `excluidaDeRankings: true`.
+7. **Rankings y comparativas (dictamen 29.B).** Toda salida lleva `excluidaDeRankings: true` y `excluidaDeComparativas: true`,
+   también con el 100 % del peso evaluable.
+7 bis. **Provisional y no global (dictamen 29.B).** Toda salida lleva `provisional: true`, `completitud` y `notaGlobalOrdinaria: false`.
+   La nota parcial nunca equivale a la nota global ordinaria. `completitud` es `completa` solo si todos los criterios del perfil
+   aplicable tienen resultado; en otro caso, `parcial`.
 8. **Entradas inválidas.** Lanzan error (sin valores por defecto): perfil sin criterios aplicables, peso no entero positivo,
    `id` duplicado, criterio aplicable sin resultado, resultado para un `id` que no está en el perfil, estado desconocido.
 
 ## Salida
 
-- Con cifra: `{ kind: "con_cifra", valor, notaSinTope, topeAplicado, pesoEvaluado, pesoPerfil, excluidaDeRankings: true }`.
-- Sin cifra: `{ kind: "sin_cifra", pesoEvaluado, pesoPerfil, excluidaDeRankings: true }`.
+- Con cifra: `{ kind: "con_cifra", valor, notaSinTope, topeAplicado, pesoEvaluado, pesoPerfil, provisional: true, completitud, excluidaDeRankings: true, excluidaDeComparativas: true, notaGlobalOrdinaria: false }`.
+- Sin cifra: `{ kind: "sin_cifra", pesoEvaluado, pesoPerfil, provisional: true, completitud, excluidaDeRankings: true, excluidaDeComparativas: true, notaGlobalOrdinaria: false }`.
 
 `topeAplicado` es `notaSinTope > 50`. `notaSinTope` es solo para evidencia interna.
 
@@ -72,8 +76,11 @@ Se fija la tabla con este resultado: `notaSinTope: 89`.
 
 ## Decisiones y puntos no cubiertos por el dictamen
 
-- El dictamen no dice cómo se obtiene el numerador. Se asume: cada criterio evaluado vale su peso completo si `superado`
-  y 0 si `fallido` (no hay crédito parcial por criterio).
+- Criterio fallido: 0 puntos. Crédito parcial solo si la rúbrica lo declara expresamente (dictamen 29.B). La rúbrica V3
+  (`public-audit-rubric-v3-score.ts`) no lo declara por criterio, así que el módulo no lo admite.
+- Dictamen 29.B (2026-12-24, decidido por el abogado; sustituye a la decisión previa de «no hay crédito parcial» como supuesto
+  abierto y a la pregunta 5 sobre `excluidaDeRankings`): fuera de rankings y comparativas incluso al 100 %; siempre provisional,
+  con cobertura y completitud; no equivale a la nota global ordinaria. Los puntos de numerador y redondeo ya coinciden con la regla 4.
 - El dictamen no define «dimensión excluida». Se asume que el perfil puede excluir dimensiones enteras;
   sus criterios salen de ambas sumas.
 - Los pesos se exigen enteros positivos para que el redondeo .5 sea exacto. Un peso decimal es un error de entrada, no se redondea.

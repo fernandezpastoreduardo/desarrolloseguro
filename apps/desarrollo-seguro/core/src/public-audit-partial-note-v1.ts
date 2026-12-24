@@ -30,22 +30,33 @@ export const PARTIAL_NOTE_PUBLISHED_CAP_V1 = 50;
 /** Mínimo del peso del perfil que debe estar evaluado para publicar cifra (dictamen 26.3). */
 const MIN_EVALUATED_PERCENT_V1 = 50;
 
+/** Completitud de la observación: «completa» solo si todos los criterios del perfil aplicable tienen resultado. */
+export type PartialNoteCompletenessV1 = "completa" | "parcial";
+
+/**
+ * Campos comunes a toda salida (dictamen 29.B): siempre provisional, con cobertura y completitud, fuera de rankings y de
+ * comparativas (también al 100 %), y nunca equivalente a la nota global ordinaria.
+ */
+type PartialNoteCommonV1 = {
+  readonly provisional: true;
+  readonly completitud: PartialNoteCompletenessV1;
+  readonly pesoEvaluado: number;
+  readonly pesoPerfil: number;
+  readonly excluidaDeRankings: true;
+  readonly excluidaDeComparativas: true;
+  readonly notaGlobalOrdinaria: false;
+};
+
 export type PartialNoteResultV1 =
-  | {
+  | (PartialNoteCommonV1 & {
       readonly kind: "con_cifra";
       readonly valor: number;
       readonly notaSinTope: number;
       readonly topeAplicado: boolean;
-      readonly pesoEvaluado: number;
-      readonly pesoPerfil: number;
-      readonly excluidaDeRankings: true;
-    }
-  | {
+    })
+  | (PartialNoteCommonV1 & {
       readonly kind: "sin_cifra";
-      readonly pesoEvaluado: number;
-      readonly pesoPerfil: number;
-      readonly excluidaDeRankings: true;
-    };
+    });
 
 const INVALID = "public_audit_partial_note_v1_invalid_input";
 const STATUSES: ReadonlySet<string> = new Set<PartialNoteStatusV1>(["superado", "fallido", "no_evaluado"]);
@@ -61,6 +72,7 @@ export function computePartialNoteV1(
   let pesoPerfil = 0;
   let pesoEvaluado = 0;
   let pesoSuperado = 0;
+  let sinResultado = 0;
 
   for (const criterion of profile.criteria) {
     if (excluded.has(criterion.dimension)) continue;
@@ -71,24 +83,34 @@ export function computePartialNoteV1(
       pesoSuperado += criterion.weight;
     } else if (status === "fallido") {
       pesoEvaluado += criterion.weight;
+    } else {
+      sinResultado += 1;
     }
   }
 
   if (pesoPerfil === 0) throw new Error(INVALID);
 
+  const common: PartialNoteCommonV1 = {
+    provisional: true,
+    completitud: sinResultado === 0 ? "completa" : "parcial",
+    pesoEvaluado,
+    pesoPerfil,
+    excluidaDeRankings: true,
+    excluidaDeComparativas: true,
+    notaGlobalOrdinaria: false,
+  };
+
   if (pesoEvaluado * 100 < MIN_EVALUATED_PERCENT_V1 * pesoPerfil) {
-    return { kind: "sin_cifra", pesoEvaluado, pesoPerfil, excluidaDeRankings: true };
+    return { kind: "sin_cifra", ...common };
   }
 
   const notaSinTope = Math.floor((200 * pesoSuperado + pesoEvaluado) / (2 * pesoEvaluado));
   return {
     kind: "con_cifra",
+    ...common,
     valor: Math.min(notaSinTope, PARTIAL_NOTE_PUBLISHED_CAP_V1),
     notaSinTope,
     topeAplicado: notaSinTope > PARTIAL_NOTE_PUBLISHED_CAP_V1,
-    pesoEvaluado,
-    pesoPerfil,
-    excluidaDeRankings: true,
   };
 }
 

@@ -34,7 +34,11 @@ describe("computePartialNoteV1 (dictamen 26.3)", () => {
       topeAplicado: true,
       pesoEvaluado: 4,
       pesoPerfil: 4,
+      provisional: true,
+      completitud: "completa",
       excluidaDeRankings: true,
+      excluidaDeComparativas: true,
+      notaGlobalOrdinaria: false,
     });
   });
 
@@ -58,7 +62,11 @@ describe("computePartialNoteV1 (dictamen 26.3)", () => {
       kind: "sin_cifra",
       pesoEvaluado: 0,
       pesoPerfil: 2,
+      provisional: true,
+      completitud: "parcial",
       excluidaDeRankings: true,
+      excluidaDeComparativas: true,
+      notaGlobalOrdinaria: false,
     });
   });
 
@@ -71,7 +79,11 @@ describe("computePartialNoteV1 (dictamen 26.3)", () => {
       kind: "sin_cifra",
       pesoEvaluado: 499,
       pesoPerfil: 1000,
+      provisional: true,
+      completitud: "parcial",
       excluidaDeRankings: true,
+      excluidaDeComparativas: true,
+      notaGlobalOrdinaria: false,
     });
   });
 
@@ -175,6 +187,44 @@ describe("computePartialNoteV1 (dictamen 26.3)", () => {
     const without = ONE_DIM([["c1", 1, "no_evaluado"]]);
     expect(computePartialNoteV1(withFigure.profile, withFigure.results).excluidaDeRankings).toBe(true);
     expect(computePartialNoteV1(without.profile, without.results).excluidaDeRankings).toBe(true);
+  });
+
+  it("dictamen 29.B: every output is provisional, with completeness, outside rankings and comparatives, never a global note", () => {
+    const partial = ONE_DIM([
+      ["c1", 1, "superado"],
+      ["c2", 1, "no_evaluado"],
+    ]);
+    expect(computePartialNoteV1(partial.profile, partial.results)).toMatchObject({
+      kind: "con_cifra",
+      provisional: true,
+      completitud: "parcial",
+      excluidaDeRankings: true,
+      excluidaDeComparativas: true,
+      notaGlobalOrdinaria: false,
+    });
+
+    const complete = ONE_DIM([
+      ["c1", 1, "superado"],
+      ["c2", 1, "fallido"],
+    ]);
+    expect(computePartialNoteV1(complete.profile, complete.results)).toMatchObject({
+      kind: "con_cifra",
+      provisional: true,
+      completitud: "completa",
+      excluidaDeRankings: true,
+      excluidaDeComparativas: true,
+      notaGlobalOrdinaria: false,
+    });
+
+    const none = ONE_DIM([["c1", 1, "no_evaluado"]]);
+    expect(computePartialNoteV1(none.profile, none.results)).toMatchObject({
+      kind: "sin_cifra",
+      provisional: true,
+      completitud: "parcial",
+      excluidaDeRankings: true,
+      excluidaDeComparativas: true,
+      notaGlobalOrdinaria: false,
+    });
   });
 
   it("rejects a non-integer weight instead of rounding it", () => {
