@@ -1,0 +1,12 @@
+# Plantilla de registro para el Caddy del VPS (proxy público, FUERA de este repositorio; dictamen 34, A2/A3).
+# Se añade al bloque GLOBAL del Caddyfile existente, sin editar los bloques de otros dominios. Ver doc/caddy-access-log.md.
+#
+# Decisión: registro de accesos APAGADO. Caddy no escribe registro de accesos salvo que haya una directiva `log` por sitio;
+# por eso esta plantilla no añade ninguna a los sitios (el fragmento docker/Caddyfile.development-security tampoco).
+# Solo el registro de errores de runtime, a nivel ERROR, a stderr (json-file del contenedor de Caddy).
+# Residual: algunos errores de runtime (p. ej. de TLS) pueden incluir la IP del cliente. Ver doc/caddy-access-log.md.
+{
+	log {
+		level ERROR
+	}
+}
