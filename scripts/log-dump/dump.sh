@@ -28,7 +28,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-"$HERE/verify.sh" || die "el manifiesto no verifica: no se vuelca"
+bash "$HERE/verify.sh" || die "el manifiesto no verifica: no se vuelca"
 
 # Desde el último watermark, al segundo (la deduplicación exacta la hace M4 con los hashes vistos).
 # Nunca más atrás de 30 días: lo anterior ya está fuera de plazo.

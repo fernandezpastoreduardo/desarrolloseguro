@@ -4,10 +4,10 @@
 HERE=$(cd "$(dirname "$0")" && pwd)
 for stage in verify dump rotate purge; do
   case "$stage" in
-    verify) "$HERE/verify.sh" ;;
-    dump) "$HERE/dump.sh" ;;
-    rotate) "$HERE/rotate.sh" ;;
-    purge) "$HERE/purge-json-logs.sh" ;;
+    verify) bash "$HERE/verify.sh" ;;
+    dump) bash "$HERE/dump.sh" ;;
+    rotate) bash "$HERE/rotate.sh" ;;
+    purge) bash "$HERE/purge-json-logs.sh" ;;
   esac
   rc=$?
   echo "stage=$stage rc=$rc"

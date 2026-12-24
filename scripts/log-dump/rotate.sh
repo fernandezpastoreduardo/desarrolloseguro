@@ -12,7 +12,7 @@ MAN="$S/manifest.tsv"
 HOLDS="$S/holds.tsv"
 RETENTION_DAYS=30
 
-"$HERE/verify.sh" || die "el manifiesto no verifica: no se borra nada"
+bash "$HERE/verify.sh" || die "el manifiesto no verifica: no se borra nada"
 
 now=$(now_epoch)
 
