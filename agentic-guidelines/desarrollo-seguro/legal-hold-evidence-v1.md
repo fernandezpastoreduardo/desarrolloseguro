@@ -9,6 +9,8 @@
 
 Decisión del desarrollador (2026-12-24): **un único mecanismo de retención legal** (hold) aplicable a la evidencia forense TLS (TLS-E), a los informes con evidencia publicada y al hold de logs.
 
+**Dictamen LH1 (abogado, 24/12/2026, prevalece por la norma 32).** Recogido íntegro en [`legal-dictamen-lh1.md`](legal-dictamen-lh1.md). Aplica los puntos 6.b, 6.c, 8.a, 8.b y 8.c. Cierra las preguntas 6 (salvo 6.a) y 8. Prioridad de LH1 y R1 por debajo del bug de informes incompletos.
+
 **Dictamen 34 (prevalece, norma 32).** Recibido del coordinador y aplicado en la sección 4.3 (logs), 4.2 (informes) y en las preguntas 6, 8 y 9 de la sección 9. **El texto del dictamen 34 no está en `agentic-guidelines/`** (búsqueda por nombre y contenido sin resultados). Hay que incorporarlo al repositorio, como exige la norma 32, antes de implementar. Hasta entonces, esta spec refleja la comunicación recibida y no el texto literal del dictamen.
 
 Sin código de producto en esta tarea. Ningún punto de esta spec decide por el abogado: lo marcado como «pendiente de dictamen» queda abierto.
@@ -93,13 +95,23 @@ Propuesta: la migración de LH1 sustituye ambas funciones de purga por versiones
 - Evidencia detallada (captura, registros de comprobación y su contenido): máximo **90 días**. Después solo se conserva un **resumen con fecha, resultado y hash**.
 - Un hold `active` sobre el informe suspende estos plazos mientras dure (sección 4.6).
 
-Consecuencia para R1 (103): su exclusión indefinida de informes con evidencia publicada **contradice** el dictamen 34. La migración 103 **no debe integrarse tal cual**: hay que revisarla para aplicar la retención por fases (detalle a 90 días, resumen a partir de ahí, informe a 12 meses). Esto es una decisión de conservación del abogado que prevalece; no se modifica R1 en esta tarea. Queda abierta la pregunta 6 (cómputo del inicio de los 12 meses y qué ocurre tras ellos).
+Consecuencia para R1 (103): su exclusión indefinida de informes con evidencia publicada **contradice** el dictamen 34. La migración 103 **no debe integrarse tal cual**: hay que revisarla para aplicar la retención por fases (detalle a 90 días, resumen a partir de ahí, informe a 12 meses). Esto es una decisión de conservación del abogado que prevalece; no se modifica R1 en esta tarea. Queda abierta la pregunta 6.a (desde qué fecha se cuentan los 12 meses).
+
+**Al cumplirse los 12 meses (dictamen LH1, 6.b).** El informe deja de estar publicado. El resumen público se elimina o se sustituye por una referencia mínima de archivo. Internamente puede conservarse el identificador, la fecha, el resultado, la versión de reglas y el hash; esa copia queda fuera de la API pública y con acceso restringido. Texto de archivo interno: «Informe retirado de publicación por finalización del plazo de exposición pública. Se conserva únicamente la información mínima necesaria para acreditar su existencia, integridad, versión y resultado histórico.» Si existe reclamación, investigación o legal hold, la parte afectada se conserva en un expediente separado, no como informe público ordinario.
+
+**Clasificación histórica (dictamen LH1, 6.c).** Los plazos de 12 y 36 meses por clase no se mantienen automáticamente. Una clase «acreditado» no crea por sí sola 36 meses. Un expediente acreditado puede conservarse más tiempo solo con reclamación, investigación, defensa de derechos o legal hold documentado. La clasificación histórica candidato/acreditado puede mantenerse internamente cinco años como registro de auditoría, sin conservar la evidencia cruda por defecto.
 
 ### 4.3 Logs (sin purga implementada)
 
 No hay purga de logs en el repositorio hoy (política §1: access log de Nginx sin rotación). Según dictamen 34:
 
 **Plazo ordinario.** Registros activos, rotados y de sistema: **máximo 30 días**, salvo incidencia, reclamación, investigación o deber legal documentado. Esto es un plazo máximo que el sistema debe aplicar; la configuración actual de `json-file` sin límite lo incumple y es trabajo de implementación (LH1-9).
+
+**Base jurídica y tratamiento de campos (dictamen LH1, 8.a).** Base ordinaria: interés legítimo (art. 6.1.f RGPD) para seguridad, diagnóstico, prevención de abusos, disponibilidad y defensa frente a reclamaciones, con ponderación documentada, minimización y limitación del plazo. Tratamiento: IP truncada, anonimizada o protegida cuando sea posible; URI sin query string salvo que sea imprescindible para diagnosticar el fallo; referer omitido o reducido al origen; user-agent admisible durante el plazo técnico si sirve para reproducir problemas, después eliminado o agregado. Cada campo responde a una finalidad concreta; no se justifica todo el log con la palabra «seguridad». El criterio aplica también al histórico y al log de Caddy, aunque Nginx esté desactivado.
+
+**Alcance del hold por líneas (dictamen LH1, 8.b).** El hold cubre preferentemente las líneas directamente relacionadas con el caso, un margen temporal razonable antes y después, y los campos necesarios para reconstruir el contexto. No se conserva el log completo del intervalo por comodidad. El intervalo completo solo se autoriza si no es técnicamente posible aislar las líneas relevantes, si el contexto temporal es necesario para verificar la integridad del incidente, si la decisión está documentada y el acceso restringido, y eliminando las líneas no pertinentes cuando deje de ser necesario conservarlas. Texto operativo: «El legal hold se limita a los registros, fechas y categorías necesarios para la incidencia identificada. La conservación del intervalo completo solo se autoriza cuando resulte necesaria para preservar el contexto o no sea técnicamente posible separar los registros relevantes.»
+
+**Deber legal frente a conservación preventiva interna (dictamen LH1, 8.c).** Solo existe un deber legal documentado cuando se identifica una norma aplicable, un requerimiento de autoridad, una orden judicial, una investigación formal o una obligación concreta de conservación. Una instrucción interna no equivale por sí sola a deber legal. Una decisión interna puede ordenar una conservación excepcional basada en interés legítimo o defensa de reclamaciones, pero debe denominarse «conservación preventiva interna» y documentar: quién la autoriza, finalidad, registros afectados, fecha de inicio, plazo o condición de cierre y revisión periódica. No se usa una instrucción interna para convertir indefinidamente un log ordinario en excepción legal.
 
 **Hold de logs: orden obligatorio.**
 
@@ -111,16 +123,18 @@ No hay purga de logs en el repositorio hoy (política §1: access log de Nginx s
 **Campos obligatorios del hold de logs** (además de los de `ds_legal_holds`):
 
 - servicio de origen (p. ej. contenedor o componente);
-- intervalo temporal cubierto (inicio y fin, UTC);
+- tipo de base: `deber_legal_documentado` o `conservacion_preventiva_interna` (dictamen LH1, 8.c);
+- líneas o registros identificados y margen temporal (dictamen LH1, 8.b);
+- intervalo temporal, solo si se cumplen las condiciones de 8.b (inicio y fin, UTC);
 - categorías de registro incluidas (activos, rotados o de sistema);
 - motivo;
 - persona autorizante;
-- fecha de revisión;
+- fecha de inicio, condición de cierre y revisión periódica;
 - fecha y motivo de cierre.
 
 El cierre sigue la regla de R6: se elimina la copia y se verifica su ausencia. El cierre no borra el activo por sí solo; lo decide la purga ordinaria de 30 días.
 
-**Pendiente:** la base jurídica del propio registro de acceso (IP del proxy, URI con query, referente, user-agent) no está en el dictamen 34 (pregunta 8).
+**Cerrado** por el dictamen LH1 (8.a, 8.b y 8.c): base jurídica, tratamiento de campos, alcance por líneas y uso de «conservación preventiva interna».
 
 ### 4.4 Relación con los holds de Luna (095)
 
@@ -194,9 +208,9 @@ Una respuesta por pregunta. No se asume ninguna.
 3. **Duración.** ¿El hold tiene plazo máximo o solo revisiones? ¿Cuál es la periodicidad de revisión?
 4. **Contenido de la copia de TLS-E.** El dictamen 32 restringe CN y SAN a `not_covered`. ¿Un hold puede incluir CN y SAN cuando el caso lo exige, o solo el registro conservado a 90 días?
 5. **Hashes tras el levantamiento.** ¿Pueden conservarse los `sha256` del contenido eliminado como constancia? El dictamen 13 indica que un hash no es información anónima.
-6. **Informes con evidencia publicada.** **Respondida en parte por el dictamen 34:** informe, máximo 12 meses; evidencia detallada, 90 días; después, resumen + fecha + resultado + hash. **Sigue abierta:** (a) desde qué fecha se cuentan los 12 meses (publicación, retirada u otra); (b) qué ocurre con el informe o su resumen al cumplirse los 12 meses; (c) si las clases candidato/acreditado (12 o 36 meses, como en Luna) siguen vigentes o las sustituye el dictamen 34.
+6. **Informes con evidencia publicada.** **Cerrada por el dictamen LH1 (6.b y 6.c):** informe, máximo 12 meses; al cumplirse, retirada de publicación y archivo interno mínimo; evidencia detallada, 90 días; sin 12 ni 36 meses automáticos por clase; clasificación histórica candidato/acreditado, cinco años como registro de auditoría. **Pendiente 6.a:** desde qué fecha se cuentan los 12 meses (publicación, retirada u otra). No lo resuelve el dictamen LH1.
 7. **Runs de un informe retenido.** ¿Las comprobaciones (`ds_check_results`) y métricas (`ds_scan_metrics`) del run forman parte de la evidencia que hay que conservar?
-8. **Logs.** **Respondida en parte por el dictamen 34:** plazo máximo de 30 días para registros activos, rotados y de sistema, salvo incidencia, reclamación, investigación o deber legal documentado. **Sigue abierta:** (a) base jurídica del access log de Nginx (IP del proxy, URI con query, referente, user-agent); (b) si un hold de logs puede cubrir el log completo o solo rangos por caso (el dictamen fija intervalo y categorías, pero no el alcance máximo); (c) qué constituye «deber legal documentado» a efectos de excepción al plazo de 30 días.
+8. **Logs.** **Cerrada por el dictamen LH1 (8.a, 8.b y 8.c):** base de interés legítimo (art. 6.1.f RGPD) con tratamiento mínimo de campos; hold por líneas con margen temporal, y el intervalo completo solo en los casos del 8.b; deber legal documentado en sentido estricto, y para lo demás «conservación preventiva interna» con autorización, finalidad, registros, inicio, cierre y revisión. El plazo de 30 días (dictamen 34) se mantiene.
 9. **Levantamiento y eliminación.** ¿Basta con eliminar la copia al levantar? ¿Hay que registrar o notificar algo fuera del sistema? ¿La fuente se purga en el siguiente ciclo si ya venció?
 10. **Autorización.** ¿Quién puede colocar y levantar: responsable, delegada o ambos? ¿Hace falta revisión jurídica antes de levantar cuando hay procedimiento pendiente (dictamen 14 §7)?
 11. **Hold tardío.** Si la fuente ya fue purgada, ¿se rechaza el hold, o se acepta solo lo que exista?
@@ -218,7 +232,11 @@ Una respuesta por pregunta. No se asume ninguna.
 - **AC-12** Los motivos y actores rechazan valores vacíos, de más de 500 caracteres o con datos personales evidentes de la copia.
 - **AC-13** (dictamen 34) Con hold de logs activo, la copia y el aislamiento del intervalo y categorías se verifican **antes** de rotar el activo; si fallan, la rotación no se ejecuta y se emite un código seguro. Una prueba demuestra que el orden es copia → verificación → rotación.
 - **AC-14** (dictamen 34) Los registros activos, rotados y de sistema sin hold se eliminan a los 30 días; con hold, solo lo no cubierto por el hold se elimina.
-- **AC-15** (dictamen 34) La evidencia detallada de un informe se elimina a los 90 días salvo hold activo; después queda solo resumen, fecha, resultado y hash. El informe no supera 12 meses sin decisión jurídica registrada (pregunta 6).
+- **AC-15** (dictamen 34) La evidencia detallada de un informe se elimina a los 90 días salvo hold activo; después queda solo resumen, fecha, resultado y hash. El informe no supera 12 meses; el inicio del cómputo sigue pendiente (6.a).
+- **AC-16** (dictamen LH1, 6.b) Al cumplirse los 12 meses el informe deja de publicarse; el resumen público se elimina o se sustituye por la referencia mínima; el archivo interno (identificador, fecha, resultado, versión de reglas y hash) queda fuera de la API pública. Con reclamación, investigación o hold, la parte afectada pasa a un expediente separado.
+- **AC-17** (dictamen LH1, 8.a) Los registros de acceso se guardan con IP truncada, anonimizada o protegida, URI sin query salvo diagnóstico justificado, referer reducido al origen y user-agent eliminado o agregado al final de su plazo técnico. Aplica también al log de Caddy.
+- **AC-18** (dictamen LH1, 8.b) Un hold de logs guarda solo las líneas relacionadas con el caso, su margen temporal y los campos necesarios. El intervalo completo solo se guarda con las condiciones del 8.b documentadas; las líneas no pertinentes se eliminan cuando dejan de ser necesarias.
+- **AC-19** (dictamen LH1, 8.c) Cada hold declara su tipo (`deber_legal_documentado` o `conservacion_preventiva_interna`). Una instrucción interna nunca se registra como deber legal, y ningún log ordinario pasa a excepción sin hold documentado.
 
 ## 11. Tests previstos (no escritos; cada uno empieza en rojo)
 
@@ -254,9 +272,9 @@ Cada tarea es una unidad de commit revisable (norma 17). Ninguna empieza hasta q
 | **LH1-4** | Módulo puro de copia cifrada y hash, sin BD (`legal-hold-copy-*`). | LH1-2 |
 | **LH1-5** | Colocar, leer y levantar, con eventos (funciones SQL y su adaptador TS). | LH1-3, LH1-4 |
 | **LH1-6** | Purga TLS con hold (nueva migración sobre la función de 100). | LH1-5 |
-| **LH1-7** | Purga de informes por fases (detalle 90 días, resumen con hash, informe 12 meses) con hold y cierre del hueco 2. | R1 (103) revisada según dictamen 34 (decisión H), LH1-5 y pregunta 6 respondida |
+| **LH1-7** | Purga de informes por fases (detalle 90 días, resumen con hash, archivo interno a los 12 meses) con hold y cierre del hueco 2. | R1 (103) revisada según dictamen 34 (decisión H), LH1-5 y pregunta 6.a respondida |
 | **LH1-8** | Recorrido integrado y verificación de planificador. | LH1-6, LH1-7 |
-| **LH1-9** | Logs: copia previa a rotación, purga de 30 días y hold de logs. | Pregunta 8a (base jurídica del access log) y decisión de `json-file` en producción |
+| **LH1-9** | Logs: copia previa a rotación, purga de 30 días, tratamiento de campos (8.a) y hold por líneas (8.b). | Decisión sobre la configuración `json-file` en producción; sin bloqueo jurídico |
 | **LH1-10** | Documentación humana en `doc/` y limpieza de `wanna-bes.md` tras implementar (norma 5 y 7). | LH1-8 |
 
 ## 13. Riesgos y límites de esta spec
