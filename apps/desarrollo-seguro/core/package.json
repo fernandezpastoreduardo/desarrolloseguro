@@ -72,6 +72,10 @@
       "types": "./dist/public-audit-published-copy-v1.d.ts",
       "import": "./dist/public-audit-published-copy-v1.js"
     },
+    "./public-audit-provisional-http-note-v1": {
+      "types": "./dist/public-audit-provisional-http-note-v1.d.ts",
+      "import": "./dist/public-audit-provisional-http-note-v1.js"
+    },
     "./public-audit-performance-measurement-v1": {
       "types": "./dist/public-audit-performance-measurement-v1.d.ts",
       "import": "./dist/public-audit-performance-measurement-v1.js"

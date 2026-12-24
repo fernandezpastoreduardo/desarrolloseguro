@@ -3,9 +3,23 @@ import { SCORE_V3_COPY } from "./copy/score-v3-copy.js";
 import { formatHistoryDate, presentHistoryEntry } from "./public-audit-v2-history-presenter.js";
 
 const ID = "123e4567-e89b-42d3-a456-426614174200";
-const base = { reportId: ID, hostname: "example.org", completedAt: "2026-12-19T09:44:00.000Z", methodology: "previous" as const };
+const base = {
+  reportId: ID,
+  hostname: "example.org",
+  completedAt: "2026-12-19T09:44:00.000Z",
+  methodology: "previous" as const,
+  provisionalHttpNote: false,
+};
 
 describe("history presenter", () => {
+  it("T1 (dictamen 25): with the provisional HTTP note the score is not printed, only the approved note text", () => {
+    const view = presentHistoryEntry({ ...base, status: "incomplete", score: 50, provisionalHttpNote: true });
+    expect(view.scoreText).toBe("Nota provisional no disponible");
+    expect(view.scoreText).not.toMatch(/\d/);
+    expect(presentHistoryEntry({ ...base, status: "complete", score: 50, provisionalHttpNote: false }).scoreText)
+      .toBe("Evaluación global: 50 de 100");
+  });
+
   it("formats the date with the Madrid hour", () => {
     expect(formatHistoryDate("2026-12-19T09:44:00.000Z")).toBe("19 dic 2026, 10:44");
     expect(formatHistoryDate("2026-11-02T17:10:00.000Z")).toBe("2 nov 2026, 18:10");

@@ -68,3 +68,16 @@ describe("assemblePublicAuditBaselineAggregateV2: https_redirect_missing (varian
     expect(report.findings.map(({ findingCode }) => findingCode)).not.toContain("https_redirect_missing");
   });
 });
+
+describe("assemblePublicAuditBaselineAggregateV2: accredited_findings with incomplete observation", () => {
+  // Sin navegador ni etapa de consentimiento la observación esencial queda incompleta, pero el hallazgo HTTP acreditado
+  // debe seguir definiendo el resumen (lo que exige el parser: audit_incomplete no admite hallazgos acreditados).
+  it("sets summaryCode to accredited_findings when the essential observation is incomplete", () => {
+    const { run, report } = aggregate([transportRow(200)]);
+    expect(run.coverage.essentialObservationStatus).toBe("incomplete");
+    expect(report.summaryCode).toBe("accredited_findings");
+    expect(report.findings).toContainEqual(expect.objectContaining({
+      findingCode: "https_redirect_missing", status: "accredited",
+    }));
+  });
+});
