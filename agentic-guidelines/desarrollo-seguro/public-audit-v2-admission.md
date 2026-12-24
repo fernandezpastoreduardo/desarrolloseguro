@@ -92,9 +92,10 @@ de lectura V2 sigue sin exponer ningún `POST`.
   agotarse, el botón «Seguir comprobando» reanuda el seguimiento.
 - Presenta los siete pasos (`progress-presenter.ts`): etapas anteriores a la actual «Superado», la actual con su
   `code` traducido, las siguientes «Pendiente». Un trabajo terminado no publica etapa: todos «Superado». Un trabajo
-  fallido tampoco: todos «Sin información» (no se inventa en qué paso falló).
+  fallido publica su última fase, si la hubo; sin ella, todos «Sin información» (no se inventa en qué paso falló).
 - Estado `complete`/`incomplete` con `reportId`: botón «Abrir el informe» (la apertura automática es UI-9b).
-- `failed`: muestra el motivo llano (`PROGRESS_FAILURE_REASONS`) y enlaces a solicitar de nuevo o al historial.
+- `failed`: vista de error con el recorrido, la fase en la que se paró, «Reintentar», «Volver» y el historial
+  ([`public-audit-v2-internal-error-view.md`](public-audit-v2-internal-error-view.md)).
 - Respuesta 404 en el POST: «El análisis V2 todavía no está disponible».
   503 por capacidad: mensaje propio. Nada de contenido crudo de la respuesta.
 - Conserva navegación y pie comunes. No cambia la consulta de historial.

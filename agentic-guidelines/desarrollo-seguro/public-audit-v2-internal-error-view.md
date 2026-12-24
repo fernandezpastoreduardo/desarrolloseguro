@@ -2,8 +2,10 @@
 
 Especificación (2026-12-24). Decisión del desarrollador: «Reintentar y volver». Los fallos internos se arreglan; nunca se
 desactivan banderas para ocultarlos. Sustituye, solo para el estado `failed`, al punto 4 de la sección 6.1 de
-[`public-audit-v2-report-ui.md`](public-audit-v2-report-ui.md) (motivo llano + «Solicitar de nuevo»), y al sondeo de
-intervalo fijo de [`public-audit-v2-admission.md`](public-audit-v2-admission.md).
+[`public-audit-v2-report-ui.md`](public-audit-v2-report-ui.md) (motivo llano + «Solicitar de nuevo»); al sondeo de
+intervalo fijo y a la presentación de un trabajo fallido de
+[`public-audit-v2-admission.md`](public-audit-v2-admission.md); y a los códigos de cierre del bucle del worker de
+[`public-audit-v2-consent-progress-and-job-close.md`](public-audit-v2-consent-progress-and-job-close.md).
 
 ## Problema
 
@@ -32,6 +34,11 @@ diagnóstico interno del procesador con navegador (tarea aparte) y cualquier ban
   trabajo `failed` se lee como `null`: un dato antiguo no debe impedir ver el error. En `running` sigue siendo un error.
 - `errorCode` se mantiene en la respuesta (contrato cerrado), pero la interfaz no lo muestra.
 - La web acepta `failed` con y sin `progress`, de modo que funciona con una API o una base de datos anteriores.
+- **Despliegue (comportamiento aceptado, pendiente de confirmación del desarrollador).** El sentido contrario no es
+  compatible: la web anterior exige `progress` nulo salvo en `running` y trata la respuesta de la API nueva como un error
+  permanente. Afecta a las pestañas abiertas antes del despliegue cuyo trabajo falle después: en lugar del fallo ven
+  «No se pudo comprobar el estado de este análisis…», con salida. Recargar lo corrige (el HTML va con `no-store`).
+  Cambiar el orden de despliegue de API y web no lo evita.
 
 ## 2. Worker: cierre temprano con código de etapa
 

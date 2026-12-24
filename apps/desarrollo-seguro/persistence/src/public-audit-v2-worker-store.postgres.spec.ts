@@ -117,5 +117,15 @@ describePostgres.sequential("public audit V2 worker persistence PostgreSQL", () 
     expect(apiReport.rows[0]?.report_json).toEqual(aggregate.report);
     expect(apiReport.rows[0]?.run_json).toEqual(aggregate.run);
     expect(apiReport.rows[0]?.capture_facts_json).toEqual(aggregate.captureFacts);
+
+    // The worker closes a failed publication under the same lease. If the publication had in fact been committed and only
+    // its answer was lost, that close must change nothing.
+    await expect(jobStore.renewLease(jobId, claimed!.leaseToken, 60_000)).resolves.toBe(false);
+    await expect(jobStore.fail(jobId, claimed!.leaseToken, "persistence_failed")).resolves.toBe(false);
+    const afterClose = await admin.query<{ state: string; report_id: string; public_error_code: string | null }>(
+      "SELECT state, report_id, public_error_code FROM public.ds_public_audit_jobs WHERE id = $1",
+      [jobId],
+    );
+    expect(afterClose.rows[0]).toEqual({ state: "complete", report_id: reportId, public_error_code: null });
   });
 });
