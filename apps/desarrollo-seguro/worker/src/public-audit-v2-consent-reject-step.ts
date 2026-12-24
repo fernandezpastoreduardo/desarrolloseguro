@@ -17,6 +17,7 @@ import type {
 import { PageLoadWatch } from "./public-audit-v2-browser-page-load-watch.js";
 import { projectCookies, readWebStorage } from "./public-audit-v2-browser-state-readers.js";
 import { locatePublicAuditV2RejectControl, type PublicAuditV2RejectControlLocation } from "./public-audit-v2-consent-reject-locator.js";
+import { isPublicAuditV2ControlShown } from "./public-audit-v2-consent-reject-visibility.js";
 import { createDivAwareConsentControlPage } from "./public-audit-v2-div-control-page.js";
 import {
   validateConsentLunaRejectProposal,
@@ -42,6 +43,7 @@ const REJECT_INTENT = "reject_consent";
  */
 const REJECT_CAPTURE_OPTIONS = {
   includeDomIds: true,
+  includeMeasures: true,
   includeScreenshot: false,
   projection: "reject_controls",
 } as const;
@@ -196,7 +198,7 @@ async function captureAndLocate(
   // Controles sin rol (DIV con texto de consentimiento dentro de un contenedor de cookies visible): se añaden como nodos de
   // botón verificados en la página. Un fallo de lectura de esos candidatos no aborta: simplemente no aportan candidatos.
   const divTargets = await readDivRejectControlTargets(session, capture.viewport);
-  const nodes = withDivTargets(capture.nodes, divTargets);
+  const nodes = withDivTargets(shownNodes(capture.nodes, capture.viewport), divTargets);
   const location = locatePublicAuditV2RejectControl(nodes);
   if (location.status === "not_found") {
     return { kind: "failed", status: "control_not_found", snapshot: { capture, divTargets, nodes } };
@@ -348,6 +350,22 @@ async function withCookielessAfterReject(
 ): Promise<PublicAuditV2AfterReject> {
   if (result.status !== "applied" || context.measureCookielessAfterReject === undefined) return result;
   return { ...result, cookielessIdentifier: await context.measureCookielessAfterReject() };
+}
+
+/**
+ * Descarta los botones y enlaces medidos que no se muestran (fuera de pantalla, opacos, invisibles o tapados) y quita la
+ * medición de los que sí se muestran, para que el localizador no les aplique el tamaño mínimo de objetivo. Un nodo sin
+ * medición (`undefined` o `null`) se conserva tal cual.
+ */
+function shownNodes(
+  nodes: PublicAuditConsentUiCaptureV1["nodes"],
+  viewport: PublicAuditConsentUiCaptureV1["viewport"],
+): PublicAuditConsentUiCaptureV1["nodes"] {
+  return nodes.flatMap((node) => {
+    if (node.measure === undefined || node.measure === null) return [node];
+    if (!isPublicAuditV2ControlShown(node.measure, viewport)) return [];
+    return [{ ...node, measure: undefined }];
+  });
 }
 
 /** Añade a los nodos de la captura los candidatos sin rol verificados, como botones con su etiqueta del vocabulario. */
