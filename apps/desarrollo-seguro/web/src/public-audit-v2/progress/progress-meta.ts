@@ -8,7 +8,10 @@ export const QUEUED_META = "Esperando turno · no hay nada que hacer, puedes cer
 export function buildProgressMeta(view: ProgressView, tracking: PublicAuditV2Tracking, timeZone?: string): string {
   if (view.startedAt === null) return QUEUED_META;
   const started = `Empezó a las ${formatClock(view.startedAt, timeZone)}`;
-  if (view.finishedAt !== null) return `${started} · terminó a las ${formatClock(view.finishedAt, timeZone)}`;
+  if (view.finishedAt !== null) {
+    const finished = `${started} · terminó a las ${formatClock(view.finishedAt, timeZone)}`;
+    return view.elapsedMs === null ? finished : `${finished} · duró ${formatElapsed(view.elapsedMs)}`;
+  }
   if (tracking !== "active" || view.elapsedMs === null) return started;
   return `${started} · lleva ${formatElapsed(view.elapsedMs)}`;
 }

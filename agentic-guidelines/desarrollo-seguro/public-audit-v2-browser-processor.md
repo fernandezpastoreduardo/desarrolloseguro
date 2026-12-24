@@ -78,6 +78,7 @@ Contrato del canal (`public-audit-v2-browser-progress-line.ts`):
 - Cada evento viaja como una línea `{"protocolVersion":1,"requestId":…,"progress":{"stage":…,"code":…}}` antes de la respuesta final, por el mismo canal del ejecutor de navegador, del coordinador y del socket. Nunca lleva datos observados, URLs ni valores.
 - El destino valida la línea frente a su petición: vocabulario cerrado, `requestId` propio y forma exacta. Una línea inválida hace fallar la observación de navegador con un código cerrado; nunca se ignora en silencio.
 - Las líneas de progreso no forman parte de la respuesta final y cuentan dentro del tope de bytes de la respuesta.
+- El coordinador emite `capture/completed` en cada observación de navegador, con o sin `onPhase` en el worker. El cliente (`createPublicAuditV2BrowserCoordinatorClient`) valida siempre cada línea frente a su petición y la descarta si no hay receptor. Sin esto, la etapa de consentimiento (que no pide progreso) recibía dos líneas y fallaba con `json_invalid` (`observation_failed` publicado). Prueba de contrato: `public-audit-v2-browser-coordinator-exchange.spec.ts`.
 - Cancelación: la señal del worker cierra el socket y el coordinador aborta la ejecución, como antes de E-2; ninguna línea de progreso llega tras la respuesta final.
 
 Reglas del procesador:

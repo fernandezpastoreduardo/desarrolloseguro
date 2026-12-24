@@ -78,16 +78,13 @@ describe("StageTrack", () => {
   });
 
   it.each([
-    ["target_resolution", "globe", ".a-globe-mer"],
-    ["navigation", "window", ".a-win-page"],
-    ["capture", "wave", ".a-wave"],
-    ["consent", "cookie", ".a-cookie-body"],
-    ["deterministic_checks", "gauge", ".a-gauge-needle"],
-    ["luna_analysis", "eye", ".a-eye-pupil"],
-    ["assembly", "doc", ".a-doc-l1"],
-  ] as const)("uses the %s glyph (%s) with its own animated group", (stage, glyph, selector) => {
+    ["navigation", "connection", "globe", ".a-globe-mer"],
+    ["capture", "capture", "wave", ".a-wave"],
+    ["consent", "consent", "cookie", ".a-cookie-body"],
+    ["assembly", "report", "doc", ".a-doc-l1"],
+  ] as const)("during %s the %s step uses the %s glyph with its own animated group", (apiStage, stage, glyph, selector) => {
     expect(STAGE_GLYPHS[stage]).toBe(glyph);
-    render(track({ progress: { stage, code: "started" } }));
+    render(track({ progress: { stage: apiStage, code: "started" } }));
     const icon = document.querySelector(`li[data-stage='${stage}'] .ds-stage-track__icon svg`);
     expect(icon?.querySelector(selector)).not.toBeNull();
     expect(icon).toHaveClass("is-animated");
