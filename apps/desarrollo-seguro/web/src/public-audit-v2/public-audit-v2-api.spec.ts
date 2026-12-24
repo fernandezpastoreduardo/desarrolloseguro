@@ -45,6 +45,15 @@ describe("public audit V2 read API", () => {
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
+  it("rejects a percent sign with hostname_percent_encoding before any request (T6, regla de «%»)", async () => {
+    const fetchImpl = vi.fn();
+    const api = createPublicAuditV2ReadApi(fetchImpl);
+
+    await expect(api.loadHistory("ex%41mple.com")).rejects.toMatchObject({ code: "hostname_percent_encoding" });
+    await expect(api.loadHistory("example%2Ecom")).rejects.toMatchObject({ code: "hostname_percent_encoding" });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("accepts current and previous methodology entries in a mixed history", async () => {
     const mixed = [
       { ...HISTORY[0]!, reportId: "123e4567-e89b-42d3-a456-426614174201", status: "complete", score: 39, methodology: "current" },

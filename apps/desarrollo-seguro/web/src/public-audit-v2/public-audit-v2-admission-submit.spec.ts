@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { HOSTNAME_PERCENT_ENCODING_MESSAGE_PROVISIONAL } from "@desarrolloseguro/core/public-audit-hostname";
 import { PublicAuditV2AdmissionApiError } from "./public-audit-v2-admission-api.js";
 import { describeAdmissionError, submitAnalysisRequest } from "./public-audit-v2-admission-submit.js";
 
@@ -24,5 +25,9 @@ describe("describeAdmissionError", () => {
   it("never echoes unknown error content", () => {
     expect(describeAdmissionError(new Error("secret stack"))).toBe("No se pudo solicitar el análisis. Inténtalo de nuevo.");
     expect(describeAdmissionError(new PublicAuditV2AdmissionApiError("unavailable", 404))).toBe("El análisis V2 todavía no está disponible.");
+  });
+
+  it("shows the provisional text for a percent sign (T6)", () => {
+    expect(describeAdmissionError(new PublicAuditV2AdmissionApiError("hostname_percent_encoding"))).toBe(HOSTNAME_PERCENT_ENCODING_MESSAGE_PROVISIONAL);
   });
 });

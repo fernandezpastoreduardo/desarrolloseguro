@@ -3,10 +3,10 @@
 ## Estado
 
 - **Especificación** (norma 6: antes del código). Fecha: 2026-12-24.
-- **Implementación:** T1 (pruebas de paridad en `core`), T3 (módulo canónico V2 en `core/src/hostname-policy.ts`, con la regla de `%`), T4 (admisión V2 y job store V2, que usan `normalizePublicAuditHostname`) y T5 (lectura V2 de historial, que usa el mismo módulo) están hechas. T6 (wrappers web) **no** está hecha: sus llamadores siguen en su implementación anterior.
-- **Regla de `%` (sección 4): cumplida en el módulo canónico V2, en admisión V2, en el job store V2 y en la lectura V2 de historial.** **No cumplida todavía en web** (T6). `scan-policy.normalizeHostname` (V1) no cambia y sigue decodificando `%`. Las pruebas de `core/src/hostname-policy-parity.spec.ts` verifican la regla sobre el módulo canónico.
+- **Implementación:** T1 (pruebas de paridad en `core`), T3 (módulo canónico V2 en `core/src/hostname-policy.ts`, con la regla de `%`), T4 (admisión V2 y job store V2, que usan `normalizePublicAuditHostname`), T5 (lectura V2 de historial, que usa el mismo módulo) y T6 (wrappers web, `public-audit-v2-hostname-input.ts`, que mapean `hostname_percent_encoding` y mantienen `invalid_input`) están hechas.
+- **Regla de `%` (sección 4): cumplida en el módulo canónico V2, en admisión V2, en el job store V2, en la lectura V2 de historial y en los wrappers web.** `scan-policy.normalizeHostname` (V1) no cambia y sigue decodificando `%`. Las pruebas de `core/src/hostname-policy-parity.spec.ts` verifican la regla sobre el módulo canónico.
 - **Lectura de informe (`GET reports/:reportId`):** no recibe hostname; no hay entrada de dominio que validar, así que la regla de `%` no le aplica.
-- **Hallazgo abierto de la capa HTTP (T5):** Express decodifica los parámetros de ruta antes del controlador. Un cliente que envía `%` sin codificar (p. ej. `…/domains/ex%41mple.com/history`) llega al servicio como `example.com` y se acepta en silencio; el rechazo solo se activa cuando el cliente envía `%25` (la web usa `encodeURIComponent`, así que sí llega). Una secuencia `%` malformada (`ex%zz`) la responde Express con su propio mensaje «Failed to decode param», no con un código de contrato. Corregir el caso sin codificar exige leer la URL cruda en el controlador: decisión pendiente, no tomada en T5.
+- **Decodificación de ruta HTTP (decisión del desarrollador, 2026-12-24):** se acepta la decodificación estándar de la ruta HTTP que hace el framework. La regla del «%» aplica al dominio que la persona introduce, no a la codificación de la ruta, y no se lee la URL cruda en el controlador. Por tanto `GET …/domains/ex%41mple.com/history` lee `example.com` (prueba en `api/src/public-audit-read-v2/public-audit-v2-read-hostname.http.spec.ts`). Una secuencia `%` malformada (`ex%zz`) la responde Express con su propio mensaje «Failed to decode param», que no es un código de contrato; no se cambia.
 
 ## Alcance
 
@@ -52,8 +52,9 @@ El código nuevo `hostname_percent_encoding` se propaga tal cual en las tres cap
 - Un `%` en el dominio introducido se **rechaza** con el código `hostname_percent_encoding`. No se decodifica en silencio, ni en admisión ni en lectura.
 - Texto visible (provisional): «Dominio no válido: no se admiten caracteres codificados con «%». [PROVISIONAL: pendiente del abogado]».
 - Esto incluye `%41` (`ex%41mple.com`), `%2E` (`example%2Ecom`) y cualquier otro `%` seguido o no de dígitos hexadecimales.
+- Alcance: la regla se aplica al dominio que la persona introduce (formulario, historial, entrada de la API tras la decodificación estándar de la ruta). No obliga a leer la URL cruda.
 - Se rechaza también un `%` que aparezca tras el recorte de espacios.
-- **Estado actual:** implementado en el módulo canónico V2 (T3): `ex%41mple.com` y `example%2Ecom` lanzan `hostname_percent_encoding`. El texto visible queda exportado como `HOSTNAME_PERCENT_ENCODING_MESSAGE_PROVISIONAL` en `hostname-policy.ts`. Admisión V2 y job store V2 lo aplican desde T4 (`POST` de análisis y `GET` de trabajo en admisión; reclamación del job store). Lectura y web: pendientes (T5–T6). `scan-policy` (V1) no cambia.
+- **Estado actual:** implementado en el módulo canónico V2 (T3): `ex%41mple.com` y `example%2Ecom` lanzan `hostname_percent_encoding`. El texto visible queda exportado como `HOSTNAME_PERCENT_ENCODING_MESSAGE_PROVISIONAL` en `hostname-policy.ts`. Admisión V2 y job store V2 lo aplican desde T4 (`POST` de análisis y `GET` de trabajo en admisión; reclamación del job store). Lectura (T5) y web (T6) lo aplican: la web muestra el texto provisional. `scan-policy` (V1) no cambia.
 - **Coherencia con SQL (T4):** `ds_enqueue_public_audit` (migraciones 086 y 094) valida el hostname con un patrón que solo admite `[a-z0-9-]` y puntos, así que un `%` ya no puede registrarse aunque llegue sin pasar por la API; lo rechaza con `invalid_public_audit_admission`. La API lo rechaza antes con `hostname_percent_encoding`. **T4 no cambia el SQL ni añade migraciones.** Ese patrón no excluye sufijos reservados (`.test`, `.localhost`…); eso lo rechaza la API y no es objeto de T4.
 
 ## Criterios de aceptación
@@ -61,7 +62,7 @@ El código nuevo `hostname_percent_encoding` se propaga tal cual en las tres cap
 1. Admisión, lectura y web aceptan y canonicalizan igual las entradas válidas de la tabla de paridad.
 2. Admisión, lectura y web rechazan igual las entradas inválidas de la tabla de paridad, con su código de capa.
 3. Un barrido determinista (semilla fija, 4000 cadenas) produce el mismo resultado en ambas políticas.
-4. Un `%` produce `hostname_percent_encoding` en las tres capas, y ninguna capa devuelve un canónico para él (**pendiente hasta T3–T5**).
+4. Un `%` introducido por la persona produce `hostname_percent_encoding` en las tres capas, y ninguna capa devuelve un canónico para él (T3–T6).
 5. Los hostnames ya guardados en el job store siguen aceptados por la lectura.
 6. El bundle del navegador no arrastra `node:url` ni `node:net` (T6).
 
@@ -77,4 +78,8 @@ El código nuevo `hostname_percent_encoding` se propaga tal cual en las tres cap
 - T5 (hechas):
   - `api/src/public-audit-read-v2/public-audit-v2-read.service.spec.ts`: `%` en historial (`ex%41mple.com`, `example%2Ecom`, `  example%2eorg  `, `%`) → `hostname_percent_encoding` sin leer almacenamiento; otros inválidos conservan `invalid_public_audit_v2_hostname`; un hostname IDN guardado en forma canónica (`xn--bcher-kva.de`) sigue leyéndose desde `bücher.de` (criterio 5).
   - `api/src/public-audit-read-v2/public-audit-v2-read-hostname.http.spec.ts`: prueba HTTP real del controlador con el servicio real: `%25` → 400 `hostname_percent_encoding`; `localhost` → 400 `invalid_public_audit_v2_hostname`; `bücher.de` codificado → 200 y lectura de `xn--bcher-kva.de` (criterio 5 por HTTP).
-- Pendiente en T6: wrappers web (`invalid_input` para `%` → `hostname_percent_encoding`), y comprobar el bundle del navegador.
+- T6 (hechas):
+  - `web/src/public-audit-v2/public-audit-v2-admission-api.spec.ts`, `public-audit-v2-api.spec.ts`: `%` → `hostname_percent_encoding` sin petición; IDN válido (`bücher.de` → `xn--bcher-kva.de`) sigue aceptándose.
+  - `web/src/public-audit-v2/public-audit-v2-admission-submit.spec.ts`: `hostname_percent_encoding` muestra el texto provisional.
+  - `api/src/public-audit-read-v2/public-audit-v2-read-hostname.http.spec.ts`: `ex%41mple.com` en ruta lee `example.com` (decisión de decodificación estándar).
+  - Bundle del navegador: sin `node:url` ni `node:net` (ver informe H5).

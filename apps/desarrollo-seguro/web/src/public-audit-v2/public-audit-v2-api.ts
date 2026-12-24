@@ -2,6 +2,7 @@ import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public
 import { normalizePublicAuditHostname } from "@desarrolloseguro/core/public-audit-hostname";
 import { loadPublicAuditReportChunk } from "./report/load-report-chunk.js";
 import { readBoundedJson } from "./public-audit-v2-bounded-json.js";
+import { hostnameInputErrorCode } from "./public-audit-v2-hostname-input.js";
 
 const API_ROOT = "/api/desarrollo-seguro/v1/public-audit-v2";
 const REPORT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -22,7 +23,7 @@ export type PublicAuditV2ReadApi = ReturnType<typeof createPublicAuditV2ReadApi>
 
 export class PublicAuditV2ReadApiError extends Error {
   constructor(
-    readonly code: "invalid_input" | "http_error" | "invalid_response",
+    readonly code: "invalid_input" | "hostname_percent_encoding" | "http_error" | "invalid_response",
     readonly status?: number,
   ) {
     super(code);
@@ -129,8 +130,8 @@ function parseHistory(input: unknown, hostname: string): PublicAuditV2HistoryEnt
 function normalizeHostname(input: unknown): string {
   try {
     return normalizePublicAuditHostname(input);
-  } catch {
-    throw new PublicAuditV2ReadApiError("invalid_input");
+  } catch (error) {
+    throw new PublicAuditV2ReadApiError(hostnameInputErrorCode(error));
   }
 }
 

@@ -54,6 +54,15 @@ describe("public audit V2 read hostname over HTTP (real controller and service)"
     expect(reader.readHistory).not.toHaveBeenCalled();
   });
 
+  it("decides by standard route decoding: a raw %41 in the path is read as example.com (decision 2026-12-24, no raw URL)", async () => {
+    const baseUrl = await startApp();
+
+    const response = await fetch(`${baseUrl}/${API_PREFIX}/public-audit-v2/domains/ex%41mple.com/history`);
+
+    expect(response.status).toBe(200);
+    expect(reader.readHistory).toHaveBeenCalledWith("example.com", 12);
+  });
+
   it("keeps invalid_public_audit_v2_hostname for other invalid hostnames over HTTP", async () => {
     const baseUrl = await startApp();
 
