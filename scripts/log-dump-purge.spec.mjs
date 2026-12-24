@@ -144,6 +144,20 @@ test("rotación de dockerd durante la purga: no se pierde ni se sobrescribe otro
   assert.ok(!all.includes("vieja-1"), "la entrada antigua debía purgarse");
 });
 
+// P4-3b. Un temporal huérfano de una purga interrumpida (<id>-json.log.1.purge-tmp) coincide con el glob
+// *-json.log.[0-9]* y se trataba como rotado. Solo cuenta el sufijo exactamente numérico.
+test("un temporal huérfano *.purge-tmp no se trata como fichero rotado", (t) => {
+  const s = setup(t);
+  writeWm(s, "2026-12-24T11:59:59.000000000Z");
+  const dir = join(s.containers, "aaa");
+  const orphan = join(dir, "aaa-json.log.1.purge-tmp");
+  const orphanContent = jl("2026-10-01T00:00:00.000000001Z", "huerfano-viejo") + "\n";
+  writeFileSync(orphan, orphanContent);
+  writeFileSync(join(dir, "aaa-json.log.1"), jl("2026-12-01T10:00:00.000000001Z", "rotado-reciente") + "\n");
+  assert.equal(run(s).status, 0);
+  assert.equal(readFileSync(orphan, "utf8"), orphanContent, "el huérfano no debe reescribirse ni purgarse");
+});
+
 // P4-2. La purga no se limita a los servicios de la allowlist: alcanza el error_log de nginx, que va a stderr
 // y por tanto a su json-file (persistent-logs-dump.md §18, «Qué no cubre»). Solo ficheros rotados.
 test("la purga alcanza los ficheros rotados de cualquier contenedor, incluido nginx (error_log en stderr)", (t) => {

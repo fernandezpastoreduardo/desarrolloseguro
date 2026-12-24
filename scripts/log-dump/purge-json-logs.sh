@@ -39,8 +39,13 @@ for f in "$DS_LOG_DUMP_DOCKER_LOG_DIR"/*/*-json.log; do
   current=$((current + 1))
 done
 for f in "$DS_LOG_DUMP_DOCKER_LOG_DIR"/*/*-json.log.[0-9]*; do
+  # Solo sufijo exactamente numérico: un temporal huérfano <id>-json.log.N.purge-tmp no es un rotado (P4).
+  suffix=${f##*-json.log.}
+  case "$suffix" in ''|*[!0-9]*) continue ;; esac
   rotated=$((rotated + 1))
-  tmp="$f.purge-tmp"
+  # Temporal con el PID: nunca coincide con un temporal huérfano de una purga interrumpida (P4). Ese huérfano
+  # puede ser la única copia filtrada de un rotado y no se borra ni se sobrescribe.
+  tmp="$f.purge-tmp.$$"
   # Un único descriptor por fichero: el filtrado lee y la reescritura escribe en el MISMO inodo. Si dockerd rota
   # mientras se trabaja, el inodo conserva sus datos aunque cambie de nombre. Reescribir por nombre sobrescribía
   # el fichero que tuviera ese nombre después de la rotación (defecto demostrado: informes/P4.md, prueba de rotación).

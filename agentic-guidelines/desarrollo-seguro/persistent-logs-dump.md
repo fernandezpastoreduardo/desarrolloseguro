@@ -668,7 +668,10 @@ Complementa el volcado: el `json-file` de cada contenedor no tiene límite de ti
 - **Escritura.** Filtrado a un temporal leyendo y reescribiendo por un único
   descriptor abierto sobre el inodo (conserva propietario y modo). Nunca se
   reescribe por nombre, porque dockerd puede rotar entre la lectura y la escritura
-  (P4). No cambia el nombre del fichero ni renombra.
+  (P4). No cambia el nombre del fichero ni renombra. El temporal lleva el PID
+  (`<fichero>.purge-tmp.<pid>`) y solo se consideran rotados los sufijos numéricos:
+  un temporal huérfano de una purga interrumpida no se toca, porque puede ser la
+  única copia filtrada de un rotado. Los huérfanos se acumulan y se revisan a mano.
 - **Riesgo J1 (demostrado en P4 con contenedores propios).** Reescribir por
   nombre un fichero rotado mientras dockerd rota el directorio perdía datos: en
   la prueba concurrente se perdieron 185 de 23 000 líneas en disco y se
