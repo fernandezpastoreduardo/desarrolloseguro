@@ -17,7 +17,7 @@ describe("ANALYSIS_FAILURE_COPY", () => {
       "Superado", "Aquí se paró", "No llegó a hacerse", "Sin información",
       "Se paró en «Visitar la web»",
       "No sabemos en qué paso se paró",
-      "De este intento no hay informe ni nota, y no dice nada bueno ni malo sobre la web.",
+      "De este intento no hay informe ni nota. El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.",
       "Reintentar", "Reintentando…", "Empezará un análisis nuevo de example.org desde el principio.", "Volver", "Consultar historial",
     ]);
   });

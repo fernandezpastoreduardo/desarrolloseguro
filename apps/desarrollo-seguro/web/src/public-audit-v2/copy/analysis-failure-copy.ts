@@ -27,7 +27,7 @@ export const ANALYSIS_FAILURE_COPY = {
     assembly: "Hicimos las comprobaciones, pero no pudimos preparar o guardar el informe.",
     unknown: "El análisis se interrumpió y no quedó registrado el paso.",
   },
-  result: "De este intento no hay informe ni nota, y no dice nada bueno ni malo sobre la web.",
+  result: "De este intento no hay informe ni nota. El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.",
   retry: "Reintentar",
   retrying: "Reintentando…",
   retryHint: (hostname: string): string => `Empezará un análisis nuevo de ${hostname} desde el principio.`,
