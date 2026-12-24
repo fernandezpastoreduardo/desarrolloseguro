@@ -43,9 +43,9 @@ export function presentHistoryEntry(entry: PublicAuditV2HistoryEntry): HistoryEn
     href: buildReportHref(entry.reportId, entry.hostname),
     title: historyEntryTitle(formatHistoryDate(entry.completedAt)),
     statusLabel: HISTORY_STATUS_LABEL[entry.status],
-    scoreText: entry.score === null
-      ? historyNoScoreText
-      : entry.provisionalHttpNote ? historyProvisionalNoScoreText : historyScoreText(entry.score),
+    // Dictamen 25: con el aviso HTTP no se imprime cifra, tenga o no nota numérica en core (la observación incompleta da null).
+    scoreText: entry.provisionalHttpNote ? historyProvisionalNoScoreText
+      : entry.score === null ? historyNoScoreText : historyScoreText(entry.score),
     hasScore,
     // methodology «previous» sin nota: no se pinta (pendiente de confirmar, spec §12 T6-1b).
     methodologyChip: hasScore && entry.methodology === "previous" ? SCORE_V3_COPY.previousMethodologyLabel : null,

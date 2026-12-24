@@ -16,6 +16,17 @@ describe("history presenter", () => {
     const view = presentHistoryEntry({ ...base, status: "incomplete", score: 50, provisionalHttpNote: true });
     expect(view.scoreText).toBe("Nota provisional no disponible");
     expect(view.scoreText).not.toMatch(/\d/);
+  });
+
+  it("T1 (dictamen 25): with the provisional HTTP note and no score (the real case: observación incompleta) the approved text is shown", () => {
+    const view = presentHistoryEntry({ ...base, status: "incomplete", score: null, provisionalHttpNote: true });
+    expect(view.scoreText).toBe("Nota provisional no disponible");
+    expect(view.scoreText).not.toMatch(/\d/);
+  });
+
+  it("sin aviso: sin nota se mantiene el motivo y con nota se muestra la cifra", () => {
+    expect(presentHistoryEntry({ ...base, status: "incomplete", score: null, provisionalHttpNote: false }).scoreText)
+      .toBe("Sin nota · no se pudo comprobar lo suficiente");
     expect(presentHistoryEntry({ ...base, status: "complete", score: 50, provisionalHttpNote: false }).scoreText)
       .toBe("Evaluación global: 50 de 100");
   });

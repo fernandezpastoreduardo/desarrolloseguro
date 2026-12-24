@@ -49,6 +49,19 @@ describe("PublicAuditV2HistoryView", () => {
     expect(items[1]).not.toHaveTextContent(/de 100/u);
   });
 
+  it("dictamen 25: with the provisional HTTP note and no score, the list shows the approved text and no number", () => {
+    renderView({
+      kind: "ready",
+      hostname: "example.org",
+      entries: [
+        { reportId: ID, hostname: "example.org", status: "incomplete", completedAt: "2026-12-02T17:10:00.000Z", score: null, methodology: "current", provisionalHttpNote: true },
+      ],
+    }, "example.org");
+    const items = within(screen.getByRole("list", { name: "Informes de example.org" })).getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("Nota provisional no disponible");
+    expect(items[0]).not.toHaveTextContent(/\d+ de 100/u);
+  });
+
   it("T6-1b: marks only scored entries from a previous methodology with the neutral chip", () => {
     renderView({
       kind: "ready",
