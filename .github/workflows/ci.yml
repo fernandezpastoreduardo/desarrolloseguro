@@ -279,6 +279,10 @@ jobs:
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Run public static caching integration against production nginx
+        run: node scripts/test-public-static-caching.mjs
       - name: Build production images
         shell: bash
         env:
