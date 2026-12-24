@@ -5,23 +5,17 @@ import type { ProgressGlyphName } from "./progress-glyph.js";
 type Stage = ProgressStep["stage"];
 
 export const STAGE_GLYPHS: Readonly<Record<Stage, ProgressGlyphName>> = {
-  target_resolution: "globe",
-  navigation: "window",
+  connection: "globe",
   capture: "wave",
   consent: "cookie",
-  deterministic_checks: "gauge",
-  luna_analysis: "eye",
-  assembly: "doc",
+  report: "doc",
 };
 
 export const STAGE_PICTOGRAMS: Readonly<Record<Stage, PictogramName>> = {
-  target_resolution: "globe",
-  navigation: "request",
+  connection: "globe",
   capture: "wire",
   consent: "cookie",
-  deterministic_checks: "gauge",
-  luna_analysis: "think",
-  assembly: "assemble",
+  report: "assemble",
 };
 
 /** Agrupa los estados del contrato en los seis aspectos visuales de la lámina. */

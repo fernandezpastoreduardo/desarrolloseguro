@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   PUBLIC_AUDIT_V2_ERROR_CODES,
-  PUBLIC_AUDIT_V2_STAGES,
   type PublicAuditV2Job,
 } from "../public-audit-v2-admission-api.js";
 import { PROGRESS_STEP_COPY } from "./progress-copy.js";
 import { findCurrentStep, findLastCompletedStep, presentProgress } from "./progress-presenter.js";
+import { PROGRESS_STEP_IDS } from "./progress-steps.js";
 
 const NOW = new Date("2026-12-19T10:05:00.000Z");
 const CODES = ["started", "completed", "partial", "unavailable", "failed"] as const;
@@ -22,10 +22,10 @@ function job(overrides: Partial<PublicAuditV2Job>): PublicAuditV2Job {
 }
 
 describe("presentProgress", () => {
-  it("lista siete pasos en el orden de las etapas", () => {
+  it("lista los cuatro pasos reales en su orden", () => {
     const view = presentProgress(job({ state: "queued", startedAt: null }), NOW);
-    expect(view.steps.map((step) => step.stage)).toEqual([...PUBLIC_AUDIT_V2_STAGES]);
-    expect(view.steps.map((step) => step.name)).toEqual(PUBLIC_AUDIT_V2_STAGES.map((s) => PROGRESS_STEP_COPY[s].name));
+    expect(view.steps.map((step) => step.stage)).toEqual([...PROGRESS_STEP_IDS]);
+    expect(view.steps.map((step) => step.name)).toEqual(PROGRESS_STEP_IDS.map((id) => PROGRESS_STEP_COPY[id].name));
   });
 
   it("en cola: todo pendiente, sin tiempo transcurrido ni señal de apertura", () => {
@@ -36,14 +36,19 @@ describe("presentProgress", () => {
     expect(view.openReport).toBeNull();
   });
 
-  describe.each(PUBLIC_AUDIT_V2_STAGES.map((stage, index) => [stage, index] as const))("etapa %s", (stage, index) => {
-    it.each(CODES)("con código %s: anteriores Superado, actual traducida, siguientes Pendiente (la inmediata En curso si completed)", (code) => {
+  const FASES = [
+    ["target_resolution", 0, false], ["navigation", 0, false], ["deterministic_checks", 0, true], ["capture", 1, true],
+    ["consent", 2, true], ["luna_analysis", 3, false], ["assembly", 3, true],
+  ] as const;
+
+  describe.each(FASES)("fase %s", (stage, index, closes) => {
+    it.each(CODES)("con código %s: pasos anteriores Superado, el actual según si la fase cierra el paso, siguientes Pendiente", (code) => {
       const view = presentProgress(job({ progress: { stage, code } }), NOW);
       expect(view.stateLabel).toBe("Analizando");
       view.steps.forEach((step, i) => {
         if (i < index) expect(step.statusLabel).toBe("Superado");
-        else if (i === index) expect(step.statusLabel).toBe(CODE_LABELS[code]);
-        else if (i === index + 1 && code === "completed") expect(step.statusLabel).toBe("En curso");
+        else if (i === index) expect(step.statusLabel).toBe(closes || code === "failed" ? CODE_LABELS[code] : "En curso");
+        else if (i === index + 1 && code === "completed" && closes) expect(step.statusLabel).toBe("En curso");
         else expect(step.statusLabel).toBe("Pendiente");
       });
       expect(view.openReport).toBeNull();
@@ -156,7 +161,7 @@ describe("findLastCompletedStep", () => {
   it("returns the final completed phase of a running job with nothing in progress", () => {
     const view = presentProgress(job({ progress: { stage: "assembly", code: "completed" } }), NOW);
     expect(findCurrentStep(view.steps)).toBeNull();
-    expect(findLastCompletedStep(view)?.stage).toBe("assembly");
+    expect(findLastCompletedStep(view)?.stage).toBe("report");
   });
 
   it("is null while the following phase is shown in progress", () => {
