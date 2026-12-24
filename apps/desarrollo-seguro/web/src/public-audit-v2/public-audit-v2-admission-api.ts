@@ -5,6 +5,7 @@ import {
   type PublicAuditV2Progress,
 } from "@desarrolloseguro/core/public-audit-v2-progress";
 import { readBoundedJson } from "./public-audit-v2-bounded-json.js";
+import { hostnameInputErrorCode } from "./public-audit-v2-hostname-input.js";
 
 const API_ROOT = "/api/desarrollo-seguro/v1/public-audit-v2";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -34,7 +35,7 @@ export type PublicAuditV2Job = {
 export type PublicAuditV2Admitted = { hostname: string; jobId: string; state: "queued" | "running" };
 
 export type PublicAuditV2AdmissionErrorCode =
-  | "invalid_input" | "unavailable" | "capacity" | "domain_unavailable" | "rate_limited" | "http_error" | "invalid_response";
+  | "invalid_input" | "hostname_percent_encoding" | "hostname_reserved_suffix" | "unavailable" | "capacity" | "domain_unavailable" | "rate_limited" | "http_error" | "invalid_response";
 
 export class PublicAuditV2AdmissionApiError extends Error {
   constructor(readonly code: PublicAuditV2AdmissionErrorCode, readonly status?: number) {
@@ -153,8 +154,8 @@ function timestamp(input: unknown): string {
 function normalizeHostname(input: unknown): string {
   try {
     return normalizePublicAuditHostname(input);
-  } catch {
-    throw new PublicAuditV2AdmissionApiError("invalid_input");
+  } catch (error) {
+    throw new PublicAuditV2AdmissionApiError(hostnameInputErrorCode(error));
   }
 }
 
