@@ -72,18 +72,39 @@ Estas reglas proceden de [`../legal-evidence-and-sanctions.md`](../legal-evidenc
 
 Decisión del desarrollador (2026-12-24): **solo anotar**. Un informe publicado con un error reconocido recibe una marca visible; el informe original no se borra, no se retira y no se modifica. `public.ds_public_audit_reports` sigue siendo inmutable.
 
+El aspecto público lo fija el **dictamen 33** (decidido por el abogado; sustituye a la decisión previa: textos provisionales, una sola marca por informe sin causa).
+
+### Textos (dictamen 33, literales)
+
+- Rótulo, cuando el contenido original no cambia: «Informe marcado como rectificado».
+- Con elemento determinado: «Tras una revisión realizada el [fecha] a las [hora] UTC, este informe ha sido marcado como rectificado. El informe original se conserva tal como se publicó, sin cambios. La rectificación afecta a [hallazgo, clasificación, nota o elemento concreto]. El resultado original puede contener un error en ese aspecto.»
+- Sin elemento determinado, las dos últimas frases se sustituyen por: «La revisión afecta a uno o más elementos del análisis que requieren comprobación adicional. El resultado original puede contener un error.»
+
+El [elemento] sale de una lista cerrada, sin texto libre ni datos personales:
+
+| `element_kind` | Se muestra | Validación |
+|---|---|---|
+| `finding` | al hallazgo «título publicado» | El código está entre los hallazgos del informe. |
+| `finding_classification` | a la clasificación del hallazgo «título publicado» | Igual. |
+| `score` | a la nota | El informe muestra una nota y no lleva código. |
+| sin valor | frases de elemento no determinado | No lleva código. |
+
+Otro «elemento concreto» (una medición suelta, por ejemplo) no está en la lista: se anota sin determinar.
+
 ### Alcance y límites
 
 - Solo informes V2 (`public-audit-published-report-v2`). V1 y la auditoría privada quedan fuera.
-- La marca solo dice que el informe se ha rectificado y cuándo. No lleva causa, texto libre, datos del solicitante ni enlace al informe corregido: la constancia del caso sigue fuera del sistema (paso 6).
-- No hay ruta pública, API ni interfaz de escritura. No hay forma de quitar la marca.
-- No cambian el contrato del informe, la nota, los hallazgos ni el historial público.
+- No hay ruta pública, API ni interfaz de escritura. No hay forma de quitar ni corregir una marca; solo de añadir otra.
+- El público ve la fecha y hora de la revisión y el elemento. El motivo, la versión revisada y quién anotó son internos. La identidad del solicitante y la correspondencia siguen fuera del sistema (paso 6).
+- No cambian el contrato del informe, la nota, los hallazgos ni el listado del historial del dominio.
 
 ### Persistencia (migración 101)
 
-- Tabla `public.ds_public_audit_report_rectifications`: `report_id` (clave primaria, referencia al informe con `ON DELETE CASCADE`, para que la purga por antigüedad elimine informe y marca a la vez), `annotated_at` y `annotated_by` (rol de sesión que la colocó). El trigger `ds_reject_report_mutation` impide cambiar o borrar la fila fuera del propietario.
-- `ds_annotate_public_audit_report_rectification_v1(report_id)`: única vía de escritura. `SECURITY DEFINER`, devuelve la fecha de la marca, es idempotente (repetirla conserva la fecha y el autor originales) y falla con `public_audit_rectification_report_unavailable` si no existe un informe V2 con ese identificador.
-- `ds_read_public_audit_report_rectification_v1(report_id)`: devuelve la fecha de la marca o `NULL`; no expone `annotated_by` y respeta `opted_out_at` igual que la lectura del informe.
+- Tabla `public.ds_public_audit_report_rectifications`, historial de solo adición: informe, fecha de la revisión, motivo (`measurement_error`, `catalog_false_positive`, `wording_error`), elemento, versión revisada (versión de reglas y SHA-256 del informe tal como está guardado), fecha de anotación y rol de sesión. El trigger `ds_reject_report_mutation` impide cambiar o borrar filas fuera del propietario.
+- La cuarta causa admisible del procedimiento, el cambio posterior del sitio, no marca el informe anterior: su resultado no era erróneo cuando se publicó.
+- La referencia al informe lleva `ON DELETE CASCADE`: el historial se borra con el informe.
+- `ds_annotate_public_audit_report_rectification_v1(report_id, reviewed_at, reason, element_kind, finding_code)`: única vía de escritura, `SECURITY DEFINER`. Exige los cinco argumentos (los dos últimos admiten `NULL`), una fecha de revisión entre la finalización del informe y el momento actual y valores de las listas; repetir la misma marca no la duplica.
+- `ds_read_public_audit_report_rectifications_v1(report_id)`: fecha de revisión, tipo de elemento y código de hallazgo, por orden de revisión; respeta `opted_out_at` igual que la lectura del informe.
 
 ### Roles
 
@@ -92,16 +113,16 @@ Decisión del desarrollador (2026-12-24): **solo anotar**. Un informe publicado 
 
 ### Lectura pública y aviso
 
-- Bandera `DS_PUBLIC_AUDIT_V2_RECTIFICATION_NOTICE_ENABLED`, **apagada por defecto**; solo admite `true` o `false`. No se enciende sin dictamen jurídico sobre el texto (ver [textos a comprobar](textos-a-comprobar-por-el-abogado.md)).
-- Apagada: la API no consulta la marca y la respuesta del informe es idéntica a la anterior.
-- Encendida: `GET public-audit-v2/reports/:reportId` añade `rectification: { "annotatedAt": <ISO UTC> }` solo en los informes marcados. Si la marca no se puede leer, la petición responde 503: nunca se sirve el informe callando una marca que puede existir.
-- El navegador valida ese campo por separado, valida el informe con el contrato público sin él y muestra el aviso antes del veredicto.
+- Bandera `DS_PUBLIC_AUDIT_V2_RECTIFICATION_NOTICE_ENABLED`, **apagada por defecto**; solo admite `true` o `false`.
+- Apagada: la API no consulta las marcas y la respuesta del informe es idéntica a la anterior.
+- Encendida: `GET public-audit-v2/reports/:reportId` añade `rectifications: [{ reviewedAt, element }]` solo en los informes marcados. Si las marcas no se pueden leer, la petición responde 503: nunca se sirve el informe callando una marca que puede existir.
+- El navegador valida ese campo por separado (un hallazgo señalado debe estar en el informe), valida el informe con el contrato público sin él y muestra un aviso antes del veredicto: el rótulo una vez y un párrafo por marca.
 
 ### Criterios de aceptación
 
-- Integración PostgreSQL: la anotación no cambia la fila del informe; es idempotente; rechaza informes inexistentes; `ds_api`, `ds_worker` y `ds_read` no pueden anotar ni tocar la tabla; `ds_api` puede leer la marca; la purga del informe elimina la marca.
-- API: con la bandera apagada no se lee la marca; encendida, se añade solo si existe, y un fallo de lectura es 503.
-- Web: sin campo no hay aviso; con campo válido se ve el aviso con su fecha; un campo mal formado invalida la respuesta.
+- Integración PostgreSQL: anotar no cambia la fila del informe; el historial conserva fecha, motivo, elemento y versión revisada; repetir no duplica; rechaza informe, fecha, motivo o elemento no válidos; `ds_api`, `ds_worker` y `ds_read` no pueden anotar ni tocar la tabla; `ds_api` puede leer; borrar el informe borra sus marcas.
+- API: con la bandera apagada no se leen; encendida, se añaden solo si existen, y un fallo de lectura es 503.
+- Web: literales exactos para cada tipo de elemento; sin campo no hay aviso; un campo mal formado o un hallazgo ajeno al informe invalidan la respuesta.
 
 ## Límites técnicos (pendiente)
 

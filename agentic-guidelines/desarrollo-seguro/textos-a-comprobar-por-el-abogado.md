@@ -79,9 +79,10 @@ Provisionales en registro llano. Fuente: `apps/desarrollo-seguro/web/src/public-
 
 ## Informe V2: marca de rectificación (W4, 2026-12-24)
 
-Provisionales en registro llano. Fuente: `apps/desarrollo-seguro/web/src/public-audit-v2/copy/rectification-copy.ts`. **No se publican sin dictamen**: el aviso está tras `DS_PUBLIC_AUDIT_V2_RECTIFICATION_NOTICE_ENABLED`, apagada por defecto, que no se enciende hasta que este texto se apruebe o se sustituya.
+RE-1 (rótulo) y RE-2 (cuerpo) **resueltos por el dictamen 33**, decidido por el abogado, sustituye a la decisión previa (textos provisionales). Literales en `public-audit-finding-rectification-procedure.md` y `web/src/public-audit-v2/copy/rectification-copy.ts`. El aviso sigue tras `DS_PUBLIC_AUDIT_V2_RECTIFICATION_NOTICE_ENABLED`, apagada.
 
-| Id | Dónde se ve | Literal provisional | Estado |
+Queda por comprobar cómo se rellena el hueco [elemento] del dictamen, compuesto con sus propias palabras y el título ya publicado del hallazgo:
+
+| Id | Dónde se ve | Literal | Estado |
 |---|---|---|---|
-| RE-1 | Encabezado del aviso, antes del veredicto | Informe rectificado | Provisional, pendiente de dictamen. |
-| RE-2 | Texto del aviso | Tras una revisión, marcamos este informe como rectificado el [fecha] UTC. El informe se muestra tal como se publicó, sin cambios. | Provisional, pendiente de dictamen. |
+| RE-3 | Frase «La rectificación afecta…» | «al hallazgo «[título]»», «a la clasificación del hallazgo «[título]»» o «a la nota» | Relleno del hueco del dictamen 33; la composición está sin comprobar. |

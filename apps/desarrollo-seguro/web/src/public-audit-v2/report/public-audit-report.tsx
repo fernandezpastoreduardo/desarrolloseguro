@@ -3,7 +3,7 @@ import { ReportView } from "./report-view.js";
 import type { PublicAuditReport } from "./report-block.js";
 import type { PublicAuditV2Rectification } from "../public-audit-v2-rectification.js";
 
-export function PublicAuditReportView({ report: input, rectification }: { report: unknown; rectification?: PublicAuditV2Rectification }) {
+export function PublicAuditReportView({ report: input, rectifications }: { report: unknown; rectifications?: readonly PublicAuditV2Rectification[] }) {
   let report: PublicAuditReport;
   try {
     report = parsePublicAuditReportResponse(input);
@@ -19,5 +19,5 @@ export function PublicAuditReportView({ report: input, rectification }: { report
     );
   }
 
-  return <ReportView report={report} rectification={rectification} />;
+  return <ReportView report={report} rectifications={rectifications} />;
 }

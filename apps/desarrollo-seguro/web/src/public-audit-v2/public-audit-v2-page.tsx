@@ -124,14 +124,14 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
   }
 
   if (state.kind === "report-ready") {
-    const { rectification, ...publishedReport } = state.report;
+    const { rectifications, ...publishedReport } = state.report;
     return (
       <PublicAuditV2Frame announcement={announcementMessage}>
         <div className="ds-audit-v2-report-page" ref={reportContainer}>
           <nav className="ds-audit-v2-report-page__navigation" aria-label="Navegación del informe V2">
             <a href={buildHistoryHref(state.report.hostname)}>Volver al historial de {state.report.hostname}</a>
           </nav>
-          <state.ReportView report={publishedReport} rectification={rectification} />
+          <state.ReportView report={publishedReport} rectifications={rectifications} />
         </div>
       </PublicAuditV2Frame>
     );

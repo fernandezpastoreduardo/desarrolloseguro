@@ -1,4 +1,4 @@
-/** Aviso de rectificación en el informe. Apagado por defecto: su texto está pendiente de dictamen jurídico. */
+/** Aviso de rectificación en el informe (textos del dictamen 33). Apagado por defecto hasta que se decida encenderlo. */
 export function resolvePublicAuditV2RectificationNoticeEnabled(
   environment: NodeJS.ProcessEnv,
 ): boolean {

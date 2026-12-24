@@ -3,7 +3,7 @@ import { normalizePublicAuditHostname } from "@desarrolloseguro/core/public-audi
 import { loadPublicAuditReportChunk } from "./report/load-report-chunk.js";
 import { readBoundedJson } from "./public-audit-v2-bounded-json.js";
 import { hostnameInputErrorCode } from "./public-audit-v2-hostname-input.js";
-import { parsePublicAuditV2Rectification, type PublicAuditV2Rectification } from "./public-audit-v2-rectification.js";
+import { parsePublicAuditV2Rectifications, type PublicAuditV2Rectification } from "./public-audit-v2-rectification.js";
 
 const API_ROOT = "/api/desarrollo-seguro/v1/public-audit-v2";
 const REPORT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -24,7 +24,7 @@ export type PublicAuditV2HistoryEntry = {
   provisionalHttpNote: boolean;
 };
 
-export type PublicAuditV2LoadedReport = PublicAuditPublishedReportV2 & { rectification?: PublicAuditV2Rectification };
+export type PublicAuditV2LoadedReport = PublicAuditPublishedReportV2 & { rectifications?: PublicAuditV2Rectification[] };
 
 export type PublicAuditV2ReadApi = ReturnType<typeof createPublicAuditV2ReadApi>;
 
@@ -92,12 +92,14 @@ export function createPublicAuditV2ReadApi(fetchImpl: typeof fetch = (...args) =
         loadPublicAuditReportChunk(),
       ]);
       try {
-        const { published, rectification } = splitRectification(input);
+        const { published, marks } = splitRectifications(input);
         const report = parsePublicAuditPublicReportV2(published);
         if (report.reportId !== reportId ||
             report.profileVersion !== "public-audit-v1" ||
             expectedHostname !== undefined && report.hostname !== expectedHostname) invalidResponse();
-        return rectification === undefined ? report : { ...report, rectification };
+        if (marks === undefined) return report;
+        const findingCodes = new Set(report.findings.map(({ findingCode }) => findingCode));
+        return { ...report, rectifications: parsePublicAuditV2Rectifications(marks, findingCodes) };
       } catch {
         throw new PublicAuditV2ReadApiError("invalid_response");
       }
@@ -107,11 +109,11 @@ export function createPublicAuditV2ReadApi(fetchImpl: typeof fetch = (...args) =
 
 export const publicAuditV2ReadApi = createPublicAuditV2ReadApi();
 
-/** La marca viaja junto al informe; el contrato público estricto valida el informe sin ella. */
-function splitRectification(input: unknown): { published: unknown; rectification?: PublicAuditV2Rectification } {
-  if (!isRecord(input) || !Object.hasOwn(input, "rectification")) return { published: input };
-  const { rectification, ...published } = input;
-  return { published, rectification: parsePublicAuditV2Rectification(rectification) };
+/** Las marcas viajan junto al informe; el contrato público estricto valida el informe sin ellas. */
+function splitRectifications(input: unknown): { published: unknown; marks?: unknown } {
+  if (!isRecord(input) || !Object.hasOwn(input, "rectifications")) return { published: input };
+  const { rectifications, ...published } = input;
+  return { published, marks: rectifications };
 }
 
 function parseHistory(input: unknown, hostname: string): PublicAuditV2HistoryEntry[] {

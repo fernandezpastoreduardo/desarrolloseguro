@@ -3,6 +3,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
 } from "@nestjs/common";
 import {
@@ -15,7 +16,9 @@ import {
   type PublicAuditPublishedReportV2,
 } from "@desarrolloseguro/core";
 import {
+  PUBLIC_AUDIT_V2_RECTIFICATION_READER,
   PUBLIC_AUDIT_V2_REPORT_READER,
+  type PublicAuditV2Rectification,
   type PublicAuditV2RectificationReader,
   type PublicAuditV2ReportReader,
 } from "./public-audit-v2-read.tokens.js";
@@ -39,8 +42,8 @@ export type PublicAuditV2HistoryEntry = {
   provisionalHttpNote: boolean;
 };
 
-/** El informe publicado, con la marca aparte cuando el aviso está encendido y el informe anotado. */
-export type PublicAuditV2ReportResponse = PublicAuditPublishedReportV2 & { rectification?: { annotatedAt: string } };
+/** El informe publicado, con su historial de marcas aparte cuando el aviso está encendido y el informe anotado. */
+export type PublicAuditV2ReportResponse = PublicAuditPublishedReportV2 & { rectifications?: PublicAuditV2Rectification[] };
 
 @Injectable()
 export class PublicAuditV2ReadService {
@@ -48,6 +51,8 @@ export class PublicAuditV2ReadService {
     @Inject(PUBLIC_AUDIT_V2_REPORT_READER)
     private readonly reports: PublicAuditV2ReportReader,
     /** `null` con el aviso de rectificación apagado: no se consulta la marca. */
+    @Optional()
+    @Inject(PUBLIC_AUDIT_V2_RECTIFICATION_READER)
     private readonly rectifications: PublicAuditV2RectificationReader | null = null,
   ) {}
 
@@ -59,8 +64,8 @@ export class PublicAuditV2ReadService {
       if (isV1Report(stored)) throw new NotFoundException(REPORT_NOT_FOUND);
       const report = parseStoredV2Report(stored);
       if (report.reportId !== reportId) throw new Error("public_audit_v2_report_identity_invalid");
-      const annotatedAt = this.rectifications === null ? null : await this.rectifications.readAnnotatedAt(reportId);
-      return annotatedAt === null ? report : { ...report, rectification: { annotatedAt } };
+      const marks = this.rectifications === null ? [] : await this.rectifications.readRectifications(reportId);
+      return marks.length === 0 ? report : { ...report, rectifications: marks };
     } catch (error) {
       if (error instanceof NotFoundException || error instanceof BadRequestException) throw error;
       throw new ServiceUnavailableException(STORAGE_UNAVAILABLE);

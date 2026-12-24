@@ -10,11 +10,11 @@ import "./public-audit-report.scss";
  * Cuerpo del informe. La cabecera y el pie del sitio los aporta la página; aquí solo van el veredicto
  * (con el único `h1`) y los bloques, sin anclas internas (D-UI-4).
  */
-export function ReportView({ report, rectification }: { report: PublicAuditReport; rectification?: PublicAuditV2Rectification }) {
+export function ReportView({ report, rectifications }: { report: PublicAuditReport; rectifications?: readonly PublicAuditV2Rectification[] }) {
   return (
     <div className="ds-audit-report">
       <main className="ds-audit-report__main" aria-label="Informe público de auditoría">
-        {rectification && <RectificationNotice rectification={rectification} />}
+        {rectifications && <RectificationNotice rectifications={rectifications} />}
         <VerdictBlock model={selectVerdict(report)} />
         <div className="ds-audit-report__columns">
           {renderReportBlocks(report)}

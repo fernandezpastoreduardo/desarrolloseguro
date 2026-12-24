@@ -33,20 +33,26 @@ No hay formulario ni buzón automatizado.
 La marca se guarda aparte; el informe original no cambia. No hay página ni API para colocarla. Una persona operadora ejecuta en la base de datos, con la credencial propietaria del esquema (`ds_migrator`) o la administradora:
 
 ```sql
-SELECT public.ds_annotate_public_audit_report_rectification_v1('<identificador del informe>');
+SELECT public.ds_annotate_public_audit_report_rectification_v1(
+  '<identificador del informe>',
+  '<fecha y hora de la revisión, p. ej. 2026-12-24T10:00:00Z>',
+  '<motivo>',        -- measurement_error | catalog_false_positive | wording_error
+  '<elemento>',      -- finding | finding_classification | score | NULL (sin determinar)
+  '<código del hallazgo>'  -- solo con finding o finding_classification; si no, NULL
+);
 ```
 
-Devuelve la fecha de la marca. Repetirlo no cambia la fecha. Falla con `public_audit_rectification_report_unavailable` si no hay un informe V2 con ese identificador. No existe forma de quitar la marca: comprueba el identificador antes.
+No hay texto libre: el hallazgo debe estar en el informe y el público lo ve con su título ya publicado. Si el elemento no está claro o no es ninguno de la lista, usa `NULL, NULL`. Cada llamada distinta añade una entrada al historial; repetir la misma no la duplica. **No se puede quitar ni corregir una marca**: comprueba los datos antes.
 
-El aviso al público depende de `DS_PUBLIC_AUDIT_V2_RECTIFICATION_NOTICE_ENABLED` en la API, **apagada por defecto**. No la enciendas hasta que el abogado apruebe o sustituya el texto. Mientras esté apagada, la marca queda registrada pero el informe se ve igual que antes. Encendida, el informe marcado muestra el aviso antes del veredicto; si la base no puede leer la marca, el informe no se sirve (503).
+El aviso al público usa los textos del dictamen 33 y depende de `DS_PUBLIC_AUDIT_V2_RECTIFICATION_NOTICE_ENABLED` en la API, **apagada por defecto**. Mientras esté apagada, la marca queda registrada pero el informe se ve igual que antes. Encendida, el informe marcado muestra el aviso antes del veredicto; si la base no puede leer las marcas, el informe no se sirve (503).
 
 ## Qué no puede hacer hoy el procedimiento
 
 No existe mecanismo técnico para:
 
 - retirar, borrar o editar un informe publicado;
-- mostrar la marca en el historial de un dominio: solo aparece al abrir el informe;
+- mostrar la marca en el listado de informes de un dominio: solo aparece al abrir el informe;
 - excluir un dominio del historial desde una solicitud;
 - registrar los casos en la base de datos.
 
-La retención de los informes es de 90 días desde su finalización y la marca se borra con su informe; pasado ese plazo, la reproducción solo es posible con una captura nueva. Aviso: hoy la purga de esos 90 días falla con los informes publicados por un trabajo (la referencia desde `ds_public_audit_jobs` la impide); está pendiente de corregir.
+La retención de los informes es de 90 días desde su finalización y las marcas se borran con su informe; pasado ese plazo, la reproducción solo es posible con una captura nueva. Aviso: hoy la purga de esos 90 días falla con los informes publicados por un trabajo (la referencia desde `ds_public_audit_jobs` la impide); está pendiente de corregir.

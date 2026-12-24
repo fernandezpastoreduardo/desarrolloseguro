@@ -4,14 +4,23 @@ import { createPublicAuditV2ReadApi } from "./public-audit-v2-api.js";
 import { PublicAuditV2Page } from "./public-audit-v2-page.js";
 import { publicAuditReportV2Fixture } from "./report/public-audit-report-test-fixture.js";
 
-const ANNOTATED_AT = "2026-12-24T10:00:00.000Z";
-const NOTICE = "Informe rectificado";
+const REVIEWED_AT = "2026-12-24T10:00:00.000Z";
+const NOTICE = "Informe marcado como rectificado";
+// Literales del dictamen 33.
+const COMMON = "Tras una revisión realizada el 24 dic 2026 a las 10:00 UTC, este informe ha sido marcado como rectificado. "
+  + "El informe original se conserva tal como se publicó, sin cambios. ";
+const affects = (element: string) =>
+  `${COMMON}La rectificación afecta ${element}. El resultado original puede contener un error en ese aspecto.`;
+const UNDETERMINED = `${COMMON}La revisión afecta a uno o más elementos del análisis que requieren comprobación adicional. `
+  + "El resultado original puede contener un error.";
+const TITLE = "«Actividad analítica antes de la elección»";
+const mark = (element: unknown) => ({ reviewedAt: REVIEWED_AT, element });
 
 function clientFor(body: unknown) {
   return createPublicAuditV2ReadApi(vi.fn(async () => Response.json(body)));
 }
 
-async function openReport(body: ReturnType<typeof publicAuditReportV2Fixture> & { rectification?: unknown }) {
+async function openReport(body: ReturnType<typeof publicAuditReportV2Fixture> & { rectifications?: unknown }) {
   window.history.replaceState({}, "", `/app/v2/?audit-report=${body.reportId}&audit-host=${body.hostname}`);
   render(<PublicAuditV2Page api={clientFor(body)} />);
   // La vista de carga tiene su propio `h1`: se espera al informe ya pintado.
@@ -30,23 +39,42 @@ describe("public audit V2 rectification notice", () => {
     expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
   });
 
-  it("shows the notice with its date before the verdict of a rectified report", async () => {
-    const heading = await openReport({ ...publicAuditReportV2Fixture(), rectification: { annotatedAt: ANNOTATED_AT } });
+  it.each<[string, unknown, string]>([
+    ["a finding", { kind: "finding", findingCode: "analytics_before_choice" }, affects(`al hallazgo ${TITLE}`)],
+    ["the classification of a finding", { kind: "finding_classification", findingCode: "analytics_before_choice" },
+      affects(`a la clasificación del hallazgo ${TITLE}`)],
+    ["the score", { kind: "score" }, affects("a la nota")],
+    ["an undetermined element", null, UNDETERMINED],
+  ])("shows the approved literal for %s before the verdict", async (_case, element, literal) => {
+    const heading = await openReport({ ...publicAuditReportV2Fixture(), rectifications: [mark(element)] });
     const notice = screen.getByRole("note");
 
-    expect(notice).toHaveTextContent(NOTICE);
-    expect(notice).toHaveTextContent("Tras una revisión, marcamos este informe como rectificado el");
-    expect(notice.querySelector("time")).toHaveAttribute("datetime", ANNOTATED_AT);
+    expect(within(notice).getByText(NOTICE)).toBeInTheDocument();
+    expect([...notice.querySelectorAll("p")].slice(1).map((paragraph) => paragraph.textContent)).toEqual([literal]);
+    expect(notice.querySelector("time")).toHaveAttribute("datetime", REVIEWED_AT);
     expect(notice.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it.each([
-    ["a non canonical date", { annotatedAt: "2026-12-24" }],
-    ["an unknown key", { annotatedAt: ANNOTATED_AT, cause: "wording" }],
-    ["a null mark", null],
-  ])("rejects a response with %s", async (_case, rectification) => {
+  it("shows the whole history under one heading", async () => {
+    await openReport({ ...publicAuditReportV2Fixture(), rectifications: [mark({ kind: "score" }), mark(null)] });
+    const notice = screen.getByRole("note");
+
+    expect(within(notice).getAllByText(NOTICE)).toHaveLength(1);
+    expect([...notice.querySelectorAll("p")].slice(1).map((paragraph) => paragraph.textContent))
+      .toEqual([affects("a la nota"), UNDETERMINED]);
+  });
+
+  it.each<[string, unknown]>([
+    ["a null history", null],
+    ["an empty history", []],
+    ["a non canonical date", [{ reviewedAt: "2026-12-24", element: null }]],
+    ["an unknown key", [{ reviewedAt: REVIEWED_AT, element: null, reason: "wording_error" }]],
+    ["an element kind outside the list", [mark({ kind: "other" })]],
+    ["free text in the element", [mark({ kind: "score", text: "texto libre" })]],
+    ["a finding that is not in the report", [mark({ kind: "finding", findingCode: "tls_certificate_expired" })]],
+  ])("rejects a response with %s", async (_case, rectifications) => {
     const report = publicAuditReportV2Fixture();
-    await expect(clientFor({ ...report, rectification }).loadReport(report.reportId))
+    await expect(clientFor({ ...report, rectifications }).loadReport(report.reportId))
       .rejects.toMatchObject({ code: "invalid_response" });
   });
 });
