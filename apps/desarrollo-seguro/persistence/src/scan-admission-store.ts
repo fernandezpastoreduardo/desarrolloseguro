@@ -6,6 +6,7 @@ import type {
   ScanEnrollment,
 } from "./scan-admission-contract.js";
 import { parseScanAdmission } from "./scan-admission-result-parser.js";
+import { assertCanonicalScanHostname } from "./scan-hostname.js";
 
 export class PostgresScanAdmissionStore {
   constructor(private readonly pool: Pool) {}
@@ -15,6 +16,7 @@ export class PostgresScanAdmissionStore {
     enrollment: ScanEnrollment,
     profileVersion: string,
   ): Promise<void> {
+    assertCanonicalScanHostname(hostname);
     await this.pool.query(
       `INSERT INTO ds_domains(hostname, enrollment, profile_version)
        VALUES($1, $2, $3)
@@ -24,6 +26,7 @@ export class PostgresScanAdmissionStore {
   }
 
   async ensureFreshScan(input: EnsureScanInput): Promise<EnsureScanResult> {
+    assertCanonicalScanHostname(input.hostname);
     const result = await this.pool.query<{
       outcome: string;
       entity_id: string | null;
@@ -36,6 +39,7 @@ export class PostgresScanAdmissionStore {
 
   async requestOnDemandScan(hostname: string, targetUrl?: string): Promise<EnsureScanResult> {
     if (targetUrl !== undefined) return this.requestOnDemandTargetScan(hostname, targetUrl);
+    assertCanonicalScanHostname(hostname);
     const result = await this.pool.query<{
       outcome: string;
       entity_id: string | null;
@@ -44,6 +48,7 @@ export class PostgresScanAdmissionStore {
   }
 
   async requestOnDemandTargetScan(hostname: string, targetUrl: string): Promise<EnsureScanResult> {
+    assertCanonicalScanHostname(hostname);
     const parsedTarget = parseScanTargetUrl(targetUrl);
     if (parsedTarget.hostname !== hostname) throw new Error("invalid_scan_target_url");
     const result = await this.pool.query<{

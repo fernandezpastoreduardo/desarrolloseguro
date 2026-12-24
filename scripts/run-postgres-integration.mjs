@@ -108,6 +108,14 @@ export const POSTGRES_INTEGRATION_STEPS = [
       "src/public-audit-v2-queue-consumer.postgres.spec.ts",
     ),
   },
+  {
+    name: "scan admission hostname canonicality PostgreSQL",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/scan-admission-hostname.postgres.spec.ts",
+    ),
+  },
 ];
 
 export function runPostgresIntegration(
