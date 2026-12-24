@@ -15,13 +15,13 @@ describe("buildProgressAnnouncement", () => {
   it("names the state and the current step, and is identical between polls of the same step", () => {
     const first = buildProgressAnnouncement(presentProgress(job({}), NOW), "active");
     const later = buildProgressAnnouncement(presentProgress(job({}), new Date("2026-12-19T10:09:00.000Z")), "active");
-    expect(first).toBe("example.com: Analizando. Paso 5 de 7: Probar el aviso de cookies, en curso.");
+    expect(first).toBe("example.com: Analizando. Paso 3 de 4: Consentimiento, en curso.");
     expect(later).toBe(first);
   });
 
   it("changes when the step or the state change", () => {
     const next = buildProgressAnnouncement(presentProgress(job({ progress: { stage: "luna_analysis", code: "started" } }), NOW), "active");
-    expect(next).toContain("Paso 6 de 7");
+    expect(next).toContain("Paso 4 de 4");
     expect(buildProgressAnnouncement(presentProgress(job({ progress: null, state: "queued", startedAt: null }), NOW), "active"))
       .toBe("example.com: En cola.");
   });
@@ -29,7 +29,7 @@ describe("buildProgressAnnouncement", () => {
   it("announces the next step as in progress after a completed one and stays identical across polls", () => {
     const between = () => presentProgress(job({ progress: { stage: "deterministic_checks", code: "completed" } }), NOW);
     const text = buildProgressAnnouncement(between(), "active");
-    expect(text).toBe("example.com: Analizando. Paso 4 de 7: Anotar qué ocurre, en curso.");
+    expect(text).toBe("example.com: Analizando. Paso 2 de 4: Captura, en curso.");
     expect(buildProgressAnnouncement(between(), "active")).toBe(text);
     expect(buildProgressAnnouncement(presentProgress(job({ progress: { stage: "capture", code: "started" } }), NOW), "active")).toBe(text);
   });
@@ -50,6 +50,6 @@ describe("buildProgressMeta", () => {
     expect(buildProgressMeta(presentProgress(job({}), NOW), "active", "UTC")).toBe("Empezó a las 10:01 · lleva 4 min 00 s");
     expect(buildProgressMeta(presentProgress(job({}), NOW), "stopped", "UTC")).toBe("Empezó a las 10:01");
     const done = presentProgress(job({ state: "complete", progress: null, finishedAt: "2026-12-19T10:03:00.000Z", reportId: "0b6c1f9e-2a41-4c5d-8e3f-9a7b6c5d4e3f" }), NOW);
-    expect(buildProgressMeta(done, "finished", "UTC")).toBe("Empezó a las 10:01 · terminó a las 10:03");
+    expect(buildProgressMeta(done, "finished", "UTC")).toBe("Empezó a las 10:01 · terminó a las 10:03 · duró 2 min 00 s");
   });
 });

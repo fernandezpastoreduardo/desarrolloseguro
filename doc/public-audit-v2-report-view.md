@@ -19,9 +19,9 @@ Escribe solo el dominio (por ejemplo `example.org`, sin `https://`) y pulsa **So
 
 ## 2. Progreso
 
-![Vista de progreso: siete pasos sobre una pantalla oscura y, al lado, lo que se está comprobando ahora](img/public-audit-v2/progreso.jpg)
+![Vista de progreso: cuatro pasos sobre una pantalla oscura y, al lado, lo que se está comprobando ahora](img/public-audit-v2/progreso.jpg)
 
-Muestra los siete pasos del análisis sobre una «pantalla» oscura (también en tema claro) y, al lado, qué se está comprobando ahora. Al terminar un paso, el siguiente se marca «En curso» enseguida, sin esperar a que el servidor confirme su inicio, para que la pantalla no parezca parada; tras el último paso se explica que se está dejando listo el informe. El estado de cada paso va siempre en texto, nunca solo en color:
+Muestra cuatro pasos del análisis (**Conexión**, **Captura**, **Consentimiento** e **Informe**) sobre una «pantalla» oscura (también en tema claro) y, al lado, qué se está comprobando ahora. Al terminar un paso, el siguiente se marca «En curso» enseguida, sin esperar a que el servidor confirme su inicio, para que la pantalla no parezca parada; tras el último paso se explica que se está dejando listo el informe. El estado de cada paso va siempre en texto, nunca solo en color:
 
 | Estado | Qué significa |
 | --- | --- |
@@ -33,7 +33,9 @@ Muestra los siete pasos del análisis sobre una «pantalla» oscura (también en
 | Pendiente | Todavía no ha empezado. |
 | Sin información | El análisis falló y el servicio no dice en qué paso se detuvo. |
 
-No hay porcentajes ni tiempos estimados: solo se indica la hora de inicio y el tiempo transcurrido. La página se actualiza sola.
+Si el fallo de un paso llega a publicarse, ese paso dice «Este paso no se ha podido completar.». No hay un paso propio de análisis: hoy esa fase no se ejecuta.
+
+No hay porcentajes ni tiempos estimados: solo se indica la hora de inicio y el tiempo transcurrido, que avanza cada segundo (un lector de pantalla no lo va anunciando). Al terminar, la misma línea dice cuánto duró y ya no cambia. La página se actualiza sola.
 
 **La etapa en curso se mantiene a la vista.** Cuando el análisis pasa a otra etapa, la página se desplaza lo justo para que esa etapa quede visible (con movimiento suave, o de golpe si tienes activada la preferencia de reducir movimiento). Si ya se ve entera, no se mueve nada; si acabas de desplazarte tú (rueda, dedo o teclado) en los últimos 3 segundos, no te arrastra y vuelve a seguirla en el siguiente cambio. El foco del teclado nunca se mueve: así un lector de pantalla o quien navega con teclado no se ve interrumpido (el aviso de cada cambio ya lo da la región de estado). La etapa en curso lleva además un anillo que gira alrededor de su icono para que no parezca detenida; con reducir movimiento el anillo queda quieto, parcial y fijo.
 
