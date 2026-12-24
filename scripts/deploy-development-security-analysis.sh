@@ -35,7 +35,9 @@ scripts/configure-development-security-egress-firewall.sh verify
 # Fail-closed: cualquier fallo detiene el despliegue antes de tocar /opt o docker, y no se borra nada si M6 no verifica.
 # Sin valores por defecto: cada ruta y la imagen de la API deben venir del entorno del host.
 for log_dump_variable in DS_LOG_DUMP_DIR DS_LOG_DUMP_STATE_DIR DS_LOG_DUMP_SPOOL_DIR DS_LOG_DUMP_CERT_FILE \
-  DS_LOG_DUMP_COMPOSE_FILE DS_LOG_DUMP_API_IMAGE DS_LOG_DUMP_ENTRY; do
+  DS_LOG_DUMP_COMPOSE_FILE DS_LOG_DUMP_API_IMAGE DS_LOG_DUMP_ENTRY DS_LOG_DUMP_DOCKER_LOG_DIR \
+  DS_LOG_NGINX_ERROR_DIR DS_LOG_RECREATE_SERVICES DS_LOG_RECREATE_NGINX_SERVICE \
+  DS_LOG_RECREATE_HEALTH_TIMEOUT_S DS_LOG_RECREATE_WINDOW_UTC_HOURS; do
   if [[ -z "${!log_dump_variable:-}" ]]; then
     printf 'development_security_log_dump_config_missing=%s\n' "$log_dump_variable" >&2
     exit 2
@@ -47,6 +49,13 @@ for log_dump_stage in verify dump rotate; do
     exit 3
   fi
 done
+
+# Retención de 30 días (dictamen 29, E.3; persistent-logs-dump.md §20). Proyecto y compose de la recreación.
+export DS_LOG_DUMP_PROJECT="$PROJECT_NAME"
+export DS_LOG_RECREATE_COMPOSE_FILE="$PWD/$COMPOSE_FILE"
+export DS_LOG_RECREATE_GATE="$PWD/scripts/log-dump/verify-dump.sh"
+# Carpeta del error_log de nginx (volumen del servicio web). Root 0750: contiene registros con IP de cliente.
+install -d -o root -g root -m 0750 "$DS_LOG_NGINX_ERROR_DIR"
 
 export DEVELOPMENT_SECURITY_RUNTIME_IMAGE="desarrolloseguro-runtime:local"
 export DEVELOPMENT_SECURITY_WORKER_IMAGE="desarrolloseguro-worker:local"
@@ -134,3 +143,17 @@ docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" \
   logs --no-color --tail=20 \
   development-security-retention-scheduler \
   development-security-certification-scheduler
+
+# Retención de 30 días al final del despliegue (dictamen 29, E.3; persistent-logs-dump.md §20).
+# Primer despliegue: los contenedores con líneas de más de 30 días (o sin fecha) se vuelcan y se recrean aquí, en orden
+# de dependencias. Eso puede interrumpir el servicio afectado (p. ej. la base de datos) durante segundos o minutos.
+# No hay bloqueo irresoluble: la puerta de volcado es fail-closed y recrear elimina esas líneas. Si algo falla, el
+# despliegue se detiene con código 4 y queda constancia.
+bash scripts/log-dump/recreate-cycle.sh over-age || {
+  printf 'development_security_log_retention_failed\n' >&2
+  exit 4
+}
+bash scripts/log-dump/check-retention.sh || {
+  printf 'development_security_log_retention_check_failed\n' >&2
+  exit 4
+}

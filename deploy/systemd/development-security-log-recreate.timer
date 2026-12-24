@@ -1,0 +1,13 @@
+# Temporizador diario de la ventana de recreación (03:00-04:00 UTC). La periodicidad de 7 días la fija el script.
+# Se instala aparte en el host; no lo activa este repositorio. Va antes del volcado diario de las 04:15.
+[Unit]
+Description=Temporizador de la recreación periódica de contenedores controlados
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 UTC
+Persistent=true
+RandomizedDelaySec=0
+Unit=development-security-log-recreate.service
+
+[Install]
+WantedBy=timers.target

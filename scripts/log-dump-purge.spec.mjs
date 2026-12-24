@@ -20,9 +20,16 @@ function setup(t) {
   mkdirSync(join(containers, "aaa"), { recursive: true });
   mkdirSync(state, { recursive: true, mode: 0o700 });
   chmodSync(state, 0o700);
+  // Conjunto controlado (E.3, condición 4): docker de mentira que lista las carpetas de la prueba como contenedores del proyecto.
+  const bin = join(root, "bin");
+  mkdirSync(bin);
+  writeFileSync(join(bin, "docker"), `#!/usr/bin/env bash\n[ "$1" = ps ] && ls -1 "$DS_STUB_CONTAINERS"\nexit 0\n`, { mode: 0o755 });
   return {
-    containers, state,
-    env: { ...process.env, DS_LOG_DUMP_DOCKER_LOG_DIR: containers, DS_LOG_DUMP_STATE_DIR: state, DS_LOG_DUMP_NOW: String(NOW) },
+    containers, state, bin,
+    env: {
+      ...process.env, PATH: `${bin}:${process.env.PATH}`, DS_STUB_CONTAINERS: containers, DS_LOG_DUMP_PROJECT: "desarrollo-seguro",
+      DS_LOG_DUMP_DOCKER_LOG_DIR: containers, DS_LOG_DUMP_STATE_DIR: state, DS_LOG_DUMP_NOW: String(NOW),
+    },
   };
 }
 const run = (s, extra = {}) => spawnSync("bash", [PURGE], { env: { ...s.env, ...extra }, encoding: "utf8" });
@@ -134,7 +141,7 @@ test("rotación de dockerd durante la purga: no se pierde ni se sobrescribe otro
   writeFileSync(join(bin, "awk"), ROTATE_AWK, { mode: 0o755 });
   const armed = join(bin, "armed");
   writeFileSync(armed, "");
-  const r = run(s, { PATH: `${bin}:${process.env.PATH}`, P4_REAL_PATH: process.env.PATH, P4_ARMED: armed, P4_ROT_DIR: dir });
+  const r = run(s, { PATH: `${bin}:${s.bin}:${process.env.PATH}`, P4_REAL_PATH: process.env.PATH, P4_ARMED: armed, P4_ROT_DIR: dir });
   assert.equal(r.status, 0, r.stderr);
   const all = ["aaa-json.log", "aaa-json.log.1", "aaa-json.log.2", "aaa-json.log.3"]
     .filter((n) => existsSync(join(dir, n)))

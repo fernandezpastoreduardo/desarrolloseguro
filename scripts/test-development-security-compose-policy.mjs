@@ -350,6 +350,7 @@ if (!composeCli.error) {
           DEVELOPMENT_SECURITY_IMAGE: "desarrolloseguro-api:synthetic",
           DEVELOPMENT_SECURITY_WEB_IMAGE: "desarrolloseguro-web:synthetic",
           DEVELOPMENT_SECURITY_SECRETS_DIR: secretDirectory,
+          DS_LOG_NGINX_ERROR_DIR: join(tempRoot, "nginx-error"),
         },
       },
     );

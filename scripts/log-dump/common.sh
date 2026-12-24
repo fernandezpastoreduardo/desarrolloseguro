@@ -42,3 +42,51 @@ SERVICES=(
   development-security-certification-scheduler
   development-security-api
 )
+
+# Retención de los registros técnicos controlados (dictamen 29, E.3; persistent-logs-dump.md §19-§20).
+LOG_RETENTION_SECONDS=$((30 * 86400))
+retention_cut() { epoch_to_iso $(( $(now_epoch) - LOG_RETENTION_SECONDS )) | cut -c1-19; }
+
+# Contenedores controlados (E.3, condición 4): los del proyecto de compose. Los demás no se leen, no se purgan
+# y no cuentan como promesa de retención. Fail-closed: si docker no lista los contenedores, aborta.
+controlled_container_ids() {
+  require_env DS_LOG_DUMP_PROJECT
+  local out
+  out=$(docker ps -a --no-trunc -q --filter "label=com.docker.compose.project=$DS_LOG_DUMP_PROJECT") \
+    || die "docker no lista los contenedores del proyecto"
+  printf '%s\n' "$out" | sed '/^$/d'
+}
+
+# Recuento de json-file de Docker con corte $1: imprime "old unknown lines". Sin ficheros, ceros.
+json_scan() {
+  local cut=$1
+  shift
+  if [ "$#" -eq 0 ]; then echo "0 0 0"; return 0; fi
+  awk -v cut="$cut" '
+    {
+      n++
+      i = index($0, "\"time\":\"")
+      if (i == 0) { unk++; next }
+      t = substr($0, i + 8, 19)
+      if (t !~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]$/) { unk++; next }
+      if (t < cut) old++
+    }
+    END { print old + 0, unk + 0, n + 0 }' "$@" || die "no se puede leer un fichero de logs de Docker"
+}
+
+# Recuento de error_log de nginx (prefijo AAAA/MM/DD HH:MM:SS) con corte $1: imprime "old unknown lines".
+nginx_scan() {
+  local cut=$1
+  shift
+  if [ "$#" -eq 0 ]; then echo "0 0 0"; return 0; fi
+  awk -v cut="$cut" '
+    {
+      n++
+      t = substr($0, 1, 19)
+      if (t !~ /^[0-9][0-9][0-9][0-9]\/[0-9][0-9]\/[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9]$/) { unk++; next }
+      gsub(/\//, "-", t)
+      sub(/ /, "T", t)
+      if (t < cut) old++
+    }
+    END { print old + 0, unk + 0, n + 0 }' "$@" || die "no se puede leer el error_log de nginx"
+}

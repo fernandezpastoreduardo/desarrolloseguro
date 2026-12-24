@@ -52,8 +52,10 @@ test("compose: ningún servicio define logging distinto del anclaje", () => {
   }
 });
 
-test("nginx de la web: access_log off, error_log en stderr", () => {
+test("nginx de la web: access_log off, error_log en fichero con rotación por edad (no stderr)", () => {
   assert.match(nginx, /^ {4}access_log off;$/mu);
   assert.ok(!/access_log \/dev\/stdout/u.test(nginx), "no debe quedar access_log a stdout");
-  assert.match(nginx, /^ {4}error_log \/dev\/stderr warn;$/mu);
+  // E.3 condición 3/4 (persistent-logs-dump.md §20): el error_log sale del json-file a un volumen gestionado.
+  assert.match(nginx, /^ {4}error_log \/var\/log\/nginx-ds\/error\.log warn;$/mu);
+  assert.ok(!/error_log \/dev\/stderr/u.test(nginx), "el error_log ya no debe ir a stderr");
 });

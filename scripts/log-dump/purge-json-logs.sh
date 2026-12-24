@@ -35,10 +35,18 @@ rotated=0
 purged=0
 current=0
 shopt -s nullglob
-for f in "$DS_LOG_DUMP_DOCKER_LOG_DIR"/*/*-json.log; do
-  current=$((current + 1))
-done
-for f in "$DS_LOG_DUMP_DOCKER_LOG_DIR"/*/*-json.log.[0-9]*; do
+# Alcance (E.3, condición 4): solo los contenedores del proyecto controlado. Los ajenos no se leen ni se tocan.
+ids=$(controlled_container_ids)
+rot_files=()
+while IFS= read -r id; do
+  [ -n "$id" ] || continue
+  actual=("$DS_LOG_DUMP_DOCKER_LOG_DIR/$id"/*-json.log)
+  current=$((current + ${#actual[@]}))
+  for f in "$DS_LOG_DUMP_DOCKER_LOG_DIR/$id"/*-json.log.[0-9]*; do
+    rot_files+=("$f")
+  done
+done <<< "$ids"
+for f in "${rot_files[@]+"${rot_files[@]}"}"; do
   # Solo sufijo exactamente numérico: un temporal huérfano <id>-json.log.N.purge-tmp no es un rotado (P4).
   suffix=${f##*-json.log.}
   case "$suffix" in ''|*[!0-9]*) continue ;; esac

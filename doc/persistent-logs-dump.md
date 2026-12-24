@@ -75,6 +75,13 @@ abogado aún no ha fijado una duración máxima (P-d).
    `DS_LOG_DUMP_DOCKER_LOG_DIR`.
 3. Copiar las unidades de `deploy/systemd/` a `/etc/systemd/system/`, ajustar `User=`,
    `systemctl daemon-reload`, `systemctl enable --now development-security-log-dump.timer`.
+4. Recreación periódica (§20): añadir a `/etc/desarrollo-seguro/log-dump.env` `DS_LOG_NGINX_ERROR_DIR`,
+   `DS_LOG_DUMP_PROJECT`, `DS_LOG_RECREATE_COMPOSE_FILE`, `DS_LOG_RECREATE_GATE` (`scripts/log-dump/verify-dump.sh`),
+   `DS_LOG_RECREATE_SERVICES` (orden de §20.1), `DS_LOG_RECREATE_NGINX_SERVICE`, `DS_LOG_RECREATE_HEALTH_TIMEOUT_S` y
+   `DS_LOG_RECREATE_WINDOW_UTC_HOURS=3-4`. Después, `systemctl enable --now development-security-log-recreate.timer`.
+   Antes, la primera recreación debe hacerse con el desarrollador delante (§20.2).
+5. Journald (§20, condición 3): no se aplica desde el repositorio. Solo lo aplica el desarrollador con
+   `DS_JOURNALD_CONFIRM=APLICAR-JOURNALD-VPS deploy/journald/apply-journald.sh --apply` tras revisar los servicios de terceros.
 
 ## Riesgos conocidos
 

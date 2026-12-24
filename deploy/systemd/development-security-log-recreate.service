@@ -1,0 +1,22 @@
+# Recreación semanal de contenedores controlados (persistent-logs-dump.md §20, dictamen 29 E.3 condición 1).
+# NO se instala desde el repositorio. La instalación en el VPS es una operación del desarrollador.
+# Mismo EnvironmentFile que el volcado, más DS_LOG_NGINX_ERROR_DIR, DS_LOG_RECREATE_* (ver §20.3).
+[Unit]
+Description=Recreación periódica de contenedores controlados (logs de 30 días, desarrollo-seguro)
+Documentation=file:///srv/ds/agentic-guidelines/desarrollo-seguro/persistent-logs-dump.md
+Wants=network-online.target docker.service
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+User=ds-deploy
+Group=ds-deploy
+EnvironmentFile=/etc/desarrollo-seguro/log-dump.env
+WorkingDirectory=/srv/ds
+ExecStart=/srv/ds/scripts/log-dump/recreate-cycle.sh full
+# Fail-closed: un código distinto de 0 (volcado fallido, fuera de ventana, servicio no sano) no se reintenta aquí:
+# el temporizador diario lo vuelve a intentar al día siguiente, y check-retention deja constancia del incumplimiento.
+Restart=no
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes

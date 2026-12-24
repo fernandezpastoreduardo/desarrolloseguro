@@ -23,6 +23,11 @@ const LOG_DUMP_ENV = {
   DS_LOG_DUMP_COMPOSE_FILE: "compose.production.yaml",
   DS_LOG_DUMP_API_IMAGE: "desarrolloseguro-api:local",
   DS_LOG_DUMP_ENTRY: "scripts/log-dump/redact-cli.mjs",
+  DS_LOG_DUMP_DOCKER_LOG_DIR: "/dummy/containers",
+  DS_LOG_RECREATE_SERVICES: "development-security-api development-security-web",
+  DS_LOG_RECREATE_NGINX_SERVICE: "development-security-web",
+  DS_LOG_RECREATE_HEALTH_TIMEOUT_S: "1",
+  DS_LOG_RECREATE_WINDOW_UTC_HOURS: "3-4",
 };
 const skipReason = () => {
   if (typeof process.getuid === "function" && process.getuid() !== 0) return "requiere root: el script lo exige antes de cualquier efecto";
@@ -43,13 +48,17 @@ function setup(t, { failStage = "", omitEnv = "" } = {}) {
   for (const n of ["create-development-security-egress-network.sh", "configure-development-security-egress-firewall.sh"]) {
     writeFileSync(join(root, "scripts", n), record(n.includes("egress-network") ? "egress" : "firewall"), { mode: 0o755 });
   }
-  for (const stage of STUB_STAGES) {
+  for (const stage of [...STUB_STAGES, "recreate-cycle", "check-retention"]) {
     writeFileSync(join(root, "scripts", "log-dump", `${stage}.sh`), record(stage), { mode: 0o755 });
   }
   const bin = join(root, "bin");
   mkdirSync(bin);
   writeFileSync(join(bin, "docker"), `#!/usr/bin/env bash\necho "docker $*" >> "${calls}"\nexit 0\n`, { mode: 0o755 });
-  const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, AUDIT_ALLOWED_NETWORKS: "10.0.0.0/8", ...LOG_DUMP_ENV };
+  // La carpeta de nginx se crea dentro de la prueba (el despliegue hace install -d sobre ella).
+  const env = {
+    ...process.env, PATH: `${bin}:${process.env.PATH}`, AUDIT_ALLOWED_NETWORKS: "10.0.0.0/8", ...LOG_DUMP_ENV,
+    DS_LOG_NGINX_ERROR_DIR: join(root, "nginx-error"),
+  };
   for (const k of omitEnv ? [omitEnv] : []) delete env[k];
   return { root, calls, env };
 }

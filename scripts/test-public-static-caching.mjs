@@ -41,6 +41,9 @@ try {
   await chmod(workDirectory, 0o755);
   await chmod(outputDirectory, 0o755);
   spawnSync("chmod", ["-R", "a+rX", outputDirectory, workDirectory]);
+  // error_log de nginx en /var/log/nginx-ds (volumen de producción, persistent-logs-dump.md §20).
+  const nginxLogs = join(workDirectory, "nginx-ds");
+  spawnSync("mkdir", ["-p", nginxLogs]);
 
   // 3. Arranca nginx con los mismos montajes que la imagen de producción (/app y /desarrollo-seguro).
   const run = docker([
@@ -48,6 +51,7 @@ try {
     "--publish", "127.0.0.1::8080",
     "--volume", `${join(workDirectory, "default.conf")}:/etc/nginx/conf.d/default.conf:ro`,
     "--volume", `${join(workDirectory, "csp.conf")}:/etc/nginx/snippets/development-security-csp.conf:ro`,
+    "--volume", `${nginxLogs}:/var/log/nginx-ds`,
     "--volume", `${outputDirectory}:/usr/share/nginx/html/app:ro`,
     "--volume", `${join(outputDirectory, "desarrollo-seguro")}:/usr/share/nginx/html/desarrollo-seguro:ro`,
     NGINX_IMAGE,

@@ -737,6 +737,76 @@ decisión previa de publicar «30 días» para todos los componentes («decidido
 Consecuencias:
 - **`error_log` de nginx** (stderr, es decir `json-file` del contenedor web): sin límite de edad del fichero activo. Mismo fallo que la condición 1.
 - **Política publicada:** se usa la fórmula alternativa de §11.3 (dictamen 29), no E.2.
-- **Comprobación `scripts/log-dump/check-retention.sh`:** falla (código 1) si cualquier línea de `<id>-json.log*` tiene más de 30 días o no tiene marca temporal reconocible. Es la guarda de lo anterior: fallaría en cuanto haya un fichero activo viejo, que es justo el caso no garantizado. Se enganchó a `run.sh` como etapa `check`, después de `purge`, así que el timer del host fallaría en vez de callar. No se enganchó al despliegue: el despliegue no debe depender de una condición que hoy no se cumple.
+- **Comprobación `scripts/log-dump/check-retention.sh`:** falla (código 1) si cualquier línea de `<id>-json.log*` tiene más de 30 días o no tiene marca temporal reconocible. Es la guarda de lo anterior: fallaría en cuanto haya un fichero activo viejo, que es justo el caso no garantizado. Se enganchó a `run.sh` como etapa `check`, después de `purge`, así que el timer del host fallaría en vez de callar. Desde el lote 2 (E2, §20) el despliegue también la ejecuta, precedida de la recreación por antigüedad: ya no se trata como condición que no se pueda cumplir, sino como un paso que la cumple o detiene el despliegue.
 - **Simulación** (`out/E-sim.log`): contenedor propio `ds-purge-test-E-target` (etiqueta `com.desarrolloseguro.ephemeral=E`), con copia de sus ficheros en staging. S1 entradas de hoy: rc 0. S2 entrada de 2026-09-01 en el activo: rc 1, `old=1`. S3 línea sin JSON en un rotado: rc 1, `unknown=1`. Contenedor y staging borrados.
 - **Pendiente para el desarrollador:** un mecanismo de rotación forzada sin pérdida (p. ej. recrear contenedores en ventana de mantenimiento, o un driver de logs distinto), la configuración de journald del host incluyendo a los servicios de terceros, y `error_log` de nginx en un fichero con rotación por edad (cambio de volumen en Compose). Si uno de ellos se resuelve, se puede volver a E.2 con su prueba.
+
+## 20. Cobertura de las condiciones E.3 en el repositorio (lote 2, E2)
+
+**Decisión.** Las cinco condiciones E.3 quedan **cubiertas por código y pruebas** en el repositorio, salvo lo que
+requiere aplicación en el VPS. La política publicada **sigue con la fórmula alternativa de §11.3** y **no** usa el texto
+E.2. Motivo: E.2 solo se usa si las cinco están cubiertas y aplicadas. Hoy falta la aplicación real (ver la tabla).
+
+| # | Condición E.3 | Cubierta en el repositorio (código + prueba) | Qué falta para garantizarla en producción |
+|---|---|---|---|
+| 1 | Rotación forzada periódica del fichero activo, también con poco tráfico | Sí. `scripts/log-dump/recreate-cycle.sh full`: periodo 7 días, ventana 03:00–04:00 UTC (temporizador diario, reintento al día siguiente si falla), orden fijo, puerta de volcado, comprobación de salud y reversión. Pruebas en `scripts/log-retention-e2.spec.mjs`; simulación S1–S4 con contenedores propios | Instalar el temporizador del host (`deploy/systemd/development-security-log-recreate.*`) y decidir la primera ejecución |
+| 2 | Límite real de 30 días (rotación + purga + retraso ≤ 30 d) | Sí. Peor caso: 7 días de periodo + 1 día de reintento + purga diaria ≈ 9 días. Lo que se salga se detecta: `check-retention` falla (código 6 o 4 en el despliegue) | Depende de la condición 1 en el VPS |
+| 3 | Configuración conocida de journald | Parcial. Plantilla `deploy/journald/development-security-journald.conf` (21 d + 1 d = 22 d ≤ 30 d) validada por `deploy/journald/apply-journald.sh --validate`; el aplicador exige `DS_JOURNALD_CONFIRM=APLICAR-JOURNALD-VPS`. No forma parte de la puerta de despliegue: no podría pasar hasta aplicarla | **Aplicarla en el VPS** (decisión del desarrollador). El journal es compartido con otros servicios del VPS |
+| 4 | Exclusión de logs heredados o de terceros no controlados | Sí en json-file. Conjunto controlado = contenedores con la etiqueta `com.docker.compose.project` del proyecto. Los demás no se leen, no se purgan y no cuentan (`excluded=N` en la comprobación). Solo ficheros de nginx en `DS_LOG_NGINX_ERROR_DIR` | El journal del host no se puede excluir por contenedor: lo decide el desarrollador junto con la condición 3. La política tendría que describir a qué componentes se aplica |
+| 5 | Eliminación verificable y comprobación sin bloqueos irresolubles | Sí. `check-retention` (fail-closed, sin marca temporal = fallo) se ejecuta al final de `recreate-cycle.sh` y del despliegue. Un fallo se resuelve recreando: `docker rm` elimina la carpeta de logs del contenedor. Los parados del proyecto con logs viejos se retiran | Primer despliegue (ver abajo) |
+
+**error_log de nginx** (condiciones 3 y 4): el servicio web escribe `error_log /var/log/nginx-ds/error.log` en la carpeta
+`DS_LOG_NGINX_ERROR_DIR` del host (root 0750; contiene IP de cliente). Antes de recrear el servicio web, `error.log` se
+archiva como `error.log.<AAAAMMDDTHHMMSSZ>`, y se borran por nombre los archivos de más de 30 días. La comprobación lee sus
+fechas.
+
+### 20.1 Ciclo de recreación (`recreate-cycle.sh`)
+
+- **Modo `full`** (temporizador): solo en la ventana `DS_LOG_RECREATE_WINDOW_UTC_HOURS` (fuera, sale con 4). Solo si
+  pasaron 7 días desde el último ciclo correcto (`recreate.tsv`). Recrea todos los servicios de
+  `DS_LOG_RECREATE_SERVICES`, en orden.
+- **Modo `over-age`** (despliegue): recrea los servicios con líneas de más de 30 días o sin fecha. Si uno se recrea, se
+  recrean también los posteriores de la lista (dependencias: el auditor antes que el worker, que usa su socket).
+- **Orden recomendado:** `development-security-database`, `development-security-runtime-coordinator`,
+  `development-security-processor-auditor`, `development-security-worker`, `development-security-api`,
+  `development-security-retention-scheduler`, `development-security-certification-scheduler`, `development-security-web`.
+- **Puerta fail-closed.** Antes de cualquier efecto, `scripts/log-dump/verify-dump.sh` (verify → dump) debe salir 0. Si
+  falla, no se recrea ni se archiva nada (código 3). Un legal hold activo impide recrear (código 7): recrear borra la
+  carpeta de logs, y el hold exige conservarla.
+- **Salud y reversión.** Tras cada recreación se espera a `healthy` o `running` durante
+  `DS_LOG_RECREATE_HEALTH_TIMEOUT_S`. Si no, se vuelve a levantar el servicio con la misma configuración e imagen y el ciclo
+  se detiene (código 5).
+- **Indisponibilidad.** Recrear un servicio lo interrumpe durante segundos o minutos. La base de datos interrumpe a todo
+  lo que depende de ella hasta que vuelve. El ciclo lo anuncia en la salida (`aviso=indisponibilidad_temporal`).
+- **Códigos:** 0 ok o nada que hacer · 2 uso o configuración · 3 puerta de volcado · 4 fuera de ventana · 5 servicio no
+  sano · 6 comprobación posterior · 7 legal hold · 8 servicio controlado en marcha sin orden de recreación.
+
+### 20.2 Primer despliegue
+
+Los contenedores actuales tienen logs de antes de esta versión, de más de 30 días en la mayoría de casos. El despliegue
+los encuentra y ejecuta `recreate-cycle.sh over-age`: vuelca (puerta), recrea en cascada desde el primer servicio afectado
+y comprueba. Si la base de datos tiene líneas viejas, la cascada reinicia toda la pila una vez, durante minutos. Si la
+puerta o una recreación fallan, el despliegue se detiene (código 4) sin borrar nada, y se reintenta en el siguiente. No
+hay bloqueo irresoluble: la recreación elimina las líneas viejas, incluidas las que no tienen fecha, y los contenedores
+parados del proyecto se retiran. Alternativa: ejecutar `recreate-cycle.sh full` en la ventana antes del despliegue. El
+coste es el mismo, pero queda fuera del despliegue.
+
+### 20.3 Variables que el host debe definir
+
+`DS_LOG_NGINX_ERROR_DIR`, `DS_LOG_DUMP_PROJECT` (lo exporta el despliegue; el temporizador no pasa por él),
+`DS_LOG_RECREATE_COMPOSE_FILE`, `DS_LOG_RECREATE_GATE` (`scripts/log-dump/verify-dump.sh`), `DS_LOG_RECREATE_SERVICES`,
+`DS_LOG_RECREATE_NGINX_SERVICE`, `DS_LOG_RECREATE_HEALTH_TIMEOUT_S`, `DS_LOG_RECREATE_WINDOW_UTC_HOURS`. Además de las
+de §3.4. Sin valores por defecto: si falta una, el script aborta.
+
+### 20.4 Lo que no está hecho (decisiones del desarrollador)
+
+1. Instalar el temporizador de recreación y el de volcado en el VPS. Nada de esto se ha instalado ni aplicado.
+2. Aplicar la plantilla de journald (`apply-journald.sh --apply` con la confirmación explícita). Decidir cómo afecta a los
+   servicios de terceros del mismo journal.
+3. **Conflicto con el legal hold (abogado, P-d):** mientras un hold esté activo, la recreación se rechaza y los logs
+   superan los 30 días. Eso contradice la regla de 30 días. Es una decisión jurídica, no técnica.
+4. La recreación descarta las líneas del json-file que no están en la lista cerrada del volcado. Es la misma consecuencia
+   que tenía la purga después de 30 días; hay que decirlo en la política si se usa E.2.
+5. Verificar en el VPS la primera recreación con el volcado real (la simulación usa una puerta de prueba) y la
+   configuración de nginx con certificados reales (no disponibles aquí).
+6. Si se resuelven 2 y 3, volver a E.2 con su prueba.

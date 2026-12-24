@@ -31,6 +31,7 @@ import { appendFileSync, readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 const args = process.argv.slice(2);
 appendFileSync(process.env.DS_FAKE_DOCKER_LOG, JSON.stringify(args) + "\\n");
+if (args[0] === "ps") process.exit(0); // conjunto controlado vacío: ningún contenedor del proyecto en esta prueba
 if (args[0] === "compose") {
   if (process.env.DS_FAKE_COMPOSE_RC) process.exit(Number(process.env.DS_FAKE_COMPOSE_RC));
   process.stdout.write(readFileSync(process.env.DS_FAKE_COMPOSE_OUT));
@@ -76,6 +77,8 @@ function setup(t) {
       DS_LOG_DUMP_STATE_DIR: state,
       DS_LOG_DUMP_SPOOL_DIR: spool,
       DS_LOG_DUMP_DOCKER_LOG_DIR: join(root, "containers"),
+      DS_LOG_DUMP_PROJECT: "desarrollo-seguro",
+      DS_LOG_NGINX_ERROR_DIR: join(root, "nginx-error"),
       DS_LOG_DUMP_CERT_FILE: cert,
       DS_LOG_DUMP_COMPOSE_FILE: "compose.production.yaml",
       DS_LOG_DUMP_API_IMAGE: "desarrolloseguro-api:test",

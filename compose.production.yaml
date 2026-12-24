@@ -527,6 +527,9 @@ services:
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=16m,uid=101,gid=101
       - /var/run:rw,noexec,nosuid,size=8m,uid=101,gid=101,mode=1777
+    # error_log de nginx: carpeta del host (root 0750) con rotación por edad en recreate-cycle.sh (persistent-logs-dump.md §20).
+    volumes:
+      - ${DS_LOG_NGINX_ERROR_DIR:?definir DS_LOG_NGINX_ERROR_DIR en el host}:/var/log/nginx-ds
     secrets:
       - internal_tls_ca.crt
     depends_on:

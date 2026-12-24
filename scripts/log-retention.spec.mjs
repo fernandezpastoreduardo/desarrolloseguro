@@ -26,7 +26,19 @@ function setup(t) {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const containers = join(root, "containers");
   mkdirSync(join(containers, "aaa"), { recursive: true });
-  return { containers, env: { ...process.env, DS_LOG_DUMP_DOCKER_LOG_DIR: containers, DS_LOG_DUMP_NOW: String(NOW) } };
+  // Conjunto controlado (E.3, condición 4): docker de mentira que lista "aaa" como contenedor del proyecto.
+  const bin = join(root, "bin");
+  mkdirSync(bin);
+  writeFileSync(join(bin, "docker"), `#!/usr/bin/env bash\n[ "$1" = ps ] && ls -1 "$DS_STUB_CONTAINERS"\nexit 0\n`, { mode: 0o755 });
+  const nginx = join(root, "nginx-error");
+  mkdirSync(nginx);
+  return {
+    containers,
+    env: {
+      ...process.env, PATH: `${bin}:${process.env.PATH}`, DS_STUB_CONTAINERS: containers, DS_LOG_DUMP_PROJECT: "desarrollo-seguro",
+      DS_LOG_NGINX_ERROR_DIR: nginx, DS_LOG_DUMP_DOCKER_LOG_DIR: containers, DS_LOG_DUMP_NOW: String(NOW),
+    },
+  };
 }
 const check = (s, env = s.env) => spawnSync("bash", [CHECK], { env, encoding: "utf8" });
 
