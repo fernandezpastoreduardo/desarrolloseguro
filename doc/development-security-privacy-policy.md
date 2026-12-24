@@ -19,19 +19,25 @@ clientes.
 - El informe queda vigente 60 minutos. Vencer no lo elimina ni lo hace privado;
   la purga de producción se ejecuta a diario al superar 90 días desde el
   cierre, así que los datos pueden conservarse algo más de 90 días.
-- Nginx no registra accesos (`access_log off`) y envía a stderr solo los errores
-  de nivel crit (`error_log /dev/stderr crit`). En niveles inferiores Nginx
-  escribe la dirección del cliente en cada error; por eso no se usa `warn`.
-  La prueba `scripts/test-development-security-nginx-log-output.mjs` comprueba
-  con Nginx real que no sale ninguna IP completa por stdout ni stderr.
+- Nginx no registra accesos (`access_log off`). Sus errores van a una tubería
+  (`error_log /var/log/nginx-ds/error.pipe warn`) que lee un filtro: antes de
+  escribir en disco, cada IP se trunca (IPv4 con el último octeto a cero; IPv6 a
+  /48). Si el filtro está parado, las líneas se descartan: nunca se escriben sin
+  filtrar. Los errores no salen por stdout ni stderr. La prueba
+  `scripts/nginx-error-pipe.integration.mjs` comprueba con Nginx real que no queda
+  ninguna IP completa en disco ni en el json-file de Docker.
+- Los registros de error pueden incluir temporalmente la dirección IP asociada a la petición, con acceso restringido y finalidad de diagnóstico y seguridad.
+- Los registros rotados, los ficheros activos y los registros del sistema se eliminan o anonimizan dentro de los 30 días, salvo que exista una incidencia, reclamación, investigación o deber legal documentado que justifique una conservación más larga.
 - Los contenedores de `compose.production.yaml` usan `json-file` con `max-size`
-  10m y `max-file` 3 (anchor `x-json-file-logging`). La opción se aplica al crear
-  cada contenedor; los existentes conservan su configuración hasta recrearse.
-  No hay rotación por edad: el plazo de los ficheros activos no está garantizado.
-  La política publica el texto A2 del dictamen 34, cuyo plazo de 30 días exige
-  rotación forzada, límite efectivo, configuración conocida de journald y purga
-  verificable. Nada de eso está implementado en esta rama: no desplegar hasta
-  cumplirlo o revisar A2 con el abogado (ver `agentic-guidelines/desarrollo-seguro/legal-dictamen-34.md`).
+  50m y `max-file` 5 (anchor `x-ds-json-logging`). No hay rotación por edad en el
+  propio json-file: el plazo de 30 días lo aplican la recreación periódica y la
+  comprobación de retención, y solo se cumple en un host donde estén instalados.
+- Lo que aún no está en ningún host: la plantilla de journald (`deploy/journald`,
+  22 días de tope), los temporizadores de volcado, recreación y vigilancia, y la
+  ventana de PostgreSQL (`scripts/log-dump/db-window-recreate.sh`), que no se ha
+  ejecutado. Mientras no estén aplicados, el texto A2 del dictamen 34 no es cierto
+  en producción: no desplegar hasta cumplirlo o revisar A2 con el abogado (ver
+  `agentic-guidelines/desarrollo-seguro/legal-dictamen-34.md`).
 - IONOS presta el VPS para la web, API y base de datos y trata allí los datos
   alojados para suministrar la infraestructura. El responsable confirma que la
   configuración actual no transfiere esos datos fuera del EEE.

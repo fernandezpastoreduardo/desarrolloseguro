@@ -24,7 +24,7 @@ const DOCKER_STUB = `#!/usr/bin/env bash
 echo "$*" >> "$STUB_LOG"
 case "$1" in
   ps) cat "$STUB_DIR/ids.txt" ;;
-  inspect) echo healthy ;;
+  inspect) if [ -f "$STUB_DIR/unhealthy" ]; then echo unhealthy; else echo healthy; fi ;;
   compose)
     sub="$6"; svc="\${*: -1}"
     echo "compose:$sub:$svc" >> "$STUB_LOG"
@@ -151,6 +151,19 @@ test("apply: si la copia de holds no se crea, no se recrea nada (rc 9)", (t) => 
   assert.equal(r.status, 9, r.stdout + r.stderr);
   assert.doesNotMatch(s.calls(), /--force-recreate/u);
   assert.ok(existsSync(join(s.dbDir, `${DB}-json.log`)));
+});
+
+// BD que no queda sana tras recrear → reversión y rc 5, sin registrar «ok». Cubre la mutación M9 (salud ignorada) de
+// lote2/out/E2-mutaciones-db.log.
+test("apply: si la BD no queda sana tras recrear, revierte y sale con rc 5", (t) => {
+  const s = setup(t);
+  writeFileSync(join(s.dbDir, `${DB}-json.log`), `${jl(OLD_ISO)}\n`);
+  writeFileSync(join(s.stub, "unhealthy"), "");
+  const r = run(s, ["apply"], CONFIRM);
+  assert.equal(r.status, 5, r.stdout + r.stderr);
+  assert.match(s.calls(), /--force-recreate/u, "la recreación se intentó");
+  assert.match(readFileSync(join(s.state, "db-window.tsv"), "utf8"), /\tapply\tunhealthy\t/u);
+  assert.doesNotMatch(readFileSync(join(s.state, "db-window.tsv"), "utf8"), /\tapply\tok\t/u);
 });
 
 test("apply: si quedan líneas de más de 30 días tras recrear, rc 6 y se registra", (t) => {
