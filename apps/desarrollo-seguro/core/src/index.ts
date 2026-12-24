@@ -80,6 +80,7 @@ export * from "./public-audit-tracker-identifier-accredited-after-reject-v1.js";
 export * from "./public-audit-unrecognized-storage-key-labels-v1.js";
 export * from "./public-audit-rubric-v1.js";
 export * from "./public-audit-rubric-v2.js";
+export * from "./public-audit-rubric-v3.js";
 export * from "./public-audit-run-v2.js";
 export * from "./public-audit-score-v2.js";
 export * from "./public-audit-source-catalog-v2.js";

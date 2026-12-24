@@ -35,6 +35,6 @@ export function selectScoreBasis(report: PublicAuditReport): ScoreBasisModel {
           distributionPenalty: isV2 ? group.distributionPenalty : group.scalePenalty,
         };
       }),
-    note: report.rubricVersion === "public-audit-rubric-v2" ? NOTE_V2 : NOTE_V1,
+    note: report.rubricVersion === "public-audit-rubric-v2" || report.rubricVersion === "public-audit-rubric-v3" ? NOTE_V2 : NOTE_V1,
   };
 }

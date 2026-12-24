@@ -18,7 +18,29 @@ import type {
 } from "./public-audit-published-report-evidence-v1.js";
 import { parsePublicAuditFindingsV1, type PublicAuditFindingV1 } from "./public-audit-findings-v1.js";
 import { calculatePublicAuditRubricV1 } from "./public-audit-rubric-v1.js";
-import { calculatePublicAuditRubricV2, type PublicAuditRubricResultV2 } from "./public-audit-rubric-v2.js";
+import {
+  calculatePublicAuditRubricV2,
+  type PublicAuditRubricInputV2,
+  type PublicAuditRubricResultV2,
+} from "./public-audit-rubric-v2.js";
+import {
+  calculatePublicAuditRubricV3,
+  PUBLIC_AUDIT_RUBRIC_VERSION_V3,
+  PUBLIC_AUDIT_SUPPORTED_RUBRIC_VERSIONS_V2_V3,
+  type PublicAuditRubricResultV3,
+  type PublicAuditSupportedRubricVersionV2V3,
+} from "./public-audit-rubric-v3.js";
+
+/**
+ * Despacha por `rubricVersion` (SEC4P, reutiliza PL1): cada informe se recalcula solo con la versión que lleva escrita.
+ * Un informe publicado con V2 nunca se recalcula con V3 ni al revés.
+ */
+function calculateRubricForVersion(
+  version: PublicAuditSupportedRubricVersionV2V3,
+  input: PublicAuditRubricInputV2,
+): PublicAuditRubricResultV2 | PublicAuditRubricResultV3 {
+  return version === PUBLIC_AUDIT_RUBRIC_VERSION_V3 ? calculatePublicAuditRubricV3(input) : calculatePublicAuditRubricV2(input);
+}
 import type { PublicAuditRunV2 } from "./public-audit-run-v2.js";
 import type { PublicAuditFactGroupV2 } from "./public-audit-fact-groups-v2.js";
 import { parsePublicAuditFactGroupsV2 } from "./public-audit-fact-groups-v2.js";
@@ -91,8 +113,8 @@ export type PublicAuditPublishedReportV2 = Omit<
   accessibilityMeasurements?: PublicAuditAccessibilityMeasurementV1[];
   /** Opcional: una fila de escritorio cuando el reconocimiento visual de Luna se ha ejecutado. Ausente = bandera apagada o no ejecutado. */
   visualRecognitionMeasurements?: PublicAuditLunaVisionMeasurementV1[];
-  rubricVersion:PublicAuditRubricResultV2["rubricVersion"];
-  rubric: PublicAuditRubricResultV2;
+  rubricVersion: PublicAuditRubricResultV2["rubricVersion"] | PublicAuditRubricResultV3["rubricVersion"];
+  rubric: PublicAuditRubricResultV2 | PublicAuditRubricResultV3;
   score: PublicAuditScoreV2;
   /** Opcional: etapa de consentimiento (estado y motivo cerrados). Ausente en informes anteriores. */
   consentStage?: PublicAuditPublishedConsentStageV2;
@@ -149,7 +171,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
     if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "scoreV3"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
-        input.rubricVersion !== "public-audit-rubric-v2" ||
+        !PUBLIC_AUDIT_SUPPORTED_RUBRIC_VERSIONS_V2_V3.includes(input.rubricVersion as PublicAuditSupportedRubricVersionV2V3) ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId ||
         input.profileVersion !== "public-audit-v1" ||
@@ -188,7 +210,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       void causalRuleRef;
       return arithmeticGroup;
     });
-    const rubric = calculatePublicAuditRubricV2({
+    const rubric = calculateRubricForVersion(input.rubricVersion as PublicAuditSupportedRubricVersionV2V3, {
       essentialObservationStatus: parsedV1.coverage.essentialObservationStatus,
       findings,
       factGroups: arithmeticGroups,
@@ -269,7 +291,7 @@ function parseReport(
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
     if (!hasExactKeys(input, v2Keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "scoreV3"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
-        input.rubricVersion !== "public-audit-rubric-v2" ||
+        !PUBLIC_AUDIT_SUPPORTED_RUBRIC_VERSIONS_V2_V3.includes(input.rubricVersion as PublicAuditSupportedRubricVersionV2V3) ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId) invalid();
 
@@ -333,7 +355,7 @@ function parseReport(
       void causalRuleRef;
       return arithmeticGroup;
     });
-    const rubric = calculatePublicAuditRubricV2({
+    const rubric = calculateRubricForVersion(input.rubricVersion as PublicAuditSupportedRubricVersionV2V3, {
       essentialObservationStatus: parsedV1.coverage.essentialObservationStatus,
       findings,
       factGroups: factGroupsV1,
