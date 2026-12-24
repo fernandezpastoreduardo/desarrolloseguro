@@ -58,6 +58,7 @@ Registro de decisiones que esta spec recoge. Cuando una decisión queda sustitui
 ### 2.2 Decisiones retiradas
 
 - **Decisión 11 del 2026-12-24 (rendimiento menor de 80: peso ×2 y renormalización sobre 110, 35/35/20/20).** Retirada por el dictamen 31. No hay ×2 de rendimiento bajo y no hay divisor 110.
+- **Tope de 50 por redirección HTTP→HTTPS (decisión del desarrollador del 2026-12-23).** Retirado por el dictamen 31 §3: una redirección por sí sola no justifica el tope. Prevalece el dictamen 31 (norma 32); véase sección 8.5.
 - **Pesos 45/45/10 y 40/40/20 como rúbrica objetivo.** Quedan como «vigentes en código» hasta la implementación (sección 13.1). No son la rúbrica objetivo.
 - **Exclusión de la seguridad de la evaluación global** («Fuera de alcance» de la versión anterior). Superada por la decisión 4.
 - **Regla genérica «grave → 50, critical → 39»** para topes. Retirada por el dictamen 10 §3 (ya en la versión anterior).
@@ -71,7 +72,7 @@ Registro de decisiones que esta spec recoge. Cuando una decisión queda sustitui
 | Privacidad | Transmisión de identificadores y peticiones a terceros que el usuario no ha aceptado. | Grupos de hechos de privacidad de la tabla (sección 4). |
 | Cumplimiento legal | Acceso o almacenamiento en el navegador sin base válida, y su persistencia tras rechazar. | Grupos de hechos de cumplimiento legal de la tabla (sección 4). |
 | Rendimiento | Métricas medidas en el laboratorio propio (spec [`public-audit-v2-performance-lab.md`](public-audit-v2-performance-lab.md)). | Un control: ambos perfiles (móvil y escritorio) medidos. |
-| Seguridad | Conexión, cabeceras y banderas de cookies de sesión o identificación. | Seis controles obligatorios (sección 5.3). |
+| Seguridad | Conexión, cabeceras y banderas de cookies de sesión o identificación. | Seis controles obligatorios (sección 5.3). Número: propuesta pendiente del abogado. |
 
 Cada dimensión tiene una puntuación de 0 a 100 o no tiene puntuación. Una dimensión sin puntuación no vale 0 ni 100 (sección 6.2).
 
@@ -242,7 +243,7 @@ Alcance: solo cookies de **sesión o identificación** observadas antes de elegi
 
 ### 6.4 Crédito parcial por dimensión
 
-Fórmula aprobada por el dictamen 31. Fija el peso efectivo de cada dimensión según sus controles medidos. La renormalización de las partes medidas es la del dictamen 30 y se aplica siempre igual (sección 9.5).
+**Propuesta pendiente del abogado.** El dictamen 31 fija el crédito parcial como criterio y el abogado lo ha aprobado solo en principio; la fórmula concreta de esta sección es una composición propia que no consta aprobada. Fija el peso efectivo de cada dimensión según sus controles medidos. La renormalización de las partes medidas es la del dictamen 30 y se aplica siempre igual (sección 9.5). Lista exacta de la fórmula y de los controles para la consulta: informe H8, sección «Propuesta pendiente del abogado».
 
 Para cada dimensión `d`, con peso fijo `w_d` (sección 7.1), `n_d` controles obligatorios y `m_d` controles medidos:
 
@@ -317,7 +318,7 @@ Para el tope por certificado TLS, el texto publicado es:
 
 > La evaluación global está limitada a un máximo de 50 sobre 100 porque el certificado TLS del host examinado no pudo validarse correctamente durante la conexión observada. Este tope se aplica al comportamiento observado en el host y flujo examinados.
 
-Composición: el texto de la regla es «…limitada a un máximo de 50 sobre 100 por una deficiencia técnica acreditada: [descripción concreta]. Este tope se aplica…». Para TLS, «por una deficiencia técnica acreditada: » se sustituye por «porque », para no duplicar la preposición. Esta composición se anota como duda en el informe (sección 15, J-doc).
+Composición: el texto de la regla es «…limitada a un máximo de 50 sobre 100 por una deficiencia técnica acreditada: [descripción concreta]. Este tope se aplica…». Para TLS, «por una deficiencia técnica acreditada: » se sustituye por «porque », para no duplicar la preposición. Esta composición es el literal que fija el dictamen 31 (J-doc-1 resuelta).
 
 Para este tope no se usa el literal de dictamen 16 §16.4 («…limita esta nota a un máximo de 50 sobre 100 por un hallazgo acreditado que se detalla en este informe»): queda retirado para TLS. Los topes de 39 y 50 que no son TLS (sección 8.6) conservan ese texto del dictamen 16 §16.4. El enlace bajo cualquier tope es «Consultar el hallazgo que determina este límite.» (dictamen 16 §16.4).
 
@@ -366,7 +367,7 @@ Mientras falten hechos de estas condiciones, el tope no se aplica (dictamen 26-2
 - Los topes no se acumulan. Varios hallazgos sobre los mismos hechos no suman restricciones.
 - Un tope de seguridad no suma a los topes de privacidad o legal.
 - Los hallazgos activos sin motivo de tope (candidatos, no localizados, no concluyentes) no limitan la evaluación global.
-- **Sin tope aprobado para el redireccionamiento HTTP→HTTPS:** la penalización de 40 aplica dentro de la dimensión. El tope de 50 que la versión anterior asociaba a esta categoría (decisión del desarrollador del 2026-12-23) no tiene base en el dictamen 24 ni en el 31; queda pendiente (pregunta J3).
+- **Tope de redirección HTTP→HTTPS retirado (dictamen 31 §3, confirmado por el dictamen 32).** La penalización de 40 aplica dentro de la dimensión y no hay tope sobre la evaluación global por esta causa. El tope de 50 que la versión anterior asociaba a esta categoría (decisión del desarrollador del 2026-12-23) queda sin efecto: una redirección por sí sola no lo justifica. Prevalece el dictamen 31 (norma 32). Pregunta J3 resuelta.
 
 ### 8.6 Otros topes vigentes (no TLS)
 
@@ -412,7 +413,7 @@ Texto visible del tope 39 o 50: «La metodología de DesarrolloSeguro limita est
 | 404 de la URL pedida | No | No | No (`requested_url_unavailable_404_v1`) | Categoría de observación. |
 | Fallo de resolución DNS | No | No | No (`dns_no_public_address_v1`; categoría propia de fallo DNS) | «No se pudo resolver el nombre del servidor durante la observación. La comprobación no permite determinar si el sitio estaba disponible desde otra red.» |
 
-- El fallo DNS tiene categoría propia y **no penaliza**. Se usa el literal del dictamen 31 indicado en el encargo, que sustituye la redacción del dictamen 26-27-28 §27.6 para esta categoría.
+- El fallo DNS tiene categoría propia y **no penaliza**. Se usa el literal del dictamen 31, que prevalece sobre el dictamen 26-27-28 §27.6 para esta categoría (el dictamen 31 es posterior; norma 32).
 - Estas categorías son no concluyentes para los controles afectados: los controles que no se han podido medir salen del cálculo (sección 6.4).
 - Un error técnico de nuestra aplicación no altera la puntuación (decisión 7).
 
@@ -439,7 +440,7 @@ Texto visible del tope 39 o 50: «La metodología de DesarrolloSeguro limita est
 Regla aprobada por el dictamen 31:
 
 - Si la cobertura ponderada de seguridad es **menor del 50 %**, no se publica cifra. Se muestra «Nota provisional no disponible.»
-- Si es **del 50 % o más** y la fórmula está aprobada (esta spec), se publica una **nota parcial provisional** de seguridad, calculada solo con los controles medidos.
+- Si es **del 50 % o más** y la fórmula de crédito parcial (sección 6.4, propuesta pendiente del abogado) está aprobada, se publica una **nota parcial provisional** de seguridad, calculada solo con los controles medidos.
 - Si no se cumple lo anterior, «Nota provisional no disponible».
 - La nota provisional de seguridad queda **fuera de rankings** y de comparativas.
 - El texto que acompaña a la cifra parcial de seguridad no está fijado en esta spec: su literal debe aprobarse por el abogado antes de publicarse (pregunta J-doc).
@@ -548,9 +549,9 @@ Numeración P* de la spec de seguridad (sección 10 de `public-audit-v2-security
 - **P9 (medición de cookies).** ¿Solo antes de elegir o también tras rechazar? Bloquea la regla de cookies.
 - **P10 (presentación de dimensiones sin puntuación).** Texto propio sin cifra ni barras (dictamen 15 §15.3; [`public-audit-v2-report-ui.md`](public-audit-v2-report-ui.md)). Spec de vista aparte.
 - **J1 (tabla y no doble conteo).** Revisión del abogado sobre la sección 3.2 y la sección 3.3.
-- **J-doc-1 (composición del tope TLS).** Se compone «…porque el certificado…» sin duplicar la preposición (sección 8.1). Si el abogado prefiere otra composición, debe aprobarse el literal.
+- **J-doc-1 (composición del tope TLS).** Resuelta: el literal del dictamen 31 es el de la sección 8.1, con «…porque el certificado…».
 - **J-doc-2 (literal de la nota provisional de seguridad).** Sección 10.2.
-- **J3 (tope de redirección HTTP→HTTPS).** Sin tope aprobado (sección 8.5). Pendiente de decisión del abogado y del desarrollador.
+- **J3 (tope de redirección HTTP→HTTPS).** Resuelta: tope retirado por el dictamen 31 §3, confirmado por el dictamen 32 (sección 8.5).
 - **J4 (exposición efectiva en el código).** La condición de exposición del dictamen 26-27-28 §26.5 no está en las siete condiciones de `evaluatePublicAuditTlsTechnicalCapV1`. Tarea 3 y tarea de seguridad S5.
 - **J7 (doble penalización por almacenamiento y bandera).** Los grupos son distintos (sección 3.3 y 5.5). Confirmación del abogado pendiente.
 - **J9 (nota provisional).** Resuelta en parte por el dictamen 31 (sección 10.2) para seguridad. Para la evaluación global, pendiente de confirmar que el dictamen 16 §16.3 prevalece sobre el dictamen 24 §7.
