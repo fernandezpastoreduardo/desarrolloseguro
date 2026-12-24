@@ -392,6 +392,7 @@ Solo el bloque de veredicto (`report/blocks/verdict-*`). No toca core, API, work
 | Caso | Se pinta |
 |---|---|
 | Informe con `scoreV3` y `score` numérico | La nota es `scoreV3.score` bajo «Evaluación global» (nombre y pie de UI-23 intactos). La nota V2 no se muestra. |
+| Informe con `scoreV3` (con o sin cifra) | El plegable «Cómo se formó la nota» no se pinta: sus penalizaciones son de la rúbrica V2 y no explican la cifra mostrada. |
 | `scoreV3.provisional === true` | Chip «Provisional» junto a la nota; texto breve «Nota calculada con las comprobaciones que se pudieron evaluar.»; plegable (`TechnicalDetails`, cerrado) «Qué significa que la nota sea provisional» con el párrafo ampliado D6; si además `appliedCap !== null`, el segundo párrafo D6. Sin sello. |
 | `appliedCap` 39 o 50 (V3) | En el recuadro «Límites aplicados por hechos acreditados», el literal D3 con ese valor. No se escribe «incumplimiento legal acreditado» junto a la nota. |
 | Informe V2 sin `scoreV3` con tope | El mismo literal D3 con el menor `maximum` de `score.severityCaps` (en V2 solo llegan 39 y 50). Sustituye a la antigua frase «Hay un incumplimiento legal acreditado…». |

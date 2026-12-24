@@ -10,6 +10,7 @@ import {
   getOutcomeLabel,
   getPhaseLabel,
 } from "../public-audit-report-copy.js";
+import { buildBrowserStateModel } from "./browser-state-presenter.js";
 
 type Report = PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2;
 type Phase = (typeof AUDIT_PHASES)[number];
@@ -53,10 +54,17 @@ function phaseNote(kind: "observed" | "not-observed" | "failed", count: number):
   return count === 0 ? CONSENT_JOURNEY_COPY.observedWithoutResults : REPORT_STATE_COPY.measured.explanation;
 }
 
+/** Cookies, almacenamiento y terceros publicados de la fase; solo dos fases admiten evidencia de navegador. */
+function browserObservations(report: Report, phase: Phase): ConsentJourneyObservation[] {
+  if (phase !== "before_consent" && phase !== "rejected") return [];
+  const rows = buildBrowserStateModel(report.evidence, phase)?.rows ?? [];
+  return rows.map((row) => ({ id: row.evidenceRef, text: [row.typeLabel, row.name, row.hostname].join(" · ") }));
+}
+
 /** Modelo del recorrido: las cuatro fases con estado llano y sus observaciones (solo lo que trae el informe). */
 export function buildConsentJourneyModel(report: Report): readonly ConsentJourneyPhase[] {
   return AUDIT_PHASES.map((phase, index): ConsentJourneyPhase => {
-    const observations = report.observations
+    const controlObservations = report.observations
       .filter((observation) => observation.phase === phase)
       .map((observation) => ({
         id: `${observation.controlId}:${observation.observedAt}`,
@@ -67,6 +75,9 @@ export function buildConsentJourneyModel(report: Report): readonly ConsentJourne
         ].join(" · "),
       }));
     const resolved = phaseState(report.consentStates[phase]);
+    const observations = resolved.kind === "observed"
+      ? [...controlObservations, ...browserObservations(report, phase)]
+      : controlObservations;
     return {
       phase,
       position: index + 1,

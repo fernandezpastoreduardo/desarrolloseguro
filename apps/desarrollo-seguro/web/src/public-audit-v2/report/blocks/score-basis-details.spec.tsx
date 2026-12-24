@@ -10,7 +10,7 @@ describe("ScoreBasisDetails", () => {
   afterEach(cleanup);
 
   it("«Cómo se formó la nota» va en un plegable cerrado, en lenguaje técnico", () => {
-    const { container } = render(<ScoreBasisDetails model={selectScoreBasis(publicAuditReportV2Fixture("complete"))} />);
+    const { container } = render(<ScoreBasisDetails model={selectScoreBasis(publicAuditReportV2Fixture("complete"))!} />);
     const details = container.querySelector("details")!;
     expect(details).not.toHaveAttribute("open");
     expect(screen.getByText("Cómo se formó la nota")).toBeInTheDocument();
@@ -18,7 +18,7 @@ describe("ScoreBasisDetails", () => {
   });
 
   it("explica la ausencia de cifra cuando la rúbrica no produjo nota", () => {
-    render(<ScoreBasisDetails model={selectScoreBasis(publicAuditReportV2Fixture("incomplete"))} />);
+    render(<ScoreBasisDetails model={selectScoreBasis(publicAuditReportV2Fixture("incomplete"))!} />);
     expect(screen.getByText(/La rúbrica no pudo producir una cifra/u)).toBeInTheDocument();
   });
 });
