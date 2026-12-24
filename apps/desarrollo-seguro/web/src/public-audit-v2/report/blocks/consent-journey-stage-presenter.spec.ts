@@ -21,7 +21,10 @@ describe("buildConsentStageModel", () => {
     expect(model?.status).toBe(copy.status);
     expect(model?.label).toBe(CONSENT_STAGE_STATUS_LABELS[copy.status]);
     expect(model?.motive).toBe(motive);
-    const expected = copy.status === "indeterminate" ? [CONSENT_STAGE_INDETERMINATE_COMMON, ...copy.paragraphs] : copy.paragraphs;
+    // El texto común no se repite si el motivo ya lo incluye (CAP4; ningún otro motivo lo contiene).
+    const expected = copy.status === "indeterminate"
+      ? [CONSENT_STAGE_INDETERMINATE_COMMON, ...copy.paragraphs.filter((paragraph) => paragraph !== CONSENT_STAGE_INDETERMINATE_COMMON)]
+      : copy.paragraphs;
     expect(model?.paragraphs).toEqual(expected);
   });
 

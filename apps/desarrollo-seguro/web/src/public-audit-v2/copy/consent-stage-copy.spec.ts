@@ -45,7 +45,7 @@ describe("Literales de la etapa de consentimiento (dictamen n.º 16, A, B y C)",
     expect(CONSENT_STAGE_MOTIVE_COPY.cookie_policy_not_located.paragraphs).toHaveLength(2);
   });
 
-  it("hay texto para los 18 motivos cerrados y ninguno extra", () => {
+  it("hay texto para los 19 motivos cerrados y ninguno extra", () => {
     expect(Object.keys(CONSENT_STAGE_MOTIVE_COPY).sort()).toEqual([...PUBLISHED_CONSENT_STAGE_MOTIVES_V2].sort());
   });
 
@@ -64,7 +64,7 @@ describe("Literales de la etapa de consentimiento (dictamen n.º 16, A, B y C)",
     const byStatus = (status: string) => PUBLISHED_CONSENT_STAGE_MOTIVES_V2.filter((m) => CONSENT_STAGE_MOTIVE_COPY[m].status === status);
     expect(byStatus("not_applicable")).toEqual(["no_unexempt_cookies_two_loads"]);
     expect(byStatus("applicable")).toEqual(["consent_control_located", "unexempt_cookies_normal_flow", "cookie_policy_not_located"]);
-    expect(byStatus("indeterminate")).toHaveLength(14);
+    expect(byStatus("indeterminate")).toHaveLength(15);
   });
 
   it("ningún literal contiene vocabulario prohibido", () => {

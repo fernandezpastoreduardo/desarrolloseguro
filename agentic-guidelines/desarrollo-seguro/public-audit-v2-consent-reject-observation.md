@@ -444,3 +444,80 @@ de tocar el productor (parser antes que productor).
 
 Sin cambio de criterio (dictámenes 10 y 12). Sin banner con cookies no exentas: se mantiene como hoy. Sin banner y sin
 cookies: «no aplica» con nota calculada. Pruebas de regresión que lo fijan en `public-audit-v2-consent-no-banner-regression.spec.ts`.
+
+## No concluyente: nota V3 provisional con las partes medidas (2026-12-24, lote 2, CAP4)
+
+Decisión del desarrollador y dictamen 30 aprobado. Cuando el consentimiento queda «No concluyente» o «No evaluado», la nota
+global **no se anula**. Se calcula con las partes medidas, se rotula **provisional** y **sin sello**, y la tarjeta de
+consentimiento dice «No evaluado» con motivo llano. El dictamen 30 se aplica como renormalización: las dimensiones no
+evaluadas salen del numerador y del denominador de la nota (ya lo hace `assessPublicAuditScoreV3`, pesos base de la spec de
+dimensiones, sección 6 bis). **Nota:** el texto del dictamen 30 no está como fichero en este repositorio ni en ninguna rama
+local; esta sección toma la regla tal como la fijó el desarrollador.
+
+### Alcance
+
+- Solo la nota **V3** (`scoreV3`), que es la que muestra el informe. La nota V2 (`score`) y el contrato de `run` no cambian:
+  `coverage.essentialObservationStatus` sigue `incomplete` y `score` sigue `not_evaluable`. Cambiarlo exige cambiar contratos
+  de run e informe V2 y queda como decisión pendiente del desarrollador.
+- No se implementan detectores de alternativa de acceso («Pagar y rechazar») ni de sesión representativa.
+
+### Clasificación
+
+- **Sin banner** (se mantiene como hoy, dictámenes 10 y 12): la etapa no localizó ningún control de consentimiento. Son
+  `applicable` con motivo `unexempt_cookies_normal_flow` o `cookie_policy_not_located`, e `indeterminate` con motivo
+  `unrecognized_declared_tracking`, `unrecognized_undeclared`, `unrecognized_declared_technical` o `cookie_policy_located_unread`.
+  Sin cambio: nota V3 no disponible con `essential_observation_incomplete` si no hay lectura posterior al rechazo.
+- **No concluyente**, en dos casos:
+  - (a) etapa `indeterminate` con cualquier otro motivo (captura incompleta, ambigüedad, control sin contexto, etc.);
+  - (b) etapa `applicable` con motivo `consent_control_located` y sin lectura posterior al rechazo (`browserAfterReject`
+    ausente): el control existe, pero el rechazo no se pudo observar (`control_not_found`, `control_ambiguous`,
+    `click_not_applied`, etc.).
+
+### Condiciones de la nota provisional
+
+Hace falta todo lo siguiente: carga inicial observada en el navegador; sin `captureCauseCode` de captura; cadenas de
+transporte, DNS, TLS, HTTP y cabeceras observadas; y etapa de consentimiento publicada. Si falta cualquiera, la nota V3 sigue
+nula como hoy.
+
+### Efecto
+
+- Caso (b): el consentimiento se publica como `{ status: "indeterminate", motive: "reject_observation_not_evaluated" }`.
+  Caso (a): el motivo de la etapa no cambia.
+- Tarjeta de consentimiento: motivo `reject_observation_not_evaluated` → etiqueta «No concluyente» y el texto común aprobado
+  del dictamen 16 (C). **Bloqueo de copy:** el encargo pide la etiqueta «No evaluado»; el dictamen 16 fija «Etiqueta pública
+  única: No concluyente» y no contiene «No evaluado». Ese choque se comunica a «main» antes de cambiar la etiqueta. El cambio
+  sería una línea en `web/src/public-audit-v2/copy/consent-stage-copy.ts`, con aprobación del abogado.
+  Los motivos (a) conservan su texto aprobado del dictamen 16.
+- Nota V3: la etapa entra como `indeterminate`, así que `provisional: true` y `completeness: "partial"`, y no hay sello
+  (`sealAllowed` no se publica en el MVP). La observación esencial, a efectos de nota, se toma como completa si se cumplen las
+  condiciones anteriores; el `run` no cambia.
+- **Literal de primera capa** («No se localizó ningún mecanismo directo para rechazar las cookies sujetas a consentimiento en
+  la primera capa del aviso observado.», dictamen 22): solo si se acredita que la alternativa de rechazo está únicamente en la
+  configuración. **Bloqueado:** no existe detector de primera capa; no se emite. Hasta entonces el texto es «No concluyente».
+- Nunca se afirma ausencia total de mecanismo ni que las cookies persisten tras rechazar.
+
+### Contrato y compatibilidad
+
+- Cambio aditivo: un motivo nuevo `reject_observation_not_evaluated` en `PUBLISHED_CONSENT_STAGE_MOTIVES_V2` (core) y en
+  `CONSENT_STAGE_MOTIVES` (worker). La prueba de paridad obliga a que sean iguales. No cambia `status`, ni el resto del
+  informe, ni la forma de `consentStage`.
+- Informes anteriores (sin el motivo, o con `unrecognized_*` / `consent_control_located` sin rechazo): se leen y se muestran
+  como antes. No se reinterpretan.
+- **Orden de despliegue:** core → worker → web. Todas las imágenes del compose usan core: deben desplegarse juntas, pero los
+  servicios que leen informes (API y web) tienen que aceptar el motivo antes de que el worker lo produzca. Un worker nuevo
+  con un lector antiguo rechazaría el informe.
+
+### Criterios de aceptación
+
+1. Caso (b) con rechazo no observado: `consentStage` = `reject_observation_not_evaluated`; `scoreV3.score` numérico;
+   `scoreV3.provisional` = true; `scoreV3.completeness` = `partial`; `run.coverage.essentialObservationStatus` = `incomplete`;
+   `score` V2 = `not_evaluable`.
+2. Caso (a), p. ej. `ambiguous_consent_control`: `scoreV3.score` numérico, provisional.
+3. «Sin banner» (`unrecognized_undeclared` sin rechazo): `scoreV3.score` nulo, `essential_observation_incomplete` (regresión).
+4. `captureCauseCode` presente: `scoreV3.score` nulo.
+5. Caso con rechazo observado (`applied`): sin cambio (nota no provisional por consentimiento).
+6. La tarjeta del motivo nuevo muestra «No concluyente» con el texto común aprobado (dictamen 16, C). La etiqueta «No evaluado»
+   queda pendiente de la comunicación a «main» (ver «Efecto»).
+
+Pruebas: `public-audit-v2-consent-non-conclusive-score.spec.ts` (worker), paridad de motivos (worker), presentador de la etapa
+de consentimiento (web), y el parser de core.
