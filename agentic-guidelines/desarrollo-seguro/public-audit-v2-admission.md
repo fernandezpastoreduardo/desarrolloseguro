@@ -93,8 +93,8 @@ de lectura V2 sigue sin exponer ningún `POST`.
   (decisión del desarrollador, 2026-12-24); es informativa y no sustituye a la casilla.
   **Confirmación obligatoria** (dictamen 37, punto 5; decidido por el abogado, sustituye a la decisión previa «sin
   casilla»): casilla sin marcar por defecto, con el literal «Confirmo que soy titular del sitio o que tengo autorización para solicitar este análisis y acepto que DesarrolloSeguro realice una observación automatizada del dominio indicado.».
-  Sin marcarla no se envía nada: aparece junto a ella «Marca la casilla para confirmar la autorización antes de
-  solicitar el análisis.», la casilla queda `aria-invalid`, descrita por el mensaje, y recibe el foco (si además el
+  Sin marcarla no se envía nada: aparece junto a ella, literal (dictamen 38, punto 8): «Debes confirmar que eres titular del sitio o que tienes
+  autorización para solicitar este análisis. El análisis no se iniciará hasta que confirmes esta autorización.», la casilla queda `aria-invalid`, descrita por el mensaje, y recibe el foco (si además el
   dominio no vale, se muestran los dos errores y el foco va al campo). «Reintentar», en un trabajo fallido, muestra la
   misma casilla y la exige: pide un análisis nuevo. «Solicitar de nuevo», «Solicitar análisis» y el historial solo
   enlazan a la entrada. La casilla no se guarda en el navegador y se desmarca tras una solicitud admitida.

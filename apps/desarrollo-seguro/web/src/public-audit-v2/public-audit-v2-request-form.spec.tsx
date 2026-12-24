@@ -28,9 +28,9 @@ describe("PublicAuditV2RequestForm", () => {
     expect(onSubmit).not.toHaveBeenCalled();
     const box = screen.getByRole("checkbox", { name: AUTHORIZATION });
     const alert = screen.getByRole("alert");
-    expect(alert).toHaveTextContent("Marca la casilla para confirmar la autorización antes de solicitar el análisis.");
+    expect(alert).toHaveTextContent("Debes confirmar que eres titular del sitio o que tienes autorización para solicitar este análisis. El análisis no se iniciará hasta que confirmes esta autorización.");
     expect(box).toHaveAttribute("aria-invalid", "true");
-    expect(box).toHaveAccessibleDescription("Marca la casilla para confirmar la autorización antes de solicitar el análisis.");
+    expect(box).toHaveAccessibleDescription("Debes confirmar que eres titular del sitio o que tienes autorización para solicitar este análisis. El análisis no se iniciará hasta que confirmes esta autorización.");
     expect(box.closest("label")!.nextElementSibling).toBe(alert);
     expect(box).toHaveFocus();
     expect(screen.getByLabelText("Dominio a analizar")).not.toHaveAttribute("aria-invalid");
@@ -42,7 +42,7 @@ describe("PublicAuditV2RequestForm", () => {
   it("shows both errors at once when the domain is not valid and the box is unchecked", () => {
     render(<PublicAuditV2RequestForm onSubmit={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: "Auditar" }));
-    expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual(["Escribe un dominio.", "Marca la casilla para confirmar la autorización antes de solicitar el análisis."]);
+    expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual(["Escribe un dominio.", "Debes confirmar que eres titular del sitio o que tienes autorización para solicitar este análisis. El análisis no se iniciará hasta que confirmes esta autorización."]);
     expect(screen.getByLabelText("Dominio a analizar")).toHaveFocus();
   });
 

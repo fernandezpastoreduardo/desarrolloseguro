@@ -13,11 +13,11 @@ export const REQUEST_VIEW_COPY = {
 
 /**
  * Confirmación obligatoria para pedir un análisis (entrada y «Reintentar»). `label` es literal aprobado por el
- * abogado (dictamen 37, punto 5): no se modifica. `missing` está por comprobar (ENT-11).
+ * abogado (dictamen 37, punto 5) y `missing` también (dictamen 38, punto 8): no se modifican.
  */
 export const AUTHORIZATION_COPY = {
   label: "Confirmo que soy titular del sitio o que tengo autorización para solicitar este análisis y acepto que DesarrolloSeguro realice una observación automatizada del dominio indicado.",
-  missing: "Marca la casilla para confirmar la autorización antes de solicitar el análisis.",
+  missing: "Debes confirmar que eres titular del sitio o que tienes autorización para solicitar este análisis. El análisis no se iniciará hasta que confirmes esta autorización.",
 } as const;
 
 /** Errores de la entrada, por causa (textos a comprobar, ENT-2 a ENT-7). «%» y reservados usan los aprobados de core. */

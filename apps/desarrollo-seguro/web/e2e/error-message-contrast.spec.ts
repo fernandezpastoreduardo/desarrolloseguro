@@ -1,10 +1,12 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { E2E_ORIGIN } from "./support/e2e-origin.js";
-import { textContrasts } from "./support/text-contrast.js";
+import { borderContrasts, textContrasts } from "./support/text-contrast.js";
 
 // Los mensajes de error se leen en los dos temas y en móvil y escritorio (WCAG 1.4.3, texto normal: 4,5:1).
+// El borde del aviso de la casilla de autorización se distingue además a 3:1 (WCAG 1.4.11).
 // DS_E2E_SHOTS_DIR (opcional) guarda capturas fuera del repositorio.
 const MIN_CONTRAST = 4.5;
+const MIN_BORDER_CONTRAST = 3;
 const V2_API = "**/api/desarrollo-seguro/v1/public-audit-v2";
 const HOST = "example.org";
 const JOB = "11111111-1111-4111-8111-111111111111";
@@ -115,17 +117,47 @@ const SCREENS: Screen[] = [
   },
 ];
 
+// Las dos pantallas que piden un análisis comparten la casilla: sin marcarla, el envío muestra su aviso.
+const UNCHECKED_AUTHORIZATION: Screen[] = [
+  {
+    name: "entrada-sin-autorizacion",
+    open: async (page) => {
+      await page.goto("/app/v2/");
+      await page.getByLabel("Dominio a analizar").fill(HOST);
+      await page.getByRole("button", { name: "Auditar" }).click();
+      return page.getByRole("alert");
+    },
+  },
+  {
+    name: "progreso-sin-autorizacion",
+    open: async (page) => {
+      await page.route(`${V2_API}/domains/${HOST}/jobs/${JOB}`, (route) => route.fulfill({ json: failedJob }));
+      await page.goto(`/app/v2/?audit-job=${JOB}&audit-host=${HOST}`);
+      await page.getByRole("button", { name: "Reintentar" }).click();
+      return page.getByRole("alert");
+    },
+  },
+];
+
+async function openThemed(browser: Browser, width: number, colorScheme: "light" | "dark"): Promise<Page> {
+  const context = await browser.newContext({ colorScheme, viewport: { width, height: 900 } });
+  await context.addCookies([{ name: "ds-first-entry-notice-dismissed", value: "1", url: `${E2E_ORIGIN}/`, sameSite: "Lax" }]);
+  return context.newPage();
+}
+
+// El claro se marca con data-theme="light"; en oscuro el atributo falta o vale "dark".
+async function expectTheme(page: Page, colorScheme: "light" | "dark"): Promise<void> {
+  expect(await page.evaluate(() => document.documentElement.getAttribute("data-theme") === "light")).toBe(colorScheme === "light");
+}
+
 for (const width of [390, 1440]) {
   for (const colorScheme of ["light", "dark"] as const) {
     for (const { name, open } of SCREENS) {
       test(`mensaje de error legible: ${name} (${width}, ${colorScheme})`, async ({ browser }) => {
-        const context = await browser.newContext({ colorScheme, viewport: { width, height: 900 } });
-        await context.addCookies([{ name: "ds-first-entry-notice-dismissed", value: "1", url: `${E2E_ORIGIN}/`, sameSite: "Lax" }]);
-        const page = await context.newPage();
+        const page = await openThemed(browser, width, colorScheme);
         const message = await open(page);
         await expect(message).toBeVisible();
-        // El claro se marca con data-theme="light"; en oscuro el atributo falta o vale "dark".
-        expect(await page.evaluate(() => document.documentElement.getAttribute("data-theme") === "light")).toBe(colorScheme === "light");
+        await expectTheme(page, colorScheme);
 
         const contrasts = await textContrasts(message);
         console.log(`${name} ${width} ${colorScheme}: ${contrasts.map(({ ratio }) => ratio).join(" ")}`);
@@ -135,7 +167,26 @@ for (const width of [390, 1440]) {
         expect(contrasts.length).toBeGreaterThan(0);
         expect(contrasts.filter(({ ratio }) => ratio < MIN_CONTRAST)).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-        await context.close();
+        await page.context().close();
+      });
+    }
+    for (const { name, open } of UNCHECKED_AUTHORIZATION) {
+      test(`borde de error visible: ${name} (${width}, ${colorScheme})`, async ({ browser }) => {
+        const page = await openThemed(browser, width, colorScheme);
+        const message = await open(page);
+        await expect(message).toHaveClass("ds-authorization__error");
+        await expectTheme(page, colorScheme);
+
+        const border = await borderContrasts(message);
+        console.log(`${name} ${width} ${colorScheme}: borde fuera ${border.outside} dentro ${border.inside}`);
+        const shotsDir = process.env.DS_E2E_SHOTS_DIR;
+        if (shotsDir) await page.screenshot({ path: `${shotsDir}/${name}-${width}-${colorScheme}.png`, animations: "disabled", fullPage: true });
+
+        expect(border.width).toBeGreaterThanOrEqual(1);
+        expect(border.outside).toBeGreaterThanOrEqual(MIN_BORDER_CONTRAST);
+        expect(border.inside).toBeGreaterThanOrEqual(MIN_BORDER_CONTRAST);
+        expect((await textContrasts(message)).filter(({ ratio }) => ratio < MIN_CONTRAST)).toEqual([]);
+        await page.context().close();
       });
     }
   }
