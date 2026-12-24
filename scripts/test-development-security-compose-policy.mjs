@@ -118,7 +118,10 @@ assert.match(api, /target:\s*development-security-production/u);
 assert.match(api, /DS_API_TLS_REQUIRED:\s*"true"/u);
 assert.match(api, /DS_DATABASE_TLS_REQUIRED:\s*"true"/u);
 assert.match(api, /DS_DATABASE_URL_FILE_REQUIRED:\s*"true"/u);
-assert.match(api, /DS_TRUSTED_PROXY_CIDRS:\s*172\.29\.0\.0\/24/u);
+assert.match(
+  api,
+  /DS_TRUSTED_PROXY_CIDRS:\s*172\.29\.0\.0\/24,172\.28\.0\.0\/24/u,
+);
 assert.match(api, /cap_drop:\s*\[ALL\]/u);
 assert.match(api, /read_only:\s*true/u);
 assert.doesNotMatch(api, /^\s+ports:/mu);
