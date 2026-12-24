@@ -65,6 +65,8 @@ function processor(options: {
   legitimateInterestOptions?: boolean;
   consentStage?: boolean;
   readCookiePolicy?: (input: unknown) => Promise<unknown>;
+  measurePerformance?: () => Promise<never>;
+  onActivity?: () => void;
   observe?: (targetUrl: string, signal: AbortSignal, options: { afterReject: boolean; consentStage?: boolean }) => Promise<PublicAuditV2BrowserObservation>;
 }) {
   const onProgress = vi.fn();
@@ -80,6 +82,8 @@ function processor(options: {
     legitimateInterestOptions: options.legitimateInterestOptions,
     consentStage: options.consentStage,
     ...(options.readCookiePolicy === undefined ? {} : { readCookiePolicy: options.readCookiePolicy as never }),
+    ...(options.measurePerformance === undefined ? {} : { measurePerformance: options.measurePerformance }),
+    ...(options.onActivity === undefined ? {} : { onActivity: options.onActivity }),
     catalog: CATALOG,
     onProgress,
     now: clock(),
@@ -927,5 +931,22 @@ describe("createPublicAuditV2BrowserProcessor consent stage diagnosis (spec no a
       decision: { status: "indeterminate", motive: "observation_failed", detail: null },
     });
     expect(JSON.stringify(result)).not.toContain("secret internal detail");
+  });
+});
+
+// Spec: agentic-guidelines/desarrollo-seguro/public-audit-v2-stalled-job.md
+describe("createPublicAuditV2BrowserProcessor activity signal", () => {
+  it("reports activity after each coordinator call, also a failed one, so a long consent phase is not a stall", async () => {
+    const onActivity = vi.fn();
+    const { instance, observe } = processor({
+      consentStage: true,
+      onActivity,
+      measurePerformance: async () => { throw new Error("performance failed"); },
+    });
+
+    await instance.execute(CLAIM, signal());
+
+    expect(observe).toHaveBeenCalledTimes(3);
+    expect(onActivity).toHaveBeenCalledTimes(4);
   });
 });

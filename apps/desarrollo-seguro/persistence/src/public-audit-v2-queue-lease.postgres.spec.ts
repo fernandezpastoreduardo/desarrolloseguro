@@ -142,6 +142,31 @@ describePostgres.sequential("public audit V2 queue lease PostgreSQL behaviour", 
       .resolves.toMatchObject({ rows: [{ ds_renew_public_audit_lease: false }] });
   });
 
+  /** Simula el paso del tiempo: atrasa todas las marcas de tiempo del trabajo. */
+  async function letTimePass(jobId: string, seconds: number): Promise<void> {
+    const columns = await admin.query<{ column_name: string }>(
+      `SELECT column_name FROM information_schema.columns
+       WHERE table_schema = 'public' AND table_name = 'ds_public_audit_jobs' AND data_type = 'timestamp with time zone'`,
+    );
+    const shift = columns.rows.map(({ column_name }) => `${column_name} = ${column_name} - $2 * interval '1 second'`);
+    await admin.query(`UPDATE public.ds_public_audit_jobs SET ${shift.join(", ")} WHERE id = $1`, [jobId, seconds]);
+  }
+
+  // Spec: agentic-guidelines/desarrollo-seguro/public-audit-v2-stalled-job.md, sección 3.
+  it("retries a job whose worker was deployed or died in the middle of a long stage", async () => {
+    const jobId = await enqueue();
+    const current = await claim();
+    await worker.query("SELECT ds_update_public_audit_progress($1, $2, $3::jsonb)",
+      [jobId, current.lease_token, JSON.stringify({ stage: "consent", code: "started" })]);
+    await letTimePass(jobId, 600);
+    await expireLease(jobId);
+
+    await worker.query("SELECT ds_recover_expired_public_audits($1)", [10]);
+
+    expect(await jobRow(jobId)).toMatchObject({ state: "queued", attempts: 1, public_error_code: null });
+    expect((await claim()).job_id).toBe(jobId);
+  });
+
   it("fails an expired job with lease_expired after the third attempt and never claims it again", async () => {
     const jobId = await enqueue();
     await claim();

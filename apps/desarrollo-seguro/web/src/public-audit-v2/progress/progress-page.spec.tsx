@@ -182,12 +182,30 @@ describe("PublicAuditV2ProgressPage", () => {
     expect(screen.getByText("La página no terminó de responder dentro del tiempo previsto para esta observación. La comprobación quedó incompleta.")).toBeInTheDocument();
     expect(screen.getByText("El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.")).toBeInTheDocument();
     expect(screen.getByText("De este intento no se emite informe ni nota.")).toBeInTheDocument();
+    expect(screen.getByText("El análisis se ha parado antes de terminar. La causa indicada aparece a continuación. Puedes pulsar «Reintentar» para empezar uno nuevo.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Solicitar de nuevo" })).toHaveAttribute("href", "/app/v2/");
     expect(screen.getByRole("link", { name: "Consultar historial" })).toHaveAttribute("href", "/app/v2/?audit-host=example.org");
     expect(screen.getAllByText("Sin información")).toHaveLength(7);
     expect(screen.queryByRole("link", { name: "Abrir el informe" })).not.toBeInTheDocument();
     expect(screen.queryByText(/consent_incomplete|Fallo interno|Error de red/u)).not.toBeInTheDocument();
     expect(screen.getByText("Empezó a las 10:00 · terminó a las 10:01 · duró 55 s")).toBeInTheDocument();
+  });
+
+  // Dictamen 33: solo se anuncia una causa cuando de verdad se muestra una.
+  it.each([null, "undetermined_cause"] as const)(
+    "sin causa que mostrar (%s) no anuncia ninguna", async (failureCategory) => {
+      const loadJob = vi.fn().mockResolvedValue(snap({ state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", failureCategory }));
+      render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} />);
+      await tick(0);
+      expect(screen.getByText("El análisis se ha parado antes de terminar. Puedes pulsar «Reintentar» para empezar uno nuevo.")).toBeInTheDocument();
+      expect(screen.queryByText(/La causa indicada|nada que hayas hecho/u)).not.toBeInTheDocument();
+    });
+
+  it.each(["internal_failure", "timeout_probe"] as const)("con literal aprobado (%s) anuncia la causa", async (failureCategory) => {
+    const loadJob = vi.fn().mockResolvedValue(snap({ state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", failureCategory }));
+    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} />);
+    await tick(0);
+    expect(screen.getByText(/La causa indicada aparece a continuación/u)).toBeInTheDocument();
   });
 
   it("«Reintentar» pide un único análisis del mismo dominio y navega al trabajo nuevo", async () => {

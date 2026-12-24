@@ -484,4 +484,4 @@ Alcance pendiente de diseñar:
 - **Fallo temprano:** el worker debe fallar pronto con un código de etapa, no esperar minutos hasta mostrarlo.
 - **Sin códigos internos:** no mostrar al usuario códigos como `lease_expired`.
 
-Pendiente de decisión de producto: textos exactos y si se ofrece reintento.
+Decisión provisional (2026-12-24): con el worker vivo, 5 minutos sin avanzar es fallo y el reintento es manual (un worker caído o un despliegue se reintentan solos); hecho en `agentic-guidelines/desarrollo-seguro/public-audit-v2-stalled-job.md`. Texto ERR-1 resuelto (dictamen n.º 33). Pendiente: el sondeo de estado.

@@ -77,3 +77,10 @@ export const PROGRESS_RUNNING_PANEL_COPY = {
   phaseDone: "Terminada la última fase. Estamos dejando el informe listo; esta página se actualiza sola.",
   starting: { title: "Empezando el análisis", text: "El análisis ya está en marcha; esta página se actualiza sola." },
 } as const;
+
+// Qué ha pasado y qué puede hacer la persona ante un análisis fallido. Literales del dictamen n.º 33 (ERR-1).
+// `withCause` solo cuando debajo se muestra de verdad una causa.
+export const PROGRESS_FAILED_PLAIN_COPY = {
+  withCause: "El análisis se ha parado antes de terminar. La causa indicada aparece a continuación. Puedes pulsar «Reintentar» para empezar uno nuevo.",
+  withoutCause: "El análisis se ha parado antes de terminar. Puedes pulsar «Reintentar» para empezar uno nuevo.",
+} as const;

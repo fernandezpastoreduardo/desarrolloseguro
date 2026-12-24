@@ -1,7 +1,8 @@
 import type { MouseEvent } from "react";
+import { PUBLIC_AUDIT_V2_FAILURE_UNKNOWN_CAUSE_TEXT } from "@desarrolloseguro/core/public-audit-v2-failure-category";
 import { Pictogram } from "../ui/pictogram.js";
 import { buildReportHref } from "../public-audit-v2-routes.js";
-import { PROGRESS_RUNNING_PANEL_COPY } from "./progress-copy.js";
+import { PROGRESS_FAILED_PLAIN_COPY, PROGRESS_RUNNING_PANEL_COPY } from "./progress-copy.js";
 import { findCurrentStep, findLastCompletedStep, type ProgressView } from "./progress-presenter.js";
 import { STAGE_PICTOGRAMS } from "./progress-visuals.js";
 import "./stage-now.scss";
@@ -17,11 +18,14 @@ function openInPlace(event: MouseEvent<HTMLAnchorElement>, onOpenReport: (() => 
 export function StageNow({ view, onOpenReport }: { view: ProgressView; onOpenReport?: () => void }) {
   const step = findCurrentStep(view.steps);
   if (view.state === "failed") {
+    // El texto genérico dice que la causa no se pudo determinar: no es una causa que anunciar.
+    const causeShown = view.failure !== null && view.failure.cause !== PUBLIC_AUDIT_V2_FAILURE_UNKNOWN_CAUSE_TEXT;
     return (
       <div className="ds-stage-now">
         <p className="ds-stage-now__eyebrow">No se pudo terminar</p>
         <h2>El análisis se detuvo</h2>
         <Pictogram name="error" className="ds-stage-now__picture" />
+        <p>{causeShown ? PROGRESS_FAILED_PLAIN_COPY.withCause : PROGRESS_FAILED_PLAIN_COPY.withoutCause}</p>
         {view.failure !== null && <p>{view.failure.cause}</p>}
         {view.failure?.commonPhrase != null && <p>{view.failure.commonPhrase}</p>}
         {view.failure !== null && <p>{view.failure.noReport}</p>}
