@@ -299,19 +299,26 @@ test.describe("failed analysis view", () => {
         await serveJob(page, [FAILED({ failureCategory: "restricted_access" })]);
         await page.goto(PROGRESS_URL);
         await expect(page.getByText("Se observó una respuesta que impidió completar el acceso durante la observación.", { exact: false })).toBeVisible();
-        await expect(page.getByText("El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.")).toBeVisible();
+        await expect(page.getByText("El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.")).toHaveCount(1);
         expect(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
         if (process.env.DS_FAILURE_SHOTS) await page.screenshot({ path: `${process.env.DS_FAILURE_SHOTS}/failed-${viewport.width}-${scheme}.png`, fullPage: true });
       });
     }
   }
 
-  test("shows the generic cause without a category and omits the common phrase for an internal failure", async ({ page }) => {
+  test("shows the approved internal-failure cause and omits the common phrase", async ({ page }) => {
     await serveJob(page, [FAILED({ failureCategory: "internal_failure" })]);
     await page.goto(PROGRESS_URL);
-    await expect(page.getByText("No se pudo determinar la causa del fallo de la observación.")).toBeVisible();
+    await expect(page.getByText("La observación no pudo completarse por un problema técnico de DesarrolloSeguro. Esta comprobación no se ha podido evaluar.")).toBeVisible();
     await expect(page.getByText("El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.")).toHaveCount(0);
     await expect(page.locator("body")).not.toContainText(/capture_failed|Fallo interno|Error de red/u);
+  });
+
+  test("shows a probe timeout literal with the common phrase exactly once", async ({ page }) => {
+    await serveJob(page, [FAILED({ failureCategory: "timeout_probe" })]);
+    await page.goto(PROGRESS_URL);
+    await expect(page.getByText("No se pudo completar una de las comprobaciones dentro del tiempo previsto. La observación quedó incompleta.", { exact: false })).toBeVisible();
+    await expect(page.getByText("El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.")).toHaveCount(1);
   });
 
   test("retry sends one request for the same domain and opens the new job", async ({ page }) => {

@@ -112,8 +112,8 @@ Escribe un dominio y pulsa **Buscar informes**: verás hasta 12 informes, del m�
 ## Análisis fallido
 
 Si un análisis termina en `failed`, la pantalla de seguimiento muestra «No se pudo terminar», la causa según la categoría
-cerrada del fallo (literales aprobados por el abogado; sin literal, «No se pudo determinar la causa del fallo de la
+cerrada del fallo (literales aprobados por el abogado; sin categoría, «No se pudo determinar la causa del fallo de la
 observación.»), la frase «El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.» solo
-cuando el fallo impide concluir, y «De este intento no se emite informe ni nota.». No se muestra el código interno.
+cuando el fallo impide concluir y el literal de la causa no la incluye ya, y «De este intento no se emite informe ni nota.». No se muestra el código interno.
 «Reintentar» pide un análisis nuevo del mismo dominio y abre su seguimiento; nunca se reintenta solo. Especificación:
 `agentic-guidelines/desarrollo-seguro/public-audit-v2-failure-categories.md`, sección 9.
