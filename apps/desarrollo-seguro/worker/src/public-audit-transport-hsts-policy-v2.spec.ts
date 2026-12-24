@@ -77,7 +77,7 @@ describe("recorrido HSTS: cabecera HTTPS -> evaluador -> hecho -> fila publicada
     headers: Record<string, string | string[]>;
     state: "active" | "not_observed";
     literal: string;
-    methodNote: string | null;
+    methodNotes: string[];
     row: Record<string, unknown>;
   }> = [
     {
@@ -85,15 +85,15 @@ describe("recorrido HSTS: cabecera HTTPS -> evaluador -> hecho -> fila publicada
       headers: { "strict-transport-security": "max-age=600; includeSubDomains" },
       state: "active",
       literal: "Se identificó una política HSTS activa en la respuesta HTTPS examinada.",
-      methodNote: null,
+      methodNotes: [],
       row: { state: "active", maxAgeSeconds: 600, includeSubDomains: true },
     },
     {
-      name: "preload=1 activa con literal de preload",
+      name: "preload=1 activa: literal de activa y nota de preload",
       headers: { "strict-transport-security": "max-age=600; preload=1" },
       state: "active",
-      literal: "Se observó una política HSTS activa. La cabecera incluía una directiva preload con un formato no reconocido; este análisis no acredita la inclusión del dominio en una lista preload.",
-      methodNote: null,
+      literal: "Se identificó una política HSTS activa en la respuesta HTTPS examinada.",
+      methodNotes: ["Se observó una directiva preload, pero esta comprobación no acredita la inclusión del dominio en una lista preload."],
       row: { state: "active", maxAgeSeconds: 600, includeSubDomains: false },
     },
     {
@@ -101,7 +101,15 @@ describe("recorrido HSTS: cabecera HTTPS -> evaluador -> hecho -> fila publicada
       headers: { "strict-transport-security": "max-age=600; includeSubDomains=1" },
       state: "not_observed",
       literal: "No se identificó una política HSTS activa en la respuesta HTTPS examinada porque la cabecera observada no cumplía la sintaxis aplicable.",
-      methodNote: null,
+      methodNotes: [],
+      row: { state: "not_observed", maxAgeSeconds: null, includeSubDomains: null },
+    },
+    {
+      name: "espacios alrededor de = en max-age: no conforme (dictamen 25 §2)",
+      headers: { "strict-transport-security": "max-age = 600; includeSubDomains" },
+      state: "not_observed",
+      literal: "No se identificó una política HSTS activa en la respuesta HTTPS examinada porque la cabecera observada no cumplía la sintaxis aplicable.",
+      methodNotes: [],
       row: { state: "not_observed", maxAgeSeconds: null, includeSubDomains: null },
     },
     {
@@ -109,15 +117,15 @@ describe("recorrido HSTS: cabecera HTTPS -> evaluador -> hecho -> fila publicada
       headers: { "strict-transport-security": "max-age=0" },
       state: "not_observed",
       literal: "La respuesta HTTPS observada indicaba max-age=0, valor que desactiva la política HSTS para el host.",
-      methodNote: null,
+      methodNotes: [],
       row: { state: "not_observed", maxAgeSeconds: null, includeSubDomains: null },
     },
     {
       name: "ausente",
       headers: {},
       state: "not_observed",
-      literal: "No se identificó una cabecera HSTS activa en las respuestas HTTPS examinadas.",
-      methodNote: null,
+      literal: "No se identificó una cabecera HSTS en las respuestas HTTPS examinadas.",
+      methodNotes: [],
       row: { state: "not_observed", maxAgeSeconds: null, includeSubDomains: null },
     },
     {
@@ -125,7 +133,7 @@ describe("recorrido HSTS: cabecera HTTPS -> evaluador -> hecho -> fila publicada
       headers: { "strict-transport-security": ["max-age=600", "max-age=0"] },
       state: "active",
       literal: "Se identificó una política HSTS activa en la respuesta HTTPS examinada.",
-      methodNote: "Se observaron varias cabeceras HSTS. La evaluación se realizó sobre la primera, conforme al RFC 6797 §8.1.",
+      methodNotes: ["Se observaron varias cabeceras HSTS. La evaluación se realizó sobre la primera, conforme al RFC 6797 §8.1."],
       row: { state: "active", maxAgeSeconds: 600, includeSubDomains: false },
     },
   ];
@@ -136,7 +144,7 @@ describe("recorrido HSTS: cabecera HTTPS -> evaluador -> hecho -> fila publicada
       const fact = buildTransportHstsPolicyFactV2({ policy: evaluation.policy, hostname: "example.org", evidenceRef: randomUUID(), observedAt: T });
       const { report } = aggregate([fact]);
       expect(evaluation.literal).toBe(testCase.literal);
-      expect(evaluation.methodNote).toBe(testCase.methodNote);
+      expect(evaluation.methodNotes).toEqual(testCase.methodNotes);
       expect(report.evidence).toContainEqual(expect.objectContaining({ type: "transport_hsts_policy", hostname: "example.org", ...testCase.row }));
     });
   }
