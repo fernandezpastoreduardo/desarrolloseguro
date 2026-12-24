@@ -1,6 +1,6 @@
 import { Pool } from "pg";
 import { DEVELOPMENT_SECURITY_MIGRATION_COUNT } from "./run-migrations.js";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
   provisionProductionDevelopmentSecurityDatabase,
   type ProductionProvisioningSettings,
@@ -508,6 +508,120 @@ describePostgres.sequential(
       expect(epochAfter?.rows[0]?.advanced_at.getTime()).toBeGreaterThan(
         epochBefore?.rows[0]?.advanced_at.getTime() ?? 0,
       );
+    });
+  },
+);
+
+// D14: caracterización de los códigos de roles y propietario de producción que
+// no tenían prueba. Cada caso arranca con el clúster limpio y borra lo que crea.
+type CodedFailure = { code: string; safeCause: string | undefined };
+
+async function failureOf(run: Promise<void>): Promise<CodedFailure> {
+  try {
+    await run;
+  } catch (error: unknown) {
+    return error as CodedFailure;
+  }
+  throw new Error("expected production provisioning to fail");
+}
+
+describePostgres.sequential(
+  "DS production provisioning failure codes on a clean cluster",
+  () => {
+    const CHARACTERIZATION_DATABASE = "development_security_test_production_error_codes";
+    let characterizationAdminPool: Pool | undefined;
+
+    function characterizationPool(): Pool {
+      if (!characterizationAdminPool) {
+        throw new Error("DS_TEST_DATABASE_URL_required");
+      }
+      return characterizationAdminPool;
+    }
+
+    function characterizationSettings(): ProductionProvisioningSettings {
+      if (!ADMIN_DATABASE_URL) throw new Error("DS_TEST_DATABASE_URL_required");
+      const runtimeUrl = (role: string, password: string): string => {
+        const url = new URL(ADMIN_DATABASE_URL);
+        url.pathname = `/${CHARACTERIZATION_DATABASE}`;
+        url.username = role;
+        url.password = password;
+        return url.toString();
+      };
+      return {
+        adminUrl: ADMIN_DATABASE_URL,
+        apiDatabaseUrl: runtimeUrl("ds_api", API_PASSWORD),
+        workerDatabaseUrl: runtimeUrl("ds_worker", WORKER_PASSWORD),
+        retentionDatabaseUrl: runtimeUrl("ds_retention", RETENTION_PASSWORD),
+        databaseName: CHARACTERIZATION_DATABASE,
+        migratorPassword: MIGRATOR_PASSWORD,
+        tlsCa: TEST_CA,
+        bootstrapEnabled: "1",
+        testPostgresIsolated: TEST_OPT_IN,
+      };
+    }
+
+    async function dropCharacterizationObjects(): Promise<void> {
+      const pool = characterizationPool();
+      await pool.query(`DROP DATABASE IF EXISTS "${CHARACTERIZATION_DATABASE}"`);
+      await pool.query("DROP ROLE IF EXISTS ds_retention, ds_worker, ds_api, ds_read, ds_migrator");
+    }
+
+    beforeAll(async () => {
+      if (!ADMIN_DATABASE_URL) return;
+      characterizationAdminPool = new Pool({ connectionString: ADMIN_DATABASE_URL, max: 1 });
+      const existing = await characterizationPool().query<{
+        database_exists: boolean;
+        role_count: number;
+      }>(
+        `SELECT
+         EXISTS(SELECT 1 FROM pg_database WHERE datname = $1) AS database_exists,
+         (SELECT count(*)::integer FROM pg_roles WHERE rolname = ANY($2)) AS role_count`,
+        [CHARACTERIZATION_DATABASE, ROLE_NAMES],
+      );
+      if (
+        existing.rows[0]?.database_exists ||
+        existing.rows[0]?.role_count !== 0
+      ) {
+        throw new Error("development_security_test_cluster_must_be_clean");
+      }
+    });
+
+    afterEach(async () => {
+      if (!characterizationAdminPool) return;
+      await dropCharacterizationObjects();
+    });
+
+    afterAll(async () => {
+      if (!characterizationAdminPool) return;
+      try {
+        await dropCharacterizationObjects();
+      } finally {
+        await characterizationAdminPool.end();
+      }
+    });
+
+    it("fails with DS_PRODUCTION_MANAGED_ROLE_COLLISION when ds_read exists without the managed comment", async () => {
+      await characterizationPool().query("CREATE ROLE ds_read NOLOGIN");
+
+      const failure = await failureOf(
+        provisionProductionDevelopmentSecurityDatabase(characterizationSettings()),
+      );
+
+      expect(failure.code).toBe("DS_PRODUCTION_MANAGED_ROLE_COLLISION");
+      expect(failure.safeCause).toBeUndefined();
+    });
+
+    it("fails with DS_PRODUCTION_DATABASE_OWNER_mismatch when the target database is not owned by ds_migrator", async () => {
+      await characterizationPool().query(
+        `CREATE DATABASE "${CHARACTERIZATION_DATABASE}" OWNER postgres TEMPLATE template0 ENCODING 'UTF8'`,
+      );
+
+      const failure = await failureOf(
+        provisionProductionDevelopmentSecurityDatabase(characterizationSettings()),
+      );
+
+      expect(failure.code).toBe("DS_PRODUCTION_DATABASE_OWNER_mismatch");
+      expect(failure.safeCause).toBeUndefined();
     });
   },
 );
