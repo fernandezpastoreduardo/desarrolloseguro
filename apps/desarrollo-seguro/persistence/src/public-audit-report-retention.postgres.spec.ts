@@ -9,6 +9,7 @@ const describePostgres = isSafePostgresTestTarget(ADMIN_DATABASE_URL, process.en
   ? describe
   : describe.skip;
 const MIGRATION_103 = new URL("../migrations/103_public_audit_report_retention.sql", import.meta.url);
+const MIGRATION_104 = new URL("../migrations/104_public_audit_report_retention_hold.sql", import.meta.url);
 const EXPIRED_DAYS = 100;
 const REPORT_WINDOW_DAYS = 90;
 const INACTIVITY_WINDOW_DAYS = 30;
@@ -135,32 +136,88 @@ describePostgres.sequential("public audit report retention with linked jobs Post
     expect((await readJob(jobId)).report_id).toBe(reportId);
   });
 
-  it("skips an expired report with published evidence instead of failing the whole purge", async () => {
+  // Dictamen 34, A1: sin exclusión por evidencia publicada; el registro sobrevive al informe sin FK.
+  async function seedPublishedEvidence(reportId: string, holdStatus: "none" | "active" | "lifted"): Promise<string> {
+    const evidenceRef = randomUUID();
+    const runId = randomUUID();
+    if (holdStatus === "none") {
+      await admin.query(
+        `INSERT INTO public.ds_public_audit_evidence_retention(run_id, evidence_ref, report_id, clase, published_at)
+         VALUES ($1, $2, $3, 'candidato_publicado', now() - make_interval(days => $4))`,
+        [runId, evidenceRef, reportId, EXPIRED_DAYS],
+      );
+      await admin.query(
+        `INSERT INTO public.ds_public_audit_evidence_retention_events(run_id, evidence_ref, report_id, event_type)
+         VALUES ($1, $2, $3, 'published')`,
+        [runId, evidenceRef, reportId],
+      );
+    } else if (holdStatus === "active") {
+      await admin.query(
+        `INSERT INTO public.ds_public_audit_evidence_retention(run_id, evidence_ref, report_id, clase, published_at,
+           hold_status, hold_placed_at)
+         VALUES ($1, $2, $3, 'candidato_publicado', now() - make_interval(days => $4), 'active', now())`,
+        [runId, evidenceRef, reportId, EXPIRED_DAYS],
+      );
+    } else {
+      await admin.query(
+        `INSERT INTO public.ds_public_audit_evidence_retention(run_id, evidence_ref, report_id, clase, published_at,
+           hold_status, hold_placed_at, hold_lifted_at, hold_reason, hold_legal_review_date)
+         VALUES ($1, $2, $3, 'candidato_publicado', now() - make_interval(days => $4), 'lifted',
+           now() - interval '1 day', now(), 'revisión de expediente', current_date)`,
+        [runId, evidenceRef, reportId, EXPIRED_DAYS],
+      );
+    }
+    return runId;
+  }
+
+  it("purges an expired report with published evidence and no hold; the registry outlives the report", async () => {
     const hostname = await seedDomain();
-    const retainedReportId = await seedReport(hostname, EXPIRED_DAYS);
-    await admin.query(
-      `INSERT INTO public.ds_public_audit_evidence_retention(run_id, evidence_ref, report_id, clase, published_at)
-       VALUES ($1, $2, $3, 'candidato_publicado', now() - make_interval(days => $4))`,
-      [randomUUID(), randomUUID(), retainedReportId, EXPIRED_DAYS],
+    const reportId = await seedReport(hostname, EXPIRED_DAYS);
+    const runId = await seedPublishedEvidence(reportId, "none");
+
+    await admin.query("SELECT public.ds_purge_expired_reports($1)", [cutoffDaysAgo(REPORT_WINDOW_DAYS)]);
+
+    expect(await reportExists(reportId)).toBe(false);
+    const registry = await admin.query<{ report_id: string; clase: string }>(
+      "SELECT report_id, clase FROM public.ds_public_audit_evidence_retention WHERE run_id = $1",
+      [runId],
     );
+    expect(registry.rows).toEqual([{ report_id: reportId, clase: "candidato_publicado" }]);
+    const events = await admin.query<{ count: number }>(
+      "SELECT count(*)::integer AS count FROM public.ds_public_audit_evidence_retention_events WHERE run_id = $1",
+      [runId],
+    );
+    expect(events.rows[0]?.count).toBeGreaterThanOrEqual(1);
+  });
+
+  it("keeps an expired report under an active hold without failing the rest of the purge", async () => {
+    const hostname = await seedDomain();
+    const heldReportId = await seedReport(hostname, EXPIRED_DAYS);
+    await seedPublishedEvidence(heldReportId, "active");
     const purgedReportId = await seedReport(hostname, EXPIRED_DAYS);
 
     await admin.query("SELECT public.ds_purge_expired_reports($1)", [cutoffDaysAgo(REPORT_WINDOW_DAYS)]);
 
-    expect(await reportExists(retainedReportId)).toBe(true);
+    expect(await reportExists(heldReportId)).toBe(true);
     expect(await reportExists(purgedReportId)).toBe(false);
   });
 
-  it("purges expired inactive public reports with a linked job and skips those with evidence", async () => {
+  it("purges an expired report whose hold has been lifted", async () => {
+    const hostname = await seedDomain();
+    const reportId = await seedReport(hostname, EXPIRED_DAYS);
+    await seedPublishedEvidence(reportId, "lifted");
+
+    await admin.query("SELECT public.ds_purge_expired_reports($1)", [cutoffDaysAgo(REPORT_WINDOW_DAYS)]);
+
+    expect(await reportExists(reportId)).toBe(false);
+  });
+
+  it("purges expired inactive public reports with a linked job and keeps those under an active hold", async () => {
     const hostname = await seedDomain();
     const reportId = await seedReport(hostname, EXPIRED_DAYS);
     const jobId = await seedJob(hostname, reportId, EXPIRED_DAYS);
-    const retainedReportId = await seedReport(hostname, EXPIRED_DAYS);
-    await admin.query(
-      `INSERT INTO public.ds_public_audit_evidence_retention(run_id, evidence_ref, report_id, clase, published_at)
-       VALUES ($1, $2, $3, 'candidato_publicado', now() - make_interval(days => $4))`,
-      [randomUUID(), randomUUID(), retainedReportId, EXPIRED_DAYS],
-    );
+    const heldReportId = await seedReport(hostname, EXPIRED_DAYS);
+    await seedPublishedEvidence(heldReportId, "active");
 
     await admin.query("SELECT public.ds_purge_inactive_public_reports($1)", [
       cutoffDaysAgo(INACTIVITY_WINDOW_DAYS),
@@ -168,18 +225,27 @@ describePostgres.sequential("public audit report retention with linked jobs Post
 
     expect(await reportExists(reportId)).toBe(false);
     expect((await readJob(jobId)).report_id).toBeNull();
-    expect(await reportExists(retainedReportId)).toBe(true);
+    expect(await reportExists(heldReportId)).toBe(true);
   });
 
-  it("stores the job-report reference with ON DELETE SET NULL and applies migration 103 twice", async () => {
-    const sql = readFileSync(MIGRATION_103, "utf8");
-    await admin.query(sql);
-    await admin.query(sql);
+  it("applies migrations 103 and 104 twice; the registry has no foreign key to reports", async () => {
+    for (const file of [MIGRATION_103, MIGRATION_104]) {
+      const sql = readFileSync(file, "utf8");
+      await admin.query(sql);
+      await admin.query(sql);
+    }
     const constraint = await admin.query<{ confdeltype: string }>(
       `SELECT confdeltype::text AS confdeltype FROM pg_constraint
        WHERE conname = 'ds_public_audit_jobs_report_id_fkey'`,
     );
     // 'n' = SET NULL en pg_constraint.confdeltype.
     expect(constraint.rows[0]?.confdeltype).toBe("n");
+    const registryFk = await admin.query<{ count: number }>(
+      `SELECT count(*)::integer AS count FROM pg_constraint
+       WHERE conrelid IN ('public.ds_public_audit_evidence_retention'::regclass,
+                          'public.ds_public_audit_evidence_retention_events'::regclass)
+         AND contype = 'f' AND confrelid = 'public.ds_public_audit_reports'::regclass`,
+    );
+    expect(registryFk.rows[0]?.count).toBe(0);
   });
 });

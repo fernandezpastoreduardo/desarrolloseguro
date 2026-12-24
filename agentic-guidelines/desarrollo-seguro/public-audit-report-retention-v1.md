@@ -1,71 +1,97 @@
 # Retención de informes públicos con trabajo asociado v1 (R1)
 
-> Estado: propuesta para integrar primero (migración 103). Corrige un incumplimiento de la purga en
-> producción: `ds_purge_expired_reports` y `ds_purge_inactive_public_reports` no podían borrar informes
-> publicados por un trabajo V2.
+> Estado: migraciones 103 (trabajo conserva su fila; API; planificador) y 104 (dictamen 34: sin exclusión por evidencia
+> publicada; bloqueo solo por hold activo; registro de evidencias sin FK al informe). Texto literal del dictamen:
+> [`legal-dictamen-34.md`](legal-dictamen-34.md), sección A1.
 
-## Hallazgo reproducido
+## Dictamen 34, A1 (prevalece sobre la versión anterior de esta spec)
+
+- Informe público: mientras esté publicado, con un **plazo máximo que fija DesarrolloSeguro**. El abogado recomienda
+  12 meses desde su publicación o hasta que sea sustituido, lo que ocurra antes.
+- Evidencia técnica detallada: **90 días**.
+- Después de ese plazo, el informe puede conservar una explicación resumida, fecha, resultado y hash, pero **no** la
+  evidencia personal o cruda.
+- Reclamación, investigación o legal hold: conservación excepcional, **limitada al expediente afectado**.
+- Queda sin vigor la regla anterior «los informes con evidencia publicada no se purgan». Un informe con evidencia
+  publicada se purga como cualquier otro, salvo que tenga un hold activo sobre ese expediente.
+
+## Hallazgo reproducido (antes de la 103)
 
 - `ds_public_audit_jobs.report_id` referencia `ds_public_audit_reports(id)` con la FK
-  `ds_public_audit_jobs_report_id_fkey` sin acción de borrado (`NO ACTION`).
-- `ds_public_audit_reports` es inmutable por trigger (`ds_reject_report_mutation`), que solo deja borrar al
-  propietario de la tabla dentro de las funciones `SECURITY DEFINER`.
-- Al borrar un informe enlazado, la FK impide el `DELETE`. Como la purga es una única sentencia y por tanto
-  una única transacción, el error revierte también las filas de `ds_scan_runs`, `ds_check_results` y
-  `ds_scan_metrics` que la misma llamada ya había borrado. Resultado: la llamada no purga nada y el
-  planificador registra un fallo genérico.
-- El planificador (`retention-scheduler.ts`) ejecuta la purga de 90 días y la de inactividad de 30 días en
-  pasos independientes, pero notifica un único `retention_cycle_failed` sin indicar la etapa.
+  `ds_public_audit_jobs_report_id_fkey` sin acción de borrado.
+- `ds_public_audit_reports` es inmutable por trigger (`ds_reject_report_mutation`), que solo deja borrar al propietario
+  de la tabla dentro de funciones `SECURITY DEFINER`.
+- Al borrar un informe enlazado, la FK impide el `DELETE`. La purga es una sola sentencia, así que el error revierte
+  también las filas de `ds_scan_runs`, `ds_check_results` y `ds_scan_metrics` que la llamada ya había borrado.
+- El planificador notificaba un único `retention_cycle_failed`, sin etapa.
 
-## Decisiones
+## Decisiones implementadas
 
-1. **El trabajo conserva su fila.** La FK pasa a `ON DELETE SET NULL`. Al borrar el informe, el trabajo
-   mantiene estado, fechas, código de error y categoría de fallo; solo pierde la referencia `report_id`.
-   Es la mínima pérdida: no se borra historial de trabajos ni se cambia su estado. El trabajo `complete` sin
-   informe deja de poder abrir el informe, lo cual es el efecto esperado de la purga.
-2. **Las evidencias publicadas no se purgan con el informe.** Las tablas
-   `ds_public_audit_evidence_retention` y `ds_public_audit_evidence_retention_events` referencian el informe.
-   La tabla de eventos es inmutable y la de retención tiene restricciones de coherencia, así que no pueden
-   desvincularse sin perder el registro legal (clase, fecha de publicación, retiradas, conservaciones). Por
-   eso ambas funciones de purga excluyen los informes con registro de evidencia, en lugar de fallar en bloque.
-   Plazo: un informe con evidencia publicada queda fuera de la purga de 90 días mientras exista ese registro.
-   Esta excepción se declara aquí y en el aviso legal; es una decisión de conservación, no de producto.
-   Opciones descartadas: borrar el registro de evidencias (pérdida legal) o anular sus referencias (rompe las
-   restricciones y la inmutabilidad del registro de eventos).
-3. **Informes no vencidos intactos.** Ninguna de las dos purgas toca informes con `completed_at` igual o
-   posterior a su corte.
-4. **Migración repetible.** `103_public_audit_report_retention.sql` usa `DROP CONSTRAINT IF EXISTS` y
-   `CREATE OR REPLACE`. Depende solo de las migraciones 085, 086 y 095 y no de 100, 101 ni 102.
-5. **Diagnóstico por etapa.** El planificador notifica un código seguro por cada etapa que falle:
-   `retention_reports_purge_failed`, `retention_inactive_purge_failed`,
-   `retention_failure_category_purge_failed`. Sigue ejecutando las etapas restantes. No se incluyen mensajes
-   ni detalles de la base de datos.
+1. **El trabajo conserva su fila (103).** La FK es `ON DELETE SET NULL`. Al borrar el informe, el trabajo conserva estado,
+   fechas, código y categoría; pierde solo `report_id`.
+2. **El registro de evidencias sobrevive al informe (104).** Las FK de `ds_public_audit_evidence_retention.report_id` y de
+   `ds_public_audit_evidence_retention_events.report_id` se eliminan; la columna guarda el identificador sin referenciarlo.
+   Motivo: el registro (clase, fechas de publicación, retirada y conservación, eventos) no contiene evidencia personal
+   y el dictamen lo mantiene tras el borrado del informe. Sin este cambio, el borrado del informe fallaría. La tabla de
+   eventos sigue siendo inmutable; esta migración no la modifica.
+3. **Un hold activo bloquea la purga de ese informe (104).** Las dos purgas excluyen un informe si existe una fila de
+   `ds_public_audit_evidence_retention` con su `report_id` y `hold_status = 'active'`. Afecta solo al expediente con hold.
+   Un hold levantado no bloquea. Un hold sin informe (evidencia no publicada) no afecta a las purgas de informes.
+4. **Sin exclusión por evidencia publicada (104).** Un informe con evidencia publicada y sin hold activo se purga a los 90
+   días como cualquier otro.
+5. **Informes no vencidos intactos.** Los cortes y ventanas (90 y 30 días) no cambian.
+6. **Diagnóstico por etapa (103).** `retention_reports_purge_failed`, `retention_inactive_purge_failed` y
+   `retention_failure_category_purge_failed`. Cada etapa corre aunque otra falle; sin detalles de la base de datos.
+7. **API (103).** Un trabajo terminal sin informe es un informe retirado por retención; la web no abre el informe y no
+   muestra texto propio.
 
-## Migración 103
+## Por qué el borrado completo a 90 días cumple A1
 
-- `ALTER TABLE ds_public_audit_jobs` con la FK `ON DELETE SET NULL` (sustituye a la anterior).
-- `CREATE OR REPLACE` de `ds_purge_expired_reports(timestamptz)` y `ds_purge_inactive_public_reports(timestamptz)`
-  con la misma firma, cortes y ventanas (90 y 30 días), más la exclusión de informes con registro de evidencia.
-- Los privilegios se conservan (`REVOKE ... FROM PUBLIC` repetido por seguridad).
+El dictamen dice «puede conservar» un resumen tras los 90 días; no lo exige. El borrado de la fila completa a los 90 días
+elimina la evidencia detallada en ese plazo y queda dentro del máximo de 12 meses. No conserva resumen: ver «Sin decidir».
+
+## Sin decidir (no implementado; cada punto necesita decisión del desarrollador o del abogado)
+
+- **Plazo máximo del informe público.** Hoy es 90 días (purga completa). El dictamen permite fijar cualquier máximo hasta
+  12 meses. Elegir entre mantener 90 días o un máximo mayor con resumen cambia el esquema. Pendiente.
+- **Resumen tras 90 días.** El dictamen lo permite (no lo exige). Si se quiere, hace falta una tabla o columna de resumen
+  con hash y resultado, y el formato del hash (algoritmo y qué se hashea). Pendiente.
+- **Sustitución de informes.** El plazo de 12 meses corre «hasta sustitución» si ocurre antes. No hay mecanismo de
+  sustitución en la base de datos. Pendiente.
+- **Efecto en checks, métricas y runs.** Las purgas siguen borrando `ds_scan_runs`, `ds_check_results` y `ds_scan_metrics`
+  sin relación con un hold. El dictamen limita el hold al expediente afectado, pero no define qué runs pertenecen a qué
+  expediente. Pendiente; relacionado con el hueco 2 de `nodo/LH1`.
+- **Holds de `nodo/LH1`.** LH1 propone un mecanismo único (`ds_legal_holds`, `ds_legal_hold_blocks_v1`) que sustituiría
+  las purgas y no migraría los holds de 095. Está en otra rama sin integrar; su integración reemplazará estas funciones
+  y obligará a fijar el orden de migraciones. Pendiente.
+- **Pregunta 11 de LH1** (evidencia TLS a 95 días con hold colocado hoy). Pendiente.
+- **Hash y resultado en el registro de evidencias.** La tabla no tiene esas columnas. Pendiente, ligado al resumen.
+
+## Migraciones
+
+- **103** (`103_public_audit_report_retention.sql`): FK de trabajos `ON DELETE SET NULL`; purgas con exclusión de informes
+  con registro de evidencia (regla sustituida por la 104).
+- **104** (`104_public_audit_report_retention_hold.sql`): elimina las FK de `report_id` en el registro de evidencias y sus
+  eventos; sustituye las purgas: sin exclusión por evidencia, con bloqueo solo por hold activo.
+
+Ambas son repetibles. Dependen de 085, 086 y 095; no de 100, 101 ni 102.
 
 ## Criterios de aceptación (PostgreSQL 19 efímero)
 
-1. Informe de 100 días con trabajo asociado: la purga de 90 días lo borra, el trabajo sigue existiendo con
-   el mismo estado y fechas y `report_id` nulo, y la llamada no falla.
-2. Informe de 100 días sin trabajo: se borra y la purga devuelve el número correcto de filas.
+1. Informe de 100 días con trabajo asociado: se borra; el trabajo conserva estado y fechas con `report_id` nulo; la
+   llamada no falla.
+2. Informe de 100 días sin trabajo: se borra y la purga devuelve el recuento correcto.
 3. Informe de 10 días con trabajo: no se toca.
-4. Informe de 100 días con registro de evidencia publicada: no se borra ni provoca error en la llamada; los
-   demás informes vencidos sí se purgan.
-5. La purga de inactividad (30 días, dominios `on_demand`) cumple 1, 2 y 4 con sus propios cortes.
-6. La migración 103 se aplica dos veces sin error y sobre `main` sin las migraciones 100 a 102.
-7. El planificador notifica la etapa que falla con su código seguro y ejecuta las demás etapas.
+4. Informe de 100 días con evidencia publicada y sin hold: se borra; el registro de evidencias y sus eventos permanecen
+   con el identificador del informe, sin FK.
+5. Informe de 100 días con evidencia publicada y hold activo: no se borra y la llamada no falla; los demás vencidos sí.
+6. Informe de 100 días con hold levantado: se borra.
+7. La purga de inactividad (30 días, `on_demand`) cumple 1, 2, 5 y 6 con su propio corte.
+8. Las migraciones 103 y 104 se aplican dos veces sin error y sobre `main` sin 100 a 102.
+9. El planificador notifica la etapa fallida con su código seguro y ejecuta las demás.
 
 ## Límites
 
-- No se modifica ningún informe publicado ni su contenido; el trigger de inmutabilidad sigue vigente.
-- Los informes con evidencia publicada siguen retenidos más allá de 90 días hasta que exista una regla de
-  retención de esas evidencias. Es un asunto jurídico: se registra en `wanna-bes.md` como pendiente.
-- El trabajo pasa a `report_id` nulo. El snapshot de la API (`public-audit-v2-job-snapshot.ts`) aceptaba solo
-  trabajos terminales con informe; ahora admite un terminal sin informe, que es un informe retirado por retención.
-  La web no abre el informe en ese caso (`progress-page.tsx`, `openReport` nulo) y no muestra un texto propio: el
-  mensaje «informe retirado por retención» queda pendiente de decisión de producto.
+- Ningún informe publicado cambia de contenido; el trigger de inmutabilidad sigue vigente. Solo se borran filas.
+- Los textos legales (`legal-privacy-notice-and-policy.md`) no se han modificado: los fija el abogado.
+- `doc/` no se ha actualizado en esta iteración.
