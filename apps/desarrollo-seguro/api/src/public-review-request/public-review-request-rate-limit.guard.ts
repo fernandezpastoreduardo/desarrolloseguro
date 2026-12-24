@@ -6,6 +6,7 @@ import {
   Inject,
   Injectable,
 } from "@nestjs/common";
+import { PUBLIC_REVIEW_REQUEST_ENABLED } from "./public-review-request-config.js";
 import { PublicReviewRequestRateLimiter } from "./public-review-request-rate-limiter.js";
 
 const UNKNOWN_CLIENT = "unknown";
@@ -22,9 +23,14 @@ type ResponseContext = {
 /** Aplica el límite de envíos antes de validar el cuerpo. Responde 429 con Retry-After. */
 @Injectable()
 export class PublicReviewRequestRateLimitGuard implements CanActivate {
-  constructor(@Inject(PublicReviewRequestRateLimiter) private readonly limiter: PublicReviewRequestRateLimiter) {}
+  constructor(
+    @Inject(PUBLIC_REVIEW_REQUEST_ENABLED) private readonly enabled: boolean,
+    @Inject(PublicReviewRequestRateLimiter) private readonly limiter: PublicReviewRequestRateLimiter,
+  ) {}
 
   canActivate(context: ExecutionContext): boolean {
+    // Con la bandera apagada el controlador rechaza con 409 sin gastar el límite de envíos.
+    if (!this.enabled) return true;
     const http = context.switchToHttp();
     const request = http.getRequest<RequestContext>();
     const response = http.getResponse<ResponseContext>();

@@ -2,6 +2,8 @@ import { type INestApplication, Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DevelopmentSecurityApiModule } from "../development-security-api.module.js";
+import { ReviewMailDispatcher } from "../review-mail/review-mail-dispatcher.js";
+import { ReviewMailScheduler } from "../review-mail/review-mail-scheduler.js";
 import { PublicReviewRequestAvailabilityController } from "./public-review-request-availability.controller.js";
 import { PublicReviewRequestController } from "./public-review-request.controller.js";
 import { PublicReviewRequestRateLimitGuard } from "./public-review-request-rate-limit.guard.js";
@@ -47,6 +49,7 @@ class CountingKick implements PublicReviewRequestKick {
   providers: [
     PublicReviewRequestRateLimiter,
     PublicReviewRequestRateLimitGuard,
+    { provide: "PUBLIC_REVIEW_REQUEST_ENABLED", useValue: true },
     { provide: PublicReviewRequestService, useFactory: (store: RecordingStore, kick: CountingKick) => new PublicReviewRequestService(store, kick), inject: [RecordingStore, CountingKick] },
     RecordingStore,
     CountingKick,
@@ -149,12 +152,76 @@ describe("POST public-audit-v2/review-requests", () => {
   });
 });
 
+// Con la bandera apagada: disponibilidad siempre registrada (enabled:false) y envío registrado pero rechazado;
+// sin servicio, sin cola de correo y sin escribir nada.
+const FLAG_TOKEN = "PUBLIC_REVIEW_REQUEST_ENABLED";
+
+@Module({
+  controllers: [PublicReviewRequestController, PublicReviewRequestAvailabilityController],
+  providers: [
+    PublicReviewRequestRateLimiter,
+    PublicReviewRequestRateLimitGuard,
+    { provide: FLAG_TOKEN, useValue: false },
+    { provide: PublicReviewRequestService, useValue: null },
+    RecordingStore,
+    CountingKick,
+  ],
+})
+class ReviewRequestDisabledTestModule {}
+
+describe("con DS_PUBLIC_REVIEW_REQUEST_ENABLED apagada", () => {
+  let app: INestApplication;
+  let baseUrl: string;
+  let store: RecordingStore;
+  let kick: CountingKick;
+
+  beforeEach(async () => {
+    app = await NestFactory.create(ReviewRequestDisabledTestModule, { logger: false });
+    app.setGlobalPrefix(PREFIX);
+    await app.listen(0, "127.0.0.1");
+    baseUrl = `http://127.0.0.1:${(app.getHttpServer().address() as { port: number }).port}`;
+    store = app.get(RecordingStore);
+    kick = app.get(CountingKick);
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  it("answers 200 with enabled:false and no caching on availability", async () => {
+    const response = await fetch(`${baseUrl}${PATH}/availability`);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(await response.json()).toEqual({ enabled: false });
+  });
+
+  it("rejects every submission with 409 'deshabilitado' without storing or nudging the queue", async () => {
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const response = await fetch(`${baseUrl}${PATH}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(validBody()),
+      });
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ message: "deshabilitado" });
+    }
+    expect(store.records).toHaveLength(0);
+    expect(kick.count).toBe(0);
+  });
+});
+
 describe("DevelopmentSecurityApiModule registration", () => {
-  it("does not register the route while the flag is absent or false", () => {
+  it("registers availability and submit with the flag absent or false, without mail providers", () => {
     for (const environment of [{}, { DS_PUBLIC_REVIEW_REQUEST_ENABLED: "false" }]) {
       const module = DevelopmentSecurityApiModule.register(environment as NodeJS.ProcessEnv);
-      expect(module.controllers ?? []).not.toContain(PublicReviewRequestController);
-      expect(module.controllers ?? []).not.toContain(PublicReviewRequestAvailabilityController);
+      expect(module.controllers ?? []).toContain(PublicReviewRequestAvailabilityController);
+      expect(module.controllers ?? []).toContain(PublicReviewRequestController);
+      const providerTokens = (module.providers ?? []).map((provider) =>
+        typeof provider === "object" && provider !== null && "provide" in provider ? provider.provide : provider,
+      );
+      expect(providerTokens).not.toContain(ReviewMailScheduler);
+      expect(providerTokens).not.toContain(ReviewMailDispatcher);
     }
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ServiceUnavailableException } from "@nestjs/common";
+import { type DynamicModule, ServiceUnavailableException } from "@nestjs/common";
 import {
   DevelopmentSecurityApiModule,
   DevelopmentSecurityHealthController,
@@ -7,6 +7,14 @@ import {
 } from "./development-security-api.module.js";
 import { PublicAuditV2ReadController } from "./public-audit-read-v2/public-audit-v2-read.controller.js";
 import { PublicAuditV2AdmissionController } from "./public-audit-admission-v2/public-audit-v2-admission.controller.js";
+import { PublicReviewRequestAvailabilityController } from "./public-review-request/public-review-request-availability.controller.js";
+import { PublicReviewRequestController } from "./public-review-request/public-review-request.controller.js";
+import { PublicReviewRequestRateLimitGuard } from "./public-review-request/public-review-request-rate-limit.guard.js";
+import { PublicReviewRequestRateLimiter } from "./public-review-request/public-review-request-rate-limiter.js";
+import { PublicReviewRequestService } from "./public-review-request/public-review-request.service.js";
+import { PostgresReviewRequestStore } from "./public-review-request/public-review-request.postgres.js";
+import { ReviewMailDispatcher } from "./review-mail/review-mail-dispatcher.js";
+import { ReviewMailScheduler } from "./review-mail/review-mail-scheduler.js";
 
 describe("DevelopmentSecurityHealthService", () => {
   it("reports whether isolated storage is reachable", async () => {
@@ -47,40 +55,64 @@ describe("DevelopmentSecurityHealthController", () => {
   });
 });
 
+// Las rutas y proveedores de solicitud de revisión están siempre registrados (apagada: disponibilidad y
+// envío rechazado, sin almacén ni cola). Estas pruebas miran solo las piezas V2.
+const REVIEW_CONTROLLERS: unknown[] = [PublicReviewRequestController, PublicReviewRequestAvailabilityController];
+const REVIEW_PROVIDER_TOKENS: unknown[] = [
+  "PUBLIC_REVIEW_REQUEST_ENABLED",
+  PublicReviewRequestRateLimiter,
+  PublicReviewRequestRateLimitGuard,
+  PublicReviewRequestService,
+  PostgresReviewRequestStore,
+  ReviewMailDispatcher,
+  ReviewMailScheduler,
+];
+
+function v2Controllers(dynamic: DynamicModule): unknown[] {
+  return (dynamic.controllers ?? []).filter((controller) => !REVIEW_CONTROLLERS.includes(controller));
+}
+
+function v2Providers(dynamic: DynamicModule): unknown[] {
+  return (dynamic.providers ?? []).filter((provider) => {
+    const token = typeof provider === "object" && provider !== null && "provide" in provider ? provider.provide : provider;
+    return !REVIEW_PROVIDER_TOKENS.includes(token);
+  });
+}
+
 describe("DevelopmentSecurityApiModule V2 read-only registration", () => {
   it("does not register V2 read providers or routes by default", () => {
     const dynamic = DevelopmentSecurityApiModule.register({});
-    expect(dynamic.controllers).toBeUndefined();
-    expect(dynamic.providers).toBeUndefined();
+    expect(v2Controllers(dynamic)).toEqual([]);
+    expect(v2Providers(dynamic)).toEqual([]);
   });
 
   it("does not register V2 routes when the read flag is false", () => {
     const dynamic = DevelopmentSecurityApiModule.register({ DS_PUBLIC_AUDIT_V2_READ_ENABLED: "false" });
-    expect(dynamic.controllers).toBeUndefined();
-    expect(dynamic.providers).toBeUndefined();
+    expect(v2Controllers(dynamic)).toEqual([]);
+    expect(v2Providers(dynamic)).toEqual([]);
   });
 
   it("registers the dedicated GET-only V2 reader without admission routes", () => {
     const dynamic = DevelopmentSecurityApiModule.register({ DS_PUBLIC_AUDIT_V2_READ_ENABLED: "true" });
-    expect(dynamic.controllers).toEqual([PublicAuditV2ReadController]);
-    expect(dynamic.providers).toHaveLength(2);
+    expect(v2Controllers(dynamic)).toEqual([PublicAuditV2ReadController]);
+    expect(v2Providers(dynamic)).toHaveLength(2);
   });
 
   it("registers admission independently of the read flag and keeps the reader POST-free", () => {
     const only = DevelopmentSecurityApiModule.register({ DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED: "true" });
-    expect(only.controllers).toEqual([PublicAuditV2AdmissionController]);
+    expect(v2Controllers(only)).toEqual([PublicAuditV2AdmissionController]);
     const both = DevelopmentSecurityApiModule.register({
       DS_PUBLIC_AUDIT_V2_READ_ENABLED: "true",
       DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED: "true",
     });
-    expect(both.controllers).toEqual([PublicAuditV2ReadController, PublicAuditV2AdmissionController]);
+    expect(v2Controllers(both)).toEqual([PublicAuditV2ReadController, PublicAuditV2AdmissionController]);
   });
 
   it("does not register admission when its flag is absent or false", () => {
-    expect(DevelopmentSecurityApiModule.register({ DS_PUBLIC_AUDIT_V2_READ_ENABLED: "true" }).controllers)
+    expect(v2Controllers(DevelopmentSecurityApiModule.register({ DS_PUBLIC_AUDIT_V2_READ_ENABLED: "true" })))
       .toEqual([PublicAuditV2ReadController]);
-    expect(DevelopmentSecurityApiModule.register({ DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED: "false" }).controllers)
-      .toBeUndefined();
+    expect(v2Controllers(DevelopmentSecurityApiModule.register({ DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED: "false" })))
+      .toEqual([]);
   });
 
   it("fails closed for an invalid admission flag", () => {

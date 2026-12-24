@@ -10,7 +10,7 @@ const VIEWPORTS = [{ name: "movil", width: 390, height: 844 }, { name: "escritor
 const LONG_HOST = `${"subdominio-muy-largo".repeat(3)}.${"otro-tramo-largo".repeat(3)}.example.org`;
 
 const backend = (page: Page, enabled: boolean) =>
-  page.route(`${ROUTE}/availability`, (route) => (enabled ? route.fulfill({ json: { enabled: true } }) : route.fulfill({ status: 404, json: {} })));
+  page.route(`${ROUTE}/availability`, (route) => route.fulfill({ json: { enabled } }));
 const overflows = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth !== window.innerWidth);
 async function fill(page: Page) {
   await page.getByLabel("Tipo de solicitud").selectOption("factual_error");

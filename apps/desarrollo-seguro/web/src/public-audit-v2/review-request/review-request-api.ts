@@ -16,7 +16,7 @@ export type ReviewRequestApi = {
 
 export function createReviewRequestApi(fetchImpl: typeof fetch = (...args) => globalThis.fetch(...args)): ReviewRequestApi {
   return {
-    // Cualquier respuesta distinta de la afirmativa (404 con la bandera apagada, red, HTML) deja el formulario oculto.
+    // Con la bandera apagada el backend responde 200 {enabled:false}. Cualquier respuesta distinta de la afirmativa (404 de una API antigua, red, HTML) deja el formulario oculto.
     async isEnabled() {
       try {
         const response = await fetchImpl(`${ROUTE}/availability`, { method: "GET", headers: { Accept: "application/json" }, credentials: "omit", cache: "no-store" });

@@ -38,7 +38,10 @@ import { PublicReviewRequestAvailabilityController } from "./public-review-reque
 import { PublicReviewRequestController } from "./public-review-request/public-review-request.controller.js";
 import { PublicReviewRequestRateLimitGuard } from "./public-review-request/public-review-request-rate-limit.guard.js";
 import { PublicReviewRequestRateLimiter } from "./public-review-request/public-review-request-rate-limiter.js";
-import { resolvePublicReviewRequestEnabled } from "./public-review-request/public-review-request-config.js";
+import {
+  PUBLIC_REVIEW_REQUEST_ENABLED,
+  resolvePublicReviewRequestEnabled,
+} from "./public-review-request/public-review-request-config.js";
 import { PublicReviewRequestService } from "./public-review-request/public-review-request.service.js";
 import { PostgresReviewRequestStore } from "./public-review-request/public-review-request.postgres.js";
 import { resolveReviewMailConfig } from "./review-mail/review-mail-config.js";
@@ -129,10 +132,8 @@ export class DevelopmentSecurityApiModule {
       controllers.push(PublicAuditV2AdmissionController);
       providers.push(...publicAuditV2AdmissionProviders());
     }
-    if (reviewRequestEnabled) {
-      controllers.push(PublicReviewRequestController, PublicReviewRequestAvailabilityController);
-      providers.push(...publicReviewRequestProviders(environment));
-    }
+    controllers.push(PublicReviewRequestController, PublicReviewRequestAvailabilityController);
+    providers.push(...publicReviewRequestProviders(environment, reviewRequestEnabled));
     if (controllers.length === 0) return { module: DevelopmentSecurityApiModule };
     return { module: DevelopmentSecurityApiModule, controllers, providers };
   }
@@ -156,13 +157,20 @@ function publicAuditV2ReadProviders(): Provider[] {
 }
 
 /**
- * Solicitud de revisión (bandera apagada por defecto). La configuración SMTP se resuelve al arrancar: si falta
- * o es inválida, el proceso no arranca y el error nombra solo la variable.
+ * Solicitud de revisión (bandera apagada por defecto). Con la bandera apagada solo hay flag, límite y servicio nulo:
+ * no hay almacén, cola ni configuración SMTP (no se exigen secretos ni arranca el planificador de correo).
+ * Con la bandera encendida, la configuración SMTP se resuelve al arrancar: si falta o es inválida, el proceso no
+ * arranca y el error nombra solo la variable.
  */
-function publicReviewRequestProviders(environment: NodeJS.ProcessEnv): Provider[] {
-  return [
+function publicReviewRequestProviders(environment: NodeJS.ProcessEnv, enabled: boolean): Provider[] {
+  const shared: Provider[] = [
+    { provide: PUBLIC_REVIEW_REQUEST_ENABLED, useValue: enabled },
     PublicReviewRequestRateLimiter,
     PublicReviewRequestRateLimitGuard,
+  ];
+  if (!enabled) return [...shared, { provide: PublicReviewRequestService, useValue: null }];
+  return [
+    ...shared,
     {
       provide: PostgresReviewRequestStore,
       inject: [DevelopmentSecurityDatabase],
