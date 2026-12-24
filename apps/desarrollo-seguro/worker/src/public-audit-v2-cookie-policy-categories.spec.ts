@@ -2,12 +2,27 @@ import { describe, expect, it } from "vitest";
 import { categoryOfLabel, isTechnicalLabel, POLICY_COOKIE_CATEGORIES } from "./public-audit-v2-cookie-policy-categories.js";
 
 describe("grupo técnico o necesario (decisión A, 2026-12-24)", () => {
-  it.each(["técnica", "Técnicas", "necesaria", "NECESARIAS", "  Técnica  "])("reconoce «%s» como grupo técnico", (label) => {
+  it.each([
+    "técnica",
+    "Técnicas",
+    "necesaria",
+    "NECESARIAS",
+    "  Técnica  ",
+    "estrictamente necesaria",
+    "Imprescindible",
+    "funcional",
+    "Preferencias",
+    "personalización",
+    "Seguridad",
+    "Sesión",
+    "consentimiento",
+    "Gestión del CMP",
+  ])("reconoce «%s» como grupo técnico", (label) => {
     expect(isTechnicalLabel(label)).toBe(true);
     expect(categoryOfLabel(label)).toBeNull();
   });
 
-  it.each(["funcional", "técnica o necesaria", "Cookies técnicas", "Analítica", ""])(
+  it.each(["técnica o necesaria", "Cookies técnicas", "Analítica", "personalización de anuncios", ""])(
     "no reconoce «%s» como grupo técnico",
     (label) => {
       expect(isTechnicalLabel(label)).toBe(false);

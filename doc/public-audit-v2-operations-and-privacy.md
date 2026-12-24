@@ -90,10 +90,13 @@ Reglas de destino (solo lectura de URLs):
   redirecciones las sigue el lector y cuentan en el presupuesto.
 - Solo cuentan como no exención las categorías cerradas: analítica, publicidad,
   seguimiento, mapas de calor y redes sociales, con sus sinónimos. Las
-  declaraciones técnicas o necesarias («técnica», «técnicas», «necesaria»,
-  «necesarias») no cuentan como no exención, pero el lector las conserva aparte
-  como nombres técnicos, solo para la etapa de consentimiento. Cualquier otra
-  declaración (funcional, p. ej.) se ignora.
+  declaraciones técnicas o necesarias (sinónimos exactos como «técnica»,
+  «necesaria», «estrictamente necesaria», «funcional», «preferencias»,
+  «seguridad», «sesión» o «consentimiento»; lista completa en la spec) no cuentan
+  como no exención, pero el lector las conserva aparte como nombres técnicos,
+  solo para la etapa de consentimiento. Son información atribuida al sitio: un
+  catálogo que reconoce la cookie prevalece siempre. Cualquier otra declaración
+  se ignora.
 
 Qué guarda y qué no: el lector devuelve nombres de cookie declarados, su
 categoría, los nombres técnicos declarados, el recuento y un hash SHA-256 del

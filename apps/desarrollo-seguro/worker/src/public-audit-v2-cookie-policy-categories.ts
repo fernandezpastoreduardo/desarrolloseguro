@@ -34,7 +34,21 @@ export function categoryOfLabel(label: string): PolicyCookieCategory | null {
  * producen no exención. Solo se conservan como `technicalNames` para la correspondencia Q6 de la etapa de consentimiento.
  */
 const TECHNICAL_LABELS: ReadonlySet<string> = new Set(
-  ["técnica", "técnicas", "necesaria", "necesarias"].map(normalizeLabel),
+  [
+    "técnica",
+    "técnicas",
+    "necesaria",
+    "necesarias",
+    "estrictamente necesaria",
+    "imprescindible",
+    "funcional",
+    "preferencias",
+    "personalización",
+    "seguridad",
+    "sesión",
+    "consentimiento",
+    "gestión del CMP",
+  ].map(normalizeLabel),
 );
 
 /** True si la etiqueta coincide exactamente con un sinónimo del grupo técnico o necesario. */
