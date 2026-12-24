@@ -85,6 +85,6 @@ export const PROGRESS_FAILURE_REASONS: Readonly<Record<ErrorCode, string>> = {
 // Panel «En marcha»: copy de P-1 (spec §13), aprobado por el usuario, modal 2026-12-22.
 export const PROGRESS_RUNNING_PANEL_COPY = {
   eyebrow: "En marcha",
-  phaseDone: "Terminada esta fase. Seguimos con la siguiente; esta página se actualiza sola.",
+  phaseDone: "Terminada la última fase. Estamos dejando el informe listo; esta página se actualiza sola.",
   starting: { title: "Empezando el análisis", text: "El análisis ya está en marcha; esta página se actualiza sola." },
 } as const;
