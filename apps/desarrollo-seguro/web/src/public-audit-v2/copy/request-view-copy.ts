@@ -7,7 +7,6 @@ export const REQUEST_VIEW_COPY = {
   lead: "Dinos el dominio y lo visitamos como lo haría cualquier persona. Te contamos qué hemos podido comprobar y qué no.",
   submit: "Auditar",
   submitNotice: "Al pulsar «Auditar», visitaremos la web como lo haría cualquier persona y prepararemos un informe.",
-  historyLink: "Consultar informes anteriores",
   stepsHeading: "Qué pasa al solicitarlo",
   stepsLabel: "Pasos del análisis",
 } as const;

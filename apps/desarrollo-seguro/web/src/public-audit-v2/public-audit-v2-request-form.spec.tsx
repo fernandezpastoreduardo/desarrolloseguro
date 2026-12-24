@@ -75,12 +75,11 @@ describe("PublicAuditV2RequestForm", () => {
   });
 
   it("has no example placeholder and no hint about the scheme", () => {
-    render(<PublicAuditV2RequestForm onSubmit={vi.fn()} secondaryAction={<a href="/app/v2/?view=history">Consultar informes anteriores</a>} />);
+    render(<PublicAuditV2RequestForm onSubmit={vi.fn()} />);
     const input = screen.getByLabelText("Dominio a analizar");
     expect(input).not.toHaveAttribute("placeholder");
     expect(input).not.toHaveAccessibleDescription();
     expect(screen.queryByText(/sin https/u)).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Consultar informes anteriores" })).toBeInTheDocument();
   });
 
   it.each([

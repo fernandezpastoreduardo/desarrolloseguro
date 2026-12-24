@@ -13,8 +13,6 @@ sitio (una sola cabecera y un solo pie en todas las vistas V2).
 La consulta es la vista **Consultar historial**, con su propio título («Consulta el historial de una web»).
 Puedes llegar de tres maneras:
 
-- desde la vista de solicitud (`/app/v2/`), con el enlace **Consultar informes anteriores**, que abre
-  `/app/v2/?view=history`;
 - desde el portal `/app/`, con **Consultar informes V2 publicados**;
 - directamente con la dirección de un dominio, `/app/v2/?audit-host=<dominio>`, que se puede guardar o compartir.
 

@@ -1,15 +1,13 @@
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useState, type FormEvent } from "react";
 import { REQUEST_VIEW_COPY } from "./copy/request-view-copy.js";
 import { checkAuditTarget } from "./public-audit-v2-target-check.js";
 import type { SubmitResult } from "./public-audit-v2-admission-submit.js";
 
 export type PublicAuditV2RequestFormProps = {
   onSubmit: (hostname: string) => Promise<SubmitResult>;
-  /** Acción secundaria junto al botón (p. ej. el enlace a los informes anteriores). */
-  secondaryAction?: ReactNode;
 };
 
-export function PublicAuditV2RequestForm({ onSubmit, secondaryAction }: PublicAuditV2RequestFormProps) {
+export function PublicAuditV2RequestForm({ onSubmit }: PublicAuditV2RequestFormProps) {
   const ids = { host: useId(), error: useId(), notice: useId() };
   const [hostname, setHostname] = useState("");
   const [pending, setPending] = useState(false);
@@ -48,7 +46,6 @@ export function PublicAuditV2RequestForm({ onSubmit, secondaryAction }: PublicAu
       <div className="ds-audit-v2-admission__actions">
         <button aria-describedby={ids.notice} disabled={pending} type="submit">{pending ? "Solicitando…" : REQUEST_VIEW_COPY.submit}</button>
         <p className="ds-audit-v2-admission__notice" id={ids.notice}>{REQUEST_VIEW_COPY.submitNotice}</p>
-        {secondaryAction}
       </div>
     </form>
   );
