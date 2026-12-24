@@ -1,5 +1,6 @@
 import { normalizeHostname } from "@desarrolloseguro/core";
 import type { PublicAuditV2ResponseShape } from "./public-audit-v2-browser-response-shape.js";
+import { writeSafeStageError } from "./public-audit-safe-error.js";
 import {
   readPublicAuditV2ConsentDiagnosis,
   type PublicAuditV2ConsentDecisionSummary,
@@ -13,7 +14,11 @@ import type { PublicAuditRequestedUrl404AdmissionContextV1 } from "@desarrollose
 import { PUBLIC_AUDIT_V2_PROGRESS_CODES, PUBLIC_AUDIT_V2_PROGRESS_STAGES } from "@desarrolloseguro/core";
 import type { PublicAuditFailureCodeV1 } from "@desarrolloseguro/persistence/public-audit-job-store";
 import type { PublicAuditV2FailureCategory } from "@desarrolloseguro/core";
-import { publicAuditFailureCategoryOf, type PublicAuditFailureCauseV2 } from "./public-audit-failure-category-map.js";
+import {
+  PUBLIC_AUDIT_FAILURE_CAUSES_V2,
+  publicAuditFailureCategoryOf,
+  type PublicAuditFailureCauseV2,
+} from "./public-audit-failure-category-map.js";
 import {
   type PublicAuditV2BrowserDiagnosticCode,
   readPublicAuditV2BrowserDiagnostic,
@@ -23,6 +28,11 @@ import {
   RUNTIME_COORDINATOR_CLIENT_TIMEOUT_MS,
   RUNTIME_COORDINATOR_EXECUTION_TIMEOUT_MS,
 } from "./runtime-coordinator-timeouts.js";
+import {
+  createPublicAuditV2StallWatch,
+  PUBLIC_AUDIT_V2_STALL_TIMEOUT_MS,
+  type PublicAuditV2StallWatch,
+} from "./public-audit-v2-stall-watch.js";
 
 const DEFAULT_LEASE_DURATION_MS = 60_000;
 const DEFAULT_HEARTBEAT_INTERVAL_MS = 20_000;
@@ -88,6 +98,7 @@ export const PUBLIC_AUDIT_WORKER_LOOP_DIAGNOSTIC_CODES_V2 = [
   "public_store_unavailable", "public_claim_invalid", "public_progress_invalid",
   "public_progress_rejected", "public_processor_failed", "public_processor_result_invalid",
   "public_publish_failed", "public_fail_rejected", "public_job_failed", "public_job_lease_lost",
+  "public_processor_stalled",
   "public_browser_observation_incomplete",
   "public_consent_stage_incomplete", "public_consent_stage_decided", "public_report_published",
 ] as const;
@@ -132,12 +143,15 @@ type PublicAuditReportPublisherPortV2 = {
 export type PublicAuditWorkerLoopDependenciesV2 = {
   jobStore: PublicAuditJobStorePortV2;
   reportStore: PublicAuditReportPublisherPortV2;
-  createProcessor(onProgress: (input: unknown) => void): {
+  /** `onActivity`: el procesador ha terminado un paso interno que no publica progreso (no es un latido del proceso). */
+  createProcessor(onProgress: (input: unknown) => void, onActivity?: () => void): {
     execute(claim: PublicAuditProcessorClaimV2, signal: AbortSignal): Promise<unknown>;
   };
   leaseDurationMs?: number;
   heartbeatIntervalMs?: number;
   processorTimeoutMs?: number;
+  /** Plazo sin avance (progreso o paso interno). Por defecto, cinco minutos. */
+  stallTimeoutMs?: number;
   cleanupGraceMs?: number;
   idleDelayMs?: number;
   errorDelayMs?: number;
@@ -159,10 +173,12 @@ export function createPublicAuditWorkerLoopV2(dependencies: PublicAuditWorkerLoo
   const heartbeatIntervalMs = dependencies.heartbeatIntervalMs ?? DEFAULT_HEARTBEAT_INTERVAL_MS;
   const processorTimeoutMs = dependencies.processorTimeoutMs ?? RUNTIME_COORDINATOR_EXECUTION_TIMEOUT_MS;
   const cleanupGraceMs = dependencies.cleanupGraceMs ?? DEFAULT_CLEANUP_GRACE_MS;
+  const stallTimeoutMs = dependencies.stallTimeoutMs ?? PUBLIC_AUDIT_V2_STALL_TIMEOUT_MS;
   const idleDelayMs = dependencies.idleDelayMs ?? DEFAULT_IDLE_DELAY_MS;
   const errorDelayMs = dependencies.errorDelayMs ?? DEFAULT_ERROR_DELAY_MS;
   const sleep = dependencies.sleep ?? sleepUntilAborted;
   validateOptions(dependencies, leaseDurationMs, heartbeatIntervalMs, processorTimeoutMs, cleanupGraceMs, idleDelayMs, errorDelayMs);
+  if (!Number.isSafeInteger(stallTimeoutMs) || stallTimeoutMs < 1) throw new Error("public_audit_worker_loop_v2_configuration_invalid");
 
   return {
     async run(signal) {
@@ -181,7 +197,7 @@ export function createPublicAuditWorkerLoopV2(dependencies: PublicAuditWorkerLoo
           continue;
         }
         await executeClaim(claim, signal, dependencies, leaseDurationMs, heartbeatIntervalMs,
-          processorTimeoutMs, cleanupGraceMs, sleep);
+          processorTimeoutMs, stallTimeoutMs, cleanupGraceMs, sleep);
       }
     },
   };
@@ -194,6 +210,7 @@ async function executeClaim(
   leaseDurationMs: number,
   heartbeatIntervalMs: number,
   processorTimeoutMs: number,
+  stallTimeoutMs: number,
   cleanupGraceMs: number,
   sleep: NonNullable<PublicAuditWorkerLoopDependenciesV2["sleep"]>,
 ): Promise<void> {
@@ -205,6 +222,8 @@ async function executeClaim(
   if (shutdownSignal.aborted) processorController.abort();
 
   let acceptingProgress = true;
+  let stallWatch: PublicAuditV2StallWatch | undefined;
+  const onActivity = (): void => stallWatch?.touch();
   let progressWrites = Promise.resolve();
   const onProgress = (input: unknown): void => {
     if (!acceptingProgress) {
@@ -222,6 +241,7 @@ async function executeClaim(
       diagnose(dependencies, claim.jobId, { stage: "progress", code: "public_progress_invalid" });
       return;
     }
+    onActivity();
     progressWrites = progressWrites.then(async () => {
       if (state.leaseLost || state.storeUnavailable || state.progressInvalid || processorController.signal.aborted) return;
       let updated: boolean;
@@ -252,7 +272,7 @@ async function executeClaim(
     if (shutdownSignal.aborted) return;
     let processor: ReturnType<PublicAuditWorkerLoopDependenciesV2["createProcessor"]>;
     try {
-      processor = dependencies.createProcessor(onProgress);
+      processor = dependencies.createProcessor(onProgress, onActivity);
     } catch {
       diagnose(dependencies, claim.jobId, { stage: "processor", code: "public_processor_failed" });
       heartbeatController.abort();
@@ -264,10 +284,16 @@ async function executeClaim(
       return;
     }
 
+    stallWatch = createPublicAuditV2StallWatch(stallTimeoutMs);
     const execution = Promise.resolve().then(() =>
       processor.execute({ ...claim, analysisId: claim.jobId }, processorController.signal))
-      .then((result): ProcessorSettlementV2 => ({ kind: "fulfilled", result }), (): ProcessorSettlementV2 => ({ kind: "rejected" }));
-    const completion = await waitForProcessor(execution, processorController, processorTimeoutMs, cleanupGraceMs);
+      .then((result): ProcessorSettlementV2 => ({ kind: "fulfilled", result }), (error: unknown): ProcessorSettlementV2 => {
+        // Resolución V34 + DG2: se conservan el registro seguro del error de main y el vigilante de atasco de V34.
+        writeSafeStageError("processor", error);
+        return { kind: "rejected" };
+      });
+    const completion = await waitForProcessor(execution, processorController, processorTimeoutMs, stallWatch.expired, cleanupGraceMs);
+    stallWatch.stop();
     acceptingProgress = false;
     await progressWrites;
     if (completion.kind === "cleanup_unconfirmed") {
@@ -305,7 +331,9 @@ async function executeClaim(
     if (shutdownSignal.aborted || state.leaseLost || state.storeUnavailable || state.progressInvalid) return;
 
     if (completion.kind === "deadline") {
-      diagnose(dependencies, claim.jobId, { stage: "processor", code: "public_processor_failed" });
+      diagnose(dependencies, claim.jobId, {
+        stage: "processor", code: completion.stalled ? "public_processor_stalled" : "public_processor_failed",
+      });
       heartbeatController.abort();
       await heartbeatTask;
       if (canFinalizeFailure(shutdownSignal, state)) {
@@ -346,6 +374,7 @@ async function executeClaim(
     diagnoseConsentStage(dependencies, claim.jobId, parsed.consentDiagnosis);
     await publishResult(claim, parsed, dependencies);
   } finally {
+    stallWatch?.stop();
     acceptingProgress = false;
     heartbeatController.abort();
     await heartbeatTask;
@@ -394,12 +423,17 @@ async function runHeartbeat(
 }
 
 type ProcessorSettlementV2 = { kind: "fulfilled"; result: unknown } | { kind: "rejected" };
-type ProcessorCompletionV2 = ProcessorSettlementV2 | { kind: "aborted" } | { kind: "deadline" } | { kind: "cleanup_unconfirmed" };
+type ProcessorCompletionV2 =
+  | ProcessorSettlementV2
+  | { kind: "aborted" }
+  | { kind: "deadline"; stalled: boolean }
+  | { kind: "cleanup_unconfirmed" };
 
 async function waitForProcessor(
   execution: Promise<ProcessorSettlementV2>,
   controller: AbortController,
   timeoutMs: number,
+  stalled: Promise<void>,
   cleanupGraceMs: number,
 ): Promise<ProcessorCompletionV2> {
   let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
@@ -407,8 +441,9 @@ async function waitForProcessor(
   const first = await Promise.race([
     execution,
     new Promise<ProcessorCompletionV2>((resolve) => {
-      deadlineTimer = setTimeout(() => resolve({ kind: "deadline" }), timeoutMs);
+      deadlineTimer = setTimeout(() => resolve({ kind: "deadline", stalled: false }), timeoutMs);
     }),
+    stalled.then((): ProcessorCompletionV2 => ({ kind: "deadline", stalled: true })),
     new Promise<ProcessorCompletionV2>((resolve) => {
       abortHandler = () => resolve({ kind: "aborted" });
       if (controller.signal.aborted) abortHandler();
@@ -429,7 +464,7 @@ async function waitForProcessor(
   ]);
   if (cleanupTimer) clearTimeout(cleanupTimer);
   if (cleanup.kind === "cleanup_unconfirmed") return cleanup;
-  if (first.kind === "deadline") return { kind: "deadline" };
+  if (first.kind === "deadline") return first;
   return { kind: "aborted" };
 }
 
@@ -537,9 +572,10 @@ function parseProcessorResult(input: unknown, claim: PublicAuditJobClaimV2): Pub
     return input as unknown as PublicAuditProcessorSuccessV2;
   }
   if (input.outcome === "failed" && input.analysisId === claim.jobId &&
-      exactKeys(input, ["outcome", "analysisId", "failureCode", "stage"]) &&
+      exactKeys(input, ["outcome", "analysisId", "failureCode", "stage"], ["failureCause"]) &&
       FAILURE_CODES.includes(input.failureCode as PublicAuditFailureCodeV1) &&
-      isOneOf(["admission", "capture", "deterministic_checks", "luna", "assembly", "cleanup"] as const, input.stage)) {
+      isOneOf(["admission", "capture", "deterministic_checks", "luna", "assembly", "cleanup"] as const, input.stage) &&
+      (!Object.hasOwn(input, "failureCause") || isOneOf(PUBLIC_AUDIT_FAILURE_CAUSES_V2, input.failureCause))) {
     return input as unknown as PublicAuditProcessorFailureV2;
   }
   return null;

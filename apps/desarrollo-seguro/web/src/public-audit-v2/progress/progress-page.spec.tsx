@@ -7,7 +7,7 @@ import { FINAL_STATE_HOLD_MS } from "./report-opening.js";
 const JOB = "11111111-1111-4111-8111-111111111111";
 const REPORT = "22222222-2222-4222-8222-222222222222";
 const target = { jobId: JOB, hostname: "example.org" };
-const OPTIONS = { intervalMs: 1000, maxPolls: 3 };
+const OPTIONS = { intervalMs: 1000, budgetMs: 60_000 };
 const snap = (patch: Partial<PublicAuditV2Job> = {}): PublicAuditV2Job => ({
   jobId: JOB, hostname: "example.org", state: "queued", queuedAt: "2026-12-15T10:00:00.000Z",
   startedAt: null, finishedAt: null, progress: null, errorCode: null, failureCategory: null, reportId: null, ...patch,
@@ -41,7 +41,7 @@ describe("PublicAuditV2ProgressPage", () => {
     render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} onComplete={onComplete} />);
     await tick(0);
     await tick(1000);
-    expect(screen.getAllByText("Superado")).toHaveLength(7);
+    expect(screen.getAllByText("Superado")).toHaveLength(4);
     expect(screen.getByRole("heading", { level: 2, name: "Informe listo" })).toBeInTheDocument();
     expect(onComplete).not.toHaveBeenCalled();
     await tick(FINAL_STATE_HOLD_MS - 1);
@@ -95,15 +95,15 @@ describe("PublicAuditV2ProgressPage", () => {
     expect(screen.getByRole("heading", { level: 1, name: "example.org" })).toBeInTheDocument();
     await tick(0);
     expect(screen.getByText("Esperando turno")).toBeInTheDocument();
-    expect(screen.getAllByText("Pendiente")).toHaveLength(7);
+    expect(screen.getAllByText("Pendiente")).toHaveLength(4);
     expect(document.querySelector("[aria-current='step']")).toBeNull();
 
     await tick(1000);
-    expect(within(stepNamed(/Probar el aviso de cookies/u)).getByText("En curso")).toBeInTheDocument();
-    expect(stepNamed(/Probar el aviso de cookies/u)).toHaveAttribute("aria-current", "step");
+    expect(within(stepNamed(/Consentimiento/u)).getByText("En curso")).toBeInTheDocument();
+    expect(stepNamed(/Consentimiento/u)).toHaveAttribute("aria-current", "step");
     expect(document.querySelectorAll("[aria-current='step']")).toHaveLength(1);
-    expect(within(stepNamed(/Localizar la web/u)).getByText("Superado")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Probar el aviso de cookies" })).toBeInTheDocument();
+    expect(within(stepNamed(/Conexión/u)).getByText("Superado")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Consentimiento" })).toBeInTheDocument();
     expect(screen.getByText("Empezó a las 10:00 · lleva", { exact: false })).toBeInTheDocument();
   });
 
@@ -113,37 +113,37 @@ describe("PublicAuditV2ProgressPage", () => {
       .mockResolvedValueOnce(running("deterministic_checks", "completed"))
       .mockResolvedValueOnce(running("capture", "completed"))
       .mockResolvedValue(running("assembly", "completed"));
-    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={{ intervalMs: 1000, maxPolls: 10 }} />);
+    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} />);
     await tick(0);
-    expect(screen.getByRole("heading", { level: 2, name: "Visitar la web" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Conexión" })).toBeInTheDocument();
     await tick(1000);
     expect(screen.queryByText("Esperando turno")).not.toBeInTheDocument();
     expect(screen.getByText("Qué estamos comprobando")).toBeInTheDocument();
     // Tras las mediciones, «Anotar» aparece En curso a la espera de su started real; «Probar el aviso» sigue Pendiente.
-    expect(screen.getByRole("heading", { level: 2, name: "Anotar qué ocurre" })).toBeInTheDocument();
-    expect(within(stepNamed(/Hacer mediciones/u)).getByText("Superado")).toBeInTheDocument();
-    expect(within(stepNamed(/Anotar qué ocurre/u)).getByText("En curso")).toBeInTheDocument();
-    expect(within(stepNamed(/Probar el aviso de cookies/u)).getByText("Pendiente")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Captura" })).toBeInTheDocument();
+    expect(within(stepNamed(/Conexión/u)).getByText("Superado")).toBeInTheDocument();
+    expect(within(stepNamed(/Captura/u)).getByText("En curso")).toBeInTheDocument();
+    expect(within(stepNamed(/Consentimiento/u)).getByText("Pendiente")).toBeInTheDocument();
     await tick(1000);
     // El real prevalece: capture completado pasa a «Superado» y la siguiente, «Probar el aviso», a En curso.
-    expect(within(stepNamed(/Anotar qué ocurre/u)).getByText("Superado")).toBeInTheDocument();
-    expect(within(stepNamed(/Probar el aviso de cookies/u)).getByText("En curso")).toBeInTheDocument();
+    expect(within(stepNamed(/Captura/u)).getByText("Superado")).toBeInTheDocument();
+    expect(within(stepNamed(/Consentimiento/u)).getByText("En curso")).toBeInTheDocument();
     await tick(1000);
-    expect(screen.getByRole("heading", { level: 2, name: "Montar el informe" })).toBeInTheDocument();
-    expect(screen.getAllByText("Superado")).toHaveLength(7);
+    expect(screen.getByRole("heading", { level: 2, name: "Informe" })).toBeInTheDocument();
+    expect(screen.getAllByText("Superado")).toHaveLength(4);
   });
 
   it("starts from what the server says after a reload", async () => {
     const loadJob = vi.fn().mockResolvedValue(running("capture", "started"));
     const first = render(<PublicAuditV2ProgressPage target={target} api={{ loadJob: vi.fn().mockResolvedValue(running("consent", "started")) }} options={OPTIONS} />);
     await tick(0);
-    expect(within(stepNamed(/Anotar qué ocurre/u)).getByText("Superado")).toBeInTheDocument();
+    expect(within(stepNamed(/Captura/u)).getByText("Superado")).toBeInTheDocument();
     first.unmount();
     render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} />);
     await tick(0);
-    expect(within(stepNamed(/Anotar qué ocurre/u)).getByText("En curso")).toBeInTheDocument();
-    expect(within(stepNamed(/Hacer mediciones/u)).getByText("Superado")).toBeInTheDocument();
-    expect(within(stepNamed(/Probar el aviso de cookies/u)).getByText("Pendiente")).toBeInTheDocument();
+    expect(within(stepNamed(/Captura/u)).getByText("En curso")).toBeInTheDocument();
+    expect(within(stepNamed(/Conexión/u)).getByText("Superado")).toBeInTheDocument();
+    expect(within(stepNamed(/Consentimiento/u)).getByText("Pendiente")).toBeInTheDocument();
   });
 
   it("announces only when the step or the state changes, never on a plain poll", async () => {
@@ -151,26 +151,26 @@ describe("PublicAuditV2ProgressPage", () => {
       .mockResolvedValueOnce(running("consent", "started"))
       .mockResolvedValueOnce(running("consent", "started"))
       .mockResolvedValue(running("luna_analysis", "started"));
-    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={{ intervalMs: 1000, maxPolls: 10 }} />);
+    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} />);
     await tick(0);
     const live = document.querySelector(".ds-progress__live") as HTMLElement;
     const first = live.textContent;
-    expect(first).toContain("Paso 5 de 7");
+    expect(first).toContain("Paso 3 de 4");
     const mutations = vi.fn();
     new MutationObserver(mutations).observe(live, { childList: true, characterData: true, subtree: true });
     await tick(1000);
     await Promise.resolve();
     expect(live.textContent).toBe(first);
     expect(mutations).not.toHaveBeenCalled();
-    await tick(1000);
-    expect(live.textContent).toContain("Paso 6 de 7");
+    await tick(2000);
+    expect(live.textContent).toContain("Paso 4 de 4");
   });
 
   it("explains a partial step with a notice", async () => {
     const loadJob = vi.fn().mockResolvedValue(running("consent", "partial"));
     render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} />);
     await tick(0);
-    expect(within(stepNamed(/Probar el aviso de cookies/u)).getByText("Incompleto")).toBeInTheDocument();
+    expect(within(stepNamed(/Consentimiento/u)).getByText("Incompleto")).toBeInTheDocument();
     expect(screen.getByText(/ha comprobado solo una parte/u)).toBeInTheDocument();
   });
 
@@ -184,12 +184,30 @@ describe("PublicAuditV2ProgressPage", () => {
     expect(screen.getByText("La página no terminó de responder dentro del tiempo previsto para esta observación. La comprobación quedó incompleta.")).toBeInTheDocument();
     expect(screen.getByText("El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.")).toBeInTheDocument();
     expect(screen.getByText("De este intento no se emite informe ni nota.")).toBeInTheDocument();
+    expect(screen.getByText("El análisis se ha parado antes de terminar. La causa indicada aparece a continuación. Puedes pulsar «Reintentar» para empezar uno nuevo.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Solicitar de nuevo" })).toHaveAttribute("href", "/app/v2/");
     expect(screen.getByRole("link", { name: "Consultar historial" })).toHaveAttribute("href", "/app/v2/?audit-host=example.org");
-    expect(screen.getAllByText("Sin información")).toHaveLength(7);
+    expect(screen.getAllByText("Sin información")).toHaveLength(4);
     expect(screen.queryByRole("link", { name: "Abrir el informe" })).not.toBeInTheDocument();
     expect(screen.queryByText(/consent_incomplete|Fallo interno|Error de red/u)).not.toBeInTheDocument();
-    expect(screen.getByText("Empezó a las 10:00 · terminó a las 10:01")).toBeInTheDocument();
+    expect(screen.getByText("Empezó a las 10:00 · terminó a las 10:01 · duró 55 s")).toBeInTheDocument();
+  });
+
+  // Dictamen 33: solo se anuncia una causa cuando de verdad se muestra una.
+  it.each([null, "undetermined_cause"] as const)(
+    "sin causa que mostrar (%s) no anuncia ninguna", async (failureCategory) => {
+      const loadJob = vi.fn().mockResolvedValue(snap({ state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", failureCategory }));
+      render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} />);
+      await tick(0);
+      expect(screen.getByText("El análisis se ha parado antes de terminar. Puedes pulsar «Reintentar» para empezar uno nuevo.")).toBeInTheDocument();
+      expect(screen.queryByText(/La causa indicada|nada que hayas hecho/u)).not.toBeInTheDocument();
+    });
+
+  it.each(["internal_failure", "timeout_probe"] as const)("con literal aprobado (%s) anuncia la causa", async (failureCategory) => {
+    const loadJob = vi.fn().mockResolvedValue(snap({ state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", failureCategory }));
+    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} />);
+    await tick(0);
+    expect(screen.getByText(/La causa indicada aparece a continuación/u)).toBeInTheDocument();
   });
 
   it("«Reintentar» no pide nada sin la casilla y lo explica junto a ella", async () => {
@@ -247,13 +265,14 @@ describe("PublicAuditV2ProgressPage", () => {
     }));
     render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} />);
     await tick(0);
-    expect(screen.getAllByText("Superado")).toHaveLength(7);
+    expect(screen.getAllByText("Superado")).toHaveLength(4);
     expect(screen.getByRole("link", { name: "Abrir el informe" })).toHaveAttribute("href", `/app/v2/?audit-report=${REPORT}&audit-host=example.org`);
   });
 
   it("stops after the poll budget and resumes with «Seguir comprobando»", async () => {
     const loadJob = vi.fn().mockResolvedValue(running("capture", "started"));
-    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={{ intervalMs: 1000, maxPolls: 2 }} />);
+    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={{ intervalMs: 1000, budgetMs: 1000 }} />);
+    await tick(0);
     await tick(1000);
     expect(screen.getByText(/Se detuvo el seguimiento automático/u, { selector: "strong" })).toBeInTheDocument();
     const calls = loadJob.mock.calls.length;

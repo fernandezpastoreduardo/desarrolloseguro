@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
+import { writeSafeStageError } from "./public-audit-safe-error.js";
 import {
   parsePublicAuditPerformanceMeasurementsV1,
   type PublicAuditCaptureCaptureCauseV2,
@@ -92,6 +93,8 @@ export type PublicAuditV2BrowserProcessorDependencies = {
   scoreV3?: PublicAuditScoreV3PublicationOption;
   catalog: PublicAuditTrackerCatalogV2;
   onProgress(progress: { stage: string; code: string }): void;
+  /** Ha terminado (bien o mal) una ejecución del coordinador: el trabajo avanza aunque la fase pública no cambie. */
+  onActivity?(): void;
   now?: () => Date;
   createId?: () => string;
   /** Bandera de hechos de transporte (DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED). Apagada, la medición no cambia. */
@@ -104,7 +107,8 @@ export type PublicAuditV2BrowserProcessorDependencies = {
  * baseline has its checkpoint. Otherwise the report is the network report, and the capture stage publishes the closed
  * cause of the browser observation (the internal failure code is not published).
  */
-export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2BrowserProcessorDependencies) {
+export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2BrowserProcessorDependencies) {
+  const dependencies = reportingActivity(options);
   const createId = dependencies.createId ?? randomUUID;
   const network = createPublicAuditV2NetworkStage({
     runner: dependencies.runner,
@@ -154,12 +158,30 @@ export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2B
       } catch (error) {
         // Un orden de progreso roto es un error de programación: no se convierte en fallo del informe.
         if (error instanceof PublicAuditV2ProgressSequenceError) throw error;
+        writeSafeStageError("assembly", error);
         failOpenProgressPhase(progress);
         return {
           outcome: "failed", analysisId: claim.analysisId, failureCode: "report_validation_failed", stage: "assembly", failureCause: "assembly_failed",
         };
       }
     },
+  };
+}
+
+/** Avisa al terminar cada observación o medición, que son los pasos largos y silenciosos del trabajo. */
+function reportingActivity(dependencies: PublicAuditV2BrowserProcessorDependencies): PublicAuditV2BrowserProcessorDependencies {
+  const { onActivity, observeBeforeChoice, measurePerformance } = dependencies;
+  if (onActivity === undefined) return dependencies;
+  return {
+    ...dependencies,
+    observeBeforeChoice: async (...input) => {
+      try { return await observeBeforeChoice(...input); } finally { onActivity(); }
+    },
+    ...(measurePerformance === undefined ? {} : {
+      measurePerformance: async (...input: Parameters<typeof measurePerformance>) => {
+        try { return await measurePerformance(...input); } finally { onActivity(); }
+      },
+    }),
   };
 }
 

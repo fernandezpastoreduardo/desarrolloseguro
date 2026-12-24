@@ -3,28 +3,31 @@ import { PublicAuditV2AdmissionApiError, type PublicAuditV2AdmissionApi } from "
 import {
   applyFailure,
   applySnapshot,
+  nextDelayMs,
   resumeTracking,
   startTracking,
   type TrackedPublicAuditV2Job,
 } from "./public-audit-v2-job-tracking.js";
 
 export type PublicAuditV2JobLoader = Pick<PublicAuditV2AdmissionApi, "loadJob">;
-export type PublicAuditV2JobOptions = { intervalMs?: number; maxPolls?: number };
+export type PublicAuditV2JobOptions = { intervalMs?: number; budgetMs?: number };
 
 const DEFAULT_INTERVAL_MS = 5_000;
-const DEFAULT_MAX_POLLS = 120;
+const DEFAULT_BUDGET_MS = 10 * 60_000;
 const PERMANENT_ERRORS = ["unavailable", "invalid_response", "invalid_input"];
 
-/** Sondea un único trabajo: consulta al montar (una recarga reanuda) y luego cada intervalo; nada se guarda en el navegador. */
+/** Sondea un único trabajo: consulta al montar (una recarga reanuda) y luego con espera creciente; nada se guarda en el navegador. */
 export function usePublicAuditV2Job(
   api: PublicAuditV2JobLoader,
   target: { jobId: string; hostname: string },
   options: PublicAuditV2JobOptions = {},
 ) {
   const intervalMs = options.intervalMs ?? DEFAULT_INTERVAL_MS;
-  const maxPolls = options.maxPolls ?? DEFAULT_MAX_POLLS;
+  const budgetMs = options.budgetMs ?? DEFAULT_BUDGET_MS;
   const [tracked, setTracked] = useState<TrackedPublicAuditV2Job>(() => startTracking(target));
   const inFlight = useRef(false);
+  const deadline = useRef(0);
+  const { polls, unchangedPolls } = tracked;
   const active = tracked.tracking === "active";
 
   const poll = useCallback(async () => {
@@ -32,21 +35,29 @@ export function usePublicAuditV2Job(
     inFlight.current = true;
     try {
       const job = await api.loadJob(target.hostname, target.jobId);
-      setTracked((current) => applySnapshot(current, job, maxPolls));
+      const expired = Date.now() >= deadline.current;
+      setTracked((current) => applySnapshot(current, job, expired));
     } catch (error) {
       const permanent = error instanceof PublicAuditV2AdmissionApiError && PERMANENT_ERRORS.includes(error.code);
-      setTracked((current) => applyFailure(current, permanent, maxPolls));
+      const expired = Date.now() >= deadline.current;
+      setTracked((current) => applyFailure(current, permanent, expired));
     } finally {
       inFlight.current = false;
     }
-  }, [api, maxPolls, target.hostname, target.jobId]);
+  }, [api, target.hostname, target.jobId]);
 
   useEffect(() => {
     if (!active) return undefined;
-    void poll();
-    const timer = setInterval(() => void poll(), intervalMs);
-    return () => clearInterval(timer);
-  }, [active, intervalMs, poll]);
+    if (polls === 0) {
+      deadline.current = Date.now() + budgetMs;
+      void poll();
+      return undefined;
+    }
+    // Cada respuesta aplicada programa la siguiente consulta: no hay solapes. La última cae al cumplirse el plazo.
+    const delay = Math.min(nextDelayMs(unchangedPolls, intervalMs), Math.max(deadline.current - Date.now(), 0));
+    const timer = setTimeout(() => void poll(), delay);
+    return () => clearTimeout(timer);
+  }, [active, polls, unchangedPolls, intervalMs, budgetMs, poll]);
 
   const resume = useCallback(() => setTracked(resumeTracking), []);
 

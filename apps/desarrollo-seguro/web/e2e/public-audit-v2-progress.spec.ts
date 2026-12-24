@@ -42,13 +42,13 @@ test("follows a job through its steps, resumes after a reload and ends failed wi
   const track = page.getByRole("list", { name: "Pasos del análisis" });
   await expect(page.getByRole("heading", { level: 1, name: HOST })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "Esperando turno" })).toBeVisible();
-  await expect(track.getByText("Pendiente")).toHaveCount(7);
+  await expect(track.getByText("Pendiente")).toHaveCount(4);
 
   await page.clock.runFor(5_000);
   const capture = track.locator("li[data-stage='capture']");
   await expect(capture).toHaveAttribute("aria-current", "step");
   await expect(capture).toContainText("En curso");
-  await expect(track.locator("li[data-stage='navigation']")).toContainText("Superado");
+  await expect(track.locator("li[data-stage='connection']")).toContainText("Superado");
 
   await page.clock.runFor(5_000);
   await expect(track.locator("li[data-stage='consent']")).toContainText("Incompleto");
@@ -82,27 +82,27 @@ test("never shows the queue while running and never goes back across the real en
   await page.clock.install();
   await page.goto(PROGRESS_URL);
   const track = page.getByRole("list", { name: "Pasos del análisis" });
-  await expect(page.getByRole("heading", { level: 2, name: "Visitar la web" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Conexión" })).toBeVisible();
 
   await page.clock.runFor(5_000);
-  await expect(page.getByRole("heading", { level: 2, name: "Anotar qué ocurre" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Captura" })).toBeVisible();
   await expect(page.getByText("Esperando turno")).toHaveCount(0);
 
   // Tras las mediciones, «Anotar» aparece En curso a la espera de su started real (P-4); «Probar el aviso» sigue Pendiente.
-  await expect(track.locator("li[data-stage='deterministic_checks']")).toContainText("Superado");
+  await expect(track.locator("li[data-stage='connection']")).toContainText("Superado");
   await expect(track.locator("li[data-stage='capture']")).toContainText("En curso");
   await expect(track.locator("li[data-stage='consent']")).toContainText("Pendiente");
-  await expect(track.getByText("Pendiente")).toHaveCount(3);
+  await expect(track.getByText("Pendiente")).toHaveCount(2);
   await expect(track.getByText("En curso")).toHaveCount(1);
 
   await page.clock.runFor(5_000);
-  await expect(page.getByRole("heading", { level: 2, name: "Anotar qué ocurre" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Captura" })).toBeVisible();
   await expect(track.locator("li[data-stage='capture']")).toContainText("En curso");
-  await expect(track.locator("li[data-stage='deterministic_checks']")).toContainText("Superado");
-  await expect(track.getByText("Pendiente")).toHaveCount(3);
+  await expect(track.locator("li[data-stage='connection']")).toContainText("Superado");
+  await expect(track.getByText("Pendiente")).toHaveCount(2);
 
   await page.clock.runFor(5_000);
-  await expect(page.getByRole("heading", { level: 2, name: "Montar el informe" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Informe" })).toBeVisible();
   await expect(track.getByText("Pendiente")).toHaveCount(0);
   await expect(track.getByText("En curso")).toHaveCount(0);
 });
@@ -159,7 +159,7 @@ test("opens the incomplete report automatically without a reload", async ({ page
   await page.clock.runFor(5_000);
   // P-3b: tras la transición en vivo se ve un momento el estado final antes de abrir el informe.
   await expect(page.getByRole("heading", { level: 2, name: "Informe listo" })).toBeVisible();
-  await expect(page.getByText("Superado", { exact: true })).toHaveCount(7);
+  await expect(page.getByText("Superado", { exact: true })).toHaveCount(4);
   await expect(page).toHaveURL(PROGRESS_URL);
   await page.clock.runFor(1_500);
   await expect(page).toHaveURL(`/app/v2/?audit-report=${reportId}&audit-host=${HOST}`);
@@ -197,7 +197,7 @@ test.describe("follows the active stage on a phone", () => {
     await expect(track.locator("li[data-stage='capture']")).toHaveAttribute("aria-current", "step");
     const focusBefore = await page.evaluate(() => document.activeElement?.tagName);
 
-    for (const stage of ["consent", "luna_analysis", "assembly"]) {
+    for (const stage of ["consent", "report", "report"]) {
       await page.clock.runFor(5_000);
       await expect(track.locator(`li[data-stage='${stage}']`)).toHaveAttribute("aria-current", "step");
       await expect.poll(() => inViewport(page, stage)).toBe(true);
