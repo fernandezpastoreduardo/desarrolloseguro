@@ -10,7 +10,7 @@ La API expone lecturas públicas y una solicitud explícita de análisis; esta �
 
 ## Pruebas PostgreSQL
 
-`test:postgres` puede crear y borrar bases y roles globales. Ejecútalo solo con `DS_TEST_POSTGRES_ISOLATED=1`, `DS_TEST_DATABASE_URL` apuntando a loopback y un cluster local dedicado. La URL no puede incluir query ni fragmento y la base administrativa debe comenzar por `development_security_test_`. La guardia no demuestra que el cluster esté aislado; el operador debe comprobarlo.
+`test:postgres` puede crear y borrar bases y roles globales. Ejecútalo solo con `DS_TEST_POSTGRES_ISOLATED=1`, `DS_TEST_DATABASE_URL` apuntando a loopback y un cluster local dedicado. La URL no puede incluir query ni fragmento y la base administrativa debe comenzar por `development_security_test_`. El nombre de base se valida como lo usa pg (`pg-connection-string`: `decodeURI` sobre la ruta, no `decodeURIComponent`); una ruta con escapes mal formados falla con el código `DS_TEST_DATABASE_URL_name_malformed` (TypeScript, `PostgresTestTargetError`) o `postgres_test_database_name_malformed` (`scripts/require-postgres-test-env.mjs`), sin imprimir la URI. La guardia no demuestra que el cluster esté aislado; el operador debe comprobarlo.
 
 CI crea un servicio temporal pgvector para esta suite. No usa credenciales ni infraestructura externa. Las pruebas locales no validan TLS de producción, egress, firewall, rendimiento ni recuperación de backups.
 

@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 import { runDevelopmentSecurityMigrations } from "./run-migrations.js";
 import {
   assertSafePostgresTestTarget,
+  postgresTestDatabaseName,
   SAFE_POSTGRES_TEST_DATABASE_PREFIX,
 } from "./postgres-test-safety.js";
 import {
@@ -115,9 +116,7 @@ export function assertSafeProvisioningTarget(
     adminUrl,
     value.isolatedTestOptIn,
   );
-  const adminDatabaseName = decodeURIComponent(
-    parsedAdminUrl.pathname.slice(1),
-  );
+  const adminDatabaseName = postgresTestDatabaseName(parsedAdminUrl);
   if (
     !isSafeDatabaseName(adminDatabaseName) ||
     !adminDatabaseName.startsWith(SAFE_POSTGRES_TEST_DATABASE_PREFIX) ||
