@@ -201,6 +201,8 @@ export async function observePrivacyBehavior(
     signal?: AbortSignal;
     launchBrowser?: typeof chromium.launch;
     inspectPolicyLinks?: typeof inspectFirstEntryPolicyLinks;
+    /** Captura de parámetros de rastreadores (T4). Sin valor, usa la constante por defecto (apagada). */
+    trackerCapture?: boolean;
   },
 ): Promise<PrivacyBrowserObservation> {
   const hostname = normalizeHostname(input.hostname);
@@ -236,12 +238,12 @@ export async function observePrivacyBehavior(
       args: ["--disable-background-networking", "--disable-component-update", "--disable-sync", "--no-first-run", "--disable-dev-shm-usage"],
     });
     const initialBase = await isolateObservationPhase(
-      () => runFlow(browser!, targetUrl, "initial", gate, ledger, signal, options.inspectPolicyLinks),
+      () => runFlow(browser!, targetUrl, "initial", gate, ledger, signal, options.inspectPolicyLinks, options.trackerCapture),
       UNKNOWN_FLOW,
     );
     const policyLink = selectFirstEntryPolicyLink(initialBase.firstEntryPolicyLinks);
     const policyLinkVisit = await isolateObservationPhase(
-      () => runPolicyLinkVisit(browser!, initialBase, gate, ledger, signal),
+      () => runPolicyLinkVisit(browser!, initialBase, gate, ledger, signal, options.trackerCapture),
       { ...UNKNOWN_POLICY_LINK_VISIT, link: policyLink },
     );
     const initial = applyPolicyLinkDocumentAccess(initialBase, policyLinkVisit);
@@ -249,16 +251,16 @@ export async function observePrivacyBehavior(
       initial.firstEntryPolicyLinks.informationNoticeLink != null;
     const informationNoticeAcknowledgement = hasInformationalNotice
       ? await isolateObservationPhase(
-        () => runFlow(browser!, targetUrl, "information_notice", gate, ledger, signal, options.inspectPolicyLinks),
+        () => runFlow(browser!, targetUrl, "information_notice", gate, ledger, signal, options.inspectPolicyLinks, options.trackerCapture),
         UNKNOWN_FLOW,
       )
       : undefined;
     const accept = await isolateObservationPhase(
-      () => runFlow(browser!, targetUrl, "accept", gate, ledger, signal),
+      () => runFlow(browser!, targetUrl, "accept", gate, ledger, signal, undefined, options.trackerCapture),
       UNKNOWN_FLOW,
     );
     const reject = await isolateObservationPhase(
-      () => runFlow(browser!, targetUrl, "reject", gate, ledger, signal),
+      () => runFlow(browser!, targetUrl, "reject", gate, ledger, signal, undefined, options.trackerCapture),
       UNKNOWN_FLOW,
     );
     const discovery = await isolateObservationPhase(
@@ -371,6 +373,7 @@ async function runFlow(
   ledger: PrivacyBrowserRequestLedger,
   signal?: AbortSignal,
   inspectPolicyLinks: typeof inspectFirstEntryPolicyLinks = inspectFirstEntryPolicyLinks,
+  trackerCapture?: boolean,
 ): Promise<PrivacyBrowserFlowObservation> {
   if (signal?.aborted || gate.hasExceededBudget()) return UNKNOWN_FLOW;
   const context = await browser.newContext({
@@ -383,7 +386,7 @@ async function runFlow(
     viewport: { width: 1365, height: 768 },
   });
   let pageLoaded = false;
-  const timeline = new PrivacyRequestTimeline();
+  const timeline = new PrivacyRequestTimeline({ trackerCapture });
   const completedHosts = new Set<string>();
   try {
     const flowHosts = await installRequestGate(context, gate, ledger, (request) => timeline.markBlocked(request));
