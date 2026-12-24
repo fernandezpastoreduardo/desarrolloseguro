@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { PUBLIC_REPORT, REPORT_ID } from "../src/public-scan-portal/public-scan-portal.fixtures.js";
 import { E2E_ORIGIN } from "./support/e2e-origin.js";
+import { HOME_URL, serveStaticHome } from "./support/static-home.js";
 import { textContrasts } from "./support/text-contrast.js";
 
 // D7: el rojo de infracción se conserva en borde y relleno; en claro solo el texto del chip pasa a #8a1d0e (AA).
@@ -87,6 +88,20 @@ for (const width of [390, 1440]) {
       await modal.locator("summary", { hasText: "Ver evidencias técnicas" }).click();
       await expectChip(modal.locator(".ds-portal__checks li[data-status='fail'] div span").first(), theme, STATUS_CHIP, `portal evidencia ${width} ${theme}`);
       await shoot(page, `chips-portal-detalle-${width}-${theme}`);
+      await page.context().close();
+    });
+
+    test(`chips de infracción legibles en la home estática (${width}, ${theme})`, async ({ browser }) => {
+      const page = await open(browser);
+      await serveStaticHome(page);
+      await page.goto(HOME_URL);
+      const chips = page.locator(".home-lens__chip--danger");
+      await expect(chips).toHaveCount(5);
+      await chips.first().scrollIntoViewIfNeeded();
+      for (const [index, chip] of (await chips.all()).entries()) {
+        await expectChip(chip, theme, LEGAL_CHIP, `home chip ${index} ${width} ${theme}`);
+      }
+      await shoot(page, `chips-home-${width}-${theme}`);
       await page.context().close();
     });
 

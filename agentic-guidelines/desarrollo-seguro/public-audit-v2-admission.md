@@ -27,6 +27,10 @@ mediciones ni publica informes: eso llega con el worker V2 (entrega V2-2).
 - La bandera de admisión es independiente de la de lectura y está **activada en
   producción desde el 2026-12-17** (`DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED=true` por defecto en Compose). Sin worker activo, un trabajo encolado no avanza; por eso ambas banderas se activan juntas.
 
+- **V1:** `/app/` exige su propia casilla antes de pedir un análisis y consultar una dirección no lo dispara
+  (dictamen 38, puntos 5 y 8; ver [`amt-v1-portal-v1-dictamen-38.md`](amt-v1-portal-v1-dictamen-38.md)). Su literal es el
+  del punto 5 del dictamen 38, sin la coletilla de `/app/v2/`; el aviso sin marcar es el mismo en las dos.
+
 ## API
 
 Bandera `DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED` (en Compose de producción vale `true` por defecto desde el 2026-12-17; para apagarla, fijar `false` y redesplegar): ausente o `false` apaga; `true`
@@ -89,8 +93,8 @@ de lectura V2 sigue sin exponer ningún `POST`.
   (decisión del desarrollador, 2026-12-24); es informativa y no sustituye a la casilla.
   **Confirmación obligatoria** (dictamen 37, punto 5; decidido por el abogado, sustituye a la decisión previa «sin
   casilla»): casilla sin marcar por defecto, con el literal «Confirmo que soy titular del sitio o que tengo autorización para solicitar este análisis y acepto que DesarrolloSeguro realice una observación automatizada del dominio indicado.».
-  Sin marcarla no se envía nada: aparece junto a ella «Marca la casilla para confirmar la autorización antes de
-  solicitar el análisis.», la casilla queda `aria-invalid`, descrita por el mensaje, y recibe el foco (si además el
+  Sin marcarla no se envía nada: aparece junto a ella, literal (dictamen 38, punto 8): «Debes confirmar que eres titular del sitio o que tienes
+  autorización para solicitar este análisis. El análisis no se iniciará hasta que confirmes esta autorización.», la casilla queda `aria-invalid`, descrita por el mensaje, y recibe el foco (si además el
   dominio no vale, se muestran los dos errores y el foco va al campo). «Reintentar», en un trabajo fallido, muestra la
   misma casilla y la exige: pide un análisis nuevo. «Solicitar de nuevo», «Solicitar análisis» y el historial solo
   enlazan a la entrada. La casilla no se guarda en el navegador y se desmarca tras una solicitud admitida.

@@ -107,4 +107,3 @@ Textos de interfaz sin contenido legal, sin comprobar. Fuente: `apps/desarrollo-
 | ENT-8 | Junto al botón «Auditar» | Al pulsar «Auditar», visitaremos la web como lo haría cualquier persona y prepararemos un informe. |
 | ENT-9 | Límite de solicitudes, al pedir o reintentar | Has hecho demasiadas solicitudes. Espera N segundos y vuelve a intentarlo. («1 segundo» en singular) |
 | ENT-10 | Casilla obligatoria, en la entrada y junto a «Reintentar» | Confirmo que soy titular del sitio o que tengo autorización para solicitar este análisis y acepto que DesarrolloSeguro realice una observación automatizada del dominio indicado. (**aprobado**, dictamen 37, punto 5; literal fijo, no requiere comprobación) |
-| ENT-11 | Junto a la casilla, si se intenta pedir sin marcarla | Marca la casilla para confirmar la autorización antes de solicitar el análisis. (sin comprobar) |

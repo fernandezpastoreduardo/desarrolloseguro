@@ -30,9 +30,8 @@
   &__error {
     margin: 0;
     padding: tk.$space-xs tk.$space-s;
-    border: 1px solid var(--ds-status-fail-ink);
+    border: 1px solid var(--ds-error-ink);
     border-radius: tk.$radius-control;
-    // Misma razón que el error del dominio: el tema claro no define la tinta de fallo.
     color: var(--ds-text);
     background: var(--ds-status-fail-bg);
     font-weight: 400;
