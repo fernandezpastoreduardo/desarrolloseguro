@@ -23,12 +23,14 @@ export const TECH_CATALOG_SEED_ENTRIES: readonly TechCatalogEntry[] = [
     // Endpoints retirados del catálogo confirmado (dictamen 32, 2026-12-24): `/g/collect` queda indeterminado y no
     // identifica la tecnología. La cookie `_ga` sigue siendo la entrada de la tecnología.
     endpoints: [],
-    // Dictamen 34, B2: la cookie se reconoce solo con contexto de Google Analytics o de Google Tag (gtag/js).
-    // No es un contexto la etiqueta de Tag Manager (gtm.js). No se usan los endpoints retirados para confirmarlo.
+    // Dictamen 34, B2, y dictamen 35 p.3. Directo: google-analytics.com, sus subdominios y analytics.google.com.
+    // Auxiliar: googletagmanager.com y www.googletagmanager.com con /gtag/js; solo corroboran junto a la cookie _ga.
+    // No se usan los endpoints retirados para confirmarlo. gtm.js no es contexto.
     contextEvidence: [
-      { hostname: "google-analytics.com" },
-      { hostname: "analytics.google.com" },
-      { hostname: "googletagmanager.com", pathPrefix: "/gtag/js" },
+      { hostname: "google-analytics.com", role: "direct" },
+      { hostname: "analytics.google.com", role: "direct" },
+      { hostname: "googletagmanager.com", pathPrefix: "/gtag/js", role: "auxiliary" },
+      { hostname: "www.googletagmanager.com", pathPrefix: "/gtag/js", role: "auxiliary" },
     ],
     purpose: "individualized_tracking",
     purposeDescription: "Medición con identificador de cliente persistente (cookie _ga de primera parte).",

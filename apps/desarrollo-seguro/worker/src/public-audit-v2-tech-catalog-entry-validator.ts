@@ -4,6 +4,7 @@
  */
 import {
   TECH_CATALOG_CONFIDENCE_LEVELS,
+  TECH_CATALOG_CONTEXT_ROLES,
   TECH_CATALOG_PURPOSES,
   TECH_CATALOG_SCOPES,
   TECH_CATALOG_STORAGE_TYPES,
@@ -146,15 +147,17 @@ function validateContextEvidence(path: string, value: unknown): CheckResult<Tech
   return checkList(path, value, { min: 1, max: 5 }, (itemPath, item) => {
     const record = checkRecord(itemPath, item);
     if (!record.ok) return record;
-    const errors = checkKnownFields(itemPath, record.value, ["hostname", "pathPrefix"]);
+    const errors = checkKnownFields(itemPath, record.value, ["hostname", "pathPrefix", "role"]);
     const hostname = checkHostname(`${itemPath}.hostname`, record.value.hostname);
     if (!hostname.ok) errors.push(...hostname.errors);
+    const role = checkEnum(`${itemPath}.role`, record.value.role, TECH_CATALOG_CONTEXT_ROLES);
+    if (!role.ok) errors.push(...role.errors);
     const hasPath = record.value.pathPrefix !== undefined;
     const pathPrefix = hasPath ? checkPathPrefix(`${itemPath}.pathPrefix`, record.value.pathPrefix) : undefined;
     if (pathPrefix && !pathPrefix.ok) errors.push(...pathPrefix.errors);
-    if (errors.length > 0 || !hostname.ok) return { ok: false, errors };
-    if (pathPrefix?.ok) return ok({ hostname: hostname.value, pathPrefix: pathPrefix.value });
-    return ok({ hostname: hostname.value });
+    if (errors.length > 0 || !hostname.ok || !role.ok) return { ok: false, errors };
+    if (pathPrefix?.ok) return ok({ hostname: hostname.value, pathPrefix: pathPrefix.value, role: role.value });
+    return ok({ hostname: hostname.value, role: role.value });
   });
 }
 

@@ -27,12 +27,13 @@ describe("tech catalog seed", () => {
     expect(ga.legalBasis).toBe("No declarado en la fuente primaria.");
   });
 
-  it("B2: la cookie _ga exige contexto de Google Analytics o Google Tag (gtag/js), no de Tag Manager", () => {
+  it("dictamen 35 p.3: contexto directo de Google Analytics y contexto auxiliar de Tag Manager/gtag.js", () => {
     const [ga] = TECH_CATALOG_SEED_ENTRIES;
     expect(ga.contextEvidence).toEqual([
-      { hostname: "google-analytics.com" },
-      { hostname: "analytics.google.com" },
-      { hostname: "googletagmanager.com", pathPrefix: "/gtag/js" },
+      { hostname: "google-analytics.com", role: "direct" },
+      { hostname: "analytics.google.com", role: "direct" },
+      { hostname: "googletagmanager.com", pathPrefix: "/gtag/js", role: "auxiliary" },
+      { hostname: "www.googletagmanager.com", pathPrefix: "/gtag/js", role: "auxiliary" },
     ]);
   });
 

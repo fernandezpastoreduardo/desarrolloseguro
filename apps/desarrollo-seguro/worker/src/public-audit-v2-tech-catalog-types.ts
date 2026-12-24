@@ -40,9 +40,17 @@ export type TechCatalogStorageMatcher = {
  * (por ejemplo, Google Analytics o Google Tag). Host o subdominio; ruta opcional por segmentos. Es independiente de
  * los endpoints de la entrada: la cookie y la petición son comprobaciones separadas.
  */
+export const TECH_CATALOG_CONTEXT_ROLES = ["direct", "auxiliary"] as const;
+export type TechCatalogContextRole = (typeof TECH_CATALOG_CONTEXT_ROLES)[number];
+
+/**
+ * Dictamen 35, punto 3. `direct`: confirma el contexto por sí sola (p. ej. google-analytics.com). `auxiliary`: solo
+ * corrobora junto a una cookie observada de la entrada (p. ej. gtag/js); por sí sola no confirma.
+ */
 export type TechCatalogContextEvidence = {
   hostname: string;
   pathPrefix?: string;
+  role: TechCatalogContextRole;
 };
 
 /** Endpoint específico: host (o subdominio del host) más prefijo de ruta por segmentos. */

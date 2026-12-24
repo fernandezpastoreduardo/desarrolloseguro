@@ -135,7 +135,14 @@ Reglas del catálogo:
 - **Hotjar:** separar las cookies de comprobación (`_hjCookieTest`, `_hjSessionStorageTest`) del seguimiento individualizado. Solo el segundo puede formar parte de una correspondencia.
 - **Google Tag Manager:** queda fuera por ser un contenedor. No se atribuye finalidad por su presencia.
 - **Matomo Cloud:** exclusión prudencial del dictamen #6. Su entrada se mantiene como excluida hasta que se decida otra cosa (pregunta abierta 3).
-- **Cookie `_ga` (dictamen 34, B2):** permanece en el catálogo. Se reconoce con nombre exacto (`_ga`) o variante documentada (`_ga_*`), con instalación o lectura observada y con un contexto que confirme Google Analytics o Google Tag: una petición del mismo contexto a `google-analytics.com`, `analytics.google.com` o `googletagmanager.com/gtag/js` (campo `contextEvidence`). Google Tag Manager (`gtm.js`) no confirma el contexto. Esto no revalida las reglas retiradas de `/collect` y `/g/collect`: la cookie y la petición son comprobaciones separadas. Textos literales en `public-audit-v2-ga-dictamen-34-texts.ts`.
+- **Cookie `_ga` (dictamen 34, B2; dictamen 35 p.3):** permanece en el catálogo. Se reconoce con nombre exacto (`_ga`) o variante documentada (`_ga_*`), con instalación o lectura observada y con contexto de Google Analytics o Google Tag (campo `contextEvidence`, con `role`).
+  - **Contexto directo** (confirma por sí solo): `google-analytics.com`, sus subdominios válidos y `analytics.google.com`.
+  - **Contexto auxiliar** (solo corrobora junto a la cookie `_ga` observada): `googletagmanager.com` y `www.googletagmanager.com` con ruta `/gtag/js`. Por sí solo no confirma.
+  - Indicios sin fuente observable hoy, **sin decidir**: configuración `gtag` y `measurement_id`. No se infieren.
+  - Los hosts engañosos (`evilgoogle-analytics.com`, `googletagmanager.com.evil.example`) no coinciden.
+  - Google Tag Manager `gtm.js` no es contexto.
+  - Esto no revalida las reglas retiradas de `/collect` y `/g/collect`: la cookie y la petición son comprobaciones separadas.
+  - Textos literales en `public-audit-v2-ga-dictamen-34-texts.ts`; el texto interno del dictamen 35 p.3 también.
 - Fuentes admitidas: Ley 34/2002 (LSSI), guía de cookies y medición de audiencia de la AEPD, Directrices 2/2023 del CEPD, documentación del proveedor, GVL y Vendor Device Storage & Operational Disclosures de IAB Europe.
 
 ## Lectura TCF 2.3 propia (pieza C)

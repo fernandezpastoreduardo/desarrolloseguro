@@ -74,16 +74,24 @@ function evaluateContext(context: PublicAuditV2LiCandidateContext, catalog: Tech
     return { status: "not_evaluable", reason: "context_not_evaluable" };
   }
 
-  const lookups = queriesOf(context).map((query) => lookupTechCatalog(catalog, query));
+  const queries = queriesOf(context);
+  const lookups = queries.map((query) => lookupTechCatalog(catalog, query));
   if (lookups.some((lookup) => lookup.status === "ambiguous")) {
     return { status: "not_evaluable", reason: "catalog_match_ambiguous" };
   }
 
   // Tecnología catalogada que no es comprobación: `technical_check` no forma parte de la correspondencia.
-  // Dictamen 34, B2: una entrada con pruebas de contexto (cookie _ga) solo cuenta si el mismo contexto la confirma.
+  // Dictamen 34, B2 y dictamen 35 p.3: una entrada con pruebas de contexto solo cuenta si el mismo contexto la confirma.
+  // Las entradas reconocidas por cookie o clave observada son las que pueden corroborarse con el contexto auxiliar.
   const requests = observedRequests(context);
+  const storageMatched = new Set(
+    lookups.flatMap((lookup, index) =>
+      lookup.status === "catalogued" && queries[index].kind === "storage" ? [lookup.entry] : [],
+    ),
+  );
   const tracking = cataloguedEntries(lookups).filter(
-    (entry) => entry.purpose !== "technical_check" && hasContextConfirmation(entry, requests),
+    (entry) =>
+      entry.purpose !== "technical_check" && hasContextConfirmation(entry, requests, storageMatched.has(entry)),
   );
   if (tracking.length === 0) return { status: "not_linked", reason: "no_catalogued_tracking" };
 
@@ -127,11 +135,20 @@ function observedRequests(context: PublicAuditV2LiCandidateContext): readonly Ob
   return context.techActivity.status === "measured" ? context.techActivity.requests : [];
 }
 
-/** Sin pruebas de contexto, la entrada no exige confirmación. Con ellas, una petición del contexto debe coincidir. */
-function hasContextConfirmation(entry: TechCatalogEntry, requests: readonly ObservedRequest[]): boolean {
+/**
+ * Sin pruebas de contexto, la entrada no exige confirmación. Con ellas: una petición directa confirma por sí sola;
+ * una petición auxiliar (Tag Manager, gtag.js) confirma solo si la cookie o clave de la entrada también se observó.
+ */
+function hasContextConfirmation(
+  entry: TechCatalogEntry,
+  requests: readonly ObservedRequest[],
+  storageObserved: boolean,
+): boolean {
   const evidence = entry.contextEvidence;
   if (evidence === undefined || evidence.length === 0) return true;
-  return requests.some((request) => evidence.some((test) => evidenceMatches(test, request)));
+  const matches = (role: TechCatalogContextEvidence["role"]) =>
+    requests.some((request) => evidence.some((test) => test.role === role && evidenceMatches(test, request)));
+  return matches("direct") || (storageObserved && matches("auxiliary"));
 }
 
 function evidenceMatches(test: TechCatalogContextEvidence, request: ObservedRequest): boolean {
