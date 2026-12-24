@@ -58,6 +58,7 @@ Al abrirse el informe, el foco pasa a su título y el lector de pantalla anuncia
 
 ## Límites
 
+- Si se hacen demasiadas solicitudes seguidas, la pantalla dice cuántos segundos hay que esperar.
 - Se admiten como máximo 10 análisis esperando; el servicio responde «demasiados análisis en
   cola» cuando se llena. Solo hay un análisis activo por dominio.
 - Los dominios registrados por demanda comparten con V1 el tope de 1000 dominios. Si se alcanza,

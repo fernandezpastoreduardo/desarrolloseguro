@@ -105,3 +105,4 @@ Textos de interfaz sin contenido legal, sin comprobar. Fuente: `apps/desarrollo-
 | ENT-6 | Nombre sin punto | Al dominio le falta la terminación, lo que va después del punto. |
 | ENT-7 | Cualquier otra entrada no válida | Eso no parece la dirección de una web. Revisa que esté bien escrita. |
 | ENT-8 | Junto al botón «Auditar» | Al pulsar «Auditar», visitaremos la web como lo haría cualquier persona y prepararemos un informe. |
+| ENT-9 | Límite de solicitudes, al pedir o reintentar | Has hecho demasiadas solicitudes. Espera N segundos y vuelve a intentarlo. («1 segundo» en singular) |

@@ -14,6 +14,8 @@ import { hostnameInputErrorCode } from "./public-audit-v2-hostname-input.js";
 const API_ROOT = "/api/desarrollo-seguro/v1/public-audit-v2";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const MAX_BYTES = 8 * 1024;
+const RETRY_AFTER_SECONDS = /^[1-9]\d{0,3}$/u;
+const MAX_RETRY_AFTER_SECONDS = 3_600;
 
 export const PUBLIC_AUDIT_V2_JOB_STATES = ["queued", "running", "complete", "incomplete", "failed"] as const;
 /** Fases en el orden real de ejecución del motor: una única fuente, la de core. */
@@ -44,7 +46,12 @@ export type PublicAuditV2AdmissionErrorCode =
   | "invalid_input" | "hostname_percent_encoding" | "hostname_reserved_suffix" | "unavailable" | "capacity" | "domain_unavailable" | "rate_limited" | "http_error" | "invalid_response";
 
 export class PublicAuditV2AdmissionApiError extends Error {
-  constructor(readonly code: PublicAuditV2AdmissionErrorCode, readonly status?: number) {
+  constructor(
+    readonly code: PublicAuditV2AdmissionErrorCode,
+    readonly status?: number,
+    /** Segundos de `Retry-After` en un 429; ausente si la cabecera falta o no es un entero de 1 a 3600. */
+    readonly retryAfterSeconds?: number,
+  ) {
     super(code);
     this.name = "PublicAuditV2AdmissionApiError";
   }
@@ -69,7 +76,8 @@ export function createPublicAuditV2AdmissionApi(fetchImpl: typeof fetch = (...ar
     } catch {
       // The status alone is enough to classify the failure.
     }
-    throw new PublicAuditV2AdmissionApiError(classify(response.status, message), response.status);
+    const retryAfter = response.status === 429 ? readRetryAfter(response.headers) : undefined;
+    throw new PublicAuditV2AdmissionApiError(classify(response.status, message), response.status, retryAfter);
   }
 
   return {
@@ -115,6 +123,12 @@ function classify(status: number, message: string): PublicAuditV2AdmissionErrorC
   if (status === 503 && message === "public_audit_v2_capacity_reached") return "capacity";
   if (status === 400) return "invalid_input";
   return "http_error";
+}
+
+function readRetryAfter(headers: Headers): number | undefined {
+  const value = headers.get("Retry-After");
+  if (value === null || !RETRY_AFTER_SECONDS.test(value)) return undefined;
+  return Number(value) <= MAX_RETRY_AFTER_SECONDS ? Number(value) : undefined;
 }
 
 function parseAdmitted(input: unknown, hostname: string): PublicAuditV2Admitted {
