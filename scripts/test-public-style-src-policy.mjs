@@ -59,5 +59,10 @@ assert.doesNotMatch(widgetSource, /\.textContent\s*=\s*BADGE_WIDGET_STYLES/u, "e
 assert.match(widgetSource, /new CSSStyleSheet\(\)/u, "el widget crea una hoja construible");
 assert.match(widgetSource, /replaceSync\(BADGE_WIDGET_STYLES\)/u, "el CSS compilado entra en la hoja construible");
 assert.match(widgetSource, /document\.adoptedStyleSheets/u, "la hoja se adopta en el documento");
+assert.match(widgetSource, /styles_unsupported/u, "sin hojas construibles el sello queda oculto con diagnóstico");
+
+// 4. La decisión del desarrollador (2026-12-24) queda registrada en la especificación.
+const spec = await readFile(join(repositoryRoot, "agentic-guidelines/desarrollo-seguro/csp-style-src-sin-unsafe-inline.md"), "utf8");
+assert.match(spec, /Decidido por el desarrollador 2026-12-24/u, "la especificación registra la decisión sobre navegadores sin adoptedStyleSheets");
 
 process.stdout.write("Public style-src policy passed.\n");
