@@ -70,9 +70,9 @@ Propuesta para revisión del abogado (norma 32):
 1. Tope 50 con `https_redirect_missing` si `outcome` es `ends_in_http_2xx` o `https_to_http_redirect`.
 2. `ends_in_http_3xx` (E1 no concluyente en contenido): **propuesta: no tope**, se muestra como «Evaluada» sin hallazgo, hasta dictamen. El dictamen 31 habla de «navegación que termina en HTTP», no de «3xx».
 3. `incomplete`, timeout, presupuesto agotado o fallo de herramienta: **no tope** (dictamen 31, último punto).
-4. Redirección HTTP→HTTP a otro host con destino `http://`: el dictamen 33 dice «salvo destino HTTP». **Propuesta:** tope, con prueba solo del `Location` (G4), sin contactar al tercero. Confirmar.
+4. Redirección HTTP→HTTP a otro host con destino `http://`: **dictamen 34 (prevalece): sin tope**; es un hecho técnico sin tope. No se contacta al tercero (G4 queda como dato, no como tope).
 5. Redirección correcta HTTP→HTTPS o HTTP→HTTPS a otro host: no tope (sin cambios).
-6. Texto: el literal de variantes B y C (E1 y E2) **no está aprobado**. Mientras tanto, usar el mismo esquema que la plantilla provisional de I1 (`textos-a-comprobar-por-el-abogado.md`, «[descripción concreta]») y marcarlo como pendiente. No se publica sin dictamen.
+6. Texto: el dictamen 34 aprueba los literales C1 «la portada del sitio se sirve por HTTP, sin cifrar y sin redirección a HTTPS», C2 «la navegación a la portada termina en una dirección HTTP, sin cifrar» y C3 «la portada pedida por HTTPS redirige a una dirección HTTP, sin cifrar». Se usan dentro de la plantilla del tope (dictamen 31). Pendiente de confirmar: la correspondencia entre las variantes B y C de esta especificación (E1 y E2) y C2 y C3; hasta confirmarla, el texto de cada variante sigue sin asignarse.
 
 ## 7. Plan por tareas pequeñas (norma 17)
 
