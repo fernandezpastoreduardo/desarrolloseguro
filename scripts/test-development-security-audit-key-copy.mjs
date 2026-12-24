@@ -71,6 +71,9 @@ try {
   assert.equal(copied, ORIGINAL_KEY, "el destino debe contener la clave original, no el fichero enlazado");
   assert.equal(await readlink(source), outside, "el origen sí fue sustituido (la prueba del cambio ocurrió)");
 
+  // El despliegue invoca el auxiliar directamente: debe ser ejecutable.
+  assert.ok((await stat(copyScript)).mode & 0o111, "el auxiliar debe tener permiso de ejecución");
+
   // El despliegue debe usar el auxiliar y no copiar con install por ruta.
   const deploy = await readFile(deployScript, "utf8");
   assert.match(deploy, /scripts\/copy-development-security-secret\.sh "\$DEVELOPMENT_SECURITY_SECRETS_DIR\/audit_jwt_private\.pem"/u);
