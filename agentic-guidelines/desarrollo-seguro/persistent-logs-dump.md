@@ -506,11 +506,17 @@ envía `access_log` a stdout. Docker lo guarda en `json-file` sin límite de
 tamaño ni de tiempo. La configuración del despliegue no tiene `logging`. El
 dictamen exige 30 días para estos registros. Hoy no se cumple, con
 independencia del volcado. Ver D6.
+**Estado (P3, 2026-12-24):** resuelto en el repositorio. `access_log off` en
+`docker/nginx-development-security.conf`; `error_log` sigue en stderr. Sin registros
+en bruto de acceso, no hay nada que conservar a 30 días. Pendiente de despliegue.
 
 **H2. Logs operativos en `json-file` sin límite de tiempo (alto).** Docker conserva
 los logs de cada contenedor hasta que se recrea o se borra. El volcado no los
-elimina: solo copia lo permitido. Hasta resolver D9, esos ficheros siguen
-conteniendo texto que el volcado no conserva (incluido el de nginx de H1).
+elimina: solo copia lo permitido. **Estado (P3, 2026-12-24):** D9 aplicado en
+`compose.production.yaml` (`max-size` 50m, `max-file` 5, anclaje `ds-json-logging`
+en los 10 servicios con imagen). Limita tamaño, no tiempo. La purga por antigüedad
+(§18) cubre solo ficheros rotados; el fichero actual de un contenedor vivo puede
+superar 30 días (riesgo residual, ver §18 y P-j).
 
 **H3. Pérdida de logs si un `up` recrea un contenedor antes del volcado (alto).**
 Mitigado por el orden de §3.1. Si alguien ejecuta `docker compose up` a mano

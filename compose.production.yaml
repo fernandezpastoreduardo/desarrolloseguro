@@ -1,6 +1,13 @@
+x-ds-json-logging: &ds-json-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "5"
+
 services:
   development-security-database:
     image: ${DEVELOPMENT_SECURITY_DATABASE_IMAGE:-desarrolloseguro-postgres:local}
+    logging: *ds-json-logging
     build:
       context: .
       dockerfile: docker/postgres/Dockerfile
@@ -52,6 +59,7 @@ services:
 
   development-security-migrate:
     image: ${DEVELOPMENT_SECURITY_IMAGE:-desarrolloseguro-api:local}
+    logging: *ds-json-logging
     build:
       context: .
       dockerfile: Dockerfile
@@ -104,6 +112,7 @@ services:
 
   development-security-api:
     image: ${DEVELOPMENT_SECURITY_IMAGE:-desarrolloseguro-api:local}
+    logging: *ds-json-logging
     build:
       context: .
       dockerfile: Dockerfile
@@ -178,6 +187,7 @@ services:
 
   development-security-runtime-coordinator:
     image: ${DEVELOPMENT_SECURITY_RUNTIME_IMAGE:-desarrolloseguro-runtime:local}
+    logging: *ds-json-logging
     build:
       context: .
       dockerfile: Dockerfile
@@ -232,6 +242,7 @@ services:
 
   development-security-worker:
     image: ${DEVELOPMENT_SECURITY_WORKER_IMAGE:-desarrolloseguro-worker:local}
+    logging: *ds-json-logging
     build:
       context: .
       dockerfile: Dockerfile
@@ -303,6 +314,7 @@ services:
   # The worker can request one fixed processor inventory over a protected local socket.
   development-security-processor-auditor:
     image: ${DEVELOPMENT_SECURITY_WORKER_IMAGE:-desarrolloseguro-worker:local}
+    logging: *ds-json-logging
     build:
       context: .
       dockerfile: Dockerfile
@@ -363,6 +375,7 @@ services:
   development-security-internal-audit:
     profiles: [internal-audit]
     image: ${DEVELOPMENT_SECURITY_WORKER_IMAGE:-desarrolloseguro-worker:local}
+    logging: *ds-json-logging
     restart: "no"
     user: "0:0"
     privileged: false
@@ -406,6 +419,7 @@ services:
 
   development-security-retention-scheduler:
     image: ${DEVELOPMENT_SECURITY_IMAGE:-desarrolloseguro-api:local}
+    logging: *ds-json-logging
     build:
       context: .
       dockerfile: Dockerfile
@@ -450,6 +464,7 @@ services:
 
   development-security-certification-scheduler:
     image: ${DEVELOPMENT_SECURITY_IMAGE:-desarrolloseguro-api:local}
+    logging: *ds-json-logging
     build:
       context: .
       dockerfile: Dockerfile
@@ -494,6 +509,7 @@ services:
 
   development-security-web:
     image: ${DEVELOPMENT_SECURITY_WEB_IMAGE:-desarrolloseguro-web:local}
+    logging: *ds-json-logging
     build:
       context: .
       dockerfile: Dockerfile
