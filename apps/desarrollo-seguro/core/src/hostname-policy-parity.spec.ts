@@ -104,13 +104,13 @@ describe("hostname policy parity: admisión V2 frente a lectura V2", () => {
   });
 
   // Regla nueva (decidida 2026-12-24). PROVISIONAL: pendiente del abogado.
-  // NO SE CUMPLE TODAVÍA EN EL CÓDIGO: hoy ambas políticas decodifican «%» en silencio
-  // (p. ej. «ex%41mple.com» -> «example.com»). La prueba se mantiene como pendiente
-  // y no fija la decodificación como comportamiento deseado.
-  it.todo(
-    "PROVISIONAL: rechaza «ex%41mple.com» con el código hostname_percent_encoding (no decodifica en silencio)",
-  );
-  it.todo(
-    "PROVISIONAL: rechaza «example%2Ecom» con el código hostname_percent_encoding (no decodifica en silencio)",
-  );
+  // Se verifica contra el módulo canónico V2 (hostname-policy). La política V1
+  // (scan-policy) no cambia y sigue decodificando «%»: por eso no se compara aquí.
+  it("PROVISIONAL: rechaza «ex%41mple.com» con hostname_percent_encoding (no decodifica en silencio)", () => {
+    expect(() => normalizePublicAuditHostname("ex%41mple.com")).toThrow("hostname_percent_encoding");
+  });
+
+  it("PROVISIONAL: rechaza «example%2Ecom» con hostname_percent_encoding (no decodifica en silencio)", () => {
+    expect(() => normalizePublicAuditHostname("example%2Ecom")).toThrow("hostname_percent_encoding");
+  });
 });

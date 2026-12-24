@@ -1,4 +1,8 @@
 const INVALID_HOSTNAME_ERROR = "invalid_hostname";
+const PERCENT_ENCODING_ERROR = "hostname_percent_encoding";
+/** PROVISIONAL: texto visible pendiente del dictamen del abogado (decisión 2026-12-24). */
+export const HOSTNAME_PERCENT_ENCODING_MESSAGE_PROVISIONAL =
+  "Dominio no válido: no se admiten caracteres codificados con «%». [PROVISIONAL: pendiente del abogado]";
 const HOSTNAME_LABEL_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u;
 const RESERVED_SUFFIXES = [
   ".localhost",
@@ -17,6 +21,8 @@ export function normalizePublicAuditHostname(input: unknown): string {
   if (typeof input !== "string") invalid();
 
   const trimmed = input.trim();
+  // Regla de «%» (PROVISIONAL): se rechaza antes de cualquier decodificación.
+  if (trimmed.includes("%")) percentEncoded();
   if (trimmed.length === 0 || /[\s/:?#@\\]/u.test(trimmed)) invalid();
 
   const hostnameInput = trimmed.endsWith(".") ? trimmed.slice(0, -1) : trimmed;
@@ -58,4 +64,8 @@ export function isCanonicalPublicAuditHostname(input: unknown): input is string 
 
 function invalid(): never {
   throw new Error(INVALID_HOSTNAME_ERROR);
+}
+
+function percentEncoded(): never {
+  throw new Error(PERCENT_ENCODING_ERROR);
 }

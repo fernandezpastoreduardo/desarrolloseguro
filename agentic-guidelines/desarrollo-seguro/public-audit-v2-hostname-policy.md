@@ -3,8 +3,8 @@
 ## Estado
 
 - **Especificación** (norma 6: antes del código). Fecha: 2026-12-24.
-- **Implementación:** T1 (pruebas de paridad en `core`) está hecha. T3 (módulo canónico único), T4 (migración de admisión y job store), T5 (lectura) y T6 (wrappers web) **no** están hechas.
-- **Regla de `%` (sección 4): NO se cumple todavía en el código.** Hoy `scan-policy.normalizeHostname` y `hostname-policy.normalizePublicAuditHostname` decodifican `%` en silencio. Las pruebas de `core/src/hostname-policy-parity.spec.ts` la expresan como pendiente (`it.todo`) y no dan por buena la decodificación.
+- **Implementación:** T1 (pruebas de paridad en `core`) y T3 (módulo canónico V2 en `core/src/hostname-policy.ts`, con la regla de `%`) están hechas. T4 (migración de admisión y job store), T5 (lectura) y T6 (wrappers web) **no** están hechas: los llamadores siguen en sus implementaciones anteriores.
+- **Regla de `%` (sección 4): cumplida en el módulo canónico V2** (`normalizePublicAuditHostname` lanza `hostname_percent_encoding`). **No cumplida todavía en las capas:** admisión, lectura y web siguen con sus propios caminos hasta T4–T6. `scan-policy.normalizeHostname` (V1) no cambia y sigue decodificando `%`. Las pruebas de `core/src/hostname-policy-parity.spec.ts` verifican la regla sobre el módulo canónico.
 
 ## Alcance
 
@@ -51,7 +51,7 @@ El código nuevo `hostname_percent_encoding` se propaga tal cual en las tres cap
 - Texto visible (provisional): «Dominio no válido: no se admiten caracteres codificados con «%». [PROVISIONAL: pendiente del abogado]».
 - Esto incluye `%41` (`ex%41mple.com`), `%2E` (`example%2Ecom`) y cualquier otro `%` seguido o no de dígitos hexadecimales.
 - Se rechaza también un `%` que aparezca tras el recorte de espacios.
-- **Estado actual:** no implementado. Hoy `ex%41mple.com` → `example.com` y `example%2Ecom` → `example.com` en ambas políticas. La regla se implementa en T3 y se verifica en T4 y T5.
+- **Estado actual:** implementado en el módulo canónico V2 (T3): `ex%41mple.com` y `example%2Ecom` lanzan `hostname_percent_encoding`. El texto visible queda exportado como `HOSTNAME_PERCENT_ENCODING_MESSAGE_PROVISIONAL` en `hostname-policy.ts`. Admisión, lectura y web aún no lo aplican: se verifica en T4 y T5. `scan-policy` (V1) no cambia.
 
 ## Criterios de aceptación
 
