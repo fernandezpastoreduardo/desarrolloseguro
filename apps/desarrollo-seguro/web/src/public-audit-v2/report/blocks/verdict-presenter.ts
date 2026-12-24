@@ -1,4 +1,8 @@
 import { resolvePublicAuditFindingCopyV1, resolvePublicAuditSummaryCopyV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
+import {
+  buildPublicAuditProvisionalHttpNoteTextV1,
+  evaluatePublicAuditProvisionalHttpNoteForReportV1,
+} from "@desarrolloseguro/core/public-audit-provisional-http-note-v1";
 import { SCORE_V3_COPY, isScoreCapValue, type ScoreCapValue } from "../../copy/score-v3-copy.js";
 import { FINDING_SEVERITY_LABEL, formatAuditDate, getCauseLabel, getStageLabel } from "../public-audit-report-copy.js";
 import { legalFindingCardId } from "./legal-finding-card-id.js";
@@ -39,6 +43,12 @@ export type VerdictModel = {
   readonly coverage: { readonly resolved: number; readonly total: number } | null;
   /** Tarjeta que origina el tope, solo si el informe la pinta; `null` si no hay control que mostrar. */
   readonly capFindingTarget: CapFindingTarget | null;
+  /** Literal de nota provisional por HTTP sin cifrar en informe incompleto (T1); `null` si no aplica. */
+  readonly provisionalHttpNote: string | null;
+  /** T1 (dictamen 25): con aviso provisional la cifra no se muestra; el estado y la cobertura sí. */
+  readonly scoreHidden: boolean;
+  /** `false` cuando el aviso aplica: la nota no entra en rankings, comparativas ni medias (T1). */
+  readonly rankingEligible: boolean;
 };
 
 function selectDestination(report: PublicAuditReport): VerdictModel["destination"] {
@@ -132,6 +142,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
   const modelAdvisories = "modelAdvisories" in report ? report.modelAdvisories.length : 0;
   const score = selectScore(report);
   const capValue = selectCapValue(report, score);
+  const provisionalHttpNoteApplies = evaluatePublicAuditProvisionalHttpNoteForReportV1(report);
   return {
     hostname: report.hostname,
     destination: selectDestination(report),
@@ -148,5 +159,8 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     capValue,
     coverage: selectCoverage(report, score),
     capFindingTarget: selectCapFindingTarget(report, capValue),
+    provisionalHttpNote: buildPublicAuditProvisionalHttpNoteTextV1(provisionalHttpNoteApplies),
+    scoreHidden: provisionalHttpNoteApplies,
+    rankingEligible: !provisionalHttpNoteApplies,
   };
 }

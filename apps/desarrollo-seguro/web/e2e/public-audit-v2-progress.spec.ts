@@ -84,14 +84,15 @@ test("never shows the queue while running and never goes back across the real en
   await expect(page.getByRole("heading", { level: 2, name: "Visitar la web" })).toBeVisible();
 
   await page.clock.runFor(5_000);
-  await expect(page.getByRole("heading", { level: 2, name: "Hacer mediciones" })).toBeVisible();
-  await expect(page.getByText("En marcha")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Anotar qué ocurre" })).toBeVisible();
   await expect(page.getByText("Esperando turno")).toHaveCount(0);
 
-  // Orden canónico del motor: tras las mediciones no se da por superado «Anotar» ni «Probar el aviso».
-  await expect(track.locator("li[data-stage='capture']")).toContainText("Pendiente");
+  // Tras las mediciones, «Anotar» aparece En curso a la espera de su started real (P-4); «Probar el aviso» sigue Pendiente.
+  await expect(track.locator("li[data-stage='deterministic_checks']")).toContainText("Superado");
+  await expect(track.locator("li[data-stage='capture']")).toContainText("En curso");
   await expect(track.locator("li[data-stage='consent']")).toContainText("Pendiente");
-  await expect(track.getByText("Pendiente")).toHaveCount(4);
+  await expect(track.getByText("Pendiente")).toHaveCount(3);
+  await expect(track.getByText("En curso")).toHaveCount(1);
 
   await page.clock.runFor(5_000);
   await expect(page.getByRole("heading", { level: 2, name: "Anotar qué ocurre" })).toBeVisible();
@@ -102,6 +103,7 @@ test("never shows the queue while running and never goes back across the real en
   await page.clock.runFor(5_000);
   await expect(page.getByRole("heading", { level: 2, name: "Montar el informe" })).toBeVisible();
   await expect(track.getByText("Pendiente")).toHaveCount(0);
+  await expect(track.getByText("En curso")).toHaveCount(0);
 });
 
 test("is reachable with the keyboard and respects reduced motion", async ({ page }) => {
@@ -242,9 +244,19 @@ test.describe("follows the active stage on a phone", () => {
     await expect(page.locator(".ds-stage-now__pulse")).toHaveCount(0);
   });
 
-  test("moves only the indeterminate bar between phases (P-4)", async ({ page }) => {
+  test("glows the next step while waiting for its real start, with no bar (P-4)", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await serveJob(page, [running("deterministic_checks", "completed")]);
+    await page.goto(PROGRESS_URL);
+    await expect(page.locator("li[data-stage='capture'][aria-current='step'] .ds-stage-track__glow")).toHaveCount(1);
+    await expect(page.locator("li[data-stage='capture']")).toContainText("En curso");
+    await expect(page.locator(".ds-stage-now__transition")).toHaveCount(0);
+    expect(await animationNames(page)).not.toContain("ds-stage-now-sweep");
+  });
+
+  test("moves only the indeterminate bar once the final phase has completed (P-4)", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await serveJob(page, [running("assembly", "completed")]);
     await page.goto(PROGRESS_URL);
     await expect(page.locator(".ds-stage-now__transition")).toHaveAttribute("aria-hidden", "true");
     await expect(page.locator(".ds-stage-track__glow")).toHaveCount(0);
@@ -260,7 +272,7 @@ test.describe("follows the active stage on a phone", () => {
     expect(await glow.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe("2px");
     expect(await animationNames(page)).toEqual([]);
 
-    await serveJob(page, [running("deterministic_checks", "completed")]);
+    await serveJob(page, [running("assembly", "completed")]);
     await page.reload();
     const bar = page.locator(".ds-stage-now__transition");
     await expect(bar).toBeVisible();

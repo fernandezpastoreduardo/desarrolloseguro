@@ -44,8 +44,18 @@ describe("StageTrack", () => {
     expect(document.querySelectorAll("li:not([data-stage='consent']) .ds-stage-track__glow")).toHaveLength(0);
   });
 
-  it("glows nothing in the transition between phases, where only the panel bar moves", () => {
+  it("glows the next step as in progress after a completed one, with its animated icon and aria-current", () => {
     render(track({ progress: { stage: "deterministic_checks", code: "completed" } }));
+    expect(glows()).toHaveLength(1);
+    const next = document.querySelector("li[data-stage='capture']");
+    expect(next).toHaveAttribute("aria-current", "step");
+    expect(next).toHaveTextContent("En curso");
+    expect(next?.querySelector(".ds-stage-track__glow")).toHaveAttribute("aria-hidden", "true");
+    expect(next?.querySelector("svg.is-animated")).not.toBeNull();
+  });
+
+  it("glows nothing once the final step has completed, where only the panel bar moves", () => {
+    render(track({ progress: { stage: "assembly", code: "completed" } }));
     expect(glows()).toHaveLength(0);
     expect(document.querySelector("svg.is-animated")).toBeNull();
   });

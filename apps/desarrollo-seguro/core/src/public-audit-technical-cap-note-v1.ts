@@ -6,5 +6,5 @@ export function buildPublicAuditTechnicalCapNoteV1(cap: number): string {
   if (!Number.isInteger(cap) || cap < 1 || cap > 100) {
     throw new Error("public_audit_technical_cap_note_invalid");
   }
-  return `La evaluación global está limitada a un máximo de ${cap} sobre 100 por una deficiencia técnica acreditada, conforme a los criterios de evaluación de DesarrolloSeguro.`;
+  return `La evaluación global está limitada a un máximo de ${cap} sobre 100 por un hallazgo acreditado, conforme a los criterios de evaluación de DesarrolloSeguro.`;
 }

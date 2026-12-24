@@ -83,6 +83,14 @@ export const POSTGRES_INTEGRATION_STEPS = [
     ),
   },
   {
+    name: "public audit V2 queue lease PostgreSQL",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/public-audit-v2-queue-lease.postgres.spec.ts",
+    ),
+  },
+  {
     name: "worker PostgreSQL integration",
     args: vitest(
       "@desarrolloseguro/worker",

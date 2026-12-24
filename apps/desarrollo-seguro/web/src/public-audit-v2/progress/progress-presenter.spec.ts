@@ -37,12 +37,13 @@ describe("presentProgress", () => {
   });
 
   describe.each(PUBLIC_AUDIT_V2_STAGES.map((stage, index) => [stage, index] as const))("etapa %s", (stage, index) => {
-    it.each(CODES)("con código %s: anteriores Superado, actual traducida, siguientes Pendiente", (code) => {
+    it.each(CODES)("con código %s: anteriores Superado, actual traducida, siguientes Pendiente (la inmediata En curso si completed)", (code) => {
       const view = presentProgress(job({ progress: { stage, code } }), NOW);
       expect(view.stateLabel).toBe("Analizando");
       view.steps.forEach((step, i) => {
         if (i < index) expect(step.statusLabel).toBe("Superado");
         else if (i === index) expect(step.statusLabel).toBe(CODE_LABELS[code]);
+        else if (i === index + 1 && code === "completed") expect(step.statusLabel).toBe("En curso");
         else expect(step.statusLabel).toBe("Pendiente");
       });
       expect(view.openReport).toBeNull();
@@ -117,11 +118,48 @@ describe("presentProgress", () => {
   });
 });
 
-describe("findLastCompletedStep", () => {
-  it("returns the completed phase of a running job with nothing in progress", () => {
-    const view = presentProgress(job({ progress: { stage: "deterministic_checks", code: "completed" } }), NOW);
+describe("next phase in progress after a completed one (P-4, decision 2026-12-24)", () => {
+  const afterChecks = { progress: { stage: "deterministic_checks", code: "completed" } } as const;
+
+  it("marks the following phase as in progress while the job runs", () => {
+    const view = presentProgress(job(afterChecks), NOW);
+    const next = view.steps.find((step) => step.stage === "capture");
+    expect(next).toMatchObject({ status: "started", statusLabel: "En curso" });
+    expect(findCurrentStep(view.steps)?.stage).toBe("capture");
+    expect(view.steps.filter((step) => step.status === "started")).toHaveLength(1);
+    expect(view.steps.find((step) => step.stage === "consent")?.status).toBe("pending");
+    expect(view.motion).toEqual({ kind: "stage", stage: "capture" });
+  });
+
+  it("does not apply when queued, complete, incomplete or failed", () => {
+    expect(presentProgress(job({ ...afterChecks, state: "queued", startedAt: null }), NOW).steps.some((s) => s.status === "started")).toBe(false);
+    for (const state of ["complete", "incomplete", "failed"] as const) {
+      const view = presentProgress(job({ ...afterChecks, state }), NOW);
+      expect(view.steps.find((step) => step.stage === "capture")?.status).not.toBe("started");
+    }
+  });
+
+  it("does not invent a next phase after the final one", () => {
+    const view = presentProgress(job({ progress: { stage: "assembly", code: "completed" } }), NOW);
     expect(findCurrentStep(view.steps)).toBeNull();
-    expect(findLastCompletedStep(view)?.stage).toBe("deterministic_checks");
+    expect(view.motion).toEqual({ kind: "transition" });
+  });
+
+  it("gives way to the real started of that phase, with no change in what is shown as in progress", () => {
+    const real = presentProgress(job({ progress: { stage: "capture", code: "started" } }), NOW);
+    expect(real.steps.map((s) => s.statusLabel)).toEqual(presentProgress(job(afterChecks), NOW).steps.map((s) => s.statusLabel));
+  });
+});
+
+describe("findLastCompletedStep", () => {
+  it("returns the final completed phase of a running job with nothing in progress", () => {
+    const view = presentProgress(job({ progress: { stage: "assembly", code: "completed" } }), NOW);
+    expect(findCurrentStep(view.steps)).toBeNull();
+    expect(findLastCompletedStep(view)?.stage).toBe("assembly");
+  });
+
+  it("is null while the following phase is shown in progress", () => {
+    expect(findLastCompletedStep(presentProgress(job({ progress: { stage: "deterministic_checks", code: "completed" } }), NOW))).toBeNull();
   });
 
   it("is null when a phase is in progress, when queued and when there is no progress", () => {
@@ -138,7 +176,7 @@ describe("motion", () => {
   });
 
   it("is a transition when the job runs but no phase is in progress", () => {
-    expect(presentProgress(job({ progress: { stage: "deterministic_checks", code: "completed" } }), NOW).motion).toEqual({ kind: "transition" });
+    expect(presentProgress(job({ progress: { stage: "assembly", code: "completed" } }), NOW).motion).toEqual({ kind: "transition" });
     expect(presentProgress(job({ progress: null }), NOW).motion).toEqual({ kind: "transition" });
   });
 

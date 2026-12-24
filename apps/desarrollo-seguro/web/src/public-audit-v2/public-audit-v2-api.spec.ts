@@ -23,6 +23,7 @@ const HISTORY = [{
   completedAt: "2026-12-10T12:00:00.000Z",
   score: null,
   methodology: "previous",
+  provisionalHttpNote: false,
 }];
 
 describe("public audit V2 read API", () => {
@@ -54,8 +55,21 @@ describe("public audit V2 read API", () => {
     await expect(api.loadHistory(HOST)).resolves.toEqual(mixed);
   });
 
+  it("treats a missing provisionalHttpNote as false for deployments without the field", async () => {
+    const legacy: Record<string, unknown> = { ...HISTORY[0]! };
+    delete legacy.provisionalHttpNote;
+    const api = createPublicAuditV2ReadApi(vi.fn(async () => Response.json([legacy])));
+    await expect(api.loadHistory(HOST)).resolves.toEqual([{ ...legacy, provisionalHttpNote: false }]);
+  });
+
+  it("keeps provisionalHttpNote true when the API sends it", async () => {
+    const api = createPublicAuditV2ReadApi(vi.fn(async () => Response.json([{ ...HISTORY[0]!, provisionalHttpNote: true }])));
+    await expect(api.loadHistory(HOST)).resolves.toEqual([{ ...HISTORY[0]!, provisionalHttpNote: true }]);
+  });
+
   it.each([
     ["another hostname", [{ ...HISTORY[0]!, hostname: "other.example.org" }]],
+    ["non-boolean provisionalHttpNote", [{ ...HISTORY[0]!, provisionalHttpNote: "yes" }]],
     ["extra fields", [{ ...HISTORY[0]!, rawPayload: "cookie=secret" }]],
     ["invalid score", [{ ...HISTORY[0]!, score: 101 }]],
     ["missing methodology", [{ reportId: REPORT_ID, hostname: HOST, status: "incomplete", completedAt: "2026-12-10T12:00:00.000Z", score: null }]],
