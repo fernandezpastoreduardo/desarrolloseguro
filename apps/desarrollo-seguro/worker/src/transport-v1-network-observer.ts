@@ -1,6 +1,6 @@
 import type { LookupFunction } from "node:net";
 import type { DetailedPeerCertificate } from "node:tls";
-import { buildTlsCertificateForensicsV1, type TlsCertificateForensicsV1 } from "@desarrolloseguro/core";
+import { parseTlsCertificateForensicsWireV1, type TlsCertificateForensicsInputV1 } from "@desarrolloseguro/core";
 import { summarizeTlsPeerCertificateChainV1 } from "./transport-v1-certificate-forensics.js";
 import {
   createEgressAuthorizedLookup,
@@ -61,8 +61,6 @@ export type TransportV1NetworkObserverDependencies = {
   allowCustomTargetPath?: boolean;
   publicPolicyFetchDocument?: PublicPolicyFetchDocument;
   diagnosticWriter?: NetworkProbeDiagnosticWriter;
-  /** Internal sink for the certificate forensic record (TLS-E). Never part of the published evidence. */
-  certificateForensicsReceiver?: (record: TlsCertificateForensicsV1) => void | Promise<void>;
 };
 
 /**
@@ -139,11 +137,13 @@ export function createTransportV1NetworkObserver(
             bytesCount = error.bytesCount;
           }
         }
-        if (dependencies.certificateForensicsReceiver !== undefined && forensicsSource !== undefined) {
-          // Un fallo al construir o guardar el registro no tumba el análisis; solo deja su código, sin datos del certificado.
+        // El registro viaja solo en el canal interno de la sonda, nunca en `evidence`. Un registro mal formado no tumba
+        // el análisis y su log solo lleva el código, sin datos del certificado.
+        let certificateForensics: TlsCertificateForensicsInputV1 | undefined;
+        if (forensicsSource !== undefined) {
           try {
             const chain = summarizeTlsPeerCertificateChainV1(forensicsSource.peer);
-            await dependencies.certificateForensicsReceiver(buildTlsCertificateForensicsV1({
+            certificateForensics = parseTlsCertificateForensicsWireV1({
               host: hostname,
               observedAt: new Date().toISOString(),
               authorizationErrorCode: forensicsSource.authorizationError,
@@ -151,9 +151,9 @@ export function createTransportV1NetworkObserver(
               leaf: chain.leaf,
               chainSha256: chain.chainSha256,
               trustStore: dependencies.httpsCa === undefined ? "node_default_root_store" : "custom_ca_bundle",
-            }));
+            });
           } catch {
-            diagnosticWriter(JSON.stringify({ type: "tls_certificate_forensics_store_failed", hostname }));
+            diagnosticWriter(JSON.stringify({ type: "tls_certificate_forensics_record_invalid" }));
           }
         }
         return {
@@ -161,6 +161,7 @@ export function createTransportV1NetworkObserver(
           evidence: reason === undefined ? strict.evidence : { ...strict.evidence, certificateFailureReason: reason },
           requestsCount: strict.requestsCount + requestsCount,
           bytesCount: strict.bytesCount + bytesCount,
+          ...(certificateForensics === undefined ? {} : { certificateForensics }),
         };
       };
       const negotiated = await collectProbe(

@@ -1,7 +1,10 @@
 import {
+  buildTlsCertificateForensicsV1,
   evaluateVerdict,
   normalizeHostname,
   sanitizeScanObservations,
+  type TlsCertificateForensicsInputV1,
+  type TlsCertificateForensicsV1,
   type ScanFailureDiagnostic,
   type ScanFailureCode,
   createInitialPublicAuditProgress,
@@ -44,8 +47,13 @@ export type ScanJobOutcome =
   | "retrying"
   | "failed";
 
+/** Destino del registro interno TLS-E (solo proceso de confianza). Lo implementa el almacén de persistencia. */
+export type TlsCertificateForensicsSink = {
+  save(jobId: string, record: TlsCertificateForensicsV1): Promise<void>;
+};
+
 export type ScanJobTelemetryEvent = {
-  type: "scan_job_outcome" | "scan_job_error" | "scan_job_failure";
+  type: "scan_job_outcome" | "scan_job_error" | "scan_job_failure" | "tls_certificate_forensics_store_failed";
   outcome?: ScanJobOutcome;
   code?: ScanJobErrorCode;
   stage?: ScanJobProcessingStage;
@@ -100,6 +108,7 @@ export class ScanJobProcessor {
     private readonly heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS,
     private readonly telemetry?: ScanJobTelemetry,
     private readonly leaseRecoveryIntervalMs = DEFAULT_LEASE_RECOVERY_INTERVAL_MS,
+    private readonly tlsCertificateForensics?: TlsCertificateForensicsSink,
   ) {}
 
   async processNext(): Promise<ScanJobOutcome> {
@@ -241,7 +250,9 @@ export class ScanJobProcessor {
 
       resultStage = "persist_success";
       setStage("persist_success");
-      const persistedResult = { ...result };
+      // El registro TLS-E no forma parte del resultado persistido: se separa aquí y se guarda tras completar el análisis.
+      const { tlsCertificateForensics, ...resultWithoutForensics } = result;
+      const persistedResult = { ...resultWithoutForensics };
       delete persistedResult.publicPolicyDiscoveredDocuments;
       await this.store.completeScan({
         ...persistedResult,
@@ -251,6 +262,7 @@ export class ScanJobProcessor {
         hostname: claimed.hostname,
         profileVersion: claimed.profileVersion,
       });
+      await this.storeTlsCertificateForensics(claimed, tlsCertificateForensics);
       return "completed";
     } catch (error) {
       if (error instanceof ScanLeaseLostError) {
@@ -278,6 +290,32 @@ export class ScanJobProcessor {
         if (failureError instanceof ScanLeaseLostError) return "lease_lost";
         throw failureError;
       }
+    }
+  }
+
+  /**
+   * Guarda el registro TLS-E de un análisis ya completado. El jobId lo pone este proceso, nunca el ejecutor. Un fallo
+   * (registro inválido o almacén caído) no cambia el resultado del análisis y solo deja el evento, sin datos del
+   * certificado.
+   */
+  private async storeTlsCertificateForensics(
+    claimed: ClaimedScanJob,
+    wire: TlsCertificateForensicsInputV1 | undefined,
+  ): Promise<void> {
+    if (wire === undefined || this.tlsCertificateForensics === undefined) return;
+    const jobId = claimed.id;
+    const startedAt = performance.now();
+    try {
+      const record = buildTlsCertificateForensicsV1(wire);
+      // El registro debe describir el host del trabajo reclamado: un ejecutor no puede colgarlo de otro host.
+      if (record.host !== claimed.hostname) throw new TypeError("tls_certificate_forensics_host_mismatch");
+      await this.tlsCertificateForensics.save(jobId, record);
+    } catch {
+      this.telemetry?.({
+        type: "tls_certificate_forensics_store_failed",
+        jobId,
+        durationMs: performance.now() - startedAt,
+      });
     }
   }
 

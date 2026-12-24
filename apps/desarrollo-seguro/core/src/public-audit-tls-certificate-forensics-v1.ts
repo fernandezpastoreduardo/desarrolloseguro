@@ -96,6 +96,46 @@ export function buildTlsCertificateForensicsV1(input: TlsCertificateForensicsInp
   };
 }
 
+/**
+ * Valida el registro que llega por el canal del ejecutor (broker → ejecutor → proceso de confianza). Solo admite la
+ * forma de entrada: sin `jobId` (lo asigna el proceso de confianza) y sin `expiresAt` (lo deriva `buildTlsCertificate
+ * ForensicsV1`). Cualquier otro valor se rechaza con TypeError; nunca se completa por defecto.
+ */
+export function parseTlsCertificateForensicsWireV1(value: unknown): TlsCertificateForensicsInputV1 {
+  if (!isPlainRecord(value)) throw new TypeError("forensic wire record must be a plain object");
+  const record = buildTlsCertificateForensicsV1(value as TlsCertificateForensicsInputV1);
+  return {
+    host: record.host,
+    observedAt: record.observedAt,
+    authorizationErrorCode: record.authorizationErrorCode,
+    derivedCategory: record.derivedCategory,
+    leaf: record.leaf,
+    chainSha256: record.chainSha256,
+    trustStore: record.trustStore,
+  };
+}
+
+/**
+ * Variante tolerante para los puntos de paso del canal: un registro que no cumple la forma estricta se descarta
+ * (null) sin tumbar el análisis. Quien lo descarta no registra su contenido.
+ */
+export function readTlsCertificateForensicsWireV1(value: unknown): TlsCertificateForensicsInputV1 | null {
+  try {
+    return parseTlsCertificateForensicsWireV1(value);
+  } catch {
+    return null;
+  }
+}
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.getPrototypeOf(value) === Object.prototype
+  );
+}
+
 function buildLeaf(leaf: TlsCertificateLeafFactsV1): TlsCertificateLeafFactsV1 {
   if (!Array.isArray(leaf.subjectAltNames) || leaf.subjectAltNames.length > MAX_SUBJECT_ALT_NAMES) {
     throw new TypeError("leaf.subjectAltNames must be a list of at most 100 entries");

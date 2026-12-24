@@ -1,5 +1,5 @@
 import { parseTransportV1HstsPolicyWire } from "./transport-v1-hsts-policy-wire.js";
-import { normalizeHostname } from "@desarrolloseguro/core";
+import { normalizeHostname, readTlsCertificateForensicsWireV1, type TlsCertificateForensicsInputV1 } from "@desarrolloseguro/core";
 import type {
   TransportV1Evidence,
   TransportV1ObservationSource,
@@ -197,7 +197,7 @@ function hasUnsafeTargetPathCharacters(value: string): boolean {
   });
 }
 
-const PROBE_RESULT_KEYS = new Set(["evidence", "requestsCount", "bytesCount", "errorCode", "hstsPolicy"]);
+const PROBE_RESULT_KEYS = new Set(["evidence", "requestsCount", "bytesCount", "errorCode", "hstsPolicy", "certificateForensics"]);
 
 function validateProbeResult(
   input: unknown,
@@ -246,7 +246,18 @@ function validateProbeResult(
       ? { errorCode: candidate.errorCode as PinnedTransportErrorCode }
       : {}),
     ...(hstsPolicy ? { hstsPolicy } : {}),
+    ...readCertificateForensicsFromProbe(candidate, operation),
   };
+}
+
+// El registro TLS-E solo viaja desde la sonda tls y con la forma estricta; si no la cumple se descarta sin tumbar la sonda.
+function readCertificateForensicsFromProbe(
+  candidate: Record<string, unknown>,
+  operation: TransportV1ProbeOperation,
+): { certificateForensics?: TlsCertificateForensicsInputV1 } {
+  if (operation !== "tls" || !Object.hasOwn(candidate, "certificateForensics")) return {};
+  const record = readTlsCertificateForensicsWireV1(candidate.certificateForensics);
+  return record === null ? {} : { certificateForensics: record };
 }
 
 function validateEvidence(input: unknown): TransportV1Evidence {

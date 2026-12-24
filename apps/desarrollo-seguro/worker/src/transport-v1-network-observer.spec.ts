@@ -663,8 +663,7 @@ describe("certificate failure diagnosis", () => {
     expect(unknown.evidence).toEqual({});
   });
 
-  it("hands the internal forensic record to the receiver and keeps it out of the published evidence", async () => {
-    const received: unknown[] = [];
+  it("returns the internal forensic record in the tls probe result and keeps it out of the published evidence", async () => {
     const factory = certificatePeerFactory("CERT_HAS_EXPIRED", FORENSIC_LEAF_FINGERPRINT);
     const result = await createTransportV1NetworkObserver({
       diagnosticWriter: vi.fn(),
@@ -672,15 +671,11 @@ describe("certificate failure diagnosis", () => {
       lookupFactory: () => vi.fn(),
       httpsRequestFactory: factory,
       diagnoseCertificateFailure: true,
-      certificateForensicsReceiver: (record) => {
-        received.push(record);
-      },
     }).observeTls(HOSTNAME, new AbortController().signal);
 
     expect(result.evidence).toEqual({ certificateFailureReason: "expired" });
-    expect(JSON.stringify(result)).not.toContain(FORENSIC_LEAF_FINGERPRINT);
-    expect(received).toHaveLength(1);
-    expect(received[0]).toMatchObject({
+    expect(JSON.stringify(result.evidence)).not.toContain(FORENSIC_LEAF_FINGERPRINT);
+    expect(result.certificateForensics).toMatchObject({
       host: HOSTNAME,
       authorizationErrorCode: "CERT_HAS_EXPIRED",
       derivedCategory: "expired",
@@ -688,32 +683,14 @@ describe("certificate failure diagnosis", () => {
       chainSha256: [FORENSIC_LEAF_FINGERPRINT],
       trustStore: "node_default_root_store",
     });
+    expect(result.certificateForensics).not.toHaveProperty("expiresAt");
   });
 
-  it("does not build a forensic record when the receiver is absent", async () => {
+  it("returns no forensic record when the diagnosis is off", async () => {
     const factory = certificatePeerFactory("CERT_HAS_EXPIRED", FORENSIC_LEAF_FINGERPRINT);
-    const result = await observe(factory, true);
-    expect(result.evidence).toEqual({ certificateFailureReason: "expired" });
-  });
-
-  it("keeps the analysis when the forensic store fails and logs only the failure code", async () => {
-    const diagnosticWriter = vi.fn();
-    const factory = certificatePeerFactory("CERT_HAS_EXPIRED", FORENSIC_LEAF_FINGERPRINT);
-    const result = await createTransportV1NetworkObserver({
-      diagnosticWriter,
-      dnsResolver: vi.fn().mockResolvedValue(PUBLIC_ADDRESSES),
-      lookupFactory: () => vi.fn(),
-      httpsRequestFactory: factory,
-      diagnoseCertificateFailure: true,
-      certificateForensicsReceiver: async () => {
-        throw new Error(`database rejected ${FORENSIC_LEAF_FINGERPRINT}`);
-      },
-    }).observeTls(HOSTNAME, new AbortController().signal);
-
-    expect(result.errorCode).toBe("tls_certificate_invalid");
-    expect(result.evidence).toEqual({ certificateFailureReason: "expired" });
-    expect(diagnosticWriter).toHaveBeenCalledWith(expect.stringContaining("tls_certificate_forensics_store_failed"));
-    expect(diagnosticWriter.mock.calls.flat().join("\n")).not.toContain(FORENSIC_LEAF_FINGERPRINT);
+    const result = await observe(factory, false);
+    expect(result.evidence).toEqual({});
+    expect(result.certificateForensics).toBeUndefined();
   });
 });
 

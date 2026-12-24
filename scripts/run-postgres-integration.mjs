@@ -132,6 +132,14 @@ export const POSTGRES_INTEGRATION_STEPS = [
       "src/tls-certificate-forensics-store.postgres.spec.ts",
     ),
   },
+  {
+    name: "TLS certificate forensics processor PostgreSQL",
+    args: vitest(
+      "@desarrolloseguro/worker",
+      "vitest.postgres.config.ts",
+      "src/scan-job-processor.tls-forensics.postgres.spec.ts",
+    ),
+  },
 ];
 
 export function runPostgresIntegration(

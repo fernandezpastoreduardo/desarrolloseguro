@@ -13,6 +13,7 @@ import { PublicScanDomainResolver } from "./public-scan-domain-resolution.js";
 import type { EnsureScanInput, EnsureScanResult, ScanEnrollment } from "./scan-admission-contract.js";
 export type { EnsureScanInput, EnsureScanResult, ScanEnrollment } from "./scan-admission-contract.js";
 export { ScanLeaseLostError } from "./scan-job-lease-store.js";
+export { PostgresTlsCertificateForensicsStore } from "./tls-certificate-forensics-store.js";
 export {
   assertCanonicalScanHostname,
   SCAN_HOSTNAME_ERROR_CODES,

@@ -1,4 +1,4 @@
-import type { PublicAuditHstsPolicyV2 } from "@desarrolloseguro/core";
+import type { PublicAuditHstsPolicyV2, TlsCertificateForensicsInputV1 } from "@desarrolloseguro/core";
 import { randomUUID } from "node:crypto";
 import {
   assessPublicPolicyTransparency,
@@ -76,6 +76,8 @@ export type TransportV1ProbeResult = {
   errorCode?: PinnedTransportErrorCode;
   /** Solo la sonda `headers` con TLS autorizado. Canal aparte de la evidencia: no entra en `evidence`. */
   hstsPolicy?: PublicAuditHstsPolicyV2;
+  /** Solo la sonda `tls` con diagnóstico de certificado (TLS-E). Canal interno: no entra en `evidence` ni en métricas. */
+  certificateForensics?: TlsCertificateForensicsInputV1;
 };
 
 export type TransportV1ScanJob = Pick<
@@ -324,6 +326,9 @@ export class TransportV1NetworkExecutor {
       ...(publicPolicyTransparencyAssessment ? { publicServiceDeclarations } : {}),
       ...(publicPolicyTransparencyAssessment ? { publicPolicyDiscoveredDocuments } : {}),
       ...(profileVersion === "transport-v1" && probes[4]?.hstsPolicy ? { transportHsts: probes[4].hstsPolicy } : {}),
+      ...(profileVersion === "transport-v1" && probes[1]?.certificateForensics
+        ? { tlsCertificateForensics: probes[1].certificateForensics }
+        : {}),
       metrics: {
         requestsCount: probes.reduce((sum, probe) => sum + (probe?.requestsCount ?? 0), 0),
         bytesCount: probes.reduce((sum, probe) => sum + (probe?.bytesCount ?? 0), 0),

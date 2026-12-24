@@ -1,5 +1,5 @@
 import { parseTransportV1HstsPolicyWire } from "./transport-v1-hsts-policy-wire.js";
-import { normalizeHostname, parseScanTargetUrl, SCAN_FAILURE_CODES, parseFirstEntryPolicyAccess, parseLegalCookieFindings, parsePrivacyAssessment, parsePublicPolicyTransparencyAssessment, parsePublicServiceComparison, parsePublicServiceDeclarations, parseScanFailureDiagnostic, type ScanFailureCode, type ScanFailureDiagnostic } from "@desarrolloseguro/core";
+import { normalizeHostname, parseScanTargetUrl, readTlsCertificateForensicsWireV1, SCAN_FAILURE_CODES, parseFirstEntryPolicyAccess, parseLegalCookieFindings, parsePrivacyAssessment, parsePublicPolicyTransparencyAssessment, parsePublicServiceComparison, parsePublicServiceDeclarations, parseScanFailureDiagnostic, type ScanFailureCode, type ScanFailureDiagnostic } from "@desarrolloseguro/core";
 import type { ScanCheck, ScanRunInput } from "@desarrolloseguro/persistence";
 import { isNetworkProbeFailureList, type NetworkProbeFailure } from "./transport-v1-probe-failure-contract.js";
 import { isScanProfileVersion, type ScanProfileVersion } from "./scan-profile-contract.js";
@@ -248,6 +248,12 @@ function parseExecutorResult(
       : parseFirstEntryPolicyAccess(value.firstEntryPolicyAccess);
     if (value.firstEntryPolicyAccess !== null && !access) throw new Error("executor_result_invalid");
     result.firstEntryPolicyAccess = access;
+  }
+  if (value.tlsCertificateForensics !== undefined && profileVersion === "transport-v1") {
+    // Registro TLS-E: solo forma estricta y sin jobId (lo asigna el proceso de confianza). Si no cumple, se descarta
+    // sin tumbar el análisis; el contenido del registro nunca se registra.
+    const record = readTlsCertificateForensicsWireV1(value.tlsCertificateForensics);
+    if (record !== null) result.tlsCertificateForensics = record;
   }
   return result;
 }

@@ -20,6 +20,7 @@ test("runs provisioner suites separately before restoring runtime roles", () => 
     "public audit V2 queue consumer PostgreSQL integration",
     "scan admission hostname canonicality PostgreSQL",
     "TLS certificate forensics PostgreSQL",
+    "TLS certificate forensics processor PostgreSQL",
   ]);
   assert.notEqual(
     POSTGRES_INTEGRATION_STEPS[2].args,

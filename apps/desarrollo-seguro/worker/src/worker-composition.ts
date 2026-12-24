@@ -1,5 +1,5 @@
 import { Pool } from "pg";
-import { PostgresScanStore } from "@desarrolloseguro/persistence";
+import { PostgresScanStore, PostgresTlsCertificateForensicsStore } from "@desarrolloseguro/persistence";
 import { PostgresProviderCatalogStore } from "@desarrolloseguro/persistence/provider-catalog";
 import { RuntimeCoordinatorExecutor } from "./runtime-coordinator-executor.js";
 import { createPublicAuditV2TransportRunner } from "./public-audit-v2-transport-runner.js";
@@ -70,6 +70,8 @@ export function createScanWorker(
     undefined,
     undefined,
     createJsonLineScanJobTelemetry(writeTelemetry),
+    undefined,
+    new PostgresTlsCertificateForensicsStore(pool),
   );
 
   return {

@@ -5,7 +5,8 @@
 
 CREATE TABLE public.ds_tls_certificate_forensics (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  job_id uuid NOT NULL REFERENCES public.ds_public_audit_jobs(id) ON DELETE CASCADE,
+  -- Trabajo de escaneo que reclama y completa ScanJobProcessor (public.ds_scan_jobs, migración 001).
+  job_id uuid NOT NULL REFERENCES public.ds_scan_jobs(id) ON DELETE CASCADE,
   host text NOT NULL CHECK (length(host) BETWEEN 1 AND 256),
   observed_at timestamptz NOT NULL,
   expires_at timestamptz NOT NULL,

@@ -62,9 +62,10 @@ async function createJob(admin: Pool, hostname: string): Promise<string> {
     "INSERT INTO ds_domains (hostname, enrollment, profile_version) VALUES ($1, 'on_demand', 'public-audit-v1')",
     [hostname],
   );
+  // El trabajo ligado es el de ScanJobProcessor (ds_scan_jobs), no ds_public_audit_jobs.
   const job = await admin.query<{ id: string }>(
-    "INSERT INTO ds_public_audit_jobs (hostname, target_url) VALUES ($1, $2) RETURNING id",
-    [hostname, `https://${hostname}/`],
+    "INSERT INTO ds_scan_jobs (hostname, profile_version, trigger, state) VALUES ($1, 'public-audit-v1', 'requested', 'queued') RETURNING id",
+    [hostname],
   );
   return job.rows[0]!.id;
 }

@@ -1,10 +1,10 @@
 import { parseTransportV1HstsPolicyWire } from "./transport-v1-hsts-policy-wire.js";
-const PROBE_RESULT_WIRE_KEYS = new Set(["evidence", "requestsCount", "bytesCount", "errorCode", "hstsPolicy"]);
+const PROBE_RESULT_WIRE_KEYS = new Set(["evidence", "requestsCount", "bytesCount", "errorCode", "hstsPolicy", "certificateForensics"]);
 import { randomUUID } from "node:crypto";
 import { chmod, stat } from "node:fs/promises";
 import { createConnection, createServer, type Server, type Socket } from "node:net";
 import { dirname } from "node:path";
-import { normalizeHostname } from "@desarrolloseguro/core";
+import { normalizeHostname, readTlsCertificateForensicsWireV1, type TlsCertificateForensicsInputV1 } from "@desarrolloseguro/core";
 import {
   createTransportV1EgressBroker,
   type TransportV1BrokerRequest,
@@ -259,7 +259,18 @@ async function requestOperation(
       ? { errorCode: response.result.errorCode as TransportV1ProbeResult["errorCode"] }
       : {}),
     ...(hstsPolicy ? { hstsPolicy } : {}),
+    ...readCertificateForensicsFromWire(response.result, request.operation),
   };
+}
+
+// Mismo criterio que el broker: el registro TLS-E solo desde la sonda tls y con forma estricta; si no, se descarta.
+function readCertificateForensicsFromWire(
+  result: Record<string, unknown>,
+  operation: TransportV1ProbeOperation,
+): { certificateForensics?: TlsCertificateForensicsInputV1 } {
+  if (operation !== "tls" || !Object.hasOwn(result, "certificateForensics")) return {};
+  const record = readTlsCertificateForensicsWireV1(result.certificateForensics);
+  return record === null ? {} : { certificateForensics: record };
 }
 
 function exchange(

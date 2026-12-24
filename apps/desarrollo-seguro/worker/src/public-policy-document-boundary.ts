@@ -1,4 +1,4 @@
-import type { PublicAuditHstsPolicyV2 } from "@desarrolloseguro/core";
+import type { PublicAuditHstsPolicyV2, TlsCertificateForensicsInputV1 } from "@desarrolloseguro/core";
 import { normalizeHostname } from "@desarrolloseguro/core";
 import type { ScanRunInput } from "@desarrolloseguro/persistence";
 
@@ -31,6 +31,11 @@ export type ScanExecutorResult = Omit<ScanRunInput, "jobId" | "leaseToken" | "ho
   publicPolicyDiscoveredDocuments?: PublicPolicyDiscoveredDocument[];
   /** Solo transport-v1: política HSTS de la respuesta HTTPS final. Fuera de `checks`; no se persiste como evidencia. */
   transportHsts?: PublicAuditHstsPolicyV2;
+  /**
+   * Solo transport-v1: registro interno del certificado no válido (TLS-E), forma de entrada sin jobId ni caducidad.
+   * Lo guarda el proceso de confianza tras completar el análisis; nunca se persiste como parte del resultado.
+   */
+  tlsCertificateForensics?: TlsCertificateForensicsInputV1;
 };
 
 const MAX_DOCUMENTS = 40;
