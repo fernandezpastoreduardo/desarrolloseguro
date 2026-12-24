@@ -25,6 +25,13 @@ export const TECH_CATALOG_SEED_ENTRIES: readonly TechCatalogEntry[] = [
       { hostname: "google-analytics.com", pathPrefix: "/g/collect" },
       { hostname: "analytics.google.com", pathPrefix: "/g/collect" },
     ],
+    // Dictamen 34, B2: la cookie se reconoce solo con contexto de Google Analytics o de Google Tag (gtag/js).
+    // No es un contexto la etiqueta de Tag Manager (gtm.js). No se usan los endpoints retirados para confirmarlo.
+    contextEvidence: [
+      { hostname: "google-analytics.com" },
+      { hostname: "analytics.google.com" },
+      { hostname: "googletagmanager.com", pathPrefix: "/gtag/js" },
+    ],
     purpose: "individualized_tracking",
     purposeDescription: "Medición con identificador de cliente persistente (cookie _ga y parámetro cid del endpoint /g/collect).",
     // No verificado en la lista de proveedores del TCF: no se asigna identificador.

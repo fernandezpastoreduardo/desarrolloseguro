@@ -35,6 +35,16 @@ export type TechCatalogStorageMatcher = {
   names: readonly string[];
 };
 
+/**
+ * Prueba de contexto para cookies o claves: una petición observada en el mismo contexto que confirme la tecnología
+ * (por ejemplo, Google Analytics o Google Tag). Host o subdominio; ruta opcional por segmentos. Es independiente de
+ * los endpoints de la entrada: la cookie y la petición son comprobaciones separadas.
+ */
+export type TechCatalogContextEvidence = {
+  hostname: string;
+  pathPrefix?: string;
+};
+
 /** Endpoint específico: host (o subdominio del host) más prefijo de ruta por segmentos. */
 export type TechCatalogEndpoint = {
   hostname: string;
@@ -58,6 +68,11 @@ export type TechCatalogEntry = {
   /** Dominios que pertenecen a la tecnología (host exacto o subdominio). Los endpoints deben caer dentro. */
   hostnames: readonly string[];
   endpoints: readonly TechCatalogEndpoint[];
+  /**
+   * Opcional. Si existe, la entrada solo cuenta en un contexto que tenga al menos una petición que coincida con una de
+   * estas pruebas (dictamen 34, B2). Si no existe, la entrada no exige contexto.
+   */
+  contextEvidence?: readonly TechCatalogContextEvidence[];
   purpose: TechCatalogPurpose;
   /** Finalidad documentada en la fuente, en texto breve. */
   purposeDescription: string;

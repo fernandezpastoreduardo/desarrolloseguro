@@ -17,7 +17,12 @@ import type {
 } from "./public-audit-v2-li-candidate-types.js";
 import { lookupTechCatalog } from "./public-audit-v2-tech-catalog-lookup.js";
 import type { TechCatalog } from "./public-audit-v2-tech-catalog.js";
-import type { TechCatalogEntry, TechCatalogLookupResult, TechCatalogQuery } from "./public-audit-v2-tech-catalog-types.js";
+import type {
+  TechCatalogEntry,
+  TechCatalogLookupResult,
+  TechCatalogQuery,
+  TechCatalogContextEvidence,
+} from "./public-audit-v2-tech-catalog-types.js";
 
 type LinkedPair = { providerId: string; purpose: "individualized_tracking" };
 
@@ -75,7 +80,11 @@ function evaluateContext(context: PublicAuditV2LiCandidateContext, catalog: Tech
   }
 
   // Tecnología catalogada que no es comprobación: `technical_check` no forma parte de la correspondencia.
-  const tracking = cataloguedEntries(lookups).filter((entry) => entry.purpose !== "technical_check");
+  // Dictamen 34, B2: una entrada con pruebas de contexto (cookie _ga) solo cuenta si el mismo contexto la confirma.
+  const requests = observedRequests(context);
+  const tracking = cataloguedEntries(lookups).filter(
+    (entry) => entry.purpose !== "technical_check" && hasContextConfirmation(entry, requests),
+  );
   if (tracking.length === 0) return { status: "not_linked", reason: "no_catalogued_tracking" };
 
   const providers = unique(tracking.map((entry) => entry.providerId));
@@ -110,6 +119,28 @@ function queriesOf(context: PublicAuditV2LiCandidateContext): TechCatalogQuery[]
     (item): TechCatalogQuery => ({ kind: "endpoint", hostname: item.hostname, pathname: item.pathname }),
   );
   return [...storage, ...endpoints];
+}
+
+type ObservedRequest = { hostname: string; pathname: string };
+
+function observedRequests(context: PublicAuditV2LiCandidateContext): readonly ObservedRequest[] {
+  return context.techActivity.status === "measured" ? context.techActivity.requests : [];
+}
+
+/** Sin pruebas de contexto, la entrada no exige confirmación. Con ellas, una petición del contexto debe coincidir. */
+function hasContextConfirmation(entry: TechCatalogEntry, requests: readonly ObservedRequest[]): boolean {
+  const evidence = entry.contextEvidence;
+  if (evidence === undefined || evidence.length === 0) return true;
+  return requests.some((request) => evidence.some((test) => evidenceMatches(test, request)));
+}
+
+function evidenceMatches(test: TechCatalogContextEvidence, request: ObservedRequest): boolean {
+  const hostname = request.hostname.toLowerCase();
+  const hostMatches = hostname === test.hostname || hostname.endsWith(`.${test.hostname}`);
+  if (!hostMatches) return false;
+  if (test.pathPrefix === undefined) return true;
+  const pathname = request.pathname.toLowerCase();
+  return pathname === test.pathPrefix || pathname.startsWith(`${test.pathPrefix}/`);
 }
 
 function cataloguedEntries(lookups: readonly TechCatalogLookupResult[]): TechCatalogEntry[] {

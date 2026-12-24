@@ -27,6 +27,15 @@ describe("tech catalog seed", () => {
     expect(ga.legalBasis).toBe("No declarado en la fuente primaria.");
   });
 
+  it("B2: la cookie _ga exige contexto de Google Analytics o Google Tag (gtag/js), no de Tag Manager", () => {
+    const [ga] = TECH_CATALOG_SEED_ENTRIES;
+    expect(ga.contextEvidence).toEqual([
+      { hostname: "google-analytics.com" },
+      { hostname: "analytics.google.com" },
+      { hostname: "googletagmanager.com", pathPrefix: "/gtag/js" },
+    ]);
+  });
+
   it("classifies the GA client cookie and the /g/collect endpoint as individualized tracking", () => {
     const byCookie = lookupTechCatalog(SEED_CATALOG, {
       kind: "storage", type: "cookie", name: "_ga",

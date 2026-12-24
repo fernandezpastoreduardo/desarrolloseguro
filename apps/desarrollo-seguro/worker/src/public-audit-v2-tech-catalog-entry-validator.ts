@@ -7,6 +7,7 @@ import {
   TECH_CATALOG_PURPOSES,
   TECH_CATALOG_SCOPES,
   TECH_CATALOG_STORAGE_TYPES,
+  type TechCatalogContextEvidence,
   type TechCatalogEndpoint,
   type TechCatalogEntry,
   type TechCatalogStorageMatcher,
@@ -33,7 +34,7 @@ import {
 } from "./public-audit-v2-tech-catalog-primitives.js";
 
 const ENTRY_FIELDS = [
-  "providerId", "product", "storage", "scope", "hostnames", "endpoints", "purpose", "purposeDescription",
+  "providerId", "product", "storage", "scope", "hostnames", "endpoints", "contextEvidence", "purpose", "purposeDescription",
   "tcf", "primarySourceUrl", "legalBasis", "exceptions", "reviewedAt", "ruleVersion", "confidence",
 ] as const;
 
@@ -64,6 +65,8 @@ export function validateTechCatalogEntry(path: string, value: unknown): EntryVal
   const scope = fields.take(checkEnum(`${path}.scope`, raw.scope, TECH_CATALOG_SCOPES));
   const hostnames = fields.take(checkList(`${path}.hostnames`, raw.hostnames, { min: 1, max: 10 }, checkHostname));
   const endpoints = fields.take(validateEndpoints(`${path}.endpoints`, raw.endpoints, hostnames ?? []));
+  const contextEvidence =
+    raw.contextEvidence === undefined ? undefined : fields.take(validateContextEvidence(`${path}.contextEvidence`, raw.contextEvidence));
   const purpose = fields.take(checkEnum(`${path}.purpose`, raw.purpose, TECH_CATALOG_PURPOSES));
   const purposeDescription = fields.take(checkText(`${path}.purposeDescription`, raw.purposeDescription, { min: 10, max: 300 }));
   const tcf = fields.take(validateTcf(`${path}.tcf`, raw.tcf));
@@ -90,6 +93,7 @@ export function validateTechCatalogEntry(path: string, value: unknown): EntryVal
       scope: scope!,
       hostnames: hostnames!,
       endpoints: endpoints!,
+      ...(contextEvidence === undefined ? {} : { contextEvidence }),
       purpose: purpose!,
       purposeDescription: purposeDescription!,
       tcf: tcf!,
@@ -134,6 +138,23 @@ function validateEndpoints(
     }
     if (errors.length > 0) return { ok: false, errors };
     return ok({ hostname: hostname.ok ? hostname.value : "", pathPrefix: pathPrefix.ok ? pathPrefix.value : "" });
+  });
+}
+
+/** Pruebas de contexto: host y, si se indica, prefijo de ruta. Un host de prueba puede ser ajeno a los de la entrada. */
+function validateContextEvidence(path: string, value: unknown): CheckResult<TechCatalogContextEvidence[]> {
+  return checkList(path, value, { min: 1, max: 5 }, (itemPath, item) => {
+    const record = checkRecord(itemPath, item);
+    if (!record.ok) return record;
+    const errors = checkKnownFields(itemPath, record.value, ["hostname", "pathPrefix"]);
+    const hostname = checkHostname(`${itemPath}.hostname`, record.value.hostname);
+    if (!hostname.ok) errors.push(...hostname.errors);
+    const hasPath = record.value.pathPrefix !== undefined;
+    const pathPrefix = hasPath ? checkPathPrefix(`${itemPath}.pathPrefix`, record.value.pathPrefix) : undefined;
+    if (pathPrefix && !pathPrefix.ok) errors.push(...pathPrefix.errors);
+    if (errors.length > 0 || !hostname.ok) return { ok: false, errors };
+    if (pathPrefix?.ok) return ok({ hostname: hostname.value, pathPrefix: pathPrefix.value });
+    return ok({ hostname: hostname.value });
   });
 }
 

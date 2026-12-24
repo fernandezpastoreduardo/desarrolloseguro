@@ -123,10 +123,46 @@ describe("decidePublicAuditV2LiCandidate (pieza D, parte pura)", () => {
   it("D1: funciona con el catálogo semilla real (Google Analytics) en ambos contextos", () => {
     if (!TECH_CATALOG_SEED_BUILD.ok) throw new Error("semilla inválida");
     const gaContext = (id: string) =>
-      context(id, measured(option("google-analytics", "individualized_tracking")), tech([{ type: "cookie", name: "_ga" }]));
+      context(
+        id,
+        measured(option("google-analytics", "individualized_tracking")),
+        tech([{ type: "cookie", name: "_ga" }], [{ hostname: "www.google-analytics.com", pathname: "/j/collect" }]),
+      );
     const decision = decidePublicAuditV2LiCandidate({ contexts: [gaContext("ga-1"), gaContext("ga-2")] }, TECH_CATALOG_SEED_BUILD.catalog);
     expect(decision.status).toBe("candidate");
     if (decision.status === "candidate") expect(decision.providerId).toBe("google-analytics");
+  });
+
+  it("B2: una cookie _ga sin contexto de Google Analytics ni Google Tag no se reconoce: no hay candidato", () => {
+    if (!TECH_CATALOG_SEED_BUILD.ok) throw new Error("semilla inválida");
+    const gaCookieOnly = (id: string) =>
+      context(id, measured(option("google-analytics", "individualized_tracking")), tech([{ type: "cookie", name: "_ga" }]));
+    const decision = decidePublicAuditV2LiCandidate({ contexts: [gaCookieOnly("ga-1"), gaCookieOnly("ga-2")] }, TECH_CATALOG_SEED_BUILD.catalog);
+    expectNotCandidate(decision, "no_catalogued_tracking", "separate_facts");
+  });
+
+  it("B2: Google Tag Manager (gtm.js) no confirma el contexto: la cookie _ga sigue sin reconocerse", () => {
+    if (!TECH_CATALOG_SEED_BUILD.ok) throw new Error("semilla inválida");
+    const gtmContext = (id: string) =>
+      context(
+        id,
+        measured(option("google-analytics", "individualized_tracking")),
+        tech([{ type: "cookie", name: "_ga" }], [{ hostname: "www.googletagmanager.com", pathname: "/gtm.js" }]),
+      );
+    const decision = decidePublicAuditV2LiCandidate({ contexts: [gtmContext("gtm-1"), gtmContext("gtm-2")] }, TECH_CATALOG_SEED_BUILD.catalog);
+    expectNotCandidate(decision, "no_catalogued_tracking", "separate_facts");
+  });
+
+  it("B2: Google Tag (gtag/js) en el mismo contexto confirma la cookie _ga y hay candidato", () => {
+    if (!TECH_CATALOG_SEED_BUILD.ok) throw new Error("semilla inválida");
+    const gtagContext = (id: string) =>
+      context(
+        id,
+        measured(option("google-analytics", "individualized_tracking")),
+        tech([{ type: "cookie", name: "_ga" }], [{ hostname: "www.googletagmanager.com", pathname: "/gtag/js" }]),
+      );
+    const decision = decidePublicAuditV2LiCandidate({ contexts: [gtagContext("gtag-1"), gtagContext("gtag-2")] }, TECH_CATALOG_SEED_BUILD.catalog);
+    expect(decision.status).toBe("candidate");
   });
 
   it("D2: un solo contexto con correspondencia no produce candidato y deja hechos separados", () => {
