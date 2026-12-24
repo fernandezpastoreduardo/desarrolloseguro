@@ -223,6 +223,8 @@ Implementado (UI-2): `public-audit-v2/legal-texts/approved-legal-texts.ts` reexp
 
 ### 6.1 Vista de progreso (D-UI-1, D-UI-2, D-UI-3, D-UI-5)
 
+Desde el 2026-12-24 la lista tiene los cuatro pasos de [`public-audit-v2-progress-steps.md`](public-audit-v2-progress-steps.md), que sustituye a las siete etapas del punto 2.
+
 - **Ruta:** `/app/v2/?audit-job=<id>&audit-host=<dominio>`. Al admitirse una solicitud, la vista «Solicitar análisis» navega a esta URL. Una recarga reanuda el sondeo con el mismo identificador. No se escribe nada en cookies, `localStorage`, `sessionStorage` ni IndexedDB. El identificador y el dominio de la URL se validan como hoy (UUID y `normalizePublicAuditHostname`) antes de consultar la API.
 - **Zona pantalla:** el bloque de pasos se pinta como una «pantalla» oscura con los tokens `--ds-screen-*`, en ambos temas.
 
@@ -232,6 +234,12 @@ Implementado (UI-2): `public-audit-v2/legal-texts/approved-legal-texts.ts` reexp
 4. **Al terminar (D-UI-3):** con `complete` o `incomplete`, la vista sustituye la URL por la del informe (`history.replaceState`, para que «Atrás» no vuelva a un análisis terminado) y lo carga sin recargar la página. Al pintarse el informe, el foco pasa a su `h1` (`tabIndex={-1}`) y una región `aria-live="polite"` anuncia «El análisis ha terminado. Se muestra el informe de <dominio>.». Con `failed`, no hay redirección: se muestra el motivo llano (`ERROR_LABELS`) y qué puede hacer la persona (volver a solicitar o consultar el historial).
 5. **Seguimiento detenido:** si se alcanza el máximo de sondeos, se muestra el estado y un botón «Seguir comprobando».
 6. **Anuncios:** `aria-live="polite"` solo cuando cambia el paso o el estado; nunca en cada sondeo.
+7. **Reloj de la cabecera (S3, aprobado por el desarrollador, 2026-12-24):**
+   - Mientras el seguimiento está activo, «lleva X s» (o «lleva X min YY s») se recalcula cada 1 s en el navegador. No cambia la frecuencia de las consultas al servidor.
+   - Con `finishedAt`, la línea es «Empezó a las HH:MM · terminó a las HH:MM · duró X min YY s» (sin minutos, «duró Y s»), calculada entre `startedAt` y `finishedAt`: no avanza ni depende del reloj del navegador.
+   - La línea queda fuera de toda región `aria-live`: el cambio de cada segundo no se anuncia a los lectores de pantalla.
+   - Criterios de aceptación: con temporizadores falsos, «lleva» avanza de segundo en segundo con una sola consulta; la región de anuncios no cambia; terminado el trabajo, «duró» no cambia al pasar el tiempo; a 390 y 1440 px no hay desbordamiento horizontal.
+8. **Panel en cola (S4, aprobado por el desarrollador, 2026-12-24):** la API no publica la posición en la cola ni cuántos trabajos hay delante, así que el panel no lo afirma. Su texto es «Empezará solo; esta página sigue comprobando.». Criterio de aceptación: con un trabajo `queued` se ve esa frase exacta y ninguna mención a otros análisis.
 
 ### 6.2 Vista del informe (orden de bloques)
 
