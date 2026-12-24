@@ -484,6 +484,9 @@ Cómputo: 63 tokens temáticos `--ds-*` (incluidos `--ds-brand` y `--ds-btn-text
 | `--ds-danger-chip-border` | Borde de chip de infracción (D7) | `rgba(255,106,85,.4)` | `rgba(255,106,85,.4) *(heredado)*` | `--bad-chip-bd` (sin redeclarar en claro) |
 | `--ds-danger-glow` | Halo del sello de infracción (D7) | `rgba(255,106,85,.25)` | `rgba(255,106,85,.25) *(heredado)*` | `--stamp-glow` (sin redeclarar en claro) |
 | `--ds-danger-inset` | Relleno interior del sello de infracción (D7) | `rgba(255,106,85,.15)` | `rgba(255,106,85,.15) *(heredado)*` | `--stamp-inset` (sin redeclarar en claro) |
+| `--ds-error-ink` | Texto y borde de los mensajes de error (no es un indicador de infracción: fuera de D7, obligado a AA) | `#ffb9ae` | `#8a1d0e` | — |
+
+Los mensajes de error usan `--ds-error-ink`, nunca `--ds-status-fail-ink`, que en claro conserva el valor del oscuro por D7 y no se lee sobre crema. Lo comprueba `apps/desarrollo-seguro/web/e2e/error-message-contrast.spec.ts` en claro y oscuro, a 390 y 1440 px.
 
 Reglas: todo `--ds-danger*` es idéntico en oscuro y claro (D7). Ningún componente debe escribir un color literal que tenga token. `--ds-brand` existe en ambos temas (D5).
 
