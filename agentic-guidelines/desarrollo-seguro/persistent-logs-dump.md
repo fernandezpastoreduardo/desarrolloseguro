@@ -949,3 +949,217 @@ la comprobación de tmpfs del spool no tiene excepciones (E-4); las pruebas simu
   `over-age`; código 6 en `check-retention` si `full` o la comprobación diaria las ven). El desarrollador decide entre
   (a) activar el requisito con reinicio planificado y aceptar la excepción temporal, o (b) mantener la fórmula alternativa
   y declararla en la política. Hasta entonces, la garantía de 30 días **no cubre** los logs de la base de datos.
+
+## 21. Riesgos operativos del primer despliegue (planificación, lote 2, RO)
+
+Alcance: solo planificación. No se ha ejecutado nada en ningún host ni se ha modificado código. Base de lo revisado:
+`nodo/E2` (7af9df48, es también el HEAD de `nodo/RO`), `nodo/D2b` (9c6edae9) y `nodo/U1` (ff8fc337). En esta copia local
+`nodo/U1` **no** es ancestro de `origin/main` (`git merge-base --is-ancestor`), aunque la referencia remota puede estar
+desactualizada (no se ha hecho fetch). `nodo/E2` y `nodo/D2b` tampoco lo son. Las citas `ruta:línea` apuntan a la versión de
+cada rama indicada; sin prefijo, a `nodo/E2`.
+
+Datos de producción usados (§20.8): ~0,55 MB/h en total (worker 0,47; web 0,074; BD 4,4 MB en 794 h, ~0,005 MB/h); json-file
+sin rotación en la BD; journald de 837 MB; BD sin `logging_collector`.
+
+Formato de cada riesgo: **comprobación previa** (solo lectura, sin imprimir valores ni contenido de logs), **señal de fallo**
+y **rollback**. Los comandos con `<…>` requieren el identificador del host; ninguno imprime secretos.
+
+### 21.1 Filtro de error_log de nginx no arrancado por el despliegue (E2) — riesgo alto
+
+- El despliegue no levanta `development-security-error-filter`: `up --no-deps --wait` de `development-security-web`
+  (`scripts/deploy-development-security-analysis.sh:122-126`) no arranca sus dependencias, y la lista de `pre-replace.sh`
+  (`:112-115`) tampoco lo incluye. El servicio existe en `compose.production.yaml:512-531` y `web` lo declara en
+  `depends_on` con `service_started` (`compose.production.yaml:557-560`), pero esa dependencia no se aplica con `--no-deps`.
+- El FIFO `error.pipe` lo crea el filtro (`docker/nginx-error-filter.sh:13`). nginx lo usa como `error_log`
+  (`docker/nginx-development-security.conf:18`). Si el FIFO no existe al arrancar nginx, el arranque puede fallar (no
+  verificado con nginx real en este lote; la prueba `scripts/nginx-error-pipe.integration.mjs` crea el filtro antes).
+- **Comprobación previa:** `docker compose -p desarrollo-seguro -f compose.production.yaml ps -a development-security-error-filter`
+  y `stat -c '%F %a %U' "$DS_LOG_NGINX_ERROR_DIR/error.pipe"` (como root; «No such file» es lo esperado antes del primer arranque).
+- **Señal de fallo:** `web` no llega a «healthy» en `--wait` del paso de `:122-126`; el log de `web` indica que no abre
+  `/var/log/nginx-ds/error.pipe`. Con `web` caído, el sitio público no responde.
+- **Rollback:** arrancar primero el filtro (`docker compose -p desarrollo-seguro -f compose.production.yaml up --detach --no-deps --wait development-security-error-filter`)
+  y después `web`. Si no se puede, revertir la configuración de `web` a la imagen y conf anteriores. Corregir el despliegue
+  para que incluya el filtro antes de `web` (decisión de implementación; no se hace en este lote).
+
+### 21.2 Variables DS_LOG_* obligatorias: lista incompleta y timers sin ellas
+
+- El despliegue exige 17 variables antes de efectos (`scripts/deploy-development-security-analysis.sh:37-41`), incluida
+  `DS_LOG_JSON_FAIL_BYTES` sin valor por defecto. **No** exige `DS_LOG_JSON_MAX_BYTES`, `DS_LOG_JSON_ALERT_PCT` ni
+  `DS_LOG_JSON_BUDGET_BYTES_PER_HOUR`, que `scripts/log-dump/json-log-watch-all.sh:12-14` exige con `:?`.
+- Los timers no heredan el entorno del despliegue: leen `/etc/desarrollo-seguro/log-dump.env`
+  (`deploy/systemd/development-security-log-watch.service:15`, `…-log-recreate.service:14`, `…-log-dump.service:15`).
+  `DS_LOG_DUMP_PROJECT` lo exporta solo el despliegue (`scripts/deploy-development-security-analysis.sh:55`; §20.3, `:808`),
+  así que debe estar también en el fichero. El fichero está fuera del repositorio.
+- **`DS_LOG_JSON_FAIL_BYTES` no está en `scripts/log-dump/recreate-cycle.sh`** (comprobado con `grep` en `nodo/E2`: `require_env`
+  en `:37-40` no la incluye), pero `finish()` llama a `check-retention.sh` (`recreate-cycle.sh:113`), que sí la exige
+  (`check-retention.sh:11-12`). Si falta, el ciclo **ya ha recreado** servicios y sale con 6 (`cycle=check_failed`). La
+  promesa «fallo cerrado antes de cualquier efecto» solo cubre la puerta de volcado.
+- **Comprobación previa (solo nombres de variables):** `cut -d= -f1 /etc/desarrollo-seguro/log-dump.env | sort` y
+  `stat -c '%U:%G %a' /etc/desarrollo-seguro/log-dump.env`. Debe contener las 17 del despliegue más las 3 `DS_LOG_JSON_*`
+  y `DS_LOG_DUMP_PROJECT`.
+- **Señal de fallo:** `journalctl -u development-security-log-watch -n 20 -o cat` muestra `falta la variable …` o
+  `definir DS_LOG_…`; la unidad termina con código 2 (`SuccessExitStatus=3` solo tolera 3,
+  `deploy/systemd/development-security-log-watch.service:18`).
+- **Rollback:** no instalar ni activar los timers hasta completar el fichero. Si ya están activos:
+  `systemctl disable --now development-security-log-watch.timer development-security-log-recreate.timer development-security-log-dump.timer`.
+  Antes de implementar, añadir `DS_LOG_JSON_FAIL_BYTES` a `require_env` de `recreate-cycle.sh` (decisión de implementación).
+
+### 21.3 Recreación de contenedores en el primer despliegue y la base de datos
+
+- El `compose` de `nodo/E2` añade `logging: *ds-json-logging` a todos los servicios, también a la BD
+  (`compose.production.yaml:10`). Docker aplica `max-size`/`max-file` solo al crear el contenedor (§20.5).
+- El despliegue recrea con `up --no-deps --wait` a coordinator, auditor, api, worker, schedulers y web
+  (`scripts/deploy-development-security-analysis.sh:116-126` y `:146-150`), tras `pre-replace.sh` (`:112-115`), que para,
+  vuelca y copia holds. La BD **no** está en esas listas, así que el despliegue no la recrea; el compose ya no coincide con
+  su contenedor hasta que alguien la recree.
+- La recreación de BD está rechazada en `recreate-cycle.sh:44-50` (`database_never_recreated`). Cualquier `up` futuro de la BD
+  sin `--no-deps` la recrearía y reiniciaría; por eso §20.5 pide decidirlo.
+- **Comprobación previa:** `docker inspect -f '{{.State.StartedAt}}' "$(docker compose -p desarrollo-seguro -f compose.production.yaml ps -q development-security-database)"`
+  antes y después del despliegue; y `docker inspect -f '{{.HostConfig.LogConfig.Config}}'` sobre la BD (muestra `max-size`/`max-file`, no secretos).
+- **Señal de fallo:** `StartedAt` de la BD cambia sin orden de reinicio (debe permanecer igual); en `docker compose … ps` la
+  BD sale como «Up … (healthy)» con `StartedAt` nuevo.
+- **Rollback:** los servicios recreados ya tienen su volcado previo (`pre-replace.sh`). Revertir `compose.production.yaml` a
+  `72fd3f87` y `up --no-deps --wait` de los servicios afectados. No se pierden líneas porque el volcado es previo. Si la BD
+  se reinicia por error, no hay volcado propio de BD (§19 y §20.5 la excluyen): el rollback es restaurar el servicio.
+
+### 21.4 Despliegue que se detiene en la BD por `over-age` (código 8)
+
+- El paso final `bash scripts/log-dump/recreate-cycle.sh over-age` (`scripts/deploy-development-security-analysis.sh:160`)
+  sale con 8 si la BD tiene líneas de más de 30 días o sin fecha (`recreate-cycle.sh:155-158`). La BD sirve 794 h
+  (§20.8, `:896-897`), así que las tiene. El despliegue entonces sale con 4 (`deploy:160-163`), **después** de haber
+  recreado los servicios de la aplicación, y `check-retention.sh` (`deploy:164`) no llega a ejecutarse.
+- Esto no es un bloqueo irresoluble según §20.2 (`:797-804`), pero la BD no se puede recrear (§21.3), y el purgado solo
+  toca ficheros rotados (`purge-json-logs.sh:6-8`), así que el json-file activo de la BD no se limpia.
+- **Comprobación previa (solo contadores):** `( set -a; . /etc/desarrollo-seguro/log-dump.env; set +a; bash scripts/log-dump/check-retention.sh )`.
+  Imprime `retention-check status=… old=… unknown=… oversize=…` y no muestra contenido de líneas (`check-retention.sh:2, :50`).
+- **Señal de fallo:** salida `recreate=refused reason=database_over_age service=development-security-database old_or_unknown=N`
+  (código 8) y `development_security_log_retention_failed` (código 4 del despliegue).
+- **Rollback:** no hay rollback de datos (nada se ha borrado). Se decide entre activar §20.9 con reinicio planificado o
+  aceptar la excepción (§20.5). Hasta entonces, el estado del despliegue es «código aplicado, retención no verificada»;
+  el informe debe decirlo así (norma 24 de AGENTS).
+
+### 21.5 Migración 100 de nodo/D2b (`100_tls_certificate_forensics.sql`)
+
+- **Tabla antigua.** `CREATE TABLE IF NOT EXISTS` (`nodo/D2b:…/100_tls_certificate_forensics.sql:6`) no altera una tabla que
+  ya exista. La única comprobación de forma es que exista una FK hacia `ds_public_audit_jobs` (`:38-48`). Una tabla con
+  esa FK y otras columnas pasa el `DO` y falla después al crear el índice de `expires_at` (`:50-51`) o no tiene los `CHECK`.
+  El comentario de `:37` («no adopta en silencio una tabla») sobrestima lo que hace el `DO`.
+- **Parche dinámico de la función.** `:78-102` reemplaza en el texto de `pg_get_functiondef('public.ds_validate_check_result_before_insert()')`
+  la cadena `WHEN 'hostnameMatches' THEN 'boolean'`. La función se redefine por parches en 080, 082, 083 y 093
+  (`origin/main`), así que si la cadena cambia, `:95-98` aborta con `certificate_failure_reason_contract_extension_failed`.
+  No verificado contra PostgreSQL en este lote.
+- **Transacción.** `run-migrations.ts:216` hace `BEGIN` y `:245` `ROLLBACK`, así que un fallo deja la BD como estaba.
+  El `compose run --rm --no-deps development-security-migrate` (`scripts/deploy-development-security-analysis.sh:107-108`)
+  sale distinto de cero y el script (`set -euo pipefail`, `:2`) para antes de los `up` (`:116-126`).
+- **Numeración.** `origin/main` ya tiene 098 y 099 (`run-migrations.ts:206-207` en `origin/main`). `nodo/D2b` salta de 097 a
+  100 (`nodo/D2b:…/run-migrations.ts:200`). Si la fusión descarta 098/099, esas migraciones no se aplican en producción.
+- **Comprobación previa (solo lectura, dentro del contenedor de BD, sin imprimir credenciales):**
+  `docker exec -i <BD> sh -c 'psql -X -At -U "$POSTGRES_USER" -d "$POSTGRES_DB"'` con esta consulta por stdin:
+  `SELECT to_regclass('public.ds_tls_certificate_forensics');`
+  `SELECT max(version) FROM ds_schema_migrations;`
+  `SELECT position('WHEN ''hostnameMatches'' THEN ''boolean''' IN pg_get_functiondef('public.ds_validate_check_result_before_insert()'::regprocedure));`
+  `SELECT position('certificateFailureReason' IN pg_get_functiondef('public.ds_validate_check_result_before_insert()'::regprocedure));`
+  La tabla debe ser `NULL`; la cadena debe aparecer (>0) y `certificateFailureReason` no (0).
+- **Señal de fallo:** `migrate` sale con código distinto de cero; mensajes `tls_certificate_forensics_unexpected_shape` o
+  `certificate_failure_reason_contract_extension_failed`.
+- **Rollback:** si falla, `ROLLBACK` automático y nada cambia. Si ya se aplicó, no hay migración inversa en el repositorio:
+  el rollback es restaurar un volcado de la BD tomado **antes** (no verificado que exista ese procedimiento en el VPS).
+- **Permisos.** `nodo/D2b:apps/desarrollo-seguro/persistence/src/provision-database.ts` (hunk `@@ -395,6`) añade `GRANT INSERT … TO ds_worker`.
+  El despliegue no invoca el aprovisionamiento. En el repositorio solo aparece en el laboratorio
+  (`scripts/run-development-security-public-audit-lab-01.sh:173`) y como script de `apps/desarrollo-seguro/persistence/package.json:48`.
+  Sin ese `GRANT`, el worker no puede insertar la evidencia TLS. Quién lo ejecuta en el VPS **no está verificado**.
+
+### 21.6 Units y timers de systemd (no instalados)
+
+- Las unidades `deploy/systemd/development-security-log-{dump,recreate,watch}.{service,timer}` se instalan a mano en el host
+  (`…log-dump.service:1-3`, `…log-watch.timer:2`). Corren como `ds-deploy` (`…log-dump.service:13`) en `WorkingDirectory=/srv/ds`
+  (`:16`) y necesitan acceso a Docker: `json-log-watch-all.sh` llama a `docker ps` y `docker inspect` (`:19-20`).
+- El temporizador de recreación es diario a las 03:00 UTC con `Persistent=true` (`…log-recreate.timer:7-8`). Si el host
+  estuvo apagado a esa hora, `Persistent` lo lanza al arrancar, fuera de la ventana: `recreate-cycle.sh full` sale con 4
+  (`recreate-cycle.sh:129-130`) y la unidad queda en estado fallido sin que haya un problema real.
+- El volcado es horario (`…log-dump.timer:7`), mientras que el comentario de `…log-recreate.timer:2` y de
+  `recreate-cycle.sh:7` dice «antes del volcado diario de las 04:15». El comentario está obsoleto.
+- El volcado exige que el spool sea tmpfs (`scripts/log-dump/dump.sh:22`). Si no lo es, cada hora falla.
+- **Comprobación previa:** `systemd-analyze verify deploy/systemd/development-security-log-*.service deploy/systemd/development-security-log-*.timer`
+  (sobre ficheros del repositorio), `findmnt -n -o FSTYPE -T "$DS_LOG_DUMP_SPOOL_DIR"` (esperado `tmpfs`), `id -nG ds-deploy`
+  (esperado `docker`).
+- **Señal de fallo:** `systemctl --failed`; `systemctl list-timers 'development-security-log-*'` sin próxima ejecución.
+  Con `journalctl -u … -o cat`, mirar solo el código de salida y los mensajes de estado.
+- **Rollback:** `systemctl disable --now` de los tres temporizadores y borrado de las unidades copiadas en `/etc/systemd/system`.
+
+### 21.7 Conflicto previsible nginx/compose entre nodo/U1 y nodo/E2 — riesgo alto
+
+- **`error_log` incompatible.** `nodo/U1:docker/nginx-development-security.conf:19` fija `error_log /dev/stderr crit;`.
+  `nodo/E2:docker/nginx-development-security.conf:18` fija `error_log /var/log/nginx-ds/error.pipe warn;`. Ambas ramas
+  cambian el mismo bloque (`access_log`/`error_log`), así que la fusión produce conflicto textual. Los tests son mutuamente
+  excluyentes: `nodo/U1:scripts/test-development-security-log-policy.mjs:44-47` exige stderr en `crit` y prohíbe `warn`;
+  `scripts/development-security-log-limits.spec.mjs:60-61` exige el FIFO y prohíbe stderr;
+  `scripts/log-retention-e2.spec.mjs:476-477` lo repite.
+- **`logging` duplicado y valores distintos.** Ambas ramas añaden un ancla al inicio de `compose.production.yaml` y un
+  `logging:` a los mismos servicios. Si se fusionan a mano, queda una clave `logging` repetida, que el `docker compose config --quiet`
+  del despliegue (`scripts/deploy-development-security-analysis.sh:99`) debe rechazar. Además los valores no coinciden:
+  U1 usa `10m`/`3` (`nodo/U1:compose.production.yaml:1-8`); E2 usa `50m`/`5` (`compose.production.yaml:1-6`), que es la
+  decisión D9 (`agentic-guidelines/…/persistent-logs-dump.md:527`). Con `10m`/`3` y 0,47 MB/h del worker, el json-file
+  retiene unas 64 h, y el margen de 30 días depende de que el volcado horario lo haya recogido antes de la rotación.
+  Con `50m`/`5`, ~22 días (5 × 50 MB / 0,47 MB/h ≈ 532 h).
+- **Filtro solo en E2.** `web` gana `volumes` y `depends_on` del filtro (`compose.production.yaml:532-560`). U1 no los tiene.
+- **Política de privacidad.** Ambas tocan `desarrollo-seguro/politica-de-privacidad.html`, y U1 también
+  `doc/development-security-privacy-policy.md`. §20.7 (`:886-887`) dice que el texto del dictamen 32 **no** se publica,
+  porque la implementación no cubre todas sus afirmaciones. Antes de fusionar U1 hace falta la decisión jurídica.
+- **Pruebas compartidas.** `scripts/test-public-site-pages.mjs` cambia en ambas (U1 +3, E2 +5): probable conflicto.
+- **Comprobación previa (sin tocar refs ni worktree):** `git merge-tree --write-tree nodo/E2 nodo/U1; echo rc=$?`
+  (requiere git ≥ 2.38). Un código distinto de 0 indica conflictos. Por separado,
+  `git merge-base --is-ancestor nodo/U1 origin/main; echo $?` tras un fetch autorizado.
+- **Señal de fallo:** conflicto en `compose.production.yaml` o `docker/nginx-development-security.conf`; `config --quiet` con
+  «mapping key "logging" already defined»; tests de `log-limits`, `log-retention-e2` o `test-development-security-log-policy` en rojo.
+- **Rollback:** no fusionar U1 sin decidir `error_log` y `logging`. Si ya se fusionó, `git revert` del merge (no `reset`).
+  Si el primer despliegue incluye la conf de U1 con `stderr crit`, el filtro queda sin escritor y las IP vuelven a
+  stdout/json-file (ver §20.7 y el filtro `docker/nginx-error-filter.sh:7-8`).
+- **Orden.** Si U1 entra en `origin/main` antes que E2, E2 (base `72fd3f87`) debe volver a fusionarse con `origin/main`.
+  Eso no se hace desde este lote (normas 4 y 33 de AGENTS).
+
+### 21.8 Journald (plantilla, no aplicada) — 837 MB
+
+- `deploy/journald/development-security-journald.conf:8-10` fija `MaxRetentionSec=21d`, `MaxFileSec=1d`, `SystemMaxUse=1G`.
+  El journal es **compartido** con otros servicios del VPS (`deploy/journald/apply-journald.sh:3-4`). Con 837 MB de uso y un
+  tope de 1 GiB, el recorte por tamaño puede empezar pronto. El recorte por edad borra entradas de terceros con más de 21 días.
+- `apply-journald.sh --apply` reinicia `systemd-journald` (`:56`). Las entradas borradas por el recorte **no se recuperan**,
+  así que es irreversible: requiere decisión del desarrollador (§20.4 punto 2).
+- **Comprobación previa:** `journalctl --disk-usage`, `ls -l /etc/systemd/journald.conf.d/`,
+  `deploy/journald/apply-journald.sh --validate deploy/journald/development-security-journald.conf` (sin escribir).
+- **Señal de fallo:** `journalctl --disk-usage` se acerca a 1 GiB; errores de otros servicios por logs ausentes.
+- **Rollback:** solo parcial: quitar el fichero de `journald.conf.d` y reiniciar `systemd-journald`. Lo borrado por el recorte no vuelve.
+
+### 21.9 Filtro de nginx: arranque, fallo cerrado e imagen
+
+- **Carrera al arrancar.** `depends_on` solo espera a que el filtro esté *arrancado*, no a que haya creado el FIFO (ver
+  §21.1). Riesgo de arranque fallido de `web` en el primer ciclo.
+- **Fallo cerrado con pérdida.** Mientras el filtro no lee, las líneas de nginx se descartan (EPIPE) y no se recuperan
+  (`docker/nginx-error-filter.sh:7-8`; §20.7 `:878-880`). No hay alerta de esa pérdida. La vigilancia de json-file no
+  cubre el `error_log` del filtro.
+- **Filtro como PID 1 con `0<>`** (`docker/nginx-error-filter.sh:5-6`): si muere, Docker lo reinicia
+  (`restart: unless-stopped`, `compose.production.yaml:515`). Cada reinicio pierde líneas durante la ventana.
+- **Imagen.** El filtro usa `node:26.13.1-alpine3.24` (`compose.production.yaml:513`). El despliegue no hace `pull`
+  de esa imagen; si no está en el host, `up` la intenta bajar.
+- **Comprobación previa:** `docker image inspect node:26.13.1-alpine3.24 --format '{{.Id}}'`;
+  `docker inspect -f '{{.RestartCount}} {{.State.Status}}' "$(docker compose -p desarrollo-seguro -f compose.production.yaml ps -q development-security-error-filter)"`.
+- **Señal de fallo:** `RestartCount` crece; `docker logs` del filtro con errores (sin imprimir líneas de usuario); `web` con
+  EPIPE en su log de errores; `test -p "$DS_LOG_NGINX_ERROR_DIR/error.pipe"` falla.
+- **Rollback:** parar `web` y revertir su `error_log` a la conf anterior (`docker/nginx-development-security.conf` de `72fd3f87`),
+  sin filtro. Eso reintroduce IP en stdout: solo como medida temporal con decisión del desarrollador.
+
+### 21.10 Dudas documentales que pueden inducir a error al operar
+
+- `scripts/deploy-development-security-analysis.sh:7-9` dice que el primer despliegue «puede interrumpir … la base de datos».
+  §20.5 y `recreate-cycle.sh:44-50` dicen que nunca se recrea. Prevalece §20.5; corregir el comentario.
+- §20.3 (`:808-813`) no lista `DS_LOG_JSON_*` ni `DS_LOG_DUMP_PROJECT` como variables del host, aunque §20.8 (`:910-912`)
+  las marca como pendientes. Completar §20.3 junto con §21.2.
+- `recreate-cycle.sh:7` y `deploy/systemd/development-security-log-recreate.timer:2` citan el «volcado de las 04:15»,
+  que ya no existe (§20.8: horario).
+
+### 21.11 Qué no se ha verificado
+
+- Ningún comando de §21 se ha ejecutado en host ni contra PostgreSQL, nginx o systemd reales.
+- El comportamiento de nginx al abrir un `error_log` que no existe no se ha reproducido aquí.
+- El orden exacto de aprovisionamiento y migraciones en el VPS, y el contenido de `/etc/desarrollo-seguro/log-dump.env`, son desconocidos.
+- La existencia de una copia de seguridad de la BD previa al despliegue no está verificada.
