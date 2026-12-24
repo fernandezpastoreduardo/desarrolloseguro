@@ -55,7 +55,27 @@ test("compose: ningún servicio define logging distinto del anclaje", () => {
 test("nginx de la web: access_log off, error_log en fichero con rotación por edad (no stderr)", () => {
   assert.match(nginx, /^ {4}access_log off;$/mu);
   assert.ok(!/access_log \/dev\/stdout/u.test(nginx), "no debe quedar access_log a stdout");
-  // E.3 condición 3/4 (persistent-logs-dump.md §20): el error_log sale del json-file a un volumen gestionado.
-  assert.match(nginx, /^ {4}error_log \/var\/log\/nginx-ds\/error\.log warn;$/mu);
+  // E.3 condición 3/4 (persistent-logs-dump.md §20): el error_log sale del json-file a un volumen gestionado,
+  // y pasa por el filtro de IP (FIFO que lee development-security-error-filter).
+  assert.match(nginx, /^ {4}error_log \/var\/log\/nginx-ds\/error\.pipe warn;$/mu);
   assert.ok(!/error_log \/dev\/stderr/u.test(nginx), "el error_log ya no debe ir a stderr");
+  assert.ok(!/error_log \/var\/log\/nginx-ds\/error\.log/u.test(nginx), "nginx no debe escribir error.log sin filtrar");
+});
+
+test("filtro de error_log: servicio sin red, con el volumen de logs, el script y el entrypoint montados solo en lectura", () => {
+  const block = serviceBlocks(compose).get("development-security-error-filter");
+  assert.ok(block, "falta development-security-error-filter");
+  const body = block.join("\n");
+  assert.match(body, /^ {4}network_mode: none$/mu);
+  assert.match(body, /^ {4}restart: unless-stopped$/mu);
+  assert.match(body, /^ {4}user: "0:0"$/mu);
+  assert.match(body, /^ {6}- \$\{DS_LOG_NGINX_ERROR_DIR:\?[^}]+\}:\/var\/log\/nginx-ds$/mu);
+  assert.match(body, /^ {6}- \.\/scripts\/log-dump:\/opt\/ds\/log-dump:ro$/mu);
+  assert.match(body, /^ {6}- \.\/docker\/nginx-error-filter\.sh:\/opt\/ds\/entrypoint\.sh:ro$/mu);
+  assert.match(body, /^ {4}read_only: true$/mu);
+});
+
+test("compose: nginx arranca después del filtro (su FIFO necesita lector)", () => {
+  const web = serviceBlocks(compose).get("development-security-web").join("\n");
+  assert.match(web, /^ {6}development-security-error-filter:\n {8}condition: service_started$/mu);
 });

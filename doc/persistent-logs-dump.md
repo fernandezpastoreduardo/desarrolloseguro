@@ -22,7 +22,7 @@ defecto: 30 días desde el día UTC, salvo legal hold. Los ficheros cifrados est
 | `scripts/log-dump/purge-json-logs.sh` | Purga por antigüedad de logs json-file rotados (ver la especificación §18). |
 | `scripts/log-dump/hold.sh` | Coloca y levanta legal holds. |
 | `scripts/log-dump/run.sh` | Orden: verify → dump → rotate → purge. |
-| `deploy/systemd/*.service`, `*.timer` | Ejecución diaria del host. No están instaladas. |
+| `deploy/systemd/*.service`, `*.timer` | Volcado cada hora (`:15` UTC) y recreación diaria del host. No están instaladas. |
 
 ## Verificar
 
@@ -94,6 +94,14 @@ abogado aún no ha fijado una duración máxima (P-d).
   real en este lote.
 - **Ventana de 30 días no garantizada.** El fichero actual de un contenedor vivo puede
   conservar entradas más antiguas hasta que rote o se recree. Lo mismo para
-  `error_log` de nginx y journald.
+  journald. El `error_log` de nginx pasa por un filtro de IP (`error-filter`) que
+  escribe `error.log` con permisos 0640; su fichero activo rota al recrear el servicio.
+- **IP en el `error_log` de nginx.** El filtro trunca IPv4 (último octeto a 0) e IPv6
+  (/48) antes de escribir a disco. Si el filtro cae, las líneas de esa ventana se
+  descartan (nunca se escriben sin filtrar). Los logs de PostgreSQL no pasan por el
+  filtro. El cifrado en reposo del fichero activo no está implementado.
+- **Vigilancia del json-file.** `scripts/log-dump/json-log-watch-all.sh` mide el tamaño
+  y la tasa de cada contenedor y alerta cerca del límite de 50 MB. Está pensado para
+  ejecutarse en cada volcado horario, pero todavía no está conectado al temporizador.
 - **Root del VPS.** Con cifrado asimétrico el VPS no puede leer lo ya volcado, pero
   root puede reescribir el manifiesto completo (H9).

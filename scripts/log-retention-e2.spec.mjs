@@ -451,7 +451,7 @@ test("compose y nginx: el error_log va a un volumen de la carpeta controlada, no
   const compose = readFileSync(COMPOSE, "utf8");
   const nginx = readFileSync(NGINX_CONF, "utf8");
   assert.match(compose, /\$\{DS_LOG_NGINX_ERROR_DIR:\?[^}]*\}:\/var\/log\/nginx-ds/u);
-  assert.match(nginx, /error_log \/var\/log\/nginx-ds\/error\.log warn;/u);
+  assert.match(nginx, /error_log \/var\/log\/nginx-ds\/error\.pipe warn;/u);
   assert.doesNotMatch(nginx, /error_log \/dev\/stderr/u);
 });
 

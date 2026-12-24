@@ -507,6 +507,28 @@ services:
     networks:
       - development-security-backend
 
+  # Filtro del error_log de nginx (E-3, dictamen 32): lee el FIFO error.pipe, trunca las IP (anonymize-ip.mjs)
+  # y escribe error.log con permisos 0640. Sin red. Si sale con error, Docker lo reinicia; nginx no escribe sin filtrar.
+  development-security-error-filter:
+    image: node:26.13.1-alpine3.24
+    logging: *ds-json-logging
+    entrypoint: [sh, /opt/ds/entrypoint.sh]
+    restart: unless-stopped
+    user: "0:0"
+    network_mode: none
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 32
+    mem_limit: 64m
+    cpus: 0.1
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=8m
+    volumes:
+      - ${DS_LOG_NGINX_ERROR_DIR:?definir DS_LOG_NGINX_ERROR_DIR en el host}:/var/log/nginx-ds
+      - ./scripts/log-dump:/opt/ds/log-dump:ro
+      - ./docker/nginx-error-filter.sh:/opt/ds/entrypoint.sh:ro
+
   development-security-web:
     image: ${DEVELOPMENT_SECURITY_WEB_IMAGE:-desarrolloseguro-web:local}
     logging: *ds-json-logging
@@ -535,6 +557,8 @@ services:
     depends_on:
       development-security-api:
         condition: service_healthy
+      development-security-error-filter:
+        condition: service_started
     healthcheck:
       test: [CMD, wget, -q, -O, /dev/null, http://127.0.0.1:8080/]
       interval: 10s

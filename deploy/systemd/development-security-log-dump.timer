@@ -1,9 +1,10 @@
-# Temporizador diario del volcado (D4). Se instala aparte en el host; no lo activa este repositorio.
+# Temporizador horario del volcado (E-5: el json-file de 50 MB no debe rotar entre dos volcados).
+# Se instala aparte en el host; no lo activa este repositorio. Ver persistent-logs-dump.md §20.6.
 [Unit]
-Description=Temporizador diario del volcado de logs de evidencias
+Description=Temporizador horario del volcado de logs de evidencias
 
 [Timer]
-OnCalendar=*-*-* 04:15:00 UTC
+OnCalendar=*-*-* *:15:00 UTC
 Persistent=true
 RandomizedDelaySec=300
 Unit=development-security-log-dump.service

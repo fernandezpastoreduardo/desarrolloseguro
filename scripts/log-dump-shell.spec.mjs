@@ -338,13 +338,14 @@ test("el volcado solo recoge los servicios de la allowlist de §2.1", () => {
   assert.ok(!allowBlock[1].includes("development-security-database"), "PostgreSQL no se vuelca");
 });
 
-test("unidades systemd en el repositorio: service y timer diario, sin instalar", () => {
+test("unidades systemd en el repositorio: service y timer horario, sin instalar", () => {
   const dir = join(HERE, "..", "..", "deploy", "systemd");
   const svc = readFileSync(join(dir, "development-security-log-dump.service"), "utf8");
   const timer = readFileSync(join(dir, "development-security-log-dump.timer"), "utf8");
   assert.match(svc, /ExecStart=.*log-dump\/run\.sh/u);
   assert.match(svc, /Type=oneshot/u);
-  assert.match(timer, /OnCalendar=\*-\*-\* \d{2}:\d{2}:00/u);
+  // Volcado cada hora (E-5): el json-file de 50 MB no debe rotar entre dos volcados (persistent-logs-dump.md §20.6).
+  assert.match(timer, /^OnCalendar=\*-\*-\* \*:\d{2}:00 UTC$/mu);
   assert.match(timer, /Persistent=true/u);
   assert.match(timer, /WantedBy=timers\.target/u);
 });
