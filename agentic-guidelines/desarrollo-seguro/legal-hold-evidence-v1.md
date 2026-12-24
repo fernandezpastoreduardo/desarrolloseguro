@@ -9,6 +9,8 @@
 
 Decisión del desarrollador (2026-12-24): **un único mecanismo de retención legal** (hold) aplicable a la evidencia forense TLS (TLS-E), a los informes con evidencia publicada y al hold de logs.
 
+**Dictamen 34 (prevalece, norma 32).** Recibido del coordinador y aplicado en la sección 4.3 (logs), 4.2 (informes) y en las preguntas 6, 8 y 9 de la sección 9. **El texto del dictamen 34 no está en `agentic-guidelines/`** (búsqueda por nombre y contenido sin resultados). Hay que incorporarlo al repositorio, como exige la norma 32, antes de implementar. Hasta entonces, esta spec refleja la comunicación recibida y no el texto literal del dictamen.
+
 Sin código de producto en esta tarea. Ningún punto de esta spec decide por el abogado: lo marcado como «pendiente de dictamen» queda abierto.
 
 ### Fuentes verificadas en el repositorio
@@ -85,11 +87,40 @@ R1 excluye de la purga los informes con registro de evidencia publicada (`ds_pub
 
 Propuesta: la migración de LH1 sustituye ambas funciones de purga por versiones con `ds_legal_hold_blocks_v1('public_report', report_id)` y excluye también sus runs. **Requiere que R1 esté integrado o revisado primero**; no se modifica R1 en esta tarea.
 
-Plazo: R1 declara que un informe con evidencia publicada queda fuera de la purga de 90 días «mientras exista ese registro». Esa regla **no está decidida por el abogado** (R1: «asunto jurídico»; ver pregunta 6).
+**Plazos según dictamen 34 (sustituyen la exclusión indefinida de R1):**
+
+- Informe público: máximo **12 meses**.
+- Evidencia detallada (captura, registros de comprobación y su contenido): máximo **90 días**. Después solo se conserva un **resumen con fecha, resultado y hash**.
+- Un hold `active` sobre el informe suspende estos plazos mientras dure (sección 4.6).
+
+Consecuencia para R1 (103): su exclusión indefinida de informes con evidencia publicada **contradice** el dictamen 34. La migración 103 **no debe integrarse tal cual**: hay que revisarla para aplicar la retención por fases (detalle a 90 días, resumen a partir de ahí, informe a 12 meses). Esto es una decisión de conservación del abogado que prevalece; no se modifica R1 en esta tarea. Queda abierta la pregunta 6 (cómputo del inicio de los 12 meses y qué ocurre tras ellos).
 
 ### 4.3 Logs (sin purga implementada)
 
-No hay purga de logs en el repositorio. El hold sobre logs requiere un proceso de rotación o eliminación que consulte `ds_legal_hold_blocks_v1('server_logs', …)` antes de borrar. **Bloqueado** hasta que el abogado fije plazo máximo (dictamen 24 §5 exige plazo; pregunta 8).
+No hay purga de logs en el repositorio hoy (política §1: access log de Nginx sin rotación). Según dictamen 34:
+
+**Plazo ordinario.** Registros activos, rotados y de sistema: **máximo 30 días**, salvo incidencia, reclamación, investigación o deber legal documentado. Esto es un plazo máximo que el sistema debe aplicar; la configuración actual de `json-file` sin límite lo incumple y es trabajo de implementación (LH1-9).
+
+**Hold de logs: orden obligatorio.**
+
+1. **Copiar y aislar antes de rotar.** Cuando un hold cubre un registro, el registro se copia y se aísla en el almacén de retención **antes** de que la rotación o la eliminación del activo puedan tocarlo. Si la copia o el aislamiento fallan, la rotación de ese activo se detiene y se notifica un código seguro; no se rota ni se borra nada afectado.
+2. **Cifrado y hash** de la copia según R2 y R3 (sección 6).
+3. **Acceso restringido** según R4 (sección 7).
+4. **Purgas ordinarias** siguen aplicándose a lo **no afectado** por el hold.
+
+**Campos obligatorios del hold de logs** (además de los de `ds_legal_holds`):
+
+- servicio de origen (p. ej. contenedor o componente);
+- intervalo temporal cubierto (inicio y fin, UTC);
+- categorías de registro incluidas (activos, rotados o de sistema);
+- motivo;
+- persona autorizante;
+- fecha de revisión;
+- fecha y motivo de cierre.
+
+El cierre sigue la regla de R6: se elimina la copia y se verifica su ausencia. El cierre no borra el activo por sí solo; lo decide la purga ordinaria de 30 días.
+
+**Pendiente:** la base jurídica del propio registro de acceso (IP del proxy, URI con query, referente, user-agent) no está en el dictamen 34 (pregunta 8).
 
 ### 4.4 Relación con los holds de Luna (095)
 
@@ -106,7 +137,11 @@ Los holds de `ds_public_audit_evidence_retention` (LV5, `hold_status`) ya existe
 | Fila TLS observada hace 30 días; hold colocado hoy | La purga de los 90 días no la borra. Al levantar el hold, la copia se elimina; la fila se borra en el primer ciclo posterior a su `expires_at`. |
 | Fila TLS observada hace 95 días, sin hold | Se borra en el ciclo actual. |
 | Fila TLS observada hace 95 días, hold colocado hoy | **Pendiente (pregunta 11).** Propuesta: rechazar con `legal_hold_source_missing` si la fila ya no existe; si existe y ya venció, el hold la protege. |
-| Informe publicado hoy con evidencia; sin hold | Fuera de la purga por R1 (`publicado hoy` no se purga). Plazo final pendiente (pregunta 6). |
+| Informe publicado hoy con evidencia; sin hold | Según dictamen 34: la evidencia detallada se elimina a los 90 días y queda resumen + fecha + resultado + hash; el informe, como máximo 12 meses. Ya no se conserva indefinidamente (R1 debe revisarse). |
+| Evidencia detallada de 91 días, sin hold | Se elimina el detalle; queda el resumen con hash. |
+| Evidencia detallada de 91 días, con hold `active` | No se elimina ningún detalle mientras dure el hold. |
+| Registro de log de 31 días, sin hold | Se elimina en la purga ordinaria. |
+| Registro de log de 31 días, con hold activo que lo cubre | Se copia y se aísla antes de rotar. Tras verificar la copia, la rotación del activo puede seguir. La copia, no el activo, se conserva hasta el cierre del hold. |
 | Informe de 100 días con hold `active` y runs asociados | No se borra informe, runs, checks ni métricas (cuando se cierre el hueco 2). |
 | Hold levantado con `legal_review_date` | Copia eliminada y verificada; fuente sujeta a su purga ordinaria. |
 
@@ -148,6 +183,7 @@ El motivo y el actor **no** pueden contener datos personales de la copia ni el c
 | E | Verificación periódica de hashes | Por ciclo del planificador o solo a demanda. |
 | F | Cierre del hueco 2 (runs de informes retenidos) | Bloquear runs en la migración de LH1 o aceptar pérdida de checks con decisión escrita. |
 | G | Orden respecto de R1 (103) | Integrar R1 primero (recomendado) o incluir sus cambios en LH1 (no recomendado: duplica revisión). |
+| H | Revisión de R1 (103) según dictamen 34 | R1 conserva indefinidamente los informes con evidencia publicada, lo que el dictamen 34 sustituye por 90 días de detalle y 12 meses de informe. Hay que revisar R1 antes de integrarla. Propuesta: revisarla en una tarea propia, fuera de esta spec (norma 17). |
 
 ## 9. Preguntas abiertas para el abogado
 
@@ -158,9 +194,9 @@ Una respuesta por pregunta. No se asume ninguna.
 3. **Duración.** ¿El hold tiene plazo máximo o solo revisiones? ¿Cuál es la periodicidad de revisión?
 4. **Contenido de la copia de TLS-E.** El dictamen 32 restringe CN y SAN a `not_covered`. ¿Un hold puede incluir CN y SAN cuando el caso lo exige, o solo el registro conservado a 90 días?
 5. **Hashes tras el levantamiento.** ¿Pueden conservarse los `sha256` del contenido eliminado como constancia? El dictamen 13 indica que un hash no es información anónima.
-6. **Informes con evidencia publicada.** ¿Qué plazo ordinario aplica tras un hold o tras la retirada (12 o 36 meses desde la retirada, según clase, como en Luna)? Hoy no se purgan (R1). ¿Ese criterio es definitivo?
+6. **Informes con evidencia publicada.** **Respondida en parte por el dictamen 34:** informe, máximo 12 meses; evidencia detallada, 90 días; después, resumen + fecha + resultado + hash. **Sigue abierta:** (a) desde qué fecha se cuentan los 12 meses (publicación, retirada u otra); (b) qué ocurre con el informe o su resumen al cumplirse los 12 meses; (c) si las clases candidato/acreditado (12 o 36 meses, como en Luna) siguen vigentes o las sustituye el dictamen 34.
 7. **Runs de un informe retenido.** ¿Las comprobaciones (`ds_check_results`) y métricas (`ds_scan_metrics`) del run forman parte de la evidencia que hay que conservar?
-8. **Logs.** ¿Qué base jurídica y plazo máximo aplican al access log de Nginx (IP del proxy, URI con query, referente y user-agent)? El dictamen 24 §5 exige plazo; la política (§1) dice que hoy no hay. ¿El hold cubre el log completo o un rango por caso?
+8. **Logs.** **Respondida en parte por el dictamen 34:** plazo máximo de 30 días para registros activos, rotados y de sistema, salvo incidencia, reclamación, investigación o deber legal documentado. **Sigue abierta:** (a) base jurídica del access log de Nginx (IP del proxy, URI con query, referente, user-agent); (b) si un hold de logs puede cubrir el log completo o solo rangos por caso (el dictamen fija intervalo y categorías, pero no el alcance máximo); (c) qué constituye «deber legal documentado» a efectos de excepción al plazo de 30 días.
 9. **Levantamiento y eliminación.** ¿Basta con eliminar la copia al levantar? ¿Hay que registrar o notificar algo fuera del sistema? ¿La fuente se purga en el siguiente ciclo si ya venció?
 10. **Autorización.** ¿Quién puede colocar y levantar: responsable, delegada o ambos? ¿Hace falta revisión jurídica antes de levantar cuando hay procedimiento pendiente (dictamen 14 §7)?
 11. **Hold tardío.** Si la fuente ya fue purgada, ¿se rechaza el hold, o se acepta solo lo que exista?
@@ -180,6 +216,9 @@ Una respuesta por pregunta. No se asume ninguna.
 - **AC-10** Ningún endpoint de API, informe ni interfaz lee las tablas de hold. (prueba de contrato)
 - **AC-11** La migración de LH1 se aplica dos veces sin error y con una sola fila en el registro de migraciones.
 - **AC-12** Los motivos y actores rechazan valores vacíos, de más de 500 caracteres o con datos personales evidentes de la copia.
+- **AC-13** (dictamen 34) Con hold de logs activo, la copia y el aislamiento del intervalo y categorías se verifican **antes** de rotar el activo; si fallan, la rotación no se ejecuta y se emite un código seguro. Una prueba demuestra que el orden es copia → verificación → rotación.
+- **AC-14** (dictamen 34) Los registros activos, rotados y de sistema sin hold se eliminan a los 30 días; con hold, solo lo no cubierto por el hold se elimina.
+- **AC-15** (dictamen 34) La evidencia detallada de un informe se elimina a los 90 días salvo hold activo; después queda solo resumen, fecha, resultado y hash. El informe no supera 12 meses sin decisión jurídica registrada (pregunta 6).
 
 ## 11. Tests previstos (no escritos; cada uno empieza en rojo)
 
@@ -196,6 +235,9 @@ Una respuesta por pregunta. No se asume ninguna.
 | `retention-scheduler.legal-hold.spec.ts` | AC-9: código por etapa y ejecución de las demás etapas. |
 | `legal-hold-end-to-end.postgres.spec.ts` | Recorrido completo (norma 21): colocar → purga conserva → lectura con motivo → levantar → copia eliminada → siguiente purga borra la fuente vencida. |
 | `legal-hold-migration.postgres.spec.ts` | AC-11: migración idempotente. |
+| `legal-hold-log-rotation.spec.ts` | AC-13: orden copia → verificación → rotación; fallo de copia detiene la rotación. |
+| `legal-hold-log-retention.spec.ts` | AC-14: registro de 29, 30 y 31 días; con y sin hold; solo lo no cubierto se elimina. |
+| `legal-hold-report-phases.postgres.spec.ts` | AC-15: detalle a 89 y 91 días; resumen con hash tras 90; hold suspende la fase. |
 
 Gates por implementación: tests del módulo y del recorrido, `pnpm ci:verify postgres` (atajo «Integración PostgreSQL» de `AGENTS.md`), `tsc --noEmit` y eslint del paquete. Sin cambios de UI, no aplica Lighthouse.
 
@@ -212,9 +254,9 @@ Cada tarea es una unidad de commit revisable (norma 17). Ninguna empieza hasta q
 | **LH1-4** | Módulo puro de copia cifrada y hash, sin BD (`legal-hold-copy-*`). | LH1-2 |
 | **LH1-5** | Colocar, leer y levantar, con eventos (funciones SQL y su adaptador TS). | LH1-3, LH1-4 |
 | **LH1-6** | Purga TLS con hold (nueva migración sobre la función de 100). | LH1-5 |
-| **LH1-7** | Purga de informes con hold y cierre del hueco 2. | R1 (103) integrado y LH1-5 |
+| **LH1-7** | Purga de informes por fases (detalle 90 días, resumen con hash, informe 12 meses) con hold y cierre del hueco 2. | R1 (103) revisada según dictamen 34 (decisión H), LH1-5 y pregunta 6 respondida |
 | **LH1-8** | Recorrido integrado y verificación de planificador. | LH1-6, LH1-7 |
-| **LH1-9** | Logs: rotación y purga con hold. | Pregunta 8 respondida |
+| **LH1-9** | Logs: copia previa a rotación, purga de 30 días y hold de logs. | Pregunta 8a (base jurídica del access log) y decisión de `json-file` en producción |
 | **LH1-10** | Documentación humana en `doc/` y limpieza de `wanna-bes.md` tras implementar (norma 5 y 7). | LH1-8 |
 
 ## 13. Riesgos y límites de esta spec
