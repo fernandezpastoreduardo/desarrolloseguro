@@ -623,5 +623,29 @@ describePostgres.sequential(
       expect(failure.code).toBe("DS_PRODUCTION_DATABASE_OWNER_mismatch");
       expect(failure.safeCause).toBeUndefined();
     });
+
+    it("fails with DS_PRODUCTION_ROLE_MEMBERSHIP_mismatch when ds_worker has been granted ds_read", async () => {
+      await provisionProductionDevelopmentSecurityDatabase(characterizationSettings());
+      await characterizationPool().query("GRANT ds_read TO ds_worker");
+
+      const failure = await failureOf(
+        provisionProductionDevelopmentSecurityDatabase(characterizationSettings()),
+      );
+
+      expect(failure.code).toBe("DS_PRODUCTION_ROLE_MEMBERSHIP_mismatch");
+      expect(failure.safeCause).toBeUndefined();
+    });
+
+    it("fails with DS_PRODUCTION_ROLE_MEMBERSHIP_mismatch when ds_api holds ds_read WITH ADMIN OPTION", async () => {
+      await provisionProductionDevelopmentSecurityDatabase(characterizationSettings());
+      await characterizationPool().query("GRANT ds_read TO ds_api WITH ADMIN OPTION");
+
+      const failure = await failureOf(
+        provisionProductionDevelopmentSecurityDatabase(characterizationSettings()),
+      );
+
+      expect(failure.code).toBe("DS_PRODUCTION_ROLE_MEMBERSHIP_mismatch");
+      expect(failure.safeCause).toBeUndefined();
+    });
   },
 );
