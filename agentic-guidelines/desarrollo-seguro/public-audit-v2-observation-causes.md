@@ -85,6 +85,12 @@ navegación bloqueada», «... por tiempo agotado», «... por un fallo de red»
 
 - Luna es una etapa informativa de peso cero (fuera del MVP): `stages[luna_analysis]` queda `skipped` y `lunaModelVersion`
   es `null`. Luna no vuelve provisional la nota ni impide `complete`.
+- Su causa es propia: `causeCode: assisted_analysis_not_available` (EE1, 2026-12-24). Ya no se reutiliza
+  `capture_observation_incomplete`, que describía la captura y se mostraba bajo «Análisis asistido». El texto público es
+  «El análisis asistido no forma parte de esta versión del informe; no afecta a la nota.» (pendiente de aprobación en
+  `textos-a-comprobar-por-el-abogado.md`, AA-1). Los informes ya publicados con la causa antigua siguen siendo válidos y
+  su texto se conserva en la interfaz.
+- Orden de despliegue: primero `web` y `core` (la interfaz debe conocer la causa nueva), después `worker`, único productor.
 - Con la observación esencial completa (`coverage.essentialObservationStatus: complete`) el run y el informe son
   `complete`. Con la etapa de consentimiento publicada, la captura de aceptación y retirada (que el navegador no observa)
   queda `stages[capture]: incomplete` y **debe** aparecer en `coverage.unobserved` como `DS-CAPTURE-01`, con

@@ -32,6 +32,7 @@ const CAUSE_LABELS: Record<string, string> = {
   model_unavailable: "El análisis asistido no estuvo disponible.",
   analysis_timeout: "Se agotó el tiempo disponible para el análisis.",
   persistence_failed: "No se pudo validar o guardar el informe.",
+  assisted_analysis_not_available: "El análisis asistido no forma parte de esta versión del informe; no afecta a la nota.",
   capture_observation_incomplete: "La observación de esta etapa no se completó: hay pasos que todavía no se han podido observar.",
   capture_timeout: "La página no cargó dentro del tiempo disponible.",
   capture_protocol_failed: "El navegador de captura no pudo abrir o recorrer la página.",

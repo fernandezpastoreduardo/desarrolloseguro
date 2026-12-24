@@ -37,7 +37,7 @@
       {
         "stage": "luna_analysis",
         "state": "skipped",
-        "causeCode": "capture_observation_incomplete"
+        "causeCode": "assisted_analysis_not_available"
       },
       {
         "stage": "persistence",
@@ -1172,7 +1172,7 @@
       {
         "stage": "luna_analysis",
         "state": "skipped",
-        "causeCode": "capture_observation_incomplete",
+        "causeCode": "assisted_analysis_not_available",
         "diagnosticCode": "assessment_incomplete",
         "startedAt": "2026-12-16T10:00:00.000Z",
         "completedAt": "2026-12-16T10:00:10.000Z"

@@ -62,6 +62,8 @@ export type PublicAuditBaselineAggregateInputV2 = {
 };
 
 const UNREACHED = "capture_observation_incomplete";
+/** Causa de la etapa «Análisis asistido» omitida en esta versión (sin Luna). */
+const ASSISTED_ANALYSIS_NOT_AVAILABLE = "assisted_analysis_not_available";
 
 function consentStageCauseOf(motive: string, browserCause: ConsentBrowserCauseV2 | undefined): string {
   return motive === "observation_failed" && browserCause !== undefined ? browserCause : `consent_${motive}`;
@@ -115,7 +117,9 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     checksComplete
       ? { stage: "deterministic_checks", state: "complete" }
       : { stage: "deterministic_checks", state: "incomplete", causeCode: "baseline_source_unavailable" },
-    { stage: "luna_analysis", state: "skipped", causeCode: UNREACHED },
+    // Luna está fuera de esta versión: su causa es propia y no la de la captura (texto aprobado en
+    // textos-a-comprobar-por-el-abogado.md). Los informes antiguos con la causa de captura siguen siendo válidos.
+    { stage: "luna_analysis", state: "skipped", causeCode: ASSISTED_ANALYSIS_NOT_AVAILABLE },
     { stage: "persistence", state: "complete" },
   ];
   const composeRun = (sources: PublicAuditRunV2["sources"]): PublicAuditRunComposerV2Result => composePublicAuditRunV2({

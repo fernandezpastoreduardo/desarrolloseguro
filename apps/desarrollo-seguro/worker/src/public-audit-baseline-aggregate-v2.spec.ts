@@ -289,6 +289,22 @@ describe("assemblePublicAuditBaselineAggregateV2 con etapa de consentimiento (T5
     expect(report.status).toBe("incomplete");
   });
 
+  it("publishes the omitted assisted analysis with its own cause, never the capture cause", () => {
+    const complete = withConsent(completeCapture(), { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" });
+    expect(complete.run.status).toBe("complete");
+    expect(complete.run.stages.find(({ stage }) => stage === "luna_analysis")).toEqual({
+      stage: "luna_analysis", state: "skipped", causeCode: "assisted_analysis_not_available",
+    });
+    expect(complete.report.timeline.find(({ stage }) => stage === "luna_analysis")).toMatchObject({
+      state: "skipped", causeCode: "assisted_analysis_not_available",
+    });
+
+    const incomplete = withConsent(completeCapture(), { status: "indeterminate", motive: "observation_failed" });
+    expect(incomplete.run.stages.find(({ stage }) => stage === "luna_analysis")).toEqual({
+      stage: "luna_analysis", state: "skipped", causeCode: "assisted_analysis_not_available",
+    });
+  });
+
   it("accepts a complete run only while the capture gap is declared in coverage.unobserved", () => {
     const { run, captureFacts } = withConsent(completeCapture(), { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" });
     expect(run.status).toBe("complete");
