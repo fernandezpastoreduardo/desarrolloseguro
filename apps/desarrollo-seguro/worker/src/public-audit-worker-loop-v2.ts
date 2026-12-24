@@ -138,6 +138,8 @@ export type PublicAuditWorkerLoopDependenciesV2 = {
   leaseDurationMs?: number;
   heartbeatIntervalMs?: number;
   processorTimeoutMs?: number;
+  /** Pausa entre intentos de la escritura C4 (no repite el análisis). Por defecto, 1000 ms. */
+  publishRetryDelayMs?: number;
   cleanupGraceMs?: number;
   idleDelayMs?: number;
   errorDelayMs?: number;
@@ -162,7 +164,11 @@ export function createPublicAuditWorkerLoopV2(dependencies: PublicAuditWorkerLoo
   const idleDelayMs = dependencies.idleDelayMs ?? DEFAULT_IDLE_DELAY_MS;
   const errorDelayMs = dependencies.errorDelayMs ?? DEFAULT_ERROR_DELAY_MS;
   const sleep = dependencies.sleep ?? sleepUntilAborted;
+  const publishRetryDelayMs = dependencies.publishRetryDelayMs ?? DEFAULT_PUBLISH_RETRY_DELAY_MS;
   validateOptions(dependencies, leaseDurationMs, heartbeatIntervalMs, processorTimeoutMs, cleanupGraceMs, idleDelayMs, errorDelayMs);
+  if (!Number.isSafeInteger(publishRetryDelayMs) || publishRetryDelayMs < 0) {
+    throw new Error("public_audit_worker_loop_v2_configuration_invalid");
+  }
 
   return {
     async run(signal) {
@@ -181,7 +187,7 @@ export function createPublicAuditWorkerLoopV2(dependencies: PublicAuditWorkerLoo
           continue;
         }
         await executeClaim(claim, signal, dependencies, leaseDurationMs, heartbeatIntervalMs,
-          processorTimeoutMs, cleanupGraceMs, sleep);
+          processorTimeoutMs, cleanupGraceMs, sleep, publishRetryDelayMs);
       }
     },
   };
@@ -196,6 +202,7 @@ async function executeClaim(
   processorTimeoutMs: number,
   cleanupGraceMs: number,
   sleep: NonNullable<PublicAuditWorkerLoopDependenciesV2["sleep"]>,
+  publishRetryDelayMs: number,
 ): Promise<void> {
   const processorController = new AbortController();
   const heartbeatController = new AbortController();
@@ -344,7 +351,12 @@ async function executeClaim(
       });
     }
     diagnoseConsentStage(dependencies, claim.jobId, parsed.consentDiagnosis);
-    await publishResult(claim, parsed, dependencies);
+    await publishResult(claim, parsed, dependencies, {
+      delayMs: publishRetryDelayMs,
+      signal: shutdownSignal,
+      sleep,
+      mayRetry: () => !shutdownSignal.aborted && !state.leaseLost && !state.storeUnavailable && !state.progressInvalid,
+    });
   } finally {
     acceptingProgress = false;
     heartbeatController.abort();
@@ -433,29 +445,66 @@ async function waitForProcessor(
   return { kind: "aborted" };
 }
 
+/**
+ * Publica por C4 con reintento acotado de la escritura únicamente (especificación:
+ * agentic-guidelines/desarrollo-seguro/public-audit-v2-publish-retry.md). Nunca repite el análisis ni llama a `fail`.
+ * Una escritura incierta se reintenta: C4 responde con el mismo `reportId` si la primera llegó a confirmarse.
+ */
 async function publishResult(
   claim: PublicAuditJobClaimV2,
   result: PublicAuditProcessorSuccessV2,
   dependencies: PublicAuditWorkerLoopDependenciesV2,
+  retry: PublishRetryV2,
 ): Promise<void> {
-  try {
-    const reportId = await dependencies.reportStore.publishV2UnderLease(
-      claim.jobId,
-      claim.leaseToken,
-      { run: result.run, captureFacts: result.captureFacts, report: result.report },
-      result.requestedUrl404Context,
-      // Las evidencias publicadas se asocian cuando la escritura de evidencias exista (LV7). Hasta entonces, lista vacía.
-      [],
-    );
-    if (reportId !== result.reportId) {
-      diagnose(dependencies, claim.jobId, { stage: "publish", code: "public_publish_failed" });
-    } else {
-      diagnose(dependencies, claim.jobId, reportPublishedEvent(reportId, result.consentDiagnosis?.decision));
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      const reportId = await dependencies.reportStore.publishV2UnderLease(
+        claim.jobId,
+        claim.leaseToken,
+        { run: result.run, captureFacts: result.captureFacts, report: result.report },
+        result.requestedUrl404Context,
+        // Las evidencias publicadas se asocian cuando la escritura de evidencias exista (LV7). Hasta entonces, lista vacía.
+        [],
+      );
+      if (reportId !== result.reportId) {
+        diagnose(dependencies, claim.jobId, { stage: "publish", code: "public_publish_failed" });
+      } else {
+        diagnose(dependencies, claim.jobId, reportPublishedEvent(reportId, result.consentDiagnosis?.decision));
+      }
+      return;
+    } catch (error) {
+      if (attempt >= PUBLISH_MAX_ATTEMPTS || !retry.mayRetry() || isDeterministicPublishError(error)) break;
+      try {
+        await retry.sleep(retry.delayMs, retry.signal);
+      } catch {
+        break;
+      }
     }
-  } catch {
-    // C4 performs atomic publication. Uncertain outcomes are left for its idempotent retry/recovery path.
-    diagnose(dependencies, claim.jobId, { stage: "publish", code: "public_publish_failed" });
   }
+  // Agotado: sin `fail`, el lease caduca y la recuperación (`ds_recover_expired_public_audits`) toma el trabajo.
+  diagnose(dependencies, claim.jobId, { stage: "publish", code: "public_publish_failed" });
+}
+
+const PUBLISH_MAX_ATTEMPTS = 3;
+const DEFAULT_PUBLISH_RETRY_DELAY_MS = 1000;
+// Rechazos de C4 que no cambian al repetir la misma escritura: se abandonan al primer intento.
+const DETERMINISTIC_PUBLISH_ERRORS: ReadonlySet<string> = new Set([
+  "invalid_public_audit_lease_identity", "public_audit_evidence_publication_invalid",
+  "public_audit_published_report_v2_invalid", "public_audit_report_aggregate_too_large", "public_audit_publish_invalid",
+  "public_audit_lease_lost", "public_audit_publish_replay_conflict", "public_audit_publish_host_mismatch",
+  "public_audit_publish_report_already_linked", "public_audit_job_unavailable", "public_audit_report_write_failed",
+]);
+
+type PublishRetryV2 = {
+  delayMs: number;
+  signal: AbortSignal;
+  sleep: NonNullable<PublicAuditWorkerLoopDependenciesV2["sleep"]>;
+  /** Falso si el lease se ha perdido, el almacén no responde o el worker se detiene. */
+  mayRetry(): boolean;
+};
+
+function isDeterministicPublishError(error: unknown): boolean {
+  return error instanceof Error && DETERMINISTIC_PUBLISH_ERRORS.has(error.message);
 }
 
 async function failResult(

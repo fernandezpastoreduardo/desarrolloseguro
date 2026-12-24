@@ -360,8 +360,75 @@ describe("public audit worker loop V2", () => {
 
     await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
 
+    expect(ports.publish).toHaveBeenCalledTimes(3);
+    expect(ports.fail).not.toHaveBeenCalled();
+  });
+
+  it("retries only the C4 write under the same lease after a transient failure and publishes once", async () => {
+    const controller = new AbortController();
+    const diagnostics: PublicAuditWorkerLoopDiagnosticV2[] = [];
+    const ports = dependencies(controller, {
+      claimNext: vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
+        controller.abort();
+        return null;
+      }),
+      execute: vi.fn(async () => successResult()),
+      publish: vi.fn()
+        .mockRejectedValueOnce(new Error("connection terminated unexpectedly"))
+        .mockResolvedValueOnce(ids.reportId),
+      fail: vi.fn(async () => true),
+      onDiagnostic: vi.fn((event: PublicAuditWorkerLoopDiagnosticV2) => diagnostics.push(event)),
+    });
+
+    await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
+
+    expect(ports.execute).toHaveBeenCalledOnce();
+    expect(ports.publish).toHaveBeenCalledTimes(2);
+    expect(ports.publish).toHaveBeenNthCalledWith(2, claim.jobId, claim.leaseToken, expect.anything(), expect.anything(), []);
+    expect(ports.fail).not.toHaveBeenCalled();
+    expect(diagnostics.map((event) => event.code)).not.toContain("public_publish_failed");
+    expect(diagnostics.map((event) => event.code)).toContain("public_report_published");
+  });
+
+  it("accepts an uncertain write as published when the retry returns the same report id (idempotent replay)", async () => {
+    const controller = new AbortController();
+    const diagnostics: PublicAuditWorkerLoopDiagnosticV2[] = [];
+    const ports = dependencies(controller, {
+      claimNext: vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
+        controller.abort();
+        return null;
+      }),
+      publish: vi.fn()
+        .mockRejectedValueOnce(new Error("response lost after commit"))
+        .mockResolvedValueOnce(ids.reportId),
+      onDiagnostic: vi.fn((event: PublicAuditWorkerLoopDiagnosticV2) => diagnostics.push(event)),
+    });
+
+    await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
+
+    expect(ports.publish).toHaveBeenCalledTimes(2);
+    expect(diagnostics.map((event) => event.code)).toContain("public_report_published");
+    expect(diagnostics.map((event) => event.code)).not.toContain("public_publish_failed");
+  });
+
+  it("does not retry a deterministic C4 rejection such as a lost lease", async () => {
+    const controller = new AbortController();
+    const diagnostics: PublicAuditWorkerLoopDiagnosticV2[] = [];
+    const ports = dependencies(controller, {
+      claimNext: vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
+        controller.abort();
+        return null;
+      }),
+      publish: vi.fn(async () => { throw new Error("public_audit_lease_lost"); }),
+      fail: vi.fn(async () => true),
+      onDiagnostic: vi.fn((event: PublicAuditWorkerLoopDiagnosticV2) => diagnostics.push(event)),
+    });
+
+    await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
+
     expect(ports.publish).toHaveBeenCalledOnce();
     expect(ports.fail).not.toHaveBeenCalled();
+    expect(diagnostics.map((event) => event.code)).toContain("public_publish_failed");
   });
 });
 
@@ -430,6 +497,7 @@ function dependencies(controller: AbortController, overrides: Record<string, unk
     heartbeatIntervalMs: 10_000,
     idleDelayMs: 1,
     errorDelayMs: 1,
+    publishRetryDelayMs: 1,
     onDiagnostic,
     ...rest,
   };
