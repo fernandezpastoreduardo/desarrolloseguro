@@ -11,9 +11,10 @@ import { resolvePublicAuditV2RectificationNoticeEnabled } from "./public-audit-v
 const REPORT_ID = "123e4567-e89b-42d3-a456-426614174200";
 const REVIEWED_AT = "2026-12-24T10:00:00.000Z";
 const MARKS = [
-  { reviewedAt: REVIEWED_AT, element: { kind: "finding" as const, findingCode: "analytics_before_choice" } },
-  { reviewedAt: REVIEWED_AT, element: { kind: "score" as const } },
-  { reviewedAt: REVIEWED_AT, element: null },
+  { reviewedAt: REVIEWED_AT, element: { kind: "finding" as const, findingCode: "analytics_before_choice" }, siteChange: false },
+  { reviewedAt: REVIEWED_AT, element: { kind: "score" as const }, siteChange: false },
+  { reviewedAt: REVIEWED_AT, element: null, siteChange: false },
+  { reviewedAt: REVIEWED_AT, element: null, siteChange: true },
 ];
 
 const reports = () => ({
@@ -68,9 +69,10 @@ describe("public audit V2 rectification mark", () => {
     const reviewed_at = new Date(REVIEWED_AT);
     const query = vi.fn().mockResolvedValueOnce({
       rows: [
-        { reviewed_at, element_kind: "finding", finding_code: "analytics_before_choice" },
-        { reviewed_at, element_kind: "score", finding_code: null },
-        { reviewed_at, element_kind: null, finding_code: null },
+        { reviewed_at, element_kind: "finding", finding_code: "analytics_before_choice", site_change: false },
+        { reviewed_at, element_kind: "score", finding_code: null, site_change: false },
+        { reviewed_at, element_kind: null, finding_code: null, site_change: false },
+        { reviewed_at, element_kind: null, finding_code: null, site_change: true },
       ],
     });
     const reader = new PostgresPublicAuditV2RectificationReader({ query } as never);
@@ -81,10 +83,12 @@ describe("public audit V2 rectification mark", () => {
       [REPORT_ID],
     );
     for (const row of [
-      { reviewed_at: null, element_kind: null, finding_code: null },
-      { reviewed_at, element_kind: "other", finding_code: null },
-      { reviewed_at, element_kind: "finding", finding_code: null },
-      { reviewed_at, element_kind: "score", finding_code: "analytics_before_choice" },
+      { reviewed_at: null, element_kind: null, finding_code: null, site_change: false },
+      { reviewed_at, element_kind: "other", finding_code: null, site_change: false },
+      { reviewed_at, element_kind: "finding", finding_code: null, site_change: false },
+      { reviewed_at, element_kind: "score", finding_code: "analytics_before_choice", site_change: false },
+      { reviewed_at, element_kind: null, finding_code: null },
+      { reviewed_at, element_kind: "score", finding_code: null, site_change: true },
     ]) {
       query.mockResolvedValueOnce({ rows: [row] });
       await expect(reader.readRectifications(REPORT_ID)).rejects.toThrow("public_audit_v2_rectification_row_invalid");

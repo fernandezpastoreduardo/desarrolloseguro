@@ -5,13 +5,17 @@ export type PublicAuditV2ReportReader = {
   readHistory(hostname: string, limit: number): Promise<unknown[]>;
 };
 
-/** Una marca de rectificación. `element: null` si el elemento afectado no está determinado. */
+/**
+ * Una anotación. `element: null` si el elemento no está determinado. `siteChange` es un cambio posterior del sitio,
+ * que no es un error del informe y no señala elemento.
+ */
 export type PublicAuditV2Rectification = {
   reviewedAt: string;
   element:
     | { kind: "finding" | "finding_classification"; findingCode: string }
     | { kind: "score" }
     | null;
+  siteChange: boolean;
 };
 
 export const PUBLIC_AUDIT_V2_RECTIFICATION_READER = Symbol("PUBLIC_AUDIT_V2_RECTIFICATION_READER");

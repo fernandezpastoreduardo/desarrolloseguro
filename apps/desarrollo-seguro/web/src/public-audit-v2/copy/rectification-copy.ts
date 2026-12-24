@@ -1,4 +1,4 @@
-/** Marca de rectificación. Literales del dictamen 33 (decidido por el abogado). */
+/** Marca de rectificación. Literales de los dictámenes 33 y 34 C2 (decidido por el abogado). */
 export const RECTIFICATION_HEADING = "Informe marcado como rectificado";
 
 export const RECTIFICATION_TEXT = {
@@ -9,6 +9,9 @@ export const RECTIFICATION_TEXT = {
 
 export const RECTIFICATION_UNDETERMINED_TEXT =
   "La revisión afecta a uno o más elementos del análisis que requieren comprobación adicional. El resultado original puede contener un error.";
+
+/** Cambio posterior del sitio: no es una rectificación ni un error del informe (dictamen 34, C2). */
+export const SITE_CHANGE_TEXT = "El sitio fue observado posteriormente con un comportamiento diferente.";
 
 export function rectificationElementText(element: string): string {
   return `La rectificación afecta ${element}. El resultado original puede contener un error en ese aspecto.`;

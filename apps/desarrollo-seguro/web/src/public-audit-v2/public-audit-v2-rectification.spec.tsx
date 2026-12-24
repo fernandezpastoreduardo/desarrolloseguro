@@ -14,7 +14,10 @@ const affects = (element: string) =>
 const UNDETERMINED = `${COMMON}La revisión afecta a uno o más elementos del análisis que requieren comprobación adicional. `
   + "El resultado original puede contener un error.";
 const TITLE = "«Actividad analítica antes de la elección»";
-const mark = (element: unknown) => ({ reviewedAt: REVIEWED_AT, element });
+const mark = (element: unknown, siteChange: unknown = false) => ({ reviewedAt: REVIEWED_AT, element, siteChange });
+// Literal del dictamen 34, C2.
+const SITE_CHANGE = "El sitio fue observado posteriormente con un comportamiento diferente.";
+const paragraphs = (note: HTMLElement) => [...note.querySelectorAll("p")].map((paragraph) => paragraph.textContent);
 
 function clientFor(body: unknown) {
   return createPublicAuditV2ReadApi(vi.fn(async () => Response.json(body)));
@@ -55,6 +58,22 @@ describe("public audit V2 rectification notice", () => {
     expect(notice.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("publishes a later change of the site apart from any rectification", async () => {
+    await openReport({ ...publicAuditReportV2Fixture(), rectifications: [mark(null, true)] });
+    const notice = screen.getByRole("note");
+
+    expect(paragraphs(notice)).toEqual([SITE_CHANGE]);
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
+  });
+
+  it("keeps the rectification and the later change of the site in separate notes", async () => {
+    await openReport({ ...publicAuditReportV2Fixture(), rectifications: [mark({ kind: "score" }), mark(null, true)] });
+    const [rectified, observed] = screen.getAllByRole("note");
+
+    expect(paragraphs(rectified!)).toEqual([NOTICE, affects("a la nota")]);
+    expect(paragraphs(observed!)).toEqual([SITE_CHANGE]);
+  });
+
   it("shows the whole history under one heading", async () => {
     await openReport({ ...publicAuditReportV2Fixture(), rectifications: [mark({ kind: "score" }), mark(null)] });
     const notice = screen.getByRole("note");
@@ -67,9 +86,11 @@ describe("public audit V2 rectification notice", () => {
   it.each<[string, unknown]>([
     ["a null history", null],
     ["an empty history", []],
-    ["a non canonical date", [{ reviewedAt: "2026-12-24", element: null }]],
-    ["an unknown key", [{ reviewedAt: REVIEWED_AT, element: null, reason: "wording_error" }]],
+    ["a non canonical date", [{ reviewedAt: "2026-12-24", element: null, siteChange: false }]],
+    ["an unknown key", [{ reviewedAt: REVIEWED_AT, element: null, siteChange: false, reason: "wording_error" }]],
     ["an element kind outside the list", [mark({ kind: "other" })]],
+    ["a site change that is not a boolean", [mark(null, "yes")]],
+    ["a site change that names an element", [mark({ kind: "score" }, true)]],
     ["free text in the element", [mark({ kind: "score", text: "texto libre" })]],
     ["a finding that is not in the report", [mark({ kind: "finding", findingCode: "tls_certificate_expired" })]],
   ])("rejects a response with %s", async (_case, rectifications) => {

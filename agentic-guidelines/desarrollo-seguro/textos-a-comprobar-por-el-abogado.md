@@ -81,6 +81,8 @@ Provisionales en registro llano. Fuente: `apps/desarrollo-seguro/web/src/public-
 
 RE-1 (rótulo) y RE-2 (cuerpo) **resueltos por el dictamen 33**, decidido por el abogado, sustituye a la decisión previa (textos provisionales). Literales en `public-audit-finding-rectification-procedure.md` y `web/src/public-audit-v2/copy/rectification-copy.ts`. El aviso sigue tras `DS_PUBLIC_AUDIT_V2_RECTIFICATION_NOTICE_ENABLED`, apagada.
 
+El literal del cambio posterior del sitio («El sitio fue observado posteriormente con un comportamiento diferente.») es del [dictamen 34, C2](legal-dictamen-34.md), que lo excluye de la rectificación: se muestra en un aviso aparte, sin rótulo ni fecha.
+
 Queda por comprobar cómo se rellena el hueco [elemento] del dictamen, compuesto con sus propias palabras y el título ya publicado del hallazgo:
 
 | Id | Dónde se ve | Literal | Estado |

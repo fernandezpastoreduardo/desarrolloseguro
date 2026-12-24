@@ -5,6 +5,7 @@ export type PublicAuditV2Rectification = {
     | { kind: "finding" | "finding_classification"; findingCode: string }
     | { kind: "score" }
     | null;
+  siteChange: boolean;
 };
 
 /** Un elemento solo puede señalar un hallazgo presente en el informe (`findingCodes`). */
@@ -14,8 +15,12 @@ export function parsePublicAuditV2Rectifications(
 ): PublicAuditV2Rectification[] {
   if (!Array.isArray(input) || input.length === 0) invalid();
   return input.map((mark) => {
-    if (!hasExactKeys(mark, ["reviewedAt", "element"])) invalid();
-    return { reviewedAt: parseDate(mark.reviewedAt), element: parseElement(mark.element, findingCodes) };
+    if (!hasExactKeys(mark, ["reviewedAt", "element", "siteChange"])) invalid();
+    const { siteChange } = mark;
+    if (typeof siteChange !== "boolean") invalid();
+    const element = parseElement(mark.element, findingCodes);
+    if (siteChange && element !== null) invalid();
+    return { reviewedAt: parseDate(mark.reviewedAt), element, siteChange };
   });
 }
 

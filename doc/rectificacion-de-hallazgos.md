@@ -34,15 +34,19 @@ La marca se guarda aparte; el informe original no cambia. No hay página ni API 
 
 ```sql
 SELECT public.ds_annotate_public_audit_report_rectification_v1(
-  '<identificador del informe>',
+  '<informe anterior>',
+  '<informe nuevo>',        -- o NULL si no se ha publicado
   '<fecha y hora de la revisión, p. ej. 2026-12-24T10:00:00Z>',
-  '<motivo>',        -- measurement_error | catalog_false_positive | wording_error
-  '<elemento>',      -- finding | finding_classification | score | NULL (sin determinar)
-  '<código del hallazgo>'  -- solo con finding o finding_classification; si no, NULL
+  '<motivo>',               -- measurement_error | catalog_false_positive | wording_error | site_change
+  '<elemento>',             -- finding | finding_classification | score | NULL (sin determinar)
+  '<código del hallazgo>',  -- solo con finding o finding_classification; si no, NULL
+  '<quien aprueba>'         -- identificador interno: minúsculas, cifras, «-» o «_»
 );
 ```
 
-No hay texto libre: el hallazgo debe estar en el informe y el público lo ve con su título ya publicado. Si el elemento no está claro o no es ninguno de la lista, usa `NULL, NULL`. Cada llamada distinta añade una entrada al historial; repetir la misma no la duplica. **No se puede quitar ni corregir una marca**: comprueba los datos antes.
+No hay texto libre: el hallazgo debe estar en el informe y el público lo ve con su título ya publicado. Si el elemento no está claro o no es ninguno de la lista, usa `NULL, NULL`. Usa `site_change` solo si el informe era correcto cuando se observó: se publica «El sitio fue observado posteriormente con un comportamiento diferente.», no como rectificación. Cada llamada distinta añade una entrada al historial. **No se puede quitar ni corregir**: comprueba los datos antes.
+
+El historial se conserva al menos cinco años desde la anotación, aunque el informe se purgue a los 90 días; la base impide borrarlo antes. No hay purga posterior (sin decidir).
 
 El aviso al público usa los textos del dictamen 33 y depende de `DS_PUBLIC_AUDIT_V2_RECTIFICATION_NOTICE_ENABLED` en la API, **apagada por defecto**. Mientras esté apagada, la marca queda registrada pero el informe se ve igual que antes. Encendida, el informe marcado muestra el aviso antes del veredicto; si la base no puede leer las marcas, el informe no se sirve (503).
 
@@ -55,4 +59,4 @@ No existe mecanismo técnico para:
 - excluir un dominio del historial desde una solicitud;
 - registrar los casos en la base de datos.
 
-La retención de los informes es de 90 días desde su finalización y las marcas se borran con su informe; pasado ese plazo, la reproducción solo es posible con una captura nueva. Aviso: hoy la purga de esos 90 días falla con los informes publicados por un trabajo (la referencia desde `ds_public_audit_jobs` la impide); está pendiente de corregir.
+La retención de los informes es de 90 días desde su finalización y el historial de rectificaciones se conserva aparte; pasado ese plazo, la reproducción solo es posible con una captura nueva. Aviso: hoy la purga de esos 90 días falla con los informes publicados por un trabajo (la referencia desde `ds_public_audit_jobs` la impide); está pendiente de corregir.

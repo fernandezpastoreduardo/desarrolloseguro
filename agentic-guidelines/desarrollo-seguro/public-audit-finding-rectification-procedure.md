@@ -72,7 +72,7 @@ Estas reglas proceden de [`../legal-evidence-and-sanctions.md`](../legal-evidenc
 
 Decisión del desarrollador (2026-12-24): **solo anotar**. Un informe publicado con un error reconocido recibe una marca visible; el informe original no se borra, no se retira y no se modifica. `public.ds_public_audit_reports` sigue siendo inmutable.
 
-El aspecto público lo fija el **dictamen 33** (decidido por el abogado; sustituye a la decisión previa: textos provisionales, una sola marca por informe sin causa).
+El aspecto público lo fija el **dictamen 33** y la conservación y el contenido del historial el [**dictamen 34**, C2](legal-dictamen-34.md). Decidido por el abogado, sustituye a las decisiones previas: textos provisionales; historial borrado con el informe a los 90 días; «versión revisada» como versión de reglas más huella; y «cambio posterior del sitio» sin publicar.
 
 ### Textos (dictamen 33, literales)
 
@@ -91,20 +91,46 @@ El [elemento] sale de una lista cerrada, sin texto libre ni datos personales:
 
 Otro «elemento concreto» (una medición suelta, por ejemplo) no está en la lista: se anota sin determinar.
 
+### Cambio posterior del sitio (dictamen 34, C2)
+
+Queda **excluido de la rectificación**: se publica solo el literal «El sitio fue observado posteriormente con un comportamiento diferente.», en un aviso aparte, sin el rótulo de rectificación ni las frases sobre un posible error. No se presenta como error del informe original si era correcto en la fecha de su observación: quien anota comprueba esa condición. Se guarda en el mismo historial con el motivo `site_change`; no publica elemento.
+
 ### Alcance y límites
 
 - Solo informes V2 (`public-audit-published-report-v2`). V1 y la auditoría privada quedan fuera.
-- No hay ruta pública, API ni interfaz de escritura. No hay forma de quitar ni corregir una marca; solo de añadir otra.
-- El público ve la fecha y hora de la revisión y el elemento. El motivo, la versión revisada y quién anotó son internos. La identidad del solicitante y la correspondencia siguen fuera del sistema (paso 6).
+- No hay ruta pública, API ni interfaz de escritura. No hay forma de quitar ni corregir una anotación; solo de añadir otra.
+- El público ve la fecha y hora de la revisión y el elemento, o el aviso de cambio posterior. El resto del historial es interno. La identidad del solicitante y la correspondencia siguen fuera del sistema (paso 6).
 - No cambian el contrato del informe, la nota, los hallazgos ni el listado del historial del dominio.
 
 ### Persistencia (migración 101)
 
-- Tabla `public.ds_public_audit_report_rectifications`, historial de solo adición: informe, fecha de la revisión, motivo (`measurement_error`, `catalog_false_positive`, `wording_error`), elemento, versión revisada (versión de reglas y SHA-256 del informe tal como está guardado), fecha de anotación y rol de sesión. El trigger `ds_reject_report_mutation` impide cambiar o borrar filas fuera del propietario.
-- La cuarta causa admisible del procedimiento, el cambio posterior del sitio, no marca el informe anterior: su resultado no era erróneo cuando se publicó.
-- La referencia al informe lleva `ON DELETE CASCADE`: el historial se borra con el informe.
-- `ds_annotate_public_audit_report_rectification_v1(report_id, reviewed_at, reason, element_kind, finding_code)`: única vía de escritura, `SECURITY DEFINER`. Exige los cinco argumentos (los dos últimos admiten `NULL`), una fecha de revisión entre la finalización del informe y el momento actual y valores de las listas; repetir la misma marca no la duplica.
-- `ds_read_public_audit_report_rectifications_v1(report_id)`: fecha de revisión, tipo de elemento y código de hallazgo, por orden de revisión; respeta `opted_out_at` igual que la lectura del informe.
+Tabla `public.ds_public_audit_report_rectifications`, de solo adición:
+
+| Exigido (dictamen 34, C2) | Columnas |
+|---|---|
+| Versión anterior y su hash | `previous_report_id`, `previous_rules_version`, `previous_report_sha256` |
+| Versión nueva y su hash | `new_report_id`, `new_rules_version`, `new_report_sha256` (vacías si no se ha publicado) |
+| Fecha y hora UTC | `reviewed_at` (revisión) y `annotated_at` (anotación) |
+| Motivo | `reason`: `measurement_error`, `catalog_false_positive`, `wording_error`, `site_change` |
+| Elemento afectado | `element_kind`, `finding_code` |
+| Quién aprobó | `approver`, identificador interno (`^[a-z0-9][a-z0-9_-]{1,63}$`); `annotated_by` guarda además el rol de sesión |
+| Relación con el original | La propia fila: versión anterior y nueva |
+
+- El SHA-256 se calcula sobre `report_json::text` tal como está guardado.
+- **Sin claves foráneas al informe**: la purga de informes (90 días y la de `nodo/R1`, migración 103) no borra ni queda bloqueada por el historial.
+- **Cinco años:** un trigger impide cambiar filas, vaciar la tabla y borrar una fila antes de cinco años desde `annotated_at`, también al propietario.
+- La versión nueva, si se indica, debe ser otro informe V2 del mismo dominio publicado después.
+- `ds_annotate_public_audit_report_rectification_v1(previous_report_id, new_report_id, reviewed_at, reason, element_kind, finding_code, approver)`: única vía de escritura, `SECURITY DEFINER`. Exige los siete argumentos (admiten `NULL` la versión nueva, el tipo de elemento y el código), una fecha de revisión entre la finalización del informe y el momento actual y valores válidos; repetir la misma anotación no la duplica.
+- `ds_read_public_audit_report_rectifications_v1(report_id)`: fecha, elemento y `site_change`; respeta `opted_out_at`. Purgado el informe, ya no se publica nada: el historial queda como registro interno.
+
+### Sin decidir
+
+- Qué más debe conservarse de la versión anterior y de la nueva (por ejemplo, su contenido). Hoy, tras la purga, solo quedan identificador, versión de reglas y huella.
+- Si la versión nueva es obligatoria en algún motivo.
+- Desde qué hecho se cuentan los cinco años, qué ocurre al cumplirse (no hay purga del historial) y cómo medir «mientras el informe pueda producir efectos».
+- Formato de identificación de quien aprueba.
+- Si el historial debe poder consultarse en público después de purgado el informe.
+- Plazo de la constancia externa del caso, propuesto en 12 meses, frente a los cinco años del historial.
 
 ### Roles
 
@@ -120,9 +146,9 @@ Otro «elemento concreto» (una medición suelta, por ejemplo) no está en la li
 
 ### Criterios de aceptación
 
-- Integración PostgreSQL: anotar no cambia la fila del informe; el historial conserva fecha, motivo, elemento y versión revisada; repetir no duplica; rechaza informe, fecha, motivo o elemento no válidos; `ds_api`, `ds_worker` y `ds_read` no pueden anotar ni tocar la tabla; `ds_api` puede leer; borrar el informe borra sus marcas.
+- Integración PostgreSQL: anotar no cambia la fila del informe; el historial conserva las dos versiones con sus hashes, fecha, motivo, elemento y aprobador; repetir no duplica; rechaza valores no válidos; no se puede cambiar, vaciar ni borrar antes de cinco años; `ds_api`, `ds_worker` y `ds_read` no pueden anotar ni tocar la tabla; `ds_api` puede leer; borrar el informe no borra su historial.
 - API: con la bandera apagada no se leen; encendida, se añaden solo si existen, y un fallo de lectura es 503.
-- Web: literales exactos para cada tipo de elemento; sin campo no hay aviso; un campo mal formado o un hallazgo ajeno al informe invalidan la respuesta.
+- Web: literales exactos para cada tipo de elemento; el cambio posterior va en un aviso aparte sin rótulo de rectificación; sin campo no hay aviso; un campo mal formado o un hallazgo ajeno al informe invalidan la respuesta.
 
 ## Límites técnicos (pendiente)
 
