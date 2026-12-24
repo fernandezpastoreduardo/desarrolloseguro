@@ -72,7 +72,7 @@ Estas reglas proceden de [`../legal-evidence-and-sanctions.md`](../legal-evidenc
 
 Decisión del desarrollador (2026-12-24): **solo anotar**. Un informe publicado con un error reconocido recibe una marca visible; el informe original no se borra, no se retira y no se modifica. `public.ds_public_audit_reports` sigue siendo inmutable.
 
-El aspecto público lo fija el **dictamen 33** y la conservación y el contenido del historial el [**dictamen 34**, C2](legal-dictamen-34.md). Decidido por el abogado, sustituye a las decisiones previas: textos provisionales; historial borrado con el informe a los 90 días; «versión revisada» como versión de reglas más huella; y «cambio posterior del sitio» sin publicar.
+El aspecto público lo fija el **dictamen 33**; la conservación y el contenido del historial, el [**dictamen 34**, C2](legal-dictamen-34.md) y el [**dictamen 35**, punto 4](legal-dictamen-35.md), que prevalece: cinco años desde cada rectificación y copia completa de cada texto público, no solo huellas. Decidido por el abogado, sustituye a las decisiones previas: textos provisionales; historial borrado con el informe a los 90 días; «versión revisada» como versión de reglas más huella; y «cambio posterior del sitio» sin publicar.
 
 ### Textos (dictamen 33, literales)
 
@@ -104,31 +104,49 @@ Queda **excluido de la rectificación**: se publica solo el literal «El sitio f
 
 ### Persistencia (migración 101)
 
-Tabla `public.ds_public_audit_report_rectifications`, de solo adición:
+Tabla `public.ds_public_audit_report_rectifications`, de solo adición. Una fila por rectificación:
 
-| Exigido (dictamen 34, C2) | Columnas |
+| Exigido (dictamen 35, punto 4) | Columnas |
 |---|---|
-| Versión anterior y su hash | `previous_report_id`, `previous_rules_version`, `previous_report_sha256` |
-| Versión nueva y su hash | `new_report_id`, `new_rules_version`, `new_report_sha256` (vacías si no se ha publicado) |
-| Fecha y hora UTC | `reviewed_at` (revisión) y `annotated_at` (anotación) |
+| Versión completa de cada texto público | `previous_version_text`, `posterior_version_text`, `new_report_public_text` |
+| Nota y resultados publicados | `report_public_json`, `new_report_public_json` (copia completa del informe publicado) |
+| Hash del informe | `report_sha256`, `new_report_sha256` |
+| Hash de la versión anterior y posterior | `previous_version_sha256`, `posterior_version_sha256`, `new_report_text_sha256` |
+| Fecha y hora UTC | `annotated_at` (la rectificación), `reviewed_at` (la revisión) |
+| Fecha de publicación del original | `report_published_at` (no cambia) y `new_report_published_at` |
 | Motivo | `reason`: `measurement_error`, `catalog_false_positive`, `wording_error`, `site_change` |
-| Elemento afectado | `element_kind`, `finding_code` |
-| Quién aprobó | `approver`, identificador interno (`^[a-z0-9][a-z0-9_-]{1,63}$`); `annotated_by` guarda además el rol de sesión |
-| Relación con el original | La propia fila: versión anterior y nueva |
+| Elemento rectificado | `element_kind`, `finding_code` |
+| Versión de reglas | `report_rules_version`, `new_report_rules_version` |
+| Quién autorizó | `approver`, identificador interno (`^[a-z0-9][a-z0-9_-]{1,63}$`); `annotated_by` guarda además el rol de sesión |
+| Relación entre versiones | `report_id`, `new_report_id`, `sequence`, `previous_rectification_id` |
 
-- El SHA-256 se calcula sobre `report_json::text` tal como está guardado.
-- **Sin claves foráneas al informe**: la purga de informes (90 días y la de `nodo/R1`, migración 103) no borra ni queda bloqueada por el historial.
-- **Cinco años:** un trigger impide cambiar filas, vaciar la tabla y borrar una fila antes de cinco años desde `annotated_at`, también al propietario.
+- Huellas SHA-256 en UTF-8; la del informe, sobre `report_json::text` tal como está guardado.
+- **Sin claves foráneas al informe**: las purgas de informes (incluida la de `nodo/R1`) no borran ni quedan bloqueadas por el historial. La copia sobrevive a la eliminación del informe a los 90 días.
+- **Cinco años desde cada rectificación** (`annotated_at`): un trigger impide cambiar filas, vaciar la tabla y borrar una fila antes de su plazo, también al propietario. El informe original conserva su fecha de publicación.
 - La versión nueva, si se indica, debe ser otro informe V2 del mismo dominio publicado después.
-- `ds_annotate_public_audit_report_rectification_v1(previous_report_id, new_report_id, reviewed_at, reason, element_kind, finding_code, approver)`: única vía de escritura, `SECURITY DEFINER`. Exige los siete argumentos (admiten `NULL` la versión nueva, el tipo de elemento y el código), una fecha de revisión entre la finalización del informe y el momento actual y valores válidos; repetir la misma anotación no la duplica.
+- `ds_annotate_public_audit_report_rectification_v1(previous_report_id, new_report_id, reviewed_at, reason, element_kind, finding_code, approver, previous_version_text, posterior_version_text, new_report_public_text)`: única vía de escritura, `SECURITY DEFINER`. Exige los diez argumentos (admiten `NULL` la versión nueva y su texto, el tipo de elemento y el código). Repetir la misma rectificación no la duplica; repetirla con otros textos es un error.
 - `ds_read_public_audit_report_rectifications_v1(report_id)`: fecha, elemento y `site_change`; respeta `opted_out_at`. Purgado el informe, ya no se publica nada: el historial queda como registro interno.
+
+### Versiones de cada texto público
+
+El texto visible no está en la base: lo componen los componentes web a partir del informe. Antes de anotar se genera con `apps/desarrollo-seguro/web/scripts/render-public-report-version.mjs <informe.json> <marcas.json> <salida.html>`, que usa esos mismos componentes:
+
+1. Versión anterior: el informe y las marcas que ya tuviera (`[]` si ninguna).
+2. Versión posterior: las mismas marcas más la nueva.
+3. Si hay informe nuevo: su texto, con `[]`.
+
+La base guarda lo que recibe y calcula sus huellas; **no puede comprobar que el texto corresponda al informe**. Debe generarse con la versión del código desplegada: un cambio posterior de los textos web no altera las copias ya guardadas. No se archivan la cabecera y el pie del sitio ni las hojas de estilo.
+
+### Evidencia personal y evidencia técnica interna
+
+Se archiva la copia **pública** completa. No se copian `run_json`, `capture_facts_json` ni evidencias internas. **Sin decidir:** si el informe publicado contiene evidencia personal innecesaria y qué evidencia técnica interna minimizada, separada y protegida habría que conservar además (el dictamen 35, punto 1, manda eliminar la detallada a los 90 días).
 
 ### Sin decidir
 
-- Qué más debe conservarse de la versión anterior y de la nueva (por ejemplo, su contenido). Hoy, tras la purga, solo quedan identificador, versión de reglas y huella.
+- La evidencia técnica interna minimizada (apartado anterior).
+- Qué ocurre al cumplirse los cinco años: no hay purga del historial.
 - Si la versión nueva es obligatoria en algún motivo.
-- Desde qué hecho se cuentan los cinco años, qué ocurre al cumplirse (no hay purga del historial) y cómo medir «mientras el informe pueda producir efectos».
-- Formato de identificación de quien aprueba.
+- Formato de identificación de quien autoriza.
 - Si el historial debe poder consultarse en público después de purgado el informe.
 - Plazo de la constancia externa del caso, propuesto en 12 meses, frente a los cinco años del historial.
 
@@ -146,7 +164,7 @@ Tabla `public.ds_public_audit_report_rectifications`, de solo adición:
 
 ### Criterios de aceptación
 
-- Integración PostgreSQL: anotar no cambia la fila del informe; el historial conserva las dos versiones con sus hashes, fecha, motivo, elemento y aprobador; repetir no duplica; rechaza valores no válidos; no se puede cambiar, vaciar ni borrar antes de cinco años; `ds_api`, `ds_worker` y `ds_read` no pueden anotar ni tocar la tabla; `ds_api` puede leer; borrar el informe no borra su historial.
+- Integración PostgreSQL: anotar no cambia la fila del informe; el historial conserva la copia completa de cada versión con sus hashes, fechas, motivo, elemento, reglas, autorización y relación; repetir no duplica; rechaza valores no válidos; no se puede cambiar, vaciar ni borrar antes de cinco años desde cada rectificación; `ds_api`, `ds_worker` y `ds_read` no pueden anotar ni tocar la tabla; `ds_api` puede leer; borrar el informe no borra su historial.
 - API: con la bandera apagada no se leen; encendida, se añaden solo si existen, y un fallo de lectura es 503.
 - Web: literales exactos para cada tipo de elemento; el cambio posterior va en un aviso aparte sin rótulo de rectificación; sin campo no hay aviso; un campo mal formado o un hallazgo ajeno al informe invalidan la respuesta.
 

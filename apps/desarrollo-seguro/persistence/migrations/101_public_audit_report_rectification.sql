@@ -1,40 +1,56 @@
--- Historial de rectificaciones de informes V2 publicados (dictámenes 33 y 34 C2). Spec: agentic-guidelines/
--- desarrollo-seguro/public-audit-finding-rectification-procedure.md («Marca de rectificación en el informe»).
--- Solo anota: el informe de ds_public_audit_reports no se modifica ni se borra por esta vía. Es un historial de solo
--- adición, sin claves foráneas al informe: debe sobrevivir a la purga de los informes. No hay texto libre.
+-- Historial de rectificaciones de informes V2 publicados (dictámenes 33, 34 C2 y 35 punto 4). Spec:
+-- agentic-guidelines/desarrollo-seguro/public-audit-finding-rectification-procedure.md.
+-- Solo anota: el informe de ds_public_audit_reports no se modifica ni se borra por esta vía, y conserva su fecha de
+-- publicación. Es un historial de solo adición, sin claves foráneas al informe: guarda la copia completa de cada
+-- versión pública y debe sobrevivir a las purgas de informes.
 -- Ningún rol de ejecución puede anotar; lo hace una persona operadora como propietaria del esquema. La lectura se
 -- concede en el aprovisionamiento.
 
 CREATE TABLE public.ds_public_audit_report_rectifications (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  -- Versión anterior (el informe rectificado) y versión nueva, si se ha publicado. La fila es la relación entre ambas.
-  -- Qué más conservar de cada versión está sin decidir: se guardan identificador, versión de reglas y huella.
-  previous_report_id uuid NOT NULL,
-  previous_report_sha256 text NOT NULL CHECK (previous_report_sha256 ~ '^[0-9a-f]{64}$'),
-  previous_rules_version text NOT NULL,
-  new_report_id uuid CHECK (new_report_id <> previous_report_id),
+  -- El informe original, copia pública completa (nota y resultados publicados) y su huella.
+  report_id uuid NOT NULL,
+  report_public_json jsonb NOT NULL,
+  report_sha256 text NOT NULL CHECK (report_sha256 ~ '^[0-9a-f]{64}$'),
+  report_rules_version text NOT NULL,
+  report_published_at timestamptz NOT NULL,
+  -- Relación entre versiones: orden dentro del informe y rectificación anterior.
+  sequence integer NOT NULL CHECK (sequence > 0),
+  previous_rectification_id uuid,
+  -- Texto público completo antes y después. La base no lo genera ni puede comprobarlo contra el informe.
+  previous_version_text text NOT NULL CHECK (btrim(previous_version_text) <> ''),
+  previous_version_sha256 text NOT NULL CHECK (previous_version_sha256 ~ '^[0-9a-f]{64}$'),
+  posterior_version_text text NOT NULL CHECK (btrim(posterior_version_text) <> ''),
+  posterior_version_sha256 text NOT NULL CHECK (posterior_version_sha256 ~ '^[0-9a-f]{64}$'),
+  -- Informe posterior, si se ha publicado.
+  new_report_id uuid CHECK (new_report_id <> report_id),
+  new_report_public_json jsonb,
   new_report_sha256 text CHECK (new_report_sha256 ~ '^[0-9a-f]{64}$'),
-  new_rules_version text,
+  new_report_rules_version text,
+  new_report_published_at timestamptz,
+  new_report_public_text text CHECK (btrim(new_report_public_text) <> ''),
+  new_report_text_sha256 text CHECK (new_report_text_sha256 ~ '^[0-9a-f]{64}$'),
   reviewed_at timestamptz NOT NULL,
   reason text NOT NULL
     CHECK (reason IN ('measurement_error', 'catalog_false_positive', 'wording_error', 'site_change')),
   -- NULL: el elemento afectado no está determinado.
   element_kind text CHECK (element_kind IN ('finding', 'finding_classification', 'score')),
   finding_code text,
-  -- Persona o proceso que aprobó, como identificador interno.
+  -- Persona o proceso que autorizó, como identificador interno.
   approver text NOT NULL CHECK (approver ~ '^[a-z0-9][a-z0-9_-]{1,63}$'),
+  -- Fecha de la rectificación: de ella cuentan sus cinco años.
   annotated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   annotated_by name NOT NULL DEFAULT session_user,
-  CHECK ((new_report_id IS NULL) = (new_report_sha256 IS NULL)),
-  CHECK ((new_report_id IS NULL) = (new_rules_version IS NULL)),
+  CHECK (num_nulls(new_report_id, new_report_public_json, new_report_sha256, new_report_rules_version,
+    new_report_published_at, new_report_public_text, new_report_text_sha256) IN (0, 7)),
   CHECK ((finding_code IS NOT NULL) = (element_kind IS NOT DISTINCT FROM 'finding'
     OR element_kind IS NOT DISTINCT FROM 'finding_classification')),
-  UNIQUE NULLS NOT DISTINCT
-    (previous_report_id, new_report_id, reviewed_at, reason, element_kind, finding_code, approver)
+  UNIQUE (report_id, sequence),
+  UNIQUE NULLS NOT DISTINCT (report_id, new_report_id, reviewed_at, reason, element_kind, finding_code, approver)
 );
 
--- Solo adición. No se borra antes de cinco años desde la anotación, tampoco por el propietario; desde qué hecho debe
--- contarse el plazo y qué ocurre después está sin decidir, así que no hay purga.
+-- Solo adición. Cada fila no se borra antes de cinco años desde su propia fecha, tampoco por el propietario; qué
+-- ocurre después está sin decidir, así que no hay purga.
 CREATE FUNCTION public.ds_protect_public_audit_rectification()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -66,7 +82,10 @@ CREATE FUNCTION public.ds_annotate_public_audit_report_rectification_v1(
   p_reason text,
   p_element_kind text,
   p_finding_code text,
-  p_approver text
+  p_approver text,
+  p_previous_version_text text,
+  p_posterior_version_text text,
+  p_new_report_public_text text
 ) RETURNS timestamptz
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -75,8 +94,12 @@ AS $$
 DECLARE
   report public.ds_public_audit_reports%ROWTYPE;
   new_report public.ds_public_audit_reports%ROWTYPE;
+  previous public.ds_public_audit_report_rectifications%ROWTYPE;
+  existing public.ds_public_audit_report_rectifications%ROWTYPE;
   marked_at timestamptz;
 BEGIN
+  -- Dos anotaciones simultáneas del mismo informe se ordenan: la secuencia no admite huecos ni empates.
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_previous_report_id::text, 0));
   SELECT * INTO report FROM public.ds_public_audit_reports AS reports
   WHERE reports.id = p_previous_report_id
     AND reports.report_json->>'policyVersion' = 'public-audit-published-report-v2';
@@ -102,6 +125,13 @@ BEGIN
   IF p_approver IS NULL OR p_approver !~ '^[a-z0-9][a-z0-9_-]{1,63}$' THEN
     RAISE EXCEPTION 'public_audit_rectification_approver_invalid';
   END IF;
+  IF p_previous_version_text IS NULL OR btrim(p_previous_version_text) = ''
+    OR p_posterior_version_text IS NULL OR btrim(p_posterior_version_text) = ''
+    OR p_posterior_version_text = p_previous_version_text
+    OR (p_new_report_id IS NULL) <> (p_new_report_public_text IS NULL)
+    OR btrim(p_new_report_public_text) = '' THEN
+    RAISE EXCEPTION 'public_audit_rectification_version_invalid';
+  END IF;
 
   IF p_element_kind IS NULL THEN
     IF p_finding_code IS NOT NULL THEN
@@ -125,26 +155,44 @@ BEGIN
     RAISE EXCEPTION 'public_audit_rectification_element_invalid';
   END IF;
 
-  INSERT INTO public.ds_public_audit_report_rectifications
-    (previous_report_id, previous_report_sha256, previous_rules_version,
-     new_report_id, new_report_sha256, new_rules_version,
-     reviewed_at, reason, element_kind, finding_code, approver)
-  VALUES
-    (report.id, encode(sha256(convert_to(report.report_json::text, 'UTF8')), 'hex'),
-     report.report_json->>'deterministicRulesVersion',
-     new_report.id, encode(sha256(convert_to(new_report.report_json::text, 'UTF8')), 'hex'),
-     new_report.report_json->>'deterministicRulesVersion',
-     p_reviewed_at, p_reason, p_element_kind, p_finding_code, p_approver)
-  ON CONFLICT (previous_report_id, new_report_id, reviewed_at, reason, element_kind, finding_code, approver)
-    DO NOTHING;
-
-  SELECT marks.annotated_at INTO marked_at
-  FROM public.ds_public_audit_report_rectifications AS marks
-  WHERE marks.previous_report_id = p_previous_report_id AND marks.reviewed_at = p_reviewed_at
+  -- Repetir la misma rectificación devuelve su fecha; con otros textos se rechaza, no se descartan en silencio.
+  SELECT * INTO existing FROM public.ds_public_audit_report_rectifications AS marks
+  WHERE marks.report_id = p_previous_report_id AND marks.reviewed_at = p_reviewed_at
     AND marks.reason = p_reason AND marks.approver = p_approver
     AND marks.new_report_id IS NOT DISTINCT FROM p_new_report_id
     AND marks.element_kind IS NOT DISTINCT FROM p_element_kind
     AND marks.finding_code IS NOT DISTINCT FROM p_finding_code;
+  IF FOUND THEN
+    IF existing.previous_version_text <> p_previous_version_text
+      OR existing.posterior_version_text <> p_posterior_version_text
+      OR existing.new_report_public_text IS DISTINCT FROM p_new_report_public_text THEN
+      RAISE EXCEPTION 'public_audit_rectification_version_conflict';
+    END IF;
+    RETURN existing.annotated_at;
+  END IF;
+
+  SELECT * INTO previous FROM public.ds_public_audit_report_rectifications AS marks
+  WHERE marks.report_id = p_previous_report_id ORDER BY marks.sequence DESC LIMIT 1;
+
+  INSERT INTO public.ds_public_audit_report_rectifications
+    (report_id, report_public_json, report_sha256, report_rules_version, report_published_at,
+     sequence, previous_rectification_id,
+     previous_version_text, previous_version_sha256, posterior_version_text, posterior_version_sha256,
+     new_report_id, new_report_public_json, new_report_sha256, new_report_rules_version, new_report_published_at,
+     new_report_public_text, new_report_text_sha256,
+     reviewed_at, reason, element_kind, finding_code, approver)
+  VALUES
+    (report.id, report.report_json, encode(sha256(convert_to(report.report_json::text, 'UTF8')), 'hex'),
+     report.report_json->>'deterministicRulesVersion', report.created_at,
+     coalesce(previous.sequence, 0) + 1, previous.id,
+     p_previous_version_text, encode(sha256(convert_to(p_previous_version_text, 'UTF8')), 'hex'),
+     p_posterior_version_text, encode(sha256(convert_to(p_posterior_version_text, 'UTF8')), 'hex'),
+     new_report.id, new_report.report_json,
+     encode(sha256(convert_to(new_report.report_json::text, 'UTF8')), 'hex'),
+     new_report.report_json->>'deterministicRulesVersion', new_report.created_at,
+     p_new_report_public_text, encode(sha256(convert_to(p_new_report_public_text, 'UTF8')), 'hex'),
+     p_reviewed_at, p_reason, p_element_kind, p_finding_code, p_approver)
+  RETURNING annotated_at INTO marked_at;
   RETURN marked_at;
 END;
 $$;
@@ -163,14 +211,14 @@ AS $$
     CASE WHEN marks.reason = 'site_change' THEN NULL ELSE marks.finding_code END,
     marks.reason = 'site_change'
   FROM public.ds_public_audit_report_rectifications AS marks
-  INNER JOIN public.ds_public_audit_reports AS reports ON reports.id = marks.previous_report_id
+  INNER JOIN public.ds_public_audit_reports AS reports ON reports.id = marks.report_id
   INNER JOIN public.ds_domains AS domains ON domains.hostname = reports.hostname
-  WHERE marks.previous_report_id = p_report_id AND domains.opted_out_at IS NULL
+  WHERE marks.report_id = p_report_id AND domains.opted_out_at IS NULL
   ORDER BY 1, 2, 3, 4
 $$;
 
 REVOKE ALL ON TABLE public.ds_public_audit_report_rectifications FROM PUBLIC, ds_read;
 REVOKE ALL ON FUNCTION public.ds_protect_public_audit_rectification() FROM PUBLIC, ds_read;
-REVOKE ALL ON FUNCTION public.ds_annotate_public_audit_report_rectification_v1(uuid, uuid, timestamptz, text, text, text, text)
+REVOKE ALL ON FUNCTION public.ds_annotate_public_audit_report_rectification_v1(uuid, uuid, timestamptz, text, text, text, text, text, text, text)
   FROM PUBLIC, ds_read;
 REVOKE ALL ON FUNCTION public.ds_read_public_audit_report_rectifications_v1(uuid) FROM PUBLIC, ds_read;

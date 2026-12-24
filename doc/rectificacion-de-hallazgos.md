@@ -32,6 +32,15 @@ No hay formulario ni buzón automatizado.
 
 La marca se guarda aparte; el informe original no cambia. No hay página ni API para colocarla. Una persona operadora ejecuta en la base de datos, con la credencial propietaria del esquema (`ds_migrator`) o la administradora:
 
+Antes de anotar, archiva el texto público de cada versión. Exporta el informe (`report_json`) a un fichero, escribe las marcas en otro (`[]` o una lista de `{"reviewedAt":"2026-12-24T10:00:00.000Z","element":null,"siteChange":false}`) y, desde `apps/desarrollo-seguro/web`:
+
+```sh
+node scripts/render-public-report-version.mjs informe.json marcas-antes.json antes.html
+node scripts/render-public-report-version.mjs informe.json marcas-despues.json despues.html
+```
+
+`reviewedAt` debe ser la misma fecha que pases a la función. Si hay informe nuevo, genera también su texto con `[]`. Pasa el contenido de cada fichero a `psql` como variable (``\set antes `cat antes.html` ``).
+
 ```sql
 SELECT public.ds_annotate_public_audit_report_rectification_v1(
   '<informe anterior>',
@@ -40,13 +49,16 @@ SELECT public.ds_annotate_public_audit_report_rectification_v1(
   '<motivo>',               -- measurement_error | catalog_false_positive | wording_error | site_change
   '<elemento>',             -- finding | finding_classification | score | NULL (sin determinar)
   '<código del hallazgo>',  -- solo con finding o finding_classification; si no, NULL
-  '<quien aprueba>'         -- identificador interno: minúsculas, cifras, «-» o «_»
+  '<quien aprueba>',        -- identificador interno: minúsculas, cifras, «-» o «_»
+  :'antes',                 -- texto público antes
+  :'despues',               -- texto público después
+  NULL                      -- texto del informe nuevo, si lo hay
 );
 ```
 
 No hay texto libre: el hallazgo debe estar en el informe y el público lo ve con su título ya publicado. Si el elemento no está claro o no es ninguno de la lista, usa `NULL, NULL`. Usa `site_change` solo si el informe era correcto cuando se observó: se publica «El sitio fue observado posteriormente con un comportamiento diferente.», no como rectificación. Cada llamada distinta añade una entrada al historial. **No se puede quitar ni corregir**: comprueba los datos antes.
 
-El historial se conserva al menos cinco años desde la anotación, aunque el informe se purgue a los 90 días; la base impide borrarlo antes. No hay purga posterior (sin decidir).
+Cada rectificación, con la copia completa de sus textos, se conserva al menos cinco años desde su fecha, aunque el informe se elimine a los 90 días; la base impide borrarla antes. No hay purga posterior (sin decidir).
 
 El aviso al público usa los textos del dictamen 33 y depende de `DS_PUBLIC_AUDIT_V2_RECTIFICATION_NOTICE_ENABLED` en la API, **apagada por defecto**. Mientras esté apagada, la marca queda registrada pero el informe se ve igual que antes. Encendida, el informe marcado muestra el aviso antes del veredicto; si la base no puede leer las marcas, el informe no se sirve (503).
 
