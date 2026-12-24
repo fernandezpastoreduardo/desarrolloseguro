@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { lighthouseChromeFlags } from "./lighthouse-lab.mjs";
+import { resolve } from "node:path";
+import { lighthouseChromeFlags, lighthouseJsonOutputDirectory } from "./lighthouse-lab.mjs";
 import { GATE_BLOCKING, GATE_INFORMATIONAL, lighthouseTargets, resolveStaticSiteGate } from "./lighthouse-targets.mjs";
 import { evaluateLighthouseTarget, INFORMATIONAL_CATEGORIES, inspectLighthouseReport, REQUIRED_CATEGORIES } from "./lighthouse-thresholds.mjs";
 import { summarizeLighthouseResult } from "./lighthouse-summary.mjs";
@@ -71,6 +72,12 @@ test("uses the CI-only Chromium flags needed by the isolated Linux runner", () =
     lighthouseChromeFlags({ ci: false, platform: "linux", testCertificateSpki: "base64-fingerprint" }),
     "--headless --disable-extensions --ignore-certificate-errors-spki-list=base64-fingerprint",
   );
+});
+
+test("keeps the full Lighthouse JSON only when an output directory is configured", () => {
+  assert.equal(lighthouseJsonOutputDirectory({}), undefined);
+  assert.equal(lighthouseJsonOutputDirectory({ LIGHTHOUSE_JSON_OUTPUT_DIR: "" }), undefined);
+  assert.equal(lighthouseJsonOutputDirectory({ LIGHTHOUSE_JSON_OUTPUT_DIR: "lighthouse-json" }), resolve("lighthouse-json"));
 });
 
 test("measures the portal, the V2 route, the public home and one page per interior template", () => {

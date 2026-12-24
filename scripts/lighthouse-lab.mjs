@@ -1,10 +1,10 @@
 import { spawn } from "node:child_process";
 import { createHash, X509Certificate } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { access, mkdtemp, readFile, rm } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createServer } from "node:net";
 import { lighthouseApiFixtures } from "./lighthouse-api-fixtures.mjs";
@@ -22,6 +22,14 @@ export function lighthouseChromeFlags({
   if (testCertificateSpki) flags.push(`--ignore-certificate-errors-spki-list=${testCertificateSpki}`);
   if (ci && platform === "linux") flags.push("--no-sandbox", "--disable-dev-shm-usage");
   return flags.join(" ");
+}
+
+// Directorio opcional donde se conservan los JSON completos de Lighthouse (uno por objetivo y dispositivo).
+// Sin variable (o vacía) los informes se borran con el resto de artefactos temporales, como siempre.
+export function lighthouseJsonOutputDirectory(env = process.env) {
+  const value = env.LIGHTHOUSE_JSON_OUTPUT_DIR;
+  if (value === undefined || value === "") return undefined;
+  return resolve(value);
 }
 
 function certificateSpkiFingerprint(certificatePath) {
@@ -79,6 +87,8 @@ export async function runLighthouseLab({ cwd = process.cwd(), env = process.env 
   const previewPort = await findAvailablePort();
   const origin = `https://127.0.0.1:${previewPort}`;
   const artifactDirectory = await mkdtemp(join(tmpdir(), "desarrollo-seguro-lighthouse-"));
+  const jsonDirectory = lighthouseJsonOutputDirectory(env);
+  if (jsonDirectory) await mkdir(jsonDirectory, { recursive: true });
   let preview;
 
   try {
@@ -117,7 +127,7 @@ export async function runLighthouseLab({ cwd = process.cwd(), env = process.env 
     let failed = false;
     for (const target of targets) {
       for (const reportSpec of reports) {
-        const path = join(artifactDirectory, `${target.label}-${reportSpec.label}.json`);
+        const path = join(jsonDirectory ?? artifactDirectory, `${target.label}-${reportSpec.label}.json`);
         const report = await runLighthouse({
           url: `${origin}${target.path}`,
           outputPath: path,
