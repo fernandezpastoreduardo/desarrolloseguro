@@ -1,3 +1,4 @@
+import { parseOptionalPublishedScoreV3V2 } from "@desarrolloseguro/core/public-audit-published-score-v3-v2";
 import { describe, expect, it } from "vitest";
 import {
   publishPublicAuditScoreV3,
@@ -36,6 +37,16 @@ describe("publishPublicAuditScoreV3", () => {
     });
     expect(published).toMatchObject({ score: 74, completeness: "partial", provisional: true, resolvedChecks: 4, totalChecks: 5 });
     expect(published).not.toHaveProperty("sealAllowed");
+  });
+
+  it("publishes a provisional note, accepted by the report parser invariants, when a dimension of the note is not evaluated", () => {
+    const published = publishPublicAuditScoreV3({
+      essentialObservation: "complete",
+      publishDimensions: true,
+      source: { ...COMPLETE_SOURCE, dimensions: { ...COMPLETE_SOURCE.dimensions, performance: { status: "not_evaluated" } } },
+    });
+    expect(published).toMatchObject({ score: 75, completeness: "partial", provisional: true, resolvedChecks: 4, totalChecks: 5 });
+    expect(parseOptionalPublishedScoreV3V2({ scoreV3: published }, []).scoreV3).toEqual(published);
   });
 
   it("publishes the closed reason essential_observation_incomplete when the observation is not complete", () => {

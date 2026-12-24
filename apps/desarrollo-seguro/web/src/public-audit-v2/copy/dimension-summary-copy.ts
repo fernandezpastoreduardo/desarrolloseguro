@@ -10,15 +10,14 @@ export const DIMENSION_SUMMARY_COPY = {
   /** «Previsto»: dimensión sin metodología definida; «Próximamente»: dimensión con metodología en curso. Mismo estilo neutro. */
   stateLabels: { planned: "Previsto", soon: "Próximamente" },
   /**
-   * Con notas por parte publicadas (T5c). TEXTOS PROVISIONALES en registro llano, pendientes del abogado (ver
-   * textos-a-comprobar-por-el-abogado.md, DS-1 a DS-3). «No aplica» y «No evaluada» reutilizan etiquetas ya aprobadas en
-   * otros bloques; su uso aquí también está pendiente.
+   * Con notas por parte publicadas (T5c). Literales exactos aprobados por el abogado (dictamen n.º 29, apartado 29.C):
+   * no se parafrasean. «No aplica» solo se usa cuando se ha determinado que la dimensión no corresponde.
    */
   published: {
-    subtitle: "Resultado de las partes que ya medimos. Las demás se incorporarán en futuras versiones de la evaluación.",
-    sentence: "Cada parte se calcula por separado. Una parte sin cifra no se mide en este informe y no suma ni resta en la evaluación global.",
-    notApplicable: "No aplica",
-    notEvaluated: "No evaluada",
+    subtitle: "Resultado de las partes que se han medido en este informe. Las demás partes no se calculan por separado en esta versión de la evaluación.",
+    sentence: "Cada parte se calcula por separado. Una parte sin cifra no se ha medido en este informe y no modifica la evaluación global.",
+    notApplicable: "No aplica a este sitio o servicio.",
+    notEvaluated: "No se pudo completar la medición de esta parte en este informe.",
   },
   /** Separador solo para lectores de pantalla: el nombre accesible queda «Privacidad: próximamente» o «Seguridad: previsto». */
   screenReaderSeparator: ": ",

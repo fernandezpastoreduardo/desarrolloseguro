@@ -95,7 +95,7 @@ Banderas, en el patrón del proyecto (`DS_PUBLIC_AUDIT_V2_*_ENABLED`, valor por 
 
 Pruebas: un caso por valor y uno por cada salida temprana relevante; y una prueba de que el informe publicado es byte a byte igual con y sin el cambio (la señal no entra en `consentStage` ni en el informe).
 
-**Nota V3.** Se calcula con `assessPublicAuditScoreV3`. Con alguna etapa `indeterminate`, `provisional` es verdadero y `sealAllowed` es falso (que no se publica, sección 9, Q7). `completeness` es `partial`.
+**Nota V3.** Se calcula con `assessPublicAuditScoreV3`. Con alguna etapa `indeterminate` o alguna dimensión de la nota «no evaluada», `provisional` es verdadero y `sealAllowed` es falso (que no se publica, sección 9, Q7). `completeness` es `partial`.
 
 **Observación esencial (`essentialObservation`).** Propuesta de correspondencia a validar contra la nota V2 actual en la tarea T5:
 
@@ -301,7 +301,7 @@ Decisiones del orquestador y del desarrollador del 2026-12-22, marcadas como «d
 - **Q17. Señal interna de ausencia (T5c).** Decidido por el coordinador (2026-12-22): `nonExemptCookiesBeforeChoice` viaja por el pipeline interno (sección 7, «Señal interna») y no se publica en `consentStage`. Su valor se deriva de las dos cargas, no de la etapa publicada.
 - **Q18. Golden con banderas apagadas (T7).** Verificado 2026-12-22: el informe publicado con las banderas apagadas (dos casos: sin cookies y con una cookie no exenta) coincide byte a byte con el generado por el código base `00942145` (`worker/src/fixtures/public-audit-v2-flags-off-golden.json`). Se regenera solo con `DS_GOLDEN_WRITE=1` sobre el código base.
 - **Q19. Fuente de catálogo entre procesador y etapa (T7, pendiente).** La observación principal clasifica cookies con el catálogo inyectado al procesador, pero la etapa de consentimiento clasifica con el catálogo integrado (`classifyTrackerCookie` y `countNonExemptCookies`). En producción ambos son el catálogo por defecto, pero no hay garantía de igualdad. Unificarlo obliga a pasar el catálogo por procesador, `observeConsentStage`, `publishConsentStage`, adaptador y lectura de claves (unos seis módulos). Queda como tarea aparte; la prueba E2 usa una cookie que el catálogo integrado reconoce. **Resuelto en la sección 13 (trozo 1, 2026-12-22).**
-- **Estado T7 (2026-12-22):** verificados en el recorrido del procesador E1 a E5, E7 y E8, y la nota V3 con banderas encendidas (E1: numérica, no provisional, sin tope, cobertura en rango; E2: provisional y parcial). No verificado: E6 (presentación del informe antiguo, fuera de esta rama). Por eso `doc/` y `wanna-bes.md` no se han actualizado todavía.
+- **Estado T7 (2026-12-22):** verificados en el recorrido del procesador E1 a E5, E7 y E8, y la nota V3 con banderas encendidas (E1: numérica, sin tope, cobertura en rango y, desde el 2026-12-24, provisional porque el recorrido no mide rendimiento; E2: provisional y parcial). No verificado: E6 (presentación del informe antiguo, fuera de esta rama). Por eso `doc/` y `wanna-bes.md` no se han actualizado todavía.
 
 ## 10. Relación con otras specs
 

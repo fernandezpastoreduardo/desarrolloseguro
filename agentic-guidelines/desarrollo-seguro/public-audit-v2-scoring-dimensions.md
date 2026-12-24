@@ -141,8 +141,8 @@ Reglas de estado de la nota (T6a):
 
 - **Nota no disponible:** si la observación esencial no está completa, la nota es `null` con motivo `essential_observation_incomplete`, como en la rúbrica vigente. Si ninguna dimensión es puntuada (todas «no evaluada» o «no aplica»), la nota es `null` con motivo `no_evaluable_dimensions`.
 - **Cobertura:** porcentaje del peso base de las dimensiones evaluadas sobre el peso base total. «No aplica» cuenta como evaluada; «no evaluada» no. Los pesos base de cobertura son los de la tabla, no los efectivos de rendimiento bajo.
-- **Completitud:** `parcial` si existe alguna etapa `indeterminate`; `completa` en otro caso. «No aplica» en una etapa no la vuelve parcial.
-- **Provisional:** nota existente con completitud parcial. Se rotula «provisional» y no admite sello. Un 100/100 con etapas indeterminadas no es una evaluación completa.
+- **Completitud:** `parcial` si existe alguna etapa `indeterminate` o alguna dimensión de la nota (privacidad, cumplimiento legal o rendimiento) está «no evaluada»; `completa` en otro caso. «No aplica», en una etapa o en una dimensión, no la vuelve parcial. Decidido el 2026-12-24 junto con los textos del dictamen n.º 29 (29.C); sustituye a la regla que solo miraba las etapas. Los informes ya guardados no se recalculan.
+- **Provisional:** nota existente con completitud parcial. Se rotula «provisional» y no admite sello. Un 100/100 con etapas indeterminadas o una dimensión «no evaluada» no es una evaluación completa.
 - **Sello permitido:** solo si hay nota, completitud completa y todas las dimensiones evaluadas (cobertura 100).
 
 Decisiones de implementación de T6a pendientes de revisión del abogado (no aprobadas como definitivas; los pesos siguen sin aprobar):
@@ -167,7 +167,7 @@ Decisiones de implementación de T6a pendientes de revisión del abogado (no apr
 4. Un hallazgo que aparece en dos grupos, o un grupo en dos dimensiones, se rechaza.
 5. Nota final: la media usa los pesos de la versión. Con rendimiento menor de 80 el peso de rendimiento es 20 y privacidad y cumplimiento legal bajan a 40; con 80 o más, 45/45/10. Se verifica con el ejemplo de la sección.
 6. Topes: cada motivo de la tabla de topes limita la nota final a su valor; con varios se aplica el mínimo. Los topes no alteran la dimensión. Un motivo sin tope no limita la nota.
-6 bis. Estados (T6a): «no aplica» se excluye de la media y cuenta como evaluada en la cobertura; «no evaluada» se excluye de ambas. 100/100 con etapas indeterminadas es `provisional`, completitud `parcial` y sin sello. Con todas las dimensiones «no aplica» la nota es `null`.
+6 bis. Estados (T6a): «no aplica» se excluye de la media y cuenta como evaluada en la cobertura; «no evaluada» se excluye de ambas y deja la evaluación incompleta. 100/100 con etapas indeterminadas o una dimensión «no evaluada» es `provisional`, completitud `parcial` y sin sello. Con todas las dimensiones «no aplica» la nota es `null`.
 7. Los informes con `rubric-v2` se leen igual, sin recálculo, y se muestran con la etiqueta «rúbrica anterior».
 8. Ningún campo ni texto del resultado contiene cuantías, importes o palabras de sanción. Una prueba de presentación lo verifica.
 9. Accesibilidad, seguridad y transparencia no entran en la nota final.

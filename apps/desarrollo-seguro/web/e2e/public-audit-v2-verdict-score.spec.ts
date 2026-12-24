@@ -63,13 +63,31 @@ const CASES = [
     id: "notas-por-partes",
     report: () => reportWithScoreV3({
       score: 70,
+      provisional: true,
       dimensions: { privacy: { status: "scored", score: 85 }, legal: { status: "scored", score: 40 }, performance: { status: "not_evaluated" } },
     }),
     expectations: async (page: Page) => {
       const summary = page.locator(".ds-dimension-summary");
       await expect(summary.getByRole("img", { name: "Privacidad: 85 de 100" })).toBeVisible();
       await expect(summary.getByRole("img", { name: "Cumplimiento legal: 40 de 100" })).toBeVisible();
-      await expect(summary.locator(".ds-dimension-summary__state")).toHaveText(["No evaluada", "Próximamente", "Previsto", "Previsto"]);
+      await expect(summary.locator(".ds-dimension-summary__state")).toHaveText(["No se pudo completar la medición de esta parte en este informe.", "Próximamente", "Previsto", "Previsto"]);
+      await expect(summary.getByText("Resultado de las partes que se han medido en este informe. Las demás partes no se calculan por separado en esta versión de la evaluación.")).toBeVisible();
+      await expect(summary.getByText("Cada parte se calcula por separado. Una parte sin cifra no se ha medido en este informe y no modifica la evaluación global.")).toBeVisible();
+      await expect(page.locator(".ds-verdict__score-chips")).toContainText(SCORE_V3_COPY.provisionalLabel);
+    },
+    shot: true,
+  },
+  {
+    id: "notas-por-partes-no-aplica",
+    report: () => reportWithScoreV3({
+      score: 90,
+      dimensions: { privacy: { status: "scored", score: 90 }, legal: { status: "not_applicable" }, performance: { status: "not_evaluated" } },
+      provisional: true,
+    }),
+    expectations: async (page: Page) => {
+      await expect(page.locator(".ds-dimension-summary__state")).toHaveText([
+        "No aplica a este sitio o servicio.", "No se pudo completar la medición de esta parte en este informe.", "Próximamente", "Previsto", "Previsto",
+      ]);
     },
     shot: true,
   },

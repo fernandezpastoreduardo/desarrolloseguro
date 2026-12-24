@@ -76,7 +76,7 @@ export type ScoreResult = {
   /** Porcentaje (0-100) del peso base de las dimensiones evaluadas; «no aplica» cuenta como evaluada. */
   readonly coverage: number;
   readonly completeness: "complete" | "partial";
-  /** Nota puntuada con comprobaciones indeterminadas: se rotula «provisional». */
+  /** Nota puntuada con comprobaciones indeterminadas o dimensiones «no evaluadas»: se rotula «provisional». */
   readonly provisional: boolean;
   /** true solo si la nota existe, la evaluación es completa y todas las dimensiones están evaluadas. */
   readonly sealAllowed: boolean;
@@ -111,7 +111,9 @@ export function assessPublicAuditScoreV3(input: ScoreInput): ScoreResult {
   const rawScore = unavailableReason === null ? Math.round(weightedSum / scoredWeight) : null;
   const score = rawScore === null ? null : Math.min(rawScore, appliedCap ?? 100);
 
-  const partial = input.stages.some((stage) => stage.state === "indeterminate");
+  // Una etapa indeterminada o una dimensión de la nota «no evaluada» dejan la evaluación incompleta.
+  const partial = input.stages.some((stage) => stage.state === "indeterminate") ||
+    DIMENSION_KEYS.some((key) => input.dimensions[key].status === "not_evaluated");
   const completeness = partial ? "partial" : "complete";
   const coverage = (evaluatedBaseWeight * 100) / totalBaseWeight;
   const allDimensionsEvaluated = evaluatedBaseWeight === totalBaseWeight;

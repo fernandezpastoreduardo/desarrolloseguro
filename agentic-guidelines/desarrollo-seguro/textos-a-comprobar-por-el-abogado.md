@@ -63,10 +63,9 @@ Aprobados por el dictamen 26-27-28 (2026-12-24), apartado 28.1. Fuente `apps/des
 
 ## Informe V2: «Notas por partes» con notas publicadas (DS, 2026-12-24)
 
-Provisionales en registro llano. Fuente: `apps/desarrollo-seguro/web/src/public-audit-v2/copy/dimension-summary-copy.ts` (`published`). Se ven solo cuando el informe trae `scoreV3.dimensions` y la cifra global no está oculta.
+Aprobados por el dictamen n.º 29 (2026-12-24), apartado 29.C; sustituyen a DS-1 a DS-3, que se retiran. Fuente: `apps/desarrollo-seguro/web/src/public-audit-v2/copy/dimension-summary-copy.ts` (`published`).
 
-| Id | Dónde se ve | Literal provisional | Estado |
-|---|---|---|---|
-| DS-1 | Subtítulo de «Notas por partes» con notas | Resultado de las partes que ya medimos. Las demás se incorporarán en futuras versiones de la evaluación. | Provisional; sustituye, solo con notas, al subtítulo aprobado «Dimensiones previstas para futuras versiones de la evaluación.», que deja de ser exacto. |
-| DS-2 | Frase bajo el subtítulo, con notas | Cada parte se calcula por separado. Una parte sin cifra no se mide en este informe y no suma ni resta en la evaluación global. | Provisional; sustituye, solo con notas, a «Todavía no calculamos puntuaciones independientes por dimensión…». |
-| DS-3 | Estado de una parte medida sin cifra | «No aplica» (la parte no corresponde a este sitio) y «No evaluada» (no se pudo medir en este informe) | Reutiliza etiquetas aprobadas en otros bloques (dictámenes n.º 16 y n.º 18); su uso como estado de una dimensión está sin comprobar. |
+- Introducción: «Resultado de las partes que se han medido en este informe. Las demás partes no se calculan por separado en esta versión de la evaluación.»
+- Explicativo: «Cada parte se calcula por separado. Una parte sin cifra no se ha medido en este informe y no modifica la evaluación global.»
+- Estado «No aplica»: «No aplica a este sitio o servicio.» (solo cuando se haya determinado que la dimensión no corresponde).
+- Estado «No evaluada»: «No se pudo completar la medición de esta parte en este informe.»

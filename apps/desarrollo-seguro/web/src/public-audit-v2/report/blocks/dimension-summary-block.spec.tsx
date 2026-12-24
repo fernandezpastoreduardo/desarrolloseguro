@@ -112,19 +112,20 @@ describe("resumen «Notas por partes»", () => {
       expect(within(summary).getByRole("img", { name: "Privacidad: 85 de 100" })).toBeInTheDocument();
       expect(within(summary).getByRole("img", { name: "Cumplimiento legal: 40 de 100" })).toBeInTheDocument();
       const states = [...summary.querySelectorAll(".ds-dimension-summary__state")].map((node) => node.textContent);
-      expect(states).toEqual(["No evaluada", "Próximamente", "Previsto", "Previsto"]);
-      expect(summary.textContent).toContain(DIMENSION_SUMMARY_COPY.published.sentence);
+      expect(states).toEqual(["No se pudo completar la medición de esta parte en este informe.", "Próximamente", "Previsto", "Previsto"]);
+      expect(within(summary).getByText("Resultado de las partes que se han medido en este informe. Las demás partes no se calculan por separado en esta versión de la evaluación.")).toBeInTheDocument();
+      expect(within(summary).getByText("Cada parte se calcula por separado. Una parte sin cifra no se ha medido en este informe y no modifica la evaluación global.")).toBeInTheDocument();
       expect(summary.textContent).not.toContain(DIMENSION_SUMMARY_COPY.sentence);
       expect(summary.querySelectorAll("li")).toHaveLength(6);
     });
 
-    it("«No aplica» no se pinta como cero ni como anillo con nota", () => {
+    it("«No aplica a este sitio o servicio.» no se pinta como cero ni como anillo con nota", () => {
       const { container } = render(<PublicAuditReportView report={reportWithScoreV3({
         score: 90,
         dimensions: { privacy: { status: "scored", score: 90 }, legal: { status: "not_applicable" }, performance: { status: "not_applicable" } },
       })} />);
       const legal = container.querySelector('[data-dimension="legal-compliance"]') as HTMLElement;
-      expect(normalized(legal)).toBe("Cumplimiento legal: No aplica");
+      expect(normalized(legal)).toBe("Cumplimiento legal: No aplica a este sitio o servicio.");
       expect(legal.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
       expect(legal.textContent).not.toMatch(/\d/u);
     });
