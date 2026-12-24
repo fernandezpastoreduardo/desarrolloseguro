@@ -236,13 +236,25 @@ describe("createPublicAuditV2BrowserCoordinatorClient: progreso en curso (E-2)",
     expect(onPhase).not.toHaveBeenCalled();
   });
 
-  it("without onPhase the exchange receives no progress receiver", async () => {
-    const exchange = vi.fn<PublicAuditV2BrowserCoordinatorExchange>(async (line) => JSON.stringify({
-      protocolVersion: 1, requestId: requestOf(line).requestId, observation: observation(),
-    }) + "\n");
+  it("without onPhase the exchange still gets a validating receiver, and progress lines do not reach the final answer", async () => {
+    const exchange = vi.fn<PublicAuditV2BrowserCoordinatorExchange>(async (line, _signal, onProgressLine) => {
+      const requestId = requestOf(line).requestId;
+      onProgressLine?.(JSON.stringify({ protocolVersion: 1, requestId, progress: { stage: "capture", code: "completed" } }));
+      return JSON.stringify({ protocolVersion: 1, requestId, observation: observation() }) + "\n";
+    });
     const client = createPublicAuditV2BrowserCoordinatorClient({ exchange, createRequestId: () => REQUEST_ID });
 
-    await client.observe("https://example.org/", new AbortController().signal);
-    expect(exchange.mock.calls[0][2]).toBeUndefined();
+    await expect(client.observe("https://example.org/", new AbortController().signal)).resolves.toBeDefined();
+    expect(exchange.mock.calls[0][2]).toBeTypeOf("function");
+  });
+
+  it("without onPhase the exchange still rejects a progress line that belongs to another request", async () => {
+    const exchange = vi.fn<PublicAuditV2BrowserCoordinatorExchange>(async (line, _signal, onProgressLine) => {
+      onProgressLine?.(JSON.stringify({ protocolVersion: 1, requestId: "otra-peticion", progress: { stage: "capture", code: "completed" } }));
+      return JSON.stringify({ protocolVersion: 1, requestId: requestOf(line).requestId, observation: observation() }) + "\n";
+    });
+    const client = createPublicAuditV2BrowserCoordinatorClient({ exchange, createRequestId: () => REQUEST_ID });
+
+    await expect(client.observe("https://example.org/", new AbortController().signal)).rejects.toThrow();
   });
 });

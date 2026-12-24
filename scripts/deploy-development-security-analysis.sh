@@ -28,6 +28,20 @@ if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
   exit 2
 fi
 
+# Retención al inicio, antes de cualquier build o efecto de Compose (spec:
+# agentic-guidelines/desarrollo-seguro/release-and-image-retention.md). Si tras la poda
+# queda menos del 10 % libre (código 3) el deploy aborta sin tocar contenedores. Otros
+# fallos de poda se avisan y no detienen un despliegue sano.
+retention_rc=0
+bash scripts/development-security-retention.sh --mode apply --releases-root /opt/desarrollo-seguro/releases --current "$PWD" || retention_rc=$?
+if (( retention_rc -eq 3 )); then
+  printf 'development_security_disk_threshold_failed_deploy_aborted\n' >&2
+  exit 3
+fi
+if (( retention_rc != 0 )); then
+  printf 'development_security_retention_failed_continuing rc=%s\n' "$retention_rc"
+fi
+
 scripts/create-development-security-egress-network.sh verify
 scripts/configure-development-security-egress-firewall.sh verify
 

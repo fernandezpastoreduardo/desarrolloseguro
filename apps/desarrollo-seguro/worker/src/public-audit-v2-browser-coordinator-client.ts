@@ -92,9 +92,12 @@ export function createPublicAuditV2BrowserCoordinatorClient(
         ...(consentStage ? { consentStage: true as const } : {}),
       });
       const onPhase = observeOptions?.onPhase;
-      const onProgressLine = onPhase === undefined
-        ? undefined
-        : (progressLine: string) => onPhase(parsePublicAuditV2BrowserProgressLine(progressLine, requestId));
+      // Las líneas de progreso siempre se validan frente a la petición; sin receptor se descartan. Si no, quedarían en la
+      // respuesta final y el parser fallaría con json_invalid (la etapa de consentimiento no pide progreso).
+      const onProgressLine = (progressLine: string) => {
+        const event = parsePublicAuditV2BrowserProgressLine(progressLine, requestId);
+        onPhase?.(event);
+      };
       const text = await options.exchange(line, signal, onProgressLine);
       const failureCodes = readPublicAuditV2BrowserRunFailureText(text);
       if (failureCodes !== null) throw new PublicAuditV2BrowserRunFailedError(failureCodes);

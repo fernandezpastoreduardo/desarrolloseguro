@@ -1,5 +1,6 @@
 import { normalizeHostname } from "@desarrolloseguro/core";
 import type { PublicAuditV2ResponseShape } from "./public-audit-v2-browser-response-shape.js";
+import { writeSafeStageError } from "./public-audit-safe-error.js";
 import {
   readPublicAuditV2ConsentDiagnosis,
   type PublicAuditV2ConsentDecisionSummary,
@@ -13,7 +14,11 @@ import type { PublicAuditRequestedUrl404AdmissionContextV1 } from "@desarrollose
 import { PUBLIC_AUDIT_V2_PROGRESS_CODES, PUBLIC_AUDIT_V2_PROGRESS_STAGES } from "@desarrolloseguro/core";
 import type { PublicAuditFailureCodeV1 } from "@desarrolloseguro/persistence/public-audit-job-store";
 import type { PublicAuditV2FailureCategory } from "@desarrolloseguro/core";
-import { publicAuditFailureCategoryOf, type PublicAuditFailureCauseV2 } from "./public-audit-failure-category-map.js";
+import {
+  PUBLIC_AUDIT_FAILURE_CAUSES_V2,
+  publicAuditFailureCategoryOf,
+  type PublicAuditFailureCauseV2,
+} from "./public-audit-failure-category-map.js";
 import {
   type PublicAuditV2BrowserDiagnosticCode,
   readPublicAuditV2BrowserDiagnostic,
@@ -282,7 +287,11 @@ async function executeClaim(
     stallWatch = createPublicAuditV2StallWatch(stallTimeoutMs);
     const execution = Promise.resolve().then(() =>
       processor.execute({ ...claim, analysisId: claim.jobId }, processorController.signal))
-      .then((result): ProcessorSettlementV2 => ({ kind: "fulfilled", result }), (): ProcessorSettlementV2 => ({ kind: "rejected" }));
+      .then((result): ProcessorSettlementV2 => ({ kind: "fulfilled", result }), (error: unknown): ProcessorSettlementV2 => {
+        // Resolución V34 + DG2: se conservan el registro seguro del error de main y el vigilante de atasco de V34.
+        writeSafeStageError("processor", error);
+        return { kind: "rejected" };
+      });
     const completion = await waitForProcessor(execution, processorController, processorTimeoutMs, stallWatch.expired, cleanupGraceMs);
     stallWatch.stop();
     acceptingProgress = false;
@@ -563,9 +572,10 @@ function parseProcessorResult(input: unknown, claim: PublicAuditJobClaimV2): Pub
     return input as unknown as PublicAuditProcessorSuccessV2;
   }
   if (input.outcome === "failed" && input.analysisId === claim.jobId &&
-      exactKeys(input, ["outcome", "analysisId", "failureCode", "stage"]) &&
+      exactKeys(input, ["outcome", "analysisId", "failureCode", "stage"], ["failureCause"]) &&
       FAILURE_CODES.includes(input.failureCode as PublicAuditFailureCodeV1) &&
-      isOneOf(["admission", "capture", "deterministic_checks", "luna", "assembly", "cleanup"] as const, input.stage)) {
+      isOneOf(["admission", "capture", "deterministic_checks", "luna", "assembly", "cleanup"] as const, input.stage) &&
+      (!Object.hasOwn(input, "failureCause") || isOneOf(PUBLIC_AUDIT_FAILURE_CAUSES_V2, input.failureCause))) {
     return input as unknown as PublicAuditProcessorFailureV2;
   }
   return null;

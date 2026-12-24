@@ -86,3 +86,10 @@ Si una comprobación no puede ejecutarse, registra el motivo y no la declares
 superada. Actualiza estas reglas si el cambio introduce una política de recursos
 nueva; documenta el procedimiento operativo para personas en `doc/` cuando
 cambie el comportamiento real del proyecto.
+
+## Retención automática del deploy
+
+El deploy de Desarrollo Seguro poda releases, tags del proyecto y caché de build al inicio,
+con selectores positivos (nombres exactos, releases activa/actual/rollback, contenedores en uso).
+La política y sus guardas están en [`desarrollo-seguro/release-and-image-retention.md`](desarrollo-seguro/release-and-image-retention.md).
+La caché de build es compartida con otros proyectos del daemon y se documenta como tal allí.
