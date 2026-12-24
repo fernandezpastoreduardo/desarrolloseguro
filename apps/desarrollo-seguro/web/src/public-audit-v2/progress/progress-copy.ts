@@ -5,7 +5,6 @@ import type { PublicAuditV2Job } from "../public-audit-v2-admission-api.js";
 
 type Stage = NonNullable<PublicAuditV2Job["progress"]>["stage"];
 type StageCode = NonNullable<PublicAuditV2Job["progress"]>["code"];
-type ErrorCode = NonNullable<PublicAuditV2Job["errorCode"]>;
 
 export const PROGRESS_STEP_COPY: Readonly<Record<Stage, { name: string; description: string; working: string }>> = {
   target_resolution: {
@@ -70,16 +69,6 @@ export const PROGRESS_CODE_TO_STATUS: Readonly<Record<StageCode, keyof typeof PR
   partial: "partial",
   unavailable: "unavailable",
   failed: "failed",
-};
-
-export const PROGRESS_FAILURE_REASONS: Readonly<Record<ErrorCode, string>> = {
-  capture_failed: "No se pudo capturar el sitio.",
-  consent_incomplete: "No se pudo completar la comprobación del consentimiento.",
-  deterministic_check_failed: "Una medición esencial no terminó.",
-  luna_unavailable: "La interpretación de la evidencia no estuvo disponible.",
-  report_validation_failed: "El informe no superó su validación y no se publicó.",
-  persistence_failed: "No se pudo guardar el informe.",
-  lease_expired: "El análisis se interrumpió antes de terminar.",
 };
 
 // Panel «En marcha»: copy de P-1 (spec §13), aprobado por el usuario, modal 2026-12-22.

@@ -1,6 +1,6 @@
 # Categorías de fallo del análisis V2 (T7a)
 
-Estado: especificación de backend y contrato. La pantalla de error se implementa en una tarea posterior.
+Estado: backend, contrato y pantalla de error (T7b, sección 9).
 Fuente jurídica: dictamen 26-27-28 (2026-12-24), secciones 26.2, 27 y 28.1. Decidido por el abogado; sustituye a decisiones previas.
 
 ## 1. Alcance
@@ -146,3 +146,49 @@ Pruebas T7c:
   trabajos fallidos de 89 y 91 días con categoría; solo se limpia el de 91 días; un `complete`/`incomplete` antiguo y un
   `failed` sin categoría no cambian; `errorCode`, `finished_at` y `state` se conservan; la migración 099 se aplica dos
   veces.
+
+## 9. Pantalla del trabajo fallido (T7b)
+
+Vista `/app/v2/?audit-job=…` cuando `state = 'failed'`. Sustituye al aviso rojo con el motivo por `errorCode` (los textos
+`PROGRESS_FAILURE_REASONS` no están aprobados y se eliminan). El `errorCode` no se muestra. Solo literales aprobados:
+no hay texto nuevo salvo las etiquetas de acción de la sección 9.3.
+
+### 9.1 Contenido, en orden
+
+1. Cabecera existente: dominio (`h1`) y estado «No se pudo terminar» en tono de aviso (no rojo: un fallo del servicio no
+   acredita una conducta del sitio).
+2. Tarjeta del fallo (sustituye a la del panel `StageNow` fallido):
+   1. Causa: `publicAuditV2FailureCategoryText(failureCategory)` de core, tal cual. `null`, categorías sin literal y
+      clave ausente muestran el texto genérico «No se pudo determinar la causa del fallo de la observación.».
+   2. Frase común «El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.» solo si la
+      categoría está en `PUBLIC_AUDIT_V2_FAILURE_COMMON_PHRASE_CATEGORIES` o es `null` (causa no determinada). Nunca en
+      `internal_failure` ni `own_egress_failure`.
+   3. «De este intento no se emite informe ni nota.» siempre.
+3. Acciones: «Reintentar» y «Solicitar de nuevo»/historial según 9.3.
+4. Horas de inicio y fin (`buildProgressMeta`, sin cambios).
+
+### 9.2 Reglas
+
+- Ninguna categoría se rotula con «Fallo interno» ni «Error de red»; no se atribuye la causa al sitio.
+- Sin «cumple», «incumple» ni «vulnerable». La lista de pasos sigue mostrando «Sin información» (el contrato de este
+  estado no publica la fase).
+- La región `aria-live` anuncia el estado «No se pudo terminar»; la causa va dentro de la tarjeta (`role` por defecto).
+- SCSS con los tokens existentes, sin dependencias, sin chunk ni petición nuevos; claro y oscuro; 390 y 1440 px sin
+  desbordamiento horizontal.
+
+### 9.3 Reintento y etiquetas de acción
+
+- «Reintentar» pide un análisis nuevo del mismo dominio (`POST …/analysis-requests`) y abre su vista de progreso.
+  Un solo envío a la vez; «Reintentando…» mientras envía (`aria-disabled`, conserva el foco); si no se admite, el
+  mensaje de `describeAdmissionError` en `role="alert"`. Nunca se reintenta solo.
+- Etiquetas de acción «Reintentar» y «Reintentando…»: texto de interfaz, no jurídico, pendiente de confirmación.
+  «Solicitar de nuevo» y «Consultar historial» ya existen.
+
+### 9.4 Criterios de aceptación
+
+1. Cada una de las 11 categorías y `null` muestran el texto esperado (literal aprobado o genérico); test por categoría.
+2. La frase común aparece solo en las categorías que corresponde y en `null`.
+3. «De este intento no se emite informe ni nota.» está siempre y no hay enlace al informe.
+4. Ningún `errorCode`, «Fallo interno» ni «Error de red» aparece en el documento.
+5. «Reintentar» envía un único POST, navega al trabajo nuevo; con error muestra el motivo y permite repetir.
+6. e2e: causa por categoría, reintento correcto y rechazado, teclado, claro/oscuro y 390 px sin desbordamiento.

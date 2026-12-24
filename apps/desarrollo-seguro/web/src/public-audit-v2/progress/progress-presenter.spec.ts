@@ -4,7 +4,7 @@ import {
   PUBLIC_AUDIT_V2_STAGES,
   type PublicAuditV2Job,
 } from "../public-audit-v2-admission-api.js";
-import { PROGRESS_FAILURE_REASONS, PROGRESS_STEP_COPY } from "./progress-copy.js";
+import { PROGRESS_STEP_COPY } from "./progress-copy.js";
 import { findCurrentStep, findLastCompletedStep, presentProgress } from "./progress-presenter.js";
 
 const NOW = new Date("2026-12-19T10:05:00.000Z");
@@ -47,7 +47,7 @@ describe("presentProgress", () => {
         else expect(step.statusLabel).toBe("Pendiente");
       });
       expect(view.openReport).toBeNull();
-      expect(view.failureReason).toBeNull();
+      expect(view.failure).toBeNull();
     });
   });
 
@@ -72,17 +72,18 @@ describe("presentProgress", () => {
     );
     expect(view.stateLabel).toBe(label);
     expect(view.openReport).toEqual({ reportId: "0b6c1f9e-2a41-4c5d-8e3f-9a7b6c5d4e3f" });
-    expect(view.failureReason).toBeNull();
+    expect(view.failure).toBeNull();
   });
 
   it("terminado sin reportId no emite apertura", () => {
     expect(presentProgress(job({ state: "complete", reportId: null }), NOW).openReport).toBeNull();
   });
 
-  it.each(PUBLIC_AUDIT_V2_ERROR_CODES)("failed con %s muestra el motivo llano y no abre el informe", (errorCode) => {
-    const view = presentProgress(job({ state: "failed", errorCode, progress: { stage: "capture", code: "failed" } }), NOW);
+  it.each(PUBLIC_AUDIT_V2_ERROR_CODES)("failed con %s no muestra el código, usa la categoría y no abre el informe", (errorCode) => {
+    const view = presentProgress(job({ state: "failed", errorCode, failureCategory: "timeout_global", progress: { stage: "capture", code: "failed" } }), NOW);
     expect(view.stateLabel).toBe("No se pudo terminar");
-    expect(view.failureReason).toBe(PROGRESS_FAILURE_REASONS[errorCode]);
+    expect(view.failure?.cause).toBe("No se pudo completar el trabajo dentro del tiempo máximo previsto. La observación quedó incompleta.");
+    expect(JSON.stringify(view.failure)).not.toContain(errorCode);
     expect(view.openReport).toBeNull();
   });
 
@@ -108,8 +109,8 @@ describe("presentProgress", () => {
     expect(findCurrentStep(view.steps)?.stage).toBe("consent");
   });
 
-  it("failed sin código no inventa motivo", () => {
-    expect(presentProgress(job({ state: "failed" }), NOW).failureReason).toBeNull();
+  it("failed sin categoría (trabajo anterior) muestra la causa genérica", () => {
+    expect(presentProgress(job({ state: "failed" }), NOW).failure?.cause).toBe("No se pudo determinar la causa del fallo de la observación.");
   });
 
   it("no incluye porcentajes ni estimaciones en ningún texto", () => {
