@@ -12,9 +12,10 @@ const base = {
 };
 
 describe("history presenter", () => {
-  it("T1: a score of a report with the provisional HTTP note is marked as provisional, never printed bare", () => {
-    expect(presentHistoryEntry({ ...base, status: "incomplete", score: 50, provisionalHttpNote: true }).scoreText)
-      .toBe("Evaluación global: 50 de 100 · Provisional");
+  it("T1 (dictamen 25): with the provisional HTTP note the score is not printed, only the approved note text", () => {
+    const view = presentHistoryEntry({ ...base, status: "incomplete", score: 50, provisionalHttpNote: true });
+    expect(view.scoreText).toBe("Nota provisional no disponible");
+    expect(view.scoreText).not.toMatch(/\d/);
     expect(presentHistoryEntry({ ...base, status: "complete", score: 50, provisionalHttpNote: false }).scoreText)
       .toBe("Evaluación global: 50 de 100");
   });

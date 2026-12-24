@@ -10,19 +10,24 @@ import "./verdict.scss";
 
 /** Cabecera y veredicto (spec §6.2, bloque 10). Nada se pliega: es lo primero que lee la persona. */
 export function VerdictBlock({ model }: { model: VerdictModel }) {
-  const { score, counts } = model;
+  const { score, counts, scoreHidden } = model;
+  // Con aviso T1 (dictamen 25) no se muestra la cifra: el anillo y el título usan un texto sin número.
+  const showNumber = score.kind === "scored" && !scoreHidden;
+  const ringReason = score.kind === "unavailable"
+    ? score.reason
+    : "Nota provisional no disponible";
   return (
     <article className="ds-verdict" aria-label="Resumen del informe">
       <VerdictHeader model={model} />
       <div className="ds-verdict__body">
-        {score.kind === "scored"
+        {score.kind === "scored" && showNumber
           ? <ScoreRing score={score.value} />
-          : <ScoreRing score={null} reason={score.reason} />}
+          : <ScoreRing score={null} reason={ringReason} />}
         <div className="ds-verdict__text">
           <p className="ds-verdict__eyebrow">{VERDICT_COPY.verdictEyebrow}</p>
-          <h2>{score.kind === "scored" ? `${VERDICT_COPY.scoreName}: ${score.value} de 100` : VERDICT_COPY.noScoreTitle}</h2>
+          <h2>{score.kind === "scored" && showNumber ? `${VERDICT_COPY.scoreName}: ${score.value} de 100` : VERDICT_COPY.noScoreTitle}</h2>
           <VerdictScoreChips model={model} />
-          {score.kind === "scored" && <p className="ds-verdict__score-footnote">{VERDICT_COPY.scoreFootnote}</p>}
+          {score.kind === "scored" && showNumber && <p className="ds-verdict__score-footnote">{VERDICT_COPY.scoreFootnote}</p>}
           <VerdictScoreNotes model={model} />
           {score.kind === "unavailable" && (score.stage || score.cause) && (
             <div className="ds-verdict__no-score" role="status">

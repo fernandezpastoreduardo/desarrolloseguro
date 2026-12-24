@@ -9,6 +9,7 @@ import {
 } from "@desarrolloseguro/core";
 import { PUBLIC_AUDIT_PROVISIONAL_HTTP_NOTE_LITERAL_V1 } from "@desarrolloseguro/core/public-audit-provisional-http-note-v1";
 import { publicAuditReportV2Fixture } from "../public-audit-report-test-fixture.js";
+import { VerdictBlock } from "./verdict-block.js";
 import { VerdictScoreNotes } from "./verdict-score-notes.js";
 import { selectVerdict } from "./verdict-presenter.js";
 
@@ -81,6 +82,20 @@ describe("Nota provisional por HTTP sin cifrar en informe incompleto (T1), con e
     expect(model.rankingEligible).toBe(false);
     render(<VerdictScoreNotes model={model} />);
     expect(screen.getByText(PUBLIC_AUDIT_PROVISIONAL_HTTP_NOTE_LITERAL_V1)).toBeInTheDocument();
+  });
+
+  it("dictamen 25: con el aviso no se muestra la cifra en el anillo ni en el título, y el estado se conserva", () => {
+    const model = selectVerdict(publishedReport("incomplete", 200));
+    expect(model.scoreHidden).toBe(true);
+    render(<VerdictBlock model={model} />);
+    expect(screen.queryByText(/de 100/)).toBeNull();
+    expect(screen.getByRole("heading", { level: 2 }).textContent).not.toMatch(/\d/);
+    expect(screen.getByText(PUBLIC_AUDIT_PROVISIONAL_HTTP_NOTE_LITERAL_V1)).toBeInTheDocument();
+  });
+
+  it("sin aviso, la cifra se muestra como antes", () => {
+    const model = selectVerdict(publishedReport("complete", 200));
+    expect(model.scoreHidden).toBe(false);
   });
 
   it("no aplica con observación completa, aunque haya HTTP 200", () => {

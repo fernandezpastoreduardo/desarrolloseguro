@@ -45,6 +45,8 @@ export type VerdictModel = {
   readonly capFindingTarget: CapFindingTarget | null;
   /** Literal de nota provisional por HTTP sin cifrar en informe incompleto (T1); `null` si no aplica. */
   readonly provisionalHttpNote: string | null;
+  /** T1 (dictamen 25): con aviso provisional la cifra no se muestra; el estado y la cobertura sí. */
+  readonly scoreHidden: boolean;
   /** `false` cuando el aviso aplica: la nota no entra en rankings, comparativas ni medias (T1). */
   readonly rankingEligible: boolean;
 };
@@ -158,6 +160,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     coverage: selectCoverage(report, score),
     capFindingTarget: selectCapFindingTarget(report, capValue),
     provisionalHttpNote: buildPublicAuditProvisionalHttpNoteTextV1(provisionalHttpNoteApplies),
+    scoreHidden: provisionalHttpNoteApplies,
     rankingEligible: !provisionalHttpNoteApplies,
   };
 }

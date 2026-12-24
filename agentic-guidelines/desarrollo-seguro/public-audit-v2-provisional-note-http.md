@@ -55,3 +55,7 @@ En core, `essentialObservation` incompleta produce `score: null` (`essential_obs
 4. Recorrido: informe V2 construido y validado por `parsePublicAuditPublicReportV2` con esas condiciones → el veredicto muestra el literal; el mismo informe con observación completa no lo muestra; con 204 no lo muestra.
 5. Historial: la entrada con aviso y nota numérica muestra «· Provisional»; sin aviso, el texto no cambia.
 6. Sin cambios en `scoreV3`, en el golden de V2 ni en `/app/`.
+
+## Presentación sin cifra (dictamen 25)
+
+Decidido por el abogado, sustituye a la decisión previa: cuando aplica el aviso, la cifra no se muestra ni en el anillo ni en el título del veredicto, ni en el historial («Evaluación global: N de 100» no se pinta). El historial muestra el literal «Nota provisional no disponible». Siguen visibles el estado «Provisional», la cobertura, la ausencia de sello y la exclusión de comparativas. La API conserva la nota numérica; solo cambia la presentación.

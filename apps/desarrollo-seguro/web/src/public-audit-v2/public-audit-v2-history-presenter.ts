@@ -3,7 +3,7 @@ import {
   HISTORY_STATUS_LABEL,
   historyEntryTitle,
   historyNoScoreText,
-  historyProvisionalScoreText,
+  historyProvisionalNoScoreText,
   historyScoreText,
 } from "./copy/history-view-copy.js";
 import type { PublicAuditV2HistoryEntry } from "./public-audit-v2-api.js";
@@ -45,7 +45,7 @@ export function presentHistoryEntry(entry: PublicAuditV2HistoryEntry): HistoryEn
     statusLabel: HISTORY_STATUS_LABEL[entry.status],
     scoreText: entry.score === null
       ? historyNoScoreText
-      : entry.provisionalHttpNote ? historyProvisionalScoreText(entry.score) : historyScoreText(entry.score),
+      : entry.provisionalHttpNote ? historyProvisionalNoScoreText : historyScoreText(entry.score),
     hasScore,
     // methodology «previous» sin nota: no se pinta (pendiente de confirmar, spec §12 T6-1b).
     methodologyChip: hasScore && entry.methodology === "previous" ? SCORE_V3_COPY.previousMethodologyLabel : null,
