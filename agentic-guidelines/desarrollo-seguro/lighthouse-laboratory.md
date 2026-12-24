@@ -108,6 +108,14 @@ La CSP generada por `build-public-site-assets.mjs` usa hashes y `'strict-dynamic
 - `v2-history`, `v2-progress` y `/app/` siguen **bloqueantes**.
 - `v2-report` es **bloqueante** (20 de 20 ejecuciones móviles de `v2-progress` y `v2-report` con al menos 96 en Rendimiento, Accesibilidad y Buenas prácticas). La puerta de red sigue bloqueando.
 
+## Informes JSON como diagnóstico (norma 23)
+
+- Variable opcional `LIGHTHOUSE_JSON_OUTPUT_DIR`: si está definida y no vacía, `scripts/lighthouse-lab.mjs` escribe ahí el JSON completo de Lighthouse de cada objetivo y dispositivo con el nombre `<objetivo>-<mobile|desktop>.json` (por ejemplo `v2-report-mobile.json`) y no lo borra al terminar. Sin variable, los JSON van al directorio temporal y se borran como antes.
+- El certificado y la clave efímeros nunca se escriben en ese directorio: siguen en el temporal, que sí se borra.
+- En CI, el job «Browser tests (Playwright)» fija la variable en `${{ runner.temp }}/lighthouse-json` y sube esos JSON como artefacto `desarrollo-seguro-lighthouse-json-<sha>` con `if: always()` (también si el gate falla) y retención de 14 días.
+- No cambia ningún umbral, ninguna puerta ni dependencias. El artefacto solo sirve para ver LCP, TBT y demás métricas de una ejecución concreta.
+- Cubierto por `scripts/lighthouse-lab.spec.mjs` (`lighthouseJsonOutputDirectory`).
+
 ## Interruptor de las páginas estáticas (D10)
 
 - Variable de entorno `LIGHTHOUSE_STATIC_GATE` que controla los objetivos de `/desarrollo-seguro/`:
