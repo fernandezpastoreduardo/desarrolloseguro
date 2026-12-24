@@ -78,4 +78,39 @@ describe("PostgresScanAdmissionStore", () => {
       hostname: "example.net", profileVersion: "domain-v5", trigger: "requested",
     })).rejects.toThrow("invalid_scan_admission_result");
   });
+
+  it.each([
+    "Example.NET",
+    " example.net ",
+    "example.net.",
+    "EXAMPLE.net",
+    "mañana.es",
+    "127.0.0.1",
+    "example",
+    "",
+    "example.net/path",
+    "example.localhost",
+  ])("rejects non-canonical hostname %j before querying (ensureDomain)", async (hostname) => {
+    const { store, query } = makeStore();
+    await expect(store.ensureDomain(hostname, "on_demand", "domain-v5"))
+      .rejects.toMatchObject({ name: "ScanHostnameError", code: "scan_hostname_not_canonical" });
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("rejects a non-canonical hostname before the fresh-scan function (ensureFreshScan)", async () => {
+    const { store, query } = makeStore([{ outcome: "queued", entity_id: "job-id" }]);
+    await expect(store.ensureFreshScan({
+      hostname: "Example.NET.", profileVersion: "domain-v5", trigger: "requested",
+    })).rejects.toMatchObject({ code: "scan_hostname_not_canonical" });
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("rejects a non-canonical hostname before the on-demand functions", async () => {
+    const { store, query } = makeStore([{ outcome: "queued", entity_id: "job-id" }]);
+    await expect(store.requestOnDemandScan("EXAMPLE.net"))
+      .rejects.toMatchObject({ code: "scan_hostname_not_canonical" });
+    await expect(store.requestOnDemandTargetScan("example.net.", "https://example.net/jobs"))
+      .rejects.toMatchObject({ code: "scan_hostname_not_canonical" });
+    expect(query).not.toHaveBeenCalled();
+  });
 });

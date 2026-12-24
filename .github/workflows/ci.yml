@@ -43,6 +43,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Run migrations, static policies, lint and types
         run: pnpm ci:verify static
+      - name: Run public static caching integration against production nginx
+        run: node scripts/test-public-static-caching.mjs
 
   tests-platform:
     name: "Quality: core, persistence, web and API tests"

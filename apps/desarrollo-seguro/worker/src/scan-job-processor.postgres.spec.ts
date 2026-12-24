@@ -5,7 +5,8 @@ import { ScanJobProcessor, type ScanExecutor } from "./scan-job-processor.js";
 
 const TEST_DATABASE_URL = process.env.DS_TEST_DATABASE_URL;
 const TEST_POSTGRES_ISOLATED = process.env.DS_TEST_POSTGRES_ISOLATED;
-// La admisión real acepta este host sin canonizar: el job reclamado no supera la política del worker.
+// La admisión real rechaza este host (scan_hostname_not_canonical): la fila se deja directamente
+// en la base, como si hubiera llegado sin validar, para que el worker lo trate como terminal.
 const INVALID_HOSTNAME = "127.0.0.1";
 const VALID_HOSTNAME = "sample.example.net";
 const PROFILE = "controls-v1";
@@ -36,8 +37,14 @@ describeIsolatedPostgres.sequential("ScanJobProcessor over PostgreSQL", () => {
   });
 
   it("closes a claimed job with an invalid hostname as a terminal failure in the stored row", async () => {
-    await store.ensureDomain(INVALID_HOSTNAME, "on_demand", PROFILE);
-    const jobId = await enqueue(INVALID_HOSTNAME);
+    await pool.query(
+      `INSERT INTO ds_domains(hostname, enrollment, profile_version) VALUES($1, 'on_demand', $2)
+       ON CONFLICT(hostname) DO NOTHING`,
+      [INVALID_HOSTNAME, PROFILE],
+    );
+    await store.ensureDomain(VALID_HOSTNAME, "on_demand", PROFILE);
+    const jobId = await enqueue(VALID_HOSTNAME);
+    await pool.query("UPDATE ds_scan_jobs SET hostname = $2 WHERE id = $1", [jobId, INVALID_HOSTNAME]);
     const execute = vi.fn();
     const processor = new ScanJobProcessor(store, { execute: execute as ScanExecutor["execute"] });
 

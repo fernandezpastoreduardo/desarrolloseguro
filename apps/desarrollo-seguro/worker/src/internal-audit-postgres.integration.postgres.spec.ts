@@ -18,6 +18,7 @@ import { ProcessorAuditorClient } from "./processor-auditor-client.js";
 import { ProcessorAuditorScanExecutor } from "./processor-auditor-scan-executor.js";
 import { ScanJobProcessor } from "./scan-job-processor.js";
 import { startProcessorAuditor } from "./processor-auditor-server.js";
+import { hasSafeTestTarget } from "./postgres-test-target.js";
 
 const TEST_DATABASE_URL = process.env.DS_TEST_DATABASE_URL;
 const TEST_POSTGRES_ISOLATED = process.env.DS_TEST_POSTGRES_ISOLATED;
@@ -68,7 +69,9 @@ const RESOURCE_CRITERIA: Record<string, readonly (keyof typeof INTERNAL_AUDIT_CR
   ai_observation: ["ai.disclosure"],
 };
 
-const describePostgres = isSafeTestTarget() ? describe : describe.skip;
+const describePostgres = hasSafeTestTarget(TEST_POSTGRES_ISOLATED, TEST_DATABASE_URL)
+  ? describe
+  : describe.skip;
 
 describePostgres.sequential("internal audit socket to PostgreSQL report", () => {
   let pool: Pool;
@@ -265,15 +268,3 @@ function makeEligibleDomainV3Checks(observedAt: Date): ScanCheck[] {
   ];
 }
 
-function isSafeTestTarget(): boolean {
-  if (TEST_POSTGRES_ISOLATED !== "1" || !TEST_DATABASE_URL) return false;
-  try {
-    const url = new URL(TEST_DATABASE_URL);
-    const databaseName = decodeURIComponent(url.pathname.slice(1));
-    return (url.protocol === "postgres:" || url.protocol === "postgresql:") &&
-      ["localhost", "127.0.0.1", "::1"].includes(url.hostname) &&
-      databaseName.startsWith("development_security_test_") && url.search === "" && url.hash === "";
-  } catch {
-    return false;
-  }
-}

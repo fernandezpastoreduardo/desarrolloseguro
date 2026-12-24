@@ -153,6 +153,25 @@ describe("report retention scheduler", () => {
       }),
     ).toThrow("retention_configuration_invalid");
   });
+
+  it("reports a malformed percent-escape in the retention username with the configuration code", () => {
+    temporaryDirectory = mkdtempSync(join(tmpdir(), "retention-uri-"));
+    const urlPath = join(temporaryDirectory, "malformed-url");
+    writeFileSync(
+      urlPath,
+      "postgresql://ds_retention%E0%A4%A:secret@development-security-database:5432/desarrollo_seguro\n",
+      { mode: 0o600 },
+    );
+    let captured: unknown;
+    try {
+      resolveRetentionPoolConfig({ DS_RETENTION_DATABASE_URL_FILE: urlPath });
+    } catch (error) {
+      captured = error;
+    }
+    expect(captured).not.toBeInstanceOf(URIError);
+    expect((captured as Error).message).toBe("retention_configuration_invalid");
+    expect(String((captured as Error).stack ?? "")).not.toContain("secret");
+  });
 });
 
 function generateCertificateAuthority(certificatePath: string): void {

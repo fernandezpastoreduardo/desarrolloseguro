@@ -12,6 +12,15 @@ describe("PostgresPublicAuditV2RequestQueue", () => {
     expect(p.query).toHaveBeenCalledWith("SELECT outcome, job_id FROM public.ds_enqueue_public_audit($1, $2)", ["example.org", "https://example.org/"]);
   });
 
+  it("rejects a non-canonical hostname before calling the admission function", async () => {
+    const p = pool([{ outcome: "queued", job_id: JOB }]);
+    await expect(new PostgresPublicAuditV2RequestQueue(p as never).enqueue("Example.org", "https://example.org/"))
+      .rejects.toMatchObject({ name: "ScanHostnameError", code: "scan_hostname_not_canonical" });
+    await expect(new PostgresPublicAuditV2RequestQueue(p as never).enqueue("example.org.", "https://example.org/"))
+      .rejects.toMatchObject({ code: "scan_hostname_not_canonical" });
+    expect(p.query).not.toHaveBeenCalled();
+  });
+
   it("passes capacity through and rejects malformed responses", async () => {
     await expect(new PostgresPublicAuditV2RequestQueue(pool([{ outcome: "capacity_reached", job_id: null }]) as never).enqueue("a.org", "https://a.org/"))
       .resolves.toEqual({ outcome: "capacity_reached" });
