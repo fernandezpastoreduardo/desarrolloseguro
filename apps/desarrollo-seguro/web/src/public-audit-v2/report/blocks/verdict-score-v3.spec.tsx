@@ -6,6 +6,8 @@ import { SCORE_V3_COPY, scoreCapSentence } from "../../copy/score-v3-copy.js";
 import { selectVerdict } from "./verdict-presenter.js";
 import { reportWithScoreV3 } from "./verdict-score-v3-fixtures.js";
 
+import { legalCapReportWithScoreV3 } from "./verdict-legal-cap-fixtures.js";
+
 describe("Nota V3 en el veredicto (dictamen 16)", () => {
   afterEach(cleanup);
 
@@ -96,6 +98,14 @@ describe("Nota V3 en el veredicto (dictamen 16)", () => {
     expect(text).not.toMatch(/85\s*%|completitud/iu);
     expect(text).not.toMatch(/incumplimiento legal acreditado/iu);
     expect(container.querySelector(".ds-verdict a")).toBeNull();
+  });
+
+  it("el motivo del tope precede a «Notas por partes» en el DOM", () => {
+    const report = legalCapReportWithScoreV3({ dimensions: { privacy: { status: "scored", score: 20 }, legal: { status: "scored", score: 30 }, performance: { status: "not_evaluated" } } });
+    render(<PublicAuditReportView report={report} />);
+    const reason = screen.getByText(SCORE_V3_COPY.capSentence39);
+    const parts = screen.getByRole("region", { name: "Notas por partes" });
+    expect(reason.compareDocumentPosition(parts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("presentador: modelo según scoreV3 y V2", () => {

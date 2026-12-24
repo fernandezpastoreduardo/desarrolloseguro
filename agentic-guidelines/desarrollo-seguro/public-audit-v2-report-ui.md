@@ -352,6 +352,10 @@ Ya no hace falta esperar a «puntuaciones independientes»: privacidad, cumplimi
 - **Parte «no evaluada» y nota global:** una dimensión de la nota «no evaluada» deja la evaluación incompleta y la nota, si la hay, provisional (spec de dimensiones, «Reglas de estado de la nota»). La etiqueta y los textos son los de la nota provisional del dictamen n.º 16, D6.
 - **Aceptación:** pruebas de presentador y bloque (con notas, «No aplica», sin dimensiones, cifra oculta, vocabulario publicado); golden sin Luna idéntico; e2e `notas-por-partes` en 390 y 1440, claro y oscuro, sin desbordes; Lighthouse de `v2-report` móvil ≥ 96.
 
+### 11.2 El motivo del tope precede a «Notas por partes» (decidido por el desarrollador, 2026-12-24)
+
+Orden del veredicto en el DOM y en lectura, en cualquier ancho: cabecera, nota y sus textos, recuadro «Límites aplicados por hechos acreditados» (literal del tope y enlace al hallazgo), «Notas por partes», recuento por nivel y descargo. El motivo que limita la nota se lee junto a ella, antes del desglose.
+
 ## 12. Dictamen #16 (dictamen n.º 16, 2026-12-22): presentación de la etapa de consentimiento y de la nota global
 
 Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-dictamen-16-etapa-consentimiento-evaluacion-global.md). Decidido por el abogado; sustituye a las decisiones previas señaladas en cada punto. Literales en el dictamen; esta sección fija dónde van en la interfaz.
