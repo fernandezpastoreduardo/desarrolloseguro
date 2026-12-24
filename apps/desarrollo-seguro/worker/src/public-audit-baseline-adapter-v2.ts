@@ -1,5 +1,6 @@
 import type { CertificateFailureReason } from "./transport-v1-certificate-failure-reason.js";
-import type { PublicAuditCaptureSourceCauseV2 } from "@desarrolloseguro/core";
+import { PUBLIC_AUDIT_HEADERS_LEGACY_CAUSE_V2, type PublicAuditCaptureSourceCauseV2 } from "@desarrolloseguro/core";
+import { headersProbeCauseOf } from "./public-audit-headers-observation-cause-v2.js";
 import type {
   PublicAuditDeterministicBaselineV1,
   PublicAuditDeterministicControlObservationV1,
@@ -37,10 +38,7 @@ export function adaptPublicAuditBaselineToCaptureInputV2(
       ? adaptTls(find("DS-TLS-01"))
       : adaptCertificateFailure(certificateFailureReason, find("DS-TLS-01")),
     http,
-    // Headers of a redirecting document cannot be attributed to the redirect response that is recorded.
-    headers: redirected
-      ? { state: "unavailable", cause: "headers_metadata_unavailable" }
-      : adaptHeaders(find("DS-HDR-01")),
+    headers: adaptHeaders(find("DS-HDR-01"), redirected),
   };
 }
 
@@ -140,11 +138,19 @@ function adaptHttp(row: PublicAuditDeterministicControlObservationV1 | undefined
   };
 }
 
-function adaptHeaders(row: PublicAuditDeterministicControlObservationV1 | undefined): PublicAuditBaselineCaptureInputV2["headers"] {
+/**
+ * Headers of a redirecting document cannot be attributed to the redirect response that is recorded. A failed probe keeps
+ * its own cause: it is more specific than the redirect and both are real.
+ */
+function adaptHeaders(
+  row: PublicAuditDeterministicControlObservationV1 | undefined,
+  redirected: boolean,
+): PublicAuditBaselineCaptureInputV2["headers"] {
   const e = row?.evidence;
   if (row?.status !== "observed") return unavailable("headers", row);
+  if (redirected) return { state: "unavailable", cause: "headers_redirect_response_not_attributable" };
   if (e?.finalScheme !== "https" || [e.hsts, e.nosniff, e.frameProtection, e.referrerPolicy, e.csp]
-    .some((value) => typeof value !== "boolean")) return { state: "unavailable", cause: "headers_metadata_unavailable" };
+    .some((value) => typeof value !== "boolean")) return { state: "unavailable", cause: PUBLIC_AUDIT_HEADERS_LEGACY_CAUSE_V2 };
   return {
     state: "observed",
     evidence: {
@@ -167,6 +173,7 @@ function unavailable(
   else if (code === "request_aborted" || code === "request_timeout") cause = "capture_timeout";
   else if (code === "tls_certificate_invalid" && source === "tls") cause = "tls_validation_failed";
   else if (code === "observer_result_invalid" || code === "transport_metrics_unavailable") cause = "capture_protocol_failed";
+  else if (source === "headers" && headersProbeCauseOf(code) !== null) cause = headersProbeCauseOf(code)!;
   else cause = source === "network" ? "http_metadata_unavailable" : `${source}_metadata_unavailable` as PublicAuditCaptureSourceCauseV2;
   return { state: "unavailable", cause };
 }

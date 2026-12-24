@@ -70,7 +70,7 @@ describe("adaptPublicAuditBaselineToCaptureInputV2", () => {
           fromHostname: "example.org", toHostname: "www.example.org", canonicalHostname: "www.example.org" },
       }) : row)), IDS, T);
     expect(input.http).toEqual({ state: "observed", evidence: { statusCode: 301, redirect: { toHostname: "www.example.org", toScheme: "https" } } });
-    expect(input.headers).toEqual({ state: "unavailable", cause: "headers_metadata_unavailable" });
+    expect(input.headers).toEqual({ state: "unavailable", cause: "headers_redirect_response_not_attributable" });
   });
 
   it("treats non-public addresses as blocked and incoherent redirects as inconsistent", () => {
@@ -91,5 +91,61 @@ describe("adaptPublicAuditBaselineToCaptureInputV2", () => {
     const input = adaptPublicAuditBaselineToCaptureInputV2(baseline(GOOD.map((row) =>
       row.controlId === "DS-DNS-01" ? ok("DS-DNS-01", { addressClass: "reserved" as never, aRecordCount: 2, aaaaRecordCount: 1 }) : row)), IDS, T);
     expect(input.dns).toEqual({ state: "observed", evidence: { aRecordCount: 2, aaaaRecordCount: 1, addressClass: "contains_non_public" } });
+  });
+
+  describe("headers probe causes", () => {
+    const withHeaders = (row: Observation) => adaptPublicAuditBaselineToCaptureInputV2(
+      baseline(GOOD.map((item) => item.controlId === "DS-HDR-01" ? row : item)), IDS, T,
+    ).headers;
+
+    it.each([
+      ["dns_resolution_failed", "headers_dns_resolution_failed"],
+      ["connection_failed", "headers_connection_failed"],
+      ["broker_failed", "headers_broker_failed"],
+      ["https_request_failed", "headers_https_request_failed"],
+      ["http_request_failed", "headers_http_request_failed"],
+      ["invalid_http_response", "headers_invalid_http_response"],
+      ["response_size_limit_exceeded", "headers_response_size_limit_exceeded"],
+      ["redirect_limit_exceeded", "headers_redirect_limit_exceeded"],
+      ["redirect_origin_not_allowlisted", "headers_redirect_origin_not_observed"],
+      ["redirect_path_not_allowlisted", "headers_redirect_path_not_observed"],
+      ["tls_certificate_invalid", "headers_tls_certificate_invalid"],
+      ["tls_handshake_failed", "headers_tls_handshake_failed"],
+      ["transport_failed", "headers_transport_failed"],
+      ["required_evidence_missing", "headers_required_evidence_missing"],
+    ] as const)("publishes the real probe code %s as %s", (code, cause) => {
+      expect(withHeaders(down("DS-HDR-01", code as Observation["causeCode"]))).toEqual({ state: "unavailable", cause });
+    });
+
+    it("keeps the worker's own failures on their existing causes", () => {
+      expect(withHeaders(down("DS-HDR-01", "request_timeout"))).toEqual({ state: "unavailable", cause: "capture_timeout" });
+      expect(withHeaders(down("DS-HDR-01", "analysis_budget_exceeded"))).toEqual({ state: "unavailable", cause: "capture_budget_exceeded" });
+    });
+
+    it("keeps a failed probe's own cause over the redirect of the recorded response", () => {
+      const redirected = baseline(GOOD.map((row) => row.controlId === "DS-HTTP-01"
+        ? ok("DS-HTTP-01", {
+          statusCode: 200, redirectedToHttps: true, finalScheme: "https",
+          redirect: { requestedHostname: "example.org", finalHostname: "www.example.org", statusCode: 301,
+            fromHostname: "example.org", toHostname: "www.example.org", canonicalHostname: "www.example.org" },
+        })
+        : row.controlId === "DS-HDR-01" ? down("DS-HDR-01", "redirect_path_not_allowlisted") : row));
+      expect(adaptPublicAuditBaselineToCaptureInputV2(redirected, IDS, T).headers)
+        .toEqual({ state: "unavailable", cause: "headers_redirect_path_not_observed" });
+    });
+
+    it("keeps the legacy cause only when no real cause is known", () => {
+      expect(withHeaders(down("DS-HDR-01", null))).toEqual({ state: "unavailable", cause: "headers_metadata_unavailable" });
+      expect(withHeaders(ok("DS-HDR-01", { finalScheme: "http", hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: true })))
+        .toEqual({ state: "unavailable", cause: "headers_metadata_unavailable" });
+      const missing = adaptPublicAuditBaselineToCaptureInputV2(baseline(GOOD.filter((row) => row.controlId !== "DS-HDR-01")), IDS, T);
+      expect(missing.headers).toEqual({ state: "unavailable", cause: "headers_metadata_unavailable" });
+    });
+
+    it("never maps a TLS probe code of another source onto the headers source", () => {
+      expect(adaptPublicAuditBaselineToCaptureInputV2(baseline(GOOD.map((row) => row.controlId === "DS-TLS-01"
+        ? down("DS-TLS-01", "tls_handshake_failed") : row)), IDS, T).tls)
+        .toEqual({ state: "unavailable", cause: "tls_metadata_unavailable" });
+    });
   });
 });
