@@ -28,6 +28,10 @@ import {
 import { ReportCertificationStatus } from "./report-certification-status.js";
 import { ReportReadingNotes } from "./report-reading-notes.js";
 import { AnalysisRequestPanel, type AnalysisRequestState } from "./analysis-request-panel.js";
+import {
+  useAuthorizationConfirmation,
+  type AuthorizationConfirmation,
+} from "../public-audit-v2/use-authorization-confirmation.js";
 import { AspectProgress } from "./aspect-progress.js";
 import { DOMAIN_ERROR_ID, DomainSearchForm } from "./domain-search-form.js";
 import {
@@ -109,7 +113,7 @@ export function PublicScanPortal() {
   const [message, setMessage] = useState("");
   const [domainInputInvalid, setDomainInputInvalid] = useState(false);
   const { darkTheme, toggleTheme } = useThemePreference();
-  const [authorizationConfirmed, setAuthorizationConfirmed] = useState(false);
+  const authorization = useAuthorizationConfirmation();
   const [analysisRequestState, setAnalysisRequestState] =
     useState<AnalysisRequestState | null>(null);
   const reportBeforeAnalysisId = useRef<string | null>(null);
@@ -258,11 +262,7 @@ export function PublicScanPortal() {
     }
   }
 
-  async function loadTargetStatus(
-    inputUrl: string,
-    focusOnError = false,
-    requestMissingReport = false,
-  ) {
+  async function loadTargetStatus(inputUrl: string, focusOnError = false) {
     const normalizedInputUrl = addDefaultHttpsScheme(inputUrl);
     setDomain(normalizedInputUrl);
     let target: ReturnType<typeof parseScanTargetUrl>;
@@ -287,9 +287,8 @@ export function PublicScanPortal() {
     setDomain(targetUrl);
     setAuditTargetUrl(targetUrl);
     setDomainInputInvalid(false);
-    setAuthorizationConfirmed(false);
+    authorization.reset();
     analysisJob.current = null;
-    analysisRequestController.current.clearAutomaticRetryAuthorization();
     setAnalysisRequestState(null);
     setState("loading");
     setMessage("");
@@ -313,12 +312,6 @@ export function PublicScanPortal() {
         analysisJob.current = { hostname, targetUrl, jobId: payload.activeJobId };
         reportBeforeAnalysisId.current = payload.lastReport?.id ?? null;
         setAnalysisRequestState("running");
-      } else if (payload.state === "not_scanned" && requestMissingReport) {
-        void requestAnalysis({
-          statusOverride: payload,
-          targetUrlOverride: targetUrl,
-          automaticallyAuthorized: true,
-        });
       }
       setState("ready");
     } catch (error) {
@@ -335,7 +328,7 @@ export function PublicScanPortal() {
 
   async function submitDomain(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await loadTargetStatus(domain, true, true);
+    await loadTargetStatus(domain, true);
   }
 
   async function loadHistory(hostname: string): Promise<void> {
@@ -347,20 +340,14 @@ export function PublicScanPortal() {
     }
   }
 
-  async function requestAnalysis(options: {
-    statusOverride?: DomainStatus;
-    targetUrlOverride?: string;
-    automaticallyAuthorized?: boolean;
-    retry?: boolean;
-  } = {}) {
-    const requestStatus = options.statusOverride ?? status;
-    const requestTargetUrl = options.targetUrlOverride ?? auditTargetUrl;
-    const automaticallyAuthorized = options.automaticallyAuthorized ?? false;
+  async function requestAnalysis() {
+    const requestStatus = status;
+    const requestTargetUrl = auditTargetUrl;
     if (!requestStatus || !requestTargetUrl) return;
     const context = {
       status: requestStatus,
       targetUrl: requestTargetUrl,
-      authorizationConfirmed,
+      authorizationConfirmed: authorization.checked,
       portalState: state,
     };
     const callbacks = {
@@ -374,9 +361,7 @@ export function PublicScanPortal() {
         setAnalysisRequestState("loading");
       },
     };
-    const outcome = options.retry
-      ? await analysisRequestController.current.retry(context, callbacks)
-      : await analysisRequestController.current.request(context, callbacks, { automaticallyAuthorized });
+    const outcome = await analysisRequestController.current.request(context, callbacks);
     if (outcome.kind === "ignored" || outcome.kind === "stale") return;
     if (outcome.kind === "failed") {
       announceScanPhase(
@@ -395,10 +380,6 @@ export function PublicScanPortal() {
       "Tu solicitud está en cola. Te avisaremos cuando empiece la comprobación.",
     );
     setAnalysisRequestState(payload.state);
-  }
-
-  function retryAnalysis(): void {
-    void requestAnalysis({ retry: true });
   }
 
   return (
@@ -447,10 +428,9 @@ export function PublicScanPortal() {
           status={status}
           report={report}
           history={history}
-          authorizationConfirmed={authorizationConfirmed}
-          onAuthorizationChange={setAuthorizationConfirmed}
+          authorization={authorization}
           analysisRequestState={analysisRequestState}
-          onRequestAnalysis={retryAnalysis}
+          onRequestAnalysis={() => void requestAnalysis()}
         />
       )}
       {state === "ready" && !status && report && (
@@ -487,11 +467,10 @@ export function PublicScanPortal() {
           </p>
           {analysisRequestState !== "loading" && analysisRequestState !== "queued" && analysisRequestState !== "running" && (
             <AnalysisRequestPanel
-              authorizationConfirmed={authorizationConfirmed}
+              authorization={authorization}
               genericErrorMessage={GENERIC_ERROR}
-              onAuthorizationChange={setAuthorizationConfirmed}
               requestState={analysisRequestState}
-              onRequest={retryAnalysis}
+              onRequest={() => void requestAnalysis()}
             />
           )}
         </section>
@@ -505,16 +484,14 @@ function DomainResult({
   status,
   report,
   history,
-  authorizationConfirmed,
-  onAuthorizationChange,
+  authorization,
   analysisRequestState,
   onRequestAnalysis,
 }: {
   status: DomainStatus;
   report: PublicReport | null;
   history: PublicReportHistoryEntry[];
-  authorizationConfirmed: boolean;
-  onAuthorizationChange: (confirmed: boolean) => void;
+  authorization: AuthorizationConfirmation;
   analysisRequestState: AnalysisRequestState | null;
   onRequestAnalysis: () => void;
 }) {
@@ -535,9 +512,8 @@ function DomainResult({
             </p>
             <ScanFailureDiagnostics diagnostic={status.failureDiagnostic} />
             <AnalysisRequestPanel
-              authorizationConfirmed={authorizationConfirmed}
+              authorization={authorization}
               genericErrorMessage={GENERIC_ERROR}
-              onAuthorizationChange={onAuthorizationChange}
               requestState={analysisRequestState}
               onRequest={onRequestAnalysis}
             />
@@ -576,9 +552,8 @@ function DomainResult({
             El informe anterior sigue disponible como histórico. Puedes pedir una comprobación nueva si tienes autorización.
           </p>
           <AnalysisRequestPanel
-            authorizationConfirmed={authorizationConfirmed}
+            authorization={authorization}
             genericErrorMessage={GENERIC_ERROR}
-            onAuthorizationChange={onAuthorizationChange}
             requestState={analysisRequestState}
             onRequest={onRequestAnalysis}
           />
@@ -592,9 +567,8 @@ function DomainResult({
               : "Este informe está vigente. Puedes solicitar una nueva comprobación si tienes autorización."}
           </p>
           <AnalysisRequestPanel
-            authorizationConfirmed={authorizationConfirmed}
+            authorization={authorization}
             genericErrorMessage={GENERIC_ERROR}
-            onAuthorizationChange={onAuthorizationChange}
             requestState={analysisRequestState}
             onRequest={onRequestAnalysis}
           />

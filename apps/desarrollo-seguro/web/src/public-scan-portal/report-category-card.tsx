@@ -71,7 +71,7 @@ export function ReportCategoryCard({
           <h4>{title}</h4>
           <strong>{scoreLabel}</strong>
           {legalFindings.length > 0 && (
-            <span className="ds-portal__legal-chip">Incumplimiento legal acreditado</span>
+            <span className="ds-portal__legal-chip">Observación técnica</span>
           )}
         </div>
         <CategoryScoreRing

@@ -80,7 +80,7 @@ describe("ReportCategoryCard", () => {
     />);
 
     expect(screen.getByText("1 incumplimiento legal acreditado")).toBeVisible();
-    expect(screen.getByText("Incumplimiento legal acreditado")).toBeVisible();
+    expect(screen.getByText("Observación técnica")).toBeVisible();
     expect(screen.getByText("Cookies de seguimiento previas al consentimiento")).toBeVisible();
     expect(document.querySelector(".ds-portal__report-category")).toHaveAttribute("data-legal-violation", "true");
     fireEvent.click(screen.getByRole("button", { name: "Ver detalle" }));

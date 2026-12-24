@@ -43,8 +43,7 @@ export function DomainSearchForm({
         </button>
       </div>
       <span id="ds-portal-help" className="ds-portal__help">
-        Si ya hay un informe, lo verás aquí. Si todavía no existe, iniciaremos
-        la revisión de esta dirección y los recursos que permita el perfil.
+        Si ya hay un informe, lo verás aquí.
       </span>
     </form>
   );

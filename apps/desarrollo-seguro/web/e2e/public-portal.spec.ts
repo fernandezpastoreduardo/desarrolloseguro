@@ -4,6 +4,13 @@ import { E2E_HOST, E2E_ORIGIN } from "./support/e2e-origin.js";
 
 const JOB_ID = "123e4567-e89b-42d3-a456-426614174000";
 
+const AUTHORIZATION_MISSING = "Debes confirmar que eres titular del sitio o que tienes autorización para solicitar este análisis. El análisis no se iniciará hasta que confirmes esta autorización.";
+
+async function authorizeAndRequest(page: Page): Promise<void> {
+  await page.getByRole("checkbox", { name: "Confirmo que soy titular del sitio o que tengo autorización para solicitar este análisis." }).check();
+  await page.getByRole("button", { name: "Solicitar análisis" }).click();
+}
+
 test.beforeEach(async ({ page }) => {
   await page.context().addCookies([{
     name: "ds-first-entry-notice-dismissed",
@@ -97,7 +104,7 @@ test("renders the public portal and allows changing its theme", async ({
   ).toBeVisible();
   await expect(
     page.getByText(
-      "Si ya hay un informe, lo verás aquí. Si todavía no existe, iniciaremos la revisión de esta dirección y los recursos que permita el perfil.",
+      "Si ya hay un informe, lo verás aquí.",
     ),
   ).toBeVisible();
 
@@ -264,7 +271,7 @@ test("requests a V2 analysis by pressing Enter in the domain field after confirm
   await expect(page.getByRole("heading", { level: 2, name: "Esperando turno" })).toBeVisible();
 });
 
-test("automatically requests an analysis for the exact HTTPS URL when no report exists", async ({
+test("requests the analysis of an unscanned URL only after the authorization and an explicit action", async ({
   page,
 }) => {
   const targetUrl = "https://demo.example.org/careers?role=pm";
@@ -300,7 +307,11 @@ test("automatically requests an analysis for the exact HTTPS URL when no report 
     .fill(`${targetUrl}#opening`);
   await page.getByRole("button", { name: "Consultar informe" }).click();
   await expect(page.getByRole("heading", { name: "Aún no hay un informe" })).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: /tengo autorización/i })).toHaveCount(0);
+  expect(requests.filter((url) => url.endsWith("/analysis-requests"))).toEqual([]);
+  await page.getByRole("button", { name: "Solicitar análisis" }).click();
+  await expect(page.getByRole("alert")).toHaveText(AUTHORIZATION_MISSING);
+  expect(requests.filter((url) => url.endsWith("/analysis-requests"))).toEqual([]);
+  await authorizeAndRequest(page);
   await expect(page.getByRole("progressbar", { name: "Progreso del análisis" }))
     .toHaveAttribute("data-phase", "queued");
   await expect(page.getByRole("progressbar", { name: "Progreso del análisis" }))
@@ -310,7 +321,7 @@ test("automatically requests an analysis for the exact HTTPS URL when no report 
 });
 
 test(
-  "shows aspect progress and the report when an automatically started analysis finishes",
+  "shows aspect progress and the report when a requested analysis finishes",
   async ({ page }, testInfo) => {
   let statusReads = 0;
   let completedResponseServed = false;
@@ -501,6 +512,7 @@ test(
   await page.getByRole("textbox", { name: "URL HTTPS que quieres auditar" })
     .fill("https://grumphya.com/perfil?source=e2e");
   await page.getByRole("button", { name: "Consultar informe" }).click();
+  await authorizeAndRequest(page);
   await expect(page.getByRole("progressbar", { name: "Progreso del análisis" }))
     .toHaveAttribute("data-phase", "queued");
   await expect(page.getByRole("progressbar", { name: "Progreso del análisis" }))
@@ -635,6 +647,7 @@ test("stops polling and reports an admission mismatch when no scan job appears",
   await page.goto("/");
   await page.getByRole("textbox", { name: "URL HTTPS que quieres auditar" }).fill("https://stuck.example.org/");
   await page.getByRole("button", { name: "Consultar informe" }).click();
+  await authorizeAndRequest(page);
 
   await expect(
     page.getByRole("alert").filter({ hasText: /no muestra ningún trabajo activo/i }),
@@ -693,6 +706,7 @@ test("retry submits another analysis request without reloading", async ({ page }
     "https://retry.example.org/",
   );
   await page.getByRole("button", { name: "Consultar informe" }).click();
+  await authorizeAndRequest(page);
   const retry = page.getByRole("button", { name: "Volver a solicitar análisis" });
   await expect(retry).toBeVisible({ timeout: 15_000 });
   await expect(retry).toHaveCSS("background-color", "rgb(0, 100, 95)");
@@ -764,10 +778,12 @@ test("ignores a late analysis response after the user changes the URL", async ({
   const input = page.getByRole("textbox", { name: "URL HTTPS que quieres auditar" });
   await input.fill("https://first.example.org/");
   await page.getByRole("button", { name: "Consultar informe" }).click();
+  await authorizeAndRequest(page);
   await expect.poll(() => firstRequestStarted).toBe(true);
 
   await input.fill("https://second.example.org/");
   await page.getByRole("button", { name: "Consultar informe" }).click();
+  await authorizeAndRequest(page);
   await expect(page.getByRole("progressbar", { name: "Progreso del análisis" }))
     .toHaveAttribute("data-phase", "queued");
   releaseFirstRequest?.();

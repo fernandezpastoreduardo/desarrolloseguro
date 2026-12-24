@@ -179,7 +179,7 @@
 
 .ds-portal__category-evidence li[data-status="fail"] strong {
   border-color: var(--ds-status-fail-border);
-  color: var(--ds-status-fail-ink);
+  color: var(--ds-danger-ink);
   background: var(--ds-status-fail-bg);
 }
 

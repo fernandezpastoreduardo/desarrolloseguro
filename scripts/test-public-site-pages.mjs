@@ -228,7 +228,13 @@ assert.deepEqual(lensNames, ["legal", "privacy", "security", "transparency", "pe
 assert.match(lenses, /<dd>7 cookies no técnicas antes de decidir<\/dd>/u, "legal lens cites seven non-technical cookies before consent");
 assert.match(lenses, /<dd>Art\. 22\.2 LSSI-CE<\/dd>/u, "legal lens cites Art. 22.2 LSSI-CE");
 assert.match(lenses, /<dd>AEPD<\/dd>/u, "legal lens names the AEPD as competent body");
-assert.match(lenses, /<p class="home-lens__stamp">INFRACCIÓN ACREDITADA<\/p>/u, "legal lens carries the accredited-infraction stamp");
+assert.match(lenses, /<p class="home-lens__stamp">OBSERVACIÓN TÉCNICA<\/p>/u, "legal lens carries a methodological stamp (dictamen 38, B3)");
+assert.doesNotMatch(home, /INFRACCIÓN ACREDITADA|>Infracción:</u, "no sanction-suggesting chip on the home (dictamen 38, B3)");
+for (const file of ["desarrollo-seguro/index.html", "desarrollo-seguro/para-empresas.html"]) {
+  const page = await readFile(file, "utf8");
+  assert.doesNotMatch(page, /multa|\b30\.000\b|150\.000|millones de euros|€/iu, `${file} states no sanction amounts (dictamen 38, B3)`);
+  assert.doesNotMatch(page, /vueling/iu, `${file} does not mention the court fine (dictamen 38, B4)`);
+}
 const privacyChips = lenses.match(/<ul class="home-lens__visual home-lens__chips">([\s\S]*?)<\/ul>/u)?.[1] ?? "";
 assert.equal((privacyChips.match(/home-lens__chip--danger/gu) ?? []).length, 5, "privacy lens shows the non-technical cookies as infraction chips");
 assert.match(privacyChips, /\+3 más/u, "privacy lens states the remaining cookies so the count matches the seven in the legal lens");
@@ -323,7 +329,7 @@ const audienceExpectations = {
   "desarrollo-seguro/para-empresas.html": {
     h2: ["La calidad se demuestra en cómo funciona el servicio", "Entender antes de cambiar", "Mejorar el software que ya tenéis", "Crear desde el inicio con criterios éticos", "La evidencia permite nombrar incumplimientos concretos"],
     ordinals: ["01 / RESPONSABILIDAD", "02 / ANÁLISIS", "03 / ADECUACIÓN", "04 / DESARROLLO", "05 / EJEMPLOS LEGALES DOCUMENTADOS"],
-    steps: 3,
+    steps: 2, // Sin el precedente de la multa judicial (dictamen 38, B4).
   },
 };
 for (const [path, expected] of Object.entries(audienceExpectations)) {

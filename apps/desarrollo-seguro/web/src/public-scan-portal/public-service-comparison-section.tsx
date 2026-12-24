@@ -139,7 +139,7 @@ export function PublicServiceComparisonSection({
               <p><b>Fuente oficial del proveedor:</b> <ExternalLink url={item.providerFact.url}>{item.providerFact.title}</ExternalLink></p>
               {item.legalFinding && (
                 <div className="ds-portal__provider-legal-finding" data-status="infraccion_legal_acreditada">
-                  <strong>Incumplimiento legal acreditado</strong>
+                  <strong>Observación técnica</strong>
                   <p>{item.legalFinding.instrument}, artículos {item.legalFinding.articles.join(", ")}. Organismo competente: {item.legalFinding.authority}.</p>
                   {item.legalFinding.officialSources && (
                     <p>Fuentes jurídicas oficiales: {item.legalFinding.officialSources.map((source, index) => (
@@ -149,9 +149,6 @@ export function PublicServiceComparisonSection({
                       </span>
                     ))}.</p>
                   )}
-                  <p>Escala sancionadora prevista: {item.legalFinding.sanction.alternatives.map((scale) =>
-                    scale.type === "fixed_amount" ? `${scale.amount?.toLocaleString("es-ES")} ${scale.currency}` : `${scale.percentage} % del volumen de negocio mundial anual`,
-                  ).join(" o ")} (la cuantía concreta la determina el organismo competente).</p>
                   {item.legalFinding.supportingSources && (
                     <LegalSupportingSources
                       sources={item.legalFinding.supportingSources}
