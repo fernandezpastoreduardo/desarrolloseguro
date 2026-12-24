@@ -1,6 +1,7 @@
 import type { PublicAuditReport } from "../report-block.js";
 import { buildHistoryHref } from "../../public-audit-v2-routes.js";
 import { formatAuditDate } from "../public-audit-report-copy.js";
+import { httpsUrlOrUndefined } from "../../../safe-url/https-url.js";
 import { SOURCE_KIND_LABEL } from "../../copy/sources-copy.js";
 
 export type SourceItem = {
@@ -43,11 +44,3 @@ export function selectSources(report: PublicAuditReport): SourcesModel {
   };
 }
 
-/** Solo se enlazan fuentes https: cualquier otro esquema o una URL mal formada no genera enlace. */
-function httpsUrlOrUndefined(value: string): string | undefined {
-  try {
-    return new URL(value).protocol === "https:" ? value : undefined;
-  } catch {
-    return undefined;
-  }
-}

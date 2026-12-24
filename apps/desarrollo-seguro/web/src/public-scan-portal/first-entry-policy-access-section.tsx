@@ -1,3 +1,4 @@
+import { ExternalLink } from "../safe-url/safe-external-link.js";
 import { type FirstEntryPolicyAccess } from "@desarrolloseguro/core/first-entry-policy-access";
 
 export function FirstEntryPolicyAccessSection({ access }: { access: FirstEntryPolicyAccess }) {
@@ -50,7 +51,7 @@ export function FirstEntryPolicyAccessSection({ access }: { access: FirstEntryPo
       )}
       {linkUrl && (
         <p className="ds-portal__first-entry-policy-link">
-          Enlace registrado: <a href={linkUrl} target="_blank" rel="noopener noreferrer">{access.link?.hostname}{access.link?.path}</a>
+          Enlace registrado: <ExternalLink url={linkUrl}>{access.link?.hostname}{access.link?.path}</ExternalLink>
         </p>
       )}
       {access.policyLinkVisit && (

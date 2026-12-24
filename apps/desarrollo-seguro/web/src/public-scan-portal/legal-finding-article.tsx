@@ -1,3 +1,4 @@
+import { ExternalLink } from "../safe-url/safe-external-link.js";
 import { type LegalCookieFinding } from "@desarrolloseguro/core/legal-cookie-findings";
 import { LegalFindingEvidenceList } from "./legal-finding-evidence-list.js";
 import "./legal-chip.scss";
@@ -39,7 +40,7 @@ export function LegalFindingArticle({ finding }: { finding: LegalCookieFinding }
       <p className="ds-portal__legal-finding-sources">
         Fuentes oficiales: {finding.articles.map((article, index) => (
           <span key={finding.ruleId + "-" + article.article}>
-            {index > 0 ? " · " : ""}<a href={article.url} target="_blank" rel="noopener noreferrer">LSSI, artículo {article.article}</a>
+            {index > 0 ? " · " : ""}<ExternalLink url={article.url}>LSSI, artículo {article.article}</ExternalLink>
           </span>
         ))}.
       </p>
