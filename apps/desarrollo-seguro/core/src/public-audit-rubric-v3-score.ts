@@ -39,6 +39,8 @@ export const SCORE_CAP_VALUES = {
   non_exempt_installation_visible_or_indeterminate: 50,
   informative_breach_accredited: 50,
   tls_certificate_expired: 50,
+  // Exposición efectiva por HTTP (dictamen 31-33): solo 2xx servido por http:// sin redirigir. Una redirección correcta
+  // HTTP→HTTPS no topa. Ver agentic-guidelines/desarrollo-seguro/public-audit-v2-transport-findings.md.
   https_redirect_missing: 50,
 } as const;
 export type ScoreCapReason = keyof typeof SCORE_CAP_VALUES;

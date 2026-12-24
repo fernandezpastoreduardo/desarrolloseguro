@@ -87,6 +87,23 @@ Decisiones del desarrollador (modales, 2026-12-23) y dictamen n.º 22 (aprobado)
 Implementado (tarea 3b, tras la bandera apagada): regla `https_redirect_missing_v1` en el catálogo y en la tabla de dimensiones (`outside_initial`); validación causal (`validateHttpsRedirectMissingGroup`) que recalcula el hallazgo desde las filas `transport_http_homepage` de la run y exige la fila publicada con el mismo host y código; copy `https_redirect_missing` con título y variante A literales y la nota de origen en la descripción; la dirección se sustituye en presentación por `http://<host>/`. El agregado añade el hallazgo solo con filas transport presentes. El tope de 50 llega en la tarea c, no aquí.
 Pruebas: validación causal (6 casos), copy (3), agregado (200 produce el hallazgo, 404 no, sin entrada no cambia), presentación web (dirección sustituida, nota visible) y golden sin cambios.
 
+### Dictámenes 31-33: exposición efectiva para el tope (decidido por el abogado)
+
+Sustituye, en lo que contradiga, la regla de la variante A: una redirección correcta de HTTP a HTTPS **no genera tope**. El tope `https_redirect_missing` (50) solo procede con exposición efectiva (dictamen 33: también una redirección a otro dominio no topa por sí sola, salvo destino HTTP, TLS inválido o exposición independiente). Hechos que constituyen exposición:
+
+- contenido servido por HTTP (respuesta 2xx sobre `http://` sin redirigir): **sí** tope;
+- navegación que termina en HTTP: **sí** tope (no cubierto por la sonda actual, ver «Pendiente»);
+- redirección HTTPS→HTTP: **sí** tope (no cubierto por la sonda actual, ver «Pendiente»);
+- redirección correcta HTTP→HTTPS, o a otro dominio con destino HTTPS: **no** tope por sí sola;
+- certificado inválido que impide HTTPS autenticado: tope TLS (dictamen 24), no este; no se activa en esta unidad;
+- hechos no concluyentes (observación desconocida o fallida, sin código de estado o sin esquema final): **no** tope.
+
+Trazado actual (I1, 2026-12-24): la sonda `DS-HTTP-01` (GET a `http://<host>/`, `worker/src/pinned-http-upgrade.ts`) solo sigue una redirección a HTTPS. Si la redirección se sigue a HTTPS, el esquema final es `https` y no se construye hecho. Si la respuesta es 3xx sin seguir, el hecho existe pero el hallazgo solo acredita 2xx. Solo una 2xx con `finalScheme` `http` genera `transport_http_homepage` (`worker/src/public-audit-transport-http-homepage-fact-v2.ts`) y el hallazgo `https_redirect_missing` grave (`core/src/public-audit-transport-http-homepage-v2.ts`), que `buildPublicAuditScoreV3PublicationSource` convierte en tope de 50. Pruebas: `core/src/public-audit-transport-http-homepage-v2.spec.ts` y `worker/src/public-audit-transport-http-homepage-fact-v2.spec.ts`.
+
+Pendiente, no implementado en I1: detectar «navegación que termina en HTTP» (3xx sobre HTTP cuyo destino es `http://`, hoy no seguido) y «redirección HTTPS→HTTP» (la sonda HTTPS no registra un destino HTTP). Requieren cambio de sonda y se tratan aparte.
+
+Texto del tope (dictamen 31; descripción provisional): ver `textos-a-comprobar-por-el-abogado.md` y `buildPublicAuditTechnicalCapNoteV1` (`core/src/public-audit-technical-cap-note-v1.ts`).
+
 ### Literales (aprobados, dictamen n.º 22)
 
 - Título: «El sitio sirve su contenido mediante HTTP sin cifrar».
