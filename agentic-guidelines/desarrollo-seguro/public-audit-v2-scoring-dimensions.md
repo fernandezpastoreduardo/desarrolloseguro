@@ -54,6 +54,7 @@ Registro de decisiones que esta spec recoge. Cuando una decisión queda sustitui
 11. **Denominación.** La puntuación agregada se denomina «Evaluación global». Dictamen 15 §15.1.
 12. **Sin compensación entre dimensiones.** Puntuaciones altas en rendimiento no neutralizan incumplimientos o hallazgos graves de otras dimensiones. Dictamen 15 §15.2.
 13. **Partes no medidas, no aplicables y renormalización (decidido por el abogado, dictamen 30; sustituye a la regla anterior que contaba «no aplica» como evaluada en la cobertura).** «No aplica» no vuelve provisional la nota y sale del denominador. «No evaluada» queda fuera del cálculo y produce un informe provisional con cobertura y causa. Cuando falta una parte evaluable, su peso se excluye y los pesos de las partes medidas se renormalizan para calcular la nota provisional; la renormalización se aplica siempre igual (resuelve P12). Sección 9.5.
+14. **Rúbrica aprobada (dictamen 33, complementado por el dictamen C.bis).** Crédito parcial, C1 a C6, topes, HSTS como control propio fuera de C5, CSP leve (5) y pesos fijos 35/35/10/20 congelados antes del análisis. Sección 6.4 y anexo A de la spec de seguridad.
 
 ### 2.2 Decisiones retiradas
 
@@ -72,7 +73,7 @@ Registro de decisiones que esta spec recoge. Cuando una decisión queda sustitui
 | Privacidad | Transmisión de identificadores y peticiones a terceros que el usuario no ha aceptado. | Grupos de hechos de privacidad de la tabla (sección 4). |
 | Cumplimiento legal | Acceso o almacenamiento en el navegador sin base válida, y su persistencia tras rechazar. | Grupos de hechos de cumplimiento legal de la tabla (sección 4). |
 | Rendimiento | Métricas medidas en el laboratorio propio (spec [`public-audit-v2-performance-lab.md`](public-audit-v2-performance-lab.md)). | Un control: ambos perfiles (móvil y escritorio) medidos. |
-| Seguridad | Conexión, cabeceras y banderas de cookies de sesión o identificación. | Seis controles obligatorios (sección 5.3). Número: propuesta pendiente del abogado. |
+| Seguridad | Conexión, cabeceras y banderas de cookies de sesión o identificación. | Seis controles obligatorios (sección 5.3), congelados por el dictamen 33. |
 
 Cada dimensión tiene una puntuación de 0 a 100 o no tiene puntuación. Una dimensión sin puntuación no vale 0 ni 100 (sección 6.2).
 
@@ -81,7 +82,7 @@ Cada dimensión tiene una puntuación de 0 a 100 o no tiene puntuación. Una dim
 - Cada dimensión tiene una **lista cerrada de controles obligatorios**. Un control es **medido** o **no medido**; no hay crédito parcial dentro de un control.
 - Un control **medido** es el que tiene uno de estos estados: acreditado y confirmado, candidato o medido sin hallazgo (sección 6.1). «No aplica» no es medido ni no medido: sale del denominador (dictamen 30).
 - Un control **no medido** es el que tiene una categoría de no concluyente, de no medido por presupuesto o por fallo propio, o de no evaluado. No aporta penalización ni crédito.
-- La lista de controles de privacidad y de cumplimiento legal queda pendiente de la tarea de tabla (sección 14, tarea 2). Hasta entonces, cada una de esas dos dimensiones cuenta como **un único control**, medido cuando su etapa de consentimiento antes de elegir se ha observado completa.
+- La lista de controles de privacidad y de cumplimiento legal queda pendiente de la tarea de tabla (sección 14, tarea 2). Hasta entonces su `n_d` no está congelado y la nota global de esas dos dimensiones no tiene cifra (sección 6.4, comprobación de influencia).
 
 ### 3.2 Tabla cerrada grupo → dimensión
 
@@ -147,7 +148,7 @@ La dimensión parte de 100 y resta las penalizaciones de sus grupos acreditados 
 | Protocolos TLS obsoletos aceptados (TLS 1.0 o 1.1) | moderada | 8 |
 | Sin redirección a HTTPS (variante: respuesta 2xx por HTTP) | grave | 40 |
 | Cabecera HSTS ausente o defectuosa (estados de la sección 5.4) | leve | 5 |
-| Cabecera CSP ausente | leve | 5 |
+| Cabecera CSP ausente (dictamen C.bis: leve; no puntúa además en privacidad ni legal) | leve | 5 |
 | Cabecera X-Content-Type-Options ausente | leve | 3 |
 | Protección de marcos ausente | leve | 3 |
 | Referrer-Policy ausente | leve | 3 |
@@ -160,7 +161,7 @@ La dimensión parte de 100 y resta las penalizaciones de sus grupos acreditados 
 Reglas:
 
 - **Certificado: 40 para todas las causas** (caducado, no verificable, nombre no coincidente, autofirmado). Decisión 3 del desarrollador; el dictamen 31 no pide diferenciar por causa.
-- **Techo de cabeceras (20) y de cookies (15):** topes de la suma de su grupo dentro de la dimensión. Con las cinco cabeceras ausentes la suma es 19; el techo solo actúa si cambian los valores.
+- **Techo de cabeceras (20) y de cookies (15):** topes de la suma de su grupo dentro de la dimensión. Con las cuatro cabeceras de C5 ausentes la suma es 14; el techo no actúa con los valores vigentes (dictamen C.bis).
 - Un hallazgo se acredita solo desde hechos medidos en la fase antes de elegir (`before_consent`, checkpoint `initial`). Un hecho manipulado no acredita.
 - Las cabeceras se miden una a una. Una cabecera no observada por fallo de la sonda no es «ausente» y no genera hallazgo.
 
@@ -172,7 +173,7 @@ Reglas:
 | C2 Protocolos TLS | Protocolos aceptados (perfil `transport-v1`). | No medido. |
 | C3 Redirección HTTP→HTTPS | Respuesta HTTP sin cifrar y, si procede, redirección. | No medido. |
 | C4 HSTS | Política HSTS de la respuesta HTTPS examinada (estados de la sección 5.4). | No medido. |
-| C5 Cabeceras de seguridad | Cinco cabeceras de la respuesta HTTPS final. | No medido. |
+| C5 Cabeceras de seguridad | Cuatro cabeceras (CSP, X-Content-Type-Options, protección de marcos, Referrer-Policy) de la respuesta HTTPS final. HSTS va en C4. | No medido. |
 | C6 Cookies de sesión o identificación | Banderas `Secure`, `HttpOnly` y `SameSite` de las cookies de sesión o identificación observadas antes de elegir. | No medido. |
 
 Cada control es binario. Un control medido puede no tener hallazgo (sin penalización) o tener hallazgo acreditado (con su penalización). «No aplica» cuenta como medido: por ejemplo, C6 sin cookies de sesión o identificación observadas.
@@ -184,8 +185,8 @@ Se evalúa la **primera** cabecera HSTS de la respuesta HTTPS examinada (RFC 679
 | Estado | Penalización | Notas |
 |---|---:|---|
 | Activa válida | 0 | Sintaxis conforme y `max-age` válido. Ver criterio pendiente P8. |
-| Ausente | 5 | Hallazgo `security_header_hsts_absent`. |
-| Solo HTTP | 0 adicional | El host no sirve HTTPS: el control C4 queda medido sin penalización propia; la penalización corresponde a C3. Sin doble conteo. |
+| Ausente (host con HTTPS evaluable) | 5 | Hallazgo `security_header_hsts_absent`, control C4. |
+| Solo HTTP | 5 si hay HTTPS evaluable sin HSTS válida; 0 si no hay HTTPS evaluable | Dictamen C.bis. Sin doble conteo con C3. |
 | `max-age=0` | 5 | Desactiva la política para el host: equivale a ausente. |
 | No conforme | 5 | Cabecera con sintaxis no aplicable, o `includeSubDomains=1`, o directiva repetida: la cabecera completa no se considera activa. |
 | Directiva desconocida ignorada | 0 | Por ejemplo `preload` con formato no reconocido, si el `max-age` y el resto son conformes. |
@@ -198,7 +199,7 @@ Reglas HSTS:
 
 ### 5.5 Cookies: banderas
 
-Alcance: solo cookies de **sesión o identificación** observadas antes de elegir.
+Alcance: solo cookies de **sesión, autenticación o identificación** observadas antes de elegir.
 
 - **Identificación** (definición, dictamen 31): un valor que sirve para reconocer un navegador o un visitante, correlacionar peticiones o mantener una identidad seudónima.
 - **Sesión** e **identificación** no son excluyentes: una cookie puede ser ambas.
@@ -243,7 +244,7 @@ Alcance: solo cookies de **sesión o identificación** observadas antes de elegi
 
 ### 6.4 Crédito parcial por dimensión
 
-**Propuesta pendiente del abogado.** El dictamen 31 fija el crédito parcial como criterio y el abogado lo ha aprobado solo en principio; la fórmula concreta de esta sección es una composición propia que no consta aprobada. Fija el peso efectivo de cada dimensión según sus controles medidos. La renormalización de las partes medidas es la del dictamen 30 y se aplica siempre igual (sección 9.5). Lista exacta de la fórmula y de los controles para la consulta: informe H8, sección «Propuesta pendiente del abogado».
+**Rúbrica aprobada por el dictamen 33** (complementado por el dictamen C.bis). Fija el peso efectivo de cada dimensión según sus controles medidos. La renormalización de las partes medidas es la del dictamen 30 y se aplica siempre igual (sección 9.5).
 
 Para cada dimensión `d`, con peso fijo `w_d` (sección 7.1), `n_d` controles obligatorios y `m_d` controles medidos:
 
@@ -255,6 +256,9 @@ Reglas:
 
 - **Sin crédito parcial dentro de un control binario.** Un control medido aporta su penalización; uno no medido no aporta nada.
 - **Nunca 0 ni 100 artificial.** Un control no medido no suma puntos a favor ni en contra: sale del numerador y del denominador.
+- **`m_d` cuenta solo controles evaluados** (acreditado, candidato o medido sin hallazgo). Un control no medido no cuenta como medido ni como aprobado. Un control no aplicable sale de `n_d` y de `m_d`.
+- **Pesos y controles congelados** antes del análisis. Cobertura insuficiente: provisional o sin nota (sección 10.2).
+- **Comprobación de influencia (dictamen 33).** Con crédito completo cada dimensión aporta su peso fijo `w_d` sea cual sea `n_d`, así que `n_d` no da más influencia total a una dimensión con menos controles. Sí cambia el peso de cada control (`w_d / n_d`): 35 por control de privacidad con `n = 1` frente a 3,33 por control de seguridad con `n = 6`. No se ajusta la fórmula; es duda para el abogado. Privacidad y cumplimiento legal tienen `n_d` sin congelar (tarea 2): hasta congelarla, su nota global no tiene cifra.
 - La **cobertura ponderada** (sección 10) es `Σ w'_d / Σ w_d` sobre las cuatro dimensiones.
 
 Ejemplo ilustrativo (no es un caso medido): si las cuatro dimensiones están completas, `e_d = 1` para todas y la fórmula es la de la sección 7.2. Si seguridad tiene 3 de 6 controles medidos, `w'_S = 20 × 3/6 = 10`, y entra en el denominador con 10.
@@ -440,7 +444,7 @@ Texto visible del tope 39 o 50: «La metodología de DesarrolloSeguro limita est
 Regla aprobada por el dictamen 31:
 
 - Si la cobertura ponderada de seguridad es **menor del 50 %**, no se publica cifra. Se muestra «Nota provisional no disponible.»
-- Si es **del 50 % o más** y la fórmula de crédito parcial (sección 6.4, propuesta pendiente del abogado) está aprobada, se publica una **nota parcial provisional** de seguridad, calculada solo con los controles medidos.
+- Si es **del 50 % o más**, se publica una **nota parcial provisional** de seguridad, calculada solo con los controles medidos.
 - Si no se cumple lo anterior, «Nota provisional no disponible».
 - La nota provisional de seguridad queda **fuera de rankings** y de comparativas.
 - El texto que acompaña a la cifra parcial de seguridad no está fijado en esta spec: su literal debe aprobarse por el abogado antes de publicarse (pregunta J-doc).
@@ -536,6 +540,7 @@ Numeración P* de la spec de seguridad (sección 10 de `public-audit-v2-security
 - **P12 (renormalización con dimensión sin puntuación).** Resuelta por el dictamen 30 (renormalización de las partes medidas, secciones 6.4 y 9.5) y el dictamen 31 (crédito parcial).
 - **Distribución latente (`scaleBasis`).** Resuelta por el desarrollador (2026-12-22): fuera de esta versión (tarea 7 del troceo).
 - **J13 y J14 (peso de seguridad y de rendimiento).** Resueltas por el dictamen 31 (pesos fijos). No se ha consignado implicación jurídica específica del peso.
+- **J3, J-doc-1, J4 (coexistencia) y CSP leve.** Resueltas por los dictámenes 31, 32, 33 y C.bis.
 - **J2 (escala de seguridad).** Resuelta: seguridad usa valores fijos propios (sección 5.2), no `penaltyForSeverity`.
 - **J6 (cookies).** Resuelta por el dictamen 31 (sección 5.5).
 - **J10 (cobertura para el sello).** Resuelta por el dictamen 31: el sello exige todos los controles obligatorios evaluados (sección 10.3).
@@ -549,10 +554,8 @@ Numeración P* de la spec de seguridad (sección 10 de `public-audit-v2-security
 - **P9 (medición de cookies).** ¿Solo antes de elegir o también tras rechazar? Bloquea la regla de cookies.
 - **P10 (presentación de dimensiones sin puntuación).** Texto propio sin cifra ni barras (dictamen 15 §15.3; [`public-audit-v2-report-ui.md`](public-audit-v2-report-ui.md)). Spec de vista aparte.
 - **J1 (tabla y no doble conteo).** Revisión del abogado sobre la sección 3.2 y la sección 3.3.
-- **J-doc-1 (composición del tope TLS).** Resuelta: el literal del dictamen 31 es el de la sección 8.1, con «…porque el certificado…».
 - **J-doc-2 (literal de la nota provisional de seguridad).** Sección 10.2.
-- **J3 (tope de redirección HTTP→HTTPS).** Resuelta: tope retirado por el dictamen 31 §3, confirmado por el dictamen 32 (sección 8.5).
-- **J4 (exposición efectiva en el código).** La condición de exposición del dictamen 26-27-28 §26.5 no está en las siete condiciones de `evaluatePublicAuditTlsTechnicalCapV1`. Tarea 3 y tarea de seguridad S5.
+- **J4 (exposición efectiva en el código).** La condición de exposición del dictamen 26-27-28 §26.5 no está en las siete condiciones de `evaluatePublicAuditTlsTechnicalCapV1`. Tarea 3 y tarea de seguridad S5. La coexistencia con el tope queda resuelta por el dictamen 33.
 - **J7 (doble penalización por almacenamiento y bandera).** Los grupos son distintos (sección 3.3 y 5.5). Confirmación del abogado pendiente.
 - **J9 (nota provisional).** Resuelta en parte por el dictamen 31 (sección 10.2) para seguridad. Para la evaluación global, pendiente de confirmar que el dictamen 16 §16.3 prevalece sobre el dictamen 24 §7.
 - **P2 y P4 y P8 y P9 y P10:** véase 15.2.
@@ -578,6 +581,8 @@ Presentes solo como cita de otros documentos y **no localizados en el repositori
 - Dictamen 29 (sin referencias localizadas en el repositorio).
 
 Dictamen 31: decidido el 2026-12-24, transmitido por la sesión central de coordinación. **No consta como fichero del repositorio.**
+
+Dictamen 32 (retiro del tope de redirección), dictamen 33 (rúbrica aprobada) y dictamen C.bis (complementa el 33): decididos por el abogado, transmitidos por la sesión central; no constan como ficheros del repositorio.
 
 Dictamen 30: decidido por el abogado, transmitido por la sesión central. **No consta como fichero del repositorio.** Registrado como «decidido por el abogado, sustituye a la decisión previa» (norma 32): «no aplica» deja de contar como evaluada en la cobertura y sale del denominador; la renormalización de las partes medidas queda fijada (sección 9.5). Esta spec lo registra como «decidido por el abogado, sustituye a la decisión previa» (norma 32 de `AGENTS.md`).
 

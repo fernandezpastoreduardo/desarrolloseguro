@@ -2,7 +2,7 @@
 
 Estado: **especificación. Sin implementar.** Ninguna pieza de esta spec se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`).
 
-Actualizada el 2026-12-24 con el **dictamen 31 del abogado** y con el **dictamen 30 del abogado** (ambos decididos por el abogado, sustituyen a las decisiones previas; norma 32 de `AGENTS.md`). Los dictámenes 30 y 31 los transmitió la sesión central de coordinación; no constan como ficheros del repositorio. Lo que fijan se marca como tal. Lo que sigue como propuesta se marca como «propuesta». Las cifras de penalización son valores fijados por esta spec antes de publicar; no son dictamen jurídico.
+Actualizada el 2026-12-24 con el **dictamen 31 del abogado** y con el **dictamen 30 del abogado** (ambos decididos por el abogado, sustituyen a las decisiones previas; norma 32 de `AGENTS.md`). Los dictámenes 30 y 31 los transmitió la sesión central de coordinación; no constan como ficheros del repositorio. Lo que fijan se marca como tal. Lo que sigue como propuesta se marca como «propuesta». Dictamen 32 (retiro del tope de redirección), dictamen 33 (rúbrica aprobada: crédito parcial, C1 a C6, topes, HSTS) y dictamen C.bis (complementa el 33: HSTS como control propio, CSP leve, certificado inválido con mínimo) prevalecen sobre lo anterior. El anexo A recoge el detalle. Las cifras de penalización son valores fijados por esta spec antes de publicar; no son dictamen jurídico.
 
 Relación con otras specs:
 
@@ -24,7 +24,7 @@ Decisiones del desarrollador y del abogado que esta spec recoge. Las de los dict
 6. **Pesos fijos (dictamen 31; sustituye a la decisión previa).** Privacidad 35, cumplimiento legal 35, rendimiento 10, seguridad 20. Suma 100. Sin ajuste por rendimiento bajo (sección 8).
 7. **Seguridad como dimensión técnica independiente (dictamen 31).** Entra en la evaluación global. Es una valoración técnica. No es certificación jurídica ni declara cumplimiento normativo.
 8. **Certificado no válido: tope de 50 solo con exposición efectiva (dictamen 31; sustituye al tope por certificado de la decisión previa).** Dentro de la dimensión no hay tope. El tope global de 50 se aplica solo con las condiciones de la sección 6.2.
-9. **HSTS y CSP.** Leves, con techo conjunto (decisión del desarrollador). Estados de HSTS en la sección 4.2.
+9. **HSTS (C4) y CSP (C5).** HSTS con estados de la sección 4.2 y control propio, retirado de C5 (dictamen C.bis). CSP ausente leve, 5 (dictamen C.bis; prevalece sobre «moderada»).
 10. **Seguridad dentro de la evaluación global.** Versión nueva de rúbrica; los informes anteriores no se recalculan.
 11. **Retirada (dictamen 31).** La decisión de rendimiento bajo con cuatro dimensiones (peso de rendimiento ×2 bajo 80 y renormalización sobre 110, con pesos 35/35/20/20) **queda sin efecto**. No hay ajuste por rendimiento bajo ni divisor 110. Si en el futuro se quisiera una ponderación adaptativa, su fórmula completa y sus ejemplos deben publicarse antes de usarse.
 12. **Crédito parcial por dimensión (dictamen 31).** Una dimensión con controles no medidos entra con su peso proporcional a los controles medidos. Un control no medido no es 0 ni 100 y sale del cálculo. Fórmula en la spec de puntuación, sección 6.4.
@@ -33,6 +33,7 @@ Decisiones del desarrollador y del abogado que esta spec recoge. Las de los dict
 15. **Cookies: definición de identificación y banderas (dictamen 31).** Sección 5.
 16. **«No aplica», partes no medidas y renormalización (dictamen 30).** «No aplica» no vuelve provisional y sale del denominador. «No evaluada» produce informe provisional con cobertura y causa. La renormalización de las partes medidas se aplica siempre igual (resuelve P12). Sección 7.2.
 17. **Tope de redirección HTTP→HTTPS retirado (dictamen 31 §3, confirmado por el dictamen 32).** Sustituye al tope de 50 de la decisión del desarrollador del 2026-12-23. Una redirección por sí sola no justifica tope.
+18. **Rúbrica aprobada (dictamen 33; complementada por el dictamen C.bis).** Crédito parcial, C1 a C6, topes, HSTS y CSP según el anexo A. Pesos y controles congelados antes del análisis. Certificado inválido: resta 40 y, con exposición efectiva, la nota final es el mínimo entre la calculada y 50.
 
 ## 2. Alcance
 
@@ -65,8 +66,8 @@ Clave: `causalRuleRef`. Un grupo sin entrada se rechaza con error de validación
 | `tls_certificate_failure_v1` | `tls_certificate_expired`, `tls_certificate_not_verifiable`, `tls_certificate_hostname_mismatch`, `tls_certificate_self_signed` | **Seguridad (nueva)** | Código: `outside_initial` |
 | `tls_obsolete_protocols_v1` | `tls_obsolete_protocols_accepted` | **Seguridad (nueva)** | Código: `outside_initial` |
 | `https_redirect_missing_v1` | `https_redirect_missing` | **Seguridad (nueva)** | Código: `outside_initial` |
-| `hsts_policy_v1` | `transport_hsts_policy` (estados de la sección 4.2) | **Seguridad (nueva)** | Sin hallazgo hoy (HSTS-3 pendiente) |
-| `security_header_absent_v1` | `security_header_hsts_absent`, `security_header_csp_absent`, `security_header_nosniff_absent`, `security_header_frame_protection_absent`, `security_header_referrer_policy_absent` | **Seguridad (nueva)** | Código: `outside_initial` |
+| `hsts_policy_v1` | `transport_hsts_policy`, `security_header_hsts_absent` (estados de la sección 4.2; control C4) | **Seguridad (nueva)** | Sin hallazgo hoy (HSTS-3 pendiente) |
+| `security_header_absent_v1` | `security_header_csp_absent`, `security_header_nosniff_absent`, `security_header_frame_protection_absent`, `security_header_referrer_policy_absent` | **Seguridad (nueva)** | Código: `outside_initial` |
 | `cookie_security_flag_v1` | `cookie_secure_absent`, `cookie_httponly_absent`, `cookie_samesite_absent` | **Seguridad (nueva)** | Sin regla ni hallazgo hoy |
 | `tracker_identifier_candidate_before_choice_v1` | `tracking_identifier_candidate_repeated` | Ninguna (candidato) | Tabla V3 |
 | `http_server_error_v1`, `requested_url_unavailable_404_v1`, `dns_no_public_address_v1` | — | Fuera de dimensiones | Código: `outside_initial` |
@@ -87,18 +88,18 @@ La dimensión parte de 100 y resta la suma de las penalizaciones de sus grupos a
 
 | Hallazgo | Gravedad | Penalización | Nota |
 |---|---|---:|---|
-| Certificado TLS no válido (caducado, no verificable, nombre no coincidente, autofirmado) | grave | 40 | Decisiones 3 y 14. Escala propia de seguridad: no se usa `penaltyForSeverity` (grave = 50), que es la escala de privacidad y legal. |
+| Certificado TLS no válido (caducado, no verificable, nombre no coincidente, autofirmado) | grave | 40 | Decisiones 3 y 14. C1 (dictamen C.bis): resta 40 y el tope convive, con el mínimo de la sección 6.2. Escala propia de seguridad: no se usa `penaltyForSeverity` (grave = 50), que es la escala de privacidad y legal. |
 | Protocolos TLS obsoletos aceptados (TLS 1.0 o 1.1) | moderada | 8 | Valor de la escala moderada. |
-| Sin redirección a HTTPS (variante: respuesta 2xx por HTTP) | grave | 40 | Sin tope: retirado por el dictamen 31 §3, confirmado por el dictamen 32 (sección 6.1). |
-| Cabecera HSTS ausente o defectuosa | leve | 5 | Estados de la sección 4.2. |
-| Cabecera CSP ausente | leve | 5 | Decisión 9. Hoy el código la clasifica como moderada (C4). |
+| Sin redirección a HTTPS, respuesta 2xx por HTTP, navegación que termina en HTTP o HTTPS→HTTP (C3) | grave | 40 | Solo en esos casos. Una redirección correcta, o a otro dominio, no penaliza por sí sola. Sin tope automático (dictamen 33; tope retirado por los dictámenes 31 §3 y 32). |
+| HSTS ausente, inválida o desactivada (C4) | leve | 5 | Estados de la sección 4.2 (dictamen C.bis). |
+| Cabecera CSP ausente (C5) | leve | 5 | Dictamen C.bis: «Deficiencia técnica leve: no se observó una política CSP aplicable en la respuesta examinada.» No puntúa además en privacidad ni legal. Una futura CSP inválida sustituye a esta penalización. Hoy el código la clasifica de otra forma y debe cambiar. |
 | Cabecera X-Content-Type-Options ausente | leve | 3 | Decisión 4. |
-| Protección de marcos ausente | leve | 3 | Decisión 4. |
+| Protección de marcos ausente (X-Frame-Options o `frame-ancestors`) | leve | 3 | Decisión 4. Con `frame-ancestors` eficaz no se penaliza la ausencia de X-Frame-Options (dictamen 33). |
 | Referrer-Policy ausente | leve | 3 | Decisión 4. |
-| Techo conjunto de cabeceras | — | 20 | Con las cinco ausentes la suma es 19. |
-| Cookie de sesión o identificación sin `Secure` | leve | 5 | Sección 5.2. |
-| Cookie de sesión o identificación sin `HttpOnly` | leve | 3 | Sección 5.2. |
-| Cookie de sesión o identificación sin `SameSite` (o `None` sin `Secure`) | leve | 3 | Sección 5.2. |
+| Techo conjunto de cabeceras C5 (CSP, XCTO, marcos, Referrer-Policy) | — | 20 | Con las cuatro ausentes la suma es 14: el techo no actúa con los valores vigentes. |
+| Cookie de sesión, autenticación o identificación sin `Secure` | leve | 5 | Sección 5.2. |
+| Cookie de sesión, autenticación o identificación sin `HttpOnly` | leve | 3 | Sección 5.2. |
+| Cookie de sesión, autenticación o identificación sin `SameSite` (o `None` sin `Secure`) | leve | 3 | Sección 5.2. |
 | Techo de cookies | — | 15 | Evita que un sitio con muchas cookies agote la dimensión por banderas. |
 
 Reglas:
@@ -113,8 +114,8 @@ Se evalúa la **primera** cabecera HSTS de la respuesta HTTPS examinada (RFC 679
 | Estado | Penalización | Nota |
 |---|---:|---|
 | Activa válida | 0 | Criterio de validez: pregunta P8. |
-| Ausente | 5 | Hallazgo leve. |
-| Solo HTTP | 0 adicional | El host no sirve HTTPS: la penalización corresponde a la redirección. Sin doble conteo. |
+| Ausente (host con HTTPS evaluable) | 5 | Hallazgo leve. Sin HTTPS evaluable no se puntúa aparte. |
+| Solo HTTP | 5 si hay HTTPS evaluable sin HSTS válida; 0 si no hay HTTPS evaluable | Dictamen C.bis. Sin doble conteo con C3. |
 | `max-age=0` | 5 | Desactiva la política para el host: equivale a ausente. |
 | No conforme | 5 | Sintaxis no aplicable, `includeSubDomains=1` o directiva repetida: la cabecera completa no es activa (dictamen 24 §2). |
 | Directiva desconocida ignorada | 0 | Por ejemplo `preload` con formato no reconocido, si `max-age` y el resto son conformes. |
@@ -129,11 +130,12 @@ Reglas HSTS:
 
 ### 5.1 Alcance
 
-Solo cookies de **sesión o identificación** observadas antes de elegir.
+Solo cookies de **sesión, autenticación o identificación** observadas antes de elegir.
 
 ### 5.2 Definiciones y banderas (dictamen 31)
 
 - **Identificación:** valor que sirve para reconocer un navegador o un visitante, correlacionar peticiones o mantener una identidad seudónima.
+- **Autenticación:** definición sin decidir.
 - **Sesión** e **identificación** no son excluyentes: una cookie puede ser ambas.
 - Banderas evaluadas:
   - `Secure`: aplica a cookies establecidas por HTTPS. En un host que solo sirve HTTP no hay bandera que evaluar.
@@ -158,7 +160,7 @@ Los topes se aplican sobre la evaluación global, después de la media (spec de 
 
 | Hallazgo | Tope | Condición |
 |---|---:|---|
-| Certificado TLS no válido | 50 | Solo con las condiciones de la sección 6.2 y la exposición efectiva de la sección 6.3. |
+| Certificado TLS no válido | Mínimo entre la nota calculada (tras restar 40) y 50 | Solo con exposición efectiva (sección 6.3) y las condiciones de la sección 6.2. Sin tope con error auxiliar no reproducible, ruta secundaria, certificado inválido en host no usado por el flujo, o redirección correcta a HTTPS válido sin exposición (dictamen C.bis). |
 | Certificado no verificable, autofirmado o nombre no coincidente, sin condiciones | Sin tope | Hallazgo técnico sin tope aprobado para esas categorías (dictamen 24 §1). |
 | Sin redirección a HTTPS | Sin tope | Tope retirado por el dictamen 31 §3 (confirmado por el dictamen 32): una redirección por sí sola no justifica el tope de 50 de la decisión del desarrollador del 2026-12-23. La penalización de 40 aplica dentro de la dimensión. |
 | Protocolos TLS obsoletos, cabeceras, HSTS y cookies | Sin tope | — |
@@ -194,7 +196,7 @@ Y se da **una** de estas circunstancias en el flujo analizado:
 
 ### 6.4 Tope y penalización del mismo hecho
 
-El tope de certificado limita la evaluación global. No es una penalización adicional. Cuando el mismo certificado resta 40 en seguridad y activa el tope, el informe documenta ambos efectos una sola vez cada uno (spec de puntuación, sección 6.5). Pregunta J4 para confirmar la coexistencia.
+El tope de certificado limita la evaluación global. No es una penalización adicional. Cuando el mismo certificado resta 40 en seguridad y activa el tope, el informe documenta ambos efectos una sola vez cada uno (spec de puntuación, sección 6.5). Coexistencia resuelta (dictamen 33): primero se resta 40 y después la nota final es el mínimo entre la calculada y 50, solo con exposición efectiva.
 
 ### 6.5 Fuera de la puntuación
 
@@ -229,8 +231,8 @@ Una cabecera no observada por fallo de la sonda no es «ausente» y no genera ha
 
 ### 7.2 Dimensión y renormalización
 
-- Seis controles obligatorios (C1 a C6, sección 7.3). `n_S` = controles obligatorios no «no aplica». Número de seis controles: propuesta pendiente del abogado (aprobada en principio; el abogado revisará control a control, anexo A).
-- Crédito parcial (instrucción del dictamen 31; fórmula propuesta pendiente del abogado, aprobada en principio; spec de puntuación, sección 6.4): la dimensión se calcula sobre sus controles medidos. Entra en la evaluación global con peso `20 × m_S / n_S`.
+- Seis controles obligatorios (C1 a C6, sección 7.3). `n_S` = controles obligatorios no «no aplica». Número de seis controles: aprobado por el dictamen 33 y congelado antes del análisis (anexo A).
+- Crédito parcial (dictamen 33, rúbrica aprobada; spec de puntuación, sección 6.4): la dimensión se calcula sobre sus controles medidos. Entra en la evaluación global con peso `20 × m_S / n_S`.
 - Renormalización (dictamen 30; se aplica siempre igual): si falta una parte evaluable, su peso se excluye y los pesos de las partes medidas se renormalizan. Un control no medido no es ausente ni 100: sale del cálculo y hace provisional la evaluación global.
 - La dimensión sin ningún control medido no tiene puntuación («no evaluada»: provisional, con cobertura y causa).
 - P7 (transporte apagado) y P12 (renormalización) quedan resueltas por estos dictámenes.
@@ -243,8 +245,8 @@ Una cabecera no observada por fallo de la sonda no es «ausente» y no genera ha
 | C2 Protocolos TLS | Protocolos aceptados (perfil `transport-v1`). |
 | C3 Redirección HTTP→HTTPS | Respuesta HTTP sin cifrar y, si procede, redirección. |
 | C4 HSTS | Política HSTS de la respuesta HTTPS examinada. |
-| C5 Cabeceras | Cinco cabeceras de la respuesta HTTPS final. |
-| C6 Cookies | Banderas de las cookies de sesión o identificación observadas antes de elegir. |
+| C5 Cabeceras | Cuatro cabeceras (CSP, X-Content-Type-Options, protección de marcos, Referrer-Policy) de la respuesta HTTPS final. |
+| C6 Cookies | Banderas de las cookies de sesión, autenticación o identificación observadas antes de elegir. |
 
 Cada control es binario. «No aplica» sale del denominador (dictamen 30).
 
@@ -253,7 +255,7 @@ Cada control es binario. «No aplica» sale del denominador (dictamen 30).
 - Cobertura ponderada de seguridad: `m_S / n_S`, sobre controles que no son «no aplica».
 - **Nota provisional de seguridad (dictamen 31):**
   - Cobertura ponderada menor del 50 %: no se publica cifra. Texto: «Nota provisional no disponible.»
-  - Cobertura del 50 % o más y fórmula de crédito parcial aprobada (propuesta pendiente del abogado, sección 7.2): se publica una nota parcial provisional calculada solo con los controles medidos.
+  - Cobertura del 50 % o más (dictamen 33): se publica una nota parcial provisional calculada solo con los controles medidos.
   - Fuera de rankings y de comparativas.
   - El literal que acompaña a la cifra parcial de seguridad no está fijado: pregunta J-doc-2.
 - **Provisionalidad global (dictamen 30):** cualquier parte obligatoria no medida hace provisional la evaluación global, con su cobertura y su causa. Un control «no aplica» no la hace provisional.
@@ -271,13 +273,13 @@ Cada control es binario. «No aplica» sale del denominador (dictamen 30).
 | Seguridad | 20 |
 | **Suma** | **100** |
 
-- Pesos fijados antes de publicar. No se modifican por informe.
+- Pesos fijados antes de publicar y congelados por el dictamen 33. No se modifican por informe.
 - **No hay ajuste por rendimiento bajo.** No hay umbral de 80 para pesos ni divisor 110. La decisión 11 del 2026-12-24 queda retirada.
 - La tabla vigente en código sigue con 45/45/10 y 40/40/20 (spec de puntuación, sección 13). Esa diferencia es el trabajo pendiente de implementación.
 
 ### 8.2 Fórmula
 
-`N = Σ_d w'_d × S_d / Σ_d w'_d`, con `w'_d = w_d × m_d / n_d` (spec de puntuación, sección 6.4; renormalización del dictamen 30). Fórmula: propuesta pendiente del abogado (aprobada en principio). Con todas las dimensiones medidas: `N = (35·P + 35·L + 10·R + 20·S) / 100`.
+`N = Σ_d w'_d × S_d / Σ_d w'_d`, con `w'_d = w_d × m_d / n_d` (spec de puntuación, sección 6.4; renormalización del dictamen 30). Fórmula aprobada por el dictamen 33. Con todas las dimensiones medidas: `N = (35·P + 35·L + 10·R + 20·S) / 100`.
 
 Redondeo: una sola vez, al final, mitad hacia arriba (`⌊N + 1/2⌋`). Sin redondeos intermedios.
 
@@ -286,6 +288,8 @@ Ejemplos (ilustrativos, no son casos medidos):
 - Rendimiento 90, privacidad 50, legal 100, seguridad 80: `(35·50 + 35·100 + 10·90 + 20·80) / 100 = 7750/100 = 77,5` → **78**.
 - Rendimiento 70, privacidad 50, legal 100, seguridad 80: `(35·50 + 35·100 + 10·70 + 20·80) / 100 = 7550/100 = 75,5` → **76**.
 - Seguridad con 3 de 6 controles medidos (`S` calculada sobre ellos), resto completo: `w'_S = 20 × 3/6 = 10` en el denominador. La evaluación queda provisional (dictamen 30).
+
+**Comprobación de influencia (dictamen 33).** Con crédito completo, cada dimensión aporta su peso fijo `w_d` sea cual sea su `n_d`: `n_d` no da más influencia total a una dimensión con menos controles. Sí cambia el peso de cada control (`w_d / n_d`): 35 por cada control de privacidad con `n = 1` frente a 3,33 por cada control de seguridad con `n = 6`. Esa diferencia por control es una duda para el abogado; no se ajusta la fórmula. Privacidad y cumplimiento legal tienen `n_d` provisional (`1`) porque su lista de controles no está congelada (tarea 2 de la spec de puntuación). Hasta congelarla, la nota global de esas dimensiones no tiene cifra. Rendimiento: `n = 1` (control binario de ambos perfiles, peso 10) se mantiene por el dictamen 31.
 
 ### 8.3 Versionado
 
@@ -307,6 +311,10 @@ Transmitidos por la sesión central y **sin fichero en el repositorio**. No se r
 
 - **Dictamen 31**: pesos fijos, seguridad como dimensión técnica, tope TLS con exposición efectiva, crédito parcial, cookies, DNS, nota provisional de seguridad.
 - **Dictamen 30**: «no aplica», «no evaluada», renormalización de las partes medidas, rendimiento con dos mediciones.
+
+- **Dictamen 32** (retiro del tope de redirección): confirma la sección 6.1.
+- **Dictamen 33** (rúbrica aprobada: crédito parcial, C1 a C6, topes, HSTS, cookies): anexo A.
+- **Dictamen C.bis** (complementa el 33): HSTS como control C4, CSP leve, certificado inválido con mínimo: anexo A.
 
 No localizados (no reconstruidos):
 
@@ -339,6 +347,7 @@ Consecuencia: cualquier cifra o literal atribuido a 21, 22, 23, 25 o 29 procede 
 - **J2 (escala de seguridad).** Resuelta: valores fijos propios.
 - **J10 (cobertura para el sello).** Resuelta: sello por controles obligatorios.
 - **J13 y J14 (pesos).** Resueltas por el dictamen 31.
+- **J3, J-doc-1 y J4 (coexistencia), C6 (tope de certificado).** Resueltas por los dictámenes 31, 32, 33 y C.bis.
 
 ### 10.2 Abiertas
 
@@ -348,21 +357,19 @@ Consecuencia: cualquier cifra o literal atribuido a 21, 22, 23, 25 o 29 procede 
 - **P9 (medición de cookies).** ¿Solo antes de elegir o también tras rechazar? Bloquea la regla de cookies.
 - **P10 (presentación sin puntuación).** Texto propio sin cifra ni barras (dictamen 15 §15.3). Spec de vista aparte.
 - **J1 (tabla y no doble conteo).** Revisión del abogado sobre la sección 3 y la sección 6.4 de la spec de puntuación.
-- **J3 (tope de redirección HTTP→HTTPS).** Resuelta: tope retirado por el dictamen 31 §3, confirmado por el dictamen 32 (sección 6.1).
-- **J4 (exposición efectiva en el código).** La condición de exposición del dictamen 26-27-28 §26.5 no está entre las siete condiciones de `evaluatePublicAuditTlsTechnicalCapV1`. Hasta que se añada, el código no aplica el criterio. Confirmar la coexistencia de penalización y tope (sección 6.4).
+- **J4 (exposición efectiva en el código).** La condición de exposición del dictamen 26-27-28 §26.5 no está entre las siete condiciones de `evaluatePublicAuditTlsTechnicalCapV1`. Hasta que se añada, el código no aplica el criterio. Coexistencia resuelta por el dictamen 33 (sección 6.4); pendiente la implementación de la exposición en código.
 - **J5 (literal del tope).** Resuelto para TLS por el dictamen 31 (spec de puntuación, sección 8.1). Pendiente: el código usa `buildPublicAuditTechnicalCapNoteV1` y debe cambiar.
 - **J7 (almacenamiento y bandera de la misma cookie).** Grupos distintos (sección 3); confirmación del abogado pendiente.
 - **J8 (criterio HSTS).** Igual que P8.
 - **J9 (nota provisional global).** Parcialmente resuelta por el dictamen 30 (sección 7.4). Pendiente: la prevalencia del dictamen 16 §16.3 frente al dictamen 24 §7 cuando la cifra es posible (spec de puntuación, sección 9.4).
-- **J-doc-1 (composición del tope TLS).** «…porque el certificado…» sin duplicar la preposición (spec de puntuación, sección 8.1). Si el abogado prefiere otra composición, debe aprobarse el literal.
 - **J-doc-2 (literal de la nota provisional de seguridad).** Sección 7.4.
 - **J11 (dictámenes no localizados).** Sección 9.
 
 ## 11. Contradicciones
 
-- **C4. Severidad de cabeceras.** El código clasifica HSTS y CSP como moderadas; la decisión 9 las pasa a leves. Cambio pendiente de implementar.
+- **C4. Severidad de cabeceras.** Resuelta por el dictamen C.bis: HSTS es el control C4 y CSP es leve (5). Cambio de código pendiente.
 - **C5. Tabla de dimensiones.** La tabla de la spec de puntuación no recoge `no_notice_unexempt_cookies_before_choice_v1`, que sí está en el código. `tls_obsolete_protocols_v1` y `https_redirect_missing_v1` aparecen como `outside_initial` en el código sin fila equivalente. Pendiente de la tarea de tabla.
-- **C6. Tope de certificado.** Sin resolver en el código (J4).
+- **C6. Tope de certificado.** Resuelto en la rúbrica (dictamen 33 y C.bis); pendiente en el código.
 - **C8. Criterio de HSTS.** Sin resolver (P8).
 - **C10. Topes en el MVP.** El código aplica el tope de 50 a redirección; retirado por el dictamen 31 §3 y confirmado por el dictamen 32 (J3). Pendiente de quitarlo en el código.
 - **C11. Nota provisional global.** Sin resolver del todo (J9). Para seguridad, la regla del dictamen 31 está en la sección 7.4.
@@ -400,12 +407,22 @@ Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el
 - **S9. Documentación.** `doc/` tras implementar. Depende de S6.
 - **S10. Spec de puntuación.** Hecha: la spec de puntuación se reescribió para cuatro dimensiones en la tarea H8.
 
+### 13.1 Troceo de implementación (dictamen 33)
+
+Sustituye al troceo S1 a S10 para la implementación. Cada tarea es un cambio revisable por separado y no se empieza sin que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`).
+
+- **I1. Núcleo: controles y fórmula.** Módulo puro con C1 a C6, crédito parcial `w'_d = w_d · m_d / n_d`, topes (mínimo tras restar 40) y estados. Pruebas de los criterios de la sección 14. No cambia la nota publicada.
+- **I2. Adaptador del worker.** Hechos de `before_consent` (checkpoint `initial`) a controles; penalización por `findingCode`; HSTS como C4 y CSP en C5. Depende de I1.
+- **I3. DTO y API.** Campos de dimensión de seguridad, nota provisional, etiqueta «Metodología anterior». Depende de I2.
+- **I4. Tarjeta de UI con la bandera apagada.** Presentación sin cifra cuando no hay nota (dictamen 15 §15.3); spec de vista aparte. Depende de I3.
+- **I5. Versión nueva de rúbrica.** Nombre (P2), parser de dos versiones y sin recálculo de informes publicados. Depende de I1 a I4 y del desarrollador.
+
 ## 14. Criterios de aceptación
 
 1. La dimensión `security` existe y cada grupo de seguridad pertenece a una sola dimensión según la tabla. Un grupo sin entrada produce error de validación.
 2. Con un control no medido, la dimensión de seguridad no vale 100 ni 0. Su crédito es proporcional a los controles medidos y la evaluación global queda provisional.
 3. Un control «no aplica» sale del denominador y no hace provisional la nota.
-4. Un hallazgo de cabecera ausente penaliza solo con su valor propio; cinco cabeceras ausentes suman 19 y no superan el techo de 20.
+4. Un hallazgo de cabecera ausente penaliza solo con su valor propio; las cuatro cabeceras de C5 ausentes suman 14 y no superan el techo de 20. HSTS no forma parte de C5.
 5. Un certificado caducado resta 40 en seguridad, sin tope dentro de la dimensión. Su tope global de 50 solo se aplica si se cumplen las condiciones de la sección 6.2 **y** la exposición efectiva de la sección 6.3. La prueba comprueba ambos casos.
 6. El tope no altera la dimensión de seguridad; solo la evaluación global.
 7. Una cookie sin bandera solo penaliza si es de sesión o identificación. Una cookie de preferencias o de la CMP no penaliza. Hay prueba para cada caso.
@@ -426,15 +443,19 @@ Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el
 
 ## Anexo A. Controles de la dimensión de seguridad
 
-Estado: **propuesta pendiente del abogado.** El dictamen 32 confirma el retiro del tope de redirección. El crédito parcial y el número de controles obligatorios están aprobados **solo en principio**; el abogado revisará control a control. Lo que esta spec no determina se marca «sin decidir» y no se rellena por inferencia.
+Estado: **rúbrica aprobada por el dictamen 33** (decidido por el abogado; prevalece, norma 32), complementado por el **dictamen C.bis**. Pesos y controles congelados antes del análisis. Lo que esta spec no determina se marca «sin decidir» y no se rellena por inferencia.
 
-Peso de crédito por control: `20 / 6 ≈ 3,33` sobre el peso fijo de seguridad, en el crédito parcial de la sección 7.2 (propuesta pendiente del abogado). Las penalizaciones son las de la sección 4.1 y no cambian por esta tabla.
+**Crédito parcial.** Por dimensión: `w'_d = w_d × m_d / n_d`. `m_d` cuenta solo los controles evaluados (acreditado, candidato o medido sin hallazgo). Un control no medido no cuenta como medido ni como aprobado. Un control no aplicable sale de `n_d` y de `m_d`. Nota: `N = Σ_d w'_d × S_d / Σ_d w'_d`. Cobertura insuficiente: provisional o sin nota (sección 7.4).
+
+**Comprobación de influencia.** Con crédito completo, cada dimensión aporta su peso fijo `w_d` sea cual sea `n_d`, así que `n_d` no da más influencia total a una dimensión con menos controles. Sí cambia el peso de cada control (`w_d / n_d`): 35 por control de privacidad con `n = 1` frente a 3,33 por control de seguridad con `n = 6`. No se ajusta la fórmula. Privacidad y cumplimiento legal tienen `n_d` sin congelar (lista pendiente de la tarea 2): hasta congelarla, su nota global no tiene cifra. Rendimiento: `n = 1`, control binario de ambos perfiles, peso 10 (dictamen 31). Duda para el abogado: si el peso por control debe ser igual en todas las dimensiones.
+
+Peso de crédito por control: `20 / 6 ≈ 3,33` sobre el peso fijo de seguridad. Las penalizaciones son las de la sección 4.1.
 
 | Control | Nombre | Evidencia mínima | Resultados posibles | Peso o penalización | Obligatorio para el sello | Puede producir tope | No duplicación con otras dimensiones |
 |---|---|---|---|---|---|---|---|
-| C1 | Certificado TLS | Resultado de la conexión TLS al host examinado (`DS-TLS-01`): categoría de fallo, host, fecha y hora, certificado y cadena recibidos, autoridad de confianza, nombre observado y error de validación; fallo reproducible (sección 6.2). | Medido sin hallazgo. Acreditado y confirmado (caducado, no verificable, nombre no coincidente, autofirmado). Candidato (sin penalización). No concluyente. No medido. | 40 (grave, todas las causas). Crédito 20/6. | Sí (sección 10.3: todos los controles obligatorios evaluados). | Sí, tope 50 solo con las condiciones de la sección 6.2 y la exposición efectiva de la sección 6.3. Sin tope fuera de esas condiciones. | Solo seguridad. El tope es global, no una penalización adicional (sección 6.4). Coexistencia de la penalización de 40 y del tope: pendiente de confirmar por el abogado (J4). |
-| C2 | Protocolos TLS | Protocolos aceptados por el host examinado (perfil `transport-v1`: `tls10Accepted`, `tls11Accepted`). | Medido sin hallazgo. Acreditado (TLS 1.0 o 1.1 aceptado). No concluyente. No medido. | 8 (moderada). Crédito 20/6. | Sí. | No. | Sin decidir: la spec no fija otra dimensión que mida protocolos TLS. |
-| C3 | Redirección HTTP→HTTPS | Respuesta HTTP sin cifrar y, si procede, redirección; variante: respuesta 2xx por HTTP. | Medido sin hallazgo (redirección correcta). Acreditado (sin redirección, o 2xx por HTTP). No concluyente. No medido. | 40 (grave). Crédito 20/6. | Sí. | No. El tope de redirección está retirado (dictamen 31 §3; dictamen 32). Una redirección a otro dominio no justifica tope. | En C4, el estado «solo HTTP» de HSTS no penaliza, para no duplicar con C3. Sin decidir: si una redirección a otro dominio es un hallazgo distinto. |
-| C4 | HSTS | Primera cabecera HSTS de la respuesta HTTPS examinada (RFC 6797 §8.1). | Activa válida (0). Ausente (5). Solo HTTP (0 adicional). `max-age=0` (5). No conforme (5). Directiva desconocida ignorada (0). Criterio de «activa válida»: P8, sin decidir (lectura provisional `max-age > 0`). | Según estado: 5 o 0 (sección 4.2). Crédito 20/6. | Sí. | No. | `preload` e `includeSubDomains` no penalizan aparte. Sin decidir: si la cabecera HSTS ausente se penaliza también en C5 (ver C5). |
-| C5 | Cabeceras de seguridad | Cinco cabeceras de la respuesta HTTPS final, una a una: HSTS, CSP, X-Content-Type-Options, protección de marcos y Referrer-Policy. Una cabecera no observada por fallo de la sonda no es ausente. | Presente y válida (sin hallazgo). Ausente (acreditada). Defectuosa (HSTS: estados de C4). No observada por fallo de sonda (no medida, sin hallazgo). | HSTS ausente o defectuosa 5; CSP 5; X-Content-Type-Options 3; protección de marcos 3; Referrer-Policy 3; techo conjunto 20 dentro de la dimensión. Crédito 20/6. | Sí. | No. | Sin decidir: HSTS ausente aparece en C4 (estado «ausente», 5) y en C5 (`security_header_hsts_absent`, 5); posible doble conteo, no resuelto. Sin decidir: severidad de CSP (5 leve según la decisión 9; el código la clasifica como moderada). Sin decidir: si C4 y C5 miden la misma respuesta cuando la examinada y la final difieren. |
-| C6 | Cookies de sesión o identificación | Banderas `Secure`, `HttpOnly` y `SameSite` de las cookies de sesión o identificación observadas antes de elegir (sección 5.2). No entran técnicas que no son cookies, cookies de preferencias ni la CMP. | Sin hallazgo. Acreditada por bandera ausente. No aplica (sin cookies de sesión o identificación; sale del denominador). No concluyente. No medido. | `Secure` 5; `HttpOnly` 3; `SameSite` 3 (o `None` sin `Secure`); techo de cookies 15. Crédito 20/6. | Sí, cuando aplica. «No aplica» no cuenta como control evaluado. | No. | Identificador antes del consentimiento: solo privacidad (`tracking_identifier_before_choice`). Bandera ausente: solo seguridad. Un mismo hecho no penaliza dos veces (sección 5.3). Sin decidir: medición tras rechazar (P9); agrupación final (P4); almacenamiento y bandera de la misma cookie (J7, pendiente del abogado). |
+| C1 | Certificado TLS | Resultado de la conexión TLS al host examinado (`DS-TLS-01`): categoría de fallo, host, fecha y hora, certificado y cadena, autoridad de confianza, nombre observado, error de validación; fallo reproducible (sección 6.2). | Medido sin hallazgo. Acreditado y confirmado (caducado, no verificable, nombre no coincidente, autofirmado): resta 40. Candidato: 0. No concluyente o no medido: fuera del denominador. | 40 (todas las causas). Crédito 20/6. | Sí. | Sí. Final = mínimo entre la nota calculada (tras restar 40) y 50, solo con exposición efectiva (sección 6.3). Sin tope con error auxiliar no reproducible, ruta secundaria, certificado inválido en host no usado por el flujo, o redirección correcta a HTTPS válido sin exposición. | Solo seguridad. El tope no es penalización (sección 6.4). |
+| C2 | Protocolos TLS | Protocolos aceptados por el host examinado (perfil `transport-v1`: `tls10Accepted`, `tls11Accepted`). | Medido sin hallazgo. Acreditado si se acepta TLS 1.0 o 1.1: 8. No concluyente o no medido: fuera del denominador. | 8 (moderada). Crédito 20/6. | Sí. | No. | Distinto de C1: un mismo host puede tener ambos hallazgos, cada uno con su penalización. |
+| C3 | Redirección HTTP→HTTPS | Respuesta HTTP sin cifrar: redirección a HTTPS, respuesta 2xx por HTTP y destino final de la navegación. | Medido sin hallazgo: redirección correcta. Acreditado (40) solo si: 2xx por HTTP sin redirección a HTTPS; navegación que termina en HTTP; o HTTPS→HTTP. Redirección a otro dominio: no penaliza por sí sola (solo limitación o hecho técnico, salvo destino HTTP, TLS inválido o exposición independiente). No concluyente o no medido: fuera del denominador. | 40 solo en esos casos. Crédito 20/6. | Sí. | No. Sin tope automático (retiro: dictámenes 31 §3, 32 y 33). | No duplica con C4: el estado «solo HTTP» de HSTS se rige por la sección 4.2. |
+| C4 | HSTS | Primera cabecera HSTS de la respuesta HTTPS examinada (RFC 6797 §8.1). Sin HTTPS evaluable no hay evaluación aparte. | Activa válida: 0. Ausente: 5 (host con HTTPS evaluable). Inválida o desactivada (`max-age=0`, no conforme): 5. Solo HTTP: 5 si hay HTTPS evaluable sin HSTS válida. Directiva desconocida con `max-age` válido: 0. Sin HTTPS evaluable: no se puntúa aparte. | Según estado: 5 o 0 (sección 4.2). Crédito 20/6. | Sí. | No. | HSTS es control propio y sale de C5: no hay doble conteo. `preload` e `includeSubDomains` no penalizan aparte. Criterio de «activa válida» (P8) sin decidir; lectura provisional `max-age > 0`. |
+| C5 | Cabeceras de seguridad | Cuatro cabeceras de la respuesta HTTPS final, una a una: CSP, X-Content-Type-Options, protección de marcos (X-Frame-Options o `frame-ancestors`), Referrer-Policy. No observada por fallo de sonda: no medida, sin hallazgo. | Presente y válida: sin hallazgo. Ausente: acreditada. CSP ausente: leve, 5 (dictamen C.bis: «Deficiencia técnica leve: no se observó una política CSP aplicable en la respuesta examinada.»). Con `frame-ancestors` eficaz no se penaliza la ausencia de X-Frame-Options. | CSP 5 (leve); X-Content-Type-Options 3; protección de marcos 3; Referrer-Policy 3. Techo conjunto 20: con las cuatro ausentes suma 14, así que el techo no actúa con los valores vigentes. Crédito 20/6. | Sí. | No. | CSP no puntúa además en privacidad, legal, HSTS ni otro control de cabeceras que mida el mismo mecanismo. X-Frame-Options y `frame-ancestors` son alternativas del mismo control. Sin decidir: la penalización de una futura CSP inválida (sustituye a la de ausencia; valor no fijado). |
+| C6 | Cookies de sesión, autenticación o identificación | Banderas `Secure`, `HttpOnly` y `SameSite` de las cookies de sesión, autenticación o identificación observadas antes de elegir (sección 5.2). Quedan fuera las técnicas que no son cookies, las de preferencias y la CMP. | Sin hallazgo. Acreditada por bandera ausente. No aplica (sin cookies de ese tipo: sale del denominador). No concluyente o no medido: fuera del denominador. | `Secure` 5; `HttpOnly` 3; `SameSite` 3 (o `None` sin `Secure`); techo 15. Crédito 20/6. | Sí, cuando aplica. | No. | Identificador antes del consentimiento: solo privacidad (`tracking_identifier_before_choice`). Sus banderas: solo seguridad. Un mismo hecho no penaliza dos veces (sección 5.3). Sin decidir: definición de «autenticación»; medición tras rechazar (P9); agrupación final (P4); almacenamiento y bandera de la misma cookie (J7). |

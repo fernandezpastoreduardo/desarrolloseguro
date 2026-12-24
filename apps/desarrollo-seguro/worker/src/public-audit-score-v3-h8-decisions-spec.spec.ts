@@ -68,28 +68,51 @@ describe("decisiones H8: literales del dictamen 31", () => {
   });
 });
 
-describe("decisiones H8: fórmula y número de controles como propuesta pendiente", () => {
-  it("la fórmula de crédito parcial se marca como propuesta pendiente del abogado, no como aprobada", () => {
-    expect(scoring).not.toMatch(/Fórmula aprobada por el dictamen 31/);
-    expect(scoring).toMatch(/Propuesta pendiente del abogado[^\n]*fórmula/i);
+describe("dictámenes 33 y C.bis: rúbrica aprobada", () => {
+  it("la fórmula de crédito parcial figura como aprobada por el dictamen 33, sin «propuesta pendiente»", () => {
+    expect(security).toMatch(/Fórmula aprobada por el dictamen 33/);
+    expect(scoring).not.toMatch(/propuesta pendiente del abogado[^\n]*fórmula/i);
+    expect(security).not.toMatch(/propuesta pendiente del abogado[^\n]*fórmula/i);
   });
 
-  it("ninguna spec afirma que la fórmula está aprobada", () => {
-    expect(scoring).not.toMatch(/fórmula (está )?aprobada/i);
-    expect(security).not.toMatch(/fórmula (está )?aprobada/i);
-    expect(security).not.toMatch(/Crédito parcial \(dictamen 31;/);
+  it("ninguna spec presenta la rúbrica como aprobada solo en principio", () => {
+    expect(scoring).not.toMatch(/aprobad[ao]s? en principio/i);
+    expect(security).not.toMatch(/aprobad[ao]s? en principio/i);
   });
 
-  it("el número de controles de seguridad (seis) se marca como propuesta pendiente del abogado", () => {
+  it("los seis controles de seguridad figuran como congelados por el dictamen 33", () => {
     const sixControlLines = linesMatching(security, /Seis controles obligatorios/);
     expect(sixControlLines.length).toBeGreaterThan(0);
     for (const line of sixControlLines) {
-      expect(line).toMatch(/propuesta pendiente del abogado/i);
+      expect(line).toMatch(/dictamen 33/);
+      expect(line).not.toMatch(/propuesta pendiente/i);
     }
-    const sixControlScoring = linesMatching(scoring, /Seis controles obligatorios/);
-    expect(sixControlScoring.length).toBeGreaterThan(0);
-    for (const line of sixControlScoring) {
-      expect(line).toMatch(/propuesta pendiente del abogado/i);
+  });
+
+  it("HSTS tiene control propio C4 y no figura en C5, que son cuatro cabeceras", () => {
+    const c5 = linesMatching(security, /^\| C5 /);
+    expect(c5.length).toBeGreaterThan(0);
+    for (const line of c5) {
+      expect(line).toMatch(/Cuatro cabeceras/);
+      expect(line).not.toMatch(/Cabeceras de seguridad[^|]*HSTS/);
+    }
+    const c5Evidence = linesMatching(security, /^\| C5 \| Cabeceras de seguridad/);
+    expect(c5Evidence.length).toBe(1);
+    expect(c5Evidence[0]).toMatch(/Cuatro cabeceras de la respuesta HTTPS final, una a una: CSP, X-Content-Type-Options/);
+  });
+
+  it("CSP ausente es leve, 5, con el texto de clasificación del dictamen C.bis", () => {
+    expect(security).toContain("Deficiencia técnica leve: no se observó una política CSP aplicable en la respuesta examinada.");
+    const csp = linesMatching(security, /^\| Cabecera CSP ausente/);
+    expect(csp.length).toBe(1);
+    expect(csp[0]).toMatch(/\| leve \| 5 \|/);
+    expect(csp[0]).not.toMatch(/moderada/i);
+  });
+
+  it("la spec de seguridad incluye el Anexo A con los controles C1 a C6", () => {
+    expect(security).toMatch(/^## Anexo A\b/m);
+    for (const control of ["C1", "C2", "C3", "C4", "C5", "C6"]) {
+      expect(linesMatching(security, new RegExp(`^\\| ${control} \\|`)).length, control).toBe(1);
     }
   });
 });
