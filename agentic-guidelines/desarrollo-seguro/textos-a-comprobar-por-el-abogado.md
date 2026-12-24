@@ -77,11 +77,13 @@ Provisionales en registro llano. Fuente: `apps/desarrollo-seguro/web/src/public-
 | DS-2 | Frase bajo el subtítulo, con notas | Cada parte se calcula por separado. Una parte sin cifra no se mide en este informe y no suma ni resta en la evaluación global. | Provisional; sustituye, solo con notas, a «Todavía no calculamos puntuaciones independientes por dimensión…». |
 | DS-3 | Estado de una parte medida sin cifra | «No aplica» (la parte no corresponde a este sitio) y «No evaluada» (no se pudo medir en este informe) | Reutiliza etiquetas aprobadas en otros bloques (dictámenes n.º 16 y n.º 18); su uso como estado de una dimensión está sin comprobar. |
 
-## Tope https_redirect_missing: nota de tope (dictamen 31, PROVISIONAL, 2026-12-24)
+## Tope https_redirect_missing: literales de exposición HTTP (dictamen 34, APROBADOS, prevalecen)
 
-Provisional: redactado por el agente I1 a partir del literal del dictamen 31; pendiente de revisión por el abogado.
+Aprobados por el dictamen 34 (prevalece sobre la redacción provisional del dictamen 31). Ya no son provisionales.
 
-- Plantilla (literal del dictamen 31): «La evaluación global está limitada a un máximo de 50 sobre 100 por una deficiencia técnica acreditada: [descripción concreta]. Este tope se aplica al comportamiento observado en el host y flujo examinados.»
-- [descripción concreta] provisional para `https_redirect_missing`: «la portada del sitio se sirve por HTTP, sin cifrar y sin redirección a HTTPS».
-- Fuente: `HTTPS_REDIRECT_MISSING_DEFICIENCY_V1` en `apps/desarrollo-seguro/core/src/public-audit-technical-cap-note-v1.ts`.
-- Estado: no visible en la presentación todavía (la nota V3 no pinta topes).
+- Plantilla del tope (dictamen 31): «La evaluación global está limitada a un máximo de 50 sobre 100 por una deficiencia técnica acreditada: [descripción concreta]. Este tope se aplica al comportamiento observado en el host y flujo examinados.»
+- C1 (contenido servido por HTTP): «la portada del sitio se sirve por HTTP, sin cifrar y sin redirección a HTTPS».
+- C2 (navegación que termina en HTTP): «la navegación a la portada termina en una dirección HTTP, sin cifrar».
+- C3 (HTTPS redirige a HTTP): «la portada pedida por HTTPS redirige a una dirección HTTP, sin cifrar».
+- Fuente: `HTTPS_EXPOSURE_DEFICIENCIES_V1` en `apps/desarrollo-seguro/core/src/public-audit-technical-cap-note-v1.ts`.
+- Estado: no visible en la presentación todavía (la nota V3 no pinta topes). Detección de C2 y C3 pendiente (ver especificación).

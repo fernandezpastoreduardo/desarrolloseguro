@@ -102,7 +102,9 @@ Trazado actual (I1, 2026-12-24): la sonda `DS-HTTP-01` (GET a `http://<host>/`, 
 
 Pendiente, no implementado en I1: detectar «navegación que termina en HTTP» (3xx sobre HTTP cuyo destino es `http://`, hoy no seguido) y «redirección HTTPS→HTTP» (la sonda HTTPS no registra un destino HTTP). Requieren cambio de sonda y se tratan aparte.
 
-Texto del tope (dictamen 31; descripción provisional): ver `textos-a-comprobar-por-el-abogado.md` y `buildPublicAuditTechnicalCapNoteV1` (`core/src/public-audit-technical-cap-note-v1.ts`).
+Texto del tope (dictamen 31; literales de exposición aprobados por el dictamen 34): ver `textos-a-comprobar-por-el-abogado.md` y `buildPublicAuditTechnicalCapNoteV1` (`core/src/public-audit-technical-cap-note-v1.ts`).
+
+Dictamen 34 (prevalece): exposición = contenido servido por HTTP, navegación que termina en HTTP, datos en petición HTTP o recursos por HTTP. Una 3xx a `http://` sola NO es exposición. HTTP→HTTP a otro host es un hecho técnico sin tope.
 
 ### Literales (aprobados, dictamen n.º 22)
 
