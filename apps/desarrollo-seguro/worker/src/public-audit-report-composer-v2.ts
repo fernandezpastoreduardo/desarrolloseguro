@@ -11,6 +11,7 @@ import type {
   PublicAuditPerformanceMeasurementV1,
   PublicAuditPublishedEvidenceV1,
 } from "@desarrolloseguro/core";
+import { evaluatePublicAuditTlsTechnicalCapV1 } from "@desarrolloseguro/core";
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import {
   assemblePublicAuditReportV2,
@@ -136,6 +137,9 @@ function scoreV3OptionFor(
       factGroups: input.factGroups,
       rubricGroups: rubric.groups,
       findings: input.findings,
+      tlsCapEligibleFindingIds: (input.findings ?? [])
+        .filter((finding) => evaluatePublicAuditTlsTechnicalCapV1(composition.run, finding).applies)
+        .map((finding) => finding.findingId),
       ...(input.performanceMeasurements === undefined ? {} : { performanceMeasurements: input.performanceMeasurements }),
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage.status }),
       ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),

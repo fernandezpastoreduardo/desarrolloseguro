@@ -13,11 +13,19 @@ const EXPIRED = "c1000000-0000-4000-8000-000000000001";
 const HTTP = "c1000000-0000-4000-8000-000000000002";
 
 describe("buildPublicAuditScoreV3PublicationSource: technical caps (tarea c)", () => {
-  it("caps the score with the expired certificate finding", () => {
+  it("caps the score with the expired certificate finding when its cap conditions hold (dictamen 24 §1.3)", () => {
+    const source = buildPublicAuditScoreV3PublicationSource({
+      factGroups: [], rubricGroups: [], findings: [finding(EXPIRED, "tls_certificate_expired")],
+      tlsCapEligibleFindingIds: [EXPIRED],
+    });
+    expect(source.activeFindings).toEqual([{ findingRef: EXPIRED, capReason: "tls_certificate_expired" }]);
+  });
+
+  it("publishes the expired certificate finding without cap when its conditions are not met", () => {
     const source = buildPublicAuditScoreV3PublicationSource({
       factGroups: [], rubricGroups: [], findings: [finding(EXPIRED, "tls_certificate_expired")],
     });
-    expect(source.activeFindings).toEqual([{ findingRef: EXPIRED, capReason: "tls_certificate_expired" }]);
+    expect(source.activeFindings).toEqual([]);
   });
 
   it("caps the score with the accredited plain-http finding (variant A)", () => {
@@ -31,6 +39,7 @@ describe("buildPublicAuditScoreV3PublicationSource: technical caps (tarea c)", (
     const source = buildPublicAuditScoreV3PublicationSource({
       factGroups: [], rubricGroups: [],
       findings: [finding(EXPIRED, "tls_certificate_expired"), finding(HTTP, "https_redirect_missing")],
+      tlsCapEligibleFindingIds: [EXPIRED],
     });
     expect(source.activeFindings).toHaveLength(2);
     expect(source.activeFindings.map(({ capReason }) => capReason)).toEqual(["tls_certificate_expired", "https_redirect_missing"]);

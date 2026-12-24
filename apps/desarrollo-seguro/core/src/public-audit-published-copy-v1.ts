@@ -63,6 +63,24 @@ const SUMMARY_COPY: Record<(typeof PUBLIC_AUDIT_PUBLISHED_SUMMARY_CODES_V1)[numb
   },
 };
 
+/** Marcador de la dirección examinada en los textos aprobados (dictamen n.º 22). */
+export const PUBLIC_AUDIT_EXAMINED_ADDRESS_PLACEHOLDER_V1 = "[dirección examinada]";
+
+/** Título aprobado del hallazgo técnico de certificado TLS no válido (dictamen 24 §1.4). */
+export const PUBLIC_AUDIT_TLS_CERTIFICATE_TITLE_V1 = "El certificado TLS del sitio no es válido para la conexión observada" as const;
+
+/**
+ * Literal aprobado para un error de validación TLS observado una sola vez y no reproducido (dictamen 24 §1.4). No tiene
+ * productor propio todavía: queda disponible para el estado «no concluyente» cuando la observación no lo reproduzca.
+ */
+export const PUBLIC_AUDIT_TLS_NOT_REPRODUCIBLE_TEXT_V1 =
+  "Se observó un error de validación TLS durante el análisis, pero no pudo reproducirse de forma suficiente para confirmarlo como una deficiencia persistente." as const;
+
+/** Descripción aprobada del hallazgo; el motivo técnico se fija por código y la dirección se completa como `https://host/`. */
+function tlsCertificateDescriptionV1(technicalReason: string): string {
+  return `Durante el análisis, la conexión HTTPS a ${PUBLIC_AUDIT_EXAMINED_ADDRESS_PLACEHOLDER_V1} no pudo validarse correctamente: ${technicalReason}. El resultado describe la conexión observada por la herramienta y no determina por sí solo la existencia de una infracción legal.`;
+}
+
 const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "policyVersion">>> = {
   analytics_before_choice: {
     title: "Actividad analítica antes de la elección",
@@ -72,17 +90,18 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
     title: "Actividad tras rechazar el consentimiento",
     description: "Se observó actividad asociada después de registrar el rechazo de cookies opcionales.",
   },
+  // Literales aprobados (dictamen 24 §1.4). El motivo técnico va fijado por código; la dirección se completa con `https://`.
   tls_certificate_expired: {
-    title: "Certificado TLS caducado",
-    description: "El certificado que presenta el dominio había caducado cuando se verificó la conexión HTTPS.",
+    title: PUBLIC_AUDIT_TLS_CERTIFICATE_TITLE_V1,
+    description: tlsCertificateDescriptionV1("el certificado presentado había caducado"),
   },
   tls_certificate_self_signed: {
-    title: "Certificado TLS autofirmado",
-    description: "El certificado que presenta el dominio está autofirmado y no puede verificarse con una autoridad de confianza.",
+    title: PUBLIC_AUDIT_TLS_CERTIFICATE_TITLE_V1,
+    description: tlsCertificateDescriptionV1("el certificado presentado está autofirmado y no lo emitió una autoridad de confianza"),
   },
   tls_certificate_hostname_mismatch: {
-    title: "Certificado TLS emitido para otro nombre",
-    description: "El certificado es de confianza, pero no está emitido para el nombre del dominio auditado.",
+    title: PUBLIC_AUDIT_TLS_CERTIFICATE_TITLE_V1,
+    description: tlsCertificateDescriptionV1("el certificado presentado no está emitido para el nombre examinado"),
   },
   tls_obsolete_protocols_accepted: {
     title: "El servidor acepta versiones obsoletas de TLS",
@@ -94,8 +113,8 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
     description: `Durante el análisis se comprobó que, al acceder a [dirección examinada] mediante HTTP, el servidor sirvió contenido sin redirigir la conexión a HTTPS. Este resultado describe el comportamiento del servidor ante una solicitud directa de la herramienta de análisis. El comportamiento de un navegador que aplique una política HSTS puede ser diferente.`,
   },
   tls_certificate_not_verifiable: {
-    title: "Certificado TLS no verificable",
-    description: "La conexión HTTPS no superó la verificación estricta del certificado por un motivo distinto de caducidad, autofirma o nombre.",
+    title: PUBLIC_AUDIT_TLS_CERTIFICATE_TITLE_V1,
+    description: tlsCertificateDescriptionV1("el certificado presentado no pudo verificarse con una autoridad de confianza"),
   },
   dns_no_public_address: {
     title: "El dominio resuelve solo a direcciones no públicas",
@@ -206,15 +225,22 @@ function describeAcceptedTlsVersionsV1(acceptedVersions: readonly string[] | und
   return acceptedVersions.join(" y ");
 }
 
-/** Marcador de la dirección examinada en los textos aprobados (dictamen n.º 22). */
-export const PUBLIC_AUDIT_EXAMINED_ADDRESS_PLACEHOLDER_V1 = "[dirección examinada]";
-
 /**
- * Sustituye el marcador por la dirección que la herramienta pidió (`http://<host>/`, la portada sin cifrar). El host
- * procede del informe ya validado; el texto sin marcador no cambia.
+ * Sustituye el marcador por la dirección que la herramienta examinó: `http://<host>/` (portada sin cifrar) por defecto,
+ * o `https://<host>/` para los textos de certificado TLS. El host procede del informe ya validado; el texto sin marcador
+ * no cambia.
  */
-export function fillPublicAuditExaminedAddressV1(description: string, hostname: string): string {
-  return description.split(PUBLIC_AUDIT_EXAMINED_ADDRESS_PLACEHOLDER_V1).join(`http://${hostname}/`);
+export function fillPublicAuditExaminedAddressV1(
+  description: string,
+  hostname: string,
+  scheme: "http" | "https" = "http",
+): string {
+  return description.split(PUBLIC_AUDIT_EXAMINED_ADDRESS_PLACEHOLDER_V1).join(`${scheme}://${hostname}/`);
+}
+
+/** Esquema con el que la herramienta examinó el host para cada hallazgo (los de certificado TLS usan HTTPS). */
+export function examinedAddressSchemeForFindingCodeV1(findingCode: string): "http" | "https" {
+  return findingCode.startsWith("tls_certificate_") ? "https" : "http";
 }
 
 /**

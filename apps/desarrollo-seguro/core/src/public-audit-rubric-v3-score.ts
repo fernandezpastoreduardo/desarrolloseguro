@@ -32,7 +32,7 @@ export type StageInput = {
  *   mecanismo visible o resultado visual indeterminado (50).
  * - informative_breach_accredited: dictamen #12 §2.b y §7, incumplimiento
  *   informativo acreditado (50).
- * - tls_certificate_expired: decisión 8 de la spec; solo cuando esté medido.
+ * - tls_certificate_expired: dictamen 24 §1.3 (decidido por el abogado); solo si constan las condiciones del tope.
  */
 export const SCORE_CAP_VALUES = {
   no_notice_non_exempt_cookies: 39,
