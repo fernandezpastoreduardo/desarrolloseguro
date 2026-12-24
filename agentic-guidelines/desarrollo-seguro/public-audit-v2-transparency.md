@@ -1,6 +1,6 @@
 # V2: dimensión Transparencia
 
-Estado: **especificación, no implementada** (2026-12-24). No hay código. Ninguna pieza se implementa hasta que el desarrollador indique cuál abordar (norma 17 de [`AGENTS.md`](../../AGENTS.md)). Las marcas «PROPUESTA» no son decisiones.
+Estado: **APROBADA** por el desarrollador (2026-12-24, aprobación recibida a través del coordinador) · **implementación tras el camino crítico** · no implementada, sin código. Ninguna pieza se empieza antes de eso ni sin que el desarrollador indique cuál abordar (norma 17 de [`AGENTS.md`](../../AGENTS.md)).
 
 Fuentes de decisión:
 
@@ -32,6 +32,9 @@ Sustituyen, donde difieran, a las decisiones anteriores.
 12. «Política sin información esencial» queda sin medir.
 13. **No se publican nombres de socios**, solo recuentos y categorías, mientras no haya otra decisión.
 14. El número de socios **no penaliza** hasta tener datos: solo se informa. Esto suspende esa parte de las decisiones 2 y 3.
+15. Aprobado: la nota mínima actual es 15 (techos que suman 85, sin puntos por número de socios).
+16. Aprobado: sin nombres de socios, solo recuentos y categorías.
+17. Aprobado: la nota de la dimensión se muestra con el aviso «No cuenta en la nota global todavía».
 
 ## Alcance y fuera de alcance
 
@@ -62,7 +65,7 @@ La lectura se hace antes de elegir y en el flujo de rechazo. Nunca se pulsa «Ac
 
 ## Señales de la versión 1
 
-Los puntos, los techos y los umbrales son **PROPUESTA**. Son criterios propios del método, no obligaciones legales, y no se han calibrado con dominios reales.
+Los puntos y los techos están **aprobados**. Son criterios propios del método, no obligaciones legales, y no se han calibrado con dominios reales.
 
 | Familia (techo) | Código | Se observa | Resta |
 |---|---|---|---:|
@@ -118,7 +121,7 @@ Mientras `TR-D1` y `TR-D2` no tengan adaptador, todo informe con aviso será pro
 - Una categoría desconocida por nuestra tabla no se traduce ni se descarta: figura como «Categoría no reconocida (número N)» y marca la lista como incompleta.
 - Si la lista es parcial, se dice. Lista vacía por fallo de lectura nunca significa «no recogen datos».
 
-### Etiquetas en lenguaje llano (PROPUESTA)
+### Etiquetas en lenguaje llano
 
 El nombre oficial en inglés se muestra en el detalle junto a la etiqueta. Fuente de los nombres: TCF Policies, versión 2026-05-29.5.0.b, apéndice A.
 
@@ -148,9 +151,9 @@ Acciones declaradas, en un grupo aparte «También declaran que pueden:»:
 
 ## Presentación
 
-Orden en el informe: nota y cobertura, resumen, señales, detalle plegable.
+Orden en el informe: nota y cobertura, resumen, señales, detalle plegable. Junto a la nota, siempre que se muestre: «No cuenta en la nota global todavía».
 
-### Resumen (textos PROPUESTA; la primera frase es del desarrollador)
+### Resumen
 
 > **Los socios que declara este sitio pueden recoger:**
 > (rejilla de iconos con su etiqueta; solo las categorías declaradas)
@@ -169,7 +172,7 @@ Estados sin lista:
 - «No hemos podido leer la declaración de socios de este sitio.»
 - «La lista puede estar incompleta: no tenemos información de N de M socios.»
 
-### Señales detectadas (título y frase; PROPUESTA)
+### Señales detectadas (título y frase)
 
 | Código | Título | Frase |
 |---|---|---|
@@ -258,7 +261,8 @@ Por informe: origen y fecha de cada dato, versión de la lista, recuentos de soc
 8. Rechazar fuera de la primera capa resta por `TR-B1` y no además por `TR-B3`.
 9. Ningún texto contiene los términos prohibidos; una prueba de presentación lo verifica.
 10. A 390 y 1440 px no hay desplazamiento horizontal y cada icono tiene texto.
-11. La auditoría no pulsa «Aceptar» ni «Guardar» y no hace peticiones a terceros que la visita no hiciera .
+11. La nota de la dimensión, cuando se muestra, lleva «No cuenta en la nota global todavía».
+12. La auditoría no pulsa «Aceptar» ni «Guardar» y no hace peticiones a terceros que la visita no hiciera .
 
 ## Troceo propuesto
 
@@ -272,7 +276,7 @@ Por informe: origen y fecha de cada dato, versión de la lista, recuentos de soc
 
 ## Preguntas abiertas
 
-1. ¿Se aprueban los puntos y los techos? Bloquea 1.
-2. ¿Se publicarán en algún momento los nombres de los socios? Hasta entonces, no (decisión 13).
-3. ¿La nota de la dimensión se muestra desde el inicio, con peso cero, o solo las señales y la lista? La spec propone mostrarla.
-4. Umbral de socios: pendiente de datos (decisión 14).
+Ninguna bloquea la versión 1. Quedan para más adelante:
+
+1. Umbral de socios: pendiente de datos (decisión 14).
+2. Publicar nombres de socios exigiría una decisión nueva (decisiones 13 y 16).
