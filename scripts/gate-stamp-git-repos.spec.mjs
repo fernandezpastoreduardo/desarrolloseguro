@@ -149,11 +149,9 @@ test("changedFilesBetween lista modificados, borrados, añadidos y renombrados c
   assert.equal(changedFilesBetween(root, base, "referencia-inexistente"), null);
 });
 
-// Hallazgo pendiente: changedFilesBetween usa `git diff --name-only` sin -z; git cita las rutas no ASCII
-// (p. ej. "docs/\303\261andu.md" entre comillas) y la lista deja de contener la ruta real.
+// changedFilesBetween usa `git diff -z`: git no cita las rutas no ASCII (p. ej. "docs/\303\261andu.md").
 test(
   "changedFilesBetween devuelve rutas no ASCII tal cual",
-  { todo: "BUG: git diff --name-only sin -z cita rutas no ASCII; falta -z en gate-stamp-git.mjs" },
   () => {
     const root = createRepository();
     write(root, "a.txt", "a\n");
