@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
+import { writeSafeStageError } from "./public-audit-safe-error.js";
 import {
   parsePublicAuditPerformanceMeasurementsV1,
   type PublicAuditCaptureCaptureCauseV2,
@@ -154,6 +155,7 @@ export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2B
       } catch (error) {
         // Un orden de progreso roto es un error de programación: no se convierte en fallo del informe.
         if (error instanceof PublicAuditV2ProgressSequenceError) throw error;
+        writeSafeStageError("assembly", error);
         failOpenProgressPhase(progress);
         return {
           outcome: "failed", analysisId: claim.analysisId, failureCode: "report_validation_failed", stage: "assembly", failureCause: "assembly_failed",
