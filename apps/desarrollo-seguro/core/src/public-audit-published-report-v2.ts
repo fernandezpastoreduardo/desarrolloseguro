@@ -2,6 +2,7 @@ import {
   parsePublicAuditPublishedReportV1,
   type PublicAuditPublishedReportV1,
 } from "./public-audit-published-report-v1.js";
+import { PUBLIC_AUDIT_HEADERS_OBSERVATION_CAUSES_V2 } from "./public-audit-observation-causes-v2.js";
 import { PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOL_FIELDS_V1 } from "./public-audit-tls-obsolete-protocols-v1.js";
 import {
   PUBLIC_AUDIT_TRANSPORT_HTTP_HOMEPAGE_KIND_V2,
@@ -610,7 +611,7 @@ function validatePublicMeasurements(input: unknown): void {
   const causes = ["capture_observation_incomplete", "capture_timeout", "capture_protocol_failed", "capture_budget_exceeded",
     "dns_metadata_unavailable", "dns_observation_limit_exceeded", "dns_resolution_blocked", "tls_metadata_unavailable",
     "tls_validation_failed", "http_metadata_unavailable", "redirect_metadata_inconsistent", "headers_metadata_unavailable",
-    "required_evidence_missing", "observer_result_invalid"];
+    ...PUBLIC_AUDIT_HEADERS_OBSERVATION_CAUSES_V2, "required_evidence_missing", "observer_result_invalid"];
   for (const row of input.evidence) {
     if (!isPlainRecord(row) || typeof row.evidenceRef !== "string" || !PUBLIC_REFERENCE.test(row.evidenceRef) ||
         evidenceRefs.has(row.evidenceRef) || !phases.includes(String(row.phase)) || !isCanonicalUtc(row.observedAt) ||

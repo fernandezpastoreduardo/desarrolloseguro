@@ -342,6 +342,42 @@ describe("public audit capture deterministic facts v2", () => {
     expect(() => parsePublicAuditCaptureDeterministicFactsV2(facts)).toThrow();
   });
 
+  it("accepts a headers observation cause only in the headers source and keeps the legacy headers cause", () => {
+    const facts = validFacts();
+    const phase = facts.branches[0].phases[0]!;
+    phase.checkpoints[0] = {
+      checkpoint: "initial", status: "incomplete", observedAt: null, causeCode: "capture_observation_incomplete",
+      sourceCauses: { network: null, dns: null, tls: null, headers: "headers_redirect_path_not_observed" },
+    };
+    phase.sources.headers = "incomplete";
+    phase.causes.headers = "headers_redirect_path_not_observed";
+    facts.captureComplete = false;
+    facts.captureCauseCode = "capture_observation_incomplete";
+    expect(parsePublicAuditCaptureDeterministicFactsV2(facts).branches[0].phases[0]?.causes.headers)
+      .toBe("headers_redirect_path_not_observed");
+
+    phase.checkpoints[0]!.sourceCauses = { network: null, dns: null, tls: null, headers: "headers_metadata_unavailable" };
+    phase.causes.headers = "headers_metadata_unavailable";
+    expect(parsePublicAuditCaptureDeterministicFactsV2(facts).branches[0].phases[0]?.causes.headers)
+      .toBe("headers_metadata_unavailable");
+
+    const misplaced = (cause: string) => {
+      const crossed = validFacts();
+      crossed.captureComplete = false;
+      crossed.captureCauseCode = "capture_observation_incomplete";
+      const crossedPhase = crossed.branches[0].phases[0]!;
+      crossedPhase.checkpoints[0] = {
+        checkpoint: "initial", status: "incomplete", observedAt: null, causeCode: "capture_observation_incomplete",
+        sourceCauses: { network: null, dns: null, tls: cause as never, headers: null },
+      };
+      crossedPhase.sources.tls = "incomplete";
+      crossedPhase.causes.tls = cause as never;
+      return crossed;
+    };
+    expect(parsePublicAuditCaptureDeterministicFactsV2(misplaced("tls_validation_failed")).captureComplete).toBe(false);
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(misplaced("headers_tls_handshake_failed"))).toThrow();
+  });
+
   it("carries before-choice browser facts only in the initial before_consent phase of each branch", () => {
     const facts = validFacts();
     facts.branches[0].phases[0]!.cookies = [{
