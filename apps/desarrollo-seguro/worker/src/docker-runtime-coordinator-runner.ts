@@ -39,6 +39,7 @@ import {
   PublicAuditV2BrowserContractError,
   PublicAuditV2BrowserRunFailedError,
   parsePublicAuditV2BrowserRunOutputText,
+  parsePublicAuditV2AccessibilityRunOutputText,
   parsePublicAuditV2PerformanceRunOutputText,
   readPublicAuditV2BrowserRunFailureText,
   serializePublicAuditV2BrowserRunInput,
@@ -655,7 +656,9 @@ export async function runPublicAuditV2BrowserObservation(
     // La entrada `performance` produce dos filas de rendimiento; cualquier otra, una observación validada frente a la petición.
     result = input.performance === true
       ? parsePublicAuditV2PerformanceRunOutputText(text, { requestId: input.requestId }).performanceMeasurements
-      : parsePublicAuditV2BrowserRunOutputText(text, {
+      : input.accessibility === true
+        ? parsePublicAuditV2AccessibilityRunOutputText(text, { requestId: input.requestId }).accessibilityMeasurements
+        : parsePublicAuditV2BrowserRunOutputText(text, {
         requestId: input.requestId,
         targetUrl: input.targetUrl,
         afterReject: input.afterReject === true,
