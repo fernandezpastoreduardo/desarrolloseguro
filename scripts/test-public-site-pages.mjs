@@ -358,6 +358,12 @@ for (const [path, expected] of Object.entries(audienceExpectations)) {
   assert.doesNotMatch(main, /method-|home-hero__|eyebrow--light|section-ordinal|callout-icon/u, `${path} no longer uses the retired content classes`);
   assert.match(html, /<script src="\/desarrollo-seguro\/pointer-glow\.js" defer><\/script><script src="\/desarrollo-seguro\/scroll-reveal\.js" defer><\/script>/u, `${path} loads the card glow and reveal with defer`);
 }
+// Los pasos sin variante no dejan columnas vacías: la línea de luz no puede apuntar a un hueco.
+{
+  const stepsStyles = await readFile("desarrollo-seguro/styles/_content-steps.scss", "utf8");
+  const columns = Number(stepsStyles.match(/\.content-steps \{[^}]*?grid-template-columns: repeat\((\d+),/u)?.[1]);
+  assert.equal(columns, audienceExpectations["desarrollo-seguro/para-empresas.html"].steps, "para-empresas has as many step columns as steps");
+}
 // T9b · Qué hacemos: cabecera sin fotografía, dos tarjetas con pictograma, introducción en texto,
 // pasos de la variante A, callout final y, tras el aviso de rectificación, lista de corrección.
 {

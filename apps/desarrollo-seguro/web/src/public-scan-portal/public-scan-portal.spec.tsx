@@ -98,6 +98,13 @@ describe("PublicScanPortal", () => {
     vi.useRealTimers();
   });
 
+  it("does not promise in the hero footnote that looking up a report starts it", () => {
+    render(<PublicScanPortal />);
+
+    expect(screen.getByText("Consulta el informe de un dominio o solicita un análisis nuevo.")).toBeTruthy();
+    expect(screen.queryByText(/inicia el informe/u)).toBeNull();
+  });
+
   it("shows cookie counts and catalog matches for initial, rejection and acceptance states", async () => {
     const observedCookie = (name: string) => ({ name, domain: ".talentoypersonas.com", secure: true, httpOnly: false, ruleIds: ["google-analytics-cookie-ga-v1"] });
     const snapshot = (capturedAtMs: number, cookieCount: number) => ({

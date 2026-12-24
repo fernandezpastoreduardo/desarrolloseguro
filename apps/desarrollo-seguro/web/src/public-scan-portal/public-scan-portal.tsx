@@ -413,7 +413,7 @@ export function PublicScanPortal() {
         />
         <div className="ds-portal__hero-footnote" aria-hidden="true">
           <span>01</span>
-          <span>Consulta o inicia el informe de una dirección</span>
+          <span>Consulta el informe de un dominio o solicita un análisis nuevo.</span>
         </div>
       </section>
 

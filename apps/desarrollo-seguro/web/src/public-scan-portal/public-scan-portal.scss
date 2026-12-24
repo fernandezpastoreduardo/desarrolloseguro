@@ -6,6 +6,8 @@ $ds-space-tight: 8px;
 $ds-space-small: 10px;
 $ds-space: 20px;
 $ds-space-block: 40px;
+// En una sola columna, el pie de la cabecera (hasta dos líneas) necesita sitio bajo la tarjeta de búsqueda.
+$ds-hero-footnote-space: 64px;
 
 .ds-portal {
   --ds-content: 1190px;
@@ -1622,7 +1624,7 @@ $ds-space-block: 40px;
     min-height: auto;
     grid-template-columns: 1fr;
     gap: $ds-space-block;
-    padding: $ds-space-block $ds-space $ds-space-block;
+    padding: $ds-space-block $ds-space $ds-hero-footnote-space;
   }
 
   .ds-portal__search {
@@ -1697,7 +1699,7 @@ $ds-space-block: 40px;
 
   .ds-portal__hero {
     gap: $ds-space;
-    padding: $ds-space-block 10px;
+    padding: $ds-space-block 10px $ds-hero-footnote-space;
   }
 
   .ds-portal h1 {

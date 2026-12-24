@@ -48,9 +48,17 @@ de certificación «existe un incumplimiento crítico» que sirve la API sin que
   autorización.» No se anuncia ningún análisis ni informe.
 - La casilla se desmarca al consultar otra dirección. Volver a solicitar tras un error también la exige.
 - La ayuda del formulario deja de prometer que el análisis se inicia solo.
+- El pie de la cabecera del portal dice «Consulta el informe de un dominio o solicita un análisis nuevo.»: consultar no inicia nada. En una columna queda
+  entero por debajo de la tarjeta de búsqueda.
 - Servidor: `POST domains/:hostname/analysis-requests` ya exige `authorized: true`; no cambia ni necesita migración.
 
 ## Criterios de aceptación
 
 - Un informe V1 guardado con cuantía y artículos sancionadores se carga y ni la respuesta de la API ni la vista los contienen.
 - Sin casilla marcada y sin pulsar «Solicitar análisis» no hay ninguna petición `POST`.
+
+## Presentación y despliegue
+
+- `para-empresas` tiene dos pasos (sin el precedente retirado) y la lista de pasos usa dos columnas: ni la línea ni la rejilla
+  dejan una columna vacía.
+- API y web se despliegan a la vez, y una vuelta atrás afecta a las dos (ver [`doc/production.md`](../../doc/production.md)).
