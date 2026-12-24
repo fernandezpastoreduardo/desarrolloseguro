@@ -3,8 +3,10 @@
 ## Estado
 
 - **Especificación** (norma 6: antes del código). Fecha: 2026-12-24.
-- **Implementación:** T1 (pruebas de paridad en `core`) y T3 (módulo canónico V2 en `core/src/hostname-policy.ts`, con la regla de `%`) están hechas. T4 (admisión V2 y job store V2) está hecha: ambos usan `normalizePublicAuditHostname`. T5 (lectura) y T6 (wrappers web) **no** están hechas: sus llamadores siguen en sus implementaciones anteriores.
-- **Regla de `%` (sección 4): cumplida en el módulo canónico V2, en admisión V2 y en el job store V2.** **No cumplida todavía en lectura ni en web** (T5–T6). `scan-policy.normalizeHostname` (V1) no cambia y sigue decodificando `%`. Las pruebas de `core/src/hostname-policy-parity.spec.ts` verifican la regla sobre el módulo canónico.
+- **Implementación:** T1 (pruebas de paridad en `core`), T3 (módulo canónico V2 en `core/src/hostname-policy.ts`, con la regla de `%`), T4 (admisión V2 y job store V2, que usan `normalizePublicAuditHostname`) y T5 (lectura V2 de historial, que usa el mismo módulo) están hechas. T6 (wrappers web) **no** está hecha: sus llamadores siguen en su implementación anterior.
+- **Regla de `%` (sección 4): cumplida en el módulo canónico V2, en admisión V2, en el job store V2 y en la lectura V2 de historial.** **No cumplida todavía en web** (T6). `scan-policy.normalizeHostname` (V1) no cambia y sigue decodificando `%`. Las pruebas de `core/src/hostname-policy-parity.spec.ts` verifican la regla sobre el módulo canónico.
+- **Lectura de informe (`GET reports/:reportId`):** no recibe hostname; no hay entrada de dominio que validar, así que la regla de `%` no le aplica.
+- **Hallazgo abierto de la capa HTTP (T5):** Express decodifica los parámetros de ruta antes del controlador. Un cliente que envía `%` sin codificar (p. ej. `…/domains/ex%41mple.com/history`) llega al servicio como `example.com` y se acepta en silencio; el rechazo solo se activa cuando el cliente envía `%25` (la web usa `encodeURIComponent`, así que sí llega). Una secuencia `%` malformada (`ex%zz`) la responde Express con su propio mensaje «Failed to decode param», no con un código de contrato. Corregir el caso sin codificar exige leer la URL cruda en el controlador: decisión pendiente, no tomada en T5.
 
 ## Alcance
 
@@ -72,4 +74,7 @@ El código nuevo `hostname_percent_encoding` se propaga tal cual en las tres cap
   - `api/src/public-audit-admission-v2/public-audit-v2-admission.service.spec.ts`: `%` → `hostname_percent_encoding` sin llamar a la cola (incluye `ex%41mple.org`, `example%2Eorg` y entrada con espacios); otros inválidos conservan `invalid_hostname`; hostnames válidos (`xn--bcher-kva.de`, `bücher.de`, mayúsculas con punto final) siguen aceptándose.
   - `api/src/public-audit-admission-v2/public-audit-v2-admission.postgres.spec.ts`: el servicio rechaza `%` antes de la base y `ds_enqueue_public_audit` rechaza el mismo valor (coherencia SQL).
   - `persistence/src/public-audit-job-store.spec.ts`: hostnames y URL objetivo ya guardados y válidos (`audit.example.org`, `xn--bcher-kva.de`, etiqueta de 63 caracteres) siguen reclamándose; un `%` en hostname o en la URL objetivo produce `public_audit_claim_response_invalid`.
-- Pendiente en T5–T6: lectura de historial e informe (400 con `invalid_public_audit_v2_hostname`, y `hostname_percent_encoding` para `%`), wrappers web, y criterio 5 con la lectura.
+- T5 (hechas):
+  - `api/src/public-audit-read-v2/public-audit-v2-read.service.spec.ts`: `%` en historial (`ex%41mple.com`, `example%2Ecom`, `  example%2eorg  `, `%`) → `hostname_percent_encoding` sin leer almacenamiento; otros inválidos conservan `invalid_public_audit_v2_hostname`; un hostname IDN guardado en forma canónica (`xn--bcher-kva.de`) sigue leyéndose desde `bücher.de` (criterio 5).
+  - `api/src/public-audit-read-v2/public-audit-v2-read-hostname.http.spec.ts`: prueba HTTP real del controlador con el servicio real: `%25` → 400 `hostname_percent_encoding`; `localhost` → 400 `invalid_public_audit_v2_hostname`; `bücher.de` codificado → 200 y lectura de `xn--bcher-kva.de` (criterio 5 por HTTP).
+- Pendiente en T6: wrappers web (`invalid_input` para `%` → `hostname_percent_encoding`), y comprobar el bundle del navegador.

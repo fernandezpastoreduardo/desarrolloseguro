@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { BadRequestException, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { getPublicAuditCausalRuleRefsV1, parsePublicAuditCaptureDeterministicFactsV2, parsePublicAuditRunV2, parsePublicAuditStoredReportV2 } from "@desarrolloseguro/core";
+import { publicAuditV2PersistenceFixture } from "@desarrolloseguro/persistence/public-audit-v2-persistence-fixture";
 import { publicAuditStoredAggregateV2Fixture } from "./public-audit-v2-read.fixture.js";
 import { PublicAuditV2ReadService } from "./public-audit-v2-read.service.js";
 
@@ -127,6 +128,38 @@ describe("PublicAuditV2ReadService", () => {
     await expect(service.getHistory("localhost")).rejects.toBeInstanceOf(BadRequestException);
     expect(readReportAggregate).not.toHaveBeenCalled();
     expect(readHistory).not.toHaveBeenCalled();
+  });
+
+  it("rejects a percent sign in the history hostname with hostname_percent_encoding before reading storage (PROVISIONAL)", async () => {
+    const readHistory = vi.fn();
+    const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory });
+
+    for (const input of ["ex%41mple.com", "example%2Ecom", "  example%2eorg  ", "%"]) {
+      await expect(service.getHistory(input)).rejects.toMatchObject({ message: "hostname_percent_encoding" });
+    }
+    expect(readHistory).not.toHaveBeenCalled();
+  });
+
+  it("keeps invalid_public_audit_v2_hostname for other invalid read hostnames", async () => {
+    const readHistory = vi.fn();
+    const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory });
+
+    for (const input of ["localhost", "127.0.0.1", "example.org/path", "example.org:443", "example.org..", "exa mple.org", 42]) {
+      await expect(service.getHistory(input)).rejects.toMatchObject({ message: "invalid_public_audit_v2_hostname" });
+    }
+    expect(readHistory).not.toHaveBeenCalled();
+  });
+
+  it("still reads a stored report whose canonical IDN hostname is valid (criterion 5)", async () => {
+    const stored = publicAuditV2PersistenceFixture({ hostname: "xn--bcher-kva.de" });
+    const aggregate = { contractVersion: "public-audit-stored-aggregate-v2", ...stored };
+    const readHistory = vi.fn(async () => [aggregate]);
+    const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory });
+
+    await expect(service.getHistory("bücher.de")).resolves.toEqual([
+      expect.objectContaining({ hostname: "xn--bcher-kva.de" }),
+    ]);
+    expect(readHistory).toHaveBeenCalledWith("xn--bcher-kva.de", 12);
   });
 
   it("hides V1 rows from the V2 reader and returns not-found for unknown report IDs", async () => {
