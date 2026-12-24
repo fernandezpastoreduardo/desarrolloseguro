@@ -14,6 +14,12 @@ import {
   quoteIdentifier,
   quoteLiteral,
 } from "./provisioning-sql-helpers.js";
+import {
+  createProvisioningErrorMapper,
+  PRODUCTION_SETUP_FAILED,
+  ProductionProvisioningError,
+  type ProvisioningError,
+} from "./provisioning-error.js";
 
 const BOOTSTRAP_ENABLED_VALUE = "1";
 const PRODUCTION_DATABASE_NAME = "desarrollo_seguro";
@@ -35,50 +41,23 @@ const ADMIN_URL_ERROR = "DS_PRODUCTION_ADMIN_URL_invalid";
 const CA_ERROR = "DS_PRODUCTION_TLS_CA_invalid";
 const PEM_CERTIFICATE_PATTERN =
   /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/g;
-const PRODUCTION_PROVISIONING_FAILED =
-  "development_security_production_database_setup_failed";
-const CATALOG_CODE_PATTERN = /^(DS_[A-Za-z0-9_]+|development_security_[a-z0-9_]+)$/u;
-const SQLSTATE_PATTERN = /^[0-9A-Z]{5}$/u;
-const SYSTEM_CODE_PATTERN = /^E[A-Z0-9_]{2,30}$/u;
+// La clase, el catálogo y el mapeador viven en provisioning-error.ts; aquí solo
+// se fija el código de respaldo de producción y se reexporta la clase.
+export { ProductionProvisioningError };
 
-// Error del aprovisionamiento de producción: `code` pertenece al catálogo y
-// `safeCause` es un SQLSTATE o un código de sistema. Nunca lleva la URI, el
-// usuario, la contraseña ni el mensaje crudo de la librería.
-export class ProductionProvisioningError extends Error {
-  constructor(
-    readonly code: string,
-    readonly safeCause: string | undefined,
-  ) {
-    super(code);
-    this.name = "ProductionProvisioningError";
-  }
-}
+const productionFailureMapper = createProvisioningErrorMapper(
+  PRODUCTION_SETUP_FAILED,
+  (code, safeCause) => new ProductionProvisioningError(code, safeCause),
+);
 
 export function toProductionProvisioningError(
   error: unknown,
-): ProductionProvisioningError {
-  if (error instanceof ProductionProvisioningError) return error;
-  const rawCode =
-    typeof error === "object" && error !== null && "code" in error
-      ? error.code
-      : undefined;
-  const safeCause =
-    typeof rawCode === "string" &&
-    (SQLSTATE_PATTERN.test(rawCode) || SYSTEM_CODE_PATTERN.test(rawCode))
-      ? rawCode
-      : undefined;
-  const code =
-    error instanceof Error && CATALOG_CODE_PATTERN.test(error.message)
-      ? error.message
-      : PRODUCTION_PROVISIONING_FAILED;
-  return new ProductionProvisioningError(code, safeCause);
+): ProvisioningError {
+  return productionFailureMapper.toError(error);
 }
 
 export function describeProductionProvisioningFailure(error: unknown): string {
-  const failure = toProductionProvisioningError(error);
-  return failure.safeCause === undefined
-    ? failure.code
-    : `${failure.code} cause=${failure.safeCause}`;
+  return productionFailureMapper.describe(error);
 }
 
 export interface ProductionProvisioningSettings {

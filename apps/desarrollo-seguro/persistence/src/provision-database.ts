@@ -3,7 +3,6 @@ import { pathToFileURL } from "node:url";
 import { runDevelopmentSecurityMigrations } from "./run-migrations.js";
 import {
   assertSafePostgresTestTarget,
-  PostgresTestTargetError,
   postgresTestDatabaseName,
   SAFE_POSTGRES_TEST_DATABASE_PREFIX,
 } from "./postgres-test-safety.js";
@@ -12,6 +11,12 @@ import {
   quoteIdentifier,
   quoteLiteral,
 } from "./provisioning-sql-helpers.js";
+import {
+  createProvisioningErrorMapper,
+  DEVELOPMENT_PROVISIONING_FAILED,
+  DevelopmentProvisioningError,
+  type ProvisioningError,
+} from "./provisioning-error.js";
 
 const DEFAULT_DATABASE_NAME = `${SAFE_POSTGRES_TEST_DATABASE_PREFIX}local`;
 const MANAGED_ROLE_COMMENT = "development_security: managed role v1";
@@ -34,52 +39,21 @@ export type ProvisioningSettings = {
   isolatedTestOptIn: string | undefined;
 };
 
-const PROVISIONING_FAILED = "development_security_database_provisioning_failed";
-const CATALOG_CODE_PATTERN = /^(DS_[A-Za-z0-9_]+|development_security_[a-z0-9_]+)$/u;
-const SQLSTATE_PATTERN = /^[0-9A-Z]{5}$/u;
-const SYSTEM_CODE_PATTERN = /^E[A-Z0-9_]{2,30}$/u;
+// La clase, el catálogo y el mapeador viven en provisioning-error.ts; aquí solo
+// se fija el código de respaldo de desarrollo y se reexporta la clase.
+export { DevelopmentProvisioningError };
 
-// Error del aprovisionamiento: `code` pertenece al catálogo y `safeCause` es un
-// SQLSTATE o un código de sistema. Nunca contiene la URI, el usuario, la
-// contraseña ni el mensaje crudo de la librería.
-export class DevelopmentProvisioningError extends Error {
-  constructor(
-    readonly code: string,
-    readonly safeCause: string | undefined,
-  ) {
-    super(code);
-    this.name = "DevelopmentProvisioningError";
-  }
-}
+const developmentFailureMapper = createProvisioningErrorMapper(
+  DEVELOPMENT_PROVISIONING_FAILED,
+  (code, safeCause) => new DevelopmentProvisioningError(code, safeCause),
+);
 
-export function toProvisioningError(
-  error: unknown,
-): DevelopmentProvisioningError {
-  if (error instanceof DevelopmentProvisioningError) return error;
-  if (error instanceof PostgresTestTargetError) {
-    return new DevelopmentProvisioningError(error.code, undefined);
-  }
-  const rawCode =
-    typeof error === "object" && error !== null && "code" in error
-      ? error.code
-      : undefined;
-  const safeCause =
-    typeof rawCode === "string" &&
-    (SQLSTATE_PATTERN.test(rawCode) || SYSTEM_CODE_PATTERN.test(rawCode))
-      ? rawCode
-      : undefined;
-  const code =
-    error instanceof Error && CATALOG_CODE_PATTERN.test(error.message)
-      ? error.message
-      : PROVISIONING_FAILED;
-  return new DevelopmentProvisioningError(code, safeCause);
+export function toProvisioningError(error: unknown): ProvisioningError {
+  return developmentFailureMapper.toError(error);
 }
 
 export function describeProvisioningFailure(error: unknown): string {
-  const failure = toProvisioningError(error);
-  return failure.safeCause === undefined
-    ? failure.code
-    : `${failure.code} cause=${failure.safeCause}`;
+  return developmentFailureMapper.describe(error);
 }
 
 async function main(): Promise<void> {
