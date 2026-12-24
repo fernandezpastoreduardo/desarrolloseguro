@@ -15,7 +15,16 @@ Controles (SEC4W-2, punto 2): C1–C5 entran en la puntuación de Seguridad; C6 
 E3), una sola vez por informe (mínimo de los topes activos); sin Seguridad evaluada se mantiene el tope del hallazgo.
 Revisión REV2 (SEC4W-3): F1, el texto base de la nota de un informe V3 es propio (`score-basis-presenter.ts`); F2, un
 informe con rúbrica V3 sin `scoreV3` es metodología «current» en el historial y su nota es la de su rúbrica; F4, prueba
-de que la penalización compartida cambia la V3 y no la V2 (`public-audit-rubric-v3-shared-evidence.spec.ts`). Pendientes: textos de la Consulta 30, mediciones C1–C5 a la nota, C6 «no
+de que la penalización compartida cambia la V3 y no la V2 (`public-audit-rubric-v3-shared-evidence.spec.ts`).
+Penalización compartida (SEC4W-4, REV2 F3, dictamen 37 punto 1): un hecho es un conjunto de filas de evidencia. Grupos
+con el mismo conjunto penalizan una vez, con la mayor de sus penalizaciones (mismas cookies en los controles 5 y 7 =
+una penalización de 50). Grupos con filas distintas no se funden, aunque se solapen, y la unión no es transitiva
+(`public-audit-shared-evidence-penalty-v1.ts`). Si el abogado quiere fundir hechos solapados, debe decidirlo por escrito.
+Numeración de controles del dictamen 37 frente a la lista PL1 (`informes/PL1.md`, sección 2): 1–4 = P1–P4 (privacidad),
+5–7 = L1–L3 (legal). Los controles 2 y 4 (P2, P4) son candidatos hoy y no penalizan.
+Pendiente del dictamen 37: pesos por control (privacidad 4 × 8,75, legal 3 × 11,67) con m y n por control, que exige
+medir cada regla de PL1 por separado; la nota del productor sigue con m = n = 1 por dimensión. Tope del control 5 solo
+con comprobación de ausencia de mecanismo visible y reproducibilidad: sin implementar. Pendientes: textos de la Consulta 30, mediciones C1–C5 a la nota, C6 «no
 medido», dictamen 37 (pesos por control, regla de cookies compartidas).
 
 Fuentes: dictamen 31 (Seguridad y pesos fijos), dictamen 33 y Consulta 30 (fórmula y renormalización), dictamen 34
