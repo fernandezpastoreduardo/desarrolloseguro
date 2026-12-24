@@ -3,6 +3,7 @@ import { recognizedNonNecessaryProviderIdForRecognitionV1 } from "@desarrolloseg
 import type { PublicAuditV2BrowserThirdPartyRequest } from "./public-audit-v2-browser-observation-types.js";
 import { extractIdentifierCandidates, type IdentifierFingerprinter } from "./public-audit-v2-identifier-fingerprints.js";
 import { classifyIdentifierPurpose } from "./public-audit-v2-identifier-purpose-rules.js";
+import { classifyRequestTechnology } from "./public-audit-v2-request-technology-rules.js";
 import { isRealNetworkResponse } from "./public-audit-v2-network-response.js";
 import type { CookielessDiagnosticEmitter } from "./public-audit-v2-cookieless-diagnostics.js";
 import { hostRecognition, type PublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
@@ -50,7 +51,17 @@ export class CookielessLoadRecorder {
       const providerId = recognizedNonNecessaryProviderIdForRecognitionV1(hostRecognition(entry.hostname, this.options.catalog));
       if (providerId === null) return;
       const url = request.url();
-      const pathname = new URL(url).pathname;
+      const parsed = new URL(url);
+      const pathname = parsed.pathname;
+      // Tecnología por petición (dictamen 32): nunca cuenta como identificador ni como hallazgo. Una petición
+      // «no identificada de forma concluyente» se mide como las finalidades indeterminadas.
+      const technology = classifyRequestTechnology({
+        providerId,
+        hostname: entry.hostname,
+        pathname,
+        queryParams: [...parsed.searchParams].map(([name, value]) => ({ name, value })),
+      });
+      if (technology?.level === "inconclusive") this.reportUndetermined();
       const fingerprints: string[] = [];
       for (const candidate of extractIdentifierCandidates(url, this.options.fingerprinter)) {
         const purpose = classifyIdentifierPurpose({ providerId, hostname: entry.hostname, pathname, paramName: candidate.paramName });
