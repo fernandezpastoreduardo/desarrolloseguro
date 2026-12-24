@@ -83,6 +83,8 @@ de lectura V2 sigue sin exponer ningún `POST`.
 ## Web (`/app/v2/`)
 
 - Sección «Solicitar análisis»: campo de dominio y botón «Auditar», sin placeholder de ejemplo ni pista bajo el campo.
+  Junto al botón, y como su descripción accesible, una frase llana y sin contenido legal dice qué se va a hacer
+  (decisión del desarrollador, 2026-12-24). No hay casilla; la API sigue exigiendo `authorized: true`.
   La entrada se comprueba antes de llamar a la API y el error, en lenguaje llano y según la causa (vacío, usuario o «@»,
   espacios, dirección IP, sin terminación, otro), aparece justo debajo del campo. «%» y nombres reservados conservan
   sus textos aprobados. Sin casilla

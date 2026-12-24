@@ -10,7 +10,7 @@ export type PublicAuditV2RequestFormProps = {
 };
 
 export function PublicAuditV2RequestForm({ onSubmit, secondaryAction }: PublicAuditV2RequestFormProps) {
-  const ids = { host: useId(), error: useId() };
+  const ids = { host: useId(), error: useId(), notice: useId() };
   const [hostname, setHostname] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,7 +46,8 @@ export function PublicAuditV2RequestForm({ onSubmit, secondaryAction }: PublicAu
       />
       {error !== null && <p className="ds-audit-v2-admission__error" id={ids.error} role="alert">{error}</p>}
       <div className="ds-audit-v2-admission__actions">
-        <button disabled={pending} type="submit">{pending ? "Solicitando…" : REQUEST_VIEW_COPY.submit}</button>
+        <button aria-describedby={ids.notice} disabled={pending} type="submit">{pending ? "Solicitando…" : REQUEST_VIEW_COPY.submit}</button>
+        <p className="ds-audit-v2-admission__notice" id={ids.notice}>{REQUEST_VIEW_COPY.submitNotice}</p>
         {secondaryAction}
       </div>
     </form>

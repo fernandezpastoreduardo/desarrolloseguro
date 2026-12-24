@@ -65,6 +65,15 @@ describe("PublicAuditV2RequestForm", () => {
     expect(input.getAttribute("aria-describedby")?.split(" ")).toContain(alert.id);
   });
 
+  it("says next to the button what is going to happen, without asking to confirm it", () => {
+    render(<PublicAuditV2RequestForm onSubmit={vi.fn()} />);
+    const button = screen.getByRole("button", { name: "Auditar" });
+    const phrase = "Al pulsar «Auditar», visitaremos la web como lo haría cualquier persona y prepararemos un informe.";
+    expect(button).toHaveAccessibleDescription(phrase);
+    expect(button.nextElementSibling).toHaveTextContent(phrase);
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
+
   it("has no example placeholder and no hint about the scheme", () => {
     render(<PublicAuditV2RequestForm onSubmit={vi.fn()} secondaryAction={<a href="/app/v2/?view=history">Consultar informes anteriores</a>} />);
     const input = screen.getByLabelText("Dominio a analizar");

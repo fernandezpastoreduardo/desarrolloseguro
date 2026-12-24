@@ -18,7 +18,7 @@ ven y se leen las cuatro vistas (solicitar, progreso, informe e historial) está
 2. Escribe el dominio o pega la dirección de la web. Solo se analiza el dominio: el esquema, la ruta, la
    consulta, el fragmento y el puerto se descartan. Las direcciones con usuario o contraseña, las IP, `localhost`
    y los sufijos reservados se rechazan.
-3. Pulsa **Auditar** o pulsa Enter en el campo del dominio. El análisis se lanza directamente,
+3. Junto al botón se dice qué va a pasar. Pulsa **Auditar** o pulsa Enter en el campo del dominio. El análisis se lanza directamente,
    sin casillas ni confirmaciones (la casilla de autorización se retiró). Cualquier persona puede solicitar el análisis de cualquier dominio
    público; no hace falta cuenta.
    Si la entrada no vale, el motivo aparece debajo del campo y no se envía nada.
