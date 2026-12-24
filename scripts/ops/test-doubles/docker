@@ -54,6 +54,7 @@ case "$args" in
         exit 0 ;;
       *) exit 0 ;;
     esac ;;
+  logs*) echo 'PostgreSQL init process complete; ready for start up.'; exit 0 ;;
   rm*|cp*|stop*) exit 0 ;;
   *) echo "doble docker: orden no prevista: $args" >&2; exit 97 ;;
 esac

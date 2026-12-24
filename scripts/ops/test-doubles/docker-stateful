@@ -105,7 +105,7 @@ case "${1:-}" in
   compose) shift; compose "$@"; exit 0 ;;
   ps) [ -f "$S/db.cid" ] && cat "$S/db.cid"; exit 0 ;;
   inspect) shift; inspect "$@" ;;
-  exec|run|cp) exec "${DOUBLE_LEGACY:?DOUBLE_LEGACY vacío}" "$@" ;;
+  exec|run|cp|logs) exec "${DOUBLE_LEGACY:?DOUBLE_LEGACY vacío}" "$@" ;;
   rm|stop) exit 0 ;;
   *) echo "doble docker-stateful: orden no prevista: $*" >&2; exit 97 ;;
 esac

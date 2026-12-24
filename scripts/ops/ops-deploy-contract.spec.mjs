@@ -175,15 +175,43 @@ test('despliegue antes y después de la ventana: tras la ventana carga el overri
   assert.deepEqual(sb.events(), [], 'un segundo despliegue tampoco la recrea');
 });
 
-test('si la BD tiene una configuración que el despliegue no reproduce, el guardia bloquea antes de cualquier up', () => {
+test('drift de la BD (creada con un compose antiguo) no bloquea un despliegue que no levanta la BD', () => {
   const sb = makeSandbox();
   seedDb(sb);
   sb.setDbHash('deadbeef');
   const r = runDeploy(sb);
-  assert.notEqual(r.status, 0, outOf(r));
+  assert.equal(r.status, 0, outOf(r));
   assert.match(outOf(r), /db_guard=blocked/);
-  assert.deepEqual(sb.services(), [], 'no debe levantarse ningún servicio');
+  assert.match(outOf(r), /db_guard_drift_not_targeted/);
+  assert.ok(sb.services().includes('development-security-api'), 'el despliegue sigue su curso');
   assert.deepEqual(sb.events(), ['db_created'], 'no debe recrearse la BD');
+});
+
+test('guardia: si la BD tiene una configuración que no reproduce el conjunto de ficheros, bloquea (solo lectura)', () => {
+  const sb = makeSandbox();
+  seedDb(sb);
+  sb.setDbHash('deadbeef');
+  const r = spawnSync('bash', [guardScript], {
+    cwd: sb.dir,
+    encoding: 'utf8',
+    env: {
+      ...sb.env,
+      DS_OPS_PROJECT: PROJECT,
+      DS_OPS_COMPOSE_FILE: path.join(sb.dir, 'compose.production.yaml'),
+      DS_OPS_LOG_OVERRIDE_FILE: path.join(sb.dir, 'docker', 'log-rotation', 'compose.db-logging.yaml'),
+      DS_OPS_DB_SERVICE: DB,
+    },
+  });
+  assert.equal(r.status, 1, outOf(r));
+  assert.match(outOf(r), /db_guard=blocked reason=db_config_would_recreate mode=base/);
+  assert.deepEqual(sb.events(), ['db_created'], 'el guardia no recrea nada');
+});
+
+test('despliegue: ninguna orden compose del despliegue nombra la BD (por eso el drift no lo bloquea)', () => {
+  const d = extractDeploy();
+  for (const c of d.compose) {
+    assert.doesNotMatch(c.text, new RegExp(`\\s${DB}\\b`, 'u'), `la BD aparece en: ${c.text.split('\n')[0]}`);
+  }
 });
 
 test('sin contenedor de BD, el despliegue no crea la BD (no figura en sus órdenes up)', () => {

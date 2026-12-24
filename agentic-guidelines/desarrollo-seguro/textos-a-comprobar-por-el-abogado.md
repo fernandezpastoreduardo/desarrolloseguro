@@ -121,7 +121,8 @@ DesarrolloSeguro, que contienen datos personales. Fijado de forma provisional en
 Duda para el abogado:
 
 - ¿Es 30 días el plazo adecuado para estas copias, o debe fijarlo otro?
-- La purga conserva siempre la copia verificada más reciente, aunque supere el plazo. ¿Es correcto, o la copia debe borrarse
-  también en ese caso?
+- Decisión confirmada por el desarrollador: la purga conserva siempre la última copia verificada, aunque supere el plazo,
+  para no quedarse sin copia verificada. Queda registrada aquí para que el abogado la revise.
 
-Estado: provisional. Decisión técnica pendiente de aprobación jurídica.
+Estado: plazo provisional de 30 días pendiente de aprobación jurídica; la excepción de la última copia verificada está
+confirmada por el desarrollador.

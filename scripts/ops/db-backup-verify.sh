@@ -29,15 +29,17 @@ cleanup() {
 trap cleanup EXIT
 
 write_manifest() { # $1 = status, $2 = motivo
+  # Los campos opcionales van en if: un `[ ... ] && echo` falso dejaría el grupo con estado 1 y el `mv` no
+  # llegaría a ejecutarse (la copia fallida no dejaría manifiesto).
   {
     echo "status=$1"
-    [ -n "${2:-}" ] && echo "reason=$2"
+    if [ -n "${2:-}" ]; then echo "reason=$2"; fi
     echo "created_utc=$(ops_utc_iso)"
     echo "dump_file=$(basename "$DUMP")"
-    [ -f "$DUMP" ] && echo "dump_sha256=$(ops_sha256 "$DUMP")"
-    [ -n "${SCHEMA_HASH:-}" ] && echo "schema_sha256=$SCHEMA_HASH"
-    [ -n "${COUNTS_HASH:-}" ] && echo "counts_sha256=$COUNTS_HASH"
-    [ -n "${TABLES:-}" ] && echo "tables=$TABLES"
+    if [ -f "$DUMP" ]; then echo "dump_sha256=$(ops_sha256 "$DUMP")"; fi
+    if [ -n "${SCHEMA_HASH:-}" ]; then echo "schema_sha256=$SCHEMA_HASH"; fi
+    if [ -n "${COUNTS_HASH:-}" ]; then echo "counts_sha256=$COUNTS_HASH"; fi
+    if [ -n "${TABLES:-}" ]; then echo "tables=$TABLES"; fi
   } > "$MAN.tmp" && mv -f "$MAN.tmp" "$MAN"
 }
 
@@ -56,8 +58,11 @@ mv -f "$DUMP.partial" "$DUMP" || fail dump_failed
 docker run -d --name "$RESTORE" --network none --label ds-ops=restore-test \
   -e POSTGRES_HOST_AUTH_METHOD=trust "$DS_OPS_DB_IMAGE" >/dev/null || fail restore_container_failed
 
+# Listo = el entrypoint oficial ha terminado initdb («init process complete», el servidor definitivo arranca
+# después) y el servidor responde. pg_isready solo no basta: responde también desde el servidor temporal de initdb.
 deadline=$(( $(date +%s) + DS_OPS_RESTORE_TIMEOUT_S ))
-until docker exec "$RESTORE" pg_isready -h /var/run/postgresql -U postgres >/dev/null 2>&1; do
+until [ "$(docker logs "$RESTORE" 2>&1 | grep -c 'init process complete')" -ge 1 ] \
+  && docker exec "$RESTORE" pg_isready -h /var/run/postgresql -U postgres >/dev/null 2>&1; do
   (( $(date +%s) < deadline )) || fail restore_not_ready
   sleep 1
 done
@@ -67,9 +72,15 @@ docker cp "$DUMP" "$RESTORE:/tmp/restore.dump" >/dev/null || fail restore_copy_f
 docker exec "$RESTORE" pg_restore --no-owner -U postgres -d postgres /tmp/restore.dump >/dev/null 2>&1 || fail restore_failed
 
 # 4. Comparación: esquema y recuento de filas por tabla de usuario.
-src_schema=$(docker exec "$DS_OPS_DB_CID" pg_dump --schema-only -h /run/postgresql -U "$DS_OPS_DB_USER" -d "$DS_OPS_DB_NAME" | sha256sum | cut -d' ' -f1) \
+# Esquema comparable. pg_dump escribe un token \restrict/\unrestrict distinto en cada volcado (dos volcados del mismo
+# origen no coinciden) y la restauración con --no-owner cambia el dueño (ds_bootstrap → postgres). Se quitan los tokens
+# y se neutralizan los nombres de rol; la estructura (tablas, columnas, índices, restricciones) sí se compara.
+schema_norm() {
+  sed -E -e '/^\\(un)?restrict /d' -e 's/OWNER TO [A-Za-z0-9_]+;/OWNER TO <rol>;/' -e 's/Owner: [A-Za-z0-9_]+$/Owner: <rol>/'
+}
+src_schema=$(docker exec "$DS_OPS_DB_CID" pg_dump --schema-only -h /run/postgresql -U "$DS_OPS_DB_USER" -d "$DS_OPS_DB_NAME" | schema_norm | sha256sum | cut -d' ' -f1) \
   || fail source_schema_failed
-dst_schema=$(docker exec "$RESTORE" pg_dump --schema-only -h /var/run/postgresql -U postgres -d postgres | sha256sum | cut -d' ' -f1) \
+dst_schema=$(docker exec "$RESTORE" pg_dump --schema-only -h /var/run/postgresql -U postgres -d postgres | schema_norm | sha256sum | cut -d' ' -f1) \
   || fail restored_schema_failed
 src_counts=$(docker exec "$DS_OPS_DB_CID" psql -X -A -t -h /run/postgresql -U "$DS_OPS_DB_USER" -d "$DS_OPS_DB_NAME" -c "$COUNTS_SQL") \
   || fail source_counts_failed

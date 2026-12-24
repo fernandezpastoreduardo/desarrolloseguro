@@ -1,6 +1,6 @@
 # Rotación de logs del host: journald, ventana de la BD, guardia y copias
 
-Estado: scripts listos. **Nada de esto se ha aplicado en ningún host.** Se han probado solo con dobles de `docker` y
+Estado: scripts listos. **Nada de esto se ha aplicado en ningún host.** Se han probado con dobles de `docker` y, en OPS2, con Docker y Compose reales en un laboratorio efímero; y
 `systemctl` en directorios temporales propios de cada prueba (`scripts/ops/ops-log-rotation.spec.mjs` y
 `scripts/ops/ops-deploy-contract.spec.mjs`).
 
@@ -92,11 +92,40 @@ la BD viva. La aplicación real de migraciones en cada despliegue la hace el ser
   por SSH al host) deben tener el mismo `scripts/deploy-development-security-analysis.sh`. **No verificado**: el comando
   forzado del host no está en este repositorio.
 
+## Ventana manual: guía paso a paso (OPS2)
+
+Quién la ejecuta: el operador, a mano, en el host. El despliegue normal (`deploy-development-security-analysis.sh`)
+no la ejecuta ni levanta la BD: todas sus órdenes compose son `--no-deps` y ninguna nombra la BD. Por eso una BD
+creada con una configuración antigua no bloquea un despliegue normal; el guardia lo informa (`db_guard=blocked`) y el
+despliegue continúa (`db_guard_drift_not_targeted`). Si una orden llegara a nombrar la BD, `DEPLOY_TARGETS_DB=1` hace
+que el drift aborte antes de cualquier `up`.
+
+Desde qué directorio: desde el directorio de la **release que quedará activa** (`/opt/desarrollo-seguro/releases/<release>`).
+Su `compose.production.yaml` y su `docker/log-rotation/compose.db-logging.yaml` son los que la BD queda usando.
+Nombre de proyecto de Compose: `desarrollo-seguro`. La ventana recrea la BD con esa configuración, no con la de la
+release que se estaba ejecutando.
+
+Variables: las `DS_OPS_*` se pasan en la propia sesión del operador (ver «Variables» en `scripts/ops/db-log-window.sh`).
+El despliegue no necesita ninguna variable nueva: solo `AUDIT_ALLOWED_NETWORKS` y `DS_HOST_PUBLIC_IPV4`.
+
+Pasos (con `R` = directorio de la release):
+
+1. `cd R`
+2. Plan, sin efectos: `DS_OPS_PROJECT=desarrollo-seguro DS_OPS_COMPOSE_FILE=$R/compose.production.yaml
+   DS_OPS_LOG_OVERRIDE_FILE=$R/docker/log-rotation/compose.db-logging.yaml DS_OPS_DB_SERVICE=development-security-database`
+   más el resto de `DS_OPS_*` de producción → `bash scripts/ops/db-log-window.sh plan`. Debe salir `state=pending` o `already_applied`.
+3. Aplicar, solo dentro de `DS_OPS_WINDOW_UTC`: `DS_OPS_CONFIRM=RECREAR-BD-LOGS` → `bash scripts/ops/db-log-window.sh apply`.
+   Hace copia verificada, recrea con el override, comprueba salud y migraciones. Si algo falla, revierte o no toca la BD.
+4. Comprobación: el contenedor lleva `ds.ops.log-rotation=v1` y los despliegues siguientes muestran `db_guard=ok mode=log-override`.
+5. Vuelta atrás, si hace falta: `bash scripts/ops/db-log-window.sh rollback` (no restaura datos: para eso está la copia verificada).
+
+Espacio libre: el despliegue aborta antes de construir si hay menos de 10 GB libres (`scripts/ops/disk-free-guard.sh`).
+
 ## No verificado
 
-- No se ha ejecutado contra docker, journald ni systemd reales, ni contra ningún servidor.
-- No se ha comprobado que la imagen de la BD arranque con `POSTGRES_HOST_AUTH_METHOD=trust` en un contenedor sin red, ni
-  que `pg_dump` y `psql` por socket (`/run/postgresql`) funcionen con el `pg_hba` del proyecto.
+- Docker y Compose reales: probados en un laboratorio efímero (proyecto único, recursos etiquetados, limpieza por nombre).
+  No se ha probado journald ni systemd reales, ni ningún servidor. La BD del lab usa la imagen declarada en el repo y
+  las aplicaciones son stand-ins: el despliegue completo no se ha ejecutado.
 - El efecto real de los límites en journald (`systemd-analyze cat-config`) no se ha comprobado.
 - No se ha probado el despliegue entero (`scripts/deploy-development-security-analysis.sh`): necesita root, `/opt` y
   el resto del host. La prueba de contrato ejecuta su bloque `db-gate` y sus órdenes `docker compose`, no el resto.

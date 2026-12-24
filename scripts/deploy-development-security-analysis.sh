@@ -95,7 +95,13 @@ db_guard_line=$(DS_OPS_PROJECT="$PROJECT_NAME" DS_OPS_COMPOSE_FILE="$COMPOSE_FIL
   DS_OPS_LOG_OVERRIDE_FILE="$DB_LOG_OVERRIDE_FILE" DS_OPS_DB_SERVICE=development-security-database \
   bash scripts/ops/db-recreate-guard.sh) || db_guard_rc=$?
 printf '%s\n' "$db_guard_line"
-if (( db_guard_rc != 0 )); then
+# Las órdenes de este despliegue son todas --no-deps y ninguna nombra la BD: una BD con configuración distinta
+# (p. ej. creada con un compose antiguo) no la recrea este despliegue, así que el drift no lo bloquea aquí.
+# Si una orden llegara a levantar la BD, poner DEPLOY_TARGETS_DB=1: entonces el drift aborta antes de cualquier up.
+readonly DEPLOY_TARGETS_DB=0
+if (( db_guard_rc == 1 )) && (( DEPLOY_TARGETS_DB == 0 )); then
+  printf 'db_guard_drift_not_targeted deploy_continues\n'
+elif (( db_guard_rc != 0 )); then
   printf 'development_security_db_guard_failed_deploy_aborted rc=%s\n' "$db_guard_rc" >&2
   exit 4
 fi
@@ -107,6 +113,9 @@ esac
 # --- db-gate:end
 
 docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" ${DB_LOG_ARGS[@]+"${DB_LOG_ARGS[@]}"} config --quiet
+# Espacio libre antes de construir (menos de 10 GB: el despliegue aborta sin construir ni levantar nada).
+bash scripts/ops/disk-free-guard.sh "$(docker info --format '{{.DockerRootDir}}')" \
+  || { printf 'development_security_disk_guard_failed_deploy_aborted\n' >&2; exit 3; }
 docker build --tag desarrolloseguro-executor:local --target development-security-executor .
 docker build --tag desarrolloseguro-egress-broker:local --target development-security-egress-broker .
 docker build --tag desarrolloseguro-privacy-browser:local --target development-security-privacy-browser .
