@@ -78,34 +78,44 @@ export function resolveCertificationPoolConfig(
   }
 }
 
+export async function runCertificationSchedulerEntry(
+  environment: NodeJS.ProcessEnv,
+  io: {
+    signal: AbortSignal;
+    stdout: (line: string) => void;
+    stderr: (line: string) => void;
+    createPool?: (config: PoolConfig) => Pick<Pool, "query" | "end">;
+  },
+): Promise<number> {
+  let pool: Pick<Pool, "query" | "end"> | undefined;
+  try {
+    const createPool = io.createPool ?? ((config: PoolConfig) => new Pool(config));
+    pool = createPool(resolveCertificationPoolConfig(environment));
+    await runCertificationScheduler(pool, {
+      signal: io.signal,
+      onError: (category) => emitSchedulerNotification(category, io.stderr),
+      onSuccess: (category, affectedCount) =>
+        emitSchedulerNotification(category, io.stdout, undefined, affectedCount),
+    });
+    return 0;
+  } catch {
+    emitSchedulerNotification("certification_scheduler_failed", io.stderr);
+    return 1;
+  } finally {
+    await pool?.end();
+  }
+}
+
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  const pool = new Pool(resolveCertificationPoolConfig(process.env));
   const controller = new AbortController();
   process.once("SIGINT", () => controller.abort());
   process.once("SIGTERM", () => controller.abort());
-  try {
-    await runCertificationScheduler(pool, {
-      signal: controller.signal,
-      onError: (category) =>
-        emitSchedulerNotification(category, (line) => process.stderr.write(line)),
-      onSuccess: (category, affectedCount) =>
-        emitSchedulerNotification(
-          category,
-          (line) => process.stdout.write(line),
-          undefined,
-          affectedCount,
-        ),
-    });
-  } catch {
-    emitSchedulerNotification(
-      "certification_scheduler_failed",
-      (line) => process.stderr.write(line),
-    );
-    process.exitCode = 1;
-  } finally {
-    await pool.end();
-  }
+  process.exitCode = await runCertificationSchedulerEntry(process.env, {
+    signal: controller.signal,
+    stdout: (line) => process.stdout.write(line),
+    stderr: (line) => process.stderr.write(line),
+  });
 }
