@@ -1,30 +1,37 @@
 # V2: dimensión de seguridad (conexión, cabeceras, cookies)
 
-Estado: **especificación. Sin implementar.** Ninguna pieza de esta spec se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`). Las cifras marcadas «PROPUESTA pendiente del abogado» no son decisiones: son valores de partida para la revisión jurídica y para calibrar con dominios reales. Los hallazgos de la sección «Estado actual del código» se describen tal como están hoy en el repositorio; no se ha cambiado código.
+Estado: **especificación. Sin implementar.** Ninguna pieza de esta spec se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`). Las cifras marcadas «PROPUESTA pendiente del abogado» no son decisiones: son valores de partida para la revisión jurídica y para calibrar con dominios reales. Los hallazgos de la sección «Estado actual del código» se describen tal como están hoy en el repositorio; no se ha cambiado código. Actualizada el 2026-12-24 con las decisiones posteriores de la sección 1.
 
 Relación con otras specs:
 
-- Amplía la capa 1 de [`public-audit-v2-scoring-dimensions.md`](public-audit-v2-scoring-dimensions.md) con una cuarta dimensión (seguridad). Esa spec excluye hoy la seguridad de la nota («Fuera de alcance» y criterio 9). Esta spec lo reabre por decisión del desarrollador; las contradicciones se listan en la sección «Contradicciones detectadas», sin resolverlas aquí.
+- Amplía la capa 1 de [`public-audit-v2-scoring-dimensions.md`](public-audit-v2-scoring-dimensions.md) con una cuarta dimensión (seguridad) que **entra en la nota final** por decisión posterior del desarrollador. Esa spec excluía la seguridad de la nota; se le ha añadido una anotación explícita (sección 15), sin reescribir su contenido.
 - Hallazgos de transporte: [`public-audit-v2-transport-findings.md`](public-audit-v2-transport-findings.md).
 - Cabeceras: [`public-audit-v2-security-header-findings.md`](public-audit-v2-security-header-findings.md).
-- Dictámenes del abogado: [`legal-dictamen-24-tls-hsts-storage-logs-t7-t1.md`](legal-dictamen-24-tls-hsts-storage-logs-t7-t1.md) y [`legal-dictamen-26-27-28.md`](legal-dictamen-26-27-28.md). Los dictámenes 21, 22, 23 y 25 se citan en varias specs, pero **no hay fichero del repositorio con esos números**; ver «Dictámenes citados y no localizados».
+- Dictámenes del abogado: [`legal-dictamen-24-tls-hsts-storage-logs-t7-t1.md`](legal-dictamen-24-tls-hsts-storage-logs-t7-t1.md) y [`legal-dictamen-26-27-28.md`](legal-dictamen-26-27-28.md). Los dictámenes 21, 22, 23 y 25 se citan en varias specs, pero **no hay fichero del repositorio con esos números**; ver sección 9.
 
 ## 1. Decisiones del desarrollador que esta spec recoge
 
-Cerradas por el desarrollador. Se registran tal cual y se desarrollan en las secciones siguientes.
+Cerradas por el desarrollador. Las decisiones 1 a 6 son de la primera entrevista; la 7 a la 10 son posteriores y **prevalecen** sobre las anteriores y sobre el código actual.
 
 1. **Contenido.** La dimensión cubre conexión y cabeceras (TLS, HTTPS y redirección, HSTS, cabeceras de seguridad) y cookies (banderas Secure, HttpOnly y SameSite). Quedan fuera el error de servidor (5xx), el 404 y el DNS sin dirección pública.
 2. **Cálculo.** Parte de 100 y resta por gravedad, sin doble conteo, como las dimensiones de privacidad y legal.
-3. **Certificado inválido o caducado.** Grave, resta 40. El tope global de 50 sigue sujeto al dictamen 24 y solo se aplica si el usuario queda efectivamente expuesto.
-4. **Cabeceras ausentes.** Leve por cabecera, de 3 a 5 puntos, con techo conjunto de unos 20. HSTS algo más alto que el resto.
+3. **Certificado inválido o caducado.** Grave, resta 40. (Actualizada por la decisión 8 en lo relativo al tope.)
+4. **Cabeceras ausentes.** Leve por cabecera, de 3 a 5 puntos, con techo conjunto de unos 20. (Actualizada por la decisión 9: HSTS deja de ser «algo más» y pasa a leve.)
 5. **Cookies.** Solo cookies de sesión o de identificación. Las cookies de preferencias de interfaz quedan fuera (dictamen 23, que no está en el repositorio; ver sección 9).
-6. **Peso en la nota final.** Medio, igual que Rendimiento ×2, calibrable con dominios reales. Ver contradicción C1.
+6. **Peso en la nota final.** Medio, calibrable con dominios reales. Sustituida por la decisión 7 con cifra concreta.
+
+Decisiones posteriores del desarrollador (2026-12-24):
+
+7. **Pesos base de la nota final:** Privacidad 35, Cumplimiento legal 35, Rendimiento 10, Seguridad 20 (suma 100). **PROPUESTA pendiente del abogado y de calibración con dominios reales.** Ver sección 8.1.
+8. **Certificado inválido:** resta 40 dentro de la dimensión de seguridad. **No hay tope de 50 dentro de la dimensión.** El tope global de 50 sigue sujeto al dictamen 24 y solo se aplica si el usuario queda efectivamente expuesto («exposición efectiva»).
+9. **Cabeceras:** HSTS y CSP son leves, con techo conjunto. Valores propuestos en la sección 4.
+10. **Seguridad dentro de la nota.** La seguridad entra en la nota final. Es una versión nueva de la rúbrica; los informes antiguos quedan intactos y no se recalculan.
 
 ## 2. Alcance
 
 Dentro de alcance:
 
-- Una dimensión nueva `security` (seguridad) en la capa 1, con puntuación 0-100 o `null`.
+- Una dimensión nueva `security` (seguridad) en la capa 1, con puntuación 0-100 o `null`, y con peso en la nota final (decisión 10).
 - Grupos de hechos de: certificado TLS no válido, protocolos TLS obsoletos, redirección HTTP→HTTPS, política HSTS, cabeceras de seguridad ausentes y banderas de cookies de sesión o identificación.
 - Una tabla cerrada grupo→dimensión que amplía la de [`public-audit-dimension-table-v3.ts`](../../apps/desarrollo-seguro/core/src/public-audit-dimension-table-v3.ts) (ruta relativa al repositorio: `apps/desarrollo-seguro/core/src/public-audit-dimension-table-v3.ts`).
 - Penalizaciones por hallazgo, estados, interacción con topes, cobertura y compatibilidad de rúbrica.
@@ -34,7 +41,7 @@ Fuera de alcance:
 - Error de servidor 5xx (`http_server_error_v1`), 404 (`requested_url_unavailable_404_v1`) y DNS sin dirección pública (`dns_no_public_address_v1`). Decisión 1. Quedan en `outside_initial`.
 - Almacenamiento de rastreadores (`tracker_storage_before_choice_v1`, `tracker_storage_after_reject_v1`). Siguen en la dimensión de cumplimiento legal. Ver pregunta jurídica J7.
 - Identificadores de rastreo (privacidad).
-- Transparencia y accesibilidad.
+- Transparencia y accesibilidad (siguen fuera de la nota final).
 - Presentación visual de la dimensión (spec de vista aparte).
 - Cuantías, importes o multas. La nota no las calcula.
 - Cambios en `/app/` (V1), en la auditoría privada y en informes ya publicados.
@@ -69,19 +76,19 @@ Reglas de la tabla:
 
 ## 4. Penalizaciones por hallazgo (PROPUESTA pendiente del abogado)
 
-La dimensión parte de 100 y resta la suma de penalizaciones de sus grupos acreditados y confirmados. La dimensión es `max(0, 100 − suma)`. No hay topes dentro de la dimensión.
+La dimensión parte de 100 y resta la suma de penalizaciones de sus grupos acreditados y confirmados. La dimensión es `max(0, 100 − suma)`. No hay topes dentro de la dimensión (decisión 8).
 
 | Hallazgo | Gravedad | Penalización propuesta | Origen de la cifra |
 |---|---|---:|---|
-| Certificado TLS no válido (caducado, no verificable, nombre no coincidente, autofirmado) | grave | **40** | Decisión 3 del desarrollador. En el código hoy la gravedad `grave` vale 50 en la escala de consecuencias (contradicción C3). |
+| Certificado TLS no válido (caducado, no verificable, nombre no coincidente, autofirmado) | grave | **40** | Decisiones 3 y 8. En el código hoy la gravedad `grave` vale 50 en la escala de consecuencias (contradicción C3). |
 | Protocolos TLS obsoletos aceptados (TLS 1.0 o 1.1) | moderada | 8 | Escala de consecuencias moderada (`penaltyForSeverity`). PROPUESTA sin decisión del desarrollador. |
 | Sin redirección a HTTPS (variante A: 2xx por HTTP) | grave | 40 | Propuesta por analogía con el certificado. El tope 50 de este hallazgo es otra cuestión (sección 6). |
-| Cabecera HSTS ausente | leve+ | 6 | Decisión 4: «algo más» que las demás. |
-| Cabecera CSP ausente | leve | 5 | Decisión 4. Hoy la severidad es moderada (contradicción C4). |
+| Cabecera HSTS ausente | leve | 5 | Decisión 9 (HSTS leve, como CSP). Antes «algo más» (decisión 4). Hoy la severidad es moderada (contradicción C4). |
+| Cabecera CSP ausente | leve | 5 | Decisión 9. Hoy la severidad es moderada (contradicción C4). |
 | Cabecera X-Content-Type-Options ausente | leve | 3 | Decisión 4. |
 | Protección de marcos ausente | leve | 3 | Decisión 4. |
 | Referrer-Policy ausente | leve | 3 | Decisión 4. |
-| Techo conjunto de cabeceras | — | 20 | Decisión 4. Con las cinco cabeceras ausentes, la suma es 20: el techo no actúa salvo que cambien los valores. |
+| Techo conjunto de cabeceras | — | 20 | Decisiones 4 y 9. Con las cinco cabeceras ausentes la suma es 19 (5+5+3+3+3), por debajo del techo: el techo solo actúa si cambian los valores. |
 | Cookie de sesión o identificación sin `Secure` | leve | 5 | PROPUESTA. Sin decisión del desarrollador. |
 | Cookie de sesión o identificación sin `HttpOnly` | leve | 3 | PROPUESTA. Puede no ser un fallo si el código de la cookie necesita leerla desde JavaScript (pregunta P5). |
 | Cookie de sesión o identificación sin `SameSite` (o con `None` sin `Secure`) | leve | 3 | PROPUESTA. |
@@ -89,7 +96,7 @@ La dimensión parte de 100 y resta la suma de penalizaciones de sus grupos acred
 
 Reglas adicionales:
 
-- Dentro de un mismo grupo (`causalRuleRef` y proveedor, cuando aplique) vale la penalización de mayor gravedad, como dice la decisión 9.
+- Dentro de un mismo grupo (`causalRuleRef` y proveedor, cuando aplique) vale la penalización de mayor gravedad, como dice la decisión 9 de la spec de dimensiones.
 - Las penalizaciones se aplican por `findingCode`, no por `causalRuleRef` (sección 3).
 - Un hallazgo se acredita solo desde hechos medidos en `before_consent`, checkpoint `initial`, como hoy. Un hecho manipulado no acredita (validación causal).
 
@@ -117,7 +124,9 @@ Reglas de dimensión:
 
 Los topes se aplican sobre la nota final, después de la media (dictamen 15 §15.2: sin compensación entre dimensiones).
 
-| Hallazgo | Tope | Condición | Fuente |
+**Dentro de la dimensión de seguridad no hay ningún tope** (decisión 8). El certificado resta 40 y nada más dentro de la dimensión. Los topes solo limitan la nota final.
+
+| Hallazgo | Tope (sobre la nota final) | Condición | Fuente |
 |---|---:|---|---|
 | Certificado TLS caducado | 50 | Solo si constan todas las condiciones del tope **y** el usuario queda efectivamente expuesto a la conexión no válida en el flujo analizado. | Dictamen 24 (sección 1 del fichero; la spec cita «§1.3», que no existe como numeración en el fichero); dictamen 26-27-28 §26.5 para la exposición efectiva. |
 | Certificado no verificable, autofirmado, nombre no coincidente | Sin tope | — | Dictamen 24 §1: no hay tope aprobado para esas categorías. |
@@ -138,24 +147,34 @@ Puntos que esta spec deja sin resolver para el abogado (detalle en el informe `l
 - La dimensión de seguridad entra en la cobertura según la regla vigente: «no aplica» cuenta como evaluada; «no evaluada» no cuenta.
 - Una nota con seguridad `null` sigue existiendo con las demás dimensiones, pero es **provisional** si alguna etapa es `indeterminate` (regla vigente).
 - El sello exige cobertura 100 (criterio 3b de la spec de dimensiones), salvo que el desarrollador cambie esa regla (pregunta abierta 16.10 del dictamen 16). Con seguridad `null`, no hay sello.
-- Los pesos base de cobertura serán los de la tabla de la versión nueva (ver sección 8). Los pesos efectivos con rendimiento bajo siguen siendo una tabla aparte.
+- La cobertura usa los **pesos base** (35/35/10/20, sección 8.1), nunca los pesos de rendimiento bajo.
 
 ## 8. Pesos y compatibilidad
 
-### 8.1 Pesos (contradicción C1, sin resolver)
+### 8.1 Pesos base (decididos por el desarrollador; PROPUESTA pendiente del abogado)
 
-La spec de dimensiones fija hoy 45/45/10 (base) y 40/40/20 (rendimiento < 80), y suma 100. La decisión 6 de la sección 1 de esta spec pide un peso «medio» para seguridad, «igual que Rendimiento ×2». No hay cifra acordada. La interpretación no es única:
+| Dimensión | Peso base |
+|---|---:|
+| Privacidad | 35 |
+| Cumplimiento legal | 35 |
+| Rendimiento | 10 |
+| Seguridad | 20 |
+| **Suma** | **100** |
 
-- Si «×2» es el factor de rendimiento bajo (10 → 20), «medio» sería 20 en base, y el conjunto no suma 100 sin reajustar privacidad y legal.
-- Si «igual que Rendimiento ×2» quiere decir «20 cuando el rendimiento es bajo», el peso base sigue por definir.
+Ejemplo de comprobación (ilustrativo, no es un caso medido): privacidad 50, legal 100, rendimiento 70, seguridad 80, con rendimiento ≥ 80 **no** aplica; con los pesos base: (35·50 + 35·100 + 10·70 + 20·80) / 100 = 17,5 + 35 + 7 + 16 = 75,5 → **76** (redondeo de .5 hacia arriba). Este ejemplo no cubre rendimiento bajo.
 
-Esta spec **no fija pesos**. Propuesta de estructura: cuatro dimensiones con la misma tabla de dos columnas (base y rendimiento bajo), y la suma normalizada en el módulo de pesos, con una prueba que compruebe el ejemplo numérico de la sección «Nota final» de la spec de dimensiones. Requiere decisión del desarrollador (pregunta P1).
+**Rendimiento bajo (< 80): INDETERMINADO. No se inventa tabla.**
+
+- La tabla 40/40/20 de la spec de dimensiones tiene solo tres dimensiones y no incluye seguridad. No puede reutilizarse: con seguridad sumaría 40+40+20+20 = 120, no 100.
+- La decisión del desarrollador no fija ninguna tabla para rendimiento bajo con cuatro dimensiones. Queda como pregunta P1b.
+- **Regla propuesta de implementación (no decidida): fallo cerrado.** Si el rendimiento es menor de 80 y no existe una tabla aprobada, el módulo no calcula la nota numérica y la deja como `null` con motivo propio (p. ej. «tabla de rendimiento bajo no definida»). No debe usar en silencio la tabla base ni la 40/40/20. Mientras tanto, la nota con rendimiento < 80 no está especificada.
+- La cobertura no cambia con el rendimiento: usa siempre los pesos base.
 
 ### 8.2 Versionado
 
-- Nueva versión de rúbrica: `public-audit-rubric-v3` (la versión propuesta en la spec de dimensiones) pasa a incluir seguridad, o se crea `public-audit-rubric-v4`. Decisión pendiente (P2).
+- Nueva versión de rúbrica, que incluye seguridad como dimensión con peso (decisión 10). El **nombre** sigue por decidir (P2): la spec de dimensiones propone `public-audit-rubric-v3` y esa versión aún no está activa, así que puede usarse ese nombre o `public-audit-rubric-v4`.
 - Nueva versión de tabla: `public-audit-dimension-table-v2` (la actual es `public-audit-dimension-table-v1`).
-- Los informes ya publicados conservan nota, versión y dimensiones. No se recalculan (decisión 5 de la spec de dimensiones).
+- Los informes ya publicados conservan nota, versión y dimensiones. No se recalculan (decisión 5 de la spec de dimensiones; decisión 10 de esta spec).
 - La etiqueta de informes antiguos usa «Metodología anterior» (dictamen 16 §16.6), no «rúbrica anterior».
 - Los hallazgos de cabeceras y TLS ya publicados en informes V2 no cambian de texto ni de código; solo cambia su dimensión en la nota nueva.
 - El parser de informes acepta la versión anterior y la nueva. Los campos de dimensiones solo existen en la nueva.
@@ -178,8 +197,9 @@ Consecuencia: cualquier cifra o literal atribuido a 21, 22, 23 o 25 en esta spec
 
 Estas preguntas bloquean tareas concretas. Las jurídicas están numeradas en el informe `lote2/informes/H7.md` para el abogado.
 
-- **P1 (bloquea S2, pesos).** Peso exacto de seguridad y estructura de pesos (C1).
-- **P2 (bloquea S2 y S4).** ¿Nueva rúbrica v3 que incluya seguridad o v4?
+- **P1 (resuelta en parte).** Pesos base 35/35/10/20: decididos por el desarrollador, pendientes del abogado y de calibración.
+- **P1b (bloquea S2, rendimiento bajo).** Tabla de pesos con rendimiento < 80 y cuatro dimensiones. Indeterminada (sección 8.1). Hasta decidirla, aplica la regla de fallo cerrado propuesta.
+- **P2 (bloquea S2 y S6).** Nombre de la rúbrica nueva: `public-audit-rubric-v3` o `public-audit-rubric-v4`.
 - **P3 (bloquea S1).** Penalización del certificado: ¿40 para todas las causas o distinta por causa (caducado frente a autofirmado)?
 - **P4 (bloquea S3, cookies).** Agrupación de cookies: ¿por hostname y bandera, por proveedor (`tracker` reconocido) o por cookie concreta?
 - **P5 (bloquea S3, cookies).** ¿`HttpOnly` ausente penaliza siempre, o solo en cookies de identificación?
@@ -189,12 +209,12 @@ Estas preguntas bloquean tareas concretas. Las jurídicas están numeradas en el
 - **P9 (bloquea S3).** ¿La medición de cookies se limita a la fase antes de elegir, o se mide también después de rechazar?
 - **P10 (bloquea S4).** ¿El informe muestra la dimensión de seguridad con texto propio (sin cifra cuando `null`)? Se aplica la regla de «notas por partes sin ceros» del dictamen 15 §15.3.
 
-## 11. Contradicciones detectadas (sin resolver)
+## 11. Contradicciones detectadas
 
-- **C1. Pesos.** La spec de dimensiones fija 45/45/10 y 40/40/20 (suma 100). La decisión 6 de la sección 1 de esta spec pide un peso «medio» para seguridad, «igual que Rendimiento ×2». «×2» coincide con el paso de 10 a 20 de la tabla de rendimiento bajo, pero «medio» no tiene cifra, y añadir seguridad obliga a reajustar los tres pesos existentes. Ver 8.1. Sin resolver.
-- **C2. Exclusión de la nota.** La spec de dimensiones excluye seguridad de la nota («Fuera de alcance», criterio 9). Esta spec la incluye. El texto de esa spec queda desactualizado si se aprueba; no se ha tocado.
-- **C3. Penalización grave.** Decisión 3 (certificado grave resta 40) frente a `penaltyForSeverity` (grave = 50, en `public-audit-rubric-v2.ts`). Son escalas distintas; falta decidir si la escala de seguridad es propia.
-- **C4. Severidad de cabeceras.** El código y `public-audit-v2-security-header-findings.md` dan `moderate` a HSTS y CSP (penalización 8 en la escala actual). La decisión 4 pide «leve» (3 a 5, HSTS algo más). Es un cambio de severidad, no de penalización.
+- **C1. Pesos.** Resuelta por la decisión 7: base 35/35/10/20. Queda abierta solo la tabla de rendimiento bajo (P1b), que no está definida. La spec de dimensiones sigue con 45/45/10 y 40/40/20 hasta que se anote o reemplace (sección 15).
+- **C2. Exclusión de la nota.** Resuelta por la decisión 10: la seguridad entra en la nota. La spec de dimensiones dice lo contrario («Fuera de alcance», criterio 9); se ha añadido una anotación en esa spec (sección 15) y su texto original se mantiene.
+- **C3. Penalización grave.** La decisión 8 fija 40 para el certificado dentro de seguridad. `penaltyForSeverity` (grave = 50, en `public-audit-rubric-v2.ts`) sigue siendo la escala de privacidad y legal. Falta decidir si la escala de seguridad es propia en todo (J2).
+- **C4. Severidad de cabeceras.** El código y `public-audit-v2-security-header-findings.md` dan `moderate` a HSTS y CSP. La decisión 9 los pasa a leves (5). Es un cambio de severidad pendiente de implementar, no una contradicción de decisión.
 - **C5. Tabla de dimensiones.** La tabla de la spec de dimensiones tiene catorce filas. `public-audit-dimension-table-v3.ts` tiene además `no_notice_unexempt_cookies_before_choice_v1 → legal` (con el comentario «T5: entrada exigida por el catálogo»). La spec no lo recoge. Y `tls_obsolete_protocols_v1` y `https_redirect_missing_v1` aparecen en el código como `outside_initial` sin fila equivalente en la spec.
 - **C6. Tope de certificado.** El dictamen 26-27-28 §26.5 exige que el usuario quede efectivamente expuesto. Las siete condiciones de `evaluatePublicAuditTlsTechnicalCapV1` (transport-findings, «Condiciones del tope») no incluyen esa exposición.
 - **C7. Texto del tope.** El dictamen 16 §16.4 fija «…limita esta nota a un máximo de 39/50 sobre 100 por un hallazgo acreditado que se detalla…». El código y transport-findings usan «…por un hallazgo acreditado, conforme a los criterios de evaluación…» (`buildPublicAuditTechnicalCapNoteV1`, dictamen 21 D). El dictamen 16 prevalece, pero el código no lo refleja.
@@ -221,7 +241,7 @@ Qué existe hoy, por dimensión propuesta. «Medido» significa que el hecho se 
 | 404 | Sí | Sí (fuera de alcance) | `core/src/public-audit-requested-url-404-v1.ts` |
 | DNS sin dirección pública | Sí | Sí (fuera de alcance) | `core/src/public-audit-dns-non-public-v1.ts` |
 
-Hallazgos que habría que medir o añadir: la regla de cookies (`cookie_security_flag_v1`) con su productor; la regla HSTS (`hsts_policy_v1`) con su copy (HSTS-3); la penalización por `findingCode` en el cálculo de dimensiones; y la condición de exposición del tope de certificado.
+Hallazgos que habría que medir o añadir: la regla de cookies (`cookie_security_flag_v1`) con su productor; la regla HSTS (`hsts_policy_v1`) con su copy (HSTS-3); la penalización por `findingCode` en el cálculo de dimensiones; la condición de exposición del tope de certificado; y el cambio de severidad de HSTS y CSP a leve.
 
 Piezas existentes para reutilizar: `core/src/public-audit-dimension-table-v3.ts`, `core/src/public-audit-dimension-scores-v3.ts`, `core/src/public-audit-rubric-v3-score.ts`, `core/src/public-audit-performance-dimension-v3.ts`, `worker/src/public-audit-v2-score-v3-source.ts`, `worker/src/public-audit-v2-score-v3-adapter.ts`, `worker/src/public-audit-v2-score-v3-weights.ts`.
 
@@ -229,29 +249,36 @@ Piezas existentes para reutilizar: `core/src/public-audit-dimension-table-v3.ts`
 
 Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el desarrollador indique cuál abordar.
 
-- **S0. Aprobación.** Esta spec, con las decisiones P1 a P10 y las cifras del abogado. Depende del desarrollador y del abogado.
+- **S0. Aprobación.** Esta spec, con las decisiones 7 a 10, las preguntas P1b a P10 y las cifras del abogado. Depende del desarrollador y del abogado.
 - **S1. Tabla y penalización por hallazgo (core).** Tabla v2, extensión de la penalización a `findingCode`, validador que rechaza grupos sin entrada. Sin cambio de nota. Depende de S0 (P3).
-- **S2. Dimensión y nota con cuatro dimensiones (core).** `calculatePublicAuditDimensionScoresV3` con seguridad, regla de `null` por control requerido, pesos y ejemplo numérico. Depende de S1 y de P1, P2, P7.
+- **S2. Dimensión y nota con cuatro dimensiones (core).** `calculatePublicAuditDimensionScoresV3` con seguridad, regla de `null` por control requerido, pesos base 35/35/10/20 y regla de fallo cerrado para rendimiento bajo. Depende de S1, de P1b, de P2 y de P7.
 - **S3. Productor de hechos de cookies y regla (core y worker).** `cookie_security_flag_v1` sobre los hechos `before-choice`, con agrupación por P4 y P6. Spec de detalle aparte. Depende de P4, P5, P6, P9.
 - **S4. HSTS-3 y hallazgo HSTS (core y worker).** Literales, regla `hsts_policy_v1` y criterio de P8. Depende de P8 y del HSTS-2 ya existente.
 - **S5. Adaptador del worker.** `public-audit-v2-score-v3-source.ts` pasa los grupos de seguridad y los topes con la condición de exposición. Depende de S2 y de C6 resuelta.
 - **S6. API y publicación.** Campos de dimensión de seguridad en el informe, etiqueta «Metodología anterior», parser de dos versiones. Depende de S2 y de P2.
 - **S7. Interfaz.** Presentación de la dimensión sin ceros ni barras si es `null` (dictamen 15 §15.3). Spec de vista aparte. Depende de S6 y de P10.
-- **S8. Revisión del abogado y activación.** Dictamen sobre tabla, penalizaciones y topes (J1 a J8 del informe). La activación es un flag separado; no se activa sin dictamen. Depende de S0 y de que el dictamen cubra la tabla.
+- **S8. Revisión del abogado y activación.** Dictamen sobre tabla, penalizaciones, pesos y topes (J1 a J14 del informe). La activación es un flag separado; no se activa sin dictamen. Depende de S0 y de que el dictamen cubra la tabla.
 - **S9. Documentación.** `doc/` tras implementar. Depende de S6.
+- **S10. Anotación de la spec de dimensiones.** Hecha en esta tarea (sección 15). Reemplazarla por la versión reescrita cuando S2 se apruebe.
 
 ## 14. Criterios de aceptación
 
 1. La dimensión `security` existe y cada grupo de seguridad pertenece a una sola dimensión según la tabla. Un grupo sin entrada produce error de validación.
 2. Con un control requerido no medido, la dimensión de seguridad vale `null` y no 100.
-3. Un hallazgo de cabecera ausente penaliza solo con su valor propio; cinco cabeceras ausentes suman 20 y no superan el techo.
-4. Un certificado caducado penaliza 40 en seguridad. Su tope de 50 solo se aplica si constan las condiciones de la matriz **y** la exposición efectiva del usuario; la prueba comprueba ambos casos.
+3. Un hallazgo de cabecera ausente penaliza solo con su valor propio; cinco cabeceras ausentes suman 19 y no superan el techo de 20.
+4. Un certificado caducado penaliza 40 en seguridad. Dentro de la dimensión no hay tope. Su tope global de 50 solo se aplica si constan las condiciones de la matriz **y** la exposición efectiva del usuario; la prueba comprueba ambos casos.
 5. El tope de 50 del certificado no altera la dimensión de seguridad, solo la nota final.
 6. Una cookie sin bandera solo penaliza si es de sesión o identificación. Una cookie de preferencias (o no clasificada) no penaliza. Hay prueba para cada caso.
 7. Un hallazgo que aparece en dos grupos o un grupo en dos dimensiones se rechaza.
-8. Con seguridad incluida, los pesos suman 100 y el ejemplo numérico de la spec de dimensiones se reproduce.
-9. Informes con `public-audit-rubric-v3` (o la versión anterior) se leen igual, sin recálculo, y se etiquetan «Metodología anterior».
+8. Pesos base 35/35/10/20 con suma 100. La prueba de módulo reproduce el ejemplo de la sección 8.1 (76) y la cobertura usa estos pesos base.
+8b. Con rendimiento menor de 80 y sin tabla aprobada, la nota no se calcula en silencio: queda `null` con motivo propio. Ninguna prueba debe usar 40/40/20 para cuatro dimensiones.
+9. Informes con la rúbrica anterior se leen igual, sin recálculo, y se etiquetan «Metodología anterior».
 10. Con el flag de transporte apagado, la nota no cambia respecto a la versión anterior de seguridad salvo lo que dependa de cabeceras y certificado. Hay golden de regresión.
 11. Ningún texto del resultado contiene cuantías, importes ni palabras de sanción (criterio 8 de la spec de dimensiones).
 12. Accesibilidad y transparencia siguen fuera de la nota final.
 13. No se publica «sitio inseguro», «incumplimiento» ni «infracción» por un hallazgo técnico de seguridad (dictamen 24 §1 y §4).
+
+## 15. Cambios en otros documentos
+
+- [`public-audit-v2-scoring-dimensions.md`](public-audit-v2-scoring-dimensions.md): se ha añadido **una anotación** al principio de la sección «Fuentes», que dice que la seguridad entra en la nota final (decisión del 2026-12-24), que los pesos 45/45/10 y 40/40/20 quedan a la espera de la versión con seguridad, y que la tabla de rendimiento bajo con seguridad no está definida. El resto de esa spec (incluidos «Fuera de alcance» y el criterio 9) **no se ha reescrito**; quedan desactualizados hasta una revisión explícita de esa spec (tarea S10).
+- Ningún otro documento del repositorio cambia por esta spec.
