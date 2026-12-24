@@ -50,6 +50,6 @@ describe("buildProgressMeta", () => {
     expect(buildProgressMeta(presentProgress(job({}), NOW), "active", "UTC")).toBe("Empezó a las 10:01 · lleva 4 min 00 s");
     expect(buildProgressMeta(presentProgress(job({}), NOW), "stopped", "UTC")).toBe("Empezó a las 10:01");
     const done = presentProgress(job({ state: "complete", progress: null, finishedAt: "2026-12-19T10:03:00.000Z", reportId: "0b6c1f9e-2a41-4c5d-8e3f-9a7b6c5d4e3f" }), NOW);
-    expect(buildProgressMeta(done, "finished", "UTC")).toBe("Empezó a las 10:01 · terminó a las 10:03");
+    expect(buildProgressMeta(done, "finished", "UTC")).toBe("Empezó a las 10:01 · terminó a las 10:03 · duró 2 min 00 s");
   });
 });

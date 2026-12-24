@@ -187,7 +187,7 @@ describe("PublicAuditV2ProgressPage", () => {
     expect(screen.getAllByText("Sin información")).toHaveLength(7);
     expect(screen.queryByRole("link", { name: "Abrir el informe" })).not.toBeInTheDocument();
     expect(screen.queryByText(/consent_incomplete|Fallo interno|Error de red/u)).not.toBeInTheDocument();
-    expect(screen.getByText("Empezó a las 10:00 · terminó a las 10:01")).toBeInTheDocument();
+    expect(screen.getByText("Empezó a las 10:00 · terminó a las 10:01 · duró 55 s")).toBeInTheDocument();
   });
 
   it("«Reintentar» pide un único análisis del mismo dominio y navega al trabajo nuevo", async () => {

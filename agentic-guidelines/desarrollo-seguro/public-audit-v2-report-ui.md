@@ -232,6 +232,11 @@ Implementado (UI-2): `public-audit-v2/legal-texts/approved-legal-texts.ts` reexp
 4. **Al terminar (D-UI-3):** con `complete` o `incomplete`, la vista sustituye la URL por la del informe (`history.replaceState`, para que «Atrás» no vuelva a un análisis terminado) y lo carga sin recargar la página. Al pintarse el informe, el foco pasa a su `h1` (`tabIndex={-1}`) y una región `aria-live="polite"` anuncia «El análisis ha terminado. Se muestra el informe de <dominio>.». Con `failed`, no hay redirección: se muestra el motivo llano (`ERROR_LABELS`) y qué puede hacer la persona (volver a solicitar o consultar el historial).
 5. **Seguimiento detenido:** si se alcanza el máximo de sondeos, se muestra el estado y un botón «Seguir comprobando».
 6. **Anuncios:** `aria-live="polite"` solo cuando cambia el paso o el estado; nunca en cada sondeo.
+7. **Reloj de la cabecera (S3, aprobado por el desarrollador, 2026-12-24):**
+   - Mientras el seguimiento está activo, «lleva X s» (o «lleva X min YY s») se recalcula cada 1 s en el navegador. No cambia la frecuencia de las consultas al servidor.
+   - Con `finishedAt`, la línea es «Empezó a las HH:MM · terminó a las HH:MM · duró X min YY s» (sin minutos, «duró Y s»), calculada entre `startedAt` y `finishedAt`: no avanza ni depende del reloj del navegador.
+   - La línea queda fuera de toda región `aria-live`: el cambio de cada segundo no se anuncia a los lectores de pantalla.
+   - Criterios de aceptación: con temporizadores falsos, «lleva» avanza de segundo en segundo con una sola consulta; la región de anuncios no cambia; terminado el trabajo, «duró» no cambia al pasar el tiempo; a 390 y 1440 px no hay desbordamiento horizontal.
 
 ### 6.2 Vista del informe (orden de bloques)
 
