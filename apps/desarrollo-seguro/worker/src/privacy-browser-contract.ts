@@ -16,10 +16,29 @@ export function parsePrivacyBrowserObservation(
       !isFlow(value.initial) || !isFlow(value.accept) || !isFlow(value.reject) ||
       value.informationNoticeAcknowledgement !== undefined && !isFlow(value.informationNoticeAcknowledgement) ||
       !Array.isArray(value.vendorControls) || !Array.isArray(value.thirdPartyRequestHosts) ||
+      !hasValidControlCounters(value) ||
       (value.performance !== undefined && !isPerformance(value.performance))) {
     throw new Error("executor_response_invalid");
   }
   return value as unknown as PrivacyBrowserObservation;
+}
+
+/**
+ * Spec public-audit-v2-observation-counters: `bannerDetected` y `candidatesEvaluated` son obligatorios, coinciden con la
+ * carga inicial y son coherentes entre sí. Sin valores por defecto: cualquier discrepancia rechaza la observación.
+ */
+function hasValidControlCounters(value: Record<string, unknown>): boolean {
+  if (value.bannerDetected !== null && typeof value.bannerDetected !== "boolean") return false;
+  if (!isCount(value.candidatesEvaluated)) return false;
+  const initial = value.initial as Record<string, unknown>;
+  if (value.bannerDetected !== initial.consentPromptDetected || value.candidatesEvaluated !== initial.rejectCandidatesEvaluated) return false;
+  if ((value.bannerDetected === null) !== (value.candidatesEvaluated === null)) return false;
+  return value.bannerDetected !== false || value.candidatesEvaluated === 0;
+}
+
+/** Recuento de candidatos: `null` (no leído) o entero seguro mayor o igual que 0. */
+function isCount(value: unknown): boolean {
+  return value === null || Number.isSafeInteger(value) && (value as number) >= 0;
 }
 
 function isPerformance(value: unknown): boolean {
@@ -65,6 +84,7 @@ function isFlow(value: unknown): boolean {
   if (!isRecord(value) || !isRecord(value.phaseEvidence) || !Array.isArray(value.phaseEvidence.networkRequests) ||
       !Array.isArray(value.cookiesAfterChoice) || !Array.isArray(value.storageKeysAfterChoice) ||
       !Array.isArray(value.signalHostsAfterChoice) || !Array.isArray(value.completedHostsAfterChoice) ||
+      !isCount(value.rejectCandidatesEvaluated) ||
       !value.phaseEvidence.networkRequests.every(isNetworkRequestMetadata) ||
       value.withdrawal !== undefined && !isWithdrawal(value.withdrawal)) return false;
   const { beforeChoice, afterChoice, afterReload } = value.phaseEvidence;

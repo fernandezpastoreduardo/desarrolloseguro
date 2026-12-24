@@ -215,6 +215,8 @@ function makeObservation(
     requestBudgetExceeded: false,
     thirdPartyRequestHosts: [],
     receivedBytes: 0,
+    bannerDetected: true,
+    candidatesEvaluated: 1,
   };
 }
 
@@ -229,6 +231,7 @@ function makeFlow(overrides: {
     status: "evaluated",
     pageLoaded: true,
     consentPromptDetected: true,
+    rejectCandidatesEvaluated: 1,
     acceptVisibleAtFirstLayer: true,
     rejectVisibleAtFirstLayer: true,
     actionsToAccept: null,

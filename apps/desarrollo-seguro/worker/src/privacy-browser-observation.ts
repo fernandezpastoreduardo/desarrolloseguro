@@ -74,6 +74,8 @@ function unknownPrivacyObservation(input: PrivacyBrowserInput): PrivacyBrowserOb
     requestBudgetExceeded: false,
     thirdPartyRequestHosts: [],
     receivedBytes: null,
+    bannerDetected: null,
+    candidatesEvaluated: null,
   };
 }
 
@@ -99,6 +101,7 @@ function unknownFlow(): PrivacyBrowserObservation["initial"] {
     status: "unknown",
     pageLoaded: false,
     consentPromptDetected: null,
+    rejectCandidatesEvaluated: null,
     acceptVisibleAtFirstLayer: null,
     rejectVisibleAtFirstLayer: null,
     actionsToAccept: null,
