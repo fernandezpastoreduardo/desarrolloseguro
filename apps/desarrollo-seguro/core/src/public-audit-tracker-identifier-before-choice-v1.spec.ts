@@ -107,7 +107,7 @@ describe("tracker identifier before choice (accredited, stored or both)", () => 
 
   it("publishes the accredited copy with the reviewed title and text, and keeps the shared legal block at the end", () => {
     const copy = resolvePublicAuditFindingCopyV1("tracking_identifier_before_choice");
-    expect(copy.title).toBe("Incumplimiento legal acreditado: acceso a identificadores de seguimiento sin consentimiento");
+    expect(copy.title).toBe("Hallazgo jurídico acreditado: acceso a identificadores de seguimiento sin consentimiento");
     expect(copy.description.startsWith("Durante la navegación analizada, sin haberse otorgado consentimiento, se acreditó el acceso a información del equipo terminal y la transmisión de un identificador a un proveedor para una finalidad de seguimiento no exenta. Este acceso sin consentimiento incumple el artículo 22.2 de la LSSI. ")).toBe(true);
     expect(copy.description.endsWith(` ${PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1}`)).toBe(true);
     expect(removePublicAuditLegalConsequenceBlockV1(copy.description)).not.toContain("Calificación legal");

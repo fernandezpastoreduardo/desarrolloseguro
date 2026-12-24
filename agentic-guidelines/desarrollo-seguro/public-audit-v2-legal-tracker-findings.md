@@ -133,6 +133,20 @@ Si el `observedAt` no se encuentra en la evidencia citada, el descargo lo indica
 
 La sección «Cookies, almacenamiento y terceros antes de elegir» muestra las mismas condiciones de medición y la fecha de observación. La sección del estado observado tras rechazar muestra la fecha, pero no estas condiciones: niegan haber interactuado con el aviso y en esa fase hubo un clic de rechazo.
 
+### Textos aprobados tras rechazar y del bloque (dictamen 39, 2026-12-24)
+
+En las tarjetas de la fase `rejected` (hallazgos y candidatos legales), «No se interactuó con el aviso de cookies.» se sustituye por uno de estos literales; la primera frase de las condiciones se conserva:
+
+| Caso | Literal |
+| --- | --- |
+| `tracking_storage_appears_after_reject` con nombre observado en las filas citadas de la fase `rejected` | «Después de seleccionar «Rechazar», se observó la instalación o transmisión de [tecnología o identificador] durante el periodo de comprobación.» El marcador se rellena solo con los nombres de cookie o clave del informe. |
+| Cualquier otro hallazgo acreditado, o instalación sin nombre (incluidos `persists`, que ya existía antes, y `tracking_identifier_after_reject`, cuyo identificador no se publica) | «Después de que el robot seleccionara «Rechazar», se observó el comportamiento indicado en este hallazgo durante el periodo de comprobación.» |
+| Candidato legal (finalidad o titular sin confirmar) | «La observación describe el comportamiento detectado después del rechazo y no determina por sí sola la finalidad jurídica de la tecnología observada.» |
+
+Bloque: «Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro», con la explicación «La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente.». Cada tarjeta acreditada empieza con «Se ha acreditado un hecho incompatible con el requisito indicado en este informe.». El rótulo de nivel es «Hallazgo jurídico acreditado» y el del recuento «Hallazgos jurídicos acreditados» (derivados del recuento aprobado «3 hallazgos jurídicos acreditados»).
+
+Informes ya publicados: el informe guarda códigos, no textos; el web resuelve el copy vigente al mostrarlo, así que los informes antiguos se ven con los textos aprobados. No se recalculan ni se reescriben datos.
+
 ### Presentación del bloque común (2026-12-18)
 
 - El texto publicado de cada hallazgo legal conserva el bloque jurídico común íntegro (`PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1`, en `public-audit-published-copy-v1.ts`). El dato no se recorta.

@@ -3,6 +3,7 @@ import type { PublicAuditReport } from "../report-block.js";
 import { resolvePublicAuditModelAdvisoryCopyV2 } from "../public-audit-model-advisory-copy-v2.js";
 import { getCertaintyLabel, getIdentifierProofLabel, getPhaseLabel } from "../public-audit-report-copy.js";
 import { findingObservedAt, resolveSourceTitles } from "./findings-shared.js";
+import { measurementConditions } from "./measurement-conditions.js";
 
 export type PendingCandidateModel = {
   findingId: string;
@@ -11,7 +12,7 @@ export type PendingCandidateModel = {
   certaintyAndPhase: string;
   identifierProof: string | null;
   /** Solo los candidatos legales muestran fecha y condiciones de medición. */
-  measurement: { observedAt: string | null } | null;
+  measurement: { observedAt: string | null; conditions: string } | null;
 };
 
 export type ReviewHintModel = {
@@ -43,7 +44,9 @@ export function selectPendingFindings(report: PublicAuditReport): PendingFinding
         description: removePublicAuditLegalConsequenceBlockV1(copy.description),
         certaintyAndPhase: `${getCertaintyLabel(finding.certainty)} · ${getPhaseLabel(finding.phase)}`,
         identifierProof: identifierProof(report, finding.evidenceRefs),
-        measurement: finding.classification === "legal" ? { observedAt: findingObservedAt(report, finding) } : null,
+        measurement: finding.classification === "legal"
+          ? { observedAt: findingObservedAt(report, finding), conditions: measurementConditions(report, finding) }
+          : null,
       };
     });
   const hints = ("modelAdvisories" in report ? report.modelAdvisories : []).map((advisory): ReviewHintModel => {

@@ -13,15 +13,15 @@ describe("accredited legal finding presentation", () => {
 
     const headings = screen.getAllByRole("heading", { level: 3, name: /Cookies de seguimiento antes de elegir/iu });
     expect(headings.map((heading) => heading.textContent)).toEqual([
-      "Incumplimiento legal acreditado: cookies de seguimiento antes de elegir",
+      "Hallazgo jurídico acreditado: cookies de seguimiento antes de elegir",
     ]);
-    expect(screen.queryByText(/Incumplimiento legal acreditado: Incumplimiento legal acreditado/u)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Hallazgo jurídico acreditado: Hallazgo jurídico acreditado/u)).not.toBeInTheDocument();
   });
 
   it("shows precepto, competent authority and action route once, with the common legal block as the only fine notice", () => {
     const { container } = render(<PublicAuditReportFindingsSection report={legalPresentationReport()} />);
 
-    const legal = screen.getByRole("region", { name: "Incumplimientos legales acreditados" });
+    const legal = screen.getByRole("region", { name: "Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro" });
     expect(within(legal).getByText(/Conducta:/u).closest("p")).toHaveTextContent(
       "Conducta: Instalación observada de cookies o almacenamiento de seguimiento antes de cualquier elección de consentimiento.",
     );
@@ -116,9 +116,9 @@ describe("accredited legal finding presentation", () => {
   });
 
   it.each([
-    ["tracking_storage_persists_after_reject", "Incumplimiento legal acreditado: almacenamiento de seguimiento sin consentimiento que persiste tras el rechazo",
+    ["tracking_storage_persists_after_reject", "Hallazgo jurídico acreditado: almacenamiento de seguimiento sin consentimiento que persiste tras el rechazo",
       "Dicho almacenamiento continuaba presente después de rechazarlo."],
-    ["tracking_storage_appears_after_reject", "Incumplimiento legal acreditado: instalación de almacenamiento de seguimiento sin consentimiento tras el rechazo",
+    ["tracking_storage_appears_after_reject", "Hallazgo jurídico acreditado: instalación de almacenamiento de seguimiento sin consentimiento tras el rechazo",
       "Después de ejecutar el rechazo del consentimiento se acreditó la instalación"],
   ])("presents the after-reject code %s with its own title, the rejected phase and its conduct", (findingCode, title, explanation) => {
     const report = legalPresentationReport(OBSERVED_AT, {
@@ -128,7 +128,7 @@ describe("accredited legal finding presentation", () => {
     const finding = screen.getByRole("heading", { level: 3, name: title }).closest("li")!;
     expect(within(finding).getByText(explanation, { exact: false })).toBeInTheDocument();
     expect(within(finding).getByText("Fase").closest("div")).toHaveTextContent("Tras rechazar");
-    const legal = screen.getByRole("region", { name: "Incumplimientos legales acreditados" });
+    const legal = screen.getByRole("region", { name: "Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro" });
     expect(within(legal).getByText(/Conducta:/u).closest("p")).toHaveTextContent(
       "Conducta: Cookies o almacenamiento de seguimiento presentes tras rechazar el consentimiento.",
     );
@@ -141,13 +141,13 @@ describe("accredited legal finding presentation", () => {
     render(<PublicAuditReportFindingsSection report={report} />);
     const finding = screen.getByRole("heading", {
       level: 3,
-      name: "Incumplimiento legal acreditado: acceso a identificadores de seguimiento sin consentimiento",
+      name: "Hallazgo jurídico acreditado: acceso a identificadores de seguimiento sin consentimiento",
     }).closest("li")!;
-    expect(within(finding).getByText("Incumplimiento legal acreditado")).toBeInTheDocument();
+    expect(within(finding).getByText("Hallazgo jurídico acreditado")).toBeInTheDocument();
     expect(within(finding).getByText(/Durante la navegación analizada, sin haberse otorgado consentimiento/u)).toBeInTheDocument();
     expect(within(finding).getByText(/Es un hecho medido, no una resolución sancionadora\./u)).toBeInTheDocument();
     expect(screen.queryByText(/Pendiente de confirmar/u)).toBeNull();
-    const legal = screen.getByRole("region", { name: "Incumplimientos legales acreditados" });
+    const legal = screen.getByRole("region", { name: "Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro" });
     expect(within(legal).getByText(/Conducta:/u).closest("p")).toHaveTextContent(
       "Conducta: Acceso a información del equipo terminal y transmisión de un identificador de seguimiento antes de cualquier elección de consentimiento.",
     );
@@ -161,13 +161,13 @@ describe("accredited legal finding presentation", () => {
     render(<PublicAuditReportFindingsSection report={report} />);
     const finding = screen.getByRole("heading", {
       level: 3,
-      name: "Incumplimiento legal acreditado: acceso a identificadores de seguimiento tras rechazar el consentimiento",
+      name: "Hallazgo jurídico acreditado: acceso a identificadores de seguimiento tras rechazar el consentimiento",
     }).closest("li")!;
-    expect(within(finding).getByText("Incumplimiento legal acreditado")).toBeInTheDocument();
+    expect(within(finding).getByText("Hallazgo jurídico acreditado")).toBeInTheDocument();
     expect(within(finding).getByText("Fase").closest("div")).toHaveTextContent("Tras rechazar");
     expect(within(finding).getByText(/Después de rechazar el consentimiento, se acreditó el acceso/u)).toBeInTheDocument();
     expect(screen.queryByText(/Pendiente de confirmar/u)).toBeNull();
-    const legal = screen.getByRole("region", { name: "Incumplimientos legales acreditados" });
+    const legal = screen.getByRole("region", { name: "Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro" });
     expect(within(legal).getByText(/Conducta:/u).closest("p")).toHaveTextContent(
       "Conducta: Acceso a información del equipo terminal y transmisión de un identificador de seguimiento tras rechazar el consentimiento.",
     );
@@ -199,6 +199,6 @@ describe("accredited legal finding presentation", () => {
     );
     expect(within(candidate).getByText(/no se presenta como hecho acreditado/u)).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Normativa y procedimiento" })).toBeNull();
-    expect(container.textContent).not.toMatch(/Multa|LSSI|artículo 22|Incumplimiento legal acreditado|alpha-ads|hmac|fingerprint/iu);
+    expect(container.textContent).not.toMatch(/Multa|LSSI|artículo 22|Hallazgo jurídico acreditado|alpha-ads|hmac|fingerprint/iu);
   });
 });

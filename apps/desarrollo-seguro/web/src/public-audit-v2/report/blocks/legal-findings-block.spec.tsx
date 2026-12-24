@@ -32,7 +32,7 @@ describe("selectLegalFindings", () => {
     const model = selectLegalFindings(legalPresentationReport());
     expect(model?.cards).toHaveLength(1);
     expect(model?.cards[0]?.descriptionParagraphs.join(" ")).not.toMatch(/Calificación legal|no se acumula/u);
-    expect(model?.cards[0]?.heading).toBe("Incumplimiento legal acreditado: cookies de seguimiento antes de elegir");
+    expect(model?.cards[0]?.heading).toBe("Hallazgo jurídico acreditado: cookies de seguimiento antes de elegir");
   });
 });
 
@@ -41,7 +41,7 @@ describe("LegalFindingsBlock", () => {
 
   it("pinta la tarjeta siempre visible, fuera de cualquier plegable, con nivel legal acreditado", () => {
     const { container } = renderLegal();
-    const region = screen.getByRole("region", { name: "Incumplimientos legales acreditados" });
+    const region = screen.getByRole("region", { name: "Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro" });
     expect(region).toHaveAttribute("data-level", "legal-proven");
     expect(container.querySelector("details")).toBeNull();
     expect(within(region).getByRole("article", { name: /cookies de seguimiento antes de elegir/iu })).toBeVisible();
@@ -90,7 +90,7 @@ describe("hallazgo de ausencia de aviso con cookies no exentas", () => {
   it("pinta el título y los cinco párrafos literales del dictamen, siempre visibles", () => {
     const { model, container } = renderNoNotice();
     expect(model.cards[0]?.heading).toBe(
-      "Incumplimiento legal acreditado: Instalación de cookies no exentas sin mecanismo visible de consentimiento");
+      "Hallazgo jurídico acreditado: Instalación de cookies no exentas sin mecanismo visible de consentimiento");
     expect(model.cards[0]?.descriptionParagraphs).toHaveLength(5);
     expect(container.querySelector("details")).toBeNull();
     expect(screen.getByText(/artículo 38\.4\.g de la citada ley, sancionable con una multa de hasta 30\.000 euros/u)).toBeVisible();

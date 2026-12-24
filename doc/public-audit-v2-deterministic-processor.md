@@ -23,7 +23,7 @@ Si la verificación estricta del certificado falla, la sonda hace un único hand
 
 El coordinador completa siempre el resultado con hechos de privacidad y de primera entrada; la validación que aplica antes de responder al worker acepta esos campos también para `transport-v1` (corregido el 2026-12-17: sin ello el primer análisis V2 en producción fallaba con `capture_failed`, tras `executor_response_invalid` en el coordinador).
 
-Cuando el motivo se conoce, el informe publica un **hallazgo técnico acreditado** de gravedad grave (`tls_certificate_expired`, `_self_signed`, `_hostname_mismatch` o `_not_verifiable`), sin precepto legal. Limita la puntuación a 50 cuando exista; el informe sigue siendo incompleto y sin puntuación mientras falten medidas. Si el handshake tolerante no llega a completarse, no hay hallazgo: la medida queda como no disponible, con una causa cerrada (`tls_validation_failed`). Los fallos propios del auditor nunca generan hallazgos. La vista del informe lo muestra en «Hallazgos» con el título del certificado y sin la fórmula «Incumplimiento legal acreditado», reservada a hallazgos legales.
+Cuando el motivo se conoce, el informe publica un **hallazgo técnico acreditado** de gravedad grave (`tls_certificate_expired`, `_self_signed`, `_hostname_mismatch` o `_not_verifiable`), sin precepto legal. Limita la puntuación a 50 cuando exista; el informe sigue siendo incompleto y sin puntuación mientras falten medidas. Si el handshake tolerante no llega a completarse, no hay hallazgo: la medida queda como no disponible, con una causa cerrada (`tls_validation_failed`). Los fallos propios del auditor nunca generan hallazgos. La vista del informe lo muestra en «Hallazgos» con el título del certificado y sin la fórmula «Hallazgo jurídico acreditado», reservada a hallazgos legales.
 
 ## Protocolos TLS obsoletos aceptados
 
@@ -65,7 +65,7 @@ El informe no publica valores de cookies ni de almacenamiento. Una lista vacía 
 
 ### Qué es un incumplimiento legal acreditado
 
-Un informe lo presenta como **incumplimiento legal acreditado** cuando una cookie o una clave de almacenamiento de un proveedor curado con finalidad analítica, publicitaria, de mapas de calor o social aparece antes de cualquier elección. Se publica **un hallazgo por proveedor**, citando las observaciones de todas las ramas donde aparece.
+Un informe lo presenta como **hallazgo jurídico acreditado** cuando una cookie o una clave de almacenamiento de un proveedor curado con finalidad analítica, publicitaria, de mapas de calor o social aparece antes de cualquier elección. Se publica **un hallazgo por proveedor**, citando las observaciones de todas las ramas donde aparece.
 
 Base (según [`agentic-guidelines/desarrollo-seguro/public-audit-v2-legal-tracker-findings.md`](../agentic-guidelines/desarrollo-seguro/public-audit-v2-legal-tracker-findings.md)):
 
@@ -74,7 +74,7 @@ Base (según [`agentic-guidelines/desarrollo-seguro/public-audit-v2-legal-tracke
 - Sanción: máximo legal de 30.000 € según el artículo 39. No hay mínimo legal en este precepto; el informe muestra el máximo como cifra de referencia, nunca como multa impuesta.
 - Autoridad competente: Agencia Española de Protección de Datos (artículo 43.1). La actuación puede ser de oficio o por denuncia.
 
-El hallazgo tiene severidad interna `grave` (criterio de la nota, no calificación legal) y limita la puntuación a 50. El resumen del informe pasa a «Incumplimiento legal acreditado» (`confirmed_legal_violation`). El informe sigue siendo incompleto y sin puntuación mientras falten medidas.
+El hallazgo tiene severidad interna `grave` (criterio de la nota, no calificación legal) y limita la puntuación a 50. El resumen del informe pasa a «Hallazgo jurídico acreditado» (`confirmed_legal_violation`). El informe sigue siendo incompleto y sin puntuación mientras falten medidas.
 
 ### Qué no es un incumplimiento legal acreditado
 

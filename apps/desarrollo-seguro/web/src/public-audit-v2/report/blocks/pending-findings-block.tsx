@@ -40,7 +40,7 @@ function CandidateCard({ candidate }: { candidate: PendingCandidateModel }) {
       <p className="ds-fact__note">{candidate.certaintyAndPhase}</p>
       {candidate.identifierProof ? <p className="ds-fact__text"><b>Prueba observada:</b> {candidate.identifierProof}.</p> : null}
       <p className="ds-fact__note">{PENDING_FINDINGS_COPY.candidateNotice}</p>
-      {candidate.measurement ? <MeasurementNotes observedAt={candidate.measurement.observedAt} disclaimer={false} /> : null}
+      {candidate.measurement ? <MeasurementNotes observedAt={candidate.measurement.observedAt} conditions={candidate.measurement.conditions} disclaimer={false} /> : null}
     </FactCard>
   );
 }

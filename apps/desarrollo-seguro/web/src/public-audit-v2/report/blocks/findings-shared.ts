@@ -4,7 +4,7 @@ import { measurementObservedAt } from "../public-audit-report-measurement-date.j
 
 export type ReportFinding = PublicAuditReport["findings"][number];
 
-const LEGAL_FINDING_PREFIX = "Incumplimiento legal acreditado";
+const LEGAL_FINDING_PREFIX = "Hallazgo jurídico acreditado";
 
 /** El copy de algunos códigos ya lleva el prefijo legal; solo se añade cuando falta. */
 export function getFindingHeading(classification: string, title: string): string {

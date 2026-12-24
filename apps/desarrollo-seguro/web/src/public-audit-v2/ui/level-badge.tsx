@@ -4,7 +4,7 @@ import { ReportChip, type ReportChipTone } from "./report-chip.js";
 
 type LevelVisual = { tone: ReportChipTone; icon: ChipIconName };
 
-// El tono `fail` (rojo de infracción) es exclusivo de «Incumplimiento legal acreditado» (D7).
+// El tono `fail` (rojo de infracción) es exclusivo de «Hallazgo jurídico acreditado» (D7).
 const LEVEL_VISUAL: Readonly<Record<ReportLevelId, LevelVisual>> = {
   "legal-proven": { tone: "fail", icon: "warn" },
   "pending-confirmation": { tone: "warn", icon: "clock" },

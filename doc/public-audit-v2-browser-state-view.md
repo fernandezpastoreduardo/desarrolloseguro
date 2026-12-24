@@ -52,7 +52,7 @@ El informe solo recibe el identificador de catálogo del proveedor (por ejemplo,
 
 ## Hallazgo legal relacionado
 
-Cuando la evidencia acredita cookies o almacenamiento de un proveedor de analítica, publicidad, mapa de calor o red social antes de elegir, el informe muestra un **incumplimiento legal acreditado** en la sección de hallazgos, con el título «Incumplimiento legal acreditado: cookies de seguimiento antes de elegir». Su bloque «Normativa y procedimiento» indica:
+Cuando la evidencia acredita cookies o almacenamiento de un proveedor de analítica, publicidad, mapa de calor o red social antes de elegir, el informe muestra un **hallazgo jurídico acreditado** en la sección de hallazgos, con el título «Hallazgo jurídico acreditado: cookies de seguimiento antes de elegir». Su bloque «Normativa y procedimiento» indica:
 
 - **Conducta:** instalación observada de cookies o almacenamiento de seguimiento antes de cualquier elección de consentimiento.
 - **Precepto:** Ley 34/2002 (texto consolidado), artículo 22.2.

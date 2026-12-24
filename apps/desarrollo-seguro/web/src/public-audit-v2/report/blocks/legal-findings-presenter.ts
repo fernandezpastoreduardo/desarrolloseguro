@@ -20,6 +20,7 @@ import {
   getPhaseLabel,
 } from "../public-audit-report-copy.js";
 import { findingObservedAt, getFindingHeading, resolveSourceTitles, type ReportFinding } from "./findings-shared.js";
+import { measurementConditions } from "./measurement-conditions.js";
 
 export type LegalProvisionModel = {
   key: string;
@@ -51,6 +52,8 @@ export type LegalFindingCardModel = {
   phaseLabel: string;
   /** `null` cuando la evidencia citada no trae fecha; nunca se inventa una. */
   observedAt: string | null;
+  /** Condiciones de medición según la fase y el caso del hallazgo. */
+  conditions: string;
   conductLabel: string | null;
   provisions: LegalProvisionModel[];
   sourceTitles: string[];
@@ -94,6 +97,7 @@ function toCard(report: PublicAuditReport, finding: ReportFinding): LegalFinding
     certaintyLabel: getCertaintyLabel(finding.certainty),
     phaseLabel: getPhaseLabel(finding.phase),
     observedAt: findingObservedAt(report, finding),
+    conditions: measurementConditions(report, finding),
     conductLabel: consequence ? getLegalConductLabel(consequence.conductCode) : null,
     provisions: (consequence?.provisions ?? []).map((provision) => ({
       key: `${provision.lawCode}:${provision.version}:${provision.article}`,
@@ -109,7 +113,7 @@ function toCard(report: PublicAuditReport, finding: ReportFinding): LegalFinding
   };
 }
 
-/** Hallazgos legales acreditados (nivel «Incumplimiento legal acreditado»). Sin ellos el bloque no se pinta. */
+/** Hallazgos legales acreditados (nivel «Hallazgo jurídico acreditado»). Sin ellos el bloque no se pinta. */
 export function selectLegalFindings(report: PublicAuditReport): LegalFindingsModel | null {
   const accredited = report.findings.filter(({ status, classification }) => status === "accredited" && classification === "legal");
   if (accredited.length === 0) return null;

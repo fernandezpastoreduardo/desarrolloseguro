@@ -1,8 +1,8 @@
-/** Copy llano (D-UI-6) de los bloques de hallazgos. Aprobado en la lámina UI-0 («copy nuevo»). Sin textos jurídicos. */
+/** Copy llano (D-UI-6) de los bloques de hallazgos (lámina UI-0). El título y la explicación del bloque acreditado son literales del dictamen 39, p.2. */
 export const LEGAL_FINDINGS_COPY = {
   eyebrow: "Lo más importante",
-  title: "Incumplimientos legales acreditados",
-  meaning: "Hemos medido directamente una conducta que la ley prohíbe. Aquí está el hecho, la norma y quién la vigila.",
+  title: "Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro",
+  meaning: "La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente.",
 } as const;
 
 export const LEGAL_PROCEDURE_COPY = {

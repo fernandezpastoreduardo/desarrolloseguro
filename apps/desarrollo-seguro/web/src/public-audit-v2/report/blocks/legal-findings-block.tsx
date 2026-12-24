@@ -1,4 +1,5 @@
 import { FINDING_SEVERITY_LABEL } from "../public-audit-report-copy.js";
+import { PUBLIC_AUDIT_ACCREDITED_FINDING_STATEMENT_V1 } from "../../legal-texts/approved-legal-texts.js";
 import { Pictogram } from "../../ui/pictogram.js";
 import { FactCard } from "../../ui/fact-card.js";
 import { ReportBlock } from "../../ui/report-block.js";
@@ -10,7 +11,7 @@ import { legalFindingCardId } from "./legal-finding-card-id.js";
 import type { LegalFindingCardModel, LegalFindingsModel, NoNoticeCardModel } from "./legal-findings-presenter.js";
 
 /**
- * Incumplimientos legales acreditados. Siempre visibles, nunca en un plegable (norma 19). La cuantía y la calificación
+ * Hallazgos jurídicos acreditados. Siempre visibles, nunca en un plegable (norma 19). La cuantía y la calificación
  * viven solo en el bloque común de «Normativa y procedimiento».
  */
 export function LegalFindingsBlock({ model }: { model: LegalFindingsModel }) {
@@ -38,9 +39,10 @@ export function LegalFindingsBlock({ model }: { model: LegalFindingsModel }) {
 function LegalFindingCard({ card }: { card: LegalFindingCardModel }) {
   return (
     <FactCard id={legalFindingCardId(card.findingId)} level="legal-proven" heading={card.heading} phase={card.phaseLabel}>
+      <p className="ds-fact__text">{PUBLIC_AUDIT_ACCREDITED_FINDING_STATEMENT_V1}</p>
       {card.descriptionParagraphs.map((paragraph) => <p className="ds-fact__text" key={paragraph}>{paragraph}</p>)}
       {card.noNotice ? <p className="ds-fact__note">{card.noNotice.qualifiedNote}</p> : null}
-      <MeasurementNotes observedAt={card.observedAt} disclaimer />
+      <MeasurementNotes observedAt={card.observedAt} conditions={card.conditions} disclaimer />
       {card.conductLabel ? <ConductLine card={card} /> : null}
       {card.provisions.map((provision) => (
         <div className="ds-fact__provision" key={provision.key}>

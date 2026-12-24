@@ -14,8 +14,8 @@ describe("public audit published copy v1", () => {
   it("resolves summary codes through the versioned Spanish catalog", () => {
     expect(resolvePublicAuditSummaryCopyV1("confirmed_legal_violation")).toEqual({
       policyVersion: PUBLIC_AUDIT_PUBLISHED_COPY_VERSION_V1,
-      title: "Incumplimiento legal acreditado",
-      description: "La evidencia del informe acredita una conducta vinculada a los preceptos legales citados.",
+      title: "Hallazgo jurídico acreditado",
+      description: "Se ha acreditado un hecho incompatible con el requisito indicado en este informe.",
     });
   });
 
