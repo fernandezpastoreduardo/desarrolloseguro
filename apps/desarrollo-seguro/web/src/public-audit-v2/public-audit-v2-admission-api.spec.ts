@@ -24,6 +24,18 @@ describe("requestAnalysis", () => {
     expect(JSON.parse(init.body as string)).toEqual({ authorized: true, targetUrl: "https://example.org/" });
   });
 
+  it("accepts the job of a report published in the last 10 minutes, complete or incomplete (FLW2-T6)", async () => {
+    for (const state of ["complete", "incomplete"] as const) {
+      const { api } = apiWith(json({ hostname: "example.org", targetUrl: "https://example.org/", state, jobId: JOB }, 202));
+      await expect(api.requestAnalysis("example.org")).resolves.toEqual({ hostname: "example.org", jobId: JOB, state });
+    }
+  });
+
+  it("rejects an admitted state outside the closed list (FLW2-T6)", async () => {
+    const { api } = apiWith(json({ hostname: "example.org", targetUrl: "https://example.org/", state: "failed", jobId: JOB }, 202));
+    expect(await code(api.requestAnalysis("example.org"))).toBe("invalid_response");
+  });
+
   it.each([["", "invalid_input"], ["127.0.0.1", "invalid_input"], ["http://x.org/a", "invalid_input"]])("rejects %j before any request", async (input, expected) => {
     const { api, fetchMock } = apiWith(json({}));
     expect(await code(api.requestAnalysis(input))).toBe(expected);

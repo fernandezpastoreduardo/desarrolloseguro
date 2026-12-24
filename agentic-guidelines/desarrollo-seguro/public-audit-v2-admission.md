@@ -50,6 +50,13 @@ de lectura V2 sigue sin exponer ningún `POST`.
      400 `invalid_public_audit_admission`. Fallo de almacenamiento → 503
      `development_security_unavailable`, registrando solo un código seguro.
    - Si ya hay un trabajo activo para el hostname, devuelve ese mismo `jobId`.
+   - Límite de un análisis por dominio cada 10 minutos, para todos los análisis (FLW2-T6, migración 107). Si no hay
+     trabajo activo y el dominio tiene un informe publicado hace menos de 10 min (trabajo `complete`/`incomplete` con
+     `reportId`, medido desde `finished_at`), devuelve ese trabajo con su estado (`complete`/`incomplete`) y su `jobId`,
+     sin encolar. No es un error para el usuario: la web abre el informe que ya existe. Orden: activo → informe reciente
+     → capacidad. Un trabajo `failed` no tiene informe publicado y **no bloquea**: el reintento se encola al momento
+     (espera 0 s). Un informe de 10 minutos o más tampoco bloquea. Orden de despliegue: web (acepta `complete`/
+     `incomplete` en la respuesta del POST) → migración 107 → API; con la API antigua nunca llega el estado nuevo.
 2. `GET /public-audit-v2/domains/:hostname/jobs/:jobId`
    - Respuesta, `Cache-Control: no-store`:
      `{ jobId, hostname, state: "queued"|"running"|"complete"|"incomplete"|"failed",
@@ -81,6 +88,9 @@ de lectura V2 sigue sin exponer ningún `POST`.
   por V2 es el de un dominio sin informes.
 - Fase del fallo (FLW2-T4, migración 106): un trabajo `failed` conserva la fase de su último progreso válido en
   `failure_stage`, fijada por trigger al pasar a `failed`; sin progreso válido, `null`. Relleno de los fallidos anteriores.
+- Límite de 10 minutos por dominio (FLW2-T6, migración 107): `ds_enqueue_public_audit` redefinida con la misma firma
+  (los privilegios se mantienen); la comprobación de informe reciente va después del trabajo activo y antes de la
+  capacidad. Prueba: `public-audit-recent-report.postgres.spec.ts`.
 - Las transiciones de la cola del Worker (reclamar, progreso, fallo) se ejercitan en la
   prueba de integración con el rol real `ds_worker`.
 

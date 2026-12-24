@@ -15,6 +15,7 @@ const API_ROOT = "/api/desarrollo-seguro/v1/public-audit-v2";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const MAX_BYTES = 8 * 1024;
 
+const ADMITTED_STATES = ["queued", "running", "complete", "incomplete"] as const;
 export const PUBLIC_AUDIT_V2_JOB_STATES = ["queued", "running", "complete", "incomplete", "failed"] as const;
 /** Fases en el orden real de ejecución del motor: una única fuente, la de core. */
 export const PUBLIC_AUDIT_V2_STAGES = PUBLIC_AUDIT_V2_PROGRESS_STAGES;
@@ -40,7 +41,8 @@ export type PublicAuditV2Job = {
   failureStage: (typeof PUBLIC_AUDIT_V2_STAGES)[number] | null;
   reportId: string | null;
 };
-export type PublicAuditV2Admitted = { hostname: string; jobId: string; state: "queued" | "running" };
+// complete/incomplete: informe de hace menos de 10 min; la API devuelve ese trabajo (FLW2-T6).
+export type PublicAuditV2Admitted = { hostname: string; jobId: string; state: "queued" | "running" | "complete" | "incomplete" };
 
 export type PublicAuditV2AdmissionErrorCode =
   | "invalid_input" | "hostname_percent_encoding" | "hostname_reserved_suffix" | "unavailable" | "capacity" | "domain_unavailable" | "rate_limited" | "http_error" | "invalid_response";
@@ -122,7 +124,7 @@ function classify(status: number, message: string): PublicAuditV2AdmissionErrorC
 function parseAdmitted(input: unknown, hostname: string): PublicAuditV2Admitted {
   if (!isRecord(input) || !hasExactKeys(input, ["hostname", "targetUrl", "state", "jobId"]) ||
       input.hostname !== hostname || input.targetUrl !== `https://${hostname}/` ||
-      (input.state !== "queued" && input.state !== "running") ||
+      !oneOf(ADMITTED_STATES, input.state) ||
       typeof input.jobId !== "string" || !UUID.test(input.jobId)) invalid();
   return { hostname, jobId: input.jobId.toLowerCase(), state: input.state };
 }

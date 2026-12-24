@@ -132,6 +132,22 @@ export const POSTGRES_INTEGRATION_STEPS = [
       "src/scan-admission-hostname.postgres.spec.ts",
     ),
   },
+  {
+    name: "public audit V2 failure stage PostgreSQL (migración 106)",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/public-audit-failure-stage.postgres.spec.ts",
+    ),
+  },
+  {
+    name: "public audit V2 recent report gate PostgreSQL (migración 107)",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/public-audit-recent-report.postgres.spec.ts",
+    ),
+  },
 ];
 
 export function runPostgresIntegration(

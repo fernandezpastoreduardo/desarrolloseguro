@@ -23,6 +23,13 @@ describe("PostgresPublicAuditV2RequestQueue", () => {
     expect(p.query).not.toHaveBeenCalled();
   });
 
+  it("returns the recent report job (complete or incomplete) instead of a new one (FLW2-T6)", async () => {
+    for (const state of ["complete", "incomplete"]) {
+      await expect(new PostgresPublicAuditV2RequestQueue(pool([{ outcome: state, job_id: JOB }]) as never).enqueue("example.org", "https://example.org/"))
+        .resolves.toEqual({ outcome: state, jobId: JOB });
+    }
+  });
+
   it("passes capacity through and rejects malformed responses", async () => {
     await expect(new PostgresPublicAuditV2RequestQueue(pool([{ outcome: "capacity_reached", job_id: null }]) as never).enqueue("a.org", "https://a.org/"))
       .resolves.toEqual({ outcome: "capacity_reached" });
