@@ -39,9 +39,11 @@ class PublicScanErrorContractController extends PublicScanController {
   }
 }
 
+// The rate-limit guard is overridden with an empty GUARDS_METADATA, as in the sibling HTTP harness.
+// Consequence: this suite does NOT detect regressions in that guard; its behaviour is not covered here.
 Reflect.defineMetadata(GUARDS_METADATA, [], PublicScanErrorContractController);
 
-/** The real controller and real service; only the storage port is replaced. The rate-limit guard is bypassed as in the sibling HTTP harness. */
+/** The real controller and real service; only the storage port is replaced. The rate-limit guard is overridden (see above). */
 @Module({
   controllers: [PublicScanErrorContractController],
   providers: [
@@ -104,7 +106,9 @@ describe("public scan error contract over HTTP (real controller and service)", (
     const text = await response.text();
 
     expect(response.status).toBe(400);
-    // Parser message text is returned as-is (see report); the response must not carry stack frames or file paths.
+    // The response must neither echo the received body fields nor carry stack frames or file paths.
+    expect(text).not.toContain('"targetUrl"');
+    expect(text).not.toContain("authorized\": true");
     expect(text).not.toMatch(/\s at |\/src\/|node_modules|\.ts:\d+/u);
     expect(store.requestOnDemandScan).not.toHaveBeenCalled();
   });
