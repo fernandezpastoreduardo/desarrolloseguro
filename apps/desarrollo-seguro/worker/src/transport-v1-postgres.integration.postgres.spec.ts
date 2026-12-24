@@ -7,6 +7,7 @@ import {
 } from "@desarrolloseguro/persistence";
 import { ScanJobProcessor } from "./scan-job-processor.js";
 import { IsolatedTransportV1Executor } from "./isolated-transport-v1-executor.js";
+import { hasSafeTestTarget } from "./postgres-test-target.js";
 
 const TEST_DATABASE_URL = process.env.DS_TEST_DATABASE_URL;
 const TEST_POSTGRES_ISOLATED = process.env.DS_TEST_POSTGRES_ISOLATED;
@@ -15,7 +16,9 @@ const CHILD_FIXTURE = fileURLToPath(
   new URL("../test/fixtures/transport-v1-executor-child.mjs", import.meta.url),
 );
 
-const describeIsolatedPostgres = hasSafeTestTarget() ? describe : describe.skip;
+const describeIsolatedPostgres = hasSafeTestTarget(TEST_POSTGRES_ISOLATED, TEST_DATABASE_URL)
+  ? describe
+  : describe.skip;
 
 describeIsolatedPostgres.sequential("transport-v1 child process and PostgreSQL", () => {
   let pool: Pool;
@@ -82,20 +85,3 @@ describeIsolatedPostgres.sequential("transport-v1 child process and PostgreSQL",
     );
   }
 });
-
-function hasSafeTestTarget(): boolean {
-  if (TEST_POSTGRES_ISOLATED !== "1" || !TEST_DATABASE_URL) return false;
-  try {
-    const url = new URL(TEST_DATABASE_URL);
-    const databaseName = decodeURIComponent(url.pathname.slice(1));
-    return (
-      (url.protocol === "postgres:" || url.protocol === "postgresql:") &&
-      ["localhost", "127.0.0.1", "::1"].includes(url.hostname) &&
-      databaseName.startsWith("development_security_test_") &&
-      url.search === "" &&
-      url.hash === ""
-    );
-  } catch {
-    return false;
-  }
-}
