@@ -205,6 +205,7 @@ const MIGRATIONS = [
   { version: "097_public_audit_reserved_hostname_suffix", file: "097_public_audit_reserved_hostname_suffix.sql" },
   { version: "098_public_audit_failure_category", file: "098_public_audit_failure_category.sql" },
   { version: "099_public_audit_failure_category_retention", file: "099_public_audit_failure_category_retention.sql" },
+  { version: "106_public_audit_failure_stage", file: "106_public_audit_failure_stage.sql" },
 ] as const;
 
 export const DEVELOPMENT_SECURITY_MIGRATION_COUNT = MIGRATIONS.length;

@@ -7,7 +7,11 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { normalizePublicAuditHostname } from "@desarrolloseguro/core";
-import { parsePublicAuditV2JobSnapshot, type PublicAuditV2JobSnapshot } from "./public-audit-v2-job-snapshot.js";
+import {
+  parsePublicAuditV2JobSnapshot,
+  toPublicAuditV2JobResponse,
+  type PublicAuditV2JobResponse,
+} from "./public-audit-v2-job-snapshot.js";
 import { validatePublicAuditV2TargetUrl } from "./public-audit-v2-target-url.js";
 import {
   PUBLIC_AUDIT_V2_JOB_READER,
@@ -51,7 +55,7 @@ export class PublicAuditV2AdmissionService {
     }
   }
 
-  async getJob(hostInput: unknown, jobIdInput: unknown): Promise<PublicAuditV2JobSnapshot> {
+  async getJob(hostInput: unknown, jobIdInput: unknown): Promise<PublicAuditV2JobResponse> {
     const hostname = normalizeRequestHostname(hostInput);
     if (typeof jobIdInput !== "string" || !UUID.test(jobIdInput)) {
       throw new BadRequestException("invalid_public_audit_v2_job_id");
@@ -59,7 +63,7 @@ export class PublicAuditV2AdmissionService {
     try {
       const row = await this.jobs.readJob(hostname, jobIdInput);
       if (row === null) throw new NotFoundException("public_audit_v2_job_not_found");
-      return parsePublicAuditV2JobSnapshot(row, hostname, jobIdInput);
+      return toPublicAuditV2JobResponse(parsePublicAuditV2JobSnapshot(row, hostname, jobIdInput));
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
       throw new ServiceUnavailableException(STORAGE_UNAVAILABLE);

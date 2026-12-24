@@ -238,7 +238,10 @@ async function executeClaim(
     }
     onActivity();
     progressWrites = progressWrites.then(async () => {
-      if (state.leaseLost || state.storeUnavailable || state.progressInvalid || processorController.signal.aborted) return;
+      // Una fase anunciada se escribe aunque el procesador ya esté abortado (plazo o parada): `fail` fija la fase del
+      // fallo a partir de la última escrita (FLW2-T4). Solo se omite tras perder el lease, un fallo de almacenamiento o
+      // un progreso inválido.
+      if (state.leaseLost || state.storeUnavailable || state.progressInvalid) return;
       let updated: boolean;
       try {
         updated = await dependencies.jobStore.updateProgress(claim.jobId, claim.leaseToken, progress);

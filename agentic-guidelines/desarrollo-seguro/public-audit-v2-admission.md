@@ -54,7 +54,9 @@ de lectura V2 sigue sin exponer ningún `POST`.
    - Respuesta, `Cache-Control: no-store`:
      `{ jobId, hostname, state: "queued"|"running"|"complete"|"incomplete"|"failed",
      queuedAt, startedAt|null, finishedAt|null, progress: {stage, code}|null,
-     errorCode|null, reportId|null }` (`progress` solo en `running`).
+     errorCode|null, reportId|null }` (`progress` solo en `running`). Además, `failureCategory` (solo en `failed`) y
+     `failureStage` (solo en `failed` con fase conocida; en el resto la clave no aparece): fase en la que se detuvo el
+     trabajo, según [pasos del progreso](public-audit-v2-progress-steps.md) §3 y §5.
    - Se valida cada fila: forma, estados y que `progress.stage`/`code` estén en
      las listas permitidas. Una fila inválida → 503, nunca datos crudos.
    - Trabajo inexistente o de otro hostname → 404.
@@ -77,6 +79,8 @@ de lectura V2 sigue sin exponer ningún `POST`.
   registrar con `domain-v5` (como la admisión de V1). No modifica filas existentes: no toca datos que use `/app/`.
   Una prueba de integración confirma que el estado V1 de un hostname registrado
   por V2 es el de un dominio sin informes.
+- Fase del fallo (FLW2-T4, migración 106): un trabajo `failed` conserva la fase de su último progreso válido en
+  `failure_stage`, fijada por trigger al pasar a `failed`; sin progreso válido, `null`. Relleno de los fallidos anteriores.
 - Las transiciones de la cola del Worker (reclamar, progreso, fallo) se ejercitan en la
   prueba de integración con el rol real `ds_worker`.
 
@@ -93,7 +97,8 @@ de lectura V2 sigue sin exponer ningún `POST`.
   agotarse, el botón «Seguir comprobando» reanuda el seguimiento.
 - Presenta los cuatro pasos reales ([pasos del progreso](public-audit-v2-progress-steps.md)): los anteriores al actual
   «Superado», los siguientes «Pendiente». Un trabajo terminado no publica etapa: todos «Superado». Un trabajo
-  fallido tampoco: todos «Sin información», salvo que la pantalla hubiera recibido ya el fallo de una fase.
+  fallido marca el paso de su `failureStage` como «No se completó» (FLW2-T4); sin fase, todos «Sin información», salvo que
+  la pantalla hubiera recibido ya el fallo de una fase (ver [pasos del progreso](public-audit-v2-progress-steps.md) §3).
 - Estado `complete`/`incomplete` con `reportId`: botón «Abrir el informe» (la apertura automática es UI-9b).
 - `failed`: muestra el motivo llano (`PROGRESS_FAILURE_REASONS`) y enlaces a solicitar de nuevo o al historial.
 - Respuesta 404 en el POST: «El análisis V2 todavía no está disponible».
