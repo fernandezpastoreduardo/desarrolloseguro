@@ -1,11 +1,90 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { observePrivacyBehavior, resolvePrivacyObservationStatus } from "./privacy-browser-observer.js";
 import { buildLegalCookieFindings } from "./privacy-legal-cookie-findings.js";
 import { assessFirstEntryPolicyAccessObservation } from "./privacy-first-entry-policy-access.js";
+import { parsePrivacyBrowserObservation } from "./privacy-browser-contract.js";
+
+// Solo se sustituye la captura Didomi: el resto del flujo mock de este fichero no cambia.
+const didomiCapture = vi.hoisted(() => ({ result: null as unknown }));
+vi.mock("./privacy-didomi-browser-capture.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./privacy-didomi-browser-capture.js")>();
+  return { ...actual, captureDidomiProcedure: vi.fn(async () => didomiCapture.result) };
+});
 
 const privacyLink = { hostname: "grumphya.com", path: "/privacidad", kind: "privacy" as const };
+const OBSERVER_REQUEST = { protocolVersion: 1 as const, requestId: "947dd0c9-564c-4a30-8ce3-efb4ecae9136", hostname: "grumphya.com" };
+const DIDOMI_CAPTURED = {
+  captureStatus: "complete",
+  detection: { status: "detected", distinctSignalKinds: ["sdk_global", "cookie_created_after_init"] },
+  sdkOrigin: "first_party_custom_domain",
+  sdkRequests: [{
+    ok: true,
+    record: {
+      url: "https://grumphya.com/didomi/loader.js",
+      initiator: "https://grumphya.com/",
+      responseStatus: 200,
+      configPresent: true,
+      capturedAt: "2026-12-23T22:15:00.000Z",
+    },
+  }],
+  cookiesCreatedAfterInit: ["didomi_token"],
+  didomiDcs: null,
+};
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("observador y captura Didomi (cableado y contrato)", () => {
+  beforeEach(() => { didomiCapture.result = null; });
+
+  it("sin indicio de Didomi la salida inicial no contiene la clave didomi (igual que antes)", async () => {
+    const browser = { newContext: vi.fn(async () => makeContext()), close: vi.fn(async () => undefined) };
+    const result = await observePrivacyBehavior(OBSERVER_REQUEST, {
+      proxyUrl: "http://privacy-egress:3128", launchBrowser: vi.fn(async () => browser as never) as never,
+    });
+
+    expect(result.initial).not.toHaveProperty("didomi");
+    expect(parsePrivacyBrowserObservation(result, { requestId: OBSERVER_REQUEST.requestId, hostname: "grumphya.com" }).status)
+      .toBe("complete");
+  });
+
+  it("con captura Didomi el resultado llega a initial.didomi y pasa el contrato del recorrido", async () => {
+    didomiCapture.result = DIDOMI_CAPTURED;
+    const browser = { newContext: vi.fn(async () => makeContext()), close: vi.fn(async () => undefined) };
+    const result = await observePrivacyBehavior(OBSERVER_REQUEST, {
+      proxyUrl: "http://privacy-egress:3128", launchBrowser: vi.fn(async () => browser as never) as never,
+    });
+
+    expect(result.initial.didomi).toEqual(DIDOMI_CAPTURED);
+    const parsed = parsePrivacyBrowserObservation(result, { requestId: OBSERVER_REQUEST.requestId, hostname: "grumphya.com" });
+    expect(parsed.initial.didomi).toEqual(DIDOMI_CAPTURED);
+  });
+
+  it("el contrato rechaza que una URL de Didomi lleve query o fragmento", async () => {
+    const withQuery = {
+      ...DIDOMI_CAPTURED,
+      sdkRequests: [{ ok: true, record: { ...DIDOMI_CAPTURED.sdkRequests[0]!.record, url: "https://grumphya.com/didomi/loader.js?uid=secreto" } }],
+    };
+    didomiCapture.result = withQuery;
+    const browser = { newContext: vi.fn(async () => makeContext()), close: vi.fn(async () => undefined) };
+    const result = await observePrivacyBehavior(OBSERVER_REQUEST, {
+      proxyUrl: "http://privacy-egress:3128", launchBrowser: vi.fn(async () => browser as never) as never,
+    });
+
+    expect(() => parsePrivacyBrowserObservation(result, { requestId: OBSERVER_REQUEST.requestId, hostname: "grumphya.com" }))
+      .toThrow("executor_response_invalid");
+  });
+
+  it("el contrato rechaza una forma de didomi fuera de la especificación", async () => {
+    didomiCapture.result = { ...DIDOMI_CAPTURED, captureStatus: "ok", extra: "no permitido" };
+    const browser = { newContext: vi.fn(async () => makeContext()), close: vi.fn(async () => undefined) };
+    const result = await observePrivacyBehavior(OBSERVER_REQUEST, {
+      proxyUrl: "http://privacy-egress:3128", launchBrowser: vi.fn(async () => browser as never) as never,
+    });
+
+    expect(() => parsePrivacyBrowserObservation(result, { requestId: OBSERVER_REQUEST.requestId, hostname: "grumphya.com" }))
+      .toThrow("executor_response_invalid");
+  });
+});
 
 describe("privacy browser observation status", () => {
   it("completes when each flow is evaluated or not applicable and capture is bounded", () => {

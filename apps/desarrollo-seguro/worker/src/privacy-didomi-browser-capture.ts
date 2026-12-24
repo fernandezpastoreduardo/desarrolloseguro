@@ -38,19 +38,25 @@ export interface PrivacyDidomiObservation {
   readonly didomiDcs: DidomiDcsClassification | null;
 }
 
+// Devuelve null si no hay indicio de Didomi (ni SDK ni petición candidata): en ese caso el observador
+// no añade initial.didomi y la salida es la de siempre. Un fallo de lectura sí devuelve captureStatus "failed".
 export async function captureDidomiProcedure(input: {
   readonly context: BrowserContext;
   readonly page: Page;
   readonly responses: readonly DidomiResponseRecord[];
-}): Promise<PrivacyDidomiObservation> {
+}): Promise<PrivacyDidomiObservation | null> {
   try {
     const baselineCookies = await readCookieNames(input.context, input.page.url());
     const baselineProbe = await readDidomiPageProbe(input.page);
     let probe = baselineProbe;
+    // Solo se espera a que el SDK se inicialice si ya hay un indicio (SDK o petición candidata).
+    const hasIndicio = (): boolean => probe.sdkGlobal || probe.configObject || input.responses.length > 0;
+    if (!hasIndicio()) return null;
     for (let poll = 0; poll < INIT_WAIT_POLLS && !probe.sdkGlobal; poll += 1) {
       await input.page.waitForTimeout(INIT_WAIT_POLL_MS);
       probe = await readDidomiPageProbe(input.page);
     }
+    if (!hasIndicio()) return null;
     const currentCookies = await readCookieNames(input.context, input.page.url());
 
     const cookieSignals = cookieSignalsCreatedAfterInit({
