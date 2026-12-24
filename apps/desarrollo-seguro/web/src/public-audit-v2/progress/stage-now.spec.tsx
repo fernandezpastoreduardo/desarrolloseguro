@@ -21,19 +21,25 @@ describe("StageNow", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Esperando turno" })).toBeInTheDocument();
   });
 
+  it("in the queue, does not claim there are other analyses ahead: the API does not say so", () => {
+    show({ state: "queued", startedAt: null });
+    expect(screen.getByText("Empezará solo; esta página sigue comprobando.")).toBeInTheDocument();
+    expect(screen.queryByText(/otros análisis/u)).not.toBeInTheDocument();
+  });
+
   it("never says queued while running: after a completed stage the next one is the current step", () => {
     show({ progress: { stage: "deterministic_checks", code: "completed" } });
     expect(screen.queryByText("En cola")).not.toBeInTheDocument();
     expect(screen.queryByText("Esperando turno")).not.toBeInTheDocument();
     expect(screen.getByText("Qué estamos comprobando")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Anotar qué ocurre" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Captura" })).toBeInTheDocument();
     expect(screen.queryByText(/Terminada/u)).not.toBeInTheDocument();
   });
 
   it("after the final stage completes, says the report is being left ready", () => {
     show({ progress: { stage: "assembly", code: "completed" } });
     expect(screen.getByText("En marcha")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Montar el informe" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Informe" })).toBeInTheDocument();
     expect(screen.getByText("Terminada la última fase. Estamos dejando el informe listo; esta página se actualiza sola.")).toBeInTheDocument();
   });
 
@@ -47,7 +53,7 @@ describe("StageNow", () => {
   it("keeps the current-step panel while a stage is in progress", () => {
     show({ progress: { stage: "capture", code: "started" } });
     expect(screen.getByText("Qué estamos comprobando")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Anotar qué ocurre" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Captura" })).toBeInTheDocument();
     expect(document.querySelector(".ds-stage-now__pulse")).toBeNull();
   });
 

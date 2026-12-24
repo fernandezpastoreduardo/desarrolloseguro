@@ -128,7 +128,7 @@ describe("paso de rechazo con respaldo de Luna (dobles)", () => {
     const interpret = vi.fn(async () => proposal());
     vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({ nodes: [OTHER] }));
 
-    const step = createPublicAuditV2RejectAfterObserve(undefined, vi.fn(), { retryDelayMs: 0, consentLuna: { enabled: false, interpret } });
+    const step = createPublicAuditV2RejectAfterObserve(undefined, vi.fn(), { retryDelayMs: 0, locatorV2: true, consentLuna: { enabled: false, interpret } });
     await expect(step(context)).resolves.toEqual({ status: "control_not_found" });
     expect(interpret).not.toHaveBeenCalled();
     expect(executePublicAuditConsentControlActionV1).not.toHaveBeenCalled();
@@ -145,7 +145,7 @@ describe("paso de rechazo con respaldo de Luna (dobles)", () => {
       .mockResolvedValue(capture());
     vi.mocked(executePublicAuditConsentControlActionV1).mockResolvedValue({ status: "not_applied", causeCode: "consent_control_stale" });
 
-    const step = createPublicAuditV2RejectAfterObserve(undefined, vi.fn(), { retryDelayMs: 0, consentLuna: { enabled: true, interpret } });
+    const step = createPublicAuditV2RejectAfterObserve(undefined, vi.fn(), { retryDelayMs: 0, locatorV2: true, consentLuna: { enabled: true, interpret } });
     await expect(step(context)).resolves.toEqual({ status: "click_not_applied" });
     expect(interpret).toHaveBeenCalledTimes(1);
     expect(executePublicAuditConsentControlActionV1).toHaveBeenCalledWith(expect.objectContaining({
@@ -159,7 +159,7 @@ describe("paso de rechazo con respaldo de Luna (dobles)", () => {
     const interpret = vi.fn(async () => proposal({ bannerPresence: "indeterminate" }));
     vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({ nodes: [OTHER] }));
 
-    const step = createPublicAuditV2RejectAfterObserve(undefined, vi.fn(), { retryDelayMs: 0, consentLuna: { enabled: true, interpret } });
+    const step = createPublicAuditV2RejectAfterObserve(undefined, vi.fn(), { retryDelayMs: 0, locatorV2: true, consentLuna: { enabled: true, interpret } });
     await expect(step(context)).resolves.toEqual({ status: "control_not_found" });
     expect(executePublicAuditConsentControlActionV1).not.toHaveBeenCalled();
   });
@@ -169,7 +169,7 @@ describe("paso de rechazo con respaldo de Luna (dobles)", () => {
     const interpret = vi.fn(async () => proposal());
     vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({ status: "failed", causeCode: "capture_protocol_failed", nodes: [] }));
 
-    const step = createPublicAuditV2RejectAfterObserve(undefined, vi.fn(), { retryDelayMs: 0, consentLuna: { enabled: true, interpret } });
+    const step = createPublicAuditV2RejectAfterObserve(undefined, vi.fn(), { retryDelayMs: 0, locatorV2: true, consentLuna: { enabled: true, interpret } });
     await expect(step(context)).resolves.toEqual({ status: "capture_failed" });
     expect(interpret).not.toHaveBeenCalled();
   });

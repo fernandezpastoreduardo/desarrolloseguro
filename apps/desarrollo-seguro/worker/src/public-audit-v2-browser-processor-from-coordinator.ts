@@ -19,6 +19,8 @@ export type CreatePublicAuditV2BrowserProcessorFromCoordinatorOptions = {
   coordinator: PublicAuditV2BrowserCoordinatorSocketOptions;
   catalog: PublicAuditTrackerCatalogV2;
   onProgress(progress: { stage: string; code: string }): void;
+  /** Aviso de paso interno terminado, para el plazo sin avance del bucle. */
+  onActivity?(): void;
   /** Transporte inyectable para pruebas; en producción se crea el socket protegido a partir de `coordinator`. */
   exchange?: PublicAuditV2BrowserCoordinatorExchange;
   /** Pide `afterReject` a la observación del coordinador (paso 2a). Apagado por defecto. */
@@ -51,6 +53,7 @@ export function createPublicAuditV2BrowserProcessorFromCoordinator(
     runner: options.runner,
     catalog: options.catalog,
     onProgress: options.onProgress,
+    ...(options.onActivity === undefined ? {} : { onActivity: options.onActivity }),
     afterReject: options.afterReject,
     cookieless: options.cookieless,
     legitimateInterestOptions: options.legitimateInterestOptions,

@@ -89,7 +89,8 @@ export function classifyDockerCommandFailure(output: string): RuntimeDiagnosticC
   if (/cannot connect to the docker daemon|error during connect|is the docker daemon running/u.test(normalized)) {
     return "docker_daemon_unavailable";
   }
-  if (/removal is already in progress|being removed/u.test(normalized)) {
+  // El daemon responde «removal of container <nombre> is already in progress» (el nombre va en medio).
+  if (/removal (?:of [^\n]*? )?is already in progress|being removed/u.test(normalized)) {
     return "docker_removal_in_progress";
   }
   if (/volume(?: .*?)? is in use|resource is in use|device or resource busy/u.test(normalized)) {

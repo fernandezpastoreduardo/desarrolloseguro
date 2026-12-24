@@ -52,7 +52,7 @@ function harness() {
   return { context };
 }
 
-const createStep = () => createPublicAuditV2RejectAfterObserve(undefined, vi.fn(), { retryDelayMs: 0 });
+const createStep = () => createPublicAuditV2RejectAfterObserve(undefined, vi.fn(), { retryDelayMs: 0, locatorV2: true });
 
 describe("recuperación acotada antes del clic (reintentos sin clic)", () => {
   beforeEach(() => {
@@ -116,7 +116,7 @@ describe("recuperación acotada antes del clic (reintentos sin clic)", () => {
     const { context } = harness();
     vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({ nodes: [NO_CONTROL_NODE] }));
 
-    await expect(createPublicAuditV2RejectAfterObserve(undefined, vi.fn(), { retryDelayMs: 0 })({ ...context, remainingMs: 0 }))
+    await expect(createPublicAuditV2RejectAfterObserve(undefined, vi.fn(), { retryDelayMs: 0, locatorV2: true })({ ...context, remainingMs: 0 }))
       .resolves.toEqual({ status: "control_not_found" });
     expect(capturePublicAuditConsentUiV1).toHaveBeenCalledTimes(1);
   });

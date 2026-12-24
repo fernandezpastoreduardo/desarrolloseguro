@@ -97,7 +97,7 @@ function createPublicAuditV2BrowserProcessorFactory(
   transportFactsEnabled: boolean,
 ): ProcessorFactory {
   let catalog: PublicAuditTrackerCatalogV2 | undefined;
-  return (onProgress) => {
+  return (onProgress, onActivity) => {
     catalog ??= createDefaultPublicAuditTrackerCatalogV2();
     return createPublicAuditV2BrowserProcessorFromCoordinator({
       runner: dependencies.transportRunner,
@@ -113,6 +113,7 @@ function createPublicAuditV2BrowserProcessorFactory(
       scoreV3,
       transportFactsEnabled,
       onProgress: (progress) => onProgress(progress),
+      onActivity,
     });
   };
 }

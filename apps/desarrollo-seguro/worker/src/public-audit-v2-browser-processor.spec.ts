@@ -65,6 +65,8 @@ function processor(options: {
   legitimateInterestOptions?: boolean;
   consentStage?: boolean;
   readCookiePolicy?: (input: unknown) => Promise<unknown>;
+  measurePerformance?: () => Promise<never>;
+  onActivity?: () => void;
   observe?: (targetUrl: string, signal: AbortSignal, options: { afterReject: boolean; consentStage?: boolean }) => Promise<PublicAuditV2BrowserObservation>;
 }) {
   const onProgress = vi.fn();
@@ -80,6 +82,8 @@ function processor(options: {
     legitimateInterestOptions: options.legitimateInterestOptions,
     consentStage: options.consentStage,
     ...(options.readCookiePolicy === undefined ? {} : { readCookiePolicy: options.readCookiePolicy as never }),
+    ...(options.measurePerformance === undefined ? {} : { measurePerformance: options.measurePerformance }),
+    ...(options.onActivity === undefined ? {} : { onActivity: options.onActivity }),
     catalog: CATALOG,
     onProgress,
     now: clock(),
@@ -365,6 +369,33 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
     });
     const result = await instance.execute(CLAIM, signal());
     expect(result).toEqual({ outcome: "failed", analysisId: CLAIM.analysisId, failureCode: "report_validation_failed", stage: "assembly", failureCause: "assembly_failed" });
+  });
+
+  it("records the safe exception name and message of an assembly failure without cookie or host data", async () => {
+    const written: string[] = [];
+    const spy = vi.spyOn(process.stderr, "write").mockImplementation((chunk: string | Uint8Array) => {
+      written.push(String(chunk));
+      return true;
+    });
+    try {
+      const { instance } = processor({
+        observe: async () => observed({
+          cookies: [
+            { ...analyticsCookie, name: "sid", domain: "example.org" },
+            { ...analyticsCookie, name: "sid", domain: "example.org", session: true },
+          ],
+        }),
+      });
+      await instance.execute(CLAIM, signal());
+    } finally {
+      spy.mockRestore();
+    }
+    const lines = written.join("").split("\n").filter((line) => line.includes("public_audit_stage_error"));
+    expect(lines).toHaveLength(1);
+    const event = JSON.parse(lines[0]!) as Record<string, unknown>;
+    expect(event).toMatchObject({ type: "public_audit_stage_error", stage: "assembly", errorName: expect.any(String), errorMessage: expect.any(String) });
+    expect(lines[0]).not.toContain("sid");
+    expect(lines[0]).not.toContain("example.org");
   });
 
   it("paso 2b-ii: a non-applied afterReject publishes nothing in the rejected phase", async () => {
@@ -927,5 +958,22 @@ describe("createPublicAuditV2BrowserProcessor consent stage diagnosis (spec no a
       decision: { status: "indeterminate", motive: "observation_failed", detail: null },
     });
     expect(JSON.stringify(result)).not.toContain("secret internal detail");
+  });
+});
+
+// Spec: agentic-guidelines/desarrollo-seguro/public-audit-v2-stalled-job.md
+describe("createPublicAuditV2BrowserProcessor activity signal", () => {
+  it("reports activity after each coordinator call, also a failed one, so a long consent phase is not a stall", async () => {
+    const onActivity = vi.fn();
+    const { instance, observe } = processor({
+      consentStage: true,
+      onActivity,
+      measurePerformance: async () => { throw new Error("performance failed"); },
+    });
+
+    await instance.execute(CLAIM, signal());
+
+    expect(observe).toHaveBeenCalledTimes(3);
+    expect(onActivity).toHaveBeenCalledTimes(4);
   });
 });

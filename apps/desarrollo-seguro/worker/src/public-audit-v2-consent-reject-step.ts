@@ -43,10 +43,17 @@ const REJECT_INTENT = "reject_consent";
  */
 const REJECT_CAPTURE_OPTIONS = {
   includeDomIds: true,
-  includeMeasures: true,
   includeScreenshot: false,
   projection: "reject_controls",
 } as const;
+
+/**
+ * Opciones de captura del paso. Con el localizador v2 se pide además la medición de visibilidad de botones y enlaces
+ * (`includeMeasures`); con la bandera apagada la captura es exactamente la de siempre, sin medición.
+ */
+function rejectCaptureOptions(settings: RejectStepSettings): typeof REJECT_CAPTURE_OPTIONS & { includeMeasures?: true } {
+  return settings.locatorV2 ? { ...REJECT_CAPTURE_OPTIONS, includeMeasures: true } : REJECT_CAPTURE_OPTIONS;
+}
 
 /** Diagnóstico seguro de una captura no completa: solo estado, causa cerrada y recuento. Nunca datos de la página. */
 export type PublicAuditV2RejectCaptureDiagnostic = {
@@ -65,17 +72,22 @@ const writeStderrDiagnostic: PublicAuditV2RejectDiagnosticWriter = (diagnostic) 
   process.stderr.write(`${JSON.stringify(diagnostic)}\n`);
 };
 
-/** Opciones de la fábrica. `retryDelayMs` (750 ms por defecto) solo se cambia en pruebas. */
+/**
+ * Opciones de la fábrica. `retryDelayMs` (750 ms por defecto) solo se cambia en pruebas. `locatorV2` (apagado por defecto)
+ * activa el segundo nivel, el descarte de controles ocultos medidos y los reintentos; lo fija el ejecutor desde
+ * `DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED` (ver `public-audit-v2-consent-locator-config.ts`).
+ */
 export type PublicAuditV2RejectStepOptions = {
   retryDelayMs?: number;
-  /** Respaldo con Luna (spec 2026-12-24). Apagado salvo `enabled: true`; el entrypoint lo activa con la bandera de entorno. */
+  locatorV2?: boolean;
+  /** Respaldo con Luna (spec 2026-12-24). Apagado salvo `enabled: true`. Ningún entrypoint lo pasa todavía: sin cablear. */
   consentLuna?: ConsentLunaSettings;
 };
 
 /** Respaldo con Luna: bandera, intérprete inyectado y presupuesto (por defecto, el del proceso). */
 type ConsentLunaSettings = { enabled: boolean; interpret: PublicAuditV2ConsentLunaInterpreter; budget?: ConsentLunaBudget };
 
-type RejectStepSettings = { retryDelayMs: number; consentLuna: ConsentLunaSettings | undefined };
+type RejectStepSettings = { retryDelayMs: number; locatorV2: boolean; consentLuna: ConsentLunaSettings | undefined };
 
 /** Intentos antes del clic: 1 inicial y 2 reintentos (spec «Recuperación acotada antes del clic»). */
 const MAX_LOCATE_ATTEMPTS = 3;
@@ -91,6 +103,7 @@ export function createPublicAuditV2RejectAfterObserve(
 ): PublicAuditV2AfterObserve {
   const settings: RejectStepSettings = {
     retryDelayMs: options.retryDelayMs ?? DEFAULT_LOCATE_RETRY_DELAY_MS,
+    locatorV2: options.locatorV2 === true,
     consentLuna: options.consentLuna,
   };
   return (context) => runRejectStep(context, now, writeDiagnostic, settings);
@@ -147,6 +160,7 @@ async function openSecondLevel(
   deadline: number,
   outcome: LocateOutcome,
   writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
+  settings: RejectStepSettings,
 ): Promise<LocateOutcome> {
   if (outcome.kind === "located" || outcome.status !== "control_not_found" || outcome.snapshot === undefined) return outcome;
   const { page, signal } = context;
@@ -166,7 +180,7 @@ async function openSecondLevel(
     allowedIntents: [OPEN_INTENT],
     expectedPhase: "before_consent",
     captureCurrent: async () => {
-      const current = await capturePublicAuditConsentUiV1({ page, session, ...REJECT_CAPTURE_OPTIONS });
+      const current = await capturePublicAuditConsentUiV1({ page, session, ...rejectCaptureOptions(settings) });
       if (current.status !== "complete") writeDiagnostic(captureDiagnostic("before_verify", current));
       divTargets = await readDivRejectControlTargets(session, current.viewport);
       return { ...current, nodes: withDivTargets(current.nodes, divTargets) };
@@ -176,7 +190,7 @@ async function openSecondLevel(
   if (action.status === "not_applied") return { kind: "failed", status: "click_not_applied" };
   if (action.status === "uncertain") return { kind: "failed", status: "click_uncertain" };
   // Tras la apertura: una sola captura nueva. Sin rechazo visible, el resultado es control_not_found.
-  return await captureAndLocate(context, session, writeDiagnostic);
+  return await captureAndLocate(context, session, writeDiagnostic, settings);
 }
 
 /** Una pasada de captura, lectura de candidatos sin rol y localización. No hace clic. */
@@ -184,9 +198,10 @@ async function captureAndLocate(
   context: PublicAuditV2AfterObserveContext,
   session: CDPSession,
   writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
+  settings: RejectStepSettings,
 ): Promise<LocateOutcome> {
   const { page } = context;
-  const capture = await capturePublicAuditConsentUiV1({ page, session, ...REJECT_CAPTURE_OPTIONS });
+  const capture = await capturePublicAuditConsentUiV1({ page, session, ...rejectCaptureOptions(settings) });
   if (capture.status !== "complete") {
     writeDiagnostic(captureDiagnostic("before_click", capture));
     return { kind: "failed", status: "capture_failed" };
@@ -195,7 +210,7 @@ async function captureAndLocate(
   // Controles sin rol (DIV con texto de consentimiento dentro de un contenedor de cookies visible): se añaden como nodos de
   // botón verificados en la página. Un fallo de lectura de esos candidatos no aborta: simplemente no aportan candidatos.
   const divTargets = await readDivRejectControlTargets(session, capture.viewport);
-  const nodes = withDivTargets(shownNodes(capture.nodes, capture.viewport), divTargets);
+  const nodes = withDivTargets(settings.locatorV2 ? shownNodes(capture.nodes, capture.viewport) : capture.nodes, divTargets);
   const location = locatePublicAuditV2RejectControl(nodes);
   if (location.status === "not_found") {
     return { kind: "failed", status: "control_not_found", snapshot: { capture, divTargets, nodes } };
@@ -215,15 +230,18 @@ async function locateWithRetries(
   session: CDPSession,
   deadline: number,
   writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
-  retryDelayMs: number,
+  settings: RejectStepSettings,
 ): Promise<LocateOutcome> {
-  let outcome = await captureAndLocate(context, session, writeDiagnostic);
-  for (let attempt = 1; outcome.kind === "failed" && attempt < MAX_LOCATE_ATTEMPTS; attempt++) {
+  // Sin el localizador v2 hay una sola pasada de captura y localización, como en la rama principal.
+  const maxAttempts = settings.locatorV2 ? MAX_LOCATE_ATTEMPTS : 1;
+  const { retryDelayMs } = settings;
+  let outcome = await captureAndLocate(context, session, writeDiagnostic, settings);
+  for (let attempt = 1; outcome.kind === "failed" && attempt < maxAttempts; attempt++) {
     if (!RETRYABLE_BEFORE_CLICK.includes(outcome.status)) break;
     if (context.signal.aborted || deadline - performance.now() <= retryDelayMs) break;
     await new Promise<void>((resolve) => setTimeout(resolve, retryDelayMs));
     if (context.signal.aborted) break;
-    outcome = await captureAndLocate(context, session, writeDiagnostic);
+    outcome = await captureAndLocate(context, session, writeDiagnostic, settings);
   }
   return outcome;
 }
@@ -239,14 +257,15 @@ async function locateWithConsentLuna(
   deadline: number,
   outcome: LocateOutcome,
   writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
-  luna: ConsentLunaSettings | undefined,
+  settings: RejectStepSettings,
 ): Promise<LocateOutcome> {
+  const luna = settings.consentLuna;
   if (outcome.kind === "located" || luna === undefined || !luna.enabled) return outcome;
   if (outcome.status !== "control_not_found" && outcome.status !== "control_ambiguous") return outcome;
   const remainingMs = deadline - performance.now();
   if (context.signal.aborted || remainingMs <= 0) return outcome;
 
-  const capture = await capturePublicAuditConsentUiV1({ page: context.page, session, ...REJECT_CAPTURE_OPTIONS, includeScreenshot: true });
+  const capture = await capturePublicAuditConsentUiV1({ page: context.page, session, ...rejectCaptureOptions(settings), includeScreenshot: true });
   if (capture.status !== "complete" || capture.screenshot === null) {
     writeDiagnostic(captureDiagnostic("before_click", capture));
     return outcome;
@@ -279,9 +298,9 @@ async function rejectAndRead(
   settings: RejectStepSettings,
 ): Promise<PublicAuditV2AfterReject> {
   const { page, signal } = context;
-  const retried = await locateWithRetries(context, session, deadline, writeDiagnostic, settings.retryDelayMs);
-  const opened = await openSecondLevel(context, session, deadline, retried, writeDiagnostic);
-  const outcome = await locateWithConsentLuna(context, session, deadline, opened, writeDiagnostic, settings.consentLuna);
+  const retried = await locateWithRetries(context, session, deadline, writeDiagnostic, settings);
+  const opened = settings.locatorV2 ? await openSecondLevel(context, session, deadline, retried, writeDiagnostic, settings) : retried;
+  const outcome = await locateWithConsentLuna(context, session, deadline, opened, writeDiagnostic, settings);
   if (outcome.kind === "failed") return { status: outcome.status };
   const { capture, nodes, location, node } = outcome.located;
   let divTargets = outcome.located.divTargets;
@@ -314,7 +333,7 @@ async function rejectAndRead(
       allowedIntents: [REJECT_INTENT],
       expectedPhase: "before_consent",
       captureCurrent: async () => {
-        const current = await capturePublicAuditConsentUiV1({ page, session, ...REJECT_CAPTURE_OPTIONS });
+        const current = await capturePublicAuditConsentUiV1({ page, session, ...rejectCaptureOptions(settings) });
         if (current.status !== "complete") writeDiagnostic(captureDiagnostic("before_verify", current));
         divTargets = await readDivRejectControlTargets(session, current.viewport);
         return { ...current, nodes: withDivTargets(current.nodes, divTargets) };

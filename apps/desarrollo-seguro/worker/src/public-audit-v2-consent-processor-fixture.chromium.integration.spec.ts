@@ -205,7 +205,7 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("CAP2 public audit V2 p
           outputLine = written;
         },
         writeProgressLine: (progressLine) => onProgressLine?.(progressLine.trimEnd()),
-        createAfterObserve: () => createPublicAuditV2RejectAfterObserve(),
+        createAfterObserve: () => createPublicAuditV2RejectAfterObserve(undefined, undefined, { locatorV2: true }),
         proxyUrl,
         observe: (options) => observePublicAuditV2BeforeChoice({
           ...options, signal: new AbortController().signal, launcher: testLauncher, quietWindowMs: QUIET_WINDOW_MS,
