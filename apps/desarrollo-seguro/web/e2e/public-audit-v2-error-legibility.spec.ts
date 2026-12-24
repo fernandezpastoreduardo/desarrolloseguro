@@ -59,6 +59,11 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(historyError).toHaveText("Escribe un dominio público válido.");
       expect(await contrast(historyError)).toBeGreaterThanOrEqual(MIN_CONTRAST);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+      await page.getByLabel("Dominio").fill("intranet.local");
+      await page.getByRole("button", { name: "Buscar informes" }).click();
+      await expect(historyError).toContainText("no se admiten nombres de host ni sufijos reservados");
+      expect(await contrast(historyError)).toBeGreaterThanOrEqual(MIN_CONTRAST);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
       if (process.env.WB2_SHOTS !== undefined) {
         await page.screenshot({ path: `${process.env.WB2_SHOTS}/historial-error-${colorScheme}-${width}.png` });
         await page.goto("/app/v2/");

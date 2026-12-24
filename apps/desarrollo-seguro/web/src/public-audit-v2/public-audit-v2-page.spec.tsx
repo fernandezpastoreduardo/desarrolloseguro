@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { HOSTNAME_PERCENT_ENCODING_MESSAGE, HOSTNAME_RESERVED_SUFFIX_MESSAGE } from "@desarrolloseguro/core/public-audit-hostname";
 import { PublicAuditV2ReadApiError } from "./public-audit-v2-api.js";
 import { PublicAuditV2Page, type PublicAuditV2ReadApi } from "./public-audit-v2-page.js";
 
@@ -241,10 +242,24 @@ describe("public audit V2 entry", () => {
     const api = createReadApi({});
     render(<PublicAuditV2Page api={api} />);
 
-    fireEvent.change(screen.getByLabelText("Dominio"), { target: { value: "localhost" } });
+    fireEvent.change(screen.getByLabelText("Dominio"), { target: { value: "sin punto" } });
     fireEvent.click(screen.getByRole("button", { name: "Buscar informes" }));
 
     expect(await screen.findByRole("alert", undefined, ASYNC_WAIT)).toHaveTextContent("Escribe un dominio público válido.");
+    expect(api.loadHistory).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["intranet.local", HOSTNAME_RESERVED_SUFFIX_MESSAGE],
+    ["ex%41mple.com", HOSTNAME_PERCENT_ENCODING_MESSAGE],
+  ])("explains why the history form rejects %s without requesting history", async (input, message) => {
+    const api = createReadApi({});
+    openHistoryView();
+    render(<PublicAuditV2Page api={api} />);
+    fireEvent.change(screen.getByLabelText("Dominio"), { target: { value: input } });
+    fireEvent.click(screen.getByRole("button", { name: "Buscar informes" }));
+
+    expect(await screen.findByRole("alert", undefined, ASYNC_WAIT)).toHaveTextContent(message);
     expect(api.loadHistory).not.toHaveBeenCalled();
   });
 });

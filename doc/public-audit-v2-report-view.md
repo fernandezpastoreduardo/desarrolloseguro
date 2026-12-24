@@ -104,7 +104,7 @@ Escribe un dominio y pulsa **Buscar informes**: verás hasta 12 informes, del m�
 
 ## Mensajes de error
 
-Los errores de «Solicitar análisis» y «Consultar historial» y el aviso de informe no válido se escriben en rojo oscuro en el tema claro y en rojo claro en el oscuro, sobre un fondo rojizo suave, con contraste de al menos 4,5:1.
+Los errores de «Solicitar análisis» y «Consultar historial» y el aviso de informe no válido se escriben en rojo oscuro en el tema claro y en rojo claro en el oscuro, sobre un fondo rojizo suave, con contraste de al menos 4,5:1. Si el dominio escrito usa un sufijo reservado (como `.local`) o el carácter `%`, «Consultar historial» explica ese motivo, igual que «Solicitar análisis».
 
 ## Para quien desarrolla
 

@@ -9,6 +9,7 @@ import {
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { loadPublicAuditReportChunk, type PublicAuditReportChunk } from "./report/load-report-chunk.js";
 import { PublicAuditV2Frame } from "./public-audit-v2-frame.js";
+import { hostnameInputErrorCode } from "./public-audit-v2-hostname-input.js";
 import {
   buildHistoryHref,
   buildReportHref,
@@ -92,8 +93,9 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
     let canonicalHostname: string;
     try {
       canonicalHostname = normalizePublicAuditHostname(hostname.trim());
-    } catch {
-      setState({ kind: "history-error", message: "Escribe un dominio público válido." });
+    } catch (error) {
+      const rejected = new PublicAuditV2ReadApiError(hostnameInputErrorCode(error));
+      setState({ kind: "history-error", message: getSafeErrorMessage(rejected, false) });
       return;
     }
     setHostname(canonicalHostname);
