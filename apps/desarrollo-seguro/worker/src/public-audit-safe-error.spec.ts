@@ -4,16 +4,28 @@ import { safeErrorSummary, writeSafeStageError } from "./public-audit-safe-error
 afterEach(() => vi.restoreAllMocks());
 
 describe("safeErrorSummary", () => {
-  it("keeps a closed built-in name and a simple message", () => {
-    expect(safeErrorSummary(new TypeError("Unexpected token"))).toEqual({ errorName: "TypeError", errorMessage: "Unexpected token" });
+  it("keeps a closed built-in name and a known own code", () => {
+    expect(safeErrorSummary(new TypeError("runtime_cleanup_failed"))).toEqual({ errorName: "TypeError", errorMessage: "runtime_cleanup_failed" });
+  });
+
+  it.each([
+    ["cookie sid domain example.org"],
+    ["connect ECONNREFUSED 203.0.113.7:443"],
+    ["Set-Cookie: sid=abc123"],
+    ["request_aborted by example.org"],
+    ["Unexpected token"],
+  ])("redacts a message that is not in the closed list of own messages: %s", (message) => {
+    const summary = safeErrorSummary(new Error(message));
+    expect(summary.errorMessage).toBe("redacted");
+    expect(JSON.stringify(summary)).not.toMatch(/example\.org|203\.0\.113\.7|sid|cookie/iu);
   });
 
   it("replaces custom names with a closed placeholder", () => {
     class ScanSecretError extends Error {
       override name = "ScanSecretError";
     }
-    expect(safeErrorSummary(new ScanSecretError("boom"))).toEqual({ errorName: "CustomError", errorMessage: "boom" });
-    expect(safeErrorSummary(new (class extends Error {})("plain"))).toEqual({ errorName: "Error", errorMessage: "plain" });
+    expect(safeErrorSummary(new ScanSecretError("request_aborted"))).toEqual({ errorName: "CustomError", errorMessage: "request_aborted" });
+    expect(safeErrorSummary(new (class extends Error {})("request_aborted"))).toEqual({ errorName: "Error", errorMessage: "request_aborted" });
   });
 
   it.each([
@@ -36,10 +48,10 @@ describe("safeErrorSummary", () => {
 describe("writeSafeStageError", () => {
   it("writes one JSON line with the stage and the safe summary", () => {
     const write = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
-    writeSafeStageError("processor", new RangeError("bad range"));
+    writeSafeStageError("processor", new RangeError("request_aborted"));
     expect(write).toHaveBeenCalledTimes(1);
     expect(JSON.parse(String(write.mock.calls[0]?.[0]))).toEqual({
-      type: "public_audit_stage_error", stage: "processor", errorName: "RangeError", errorMessage: "bad range",
+      type: "public_audit_stage_error", stage: "processor", errorName: "RangeError", errorMessage: "request_aborted",
     });
   });
 
