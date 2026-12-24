@@ -110,7 +110,8 @@ describe("presentProgress", () => {
   });
 
   it("failed sin categoría (trabajo anterior) muestra la causa genérica", () => {
-    expect(presentProgress(job({ state: "failed" }), NOW).failure?.cause).toBe("No se pudo determinar la causa del fallo de la observación.");
+    expect(presentProgress(job({ state: "failed" }), NOW).failure?.cause)
+      .toBe("No se pudo determinar la causa del fallo de la observación. Esta comprobación no se ha podido evaluar.");
   });
 
   it("no incluye porcentajes ni estimaciones en ningún texto", () => {

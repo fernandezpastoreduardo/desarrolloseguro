@@ -2,7 +2,7 @@ import { PUBLIC_AUDIT_V2_FAILURE_CATEGORIES, type PublicAuditV2FailureCategory }
 import { describe, expect, it } from "vitest";
 import { explainFailure, FAILURE_COMMON_PHRASE, FAILURE_NO_REPORT_TEXT } from "./failure-explanation.js";
 
-const GENERIC = "No se pudo determinar la causa del fallo de la observación.";
+const GENERIC = "No se pudo determinar la causa del fallo de la observación. Esta comprobación no se ha podido evaluar.";
 const COMMON = FAILURE_COMMON_PHRASE;
 const APPROVED: Partial<Record<PublicAuditV2FailureCategory, string>> = {
   network_error: `No se pudo establecer la conexión con el servidor durante la observación. La comprobación no permite determinar si el sitio estaba disponible desde otra red. ${COMMON}`,

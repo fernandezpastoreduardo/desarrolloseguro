@@ -141,7 +141,7 @@ Reglas de estado de la nota (T6a):
 
 - **Nota no disponible:** si la observación esencial no está completa, la nota es `null` con motivo `essential_observation_incomplete`, como en la rúbrica vigente. Si ninguna dimensión es puntuada (todas «no evaluada» o «no aplica»), la nota es `null` con motivo `no_evaluable_dimensions`.
 - **Cobertura:** porcentaje del peso base de las dimensiones evaluadas sobre el peso base total. «No aplica» cuenta como evaluada; «no evaluada» no. Los pesos base de cobertura son los de la tabla, no los efectivos de rendimiento bajo.
-- **Completitud:** `parcial` si existe alguna etapa `indeterminate`; `completa` en otro caso. «No aplica» en una etapa no la vuelve parcial.
+- **Completitud:** `parcial` si existe alguna etapa `indeterminate` o alguna dimensión «no evaluada» (dictamen 37, punto 8: «parte no evaluada: sí afecta»); `completa` en otro caso. «No aplica» en una etapa o dimensión no la vuelve parcial.
 - **Provisional:** nota existente con completitud parcial. Se rotula «provisional» y no admite sello. Un 100/100 con etapas indeterminadas no es una evaluación completa.
 - **Sello permitido:** solo si hay nota, completitud completa y todas las dimensiones evaluadas (cobertura 100).
 

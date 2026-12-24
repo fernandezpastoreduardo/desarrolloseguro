@@ -29,7 +29,7 @@ describe("Literales de la etapa de consentimiento (dictamen n.º 16, A, B y C)",
 
   it("A1, texto común de C y C1 (solo el primer literal), exactos", () => {
     expect(CONSENT_STAGE_MOTIVE_COPY.no_unexempt_cookies_two_loads.paragraphs).toEqual([
-      "Durante las dos cargas independientes realizadas no se han identificado tecnologías sujetas a consentimiento ni mecanismos destinados a gestionarlo. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.",
+      "Durante las dos cargas independientes realizadas no se identificaron tecnologías sujetas a consentimiento ni mecanismos destinados a gestionarlo. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.",
     ]);
     expect(CONSENT_STAGE_INDETERMINATE_COMMON).toBe(
       "No ha sido posible completar esta comprobación con la información obtenida. No se dispone de evidencia suficiente para emitir una conclusión sobre los aspectos pendientes de evaluación.",
@@ -39,17 +39,38 @@ describe("Literales de la etapa de consentimiento (dictamen n.º 16, A, B y C)",
     ]);
   });
 
-  it("B2 y B3 conservan sus dos párrafos; B1 uno", () => {
+  it("B2 conserva sus dos párrafos; B1 y B3 un único literal del dictamen 37", () => {
     expect(CONSENT_STAGE_MOTIVE_COPY.consent_control_located.paragraphs).toHaveLength(1);
     expect(CONSENT_STAGE_MOTIVE_COPY.unexempt_cookies_normal_flow.paragraphs).toHaveLength(2);
-    expect(CONSENT_STAGE_MOTIVE_COPY.cookie_policy_not_located.paragraphs).toHaveLength(2);
+    expect(CONSENT_STAGE_MOTIVE_COPY.cookie_policy_not_located.paragraphs).toEqual([
+      "No se localizó información específica sobre el uso de cookies y tecnologías similares en los elementos examinados durante el análisis. Este resultado no permite determinar si dicha información está disponible por otros medios.",
+    ]);
+  });
+
+  it("C12 termina con el literal aprobado del dictamen 37, punto 3", () => {
+    expect(CONSENT_STAGE_MOTIVE_COPY.cookie_policy_located_unread.paragraphs).toEqual([
+      "Se localizó una referencia a la información sobre cookies del sitio, pero no fue posible acceder a su contenido.",
+    ]);
+  });
+
+  it("CAP4 «No evaluada» (dictamen 37, punto 3): etiqueta y literal propios, sin texto común de «No concluyente»", () => {
+    expect(CONSENT_STAGE_MOTIVE_COPY.reject_observation_not_evaluated).toEqual({
+      status: "indeterminate",
+      source: "Dictamen n.º 37, punto 3 (CAP4)",
+      label: "No evaluada",
+      paragraphs: [
+        "No se realizó esta comprobación y no existe resultado para esta etapa. La nota global, si se muestra, es provisional y no incorpora esta comprobación.",
+      ],
+    });
   });
 
   it("hay texto para los 19 motivos cerrados y ninguno extra", () => {
     expect(Object.keys(CONSENT_STAGE_MOTIVE_COPY).sort()).toEqual([...PUBLISHED_CONSENT_STAGE_MOTIVES_V2].sort());
   });
 
-  it.each(PUBLISHED_CONSENT_STAGE_MOTIVES_V2)("%s: cada párrafo aparece literal en el dictamen y su fuente está indicada", (motive) => {
+  // El motivo «No evaluada» (CAP4) procede del dictamen 37, que no está en el repositorio: se fija en la prueba anterior.
+  it.each(PUBLISHED_CONSENT_STAGE_MOTIVES_V2.filter((m) => !CONSENT_STAGE_MOTIVE_COPY[m].source.startsWith("Dictamen n.º 37")))(
+    "%s: cada párrafo aparece literal en el dictamen y su fuente está indicada", (motive) => {
     const copy = CONSENT_STAGE_MOTIVE_COPY[motive];
     expect(copy.source).toMatch(/^Dictamen n\.º 16, [ABC]\d?/u);
     expect(copy.paragraphs.length).toBeGreaterThan(0);

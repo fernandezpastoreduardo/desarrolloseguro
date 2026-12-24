@@ -111,7 +111,10 @@ export function assessPublicAuditScoreV3(input: ScoreInput): ScoreResult {
   const rawScore = unavailableReason === null ? Math.round(weightedSum / scoredWeight) : null;
   const score = rawScore === null ? null : Math.min(rawScore, appliedCap ?? 100);
 
-  const partial = input.stages.some((stage) => stage.state === "indeterminate");
+  // Dictamen 37, punto 8: una parte con peso no evaluada (etapa indeterminada o dimensión «no evaluada») hace la nota parcial.
+  // Una dimensión «no aplica» no afecta a la completitud.
+  const partial = input.stages.some((stage) => stage.state === "indeterminate") ||
+    DIMENSION_KEYS.some((key) => input.dimensions[key].status === "not_evaluated");
   const completeness = partial ? "partial" : "complete";
   const coverage = (evaluatedBaseWeight * 100) / totalBaseWeight;
   const allDimensionsEvaluated = evaluatedBaseWeight === totalBaseWeight;

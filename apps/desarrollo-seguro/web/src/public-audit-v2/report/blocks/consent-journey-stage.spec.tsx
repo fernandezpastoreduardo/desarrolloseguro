@@ -81,7 +81,7 @@ describe("ConsentJourneyBlock con la etapa de consentimiento (T6-2)", () => {
     const copy = CONSENT_STAGE_MOTIVE_COPY[motive];
     const { container } = render(<ConsentJourneyBlock report={reportForConsentMotive(motive)} />);
     const stage = container.querySelector<HTMLElement>(".ds-consent-stage") as HTMLElement;
-    expect(stage.querySelector(".ds-report-chip")?.textContent).toBe(CONSENT_STAGE_STATUS_LABELS[copy.status]);
+    expect(stage.querySelector(".ds-report-chip")?.textContent).toBe(copy.label ?? CONSENT_STAGE_STATUS_LABELS[copy.status]);
     for (const paragraph of copy.paragraphs) expect(stage.textContent).toContain(paragraph);
     expect(container.innerHTML).not.toContain('href="#');
     const lowered = (container.textContent ?? "").toLocaleLowerCase("es");

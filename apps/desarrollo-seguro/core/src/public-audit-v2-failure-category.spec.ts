@@ -65,7 +65,20 @@ describe("vocabulario de categorías de fallo V2", () => {
     expect(publicAuditV2FailureCategoryText(null)).toBe(PUBLIC_AUDIT_V2_FAILURE_UNKNOWN_CAUSE_TEXT);
     expect(publicAuditV2FailureCategoryText("timeout_page"))
       .toBe("La página no terminó de responder dentro del tiempo previsto para esta observación. La comprobación quedó incompleta.");
-    expect(PUBLIC_AUDIT_V2_FAILURE_UNKNOWN_CAUSE_TEXT).toBe("No se pudo determinar la causa del fallo de la observación.");
+    expect(PUBLIC_AUDIT_V2_FAILURE_UNKNOWN_CAUSE_TEXT)
+      .toBe("No se pudo determinar la causa del fallo de la observación. Esta comprobación no se ha podido evaluar.");
+  });
+
+  it("«Sin causa» (dictamen 37, punto 4) es el literal de undetermined_cause y del trabajo sin categoría", () => {
+    expect(PUBLIC_AUDIT_V2_FAILURE_CATEGORY_TEXTS.undetermined_cause)
+      .toBe("No se pudo determinar la causa del fallo de la observación. Esta comprobación no se ha podido evaluar.");
+    expect(PUBLIC_AUDIT_V2_FAILURE_UNKNOWN_CAUSE_TEXT).toBe(PUBLIC_AUDIT_V2_FAILURE_CATEGORY_TEXTS.undetermined_cause);
+  });
+
+  it("los fallos internos y de salida propia no afirman nada sobre incumplimientos", () => {
+    for (const category of ["internal_failure", "own_egress_failure"] as const) {
+      expect(PUBLIC_AUDIT_V2_FAILURE_CATEGORY_TEXTS[category]).not.toMatch(/incumplimiento|presencia|ausencia|cumple|infracci/u);
+    }
   });
 
   it("omite la frase común solo en fallos internos y de salida propia", () => {

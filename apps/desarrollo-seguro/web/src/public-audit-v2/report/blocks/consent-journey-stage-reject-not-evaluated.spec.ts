@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { buildConsentStageModel } from "./consent-journey-stage-presenter.js";
-import { CONSENT_STAGE_INDETERMINATE_COMMON } from "../../copy/consent-stage-copy.js";
 
-// Tarjeta del motivo «reject_observation_not_evaluated» (CAP4). Etiqueta «No concluyente» y texto común aprobado del
-// dictamen 16 (la etiqueta «No evaluado» pedida en el encargo choca con la etiqueta pública única del dictamen 16: pendiente).
+// Tarjeta del motivo «reject_observation_not_evaluated» (CAP4, dictamen 37, punto 3): la comprobación de rechazo no llegó
+// a ejecutarse, así que la etiqueta es «No evaluada» con su literal propio. No lleva el texto común de «No concluyente».
+const NOT_EVALUATED_TEXT =
+  "No se realizó esta comprobación y no existe resultado para esta etapa. La nota global, si se muestra, es provisional y no incorpora esta comprobación.";
+
 describe("tarjeta de consentimiento con rechazo no observado (CAP4)", () => {
-  it("usa la etiqueta «No concluyente» y el texto común aprobado", () => {
+  it("usa la etiqueta «No evaluada» y solo su literal", () => {
     const report = {
       policyVersion: "public-audit-published-report-v2",
       consentStage: { status: "indeterminate", motive: "reject_observation_not_evaluated" },
@@ -13,8 +15,8 @@ describe("tarjeta de consentimiento con rechazo no observado (CAP4)", () => {
 
     expect(buildConsentStageModel(report)).toEqual({
       status: "indeterminate",
-      label: "No concluyente",
-      paragraphs: [CONSENT_STAGE_INDETERMINATE_COMMON],
+      label: "No evaluada",
+      paragraphs: [NOT_EVALUATED_TEXT],
       motive: "reject_observation_not_evaluated",
     });
   });

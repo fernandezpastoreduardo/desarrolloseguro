@@ -19,6 +19,10 @@ export const PUBLIC_AUDIT_V2_FAILURE_CATEGORIES = [
 
 export type PublicAuditV2FailureCategory = (typeof PUBLIC_AUDIT_V2_FAILURE_CATEGORIES)[number];
 
+/** «Sin causa» (dictamen 37, punto 4): el fallo no tiene causa determinada y la comprobación no se ha podido evaluar. */
+const PUBLIC_AUDIT_V2_FAILURE_UNDETERMINED_CAUSE_TEXT =
+  "No se pudo determinar la causa del fallo de la observación. Esta comprobación no se ha podido evaluar.";
+
 /** Texto visible por categoría. `null` = sin literal aprobado: la pantalla usa el texto genérico. */
 export const PUBLIC_AUDIT_V2_FAILURE_CATEGORY_TEXTS: Readonly<Record<PublicAuditV2FailureCategory, string | null>> = {
   network_error: "No se pudo establecer la conexión con el servidor durante la observación. La comprobación no permite determinar si el sitio estaba disponible desde otra red. El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.",
@@ -31,11 +35,11 @@ export const PUBLIC_AUDIT_V2_FAILURE_CATEGORY_TEXTS: Readonly<Record<PublicAudit
   unprocessable_format: "La respuesta del sitio tenía un formato que no se pudo procesar en esta observación. El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.",
   internal_failure: "La observación no pudo completarse por un problema técnico de DesarrolloSeguro. Esta comprobación no se ha podido evaluar.",
   own_egress_failure: "No se pudo completar la observación debido a un problema de la infraestructura de salida de DesarrolloSeguro.",
-  undetermined_cause: "No se pudo determinar la causa del fallo de la observación.",
+  undetermined_cause: PUBLIC_AUDIT_V2_FAILURE_UNDETERMINED_CAUSE_TEXT,
 };
 
 /** Texto genérico para categorías sin literal y para trabajos fallidos anteriores sin categoría (`null`). */
-export const PUBLIC_AUDIT_V2_FAILURE_UNKNOWN_CAUSE_TEXT = "No se pudo determinar la causa del fallo de la observación.";
+export const PUBLIC_AUDIT_V2_FAILURE_UNKNOWN_CAUSE_TEXT = PUBLIC_AUDIT_V2_FAILURE_UNDETERMINED_CAUSE_TEXT;
 
 /** Frase común (dictamen 26.2.b y 29.A): solo se muestra cuando la categoría impide concluir sobre el sitio. */
 export const PUBLIC_AUDIT_V2_FAILURE_COMMON_PHRASE = "El resultado no permite determinar la presencia ni la ausencia de un incumplimiento.";

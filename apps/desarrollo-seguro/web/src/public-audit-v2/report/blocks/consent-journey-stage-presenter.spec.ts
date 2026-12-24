@@ -19,10 +19,10 @@ describe("buildConsentStageModel", () => {
     const copy = CONSENT_STAGE_MOTIVE_COPY[motive];
     expect(model).not.toBeNull();
     expect(model?.status).toBe(copy.status);
-    expect(model?.label).toBe(CONSENT_STAGE_STATUS_LABELS[copy.status]);
+    expect(model?.label).toBe(copy.label ?? CONSENT_STAGE_STATUS_LABELS[copy.status]);
     expect(model?.motive).toBe(motive);
-    // El texto común no se repite si el motivo ya lo incluye (CAP4; ningún otro motivo lo contiene).
-    const expected = copy.status === "indeterminate"
+    // «No evaluada» (CAP4) lleva solo su literal; «No concluyente» antepone el texto común (dictamen 37, punto 3).
+    const expected = copy.label !== undefined ? copy.paragraphs : copy.status === "indeterminate"
       ? [CONSENT_STAGE_INDETERMINATE_COMMON, ...copy.paragraphs.filter((paragraph) => paragraph !== CONSENT_STAGE_INDETERMINATE_COMMON)]
       : copy.paragraphs;
     expect(model?.paragraphs).toEqual(expected);

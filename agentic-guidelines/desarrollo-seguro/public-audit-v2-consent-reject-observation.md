@@ -483,11 +483,11 @@ nula como hoy.
 
 - Caso (b): el consentimiento se publica como `{ status: "indeterminate", motive: "reject_observation_not_evaluated" }`.
   Caso (a): el motivo de la etapa no cambia.
-- Tarjeta de consentimiento: motivo `reject_observation_not_evaluated` → etiqueta «No concluyente» y el texto común aprobado
-  del dictamen 16 (C). **Bloqueo de copy:** el encargo pide la etiqueta «No evaluado»; el dictamen 16 fija «Etiqueta pública
-  única: No concluyente» y no contiene «No evaluado». Ese choque se comunica a «main» antes de cambiar la etiqueta. El cambio
-  sería una línea en `web/src/public-audit-v2/copy/consent-stage-copy.ts`, con aprobación del abogado.
-  Los motivos (a) conservan su texto aprobado del dictamen 16.
+- Tarjeta de consentimiento: motivo `reject_observation_not_evaluated` → etiqueta **«No evaluada»** con su literal propio
+  (dictamen 37, punto 3): «No se realizó esta comprobación y no existe resultado para esta etapa. La nota global, si se muestra,
+  es provisional y no incorpora esta comprobación.» No lleva el texto común de «No concluyente». Sustituye a la decisión
+  anterior (etiqueta «No concluyente» con el texto común, pendiente de «main»).
+  Los motivos (a) conservan su texto aprobado del dictamen 16; «No concluyente» antepone el texto común del dictamen 16 (C).
 - Nota V3: la etapa entra como `indeterminate`, así que `provisional: true` y `completeness: "partial"`, y no hay sello
   (`sealAllowed` no se publica en el MVP). La observación esencial, a efectos de nota, se toma como completa si se cumplen las
   condiciones anteriores; el `run` no cambia.
@@ -516,8 +516,17 @@ nula como hoy.
 3. «Sin banner» (`unrecognized_undeclared` sin rechazo): `scoreV3.score` nulo, `essential_observation_incomplete` (regresión).
 4. `captureCauseCode` presente: `scoreV3.score` nulo.
 5. Caso con rechazo observado (`applied`): sin cambio (nota no provisional por consentimiento).
-6. La tarjeta del motivo nuevo muestra «No concluyente» con el texto común aprobado (dictamen 16, C). La etiqueta «No evaluado»
-   queda pendiente de la comunicación a «main» (ver «Efecto»).
+6. La tarjeta del motivo nuevo muestra «No evaluada» con su literal propio (dictamen 37, punto 3).
+
+#### Dictamen 37 (2026-12-24, lote 2, CAP4): completitud y literales
+
+- Completitud (dictamen 37, punto 8): una parte con peso no evaluada hace la nota **parcial y provisional**. Esto incluye la
+  dimensión de rendimiento no medida (peso 10). «No aplica» no afecta a la completitud. Sustituye la regla anterior de
+  «la completitud solo depende de las etapas» (`public-audit-rubric-v3-score.ts`).
+- «No evaluada» (etapa no ejecutada) y «No concluyente» (ejecutada sin evidencia suficiente) son estados distintos: el texto
+  común solo va con «No concluyente».
+- Fallos: «Sin causa» = «No se pudo determinar la causa del fallo de la observación. Esta comprobación no se ha podido
+  evaluar.» Los fallos internos y de salida propia no afirman nada sobre incumplimientos.
 
 Pruebas: `public-audit-v2-consent-non-conclusive-score.spec.ts` (worker), paridad de motivos (worker), presentador de la etapa
 de consentimiento (web), y el parser de core.

@@ -16,6 +16,8 @@ export type ConsentStageMotiveCopy = {
   readonly source: string;
   /** Párrafos literales propios del motivo, en orden. */
   readonly paragraphs: readonly string[];
+  /** Etiqueta pública propia del motivo, si no es la del estado («No evaluada», dictamen 37, punto 3). */
+  readonly label?: string;
 };
 
 /** Etiquetas públicas por estado (dictamen 16, apartado B, tabla; apartado C, etiqueta única). */
@@ -29,12 +31,19 @@ export const CONSENT_STAGE_STATUS_LABELS: Readonly<Record<PublishedConsentStageS
 export const CONSENT_STAGE_INDETERMINATE_COMMON =
   "No ha sido posible completar esta comprobación con la información obtenida. No se dispone de evidencia suficiente para emitir una conclusión sobre los aspectos pendientes de evaluación.";
 
+/** Etiqueta «No evaluada» (dictamen 37, punto 3): la comprobación no llegó a ejecutarse. Distinta de «No concluyente». */
+export const CONSENT_STAGE_NOT_EVALUATED_LABEL = "No evaluada";
+
+/** Literal de «No evaluada» (dictamen 37, punto 3). La nota global, si se muestra, es provisional. */
+export const CONSENT_STAGE_NOT_EVALUATED_TEXT =
+  "No se realizó esta comprobación y no existe resultado para esta etapa. La nota global, si se muestra, es provisional y no incorpora esta comprobación.";
+
 export const CONSENT_STAGE_MOTIVE_COPY: Readonly<Record<PublishedConsentStageMotiveV2, ConsentStageMotiveCopy>> = {
   no_unexempt_cookies_two_loads: {
     status: "not_applicable",
-    source: "Dictamen n.º 16, A1 (redacción autónoma)",
+    source: "Dictamen n.º 37, punto 3 (texto «No aplica»)",
     paragraphs: [
-      "Durante las dos cargas independientes realizadas no se han identificado tecnologías sujetas a consentimiento ni mecanismos destinados a gestionarlo. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.",
+      "Durante las dos cargas independientes realizadas no se identificaron tecnologías sujetas a consentimiento ni mecanismos destinados a gestionarlo. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.",
     ],
   },
   consent_control_located: {
@@ -54,10 +63,9 @@ export const CONSENT_STAGE_MOTIVE_COPY: Readonly<Record<PublishedConsentStageMot
   },
   cookie_policy_not_located: {
     status: "applicable",
-    source: "Dictamen n.º 16, B3 (redacción autónoma)",
+    source: "Dictamen n.º 37, punto 3 (texto «Evaluada» B3)",
     paragraphs: [
-      "No se ha localizado información específica sobre el uso de cookies y tecnologías similares en los elementos examinados durante el análisis. Este resultado no permite determinar si dicha información está disponible por otros medios.",
-      "La información puede estar incorporada a una política de privacidad u otro documento accesible. No es jurídicamente imprescindible que exista una página independiente denominada «Política de cookies».",
+      "No se localizó información específica sobre el uso de cookies y tecnologías similares en los elementos examinados durante el análisis. Este resultado no permite determinar si dicha información está disponible por otros medios.",
     ],
   },
   location_not_declared: {
@@ -121,8 +129,8 @@ export const CONSENT_STAGE_MOTIVE_COPY: Readonly<Record<PublishedConsentStageMot
   },
   cookie_policy_located_unread: {
     status: "indeterminate",
-    source: "Dictamen n.º 16, C12",
-    paragraphs: ["Se localizó una referencia a la información sobre cookies del sitio, pero no fue posible consultar su contenido."],
+    source: "Dictamen n.º 37, punto 3 (C12: cierre aprobado; resto del literal, dictamen n.º 16)",
+    paragraphs: ["Se localizó una referencia a la información sobre cookies del sitio, pero no fue posible acceder a su contenido."],
   },
   ambiguous_consent_control: {
     status: "indeterminate",
@@ -136,12 +144,13 @@ export const CONSENT_STAGE_MOTIVE_COPY: Readonly<Record<PublishedConsentStageMot
       "Se localizaron controles cuyo texto podría estar relacionado con el consentimiento, pero no se pudo establecer su relación con el uso de cookies o tecnologías similares.",
     ],
   },
-  // CAP4: rechazo no observado con control localizado. Etiqueta y texto común de «No concluyente» (dictamen 16, C). La
-  // etiqueta «No evaluado» pedida en el encargo choca con la «Etiqueta pública única» del dictamen 16: pendiente de main.
+  // CAP4 (dictamen 37, punto 3): rechazo no observado con control localizado. La comprobación no llegó a ejecutarse:
+  // «No evaluada» con su literal propio, sin el texto común de «No concluyente».
   reject_observation_not_evaluated: {
     status: "indeterminate",
-    source: "Dictamen n.º 16, C1–C14 (solo texto común de «No concluyente»; motivo nuevo de CAP4, pendiente de confirmación del abogado)",
-    paragraphs: [CONSENT_STAGE_INDETERMINATE_COMMON],
+    source: "Dictamen n.º 37, punto 3 (CAP4)",
+    label: CONSENT_STAGE_NOT_EVALUATED_LABEL,
+    paragraphs: [CONSENT_STAGE_NOT_EVALUATED_TEXT],
   },
 };
 
