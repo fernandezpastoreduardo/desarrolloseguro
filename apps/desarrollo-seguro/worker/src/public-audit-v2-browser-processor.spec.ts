@@ -717,7 +717,7 @@ describe("createPublicAuditV2BrowserProcessor consent stage in the report (T5c, 
     expect(report.score.state).toBe("scored");
   });
 
-  it("with the flag on and a consent load that fails, publishes observation_failed with its concrete cause and keeps the report incomplete", async () => {
+  it("with the flag on and a consent load that fails by timeout, publishes observation_failed with the browser timeout cause and keeps the report incomplete", async () => {
     let calls = 0;
     const { instance } = processor({
       afterReject: true,
@@ -738,7 +738,8 @@ describe("createPublicAuditV2BrowserProcessor consent stage in the report (T5c, 
 
     expect(report.consentStage).toEqual({ status: "indeterminate", motive: "observation_failed" });
     expect(report.coverage.essentialObservationStatus).toBe("incomplete");
-    expect(report.coverage.unobserved.map(({ causeCode }) => causeCode)).toContain("consent_observation_failed");
+    // El fallo de carga es un `navigation_timeout` del navegador: la causa pública es su categoría (spec de causas V2).
+    expect(report.coverage.unobserved.map(({ causeCode }) => causeCode)).toEqual(["consent_browser_timeout"]);
   });
 
   it("with the flag on but no policy reader, the report carries no consent stage and keeps the generic cause", async () => {
