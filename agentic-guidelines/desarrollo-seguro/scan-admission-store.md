@@ -17,6 +17,22 @@ su interfaz existente y delega estas operaciones.
   por cliente, worker ni presentación.
 - No introducir dependencias.
 
+## Canonicidad del hostname
+
+Todo hostname que llega a una admisión (`ensureDomain`, `ensureFreshScan`,
+`requestOnDemandScan`, `requestOnDemandTargetScan`) y la función V2
+`PostgresPublicAuditV2RequestQueue.enqueue` se valida con
+`assertCanonicalScanHostname` (`persistence/src/scan-hostname.ts`), que usa el
+mismo `normalizeHostname` de core que la API V1. Un host es canónico solo si
+normalizar no falla y el resultado es idéntico a la entrada. Si no lo es, se
+lanza `ScanHostnameError` con el código catalogado
+`scan_hostname_not_canonical` (`SCAN_HOSTNAME_ERROR_CODES`), antes de cualquier
+consulta. El mensaje es el código; nunca se imprime el host.
+
+Los llamadores de producción ya normalizan con `normalizeRequestHostname`
+(API V1 y V2), así que no cambia ninguna respuesta HTTP. No hay código de fallo
+de trabajo nuevo ni migraciones.
+
 ## Criterios de aceptación
 
 1. El adaptador tiene pruebas unitarias directas para parámetros, resultados
