@@ -40,8 +40,13 @@ for f in "$DS_LOG_DUMP_DOCKER_LOG_DIR"/*/*-json.log; do
 done
 for f in "$DS_LOG_DUMP_DOCKER_LOG_DIR"/*/*-json.log.[0-9]*; do
   rotated=$((rotated + 1))
-  before=$(wc -l < "$f")
   tmp="$f.purge-tmp"
+  # Un único descriptor por fichero: el filtrado lee y la reescritura escribe en el MISMO inodo. Si dockerd rota
+  # mientras se trabaja, el inodo conserva sus datos aunque cambie de nombre. Reescribir por nombre sobrescribía
+  # el fichero que tuviera ese nombre después de la rotación (defecto demostrado: informes/P4.md, prueba de rotación).
+  # /dev/fd/3 abre una descripción nueva en offset 0, así que el descriptor 3 no se desplaza al contar y filtrar.
+  exec 3<>"$f" || die "no se puede abrir $f"
+  before=$(wc -l < /dev/fd/3)
   # Conserva las líneas sin marca temporal reconocible: solo se elimina lo que demuestra ser anterior al corte.
   awk -v cut="$cut" '
     {
@@ -51,13 +56,14 @@ for f in "$DS_LOG_DUMP_DOCKER_LOG_DIR"/*/*-json.log.[0-9]*; do
         if (t ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]$/ && t < cut) next
       }
       print
-    }' "$f" > "$tmp" || { rm -f "$tmp"; die "fallo al filtrar $f: no se toca"; }
+    }' /dev/fd/3 > "$tmp" || { exec 3>&-; rm -f "$tmp"; die "fallo al filtrar $f: no se toca"; }
   after=$(wc -l < "$tmp")
   if [ "$after" -ne "$before" ]; then
-    # Reescritura en el mismo inodo: conserva propietario y modo.
-    cat "$tmp" > "$f" || die "fallo al reescribir $f"
+    # Truncar y escribir por el mismo descriptor: conserva inodo, propietario y modo.
+    truncate -s 0 /dev/fd/3 && cat "$tmp" >&3 || { exec 3>&-; rm -f "$tmp"; die "fallo al reescribir $f"; }
     purged=$((purged + before - after))
   fi
+  exec 3>&-
   rm -f "$tmp"
 done
 

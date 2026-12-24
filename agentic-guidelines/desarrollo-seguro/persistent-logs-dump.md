@@ -637,13 +637,19 @@ Complementa el volcado: el `json-file` de cada contenedor no tiene límite de ti
 - **Alcance.** Solo ficheros rotados `<id>-json.log.N` (N ≥ 1). El fichero actual
   `<id>-json.log` no se modifica, porque dockerd lo tiene abierto mientras el
   contenedor vive.
-- **Escritura.** Filtrado a un temporal y copia sobre el mismo inodo (conserva
-  propietario y modo). No cambia el nombre del fichero ni renombra.
-- **Riesgo J1 (aceptado con límites).** Reescribir un fichero que otro proceso
-  puede rotar en el mismo instante puede perder líneas o dejar un fichero
-  inconsistente. Mitigación: solo ficheros rotados (dockerd no los escribe) y
-  ejecución diaria a hora de poca actividad. Pendiente de demostrar con un
-  contenedor efímero propio y etiquetado (P-i).
+- **Escritura.** Filtrado a un temporal leyendo y reescribiendo por un único
+  descriptor abierto sobre el inodo (conserva propietario y modo). Nunca se
+  reescribe por nombre, porque dockerd puede rotar entre la lectura y la escritura
+  (P4). No cambia el nombre del fichero ni renombra.
+- **Riesgo J1 (demostrado en P4 con contenedores propios).** Reescribir por
+  nombre un fichero rotado mientras dockerd rota el directorio perdía datos: en
+  la prueba concurrente se perdieron 185 de 23 000 líneas en disco y se
+  sobrescribió un fichero ajeno (informes/P4.md). La purga ahora lee y reescribe
+  por un único descriptor sobre el mismo inodo. Con ese arreglo, 3 pasadas de 15
+  purgas concurrentes con 20 000 escrituras y 124 rotaciones terminaron con 0
+  líneas perdidas, y `docker logs` devuelve todas. Límites que siguen: el fichero
+  actual no se purga; y una línea que no sea JSON válido hace que `docker logs`
+  deje de leer el resto de ese fichero (la purga la conserva, sin borrarla).
 - **Qué no cubre (riesgo residual, a declarar).** Las entradas del fichero actual
   de un contenedor vivo pueden superar 30 días hasta que el contenedor se recree
   o el fichero rote. Lo mismo aplica al `error_log` de nginx (su salida es
@@ -654,7 +660,9 @@ Complementa el volcado: el `json-file` de cada contenedor no tiene límite de ti
 
 ### 18.1 Pendientes añadidos
 
-- **P-i.** Demostrar la reescritura de ficheros rotados con un contenedor efímero
-  propio (etiqueta `com.desarrolloseguro.ephemeral=<runId>`, borrado por id).
+- **P-i (cerrado en P4).** Reescritura de ficheros rotados demostrada con un
+  contenedor efímero propio (`ds-purge-test-*`, etiqueta `com.desarrolloseguro.ephemeral=P4`,
+  borrado por nombre). Resultado y cifras en informes/P4.md. Pendiente: repetir en
+  el VPS solo con autorización expresa.
 - **P-j.** Medir si las entradas del fichero actual superan 30 días con la rotación
   real de `max-size: 50m` y `max-file: 5` (D9).

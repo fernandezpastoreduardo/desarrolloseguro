@@ -101,3 +101,45 @@ test("la reescritura conserva el modo del fichero", (t) => {
   assert.equal(statSync(rotated).mode & 0o777, 0o640);
   assert.ok(!existsSync(rotated + ".purge-tmp"), "sin temporales");
 });
+
+// P4. Defecto demostrado con contenedores reales (informes/P4.md, E2): si dockerd rota mientras la purga
+// trabaja, reescribir por nombre sobrescribe el fichero que ahora tiene ese nombre (otro inodo). Un doble de
+// `awk` ejecuta la rotación de dockerd (.2→.3, .1→.2, actual→.1, actual nuevo vacío) justo después de leer
+// el primer fichero rotado y antes de la reescritura.
+const ROTATE_AWK = `#!/usr/bin/env bash
+real=$(PATH="$P4_REAL_PATH" command -v awk)
+"$real" "$@"
+rc=$?
+if [ -f "$P4_ARMED" ]; then
+  rm -f "$P4_ARMED"
+  d="$P4_ROT_DIR"
+  mv "$d/aaa-json.log.2" "$d/aaa-json.log.3"
+  mv "$d/aaa-json.log.1" "$d/aaa-json.log.2"
+  mv "$d/aaa-json.log" "$d/aaa-json.log.1"
+  : > "$d/aaa-json.log"
+fi
+exit $rc
+`;
+
+test("rotación de dockerd durante la purga: no se pierde ni se sobrescribe otro fichero", (t) => {
+  const s = setup(t);
+  writeWm(s, "2026-12-24T11:59:59.000000000Z");
+  const dir = join(s.containers, "aaa");
+  const f = (suffix) => join(dir, `aaa-json.log${suffix}`);
+  writeFileSync(f(".1"), jl("2026-11-01T10:00:00.000000001Z", "vieja-1") + "\n" + jl("2026-12-01T10:00:00.000000001Z", "rec-1") + "\n");
+  writeFileSync(f(".2"), jl("2026-12-02T10:00:00.000000001Z", "rec-2") + "\n");
+  writeFileSync(f(""), jl("2026-12-03T10:00:00.000000001Z", "actual") + "\n");
+  const bin = mkdtempSync(join(tmpdir(), "logpurge-awk-"));
+  t.after(() => rmSync(bin, { recursive: true, force: true }));
+  writeFileSync(join(bin, "awk"), ROTATE_AWK, { mode: 0o755 });
+  const armed = join(bin, "armed");
+  writeFileSync(armed, "");
+  const r = run(s, { PATH: `${bin}:${process.env.PATH}`, P4_REAL_PATH: process.env.PATH, P4_ARMED: armed, P4_ROT_DIR: dir });
+  assert.equal(r.status, 0, r.stderr);
+  const all = ["aaa-json.log", "aaa-json.log.1", "aaa-json.log.2", "aaa-json.log.3"]
+    .filter((n) => existsSync(join(dir, n)))
+    .map((n) => readFileSync(join(dir, n), "utf8"))
+    .join("");
+  for (const keep of ["rec-1", "rec-2", "actual"]) assert.ok(all.includes(keep), `se perdió ${keep}`);
+  assert.ok(!all.includes("vieja-1"), "la entrada antigua debía purgarse");
+});
