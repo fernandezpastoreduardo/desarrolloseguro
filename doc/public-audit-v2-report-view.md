@@ -57,7 +57,7 @@ Orden de los bloques:
 6. **Qué guarda tu navegador y con quién se conecta.** Cookies, almacenamiento y terceros antes de elegir y, si se pudo, tras rechazar. Detalle en [public-audit-v2-browser-state-view.md](public-audit-v2-browser-state-view.md).
 7. **Datos y destinatarios.** Qué tipos de datos viajan y a quién.
 8. **Opciones de interés legítimo.** Lo que el sitio ofrece al respecto, tal como lo publica el informe.
-9. **Seguridad de la conexión.** Comprobaciones técnicas de la conexión y las cabeceras.
+9. **Seguridad de la conexión.** Comprobaciones técnicas de la conexión y las cabeceras, según lo medido al cargar la página. Que las fases posteriores del consentimiento no se capturen no las deja en «Incompleto»; un fallo en ellas sí.
 10. **Qué pudimos comprobar y qué no.** La cobertura: lo medido, lo no medido y los límites conocidos.
 11. **Cómo se hizo.** Cronología, redirecciones y versiones, en un plegable técnico. Si el informe incluye reconocimiento visual asistido por IA, un descargo breve queda visible antes del plegable y el descargo completo va dentro.
 12. **De dónde sale lo que ves.** Las fuentes, como texto.
@@ -96,7 +96,7 @@ Todo el detalle técnico (tablas de cookies y peticiones, cronología, versiones
 - Si la evidencia no basta para calcularla, el informe dice «Nota no disponible con la evidencia actual» en vez de inventar una cifra. Debajo, la lista «Qué faltó para calcular la nota» nombra cada observación esencial no completada (consentimiento y cabeceras) con su causa en lenguaje llano y, plegado, el detalle técnico.
 - Un incumplimiento legal acreditado **limita la nota máxima posible**. Los límites por severidad aparecen en el veredicto con su explicación; la «Severidad del informe (criterio interno)» es un criterio de la nota, no la calificación legal.
 - Un informe «Terminado con partes sin comprobar» conserva ese estado y los motivos: indica qué faltó, y la nota puede no estar disponible.
-- «Cómo se formó la nota», dentro de un plegable cerrado, detalla qué pesó en el cálculo.
+- «Cómo se formó la nota», dentro de un plegable cerrado, detalla qué pesó en el cálculo de los informes con la metodología anterior. En los informes con la metodología actual no aparece; las notas por parte van junto a la cifra cuando el informe las publica.
 
 ## 4. Historial
 
