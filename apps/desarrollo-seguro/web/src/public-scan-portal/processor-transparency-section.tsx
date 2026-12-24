@@ -1,3 +1,4 @@
+import { ExternalLink } from "../safe-url/safe-external-link.js";
 import { normalizePublicServiceProviderId } from "@desarrolloseguro/core/public-service-comparison";
 import { PUBLIC_SERVICE_PROVIDER_INFO } from "@desarrolloseguro/core/public-service-catalog";
 import {
@@ -77,10 +78,10 @@ export function ProcessorTransparencySection({
                                   </>
                                 )}
                                 {processor.policyUrl && (
-                                  <a href={processor.policyUrl} target="_blank" rel="noopener noreferrer">
+                                  <ExternalLink url={processor.policyUrl}>
                                     Ver política de privacidad de {owner}
                                     {entry.processors.length > 1 ? ` (${processor.product})` : ""}
-                                  </a>
+                                  </ExternalLink>
                                 )}
                               </>
                             ) : (

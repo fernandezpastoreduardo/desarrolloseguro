@@ -1,3 +1,4 @@
+import { ExternalLink } from "../safe-url/safe-external-link.js";
 import { PUBLIC_SERVICE_PROVIDER_INFO } from "@desarrolloseguro/core/public-service-catalog";
 import { type PublicServiceComparison } from "./public-scan-contract.js";
 
@@ -30,7 +31,7 @@ function LegalSupportingSources({
         items.map((source) => (
           <li key={`${element}-${source.sourceId}`}>
             <b>{getLegalEvidenceElementLabel(element)}:</b>{" "}
-            <a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>
+            <ExternalLink url={source.url}>{source.title}</ExternalLink>
             {source.excerpt ? <blockquote>{source.excerpt}</blockquote> : null}
           </li>
         )),
@@ -110,14 +111,14 @@ export function PublicServiceComparisonSection({
                         ? info.officialDocuments.map((document, index) => (
                           <span key={document.documentId}>
                             {index > 0 ? " · " : ""}
-                            <a href={document.url} target="_blank" rel="noopener noreferrer">
+                            <ExternalLink url={document.url}>
                               {getOfficialDocumentLabel(document.kind)}
-                            </a>
+                            </ExternalLink>
                           </span>
                         ))
                         : <>
-                          <a href={info.serviceSourceUrl} target="_blank" rel="noopener noreferrer">descripción del servicio</a>
-                          {" · "}<a href={info.privacyPolicyUrl} target="_blank" rel="noopener noreferrer">política de privacidad</a>
+                          <ExternalLink url={info.serviceSourceUrl}>descripción del servicio</ExternalLink>
+                          {" · "}<ExternalLink url={info.privacyPolicyUrl}>política de privacidad</ExternalLink>
                         </>}.
                     </p>
                   </>
@@ -133,9 +134,9 @@ export function PublicServiceComparisonSection({
           {finding.comparisons.filter(({ relation }) => relation === "opposes").map((item) => (
             <div className="ds-portal__provider-contradiction-evidence" key={`${finding.providerId}-${item.factId}`}>
               <p><b>Declaración del sitio:</b> {item.siteStatement.excerpt}</p>
-              <p><b>Fuente del sitio:</b> <a href={item.siteStatement.url} target="_blank" rel="noopener noreferrer">{item.siteStatement.title}</a></p>
+              <p><b>Fuente del sitio:</b> <ExternalLink url={item.siteStatement.url}>{item.siteStatement.title}</ExternalLink></p>
               <p><b>Hecho documentado por el proveedor:</b> {item.providerFact.excerpt}</p>
-              <p><b>Fuente oficial del proveedor:</b> <a href={item.providerFact.url} target="_blank" rel="noopener noreferrer">{item.providerFact.title}</a></p>
+              <p><b>Fuente oficial del proveedor:</b> <ExternalLink url={item.providerFact.url}>{item.providerFact.title}</ExternalLink></p>
               {item.legalFinding && (
                 <div className="ds-portal__provider-legal-finding" data-status="infraccion_legal_acreditada">
                   <strong>Incumplimiento legal acreditado</strong>
@@ -143,7 +144,7 @@ export function PublicServiceComparisonSection({
                   {item.legalFinding.officialSources && (
                     <p>Fuentes jurídicas oficiales: {item.legalFinding.officialSources.map((source, index) => (
                       <span key={source.sourceId}>
-                        {index > 0 ? " · " : ""}<a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>
+                        {index > 0 ? " · " : ""}<ExternalLink url={source.url}>{source.title}</ExternalLink>
                         {` (${source.issuer}; ${source.checkedAt.slice(0, 10)})`}
                       </span>
                     ))}.</p>
@@ -172,7 +173,7 @@ export function PublicServiceComparisonSection({
           {finding.sourceEvidence && finding.sourceEvidence.length > 0 && (
             <ul>{finding.sourceEvidence.map((source) => (
               <li key={source.documentId}>
-                <a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>
+                <ExternalLink url={source.url}>{source.title}</ExternalLink>
                 {` · ${source.status} · ${source.checkedAt}`}
                 {source.sha256 ? ` · SHA-256 ${source.sha256}` : ""}
               </li>

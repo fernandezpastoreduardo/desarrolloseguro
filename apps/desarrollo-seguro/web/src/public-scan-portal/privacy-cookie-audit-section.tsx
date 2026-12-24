@@ -1,3 +1,4 @@
+import { ExternalLink } from "../safe-url/safe-external-link.js";
 import { type PrivacyAssessment } from "@desarrolloseguro/core/privacy-score";
 
 type PrivacyCookieAudit = NonNullable<PrivacyAssessment["evidence"]["cookieAudit"]>;
@@ -30,7 +31,7 @@ export function PrivacyCookieAuditSection({ audit }: { audit: PrivacyCookieAudit
                 return (
                   <span className="ds-portal__cookie-match" key={ruleId}>
                     {entry.classification === "confirmed" ? entry.provider : "Proveedor sin confirmar"} · {getCookieCategoryLabel(entry.category)} · {entry.purpose}
-                    {" "}<a href={entry.sourceUrl} target="_blank" rel="noopener noreferrer">Fuente oficial</a>
+                    {" "}<ExternalLink url={entry.sourceUrl}>Fuente oficial</ExternalLink>
                   </span>
                 );
               })}
