@@ -82,7 +82,7 @@ Cada dimensión tiene una puntuación de 0 a 100 o no tiene puntuación. Una dim
 - Cada dimensión tiene una **lista cerrada de controles obligatorios**. Un control es **medido** o **no medido**; no hay crédito parcial dentro de un control.
 - Un control **medido** es el que tiene uno de estos estados: acreditado y confirmado, candidato o medido sin hallazgo (sección 6.1). «No aplica» no es medido ni no medido: sale del denominador (dictamen 30).
 - Un control **no medido** es el que tiene una categoría de no concluyente, de no medido por presupuesto o por fallo propio, o de no evaluado. No aporta penalización ni crédito.
-- La lista de controles de privacidad y de cumplimiento legal queda pendiente de la tarea de tabla (sección 14, tarea 2). Hasta entonces su `n_d` no está congelado y la nota global de esas dos dimensiones no tiene cifra (sección 6.4, comprobación de influencia).
+- La lista de controles de privacidad y de cumplimiento legal queda congelada en [`public-audit-v2-privacy-legal-controls.md`](public-audit-v2-privacy-legal-controls.md) (versión `public-audit-privacy-legal-controls-v1`, decisión del desarrollador de 2026-12-24): `n_privacidad = 4` y `n_legal = 3`. Sus dudas siguen abiertas para el abogado y figuran como «sin decidir». La prueba de consistencia es `apps/desarrollo-seguro/worker/src/public-audit-privacy-legal-controls-spec.spec.ts`.
 
 ### 3.2 Tabla cerrada grupo → dimensión
 
@@ -258,7 +258,7 @@ Reglas:
 - **Nunca 0 ni 100 artificial.** Un control no medido no suma puntos a favor ni en contra: sale del numerador y del denominador.
 - **`m_d` cuenta solo controles evaluados** (acreditado, candidato o medido sin hallazgo). Un control no medido no cuenta como medido ni como aprobado. Un control no aplicable sale de `n_d` y de `m_d`.
 - **Pesos y controles congelados** antes del análisis. Cobertura insuficiente: provisional o sin nota (sección 10.2).
-- **Comprobación de influencia (dictamen 33).** Con crédito completo cada dimensión aporta su peso fijo `w_d` sea cual sea `n_d`, así que `n_d` no da más influencia total a una dimensión con menos controles. Sí cambia el peso de cada control (`w_d / n_d`): 35 por control de privacidad con `n = 1` frente a 3,33 por control de seguridad con `n = 6`. No se ajusta la fórmula; es duda para el abogado. Privacidad y cumplimiento legal tienen `n_d` sin congelar (tarea 2): hasta congelarla, su nota global no tiene cifra.
+- **Comprobación de influencia (dictamen 33).** Con crédito completo cada dimensión aporta su peso fijo `w_d` sea cual sea `n_d`, así que `n_d` no da más influencia total a una dimensión con menos controles. Sí cambia el peso de cada control (`w_d / n_d`): 35 por control de privacidad con `n = 1` frente a 3,33 por control de seguridad con `n = 6`. No se ajusta la fórmula; es duda para el abogado. Privacidad y cumplimiento legal tienen `n_d` congelados en [`public-audit-v2-privacy-legal-controls.md`](public-audit-v2-privacy-legal-controls.md) (4 y 3), con dudas abiertas marcadas «sin decidir».
 - La **cobertura ponderada** (sección 10) es `Σ w'_d / Σ w_d` sobre las cuatro dimensiones.
 
 Ejemplo ilustrativo (no es un caso medido): si las cuatro dimensiones están completas, `e_d = 1` para todas y la fórmula es la de la sección 7.2. Si seguridad tiene 3 de 6 controles medidos, `w'_S = 20 × 3/6 = 10`, y entra en el denominador con 10.
@@ -588,6 +588,7 @@ Dictamen 30: decidido por el abogado, transmitido por la sesión central. **No c
 
 ## 17. Relación con otras specs
 
+- [`public-audit-v2-privacy-legal-controls.md`](public-audit-v2-privacy-legal-controls.md): lista congelada de controles de privacidad y cumplimiento legal, con `n_d` y dudas para el abogado.
 - [`public-audit-v2-security-dimension.md`](public-audit-v2-security-dimension.md): controles, penalizaciones, estados y topes de seguridad. Esta spec es la rúbrica general; la otra es el detalle de la cuarta dimensión.
 - [`public-audit-v2-performance-lab.md`](public-audit-v2-performance-lab.md): puntuación de rendimiento.
 - [`public-audit-v2-accessibility.md`](public-audit-v2-accessibility.md): accesibilidad, fuera de la evaluación global.
