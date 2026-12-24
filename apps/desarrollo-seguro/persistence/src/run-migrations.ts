@@ -208,6 +208,8 @@ const MIGRATIONS = [
   { version: "100_public_audit_failure_category_closed_paths", file: "100_public_audit_failure_category_closed_paths.sql" },
   { version: "103_public_audit_report_retention", file: "103_public_audit_report_retention.sql" },
   { version: "105_public_audit_report_retention_hold", file: "105_public_audit_report_retention_hold.sql" },
+  { version: "106_public_audit_failure_stage", file: "106_public_audit_failure_stage.sql" },
+  { version: "107_public_audit_recent_report_gate", file: "107_public_audit_recent_report_gate.sql" },
   { version: "110_public_audit_summary_coverage", file: "110_public_audit_summary_coverage.sql" },
 ] as const;
 

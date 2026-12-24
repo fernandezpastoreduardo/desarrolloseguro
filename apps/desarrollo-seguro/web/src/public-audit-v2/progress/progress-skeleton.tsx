@@ -4,7 +4,7 @@ import { StageTrack } from "./stage-track.js";
 
 const PLACEHOLDER_STEPS = presentProgress({
   jobId: "00000000-0000-4000-8000-000000000000", hostname: "", state: "queued", queuedAt: "1970-01-01T00:00:00.000Z",
-  startedAt: null, finishedAt: null, progress: null, errorCode: null, failureCategory: null, reportId: null,
+  startedAt: null, finishedAt: null, progress: null, errorCode: null, failureCategory: null, failureStage: null, reportId: null,
 }, new Date(0)).steps;
 
 /**

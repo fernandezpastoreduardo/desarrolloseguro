@@ -3,6 +3,7 @@ import { normalizePublicAuditHostname } from "@desarrolloseguro/core";
 import { ScanHostnameError } from "@desarrolloseguro/persistence";
 import type { PublicAuditV2Admission, PublicAuditV2JobReader, PublicAuditV2RequestQueue } from "./public-audit-v2-admission.tokens.js";
 
+const ADMISSION_OUTCOMES = ["queued", "running", "complete", "incomplete", "capacity_reached"] as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
 export class PostgresPublicAuditV2RequestQueue implements PublicAuditV2RequestQueue {
@@ -15,17 +16,18 @@ export class PostgresPublicAuditV2RequestQueue implements PublicAuditV2RequestQu
       [hostname, targetUrl],
     );
     const row = result.rows[0];
-    if (!row || (row.outcome !== "queued" && row.outcome !== "running" && row.outcome !== "capacity_reached")) {
+    const outcome = ADMISSION_OUTCOMES.find((candidate) => candidate === row?.outcome);
+    if (!row || outcome === undefined) {
       throw new Error("public_audit_v2_admission_response_invalid");
     }
-    if (row.outcome === "capacity_reached") {
+    if (outcome === "capacity_reached") {
       if (row.job_id !== null) throw new Error("public_audit_v2_admission_response_invalid");
       return { outcome: "capacity_reached" };
     }
     if (typeof row.job_id !== "string" || !UUID.test(row.job_id)) {
       throw new Error("public_audit_v2_admission_response_invalid");
     }
-    return { outcome: row.outcome, jobId: row.job_id };
+    return { outcome, jobId: row.job_id };
   }
 }
 
@@ -55,8 +57,19 @@ export class PostgresPublicAuditV2JobReader implements PublicAuditV2JobReader {
       progress: row.state === "running" ? row.progress_json : null,
       errorCode: row.public_error_code,
       failureCategory: row.state === "failed" ? await this.readFailureCategory(hostname, jobId) : null,
+      failureStage: row.state === "failed" ? await this.readFailureStage(hostname, jobId) : null,
       reportId: row.report_id,
     };
+  }
+
+  /** Fase en la que se detuvo un trabajo fallido (FLW2-T4). Se lee aparte, como la categoría. */
+  private async readFailureStage(hostname: string, jobId: string): Promise<unknown> {
+    const result = await this.pool.query<{ failure_stage: unknown }>(
+      "SELECT public.ds_read_public_audit_failure_stage($1, $2::uuid) AS failure_stage",
+      [hostname, jobId],
+    );
+    if (result.rows.length !== 1) throw new Error("public_audit_v2_failure_stage_response_invalid");
+    return result.rows[0]!.failure_stage;
   }
 
   /** Categoría cerrada de un trabajo fallido. Se lee aparte para no cambiar la firma de ds_read_public_audit_job. */

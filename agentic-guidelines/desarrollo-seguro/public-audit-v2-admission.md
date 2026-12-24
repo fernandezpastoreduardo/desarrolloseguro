@@ -50,11 +50,20 @@ de lectura V2 sigue sin exponer ningún `POST`.
      400 `invalid_public_audit_admission`. Fallo de almacenamiento → 503
      `development_security_unavailable`, registrando solo un código seguro.
    - Si ya hay un trabajo activo para el hostname, devuelve ese mismo `jobId`.
+   - Límite de un análisis por dominio cada 10 minutos, para todos los análisis (FLW2-T6, migración 107). Si no hay
+     trabajo activo y el dominio tiene un informe publicado hace menos de 10 min (trabajo `complete`/`incomplete` con
+     `reportId`, medido desde `finished_at`), devuelve ese trabajo con su estado (`complete`/`incomplete`) y su `jobId`,
+     sin encolar. No es un error para el usuario: la web abre el informe que ya existe. Orden: activo → informe reciente
+     → capacidad. Un trabajo `failed` no tiene informe publicado y **no bloquea**: el reintento se encola al momento
+     (espera 0 s). Un informe de 10 minutos o más tampoco bloquea. Orden de despliegue: web (acepta `complete`/
+     `incomplete` en la respuesta del POST) → migración 107 → API; con la API antigua nunca llega el estado nuevo.
 2. `GET /public-audit-v2/domains/:hostname/jobs/:jobId`
    - Respuesta, `Cache-Control: no-store`:
      `{ jobId, hostname, state: "queued"|"running"|"complete"|"incomplete"|"failed",
      queuedAt, startedAt|null, finishedAt|null, progress: {stage, code}|null,
-     errorCode|null, reportId|null }` (`progress` solo en `running`).
+     errorCode|null, reportId|null }` (`progress` solo en `running`). Además, `failureCategory` (solo en `failed`) y
+     `failureStage` (solo en `failed` con fase conocida; en el resto la clave no aparece): fase en la que se detuvo el
+     trabajo, según [pasos del progreso](public-audit-v2-progress-steps.md) §3 y §5.
    - Se valida cada fila: forma, estados y que `progress.stage`/`code` estén en
      las listas permitidas. Una fila inválida → 503, nunca datos crudos.
    - Trabajo inexistente o de otro hostname → 404.
@@ -77,6 +86,11 @@ de lectura V2 sigue sin exponer ningún `POST`.
   registrar con `domain-v5` (como la admisión de V1). No modifica filas existentes: no toca datos que use `/app/`.
   Una prueba de integración confirma que el estado V1 de un hostname registrado
   por V2 es el de un dominio sin informes.
+- Fase del fallo (FLW2-T4, migración 106): un trabajo `failed` conserva la fase de su último progreso válido en
+  `failure_stage`, fijada por trigger al pasar a `failed`; sin progreso válido, `null`. Relleno de los fallidos anteriores.
+- Límite de 10 minutos por dominio (FLW2-T6, migración 107): `ds_enqueue_public_audit` redefinida con la misma firma
+  (los privilegios se mantienen); la comprobación de informe reciente va después del trabajo activo y antes de la
+  capacidad. Prueba: `public-audit-recent-report.postgres.spec.ts`.
 - Las transiciones de la cola del Worker (reclamar, progreso, fallo) se ejercitan en la
   prueba de integración con el rol real `ds_worker`.
 
@@ -93,7 +107,8 @@ de lectura V2 sigue sin exponer ningún `POST`.
   agotarse, el botón «Seguir comprobando» reanuda el seguimiento.
 - Presenta los cuatro pasos reales ([pasos del progreso](public-audit-v2-progress-steps.md)): los anteriores al actual
   «Superado», los siguientes «Pendiente». Un trabajo terminado no publica etapa: todos «Superado». Un trabajo
-  fallido tampoco: todos «Sin información», salvo que la pantalla hubiera recibido ya el fallo de una fase.
+  fallido marca el paso de su `failureStage` como «No se completó» (FLW2-T4); sin fase, todos «Sin información», salvo que
+  la pantalla hubiera recibido ya el fallo de una fase (ver [pasos del progreso](public-audit-v2-progress-steps.md) §3).
 - Estado `complete`/`incomplete` con `reportId`: botón «Abrir el informe» (la apertura automática es UI-9b).
 - `failed`: muestra el motivo llano (`PROGRESS_FAILURE_REASONS`) y enlaces a solicitar de nuevo o al historial.
 - Respuesta 404 en el POST: «El análisis V2 todavía no está disponible».

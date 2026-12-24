@@ -24,6 +24,18 @@ describe("requestAnalysis", () => {
     expect(JSON.parse(init.body as string)).toEqual({ authorized: true, targetUrl: "https://example.org/" });
   });
 
+  it("accepts the job of a report published in the last 10 minutes, complete or incomplete (FLW2-T6)", async () => {
+    for (const state of ["complete", "incomplete"] as const) {
+      const { api } = apiWith(json({ hostname: "example.org", targetUrl: "https://example.org/", state, jobId: JOB }, 202));
+      await expect(api.requestAnalysis("example.org")).resolves.toEqual({ hostname: "example.org", jobId: JOB, state });
+    }
+  });
+
+  it("rejects an admitted state outside the closed list (FLW2-T6)", async () => {
+    const { api } = apiWith(json({ hostname: "example.org", targetUrl: "https://example.org/", state: "failed", jobId: JOB }, 202));
+    expect(await code(api.requestAnalysis("example.org"))).toBe("invalid_response");
+  });
+
   it.each([["", "invalid_input"], ["127.0.0.1", "invalid_input"], ["http://x.org/a", "invalid_input"]])("rejects %j before any request", async (input, expected) => {
     const { api, fetchMock } = apiWith(json({}));
     expect(await code(api.requestAnalysis(input))).toBe(expected);
@@ -90,6 +102,22 @@ describe("loadJob", () => {
     ["category outside the vocabulary", job({ state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "capture_failed", failureCategory: "restricted_access_maybe" })],
     ["category on a queued job", job({ failureCategory: "timeout_global" })],
   ])("rejects %s", async (_n, body) => {
+    expect(await code(apiWith(json(body)).api.loadJob("example.org", JOB))).toBe("invalid_response");
+  });
+
+  // T4 (FLW2): `failureStage` es opcional en la web (API antigua = ausente = null); solo en `failed` y con fase cerrada.
+  it("reads the failure stage of a failed job, and treats an absent key as null (API antigua)", async () => {
+    const failed = job({ state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "capture_failed", failureCategory: "timeout_global", failureStage: "consent" });
+    expect((await apiWith(json(failed)).api.loadJob("example.org", JOB)).failureStage).toBe("consent");
+    const absent = job({ state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "capture_failed" });
+    expect((await apiWith(json(absent)).api.loadJob("example.org", JOB)).failureStage).toBeNull();
+  });
+
+  it.each([
+    ["stage on a running job", job({ state: "running", startedAt: "2026-12-15T10:00:05.000Z", progress: { stage: "capture", code: "started" }, failureStage: "capture" })],
+    ["stage outside the closed list", job({ state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "capture_failed", failureStage: "analysis" })],
+    ["stage on a complete job", job({ state: "complete", finishedAt: "2026-12-15T10:01:00.000Z", reportId: REPORT, failureStage: "assembly" })],
+  ])("rejects a failure stage: %s", async (_n, body) => {
     expect(await code(apiWith(json(body)).api.loadJob("example.org", JOB))).toBe("invalid_response");
   });
 
