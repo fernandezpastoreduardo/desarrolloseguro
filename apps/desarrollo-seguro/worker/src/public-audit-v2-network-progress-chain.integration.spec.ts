@@ -63,6 +63,8 @@ describe("network progress chain (E-2b integration)", () => {
       { stage: "navigation", code: "started" },
       { stage: "navigation", code: "failed" },
     ]);
-    expect(outcome).toEqual({ outcome: "failed", analysisId: claim.analysisId, failureCode: "capture_failed", stage: "capture" });
+    expect(outcome).toEqual({
+      outcome: "failed", analysisId: claim.analysisId, failureCode: "capture_failed", stage: "capture", failureCause: "network_run_failed",
+    });
   });
 });

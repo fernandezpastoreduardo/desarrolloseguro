@@ -244,7 +244,7 @@ describe("createPublicAuditV2BrowserProcessor", () => {
   it("fails the job with the closed capture code and never observes the browser when the network run fails", async () => {
     const { instance, observe } = processor({ runnerFails: true });
     const result = await instance.execute(CLAIM, signal());
-    expect(result).toEqual({ outcome: "failed", analysisId: CLAIM.analysisId, failureCode: "capture_failed", stage: "capture" });
+    expect(result).toEqual({ outcome: "failed", analysisId: CLAIM.analysisId, failureCode: "capture_failed", stage: "capture", failureCause: "network_run_failed" });
     expect(observe).not.toHaveBeenCalled();
   });
 });
@@ -364,7 +364,7 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
       }),
     });
     const result = await instance.execute(CLAIM, signal());
-    expect(result).toEqual({ outcome: "failed", analysisId: CLAIM.analysisId, failureCode: "report_validation_failed", stage: "assembly" });
+    expect(result).toEqual({ outcome: "failed", analysisId: CLAIM.analysisId, failureCode: "report_validation_failed", stage: "assembly", failureCause: "assembly_failed" });
   });
 
   it("paso 2b-ii: a non-applied afterReject publishes nothing in the rejected phase", async () => {
