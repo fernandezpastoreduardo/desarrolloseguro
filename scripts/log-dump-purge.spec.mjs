@@ -143,3 +143,16 @@ test("rotación de dockerd durante la purga: no se pierde ni se sobrescribe otro
   for (const keep of ["rec-1", "rec-2", "actual"]) assert.ok(all.includes(keep), `se perdió ${keep}`);
   assert.ok(!all.includes("vieja-1"), "la entrada antigua debía purgarse");
 });
+
+// P4-2. La purga no se limita a los servicios de la allowlist: alcanza el error_log de nginx, que va a stderr
+// y por tanto a su json-file (persistent-logs-dump.md §18, «Qué no cubre»). Solo ficheros rotados.
+test("la purga alcanza los ficheros rotados de cualquier contenedor, incluido nginx (error_log en stderr)", (t) => {
+  const s = setup(t);
+  writeWm(s, "2026-12-24T11:59:59.000000000Z");
+  mkdirSync(join(s.containers, "nginx-web"), { recursive: true });
+  const nginxRotated = join(s.containers, "nginx-web", "nginx-web-json.log.1");
+  writeFileSync(nginxRotated, jl("2026-10-01T00:00:00.000000001Z", "error viejo cliente 203.0.113.7") + "\n" + jl("2026-12-20T00:00:00.000000001Z", "error reciente") + "\n");
+  assert.equal(run(s).status, 0);
+  const left = readFileSync(nginxRotated, "utf8");
+  assert.ok(!left.includes("error viejo") && left.includes("error reciente"));
+});

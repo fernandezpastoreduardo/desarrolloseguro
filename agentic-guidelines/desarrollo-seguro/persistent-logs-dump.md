@@ -362,6 +362,21 @@ que contiene la especificación de la política pública. Cambios:
   se modifica el literal sin el abogado.
 - No prometer anonimización absoluta. El texto ya dice «cuando sea posible».
 
+### 11.3 Propuesta de redacción si la frase de 30 días no puede cumplirse (P4, no aplicada)
+
+La frase aprobada («Estos registros se eliminan, como regla general, a los 30 días…»)
+no se cumple hoy para el fichero activo de un contenedor ni para `journald`. No se ha
+cambiado ni en la política ni en este documento. Si el plazo no puede cumplirse antes
+de publicar, esta sería una redacción exacta que describe lo que ocurre:
+
+> Otros componentes técnicos pueden conservar durante un plazo limitado datos de conexión necesarios para la seguridad, la operación y la reproducción de los análisis. Los registros rotados de esos componentes se eliminan, como regla general, a los 30 días. Los registros del fichero activo de cada servicio se eliminan al rotarse el fichero o recrearse el servicio, lo que puede tardar más de 30 días en servicios con poco tráfico. Los registros del sistema del servidor se conservan según la configuración de retención del host. Todo ello, salvo que exista una incidencia, reclamación, investigación o deber legal que justifique una conservación más larga.
+
+**Hace falta volver al abogado.** La frase aprobada afirma un plazo general de 30 días
+y es texto publicable. Cambiarla, aunque sea para describir mejor la realidad, es una
+decisión jurídica (norma 32), no técnica. El texto anterior no se aplica sin su
+dictamen. Hasta entonces, la política publicada en el paquete P3 (commit 69e88ee2) no
+debe desplegarse.
+
 ## 12. Criterios de aceptación
 
 1. `M2`: la tabla de pruebas de §4 pasa. Ningún valor de la lista de material
@@ -668,8 +683,17 @@ Complementa el volcado: el `json-file` de cada contenedor no tiene límite de ti
   o el fichero rote. Lo mismo aplica al `error_log` de nginx (su salida es
   `/dev/stderr`), a journald y a cualquier otro componente que no use esta purga.
   Ver el informe de lote 2.
+- **Cobertura medida (P4, 2026-12-24).** En la prueba con contenedores propios, el
+  fichero activo con una entrada de 2026-09-01 conservó esa entrada tras la purga
+  (`CURRENT_OLD_MARK=1`). La purga alcanza los ficheros rotados de cualquier
+  contenedor, también nginx (prueba `scripts/log-dump-purge.spec.mjs`). Lo que no
+  cubre: el fichero activo, `journald` y el `error_log` de nginx mientras siga en
+  el fichero activo. Así, la frase de 30 días no se puede publicar sin una de estas
+  dos cosas: rotación por tiempo del fichero activo, o una redacción que lo diga.
+  Ver §11.3.
 - **Pruebas.** `scripts/log-dump-purge.spec.mjs`, con fixtures temporales. No se
-  ejecuta contra `/var/lib/docker` de ningún equipo.
+  ejecuta contra `/var/lib/docker` de ningún equipo; las pruebas con contenedores
+  propios están en `informes/P4.md`.
 
 ### 18.1 Pendientes añadidos
 
