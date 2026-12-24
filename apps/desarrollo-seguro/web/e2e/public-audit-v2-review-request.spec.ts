@@ -1,8 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
-import { APPROVED_REVIEW_REQUEST_COPY } from "../src/public-audit-v2/copy/review-request-copy.js";
+import { APPROVED_REVIEW_REQUEST_COPY, PROVISIONAL_REVIEW_REQUEST_COPY } from "../src/public-audit-v2/copy/review-request-copy.js";
 import { publicAuditReportV2Fixture } from "../src/public-audit-v2/report/public-audit-report-test-fixture.js";
 
-// Formulario de revisión. La API se simula con page.route; el montaje aislado usa textos de relleno.
+// Formulario de revisión. La API se simula con page.route.
 const HARNESS = "/app/e2e/harness/review-request.html";
 const ROUTE = "**/api/desarrollo-seguro/v1/public-audit-v2/review-requests";
 const REPORT = "123e4567-e89b-42d3-a456-426614174200";
@@ -38,7 +38,7 @@ for (const { name, width, height } of VIEWPORTS) {
 
       await fill(page);
       await page.getByLabel("Motivo de la solicitud").fill("a".repeat(2001));
-      await page.getByRole("button", { name: "Texto de prueba: enviar" }).click();
+      await page.getByRole("button", { name: PROVISIONAL_REVIEW_REQUEST_COPY.submit }).click();
       await expect(page.getByText("2001 / 2000")).toBeVisible();
       await expect(page.getByLabel("Motivo de la solicitud")).toBeFocused();
       expect(sent).toHaveLength(0);
@@ -47,7 +47,7 @@ for (const { name, width, height } of VIEWPORTS) {
       // Envío solo con teclado: del motivo al botón con Tab y activación con Intro.
       await page.getByLabel("Motivo de la solicitud").fill("Dato incorrecto.");
       for (let step = 0; step < 3; step += 1) await page.keyboard.press("Tab");
-      await expect(page.getByRole("button", { name: "Texto de prueba: enviar" })).toBeFocused();
+      await expect(page.getByRole("button", { name: PROVISIONAL_REVIEW_REQUEST_COPY.submit })).toBeFocused();
       await page.keyboard.press("Enter");
       await expect(page.getByRole("status")).toHaveText(APPROVED_REVIEW_REQUEST_COPY.acknowledgement);
       await expect(page.getByRole("status")).toBeFocused();
@@ -64,8 +64,8 @@ test("un envío rechazado se anuncia y conserva lo escrito", async ({ page }) =>
   await page.route(ROUTE, (route) => route.fulfill({ status: 429, json: {} }));
   await page.goto(HARNESS);
   await fill(page);
-  await page.getByRole("button", { name: "Texto de prueba: enviar" }).click();
-  await expect(page.getByRole("alert")).toHaveText("Texto de prueba: no enviado");
+  await page.getByRole("button", { name: PROVISIONAL_REVIEW_REQUEST_COPY.submit }).click();
+  await expect(page.getByRole("alert")).toHaveText(PROVISIONAL_REVIEW_REQUEST_COPY.sendFailed);
   await expect(page.getByLabel("Motivo de la solicitud")).toHaveValue("Dato incorrecto.");
 });
 
@@ -78,14 +78,41 @@ test("con el backend apagado no se muestra nada", async ({ page }) => {
   await expect(page.locator("form")).toHaveCount(0);
 });
 
-test("el informe real no muestra ni consulta el formulario mientras falten textos aprobados", async ({ page }) => {
+const openRealReport = async (page: Page, enabled: boolean) => {
   const requested: string[] = [];
-  page.on("request", (request) => requested.push(request.url()));
-  await backend(page, true);
+  page.on("request", (request) => requested.push(`${request.method()} ${new URL(request.url()).pathname}`));
+  await backend(page, enabled);
   await page.route(`**/api/desarrollo-seguro/v1/public-audit-v2/reports/${REPORT}`, (route) => route.fulfill({ json: publicAuditReportV2Fixture("complete") }));
   await page.goto(`/app/v2/?audit-report=${REPORT}&audit-host=example.org`);
   await expect(page.getByRole("heading", { level: 1, name: "example.org" })).toBeVisible();
   await page.waitForLoadState("networkidle");
+  return requested;
+};
+
+test("con la bandera apagada el informe real no pinta nada y solo pregunta si está encendido", async ({ page }) => {
+  const requested = await openRealReport(page, false);
   await expect(page.locator(".ds-review-request")).toHaveCount(0);
-  expect(requested.filter((url) => url.includes("review-requests"))).toEqual([]);
+  await expect(page.locator("form")).toHaveCount(0);
+  for (const value of Object.values(PROVISIONAL_REVIEW_REQUEST_COPY)) await expect(page.getByText(value)).toHaveCount(0);
+  // Vite sirve React en desarrollo con StrictMode, que repite el efecto: aquí pueden verse dos consultas iguales.
+  // Que el componente consulta una sola vez lo fija la prueba unitaria.
+  const asked = requested.filter((entry) => entry.includes("review-requests"));
+  expect([...new Set(asked)]).toEqual(["GET /api/desarrollo-seguro/v1/public-audit-v2/review-requests/availability"]);
+  expect(asked.length).toBeLessThanOrEqual(2);
+  // Ni el paquete del formulario (con sus textos) se descarga.
+  expect(requested.filter((entry) => /review-request-(form|copy|text-area)/u.test(entry))).toEqual([]);
+});
+
+test("con la bandera encendida el informe real muestra el formulario al final", async ({ browser }) => {
+  for (const { name, width, height } of VIEWPORTS) {
+    const context = await browser.newContext({ viewport: { width, height } });
+    const page = await context.newPage();
+    await openRealReport(page, true);
+    const section = page.getByRole("region", { name: PROVISIONAL_REVIEW_REQUEST_COPY.heading });
+    await expect(section).toBeVisible();
+    expect(await overflows(page)).toBe(false);
+    const shots = process.env.DS_E2E_SHOTS_DIR;
+    if (shots) await section.screenshot({ path: `${shots}/informe-${name}.png` });
+    await context.close();
+  }
 });

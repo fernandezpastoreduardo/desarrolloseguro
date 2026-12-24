@@ -1,28 +1,21 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { publishReviewRequestCopy } from "../copy/review-request-copy.js";
-import type { ReviewRequestApi } from "./review-request-api.js";
+import { APPROVED_REVIEW_REQUEST_COPY, PROVISIONAL_REVIEW_REQUEST_COPY } from "../copy/review-request-copy.js";
+import { createReviewRequestApi, type ReviewRequestApi } from "./review-request-api.js";
 import { ReviewRequestGate } from "./review-request-gate.js";
 
 afterEach(cleanup);
 
-const COPY = publishReviewRequestCopy({
-  heading: null,
-  rightsChannel: "canal@example.com",
-  submit: "Prueba: enviar",
-  factualErrorOption: "Prueba: error",
-  otherReviewOption: "Prueba: otra",
-  sendFailed: "Prueba: fallo",
-})!;
+const COPY = { ...APPROVED_REVIEW_REQUEST_COPY, ...PROVISIONAL_REVIEW_REQUEST_COPY };
 const REPORT_ID = "123e4567-e89b-42d3-a456-426614174200";
 
 function api(overrides: Partial<ReviewRequestApi> = {}): ReviewRequestApi {
   return { isEnabled: vi.fn().mockResolvedValue(true), submit: vi.fn().mockResolvedValue(true), ...overrides };
 }
-const view = (client: ReviewRequestApi, copy = COPY) =>
-  render(<ReviewRequestGate reportId={REPORT_ID} hostname="example.org" api={client} copy={copy} />);
+const view = (client: ReviewRequestApi) =>
+  render(<ReviewRequestGate reportId={REPORT_ID} hostname="example.org" api={client} />);
 const change = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-const send = () => fireEvent.click(screen.getByRole("button", { name: "Prueba: enviar" }));
+const send = () => fireEvent.click(screen.getByRole("button", { name: COPY.submit }));
 async function fill() {
   await screen.findByLabelText("Motivo de la solicitud");
   change("Tipo de solicitud", "factual_error");
@@ -31,23 +24,27 @@ async function fill() {
 }
 
 describe("ReviewRequestGate", () => {
-  it("shows nothing and asks nothing while the texts are not approved", () => {
-    const client = api();
-    const { container } = view(client, null as never);
+  it("with the backend flag off paints nothing and asks only once whether it is on", async () => {
+    // Con la bandera apagada la ruta no existe: la API responde 404.
+    const fetchImpl = vi.fn().mockResolvedValue(new Response("{}", { status: 404 }));
+    const { container } = view(createReviewRequestApi(fetchImpl));
+    await waitFor(() => expect(fetchImpl).toHaveBeenCalled());
+    await new Promise((done) => setTimeout(done, 20));
     expect(container).toBeEmptyDOMElement();
-    expect(client.isEnabled).not.toHaveBeenCalled();
+    expect(fetchImpl.mock.calls.map(([url, init]) => `${(init as RequestInit).method} ${String(url)}`)).toEqual([
+      "GET /api/desarrollo-seguro/v1/public-audit-v2/review-requests/availability",
+    ]);
   });
 
-  it("shows nothing when the backend is off", async () => {
-    const client = api({ isEnabled: vi.fn().mockResolvedValue(false) });
-    const { container } = view(client);
-    await waitFor(() => expect(client.isEnabled).toHaveBeenCalled());
+  it("paints nothing before the backend has answered", () => {
+    const { container } = view(api({ isEnabled: vi.fn().mockReturnValue(new Promise<boolean>(() => undefined)) }));
     expect(container).toBeEmptyDOMElement();
   });
 
   it("offers the approved fields with no checkbox, and the notice and policy before sending", async () => {
     view(api());
-    expect(await screen.findByLabelText("Dominio o informe afectado")).toHaveValue("example.org");
+    expect(await screen.findByRole("region", { name: COPY.heading })).toBeVisible();
+    expect(screen.getByLabelText("Dominio o informe afectado")).toHaveValue("example.org");
     expect(screen.getByLabelText("Evidencia adicional, opcional")).not.toBeRequired();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.getAllByRole("option").map((option) => option.getAttribute("value"))).toEqual(["", "factual_error", "other_review"]);
@@ -91,7 +88,7 @@ describe("ReviewRequestGate", () => {
     view(api({ submit: vi.fn().mockResolvedValue(false) }));
     await fill();
     send();
-    expect(await screen.findByRole("alert")).toHaveTextContent("Prueba: fallo");
+    expect(await screen.findByRole("alert")).toHaveTextContent(COPY.sendFailed);
     expect(screen.getByLabelText("Motivo de la solicitud")).toHaveValue("Dato incorrecto.");
   });
 });

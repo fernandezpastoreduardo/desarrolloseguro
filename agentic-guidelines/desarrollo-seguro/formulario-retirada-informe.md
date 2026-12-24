@@ -98,11 +98,11 @@ Toda solicitud identificable recibe una respuesta de cierre. **No es admisible r
 - Expediente: mientras sea necesario para defender y documentar la decisión.
 - Retención en suspenso (legal hold): solo del expediente afectado.
 - Base jurídica: interés legítimo (gestionar solicitudes, corregir informes, integridad del historial). Si es ejercicio de derechos RGPD, obligación legal.
-- La política de privacidad debe indicar: responsable, finalidad, base, conservación, destinatarios y derechos. Texto aprobado (dictamen 39, §3, literal), con el canal de derechos pendiente de confirmación:
+- La política de privacidad debe indicar: responsable, finalidad, base, conservación, destinatarios y derechos. Texto aprobado (dictamen 39, §3, literal), con `contacto@desarrolloseguro.org` como canal de derechos:
 
 > «DesarrolloSeguro tratará los datos facilitados en este formulario, como el dominio, el correo de contacto y el motivo de la solicitud, para gestionar, revisar y responder a solicitudes de corrección, retirada o aclaración de informes, así como para documentar las decisiones adoptadas y defender posibles reclamaciones. La base jurídica será el interés legítimo de gestionar la integridad de los informes y, cuando la solicitud constituya el ejercicio de derechos de protección de datos, el cumplimiento de las obligaciones previstas en el RGPD. Los datos se conservarán durante 12 meses desde el cierre de la solicitud, salvo que exista una reclamación, investigación o deber legal que justifique una conservación adicional. Podrán acceder a ellos los proveedores que presten servicios de correo, almacenamiento o soporte bajo instrucciones de DesarrolloSeguro. Puedes ejercer tus derechos de acceso, rectificación, supresión, oposición, limitación y los demás reconocidos por la normativa aplicable mediante [canal de derechos].»
 
-[canal de derechos]: propuesta contacto@desarrolloseguro.org, **pendiente de confirmación del usuario**. No se publica hasta confirmarse.
+[canal de derechos]: `contacto@desarrolloseguro.org`, **confirmado por el usuario**.
 - Conflicto con la retención técnica actual (90 días para informes, §2): los datos del solicitante y los del informe tienen plazos distintos. Ver §10.
 
 ## 10. Correo y enlace
@@ -259,8 +259,9 @@ Alcance de este apartado: envío de solicitudes. La interfaz, el cierre y la pur
 
 ### 18.1 Interfaz web V2
 - Sección al final de la vista del informe (`web/src/public-audit-v2/review-request/`), sin enlace, vista ni ancla nuevos. No se toca V1.
-- Doble condición para mostrarse: **todos los textos obligatorios aprobados** y backend encendido (`GET public-audit-v2/review-requests/availability`, registrado solo con la bandera; no consume el límite de envíos). Sin los textos no se consulta nada.
-- **Hoy no se muestra**, aunque se encienda la bandera: faltan el canal de derechos de la política, el texto del botón de envío, las dos opciones de «Tipo de solicitud» y el aviso de envío fallido (`copy/review-request-copy.ts`, `PENDING_REVIEW_REQUEST_TEXTS`). El título de la sección también está sin redactar, pero no bloquea. Para publicar se rellenan ahí los literales aprobados.
+- Se muestra solo si el backend está encendido (`GET public-audit-v2/review-requests/availability`, registrado solo con la bandera; no consume el límite de envíos). La bandera está **apagada por defecto**: entonces la web hace esa única consulta (404), no pinta nada y no descarga el paquete del formulario ni sus textos.
+- Textos en `copy/review-request-copy.ts`: los aprobados (con el canal de derechos) y, aparte, los **provisionales** `PROVISIONAL_REVIEW_REQUEST_COPY` (título, botón, opciones «error factual» y «otra revisión», aviso de envío fallido), sin marca visible y anotados en `textos-a-comprobar-por-el-abogado.md`.
+- Lo que impide publicar los provisionales sin aprobación es la bandera apagada: **no se enciende hasta que el abogado los apruebe o los sustituya**. Las pruebas fijan el valor por defecto en el código y en `compose.production.yaml`; no impiden que quien opera el despliegue la ponga a `true`.
 - Dominio y referencia salen del informe abierto. Campos: tipo, motivo, correo y evidencia. Sin casilla. No se pide nombre (etiqueta sin aprobar).
 - Los derechos RGPD (rectificación y supresión) **no se ofrecen** en la interfaz: exigen verificación de identidad y ni su forma ni su texto están aprobados. La política remite al canal de derechos.
 - Motivo y evidencia: contador «n / 2000», sin truncar; por encima del límite no se envía.

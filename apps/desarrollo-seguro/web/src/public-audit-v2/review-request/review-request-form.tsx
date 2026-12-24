@@ -1,13 +1,13 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import type { ReviewRequestCopy } from "../copy/review-request-copy.js";
+import { REVIEW_REQUEST_COPY as copy } from "../copy/review-request-copy.js";
 import type { ReviewRequestApi, ReviewRequestBody } from "./review-request-api.js";
 import { REVIEW_TEXT_LIMIT, ReviewRequestTextArea, reviewTextLength } from "./review-request-text-area.js";
 import "./review-request-form.scss";
 
-type Props = { reportId: string; hostname: string; api: ReviewRequestApi; copy: ReviewRequestCopy };
+type Props = { reportId: string; hostname: string; api: ReviewRequestApi };
 type Status = "editing" | "sending" | "failed" | "received";
 
-export function ReviewRequestForm({ reportId, hostname, api, copy }: Props) {
+export function ReviewRequestForm({ reportId, hostname, api }: Props) {
   const id = useId();
   const [requestType, setRequestType] = useState<ReviewRequestBody["requestType"] | "">("");
   const [reason, setReason] = useState("");
@@ -49,8 +49,8 @@ export function ReviewRequestForm({ reportId, hostname, api, copy }: Props) {
   }
 
   return (
-    <section className="ds-review-request" aria-labelledby={copy.heading === null ? undefined : `${id}-heading`}>
-      {copy.heading === null ? null : <h2 id={`${id}-heading`}>{copy.heading}</h2>}
+    <section className="ds-review-request" aria-labelledby={`${id}-heading`}>
+      <h2 id={`${id}-heading`}>{copy.heading}</h2>
       {status === "received" ? (
         <p ref={acknowledgementRef} role="status" tabIndex={-1} className="ds-review-request__result">{copy.acknowledgement}</p>
       ) : (

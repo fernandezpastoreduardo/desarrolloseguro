@@ -112,9 +112,25 @@ Fuente: `web/src/public-audit-v2/progress/progress-copy.ts` y `progress-meta.ts`
 | PR-4 | Paso con un fallo publicado | Este paso no se ha podido completar. | Provisional. |
 | PR-5 | Cabecera al terminar | Empezó a las HH:MM · terminó a las HH:MM · duró X min YY s | Provisional. |
 
-## Formulario de solicitud de revisión (FORM, pendiente)
+## Formulario de solicitud de revisión (FORM; apagado)
 
-Textos del formulario según `formulario-retirada-informe.md`. El formulario no se publica hasta que el abogado apruebe los textos pendientes. Los literales ya aprobados por el dictamen 38 (aviso §5, acuse §6, respuesta desestimada §7, marca «en revisión» §8, «Este informe ya no está disponible.») y por el dictamen 39 (estimada, incompleta y fuera de alcance de §7; etiquetas de §3; política de §9; correo interno de §16.7) figuran en la especificación y no se repiten aquí.
+Textos del formulario según `formulario-retirada-informe.md`. El formulario no se publica hasta que el abogado apruebe los textos provisionales: la bandera `DS_PUBLIC_REVIEW_REQUEST_ENABLED` está apagada por defecto y no se enciende antes. La pantalla no lleva ninguna marca de provisional. Los literales ya aprobados por el dictamen 38 (aviso §5, acuse §6, respuesta desestimada §7, marca «en revisión» §8, «Este informe ya no está disponible.») y por el dictamen 39 (estimada, incompleta y fuera de alcance de §7; etiquetas de §3; política de §9; correo interno de §16.7) figuran en la especificación y no se repiten aquí.
+
+### Provisionales ya puestos en el código
+
+Fuente: `web/src/public-audit-v2/copy/review-request-copy.ts`, `PROVISIONAL_REVIEW_REQUEST_COPY`.
+
+| Id | Dónde se ve | Literal provisional | Estado |
+|---|---|---|---|
+| FR-20 | Título de la sección, al final del informe V2 | Pedir la revisión de este informe | Provisional. |
+| FR-21 | Botón de envío | Enviar solicitud | Provisional. |
+| FR-22 | Opción «error factual» de «Tipo de solicitud» | Un dato del informe es erróneo | Provisional. |
+| FR-23 | Opción «otra revisión» de «Tipo de solicitud» | Pido otra revisión del informe | Provisional. |
+| FR-24 | Mensaje cuando el envío falla (red, datos rechazados o límite de envíos) | No se ha podido enviar la solicitud. Lo que has escrito sigue aquí. Inténtalo más tarde o escribe a contacto@desarrolloseguro.org. | Provisional. |
+
+### Para comprobar: qué queda a los 12 meses
+
+A los 12 meses desde el cierre, salvo retención en suspenso (legal hold) del expediente, se borran de la base de datos el motivo, el correo de contacto, el nombre o denominación y la evidencia aportada. La fila del expediente se conserva, sin plazo de borrado fijado: identificador de la solicitud, fecha de recepción, dominio, identificador del informe, tipo, si se aportó verificación de identidad, fechas de decisión, respuesta, cierre y purga, y resultado. La purga no alcanza los correos ya entregados al buzón. Comprobar si basta con esto (la política dice «Los datos se conservarán durante 12 meses desde el cierre de la solicitud»), si el dominio puede ser dato personal y qué plazo tiene el expediente.
 
 ### Pendientes de aprobación
 
@@ -130,8 +146,7 @@ Textos del formulario según `formulario-retirada-informe.md`. El formulario no 
 | FR-17 | §10 | Texto del botón para auditar de nuevo el dominio | Etiqueta del botón de la página de enlace caducado. |
 | FR-18 | §15 | Casilla «Confirmación de autorización, cuando el análisis o la actuación solicitada lo requiera» | Conflicto: el dictamen 39 la lista como etiqueta de este formulario; el dictamen 38, punto 5, y la spec §15 la sitúan en el formulario de análisis. Decisión del abogado. |
 
-Pendiente del usuario, no del abogado:
-- FR-19. Canal de derechos de la política (§9): propuesta `contacto@desarrolloseguro.org`, sin confirmar.
+Canal de derechos de la política (FR-19): `contacto@desarrolloseguro.org`, confirmado por el usuario y puesto en la política.
 
 ### Resueltos por el dictamen 39 (pendientes de aplicar en el código)
 

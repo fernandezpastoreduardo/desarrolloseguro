@@ -10,7 +10,7 @@ La página [Metodología](../desarrollo-seguro/metodologia.html) incluye el apar
 - qué se revisa y el plazo objetivo de 10 días hábiles;
 - que un incumplimiento legal acreditado con evidencia reproducible no se retira por desacuerdo con su calificación.
 
-Hay un formulario construido al final del informe V2, pero no se muestra: está apagado en el backend y faltan textos por aprobar. Hoy el canal es el correo.
+Hay un formulario construido al final del informe V2, pero no se muestra: está apagado en el backend (`DS_PUBLIC_REVIEW_REQUEST_ENABLED`, apagada por defecto). No la enciendas hasta que el abogado apruebe los textos provisionales de [la lista](../agentic-guidelines/desarrollo-seguro/textos-a-comprobar-por-el-abogado.md). Hoy el canal es el correo.
 
 ## Cómo tramitar una petición
 
