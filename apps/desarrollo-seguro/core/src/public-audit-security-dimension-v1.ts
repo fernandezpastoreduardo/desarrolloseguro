@@ -152,7 +152,6 @@ export type SecurityDimensionFactsV1 = {
 };
 
 export const TLS_CAP_CONDITIONS_V1 = [
-  "approved_in_matrix",
   "https_not_authenticable",
   "reproduced_on_examined_host",
   "evidence_complete",
@@ -307,10 +306,12 @@ function validateCreditInput(input: GlobalCreditInputV1): void {
   }
 }
 
-/** Decide el tope de certificado (sección 6.2 y 6.3). Solo caducado tiene tope aprobado (sección 6.1). */
-export function evaluateTlsCapV1(category: TlsFailureCategoryV1, facts: TlsCapFactsV1): TlsCapDecisionV1 {
+/**
+ * Decide el tope de certificado (sección 6.2 y 6.3). Las cuatro categorías de certificado inválido tienen tope con
+ * estas condiciones (dictamen 31, confirmado por el abogado).
+ */
+export function evaluateTlsCapV1(facts: TlsCapFactsV1): TlsCapDecisionV1 {
   const unmet: TlsCapConditionV1[] = [];
-  if (category !== "expired") unmet.push("approved_in_matrix");
   if (!facts.httpsNotAuthenticable) unmet.push("https_not_authenticable");
   if (!facts.reproducedOnExaminedHost) unmet.push("reproduced_on_examined_host");
   if (!facts.evidenceComplete) unmet.push("evidence_complete");
@@ -330,7 +331,7 @@ function evaluateCertificate(observation: ObservationV1<CertificateFactV1>): Eva
     if (fact.certainty === "candidate") return { result: row("C1", "candidate", 0) };
     return {
       result: row("C1", "accredited", SECURITY_PENALTY_V1.c1CertificateInvalid),
-      tlsCap: evaluateTlsCapV1(fact.category, fact.cap),
+      tlsCap: evaluateTlsCapV1(fact.cap),
     };
   });
 }

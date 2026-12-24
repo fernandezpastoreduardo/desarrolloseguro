@@ -380,12 +380,30 @@ describe("tope de certificado", () => {
     expect(result.score).toBe(60);
   });
 
-  it("categorías distintas de caducado no tienen tope aprobado (sección 6.1)", () => {
+  it.each([
+    ["caducado", "expired"],
+    ["no verificable", "not_verifiable"],
+    ["nombre no coincidente", "hostname_mismatch"],
+    ["autofirmado", "self_signed"],
+  ] as const)("certificado %s con todas las condiciones y exposición aplica el tope (dictamen 31)", (_name, category) => {
     const result = evaluatePublicAuditSecurityDimensionV1(facts({
-      certificate: { kind: "measured", fact: { kind: "failure", category: "self_signed", certainty: "confirmed", cap: CAP_OK } },
+      certificate: { kind: "measured", fact: { kind: "failure", category, certainty: "confirmed", cap: CAP_OK } },
+    }), true);
+    expect(result.tlsCap).toEqual({ value: 50, applies: true, unmetConditions: [] });
+    expect(result.score).toBe(60);
+  });
+
+  it.each([
+    ["caducado", "expired"],
+    ["no verificable", "not_verifiable"],
+    ["nombre no coincidente", "hostname_mismatch"],
+    ["autofirmado", "self_signed"],
+  ] as const)("certificado %s sin exposición efectiva no aplica el tope", (_name, category) => {
+    const result = evaluatePublicAuditSecurityDimensionV1(facts({
+      certificate: { kind: "measured", fact: { kind: "failure", category, certainty: "confirmed", cap: { ...CAP_OK, exposureCircumstance: null } } },
     }), true);
     expect(result.tlsCap?.applies).toBe(false);
-    expect(result.tlsCap?.unmetConditions).toContain("approved_in_matrix");
+    expect(result.tlsCap?.unmetConditions).toEqual(["exposure_circumstance"]);
   });
 
   it("sin certificado acreditado no hay decisión de tope", () => {
