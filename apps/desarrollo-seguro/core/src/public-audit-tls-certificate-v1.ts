@@ -54,3 +54,60 @@ export function evaluatePublicAuditTlsCertificateFindingV1(
     legalBasisRefs: [],
   };
 }
+
+/** Códigos con tope técnico aprobado en la matriz (dictamen 24 §1.3). Los demás códigos de certificado no tienen tope. */
+export const PUBLIC_AUDIT_TLS_CAP_APPROVED_CODES_V1 = ["tls_certificate_expired"] as const;
+
+/**
+ * Condiciones del tope técnico de dictamen 24 §1.3. `not_auxiliary_validation_only` se cumple por construcción: los cuatro
+ * códigos son validaciones primarias que usan los navegadores. Las otras tres no pueden comprobarse con los hechos que
+ * la sonda produce hoy (ver `PUBLIC_AUDIT_TLS_CAP_NOT_OBSERVABLE_TODAY_V1`).
+ */
+export const PUBLIC_AUDIT_TLS_CAP_CONDITIONS_V1 = [
+  "approved_in_matrix",
+  "reproduced_on_examined_host",
+  "https_not_authenticable",
+  "other_host_not_correct",
+  "not_secondary_path_only",
+  "navigation_certificate_not_valid",
+  "not_auxiliary_validation_only",
+] as const;
+
+export type PublicAuditTlsCapConditionV1 = (typeof PUBLIC_AUDIT_TLS_CAP_CONDITIONS_V1)[number];
+
+export type PublicAuditTlsCapDecisionV1 = {
+  readonly applies: boolean;
+  /** Condiciones que no constan. Vacío solo si el tope aplica. */
+  readonly unmetConditions: readonly PublicAuditTlsCapConditionV1[];
+};
+
+/** Condiciones que los hechos actuales no permiten acreditar: mientras existan, el tope no se aplica. */
+export const PUBLIC_AUDIT_TLS_CAP_NOT_OBSERVABLE_TODAY_V1: readonly PublicAuditTlsCapConditionV1[] = [
+  "other_host_not_correct",
+  "not_secondary_path_only",
+  "navigation_certificate_not_valid",
+];
+
+/**
+ * Decide si un hallazgo de certificado TLS activa el tope de 50 (dictamen 24 §1.3). Aplica solo si constan todas las
+ * condiciones. Con los hechos actuales no constan tres de ellas, así que el tope no se aplica: el hallazgo se publica
+ * igualmente y las condiciones pendientes quedan listadas para la tarea que produzca esos hechos.
+ */
+export function evaluatePublicAuditTlsTechnicalCapV1(
+  run: PublicAuditRunV2,
+  finding: Pick<PublicAuditFindingV1, "findingCode" | "evidenceRefs">,
+): PublicAuditTlsCapDecisionV1 {
+  const unmet = new Set<PublicAuditTlsCapConditionV1>(PUBLIC_AUDIT_TLS_CAP_NOT_OBSERVABLE_TODAY_V1);
+  if (!(PUBLIC_AUDIT_TLS_CAP_APPROVED_CODES_V1 as readonly string[]).includes(finding.findingCode)) {
+    unmet.add("approved_in_matrix");
+  }
+  const facts = run.deterministicMeasurements.evidence.filter((evidence): evidence is TlsEvidence =>
+    evidence.kind === "tls" && finding.evidenceRefs.includes(evidence.evidenceRef) &&
+    evidence.phase === "before_consent" && evidence.checkpoint === "initial");
+  if (new Set(facts.map((evidence) => evidence.branch)).size < 2) unmet.add("reproduced_on_examined_host");
+  if (facts.length === 0 || !facts.every((evidence) => classifyTlsCertificateFactV1(evidence) === finding.findingCode)) {
+    unmet.add("https_not_authenticable");
+  }
+  const unmetConditions = [...unmet];
+  return { applies: unmetConditions.length === 0, unmetConditions };
+}

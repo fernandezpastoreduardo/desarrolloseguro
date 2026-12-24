@@ -7,9 +7,10 @@
  * - etapa de consentimiento: la publicada en el informe (T2b, `consentStage`); sin etapa publicada, `indeterminate`, y la
  *   nota es provisional y sin sello;
  * - regla de ausencia: hecho `null` (no determinado), que da etapa `indeterminate`;
- * - topes técnicos (dictamen #21 D, 50): hallazgos acreditados `tls_certificate_expired` y `https_redirect_missing`
- *   (variante A, con hecho de transporte presente). Se leen de `findings`; sin ese argumento no hay topes técnicos.
- *   El tope mínimo prevalece y no se acumulan (core, `assessPublicAuditScoreV3`).
+ * - topes técnicos (dictamen #21 D, 50): hallazgos acreditados `https_redirect_missing` (variante A, con hecho de
+ *   transporte presente) y `tls_certificate_expired`, este último solo si el hallazgo figura entre los elegibles
+ *   (dictamen 24 §1.3, `evaluatePublicAuditTlsTechnicalCapV1`). Se leen de `findings`; sin ese argumento no hay topes
+ *   técnicos. El tope mínimo prevalece y no se acumulan (core, `assessPublicAuditScoreV3`).
  * - topes: solo el de instalación previa de cookies con mecanismo visible o resultado indeterminado (50, dictamen #10 §3)
  *   sobre grupos `tracker_storage_before_choice_v1` acreditados con gravedad grave o crítica. Es el único disparador
  *   verificable en el MVP: el de 39 (ausencia de aviso) queda fuera. El hallazgo que lo activa se publica por referencia.
@@ -48,6 +49,11 @@ export type PublicAuditV2ScoreV3SourceInput = {
   readonly nonExemptCookiesBeforeChoice?: boolean | null;
   /** Hallazgos del informe. Ausentes: no se aplican topes técnicos. */
   readonly findings?: readonly PublicAuditFindingV1[];
+  /**
+   * Hallazgos de certificado TLS que cumplen las condiciones del tope (dictamen 24 §1.3). Ausente o vacío: el hallazgo
+   * `tls_certificate_expired` se publica sin tope.
+   */
+  readonly tlsCapEligibleFindingIds?: readonly string[];
 };
 
 /** Código de hallazgo técnico acreditado que limita la nota, y su motivo de tope. */
@@ -70,17 +76,24 @@ export function buildPublicAuditScoreV3PublicationSource(
     dimensions: { privacy: privacyAndLegal.privacy, legal: privacyAndLegal.legal, performance },
     consentStage: input.consentStage ?? "indeterminate",
     nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice ?? null,
-    activeFindings: [...capFindings(input.factGroups, input.rubricGroups), ...technicalCapFindings(input.findings ?? [])],
+    activeFindings: [
+      ...capFindings(input.factGroups, input.rubricGroups),
+      ...technicalCapFindings(input.findings ?? [], new Set(input.tlsCapEligibleFindingIds ?? [])),
+    ],
   };
 }
 
 /** Hallazgos con tope: instalación previa acreditada de gravedad grave o crítica. Sin ellos no hay tope. */
-function technicalCapFindings(findings: readonly PublicAuditFindingV1[]): ActiveFinding[] {
+function technicalCapFindings(
+  findings: readonly PublicAuditFindingV1[],
+  tlsCapEligible: ReadonlySet<string>,
+): ActiveFinding[] {
   const active: ActiveFinding[] = [];
   for (const finding of findings) {
     if (finding.status !== "accredited" || (finding.severity !== "grave" && finding.severity !== "critical")) continue;
     const capReason = TECHNICAL_CAP_BY_FINDING_CODE.get(finding.findingCode);
     if (capReason === undefined) continue;
+    if (capReason === "tls_certificate_expired" && !tlsCapEligible.has(finding.findingId)) continue;
     active.push({ findingRef: finding.findingId, capReason });
   }
   return active;

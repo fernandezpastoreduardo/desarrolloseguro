@@ -38,3 +38,16 @@ describe("technical findings presenter: https_redirect_missing", () => {
     );
   });
 });
+
+describe("technical findings presenter: tls_certificate_expired (dictamen 24)", () => {
+  const tlsFinding = { ...httpsFinding, findingId: "a1000000-0000-4000-8000-000000000002", findingCode: "tls_certificate_expired" };
+
+  it("shows the approved title and literal with the HTTPS address of the report, without legal wording", () => {
+    const [finding] = selectTechnicalFindings(reportWith([tlsFinding]))!.findings;
+    expect(finding!.title).toBe("El certificado TLS del sitio no es válido para la conexión observada");
+    expect(finding!.description).toMatch(/^Durante el análisis, la conexión HTTPS a https:\/\/example\.org\/ no pudo validarse correctamente: el certificado presentado había caducado\. /u);
+    expect(finding!.description).toContain("no determina por sí solo la existencia de una infracción legal.");
+    expect(finding!.description).not.toContain("[dirección examinada]");
+    expect(finding!.description).not.toMatch(/incumplimiento|inseguro|vulnerable/iu);
+  });
+});

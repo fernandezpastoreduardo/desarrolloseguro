@@ -135,11 +135,89 @@ Partición de la tarea (una a la vez, norma 17): HSTS-1 evaluador puro con tests
 - Presentación: título, literal, nota de origen y tope visibles; HSTS con sus tres literales.
 - Los perfiles V1 (`/app/`) no cambian.
 
+## Certificado TLS no válido (dictamen 24, 2026-12-24)
+
+**Decidido por el abogado, sustituye a la decisión previa** (norma 32 de `AGENTS.md`): el certificado TLS no válido era un tope de 50 sin condiciones y un hallazgo con título «Certificado TLS caducado» y texto sin condiciones. Dictamen íntegro en `legal-dictamen-24-tls-hsts-storage-logs-t7-t1.md`.
+
+### Calificación
+
+- Es un **hallazgo técnico** (`classification: "technical"`, `legalBasisRefs: []`). Un certificado inválido no es por sí solo un incumplimiento legal acreditado.
+- El tope de 50 no es legal. Es un tope técnico que solo aplica si se cumplen las condiciones de la sección «Condiciones del tope».
+- Ningún texto publicado afirma «incumplimiento», «infracción» ni «sitio inseguro» por este hallazgo. El literal aprobado contiene la fórmula «no determina por sí solo la existencia de una infracción legal», que es un descargo y se mantiene literal.
+
+### Casos y tratamiento
+
+Los códigos se asignan desde la clasificación de la sonda (`classifyTlsCertificateFactV1`, core) y su origen en Node (`transport-v1-certificate-failure-reason.ts`).
+
+| Caso del dictamen | Origen en la sonda | Tratamiento |
+| --- | --- | --- |
+| Certificado caducado | `CERT_HAS_EXPIRED` → `tls_certificate_expired` | Hallazgo técnico acreditado |
+| Certificado aún no válido | `CERT_NOT_YET_VALID` → `tls_certificate_not_verifiable` | Hallazgo técnico acreditado |
+| Nombre de host no coincidente | `ERR_TLS_CERT_ALTNAME_INVALID` → `tls_certificate_hostname_mismatch` | Hallazgo técnico acreditado |
+| Autofirmado | `DEPTH_ZERO_SELF_SIGNED_CERT`, `SELF_SIGNED_CERT_IN_CHAIN` → `tls_certificate_self_signed` | Hallazgo técnico acreditado |
+| Autoridad no confiable | `CERT_UNTRUSTED` → `tls_certificate_not_verifiable` | Hallazgo técnico acreditado |
+| Cadena incompleta | `UNABLE_TO_GET_ISSUER_CERT*` → `tls_certificate_not_verifiable` | Hallazgo técnico **solo si el fallo es reproducible**. Pendiente: la sonda agrupa esta causa con las demás de «no verificable» y no la distingue. Hoy se publica con la observación disponible. |
+| Certificado revocado | `CERT_REVOKED` → `tls_certificate_not_verifiable` | **Fuera del hallazgo.** No se comprueba la revocación de forma fiable. Pendiente: la causa se agrupa en «no verificable» y el clasificador también alimenta `/app/` (V1), así que no se excluye en esta unidad. Hoy el hallazgo puede publicarse con esta causa. |
+| Error puntual de la herramienta | Errores de transporte sin causa de certificado (`tls_handshake_failed`, `tls_certificate_invalid` de la herramienta) | No produce hecho de certificado ni hallazgo confirmado: queda **no concluyente**. El clasificador no asigna causa a códigos desconocidos (prueba existente). |
+| Certificado válido en otro host | Hecho limitado al host examinado | Solo afecta al host observado; el hallazgo nombra la dirección examinada. |
+| CDN o proxy con certificado distinto | El hecho corresponde al endpoint que la sonda alcanza | Se evalúa el endpoint accesible; no se extiende a otros hosts. |
+
+### Evidencia mínima
+
+| Campo del dictamen | Producido hoy por la sonda |
+| --- | --- |
+| Host | Sí (`hostname` del hecho TLS) |
+| Fecha y hora | Sí (`observedAt`) |
+| Certificado recibido | No |
+| Cadena | No |
+| Autoridad de confianza | No |
+| Nombre observado | No (solo `match`/`mismatch`) |
+| Error de validación | Parcial: categoría derivada (`expired`, `self_signed`, `mismatch`, `invalid`), no el código original |
+
+Los campos que faltan requieren una tarea de producción de hechos, no incluida aquí. Mientras tanto el hallazgo se publica con los campos disponibles, y la lista de faltantes queda en esta sección.
+
+### Condiciones del tope
+
+El tope de 50 por `tls_certificate_expired` aplica solo si constan **todas** las condiciones (`evaluatePublicAuditTlsTechnicalCapV1`, core):
+
+| Condición | Estado con los hechos actuales |
+| --- | --- |
+| `approved_in_matrix`: categoría con tope aprobado en la matriz (`SCORE_CAP_VALUES`; hoy solo `tls_certificate_expired`) | Consta |
+| `reproduced_on_examined_host`: al menos dos hechos de certificado del mismo código en ramas distintas, host examinado, antes de la elección, checkpoint inicial | Consta cuando hay dos ramas |
+| `https_not_authenticable`: todos los hechos citados muestran el código del hallazgo | Consta |
+| `not_auxiliary_validation_only`: el fallo es una validación primaria usada por navegadores | Consta por construcción (los cuatro códigos son primarios) |
+| `other_host_not_correct`: no existe otro host correctamente configurado | **No consta**: no se mide ningún otro host. Falta: resultado TLS de hosts alternativos. |
+| `not_secondary_path_only`: el error no afecta solo a una ruta secundaria | **No consta**: el handshake se mide por host, no por ruta. Falta: medición por ruta. |
+| `navigation_certificate_not_valid`: el certificado es válido para la navegación realmente ofrecida | **No consta**: no se registra el destino final de la navegación. Falta: resultado TLS del destino final. |
+
+**Consecuencia hoy:** el tope no se aplica a ninguna observación. El hallazgo se publica sin tope, y `tlsCapEligibleFindingIds` del informe queda vacío. Cuando la producción de hechos registre las tres condiciones pendientes, el tope volverá a evaluarse sin cambiar esta sección.
+
+El tope no aplica en ningún caso a `tls_certificate_self_signed`, `tls_certificate_hostname_mismatch` ni `tls_certificate_not_verifiable`: no tienen tope aprobado en la matriz.
+
+### Literales
+
+- **Título (todos los códigos de certificado):** «El certificado TLS del sitio no es válido para la conexión observada».
+- **Descripción:** «Durante el análisis, la conexión HTTPS a [dirección examinada] no pudo validarse correctamente: [motivo técnico]. El resultado describe la conexión observada por la herramienta y no determina por sí solo la existencia de una infracción legal.». La dirección es `https://<host>/`. El motivo técnico se fija por código:
+  - caducado: «el certificado presentado había caducado»;
+  - autofirmado: «el certificado presentado está autofirmado y no lo emitió una autoridad de confianza»;
+  - nombre no coincidente: «el certificado presentado no está emitido para el nombre examinado»;
+  - no verificable: «el certificado presentado no pudo verificarse con una autoridad de confianza».
+- **No reproducible (sin productor todavía):** «Se observó un error de validación TLS durante el análisis, pero no pudo reproducirse de forma suficiente para confirmarlo como una deficiencia persistente.». Constante `PUBLIC_AUDIT_TLS_NOT_REPRODUCIBLE_TEXT_V1` para el estado «no concluyente».
+
+Los textos anteriores («Certificado TLS caducado», «Certificado TLS autofirmado», «Certificado TLS emitido para otro nombre», «Certificado TLS no verificable») quedan sustituidos.
+
+### Pruebas
+
+- Core (`public-audit-tls-certificate-v1.spec.ts`): clasificación por caso; literal de los cuatro códigos; dirección `https`; cada condición del tope no constante bloquea el tope; hechos posteriores a la elección no cuentan.
+- Worker (`public-audit-v2-score-v3-technical-caps.spec.ts`): el tope de caducado solo con elegibilidad; sin elegibilidad, el hallazgo se publica sin tope; `https_redirect_missing` no cambia.
+- Worker recorrido (`public-audit-v2-tls-cap-chain.spec.ts`): captura con certificado caducado → hallazgo con literal y sin base legal → condiciones del tope no constantes → fuente de la nota sin tope; con elegibilidad, el tope se activa.
+- Web (`technical-findings-presenter-https.spec.ts`): título y literal con dirección `https://` del informe, sin palabras de incumplimiento.
+
 ## Cableado de topes de transporte
 
 - `SCORE_CAP_VALUES` declara `tls_certificate_expired` (50) y `https_redirect_missing` (50). El cálculo de topes debe activarlos desde los hallazgos publicados, no solo desde `tracker_storage_before_choice_v1`.
 - `capFindings` (worker, `public-audit-v2-score-v3-source.ts`) recibe el código de cada hallazgo. Activa:
-  - `tls_certificate_failure_v1` con código `tls_certificate_expired` y gravedad grave o crítica, con motivo `tls_certificate_expired`;
+  - `tls_certificate_failure_v1` con código `tls_certificate_expired` y gravedad grave o crítica, con motivo `tls_certificate_expired`, solo si cumple las condiciones de la sección «Condiciones del tope» (dictamen 24);
   - `https_redirect_missing_v1` con gravedad grave o crítica, con motivo `https_redirect_missing`.
   - Los otros códigos de certificado (autofirmado, nombre, no verificable) no tienen tope.
 - Solo cuentan hallazgos acreditados de gravedad grave o crítica; los candidatos y los de gravedad moderada o inferior no limitan la nota.

@@ -24,7 +24,7 @@ describe("public audit published copy v1: https_redirect_missing (variant A, dic
   });
 
   it("leaves text without the placeholder unchanged", () => {
-    const { description } = resolvePublicAuditFindingCopyV1("tls_certificate_not_verifiable");
+    const { description } = resolvePublicAuditFindingCopyV1("dns_no_public_address");
     expect(fillPublicAuditExaminedAddressV1(description, "example.org")).toBe(description);
   });
 });
