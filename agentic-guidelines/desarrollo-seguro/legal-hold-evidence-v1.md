@@ -1,0 +1,225 @@
+# Retención legal unificada (legal hold) v1 (LH1)
+
+## Estado
+
+**Especificación previa a código** (norma 6 de `AGENTS.md`). No autoriza implementación hasta que:
+
+1. el abogado responda las preguntas de la sección 9 (la decisión jurídica prevalece, norma 32);
+2. el desarrollador resuelva las decisiones de la sección 8.
+
+Decisión del desarrollador (2026-12-24): **un único mecanismo de retención legal** (hold) aplicable a la evidencia forense TLS (TLS-E), a los informes con evidencia publicada y al hold de logs.
+
+Sin código de producto en esta tarea. Ningún punto de esta spec decide por el abogado: lo marcado como «pendiente de dictamen» queda abierto.
+
+### Fuentes verificadas en el repositorio
+
+- `public-audit-tls-certificate-forensics-v1.md`: TLS-E, conservación a 90 días, «reclamación» no implementada (sección Límites).
+- `apps/desarrollo-seguro/persistence/migrations/095_public_audit_evidence_retention.sql`: registro de evidencias con `hold_status` (`active`/`lifted`), eventos inmutables. Solo lectura.
+- `apps/desarrollo-seguro/persistence/migrations/100_tls_certificate_forensics.sql`: `ds_purge_tls_certificate_forensics_v1(p_now)` borra `expires_at <= p_now` **sin excepciones**.
+- `apps/desarrollo-seguro/persistence/src/retention-scheduler.ts`: ejecuta en cada ciclo las tres purgas y notifica un único fallo (`retention_cycle_failed`).
+- Rama `nodo/R1` (commit `dc9e1056`, migración `103_public_audit_report_retention.sql`, spec `public-audit-report-retention-v1.md`): **no está en `nodo/D2b`** (no es ancestro ni descendiente). Léase sin modificar. Ver sección 4.2.
+- `legal-dictamen-24-tls-hsts-storage-logs-t7-t1.md`, §5 «Logs persistentes»: régimen provisional con finalidad, plazo máximo, acceso restringido, cifrado, hash, separación de logs operativos y evidencias, eliminación automática y ausencia de secretos. «Ausencia de dictamen no autoriza conservar indefinidamente.»
+- `legal-privacy-notice-and-policy.md`, §1: el access log de Nginx va a stdout con `json-file`, sin rotación ni plazo; incluye URI completa con query y la IP del proxy.
+- `public-audit-evidence-custody-v1.md`: custodia de originales **aplazada**; no autoriza almacenamiento en el piloto.
+
+**Hallazgo de fuentes.** No existe en `agentic-guidelines/` una especificación de «hold de logs» con ese nombre. Lo más cercano es el §5 del dictamen 24 (régimen provisional sin hold) y el §1 de la política de privacidad (logs sin plazo). Esta spec trata los logs como tercer ámbito del mismo mecanismo y deja su alcance abierto (sección 9, pregunta 8).
+
+**Hallazgo de fuentes (dictamen 32).** Las specs TLS citan el «dictamen 32» como fuente de la conservación selectiva, pero **no hay ningún fichero de dictamen 32** en `agentic-guidelines/`. La norma 32 exige que los dictámenes se recojan allí. Se pide al abogado o a la persona responsable de la documentación que lo aporte.
+
+## 1. Objetivo y alcance
+
+Un solo mecanismo que, cuando hay un caso que lo justifica, **impide la purga** de la evidencia afectada, conserva una **copia protegida, cifrada y con hash** de lo necesario, **registra cada acceso con su motivo** y **elimina la copia** al levantar el hold.
+
+Ámbitos (`scope_kind`), cerrados:
+
+| `scope_kind` | Qué queda retenido | Fuente que se protege |
+|---|---|---|
+| `tls_forensics` | Filas de `ds_tls_certificate_forensics` ligadas al caso | Migración 100 |
+| `public_report` | Informe con evidencia publicada, su registro de evidencias y los datos del run asociado | Migraciones 085, 095 y 103 (R1) |
+| `server_logs` | Conjunto acotado de registros del log operativo seleccionado por el caso | Log de Nginx/Docker (sin BD; pendiente, ver sección 9) |
+
+Fuera de alcance:
+
+- No cambia el `legal_hold` de Luna (LV5b/LV5c, `public-audit-v2-luna-vision.md` §8.1 y §8.2). Se trata en la sección 4.4.
+- No cambia la custodia de originales (aplazada).
+- No amplía el producto, no toca `/app/`, la auditoría privada, Grumphya ni otros servicios (norma 32).
+- No publica nada: el hold es solo interno. Ningún endpoint de API, informe o interfaz lee el registro (criterio de aceptación AC-10).
+
+## 2. Requisitos (decididos por el desarrollador)
+
+| Id | Requisito | Qué significa en esta spec |
+|---|---|---|
+| R1 | Copia protegida | Al activarse el hold se crea una copia del material afectado en un almacén de retención. La copia, y no la fuente, es lo que se conserva durante el hold. |
+| R2 | Cifrada | Cifrado autenticado con clave de datos (DEK) envuelta por una clave de cifrado (KEK) que vive fuera del repositorio, de la base de datos y de los contenedores de aplicación (mismo criterio que la custodia). Algoritmo propuesto: AES-256-GCM, a validar por la persona revisora de ciberseguridad. |
+| R3 | Con hash | `sha256_plain` (serialización canónica del material en claro) y `sha256_cipher` (texto cifrado). Ambos se verifican tras la escritura, en cada lectura y antes de la eliminación. |
+| R4 | Registro de accesos y motivo | Cada operación sobre el hold (colocar, leer, verificar, revisar, levantar, eliminar copia) añade un evento con actor, instante, motivo no vacío y resultado. Tabla de eventos inmutable (mismo patrón que `ds_public_audit_evidence_retention_events`). |
+| R5 | Solo lo relacionado con el caso | La copia contiene únicamente los elementos vinculados al `case_ref`. Una selección por criterio explícito, no un volcado de tabla. Se registra el recuento de elementos y de los descartados. |
+| R6 | Eliminación al levantar | Al levantar el hold se elimina la copia (criptográficamente: destrucción de la DEK y borrado del texto cifrado) y se verifica su ausencia. El levantamiento **no** borra la fuente por sí mismo: la fuente la decide su purga ordinaria (dictamen 14 §7). |
+
+## 3. Modelo de datos (propuesta, sin migración todavía)
+
+Tres tablas nuevas y una función de comprobación. Nombres provisionales.
+
+- **`ds_legal_holds`**: `hold_id uuid` (pk), `scope_kind text` (de la sección 1), `scope_key text` (referencia opaca: id de fila TLS, `report_id`, identificador de rango de log), `case_ref text` (identificador opaco del caso, sin datos personales), `status text` (`active`, `lifted`), `reason text` (1–500 caracteres), `placed_at`, `placed_by text` (identificador de la persona autorizada), `legal_review_date date` (obligatoria al levantar), `lifted_at`, `lift_reason text`, `next_review_due date`. Restricción: un solo hold `active` por (`scope_kind`, `scope_key`).
+- **`ds_legal_hold_items`**: `hold_id`, `item_kind` (catálogo cerrado por `scope_kind`), `item_key` (opaca), `sha256_plain`, `sha256_cipher`, `copy_ref` (referencia al texto cifrado), `copied_at`, `deleted_at`.
+- **`ds_legal_hold_events`**: `id bigint` identidad, `hold_id`, `event_type` (`placed`, `copy_verified`, `read`, `reviewed`, `lifted`, `copy_deleted`, `integrity_failed`), `actor text`, `reason text` (no vacío para `read` y `lifted`), `result text` (catálogo cerrado), `occurred_at`. Triggers `BEFORE UPDATE OR DELETE` que lanzan excepción, como en 095.
+- **Función `ds_legal_hold_blocks_v1(scope_kind text, scope_key text) RETURNS boolean`**: `true` si hay un hold `active` o si existe un hold en 095 `active` aplicable (ver 4.4). Es la única comprobación que usan las purgas.
+
+Ubicación de la copia cifrada: **pendiente** (sección 8, decisión A).
+
+Numeración de migración: la siguiente libre tras las ya aplicadas. En `nodo/D2b` existen hasta la 100; la 103 está solo en R1, sin integrar. La migración de LH1 se numerará al implementar, **después** de cerrar la 103 (sección 4.2). No se edita ninguna migración ya existente (095, 100, 103): los cambios de comportamiento van en migraciones nuevas con `CREATE OR REPLACE`.
+
+## 4. Integración con las purgas
+
+### 4.1 TLS-E (migración 100)
+
+Hoy `ds_purge_tls_certificate_forensics_v1(p_now)` borra `expires_at <= p_now`. Con LH1 borra `expires_at <= p_now` **y** no tiene hold `active` sobre esa fila (`scope_kind = 'tls_forensics'`). El planificador no cambia de firma (`runTlsCertificateForensicsPurge`).
+
+### 4.2 Informes con evidencia (migración 103 de R1)
+
+R1 excluye de la purga los informes con registro de evidencia publicada (`ds_public_audit_evidence_retention`). Eso **no basta** con el hold:
+
+- **Hueco 1 (confirmado en el texto de R1 103):** `ds_purge_expired_reports` borra `ds_scan_metrics`, `ds_check_results` y `ds_scan_runs` con `completed_at < cutoff` **antes** de comprobar los informes. Un informe conservado pierde sus comprobaciones y métricas del run. Si esas filas forman parte de la evidencia, la conservación es parcial.
+- **Hueco 2:** el hold de un informe debe bloquear también la eliminación de su run (`ds_scan_runs`), de sus `ds_check_results` y de sus `ds_scan_metrics`, o declararse explícitamente que no lo son (pregunta 7).
+- **Hueco 3:** R1 no define qué ocurre con una evidencia que tiene hold pero aún no está publicada (`report_id` nulo). Con LH1, el hold se coloca sobre el `scope_key` del informe, no de la evidencia.
+
+Propuesta: la migración de LH1 sustituye ambas funciones de purga por versiones con `ds_legal_hold_blocks_v1('public_report', report_id)` y excluye también sus runs. **Requiere que R1 esté integrado o revisado primero**; no se modifica R1 en esta tarea.
+
+Plazo: R1 declara que un informe con evidencia publicada queda fuera de la purga de 90 días «mientras exista ese registro». Esa regla **no está decidida por el abogado** (R1: «asunto jurídico»; ver pregunta 6).
+
+### 4.3 Logs (sin purga implementada)
+
+No hay purga de logs en el repositorio. El hold sobre logs requiere un proceso de rotación o eliminación que consulte `ds_legal_hold_blocks_v1('server_logs', …)` antes de borrar. **Bloqueado** hasta que el abogado fije plazo máximo (dictamen 24 §5 exige plazo; pregunta 8).
+
+### 4.4 Relación con los holds de Luna (095)
+
+Los holds de `ds_public_audit_evidence_retention` (LV5, `hold_status`) ya existen. Propuesta v1: **no migrarlos**. `ds_legal_hold_blocks_v1` consulta también `hold_status = 'active'` de la fila de 095 cuando `scope_kind = 'public_report'`, para que una purga respete ambos. Alternativa descartada en v1: migrar los holds de 095 al registro nuevo (requiere cambiar el contrato de Luna; pregunta B de la sección 8).
+
+### 4.5 Planificador
+
+`runRetentionScheduler` mantiene sus tres etapas y sus firmas. R1 añade códigos por etapa (`retention_reports_purge_failed`, etc.). LH1 no cambia el planificador salvo, si se decide, una etapa de verificación de copias (sección 6).
+
+### 4.6 Escenarios esperados
+
+| Caso | Resultado esperado |
+|---|---|
+| Fila TLS observada hace 30 días; hold colocado hoy | La purga de los 90 días no la borra. Al levantar el hold, la copia se elimina; la fila se borra en el primer ciclo posterior a su `expires_at`. |
+| Fila TLS observada hace 95 días, sin hold | Se borra en el ciclo actual. |
+| Fila TLS observada hace 95 días, hold colocado hoy | **Pendiente (pregunta 11).** Propuesta: rechazar con `legal_hold_source_missing` si la fila ya no existe; si existe y ya venció, el hold la protege. |
+| Informe publicado hoy con evidencia; sin hold | Fuera de la purga por R1 (`publicado hoy` no se purga). Plazo final pendiente (pregunta 6). |
+| Informe de 100 días con hold `active` y runs asociados | No se borra informe, runs, checks ni métricas (cuando se cierre el hueco 2). |
+| Hold levantado con `legal_review_date` | Copia eliminada y verificada; fuente sujeta a su purga ordinaria. |
+
+## 5. Roles de base de datos
+
+| Rol | Privilegios propuestos | Motivo |
+|---|---|---|
+| `ds_migrator` | Propietario de las tablas y funciones nuevas. No se usa en ejecución. | Igual que en 100. |
+| `ds_worker` | **Ninguno** sobre `ds_legal_holds*`. Sin cambios en su `INSERT` sobre TLS-E. | El proceso de análisis no coloca ni lee holds. |
+| `ds_retention` | `EXECUTE` sobre las purgas (100, 103 y las nuevas). **Sin** acceso directo a las tablas de hold. | Las purgas son `SECURITY DEFINER` y consultan el hold internamente. |
+| `ds_legal_hold_admin` (**nuevo**, `NOLOGIN`) | `EXECUTE` sobre colocar, levantar, revisar y leer copia. Sin `SELECT` directo sobre tablas. | Limita quién actúa sobre holds. Decisión pendiente (sección 8, decisión C). |
+| `ds_api`, `ds_read` | **Ninguno**, ni tablas ni funciones. | Nada de holds es público (AC-10). |
+| Rol de operador | Pertenece a `ds_legal_hold_admin` por aprovisionamiento; sin login compartido. | Trazabilidad del actor. |
+
+Regla general: `REVOKE ALL ... FROM PUBLIC` en tablas y funciones; la tabla de eventos bloquea `UPDATE` y `DELETE` por trigger.
+
+## 6. Copia cifrada, hash y lectura
+
+1. **Creación (al colocar el hold).** Un proceso de confianza, nunca el sandbox ni el broker de egreso, selecciona los elementos del `case_ref` (R5), los serializa en forma canónica, calcula `sha256_plain`, cifra con la DEK, calcula `sha256_cipher`, escribe, **vuelve a leer, descifra y compara**. Si cualquier paso falla, el hold **no se activa** (fallo cerrado, sin copia parcial) y se registra `integrity_failed` o el error categórico correspondiente.
+2. **Verificación periódica (propuesta).** Una verificación de hashes por ciclo o por revisión. Pendiente de decisión (sección 8, decisión E).
+3. **Lectura.** Solo mediante función de `ds_legal_hold_admin`, con motivo obligatorio. Verifica `sha256_cipher` y `sha256_plain` antes de devolver nada. Un mismatch devuelve `legal_hold_copy_integrity_failed` y registra `integrity_failed`; no devuelve datos parciales.
+4. **Levantamiento.** Registra `lifted` con motivo y `legal_review_date`; después destruye la DEK de la copia, borra el texto cifrado, verifica su ausencia y registra `copy_deleted` con `sha256_plain` y `sha256_cipher` como constancia. (Los hashes de contenido eliminado: pregunta 5.)
+5. **Clave.** La KEK no aparece en el repositorio, en la base ni en imágenes. Rotación y custodia de la clave: pendiente (sección 8, decisión A).
+
+## 7. Registro de accesos y motivo (R4)
+
+Cada evento contiene: `hold_id`, `event_type`, `actor` (identificador de la persona autorizada, nunca credenciales), `reason` (obligatorio en `read` y `lifted`, 1–500 caracteres), `result` (catálogo cerrado: `ok`, `denied`, `integrity_failed`, `error_categorized`), `occurred_at` (UTC).
+
+El motivo y el actor **no** pueden contener datos personales de la copia ni el contenido leído. Validación de formato y longitud en la función; contenido libre no revisado (riesgo aceptado y pendiente de dictamen, pregunta 12).
+
+## 8. Decisiones pendientes del desarrollador (no decididas)
+
+| Id | Decisión | Opciones |
+|---|---|---|
+| A | Ubicación y clave de la copia | (a) columna cifrada en la base; (b) volumen cifrado de custodia (aplazado en `public-audit-evidence-custody-v1.md`). Recomendación: (a) para v1, siempre con DEK/KEK fuera de la base, y con revisión del respaldo de la base. |
+| B | Convivencia con los holds de Luna (095) | Mantener (sección 4.4) o migrar al registro nuevo. |
+| C | Rol nuevo `ds_legal_hold_admin` | Crear rol nuevo (recomendado) o reutilizar `ds_retention` (no recomendado: mezcla purga y decisión de hold). |
+| D | Quién puede colocar y levantar | Dictamen 14 §7.a: responsable o delegada; el técnico ejecuta. Confirmar con el abogado (pregunta 10). |
+| E | Verificación periódica de hashes | Por ciclo del planificador o solo a demanda. |
+| F | Cierre del hueco 2 (runs de informes retenidos) | Bloquear runs en la migración de LH1 o aceptar pérdida de checks con decisión escrita. |
+| G | Orden respecto de R1 (103) | Integrar R1 primero (recomendado) o incluir sus cambios en LH1 (no recomendado: duplica revisión). |
+
+## 9. Preguntas abiertas para el abogado
+
+Una respuesta por pregunta. No se asume ninguna.
+
+1. **Supuestos de activación.** ¿Qué hechos justifican colocar un hold: reclamación, procedimiento administrativo o judicial pendiente, necesidad probatoria justificada u otros? (dictamen 13 §3.a; Luna §8.1).
+2. **TLS-E.** ¿La conservación por reclamación de TLS-E sigue el mismo régimen que Luna (revisión semestral, levantamiento con motivo y fecha de revisión jurídica)? El dictamen 32 no está en el repositorio (ver «Estado»).
+3. **Duración.** ¿El hold tiene plazo máximo o solo revisiones? ¿Cuál es la periodicidad de revisión?
+4. **Contenido de la copia de TLS-E.** El dictamen 32 restringe CN y SAN a `not_covered`. ¿Un hold puede incluir CN y SAN cuando el caso lo exige, o solo el registro conservado a 90 días?
+5. **Hashes tras el levantamiento.** ¿Pueden conservarse los `sha256` del contenido eliminado como constancia? El dictamen 13 indica que un hash no es información anónima.
+6. **Informes con evidencia publicada.** ¿Qué plazo ordinario aplica tras un hold o tras la retirada (12 o 36 meses desde la retirada, según clase, como en Luna)? Hoy no se purgan (R1). ¿Ese criterio es definitivo?
+7. **Runs de un informe retenido.** ¿Las comprobaciones (`ds_check_results`) y métricas (`ds_scan_metrics`) del run forman parte de la evidencia que hay que conservar?
+8. **Logs.** ¿Qué base jurídica y plazo máximo aplican al access log de Nginx (IP del proxy, URI con query, referente y user-agent)? El dictamen 24 §5 exige plazo; la política (§1) dice que hoy no hay. ¿El hold cubre el log completo o un rango por caso?
+9. **Levantamiento y eliminación.** ¿Basta con eliminar la copia al levantar? ¿Hay que registrar o notificar algo fuera del sistema? ¿La fuente se purga en el siguiente ciclo si ya venció?
+10. **Autorización.** ¿Quién puede colocar y levantar: responsable, delegada o ambos? ¿Hace falta revisión jurídica antes de levantar cuando hay procedimiento pendiente (dictamen 14 §7)?
+11. **Hold tardío.** Si la fuente ya fue purgada, ¿se rechaza el hold, o se acepta solo lo que exista?
+12. **Privacidad de la copia.** ¿Es necesaria una evaluación específica antes de crear copias cifradas de TLS-E y logs (el responsable no ha designado DPD)? ¿Qué texto de la política debe describir la conservación por hold?
+
+## 10. Criterios de aceptación (para la implementación futura)
+
+- **AC-1** Colocar un hold crea copia cifrada solo de los elementos del `case_ref`; un elemento ajeno se rechaza. (R1, R5)
+- **AC-2** `sha256_plain` y `sha256_cipher` coinciden con los del texto recalculado; un byte alterado produce `legal_hold_copy_integrity_failed` y no devuelve datos. (R3)
+- **AC-3** Si cualquier paso de la copia falla, el hold no queda `active` y no hay copia parcial. (R1, sección 6.1)
+- **AC-4** Con hold `active`, la purga TLS (100) no borra la fila aunque `expires_at <= p_now`; sin hold, la borra igual que hoy. (sección 4.1)
+- **AC-5** Con hold `active` en un informe, la purga no borra el informe, sus runs, checks ni métricas. (sección 4.2, hueco 2)
+- **AC-6** Cada lectura, revisión y levantamiento genera un evento con actor, motivo no vacío y resultado; los eventos no se pueden modificar ni borrar. (R4)
+- **AC-7** Al levantar, la copia se elimina y su ausencia se verifica; la fuente no se borra en el mismo paso. (R6)
+- **AC-8** Permisos: `ds_worker`, `ds_retention`, `ds_api`, `ds_read` y `ds_migrator` no leen ni modifican tablas de hold; solo `ds_legal_hold_admin` ejecuta sus funciones. (sección 5)
+- **AC-9** Un fallo de la copia o de la purga notifica un código seguro por etapa y no expone datos. (R1 decisión 5; sección 4.5)
+- **AC-10** Ningún endpoint de API, informe ni interfaz lee las tablas de hold. (prueba de contrato)
+- **AC-11** La migración de LH1 se aplica dos veces sin error y con una sola fila en el registro de migraciones.
+- **AC-12** Los motivos y actores rechazan valores vacíos, de más de 500 caracteres o con datos personales evidentes de la copia.
+
+## 11. Tests previstos (no escritos; cada uno empieza en rojo)
+
+| Fichero previsto | Qué demuestra |
+|---|---|
+| `legal-hold-placement.postgres.spec.ts` | AC-1, AC-3: copia por elementos del caso; hold fallido no queda activo. |
+| `legal-hold-copy-integrity.spec.ts` | AC-2: hashes; alteración de un byte; lectura fallida sin datos. |
+| `legal-hold-tls-purge.postgres.spec.ts` | AC-4: 89 días conservados, 91 días sin hold eliminados, 91 días con hold conservados. |
+| `legal-hold-report-purge.postgres.spec.ts` | AC-5: informe de 100 días con hold; runs, checks y métricas intactos; sin hold, eliminados como hoy. |
+| `legal-hold-access-log.postgres.spec.ts` | AC-6, AC-12: eventos obligatorios; inmutabilidad; motivo obligatorio. |
+| `legal-hold-lift-deletion.postgres.spec.ts` | AC-7: copia destruida y verificada; fuente intacta en el paso de levantamiento. |
+| `legal-hold-roles.postgres.spec.ts` | AC-8: privilegios negativos por rol. |
+| `legal-hold-api-contract.spec.ts` | AC-10: ningún endpoint, informe ni vista lee las tablas. |
+| `retention-scheduler.legal-hold.spec.ts` | AC-9: código por etapa y ejecución de las demás etapas. |
+| `legal-hold-end-to-end.postgres.spec.ts` | Recorrido completo (norma 21): colocar → purga conserva → lectura con motivo → levantar → copia eliminada → siguiente purga borra la fuente vencida. |
+| `legal-hold-migration.postgres.spec.ts` | AC-11: migración idempotente. |
+
+Gates por implementación: tests del módulo y del recorrido, `pnpm ci:verify postgres` (atajo «Integración PostgreSQL» de `AGENTS.md`), `tsc --noEmit` y eslint del paquete. Sin cambios de UI, no aplica Lighthouse.
+
+## 12. Plan por tareas pequeñas
+
+Cada tarea es una unidad de commit revisable (norma 17). Ninguna empieza hasta que el desarrollador indique cuál abordar (salvo autorización expresa de la secuencia, norma 33).
+
+| Tarea | Contenido | Bloqueada por |
+|---|---|---|
+| **LH1-0** | Esta spec (sin código). | — |
+| **LH1-1** | Dictamen del abogado sobre las preguntas 1 a 12. | Abogado |
+| **LH1-2** | Decisiones A a G del desarrollador. | LH1-1 |
+| **LH1-3** | Migración del registro de hold, eventos y roles (tests en rojo primero). | LH1-2 |
+| **LH1-4** | Módulo puro de copia cifrada y hash, sin BD (`legal-hold-copy-*`). | LH1-2 |
+| **LH1-5** | Colocar, leer y levantar, con eventos (funciones SQL y su adaptador TS). | LH1-3, LH1-4 |
+| **LH1-6** | Purga TLS con hold (nueva migración sobre la función de 100). | LH1-5 |
+| **LH1-7** | Purga de informes con hold y cierre del hueco 2. | R1 (103) integrado y LH1-5 |
+| **LH1-8** | Recorrido integrado y verificación de planificador. | LH1-6, LH1-7 |
+| **LH1-9** | Logs: rotación y purga con hold. | Pregunta 8 respondida |
+| **LH1-10** | Documentación humana en `doc/` y limpieza de `wanna-bes.md` tras implementar (norma 5 y 7). | LH1-8 |
+
+## 13. Riesgos y límites de esta spec
+
+- Un hold **no restaura** datos ya purgados (pregunta 11).
+- Los hashes identifican contenido; no lo anonimizan (dictamen 13 §3.c).
+- La copia cifrada es un tratamiento nuevo y su base jurídica no está decidida.
+- Las comprobaciones de este documento son lectura de código y specs; no se ejecutó ninguna prueba de la implementación.
