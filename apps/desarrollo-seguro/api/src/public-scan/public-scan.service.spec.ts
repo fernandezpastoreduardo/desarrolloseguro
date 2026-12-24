@@ -10,6 +10,25 @@ const PRIVATE_RESPONSE_BODY = "<html>customer-private-content</html>";
 const FIXED_NOW = new Date("2026-11-03T10:00:00.000Z");
 const TARGET_URL = "https://example.com/legal/privacy?lang=es";
 
+const SANCTION_KEYS = new Set(["sanction", "infringementClass", "statutory_maximum", "classification", "nationalClassification", "percentage"]);
+const SANCTION_AMOUNTS = new Set([30000, 20000000]);
+// Cadenas completas o provisiones y cuantías en euros, ancladas: una marca de tiempo como «43.152Z» no casa.
+const SANCTION_TEXT = /(?<![\d.,])(?:38\.4\.g|39\.1\.c|43\.1|83\(5\))(?![\d.])|(?<![\d.,])(?:30\.?000|20\.?000\.?000)(?:,\d+)?\s?(?:€|EUR)(?!\w)|statutory_maximum|infringementClass/u;
+
+// Devuelve la ruta exacta de cada campo que lleva un dato sancionador, inspeccionando claves, números y cadenas.
+function sanctionDataPaths(value: unknown, path = "$"): string[] {
+  if (Array.isArray(value)) return value.flatMap((item, index) => sanctionDataPaths(item, `${path}[${index}]`));
+  if (value !== null && typeof value === "object") {
+    return Object.entries(value).flatMap(([key, child]) => [
+      ...(SANCTION_KEYS.has(key) ? [`${path}.${key}`] : []),
+      ...sanctionDataPaths(child, `${path}.${key}`),
+    ]);
+  }
+  if (typeof value === "number") return SANCTION_AMOUNTS.has(value) ? [path] : [];
+  if (typeof value === "string") return SANCTION_TEXT.test(value) ? [path] : [];
+  return [];
+}
+
 afterEach(() => vi.useRealTimers());
 
 describe("PublicScanService", () => {
@@ -905,6 +924,125 @@ describe("PublicScanService", () => {
     }));
     expect(result.firstEntryPolicyAccess).toEqual(firstEntryPolicyAccess);
     expect(result.providerCatalogVersion).toBe("a".repeat(64));
+  });
+
+  const expectNoSanctionDataServed = async () => {
+    const legalSanctionFinding = {
+      ruleId: "lssi-cookie-no-prior-consent-v1",
+      ruleVersion: "1.0.0",
+      status: "accredited",
+      title: "Cookies no exentas instaladas antes de la elección",
+      description: "Instalación de cookies antes de una elección del usuario.",
+      jurisdiction: "ES",
+      articles: ["22.2", "38.4.g", "39.1.c", "43.1"].map((article) => ({
+        law: "LSSI",
+        article,
+        url: "https://www.boe.es/buscar/act.php?id=BOE-A-2002-13758",
+      })),
+      infringementClass: "minor",
+      sanction: { type: "statutory_maximum", currency: "EUR", maximum: 30000 },
+      authority: "Agencia Española de Protección de Datos",
+      evidence: [{
+        flow: "initial",
+        phase: "before_choice",
+        capturedAtMs: 1,
+        cookieName: "_ga",
+        cookieDomain: "example.com",
+        provider: "Analítica",
+        purpose: "Medición",
+        attributionRuleId: "rule-1",
+        correlatedRequestHosts: ["example.com"],
+      }],
+      evidenceComplete: true,
+    };
+    const report = makeReport({
+      hostname: "example.com",
+      profileVersion: "domain-v5",
+      scannerVersion: "domain-v5-network-adapter-2",
+      legalCookieFindings: [legalSanctionFinding],
+      publicServiceComparison: {
+        policyVersion: "public-service-comparison-v1",
+        status: "fail",
+        reasonCode: "observed_service_undisclosed",
+        items: [],
+        providerDocumentation: [{
+          providerId: "google-analytics",
+          status: "contradiction_confirmed",
+          comparisons: [{
+            factId: "fact-1",
+            siteStatement: { title: "t", url: "https://example.com", excerpt: "e" },
+            siteValue: false,
+            providerFact: { title: "t", url: "https://provider.example", excerpt: "e" },
+            providerValue: true,
+            relation: "opposes",
+            legalFinding: {
+              status: "infraccion_legal_acreditada",
+              instrument: "RGPD",
+              articles: ["5", "13", "83"],
+              authority: "AEPD",
+              sanction: { alternatives: [{ type: "fixed_amount", amount: 20000000, currency: "EUR" }] },
+            },
+          }],
+        }],
+      },
+    });
+    const service = new PublicScanService({
+      scanStore: {
+        readPublicDomainSnapshot: vi.fn(),
+        readPublicReport: vi.fn().mockResolvedValue(report),
+      },
+    });
+
+    const result = await service.getReport(REPORT_ID);
+
+    expect(sanctionDataPaths(result), "getReport").toEqual([]);
+    expect(result.legalCookieFindings?.[0]?.articles.map(({ article }) => article)).toEqual(["22.2"]);
+
+    const status = await new PublicScanService({
+      scanStore: {
+        readPublicDomainSnapshot: vi.fn().mockResolvedValue({
+          optedOut: false, enrollment: "on_demand", activeJobId: null, lastReport: report, lastFailure: null,
+        }),
+        readPublicReport: vi.fn(),
+      },
+    }).getDomainStatus("example.com");
+    const history = await new PublicScanService({
+      scanStore: {
+        readPublicDomainSnapshot: vi.fn(),
+        readPublicReport: vi.fn(),
+        readPublicReportHistory: vi.fn().mockResolvedValue([report]),
+      },
+    }).getReportHistory("example.com");
+
+    expect(sanctionDataPaths(status), "getDomainStatus").toEqual([]);
+    expect(sanctionDataPaths(history), "getReportHistory").toEqual([]);
+  };
+
+  it("does not serve sanction amounts, sanction articles or sanction classification (AMT2)", expectNoSanctionDataServed);
+
+  it("does not serve sanction data when expiresAt contains 43.1 (clock 10:00:43.152Z, AMT2)", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-24T10:00:43.152Z"));
+    await expectNoSanctionDataServed();
+  });
+
+  it("reports the exact path of injected sanction data instead of passing the guard (AMT2)", () => {
+    const leaked = {
+      legalCookieFindings: [{
+        articles: [{ article: "43.1" }],
+        sanction: { alternatives: [{ type: "fixed_amount", amount: 20000000 }] },
+        text: "Multa de 30.000 € prevista",
+      }],
+      expiresAt: "2026-12-24T10:01:43.152Z",
+    };
+
+    expect(sanctionDataPaths(leaked)).toEqual([
+      "$.legalCookieFindings[0].articles[0].article",
+      "$.legalCookieFindings[0].sanction",
+      "$.legalCookieFindings[0].sanction.alternatives[0].amount",
+      "$.legalCookieFindings[0].text",
+    ]);
+    expect(sanctionDataPaths({ expiresAt: "2026-12-24T10:00:43.152Z", checkedAt: "2026-11-03T10:00:43.100Z" })).toEqual([]);
   });
 
   it("publishes the equal-weight MVP score only when both dimensions have full coverage", async () => {

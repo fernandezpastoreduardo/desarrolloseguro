@@ -10,6 +10,8 @@ const MIN_BORDER_CONTRAST = 3;
 const V2_API = "**/api/desarrollo-seguro/v1/public-audit-v2";
 const HOST = "example.org";
 const JOB = "11111111-1111-4111-8111-111111111111";
+// Literal del dictamen 38, punto 8.
+const MISSING_AUTHORIZATION = "Debes confirmar que eres titular del sitio o que tienes autorización para solicitar este análisis. El análisis no se iniciará hasta que confirmes esta autorización.";
 
 type Screen = { name: string; open: (page: Page) => Promise<Locator> };
 
@@ -112,12 +114,14 @@ const SCREENS: Screen[] = [
       await page.route(`**/domains/${HOST}/history`, (route) => route.fulfill({ json: [] }));
       await page.route("**/analysis-requests", (route) => route.fulfill({ status: 500, json: {} }));
       await searchPortal(page);
+      await page.getByRole("checkbox").check();
+      await page.getByRole("button", { name: "Solicitar análisis" }).click();
       return page.getByRole("alert");
     },
   },
 ];
 
-// Las dos pantallas que piden un análisis comparten la casilla: sin marcarla, el envío muestra su aviso.
+// Las pantallas que piden un análisis comparten la casilla: sin marcarla, el envío muestra su aviso.
 const UNCHECKED_AUTHORIZATION: Screen[] = [
   {
     name: "entrada-sin-autorizacion",
@@ -135,6 +139,18 @@ const UNCHECKED_AUTHORIZATION: Screen[] = [
       await page.goto(`/app/v2/?audit-job=${JOB}&audit-host=${HOST}`);
       await page.getByRole("button", { name: "Reintentar" }).click();
       return page.getByRole("alert");
+    },
+  },
+  {
+    name: "portal-sin-autorizacion",
+    open: async (page) => {
+      await page.route(`**/domains/${HOST}/status*`, (route) => route.fulfill({ json: portalStatus("not_scanned") }));
+      await page.route(`**/domains/${HOST}/history`, (route) => route.fulfill({ json: [] }));
+      await searchPortal(page);
+      await page.getByRole("button", { name: "Solicitar análisis" }).click();
+      const message = page.getByRole("alert");
+      await expect(message).toHaveText(MISSING_AUTHORIZATION);
+      return message;
     },
   },
 ];

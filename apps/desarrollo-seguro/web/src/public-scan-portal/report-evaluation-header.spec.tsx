@@ -37,7 +37,7 @@ describe("ReportEvaluationHeader", () => {
     expect(screen.getByText("Valoración global")).toBeVisible();
     expect(screen.queryByText(/1 superadas · 1 incumplimientos detectados/u)).toBeNull();
     expect(screen.getByRole("img", { name: "Superadas: 1 de 3 criterios (33%)" })).toBeVisible();
-    expect(screen.getByRole("img", { name: "Incumplimientos detectados: 1 de 3 criterios (33%)" })).toBeVisible();
+    expect(screen.getByRole("img", { name: "Observación técnica: 1 de 3 criterios (33%)" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Sin resultado: 1 de 3 criterios (33%)" })).toBeVisible();
   });
 

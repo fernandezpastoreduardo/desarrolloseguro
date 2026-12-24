@@ -129,7 +129,11 @@ export function assessPublicServiceComparison(input: {
   };
 }
 
-export function parsePublicServiceComparison(value: unknown): PublicServiceComparison | null {
+/** `publicOutput` valida la forma pública sin escala sancionadora (AMT2). El almacenamiento no usa la opción. */
+export function parsePublicServiceComparison(
+  value: unknown,
+  options: { publicOutput?: boolean } = {},
+): PublicServiceComparison | null {
   if (!isRecord(value) || !isWithinPublicServiceComparisonSize(value) ||
       !["policyVersion", "status", "reasonCode", "items"].every((key) => Object.hasOwn(value, key)) ||
       Object.keys(value).some((key) => !["policyVersion", "status", "reasonCode", "items", "providerDocumentation"].includes(key)) ||
@@ -160,7 +164,7 @@ export function parsePublicServiceComparison(value: unknown): PublicServiceCompa
   const reasonCode = value.reasonCode;
   const providerDocumentation = value.providerDocumentation === undefined ? []
     : Array.isArray(value.providerDocumentation) && value.providerDocumentation.length <= PUBLIC_SERVICE_MAX_ITEMS
-      ? value.providerDocumentation.map(parseProviderDocumentationContradiction)
+      ? value.providerDocumentation.map((item) => parseProviderDocumentationContradiction(item, options))
       : null;
   if (!providerDocumentation || providerDocumentation.some((item) => item === null)) return null;
   const confirmedContradiction = providerDocumentation.some((item) => item?.status === "contradiction_confirmed");

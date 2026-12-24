@@ -6,6 +6,8 @@ $ds-space-tight: 8px;
 $ds-space-small: 10px;
 $ds-space: 20px;
 $ds-space-block: 40px;
+// En una sola columna, el pie de la cabecera (hasta dos líneas) necesita sitio bajo la tarjeta de búsqueda.
+$ds-hero-footnote-space: 64px;
 
 .ds-portal {
   --ds-content: 1190px;
@@ -1114,7 +1116,7 @@ $ds-space-block: 40px;
 .ds-portal__category-modal .ds-portal__ethics-criteria li[data-status="fail"] > span,
 .ds-portal__category-modal .ds-portal__checks li[data-status="fail"] div span {
   border-color: var(--ds-status-fail-border);
-  color: var(--ds-status-fail-ink);
+  color: var(--ds-danger-ink);
   background: var(--ds-status-fail-bg);
 }
 
@@ -1481,24 +1483,9 @@ $ds-space-block: 40px;
   margin-top: $ds-space;
 }
 
-.ds-portal__analysis-request label {
-  display: inline-flex;
-  align-items: flex-start;
-  gap: 10px;
-  color: var(--ds-text);
-  line-height: 1.5;
-}
-
-.ds-portal__analysis-request input {
-  width: 18px;
-  height: 18px;
-  margin-top: $ds-space-min;
-  accent-color: var(--ds-accent);
-}
-
-.ds-portal__analysis-request button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
+// La casilla trae sus estilos; aquí solo ocupa su fila.
+.ds-portal__analysis-request .ds-authorization {
+  flex-basis: 100%;
 }
 
 .ds-portal__analysis-status {
@@ -1637,7 +1624,7 @@ $ds-space-block: 40px;
     min-height: auto;
     grid-template-columns: 1fr;
     gap: $ds-space-block;
-    padding: $ds-space-block $ds-space $ds-space-block;
+    padding: $ds-space-block $ds-space $ds-hero-footnote-space;
   }
 
   .ds-portal__search {
@@ -1712,7 +1699,7 @@ $ds-space-block: 40px;
 
   .ds-portal__hero {
     gap: $ds-space;
-    padding: $ds-space-block 10px;
+    padding: $ds-space-block 10px $ds-hero-footnote-space;
   }
 
   .ds-portal h1 {

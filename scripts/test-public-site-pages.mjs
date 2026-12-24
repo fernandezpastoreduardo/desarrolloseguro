@@ -195,7 +195,7 @@ const sceneDomains = [...scene.matchAll(/\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,
 assert.ok(sceneDomains.length >= 3, "scene names its example data sources");
 for (const domain of sceneDomains) assert.match(domain, /\.example$/u, `${domain} in the scene is a reserved example domain`);
 assert.match(scene, />56<\/span>/u, "scene states the final ethical score in the markup");
-assert.match(scene, /3 infracciones acreditadas/u, "scene states the three accredited infractions");
+assert.match(scene, /3 hallazgos jurídicos acreditados/u, "scene states the three accredited legal findings (dictamen 39, 2)");
 // Cinta de hallazgos y cinco lentes (T6, lámina v3).
 const heroEnd = home.indexOf("</section>", home.indexOf('<section class="home-scan-hero"')) + "</section>".length;
 const tickerStart = home.indexOf('<div class="home-ticker"');
@@ -228,7 +228,19 @@ assert.deepEqual(lensNames, ["legal", "privacy", "security", "transparency", "pe
 assert.match(lenses, /<dd>7 cookies no técnicas antes de decidir<\/dd>/u, "legal lens cites seven non-technical cookies before consent");
 assert.match(lenses, /<dd>Art\. 22\.2 LSSI-CE<\/dd>/u, "legal lens cites Art. 22.2 LSSI-CE");
 assert.match(lenses, /<dd>AEPD<\/dd>/u, "legal lens names the AEPD as competent body");
-assert.match(lenses, /<p class="home-lens__stamp">INFRACCIÓN ACREDITADA<\/p>/u, "legal lens carries the accredited-infraction stamp");
+assert.match(lenses, /<p class="home-lens__stamp">OBSERVACIÓN TÉCNICA<\/p>/u, "legal lens carries a methodological stamp (dictamen 38, B3)");
+assert.ok(lenses.includes(">Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro</h3>"), "legal lens title is the approved block literal (dictamen 39, 2)");
+assert.ok(lenses.includes("<p class=\"home-lens__text\">La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente.</p>"), "legal lens text is the approved prudent literal (dictamen 39, 2)");
+assert.match(home, />3 hallazgos jurídicos acreditados<\/small>/u, "home score note uses the approved count (dictamen 39, 2)");
+for (const file of ["desarrollo-seguro/index.html", "desarrollo-seguro/para-empresas.html"]) {
+  assert.doesNotMatch(await readFile(file, "utf8"), /infracci|incumplimientos? (?:legal|concreto)|nombre y apellidos/iu, `${file} keeps only approved legal wording (dictamen 39, 2)`);
+}
+assert.doesNotMatch(home, /INFRACCIÓN ACREDITADA|>Infracción:</u, "no sanction-suggesting chip on the home (dictamen 38, B3)");
+for (const file of ["desarrollo-seguro/index.html", "desarrollo-seguro/para-empresas.html"]) {
+  const page = await readFile(file, "utf8");
+  assert.doesNotMatch(page, /multa|\b30\.000\b|150\.000|millones de euros|€/iu, `${file} states no sanction amounts (dictamen 38, B3)`);
+  assert.doesNotMatch(page, /vueling/iu, `${file} does not mention the court fine (dictamen 38, B4)`);
+}
 const privacyChips = lenses.match(/<ul class="home-lens__visual home-lens__chips">([\s\S]*?)<\/ul>/u)?.[1] ?? "";
 assert.equal((privacyChips.match(/home-lens__chip--danger/gu) ?? []).length, 5, "privacy lens shows the non-technical cookies as infraction chips");
 assert.match(privacyChips, /\+3 más/u, "privacy lens states the remaining cookies so the count matches the seven in the legal lens");
@@ -321,9 +333,9 @@ const audienceExpectations = {
     steps: 0,
   },
   "desarrollo-seguro/para-empresas.html": {
-    h2: ["La calidad se demuestra en cómo funciona el servicio", "Entender antes de cambiar", "Mejorar el software que ya tenéis", "Crear desde el inicio con criterios éticos", "La evidencia permite nombrar incumplimientos concretos"],
+    h2: ["La calidad se demuestra en cómo funciona el servicio", "Entender antes de cambiar", "Mejorar el software que ya tenéis", "Crear desde el inicio con criterios éticos", "Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro"],
     ordinals: ["01 / RESPONSABILIDAD", "02 / ANÁLISIS", "03 / ADECUACIÓN", "04 / DESARROLLO", "05 / EJEMPLOS LEGALES DOCUMENTADOS"],
-    steps: 3,
+    steps: 2, // Sin el precedente de la multa judicial (dictamen 38, B4).
   },
 };
 for (const [path, expected] of Object.entries(audienceExpectations)) {
@@ -345,6 +357,12 @@ for (const [path, expected] of Object.entries(audienceExpectations)) {
   assert.match(main, /<div class="content-cta" data-reveal><p>(?:[^<]|<a [^>]*>[^<]*<\/a>)+<\/p><a class="button button-primary" href="[^"]+">[^<]+<\/a><\/div>/u, `${path} ends with the call to action row`);
   assert.doesNotMatch(main, /method-|home-hero__|eyebrow--light|section-ordinal|callout-icon/u, `${path} no longer uses the retired content classes`);
   assert.match(html, /<script src="\/desarrollo-seguro\/pointer-glow\.js" defer><\/script><script src="\/desarrollo-seguro\/scroll-reveal\.js" defer><\/script>/u, `${path} loads the card glow and reveal with defer`);
+}
+// Los pasos sin variante no dejan columnas vacías: la línea de luz no puede apuntar a un hueco.
+{
+  const stepsStyles = await readFile("desarrollo-seguro/styles/_content-steps.scss", "utf8");
+  const columns = Number(stepsStyles.match(/\.content-steps \{[^}]*?grid-template-columns: repeat\((\d+),/u)?.[1]);
+  assert.equal(columns, audienceExpectations["desarrollo-seguro/para-empresas.html"].steps, "para-empresas has as many step columns as steps");
 }
 // T9b · Qué hacemos: cabecera sin fotografía, dos tarjetas con pictograma, introducción en texto,
 // pasos de la variante A, callout final y, tras el aviso de rectificación, lista de corrección.
@@ -430,7 +448,7 @@ assert.match(themeStyles, /\[data-theme="light"\] \{\n  color-scheme: light;/u, 
 assert.match(themeStyles, /--ds-logo-tile: #f4efe6;/u, "the logo tile is the same in both themes");
 assert.equal((themeStyles.match(/--ds-danger:/gu) ?? []).length, 1, "the infraction red is declared once, so it is identical in both themes");
 assert.match(lensesStyles, /\.home-lens__chip--danger \{[^}]*border-color: var\(--ds-danger-chip-border\);\s*color: var\(--ds-danger-ink\);\s*background: var\(--ds-danger-bg\)/su, "infraction chip text uses the readable ink while border and fill keep the D7 red");
-assert.match(themeStyles, /--ds-danger-chip-text: #ffb9ae;/u, "the V1 /app/ legal chip keeps its D7 text token");
+assert.match(await readFile("apps/desarrollo-seguro/web/src/public-scan-portal/legal-chip.scss", "utf8"), /color: var\(--ds-danger-ink\);/u, "the V1 /app/ legal chip text uses the readable ink (dictamen 38)");
 for (const sassFile of staticStyleSources) {
   const source = await readFile(sassFile, "utf8");
   assert.doesNotMatch(source, /#[0-9a-fA-F]{3,8}\b|rgba?\(/u, `${sassFile} uses theme tokens instead of color literals`);
