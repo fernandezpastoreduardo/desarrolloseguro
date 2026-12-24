@@ -2,6 +2,7 @@ import { Pool } from "pg";
 import { PostgresScanStore } from "@desarrolloseguro/persistence";
 import { PostgresProviderCatalogStore } from "@desarrolloseguro/persistence/provider-catalog";
 import { RuntimeCoordinatorExecutor } from "./runtime-coordinator-executor.js";
+import { createTransportTlsVerifiedExecutor } from "./transport-v1-tls-verified-executor.js";
 import { createPublicAuditV2TransportRunner } from "./public-audit-v2-transport-runner.js";
 import { ProcessorAuditorClient } from "./processor-auditor-client.js";
 import { ProcessorAuditorScanExecutor } from "./processor-auditor-scan-executor.js";
@@ -36,11 +37,12 @@ export function createScanWorker(
   const pool = new Pool(resolveScanWorkerPoolConfig(environment));
   const store = new PostgresScanStore(pool);
   const providerCatalog = new PostgresProviderCatalogStore(pool);
-  const scanExecutor = new RuntimeCoordinatorExecutor({
+  // Único punto por el que entran los resultados del sandbox al proceso de confianza (V1 y etapa de red V2).
+  const scanExecutor = createTransportTlsVerifiedExecutor(environment, new RuntimeCoordinatorExecutor({
     socketPath: configuration.coordinatorSocketPath,
     expectedSocketUid: configuration.coordinatorUid,
     expectedSocketGid: configuration.coordinatorGid,
-  });
+  }));
   const publicAuditV2Consumer = createPublicAuditV2QueueConsumer(environment, {
     pool,
     createProcessor: selectPublicAuditV2ProcessorFactory(environment, {
