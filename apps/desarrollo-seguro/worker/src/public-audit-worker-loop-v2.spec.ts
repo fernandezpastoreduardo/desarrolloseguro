@@ -328,6 +328,26 @@ describe("public audit worker loop V2", () => {
     expect(ports.publish).not.toHaveBeenCalled();
   });
 
+  it("closes a processor failure that declares its internal cause with that code and category, not as an invalid result", async () => {
+    const controller = new AbortController();
+    const diagnostics: PublicAuditWorkerLoopDiagnosticV2[] = [];
+    const ports = dependencies(controller, {
+      claimNext: vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
+        controller.abort();
+        return null;
+      }),
+      execute: vi.fn(async () => ({ outcome: "failed", analysisId: claim.jobId,
+        failureCode: "capture_failed", stage: "capture", failureCause: "network_run_failed" })),
+      onDiagnostic: (event: PublicAuditWorkerLoopDiagnosticV2) => diagnostics.push(event),
+    });
+
+    await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
+
+    expect(diagnostics).not.toContainEqual(expect.objectContaining({ code: "public_processor_result_invalid" }));
+    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "capture_failed", "undetermined_cause");
+    expect(ports.publish).not.toHaveBeenCalled();
+  });
+
   it("does not fail when lease confirmation is false", async () => {
     const controller = new AbortController();
     const ports = dependencies(controller, {
