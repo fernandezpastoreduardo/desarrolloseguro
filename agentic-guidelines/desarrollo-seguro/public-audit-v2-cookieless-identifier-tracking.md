@@ -1,6 +1,6 @@
 # Seguimiento sin cookies por identificador único transmitido (V2)
 
-Estado: **implementado y activo en producción desde el 2026-12-18** (`DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED` con `:-true` en `compose.production.yaml`, decisión explícita del desarrollador). La finalidad no exenta (`identifier-purpose-rules-v1`, semilla de Google Analytics) está implementada; ver su sección. Implementado: C1 (huellas), **C2a** (medición «almacenado»), **C2b** (prueba «repetido», recarga, contexto limpio y presupuesto de 30 s), **C3b-1** (evidencia medida en el informe publicado, sin hallazgos), **C3b-2** (hallazgo CANDIDATO antes de elegir, solo prueba «repetido»), el **hallazgo ACREDITADO antes de elegir** (pruebas «almacenado» y «ambas», sección «Acreditado antes de elegir»), la **prueba «almacenado» con criterio temporal** (instantánea previa a la recarga, sustituye la comparación con la primera carga), la **variante tras rechazar** (prueba «almacenado» tras el rechazo verificado y hallazgo ACREDITADO `tracking_identifier_after_reject`, sección «Variante tras rechazar») y los **cupos auxiliares por etapa**, con tope agregado (sección «Presupuesto de las pruebas auxiliares»). Pendiente: la lista de la sección «Pendiente tras el hallazgo acreditado».
+Estado: **implementado y activo en producción desde el 2026-12-18** (`DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED` con `:-true` en `compose.production.yaml`, decisión explícita del desarrollador). La finalidad no exenta (`identifier-purpose-rules-v2`, semilla de Google Analytics) está implementada; ver su sección. Implementado: C1 (huellas), **C2a** (medición «almacenado»), **C2b** (prueba «repetido», recarga, contexto limpio y presupuesto de 30 s), **C3b-1** (evidencia medida en el informe publicado, sin hallazgos), **C3b-2** (hallazgo CANDIDATO antes de elegir, solo prueba «repetido»), el **hallazgo ACREDITADO antes de elegir** (pruebas «almacenado» y «ambas», sección «Acreditado antes de elegir»), la **prueba «almacenado» con criterio temporal** (instantánea previa a la recarga, sustituye la comparación con la primera carga), la **variante tras rechazar** (prueba «almacenado» tras el rechazo verificado y hallazgo ACREDITADO `tracking_identifier_after_reject`, sección «Variante tras rechazar») y los **cupos auxiliares por etapa**, con tope agregado (sección «Presupuesto de las pruebas auxiliares»). Pendiente: la lista de la sección «Pendiente tras el hallazgo acreditado».
 
 Relacionada: [`public-audit-v2-tracker-identifier-after-reject.md`](public-audit-v2-tracker-identifier-after-reject.md) (parámetros identificadores por URL), [`public-audit-v2-browser-observation.md`](public-audit-v2-browser-observation.md) (observación del navegador), [`legal-evidence-and-sanctions.md`](../legal-evidence-and-sanctions.md) (acreditación de incumplimientos).
 
@@ -277,7 +277,7 @@ Títulos comunes: «Transmisión de un posible identificador de seguimiento sin 
 El hallazgo acreditado de «almacenado» y «ambas» está implementado (sección «Acreditado antes de elegir»). Queda explícitamente **no hecho**:
 
 1. **Variante tras rechazar, límites abiertos** (implementada; ver «Variante tras rechazar»): no hay prueba «repetido» tras rechazar ni contexto limpio; no se decide aún si el acreditado tras rechazar y el candidato por URL tras rechazar (`tracker_identifier_after_reject_v1`) deben fusionarse para el mismo proveedor; y en Chromium real el caso positivo de Google Analytics sigue sin poder verificarse por la limitación HSTS.
-2. **Finalidad no exenta ampliada**: la tabla `identifier-purpose-rules-v1` solo tiene Google Analytics. Ampliarla exige fuentes oficiales por proveedor (sección «Finalidad no exenta» y `wanna-bes.md`).
+2. **Finalidad no exenta ampliada**: la tabla `identifier-purpose-rules-v2` está vacía tras el dictamen 32 (2026-12-24), que retiró las reglas de Google Analytics. Ampliarla exige fuentes oficiales por proveedor (sección «Finalidad no exenta» y `wanna-bes.md`).
 3. **Decisión sobre la nota**: si los hallazgos acreditados de varios proveedores, o de la regla A y de esta regla, deben seguir acumulando penalización en la rúbrica (hoy un grupo grave fija el tope en 50, y un segundo grupo lo lleva a 0). Mientras no se decida, el tratamiento es el de la regla A.
 4. **Mecanismo de acceso al terminal**: el dictamen jurídico (2026-12-18) permite acreditar con la prueba temporal de «almacenado» y la finalidad no exenta. No se añade una evidencia separada de qué lee o escribe el mecanismo. Si el abogado exige esa evidencia, reabrir esta decisión antes de ampliar el alcance.
 
@@ -348,7 +348,7 @@ Alcance: la prueba «almacenado» con una petición iniciada DESPUÉS del rechaz
 - Requiere la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED` (la misma, sin bandera nueva). Apagada, no hay campo ni filas.
 - Tras la lectura posterior al clic (cookies, almacenamiento y peticiones del delta, que no cambian):
   0. **Instantánea** de los valores guardados (`readStoredIdentifierValues`, mismos límites) justo antes de la recarga.
-  1. **Recarga** de la página ya tras el rechazo, con el tracker en pausa (sus peticiones no entran en las listas de la observación). Cuenta como «almacenado» una petición válida (criterio de respuesta real de C2b) con una huella presente en la instantánea y de finalidad `non_exempt_tracking` (`identifier-purpose-rules-v1`).
+  1. **Recarga** de la página ya tras el rechazo, con el tracker en pausa (sus peticiones no entran en las listas de la observación). Cuenta como «almacenado» una petición válida (criterio de respuesta real de C2b) con una huella presente en la instantánea y de finalidad `non_exempt_tracking` (`identifier-purpose-rules-v2`).
 - **Presupuesto propio de 15 s** desde el inicio de la prueba (`COOKIELESS_AFTER_REJECT_BUDGET_MS`), con señal cooperativa. No comparte el presupuesto de 30 s de «repetido» antes de elegir. Si la instantánea no se lee, no hay recarga y la prueba es `failed`.
 - **Sin prueba «repetido» ni contexto limpio tras rechazar.** Reproducir el estado de rechazo en un contexto limpio no es fiable (límite documentado): no se hace. Por tanto, tras rechazar no hay candidato «repetido» y `both` no aparece en esta fase.
 - Misma sal de huellas que la observación.
@@ -391,33 +391,49 @@ Alcance: la prueba «almacenado» con una petición iniciada DESPUÉS del rechaz
 - Worker, reject-step (`public-audit-v2-consent-reject-step.spec.ts`): la medición se pide solo tras un clic `applied`, después de la lectura posterior; no se pide con control no encontrado, clic no aplicado o lectura fallida; sin la medición pedida no hay campo.
 - Worker, recorrido sin navegador (`public-audit-identifier-transmission-journey-v2.spec.ts`): la fase `rejected` produce sus filas en `after_action`, un hallazgo acreditado con su conducta y `confirmed_legal_violation`; antes y tras rechazar son hallazgos separados; estado no medido sin hallazgo; sin medición el informe no cambia; el valor sintético no aparece en el informe.
 - Worker, validador y contrato de la salida: lectura `applied` con la medición solo si se pidió; `repeated`, `both` y `not_measured_disabled` rechazados.
-- Chromium real (`public-audit-v2-consent-reject-step.chromium.integration.spec.ts`): tras un rechazo aplicado, la portada escribe un valor en `localStorage`, la recarga se ejecuta y la medición publica `measured` sin proveedores (el host no está en el catálogo) y sin valores. **Límite:** el caso positivo con Google Analytics no se puede comprobar en Chromium real por la limitación HSTS de `identifier-purpose-rules-v1`; se cubre con el módulo sin navegador.
+- Chromium real (`public-audit-v2-consent-reject-step.chromium.integration.spec.ts`): tras un rechazo aplicado, la portada escribe un valor en `localStorage`, la recarga se ejecuta y la medición publica `measured` sin proveedores (el host no está en el catálogo) y sin valores. **Límite:** el caso positivo con Google Analytics no se puede comprobar en Chromium real por la limitación HSTS de `identifier-purpose-rules-v2`; se cubre con el módulo sin navegador.
 - Con la bandera apagada no hay campo, filas ni hallazgos y los fixtures no cambian.
 
-## Finalidad no exenta por proveedor, endpoint y parámetro (`identifier-purpose-rules-v1`, implementada)
+## Finalidad no exenta por proveedor, endpoint y parámetro (`identifier-purpose-rules-v2`, implementada)
 
-Alcance: decidir, por petición, si un parámetro identificador tiene finalidad de seguimiento **no exenta**. Una coincidencia con el proveedor del catálogo no basta. Sustituye, para la medición sin cookies, el criterio «proveedor del catálogo + nombre genérico de parámetro» (dictamen jurídico del 2026-12-18). No cambia las listas de terceros, ni la regla candidata de C3b-2, ni los contratos publicados.
+Alcance: decidir, por petición, si un parámetro identificador tiene finalidad de seguimiento **no exenta**, y registrar la tecnología observada por endpoint documentado. Una coincidencia con el proveedor del catálogo no basta. Sustituye, para la medición sin cookies, el criterio «proveedor del catálogo + nombre genérico de parámetro» (dictamen jurídico del 2026-12-18). No cambia las listas de terceros, ni la regla candidata de C3b-2, ni los contratos publicados.
+
+**Decidido por el abogado (dictamen 32, 2026-12-24); sustituye a la decisión previa del desarrollador** (norma 32 de `AGENTS.md`), que mantenía `/g/collect` y `/collect` con `cid` como reglas activas de Google Analytics:
+
+- `/collect` con `cid` se retira como regla activa de identificadores. Su petición se registra con el literal «Tecnología de analítica no identificada de forma concluyente.» Ni atribuye Google Analytics ni finalidad no exenta, ni genera hallazgo, tope ni penalización.
+- `/g/collect` con `cid` pasa a **indeterminado**: sin regla activa, sin hallazgo ni penalización. Se mide como cualquier finalidad indeterminada.
+- Ninguna regla activa, por sí sola, produce el hallazgo «seguimiento de Google Analytics». La cookie `_ga` del catálogo de tecnologías (`tech-catalog-v2`) sigue siendo una entrada aparte; ningún endpoint de Google Analytics queda confirmado en el catálogo.
+- La observación se conserva como hecho técnico, sin atribución a Google Analytics, sin tope ni penalización y sin decir que es seguimiento no exento. Texto visible provisional admisible para lo indeterminado: «Se observó una petición a un servicio de Google que incluía un identificador o parámetro de correlación. No se ha podido confirmar mediante documentación actual del proveedor que la petición corresponda a una implementación de Google Analytics ni determinar con seguridad su finalidad.» Detalle interno: «Se observó una petición HTTPS a un dominio de Google Analytics que incluía el parámetro cid.»
+- El literal «Tecnología de analítica no identificada de forma concluyente.» se usa cuando el informe afecta a la atribución sin afectar a la nota.
+- Informes ya publicados: no se recalculan. Siguen la metodología anterior; la corrección proporcional la decide el desarrollador según el dictamen.
 
 ### Versión y datos
 
-- Versión: `IDENTIFIER_PURPOSE_RULES_VERSION = "identifier-purpose-rules-v1"`.
-- Tabla cerrada en `apps/desarrollo-seguro/worker/src/public-audit-v2-identifier-purpose-rules-table.ts`. Solo datos. Cada entrada: `providerId`, `hostnames`, `pathPrefix`, `paramNames[]` y `purpose: "tracking"`.
-- Clasificador puro en `apps/desarrollo-seguro/worker/src/public-audit-v2-identifier-purpose-rules.ts`: `classifyIdentifierPurpose({ providerId, hostname, pathname, paramName })` → `"non_exempt_tracking" | "undetermined"`.
+- Versión: `IDENTIFIER_PURPOSE_RULES_VERSION = "identifier-purpose-rules-v2"`.
+- Tabla de identificadores, cerrada, en `apps/desarrollo-seguro/worker/src/public-audit-v2-identifier-purpose-rules-table.ts`, `IDENTIFIER_PURPOSE_RULES`. Cada entrada: `providerId`, `hostnames`, `pathPrefix`, `paramNames[]` y `purpose: "tracking"`. **Vacía en producción**: ninguna petición es hoy de finalidad no exenta.
+- Tabla de tecnología por petición, en la misma fuente, `REQUEST_TECHNOLOGY_RULES`. Cada entrada: `providerId`, `hostnames`, `pathPrefix`, `requiredQueryParams[]` (nombre y, si procede, patrón del valor), `level` (`probable_technology` o `inconclusive`), `active` y el literal `registration`.
+- Clasificador de identificadores en `public-audit-v2-identifier-purpose-rules.ts`: `classifyIdentifierPurpose({ providerId, hostname, pathname, paramName })` → `"non_exempt_tracking" | "undetermined"`. El tercer argumento opcional (reglas) existe solo para probar la rama de coincidencia.
+- Clasificador de tecnología en `public-audit-v2-request-technology-rules.ts`: `classifyRequestTechnology({ providerId, hostname, pathname, queryParams })` → `{ level, registration } | null`. Nunca produce finalidad ni hallazgo.
+- Coincidencias de host y ruta compartidas en `public-audit-v2-rule-matching.ts`.
 
 ### Reglas de coincidencia
 
-- Solo una coincidencia exacta con una entrada de la tabla es `non_exempt_tracking`. Todo lo demás es `undetermined`: se mide, pero no genera un identificador de finalidad no exenta.
+- Solo una coincidencia exacta con una entrada de identificadores es `non_exempt_tracking`. Todo lo demás es `undetermined`: se mide, pero no genera un identificador de finalidad no exenta.
 - **Host:** exacto o subdominio por sufijo de dominio completo (`www.google-analytics.com` sí; `evilgoogle-analytics.com` y `google-analytics.com.evil.example` no).
-- **Ruta:** exacta o bajo el prefijo por segmentos (`/g/collect` y `/g/collect/x` sí; `/g/collectx` y `/collection` no).
+- **Ruta:** exacta o bajo el prefijo por segmentos (`/collect/x` sí; `/collection` no).
 - **Parámetro:** nombre exacto, sin distinguir mayúsculas. El valor no se mira aquí: lo filtran las reglas de extracción (mínimo de 8 caracteres).
 - Sin coincidencia por proveedor no listado: todo proveedor sin entradas es `undetermined`.
 
 ### Semilla
 
-| Proveedor | Hosts | Rutas | Parámetro | Fuente |
-| --- | --- | --- | --- | --- |
-| `google-analytics` | `google-analytics.com`, `analytics.google.com` | `/g/collect` | `cid` | Documentación oficial de Google Analytics (Measurement Protocol, GA4). |
-| `google-analytics` | las mismas | `/collect` | `cid` | Indicada por el desarrollador (2026-12-18). Pendiente: citar la fuente oficial de esta ruta concreta. |
+| Tabla | Entrada | Resultado |
+| --- | --- | --- |
+| Identificadores | (ninguna) | Todo es `undetermined`. Antes: `google-analytics` con `/g/collect` y `/collect` y `cid`; retiradas por el dictamen 32. |
+| Tecnología | `google-analytics`, hosts oficiales, `/collect`, `cid` | `inconclusive`, literal «Tecnología de analítica no identificada de forma concluyente.», activa. |
+| Tecnología | `google-analytics`, hosts oficiales, `/mp/collect`, `measurement_id` con patrón `^G-[A-Z0-9]+$` | `probable_technology`, literal de Measurement Protocol, **inactiva**. |
+| Tecnología | `/g/collect` | Sin entrada: indeterminado. |
+
+La regla `/mp/collect` está documentada pero **no activa**. Fuentes (consultadas 2026-12-24): `developers.google.com/analytics/devguides/collection/protocol/ga4/reference` y `developers.google.com/analytics/devguides/collection/protocol/ga4/verify-implementation`. Se activará solo cuando se cumplan **todas** estas condiciones: endpoint oficial `/mp/collect`; host oficial compatible; estructura de petición documentada; `measurement_id` y parámetros coherentes; documentación vigente; y observación anterior a cualquier elección si se valora consentimiento. La mera presencia de `cid` nunca basta. Hoy no se cumple la última condición: el registro de peticiones no etiqueta la fase de cada una, y la corroboración con el script o la etiqueta no es posible con la captura actual. Por eso queda inactiva y su literal no aparece en ningún resultado. Cuando se active, identifica tecnología probable: no acredita finalidad jurídica ni falta de consentimiento, y no genera hallazgo.
 
 ### Proveedores pendientes de fuente oficial
 
@@ -426,15 +442,21 @@ No tienen entradas: todo su tráfico es `undetermined` hasta que se cite una fue
 ### Integración en la medición
 
 - `CookielessLoadRecorder` (una carga: primera, recarga o contexto limpio) extrae los parámetros identificadores con su nombre, en memoria, y clasifica cada uno con el host, la ruta y el proveedor de la petición.
-- Solo las huellas `non_exempt_tracking` se registran. Una petición sin ninguna huella de ese tipo no entra en la primera carga, la recarga ni el contexto limpio. Por tanto, un proveedor cuyos identificadores son todos `undetermined` no aparece en `cookielessIdentifier.providers`, ni en las filas `identifier_transmission`, ni en la regla candidata.
-- Las huellas `undetermined` **se miden**: la carga emite una vez el diagnóstico `purpose_undetermined` (etapa `request_fingerprint`), sin valores, nombres ni URLs.
-- La regla candidata `tracker_identifier_candidate_before_choice_v1` (core) no cambia: sigue siendo candidata y su entrada son las filas que ya producen las pruebas.
+- Solo las huellas `non_exempt_tracking` se registran. Con la tabla de producción vacía, ningún proveedor entra en la primera carga, la recarga ni el contexto limpio, ni en `cookielessIdentifier.providers`, ni en las filas `identifier_transmission`, ni en la regla candidata.
+- Las huellas `undetermined` **se miden**: la carga emite una vez el diagnóstico `purpose_undetermined` (etapa `request_fingerprint`), sin valores, nombres ni URLs. Una petición de tecnología `inconclusive` emite el mismo diagnóstico, una vez por carga. Una petición `probable_technology` no emite nada.
+- La regla candidata `tracker_identifier_candidate_before_choice_v1` (core) no cambia.
+- **Límite de implementación:** el literal de registro lo devuelve el clasificador y está probado, pero no se persiste en la evidencia ni en el informe: no hay campo para ello y esta pieza no amplía contratos.
 
 ### Contratos
 
 - Sin cambios en `cookielessIdentifier`, en las filas `identifier_measurement` ni `identifier_transmission`, ni en el validador.
-- La versión de reglas **no se publica**: no existe un campo adecuado en la evidencia o la medición, y esta pieza no amplía contratos. Queda como dato de código y de esta especificación.
-- Nuevo código de diagnóstico interno `purpose_undetermined` (no es un fallo: se usa para medir).
+- La versión de reglas **no se publica**: queda como dato de código y de esta especificación.
+- Versión del catálogo de tecnologías: `tech-catalog-v2` (se retira el endpoint `/g/collect` de la entrada de Google Analytics; la cookie `_ga` no cambia).
+- Código de diagnóstico interno `purpose_undetermined` (no es un fallo: se usa para medir).
+
+### Pruebas con regla sintética
+
+Las pruebas de la mecánica del pipeline (medición, repetición, «almacenado» tras rechazar, presupuestos, candidatos y Chromium real) necesitan una regla de finalidad no exenta. Se inyecta con `vi.mock` desde `public-audit-v2-identifier-rules-test-fixture.ts` (`TEST_IDENTIFIER_PURPOSE_RULES`), que reproduce la forma de la regla retirada solo para pruebas. Ese módulo no lo importa código de producción. La tabla de producción se verifica vacía en `public-audit-v2-identifier-purpose-rules.spec.ts`.
 
 ### Límite conocido: Google Analytics por http en Chromium real
 
@@ -444,9 +466,11 @@ Este mismo comportamiento puede afectar a una petición real `http://` de Google
 
 ### Criterios de aceptación
 
-- Tabla: solo hay entradas de `google-analytics` con `purpose: "tracking"`; hosts, rutas y parámetros en minúsculas; la versión es `identifier-purpose-rules-v1`.
-- Clasificador (módulo): coincidencia exacta → `non_exempt_tracking`; subdominio legítimo → `non_exempt_tracking`; `evilgoogle-analytics.com` y `google-analytics.com.evil.example` → `undetermined`; ruta distinta o con prefijo engañoso → `undetermined`; parámetro distinto (`uid`, `_ga`) → `undetermined`; proveedor no listado (Meta, HubSpot, Hotjar, GTM) → `undetermined`.
-- Integración (sin navegador): una petición de Google Analytics con `cid` guardado antes de la recarga produce `stored` y el hallazgo acreditado `tracking_identifier_before_choice`; un `cid` repetido y ausente del contexto limpio produce `repeated` y solo el candidato `tracking_identifier_candidate_repeated`; un `uid` de Google Analytics, o cualquier identificador de Hotjar, no produce proveedor ni candidato, y solo deja el diagnóstico `purpose_undetermined` sin valores; una petición con `cid` y `uid` cuenta solo el `cid`.
+- Tabla de identificadores: vacía en producción; la versión es `identifier-purpose-rules-v2`.
+- Tabla de tecnología: `/collect` con `cid` activa y `inconclusive`, con su literal; `/mp/collect` inactiva; `/g/collect` sin entrada.
+- Clasificador de identificadores (módulo): con la tabla de producción, todo es `undetermined` (incluidos `/g/collect` y `/collect` con `cid`). Con una regla inyectada, coincidencia exacta y subdominio legítimo → `non_exempt_tracking`; `evilgoogle-analytics.com`, `google-analytics.com.evil.example`, ruta distinta o con prefijo engañoso, parámetro distinto y proveedor no listado → `undetermined`.
+- Clasificador de tecnología (módulo): `/collect` con `cid` → literal inconclusivo; `/collect` sin `cid`, `/g/collect` con `cid`, host falso y ruta que solo comparte prefijo → sin resultado. `/mp/collect` inactiva → sin resultado aunque tenga `measurement_id`; activa (solo en prueba) → `probable_technology` con `measurement_id` `G-…`; sin `measurement_id`, con `cid` solo, con `measurement_id` mal formado, con otro host o con otro proveedor → sin resultado.
+- Integración (sin navegador, con regla sintética): una petición con `cid` guardado antes de la recarga produce `stored` y el hallazgo acreditado; un `cid` repetido y ausente del contexto limpio produce `repeated` y solo el candidato; un `uid` de Hotjar no produce proveedor ni candidato y deja solo `purpose_undetermined`; una petición con `cid` y `uid` cuenta solo el `cid`. Sin regla sintética (producción), `/collect` o `/g/collect` con `cid` no producen proveedor ni hallazgo, solo `purpose_undetermined`.
 - Chromium real: Hotjar (`uid`) guardado y enviado → `measured` sin proveedores y diagnóstico `purpose_undetermined`, sin valores en el resultado. Los casos de Google Analytics por http quedan omitidos por la limitación HSTS.
 - Sin cambios en el informe con la bandera apagada, ni en los fixtures compartidos.
 
