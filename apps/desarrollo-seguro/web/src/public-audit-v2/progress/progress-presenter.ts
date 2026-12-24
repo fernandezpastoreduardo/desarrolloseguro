@@ -1,16 +1,18 @@
-import { PUBLIC_AUDIT_V2_STAGES, type PublicAuditV2Job } from "../public-audit-v2-admission-api.js";
+import type { PublicAuditV2Job } from "../public-audit-v2-admission-api.js";
 import {
   PROGRESS_CODE_TO_STATUS,
   PROGRESS_STATE_LABELS,
+  PROGRESS_STEP_FAILED_TEXT,
   PROGRESS_STEP_COPY,
   PROGRESS_STEP_STATUS_LABELS,
 } from "./progress-copy.js";
 import { explainFailure, type FailureExplanation } from "./failure-explanation.js";
+import { locateApiStage, PROGRESS_STEP_IDS, type ProgressStepId, type ProgressStepPosition } from "./progress-steps.js";
 
 export type ProgressStepStatus = keyof typeof PROGRESS_STEP_STATUS_LABELS;
 
 export type ProgressStep = {
-  stage: (typeof PUBLIC_AUDIT_V2_STAGES)[number];
+  stage: ProgressStepId;
   name: string;
   description: string;
   working: string;
@@ -41,25 +43,27 @@ export type ProgressView = {
   elapsedMs: number | null;
 };
 
-function stepStatus(index: number, currentIndex: number, job: PublicAuditV2Job): ProgressStepStatus {
+function stepStatus(index: number, job: PublicAuditV2Job): ProgressStepStatus {
   if (job.state === "queued") return "pending";
   // El trabajo terminado no publica etapa actual: el análisis llegó al final.
   if (job.state === "complete" || job.state === "incomplete") return "passed";
-  // Un trabajo fallido tampoco publica en qué etapa falló; no se inventa.
-  if (job.state === "failed" && currentIndex < 0) return "unknown";
-  if (currentIndex < 0) return "pending";
-  if (index < currentIndex) return "passed";
-  if (index > currentIndex) return isNextAfterCompleted(index, currentIndex, job) ? "started" : "pending";
-  return job.progress === null ? "pending" : PROGRESS_CODE_TO_STATUS[job.progress.code];
+  // Sin fase publicada no se inventa dónde falló un trabajo.
+  if (job.progress === null) return job.state === "failed" ? "unknown" : "pending";
+  const current = locateApiStage(job.progress.stage);
+  if (index < current.index) return "passed";
+  if (index > current.index) return isNextAfterCompleted(index, current, job) ? "started" : "pending";
+  // Un paso de varias fases sigue en curso hasta el resultado de la última, salvo que alguna falle.
+  if (!current.closesStep && job.progress.code !== "failed") return "started";
+  return PROGRESS_CODE_TO_STATUS[job.progress.code];
 }
 
 /**
- * Entre dos fases el servidor no publica nada hasta el started de la siguiente (P-4): con la última fase publicada
- * `completed`, el trabajo en marcha y una fase siguiente, esa se muestra «En curso». El avance real prevalece y,
+ * Entre dos pasos el servidor no publica nada hasta el started del siguiente (P-4): con la última fase de un paso
+ * `completed`, el trabajo en marcha y un paso siguiente, ese se muestra «En curso». El avance real prevalece y,
  * al ser derivado de la etapa publicada (ya monótona), nunca retrocede.
  */
-function isNextAfterCompleted(index: number, currentIndex: number, job: PublicAuditV2Job): boolean {
-  return job.state === "running" && index === currentIndex + 1 && job.progress?.code === "completed";
+function isNextAfterCompleted(index: number, current: ProgressStepPosition, job: PublicAuditV2Job): boolean {
+  return job.state === "running" && index === current.index + 1 && current.closesStep && job.progress?.code === "completed";
 }
 
 function elapsedSince(startedAt: string | null, until: Date): number | null {
@@ -71,14 +75,16 @@ function elapsedSince(startedAt: string | null, until: Date): number | null {
 function progressMotion(state: PublicAuditV2Job["state"], steps: readonly ProgressStep[]): ProgressMotion {
   if (state !== "running") return { kind: "none" };
   const current = findCurrentStep(steps);
-  return current === null ? { kind: "transition" } : { kind: "stage", stage: current.stage };
+  if (current === null) return { kind: "transition" };
+  return current.status === "failed" ? { kind: "none" } : { kind: "stage", stage: current.stage };
 }
 
 export function presentProgress(job: PublicAuditV2Job, now: Date): ProgressView {
-  const currentIndex = job.progress === null ? -1 : PUBLIC_AUDIT_V2_STAGES.indexOf(job.progress.stage);
-  const steps = PUBLIC_AUDIT_V2_STAGES.map((stage, index): ProgressStep => {
-    const status = stepStatus(index, currentIndex, job);
-    return { stage, ...PROGRESS_STEP_COPY[stage], status, statusLabel: PROGRESS_STEP_STATUS_LABELS[status] };
+  const steps = PROGRESS_STEP_IDS.map((stage, index): ProgressStep => {
+    const status = stepStatus(index, job);
+    const copy = PROGRESS_STEP_COPY[stage];
+    const text = status === "failed" ? { description: PROGRESS_STEP_FAILED_TEXT, working: PROGRESS_STEP_FAILED_TEXT } : {};
+    return { stage, ...copy, ...text, status, statusLabel: PROGRESS_STEP_STATUS_LABELS[status] };
   });
   const finished = job.state === "complete" || job.state === "incomplete";
   return {

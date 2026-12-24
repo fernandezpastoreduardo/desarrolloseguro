@@ -328,6 +328,26 @@ describe("public audit worker loop V2", () => {
     expect(ports.publish).not.toHaveBeenCalled();
   });
 
+  it("closes a processor failure that declares its internal cause with that code and category, not as an invalid result", async () => {
+    const controller = new AbortController();
+    const diagnostics: PublicAuditWorkerLoopDiagnosticV2[] = [];
+    const ports = dependencies(controller, {
+      claimNext: vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
+        controller.abort();
+        return null;
+      }),
+      execute: vi.fn(async () => ({ outcome: "failed", analysisId: claim.jobId,
+        failureCode: "capture_failed", stage: "capture", failureCause: "network_run_failed" })),
+      onDiagnostic: (event: PublicAuditWorkerLoopDiagnosticV2) => diagnostics.push(event),
+    });
+
+    await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
+
+    expect(diagnostics).not.toContainEqual(expect.objectContaining({ code: "public_processor_result_invalid" }));
+    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "capture_failed", "undetermined_cause");
+    expect(ports.publish).not.toHaveBeenCalled();
+  });
+
   it("does not fail when lease confirmation is false", async () => {
     const controller = new AbortController();
     const ports = dependencies(controller, {
@@ -587,4 +607,95 @@ describe("public audit worker loop V2 consent stage diagnosis", () => {
     expect(diagnostics.some((event) => event.code === "public_consent_stage_incomplete")).toBe(false);
     expect(ports.publish).not.toHaveBeenCalled();
   });
+});
+
+// Spec: agentic-guidelines/desarrollo-seguro/public-audit-v2-stalled-job.md
+describe("public audit worker loop V2 stalled job", () => {
+  const oneClaim = (controller: AbortController) => vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
+    controller.abort();
+    return null;
+  });
+  const untilAborted = (signal: AbortSignal) => new Promise<void>((resolve) => {
+    signal.addEventListener("abort", () => resolve(), { once: true });
+  });
+  type Report = (progress: { stage: string; code: string }) => void;
+
+  it("fails a job after five minutes without any advance, before the processor deadline", async () => {
+    vi.useFakeTimers();
+    try {
+      const controller = new AbortController();
+      const diagnostics: PublicAuditWorkerLoopDiagnosticV2[] = [];
+      const ports = dependencies(controller, {
+        claimNext: oneClaim(controller),
+        onDiagnostic: (event: PublicAuditWorkerLoopDiagnosticV2) => diagnostics.push(event),
+        execute: vi.fn(async (_input, signal: AbortSignal) => { await untilAborted(signal); return successResult(); }),
+      });
+      const run = createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
+
+      await vi.advanceTimersByTimeAsync(299_999);
+      expect(ports.fail).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "capture_failed", "timeout_global");
+      expect(diagnostics).toContainEqual({ jobId: claim.jobId, stage: "processor", code: "public_processor_stalled" });
+      expect(ports.publish).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(200_000);
+      await run;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not fail a job when the worker is shut down in the middle of a long stage", async () => {
+    vi.useFakeTimers();
+    try {
+      const controller = new AbortController();
+      const ports = dependencies(controller, {
+        claimNext: oneClaim(controller),
+        execute: vi.fn(async (_input, signal: AbortSignal) => { await untilAborted(signal); return successResult(); }),
+      });
+      const run = createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
+
+      await vi.advanceTimersByTimeAsync(250_000);
+      controller.abort();
+      await vi.advanceTimersByTimeAsync(400_000);
+      await run;
+
+      expect(ports.fail).not.toHaveBeenCalled();
+      expect(ports.publish).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each(["progress", "activity"] as const)(
+    "does not cut a job longer than five minutes whose internal steps keep reporting %s", async (kind) => {
+      vi.useFakeTimers();
+      try {
+        const controller = new AbortController();
+        const ports = dependencies(controller, { claimNext: oneClaim(controller) });
+        const deps = {
+          ...ports.dependencies,
+          createProcessor: (onProgress: Report, onActivity: () => void) => ({
+            execute: vi.fn(async () => {
+              const step = () => new Promise((resolve) => setTimeout(resolve, 200_000));
+              await step();
+              if (kind === "progress") onProgress({ stage: "consent", code: "started" });
+              else onActivity();
+              await step();
+              return successResult();
+            }),
+          }),
+        };
+        const run = createPublicAuditWorkerLoopV2(deps).run(controller.signal);
+
+        await vi.advanceTimersByTimeAsync(400_000);
+        await run;
+
+        expect(ports.fail).not.toHaveBeenCalled();
+        expect(ports.publish).toHaveBeenCalledOnce();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
 });
