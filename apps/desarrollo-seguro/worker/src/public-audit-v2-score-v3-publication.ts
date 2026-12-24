@@ -13,8 +13,9 @@
  */
 import { assessPublicAuditScoreV3 } from "@desarrolloseguro/core/public-audit-rubric-v3-score";
 import { SCORE_V3_CHECK_TOTAL_V1 } from "@desarrolloseguro/core/public-audit-score-v3-check-catalog-v1";
-import type {
-  PublicAuditPublishedScoreV3V2,
+import {
+  PUBLIC_AUDIT_SCORE_V3_METHODOLOGY_VERSION,
+  type PublicAuditPublishedScoreV3V2,
   PublicAuditScoreV3UnavailableReasonV2,
 } from "@desarrolloseguro/core/public-audit-published-score-v3-v2";
 import {
@@ -60,7 +61,10 @@ export function publishPublicAuditScoreV3(input: PublicAuditScoreV3PublicationIn
   });
   try {
     const result = assessPublicAuditScoreV3(scoreInput);
-    const published = buildPublicAuditV2PublishedScoreV3(result, scoreInput);
+    const published: PublicAuditPublishedScoreV3V2 = {
+      ...buildPublicAuditV2PublishedScoreV3(result, scoreInput),
+      methodologyVersion: PUBLIC_AUDIT_SCORE_V3_METHODOLOGY_VERSION,
+    };
     return input.publishDimensions === true ? { ...published, dimensions: input.source.dimensions } : published;
   } catch (error) {
     if (error instanceof Error && error.message === SCORE_V3_INVALID_INPUT) return unavailable("v3_input_unavailable");
@@ -92,5 +96,6 @@ function unavailable(reason: PublicAuditScoreV3UnavailableReasonV2): PublicAudit
     resolvedChecks: 0,
     totalChecks: SCORE_V3_CHECK_TOTAL_V1,
     appliedCapFindingRef: null,
+    methodologyVersion: PUBLIC_AUDIT_SCORE_V3_METHODOLOGY_VERSION,
   };
 }

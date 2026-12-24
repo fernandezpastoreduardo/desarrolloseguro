@@ -18,6 +18,8 @@ export type HistoryEntryView = {
   readonly hasScore: boolean;
   /** T6-1b: «Metodología anterior» solo con nota de una versión anterior; en cualquier otro caso, `null`. */
   readonly methodologyChip: string | null;
+  /** «Provisional» junto a la cifra; `null` sin cifra, con nota definitiva o si el aviso HTTP ya la sustituye. */
+  readonly provisionalChip: string | null;
 };
 
 const FORMAT = new Intl.DateTimeFormat("es-ES", {
@@ -49,5 +51,6 @@ export function presentHistoryEntry(entry: PublicAuditV2HistoryEntry): HistoryEn
     hasScore,
     // methodology «previous» sin nota: no se pinta (pendiente de confirmar, spec §12 T6-1b).
     methodologyChip: hasScore && entry.methodology === "previous" ? SCORE_V3_COPY.previousMethodologyLabel : null,
+    provisionalChip: hasScore && entry.provisional && !entry.provisionalHttpNote ? SCORE_V3_COPY.provisionalLabel : null,
   };
 }

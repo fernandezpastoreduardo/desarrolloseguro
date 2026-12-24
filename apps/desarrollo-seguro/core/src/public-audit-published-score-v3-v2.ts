@@ -17,6 +17,24 @@
 import { DIMENSION_KEYS, SCORE_CAP_VALUES, type DimensionKey, type DimensionState, type ScoreResult } from "./public-audit-rubric-v3-score.js";
 
 /**
+ * Versión de la metodología con la que se calculó el bloque (dictamen n.º 30): una parte obligatoria sin medir deja la
+ * nota provisional. Los informes anteriores no la traen y la presentación no les atribuye esa regla.
+ */
+export const PUBLIC_AUDIT_SCORE_V3_METHODOLOGY_VERSION = "public-audit-score-v3-methodology-v2" as const;
+
+/**
+ * Contrato de rankings, comparativas y medias (dictámenes n.º 25 y n.º 30): solo entra una cifra definitiva. Quedan
+ * fuera la ausencia de cifra, la nota provisional y el aviso provisional por HTTP sin cifrar.
+ */
+export function isPublishedScoreRankingEligibleV2(input: {
+  readonly score: number | null;
+  readonly provisional: boolean;
+  readonly provisionalHttpNote: boolean;
+}): boolean {
+  return input.score !== null && !input.provisional && !input.provisionalHttpNote;
+}
+
+/**
  * Motivos cerrados de «nota V3 no disponible». Los dos primeros los produce `assessPublicAuditScoreV3`. El tercero lo
  * publica el worker cuando la entrada de la V3 no se puede construir (T5b): sin valor inventado.
  */
@@ -40,6 +58,8 @@ export type PublicAuditPublishedScoreV3V2 = Pick<
   appliedCapFindingRef: string | null;
   /** Opcional (F3-1): estado publicado de cada dimensión. Ausente en los informes guardados antes de F3. */
   dimensions?: PublicAuditPublishedScoreV3DimensionsV2;
+  /** Opcional (dictamen n.º 30): ausente en los informes anteriores a esta versión de la metodología. */
+  methodologyVersion?: typeof PUBLIC_AUDIT_SCORE_V3_METHODOLOGY_VERSION;
 };
 
 /** Estado publicado de una dimensión: mismo vocabulario cerrado que `DimensionState` del módulo de puntuación. */
@@ -49,7 +69,7 @@ const SCORE_V3_KEYS = [
   "score", "unavailableReason", "appliedCap", "coverage", "completeness", "provisional",
   "resolvedChecks", "totalChecks", "appliedCapFindingRef",
 ] as const;
-const SCORE_V3_OPTIONAL_KEYS = ["dimensions"] as const;
+const SCORE_V3_OPTIONAL_KEYS = ["dimensions", "methodologyVersion"] as const;
 const UNAVAILABLE_REASONS: readonly string[] = PUBLIC_AUDIT_SCORE_V3_UNAVAILABLE_REASONS_V2;
 const COMPLETENESS_VALUES = ["complete", "partial"] as const;
 const ALLOWED_CAPS: readonly number[] = [...new Set(Object.values(SCORE_CAP_VALUES))];
@@ -76,6 +96,9 @@ export function parseOptionalPublishedScoreV3V2(
   const dimensions = Object.hasOwn(value, "dimensions")
     ? { dimensions: value.dimensions as PublicAuditPublishedScoreV3DimensionsV2 }
     : {};
+  const methodology = Object.hasOwn(value, "methodologyVersion")
+    ? { methodologyVersion: PUBLIC_AUDIT_SCORE_V3_METHODOLOGY_VERSION }
+    : {};
   return {
     scoreV3: {
       score: value.score as number | null,
@@ -88,6 +111,7 @@ export function parseOptionalPublishedScoreV3V2(
       totalChecks: value.totalChecks as number,
       appliedCapFindingRef: value.appliedCapFindingRef as string | null,
       ...dimensions,
+      ...methodology,
     },
   };
 }
@@ -120,6 +144,7 @@ function isValidScoreV3(value: Record<string, unknown>): boolean {
     return false;
   }
   if (Object.hasOwn(value, "dimensions") && !areValidDimensions(value)) return false;
+  if (Object.hasOwn(value, "methodologyVersion") && value.methodologyVersion !== PUBLIC_AUDIT_SCORE_V3_METHODOLOGY_VERSION) return false;
   return true;
 }
 

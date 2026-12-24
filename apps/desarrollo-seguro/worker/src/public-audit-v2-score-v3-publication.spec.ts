@@ -27,6 +27,7 @@ describe("publishPublicAuditScoreV3", () => {
       resolvedChecks: 5,
       totalChecks: 5,
       appliedCapFindingRef: null,
+      methodologyVersion: "public-audit-score-v3-methodology-v2",
     });
   });
 
@@ -61,6 +62,7 @@ describe("publishPublicAuditScoreV3", () => {
         resolvedChecks: 0,
         totalChecks: 5,
         appliedCapFindingRef: null,
+        methodologyVersion: "public-audit-score-v3-methodology-v2",
       });
       expect(publishPublicAuditScoreV3({ essentialObservation, source: COMPLETE_SOURCE }))
         .toMatchObject({ score: null, unavailableReason: "essential_observation_incomplete" });
@@ -78,6 +80,7 @@ describe("publishPublicAuditScoreV3", () => {
       resolvedChecks: 0,
       totalChecks: 5,
       appliedCapFindingRef: null,
+      methodologyVersion: "public-audit-score-v3-methodology-v2",
     });
   });
 
@@ -148,5 +151,13 @@ describe("publishPublicAuditScoreV3 with dimensions (F3-2)", () => {
     expect(resolvePublicAuditScoreV3ForReport({ enabled: true, source: COMPLETE_SOURCE }, "complete")).not.toHaveProperty("dimensions");
     expect(resolvePublicAuditScoreV3ForReport({ enabled: true, publishDimensions: true, source: COMPLETE_SOURCE }, "complete"))
       .toHaveProperty("dimensions", COMPLETE_SOURCE.dimensions);
+  });
+});
+
+describe("versión de metodología en los informes nuevos (dictamen 30)", () => {
+  it("va en el bloque calculado y en el no disponible", () => {
+    const computed = publishPublicAuditScoreV3({ essentialObservation: "complete", source: COMPLETE_SOURCE });
+    const unavailable = publishPublicAuditScoreV3({ essentialObservation: "failed" });
+    for (const block of [computed, unavailable]) expect(block.methodologyVersion).toBe("public-audit-score-v3-methodology-v2");
   });
 });

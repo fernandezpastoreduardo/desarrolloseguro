@@ -10,7 +10,7 @@ const MAX_REPORT_BYTES = 16 * 1024 * 1024;
 const MAX_HISTORY_BYTES = 64 * 1024;
 const HISTORY_LIMIT = 12;
 const HISTORY_REQUIRED_KEYS = ["reportId", "hostname", "status", "completedAt", "score", "methodology"] as const;
-const HISTORY_OPTIONAL_KEYS = ["provisionalHttpNote"] as const;
+const HISTORY_OPTIONAL_KEYS = ["provisional", "provisionalHttpNote"] as const;
 
 export type PublicAuditV2HistoryEntry = {
   reportId: string;
@@ -19,6 +19,8 @@ export type PublicAuditV2HistoryEntry = {
   completedAt: string;
   score: number | null;
   methodology: "current" | "previous";
+  /** Nota provisional: se rotula junto a la cifra y queda fuera de comparativas y rankings. */
+  provisional: boolean;
   /** T1: nota provisional por HTTP sin cifrar; la nota del informe se muestra marcada como «Provisional». */
   provisionalHttpNote: boolean;
 };
@@ -106,9 +108,10 @@ export const publicAuditV2ReadApi = createPublicAuditV2ReadApi();
 function parseHistory(input: unknown, hostname: string): PublicAuditV2HistoryEntry[] {
   if (!Array.isArray(input) || input.length > HISTORY_LIMIT) invalidResponse();
   const entries = input.map((item): PublicAuditV2HistoryEntry => {
-    // provisionalHttpNote es opcional para despliegues desfasados: ausente equivale a false.
+    // provisional y provisionalHttpNote son opcionales para despliegues desfasados: ausente equivale a false.
     if (!isRecord(item) || !hasRequiredAndOptionalKeys(item, HISTORY_REQUIRED_KEYS, HISTORY_OPTIONAL_KEYS) ||
         (item.provisionalHttpNote !== undefined && typeof item.provisionalHttpNote !== "boolean") ||
+        (item.provisional !== undefined && typeof item.provisional !== "boolean") ||
         !isOneOf(["current", "previous"] as const, item.methodology) ||
         typeof item.reportId !== "string" || !REPORT_ID.test(item.reportId) || item.hostname !== hostname ||
         !isOneOf(["complete", "incomplete", "failed"] as const, item.status) ||
@@ -123,6 +126,7 @@ function parseHistory(input: unknown, hostname: string): PublicAuditV2HistoryEnt
       completedAt: item.completedAt,
       score: item.score as number | null,
       methodology: item.methodology,
+      provisional: item.provisional === true,
       provisionalHttpNote: item.provisionalHttpNote === true,
     };
   });

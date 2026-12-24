@@ -33,8 +33,8 @@ describe("PublicAuditV2HistoryView", () => {
       kind: "ready",
       hostname: "example.org",
       entries: [
-        { reportId: ID, hostname: "example.org", status: "complete", completedAt: "2026-12-02T17:10:00.000Z", score: 61, methodology: "current", provisionalHttpNote: false },
-        { reportId: ID2, hostname: "example.org", status: "incomplete", completedAt: "2026-11-14T08:03:00.000Z", score: null, methodology: "previous", provisionalHttpNote: false },
+        { reportId: ID, hostname: "example.org", status: "complete", completedAt: "2026-12-02T17:10:00.000Z", score: 61, methodology: "current", provisional: false, provisionalHttpNote: false },
+        { reportId: ID2, hostname: "example.org", status: "incomplete", completedAt: "2026-11-14T08:03:00.000Z", score: null, methodology: "previous", provisional: false, provisionalHttpNote: false },
       ],
     }, "example.org");
     const list = screen.getByRole("list", { name: "Informes de example.org" });
@@ -54,9 +54,9 @@ describe("PublicAuditV2HistoryView", () => {
       kind: "ready",
       hostname: "example.org",
       entries: [
-        { reportId: ID, hostname: "example.org", status: "complete", completedAt: "2026-12-02T17:10:00.000Z", score: 61, methodology: "current", provisionalHttpNote: false },
-        { reportId: ID2, hostname: "example.org", status: "complete", completedAt: "2026-11-14T08:03:00.000Z", score: 48, methodology: "previous", provisionalHttpNote: false },
-        { reportId: "123e4567-e89b-42d3-a456-426614174202", hostname: "example.org", status: "incomplete", completedAt: "2026-10-01T08:03:00.000Z", score: null, methodology: "previous", provisionalHttpNote: false },
+        { reportId: ID, hostname: "example.org", status: "complete", completedAt: "2026-12-02T17:10:00.000Z", score: 61, methodology: "current", provisional: false, provisionalHttpNote: false },
+        { reportId: ID2, hostname: "example.org", status: "complete", completedAt: "2026-11-14T08:03:00.000Z", score: 48, methodology: "previous", provisional: false, provisionalHttpNote: false },
+        { reportId: "123e4567-e89b-42d3-a456-426614174202", hostname: "example.org", status: "incomplete", completedAt: "2026-10-01T08:03:00.000Z", score: null, methodology: "previous", provisional: false, provisionalHttpNote: false },
       ],
     }, "example.org");
     const items = within(screen.getByRole("list", { name: "Informes de example.org" })).getAllByRole("listitem");

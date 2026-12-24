@@ -23,7 +23,7 @@ const HISTORY = [{
   completedAt: "2026-12-10T12:00:00.000Z",
   score: null,
   methodology: "previous",
-  provisionalHttpNote: false,
+  provisional: false, provisionalHttpNote: false,
 }];
 
 describe("public audit V2 read API", () => {
@@ -69,7 +69,7 @@ describe("public audit V2 read API", () => {
     const legacy: Record<string, unknown> = { ...HISTORY[0]! };
     delete legacy.provisionalHttpNote;
     const api = createPublicAuditV2ReadApi(vi.fn(async () => Response.json([legacy])));
-    await expect(api.loadHistory(HOST)).resolves.toEqual([{ ...legacy, provisionalHttpNote: false }]);
+    await expect(api.loadHistory(HOST)).resolves.toEqual([{ ...legacy, provisional: false, provisionalHttpNote: false }]);
   });
 
   it("keeps provisionalHttpNote true when the API sends it", async () => {
@@ -148,5 +148,22 @@ describe("public audit V2 read API", () => {
     const api = createPublicAuditV2ReadApi(vi.fn(async () => Response.json(report)));
 
     await expect(api.loadReport(report.reportId, HOST)).rejects.toMatchObject({ code: "invalid_response" });
+  });
+});
+
+describe("historial: cifra provisional (campo aditivo)", () => {
+  const entry = {
+    reportId: "123e4567-e89b-42d3-a456-426614174200", hostname: "example.org", status: "complete",
+    completedAt: "2026-12-19T09:44:00.000Z", score: 70, methodology: "current",
+  };
+  const load = (item: unknown) => createPublicAuditV2ReadApi(vi.fn(async () => Response.json([item]))).loadHistory("example.org");
+
+  it("conserva true y trata la ausencia como false", async () => {
+    await expect(load({ ...entry, provisional: true })).resolves.toMatchObject([{ provisional: true }]);
+    await expect(load(entry)).resolves.toMatchObject([{ provisional: false }]);
+  });
+
+  it("rechaza un valor no booleano", async () => {
+    await expect(load({ ...entry, provisional: "yes" })).rejects.toThrow("invalid_response");
   });
 });

@@ -9,9 +9,16 @@ import "./dimension-summary.scss";
  * el aviso provisional) es el resumen estático de UI-22: todas «Próximamente» o «Previsto», sin cifras. Con `dimensions`
  * pinta la nota de privacidad, cumplimiento legal y rendimiento; accesibilidad, seguridad y transparencia siguen igual.
  */
-export function DimensionSummaryBlock({ dimensions = null }: { dimensions?: PublishedDimensions | null }) {
+export function DimensionSummaryBlock({ dimensions = null, provisionalityAware = false }: {
+  dimensions?: PublishedDimensions | null;
+  /** El informe se calculó con la regla de provisionalidad del dictamen n.º 30. */
+  provisionalityAware?: boolean;
+}) {
   const titleId = `ds-dimension-summary-${useId().replace(/:/g, "")}`;
   const published = dimensions !== null;
+  const publishedSentence = provisionalityAware
+    ? DIMENSION_SUMMARY_COPY.published.sentence
+    : DIMENSION_SUMMARY_COPY.published.previousSentence;
   return (
     <section className="ds-dimension-summary" aria-labelledby={titleId}>
       <h3 id={titleId} className="ds-dimension-summary__title">{DIMENSION_SUMMARY_COPY.title}</h3>
@@ -19,7 +26,7 @@ export function DimensionSummaryBlock({ dimensions = null }: { dimensions?: Publ
         {published ? DIMENSION_SUMMARY_COPY.published.subtitle : DIMENSION_SUMMARY_COPY.subtitle}
       </p>
       <p className="ds-dimension-summary__sentence">
-        {published ? DIMENSION_SUMMARY_COPY.published.sentence : DIMENSION_SUMMARY_COPY.sentence}
+        {published ? publishedSentence : DIMENSION_SUMMARY_COPY.sentence}
       </p>
       <ul className="ds-dimension-summary__list">
         {DIMENSION_SUMMARY_ITEMS.map((item) => (

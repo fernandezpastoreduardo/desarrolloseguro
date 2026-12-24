@@ -11,6 +11,8 @@ const STATUS_VISUAL: Readonly<Record<VerdictModel["status"], { label: string; to
 /** Cabecera del informe: dominio como `h1` enfocable (la página lo enfoca al abrir el informe), destino y fecha. */
 export function VerdictHeader({ model }: { model: VerdictModel }) {
   const status = STATUS_VISUAL[model.status];
+  // «Completo» no convive con «Provisional»: con nota provisional solo queda el rótulo del veredicto.
+  const hideStatus = model.status === "complete" && model.score.kind === "scored" && model.score.provisional;
   return (
     <div className="ds-verdict__head">
       <div>
@@ -22,9 +24,11 @@ export function VerdictHeader({ model }: { model: VerdictModel }) {
           Observado {model.observedAt} UTC
         </p>
       </div>
-      <div className="ds-verdict__status">
-        <ReportChip tone={status.tone} icon={status.icon}>{status.label}</ReportChip>
-      </div>
+      {!hideStatus && (
+        <div className="ds-verdict__status">
+          <ReportChip tone={status.tone} icon={status.icon}>{status.label}</ReportChip>
+        </div>
+      )}
     </div>
   );
 }

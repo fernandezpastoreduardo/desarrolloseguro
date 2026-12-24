@@ -1,5 +1,9 @@
 import { resolvePublicAuditFindingCopyV1, resolvePublicAuditSummaryCopyV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
 import {
+  isPublishedScoreRankingEligibleV2,
+  PUBLIC_AUDIT_SCORE_V3_METHODOLOGY_VERSION,
+} from "@desarrolloseguro/core/public-audit-published-score-v3-v2";
+import {
   buildPublicAuditProvisionalHttpNoteTextV1,
   evaluatePublicAuditProvisionalHttpNoteForReportV1,
 } from "@desarrolloseguro/core/public-audit-provisional-http-note-v1";
@@ -49,12 +53,11 @@ export type VerdictModel = {
   readonly provisionalHttpNote: string | null;
   /** T1 (dictamen 25): con aviso provisional la cifra no se muestra; el estado y la cobertura sí. */
   readonly scoreHidden: boolean;
+  /** `true` si el informe se calculó con la regla del dictamen n.º 30 (versión de metodología persistida). */
+  readonly provisionalityAware: boolean;
   /** Dictamen n.º 30: nota provisional y exactamente una de las dos mediciones de rendimiento sin obtener. */
   readonly missingPerformanceMeasurement: boolean;
-  /**
-   * `false` con el aviso provisional (T1) o con nota provisional sin alguna medición de rendimiento (dictamen n.º 30):
-   * la nota no entra en rankings, comparativas ni medias.
-   */
+  /** `false` si la cifra no puede entrar en rankings, comparativas ni medias (`isPublishedScoreRankingEligibleV2`). */
   readonly rankingEligible: boolean;
   /** Notas por parte (T5c) si el informe las publica y la cifra no está oculta; `null` en el resto de casos. */
   readonly dimensions: PublishedDimensions | null;
@@ -147,13 +150,17 @@ function selectCaps(report: PublicAuditReport): readonly VerdictCap[] {
   });
 }
 
+function isProvisionalityAware(report: PublicAuditReport): boolean {
+  return "scoreV3" in report && report.scoreV3?.methodologyVersion === PUBLIC_AUDIT_SCORE_V3_METHODOLOGY_VERSION;
+}
+
 /**
- * Mediciones de rendimiento sin obtener en una nota provisional. Sale de las filas publicadas; una nota publicada como no
- * provisional no cambia de estado. Los perfiles no declaran «No aplica»: ambos corresponden siempre.
+ * Exactamente una de las dos mediciones de rendimiento sin obtener en una nota provisional calculada con la regla del
+ * dictamen n.º 30. Los perfiles no declaran «No aplica»: ambos corresponden siempre.
  */
-function countMissingPerformance(report: PublicAuditReport, score: VerdictScore): number {
-  if (score.kind !== "scored" || !score.provisional || !("performanceMeasurements" in report)) return 0;
-  return report.performanceMeasurements?.filter(({ status }) => status !== "measured").length ?? 0;
+function isMissingOnePerformanceMeasurement(report: PublicAuditReport, score: VerdictScore): boolean {
+  if (score.kind !== "scored" || !score.provisional || !isProvisionalityAware(report) || !("performanceMeasurements" in report)) return false;
+  return report.performanceMeasurements?.filter(({ status }) => status !== "measured").length === 1;
 }
 
 /** Presentador puro de la cabecera y el veredicto: todo sale del DTO publicado, nada se inventa. */
@@ -162,7 +169,6 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
   const score = selectScore(report);
   const capValue = selectCapValue(report, score);
   const provisionalHttpNoteApplies = evaluatePublicAuditProvisionalHttpNoteForReportV1(report);
-  const missingPerformance = countMissingPerformance(report, score);
   return {
     hostname: report.hostname,
     destination: selectDestination(report),
@@ -181,8 +187,13 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     capFindingTarget: selectCapFindingTarget(report, capValue),
     provisionalHttpNote: buildPublicAuditProvisionalHttpNoteTextV1(provisionalHttpNoteApplies),
     scoreHidden: provisionalHttpNoteApplies,
-    missingPerformanceMeasurement: missingPerformance === 1,
-    rankingEligible: !provisionalHttpNoteApplies && missingPerformance === 0,
+    provisionalityAware: isProvisionalityAware(report),
+    missingPerformanceMeasurement: isMissingOnePerformanceMeasurement(report, score),
+    rankingEligible: isPublishedScoreRankingEligibleV2({
+      score: score.kind === "scored" ? score.value : null,
+      provisional: score.kind === "scored" && score.provisional,
+      provisionalHttpNote: provisionalHttpNoteApplies,
+    }),
     dimensions: provisionalHttpNoteApplies ? null : ("scoreV3" in report ? report.scoreV3?.dimensions ?? null : null),
   };
 }

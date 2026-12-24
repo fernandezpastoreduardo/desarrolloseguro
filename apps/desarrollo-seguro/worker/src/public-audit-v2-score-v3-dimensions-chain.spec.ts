@@ -40,6 +40,7 @@ describe("recorrido integrado de las dimensiones de la nota V3 (T5c)", () => {
       resolvedChecks: 2,
       totalChecks: 5,
       appliedCapFindingRef: FINDING_ID,
+      methodologyVersion: "public-audit-score-v3-methodology-v2",
     });
 
     // Etapa 3: el parser público acepta el bloque con la referencia del tope entre los hallazgos del informe.
@@ -64,6 +65,7 @@ describe("recorrido integrado de las dimensiones de la nota V3 (T5c)", () => {
     });
     expect(publishPublicAuditScoreV3({ essentialObservation: "incomplete", source })).toMatchObject({
       score: null, unavailableReason: "essential_observation_incomplete", appliedCap: 50, appliedCapFindingRef: FINDING_ID,
+      methodologyVersion: "public-audit-score-v3-methodology-v2",
     });
   });
 });

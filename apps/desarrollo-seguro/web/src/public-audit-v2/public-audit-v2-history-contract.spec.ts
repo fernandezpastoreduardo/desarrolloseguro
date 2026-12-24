@@ -172,7 +172,7 @@ describe("public audit V2 history response contract", () => {
       completedAt: "2026-12-10T12:00:00.000Z",
       score: null,
       methodology: "previous",
-      provisionalHttpNote: false,
+      provisional: false, provisionalHttpNote: false,
     });
   });
 });

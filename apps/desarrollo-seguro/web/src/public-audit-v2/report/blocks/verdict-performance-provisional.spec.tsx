@@ -9,7 +9,7 @@ import { reportWithScoreV3 } from "./verdict-score-v3-fixtures.js";
 const NOTE = "La evaluación global es provisional porque falta una medición de rendimiento correspondiente a este sitio. La nota se ha calculado únicamente con las partes disponibles.";
 
 const report = (rows: keyof typeof PERFORMANCE_CASES, provisional: boolean) => ({
-  ...reportWithScoreV3({ score: 70, provisional }),
+  ...reportWithScoreV3({ score: 70, provisional, methodologyVersion: "public-audit-score-v3-methodology-v2" }),
   performanceMeasurements: PERFORMANCE_CASES[rows](),
 });
 
@@ -30,11 +30,11 @@ describe("veredicto y medición de rendimiento ausente (dictamen 30)", () => {
     expect(model.rankingEligible).toBe(false);
   });
 
-  it("con las dos medidas y provisional por otra causa no lo muestra", () => {
+  it("con las dos medidas y provisional por otra causa no lo muestra, y tampoco entra en rankings", () => {
     const model = selectVerdict(report("both", true));
     render(<VerdictBlock model={model} />);
     expect(screen.queryByText(NOTE)).toBeNull();
-    expect(model.rankingEligible).toBe(true);
+    expect(model.rankingEligible).toBe(false);
   });
 
   it("un informe publicado con nota no provisional no cambia de estado", () => {
@@ -42,6 +42,23 @@ describe("veredicto y medición de rendimiento ausente (dictamen 30)", () => {
     render(<VerdictBlock model={model} />);
     expect(screen.queryByText(NOTE)).toBeNull();
     expect(model.rankingEligible).toBe(true);
+  });
+
+  it("un informe anterior a la versión de metodología no muestra el literal aunque sea provisional", () => {
+    const old = { ...reportWithScoreV3({ score: 70, provisional: true }), performanceMeasurements: PERFORMANCE_CASES.budget() };
+    render(<VerdictBlock model={selectVerdict(old)} />);
+    expect(screen.queryByText(NOTE)).toBeNull();
+  });
+
+  it("la cabecera no dice «Completo» junto a «Provisional»", () => {
+    render(<VerdictBlock model={selectVerdict(report("both", true))} />);
+    expect(screen.getByText("Provisional")).toBeInTheDocument();
+    expect(screen.queryByText("Completo")).toBeNull();
+  });
+
+  it("con nota definitiva la cabecera sigue diciendo «Completo»", () => {
+    render(<VerdictBlock model={selectVerdict(report("both", false))} />);
+    expect(screen.getByText("Completo")).toBeInTheDocument();
   });
 
   it("ya no afirma que lo no medido no suma ni resta", () => {

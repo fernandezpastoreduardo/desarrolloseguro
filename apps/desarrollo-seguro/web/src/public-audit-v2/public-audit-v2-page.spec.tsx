@@ -21,7 +21,7 @@ const HISTORY = [{
   completedAt: "2026-12-10T12:00:00.000Z",
   score: null,
   methodology: "previous" as const,
-  provisionalHttpNote: false,
+  provisional: false, provisionalHttpNote: false,
 }];
 
 describe("public audit V2 entry", () => {

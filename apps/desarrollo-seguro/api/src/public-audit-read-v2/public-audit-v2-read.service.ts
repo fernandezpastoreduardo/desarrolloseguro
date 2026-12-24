@@ -34,6 +34,8 @@ export type PublicAuditV2HistoryEntry = {
   score: number | null;
   /** `current` si el informe trae `scoreV3`; `previous` si solo tiene la nota V2 (informes anteriores). */
   methodology: "current" | "previous";
+  /** `true` si la nota de `scoreV3` es provisional (dato ya guardado en el informe). Campo aditivo. */
+  provisional: boolean;
   /** `true` si aplica la nota provisional por HTTP sin cifrar (T1): la nota, si la hay, va marcada como provisional. */
   provisionalHttpNote: boolean;
 };
@@ -114,6 +116,7 @@ function toHistoryEntry(report: PublicAuditPublishedReportV2): PublicAuditV2Hist
     completedAt: report.completedAt,
     score: current ? report.scoreV3!.score : report.score.value,
     methodology: current ? "current" : "previous",
+    provisional: report.scoreV3?.provisional ?? false,
     provisionalHttpNote: evaluatePublicAuditProvisionalHttpNoteForReportV1(report),
   };
 }

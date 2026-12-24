@@ -16,6 +16,8 @@ export const DIMENSION_SUMMARY_COPY = {
   published: {
     subtitle: "Resultado de las partes que se han medido en este informe. Las demás partes no se calculan por separado en esta versión de la evaluación.",
     sentence: "Cada parte se calcula por separado. Una parte sin cifra no se ha medido en este informe. La evaluación global se calcula únicamente con las partes medidas y se indica como provisional cuando falta una parte que corresponde al sitio.",
+    /** Informes anteriores a la regla del dictamen n.º 30: conservan el literal del dictamen n.º 29. */
+    previousSentence: "Cada parte se calcula por separado. Una parte sin cifra no se ha medido en este informe y no modifica la evaluación global.",
     notApplicable: "No aplica a este sitio o servicio.",
     notEvaluated: "No se pudo completar la medición de esta parte en este informe.",
   },

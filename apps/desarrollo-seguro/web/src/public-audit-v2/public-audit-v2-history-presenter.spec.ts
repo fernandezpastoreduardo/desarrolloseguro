@@ -8,7 +8,7 @@ const base = {
   hostname: "example.org",
   completedAt: "2026-12-19T09:44:00.000Z",
   methodology: "previous" as const,
-  provisionalHttpNote: false,
+  provisional: false, provisionalHttpNote: false,
 };
 
 describe("history presenter", () => {
@@ -16,7 +16,7 @@ describe("history presenter", () => {
     const view = presentHistoryEntry({ ...base, status: "incomplete", score: 50, provisionalHttpNote: true });
     expect(view.scoreText).toBe("Nota provisional no disponible");
     expect(view.scoreText).not.toMatch(/\d/);
-    expect(presentHistoryEntry({ ...base, status: "complete", score: 50, provisionalHttpNote: false }).scoreText)
+    expect(presentHistoryEntry({ ...base, status: "complete", score: 50, provisional: false, provisionalHttpNote: false }).scoreText)
       .toBe("Evaluación global: 50 de 100");
   });
 
@@ -34,6 +34,7 @@ describe("history presenter", () => {
       scoreText: "Evaluación global: 61 de 100",
       hasScore: true,
       methodologyChip: "Metodología anterior",
+      provisionalChip: null,
     });
   });
 
@@ -63,5 +64,19 @@ describe("history presenter", () => {
   it("T6-1b: a previous methodology without a score paints no chip (pending confirmation)", () => {
     expect(presentHistoryEntry({ ...base, status: "incomplete", score: null }).methodologyChip).toBeNull();
     expect(presentHistoryEntry({ ...base, methodology: "current", status: "incomplete", score: null }).methodologyChip).toBeNull();
+  });
+});
+
+describe("history presenter: cifra provisional", () => {
+  const entry = { ...base, status: "complete" as const, score: 70, methodology: "current" as const };
+
+  it("marca «Provisional» junto a la cifra", () => {
+    expect(presentHistoryEntry({ ...entry, provisional: true, provisionalHttpNote: false }).provisionalChip).toBe("Provisional");
+  });
+
+  it("no la marca si es definitiva, si no hay cifra o si el aviso HTTP ya la sustituye", () => {
+    for (const change of [{ provisional: false }, { provisional: true, score: null }, { provisional: true, provisionalHttpNote: true }]) {
+      expect(presentHistoryEntry({ ...entry, provisionalHttpNote: false, ...change }).provisionalChip).toBeNull();
+    }
   });
 });

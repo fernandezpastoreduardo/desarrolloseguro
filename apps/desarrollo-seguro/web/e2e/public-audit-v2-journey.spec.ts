@@ -52,8 +52,8 @@ for (const { colorScheme, reducedMotion } of MODES) {
     await page.route(`${API}/domains/${HOST}/history`, async (route) => {
       await route.fulfill({
         json: [
-          { reportId: REPORT, hostname: HOST, status: "incomplete", completedAt: "2026-12-15T10:01:00.000Z", score: null, methodology: "previous", provisionalHttpNote: false },
-          { reportId: OLDER_REPORT, hostname: HOST, status: "complete", completedAt: "2026-12-02T17:10:00.000Z", score: 61, methodology: "previous", provisionalHttpNote: false },
+          { reportId: REPORT, hostname: HOST, status: "incomplete", completedAt: "2026-12-15T10:01:00.000Z", score: null, methodology: "previous", provisional: false, provisionalHttpNote: false },
+          { reportId: OLDER_REPORT, hostname: HOST, status: "complete", completedAt: "2026-12-02T17:10:00.000Z", score: 61, methodology: "previous", provisional: false, provisionalHttpNote: false },
         ],
       });
     });

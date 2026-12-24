@@ -11,9 +11,9 @@ const VIEWPORTS = [{ name: "movil", width: 390, height: 844 }, { name: "escritor
 const SCHEMES = ["light", "dark"] as const;
 
 const HISTORY = [
-  { reportId: "123e4567-e89b-42d3-a456-426614174200", hostname: HOST, status: "complete", completedAt: "2026-12-20T09:44:00.000Z", score: 61, methodology: "current", provisionalHttpNote: false },
-  { reportId: "123e4567-e89b-42d3-a456-426614174201", hostname: HOST, status: "complete", completedAt: "2026-11-14T08:03:00.000Z", score: 48, methodology: "previous", provisionalHttpNote: false },
-  { reportId: "123e4567-e89b-42d3-a456-426614174202", hostname: HOST, status: "incomplete", completedAt: "2026-10-02T17:10:00.000Z", score: null, methodology: "previous", provisionalHttpNote: false },
+  { reportId: "123e4567-e89b-42d3-a456-426614174200", hostname: HOST, status: "complete", completedAt: "2026-12-20T09:44:00.000Z", score: 61, methodology: "current", provisional: false, provisionalHttpNote: false },
+  { reportId: "123e4567-e89b-42d3-a456-426614174201", hostname: HOST, status: "complete", completedAt: "2026-11-14T08:03:00.000Z", score: 48, methodology: "previous", provisional: false, provisionalHttpNote: false },
+  { reportId: "123e4567-e89b-42d3-a456-426614174202", hostname: HOST, status: "incomplete", completedAt: "2026-10-02T17:10:00.000Z", score: null, methodology: "previous", provisional: false, provisionalHttpNote: false },
 ];
 
 for (const { name, width, height } of VIEWPORTS) {

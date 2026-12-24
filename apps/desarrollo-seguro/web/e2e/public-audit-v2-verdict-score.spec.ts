@@ -64,6 +64,7 @@ const CASES = [
     report: () => reportWithScoreV3({
       score: 70,
       provisional: true,
+      methodologyVersion: "public-audit-score-v3-methodology-v2",
       dimensions: { privacy: { status: "scored", score: 85 }, legal: { status: "scored", score: 40 }, performance: { status: "not_evaluated" } },
     }),
     expectations: async (page: Page) => {

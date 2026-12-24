@@ -107,7 +107,7 @@ describe("resumen «Notas por partes»", () => {
     } as const;
 
     it("pinta la nota de privacidad y legal con el anillo de nota; rendimiento sin cifra; las otras tres no cambian", () => {
-      const { container } = render(<PublicAuditReportView report={reportWithScoreV3({ score: 70, dimensions: DIMENSIONS })} />);
+      const { container } = render(<PublicAuditReportView report={reportWithScoreV3({ score: 70, dimensions: DIMENSIONS, methodologyVersion: "public-audit-score-v3-methodology-v2" })} />);
       const summary = container.querySelector(".ds-dimension-summary") as HTMLElement;
       expect(within(summary).getByRole("img", { name: "Privacidad: 85 de 100" })).toBeInTheDocument();
       expect(within(summary).getByRole("img", { name: "Cumplimiento legal: 40 de 100" })).toBeInTheDocument();
@@ -117,6 +117,13 @@ describe("resumen «Notas por partes»", () => {
       expect(within(summary).getByText("Cada parte se calcula por separado. Una parte sin cifra no se ha medido en este informe. La evaluación global se calcula únicamente con las partes medidas y se indica como provisional cuando falta una parte que corresponde al sitio.")).toBeInTheDocument();
       expect(summary.textContent).not.toContain(DIMENSION_SUMMARY_COPY.sentence);
       expect(summary.querySelectorAll("li")).toHaveLength(6);
+    });
+
+    it("un informe anterior a la versión de metodología conserva el explicativo que tenía", () => {
+      const { container } = render(<PublicAuditReportView report={reportWithScoreV3({ score: 70, dimensions: DIMENSIONS })} />);
+      const summary = container.querySelector(".ds-dimension-summary") as HTMLElement;
+      expect(within(summary).getByText("Cada parte se calcula por separado. Una parte sin cifra no se ha medido en este informe y no modifica la evaluación global.")).toBeInTheDocument();
+      expect(summary.textContent).not.toContain("se indica como provisional");
     });
 
     it("«No aplica a este sitio o servicio.» no se pinta como cero ni como anillo con nota", () => {

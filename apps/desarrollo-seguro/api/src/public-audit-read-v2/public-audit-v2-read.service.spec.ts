@@ -94,8 +94,8 @@ describe("PublicAuditV2ReadService", () => {
     const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory });
 
     await expect(service.getHistory("EXAMPLE.ORG.")).resolves.toEqual([
-      { reportId: "123e4567-e89b-42d3-a456-426614174202", hostname: HOSTNAME, status: "complete", completedAt: "2026-12-11T10:01:00.000Z", score: 100, methodology: "previous", provisionalHttpNote: false },
-      { reportId: "123e4567-e89b-42d3-a456-426614174200", hostname: HOSTNAME, status: "complete", completedAt: "2026-12-11T10:01:00.000Z", score: 100, methodology: "previous", provisionalHttpNote: false },
+      { reportId: "123e4567-e89b-42d3-a456-426614174202", hostname: HOSTNAME, status: "complete", completedAt: "2026-12-11T10:01:00.000Z", score: 100, methodology: "previous", provisional: false, provisionalHttpNote: false },
+      { reportId: "123e4567-e89b-42d3-a456-426614174200", hostname: HOSTNAME, status: "complete", completedAt: "2026-12-11T10:01:00.000Z", score: 100, methodology: "previous", provisional: false, provisionalHttpNote: false },
     ]);
     expect(readHistory).toHaveBeenCalledWith(HOSTNAME, 12);
   });
@@ -117,6 +117,17 @@ describe("PublicAuditV2ReadService", () => {
       expect.objectContaining({ reportId: "123e4567-e89b-42d3-a456-426614174202", score: 84, methodology: "current" }),
       expect.objectContaining({ reportId: "123e4567-e89b-42d3-a456-426614174200", score: 100, methodology: "previous" }),
     ]);
+  });
+
+  it("tells a provisional V3 score apart in the history", async () => {
+    const provisional = publicAuditStoredAggregateV2Fixture("123e4567-e89b-42d3-a456-426614174202");
+    (provisional.report as { scoreV3?: unknown }).scoreV3 = {
+      score: 84, unavailableReason: null, appliedCap: null, coverage: 90, completeness: "partial", provisional: true,
+      resolvedChecks: 4, totalChecks: 5, appliedCapFindingRef: null,
+    };
+    const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory: vi.fn(async () => [provisional]) });
+
+    await expect(service.getHistory(HOSTNAME)).resolves.toEqual([expect.objectContaining({ score: 84, provisional: true })]);
   });
 
   it("rejects malformed identifiers and hostnames before reading storage", async () => {

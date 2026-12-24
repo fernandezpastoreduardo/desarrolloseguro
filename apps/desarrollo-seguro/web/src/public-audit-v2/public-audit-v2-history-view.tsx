@@ -103,6 +103,7 @@ function HistoryResults({ hostname, entries }: { hostname: string; entries: Publ
               </div>
               <div className="ds-history__score-cell">
                 <span className={view.hasScore ? "ds-history__score" : "ds-history__score ds-history__score--none"}>{view.scoreText}</span>
+                {view.provisionalChip !== null && <ReportChip tone="warn" icon="warn">{view.provisionalChip}</ReportChip>}
                 {view.methodologyChip !== null && <ReportChip tone="na" icon="dot">{view.methodologyChip}</ReportChip>}
               </div>
             </li>

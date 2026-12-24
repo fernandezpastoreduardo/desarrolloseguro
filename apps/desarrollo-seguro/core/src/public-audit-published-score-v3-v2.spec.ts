@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { parseOptionalPublishedScoreV3V2 } from "./public-audit-published-score-v3-v2.js";
+import {
+  isPublishedScoreRankingEligibleV2,
+  parseOptionalPublishedScoreV3V2,
+  PUBLIC_AUDIT_SCORE_V3_METHODOLOGY_VERSION,
+} from "./public-audit-published-score-v3-v2.js";
 
 const FINDINGS = [
   { findingId: "absence-without-notice", status: "accredited" },
@@ -196,5 +200,36 @@ describe("published score V3 V2 field (T6-0a)", () => {
       expect(new Set(tokens)).toEqual(new Set(["privacy", "legal", "performance", "status", "score", "scored", "not_evaluated"]));
       expect(serialized).not.toMatch(/€|euro|multa|sanci|fine|penalt/iu);
     });
+  });
+});
+
+describe("versión de metodología persistida (dictamen 30)", () => {
+  it("es opcional: los informes anteriores no la traen y no se les añade", () => {
+    expect(parse(SCORED).scoreV3).not.toHaveProperty("methodologyVersion");
+  });
+
+  it("conserva la versión vigente", () => {
+    expect(PUBLIC_AUDIT_SCORE_V3_METHODOLOGY_VERSION).toBe("public-audit-score-v3-methodology-v2");
+    expect(parse({ ...SCORED, methodologyVersion: "public-audit-score-v3-methodology-v2" }).scoreV3).toEqual({ ...SCORED, methodologyVersion: "public-audit-score-v3-methodology-v2" });
+  });
+
+  it.each(["public-audit-score-v3-methodology-v1", "", 2, null, undefined])("rechaza otro valor: %s", (methodologyVersion) => {
+    expect(() => parse({ ...SCORED, methodologyVersion })).toThrow("invalid_public_audit_published_score_v3_v2");
+  });
+});
+
+describe("contrato de rankings y comparativas", () => {
+  const eligible = { score: 80, provisional: false, provisionalHttpNote: false };
+
+  it("solo entra una cifra definitiva", () => {
+    expect(isPublishedScoreRankingEligibleV2(eligible)).toBe(true);
+  });
+
+  it.each([
+    ["nota provisional", { ...eligible, provisional: true }],
+    ["aviso provisional por HTTP", { ...eligible, provisionalHttpNote: true }],
+    ["sin nota", { ...eligible, score: null }],
+  ])("no entra: %s", (_name, input) => {
+    expect(isPublishedScoreRankingEligibleV2(input)).toBe(false);
   });
 });

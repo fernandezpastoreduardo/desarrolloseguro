@@ -73,6 +73,7 @@ describe("recorrido integrado de la nota V3 (T5b)", () => {
       resolvedChecks: 0,
       totalChecks: 5,
       appliedCapFindingRef: null,
+      methodologyVersion: "public-audit-score-v3-methodology-v2",
     });
     expect(JSON.stringify(on.run)).toBe(JSON.stringify(off.run));
   });

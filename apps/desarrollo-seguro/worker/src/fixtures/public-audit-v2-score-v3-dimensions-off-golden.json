@@ -616,6 +616,7 @@
     "provisional": true,
     "resolvedChecks": 4,
     "totalChecks": 5,
-    "appliedCapFindingRef": null
+    "appliedCapFindingRef": null,
+    "methodologyVersion": "public-audit-score-v3-methodology-v2"
   }
 }
