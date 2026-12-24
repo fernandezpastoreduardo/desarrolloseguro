@@ -690,6 +690,42 @@ for (const profile of ['mobile', 'desktop']) {
   }
 }
 if (errors.length) throw new Error(`lab_browser_page_error:${errors.join('|').slice(0, 500)}`);
+// EE1: recorrido V2 sobre la misma pila (alta -> job -> informe por reportId). Un job fallido debe llevar failureCategory.
+const V2_CATEGORIES = ['network_error', 'timeout_page', 'timeout_probe', 'timeout_global', 'timeout_model', 'restricted_access', 'reproducible_block', 'unprocessable_format', 'internal_failure', 'own_egress_failure', 'undetermined_cause'];
+const v2Base = `/api/desarrollo-seguro/v1/public-audit-v2/domains/${encodeURIComponent(hostname)}`;
+stage('v2_admission', 'started');
+const v2Admission = await page.evaluate(async ({ base, hostname }) => {
+  const response = await fetch(`${base}/analysis-requests`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ authorized: true, targetUrl: `https://${hostname}/` }) });
+  return { status: response.status, body: response.ok ? await response.json() : null };
+}, { base: v2Base, hostname });
+stage('v2_admission', 'completed', { httpStatus: v2Admission.status });
+if (v2Admission.status !== 202 || typeof v2Admission.body?.jobId !== 'string') throw new Error(`lab_v2_admission_failed:${v2Admission.status}`);
+stage('v2_job', 'started');
+let v2Job = null;
+const v2Deadline = Date.now() + 240_000;
+for (;;) {
+  v2Job = await page.evaluate(async ({ base, jobId }) => {
+    const response = await fetch(`${base}/jobs/${jobId}`);
+    return { status: response.status, body: response.ok ? await response.json() : null };
+  }, { base: v2Base, jobId: v2Admission.body.jobId });
+  if (v2Job.status !== 200 || v2Job.body === null) throw new Error(`lab_v2_job_http_${v2Job.status}`);
+  if (['complete', 'incomplete', 'failed'].includes(v2Job.body.state)) break;
+  if (Date.now() >= v2Deadline) throw new Error(`lab_v2_job_timeout:${v2Job.body.state}`);
+  await page.waitForTimeout(5_000);
+}
+const v2State = v2Job.body.state;
+stage('v2_job', 'completed', { state: v2State, errorCode: v2Job.body.errorCode ?? 'none', failureCategory: v2Job.body.failureCategory ?? 'none' });
+if (v2State === 'failed') {
+  if (!V2_CATEGORIES.includes(v2Job.body.failureCategory)) throw new Error(`lab_v2_failed_without_failure_category:${v2Job.body.errorCode ?? 'none'}`);
+} else {
+  if (typeof v2Job.body.reportId !== 'string') throw new Error(`lab_v2_terminal_without_report:${v2State}`);
+  const v2Report = await page.evaluate(async ({ base, reportId }) => {
+    const response = await fetch(`${base.replace(/\/domains\/.*$/u, '')}/reports/${reportId}`);
+    return { status: response.status, body: response.ok ? await response.json() : null };
+  }, { base: v2Base, reportId: v2Job.body.reportId });
+  if (v2Report.status !== 200 || v2Report.body === null) throw new Error(`lab_v2_report_http_${v2Report.status}`);
+  stage('v2_report', 'completed', { state: v2State, reportStatus: v2Report.status });
+}
 stage('runner_complete', 'completed');
 process.stdout.write('LAB-04 real UI retry, cookie phases, performance profiles and report passed\n');
 await browser.close();
