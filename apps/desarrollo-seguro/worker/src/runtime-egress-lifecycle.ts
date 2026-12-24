@@ -91,6 +91,7 @@ export function startBroker(
     brokerNetwork: string;
     brokerName: string;
     volumeName: string;
+    tlsVerificationEnabled?: boolean;
     request: { hostname: string; profileVersion: TransportV1ExecutorRequest["profileVersion"]; targetPath: string };
   },
   spawnProcess: RuntimeEgressSpawn = spawn,
@@ -101,6 +102,7 @@ export function startBroker(
     options.brokerNetwork,
     options.brokerName,
     options.volumeName,
+    options.tlsVerificationEnabled,
   )), { stdio: ["pipe", "pipe", "pipe"] });
   child.stdin.end(`${JSON.stringify({
     protocolVersion: 1,

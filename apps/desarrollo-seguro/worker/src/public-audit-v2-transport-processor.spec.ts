@@ -305,3 +305,34 @@ describe("createPublicAuditV2TransportProcessor: plain-http homepage through the
     expect(publishedRowsOfKind(result.report, "transport_hsts_policy")).toEqual([]);
   });
 });
+
+describe("V2 network stage and the internal TLS record (TLS-E)", () => {
+  const RECORD = { host: CLAIM.hostname };
+
+  it("hands the record of the run to the recorder with the public audit job identifier", async () => {
+    const recordTlsCertificateForensics = vi.fn(async () => undefined);
+    const instance = createPublicAuditV2TransportProcessor({
+      runner: { execute: withNetworkPhases(async () => ({ checks: GOOD, tlsCertificateForensics: RECORD })) } as never,
+      onProgress: vi.fn(), now: clock(), createId: randomUUID, recordTlsCertificateForensics,
+    });
+
+    const result = await instance.execute(CLAIM, new AbortController().signal);
+
+    expect(result.outcome).toBe("incomplete");
+    expect(recordTlsCertificateForensics).toHaveBeenCalledWith({
+      jobId: CLAIM.jobId, hostname: CLAIM.hostname, record: RECORD,
+    });
+    expect(JSON.stringify(result)).not.toContain("tlsCertificateForensics");
+  });
+
+  it("does not call the recorder when the run fails", async () => {
+    const recordTlsCertificateForensics = vi.fn(async () => undefined);
+    const instance = createPublicAuditV2TransportProcessor({
+      runner: { execute: vi.fn().mockRejectedValue(new Error("runtime_failed")) } as never,
+      onProgress: vi.fn(), now: clock(), createId: randomUUID, recordTlsCertificateForensics,
+    });
+
+    await expect(instance.execute(CLAIM, new AbortController().signal)).resolves.toMatchObject({ outcome: "failed" });
+    expect(recordTlsCertificateForensics).not.toHaveBeenCalled();
+  });
+});

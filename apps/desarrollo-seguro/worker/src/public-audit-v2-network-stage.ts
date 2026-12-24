@@ -12,6 +12,8 @@ import type {
   PublicAuditProcessorFailureV2,
 } from "./public-audit-worker-loop-v2.js";
 import type { TransportV1ScanJob } from "./transport-v1-executor.js";
+import type { ScanExecutorResult } from "./public-policy-document-boundary.js";
+import type { TlsCertificateForensicsRecorder } from "./tls-certificate-forensics-recorder.js";
 import {
   failOpenProgressPhase,
   PublicAuditV2ProgressSequenceError,
@@ -28,7 +30,8 @@ export type PublicAuditTransportRunnerV2 = {
     job: TransportV1ScanJob,
     signal: AbortSignal,
     onNetworkPhase?: (event: PublicAuditV2NetworkPhaseEvent) => void,
-  ): Promise<{ checks: readonly ScanCheck[]; transportHsts?: PublicAuditHstsPolicyV2 }>;
+  ): Promise<{ checks: readonly ScanCheck[]; transportHsts?: PublicAuditHstsPolicyV2 } &
+    Pick<ScanExecutorResult, "tlsCertificateForensics" | "tlsCertificateForensicsRejection">>;
 };
 
 export type PublicAuditV2NetworkStageDependencies = {
@@ -37,6 +40,8 @@ export type PublicAuditV2NetworkStageDependencies = {
   createId: () => string;
   /** Bandera DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED. Ausente o false: la medición no lleva filas de transporte. */
   transportFactsEnabled?: boolean;
+  /** Registro TLS-E, solo interno. Ausente (verificación apagada): no se guarda nada. */
+  recordTlsCertificateForensics?: TlsCertificateForensicsRecorder;
 };
 
 /** The network measurement of one job: the unconsented baseline capture plus the identities of its report. */
@@ -99,6 +104,14 @@ export function createPublicAuditV2NetworkStage(dependencies: PublicAuditV2Netwo
         }, signal, onNetworkPhase);
         checks = executed.checks;
         transportHsts = executed.transportHsts;
+        // El registro sale por su propio camino: no entra en la medición ni en el informe. El grabador no lanza.
+        await dependencies.recordTlsCertificateForensics?.({
+          jobId: claim.jobId,
+          hostname: claim.hostname,
+          ...(executed.tlsCertificateForensics === undefined ? {} : { record: executed.tlsCertificateForensics }),
+          ...(executed.tlsCertificateForensicsRejection === undefined
+            ? {} : { rejection: executed.tlsCertificateForensicsRejection }),
+        });
       } catch {
         if (sequenceError !== undefined) throw sequenceError;
         // Una fase de red abierta (Localizar o Visitar) se cierra como fallida antes de devolver el fallo del informe.

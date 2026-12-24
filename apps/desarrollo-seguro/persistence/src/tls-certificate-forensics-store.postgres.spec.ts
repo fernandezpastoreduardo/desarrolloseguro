@@ -63,10 +63,10 @@ async function createJob(admin: Pool, hostname: string): Promise<string> {
     "INSERT INTO ds_domains (hostname, enrollment, profile_version) VALUES ($1, 'on_demand', 'public-audit-v1')",
     [hostname],
   );
-  // El trabajo ligado es el de ScanJobProcessor (ds_scan_jobs), no ds_public_audit_jobs.
+  // El trabajo ligado es el de la auditoría pública V2 (ds_public_audit_jobs).
   const job = await admin.query<{ id: string }>(
-    "INSERT INTO ds_scan_jobs (hostname, profile_version, trigger, state) VALUES ($1, 'public-audit-v1', 'requested', 'queued') RETURNING id",
-    [hostname],
+    "INSERT INTO ds_public_audit_jobs (hostname, target_url) VALUES ($1, $2) RETURNING id",
+    [hostname, `https://${hostname}/`],
   );
   return job.rows[0]!.id;
 }
@@ -106,6 +106,24 @@ describePostgres("TLS certificate forensics store (PostgreSQL)", () => {
       [MIGRATION_VERSION],
     );
     expect(applied.rows[0]?.count).toBe("1");
+  });
+
+  it("can be executed again on a database that already has it", async () => {
+    const sql = readFileSync(new URL("../migrations/100_tls_certificate_forensics.sql", import.meta.url), "utf8");
+    await admin.query(sql);
+    await admin.query(sql);
+
+    const definition = await admin.query<{ definition: string }>(
+      "SELECT pg_get_functiondef('public.ds_validate_check_result_before_insert()'::regprocedure) AS definition",
+    );
+    expect(definition.rows[0]!.definition.match(/WHEN 'certificateFailureReason'/gu)).toHaveLength(1);
+  });
+
+  it("lets the real worker role record a scan failure", async () => {
+    // Con permiso, la función responde que no hay arriendo; sin él, 42501.
+    await expect(worker.query("SELECT ds_fail_scan($1, $2, 'executor_failed', 3, NULL::jsonb)", [
+      randomUUID(), randomUUID(),
+    ])).rejects.toThrow(/scan_lease_lost/u);
   });
 
   it("stores a validated record linked to its audit job", async () => {

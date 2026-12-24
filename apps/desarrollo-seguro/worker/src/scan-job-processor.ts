@@ -1,11 +1,8 @@
 import {
-  buildTlsCertificateForensicsV1,
   type TlsCertificateForensicsWireRejectionV1,
   evaluateVerdict,
   normalizeHostname,
   sanitizeScanObservations,
-  type TlsCertificateForensicsInputV1,
-  type TlsCertificateForensicsV1,
   type ScanFailureDiagnostic,
   type ScanFailureCode,
   createInitialPublicAuditProgress,
@@ -47,11 +44,6 @@ export type ScanJobOutcome =
   | "lease_lost"
   | "retrying"
   | "failed";
-
-/** Destino del registro interno TLS-E (solo proceso de confianza). Lo implementa el almacén de persistencia. */
-export type TlsCertificateForensicsSink = {
-  save(jobId: string, record: TlsCertificateForensicsV1): Promise<void>;
-};
 
 export type ScanJobTelemetryEvent = {
   type:
@@ -115,7 +107,6 @@ export class ScanJobProcessor {
     private readonly heartbeatIntervalMs = HEARTBEAT_INTERVAL_MS,
     private readonly telemetry?: ScanJobTelemetry,
     private readonly leaseRecoveryIntervalMs = DEFAULT_LEASE_RECOVERY_INTERVAL_MS,
-    private readonly tlsCertificateForensics?: TlsCertificateForensicsSink,
   ) {}
 
   async processNext(): Promise<ScanJobOutcome> {
@@ -257,10 +248,11 @@ export class ScanJobProcessor {
 
       resultStage = "persist_success";
       setStage("persist_success");
-      // El registro TLS-E no forma parte del resultado persistido: se separa aquí y se guarda tras completar el análisis.
-      const { tlsCertificateForensics, tlsCertificateForensicsRejection, ...resultWithoutForensics } = result;
-      const persistedResult = { ...resultWithoutForensics };
+      // El registro TLS-E no forma parte del resultado persistido ni se guarda aquí: pertenece a la auditoría pública V2.
+      const persistedResult = { ...result };
       delete persistedResult.publicPolicyDiscoveredDocuments;
+      delete persistedResult.tlsCertificateForensics;
+      delete persistedResult.tlsCertificateForensicsRejection;
       await this.store.completeScan({
         ...persistedResult,
         ...observations,
@@ -269,7 +261,6 @@ export class ScanJobProcessor {
         hostname: claimed.hostname,
         profileVersion: claimed.profileVersion,
       });
-      await this.storeTlsCertificateForensics(claimed, tlsCertificateForensics, tlsCertificateForensicsRejection);
       return "completed";
     } catch (error) {
       if (error instanceof ScanLeaseLostError) {
@@ -297,45 +288,6 @@ export class ScanJobProcessor {
         if (failureError instanceof ScanLeaseLostError) return "lease_lost";
         throw failureError;
       }
-    }
-  }
-
-  /**
-   * Guarda el registro TLS-E de un análisis ya completado. El jobId lo pone este proceso, nunca el ejecutor. Un fallo
-   * (registro inválido o almacén caído) no cambia el resultado del análisis y solo deja el evento, sin datos del
-   * certificado.
-   */
-  private async storeTlsCertificateForensics(
-    claimed: ClaimedScanJob,
-    wire: TlsCertificateForensicsInputV1 | undefined,
-    rejection: TlsCertificateForensicsWireRejectionV1 | undefined,
-  ): Promise<void> {
-    const jobId = claimed.id;
-    const startedAt = performance.now();
-    if (wire === undefined) {
-      // Un registro descartado en el canal se cuenta por su motivo cerrado: sin valores, sin host, sin datos del certificado.
-      if (rejection !== undefined) {
-        this.telemetry?.({
-          type: "tls_certificate_forensics_record_rejected",
-          jobId,
-          rejection,
-          durationMs: performance.now() - startedAt,
-        });
-      }
-      return;
-    }
-    if (this.tlsCertificateForensics === undefined) return;
-    try {
-      const record = buildTlsCertificateForensicsV1(wire);
-      // El registro debe describir el host del trabajo reclamado: un ejecutor no puede colgarlo de otro host.
-      if (record.host !== claimed.hostname) throw new TypeError("tls_certificate_forensics_host_mismatch");
-      await this.tlsCertificateForensics.save(jobId, record);
-    } catch {
-      this.telemetry?.({
-        type: "tls_certificate_forensics_store_failed",
-        jobId,
-        durationMs: performance.now() - startedAt,
-      });
     }
   }
 

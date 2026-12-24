@@ -28,6 +28,7 @@ recursos. Ausente equivale a `false` en el código.
 | `DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED` | Publica `scoreV3.dimensions` (privacidad, cumplimiento legal y rendimiento) en los informes nuevos con la nota V3 y observación completa. Sin efecto con la nota V3 apagada | `false` | `false` (pendiente de decisión del desarrollador tras comprobar el orden de despliegue) |
 | `DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED` | Captura previa a elegir (snapshot y controles de consentimiento) en la observación del navegador; aún no cambia el informe (requiere navegador) | `false` | `true` |
 | `DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED` | Hechos de transporte (`transport_http_homepage`, HSTS) en el informe V2 (`public-audit-v2-worker-config.ts`). Solo `true` lo enciende | `false` | No definida (apagada) |
+| `DS_TRANSPORT_TLS_VERIFICATION_ENABLED` | Diagnóstico del certificado en el broker y registro interno TLS-E (`runtime-coordinator` y `worker`). No encender sin la verificación propia de T1b (spec `public-audit-tls-certificate-forensics-v1.md`). Solo `true` lo enciende; otro valor distinto de `false` aborta el arranque | `false` | No definida (apagada) |
 | `DS_PUBLIC_AUDIT_V2_COOKIE_POLICY_READ_ENABLED` | Recogida de enlaces de la portada y lectura pasiva de la política de cookies dentro de la etapa de consentimiento (requiere navegador). Hasta la pieza 3b-5b solo se valida la bandera; no cambia el informe | `false` | `true` |
 
 Puntos a tener en cuenta:

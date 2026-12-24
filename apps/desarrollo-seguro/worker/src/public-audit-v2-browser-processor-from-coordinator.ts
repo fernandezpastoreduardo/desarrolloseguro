@@ -1,4 +1,5 @@
 import type { PublicAuditTransportRunnerV2 } from "./public-audit-v2-network-stage.js";
+import type { TlsCertificateForensicsRecorder } from "./tls-certificate-forensics-recorder.js";
 import { createCookiePolicyHttpsPort } from "./public-audit-v2-cookie-policy-https-port.js";
 import { readPassiveCookiePolicy } from "./public-audit-v2-cookie-policy-passive-read.js";
 import type { ReadCookiePolicy } from "./public-audit-v2-consent-stage-decision.js";
@@ -37,6 +38,8 @@ export type CreatePublicAuditV2BrowserProcessorFromCoordinatorOptions = {
   scoreV3?: PublicAuditScoreV3PublicationOption;
   /** Bandera de hechos de transporte. Apagada, el informe no cambia. */
   transportFactsEnabled?: boolean;
+  /** Registro TLS-E interno de la medición de red. */
+  recordTlsCertificateForensics?: TlsCertificateForensicsRecorder;
 };
 
 /** Procesador V2 con navegador cuya observación previa a la elección la ejecuta el coordinador por su socket. */
@@ -47,6 +50,8 @@ export function createPublicAuditV2BrowserProcessorFromCoordinator(
   const client = createPublicAuditV2BrowserCoordinatorClient({ exchange });
   return createPublicAuditV2BrowserProcessor({
     runner: options.runner,
+    ...(options.recordTlsCertificateForensics === undefined
+      ? {} : { recordTlsCertificateForensics: options.recordTlsCertificateForensics }),
     catalog: options.catalog,
     onProgress: options.onProgress,
     afterReject: options.afterReject,

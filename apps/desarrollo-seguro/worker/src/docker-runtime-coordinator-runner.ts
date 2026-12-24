@@ -106,6 +106,8 @@ const NETWORK_REFERENCE = /^(?:none|[A-Za-z0-9][A-Za-z0-9_.-]{0,127})$/u;
 export type DockerRuntimeCoordinatorRunnerOptions = {
   executorImage: string;
   brokerImage: string;
+  /** DS_TRANSPORT_TLS_VERIFICATION_ENABLED, resuelta por el coordinador. */
+  transportTlsVerificationEnabled?: boolean;
   privacyBrowserImage?: string;
   privacyEgressImage?: string;
   /** Reenvía `DS_PUBLIC_AUDIT_V2_TRACKER_CAPTURE_ENABLED=true` al navegador de privacidad. Por defecto apagado. */
@@ -439,6 +441,7 @@ export function createDockerRuntimeSessionFactory(
           brokerNetwork,
           brokerName,
           volumeName,
+          tlsVerificationEnabled: options.transportTlsVerificationEnabled === true,
           request: {
             hostname: request.hostname,
             profileVersion: request.profileVersion,

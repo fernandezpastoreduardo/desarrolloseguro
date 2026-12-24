@@ -9,7 +9,7 @@ import type { RequestOptions as HttpOptions } from "node:http";
 import { createTransportV1NetworkObserver } from "./transport-v1-network-observer.js";
 import type { HttpRequestFactory } from "./pinned-http-upgrade.js";
 import type { HttpsRequestFactory } from "./pinned-https-transport.js";
-import { getTransportV1ObserverProfileOptions } from "./transport-v1-observer-profile-options.js";
+import { getTransportV1BrokerObserverOptions, getTransportV1ObserverProfileOptions } from "./transport-v1-observer-profile-options.js";
 
 const HOSTNAME = "sample.example.net";
 const PUBLIC_ADDRESSES: LookupAddress[] = [
@@ -672,6 +672,7 @@ describe("certificate failure diagnosis", () => {
       lookupFactory: () => vi.fn(),
       httpsRequestFactory: factory,
       diagnoseCertificateFailure: true,
+      tlsVerificationEnabled: true,
     }).observeTls(HOSTNAME, new AbortController().signal);
 
     expect(result.evidence).toEqual({ certificateFailureReason: "expired" });
@@ -688,10 +689,31 @@ describe("certificate failure diagnosis", () => {
     expect(result.certificateForensics).not.toHaveProperty("expiresAt");
   });
 
-  it("keeps the diagnosis with the options the transport-v1 broker really uses", async () => {
+  it("behaves exactly as before while the verification flag is off: no cause, no record, no extra spend", async () => {
     const factory = certificatePeerFactory("CERT_HAS_EXPIRED", FORENSIC_LEAF_FINGERPRINT);
     const result = await createTransportV1NetworkObserver({
       ...getTransportV1ObserverProfileOptions("transport-v1"),
+      diagnosticWriter: vi.fn(),
+      dnsResolver: vi.fn().mockResolvedValue(PUBLIC_ADDRESSES),
+      lookupFactory: () => vi.fn(),
+      httpsRequestFactory: factory,
+    }).observeTls(HOSTNAME, new AbortController().signal);
+
+    // Resultado de main: la negociación estricta más las cuatro versiones. El handshake de diagnóstico se hace, como
+    // en main, pero no llega ni a la evidencia ni al presupuesto.
+    expect(result).toEqual({
+      evidence: expect.not.objectContaining({ certificateFailureReason: expect.anything() }),
+      requestsCount: 5,
+      bytesCount: expect.any(Number),
+      errorCode: "tls_certificate_invalid",
+    });
+    expect(factory).toHaveBeenCalledTimes(6);
+  });
+
+  it("keeps the diagnosis with the options the transport-v1 broker really uses", async () => {
+    const factory = certificatePeerFactory("CERT_HAS_EXPIRED", FORENSIC_LEAF_FINGERPRINT);
+    const result = await createTransportV1NetworkObserver({
+      ...getTransportV1BrokerObserverOptions("transport-v1", { DS_TRANSPORT_TLS_VERIFICATION_ENABLED: "true" }),
       diagnosticWriter: vi.fn(),
       dnsResolver: vi.fn().mockResolvedValue(PUBLIC_ADDRESSES),
       lookupFactory: () => vi.fn(),

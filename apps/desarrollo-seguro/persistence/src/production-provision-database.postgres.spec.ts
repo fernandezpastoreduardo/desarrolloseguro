@@ -1,4 +1,7 @@
 import { Pool } from "pg";
+import { buildTlsCertificateForensicsV1 } from "@desarrolloseguro/core";
+import { runTlsCertificateForensicsPurge } from "./retention-scheduler.js";
+import { PostgresTlsCertificateForensicsStore } from "./tls-certificate-forensics-store.js";
 import { DEVELOPMENT_SECURITY_MIGRATION_COUNT } from "./run-migrations.js";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -479,6 +482,45 @@ describePostgres.sequential(
         can_write_reports: false,
         can_create_objects: false,
       });
+    });
+
+    it("lets the real worker role write a TLS-E record and only the real retention role purge it", async () => {
+      const hostname = "tls-e-roles.example.org";
+      await targetAdminPool!.query(
+        "INSERT INTO ds_domains (hostname, enrollment, profile_version) VALUES ($1, 'on_demand', 'public-audit-v1')",
+        [hostname],
+      );
+      const job = await targetAdminPool!.query<{ id: string }>(
+        "INSERT INTO ds_public_audit_jobs (hostname, target_url) VALUES ($1, $2) RETURNING id",
+        [hostname, `https://${hostname}/`],
+      );
+      const fingerprint = Array.from({ length: 32 }, () => "AB").join(":");
+      const store = new PostgresTlsCertificateForensicsStore(workerPool!);
+      for (const ageDays of [91, 1]) {
+        await store.save(job.rows[0]!.id, buildTlsCertificateForensicsV1({
+          host: hostname,
+          observedAt: new Date(Date.now() - ageDays * 24 * 60 * 60 * 1_000).toISOString(),
+          authorizationErrorCode: "CERT_HAS_EXPIRED",
+          derivedCategory: "expired",
+          hostCertificateRelation: "covered",
+          leaf: {
+            sha256: fingerprint, commonName: null, subjectAltNames: [], issuerCommonName: "Autoridad de prueba",
+            issuerOrganization: null, validFrom: null, validTo: null,
+          },
+          chainSha256: [fingerprint],
+          trustStore: "node_default_root_store",
+        }));
+      }
+      await expect(workerPool!.query("SELECT 1 FROM ds_tls_certificate_forensics")).rejects.toMatchObject({ code: "42501" });
+      await expect(runTlsCertificateForensicsPurge(workerPool!)).rejects.toMatchObject({ code: "42501" });
+      await expect(retentionPool!.query("SELECT 1 FROM ds_tls_certificate_forensics")).rejects.toMatchObject({ code: "42501" });
+
+      await expect(runTlsCertificateForensicsPurge(retentionPool!)).resolves.toBe(1);
+
+      const left = await targetAdminPool!.query("SELECT 1 FROM ds_tls_certificate_forensics WHERE job_id = $1", [job.rows[0]!.id]);
+      expect(left.rowCount).toBe(1);
+      await expect(workerPool!.query("SELECT ds_fail_scan(gen_random_uuid(), gen_random_uuid(), 'executor_failed', 3, NULL::jsonb)"))
+        .rejects.toThrow(/scan_lease_lost/u);
     });
 
     it("is idempotent and leaves the expected migration state", async () => {

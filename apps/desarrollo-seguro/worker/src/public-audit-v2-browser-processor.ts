@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { TlsCertificateForensicsRecorder } from "./tls-certificate-forensics-recorder.js";
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import {
   parsePublicAuditPerformanceMeasurementsV1,
@@ -96,6 +97,8 @@ export type PublicAuditV2BrowserProcessorDependencies = {
   createId?: () => string;
   /** Bandera de hechos de transporte (DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED). Apagada, la medición no cambia. */
   transportFactsEnabled?: boolean;
+  /** Registro TLS-E interno de la medición de red. */
+  recordTlsCertificateForensics?: TlsCertificateForensicsRecorder;
 };
 
 /**
@@ -111,6 +114,8 @@ export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2B
     now: dependencies.now ?? (() => new Date()),
     createId,
     ...(dependencies.transportFactsEnabled === undefined ? {} : { transportFactsEnabled: dependencies.transportFactsEnabled }),
+    ...(dependencies.recordTlsCertificateForensics === undefined
+      ? {} : { recordTlsCertificateForensics: dependencies.recordTlsCertificateForensics }),
   });
   return {
     async execute(claim: PublicAuditProcessorClaimV2, signal: AbortSignal): Promise<PublicAuditProcessorResultV2> {

@@ -1,17 +1,20 @@
+import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PostgresScanStore, PostgresTlsCertificateForensicsStore } from "@desarrolloseguro/persistence";
-import { ScanJobProcessor, type ScanExecutor } from "./scan-job-processor.js";
+import { ScanJobProcessor } from "./scan-job-processor.js";
+import { createPublicAuditV2NetworkStage } from "./public-audit-v2-network-stage.js";
+import { createPublicAuditV2ProgressSequence } from "./public-audit-v2-progress-sequence.js";
+import { createTlsCertificateForensicsRecorder } from "./tls-certificate-forensics-recorder.js";
 import { TransportV1NetworkExecutor, type TransportV1ObservationSource } from "./transport-v1-executor.js";
 
-// Recorrido integrado: reclamar trabajo real → ejecutor (simulado) → completar en BD → guardar el registro TLS-E
-// con el jobId asignado por el procesador. Solo se ejecuta contra el clúster PostgreSQL aislado del laboratorio.
+// PostgreSQL aislado del laboratorio. ScanJobProcessor completa un análisis transport-v1 con certificado inválido sin
+// guardar registro; el registro TLS-E lo guarda la etapa de red V2, ligado a su trabajo de ds_public_audit_jobs.
 const TEST_DATABASE_URL = process.env.DS_TEST_DATABASE_URL;
 const TEST_POSTGRES_ISOLATED = process.env.DS_TEST_POSTGRES_ISOLATED;
 const PROFILE = "controls-v1";
 const HOSTNAME = "tls-forensics.example.net";
 const FINGERPRINT = Array.from({ length: 32 }, () => "AB").join(":");
-const SANDBOX_JOB_ID = "d2d2d2d2-d2d2-42d2-82d2-d2d2d2d2d2d2";
 
 const WIRE_RECORD = {
   host: HOSTNAME,
@@ -32,41 +35,16 @@ const WIRE_RECORD = {
   trustStore: "node_default_root_store" as const,
 };
 
-const RESULT = {
-  scannerVersion: "scanner-test-version",
-  startedAt: new Date("2026-12-24T10:00:00.000Z"),
-  completedAt: new Date("2026-12-24T10:00:30.000Z"),
-  verdict: "inconclusive" as const,
-  scope: ["/"],
-  checks: [
-    {
-      controlId: "DS-DNS-01",
-      status: "unknown" as const,
-      required: true,
-      severity: "high",
-      observedAt: new Date("2026-12-24T10:00:30.000Z"),
-      targetPath: "/",
-      method: "DNS",
-      summary: "Prueba de almacenamiento sin conexión externa.",
-      limitation: "No es un resultado operativo.",
-      evidence: {},
-    },
-  ],
-  metrics: { requestsCount: 0, bytesCount: 0, durationMs: 0, pagesCount: 0 },
-};
-
 const describeIsolatedPostgres = hasSafeTestTarget() ? describe : describe.skip;
 
 describeIsolatedPostgres.sequential("ScanJobProcessor stores the TLS-E record over PostgreSQL", () => {
   let pool: Pool;
   let store: PostgresScanStore;
-  let forensics: PostgresTlsCertificateForensicsStore;
 
   beforeAll(async () => {
     if (!TEST_DATABASE_URL) return;
     pool = new Pool({ connectionString: TEST_DATABASE_URL, max: 2 });
     store = new PostgresScanStore(pool);
-    forensics = new PostgresTlsCertificateForensicsStore(pool);
     if (!(await store.healthCheck())) throw new Error("isolated_postgres_unavailable");
   });
 
@@ -82,70 +60,7 @@ describeIsolatedPostgres.sequential("ScanJobProcessor stores the TLS-E record ov
     await pool?.end();
   });
 
-  it("stores the record linked to the scan job the processor completed", async () => {
-    const jobId = await enqueue(HOSTNAME);
-    const processor = new ScanJobProcessor(
-      store,
-      { execute: vi.fn().mockResolvedValue({ ...RESULT, tlsCertificateForensics: WIRE_RECORD }) } as unknown as ScanExecutor,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      forensics,
-    );
-
-    await expect(processor.processNext()).resolves.toBe("completed");
-
-    const rows = await pool.query<{ job_id: string; host: string; leaf_sha256: string; expires_at: Date; observed_at: Date }>(
-      "SELECT job_id, host, leaf_sha256, expires_at, observed_at FROM ds_tls_certificate_forensics",
-    );
-    expect(rows.rows).toHaveLength(1);
-    expect(rows.rows[0]).toMatchObject({ job_id: jobId, host: HOSTNAME, leaf_sha256: FINGERPRINT });
-    expect(rows.rows[0]!.expires_at.getTime() - rows.rows[0]!.observed_at.getTime()).toBe(90 * 24 * 60 * 60 * 1000);
-  });
-
-  it("keeps the completed scan and stores nothing when the executor sends a sandbox-chosen job identifier", async () => {
-    const jobId = await enqueue(HOSTNAME);
-    const processor = new ScanJobProcessor(
-      store,
-      {
-        execute: vi.fn().mockResolvedValue({
-          ...RESULT,
-          tlsCertificateForensics: { ...WIRE_RECORD, jobId: SANDBOX_JOB_ID },
-        }),
-      } as unknown as ScanExecutor,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      forensics,
-    );
-
-    await expect(processor.processNext()).resolves.toBe("completed");
-
-    const state = await pool.query<{ state: string }>("SELECT state FROM ds_scan_jobs WHERE id = $1", [jobId]);
-    expect(state.rows[0]?.state).toBe("completed");
-    const rows = await pool.query("SELECT job_id FROM ds_tls_certificate_forensics");
-    expect(rows.rows).toHaveLength(0);
-  });
-
-  it("stores nothing when the processor claims no scan job", async () => {
-    const processor = new ScanJobProcessor(
-      store,
-      { execute: vi.fn().mockResolvedValue({ ...RESULT, tlsCertificateForensics: WIRE_RECORD }) } as unknown as ScanExecutor,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      forensics,
-    );
-
-    await expect(processor.processNext()).resolves.toBe("idle");
-    const rows = await pool.query("SELECT job_id FROM ds_tls_certificate_forensics");
-    expect(rows.rows).toHaveLength(0);
-  });
-
-  it("completes a transport-v1 scan whose certificate failed and keeps both the reason and the record", async () => {
+  it("completes a transport-v1 scan whose certificate failed and keeps the reason but no record", async () => {
     const hostname = "tls-transport.example.net";
     await store.ensureDomain(hostname, "on_demand", "transport-v1");
     const queued = await store.ensureFreshScan({ hostname, profileVersion: "transport-v1", trigger: "requested" });
@@ -162,8 +77,7 @@ describeIsolatedPostgres.sequential("ScanJobProcessor stores the TLS-E record ov
       observeHttp: async () => ({ ...failed, evidence: {} }),
       observeHeaders: async () => ({ ...failed, evidence: {} }),
     };
-    const processor = new ScanJobProcessor(
-      store, new TransportV1NetworkExecutor(source), undefined, undefined, undefined, undefined, forensics);
+    const processor = new ScanJobProcessor(store, new TransportV1NetworkExecutor(source));
 
     await expect(processor.processNext()).resolves.toBe("completed");
 
@@ -173,14 +87,71 @@ describeIsolatedPostgres.sequential("ScanJobProcessor stores the TLS-E record ov
     const published = await pool.query(
       "SELECT 1 FROM ds_public_check_results WHERE evidence_json ? 'certificateFailureReason'");
     expect(published.rows).toHaveLength(0);
-    const rows = await pool.query<{ job_id: string }>("SELECT job_id FROM ds_tls_certificate_forensics");
-    expect(rows.rows).toEqual([{ job_id: queued.jobId }]);
+    const rows = await pool.query("SELECT 1 FROM ds_tls_certificate_forensics");
+    expect(rows.rows).toHaveLength(0);
+  });
+});
+
+describeIsolatedPostgres.sequential("V2 network stage stores the TLS-E record as the real ds_worker role", () => {
+  let admin: Pool;
+  let worker: Pool;
+
+  beforeAll(() => {
+    admin = new Pool({ connectionString: runtimeUrl(), max: 1 });
+    worker = new Pool({ connectionString: runtimeUrl("ds_worker", "desarrollo-seguro-worker-test-only"), max: 1 });
   });
 
-  async function enqueue(hostname: string): Promise<string> {
-    const queued = await store.ensureFreshScan({ hostname, profileVersion: PROFILE, trigger: "requested" });
-    if (queued.kind !== "queued") throw new Error("expected_queued_scan_job");
-    return queued.jobId;
+  afterAll(async () => {
+    await Promise.all([admin?.end(), worker?.end()]);
+  });
+
+  it("links the record to the claimed public audit job, and stores nothing with the flag off", async () => {
+    const hostname = `tls-v2-${randomUUID().slice(0, 8)}.example.net`;
+    await admin.query(
+      "INSERT INTO ds_domains (hostname, enrollment, profile_version) VALUES ($1, 'on_demand', 'public-audit-v1')",
+      [hostname],
+    );
+    const job = await admin.query<{ id: string }>(
+      "INSERT INTO ds_public_audit_jobs (hostname, target_url) VALUES ($1, $2) RETURNING id",
+      [hostname, `https://${hostname}/`],
+    );
+    const jobId = job.rows[0]!.id;
+    const store = new PostgresTlsCertificateForensicsStore(worker);
+    const emit = vi.fn();
+    const measure = async (environment: NodeJS.ProcessEnv) => {
+      const stage = createPublicAuditV2NetworkStage({
+        runner: {
+          execute: async (_job, _signal, onNetworkPhase) => {
+            for (const stageName of ["target_resolution", "navigation"] as const) {
+              if (stageName === "navigation") onNetworkPhase?.({ stage: stageName, code: "started" });
+              onNetworkPhase?.({ stage: stageName, code: "completed" });
+            }
+            return { checks: [], tlsCertificateForensics: { ...WIRE_RECORD, hostCertificateRelation: "not_covered" as const, host: hostname } };
+          },
+        },
+        now: () => new Date(),
+        createId: randomUUID,
+        recordTlsCertificateForensics: createTlsCertificateForensicsRecorder(environment, store, emit),
+      });
+      await stage.measure(
+        { jobId, analysisId: jobId, hostname, profileVersion: "public-audit-v1", targetUrl: `https://${hostname}/`, leaseToken: randomUUID() },
+        new AbortController().signal,
+        createPublicAuditV2ProgressSequence(() => undefined),
+      );
+      return (await admin.query("SELECT job_id, host FROM ds_tls_certificate_forensics WHERE job_id = $1", [jobId])).rows;
+    };
+
+    await expect(measure({})).resolves.toEqual([]);
+    await expect(measure({ DS_TRANSPORT_TLS_VERIFICATION_ENABLED: "true" })).resolves.toEqual([{ job_id: jobId, host: hostname }]);
+    expect(emit).not.toHaveBeenCalled();
+  });
+
+  function runtimeUrl(username?: string, password?: string): string {
+    const url = new URL(TEST_DATABASE_URL!);
+    url.pathname = "/development_security_test_runtime";
+    if (username !== undefined) url.username = username;
+    if (password !== undefined) url.password = password;
+    return url.toString();
   }
 });
 

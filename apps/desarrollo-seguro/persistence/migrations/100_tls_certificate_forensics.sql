@@ -3,10 +3,10 @@
 -- Solo uso interno: ninguna API, informe ni interfaz la lee. El escritor (ds_worker) solo inserta; el purgador
 -- (ds_retention) solo ejecuta la función que borra filas caducadas. Los GRANT se conceden en el aprovisionamiento.
 
-CREATE TABLE public.ds_tls_certificate_forensics (
+CREATE TABLE IF NOT EXISTS public.ds_tls_certificate_forensics (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  -- Trabajo de escaneo que reclama y completa ScanJobProcessor (public.ds_scan_jobs, migración 001).
-  job_id uuid NOT NULL REFERENCES public.ds_scan_jobs(id) ON DELETE CASCADE,
+  -- Trabajo de auditoría pública V2 cuya medición de red observó el certificado (migración 086).
+  job_id uuid NOT NULL REFERENCES public.ds_public_audit_jobs(id) ON DELETE CASCADE,
   host text NOT NULL CHECK (length(host) BETWEEN 1 AND 256),
   observed_at timestamptz NOT NULL,
   expires_at timestamptz NOT NULL,
@@ -34,7 +34,20 @@ CREATE TABLE public.ds_tls_certificate_forensics (
     OR (leaf_common_name IS NULL AND cardinality(leaf_subject_alt_names) = 0))
 );
 
-CREATE INDEX ds_tls_certificate_forensics_expires_at
+-- La migración se puede repetir, pero no adopta en silencio una tabla de una versión anterior de la rama.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.ds_tls_certificate_forensics'::regclass AND contype = 'f'
+      AND confrelid = 'public.ds_public_audit_jobs'::regclass
+  ) THEN
+    RAISE EXCEPTION 'tls_certificate_forensics_unexpected_shape';
+  END IF;
+END;
+$$;
+
+CREATE INDEX IF NOT EXISTS ds_tls_certificate_forensics_expires_at
   ON public.ds_tls_certificate_forensics(expires_at);
 
 -- Purga los registros caducados (expires_at <= p_now). Devuelve el número de filas eliminadas.
@@ -69,6 +82,10 @@ DECLARE
 BEGIN
   SELECT pg_get_functiondef('public.ds_validate_check_result_before_insert()'::regprocedure)
   INTO function_definition;
+
+  IF position('certificateFailureReason' IN function_definition) > 0 THEN
+    RETURN;
+  END IF;
 
   updated_definition := replace(function_definition,
     $old$WHEN 'hostnameMatches' THEN 'boolean'$old$,

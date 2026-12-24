@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { createTlsCertificateForensicsRecorder } from "./tls-certificate-forensics-recorder.js";
 import { PostgresScanStore, PostgresTlsCertificateForensicsStore } from "@desarrolloseguro/persistence";
 import { PostgresProviderCatalogStore } from "@desarrolloseguro/persistence/provider-catalog";
 import { RuntimeCoordinatorExecutor } from "./runtime-coordinator-executor.js";
@@ -41,9 +42,16 @@ export function createScanWorker(
     expectedSocketUid: configuration.coordinatorUid,
     expectedSocketGid: configuration.coordinatorGid,
   });
+  // Con la verificación TLS apagada no hay grabador: nada se guarda aunque el sandbox envíe un registro.
+  const recordTlsCertificateForensics = createTlsCertificateForensicsRecorder(
+    environment,
+    new PostgresTlsCertificateForensicsStore(pool),
+    createJsonLineScanJobTelemetry(writeTelemetry),
+  );
   const publicAuditV2Consumer = createPublicAuditV2QueueConsumer(environment, {
     pool,
     createProcessor: selectPublicAuditV2ProcessorFactory(environment, {
+      ...(recordTlsCertificateForensics === undefined ? {} : { recordTlsCertificateForensics }),
       transportRunner: createPublicAuditV2TransportRunner(scanExecutor),
       browserCoordinator: {
         socketPath: configuration.coordinatorSocketPath,
@@ -70,8 +78,6 @@ export function createScanWorker(
     undefined,
     undefined,
     createJsonLineScanJobTelemetry(writeTelemetry),
-    undefined,
-    new PostgresTlsCertificateForensicsStore(pool),
   );
 
   return {

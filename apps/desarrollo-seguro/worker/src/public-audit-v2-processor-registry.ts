@@ -1,4 +1,5 @@
 import { resolvePublicAuditV2TransportFactsEnabled } from "./public-audit-v2-worker-config.js";
+import type { TlsCertificateForensicsRecorder } from "./tls-certificate-forensics-recorder.js";
 import { createPublicAuditV2TransportProcessor, type PublicAuditTransportRunnerV2 } from "./public-audit-v2-transport-processor.js";
 import type { PublicAuditWorkerCompositionDependenciesV2 } from "./public-audit-worker-composition-v2.js";
 import {
@@ -34,18 +35,22 @@ export function createPublicAuditV2ProcessorFactory(
   runner: PublicAuditTransportRunnerV2,
   scoreV3: PublicAuditScoreV3PublicationOption,
   transportFactsEnabled = false,
+  recordTlsCertificateForensics?: TlsCertificateForensicsRecorder,
 ): ProcessorFactory {
   return (onProgress) => createPublicAuditV2TransportProcessor({
     runner,
     onProgress: (progress) => onProgress(progress),
     scoreV3,
     transportFactsEnabled,
+    ...(recordTlsCertificateForensics === undefined ? {} : { recordTlsCertificateForensics }),
   });
 }
 
 export type PublicAuditV2ProcessorRegistryDependencies = {
   transportRunner: PublicAuditTransportRunnerV2;
   browserCoordinator: PublicAuditV2BrowserCoordinatorSocketOptions;
+  /** Registro TLS-E interno de la medición de red. */
+  recordTlsCertificateForensics?: TlsCertificateForensicsRecorder;
 };
 
 /**
@@ -66,7 +71,8 @@ export function selectPublicAuditV2ProcessorFactory(
     : { enabled: false };
   const transportFactsEnabled = resolvePublicAuditV2TransportFactsEnabled(environment);
   if (!resolvePublicAuditV2BrowserEnabled(environment)) {
-    return createPublicAuditV2ProcessorFactory(dependencies.transportRunner, scoreV3, transportFactsEnabled);
+    return createPublicAuditV2ProcessorFactory(
+      dependencies.transportRunner, scoreV3, transportFactsEnabled, dependencies.recordTlsCertificateForensics);
   }
   return createPublicAuditV2BrowserProcessorFactory(
     dependencies,
@@ -99,6 +105,8 @@ function createPublicAuditV2BrowserProcessorFactory(
     return createPublicAuditV2BrowserProcessorFromCoordinator({
       runner: dependencies.transportRunner,
       coordinator: dependencies.browserCoordinator,
+      ...(dependencies.recordTlsCertificateForensics === undefined
+        ? {} : { recordTlsCertificateForensics: dependencies.recordTlsCertificateForensics }),
       catalog,
       afterReject,
       cookieless,

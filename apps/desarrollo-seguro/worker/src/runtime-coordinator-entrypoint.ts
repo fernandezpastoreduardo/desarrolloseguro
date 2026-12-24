@@ -12,6 +12,7 @@ import {
   resolveRuntimeCoordinatorConfiguration,
   type RuntimeCoordinatorConfiguration,
 } from "./runtime-coordinator-configuration.js";
+import { resolveTransportTlsVerificationEnabled } from "./transport-tls-verification-flag.js";
 import { resolvePublicAuditV2TrackerCaptureEnabled } from "./privacy-tracker-capture-config.js";
 import {
   resolvePublicAuditV2BrowserCookielessEnabled,
@@ -39,8 +40,10 @@ export async function startRuntimeCoordinator(
   const rejectEnabled = resolvePublicAuditV2BrowserRejectEnabled(environment);
   const cookielessEnabled = resolvePublicAuditV2BrowserCookielessEnabled(environment);
   const trackerCaptureEnabled = resolvePublicAuditV2TrackerCaptureEnabled(environment);
+  const tlsVerificationEnabled = resolveTransportTlsVerificationEnabled(environment);
   const runner = dependencies.createRunner?.(configuration)
-    ?? createDefaultRuntimeCoordinatorRunner(configuration, browserEnabled, rejectEnabled, cookielessEnabled, trackerCaptureEnabled);
+    ?? createDefaultRuntimeCoordinatorRunner(
+      configuration, browserEnabled, rejectEnabled, cookielessEnabled, trackerCaptureEnabled, tlsVerificationEnabled);
   const listen = dependencies.listen ?? listenRuntimeCoordinator;
   return listen(
     {
@@ -62,11 +65,13 @@ function createDefaultRuntimeCoordinatorRunner(
   rejectEnabled: boolean,
   cookielessEnabled: boolean,
   trackerCaptureEnabled: boolean,
+  tlsVerificationEnabled: boolean,
 ): RuntimeCoordinatorRunner {
   const runner = createDockerRuntimeCoordinatorRunner(
     createDockerRuntimeSessionFactory({
       executorImage: configuration.executorImage,
       brokerImage: configuration.brokerImage,
+      transportTlsVerificationEnabled: tlsVerificationEnabled,
       privacyBrowserImage: configuration.privacyBrowserImage,
       privacyEgressImage: configuration.privacyEgressImage,
       privacyTrackerCaptureEnabled: trackerCaptureEnabled,

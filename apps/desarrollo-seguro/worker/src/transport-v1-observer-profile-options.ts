@@ -1,3 +1,4 @@
+import { resolveTransportTlsVerificationEnabled } from "./transport-tls-verification-flag.js";
 import type { ScanProfileVersion } from "./scan-profile-contract.js";
 import type { TransportV1NetworkObserverDependencies } from "./transport-v1-network-observer.js";
 
@@ -19,5 +20,16 @@ export function getTransportV1ObserverProfileOptions(profileVersion: ScanProfile
     allowCustomTargetPath: profileVersion === "domain-v5",
     // Legacy profile consumed only by V2: it adds one handshake that reads why verification failed.
     diagnoseCertificateFailure: profileVersion === "transport-v1",
+  };
+}
+
+/** Opciones del observador del broker: las del perfil más la bandera de verificación, solo si está encendida. */
+export function getTransportV1BrokerObserverOptions(
+  profileVersion: ScanProfileVersion,
+  environment: NodeJS.ProcessEnv,
+): ProfileObserverOptions & { tlsVerificationEnabled?: true } {
+  return {
+    ...getTransportV1ObserverProfileOptions(profileVersion),
+    ...(resolveTransportTlsVerificationEnabled(environment) ? { tlsVerificationEnabled: true as const } : {}),
   };
 }

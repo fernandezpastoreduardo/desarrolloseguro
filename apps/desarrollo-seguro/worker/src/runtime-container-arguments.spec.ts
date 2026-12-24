@@ -136,3 +136,13 @@ describe("runtime container arguments", () => {
     ]);
   });
 });
+
+describe("broker arguments and the TLS verification flag", () => {
+  it("passes the flag to the broker only when it is on", () => {
+    const off = brokerArguments("broker:test", "net", "name", "volume");
+    expect(off).not.toContain("--env");
+    expect(brokerArguments("broker:test", "net", "name", "volume", false)).toEqual(off);
+    const on = brokerArguments("broker:test", "net", "name", "volume", true);
+    expect(on.slice(-3)).toEqual(["--env", "DS_TRANSPORT_TLS_VERIFICATION_ENABLED=true", "broker:test"]);
+  });
+});

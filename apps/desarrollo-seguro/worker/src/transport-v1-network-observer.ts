@@ -62,6 +62,11 @@ export type TransportV1NetworkObserverDependencies = {
   probeTlsVersions?: boolean;
   /** Adds one tolerant handshake that reads why strict certificate verification failed. */
   diagnoseCertificateFailure?: boolean;
+  /**
+   * DS_TRANSPORT_TLS_VERIFICATION_ENABLED. Apagada (por defecto) no hay registro TLS-E y, con sondas de versión, el
+   * diagnóstico no llega al resultado: el comportamiento es el anterior a TLS-E.
+   */
+  tlsVerificationEnabled?: boolean;
   allowCustomTargetPath?: boolean;
   publicPolicyFetchDocument?: PublicPolicyFetchDocument;
   diagnosticWriter?: NetworkProbeDiagnosticWriter;
@@ -132,7 +137,8 @@ export function createTransportV1NetworkObserver(
           requestsCount = result.requestsCount;
           bytesCount = result.bytesCount;
           reason = classifyCertificateFailureReason(result.tlsAuthorizationError);
-          if (result.tlsAuthorizationError !== undefined && result.tlsPeerCertificate !== undefined) {
+          if (dependencies.tlsVerificationEnabled === true &&
+            result.tlsAuthorizationError !== undefined && result.tlsPeerCertificate !== undefined) {
             forensicsSource = { authorizationError: result.tlsAuthorizationError, peer: result.tlsPeerCertificate };
           }
         } catch (error) {
@@ -239,9 +245,11 @@ export function createTransportV1NetworkObserver(
         ));
       }
       const versionEvidence: TransportV1Evidence = {};
-      // Se parte del resultado diagnosticado: lleva la causa, el registro interno y el gasto del handshake extra.
-      let requestsCount = diagnosed.requestsCount;
-      let bytesCount = diagnosed.bytesCount;
+      // Con la verificación, se parte del resultado diagnosticado: causa, registro interno y gasto del handshake extra.
+      // Sin ella se descarta, para no publicar hallazgos con datos sin verificar.
+      const base = dependencies.tlsVerificationEnabled === true ? diagnosed : negotiated;
+      let requestsCount = base.requestsCount;
+      let bytesCount = base.bytesCount;
       for (const [index, result] of versionResults.entries()) {
         requestsCount += result.requestsCount;
         bytesCount += result.bytesCount;
@@ -257,8 +265,8 @@ export function createTransportV1NetworkObserver(
         }
       }
       return {
-        ...diagnosed,
-        evidence: { ...diagnosed.evidence, ...versionEvidence },
+        ...base,
+        evidence: { ...base.evidence, ...versionEvidence },
         requestsCount,
         bytesCount,
       };

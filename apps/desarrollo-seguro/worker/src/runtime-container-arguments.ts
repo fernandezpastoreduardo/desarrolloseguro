@@ -19,12 +19,15 @@ export function brokerArguments(
   network: string,
   brokerName: string,
   volumeName: string,
+  tlsVerificationEnabled = false,
 ): string[] {
   return [
     "run", "--interactive",
     "--name", brokerName,
     ...restrictedContainerArguments(network),
     "--mount", `type=volume,source=${volumeName},target=${EGRESS_SOCKET_DIRECTORY}`,
+    // Solo encendida: apagada, el contenedor es el de siempre.
+    ...(tlsVerificationEnabled ? ["--env", "DS_TRANSPORT_TLS_VERIFICATION_ENABLED=true"] : []),
     brokerImage,
   ];
 }
