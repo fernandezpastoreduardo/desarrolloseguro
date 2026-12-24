@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { httpsUrlOrUndefined } from "./https-url.js";
+import { httpsUrlOrUndefined } from "../public-navigation/public-links.js";
 
 /**
  * Enlace externo para URLs procedentes del informe. Si la URL no es https, muestra solo el texto:

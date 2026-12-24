@@ -1,7 +1,7 @@
 import type { PublicAuditReport } from "../report-block.js";
 import { buildHistoryHref } from "../../public-audit-v2-routes.js";
 import { formatAuditDate } from "../public-audit-report-copy.js";
-import { httpsUrlOrUndefined } from "../../../safe-url/https-url.js";
+import { httpsUrlOrUndefined } from "../../../public-navigation/public-links.js";
 import { SOURCE_KIND_LABEL } from "../../copy/sources-copy.js";
 
 export type SourceItem = {
