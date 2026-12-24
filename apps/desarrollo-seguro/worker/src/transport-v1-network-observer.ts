@@ -1,4 +1,7 @@
 import type { LookupFunction } from "node:net";
+import type { DetailedPeerCertificate } from "node:tls";
+import { buildTlsCertificateForensicsV1, type TlsCertificateForensicsV1 } from "@desarrolloseguro/core";
+import { summarizeTlsPeerCertificateChainV1 } from "./transport-v1-certificate-forensics.js";
 import {
   createEgressAuthorizedLookup,
   createEgressDestinationAuthorizer,
@@ -58,6 +61,8 @@ export type TransportV1NetworkObserverDependencies = {
   allowCustomTargetPath?: boolean;
   publicPolicyFetchDocument?: PublicPolicyFetchDocument;
   diagnosticWriter?: NetworkProbeDiagnosticWriter;
+  /** Internal sink for the certificate forensic record (TLS-E). Never part of the published evidence. */
+  certificateForensicsReceiver?: (record: TlsCertificateForensicsV1) => void;
 };
 
 /**
@@ -105,6 +110,7 @@ export function createTransportV1NetworkObserver(
           return strict;
         }
         let reason: CertificateFailureReason | undefined;
+        let forensicsSource: { authorizationError: string; peer: DetailedPeerCertificate } | undefined;
         let requestsCount = 0;
         let bytesCount = 0;
         try {
@@ -119,16 +125,31 @@ export function createTransportV1NetworkObserver(
               allowUntrustedCertificate: true,
               timeoutMs: 2_000,
             },
-            { lookupFactory, requestFactory: dependencies.httpsRequestFactory },
+            { ca: dependencies.httpsCa, lookupFactory, requestFactory: dependencies.httpsRequestFactory },
           );
           requestsCount = result.requestsCount;
           bytesCount = result.bytesCount;
           reason = classifyCertificateFailureReason(result.tlsAuthorizationError);
+          if (result.tlsAuthorizationError !== undefined && result.tlsPeerCertificate !== undefined) {
+            forensicsSource = { authorizationError: result.tlsAuthorizationError, peer: result.tlsPeerCertificate };
+          }
         } catch (error) {
           if (error instanceof PinnedTransportError) {
             requestsCount = error.requestsCount;
             bytesCount = error.bytesCount;
           }
+        }
+        if (dependencies.certificateForensicsReceiver !== undefined && forensicsSource !== undefined) {
+          const chain = summarizeTlsPeerCertificateChainV1(forensicsSource.peer);
+          dependencies.certificateForensicsReceiver(buildTlsCertificateForensicsV1({
+            host: hostname,
+            observedAt: new Date().toISOString(),
+            authorizationErrorCode: forensicsSource.authorizationError,
+            derivedCategory: reason ?? null,
+            leaf: chain.leaf,
+            chainSha256: chain.chainSha256,
+            trustStore: dependencies.httpsCa === undefined ? "node_default_root_store" : "custom_ca_bundle",
+          }));
         }
         return {
           ...strict,

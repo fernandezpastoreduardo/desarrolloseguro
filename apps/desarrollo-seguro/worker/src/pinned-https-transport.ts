@@ -2,7 +2,7 @@ import { request as defaultHttpsRequest } from "node:https";
 import type { ClientRequest, IncomingMessage } from "node:http";
 import type { RequestOptions } from "node:https";
 import type { LookupFunction } from "node:net";
-import { TLSSocket } from "node:tls";
+import { TLSSocket, type DetailedPeerCertificate } from "node:tls";
 import {
   assessSecurityHeaders,
   evaluatePublicAuditHstsPolicyV2,
@@ -59,6 +59,8 @@ export type PinnedHttpsResult = {
   tlsAuthorized: boolean;
   /** Node's verification error code; only read when the caller allowed an untrusted certificate. */
   tlsAuthorizationError?: string;
+  /** Peer certificate of the same untrusted handshake; only present with `tlsAuthorizationError`. Internal use only. */
+  tlsPeerCertificate?: DetailedPeerCertificate;
   tlsProtocol: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | undefined;
   securityHeaders: SecurityHeaderEvidence | null;
   /** Política HSTS de esta misma respuesta HTTPS (HSTS-2). No sustituye al booleano `securityHeaders.hsts` de V1. */
@@ -172,6 +174,7 @@ export async function requestPinnedHttps(
         remoteAddress: result.remoteAddress,
         tlsAuthorized: result.tlsAuthorized,
         ...(result.tlsAuthorizationError === undefined ? {} : { tlsAuthorizationError: result.tlsAuthorizationError }),
+        ...(result.tlsPeerCertificate === undefined ? {} : { tlsPeerCertificate: result.tlsPeerCertificate }),
         tlsProtocol: result.tlsProtocol,
         securityHeaders: result.securityHeaders,
         hstsPolicy: result.hstsPolicy,
@@ -248,6 +251,7 @@ type MakeRequestResult = {
   remoteAddress: string | undefined;
   tlsAuthorized: boolean;
   tlsAuthorizationError?: string;
+  tlsPeerCertificate?: DetailedPeerCertificate;
   tlsProtocol: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | undefined;
   securityHeaders: SecurityHeaderEvidence | null;
   hstsPolicy: PublicAuditHstsPolicyV2;
@@ -375,7 +379,10 @@ function makeRequest(input: MakeRequestInput): Promise<MakeRequestResult> {
             tlsAuthorized: socket instanceof TLSSocket && socket.authorized,
             ...(input.allowUntrustedCertificate && socket instanceof TLSSocket && !socket.authorized &&
               typeof socket.authorizationError === "string"
-              ? { tlsAuthorizationError: socket.authorizationError }
+              ? {
+                tlsAuthorizationError: socket.authorizationError,
+                tlsPeerCertificate: socket.getPeerCertificate(true),
+              }
               : {}),
             tlsProtocol: getTlsProtocol(socket),
             securityHeaders: assessSecurityHeaders(

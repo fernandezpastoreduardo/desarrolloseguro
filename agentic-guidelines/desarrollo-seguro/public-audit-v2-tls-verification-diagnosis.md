@@ -56,3 +56,8 @@ Reglas originales:
 
 - No hay campo nuevo: el hecho TLS amplía `certificate` a `valid|invalid|expired|self_signed|unknown`; `hostname_mismatch` se publica como `certificate: valid` + `hostnameMatch: mismatch`; `not_verifiable` como `invalid`.
 - Regla causal `tls_certificate_failure_v1` valida el hallazgo en core; el agregado del worker publica hallazgo, grupo de hechos y `summaryCode: accredited_findings`; el ensamblador conserva `severityCaps` también con puntuación `not_evaluable`.
+
+## Evidencia interna (TLS-E)
+
+- El diagnóstico de certificado registra además un hecho interno (huella SHA-256 de la hoja, CN y SAN, emisor, validez, cadena por huella, almacén de confianza y código original), con retención de 90 días. Es solo para uso interno y no entra en ningún contrato publicado: ver `public-audit-tls-certificate-forensics-v1.md`.
+- El handshake de diagnóstico usa ahora la misma opción `ca` que el estricto, para que la categoría y el almacén registrado describan la misma validación. Sin `httpsCa` configurada no cambia nada.

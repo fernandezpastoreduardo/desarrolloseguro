@@ -662,4 +662,74 @@ describe("certificate failure diagnosis", () => {
     const unknown = await observe(certificateFactory("SOMETHING_NEW"), true);
     expect(unknown.evidence).toEqual({});
   });
+
+  it("hands the internal forensic record to the receiver and keeps it out of the published evidence", async () => {
+    const received: unknown[] = [];
+    const factory = certificatePeerFactory("CERT_HAS_EXPIRED", FORENSIC_LEAF_FINGERPRINT);
+    const result = await createTransportV1NetworkObserver({
+      diagnosticWriter: vi.fn(),
+      dnsResolver: vi.fn().mockResolvedValue(PUBLIC_ADDRESSES),
+      lookupFactory: () => vi.fn(),
+      httpsRequestFactory: factory,
+      diagnoseCertificateFailure: true,
+      certificateForensicsReceiver: (record) => received.push(record),
+    }).observeTls(HOSTNAME, new AbortController().signal);
+
+    expect(result.evidence).toEqual({ certificateFailureReason: "expired" });
+    expect(JSON.stringify(result)).not.toContain(FORENSIC_LEAF_FINGERPRINT);
+    expect(received).toHaveLength(1);
+    expect(received[0]).toMatchObject({
+      host: HOSTNAME,
+      authorizationErrorCode: "CERT_HAS_EXPIRED",
+      derivedCategory: "expired",
+      leaf: { sha256: FORENSIC_LEAF_FINGERPRINT, commonName: HOSTNAME, subjectAltNames: [`DNS:${HOSTNAME}`] },
+      chainSha256: [FORENSIC_LEAF_FINGERPRINT],
+      trustStore: "node_default_root_store",
+    });
+  });
+
+  it("does not build a forensic record when the receiver is absent", async () => {
+    const factory = certificatePeerFactory("CERT_HAS_EXPIRED", FORENSIC_LEAF_FINGERPRINT);
+    const result = await observe(factory, true);
+    expect(result.evidence).toEqual({ certificateFailureReason: "expired" });
+  });
 });
+
+const FORENSIC_LEAF_FINGERPRINT = Array.from({ length: 32 }, () => "CD").join(":");
+
+function certificatePeerFactory(authorizationError: string, fingerprint: string): HttpsRequestFactory {
+  return vi.fn((options: HttpsOptions, callback) => {
+    const request = new EventEmitter();
+    Object.assign(request, {
+      end() {
+        if (options.rejectUnauthorized !== false) {
+          request.emit("error", Object.assign(new Error("certificate detail"), { code: authorizationError }));
+        } else {
+          const response = responseWith(200, {});
+          const socket = Object.create(TLSSocket.prototype) as TLSSocket;
+          const peer = {
+            fingerprint256: fingerprint,
+            subject: { CN: HOSTNAME },
+            subjectaltname: `DNS:${HOSTNAME}`,
+            issuer: { CN: "Autoridad de prueba" },
+            valid_from: "Jan  1 00:00:00 2020 GMT",
+            valid_to: "Jan  1 00:00:00 2021 GMT",
+          };
+          Object.defineProperties(socket, {
+            authorized: { value: false },
+            authorizationError: { value: authorizationError },
+            getProtocol: { value: () => "TLSv1.3" },
+            getPeerCertificate: { value: () => peer },
+          });
+          Object.assign(response, { socket });
+          callback(response);
+        }
+        return this;
+      },
+      destroy() {
+        return this;
+      },
+    });
+    return request as unknown as ClientRequest;
+  });
+}
