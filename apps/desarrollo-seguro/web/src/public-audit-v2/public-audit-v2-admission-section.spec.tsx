@@ -10,7 +10,7 @@ const type = () => {
 };
 const ask = () => {
   type();
-  fireEvent.click(screen.getByRole("button", { name: "Solicitar análisis" }));
+  fireEvent.click(screen.getByRole("button", { name: "Auditar" }));
 };
 
 describe("PublicAuditV2AdmissionSection", () => {

@@ -58,7 +58,10 @@ de lectura V2 sigue sin exponer ningún `POST`.
    - Se valida cada fila: forma, estados y que `progress.stage`/`code` estén en
      las listas permitidas. Una fila inválida → 503, nunca datos crudos.
    - Trabajo inexistente o de otro hostname → 404.
-3. Ambas rutas usan `PublicScanRateLimitGuard`.
+3. Ambas rutas usan `PublicScanRateLimitGuard`. Su 429 lleva `Retry-After` en segundos; la web lo lee y, al pedir o
+   reintentar un análisis, dice «Has hecho demasiadas solicitudes. Espera N segundos y vuelve a intentarlo.». Solo
+   acepta un entero de 1 a 3600; sin él, no inventa una cifra y dice «Espera un momento.». El sondeo del progreso no
+   muestra la cifra.
 
 ## Persistencia
 
@@ -82,9 +85,18 @@ de lectura V2 sigue sin exponer ningún `POST`.
 
 ## Web (`/app/v2/`)
 
-- Sección «Solicitar análisis»: campo de dominio y botón de envío. Sin casilla
+- Sección «Solicitar análisis»: campo de dominio y botón «Auditar», sin placeholder de ejemplo ni pista bajo el campo.
+  Junto al botón, y como su descripción accesible, una frase llana y sin contenido legal dice qué se va a hacer
+  (decisión del desarrollador, 2026-12-24). No hay casilla; la API sigue exigiendo `authorized: true`.
+  La entrada no ofrece «Consultar informes anteriores» ni otra opción (decisión del desarrollador, 2026-12-24); la
+  vista de historial se conserva.
+  La entrada se comprueba antes de llamar a la API y el error, en lenguaje llano y según la causa (vacío, usuario o «@»,
+  espacios, dirección IP, sin terminación, otro), aparece justo debajo del campo. «%» y nombres reservados conservan
+  sus textos aprobados. Sin casilla
   ni texto de autorización: Enter en el campo y el botón envían la misma petición.
   Validación local del dominio antes de llamar a la API.
+  El campo admite pegar una dirección web, que se reduce a su dominio (ver
+  [política de hostname](public-audit-v2-hostname-policy.md), «Dirección pegada»).
 - Al admitirse, la web navega a la vista de progreso `/app/v2/?audit-job=<id>&audit-host=<dominio>` (UI-9a). No hay lista
   de sesión ni almacenamiento en el navegador: el estado vive en la URL.
 - La vista valida el identificador (UUID) y el dominio antes de llamar a la API; si no son válidos, muestra el error y un

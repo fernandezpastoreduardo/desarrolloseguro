@@ -15,10 +15,13 @@ ven y se leen las cuatro vistas (solicitar, progreso, informe e historial) está
 
 1. Abre `/app/v2/` (también vale `/app/V2/`: la ruta no distingue mayúsculas). Es la vista **Solicitar análisis**,
    con el título «Mira qué hace una web con tus datos» y tres pasos que explican qué ocurre.
-2. Escribe el dominio (por ejemplo `example.org`). Solo se analiza el dominio, no una ruta.
-3. Pulsa **Solicitar análisis** o pulsa Enter en el campo del dominio. El análisis se lanza directamente,
+2. Escribe el dominio o pega la dirección de la web. Solo se analiza el dominio: el esquema, la ruta, la
+   consulta, el fragmento y el puerto se descartan. Las direcciones con usuario o contraseña, las IP, `localhost`
+   y los sufijos reservados se rechazan.
+3. Junto al botón se dice qué va a pasar. Pulsa **Auditar** o pulsa Enter en el campo del dominio. El análisis se lanza directamente,
    sin casillas ni confirmaciones (la casilla de autorización se retiró). Cualquier persona puede solicitar el análisis de cualquier dominio
    público; no hace falta cuenta.
+   Si la entrada no vale, el motivo aparece debajo del campo y no se envía nada.
 4. Se abre la vista de progreso, con su propia dirección:
    `/app/v2/?audit-job=<id>&audit-host=<dominio>`. Puedes guardar o compartir el enlace y recargar la
    página: el seguimiento se reanuda con el mismo identificador. Se actualiza sola durante 10 minutos: a los
@@ -56,6 +59,7 @@ Al abrirse el informe, el foco pasa a su título y el lector de pantalla anuncia
 
 ## Límites
 
+- Si se hacen demasiadas solicitudes seguidas, la pantalla dice cuántos segundos hay que esperar.
 - Se admiten como máximo 10 análisis esperando; el servicio responde «demasiados análisis en
   cola» cuando se llena. Solo hay un análisis activo por dominio.
 - Los dominios registrados por demanda comparten con V1 el tope de 1000 dominios. Si se alcanza,
