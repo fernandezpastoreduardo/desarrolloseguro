@@ -32,15 +32,18 @@ function dictamenSection4Copy(): { title: string; legalDescription: string[]; sp
 }
 
 describe("textos publicables de la regla de ausencia de aviso", () => {
-  it("coincide literalmente, párrafo a párrafo, con la sección 4 del dictamen #10", () => {
-    expect(PUBLIC_AUDIT_V2_NO_NOTICE_COPY).toEqual(dictamenSection4Copy());
+  it("es la sección 4 del dictamen #10 con la calificación sustituida por el literal del dictamen 39, p.2", () => {
+    const dictamen = dictamenSection4Copy();
+    expect(PUBLIC_AUDIT_V2_NO_NOTICE_COPY).toEqual({
+      ...dictamen,
+      legalDescription: [...dictamen.legalDescription.slice(0, 3),
+        "La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente."],
+    });
   });
 
-  it("mantiene la cuantía y el precepto del dictamen sin cifras de RGPD ni de 150.000 euros", () => {
+  it("cita el artículo 22.2 como requisito, sin calificación, cuantía ni preceptos sancionadores", () => {
     const text = PUBLIC_AUDIT_V2_NO_NOTICE_COPY.legalDescription.join(" ");
-    expect(text).toContain("artículo 38.4.g");
-    expect(text).toContain("hasta 30.000 euros");
-    expect(text).toContain("artículo 43.1 de la LSSI");
-    expect(text).not.toMatch(/150\.000|20 M|4 %|Reglamento|RGPD/u);
+    expect(text).toContain("artículo 22.2");
+    expect(text).not.toMatch(/infracción|multa|sancion|38\.4|39\.1|43\.1|30\.000|150\.000|Reglamento|RGPD/u);
   });
 });

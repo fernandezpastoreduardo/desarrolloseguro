@@ -55,11 +55,10 @@ El informe solo recibe el identificador de catálogo del proveedor (por ejemplo,
 Cuando la evidencia acredita cookies o almacenamiento de un proveedor de analítica, publicidad, mapa de calor o red social antes de elegir, el informe muestra un **hallazgo jurídico acreditado** en la sección de hallazgos, con el título «Hallazgo jurídico acreditado: cookies de seguimiento antes de elegir». Su bloque «Normativa y procedimiento» indica:
 
 - **Conducta:** instalación observada de cookies o almacenamiento de seguimiento antes de cualquier elección de consentimiento.
-- **Precepto:** Ley 34/2002 (texto consolidado), artículo 22.2.
-- **Clasificación:** infracción administrativa.
+- **Requisito indicado:** Ley 34/2002 (texto consolidado), artículo 22.2; sin clasificación administrativa (dictamen 39, p.2).
 - **Vía de actuación:** de oficio o por denuncia; la denuncia no es requisito.
 
-El bloque legal común aparece una sola vez en esa sección, antes de la lista de conductas. Incluye la fecha de observación, la versión de metodología, las referencias de evidencia de los hallazgos legales, la calificación legal (infracción leve, artículo 38.4.g de la LSSI), el organismo competente (Agencia Española de Protección de Datos, AEPD), la multa máxima prevista y el procedimiento de revisión. La cifra es la máxima que la fuente prevé: no es una sanción impuesta ni automática y no se acumula con otros hallazgos.
+El bloque legal común aparece una sola vez en esa sección, antes de la lista de conductas. Incluye la fecha de observación, la versión de metodología, las referencias de evidencia de los hallazgos legales, el literal prudente del dictamen 39 (la calificación administrativa definitiva corresponde, en su caso, a la autoridad competente), la aplicabilidad de la legislación española y el procedimiento de revisión. No muestra calificación ni cuantías.
 
 Junto al hallazgo se muestran la fecha de observación, las condiciones de medición y un descargo: es un hecho medido, no una resolución sancionadora, y la calificación definitiva corresponde a la AEPD. La severidad del informe (`grave`) aparece etiquetada como «Severidad del informe (criterio interno)»; es un criterio de la nota, no la calificación legal.
 

@@ -27,22 +27,29 @@ describe("public audit published copy v1", () => {
     expect(description).not.toMatch(/vulnera|infracci[óo]n tipificada|LSSI/u);
   });
 
-  it("describes the legal tracker breach as an observed installation with its legal qualification, not as grave", () => {
-    const description = resolvePublicAuditFindingCopyV1("tracking_storage_before_choice").description;
-    expect(description).toContain("instalación observada");
-    expect(description).toContain("Calificación legal: infracción leve, artículo 38.4.g de la LSSI.");
-    expect(description).toContain("criterio interno");
-    expect(description).toContain("La cuantía indicada corresponde al máximo legal previsto para este tipo de infracción, no a una sanción impuesta, y no se acumula automáticamente con otros hallazgos.");
-    expect(description).toContain("La mera accesibilidad de una web desde España no resulta suficiente para determinarlo.");
-    expect(description).not.toMatch(/acceso|vulnera|grave/iu);
+  const ACCREDITED_LEGAL_CODES = [
+    "tracking_storage_before_choice", "tracking_storage_persists_after_reject", "tracking_storage_appears_after_reject",
+    "tracking_identifier_before_choice", "tracking_identifier_after_reject", "no_notice_unexempt_cookies_before_choice",
+  ];
+
+  it("cites article 22.2 as a requirement, without administrative qualification or sanction gravity", () => {
+    for (const code of ACCREDITED_LEGAL_CODES) {
+      const { description } = resolvePublicAuditFindingCopyV1(code);
+      expect(description, code).toMatch(/artículo 22\.2/u);
+      expect(description, code).not.toMatch(
+        /infracción|incumpl|calificación legal|multa|sancion|organismo competente|38\.4|39\.1|43\.1|30\.000|€/iu);
+    }
   });
 
-  it("includes the non-accumulation and Spanish-law applicability sentences in the shared legal block", () => {
-    for (const code of ["tracking_storage_persists_after_reject", "tracking_storage_appears_after_reject"] as const) {
-      const description = resolvePublicAuditFindingCopyV1(code).description;
-      expect(description).toContain("La cuantía indicada corresponde al máximo legal previsto para este tipo de infracción, no a una sanción impuesta, y no se acumula automáticamente con otros hallazgos.");
-      expect(description).toContain("La aplicación de este bloque requiere que resulte aplicable la legislación española. La mera accesibilidad de una web desde España no resulta suficiente para determinarlo.");
-    }
+  it("replaces the qualification with the approved prudent literal (dictamen 39, p.2)", () => {
+    const prudent = "La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente.";
+    expect(PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1.startsWith(prudent)).toBe(true);
+    expect(resolvePublicAuditFindingCopyV1("no_notice_unexempt_cookies_before_choice").description.endsWith(prudent)).toBe(true);
+    expect(resolvePublicAuditFindingCopyV1("tracking_storage_before_choice").description).toContain("instalación observada");
+  });
+
+  it("keeps the Spanish-law applicability sentences in the shared legal block", () => {
+    expect(PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1).toContain("La aplicación de este bloque requiere que resulte aplicable la legislación española. La mera accesibilidad de una web desde España no resulta suficiente para determinarlo.");
   });
 
   it("publishes a fixed disclaimer that states a measured fact, not a sanction", () => {
@@ -55,7 +62,7 @@ describe("public audit published copy v1", () => {
     const published = resolvePublicAuditFindingCopyV1("tracking_storage_before_choice").description;
     expect(published.endsWith(` ${PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1}`)).toBe(true);
     const own = removePublicAuditLegalConsequenceBlockV1(published);
-    expect(own).toBe("Antes de cualquier elección de consentimiento, el navegador registró la instalación observada de cookies o almacenamiento de seguimiento de un proveedor de analítica, publicidad, mapas de calor o redes sociales. Esa instalación sin consentimiento incumple el artículo 22.2 de la LSSI.");
+    expect(own).toBe("Antes de cualquier elección de consentimiento, el navegador registró la instalación observada de cookies o almacenamiento de seguimiento de un proveedor de analítica, publicidad, mapas de calor o redes sociales. Requisito indicado: artículo 22.2 de la LSSI.");
     expect(own).not.toContain("Calificación legal");
     expect(removePublicAuditLegalConsequenceBlockV1(own)).toBe(own);
   });
@@ -64,7 +71,7 @@ describe("public audit published copy v1", () => {
     for (const code of ["tracking_storage_persists_after_reject", "tracking_storage_appears_after_reject"] as const) {
       const published = resolvePublicAuditFindingCopyV1(code).description;
       expect(published).toContain(PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1);
-      expect(removePublicAuditLegalConsequenceBlockV1(published)).not.toContain("Multa máxima legal");
+      expect(removePublicAuditLegalConsequenceBlockV1(published)).not.toContain("calificación administrativa");
     }
     const plain = resolvePublicAuditFindingCopyV1("tracking_before_consent").description;
     expect(removePublicAuditLegalConsequenceBlockV1(plain)).toBe(plain);
@@ -99,17 +106,17 @@ describe("public audit published copy v1: no notice unexempt cookies", () => {
     };
   }
 
-  it("publishes the title and the legal description literally from the dictamen", () => {
+  it("publishes the dictamen #10 title and description, with the qualification replaced by the dictamen 39 literal", () => {
     const copy = resolvePublicAuditFindingCopyV1("no_notice_unexempt_cookies_before_choice");
     const dictamen = dictamenLegalDescription();
     expect(copy.title).toBe(dictamen.title);
-    expect(copy.description.split("\n\n")).toEqual(dictamen.paragraphs);
+    expect(copy.description.split("\n\n")).toEqual([...dictamen.paragraphs.slice(0, 3),
+      "La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente."]);
     expect(copy.description).not.toContain(PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1);
   });
 
-  it("keeps the amount the dictamen approved and adds no other figure", () => {
+  it("publishes no amount", () => {
     const { description } = resolvePublicAuditFindingCopyV1("no_notice_unexempt_cookies_before_choice");
-    expect(description).toContain("hasta 30.000 euros");
-    expect(description).not.toMatch(/150\.000|20 M|4 %|Reglamento|RGPD/u);
+    expect(description).not.toMatch(/30\.000|150\.000|20 M|4 %|€|Reglamento|RGPD/u);
   });
 });

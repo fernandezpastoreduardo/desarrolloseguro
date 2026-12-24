@@ -4,7 +4,7 @@ import { LEGAL_PROCEDURE_COPY } from "../../copy/legal-findings-copy.js";
 import type { PublicAuditReport } from "../report-block.js";
 import { LegalReportCommonBlock } from "../public-audit-report-legal-common-block.js";
 
-/** Bloque común literal (calificación, multa máxima, organismo y rectificación). Aparece una sola vez y no se pliega. */
+/** Bloque común literal (calificación prudente, aplicabilidad y rectificación). Aparece una sola vez y no se pliega. */
 export function LegalProcedureBlock({ model }: { model: PublicAuditReport }) {
   return (
     <ReportBlock

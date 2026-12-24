@@ -103,7 +103,7 @@ export type CookiePolicyCopyTextId = keyof typeof COOKIE_POLICY_COPY_TEXTS;
 /**
  * Marco del texto «Información insuficiente…» (dictamen #13, 1.a; formato de omisiones en viñetas y cierre del
  * dictamen #14, 1.d). La lista de omisiones acreditadas se intercala entre `before` y `after`, en viñetas, en el orden
- * del vocabulario cerrado de `copy-omissions.ts`. El cierre de la sanción procede del dictamen #13.
+ * del vocabulario cerrado de `copy-omissions.ts`. El cierre es el literal prudente del dictamen 39, p.2.
  */
 export const INSUFFICIENT_INFORMATION_COPY = Object.freeze({
   title: "Información insuficiente sobre tecnologías sujetas a consentimiento",
@@ -113,8 +113,7 @@ export const INSUFFICIENT_INFORMATION_COPY = Object.freeze({
   ] as readonly string[],
   after: [
     "Estas deficiencias resultan incompatibles con el deber de información clara y completa establecido en el artículo 22.2 de la LSSI.",
-    "Esta conducta puede constituir una infracción administrativa leve conforme al artículo 38.4.g de dicha ley, sancionable con una multa de hasta 30.000 euros de acuerdo con su artículo 39.1.c.",
-    "Corresponde a la Agencia Española de Protección de Datos determinar la existencia de una infracción administrativa y, en su caso, imponer la sanción correspondiente.",
+    "La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente.",
   ] as readonly string[],
 });
 

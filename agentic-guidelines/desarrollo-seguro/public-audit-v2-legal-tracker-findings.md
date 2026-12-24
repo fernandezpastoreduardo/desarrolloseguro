@@ -147,6 +147,19 @@ Bloque: «Hallazgos jurídicos acreditados según los criterios de DesarrolloSeg
 
 Informes ya publicados: el informe guarda códigos, no textos; el web resuelve el copy vigente al mostrarlo, así que los informes antiguos se ven con los textos aprobados. No se recalculan ni se reescriben datos.
 
+### Sin calificación administrativa ni gravedad sancionadora (dictamen 39, p.2)
+
+Decidido por el abogado, sustituye a la decisión previa (2026-12-16 y norma 19 de `AGENTS.md`). Fuente: [`legal-dictamen-39.md`](legal-dictamen-39.md), p.2. Sustituye a los apartados de esta especificación que piden calificación («infracción leve»), tipificación, multa u organismo sancionador en los textos publicados de V2:
+
+- Las descripciones citan el artículo como requisito: «Requisito indicado: artículo 22.2 de la LSSI.».
+- El bloque común empieza con «La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente.» y conserva la frase de severidad interna y la de aplicabilidad de la legislación española.
+- Ausencia de aviso: los párrafos de calificación y sanción del dictamen #10 se sustituyen por ese literal; «Información insuficiente…» también.
+- La tarjeta muestra «Requisito indicado: [norma], art. 22.2.», sin «Clasificación» ni condiciones de cuantía.
+- Informes anteriores: conservan sus datos (38.4.g, importes) y los parsers los aceptan; se presentan con el texto nuevo, sin recalcular.
+- Se mantienen: «Observación pasiva…», «Sin incumplimiento observado» y «no cuentan como infracción».
+
+Criterios: (a) ningún texto de hallazgo acreditado de V2 contiene «infracción», «incumple», «multa», «sanción», 38.4.g, 39.1.c, 43.1 ni importes; (b) un informe con consecuencia 38.4.g muestra el requisito 22.2.
+
 ### Presentación del bloque común (2026-12-18)
 
 - El texto publicado de cada hallazgo legal conserva el bloque jurídico común íntegro (`PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1`, en `public-audit-published-copy-v1.ts`). El dato no se recorta.

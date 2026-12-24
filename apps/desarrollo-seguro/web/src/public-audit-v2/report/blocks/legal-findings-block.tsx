@@ -11,8 +11,8 @@ import { legalFindingCardId } from "./legal-finding-card-id.js";
 import type { LegalFindingCardModel, LegalFindingsModel, NoNoticeCardModel } from "./legal-findings-presenter.js";
 
 /**
- * Hallazgos jurídicos acreditados. Siempre visibles, nunca en un plegable (norma 19). La cuantía y la calificación
- * viven solo en el bloque común de «Normativa y procedimiento».
+ * Hallazgos jurídicos acreditados. Siempre visibles, nunca en un plegable (norma 19). Sin calificación administrativa
+ * ni cuantías: el artículo se cita como requisito.
  */
 export function LegalFindingsBlock({ model }: { model: LegalFindingsModel }) {
   return (
@@ -46,12 +46,8 @@ function LegalFindingCard({ card }: { card: LegalFindingCardModel }) {
       {card.conductLabel ? <ConductLine card={card} /> : null}
       {card.provisions.map((provision) => (
         <div className="ds-fact__provision" key={provision.key}>
-          <p className="ds-fact__text"><b>Precepto:</b> {provision.lawTitle}, art. {provision.article}.</p>
-          <p className="ds-fact__text"><b>Clasificación:</b> {provision.classificationLabel}.</p>
+          <p className="ds-fact__text"><b>Requisito indicado:</b> {provision.lawTitle}, art. {provision.article}.</p>
           <p className="ds-fact__text"><b>Vía de actuación:</b> {provision.actionRouteLabel}</p>
-          <ul className="ds-fact__list">
-            {provision.conditionLabels.map((label) => <li key={label}>{label}</li>)}
-          </ul>
           <p className="ds-fact__note">Revisión jurídica: {provision.reviewedAt}.</p>
           <SourceReferences titles={provision.sourceTitles} />
         </div>

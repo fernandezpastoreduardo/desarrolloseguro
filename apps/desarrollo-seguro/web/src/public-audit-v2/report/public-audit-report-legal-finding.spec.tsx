@@ -25,23 +25,23 @@ describe("accredited legal finding presentation", () => {
     expect(within(legal).getByText(/Conducta:/u).closest("p")).toHaveTextContent(
       "Conducta: Instalación observada de cookies o almacenamiento de seguimiento antes de cualquier elección de consentimiento.",
     );
-    expect(within(legal).getByText(/Precepto:/u).closest("p")).toHaveTextContent("Precepto: Ley 34/2002 (texto consolidado), art. 38.4.g.");
-    expect(within(legal).getByText(/Clasificación:/u).closest("p")).toHaveTextContent("Clasificación: infracción administrativa.");
-    const provision = within(legal).getByText(/Precepto:/u).closest(".ds-fact__provision")! as HTMLElement;
+    // El informe guarda el artículo de la tipificación (38.4.g); se muestra el requisito, sin calificación ni recálculo.
+    expect(within(legal).getByText(/Requisito indicado:/u, { selector: "b" }).closest("p"))
+      .toHaveTextContent("Requisito indicado: Ley 34/2002 (texto consolidado), art. 22.2.");
+    expect(within(legal).queryByText(/Clasificación:/u)).toBeNull();
+    const provision = within(legal).getByText(/Vía de actuación:/u).closest(".ds-fact__provision")! as HTMLElement;
     expect(within(provision).queryByText(/Calificación legal:/u)).toBeNull();
     expect(within(provision).queryByText(/Organismo competente:/u)).toBeNull();
     expect(within(provision).getByText(/Vía de actuación:/u).closest("p")).toHaveTextContent("De oficio o por denuncia; la denuncia no es requisito.");
     const procedure = screen.getByRole("region", { name: "Normativa y procedimiento" });
     const block = within(procedure).getAllByText(PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1);
     expect(block).toHaveLength(1);
-    expect(block[0]).toHaveTextContent("Multa máxima legal: 30.000 €, conforme al artículo 39.1.c.");
-    expect(block[0]).toHaveTextContent("no se acumula automáticamente con otros hallazgos.");
+    expect(block[0]).toHaveTextContent("La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente.");
     expect(within(legal).queryByText(/Multa máxima prevista:/u)).not.toBeInTheDocument();
     expect(within(legal).queryByText(/Escala económica/u)).not.toBeInTheDocument();
     expect(within(legal).queryByText(/€/u)).not.toBeInTheDocument();
-    expect(container.textContent?.match(/Multa máxima/gu)).toHaveLength(1);
-    expect(container.textContent?.match(/Calificación legal:/gu)).toHaveLength(1);
-    expect(container.textContent?.match(/Organismo competente:/gu)).toHaveLength(1);
+    expect(container.textContent).not.toMatch(
+      /infracción(?! legal)|incumple|multa|calificación legal|organismo competente|38\.4|39\.1|43\.1|30\.000|€/iu);
   });
 
   it("shows the common block once with observation date, methodology versions, legal evidence refs and the rectification route", () => {
@@ -77,7 +77,7 @@ describe("accredited legal finding presentation", () => {
     expect(within(finding).queryByText(/Calificación legal/u)).toBeNull();
     expect(within(finding).queryByText(/Multa/u)).toBeNull();
     expect(within(finding).queryByText(/no se acumula/u)).toBeNull();
-    expect(container.textContent?.match(/no se acumula automáticamente/gu)).toHaveLength(1);
+    expect(container.textContent).not.toMatch(/no se acumula automáticamente/u);
   });
 
   it("keeps the wording contundent: a legal breach, never a signal or a risk", () => {

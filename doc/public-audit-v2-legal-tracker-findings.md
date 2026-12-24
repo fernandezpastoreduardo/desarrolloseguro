@@ -1,5 +1,7 @@
 # Hallazgo legal de cookies de seguimiento antes de elegir (motor V2)
 
+> **Dictamen 39, p.2 (vigente).** Los textos publicados de V2 ya no califican la conducta ni indican gravedad sancionadora ni cuantías: citan el artículo 22.2 como requisito y usan «La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente.». Donde este documento describe «infracción leve» o multas, queda sustituido.
+
 ## Qué detecta
 
 Cuando el navegador observa, antes de que el usuario elija nada en el aviso de cookies, la instalación de una cookie o una clave de almacenamiento de un proveedor de analítica, publicidad, mapas de calor o redes sociales reconocido por el catálogo, el informe muestra un **hallazgo jurídico acreditado** por proveedor.

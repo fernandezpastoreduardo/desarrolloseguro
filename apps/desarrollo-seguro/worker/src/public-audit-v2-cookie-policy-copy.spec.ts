@@ -62,7 +62,7 @@ function literalOriginFound(text: CookiePolicyCopyText, documents: readonly (rea
   return paragraphsFound && titleFound;
 }
 
-/** Cierre de la lista de omisiones del dictamen n.º 14, 1.d (la sanción procede del dictamen n.º 13). */
+/** Cierre de la lista de omisiones del dictamen n.º 14, 1.d (el último párrafo procede del dictamen n.º 39, p.2). */
 const DICTAMEN_14_INSUFFICIENT_CLOSING =
   "Estas deficiencias resultan incompatibles con el deber de información clara y completa establecido en el artículo 22.2 de la LSSI.";
 
@@ -90,8 +90,7 @@ const DICTAMEN_13_LITERALS = {
     ],
     after: [
       "Estas deficiencias resultan incompatibles con el deber de información clara y completa establecido en el artículo 22.2 de la Ley 34/2002, de servicios de la sociedad de la información y de comercio electrónico.",
-      "Esta conducta puede constituir una infracción administrativa leve conforme al artículo 38.4.g de dicha ley, sancionable con una multa de hasta 30.000 euros de acuerdo con su artículo 39.1.c.",
-      "Corresponde a la Agencia Española de Protección de Datos determinar la existencia de una infracción administrativa y, en su caso, imponer la sanción correspondiente.",
+      "La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente.",
     ],
   },
   unread: {
@@ -231,7 +230,7 @@ describe("textos publicables de cookies (CP5): literales del dictamen n.º 13", 
     const literals = [
       ...Object.values(DICTAMEN_13_LITERALS.omissions),
       ...DICTAMEN_13_LITERALS.insufficientInformation.before,
-      ...DICTAMEN_13_LITERALS.insufficientInformation.after,
+      DICTAMEN_13_LITERALS.insufficientInformation.after[0]!,
       DICTAMEN_13_LITERALS.insufficientInformation.title,
       ...Object.values(DICTAMEN_13_LITERALS.unread).flat(),
       ...DICTAMEN_13_LITERALS.declaredPurposeWithoutAffirmativeConsent,

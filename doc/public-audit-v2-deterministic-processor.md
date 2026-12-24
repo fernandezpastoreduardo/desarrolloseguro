@@ -70,9 +70,8 @@ Un informe lo presenta como **hallazgo jurídico acreditado** cuando una cookie 
 Base (según [`agentic-guidelines/desarrollo-seguro/public-audit-v2-legal-tracker-findings.md`](../agentic-guidelines/desarrollo-seguro/public-audit-v2-legal-tracker-findings.md)):
 
 - Precepto: artículo 22.2 de la Ley 34/2002 (LSSI), fuente `es-lssi`.
-- Calificación legal: infracción leve, artículo 38.4.g, por el texto vigente.
-- Sanción: máximo legal de 30.000 € según el artículo 39. No hay mínimo legal en este precepto; el informe muestra el máximo como cifra de referencia, nunca como multa impuesta.
-- Autoridad competente: Agencia Española de Protección de Datos (artículo 43.1). La actuación puede ser de oficio o por denuncia.
+- Texto publicado (dictamen 39, p.2): cita el artículo 22.2 como requisito, sin calificación ni cuantía.
+- Vía de actuación: de oficio o por denuncia.
 
 El hallazgo tiene severidad interna `grave` (criterio de la nota, no calificación legal) y limita la puntuación a 50. El resumen del informe pasa a «Hallazgo jurídico acreditado» (`confirmed_legal_violation`). El informe sigue siendo incompleto y sin puntuación mientras falten medidas.
 
