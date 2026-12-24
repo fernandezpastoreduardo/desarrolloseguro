@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { HOSTNAME_PERCENT_ENCODING_MESSAGE, HOSTNAME_RESERVED_SUFFIX_MESSAGE_PROVISIONAL } from "@desarrolloseguro/core/public-audit-hostname";
+import { HOSTNAME_PERCENT_ENCODING_MESSAGE, HOSTNAME_RESERVED_SUFFIX_MESSAGE } from "@desarrolloseguro/core/public-audit-hostname";
 import { PublicAuditV2AdmissionApiError } from "./public-audit-v2-admission-api.js";
 import { describeAdmissionError, submitAnalysisRequest } from "./public-audit-v2-admission-submit.js";
 
@@ -31,7 +31,7 @@ describe("describeAdmissionError", () => {
     expect(describeAdmissionError(new PublicAuditV2AdmissionApiError("hostname_percent_encoding"))).toBe(HOSTNAME_PERCENT_ENCODING_MESSAGE);
   });
 
-  it("shows the provisional text for a reserved suffix (H6)", () => {
-    expect(describeAdmissionError(new PublicAuditV2AdmissionApiError("hostname_reserved_suffix"))).toBe(HOSTNAME_RESERVED_SUFFIX_MESSAGE_PROVISIONAL);
+  it("shows the reserved suffix text (H6, provisional and pending lawyer review)", () => {
+    expect(describeAdmissionError(new PublicAuditV2AdmissionApiError("hostname_reserved_suffix"))).toBe(HOSTNAME_RESERVED_SUFFIX_MESSAGE);
   });
 });
