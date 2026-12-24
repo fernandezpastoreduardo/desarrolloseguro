@@ -12,6 +12,7 @@ import {
   runInactivePublicReportCleanup,
   runRetentionCycle,
   runRetentionScheduler,
+  runRetentionSchedulerEntry,
 } from "./retention-scheduler.js";
 
 const DATABASE_URL =
@@ -171,6 +172,57 @@ describe("report retention scheduler", () => {
     expect(captured).not.toBeInstanceOf(URIError);
     expect((captured as Error).message).toBe("retention_configuration_invalid");
     expect(String((captured as Error).stack ?? "")).not.toContain("secret");
+  });
+
+  it("emits a safe catalogued failure instead of throwing when the configuration is invalid", async () => {
+    temporaryDirectory = mkdtempSync(join(tmpdir(), "ds-retention-entry-test-"));
+    const urlPath = join(temporaryDirectory, "retention-url");
+    const secretUrl = "postgresql://ds_worker:s3cret-value@wrong-host:5432/other_db";
+    writeFileSync(urlPath, `${secretUrl}\n`, { mode: 0o600 });
+    const stdout = vi.fn();
+    const stderr = vi.fn();
+    const createPool = vi.fn();
+
+    const exitCode = await runRetentionSchedulerEntry(
+      { DS_RETENTION_DATABASE_URL_FILE: urlPath },
+      { signal: new AbortController().signal, stdout, stderr, createPool },
+    );
+
+    expect(exitCode).toBe(1);
+    expect(createPool).not.toHaveBeenCalled();
+    expect(stdout).not.toHaveBeenCalled();
+    expect(stderr).toHaveBeenCalledTimes(1);
+    const line = stderr.mock.calls[0]?.[0] as string;
+    expect(JSON.parse(line)).toMatchObject({
+      event: "ds_scheduler_notification",
+      category: "retention_scheduler_failed",
+    });
+    expect(line).not.toContain("s3cret-value");
+    expect(line).not.toContain("wrong-host");
+    expect(line).not.toContain(urlPath);
+    expect(line).not.toContain("ds_worker");
+  });
+
+  it("creates the pool from a valid dedicated configuration and exits cleanly on abort", async () => {
+    temporaryDirectory = mkdtempSync(join(tmpdir(), "ds-retention-entry-test-"));
+    const urlPath = join(temporaryDirectory, "retention-url");
+    writeFileSync(urlPath, `${DATABASE_URL}\n`, { mode: 0o600 });
+    const stdout = vi.fn();
+    const stderr = vi.fn();
+    const pool = { query: vi.fn(), end: vi.fn().mockResolvedValue(undefined) };
+    const createPool = vi.fn().mockReturnValue(pool);
+    const controller = new AbortController();
+    controller.abort();
+
+    const exitCode = await runRetentionSchedulerEntry(
+      { DS_RETENTION_DATABASE_URL_FILE: urlPath },
+      { signal: controller.signal, stdout, stderr, createPool },
+    );
+
+    expect(exitCode).toBe(0);
+    expect(createPool).toHaveBeenCalledTimes(1);
+    expect(stderr).not.toHaveBeenCalled();
+    expect(pool.end).toHaveBeenCalledTimes(1);
   });
 });
 
