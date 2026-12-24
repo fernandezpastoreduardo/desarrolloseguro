@@ -343,7 +343,7 @@ Tarea derivada: `UI-23` (sección «Dictamen #15» de la spec de tareas).
 
 ### 11.1 Notas por parte publicadas (decidido por el desarrollador, 2026-12-24)
 
-Ya no hace falta esperar a «puntuaciones independientes»: privacidad, cumplimiento legal y rendimiento se calculan en el backend (T5c) y llegan en `scoreV3.dimensions` (F3-1, aditivo y opcional; sin cambio de contrato). Su publicación depende de `DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED` (apagada hasta decisión del desarrollador).
+Ya no hace falta esperar a «puntuaciones independientes»: privacidad, cumplimiento legal y rendimiento se calculan en el backend (T5c) y llegan en `scoreV3.dimensions` (F3-1, aditivo y opcional; sin cambio de contrato). Su publicación depende de `DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED` (encendida en `compose.production.yaml` desde 2026-12-24; los informes guardados no la tienen).
 
 - **Con `dimensions` y cifra global visible:** cada una de las tres dimensiones se pinta según su estado: `scored` con el anillo de nota existente (`ScoreRing`, tamaño `sm`, anuncio «Privacidad: 85 de 100»); `not_applicable`, «No aplica»; `not_evaluated`, «No evaluada». Estas dos últimas sin cifra: anillo discontinuo decorativo y estado en texto. Accesibilidad, seguridad y transparencia siguen «Próximamente», «Previsto» y «Previsto», sin cifra.
 - **Sin `dimensions`** (informe anterior, bandera apagada) **o con la cifra global oculta por el aviso provisional HTTP (T1):** resumen estático de UI-22/23, sin cifras. Decisión conservadora: no se publican notas por parte si la global se oculta.
