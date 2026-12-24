@@ -341,6 +341,15 @@ Reglas: sin ceros, sin barras de progreso y sin puntuaciones ficticias. No se us
 
 Tarea derivada: `UI-23` (sección «Dictamen #15» de la spec de tareas).
 
+### 11.1 Notas por parte publicadas (decidido por el desarrollador, 2026-12-24)
+
+Ya no hace falta esperar a «puntuaciones independientes»: privacidad, cumplimiento legal y rendimiento se calculan en el backend (T5c) y llegan en `scoreV3.dimensions` (F3-1, aditivo y opcional; sin cambio de contrato). Su publicación depende de `DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED` (apagada hasta decisión del desarrollador).
+
+- **Con `dimensions` y cifra global visible:** cada una de las tres dimensiones se pinta según su estado: `scored` con el anillo de nota existente (`ScoreRing`, tamaño `sm`, anuncio «Privacidad: 85 de 100»); `not_applicable`, «No aplica»; `not_evaluated`, «No evaluada». Estas dos últimas sin cifra: anillo discontinuo decorativo y estado en texto. Accesibilidad, seguridad y transparencia siguen «Próximamente», «Previsto» y «Previsto», sin cifra.
+- **Sin `dimensions`** (informe anterior, bandera apagada) **o con la cifra global oculta por el aviso provisional HTTP (T1):** resumen estático de UI-22/23, sin cifras. Decisión conservadora: no se publican notas por parte si la global se oculta.
+- Una dimensión no medida está excluida, nunca es 0; sin barras de progreso adicionales ni cifras ficticias. Los textos de subtítulo y frase con notas son provisionales (DS-1 a DS-3 en `textos-a-comprobar-por-el-abogado.md`).
+- **Aceptación:** pruebas de presentador y bloque (con notas, «No aplica», sin dimensiones, cifra oculta, vocabulario publicado); golden sin Luna idéntico; e2e `notas-por-partes` en 390 y 1440, claro y oscuro, sin desbordes; Lighthouse de `v2-report` móvil ≥ 96.
+
 ## 12. Dictamen #16 (dictamen n.º 16, 2026-12-22): presentación de la etapa de consentimiento y de la nota global
 
 Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-dictamen-16-etapa-consentimiento-evaluacion-global.md). Decidido por el abogado; sustituye a las decisiones previas señaladas en cada punto. Literales en el dictamen; esta sección fija dónde van en la interfaz.

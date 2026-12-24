@@ -48,6 +48,11 @@
     text-align: center;
   }
 
+  // Fila con nota: borde continuo (la discontinua es solo de «sin medir») y el anillo de nota en tamaño pequeño.
+  &__item[data-state="scored"] {
+    border-style: solid;
+  }
+
   &__name {
     color: var(--ds-text);
     font-weight: 600;

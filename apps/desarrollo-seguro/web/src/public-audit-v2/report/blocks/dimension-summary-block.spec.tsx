@@ -9,6 +9,7 @@ import { publicAuditReportFixture } from "../public-audit-report-test-fixture.js
 import { DimensionSummaryBlock } from "./dimension-summary-block.js";
 import { DIMENSION_SUMMARY_ITEMS } from "./dimension-summary-model.js";
 import { selectVerdict } from "./verdict-presenter.js";
+import { reportWithScoreV3 } from "./verdict-score-v3-fixtures.js";
 
 const EXPECTED_NAMES = ["Privacidad", "Cumplimiento legal", "Rendimiento", "Accesibilidad", "Seguridad", "Transparencia"];
 const normalized = (element: Element) => (element.textContent ?? "").replace(/\s+/gu, " ").trim();
@@ -96,5 +97,54 @@ describe("resumen «Notas por partes»", () => {
     expect(counts.closest(".ds-dimension-summary")).toBeNull();
     expect(container.querySelector(".ds-dimension-summary .ds-metric-tile")).toBeNull();
     expect(screen.getByText("Comprobaciones sin medir")).toBeInTheDocument();
+  });
+
+  describe("con notas por parte publicadas (T5c)", () => {
+    const DIMENSIONS = {
+      privacy: { status: "scored", score: 85 },
+      legal: { status: "scored", score: 40 },
+      performance: { status: "not_evaluated" },
+    } as const;
+
+    it("pinta la nota de privacidad y legal con el anillo de nota; rendimiento sin cifra; las otras tres no cambian", () => {
+      const { container } = render(<PublicAuditReportView report={reportWithScoreV3({ score: 70, dimensions: DIMENSIONS })} />);
+      const summary = container.querySelector(".ds-dimension-summary") as HTMLElement;
+      expect(within(summary).getByRole("img", { name: "Privacidad: 85 de 100" })).toBeInTheDocument();
+      expect(within(summary).getByRole("img", { name: "Cumplimiento legal: 40 de 100" })).toBeInTheDocument();
+      const states = [...summary.querySelectorAll(".ds-dimension-summary__state")].map((node) => node.textContent);
+      expect(states).toEqual(["No evaluada", "Próximamente", "Previsto", "Previsto"]);
+      expect(summary.textContent).toContain(DIMENSION_SUMMARY_COPY.published.sentence);
+      expect(summary.textContent).not.toContain(DIMENSION_SUMMARY_COPY.sentence);
+      expect(summary.querySelectorAll("li")).toHaveLength(6);
+    });
+
+    it("«No aplica» no se pinta como cero ni como anillo con nota", () => {
+      const { container } = render(<PublicAuditReportView report={reportWithScoreV3({
+        score: 90,
+        dimensions: { privacy: { status: "scored", score: 90 }, legal: { status: "not_applicable" }, performance: { status: "not_applicable" } },
+      })} />);
+      const legal = container.querySelector('[data-dimension="legal-compliance"]') as HTMLElement;
+      expect(normalized(legal)).toBe("Cumplimiento legal: No aplica");
+      expect(legal.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+      expect(legal.textContent).not.toMatch(/\d/u);
+    });
+
+    it("sin dimensiones en el informe (informe anterior o bandera apagada) se conserva el resumen estático", () => {
+      const { container } = render(<PublicAuditReportView report={reportWithScoreV3({ score: 70 })} />);
+      const summary = container.querySelector(".ds-dimension-summary") as HTMLElement;
+      expect(summary.querySelector("[data-state]")).toBeNull();
+      expect(summary.textContent).not.toMatch(/\d/u);
+    });
+
+    it("con la cifra global oculta por el aviso provisional no se muestra ninguna nota por parte", () => {
+      const model = selectVerdict(parsePublicAuditReportResponse(reportWithScoreV3({ score: 70, dimensions: DIMENSIONS })));
+      expect(model.dimensions).toEqual(DIMENSIONS);
+      expect(selectVerdict(parsePublicAuditReportResponse(publicAuditReportFixture())).dimensions).toBeNull();
+    });
+
+    it("el vocabulario publicado sigue en verde con notas", () => {
+      const { container } = render(<DimensionSummaryBlock dimensions={DIMENSIONS} />);
+      expect(findVocabularyViolations(container.textContent ?? "", { expectLegalConsequences: false })).toEqual([]);
+    });
   });
 });
