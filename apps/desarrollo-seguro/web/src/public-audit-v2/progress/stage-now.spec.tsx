@@ -21,13 +21,20 @@ describe("StageNow", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Esperando turno" })).toBeInTheDocument();
   });
 
-  it("never says queued while running: a completed stage shows the last finished phase", () => {
+  it("never says queued while running: after a completed stage the next one is the current step", () => {
     show({ progress: { stage: "deterministic_checks", code: "completed" } });
     expect(screen.queryByText("En cola")).not.toBeInTheDocument();
     expect(screen.queryByText("Esperando turno")).not.toBeInTheDocument();
+    expect(screen.getByText("Qué estamos comprobando")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Anotar qué ocurre" })).toBeInTheDocument();
+    expect(screen.queryByText(/Terminada/u)).not.toBeInTheDocument();
+  });
+
+  it("after the final stage completes, says the report is being left ready", () => {
+    show({ progress: { stage: "assembly", code: "completed" } });
     expect(screen.getByText("En marcha")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Hacer mediciones" })).toBeInTheDocument();
-    expect(screen.getByText("Terminada esta fase. Seguimos con la siguiente; esta página se actualiza sola.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Montar el informe" })).toBeInTheDocument();
+    expect(screen.getByText("Terminada la última fase. Estamos dejando el informe listo; esta página se actualiza sola.")).toBeInTheDocument();
   });
 
   it("shows a running job without any published progress as started, not queued", () => {
@@ -46,8 +53,8 @@ describe("StageNow", () => {
 
   const bar = () => document.querySelector(".ds-stage-now__transition");
 
-  it("shows the decorative indeterminate bar, as the only motion, in the transition between phases", () => {
-    show({ progress: { stage: "deterministic_checks", code: "completed" } });
+  it("shows the decorative indeterminate bar, as the only motion, once the final phase has completed", () => {
+    show({ progress: { stage: "assembly", code: "completed" } });
     expect(bar()).toHaveAttribute("aria-hidden", "true");
     expect(bar()).toHaveTextContent("");
   });
@@ -59,6 +66,7 @@ describe("StageNow", () => {
 
   it.each([
     ["a phase in progress", { progress: { stage: "capture" as const, code: "started" as const } }],
+    ["the next phase is shown in progress", { progress: { stage: "deterministic_checks" as const, code: "completed" as const } }],
     ["queued", { state: "queued" as const, startedAt: null }],
     ["complete", { state: "complete" as const, reportId: "123e4567-e89b-42d3-a456-426614174000" }],
     ["incomplete", { state: "incomplete" as const }],

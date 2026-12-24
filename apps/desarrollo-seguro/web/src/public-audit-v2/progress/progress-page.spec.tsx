@@ -116,16 +116,16 @@ describe("PublicAuditV2ProgressPage", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Visitar la web" })).toBeInTheDocument();
     await tick(1000);
     expect(screen.queryByText("Esperando turno")).not.toBeInTheDocument();
-    expect(screen.getByText("En marcha")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Hacer mediciones" })).toBeInTheDocument();
+    expect(screen.getByText("Qué estamos comprobando")).toBeInTheDocument();
+    // Tras las mediciones, «Anotar» aparece En curso a la espera de su started real; «Probar el aviso» sigue Pendiente.
+    expect(screen.getByRole("heading", { level: 2, name: "Anotar qué ocurre" })).toBeInTheDocument();
     expect(within(stepNamed(/Hacer mediciones/u)).getByText("Superado")).toBeInTheDocument();
-    // Orden canónico: tras las mediciones solo se da por superado lo anterior, nunca «Anotar» ni «Probar el aviso».
-    expect(within(stepNamed(/Anotar qué ocurre/u)).getByText("Pendiente")).toBeInTheDocument();
+    expect(within(stepNamed(/Anotar qué ocurre/u)).getByText("En curso")).toBeInTheDocument();
     expect(within(stepNamed(/Probar el aviso de cookies/u)).getByText("Pendiente")).toBeInTheDocument();
     await tick(1000);
-    expect(screen.getByRole("heading", { level: 2, name: "Anotar qué ocurre" })).toBeInTheDocument();
+    // El real prevalece: capture completado pasa a «Superado» y la siguiente, «Probar el aviso», a En curso.
     expect(within(stepNamed(/Anotar qué ocurre/u)).getByText("Superado")).toBeInTheDocument();
-    expect(within(stepNamed(/Probar el aviso de cookies/u)).getByText("Pendiente")).toBeInTheDocument();
+    expect(within(stepNamed(/Probar el aviso de cookies/u)).getByText("En curso")).toBeInTheDocument();
     await tick(1000);
     expect(screen.getByRole("heading", { level: 2, name: "Montar el informe" })).toBeInTheDocument();
     expect(screen.getAllByText("Superado")).toHaveLength(7);

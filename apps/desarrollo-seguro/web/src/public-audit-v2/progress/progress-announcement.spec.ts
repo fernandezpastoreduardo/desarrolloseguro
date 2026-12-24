@@ -26,9 +26,17 @@ describe("buildProgressAnnouncement", () => {
       .toBe("example.com: En cola.");
   });
 
-  it("adds nothing for a running job between phases and stays identical across polls", () => {
-    const between = presentProgress(job({ progress: { stage: "deterministic_checks", code: "completed" } }), NOW);
-    expect(buildProgressAnnouncement(between, "active")).toBe("example.com: Analizando.");
+  it("announces the next step as in progress after a completed one and stays identical across polls", () => {
+    const between = () => presentProgress(job({ progress: { stage: "deterministic_checks", code: "completed" } }), NOW);
+    const text = buildProgressAnnouncement(between(), "active");
+    expect(text).toBe("example.com: Analizando. Paso 4 de 7: Anotar qué ocurre, en curso.");
+    expect(buildProgressAnnouncement(between(), "active")).toBe(text);
+    expect(buildProgressAnnouncement(presentProgress(job({ progress: { stage: "capture", code: "started" } }), NOW), "active")).toBe(text);
+  });
+
+  it("adds nothing once the final step has completed", () => {
+    const last = presentProgress(job({ progress: { stage: "assembly", code: "completed" } }), NOW);
+    expect(buildProgressAnnouncement(last, "active")).toBe("example.com: Analizando.");
   });
 
   it("mentions a stopped follow-up", () => {

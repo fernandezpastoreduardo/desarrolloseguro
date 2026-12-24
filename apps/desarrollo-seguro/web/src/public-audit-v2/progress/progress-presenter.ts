@@ -21,7 +21,7 @@ export type ProgressStep = {
 /**
  * Qué se mueve en la pantalla de espera (P-4). Un único dato explícito para la lista y el panel:
  * `stage`: hay una fase en curso (brillo e icono); `transition`: el análisis sigue pero ninguna fase está en curso
- * (solo la barra del panel); `none`: en cola o terminado, nada se anima.
+ * (solo la barra del panel; con la última fase terminada, o sin avance publicado); `none`: en cola o terminado, nada se anima.
  */
 export type ProgressMotion =
   | { kind: "stage"; stage: ProgressStep["stage"] }
@@ -49,8 +49,17 @@ function stepStatus(index: number, currentIndex: number, job: PublicAuditV2Job):
   if (job.state === "failed" && currentIndex < 0) return "unknown";
   if (currentIndex < 0) return "pending";
   if (index < currentIndex) return "passed";
-  if (index > currentIndex) return "pending";
+  if (index > currentIndex) return isNextAfterCompleted(index, currentIndex, job) ? "started" : "pending";
   return job.progress === null ? "pending" : PROGRESS_CODE_TO_STATUS[job.progress.code];
+}
+
+/**
+ * Entre dos fases el servidor no publica nada hasta el started de la siguiente (P-4): con la última fase publicada
+ * `completed`, el trabajo en marcha y una fase siguiente, esa se muestra «En curso». El avance real prevalece y,
+ * al ser derivado de la etapa publicada (ya monótona), nunca retrocede.
+ */
+function isNextAfterCompleted(index: number, currentIndex: number, job: PublicAuditV2Job): boolean {
+  return job.state === "running" && index === currentIndex + 1 && job.progress?.code === "completed";
 }
 
 function elapsedSince(startedAt: string | null, until: Date): number | null {
