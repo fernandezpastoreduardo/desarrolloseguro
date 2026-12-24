@@ -616,6 +616,7 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
     GRANT EXECUTE ON FUNCTION public.ds_purge_expired_reports(timestamptz),
       public.ds_purge_inactive_public_reports(timestamptz),
       public.ds_purge_failed_job_categories(timestamptz),
+      public.ds_purge_closed_review_requests(),
       public.ds_enqueue_due_certification_scans(timestamptz)
       TO ${RETENTION_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_ensure_fresh_scan(text, text, text)

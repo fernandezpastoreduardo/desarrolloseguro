@@ -2,6 +2,7 @@ import { type INestApplication, Module } from "@nestjs/common";
 import { NestFactory } from "@nestjs/core";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DevelopmentSecurityApiModule } from "../development-security-api.module.js";
+import { PublicReviewRequestAvailabilityController } from "./public-review-request-availability.controller.js";
 import { PublicReviewRequestController } from "./public-review-request.controller.js";
 import { PublicReviewRequestRateLimitGuard } from "./public-review-request-rate-limit.guard.js";
 import { PublicReviewRequestRateLimiter } from "./public-review-request-rate-limiter.js";
@@ -42,7 +43,7 @@ class CountingKick implements PublicReviewRequestKick {
 }
 
 @Module({
-  controllers: [PublicReviewRequestController],
+  controllers: [PublicReviewRequestController, PublicReviewRequestAvailabilityController],
   providers: [
     PublicReviewRequestRateLimiter,
     PublicReviewRequestRateLimitGuard,
@@ -126,6 +127,16 @@ describe("POST public-audit-v2/review-requests", () => {
     expect(await response.json()).toMatchObject({ message: "review_request_field_unknown" });
   });
 
+  it("says it is available without spending the submission limit", async () => {
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const response = await fetch(`${baseUrl}${PATH}/availability`);
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(await response.json()).toEqual({ enabled: true });
+    }
+    expect((await post(validBody())).status).toBe(202);
+  });
+
   it("limits a client to five submissions per hour and reports Retry-After", async () => {
     for (let index = 0; index < 5; index += 1) {
       expect((await post(validBody())).status).toBe(202);
@@ -143,6 +154,7 @@ describe("DevelopmentSecurityApiModule registration", () => {
     for (const environment of [{}, { DS_PUBLIC_REVIEW_REQUEST_ENABLED: "false" }]) {
       const module = DevelopmentSecurityApiModule.register(environment as NodeJS.ProcessEnv);
       expect(module.controllers ?? []).not.toContain(PublicReviewRequestController);
+      expect(module.controllers ?? []).not.toContain(PublicReviewRequestAvailabilityController);
     }
   });
 
@@ -151,5 +163,6 @@ describe("DevelopmentSecurityApiModule registration", () => {
       DS_PUBLIC_REVIEW_REQUEST_ENABLED: "true",
     } as NodeJS.ProcessEnv);
     expect(module.controllers).toContain(PublicReviewRequestController);
+    expect(module.controllers).toContain(PublicReviewRequestAvailabilityController);
   });
 });

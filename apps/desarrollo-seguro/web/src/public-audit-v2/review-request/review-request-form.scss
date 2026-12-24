@@ -1,0 +1,103 @@
+@use "../styles/report-tokens" as tk;
+
+.ds-review-request {
+  box-sizing: border-box;
+  width: min(100% - #{tk.$gutter * 2}, tk.$reading-width);
+  margin: tk.$space-xl auto;
+  padding: clamp(tk.$space-m, 5vw, tk.$space-xl);
+  border: 1px solid var(--ds-border);
+  border-radius: tk.$radius-card-mobile;
+  color: var(--ds-text);
+  background: var(--ds-surface);
+  font: #{tk.$type-body}/1.6 tk.$font-text;
+  overflow-wrap: anywhere;
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  h2 {
+    margin: 0 0 tk.$space-s;
+    font-size: tk.$type-section-title;
+  }
+
+  form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: tk.$space-s;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  label {
+    display: block;
+    margin-bottom: tk.$space-3xs;
+    font-weight: 600;
+  }
+
+  input,
+  select,
+  textarea {
+    width: 100%;
+    min-height: tk.$control-height;
+    padding: tk.$space-2xs tk.$space-xs;
+    border: 1px solid var(--ds-text-muted);
+    border-radius: tk.$radius-control;
+    color: inherit;
+    background: var(--ds-bg);
+    font: inherit;
+  }
+
+  textarea {
+    resize: vertical;
+  }
+
+  [aria-invalid="true"] {
+    border: 2px solid currentcolor;
+  }
+
+  &__count,
+  &__policy {
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note;
+  }
+
+  &__count--over {
+    color: var(--ds-text);
+    font-weight: 700;
+    text-decoration: underline;
+  }
+
+  &__result {
+    padding: tk.$space-s;
+    border: 2px solid var(--ds-accent);
+    border-radius: tk.$radius-control;
+  }
+
+  button {
+    justify-self: start;
+    min-height: tk.$control-height;
+    max-width: 100%;
+    padding: tk.$space-2xs tk.$space-m;
+    border: 2px solid var(--ds-accent);
+    border-radius: tk.$radius-pill;
+    color: var(--ds-accent);
+    background: transparent;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  button:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 3px solid var(--ds-accent);
+    outline-offset: 3px;
+  }
+}

@@ -34,6 +34,7 @@ import {
   PostgresPublicAuditV2JobReader,
   PostgresPublicAuditV2RequestQueue,
 } from "./public-audit-admission-v2/public-audit-v2-postgres-admission.js";
+import { PublicReviewRequestAvailabilityController } from "./public-review-request/public-review-request-availability.controller.js";
 import { PublicReviewRequestController } from "./public-review-request/public-review-request.controller.js";
 import { PublicReviewRequestRateLimitGuard } from "./public-review-request/public-review-request-rate-limit.guard.js";
 import { PublicReviewRequestRateLimiter } from "./public-review-request/public-review-request-rate-limiter.js";
@@ -129,7 +130,7 @@ export class DevelopmentSecurityApiModule {
       providers.push(...publicAuditV2AdmissionProviders());
     }
     if (reviewRequestEnabled) {
-      controllers.push(PublicReviewRequestController);
+      controllers.push(PublicReviewRequestController, PublicReviewRequestAvailabilityController);
       providers.push(...publicReviewRequestProviders(environment));
     }
     if (controllers.length === 0) return { module: DevelopmentSecurityApiModule };

@@ -240,7 +240,7 @@ Clasificación de errores (códigos cerrados, sin host, usuario, asunto ni cuerp
 
 ## 17. Implementación del backend (2026-12-24)
 
-Alcance: solo backend. La interfaz pública del formulario, el acuse en pantalla, la respuesta de cierre, la marca «en revisión» (§8) y la purga de retención de 12 meses (§9) **no** están implementados.
+Alcance de este apartado: envío de solicitudes. La interfaz, el cierre y la purga están en el §18. La marca «en revisión» (§8) y el envío de la respuesta de cierre **no** están implementados.
 
 - **Bandera:** `DS_PUBLIC_REVIEW_REQUEST_ENABLED`. Sin valor o `false` (por defecto en código y en `compose.production.yaml`), la ruta no se registra y responde 404. Cualquier otro valor distinto de `true` impide arrancar.
 - **Ruta:** `POST /api/desarrollo-seguro/v1/public-audit-v2/review-requests`. Responde `202` con `{ requestId, status: "received" }` y `Cache-Control: no-store`. Campos admitidos (lista cerrada): `hostname`, `reportReference` (UUID del informe o enlace `/app/v2/?audit-report=<uuid>`), `reason` (máximo 2000 caracteres, sin truncado), `contactEmail`, `requestType` (`factual_error`, `personal_data_rectification`, `personal_data_erasure`, `other_review`), `requesterName` (opcional), `identityVerificationProvided` (obligatorio y verdadero para los dos derechos RGPD), `evidence` (opcional, máximo 2000 caracteres: **límite supuesto por el implementador**, no fijado en el dictamen).
@@ -253,4 +253,22 @@ Alcance: solo backend. La interfaz pública del formulario, el acuse en pantalla
 - **Reintentos (propuesta):** esperas 1, 5, 15, 60 y 240 minutos; 5 intentos. Reintentables: timeout, red, 421 y 4xx. No reintentables (pasan a `dead`, sin borrar la solicitud): STARTTLS ausente, certificado inválido, AUTH fallido, destinatario o remitente rechazado (5xx), mecanismo de AUTH no soportado. Se sigue la lista de estados del §16.5 al pie de la letra; la «conservación en cola» de no reintentables queda resuelta como `dead` sin borrado.
 - **Etiqueta interna del tipo:** `factual_error` → «corrección»; los dos derechos RGPD → «solicitud de derechos»; `other_review` → «otra». La opción «retirada» no existe todavía en el formulario: conflicto del §16.7 pendiente.
 - **Pruebas:** `apps/desarrollo-seguro/api/src/public-review-request/*.spec.ts` y `apps/desarrollo-seguro/api/src/review-mail/*.spec.ts`. El cliente SMTP se prueba contra un servidor SMTP falso en loopback con certificado autofirmado generado en un directorio temporal. Sin credenciales reales.
-- **Pendiente antes de activar en producción:** aprobación de los valores propuestos; montar el secreto de contraseña y las variables SMTP en `compose.production.yaml` (hoy solo se añade la bandera, para no romper la composición sin secreto); purga y ventana de 12 meses; mecanismo de cierre de las solicitudes (campos `decided_at`, `responded_at`, `closed_at`, `closure_outcome` ya existen, sin escritor).
+- **Pendiente antes de activar en producción:** aprobación de los valores propuestos; montar el secreto de contraseña y las variables SMTP en `compose.production.yaml` (hoy solo se añade la bandera, para no romper la composición sin secreto).
+
+## 18. Interfaz, cierre y purga (2026-12-24)
+
+### 18.1 Interfaz web V2
+- Sección al final de la vista del informe (`web/src/public-audit-v2/review-request/`), sin enlace, vista ni ancla nuevos. No se toca V1.
+- Doble condición para mostrarse: **todos los textos obligatorios aprobados** y backend encendido (`GET public-audit-v2/review-requests/availability`, registrado solo con la bandera; no consume el límite de envíos). Sin los textos no se consulta nada.
+- **Hoy no se muestra**, aunque se encienda la bandera: faltan el canal de derechos de la política, el texto del botón de envío, las dos opciones de «Tipo de solicitud» y el aviso de envío fallido (`copy/review-request-copy.ts`, `PENDING_REVIEW_REQUEST_TEXTS`). El título de la sección también está sin redactar, pero no bloquea. Para publicar se rellenan ahí los literales aprobados.
+- Dominio y referencia salen del informe abierto. Campos: tipo, motivo, correo y evidencia. Sin casilla. No se pide nombre (etiqueta sin aprobar).
+- Los derechos RGPD (rectificación y supresión) **no se ofrecen** en la interfaz: exigen verificación de identidad y ni su forma ni su texto están aprobados. La política remite al canal de derechos.
+- Motivo y evidencia: contador «n / 2000», sin truncar; por encima del límite no se envía.
+
+### 18.2 Cierre, retención en suspenso y purga (migración `115_public_review_request_closure`)
+- Las ejecuta el responsable con el rol propietario del esquema; la API no tiene permiso sobre ellas:
+  - `ds_close_public_review_request(id, resultado, decidido, respondido)`: resultado `accepted`, `rejected`, `incomplete` u `out_of_scope`; exige ambas fechas (la respuesta se envía a mano antes de cerrar) y solo cierra una vez.
+  - `ds_set_public_review_legal_hold(id, true|false)`: afecta solo a ese expediente.
+- `ds_purge_closed_review_requests()`: a los 12 meses desde el cierre, sin hold, borra motivo, correo, nombre y evidencia; conserva el expediente (dominio, informe, tipo, fechas y resultado). Un aviso interno aún sin enviar pasa a `dead` (`request_purged`). La ejecuta a diario el programador de retención (`ds_retention`).
+- Las solicitudes sin cerrar no se purgan. La purga no alcanza las copias que ya estén en el buzón de correo: su borrado es manual.
+- El plazo de conservación del expediente sin datos del solicitante («mientras sea necesario») no está fijado y no se purga.

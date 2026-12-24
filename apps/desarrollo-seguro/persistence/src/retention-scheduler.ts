@@ -136,6 +136,19 @@ export async function runFailedJobCategoryPurge(
   return clearedRows;
 }
 
+// Datos del solicitante de una revisión cerrada: 12 meses desde el cierre (dictámenes 38 y 39). El plazo y la
+// retención en suspenso los aplica la función SQL con el reloj de la base de datos.
+export async function runReviewRequestPurge(pool: Pick<Pool, "query">): Promise<number> {
+  const result = await pool.query<{ deleted_rows: unknown }>(
+    "SELECT public.ds_purge_closed_review_requests() AS deleted_rows",
+  );
+  const purgedRows = result.rows[0]?.deleted_rows;
+  if (typeof purgedRows !== "number" || !Number.isSafeInteger(purgedRows) || purgedRows < 0) {
+    throw new Error(RETENTION_RESULT_INVALID);
+  }
+  return purgedRows;
+}
+
 export async function runRetentionScheduler(
   pool: Pick<Pool, "query">,
   options: {
@@ -166,6 +179,11 @@ export async function runRetentionScheduler(
     }
     try {
       affectedCount += await runFailedJobCategoryPurge(pool, options.now);
+    } catch {
+      failed = true;
+    }
+    try {
+      affectedCount += await runReviewRequestPurge(pool);
     } catch {
       failed = true;
     }
