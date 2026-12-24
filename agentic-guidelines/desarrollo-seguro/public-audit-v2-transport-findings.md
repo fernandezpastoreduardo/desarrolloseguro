@@ -100,7 +100,7 @@ Sustituye, en lo que contradiga, la regla de la variante A: una redirección cor
 
 Trazado actual (I1, 2026-12-24): la sonda `DS-HTTP-01` (GET a `http://<host>/`, `worker/src/pinned-http-upgrade.ts`) solo sigue una redirección a HTTPS. Si la redirección se sigue a HTTPS, el esquema final es `https` y no se construye hecho. Si la respuesta es 3xx sin seguir, el hecho existe pero el hallazgo solo acredita 2xx. Solo una 2xx con `finalScheme` `http` genera `transport_http_homepage` (`worker/src/public-audit-transport-http-homepage-fact-v2.ts`) y el hallazgo `https_redirect_missing` grave (`core/src/public-audit-transport-http-homepage-v2.ts`), que `buildPublicAuditScoreV3PublicationSource` convierte en tope de 50. Pruebas: `core/src/public-audit-transport-http-homepage-v2.spec.ts` y `worker/src/public-audit-transport-http-homepage-fact-v2.spec.ts`.
 
-Pendiente, no implementado en I1: detectar «navegación que termina en HTTP» (3xx sobre HTTP cuyo destino es `http://`, hoy no seguido) y «redirección HTTPS→HTTP» (la sonda HTTPS no registra un destino HTTP). Requieren cambio de sonda y se tratan aparte.
+Pendiente, no implementado en I1: detectar «navegación que termina en HTTP» (3xx sobre HTTP cuyo destino es `http://`, hoy no seguido) y «redirección HTTPS→HTTP» (la sonda HTTPS no registra un destino HTTP). Requieren cambio de sonda y se tratan aparte. Especificación (sin implementar): `public-audit-v2-http-navigation-exposure-v1.md`.
 
 Texto del tope (dictamen 31; descripción provisional): ver `textos-a-comprobar-por-el-abogado.md` y `buildPublicAuditTechnicalCapNoteV1` (`core/src/public-audit-technical-cap-note-v1.ts`).
 
