@@ -182,7 +182,8 @@ describe("textos publicables de cookies (CP5): literales del dictamen n.º 13", 
         ...DICTAMEN_13_LITERALS.insufficientInformation.before.map((text) => ({ kind: "paragraph", text })),
         { kind: "bullets", items: [DICTAMEN_13_LITERALS.omissions.purpose, DICTAMEN_13_LITERALS.omissions.duration] },
         { kind: "paragraph", text: DICTAMEN_14_INSUFFICIENT_CLOSING },
-        ...DICTAMEN_13_LITERALS.insufficientInformation.after.slice(1).map((text) => ({ kind: "paragraph", text })),
+        // Cierre del dictamen 39 §2 («prudente»): prevalece sobre el cierre del dictamen 37 §6 (norma 32).
+        { kind: "paragraph", text: DICTAMEN_13_LITERALS.insufficientInformation.after[1]! },
       ],
     });
   });

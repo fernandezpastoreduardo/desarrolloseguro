@@ -164,7 +164,7 @@ describe("V2 recorrido con la lectura posterior al rechazo (paso 2b-ii)", () => 
     expect(afterRejectLegal).toEqual([expect.objectContaining({
       findingCode: "tracking_storage_persists_after_reject", status: "accredited", severity: "grave", certainty: "confirmed",
     })]);
-    expect(report.legalConsequences.map(({ conductCode }) => conductCode)).toEqual(
+    expect(report.legalConsequences!.map(({ conductCode }) => conductCode)).toEqual(
       expect.arrayContaining(["tracker_storage_without_consent", "tracker_storage_after_reject"]));
   });
 
@@ -175,7 +175,7 @@ describe("V2 recorrido con la lectura posterior al rechazo (paso 2b-ii)", () => 
       findingCode: "tracking_request_after_reject", classification: "legal", phase: "rejected",
       status: "candidate", certainty: "possible", sourceRefs: [], legalBasisRefs: [],
     })]);
-    expect(report.legalConsequences.some(({ findingId }) => candidates.some((candidate) => candidate.findingId === findingId))).toBe(false);
+    expect(report.legalConsequences!.some(({ findingId }) => candidates.some((candidate) => candidate.findingId === findingId))).toBe(false);
   });
 
   it("a request after reject alone validates, keeps the summary and the score of the same run without it", () => {

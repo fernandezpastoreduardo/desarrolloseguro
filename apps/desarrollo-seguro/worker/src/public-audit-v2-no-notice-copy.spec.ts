@@ -31,6 +31,17 @@ function dictamenSection4Copy(): { title: string; legalDescription: string[]; sp
   };
 }
 
+/** Literal aprobado por el abogado (dictamen 37 §6, «Texto: «…»»). AMT1 sustituye el párrafo jurídico del dictamen #10. */
+function approvedLegalLiteralV1(): string {
+  const dictamen = readFileSync(
+    new URL("../../../../agentic-guidelines/desarrollo-seguro/legal-dictamen-37-2026-12-24.md", import.meta.url),
+    "utf8",
+  );
+  const match = /Texto: «([^»]+)»/u.exec(dictamen);
+  if (!match?.[1]) throw new Error("dictamen_37_literal_missing");
+  return match[1];
+}
+
 describe("textos publicables de la regla de ausencia de aviso", () => {
   it("es la sección 4 del dictamen #10 con la calificación sustituida por el literal del dictamen 39, p.2", () => {
     const dictamen = dictamenSection4Copy();
