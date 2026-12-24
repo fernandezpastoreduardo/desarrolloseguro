@@ -66,7 +66,9 @@ export type NotMeasuredReasonV1 =
   | "inconclusive"
   | "budget_or_failure"
   | "https_not_evaluable"
-  | "header_not_observed";
+  | "header_not_observed"
+  /** La regla del control no está cerrada (cookies: P4 agrupación y P9 medición). Sin decidir, no se mide. */
+  | "rule_pending_decision";
 
 /** Observación de un control: medido con hechos, no medido con motivo, o no aplica. */
 export type ObservationV1<T> =
@@ -95,7 +97,8 @@ export type TlsCapFactsV1 = {
   readonly equivalentRouteCorrect: boolean | null;
   readonly secondaryPathOnly: boolean;
   readonly auxiliaryValidationOnly: boolean;
-  readonly navigationCertificateValid: boolean;
+  /** null: la validez del certificado de la navegación no se observó; el tope no se aplica (falla cerrado). */
+  readonly navigationCertificateValid: boolean | null;
   readonly hostFailsReproducibly: boolean;
   readonly exposureCircumstance: ExposureCircumstanceV1 | null;
 };
@@ -327,7 +330,7 @@ export function evaluateTlsCapV1(facts: TlsCapFactsV1): TlsCapDecisionV1 {
   if (facts.equivalentRouteCorrect !== false) unmet.push("no_equivalent_route");
   if (facts.secondaryPathOnly) unmet.push("not_secondary_path_only");
   if (facts.auxiliaryValidationOnly) unmet.push("not_auxiliary_validation_only");
-  if (facts.navigationCertificateValid) unmet.push("navigation_certificate_not_valid");
+  if (facts.navigationCertificateValid !== false) unmet.push("navigation_certificate_not_valid");
   if (!facts.hostFailsReproducibly) unmet.push("exposure_host_fails");
   if (facts.exposureCircumstance === null) unmet.push("exposure_circumstance");
   return { value: TLS_CERTIFICATE_CAP_VALUE_V1, applies: unmet.length === 0, unmetConditions: unmet };
