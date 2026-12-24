@@ -50,13 +50,43 @@ const RESERVED_HOSTNAMES: unknown[] = [
   "example.example",
   "hidden.onion",
   "router.home.arpa",
+  // Decisión del desarrollador (H-1, 2026-12-24): sufijos privados añadidos a la lista cerrada.
+  "printer.lan",
+  "nas.home",
+  "srv.corp",
+  "wiki.intranet",
+  "nas.localdomain",
+  // Casos límite: subdominios, mayúsculas y punto final.
+  "a.b.office.lan",
+  "PRINTER.LAN",
+  "Printer.Lan.",
+  "NAS.HOME.",
+  "deep.sub.domain.corp",
 ];
 
 // Mínimo exigido por el dictamen 29: localhost, .localhost, .test, .invalid y .example.
 const REQUIRED_RESERVED_SAMPLES = ["localhost", "x.localhost", "tienda.test", "x.invalid", "tienda.example"];
 
 // Etiquetas que solo se parecen a un sufijo reservado: deben seguir aceptándose.
-const RESERVED_LOOKALIKES = ["local.example.com", "testsite.com", "notlocalhost.com", "invalid-site.org", "example.net"];
+const RESERVED_LOOKALIKES = [
+  "local.example.com",
+  "testsite.com",
+  "notlocalhost.com",
+  "invalid-site.org",
+  "example.net",
+  // H-1: la palabra como etiqueta intermedia de un dominio legítimo no es sufijo reservado.
+  "home.example.com",
+  "intranet.example.com",
+  "corp.example.com",
+  "lan.example.com",
+  "localdomain.example.net",
+  "homeoffice.example.com",
+  "mylan.com",
+  "corporate.com",
+  "localdomain.com",
+  // .arpa no está reservado (solo home.arpa, ya listado).
+  "1.0.0.10.in-addr.arpa",
+];
 
 describe("public audit hostname policy parity", () => {
   it.each(REQUIRED_RESERVED_SAMPLES)("rechaza el mínimo reservado del dictamen 29 con hostname_reserved_suffix: %s", (hostname) => {

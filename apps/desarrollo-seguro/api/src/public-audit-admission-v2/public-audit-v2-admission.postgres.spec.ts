@@ -122,6 +122,9 @@ describePostgres.sequential("public audit V2 admission over PostgreSQL", () => {
       .rejects.toMatchObject({ message: "hostname_reserved_suffix" });
     await expect(api.query("SELECT outcome, job_id FROM public.ds_enqueue_public_audit($1, $2)", ["x.test", "https://x.test/"]))
       .rejects.toThrow("hostname_reserved_suffix");
+    // H-1 (migración 104): los sufijos privados añadidos también los rechaza la función SQL vigente.
+    await expect(api.query("SELECT outcome, job_id FROM public.ds_enqueue_public_audit($1, $2)", ["nas.localdomain", "https://nas.localdomain/"]))
+      .rejects.toThrow("hostname_reserved_suffix");
   });
 
   it("grants the API admission and status but no queue mutation", async () => {

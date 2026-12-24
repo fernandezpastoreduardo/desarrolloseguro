@@ -14,6 +14,12 @@ const RESERVED_SUFFIXES = [
   ".example",
   ".home.arpa",
   ".onion",
+  // H-1 (decisión del desarrollador, 2026-12-24): misma lista que hostname-policy.ts; V1 sigue respondiendo invalid_hostname.
+  ".lan",
+  ".home",
+  ".corp",
+  ".intranet",
+  ".localdomain",
 ];
 
 const CHECK_STATUS = {

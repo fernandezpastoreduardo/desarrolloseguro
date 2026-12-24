@@ -34,6 +34,7 @@ Sin textos pendientes en esta sección. Literales y reglas en `legal-dictamen-26
 | Id | Ubicación | Texto | Estado |
 |---|---|---|---|
 | H6-1 | `core/src/hostname-policy.ts`, `HOSTNAME_RESERVED_SUFFIX_MESSAGE`; mensaje al rechazar un nombre o sufijo reservado en el formulario V2 y en la consulta de `/app/` | Dominio no válido para una auditoría pública: no se admiten nombres de host ni sufijos reservados, como «localhost» o «.test». | Aprobado por el dictamen 29 (2026-12-24). |
+| H6-2 | `core/src/hostname-policy.ts`, `RESERVED_SUFFIXES`; migración 104 (`ds_enqueue_public_audit`) | Ampliación de la lista cerrada con `.lan`, `.home`, `.corp`, `.intranet` y `.localdomain` (decisión del desarrollador H-1, 2026-12-24). Amplía el dictamen 29, que no los incluía. Pendiente de anotación del abogado: si dictamina otra cosa, prevalece su criterio (norma 32). | Pendiente del abogado. |
 
 ## Transporte V2: protocolos TLS obsoletos (corte 3b-3, hallazgo A)
 

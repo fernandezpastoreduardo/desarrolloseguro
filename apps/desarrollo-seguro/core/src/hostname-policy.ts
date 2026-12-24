@@ -9,10 +9,10 @@ export const HOSTNAME_RESERVED_SUFFIX_MESSAGE =
 const HOSTNAME_LABEL_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u;
 /**
  * Lista CERRADA de nombres y sufijos reservados (especificación H6). Cambiarla exige revisar
- * public-audit-v2-hostname-policy.md y la función ds_enqueue_public_audit (migración 097), que repite la lista.
+ * public-audit-v2-hostname-policy.md y la función ds_enqueue_public_audit (migración 104), que repite la lista.
  */
-const RESERVED_NAME = "localhost";
-const RESERVED_SUFFIXES = [
+export const RESERVED_NAME = "localhost";
+export const RESERVED_SUFFIXES = [
   ".localhost", // RFC 2606 §2 y RFC 6761 §6.3
   ".test", // RFC 2606 §2 y RFC 6761 §6.2
   ".invalid", // RFC 2606 §2 y RFC 6761 §6.4
@@ -21,6 +21,12 @@ const RESERVED_SUFFIXES = [
   ".internal", // ya rechazado por la API antes de H6; no es RFC 2606/6761 (se conserva sin cambios)
   ".home.arpa", // RFC 8375 (red doméstica); ya rechazado por la API antes de H6
   ".onion", // RFC 7686 (servicios Tor); ya rechazado por la API antes de H6
+  // H-1 (decisión del desarrollador, 2026-12-24): sufijos de red privada. Amplían el dictamen 29; pendientes de anotación del abogado.
+  ".lan",
+  ".home",
+  ".corp",
+  ".intranet",
+  ".localdomain",
 ];
 const IPV4_HOSTNAME_PATTERN = /^(?:\d{1,3}\.){3}\d{1,3}$/u;
 
