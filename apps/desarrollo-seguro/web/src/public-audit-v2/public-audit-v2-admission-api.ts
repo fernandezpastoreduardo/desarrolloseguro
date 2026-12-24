@@ -86,7 +86,7 @@ export function createPublicAuditV2AdmissionApi(fetchImpl: typeof fetch = (...ar
       const response = await send(`${API_ROOT}/domains/${encodeURIComponent(hostname)}/analysis-requests`, {
         method: "POST",
         headers: { Accept: "application/json", "Content-Type": "application/json" },
-        // `authorized` es una constante del protocolo: la pantalla ya no pide esa confirmación.
+        // La API exige `authorized: true`; quien llama solo lo hace con la casilla de autorización marcada.
         body: JSON.stringify({ authorized: true, targetUrl: `https://${hostname}/` }),
       });
       if (!response.ok) return failFrom(response);

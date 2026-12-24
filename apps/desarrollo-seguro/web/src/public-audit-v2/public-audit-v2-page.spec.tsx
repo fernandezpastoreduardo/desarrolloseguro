@@ -84,7 +84,7 @@ describe("public audit V2 entry", () => {
     expect(screen.getByRole("list", { name: "Pasos del análisis" }).querySelectorAll("li")).toHaveLength(3);
     expect(screen.queryByRole("link", { name: "Consultar informes anteriores" })).not.toBeInTheDocument();
     expect(screen.getByRole("main").querySelectorAll("a")).toHaveLength(0);
-    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /^Confirmo que soy titular/u })).not.toBeChecked();
     expect(screen.getByRole("button", { name: "Auditar" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Dominio", { exact: true })).not.toBeInTheDocument();
     expect(screen.queryByText(/V2|Análisis de esta sesión/u)).not.toBeInTheDocument();

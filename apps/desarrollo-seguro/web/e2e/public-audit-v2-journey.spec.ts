@@ -65,6 +65,7 @@ for (const { colorScheme, reducedMotion } of MODES) {
     await page.goto("/app/v2/");
     await expect(page.getByRole("heading", { level: 1, name: "Mira qué hace una web con tus datos" })).toBeVisible();
     await page.getByLabel("Dominio a analizar").fill(HOST);
+    await page.getByRole("checkbox", { name: /^Confirmo que soy titular/u }).check();
     await page.getByRole("button", { name: "Auditar" }).click();
 
     await expect(page).toHaveURL(`/app/v2/?audit-job=${JOB}&audit-host=${HOST}`);

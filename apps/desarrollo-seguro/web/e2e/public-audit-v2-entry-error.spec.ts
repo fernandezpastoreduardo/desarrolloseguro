@@ -10,7 +10,10 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.getByLabel("Dominio a analizar").fill("miweb");
     await page.getByRole("button", { name: "Auditar" }).click();
 
-    const ratio = await page.getByRole("alert").evaluate((alert) => {
+    const alerts = page.getByRole("alert");
+    await expect(alerts).toHaveCount(2);
+    for (const alertLocator of await alerts.all()) {
+    const ratio = await alertLocator.evaluate((alert) => {
       type Color = [number, number, number, number];
       const parse = (value: string): Color => {
         const [r = 0, g = 0, b = 0, a = 1] = (value.match(/[\d.]+/gu) ?? []).map(Number);
@@ -33,5 +36,6 @@ for (const colorScheme of ["light", "dark"] as const) {
     });
 
     expect(ratio).toBeGreaterThanOrEqual(MIN_CONTRAST);
+    }
   });
 }

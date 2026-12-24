@@ -243,7 +243,7 @@ test("requests a V2 analysis with the button and lands on its progress view with
   const requests = await mockV2Admission(page, jobId);
 
   await page.goto("/app/v2/");
-  await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await page.getByRole("checkbox", { name: /^Confirmo que soy titular/u }).check();
   await page.getByLabel("Dominio a analizar").fill("example.org");
   await page.getByRole("button", { name: "Auditar" }).click();
   await expect(page).toHaveURL(new RegExp(`/app/v2/\\?audit-job=${jobId}&audit-host=example\\.org$`, "u"));
@@ -252,11 +252,12 @@ test("requests a V2 analysis with the button and lands on its progress view with
   expect(requests.every((entry) => entry.includes("/public-audit-v2/"))).toBe(true);
 });
 
-test("requests a V2 analysis by pressing Enter in the domain field, without any confirmation step", async ({ page }) => {
+test("requests a V2 analysis by pressing Enter in the domain field after confirming the authorization", async ({ page }) => {
   const jobId = "11111111-1111-4111-8111-111111111111";
   await mockV2Admission(page, jobId);
 
   await page.goto("/app/v2/");
+  await page.getByRole("checkbox", { name: /^Confirmo que soy titular/u }).check();
   await page.getByLabel("Dominio a analizar").fill("example.org");
   await page.getByLabel("Dominio a analizar").press("Enter");
   await expect(page).toHaveURL(new RegExp(`/app/v2/\\?audit-job=${jobId}&audit-host=example\\.org$`, "u"));
