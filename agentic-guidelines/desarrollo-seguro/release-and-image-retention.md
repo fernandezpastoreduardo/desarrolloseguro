@@ -21,36 +21,42 @@ Solo recursos del proyecto Desarrollo Seguro. Nada de Grumphya ni de otros proye
 2. **Tags de imágenes** de repositorios con nombre exacto de la lista (ver abajo).
 3. **Caché de build de BuildKit**, con `docker builder prune --force --filter until=168h`.
 
-## Caché de build compartida con Grumphya
+## Caché de build compartida con Grumphya (aceptado)
 
-La caché de build de Docker es un recurso compartido del daemon. La poda de la caché
+Decisión del desarrollador (2026-12-24): `builder prune --force --filter until=168h` queda aceptado tal
+como está, con el efecto que se describe aquí. La caché de build de Docker es un recurso compartido del daemon. La poda de la caché
 (`builder prune`) puede eliminar capas de caché que usa también Grumphya. El filtro
 `until=168h` solo elimina entradas sin uso en los últimos 7 días, pero no las distingue por
 proyecto. Esto se acepta como efecto conocido: la caché es regenerable y su pérdida solo encarece
 el siguiente build. Nada de Grumphya se borra por nombre ni por etiqueta.
 
-## Activa, actual y rollback
+## Releases en uso, actual y últimas
 
-El repositorio no contiene un enlace simbólico de release activa ni un mecanismo de rollback
-explícito. El script de deploy del repo se ejecuta desde la release descomprimida, y el wrapper
-root del host (`/usr/local/sbin/development-security-deploy-archive-root`, fuera del repo) la crea.
-Por eso se protegen estas releases:
+Datos reales del VPS (comprobados por el desarrollador, 2026-12-24): **no existe** un enlace
+`current` en `/opt/desarrollo-seguro`, y no hay una sola release activa. Las releases en uso se
+reparten así: worker, processor y coordinator en una release; web, api y los schedulers en otra;
+la base de datos en una release antigua con bind mount de `docker/postgres-pg_hba.conf`; y
+`migrate` en una release sin prefijo `gha-`. Hay 260 entradas, 18 sin prefijo `gha-`.
 
-- **Actual**: el directorio desde el que corre el deploy (`$PWD`).
-- **Activa**: las releases referenciadas por contenedores de compose del proyecto
-  `desarrollo-seguro` (incluidos los parados), leyendo la etiqueta
-  `com.docker.compose.project.working_dir`. Es la fuente que sí está en el repo y no depende del host.
-- **Enlace de activa**: si existe `/opt/desarrollo-seguro/current`, su destino resuelto. El host
-  puede o no usarlo; no está verificado desde el repo.
-- **Rollback**: la release más reciente que no es actual ni activa.
-- **Conservadas por antigüedad**: las 10 releases con `mtime` más reciente.
+Por eso la retención no usa «activa» ni «rollback» como una sola release. Se conservan:
 
-Las releases que no cumplen estos criterios se borran. El orden usa el `mtime` del directorio: el
-deploy lo renueva al entrar en la release, así que refleja el último despliegue. Para releases
-antiguas, `mtime` puede aproximarse a la fecha de extracción.
+- **Actual**: el directorio desde el que corre el deploy (`--current`, es decir `$PWD`).
+- **En uso por working_dir**: toda release que sea el `com.docker.compose.project.working_dir` de
+  **cualquier** contenedor del host, parado incluido y sea cual sea su proyecto.
+- **En uso por bind mount**: toda release que contenga el **origen** de un bind mount de cualquier
+  contenedor (parado incluido).
+- **Las 10 más recientes** por `mtime` del directorio. El orden usa el `mtime`, que el deploy
+  renueva al entrar en la release; para releases antiguas puede aproximarse a la fecha de extracción.
 
-Un fichero, enlace o directorio que no cumpla el patrón `gha-<40 hex>.<6 alfanuméricos>` no se
-toca. Un enlace simbólico nunca se sigue ni se borra.
+Si no se pueden leer los contenedores, sus labels o sus mounts, **no se borra ninguna release ni
+ningún tag**. La caché de build sí se poda, porque no depende de ese inventario.
+
+Un directorio **sin prefijo `gha-`** nunca se toca, ni se cuenta entre las 10 ni se borra. El script
+lo lista como `development_security_retention_warning release_unprefixed_listed <nombre>` para que
+una persona decida. Un fichero, enlace o directorio `gha-` que no cumpla el patrón
+`gha-<40 hex>.<6 alfanuméricos>` tampoco se toca. Un enlace simbólico nunca se sigue ni se borra.
+
+Las releases que no cumplen ninguna de estas reglas se borran.
 
 ## Tags de imágenes
 
@@ -127,8 +133,9 @@ fallo.
 
 ## Pendiente o no verificado
 
-- Comportamiento del wrapper root del host y del posible enlace `/opt/desarrollo-seguro/current`:
-  no está en el repo y no se ha podido inspeccionar.
+- Comportamiento del wrapper root del host (`/usr/local/sbin/development-security-deploy-archive-root`):
+  no está en el repo y no se ha podido inspeccionar. Según los datos del VPS, no poda ni marca
+  ninguna release como activa.
 - Tags antiguos reales del host: no se han inspeccionado. La regla se aplica por nombre exacto y
   antigüedad, sin asumir qué tags existen.
 - Cifras de disco y releases: las reporta el desarrollador. No se han medido en la VPS desde este

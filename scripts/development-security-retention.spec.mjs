@@ -26,6 +26,11 @@ case "$1" in
     exit 0 ;;
   inspect)
     [ "\${FAKE_INSPECT_FAIL:-0}" = 1 ] && exit 1
+    if [[ "$*" == *Mounts* ]]; then
+      [ "\${FAKE_MOUNTS_FAIL:-0}" = 1 ] && exit 1
+      [ -f "$F/mounts.txt" ] && cat "$F/mounts.txt"
+      exit 0
+    fi
     [ -f "$F/containers.tsv" ] && cat "$F/containers.tsv"
     exit 0 ;;
   image)
@@ -275,6 +280,57 @@ test("si no se puede inventariar contenedores no se borra ni release ni tag, per
   assert.ok(existsSync(join(fx.releasesRoot, names[0])), "sin inventario no se borran releases");
   const log = dockerLog(fx);
   assert.ok(!log.some((line) => line.startsWith("image rm")), "sin inventario no se borran imágenes");
+  assert.ok(log.includes("builder prune --force --filter until=168h"), "la caché sí se poda");
+});
+
+// Escenario real del VPS: no hay enlace «current»; la activa es un conjunto de releases
+// (working_dir de contenedores parados o de otros proyectos, orígenes de bind mount);
+// hay releases sin prefijo gha- que nunca se tocan.
+test("escenario VPS: conserva working_dir de cualquier contenedor, origen de bind mount, las 10 últimas y la actual; borra el resto", () => {
+  const fx = fixture();
+  const names = makeReleases(fx, 14);
+  writeFixtureFile(fx, "containers.tsv", [
+    // Parado y del proyecto: working_dir en la release 1.
+    ["sha256:0001", join(fx.releasesRoot, names[0]), "desarrollo-seguro"],
+    // En ejecución, de otro proyecto del host: working_dir en la release 2.
+    ["sha256:0002", join(fx.releasesRoot, names[1]), "grumphya"],
+  ]);
+  // Bind mount de la base de datos desde un fichero de la release 3.
+  writeFixtureFile(fx, "mounts.txt", [[join(fx.releasesRoot, names[2], "docker", "postgres-pg_hba.conf")]]);
+  const result = runRetention(fx);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  for (const name of [...names.slice(0, 3), ...names.slice(4)]) {
+    assert.ok(existsSync(join(fx.releasesRoot, name)), `debe conservarse ${name}`);
+  }
+  assert.ok(!existsSync(join(fx.releasesRoot, names[3])), "la release 4 no está en uso ni es de las 10 últimas: debe borrarse");
+});
+
+test("directorios sin prefijo gha- no se borran nunca y se listan como aviso", () => {
+  const fx = fixture();
+  makeReleases(fx, 14);
+  const legacy = join(fx.releasesRoot, "migrate");
+  mkdirSync(legacy);
+  utimesSync(legacy, NOW - 900 * DAY, NOW - 900 * DAY);
+  writeFixtureFile(fx, "containers.tsv", []);
+  const result = runRetention(fx);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.ok(existsSync(legacy), "un directorio sin prefijo gha- no debe borrarse");
+  assert.match(result.stdout + result.stderr, /development_security_retention_warning release_unprefixed_listed migrate/u);
+});
+
+test("si no se pueden leer los mounts de algún contenedor no se borra ninguna release ni tag, pero la caché sí", () => {
+  const fx = fixture();
+  const names = makeReleases(fx, 14);
+  fx.env.FAKE_MOUNTS_FAIL = "1";
+  writeFixtureFile(fx, "containers.tsv", []);
+  writeFixtureFile(fx, "images.tsv", [
+    ["desarrolloseguro-web", "viejo", "sha256:aaa", dockerCreatedAt(60)],
+  ]);
+  const result = runRetention(fx);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.ok(existsSync(join(fx.releasesRoot, names[0])), "sin mounts legibles no se borran releases");
+  const log = dockerLog(fx);
+  assert.ok(!log.some((line) => line.startsWith("image rm")), "sin mounts legibles no se borran imágenes");
   assert.ok(log.includes("builder prune --force --filter until=168h"), "la caché sí se poda");
 });
 

@@ -2,13 +2,13 @@
 # Retención del deploy de Desarrollo Seguro: releases, tags del proyecto y caché de build.
 # Diseño, umbrales y guardas: agentic-guidelines/desarrollo-seguro/release-and-image-retention.md
 # Códigos de salida:
-#   0  correcto (puede haber avisos no fatales)
+#   0  correcto (puede haber avisos no fatales; también si el disco no se puede medir)
 #   1  error inesperado
 #   2  argumentos o rutas rechazados; nada borrado
-#   3  libre por debajo del umbral tras la poda; el deploy debe fallar
+#   3  libre por debajo del 10 % en al menos una medida válida tras la poda; el deploy debe fallar
 set -uo pipefail
 
-readonly PROJECT_NAME="desarrollo-seguro"
+readonly RELEASE_PREFIX="gha-"
 readonly RELEASE_RE='^gha-[a-f0-9]{40}\.[A-Za-z0-9]{6}$'
 readonly RETAIN_RELEASES=10
 readonly IMAGE_MIN_AGE_DAYS=30
@@ -64,8 +64,9 @@ current_name="$(basename -- "$current")"
 project_parent="$(dirname -- "$releases_root")"
 NOW="$(date +%s)"
 
-declare -A active=() used_image=() kept_revision=()
+declare -A in_use=() used_image=() kept_revision=()
 REPORT_FREE="unknown"
+UNPREFIXED_COUNT=0
 
 # Libre en % del sistema de ficheros de $1; falla si no se puede medir.
 free_pct() {
@@ -94,10 +95,25 @@ disk_report() {
   log "disk_${label} free_pct=${REPORT_FREE} project_free_pct=${project_pct} docker_root_free_pct=${docker_pct}"
 }
 
-# Rellena active (releases en uso), used_image (imágenes de cualquier contenedor, parado incluido).
-# Devuelve 1 si no se puede inventariar: en ese caso no se borra ni release ni tag.
+# Marca como en uso la release a la que pertenece la ruta $1, si cae dentro de releases_root.
+# Sirve para el working_dir de cualquier contenedor (parado o de otro proyecto) y para el origen
+# de cualquier bind mount. Vacío o "<no value>" no cuenta.
+mark_in_use_path() {
+  local p="$1" rel=""
+  [[ -n "$p" && "$p" != "<no value>" ]] || return 0
+  case "$p" in
+    "$releases_root"/*)
+      rel="${p#"$releases_root"/}"
+      in_use["${rel%%/*}"]=1
+      ;;
+  esac
+}
+
+# Rellena in_use (releases referenciadas por working_dir u origen de bind mount de cualquier
+# contenedor, parado incluido) y used_image. Devuelve 1 si no se puede leer el inventario de
+# contenedores, labels o mounts: en ese caso no se borra ni release ni tag.
 collect_inventory() {
-  local ids_output="" rows="" image="" wdir="" project="" target="" line=""
+  local ids_output="" rows="" mounts="" image="" wdir="" project="" line=""
   local -a ids=()
   ids_output="$(docker ps -a --no-trunc --format '{{.ID}}' 2>/dev/null)" || return 1
   while IFS= read -r line; do
@@ -108,25 +124,31 @@ collect_inventory() {
     while IFS='|' read -r image wdir project; do
       [[ -n "$image" ]] || continue
       used_image["$image"]=1
-      [[ "$project" == "$PROJECT_NAME" ]] || continue
-      [[ -n "$wdir" && "$wdir" != "<no value>" ]] || continue
-      if [[ "$(dirname -- "$wdir")" == "$releases_root" ]]; then
-        active["$(basename -- "$wdir")"]=1
-      fi
+      mark_in_use_path "$wdir"
     done <<<"$rows"
-  fi
-  if [[ -L "$project_parent/current" ]]; then
-    target="$(readlink -f -- "$project_parent/current")" || target=""
-    if [[ -n "$target" && "$(dirname -- "$target")" == "$releases_root" ]]; then
-      active["$(basename -- "$target")"]=1
-    fi
+    mounts="$(docker inspect --format '{{range .Mounts}}{{.Source}}{{"\n"}}{{end}}' "${ids[@]}" 2>/dev/null)" || return 1
+    while IFS= read -r line; do
+      mark_in_use_path "$line"
+    done <<<"$mounts"
   fi
   return 0
 }
 
-# Conserva: actual, activa, rollback (la más reciente que no es actual ni activa) y las 10 más recientes.
+# Avisa de los directorios sin prefijo gha- en releases_root. Nunca se borran ni cuentan.
+list_unprefixed_releases() {
+  local line="" name=""
+  while IFS= read -r line; do
+    name="${line#* }"
+    [[ "$name" == "${RELEASE_PREFIX}"* ]] && continue
+    UNPREFIXED_COUNT=$(( UNPREFIXED_COUNT + 1 ))
+    warn "release_unprefixed_listed ${name}"
+  done < <(find "$releases_root" -mindepth 1 -maxdepth 1 -printf '%T@ %f\n' 2>/dev/null)
+}
+
+# Conserva: el actual, toda release en uso (working_dir o bind mount) y las 10 más recientes.
+# Solo considera directorios con prefijo gha- y patrón de release.
 prune_releases() {
-  local line="" name="" dir="" rollback="" doomed_count=0 kept_count=0 rev=""
+  local line="" name="" dir="" doomed_count=0 kept_count=0 rev=""
   local -a ordered=() doomed=()
   local -A keep=()
   while IFS= read -r line; do
@@ -139,12 +161,8 @@ prune_releases() {
 
   keep["$current_name"]=1
   for name in "${ordered[@]}"; do
-    [[ -n "${active[$name]:-}" ]] && keep["$name"]=1
+    [[ -n "${in_use[$name]:-}" ]] && keep["$name"]=1
   done
-  for name in "${ordered[@]}"; do
-    if [[ -z "${keep[$name]:-}" ]]; then rollback="$name"; break; fi
-  done
-  [[ -n "$rollback" ]] && keep["$rollback"]=1
   local index=0
   for name in "${ordered[@]}"; do
     if (( index < RETAIN_RELEASES )); then keep["$name"]=1; fi
@@ -160,7 +178,7 @@ prune_releases() {
       doomed+=("$name")
     fi
   done
-  log "releases kept=${kept_count} candidates=${#doomed[@]} current=${current_name} rollback=${rollback:-none} active_count=${#active[@]}"
+  log "releases kept=${kept_count} candidates=${#doomed[@]} current=${current_name} in_use=${#in_use[@]} unprefixed_listed=${UNPREFIXED_COUNT}"
 
   for name in "${doomed[@]}"; do
     dir="$releases_root/$name"
@@ -240,6 +258,7 @@ prune_builder() {
 log "start mode=${mode} releases_root=${releases_root} current=${current_name}"
 disk_report before
 disk_before="$REPORT_FREE"
+list_unprefixed_releases
 
 if collect_inventory; then
   prune_releases
