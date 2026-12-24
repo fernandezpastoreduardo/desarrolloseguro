@@ -26,8 +26,9 @@ clientes.
   filtrar. Los errores no salen por stdout ni stderr. La prueba
   `scripts/nginx-error-pipe.integration.mjs` comprueba con Nginx real que no queda
   ninguna IP completa en disco ni en el json-file de Docker.
-- Los registros de error pueden incluir temporalmente la dirección IP asociada a la petición, con acceso restringido y finalidad de diagnóstico y seguridad.
-- Los registros rotados, los ficheros activos y los registros del sistema se eliminan o anonimizan dentro de los 30 días, salvo que exista una incidencia, reclamación, investigación o deber legal documentado que justifique una conservación más larga.
+- Determinados registros técnicos o de error pueden incluir temporalmente la dirección IP asociada a la petición, cuando resulte necesaria para diagnosticar fallos, proteger la infraestructura o investigar abusos. Estos datos se conservan con acceso restringido y durante el plazo indicado en esta política.
+- Texto pendiente de publicación (dictamen 35, punto 5; no se publica hasta que el host esté corregido, comprobado con `scripts/log-dump/policy-host-gate.sh` en rc 0): Los registros rotados, los ficheros activos y los registros del sistema se eliminan o anonimizan dentro de los 30 días, salvo que exista una incidencia, reclamación, investigación o deber legal documentado que justifique una conservación más larga.
+- Decisión abierta: la frase de la política sobre el plazo de conservación («dentro del plazo indicado en esta política») no tiene plazo publicado mientras el texto de 30 días esté pendiente. El dictamen 35 prevé un texto provisional, que no se publica aquí; el desarrollador debe decidir.
 - Los contenedores de `compose.production.yaml` usan `json-file` con `max-size`
   50m y `max-file` 5 (anchor `x-ds-json-logging`). No hay rotación por edad en el
   propio json-file: el plazo de 30 días lo aplican la recreación periódica y la

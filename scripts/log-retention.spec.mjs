@@ -46,9 +46,10 @@ const check = (s, env = s.env) => spawnSync("bash", [CHECK], { env, encoding: "u
 // Dictamen 34 (A2): la fórmula del dictamen 29 ya no vale. La política publica el texto A2 y no la fórmula anterior.
 const A2_TEXT =
   "Los registros rotados, los ficheros activos y los registros del sistema se eliminan o anonimizan dentro de los 30 días";
-test("la política publica el texto A2 del dictamen 34 y no la fórmula anterior", () => {
+// Dictamen 35, punto 5: el texto con «30 días» no se publica antes de corregir el host (orden: host primero).
+test("la política publicada no afirma el plazo de 30 días antes de corregir el host, ni publica la fórmula anterior", () => {
   const html = readFileSync(POLICY, "utf8");
-  assert.ok(html.includes(A2_TEXT), "falta el texto A2 del dictamen 34");
+  assert.ok(!html.includes(A2_TEXT), "la política publica «30 días» sin host corregido (dictamen 35, punto 5)");
   assert.ok(!html.includes(ALT_TEXT), "la política aún publica la fórmula del dictamen 29, ya no aprobada");
   assert.ok(!html.includes(E2_30_DAYS), "la política aún afirma que los registros se eliminan a los 30 días");
 });

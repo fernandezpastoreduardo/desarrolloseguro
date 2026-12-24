@@ -397,8 +397,10 @@ assert.match(privacyPolicy, /contacto@desarrolloseguro\.org/u);
 assert.match(privacyPolicy, /ds-first-entry-notice-dismissed/u);
 assert.match(privacyPolicy, /60 minutos/u);
 assert.match(privacyPolicy, /90 días/u);
-// Dictamen 34, A2 (texto aprobado de retención de logs).
-assert.match(privacyPolicy, /Otros componentes técnicos pueden conservar durante un plazo limitado datos de conexión necesarios para la seguridad, la operación y la reproducción de los análisis\. Los registros rotados, los ficheros activos y los registros del sistema se eliminan o anonimizan dentro de los 30 días, salvo que exista una incidencia, reclamación, investigación o deber legal documentado que justifique una conservación más larga\./u);
+// Dictamen 34, A2 (primera frase aprobada). Dictamen 35, punto 5: el texto con «30 días» no se publica antes de corregir el
+// host; se comprueba con scripts/log-dump/policy-host-gate.sh. Por eso la política publicada no lo contiene.
+assert.match(privacyPolicy, /Otros componentes técnicos pueden conservar durante un plazo limitado datos de conexión necesarios para la seguridad, la operación y la reproducción de los análisis\./u);
+assert.doesNotMatch(privacyPolicy, /se eliminan o anonimizan dentro de los 30 días/u, "el texto con 30 días no se publica sin host corregido (dictamen 35, punto 5)");
 // Dictamen 34, A3 (texto aprobado sobre nginx tras access_log off).
 assert.match(privacyPolicy, /DesarrolloSeguro puede tratar datos técnicos generados durante los análisis y por sus componentes de infraestructura, como fecha y hora, dominio examinado, resultados de conexión, eventos de error, datos técnicos de seguridad y referencias de evidencia\. Actualmente, el servidor web no genera registros persistentes de acceso ordinario y conserva únicamente registros de error necesarios para diagnosticar fallos y proteger la infraestructura\./u);
 assert.doesNotMatch(privacyPolicy, /registra la fecha, el método y la URI completa/u, "nginx must not be described as logging method and full URI");

@@ -10,8 +10,11 @@ const NGINX_PATH = "docker/nginx-development-security.conf";
 const POLICY_HTML = "desarrollo-seguro/politica-de-privacidad.html";
 const POLICY_DOC = "doc/development-security-privacy-policy.md";
 
-// Frase literal aprobada (dictamen 34, A3): si los errores pueden contener IP, debe decirse así.
+// Frase literal aprobada (dictamen 35, punto 2): la IP se menciona de forma condicionada. Se mantiene porque Caddy registra IP.
 const A3_IP_SENTENCE =
+  "Determinados registros técnicos o de error pueden incluir temporalmente la dirección IP asociada a la petición, cuando resulte necesaria para diagnosticar fallos, proteger la infraestructura o investigar abusos. Estos datos se conservan con acceso restringido y durante el plazo indicado en esta política.";
+// Frase anterior (dictamen 34, A3): sustituida por el dictamen 35. No debe aparecer.
+const A3_OLD_SENTENCE =
   "Los registros de error pueden incluir temporalmente la dirección IP asociada a la petición, con acceso restringido y finalidad de diagnóstico y seguridad.";
 // Texto aprobado (dictamen 34, A2): plazo de 30 días para registros rotados, ficheros activos y del sistema.
 const A2_RETENTION_SENTENCE =
@@ -60,11 +63,16 @@ assert.match(
 );
 assert.doesNotMatch(nginx, /error_log\s+\/dev\/std(out|err)/u, "nginx error log must not reach stdout/stderr");
 
-// Política: texto aprobado y frase literal de A3 (IP en errores). Sin ella, la política no puede publicarse.
+// Política: frase literal del dictamen 35 (punto 2) sobre IP, en la publicada y en la doc.
 for (const [label, text] of [["html", html], ["doc", doc]]) {
-  assert.ok(text.includes(A2_RETENTION_SENTENCE), `${label}: falta el texto aprobado de retención (A2)`);
-  assert.ok(text.includes(A3_IP_SENTENCE), `${label}: falta la frase literal de A3 sobre IP en registros de error`);
+  assert.ok(text.includes(A3_IP_SENTENCE), `${label}: falta la frase literal del dictamen 35 sobre IP`);
+  assert.ok(!text.includes(A3_OLD_SENTENCE), `${label}: aún está la frase anterior de A3 (sustituida por el dictamen 35)`);
 }
+// Dictamen 35, punto 5: el texto con «30 días» NO se publica mientras el host no esté corregido (orden: host primero).
+// Se conserva en la doc como pendiente, con su puerta (scripts/log-dump/policy-host-gate.sh).
+assert.ok(!html.includes(A2_RETENTION_SENTENCE), "html: el texto con «30 días» no se publica antes de corregir el host");
+assert.ok(doc.includes(A2_RETENTION_SENTENCE), "doc: el texto con «30 días» debe constar como pendiente de publicación");
+assert.match(doc, /pendiente de publicación/u, "doc: el texto con «30 días» debe estar marcado como pendiente");
 
 process.stdout.write(
   `Development Seguro log policy passed for ${serviceBlocks.length} Compose services, nginx and policy text.\n`,

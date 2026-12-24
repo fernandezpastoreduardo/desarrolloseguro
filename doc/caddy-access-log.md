@@ -56,6 +56,30 @@ Salida: `caddy_logs=ok` (rc 0) o `caddy_logs=findings n=N` con líneas `finding 
 - Si la recarga falla, Caddy sigue sirviendo la configuración anterior. No reiniciar el contenedor como primer recurso:
   corta el proxy público.
 
+## Orden de publicación: host primero (dictamen 35, punto 5)
+
+El texto de la política con «30 días» **no se publica** mientras el host no esté corregido. Orden obligatorio:
+
+1. Aplicar en el host: el Caddyfile de los pasos 2–5, la plantilla de journald (`deploy/journald`) y la comprobación
+   de retención del host.
+2. Ejecutar la puerta, solo lectura, sobre la política que se va a publicar:
+
+   ```
+   DS_CADDY_CONTAINER=<contenedor> DS_CADDYFILE_PATH=<Caddyfile> DS_CADDY_LOG_SINCE=24h \
+   DS_JOURNALD_HOST_CONF=<fichero de journald del host> DS_LOG_DUMP_DOCKER_LOG_DIR=<carpeta json-file> \
+   DS_LOG_NGINX_ERROR_DIR=<carpeta error_log> DS_LOG_JSON_FAIL_BYTES=<bytes> DS_LOG_DUMP_PROJECT=<proyecto> \
+   bash scripts/log-dump/policy-host-gate.sh desarrollo-seguro/politica-de-privacidad.html
+   ```
+
+3. Solo publicar el texto con «30 días» si la salida es `policy_host_gate=ok` (rc 0). Con `blocked item=...` (rc 4)
+   no se publica; con `not_applicable` no hace falta, pero la política ya no afirma ese plazo.
+
+La puerta no despliega nada ni modifica el host. Es un paso manual: el despliegue no la invoca. Si se quiere bloquear
+automáticamente, hay que añadirla al despliegue, y esa decisión queda abierta.
+
+Lo que la puerta no comprueba: que el plazo de 30 días se cumpla en el tiempo. El json-file de Caddy no tiene límite de
+edad; eso depende de la recreación periódica del contenedor, que está fuera del repositorio.
+
 ## Verificación sin exponer datos
 
 - El script solo imprime nombres de hallazgo y recuentos: no imprime IP, rutas, nombres de fichero ni contenido de logs.
