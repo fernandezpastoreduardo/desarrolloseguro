@@ -483,6 +483,5 @@ Alcance pendiente de diseñar:
 - **Progreso conservado:** mostrar las fases completadas hasta el punto del fallo y marcar la fase fallida.
 - **Fallo temprano:** el worker debe fallar pronto con un código de etapa, no esperar minutos hasta mostrarlo.
 - **Sin códigos internos:** no mostrar al usuario códigos como `lease_expired`.
-- **Sondeo de estado:** revisar las decenas de peticiones GET idénticas al endpoint del job mientras no cambia nada; aplicar backoff y parar en estado terminal.
 
 Pendiente de decisión de producto: textos exactos y si se ofrece reintento.
