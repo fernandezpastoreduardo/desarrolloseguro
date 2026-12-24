@@ -432,6 +432,11 @@ de tocar el productor (parser antes que productor).
 - Captura incompleta, ambigua o sesión diferenciada ⇒ «No concluyente»: consentimiento «No evaluado» + nota parcial
   (decisión del desarrollador: nunca se anula toda la nota).
 - Nunca se afirma que las cookies persisten tras rechazar.
+- **Bloqueo actual (CAP3, 2026-12-24):** hoy no existen en el pipeline (a) un detector de «Pagar y rechazar» ni de otra
+  alternativa de acceso, y (b) una señal de sesión representativa. Sin ellos la condición de ausencia no se puede
+  verificar, así que la variante general no se publicaría nunca. Antes de implementar: definir ambos detectores (con su
+  spec y su literal de decisión) y el cambio de contrato de `consentStage` en `apps/desarrollo-seguro/core`, coordinado con
+  «main» (parser antes que productor).
 - Motivos de «No evaluado»: literales de los dictámenes 19/20 ya en `agentic-guidelines`; si falta alguno, queda como
   provisional en la lista de textos del abogado, sin marcador visible.
 
