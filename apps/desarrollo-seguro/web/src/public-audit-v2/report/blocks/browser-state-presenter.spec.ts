@@ -19,6 +19,14 @@ describe("buildBrowserStateModel", () => {
     expect(buildBrowserStateModel(network)).toBeNull();
   });
 
+  it("does not count the same observation twice when two capture branches publish it", () => {
+    const evidence = browserEvidence();
+    const copies = evidence.map((row, index) => ({ ...row, evidenceRef: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}` }));
+    const model = buildBrowserStateModel([...evidence, ...copies] as Evidence);
+    expect(model?.counts).toEqual({ cookies: 3, storageKeys: 2, requests: 2 });
+    expect(model?.rows).toHaveLength(7);
+  });
+
   it("counts cookies, storage keys and third-party requests", () => {
     const model = buildBrowserStateModel(browserEvidence());
     expect(model?.counts).toEqual({ cookies: 3, storageKeys: 2, requests: 2 });

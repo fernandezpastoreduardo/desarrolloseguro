@@ -99,7 +99,9 @@ export function buildBrowserStateModel(
   evidence: readonly PublishedEvidence[],
   phase: BrowserStatePhase = "before_consent",
 ): BrowserStateModel | null {
-  const rows = evidence.filter((row): row is BrowserStateEvidence => isBrowserStateEvidence(row) && row.phase === phase);
+  const rows = withoutRepeatedObservations(
+    evidence.filter((row): row is BrowserStateEvidence => isBrowserStateEvidence(row) && row.phase === phase),
+  );
   if (rows.length === 0) return null;
 
   const providers = new Map<string, BrowserStateProviderSummary>();
@@ -127,6 +129,24 @@ export function buildBrowserStateModel(
     unrecognized,
     rows: rows.map(toRow),
   };
+}
+
+/**
+ * La captura mide la fase previa en varias ramas (carga inicial y contexto limpio) y cada rama publica sus propias filas
+ * con el mismo contenido. Contarlas todas duplicaba cookies, claves y peticiones («4 cookies» con 2 reales). Se conserva
+ * la primera fila de cada observación idéntica; la identidad ignora la referencia y la fecha de la fila.
+ */
+function withoutRepeatedObservations(rows: BrowserStateEvidence[]): BrowserStateEvidence[] {
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    const identity: Record<string, unknown> = { ...row };
+    delete identity.evidenceRef;
+    delete identity.observedAt;
+    const key = JSON.stringify(identity, Object.keys(identity).sort());
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 const PROVIDER_FIELD = { cookies: "cookieCount", storageKeys: "storageCount", requests: "requestCount" } as const;
