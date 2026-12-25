@@ -8,6 +8,15 @@ const names = (ids: number[]) => new Map(ids.map((id) => [id, { backendDOMNodeId
 const raw = (elements: Raw["elements"]): Raw => ({ htmlLang: "es", title: "t", elements });
 
 describe("cobertura del árbol de accesibilidad", () => {
+  it("sin un aviso observado no se dice que un aviso cubría la página", () => {
+    const context = { profile: "desktop" as const, loadNumber: 1 as const, requestedUrl: "https://example.org/", finalUrl: "https://example.org/",
+      measuredAt: "2026-12-25T10:00:00.000Z", browser: { name: "Chromium", version: "x" }, viewport: { width: 1350, height: 940 }, consentState: "not_interacted" };
+    const results = evaluateAccessibilityLoadV1({ observation: { status: "observed" }, htmlLang: "es", title: "t", elements: [], treeUnavailable: true },
+      context, ["image_text_alternative_missing", "form_field_name_missing", "link_or_button_name_missing"]);
+    expect(results.map((result) => [result.state, result.reasonCode]))
+      .toEqual(Array(3).fill(["not_evaluable", "element_not_evaluable"]));
+  });
+
   it("con la mitad o más de los candidatos visibles en el árbol, evalúa", () => {
     const snapshot = snapshotOf(raw([link(), link(), link(), link()]), [1, 2, 3, 4], names([1, 2]));
     expect(snapshot.treeUnavailable).toBeUndefined();
@@ -37,7 +46,7 @@ describe("cobertura del árbol de accesibilidad", () => {
     const context = { profile: "desktop" as const, loadNumber: 1 as const, requestedUrl: "https://example.org/", finalUrl: "https://example.org/", measuredAt: "2026-12-25T10:00:00.000Z",
       browser: { name: "Chromium", version: "x" }, viewport: { width: 1350, height: 940 }, consentState: "not_interacted" };
     const results = evaluateAccessibilityLoadV1(
-      { observation: { status: "observed" }, htmlLang: null, title: "t", elements: [], treeUnavailable: true },
+      { observation: { status: "observed" }, htmlLang: null, title: "t", elements: [], treeUnavailable: true, noticeObserved: true },
       context,
       ["language_not_declared", "image_text_alternative_missing", "form_field_name_missing", "link_or_button_name_missing"],
     );

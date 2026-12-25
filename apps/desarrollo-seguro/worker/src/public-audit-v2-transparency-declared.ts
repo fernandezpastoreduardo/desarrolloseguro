@@ -32,7 +32,7 @@ const TERMS: Readonly<Record<PublicAuditTransparencyDeclaredDataCodeV1, RegExp>>
 };
 const PARTNERS = /\b(socios|partners|proveedores|vendors|terceros|terceras|colaboradores|third[- ]part(y|ies))\b/iu;
 /** Negaciones, rechazo, suscripción y ejercicio de derechos: en esas frases no se atribuye nada. */
-const EXCLUDED = /(?<![\p{L}])(no|nunca|tampoco|ni|not|never|neither)(?![\p{L}])|rechaz|reject|suscri|subscri|solicit|borr[ae]|supri|derecho|oponer|retirar|delete|erase/iu;
+const EXCLUDED = /(?<![\p{L}])(no|nunca|tampoco|ni|ning[uú]n\p{L}*|jam[aá]s|sin|not|never|neither|none|without)(?![\p{L}])|n['’]t(?![\p{L}])|rechaz|reject|suscri|subscri|solicit|borr[ae]|supri|derecho|oponer|retirar|delete|erase/iu;
 /** Marca con la que las lecturas señalan un elemento de lista. */
 export const PUBLIC_AUDIT_V2_LIST_ITEM_MARK = "• ";
 /** Correo, enlace, dominio, o ejemplos de quiénes son los socios. */

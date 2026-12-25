@@ -345,3 +345,17 @@ describe("TR-B1 no afirma que falte el rechazo con un control sin clasificar", (
     expect(states(result)["TR-B1"]).toBe("not_measured");
   });
 });
+
+describe("datos declarados: una negación no se lee como cesión (extracción, apagada)", () => {
+  it.each([
+    "En ningún caso cedemos datos personales a terceros.",
+    "Ninguno de nuestros socios recibe su dirección IP.",
+    "Jamás compartimos datos personales con terceros.",
+    "Funcionamos sin ceder datos personales a terceros.",
+    "We don't share your personal data with third parties.",
+    "We don’t share your IP address with third parties.",
+  ])("no atribuye nada con «%s»", (noticeText) => {
+    expect(readPublicAuditV2DeclaredData({ notice: [noticeText], panel: [], linked_text: [] }).items).toEqual([]);
+    expect(readPublicAuditV2Transparency(facts({ noticeText }))).not.toHaveProperty("declaredData");
+  });
+});
