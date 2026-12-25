@@ -8,6 +8,8 @@ import type { PublicAuditV2PerformanceProfileResult } from "./public-audit-v2-pe
 import type { PublicAuditV2PerformanceCollectorOptions } from "./public-audit-v2-performance-collector.js";
 import { runPublicAuditV2PerformanceStage } from "./public-audit-v2-performance-stage.js";
 import { mapPerformanceStageRow } from "./public-audit-v2-performance-stage-row.js";
+import { runFailedDiagnostic } from "./public-audit-v2-performance-stage-diagnostics.js";
+import type { PerformanceStageProfileDiagnostic } from "./public-audit-v2-performance-stage-types.js";
 import { PERFORMANCE_BUDGET_PROFILES, type PerformanceBudgetProfile } from "./public-audit-v2-performance-budget-types.js";
 
 /**
@@ -29,9 +31,16 @@ export type PublicAuditV2PerformanceRunOptions = {
   readonly observedAt?: () => string;
 };
 
-export async function runPublicAuditV2PerformanceRun(
+/** Resultado con diagnósticos seguros (códigos cerrados), un diagnóstico por fila y en el mismo orden. */
+export type PublicAuditV2PerformanceRunDetailed = {
+  readonly rows: PublicAuditPerformanceMeasurementV1[];
+  readonly diagnostics: readonly PerformanceStageProfileDiagnostic[];
+};
+
+/** Igual que `runPublicAuditV2PerformanceRun`, pero conserva el diagnóstico de cada perfil (aditivo). */
+export async function runPublicAuditV2PerformanceRunDetailed(
   options: PublicAuditV2PerformanceRunOptions,
-): Promise<PublicAuditPerformanceMeasurementV1[]> {
+): Promise<PublicAuditV2PerformanceRunDetailed> {
   const now = options.now ?? (() => performance.now());
   const observedAt = options.observedAt ?? (() => new Date().toISOString());
   const createEvidenceRef = options.createEvidenceRef ?? randomUUID;
@@ -47,12 +56,22 @@ export async function runPublicAuditV2PerformanceRun(
       evidenceRefs,
       ...(options.collectProfile === undefined ? {} : { collectProfile: options.collectProfile }),
     });
-    return [...result.rows];
+    return { rows: [...result.rows], diagnostics: [...result.diagnostics] };
   } catch {
-    return notMeasuredPerformanceRows(evidenceRefs, observedAt());
+    return {
+      rows: notMeasuredPerformanceRows(evidenceRefs, observedAt()),
+      diagnostics: PERFORMANCE_BUDGET_PROFILES.map((profile) => runFailedDiagnostic(profile)),
+    };
   } finally {
     await browser?.close().catch(() => undefined);
   }
+}
+
+/** Solo las filas, como antes (contrato del ejecutor sin cambios). */
+export async function runPublicAuditV2PerformanceRun(
+  options: PublicAuditV2PerformanceRunOptions,
+): Promise<PublicAuditPerformanceMeasurementV1[]> {
+  return (await runPublicAuditV2PerformanceRunDetailed(options)).rows;
 }
 
 /**
