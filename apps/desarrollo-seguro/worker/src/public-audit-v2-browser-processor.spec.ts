@@ -437,6 +437,34 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
     expect(JSON.stringify(result)).not.toContain("afterReject");
   });
 
+  describe("almacenamiento antes de elegir y tras el rechazo (LOTE4B)", () => {
+    const run = async (afterReject: PublicAuditV2BrowserObservation["afterReject"]) => {
+      const { instance } = processor({ afterReject: true, observe: async () => observed({ cookies: [analyticsCookie], afterReject }) });
+      const result = await instance.execute(CLAIM, signal()) as unknown as {
+        report: { findings: Array<{ findingCode: string; classification: string; severity: string }> };
+      };
+      return result.report.findings.filter(({ classification }) => classification === "legal")
+        .map(({ findingCode, severity }) => [findingCode, severity]);
+    };
+
+    it("rechazo aplicado y la cookie persiste: dos hallazgos graves, cada uno con su resta", async () => {
+      expect(await run({
+        status: "applied", observedAt: OBSERVED_AT, cookies: [analyticsCookie], webStorage: [],
+        thirdPartyRequests: [], pageLoad: "complete", pendingRequestCount: 0,
+      })).toEqual([
+        ["tracking_storage_before_choice", "grave"],
+        ["tracking_storage_persists_after_reject", "grave"],
+      ]);
+    });
+
+    it.each(["control_not_found", "control_ambiguous", "click_not_applied", "click_uncertain"] as const)(
+      "%s: sin rechazo aplicado y verificado solo queda la de antes de elegir",
+      async (status) => {
+        expect(await run({ status })).toEqual([["tracking_storage_before_choice", "grave"]]);
+      },
+    );
+  });
+
   describe("opciones de interés legítimo (pieza A)", () => {
     const ACTIVE_F0 = { status: "measured" as const, options: [{ semantics: "direct" as const, state: "active" as const }] };
     const INACTIVE_F0 = { status: "measured" as const, options: [{ semantics: "direct" as const, state: "inactive" as const }] };

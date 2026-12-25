@@ -45,3 +45,8 @@ Decisión del usuario: alcance pendiente, fuera del básico. Lo que hace el prod
 - Las goldens compartidas cambian solo en estos campos (etapa `capture`, `stage_failed` de captura, limitaciones).
 
 La causa por comprobación («No se ha ejecutado en esta versión.», CUB-4) sigue pendiente de revisión jurídica.
+
+## Recorrido del consentimiento (LOTE4B, 2026-12-25)
+
+Con la limitación `accept_withdraw_not_executed_in_version`, las fases «Tras aceptar» y «Tras retirar» sin observación
+muestran el texto del límite, sin el pie que afirma que se pulsó o se retiró y sin la frase de los cuatro momentos.

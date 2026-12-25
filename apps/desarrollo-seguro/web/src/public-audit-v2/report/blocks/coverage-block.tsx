@@ -16,7 +16,8 @@ export function CoverageBlock({ model }: { model: CoverageModel }) {
       state={model.state}
       pictogram={<Pictogram name="lens" />}
     >
-      <p>{model.observedControlCount} controles con observaciones públicas. {model.essentialLabel}.</p>
+      {/* Un recuento a cero junto a etapas medidas confunde: solo se cuenta cuando hay observaciones de controles. */}
+      <p>{model.observedControlCount === 0 ? "" : `${model.observedControlCount} controles con observaciones públicas. `}{model.essentialLabel}.</p>
       <div className="ds-coverage__columns">
         <div>
           <h3>{COVERAGE_COPY.measuredHeading}</h3>

@@ -1,6 +1,7 @@
 import type { PublicAuditReport } from "../report-block.js";
 import { getCauseLabel, getLimitationLabel, getLimitationScopeLabel, getStageLabel, getTimelineStateLabel } from "../public-audit-report-copy.js";
 import type { ReportStateId } from "../../copy/report-state-copy.js";
+import { ASSISTED_ANALYSIS_NOT_AVAILABLE, isAssistedAnalysisSkipped } from "./stage-cause.js";
 
 export type CoverageGap = {
   key: string;
@@ -31,7 +32,8 @@ export function selectCoverage(report: PublicAuditReport): CoverageModel {
   const measured = report.timeline.filter((stage) => stage.state === "complete").map((stage) => getStageLabel(stage.stage));
   const gaps: CoverageGap[] = [];
   for (const stage of report.timeline) {
-    if (stage.state === "complete") continue;
+    // El análisis asistido omitido a propósito es un límite conocido, no algo sin medir.
+    if (stage.state === "complete" || isAssistedAnalysisSkipped(stage)) continue;
     gaps.push({
       key: `stage:${stage.stage}`,
       label: `${getStageLabel(stage.stage)}: ${getTimelineStateLabel(stage.state)}`,
@@ -61,9 +63,14 @@ export function selectCoverage(report: PublicAuditReport): CoverageModel {
     observedControlCount: report.coverage.observedControlCount,
     essentialLabel: essential.label,
     state: essential.state,
-    limitations: report.limitations.map((code, index) => {
-      const scope = report.diagnostics.limitations.find((item) => item.code === code);
-      return { key: `${code}:${index}`, label: getLimitationLabel(code), scope: scope ? getLimitationScopeLabel(scope) : null };
-    }),
+    limitations: [
+      ...report.limitations.map((code, index) => {
+        const scope = report.diagnostics.limitations.find((item) => item.code === code);
+        return { key: `${code}:${index}`, label: getLimitationLabel(code), scope: scope ? getLimitationScopeLabel(scope) : null };
+      }),
+      ...(report.timeline.some(isAssistedAnalysisSkipped)
+        ? [{ key: ASSISTED_ANALYSIS_NOT_AVAILABLE, label: getCauseLabel(ASSISTED_ANALYSIS_NOT_AVAILABLE), scope: null }]
+        : []),
+    ],
   };
 }

@@ -162,3 +162,19 @@ dictamen 42 y sustituye a los literales aprobados de los dictámenes 37 (punto 5
 | CU-4 | `condiciones-de-uso.html`, página completa | Ver el fichero `desarrollo-seguro/condiciones-de-uso.html`: alcance, sin zonas privadas ni elusión, frecuencia y rectificación. |
 
 Pendiente: si se integra el límite de un análisis cada 10 minutos por dominio, añadirlo a la frecuencia de CU-4.
+
+## Textos de informes reales (LOTE4B, 2026-12-25)
+
+Provisional, sin comprobar.
+
+| Id | Dónde se ve | Literal |
+|---|---|---|
+| L4B-1 | Notas por partes y «Cómo se hizo», cuando constan los dos hallazgos | Son dos hechos distintos: guardar antes de preguntar y seguir guardando después de que digas que no. Cada uno resta por separado. |
+| L4B-2 | «Datos y destinatarios», red medida sin peticiones a terceros | No se observaron conexiones a terceros. |
+| L4B-3 | «Datos y destinatarios», una fila por servidor de terceros y fase | El navegador hizo una petición a SERVIDOR. |
+
+Sin literal nuevo, reutilizando textos ya publicados: en «Tras aceptar» y «Tras retirar» no ejecutados se muestra el
+texto del límite correspondiente, sin el pie «Pulsamos…»/«Retiramos…» ni la frase «Probamos la web en cuatro momentos»;
+el análisis asistido omitido pasa de «No medido o incompleto» a los límites; el recuento «0 controles con observaciones
+públicas» se omite; el resumen de un informe guardado como incompleto con observaciones esenciales completas usa el de
+auditoría completa.
