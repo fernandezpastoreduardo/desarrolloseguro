@@ -48,3 +48,5 @@ ambigüedad no entra en el informe; el detalle completo sigue solo en el diagnó
 - No cambia el informe publicado salvo esa limitación, ni el texto visible fuera de ella.
 - No pulsa ningún control nuevo: la única acción sigue siendo el clic de rechazo validado por la acción V1.
 - No añade dominios al laboratorio; el uso en laboratorio está en `informes/CUB2.md`.
+
+**Activación (2026-12-25, autorizada por el usuario; LOTE4B):** `DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED` queda `true` por defecto en `compose.production.yaml` (coordinador y worker). Sustituye lo dicho sobre no encenderla en ningún despliegue. En código sigue apagada.

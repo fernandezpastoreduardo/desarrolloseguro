@@ -47,7 +47,7 @@ export function VerdictBlock({ model }: { model: VerdictModel }) {
           <p>{VERDICT_COPY.unmeasuredSentence}</p>
         </div>
       </div>
-      <DimensionSummaryBlock dimensions={model.dimensions} />
+      <DimensionSummaryBlock dimensions={model.dimensions} note={model.twoStorageFactsNote} />
       <VerdictCaps model={model} />
       <div className="ds-verdict__counts" role="list" aria-label={VERDICT_COPY.countsLabel}>
         <MetricTile role="listitem" state="measured" value={String(counts.legal)} label={VERDICT_COPY.countLegal} tone={counts.legal > 0 ? "fail" : "default"} />

@@ -596,6 +596,8 @@ export type PublicAuditV2BrowserObservationOptions = {
   brokerNetwork: string;
   privacyBrowserImage: string;
   privacyEgressImage: string;
+  /** Reenvía la bandera del localizador de consentimiento V2 al navegador. Por defecto apagada. */
+  consentLocatorV2Enabled?: boolean;
 };
 
 /**
@@ -637,7 +639,7 @@ export async function runPublicAuditV2BrowserObservation(
 
     browserMayExist = true;
     browserStartedAt = performance.now();
-    const browserArguments = publicAuditV2BrowserArguments(browserName, networkName, privacyBrowserImage, PUBLIC_AUDIT_V2_PRIVACY_EGRESS_PROXY_URL);
+    const browserArguments = publicAuditV2BrowserArguments(browserName, networkName, privacyBrowserImage, PUBLIC_AUDIT_V2_PRIVACY_EGRESS_PROXY_URL, options.consentLocatorV2Enabled === true);
     let text: string;
     try {
       // Las líneas de progreso V2 se reenvían en curso; una línea inválida corta la ejecución como fallo del navegador.

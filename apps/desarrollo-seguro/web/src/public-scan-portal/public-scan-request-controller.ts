@@ -3,7 +3,6 @@ import type { AnalysisRequestResult, DomainStatus } from "./public-scan-contract
 export type PublicScanRequestContext = {
   status: DomainStatus | null;
   targetUrl: string;
-  authorizationConfirmed: boolean;
   portalState: "idle" | "loading" | "ready" | "error";
 };
 
@@ -38,7 +37,6 @@ export function createPublicScanRequestController(
     if (
       !status ||
       !targetUrl ||
-      !context.authorizationConfirmed ||
       context.portalState === "loading"
     ) return { kind: "ignored" };
 

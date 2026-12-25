@@ -89,22 +89,27 @@ export function listDivRejectTextCandidates(tree: unknown): DivRejectControlTarg
 
 /**
  * Devuelve los candidatos de rechazo sin rol que cumplen el criterio. Ningún fallo de CDP aborta: si no se puede leer el
- * árbol o un elemento, ese elemento no es candidato.
+ * árbol o un elemento, ese elemento no es candidato y se avisa por `onReadFailure` (INC56: la búsqueda no fue completa).
  */
 export async function readDivRejectControlTargets(
   session: PublicAuditCdpSessionV1,
   viewport: PublicAuditV2Viewport | null,
+  onReadFailure: () => void = () => undefined,
 ): Promise<DivRejectControlTarget[]> {
   if (viewport === null) return [];
   let tree: unknown;
   try {
     tree = await session.send("Accessibility.getFullAXTree", {});
   } catch {
+    onReadFailure();
     return [];
   }
   const targets: DivRejectControlTarget[] = [];
   for (const candidate of listDivRejectTextCandidates(tree)) {
-    const facts = await readDivRejectControlFacts(session, candidate).catch(() => null);
+    const facts = await readDivRejectControlFacts(session, candidate).catch(() => {
+      onReadFailure();
+      return null;
+    });
     if (facts !== null && isDivRejectControlCandidate(facts, viewport)) targets.push(candidate);
   }
   return targets;

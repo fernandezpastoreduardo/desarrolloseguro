@@ -1,5 +1,6 @@
 import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public-audit-published-report-v1";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
+import { REPORT_NOTES_COPY } from "../../copy/report-notes-copy.js";
 import type { ReportStateId } from "../../copy/report-state-copy.js";
 import {
   getCertaintyLabel,
@@ -36,6 +37,8 @@ export type DataFlowsModel = {
   readonly observationLabel: string;
   readonly state: ReportStateId;
   readonly flows: readonly DataFlowRow[];
+  /** Red medida sin flujos publicados: servidores de terceros observados (vacío: ninguno). `null` en el resto. */
+  readonly thirdPartyConnections: readonly { readonly id: string; readonly hostname: string; readonly phase: string }[] | null;
   /** Destinos con al menos una atribución verificada con fuente pública, sobre el total de destinos. */
   readonly attribution: { readonly identified: number; readonly total: number; readonly state: ReportStateId };
   readonly evidence: readonly { readonly id: string; readonly type: string; readonly phase: string; readonly subject: string }[];
@@ -62,6 +65,20 @@ function describeAttributions(flow: Flow, report: Report): DataFlowAttribution[]
   });
 }
 
+/**
+ * Sin flujos publicados (`unknown`), la red consta como medida si hay peticiones a terceros o la captura quedó completa.
+ * Devuelve `null` si no se midió o si el informe ya publica flujos.
+ */
+function selectThirdPartyConnections(report: Report): DataFlowsModel["thirdPartyConnections"] {
+  if (report.recipientObservationStatus !== "unknown" || report.dataFlows.length > 0) return null;
+  const rows = report.evidence.flatMap((item) => item.type === "third_party_request"
+    ? [{ id: `${item.phase}:${item.hostname}`, hostname: item.hostname, phase: getPhaseLabel(item.phase) }]
+    : []);
+  const captured = report.timeline.some((stage) => stage.stage === "capture" && stage.state === "complete");
+  if (rows.length === 0 && !captured) return null;
+  return [...new Map(rows.map((row) => [row.id, row])).values()];
+}
+
 /** Modelo del bloque «Datos y destinatarios». Solo usa lo que trae el informe; nunca valores de payload. */
 export function buildDataFlowsModel(report: Report): DataFlowsModel {
   const flows = report.dataFlows.map((flow, index): DataFlowRow => ({
@@ -75,9 +92,13 @@ export function buildDataFlowsModel(report: Report): DataFlowsModel {
     evidenceCount: flow.evidenceRefs.length,
   }));
   const identified = flows.filter((flow) => flow.attributions.length > 0).length;
+  const thirdPartyConnections = selectThirdPartyConnections(report);
   return {
-    observationLabel: getRecipientObservationLabel(report.recipientObservationStatus),
-    state: blockState(report.recipientObservationStatus),
+    observationLabel: thirdPartyConnections === null
+      ? getRecipientObservationLabel(report.recipientObservationStatus)
+      : thirdPartyConnections.length === 0 ? REPORT_NOTES_COPY.noThirdPartyConnections : "",
+    state: thirdPartyConnections === null ? blockState(report.recipientObservationStatus) : "measured",
+    thirdPartyConnections,
     flows,
     attribution: { identified, total: flows.length, state: attributionState(identified, flows.length) },
     evidence: report.evidence.map((item) => ({

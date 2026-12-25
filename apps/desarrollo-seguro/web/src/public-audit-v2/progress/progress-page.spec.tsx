@@ -21,7 +21,6 @@ const stepNamed = (name: RegExp) =>
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
-const authorize = () => fireEvent.click(screen.getByRole("checkbox", { name: /^Confirmo que soy titular/u }));
 
 describe("PublicAuditV2ProgressPage", () => {
   it.each(["complete", "incomplete"] as const)("opens a %s report once", async (state) => {
@@ -210,19 +209,15 @@ describe("PublicAuditV2ProgressPage", () => {
     expect(screen.getByText(/La causa indicada aparece a continuación/u)).toBeInTheDocument();
   });
 
-  it("«Reintentar» no pide nada sin la casilla y lo explica junto a ella", async () => {
+  it("«Reintentar» no tiene casilla y dice qué hará, con el enlace a las condiciones", async () => {
     const loadJob = vi.fn().mockResolvedValue(snap({ state: "failed", finishedAt: "2026-12-15T10:01:00.000Z", failureCategory: null }));
-    const requestAnalysis = vi.fn();
-    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} requestApi={{ requestAnalysis }} navigate={vi.fn()} />);
+    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} requestApi={{ requestAnalysis: vi.fn() }} navigate={vi.fn()} />);
     await tick(0);
-    fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
-    await tick(0);
-    expect(requestAnalysis).not.toHaveBeenCalled();
-    const box = screen.getByRole("checkbox", { name: /^Confirmo que soy titular/u });
-    expect(box).toBeRequired();
-    expect(box).toHaveAttribute("aria-invalid", "true");
-    expect(box).toHaveAccessibleDescription("Debes confirmar que eres titular del sitio o que tienes autorización para solicitar este análisis. El análisis no se iniciará hasta que confirmes esta autorización.");
-    expect(box).toHaveFocus();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reintentar" })).toHaveAccessibleDescription(
+      "Al pulsar «Reintentar», visitaremos la web como lo haría cualquier persona y prepararemos un informe.");
+    expect(screen.getByRole("link", { name: "Condiciones de uso" }))
+      .toHaveAttribute("href", "/desarrollo-seguro/condiciones-de-uso.html");
   });
 
   it("«Reintentar» pide un único análisis del mismo dominio y navega al trabajo nuevo", async () => {
@@ -231,7 +226,6 @@ describe("PublicAuditV2ProgressPage", () => {
     const navigate = vi.fn();
     render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} requestApi={{ requestAnalysis }} navigate={navigate} />);
     await tick(0);
-    authorize();
     const button = screen.getByRole("button", { name: "Reintentar" });
     fireEvent.click(button);
     fireEvent.click(button);
@@ -249,7 +243,6 @@ describe("PublicAuditV2ProgressPage", () => {
     const navigate = vi.fn();
     render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} requestApi={{ requestAnalysis }} navigate={navigate} />);
     await tick(0);
-    authorize();
     fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
     await tick(0);
     expect(screen.getByRole("alert")).toHaveTextContent("Hay demasiados análisis en cola. Inténtalo de nuevo en unos minutos.");
