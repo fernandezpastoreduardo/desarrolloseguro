@@ -261,6 +261,28 @@ Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el
 8. **Integración.** Conexión tras la bandera, orden de etapas y recorrido completo. Depende de 5 y de 7.
 9. **Documentación para personas y limpieza.** Actualización de `doc/` y de `wanna-bes.md` solo con lo implementado. Depende de 8.
 
+## Productor: colector y ensamblado (ACC1-productor, 2026-12-24)
+
+Cierra las tareas 5 (colector) y el ensamblado de la 8, sin cablear el coordinador. Decisiones del agente, **pendientes de aprobación** salvo que se indique lo contrario.
+
+1. **Módulos.** Un módulo por responsabilidad en `apps/desarrollo-seguro/worker/src/`:
+   - `public-audit-v2-accessibility-load-evaluator.ts`: instantánea de página → seis resultados de comprobación (funciones puras ya existentes) → `PublicAuditAccessibilityLoadResultV1[]` con evidencia mínima.
+   - `public-audit-v2-accessibility-profile-measurement.ts`: dos cargas por perfil, tercera solo con `planAccessibilityThirdLoadChecksV1`, y `combineAccessibilityProfileConfirmationV1`.
+   - `public-audit-v2-accessibility-stage.ts`: móvil y escritorio, en serie, con el reloj y las referencias inyectadas. Devuelve `accessibilityMeasurements` en orden `[mobile, desktop]`.
+   - `public-audit-v2-accessibility-collector-playwright.ts`: único adaptador que toca el navegador.
+2. **Lectura de la página (una carga limpia, sin interacción).** Contexto nuevo por carga, navegación `load`, sin clics ni pulsaciones. La lectura combina:
+   - en la página: `lang` de `html`, `title`, metaetiqueta `viewport`, y por elemento etiqueta, atributos y si está oculto (`hidden`, `display:none`, `visibility:hidden`). Los valores de atributos solo viven en memoria y nunca salen a la evidencia;
+   - por CDP: `DOM.getFlattenedDocument` para vincular cada elemento con su `backendNodeId` (comprobando que la etiqueta coincide en cada posición) y `Accessibility.getFullAXTree` para el nombre accesible y su origen (`name.sources`). El origen se traduce así: `alt`, `aria-label`, `aria-labelledby`, `title`, `placeholder` tal cual; `relatedElement` → `label`; `contents` → `content`; sin nombre → `none`.
+   - Limitaciones: no mira iframes ni shadow DOM; no aplica heurísticas de muro de acceso. Se documenta en el informe del agente.
+3. **Variante de imágenes por carga.** Si hay alguna imagen visible sin `alt` que tenga `aria-label`, `aria-labelledby` o `title`, la carga usa `alt_attribute_only`; si no, `text_alternative`. Es una elección del agente: el texto de la spec no fija cómo se decide la variante antes de medir.
+4. **Causas de «no evaluable» y «error».**
+   - Respuesta HTTP ≥ 400 → `server_error` (`not_evaluable`).
+   - Fallo de navegación distinto de tiempo agotado → `server_error` (`not_evaluable`). Decisión del agente: un fallo de red del sitio no es un fallo de nuestra aplicación.
+   - Tiempo agotado de navegación → `time_limit` (`error`, así que la medición del perfil queda `not_measured_failed`).
+   - Cualquier excepción del colector (lanzamiento, CDP, lectura inconsistente) → las seis comprobaciones de esa carga en `error` con `internal_error`. **Nunca escapa del ensamblado.**
+5. **Cargas y perfiles.** Cada perfil hace las cargas 1 y 2. La tercera solo si el plan la pide, y en ese caso se pasan a la combinación solo las comprobaciones planificadas. Los perfiles usan la configuración de viewport de `PERFORMANCE_COLLECTOR_PROFILES`. El ensamblado no lanza: si algo falla, el perfil queda `not_measured_failed` y la tarjeta muestra «No evaluada».
+6. **Sin cableado en el flujo.** Este cambio no conecta el ensamblado al coordinador ni al compositor del informe, ni lee una bandera nueva. La tarjeta seguirá mostrando «No aplica» en producción hasta la tarea 8 completa. Motivo: el cableado toca el flujo del coordinador y la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED` aún es propuesta.
+
 ## Preguntas abiertas
 
 Cada pregunta indica qué tarea bloquea. Se formulan una por turno cuando el desarrollador decida abordar la tarea.
