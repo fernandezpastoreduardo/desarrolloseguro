@@ -148,8 +148,18 @@ function currentVerdict(options: PublicAuditV2PerformanceCollectorOptions): Verd
   return { kind: "budget", dimension };
 }
 
-function verdictOutcome(options: PublicAuditV2PerformanceCollectorOptions, verdict: Verdict): Outcome {
-  if (verdict.kind === "time") return failure(options, "time_limit", {});
+/**
+ * Resultado de un veredicto del presupuesto. Si el tiempo límite coincide con un error de un paso (`stepErrorClass`),
+ * se conserva su clase: sin ella, un tiempo agotado en la navegación y un error de protocolo darían el mismo resultado.
+ */
+function verdictOutcome(
+  options: PublicAuditV2PerformanceCollectorOptions,
+  verdict: Verdict,
+  stepErrorClass?: PerformanceErrorClass,
+): Outcome {
+  if (verdict.kind === "time") {
+    return failure(options, "time_limit", stepErrorClass === undefined ? {} : { errorClass: stepErrorClass });
+  }
   return {
     status: "not_measured_budget",
     profile: options.settings.profile,
@@ -165,7 +175,7 @@ function stepFailed(
   failed: { readonly errorClass: PerformanceErrorClass },
 ): Outcome {
   const verdict = currentVerdict(options);
-  if (verdict !== null) return verdictOutcome(options, verdict);
+  if (verdict !== null) return verdictOutcome(options, verdict, failed.errorClass);
   return failure(options, code, { errorClass: failed.errorClass });
 }
 

@@ -32,7 +32,10 @@ const CAUSE_LABELS: Record<string, string> = {
   model_unavailable: "El análisis asistido no estuvo disponible.",
   analysis_timeout: "Se agotó el tiempo disponible para el análisis.",
   persistence_failed: "No se pudo validar o guardar el informe.",
+  assisted_analysis_not_available: "El análisis asistido no forma parte de esta versión del informe; no afecta a la nota.",
   capture_observation_incomplete: "La observación de esta etapa no se completó: hay pasos que todavía no se han podido observar.",
+  // CUB2 A (provisional, dictamen pendiente: CUB-4): la rama aceptar y retirar no se ejecuta en esta versión.
+  accept_withdraw_not_executed_in_version: "No se ha ejecutado en esta versión.",
   capture_timeout: "La página no cargó dentro del tiempo disponible.",
   capture_protocol_failed: "El navegador de captura no pudo abrir o recorrer la página.",
   capture_budget_exceeded: "La observación superó los límites de peticiones o de tamaño y se detuvo.",
@@ -70,6 +73,10 @@ const LIMITATION_LABELS: Record<PublicAuditPublishedReportV1["limitations"][numb
   browser_capability_missing: "El entorno de navegador no pudo observar todas las capacidades.",
   consent_state_unavailable: "Algún estado de consentimiento no estuvo disponible.",
   no_destructive_actions_performed: "No se realizaron acciones destructivas.",
+  // Texto aprobado B5 (dictamen 40): comprobación fuera de versión, sin efecto en la nota.
+  accept_withdraw_not_executed_in_version: "Esta comprobación no se ha ejecutado en esta versión del informe y no afecta a la nota.",
+  // Texto aprobado B6 (dictamen 40): solo cuando hay dos candidatos a rechazar en el mismo gestor.
+  consent_reject_control_ambiguous: "Se localizaron dos controles candidatos a rechazar dentro del mismo gestor de consentimiento, pero no fue posible determinar cuál expresaba el rechazo. No se realizó ninguna interacción y la comprobación queda no concluyente.",
 };
 
 const LEGAL_CONDUCT_LABELS: Readonly<Record<string, string>> = {

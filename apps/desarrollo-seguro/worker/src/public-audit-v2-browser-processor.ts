@@ -15,6 +15,7 @@ import type {
 } from "./public-audit-v2-browser-observation-types.js";
 import {
   diagnoseBrowserFailure,
+  diagnoseAcceptWithdrawNotAttempted,
   diagnoseAfterRejectNotApplied,
   diagnoseBrowserObservationError,
   diagnoseNetworkBaselineMissing,
@@ -22,6 +23,8 @@ import {
   type PublicAuditV2BrowserDiagnostic,
 } from "./public-audit-v2-browser-diagnostic.js";
 import { assembleIncompleteProcessorResultV2 } from "./public-audit-v2-incomplete-result.js";
+import { resolvePublicAuditV2ConsentLocatorV2Enabled } from "./public-audit-v2-browser-config.js";
+import { rejectAmbiguityReportLimitationOf } from "./public-audit-v2-reject-ambiguity-limitation.js";
 import {
   createPublicAuditV2NetworkStage,
   type PublicAuditTransportRunnerV2,
@@ -100,6 +103,11 @@ export type PublicAuditV2BrowserProcessorDependencies = {
   createId?: () => string;
   /** Bandera de hechos de transporte (DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED). Apagada, la medición no cambia. */
   transportFactsEnabled?: boolean;
+  /**
+   * Bandera del localizador de consentimiento V2 (DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED). Ausente: se lee del
+   * entorno, igual que el paso de rechazo. Apagada, la ambigüedad del rechazo no entra en el informe.
+   */
+  consentLocatorV2Enabled?: boolean;
 };
 
 /**
@@ -111,6 +119,7 @@ export type PublicAuditV2BrowserProcessorDependencies = {
 export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2BrowserProcessorDependencies) {
   const dependencies = reportingActivity(options);
   const createId = dependencies.createId ?? randomUUID;
+  const locatorV2Enabled = dependencies.consentLocatorV2Enabled ?? resolvePublicAuditV2ConsentLocatorV2Enabled(process.env);
   const network = createPublicAuditV2NetworkStage({
     runner: dependencies.runner,
     now: dependencies.now ?? (() => new Date()),
@@ -149,6 +158,9 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
         const result = assembleIncompleteProcessorResultV2({
           measurement: assembled, capture, targetUrl: claim.targetUrl, captureCauseCode: browser.captureCauseCode, createId,
           ...(browser.diagnostic === undefined ? {} : { browserDiagnostic: browser.diagnostic }),
+          // CUB2 C: solo con la bandera encendida y dos candidatos en el mismo gestor; en otro caso el informe no cambia.
+          ...(locatorV2Enabled && rejectAmbiguityReportLimitationOf(browser.diagnostic?.rejectAmbiguity)
+            ? { rejectAmbiguityLimitation: true } : {}),
           ...(consent?.published === undefined ? {} : { consentStage: consent.published.consentStage }),
           ...(consent?.published === undefined ? {} : { nonExemptCookiesBeforeChoice: consent.published.nonExemptCookiesBeforeChoice }),
           ...(consent === undefined ? {} : { consentDiagnosis: consent.diagnosis }),
@@ -446,12 +458,22 @@ async function withBrowserObservation(
     };
   }
   // Con `afterReject` pedido, un estado no aplicado (o la ausencia de lectura) queda diagnosticado. No cambia el informe.
-  const afterRejectDiagnostic = dependencies.afterReject === true ? diagnoseAfterRejectNotApplied(afterReject) : undefined;
+  // CUB2: la rama aceptar y retirar no la ejecuta la canalización V2; se declara junto al estado del rechazo.
+  const afterRejectDiagnostic = dependencies.afterReject === true
+    ? withBranchDiagnostic(diagnoseAfterRejectNotApplied(afterReject))
+    : undefined;
   return {
     capture: { ...measurement.capture, browser, ...liCapture }, progressCode: "completed",
     consentCode: dependencies.afterReject === true ? "partial" : "unavailable",
     ...(afterRejectDiagnostic === undefined ? {} : { diagnostic: afterRejectDiagnostic }),
   };
+}
+
+/** Añade el código de la rama aceptar y retirar al diagnóstico del rechazo (CUB2). Sin diagnóstico de rechazo, no se añade nada. */
+function withBranchDiagnostic(diagnostic: PublicAuditV2BrowserDiagnostic | undefined): PublicAuditV2BrowserDiagnostic | undefined {
+  if (diagnostic === undefined) return undefined;
+  const branch = diagnoseAcceptWithdrawNotAttempted().codes;
+  return { ...diagnostic, codes: [...new Set([...diagnostic.codes, ...branch])] };
 }
 
 /**

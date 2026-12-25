@@ -1,10 +1,11 @@
-import { normalizeHostname } from "@desarrolloseguro/core";
+import { normalizeHostname, PUBLIC_AUDIT_ACCEPT_WITHDRAW_NOT_EXECUTED_CAUSE_V2 } from "@desarrolloseguro/core";
 
 export type PublicAuditNavigationBranchV2 = "reject" | "accept_withdraw";
 export type PublicAuditNavigationPhaseV2 = "before_consent" | "rejected" | "accepted" | "after_withdrawal";
 export type PublicAuditNavigationCheckpointV2 = "initial" | "after_action" | "after_reload";
 export type PublicAuditNavigationInitiatorV2 = "script" | "parser" | "other" | "unknown";
-export type PublicAuditNavigationCauseV2 = "capture_observation_incomplete" | "capture_protocol_failed" | "capture_budget_exceeded";
+export type PublicAuditNavigationCauseV2 = "capture_observation_incomplete" | "capture_protocol_failed" | "capture_budget_exceeded"
+  | "accept_withdraw_not_executed_in_version";
 
 type Attribution = {
   branch: PublicAuditNavigationBranchV2;
@@ -331,13 +332,20 @@ export function parsePublicAuditNavigationFactsV2(input: unknown): PublicAuditNa
   }
 }
 
+/** `accept_withdraw` no se ejecuta en esta versión: solo sus fases accepted y after_withdrawal admiten la causa propia. */
+function isNotExecutedCoverage(value: Record<string, unknown>): boolean {
+  return value.causeCode === PUBLIC_AUDIT_ACCEPT_WITHDRAW_NOT_EXECUTED_CAUSE_V2 && value.branch === "accept_withdraw" &&
+    (value.phase === "accepted" || value.phase === "after_withdrawal");
+}
+
 function parseCoverage(value: unknown): Coverage {
   if (!isRecord(value) || !exactKeys(value, ["branch", "phase", "checkpoint", "status", "causeCode"]) ||
       !isOneOf(["reject", "accept_withdraw"], value.branch) ||
       !isOneOf(["before_consent", "rejected", "accepted", "after_withdrawal"], value.phase) ||
       !isOneOf(["initial", "after_action", "after_reload"], value.checkpoint) ||
       !isOneOf(["complete", "incomplete"], value.status) ||
-      !isOneOf(["capture_observation_incomplete", "capture_protocol_failed", "capture_budget_exceeded"], value.causeCode) && value.causeCode !== null ||
+      !isOneOf(["capture_observation_incomplete", "capture_protocol_failed", "capture_budget_exceeded"], value.causeCode) &&
+        value.causeCode !== null && !isNotExecutedCoverage(value) ||
       value.status === "complete" && value.causeCode !== null || value.status === "incomplete" && value.causeCode === null ||
       !COVERAGE.some((row) => attributionKey(row) === attributionKey(value as unknown as Attribution))) invalid();
   return value as unknown as Coverage;

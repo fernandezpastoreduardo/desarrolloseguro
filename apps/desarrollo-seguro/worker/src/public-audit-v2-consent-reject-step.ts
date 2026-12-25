@@ -1,5 +1,8 @@
 import type { CDPSession } from "playwright";
-import { executePublicAuditConsentControlActionV1 } from "./public-audit-consent-control-action-v1.js";
+import {
+  executePublicAuditConsentControlActionV1,
+  type PublicAuditConsentControlActionCauseV1,
+} from "./public-audit-consent-control-action-v1.js";
 import {
   capturePublicAuditConsentUiV1,
   type PublicAuditConsentUiCaptureV1,
@@ -16,7 +19,12 @@ import type {
 } from "./public-audit-v2-browser-observation-types.js";
 import { PageLoadWatch } from "./public-audit-v2-browser-page-load-watch.js";
 import { projectCookies, readWebStorage } from "./public-audit-v2-browser-state-readers.js";
-import { locatePublicAuditV2RejectControl } from "./public-audit-v2-consent-reject-locator.js";
+import { resolvePublicAuditV2ConsentLocatorV2Enabled } from "./public-audit-v2-browser-config.js";
+import { describePublicAuditV2RejectAmbiguity } from "./public-audit-v2-consent-reject-ambiguity.js";
+import {
+  isPublicAuditV2RejectControlCandidateNode,
+  locatePublicAuditV2RejectControl,
+} from "./public-audit-v2-consent-reject-locator.js";
 import { createDivAwareConsentControlPage } from "./public-audit-v2-div-control-page.js";
 import { readDivRejectControlTargets, type DivRejectControlTarget } from "./public-audit-v2-div-control-reader.js";
 
@@ -40,6 +48,19 @@ const REJECT_CAPTURE_OPTIONS = {
   projection: "reject_controls",
 } as const;
 
+/**
+ * Opciones de captura del paso. Con la bandera del localizador V2 (CUB2) encendida, además se mide la visibilidad, la
+ * cobertura y el mecanismo de los botones y enlaces candidatos. Apagada, son exactamente las de siempre.
+ */
+function rejectCaptureOptions(locatorV2: boolean) {
+  return locatorV2
+    ? { ...REJECT_CAPTURE_OPTIONS, measureControls: { select: isPublicAuditV2RejectControlCandidateNode } }
+    : REJECT_CAPTURE_OPTIONS;
+}
+
+/** Opciones de la fábrica del paso. Sin valor explícito, la bandera se lee del entorno del proceso. */
+export type PublicAuditV2RejectStepOptions = { consentLocatorV2?: boolean };
+
 /** Diagnóstico seguro de una captura no completa: solo estado, causa cerrada y recuento. Nunca datos de la página. */
 export type PublicAuditV2RejectCaptureDiagnostic = {
   type: "public_audit_v2_reject_capture";
@@ -50,8 +71,24 @@ export type PublicAuditV2RejectCaptureDiagnostic = {
   projectedNodes: number;
 };
 
+/**
+ * B5: diagnóstico del paso de clic. Conserva la causa cerrada de la acción (`causeCode`) y, si no hay control, solo
+ * recuentos de la proyección. Nunca textos, etiquetas ni valores de la página. `causeCode` es null sin acción.
+ */
+export type PublicAuditV2RejectStepDiagnostic = {
+  type: "public_audit_v2_reject_step";
+  outcome: "control_not_found" | "click_not_applied" | "click_uncertain";
+  causeCode: PublicAuditConsentControlActionCauseV1 | null;
+  /** Nodos proyectados (incluidos los candidatos sin rol verificados). */
+  projectedNodes: number;
+  /** Nodos de la proyección con rol de botón o enlace. */
+  controlNodes: number;
+};
+
+export type PublicAuditV2RejectDiagnostic = PublicAuditV2RejectCaptureDiagnostic | PublicAuditV2RejectStepDiagnostic;
+
 /** Escritor del diagnóstico. Por defecto escribe una línea JSON en stderr, como el resto de diagnósticos del worker. */
-export type PublicAuditV2RejectDiagnosticWriter = (diagnostic: PublicAuditV2RejectCaptureDiagnostic) => void;
+export type PublicAuditV2RejectDiagnosticWriter = (diagnostic: PublicAuditV2RejectDiagnostic) => void;
 
 const writeStderrDiagnostic: PublicAuditV2RejectDiagnosticWriter = (diagnostic) => {
   process.stderr.write(`${JSON.stringify(diagnostic)}\n`);
@@ -61,14 +98,17 @@ const writeStderrDiagnostic: PublicAuditV2RejectDiagnosticWriter = (diagnostic) 
 export function createPublicAuditV2RejectAfterObserve(
   now: () => Date = () => new Date(),
   writeDiagnostic: PublicAuditV2RejectDiagnosticWriter = writeStderrDiagnostic,
+  options: PublicAuditV2RejectStepOptions = { consentLocatorV2: resolvePublicAuditV2ConsentLocatorV2Enabled(process.env) },
 ): PublicAuditV2AfterObserve {
-  return (context) => runRejectStep(context, now, writeDiagnostic);
+  const locatorV2 = options.consentLocatorV2 === true;
+  return (context) => runRejectStep(context, now, writeDiagnostic, locatorV2);
 }
 
 async function runRejectStep(
   context: PublicAuditV2AfterObserveContext,
   now: () => Date,
   writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
+  locatorV2: boolean,
 ): Promise<PublicAuditV2AfterReject> {
   const deadline = performance.now() + context.remainingMs;
   let session: CDPSession;
@@ -78,7 +118,7 @@ async function runRejectStep(
     return { status: "capture_failed" };
   }
   try {
-    return await rejectAndRead(context, session, deadline, now, writeDiagnostic);
+    return await rejectAndRead(context, session, deadline, now, writeDiagnostic, locatorV2);
   } finally {
     await session.detach().catch(() => undefined);
   }
@@ -90,9 +130,11 @@ async function rejectAndRead(
   deadline: number,
   now: () => Date,
   writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
+  locatorV2: boolean,
 ): Promise<PublicAuditV2AfterReject> {
   const { page, signal } = context;
-  const capture = await capturePublicAuditConsentUiV1({ page, session, ...REJECT_CAPTURE_OPTIONS });
+  const captureOptions = rejectCaptureOptions(locatorV2);
+  const capture = await capturePublicAuditConsentUiV1({ page, session, ...captureOptions });
   if (capture.status !== "complete") {
     writeDiagnostic(captureDiagnostic("before_click", capture));
     return { status: "capture_failed" };
@@ -102,9 +144,20 @@ async function rejectAndRead(
   // botón verificados en la página. Un fallo de lectura de esos candidatos no aborta: simplemente no aportan candidatos.
   let divTargets = await readDivRejectControlTargets(session, capture.viewport);
   const nodes = withDivTargets(capture.nodes, divTargets);
-  const location = locatePublicAuditV2RejectControl(nodes);
-  if (location.status === "not_found") return { status: "control_not_found" };
-  if (location.status === "ambiguous") return { status: "control_ambiguous" };
+  // CUB2: con la bandera encendida la visibilidad medida se evalúa contra el viewport de la captura; apagada, el localizador
+  // y la descripción usan `null` como siempre (sin viewport, ningún nodo medido cuenta).
+  const viewport = locatorV2 ? capture.viewport : null;
+  const location = locatePublicAuditV2RejectControl(nodes, viewport);
+  if (location.status === "not_found") {
+    writeDiagnostic(stepDiagnostic("control_not_found", null, nodes));
+    return { status: "control_not_found" };
+  }
+  if (location.status === "ambiguous") {
+    // CUB2: recuento y criterio cerrados (sin textos ni ids). Mismo argumento que el localizador, para que el detalle
+    // describa exactamente la decisión tomada. Si no se puede describir, queda el estado solo.
+    const ambiguity = describePublicAuditV2RejectAmbiguity(nodes, viewport);
+    return ambiguity === null ? { status: "control_ambiguous" } : { status: "control_ambiguous", ambiguity };
+  }
   const node = nodes[location.nodeIndex];
   if (node === undefined) return { status: "capture_failed" };
 
@@ -136,15 +189,21 @@ async function rejectAndRead(
       allowedIntents: [REJECT_INTENT],
       expectedPhase: "before_consent",
       captureCurrent: async () => {
-        const current = await capturePublicAuditConsentUiV1({ page, session, ...REJECT_CAPTURE_OPTIONS });
+        const current = await capturePublicAuditConsentUiV1({ page, session, ...captureOptions });
         if (current.status !== "complete") writeDiagnostic(captureDiagnostic("before_verify", current));
         divTargets = await readDivRejectControlTargets(session, current.viewport);
         return { ...current, nodes: withDivTargets(current.nodes, divTargets) };
       },
       signal,
     });
-    if (action.status === "not_applied") return { status: "click_not_applied" };
-    if (action.status === "uncertain") return { status: "click_uncertain" };
+    if (action.status === "not_applied") {
+      writeDiagnostic(stepDiagnostic("click_not_applied", action.causeCode, nodes));
+      return { status: "click_not_applied", causeCode: action.causeCode };
+    }
+    if (action.status === "uncertain") {
+      writeDiagnostic(stepDiagnostic("click_uncertain", action.causeCode, nodes));
+      return { status: "click_uncertain", causeCode: action.causeCode };
+    }
 
     watch.markLoaded();
     const loadOutcome = await watch.waitForLoad();
@@ -177,6 +236,20 @@ function withDivTargets(
   targets: ReadonlyArray<DivRejectControlTarget>,
 ): PublicAuditConsentUiCaptureV1["nodes"] {
   return [...nodes, ...targets.map((target) => ({ role: "button", text: target.label, states: {} }))];
+}
+
+function stepDiagnostic(
+  outcome: PublicAuditV2RejectStepDiagnostic["outcome"],
+  causeCode: PublicAuditV2RejectStepDiagnostic["causeCode"],
+  nodes: PublicAuditConsentUiCaptureV1["nodes"],
+): PublicAuditV2RejectStepDiagnostic {
+  return {
+    type: "public_audit_v2_reject_step",
+    outcome,
+    causeCode,
+    projectedNodes: nodes.length,
+    controlNodes: nodes.filter((node) => node.role === "button" || node.role === "link").length,
+  };
 }
 
 function captureDiagnostic(

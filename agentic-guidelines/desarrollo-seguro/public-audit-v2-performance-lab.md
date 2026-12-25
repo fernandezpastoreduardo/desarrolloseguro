@@ -75,7 +75,7 @@ Ninguna de estas propuestas es una decisión del usuario. Cada una queda como pr
 
 - Por perfil: 500 peticiones y 24 MiB recibidos (el dato medido de una carga real ronda 225 a 300 peticiones).
 - Agregado de la etapa: 1.000 peticiones y 48 MiB para los dos perfiles juntos.
-- Tiempo límite duro por perfil: 60 s desde el inicio del perfil.
+- Tiempo límite duro por perfil: 65 s desde el inicio del perfil (antes 60 s). Cambio aplicado en `nodo/PERF` con medición de laboratorio: en heraldo.es y talentoypersonas.com (móvil, 3 pasadas cada uno) la carga terminaba entre 57,2 y 58,4 s, y la ventana de observación de 5 s no cabía en 60 s, así que el perfil devolvía `time_limit` sin medir. 65 s = 58,4 s + 5 s + ~1,6 s de margen. Pendiente de confirmación del desarrollador.
 
 **Revisión pendiente del presupuesto (2026-12-19).** La spec de accesibilidad ([`public-audit-v2-accessibility.md`](public-audit-v2-accessibility.md)) añade cargas de confirmación dentro de esta etapa: dos por perfil y una tercera si hace falta. Esas cargas no pueden fallar por presupuesto, y el desarrollador autoriza ampliar el presupuesto de la etapa. Con ello la etapa pasa de 2 cargas a 4 (6 en el peor caso). **Los cupos de P6 deben revisarse y ampliarse para cubrir esas cargas.** Los valores de esta spec no se han cambiado; el nuevo presupuesto queda pendiente de decisión.
 

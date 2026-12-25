@@ -1,12 +1,19 @@
 import type { Locator } from "playwright";
 import type { PublicAuditCdpSessionV1 } from "./public-audit-cdp-network-interceptor-v1.js";
 import { readPublicAuditConsentDomIdsV1 } from "./public-audit-consent-dom-ids-v1.js";
+import { readPublicAuditV2ControlReadings } from "./public-audit-v2-consent-control-measure.js";
+import type { PublicAuditV2RejectControlMeasure } from "./public-audit-v2-consent-reject-visibility.js";
 
 const MAX_SCREENSHOT_BYTES = 512 * 1024;
 const MAX_NODES = 256;
 /** Proyección `reject_controls`: solo botones y enlaces, con presupuesto propio para no ocultar el banner. */
 const MAX_REJECT_CONTROL_NODES = 512;
 const MAX_TEXT_BYTES = 16 * 1024;
+/**
+ * B4 (INCREJ): tope de texto propio de `reject_controls`. Solo cuentan sus botones y enlaces; con 16 KB compartidos, una
+ * página con enlaces largos antes del banner cortaba la captura (heraldo.es). Sigue acotado: 64 KiB, y el tope de nodos.
+ */
+const MAX_REJECT_CONTROL_TEXT_BYTES = 64 * 1024;
 const MAX_TEXT_LENGTH = 512;
 const URL_PATTERN = /(?:https?:\/\/|www\.)[^\s<>"']+|\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s<>"']*)?/giu;
 const QUERY_PATTERN = /\?[^\s<>"']*/gu;
@@ -41,6 +48,12 @@ export type PublicAuditConsentUiNodeV1 = {
   states: Record<string, boolean>;
   /** Solo si la captura se pidió con `includeDomIds`. Sirve para localizar; nunca se publica ni se guarda. */
   domId?: string | null;
+  /** Solo si la captura pidió `measureControls` y el nodo fue seleccionado. Nunca se publica. */
+  measure?: PublicAuditV2RejectControlMeasure;
+  /** Solo junto con `measure`: clave interna del contenedor de consentimiento. Nunca se publica. */
+  mechanismKey?: string | null;
+  /** Solo si la captura se pidió con `includeBackendNodeIds`. Referencia viva del navegador; nunca se publica ni se guarda. */
+  backendNodeId?: number | null;
 };
 
 /**
@@ -64,10 +77,17 @@ export async function capturePublicAuditConsentUiV1(options: {
   phase?: PublicAuditConsentUiCaptureV1["phase"];
   /** Por defecto `false`: la salida no incluye `domId` y es idéntica a la captura sin identificadores. */
   includeDomIds?: boolean;
+  /** Por defecto `false`. Añade `backendNodeId` a botones y enlaces de una captura completa. */
+  includeBackendNodeIds?: boolean;
   /** Por defecto `true`. Con `false` no se toma ni se cuenta la captura de pantalla; `screenshot` sale `null`. */
   includeScreenshot?: boolean;
   /** Por defecto `standard`. */
   projection?: PublicAuditConsentUiProjectionV1;
+  /**
+   * Solo CUB2 (bandera del localizador V2). Mide visibilidad, cobertura y mecanismo de los botones y enlaces que `select`
+   * acepta. Sin esta opción la captura no cambia.
+   */
+  measureControls?: { select: (node: PublicAuditConsentUiNodeV1) => boolean };
 }): Promise<PublicAuditConsentUiCaptureV1> {
   const phase = options.phase ?? "before_consent";
   const viewport = readViewport(options.page);
@@ -82,6 +102,8 @@ export async function capturePublicAuditConsentUiV1(options: {
       return result(phase, "incomplete", "capture_budget_exceeded", viewport, null, projected.nodes);
     }
     if (options.includeDomIds === true) await attachDomIds(options.session, projected);
+    if (options.measureControls !== undefined) await attachControlReadings(options.session, projected, options.measureControls.select);
+    if (options.includeBackendNodeIds === true) attachBackendNodeIds(projected);
     return result(phase, "complete", null, viewport, screenshot, projected.nodes);
   } catch {
     return result(phase, "failed", "capture_protocol_failed", viewport, null, []);
@@ -106,11 +128,40 @@ type ProjectedTreeV1 = {
   exceeded: boolean;
 };
 
+/**
+ * Añade medición y mecanismo a los botones y enlaces seleccionados. Un nodo que no se puede medir queda no visible
+ * (fail-closed). Los nodos sin `backendDOMNodeId` no se miden y conservan su forma anterior.
+ */
+async function attachControlReadings(
+  session: PublicAuditCdpSessionV1,
+  projected: ProjectedTreeV1,
+  select: (node: PublicAuditConsentUiNodeV1) => boolean,
+): Promise<void> {
+  const targets: Array<{ index: number; backendNodeId: number }> = [];
+  projected.nodes.forEach((node, index) => {
+    const backendNodeId = projected.backendNodeIds[index];
+    if (typeof backendNodeId === "number" && select(node)) targets.push({ index, backendNodeId });
+  });
+  const readings = await readPublicAuditV2ControlReadings(session, targets);
+  for (const [index, reading] of readings) {
+    const node = projected.nodes[index];
+    if (node === undefined) continue;
+    node.measure = reading.measure;
+    node.mechanismKey = reading.mechanismKey;
+  }
+}
+
 /** Añade `domId` a cada nodo proyectado. Un fallo de lectura deja `null`; nunca aborta la captura. */
 async function attachDomIds(session: PublicAuditCdpSessionV1, projected: ProjectedTreeV1): Promise<void> {
   const read = await readPublicAuditConsentDomIdsV1({ session, backendNodeIds: projected.backendNodeIds });
   projected.nodes.forEach((node, index) => {
     node.domId = read.ids[index] ?? null;
+  });
+}
+
+function attachBackendNodeIds(projected: ProjectedTreeV1): void {
+  projected.nodes.forEach((node, index) => {
+    node.backendNodeId = projected.backendNodeIds[index] ?? null;
   });
 }
 
@@ -122,6 +173,7 @@ async function projectTree(
   if (!isRecord(value) || !Array.isArray(value.nodes)) throw new Error("public_audit_accessibility_tree_invalid");
   const rejectOnly = projection === "reject_controls";
   const nodeLimit = rejectOnly ? MAX_REJECT_CONTROL_NODES : MAX_NODES;
+  const textBudget = rejectOnly ? MAX_REJECT_CONTROL_TEXT_BYTES : MAX_TEXT_BYTES;
   const nodes: PublicAuditConsentUiNodeV1[] = [];
   const backendNodeIds: Array<number | null> = [];
   const visibilityChecks: Array<{ index: number; role: "checkbox" | "switch"; name: string }> = [];
@@ -137,7 +189,7 @@ async function projectTree(
       .replace(QUERY_PATTERN, "[consulta omitida]");
     const text = truncateUtf8(rawText, MAX_TEXT_LENGTH);
     const bytes = Buffer.byteLength(text, "utf8");
-    if (nodes.length >= nodeLimit || textBytes + bytes > MAX_TEXT_BYTES) {
+    if (nodes.length >= nodeLimit || textBytes + bytes > textBudget) {
       exceeded = true;
       break;
     }

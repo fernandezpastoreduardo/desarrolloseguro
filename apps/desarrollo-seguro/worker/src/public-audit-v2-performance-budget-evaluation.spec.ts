@@ -33,7 +33,7 @@ describe("evaluatePerformanceProfileBudget", () => {
       budget.recordReceivedBytes(24 * 1024 * 1024 + 1);
     }],
     ["time", (budget) => {
-      budget.observeTime(60_001);
+      budget.observeTime(65_001);
     }],
   ])("un exceso por %s se informa como not_measured_budget y con su cupo", (dimension, exhaust) => {
     const budget = stageWith().openProfile("mobile", 0);

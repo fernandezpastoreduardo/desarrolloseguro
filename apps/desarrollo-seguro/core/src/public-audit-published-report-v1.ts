@@ -334,8 +334,12 @@ function validateComposition(input: {
     if (!input.timeline.some(({ stage, state }) => stage === missing.stage && state !== "complete") ||
         !input.diagnostics.diagnostics.some(({ stage, code, controlId }) => stage === missing.stage && code === missing.causeCode && controlId === missing.controlId)) invalid();
   }
+  // Mismo criterio que el run: Luna informativa (omitida) y captura incompleta declarada en la cobertura son admisibles.
+  const declaredStages = new Set(input.coverage.unobserved.map(({ stage }) => stage));
   if (input.status === "complete" && (input.timeline.length !== PUBLIC_AUDIT_PUBLISHED_STAGES_V1.length ||
-      input.timeline.some(({ state }) => state !== "complete") || input.coverage.essentialObservationStatus !== "complete")) invalid();
+      input.timeline.some(({ stage, state }) => state !== "complete" &&
+        !(stage === "luna_analysis" && state === "skipped") && !(stage === "capture" && declaredStages.has("capture"))) ||
+      input.coverage.essentialObservationStatus !== "complete")) invalid();
   if (input.status === "incomplete" && input.timeline.every(({ state }) => state === "complete") &&
       input.coverage.essentialObservationStatus === "complete" && input.coverage.unobserved.length === 0) invalid();
   if (input.score.state === "scored" && input.coverage.essentialObservationStatus !== "complete") invalid();

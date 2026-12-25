@@ -41,6 +41,14 @@ const REJECT_MATCHER = createPublicAuditV2ControlMatcher(
 );
 
 /**
+ * Indica si un nodo es candidato de rechazo por rol, nombre o identificador, sin mirar su medición (CUB2). Lo usa la captura
+ * para decidir qué botones se miden. Función pura.
+ */
+export function isPublicAuditV2RejectControlCandidateNode(node: PublicAuditV2RejectLocatorNode): boolean {
+  return selectPublicAuditV2ConsentControlCandidates([{ ...node, measure: undefined }], REJECT_MATCHER, null).length === 1;
+}
+
+/**
  * Localiza los controles de rechazo por mecanismo. Candidato = rol permitido, (nombre normalizado en la lista cerrada o
  * identificador DOM exacto en la lista cerrada) y visible según `isPublicAuditV2ConsentControlVisible` cuando hay medición.
  * Los candidatos visibles se agrupan por mecanismo; cada mecanismo con un único candidato aporta un control. Un mecanismo

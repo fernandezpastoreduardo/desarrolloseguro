@@ -485,3 +485,11 @@ Alcance pendiente de diseñar:
 - **Sin códigos internos:** no mostrar al usuario códigos como `lease_expired`.
 
 Decisión provisional (2026-12-24): con el worker vivo, 5 minutos sin avanzar es fallo y el reintento es manual (un worker caído o un despliegue se reintentan solos); hecho en `agentic-guidelines/desarrollo-seguro/public-audit-v2-stalled-job.md`. Texto ERR-1 resuelto (dictamen n.º 33). Pendiente: el sondeo de estado.
+
+## Rama «aceptar y retirar» en la canalización V2 (CUB2, 2026-12-25)
+
+Aplazado por decisión del desarrollador (modal, 2026-12-25): la rama de aceptar y retirar no se ejecuta en la canalización
+V2. Hoy sus fases «aceptada» y «tras retirar» quedan sin alcanzar. Alcance pendiente, fuera del básico. En diagnósticos e
+informe debe salir como «no ejecutada en esta versión», con estado propio: ni fallo de etapa, ni incompleta, ni hueco de
+cobertura. No afecta a que el informe sea completo ni a la nota. Textos provisionales en
+`agentic-guidelines/desarrollo-seguro/textos-a-comprobar-por-el-abogado.md`.
