@@ -14,7 +14,7 @@ import {
   type PublicAuditV2BrowserRunInput,
 } from "./public-audit-v2-browser-run-contract.js";
 import { PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES } from "./public-audit-v2-browser-run-contract.js";
-import { notMeasuredPerformanceRows } from "./public-audit-v2-performance-run.js";
+import { notMeasuredPerformanceRows, runPublicAuditV2PerformanceRun } from "./public-audit-v2-performance-run.js";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import { privacyBrowserArguments, PUBLIC_AUDIT_V2_BROWSER_ENTRYPOINT } from "./runtime-container-arguments.js";
 
@@ -45,6 +45,7 @@ const observation: PublicAuditV2BrowserObservation = {
 
 const behavior = {
   browserOutput: undefined as string | undefined,
+  browserStderr: "",
   browserExitCode: 0,
   browserSpawnError: false,
   proxyStatsLine: true,
@@ -64,6 +65,7 @@ function resetBehavior(): void {
   browserStdin = "";
   Object.assign(behavior, {
     browserOutput: undefined,
+    browserStderr: "",
     browserExitCode: 0,
     browserSpawnError: false,
     proxyStatsLine: true,
@@ -110,7 +112,7 @@ beforeEach(() => {
           queueMicrotask(() => child.emit("error", new Error("spawn detail")));
           return;
         }
-        child.finish(behavior.browserExitCode, behavior.browserOutput ?? `${JSON.stringify({ protocolVersion: 1, requestId: REQUEST_ID, observation })}\n`);
+        child.finish(behavior.browserExitCode, behavior.browserOutput ?? `${JSON.stringify({ protocolVersion: 1, requestId: REQUEST_ID, observation })}\n`, behavior.browserStderr);
       });
       return child;
     }
@@ -446,5 +448,84 @@ describe("runPublicAuditV2BrowserObservation: progreso en curso (E-2)", () => {
     expect(onPhase).not.toHaveBeenCalled();
     expect(error).toBeInstanceOf(PublicAuditV2BrowserRunFailedError);
     expect(removals()).toHaveLength(3);
+  });
+});
+
+/* PERFLOG: en la pila real el ejecutor corre en un contenedor y su stderr solo llega al registro si el coordinador lo reenvía. */
+describe("rendimiento: diagnóstico por perfil en el registro del coordinador", () => {
+  const performanceWithJob = (): PublicAuditV2BrowserRunInput => parsePublicAuditV2BrowserRunInput({
+    protocolVersion: 1, requestId: REQUEST_ID, jobId: JOB_ID, targetUrl: TARGET_URL, budget: BUDGET, performance: true,
+  });
+  const performanceOutput = (): string => `${JSON.stringify({
+    protocolVersion: 1,
+    requestId: REQUEST_ID,
+    performanceMeasurements: notMeasuredPerformanceRows(
+      { mobile: "3f0c9a52-1d7e-4b8a-9c3e-2a6f5d4b1e10", desktop: "8d1e2f3a-4b5c-4d6e-8f70-123456789abc" },
+      "2026-12-19T10:00:00.000Z",
+    ),
+  })}\n`;
+
+  /** Lo que el ejecutor real escribe en su stderr cuando Chromium no arranca. */
+  async function executorStderr(): Promise<string> {
+    const write = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      await runPublicAuditV2PerformanceRun({
+        targetUrl: TARGET_URL,
+        proxyUrl: "http://10.0.0.5:3128",
+        launcher: (async () => { throw new Error(`launch ${TARGET_URL}`); }) as never,
+      });
+      return write.mock.calls.map((call) => String(call[0])).join("");
+    } finally {
+      write.mockRestore();
+    }
+  }
+
+  async function profileLinesOf(input: PublicAuditV2BrowserRunInput): Promise<{ lines: Record<string, unknown>[]; all: string }> {
+    const write = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      await runPublicAuditV2BrowserObservation(OPTIONS, input, new AbortController().signal).catch(() => undefined);
+      const written = write.mock.calls.map((call) => String(call[0]));
+      return {
+        lines: written.filter((line) => line.includes("public_audit_v2_performance_profile"))
+          .map((line) => JSON.parse(line) as Record<string, unknown>),
+        all: written.join(""),
+      };
+    } finally {
+      write.mockRestore();
+    }
+  }
+
+  it("reenvía las líneas del ejecutor con la identidad de la petición y descarta el resto de su stderr", async () => {
+    behavior.browserStderr = `Error en ${TARGET_URL}\n{"type":"public_audit_v2_performance_profile","url":"${TARGET_URL}"}\n${await executorStderr()}`;
+    behavior.browserOutput = performanceOutput();
+
+    const { lines, all } = await profileLinesOf(performanceWithJob());
+
+    expect(lines).toEqual(["mobile", "desktop"].map((profile) => expect.objectContaining({
+      profile, code: "run_failed", errorClass: "other", limitMs: 65_000, requestId: REQUEST_ID, jobId: JOB_ID,
+    })));
+    expect(all).not.toContain("example.org");
+  });
+
+  it("si la ejecución entera falla en el coordinador, escribe una línea por perfil con la causa, el tiempo y el límite", async () => {
+    behavior.browserOutput = performanceOutput();
+    behavior.proxyBudgetExceeded = true;
+
+    const { lines, all } = await profileLinesOf(performanceWithJob());
+
+    expect(lines).toEqual(["mobile", "desktop"].map((profile) => ({
+      type: "public_audit_v2_performance_profile", profile, code: "run_failed", failureCode: "proxy_budget_exceeded",
+      errorClass: null, budgetDimension: null, elapsedMs: expect.any(Number), limitMs: 245_000,
+      requestId: REQUEST_ID, jobId: JOB_ID,
+    })));
+    expect(all).not.toContain("example.org");
+  });
+
+  it("una observación sin rendimiento que falla no escribe líneas de perfil", async () => {
+    behavior.proxyBudgetExceeded = true;
+
+    const { lines } = await profileLinesOf(input());
+
+    expect(lines).toEqual([]);
   });
 });
