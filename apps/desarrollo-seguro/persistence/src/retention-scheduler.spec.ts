@@ -36,7 +36,7 @@ describe("report retention scheduler", () => {
     await expect(runRetentionCycle({ query }, () => now)).resolves.toBe(4);
     expect(query).toHaveBeenCalledWith(
       "SELECT public.ds_purge_expired_reports($1) AS deleted_rows",
-      [new Date(now.getTime() - RETENTION_WINDOW_MS)],
+      [new Date(now.getTime() - RETENTION_WINDOW_MS - ONE_MINUTE_MS)],
     );
   });
 
@@ -47,7 +47,7 @@ describe("report retention scheduler", () => {
     await expect(runInactivePublicReportCleanup({ query }, () => now)).resolves.toBe(3);
     expect(query).toHaveBeenCalledWith(
       "SELECT public.ds_purge_inactive_public_reports($1) AS deleted_rows",
-      [new Date(now.getTime() - PUBLIC_INACTIVITY_WINDOW_MS)],
+      [new Date(now.getTime() - PUBLIC_INACTIVITY_WINDOW_MS - ONE_MINUTE_MS)],
     );
   });
 
@@ -134,9 +134,32 @@ describe("report retention scheduler", () => {
     });
 
     await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
-    expect(onError).toHaveBeenCalledWith("retention_cycle_failed");
+    expect(onError).toHaveBeenCalledWith("retention_reports_purge_failed");
     await vi.advanceTimersByTimeAsync(RETENTION_INTERVAL_MS);
     await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(8));
+
+    controller.abort();
+    await scheduler;
+  });
+
+  it("reports each failing stage with its own safe category and still runs the others", async () => {
+    vi.useFakeTimers();
+    const query = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("sensitive database detail"))
+      .mockRejectedValueOnce(new Error("sensitive database detail"))
+      .mockResolvedValue({ rows: [{ deleted_rows: 0, cleared_rows: 2 }] });
+    const onError = vi.fn();
+    const onSuccess = vi.fn();
+    const controller = new AbortController();
+    const scheduler = runRetentionScheduler({ query }, { signal: controller.signal, onError, onSuccess });
+
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(2));
+    expect(onError).toHaveBeenNthCalledWith(1, "retention_reports_purge_failed");
+    expect(onError).toHaveBeenNthCalledWith(2, "retention_inactive_purge_failed");
+    // Cuatro etapas: informes, inactividad, categorías de fallo y dominios sin uso.
+    expect(query).toHaveBeenCalledTimes(4);
+    expect(onSuccess).not.toHaveBeenCalled();
 
     controller.abort();
     await scheduler;

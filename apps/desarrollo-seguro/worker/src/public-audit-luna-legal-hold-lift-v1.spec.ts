@@ -76,7 +76,7 @@ describe("registro del levantamiento: resultado levantar", () => {
     expect(record.ordinaryRemainingDays).toBe(17);
   });
 
-  it("registra plazo null cuando la evidencia sigue publicada sin retirar", () => {
+  it("evidencia publicada sin retirar: el plazo ordinario es publicación más 90 días", () => {
     const { record } = registerPublicAuditLunaLegalHoldLiftV1(
       baseRequest({
         ordinary: {
@@ -87,8 +87,8 @@ describe("registro del levantamiento: resultado levantar", () => {
         },
       }),
     );
-    expect(record.ordinaryExpiresAt).toBeNull();
-    expect(record.ordinaryRemainingDays).toBeNull();
+    expect(record.ordinaryExpiresAt).toBe("2027-04-10T00:00:00.000Z");
+    expect(record.ordinaryRemainingDays).toBe(0);
   });
 
   it("exige fecha de revisión jurídica", () => {

@@ -190,3 +190,15 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+// Marca de rectificación: borde de acento y texto normal, para que se vea antes del veredicto.
+.ds-audit-report__rectification {
+  margin-bottom: tk.$space-l;
+  padding: tk.$space-m tk.$space-l;
+  border: 2px solid var(--ds-accent);
+  border-radius: tk.$radius-card;
+
+  p:last-child {
+    margin-bottom: 0;
+  }
+}

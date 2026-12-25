@@ -17,7 +17,7 @@ function job(overrides: Partial<PublicAuditV2Job>): PublicAuditV2Job {
   return {
     jobId: "7f8f3c52-5d0e-4e0a-9c1e-1d2f3a4b5c6d", hostname: "example.com", state: "running",
     queuedAt: "2026-12-19T10:00:00.000Z", startedAt: "2026-12-19T10:01:00.000Z", finishedAt: null,
-    progress: null, errorCode: null, failureCategory: null, reportId: null, ...overrides,
+    progress: null, errorCode: null, failureCategory: null, failureStage: null, reportId: null, ...overrides,
   };
 }
 
@@ -34,6 +34,25 @@ describe("presentProgress", () => {
     expect(view.steps.every((step) => step.status === "pending" && step.statusLabel === "Pendiente")).toBe(true);
     expect(view.elapsedMs).toBeNull();
     expect(view.openReport).toBeNull();
+  });
+
+  // T4 (FLW2): el paso que contiene `failureStage` queda «No se completó»; antes, «Superado»; después, «Pendiente».
+  it.each([
+    ["target_resolution", "connection"], ["deterministic_checks", "connection"], ["capture", "capture"],
+    ["consent", "consent"], ["luna_analysis", "report"], ["assembly", "report"],
+  ] as const)("marks the step of failure stage %s as not completed", (failureStage, step) => {
+    const view = presentProgress(
+      job({ state: "failed", finishedAt: "2026-12-19T10:02:00.000Z", errorCode: "capture_failed", failureCategory: "timeout_global", failureStage }),
+      NOW,
+    );
+    const at = PROGRESS_STEP_IDS.indexOf(step);
+    expect(view.steps.map((item) => item.status)).toEqual(PROGRESS_STEP_IDS.map((_id, index) => (index < at ? "passed" : index === at ? "failed" : "pending")));
+    expect(view.steps[at]?.statusLabel).toBe("No se completó");
+  });
+
+  it("keeps every step as unknown when a failed job has no failure stage", () => {
+    const view = presentProgress(job({ state: "failed", finishedAt: "2026-12-19T10:02:00.000Z", errorCode: "capture_failed", failureStage: null }), NOW);
+    expect(view.steps.every((step) => step.status === "unknown")).toBe(true);
   });
 
   const FASES = [

@@ -1,0 +1,140 @@
+-- R1 / decisión del coordinador (2026-12-24) sobre dictámenes 34 (A1), 35 (1) y 36 (6.b).
+-- A los 90 días la purga elimina solo la EVIDENCIA (informe completo). El resumen (identificador, hostname, fecha,
+-- resultado, versión de reglas y huella) se conserva en la tabla interna, sin acceso de ningún rol de ejecución.
+-- La API pública lo muestra solo entre 90 días y 12 meses, si no está sustituido: lo decide ds_read_public_audit_report_summary (106).
+-- Cambios respecto de 106:
+--   1. Todo informe vencido genera resumen, también los policy v1 y los de código de resumen no estándar (antes se borraban sin resumen).
+--   2. summary_code pasa a admitir NULL: informe sin código; no se inventa un valor.
+--   3. La purga ya no borra resúmenes a los 12 meses ni al ser sustituidos: quedan en la tabla interna.
+--   4. El registro interno se borra 5 años después de la ventana pública de 12 meses (total: 6 años desde
+--      la publicación). Plazo PROVISIONAL, decisión confirmada; duda en textos-a-comprobar-por-el-abogado.md.
+--      Un resumen con hold activo sobre su informe no se borra. Constante única: ds_internal_summary_retention().
+-- Repetible: CREATE OR REPLACE y DROP NOT NULL son idempotentes. No reescribe 085 ni 106.
+-- Depende de 106. Lista en run-migrations.ts.
+
+ALTER TABLE public.ds_public_audit_report_summaries
+  ALTER COLUMN summary_code DROP NOT NULL;
+
+-- Constante única del plazo interno del resumen, contado desde el fin de la ventana pública de 12 meses.
+-- Para cambiar el plazo, cambiar solo este valor (y su nota en la spec y en textos-a-comprobar-por-el-abogado.md).
+CREATE OR REPLACE FUNCTION public.ds_internal_summary_retention()
+RETURNS interval
+LANGUAGE sql
+IMMUTABLE
+AS $$
+  SELECT interval '5 years'
+$$;
+REVOKE ALL ON FUNCTION public.ds_internal_summary_retention() FROM PUBLIC;
+
+-- 1. Fuente del resumen: sin filtro de política ni de código (antes solo v2 con cinco códigos).
+CREATE OR REPLACE VIEW public.ds_public_audit_report_summary_source AS
+SELECT reports.id AS report_id, reports.hostname, reports.profile_version, reports.status, reports.completed_at,
+  reports.report_json->>'summaryCode' AS summary_code,
+  CASE
+    WHEN http_note.applies THEN NULL
+    WHEN reports.report_json ? 'scoreV3' THEN (reports.report_json#>>'{scoreV3,score}')::integer
+    WHEN reports.report_json#>>'{score,state}' = 'scored'
+      AND reports.report_json#>>'{coverage,essentialObservationStatus}' = 'complete'
+      THEN (reports.report_json#>>'{score,value}')::integer
+  END AS score_value,
+  CASE WHEN reports.report_json ? 'scoreV3' THEN 'current' ELSE 'previous' END AS methodology,
+  CASE
+    WHEN http_note.applies THEN 'provisional_http'
+    WHEN reports.report_json#>>'{scoreV3,score}' IS NOT NULL
+      AND reports.report_json#>>'{scoreV3,provisional}' = 'true' THEN 'provisional'
+  END AS score_note,
+  encode(sha256(convert_to(public.ds_canonical_json_v1(reports.report_json), 'UTF8')), 'hex') AS report_sha256
+FROM public.ds_public_audit_reports AS reports
+CROSS JOIN LATERAL (
+  SELECT reports.report_json#>>'{coverage,essentialObservationStatus}' IS DISTINCT FROM 'complete'
+    AND EXISTS (
+      SELECT 1 FROM jsonb_array_elements(COALESCE(reports.report_json->'findings', '[]'::jsonb)) AS finding
+      WHERE finding->>'findingCode' = 'https_redirect_missing' AND finding->>'status' = 'accredited'
+        AND finding->>'severity' = 'grave'
+    )
+    AND EXISTS (
+      SELECT 1 FROM jsonb_array_elements(COALESCE(reports.report_json->'evidence', '[]'::jsonb)) AS evidence
+      WHERE evidence->>'type' = 'transport_http_homepage' AND evidence->'statusCode' = '200'::jsonb
+    ) AS applies
+) AS http_note;
+REVOKE ALL ON public.ds_public_audit_report_summary_source FROM PUBLIC, ds_read;
+
+-- 2. Purga de 90 días: resume todo lo vencido, con hold o sin él, y después borra la evidencia.
+CREATE OR REPLACE FUNCTION public.ds_purge_expired_reports(p_cutoff timestamptz)
+RETURNS integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, public
+AS $$
+DECLARE
+  deleted_rows integer;
+  total_deleted integer := 0;
+BEGIN
+  IF p_cutoff > now() - interval '90 days' THEN
+    RAISE EXCEPTION 'report_retention_window_not_reached';
+  END IF;
+
+  DELETE FROM public.ds_scan_metrics AS metrics
+  USING public.ds_scan_runs AS runs
+  WHERE metrics.run_id = runs.id AND runs.completed_at < p_cutoff;
+  GET DIAGNOSTICS deleted_rows = ROW_COUNT;
+  total_deleted := total_deleted + deleted_rows;
+
+  DELETE FROM public.ds_check_results AS checks
+  USING public.ds_scan_runs AS runs
+  WHERE checks.run_id = runs.id AND runs.completed_at < p_cutoff;
+  GET DIAGNOSTICS deleted_rows = ROW_COUNT;
+  total_deleted := total_deleted + deleted_rows;
+
+  DELETE FROM public.ds_scan_runs WHERE completed_at < p_cutoff;
+  GET DIAGNOSTICS deleted_rows = ROW_COUNT;
+  total_deleted := total_deleted + deleted_rows;
+
+  -- Resumen de todo informe vencido, antes de borrar su evidencia. Sin filtro de sustitución: el resumen queda interno.
+  INSERT INTO public.ds_public_audit_report_summaries
+    (report_id, hostname, profile_version, status, completed_at, summary_code, score_value, methodology, score_note,
+     report_sha256)
+  SELECT source.report_id, source.hostname, source.profile_version, source.status, source.completed_at,
+    source.summary_code, source.score_value, source.methodology, source.score_note, source.report_sha256
+  FROM public.ds_public_audit_report_summary_source AS source
+  WHERE source.completed_at < p_cutoff
+  ON CONFLICT (report_id) DO NOTHING;
+
+  -- Con hold activo, la parte afectada va a su expediente; nunca queda como informe ordinario.
+  INSERT INTO public.ds_public_audit_report_hold_files
+    (report_id, hostname, completed_at, report_json, run_json, capture_facts_json, report_sha256)
+  SELECT reports.id, reports.hostname, reports.completed_at, reports.report_json, reports.run_json,
+    reports.capture_facts_json,
+    encode(sha256(convert_to(public.ds_canonical_json_v1(reports.report_json), 'UTF8')), 'hex')
+  FROM public.ds_public_audit_reports AS reports
+  WHERE reports.completed_at < p_cutoff
+    AND EXISTS (
+      SELECT 1 FROM public.ds_public_audit_evidence_retention AS retention
+      WHERE retention.report_id = reports.id AND retention.hold_status = 'active'
+    )
+  ON CONFLICT (report_id) DO NOTHING;
+
+  -- Evidencia: el informe completo sale a los 90 días. El resumen ya está guardado arriba.
+  DELETE FROM public.ds_public_audit_reports WHERE completed_at < p_cutoff;
+  GET DIAGNOSTICS deleted_rows = ROW_COUNT;
+  total_deleted := total_deleted + deleted_rows;
+
+  -- Registro interno: fuera 5 años después de la ventana pública de 12 meses. Con hold activo, no se borra.
+  DELETE FROM public.ds_public_audit_report_summaries AS summaries
+  WHERE summaries.completed_at < now() - interval '12 months' - public.ds_internal_summary_retention()
+    AND NOT EXISTS (
+      SELECT 1 FROM public.ds_public_audit_evidence_retention AS retention
+      WHERE retention.report_id = summaries.report_id AND retention.hold_status = 'active'
+    );
+  -- Sus filas no entran en el valor devuelto (que sigue contando informes, runs, checks y métricas).
+
+  -- El expediente dura lo que dure el hold.
+  DELETE FROM public.ds_public_audit_report_hold_files AS files
+  WHERE NOT EXISTS (
+    SELECT 1 FROM public.ds_public_audit_evidence_retention AS retention
+    WHERE retention.report_id = files.report_id AND retention.hold_status = 'active'
+  );
+  RETURN total_deleted;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.ds_purge_expired_reports(timestamptz) FROM PUBLIC;

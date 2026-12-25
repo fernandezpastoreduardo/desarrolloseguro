@@ -6,7 +6,7 @@ import {
 
 describe("scheduler notifications", () => {
   it("accepts only the allowlisted categories", () => {
-    expect(isSchedulerNotificationCategory("retention_cycle_failed")).toBe(true);
+    expect(isSchedulerNotificationCategory("retention_reports_purge_failed")).toBe(true);
     expect(isSchedulerNotificationCategory("certification_scheduler_failed")).toBe(true);
     expect(isSchedulerNotificationCategory("retention_cycle_completed")).toBe(true);
     expect(isSchedulerNotificationCategory("database-password")).toBe(false);
