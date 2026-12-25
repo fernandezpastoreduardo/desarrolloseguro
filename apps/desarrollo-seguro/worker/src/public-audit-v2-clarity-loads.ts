@@ -24,9 +24,11 @@ function readLoad({ thirdPartyRequests }: PublicAuditV2BrowserObservation): Publ
   const requests = thirdPartyRequests.filter(isClarityRequest);
   const decoded = requests.filter(({ attemptedCategories }) => attemptedCategories !== undefined);
   const attempted = new Set(decoded.flatMap(({ attemptedCategories }) => attemptedCategories ?? []));
+  // `[]`: hubo un envío abortado sin datos identificables; `null`: no hubo envío que abortar.
+  const aborted = requests.some(({ documentedEndpoint, outcome }) => documentedEndpoint !== undefined && outcome === "blocked");
   return {
     requestObserved: requests.length > 0,
-    categories: decoded.length === 0 ? null : PUBLIC_AUDIT_ATTEMPTED_CATEGORIES_V1.filter((category) => attempted.has(category)),
+    categories: decoded.length === 0 && !aborted ? null : PUBLIC_AUDIT_ATTEMPTED_CATEGORIES_V1.filter((category) => attempted.has(category)),
   };
 }
 

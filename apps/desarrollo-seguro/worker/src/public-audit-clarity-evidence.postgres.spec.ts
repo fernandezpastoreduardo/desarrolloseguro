@@ -1,5 +1,5 @@
 /**
- * Evidencia de Clarity de extremo a extremo en PostgreSQL (migración 106): publicar con el registro cifrado en la misma
+ * Evidencia de Clarity de extremo a extremo en PostgreSQL (migración 111): publicar con el registro cifrado en la misma
  * transacción, acceso registrado, conservación y purga (detalle 90 días, resumen 365). Datos sintéticos.
  */
 import { randomBytes, randomUUID } from "node:crypto";
@@ -63,7 +63,7 @@ function clarityAggregate(hostname: string) {
     sealed: createClarityEvidenceSealer(KEY)({ runId: run.runId, result: "failed" }, items) };
 }
 
-describePostgres.sequential("evidencia de Clarity PostgreSQL (migración 106)", () => {
+describePostgres.sequential("evidencia de Clarity PostgreSQL (migración 111)", () => {
   let admin: Pool;
   let worker: Pool;
   const hostname = `clarity-${randomUUID().replaceAll("-", "")}.example.org`;
@@ -89,9 +89,8 @@ describePostgres.sequential("evidencia de Clarity PostgreSQL (migración 106)", 
     : `SELECT count(*)::integer AS n FROM public.ds_public_audit_clarity_evidence_detail AS d
        JOIN public.ds_public_audit_clarity_evidence AS e USING (evidence_ref) WHERE e.report_id = $1`,
     [published.report.reportId])).rows[0]!.n;
-  const purge = (detailDays: number, summaryDays: number) => admin.query(
-    "SELECT public.ds_purge_public_audit_clarity_evidence(now() - make_interval(days => $1), now() - make_interval(days => $2))",
-    [detailDays, summaryDays]);
+  const purge = (days: number) => admin.query(
+    "SELECT public.ds_purge_public_audit_clarity_evidence(now() - make_interval(days => $1))", [days]);
   const age = (days: number) => admin.query(
     "UPDATE public.ds_public_audit_clarity_evidence SET created_at = now() - make_interval(days => $2) WHERE report_id = $1",
     [published.report.reportId, days]);
@@ -142,17 +141,21 @@ describePostgres.sequential("evidencia de Clarity PostgreSQL (migración 106)", 
       .rejects.toThrow("public_audit_clarity_evidence_access_immutable");
   });
 
-  it("purga el detalle a los 90 días y el resumen a los 365, salvo conservación activa", async () => {
-    await expect(purge(89, 365)).rejects.toThrow("public_audit_clarity_evidence_retention_window_not_reached");
-    await expect(purge(90, 364)).rejects.toThrow("public_audit_clarity_evidence_retention_window_not_reached");
+  it("purga el detalle a los 90 días y el resumen solo cuando su informe ya no existe, salvo conservación", async () => {
+    await expect(purge(89)).rejects.toThrow("public_audit_clarity_evidence_retention_window_not_reached");
     const held = published.sealed[0]!.evidenceRef;
     await worker.query("SELECT public.ds_place_public_audit_evidence_hold_v1($1, $2)", [published.run.runId, held]);
     await expect(access(["delete", "--ref", held, ...who])).rejects.toThrow("public_audit_clarity_evidence_held");
     await age(91);
-    await purge(90, 365);
+    await purge(90);
+    // El informe sigue: hash, resultado y referencia se conservan aunque el detalle ya no esté.
     expect([await stored("evidence"), await stored("detail")]).toEqual([2, 1]);
-    await age(366);
-    await purge(90, 365);
-    expect([await stored("evidence"), await stored("detail")]).toEqual([1, 1]);
+    const gone = randomUUID();
+    await admin.query("UPDATE public.ds_public_audit_clarity_evidence SET report_id = $2 WHERE report_id = $1",
+      [published.report.reportId, gone]);
+    await purge(90);
+    const left = await admin.query<{ evidence_ref: string }>(
+      "SELECT evidence_ref FROM public.ds_public_audit_clarity_evidence WHERE report_id = $1", [gone]);
+    expect(left.rows.map(({ evidence_ref }) => evidence_ref)).toEqual([held]);
   });
 });

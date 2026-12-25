@@ -84,6 +84,12 @@ describe("P5 en el informe publicado", () => {
     expect(p5(report)).toEqual({ controlId: "P5", status: "not_evaluated", deduction: 0 });
   });
 
+  it("un intento con el cuerpo ilegible queda anotado como intento sin datos, no como comunicación", async () => {
+    const report = await reportOf([attempt([])], [[{ ...attempt([]), attemptedCategories: undefined }], []]);
+
+    expect(report.clarityBeforeChoice).toMatchObject({ loads: [{ requestObserved: true, categories: [] }, {}] });
+  });
+
   it("sin Clarity, P5 no aplica y el informe no lleva el campo", async () => {
     const report = await reportOf([], [[], []]);
 

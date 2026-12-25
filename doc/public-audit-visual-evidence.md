@@ -32,11 +32,11 @@ docker compose -f compose.production.yaml exec -T -u node \
 
 `read --ref <uuid>` entrega el JPEG; `delete --ref <uuid>` lo borra (oposición). Todo acceso queda registrado. Las imágenes se borran solas a los 90 días, salvo conservación activa.
 
-## Evidencia de los intentos de envío a Microsoft Clarity (migración 106)
+## Evidencia de los intentos de envío a Microsoft Clarity (migración 111)
 
 Spec: `agentic-guidelines/desarrollo-seguro/public-audit-v2-session-replay-request-evidence.md`, tramo 4. Usa la misma
 clave (con una subclave HKDF propia): sin clave no se registra nada. Detalle cifrado 90 días; referencia, fecha, hash y
-resultado, 365. Los datos de la tabla de detalle no entran en las copias.
+resultado, el plazo del informe. Los datos de la tabla de detalle no entran en las copias.
 
 Acceso, en el contenedor del worker (cada uso queda registrado):
 

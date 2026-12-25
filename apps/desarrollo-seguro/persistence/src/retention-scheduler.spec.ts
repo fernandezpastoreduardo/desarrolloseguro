@@ -154,14 +154,14 @@ describe("report retention scheduler", () => {
     await expect(runVisualEvidencePurge({ query: vi.fn().mockResolvedValue({ rows: [] }) })).rejects.toThrow();
   });
 
-  it("purges the Clarity evidence detail at 90 days and its summary at 365, with the same margin", async () => {
+  it("purges the Clarity evidence detail older than 90 days, with the same margin", async () => {
     const { runClarityEvidencePurge } = await import("./retention-scheduler.js");
     const now = new Date("2026-12-25T12:00:00.000Z");
     const query = vi.fn().mockResolvedValue({ rows: [{ deleted_rows: 2 }] });
     await expect(runClarityEvidencePurge({ query }, () => now)).resolves.toBe(2);
     expect(query).toHaveBeenCalledWith(
-      "SELECT public.ds_purge_public_audit_clarity_evidence($1, $2) AS deleted_rows",
-      [new Date(now.getTime() - 90 * 86_400_000 - 60_000), new Date(now.getTime() - 365 * 86_400_000 - 60_000)],
+      "SELECT public.ds_purge_public_audit_clarity_evidence($1) AS deleted_rows",
+      [new Date(now.getTime() - 90 * 86_400_000 - 60_000)],
     );
     await expect(runClarityEvidencePurge({ query: vi.fn().mockResolvedValue({ rows: [] }) })).rejects.toThrow();
   });

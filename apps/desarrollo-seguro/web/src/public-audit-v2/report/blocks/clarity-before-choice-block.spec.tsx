@@ -5,10 +5,11 @@ import type { PublicAuditReport } from "../report-block.js";
 import { REPORT_BLOCKS, renderReportBlocks } from "../report-block-registry.js";
 import { ClarityBeforeChoiceBlock, selectClarityBeforeChoice } from "./clarity-before-choice-block.js";
 
-const ATTEMPT = "Antes de cualquier interacción con la web o con su aviso de consentimiento, la página intentó enviar a "
-  + "Microsoft Clarity la URL y el título de la página, datos del navegador y del dispositivo, contenido o estructura de la "
-  + "página e identificadores de usuario y sesión. El análisis bloqueó el envío. Este intento se produjo antes de que el "
-  + "usuario realizara una elección.";
+const literal = (data: string) => "Antes de cualquier interacción, la página generó una petición dirigida a Microsoft "
+  + `Clarity que contenía ${data}. El análisis bloqueó la comunicación antes de su entrega. Este resultado acredita un `
+  + "intento de transmisión, pero no confirma la recepción efectiva por el tercero en esta observación.";
+const ATTEMPT = literal("la URL y el título de la página, datos del navegador y del dispositivo, contenido o estructura "
+  + "de la página e identificadores de usuario y sesión");
 const RESERVE = "Antes de cualquier interacción con la web o con su aviso de consentimiento, se observó una comunicación con "
   + "Microsoft Clarity. La información disponible no permite determinar todavía qué datos se transmitieron ni si existía "
   + "una base jurídica suficiente para esa comunicación.";
@@ -32,7 +33,9 @@ describe("Clarity antes de elegir en el informe", () => {
   afterEach(cleanup);
 
   it("con P5 fallado: literal del intento y preceptos potencialmente aplicables, sin sanción ni cuantías", () => {
-    const shown = text(report("failed"));
+    const load = { requestObserved: true,
+      categories: ["page_url", "page_title", "browser_device", "page_content", "user_session_ids"] };
+    const shown = text(report("failed", { clarityBeforeChoice: { version: 1, loads: [load, load] } }));
     expect(shown).toContain("Tratamiento previo a la elección");
     expect(shown).toContain(ATTEMPT);
     expect(shown).toContain("Preceptos potencialmente aplicables: art. 22.2 LSSI; arts. 5.1.a, b y c y 6 RGPD");
@@ -41,16 +44,35 @@ describe("Clarity antes de elegir en el informe", () => {
     expect(shown).not.toContain(RESERVE);
   });
 
+  const completedRow = { ...row, outcome: "completed", documentedEndpoint: undefined,
+    recognition: { providerId: "microsoft-clarity" } };
+  const loads = (categories: readonly string[] | null) =>
+    ({ clarityBeforeChoice: { version: 1, loads: [{ requestObserved: true, categories }] } });
+
   it.each([
-    ["un intento en la carga principal", report("not_evaluated")],
-    ["solo una carga limpia lo vio", report("not_evaluated", {
-      evidence: [], clarityBeforeChoice: { version: 1, loads: [{ requestObserved: true, categories: null }] },
-    })],
-  ])("sin resta: solo el literal de reserva con %s", (_case, input) => {
+    ["solo una carga, con todos los datos", report("not_evaluated", { evidence: [], ...loads(
+      ["page_url", "page_title", "browser_device", "page_content", "user_session_ids"]) }), ATTEMPT],
+    ["faltan categorías", report("not_evaluated", loads(["page_url", "browser_device", "user_session_ids"])),
+      literal("la URL de la página, datos del navegador y del dispositivo e identificadores de usuario y sesión")],
+    ["cuerpo ilegible", report("not_evaluated", loads([])), literal("datos que el análisis no pudo determinar")],
+    ["intento en la carga principal sin cargas limpias", report("not_evaluated"),
+      literal("datos que el análisis no pudo determinar")],
+    ["las categorías solo en la fila observada", report("not_evaluated", {
+      evidence: [{ ...row, attemptedCategories: ["page_title"] }] }), literal("el título de la página")],
+  ])("sin resta, un intento nunca se describe como comunicación observada: %s", (_case, input, expected) => {
+    const shown = text(input);
+    expect(shown).toContain(expected);
+    expect(shown).not.toContain("se observó una comunicación");
+    expect(shown).not.toContain("Preceptos potencialmente aplicables");
+  });
+
+  it.each([
+    ["petición completada", report("not_evaluated", { evidence: [completedRow] })],
+    ["petición completada en una carga", report("not_evaluated", { evidence: [completedRow], ...loads(null) })],
+  ])("sin intento, literal de reserva: %s", (_case, input) => {
     const shown = text(input);
     expect(shown).toContain(RESERVE);
-    expect(shown).not.toContain("intentó enviar");
-    expect(shown).not.toContain("Preceptos potencialmente aplicables");
+    expect(shown).not.toContain("intento de transmisión");
   });
 
   it.each([

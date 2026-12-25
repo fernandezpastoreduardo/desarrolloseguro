@@ -211,7 +211,7 @@ const MIGRATIONS = [
   { version: "103_public_audit_admission_hardening", file: "103_public_audit_admission_hardening.sql" },
   { version: "104_public_audit_stale_domain_purge", file: "104_public_audit_stale_domain_purge.sql" },
   { version: "105_public_audit_visual_evidence", file: "105_public_audit_visual_evidence.sql" },
-  { version: "106_public_audit_clarity_evidence", file: "106_public_audit_clarity_evidence.sql" },
+  { version: "111_public_audit_clarity_evidence", file: "111_public_audit_clarity_evidence.sql" },
 ] as const;
 
 export const DEVELOPMENT_SECURITY_MIGRATION_COUNT = MIGRATIONS.length;

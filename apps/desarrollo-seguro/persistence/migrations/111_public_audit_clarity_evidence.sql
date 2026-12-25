@@ -3,7 +3,7 @@
 -- El detalle llega ya cifrado (AES-256-GCM en el worker); la base no tiene la clave. Las tablas solo se usan mediante
 -- las funciones de este script. Migración aditiva.
 
--- Resumen sin valores: se conserva 12 meses.
+-- Resumen sin valores (hash, resultado, referencia): se conserva mientras exista el informe (dictamen 52).
 CREATE TABLE public.ds_public_audit_clarity_evidence (
   evidence_ref uuid PRIMARY KEY,
   run_id uuid NOT NULL,
@@ -186,11 +186,10 @@ BEGIN
 END;
 $$;
 
--- Detalle a los 90 días y resumen a los 365, salvo conservación activa. Los cortes no pueden ser más recientes.
-CREATE OR REPLACE FUNCTION public.ds_purge_public_audit_clarity_evidence(
-  p_detail_cutoff timestamptz,
-  p_summary_cutoff timestamptz
-) RETURNS integer
+-- Detalle a los 90 días; el resumen, cuando además ya no existe su informe. Una conservación activa impide ambos
+-- borrados. El corte no puede ser más reciente.
+CREATE OR REPLACE FUNCTION public.ds_purge_public_audit_clarity_evidence(p_cutoff timestamptz)
+RETURNS integer
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
@@ -199,20 +198,20 @@ DECLARE
   detail_rows integer;
   summary_rows integer;
 BEGIN
-  IF p_detail_cutoff IS NULL OR p_detail_cutoff > now() - interval '90 days'
-    OR p_summary_cutoff IS NULL OR p_summary_cutoff > now() - interval '365 days' THEN
+  IF p_cutoff IS NULL OR p_cutoff > now() - interval '90 days' THEN
     RAISE EXCEPTION 'public_audit_clarity_evidence_retention_window_not_reached';
   END IF;
   DELETE FROM public.ds_public_audit_clarity_evidence_detail AS d
   USING public.ds_public_audit_clarity_evidence AS e
-  WHERE d.evidence_ref = e.evidence_ref AND e.created_at < p_detail_cutoff
+  WHERE d.evidence_ref = e.evidence_ref AND e.created_at < p_cutoff
     AND NOT EXISTS (
       SELECT 1 FROM public.ds_public_audit_evidence_retention AS h
       WHERE h.run_id = e.run_id AND h.evidence_ref = e.evidence_ref AND h.hold_status = 'active'
     );
   GET DIAGNOSTICS detail_rows = ROW_COUNT;
   DELETE FROM public.ds_public_audit_clarity_evidence AS e
-  WHERE e.created_at < p_summary_cutoff
+  WHERE NOT EXISTS (SELECT 1 FROM public.ds_public_audit_reports AS r WHERE r.id = e.report_id)
+    AND NOT EXISTS (SELECT 1 FROM public.ds_public_audit_clarity_evidence_detail AS d WHERE d.evidence_ref = e.evidence_ref)
     AND NOT EXISTS (
       SELECT 1 FROM public.ds_public_audit_evidence_retention AS h
       WHERE h.run_id = e.run_id AND h.evidence_ref = e.evidence_ref AND h.hold_status = 'active'
@@ -230,4 +229,4 @@ REVOKE ALL ON FUNCTION public.ds_store_public_audit_clarity_evidence_v1(uuid, uu
 REVOKE ALL ON FUNCTION public.ds_list_public_audit_clarity_evidence_v1(uuid, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.ds_read_public_audit_clarity_evidence_v1(uuid, text, text) FROM PUBLIC;
 REVOKE ALL ON FUNCTION public.ds_delete_public_audit_clarity_evidence_v1(uuid, text, text) FROM PUBLIC;
-REVOKE ALL ON FUNCTION public.ds_purge_public_audit_clarity_evidence(timestamptz, timestamptz) FROM PUBLIC;
+REVOKE ALL ON FUNCTION public.ds_purge_public_audit_clarity_evidence(timestamptz) FROM PUBLIC;

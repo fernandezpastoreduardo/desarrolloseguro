@@ -355,11 +355,10 @@ confirmada por el desarrollador.
 
 - `copy/key-points-copy.ts`, `nothing.pending`: «No hemos acreditado ningún problema en lo que se pudo comprobar, pero hay partes sin evaluar, así que este resultado está incompleto. Mira «Notas por partes» más abajo.» Se muestra con observación completa y nota provisional, no evaluable o con una dimensión ponderada (privacidad, legal, rendimiento, seguridad) sin evaluar. Transparencia y accesibilidad (peso cero) no la activan. Pendiente de revisión del abogado; el literal de «Sin hallazgos acreditados» es el del dictamen 43 §12.
 
-## Microsoft Clarity antes de elegir (dictamen 49, control P5; provisional)
+## Microsoft Clarity antes de elegir (dictámenes 49 y 52, control P5)
 
-Bloque «Tratamiento previo a la elección» de los informes «Metodología V4». Con dos cargas limpias concordantes (resta 50 en Privacidad):
-
-- «Antes de cualquier interacción con la web o con su aviso de consentimiento, la página intentó enviar a Microsoft Clarity la URL y el título de la página, datos del navegador y del dispositivo, contenido o estructura de la página e identificadores de usuario y sesión. El análisis bloqueó el envío. Este intento se produjo antes de que el usuario realizara una elección.»
-- «Preceptos potencialmente aplicables: art. 22.2 LSSI; arts. 5.1.a, b y c y 6 RGPD; arts. 12 y 13 RGPD si la información previa es insuficiente. Autoridad competente: AEPD.»
-
-En los demás casos solo se muestra el literal de reserva del dictamen 49, que dice «se observó una comunicación» también cuando lo observado es un intento bloqueado. Pendiente además el nombre «Metodología V4».
+- Literal del intento (dictamen 52): «Antes de cualquier interacción, la página generó una petición dirigida a Microsoft Clarity que contenía {datos}. El análisis bloqueó la comunicación antes de su entrega. Este resultado acredita un intento de transmisión, pero no confirma la recepción efectiva por el tercero en esta observación.»
+- Redacción propia, por revisar, cuando el cuerpo del envío no se pudo leer: `{datos}` = «datos que el análisis no pudo determinar».
+- El literal de reserva del dictamen 49 («se observó una comunicación») queda solo para peticiones completadas.
+- **Falta documentar la ponderación** del interés legítimo para conservar los registros técnicos de las comunicaciones (dictamen 52).
+- El nombre «Metodología V4».
