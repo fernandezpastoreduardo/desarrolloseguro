@@ -9,7 +9,7 @@ import { legalFindingCardId } from "./legal-finding-card-id.js";
 import { technicalFindingCardId } from "./technical-finding-card-id.js";
 import { getScoreReasonLabel } from "../public-audit-report-score-reason.js";
 import type { PublicAuditReport } from "../report-block.js";
-import type { PublishedDimensions } from "./dimension-summary-model.js";
+import { resolveAccessibilityCardState, type AccessibilityCardState, type PublishedDimensions } from "./dimension-summary-model.js";
 import { selectBlockingObservations, type BlockingObservation } from "./blocking-observations.js";
 
 export type VerdictScore =
@@ -55,6 +55,8 @@ export type VerdictModel = {
   readonly dimensions: PublishedDimensions | null;
   /** Dictamen 39, p. 7: aviso de informe V3 sin la dimensión `scoreV3.dimensions.security`; `null` en el resto. */
   readonly rubricNotice: string | null;
+  /** Tarjeta «Accesibilidad» (ACC1): «Medida» o «No evaluada»; `undefined` sin mediciones en el informe (fila estática). */
+  readonly accessibility: AccessibilityCardState | undefined;
 };
 
 function selectDestination(report: PublicAuditReport): VerdictModel["destination"] {
@@ -182,5 +184,6 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     rankingEligible: !provisionalHttpNoteApplies,
     dimensions: provisionalHttpNoteApplies ? null : ("scoreV3" in report ? report.scoreV3?.dimensions ?? null : null),
     rubricNotice: selectRubricNotice(report),
+    accessibility: resolveAccessibilityCardState("accessibilityMeasurements" in report ? report.accessibilityMeasurements : undefined),
   };
 }

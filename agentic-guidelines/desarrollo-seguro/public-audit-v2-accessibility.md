@@ -296,6 +296,19 @@ Conecta el productor al flujo real, detrás de la bandera `DS_PUBLIC_AUDIT_V2_BR
    3. El worker (productor) va después, con la bandera apagada. Se enciende solo cuando los pasos 1 y 2 están desplegados.
 5. **Verificación.** Chromium real en un contenedor propio de la imagen de producción del navegador (`mcr.microsoft.com/playwright:v1.66.1-noble`, usuario `pwuser`), sin red, con el fixture en HTTPS y nombre público resuelto por `--add-host`. La puerta de peticiones no admite IP literales ni nombres sin punto ni reservados.
 6. **Discrepancia de Playwright.** `web/package.json` fija `@playwright/test` 1.65.0 y la imagen de producción del navegador trae 1.66.1. Esta parte no cambia el lockfile. El colector usa solo APIs estables (`page.goto`, `context.route`, `newCDPSession`, `Accessibility.getFullAXTree`, `DOM.querySelectorAll`) y se comprobó en la imagen de producción con el paquete del worker. Queda pendiente decidir si se alinea la versión de la web con la imagen.
+## Tarjeta en «Notas por partes» (ACC1, 2026-12-24)
+
+Decisión del desarrollador (2026-12-24): la dimensión Accesibilidad entra ya en el producto básico según el dictamen #9. Peso **cero** en la nota global, sin sanciones y sin cifra. Se pinta en la fila «Accesibilidad» del resumen «Notas por partes» con uno de dos estados, derivados de `accessibilityMeasurements` del informe publicado (sin cambiar la versión del informe ni el parser):
+
+- **Medida:** el informe trae una medición por perfil (móvil y escritorio) y las dos tienen `status: measured`.
+- **No evaluada:** el informe trae mediciones, pero alguna no es `measured` (p. ej. `not_measured_failed`), o solo trae un perfil.
+- Sin `accessibilityMeasurements` (informes anteriores o bandera apagada), la fila conserva «Próximamente» y la salida no cambia.
+
+Reglas:
+
+- La tarjeta nunca lleva cifra ni anillo de nota; el anillo es decorativo, como en las filas sin nota.
+- Textos: «Medida» y «No evaluada». **Ninguno está aprobado** como estado de esta fila: «Medida» es provisional (ACC-1 en `textos-a-comprobar-por-el-abogado.md`) y «No evaluada» reutiliza la etiqueta de DS-3, cuyo uso aquí tampoco está comprobado. Decisión del usuario (2026-12-25): los textos provisionales no frenan.
+- Sin cambio de versión de informe ni de migración: el parser V2 ya acepta `accessibilityMeasurements`.
 
 ## Preguntas abiertas
 
