@@ -2,8 +2,10 @@
 # Purga de copias de la BD (volcado cifrado y manifiesto) más antiguas que el plazo OPS_BACKUP_RETENTION_DAYS (lib-ops.sh).
 # La edad sale del nombre db-AAAAMMDDTHHMMSSZ, no de la fecha del fichero.
 # Conserva TODAS las copias (verificadas o no, varias del mismo día incluidas) dentro del plazo; borra las que lo superan.
-# Excepción: la copia verificada más reciente no se borra nunca, aunque supere el plazo, para no quedarse sin copia verificada
-# (salida kept_latest_verified). El plazo de 30 días es decisión del usuario (25/12), no un criterio aprobado por el abogado.
+# Excepción (dictamen 48 §2.1): la última verificada, si no hay otra verificada más reciente, puede superar los 30 días hasta
+# OPS_BACKUP_LATEST_VERIFIED_MAX_DAYS (90) desde su fecha; pasados, se borra también. Mientras la excepción está activa se
+# anota en $DS_OPS_BACKUP_DIR/RETENTION_EXCEPTION (copia, inicio, caducidad; solo marcas y fechas, sin datos personales) y
+# la salida indica los días que faltan; db-backup-status.sh y ALERT lo muestran. Sin excepción activa el registro se borra.
 # Solo toca db-<marca>.dump.enc, db-<marca>.manifest y los restos db-<marca>.dump(.enc).partial (y .dump, por copias
 # anteriores al cifrado) dentro de DS_OPS_BACKUP_DIR. No programa nada: la programación está en ops-backup-cifrado.md.
 # Variables: DS_OPS_BACKUP_DIR. Salida: backup_purge=ok removed=N kept=N ...
@@ -14,7 +16,7 @@ ops_require_env DS_OPS_BACKUP_DIR
 
 BK="$DS_OPS_BACKUP_DIR"
 if [ ! -d "$BK" ]; then
-  echo "backup_purge=ok removed=0 kept=0 retention_days=$OPS_BACKUP_RETENTION_DAYS kept_latest_verified=none"
+  echo "backup_purge=ok removed=0 kept=0 retention_days=$OPS_BACKUP_RETENTION_DAYS kept_latest_verified=none exception=none"
   exit 0
 fi
 
@@ -43,23 +45,34 @@ for m in "$BK"/db-*.manifest; do
   if [ -z "$newest_verified" ] || [[ "$mk" > "$newest_verified" ]]; then newest_verified="$mk"; fi
 done
 
-cutoff=$(( $(date -u +%s) - OPS_BACKUP_RETENTION_DAYS * 86400 ))
+now=$(date -u +%s)
+cutoff=$(( now - OPS_BACKUP_RETENTION_DAYS * 86400 ))
+hard_cutoff=$(( now - OPS_BACKUP_LATEST_VERIFIED_MAX_DAYS * 86400 ))
 removed=0
 kept=0
+exception="none"
 for mk in $marks; do
   e=$(epoch_of "$mk") || ops_die "backup_purge=failed reason=bad_timestamp" 1
-  # La verificada más reciente se conserva siempre; el resto se conserva mientras esté dentro del plazo.
-  if [ "$mk" = "$newest_verified" ]; then
+  if (( e >= cutoff )); then
     kept=$((kept + 1))
     continue
   fi
-  if (( e >= cutoff )); then
+  # Fuera del plazo ordinario: solo la última verificada puede quedarse, y solo hasta el límite máximo.
+  if [ "$mk" = "$newest_verified" ] && (( e >= hard_cutoff )); then
     kept=$((kept + 1))
+    days_left=$(( (e + OPS_BACKUP_LATEST_VERIFIED_MAX_DAYS * 86400 - now) / 86400 ))
+    exception="active copy=$mk expires_in_days=$days_left"
+    started=$(date -u -d "@$((e + OPS_BACKUP_RETENTION_DAYS * 86400))" +%Y-%m-%d)
+    expires=$(date -u -d "@$((e + OPS_BACKUP_LATEST_VERIFIED_MAX_DAYS * 86400))" +%Y-%m-%d)
+    # El inicio es el día en que la copia superó los 30 días (determinista: se reescribe igual cada día).
+    umask 077
+    printf 'copy=%s\nstarted=%s\nexpires=%s\n' "$mk" "$started" "$expires" > "$BK/RETENTION_EXCEPTION" || ops_die "backup_purge=failed reason=exception_record" 1
     continue
   fi
   remove_copy "$mk"
   removed=$((removed + 1))
 done
+case "$exception" in none) rm -f -- "$BK/RETENTION_EXCEPTION" ;; esac
 
-echo "backup_purge=ok removed=$removed kept=$kept retention_days=$OPS_BACKUP_RETENTION_DAYS kept_latest_verified=${newest_verified:-none}"
+echo "backup_purge=ok removed=$removed kept=$kept retention_days=$OPS_BACKUP_RETENTION_DAYS kept_latest_verified=${newest_verified:-none} exception=$exception"
 exit 0
