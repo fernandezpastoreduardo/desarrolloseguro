@@ -34,7 +34,7 @@ Solo en las cargas de la etapa de consentimiento, y solo si el worker la pide (`
 
 ## 4. Persistencia
 
-Migración aditiva `116_public_audit_visual_evidence`:
+Migración aditiva `105_public_audit_visual_evidence`:
 
 - `ds_public_audit_visual_evidence`: `evidence_ref`, `run_id`, `report_id`, número de carga, zona, URL, fecha, SHA-256 de la imagen en claro, IV, etiqueta y texto cifrado. Sin clave foránea al informe: la retención de la imagen es propia (90 días) y no bloquea la purga de informes.
 - `ds_public_audit_visual_evidence_access`: registro inmutable de cada acceso (referencia, persona, motivo, resultado, fecha).

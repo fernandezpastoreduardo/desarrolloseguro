@@ -1,5 +1,5 @@
 /**
- * Evidencia visual de extremo a extremo en PostgreSQL (migración 116): publicar con las imágenes cifradas en la misma
+ * Evidencia visual de extremo a extremo en PostgreSQL (migración 105): publicar con las imágenes cifradas en la misma
  * transacción, acceso registrado, conservación y purga a 90 días. Datos sintéticos.
  */
 import { randomBytes, randomUUID } from "node:crypto";
@@ -80,7 +80,7 @@ function cappedAggregate(hostname: string) {
   return { run, captureFacts, report, images: createVisualEvidenceSealer(KEY)({ runId: run.runId }, evidence.images) };
 }
 
-describePostgres.sequential("evidencia visual PostgreSQL (migración 116)", () => {
+describePostgres.sequential("evidencia visual PostgreSQL (migración 105)", () => {
   let admin: Pool;
   let worker: Pool;
   const hostname = `visual-${randomUUID().replaceAll("-", "")}.example.org`;

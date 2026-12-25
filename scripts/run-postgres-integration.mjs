@@ -166,7 +166,7 @@ export const POSTGRES_INTEGRATION_STEPS = [
     ),
   },
   {
-    name: "public audit visual evidence PostgreSQL (migración 116)",
+    name: "public audit visual evidence PostgreSQL (migración 105)",
     args: vitest(
       "@desarrolloseguro/worker",
       "vitest.postgres.config.ts",
