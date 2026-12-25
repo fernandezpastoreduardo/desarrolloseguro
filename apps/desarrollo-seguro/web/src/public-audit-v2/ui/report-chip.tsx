@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { ChipIcon, type ChipIconName } from "./chip-icon.js";
 import "./report-chip.scss";
 
-/** `fail` es el rojo de infracción: solo lo usa el nivel «Incumplimiento legal acreditado» (D7). */
+/** `fail` es el rojo de infracción: solo lo usa el nivel «Hallazgo jurídico acreditado» (D7). */
 export type ReportChipTone = "fail" | "ok" | "na" | "warn";
 
 type ReportChipProps = {

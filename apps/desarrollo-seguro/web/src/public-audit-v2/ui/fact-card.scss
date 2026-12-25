@@ -68,6 +68,8 @@
   }
 
   &__meta {
+    // Cada palabra se conserva entera: el `anywhere` heredado partía «Moderada» y «Leve» al encoger el flex.
+    overflow-wrap: break-word;
     display: flex;
     flex-wrap: wrap;
     gap: tk.$space-2xs tk.$space-m + 2px;

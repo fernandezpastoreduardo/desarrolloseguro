@@ -21,8 +21,8 @@ describe("approved legal texts", () => {
   });
 
   it("keeps the fixed wording that the interface must show verbatim", () => {
-    expect(approved.PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1).toContain("Multa máxima legal: 30.000 €");
-    expect(approved.PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1).toContain("no a una sanción impuesta");
+    expect(approved.PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1).toContain("La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente.");
+    expect(approved.PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1).not.toMatch(/infracción|multa|38\.4|30\.000|€/iu);
     expect(approved.PUBLIC_AUDIT_LEGAL_FINDING_DISCLAIMER_V1.startsWith("Es un hecho medido, no una resolución sancionadora.")).toBe(true);
     expect(approved.FINDING_SEVERITY_LABEL).toBe("Severidad del informe (criterio interno)");
   });

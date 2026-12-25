@@ -21,7 +21,7 @@ describe("Cabecera y veredicto del informe", () => {
     expect(screen.getByText(/No es una certificación ni un sello/u)).toBeInTheDocument();
     const counts = screen.getByRole("list", { name: "Recuento por nivel" });
     expect(within(counts).getAllByRole("listitem")).toHaveLength(3);
-    expect(within(counts).getByText("Incumplimiento legal acreditado").closest("[role=listitem]")).toHaveTextContent("0");
+    expect(within(counts).getByText("Hallazgos jurídicos acreditados").closest("[role=listitem]")).toHaveTextContent("0");
   });
 
   it("con nota: el pie aprobado del dictamen #15 va literal bajo la nota; sin nota no se pinta", () => {
@@ -92,7 +92,7 @@ describe("Cabecera y veredicto del informe", () => {
     expect(verdict.textContent).not.toMatch(/acredita una conducta vinculada/u);
     expect(verdict.querySelector(".ds-verdict__text h3")).toBeNull();
     const counts = within(verdict as HTMLElement).getByRole("list", { name: "Recuento por nivel" });
-    expect(within(counts).getByText("Incumplimiento legal acreditado").closest("[role=listitem]")).toHaveTextContent("1");
+    expect(within(counts).getByText("Hallazgos jurídicos acreditados").closest("[role=listitem]")).toHaveTextContent("1");
     expect(container.querySelector("[id^='legal-finding-']")).not.toBeNull();
   });
 

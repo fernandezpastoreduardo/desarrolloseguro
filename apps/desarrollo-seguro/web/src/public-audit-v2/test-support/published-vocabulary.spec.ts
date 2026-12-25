@@ -7,12 +7,12 @@ describe("findVocabularyViolations", () => {
     expect(findVocabularyViolations("Hecho medido sin calificación.", { expectLegalConsequences: false })).toEqual([]);
   });
 
-  it("accepts the approved block exactly once, including its own euro amount and wording", () => {
+  it("accepts the approved block exactly once", () => {
     const text = `Introducción. ${PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1} Final.`;
     expect(findVocabularyViolations(text, { expectLegalConsequences: true })).toEqual([]);
   });
 
-  it.each(["ilegal", "Vende datos", "sanción impuesta", "susceptible de sanción", "posible incumplimiento", "Evaluación ética"])(
+  it.each(["ilegal", "Vende datos", "sanción impuesta", "susceptible de sanción", "posible incumplimiento", "Evaluación ética", "infracción leve", "incumple el artículo"])(
     "rejects the forbidden phrase «%s»",
     (phrase) => {
       const violations = findVocabularyViolations(`Texto con ${phrase} aquí.`, { expectLegalConsequences: false });

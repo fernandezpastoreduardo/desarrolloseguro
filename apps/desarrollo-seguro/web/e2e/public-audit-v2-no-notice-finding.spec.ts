@@ -22,7 +22,7 @@ for (const item of ["accredited", "inconclusive"] as const) {
         const hosts = new Set<string>();
         page.on("request", (request) => hosts.add(new URL(request.url()).host));
         await page.goto(`${HARNESS}?case=${item}`);
-        const legal = page.getByRole("region", { name: "Incumplimientos legales acreditados" });
+        const legal = page.getByRole("region", { name: "Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro" });
         await expect(legal).toBeVisible();
         if (item === "accredited") {
           await expect(legal.getByRole("article", { name: new RegExp(TITLE, "u") })).toBeVisible();

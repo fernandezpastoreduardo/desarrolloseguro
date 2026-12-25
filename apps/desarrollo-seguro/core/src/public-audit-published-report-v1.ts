@@ -78,8 +78,17 @@ export type PublicAuditPublishedReportV1 = {
   limitations: (typeof PUBLIC_AUDIT_LIMITATION_CODES_V1)[number][];
 };
 
+/**
+ * `legalConsequencesOmitted`: el informe V2 no trae `legalConsequences` (AMT2). Solo lo usa el parser V2, que pasa
+ * una lista vacía; por defecto el V1 exige la consecuencia de cada hallazgo legal acreditado, como antes.
+ */
+export type PublicAuditPublishedReportV1ParseOptions = { legalConsequencesOmitted?: boolean };
+
 /** Reconstructs the allowlisted public projection; unknown input fields never survive parsing. */
-export function parsePublicAuditPublishedReportV1(input: unknown): PublicAuditPublishedReportV1 {
+export function parsePublicAuditPublishedReportV1(
+  input: unknown,
+  options: PublicAuditPublishedReportV1ParseOptions = {},
+): PublicAuditPublishedReportV1 {
   try {
     if (!isRecord(input)) invalid();
     exact(input, [
@@ -115,7 +124,9 @@ export function parsePublicAuditPublishedReportV1(input: unknown): PublicAuditPu
         score.value !== rubric.score ||
         (score.state === "scored") !== (rubric.score !== null) ||
         (score.state === "not_evaluable" && rubric.reasonCode !== "essential_observation_incomplete")) invalid();
-    const legalConsequences = parsePublicAuditPublishedLegalConsequencesV1(input.legalConsequences, findings, sources);
+    const legalConsequences = options.legalConsequencesOmitted === true
+      ? omittedLegalConsequences(input.legalConsequences)
+      : parsePublicAuditPublishedLegalConsequencesV1(input.legalConsequences, findings, sources);
     const limitations = parseLimitations(input.limitations);
     validateComposition({
       status: header.status, summaryCode: header.summaryCode, timeline, consentStates,
@@ -130,6 +141,11 @@ export function parsePublicAuditPublishedReportV1(input: unknown): PublicAuditPu
   } catch {
     throw new Error("public_audit_published_report_invalid");
   }
+}
+
+function omittedLegalConsequences(input: unknown): PublicAuditPublishedLegalConsequenceV1[] {
+  if (!Array.isArray(input) || input.length !== 0) invalid();
+  return [];
 }
 
 type Header = Pick<PublicAuditPublishedReportV1,

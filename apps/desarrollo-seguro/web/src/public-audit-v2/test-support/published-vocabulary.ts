@@ -9,6 +9,9 @@ export const FORBIDDEN_PUBLISHED_PHRASES = [
   "posible incumplimiento",
   // Dictamen #15, B.5: la nota global se llama «Evaluación global»; «Evaluación ética» queda fuera de la interfaz V2.
   "evaluación ética",
+  // Dictamen 39, p.2: sin calificación administrativa ni gravedad sancionadora.
+  "infracción leve",
+  "incumple el artículo",
 ] as const;
 
 export type VocabularyOptions = {
@@ -18,8 +21,7 @@ export type VocabularyOptions = {
 
 /**
  * Comprueba el vocabulario del texto visible de un informe y devuelve las violaciones (lista vacía si cumple).
- * El bloque común aprobado se retira antes de buscar «sanción impuesta» y «€», porque es el único sitio donde
- * pueden aparecer: ahí se reproduce literal (la cuantía no es una sanción impuesta).
+ * El bloque común aprobado se retira antes de buscar, para contar sus apariciones.
  */
 export function findVocabularyViolations(renderedText: string, options: VocabularyOptions): string[] {
   const violations: string[] = [];

@@ -41,9 +41,9 @@ describe("MetricTile", () => {
   });
 
   it("marca el tono de infracción solo cuando se pide", () => {
-    const { container, rerender } = render(<MetricTile state="measured" value="1" label="Incumplimiento legal acreditado" />);
+    const { container, rerender } = render(<MetricTile state="measured" value="1" label="Hallazgo jurídico acreditado" />);
     expect(container.firstElementChild).not.toHaveClass("ds-metric-tile--fail");
-    rerender(<MetricTile state="measured" value="1" tone="fail" label="Incumplimiento legal acreditado" />);
+    rerender(<MetricTile state="measured" value="1" tone="fail" label="Hallazgo jurídico acreditado" />);
     expect(container.firstElementChild).toHaveClass("ds-metric-tile--fail");
   });
 

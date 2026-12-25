@@ -25,10 +25,10 @@ const CASES = [
       await expect(page.getByText(SCORE_V3_COPY.provisionalShort)).toBeVisible();
       await expect(page.getByText(scoreCapSentence(39))).toBeVisible();
       await expect(page.locator(".ds-verdict details.ds-report-tech")).not.toHaveAttribute("open", "");
-      // T6-1e: sin el resumen «Incumplimiento legal acreditado» junto a la nota; el recuento y el bloque legal siguen.
+      // T6-1e: sin el resumen «Hallazgo jurídico acreditado» junto a la nota; el recuento y el bloque legal siguen.
       await expect(page.locator(".ds-verdict__text")).not.toContainText("acredita una conducta vinculada");
       await expect(page.locator(".ds-verdict__text h3")).toHaveCount(0);
-      await expect(page.getByRole("list", { name: "Recuento por nivel" }).getByText("Incumplimiento legal acreditado")).toBeVisible();
+      await expect(page.getByRole("list", { name: "Recuento por nivel" }).getByText("Hallazgos jurídicos acreditados")).toBeVisible();
       await expect(page.locator("[id^='legal-finding-']").first()).toBeAttached();
     },
   },

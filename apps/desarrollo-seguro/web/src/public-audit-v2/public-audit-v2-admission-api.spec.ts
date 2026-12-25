@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { describeAdmissionError } from "./public-audit-v2-admission-submit.js";
 import { createPublicAuditV2AdmissionApi, PublicAuditV2AdmissionApiError } from "./public-audit-v2-admission-api.js";
 
 const JOB = "11111111-1111-4111-8111-111111111111";
@@ -98,5 +99,32 @@ describe("loadJob", () => {
     expect(await code(api.loadJob("example.org", "nope"))).toBe("invalid_input");
     expect(fetchMock).not.toHaveBeenCalled();
     expect(await code(api.loadJob("example.org", JOB))).toBe("unavailable");
+  });
+});
+
+describe("límite de solicitudes (429)", () => {
+  const messageFor = async (headers: Record<string, string>): Promise<string> => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response('{"message":"rate_limited"}', { status: 429, headers }));
+    const error = await createPublicAuditV2AdmissionApi(fetchImpl).requestAnalysis("example.org").catch((value: unknown) => value);
+    return describeAdmissionError(error);
+  };
+
+  it.each([
+    ["1", "Has hecho demasiadas solicitudes. Espera 1 segundo y vuelve a intentarlo."],
+    ["42", "Has hecho demasiadas solicitudes. Espera 42 segundos y vuelve a intentarlo."],
+    ["3600", "Has hecho demasiadas solicitudes. Espera 3600 segundos y vuelve a intentarlo."],
+  ])("dice cuántos segundos esperar con Retry-After %s", async (value, message) => {
+    await expect(messageFor({ "Retry-After": value })).resolves.toBe(message);
+  });
+
+  it.each(["0", "-5", "1.5", "3601", "", "1e3", "0x10", "Wed, 21 Oct 2026 07:28:00 GMT"])(
+    "no inventa una cifra con Retry-After «%s»",
+    async (value) => {
+      await expect(messageFor({ "Retry-After": value })).resolves.toBe("Has hecho demasiadas solicitudes. Espera un momento.");
+    },
+  );
+
+  it("no inventa una cifra sin la cabecera", async () => {
+    await expect(messageFor({})).resolves.toBe("Has hecho demasiadas solicitudes. Espera un momento.");
   });
 });
