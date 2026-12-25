@@ -33,6 +33,9 @@ function build(groups: ReturnType<typeof group>[] = [], extra: Partial<PublicAud
     nonExemptCookiesBeforeChoice: false,
     noticeVisualEvidencePerLoad: false,
     concordantRejections: 1,
+    substituteLoads: ["not_exercised", "not_exercised"],
+    substituteCountedInL2: false,
+    rejectBehindConfigure: false,
     tlsCapEligibleFindingIds: [],
     ...extra,
   });
@@ -46,10 +49,20 @@ const scoreOf = (result: ReturnType<typeof build>) => assessPublicAuditSingleSco
 describe("lista de controles de la nota única", () => {
   it("medidos sin hallazgo: superados; Seguridad y Rendimiento sin medir: no evaluados", () => {
     expect(statusOf(build())).toEqual({
-      P1: "passed", P2: "passed", P3: "passed", P4: "passed", L1: "passed", L2: "passed", L3: "passed",
+      P1: "passed", P2: "passed", P3: "passed", P4: "passed", L1: "passed", L2: "passed", L3: "passed", L4: "not_evaluated",
       C1: "not_evaluated", C2: "not_evaluated", C3: "not_evaluated", C4: "not_evaluated", C5: "not_evaluated",
       C6: "not_evaluated", R1: "not_evaluated", A1: "not_evaluated", T1: "not_evaluated",
     });
+  });
+
+  it.each(["functional", "technical"] as const)("«solo %s» sin REJ2: L4 no evaluado y publica qué faltó", (kind) => {
+    const result = build([], {
+      concordantRejections: 0, afterRejectObserved: false,
+      consentNotice: { ...NOTICE, options: ["accept", "configure"],
+        firstLayer: { readComplete: true, rejection: `${kind}_only`, acknowledgeOnly: false } },
+    });
+    expect(result.controls.find(({ controlId }) => controlId === "L4"))
+      .toEqual({ controlId: "L4", status: "not_evaluated", deduction: 0, observation: `substitute_${kind}_not_exercised` });
   });
 
   it("no respetar el rechazo resta aparte de las cookies previas, aunque sean las mismas cookies", () => {

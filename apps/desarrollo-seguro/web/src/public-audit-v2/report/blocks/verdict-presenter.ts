@@ -62,6 +62,7 @@ export type VerdictModel = {
   /** Nota única: hay un indicio en un control de apoyo que se muestra y no resta; `null` en el resto. */
   readonly candidateNote: string | null;
   /** Nota única: título y texto del hallazgo con el aviso ya visible (dictamen 44, B). */
+  readonly firstLayerNote: { readonly title: string; readonly text: string } | null;
   readonly installedBeforeChoiceNote: { readonly title: string | null; readonly text: string } | null;
   /** «Lo más importante»: hasta tres puntos con qué pasa y qué hacer; `null` si la cifra está oculta por el aviso provisional. */
   readonly keyPoints: KeyPointsModel | null;
@@ -267,6 +268,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
       ? SCORE_V3_COPY.candidateNotDeducted
       : null,
     installedBeforeChoiceNote: selectInstalledBeforeChoiceNote(single),
+    firstLayerNote: selectFirstLayerNote(single),
     dimensions: provisionalHttpNoteApplies ? null : selectDimensions(report),
     twoStorageFactsNote: score.kind === "scored" ? selectTwoStorageFactsNote(report) : null,
     rubricNotice: selectRubricNotice(report),
@@ -289,5 +291,22 @@ function selectInstalledBeforeChoiceNote(
       return { title: null, text: SCORE_V3_COPY.noticeOrderDiscordantText };
     default:
       return null;
+  }
+}
+
+/** Texto del control L4 fallado (dictamen 47); la web no lo decide. */
+function selectFirstLayerNote(single: ReturnType<typeof selectSingleScore>): VerdictModel["firstLayerNote"] {
+  const control = single?.controls.find(({ controlId }) => controlId === "L4");
+  if (control?.status !== "failed") return null;
+  const title = SCORE_V3_COPY.firstLayerTitle;
+  switch (control.observation) {
+    case "reject_only_behind_configure":
+      return { title, text: SCORE_V3_COPY.firstLayerBehindConfigureText };
+    case "substitute_functional_continued_tracking":
+      return { title, text: `${SCORE_V3_COPY.firstLayerText} ${SCORE_V3_COPY.firstLayerFunctionalContinuedText}` };
+    case "substitute_technical_continued_tracking":
+      return { title, text: `${SCORE_V3_COPY.firstLayerText} ${SCORE_V3_COPY.firstLayerTechnicalContinuedText}` };
+    default:
+      return { title, text: SCORE_V3_COPY.firstLayerText };
   }
 }

@@ -30,6 +30,7 @@ type LoadReading =
       readonly withoutScrolling: boolean | null;
       readonly options: readonly PublishedConsentNoticeOptionV2[];
       readonly trackingOrder: PublishedConsentNoticeTrackingOrderV2;
+      readonly firstLayer: PublicAuditV2NoticeProbe["firstLayer"];
     };
 
 export function publishConsentNotice(
@@ -72,6 +73,7 @@ function readLoad(
     withoutScrolling: probe.withoutScrolling,
     options: probe.options,
     trackingOrder: orderOf(firstTracking, probe.firstVisibleMs),
+    firstLayer: probe.firstLayer,
   };
 }
 
@@ -109,7 +111,23 @@ function consolidate(first: LoadReading, second: LoadReading): PublicAuditPublis
     options: first.options.filter((option) => second.options.includes(option)),
     trackingOrder,
     loadsAgree: true,
+    ...firstLayerOf(first, second),
   };
+}
+
+/** Las dos cargas deben coincidir: un rechazo o un «aceptar» que solo sale en una deja la lectura en duda. */
+function firstLayerOf(
+  first: Exclude<LoadReading, { visible: "undetermined" }>,
+  second: Exclude<LoadReading, { visible: "undetermined" }>,
+): Pick<PublicAuditPublishedConsentNoticeV2, "firstLayer"> {
+  const [a, b] = [first.firstLayer, second.firstLayer];
+  if (a === undefined || b === undefined) return {};
+  const agree = a.rejection === b.rejection && first.options.includes("accept") === second.options.includes("accept");
+  return { firstLayer: {
+    readComplete: a.readComplete && b.readComplete,
+    rejection: agree ? a.rejection : "unclear",
+    acknowledgeOnly: a.acknowledgeOnly && b.acknowledgeOnly,
+  } };
 }
 
 /** Con aviso en las dos cargas, en una las cookies de seguimiento lo precedieron y en la otra no (dictamen 45). */

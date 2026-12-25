@@ -130,7 +130,8 @@ export function consentStageCaptureIssues(value: unknown): ConsentStageCaptureIs
 
 /** Sonda de aviso visible: forma exacta, instantes y listas acotados, opciones de la lista cerrada. */
 function checkNoticeProbe(value: unknown, issues: Issues): void {
-  if (!isRecord(value) || !hasExactKeys(value, NOTICE_PROBE_KEYS)) {
+  if (!isRecord(value) || !hasOnlyKeys(value, NOTICE_PROBE_KEYS, ["firstLayer"]) ||
+      (value.firstLayer !== undefined && !isNoticeFirstLayer(value.firstLayer))) {
     issues.add("consent_stage_capture_invalid");
     return;
   }
@@ -154,6 +155,12 @@ function checkNoticeProbe(value: unknown, issues: Issues): void {
       issues.add("consent_stage_capture_limit_exceeded");
     }
   }
+}
+
+function isNoticeFirstLayer(value: unknown): boolean {
+  return isRecord(value) && hasExactKeys(value, ["readComplete", "rejection", "acknowledgeOnly"]) &&
+    typeof value.readComplete === "boolean" && typeof value.acknowledgeOnly === "boolean" &&
+    ["clear", "functional_only", "technical_only", "unclear", "none"].includes(value.rejection as string);
 }
 
 /** Enlaces de la portada: arreglo acotado de candidatos http(s) absolutos, sin consulta, fragmento ni credenciales. */

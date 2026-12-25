@@ -200,3 +200,26 @@ Antes = 262950e1 (cifra guardada / segunda cifra de pantalla). Después = 986fb9
 | bigmat.es | 84 / 90 (provisional) | 90 (provisional) | Legal sin evaluar; rendimiento 85, seguridad 74 |
 | cubbe.es | 92 / 95 | 94 | Privacidad y Legal 100; C4, C5, R1 |
 | heraldo.es | sin nota (cargas discordantes) | 95 (provisional) | Pago para rechazar: L2 candidato sin resta; L1 y L3 superados; cobertura 55 |
+
+## 11. Versión `public-audit-score-v4`: control L4 (lote 12; dictamen 47 y su corrección)
+
+Sobre el contrato anterior solo añade **L4** (Cumplimiento legal): el aviso ofrece aceptar y, en la misma capa, un rechazo claro y equivalente. Resta **25**, sin tope, acumulable con L1 y L2 si cada uno tiene evidencia propia. Los informes `public-audit-score-v3` (16 controles) se leen como antes. `rubricVersion` y «Metodología V3» no cambian.
+
+| Caso (dos cargas concordantes, aviso visible y leído entero) | L4 |
+|---|---|
+| Sin aviso; pago para rechazar; informativo o sin «aceptar» | no aplica |
+| Aviso sin medir, indeterminado o discordante; sin ninguna opción reconocida | no evaluado |
+| Aviso no leído entero (`first_layer_not_read`) | no evaluado |
+| Rechazo claro (incluidos «Solo necesarias/esenciales», «Continuar sin aceptar») | superado |
+| Texto que parece rechazo y no está en las listas (incluido un «aceptar» acotado a lo necesario, esencial, funcional o técnico, como «Aceptar necesarias»), o rechazo aplicado que la capa no muestra (`first_layer_unclear`) | no evaluado |
+| «Aceptar» sin rechazo | fallado −25 |
+| Rechazo solo tras «Configurar» (`rejectBehindConfigure`) | fallado −25 |
+| «Solo funcionales/técnicas»: elegido en las dos cargas y sigue rastreo o publicidad reconocidos | fallado −25 |
+| Ídem y ya resta en L2 (`substituteCountedInL2`) | fallado, resta 0 |
+| Ídem y no queda nada en las dos | superado |
+| No se pudo pulsar en alguna de las dos (defecto nuestro; `substitute_*_not_exercised`) | no evaluado |
+| Resultados distintos entre cargas (`substitute_discordant`) | no evaluado |
+
+«Aceptar» es solo un aceptar **global** de la lista cerrada del detector: un «aceptar» por finalidad no cuenta. Con «Solo funcionales/técnicas» y sin prueba (REJ2), L4 queda no evaluado y el hecho sí se publica (`firstLayer.rejection` y la observación `substitute_*_not_exercised`).
+
+Señal nueva `consentNotice.firstLayer` (opcional): `readComplete`, `rejection` (`clear`, `functional_only`, `technical_only`, `unclear`, `none`) y `acknowledgeOnly`. Entradas publicadas en `consentInputs`: `substituteLoads` (dos valores: `tracking_continued`, `nothing_remained`, `not_exercised`), `substituteCountedInL2` y `rejectBehindConfigure`. Hoy van fijas (`not_exercised`, `false`, `false`): las conecta REJ2. El texto de «Solo técnicas» es el literal de «Solo funcionales» con el nombre del botón observado.

@@ -24,6 +24,8 @@ import {
 } from "@desarrolloseguro/core/public-audit-single-score-v1";
 import {
   publicAuditSingleScoreConsentCapsV1,
+  publicAuditSingleScoreFirstLayerVerdictV1,
+  type PublicAuditSingleScoreSubstituteResultV1,
   publicAuditSingleScoreNoticeAbsentV1,
   publicAuditSingleScoreRejectionRequiresPaymentV1,
   publicAuditSingleScoreRuleDeductionsV1,
@@ -63,6 +65,10 @@ export type PublicAuditSingleScoreControlsInput = {
   /** Entradas explícitas de los topes (dictamen 44). */
   readonly noticeVisualEvidencePerLoad: boolean;
   readonly concordantRejections: number;
+  /** Entradas de L4: el resultado de elegir «Solo funcionales/técnicas» (REJ2) y si ya resta en L2. */
+  readonly substituteLoads: readonly [PublicAuditSingleScoreSubstituteResultV1, PublicAuditSingleScoreSubstituteResultV1];
+  readonly substituteCountedInL2: boolean;
+  readonly rejectBehindConfigure: boolean;
   readonly performanceMeasurements?: readonly PublicAuditPerformanceMeasurementV1[];
   /** Resultado de la dimensión de seguridad. Ausente (bandera apagada o sin medición): C1 a C6 no evaluados. */
   readonly security?: Pick<SecurityDimensionResultV1, "evaluation" | "controls" | "tlsCap">;
@@ -72,7 +78,8 @@ export type PublicAuditSingleScoreControlsInput = {
 
 /** Subconjunto de `PublicAuditPublishedConsentNoticeV2` que usan los controles. */
 export type PublicAuditSingleScoreConsentNotice = Pick<PublicAuditPublishedConsentNoticeV2, "visible" | "loadsAgree" | "trackingOrder"> &
-  { readonly options: Readonly<PublicAuditPublishedConsentNoticeV2["options"]> };
+  { readonly options: Readonly<PublicAuditPublishedConsentNoticeV2["options"]> } &
+  Pick<PublicAuditPublishedConsentNoticeV2, "firstLayer">;
 
 type Verdict = Pick<PublicAuditSingleScoreControlV1, "status" | "deduction" | "observation">;
 
@@ -89,6 +96,9 @@ export function buildPublicAuditSingleScoreControls(
   const deductions = publicAuditSingleScoreRuleDeductionsV1(input.factGroups, input.rubricGroups, input);
   const verdicts = failedObservation ? new Map<PublicAuditSingleScoreControlIdV1, Verdict>() : new Map<PublicAuditSingleScoreControlIdV1, Verdict>([
     ...PRIVACY_LEGAL_CONTROL_IDS_V3.map((id) => [id, privacyLegalVerdict(id, input, deductions.get(id))] as const),
+    ["L4", publicAuditSingleScoreFirstLayerVerdictV1({
+      ...input, consentStageStatus: input.consentStage?.status, l2Failed: deductions.has("L2"),
+    })],
     ...securityVerdicts(input),
     ["R1", performanceVerdict(input.performanceMeasurements)],
   ]);

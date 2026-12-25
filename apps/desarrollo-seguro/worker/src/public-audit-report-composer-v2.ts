@@ -157,6 +157,10 @@ function scoreSignalsFor(
     noticeVisualEvidencePerLoad: false,
     concordantRejections: publicAuditConsentChoiceRejectionReproducedV2(input.consentChoice) ? 2
       : input.afterRejectObserved === true ? 1 : 0,
+    // Entradas explícitas de L4: hasta que REJ2 pulse el sustituto y abra «Configurar», nada se da por comprobado.
+    substituteLoads: ["not_exercised", "not_exercised"],
+    substituteCountedInL2: false,
+    rejectBehindConfigure: false,
     nonExemptCookiesBeforeChoice,
     ...(security === undefined ? {} : { security }),
     tlsCapEligibleFindingIds: (input.findings ?? [])
