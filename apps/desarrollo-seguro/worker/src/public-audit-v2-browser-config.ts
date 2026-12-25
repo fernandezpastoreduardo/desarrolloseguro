@@ -59,6 +59,18 @@ export function resolvePublicAuditV2ConsentStageEnabled(environment: NodeJS.Proc
 }
 
 /**
+ * Bandera de la sonda de aviso de consentimiento visible (spec `public-audit-v2-consent-notice-visibility.md`). Apagada
+ * por defecto. La lee el ejecutor del navegador (el coordinador la reenvía al contenedor) y solo tiene efecto junto con la
+ * captura de la etapa de consentimiento. Cualquier valor distinto de `true`/`false` aborta el arranque.
+ */
+export function resolvePublicAuditV2ConsentNoticeEnabled(environment: NodeJS.ProcessEnv): boolean {
+  const value = environment.DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED;
+  if (value === undefined || value === "false") return false;
+  if (value === "true") return true;
+  throw new Error("public_audit_v2_consent_notice_flag_invalid");
+}
+
+/**
  * Bandera de la lectura pasiva de la política de cookies (3b-5a). Apagada por defecto. Con ella apagada no se recogen
  * los enlaces de la portada para la política y no se lee ninguna página de política. Cualquier valor distinto de
  * `true`/`false` aborta el arranque.

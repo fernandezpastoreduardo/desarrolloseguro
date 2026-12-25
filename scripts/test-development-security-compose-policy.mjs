@@ -170,6 +170,9 @@ assert.doesNotMatch(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_
 // El localizador V2 se mide en el navegador (lo lanza el coordinador) y la limitación la publica el worker.
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED:-true\}/u);
 assert.match(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED:-true\}/u);
+// La sonda de aviso visible solo la lee el ejecutor del navegador (lo lanza el coordinador): apagada por defecto, ausente en el worker.
+assert.match(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED:-false\}/u);
+assert.doesNotMatch(worker, /DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED/u);
 assert.doesNotMatch(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED/u);
 assert.match(processorAuditor, /AUDIT_ENABLED:\s*\$\{DEVELOPMENT_SECURITY_PROCESSOR_TRANSPARENCY_ENABLED:-false\}/u);
 assert.match(processorAuditor, /audit_jwt_private\.pem/u);

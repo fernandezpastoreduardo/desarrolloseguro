@@ -470,6 +470,20 @@ describe("public audit published report v2", () => {
     expect(parsePublicAuditPublicReportV2(withFields).score).toMatchObject({ state: "scored", value: 92 });
   });
 
+  it("reads the optional consentNotice field in every parser and keeps reports without it identical", () => {
+    const { report, run } = validReport();
+    const consentNotice = {
+      version: 1, visible: "yes", appearedAfterMs: 900, observedMs: 6000, visibleWithoutScrolling: true,
+      options: ["accept", "reject"], trackingOrder: "tracking_after_notice", loadsAgree: true,
+    };
+    const withNotice = { ...structuredClone(report), consentNotice };
+    expect(parsePublicAuditPublicReportV2(withNotice)).toMatchObject({ consentNotice });
+    expect(parsePublicAuditPublishedReportV2(withNotice, context(run))).toMatchObject({ consentNotice });
+    expect(parsePublicAuditStoredReportV2(withNotice, { run, causalRuleRefs: [RULE] })).toMatchObject({ consentNotice });
+    expect(parsePublicAuditPublicReportV2(report)).not.toHaveProperty("consentNotice");
+    expect(() => parsePublicAuditPublicReportV2({ ...structuredClone(report), consentNotice: { ...consentNotice, text: "x" } })).toThrow();
+  });
+
   it("F3-1: reads a stored report with a nine-key scoreV3 and one with dimensions in every parser", () => {
     const { report, run } = validReport();
     const legacy = {
