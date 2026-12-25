@@ -27,6 +27,10 @@ test("HTML and the public root are never stored", () => {
   }
 });
 
+test("the root favicon is revalidated like any unfingerprinted public resource", () => {
+  assert.equal(publicCacheControl("/favicon.ico"), REVALIDATE_CACHE_CONTROL);
+});
+
 test("public resources without a fingerprint must be revalidated", () => {
   for (const pathname of [
     "/desarrollo-seguro/theme.js",

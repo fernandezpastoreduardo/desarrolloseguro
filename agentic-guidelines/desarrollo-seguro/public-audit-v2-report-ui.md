@@ -724,3 +724,14 @@ Criterios de aceptación: pruebas de presentador y vista (consentimiento y cabec
 - Contrato aditivo del trabajo (`GET .../jobs/<jobId>`): clave opcional `queueAhead` (entero 0 a 1000), solo con `state = queued`; cuenta análisis por delante, nunca dominios. La web la acepta ausente (API antigua) y la API puede añadirla sin romper webs antiguas que tolerasen claves extra: la web nueva sí las tolera. Pendiente en la API: requiere una función SQL nueva (migración) porque `ds_api` solo ejecuta funciones.
 - Web: «Hay N análisis por delante» / «Eres el siguiente», sin minutos; explica que se puede dejar la página abierta o volver con el enlace.
 - Dos consultas seguidas fallidas (red o 5xx) muestran «No conseguimos consultar el estado ahora» y se sigue reintentando; sin ningún estado leído se muestra error con «Volver a intentarlo» cuando el seguimiento se detiene. Informe con 5xx o sin red: mensaje distinto del 404 y botón de reintento.
+
+## Informe en móvil (375 px)
+
+- La hierba y el erizo no tapan el informe (ver `meadow-hedgehog.md`).
+- Los enlaces «Analizar otra web» y «Volver a analizar esta» van separados y,
+  como «Solicitar revisión o rectificación», miden al menos 44 px de alto.
+- La unidad «de 100» de los anillos pequeños y medianos se pinta a 12 unidades
+  del `viewBox` (al menos 12 px en pantalla) sin salirse del anillo.
+- El sitio sirve `/favicon.ico`, derivado del logotipo actual (`favicon.svg`).
+- A 375 y 1280 px, `scrollWidth === innerWidth`.
+- No cambian textos, motor ni puntuación.

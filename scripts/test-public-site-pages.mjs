@@ -927,6 +927,8 @@ try {
   await access(join(buildDirectory, "desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg"));
   const builtFavicon = await readFile(join(buildDirectory, "desarrollo-seguro/assets/favicon.svg"), "utf8");
   assert.match(builtFavicon, /<svg\b[^>]*width="64" height="64"/u, "the favicon is bundled as a compact square SVG");
+  const builtIcon = await readFile(join(buildDirectory, "desarrollo-seguro/assets/favicon.ico"));
+  assert.deepEqual([...builtIcon.subarray(0, 4)], [0, 0, 1, 0], "/favicon.ico is served from a real ICO file");
   await access(join(buildDirectory, "desarrollo-seguro/navigation.js"));
   await access(join(buildDirectory, "desarrollo-seguro/meadow.js"));
   const builtWidget = await readFile(join(buildDirectory, "desarrollo-seguro/badge-widget.js"), "utf8");
