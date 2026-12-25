@@ -30,15 +30,10 @@ const WITH_REJECT: ReadonlySet<CmpBankVariant> = new Set<CmpBankVariant>([
   "oculto-a-robots",
 ]);
 
-/** Gestores cuyo control de rechazo se localiza por identificador, sea cual sea el idioma. */
-const LOCATED_BY_ID: ReadonlySet<string> = new Set(["cookiebot", "onetrust"]);
-
-/** El vocabulario cerrado no incluye catalán (decisión de producto pendiente): sin identificador, no hay opción. */
-function expectedStatus({ manager, variant, language }: BankCase): "applied" | "control_not_found" | "capture_failed" {
+function expectedStatus({ manager, variant }: BankCase): "applied" | "control_not_found" | "capture_failed" {
   // Un DIV sin rol dentro de un marco no se pulsa; tampoco se puede afirmar que no haya opción: no concluye.
   if (manager === "casero-divs" && variant.startsWith("iframe-") && variant !== "iframe-sin-rechazo") return "capture_failed";
-  const readable = language !== "ca" || LOCATED_BY_ID.has(manager);
-  return WITH_REJECT.has(variant) && readable ? "applied" : "control_not_found";
+  return WITH_REJECT.has(variant) ? "applied" : "control_not_found";
 }
 
 function fullMatrix(): BankCase[] {
@@ -65,7 +60,8 @@ function sample(): BankCase[] {
   const variants = CMP_BANK_VARIANTS.slice(1).map((variant, index) =>
     ({ manager: CMP_BANK_MANAGERS[index]!.id, variant, language: index % 2 === 0 ? "es" : "en" }) as const);
   return [...managers, ...variants, { manager: "didomi", variant: "oculto-a-robots", language: "es" }, { manager: "casero-divs", variant: "iframe-otro-origen", language: "es" },
-    { manager: "casero-botones", variant: "rechazo-primera-capa", language: "ca" }, ...homemadeApexCases()];
+    ...(["ca", "gl", "eu"] as const).map((language) =>
+      ({ manager: "casero-botones", variant: "rechazo-primera-capa", language }) as const), ...homemadeApexCases()];
 }
 
 const full = process.env.DS_CMP_BANK === "full";
@@ -157,7 +153,7 @@ describe.skipIf(!existsSync(chromium.executablePath()))("public audit V2 cookie 
     expect(dimensions.legal.status).toBe("not_evaluated");
     if (status === "applied") expect(rejected).toBe(true);
     // Con el aviso visto y sin opción, la causa es cerrada; la búsqueda nunca se queda sin concluir.
-    else if (status === "control_not_found" && language !== "ca") expect(limitation).toBeDefined();
+    else if (status === "control_not_found") expect(limitation).toBeDefined();
   });
 });
 

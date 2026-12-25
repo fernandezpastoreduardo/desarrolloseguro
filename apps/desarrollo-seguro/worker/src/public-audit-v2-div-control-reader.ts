@@ -39,7 +39,7 @@ const FACTS_FUNCTION = `function (label, cookiePatternSource) {
     const role = a.getAttribute("role");
     const isDialog = role === "dialog" || role === "alertdialog" || a.getAttribute("aria-modal") === "true";
     const byMark = cookieRx.test(a.id + " " + cls);
-    const byDialog = isDialog && cookieRx.test(norm(a.textContent).slice(0, 4000));
+    const byDialog = isDialog && new RegExp(cookiePatternSource + "|galet", "iu").test(norm(a.textContent).slice(0, 4000));
     if (byMark || byDialog) {
       cookieContainer = true;
       const cs = getComputedStyle(a);
