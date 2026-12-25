@@ -6,6 +6,8 @@
  * solo esa causa repite el escenario completo. No se amplia a otros errores.
  * Ver agentic-guidelines/desarrollo-seguro/ci-quality-worker-browser-tests.md.
  */
+import type { BrowserNetworkFailureListener } from "./public-audit-browser-network-failure.js";
+
 export const HOST_NETWORK_CHANGE_ATTEMPTS = 3;
 
 export async function repeatOnHostNetworkChange(
@@ -23,4 +25,23 @@ export async function repeatOnHostNetworkChange(
       report(`fixture_host_network_changed: intento ${attempt} anulado por net::ERR_NETWORK_CHANGED`);
     }
   }
+}
+
+/**
+ * Para código que traduce el fallo de red a un código propio: el escenario entrega al código probado el receptor de la
+ * causa interna y solo se repite si ese código declaró `network_changed`.
+ */
+export async function repeatOnReportedHostNetworkChange(
+  scenario: (onNetworkFailure: BrowserNetworkFailureListener) => Promise<void>,
+  report?: (line: string) => void,
+): Promise<void> {
+  await repeatOnHostNetworkChange(async () => {
+    let networkChanged = false;
+    try {
+      await scenario((cause) => { networkChanged ||= cause === "network_changed"; });
+    } catch (error) {
+      if (!networkChanged) throw error;
+      throw new Error("fixture_scenario_failed: net::ERR_NETWORK_CHANGED", { cause: error });
+    }
+  }, report);
 }

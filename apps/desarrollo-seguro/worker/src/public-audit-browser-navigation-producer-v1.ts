@@ -1,4 +1,5 @@
 import { normalizePublicAuditHostname } from "@desarrolloseguro/core";
+import { browserNetworkFailureCauseOf, type BrowserNetworkFailureListener } from "./public-audit-browser-network-failure.js";
 import type {
   PublicAuditCdpCaptureSnapshotV1,
   PublicAuditCdpSessionV1,
@@ -49,6 +50,8 @@ export type PublicAuditBrowserNavigationOptionsV1 = {
   gate: Pick<PublicAuditRequestGateV1, "inspect">;
   isRelevantResponse?: (metadata: PublicAuditResponseCaptureMetadataV1) => boolean;
   inspectResponseChunk?: (metadata: PublicAuditResponseCaptureMetadataV1, bytes: Uint8Array) => Promise<void>;
+  /** Solo interno: causa `net::` cerrada de una navegación o recarga fallida. No entra en el resultado. */
+  onNetworkFailure?: BrowserNetworkFailureListener;
 };
 
 export type PublicAuditBrowserNavigationSessionV1 = {
@@ -110,6 +113,13 @@ export async function openPublicAuditBrowserNavigationSessionV1(
     return result("complete", null, hostname, finalHostname, snapshot.timeline);
   };
 
+  const navigationFailure = (error: unknown): NonNullable<typeof failure> => {
+    if (isTimeout(error)) return { status: "incomplete", causeCode: "capture_timeout" };
+    const networkCause = browserNetworkFailureCauseOf(error);
+    if (networkCause !== null) options.onNetworkFailure?.(networkCause);
+    return { status: "failed", causeCode: classifyBrowserNavigationFailure(error) };
+  };
+
   return {
     async navigate() {
       if (closed || navigationAttempted) {
@@ -126,9 +136,7 @@ export async function openPublicAuditBrowserNavigationSessionV1(
           finalHostname = readFinalHostname(options.page.url());
           await options.page.waitForTimeout(POST_DOMCONTENTLOADED_WINDOW_MS);
         } catch (error) {
-          failure = isTimeout(error)
-            ? { status: "incomplete", causeCode: "capture_timeout" }
-            : { status: "failed", causeCode: classifyBrowserNavigationFailure(error) };
+          failure = navigationFailure(error);
         }
       }
       return readResult();
@@ -143,9 +151,7 @@ export async function openPublicAuditBrowserNavigationSessionV1(
         finalHostname = readFinalHostname(options.page.url());
         await options.page.waitForTimeout(POST_DOMCONTENTLOADED_WINDOW_MS);
       } catch (error) {
-        failure = isTimeout(error)
-          ? { status: "incomplete", causeCode: "capture_timeout" }
-          : { status: "failed", causeCode: classifyBrowserNavigationFailure(error) };
+        failure = navigationFailure(error);
       }
       return readResult();
     },

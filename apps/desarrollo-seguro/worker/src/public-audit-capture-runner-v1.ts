@@ -8,6 +8,7 @@ import {
   type PublicAuditCaptureResponseV1,
 } from "./public-audit-capture-executor-v1.js";
 import { capturePublicAuditBrowserNavigationV1 } from "./public-audit-browser-navigation-producer-v1.js";
+import type { BrowserNetworkFailureListener } from "./public-audit-browser-network-failure.js";
 import type { PublicAuditCdpSessionV1 } from "./public-audit-cdp-network-interceptor-v1.js";
 import { PublicAuditRequestGateV1 } from "./public-audit-request-gate-v1.js";
 import { capturePublicAuditConsentUiV1 } from "./public-audit-consent-ui-capture-v1.js";
@@ -53,6 +54,7 @@ export async function runPublicAuditCaptureV1(
   proxyUrl: string | undefined,
   launch: PublicAuditCaptureLauncherV1 = chromium.launch as unknown as PublicAuditCaptureLauncherV1,
   now: () => Date = () => new Date(),
+  onNetworkFailure?: BrowserNetworkFailureListener,
 ): Promise<PublicAuditCaptureResponseV1> {
   const request = parsePublicAuditCaptureRequestV1(input);
   if (proxyUrl !== PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1) {
@@ -84,6 +86,7 @@ export async function runPublicAuditCaptureV1(
       page,
       session,
       gate: new PublicAuditRequestGateV1(),
+      ...(onNetworkFailure ? { onNetworkFailure } : {}),
     });
     if (navigation.status === "complete") {
       const consentSession = await context.newCDPSession(page);
@@ -134,6 +137,7 @@ export async function handlePublicAuditCaptureLineV1(
   line: string,
   proxyUrl: string | undefined,
   launch?: PublicAuditCaptureLauncherV1,
+  onNetworkFailure?: BrowserNetworkFailureListener,
 ): Promise<string> {
   if (Buffer.byteLength(line, "utf8") > PUBLIC_AUDIT_CAPTURE_MAX_REQUEST_BYTES_V1) {
     throw new Error("public_audit_capture_request_too_large");
@@ -141,7 +145,7 @@ export async function handlePublicAuditCaptureLineV1(
   let input: unknown;
   try { input = JSON.parse(line) as unknown; } catch { throw new Error("public_audit_capture_request_invalid"); }
   const request = parsePublicAuditCaptureRequestV1(input);
-  const response = await runPublicAuditCaptureV1(request, proxyUrl, launch);
+  const response = await runPublicAuditCaptureV1(request, proxyUrl, launch, undefined, onNetworkFailure);
   return serializePublicAuditCaptureResponseV1(response, request);
 }
 

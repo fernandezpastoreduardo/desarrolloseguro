@@ -29,3 +29,9 @@ describe("chromiumFailureCodeOf", () => {
     expect(chromiumFailureCodeOf("texto libre")).toBeNull();
   });
 });
+
+describe("chromiumFailureCodeOf under a host network change", () => {
+  it("keeps the network change as its own code", () => {
+    expect(chromiumFailureCodeOf(new Error("net::ERR_NETWORK_CHANGED at https://example.org/"))).toBe("chromium_network_changed");
+  });
+});

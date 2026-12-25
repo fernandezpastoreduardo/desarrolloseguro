@@ -36,5 +36,8 @@ real puede repetirse entero, hasta 3 intentos en total y solo ante
    (`fixture_host_network_changed: intento <n> ...`); agotados los intentos, la
    prueba falla con `fixture_host_network_unstable`.
 3. Cada intento crea de nuevo servidor, navegador y dobles.
-4. Si el código probado traduce el fallo de red a un código propio y el texto
-   `net::ERR_NETWORK_CHANGED` no llega a la prueba, el helper no se aplica.
+4. Si el código probado traduce el fallo de red a un código propio, la prueba
+   usa `repeatOnReportedHostNetworkChange`: repite solo si el propio código
+   declaró la causa interna `network_changed` (`onNetworkFailure`, o las causas
+   `navigation_*network_changed` de la observación V2). Sin esa causa declarada,
+   el fallo sale tal cual al primer intento.

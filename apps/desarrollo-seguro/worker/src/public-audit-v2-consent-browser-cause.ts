@@ -20,9 +20,10 @@ const CATEGORY_MEMBERS: ReadonlyArray<readonly [ConsentBrowserCauseV2, ReadonlyS
   ])],
   ["consent_browser_network_failed", new Set([
     "navigation_dns_failed", "navigation_proxy_failed", "navigation_connection_failed", "navigation_no_response",
+    "navigation_document_network_changed",
   ])],
   ["consent_browser_other_failure", new Set([
-    "navigation_failed", "navigation_other_error", "navigation_download", "browser_launch_failed", "invalid_target", "invalid_proxy",
+    "navigation_failed", "navigation_other_error", "navigation_network_changed", "navigation_download", "browser_launch_failed", "invalid_target", "invalid_proxy",
     "request_budget_exceeded", "observation_aborted", "observation_read_failed",
   ])],
 ];

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { chromium } from "playwright";
+import type { BrowserNetworkFailureListener } from "./public-audit-browser-network-failure.js";
 import type { PublicAuditCaptureRequestV1 } from "./public-audit-capture-executor-v1.js";
 import {
   parsePublicAuditCaptureRequestV1,
@@ -39,6 +40,7 @@ export async function openPublicAuditCaptureSessionBrowserV1(options: {
   proxyUrl: string | undefined;
   signal: AbortSignal;
   launch?: PublicAuditCaptureLauncherV1;
+  onNetworkFailure?: BrowserNetworkFailureListener;
 }): Promise<PublicAuditCaptureSessionDriverV1> {
   if (options.proxyUrl !== PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1) {
     throw new Error("public_audit_capture_session_proxy_invalid");
@@ -78,6 +80,7 @@ export async function openPublicAuditCaptureSessionBrowserV1(options: {
       page,
       session: cdp,
       gate: new PublicAuditRequestGateV1(),
+      ...(options.onNetworkFailure ? { onNetworkFailure: options.onNetworkFailure } : {}),
     });
   } catch (error) {
     try {

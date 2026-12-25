@@ -35,3 +35,10 @@ describe("consentBrowserCauseOf", () => {
     ]);
   });
 });
+
+describe("consentBrowserCauseOf with network change causes", () => {
+  it("publishes the same category that each path published before the cause was kept", () => {
+    expect(consentBrowserCauseOf(["navigation_failed", "navigation_network_changed"])).toBe("consent_browser_other_failure");
+    expect(consentBrowserCauseOf(["navigation_failed", "navigation_document_network_changed"])).toBe("consent_browser_network_failed");
+  });
+});

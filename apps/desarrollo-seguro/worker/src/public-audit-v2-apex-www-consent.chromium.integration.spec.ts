@@ -6,6 +6,7 @@ import { chromium } from "playwright";
 import { createPrivacyEgressProxy } from "./privacy-egress-proxy.js";
 import { observePublicAuditV2BeforeChoice } from "./public-audit-v2-browser-observation.js";
 import { analyzePublicAuditV2ConsentControls } from "./public-audit-v2-consent-control-detector.js";
+import { repeatOnReportedHostNetworkChange } from "./public-audit-host-network-change-fixtures.js";
 
 /*
  * Recorrido de producción del observador con redirección del mismo sitio (apex 301 -> www) y un banner de CMP cuyos
@@ -46,7 +47,7 @@ describe("public audit V2 observation after an apex to www redirect, Chromium re
     for (const close of closers.splice(0)) await close();
   });
 
-  async function observe(apexLocation: string) {
+  async function observe(apexLocation: string, onNetworkFailure: (cause: "network_changed") => void) {
     const requests: string[] = [];
     const tls = createEphemeralHttpsFixture(WWW);
     const fixture: HttpsServer = createServer({ key: tls.privateKey, cert: tls.certificate }, (request, response) => {
@@ -88,37 +89,46 @@ describe("public audit V2 observation after an apex to www redirect, Chromium re
       launcher: (options) => chromium.launch({ ...options, args: [...options.args, "--ignore-certificate-errors"] }),
       timeoutMs: 40_000,
       consentStage: true,
+      onDiagnostic: ({ causeCode }) => {
+        if (causeCode === "navigation_network_changed" || causeCode === "navigation_document_network_changed") {
+          onNetworkFailure("network_changed");
+        }
+      },
     });
     return { observation, requests, resolved };
   }
 
   it("follows the redirect and gives consent context to banner buttons without a DOM id", { timeout: 60_000 }, async () => {
-    const { observation, requests, resolved } = await observe(`https://${WWW}/`);
+    await repeatOnReportedHostNetworkChange(async (onNetworkFailure) => {
+      const { observation, requests, resolved } = await observe(`https://${WWW}/`, onNetworkFailure);
 
-    expect(observation).toMatchObject({ status: "observed", pageLoad: "complete" });
-    expect(requests.slice(0, 2)).toEqual([`${APEX}/`, `${WWW}/`]);
-    expect(resolved).toEqual(expect.arrayContaining([APEX, WWW]));
-    expect(observation.cookies.map(({ name, domain }) => `${name}@${domain}`).sort()).toEqual(
-      [`PHPSESSID@${WWW}`, `cookieyes-consent@${WWW}`],
-    );
-    const capture = observation.consentStageCapture;
-    if (capture === undefined || !("controlNodes" in capture)) throw new Error("the fixture must be captured");
-    expect(capture.controlNodes.map(({ text, domId, consentContainer }) => ({ text, domId, consentContainer }))).toEqual([
-      { text: "Personalizar", domId: null, consentContainer: true },
-      { text: "Rechazar todo", domId: null, consentContainer: true },
-      { text: "Aceptar todo", domId: null, consentContainer: true },
-    ]);
-    expect(analyzePublicAuditV2ConsentControls(capture.controlNodes)).toEqual({
-      classes: ["configure", "reject", "accept"],
-      contextlessConsentControls: 0,
+      expect(observation).toMatchObject({ status: "observed", pageLoad: "complete" });
+      expect(requests.slice(0, 2)).toEqual([`${APEX}/`, `${WWW}/`]);
+      expect(resolved).toEqual(expect.arrayContaining([APEX, WWW]));
+      expect(observation.cookies.map(({ name, domain }) => `${name}@${domain}`).sort()).toEqual(
+        [`PHPSESSID@${WWW}`, `cookieyes-consent@${WWW}`],
+      );
+      const capture = observation.consentStageCapture;
+      if (capture === undefined || !("controlNodes" in capture)) throw new Error("the fixture must be captured");
+      expect(capture.controlNodes.map(({ text, domId, consentContainer }) => ({ text, domId, consentContainer }))).toEqual([
+        { text: "Personalizar", domId: null, consentContainer: true },
+        { text: "Rechazar todo", domId: null, consentContainer: true },
+        { text: "Aceptar todo", domId: null, consentContainer: true },
+      ]);
+      expect(analyzePublicAuditV2ConsentControls(capture.controlNodes)).toEqual({
+        classes: ["configure", "reject", "accept"],
+        contextlessConsentControls: 0,
+      });
     });
   });
 
   it("blocks a redirect hop that resolves to a private address at the egress proxy", { timeout: 60_000 }, async () => {
-    const { observation, requests, resolved } = await observe(`https://${PRIVATE_HOST}/`);
+    await repeatOnReportedHostNetworkChange(async (onNetworkFailure) => {
+      const { observation, requests, resolved } = await observe(`https://${PRIVATE_HOST}/`, onNetworkFailure);
 
-    expect(observation.status).toBe("failed");
-    expect(resolved).toContain(PRIVATE_HOST);
-    expect(requests).toEqual([`${APEX}/`]);
+      expect(observation.status).toBe("failed");
+      expect(resolved).toContain(PRIVATE_HOST);
+      expect(requests).toEqual([`${APEX}/`]);
+    });
   });
 });

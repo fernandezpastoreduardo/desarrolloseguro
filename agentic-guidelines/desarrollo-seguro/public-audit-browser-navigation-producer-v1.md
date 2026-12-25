@@ -66,3 +66,13 @@ siguen siendo contratos aparte.
 6. Si una navegación ya fallida o expirada también tiene cleanup CDP fallido,
    se informa `capture_cleanup_failed`; nunca se oculta la limpieza no verificada
    bajo una causa de navegación.
+
+## Causa de red del navegador (2026-12-26)
+
+Norma 23. Los códigos `capture_*` agrupan varios errores `net::` y no cambian (son parte del protocolo). La causa
+concreta se conserva aparte, como categoría cerrada de `public-audit-browser-network-failure.ts`
+(`network_changed`, `internet_disconnected`, `address_unreachable`, `dns_failed`, `proxy_failed`,
+`connection_refused`, `connection_reset`, `connection_closed`, `connection_timed_out`, `empty_response`,
+`tls_failed`, `blocked`, `aborted`, `other`). Se entrega solo al llamador interno por `onNetworkFailure`
+(productor, runner de captura y navegador de sesión). No viaja en el resultado, el protocolo ni los logs, y nunca
+contiene mensaje, URL ni host. Los ejecutores V1 todavía no la escriben en ningún registro.

@@ -11,6 +11,7 @@ export function chromiumFailureCodeOf(error: unknown): PublicAuditV2BrowserRunFa
   if (error.name === "TargetClosedError" || /has been closed|Page crashed|Target crashed/u.test(error.message)) {
     return "chromium_target_closed";
   }
+  if (/net::ERR_NETWORK_CHANGED/u.test(error.message)) return "chromium_network_changed";
   if (/net::ERR_[A-Z_]+/u.test(error.message)) return "chromium_network_error";
   return null;
 }

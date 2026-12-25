@@ -1,4 +1,5 @@
 import type { Page, Request } from "playwright";
+import { browserNetworkFailureCauseOf, type BrowserNetworkFailureCause } from "./public-audit-browser-network-failure.js";
 
 /** Resultado de esperar el evento `load`: llegó, o no llegó dentro del plazo de navegación. */
 export type PageLoadOutcome = "loaded" | "load_timeout" | "document_failed";
@@ -59,6 +60,7 @@ export class PageLoadWatch {
   };
 
   private document: Request | undefined;
+  private documentCause: BrowserNetworkFailureCause | null = null;
   private readonly failedRequests = new Set<Request>();
 
   constructor(private readonly options: PageLoadWatchOptions) {
@@ -68,6 +70,11 @@ export class PageLoadWatch {
     } else {
       options.signal.addEventListener("abort", this.onAbort, { once: true });
     }
+  }
+
+  /** Causa `net::` cerrada del corte del documento principal; `null` si no se cortó o no la declaró. */
+  get documentFailureCause(): BrowserNetworkFailureCause | null {
+    return this.documentCause;
   }
 
   attach(page: Page): void {
@@ -143,7 +150,9 @@ export class PageLoadWatch {
   private checkDocument(): void {
     const document = this.document;
     if (this.loaded || document === undefined || !this.failedRequests.has(document)) return;
-    if (document.failure()?.errorText === "net::ERR_ABORTED") return;
+    const errorText = document.failure()?.errorText;
+    if (errorText === "net::ERR_ABORTED") return;
+    this.documentCause = browserNetworkFailureCauseOf(errorText);
     this.clearTimers();
     this.loadDeferred.resolve("document_failed");
   }

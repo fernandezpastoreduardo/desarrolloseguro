@@ -35,7 +35,8 @@ const RULES: ReadonlyArray<readonly [PublicAuditV2SiteResponseLimitation, Rule]>
   ["site_response_timeout", (capture, codes) =>
     gapIs(capture, "capture_timeout") || codes.includes("navigation_timeout_without_headers")],
   ["site_connection_interrupted", (capture, codes) =>
-    codes.includes("navigation_connection_failed") || gapIs(capture, "headers_connection_failed", "headers_https_request_failed")],
+    codes.includes("navigation_connection_failed") || codes.includes("navigation_document_network_changed") ||
+    gapIs(capture, "headers_connection_failed", "headers_https_request_failed")],
 ];
 
 export function siteResponseLimitationOf(

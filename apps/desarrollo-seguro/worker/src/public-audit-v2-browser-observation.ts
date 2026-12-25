@@ -343,7 +343,9 @@ export async function observePublicAuditV2BeforeChoice(
     if (loadOutcome === "document_failed") {
       // El sitio cortó la portada a mitad: es un fallo de navegación, no una página observada.
       stage = "navigate";
-      throw new BrowserObservationError("navigation_failed", "navigation_connection_failed");
+      throw new BrowserObservationError("navigation_failed", loadWatch.documentFailureCause === "network_changed"
+        ? "navigation_document_network_changed"
+        : "navigation_connection_failed");
     }
     if (options.lunaVisionCapture !== undefined) {
       // Antes del reposo de red: los instantes de la captura se cuentan desde el evento `load`. No añade peticiones.

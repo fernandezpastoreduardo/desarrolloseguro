@@ -80,6 +80,7 @@ Causas internas de navegación sin respuesta:
 - `navigation_timeout_without_headers`: plazo de navegación agotado sin cabeceras.
 - `navigation_deadline_exceeded`: el presupuesto total cortó la navegación.
 - `navigation_dns_failed`, `navigation_proxy_failed`, `navigation_connection_failed`: errores de red reconocidos por el mensaje de Playwright. El mensaje no se guarda.
+- `navigation_network_changed`, `navigation_document_network_changed`: la red del equipo cambió (`ERR_NETWORK_CHANGED`) antes de la respuesta o al cortarse el documento principal.
 - `navigation_other_error`: cualquier otro error de navegación.
 
 Estos códigos nunca aparecen en el informe público ni contienen URLs, hosts, cookies, almacenamiento ni texto crudo del error del navegador.

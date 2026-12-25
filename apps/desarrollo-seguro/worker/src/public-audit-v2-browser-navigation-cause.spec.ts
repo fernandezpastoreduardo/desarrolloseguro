@@ -52,3 +52,11 @@ describe("navigationCauseOf", () => {
     expect(navigationCauseOf({ name: "TimeoutError" })).toBe("navigation_other_error");
   });
 });
+
+describe("navigationCauseOf under a host network change", () => {
+  it("keeps the network change as its own cause", () => {
+    expect(navigationCauseOf(new Error("page.goto: net::ERR_NETWORK_CHANGED at https://example.org/")))
+      .toBe("navigation_network_changed");
+    expect(NAVIGATION_CAUSE_CODES).toContain("navigation_document_network_changed");
+  });
+});

@@ -98,6 +98,7 @@ Lista cerrada en `public-audit-v2-browser-navigation-cause.ts`. Solo aparece en 
 - `navigation_timeout_without_headers`: plazo de navegación agotado sin cabeceras (`TimeoutError`).
 - `navigation_deadline_exceeded`: el tope de seguridad de la observación cortó la navegación.
 - `navigation_dns_failed`, `navigation_proxy_failed`, `navigation_connection_failed`: errores de red reconocidos por el mensaje de Playwright (el mensaje no se guarda).
+- `navigation_network_changed` y `navigation_document_network_changed` (2026-12-26): `net::ERR_NETWORK_CHANGED` antes de la respuesta HTTP o al cortarse el documento principal. Son dos para no cambiar la causa pública de cada caso (ver `public-audit-v2-observation-causes.md`). Un fallo de ejecución por ese error se reporta como `chromium_network_changed`.
 - `navigation_other_error`: cualquier otro error de navegación.
 
 ### Implementación de la observación (tarea 1)

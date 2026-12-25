@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { chromium, type CDPSession } from "playwright";
 import type { PublicAuditCdpSessionV1 } from "./public-audit-cdp-network-interceptor-v1.js";
 import {
@@ -11,6 +11,7 @@ import {
   openPublicAuditBrowserNavigationSessionV1,
   type PublicAuditNavigationPageV1,
 } from "./public-audit-browser-navigation-producer-v1.js";
+import { repeatOnReportedHostNetworkChange } from "./public-audit-host-network-change-fixtures.js";
 
 const { createEphemeralHttpsFixture } = createRequire(import.meta.url)(
   "../test/fixtures/https-fixture.cjs",
@@ -186,6 +187,21 @@ describe("public audit browser navigation producer v1", () => {
     }
   });
 
+  it("hands the closed network cause to the internal caller without changing the public cause code", async () => {
+    const onNetworkFailure = vi.fn<(cause: string) => void>();
+    const result = await capturePublicAuditBrowserNavigationV1({
+      hostname,
+      page: fakePage([], "https://example.org/", new Error("page.goto: net::ERR_NETWORK_CHANGED at https://example.org/?token=canary")),
+      session: new FakeCdpSession(),
+      gate: permissiveGate,
+      onNetworkFailure,
+    });
+
+    expect(onNetworkFailure.mock.calls).toEqual([["network_changed"]]);
+    expect(result).toMatchObject({ status: "failed", causeCode: "capture_navigation_failed" });
+    expect(JSON.stringify(result)).not.toMatch(/ERR_|network_changed|canary/u);
+  });
+
   it("keeps a failed CDP cleanup visible when navigation also fails", async () => {
     const session = new FakeCdpSession();
     session.failMethods.add("Network.disable");
@@ -245,84 +261,87 @@ describe("public audit browser navigation producer v1", () => {
   });
 
   it("captures a fixture through Chromium and blocks a different host before connecting", async () => {
-    const fixtureHost = "scan-fixture.example.net";
-    const html = "<html><body>navigation-body-canary<script>fetch('https://outside.example.net:9443/denied').catch(() => {});</script></body></html>";
-    const fixture = createEphemeralHttpsFixture();
-    const server = createServer({ key: fixture.privateKey, cert: fixture.certificate }, (request, response) => {
-      if (request.url === "/") {
-        response.writeHead(302, { location: "/landing" });
-        response.end();
-        return;
-      }
-      response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-      response.end(html);
-    });
-    let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
-    let cdp: CDPSession | undefined;
-    try {
-      await new Promise<void>((resolve, reject) => {
-        server.once("error", reject);
-        server.listen(0, "127.0.0.1", resolve);
+    await repeatOnReportedHostNetworkChange(async (onNetworkFailure) => {
+      const fixtureHost = "scan-fixture.example.net";
+      const html = "<html><body>navigation-body-canary<script>fetch('https://outside.example.net:9443/denied').catch(() => {});</script></body></html>";
+      const fixture = createEphemeralHttpsFixture();
+      const server = createServer({ key: fixture.privateKey, cert: fixture.certificate }, (request, response) => {
+        if (request.url === "/") {
+          response.writeHead(302, { location: "/landing" });
+          response.end();
+          return;
+        }
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        response.end(html);
       });
-      const address = server.address();
-      if (!address || typeof address === "string") throw new Error("fixture_listener_invalid");
-      browser = await chromium.launch({
-        headless: true,
-        args: ["--ignore-certificate-errors", `--host-resolver-rules=MAP ${fixtureHost} 127.0.0.1`],
-      });
-      const context = await browser.newContext({ ignoreHTTPSErrors: true });
-      const page = await context.newPage();
-      cdp = await context.newCDPSession(page);
-      const inspectedBodies: string[] = [];
-      const gateCalls: Array<{ url: string; allowed: boolean }> = [];
-      const pagePort: PublicAuditNavigationPageV1 = {
-        goto: (url, options) => {
-          const target = new URL(url);
-          target.port = String(address.port);
-          return page.goto(target.toString(), options);
-        },
-        url: () => page.url(),
-        waitForTimeout: (milliseconds) => page.waitForTimeout(milliseconds),
-      };
-      const result = await capturePublicAuditBrowserNavigationV1({
-        hostname: fixtureHost,
-        page: pagePort,
-        session: {
-          send: (method, params) => cdp!.send(method as never, params as never),
-          on: (eventName, listener) => cdp!.on(eventName as never, listener as never),
-          off: (eventName, listener) => cdp!.off(eventName as never, listener as never),
-          detach: () => cdp!.detach(),
-        },
-        gate: { inspect: (input) => {
-          const request = input as { url: string; method: string };
-          const target = new URL(request.url);
-          const allowed = target.protocol === "https:" && target.hostname === fixtureHost &&
-            target.port === String(address.port) && request.method === "GET";
-          gateCalls.push({ url: request.url, allowed });
-          return {
-            allowed,
-            hostname: allowed ? fixtureHost : null,
-            method: request.method,
-            reason: allowed ? "allowed_read" : "target_blocked",
-          };
-        } },
-        isRelevantResponse: ({ contentType }) => contentType === "text/html",
-        inspectResponseChunk: async (_metadata, bytes) => { inspectedBodies.push(Buffer.from(bytes).toString("utf8")); },
-      });
+      let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+      let cdp: CDPSession | undefined;
+      try {
+        await new Promise<void>((resolve, reject) => {
+          server.once("error", reject);
+          server.listen(0, "127.0.0.1", resolve);
+        });
+        const address = server.address();
+        if (!address || typeof address === "string") throw new Error("fixture_listener_invalid");
+        browser = await chromium.launch({
+          headless: true,
+          args: ["--ignore-certificate-errors", `--host-resolver-rules=MAP ${fixtureHost} 127.0.0.1`],
+        });
+        const context = await browser.newContext({ ignoreHTTPSErrors: true });
+        const page = await context.newPage();
+        cdp = await context.newCDPSession(page);
+        const inspectedBodies: string[] = [];
+        const gateCalls: Array<{ url: string; allowed: boolean }> = [];
+        const pagePort: PublicAuditNavigationPageV1 = {
+          goto: (url, options) => {
+            const target = new URL(url);
+            target.port = String(address.port);
+            return page.goto(target.toString(), options);
+          },
+          url: () => page.url(),
+          waitForTimeout: (milliseconds) => page.waitForTimeout(milliseconds),
+        };
+        const result = await capturePublicAuditBrowserNavigationV1({
+          hostname: fixtureHost,
+          page: pagePort,
+          onNetworkFailure,
+          session: {
+            send: (method, params) => cdp!.send(method as never, params as never),
+            on: (eventName, listener) => cdp!.on(eventName as never, listener as never),
+            off: (eventName, listener) => cdp!.off(eventName as never, listener as never),
+            detach: () => cdp!.detach(),
+          },
+          gate: { inspect: (input) => {
+            const request = input as { url: string; method: string };
+            const target = new URL(request.url);
+            const allowed = target.protocol === "https:" && target.hostname === fixtureHost &&
+              target.port === String(address.port) && request.method === "GET";
+            gateCalls.push({ url: request.url, allowed });
+            return {
+              allowed,
+              hostname: allowed ? fixtureHost : null,
+              method: request.method,
+              reason: allowed ? "allowed_read" : "target_blocked",
+            };
+          } },
+          isRelevantResponse: ({ contentType }) => contentType === "text/html",
+          inspectResponseChunk: async (_metadata, bytes) => { inspectedBodies.push(Buffer.from(bytes).toString("utf8")); },
+        });
 
-      expect(result.status).toBe("complete");
-      expect(result.hostname).toBe(fixtureHost);
-      expect(result.finalHostname).toBe(fixtureHost);
-      expect(result.timeline.events).toContainEqual(expect.objectContaining({ responseStatus: 302, redirectToHostname: fixtureHost }));
-      expect(result.timeline.events).toContainEqual(expect.objectContaining({ blockedByAudit: true }));
-      expect(gateCalls).toContainEqual(expect.objectContaining({ url: "https://outside.example.net:9443/denied", allowed: false }));
-      expect(inspectedBodies.join("")).toBe(html);
-      expect(JSON.stringify(result)).not.toContain("navigation-body-canary");
-      await context.close();
-    } finally {
-      await browser?.close().catch(() => undefined);
-      if (server.listening) await new Promise<void>((resolve) => server.close(() => resolve()));
-    }
+        expect(result.status).toBe("complete");
+        expect(result.hostname).toBe(fixtureHost);
+        expect(result.finalHostname).toBe(fixtureHost);
+        expect(result.timeline.events).toContainEqual(expect.objectContaining({ responseStatus: 302, redirectToHostname: fixtureHost }));
+        expect(result.timeline.events).toContainEqual(expect.objectContaining({ blockedByAudit: true }));
+        expect(gateCalls).toContainEqual(expect.objectContaining({ url: "https://outside.example.net:9443/denied", allowed: false }));
+        expect(inspectedBodies.join("")).toBe(html);
+        expect(JSON.stringify(result)).not.toContain("navigation-body-canary");
+        await context.close();
+      } finally {
+        await browser?.close().catch(() => undefined);
+        if (server.listening) await new Promise<void>((resolve) => server.close(() => resolve()));
+      }
+    });
   }, 30_000);
 });
 

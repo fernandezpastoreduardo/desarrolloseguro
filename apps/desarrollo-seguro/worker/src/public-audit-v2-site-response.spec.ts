@@ -49,6 +49,7 @@ describe("siteResponseLimitationOf", () => {
     ["sin IPv4", capture({ dns: { state: "observed", evidence: { aRecordCount: 0, aaaaRecordCount: 1, addressClass: "all_public" } } }), ["navigation_proxy_failed"], "site_without_ipv4"],
     ["corte", capture({ http: gap("http_metadata_unavailable"), headers: gap("headers_https_request_failed") }), ["navigation_connection_failed"], "site_connection_interrupted"],
     ["corte solo en el navegador", capture(), ["navigation_connection_failed"], "site_connection_interrupted"],
+    ["corte del documento por cambio de red", capture(), ["navigation_document_network_changed"], "site_connection_interrupted"],
   ] as const)("%s", (_name, input, causes, expected) => {
     expect(siteResponseLimitationOf(input, causes)).toBe(expected);
   });
@@ -80,6 +81,21 @@ describe("sondas y navegador", () => {
     page.emit("request", document);
     page.emit("requestfailed", document);
     await expect(watch.waitForLoad()).resolves.toBe("document_failed");
+    watch.dispose();
+  });
+
+  it.each([
+    ["net::ERR_NETWORK_CHANGED", "network_changed"],
+    ["net::ERR_CONNECTION_RESET", "connection_reset"],
+  ])("conserva la causa cerrada del documento principal cortado por %s", async (errorText, cause) => {
+    const page = new EventEmitter();
+    const watch = new PageLoadWatch({ budgetMs: 5_000, quietWindowMs: 10, quietMaxWaitMs: 100, signal: new AbortController().signal });
+    watch.attach(page as unknown as Page);
+    const document = { failure: () => ({ errorText }) } as unknown as Request;
+    watch.expectDocument(document);
+    page.emit("requestfailed", document);
+    await expect(watch.waitForLoad()).resolves.toBe("document_failed");
+    expect(watch.documentFailureCause).toBe(cause);
     watch.dispose();
   });
 

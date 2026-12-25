@@ -10,6 +10,9 @@ export const NAVIGATION_CAUSE_CODES = [
   "navigation_dns_failed",
   "navigation_proxy_failed",
   "navigation_connection_failed",
+  "navigation_network_changed",
+  // La red del equipo cambió con la respuesta ya recibida: el documento principal se cortó.
+  "navigation_document_network_changed",
   "navigation_blocked",
   "navigation_download",
   "navigation_other_error",
@@ -24,6 +27,7 @@ const CAUSE_PATTERNS: ReadonlyArray<readonly [RegExp, NavigationCauseCode]> = [
   [/ERR_NAME_NOT_RESOLVED|ERR_NAME_RESOLUTION_FAILED/u, "navigation_dns_failed"],
   [/ERR_PROXY_|ERR_TUNNEL_CONNECTION_FAILED/u, "navigation_proxy_failed"],
   [/ERR_CONNECTION_|ERR_ADDRESS_UNREACHABLE|ERR_SOCKET_NOT_CONNECTED|ERR_EMPTY_RESPONSE/u, "navigation_connection_failed"],
+  [/ERR_NETWORK_CHANGED/u, "navigation_network_changed"],
   [/ERR_BLOCKED_BY_CLIENT|ERR_BLOCKED_BY_RESPONSE/u, "navigation_blocked"],
 ];
 
