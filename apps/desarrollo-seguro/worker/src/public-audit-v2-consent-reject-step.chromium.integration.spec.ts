@@ -4,7 +4,7 @@ import type { AddressInfo, Socket } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { chromium } from "playwright";
 import { observePublicAuditV2BeforeChoice } from "./public-audit-v2-browser-observation.js";
-import { createPublicAuditV2RejectAfterObserve } from "./public-audit-v2-consent-reject-step.js";
+import { createPublicAuditV2RejectAfterObserve, type PublicAuditV2RejectDiagnosticWriter } from "./public-audit-v2-consent-reject-step.js";
 import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 
 /*
@@ -224,6 +224,27 @@ for (const button of document.querySelectorAll("#cookie-panel button")) button.a
     expect(result.afterReject.cookies.map((cookie) => cookie.name).sort()).toEqual([`ds_clicked_${clicked}`, "ds_consent_seed"]);
   });
 
+  it.each([
+    ["Solo necesarias", "solo necesarias"],
+    ["Continuar sin aceptar", "continuar sin aceptar"],
+    ["Només necessàries", "nomes necessaries"],
+    ["Onartu gabe jarraitu", "onartu gabe jarraitu"],
+  ])("second level: «%s» counts as a global reject next to per-purpose controls and is recorded", { timeout: 60_000 }, async (label, expression) => {
+    const diagnostics: unknown[] = [];
+    const result = await observeFixturePage("/only-necessary",
+      secondLayer("Configurar", `${TOGGLES}<button type="button" id="global">${label}</button>`), true, (entry) => diagnostics.push(entry));
+
+    expect(result.afterReject).toMatchObject({ status: "applied" });
+    expect(diagnostics).toContainEqual({ type: "public_audit_v2_reject_step", outcome: "second_layer_reject_clicked", expression });
+  });
+
+  it.each(["Guardar", "Guardar preferencias", "Confirmar mi selección", "Solo las seleccionadas"])(
+    "second level: «%s» is never clicked", { timeout: 60_000 }, async (label) => {
+      const result = await observeFixturePage("/save", secondLayer("Configurar", `${TOGGLES}<button type="button" id="save">${label}</button>`), true);
+
+      expect(result.afterReject).toMatchObject({ status: "control_not_found" });
+    });
+
   it("reports control_ambiguous and no reads when two distinct reject controls exist", { timeout: 60_000 }, async () => {
     const fixture = createServer((request, response) => {
       if (request.url !== "/two") {
@@ -430,7 +451,8 @@ document.querySelector(".modal-cookies__button-container.reject").addEventListen
 <div class="modal-cookies__button-container accept">Aceptar</div>
 </div></section>`;
 
-  async function observeFixturePage(path: string, body: string, consentLocatorV2 = false): Promise<Awaited<ReturnType<typeof observePublicAuditV2BeforeChoice>>> {
+  async function observeFixturePage(path: string, body: string, consentLocatorV2 = false,
+    writeDiagnostic?: PublicAuditV2RejectDiagnosticWriter): Promise<Awaited<ReturnType<typeof observePublicAuditV2BeforeChoice>>> {
     const fixture = createServer((request, response) => {
       if (request.url !== path) {
         response.writeHead(404);
@@ -450,7 +472,7 @@ document.querySelector(".modal-cookies__button-container.reject").addEventListen
       signal: new AbortController().signal,
       launcher: (options) => chromium.launch(options),
       timeoutMs: 30_000,
-      afterObserve: createPublicAuditV2RejectAfterObserve(undefined, undefined, { consentLocatorV2 }),
+      afterObserve: createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic, { consentLocatorV2 }),
     });
   }
 

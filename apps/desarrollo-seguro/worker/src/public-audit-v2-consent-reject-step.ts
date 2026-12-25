@@ -32,7 +32,7 @@ import {
   type PublicAuditV2FrameSearch,
 } from "./public-audit-v2-consent-reject-frame.js";
 import { findConsentContainerOpeners } from "./public-audit-v2-consent-opener.js";
-import { hasPerPurposeControls, restrictSecondLayerReject } from "./public-audit-v2-consent-second-layer.js";
+import { hasPerPurposeControls, rejectExpressionOf, restrictSecondLayerReject } from "./public-audit-v2-consent-second-layer.js";
 import { createDivAwareConsentControlPage } from "./public-audit-v2-div-control-page.js";
 import { readDivRejectControlTargets, type DivRejectControlTarget } from "./public-audit-v2-div-control-reader.js";
 
@@ -104,7 +104,17 @@ export type PublicAuditV2RejectStepDiagnostic = {
   controlNodes: number;
 };
 
-export type PublicAuditV2RejectDiagnostic = PublicAuditV2RejectCaptureDiagnostic | PublicAuditV2RejectStepDiagnostic;
+/** Rechazo pulsado en la segunda capa: solo la expresión cerrada del vocabulario (o el identificador de CMP conocido). */
+export type PublicAuditV2SecondLayerDiagnostic = {
+  type: "public_audit_v2_reject_step";
+  outcome: "second_layer_reject_clicked";
+  expression: string | null;
+};
+
+export type PublicAuditV2RejectDiagnostic =
+  | PublicAuditV2RejectCaptureDiagnostic
+  | PublicAuditV2RejectStepDiagnostic
+  | PublicAuditV2SecondLayerDiagnostic;
 
 /** Escritor del diagnóstico. Por defecto escribe una línea JSON en stderr, como el resto de diagnósticos del worker. */
 export type PublicAuditV2RejectDiagnosticWriter = (diagnostic: PublicAuditV2RejectDiagnostic) => void;
@@ -284,6 +294,15 @@ async function rejectAndRead(
     if (action.status === "uncertain") {
       writeDiagnostic(stepDiagnostic("click_uncertain", action.causeCode, nodes));
       return { status: "click_uncertain", causeCode: action.causeCode };
+    }
+
+    if (secondLayer && location.status === "found") {
+      const clicked = nodes[location.nodeIndex];
+      writeDiagnostic({
+        type: "public_audit_v2_reject_step",
+        outcome: "second_layer_reject_clicked",
+        expression: clicked === undefined ? null : rejectExpressionOf(clicked),
+      });
     }
 
     watch.markLoaded();
