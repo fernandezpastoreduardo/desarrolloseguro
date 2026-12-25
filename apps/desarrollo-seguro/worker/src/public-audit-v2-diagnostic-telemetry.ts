@@ -8,6 +8,7 @@ import {
   PUBLISHED_CONSENT_STAGE_MOTIVES_V2,
   PUBLISHED_CONSENT_STAGE_STATUSES_V2,
 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
+import { PROCESSOR_RESULT_REJECTIONS_V2 } from "./public-audit-processor-result-rejection-v2.js";
 import {
   PUBLIC_AUDIT_WORKER_LOOP_DIAGNOSTIC_CODES_V2,
   PUBLIC_AUDIT_WORKER_LOOP_DIAGNOSTIC_STAGES_V2,
@@ -17,8 +18,9 @@ import {
 export type PublicAuditV2DiagnosticWriter = (line: string) => void;
 
 const ALLOWED_KEYS: ReadonlySet<string> = new Set([
-  "stage", "code", "jobId", "browserCodes", "responseShape", "consentStatus", "consentMotive", "consentDetail", "reportId", "transparencyCauses",
+  "stage", "code", "jobId", "browserCodes", "responseShape", "consentStatus", "consentMotive", "consentDetail", "reportId", "transparencyCauses", "resultRejection",
 ]);
+const RESULT_REJECTIONS: ReadonlySet<unknown> = new Set(PROCESSOR_RESULT_REJECTIONS_V2);
 const BROWSER_CODES: ReadonlySet<string> = new Set(PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES);
 const BROWSER_INCOMPLETE = "public_browser_observation_incomplete";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
@@ -60,6 +62,9 @@ function serializeSafeDiagnostic(event: unknown): string | null {
   if (code === "public_transparency_unmeasured"
     ? !isPublicAuditV2TransparencyUnmeasuredList(transparencyCauses)
     : transparencyCauses !== undefined) return null;
+  const { resultRejection } = event;
+  if (resultRejection !== undefined &&
+      (code !== "public_processor_result_invalid" || !RESULT_REJECTIONS.has(resultRejection))) return null;
   if (code === BROWSER_INCOMPLETE || code === CONSENT_INCOMPLETE) {
     if (!isBrowserCodeList(browserCodes)) return null;
   } else if (browserCodes !== undefined) {
@@ -72,6 +77,7 @@ function serializeSafeDiagnostic(event: unknown): string | null {
     stage,
     code,
     ...(jobId === undefined ? {} : { jobId }),
+    ...(resultRejection === undefined ? {} : { resultRejection }),
     ...(browserCodes === undefined ? {} : { browserCodes }),
     ...(safeShape === undefined ? {} : { responseShape: safeShape }),
     ...(reportId === undefined ? {} : { reportId }),
