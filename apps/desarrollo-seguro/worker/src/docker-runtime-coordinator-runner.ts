@@ -690,6 +690,7 @@ export async function runPublicAuditV2BrowserObservation(
         legitimateInterestOptions: input.legitimateInterestOptions === true,
         consentStage: input.consentStage === true,
         visualEvidence: input.visualEvidence === true,
+        transparency: input.transparency === true,
       }).observation;
     if (proxyStats === null) result = withUnverifiedEgress(result as PublicAuditV2BrowserObservation);
   } catch (error) {

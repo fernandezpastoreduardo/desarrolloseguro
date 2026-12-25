@@ -2,6 +2,7 @@ import {
   accreditsVisualAbsenceV1,
   type PublicAuditVisualAbsenceEvidenceV1,
 } from "@desarrolloseguro/core/public-audit-visual-evidence-v1";
+import type { PublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import type {
   PublicAuditModelAdvisoryV2,
   PublicAuditFindingV1,
@@ -38,7 +39,7 @@ const INPUT_KEYS = [
 const OPTIONAL_INPUT_KEYS = [
   "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "nonExemptCookiesBeforeChoice", "afterRejectObserved",
   "installedBeforeChoiceWithheld", "noticeOrderDiscordantBefore",
-  "securityDimension", "visualAbsenceEvidence",
+  "securityDimension", "visualAbsenceEvidence", "transparencyMeasurement",
 ];
 
 export type PublicAuditReportComposerV2Input = {
@@ -56,6 +57,8 @@ export type PublicAuditReportComposerV2Input = {
   legitimateInterestOptions?: PublicAuditPublishedLegitimateInterestOptionsV2;
   /** Filas de rendimiento (una por perfil). Ausentes, el informe y su evidencia no cambian. */
   performanceMeasurements?: PublicAuditPerformanceMeasurementV1[];
+  /** Transparencia, peso cero: no entra en la nota ni en la evidencia. */
+  transparencyMeasurement?: PublicAuditTransparencyMeasurementV1;
   /** Filas de la medición de accesibilidad (ACC1), una por perfil. Sin evidencia propia. Ausentes, el informe no cambia. */
   accessibilityMeasurements?: PublicAuditAccessibilityMeasurementV1[];
   /** Etapa de consentimiento publicable (T5c). Ausente con la bandera apagada: el informe no cambia. */
@@ -121,6 +124,7 @@ export function composePublicAuditReportV2(
       ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
       ...(securityDimension === undefined ? {} : { securityDimension }),
       ...(input.visualAbsenceEvidence === undefined ? {} : { visualAbsenceEvidence: input.visualAbsenceEvidence }),
+      ...(input.transparencyMeasurement === undefined ? {} : { transparencyMeasurement: input.transparencyMeasurement }),
     }, causalValidation, requestedUrl404Context);
     return { run: composition.run, report };
   } catch (error) {

@@ -260,6 +260,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     ...(capture.performanceMeasurements === undefined ? {} : { performanceMeasurements: capture.performanceMeasurements }),
     ...(capture.accessibilityMeasurements === undefined ? {} : { accessibilityMeasurements: capture.accessibilityMeasurements }),
     ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),
+    ...(capture.transparencyMeasurement === undefined ? {} : { transparencyMeasurement: capture.transparencyMeasurement }),
     afterRejectObserved: capture.browserAfterReject !== undefined,
     ...(legal.installedBeforeChoiceWithheld ? { installedBeforeChoiceWithheld: true } : {}),
     findings,

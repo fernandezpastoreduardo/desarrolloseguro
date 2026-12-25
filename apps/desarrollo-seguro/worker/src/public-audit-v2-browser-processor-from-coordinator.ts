@@ -33,6 +33,8 @@ export type CreatePublicAuditV2BrowserProcessorFromCoordinatorOptions = {
   consentStage?: boolean;
   /** Cifrado de la evidencia visual. Ausente = sin clave: no se piden imágenes. */
   sealVisualEvidence?: PublicAuditVisualEvidenceSealer;
+  /** Pide la medición de Transparencia a la observación del coordinador. Apagado por defecto. */
+  transparency?: boolean;
   /** Pide la etapa de rendimiento (tarea 7b) como ejecución aparte del coordinador. Apagado por defecto. */
   performance?: boolean;
   /** Bandera de la medición de accesibilidad (ACC1). Ausente o `false`: no se entrega dependencia ni se abre ninguna ejecución. */
@@ -62,6 +64,7 @@ export function createPublicAuditV2BrowserProcessorFromCoordinator(
     legitimateInterestOptions: options.legitimateInterestOptions,
     consentStage: options.consentStage,
     ...(options.sealVisualEvidence === undefined ? {} : { sealVisualEvidence: options.sealVisualEvidence }),
+    transparency: options.transparency,
     ...(options.securityDimension === undefined ? {} : { securityDimension: options.securityDimension }),
     ...(options.transportFactsEnabled === undefined ? {} : { transportFactsEnabled: options.transportFactsEnabled }),
     observeBeforeChoice: (targetUrl, signal, observeOptions) => client.observe(targetUrl, signal, observeOptions),

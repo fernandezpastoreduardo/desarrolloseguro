@@ -387,3 +387,6 @@ if (!composeCli.error) {
 }
 
 process.stdout.write("Development Seguro standalone Compose policy passed.\n");
+
+// Transparencia (lote 11): encendida en el worker; el coordinador no la necesita, viaja en la petición.
+assert.match(worker, /DS_PUBLIC_AUDIT_V2_TRANSPARENCY_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_TRANSPARENCY_ENABLED:-true\}/u);

@@ -43,6 +43,7 @@ export type PublicAuditV2BrowserObserveOptions = {
   consentStage?: boolean;
   /** Pide los recortes de una carga sin aviso; solo con `consentStage`. */
   visualEvidence?: boolean;
+  transparency?: boolean;
   /** Recibe el progreso en curso de la observación (E-2), ya validado frente a esta petición. Ausente = no se pide progreso. */
   onPhase?: (event: PublicAuditV2BrowserPhaseEvent) => void;
 };
@@ -98,6 +99,7 @@ export function createPublicAuditV2BrowserCoordinatorClient(
       const legitimateInterestOptions = observeOptions?.legitimateInterestOptions === true;
       const consentStage = observeOptions?.consentStage === true;
       const visualEvidence = observeOptions?.visualEvidence === true;
+      const transparency = observeOptions?.transparency === true;
       const line = serializePublicAuditV2BrowserRunInput({
         protocolVersion: 1,
         requestId,
@@ -113,6 +115,7 @@ export function createPublicAuditV2BrowserCoordinatorClient(
         ...(legitimateInterestOptions ? { legitimateInterestOptions: true as const } : {}),
         ...(consentStage ? { consentStage: true as const } : {}),
         ...(visualEvidence ? { visualEvidence: true as const } : {}),
+        ...(transparency ? { transparency: true as const } : {}),
       });
       const onPhase = observeOptions?.onPhase;
       // Las líneas de progreso siempre se validan frente a la petición; sin receptor se descartan. Si no, quedarían en la
@@ -125,7 +128,7 @@ export function createPublicAuditV2BrowserCoordinatorClient(
       const failureCodes = readPublicAuditV2BrowserRunFailureText(text);
       if (failureCodes !== null) throw new PublicAuditV2BrowserRunFailedError(failureCodes);
       return parsePublicAuditV2BrowserRunOutputText(text, {
-        requestId, targetUrl: canonicalUrl, afterReject, cookieless, legitimateInterestOptions, consentStage, visualEvidence,
+        requestId, targetUrl: canonicalUrl, afterReject, cookieless, legitimateInterestOptions, consentStage, visualEvidence, transparency,
       }).observation;
     },
     async measurePerformance(targetUrl, signal, performanceOptions) {

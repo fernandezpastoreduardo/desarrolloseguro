@@ -15,7 +15,7 @@ Si falta cualquiera: **ningún tope**. El hallazgo L1/L3 y sus restas no cambian
 
 ## 2. Captura (ejecutor del navegador)
 
-Solo en las cargas de la etapa de consentimiento, y solo si el worker la pide (`visualEvidence: true` en la entrada de la ejecución; el worker la pide únicamente con clave de cifrado disponible). En una carga se captura solo si la sonda leyó la página, **no vio aviso** y hay **al menos una cookie no exenta** reconocida por el catálogo (misma clasificación que la etapa).
+Solo en las cargas de la etapa de consentimiento, y solo si el worker la pide (`visualEvidence: true` en la entrada de la ejecución; el worker la pide únicamente con clave de cifrado disponible). En una carga se captura solo si la sonda leyó la página, **no vio aviso**, no marcó un elemento superpuesto sin clasificar (`unclassifiedOverlay`: elemento fijo o pegajoso, grande, fuera de cabecera, navegación y pie, con texto de cookies o privacidad y un control; podría ser un aviso no reconocido, y entonces no se afirma «sin aviso» ni se aplica el tope 39) y hay **al menos una cookie no exenta** reconocida por el catálogo (misma clasificación que la etapa).
 
 - Recorte, nunca la página entera: `bottom` (franja inferior: todo el ancho, 30 % inferior de la ventana) y `center` (zona central: 20 %–80 % del ancho, 20 %–70 % del alto). Ventana de la carga: 1350×940.
 - Los campos de formulario (`input`, `textarea`, `select`, `[contenteditable]`), también dentro de marcos y shadow DOM abierto, se tapan antes de capturar.

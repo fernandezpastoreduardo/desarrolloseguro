@@ -1,3 +1,4 @@
+import { resolvePublicAuditV2TransparencyEnabled } from "./public-audit-v2-transparency-config.js";
 import { resolvePublicAuditV2SecurityDimensionEnabled } from "./public-audit-v2-security-dimension-config.js";
 import { resolvePublicAuditV2TransportFactsEnabled } from "./public-audit-v2-worker-config.js";
 import { createPublicAuditV2TransportProcessor, type PublicAuditTransportRunnerV2 } from "./public-audit-v2-transport-processor.js";
@@ -71,6 +72,7 @@ export function selectPublicAuditV2ProcessorFactory(
     resolvePublicAuditV2BrowserAccessibilityEnabled(environment),
     resolvePublicAuditV2ConsentStageEnabled(environment),
     resolvePublicAuditV2CookiePolicyReadEnabled(environment),
+    resolvePublicAuditV2TransparencyEnabled(environment),
     transportFactsEnabled,
     securityDimension,
     // Sin clave no se piden imágenes: no se guarda ninguna y el tope de ausencia no se activa; el análisis sigue.
@@ -88,6 +90,7 @@ function createPublicAuditV2BrowserProcessorFactory(
   accessibility: boolean,
   consentStage: boolean,
   cookiePolicyRead: boolean,
+  transparency: boolean,
   transportFactsEnabled: boolean,
   securityDimension: boolean,
   evidenceKey: Buffer | null,
@@ -107,6 +110,7 @@ function createPublicAuditV2BrowserProcessorFactory(
       accessibility,
       consentStage,
       cookiePolicyRead,
+      transparency,
       transportFactsEnabled,
       ...(sealVisualEvidence === undefined ? {} : { sealVisualEvidence }),
       ...(securityDimension ? { securityDimension } : {}),

@@ -4,6 +4,7 @@ import type { ScanCheck } from "@desarrolloseguro/persistence";
 import { isPublicAuditV2ProgressCode, isPublicAuditV2ProgressStage } from "@desarrolloseguro/core";
 import { createPrivacyTrackerSeed } from "./privacy-tracker-seed.js";
 import { createPublicAuditV2BrowserProcessor } from "./public-audit-v2-browser-processor.js";
+import { PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1 } from "@desarrolloseguro/core";
 import { NAVIGATION_CAUSE_CODES } from "./public-audit-v2-browser-navigation-cause.js";
 import {
   PublicAuditV2BrowserContractError,
@@ -66,6 +67,7 @@ function processor(options: {
   consentLocatorV2Enabled?: boolean;
   legitimateInterestOptions?: boolean;
   consentStage?: boolean;
+  transparency?: boolean;
   readCookiePolicy?: (input: unknown) => Promise<unknown>;
   measurePerformance?: () => Promise<never>;
   sealVisualEvidence?: Parameters<typeof createPublicAuditV2BrowserProcessor>[0]["sealVisualEvidence"];
@@ -85,6 +87,7 @@ function processor(options: {
     ...(options.consentLocatorV2Enabled === undefined ? {} : { consentLocatorV2Enabled: options.consentLocatorV2Enabled }),
     legitimateInterestOptions: options.legitimateInterestOptions,
     consentStage: options.consentStage,
+    transparency: options.transparency,
     ...(options.readCookiePolicy === undefined ? {} : { readCookiePolicy: options.readCookiePolicy as never }),
     ...(options.measurePerformance === undefined ? {} : { measurePerformance: options.measurePerformance }),
     ...(options.sealVisualEvidence === undefined ? {} : { sealVisualEvidence: options.sealVisualEvidence }),
@@ -1227,5 +1230,26 @@ describe("createPublicAuditV2BrowserProcessor activity signal", () => {
 
     expect(observe).toHaveBeenCalledTimes(3);
     expect(onActivity).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe("createPublicAuditV2BrowserProcessor: bandera de Transparencia", () => {
+  const measurement = {
+    measurementVersion: "public-audit-transparency-v1" as const,
+    observedAt: OBSERVED_AT,
+    signals: PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map((code) => ({ code, state: "not_measured" as const })),
+    declaration: null,
+  };
+  const reportOf = (result: unknown) => (result as { report: Record<string, unknown> }).report;
+
+  it("apagada no la pide ni la publica; encendida la pide y publica la medición", async () => {
+    const off = processor({ observe: async () => observed({ transparency: measurement }) });
+    expect(reportOf(await off.instance.execute(CLAIM, signal()))).not.toHaveProperty("transparencyMeasurement");
+    expect(off.observe.mock.calls[0]).not.toContainEqual(expect.objectContaining({ transparency: true }));
+
+    const on = processor({ transparency: true, observe: async () => observed({ transparency: measurement }) });
+    const report = reportOf(await on.instance.execute(CLAIM, signal()));
+    expect(on.observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), expect.objectContaining({ transparency: true }));
+    expect(report.transparencyMeasurement).toEqual(measurement);
   });
 });

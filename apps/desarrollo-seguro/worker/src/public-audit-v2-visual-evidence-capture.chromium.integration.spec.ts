@@ -68,4 +68,11 @@ describe("cuándo se captura", () => {
     expect(wanted(undefined)).toBe(false);
     expect(wanted(probe, [{ name: "PHPSESSID", domain: "example.org" }])).toBe(false);
   });
+  // Un elemento fijo con texto de privacidad o cookies y un control podría ser un aviso no reconocido: no se afirma «sin aviso».
+  // Un botón de WhatsApp, un chat o «volver arriba» no llevan ese texto, la sonda no lo marca y la captura sigue (prueba de la sonda:
+  // `public-audit-v2-notice-probe.chromium.integration.spec.ts`, casos «unmarkedOverlay» y «chatWidget»).
+  it("no con un elemento superpuesto sin clasificar, sí con uno inocuo (la sonda lo deja en false)", () => {
+    expect(wanted({ ...probe, unclassifiedOverlay: true })).toBe(false);
+    expect(wanted({ ...probe, unclassifiedOverlay: false })).toBe(true);
+  });
 });

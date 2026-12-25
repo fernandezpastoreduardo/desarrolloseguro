@@ -1,3 +1,4 @@
+import { markPublicAuditV2TransparencyWithoutMechanism } from "./public-audit-v2-transparency-reading.js";
 import { randomUUID } from "node:crypto";
 import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
 import { consentNoticeOrderDiscordantBefore, publishConsentNotice } from "./public-audit-v2-consent-notice-publication.js";
@@ -88,6 +89,8 @@ export type PublicAuditV2BrowserProcessorDependencies = {
    * independientes con captura previa a elegir (tarea 3a). Sus resultados aún no entran en el informe.
    */
   consentStage?: boolean;
+  /** Pide la medición de Transparencia (peso cero). Apagado por defecto: ni se pide ni se publica. */
+  transparency?: boolean;
   /**
    * Cifrado de la evidencia visual (spec `public-audit-v2-visual-evidence.md`). Ausente = no hay clave: no se piden
    * imágenes, no se guarda ninguna y el tope de ausencia no se activa. Solo tiene efecto con `consentStage`.
@@ -181,7 +184,11 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
         closeBrowserPhases(progress, live, browser, consent);
         progress.emit("luna_analysis", "unavailable");
         const withPerformance = performance === undefined ? browser.capture : { ...browser.capture, performanceMeasurements: performance };
-        const capture = accessibility === undefined ? withPerformance : { ...withPerformance, accessibilityMeasurements: accessibility };
+        const measured = accessibility === undefined ? withPerformance : { ...withPerformance, accessibilityMeasurements: accessibility };
+        // Sin mecanismo ni cookies no necesarias (etapa de consentimiento), las señales que dependen de él no aplican.
+        const capture = measured.transparencyMeasurement !== undefined && consent?.published?.consentStage.status === "not_applicable"
+          ? { ...measured, transparencyMeasurement: markPublicAuditV2TransparencyWithoutMechanism(measured.transparencyMeasurement) }
+          : measured;
         const measuredRows = [...(performance ?? []), ...(accessibility ?? [])];
         const assembled = runEndingAt(measurement, latestInstant(browser.lastObservedAt, measuredRows));
         const rejectSearchLimitation = browser.rejectControlNotFound === true
@@ -563,7 +570,12 @@ async function withBrowserObservation(
   const legitimateInterestOptions = dependencies.legitimateInterestOptions === true && !egressUnverified
     ? publishedLegitimateInterestFactOf(observation)
     : undefined;
-  const liCapture = legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions };
+  const liCapture = {
+    ...(legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions }),
+    ...(dependencies.transparency === true && observation.transparency !== undefined
+      ? { transparencyMeasurement: observation.transparency }
+      : {}),
+  };
   // Lo visto entra en el informe; el diagnóstico y la causa de captura dicen que la carga no se pudo comprobar.
   const unverified = egressUnverified
     ? { captureCauseCode: "capture_observation_incomplete" as const, diagnostic: diagnoseEgressUnverified() } : undefined;
@@ -631,6 +643,7 @@ async function observeBrowser(
       afterReject: dependencies.afterReject === true,
       ...(dependencies.cookieless === true ? { cookieless: true } : {}),
       ...(dependencies.legitimateInterestOptions === true ? { legitimateInterestOptions: true } : {}),
+      ...(dependencies.transparency === true ? { transparency: true } : {}),
       onPhase,
     });
   } catch (error) {

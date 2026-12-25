@@ -168,6 +168,10 @@
       "types": "./dist/public-audit-performance-dimension-v3.d.ts",
       "import": "./dist/public-audit-performance-dimension-v3.js"
     },
+    "./public-audit-transparency-v1": {
+      "types": "./dist/public-audit-transparency-v1.d.ts",
+      "import": "./dist/public-audit-transparency-v1.js"
+    },
     "./public-audit-accessibility-load-v1": {
       "types": "./dist/public-audit-accessibility-load-v1.d.ts",
       "import": "./dist/public-audit-accessibility-load-v1.js"

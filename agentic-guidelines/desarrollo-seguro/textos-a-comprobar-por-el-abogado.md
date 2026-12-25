@@ -310,6 +310,7 @@ Aparecen en el bloque «Qué pasó antes y después de elegir». Solo describen 
 | NOTA-3 | Tecnologías antes de mostrarse el aviso, en las dos cargas (dictamen 45; literal) | Instalación antes de mostrar el aviso de consentimiento. Se observaron tecnologías sujetas a consentimiento antes de que se mostrara el aviso de consentimiento y antes de que se realizara una elección. El resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa. |
 | NOTA-4 | Orden distinto entre cargas (dictamen 45; literal) | El orden de aparición del aviso y de las tecnologías varió entre las cargas. En una de las cargas se observaron tecnologías sujetas a consentimiento antes de mostrarse el aviso, pero el orden observado no fue concordante entre las cargas realizadas. No se aplica la penalización. |
 
+
 ## Oferta del primer paso del aviso (hecho observado; provisional)
 
 Aparecen junto a las frases CN-1 a CN-8. Solo describen lo visto en el primer paso; no califican, no restan ni topan. No dicen si es legal o está permitido: eso no lo decide DesarrolloSeguro.
@@ -328,3 +329,9 @@ El primer párrafo añadido a la política de privacidad es el literal del dicta
 | Id | Cuándo | Literal |
 |---|---|---|
 | VIS-1 | Política de privacidad, tras el literal del dictamen 45 | La base jurídica de esta conservación es el interés legítimo, conforme al artículo 6.1.f del RGPD, en poder acreditar y defender los resultados publicados. Puedes oponerte a ella escribiendo a contacto@desarrolloseguro.org. |
+
+## Nota única «Metodología V3» (NOTA1, 2026-12-25, provisional)
+
+| Id | Cuándo | Literal |
+|---|---|---|
+| NOTA-1 | Informe nuevo con un indicio en un control de apoyo de Privacidad (bajo la nota) | Privacidad: indicio observado, no resta. |
