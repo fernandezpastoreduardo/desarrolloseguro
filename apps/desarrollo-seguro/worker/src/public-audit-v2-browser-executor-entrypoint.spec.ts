@@ -11,6 +11,7 @@ import {
   parsePublicAuditV2BrowserRunOutputText,
   readPublicAuditV2BrowserRunFailureText,
 } from "./public-audit-v2-browser-run-contract.js";
+import { serializePublicAuditV2BrowserProgressLine } from "./public-audit-v2-browser-progress-line.js";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import type { ObservePublicAuditV2BeforeChoiceOptions, PublicAuditV2AfterObserve } from "./public-audit-v2-browser-observation.js";
 
@@ -365,6 +366,27 @@ describe("public audit V2 browser executor entrypoint: progreso en curso (E-2)",
         expect(calls).toBe(1);
         expect(sleep).not.toHaveBeenCalled();
       }
+    });
+
+    it("writes each progress phase once across the retry, so the worker does not reject the whole observation", async () => {
+      const written: string[] = [];
+      const { deps } = dependencies({
+        sleep: async () => undefined,
+        writeProgressLine: (line: string) => { written.push(line); },
+        observe: async (options) => {
+          options.onDiagnostic?.(incompleteBy(429, 0));
+          options.onPhase?.({ stage: "capture", code: "completed" });
+          options.onPhase?.({ stage: "consent", code: "started" });
+          return { ...observation, pageLoad: "incomplete" };
+        },
+      });
+
+      await runPublicAuditV2BrowserExecutor(deps);
+
+      expect(written).toEqual([
+        serializePublicAuditV2BrowserProgressLine(REQUEST_ID, { stage: "capture", code: "completed" }),
+        serializePublicAuditV2BrowserProgressLine(REQUEST_ID, { stage: "consent", code: "started" }),
+      ]);
     });
 
     it("honours Retry-After up to a cap", () => {
