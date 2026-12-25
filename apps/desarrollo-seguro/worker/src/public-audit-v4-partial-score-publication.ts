@@ -11,6 +11,7 @@ import {
   assessPublicAuditScoreV4,
   DIMENSION_KEYS_V4,
   PUBLIC_AUDIT_RUBRIC_V4,
+  RUBRIC_V4_WEIGHTS,
   SCORE_CAP_VALUES_V4,
   type ActiveFindingV4,
   type DimensionKeyV4,
@@ -23,11 +24,6 @@ import {
   type PublicAuditPublishedScoreV4V2,
 } from "@desarrolloseguro/core/public-audit-published-score-v4-v2";
 import type { ScoreCapReason as ScoreCapReasonV3 } from "@desarrolloseguro/core/public-audit-rubric-v3-score";
-
-/** Etapas que cuentan como comprobaciones de la V4 además de las cuatro dimensiones (N de M). */
-const STAGE_REFS_V4 = ["consent_stage", "absence_notice_rule"] as const;
-/** Total de comprobaciones de la V4: cuatro dimensiones y dos etapas. */
-export const SCORE_V4_CHECK_TOTAL = DIMENSION_KEYS_V4.length + STAGE_REFS_V4.length;
 
 const NOT_EVALUATED: DimensionStateV4 = { status: "not_evaluated" };
 
@@ -60,6 +56,7 @@ export function publishPublicAuditScoreV4(input: PublicAuditScoreV4PublicationIn
   if ((result.appliedCap === null) !== (appliedCapFindingRef === null)) {
     throw new Error("public_audit_score_v4_cap_finding_mismatch");
   }
+  const checks = checksV4(dimensions);
   return {
     rubricVersion: PUBLIC_AUDIT_RUBRIC_V4,
     score: result.score,
@@ -67,8 +64,8 @@ export function publishPublicAuditScoreV4(input: PublicAuditScoreV4PublicationIn
     appliedCap: result.appliedCap,
     coverage: result.coverage,
     provisional: result.provisional,
-    resolvedChecks: resolvedChecksV4(dimensions, stages),
-    totalChecks: SCORE_V4_CHECK_TOTAL,
+    resolvedChecks: checks.resolvedChecks,
+    totalChecks: checks.totalChecks,
     appliedCapFindingRef,
     dimensions,
     methodologyEquivalence: PUBLIC_AUDIT_SCORE_V4_METHODOLOGY_EQUIVALENCE,
@@ -101,17 +98,22 @@ function appliedCapFindingRefV4(findings: readonly ActiveFindingV4[]): string | 
   return chosen?.findingRef ?? null;
 }
 
-function resolvedChecksV4(
+/**
+ * N y M de «Cobertura: N de M». Cuentan solo las dimensiones ponderadas (peso > 0) y aplicables: M excluye las «no
+ * aplica» y N son las puntuadas entre ellas. Las etapas tienen peso 0 y no cuentan (ni en N ni en M).
+ */
+function checksV4(
   dimensions: Readonly<Record<DimensionKeyV4, DimensionStateV4>>,
-  stages: readonly StageInputV4[],
-): number {
-  const dimensionsResolved = DIMENSION_KEYS_V4.filter((key) => {
+): { readonly resolvedChecks: number; readonly totalChecks: number } {
+  let resolvedChecks = 0;
+  let totalChecks = 0;
+  for (const key of DIMENSION_KEYS_V4) {
+    if (RUBRIC_V4_WEIGHTS[key] <= 0) continue;
     const status = dimensions[key].status;
-    return status === "scored" || status === "not_applicable";
-  }).length;
-  const stagesResolved = STAGE_REFS_V4.filter((ref) => {
-    const stage = stages.find((item) => item.stageRef === ref);
-    return stage !== undefined && (stage.state === "applicable" || stage.state === "not_applicable");
-  }).length;
-  return dimensionsResolved + stagesResolved;
+    if (status === "not_applicable") continue;
+    totalChecks += 1;
+    if (status === "scored") resolvedChecks += 1;
+  }
+  if (totalChecks === 0) throw new Error("public_audit_score_v4_no_applicable_checks");
+  return { resolvedChecks, totalChecks };
 }

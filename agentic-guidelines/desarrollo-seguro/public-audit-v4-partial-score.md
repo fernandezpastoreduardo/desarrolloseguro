@@ -44,7 +44,7 @@ Si la cobertura es menor que 50, no hay nota. Motivo `coverage_below_minimum`. T
 ### P7. Textos de la nota provisional
 - Rótulo: «Provisional».
 - Texto: «Nota calculada con las comprobaciones que se pudieron evaluar.»
-- Cobertura visible: «Cobertura: N de M comprobaciones resueltas.»
+- Cobertura visible: «Cobertura: N de M comprobaciones resueltas.» N y M cuentan solo dimensiones ponderadas (peso > 0) y aplicables (máximo 4): las «no aplica» quedan fuera de N y de M; las etapas de peso 0 no cuentan (§10).
 
 ### P8. Nueva versión de metodología
 - Los informes anteriores no se recalculan.
@@ -126,10 +126,9 @@ Solo un hallazgo **acreditado** activa tope (dictamen 40 C4).
 - Literal del tope 39 según el dictamen 41 §1 (abogado).
 - Congelación de la versión y encendido de la bandera (central).
 - Ejemplos reales en un dominio autorizado: los lanza la central, no esta tarea.
-- Confirmar con el abogado el N de M (seis comprobaciones: cuatro dimensiones y dos etapas), que el dictamen no fija (§10).
+- N de M: queda fijado en §10 (solo dimensiones ponderadas y aplicables, máximo 4). Si el abogado exige contar las etapas, hay que cambiar el productor y sus pruebas.
 - Confirmar la lectura de P5 («incomplete» = observación HTTP incompleta) y el literal del tope 50 por mecanismo visible.
 - `methodologyVersion V3` no es representable en el bloque: ver el conflicto con SEC4P en §10. La equivalencia «Metodología V3» sí se documenta en el bloque con `methodologyEquivalence` (§7).
-- Decidir si «N de M» debe excluir las «no aplica» de M y cómo presentar N cuando una dimensión sin peso está evaluada (ver §10, «No aplica» en N/M).
 
 ## 10. Productor y bandera (DIC40D, segunda pasada)
 
@@ -137,9 +136,9 @@ Solo un hallazgo **acreditado** activa tope (dictamen 40 C4).
 - **Encendido:** solo tras la congelación de la versión (dictamen 40 A). Con la bandera apagada el informe no cambia: el golden de banderas apagadas coincide byte a byte con el de `origin/nodo/DIC40A` (SHA-256 fijado en `public-audit-v2-flags-off-golden.spec.ts`).
 - **Productor:** `worker/src/public-audit-v4-partial-score-publication.ts`. Usa las mismas dimensiones y etapas que la V3 (`buildPublicAuditV2ScoreV3Input`) más Seguridad: «puntuada» si la dimensión de seguridad está activa y evaluada; «no evaluada» si no (nunca cero). Sin fuente, todas las dimensiones quedan «no evaluadas»: no se inventa nota.
 - **Compositor:** `scoreV4For` en `public-audit-report-composer-v2.ts` añade el bloque como hermano de `scoreV3`. No cambia `rubric` ni `score`.
-- **Cobertura N de M:** M = 6 comprobaciones (cuatro dimensiones y dos etapas, consentimiento y aviso de ausencia). Una dimensión resuelve si está puntuada o «no aplica»; una etapa, si es «aplicable» o «no aplica». El dictamen no fija M: es decisión del productor, pendiente de confirmar.
-- **El umbral del 50 % no usa N/M.** La cobertura es el peso base de las dimensiones evaluadas (35/35/10/20) sobre el peso de las no «no aplica» (P1). Las dos etapas tienen peso 0 y no mueven la cobertura. N/M solo se muestra en el texto «Cobertura: N de M». Prueba: `worker/src/public-audit-v4-partial-score-publication.spec.ts`, bloque «El umbral del 50 % usa pesos base»: con N = 3 de 6 y peso 35 % no hay nota; con N = 2 de 6 y peso 70 % hay nota.
-- **«No aplica» en N/M:** una dimensión «no aplica» sale de la cobertura (peso y numerador, P2), pero el código la cuenta como resuelta en N, y M sigue siendo 6 aunque esa dimensión no aplique. Con legal «no aplica» y el resto puntuado, el texto muestra «6 de 6» y la cobertura es 100 por pesos. Una etapa «indeterminada» baja N sin tocar la cobertura. Es una inconsistencia de presentación abierta para el abogado (ver §9); no afecta a la nota ni al umbral.
+- **Cobertura N de M (DIC40D, cuarta pasada):** M = número de dimensiones ponderadas (peso > 0) y aplicables, como máximo 4. N = las de ellas puntuadas. Una dimensión «no aplica» sale de N y de M. Las etapas (consentimiento y aviso de ausencia) tienen peso 0: no cuentan ni en N ni en M, aunque sigan afectando a la provisionalidad. Si no queda ninguna dimensión aplicable, el productor falla con `public_audit_score_v4_no_applicable_checks` en vez de publicar M = 0 (el parser exige M ≥ 1). Casos: completa 4 de 4; legal no evaluada 3 de 4 (provisional); legal «no aplica» con el resto puntuado 3 de 3 (no provisional); solo privacidad 1 de 4 (sin nota, cobertura 35 %).
+- **El umbral del 50 % no usa N/M.** La cobertura es el peso base de las dimensiones evaluadas (35/35/10/20) sobre el peso de las no «no aplica» (P1). N/M solo se muestra en el texto «Cobertura: N de M». Prueba: `worker/src/public-audit-v4-partial-score-publication.spec.ts`, bloques «El umbral del 50 % usa pesos base» (recuento 1 de 4 con peso 35 % no da nota; 2 de 4 con peso 70 % sí) y «Cobertura N de M».
+- **Fixtures e2e:** `web/e2e/public-audit-v2-score-v4.spec.ts` cubre completa 4 de 4, provisional 3 de 4, «no aplica» 3 de 3 y sin cifra 1 de 4.
 - **Topes:** la V4 solo toma sus cuatro topes. El tope de redirección HTTP→HTTPS de la V3 no limita la nota (dictamen 31 §3); el hallazgo queda activo sin tope.
 - **Observación:** `failed` produce `essential_observation_failed` sin cifra; `incomplete` produce cifra provisional si la cobertura llega al 50 %.
 - **Invariante P6:** `isRankableScoreV4` solo acepta una nota con cifra y no provisional. Un bloque de observación incompleta, con legal no evaluada o sin cifra no es rankable.

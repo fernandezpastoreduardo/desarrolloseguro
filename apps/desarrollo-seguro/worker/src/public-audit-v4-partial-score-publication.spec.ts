@@ -33,8 +33,8 @@ describe("publishPublicAuditScoreV4 - bloque scoreV4 desde las dimensiones", () 
       appliedCap: null,
       coverage: 100,
       provisional: false,
-      resolvedChecks: 6,
-      totalChecks: 6,
+      resolvedChecks: 4,
+      totalChecks: 4,
       appliedCapFindingRef: null,
       dimensions: FULL,
       methodologyEquivalence: "Metodología V3",
@@ -65,8 +65,8 @@ describe("publishPublicAuditScoreV4 - bloque scoreV4 desde las dimensiones", () 
     expect(block.coverage).toBe(65);
     expect(block.score).toBe(82);
     expect(block.provisional).toBe(true);
-    expect(block.resolvedChecks).toBe(5);
-    expect(block.totalChecks).toBe(6);
+    expect(block.resolvedChecks).toBe(3);
+    expect(block.totalChecks).toBe(4);
   });
 
   it("observación incompleta con cobertura suficiente publica cifra provisional", () => {
@@ -146,21 +146,21 @@ describe("P1, P3. El umbral del 50 % usa pesos base 35/35/10/20, no el recuento 
     { stageRef: "absence_notice_rule", state: "indeterminate" },
   ];
 
-  it("recuento 3 de 6 (50 %) pero peso 35 %: sin nota, porque el umbral se aplica al peso", () => {
-    // Solo privacidad (35) evaluada; las etapas aplicables cuentan como resueltas en N: 1 + 2 = 3 de 6.
+  it("recuento 1 de 4 (25 %) pero peso 35 %: sin nota, porque el umbral se aplica al peso", () => {
+    // Solo privacidad (35) evaluada; las etapas tienen peso 0 y no cuentan en N ni en M: 1 de 4.
     const block = publishPublicAuditScoreV4({
       essentialObservation: "complete",
       source: source({ privacy: scored(80), legal: NOT_EVALUATED, performance: NOT_EVALUATED, security: NOT_EVALUATED }),
     });
-    expect(block.resolvedChecks).toBe(3);
-    expect(block.totalChecks).toBe(6);
+    expect(block.resolvedChecks).toBe(1);
+    expect(block.totalChecks).toBe(4);
     expect(block.coverage).toBe(35);
     expect(block.score).toBeNull();
     expect(block.unavailableReason).toBe("coverage_below_minimum");
   });
 
-  it("recuento 2 de 6 (33 %) pero peso 70 %: hay nota con cifra, porque el umbral se aplica al peso", () => {
-    // Privacidad (35) y legal (35) evaluadas; etapas indeterminadas no suman a N: 2 + 0 = 2 de 6.
+  it("recuento 2 de 4 (50 %) pero peso 70 %: hay nota con cifra, porque el umbral se aplica al peso", () => {
+    // Privacidad (35) y legal (35) evaluadas; las etapas indeterminadas no cuentan en N ni en M: 2 de 4.
     const block = publishPublicAuditScoreV4({
       essentialObservation: "complete",
       source: source(
@@ -169,6 +169,7 @@ describe("P1, P3. El umbral del 50 % usa pesos base 35/35/10/20, no el recuento 
       ),
     });
     expect(block.resolvedChecks).toBe(2);
+    expect(block.totalChecks).toBe(4);
     expect(block.coverage).toBe(70);
     // (35·80 + 35·100) / 70 = 90
     expect(block.score).toBe(90);
@@ -185,6 +186,45 @@ describe("P1, P3. El umbral del 50 % usa pesos base 35/35/10/20, no el recuento 
     expect(block.coverage).toBe(100);
     expect(block.score).toBe(82);
     expect(block.provisional).toBe(false);
+  });
+});
+
+describe("Cobertura N de M: solo dimensiones ponderadas aplicables (máx. 4)", () => {
+  it("completa: 4 de 4 y sin provisionalidad", () => {
+    const block = publishPublicAuditScoreV4({ essentialObservation: "complete", source: source(FULL) });
+    expect([block.resolvedChecks, block.totalChecks, block.provisional]).toEqual([4, 4, false]);
+  });
+
+  it("provisional: legal no evaluada da 3 de 4 y nota provisional", () => {
+    const block = publishPublicAuditScoreV4({ essentialObservation: "complete", source: source({ ...FULL, legal: NOT_EVALUATED }) });
+    expect([block.resolvedChecks, block.totalChecks, block.provisional]).toEqual([3, 4, true]);
+  });
+
+  it("«No aplica» sale de N y de M: legal no aplicable con resto puntuado da 3 de 3 sin provisionalidad", () => {
+    const block = publishPublicAuditScoreV4({ essentialObservation: "complete", source: source({ ...FULL, legal: NOT_APPLICABLE }) });
+    expect([block.resolvedChecks, block.totalChecks, block.provisional]).toEqual([3, 3, false]);
+  });
+
+  it("sin nota al 35 %: solo privacidad puntuada da 1 de 4 y sin cifra", () => {
+    const block = publishPublicAuditScoreV4({
+      essentialObservation: "complete",
+      source: source({ privacy: scored(80), legal: NOT_EVALUATED, performance: NOT_EVALUATED, security: NOT_EVALUATED }),
+    });
+    expect([block.resolvedChecks, block.totalChecks, block.score, block.coverage]).toEqual([1, 4, null, 35]);
+  });
+
+  it("las etapas de peso 0 no cuentan: con etapas indeterminadas la cuenta sigue en 4 de 4 (con provisionalidad)", () => {
+    const block = publishPublicAuditScoreV4({
+      essentialObservation: "complete",
+      source: source(FULL, { stages: [{ stageRef: "consent_stage", state: "indeterminate" }, { stageRef: "absence_notice_rule", state: "applicable" }] }),
+    });
+    expect([block.resolvedChecks, block.totalChecks, block.provisional]).toEqual([4, 4, true]);
+  });
+
+  it("sin dimensiones aplicables no hay M: falla explícitamente en vez de publicar M = 0", () => {
+    const allNotApplicable = { privacy: NOT_APPLICABLE, legal: NOT_APPLICABLE, performance: NOT_APPLICABLE, security: NOT_APPLICABLE };
+    expect(() => publishPublicAuditScoreV4({ essentialObservation: "complete", source: source(allNotApplicable) }))
+      .toThrow("public_audit_score_v4_no_applicable_checks");
   });
 });
 

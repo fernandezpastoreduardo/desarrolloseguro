@@ -43,6 +43,19 @@ const CASES = [
     },
   },
   {
+    // DIC40D (N de M): «No aplica» sale de N y de M; legal no aplicable con el resto puntuado da 3 de 3 sin provisionalidad.
+    id: "no-aplica-3-de-3",
+    report: () => reportWithScoreV4({
+      score: 77, provisional: false, resolvedChecks: 3, totalChecks: 3, coverage: 100,
+      dimensions: { privacy: { status: "scored", score: 80 }, legal: { status: "not_applicable" }, performance: { status: "scored", score: 60 }, security: { status: "scored", score: 80 } },
+    }),
+    expectations: async (page: Page) => {
+      await expect(page.locator(".ds-verdict__score-chips")).toContainText(scoreCoverageSentence(3, 3));
+      await expect(page.locator(".ds-verdict__score-chips")).not.toContainText(SCORE_V3_COPY.provisionalLabel);
+      await expect(page.getByText(PROVISIONAL_NOTE_TEXT)).toHaveCount(0);
+    },
+  },
+  {
     id: "sin-cifra-cobertura-minima",
     report: () => reportWithScoreV4({
       score: null,
