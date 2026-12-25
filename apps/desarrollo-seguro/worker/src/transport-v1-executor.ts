@@ -1,5 +1,5 @@
 import type { PublicAuditHstsPolicyV2 } from "@desarrolloseguro/core";
-import { withoutHeadersResponseOrigin } from "./transport-v1-headers-response-origin.js";
+import { onlyHeadersV2Evidence, withoutHeadersResponseOrigin } from "./transport-v1-headers-response-origin.js";
 import { randomUUID } from "node:crypto";
 import {
   assessPublicPolicyTransparency,
@@ -332,6 +332,8 @@ export class TransportV1NetworkExecutor {
       ...(publicPolicyTransparencyAssessment ? { publicServiceDeclarations } : {}),
       ...(publicPolicyTransparencyAssessment ? { publicPolicyDiscoveredDocuments } : {}),
       ...(profileVersion === "transport-v1" && probes[4]?.hstsPolicy ? { transportHsts: probes[4].hstsPolicy } : {}),
+      ...(profileVersion === "transport-v1" && Object.keys(onlyHeadersV2Evidence(probes[4]?.evidence ?? {})).length > 0
+        ? { transportHeadersV2: onlyHeadersV2Evidence(probes[4]?.evidence ?? {}) } : {}),
       metrics: {
         requestsCount: probes.reduce((sum, probe) => sum + (probe?.requestsCount ?? 0), 0),
         bytesCount: probes.reduce((sum, probe) => sum + (probe?.bytesCount ?? 0), 0),
