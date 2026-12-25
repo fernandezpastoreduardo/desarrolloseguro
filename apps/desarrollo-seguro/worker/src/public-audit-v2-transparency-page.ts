@@ -69,8 +69,10 @@ export async function readPublicAuditV2TransparencyPage(page: Page): Promise<Pag
   };
 }
 
+const LEGAL_DOCUMENT_LINK = /aviso legal|legal notice|informaci[óo]n legal|t[ée]rminos|condiciones (de uso|legales)|terms|mentions l[ée]gales|impressum|rgpd|gdpr/iu;
+
 async function readPrivacyLink(page: Page): Promise<Pick<PageReading, "privacyLink" | "privacyUrl">> {
-  const links = 'a[href*="priva" i], a:has-text("privacidad"), a:has-text("privacy")';
+  const links = 'a[href*="priva" i], a:has-text("privacidad"), a:has-text("privacy"), a:has-text("protección de datos")';
   let mentioned = false;
   for (const frame of page.frames()) {
     const found = frame.locator(links);
@@ -79,6 +81,10 @@ async function readPrivacyLink(page: Page): Promise<Pick<PageReading, "privacyLi
       return { privacyLink: "link", privacyUrl: sameOriginDocument(href, page.url()) };
     }
     mentioned ||= await frame.getByText(/privacidad|privacy/iu).count() > 0;
+  }
+  // La política puede estar dentro de un texto legal que no abrimos: entonces no se afirma que falte.
+  for (const frame of page.frames()) {
+    mentioned ||= await frame.locator("a").filter({ hasText: LEGAL_DOCUMENT_LINK }).count() > 0;
   }
   return { privacyLink: mentioned ? "mention_without_link" : "absent", privacyUrl: null };
 }

@@ -49,6 +49,7 @@ Sustituyen, donde difieran, a las decisiones anteriores.
     - **Límites:** lectura de la carga 5 s; enlace, botones y la única carga adicional 8 s (10 s como tope duro). Un fallo o un plazo agotado deja las señales «no medida» y no cambia el resto del análisis.
     - **`TR-B5` (no hay un rechazo claro) y `TR-B6` (tras pulsar «solo lo funcional» siguen activas tecnologías de publicidad o seguimiento):** dos señales distintas dentro de los techos. `TR-B6` solo si quedan esas tecnologías y se redacta como hecho, sin juicio. El motor aún no expone el dato (lo implementa otra rama): solo «no medida», sin puntos fijados.
     - Literales definitivos en pantalla: dictamen #43 §8 (socios, siempre que haya cifra), §10 (fuente de la lista con fecha, cuando se leyó), §3 (pago; la frase sobre «Configurar» no se usa porque no se observa) y #46 (solo técnicas). Los tramos 250/500/800 son «criterio interno de transparencia». La decisión belga 21/2022 no se cita en pantalla.
+    - `TR-A1` (ajuste tras los laboratorios, 2026-12-25): un enlace «Protección de datos» cuenta como enlace a la política; si no lo hay pero sí un texto legal (aviso legal, términos, RGPD) que no se abre, queda «no medida» en vez de afirmar que falta.
 
 ## Estado de la implementación
 

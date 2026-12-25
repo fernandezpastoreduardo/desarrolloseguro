@@ -106,4 +106,15 @@ describe.skipIf(!chromiumLaunches)("Transparencia en Chromium real: banco local"
     expect(result.states).toMatchObject({ "TR-A2": "not_measured", "TR-B2": "not_detected" });
     expect(performance.now() - again - baseline).toBeLessThan(12_000);
   });
+
+  it.each([
+    ["Protección de datos", "not_detected"],
+    ["Aviso legal", "not_measured"],
+    ["Contacto", "detected"],
+  ])("con solo un enlace «%s», la política queda %s", { timeout: 120_000 }, async (text, state) => {
+    const result = await observe(page(FILLED, "", "/privacidad").replace(
+      '<a href="/privacidad">Política de privacidad</a>', `<a href="/info">${text}</a>`));
+
+    expect(result.states["TR-A1"]).toBe(state);
+  });
 });
