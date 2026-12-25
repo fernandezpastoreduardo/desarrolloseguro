@@ -32,6 +32,7 @@ export type PublicAuditIncompleteResultInputV2 = {
   rejectSearchLimitation?: PublicAuditV2RejectSearchLimitation;
   /** Señal interna de la etapa de ausencia (spec T5c). No se publica. */
   nonExemptCookiesBeforeChoice?: boolean | null;
+  noticeOrderDiscordantBefore?: boolean;
   /** Bandera de la dimensión de seguridad. Ausente o `false`, el resultado no cambia. */
   securityDimension?: boolean;
 };
@@ -59,6 +60,7 @@ export function assembleIncompleteProcessorResultV2(input: PublicAuditIncomplete
     ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),
     ...(input.rejectSearchLimitation === undefined ? {} : { rejectSearchLimitation: input.rejectSearchLimitation }),
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
+    ...(input.noticeOrderDiscordantBefore === true ? { noticeOrderDiscordantBefore: true } : {}),
   });
   return {
     // El estado del run decide el resultado: `complete` cuando la observación esencial está completa (Luna informativa).

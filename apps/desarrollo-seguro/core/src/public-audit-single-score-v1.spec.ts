@@ -149,6 +149,13 @@ describe("nota única «Metodología V3»", () => {
     expect(result).toMatchObject({ coverage: 100, provisional: false });
   });
 
+  it("N19: un candidato pendiente por pago para rechazar deja provisional una global con todo evaluado", () => {
+    const rows = controls({ L2: "not_evaluated" });
+    const result = assess({}, { controls: rows.map((control) =>
+      control.controlId === "L2" ? { ...control, observation: "consent_conditioned_to_paid_alternative" as const } : control) });
+    expect(result).toMatchObject({ score: 100, coverage: 100, provisional: true });
+  });
+
   it("Accesibilidad y Transparencia pesan cero", () => {
     expect(assess({ A1: 100, T1: 100 }).score).toBe(100);
   });

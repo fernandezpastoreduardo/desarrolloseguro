@@ -70,7 +70,9 @@ function parseScoreForRubric(
     if (Object.hasOwn(input, "scoreV3") || Object.hasOwn(input, "scoreV4")) invalid();
     const stage = parseOptionalPublishedConsentStageV2(input).consentStage;
     const performance = optionalPerformanceMeasurements(input, report.evidenceRefs).performanceMeasurements;
+    const notice = parseOptionalPublishedConsentNoticeV2(input).consentNotice;
     return parsePublicAuditPublishedSingleScoreV1(input.score, {
+      ...(notice === undefined ? {} : { consentNotice: notice }),
       essentialObservation: report.essentialObservation,
       consentStageStatus: stage?.status,
       factGroups: report.factGroups,

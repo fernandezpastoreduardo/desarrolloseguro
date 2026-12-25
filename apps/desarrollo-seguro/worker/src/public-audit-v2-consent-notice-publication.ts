@@ -111,3 +111,13 @@ function consolidate(first: LoadReading, second: LoadReading): PublicAuditPublis
     loadsAgree: true,
   };
 }
+
+/** Con aviso en las dos cargas, en una las cookies de seguimiento lo precedieron y en la otra no (dictamen 45). */
+export function consentNoticeOrderDiscordantBefore(
+  loads: readonly [PublicAuditV2BrowserObservation, PublicAuditV2BrowserObservation],
+  recognizer: TrackerCookieRecognizer,
+): boolean {
+  const [first, second] = loads.map((browser) => readLoad(browser, probeOf(browser), recognizer));
+  return first!.visible === "yes" && second!.visible === "yes" && first!.trackingOrder !== second!.trackingOrder &&
+    [first!.trackingOrder, second!.trackingOrder].includes("tracking_before_notice");
+}
