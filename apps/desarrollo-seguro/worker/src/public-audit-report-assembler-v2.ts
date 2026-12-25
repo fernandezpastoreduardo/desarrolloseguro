@@ -17,6 +17,7 @@ import {
   type PublicAuditPublishedLegitimateInterestOptionsV2,
   parsePublicAuditPerformanceMeasurementsV1,
   type PublicAuditPerformanceMeasurementV1,
+  type PublicAuditTransparencyMeasurementV1,
 } from "@desarrolloseguro/core";
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import type { PublicAuditCausalValidationV1 } from "@desarrolloseguro/core";
@@ -27,7 +28,7 @@ const INPUT_KEYS = [
   "dataFlows", "legalConsequences", "diagnostics", "limitations", "summaryCode", "facts",
 ];
 /** Campos opcionales de la entrada: su ausencia deja el informe exactamente igual que antes. */
-const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "consentStage", "scoreV3"];
+const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "consentStage", "scoreV3", "transparencyMeasurement"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
 export type PublicAuditReportAssemblerV2Input = {
@@ -48,6 +49,8 @@ export type PublicAuditReportAssemblerV2Input = {
   legitimateInterestOptions?: PublicAuditPublishedLegitimateInterestOptionsV2;
   performanceMeasurements?: PublicAuditPerformanceMeasurementV1[];
   consentStage?: PublicAuditPublishedConsentStageV2;
+  /** Transparencia, peso cero. Ausente: el informe no la lleva. */
+  transparencyMeasurement?: PublicAuditTransparencyMeasurementV1;
   /** Nota V3 ya calculada por el compositor (T5b). Ausente: el informe no lleva `scoreV3`. */
   scoreV3?: PublicAuditPublishedScoreV3V2;
 };
@@ -132,6 +135,7 @@ export function assemblePublicAuditReportV2(
       ...(performanceMeasurements === undefined ? {} : { performanceMeasurements }),
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
       ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
+      ...(input.transparencyMeasurement === undefined ? {} : { transparencyMeasurement: input.transparencyMeasurement }),
     };
     const context: PublicAuditPublishedReportV2Context = {
       run,

@@ -44,6 +44,8 @@ Sustituyen, donde difieran, a las decisiones anteriores.
 - Pieza 2 (agregador): `core/src/public-audit-transparency-aggregate-v1.ts`. Recibe la declaración por socio del sitio o su CMP y devuelve solo recuentos.
 - Campo opcional `transparencyMeasurement` del informe publicado V2, fuera de rúbrica, nota global y cobertura; lo prueba `core/src/public-audit-transparency-published-v1.spec.ts`. Guarda señales y declaración; la nota se deriva al presentar.
 - Pieza 6 (presentación): bloque `transparency` del informe V2 (orden 115), que solo se pinta si llega el campo. El resumen de dimensiones sigue mostrando «Transparencia» como «Previsto» mientras la bandera esté apagada. Fuente sin la segunda parte (no hay lista). Si el panel y la señal TCF difieren se muestran «Socios en el panel del aviso: N.» y «Socios en la señal TCF del sitio: M.».
+- Bandera `DS_PUBLIC_AUDIT_V2_TRANSPARENCY_ENABLED` (`worker/src/public-audit-v2-transparency-config.ts`), apagada; el ensamblador admite el campo. Todavía no la consulta nadie.
+- Pendiente: piezas 3 a 5 (lectura de la declaración del aviso y medición en navegador de las señales, con su validación en laboratorio), conectar la bandera y el compositor, y la pieza 7 (calibración).
 - Cuando más abajo se citan la GVL o «copia de la lista», rige la decisión 18.
 
 ## Alcance y fuera de alcance
