@@ -12,6 +12,10 @@ export const TRANSPARENCY_COPY = {
   meaning: "Mira la forma: si las políticas están a mano, si elegir es claro y qué declara el aviso sobre sus socios.",
   zeroWeight: "No cuenta en la nota global todavía",
   noScore: "Sin nota",
+  notApplicable: "No aplica",
+  subtracts: (points: number) => `Resta ${points} puntos.`,
+  capNote: (sum: number, applied: number) => `Las señales suman ${sum} puntos; por los máximos de cada grupo se restan ${applied}.`,
+  unmeasuredTitle: "No medido (no resta):",
   provisional: "Provisional",
   provisionalNote: "Nota calculada con las comprobaciones que se pudieron evaluar.",
   score: (value: number) => `${value} de 100`,
@@ -72,6 +76,8 @@ export const TRANSPARENCY_SIGNAL_TITLES: Readonly<Record<PublicAuditTransparency
   "TR-B2": "Hay opciones ya activadas",
   "TR-B3": "El botón de rechazar se ve menos",
   "TR-B4": "Hay que aceptar el seguimiento o pagar",
+  "TR-B5": "El aviso no ofrece un rechazo claro",
+  "TR-B6": "Quedan publicidad o seguimiento tras elegir solo lo funcional",
   "TR-C1": "Muchos socios declarados",
   "TR-C2": "Socios sin finalidad declarada",
   "TR-D1": "No se identifica al responsable en el aviso",
@@ -90,9 +96,29 @@ export const TRANSPARENCY_SIGNAL_TEXTS = {
     : `El panel presenta ${count} finalidades activadas antes de elegir.`,
   "TR-B3": "Aceptar y rechazar no se presentan con el mismo tamaño o formato.",
   "TR-B4": "En el primer paso del aviso, rechazar es de pago y no hemos visto una opción gratuita.",
-  // TEXTO PENDIENTE (dictamen #43): el literal para N socios está en el dictamen y se aplica aparte. Provisional y neutro.
-  "TR-C1": (count: number) => `Socios declarados: ${count}.`,
+  // TEXTOS PENDIENTES (dictámenes #43 §8 y §10, y #46): sus literales no están en la rama. Provisionales, como hechos.
+  "TR-B5": "No vimos en el aviso un botón para rechazar.",
+  "TR-B6": "Tras pulsar la opción de solo lo funcional seguían activas tecnologías de publicidad o seguimiento.",
+  "TR-C1": (count: number) => `Socios declarados: ${count}. Restamos a partir de 251; es un criterio interno de nuestro método.`,
   "TR-C2": (count: number) => count === 1 ? "1 socio figura sin ninguna finalidad." : `${count} socios figuran sin ninguna finalidad.`,
   "TR-D1": "En el aviso examinado no figura quién responde del sitio.",
   "TR-D2": "No hemos localizado las finalidades en el aviso examinado.",
 } as const;
+
+/** Nombre neutro de cada comprobación, para lo que no se ha medido. */
+export const TRANSPARENCY_CHECK_NAMES: Readonly<Record<PublicAuditTransparencySignalCodeV1, string>> = {
+  "TR-A1": "Enlace a la política de privacidad",
+  "TR-A2": "Que la política de privacidad se abra",
+  "TR-A3": "Lista de terceros en el aviso",
+  "TR-A4": "Lista de cookies en el aviso",
+  "TR-B1": "Si rechazar cuesta más que aceptar",
+  "TR-B2": "Opciones ya activadas",
+  "TR-B3": "Si el botón de rechazar se ve menos",
+  "TR-B4": "Si hay que pagar para rechazar",
+  "TR-B5": "No se ofrece un rechazo claro",
+  "TR-B6": "Publicidad o seguimiento tras elegir solo lo funcional",
+  "TR-C1": "Número de socios declarados",
+  "TR-C2": "Socios sin finalidad declarada",
+  "TR-D1": "Identificación del responsable en el aviso",
+  "TR-D2": "Para qué se usan los datos",
+};

@@ -43,6 +43,12 @@ Sustituyen, donde difieran, a las decisiones anteriores.
 23. (2026-12-25, decisión del usuario, comunicada por la central) **Socios declarados:** hasta 250 no resta (se muestra); más de 250 resta 10; más de 500, 20; más de 800, 30. Se suma a las prácticas que empujan a aceptar (rechazar cuesta más, se ve menos o hay que pagar). Sustituye a las decisiones 14 y 21. El techo conjunto lo fija la decisión 25.
 24. (misma fecha, dictamen #43 comunicado por la central) Los umbrales 250/500/800 son **criterio interno del método y nunca se presentan como límite legal**. No se compara con la media en pantalla. El literal para N socios está en el dictamen y lo aplica otra rama: aquí el texto queda **pendiente**. La decisión belga solo se cita como referencia comparativa y con su situación procesal exacta.
 25. (2026-12-25, decisión del usuario, comunicada por la central) **Los socios restan siempre según su tramo** (no dependen de que el aviso sea engañoso) y las prácticas del aviso se suman aparte. Si el aviso y la cadena TCF dan cifras distintas, **resta la menor** y el detalle muestra las dos con su procedencia. **La nota mínima es 15** y los techos suman 85: A 25, D 15 y **45 para prácticas del aviso (B) y socios (C) juntos**. Consecuencia: a quien ya alcanza los 40 de B, los socios le suman como mucho 5.
+26. (2026-12-25, decisiones del usuario y dictamen #46, comunicados por la central) **Entra en el lote 11 con la bandera encendida** en el worker de `compose.production.yaml`; el coordinador no la necesita (la petición de medición viaja en la entrada del navegador).
+    - Ficha propia 0–100 con «No cuenta en la nota global todavía»; cada señal dice cuánto resta y lo no medido se lista como «No medido» sin restar.
+    - **Nunca un 100 por no haber qué medir:** sin restas hace falta haber observado algo del aviso o de los socios; si no, «Sin nota», y «No aplica» cuando no hay aviso ni socios.
+    - **Límites:** lectura de la carga 5 s; enlace, botones y la única carga adicional 8 s (10 s como tope duro). Un fallo o un plazo agotado deja las señales «no medida» y no cambia el resto del análisis.
+    - **`TR-B5` (no hay un rechazo claro) y `TR-B6` (tras pulsar «solo lo funcional» siguen activas tecnologías de publicidad o seguimiento):** dos señales distintas dentro de los techos. `TR-B6` solo si quedan esas tecnologías y se redacta como hecho, sin juicio. El motor aún no expone el dato (lo implementa otra rama): solo «no medida», sin puntos fijados.
+    - Los literales de los dictámenes #43 (§8 y §10) y #46 no están en la rama: los textos en pantalla son **provisionales**.
 
 ## Estado de la implementación
 
@@ -63,7 +69,7 @@ Sustituyen, donde difieran, a las decisiones anteriores.
   - `TR-C2`: según la copia leída.
   - `TR-D1` y `TR-D2`: siempre «no medida» (falta definir adaptadores).
   - Los controles sin contexto de consentimiento (criterio Q13) no se clasifican: `TR-A3`, `TR-A4` y `TR-B1` quedan entonces «no medida».
-- Bandera `DS_PUBLIC_AUDIT_V2_TRANSPARENCY_ENABLED` (`worker/src/public-audit-v2-transparency-config.ts`), **apagada**. Conectada del registro de procesadores al ejecutor y al compositor; solo actúa con el navegador V2.
+- Bandera `DS_PUBLIC_AUDIT_V2_TRANSPARENCY_ENABLED` (`worker/src/public-audit-v2-transparency-config.ts`), **encendida** en `compose.production.yaml` (decisión 26). Conectada del registro de procesadores al ejecutor y al compositor; solo actúa con el navegador V2.
 - De la copia de la lista no sale nada del ejecutor: se guarda en memoria durante la visita y cruza solo el contrato cerrado de recuentos; lo comprueban `public-audit-v2-transparency-reading.spec.ts`, `-flag.spec.ts` y la prueba en Chromium.
 - Con la bandera encendida hay como mucho una carga adicional del sitio, solo si hay aviso con aceptar y rechazar y la carga inicial muestra diferencia; misma puerta de peticiones, cupo propio y 25 s como máximo. Nada se pulsa.
 - Pendiente: `TR-D1`, `TR-D2`, el panel más allá de la primera capa, el texto de `TR-C1` (dictamen #43), la validación con sitios reales y la pieza 7 (calibración).
@@ -224,7 +230,9 @@ Estados sin lista:
 | `TR-B2` | Hay opciones ya activadas | El panel presenta N finalidades activadas antes de elegir. |
 | `TR-B3` | El botón de rechazar se ve menos | Aceptar y rechazar no se presentan con el mismo tamaño o formato. |
 | `TR-B4` | Hay que aceptar el seguimiento o pagar | En el primer paso del aviso, rechazar es de pago y no hemos visto una opción gratuita. (**Propuesto, pendiente de aprobación.**) |
-| `TR-C1` | Muchos socios declarados | **Pendiente:** literal del dictamen #43. Provisional: «Socios declarados: N.» |
+| `TR-C1` | Muchos socios declarados | **Pendiente:** literal del dictamen #43. Provisional: «Socios declarados: N. Restamos a partir de 251; es un criterio interno de nuestro método.» |
+| `TR-B5` | El aviso no ofrece un rechazo claro | No vimos en el aviso un botón para rechazar. (Provisional.) |
+| `TR-B6` | Quedan publicidad o seguimiento tras elegir solo lo funcional | Tras pulsar la opción de solo lo funcional seguían activas tecnologías de publicidad o seguimiento. (Provisional.) |
 | `TR-C2` | Socios sin finalidad declarada | N socios figuran sin ninguna finalidad. |
 | `TR-D1` | No se identifica al responsable en el aviso | En el aviso examinado no figura quién responde del sitio. |
 | `TR-D2` | El aviso no explica para qué usa los datos | No hemos localizado las finalidades en el aviso examinado. |

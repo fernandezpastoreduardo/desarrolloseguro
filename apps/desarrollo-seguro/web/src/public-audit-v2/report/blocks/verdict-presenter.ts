@@ -1,4 +1,5 @@
 import { CURRENT_PUBLIC_AUDIT_RUBRIC_VERSION } from "./current-rubric.js";
+import { resolveTransparencyCardState } from "./transparency-presenter.js";
 import { resolvePublicAuditFindingCopyV1, resolvePublicAuditSummaryCopyV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
 import { NO_SCORE_COVERAGE_TEXT } from "@desarrolloseguro/core/public-audit-rubric-v4-copy";
 import type { PublicAuditPublishedScoreV4V2 } from "@desarrolloseguro/core/public-audit-published-score-v4-v2";
@@ -71,6 +72,7 @@ export type VerdictModel = {
   readonly security: SecurityCardState | null;
   /** Tarjeta «Accesibilidad» (ACC1): «Medida» o «No evaluada»; `undefined` sin mediciones en el informe (fila estática). */
   readonly accessibility: AccessibilityCardState | undefined;
+  readonly transparency: AccessibilityCardState | undefined;
 };
 
 function selectDestination(report: PublicAuditReport): VerdictModel["destination"] {
@@ -269,6 +271,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     rubricNotice: selectRubricNotice(report),
     security: provisionalHttpNoteApplies ? null : resolveSecurityCardState(report),
     accessibility: resolveAccessibilityCardState("accessibilityMeasurements" in report ? report.accessibilityMeasurements : undefined),
+    transparency: resolveTransparencyCardState(report),
     keyPoints: provisionalHttpNoteApplies ? null : selectKeyPoints(report),
   };
 }

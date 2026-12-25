@@ -7,12 +7,19 @@
 export const PUBLIC_AUDIT_TRANSPARENCY_VERSION_V1 = "public-audit-transparency-v1" as const;
 
 export const PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1 = [
-  "TR-A1", "TR-A2", "TR-A3", "TR-A4", "TR-B1", "TR-B2", "TR-B3", "TR-B4", "TR-C1", "TR-C2", "TR-D1", "TR-D2",
+  "TR-A1", "TR-A2", "TR-A3", "TR-A4", "TR-B1", "TR-B2", "TR-B3", "TR-B4", "TR-B5", "TR-B6", "TR-C1", "TR-C2", "TR-D1", "TR-D2",
 ] as const;
 export type PublicAuditTransparencySignalCodeV1 = (typeof PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1)[number];
 
+/**
+ * `TR-B5` (no hay un rechazo claro) y `TR-B6` (tras elegir solo lo funcional siguen tecnologías de publicidad o
+ * seguimiento) esperan a que el motor exponga el dato: solo «no medida» o «no aplica», y sin puntos hasta entonces.
+ */
+export const PUBLIC_AUDIT_TRANSPARENCY_UNEXPOSED_CODES_V1 = ["TR-B5", "TR-B6"] as const;
+type ScoredCode = Exclude<PublicAuditTransparencySignalCodeV1, "TR-C1" | typeof PUBLIC_AUDIT_TRANSPARENCY_UNEXPOSED_CODES_V1[number]>;
+
 /** Puntos fijos. `TR-C1` va por tramos según el número de socios. */
-export const PUBLIC_AUDIT_TRANSPARENCY_POINTS_V1: Readonly<Record<Exclude<PublicAuditTransparencySignalCodeV1, "TR-C1">, number>> = {
+export const PUBLIC_AUDIT_TRANSPARENCY_POINTS_V1: Readonly<Record<ScoredCode, number>> = {
   "TR-A1": 20, "TR-A2": 15, "TR-A3": 10, "TR-A4": 5, "TR-B1": 25, "TR-B2": 15, "TR-B3": 10, "TR-B4": 25,
   "TR-C2": 5, "TR-D1": 10, "TR-D2": 5,
 };
@@ -39,8 +46,9 @@ export const PUBLIC_AUDIT_TRANSPARENCY_FAMILIES_V1 = [
  */
 export const PUBLIC_AUDIT_TRANSPARENCY_NOTICE_GROUP_V1 = { families: ["B", "C"], ceiling: 45 } as const;
 
-function pointsOf({ code, count }: PublicAuditTransparencySignalV1): number {
-  if (code !== "TR-C1") return PUBLIC_AUDIT_TRANSPARENCY_POINTS_V1[code];
+/** Lo que resta una señal detectada, antes de los máximos de grupo. */
+export function publicAuditTransparencySignalPointsV1({ code, count }: PublicAuditTransparencySignalV1): number {
+  if (code !== "TR-C1") return PUBLIC_AUDIT_TRANSPARENCY_POINTS_V1[code as ScoredCode] ?? 0;
   return PUBLIC_AUDIT_TRANSPARENCY_PARTNER_TIERS_V1.find(({ above }) => count! > above)?.points ?? 0;
 }
 
@@ -93,6 +101,8 @@ export type PublicAuditTransparencyResultV1 = {
   score: number | null;
   provisional: boolean;
   coverage: { resolved: number; total: number };
+  /** Sin aviso ni socios y sin nada que restar. */
+  notApplicable: boolean;
   /** Señales que restan y se muestran, sin las que repiten un hecho ya contado. */
   applied: PublicAuditTransparencySignalCodeV1[];
 };
@@ -108,7 +118,7 @@ export function calculatePublicAuditTransparencyV1(
   const applied = PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.filter((code) => detected.has(code) && !repeated(code));
   const byFamily = PUBLIC_AUDIT_TRANSPARENCY_FAMILIES_V1.map(({ family, ceiling, codes }) => {
     const points = applied.filter((code) => (codes as readonly string[]).includes(code))
-      .reduce((sum, code) => sum + pointsOf(detected.get(code)!), 0);
+      .reduce((sum, code) => sum + publicAuditTransparencySignalPointsV1(detected.get(code)!), 0);
     return { family, points: Math.min(points, ceiling) };
   });
   const group = PUBLIC_AUDIT_TRANSPARENCY_NOTICE_GROUP_V1;
@@ -116,10 +126,15 @@ export function calculatePublicAuditTransparencyV1(
     .filter(({ family }) => (group.families as readonly string[]).includes(family) === grouped)
     .reduce((sum, { points }) => sum + points, 0);
   const subtracted = sumOf(false) + Math.min(sumOf(true), group.ceiling);
-  const observed = signals.some(({ state }) => state === "detected" || state === "not_detected");
+  const seen = ({ state }: PublicAuditTransparencySignalV1): boolean => state === "detected" || state === "not_detected";
+  const ofNotice = (code: PublicAuditTransparencySignalCodeV1): boolean => /^TR-[BC]/u.test(code);
+  const observed = signals.some(seen);
+  const noticeObserved = signals.some((signal) => ofNotice(signal.code) && seen(signal));
   const resolved = signals.filter(({ state }) => state !== "not_measured").length;
   return {
-    score: observed ? 100 - subtracted : null,
+    // Nunca un 100 por no haber qué medir: sin restas, hace falta haber observado el aviso o los socios.
+    score: observed && (subtracted > 0 || noticeObserved) ? 100 - subtracted : null,
+    notApplicable: subtracted === 0 && signals.filter(({ code }) => ofNotice(code)).every(({ state }) => state === "not_applicable"),
     provisional: resolved < signals.length,
     coverage: { resolved, total: signals.length },
     applied,
@@ -144,6 +159,8 @@ export function parsePublicAuditTransparencyMeasurementV1(input: unknown): Publi
 function parseSignal(input: unknown, code: PublicAuditTransparencySignalCodeV1): PublicAuditTransparencySignalV1 {
   const state = isRecord(input) ? input.state : null;
   if (!isOneOf(PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_STATES_V1, state)) invalid();
+  if ((PUBLIC_AUDIT_TRANSPARENCY_UNEXPOSED_CODES_V1 as readonly string[]).includes(code) &&
+      state !== "not_measured" && state !== "not_applicable") invalid();
   const detail = state !== "detected" ? null : code === "TR-B1" ? "clicks" : code === "TR-B2" || code === "TR-C1" || code === "TR-C2" ? "count" : null;
   const value = record(input, detail === null ? ["code", "state"] : ["code", "state", detail]);
   if (value.code !== code) invalid();

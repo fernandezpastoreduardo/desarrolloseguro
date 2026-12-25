@@ -19,7 +19,7 @@ describe("presentador de Transparencia (spec TR1)", () => {
 
     // A3 10 + aviso y socios (B 40 + C 25, techo conjunto 45).
     expect(model).toMatchObject({
-      score: "45 de 100", provisional: true, state: "incomplete", coverage: "10 de 12 comprobaciones resueltas.",
+      score: "45 de 100", provisional: true, state: "incomplete", coverage: "10 de 14 comprobaciones resueltas.",
       partnerLines: ["Socios en el panel del aviso: 812.", "Socios en la señal TCF del sitio: 790."],
       notes: ["La lista puede estar incompleta: no tenemos información de 3 de 812 socios."],
       source: expect.stringContaining("aviso de consentimiento de este sitio"),
@@ -67,7 +67,7 @@ describe("presentador de Transparencia: socios y pago", () => {
     const texts = selectTransparency(report(measurement))!.signals.map(({ text }) => text);
     expect(texts).toEqual([
       "En el primer paso del aviso, rechazar es de pago y no hemos visto una opción gratuita.",
-      "Socios declarados: 889.",
+      "Socios declarados: 889. Restamos a partir de 251; es un criterio interno de nuestro método.",
     ]);
     expect(texts.join(" ")).not.toMatch(/legal|máximo|límite|media|permitid/iu);
   });
@@ -82,5 +82,27 @@ describe("presentador de Transparencia: procedencia de la cifra de socios", () =
     const measurement = TRANSPARENCY_CASES.full();
     measurement.declaration = { ...measurement.declaration!, partnerCounts };
     expect(selectTransparency(report(measurement))!.partnerLines).toEqual(lines);
+  });
+});
+
+describe("presentador de Transparencia: qué restó, qué no se midió y «no aplica»", () => {
+  it("cada señal dice cuánto resta y lo no medido aparece como «No medido» sin restar", () => {
+    const model = selectTransparency(report(TRANSPARENCY_CASES.full()))!;
+
+    expect(model.signals.find(({ code }) => code === "TR-C1")!.points).toBe("Resta 20 puntos.");
+    expect(model.signals.find(({ code }) => code === "TR-C2")!.points).toBe("Resta 5 puntos.");
+    expect(model.capNote).toBe("Las señales suman 75 puntos; por los máximos de cada grupo se restan 55.");
+    expect(model.unmeasured).toEqual([
+      "No se ofrece un rechazo claro", "Publicidad o seguimiento tras elegir solo lo funcional",
+      "Identificación del responsable en el aviso", "Para qué se usan los datos",
+    ]);
+  });
+
+  it("sin aviso ni socios dice «No aplica», sin cifra", () => {
+    const measurement = TRANSPARENCY_CASES.clean();
+    measurement.signals = measurement.signals.map(({ code, state }) => /^TR-(A3|A4|B|C)/u.test(code)
+      ? { code, state: "not_applicable" } : { code, state });
+    measurement.declaration = null;
+    expect(selectTransparency(report(measurement))).toMatchObject({ score: "No aplica", state: "not-applicable" });
   });
 });

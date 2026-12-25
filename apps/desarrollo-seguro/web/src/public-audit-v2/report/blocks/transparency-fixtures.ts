@@ -16,7 +16,9 @@ function measurement(
   return {
     measurementVersion: "public-audit-transparency-v1",
     observedAt: "2026-12-25T10:44:12.000Z",
-    signals: PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map((code) => overrides[code] ?? { code, state: fallback }),
+    signals: PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map((code) => overrides[code] ??
+      // TR-B5 y TR-B6 aún no los expone el motor.
+      { code, state: code === "TR-B5" || code === "TR-B6" ? "not_measured" : fallback }),
     declaration,
   };
 }

@@ -12,7 +12,9 @@ const AGGREGATE_URL = new URL("../../test-fixtures/public-audit-v2-browser-aggre
 const WORST = {
   measurementVersion: "public-audit-transparency-v1",
   observedAt: "2026-12-25T10:00:00.000Z",
-  signals: PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map((code) => code === "TR-B1"
+  signals: PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map((code) => code === "TR-B5" || code === "TR-B6"
+    ? { code, state: "not_measured" }
+    : code === "TR-B1"
     ? { code, state: "detected", clicks: { accept: 1, reject: 4, rejectOnFirstLayer: false } }
     : code === "TR-C1" ? { code, state: "detected", count: 900 }
     : code === "TR-B2" || code === "TR-C2" ? { code, state: "detected", count: 3 } : { code, state: "detected" }),

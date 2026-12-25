@@ -28,7 +28,7 @@ function CategoryGrid({ title, categories }: { title: string; categories: Transp
 /** Bloque «Transparencia» (spec TR1): peso cero, nota propia, señales y lo que declara el aviso. */
 export function TransparencyBlock({ model }: { model: TransparencyModel }) {
   return (
-    <ReportBlock id={TRANSPARENCY_BLOCK_ID} title={COPY.title} meaning={COPY.meaning} state={model.state}
+    <ReportBlock id={TRANSPARENCY_BLOCK_ID} title={COPY.title} meaning={COPY.meaning} state={model.state === "not-applicable" ? undefined : model.state}
       pictogram={<Pictogram name="checks" />}>
       <div className="ds-transparency">
         <div className="ds-transparency__score">
@@ -51,10 +51,18 @@ export function TransparencyBlock({ model }: { model: TransparencyModel }) {
               <li key={signal.code} data-signal={signal.code}>
                 <h3>{signal.title}</h3>
                 <p>{signal.text}</p>
+                <p>{signal.points}</p>
               </li>
             ))}
           </ul>
         )}
+        {model.capNote === null ? null : <p className="ds-transparency__note">{model.capNote}</p>}
+        {model.unmeasured.length === 0 || model.state === "not-applicable" ? null : <>
+          <p className="ds-transparency__note">{COPY.unmeasuredTitle}</p>
+          <ul className="ds-transparency__unmeasured">
+            {model.unmeasured.map((name) => <li key={name} data-unmeasured>{name}</li>)}
+          </ul>
+        </>}
       </div>
     </ReportBlock>
   );

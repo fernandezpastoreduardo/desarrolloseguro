@@ -10,7 +10,9 @@ import {
 type Overrides = Partial<Record<PublicAuditTransparencySignalCodeV1, PublicAuditTransparencySignalV1>>;
 
 const signals = (overrides: Overrides = {}, state: "not_detected" | "not_measured" | "not_applicable" = "not_detected") =>
-  PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map((code) => overrides[code] ?? ({ code, state }));
+  PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map((code) => overrides[code] ??
+    // Las señales que el motor aún no expone solo pueden estar sin medir o no aplicar.
+    ({ code, state: state === "not_detected" && (code === "TR-B5" || code === "TR-B6") ? "not_measured" as const : state }));
 const hit = (code: PublicAuditTransparencySignalCodeV1): PublicAuditTransparencySignalV1 => {
   if (code === "TR-B1") return { code, state: "detected", clicks: { accept: 1, reject: 3, rejectOnFirstLayer: false } };
   if (code === "TR-B2" || code === "TR-C2") return { code, state: "detected", count: 2 };
@@ -56,11 +58,11 @@ describe("cálculo de Transparencia (spec TR1)", () => {
     const result = calculatePublicAuditTransparencyV1(signals({
       "TR-D1": { code: "TR-D1", state: "not_measured" }, "TR-D2": { code: "TR-D2", state: "not_measured" },
     }));
-    expect(result).toMatchObject({ score: 100, provisional: true, coverage: { resolved: 10, total: 12 } });
+    expect(result).toMatchObject({ score: 100, provisional: true, coverage: { resolved: 10, total: 14 } });
   });
 
   it("no aplica cuenta como resuelta; sin ninguna señal observada no hay nota", () => {
-    expect(calculatePublicAuditTransparencyV1(signals())).toMatchObject({ provisional: false, coverage: { resolved: 12, total: 12 } });
+    expect(calculatePublicAuditTransparencyV1(signals())).toMatchObject({ provisional: true, coverage: { resolved: 12, total: 14 } });
     expect(calculatePublicAuditTransparencyV1(signals({}, "not_measured")).score).toBeNull();
     expect(calculatePublicAuditTransparencyV1(signals({}, "not_applicable")).score).toBeNull();
   });
@@ -126,5 +128,31 @@ describe("socios declarados (decisión del 2026-12-25)", () => {
   it("hasta 250 no se detecta: el contrato no admite esa señal con 250", () => {
     expect(() => parsePublicAuditTransparencyMeasurementV1(measurement({ signals: partners(250) }))).toThrow();
     expect(parsePublicAuditTransparencyMeasurementV1(measurement({ signals: partners(251) }))).toBeTruthy();
+  });
+});
+
+describe("sin nada que medir y señales sin exponer (lote 11)", () => {
+  const withoutMechanism = (privacy: PublicAuditTransparencySignalV1) => PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1
+    .map((code) => code === "TR-A1" ? privacy : /^TR-(A3|A4|B|C)/u.test(code)
+      ? { code, state: "not_applicable" as const } : { code, state: "not_measured" as const });
+
+  it("sin aviso ni socios no hay un 100: «no aplica»; lo que sí falla se puntúa", () => {
+    expect(calculatePublicAuditTransparencyV1(withoutMechanism({ code: "TR-A1", state: "not_detected" })))
+      .toMatchObject({ score: null, notApplicable: true });
+    expect(calculatePublicAuditTransparencyV1(withoutMechanism({ code: "TR-A1", state: "detected" })))
+      .toMatchObject({ score: 80, notApplicable: false });
+  });
+
+  it("con el aviso y los socios sin medir tampoco hay un 100", () => {
+    const unread = signals({ "TR-A1": { code: "TR-A1", state: "not_detected" } }, "not_measured");
+    expect(calculatePublicAuditTransparencyV1(unread)).toMatchObject({ score: null, notApplicable: false });
+  });
+
+  it.each(["TR-B5", "TR-B6"] as const)("%s solo admite «no medida» o «no aplica» mientras el motor no lo exponga", (code) => {
+    const input = (state: "detected" | "not_detected" | "not_measured") =>
+      measurement({ signals: signals({ [code]: { code, state } }) });
+    expect(() => parsePublicAuditTransparencyMeasurementV1(input("not_measured"))).not.toThrow();
+    expect(() => parsePublicAuditTransparencyMeasurementV1(input("detected"))).toThrow();
+    expect(() => parsePublicAuditTransparencyMeasurementV1(input("not_detected"))).toThrow();
   });
 });

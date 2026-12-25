@@ -24,17 +24,18 @@ function isPending(state: DimensionRowState): boolean {
  * Con `security` la fila de seguridad muestra su estado (spec public-audit-v2-security-dimension-view.md).
  * Con `accessibility` (ACC1) la fila de accesibilidad muestra «Medida», «No evaluada» o «No aplica», sin cifra.
  */
-export function DimensionSummaryBlock({ dimensions = null, note = null, security = null, accessibility }: {
+export function DimensionSummaryBlock({ dimensions = null, note = null, security = null, accessibility, transparency }: {
   dimensions?: PublishedDimensions | null;
   /** Explicación de por qué restan dos hechos; solo con cifras publicadas. */
   note?: string | null;
   security?: SecurityCardState | null;
   accessibility?: AccessibilityCardState;
+  transparency?: AccessibilityCardState;
 }) {
   const titleId = `ds-dimension-summary-${useId().replace(/:/g, "")}`;
   // Con una cifra de seguridad, la frase «Todavía no calculamos puntuaciones independientes» dejaría de ser cierta.
   const published = dimensions !== null || security !== null;
-  const resolved = DIMENSION_SUMMARY_ITEMS.map((item) => ({ item, state: resolveDimensionRowState(item, dimensions, accessibility) }));
+  const resolved = DIMENSION_SUMMARY_ITEMS.map((item) => ({ item, state: resolveDimensionRowState(item, dimensions, accessibility, transparency) }));
   type Row = (typeof resolved)[number];
   // La fila de Seguridad con dato propio nunca va a la línea de «aún no se miden».
   const pending = ({ item, state }: Row) => isPending(state) && !(item.key === "security" && security !== null);

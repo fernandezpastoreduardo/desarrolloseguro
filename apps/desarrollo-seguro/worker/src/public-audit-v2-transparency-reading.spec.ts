@@ -36,7 +36,7 @@ describe("medición de Transparencia a partir de lo leído en la carga", () => {
     );
     expect(states(result)).toEqual({
       "TR-A1": "not_detected", "TR-A2": "not_measured", "TR-A3": "not_measured", "TR-A4": "not_measured",
-      "TR-B1": "detected", "TR-B2": "not_measured", "TR-B3": "not_applicable", "TR-B4": "not_measured",
+      "TR-B1": "detected", "TR-B2": "not_measured", "TR-B3": "not_applicable", "TR-B4": "not_measured", "TR-B5": "not_measured", "TR-B6": "not_measured",
       "TR-C1": "not_measured", "TR-C2": "not_measured", "TR-D1": "not_measured", "TR-D2": "not_measured",
     });
     expect(parsePublicAuditTransparencyMeasurementV1(result)).toEqual(result);

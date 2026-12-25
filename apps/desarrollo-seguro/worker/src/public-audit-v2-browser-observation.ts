@@ -6,11 +6,13 @@ import { COOKIELESS_REPEAT_BUDGET_MS } from "./public-audit-v2-cookieless-repeat
 import type { PublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import { probePublicAuditV2Transparency } from "./public-audit-v2-transparency-probes.js";
 import { readPublicAuditV2TransparencyPage, watchPublicAuditV2SiteVendorList } from "./public-audit-v2-transparency-page.js";
+import { publicAuditV2TransparencyControls } from "./public-audit-v2-transparency-reading.js";
 import {
-  publicAuditV2TransparencyControls,
-  readPublicAuditV2Transparency,
-  type PublicAuditV2TransparencyPageFacts,
-} from "./public-audit-v2-transparency-reading.js";
+  PUBLIC_AUDIT_V2_TRANSPARENCY_LIMITS,
+  publishPublicAuditV2Transparency,
+  withinPublicAuditV2TransparencyLimit,
+  type PublicAuditV2TransparencyReadFacts,
+} from "./public-audit-v2-transparency-stage.js";
 import { COOKIELESS_AFTER_REJECT_BUDGET_MS } from "./public-audit-v2-cookieless-after-reject.js";
 import type { PrivacyBrowserRequestLedger } from "./privacy-browser-request-recorder.js";
 import {
@@ -189,13 +191,10 @@ type StopReason = { deadlineExceeded: boolean; budgetExceeded: boolean };
 
 const defaultLauncher: BrowserLauncher = (options) => chromium.launch(options);
 
-/** Tiempo para el enlace de privacidad, la comparación de botones y su única carga adicional, solo con bandera. */
-const TRANSPARENCY_PROBE_BUDGET_MS = 25_000;
-
 /** Lo leído de la carga, a la espera de las comprobaciones posteriores. No sale del ejecutor. */
 type PublicAuditV2TransparencyReading = {
   privacyUrl: string | null;
-  facts: Omit<PublicAuditV2TransparencyPageFacts, "observedAt" | "privacyResponse" | "rejectLessVisible">;
+  facts: PublicAuditV2TransparencyReadFacts;
 };
 
 /**
@@ -342,17 +341,19 @@ export async function observePublicAuditV2BeforeChoice(
         consentStageCapture = { ...consentStageCapture, noticeProbe: await noticeProbe.finish(page) };
       }
     }
-    let transparencyReading: PublicAuditV2TransparencyReading | undefined;
+    let transparencyReading: PublicAuditV2TransparencyReading | null | undefined;
     if (vendorListWatch !== undefined) {
-      // Los nodos de control son los mismos que captura la etapa de consentimiento; sin su bandera, se capturan aquí.
-      const captured = consentStageCapture ?? await captureConsentStageForLoad({ page, context, snapshot, signal: stop.signal });
-      const { privacyUrl, ...read } = await readPublicAuditV2TransparencyPage(page);
-      transparencyReading = { privacyUrl, facts: {
-        ...read,
-        pageComplete: pageLoad === "complete",
-        controlNodes: "controlNodes" in captured ? captured.controlNodes : null,
-        vendorList: await vendorListWatch.read(),
-      } };
+      transparencyReading = await withinPublicAuditV2TransparencyLimit(async () => {
+        // Los nodos de control son los mismos que captura la etapa de consentimiento; sin su bandera, se capturan aquí.
+        const captured = consentStageCapture ?? await captureConsentStageForLoad({ page, context, snapshot, signal: stop.signal });
+        const { privacyUrl, ...read } = await readPublicAuditV2TransparencyPage(page);
+        return { privacyUrl, facts: {
+          ...read,
+          pageComplete: pageLoad === "complete",
+          controlNodes: "controlNodes" in captured ? captured.controlNodes : null,
+          vendorList: await vendorListWatch.read(),
+        } };
+      }, PUBLIC_AUDIT_V2_TRANSPARENCY_LIMITS.readMs);
     }
     await tracker.settleByteCounts();
     const cookies = projectCookies(await context.cookies(), counter);
@@ -407,32 +408,34 @@ export async function observePublicAuditV2BeforeChoice(
     const thirdPartyRequests = tracker.entries();
     let transparency: PublicAuditTransparencyMeasurementV1 | undefined;
     if (transparencyReading !== undefined) {
-      const quotas = new CookielessAuxStages();
-      gate.enterAuxiliaryBudget(quotas);
-      // Cupo de las peticiones de la propia página (enlace de privacidad y ajustes al redimensionar).
-      quotas.openStage();
-      try {
-        // Antes de cualquier elección y con las peticiones de la observación ya cerradas.
-        const probed = await probePublicAuditV2Transparency({
-          page,
-          openContext: async () => {
-            const quota = quotas.openStage();
-            const extra = await createGatedObservationContext(browser, {
-              gate, ledger, onBlocked: () => undefined, onCreated: (created) => session.attachExtraContext(created),
-            });
-            return { context: extra, truncated: () => quota.exhausted };
-          },
-          privacyUrl: transparencyReading.privacyUrl,
-          controls: publicAuditV2TransparencyControls(transparencyReading.facts.controlNodes),
-          budgetMs: auxProbeBudgetMs(TRANSPARENCY_PROBE_BUDGET_MS, performance.now() - startedAt),
-          signal: stop.signal,
-        });
-        transparency = readPublicAuditV2Transparency({
-          ...transparencyReading.facts, ...probed, observedAt: now().toISOString(),
-        });
-      } finally {
-        gate.exitAuxiliaryBudget();
+      let probed = null;
+      if (transparencyReading !== null) {
+        const reading = transparencyReading;
+        const quotas = new CookielessAuxStages();
+        gate.enterAuxiliaryBudget(quotas);
+        // Cupo de las peticiones de la propia página (enlace de privacidad y ajustes al redimensionar).
+        quotas.openStage();
+        try {
+          // Antes de cualquier elección y con las peticiones de la observación ya cerradas.
+          probed = await withinPublicAuditV2TransparencyLimit(() => probePublicAuditV2Transparency({
+            page,
+            openContext: async () => {
+              const quota = quotas.openStage();
+              const extra = await createGatedObservationContext(browser, {
+                gate, ledger, onBlocked: () => undefined, onCreated: (created) => session.attachExtraContext(created),
+              });
+              return { context: extra, truncated: () => quota.exhausted };
+            },
+            privacyUrl: reading.privacyUrl,
+            controls: publicAuditV2TransparencyControls(reading.facts.controlNodes),
+            budgetMs: auxProbeBudgetMs(PUBLIC_AUDIT_V2_TRANSPARENCY_LIMITS.probeMs, performance.now() - startedAt),
+            signal: stop.signal,
+          }), PUBLIC_AUDIT_V2_TRANSPARENCY_LIMITS.probeMs + PUBLIC_AUDIT_V2_TRANSPARENCY_LIMITS.probeGraceMs);
+        } finally {
+          gate.exitAuxiliaryBudget();
+        }
       }
+      transparency = publishPublicAuditV2Transparency(transparencyReading?.facts ?? null, probed, now().toISOString());
     }
     // Paso posterior opcional (p. ej. rechazo del consentimiento). Sin callback, la salida no cambia.
     if (options.afterObserve) options.onPhase?.({ stage: "consent", code: "started" });

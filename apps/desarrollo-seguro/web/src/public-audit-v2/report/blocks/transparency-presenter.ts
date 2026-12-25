@@ -1,5 +1,6 @@
 import {
   calculatePublicAuditTransparencyV1,
+  publicAuditTransparencySignalPointsV1,
   type PublicAuditTransparencyCategoryV1,
   type PublicAuditTransparencyDeclarationV1,
   type PublicAuditTransparencyMeasurementV1,
@@ -7,6 +8,7 @@ import {
 } from "@desarrolloseguro/core/public-audit-transparency-v1";
 import {
   TRANSPARENCY_CATEGORY_COPY,
+  TRANSPARENCY_CHECK_NAMES,
   TRANSPARENCY_COPY as COPY,
   TRANSPARENCY_SIGNAL_TEXTS as TEXTS,
   TRANSPARENCY_SIGNAL_TITLES,
@@ -26,11 +28,15 @@ export type TransparencyCategory = {
 };
 
 export type TransparencyModel = {
-  state: "measured" | "incomplete" | "not-measured";
+  state: "measured" | "incomplete" | "not-measured" | "not-applicable";
   score: string;
   provisional: boolean;
   coverage: string;
-  signals: { code: string; title: string; text: string }[];
+  signals: { code: string; title: string; text: string; points: string }[];
+  /** Comprobaciones sin medir, por su nombre: no restan. */
+  unmeasured: string[];
+  /** Solo cuando los máximos de grupo recortan la suma de las señales. */
+  capNote: string | null;
   data: TransparencyCategory[];
   actions: TransparencyCategory[];
   partnerLines: string[];
@@ -88,17 +94,32 @@ export function selectTransparency(report: PublicAuditReport): TransparencyModel
   const list = declaration?.list ?? null;
   const categories = (groups: readonly string[]) => list === null ? []
     : list.categories.filter(({ group }) => groups.includes(group)).map((entry) => category(entry, list.total));
+  const applied = signals.filter(({ code }) => result.applied.includes(code));
+  const sum = applied.reduce((total, signal) => total + publicAuditTransparencySignalPointsV1(signal), 0);
   return {
-    state: result.score === null ? "not-measured" : result.provisional ? "incomplete" : "measured",
-    score: result.score === null ? COPY.noScore : COPY.score(result.score),
+    state: result.notApplicable ? "not-applicable"
+      : result.score === null ? "not-measured" : result.provisional ? "incomplete" : "measured",
+    score: result.notApplicable ? COPY.notApplicable : result.score === null ? COPY.noScore : COPY.score(result.score),
+    unmeasured: signals.filter(({ state }) => state === "not_measured").map(({ code }) => TRANSPARENCY_CHECK_NAMES[code]),
+    capNote: result.score !== null && sum > 100 - result.score ? COPY.capNote(sum, 100 - result.score) : null,
     provisional: result.score !== null && result.provisional,
     coverage: COPY.coverage(result.coverage.resolved, result.coverage.total),
-    signals: signals.filter(({ code }) => result.applied.includes(code))
-      .map((signal) => ({ code: signal.code, title: TRANSPARENCY_SIGNAL_TITLES[signal.code], text: signalText(signal) })),
+    signals: applied.map((signal) => ({
+      code: signal.code, title: TRANSPARENCY_SIGNAL_TITLES[signal.code], text: signalText(signal),
+      points: COPY.subtracts(publicAuditTransparencySignalPointsV1(signal)),
+    })),
     data: categories(["data"]),
     actions: categories(["feature", "special_feature"]),
     partnerLines: declaration === null ? [] : partnerLines(declaration),
     notes: declaration === null ? [COPY.unreadable] : listNotes(declaration),
     source: declaration === null ? null : COPY.source(formatObservedAt(measurement.observedAt)),
   };
+}
+
+/** Estado de su fila en «Notas por partes»: sin cifra. Sin medición en el informe, la fila no cambia. */
+export function resolveTransparencyCardState(report: PublicAuditReport): "measured" | "not_evaluated" | "not_applicable" | undefined {
+  const model = selectTransparency(report);
+  if (model === null) return undefined;
+  if (model.state === "not-applicable") return "not_applicable";
+  return model.state === "not-measured" ? "not_evaluated" : "measured";
 }

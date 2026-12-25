@@ -44,6 +44,8 @@ describe.skipIf(!chromiumLaunches)("Transparencia en Chromium real: banco local"
       if (request.url === "/privacidad") {
         return response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end("<p>Responsable: Fixture.</p>");
       }
+      // Un enlace que nunca responde.
+      if (request.url === "/colgado") return undefined;
       return response.writeHead(404).end();
     }));
     const proxy = createServer((request, response) => {
@@ -52,6 +54,8 @@ describe.skipIf(!chromiumLaunches)("Transparencia en Chromium real: banco local"
         { host: "127.0.0.1", port: fixturePort, path: url.pathname, method: request.method, headers: request.headers },
         (answer) => { response.writeHead(answer.statusCode ?? 502, answer.headers); answer.pipe(response); },
       );
+      // Al cerrar el banco queda abierta la petición del enlace que nunca responde.
+      upstream.on("error", () => response.destroy());
       request.pipe(upstream);
     });
     proxy.on("connect", (_request, socket) => socket.destroy());
@@ -90,5 +94,16 @@ describe.skipIf(!chromiumLaunches)("Transparencia en Chromium real: banco local"
     });
     // Sin diferencia en la carga inicial no hay nada que confirmar: no se vuelve a cargar.
     expect(result.requested.filter((url) => url === "/")).toHaveLength(1);
+  });
+
+  it("un enlace que no responde no tumba ni alarga apreciablemente la observación", { timeout: 120_000 }, async () => {
+    const started = performance.now();
+    await observe(page(FILLED, "", "/privacidad"));
+    const baseline = performance.now() - started;
+    const again = performance.now();
+    const result = await observe(page(FILLED, "", "/colgado"));
+
+    expect(result.states).toMatchObject({ "TR-A2": "not_measured", "TR-B2": "not_detected" });
+    expect(performance.now() - again - baseline).toBeLessThan(12_000);
   });
 });
