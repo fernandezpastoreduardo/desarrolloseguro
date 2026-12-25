@@ -46,7 +46,8 @@ describe("textos de informes reales (LOTE4B)", () => {
     const coverage = region("Qué pudimos comprobar y qué no");
     // Sin nada a medias no hay columna «No medido o incompleto» (antes decía a la vez «incompleto» y «todas las fases se completaron»).
     expect(within(coverage).queryByRole("heading", { name: "No medido o incompleto" })).toBeNull();
-    expect(coverage).toHaveTextContent("Ninguna fase quedó a medias: todas se completaron.");
+    // AUTO1: con una fase «No ejecutada» en la cronología no se afirma que todas se completaron.
+    expect(coverage).not.toHaveTextContent("Ninguna fase quedó a medias");
     expect(coverage).toHaveTextContent(LUNA);
     expect(coverage).not.toHaveTextContent("Hay pasos que todavía no se han podido observar");
   });

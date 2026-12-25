@@ -724,3 +724,28 @@ Criterios de aceptación: pruebas de presentador y vista (consentimiento y cabec
 - Contrato aditivo del trabajo (`GET .../jobs/<jobId>`): clave opcional `queueAhead` (entero 0 a 1000), solo con `state = queued`; cuenta análisis por delante, nunca dominios. La web la acepta ausente (API antigua) y la API puede añadirla sin romper webs antiguas que tolerasen claves extra: la web nueva sí las tolera. Pendiente en la API: requiere una función SQL nueva (migración) porque `ds_api` solo ejecuta funciones.
 - Web: «Hay N análisis por delante» / «Eres el siguiente», sin minutos; explica que se puede dejar la página abierta o volver con el enlace.
 - Dos consultas seguidas fallidas (red o 5xx) muestran «No conseguimos consultar el estado ahora» y se sigue reintentando; sin ningún estado leído se muestra error con «Volver a intentarlo» cuando el seguimiento se detiene. Informe con 5xx o sin red: mensaje distinto del 404 y botón de reintento.
+
+## Coherencia entre bloques (nodo/AUTO1, 2026-12-25)
+
+Solo presentación: no cambia datos publicados, contratos, cálculo ni notas, y vale para informes ya guardados. Caso de
+referencia: informe `0f41bd10` de `desarrolloseguro.org` (`report-coherence-fixture-0f41bd10.json`). No se redacta texto
+jurídico nuevo: se reutilizan literales existentes o se retira la frase que no se puede sostener.
+
+1. Cobertura solo dice «Ninguna fase quedó a medias: todas se completaron.» si **todas** las fases de la cronología están
+   completas. El análisis asistido omitido sigue siendo un límite conocido y no una fase sin medir, pero impide esa frase.
+2. La cifra «Comprobaciones sin medir» no se muestra cuando vale 0 y el mismo informe tiene algo sin medir o sin ejecutar:
+   una señal de Transparencia `not_measured`, un perfil de accesibilidad sin medir o la limitación
+   `accept_withdraw_not_executed_in_version`. No se inventa otro recuento.
+3. Transparencia «No aplica» no muestra «N de M comprobaciones aplicables medidas.» ni, sin declaración, «No hemos podido
+   leer la declaración de socios de este sitio.».
+4. Con la etapa de consentimiento «no aplica», las fases posteriores sin observación (`capture_observation_incomplete` o
+   `accept_withdraw_not_executed_in_version`) se muestran en el detalle técnico como «No aplica». Un fallo con otra causa
+   se sigue mostrando.
+5. Con etapa «no aplica» por `no_unexempt_cookies_two_loads`, aviso visible (`consentNotice.visible = yes`) sin opciones y
+   sin nota de aviso, no se usa el literal A1 («ni mecanismos destinados a gestionarlo»): se usa el de indicios de aviso ya
+   publicado (`consent_notice_signals_observed`), seguido de las dos frases comunes.
+6. El límite `accept_withdraw_not_executed_in_version` dice en «Alcance» las dos fases («Tras aceptar y Tras retirar el
+   consentimiento») en lugar de «Toda la auditoría».
+
+`recipientObservationStatus` de V2 es la constante `unknown` (la V2 no publica `dataFlows`); «No se observaron conexiones a
+terceros» sale de la evidencia `third_party_request` y de la captura completa, y no se cambia.

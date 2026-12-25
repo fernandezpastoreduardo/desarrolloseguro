@@ -63,7 +63,7 @@ describe("Cabecera y veredicto del informe", () => {
 
   it("el recuento sale del informe, no de datos de ejemplo", () => {
     const model = selectVerdict(parsePublicAuditReportResponse(publicAuditReportV2Fixture("critical-cap")));
-    expect(model.counts.legal + model.counts.pending + model.counts.unmeasured).toBeGreaterThanOrEqual(0);
+    expect(model.counts.legal + model.counts.pending + (model.counts.unmeasured ?? 0)).toBeGreaterThanOrEqual(0);
     expect(model.hostname).toBe("example.org");
   });
 

@@ -10,7 +10,7 @@ import "./connection-security.scss";
 
 /** Bloque «Seguridad de la conexión»: cuatro comprobaciones en lenguaje llano; códigos y valores en el detalle técnico. */
 export function ConnectionSecurityBlock({ report }: { report: PublicAuditPublishedReportV2 }) {
-  const model = buildConnectionSecurityModel(report.deterministicMeasurements);
+  const model = buildConnectionSecurityModel(report.deterministicMeasurements, report.consentStage?.status === "not_applicable");
   return (
     <ReportBlock
       id={CONNECTION_SECURITY_COPY.id}
@@ -27,7 +27,9 @@ export function ConnectionSecurityBlock({ report }: { report: PublicAuditPublish
               {group.lines.length === 0 && <span>{CONNECTION_SECURITY_COPY.noPublishedMeasurements}</span>}
               {group.lines.map((line) => (
                 <span className="ds-connection-security__line" key={line.id}>
-                  <span><b>{line.controlId}</b> · status: {line.status} · outcome: {line.outcome}{line.cause ? ` · causa: ${line.cause}` : ""}</span>
+                  {line.notApplicable === null
+                    ? <span><b>{line.controlId}</b> · status: {line.status} · outcome: {line.outcome}{line.cause ? ` · causa: ${line.cause}` : ""}</span>
+                    : <span><b>{line.controlId}</b> · {line.notApplicable}</span>}
                   {line.evidence.map((item) => (
                     <span key={item.ref}>{item.description} · {item.provenance} · {formatAuditDate(item.observedAt)} UTC</span>
                   ))}

@@ -383,3 +383,9 @@ confirmada por el desarrollador.
 | TRA1-1 | `web/src/public-audit-v2/copy/transparency-copy.ts`, título de la señal | Política de privacidad no localizada | Provisional. |
 | TRA1-2 | Ídem, sin ningún enlace legal ni de cookies en la portada | No hemos encontrado en la portada un enlace a la política de privacidad. | Provisional (texto de la central). |
 | TRA1-3 | Ídem, con textos legales leídos sin apartado de privacidad | Los textos legales enlazados en la portada no incluyen un apartado de privacidad que hayamos podido reconocer. | Provisional (texto de la central). |
+## nodo/AUTO1 (2026-12-25): coherencia entre bloques, sin texto nuevo
+
+| Ref. | Dónde | Texto | Duda |
+| --- | --- | --- | --- |
+| AUTO1-1 | Veredicto | «4 de 4 comprobaciones resueltas.» (dictamen 16, D1; sin cambios) | Cuenta solo las partes que puntúan: Accesibilidad y Transparencia quedan fuera y el texto no lo dice. ¿Qué redacción procede? |
+| AUTO1-2 | Aviso visible sin opciones reconocidas, etapa «no aplica» sin nota de aviso | Ahora: «Se detectaron indicios de un aviso; no se localizaron opciones para elegir.» y las dos frases comunes, en lugar de A1. | El aviso se ha visto: ¿vale «indicios» o procede el literal del dictamen 43 §14 (aviso informativo) aunque el motor no lo haya clasificado como informativo? |

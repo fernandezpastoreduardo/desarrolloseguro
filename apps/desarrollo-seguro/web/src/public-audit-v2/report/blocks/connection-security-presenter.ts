@@ -1,5 +1,6 @@
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { CONNECTION_SECURITY_COPY } from "../../copy/connection-security-copy.js";
+import { CONSENT_STAGE_STATUS_LABELS } from "../../copy/consent-stage-copy.js";
 import type { ReportStateId } from "../../copy/report-state-copy.js";
 import { resolveReportState } from "../../ui/resolve-report-state.js";
 import { getCauseLabel, getPhaseLabel } from "../public-audit-report-copy.js";
@@ -21,6 +22,8 @@ export type ConnectionTechnicalLine = {
   readonly status: string;
   readonly outcome: string;
   readonly cause: string | null;
+  /** Fase sin objeto (consentimiento «no aplica»): se muestra solo esta etiqueta, sin estado ni causa. */
+  readonly notApplicable: string | null;
   readonly evidence: readonly { readonly ref: string; readonly description: string; readonly provenance: string; readonly observedAt: string }[];
 };
 
@@ -57,7 +60,15 @@ function checkState(observations: readonly Observation[]): ReportStateId {
   return mergeStates(relevant.map(observationState));
 }
 
-export function buildConnectionSecurityModel(measurements: Measurements): ConnectionSecurityModel {
+function isPhaseWithoutSubject(item: Observation): boolean {
+  return item.phase !== "before_consent" && item.status === "unknown" && item.causeCode != null &&
+    NOT_MEASURED_BY_DESIGN.includes(item.causeCode);
+}
+
+export function buildConnectionSecurityModel(
+  measurements: Measurements,
+  consentNotApplicable = false,
+): ConnectionSecurityModel {
   const evidenceByRef = new Map(measurements.evidence.filter(isControlEvidence).map((evidence) => [evidence.evidenceRef, evidence]));
   const checks = CONTROL_IDS.map((controlId): ConnectionCheck => ({
     controlId,
@@ -73,6 +84,7 @@ export function buildConnectionSecurityModel(measurements: Measurements): Connec
       status: item.status,
       outcome: item.outcome,
       cause: item.causeCode ? `${item.causeCode} · ${getCauseLabel(item.causeCode)}` : null,
+      notApplicable: consentNotApplicable && isPhaseWithoutSubject(item) ? CONSENT_STAGE_STATUS_LABELS.not_applicable : null,
       evidence: item.status !== "observed" ? [] : item.evidenceRefs.flatMap((ref) => {
         const evidence = evidenceByRef.get(ref);
         if (evidence === undefined) return [];

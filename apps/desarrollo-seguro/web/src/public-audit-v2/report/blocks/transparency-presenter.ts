@@ -31,7 +31,7 @@ export type TransparencyModel = {
   state: "measured" | "incomplete" | "not-measured" | "not-applicable";
   score: string;
   provisional: boolean;
-  coverage: string;
+  coverage: string | null;
   signals: { code: string; title: string; text: string; points: string }[];
   /** Comprobaciones medidas sin incidencias, por su nombre. */
   measured: string[];
@@ -116,7 +116,8 @@ export function selectTransparency(report: PublicAuditReport): TransparencyModel
     unmeasured: signals.filter(({ state }) => state === "not_measured").map(({ code }) => TRANSPARENCY_CHECK_NAMES[code]),
     capNote: result.score !== null && sum > 100 - result.score ? COPY.capNote(sum, 100 - result.score) : null,
     provisional: result.score !== null && result.provisional,
-    coverage: COPY.coverage(result.coverage.resolved, result.coverage.total),
+    // «No aplica» (sin aviso ni socios) no cuenta comprobaciones ni habla de una declaración que no hay.
+    coverage: result.notApplicable ? null : COPY.coverage(result.coverage.resolved, result.coverage.total),
     signals: applied.map((signal) => ({
       code: signal.code, title: TRANSPARENCY_SIGNAL_TITLES[signal.code], text: signalText(signal),
       points: (result.score === null ? COPY.wouldSubtract : COPY.subtracts)(publicAuditTransparencySignalPointsV1(signal)),
@@ -124,7 +125,7 @@ export function selectTransparency(report: PublicAuditReport): TransparencyModel
     data: categories(["data"]),
     actions: categories(["feature", "special_feature"]),
     partnerLines: declaration === null ? [] : partnerLines(declaration),
-    notes: declaration === null ? [COPY.unreadable] : listNotes(declaration),
+    notes: declaration !== null ? listNotes(declaration) : result.notApplicable ? [] : [COPY.unreadable],
     partnerStatement: declaration === null ? null : partnerStatement(declaration),
     disclaimer: declaration === null || list !== null ? null : COPY.disclaimer,
     source: declaration === null ? null
