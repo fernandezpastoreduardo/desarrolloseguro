@@ -40,6 +40,7 @@ for (const { width, height } of VIEWPORTS) {
       await page.route(`${API}/reports/${REPORT}`, (route) => route.fulfill({ json: report }));
       await page.goto(`/app/v2/?audit-report=${REPORT}&audit-host=${HOST}`);
       await expect(page.getByRole("heading", { level: 1, name: HOST })).toBeVisible();
+      await expect(page.locator(".ds-audit-report__columns:not([aria-busy])")).toBeVisible();
       await page.evaluate(async () => {
         document.querySelectorAll("details").forEach((details) => { details.open = true; });
         await document.fonts.ready;

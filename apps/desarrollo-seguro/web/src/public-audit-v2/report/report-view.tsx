@@ -1,22 +1,8 @@
 import { renderReportBlocks } from "./report-block-registry.js";
 import type { PublicAuditReport } from "./report-block.js";
-import { VerdictBlock } from "./blocks/verdict-block.js";
-import { selectVerdict } from "./blocks/verdict-presenter.js";
-import "./public-audit-report.scss";
+import { ReportLayout } from "./report-layout.js";
 
-/**
- * Cuerpo del informe. La cabecera y el pie del sitio los aporta la página; aquí solo van el veredicto
- * (con el único `h1`) y los bloques, sin anclas internas (D-UI-4).
- */
+/** Informe completo pintado de una vez. La aplicación usa la variante diferida (`deferred-report-blocks.tsx`). */
 export function ReportView({ report }: { report: PublicAuditReport }) {
-  return (
-    <div className="ds-audit-report">
-      <main className="ds-audit-report__main" aria-label="Informe público de auditoría">
-        <VerdictBlock model={selectVerdict(report)} />
-        <div className="ds-audit-report__columns">
-          {renderReportBlocks(report)}
-        </div>
-      </main>
-    </div>
-  );
+  return <ReportLayout report={report}>{renderReportBlocks(report)}</ReportLayout>;
 }

@@ -189,3 +189,12 @@ Provisional, sin comprobar. Aparecen en «Tras rechazar» y en los límites.
 | INC56-2 | Hay aviso sin opción de rechazo | No se encontró opción de rechazo en el aviso. |
 | INC56-3 | No se sabe si hay aviso | No se localizó ningún control de rechazo en la primera capa. Este resultado no acredita que el sitio carezca de aviso de consentimiento. |
 | INC56-4 | Pie de la fase en los tres casos | Buscamos un control para rechazar. |
+
+## Informe: fallo al cargar la parte inferior (LHREP, 2026-12-25)
+
+Provisional, sin comprobar. Solo aparece si el navegador no puede descargar el paquete de los bloques.
+
+| Id | Dónde se ve | Literal |
+|---|---|---|
+| LHREP-1 | Debajo del veredicto del informe V2 | No se pudo cargar el resto del informe. |
+| LHREP-2 | Enlace bajo LHREP-1 | Volver a cargar el informe |
