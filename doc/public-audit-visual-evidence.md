@@ -13,7 +13,7 @@ umask 077; openssl rand -base64 32 > /opt/desarrollo-seguro/secrets/development_
 - El despliegue se detiene al principio si el fichero falta o tiene otro propietario o permisos.
 - Vacío: no se guarda ninguna imagen ni se aplica el tope; el análisis sigue igual.
 - No hay rotación. **No lo cambies**: las imágenes ya guardadas dejarían de poder abrirse.
-- La clave no está en la base de datos ni en sus copias. Una copia de la base restaurada sin este fichero tiene esas imágenes ilegibles para siempre. Es aceptable: el informe conserva su hash y el resto de la evidencia técnica.
+- La clave no está en la base de datos. Las copias de seguridad no llevan las imágenes (`pg_dump --exclude-table-data=public.ds_public_audit_visual_evidence`): tras restaurar, los informes se abren con su hash y `read` responde `public_audit_visual_evidence_not_found`. El registro de accesos sí se copia.
 
 ## Consultar una imagen
 

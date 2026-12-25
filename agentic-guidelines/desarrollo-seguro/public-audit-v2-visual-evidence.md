@@ -30,7 +30,7 @@ Solo en las cargas de la etapa de consentimiento, y solo si el worker la pide (`
 - AES-256-GCM (`node:crypto`), IV aleatorio de 12 bytes por imagen, etiqueta de 16 bytes. Datos autenticados: referencia, run, número de carga, zona y SHA-256.
 - Clave: fichero secreto `development_security_evidence_capture_key`, montado solo en el worker (`DS_EVIDENCE_CAPTURE_KEY_FILE`): 32 bytes en base64 estándar, una línea. Nunca en la base, en registros ni en el repositorio.
 - Fichero ausente, vacío o con contenido inválido: función apagada (no se pide captura, no se guarda imagen, no hay tope 39) y el análisis sigue. Con contenido inválido el worker escribe el evento cerrado `public_audit_visual_evidence_key_invalid`.
-- No hay rotación. Las copias de la base de datos sin la clave dejan ilegibles esas imágenes: es aceptable (la imagen dura 90 días y el informe conserva su hash).
+- No hay rotación; si la clave se pierde, las imágenes guardadas quedan ilegibles y el informe conserva su hash.
 
 ## 4. Persistencia
 
@@ -40,6 +40,7 @@ Migración aditiva `105_public_audit_visual_evidence`:
 - `ds_public_audit_visual_evidence_access`: registro inmutable de cada acceso (referencia, persona, motivo, resultado, fecha).
 - Los roles no leen ni escriben las tablas: solo funciones `SECURITY DEFINER`.
 - Se guardan en la **misma transacción** que publica el informe, y solo cuando el tope 39 se aplica.
+- Las copias de seguridad excluyen los datos de `public.ds_public_audit_visual_evidence` (`pg_dump --exclude-table-data`), no el registro de accesos. Sin claves ajenas hacia ni desde esa tabla: la base restaurada es consistente, el informe se abre igual y `read` responde `public_audit_visual_evidence_not_found`.
 - El informe publicado lleva solo `visualEvidence.images[]` = `{ load, region, sha256 }`. La imagen no se publica ni la sirve ninguna API.
 
 ## 5. Acceso interno

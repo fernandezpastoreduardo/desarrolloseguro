@@ -37,7 +37,7 @@ Riesgo: la primera vista puede contener nombres, fotografías u otros datos de p
 
 1. Cifrado en reposo AES-256-GCM, con la clave fuera de la base de datos.
 2. Acceso solo interno, con persona y motivo, anotado en un registro que no se puede modificar.
-3. Borrado automático a los 90 días, salvo reclamación, investigación o deber legal que obligue a conservarla. El plazo rige en la base activa; las copias de seguridad de la base contienen la imagen cifrada hasta que caducan por sus propias reglas.
+3. Borrado automático a los 90 días, salvo reclamación, investigación o deber legal que obligue a conservarla. Las copias de seguridad de la base no conservan las imágenes: excluyen los datos de su tabla. Por eso una imagen borrada o una base restaurada no la recupera; el informe mantiene su hash.
 4. La imagen no se publica ni se sirve por ninguna API; el informe solo lleva su hash.
 5. Sin destinatarios ni transferencias nuevos, sin perfiles y sin reconocimiento de personas.
 6. **Oposición:** por el correo de la política de privacidad. Si se estima, la imagen se borra (`delete`) y queda solo el hash, salvo conservación legal activa.

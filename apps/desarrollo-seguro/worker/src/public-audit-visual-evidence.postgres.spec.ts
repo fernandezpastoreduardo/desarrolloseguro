@@ -5,6 +5,12 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+  getPublicAuditCausalRuleRefsV1,
+  parsePublicAuditCaptureDeterministicFactsV2,
+  parsePublicAuditRunV2,
+  parsePublicAuditStoredReportV2,
+} from "@desarrolloseguro/core";
 import { isSafePostgresTestTarget, POSTGRES_TEST_OPT_IN } from "@desarrolloseguro/persistence/postgres-test-safety";
 import { PostgresPublicAuditJobStore } from "@desarrolloseguro/persistence/public-audit-job-store";
 import { PostgresPublicAuditV2ReportStore } from "@desarrolloseguro/persistence/public-audit-v2-report-store";
@@ -174,5 +180,28 @@ describePostgres.sequential("evidencia visual PostgreSQL (migración 105)", () =
       [published.report.reportId]);
     await purge(90);
     expect(await stored()).toBe(1);
+  });
+
+  it("el informe con tope 39 se abre aunque las imágenes no estén (copia restaurada sin ellas), y read lo dice", async () => {
+    await admin.query("DELETE FROM public.ds_public_audit_visual_evidence WHERE report_id = $1", [published.report.reportId]);
+    const api = new Pool({ connectionString: runtimeUrl("ds_api", "desarrollo-seguro-api-test-only"), max: 1 });
+    try {
+      // El mismo camino de lectura y validación que usa la API.
+      const row = (await api.query<{ report_json: unknown; run_json: unknown; capture_facts_json: unknown }>(
+        "SELECT * FROM public.ds_read_public_audit_report($1::uuid)", [published.report.reportId])).rows[0]!;
+      const facts = parsePublicAuditCaptureDeterministicFactsV2(row.capture_facts_json);
+      const report = parsePublicAuditStoredReportV2(row.report_json, {
+        run: parsePublicAuditRunV2(row.run_json, { facts }),
+        causalRuleRefs: getPublicAuditCausalRuleRefsV1("public-audit-fact-grouping-v1"),
+      });
+      expect(report.score).toMatchObject({ appliedCap: { maximum: 39 } });
+      expect(report.visualEvidence?.images.map(({ sha256 }) => sha256))
+        .toEqual(published.images.map(({ sha256 }) => sha256));
+    } finally {
+      await api.end();
+    }
+    const read = await access(["read", "--ref", published.images[0]!.evidenceRef, ...who]);
+    expect(read).toMatchObject({ status: 1, errors: ["public_audit_visual_evidence_not_found"] });
+    expect(read.output).toHaveLength(0);
   });
 });
