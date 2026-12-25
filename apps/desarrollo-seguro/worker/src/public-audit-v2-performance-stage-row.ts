@@ -12,6 +12,7 @@ import type { PerformanceStageRowSource } from "./public-audit-v2-performance-st
  * - `measured`: todas las métricas con valor; la puntuación sale de `scorePublicAuditPerformanceV1`. Si esa función no
  *   puede puntuar (devuelve `null`), la medición no se publica como `measured` (P5): la fila sale `not_measured_failed`
  *   con métricas y puntuación `null`. Nunca se publica una puntuación inventada.
+ * - `measured_partial`: lo observado hasta el corte por tiempo, sin puntuación.
  * - `not_measured_budget` / `not_measured_failed`: métricas y puntuación `null`.
  *
  * `evidenceRef` y `observedAt` los inyecta quien llama. La validación con el parser de core queda pendiente (ver spec).
@@ -34,6 +35,10 @@ export function mapPerformanceStageRow(
     observedAt: context.observedAt,
     scoringVersion: "scan-performance-v1",
   } as const;
+
+  if (source.status === "measured_partial") {
+    return { ...base, status: source.status, metrics: { ...source.metrics }, score: null };
+  }
 
   if (source.status !== "measured") {
     return {

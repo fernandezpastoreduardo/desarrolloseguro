@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { createServer, request as httpRequest, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import type { AddressInfo, Socket } from "node:net";
+import type { AddressInfo } from "node:net";
 import type { Browser } from "playwright";
 import { chromium } from "playwright";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
@@ -37,11 +37,9 @@ const FIXTURE_PAGE = `<!doctype html><html lang="es"><head><meta charset="utf-8"
 
 describe.skipIf(!chromiumAvailable)("colector de rendimiento V2 con Chromium real", () => {
   const servers: Server[] = [];
-  const openSockets: Socket[] = [];
   const browsers: Browser[] = [];
 
   afterEach(async () => {
-    for (const socket of openSockets.splice(0)) socket.destroy();
     for (const server of servers.splice(0)) await closeServer(server);
   });
 
@@ -64,6 +62,13 @@ describe.skipIf(!chromiumAvailable)("colector de rendimiento V2 con Chromium rea
         response.end(FIXTURE_PAGE);
         return;
       }
+      if (request.url === "/slow") {
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        response.end(FIXTURE_PAGE.replace("</main>", '<img src="/never.png" alt=""></main>'));
+        return;
+      }
+      // La imagen nunca responde: `load` no llega y el perfil se corta por tiempo.
+      if (request.url === "/never.png") return;
       response.writeHead(404);
       response.end();
     });
@@ -139,6 +144,31 @@ describe.skipIf(!chromiumAvailable)("colector de rendimiento V2 con Chromium rea
     expect(browser.contexts()).toHaveLength(0);
   });
 
+  it("al cortar por tiempo antes de load devuelve lo observado como parcial", { timeout: 60_000 }, async () => {
+    const proxyPort = await startProxy(await startFixture());
+    const browser = await launch(`http://127.0.0.1:${proxyPort}`);
+    const clock = (): number => performance.now();
+    const limits = createPerformanceBudgetLimits({ profileMaxElapsedMs: 8_000 });
+    const budget = new PublicAuditV2PerformanceStageBudget(limits).openProfile("desktop", clock());
+
+    const started = clock();
+    const result = await collectPublicAuditV2PerformanceProfile({
+      settings: PERFORMANCE_COLLECTOR_PROFILES.desktop,
+      targetUrl: `http://${FIXTURE_HOST}/slow`,
+      sessions: createPlaywrightPerformanceSessionPort(browser),
+      budget,
+      now: clock,
+    });
+
+    if (result.status !== "measured_partial") throw new Error(JSON.stringify(result));
+    expect(result.metrics.fcpMs).toBeGreaterThan(0);
+    expect(result.metrics.lcpMs).toBeGreaterThan(0);
+    expect(result.metrics.cls).toBeGreaterThan(0);
+    expect(result.metrics.transferBytes).toBeGreaterThanOrEqual(PAYLOAD_BYTES);
+    expect(clock() - started).toBeLessThan(14_000);
+    expect(browser.contexts()).toHaveLength(0);
+  });
+
   it("un fallo de navegación produce not_measured_failed y cierra el contexto igualmente", { timeout: 60_000 }, async () => {
     const deadProxyPort = await listenAndRelease();
     const browser = await launch(`http://127.0.0.1:${deadProxyPort}`);
@@ -200,5 +230,7 @@ function closeServer(server: Server): Promise<void> {
       return;
     }
     server.close((error) => (error ? reject(error) : resolve()));
+    // La petición que nunca responde mantiene una conexión abierta.
+    server.closeAllConnections();
   });
 }

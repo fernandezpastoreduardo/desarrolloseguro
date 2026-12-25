@@ -4,6 +4,7 @@ import {
   type PerformanceBudgetProfile,
 } from "./public-audit-v2-performance-budget-types.js";
 import type {
+  PerformanceErrorClass,
   PublicAuditV2PerformanceProfileResult,
 } from "./public-audit-v2-performance-collector-types.js";
 import type { PerformanceStageProfileDiagnostic } from "./public-audit-v2-performance-stage-types.js";
@@ -34,6 +35,17 @@ export function diagnosticFromProfileResult(
     }
     return { ...EMPTY_DIAGNOSTIC_FIELDS, profile: result.profile, status: row.status, code: "measured", usage: result.usage };
   }
+  if (result.status === "measured_partial") {
+    return {
+      ...EMPTY_DIAGNOSTIC_FIELDS,
+      profile: result.profile,
+      status: row.status,
+      code: "partial_time_limit",
+      failureCode: "time_limit",
+      errorClass: result.errorClass,
+      usage: result.usage,
+    };
+  }
   if (result.status === "not_measured_budget") {
     return {
       ...EMPTY_DIAGNOSTIC_FIELDS,
@@ -59,10 +71,13 @@ export function diagnosticFromProfileResult(
 
 /**
  * Diagnóstico de un perfil cuando falla la ejecución completa (lanzamiento del navegador, etapa o cierre): sin
- * medición ni cupo, solo el código cerrado `run_failed`.
+ * medición ni cupo, solo el código cerrado `run_failed` y la clase del error.
  */
-export function runFailedDiagnostic(profile: PerformanceBudgetProfile): PerformanceStageProfileDiagnostic {
-  return { ...EMPTY_DIAGNOSTIC_FIELDS, profile, status: "not_measured_failed", code: "run_failed" };
+export function runFailedDiagnostic(
+  profile: PerformanceBudgetProfile,
+  errorClass: PerformanceErrorClass,
+): PerformanceStageProfileDiagnostic {
+  return { ...EMPTY_DIAGNOSTIC_FIELDS, profile, status: "not_measured_failed", code: "run_failed", errorClass };
 }
 
 /**

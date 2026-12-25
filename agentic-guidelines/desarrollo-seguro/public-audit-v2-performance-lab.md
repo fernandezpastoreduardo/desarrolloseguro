@@ -71,6 +71,21 @@ Ninguna de estas propuestas es una decisión del usuario. Cada una queda como pr
 
 **P5. Estados de la medición.** Mismos nombres que `identifier_measurement`: `measured`, `not_measured_budget`, `not_measured_failed`. Una medición sin valores completos no se publica como `measured`. Los estados `not_measured_*` no puntúan ni penalizan la nota (decisión 7 de la spec de dimensiones).
 
+**P5 bis. Medición parcial (`measured_partial`, PERF3, 2026-12-25).** Móvil es carga real (62,4-63,7 s con límite de 65 s), así que en un servidor más lento el perfil se cortaría sin publicar nada. Si el perfil se corta **por tiempo** y ya hay FCP, LCP y CLS, se publica lo observado. Es un estado aditivo: las filas anteriores se leen igual.
+
+Cuándo hay corte: (a) la navegación agota el tiempo del perfil antes de `load`; (b) hay `load` pero no cabe la ventana de 5 s (se espera lo que queda); (c) el tiempo se supera al terminar la captura. En (a) y (b) la página se lee una vez, con un máximo de 5 s; si no responde, o falta FCP, LCP o CLS, la fila sigue siendo `not_measured_failed` (`time_limit`). Un cupo de peticiones o bytes agotado antes del corte sigue siendo `not_measured_budget`. Nunca se cierra antes por estabilidad de las métricas (en talentoypersonas.com el LCP estuvo estable en 10,4 s entre los 12 y los 36 s y acabó en 39,2 s).
+
+| Métrica | En una fila parcial | Significado |
+|---|---|---|
+| FCP | número, definitivo | La primera pintura ya ocurrió. |
+| TTFB | definitivo o `null` | El primer byte ya llegó. |
+| LCP | número, **cota inferior** | Mayor candidato visto hasta el corte. El final es igual o mayor. |
+| CLS | número, **cota inferior** | Mayor ventana de sesión de los cambios vistos hasta el corte. |
+| TBT | **cota inferior** o `null` | Bloqueo de las tareas largas ya terminadas al leer. |
+| Peso | **cota inferior** o `null` | Bytes de las peticiones terminadas antes del corte; `null` si falló algún recuento. |
+
+No se inventan, completan ni extrapolan valores. La fila lleva `score: null`: se muestra y no puntúa (la dimensión de rendimiento queda `not_evaluated`, como con un perfil no medido). Los tiempos admiten hasta 75 s (corte más lectura). La web muestra el perfil como «Incompleto», antepone «al menos» a las cotas, explica el corte (textos PERF3-1 a PERF3-3, provisionales) y no pinta la comparativa. Diagnóstico interno: `partial_time_limit`.
+
 **P6. Presupuesto de la etapa.** Patrón de `COOKIELESS_AUX_*`, con cupos propios por perfil:
 
 - Por perfil: 500 peticiones y 24 MiB recibidos (el dato medido de una carga real ronda 225 a 300 peticiones).
@@ -199,7 +214,7 @@ Propuestas del implementador de la tarea 7b, no del usuario. Cada una queda abie
 4. **Presupuesto de bytes del proxy de la ejecución.** Tope exacto del agregado de la etapa (48 MiB). El conteo del proxy incluye el solapamiento de TLS, así que un sitio muy pesado puede agotarlo; el resultado sería `not_measured_failed` de los dos perfiles, sin afectar al resto. Pendiente: aceptar ese tope o darle un margen.
 5. **Validación del presupuesto en el ejecutor.** Una entrada `performance` exige exactamente el presupuesto de la etapa (1 000 peticiones y 48 MiB); cualquier otro valor responde `budget_unsupported`. El `timeoutMs` de la entrada se valida, pero la etapa no lo usa (su tiempo límite por perfil es de 60 s).
 6. **Cualquier fallo es `not_measured_failed`.** Fallo de lanzamiento del navegador, de la etapa, del cierre o de la ejecución Docker, y filas que no cumplen el contrato, producen dos filas `not_measured_failed` sin valores ni puntuación. El procesador valida las filas con `parsePublicAuditPerformanceMeasurementsV1` y el ensamblado vuelve a validarlas frente a la evidencia del informe. Ningún fallo rompe el análisis.
-7. **Diagnósticos internos no transportados.** Los diagnósticos por perfil de la etapa (códigos del colector, consumo) no viajan fuera del ejecutor: la salida de una ejecución de rendimiento solo contiene las filas. Pendiente: si se quiere diagnóstico interno, un cambio de contrato aparte.
+7. **Diagnósticos solo en el registro (PERFLOG, 2026-12-25).** La salida de una ejecución de rendimiento solo contiene las filas. Cada perfil fallido o parcial deja una línea `public_audit_v2_performance_profile` en el stderr del ejecutor, y el coordinador la valida y la reenvía a su registro con `requestId` y `jobId`: `profile`, `code`, `failureCode`, `errorClass`, `budgetDimension`, `elapsedMs` y `limitMs` (límite de tiempo del perfil, 65 000). Si falla la ejecución entera en el coordinador y el ejecutor no escribió la línea, el coordinador la escribe con `code: run_failed`, la causa en `failureCode`, y el tiempo y límite del contenedor (245 000). Sin dominio, URL, mensajes ni valores de la página. Un coordinador inalcanzable desde el worker no deja línea de perfil.
 8. **Instante y ventana.** `observedAt` lo fija el reloj del ejecutor en el momento de cada perfil. La ventana del informe se extiende hasta la última lectura de rendimiento, igual que con la lectura posterior al rechazo; el parser público lo comprueba.
 9. **Bandera de producción.** `:-true` en el worker de `compose.production.yaml`, como pidió el desarrollador. Con `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=false` no se ejecuta nada.
 
@@ -212,7 +227,7 @@ Propuestas del implementador de la tarea 7b, no del usuario. Cada una queda abie
 1. Con la bandera apagada no se crea ningún contexto de rendimiento y el informe V2 es idéntico al actual.
 2. Cada perfil usa su propio contexto. El móvil aplica la limitación de P1 antes de navegar (verificable en la sesión CDP); el escritorio no aplica limitación.
 3. Agotar el presupuesto de un perfil produce `not_measured_budget` solo para ese perfil; el otro perfil conserva su medición.
-4. Un fallo o un tiempo límite produce `not_measured_failed`. El informe se publica sin ese valor y nunca reutiliza una medición anterior.
+4. Un fallo, o un tiempo límite sin FCP, LCP y CLS observados, produce `not_measured_failed`; con ellos, el corte por tiempo produce `measured_partial` (P5 bis). El informe se publica sin ese valor y nunca reutiliza una medición anterior.
 5. Las métricas de P4 se calculan en un módulo puro con entradas sintéticas (pruebas de módulo). Una prueba Chromium con una página de fixture con un desplazamiento de diseño y una tarea larga conocidas comprueba CLS y TBT dentro de la tolerancia definida.
 6. La puntuación usa `scoreScanPerformance` sin cambios. Una prueba de paridad confirma que los mismos valores dan la misma puntuación que en V1.
 7. Ningún archivo del árbol de la etapa V2 importa `lighthouse` ni `puppeteer-core`. Una comprobación estática lo verifica en el CI.

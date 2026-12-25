@@ -1,3 +1,4 @@
+import { PERFORMANCE_PARTIAL_COPY } from "../copy/performance-copy.js";
 import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public-audit-published-report-v1";
 import { NO_NOTICE_CONDUCT_CODE, NO_NOTICE_CONDUCT_LABEL } from "../copy/no-notice-copy.js";
 
@@ -228,6 +229,7 @@ const PERFORMANCE_STATUS_LABELS = {
   measured: "medición completa",
   not_measured_budget: "medición incompleta: se agotó el presupuesto",
   not_measured_failed: "medición incompleta: falló la medición",
+  measured_partial: PERFORMANCE_PARTIAL_COPY.evidenceStatus,
 } as const;
 
 /** Prueba que acredita una transmisión de identificador (C3b-2). Solo el tipo de prueba; nunca valores ni huellas. */

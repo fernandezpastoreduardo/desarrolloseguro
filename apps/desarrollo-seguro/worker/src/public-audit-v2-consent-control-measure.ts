@@ -27,15 +27,23 @@ const MEASURE_FUNCTION = `function (cookiePatternSource) {
   const cookieRx = new RegExp(cookiePatternSource, "iu");
   const el = this;
   const r = el.getBoundingClientRect();
+  // El árbol se recorre también a través de los anfitriones de shadow DOM.
+  const up = (node) => node.parentElement || (node.parentNode && node.parentNode.host) || null;
   let opacity = 1;
-  for (let a = el, depth = 0; a && depth < 64; a = a.parentElement, depth++) {
+  for (let a = el, depth = 0; a && depth < 64; a = up(a), depth++) {
     const value = Number(getComputedStyle(a).opacity);
     opacity = opacity * value;
   }
-  const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-  const centerCovered = !(top !== null && (top === el || el.contains(top)));
+  // La cobertura se comprueba raíz a raíz: fuera de su shadow root el punto devuelve el anfitrión, no el control.
+  let centerCovered = false;
+  for (let node = el; node && !centerCovered;) {
+    const root = node.getRootNode();
+    const top = root.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    centerCovered = !(top !== null && (top === node || node.contains(top)));
+    node = root.host || null;
+  }
   let container = null;
-  for (let a = el, depth = 0; a && depth < 12; a = a.parentElement, depth++) {
+  for (let a = el, depth = 0; a && depth < 12; a = up(a), depth++) {
     const role = a.getAttribute("role");
     const cls = typeof a.className === "string" ? a.className : "";
     const isDialog = role === "dialog" || role === "alertdialog" || a.getAttribute("aria-modal") === "true";
@@ -44,8 +52,8 @@ const MEASURE_FUNCTION = `function (cookiePatternSource) {
   let mechanismKey = null;
   if (container !== null) {
     const parts = [];
-    for (let a = container; a && a.nodeType === 1; a = a.parentElement) {
-      const parent = a.parentElement;
+    for (let a = container; a && a.nodeType === 1; a = up(a)) {
+      const parent = a.parentNode && a.parentNode.children ? a.parentNode : null;
       const siblings = parent ? Array.prototype.indexOf.call(parent.children, a) : 0;
       parts.unshift(a.tagName + ":" + siblings);
     }

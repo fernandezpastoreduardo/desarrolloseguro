@@ -157,6 +157,88 @@ describe("runPublicAuditV2PerformanceRun", () => {
   });
 });
 
+/* PERFLOG: una línea en stderr por perfil fallido o parcial, sin dominio, URL ni valores de la página. */
+const SECRET_URL = "https://secreto.example/ruta?token=abc123";
+
+async function stderrLinesOf(work: () => Promise<unknown>): Promise<string[]> {
+  const write = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+  try {
+    await work();
+    return write.mock.calls.map((call) => String(call[0]));
+  } finally {
+    write.mockRestore();
+  }
+}
+
+describe("diagnóstico en stderr de la ejecución de rendimiento", () => {
+  it("escribe una línea por perfil fallido o parcial con perfil, clase de error, elapsedMs y límite", async () => {
+    const { launcher } = fakeBrowser();
+    const lines = await stderrLinesOf(() => run({
+      targetUrl: SECRET_URL,
+      launcher,
+      collectProfile: async (options) => options.settings.profile === "mobile"
+        ? {
+          status: "not_measured_failed",
+          profile: "mobile",
+          throttling: PERFORMANCE_COLLECTOR_PROFILES.mobile.throttlingLabel,
+          usage: { requests: 4, receivedBytes: 2_000, elapsedMs: 65_012.4 },
+          failureCode: "time_limit",
+          errorClass: "timeout",
+          captureIssue: null,
+          missingMetrics: [],
+        }
+        : {
+          status: "measured_partial",
+          profile: "desktop",
+          throttling: PERFORMANCE_COLLECTOR_PROFILES.desktop.throttlingLabel,
+          usage: { requests: 7, receivedBytes: 9_000, elapsedMs: 65_003 },
+          metrics: { fcpMs: 4_321, lcpMs: 5_432, tbtMs: 76, cls: 0.05, ttfbMs: 40, transferBytes: 9_000, speedIndexMs: null, score: null } as never,
+          errorClass: null,
+        },
+    }));
+
+    expect(lines.map((line) => JSON.parse(line) as unknown)).toEqual([
+      {
+        type: "public_audit_v2_performance_profile", profile: "mobile", code: "collector_failed",
+        failureCode: "time_limit", errorClass: "timeout", budgetDimension: null, elapsedMs: 65_012, limitMs: 65_000,
+      },
+      {
+        type: "public_audit_v2_performance_profile", profile: "desktop", code: "partial_time_limit",
+        failureCode: "time_limit", errorClass: null, budgetDimension: null, elapsedMs: 65_003, limitMs: 65_000,
+      },
+    ]);
+    expect(lines.every((line) => line.endsWith("\n"))).toBe(true);
+    expect(lines.join("")).not.toMatch(/secreto|example|token|4321|5432/);
+  });
+
+  it("un perfil medido por completo no escribe nada", async () => {
+    const { launcher } = fakeBrowser();
+    const lines = await stderrLinesOf(() => run({
+      launcher,
+      collectProfile: async (options) => measured(options.settings.profile),
+    }));
+
+    expect(lines).toEqual([]);
+  });
+
+  it("si la ejecución entera falla, escribe la clase del error y el tiempo, sin su mensaje", async () => {
+    let clock = 0;
+    const launcher = vi.fn(async () => {
+      clock = 1_234;
+      const error = new Error(`browserType.launch: ${SECRET_URL}`);
+      error.name = "TimeoutError";
+      throw error;
+    });
+    const lines = await stderrLinesOf(() => run({ targetUrl: SECRET_URL, launcher: launcher as never, now: () => clock }));
+
+    expect(lines.map((line) => JSON.parse(line) as unknown)).toEqual(["mobile", "desktop"].map((profile) => ({
+      type: "public_audit_v2_performance_profile", profile, code: "run_failed",
+      failureCode: null, errorClass: "timeout", budgetDimension: null, elapsedMs: 1_234, limitMs: 65_000,
+    })));
+    expect(lines.join("")).not.toMatch(/secreto|example|token|browserType/);
+  });
+});
+
 describe("notMeasuredPerformanceRows", () => {
   it("genera una fila por perfil, en orden móvil y escritorio, sin métricas ni puntuación", () => {
     const rows = notMeasuredPerformanceRows(REFS, OBSERVED_AT);

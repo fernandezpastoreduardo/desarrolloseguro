@@ -4,7 +4,13 @@ Lista única de textos provisionales publicados o preparados en la interfaz sin 
 
 ## Bloque «Cuánto tarda en cargar» (F1/F1b)
 
-Sin textos pendientes: aprobados por el dictamen n.º 18.
+Los textos del dictamen n.º 18 están aplicados. Pendientes los de la medición parcial (PERF3, corte por tiempo).
+
+| Id | Ubicación | Texto | Estado |
+|---|---|---|---|
+| PERF3-1 | `web/src/public-audit-v2/copy/performance-copy.ts`, `PERFORMANCE_PARTIAL_COPY.cause`; bajo la ficha del perfil | La prueba llegó a su tiempo límite antes de terminar. Estas cifras son lo observado hasta ese momento: donde dice «al menos», el valor real puede ser mayor. Este perfil no recibe puntuación. | Provisional. |
+| PERF3-2 | Ídem, `PERFORMANCE_PARTIAL_COPY.atLeast`; delante de LCP, CLS, TBT y peso | al menos | Provisional. |
+| PERF3-3 | Ídem, `PERFORMANCE_PARTIAL_COPY.evidenceStatus`; fila de evidencia | medición parcial: se agotó el tiempo | Provisional. |
 
 ## Bloque «Accesibilidad» (F2)
 
