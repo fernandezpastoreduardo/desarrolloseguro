@@ -71,6 +71,8 @@ export function combineAccessibilityProfileConfirmationV1(
         check.code,
         check.confirmation,
         issueLoadsOf(check, indexes),
+        [first, second, third].some((index) => index !== null && index.has(check.code) &&
+          resultOfAccessibilityCheckV1(index, check.code).reasonCode === "notice_covering_page"),
       ),
   );
 

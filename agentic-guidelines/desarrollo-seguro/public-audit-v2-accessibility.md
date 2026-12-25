@@ -338,3 +338,17 @@ Cada pregunta indica qué tarea bloquea. Se formulan una por turno cuando el des
 - Un elemento que sigue sin nodo en el árbol, o con nodo `ignored`, se trata como oculto (no se acusa). Un `aria-hidden` que pone el propio sitio sobre contenido visible es un defecto real de otra comprobación: no se acusa ahora ni se da por bueno (reduce la cobertura).
 - Cobertura mínima: si menos del 50 % de los candidatos visibles que necesitan nombre (imágenes no decorativas, campos, enlaces con destino y botones) está en el árbol, `image_text_alternative_missing`, `form_field_name_missing` y `link_or_button_name_missing` quedan `not_evaluable` con causa `element_not_evaluable` (motivo para el lector: «un aviso cubría la página»; texto provisional a la lista del abogado, y una causa propia en el contrato queda como seguimiento). Las otras tres comprobaciones no dependen del árbol y no cambian.
 - Verificado con el colector real sobre los 7 dominios, sin acusaciones falsas; se mantienen las verdaderas: `viewport_zoom_restricted` en bigmat, cubbe y talentoypersonas, enlaces con imagen decorativa y sin texto en cubbe, y un campo de búsqueda solo con `placeholder` en bigmat.
+
+## Causa «un aviso cubría la página» (mac/causa-aviso)
+
+- Dónde se perdía: la sonda ya detectaba la cobertura insuficiente del árbol (`treeUnavailable`, mac/a11y-veraz) pero la
+  traducía a la causa genérica `element_not_evaluable`, y la fila publicada no llevaba ninguna causa, así que el lector veía
+  el texto general de «No evaluada».
+- Causa cerrada nueva `notice_covering_page` (estado `not_evaluable`) en `PUBLIC_AUDIT_ACCESSIBILITY_REASON_CODES_V1`. La
+  emite el evaluador de carga cuando `treeUnavailable` y reemplaza a `element_not_evaluable` en ese caso.
+- Fila publicada: campo opcional `cause: "notice_covering_page"` en la comprobación, solo con `state: "not_evaluated"`.
+  El parser acepta con y sin el campo (los informes guardados siguen abriéndose) y rechaza la causa en otros estados o
+  con valores desconocidos. Se publica si alguna carga del perfil dio esa causa y la comprobación queda no evaluada.
+- Web: la comprobación «No evaluada» con esa causa muestra «No se pudo evaluar porque un aviso o ventana emergente cubría la
+  página y limitó la lectura de sus elementos.» (provisional, en la lista del abogado).
+- Solo describe lo observado: no cambia notas, estados ni convierte en «no evaluado» nada que se midiera.

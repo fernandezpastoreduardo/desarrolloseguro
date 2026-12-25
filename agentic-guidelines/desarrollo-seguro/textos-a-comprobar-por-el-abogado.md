@@ -385,3 +385,9 @@ confirmada por el desarrollador.
 | TRA1-1 | `web/src/public-audit-v2/copy/transparency-copy.ts`, título de la señal | Política de privacidad no localizada | Provisional. |
 | TRA1-2 | Ídem, sin ningún enlace legal ni de cookies en la portada | No hemos encontrado en la portada un enlace a la política de privacidad. | Provisional (texto de la central). |
 | TRA1-3 | Ídem, con textos legales leídos sin apartado de privacidad | Los textos legales enlazados en la portada no incluyen un apartado de privacidad que hayamos podido reconocer. | Provisional (texto de la central). |
+
+## Accesibilidad: causa «un aviso cubría la página»
+
+Texto provisional que ve el lector en una comprobación de accesibilidad «No evaluada» cuando un aviso o ventana modal
+limitó la lectura: «No se pudo evaluar porque un aviso o ventana emergente cubría la página y limitó la lectura de sus
+elementos.» Solo describe lo observado; no afecta a la nota (accesibilidad pesa cero). Pendiente de aprobación jurídica.

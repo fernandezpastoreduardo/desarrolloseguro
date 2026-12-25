@@ -47,5 +47,7 @@ describe("cobertura del árbol de accesibilidad", () => {
       ["form_field_name_missing", "not_evaluable"],
       ["link_or_button_name_missing", "not_evaluable"],
     ]);
+    expect(results.filter((result) => result.state === "not_evaluable").map((result) => result.reasonCode))
+      .toEqual(["notice_covering_page", "notice_covering_page", "notice_covering_page"]);
   });
 });
