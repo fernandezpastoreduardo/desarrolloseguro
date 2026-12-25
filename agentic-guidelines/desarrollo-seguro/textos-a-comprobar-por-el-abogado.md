@@ -211,3 +211,14 @@ Aparecen en el bloque «Qué pasó antes y después de elegir». Solo describen 
 | CN-6 | No determinado por cargas discordantes | No pudimos determinar si había un aviso al entrar: las dos cargas no coincidieron. |
 | CN-7 | Orden: cookies después / antes del aviso | Las cookies de seguimiento aparecieron después (antes) de que el aviso fuera visible. |
 | CN-8 | Cookies de seguimiento y ningún aviso / sin cookies | Se instalaron cookies de seguimiento y no vimos ningún aviso. / No vimos cookies de seguimiento al entrar. |
+
+## Oferta del primer paso del aviso (hecho observado; provisional)
+
+Aparecen junto a las frases CN-1 a CN-8. Solo describen lo visto en el primer paso; no califican, no restan ni topan. No dicen si es legal o está permitido: eso no lo decide DesarrolloSeguro.
+
+| Id | Cuándo | Literal |
+|---|---|---|
+| OF-1 | Se leyeron botones del primer paso | Los botones del primer paso decían: «Pagar y rechazar», «Aceptar todas», «Configurar». |
+| OF-2 | El aviso declara un número de socios | El aviso declaraba 889 socios. |
+| OF-3 | El primer paso ofrece pagar y no rechazar | Para rechazar en el primer paso hay que pagar. |
+| OF-4 | Solo si se vio que Configurar permite rechazar por finalidad | Se puede rechazar finalidad por finalidad dentro de Configurar. |
