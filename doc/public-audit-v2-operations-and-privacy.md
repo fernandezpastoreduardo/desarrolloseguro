@@ -94,8 +94,10 @@ Reglas de destino (solo lectura de URLs):
 - Cada petición es un GET sin cookies, sin cabeceras de sesión y sin cuerpo. Las
   redirecciones las sigue el lector y cuentan en el presupuesto.
 - Solo se leen las categorías cerradas: analítica, publicidad, seguimiento,
-  mapas de calor y redes sociales, con sus sinónimos. Cualquier otra declaración
-  (técnica, funcional, necesaria) se ignora.
+  mapas de calor y redes sociales, con sus sinónimos. Aparte, se conservan por
+  nombre las declaraciones técnicas (también necesaria, funcional y el resto de la
+  lista del dictamen 34, C1) y de preferencias: se atribuyen al sitio y no eximen.
+  Cualquier otra declaración se ignora.
 
 Qué guarda y qué no: el lector devuelve nombres de cookie declarados, su
 categoría, el recuento y un hash SHA-256 del texto normalizado. No conserva el

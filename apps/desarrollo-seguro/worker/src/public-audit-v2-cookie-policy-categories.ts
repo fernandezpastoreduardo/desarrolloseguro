@@ -35,6 +35,8 @@ const STATED_SYNONYMS: Readonly<Record<StatedPurpose, readonly string[]>> = Obje
   technical: [
     "técnica", "técnicas", "cookies técnicas", "necesaria", "necesarias", "cookies necesarias",
     "estrictamente necesaria", "estrictamente necesarias", "cookies estrictamente necesarias", "esencial", "esenciales",
+    // Lista mínima del dictamen 34, C1. «preferencias» tiene su propia finalidad.
+    "imprescindible", "funcional", "personalización", "seguridad", "sesión", "consentimiento", "gestión del CMP",
   ],
   preferences: ["preferencias", "cookies de preferencias"],
 });

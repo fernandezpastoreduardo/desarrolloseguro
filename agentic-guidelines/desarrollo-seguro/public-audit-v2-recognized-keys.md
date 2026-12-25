@@ -99,6 +99,11 @@ Pendiente del abogado: los textos de las notas (provisionales).
   cuenta si se lee y habla de cookies o almacenamiento local; si no, sigue como «no localizada» (no cambia veredictos).
 - Se leen además las categorías «técnica/necesaria/esencial» y «preferencias» por nombre, en tablas y listas (misma
   regla que R3 y R4). El sinónimo es exacto; el texto libre no se interpreta ni se cita.
+- Sinónimos técnicos añadidos por el dictamen 34, C1: imprescindible, funcional, personalización, seguridad, sesión,
+  consentimiento y gestión del CMP («estrictamente necesaria» ya estaba; «preferencias», que el dictamen también lista,
+  conserva su propia atribución). Regla aprobada: «La declaración del sitio se conserva como información atribuida. La
+  clasificación de DesarrolloSeguro se basa en la evidencia observada, la documentación disponible y las reglas del
+  catálogo.»
 - Atribución, no exención: técnica → `declared_technical` (sigue indeterminada) y nota `site_declares_technical`;
   preferencias → nota `site_declares_preferences`; si el sitio llama técnica a un rastreador del catálogo, nota
   `site_technical_contradicts_catalog` y manda lo observado.

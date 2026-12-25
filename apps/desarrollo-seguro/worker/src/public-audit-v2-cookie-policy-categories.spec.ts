@@ -1,5 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { categoryOfLabel, POLICY_COOKIE_CATEGORIES } from "./public-audit-v2-cookie-policy-categories.js";
+import { categoryOfLabel, POLICY_COOKIE_CATEGORIES, statedPurposeOfLabel } from "./public-audit-v2-cookie-policy-categories.js";
+
+describe("sinónimos del grupo técnico (dictamen 34, C1)", () => {
+  it.each([
+    "estrictamente necesaria", "imprescindible", "funcional", "personalización", "seguridad", "sesión",
+    "consentimiento", "gestión del CMP",
+  ])("«%s» es una declaración técnica del sitio, no una categoría de no exención", (label) => {
+    expect(statedPurposeOfLabel(label)).toBe("technical");
+    expect(categoryOfLabel(label)).toBeNull();
+  });
+
+  it("«preferencias» conserva su propia atribución (CLAVES, dictamen 12) y la publicidad no pasa a técnica", () => {
+    expect(statedPurposeOfLabel("preferencias")).toBe("preferences");
+    expect(statedPurposeOfLabel("personalización de anuncios")).toBeNull();
+  });
+});
 
 describe("categorías cerradas de R1", () => {
   it("expone exactamente las cinco categorías de no exención", () => {
