@@ -29,7 +29,7 @@ function capture(nodes: PublicAuditConsentUiCaptureV1["nodes"]): PublicAuditCons
 
 function harness() {
   const page = new EventEmitter();
-  Object.assign(page, { frames: () => [], url: () => "https://fixture.example.net/" });
+  Object.assign(page, { frames: () => [], waitForTimeout: async () => undefined, url: () => "https://fixture.example.net/" });
   const counter: DiscardCounter = { discardedEntries: 0, unreadEntries: 0 };
   const tracker = new ThirdPartyRequestTracker("fixture.example.net", counter);
   tracker.attach(page as unknown as Page);

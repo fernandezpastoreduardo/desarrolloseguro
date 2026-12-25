@@ -57,6 +57,19 @@ export const PERFORMANCE_APPROVED_COPY = {
   noData: "Sin dato",
 } as const;
 
+/**
+ * Medición parcial (corte por tiempo). Textos en registro llano aún sin aprobar: anotados como PERF3-1 a PERF3-3 en
+ * `textos-a-comprobar-por-el-abogado.md` hasta que el abogado los apruebe o los sustituya.
+ */
+export const PERFORMANCE_PARTIAL_COPY = {
+  /** PERF3-1. Explicación bajo la ficha del perfil. */
+  cause: "La prueba llegó a su tiempo límite antes de terminar. Estas cifras son lo observado hasta ese momento: donde dice «al menos», el valor real puede ser mayor. Este perfil no recibe puntuación.",
+  /** PERF3-2. Delante de cada cifra que es una cota inferior. */
+  atLeast: "al menos",
+  /** PERF3-3. Estado en la fila de evidencia. */
+  evidenceStatus: "medición parcial: se agotó el tiempo",
+} as const;
+
 /** Rótulos del detalle técnico: registro técnico en español, sin nombres de campos del contrato. */
 export const PERFORMANCE_TECHNICAL_COPY = {
   fieldColumn: "Dato",

@@ -28,6 +28,9 @@ export const PUBLIC_AUDIT_PERFORMANCE_METRIC_RANGES_V1: Readonly<
   transferBytes: { minimum: 0, maximum: 24 * ONE_MIB, integer: true },
 };
 
+/** En `measured_partial` los tiempos pueden pasar de 60 s: el corte llega a los 65 s y la lectura añade hasta 5 s. */
+export const PUBLIC_AUDIT_PERFORMANCE_PARTIAL_TIME_MAX_MS_V1 = 75_000;
+
 /** Puntuación entera 0-100 (`scoreScanPerformance` redondea a entero). */
 export const PUBLIC_AUDIT_PERFORMANCE_SCORE_RANGE_V1 = { minimum: 0, maximum: 100 } as const;
 

@@ -15,7 +15,7 @@
  */
 import type { Page } from "playwright";
 import { CMP_SIGNATURE_CATALOG } from "./public-audit-v2-cmp-signature-catalog.js";
-import { NOTICE_CONSENT_ATTRIBUTE_PATTERN, NOTICE_GENERIC_CONTAINER_TAGS } from "./public-audit-v2-notice-vocabulary.js";
+import { NOTICE_CONSENT_ATTRIBUTE_PATTERN, NOTICE_COOKIE_TEXT_PATTERN, NOTICE_GENERIC_CONTAINER_TAGS } from "./public-audit-v2-notice-vocabulary.js";
 
 /** Mismo límite que las etiquetas del snapshot (`MAX_NOTICE_LABEL_CHARS`). */
 export const CONSENT_CONTEXT_TEXT_CHARS = 64;
@@ -32,7 +32,6 @@ export type ConsentAncestorDescriptor = {
   text: string;
 };
 
-const COOKIE_VOCABULARY = /cookies?/iu;
 const DIALOG_ROLES: ReadonlySet<string> = new Set(["dialog", "alertdialog"]);
 
 /** Identificadores DOM de los contenedores de CMP del catálogo, en minúsculas. */
@@ -57,7 +56,7 @@ function isCookieDialog(ancestor: ConsentAncestorDescriptor): boolean {
   const genericWithConsentAttribute = NOTICE_GENERIC_CONTAINER_TAGS.has(ancestor.tag) &&
     NOTICE_CONSENT_ATTRIBUTE_PATTERN.test(`${ancestor.id} ${ancestor.classes}`);
   if (!dialogByRole && !genericWithConsentAttribute) return false;
-  return COOKIE_VOCABULARY.test(ancestor.text.slice(0, CONSENT_CONTEXT_TEXT_CHARS));
+  return NOTICE_COOKIE_TEXT_PATTERN.test(ancestor.text.slice(0, CONSENT_CONTEXT_TEXT_CHARS));
 }
 
 /**

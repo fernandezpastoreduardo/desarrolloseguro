@@ -35,6 +35,10 @@ marcos, incluido shadow DOM abierto) que registra el primer instante en que un c
 opacidad, visibilidad, no cubierto), y las opciones que ofrece (vocabulario del detector de controles). Registra también el
 primer instante en que se vio cada cookie. El worker clasifica las cookies con el reconocedor de seguimiento y calcula el orden.
 
+Un aviso casero sin esas marcas cuenta si reúne a la vez las tres señales del catálogo compartido
+(`public-audit-v2-notice-signals.ts`, el mismo que usa la etapa de consentimiento): posición fija, pegada o superpuesta;
+texto sobre cookies o privacidad sin campos que rellenar; y al menos un botón.
+
 Reglas de consolidación de las dos cargas: `visible` solo vale `yes` o `no` si ambas coinciden; si discrepan, `undetermined` con
 `loadsAgree: false`. Con `yes`, el instante es el mayor de los dos y las opciones, la intersección. Una carga con fallo de lectura
 da `undetermined`.
