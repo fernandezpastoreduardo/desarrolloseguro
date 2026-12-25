@@ -18,6 +18,7 @@ export function noticeSearchOf(
   loads: ReadonlyArray<{
     readonly snapshot?: PublicAuditV2NoticeSnapshot;
     readonly controlNodes: ReadonlyArray<{ readonly consentContainer?: boolean | null }>;
+    readonly floatingCookieNotice?: true;
   }>,
 ): PublicAuditV2NoticeSearch {
   const detections = loads.flatMap(({ snapshot }) =>
@@ -27,6 +28,8 @@ export function noticeSearchOf(
   }
   // «Hay aviso» exige un control dentro de un contenedor de consentimiento que menciona cookies (criterio Q13).
   if (loads.some(({ controlNodes }) => controlNodes.some((node) => node.consentContainer === true))) return "present";
+  // O un aviso casero superpuesto, reconocido por varias señales a la vez.
+  if (loads.some(({ floatingCookieNotice }) => floatingCookieNotice === true)) return "present";
   // Un diálogo genérico (p. ej. un asistente oculto) no es un aviso: cualquier otra señal deja la duda.
   const absent = detections.length === loads.length && detections.length > 0 && detections.every((detection) =>
     detection.truncation === null && detection.counts.inaccessibleFrames === 0 &&

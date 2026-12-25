@@ -79,6 +79,8 @@ export type PublicAuditV2ConsentStageCapture =
       policyLinks?: ReadonlyArray<PublicAuditV2PolicyLinkCandidate>;
       /** Sonda de aviso visible (bandera `DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED`). Ausente con la bandera apagada. */
       noticeProbe?: PublicAuditV2NoticeProbe;
+      /** Aviso casero superpuesto visto por sus señales combinadas. Ausente = no visto. */
+      floatingCookieNotice?: true;
     }
   | { readFailure: "observation_read_failed" };
 
@@ -91,7 +93,7 @@ export const CONSENT_STAGE_CAPTURE_ISSUE_CODES = [
 export type ConsentStageCaptureIssueCode = (typeof CONSENT_STAGE_CAPTURE_ISSUE_CODES)[number];
 
 const CAPTURE_REQUIRED_KEYS = ["snapshot", "controlNodes"] as const;
-const CAPTURE_OPTIONAL_KEYS = ["policyLinks", "noticeProbe"] as const;
+const CAPTURE_OPTIONAL_KEYS = ["policyLinks", "noticeProbe", "floatingCookieNotice"] as const;
 const NOTICE_PROBE_KEYS = ["status", "observedMs", "firstVisibleMs", "withoutScrolling", "options", "cookieFirstSeen"] as const;
 const NOTICE_PROBE_COOKIE_KEYS = ["name", "domain", "atMs"] as const;
 const POLICY_LINK_KEYS = ["href", "text", "location"] as const;
@@ -118,6 +120,9 @@ export function consentStageCaptureIssues(value: unknown): ConsentStageCaptureIs
   if (!isRecord(value) || !hasOnlyKeys(value, CAPTURE_REQUIRED_KEYS, CAPTURE_OPTIONAL_KEYS)) return ["consent_stage_capture_invalid"];
   checkSnapshot(value.snapshot, issues);
   checkControlNodes(value.controlNodes, issues);
+  if (value.floatingCookieNotice !== undefined && value.floatingCookieNotice !== true) {
+    issues.add("consent_stage_capture_invalid");
+  }
   if (value.policyLinks !== undefined) checkPolicyLinks(value.policyLinks, issues);
   if (value.noticeProbe !== undefined) checkNoticeProbe(value.noticeProbe, issues);
   return [...issues];

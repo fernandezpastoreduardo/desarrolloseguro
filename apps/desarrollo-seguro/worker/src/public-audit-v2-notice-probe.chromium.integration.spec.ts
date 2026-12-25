@@ -17,6 +17,10 @@ const PAGES: Record<string, string> = {
     r.innerHTML='<div role="dialog" style="position:fixed;bottom:0;left:0;width:600px;height:100px"><p>Usamos cookies</p><button>Aceptar</button><button>Rechazar</button></div>'</script>`,
   iframe: `<div id="CybotCookiebotDialog" style="position:fixed;bottom:0;left:0;width:700px;height:200px"><iframe src="http://cmp.test/frame" style="width:700px;height:200px;border:0"></iframe></div>`,
   none: `<p>Una página sin aviso.</p>`,
+  homemadeDiv: `<div style="position:fixed;bottom:0;left:0;width:700px;height:90px"><p>Usamos cookies propias.</p>
+    <div style="display:inline-block;width:150px;height:40px">Aceptar todo</div></div>`,
+  newsletter: `<div style="position:fixed;bottom:0;left:0;width:700px;height:90px"><p>Recibe noticias. Privacidad.</p>
+    <input type="email"><button>Aceptar</button></div>`,
   hidden: `<div class="cookie-banner" style="display:none"><p>Cookies</p><button>Aceptar</button></div>
     <div class="cookie-banner" style="position:fixed;left:-5000px;top:0;width:400px;height:100px"><p>Cookies</p><button>Aceptar</button></div>`,
   belowFold: `<div style="height:3000px">contenido</div><div class="cookie-banner" style="height:100px"><p>Cookies</p><button>Aceptar</button><button>Rechazar</button></div>`,
@@ -57,6 +61,14 @@ describe("sonda de aviso de consentimiento visible, Chromium real", () => {
     expect(probe).toMatchObject({ status: "read", withoutScrolling: true, options: ["accept", "reject", "configure"] });
     expect(probe.firstVisibleMs).not.toBeNull();
     expect(probe.firstVisibleMs!).toBeLessThan(1500);
+  });
+
+  it("aviso casero hecho con DIV, sin clases ni identificadores (catálogo de señales compartido)", async () => {
+    expect(await probeOf("homemadeDiv")).toMatchObject({ options: ["accept"], withoutScrolling: true });
+  });
+
+  it("una ventana de boletín no es un aviso", async () => {
+    expect((await probeOf("newsletter")).firstVisibleMs).toBeNull();
   });
 
   it("aviso tardío: el instante refleja la aparición tardía", async () => {

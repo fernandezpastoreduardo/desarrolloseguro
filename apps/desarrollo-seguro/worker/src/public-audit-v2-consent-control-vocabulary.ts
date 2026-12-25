@@ -16,6 +16,15 @@
  * actual. Cambiar cualquier lista exige decisión expresa.
  */
 
+import {
+  ACCEPT_TRANSLATIONS,
+  CONFIGURE_TRANSLATIONS,
+  SAVE_PREFERENCES_TRANSLATIONS,
+  AMBIGUOUS_TRANSLATIONS,
+  INFORMATIONAL_TRANSLATIONS,
+  DISMISS_TRANSLATIONS,
+} from "./public-audit-v2-consent-translations.js";
+
 /** Estados del panel de preferencias para un control de guardar (dictamen #13, 2.c). */
 export const PUBLIC_AUDIT_V2_SAVE_CATEGORY_STATES = [
   "all_off", // todas las categorías opcionales desactivadas: confirmación potencial de rechazo.
@@ -54,6 +63,7 @@ export const PUBLIC_AUDIT_V2_ACCEPT_CONTROL_NAMES = [
   "Allow all",
   "Allow all cookies",
   "Allow cookies",
+  ...ACCEPT_TRANSLATIONS,
 ] as const;
 
 /** Controles que abren un mecanismo de elección de consentimiento. Exigen contexto de consentimiento del llamador. */
@@ -87,6 +97,7 @@ export const PUBLIC_AUDIT_V2_CONFIGURE_CONTROL_NAMES = [
   "Customize",
   "Customise",
   "Settings",
+  ...CONFIGURE_TRANSLATIONS,
 ] as const;
 
 /**
@@ -104,6 +115,7 @@ export const PUBLIC_AUDIT_V2_SAVE_PREFERENCES_CONTROL_NAMES = [
   "Save settings",
   "Save choices",
   "Confirm choices",
+  ...SAVE_PREFERENCES_TRANSLATIONS,
 ] as const;
 
 /** Textos que no bastan por sí solos para decidir: el motor no los pulsa y solo cuentan con corroboración. */
@@ -111,6 +123,7 @@ export const PUBLIC_AUDIT_V2_AMBIGUOUS_CONTROL_NAMES = [
   // es
   "De acuerdo",
   "OK",
+  ...AMBIGUOUS_TRANSLATIONS,
 ] as const;
 
 /** Textos que solo informan o confirman lectura de un aviso. No cuentan como control. */
@@ -118,10 +131,12 @@ export const PUBLIC_AUDIT_V2_INFORMATIONAL_CONTROL_NAMES = [
   // es
   "Entendido",
   "Continuar navegando",
+  ...INFORMATIONAL_TRANSLATIONS,
 ] as const;
 
 /** Textos que solo cierran un aviso. No cuentan como control. */
 export const PUBLIC_AUDIT_V2_DISMISS_CONTROL_NAMES = [
   // es
   "Cerrar",
+  ...DISMISS_TRANSLATIONS,
 ] as const;
