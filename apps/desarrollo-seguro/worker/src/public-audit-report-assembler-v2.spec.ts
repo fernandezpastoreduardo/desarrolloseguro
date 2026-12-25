@@ -4,6 +4,7 @@ import {
   parsePublicAuditCaptureDeterministicFactsV2,
   parsePublicAuditRunV2,
 } from "@desarrolloseguro/core";
+import { PUBLISHED_CONSENT_NOTICE_VERSION_V2, type PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
 import { publicAuditV2PersistenceFixture } from "@desarrolloseguro/persistence/public-audit-v2-persistence-fixture";
 import { assemblePublicAuditReportV2, type PublicAuditReportAssemblerV2Input } from "./public-audit-report-assembler-v2.js";
 
@@ -81,6 +82,16 @@ function input(luna: "skipped" | "failed" = "failed"): PublicAuditReportAssemble
 }
 
 describe("assemblePublicAuditReportV2", () => {
+  it.each(["functional_only", "technical_only"] as const)("publica el hecho «%s» de la primera capa aunque L4 no se evalúe", (rejection) => {
+    const consentNotice: PublicAuditPublishedConsentNoticeV2 = {
+      version: PUBLISHED_CONSENT_NOTICE_VERSION_V2, visible: "yes", appearedAfterMs: 100, observedMs: 5000,
+      visibleWithoutScrolling: true, options: ["accept", "configure"], trackingOrder: "no_tracking_cookies",
+      loadsAgree: true, firstLayer: { readComplete: true, rejection, acknowledgeOnly: false },
+    };
+    const report = assemblePublicAuditReportV2({ ...input(), consentNotice }, createPublicAuditCausalValidationV1());
+    expect(report.consentNotice).toEqual(consentNotice);
+  });
+
   it("publishes an incomplete run as an unscored report that lists the gap", () => {
     const report = assemblePublicAuditReportV2(input(), createPublicAuditCausalValidationV1());
 

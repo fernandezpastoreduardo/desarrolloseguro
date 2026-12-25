@@ -30,6 +30,9 @@ const INFORMATIONAL = namesOf(PUBLIC_AUDIT_V2_INFORMATIONAL_CONTROL_NAMES);
 /** Textos que parecen un rechazo sin estar en las listas: dudosos, nunca un fallo. */
 const REJECTION_LIKE = /(rechaz|deneg|reject|declin|refus|\bdeny\b|sin aceptar|without accept|no acept|\bsolo\b|\bonly\b)/u;
 
+/** «Aceptar necesarias», «Permitir esenciales»: un aceptar acotado a lo imprescindible hace de rechazo sin estar en las listas. */
+const LIMITED_ACCEPT = /^(aceptar|permitir|usar|accept|allow|use)\b.*\b(necesari|esencial|funcional|tecnic|necessary|essential|functional|required)/u;
+
 export function noticeFirstLayerOf(
   controlTexts: readonly string[],
   reading: { readonly readComplete: boolean; readonly rejectDomId: boolean },
@@ -39,7 +42,7 @@ export function noticeFirstLayerOf(
   const rejection = reading.rejectDomId || options.includes("reject") ? "clear" as const
     : names.some((name) => FUNCTIONAL_ONLY.has(name)) ? "functional_only" as const
       : names.some((name) => TECHNICAL_ONLY.has(name)) ? "technical_only" as const
-        : names.some((name) => REJECTION_LIKE.test(name)) ? "unclear" as const
+        : names.some((name) => REJECTION_LIKE.test(name) || LIMITED_ACCEPT.test(name)) ? "unclear" as const
           : "none" as const;
   return {
     readComplete: reading.readComplete,

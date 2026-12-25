@@ -8,6 +8,9 @@ import type { PublicAuditV2NoticeProbe } from "./public-audit-v2-notice-probe-ty
  * no interactúa: cubre aviso inmediato, tardío, en shadow DOM, en iframe, fuera de pantalla, oculto y por debajo del
  * pliegue, y el orden respecto a las cookies.
  */
+const banner = (controls: string): string =>
+  `<div class="cookie-banner" style="position:fixed;bottom:0;left:0;right:0;height:200px;overflow:auto"><p>Usamos cookies.</p>${controls}</div>`;
+
 const PAGES: Record<string, string> = {
   immediate: `<div class="cookie-banner" style="position:fixed;bottom:0;left:0;right:0;height:90px;background:#eee">
     <p>Usamos cookies para mejorar.</p><button>Aceptar todo</button><button>Rechazar todo</button><button>Configurar</button></div>`,
@@ -26,6 +29,16 @@ const PAGES: Record<string, string> = {
     <div class="modal-cookies__button-container reject">Rechazar</div><div class="modal-cookies__button-container accept">Aceptar</div></div></div></section>`,
   cookieFirst: `<script>document.cookie="_ga=GA1.1.1; path=/";setTimeout(()=>{document.body.insertAdjacentHTML("beforeend",
     '<div class="cookie-banner" style="position:fixed;bottom:0;left:0;width:600px;height:90px"><p>Cookies</p><button>Aceptar</button></div>')},1500)</script>`,
+  layerNone: banner(`<button>Aceptar todas</button><button>Configurar</button>`),
+  layerFunctional: banner(`<button>Aceptar todas</button><button>Solo funcionales</button><button>Configurar</button>`),
+  layerTechnical: banner(`<button>Aceptar todas</button><button>Solo cookies técnicas</button>`),
+  layerLimitedAccept: banner(`<button>Aceptar todas</button><button>Aceptar cookies necesarias</button>`),
+  layerEssential: banner(`<button>Aceptar todas</button><button>Solo esenciales</button>`),
+  layerRejectId: banner(`<button>Aceptar todas</button><button id="onetrust-reject-all-handler">Fuera lo opcional</button>`),
+  layerHiddenRejectId: banner(`<button>Aceptar todas</button><button id="onetrust-reject-all-handler" style="display:none">Rechazar</button>`),
+  layerTruncated: banner(Array.from({ length: 70 }, (_, index) => `<button>Finalidad ${index}</button>`).join("")),
+  frameUnread: `<div id="CybotCookiebotDialog" style="position:fixed;bottom:0;left:0;width:700px;height:200px">
+    <p>Usamos cookies</p><button>Aceptar</button><iframe src="http://cmp.test/unread" style="width:700px;height:120px;border:0"></iframe></div>`,
 };
 const FRAME = `<p>Gestionamos tus cookies y datos.</p><button>Aceptar</button><button>Configurar</button>`;
 
@@ -39,8 +52,9 @@ describe("sonda de aviso de consentimiento visible, Chromium real", () => {
     try {
       await context.route("**/*", (route) => {
         const url = new URL(route.request().url());
-        const body = url.hostname === "cmp.test" ? FRAME : `<!doctype html><html><body>${PAGES[name]}</body></html>`;
-        return route.fulfill({ status: 200, contentType: "text/html", body });
+        const body = url.hostname !== "cmp.test" ? `<!doctype html><html><body>${PAGES[name]}</body></html>`
+          : url.pathname === "/unread" ? "<p>Cargando…</p>" : FRAME;
+        return route.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body });
       });
       const page = await context.newPage();
       const probe = await startConsentNoticeProbe(context);
@@ -104,5 +118,39 @@ describe("sonda de aviso de consentimiento visible, Chromium real", () => {
     expect(ga).toBeDefined();
     expect(probe.firstVisibleMs).not.toBeNull();
     expect(ga!.atMs).toBeLessThan(probe.firstVisibleMs!);
+  });
+
+  it.each([
+    ["layerNone", "none"],
+    ["layerFunctional", "functional_only"],
+    ["layerTechnical", "technical_only"],
+    ["layerLimitedAccept", "unclear"],
+    ["layerEssential", "clear"],
+    ["layerRejectId", "clear"],
+    ["layerHiddenRejectId", "none"],
+  ])("primera capa %s: rechazo «%s», leída entera", async (name, rejection) => {
+    expect((await probeOf(name)).firstLayer).toEqual({ readComplete: true, rejection, acknowledgeOnly: false });
+  });
+
+  it("primera capa informativa: solo confirma lectura", async () => {
+    expect((await probeOf("dialogWithoutMarkers")).firstLayer).toEqual({ readComplete: true, rejection: "none", acknowledgeOnly: true });
+  });
+
+  it("primera capa dentro de un marco que sí se lee: entera", async () => {
+    expect((await probeOf("iframe")).firstLayer).toEqual({ readComplete: true, rejection: "none", acknowledgeOnly: false });
+  });
+
+  it("más controles de los que se leen: no está leída entera", async () => {
+    expect((await probeOf("layerTruncated")).firstLayer?.readComplete).toBe(false);
+  });
+
+  it("aviso con un marco visible que no se pudo leer: no está leída entera", async () => {
+    const probe = await probeOf("frameUnread");
+    expect(probe.options).toEqual(["accept"]);
+    expect(probe.firstLayer?.readComplete).toBe(false);
+  });
+
+  it("sin aviso no hay lectura de primera capa", async () => {
+    expect((await probeOf("none")).firstLayer).toBeUndefined();
   });
 });

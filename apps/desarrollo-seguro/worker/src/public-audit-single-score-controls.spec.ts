@@ -55,6 +55,16 @@ describe("lista de controles de la nota única", () => {
     });
   });
 
+  it.each(["functional", "technical"] as const)("«solo %s» sin REJ2: L4 no evaluado y publica qué faltó", (kind) => {
+    const result = build([], {
+      concordantRejections: 0, afterRejectObserved: false,
+      consentNotice: { ...NOTICE, options: ["accept", "configure"],
+        firstLayer: { readComplete: true, rejection: `${kind}_only`, acknowledgeOnly: false } },
+    });
+    expect(result.controls.find(({ controlId }) => controlId === "L4"))
+      .toEqual({ controlId: "L4", status: "not_evaluated", deduction: 0, observation: `substitute_${kind}_not_exercised` });
+  });
+
   it("no respetar el rechazo resta aparte de las cookies previas, aunque sean las mismas cookies", () => {
     const result = build([
       group("a", "tracker_storage_before_choice_v1", 25),
