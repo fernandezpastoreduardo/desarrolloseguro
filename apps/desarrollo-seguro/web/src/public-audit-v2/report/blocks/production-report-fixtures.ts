@@ -96,3 +96,19 @@ export function reportWithStorageBeforeAndAfterReject(): PublicAuditPublishedRep
     },
   });
 }
+
+/** Búsqueda del control de rechazo concluida sin localizarlo (INC56): sin aviso o con aviso sin esa opción. */
+export function reportWithoutRejectControl(
+  code: "consent_notice_not_located" | "consent_reject_option_not_located",
+): PublicAuditPublishedReportV2 {
+  const base = reportAsSeenInProduction();
+  return parsePublicAuditPublicReportV2({
+    ...base,
+    consentStates: { ...base.consentStates, rejected: "unavailable" },
+    diagnostics: {
+      ...base.diagnostics,
+      limitations: [...base.diagnostics.limitations, { code, scope: "control", controlId: "DS-CONSENT-01" }],
+    },
+    limitations: [...base.limitations, code],
+  });
+}

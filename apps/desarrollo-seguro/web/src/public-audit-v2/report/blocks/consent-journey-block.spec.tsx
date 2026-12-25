@@ -1,4 +1,5 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
+import { buildConsentJourneyModel } from "./consent-journey-presenter.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { publicAuditReportV2Fixture } from "../public-audit-report-test-fixture.js";
 import { ConsentJourneyBlock } from "./consent-journey-block.js";
@@ -22,6 +23,19 @@ function rejectedItem(report: Fixture): HTMLElement {
 }
 
 describe("ConsentJourneyBlock", () => {
+  it.each([
+    ["consent_notice_not_located", "No se encontró aviso de consentimiento."],
+    ["consent_reject_option_not_located", "No se encontró opción de rechazo en el aviso."],
+    ["consent_reject_control_not_located", "No se localizó ningún control de rechazo en la primera capa."],
+  ])("INC56: the rejected phase states its own cause (%s)", (code, text) => {
+    const base = withRejected("unavailable", false);
+    const report = { ...base, limitations: [...base.limitations, code] } as unknown as Fixture;
+    const rejected = buildConsentJourneyModel(report).find(({ phase }) => phase === "rejected");
+
+    expect(rejected?.note).toContain(text);
+    expect(rejected?.state).toBe("not-measured");
+  });
+
   afterEach(cleanup);
 
   it("renders four phases in a semantic ordered list under the approved heading", () => {

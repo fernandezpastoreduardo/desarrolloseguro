@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildBootScript, type BootConfig } from "./boot-script.js";
+import { takeEarlyReportResponse } from "./early-report-request.js";
 
 const CONFIG: BootConfig = {
   entry: { script: "/app/assets/index-e1.js", integrity: "sha256-entry" },
@@ -9,9 +10,12 @@ const CONFIG: BootConfig = {
 
 type FakeElement = Record<string, string>;
 
-function run(pathname: string, search: string): FakeElement[] {
+const REPORT_ID = "123e4567-e89b-42d3-a456-426614174200";
+const REPORT_PATH = `/api/desarrollo-seguro/v1/public-audit-v2/reports/${REPORT_ID}`;
+
+function run(pathname: string, search: string, fetch = vi.fn(async (_path: string, _init: RequestInit) => new Response("{}")), scope: object = {}): FakeElement[] {
   const added: FakeElement[] = [];
-  const window = { location: { pathname, search } };
+  const window = Object.assign(scope, { location: { pathname, search }, fetch });
   const document = {
     createElement: (tag: string): FakeElement => ({ tag }),
     head: { appendChild: (element: FakeElement) => added.push(element) },
@@ -56,5 +60,27 @@ describe("buildBootScript", () => {
 
   it("trata un prefijo parecido a /app/v2 como el portal, igual que el enrutado", () => {
     expect(modules(run("/app/v22/", "?audit-report=x"))).toContain("/app/assets/portal-p1.js");
+  });
+
+  it("adelanta los datos del informe y el cliente los recoge una sola vez", async () => {
+    const fetch = vi.fn(async () => new Response("{\"ok\":true}"));
+    const scope = {};
+    run("/app/v2/", `?audit-report=${REPORT_ID.toUpperCase()}&audit-host=example.org`, fetch, scope);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(REPORT_PATH, {
+      method: "GET", headers: { Accept: "application/json" }, credentials: "omit", cache: "no-store",
+    });
+    expect(takeEarlyReportResponse(`${REPORT_PATH}0`, scope)).toBeNull();
+    await expect((await takeEarlyReportResponse(REPORT_PATH, scope))?.json()).resolves.toEqual({ ok: true });
+    expect(takeEarlyReportResponse(REPORT_PATH, scope)).toBeNull();
+  });
+
+  it.each([
+    ["identificador inválido", "/app/v2/", "?audit-report=../../secreto"],
+    ["solicitud", "/app/v2/", ""],
+    ["portal", "/app/", `?audit-report=${REPORT_ID}`],
+  ])("no adelanta ninguna petición: %s", (_name, pathname, search) => {
+    const fetch = vi.fn(async () => new Response("{}"));
+    run(pathname, search, fetch);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

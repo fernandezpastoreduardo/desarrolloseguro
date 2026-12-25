@@ -7,6 +7,7 @@ import type { PublicAuditV2ConsentDiagnosis } from "./public-audit-v2-consent-st
 import type { PublicAuditV2NetworkMeasurement } from "./public-audit-v2-network-stage.js";
 import { consentBrowserCauseOf } from "./public-audit-v2-consent-browser-cause.js";
 import type { PublicAuditProcessorSuccessV2 } from "./public-audit-worker-loop-v2.js";
+import type { PublicAuditV2RejectSearchLimitation } from "./public-audit-v2-reject-search.js";
 import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 
 export type PublicAuditIncompleteResultInputV2 = {
@@ -26,6 +27,8 @@ export type PublicAuditIncompleteResultInputV2 = {
   consentStage?: PublicAuditPublishedConsentStageV2;
   /** Nota V3 (T5b). Ausente o apagada, el resultado no cambia. */
   scoreV3?: PublicAuditScoreV3PublicationOption;
+  /** INC56: causa de una búsqueda del control de rechazo concluida sin localizarlo. */
+  rejectSearchLimitation?: PublicAuditV2RejectSearchLimitation;
   /** Señal interna de la etapa de ausencia (spec T5c). No se publica. */
   nonExemptCookiesBeforeChoice?: boolean | null;
   /** Bandera de la dimensión de seguridad. Ausente o `false`, el resultado no cambia. */
@@ -52,6 +55,7 @@ export function assembleIncompleteProcessorResultV2(input: PublicAuditIncomplete
     ...(input.rejectAmbiguityLimitation === undefined ? {} : { rejectAmbiguityLimitation: input.rejectAmbiguityLimitation }),
     ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
     ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),
+    ...(input.rejectSearchLimitation === undefined ? {} : { rejectSearchLimitation: input.rejectSearchLimitation }),
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
   });
   return {

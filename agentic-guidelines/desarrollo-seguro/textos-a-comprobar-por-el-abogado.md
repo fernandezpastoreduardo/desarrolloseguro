@@ -203,3 +203,14 @@ Abiertas, con el valor que el código aplica hoy:
 | TOP-4 | Mecanismo visible | Solo el motivo `consent_control_located` cuenta como mecanismo visible (tope 50). Los demás controles ambiguos caen en «indeterminada» (TOP-2). | ¿Es suficiente con ese motivo? |
 | TOP-5 | Reproducibilidad del 39 | Sin dos cargas concordantes con cookies no exentas no hay 39 ni 50 (sin tope). | ¿Confirma que una ausencia sin reproducibilidad es «sin tope» y no 50? |
 >
+
+## Sin control de rechazo (INC56, integrado en LOTE4B, 2026-12-25)
+
+Provisional, sin comprobar. Aparecen en «Tras rechazar» y en los límites.
+
+| Id | Cuándo | Literal |
+|---|---|---|
+| INC56-1 | No se encontró aviso | No se encontró aviso de consentimiento. Este resultado no acredita que el sitio carezca de él. |
+| INC56-2 | Hay aviso sin opción de rechazo | No se encontró opción de rechazo en el aviso. |
+| INC56-3 | No se sabe si hay aviso | No se localizó ningún control de rechazo en la primera capa. Este resultado no acredita que el sitio carezca de aviso de consentimiento. |
+| INC56-4 | Pie de la fase en los tres casos | Buscamos un control para rechazar. |

@@ -1,4 +1,4 @@
-import type { CDPSession } from "playwright";
+import type { CDPSession, Page } from "playwright";
 import {
   executePublicAuditConsentControlActionV1,
   type PublicAuditConsentControlActionCauseV1,
@@ -77,8 +77,9 @@ export type PublicAuditV2RejectCaptureDiagnostic = {
  */
 export type PublicAuditV2RejectStepDiagnostic = {
   type: "public_audit_v2_reject_step";
-  outcome: "control_not_found" | "click_not_applied" | "click_uncertain";
-  causeCode: PublicAuditConsentControlActionCauseV1 | null;
+  /** `search_inconclusive`: no se localizó control, pero la búsqueda no cubrió la página; se devuelve `capture_failed`. */
+  outcome: "control_not_found" | "search_inconclusive" | "click_not_applied" | "click_uncertain";
+  causeCode: PublicAuditConsentControlActionCauseV1 | "div_candidates_unread" | "child_frame_not_examined" | null;
   /** Nodos proyectados (incluidos los candidatos sin rol verificados). */
   projectedNodes: number;
   /** Nodos de la proyección con rol de botón o enlace. */
@@ -142,15 +143,20 @@ async function rejectAndRead(
 
   // Controles sin rol (DIV con texto de consentimiento dentro de un contenedor de cookies visible): se añaden como nodos de
   // botón verificados en la página. Un fallo de lectura de esos candidatos no aborta: simplemente no aportan candidatos.
-  let divTargets = await readDivRejectControlTargets(session, capture.viewport);
+  let divReadFailed = false;
+  let divTargets = await readDivRejectControlTargets(session, capture.viewport, () => { divReadFailed = true; });
   const nodes = withDivTargets(capture.nodes, divTargets);
   // CUB2: con la bandera encendida la visibilidad medida se evalúa contra el viewport de la captura; apagada, el localizador
   // y la descripción usan `null` como siempre (sin viewport, ningún nodo medido cuenta).
   const viewport = locatorV2 ? capture.viewport : null;
   const location = locatePublicAuditV2RejectControl(nodes, viewport);
   if (location.status === "not_found") {
-    writeDiagnostic(stepDiagnostic("control_not_found", null, nodes));
-    return { status: "control_not_found" };
+    // INC56: solo concluye una búsqueda que cubrió la página; si no, es un fallo de lectura.
+    const causeCode = divReadFailed ? "div_candidates_unread"
+      : await hasUnexaminedConsentFrame(page) ? "child_frame_not_examined"
+      : null;
+    writeDiagnostic(stepDiagnostic(causeCode === null ? "control_not_found" : "search_inconclusive", causeCode, nodes));
+    return { status: causeCode === null ? "control_not_found" : "capture_failed" };
   }
   if (location.status === "ambiguous") {
     // CUB2: recuento y criterio cerrados (sin textos ni ids). Mismo argumento que el localizador, para que el detalle
@@ -236,6 +242,22 @@ function withDivTargets(
   targets: ReadonlyArray<DivRejectControlTarget>,
 ): PublicAuditConsentUiCaptureV1["nodes"] {
   return [...nodes, ...targets.map((target) => ({ role: "button", text: target.label, states: {} }))];
+}
+
+/**
+ * El localizador solo examina el documento principal. Un marco hijo que menciona cookies, o que no se puede leer, puede
+ * alojar el aviso. Solo se devuelve un booleano: nunca texto del marco.
+ */
+async function hasUnexaminedConsentFrame(page: Page): Promise<boolean> {
+  for (const frame of page.frames()) {
+    if (frame.parentFrame() === null || frame.isDetached()) continue;
+    try {
+      if (await frame.evaluate(() => /cookie/i.test(document.body?.innerText ?? ""))) return true;
+    } catch {
+      if (!frame.isDetached()) return true;
+    }
+  }
+  return false;
 }
 
 function stepDiagnostic(
