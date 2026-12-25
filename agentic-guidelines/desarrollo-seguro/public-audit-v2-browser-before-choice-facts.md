@@ -10,7 +10,7 @@ Esta entrega solo define y mide. No publica hallazgos, no evalúa cumplimiento l
 
 Cada fase de rama de `PublicAuditCapturePhaseFactsV2` gana tres listas obligatorias: `cookies`, `webStorage` y `thirdPartyRequests`. Solo pueden contener elementos en `before_consent` (checkpoint `initial`). En el resto de fases deben llegar vacías.
 
-Cada fase gana además `browserLoadComplete` (boolean). Vale `pageLoad === "complete"` de la observación del navegador: `true` si la carga terminó, `false` si quedó incompleta (ver `public-audit-v2-browser-load-complete.md`). Es aditivo: un bundle sin el campo se interpreta como `true`, es decir, con la regla estricta de `pending`. Las fases sin observación del navegador llevan `true`. El campo no altera `networkComplete` ni `sources.network`.
+Cada fase gana además `browserLoadComplete` (boolean). Vale `pageLoad === "complete"` de la observación del navegador: `true` si la carga terminó, `false` si quedó incompleta (ver `public-audit-v2-browser-load-complete.md`). Es aditivo: un bundle sin el campo se interpreta como `true`, es decir, con la regla estricta de `pending`. Además vale `false` si alguna petición de terceros de la lista sigue `pending`: `pageLoad` se decide al quedar la red en reposo y la lista se lee después (aviso, rechazo), así que una petición posterior puede no tener respuesta aún. Sin esto el contrato rechazaba el informe entero (`report_validation_failed`) según el instante de esa petición. Las fases sin observación del navegador llevan `true`. El campo no altera `networkComplete` ni `sources.network`.
 
 ### CookieFact
 
