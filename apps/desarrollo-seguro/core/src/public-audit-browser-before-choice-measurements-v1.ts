@@ -11,6 +11,7 @@ import {
   PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2,
   PUBLIC_AUDIT_THIRD_PARTY_OUTCOMES_V2,
   PUBLIC_AUDIT_WEB_STORAGE_KINDS_V2,
+  type PublicAuditDocumentedEndpointV1,
 } from "./public-audit-browser-before-choice-facts-v2.js";
 import {
   PUBLIC_AUDIT_TRACKER_RECOGNITION_KEYS_V2,
@@ -62,6 +63,7 @@ export type PublicAuditThirdPartyRequestEvidenceV1 = EvidenceBaseV1 & {
   statusCode: number | null;
   outcome: (typeof PUBLIC_AUDIT_THIRD_PARTY_OUTCOMES_V2)[number];
   hasIdentifierParam: boolean;
+  documentedEndpoint?: PublicAuditDocumentedEndpointV1;
   recognition: PublicAuditTrackerRecognitionV2 | null;
 };
 
@@ -123,6 +125,7 @@ export function indexPublicAuditBrowserBeforeChoiceFactsV1(
         kind: "third_party_request", ...where, observedAt: fact.observedAt, branch: branch.branch,
         hostname: fact.hostname, resourceType: fact.resourceType,
         statusCode: fact.statusCode, outcome: fact.outcome, hasIdentifierParam: fact.hasIdentifierParam,
+        ...(fact.documentedEndpoint !== undefined ? { documentedEndpoint: fact.documentedEndpoint } : {}),
         recognition: fact.recognition,
       });
     }
@@ -141,7 +144,9 @@ export function parsePublicAuditBrowserBeforeChoiceEvidenceV1(
   if (!isOneOf(PUBLIC_AUDIT_BROWSER_BEFORE_CHOICE_EVIDENCE_KINDS_V1, input.kind)) invalid();
   const kind = input.kind;
   if (!isPublicAuditBrowserEvidencePhaseCheckpointV1(input.phase, input.checkpoint)) invalid();
-  const keys = [...BASE_KEYS, ...FIELD_KEYS[kind]];
+  const optionalKeys = kind === "third_party_request" && Object.hasOwn(input, "documentedEndpoint")
+    ? ["documentedEndpoint"] : [];
+  const keys = [...BASE_KEYS, ...FIELD_KEYS[kind], ...optionalKeys];
   if (!hasExactKeys(input, keys) || typeof input.evidenceRef !== "string") invalid();
   // A recognition is an object: an exact key set is checked first, then compared field by field with the fact.
   if (input.recognition !== null && !hasExactKeys(input.recognition, PUBLIC_AUDIT_TRACKER_RECOGNITION_KEYS_V2)) invalid();

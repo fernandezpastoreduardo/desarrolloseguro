@@ -13,6 +13,13 @@ export const BROWSER_STATE_UNRECOGNIZED_KEYS_NOTE =
   "Por privacidad, no se publican los nombres de las claves de almacenamiento no reconocidas en nuestro catálogo. "
   + "Cada una aparece con una etiqueta numerada («clave no reconocida #1», «#2»…), que identifica la clave dentro de este informe.";
 
+/** Literal del dictamen 49 (hecho observado, sin hallazgo). `clarity.ms/collect` va entre las dos partes. */
+export const BROWSER_STATE_CLARITY_REQUEST_FACT = {
+  beforeEndpoint: "Antes de cualquier elección en el aviso de consentimiento, se observó la carga de Microsoft Clarity y una petición a ",
+  endpoint: "clarity.ms/collect",
+  afterEndpoint: ". En esta observación no se ha podido determinar qué datos contenía la petición ni si implicaba acceso a información almacenada en el dispositivo.",
+} as const;
+
 /** Copy de cada fase: la misma estructura, con el texto del momento en que se observó el estado. */
 export const BROWSER_STATE_PHASE_COPY: Readonly<Record<BrowserStatePhase, { id: string; eyebrow: string; intro: string }>> = {
   before_consent: {

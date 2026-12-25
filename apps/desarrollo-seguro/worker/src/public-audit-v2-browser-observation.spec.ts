@@ -369,6 +369,21 @@ describe("observePublicAuditV2BeforeChoice", () => {
     expect(JSON.stringify(result)).not.toContain("utm_source");
   });
 
+  it("marks only the Clarity collect endpoint, without keeping the path or query", async () => {
+    const script = new FakeRequest("https://www.clarity.ms/tag/abc123", "script");
+    const collect = new FakeRequest(`https://k.clarity.ms/collect?x=${SECRET_QUERY}`, "xhr");
+    const lookalike = new FakeRequest("https://cdn.example.net/collect", "xhr");
+    const harness = createHarness({
+      onGoto: async (page) => {
+        for (const request of [script, collect, lookalike]) page.emit("request", request);
+      },
+    });
+    const result = await observe(harness);
+    expect(result.thirdPartyRequests.map((request) => request.documentedEndpoint)).toEqual([undefined, "clarity_collect", undefined]);
+    expect(JSON.stringify(result)).not.toContain(SECRET_QUERY);
+    expect(JSON.stringify(result)).not.toContain("tag/abc123");
+  });
+
   it("counts requests with invalid hostnames as discarded without listing them", async () => {
     const harness = createHarness({
       onGoto: async (page) => {

@@ -143,6 +143,7 @@ export function annotateBrowserObservationWithRecognition(
       statusCode: request.statusCode,
       outcome: request.outcome,
       hasIdentifierParam: request.hasIdentifierParam,
+      ...(request.documentedEndpoint !== undefined ? { documentedEndpoint: request.documentedEndpoint } : {}),
       recognition: hostRecognition(request.hostname, catalog),
       observedAt,
     })),

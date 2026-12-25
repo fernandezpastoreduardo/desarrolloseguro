@@ -51,6 +51,7 @@ export type PublicAuditV2BrowserThirdPartyRequest = {
   statusCode: number | null;
   outcome: "completed" | "failed" | "blocked" | "pending";
   hasIdentifierParam: boolean;
+  documentedEndpoint?: "clarity_collect";
 };
 
 /** Carga de la portada: completa si llegó `load`, la red quedó en reposo y el documento principal respondió con código < 400. */

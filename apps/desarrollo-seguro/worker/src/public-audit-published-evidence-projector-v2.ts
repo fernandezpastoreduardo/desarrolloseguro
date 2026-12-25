@@ -203,6 +203,7 @@ function projectEvidence(
         ...base, type: "third_party_request", hostname: measurement.hostname, resourceType: measurement.resourceType,
         statusCode: measurement.statusCode, outcome: measurement.outcome, hasIdentifierParam: measurement.hasIdentifierParam,
         recognition: publishedRecognition(measurement.recognition),
+        ...(measurement.documentedEndpoint !== undefined ? { documentedEndpoint: measurement.documentedEndpoint } : {}),
       };
     case "http":
       if (!isOneOf(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "OTHER"] as const, capture.method)) invalid();
@@ -273,6 +274,7 @@ function correlates(measurement: PublicAuditDeterministicEvidenceV1, row: Captur
     case "third_party_request":
       return row.value.resourceType === measurement.resourceType && row.value.statusCode === measurement.statusCode &&
         row.value.outcome === measurement.outcome && row.value.hasIdentifierParam === measurement.hasIdentifierParam &&
+        row.value.documentedEndpoint === measurement.documentedEndpoint &&
         sameInternalRecognition(measurement.recognition, row.value.recognition);
   }
 }

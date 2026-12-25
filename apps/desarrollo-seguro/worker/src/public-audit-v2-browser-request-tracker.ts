@@ -5,7 +5,7 @@ import {
   MAX_THIRD_PARTY_REQUESTS,
   type PublicAuditV2BrowserThirdPartyRequest,
 } from "./public-audit-v2-browser-observation-types.js";
-import { hasIdentifierParam, hostnameFromUrl } from "./public-audit-v2-browser-urls.js";
+import { documentedEndpointFromUrl, hasIdentifierParam, hostnameFromUrl } from "./public-audit-v2-browser-urls.js";
 import { isChromiumHstsInternalRedirect } from "./public-audit-v2-network-response.js";
 
 /**
@@ -157,6 +157,7 @@ export class ThirdPartyRequestTracker {
       statusCode: null,
       outcome: "pending",
       hasIdentifierParam: hasIdentifierParam(request.url()),
+      ...documentedEndpointFromUrl(request.url()),
     };
     this.items.push(entry);
     this.byRequest.set(request, entry);

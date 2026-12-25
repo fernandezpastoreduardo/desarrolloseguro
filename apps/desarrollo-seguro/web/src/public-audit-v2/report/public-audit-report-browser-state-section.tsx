@@ -1,5 +1,6 @@
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import {
+  BROWSER_STATE_CLARITY_REQUEST_FACT,
   BROWSER_STATE_MEANING,
   BROWSER_STATE_PHASE_COPY,
   BROWSER_STATE_PUBLISHED_NOTE,
@@ -9,7 +10,7 @@ import {
 import { Pictogram } from "../ui/pictogram.js";
 import { ReportBlock } from "../ui/report-block.js";
 import { BrowserStateLegend } from "./blocks/browser-state-legend.js";
-import { buildBrowserStateModel, type BrowserStatePhase } from "./blocks/browser-state-presenter.js";
+import { buildBrowserStateModel, observedClarityRequestBeforeChoice, type BrowserStatePhase } from "./blocks/browser-state-presenter.js";
 import { BrowserStateProviders } from "./blocks/browser-state-providers.js";
 import { BrowserStateTable } from "./blocks/browser-state-table.js";
 import { BrowserStateTotals } from "./blocks/browser-state-totals.js";
@@ -45,6 +46,13 @@ export function PublicAuditReportBrowserStateSection({
         <p>{copy.intro} {BROWSER_STATE_PUBLISHED_NOTE}</p>
         <p>{BROWSER_STATE_UNRECOGNIZED_KEYS_NOTE}</p>
         <MeasurementNotes observedAt={model.observedAt} disclaimer={false} conditions={phase === "before_consent"} />
+        {phase === "before_consent" && observedClarityRequestBeforeChoice(evidence) && (
+          <p>
+            {BROWSER_STATE_CLARITY_REQUEST_FACT.beforeEndpoint}
+            <code>{BROWSER_STATE_CLARITY_REQUEST_FACT.endpoint}</code>
+            {BROWSER_STATE_CLARITY_REQUEST_FACT.afterEndpoint}
+          </p>
+        )}
         <BrowserStateTotals counts={model.counts} />
         <BrowserStateLegend />
         <BrowserStateProviders idPrefix={copy.id} model={model} />

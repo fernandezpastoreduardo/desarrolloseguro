@@ -18,6 +18,16 @@ describe("public audit published report evidence v1: browser before-choice types
     expect(result.evidence[0]).toEqual(cookieRow());
   });
 
+  it("keeps the documented endpoint of a request and rejects any other value", () => {
+    const parse = (row: unknown) => parsePublicAuditPublishedEvidenceV1({
+      evidence: [row], dataFlows: [], recipientObservationStatus: "unknown", sourceRefs: [],
+    });
+    expect(parse({ ...thirdPartyRow(), documentedEndpoint: "clarity_collect" }).evidence[0])
+      .toMatchObject({ documentedEndpoint: "clarity_collect" });
+    expect(parse(thirdPartyRow()).evidence[0]).not.toHaveProperty("documentedEndpoint");
+    expect(() => parse({ ...thirdPartyRow(), documentedEndpoint: "/collect?uid=1" })).toThrow();
+  });
+
   it("publishes cookie and storage names but never the catalog version of a recognition", () => {
     const result = parsePublicAuditPublishedEvidenceV1({
       evidence: [cookieRow(), storageRow(), thirdPartyRow()],

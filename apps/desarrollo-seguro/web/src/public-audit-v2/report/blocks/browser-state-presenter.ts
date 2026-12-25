@@ -88,6 +88,20 @@ export function isBrowserStateEvidence(evidence: PublishedEvidence): evidence is
   return evidence.type === "cookie" || evidence.type === "web_storage" || evidence.type === "third_party_request";
 }
 
+/**
+ * Dictamen 49: hecho observado de Microsoft Clarity antes de elegir. Exige la carga de su script y la petición a
+ * `/collect` completadas. Con cookies o almacenamiento de Clarity ya observados antes de elegir no se muestra: el texto
+ * dice que no se pudo determinar el acceso al dispositivo, y ese caso lo cubre la regla de almacenamiento.
+ */
+export function observedClarityRequestBeforeChoice(evidence: readonly PublishedEvidence[]): boolean {
+  const rows = evidence.filter((row): row is BrowserStateEvidence => isBrowserStateEvidence(row) &&
+    row.phase === "before_consent" && curatedProviderId(row.recognition) === "microsoft-clarity");
+  if (rows.some((row) => row.type !== "third_party_request")) return false;
+  const completed = rows.filter((row): row is ThirdPartyEvidence => row.type === "third_party_request" && row.outcome === "completed");
+  return completed.some((row) => row.resourceType === "script") &&
+    completed.some((row) => row.documentedEndpoint === "clarity_collect");
+}
+
 /** Phases that carry browser evidence: before any choice, and after rejecting the consent. */
 export type BrowserStatePhase = "before_consent" | "rejected";
 

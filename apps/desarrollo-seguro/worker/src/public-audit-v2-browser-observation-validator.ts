@@ -466,7 +466,10 @@ function isStorageEntry(value: unknown): boolean {
 }
 
 function isThirdPartyRequest(value: unknown): boolean {
-  return isRecord(value) && hasExactKeys(value, THIRD_PARTY_KEYS) &&
+  if (!isRecord(value)) return false;
+  const endpointKeys = Object.hasOwn(value, "documentedEndpoint") ? ["documentedEndpoint"] : [];
+  return hasExactKeys(value, [...THIRD_PARTY_KEYS, ...endpointKeys]) &&
+    (endpointKeys.length === 0 || value.documentedEndpoint === "clarity_collect") &&
     isHostname(value.hostname) && typeof value.resourceType === "string" && RESOURCE_TYPE_PATTERN.test(value.resourceType) &&
     (value.statusCode === null || (Number.isInteger(value.statusCode) && (value.statusCode as number) >= 100 && (value.statusCode as number) <= 599)) &&
     OUTCOME_VALUES.includes(value.outcome) && typeof value.hasIdentifierParam === "boolean";
