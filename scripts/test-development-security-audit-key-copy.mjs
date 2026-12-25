@@ -73,6 +73,11 @@ try {
 
   // El despliegue invoca el auxiliar directamente: debe ser ejecutable.
   assert.ok((await stat(copyScript)).mode & 0o111, "el auxiliar debe tener permiso de ejecución");
+  // Con core.filemode=false el permiso en disco no llega al commit: en un repositorio se comprueba también el índice.
+  const tracked = spawnSync("git", ["-C", repositoryRoot, "ls-files", "-s", "--", "scripts/copy-development-security-secret.sh"], { encoding: "utf8" });
+  if (tracked.status === 0 && tracked.stdout !== "") {
+    assert.match(tracked.stdout, /^100755 /u, "el auxiliar debe estar versionado como ejecutable");
+  }
 
   // El despliegue debe usar el auxiliar y no copiar con install por ruta.
   const deploy = await readFile(deployScript, "utf8");
