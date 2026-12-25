@@ -38,27 +38,6 @@ export function isPublicAuditV2ConsentControlVisible(
   );
 }
 
-/**
- * Control mostrado, para descartar controles ocultos en el paso de rechazo (sin el tamaño mínimo de objetivo). Cuenta como
- * oculto: caja vacía, fuera de la anchura del viewport (p. ej. desplazado a -10000 px), opacidad efectiva 0, visibilidad
- * distinta de `visible`, o un elemento encima de su centro. Un control bajo el pliegue (desplazado en vertical) sigue
- * contando como mostrado: el clic del paso lo lleva a la vista. Fail-closed: sin viewport no se muestra.
- */
-export function isPublicAuditV2ControlShown(
-  measure: PublicAuditV2RejectControlMeasure,
-  viewport: PublicAuditV2Viewport | null,
-): boolean {
-  if (viewport === null) return false;
-  const { x, width, height } = measure.box;
-  const horizontallyInside = x < viewport.width && x + width > 0;
-  return (
-    width > 0 && height > 0 && horizontallyInside &&
-    measure.opacity > 0 &&
-    measure.visibility === "visible" &&
-    !measure.centerCovered
-  );
-}
-
 function intersectsViewport(box: PublicAuditV2RejectControlBox, viewport: PublicAuditV2Viewport): boolean {
   if (!(box.width > 0 && box.height > 0)) return false;
   return box.x < viewport.width && box.x + box.width > 0 && box.y < viewport.height && box.y + box.height > 0;

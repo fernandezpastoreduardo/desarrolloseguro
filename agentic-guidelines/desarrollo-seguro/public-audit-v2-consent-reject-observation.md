@@ -141,6 +141,14 @@ del banner (CookieYes «Reject All» y WebToffee «Rechazar»); en casarurallola
   `stage` (`before_click` o `before_verify`), `status`, `causeCode` (`capture_budget_exceeded` o `capture_protocol_failed`) y el recuento
   de nodos proyectados. Nunca contiene textos ni valores. El resultado `afterReject` sigue siendo `capture_failed`: el estado cerrado no
   cambia y el diagnóstico solo distingue la causa en el registro del worker.
+- Diagnóstico del paso de clic (B5): cuando no hay control localizado o el clic no se aplica o queda incierto, el paso escribe otra línea
+  JSON en stderr con `type: "public_audit_v2_reject_step"`, `outcome` (`control_not_found`, `click_not_applied` o `click_uncertain`),
+  `causeCode` (la causa cerrada de la acción de clic, o `null` si no hubo acción) y los recuentos `projectedNodes` y `controlNodes`
+  (nodos de botón o enlace). Nunca contiene textos, etiquetas ni valores de la página. El resultado sigue siendo el mismo.
+- Motivo del clic en `browserCodes` (INCREJ): el estado `click_not_applied` o `click_uncertain` del paso de rechazo lleva `causeCode`
+  (vocabulario cerrado de seis causas de la acción). El diagnóstico añade un código `control_action_*` junto al código del estado.
+  El mismo vocabulario sirve a aceptar o retirar mediante `diagnoseControlActionNotApplied`; hoy la canalización V2 no ejecuta esas
+  acciones (`accept_withdraw_not_attempted`), así que no hay productor que lo use todavía.
 - Criterios de aceptación adicionales:
   1. Opción `includeScreenshot: false`: no se toma captura, no cuenta su tope y `screenshot` es `null`.
   2. Proyección `reject_controls`: un botón al final de más de 256 nodos totales se captura; los nodos de otros roles se ignoran; más de 512 controles

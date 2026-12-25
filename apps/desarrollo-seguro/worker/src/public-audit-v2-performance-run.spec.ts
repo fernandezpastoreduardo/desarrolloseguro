@@ -3,7 +3,11 @@ import { parsePublicAuditPerformanceMeasurementsV1 } from "@desarrolloseguro/cor
 import type { PerformanceBudgetProfile } from "./public-audit-v2-performance-budget-types.js";
 import { PERFORMANCE_COLLECTOR_PROFILES } from "./public-audit-v2-performance-collector-profiles.js";
 import type { PublicAuditV2PerformanceProfileResult } from "./public-audit-v2-performance-collector-types.js";
-import { notMeasuredPerformanceRows, runPublicAuditV2PerformanceRun } from "./public-audit-v2-performance-run.js";
+import {
+  notMeasuredPerformanceRows,
+  runPublicAuditV2PerformanceRun,
+  runPublicAuditV2PerformanceRunDetailed,
+} from "./public-audit-v2-performance-run.js";
 
 /*
  * Ejecución de la etapa dentro del ejecutor (tarea 7b). Dobles del navegador y del colector: sin Chromium. La prueba
@@ -61,6 +65,57 @@ describe("runPublicAuditV2PerformanceRun", () => {
     ]);
     expect(() => parsePublicAuditPerformanceMeasurementsV1(rows, { evidenceRefs: [REFS.mobile, REFS.desktop] })).not.toThrow();
     expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it("el resultado detallado conserva el diagnóstico de cada perfil (código de fallo y clase de error)", async () => {
+    const { launcher } = fakeBrowser();
+    const collectProfile = vi.fn(async (options: { settings: { profile: PerformanceBudgetProfile } }) => ({
+      status: "not_measured_failed" as const,
+      profile: options.settings.profile,
+      throttling: PERFORMANCE_COLLECTOR_PROFILES[options.settings.profile].throttlingLabel,
+      usage: USAGE,
+      failureCode: "time_limit" as const,
+      errorClass: "timeout" as const,
+      captureIssue: null,
+      missingMetrics: [],
+    }));
+
+    const detailed = await runPublicAuditV2PerformanceRunDetailed({
+      targetUrl: "https://example.org/",
+      proxyUrl: PROXY,
+      observedAt: () => OBSERVED_AT,
+      createEvidenceRef: () => REFS.mobile,
+      now: () => 0,
+      launcher: launcher as never,
+      collectProfile: collectProfile as never,
+    });
+
+    expect(detailed.diagnostics.map(({ profile, code, failureCode, errorClass }) => ({ profile, code, failureCode, errorClass }))).toEqual([
+      { profile: "mobile", code: "collector_failed", failureCode: "time_limit", errorClass: "timeout" },
+      { profile: "desktop", code: "collector_failed", failureCode: "time_limit", errorClass: "timeout" },
+    ]);
+    expect(detailed.rows).toHaveLength(2);
+  });
+
+  it("si la ejecución falla, cada perfil recibe el diagnóstico run_failed sin mensaje", async () => {
+    const launcher = vi.fn(async () => {
+      throw new Error("chromium exploded with http://secret.example/path");
+    });
+
+    const detailed = await runPublicAuditV2PerformanceRunDetailed({
+      targetUrl: "https://example.org/",
+      proxyUrl: PROXY,
+      observedAt: () => OBSERVED_AT,
+      createEvidenceRef: () => REFS.mobile,
+      now: () => 0,
+      launcher: launcher as never,
+    });
+
+    expect(detailed.diagnostics.map(({ profile, code }) => ({ profile, code }))).toEqual([
+      { profile: "mobile", code: "run_failed" },
+      { profile: "desktop", code: "run_failed" },
+    ]);
+    expect(JSON.stringify(detailed.diagnostics)).not.toContain("secret.example");
   });
 
   it("si el navegador no se lanza, devuelve dos filas not_measured_failed sin lanzar", async () => {

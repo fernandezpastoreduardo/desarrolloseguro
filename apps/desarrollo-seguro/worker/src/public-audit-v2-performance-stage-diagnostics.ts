@@ -58,6 +58,14 @@ export function diagnosticFromProfileResult(
 }
 
 /**
+ * Diagnóstico de un perfil cuando falla la ejecución completa (lanzamiento del navegador, etapa o cierre): sin
+ * medición ni cupo, solo el código cerrado `run_failed`.
+ */
+export function runFailedDiagnostic(profile: PerformanceBudgetProfile): PerformanceStageProfileDiagnostic {
+  return { ...EMPTY_DIAGNOSTIC_FIELDS, profile, status: "not_measured_failed", code: "run_failed" };
+}
+
+/**
  * Diagnóstico de una excepción que escapa del colector o del presupuesto. Solo se conserva el código del error de
  * entrada del presupuesto; cualquier otro error se reduce a `collector_threw`, sin mensaje.
  */

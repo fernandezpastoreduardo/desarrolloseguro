@@ -1,3 +1,4 @@
+import { PUBLIC_AUDIT_ACCEPT_WITHDRAW_NOT_EXECUTED_CAUSE_V2 } from "@desarrolloseguro/core";
 import type { PublicAuditCaptureSourceCauseV2, PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core";
 import {
   createPublicAuditCaptureBundleV2,
@@ -61,6 +62,11 @@ export type PublicAuditBaselineCaptureInputV2 = {
 };
 
 const UNREACHED = "capture_observation_incomplete" as const;
+/** `accept_withdraw` no se ejecuta en esta versión (CUB2 A): sus fases accepted y after_withdrawal no son «sin observar». */
+const NOT_EXECUTED = PUBLIC_AUDIT_ACCEPT_WITHDRAW_NOT_EXECUTED_CAUSE_V2;
+function notExecutedPhaseOf(branch: Branch, phase: string): boolean {
+  return branch === "accept_withdraw" && (phase === "accepted" || phase === "after_withdrawal");
+}
 const CAPTURE_ATTRIBUTIONS: ReadonlyArray<readonly [Branch, string, string]> = [
   ["reject", "before_consent", "initial"],
   ["reject", "rejected", "after_action"],
@@ -94,8 +100,8 @@ export function createPublicAuditBaselineCaptureBundleV2(input: PublicAuditBasel
           branch: "accept_withdraw",
           phases: [
             baselinePhase("accept_withdraw", input),
-            unreachedPhase("accepted", ["after_action", "after_reload"]),
-            unreachedPhase("after_withdrawal", ["after_action", "after_reload"]),
+            unreachedPhase("accepted", ["after_action", "after_reload"], NOT_EXECUTED),
+            unreachedPhase("after_withdrawal", ["after_action", "after_reload"], NOT_EXECUTED),
           ],
         },
       ],
@@ -106,9 +112,10 @@ export function createPublicAuditBaselineCaptureBundleV2(input: PublicAuditBasel
       coverage: CAPTURE_ATTRIBUTIONS.map(([branch, phase, checkpoint]) => {
         const baseline = phase === "before_consent";
         const complete = baseline && input.http.state === "observed";
+        const cause = notExecutedPhaseOf(branch, phase) ? NOT_EXECUTED : UNREACHED;
         return {
           branch, phase, checkpoint, status: complete ? "complete" : "incomplete",
-          causeCode: complete ? null : UNREACHED,
+          causeCode: complete ? null : cause,
         };
       }),
       events: navigationEvents(input),
@@ -198,12 +205,16 @@ function attempted(input: PublicAuditBaselineCaptureInputV2): boolean {
   return [input.dns, input.tls, input.http, input.headers].some(({ state }) => state === "observed");
 }
 
-function unreachedPhase(phase: "rejected" | "accepted" | "after_withdrawal", checkpoints: string[]) {
-  const causes = { network: UNREACHED, dns: UNREACHED, tls: UNREACHED, headers: UNREACHED };
+function unreachedPhase(
+  phase: "rejected" | "accepted" | "after_withdrawal",
+  checkpoints: string[],
+  cause: typeof UNREACHED | typeof NOT_EXECUTED = UNREACHED,
+) {
+  const causes = { network: cause, dns: cause, tls: cause, headers: cause };
   return {
     phase,
     checkpoints: checkpoints.map((checkpoint) => ({
-      checkpoint, status: "incomplete" as const, observedAt: null, causeCode: UNREACHED, sourceCauses: causes,
+      checkpoint, status: "incomplete" as const, observedAt: null, causeCode: cause, sourceCauses: causes,
     })),
     sources: { network: "incomplete", dns: "incomplete", tls: "incomplete", headers: "incomplete" },
     causes,

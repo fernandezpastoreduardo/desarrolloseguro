@@ -46,6 +46,15 @@ describe("validateUpgradeLocation", () => {
     expect(validateUpgradeLocation("https://www.outside.example/", HOSTNAME, "/", ["/"], 301))
       .toBeUndefined();
   });
+
+  it("accepts an HTTPS upgrade to another host of the same registrable site, on the same path only", () => {
+    expect(validateUpgradeLocation(`https://shop.${HOSTNAME}/`, HOSTNAME, "/", ["/"], 301))
+      .toEqual({ hostname: `shop.${HOSTNAME}`, path: "/" });
+    expect(validateUpgradeLocation(`https://${HOSTNAME}.evil.example/`, HOSTNAME, "/", ["/"], 301))
+      .toBeUndefined();
+    expect(validateUpgradeLocation(`https://shop.${HOSTNAME}/en/`, HOSTNAME, "/", ["/"], 301))
+      .toBeUndefined();
+  });
 });
 
 describe("public HTTP response size bound", () => {

@@ -134,7 +134,7 @@ describe("colector de un perfil (tarea 6, punto d)", () => {
   it("pide navegar con el tiempo restante del perfil", async () => {
     const harness = run();
     await harness.collect();
-    expect(harness.state.navigations).toEqual([60_000]);
+    expect(harness.state.navigations).toEqual([65_000]);
   });
 
   it("una URL de destino no válida devuelve invalid_target sin abrir sesión", async () => {
@@ -214,14 +214,40 @@ describe("colector de un perfil (tarea 6, punto d)", () => {
     expect(result.missingMetrics).not.toContain("lcpMs");
   });
 
+  it("una carga que termina a 58,5 s (la más lenta medida) deja sitio a la ventana de 5 s y se mide", async () => {
+    const harness = run({
+      navigate: async (sinks, _timeout, clock) => {
+        sinks.bytes.recordReceivedBytes(1_000);
+        clock.now += 58_500;
+      },
+    });
+    expect(await harness.collect()).toMatchObject({ status: "measured" });
+  });
+
   it("el tiempo límite del perfil se trata como fallo y no como cupo (criterio 4)", async () => {
+    // Carga que termina a 61 s: quedan 4 s, menos que la ventana de 5 s, y no se mide a medias.
     const harness = run({
       navigate: async (_sinks, _timeout, clock) => {
-        clock.now += 59_000;
+        clock.now += 61_000;
       },
     });
     expect(await harness.collect()).toMatchObject({ status: "not_measured_failed", failureCode: "time_limit" });
     expect(harness.state.closed).toBe(1);
+  });
+
+  it("un error de navegación que coincide con el tiempo límite conserva su clase (no se pierde en time_limit)", async () => {
+    const timeout = Object.assign(new Error("navegación sin evento load"), { name: "TimeoutError" });
+    const harness = run({
+      navigate: async (_sinks, _timeout, clock) => {
+        clock.now += 65_001;
+        throw timeout;
+      },
+    });
+    expect(await harness.collect()).toMatchObject({
+      status: "not_measured_failed",
+      failureCode: "time_limit",
+      errorClass: "timeout",
+    });
   });
 
   it("agotar las peticiones del perfil produce not_measured_budget solo para ese perfil", async () => {

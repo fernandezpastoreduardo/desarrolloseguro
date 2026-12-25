@@ -19,6 +19,8 @@ export type PublicAuditIncompleteResultInputV2 = {
   browserDiagnostic?: PublicAuditV2BrowserDiagnostic;
   /** Diagnóstico de la etapa de consentimiento (spec «no aplica», sección 22). Ausente con la bandera apagada. */
   consentDiagnosis?: PublicAuditV2ConsentDiagnosis;
+  /** CUB2 C: dos candidatos a rechazar en el mismo gestor, con la bandera encendida. Ausente o falso: el informe no cambia. */
+  rejectAmbiguityLimitation?: boolean;
   createId: () => string;
   /** Etapa de consentimiento publicable (T5c). Ausente con la bandera apagada. */
   consentStage?: PublicAuditPublishedConsentStageV2;
@@ -47,12 +49,14 @@ export function assembleIncompleteProcessorResultV2(input: PublicAuditIncomplete
     ...(measurement.transportHttpHomepage === undefined ? {} : { transportHttpHomepage: measurement.transportHttpHomepage }),
     ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
     ...(consentObservationCause === null ? {} : { consentObservationCause }),
+    ...(input.rejectAmbiguityLimitation === undefined ? {} : { rejectAmbiguityLimitation: input.rejectAmbiguityLimitation }),
     ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
     ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
   });
   return {
-    outcome: "incomplete",
+    // El estado del run decide el resultado: `complete` cuando la observación esencial está completa (Luna informativa).
+    outcome: run.status === "complete" ? "ready_for_persistence" : "incomplete",
     analysisId: measurement.analysisId,
     runId: measurement.runId,
     requestId: measurement.requestId,

@@ -1,5 +1,8 @@
 import type { CDPSession } from "playwright";
-import { executePublicAuditConsentControlActionV1 } from "./public-audit-consent-control-action-v1.js";
+import {
+  executePublicAuditConsentControlActionV1,
+  type PublicAuditConsentControlActionCauseV1,
+} from "./public-audit-consent-control-action-v1.js";
 import {
   capturePublicAuditConsentUiV1,
   type PublicAuditConsentUiCaptureV1,
@@ -16,15 +19,13 @@ import type {
 } from "./public-audit-v2-browser-observation-types.js";
 import { PageLoadWatch } from "./public-audit-v2-browser-page-load-watch.js";
 import { projectCookies, readWebStorage } from "./public-audit-v2-browser-state-readers.js";
-import { locatePublicAuditV2RejectControl, type PublicAuditV2RejectControlLocation } from "./public-audit-v2-consent-reject-locator.js";
-import { isPublicAuditV2ControlShown } from "./public-audit-v2-consent-reject-visibility.js";
-import { createDivAwareConsentControlPage } from "./public-audit-v2-div-control-page.js";
+import { resolvePublicAuditV2ConsentLocatorV2Enabled } from "./public-audit-v2-browser-config.js";
+import { describePublicAuditV2RejectAmbiguity } from "./public-audit-v2-consent-reject-ambiguity.js";
 import {
-  validateConsentLunaRejectProposal,
-  type PublicAuditV2ConsentLunaInterpreter,
-} from "./public-audit-v2-consent-luna-fallback.js";
-import { processConsentLunaBudget, type ConsentLunaBudget } from "./public-audit-v2-consent-luna-limits.js";
-import { findConsentContainerOpeners } from "./public-audit-v2-consent-opener.js";
+  isPublicAuditV2RejectControlCandidateNode,
+  locatePublicAuditV2RejectControl,
+} from "./public-audit-v2-consent-reject-locator.js";
+import { createDivAwareConsentControlPage } from "./public-audit-v2-div-control-page.js";
 import { readDivRejectControlTargets, type DivRejectControlTarget } from "./public-audit-v2-div-control-reader.js";
 
 /**
@@ -43,10 +44,22 @@ const REJECT_INTENT = "reject_consent";
  */
 const REJECT_CAPTURE_OPTIONS = {
   includeDomIds: true,
-  includeMeasures: true,
   includeScreenshot: false,
   projection: "reject_controls",
 } as const;
+
+/**
+ * Opciones de captura del paso. Con la bandera del localizador V2 (CUB2) encendida, además se mide la visibilidad, la
+ * cobertura y el mecanismo de los botones y enlaces candidatos. Apagada, son exactamente las de siempre.
+ */
+function rejectCaptureOptions(locatorV2: boolean) {
+  return locatorV2
+    ? { ...REJECT_CAPTURE_OPTIONS, measureControls: { select: isPublicAuditV2RejectControlCandidateNode } }
+    : REJECT_CAPTURE_OPTIONS;
+}
+
+/** Opciones de la fábrica del paso. Sin valor explícito, la bandera se lee del entorno del proceso. */
+export type PublicAuditV2RejectStepOptions = { consentLocatorV2?: boolean };
 
 /** Diagnóstico seguro de una captura no completa: solo estado, causa cerrada y recuento. Nunca datos de la página. */
 export type PublicAuditV2RejectCaptureDiagnostic = {
@@ -58,49 +71,44 @@ export type PublicAuditV2RejectCaptureDiagnostic = {
   projectedNodes: number;
 };
 
+/**
+ * B5: diagnóstico del paso de clic. Conserva la causa cerrada de la acción (`causeCode`) y, si no hay control, solo
+ * recuentos de la proyección. Nunca textos, etiquetas ni valores de la página. `causeCode` es null sin acción.
+ */
+export type PublicAuditV2RejectStepDiagnostic = {
+  type: "public_audit_v2_reject_step";
+  outcome: "control_not_found" | "click_not_applied" | "click_uncertain";
+  causeCode: PublicAuditConsentControlActionCauseV1 | null;
+  /** Nodos proyectados (incluidos los candidatos sin rol verificados). */
+  projectedNodes: number;
+  /** Nodos de la proyección con rol de botón o enlace. */
+  controlNodes: number;
+};
+
+export type PublicAuditV2RejectDiagnostic = PublicAuditV2RejectCaptureDiagnostic | PublicAuditV2RejectStepDiagnostic;
+
 /** Escritor del diagnóstico. Por defecto escribe una línea JSON en stderr, como el resto de diagnósticos del worker. */
-export type PublicAuditV2RejectDiagnosticWriter = (diagnostic: PublicAuditV2RejectCaptureDiagnostic) => void;
+export type PublicAuditV2RejectDiagnosticWriter = (diagnostic: PublicAuditV2RejectDiagnostic) => void;
 
 const writeStderrDiagnostic: PublicAuditV2RejectDiagnosticWriter = (diagnostic) => {
   process.stderr.write(`${JSON.stringify(diagnostic)}\n`);
 };
 
-/** Opciones de la fábrica. `retryDelayMs` (750 ms por defecto) solo se cambia en pruebas. */
-export type PublicAuditV2RejectStepOptions = {
-  retryDelayMs?: number;
-  /** Respaldo con Luna (spec 2026-12-24). Apagado salvo `enabled: true`; el entrypoint lo activa con la bandera de entorno. */
-  consentLuna?: ConsentLunaSettings;
-};
-
-/** Respaldo con Luna: bandera, intérprete inyectado y presupuesto (por defecto, el del proceso). */
-type ConsentLunaSettings = { enabled: boolean; interpret: PublicAuditV2ConsentLunaInterpreter; budget?: ConsentLunaBudget };
-
-type RejectStepSettings = { retryDelayMs: number; consentLuna: ConsentLunaSettings | undefined };
-
-/** Intentos antes del clic: 1 inicial y 2 reintentos (spec «Recuperación acotada antes del clic»). */
-const MAX_LOCATE_ATTEMPTS = 3;
-const DEFAULT_LOCATE_RETRY_DELAY_MS = 750;
-/** Estados previos al clic que se reintentan. Nunca se reintenta tras un clic. */
-const RETRYABLE_BEFORE_CLICK: ReadonlyArray<PublicAuditV2AfterReject["status"]> = ["control_not_found", "control_ambiguous", "capture_failed"];
-
 /** Fábrica inyectable en el entrypoint: crea el paso posterior al rechazo para una observación. */
 export function createPublicAuditV2RejectAfterObserve(
   now: () => Date = () => new Date(),
   writeDiagnostic: PublicAuditV2RejectDiagnosticWriter = writeStderrDiagnostic,
-  options: PublicAuditV2RejectStepOptions = {},
+  options: PublicAuditV2RejectStepOptions = { consentLocatorV2: resolvePublicAuditV2ConsentLocatorV2Enabled(process.env) },
 ): PublicAuditV2AfterObserve {
-  const settings: RejectStepSettings = {
-    retryDelayMs: options.retryDelayMs ?? DEFAULT_LOCATE_RETRY_DELAY_MS,
-    consentLuna: options.consentLuna,
-  };
-  return (context) => runRejectStep(context, now, writeDiagnostic, settings);
+  const locatorV2 = options.consentLocatorV2 === true;
+  return (context) => runRejectStep(context, now, writeDiagnostic, locatorV2);
 }
 
 async function runRejectStep(
   context: PublicAuditV2AfterObserveContext,
   now: () => Date,
   writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
-  settings: RejectStepSettings,
+  locatorV2: boolean,
 ): Promise<PublicAuditV2AfterReject> {
   const deadline = performance.now() + context.remainingMs;
   let session: CDPSession;
@@ -110,164 +118,10 @@ async function runRejectStep(
     return { status: "capture_failed" };
   }
   try {
-    return await rejectAndRead(context, session, deadline, now, writeDiagnostic, settings);
+    return await rejectAndRead(context, session, deadline, now, writeDiagnostic, locatorV2);
   } finally {
     await session.detach().catch(() => undefined);
   }
-}
-
-type LocatedControl = {
-  capture: PublicAuditConsentUiCaptureV1;
-  divTargets: ReadonlyArray<DivRejectControlTarget>;
-  nodes: PublicAuditConsentUiCaptureV1["nodes"];
-  location: Extract<PublicAuditV2RejectControlLocation, { status: "found" }>;
-  node: PublicAuditConsentUiCaptureV1["nodes"][number];
-};
-type LocateOutcome = {
-  kind: "located";
-  located: LocatedControl;
-} | {
-  kind: "failed";
-  status: "capture_failed" | "control_not_found" | "control_ambiguous" | "click_not_applied" | "click_uncertain";
-  /** Última captura completa sin rechazo, para buscar el control de apertura sin volver a capturar. */
-  snapshot?: { capture: PublicAuditConsentUiCaptureV1; divTargets: ReadonlyArray<DivRejectControlTarget>; nodes: PublicAuditConsentUiCaptureV1["nodes"] };
-};
-
-/** Intención del clic de apertura de opciones (segundo nivel). Solo admitida en ese paso. */
-const OPEN_INTENT = "open_consent_options";
-
-/**
- * Rechazo en segundo nivel (spec 2026-12-24). Solo si el localizador no encuentra rechazo y la captura tiene exactamente un
- * control de apertura del vocabulario aprobado: un clic de apertura, una captura nueva y, si hay un único rechazo, el
- * localizador habitual. Nunca hay un segundo clic de apertura.
- */
-async function openSecondLevel(
-  context: PublicAuditV2AfterObserveContext,
-  session: CDPSession,
-  deadline: number,
-  outcome: LocateOutcome,
-  writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
-): Promise<LocateOutcome> {
-  if (outcome.kind === "located" || outcome.status !== "control_not_found" || outcome.snapshot === undefined) return outcome;
-  const { page, signal } = context;
-  if (signal.aborted || deadline - performance.now() <= 0) return outcome;
-
-  const { capture, nodes } = outcome.snapshot;
-  let divTargets = outcome.snapshot.divTargets;
-  // Solo controles de apertura dentro de un contenedor de consentimiento detectado (fallo cerrado).
-  const openers = await findConsentContainerOpeners(page, nodes);
-  const opener = openers.length === 1 ? openers[0] : undefined;
-  if (opener === undefined) return outcome;
-
-  const action = await executePublicAuditConsentControlActionV1({
-    page: createDivAwareConsentControlPage({ page, session, viewport: () => capture.viewport, targets: () => divTargets }),
-    currentCapture: { ...capture, nodes },
-    selection: { intent: OPEN_INTENT, role: opener.role, label: opener.label, nodeIndex: opener.nodeIndex },
-    allowedIntents: [OPEN_INTENT],
-    expectedPhase: "before_consent",
-    captureCurrent: async () => {
-      const current = await capturePublicAuditConsentUiV1({ page, session, ...REJECT_CAPTURE_OPTIONS });
-      if (current.status !== "complete") writeDiagnostic(captureDiagnostic("before_verify", current));
-      divTargets = await readDivRejectControlTargets(session, current.viewport);
-      return { ...current, nodes: withDivTargets(current.nodes, divTargets) };
-    },
-    signal,
-  });
-  if (action.status === "not_applied") return { kind: "failed", status: "click_not_applied" };
-  if (action.status === "uncertain") return { kind: "failed", status: "click_uncertain" };
-  // Tras la apertura: una sola captura nueva. Sin rechazo visible, el resultado es control_not_found.
-  return await captureAndLocate(context, session, writeDiagnostic);
-}
-
-/** Una pasada de captura, lectura de candidatos sin rol y localización. No hace clic. */
-async function captureAndLocate(
-  context: PublicAuditV2AfterObserveContext,
-  session: CDPSession,
-  writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
-): Promise<LocateOutcome> {
-  const { page } = context;
-  const capture = await capturePublicAuditConsentUiV1({ page, session, ...REJECT_CAPTURE_OPTIONS });
-  if (capture.status !== "complete") {
-    writeDiagnostic(captureDiagnostic("before_click", capture));
-    return { kind: "failed", status: "capture_failed" };
-  }
-
-  // Controles sin rol (DIV con texto de consentimiento dentro de un contenedor de cookies visible): se añaden como nodos de
-  // botón verificados en la página. Un fallo de lectura de esos candidatos no aborta: simplemente no aportan candidatos.
-  const divTargets = await readDivRejectControlTargets(session, capture.viewport);
-  const nodes = withDivTargets(shownNodes(capture.nodes, capture.viewport), divTargets);
-  const location = locatePublicAuditV2RejectControl(nodes);
-  if (location.status === "not_found") {
-    return { kind: "failed", status: "control_not_found", snapshot: { capture, divTargets, nodes } };
-  }
-  if (location.status === "ambiguous") return { kind: "failed", status: "control_ambiguous" };
-  const node = nodes[location.nodeIndex];
-  if (node === undefined) return { kind: "failed", status: "capture_failed" };
-  return { kind: "located", located: { capture, divTargets, nodes, location, node } };
-}
-
-/**
- * Reintenta la captura y la localización antes del clic, como mucho `MAX_LOCATE_ATTEMPTS` veces, con pausa de
- * `retryDelayMs`. No reintenta si el presupuesto no alcanza para la pausa ni si la observación se ha detenido.
- */
-async function locateWithRetries(
-  context: PublicAuditV2AfterObserveContext,
-  session: CDPSession,
-  deadline: number,
-  writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
-  retryDelayMs: number,
-): Promise<LocateOutcome> {
-  let outcome = await captureAndLocate(context, session, writeDiagnostic);
-  for (let attempt = 1; outcome.kind === "failed" && attempt < MAX_LOCATE_ATTEMPTS; attempt++) {
-    if (!RETRYABLE_BEFORE_CLICK.includes(outcome.status)) break;
-    if (context.signal.aborted || deadline - performance.now() <= retryDelayMs) break;
-    await new Promise<void>((resolve) => setTimeout(resolve, retryDelayMs));
-    if (context.signal.aborted) break;
-    outcome = await captureAndLocate(context, session, writeDiagnostic);
-  }
-  return outcome;
-}
-
-/**
- * Respaldo con Luna (spec 2026-12-24). Solo tras `control_not_found` o `control_ambiguous`, sin clic previo, con una captura
- * completa con pantalla y una única llamada. Una propuesta válida sustituye al localizador determinista; cualquier otro caso
- * conserva el resultado anterior sin clic.
- */
-async function locateWithConsentLuna(
-  context: PublicAuditV2AfterObserveContext,
-  session: CDPSession,
-  deadline: number,
-  outcome: LocateOutcome,
-  writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
-  luna: ConsentLunaSettings | undefined,
-): Promise<LocateOutcome> {
-  if (outcome.kind === "located" || luna === undefined || !luna.enabled) return outcome;
-  if (outcome.status !== "control_not_found" && outcome.status !== "control_ambiguous") return outcome;
-  const remainingMs = deadline - performance.now();
-  if (context.signal.aborted || remainingMs <= 0) return outcome;
-
-  const capture = await capturePublicAuditConsentUiV1({ page: context.page, session, ...REJECT_CAPTURE_OPTIONS, includeScreenshot: true });
-  if (capture.status !== "complete" || capture.screenshot === null) {
-    writeDiagnostic(captureDiagnostic("before_click", capture));
-    return outcome;
-  }
-  // Una única reserva por análisis, con la captura dentro del tope de bytes y del cupo diario. Sin reserva, no hay llamada.
-  const reservation = (luna.budget ?? processConsentLunaBudget).forAnalysis().reserve(capture.screenshot.byteLength);
-  if (!reservation.ok) return outcome;
-  const interpretation = await luna.interpret(capture, { signal: context.signal, timeoutMs: remainingMs });
-  const proposal = validateConsentLunaRejectProposal(interpretation, capture);
-  const node = proposal === null ? undefined : capture.nodes[proposal.nodeIndex];
-  if (proposal === null || node === undefined) return outcome;
-  return {
-    kind: "located",
-    located: {
-      capture,
-      divTargets: [],
-      nodes: capture.nodes,
-      location: { status: "found", nodeIndex: proposal.nodeIndex, role: proposal.role },
-      node,
-    },
-  };
 }
 
 async function rejectAndRead(
@@ -276,15 +130,36 @@ async function rejectAndRead(
   deadline: number,
   now: () => Date,
   writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
-  settings: RejectStepSettings,
+  locatorV2: boolean,
 ): Promise<PublicAuditV2AfterReject> {
   const { page, signal } = context;
-  const retried = await locateWithRetries(context, session, deadline, writeDiagnostic, settings.retryDelayMs);
-  const opened = await openSecondLevel(context, session, deadline, retried, writeDiagnostic);
-  const outcome = await locateWithConsentLuna(context, session, deadline, opened, writeDiagnostic, settings.consentLuna);
-  if (outcome.kind === "failed") return { status: outcome.status };
-  const { capture, nodes, location, node } = outcome.located;
-  let divTargets = outcome.located.divTargets;
+  const captureOptions = rejectCaptureOptions(locatorV2);
+  const capture = await capturePublicAuditConsentUiV1({ page, session, ...captureOptions });
+  if (capture.status !== "complete") {
+    writeDiagnostic(captureDiagnostic("before_click", capture));
+    return { status: "capture_failed" };
+  }
+
+  // Controles sin rol (DIV con texto de consentimiento dentro de un contenedor de cookies visible): se añaden como nodos de
+  // botón verificados en la página. Un fallo de lectura de esos candidatos no aborta: simplemente no aportan candidatos.
+  let divTargets = await readDivRejectControlTargets(session, capture.viewport);
+  const nodes = withDivTargets(capture.nodes, divTargets);
+  // CUB2: con la bandera encendida la visibilidad medida se evalúa contra el viewport de la captura; apagada, el localizador
+  // y la descripción usan `null` como siempre (sin viewport, ningún nodo medido cuenta).
+  const viewport = locatorV2 ? capture.viewport : null;
+  const location = locatePublicAuditV2RejectControl(nodes, viewport);
+  if (location.status === "not_found") {
+    writeDiagnostic(stepDiagnostic("control_not_found", null, nodes));
+    return { status: "control_not_found" };
+  }
+  if (location.status === "ambiguous") {
+    // CUB2: recuento y criterio cerrados (sin textos ni ids). Mismo argumento que el localizador, para que el detalle
+    // describa exactamente la decisión tomada. Si no se puede describir, queda el estado solo.
+    const ambiguity = describePublicAuditV2RejectAmbiguity(nodes, viewport);
+    return ambiguity === null ? { status: "control_ambiguous" } : { status: "control_ambiguous", ambiguity };
+  }
+  const node = nodes[location.nodeIndex];
+  if (node === undefined) return { status: "capture_failed" };
 
   const remainingMs = deadline - performance.now();
   if (remainingMs <= 0 || signal.aborted) return { status: "reading_failed" };
@@ -314,15 +189,21 @@ async function rejectAndRead(
       allowedIntents: [REJECT_INTENT],
       expectedPhase: "before_consent",
       captureCurrent: async () => {
-        const current = await capturePublicAuditConsentUiV1({ page, session, ...REJECT_CAPTURE_OPTIONS });
+        const current = await capturePublicAuditConsentUiV1({ page, session, ...captureOptions });
         if (current.status !== "complete") writeDiagnostic(captureDiagnostic("before_verify", current));
         divTargets = await readDivRejectControlTargets(session, current.viewport);
         return { ...current, nodes: withDivTargets(current.nodes, divTargets) };
       },
       signal,
     });
-    if (action.status === "not_applied") return { status: "click_not_applied" };
-    if (action.status === "uncertain") return { status: "click_uncertain" };
+    if (action.status === "not_applied") {
+      writeDiagnostic(stepDiagnostic("click_not_applied", action.causeCode, nodes));
+      return { status: "click_not_applied", causeCode: action.causeCode };
+    }
+    if (action.status === "uncertain") {
+      writeDiagnostic(stepDiagnostic("click_uncertain", action.causeCode, nodes));
+      return { status: "click_uncertain", causeCode: action.causeCode };
+    }
 
     watch.markLoaded();
     const loadOutcome = await watch.waitForLoad();
@@ -349,28 +230,26 @@ async function withCookielessAfterReject(
   return { ...result, cookielessIdentifier: await context.measureCookielessAfterReject() };
 }
 
-/**
- * Descarta los botones y enlaces medidos que no se muestran (fuera de pantalla, opacos, invisibles o tapados) y quita la
- * medición de los que sí se muestran, para que el localizador no les aplique el tamaño mínimo de objetivo. Un nodo sin
- * medición (`undefined` o `null`) se conserva tal cual.
- */
-function shownNodes(
-  nodes: PublicAuditConsentUiCaptureV1["nodes"],
-  viewport: PublicAuditConsentUiCaptureV1["viewport"],
-): PublicAuditConsentUiCaptureV1["nodes"] {
-  return nodes.flatMap((node) => {
-    if (node.measure === undefined || node.measure === null) return [node];
-    if (!isPublicAuditV2ControlShown(node.measure, viewport)) return [];
-    return [{ ...node, measure: undefined }];
-  });
-}
-
 /** Añade a los nodos de la captura los candidatos sin rol verificados, como botones con su etiqueta del vocabulario. */
 function withDivTargets(
   nodes: PublicAuditConsentUiCaptureV1["nodes"],
   targets: ReadonlyArray<DivRejectControlTarget>,
 ): PublicAuditConsentUiCaptureV1["nodes"] {
   return [...nodes, ...targets.map((target) => ({ role: "button", text: target.label, states: {} }))];
+}
+
+function stepDiagnostic(
+  outcome: PublicAuditV2RejectStepDiagnostic["outcome"],
+  causeCode: PublicAuditV2RejectStepDiagnostic["causeCode"],
+  nodes: PublicAuditConsentUiCaptureV1["nodes"],
+): PublicAuditV2RejectStepDiagnostic {
+  return {
+    type: "public_audit_v2_reject_step",
+    outcome,
+    causeCode,
+    projectedNodes: nodes.length,
+    controlNodes: nodes.filter((node) => node.role === "button" || node.role === "link").length,
+  };
 }
 
 function captureDiagnostic(

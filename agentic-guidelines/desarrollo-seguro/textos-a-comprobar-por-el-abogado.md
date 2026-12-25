@@ -100,6 +100,14 @@ ERR-1 resuelto por el dictamen n.º 33, decidido por el abogado; sustituye al te
 | ERR-1 | Debajo se muestra una causa | El análisis se ha parado antes de terminar. La causa indicada aparece a continuación. Puedes pulsar «Reintentar» para empezar uno nuevo. | Resuelto. |
 | ERR-1 | Debajo solo se dice que la causa no se pudo determinar | El análisis se ha parado antes de terminar. Puedes pulsar «Reintentar» para empezar uno nuevo. | Resuelto. |
 
+## Informe V2: análisis asistido omitido (EE1, 2026-12-24)
+
+Fuente: `web/src/public-audit-v2/report/public-audit-report-copy.ts`, entrada `assisted_analysis_not_available`. Se ve en la etapa «Análisis asistido» omitida de la cobertura de los informes nuevos. Sin Luna en esta versión: no es «No evaluada» (ese texto es del dictamen n.º 37 y no aplica aquí).
+
+| Id | Cuándo se ve | Literal provisional | Estado |
+|---|---|---|---|
+| AA-1 | Causa de «Análisis asistido» omitido, sin Luna | El análisis asistido no forma parte de esta versión del informe; no afecta a la nota. | Provisional. |
+
 ## Progreso V2: pasos reales y tiempos (V34, 2026-12-24)
 
 Fuente: `web/src/public-audit-v2/progress/progress-copy.ts` y `progress-meta.ts`. Especificación: `public-audit-v2-progress-steps.md`. Las descripciones de «Captura», «Consentimiento» e «Informe» no cambian.
@@ -111,6 +119,19 @@ Fuente: `web/src/public-audit-v2/progress/progress-copy.ts` y `progress-meta.ts`
 | PR-3 | Panel con «Conexión» en curso | Estamos conectando con la web: comprobamos que el dominio existe, la abrimos y medimos la conexión y las cabeceras. | Provisional. |
 | PR-4 | Paso con un fallo publicado | Este paso no se ha podido completar. | Provisional. |
 | PR-5 | Cabecera al terminar | Empezó a las HH:MM · terminó a las HH:MM · duró X min YY s | Provisional. |
+
+
+## Diagnóstico de la rama aceptar y retirar y del control de rechazo ambiguo (CUB2, 2026-12-25)
+
+Provisionales, llanos y sin cifras. Aún no se muestran en la interfaz: se anotan para revisión antes de publicar.
+
+| Id | Cuándo se ve | Literal | Estado |
+|---|---|---|---|
+| CUB-1 | Rama aceptar y retirar en el informe | No se ha ejecutado en esta versión. No afecta a la nota ni a la integridad del informe. | Provisional. |
+| CUB-2 | Rechazo con varios botones posibles | No se ha podido identificar un único botón para rechazar. No se ha pulsado ninguno. | Provisional. |
+| CUB-3 | Etapa de rechazo sin resolver | No ha sido posible completar esta comprobación con la información obtenida. Se conserva la lectura inicial. | Provisional. Texto del dictamen 37 con la lectura inicial añadida. |
+| CUB-4 | Causa de las fases «aceptada» y «retirada» de la rama aceptar y retirar (observaciones del informe) | No se ha ejecutado en esta versión. | Provisional. Visible en la web desde CUB2 A2; no cambia la nota ni el estado del informe. |
+
 ## Entrada de `/app/v2/`: botón y errores del dominio (ENT1, 2026-12-24)
 
 Textos de interfaz sin contenido legal, sin comprobar. Fuente: `apps/desarrollo-seguro/web/src/public-audit-v2/copy/request-view-copy.ts`. Los textos de «%» y de nombres reservados no cambian.
@@ -151,3 +172,4 @@ Abiertas, con el valor que el código aplica hoy:
 | TOP-3 | Sin etapa de consentimiento publicada (no hay motivo que comprobar) | Sin tope; el hallazgo cuenta en la dimensión. Dictamen 37 punto 1: «candidato o no concluyente». | ¿Confirma que sin etapa no hay tope, en lugar de 50? |
 | TOP-4 | Mecanismo visible | Solo el motivo `consent_control_located` cuenta como mecanismo visible (tope 50). Los demás controles ambiguos caen en «indeterminada» (TOP-2). | ¿Es suficiente con ese motivo? |
 | TOP-5 | Reproducibilidad del 39 | Sin dos cargas concordantes con cookies no exentas no hay 39 ni 50 (sin tope). | ¿Confirma que una ausencia sin reproducibilidad es «sin tope» y no 50? |
+>

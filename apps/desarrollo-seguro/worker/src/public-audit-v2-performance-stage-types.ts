@@ -47,7 +47,8 @@ export type PerformanceStageDiagnosticCode =
   | "collector_failed"
   | "score_unavailable"
   | "budget_input_invalid"
-  | "collector_threw";
+  | "collector_threw"
+  | "run_failed";
 
 /** Diagnóstico seguro de un perfil: códigos cerrados y cifras de consumo. */
 export type PerformanceStageProfileDiagnostic = {

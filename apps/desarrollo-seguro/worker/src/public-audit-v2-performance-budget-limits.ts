@@ -13,8 +13,13 @@ import {
 export const PERFORMANCE_BUDGET_DEFAULT_PROFILE_MAX_REQUESTS = 500;
 /** Bytes recibidos por perfil (24 MiB). */
 export const PERFORMANCE_BUDGET_DEFAULT_PROFILE_MAX_RECEIVED_BYTES = 24 * 1024 * 1024;
-/** Tiempo límite de cada perfil desde su inicio (60 s). */
-export const PERFORMANCE_BUDGET_DEFAULT_PROFILE_MAX_ELAPSED_MS = 60_000;
+/**
+ * Tiempo límite de cada perfil desde su inicio (65 s). Antes 60 s: en laboratorio (heraldo.es y talentoypersonas.com,
+ * 3 pasadas cada uno, móvil) la carga terminaba entre 57,2 y 58,4 s, y la ventana de observación de 5 s
+ * (`PUBLIC_AUDIT_V2_PERFORMANCE_OBSERVATION_TAIL_MS`) no cabía: el perfil devolvía `time_limit` sin medir.
+ * 65 s = 58,4 s (peor carga medida) + 5 s de ventana + ~1,6 s de margen.
+ */
+export const PERFORMANCE_BUDGET_DEFAULT_PROFILE_MAX_ELAPSED_MS = 65_000;
 /** Peticiones del agregado de la etapa, con los dos perfiles juntos. */
 export const PERFORMANCE_BUDGET_DEFAULT_STAGE_MAX_REQUESTS = 1_000;
 /** Bytes recibidos del agregado de la etapa (48 MiB). */

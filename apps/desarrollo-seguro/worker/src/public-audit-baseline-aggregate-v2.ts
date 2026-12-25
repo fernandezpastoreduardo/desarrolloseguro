@@ -54,6 +54,11 @@ export type PublicAuditBaselineAggregateInputV2 = {
    * `public-audit-v2-observation-causes.md`, sección 3). Ausente: la causa sigue siendo `consent_observation_failed`.
    */
   consentObservationCause?: ConsentBrowserCauseV2;
+  /**
+   * CUB2 C: dos controles candidatos a rechazar en el mismo gestor. Ausente o `false` (bandera apagada): el informe no
+   * cambia. `true`: se declara la limitación `consent_reject_control_ambiguous` sobre el control de consentimiento.
+   */
+  rejectAmbiguityLimitation?: boolean;
   /** Nota V3 (T5b). Ausente o apagada, el informe no cambia. */
   scoreV3?: PublicAuditScoreV3PublicationOption;
   /** Señal interna de la etapa de ausencia (spec T5c). Solo alimenta la nota V3; no entra en el informe. */
@@ -63,6 +68,8 @@ export type PublicAuditBaselineAggregateInputV2 = {
 };
 
 const UNREACHED = "capture_observation_incomplete";
+/** Causa de la etapa «Análisis asistido» omitida en esta versión (sin Luna). */
+const ASSISTED_ANALYSIS_NOT_AVAILABLE = "assisted_analysis_not_available";
 
 function consentStageCauseOf(motive: string, browserCause: ConsentBrowserCauseV2 | undefined): string {
   return motive === "observation_failed" && browserCause !== undefined ? browserCause : `consent_${motive}`;
@@ -86,8 +93,14 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
   // Navegador completo: la etapa de consentimiento se publicó, no hubo causa de captura y la carga inicial se observó.
   const browserComplete = consent !== undefined && input.captureCauseCode === undefined && capture.browser !== undefined &&
     (!rejectObservationRequired || capture.browserAfterReject !== undefined) && baselineObserved;
+  const rejectAmbiguity = input.rejectAmbiguityLimitation === true;
+  const captureObservedWithoutAcceptWithdraw = input.captureCauseCode === undefined && capture.browser !== undefined &&
+    (!rejectObservationRequired || capture.browserAfterReject !== undefined) && baselineObserved;
   const consentComplete = browserComplete && consent.status !== "indeterminate";
   const essentialComplete = checksComplete && consentComplete;
+  // Luna está fuera del MVP: es una etapa informativa de peso cero. Con la observación esencial completa el run es
+  // `complete`; Luna no vuelve provisional la nota (dictamen 37 §8).
+  const runStatus = essentialComplete ? "complete" as const : "incomplete" as const;
   // Sin etapa publicada la causa del consentimiento es la genérica de siempre; con etapa, la del navegador o la de la etapa.
   const consentCause = consent === undefined ? UNREACHED
     : browserComplete ? consentStageCauseOf(consent.motive, input.consentObservationCause)
@@ -95,16 +108,20 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
   const stages: PublicAuditRunV2["stages"] = [
     { stage: "target_resolution", state: "complete" },
     { stage: "navigation", state: "complete" },
-    // La captura completa incluye los checkpoints de aceptación y retirada, que el navegador no observa: la etapa queda
-    // incompleta con su causa real aunque la observación esencial sea completa.
-    { stage: "capture", state: "incomplete", causeCode: input.captureCauseCode ?? UNREACHED },
+    // CUB2 A3: si lo único que falta es la rama aceptar y retirar (no ejecutada en esta versión), la captura observada
+    // (carga inicial y rechazo) queda completa. Cualquier otra causa mantiene la etapa incompleta con su causa real.
+    captureObservedWithoutAcceptWithdraw
+      ? { stage: "capture", state: "complete" }
+      : { stage: "capture", state: "incomplete", causeCode: input.captureCauseCode ?? UNREACHED },
     consentComplete
       ? { stage: "consent", state: "complete" }
       : { stage: "consent", state: "incomplete", causeCode: consentCause },
     checksComplete
       ? { stage: "deterministic_checks", state: "complete" }
       : { stage: "deterministic_checks", state: "incomplete", causeCode: "baseline_source_unavailable" },
-    { stage: "luna_analysis", state: "skipped", causeCode: UNREACHED },
+    // Luna está fuera de esta versión: su causa es propia y no la de la captura (texto aprobado en
+    // textos-a-comprobar-por-el-abogado.md). Los informes antiguos con la causa de captura siguen siendo válidos.
+    { stage: "luna_analysis", state: "skipped", causeCode: ASSISTED_ANALYSIS_NOT_AVAILABLE },
     { stage: "persistence", state: "complete" },
   ];
   const composeRun = (sources: PublicAuditRunV2["sources"]): PublicAuditRunComposerV2Result => composePublicAuditRunV2({
@@ -115,9 +132,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     hostname: capture.requestedHostname,
     startedAt: input.startedAt,
     completedAt: input.completedAt,
-    // El contrato exige Luna completo para `status: "complete"`; con Luna fuera del MVP el estado queda `incomplete` y la
-    // observación esencial puede ser `complete` (lo que usa scoreV3).
-    status: "incomplete",
+    status: runStatus,
     profileVersion: PROFILE_VERSION,
     deterministicRulesVersion: RULES_VERSION,
     lunaModelVersion: null,
@@ -228,9 +243,20 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     factGroups,
     sources: legal.sources,
     legalConsequences: legal.legalConsequences,
-    diagnostics: { policyVersion: "public-audit-diagnostics-v1", diagnostics: [], limitations: [] },
-    limitations: [],
-    summaryCode: summaryCodeFor(findings),
+    // CUB2 A3: la rama aceptar y retirar se declara como limitación propia, sin stage_failed ni coverage_gap.
+    // CUB2 C: con la ambigüedad del rechazo (bandera encendida, dos candidatos en el mismo gestor) se añade la suya.
+    diagnostics: {
+      policyVersion: "public-audit-diagnostics-v1", diagnostics: [],
+      limitations: [
+        { code: "accept_withdraw_not_executed_in_version", scope: "run" },
+        ...(rejectAmbiguity ? [{ code: "consent_reject_control_ambiguous", scope: "control", controlId: "DS-CONSENT-01" }] : []),
+      ],
+    },
+    limitations: [
+      "accept_withdraw_not_executed_in_version",
+      ...(rejectAmbiguity ? ["consent_reject_control_ambiguous" as const] : []),
+    ],
+    summaryCode: summaryCodeFor(findings, runStatus),
     ...(consent === undefined ? {} : { consentStage: consent }),
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
   }, createPublicAuditCausalValidationV1());
@@ -253,10 +279,11 @@ function deterministicGapsOf(capture: PublicAuditBaselineCaptureInputV2): Public
  * Only accredited findings define the summary. An accredited legal violation is the summary whenever one exists; the
  * other accredited findings never downgrade it. Candidates (pending legal review) never change the summary.
  */
-function summaryCodeFor(findings: readonly PublicAuditFindingV1[]) {
+function summaryCodeFor(findings: readonly PublicAuditFindingV1[], status: "complete" | "incomplete") {
   const accredited = findings.filter(({ status }) => status === "accredited");
   if (accredited.some(({ classification, certainty }) => classification === "legal" && certainty === "confirmed")) {
     return "confirmed_legal_violation" as const;
   }
-  return accredited.length > 0 ? "accredited_findings" as const : "audit_incomplete" as const;
+  if (accredited.length > 0) return "accredited_findings" as const;
+  return status === "complete" ? "audit_complete" as const : "audit_incomplete" as const;
 }
