@@ -25,7 +25,11 @@ import type {
   ConsentStagePublicationLoad,
 } from "./public-audit-v2-consent-stage-publication-types.js";
 import { decideConsentStage } from "./public-audit-v2-consent-stage.js";
-import type { ConsentStageDecision } from "./public-audit-v2-consent-stage-types.js";
+import type { ConsentStageDecision, ConsentStageInput } from "./public-audit-v2-consent-stage-types.js";
+import {
+  PUBLISHED_CONSENT_STAGE_NOTES_V2,
+  type PublishedConsentStageNoteV2,
+} from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 
 type StageOutcome<T> =
   | { readonly ok: true; readonly value: T }
@@ -50,9 +54,16 @@ export function publishConsentStage(
   const decision = runStage("stage", () => decideConsentStage(stageInput.value));
   if (!decision.ok) return failed(decision.diagnostic, nonExemptCookiesBeforeChoice);
 
-  return publicationOf(decision.value, nonExemptCookiesBeforeChoice);
+  return publicationOf(decision.value, nonExemptCookiesBeforeChoice, notesOf(decision.value, stageInput.value));
 }
 
+
+/** Las notas solo acompañan a una etapa que no concluye por claves sin reconocer; unión de las dos cargas, en orden fijo. */
+function notesOf(decision: ConsentStageDecision, input: ConsentStageInput): PublishedConsentStageNoteV2[] {
+  if (!decision.motive.startsWith("unrecognized_")) return [];
+  const present = new Set(input.loads.flatMap((load) => load.notes ?? []));
+  return PUBLISHED_CONSENT_STAGE_NOTES_V2.filter((note) => present.has(note));
+}
 
 function runStage<T>(stage: ConsentStageDiagnosticStage, run: () => T): StageOutcome<T> {
   try {
@@ -86,11 +97,19 @@ function failed(
 }
 
 /** Decisión de la etapa: el diagnóstico solo existe si la decisión lleva un código de fallo o de truncado. */
-function publicationOf(decision: ConsentStageDecision, nonExemptCookiesBeforeChoice: boolean | null): ConsentStagePublication {
+function publicationOf(
+  decision: ConsentStageDecision,
+  nonExemptCookiesBeforeChoice: boolean | null,
+  notes: PublishedConsentStageNoteV2[],
+): ConsentStagePublication {
   const diagnostic: ConsentStageDiagnostic | null =
     decision.detail === null ? null : Object.freeze({ stage: "stage", code: decision.detail });
   return Object.freeze({
-    consentStage: Object.freeze({ status: decision.status, motive: decision.motive }),
+    consentStage: Object.freeze({
+      status: decision.status,
+      motive: decision.motive,
+      ...(notes.length === 0 ? {} : { notes }),
+    }),
     diagnostic,
     nonExemptCookiesBeforeChoice,
   });

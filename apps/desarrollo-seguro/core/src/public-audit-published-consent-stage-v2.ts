@@ -2,7 +2,7 @@
  * Campo opcional `consentStage` del informe publicado V2 (T1 de
  * agentic-guidelines/desarrollo-seguro/public-audit-v2-mvp-integration.md, sección 6).
  *
- * Solo transporta el estado y el motivo cerrados de la etapa de consentimiento. No contiene
+ * Solo transporta el estado, el motivo y las notas cerradas de la etapa de consentimiento. No contiene
  * texto, URL, citas ni fragmentos. La lista de motivos es una copia de `CONSENT_STAGE_MOTIVES`
  * del worker; una prueba de igualdad en el worker impide que diverjan.
  */
@@ -32,26 +32,46 @@ export const PUBLISHED_CONSENT_STAGE_MOTIVES_V2 = [
 ] as const;
 export type PublishedConsentStageMotiveV2 = (typeof PUBLISHED_CONSENT_STAGE_MOTIVES_V2)[number];
 
+/** Qué faltó a una clave con nombre de preferencia para dejar de ser «no reconocida» (CLAVES). Solo códigos. */
+export const PUBLISHED_CONSENT_STAGE_NOTES_V2 = [
+  "preference_value_not_preference",
+  "preference_not_first_party",
+  "preference_third_party_sharing_not_excluded",
+  "preference_duration_unlimited",
+  "preference_no_visible_match",
+] as const;
+export type PublishedConsentStageNoteV2 = (typeof PUBLISHED_CONSENT_STAGE_NOTES_V2)[number];
+
 export type PublicAuditPublishedConsentStageV2 = {
   status: PublishedConsentStageStatusV2;
   motive: PublishedConsentStageMotiveV2;
+  /** Ausente si no hay nada que añadir (también en informes anteriores). Nunca vacío. */
+  notes?: PublishedConsentStageNoteV2[];
 };
 
 /**
  * Valida el campo opcional. Ausente: no devuelve clave alguna (informes anteriores). Presente: debe ser exactamente
- * `{ status, motive }` con valores de las listas cerradas; cualquier otra forma lanza error.
+ * `{ status, motive }`, con `notes` opcional, con valores de las listas cerradas; cualquier otra forma lanza error.
  */
 export function parseOptionalPublishedConsentStageV2(
   input: Record<string, unknown>,
 ): { consentStage?: PublicAuditPublishedConsentStageV2 } {
   if (!Object.hasOwn(input, "consentStage")) return {};
   const value = input.consentStage;
-  if (!isPlainRecord(value) || !hasExactKeys(value, ["status", "motive"]) ||
+  const withNotes = isPlainRecord(value) && Object.hasOwn(value, "notes");
+  if (!isPlainRecord(value) || !hasExactKeys(value, withNotes ? ["status", "motive", "notes"] : ["status", "motive"]) ||
       !includes(PUBLISHED_CONSENT_STAGE_STATUSES_V2, value.status) ||
-      !includes(PUBLISHED_CONSENT_STAGE_MOTIVES_V2, value.motive)) {
+      !includes(PUBLISHED_CONSENT_STAGE_MOTIVES_V2, value.motive) ||
+      (withNotes && !isNoteList(value.notes))) {
     throw new Error("invalid_public_audit_published_consent_stage_v2");
   }
-  return { consentStage: { status: value.status, motive: value.motive } };
+  const notes = withNotes ? { notes: [...value.notes as PublishedConsentStageNoteV2[]] } : {};
+  return { consentStage: { status: value.status, motive: value.motive, ...notes } };
+}
+
+function isNoteList(value: unknown): boolean {
+  return Array.isArray(value) && value.length > 0 && new Set(value).size === value.length &&
+    value.every((note) => includes(PUBLISHED_CONSENT_STAGE_NOTES_V2, note));
 }
 
 function includes<T extends string>(list: readonly T[], value: unknown): value is T {

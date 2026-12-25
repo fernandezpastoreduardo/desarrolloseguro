@@ -23,3 +23,30 @@ Código: `worker/src/public-audit-v2-technical-cookie-catalog.ts` (amplía INC56
 
 Pendiente del abogado: la lista completa y, en particular, si reCAPTCHA (`_GRECAPTCHA`, `_grecaptcha`) puede tratarse como
 exenta. Las URL de fuente se citan de memoria técnica y deben comprobarse antes de publicar el catálogo.
+
+## 2. Nombre y contenido (preferencias)
+
+El nombre solo no basta. Se valoran las claves con nombre de tema (`theme`, `color-scheme`, `color-mode`, `dark-mode`),
+de idioma (`lang`, `language`, `locale`, `idioma`, `i18nextLng`, `pll_language`) y `ServerID`. Una preferencia deja de ser
+«no reconocida» solo si cumple todo:
+
+| Condición | Regla | Código si falta |
+|---|---|---|
+| Valor limitado | `light`, `dark`; `true`/`false` si el nombre dice `dark`; `es`, `en`, `ca`, `eu`, `gl`, `fr`, `de`, `it`, `pt` (con región) | `value_not_preference` |
+| Primera parte | dominio del sitio | `not_first_party` |
+| Sin envío a terceros | contraste con URL y cuerpo de las peticiones observadas a otros hosts; si no se pudo recoger todo, falta | `third_party_sharing_not_excluded` |
+| Duración limitada | cookie de sesión o de 366 días como máximo, o `sessionStorage`. `localStorage` no caduca: falta | `duration_unlimited` |
+| Correspondencia visible | idioma igual a `html[lang]`; tema oscuro con marca en `html`/`body`; claro con marca o control de tema | `no_visible_match` |
+
+`ServerID`: valor corto de etiqueta de servidor (`s1`, `web02`), cookie de sesión, primera parte y no enviado; sin
+correspondencia visible.
+
+- El valor se lee solo en memoria en el ejecutor. La observación transporta nombre, dominio y códigos; nunca el valor.
+- El catálogo de rastreadores va antes, y una clave declarada de seguimiento no se exime.
+- La etapa publica en `consentStage.notes` los códigos `preference_*` (sin nombres ni valores) cuando no concluye por
+  claves sin reconocer. Un informe sin notas es como antes.
+- Fallo al leer: no hay valoración y las claves siguen sin reconocer.
+- Límite conocido: un reenvío a terceros desde el servidor del propio sitio no es observable.
+
+Pendiente del abogado: los textos de las notas (provisionales), el máximo de 366 días y si una preferencia en
+`localStorage`, sin caducidad, puede considerarse de duración limitada. Hoy NO.

@@ -37,6 +37,7 @@ export function adaptConsentStageLoad(
     storageReadComplete: observation.storageReadComplete === true,
     nonExempt: keys.nonExempt,
     unrecognizedKeys: keys.unrecognizedKeys,
+    ...(keys.gaps.length === 0 ? {} : { notes: keys.gaps.map((gap) => `preference_${gap}` as const) }),
     consentControls: controls.consentControls,
     contextlessConsentControls: controls.contextlessConsentControls,
     ambiguousCorroborated: observation.ambiguousCorroborated,

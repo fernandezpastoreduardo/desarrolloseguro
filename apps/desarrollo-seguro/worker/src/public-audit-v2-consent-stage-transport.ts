@@ -23,6 +23,12 @@ import {
 } from "./public-audit-v2-notice-snapshot-limits.js";
 import { PUBLIC_AUDIT_V2_CONSENT_CONTROL_ROLES, type PublicAuditV2ConsentControlNode } from "./public-audit-v2-consent-control-candidates.js";
 import { PUBLIC_AUDIT_V2_SAVE_CATEGORY_STATES } from "./public-audit-v2-consent-control-vocabulary.js";
+import {
+  MAX_PREFERENCE_KEYS,
+  PREFERENCE_GAPS,
+  PREFERENCE_KEY_SOURCES,
+  type PreferenceKeyFinding,
+} from "./public-audit-v2-preference-key-contract.js";
 
 /** Nodos de control del DOM por carga: mismo tope que la proyección `reject_controls` de la captura de consentimiento. */
 export const MAX_CONSENT_CONTROL_NODES = 512;
@@ -70,6 +76,8 @@ export type PublicAuditV2ConsentStageCapture =
       snapshot: PublicAuditV2NoticeSnapshot;
       controlNodes: ReadonlyArray<PublicAuditV2ConsentControlNode>;
       policyLinks?: ReadonlyArray<PublicAuditV2PolicyLinkCandidate>;
+      /** Preferencias valoradas en la carga (CLAVES): nombres, dominios y códigos. Nunca valores. */
+      preferenceKeys?: ReadonlyArray<PreferenceKeyFinding>;
     }
   | { readFailure: "observation_read_failed" };
 
@@ -82,7 +90,11 @@ export const CONSENT_STAGE_CAPTURE_ISSUE_CODES = [
 export type ConsentStageCaptureIssueCode = (typeof CONSENT_STAGE_CAPTURE_ISSUE_CODES)[number];
 
 const CAPTURE_REQUIRED_KEYS = ["snapshot", "controlNodes"] as const;
-const CAPTURE_OPTIONAL_KEYS = ["policyLinks"] as const;
+const CAPTURE_OPTIONAL_KEYS = ["policyLinks", "preferenceKeys"] as const;
+const PREFERENCE_KEY_KEYS = ["source", "name", "domain", "missing"] as const;
+/** Mismo tope que los nombres de cookies y claves de la observación. */
+const MAX_PREFERENCE_NAME_CHARS = 256;
+const MAX_PREFERENCE_DOMAIN_CHARS = 253;
 const POLICY_LINK_KEYS = ["href", "text", "location"] as const;
 const READ_FAILURE_KEYS = ["readFailure"] as const;
 const SNAPSHOT_KEYS = ["truncation", "tcfApiPresent", "scopes"] as const;
@@ -108,7 +120,24 @@ export function consentStageCaptureIssues(value: unknown): ConsentStageCaptureIs
   checkSnapshot(value.snapshot, issues);
   checkControlNodes(value.controlNodes, issues);
   if (value.policyLinks !== undefined) checkPolicyLinks(value.policyLinks, issues);
+  if (value.preferenceKeys !== undefined) checkPreferenceKeys(value.preferenceKeys, issues);
   return [...issues];
+}
+
+function checkPreferenceKeys(value: unknown, issues: Issues): void {
+  if (!Array.isArray(value)) {
+    issues.add("consent_stage_capture_invalid");
+    return;
+  }
+  if (value.length > MAX_PREFERENCE_KEYS) issues.add("consent_stage_capture_limit_exceeded");
+  if (!value.every(isPreferenceKey)) issues.add("consent_stage_capture_invalid");
+}
+
+function isPreferenceKey(value: unknown): boolean {
+  return isRecord(value) && hasExactKeys(value, PREFERENCE_KEY_KEYS) &&
+    (PREFERENCE_KEY_SOURCES as readonly unknown[]).includes(value.source) &&
+    isBoundedText(value.name, MAX_PREFERENCE_NAME_CHARS, true) && isBoundedText(value.domain, MAX_PREFERENCE_DOMAIN_CHARS) &&
+    Array.isArray(value.missing) && value.missing.every((gap) => (PREFERENCE_GAPS as readonly unknown[]).includes(gap));
 }
 
 /** Enlaces de la portada: arreglo acotado de candidatos http(s) absolutos, sin consulta, fragmento ni credenciales. */

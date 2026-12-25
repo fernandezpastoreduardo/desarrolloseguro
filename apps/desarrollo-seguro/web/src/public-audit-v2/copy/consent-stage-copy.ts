@@ -1,5 +1,6 @@
 import type {
   PublishedConsentStageMotiveV2,
+  PublishedConsentStageNoteV2,
   PublishedConsentStageStatusV2,
 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 
@@ -136,6 +137,22 @@ export const CONSENT_STAGE_MOTIVE_COPY: Readonly<Record<PublishedConsentStageMot
       "Se localizaron controles cuyo texto podría estar relacionado con el consentimiento, pero no se pudo establecer su relación con el uso de cookies o tecnologías similares.",
     ],
   },
+};
+
+/**
+ * Qué faltó a una clave con nombre de preferencia (CLAVES). Textos PROVISIONALES, sin dictamen: pendientes del abogado.
+ */
+export const CONSENT_STAGE_NOTE_COPY: Readonly<Record<PublishedConsentStageNoteV2, string>> = {
+  preference_value_not_preference:
+    "Al menos una clave con nombre de preferencia sigue sin reconocerse: su valor no se limita a una preferencia conocida.",
+  preference_not_first_party:
+    "Al menos una clave con nombre de preferencia sigue sin reconocerse: no está asociada al dominio del propio sitio.",
+  preference_third_party_sharing_not_excluded:
+    "Al menos una clave con nombre de preferencia sigue sin reconocerse: no se pudo descartar su envío a terceros.",
+  preference_duration_unlimited:
+    "Al menos una clave con nombre de preferencia sigue sin reconocerse: no se observó que tenga una duración limitada.",
+  preference_no_visible_match:
+    "Al menos una clave con nombre de preferencia sigue sin reconocerse: no se pudo relacionar su valor con nada visible en la página.",
 };
 
 /** Textos de interfaz del detalle técnico de la cabecera (registro técnico, D-UI-6). */

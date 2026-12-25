@@ -1,11 +1,15 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { PUBLISHED_CONSENT_STAGE_MOTIVES_V2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
+import {
+  PUBLISHED_CONSENT_STAGE_MOTIVES_V2,
+  PUBLISHED_CONSENT_STAGE_NOTES_V2,
+} from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import { describe, expect, it } from "vitest";
 import { FORBIDDEN_PUBLISHED_PHRASES } from "../test-support/published-vocabulary.js";
 import {
   CONSENT_STAGE_INDETERMINATE_COMMON,
   CONSENT_STAGE_MOTIVE_COPY,
+  CONSENT_STAGE_NOTE_COPY,
   CONSENT_STAGE_STATUS_LABELS,
 } from "./consent-stage-copy.js";
 
@@ -74,5 +78,13 @@ describe("Literales de la etapa de consentimiento (dictamen n.º 16, A, B y C)",
       ...Object.values(CONSENT_STAGE_MOTIVE_COPY).flatMap((copy) => copy.paragraphs),
     ].join(" ").toLocaleLowerCase("es");
     for (const word of [...FORBIDDEN_STAGE_WORDS, ...FORBIDDEN_PUBLISHED_PHRASES]) expect(all).not.toContain(word);
+  });
+});
+
+describe("notas de claves (CLAVES, textos provisionales)", () => {
+  it("cada código tiene un texto propio y ninguno exime", () => {
+    const texts = PUBLISHED_CONSENT_STAGE_NOTES_V2.map((note) => CONSENT_STAGE_NOTE_COPY[note]);
+    expect(new Set(texts).size).toBe(PUBLISHED_CONSENT_STAGE_NOTES_V2.length);
+    for (const text of texts) expect(text).not.toMatch(/exent[ao]|técnica/iu);
   });
 });

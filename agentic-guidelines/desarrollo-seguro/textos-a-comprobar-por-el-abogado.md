@@ -233,3 +233,16 @@ Provisional, sin comprobar. Solo aparece si el navegador no puede descargar el p
 | Id | Dónde se ve | Literal provisional | Estado |
 |---|---|---|---|
 | ACC-1 | Estado de la fila «Accesibilidad» cuando las dos mediciones están completas | «Medida» | Provisional, registro llano; sin cifra. Pendiente del abogado. «No evaluada» y «No aplica» son los de DS-3. |
+
+## Claves con nombre de preferencia (CLAVES, 2026-12-25)
+
+PROVISIONALES, sin dictamen. En la etapa de consentimiento, tras el texto del motivo:
+
+- «Al menos una clave con nombre de preferencia sigue sin reconocerse: su valor no se limita a una preferencia conocida.»
+- «…: no está asociada al dominio del propio sitio.»
+- «…: no se pudo descartar su envío a terceros.»
+- «…: no se observó que tenga una duración limitada.»
+- «…: no se pudo relacionar su valor con nada visible en la página.»
+
+Preguntas: ¿una preferencia en almacenamiento local (sin caducidad) cuenta como de duración limitada? ¿Vale el máximo de
+366 días? ¿Puede el catálogo técnico tratar reCAPTCHA como exento?

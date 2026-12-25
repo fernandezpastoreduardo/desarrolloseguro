@@ -4,6 +4,7 @@ import type { PublishedConsentStageStatusV2 } from "@desarrolloseguro/core/publi
 import {
   CONSENT_STAGE_INDETERMINATE_COMMON,
   CONSENT_STAGE_MOTIVE_COPY,
+  CONSENT_STAGE_NOTE_COPY,
   CONSENT_STAGE_STATUS_LABELS,
 } from "../../copy/consent-stage-copy.js";
 
@@ -13,7 +14,7 @@ export type ConsentStageModel = {
   readonly status: PublishedConsentStageStatusV2;
   /** Etiqueta pública: «No aplica», «Evaluada» o «No concluyente». */
   readonly label: string;
-  /** Párrafos literales del dictamen n.º 16, en orden (en «No concluyente», primero el texto común). */
+  /** Párrafos del dictamen n.º 16, en orden (en «No concluyente», primero el texto común), y después las notas. */
   readonly paragraphs: readonly string[];
   /** Código del motivo: solo para el detalle técnico. */
   readonly motive: string;
@@ -31,7 +32,11 @@ export function buildConsentStageModel(report: Report): ConsentStageModel | null
   return {
     status: stage.status,
     label: CONSENT_STAGE_STATUS_LABELS[stage.status],
-    paragraphs: stage.status === "indeterminate" ? [CONSENT_STAGE_INDETERMINATE_COMMON, ...copy.paragraphs] : copy.paragraphs,
+    paragraphs: [
+      ...(stage.status === "indeterminate" ? [CONSENT_STAGE_INDETERMINATE_COMMON] : []),
+      ...copy.paragraphs,
+      ...(stage.notes ?? []).map((note) => CONSENT_STAGE_NOTE_COPY[note]),
+    ],
     motive: stage.motive,
   };
 }

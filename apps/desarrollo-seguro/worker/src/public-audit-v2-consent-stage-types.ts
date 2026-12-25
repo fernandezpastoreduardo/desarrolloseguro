@@ -3,6 +3,7 @@
  * NA1). Son entradas ya reducidas por el llamador: este módulo no lee páginas, no observa navegadores y no conoce nombres,
  * valores ni dominios de cookies.
  */
+import type { PublishedConsentStageNoteV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import type { NonExemptCookieCount } from "./public-audit-non-exempt-cookies-classifier.js";
 import type { PublicAuditV2BrowserFailureCode } from "./public-audit-v2-browser-observation-types.js";
 import type { PublicAuditV2NoticeTruncationReason } from "./public-audit-v2-notice-snapshot.js";
@@ -74,6 +75,8 @@ export type ConsentStageLoadInput = {
    * no cambia el resultado y por eso no es entrada de este módulo.
    */
   readonly unrecognizedKeys: ReadonlyArray<{ readonly declaration: UnrecognizedKeyDeclaration }>;
+  /** Notas publicables de la carga (CLAVES): qué faltó a claves sin reconocer. No cambian la decisión. */
+  readonly notes?: readonly PublishedConsentStageNoteV2[];
   /** D8: clases de control localizadas en la carga por el detector. Vacío si no hay ninguna. */
   readonly consentControls: readonly ConsentControlClass[];
   /**
