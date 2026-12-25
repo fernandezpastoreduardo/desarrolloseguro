@@ -50,6 +50,13 @@ de lectura V2 sigue sin exponer ningún `POST`.
      400 `invalid_public_audit_admission`. Fallo de almacenamiento → 503
      `development_security_unavailable`, registrando solo un código seguro.
    - Si ya hay un trabajo activo para el hostname, devuelve ese mismo `jobId`.
+   - Límite de un análisis por dominio cada 10 minutos, para todos los análisis (FLW2-T6, migración 101). Si no hay
+     trabajo activo y el dominio tiene un informe publicado hace menos de 10 min (trabajo `complete` con
+     `reportId`, medido desde `finished_at`), devuelve ese trabajo (`complete`) y su `jobId`,
+     sin encolar. No es un error para el usuario: la web abre el informe que ya existe. Orden: activo → informe reciente
+     → capacidad. Un trabajo `failed` o `incomplete` **no bloquea** (un incompleto es un defecto del motor y no debe impedir reintentar): el reintento se encola al momento
+     (espera 0 s). Un informe de 10 minutos o más tampoco bloquea. Orden de despliegue: web (acepta `complete`/
+     `incomplete` en la respuesta del POST) → migración 101 → API; con la API antigua nunca llega el estado nuevo.
 2. `GET /public-audit-v2/domains/:hostname/jobs/:jobId`
    - Respuesta, `Cache-Control: no-store`:
      `{ jobId, hostname, state: "queued"|"running"|"complete"|"incomplete"|"failed",
@@ -58,6 +65,15 @@ de lectura V2 sigue sin exponer ningún `POST`.
    - Se valida cada fila: forma, estados y que `progress.stage`/`code` estén en
      las listas permitidas. Una fila inválida → 503, nunca datos crudos.
    - Trabajo inexistente o de otro hostname → 404.
+   - `queueAhead` (entero >= 0, migración 102): solo con `state: "queued"`; en los demás estados la clave no existe. Cuenta
+     los trabajos `queued` anteriores en el orden de reclamación (`queued_at`, `id`) más los `running`, con la función de
+     solo lectura `ds_public_audit_queue_ahead(hostname, jobId)` (`SECURITY DEFINER`, `EXECUTE` solo para `ds_api`,
+     devuelve únicamente un número, nunca qué dominios). Si el trabajo sale de la cola entre las dos lecturas, la clave
+     se omite. La web acepta su ausencia (API antigua).
+   - Orden de despliegue y desfase (medido): la web de este lote ya no envía `authorized` y la API anterior lo exige, así que
+     web nueva con API antigua no admite ningún análisis («Escribe un dominio público válido.»); web antigua con la API
+     nueva solo falla al sondear un trabajo en cola (clave `queueAhead` desconocida). Por eso: migraciones 101 y 102, API y
+     web en un solo despliegue, con la API antes que la web.
 3. Ambas rutas usan `PublicScanRateLimitGuard`. Su 429 lleva `Retry-After` en segundos; la web lo lee y, al pedir o
    reintentar un análisis, dice «Has hecho demasiadas solicitudes. Espera N segundos y vuelve a intentarlo.». Solo
    acepta un entero de 1 a 3600; sin él, no inventa una cifra y dice «Espera un momento.». El sondeo del progreso no

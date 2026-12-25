@@ -712,3 +712,8 @@ Criterios de aceptación: pruebas de presentador y vista (consentimiento y cabec
 - Informe completo con nota provisional: distintivo «Completo, nota provisional» (texto provisional, en la lista para el abogado).
 - Los hechos técnicos acreditados ocupan todo el ancho de la rejilla; sin hallazgos legales ya no dejan media pantalla en blanco.
 - Fixtures reales anonimizados en `web/e2e/fixtures/real-reports/` y e2e `public-audit-v2-real-report-readability.spec.ts` (1280, 390 y 320; claro y oscuro).
+## Espera en cola y recuperación (mac/cola)
+
+- Contrato aditivo del trabajo (`GET .../jobs/<jobId>`): clave opcional `queueAhead` (entero 0 a 1000), solo con `state = queued`; cuenta análisis por delante, nunca dominios. La web la acepta ausente (API antigua) y la API puede añadirla sin romper webs antiguas que tolerasen claves extra: la web nueva sí las tolera. Pendiente en la API: requiere una función SQL nueva (migración) porque `ds_api` solo ejecuta funciones.
+- Web: «Hay N análisis por delante» / «Eres el siguiente», sin minutos; explica que se puede dejar la página abierta o volver con el enlace.
+- Dos consultas seguidas fallidas (red o 5xx) muestran «No conseguimos consultar el estado ahora» y se sigue reintentando; sin ningún estado leído se muestra error con «Volver a intentarlo» cuando el seguimiento se detiene. Informe con 5xx o sin red: mensaje distinto del 404 y botón de reintento.

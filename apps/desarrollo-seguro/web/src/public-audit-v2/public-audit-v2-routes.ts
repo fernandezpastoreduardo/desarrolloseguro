@@ -8,13 +8,18 @@ export function isPublicAuditV2Uuid(value: string): boolean {
   return UUID.test(value);
 }
 
-export function buildReportHref(reportId: string, hostname: string): string {
+/** Marca de la URL: el resultado mostrado es un informe ya existente (límite de 10 minutos por dominio). */
+const REUSED_PARAM = "audit-reused";
+
+export function buildReportHref(reportId: string, hostname: string, reused = false): string {
   const params = new URLSearchParams({ "audit-report": reportId, "audit-host": hostname });
+  if (reused) params.set(REUSED_PARAM, "1");
   return `${PUBLIC_AUDIT_V2_ROUTE}?${params.toString()}`;
 }
 
-export function buildJobHref(jobId: string, hostname: string): string {
+export function buildJobHref(jobId: string, hostname: string, reused = false): string {
   const params = new URLSearchParams({ "audit-job": jobId, "audit-host": hostname });
+  if (reused) params.set(REUSED_PARAM, "1");
   return `${PUBLIC_AUDIT_V2_ROUTE}?${params.toString()}`;
 }
 
@@ -34,6 +39,7 @@ export type PublicAuditV2Route = {
   jobId: string | null;
   hostname: string | null;
   view: "history" | null;
+  reused: boolean;
 };
 
 export function readPublicAuditV2Route(search: string): PublicAuditV2Route {
@@ -43,6 +49,7 @@ export function readPublicAuditV2Route(search: string): PublicAuditV2Route {
     jobId: params.get("audit-job"),
     hostname: params.get("audit-host"),
     view: params.get("view") === "history" ? "history" : null,
+    reused: params.get(REUSED_PARAM) === "1",
   };
 }
 

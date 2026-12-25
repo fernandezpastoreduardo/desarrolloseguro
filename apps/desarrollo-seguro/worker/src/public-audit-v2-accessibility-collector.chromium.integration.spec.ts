@@ -12,6 +12,15 @@ import { launchPublicAuditV2PerformanceBrowser } from "./public-audit-v2-perform
  */
 
 const chromiumAvailable = existsSync(chromium.executablePath());
+import { createServer as createProbeServer } from "node:net";
+
+/** Estos specs sirven el fixture en 127.0.0.1:80; donde ese puerto no se puede abrir (p. ej. macOS) se omiten. */
+const fixturePortAvailable = await new Promise<boolean>((resolve) => {
+  const probe = createProbeServer();
+  probe.once("error", () => resolve(false));
+  probe.listen(80, "127.0.0.1", () => probe.close(() => resolve(true)));
+});
+
 /** Nombre del fixture en el contenedor de pruebas (`--add-host`). No es un host real. */
 const FIXTURE_HOST = "ds-fixture.example.com";
 
@@ -25,7 +34,7 @@ const BAD = `<!doctype html><html><head><meta charset="utf-8"><title>   </title>
 <img src="/foto.jpg"><input type="text"><a href="/icono"><img src="/x.png" alt=""></a>
 <div hidden><input type="text"></div></body></html>`;
 
-describe.skipIf(!chromiumAvailable)("colector de accesibilidad V2 con Chromium real", () => {
+describe.skipIf(!chromiumAvailable || !fixturePortAvailable)("colector de accesibilidad V2 con Chromium real", () => {
   let server: Server;
   let base: string;
   let browser: Browser;

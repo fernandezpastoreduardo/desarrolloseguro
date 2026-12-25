@@ -18,6 +18,15 @@ import { parsePublicAuditV2AccessibilityRunOutputText, serializePublicAuditV2Bro
  */
 
 const chromiumAvailable = existsSync(chromium.executablePath());
+import { createServer as createProbeServer } from "node:net";
+
+/** Estos specs sirven el fixture en 127.0.0.1:80; donde ese puerto no se puede abrir (p. ej. macOS) se omiten. */
+const fixturePortAvailable = await new Promise<boolean>((resolve) => {
+  const probe = createProbeServer();
+  probe.once("error", () => resolve(false));
+  probe.listen(80, "127.0.0.1", () => probe.close(() => resolve(true)));
+});
+
 const FIXTURE_HOST = "ds-fixture.example.com";
 const REQUEST_ID = "123e4567-e89b-42d3-a456-426614174030";
 const PROXY_URL = "http://10.0.0.5:3128";
@@ -33,7 +42,7 @@ const BAD = `<!doctype html><html><head><meta charset="utf-8"><title>   </title>
 <img src="/foto.jpg"><input type="text"><a href="/icono"><img src="/x.png" alt=""></a>
 <div hidden><input type="text"></div></body></html>`;
 
-describe.skipIf(!chromiumAvailable)("ejecutor V2 de accesibilidad con Chromium real", () => {
+describe.skipIf(!chromiumAvailable || !fixturePortAvailable)("ejecutor V2 de accesibilidad con Chromium real", () => {
   let server: Server;
   let tlsDirectory: string;
   let browserLauncher: () => Promise<import("playwright").Browser>;
