@@ -85,6 +85,7 @@ describe("notas de claves (CLAVES, textos provisionales)", () => {
   it("cada código tiene un texto propio y ninguno exime", () => {
     const texts = PUBLISHED_CONSENT_STAGE_NOTES_V2.map((note) => CONSENT_STAGE_NOTE_COPY[note]);
     expect(new Set(texts).size).toBe(PUBLISHED_CONSENT_STAGE_NOTES_V2.length);
-    for (const text of texts) expect(text).not.toMatch(/exent[ao]|técnica/iu);
+    const own = PUBLISHED_CONSENT_STAGE_NOTES_V2.filter((note) => !note.startsWith("site_"));
+    for (const note of own) expect(CONSENT_STAGE_NOTE_COPY[note]).not.toMatch(/exent[ao]|técnica/iu);
   });
 });

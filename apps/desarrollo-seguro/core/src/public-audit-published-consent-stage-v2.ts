@@ -47,6 +47,9 @@ export const PUBLISHED_CONSENT_STAGE_NOTES_V2 = [
   "web_preference_session",
   "web_preference_expires_within_year",
   "web_preference_expires_over_year",
+  "site_declares_technical",
+  "site_declares_preferences",
+  "site_technical_contradicts_catalog",
 ] as const;
 export type PublishedConsentStageNoteV2 = (typeof PUBLISHED_CONSENT_STAGE_NOTES_V2)[number];
 

@@ -160,6 +160,13 @@ export const CONSENT_STAGE_NOTE_COPY: Readonly<Record<PublishedConsentStageNoteV
   web_preference_session: "Esa preferencia se conserva mientras dura la sesión del navegador.",
   web_preference_expires_within_year: "Esa preferencia se guarda en una cookie que caduca en un año o antes.",
   web_preference_expires_over_year: "Esa preferencia se guarda en una cookie que tarda más de un año en caducar.",
+  // Dictamen n.º 12: 1.a (literal), 1.b (literal con la categoría «preferencias») y 1.c (adaptado: provisional).
+  site_declares_technical:
+    "El titular del sitio web declara que esta tecnología tiene una finalidad técnica o necesaria. Durante la auditoría no se ha podido verificar de manera independiente su finalidad efectiva ni determinar si concurren las condiciones de exención previstas en el artículo 22.2 de la LSSI.",
+  site_declares_preferences:
+    "Según la información publicada por el titular del sitio web, esta tecnología tiene una finalidad de preferencias. Su presencia ha sido detectada durante la sesión analizada, si bien no se ha podido verificar de manera independiente su finalidad efectiva ni determinar de forma concluyente su régimen de consentimiento.",
+  site_technical_contradicts_catalog:
+    "El titular del sitio web clasifica como técnica o necesaria una tecnología cuya identificación coincide con una tecnología asociada en el catálogo de referencia de DesarrolloSeguro a una finalidad no exenta. Esta diferencia constituye una discrepancia entre la información declarada y la clasificación de referencia, sin que permita determinar por sí sola la finalidad efectiva de la tecnología ni su régimen jurídico.",
 };
 
 /** Textos de interfaz del detalle técnico de la cabecera (registro técnico, D-UI-6). */

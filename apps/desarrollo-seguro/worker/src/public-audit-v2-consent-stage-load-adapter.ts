@@ -45,11 +45,12 @@ export function adaptConsentStageLoad(
   };
 }
 
-function notesOf({ gaps, preferences }: ConsentStageKeyReading): Pick<ConsentStageLoadInput, "notes"> {
+function notesOf({ gaps, preferences, siteStatements }: ConsentStageKeyReading): Pick<ConsentStageLoadInput, "notes"> {
   const notes: PublishedConsentStageNoteV2[] = [
     ...gaps.map((gap) => `preference_${gap}` as const),
     ...(preferences.length === 0 ? [] : ["web_preference_observed" as const]),
     ...preferences.map((persistence) => PERSISTENCE_NOTES[persistence]),
+    ...siteStatements,
   ];
   return notes.length === 0 ? {} : { notes };
 }

@@ -58,3 +58,16 @@ no enviado a terceros (enviarse a su propio sitio es su función).
   bajo otro nombre de parámetro puede no detectarse.
 
 Pendiente del abogado: los textos de las notas (provisionales).
+
+## 3. Lo que explica el propio sitio
+
+- Enlace: si no hay ninguno con «cookies», se sigue el de privacidad del propio sitio (aviso o pie antes que otros). Solo
+  cuenta si se lee y habla de cookies o almacenamiento local; si no, sigue como «no localizada» (no cambia veredictos).
+- Se leen además las categorías «técnica/necesaria/esencial» y «preferencias» por nombre, en tablas y listas (misma
+  regla que R3 y R4). El sinónimo es exacto; el texto libre no se interpreta ni se cita.
+- Atribución, no exención: técnica → `declared_technical` (sigue indeterminada) y nota `site_declares_technical`;
+  preferencias → nota `site_declares_preferences`; si el sitio llama técnica a un rastreador del catálogo, nota
+  `site_technical_contradicts_catalog` y manda lo observado.
+- No cubierto: explicaciones en texto libre («la clave X sirve para…») sin categoría reconocida.
+
+Pendiente del abogado: el texto adaptado de la discrepancia y la plantilla 1.b aplicada a «preferencias».

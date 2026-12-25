@@ -249,7 +249,11 @@ PROVISIONALES, sin dictamen. En la etapa de consentimiento, tras el texto del mo
 - «Esa preferencia se guarda en una cookie que caduca en un año o antes.»
 - «Esa preferencia se guarda en una cookie que tarda más de un año en caducar.»
 
-Preguntas: ¿vale el catálogo técnico para reCAPTCHA como exento?
+- (dictamen 12, 1.a, literal) «El titular del sitio web declara que esta tecnología tiene una finalidad técnica o necesaria. […]»
+- (dictamen 12, 1.b con «preferencias») «Según la información publicada por el titular del sitio web, esta tecnología tiene una finalidad de preferencias. […]»
+- (adaptado de 1.c, sin la categoría; PROVISIONAL) «El titular del sitio web clasifica como técnica o necesaria una tecnología cuya identificación coincide con una tecnología asociada en el catálogo de referencia de DesarrolloSeguro a una finalidad no exenta. Esta diferencia constituye una discrepancia […]»
+
+Preguntas: ¿vale el catálogo técnico para reCAPTCHA como exento? ¿Vale seguir el enlace de privacidad como información sobre cookies si solo menciona «cookies»?
 
 ## Cabeceras que existen pero no protegen (2026-12-25, provisional)
 

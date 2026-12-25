@@ -20,11 +20,15 @@ import type { UnrecognizedKeyDeclaration } from "./public-audit-v2-consent-stage
 import type { NonExemptCookieCount } from "./public-audit-non-exempt-cookies-classifier.js";
 import { countNonExemptInstallations } from "./public-audit-v2-notice-two-loads-load-reading.js";
 
+export type SiteStatement = "site_declares_technical" | "site_declares_preferences" | "site_technical_contradicts_catalog";
+
 export type ConsentStageKeyReading = {
   readonly nonExempt: NonExemptCookieCount;
   readonly unrecognizedKeys: ReadonlyArray<{ readonly declaration: UnrecognizedKeyDeclaration }>;
   /** Qué faltó a las claves con nombre de preferencia que siguen sin reconocer. Solo códigos. */
   readonly gaps: readonly PreferenceGap[];
+  /** Lo que el sitio explica de claves observadas, y si contradice al catálogo. */
+  readonly siteStatements: readonly SiteStatement[];
   /** Persistencia de las que sí son preferencia de la web según lo observado. */
   readonly preferences: readonly PreferencePersistence[];
 };
@@ -50,7 +54,17 @@ export function readConsentStageKeys(
   // Un balanceador no es una preferencia: ni se anuncia como tal ni explica lo que le falta.
   const isPreference = ({ key }: { key: TechnicalKeyObservation }): boolean => preferenceFamilyOf(key.name) !== "balancer";
   const gaps = remaining.filter(isPreference).flatMap(({ finding }) => finding?.missing ?? []);
+  const statements = keys.flatMap((key): SiteStatement[] => {
+    const stated = cookiePolicy.state === "read" ? cookiePolicy.statedPurposeOf?.(key) ?? null : null;
+    if (stated === null) return [];
+    if (recognizer.classifyTrackerCookie(key.name, key.domain, site).recognized) {
+      return stated === "technical" ? ["site_technical_contradicts_catalog"] : [];
+    }
+    if (!remaining.some((entry) => entry.key === key)) return [];
+    return [stated === "technical" ? "site_declares_technical" : "site_declares_preferences"];
+  });
   return Object.freeze({
+    siteStatements: Object.freeze([...new Set(statements)]),
     nonExempt: countNonExemptInstallations(browser, recognizer),
     unrecognizedKeys: Object.freeze(remaining.map(({ declaration }) => Object.freeze({ declaration }))),
     gaps: Object.freeze([...new Set(gaps)]),
