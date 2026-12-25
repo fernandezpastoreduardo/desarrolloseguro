@@ -56,7 +56,29 @@
     }
   }
 
+  &__declared {
+    display: grid;
+    gap: tk.$space-xs;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    p {
+      margin: 0;
+    }
+
+    blockquote {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+
+    summary {
+      cursor: pointer;
+    }
+  }
+
   &__category,
+  &__declared li,
   &__signals li {
     min-width: 0;
     padding: tk.$space-xs;

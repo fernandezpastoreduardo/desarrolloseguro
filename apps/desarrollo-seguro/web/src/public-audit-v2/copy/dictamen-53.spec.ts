@@ -9,7 +9,7 @@ import { KEY_POINT_BY_FINDING_CODE, KEY_POINTS_COPY } from "./key-points-copy.js
 import { scoreCoverageSentence, scoringCoverageSentence } from "./score-v3-copy.js";
 import { SECURITY_HEADER_STATE_COPY } from "./security-header-state-copy.js";
 import {
-  TRANSPARENCY_CHECK_NAMES, TRANSPARENCY_SIGNAL_TEXTS, TRANSPARENCY_SIGNAL_TITLES,
+  TRANSPARENCY_CHECK_NAMES, TRANSPARENCY_DECLARED_DATA_COPY, TRANSPARENCY_SIGNAL_TEXTS, TRANSPARENCY_SIGNAL_TITLES,
 } from "./transparency-copy.js";
 
 const PAY_TITLE = "Alternativa de pago para rechazar en el primer paso";
@@ -22,6 +22,11 @@ describe("dictamen 53", () => {
       .toEqual([PAY_TITLE, PAY_TITLE, PAY_TITLE]);
     expect([CONSENT_NOTICE_OFFER_COPY.payToReject, TRANSPARENCY_SIGNAL_TEXTS["TR-B4"]]).toEqual([PAY_TEXT, PAY_TEXT]);
     expect(DIMENSION_MISSING_COPY.paidReject).toBe(`${PAY_TEXT} No se pudo comprobar`);
+  });
+  it("14: encabezado y descargo de los datos declarados", () => {
+    expect(TRANSPARENCY_DECLARED_DATA_COPY.title).toBe("Datos que el sitio declara compartir al pulsar «Aceptar»");
+    expect(TRANSPARENCY_DECLARED_DATA_COPY.note).toBe(
+      "Es una declaración del propio sitio. No hemos pulsado «Aceptar» ni comprobado que esos datos se compartan efectivamente.");
   });
   it("15: cabecera presente que no alcanza el criterio publicado, con la tabla publicada en la metodología", () => {
     expect(SECURITY_HEADER_STATE_COPY.hsts.description).toBe(

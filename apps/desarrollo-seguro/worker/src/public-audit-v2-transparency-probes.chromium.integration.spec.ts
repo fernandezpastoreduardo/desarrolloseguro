@@ -81,7 +81,7 @@ describe.skipIf(!chromiumLaunches)("Transparencia en Chromium real: banco local"
       "TR-B4": "not_detected", "TR-C1": "detected", "TR-D1": "not_measured", "TR-D2": "not_measured",
     });
     expect(result.declaration!.partnerCounts).toEqual({ panel: 889, tcfString: null });
-    // La carga inicial y una sola carga adicional, a los dos anchos cada una.
+    // La carga inicial y la de comparación (a los dos anchos cada una). Con «datos declarados» apagado no hay carga del panel.
     expect(result.requested.filter((url) => url === "/")).toHaveLength(2);
     expect(result.thirdPartyRequests).toEqual([]);
   });
@@ -92,7 +92,7 @@ describe.skipIf(!chromiumLaunches)("Transparencia en Chromium real: banco local"
     expect(result.states).toMatchObject({
       "TR-A2": "not_detected", "TR-B2": "not_detected", "TR-B3": "not_detected",
     });
-    // Sin diferencia en la carga inicial no hay nada que confirmar: no se vuelve a cargar.
+    // Sin diferencia en la carga inicial no hay nada que confirmar, y no se abre el panel: una sola carga.
     expect(result.requested.filter((url) => url === "/")).toHaveLength(1);
   });
 

@@ -1,8 +1,12 @@
-import { TRANSPARENCY_BLOCK_ID, TRANSPARENCY_COPY as COPY } from "../../copy/transparency-copy.js";
+import {
+  TRANSPARENCY_BLOCK_ID,
+  TRANSPARENCY_COPY as COPY,
+  TRANSPARENCY_DECLARED_DATA_COPY as DECLARED,
+} from "../../copy/transparency-copy.js";
 import { Pictogram } from "../../ui/pictogram.js";
 import { ReportBlock } from "../../ui/report-block.js";
 import { TransparencyIcon } from "./transparency-icons.js";
-import type { TransparencyCategory, TransparencyModel } from "./transparency-presenter.js";
+import type { TransparencyCategory, TransparencyDeclaredData, TransparencyModel } from "./transparency-presenter.js";
 import "./transparency.scss";
 
 function CategoryGrid({ title, categories }: { title: string; categories: TransparencyCategory[] }) {
@@ -25,6 +29,32 @@ function CategoryGrid({ title, categories }: { title: string; categories: Transp
   );
 }
 
+function DeclaredData({ declared }: { declared: TransparencyDeclaredData }) {
+  return (
+    <div className="ds-transparency__group">
+      <h3 className="ds-transparency__group-title">{DECLARED.title}</h3>
+      {declared.items.length === 0 ? null : (
+        <ul className="ds-transparency__declared">
+          {declared.items.map((item) => (
+            <li key={item.code} data-declared={item.code}>
+              <p>{item.label}</p>
+              <p className="ds-transparency__note">{item.source}</p>
+              {item.quote === null ? null : (
+                <details>
+                  <summary>{DECLARED.quoteSummary}</summary>
+                  <p>{item.quote.intro}</p>
+                  <blockquote>«{item.quote.text}»</blockquote>
+                </details>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {declared.notes.map((note) => <p key={note} className="ds-transparency__note">{note}</p>)}
+    </div>
+  );
+}
+
 /** Bloque «Transparencia» (spec TR1): peso cero, nota propia, señales y lo que declara el aviso. */
 export function TransparencyBlock({ model }: { model: TransparencyModel }) {
   return (
@@ -37,6 +67,7 @@ export function TransparencyBlock({ model }: { model: TransparencyModel }) {
           <p>{model.coverage}</p>
           {model.provisional ? <p>{COPY.provisionalNote}</p> : null}
         </div>
+        {model.declaredData === null ? null : <DeclaredData declared={model.declaredData} />}
         <CategoryGrid title={COPY.collect} categories={model.data} />
         <CategoryGrid title={COPY.actions} categories={model.actions} />
         {model.partnerStatement === null ? null : <p className="ds-transparency__partners">{model.partnerStatement}</p>}

@@ -1,7 +1,8 @@
 /**
  * Dimensión Transparencia (spec agentic-guidelines/desarrollo-seguro/public-audit-v2-transparency.md): contrato cerrado de
  * lo que se publica y cálculo de su nota propia. Peso cero: este módulo no lee ni modifica la nota global, la rúbrica ni
- * la cobertura del informe. No admite nombres, identificadores de socios ni texto libre.
+ * la cobertura del informe. No admite nombres ni identificadores de socios, y su único texto libre es la cita acotada de
+ * una frase del propio sitio que respalda cada dato declarado.
  */
 
 export const PUBLIC_AUDIT_TRANSPARENCY_VERSION_V1 = "public-audit-transparency-v1" as const;
@@ -91,11 +92,42 @@ export type PublicAuditTransparencyDeclarationV1 = {
   list: PublicAuditTransparencyPartnerListV1 | null;
 };
 
+/**
+ * Datos que el propio sitio declara que se comparten al pulsar «Aceptar». Catálogo cerrado, en orden de publicación; no
+ * se comparan con lo observado ni puntúan.
+ */
+export const PUBLIC_AUDIT_TRANSPARENCY_DECLARED_DATA_CODES_V1 = [
+  "personal_data", "ip_address", "cookie_identifiers", "unique_identifiers", "device_identifiers",
+  "device_characteristics", "precise_location", "location", "browsing_data", "profile_data", "email", "phone", "name",
+  "registration_data",
+] as const;
+export type PublicAuditTransparencyDeclaredDataCodeV1 = (typeof PUBLIC_AUDIT_TRANSPARENCY_DECLARED_DATA_CODES_V1)[number];
+
+/** Aviso o muro, su panel de preferencias y los textos de cookies del mismo sitio que enlaza. */
+export const PUBLIC_AUDIT_TRANSPARENCY_DECLARED_SOURCES_V1 = ["notice", "panel", "linked_text"] as const;
+export type PublicAuditTransparencyDeclaredSourceV1 = (typeof PUBLIC_AUDIT_TRANSPARENCY_DECLARED_SOURCES_V1)[number];
+
+export const PUBLIC_AUDIT_TRANSPARENCY_QUOTE_MAX_CHARS_V1 = 300;
+
+export type PublicAuditTransparencyDeclaredDataItemV1 = {
+  code: PublicAuditTransparencyDeclaredDataCodeV1;
+  sources: PublicAuditTransparencyDeclaredSourceV1[];
+  /** Extracto literal del sitio. `null`: la frase no se puede reproducir. */
+  quote: { source: PublicAuditTransparencyDeclaredSourceV1; text: string } | null;
+};
+
+export type PublicAuditTransparencyDeclaredDataV1 = {
+  sourcesRead: PublicAuditTransparencyDeclaredSourceV1[];
+  items: PublicAuditTransparencyDeclaredDataItemV1[];
+};
+
 export type PublicAuditTransparencyMeasurementV1 = {
   measurementVersion: typeof PUBLIC_AUDIT_TRANSPARENCY_VERSION_V1;
   observedAt: string;
   signals: PublicAuditTransparencySignalV1[];
   declaration: PublicAuditTransparencyDeclarationV1 | null;
+  /** Ausente: no se leyó un aviso con «Aceptar», o el informe es anterior. */
+  declaredData?: PublicAuditTransparencyDeclaredDataV1;
 };
 
 export type PublicAuditTransparencyResultV1 = {
@@ -149,7 +181,9 @@ const MAX_COUNT = 100_000;
 const MAX_CATEGORIES = 64;
 
 export function parsePublicAuditTransparencyMeasurementV1(input: unknown): PublicAuditTransparencyMeasurementV1 {
-  const value = record(input, ["measurementVersion", "observedAt", "signals", "declaration"]);
+  const declaredData = isRecord(input) && Object.hasOwn(input, "declaredData");
+  const value = record(input, ["measurementVersion", "observedAt", "signals", "declaration",
+    ...(declaredData ? ["declaredData"] : [])]);
   if (value.measurementVersion !== PUBLIC_AUDIT_TRANSPARENCY_VERSION_V1 || !isCanonicalUtc(value.observedAt) ||
       !Array.isArray(value.signals) || value.signals.length !== PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.length) invalid();
   return {
@@ -157,7 +191,41 @@ export function parsePublicAuditTransparencyMeasurementV1(input: unknown): Publi
     observedAt: value.observedAt,
     signals: value.signals.map((signal, index) => parseSignal(signal, PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1[index]!)),
     declaration: value.declaration === null ? null : parseDeclaration(value.declaration),
+    ...(declaredData ? { declaredData: parseDeclaredData(value.declaredData) } : {}),
   };
+}
+
+function parseDeclaredData(input: unknown): PublicAuditTransparencyDeclaredDataV1 {
+  const value = record(input, ["sourcesRead", "items"]);
+  const sourcesRead = parseSources(value.sourcesRead);
+  if (!Array.isArray(value.items) || value.items.length > PUBLIC_AUDIT_TRANSPARENCY_DECLARED_DATA_CODES_V1.length) invalid();
+  const codes = new Set<string>();
+  const items = value.items.map((entry): PublicAuditTransparencyDeclaredDataItemV1 => {
+    const item = record(entry, ["code", "sources", "quote"]);
+    if (!isOneOf(PUBLIC_AUDIT_TRANSPARENCY_DECLARED_DATA_CODES_V1, item.code) || codes.has(item.code)) invalid();
+    codes.add(item.code);
+    const sources = parseSources(item.sources);
+    if (!sources.every((source) => sourcesRead.includes(source))) invalid();
+    return { code: item.code, sources, quote: item.quote === null ? null : parseQuote(item.quote, sources) };
+  });
+  return { sourcesRead, items };
+}
+
+function parseSources(input: unknown): PublicAuditTransparencyDeclaredSourceV1[] {
+  if (!Array.isArray(input) || input.length === 0 || new Set(input).size !== input.length) invalid();
+  return input.map((source) => isOneOf(PUBLIC_AUDIT_TRANSPARENCY_DECLARED_SOURCES_V1, source) ? source : invalid());
+}
+
+function parseQuote(
+  input: unknown,
+  sources: readonly PublicAuditTransparencyDeclaredSourceV1[],
+): NonNullable<PublicAuditTransparencyDeclaredDataItemV1["quote"]> {
+  const { source, text } = record(input, ["source", "text"]);
+  if (!isOneOf(PUBLIC_AUDIT_TRANSPARENCY_DECLARED_SOURCES_V1, source) || !sources.includes(source) ||
+      typeof text !== "string" || text === "" || text.length > PUBLIC_AUDIT_TRANSPARENCY_QUOTE_MAX_CHARS_V1 ||
+      // eslint-disable-next-line no-control-regex
+      /[\u0000-\u001f\u007f<>]/u.test(text)) invalid();
+  return { source, text };
 }
 
 function parseSignal(input: unknown, code: PublicAuditTransparencySignalCodeV1): PublicAuditTransparencySignalV1 {

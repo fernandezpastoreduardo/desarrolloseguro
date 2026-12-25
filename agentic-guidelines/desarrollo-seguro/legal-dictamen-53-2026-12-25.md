@@ -49,7 +49,7 @@ La decisión sobre «Preceptos potencialmente aplicables» **no se aplica**: cho
 | Punto | Estado |
 |---|---|
 | 12 | Título y literal en la nota de «Lo más importante», «Entrada», limitación, «No evaluada» y Transparencia. |
-| 14 | No está en esta rama: el apartado sale de `nodo/INT12b` y el punto va con él en `nodo/INT12c`. |
+| 14 | Encabezado y descargo. El apartado está apagado (`PUBLIC_AUDIT_V2_DECLARED_DATA_ENABLED`): solo se vería en un informe que ya trajera los datos. |
 | 15 | Los dos literales y, en `desarrollo-seguro/metodologia.html`, la tabla de valores aceptados, que se publica a la vez. |
 | 16, 17 | Título y frase. |
 | 18 | En la cobertura de la nota global. La tarjeta de Seguridad no puntúa y conserva «N de M comprobaciones resueltas.». |
