@@ -16,7 +16,7 @@ describe("Nota V3 en el veredicto (dictamen 16)", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Evaluación global: 81 de 100" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Evaluación global: 81 de 100" })).toBeInTheDocument();
     const text = container.textContent ?? "";
-    for (const forbidden of [SCORE_V3_COPY.provisionalLabel, SCORE_V3_COPY.previousMethodologyLabel, SCORE_V3_COPY.previousMethodologyText, SCORE_V3_COPY.capSentence39, SCORE_V3_COPY.capSentence50, "Verificación pendiente"]) {
+    for (const forbidden of [SCORE_V3_COPY.provisionalLabel, SCORE_V3_COPY.previousMethodologyLabel, SCORE_V3_COPY.previousMethodologyText, SCORE_V3_COPY.capLegal39, SCORE_V3_COPY.capLegal50, SCORE_V3_COPY.capUnattributed39, SCORE_V3_COPY.capUnattributed50, "La evaluación global está limitada", "Verificación pendiente"]) {
       expect(text).not.toContain(forbidden);
     }
     expect(screen.queryByRole("group", { name: "Límites de nota por severidad acreditada" })).not.toBeInTheDocument();
@@ -33,7 +33,7 @@ describe("Nota V3 en el veredicto (dictamen 16)", () => {
     expect(within(details as HTMLElement).getByText(SCORE_V3_COPY.provisionalExtended)).toBeInTheDocument();
     expect(within(details as HTMLElement).getByText(SCORE_V3_COPY.provisionalWithCap)).toBeInTheDocument();
     const caps = screen.getByRole("group", { name: "Límites de nota por severidad acreditada" });
-    expect(within(caps).getByText(scoreCapSentence(39))).toBeInTheDocument();
+    expect(within(caps).getByText(scoreCapSentence(39, null))).toBeInTheDocument();
     expect(container.querySelector(".ds-verdict__caps li")).toBeNull();
   });
 
@@ -47,7 +47,7 @@ describe("Nota V3 en el veredicto (dictamen 16)", () => {
 
   it("V3 con tope 50 completa: literal D3 de 50 y sin «Provisional»", () => {
     render(<PublicAuditReportView report={reportWithScoreV3({ score: 50, appliedCap: 50 })} />);
-    expect(screen.getByText(scoreCapSentence(50))).toBeInTheDocument();
+    expect(screen.getByText(scoreCapSentence(50, null))).toBeInTheDocument();
     expect(screen.queryByText(SCORE_V3_COPY.provisionalLabel)).not.toBeInTheDocument();
   });
 
@@ -79,7 +79,7 @@ describe("Nota V3 en el veredicto (dictamen 16)", () => {
   it.each([["grave-cap", 50], ["critical-cap", 39]] as const)("V2 antiguo con tope «%s»: literal D3 de %i y no la frase anterior", (mode, cap) => {
     const { container } = render(<PublicAuditReportView report={publicAuditReportV2Fixture(mode)} />);
     const caps = screen.getByRole("group", { name: "Límites de nota por severidad acreditada" });
-    expect(within(caps).getByText(scoreCapSentence(cap))).toBeInTheDocument();
+    expect(within(caps).getByText(scoreCapSentence(cap, null))).toBeInTheDocument();
     expect(caps.querySelectorAll("li").length).toBeGreaterThan(0);
     expect(container.textContent ?? "").not.toContain("Hay un incumplimiento legal acreditado, y eso limita");
     expect(screen.getByText(SCORE_V3_COPY.previousMethodologyText)).toBeInTheDocument();

@@ -49,6 +49,25 @@ describe("Cobertura D1 en el veredicto (T6-1c)", () => {
   });
 });
 
+describe("Frase del tope según el origen del hallazgo (dictamen 40, B3)", () => {
+  afterEach(cleanup);
+
+  it.each([
+    ["jurídico 39", () => legalCapReportWithScoreV3(), "legal", "La evaluación global está limitada a un máximo de 39 sobre 100 por un hallazgo jurídico acreditado relacionado con la obtención del consentimiento previo, conforme a los criterios de evaluación de DesarrolloSeguro."],
+    ["jurídico 50", () => legalCapReportWithScoreV3({ score: 50, appliedCap: 50 }), "legal", "La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo jurídico acreditado relacionado con el deber de información, conforme a los criterios de evaluación de DesarrolloSeguro."],
+    ["técnico 50", () => technicalCapReportWithScoreV3(), "technical", "La evaluación global está limitada a un máximo de 50 sobre 100 por una deficiencia técnica acreditada, conforme a los criterios de evaluación de DesarrolloSeguro."],
+  ] as const)("tope %s", (_name, report, origin, sentence) => {
+    expect(selectVerdict(report()).capOrigin).toBe(origin);
+    const { container } = render(<PublicAuditReportView report={report()} />);
+    expect(container.querySelector(".ds-verdict__cap-sentence")?.textContent).toBe(sentence);
+  });
+
+  it("sin referencia al hallazgo no atribuye origen", () => {
+    expect(selectVerdict(reportWithScoreV3({ score: 39, appliedCap: 39 })).capOrigin).toBeNull();
+    expect(selectVerdict(publicAuditReportV2Fixture("critical-cap")).capOrigin).toBeNull();
+  });
+});
+
 describe("Control del hallazgo del tope D3 (T6-1c)", () => {
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 

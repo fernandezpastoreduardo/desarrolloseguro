@@ -3,7 +3,7 @@ import {
   buildPublicAuditProvisionalHttpNoteTextV1,
   evaluatePublicAuditProvisionalHttpNoteForReportV1,
 } from "@desarrolloseguro/core/public-audit-provisional-http-note-v1";
-import { SCORE_V3_COPY, isScoreCapValue, type ScoreCapValue } from "../../copy/score-v3-copy.js";
+import { SCORE_V3_COPY, isScoreCapValue, type ScoreCapOrigin, type ScoreCapValue } from "../../copy/score-v3-copy.js";
 import { FINDING_SEVERITY_LABEL, formatAuditDate, getCauseLabel, getStageLabel } from "../public-audit-report-copy.js";
 import { legalFindingCardId } from "./legal-finding-card-id.js";
 import { technicalFindingCardId } from "./technical-finding-card-id.js";
@@ -41,6 +41,8 @@ export type VerdictModel = {
   readonly caps: readonly VerdictCap[];
   /** Tope de nota (39 o 50) que se explica con el literal D3; `null` si no hay tope. */
   readonly capValue: ScoreCapValue | null;
+  /** Dictamen 40, B3: origen jurídico o técnico del hallazgo del tope; `null` sin tope o si el informe no lo dice. */
+  readonly capOrigin: ScoreCapOrigin;
   /** D1: «N de M comprobaciones resueltas.»; solo con `scoreV3` y nota numérica. */
   readonly coverage: { readonly resolved: number; readonly total: number } | null;
   /** Tarjeta que origina el tope, solo si el informe la pinta; `null` si no hay control que mostrar. */
@@ -116,6 +118,30 @@ function selectCoverage(report: PublicAuditReport, score: VerdictScore): Verdict
 }
 
 /**
+ * Hallazgos que producen el tope según lo publicado: el referido por `appliedCapFindingRef` o, en informes V2 sin
+ * `scoreV3`, los de los grupos causales cuyo límite es el vigente. Nada se deduce del valor del tope.
+ */
+function capFindingsOf(report: PublicAuditReport, capValue: ScoreCapValue): PublicAuditReport["findings"][number][] {
+  const scoreV3 = "scoreV3" in report ? report.scoreV3 : undefined;
+  let ids: readonly string[] = [];
+  if (scoreV3 !== undefined) {
+    ids = scoreV3.appliedCapFindingRef ? [scoreV3.appliedCapFindingRef] : [];
+  } else if (report.policyVersion === "public-audit-published-report-v2") {
+    const groups = new Set(report.score.severityCaps.filter(({ maximum }) => maximum === capValue).map(({ factGroupRef }) => factGroupRef));
+    ids = report.rubric.groups.filter(({ factGroupRef }) => groups.has(factGroupRef)).flatMap(({ findingIds }) => findingIds);
+  }
+  return report.findings.filter(({ findingId, status }) => status === "accredited" && ids.includes(findingId));
+}
+
+function selectCapOrigin(report: PublicAuditReport, capValue: ScoreCapValue | null): ScoreCapOrigin {
+  if (capValue === null) return null;
+  const classifications = new Set(capFindingsOf(report, capValue).map(({ classification }) => classification));
+  if (classifications.size !== 1) return null;
+  if (classifications.has("legal")) return "legal";
+  return classifications.has("technical") ? "technical" : null;
+}
+
+/**
  * El control del tope solo existe si el hallazgo referido se pinta como tarjeta: legal acreditado, o técnico acreditado
  * (dentro del plegable de hechos técnicos). Un hallazgo pendiente o inexistente no es destino.
  */
@@ -175,6 +201,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     },
     caps: selectCaps(report),
     capValue,
+    capOrigin: selectCapOrigin(report, capValue),
     coverage: selectCoverage(report, score),
     capFindingTarget: selectCapFindingTarget(report, capValue),
     provisionalHttpNote: buildPublicAuditProvisionalHttpNoteTextV1(provisionalHttpNoteApplies),

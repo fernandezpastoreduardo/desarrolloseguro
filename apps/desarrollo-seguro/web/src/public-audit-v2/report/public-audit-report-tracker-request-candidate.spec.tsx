@@ -61,7 +61,7 @@ describe("pending request candidate after rejecting (tracker_request_after_rejec
     const finding = screen.getByRole("heading", { level: 3, name: CANDIDATE_TITLE }).closest("li")!;
     expect(within(finding).getByText(/Fecha de observación:/u).closest("p")).toHaveTextContent("UTC.");
     expect(within(finding).getByText(/Condiciones de medición:/u)).toBeInTheDocument();
-    expect(within(finding).queryByText(/Es un hecho medido, no una resolución sancionadora/u)).not.toBeInTheDocument();
+    expect(within(finding).queryByText(/referencia metodológica de DesarrolloSeguro/u)).not.toBeInTheDocument();
   });
 
   it("never renders a legal consequence, a fine or a breach heading for the candidate", () => {

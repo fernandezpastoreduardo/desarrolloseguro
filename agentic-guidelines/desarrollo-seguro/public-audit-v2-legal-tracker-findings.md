@@ -50,7 +50,7 @@ Desde `legal-cookie-audit.md`, fila «Instalar o acceder a cookies no exentas an
 - Tipificación: art. 38.4.g, calificada como leve por el texto vigente.
 - Multa: máximo legal de 30.000 € según art. 39. No hay mínimo legal en este precepto; el informe no muestra un mínimo.
 - Competencia: AEPD, art. 43.1.
-- Vía de actuación: de oficio o por denuncia (`ex_officio_or_complaint`). La denuncia no es requisito.
+- «Vía institucional de actuación: de oficio o mediante denuncia, según las competencias y circunstancias del caso.» (`ex_officio_or_complaint`; dictamen 40, B2).
 - La cuantía se muestra como máximo legal previsto para este tipo de infracción, no como multa impuesta, y no se acumula automáticamente con otros hallazgos.
 - El bloque legal requiere que resulte aplicable la legislación española. La mera accesibilidad de una web desde España no resulta suficiente para determinarlo.
 
@@ -127,7 +127,7 @@ Cada hallazgo legal de la regla A muestra, junto a su calificación:
 
 1. Fecha de observación: la del `observedAt` de las filas medidas que cita el hallazgo, en UTC.
 2. Condiciones de medición: navegador de perfil limpio, sin historial ni cookies previas; observación pasiva, sin interactuar con el aviso de cookies.
-3. Texto fijo: «Es un hecho medido, no una resolución sancionadora. El precepto, la calificación y la autoridad indicados se aplican si el titular opera en España; si lo rige la normativa de otro país, pueden ser otros (decisión del desarrollador, 2026-12-17, pendiente de revisión jurídica). La calificación definitiva corresponde a la AEPD. El informe no evalúa la finalidad de la cookie ni las exenciones del artículo 22.2 de la LSSI.» (pendiente de confirmar si sigue vigente tras la revisión del 2026-12-18)
+3. Texto fijo (dictamen 40, B2; sustituye al anterior): «El precepto, la calificación jurídica y la autoridad competente se muestran como referencia metodológica de DesarrolloSeguro. Este resultado no constituye una resolución administrativa ni determina por sí solo la imposición de una sanción.»
 
 Si el `observedAt` no se encuentra en la evidencia citada, el descargo lo indica expresamente («Fecha de observación no disponible»). No se usa una fecha por defecto.
 
@@ -156,7 +156,7 @@ Decidido por el abogado, sustituye a la decisión previa (2026-12-16 y norma 19 
 - Ausencia de aviso: los párrafos de calificación y sanción del dictamen #10 se sustituyen por ese literal; «Información insuficiente…» también.
 - La tarjeta muestra «Requisito indicado: [norma], art. 22.2.», sin «Clasificación» ni condiciones de cuantía.
 - Informes anteriores: conservan sus datos (38.4.g, importes) y los parsers los aceptan; se presentan con el texto nuevo, sin recalcular.
-- Se mantienen: «Observación pasiva…», «Sin incumplimiento observado» y «no cuentan como infracción».
+- Se mantienen: «Observación pasiva…» (solo sin clic) y «Sin incumplimiento observado». Dictamen 40, B2: tras rechazar se dice «Observación posterior a la elección de rechazo…», y «no cuentan como infracción» no se usa; los pendientes dicen «No se ha observado un incumplimiento en las comprobaciones realizadas. Este resultado queda pendiente y no se publica como hallazgo jurídico acreditado.»
 
 Criterios: (a) ningún texto de hallazgo acreditado de V2 contiene «infracción», «incumple», «multa», «sanción», 38.4.g, 39.1.c, 43.1 ni importes; (b) un informe con consecuencia 38.4.g muestra el requisito 22.2.
 

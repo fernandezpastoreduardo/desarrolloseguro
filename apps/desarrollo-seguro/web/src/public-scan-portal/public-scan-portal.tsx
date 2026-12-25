@@ -978,7 +978,7 @@ function getReportTakeaway(report: PublicReport, state: string): string {
       ? "Las comprobaciones restantes siguen en curso."
       : "El informe terminó con comprobaciones sin completar.";
   }
-  return "No se detectaron incumplimientos en los criterios de Legalidad comprobados. Esto no descarta problemas fuera de su alcance.";
+  return "No se ha acreditado un incumplimiento en las comprobaciones realizadas. Esto no descarta problemas fuera de su alcance.";
 }
 
 function getCriterionEvidenceSummary(

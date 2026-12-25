@@ -57,7 +57,7 @@ describe("assessBetaCertification", () => {
 
     expect(result).toMatchObject({ score: 60, eligibility: "blocked" });
     expect(result.reasons).toContain(
-      "Seguridad TLS: existe un incumplimiento crítico.",
+      "Hallazgo crítico conforme a los criterios de certificación de DesarrolloSeguro.",
     );
   });
 

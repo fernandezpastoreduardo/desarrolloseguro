@@ -23,7 +23,7 @@ const CASES = [
       await expect(page.locator(".ds-verdict__score-chips")).toHaveText(`${SCORE_V3_COPY.provisionalLabel}${scoreCoverageSentence(17, 20)}`);
       await expect(page.getByRole("button", { name: SCORE_V3_COPY.capFindingLink })).toBeVisible();
       await expect(page.getByText(SCORE_V3_COPY.provisionalShort)).toBeVisible();
-      await expect(page.getByText(scoreCapSentence(39))).toBeVisible();
+      await expect(page.getByText(scoreCapSentence(39, "legal"))).toBeVisible();
       await expect(page.locator(".ds-verdict details.ds-report-tech")).not.toHaveAttribute("open", "");
       // T6-1e: sin el resumen «Hallazgo jurídico acreditado» junto a la nota; el recuento y el bloque legal siguen.
       await expect(page.locator(".ds-verdict__text")).not.toContainText("acredita una conducta vinculada");
@@ -50,6 +50,7 @@ const CASES = [
     expectations: async (page: Page) => {
       const title = page.locator("h3[id^='technical-finding-']");
       await expect(title).toBeHidden();
+      await expect(page.getByText(scoreCapSentence(50, "technical"))).toBeVisible();
       await page.getByRole("button", { name: SCORE_V3_COPY.capFindingLink }).click();
       await expect(title).toBeVisible();
       await expect(title).toBeFocused();

@@ -29,14 +29,13 @@ No incluye `public-audit-v2` (ni su copy publicado), la auditoría privada ni Gr
 | Resumen con hallazgo (`/app/`) y criterio fallido sin texto propio | «Se ha acreditado un hecho incompatible con el requisito indicado en este informe.» |
 | Texto de la lente legal (home) y tarjeta 01 (`para-empresas`) | «La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente.» |
 
-Compuestos con esos literales y con «Observación técnica» (dictamen 38, B3), pendientes de confirmar por el abogado: la
-entradilla de la home («…y hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro»), «En Legalidad hay N
-criterios con observación técnica», «Hay controles con observación técnica», «Observación técnica: se detectó un servicio
-externo…», el nivel «Observación técnica» del gráfico y la etiqueta de acceso a la política.
-
-Sin cambiar, también pendientes: «Problema detectado», las negaciones («No se detectaron incumplimientos…»,
-«No se detectó un incumplimiento…»), «sin base legal» en la cinta de la home, los textos de `metodologia.html` y el motivo
-de certificación «existe un incumplimiento crítico» que sirve la API sin que `/app/` lo muestre.
+**Aprobado por el dictamen 40, B1 (2026-12-25).** Los rótulos neutros («Criterios con observación técnica»,
+«Observación técnica», «Problema detectado») y la entradilla «Consulta el informe de un dominio o solicita un análisis
+nuevo.» quedan aprobados. Las negaciones pasan a «No se ha acreditado un incumplimiento en las comprobaciones
+realizadas.», «sin base legal» a «No se ha identificado una base jurídica declarada para el tratamiento observado.», y
+`metodologia.html` usa «Hallazgo jurídico acreditado conforme al alcance y a los criterios de esta auditoría.». El motivo
+de certificación es «Hallazgo crítico conforme a los criterios de certificación de DesarrolloSeguro.» (B2). Ver
+[`public-audit-v2-dictamen-40-textos.md`](public-audit-v2-dictamen-40-textos.md).
 
 ## Casilla en `/app/`
 

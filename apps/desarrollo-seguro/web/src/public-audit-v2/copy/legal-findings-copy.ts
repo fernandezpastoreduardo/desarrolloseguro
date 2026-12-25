@@ -13,7 +13,7 @@ export const LEGAL_PROCEDURE_COPY = {
 export const PENDING_FINDINGS_COPY = {
   eyebrow: "Por confirmar",
   title: "Pendiente de confirmar y pistas de revisión",
-  meaning: "Son observaciones que todavía no permiten afirmar un incumplimiento. Se muestran para que se revisen; no cuentan como infracción.",
+  meaning: "No se ha observado un incumplimiento en las comprobaciones realizadas. Este resultado queda pendiente y no se publica como hallazgo jurídico acreditado.",
   /** Texto de los candidatos y de las pistas (se conservan los textos aprobados anteriores). */
   candidateNotice: "Este candidato no se presenta como hecho acreditado y no forma parte de la puntuación.",
   hintsIntro: "Son pistas de Luna para orientar una revisión. No son hechos acreditados ni modifican la nota.",

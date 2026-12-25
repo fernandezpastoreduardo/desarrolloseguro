@@ -52,9 +52,8 @@ describe("public audit published copy v1", () => {
     expect(PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1).toContain("La aplicación de este bloque requiere que resulte aplicable la legislación española. La mera accesibilidad de una web desde España no resulta suficiente para determinarlo.");
   });
 
-  it("publishes a fixed disclaimer that states a measured fact, not a sanction", () => {
-    expect(PUBLIC_AUDIT_LEGAL_FINDING_DISCLAIMER_V1).toContain("no una resolución sancionadora");
-    expect(PUBLIC_AUDIT_LEGAL_FINDING_DISCLAIMER_V1).toContain("artículo 22.2 de la LSSI");
+  it("publishes the approved disclaimer (dictamen 40, B2)", () => {
+    expect(PUBLIC_AUDIT_LEGAL_FINDING_DISCLAIMER_V1).toBe("El precepto, la calificación jurídica y la autoridad competente se muestran como referencia metodológica de DesarrolloSeguro. Este resultado no constituye una resolución administrativa ni determina por sí solo la imposición de una sanción.");
     expect(PUBLIC_AUDIT_BROWSER_MEASUREMENT_CONDITIONS_V1).toContain("perfil limpio");
   });
 

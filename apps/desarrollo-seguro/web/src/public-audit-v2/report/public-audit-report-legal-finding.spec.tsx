@@ -3,6 +3,7 @@ import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public
 import { afterEach, describe, expect, it } from "vitest";
 import { PublicAuditReportFindingsSection } from "./public-audit-report-findings-section.js";
 import { PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
+import { PENDING_FINDINGS_COPY } from "../copy/legal-findings-copy.js";
 import { COOKIE_EVIDENCE_REF, OBSERVED_AT, legalPresentationReport } from "../test-support/legal-report-fixture.js";
 
 describe("accredited legal finding presentation", () => {
@@ -29,10 +30,11 @@ describe("accredited legal finding presentation", () => {
     expect(within(legal).getByText(/Requisito indicado:/u, { selector: "b" }).closest("p"))
       .toHaveTextContent("Requisito indicado: Ley 34/2002 (texto consolidado), art. 22.2.");
     expect(within(legal).queryByText(/Clasificación:/u)).toBeNull();
-    const provision = within(legal).getByText(/Vía de actuación:/u).closest(".ds-fact__provision")! as HTMLElement;
+    const provision = within(legal).getByText(/Vía institucional de actuación:/u).closest(".ds-fact__provision")! as HTMLElement;
     expect(within(provision).queryByText(/Calificación legal:/u)).toBeNull();
     expect(within(provision).queryByText(/Organismo competente:/u)).toBeNull();
-    expect(within(provision).getByText(/Vía de actuación:/u).closest("p")).toHaveTextContent("De oficio o por denuncia; la denuncia no es requisito.");
+    expect(within(provision).getByText(/Vía institucional de actuación:/u).closest("p")).toHaveTextContent(
+      "Vía institucional de actuación: de oficio o mediante denuncia, según las competencias y circunstancias del caso.");
     const procedure = screen.getByRole("region", { name: "Normativa y procedimiento" });
     const block = within(procedure).getAllByText(PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1);
     expect(block).toHaveLength(1);
@@ -102,10 +104,7 @@ describe("accredited legal finding presentation", () => {
     expect(within(finding).getByText(/Condiciones de medición:/u).closest("p")).toHaveTextContent(
       "perfil limpio, sin historial ni cookies previas. No se interactuó con el aviso de cookies.",
     );
-    expect(within(finding).getByText(/Es un hecho medido, no una resolución sancionadora\./u)).toHaveTextContent(
-      "La calificación definitiva corresponde a la Agencia Española de Protección de Datos (AEPD).",
-    );
-    expect(within(finding).getByText(/Es un hecho medido/u)).toHaveTextContent("artículo 22.2 de la LSSI.");
+    expect(within(finding).getByText("El precepto, la calificación jurídica y la autoridad competente se muestran como referencia metodológica de DesarrolloSeguro. Este resultado no constituye una resolución administrativa ni determina por sí solo la imposición de una sanción.")).toBeInTheDocument();
   });
 
   it("says the observation date is unavailable instead of inventing one", () => {
@@ -145,7 +144,7 @@ describe("accredited legal finding presentation", () => {
     }).closest("li")!;
     expect(within(finding).getByText("Hallazgo jurídico acreditado")).toBeInTheDocument();
     expect(within(finding).getByText(/Durante la navegación analizada, sin haberse otorgado consentimiento/u)).toBeInTheDocument();
-    expect(within(finding).getByText(/Es un hecho medido, no una resolución sancionadora\./u)).toBeInTheDocument();
+    expect(within(finding).getByText(/referencia metodológica de DesarrolloSeguro/u)).toBeInTheDocument();
     expect(screen.queryByText(/Pendiente de confirmar/u)).toBeNull();
     const legal = screen.getByRole("region", { name: "Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro" });
     expect(within(legal).getByText(/Conducta:/u).closest("p")).toHaveTextContent(
@@ -199,6 +198,7 @@ describe("accredited legal finding presentation", () => {
     );
     expect(within(candidate).getByText(/no se presenta como hecho acreditado/u)).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Normativa y procedimiento" })).toBeNull();
-    expect(container.textContent).not.toMatch(/Multa|LSSI|artículo 22|Hallazgo jurídico acreditado|alpha-ads|hmac|fingerprint/iu);
+    // La frase aprobada de los pendientes (dictamen 40, B2) nombra el rótulo para negarlo: es la única mención admitida.
+    expect(container.textContent!.replace(PENDING_FINDINGS_COPY.meaning, "")).not.toMatch(/Multa|LSSI|artículo 22|Hallazgo jurídico acreditado|alpha-ads|hmac|fingerprint/iu);
   });
 });

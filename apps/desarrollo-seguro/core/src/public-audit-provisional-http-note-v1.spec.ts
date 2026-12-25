@@ -87,7 +87,7 @@ describe("evaluatePublicAuditProvisionalHttpNoteForReportV1", () => {
 describe("buildPublicAuditProvisionalHttpNoteTextV1", () => {
   it("devuelve el literal aprobado exacto cuando aplica y null cuando no", () => {
     expect(buildPublicAuditProvisionalHttpNoteTextV1(true)).toBe(
-      "Nota provisional no disponible. La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo acreditado. La observación quedó incompleta y no permite calcular una nota numérica completa.",
+      "Nota provisional no disponible. La evaluación global está limitada a un máximo de 50 sobre 100 por una deficiencia técnica acreditada. La observación quedó incompleta y no permite calcular una nota numérica completa.",
     );
     expect(buildPublicAuditProvisionalHttpNoteTextV1(false)).toBeNull();
   });

@@ -384,7 +384,8 @@ for (const [path, expected] of Object.entries(audienceExpectations)) {
   assert.match(main, /<div class="content-intro" id="si-un-informe-es-erroneo" data-reveal>\s*<svg class="content-pict"[^>]*>[\s\S]*?<\/svg>\s*<p class="content-intro__ordinal">04 \/ SI UN INFORME ES ERRÓNEO<\/p>\s*<h2>Puedes pedir la revisión de un hallazgo\.<\/h2>/u, "metodologia introduces the correction procedure with a pictogram");
   assert.match(main, /<a href="mailto:contacto@desarrolloseguro\.org">contacto@desarrolloseguro\.org<\/a>/u, "metodologia names the only public correction channel");
   assert.match(main, /plazo objetivo de 10 días hábiles/u, "metodologia states the objective response period");
-  assert.match(main, /No retiramos un incumplimiento legal acreditado solo porque no estés de acuerdo con su calificación/u, "metodologia states that accredited findings are not withdrawn for disagreement");
+  assert.match(main, /<p>Hallazgo jurídico acreditado conforme al alcance y a los criterios de esta auditoría\. No lo retiramos solo porque no estés de acuerdo con su calificación\./u, "metodologia states that accredited findings are not withdrawn for disagreement (dictamen 40, B1)");
+  assert.doesNotMatch(main, /incumplimiento legal acreditado/iu, "metodologia does not use the general label rejected by dictamen 40");
   assert.match(main, /Revisamos la evidencia y te enviamos una decisión motivada: mantener el hallazgo o reconocer el error\./u, "metodologia step 03 describes the review and motivated decision");
   assert.match(main, /publicamos un informe nuevo corregido y te lo comunicamos; el informe anterior caduca según la retención\./u, "metodologia step 03 states that a corrected report is published as a new report");
   assert.doesNotMatch(main, /retiramos el hallazgo|lo indicamos en el informe|anotar|retirar el hallazgo/u, "metodologia does not promise withdrawal or annotation of published reports");

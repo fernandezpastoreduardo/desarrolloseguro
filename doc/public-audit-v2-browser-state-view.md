@@ -56,7 +56,7 @@ Cuando la evidencia acredita cookies o almacenamiento de un proveedor de analít
 
 - **Conducta:** instalación observada de cookies o almacenamiento de seguimiento antes de cualquier elección de consentimiento.
 - **Requisito indicado:** Ley 34/2002 (texto consolidado), artículo 22.2; sin clasificación administrativa (dictamen 39, p.2).
-- **Vía de actuación:** de oficio o por denuncia; la denuncia no es requisito.
+- **Vía institucional de actuación:** de oficio o mediante denuncia, según las competencias y circunstancias del caso.
 
 El bloque legal común aparece una sola vez en esa sección, antes de la lista de conductas. Incluye la fecha de observación, la versión de metodología, las referencias de evidencia de los hallazgos legales, el literal prudente del dictamen 39 (la calificación administrativa definitiva corresponde, en su caso, a la autoridad competente), la aplicabilidad de la legislación española y el procedimiento de revisión. No muestra calificación ni cuantías.
 

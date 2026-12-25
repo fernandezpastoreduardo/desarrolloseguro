@@ -87,8 +87,7 @@ navegación bloqueada», «... por tiempo agotado», «... por un fallo de red»
   es `null`. Luna no vuelve provisional la nota ni impide `complete`.
 - Su causa es propia: `causeCode: assisted_analysis_not_available` (EE1, 2026-12-24). Ya no se reutiliza
   `capture_observation_incomplete`, que describía la captura y se mostraba bajo «Análisis asistido». El texto público es
-  «El análisis asistido no forma parte de esta versión del informe; no afecta a la nota.» (pendiente de aprobación en
-  `textos-a-comprobar-por-el-abogado.md`, AA-1). Los informes ya publicados con la causa antigua siguen siendo válidos y
+  «El análisis asistido no forma parte de esta versión del informe y no afecta a la nota.» (aprobado, dictamen 40, B4). Los informes ya publicados con la causa antigua siguen siendo válidos y
   su texto se conserva en la interfaz.
 - En `diagnostics` la omisión tiene efecto propio: `{ stage: luna_analysis, code: assisted_analysis_not_available,
   effect: stage_skipped }`, sin `controlId`. No es un fallo ni aparece como `assessment_incomplete`. Un fallo real de

@@ -32,7 +32,7 @@ const CAUSE_LABELS: Record<string, string> = {
   model_unavailable: "El análisis asistido no estuvo disponible.",
   analysis_timeout: "Se agotó el tiempo disponible para el análisis.",
   persistence_failed: "No se pudo validar o guardar el informe.",
-  assisted_analysis_not_available: "El análisis asistido no forma parte de esta versión del informe; no afecta a la nota.",
+  assisted_analysis_not_available: "El análisis asistido no forma parte de esta versión del informe y no afecta a la nota.",
   capture_observation_incomplete: "La observación de esta etapa no se completó: hay pasos que todavía no se han podido observar.",
   capture_timeout: "La página no cargó dentro del tiempo disponible.",
   capture_protocol_failed: "El navegador de captura no pudo abrir o recorrer la página.",
@@ -219,9 +219,14 @@ export function getLegalConductLabel(code: string): string {
   return LEGAL_CONDUCT_LABELS[code] ?? "Conducta no catalogada en esta versión";
 }
 
+/** Rótulo de la vía: la aprobada por el dictamen 40 (B2) se presenta como «Vía institucional de actuación». */
+export function getLegalActionRouteHeading(code: PublicAuditPublishedReportV1["legalConsequences"][number]["provisions"][number]["actionRouteCode"]): string {
+  return code === "ex_officio_or_complaint" ? "Vía institucional de actuación" : "Vía de actuación";
+}
+
 export function getLegalActionRouteLabel(code: PublicAuditPublishedReportV1["legalConsequences"][number]["provisions"][number]["actionRouteCode"]): string {
   return {
-    ex_officio_or_complaint: "De oficio o por denuncia; la denuncia no es requisito.",
+    ex_officio_or_complaint: "de oficio o mediante denuncia, según las competencias y circunstancias del caso.",
     complaint: "Por denuncia.",
     administrative_procedure: "Procedimiento administrativo.",
     unknown: "Vía de actuación no determinada por la fuente.",

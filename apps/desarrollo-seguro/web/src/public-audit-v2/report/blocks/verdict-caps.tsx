@@ -5,17 +5,17 @@ import { focusReportTarget, prefersReducedMotion } from "../focus-report-target.
 import type { VerdictModel } from "./verdict-presenter.js";
 
 /**
- * «Límites aplicados por hechos acreditados»: literal D3 del dictamen 16 con el tope vigente (39 o 50) y, en informes
+ * «Límites aplicados por hechos acreditados»: frase del tope vigente (39 o 50) según su origen (dictamen 40, B3) y, en informes
  * V2 sin `scoreV3`, la lista de límites por severidad. El control D3 lleva al hallazgo que determina el tope y solo se
  * pinta si el presentador confirmó que esa tarjeta (legal o técnica) existe en el informe.
  */
 export function VerdictCaps({ model }: { model: VerdictModel }) {
-  const { caps, capValue, capFindingTarget } = model;
+  const { caps, capValue, capOrigin, capFindingTarget } = model;
   if (capValue === null && caps.length === 0) return null;
   return (
     <div className="ds-verdict__caps" role="group" aria-label={VERDICT_COPY.capsGroupLabel}>
       <h3>{VERDICT_COPY.capsHeading}</h3>
-      {capValue !== null && <p className="ds-verdict__cap-sentence">{scoreCapSentence(capValue)}</p>}
+      {capValue !== null && <p className="ds-verdict__cap-sentence">{scoreCapSentence(capValue, capOrigin)}</p>}
       {capFindingTarget !== null && (
         <p className="ds-verdict__cap-link">
           <ReportLinkButton onClick={() => focusReportTarget(capFindingTarget.cardId, { doc: document, reducedMotion: prefersReducedMotion(window) })}>

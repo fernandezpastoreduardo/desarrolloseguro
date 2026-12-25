@@ -47,7 +47,7 @@ function LegalFindingCard({ card }: { card: LegalFindingCardModel }) {
       {card.provisions.map((provision) => (
         <div className="ds-fact__provision" key={provision.key}>
           <p className="ds-fact__text"><b>Requisito indicado:</b> {provision.lawTitle}, art. {provision.article}.</p>
-          <p className="ds-fact__text"><b>Vía de actuación:</b> {provision.actionRouteLabel}</p>
+          <p className="ds-fact__text"><b>{provision.actionRouteHeading}:</b> {provision.actionRouteLabel}</p>
           <p className="ds-fact__note">Revisión jurídica: {provision.reviewedAt}.</p>
           <SourceReferences titles={provision.sourceTitles} />
         </div>

@@ -68,7 +68,7 @@ export function getCriterionOutcome(criterionId: string, status: string): string
     tracking: "No se observaron solicitudes iniciadas a rastreadores conocidos durante la visita inicial.",
     performance: "La respuesta inicial quedó dentro del umbral orientativo de esta comprobación; no representa la experiencia completa.",
   };
-  return outcomes[criterionId] ?? "No se detectó un incumplimiento en este criterio durante la comprobación.";
+  return outcomes[criterionId] ?? "No se ha acreditado un incumplimiento en las comprobaciones realizadas.";
 }
 
 export function getCriterionDisplayLabel(criterionId: string, fallback: string, status?: string): string {

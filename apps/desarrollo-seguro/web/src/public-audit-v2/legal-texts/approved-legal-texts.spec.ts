@@ -23,7 +23,7 @@ describe("approved legal texts", () => {
   it("keeps the fixed wording that the interface must show verbatim", () => {
     expect(approved.PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1).toContain("La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente.");
     expect(approved.PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1).not.toMatch(/infracción|multa|38\.4|30\.000|€/iu);
-    expect(approved.PUBLIC_AUDIT_LEGAL_FINDING_DISCLAIMER_V1.startsWith("Es un hecho medido, no una resolución sancionadora.")).toBe(true);
+    expect(approved.PUBLIC_AUDIT_LEGAL_FINDING_DISCLAIMER_V1).toBe("El precepto, la calificación jurídica y la autoridad competente se muestran como referencia metodológica de DesarrolloSeguro. Este resultado no constituye una resolución administrativa ni determina por sí solo la imposición de una sanción.");
     expect(approved.FINDING_SEVERITY_LABEL).toBe("Severidad del informe (criterio interno)");
   });
 

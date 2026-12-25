@@ -20,10 +20,10 @@ export const PUBLIC_AUDIT_BROWSER_MEASUREMENT_CONDITIONS_V1 =
 
 /**
  * Condiciones de medición de un hallazgo observado tras rechazar (dictamen 39, p.1): la frase aprobada sustituye a la que
- * niega haber tocado el aviso. El resto de las condiciones es el mismo.
+ * niega haber tocado el aviso. Con clic no es una observación «pasiva» (dictamen 40, B2). El resto es el mismo.
  */
 export const PUBLIC_AUDIT_AFTER_REJECT_MEASUREMENT_PREFIX_V1 =
-  "Observación pasiva en un navegador de perfil limpio, sin historial ni cookies previas." as const;
+  "Observación posterior a la elección de rechazo en un navegador de perfil limpio, sin historial ni cookies previas." as const;
 export const PUBLIC_AUDIT_AFTER_REJECT_OBSERVED_TEXT_V1 =
   "Después de que el robot seleccionara «Rechazar», se observó el comportamiento indicado en este hallazgo durante el periodo de comprobación." as const;
 /** Solo se usa con el nombre observado de la tecnología o del identificador; sin él no se rellena el marcador. */
@@ -37,9 +37,9 @@ export const PUBLIC_AUDIT_AFTER_REJECT_UNCONFIRMED_PURPOSE_TEXT_V1 =
 export const PUBLIC_AUDIT_ACCREDITED_FINDING_STATEMENT_V1 =
   "Se ha acreditado un hecho incompatible con el requisito indicado en este informe." as const;
 
-/** Descargo visible de cada hallazgo legal de navegador: hecho medido, no resolución sancionadora. */
+/** Descargo visible de cada hallazgo legal de navegador (dictamen 40, B2). */
 export const PUBLIC_AUDIT_LEGAL_FINDING_DISCLAIMER_V1 =
-  "Es un hecho medido, no una resolución sancionadora. El precepto, la calificación y la autoridad indicados se aplican si el titular opera en España; si lo rige la normativa de otro país, pueden ser otros. La calificación definitiva corresponde a la Agencia Española de Protección de Datos (AEPD). El informe no evalúa la finalidad de la cookie ni las exenciones del artículo 22.2 de la LSSI." as const;
+  "El precepto, la calificación jurídica y la autoridad competente se muestran como referencia metodológica de DesarrolloSeguro. Este resultado no constituye una resolución administrativa ni determina por sí solo la imposición de una sanción." as const;
 
 /**
  * Literal prudente aprobado (dictamen 39, p.2): sustituye a la calificación administrativa y a la gravedad sancionadora.

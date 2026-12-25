@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { PublicAuditReportFindingsSection } from "./public-audit-report-findings-section.js";
 import { COOKIE_EVIDENCE_REF, OBSERVED_AT, legalPresentationReport } from "../test-support/legal-report-fixture.js";
 
-const PREFIX = "Condiciones de medición: Observación pasiva en un navegador de perfil limpio, sin historial ni cookies previas. ";
+const PREFIX = "Condiciones de medición: Observación posterior a la elección de rechazo en un navegador de perfil limpio, sin historial ni cookies previas. ";
 const OBSERVED = "Después de que el robot seleccionara «Rechazar», se observó el comportamiento indicado en este hallazgo durante el periodo de comprobación.";
 const UNCONFIRMED = "La observación describe el comportamiento detectado después del rechazo y no determina por sí sola la finalidad jurídica de la tecnología observada.";
 

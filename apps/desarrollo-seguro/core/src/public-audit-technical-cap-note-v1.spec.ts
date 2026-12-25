@@ -4,7 +4,7 @@ import { buildPublicAuditTechnicalCapNoteV1 } from "./public-audit-technical-cap
 describe("buildPublicAuditTechnicalCapNoteV1 (tope técnico, dictamen 21 D)", () => {
   it("uses the approved literal with the cap value, unchanged", () => {
     expect(buildPublicAuditTechnicalCapNoteV1(50)).toBe(
-      "La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo acreditado, conforme a los criterios de evaluación de DesarrolloSeguro.",
+      "La evaluación global está limitada a un máximo de 50 sobre 100 por una deficiencia técnica acreditada, conforme a los criterios de evaluación de DesarrolloSeguro.",
     );
   });
 

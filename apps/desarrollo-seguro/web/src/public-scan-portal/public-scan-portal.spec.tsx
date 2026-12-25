@@ -141,6 +141,17 @@ describe("PublicScanPortal", () => {
     expect(screen.getAllByRole("link", { name: "Fuente oficial" }).length).toBeGreaterThan(0);
   }, 15_000);
 
+  it("states the absence of a breach with the approved negation (dictamen 40, B1)", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(SCORED_PUBLIC_REPORT)));
+    window.history.replaceState({}, "", `/?report=${REPORT_ID}`);
+
+    render(<PublicScanPortal />);
+
+    expect(await screen.findByText(
+      "No se ha acreditado un incumplimiento en las comprobaciones realizadas. Esto no descarta problemas fuera de su alcance.",
+    )).toBeVisible();
+  });
+
   it("shows unmatched cookie names without classifying them as technical or infringing", async () => {
     const unknownSnapshot = {
       capturedAtMs: 100,

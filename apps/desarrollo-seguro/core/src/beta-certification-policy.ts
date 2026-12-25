@@ -153,7 +153,7 @@ function buildReasons(
     }
     return [];
   });
-  if (hasCriticalFailure) reasons.push("Seguridad TLS: existe un incumplimiento crítico.");
+  if (hasCriticalFailure) reasons.push("Hallazgo crítico conforme a los criterios de certificación de DesarrolloSeguro.");
   if (score !== null && score < BETA_SCORE_THRESHOLD) {
     reasons.push("La puntuación provisional queda por debajo de 90.");
   }

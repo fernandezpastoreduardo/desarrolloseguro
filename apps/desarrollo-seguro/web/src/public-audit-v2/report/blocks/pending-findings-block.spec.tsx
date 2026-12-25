@@ -1,3 +1,4 @@
+import { PENDING_FINDINGS_COPY } from "../../copy/legal-findings-copy.js";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { publicAuditReportV2Fixture } from "../public-audit-report-test-fixture.js";
@@ -43,5 +44,13 @@ describe("PendingFindingsBlock", () => {
     expect(container.querySelector(".ds-report-chip--fail")).toBeNull();
     expect(container.querySelectorAll("a")).toHaveLength(0);
     expect(container.textContent).not.toContain("€");
+  });
+});
+
+describe("Texto de los pendientes (dictamen 40, B2)", () => {
+  it("usa las dos frases aprobadas y nunca «no cuentan como infracción»", () => {
+    expect(PENDING_FINDINGS_COPY.meaning).toBe(
+      "No se ha observado un incumplimiento en las comprobaciones realizadas. Este resultado queda pendiente y no se publica como hallazgo jurídico acreditado.",
+    );
   });
 });

@@ -8,9 +8,9 @@
 /** Tope de nota que el aviso explica. Coincide con el tope de `https_redirect_missing` (dictamen #21 D). */
 export const PUBLIC_AUDIT_PROVISIONAL_HTTP_NOTE_CAP_V1 = 50;
 
-/** Literal aprobado (dictamen n.º 23 A). No se reescribe ni se parafrasea. */
+/** Literal aprobado (dictámenes n.º 38 §6 y n.º 40, B3). No se reescribe ni se parafrasea. */
 export const PUBLIC_AUDIT_PROVISIONAL_HTTP_NOTE_LITERAL_V1 =
-  "Nota provisional no disponible. La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo acreditado. La observación quedó incompleta y no permite calcular una nota numérica completa.";
+  "Nota provisional no disponible. La evaluación global está limitada a un máximo de 50 sobre 100 por una deficiencia técnica acreditada. La observación quedó incompleta y no permite calcular una nota numérica completa.";
 
 export type ProvisionalHttpNoteFindingInput = {
   readonly findingCode: string;

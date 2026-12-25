@@ -1,3 +1,5 @@
+import { buildPublicAuditTechnicalCapNoteV1 } from "@desarrolloseguro/core/public-audit-technical-cap-note-v1";
+
 /**
  * Textos de la nota V3 («Evaluación global») del veredicto. Literales versionados del dictamen n.º 16 del abogado
  * (2026-12-22; agentic-guidelines/desarrollo-seguro/legal-dictamen-16-etapa-consentimiento-evaluacion-global.md), apartados D1, D3, D4, D5 y D6. Se copian exactos: no se parafrasean ni se generan.
@@ -16,9 +18,12 @@ export const SCORE_V3_COPY = {
   /** D6: segundo párrafo cuando conviven tope acreditado y nota provisional. */
   provisionalWithCap:
     "La nota también incorpora las limitaciones de puntuación derivadas de los hallazgos acreditados en este informe. Su carácter provisional se debe exclusivamente a las comprobaciones que permanecen pendientes de resolución. Un informe provisional no invalida los hallazgos que hayan sido acreditados de manera independiente.",
-  /** D3: literales de tope; se identifica por el valor máximo (39 o 50). */
-  capSentence39: "La metodología de DesarrolloSeguro limita esta nota a un máximo de 39 sobre 100 por un hallazgo acreditado que se detalla en este informe.",
-  capSentence50: "La metodología de DesarrolloSeguro limita esta nota a un máximo de 50 sobre 100 por un hallazgo acreditado que se detalla en este informe.",
+  /** Dictamen 40, B3: literales de tope por hallazgo jurídico (39: consentimiento previo; 50: deber de información). */
+  capLegal39: "La evaluación global está limitada a un máximo de 39 sobre 100 por un hallazgo jurídico acreditado relacionado con la obtención del consentimiento previo, conforme a los criterios de evaluación de DesarrolloSeguro.",
+  capLegal50: "La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo jurídico acreditado relacionado con el deber de información, conforme a los criterios de evaluación de DesarrolloSeguro.",
+  /** D3 (dictamen 16): solo si el informe no permite saber si el hallazgo del tope es jurídico o técnico. */
+  capUnattributed39: "La metodología de DesarrolloSeguro limita esta nota a un máximo de 39 sobre 100 por un hallazgo acreditado que se detalla en este informe.",
+  capUnattributed50: "La metodología de DesarrolloSeguro limita esta nota a un máximo de 50 sobre 100 por un hallazgo acreditado que se detalla en este informe.",
   /** D3: texto del control que lleva al hallazgo del tope (solo con `appliedCapFindingRef` y tarjeta legal en el informe). */
   capFindingLink: "Consultar el hallazgo que determina este límite.",
   /** D4: etiqueta y texto de informes con nota de una versión anterior de la metodología. */
@@ -45,6 +50,11 @@ export function isScoreCapValue(value: number): value is ScoreCapValue {
   return value === 39 || value === 50;
 }
 
-export function scoreCapSentence(cap: ScoreCapValue): string {
-  return cap === 39 ? SCORE_V3_COPY.capSentence39 : SCORE_V3_COPY.capSentence50;
+/** Origen del hallazgo que produce el tope; `null` si el informe publicado no lo identifica. */
+export type ScoreCapOrigin = "legal" | "technical" | null;
+
+export function scoreCapSentence(cap: ScoreCapValue, origin: ScoreCapOrigin): string {
+  if (origin === "technical") return buildPublicAuditTechnicalCapNoteV1(cap);
+  if (origin === "legal") return cap === 39 ? SCORE_V3_COPY.capLegal39 : SCORE_V3_COPY.capLegal50;
+  return cap === 39 ? SCORE_V3_COPY.capUnattributed39 : SCORE_V3_COPY.capUnattributed50;
 }

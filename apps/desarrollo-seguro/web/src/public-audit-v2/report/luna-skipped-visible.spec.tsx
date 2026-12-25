@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { PublicAuditReportView } from "./public-audit-report.js";
 import { publicAuditReportV2Fixture } from "./public-audit-report-test-fixture.js";
 
-const ASSISTED_PLAIN = "El análisis asistido no forma parte de esta versión del informe; no afecta a la nota.";
+const ASSISTED_PLAIN = "El análisis asistido no forma parte de esta versión del informe y no afecta a la nota.";
 
 /** Informe completo como lo publica el ensamblador V2 con Luna omitida por diseño. */
 function completeReportWithLunaSkipped() {

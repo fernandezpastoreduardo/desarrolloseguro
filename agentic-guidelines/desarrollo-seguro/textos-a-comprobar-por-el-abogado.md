@@ -60,7 +60,7 @@ Textos del hallazgo `tls_obsolete_protocols_accepted` en `core/src/public-audit-
 
 ## Descargo de topes técnicos (dictamen n.º 21, D)
 
-Los topes técnicos (certificado caducado y redirección a HTTPS) no usan el descargo de incumplimientos legales. Literal: «La evaluación global está limitada a un máximo de [N] sobre 100 por una deficiencia técnica acreditada, conforme a los criterios de evaluación de DesarrolloSeguro.» Pendiente de aplicar en la presentación del informe: el código del informe aún no tiene un descargo específico para topes técnicos.
+Sin textos pendientes: aprobado por el dictamen n.º 21, D, y mantenido por el dictamen n.º 40, B3 («deficiencia técnica acreditada»). Aplicado en la presentación del informe (2026-12-25).
 
 ## Transporte V2: criterio HSTS (hallazgo B, dictámenes n.º 22 §1.3 y n.º 23 B)
 
@@ -102,11 +102,7 @@ ERR-1 resuelto por el dictamen n.º 33, decidido por el abogado; sustituye al te
 
 ## Informe V2: análisis asistido omitido (EE1, 2026-12-24)
 
-Fuente: `web/src/public-audit-v2/report/public-audit-report-copy.ts`, entrada `assisted_analysis_not_available`. Se ve en la etapa «Análisis asistido» omitida de la cobertura de los informes nuevos. Sin Luna en esta versión: no es «No evaluada» (ese texto es del dictamen n.º 37 y no aplica aquí).
-
-| Id | Cuándo se ve | Literal provisional | Estado |
-|---|---|---|---|
-| AA-1 | Causa de «Análisis asistido» omitido, sin Luna | El análisis asistido no forma parte de esta versión del informe; no afecta a la nota. | Provisional. |
+Sin textos pendientes: AA-1 aprobado por el dictamen n.º 40, B4 (2026-12-25), con la redacción «…y no afecta a la nota.».
 
 ## Progreso V2: pasos reales y tiempos (V34, 2026-12-24)
 

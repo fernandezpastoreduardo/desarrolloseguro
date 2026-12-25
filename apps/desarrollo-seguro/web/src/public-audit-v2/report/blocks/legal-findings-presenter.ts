@@ -18,6 +18,7 @@ import {
   formatAuditDate,
   getCertaintyLabel,
   getFindingSeverityLabel,
+  getLegalActionRouteHeading,
   getLegalActionRouteLabel,
   getLegalConductLabel,
   getPhaseLabel,
@@ -29,6 +30,7 @@ export type LegalProvisionModel = {
   key: string;
   lawTitle: string;
   article: string;
+  actionRouteHeading: string;
   actionRouteLabel: string;
   reviewedAt: string;
   sourceTitles: string[];
@@ -111,6 +113,7 @@ function toCard(report: PublicAuditReport, finding: ReportFinding): LegalFinding
         key: `${provision.lawCode}:${provision.version}:${provision.article}`,
         lawTitle: lawTitle(report, provision.lawCode),
         article,
+        actionRouteHeading: getLegalActionRouteHeading(provision.actionRouteCode),
         actionRouteLabel: getLegalActionRouteLabel(provision.actionRouteCode),
         reviewedAt: formatAuditDate(provision.reviewedAt),
         sourceTitles: resolveSourceTitles(report, provision.sourceRefs),

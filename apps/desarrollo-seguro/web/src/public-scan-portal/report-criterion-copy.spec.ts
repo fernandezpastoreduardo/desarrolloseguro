@@ -36,7 +36,7 @@ describe("report criterion copy", () => {
       "No se pudo completar esta comprobación. El resultado queda desconocido y no se atribuye al sitio.",
     );
     expect(getCriterionOutcome("new-criterion", "pass")).toBe(
-      "No se detectó un incumplimiento en este criterio durante la comprobación.",
+      "No se ha acreditado un incumplimiento en las comprobaciones realizadas.",
     );
   });
 

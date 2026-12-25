@@ -3,7 +3,7 @@ import { getCauseLabel } from "../public-audit-report-copy.js";
 import type { PublicAuditReport } from "../report-block.js";
 import { selectCoverage } from "./coverage-model.js";
 
-const ASSISTED_ANALYSIS_PLAIN = "El análisis asistido no forma parte de esta versión del informe; no afecta a la nota.";
+const ASSISTED_ANALYSIS_PLAIN = "El análisis asistido no forma parte de esta versión del informe y no afecta a la nota.";
 
 describe("causa propia de «Análisis asistido» omitido", () => {
   it("muestra su texto llano y nunca el de la captura", () => {

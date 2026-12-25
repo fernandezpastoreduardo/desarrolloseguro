@@ -71,7 +71,7 @@ Base (según [`agentic-guidelines/desarrollo-seguro/public-audit-v2-legal-tracke
 
 - Precepto: artículo 22.2 de la Ley 34/2002 (LSSI), fuente `es-lssi`.
 - Texto publicado (dictamen 39, p.2): cita el artículo 22.2 como requisito, sin calificación ni cuantía.
-- Vía de actuación: de oficio o por denuncia.
+- Vía institucional de actuación: de oficio o mediante denuncia, según las competencias y circunstancias del caso.
 
 El hallazgo tiene severidad interna `grave` (criterio de la nota, no calificación legal) y limita la puntuación a 50. El resumen del informe pasa a «Hallazgo jurídico acreditado» (`confirmed_legal_violation`). El informe sigue siendo incompleto y sin puntuación mientras falten medidas.
 
