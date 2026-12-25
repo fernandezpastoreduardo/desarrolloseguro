@@ -49,6 +49,13 @@ SQL "create table public.sitios(id serial primary key, host text not null, nota 
      insert into public.sitios(host,nota) select 'sitio'||g||'.example.org', 'LABMARKER-'||g from generate_series(1,500) g;
      insert into public.informes(sitio_id,cuerpo) select g, jsonb_build_object('n',g,'texto',repeat('x',200),'marca','LABMARKER') from generate_series(1,500) g;
      insert into extra.eventos(dato) select 'e'||g from generate_series(1,2000) g;" >/dev/null
+# DS_OPS_LAB_NO_EVIDENCE=1 reproduce producción antes de la migración 105: la tabla de imágenes no existe.
+if [ "${DS_OPS_LAB_NO_EVIDENCE:-}" != 1 ]; then
+SQL "create table public.ds_public_audit_visual_evidence(id serial primary key, imagen bytea);
+     insert into public.ds_public_audit_visual_evidence(imagen) select decode(repeat('ab',100),'hex') from generate_series(1,5);
+     create table public.ds_public_audit_visual_evidence_access(id serial primary key, evidencia_id int, quien text);
+     insert into public.ds_public_audit_visual_evidence_access(evidencia_id,quien) select g, 'acceso'||g from generate_series(1,5) g;" >/dev/null
+fi
 SQL "select count(*) from public.sitios" >/dev/null || { echo "FAIL seed"; exit 1; }
 
 PV=$(docker run -d --rm --name "$HOST" --label "$LABEL" -v /var/run/docker.sock:/var/run/docker.sock -v "$ROOT/scripts/ops:/ops:ro" \
@@ -79,11 +86,17 @@ F=$(H 'ls /backups/db-*.dump.enc | head -n 1' | tr -d '\r')
 H "bash /ops/db-backup-restore.sh $F desarrollo_seguro_restaurada" >"$TMP/restore.out" 2>&1; rc=$?
 check "restauración en base nueva (rc=0)" $rc
 grep -q 'compared_with_manifest=yes' "$TMP/restore.out"; check "recuentos iguales a los del manifiesto" $?
-for t in public.sitios public.informes extra.eventos; do
+for t in public.sitios public.informes extra.eventos public.ds_public_audit_visual_evidence_access; do
+  [ "${DS_OPS_LAB_NO_EVIDENCE:-}" = 1 ] && [ "$t" = public.ds_public_audit_visual_evidence_access ] && continue
   a=$(SQL "select md5(string_agg(x::text, '|' order by id)) from $t x" desarrollo_seguro)
   b=$(SQL "select md5(string_agg(x::text, '|' order by id)) from $t x" desarrollo_seguro_restaurada)
   [ -n "$a" ] && [ "$a" = "$b" ]; check "datos idénticos fila a fila en $t" $?
 done
+if [ "${DS_OPS_LAB_NO_EVIDENCE:-}" != 1 ]; then
+[ "$(SQL "select count(*) from public.ds_public_audit_visual_evidence" desarrollo_seguro_restaurada)" = 0 ]; check "imágenes de evidencia: cero filas tras restaurar (origen: 5)" $?
+[ "$(SQL "select count(*) from information_schema.columns where table_name='ds_public_audit_visual_evidence'" desarrollo_seguro_restaurada)" = 2 ]; check "imágenes de evidencia: la estructura sí se restaura" $?
+H 'grep -qx "excluded_data_tables=public.ds_public_audit_visual_evidence" /backups/*.manifest'; check "el manifiesto declara la tabla excluida" $?
+fi
 H "bash /ops/db-backup-restore.sh $F desarrollo_seguro_restaurada" >"$TMP/r2.out" 2>&1; [ $? -eq 2 ] && grep -q target_exists "$TMP/r2.out"; check "rechaza un destino que ya existe" $?
 H "bash /ops/db-backup-restore.sh $F desarrollo_seguro" >"$TMP/r3.out" 2>&1; [ $? -eq 2 ] && grep -q target_is_protected "$TMP/r3.out"; check "rechaza la base en uso como destino" $?
 

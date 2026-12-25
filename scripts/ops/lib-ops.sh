@@ -50,7 +50,11 @@ ops_backup_key_ensure() {
 OPS_BACKUP_RETENTION_DAYS=30
 
 # Recuento de filas por tabla de usuario (una línea «esquema.tabla|n»). Misma consulta en la verificación y en la restauración.
-OPS_COUNTS_SQL="select table_schema||'.'||table_name||'|'||(xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text from information_schema.tables where table_type='BASE TABLE' and table_schema not in ('pg_catalog','information_schema') order by 1"
+# Tablas cuyos DATOS no entran en la copia (la estructura sí): las imágenes de evidencia visual se conservan 90 días como
+# máximo, así que una copia de 30 días no puede arrastrarlas. Si la tabla aún no existe (migración 105 sin aplicar) no pasa
+# nada: pg_dump ignora el patrón. El recuento de estas tablas se sustituye por «excluida» en origen y en la restauración.
+OPS_EXCLUDED_DATA_TABLES="public.ds_public_audit_visual_evidence"
+OPS_COUNTS_SQL="select table_schema||'.'||table_name||'|'||(case when table_schema||'.'||table_name in ('public.ds_public_audit_visual_evidence') then 'excluida' else (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text end) from information_schema.tables where table_type='BASE TABLE' and table_schema not in ('pg_catalog','information_schema') order by 1"
 
 # Edad máxima de la copia verificada más reciente antes de dar el estado por alarmante (db-backup-status.sh).
 OPS_BACKUP_MAX_AGE_HOURS=36

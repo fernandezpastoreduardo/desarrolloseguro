@@ -56,6 +56,7 @@ write_manifest() { # $1 = status, $2 = motivo
     if [ -n "${SCHEMA_HASH:-}" ]; then echo "schema_sha256=$SCHEMA_HASH"; fi
     if [ -n "${COUNTS_HASH:-}" ]; then echo "counts_sha256=$COUNTS_HASH"; fi
     if [ -n "${TABLES:-}" ]; then echo "tables=$TABLES"; fi
+    echo "excluded_data_tables=$OPS_EXCLUDED_DATA_TABLES"
   } > "$MAN.tmp" && mv -f "$MAN.tmp" "$MAN"
 }
 
@@ -83,7 +84,7 @@ if (( free_bytes < need )); then
 fi
 
 # 1. Volcado del origen, cifrado al vuelo: el volcado en claro no toca el disco.
-docker exec "$DS_OPS_DB_CID" pg_dump --format=custom --no-owner --no-privileges -h /run/postgresql -U "$DS_OPS_DB_USER" -d "$DS_OPS_DB_NAME" \
+docker exec "$DS_OPS_DB_CID" pg_dump --format=custom --no-owner --no-privileges --exclude-table-data="$OPS_EXCLUDED_DATA_TABLES" -h /run/postgresql -U "$DS_OPS_DB_USER" -d "$DS_OPS_DB_NAME" \
   | openssl enc -salt "${CRYPT_OPTS[@]}" > "$DUMP.partial" \
   || { rm -f "$DUMP.partial"; fail dump_failed; }
 mv -f "$DUMP.partial" "$DUMP" || fail dump_failed

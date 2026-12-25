@@ -17,6 +17,12 @@ en `agentic-guidelines/desarrollo-seguro/ops-backup-cifrado.md`.
   correo configurado.
 - **No toca la base en uso** al restaurar: la restauración siempre va a una base nueva.
 
+La copia **no incluye los datos** de la tabla `ds_public_audit_visual_evidence` (las imágenes de evidencia visual, que
+solo se conservan 90 días; una copia de 30 días no puede arrastrarlas). La estructura de la tabla sí va. Tras restaurar
+una copia, esa tabla está vacía. Si la tabla no existe todavía (la migración 105 no está aplicada) no cambia nada. La
+verificación y la restauración comparan su recuento como «excluida», y el manifiesto lo deja dicho en
+`excluded_data_tables=`.
+
 La copia **no incluye** usuarios ni permisos de PostgreSQL (roles y GRANT): se vuelven a crear al desplegar (ver «Después
 de restaurar»).
 
@@ -85,6 +91,12 @@ release que tengas en el servidor.
 Tras actualizar los scripts en una release nueva, vuelve a ejecutar `install-backup.sh --check` y `--apply`: solo copia lo
 que cambió. Para desinstalar: `sudo systemctl disable --now ds-backup.timer` y borra las tres unidades de
 `/etc/systemd/system/`. Las copias y la clave no se borran solas.
+
+## Actualizar una instalación existente
+
+Con una versión ya instalada, se actualiza volviendo a pasar `install-backup.sh --apply` desde la versión nueva del
+repositorio (es idempotente: copia los scripts, conserva la clave y la configuración). Las copias anteriores siguen
+siendo válidas; solo las nuevas excluyen los datos de las imágenes de evidencia.
 
 ## Comprobar que va bien
 
