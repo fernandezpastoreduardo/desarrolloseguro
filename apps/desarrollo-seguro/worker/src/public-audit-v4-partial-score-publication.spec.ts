@@ -37,6 +37,7 @@ describe("publishPublicAuditScoreV4 - bloque scoreV4 desde las dimensiones", () 
       totalChecks: 6,
       appliedCapFindingRef: null,
       dimensions: FULL,
+      methodologyEquivalence: "Metodología V3",
     });
   });
 
@@ -136,6 +137,54 @@ describe("publishPublicAuditScoreV4 - bloque scoreV4 desde las dimensiones", () 
     expect(block.appliedCap).toBeNull();
     expect(block.score).toBe(88);
     expect(block.provisional).toBe(true);
+  });
+});
+
+describe("P1, P3. El umbral del 50 % usa pesos base 35/35/10/20, no el recuento N de M", () => {
+  const STAGES_INDETERMINATE: PublicAuditScoreV4PublicationSource["stages"] = [
+    { stageRef: "consent_stage", state: "indeterminate" },
+    { stageRef: "absence_notice_rule", state: "indeterminate" },
+  ];
+
+  it("recuento 3 de 6 (50 %) pero peso 35 %: sin nota, porque el umbral se aplica al peso", () => {
+    // Solo privacidad (35) evaluada; las etapas aplicables cuentan como resueltas en N: 1 + 2 = 3 de 6.
+    const block = publishPublicAuditScoreV4({
+      essentialObservation: "complete",
+      source: source({ privacy: scored(80), legal: NOT_EVALUATED, performance: NOT_EVALUATED, security: NOT_EVALUATED }),
+    });
+    expect(block.resolvedChecks).toBe(3);
+    expect(block.totalChecks).toBe(6);
+    expect(block.coverage).toBe(35);
+    expect(block.score).toBeNull();
+    expect(block.unavailableReason).toBe("coverage_below_minimum");
+  });
+
+  it("recuento 2 de 6 (33 %) pero peso 70 %: hay nota con cifra, porque el umbral se aplica al peso", () => {
+    // Privacidad (35) y legal (35) evaluadas; etapas indeterminadas no suman a N: 2 + 0 = 2 de 6.
+    const block = publishPublicAuditScoreV4({
+      essentialObservation: "complete",
+      source: source(
+        { privacy: scored(80), legal: scored(100), performance: NOT_EVALUATED, security: NOT_EVALUATED },
+        { stages: STAGES_INDETERMINATE },
+      ),
+    });
+    expect(block.resolvedChecks).toBe(2);
+    expect(block.coverage).toBe(70);
+    // (35·80 + 35·100) / 70 = 90
+    expect(block.score).toBe(90);
+    expect(block.unavailableReason).toBeNull();
+    expect(block.provisional).toBe(true);
+  });
+
+  it("«No aplica» sale del peso: legal no aplicable con resto evaluado da cobertura 100 y sin provisionalidad", () => {
+    const block = publishPublicAuditScoreV4({
+      essentialObservation: "complete",
+      source: source({ privacy: scored(80), legal: NOT_APPLICABLE, performance: scored(90), security: scored(80) }),
+    });
+    // Peso aplicable 65 (35+10+20), todo evaluado: cobertura 100; (35·80 + 10·90 + 20·80)/65 = 5300/65 = 81,5 → 82
+    expect(block.coverage).toBe(100);
+    expect(block.score).toBe(82);
+    expect(block.provisional).toBe(false);
   });
 });
 

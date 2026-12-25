@@ -49,4 +49,15 @@ describe("scoreV4 publicado (DIC40D): invariantes del bloque", () => {
   it("rechaza claves desconocidas y cualquier texto libre", () => {
     expect(() => parse({ ...BASE, comentario: "texto libre" })).toThrow();
   });
+
+  it("acepta la equivalencia «Metodología V3» y también bloques de la pasada anterior sin ella", () => {
+    expect(parse({ ...BASE, methodologyEquivalence: "Metodología V3" })).toHaveProperty("scoreV4");
+    expect(parse(BASE)).toHaveProperty("scoreV4");
+  });
+
+  it("rechaza cualquier otra equivalencia, incluida una cadena vacía o el nombre de otra versión", () => {
+    expect(() => parse({ ...BASE, methodologyEquivalence: "Metodología V2" })).toThrow();
+    expect(() => parse({ ...BASE, methodologyEquivalence: "" })).toThrow();
+    expect(() => parse({ ...BASE, methodologyEquivalence: "public-audit-rubric-v3" })).toThrow();
+  });
 });

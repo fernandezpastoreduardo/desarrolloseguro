@@ -108,6 +108,7 @@ Solo un hallazgo **acreditado** activa tope (dictamen 40 C4).
 
 - Opcional, hermano de `scoreV3`. Sin el bloque, el informe es idéntico al actual (test de igualdad).
 - Campos exactos: `rubricVersion` (`public-audit-rubric-v4`), `score`, `unavailableReason`, `appliedCap`, `coverage`, `provisional`, `resolvedChecks`, `totalChecks`, `appliedCapFindingRef`, `dimensions` (las cuatro dimensiones).
+- Campo opcional `methodologyEquivalence` = «Metodología V3» (dictamen 41 §5): documenta que los pesos fijos 35/35/10/20 son los de esa metodología. Es un literal fijo; `rubricVersion` sigue siendo `public-audit-rubric-v4`. El lector lo acepta ausente (bloques de la pasada anterior) o igual a ese literal; cualquier otro valor se rechaza. El productor lo escribe siempre.
 - Coherencia validada en el parser: la cobertura se reproduce desde las dimensiones; la nota, cuando existe, es la del cálculo sin topes limitada por el tope publicado; el tope referencia un hallazgo acreditado.
 - Sin `sealAllowed`. Sin texto libre.
 
@@ -127,7 +128,8 @@ Solo un hallazgo **acreditado** activa tope (dictamen 40 C4).
 - Ejemplos reales en un dominio autorizado: los lanza la central, no esta tarea.
 - Confirmar con el abogado el N de M (seis comprobaciones: cuatro dimensiones y dos etapas), que el dictamen no fija (§10).
 - Confirmar la lectura de P5 («incomplete» = observación HTTP incompleta) y el literal del tope 50 por mecanismo visible.
-- `methodologyVersion V3` no es representable en el bloque: ver el conflicto con SEC4P en §10.
+- `methodologyVersion V3` no es representable en el bloque: ver el conflicto con SEC4P en §10. La equivalencia «Metodología V3» sí se documenta en el bloque con `methodologyEquivalence` (§7).
+- Decidir si «N de M» debe excluir las «no aplica» de M y cómo presentar N cuando una dimensión sin peso está evaluada (ver §10, «No aplica» en N/M).
 
 ## 10. Productor y bandera (DIC40D, segunda pasada)
 
@@ -136,12 +138,14 @@ Solo un hallazgo **acreditado** activa tope (dictamen 40 C4).
 - **Productor:** `worker/src/public-audit-v4-partial-score-publication.ts`. Usa las mismas dimensiones y etapas que la V3 (`buildPublicAuditV2ScoreV3Input`) más Seguridad: «puntuada» si la dimensión de seguridad está activa y evaluada; «no evaluada» si no (nunca cero). Sin fuente, todas las dimensiones quedan «no evaluadas»: no se inventa nota.
 - **Compositor:** `scoreV4For` en `public-audit-report-composer-v2.ts` añade el bloque como hermano de `scoreV3`. No cambia `rubric` ni `score`.
 - **Cobertura N de M:** M = 6 comprobaciones (cuatro dimensiones y dos etapas, consentimiento y aviso de ausencia). Una dimensión resuelve si está puntuada o «no aplica»; una etapa, si es «aplicable» o «no aplica». El dictamen no fija M: es decisión del productor, pendiente de confirmar.
+- **El umbral del 50 % no usa N/M.** La cobertura es el peso base de las dimensiones evaluadas (35/35/10/20) sobre el peso de las no «no aplica» (P1). Las dos etapas tienen peso 0 y no mueven la cobertura. N/M solo se muestra en el texto «Cobertura: N de M». Prueba: `worker/src/public-audit-v4-partial-score-publication.spec.ts`, bloque «El umbral del 50 % usa pesos base»: con N = 3 de 6 y peso 35 % no hay nota; con N = 2 de 6 y peso 70 % hay nota.
+- **«No aplica» en N/M:** una dimensión «no aplica» sale de la cobertura (peso y numerador, P2), pero el código la cuenta como resuelta en N, y M sigue siendo 6 aunque esa dimensión no aplique. Con legal «no aplica» y el resto puntuado, el texto muestra «6 de 6» y la cobertura es 100 por pesos. Una etapa «indeterminada» baja N sin tocar la cobertura. Es una inconsistencia de presentación abierta para el abogado (ver §9); no afecta a la nota ni al umbral.
 - **Topes:** la V4 solo toma sus cuatro topes. El tope de redirección HTTP→HTTPS de la V3 no limita la nota (dictamen 31 §3); el hallazgo queda activo sin tope.
 - **Observación:** `failed` produce `essential_observation_failed` sin cifra; `incomplete` produce cifra provisional si la cobertura llega al 50 %.
 - **Invariante P6:** `isRankableScoreV4` solo acepta una nota con cifra y no provisional. Un bloque de observación incompleta, con legal no evaluada o sin cifra no es rankable.
 
 ### Conflicto con SEC4P (no resuelto; decide el abogado o el desarrollador)
 
-- El bloque exige `rubricVersion === "public-audit-rubric-v4"` (`core/src/public-audit-published-score-v4-v2.ts:67`). No existe campo `methodologyVersion`, así que la etiqueta «Metodología V3» del dictamen 41 §5 no se puede escribir en el bloque sin cambiar ese contrato.
+- El bloque exige `rubricVersion === "public-audit-rubric-v4"` (`core/src/public-audit-published-score-v4-v2.ts`, en `isValidScoreV4`). No existe campo `methodologyVersion`. La etiqueta «Metodología V3» se documenta con `methodologyEquivalence` (§7), sin cambiar `rubricVersion`.
 - Subir la versión a nivel de informe chocaría con SEC4P: el parser solo acepta `rubricVersion` V2 o V3 (`core/src/public-audit-published-report-v2.ts:189` y `:311`, con `PUBLIC_AUDIT_SUPPORTED_RUBRIC_VERSIONS_V2_V3` en `core/src/public-audit-rubric-v3.ts:48`), y el despacho de recálculo solo conoce esas dos (`public-audit-published-report-v2.ts:39-44`).
 - Un bloque con `rubricVersion` V3 se confundiría con `scoreV3`. Por eso se mantiene `public-audit-rubric-v4` dentro del bloque y no se toca el nivel de informe.

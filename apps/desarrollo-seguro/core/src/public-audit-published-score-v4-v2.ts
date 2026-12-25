@@ -17,6 +17,12 @@ export const PUBLIC_AUDIT_SCORE_V4_UNAVAILABLE_REASONS_V2 = [
 ] as const;
 export type PublicAuditScoreV4UnavailableReasonV2 = (typeof PUBLIC_AUDIT_SCORE_V4_UNAVAILABLE_REASONS_V2)[number];
 
+/**
+ * Equivalencia documental de los pesos fijos con la metodología anterior (dictamen 41 §5). Es un literal fijo: no describe
+ * el cálculo, que sigue en `rubricVersion` = `public-audit-rubric-v4`.
+ */
+export const PUBLIC_AUDIT_SCORE_V4_METHODOLOGY_EQUIVALENCE = "Metodología V3" as const;
+
 export type PublicAuditPublishedScoreV4V2 = {
   readonly rubricVersion: typeof PUBLIC_AUDIT_RUBRIC_V4;
   readonly score: number | null;
@@ -31,12 +37,16 @@ export type PublicAuditPublishedScoreV4V2 = {
   /** `findingId` publicado y acreditado del hallazgo que origina el tope; null sii `appliedCap` es null. */
   readonly appliedCapFindingRef: string | null;
   readonly dimensions: Readonly<Record<DimensionKeyV4, DimensionStateV4>>;
+  /** Equivalencia «Metodología V3» (dictamen 41 §5). Ausente en bloques escritos antes de este campo. */
+  readonly methodologyEquivalence?: typeof PUBLIC_AUDIT_SCORE_V4_METHODOLOGY_EQUIVALENCE;
 };
 
 const SCORE_V4_KEYS = [
   "rubricVersion", "score", "unavailableReason", "appliedCap", "coverage", "provisional",
   "resolvedChecks", "totalChecks", "appliedCapFindingRef", "dimensions",
 ] as const;
+/** Claves que el lector acepta sin exigir: los bloques de la pasada anterior no las llevan. */
+const SCORE_V4_OPTIONAL_KEYS = ["methodologyEquivalence"] as const;
 const UNAVAILABLE_REASONS: readonly string[] = PUBLIC_AUDIT_SCORE_V4_UNAVAILABLE_REASONS_V2;
 const ALLOWED_CAPS: readonly number[] = [...new Set(Object.values(SCORE_CAP_VALUES_V4))];
 const FINDING_REF = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u;
@@ -51,7 +61,7 @@ export function parseOptionalPublishedScoreV4V2(
 ): { scoreV4?: PublicAuditPublishedScoreV4V2 } {
   if (!Object.hasOwn(input, "scoreV4")) return {};
   const value = input.scoreV4;
-  if (!isPlainRecord(value) || !hasExactKeys(value, SCORE_V4_KEYS) || !isValidScoreV4(value)) {
+  if (!isPlainRecord(value) || !hasExactKeys(value, SCORE_V4_KEYS, SCORE_V4_OPTIONAL_KEYS) || !isValidScoreV4(value)) {
     throw new Error("invalid_public_audit_published_score_v4_v2");
   }
   if (value.appliedCapFindingRef !== null && !findings.some((finding) =>
@@ -65,6 +75,7 @@ function isValidScoreV4(value: Record<string, unknown>): boolean {
   const { rubricVersion, score, unavailableReason, appliedCap, coverage, provisional } = value;
   const { resolvedChecks, totalChecks, appliedCapFindingRef, dimensions } = value;
   if (rubricVersion !== PUBLIC_AUDIT_RUBRIC_V4) return false;
+  if (Object.hasOwn(value, "methodologyEquivalence") && value.methodologyEquivalence !== PUBLIC_AUDIT_SCORE_V4_METHODOLOGY_EQUIVALENCE) return false;
   if (!(score === null || isScore(score))) return false;
   if (!(unavailableReason === null || (typeof unavailableReason === "string" && UNAVAILABLE_REASONS.includes(unavailableReason)))) return false;
   if (!(appliedCap === null || (typeof appliedCap === "number" && ALLOWED_CAPS.includes(appliedCap)))) return false;
@@ -132,10 +143,10 @@ function isSafeNonNegativeInteger(value: unknown): value is number {
   return Number.isSafeInteger(value) && (value as number) >= 0;
 }
 
-function hasExactKeys(input: Record<string, unknown>, keys: readonly string[]): boolean {
+function hasExactKeys(input: Record<string, unknown>, keys: readonly string[], optional: readonly string[] = []): boolean {
   const actual = Reflect.ownKeys(input);
   return keys.every((key) => Object.hasOwn(input, key)) &&
-    actual.every((key) => typeof key === "string" && keys.includes(key));
+    actual.every((key) => typeof key === "string" && (keys.includes(key) || optional.includes(key)));
 }
 
 function isPlainRecord(input: unknown): input is Record<string, unknown> {

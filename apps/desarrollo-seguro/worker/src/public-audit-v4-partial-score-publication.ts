@@ -18,7 +18,10 @@ import {
   type ScoreCapReasonV4,
   type StageInputV4,
 } from "@desarrolloseguro/core/public-audit-rubric-v4-score";
-import type { PublicAuditPublishedScoreV4V2 } from "@desarrolloseguro/core/public-audit-published-score-v4-v2";
+import {
+  PUBLIC_AUDIT_SCORE_V4_METHODOLOGY_EQUIVALENCE,
+  type PublicAuditPublishedScoreV4V2,
+} from "@desarrolloseguro/core/public-audit-published-score-v4-v2";
 import type { ScoreCapReason as ScoreCapReasonV3 } from "@desarrolloseguro/core/public-audit-rubric-v3-score";
 
 /** Etapas que cuentan como comprobaciones de la V4 además de las cuatro dimensiones (N de M). */
@@ -68,6 +71,7 @@ export function publishPublicAuditScoreV4(input: PublicAuditScoreV4PublicationIn
     totalChecks: SCORE_V4_CHECK_TOTAL,
     appliedCapFindingRef,
     dimensions,
+    methodologyEquivalence: PUBLIC_AUDIT_SCORE_V4_METHODOLOGY_EQUIVALENCE,
   };
 }
 
