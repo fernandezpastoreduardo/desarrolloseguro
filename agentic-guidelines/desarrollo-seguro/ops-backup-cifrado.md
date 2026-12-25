@@ -25,7 +25,7 @@ servidor por su cuenta.
 | `ds-backup-run.sh` | Localiza el contenedor por etiquetas de Compose, ejecuta verificación y purga, quita `ALERT` si la copia es verificada |
 | `db-backup-verify.sh` | Comprobación de espacio, volcado cifrado al vuelo, restauración en contenedor efímero sin red, comparación de esquema y recuentos, manifiesto |
 | `db-backup-restore.sh` | Restaura una copia en una base **nueva**, sin claro en disco, y compara con el manifiesto |
-| `db-backup-purge.sh` | Plazo de 30 días (provisional); conserva siempre la última verificada |
+| `db-backup-purge.sh` | Plazo de 30 días (provisional); conserva siempre la última verificada; caduca también las `pre-purge-*` |
 | `db-backup-status.sh` | Código de salida 0 si la última verificada tiene ≤ 36 h |
 | `ds-backup-alert.sh` / `ds-backup-alert.service` | Registro `user.crit` en el journal y fichero `ALERT` en el directorio de copias |
 | `install-backup.sh` | Instalación idempotente: `--check` dice qué haría sin cambiar nada; `--apply` lo hace; la clave se crea una vez y no se imprime |

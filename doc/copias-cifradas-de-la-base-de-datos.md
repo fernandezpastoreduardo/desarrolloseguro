@@ -184,6 +184,30 @@ Hazlo siempre en una base nueva; así puedes comparar antes de cambiar nada. La 
 | `reason=schema_mismatch` (en la copia diaria) | El esquema restaurado no coincide con el original | Mira `db-….schema-diff` (solo DDL) y avisa a quien mantiene el código |
 | `reason=low_disk_space` (en la copia diaria) | El disco no tiene hueco para la copia (necesita el doble del tamaño de la BD y 1 GiB) | Libera espacio; la copia diaria siguiente lo reintenta |
 
+## Borrar los informes V2 anteriores al lote 11
+
+Solo después de desplegar el lote 11. Borra los informes públicos V2 con la rúbrica anterior a la nota única (`v2` o
+`v3`) y sus trabajos; no toca informes V1, el área privada, los sellos ni los informes con registro de custodia de
+evidencia. El detalle está en `agentic-guidelines/desarrollo-seguro/public-audit-v2-purge-pre-lote11.md`.
+
+1. **Cuenta** (no cambia nada). Anota el valor de `deletable=`:
+
+   ```
+   sudo bash -c 'set -a; . /etc/ds-backup/ds-backup.env; set +a
+     /opt/desarrollo-seguro/ops/scripts/ops/purge-public-reports-pre-lote11.sh'
+   ```
+
+2. **Borra**, con ese número en lugar de `N`:
+
+   ```
+   sudo bash -c 'set -a; . /etc/ds-backup/ds-backup.env; set +a
+     /opt/desarrollo-seguro/ops/scripts/ops/purge-public-reports-pre-lote11.sh --delete N'
+   ```
+
+   Antes de borrar hace una copia cifrada y verificada y la guarda como `pre-purge-….dump.enc` en el directorio de copias.
+   Se restaura en una base nueva como cualquier otra (apartado «Recuperación»). La copia diaria la borra a los 30 días.
+   Si el recuento ha cambiado o la copia falla, no borra nada.
+
 ## Ensayo local
 
 `bash scripts/ops/backup-lab.sh` reproduce todo esto con Docker en un equipo de desarrollo, con datos de prueba y sin

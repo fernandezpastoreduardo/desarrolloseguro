@@ -6,6 +6,7 @@
 # Esa excepción está en la salida (kept_latest_verified) y en textos-a-comprobar-por-el-abogado.md.
 # Solo toca db-<marca>.dump.enc, db-<marca>.manifest y los restos db-<marca>.dump(.enc).partial (y .dump, por copias
 # anteriores al cifrado) dentro de DS_OPS_BACKUP_DIR. No programa nada: la programación está en ops-backup-cifrado.md.
+# También borra, pasado el mismo plazo, las pre-purge-<marca> que deja purge-public-reports-pre-lote11.sh.
 # Variables: DS_OPS_BACKUP_DIR. Salida: backup_purge=ok removed=N kept=N ...
 # Códigos: 0 ok · 1 fallo al borrar o al leer una fecha · 2 uso o configuración
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -67,5 +68,17 @@ for mk in $marks; do
   removed=$((removed + 1))
 done
 
-echo "backup_purge=ok removed=$removed kept=$kept retention_days=$OPS_BACKUP_RETENTION_DAYS kept_latest_verified=${newest_verified:-none}"
+# Copias previas a un borrado de informes (pre-purge-<marca>): mismo plazo, sin excepción por ser la última.
+expired_prepurge=0
+for f in "$BK"/pre-purge-*.dump.enc; do
+  [ -f "$f" ] || continue
+  mk=$(basename "$f" .dump.enc); mk=${mk#pre-purge-}
+  [[ "$mk" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || continue
+  e=$(epoch_of "$mk") || ops_die "backup_purge=failed reason=bad_timestamp" 1
+  (( e < cutoff )) || continue
+  rm -f -- "$f" "$BK/pre-purge-$mk.manifest" || ops_die "backup_purge=failed reason=remove" 1
+  expired_prepurge=$((expired_prepurge + 1))
+done
+
+echo "backup_purge=ok removed=$removed kept=$kept retention_days=$OPS_BACKUP_RETENTION_DAYS kept_latest_verified=${newest_verified:-none} expired_prepurge=$expired_prepurge"
 exit 0
