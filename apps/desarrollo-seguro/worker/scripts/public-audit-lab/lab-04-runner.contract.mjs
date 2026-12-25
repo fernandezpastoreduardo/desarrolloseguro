@@ -158,6 +158,22 @@ test("LAB-04 traces browser stages without logging URL or report content", () =>
   assert.doesNotMatch(runner, /visibleText:\s*\(/u);
 });
 
+test("LAB-04 reports a precise, content-free diagnostic when an expected browser element never appears", () => {
+  assert.match(runner, /TimeoutError/u, "a Playwright timeout must not be reported as UNKNOWN");
+  assert.match(runner, /reportMissing\('expected_first_failure', 'retry_button_visible'\)/u);
+  assert.match(runner, /found=submit:\$\{submitButtons\}/u);
+  assert.match(runner, /checkboxes/u);
+  assert.match(runner, /admissions=/u);
+  assert.doesNotMatch(runner, /expected_first_failure[^\n]*\btext\b/u);
+});
+
+test("LAB-04 ticks the authorization checkbox before requesting analysis, and proves no analysis starts without it", () => {
+  assert.match(runner, /runStage\('authorization_gate'/u);
+  assert.match(runner, /getByRole\('checkbox'\)\.first\(\)\.check\(\)/u);
+  assert.match(runner, /lab_analysis_started_without_authorization/u);
+  assert.ok(runner.indexOf("runStage('authorization_gate'") < runner.indexOf("runStage('expected_first_failure'"));
+});
+
 test("LAB-04 fixture startup diagnostics expose only an allowlisted stage and error code", () => {
   assert.match(fixtureContainer, /event: "public_audit_lab_fixture_start_failed"/u);
   assert.match(fixtureContainer, /const knownCodes = new Set\(\["EACCES"/u);

@@ -16,6 +16,14 @@ frontera asíncrona: `browser_launch`, `ui_navigation`,
 `retry_admission`, `job_polling`, `report_rendered` y `runner_complete`.
 Los eventos de fallo incluyen solo el nombre de la etapa, una categoría de error
 allowlisted y, cuando existe, un código HTTP o código de error normalizado.
+Un `TimeoutError` de Playwright se registra como `code=TIMEOUT` (no `UNKNOWN`).
+Cuando una espera de elemento falla, el runner emite además una línea
+`phase=missing expected=<elemento> found=<recuentos> admissions=<estados HTTP>` con
+recuentos de botones, casillas y alertas, y los estados de admisión; nunca texto.
+
+Flujo de `/app/` (AMT-V1): consultar no lanza análisis. La etapa `authorization_gate`
+comprueba que «Solicitar análisis» sin casilla no envía ninguna admisión, marca la casilla y
+la envía; después se espera «Volver a solicitar análisis» (`expected_first_failure`).
 
 No se escriben URL, hostname, query, cuerpo de página o API, cabeceras, cookies,
 tokens, contenido del informe, mensajes de excepción libres ni valores de usuario.
