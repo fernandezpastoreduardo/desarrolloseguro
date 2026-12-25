@@ -64,6 +64,10 @@
       "types": "./dist/public-audit-published-report-v2.d.ts",
       "import": "./dist/public-audit-published-report-v2.js"
     },
+    "./public-audit-published-consent-choice-v2": {
+      "types": "./dist/public-audit-published-consent-choice-v2.d.ts",
+      "import": "./dist/public-audit-published-consent-choice-v2.js"
+    },
     "./public-audit-published-consent-notice-v2": {
       "types": "./dist/public-audit-published-consent-notice-v2.d.ts",
       "import": "./dist/public-audit-published-consent-notice-v2.js"

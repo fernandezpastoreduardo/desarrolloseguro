@@ -1,3 +1,4 @@
+import type { PublicAuditPublishedConsentChoiceV2 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
 import {
   parsePublicAuditPublishedReportV2,
   publishDeterministicMeasurementsV1,
@@ -36,7 +37,7 @@ const INPUT_KEYS = [
   "dataFlows", "legalConsequences", "diagnostics", "limitations", "summaryCode", "facts", "scoreSignals",
 ];
 /** Campos opcionales de la entrada: su ausencia deja el informe exactamente igual que antes. */
-const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "securityDimension"];
+const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "consentChoice", "securityDimension"];
 const ASSISTED_ANALYSIS_NOT_AVAILABLE = "assisted_analysis_not_available";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
@@ -65,6 +66,7 @@ export type PublicAuditReportAssemblerV2Input = {
   accessibilityMeasurements?: PublicAuditAccessibilityMeasurementV1[];
   consentStage?: PublicAuditPublishedConsentStageV2;
   consentNotice?: PublicAuditPublishedConsentNoticeV2;
+  consentChoice?: PublicAuditPublishedConsentChoiceV2;
   /** Nota propia de la dimensión de seguridad. Ausente: el informe no lleva `securityDimension`. */
   securityDimension?: PublicAuditPublishedSecurityDimensionV1;
   /** Lo observado que la lista de controles de la nota única necesita y el informe no lleva. */
@@ -107,6 +109,7 @@ export function assemblePublicAuditReportV2(
       findings: input.findings,
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
       ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
+      ...(input.consentChoice === undefined ? {} : { consentChoice: input.consentChoice }),
       ...(performanceMeasurements === undefined ? {} : { performanceMeasurements }),
     }), {
       noticeVisualEvidencePerLoad: input.scoreSignals.noticeVisualEvidencePerLoad,
@@ -168,6 +171,7 @@ export function assemblePublicAuditReportV2(
       ...(accessibilityMeasurements === undefined ? {} : { accessibilityMeasurements }),
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
       ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
+      ...(input.consentChoice === undefined ? {} : { consentChoice: input.consentChoice }),
       ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),
     };
     const context: PublicAuditPublishedReportV2Context = {

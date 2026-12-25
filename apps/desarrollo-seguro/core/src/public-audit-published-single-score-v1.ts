@@ -2,6 +2,11 @@
  * Forma publicada de la nota única (spec `public-audit-v2-single-score.md` §6) y su lector. El productor y el lector usan
  * las mismas funciones: el lector rechaza cualquier informe cuya cifra, dimensiones o restas no se reproduzcan.
  */
+import {
+  publicAuditConsentChoiceRejectionReproducedV2,
+  publicAuditConsentChoiceTechnicalBreachV2,
+  type PublicAuditPublishedConsentChoiceV2,
+} from "./public-audit-published-consent-choice-v2.js";
 import { performanceDimensionV3 } from "./public-audit-performance-dimension-v3.js";
 import type { PublicAuditPerformanceMeasurementV1 } from "./public-audit-performance-measurement-v1.js";
 import { PRIVACY_LEGAL_CONTROLS_V3, PRIVACY_LEGAL_CONTROL_IDS_V3, type PrivacyLegalControlIdV3 } from "./public-audit-privacy-legal-controls-v3.js";
@@ -106,11 +111,14 @@ export function publicAuditSingleScoreRuleDeductionsV1(
     deductions.set("L1", 0);
     deductions.set("L3", NO_NOTICE_DEDUCTION);
   }
+  // «Solo técnicas» con las cuatro condiciones (dictamen 46): lectura posterior a la elección, sin hallazgo ni tope.
+  if (publicAuditConsentChoiceTechnicalBreachV2(facts.consentChoice)) deductions.set("L2", TECHNICAL_ONLY_DEDUCTION);
   return deductions;
 }
 
 /** La resta única de «cookies no exentas sin aviso» (dictamen 37 §1 y dictamen 43, A). */
 const NO_NOTICE_DEDUCTION = 50;
+const TECHNICAL_ONLY_DEDUCTION = 50;
 
 export type PublicAuditSingleScoreNoticeFactV1 = {
   readonly visible: "yes" | "no" | "undetermined";
@@ -123,12 +131,13 @@ export type PublicAuditSingleScoreNoticeFactV1 = {
 export type PublicAuditSingleScoreConsentInputsV1 = {
   /** Hay evidencia visual en cada carga de que no había aviso. Hoy no existe. */
   readonly noticeVisualEvidencePerLoad: boolean;
-  /** Rechazos aplicados y leídos que concuerdan. Hoy como mucho uno. */
+  /** Rechazos aplicados y leídos que concuerdan: 2 solo si la segunda carga reprodujo la persistencia. */
   readonly concordantRejections: number;
 };
 
 export type PublicAuditSingleScoreConsentFactsV1 = PublicAuditSingleScoreConsentInputsV1 & {
   readonly consentNotice?: PublicAuditSingleScoreNoticeFactV1 | undefined;
+  readonly consentChoice?: PublicAuditPublishedConsentChoiceV2 | undefined;
 };
 
 /** Aviso «no» en dos cargas limpias concordantes. */
@@ -186,6 +195,7 @@ export function publicAuditSingleScoreRejectionRequiresPaymentV1(
 
 export type PublicAuditSingleScoreReportContextV1 = {
   readonly consentNotice?: PublicAuditSingleScoreNoticeFactV1;
+  readonly consentChoice?: PublicAuditPublishedConsentChoiceV2;
   readonly essentialObservation: "complete" | "incomplete" | "failed";
   readonly consentStageStatus: string | undefined;
   readonly factGroups: readonly (RuleGroup & { readonly findingIds: readonly string[] })[];
@@ -213,7 +223,9 @@ export function parsePublicAuditPublishedSingleScoreV1(
     noticeVisualEvidencePerLoad: raw.noticeVisualEvidencePerLoad as boolean,
     concordantRejections: raw.concordantRejections as number,
   };
-  const facts = { ...consentInputs, consentNotice: context.consentNotice };
+  const facts = { ...consentInputs, consentNotice: context.consentNotice, consentChoice: context.consentChoice };
+  // Dos rechazos concordantes solo con la segunda carga publicada que los reprodujo, y al revés.
+  if ((consentInputs.concordantRejections >= 2) !== publicAuditConsentChoiceRejectionReproducedV2(context.consentChoice)) invalid();
   const expected = publishPublicAuditSingleScoreV1({
     essentialObservation: context.essentialObservation,
     consentResolved: context.consentStageStatus === "applicable" || context.consentStageStatus === "not_applicable" ||

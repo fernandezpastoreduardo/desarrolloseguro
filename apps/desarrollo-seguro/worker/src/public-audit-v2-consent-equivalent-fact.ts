@@ -1,7 +1,8 @@
 /**
  * Hecho «opción equivalente seleccionada» para consumir en el informe: botón pulsado, si el aviso explica qué excluye y qué
- * rastreo o publicidad reconocidos seguían. Nunca dice que se pulsara «Rechazar». En Legal, el control L2 queda «no
- * evaluado» con esta observación, sin resta ni tope.
+ * rastreo o publicidad reconocidos seguían. Nunca dice que se pulsara «Rechazar». Lo que se publica y cuándo resta en L2 lo decide
+ * `public-audit-v2-consent-choice-repeat.ts` (segunda carga, REJ2); de este hecho detallado solo se
+ * publican el botón y si el aviso explica las exclusiones.
  */
 import type { PublicAuditV2AfterReject } from "./public-audit-v2-browser-observation-types.js";
 import type {

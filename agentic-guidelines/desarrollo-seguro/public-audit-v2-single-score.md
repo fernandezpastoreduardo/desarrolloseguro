@@ -107,7 +107,7 @@ Sin tope por redirección HTTP→HTTPS (dictamen 31 §3). Los topes del consenti
 
 ### 5.1 Aviso y tecnologías antes de elegir (dictamen 45, definitivo; sustituye lo anterior sobre L1 y L3)
 
-Entradas: `noticeVisualEvidencePerLoad` (imagen por carga; hoy siempre `false`, la conecta el trabajo visual), `concordantRejections` (hoy 0 o 1) y el orden temporal (`consentNotice.trackingOrder`). Sin cargas extra.
+Entradas: `noticeVisualEvidencePerLoad` (imagen por carga; hoy siempre `false`, la conecta el trabajo visual), `concordantRejections` (0, 1 o 2; §5.2) y el orden temporal (`consentNotice.trackingOrder`). La única carga extra es la del §5.2.
 
 | Caso | L1 | L3 | Tope | Hallazgo |
 |---|---|---|---|---|
@@ -124,13 +124,25 @@ Los literales de B están en `textos-a-comprobar-por-el-abogado.md` (NOTA-2 a NO
 - F: rechazar exige pagar ⇒ L2 no evaluado, `consent_conditioned_to_paid_alternative` (candidato «Consentimiento condicionado a una alternativa de pago»), sin resta, y la global queda provisional.
 - Sin tecnologías no exentas: L1 y L3 como en el §2.
 
+### 5.2 Segunda carga y botón sustituto (REJ2, dictámenes 44 a 47, vía central)
+
+- `concordantRejections` es 2 solo con `consentChoice` `reject` y `secondLoad: "reproduced"`; entonces, si L2 falla por
+  hallazgo acreditado, tope 50 (`rejection_not_respected_accredited`). Con menos, sin tope. El lector rechaza un informe
+  cuya concordancia no coincida con `consentChoice`.
+- «Solo técnicas» resta 50 en L2 solo si a la vez: botón de la lista cerrada, el aviso explica que excluye
+  seguimiento/publicidad (`yes`), dos cargas concordantes (`reproduced`) y tecnologías almacenadas reconocidas no técnicas.
+  Sin hallazgo jurídico ni tope: un botón sustituto no es un rechazo (no cuenta en `concordantRejections`).
+- «Solo funcionales» nunca resta. En el resto de casos con botón sustituto L2 queda «no evaluado» con la observación
+  `equivalent_option_selected`.
+- L2 se suma a L1: L1 es anterior a la elección y L2 posterior (evidencia temporal separada). Nunca dos restas por la misma.
+
 ## 6. Informe publicado
 
 - `rubricVersion`: `public-audit-rubric-v4`.
 - `rubric`: `{ rubricVersion, groups }`. Grupos y penalizaciones como en la V2; **sin** `score`, `reasonCode` ni `severityCaps`.
 - `score`: exactamente `policyVersion` (`public-audit-score-v3`), `rubricVersion`, `methodology` («Metodología V3»), `state` (`scored` | `not_evaluable`), `value`, `reasonCodes` (vacío, o `coverage_below_minimum` | `essential_observation_failed`), `appliedCap` (`null` o `{ maximum, reason, findingRef }`), `coverage`, `provisional`, `resolvedChecks`, `totalChecks`, `dimensions` y `controls`.
 - `dimensions`: las seis (`privacy`, `legal`, `performance`, `security`, `accessibility`, `transparency`), cada una `{ status: "scored", score }`, `{ status: "not_applicable" }` o `{ status: "not_evaluated" }`.
-- `controls`: los 16 controles del §2, en ese orden, cada uno `{ controlId, status, deduction }` y, donde proceda, `observation` (`candidate`, `installed_before_choice_notice_visible`, `installed_before_notice_appeared`, `installed_before_notice_order_discordant`, `consent_conditioned_to_paid_alternative`); `consentInputs` lleva `{ noticeVisualEvidencePerLoad, concordantRejections }`.
+- `controls`: los 16 controles del §2, en ese orden, cada uno `{ controlId, status, deduction }` y, donde proceda, `observation` (`candidate`, `installed_before_choice_notice_visible`, `installed_before_notice_appeared`, `installed_before_notice_order_discordant`, `consent_conditioned_to_paid_alternative`, `equivalent_option_selected`); `consentInputs` lleva `{ noticeVisualEvidencePerLoad, concordantRejections }`.
 
 El lector reproduce dimensiones, cobertura, nota y provisionalidad desde `controls`; comprueba que las restas de P y L son las de los grupos acreditados de sus reglas y que `appliedCap` apunta a un hallazgo acreditado. Cualquier diferencia rechaza el informe.
 

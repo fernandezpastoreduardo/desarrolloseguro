@@ -1,0 +1,61 @@
+/**
+ * Campo opcional `consentChoice` del informe publicado V2 (spec
+ * `agentic-guidelines/desarrollo-seguro/public-audit-v2-consent-reject-observation.md`, «Segunda carga y hecho publicado»).
+ *
+ * Qué se eligió en el aviso (rechazar o un botón sustituto), si después se observó rastreo o publicidad y si la segunda
+ * carga limpia lo reprodujo. No lleva nombres de cookies, URL ni textos de la página, salvo el rótulo del botón.
+ */
+export const PUBLISHED_CONSENT_CHOICES_V2 = ["reject", "technical_only", "functional_only"] as const;
+export const PUBLISHED_CONSENT_SECOND_LOADS_V2 = ["not_run", "reproduced", "not_reproduced", "not_read"] as const;
+export const PUBLISHED_CONSENT_CHOICE_LABEL_CHARS_V2 = 128;
+
+export type PublicAuditPublishedConsentChoiceV2 = {
+  version: 1;
+  choice: (typeof PUBLISHED_CONSENT_CHOICES_V2)[number];
+  /** Rótulo del botón sustituto pulsado; `null` si se pulsó «rechazar». */
+  buttonLabel: string | null;
+  /** Si el aviso explica que excluye seguimiento o publicidad; `null` si se pulsó «rechazar». */
+  exclusionsExplained: "yes" | "no" | "undetermined" | null;
+  trackingObserved: boolean;
+  secondLoad: (typeof PUBLISHED_CONSENT_SECOND_LOADS_V2)[number];
+};
+
+const KEYS = ["version", "choice", "buttonLabel", "exclusionsExplained", "trackingObserved", "secondLoad"];
+
+/** Ausente: ninguna clave (informes anteriores o sin nada que contar). Presente: forma exacta y coherente, o error. */
+export function parseOptionalPublishedConsentChoiceV2(
+  input: Record<string, unknown>,
+): { consentChoice?: PublicAuditPublishedConsentChoiceV2 } {
+  if (!Object.hasOwn(input, "consentChoice")) return {};
+  const value = input.consentChoice;
+  if (!isCoherent(value)) throw new Error("invalid_public_audit_published_consent_choice_v2");
+  return { consentChoice: { ...value } };
+}
+
+/** Rechazos aplicados y leídos que concuerdan, cuando hubo segunda carga. Sin ella manda la primera lectura. */
+export function publicAuditConsentChoiceRejectionReproducedV2(choice: PublicAuditPublishedConsentChoiceV2 | undefined): boolean {
+  return choice?.choice === "reject" && choice.secondLoad === "reproduced";
+}
+
+/** Las cuatro condiciones del dictamen 46 para que «solo técnicas» reste en L2. «Solo funcionales» nunca. */
+export function publicAuditConsentChoiceTechnicalBreachV2(choice: PublicAuditPublishedConsentChoiceV2 | undefined): boolean {
+  return choice?.choice === "technical_only" && choice.exclusionsExplained === "yes" && choice.secondLoad === "reproduced";
+}
+
+function isCoherent(value: unknown): value is PublicAuditPublishedConsentChoiceV2 {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  const actual = Reflect.ownKeys(record);
+  if (actual.length !== KEYS.length || !KEYS.every((key) => Object.hasOwn(record, key))) return false;
+  if (record.version !== 1 || typeof record.trackingObserved !== "boolean" ||
+      !(PUBLISHED_CONSENT_CHOICES_V2 as readonly unknown[]).includes(record.choice) ||
+      !(PUBLISHED_CONSENT_SECOND_LOADS_V2 as readonly unknown[]).includes(record.secondLoad)) return false;
+  // Solo se repite cuando la primera carga acreditó rastreo.
+  if (record.secondLoad !== "not_run" && !record.trackingObserved) return false;
+  if (record.choice === "reject") {
+    return record.buttonLabel === null && record.exclusionsExplained === null && record.secondLoad !== "not_run";
+  }
+  return typeof record.buttonLabel === "string" && record.buttonLabel.length > 0 &&
+    record.buttonLabel.length <= PUBLISHED_CONSENT_CHOICE_LABEL_CHARS_V2 &&
+    ["yes", "no", "undetermined"].includes(record.exclusionsExplained as string);
+}

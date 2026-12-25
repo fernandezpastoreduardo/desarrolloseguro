@@ -1,3 +1,7 @@
+import {
+  publicAuditConsentChoiceRejectionReproducedV2,
+  type PublicAuditPublishedConsentChoiceV2,
+} from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
 import type {
   PublicAuditModelAdvisoryV2,
   PublicAuditFindingV1,
@@ -32,7 +36,7 @@ const INPUT_KEYS = [
 ];
 /** Campos opcionales de la entrada: ausentes, el informe no cambia. */
 const OPTIONAL_INPUT_KEYS = [
-  "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "nonExemptCookiesBeforeChoice", "afterRejectObserved",
+  "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "consentChoice", "nonExemptCookiesBeforeChoice", "afterRejectObserved",
   "installedBeforeChoiceWithheld", "noticeOrderDiscordantBefore",
   "securityDimension",
 ];
@@ -57,6 +61,7 @@ export type PublicAuditReportComposerV2Input = {
   /** Etapa de consentimiento publicable (T5c). Ausente con la bandera apagada: el informe no cambia. */
   consentStage?: PublicAuditPublishedConsentStageV2;
   consentNotice?: PublicAuditPublishedConsentNoticeV2;
+  consentChoice?: PublicAuditPublishedConsentChoiceV2;
   /** Señal interna de la etapa de ausencia (spec T5c). No se publica en el informe. */
   nonExemptCookiesBeforeChoice?: boolean | null;
   /** Bandera de la dimensión de seguridad. Ausente o `false`, el informe no cambia. */
@@ -113,6 +118,7 @@ export function composePublicAuditReportV2(
       ...(input.accessibilityMeasurements === undefined ? {} : { accessibilityMeasurements: input.accessibilityMeasurements }),
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
       ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
+      ...(input.consentChoice === undefined ? {} : { consentChoice: input.consentChoice }),
       ...(securityDimension === undefined ? {} : { securityDimension }),
     }, causalValidation, requestedUrl404Context);
     return { run: composition.run, report };
@@ -147,9 +153,10 @@ function scoreSignalsFor(
     afterRejectObserved: input.afterRejectObserved === true,
     ...(input.installedBeforeChoiceWithheld === true ? { installedBeforeChoiceWithheld: true } : {}),
     ...(input.noticeOrderDiscordantBefore === true ? { noticeOrderDiscordantBefore: true } : {}),
-    // Hoy no hay evidencia visual por carga y el rechazo se aplica y lee una sola vez (dictamen 44).
+    // Hoy no hay evidencia visual por carga (dictamen 44). Dos rechazos solo si la segunda carga lo reprodujo.
     noticeVisualEvidencePerLoad: false,
-    concordantRejections: input.afterRejectObserved === true ? 1 : 0,
+    concordantRejections: publicAuditConsentChoiceRejectionReproducedV2(input.consentChoice) ? 2
+      : input.afterRejectObserved === true ? 1 : 0,
     nonExemptCookiesBeforeChoice,
     ...(security === undefined ? {} : { security }),
     tlsCapEligibleFindingIds: (input.findings ?? [])

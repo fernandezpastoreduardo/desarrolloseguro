@@ -278,8 +278,28 @@ cookies. Nunca con un rechazo claro ni con una búsqueda no concluyente. El esta
 exclusiones (`yes`/`no`/`undetermined`, con la frase) y la lectura posterior. `buildPublicAuditV2EquivalentOptionFact` da el
 hecho publicable con el rastreo y la publicidad reconocidos que seguían.
 
-Pendiente (no implementado): publicar el hecho en el informe y la observación `equivalent_option_selected` de L2; los textos
-literales y la resta del dictamen 46 (exige dos cargas concordantes).
+### Segunda carga y hecho publicado `consentChoice` (REJ2, dictámenes 44 a 47, vía central)
+
+La primera lectura posterior a la elección se repite en **una segunda carga limpia** (ejecución nueva del coordinador, con
+`afterReject`) **solo** si la primera acredita persistencia de rastreo: cookie o almacenamiento web de seguimiento o
+publicidad reconocido y no necesario (mismo criterio que L2). Sin persistencia no hay segunda carga. Solo las peticiones de
+terceros no la disparan (su control, P4, no penaliza). La segunda carga no usa Luna, no publica evidencia y no cambia la
+primera: si falla, se publica `not_read` y no hay concordancia.
+
+Persistencia reproducible: la segunda lectura se aplicó, es la misma elección (rechazo, o el mismo botón con la misma
+explicación del aviso) y repite al menos un par (tipo de almacenamiento, proveedor) de la primera.
+
+Campo opcional `consentChoice` del informe V2: `{ version: 1, choice: "reject" | "technical_only" | "functional_only",
+buttonLabel, exclusionsExplained, trackingObserved, secondLoad: "not_run" | "reproduced" | "not_reproduced" | "not_read" }`.
+
+- `reject`: solo se publica cuando hubo segunda carga; `buttonLabel` y `exclusionsExplained` son `null`.
+- Botón sustituto: se publica cuando el clic se aplicó, el paso quedó en `control_not_found` y la sonda del aviso no vio
+  una opción de rechazar (con «Rechazar» ambiguo o por finalidad no se publica: la frase «no ofrecía» no sería cierta).
+  `trackingObserved` incluye también las peticiones de terceros reconocidas.
+- La web solo muestra el texto si `trackingObserved` (NOTA «consentChoice» de `textos-a-comprobar-por-el-abogado.md`).
+  Nunca dice que se pulsara «Rechazar» cuando se pulsó otro botón.
+
+Efecto en la nota: `public-audit-v2-single-score.md` §5.2.
 
 ### Vocabulario traducido (para revisión)
 

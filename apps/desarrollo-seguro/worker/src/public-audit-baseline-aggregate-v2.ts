@@ -1,3 +1,4 @@
+import type { PublicAuditPublishedConsentChoiceV2 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
 import { publicAuditSingleScoreBeforeChoiceAccreditedV1 } from "@desarrolloseguro/core/public-audit-published-single-score-v1";
 import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
@@ -54,6 +55,7 @@ export type PublicAuditBaselineAggregateInputV2 = {
    */
   consentStage?: PublicAuditPublishedConsentStageV2;
   consentNotice?: PublicAuditPublishedConsentNoticeV2;
+  consentChoice?: PublicAuditPublishedConsentChoiceV2;
   /**
    * Causa pública del navegador en la etapa de consentimiento con motivo `observation_failed` (spec
    * `public-audit-v2-observation-causes.md`, sección 3). Ausente: la causa sigue siendo `consent_observation_failed`.
@@ -284,6 +286,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     summaryCode: summaryCodeFor(findings, runStatus),
     ...(consent === undefined ? {} : { consentStage: consent }),
     ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
+    ...(input.consentChoice === undefined ? {} : { consentChoice: input.consentChoice }),
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
     ...(input.noticeOrderDiscordantBefore === true ? { noticeOrderDiscordantBefore: true } : {}),
   }, createPublicAuditCausalValidationV1());

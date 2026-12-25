@@ -53,6 +53,7 @@ export const PUBLIC_AUDIT_SINGLE_SCORE_OBSERVATIONS_V1 = {
   installed_before_notice_appeared: { controls: ["L1"], status: "failed" },
   installed_before_notice_order_discordant: { controls: ["L1"], status: "not_evaluated" },
   consent_conditioned_to_paid_alternative: { controls: ["L2"], status: "not_evaluated" },
+  equivalent_option_selected: { controls: ["L2"], status: "not_evaluated" },
 } as const satisfies Record<string, { readonly controls: readonly string[]; readonly status: string }>;
 
 /** Topes (spec §5). Solo un hallazgo acreditado activa tope. */

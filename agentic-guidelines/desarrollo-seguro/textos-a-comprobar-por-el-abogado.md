@@ -272,3 +272,11 @@ Aparecen en el bloque «Qué pasó antes y después de elegir». Solo describen 
 | NOTA-2 | Tecnologías antes de elegir con el aviso ya visible (dictamen 44, B; literal del dictamen) | Hallazgo jurídico acreditado: tecnologías sujetas a consentimiento instaladas antes de una elección pese a existir un aviso visible. Se observaron tecnologías sujetas a consentimiento antes de que se realizara una elección, aunque el aviso de consentimiento ya era visible. La presencia del aviso no acredita por sí sola que se hubiera obtenido consentimiento válido antes de la instalación. Este resultado se refiere al comportamiento observado y no determina por sí solo la existencia de una infracción administrativa. |
 | NOTA-3 | Tecnologías antes de mostrarse el aviso, en las dos cargas (dictamen 45; literal) | Instalación antes de mostrar el aviso de consentimiento. Se observaron tecnologías sujetas a consentimiento antes de que se mostrara el aviso de consentimiento y antes de que se realizara una elección. El resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa. |
 | NOTA-4 | Orden distinto entre cargas (dictamen 45; literal) | El orden de aparición del aviso y de las tecnologías varió entre las cargas. En una de las cargas se observaron tecnologías sujetas a consentimiento antes de mostrarse el aviso, pero el orden observado no fue concordante entre las cargas realizadas. No se aplica la penalización. |
+
+## Botón sustituto de «Rechazar» (REJ2, 2026-12-25; literales de la central, dictámenes 44 a 47)
+
+| Id | Cuándo | Literal |
+|---|---|---|
+| REJ2-1 | Botón sustituto seleccionado y tecnologías observadas después; «…» es el rótulo real del botón | El aviso no ofrecía una opción denominada «Rechazar». Después de seleccionar «Solo cookies técnicas», se observaron tecnologías de seguimiento o publicidad que continuaron instalándose o transmitiéndose. Este resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa. |
+| REJ2-2 | Se añade a REJ2-1 cuando el botón es de «solo funcionales» | No se ha podido determinar qué categorías quedaban excluidas por la opción seleccionada. |
+

@@ -4,6 +4,7 @@
  * ninguna nota: eso es `assessPublicAuditSingleScoreV1` (core), que recibe directamente lo que devuelve este módulo.
  */
 import type { PublicAuditFindingV1 } from "@desarrolloseguro/core";
+import type { PublicAuditPublishedConsentChoiceV2 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
 import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
 import { performanceDimensionV3 } from "@desarrolloseguro/core/public-audit-performance-dimension-v3";
 import type { PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core/public-audit-performance-measurement-v1";
@@ -49,6 +50,8 @@ export type PublicAuditSingleScoreControlsInput = {
   readonly measured: Readonly<Record<PrivacyLegalControlIdV3, boolean>>;
   /** Hecho «aviso de consentimiento visible al entrar». Ausente: no se midió; L3 y la opción de rechazo sin evaluar. */
   readonly consentNotice?: PublicAuditSingleScoreConsentNotice;
+  /** Elección leída en el aviso y su segunda carga (REJ2). */
+  readonly consentChoice?: PublicAuditPublishedConsentChoiceV2;
   /** El rechazo se aplicó y se leyó. Sin ello los controles posteriores no se evalúan. */
   readonly afterRejectObserved: boolean;
   readonly consentStage?: PublicAuditPublishedConsentStageV2;
@@ -119,6 +122,10 @@ function privacyLegalVerdict(
   const groups = groupsOfRule(input, definition.ruleRef);
   if (id === "L2" && publicAuditSingleScoreRejectionRequiresPaymentV1(input.consentNotice)) {
     return { ...NOT_EVALUATED, observation: "consent_conditioned_to_paid_alternative" };
+  }
+  // Con un botón sustituto pulsado, L2 no se da por «no aplica» (dictamen 46).
+  if (id === "L2" && input.consentChoice !== undefined && input.consentChoice.choice !== "reject") {
+    return { ...NOT_EVALUATED, observation: "equivalent_option_selected" };
   }
   if (AFTER_REJECT.has(id) && !input.afterRejectObserved) return withoutRejection(input);
   if (id === "L1" && installedBeforeChoice(input)) {
