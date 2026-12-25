@@ -1,12 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { APPROVED_REVIEW_REQUEST_COPY, PROVISIONAL_REVIEW_REQUEST_COPY } from "../copy/review-request-copy.js";
+import { REVIEW_REQUEST_COPY as COPY } from "../copy/review-request-copy.js";
 import { createReviewRequestApi, type ReviewRequestApi } from "./review-request-api.js";
 import { ReviewRequestGate } from "./review-request-gate.js";
 
 afterEach(cleanup);
 
-const COPY = { ...APPROVED_REVIEW_REQUEST_COPY, ...PROVISIONAL_REVIEW_REQUEST_COPY };
 const REPORT_ID = "123e4567-e89b-42d3-a456-426614174200";
 
 function api(overrides: Partial<ReviewRequestApi> = {}): ReviewRequestApi {
@@ -100,6 +99,18 @@ describe("ReviewRequestGate", () => {
     send();
     expect(client.submit).not.toHaveBeenCalled();
     expect(reason).toHaveFocus();
+  });
+
+  it("shows the dictamen 40 literals for the title, the options, the button and both outcomes", async () => {
+    const submit = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
+    view(api({ submit }));
+    await fill();
+    expect(screen.getByRole("region", { name: "Solicitar la revisión o retirada de un informe" })).toBeVisible();
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["", "Solicitar corrección por error factual", "Solicitar otra revisión"]);
+    fireEvent.click(screen.getByRole("button", { name: "Enviar solicitud" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("No se pudo enviar la solicitud. Comprueba la conexión e inténtalo de nuevo.");
+    fireEvent.click(screen.getByRole("button", { name: "Enviar solicitud" }));
+    expect((await screen.findByRole("status")).textContent).toBe("Solicitud enviada. Se revisará conforme a la información recibida y se comunicará el resultado cuando finalice la comprobación.");
   });
 
   it("announces a failed send and keeps what was typed", async () => {
