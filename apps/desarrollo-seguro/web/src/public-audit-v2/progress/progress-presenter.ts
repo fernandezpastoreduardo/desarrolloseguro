@@ -41,6 +41,8 @@ export type ProgressView = {
   startedAt: string | null;
   finishedAt: string | null;
   elapsedMs: number | null;
+  /** Análisis por delante en cola; null si no está en cola o la API no lo informa. */
+  queueAhead: number | null;
 };
 
 function stepStatus(index: number, job: PublicAuditV2Job): ProgressStepStatus {
@@ -98,6 +100,7 @@ export function presentProgress(job: PublicAuditV2Job, now: Date): ProgressView 
     startedAt: job.startedAt,
     finishedAt: job.finishedAt,
     // Terminado: el tiempo se congela en finishedAt; en curso, corre hasta ahora.
+    queueAhead: job.state === "queued" ? (job.queueAhead ?? null) : null,
     elapsedMs: elapsedSince(job.startedAt, job.finishedAt === null ? now : new Date(job.finishedAt)),
   };
 }

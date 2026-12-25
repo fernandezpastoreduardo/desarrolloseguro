@@ -25,9 +25,11 @@ export type ProgressViewProps = {
   timeZone?: string;
   /** Reintento de un análisis fallido: la API de solicitud y la navegación al trabajo nuevo. */
   retry: ProgressNoticeRetry;
+  /** Consultas fallidas seguidas; avisa de que no se puede consultar el estado. */
+  failedPolls?: number;
 };
 
-export function ProgressViewPanel({ view, tracking, onResume, onOpenReport, timeZone, retry }: ProgressViewProps) {
+export function ProgressViewPanel({ view, tracking, onResume, onOpenReport, timeZone, retry, failedPolls }: ProgressViewProps) {
   const running = view.state === "queued" || view.state === "running";
   return (
     <>
@@ -46,7 +48,7 @@ export function ProgressViewPanel({ view, tracking, onResume, onOpenReport, time
           <StageNow view={view} onOpenReport={onOpenReport} />
         </div>
       </div>
-      <ProgressNotice view={view} tracking={tracking} onResume={onResume} retry={retry} />
+      <ProgressNotice view={view} tracking={tracking} onResume={onResume} retry={retry} failedPolls={failedPolls} />
       <ProgressLegend steps={view.steps} />
       <div className="ds-progress__live" role="status" aria-live="polite">{buildProgressAnnouncement(view, tracking)}</div>
     </>
