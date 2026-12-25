@@ -27,6 +27,9 @@ const facts = (changes: Partial<PublicAuditV2TransparencyPageFacts> = {}): Publi
   rejectLessVisible: null,
   tcfPresent: null,
   partnersMentioned: null,
+  noticeText: null,
+  panelText: null,
+  linkedTexts: [],
   ...changes,
 });
 const states = ({ signals }: PublicAuditTransparencyMeasurementV1) =>
@@ -207,5 +210,80 @@ describe("conexión de lo ya observado: lo que no puede existir no aplica", () =
     expect(publicAuditV2TransparencyControls(twice)).toEqual({
       accept: { role: "button", text: "Aceptar todo" }, reject: { role: "button", text: "Rechazar todo" },
     });
+  });
+});
+
+/* Texto sintético con la forma habitual de un muro de pago; no es el de ningún sitio. */
+const LEAD = "Nosotros y nuestros socios hacemos el siguiente tratamiento de datos:";
+const NOTICE = [
+  "Con su acuerdo, nosotros y nuestros 889 socios usamos cookies para tratar datos personales como su visita a esta web, las direcciones IP y los identificadores de cookies.",
+  LEAD,
+  "• Almacenar o acceder a información en un dispositivo",
+  "• Utilizar datos de localización geográfica precisa e identificación mediante las características del dispositivo",
+  "Iniciar sesión con su número de teléfono",
+  "Para suscribirse le pediremos su correo electrónico.",
+  "Nosotros y nuestros socios no tratamos su número de teléfono.",
+].join("\n");
+
+describe("datos que el sitio declara que se comparten si se pulsa «Aceptar»", () => {
+  const declared = (changes: Partial<PublicAuditV2TransparencyPageFacts>) =>
+    readPublicAuditV2Transparency(facts(changes)).declaredData;
+
+  it("lista solo lo que el aviso dice junto a socios o terceros, sin negarlo, con la frase que lo respalda", () => {
+    const result = readPublicAuditV2Transparency(facts({ noticeText: NOTICE }));
+
+    expect(result.declaredData?.sourcesRead).toEqual(["notice"]);
+    expect(result.declaredData?.items.map(({ code, sources }) => [code, sources])).toEqual([
+      "personal_data", "ip_address", "cookie_identifiers", "device_characteristics", "precise_location", "browsing_data",
+    ].map((code) => [code, ["notice"]]));
+    expect(result.declaredData?.items[1]!.quote).toEqual({ source: "notice", text: NOTICE.split("\n")[0] });
+    // En una lista, la frase que nombra a los socios y el elemento, los dos literales.
+    expect(result.declaredData?.items[4]!.quote!.text).toBe(`${LEAD} … ${NOTICE.split("\n")[3]!.slice(2)}`);
+    expect(parsePublicAuditTransparencyMeasurementV1(result)).toEqual(result);
+    expect(JSON.stringify(result)).not.toContain("suscribirse");
+  });
+
+  it("junta el panel y los textos de cookies enlazados, con su procedencia y sin repetir", () => {
+    const result = declared({
+      noticeText: "Nosotros y nuestros socios tratamos direcciones IP.",
+      panelText: "Nuestros socios usan los datos de navegación.",
+      linkedTexts: ["Las cookies de terceros recogen su dirección IP y el identificador del dispositivo.\nGuardamos su correo electrónico."],
+    });
+
+    expect(result?.sourcesRead).toEqual(["notice", "panel", "linked_text"]);
+    expect(result?.items.map(({ code, sources }) => [code, sources])).toEqual([
+      ["ip_address", ["notice", "linked_text"]],
+      ["device_identifiers", ["linked_text"]],
+      ["browsing_data", ["panel"]],
+    ]);
+  });
+
+  it("acota la cita y la omite si lleva direcciones de correo o enlaces", () => {
+    const long = `Nuestros socios ${"y sus filiales ".repeat(40)}reciben su dirección IP ${"para muchas cosas ".repeat(40)}hoy.`;
+    const quote = declared({ noticeText: long })!.items[0]!.quote!.text;
+    expect(quote.length).toBeLessThanOrEqual(300);
+    expect(quote).toContain("dirección IP");
+
+    expect(declared({ noticeText: "Nuestros socios reciben su dirección IP, escriba a dpo@sitio.example." })!.items)
+      .toEqual([{ code: "ip_address", sources: ["notice"], quote: null }]);
+  });
+
+  it.each([
+    "Tratamos su dirección IP.",
+    "Si rechaza, nuestros socios no reciben su dirección IP.",
+    "Usamos cookies propias y de terceros.",
+    "Puede pedir a nuestros proveedores que borren sus datos personales.",
+  ])("no atribuye nada con «%s»", (noticeText) => {
+    expect(declared({ noticeText })).toEqual({ sourcesRead: ["notice"], items: [] });
+  });
+
+  it("sin aviso con «Aceptar» o sin texto leído no hay lista", () => {
+    expect(declared({ noticeText: NOTICE, controlNodes: [control("Configurar")] })).toBeUndefined();
+    expect(declared({ noticeText: null })).toBeUndefined();
+  });
+
+  it("sin mecanismo de consentimiento no se publica la lista", () => {
+    const measured = readPublicAuditV2Transparency(facts({ noticeText: NOTICE }));
+    expect(markPublicAuditV2TransparencyWithoutMechanism(measured)).not.toHaveProperty("declaredData");
   });
 });

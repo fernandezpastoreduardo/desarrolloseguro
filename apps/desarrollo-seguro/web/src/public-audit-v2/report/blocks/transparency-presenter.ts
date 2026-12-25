@@ -10,6 +10,8 @@ import {
   TRANSPARENCY_CATEGORY_COPY,
   TRANSPARENCY_CHECK_NAMES,
   TRANSPARENCY_COPY as COPY,
+  TRANSPARENCY_DECLARED_DATA_COPY as DECLARED,
+  TRANSPARENCY_DECLARED_DATA_LABELS,
   TRANSPARENCY_SIGNAL_TEXTS as TEXTS,
   TRANSPARENCY_SIGNAL_TITLES,
 } from "../../copy/transparency-copy.js";
@@ -27,6 +29,11 @@ export type TransparencyCategory = {
   declared: string;
 };
 
+export type TransparencyDeclaredData = {
+  items: { code: string; label: string; source: string; quote: { intro: string; text: string } | null }[];
+  notes: string[];
+};
+
 export type TransparencyModel = {
   state: "measured" | "incomplete" | "not-measured" | "not-applicable";
   score: string;
@@ -39,6 +46,8 @@ export type TransparencyModel = {
   unmeasured: string[];
   /** Solo cuando los máximos de grupo recortan la suma de las señales. */
   capNote: string | null;
+  /** Lo que el sitio declara compartir al aceptar. `null`: la medición no lo trae. */
+  declaredData: TransparencyDeclaredData | null;
   data: TransparencyCategory[];
   actions: TransparencyCategory[];
   partnerLines: string[];
@@ -93,6 +102,18 @@ function listNotes({ listStatus, list }: PublicAuditTransparencyDeclarationV1): 
   return list.incomplete ? [COPY.incomplete] : [];
 }
 
+function declaredDataOf({ declaredData }: PublicAuditTransparencyMeasurementV1): TransparencyDeclaredData | null {
+  if (declaredData === undefined) return null;
+  const { items, sourcesRead } = declaredData;
+  return {
+    items: items.map(({ code, sources, quote }) => ({
+      code, label: TRANSPARENCY_DECLARED_DATA_LABELS[code], source: DECLARED.source(sources),
+      quote: quote === null ? null : { intro: DECLARED.quoteIntro(quote.source), text: quote.text },
+    })),
+    notes: [DECLARED.read(sourcesRead), items.length === 0 ? DECLARED.none : DECLARED.note],
+  };
+}
+
 function measurementOf(report: PublicAuditReport): PublicAuditTransparencyMeasurementV1 | null {
   return report.policyVersion === "public-audit-published-report-v2" ? report.transparencyMeasurement ?? null : null;
 }
@@ -121,6 +142,7 @@ export function selectTransparency(report: PublicAuditReport): TransparencyModel
       code: signal.code, title: TRANSPARENCY_SIGNAL_TITLES[signal.code], text: signalText(signal),
       points: (result.score === null ? COPY.wouldSubtract : COPY.subtracts)(publicAuditTransparencySignalPointsV1(signal)),
     })),
+    declaredData: declaredDataOf(measurement),
     data: categories(["data"]),
     actions: categories(["feature", "special_feature"]),
     partnerLines: declaration === null ? [] : partnerLines(declaration),

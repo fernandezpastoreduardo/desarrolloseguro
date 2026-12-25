@@ -383,3 +383,13 @@ confirmada por el desarrollador.
 | TRA1-1 | `web/src/public-audit-v2/copy/transparency-copy.ts`, título de la señal | Política de privacidad no localizada | Provisional. |
 | TRA1-2 | Ídem, sin ningún enlace legal ni de cookies en la portada | No hemos encontrado en la portada un enlace a la política de privacidad. | Provisional (texto de la central). |
 | TRA1-3 | Ídem, con textos legales leídos sin apartado de privacidad | Los textos legales enlazados en la portada no incluyen un apartado de privacidad que hayamos podido reconocer. | Provisional (texto de la central). |
+## Transparencia: datos que el sitio declara compartir al aceptar (2026-12-25)
+
+**Se cita literalmente al sitio auditado**: un extracto de hasta 300 caracteres de su aviso, panel o texto de cookies, plegado y atribuido. Aplicado por decisión del usuario; pendiente de que lo confirme el abogado. La frase podría contener nombres de socios.
+
+| Id | Dónde | Texto | Estado |
+| --- | --- | --- | --- |
+| TRD-1 | `web/src/public-audit-v2/copy/transparency-copy.ts`, título | Datos que el sitio declara que se comparten si pulsas «Aceptar» | Provisional. |
+| TRD-2 | Ídem, nota | Es lo que declara el propio sitio. No hemos pulsado «Aceptar» ni comprobado que se compartan. Puede haber datos que no hayamos reconocido. | Provisional. |
+| TRD-3 | Ídem, sin datos reconocidos | En los textos que hemos leído no hemos reconocido qué datos declara el sitio que se comparten al aceptar. | Provisional. |
+| TRD-4 | Ídem, introducción de la cita | El sitio lo dice así en el aviso: | Provisional. |

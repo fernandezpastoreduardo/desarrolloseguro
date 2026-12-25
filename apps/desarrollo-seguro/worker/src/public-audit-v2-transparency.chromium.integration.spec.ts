@@ -12,9 +12,17 @@ import {
 /* Chromium real contra un servidor loopback a través de un proxy loopback: sin DNS ni red externa. */
 const HOST = "scan-fixture.example.net";
 const PAGE = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Fixture</title></head><body>
-<div role="dialog" aria-label="Aviso de cookies" id="cookie-banner"><p>Usamos cookies.</p><button id="fx-accept">Aceptar todo</button>
+<div role="dialog" aria-label="Aviso de cookies" id="cookie-banner"><p>Usamos cookies. Nosotros y nuestros socios tratamos su dirección IP.</p><a href="/politica-de-cookies">Política de cookies</a><button id="fx-accept">Aceptar todo</button>
 <button id="fx-configure">Configurar</button><button id="fx-partners">Ver nuestros socios</button></div><main><h1>Portada de prueba</h1></main>
 <script>
+document.getElementById("fx-accept").addEventListener("click", () => fetch("/pulsado-aceptar"));
+document.getElementById("fx-configure").addEventListener("click", () => {
+  const panel = document.createElement("div");
+  panel.innerHTML = "<p>Nuestros socios usan:</p><ul><li>sus datos de navegación</li></ul><button id='fx-save'>Guardar y salir</button>";
+  document.getElementById("cookie-banner").append(panel);
+  panel.querySelector("button").addEventListener("click", () => fetch("/pulsado-guardar"));
+  fetch("/abierto-configurar");
+});
 window.__tcfapi = (command, version, callback) => {
   if (command === "addEventListener") callback({ listenerId: 1, tcString: "${transparencyTestTcString([755, 756])}" }, true);
 };
@@ -46,6 +54,10 @@ describe.skipIf(!chromiumLaunches)("Transparencia en Chromium real", () => {
       if (request.url === "/cmp/vendor-list.json") {
         return response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(transparencyTestVendorList()));
       }
+      if (request.url === "/politica-de-cookies") {
+        return response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(
+          `<!doctype html><title>Cookies</title><h1>Cookies</h1><ul><li>Nuestros proveedores reciben el identificador del dispositivo.</li></ul><p>${"Texto de relleno. ".repeat(30)}</p>`);
+      }
       return response.writeHead(404).end();
     }));
     const proxy = createServer((request, response) => {
@@ -76,8 +88,15 @@ describe.skipIf(!chromiumLaunches)("Transparencia en Chromium real", () => {
     expect(Object.fromEntries(result.transparency!.signals.map(({ code, state }) => [code, state]))).toMatchObject({
       "TR-A1": "detected", "TR-A3": "not_detected", "TR-B1": "detected", "TR-C2": "detected",
     });
+    expect(result.transparency?.declaredData?.sourcesRead).toEqual(["notice", "panel", "linked_text"]);
+    expect(result.transparency?.declaredData?.items.map(({ code, sources }) => [code, sources])).toEqual([
+      ["ip_address", ["notice"]], ["device_identifiers", ["linked_text"]], ["browsing_data", ["panel"]],
+    ]);
+    // El panel se abre para leerlo; no se pulsa «Aceptar» ni «Guardar».
+    expect(requested).toContain("/abierto-configurar");
+    expect(requested.filter((url) => url.startsWith("/pulsado-"))).toEqual([]);
     // Solo la petición de la propia página, una por carga: sin enlace a la política, `TR-A1` confirma con una segunda carga.
-    expect(requested.filter((url) => url.includes("vendor-list"))).toHaveLength(2);
+    expect(requested.filter((url) => url.includes("vendor-list"))).toHaveLength(3);
     const everything = JSON.stringify([result, diagnostics, written.mock.calls.map(([chunk]) => String(chunk))]);
     for (const marker of TRANSPARENCY_LIST_MARKERS) expect(everything).not.toContain(marker);
     written.mockRestore();
