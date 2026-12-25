@@ -9,6 +9,11 @@ const MAX_NODES = 256;
 /** Proyección `reject_controls`: solo botones y enlaces, con presupuesto propio para no ocultar el banner. */
 const MAX_REJECT_CONTROL_NODES = 512;
 const MAX_TEXT_BYTES = 16 * 1024;
+/**
+ * B4 (INCREJ): tope de texto propio de `reject_controls`. Solo cuentan sus botones y enlaces; con 16 KB compartidos, una
+ * página con enlaces largos antes del banner cortaba la captura (heraldo.es). Sigue acotado: 64 KiB, y el tope de nodos.
+ */
+const MAX_REJECT_CONTROL_TEXT_BYTES = 64 * 1024;
 const MAX_TEXT_LENGTH = 512;
 const URL_PATTERN = /(?:https?:\/\/|www\.)[^\s<>"']+|\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s<>"']*)?/giu;
 const QUERY_PATTERN = /\?[^\s<>"']*/gu;
@@ -157,6 +162,7 @@ async function projectTree(
   if (!isRecord(value) || !Array.isArray(value.nodes)) throw new Error("public_audit_accessibility_tree_invalid");
   const rejectOnly = projection === "reject_controls";
   const nodeLimit = rejectOnly ? MAX_REJECT_CONTROL_NODES : MAX_NODES;
+  const textBudget = rejectOnly ? MAX_REJECT_CONTROL_TEXT_BYTES : MAX_TEXT_BYTES;
   const nodes: PublicAuditConsentUiNodeV1[] = [];
   const backendNodeIds: Array<number | null> = [];
   const visibilityChecks: Array<{ index: number; role: "checkbox" | "switch"; name: string }> = [];
@@ -172,7 +178,7 @@ async function projectTree(
       .replace(QUERY_PATTERN, "[consulta omitida]");
     const text = truncateUtf8(rawText, MAX_TEXT_LENGTH);
     const bytes = Buffer.byteLength(text, "utf8");
-    if (nodes.length >= nodeLimit || textBytes + bytes > MAX_TEXT_BYTES) {
+    if (nodes.length >= nodeLimit || textBytes + bytes > textBudget) {
       exceeded = true;
       break;
     }

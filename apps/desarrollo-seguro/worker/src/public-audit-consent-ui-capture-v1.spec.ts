@@ -227,9 +227,9 @@ describe("public audit consent UI capture v1", () => {
     expect(result.nodes).toHaveLength(512);
   });
 
-  it("reject_controls projection keeps the 16 KB text budget for controls", async () => {
-    // Cada nombre se trunca a 512 caracteres; 33 nodos de 512 bytes superan los 16 KB de texto con pocos nodos.
-    const nodes = Array.from({ length: 33 }, (_, index) => node(String(index), "button", "y".repeat(512)));
+  it("reject_controls projection keeps its own 64 KB text budget for controls (B4)", async () => {
+    // Cada nombre se trunca a 512 caracteres; 129 nodos de 512 bytes superan los 64 KiB de texto propio (128 caben).
+    const nodes = Array.from({ length: 129 }, (_, index) => node(String(index), "button", "y".repeat(512)));
     const result = await capturePublicAuditConsentUiV1({
       page: new FakePage(new Uint8Array([1])),
       session: new FakeSession(tree(nodes)),
@@ -238,6 +238,21 @@ describe("public audit consent UI capture v1", () => {
     });
 
     expect(result).toMatchObject({ status: "incomplete", causeCode: "capture_budget_exceeded" });
+  });
+
+  it("B4: reject_controls encuentra el banner tras 200 enlaces largos aunque el texto de los enlaces supere 16 KB", async () => {
+    // 200 enlaces de ~100 bytes (~20 KB, 200 nodos < 512) delante del banner: el tope de 16 KB de texto lo cortaba antes.
+    const links = Array.from({ length: 200 }, (_, index) => node(`link-${index}`, "link", `Enlace legal de politica ${index} ${"x".repeat(80)}`));
+    const nodes = [...links, node("banner", "button", "Rechazar todo")];
+    const result = await capturePublicAuditConsentUiV1({
+      page: new FakePage(new Uint8Array([1])),
+      session: new FakeSession(tree(nodes)),
+      includeScreenshot: false,
+      projection: "reject_controls",
+    });
+
+    expect(result).toMatchObject({ status: "complete", causeCode: null });
+    expect(result.nodes.at(-1)).toEqual({ role: "button", text: "Rechazar todo", states: {} });
   });
 
   it("fails closed when viewport dimensions are unavailable", async () => {
