@@ -829,7 +829,7 @@ describe("observePublicAuditV2BeforeChoice page load completeness", () => {
     const result = await observe(harness, { timeoutMs: 60, quietWindowMs: 10, quietMaxWaitMs: 5_000, onDiagnostic });
     expect(performance.now() - started).toBeLessThan(2_000);
     expect(result).toMatchObject({ status: "observed", failureCode: null, pageLoad: "incomplete", pendingRequestCount: 1 });
-    expect(onDiagnostic).toHaveBeenCalledWith({ stage: "observe", pageLoad: "incomplete", pendingRequestCount: 1, causeCode: null });
+    expect(onDiagnostic).toHaveBeenCalledWith(expect.objectContaining({ stage: "observe", pageLoad: "incomplete", pendingRequestCount: 1, causeCode: null }));
     expect(harness.browser.close).toHaveBeenCalledTimes(1);
   });
 
@@ -926,12 +926,12 @@ describe("observePublicAuditV2BeforeChoice page load completeness", () => {
     });
     expect(result.pendingRequestCount).toBeGreaterThan(0);
     expect(result.cookies).toHaveLength(1);
-    expect(onDiagnostic).toHaveBeenCalledWith({
+    expect(onDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
       stage: "observe",
       pageLoad: "incomplete",
       pendingRequestCount: result.pendingRequestCount,
       causeCode: null,
-    });
+    }));
     expect(JSON.stringify(onDiagnostic.mock.calls)).not.toContain("cdn.example.net");
   });
 

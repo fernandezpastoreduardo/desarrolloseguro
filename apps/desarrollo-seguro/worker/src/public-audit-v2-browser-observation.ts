@@ -24,13 +24,14 @@ import { buildCookielessIdentifier, type CookielessProofs } from "./public-audit
 import { readStoredIdentifierValues } from "./public-audit-v2-cookieless-stored-values.js";
 import { navigationCauseOf, type NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
 import { PageLoadWatch, type QuietOutcome } from "./public-audit-v2-browser-page-load-watch.js";
-import { projectCookies, readWebStorage, BrowserObservationError } from "./public-audit-v2-browser-state-readers.js";
+import { BrowserObservationError } from "./public-audit-v2-browser-state-readers.js";
 import { parseObservationProxyUrl } from "./public-audit-v2-browser-proxy.js";
 import { parseHttpTarget } from "./public-audit-v2-browser-urls.js";
 import { readPublicAuditV2LiOptions, PUBLIC_AUDIT_V2_LI_READ_TIMEOUT_MS } from "./public-audit-v2-li-options-page-reader.js";
 import type { PublicAuditV2LiPanelReading } from "./public-audit-v2-li-options-types.js";
 import { captureNoticeSnapshot } from "./public-audit-v2-notice-snapshot-capture.js";
 import type { PublicAuditV2NoticeSnapshot } from "./public-audit-v2-notice-snapshot.js";
+import { readStableBrowserState, STABLE_STATE_INTERVAL_MS, STABLE_STATE_MAX_WAIT_MS } from "./public-audit-v2-browser-stable-state.js";
 import { captureConsentStageForLoad } from "./public-audit-v2-consent-stage-capture-executor.js";
 import type { PublicAuditV2ConsentStageCapture } from "./public-audit-v2-consent-stage-transport.js";
 import type { PublicAuditLunaVisionLoadV1 } from "@desarrolloseguro/core";
@@ -79,6 +80,11 @@ export type ObservePublicAuditV2BeforeChoiceOptions = {
    * Se limita a `MAX_OBSERVATION_DURATION_MS`.
    */
   timeoutMs?: number;
+  /**
+   * Solo laboratorio: incluye en `loadDetail.pending` el host, el tipo y la antigüedad de las peticiones abiertas. Por
+   * defecto el diagnóstico no lleva hosts de terceros, solo el recuento.
+   */
+  diagnosePendingHosts?: boolean;
   /** Ventana de reposo de red tras `load`. Por defecto `DEFAULT_QUIET_WINDOW_MS`. */
   quietWindowMs?: number;
   /** Plazo máximo del reposo desde `load`, dentro del tiempo total. Por defecto `DEFAULT_QUIET_MAX_WAIT_MS`. */
@@ -161,6 +167,16 @@ export type PublicAuditV2BrowserObservationDiagnostic = {
   pageLoad: PublicAuditV2BrowserPageLoad | null;
   pendingRequestCount: number | null;
   causeCode: NavigationCauseCode | null;
+  /** Solo diagnóstico interno: por qué una carga no se dio por completa (estado HTTP, `load`, reposo y peticiones abiertas). */
+  loadDetail?: {
+    statusCode: number;
+    /** Segundos pedidos por el sitio en `Retry-After`, si los hay y son un entero. */
+    retryAfterSeconds?: number;
+    loadOutcome: string;
+    quiet: string | null;
+    elapsedMs: number;
+    pending: { hostname: string; resourceType: string; ageMs: number }[];
+  };
 };
 
 type Stage = "setup" | "navigate" | "observe";
@@ -287,6 +303,15 @@ export async function observePublicAuditV2BeforeChoice(
     const quiet: QuietOutcome | null = loadOutcome === "loaded" ? await loadWatch.waitForQuiet() : null;
     const pageLoad: PublicAuditV2BrowserPageLoad = quiet === "complete" && statusCode < 400 ? "complete" : "incomplete";
     const pendingRequestCount = pageLoad === "complete" ? 0 : loadWatch.pendingRequestCount;
+    const retryAfter = Number(response.headers()["retry-after"]);
+    const loadDetail = pageLoad === "complete" ? undefined : {
+      statusCode,
+      ...(Number.isInteger(retryAfter) && retryAfter >= 0 ? { retryAfterSeconds: retryAfter } : {}),
+      loadOutcome,
+      quiet,
+      elapsedMs: Math.round(performance.now() - startedAt),
+      pending: options.diagnosePendingHosts === true ? loadWatch.pendingSummary() : [],
+    };
     // Antes de las lecturas de cookies: la ventana de 5 s no recarga la página ni añade peticiones.
     const consentStageRequested = options.consentStage === true;
     let snapshot: PublicAuditV2NoticeSnapshot | undefined;
@@ -300,9 +325,12 @@ export async function observePublicAuditV2BeforeChoice(
       consentStageCapture = await captureConsentStageForLoad({ page, context, snapshot, signal: stop.signal });
     }
     await tracker.settleByteCounts();
-    const cookies = projectCookies(await context.cookies(), counter);
+    const { cookies, webStorage } = await readStableBrowserState(page, context, counter, {
+      intervalMs: Math.min(STABLE_STATE_INTERVAL_MS, quietWindowMs),
+      maxWaitMs: STABLE_STATE_MAX_WAIT_MS,
+      signal: stop.signal,
+    });
     throwIfAborted(stop.signal);
-    const webStorage = await readWebStorage(page, counter);
     // F0: lectura del panel antes de cualquier elección. Va antes de la medición sin cookies, que recarga la página.
     const legitimateInterestOptions = legitimateInterestRequested
       ? await readPublicAuditV2LiOptions(page, PUBLIC_AUDIT_V2_LI_READ_TIMEOUT_MS)
@@ -345,7 +373,7 @@ export async function observePublicAuditV2BeforeChoice(
     if (stopReason.budgetExceeded || tracker.overflowed) throw new BrowserObservationError("request_budget_exceeded");
     if (tracker.readFailed) throw new BrowserObservationError("observation_read_failed");
     throwIfAborted(stop.signal);
-    options.onDiagnostic?.({ stage: "observe", pageLoad, pendingRequestCount, causeCode: null });
+    options.onDiagnostic?.({ stage: "observe", pageLoad, pendingRequestCount, causeCode: null, ...(loadDetail ? { loadDetail } : {}) });
     // La lectura previa a elegir ya está completa: no quedan comprobaciones que puedan fallar antes del paso de consentimiento.
     options.onPhase?.({ stage: "capture", code: "completed" });
     // Se captura antes del paso posterior: el callback sigue acumulando peticiones en el mismo tracker.

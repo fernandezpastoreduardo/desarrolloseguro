@@ -163,3 +163,17 @@ navegación bloqueada», «... por tiempo agotado», «... por un fallo de red»
 - Consentimiento: `consentBrowserCauseOf` por categoría y precedencia; agregado con y sin categoría.
 - Recorrido integrado desde el error de la sonda hasta el JSON público (criterio 8).
 - Goldens y fixtures afectados se actualizan en la misma tarea (norma 31).
+
+## Cargas que el sitio rechaza con 429 o 503 (mac/cargas)
+
+- Causa medida de la intermitencia de bigmat.es (`consent_page_load_incomplete`): una de las cargas seguidas de una auditoría recibía `429`. Ni `load` ni el reposo de red fallaban (0 peticiones abiertas, 3 s): `pageLoad` es `incomplete` por el estado HTTP `>= 400`.
+- La observación publica, solo en el diagnóstico interno de `observe`, `loadDetail`: `statusCode`, `retryAfterSeconds` (si el sitio lo envía como entero), `loadOutcome`, `quiet`, `elapsedMs` y las peticiones abiertas (host, tipo de recurso y antigüedad; nunca URL ni valores). Es un campo opcional del diagnóstico: no entra en ningún mensaje persistido ni en el contrato de salida del ejecutor.
+- Regla: si una observación queda `incomplete` con estado `429` o `503` y la red en reposo, el ejecutor espera `Retry-After` (máximo 20 s; 15 s si no lo indica) y repite la observación UNA vez, con un `afterObserve` nuevo. Se conserva la segunda observación, sea cual sea. No se reintenta ningún otro estado ni una carga lenta. No se rebaja ninguna exigencia: una segunda negativa sigue siendo carga incompleta y el informe lo dice como hasta ahora.
+- Un script de terceros que no responde impide el evento `load`: la carga se agota por presupuesto (`loadOutcome: load_timeout`) y la observación es `incomplete`. Ese caso no se ha cambiado (ver la pregunta pendiente en el informe de la tarea).
+
+## Lectura estable de cookies y almacenamiento, y tercera carga (mac/cargas)
+
+- Medido en grumphya.com (1 de 4 pasadas `loads_discordant`): la carga 1 leyó 0 claves y la 2 leyó `grumphya-theme`, escrita por la página tras `load`. Es el mismo defecto que el de bigmat: leer antes de que la página esté estable.
+- La observación lee cookies y claves de almacenamiento (solo nombres) hasta que cuatro lecturas seguidas separadas por un intervalo coinciden: intervalo `min(500 ms, ventana de reposo)`, máximo 6 s, cuatro lecturas iguales seguidas (`public-audit-v2-browser-stable-state.ts`). Si se agota el máximo con el estado aún cambiando, se usa la última lectura. Las lecturas intermedias no suman descartes; solo la final. Límite conocido: una clave escrita más tarde que el intervalo sin cambios no se ve.
+- Etapa de consentimiento: si las dos cargas ven conjuntos distintos de cookies o claves (nombres, nunca valores), se hace UNA tercera carga. Se conserva la pareja de cargas idénticas (preferida la que incluye la tercera) solo si la carga descartada ve MENOS que la pareja. Una carga que ve algo que las otras no ven (una cookie en una sola carga) nunca se descarta: sigue siendo `loads_discordant`. Sin pareja idéntica, se conservan las dos primeras. No se rebaja ninguna exigencia: la decisión de la etapa no cambia.
+- `diagnosePendingHosts` (solo laboratorio): sin él, `loadDetail.pending` va vacío para no escribir hosts de terceros en el diagnóstico; el recuento `pendingRequestCount` se mantiene.
