@@ -10,6 +10,7 @@ pinta. No despliega, no publica puertos en el equipo y no toca producción.
 
 1. Solo se analizan `desarrolloseguro.org`, `grumphya.com`, `casarurallola.com`, `talentoypersonas.com`, `cubbe.es`,
    `bigmat.es` y `heraldo.es`, de uno en uno. Cualquier otro dominio se rechaza antes de tocar Docker.
+   Una repetición real de un dominio exige una pila limpia: durante 10 minutos la web reutiliza el informe ya hecho.
 2. Las banderas son las del compose sin variables de entorno ni `.env`. La adaptación local solo cambia nombres de
    proyecto, redes, volúmenes, imágenes y la subred de `edge` (con su `DS_TRUSTED_PROXY_CIDRS`); el control aborta si cambia cualquier otra variable de un servicio.
 3. Secretos y certificados se generan en cada ejecución dentro de un directorio `mktemp -d` que se borra al terminar.

@@ -11,7 +11,7 @@ bash scripts/predeploy-stack/run.sh --tree /ruta/del/arbol --out /ruta/de/salida
 | --- | --- |
 | `--tree` | Árbol del repositorio que se construye y se levanta. Puede ser otro worktree. |
 | `--out` | Directorio de resultados. |
-| `--domains "a b"` | Subconjunto de los siete dominios autorizados. Sin la opción, los siete. Un dominio repetido se analiza otra vez (`<dominio>-2`). |
+| `--domains "a b"` | Subconjunto de los siete dominios autorizados. Sin la opción, los siete. Repetir un dominio en la misma pila no lo vuelve a analizar: durante 10 minutos se reutiliza el informe (salidas `<dominio>-2`). Para repeticiones reales, pila limpia: otra ejecución. |
 | `--keep-images` | No borra al terminar las imágenes `desarrolloseguro-*:predeploy-<sha>`. |
 
 ## Requisitos

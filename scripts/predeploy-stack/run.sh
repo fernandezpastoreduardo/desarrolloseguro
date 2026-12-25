@@ -230,6 +230,8 @@ mkdir -p "$TMP/web"
 chmod 0755 "$TMP"
 chmod 0777 "$TMP/web"
 install -m 0444 "$HERE/web-check.mjs" "$HERE/web-verdict.mjs" "$TMP/"
+# Repetir un dominio dentro de la misma pila no lo vuelve a analizar: durante 10 minutos la web devuelve el informe
+# ya hecho. Para medir repeticiones, lanzar run.sh otra vez (pila limpia).
 declare -A attempts=()
 for domain in "${DOMAINS[@]}"; do
   attempts[$domain]=$((${attempts[$domain]:-0} + 1))
