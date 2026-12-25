@@ -27,8 +27,9 @@ recursos. Ausente equivale a `false` en el código.
 | `DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED` | Nota V3 en los informes nuevos (requiere el consumidor; ver abajo) | `false` | `true` (decisión 2026-12-25) |
 | `DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED` | Publica `scoreV3.dimensions` (privacidad, cumplimiento legal y rendimiento) en los informes nuevos con la nota V3 y observación completa. Sin efecto con la nota V3 apagada | `false` | `true` (decisión 2026-12-25; los informes guardados antes no tienen `dimensions`) |
 | `DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED` | Captura previa a elegir (snapshot y controles de consentimiento) en la observación del navegador; aún no cambia el informe (requiere navegador) | `false` | `true` |
-| `DS_PUBLIC_AUDIT_V2_SECURITY_DIMENSION_ENABLED` | Nota propia de Seguridad en los informes nuevos (`securityDimension`); no cambia la nota global. Ver abajo | `false` | `false` |
-| `DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED` | Hechos de transporte (`transport_http_homepage`, HSTS) en el informe V2 (`public-audit-v2-worker-config.ts`). Solo `true` lo enciende | `false` | No definida (apagada) |
+| `DS_PUBLIC_AUDIT_V2_SECURITY_DIMENSION_ENABLED` | Nota propia de Seguridad en los informes nuevos (`securityDimension`). Ver abajo | `false` | `true` (decisión de la central, 2026-12-25) |
+| `DS_PUBLIC_AUDIT_V3_SECURITY_SCORE_ENABLED` | La nota global incluye Seguridad (pesos 35/35/10/20) y el informe se escribe con la rúbrica V3. Requiere la nota V3; sin la nota de Seguridad, Seguridad queda no evaluada | `false` | `true` (decisión de la central, 2026-12-25) |
+| `DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED` | Hechos de transporte (`transport_http_homepage`, HSTS) en el informe V2 (`public-audit-v2-worker-config.ts`). Solo `true` lo enciende | `false` | `true` (decisión de la central, 2026-12-25) |
 | `DS_PUBLIC_AUDIT_V2_COOKIE_POLICY_READ_ENABLED` | Recogida de enlaces de la portada y lectura pasiva de la política de cookies dentro de la etapa de consentimiento (requiere navegador). Hasta la pieza 3b-5b solo se valida la bandera; no cambia el informe | `false` | `true` |
 | `DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED` | Localizador de consentimiento V2 (mide visibilidad y cobertura de los candidatos a rechazo). La necesitan el coordinador (la reenvía al navegador) y el worker (limitación de ambigüedad) | `false` | `true` (decisión 2026-12-25) |
 
@@ -65,7 +66,7 @@ Con la bandera encendida, cada informe nuevo añade el bloque `scoreV3` (sin `se
 
 ### Nota de Seguridad (`DS_PUBLIC_AUDIT_V2_SECURITY_DIMENSION_ENABLED`)
 
-Con la bandera encendida, cada informe nuevo añade `securityDimension` y la fila «Seguridad» de «Notas por partes» muestra «Medida», «No evaluada» o «No aplica». No suma a la nota global y la pantalla lo dice. Las cookies todavía no se miden, así que la nota es parcial («Provisional»); sin los hechos de transporte se miden como mucho 3 de 6 comprobaciones.
+Con la bandera encendida, cada informe nuevo añade `securityDimension` y la fila «Seguridad» de «Notas por partes» muestra «Medida», «No evaluada» o «No aplica». Sin `DS_PUBLIC_AUDIT_V3_SECURITY_SCORE_ENABLED` no suma a la nota global y la pantalla lo dice; con ella (encendida en `compose.production.yaml`) el informe usa la rúbrica V3 y Seguridad pesa 20 en la nota global. Las cookies todavía no se miden, así que la nota es parcial («Provisional»); sin los hechos de transporte se miden como mucho 3 de 6 comprobaciones.
 
 Antes de encenderla hay que desplegar API y web con esta versión: las anteriores rechazan los informes que traen el campo. Para volver atrás se apaga la bandera, sin retirar esa versión de la API ni de la web.
 

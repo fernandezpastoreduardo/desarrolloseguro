@@ -24,11 +24,13 @@ const NOTE_V1 =
   "Los hechos repetidos dentro de un mismo grupo reciben una sola penalización por su consecuencia más grave. La escala se contabiliza por separado conforme a la rúbrica V1.";
 
 /**
- * Cómo se formó la nota V2, en lenguaje técnico; explica también la ausencia de cifra. Con `scoreV3` devuelve `null`: la
+ * Cómo se formó la nota V2, en lenguaje técnico; explica también la ausencia de cifra. Con `scoreV3` o `scoreV4` devuelve `null`: la
  * cifra mostrada (o su ausencia) no sale de la rúbrica V2 y sus penalizaciones la contradirían.
  */
 export function selectScoreBasis(report: PublicAuditReport): ScoreBasisModel | null {
   if ("scoreV3" in report && report.scoreV3 !== undefined) return null;
+  // DIC40D: con bloque V4 la cifra tampoco sale de la rúbrica V2.
+  if ("scoreV4" in report && report.scoreV4 !== undefined) return null;
   return {
     groups: report.rubric.score === null
       ? null
