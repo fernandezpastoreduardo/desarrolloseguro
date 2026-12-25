@@ -4,7 +4,10 @@ import type { AuthorizationConfirmation } from "./use-authorization-confirmation
 import "./authorization-checkbox.scss";
 
 /** Casilla obligatoria de autorización, con su explicación junto a ella cuando falta (dictamen 37, punto 5). */
-export function AuthorizationCheckbox({ confirmation }: { confirmation: AuthorizationConfirmation }) {
+export function AuthorizationCheckbox({ confirmation, copy = AUTHORIZATION_COPY }: {
+  confirmation: AuthorizationConfirmation;
+  copy?: { readonly label: string; readonly missing: string };
+}) {
   const errorId = useId();
   const { inputRef, checked, missing, change } = confirmation;
   return (
@@ -20,9 +23,9 @@ export function AuthorizationCheckbox({ confirmation }: { confirmation: Authoriz
           required
           type="checkbox"
         />
-        <span>{AUTHORIZATION_COPY.label}</span>
+        <span>{copy.label}</span>
       </label>
-      {missing && <p className="ds-authorization__error" id={errorId} role="alert">{AUTHORIZATION_COPY.missing}</p>}
+      {missing && <p className="ds-authorization__error" id={errorId} role="alert">{copy.missing}</p>}
     </div>
   );
 }

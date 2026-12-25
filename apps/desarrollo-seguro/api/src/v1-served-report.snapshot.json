@@ -108,29 +108,8 @@
           "law": "LSSI",
           "article": "22.2",
           "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2002-13758"
-        },
-        {
-          "law": "LSSI",
-          "article": "38.4.g",
-          "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2002-13758"
-        },
-        {
-          "law": "LSSI",
-          "article": "39.1.c",
-          "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2002-13758"
-        },
-        {
-          "law": "LSSI",
-          "article": "43.1",
-          "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2002-13758"
         }
       ],
-      "infringementClass": "minor",
-      "sanction": {
-        "type": "statutory_maximum",
-        "currency": "EUR",
-        "maximum": 30000
-      },
       "authority": "Agencia Española de Protección de Datos",
       "evidence": [
         {

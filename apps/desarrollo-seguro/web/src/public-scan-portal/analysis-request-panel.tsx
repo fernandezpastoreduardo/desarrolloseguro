@@ -1,3 +1,6 @@
+import { AuthorizationCheckbox } from "../public-audit-v2/authorization-checkbox.js";
+import type { AuthorizationConfirmation } from "../public-audit-v2/use-authorization-confirmation.js";
+import { ANALYSIS_AUTHORIZATION_COPY } from "./analysis-authorization-copy.js";
 import { ANALYSIS_REQUEST_STATES } from "./public-scan-contract.js";
 
 export type AnalysisRequestState =
@@ -27,34 +30,21 @@ const ANALYSIS_REQUEST_MESSAGES: Record<string, string> = {
 };
 
 type AnalysisRequestPanelProps = {
-  authorizationConfirmed: boolean;
+  authorization: AuthorizationConfirmation;
   genericErrorMessage: string;
-  onAuthorizationChange: (confirmed: boolean) => void;
   requestState: AnalysisRequestState | null;
   onRequest: () => void;
 };
 
 export function AnalysisRequestPanel({
-  authorizationConfirmed,
+  authorization,
   genericErrorMessage,
-  onAuthorizationChange,
   requestState,
   onRequest,
 }: AnalysisRequestPanelProps) {
-  if (requestState !== null) {
-    if (["loading", "queued", "running"].includes(requestState)) return null;
-    if (isRetryableAnalysisRequestState(requestState)) {
-      return (
-        <div className="ds-portal__analysis-status">
-          <p className="ds-portal__failure" role="alert">
-            {getAnalysisRequestMessage(requestState, genericErrorMessage)}
-          </p>
-          <button className="ds-portal__analysis-retry" type="button" onClick={onRequest}>
-            Volver a solicitar análisis
-          </button>
-        </div>
-      );
-    }
+  if (requestState !== null && ["loading", "queued", "running"].includes(requestState)) return null;
+  const retry = requestState !== null && isRetryableAnalysisRequestState(requestState);
+  if (requestState !== null && !retry) {
     return (
       <p className="ds-portal__analysis-status" role="status">
         {getAnalysisRequestMessage(requestState, genericErrorMessage)}
@@ -62,22 +52,21 @@ export function AnalysisRequestPanel({
     );
   }
 
+  function request(): void {
+    if (authorization.confirm()) onRequest();
+    else authorization.focus();
+  }
+
   return (
-    <div className="ds-portal__analysis-request">
-      <label>
-        <input
-          type="checkbox"
-          checked={authorizationConfirmed}
-          onChange={(event) => onAuthorizationChange(event.currentTarget.checked)}
-        />
-        Confirmo que tengo autorización para solicitar este análisis.
-      </label>
-      <button
-        type="button"
-        disabled={!authorizationConfirmed}
-        onClick={onRequest}
-      >
-        Solicitar análisis
+    <div className={retry ? "ds-portal__analysis-status" : "ds-portal__analysis-request"}>
+      {retry && (
+        <p className="ds-portal__failure" role="alert">
+          {getAnalysisRequestMessage(requestState, genericErrorMessage)}
+        </p>
+      )}
+      <AuthorizationCheckbox confirmation={authorization} copy={ANALYSIS_AUTHORIZATION_COPY} />
+      <button className={retry ? "ds-portal__analysis-retry" : undefined} type="button" onClick={request}>
+        {retry ? "Volver a solicitar análisis" : "Solicitar análisis"}
       </button>
     </div>
   );

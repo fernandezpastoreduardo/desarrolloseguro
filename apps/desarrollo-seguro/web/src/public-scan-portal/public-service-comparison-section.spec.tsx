@@ -45,7 +45,7 @@ describe("PublicServiceComparisonSection", () => {
     expect(screen.getByText("Versión del catálogo oficial aplicado:").parentElement).toHaveTextContent("2026-11");
   });
 
-  it("shows accredited legal evidence, sanction scale and source documents for a confirmed contradiction", async () => {
+  it("shows accredited legal evidence and source documents for a confirmed contradiction, without a sanction scale (AMT1)", async () => {
     const user = userEvent.setup();
     render(<PublicServiceComparisonSection
       comparison={comparison({
@@ -66,7 +66,6 @@ describe("PublicServiceComparisonSection", () => {
               instrument: "RGPD",
               articles: ["5", "13"],
               authority: "AEPD",
-              sanction: { alternatives: [{ type: "fixed_amount", amount: 20000, currency: "EUR" }] },
               officialSources: [{ sourceId: "rgpd", title: "Reglamento (UE) 2016/679", url: "https://eur-lex.europa.eu/eli/reg/2016/679/oj", issuer: "Unión Europea", version: "2016", checkedAt: "2026-11-01T00:00:00Z" }],
               supportingSources: {
                 provider_receives_matching_data: [{ sourceId: "provider", title: "Política del proveedor", url: "https://policies.google.com/privacy", excerpt: "Datos recibidos." }],
@@ -80,9 +79,9 @@ describe("PublicServiceComparisonSection", () => {
     />);
 
     expect(screen.getByText("Se confirmó una contradicción entre lo que declara el sitio y la documentación oficial de un proveedor.")).toBeVisible();
-    expect(screen.getByText("Incumplimiento legal acreditado")).toBeVisible();
+    expect(screen.getByText("Observación técnica")).toBeVisible();
     expect(screen.getByText(/RGPD, artículos 5, 13\. Organismo competente: AEPD/u)).toBeVisible();
-    expect(screen.getByText(/20\.000 EUR/u)).toBeVisible();
+    expect(screen.queryByText(/Escala sancionadora prevista|20\.000 EUR/u)).toBeNull();
     expect(screen.getByRole("link", { name: "Reglamento (UE) 2016/679" })).toHaveAttribute("href", "https://eur-lex.europa.eu/eli/reg/2016/679/oj");
     await user.click(screen.getByText("Fuentes de los elementos legales"));
     expect(screen.getByRole("link", { name: "Política del proveedor" })).toBeVisible();
@@ -103,7 +102,7 @@ describe("PublicServiceComparisonSection", () => {
     expect(screen.getByText(/No se localizó documentación oficial/u)).toBeVisible();
     expect(screen.getByText(/no pudo recuperarse/u)).toBeVisible();
     expect(screen.getByText(/no se pudo comparar con una declaración explícita equivalente/u)).toBeVisible();
-    expect(screen.queryByText("Incumplimiento legal acreditado")).toBeNull();
+    expect(screen.queryByText("Observación técnica")).toBeNull();
   });
 
   it("keeps the current embedded form without its own summary or heading", () => {
@@ -120,7 +119,7 @@ describe("PublicServiceComparisonSection", () => {
     const section = document.querySelector('[data-embedded="true"]');
     expect(section).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Servicios externos detectados" })).toBeNull();
-    expect(screen.queryByText(/Incumplimiento observado/u)).toBeNull();
+    expect(screen.queryByText(/Observación técnica: se detectó/u)).toBeNull();
     expect(screen.getByText("Declarado · no observado en esta revisión")).toBeVisible();
   });
 });

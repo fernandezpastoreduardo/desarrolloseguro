@@ -27,8 +27,9 @@ describe("DomainSearchForm", () => {
     expect(input).toHaveAttribute("aria-invalid", "false");
     expect(input).toHaveValue("https://example.test/jobs");
     expect(screen.getByText(
-      "Si ya hay un informe, lo verás aquí. Si todavía no existe, iniciaremos la revisión de esta dirección y los recursos que permita el perfil.",
+      "Si ya hay un informe, lo verás aquí.",
     )).toBeVisible();
+    expect(document.body.textContent).not.toMatch(/iniciaremos/iu);
     expect(screen.getByRole("button", { name: "Consultar informe" })).toBeEnabled();
     expect(document.querySelector("form.ds-portal__search")).toHaveAttribute("novalidate");
   });
