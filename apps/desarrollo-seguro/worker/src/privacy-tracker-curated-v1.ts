@@ -403,7 +403,8 @@ export const PRIVACY_TRACKER_CURATED_V1: readonly PrivacyTrackerCuratedEntry[] =
     provider: "Marfeel",
     referenceProvider: "Marfeel",
     category: "analytics",
-    hostnames: ["sdk.mrf.io", "events.newsroom.bi"],
+    // Dominios enteros: la finalidad del proveedor vale para cualquier dominio suyo (decisión del usuario, 2026-12-25).
+    hostnames: ["mrf.io", "newsroom.bi"],
     cookieNames: [],
     firstPartyNames: [],
     sourceUrl: "https://www.marfeel.com/docs/analytics/sdk-integrations/cookies-used-by-marfeel",
@@ -476,6 +477,20 @@ export const PRIVACY_TRACKER_CURATED_V1: readonly PrivacyTrackerCuratedEntry[] =
     sourceUrl: "https://github.com/amzn/ads-pao-amznjs-gtm-template",
     sourceVerifiedAt: "2026-12-25",
     referencePurpose: "advertising",
+    referenceDuration: null,
+  },
+  {
+    // Atribución: la ayuda oficial de JWX lista `.jwpltx.com` entre sus dominios. Finalidad: analítica del reproductor.
+    providerId: "jw-player",
+    provider: "JW Player",
+    referenceProvider: "JW Player",
+    category: "analytics",
+    hostnames: ["jwpltx.com"],
+    cookieNames: [],
+    firstPartyNames: [],
+    sourceUrl: "https://docs.jwplayer.com/platform/docs/analytics-reference",
+    sourceVerifiedAt: "2026-12-25",
+    referencePurpose: "analytics",
     referenceDuration: null,
   },
 ];
