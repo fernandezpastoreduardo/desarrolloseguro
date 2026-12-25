@@ -91,7 +91,7 @@ export const TRANSPARENCY_SIGNAL_TEXTS = {
   "TR-B3": "Aceptar y rechazar no se presentan con el mismo tamaño o formato.",
   "TR-B4": "En el primer paso del aviso, rechazar es de pago y no hemos visto una opción gratuita.",
   // TEXTO PENDIENTE (dictamen #43): el literal para N socios está en el dictamen y se aplica aparte. Provisional y neutro.
-  "TR-C1": (count: number) => `El aviso declara ${count} socios.`,
+  "TR-C1": (count: number) => `Socios declarados: ${count}.`,
   "TR-C2": (count: number) => count === 1 ? "1 socio figura sin ninguna finalidad." : `${count} socios figuran sin ninguna finalidad.`,
   "TR-D1": "En el aviso examinado no figura quién responde del sitio.",
   "TR-D2": "No hemos localizado las finalidades en el aviso examinado.",

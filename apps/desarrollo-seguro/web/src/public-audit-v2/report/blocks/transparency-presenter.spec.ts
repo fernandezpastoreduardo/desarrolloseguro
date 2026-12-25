@@ -17,9 +17,9 @@ describe("presentador de Transparencia (spec TR1)", () => {
   it("presenta nota propia, cobertura, señales y categorías con recuentos", () => {
     const model = selectTransparency(report(TRANSPARENCY_CASES.full()))!;
 
-    // A3 10 + B (25 + 15 = 40) + C (790 socios 20 + C2 5 = 25).
+    // A3 10 + aviso y socios (B 40 + C 25, techo conjunto 45).
     expect(model).toMatchObject({
-      score: "25 de 100", provisional: true, state: "incomplete", coverage: "10 de 12 comprobaciones resueltas.",
+      score: "45 de 100", provisional: true, state: "incomplete", coverage: "10 de 12 comprobaciones resueltas.",
       partnerLines: ["Socios en el panel del aviso: 812.", "Socios en la señal TCF del sitio: 790."],
       notes: ["La lista puede estar incompleta: no tenemos información de 3 de 812 socios."],
       source: expect.stringContaining("aviso de consentimiento de este sitio"),
@@ -41,7 +41,7 @@ describe("presentador de Transparencia (spec TR1)", () => {
 
   it("sin lista no afirma categorías; sin ninguna señal observada no hay nota", () => {
     expect(selectTransparency(report(TRANSPARENCY_CASES.clean()))).toMatchObject({
-      score: "100 de 100", data: [], partnerLines: ["Socios declarados en el aviso: 3."],
+      score: "100 de 100", data: [], partnerLines: ["Socios en el panel del aviso: 3."],
       notes: ["Este aviso no presenta una lista de socios en lo que hemos examinado."],
     });
     expect(selectTransparency(report(TRANSPARENCY_CASES.none()))).toMatchObject({
@@ -67,8 +67,20 @@ describe("presentador de Transparencia: socios y pago", () => {
     const texts = selectTransparency(report(measurement))!.signals.map(({ text }) => text);
     expect(texts).toEqual([
       "En el primer paso del aviso, rechazar es de pago y no hemos visto una opción gratuita.",
-      "El aviso declara 889 socios.",
+      "Socios declarados: 889.",
     ]);
     expect(texts.join(" ")).not.toMatch(/legal|máximo|límite|media|permitid/iu);
+  });
+});
+
+describe("presentador de Transparencia: procedencia de la cifra de socios", () => {
+  it.each([
+    [{ panel: 812, tcfString: 790 }, ["Socios en el panel del aviso: 812.", "Socios en la señal TCF del sitio: 790."]],
+    [{ panel: null, tcfString: 790 }, ["Socios en la señal TCF del sitio: 790."]],
+    [{ panel: 812, tcfString: null }, ["Socios en el panel del aviso: 812."]],
+  ])("%j dice de dónde sale cada cifra", (partnerCounts, lines) => {
+    const measurement = TRANSPARENCY_CASES.full();
+    measurement.declaration = { ...measurement.declaration!, partnerCounts };
+    expect(selectTransparency(report(measurement))!.partnerLines).toEqual(lines);
   });
 });

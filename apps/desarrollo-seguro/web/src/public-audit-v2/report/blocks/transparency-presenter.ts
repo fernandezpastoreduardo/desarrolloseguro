@@ -59,13 +59,13 @@ function category({ group, id, partners }: PublicAuditTransparencyCategoryV1, to
   };
 }
 
-/** Las dos cifras solo cuando difieren; si coinciden o solo hay una, una frase. */
+/** Cada cifra con su procedencia; si las dos coinciden, una sola frase. */
 function partnerLines({ partnerCounts: { panel, tcfString } }: PublicAuditTransparencyDeclarationV1): string[] {
-  if (panel !== null && tcfString !== null && panel !== tcfString) {
-    return [COPY.panelPartners(panel), COPY.stringPartners(tcfString)];
-  }
-  const count = panel ?? tcfString;
-  return count === null ? [] : [COPY.partners(count)];
+  if (panel !== null && panel === tcfString) return [COPY.partners(panel)];
+  return [
+    ...(panel === null ? [] : [COPY.panelPartners(panel)]),
+    ...(tcfString === null ? [] : [COPY.stringPartners(tcfString)]),
+  ];
 }
 
 function listNotes({ listStatus, list }: PublicAuditTransparencyDeclarationV1): string[] {

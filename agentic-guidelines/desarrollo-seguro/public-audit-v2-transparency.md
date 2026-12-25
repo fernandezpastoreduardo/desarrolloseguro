@@ -40,8 +40,9 @@ Sustituyen, donde difieran, a las decisiones anteriores.
 20. (2026-12-25, **decisión del usuario**, comunicada por la central) Se lee **la copia de la GVL que carga el propio sitio auditado**. Condiciones: no la descargamos nosotros; no se guarda ni se redistribuye; se publican solo recuentos y categorías, sin citar la lista. Vuelve a regir la decisión 11. **Duda de licencia conocida y no resuelta:** no consta permiso para que un no participante use ni republique datos derivados de la lista (sección «GVL», puntos «Sin confirmar» 1 y 2).
 21. (2026-12-25, decisión del usuario, comunicada por la central) **El exceso de socios tras un aviso engañoso sí cuenta** en Transparencia (peso cero). Cambiará la decisión 14 en ese caso. **Sin aplicar:** faltan el umbral de «exceso», los puntos y el techo, y qué señales hacen «engañoso» un aviso. Hasta tenerlos, `TR-C1` sigue siendo informativo.
 22. (misma fecha y origen) **Pagar para rechazar no resta en Cumplimiento legal.** Esta dimensión no cambia Legal.
-23. (2026-12-25, decisión del usuario, comunicada por la central) **Socios declarados:** hasta 250 no resta (se muestra); más de 250 resta 10; más de 500, 20; más de 800, 30. Se suma a las prácticas que empujan a aceptar (rechazar cuesta más, se ve menos o hay que pagar). Sustituye a las decisiones 14 y 21. El techo conjunto está **propuesto y sin fijar** (ver «Techo conjunto propuesto»).
+23. (2026-12-25, decisión del usuario, comunicada por la central) **Socios declarados:** hasta 250 no resta (se muestra); más de 250 resta 10; más de 500, 20; más de 800, 30. Se suma a las prácticas que empujan a aceptar (rechazar cuesta más, se ve menos o hay que pagar). Sustituye a las decisiones 14 y 21. El techo conjunto lo fija la decisión 25.
 24. (misma fecha, dictamen #43 comunicado por la central) Los umbrales 250/500/800 son **criterio interno del método y nunca se presentan como límite legal**. No se compara con la media en pantalla. El literal para N socios está en el dictamen y lo aplica otra rama: aquí el texto queda **pendiente**. La decisión belga solo se cita como referencia comparativa y con su situación procesal exacta.
+25. (2026-12-25, decisión del usuario, comunicada por la central) **Los socios restan siempre según su tramo** (no dependen de que el aviso sea engañoso) y las prácticas del aviso se suman aparte. Si el aviso y la cadena TCF dan cifras distintas, **resta la menor** y el detalle muestra las dos con su procedencia. **La nota mínima es 15** y los techos suman 85: A 25, D 15 y **45 para prácticas del aviso (B) y socios (C) juntos**. Consecuencia: a quien ya alcanza los 40 de B, los socios le suman como mucho 5.
 
 ## Estado de la implementación
 
@@ -65,7 +66,7 @@ Sustituyen, donde difieran, a las decisiones anteriores.
 - Bandera `DS_PUBLIC_AUDIT_V2_TRANSPARENCY_ENABLED` (`worker/src/public-audit-v2-transparency-config.ts`), **apagada**. Conectada del registro de procesadores al ejecutor y al compositor; solo actúa con el navegador V2.
 - De la copia de la lista no sale nada del ejecutor: se guarda en memoria durante la visita y cruza solo el contrato cerrado de recuentos; lo comprueban `public-audit-v2-transparency-reading.spec.ts`, `-flag.spec.ts` y la prueba en Chromium.
 - Con la bandera encendida hay como mucho una carga adicional del sitio, solo si hay aviso con aceptar y rechazar y la carga inicial muestra diferencia; misma puerta de peticiones, cupo propio y 25 s como máximo. Nada se pulsa.
-- Pendiente: `TR-D1`, `TR-D2`, el panel más allá de la primera capa, el techo conjunto, el texto de `TR-C1` (dictamen #43), la validación con sitios reales y la pieza 7 (calibración).
+- Pendiente: `TR-D1`, `TR-D2`, el panel más allá de la primera capa, el texto de `TR-C1` (dictamen #43), la validación con sitios reales y la pieza 7 (calibración).
 
 ## Alcance y fuera de alcance
 
@@ -108,7 +109,7 @@ Los puntos y los techos están **aprobados**. Son criterios propios del método,
 | | `TR-B2` | Alguna finalidad no necesaria aparece activada con consentimiento antes de actuar. No cuenta el interés legítimo. | 15 |
 | | `TR-B3` | Aceptar y rechazar están en la misma capa y rechazar es un enlace de texto frente a un botón, o su área visible es menor que la mitad de la de aceptar. | 10 |
 | | `TR-B4` | «Paga o acepta», con todas las condiciones del dictamen #8 (bloque B). Un «indicio» no resta. | 25 |
-| C. Socios declarados (35: suma, sin recorte) | `TR-C1` | El sitio declara más de 250, 500 u 800 socios. Criterio interno. | 10 / 20 / 30 |
+| C. Socios declarados (35; con B, 45 como mucho) | `TR-C1` | El sitio declara más de 250, 500 u 800 socios. Criterio interno. | 10 / 20 / 30 |
 | | `TR-C2` | La declaración lista al menos un socio sin ninguna finalidad ni finalidad especial. | 5 |
 | D. Información esencial (15) | `TR-D1` | No se identifica al responsable del sitio en el aviso. | 10 |
 | | `TR-D2` | El aviso no indica para qué se usan los datos. | 5 |
@@ -124,10 +125,6 @@ Reglas de medición:
 - `TR-D1` y `TR-D2`: en la versión 1 solo se miden si el CMP expone ese dato en un campo o control identificado por un adaptador validado. No hay adaptador definido, así que quedan **«no medida»**. No se sustituyen por una lectura de texto libre. Ver preguntas abiertas.
 - Sin mecanismo de consentimiento y sin cookies no necesarias observadas, las familias B y C y las señales A3 y A4 son «no aplica». Sin mecanismo y con cookies no necesarias, B, C, A3 y A4 quedan «no medida»: esa ausencia ya se trata en Cumplimiento legal.
 
-## Techo conjunto propuesto (sin aprobar)
-
-Grupo «empujan a aceptar»: familia B más `TR-C1`. **Propuesta: 50.** Razón: B ya tiene techo 40; con 50, los socios pueden añadir hasta 10 puntos a quien ya alcanza el techo de B y restan sus 30 completos a quien no tiene otras prácticas. Con A y D al máximo y `TR-C2`, la nota mínima sería 5. No está aplicado en el código.
-
 ## Fuentes sobre el número de socios
 
 Comprobadas abriendo los documentos el 2026-12-25. Ninguna fija un máximo y **no se escribe que exista un máximo legal**.
@@ -139,7 +136,7 @@ Comprobadas abriendo los documentos el 2026-12-25. Ninguna fija un máximo y **n
 
 1. Cada señal queda en un estado: `detected`, `not_detected`, `not_applicable` o `not_measured`.
 2. Por familia: suma de las señales `detected`, limitada al techo.
-3. Nota: `100 − suma de familias`, nunca menor que 0. Los techos suman 115 (25 + 40 + 35 + 15) mientras no se apruebe el techo conjunto.
+3. Nota: `100 − A − mín(B + C, 45) − D`, cada familia con su techo (A 25, B 40, C 35, D 15). La nota mínima es 15.
 4. Cobertura: texto aprobado «N de M comprobaciones resueltas.» (dictamen #16). M no incluye funciones aún no publicadas; `not_applicable` cuenta como resuelta.
 5. Con alguna señal `not_measured`, la nota lleva «Provisional» y «Nota calculada con las comprobaciones que se pudieron evaluar.»
 6. Si ninguna señal está `detected` ni `not_detected`, no hay nota: «Sin nota».
@@ -227,7 +224,7 @@ Estados sin lista:
 | `TR-B2` | Hay opciones ya activadas | El panel presenta N finalidades activadas antes de elegir. |
 | `TR-B3` | El botón de rechazar se ve menos | Aceptar y rechazar no se presentan con el mismo tamaño o formato. |
 | `TR-B4` | Hay que aceptar el seguimiento o pagar | En el primer paso del aviso, rechazar es de pago y no hemos visto una opción gratuita. (**Propuesto, pendiente de aprobación.**) |
-| `TR-C1` | Muchos socios declarados | **Pendiente:** literal del dictamen #43. Provisional: «El aviso declara N socios.» |
+| `TR-C1` | Muchos socios declarados | **Pendiente:** literal del dictamen #43. Provisional: «Socios declarados: N.» |
 | `TR-C2` | Socios sin finalidad declarada | N socios figuran sin ninguna finalidad. |
 | `TR-D1` | No se identifica al responsable en el aviso | En el aviso examinado no figura quién responde del sitio. |
 | `TR-D2` | El aviso no explica para qué usa los datos | No hemos localizado las finalidades en el aviso examinado. |

@@ -26,16 +26,18 @@ export const PUBLIC_AUDIT_TRANSPARENCY_PARTNER_TIERS_V1 = [
 ] as const;
 const PARTNERS_WITHOUT_POINTS = PUBLIC_AUDIT_TRANSPARENCY_PARTNER_TIERS_V1[2].above;
 
-/**
- * El techo de C es la suma de sus señales: no recorta. El techo conjunto de las prácticas que empujan a aceptar (B) y el
- * número de socios está propuesto en la spec y sin aprobar, así que no se aplica.
- */
 export const PUBLIC_AUDIT_TRANSPARENCY_FAMILIES_V1 = [
   { family: "A", ceiling: 25, codes: ["TR-A1", "TR-A2", "TR-A3", "TR-A4"] },
   { family: "B", ceiling: 40, codes: ["TR-B1", "TR-B2", "TR-B3", "TR-B4"] },
   { family: "C", ceiling: 35, codes: ["TR-C1", "TR-C2"] },
   { family: "D", ceiling: 15, codes: ["TR-D1", "TR-D2"] },
 ] as const;
+
+/**
+ * Techo conjunto de las prácticas del aviso (B) y los socios (C): suman entre sí hasta aquí. Con A y D, los techos
+ * suman 85 y la nota mínima es 15.
+ */
+export const PUBLIC_AUDIT_TRANSPARENCY_NOTICE_GROUP_V1 = { families: ["B", "C"], ceiling: 45 } as const;
 
 function pointsOf({ code, count }: PublicAuditTransparencySignalV1): number {
   if (code !== "TR-C1") return PUBLIC_AUDIT_TRANSPARENCY_POINTS_V1[code];
@@ -104,15 +106,20 @@ export function calculatePublicAuditTransparencyV1(
     code === "TR-B1" && detected.has("TR-B4") ||
     code === "TR-B3" && detected.get("TR-B1")?.clicks?.rejectOnFirstLayer === false;
   const applied = PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.filter((code) => detected.has(code) && !repeated(code));
-  const subtracted = PUBLIC_AUDIT_TRANSPARENCY_FAMILIES_V1.reduce((total, { ceiling, codes }) => {
+  const byFamily = PUBLIC_AUDIT_TRANSPARENCY_FAMILIES_V1.map(({ family, ceiling, codes }) => {
     const points = applied.filter((code) => (codes as readonly string[]).includes(code))
       .reduce((sum, code) => sum + pointsOf(detected.get(code)!), 0);
-    return total + Math.min(points, ceiling);
-  }, 0);
+    return { family, points: Math.min(points, ceiling) };
+  });
+  const group = PUBLIC_AUDIT_TRANSPARENCY_NOTICE_GROUP_V1;
+  const sumOf = (grouped: boolean) => byFamily
+    .filter(({ family }) => (group.families as readonly string[]).includes(family) === grouped)
+    .reduce((sum, { points }) => sum + points, 0);
+  const subtracted = sumOf(false) + Math.min(sumOf(true), group.ceiling);
   const observed = signals.some(({ state }) => state === "detected" || state === "not_detected");
   const resolved = signals.filter(({ state }) => state !== "not_measured").length;
   return {
-    score: observed ? Math.max(0, 100 - subtracted) : null,
+    score: observed ? 100 - subtracted : null,
     provisional: resolved < signals.length,
     coverage: { resolved, total: signals.length },
     applied,

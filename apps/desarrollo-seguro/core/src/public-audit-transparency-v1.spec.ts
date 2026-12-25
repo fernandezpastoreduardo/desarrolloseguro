@@ -28,13 +28,17 @@ describe("cálculo de Transparencia (spec TR1)", () => {
     expect(calculatePublicAuditTransparencyV1(only(code)).score).toBe(100 - points);
   });
 
-  it("ninguna familia resta más que su techo y la nota no baja de 0", () => {
+  it("la nota mínima es 15: los techos suman 85 (A 25, aviso y socios 45, D 15)", () => {
     expect(calculatePublicAuditTransparencyV1(only("TR-A1", "TR-A3", "TR-A4")).score).toBe(75);
     expect(calculatePublicAuditTransparencyV1(only("TR-B2", "TR-B3", "TR-B4")).score).toBe(60);
-    expect(calculatePublicAuditTransparencyV1(PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map(hit)).score).toBe(0);
-    // Sin socios, los techos anteriores siguen dejando la nota en 15.
-    expect(calculatePublicAuditTransparencyV1(PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.filter((code) => code !== "TR-C1").map(hit))
-      .score).toBe(15);
+    expect(calculatePublicAuditTransparencyV1(PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map(hit)).score).toBe(15);
+  });
+
+  it("los socios suman a las prácticas del aviso hasta el techo conjunto de 45", () => {
+    expect(calculatePublicAuditTransparencyV1(only("TR-C1", "TR-C2")).score).toBe(65);
+    expect(calculatePublicAuditTransparencyV1(only("TR-B2", "TR-C1")).score).toBe(55);
+    expect(calculatePublicAuditTransparencyV1(only("TR-B3", "TR-C1")).score).toBe(60);
+    expect(calculatePublicAuditTransparencyV1(only("TR-B2", "TR-B4", "TR-C1", "TR-C2")).score).toBe(55);
   });
 
   it("un mismo hecho resta una vez", () => {
