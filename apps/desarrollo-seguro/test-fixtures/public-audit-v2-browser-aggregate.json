@@ -137,7 +137,7 @@
           "phase": "accepted",
           "status": "unknown",
           "outcome": "inconclusive",
-          "causeCode": "capture_observation_incomplete",
+          "causeCode": "accept_withdraw_not_executed_in_version",
           "observedAt": null,
           "evidenceRefs": []
         },
@@ -148,7 +148,7 @@
           "phase": "withdrawn",
           "status": "unknown",
           "outcome": "inconclusive",
-          "causeCode": "capture_observation_incomplete",
+          "causeCode": "accept_withdraw_not_executed_in_version",
           "observedAt": null,
           "evidenceRefs": []
         },
@@ -184,7 +184,7 @@
           "phase": "accepted",
           "status": "unknown",
           "outcome": "inconclusive",
-          "causeCode": "capture_observation_incomplete",
+          "causeCode": "accept_withdraw_not_executed_in_version",
           "observedAt": null,
           "evidenceRefs": []
         },
@@ -195,7 +195,7 @@
           "phase": "withdrawn",
           "status": "unknown",
           "outcome": "inconclusive",
-          "causeCode": "capture_observation_incomplete",
+          "causeCode": "accept_withdraw_not_executed_in_version",
           "observedAt": null,
           "evidenceRefs": []
         },
@@ -231,7 +231,7 @@
           "phase": "accepted",
           "status": "unknown",
           "outcome": "inconclusive",
-          "causeCode": "capture_observation_incomplete",
+          "causeCode": "accept_withdraw_not_executed_in_version",
           "observedAt": null,
           "evidenceRefs": []
         },
@@ -242,7 +242,7 @@
           "phase": "withdrawn",
           "status": "unknown",
           "outcome": "inconclusive",
-          "causeCode": "capture_observation_incomplete",
+          "causeCode": "accept_withdraw_not_executed_in_version",
           "observedAt": null,
           "evidenceRefs": []
         },
@@ -278,7 +278,7 @@
           "phase": "accepted",
           "status": "unknown",
           "outcome": "inconclusive",
-          "causeCode": "capture_observation_incomplete",
+          "causeCode": "accept_withdraw_not_executed_in_version",
           "observedAt": null,
           "evidenceRefs": []
         },
@@ -289,7 +289,7 @@
           "phase": "withdrawn",
           "status": "unknown",
           "outcome": "inconclusive",
-          "causeCode": "capture_observation_incomplete",
+          "causeCode": "accept_withdraw_not_executed_in_version",
           "observedAt": null,
           "evidenceRefs": []
         }
@@ -1026,24 +1026,24 @@
                 "checkpoint": "after_action",
                 "status": "incomplete",
                 "observedAt": null,
-                "causeCode": "capture_observation_incomplete",
+                "causeCode": "accept_withdraw_not_executed_in_version",
                 "sourceCauses": {
-                  "network": "capture_observation_incomplete",
-                  "dns": "capture_observation_incomplete",
-                  "tls": "capture_observation_incomplete",
-                  "headers": "capture_observation_incomplete"
+                  "network": "accept_withdraw_not_executed_in_version",
+                  "dns": "accept_withdraw_not_executed_in_version",
+                  "tls": "accept_withdraw_not_executed_in_version",
+                  "headers": "accept_withdraw_not_executed_in_version"
                 }
               },
               {
                 "checkpoint": "after_reload",
                 "status": "incomplete",
                 "observedAt": null,
-                "causeCode": "capture_observation_incomplete",
+                "causeCode": "accept_withdraw_not_executed_in_version",
                 "sourceCauses": {
-                  "network": "capture_observation_incomplete",
-                  "dns": "capture_observation_incomplete",
-                  "tls": "capture_observation_incomplete",
-                  "headers": "capture_observation_incomplete"
+                  "network": "accept_withdraw_not_executed_in_version",
+                  "dns": "accept_withdraw_not_executed_in_version",
+                  "tls": "accept_withdraw_not_executed_in_version",
+                  "headers": "accept_withdraw_not_executed_in_version"
                 }
               }
             ],
@@ -1054,10 +1054,10 @@
               "headers": "incomplete"
             },
             "causes": {
-              "network": "capture_observation_incomplete",
-              "dns": "capture_observation_incomplete",
-              "tls": "capture_observation_incomplete",
-              "headers": "capture_observation_incomplete"
+              "network": "accept_withdraw_not_executed_in_version",
+              "dns": "accept_withdraw_not_executed_in_version",
+              "tls": "accept_withdraw_not_executed_in_version",
+              "headers": "accept_withdraw_not_executed_in_version"
             },
             "browserLoadComplete": true,
             "events": [],
@@ -1074,24 +1074,24 @@
                 "checkpoint": "after_action",
                 "status": "incomplete",
                 "observedAt": null,
-                "causeCode": "capture_observation_incomplete",
+                "causeCode": "accept_withdraw_not_executed_in_version",
                 "sourceCauses": {
-                  "network": "capture_observation_incomplete",
-                  "dns": "capture_observation_incomplete",
-                  "tls": "capture_observation_incomplete",
-                  "headers": "capture_observation_incomplete"
+                  "network": "accept_withdraw_not_executed_in_version",
+                  "dns": "accept_withdraw_not_executed_in_version",
+                  "tls": "accept_withdraw_not_executed_in_version",
+                  "headers": "accept_withdraw_not_executed_in_version"
                 }
               },
               {
                 "checkpoint": "after_reload",
                 "status": "incomplete",
                 "observedAt": null,
-                "causeCode": "capture_observation_incomplete",
+                "causeCode": "accept_withdraw_not_executed_in_version",
                 "sourceCauses": {
-                  "network": "capture_observation_incomplete",
-                  "dns": "capture_observation_incomplete",
-                  "tls": "capture_observation_incomplete",
-                  "headers": "capture_observation_incomplete"
+                  "network": "accept_withdraw_not_executed_in_version",
+                  "dns": "accept_withdraw_not_executed_in_version",
+                  "tls": "accept_withdraw_not_executed_in_version",
+                  "headers": "accept_withdraw_not_executed_in_version"
                 }
               }
             ],
@@ -1102,10 +1102,10 @@
               "headers": "incomplete"
             },
             "causes": {
-              "network": "capture_observation_incomplete",
-              "dns": "capture_observation_incomplete",
-              "tls": "capture_observation_incomplete",
-              "headers": "capture_observation_incomplete"
+              "network": "accept_withdraw_not_executed_in_version",
+              "dns": "accept_withdraw_not_executed_in_version",
+              "tls": "accept_withdraw_not_executed_in_version",
+              "headers": "accept_withdraw_not_executed_in_version"
             },
             "browserLoadComplete": true,
             "events": [],
@@ -1745,7 +1745,7 @@
           "phase": "accepted",
           "status": "unknown",
           "outcome": "inconclusive",
-          "causeCode": "capture_observation_incomplete",
+          "causeCode": "accept_withdraw_not_executed_in_version",
           "observedAt": null,
           "evidenceRefs": []
         },
@@ -1756,7 +1756,7 @@
           "phase": "withdrawn",
           "status": "unknown",
           "outcome": "inconclusive",
-          "causeCode": "capture_observation_incomplete",
+          "causeCode": "accept_withdraw_not_executed_in_version",
           "observedAt": null,
           "evidenceRefs": []
         },
@@ -1792,7 +1792,7 @@
           "phase": "accepted",
           "status": "unknown",
           "outcome": "inconclusive",
-          "causeCode": "capture_observation_incomplete",
+          "causeCode": "accept_withdraw_not_executed_in_version",
           "observedAt": null,
           "evidenceRefs": []
         },
@@ -1803,7 +1803,7 @@
           "phase": "withdrawn",
           "status": "unknown",
           "outcome": "inconclusive",
-          "causeCode": "capture_observation_incomplete",
+          "causeCode": "accept_withdraw_not_executed_in_version",
           "observedAt": null,
           "evidenceRefs": []
         },
@@ -1839,7 +1839,7 @@
           "phase": "accepted",
           "status": "unknown",
           "outcome": "inconclusive",
-          "causeCode": "capture_observation_incomplete",
+          "causeCode": "accept_withdraw_not_executed_in_version",
           "observedAt": null,
           "evidenceRefs": []
         },
@@ -1850,7 +1850,7 @@
           "phase": "withdrawn",
           "status": "unknown",
           "outcome": "inconclusive",
-          "causeCode": "capture_observation_incomplete",
+          "causeCode": "accept_withdraw_not_executed_in_version",
           "observedAt": null,
           "evidenceRefs": []
         },
@@ -1886,7 +1886,7 @@
           "phase": "accepted",
           "status": "unknown",
           "outcome": "inconclusive",
-          "causeCode": "capture_observation_incomplete",
+          "causeCode": "accept_withdraw_not_executed_in_version",
           "observedAt": null,
           "evidenceRefs": []
         },
@@ -1897,7 +1897,7 @@
           "phase": "withdrawn",
           "status": "unknown",
           "outcome": "inconclusive",
-          "causeCode": "capture_observation_incomplete",
+          "causeCode": "accept_withdraw_not_executed_in_version",
           "observedAt": null,
           "evidenceRefs": []
         }

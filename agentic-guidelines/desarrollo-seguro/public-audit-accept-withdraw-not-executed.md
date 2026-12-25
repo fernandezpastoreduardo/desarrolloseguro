@@ -19,8 +19,16 @@ versión.
 - No es una causa de captura: no vale como `captureCauseCode` de la rama ni en la rama de rechazo.
 - Los informes y facts antiguos siguen siendo válidos: el parser solo añade una alternativa; nada que antes era válido
   deja de serlo.
-- Orden de despliegue: primero los lectores (core: facts, mediciones, validador del informe publicado), después el
-  productor (bundle línea base y su etiqueta en la web).
+- Orden de despliegue: primero los lectores (core: facts, mediciones, validador del informe publicado; worker: cobertura
+  de navegación), después el productor (bundle línea base).
+
+## Productor (commit A2)
+
+- El bundle línea base marca las fases `accepted` y `after_withdrawal` con la causa propia en checkpoints, fuentes y
+  resumen, y su cobertura de navegación. La fase `rejected` y la causa de captura de la rama no cambian.
+- Las observaciones de esas fases (vía el proyector) heredan la causa propia. Las goldens compartidas se actualizan solo
+  en esas causas (`test-fixtures/public-audit-v2-browser-aggregate.json`, `worker/src/fixtures/*golden*.json`).
+- Web: etiqueta provisional «No se ha ejecutado en esta versión.» (dictamen pendiente, `textos-a-comprobar`, CUB-4).
 
 ## Pendiente (decisión de producto)
 

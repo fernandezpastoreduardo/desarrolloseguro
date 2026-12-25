@@ -121,3 +121,4 @@ Provisionales, llanos y sin cifras. Aún no se muestran en la interfaz: se anota
 | CUB-1 | Rama aceptar y retirar en el informe | No se ha ejecutado en esta versión. No afecta a la nota ni a la integridad del informe. | Provisional. |
 | CUB-2 | Rechazo con varios botones posibles | No se ha podido identificar un único botón para rechazar. No se ha pulsado ninguno. | Provisional. |
 | CUB-3 | Etapa de rechazo sin resolver | No ha sido posible completar esta comprobación con la información obtenida. Se conserva la lectura inicial. | Provisional. Texto del dictamen 37 con la lectura inicial añadida. |
+| CUB-4 | Causa de las fases «aceptada» y «retirada» de la rama aceptar y retirar (observaciones del informe) | No se ha ejecutado en esta versión. | Provisional. Visible en la web desde CUB2 A2; no cambia la nota ni el estado del informe. |

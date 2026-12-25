@@ -318,7 +318,7 @@
         "phase": "accepted",
         "status": "unknown",
         "outcome": "inconclusive",
-        "causeCode": "capture_observation_incomplete",
+        "causeCode": "accept_withdraw_not_executed_in_version",
         "observedAt": null,
         "evidenceRefs": []
       },
@@ -329,7 +329,7 @@
         "phase": "withdrawn",
         "status": "unknown",
         "outcome": "inconclusive",
-        "causeCode": "capture_observation_incomplete",
+        "causeCode": "accept_withdraw_not_executed_in_version",
         "observedAt": null,
         "evidenceRefs": []
       },
@@ -365,7 +365,7 @@
         "phase": "accepted",
         "status": "unknown",
         "outcome": "inconclusive",
-        "causeCode": "capture_observation_incomplete",
+        "causeCode": "accept_withdraw_not_executed_in_version",
         "observedAt": null,
         "evidenceRefs": []
       },
@@ -376,7 +376,7 @@
         "phase": "withdrawn",
         "status": "unknown",
         "outcome": "inconclusive",
-        "causeCode": "capture_observation_incomplete",
+        "causeCode": "accept_withdraw_not_executed_in_version",
         "observedAt": null,
         "evidenceRefs": []
       },
@@ -412,7 +412,7 @@
         "phase": "accepted",
         "status": "unknown",
         "outcome": "inconclusive",
-        "causeCode": "capture_observation_incomplete",
+        "causeCode": "accept_withdraw_not_executed_in_version",
         "observedAt": null,
         "evidenceRefs": []
       },
@@ -423,7 +423,7 @@
         "phase": "withdrawn",
         "status": "unknown",
         "outcome": "inconclusive",
-        "causeCode": "capture_observation_incomplete",
+        "causeCode": "accept_withdraw_not_executed_in_version",
         "observedAt": null,
         "evidenceRefs": []
       },
@@ -459,7 +459,7 @@
         "phase": "accepted",
         "status": "unknown",
         "outcome": "inconclusive",
-        "causeCode": "capture_observation_incomplete",
+        "causeCode": "accept_withdraw_not_executed_in_version",
         "observedAt": null,
         "evidenceRefs": []
       },
@@ -470,7 +470,7 @@
         "phase": "withdrawn",
         "status": "unknown",
         "outcome": "inconclusive",
-        "causeCode": "capture_observation_incomplete",
+        "causeCode": "accept_withdraw_not_executed_in_version",
         "observedAt": null,
         "evidenceRefs": []
       }
