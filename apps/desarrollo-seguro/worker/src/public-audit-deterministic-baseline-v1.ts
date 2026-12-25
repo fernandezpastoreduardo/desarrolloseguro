@@ -12,6 +12,7 @@ import type {
   TransportV1ObservationSource,
   TransportV1ProbeResult,
 } from "./transport-v1-executor.js";
+import { HEADERS_RESPONSE_HOSTNAME_KEY, HEADERS_RESPONSE_STATUS_KEY } from "./transport-v1-headers-response-origin.js";
 import { safeTransportErrorCode, type PinnedTransportErrorCode } from "./pinned-transport-error.js";
 
 export const PUBLIC_AUDIT_DETERMINISTIC_BASELINE_VERSION_V1 =
@@ -56,6 +57,9 @@ export type PublicAuditDeterministicEvidenceV1 = {
   frameProtection?: boolean;
   referrerPolicy?: boolean;
   csp?: boolean;
+  /** Solo DS-HDR-01: host y estado de la respuesta HTTPS final de la que salieron las cabeceras. */
+  headersResponseHostname?: string;
+  headersResponseStatusCode?: number;
 };
 
 export type PublicAuditDeterministicControlObservationV1 = {
@@ -123,7 +127,7 @@ const CONTROL_DEFINITIONS: readonly ControlDefinition[] = [
   },
   {
     controlId: "DS-HDR-01",
-    allowedFields: new Set(["finalScheme", "hsts", "nosniff", "frameProtection", "referrerPolicy", "csp"]),
+    allowedFields: new Set(["finalScheme", "hsts", "nosniff", "frameProtection", "referrerPolicy", "csp", HEADERS_RESPONSE_HOSTNAME_KEY, HEADERS_RESPONSE_STATUS_KEY]),
     requiredFields: ["finalScheme", "hsts", "nosniff", "frameProtection", "referrerPolicy", "csp"],
     observe: (source, hostname, signal) => source.observeHeaders(hostname, signal, "/"),
   },
@@ -359,7 +363,8 @@ function hasRequiredField(
 function isAllowedValue(field: string, value: unknown): boolean {
   if (["certificateValid", "hostnameMatches", "redirectedToHttps", "hsts", "nosniff", "frameProtection", "referrerPolicy", "csp", "tls10Accepted", "tls11Accepted"].includes(field)) return typeof value === "boolean";
   if (["aRecordCount", "aaaaRecordCount"].includes(field)) return Number.isSafeInteger(value) && typeof value === "number" && value >= 0 && value <= 32;
-  if (field === "statusCode" || field === "upgradeStatusCode") return isHttpStatus(value);
+  if (field === "statusCode" || field === "upgradeStatusCode" || field === HEADERS_RESPONSE_STATUS_KEY) return isHttpStatus(value);
+  if (field === HEADERS_RESPONSE_HOSTNAME_KEY) return safeHostname(value) !== null;
   if (field === "redirectStatusCode") return value === null || isHttpStatus(value);
   if (field === "addressClass") return value === "public" || value === "reserved";
   if (field === "protocol") return value === "TLSv1.2" || value === "TLSv1.3";

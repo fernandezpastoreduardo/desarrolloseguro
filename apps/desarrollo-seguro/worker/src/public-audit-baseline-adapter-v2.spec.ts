@@ -69,7 +69,7 @@ describe("adaptPublicAuditBaselineToCaptureInputV2", () => {
         redirect: { requestedHostname: "example.org", finalHostname: "shop.example.net", statusCode: 301,
           fromHostname: "example.org", toHostname: "shop.example.net", canonicalHostname: "shop.example.net" },
       }) : row)), IDS, T);
-    expect(input.http).toEqual({ state: "observed", evidence: { statusCode: 301, redirect: { toHostname: "shop.example.net", toScheme: "https" } } });
+    expect(input.http).toEqual({ state: "observed", evidence: { statusCode: 301, redirect: { toHostname: "shop.example.net", toScheme: "https" }, destinationStatusCode: 200 } });
     expect(input.headers).toEqual({ state: "unavailable", cause: "headers_redirect_response_not_attributable" });
   });
 
@@ -83,6 +83,21 @@ describe("adaptPublicAuditBaselineToCaptureInputV2", () => {
     expect(input.headers).toEqual({
       state: "observed",
       evidence: { hsts: true, nosniff: true, frameProtection: false, referrerPolicy: true, csp: false },
+    });
+  });
+
+  it("carries the host and status of the response the headers came from, and the destination status of the hop", () => {
+    const input = adaptPublicAuditBaselineToCaptureInputV2(baseline(GOOD.map((row) => row.controlId === "DS-HTTP-01"
+      ? ok("DS-HTTP-01", {
+        statusCode: 200, redirectedToHttps: true, finalScheme: "https",
+        redirect: { requestedHostname: "example.org", finalHostname: "www.example.org", statusCode: 301,
+          fromHostname: "example.org", toHostname: "www.example.org", canonicalHostname: "www.example.org" },
+      }) : row.controlId === "DS-HDR-01"
+        ? ok("DS-HDR-01", { ...row.evidence, headersResponseHostname: "www.example.org", headersResponseStatusCode: 200 })
+        : row)), IDS, T);
+    expect(input.http).toMatchObject({ evidence: { statusCode: 301, destinationStatusCode: 200 } });
+    expect(input.headers).toMatchObject({
+      state: "observed", evidence: { responseOrigin: { hostname: "www.example.org", statusCode: 200 } },
     });
   });
 

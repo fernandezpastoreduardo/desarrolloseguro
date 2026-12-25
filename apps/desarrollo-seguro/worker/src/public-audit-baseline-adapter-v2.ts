@@ -135,7 +135,12 @@ function adaptHttp(row: PublicAuditDeterministicControlObservationV1 | undefined
   }
   return {
     state: "observed",
-    evidence: { statusCode: redirect.statusCode, redirect: { toHostname: redirect.toHostname, toScheme: e.finalScheme } },
+    evidence: {
+      statusCode: redirect.statusCode,
+      redirect: { toHostname: redirect.toHostname, toScheme: e.finalScheme },
+      // La respuesta final de la sonda solo es el destino del salto si terminó en el host al que apunta.
+      ...(redirect.finalHostname === redirect.toHostname ? { destinationStatusCode: e.statusCode } : {}),
+    },
   };
 }
 
@@ -172,6 +177,9 @@ function adaptHeaders(
     evidence: {
       hsts: e.hsts!, nosniff: e.nosniff!, frameProtection: e.frameProtection!,
       referrerPolicy: e.referrerPolicy!, csp: e.csp!,
+      ...(typeof e.headersResponseHostname === "string" && typeof e.headersResponseStatusCode === "number"
+        ? { responseOrigin: { hostname: e.headersResponseHostname, statusCode: e.headersResponseStatusCode } }
+        : {}),
     },
   };
 }
