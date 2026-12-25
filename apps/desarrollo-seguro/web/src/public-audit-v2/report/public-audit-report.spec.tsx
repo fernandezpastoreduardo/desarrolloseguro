@@ -83,7 +83,7 @@ describe("PublicAuditReportView", () => {
     expect(screen.getAllByText(/example\.org \(HTTPS\) → www\.example\.org \(HTTPS\)/u)).toHaveLength(2);
     expect(screen.getAllByText(/rama de rechazo · Antes de elegir · carga inicial/u)).toHaveLength(2);
     expect(screen.getByRole("heading", { name: "Seguridad de la conexión" })).toBeInTheDocument();
-    expect(screen.getByText(/Que el nombre de la web se localiza \(DNS\)/u)).toBeInTheDocument();
+    expect(screen.getAllByText(/Que el nombre de la web se localiza \(DNS\)/u)).not.toHaveLength(0);
     expect(screen.getByText(/Host observado: example\.org; estado DNS: resuelto/u)).toBeInTheDocument();
     expect(screen.getByText(/Severidad del informe \(criterio interno\) grave: máximo 50\/100/u)).toBeInTheDocument();
   });

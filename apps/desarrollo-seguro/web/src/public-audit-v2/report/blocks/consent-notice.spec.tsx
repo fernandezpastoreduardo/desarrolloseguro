@@ -40,6 +40,12 @@ describe("aviso de consentimiento visible al entrar (frases llanas)", () => {
     expect(model.sentences[1]).toBe("Las cookies de seguimiento aparecieron antes de que el aviso fuera visible.");
   });
 
+  it("sin opciones y etapa «No aplica»: aviso solo informativo, sin «opciones que pudiéramos reconocer»", () => {
+    const stage = { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" };
+    const report = parsePublicAuditPublicReportV2({ ...publicAuditReportV2Fixture("complete"), consentStage: stage, consentNotice: { ...base, options: [] } });
+    expect(buildConsentNoticeModel(report)!.sentences[0]).toBe("Al entrar se veía un aviso informativo sobre cookies, sin botones para elegir. Apareció a los 1,2 segundos y se veía sin desplazarse.");
+  });
+
   it("sin aviso: «No vimos ningún aviso en N segundos»", () => {
     const model = buildConsentNoticeModel(reportWith({
       ...base, visible: "no", appearedAfterMs: null, visibleWithoutScrolling: null, options: [], trackingOrder: "tracking_without_notice",

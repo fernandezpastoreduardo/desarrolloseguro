@@ -18,6 +18,8 @@ export const CONSENT_NOTICE_COPY = {
   label: "Aviso al entrar",
   visibleWithOptions: (options: string, when: string) => `Al entrar se veía un aviso con las opciones ${options}. ${when}`,
   visibleWithoutOptions: (when: string) => `Al entrar se veía un aviso de cookies, sin opciones que pudiéramos reconocer. ${when}`,
+  /** Sin botones para elegir y etapa «No aplica»: es un aviso solo informativo (no choca con «no hay mecanismo de consentimiento»). */
+  informativeOnly: (when: string) => `Al entrar se veía un aviso informativo sobre cookies, sin botones para elegir. ${when}`,
   appeared: (seconds: string) => `Apareció a los ${seconds} segundos`,
   withoutScrolling: " y se veía sin desplazarse.",
   needsScrolling: " y hacía falta desplazarse para verlo.",

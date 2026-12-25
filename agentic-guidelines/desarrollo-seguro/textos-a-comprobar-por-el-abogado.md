@@ -358,3 +358,12 @@ confirmada por el desarrollador.
 | KP-1 | Sin hallazgos acreditados y la nota es «Sin nota», provisional o alguna parte con peso (Privacidad, Cumplimiento legal, Rendimiento, Seguridad) está sin evaluar | No hemos acreditado ningún problema en lo que se pudo comprobar, pero hay partes sin evaluar, así que este resultado está incompleto. Mira «Notas por partes» más abajo. |
 
 Con nota completa y sin partes pendientes se usa el literal del dictamen 43 §12 («Sin hallazgos acreditados. …»). Transparencia y Accesibilidad sin evaluar no cuentan como pendientes.
+
+## Por qué una parte consta «No evaluada» y detalle técnico en llano (provisional)
+
+| ID | Dónde | Texto |
+|---|---|---|
+| DM-1 | Resumen «Notas por partes», parte «No evaluada» | «<Parte>: No se pudo comprobar <qué comprobación>.» (una por comprobación sin hacer) |
+| DM-2 | Igual, cuando rechazar exige pagar | «<Parte>: Para rechazar en el primer paso hay que pagar, y no compramos nada para comprobarlo: no se pudo comprobar <qué comprobación>.» No afirma que el pago sea lícito ni ilícito. |
+| NI-1 | «Entrada», aviso sin botones y sin cookies no exentas | «Al entrar se veía un aviso informativo sobre cookies, sin botones para elegir. <cuándo>» |
+| TD-1 | Detalle técnico de conexión y de la etapa de consentimiento | Se muestra el nombre de la comprobación y «medido» o «no se pudo medir»; sin códigos internos ni inglés. |

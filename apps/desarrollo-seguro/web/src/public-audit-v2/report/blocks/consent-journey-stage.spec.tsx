@@ -33,6 +33,11 @@ describe("ConsentJourneyBlock con la etapa de consentimiento (T6-2)", () => {
     expect(container.textContent).not.toContain("Probamos la web en cuatro momentos");
   });
 
+  it("no muestra códigos internos del estado ni del motivo", () => {
+    const { container } = render(<ConsentJourneyBlock report={reportForConsentMotive("consent_control_located")} />);
+    expect(container.textContent).not.toMatch(/consent_control_located|\bapplicable\b|Estado de la etapa/u);
+  });
+
   it("no aplica con observaciones en el informe conserva el plegable de observaciones", () => {
     const report = reportForConsentMotive("no_unexempt_cookies_two_loads");
     expect(report.observations.length).toBeGreaterThan(0);
@@ -40,9 +45,9 @@ describe("ConsentJourneyBlock con la etapa de consentimiento (T6-2)", () => {
     expect(container.textContent).toContain("Detalle técnico: observaciones por fase");
   });
 
-  it("no aplica sin observaciones solo deja el plegable del motivo", () => {
+  it("no aplica sin observaciones no deja ningún plegable", () => {
     const { container } = render(<ConsentJourneyBlock report={{ ...reportForConsentMotive("no_unexempt_cookies_two_loads"), observations: [] }} />);
-    expect(container.querySelectorAll("details")).toHaveLength(1);
+    expect(container.querySelectorAll("details")).toHaveLength(0);
     expect(container.textContent).not.toContain("Detalle técnico: observaciones por fase");
   });
 
@@ -66,15 +71,10 @@ describe("ConsentJourneyBlock con la etapa de consentimiento (T6-2)", () => {
     expect(screen.getByRole("list", { name: LIST_NAME })).toBeInTheDocument();
   });
 
-  it("el código del motivo solo aparece dentro de un TechnicalDetails cerrado de la cabecera", () => {
+  it("el código del motivo y del estado no se muestran en ningún sitio", () => {
     const { container } = render(<ConsentJourneyBlock report={reportForConsentMotive("loads_discordant")} />);
-    const stage = container.querySelector<HTMLElement>(".ds-consent-stage") as HTMLElement;
-    const details = stage.querySelector("details") as HTMLElement;
-    expect(details).not.toHaveAttribute("open");
-    expect(details.textContent).toContain("loads_discordant");
-    const visibleOutside = (container.textContent ?? "").replace(details.textContent ?? "", "");
-    expect(visibleOutside).not.toContain("loads_discordant");
-    expect(visibleOutside).not.toContain("indeterminate");
+    expect(container.textContent).not.toContain("loads_discordant");
+    expect(container.textContent).not.toContain("indeterminate");
   });
 
   it.each(PUBLISHED_CONSENT_STAGE_MOTIVES_V2)("%s: etiqueta y textos literales, sin anclas ni vocabulario prohibido", (motive) => {
