@@ -23,7 +23,8 @@ for (const widget of widgets) {
 // Los estilos compilados desde badge-widget.scss se aplican como hoja construible, no como elemento
 // <style>, para no requerir 'unsafe-inline' en la CSP del sitio que muestra el sello.
 function installWidgetStyles() {
-  if (BADGE_WIDGET_STYLES === "__DS_BADGE_WIDGET_STYLES__") return true;
+  // Fallo cerrado: sin estilos compilados (marcador sin sustituir) no hay hoja que aplicar y el sello no se muestra.
+  if (BADGE_WIDGET_STYLES === "__DS_BADGE_WIDGET_STYLES__") return false;
   if (!("adoptedStyleSheets" in document) || typeof CSSStyleSheet !== "function") return false;
   if (document.adoptedStyleSheets.some((sheet) => sheet.dsBadgeWidget === true)) return true;
   const sheet = new CSSStyleSheet();

@@ -30,6 +30,9 @@ assert.match(firewallScript, /DOCKER-USER -i "\$BRIDGE_NAME" -p tcp -m conntrack
 assert.match(firewallScript, /DOCKER-USER -i "\$BRIDGE_NAME" -p tcp -m conntrack --ctorigdst "\$HOST_PUBLIC_IPV4" --ctorigdstport 443 -j ACCEPT/u);
 assert.match(firewallScript, /DOCKER-USER -i "\$BRIDGE_NAME" -j "\$CHAIN_NAME"/u);
 assert.match(firewallScript, /iptables -I DOCKER-USER 1 -i "\$BRIDGE_NAME" -j "\$CHAIN_NAME"/u);
+// F-1: el DROP temporal que cierra la ventana de reconstrucción debe existir y retirarse al final.
+assert.match(firewallScript, /iptables -I DOCKER-USER 1 -i "\$BRIDGE_NAME" -j DROP/u);
+assert.match(firewallScript, /delete_rule iptables DOCKER-USER -i "\$BRIDGE_NAME" -j DROP/u);
 assert.match(firewallScript, /ip6tables -I FORWARD 1 -o "\$BRIDGE_NAME" -j DROP/u);
 assert.match(firewallScript, /INPUT -i "\$BRIDGE_NAME" -j DROP/u);
 assert.match(firewallScript, /delete_rule iptables DOCKER-USER -i "\$BRIDGE_NAME" -p tcp -m conntrack --ctorigdst "\$HOST_PUBLIC_IPV4" --ctorigdstport 80 -j ACCEPT/u);

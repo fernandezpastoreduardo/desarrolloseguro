@@ -770,12 +770,24 @@ async function executeBadgeWidget(state, certificationState, verificationResult,
   }
   const anchor = new TestAnchor();
   const requests = [];
+  // El build sustituye el marcador de estilos por el CSS compilado; el fuente sin compilar falla cerrado (W-1).
   const executableScript = widgetScript.replace(
     "const BADGE_REQUEST_TIMEOUT_MS = 10_000;",
     `const BADGE_REQUEST_TIMEOUT_MS = ${settings.timeoutMs ?? 10_000};`,
+  ).replace(
+    'const BADGE_WIDGET_STYLES = "__DS_BADGE_WIDGET_STYLES__";',
+    'const BADGE_WIDGET_STYLES = ".ds-verified-badge{display:block}";',
   );
+  class TestStyleSheet {
+    replaceSync() {}
+  }
   const context = {
-    document: { querySelectorAll: () => [anchor], createElement: (tagName) => new TestElement(tagName) },
+    CSSStyleSheet: TestStyleSheet,
+    document: {
+      adoptedStyleSheets: [],
+      querySelectorAll: () => [anchor],
+      createElement: (tagName) => new TestElement(tagName),
+    },
     window: { location: { hostname: settings.browserHostname ?? settings.hostname ?? "grumphya.com" } },
     HTMLAnchorElement: TestAnchor,
     URLSearchParams,

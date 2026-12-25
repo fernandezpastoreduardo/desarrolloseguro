@@ -43,6 +43,8 @@ El diseño futuro debe aislar el proceso que navega páginas: sin credenciales d
 
 No confiar solo en `internal: true` o en reglas `DOCKER-USER`: también deben probarse el tráfico hacia el host (`INPUT`), el tráfico reenviado, la gateway del bridge, DNS, redirecciones y hairpin. No instalar reglas genéricas en el host donde se ejecute otra aplicación; la política debe limitarse a interfaces y subredes propias del stack.
 
+Al aplicar o reaplicar la política (`configure-development-security-egress-firewall.sh apply`) no debe existir ningún instante con tráfico del puente sin DROP: primero se instala un DROP temporal al principio de `DOCKER-USER`, después se reconstruye `DS_DEVSEC_EGRESS` y se colocan los ACCEPT del host y el salto, y solo al final se retira el DROP temporal. La prueba `scripts/test-development-security-egress-firewall-window.mjs` lo verifica con un iptables simulado que registra el veredicto tras cada orden (F-1).
+
 ## Navegación y cuotas
 
 Usar solo solicitudes GET/HEAD, sin formularios, mutaciones, fuzzing ni herramientas DAST activas. El navegador debe ejecutarse sin credenciales en un contexto temporal. Bloquear solicitudes secundarias a otros orígenes antes de conectar.

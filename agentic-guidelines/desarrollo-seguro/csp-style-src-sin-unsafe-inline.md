@@ -23,6 +23,7 @@ El widget aplica sus estilos compilados desde `badge-widget.scss` mediante una h
 
 - `new CSSStyleSheet()` con `replaceSync(<CSS compilado>)` añadida a `document.adoptedStyleSheets`, marcada para no duplicarla;
 - si el navegador no admite `adoptedStyleSheets`, el sello no se revela (fallo cerrado) y el diagnóstico DOM conserva el código `styles_unsupported`. Decidido por el desarrollador 2026-12-24: aceptado que el sello no salga en navegadores sin `adoptedStyleSheets` (anteriores a Safari 16.4 / Chrome 73);
+- si el artefacto no lleva los estilos compilados (marcador `__DS_BADGE_WIDGET_STYLES__` sin sustituir), el fallo también es cerrado con `styles_unsupported`: no se verifica ni se revela el sello sin hoja (W-1, prueba `scripts/test-badge-widget-fail-closed.mjs`);
 - el contrato de inserción (`<script src=".../badge-widget.js" defer>` con `data-ds-verified-badge`) no cambia, y su comportamiento de verificación tampoco.
 
 ## Criterios de aceptación
