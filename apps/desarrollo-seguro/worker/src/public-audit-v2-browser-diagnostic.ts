@@ -9,7 +9,11 @@ import {
   type PublicAuditV2RejectAmbiguityDetail,
 } from "./public-audit-v2-consent-reject-ambiguity.js";
 import { isPublicAuditV2ResponseShape, type PublicAuditV2ResponseShape } from "./public-audit-v2-browser-response-shape.js";
-import { PUBLIC_AUDIT_V2_BROWSER_FAILURE_CODES } from "./public-audit-v2-browser-observation-types.js";
+import {
+  isPublicAuditV2ControlActionCause,
+  PUBLIC_AUDIT_V2_BROWSER_FAILURE_CODES,
+  type PublicAuditV2ControlActionCause,
+} from "./public-audit-v2-browser-observation-types.js";
 import {
   PublicAuditV2BrowserContractError,
   PublicAuditV2BrowserRunFailedError,
@@ -73,6 +77,28 @@ export const PUBLIC_AUDIT_V2_CONSENT_STAGE_DIAGNOSTIC_CODES = [
  */
 export const PUBLIC_AUDIT_V2_BRANCH_DIAGNOSTIC_CODES = ["accept_withdraw_not_attempted"] as const;
 
+/**
+ * INCREJ: motivo cerrado de un clic no aplicado o incierto (rechazo, aceptar o retirar). Un código por causa de la acción,
+ * sin textos, etiquetas ni dominios. Se añade junto al código del estado; nunca lo sustituye.
+ */
+export const PUBLIC_AUDIT_V2_CONTROL_ACTION_DIAGNOSTIC_CODES = [
+  "control_action_cancelled",
+  "control_action_input_invalid",
+  "control_action_capture_unavailable",
+  "control_action_control_stale",
+  "control_action_control_not_actionable",
+  "control_action_outcome_uncertain",
+] as const;
+
+const CONTROL_ACTION_CODE: Record<PublicAuditV2ControlActionCause, (typeof PUBLIC_AUDIT_V2_CONTROL_ACTION_DIAGNOSTIC_CODES)[number]> = {
+  consent_action_cancelled: "control_action_cancelled",
+  consent_action_input_invalid: "control_action_input_invalid",
+  consent_capture_unavailable: "control_action_capture_unavailable",
+  consent_control_stale: "control_action_control_stale",
+  consent_control_not_actionable: "control_action_control_not_actionable",
+  consent_action_outcome_uncertain: "control_action_outcome_uncertain",
+};
+
 export const PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES = [
   ...PUBLIC_AUDIT_V2_COORDINATOR_DIAGNOSTIC_CODES,
   ...PUBLIC_AUDIT_V2_BROWSER_RUN_FAILURE_CODES,
@@ -81,6 +107,7 @@ export const PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES = [
   ...PUBLIC_AUDIT_V2_AFTER_REJECT_DIAGNOSTIC_CODES,
   ...PUBLIC_AUDIT_V2_CONSENT_STAGE_DIAGNOSTIC_CODES,
   ...PUBLIC_AUDIT_V2_BRANCH_DIAGNOSTIC_CODES,
+  ...PUBLIC_AUDIT_V2_CONTROL_ACTION_DIAGNOSTIC_CODES,
 ] as const;
 
 export type PublicAuditV2BrowserDiagnosticCode = (typeof PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES)[number];
@@ -168,7 +195,20 @@ export function diagnoseAfterRejectNotApplied(afterReject: PublicAuditV2AfterRej
   if (code === "after_reject_control_ambiguous" && isPublicAuditV2RejectAmbiguityDetail(ambiguity)) {
     return { codes: [code], rejectAmbiguity: ambiguity };
   }
+  // INCREJ: el motivo del clic, solo si es del vocabulario cerrado; un motivo inválido no se inventa ni se registra.
+  const causeCode = (afterReject as { causeCode?: unknown }).causeCode;
+  if ((code === "after_reject_click_not_applied" || code === "after_reject_click_uncertain") && isPublicAuditV2ControlActionCause(causeCode)) {
+    return diagnosticOf([code, CONTROL_ACTION_CODE[causeCode]]);
+  }
   return diagnosticOf([code]);
+}
+
+/**
+ * INCREJ: diagnóstico del motivo cerrado de una acción de clic no aplicada o incierta. Lo usan el rechazo (vía su estado)
+ * y aceptar o retirar (cuando su resultado no se aplique). Solo códigos del vocabulario cerrado.
+ */
+export function diagnoseControlActionNotApplied(cause: PublicAuditV2ControlActionCause): PublicAuditV2BrowserDiagnostic {
+  return diagnosticOf([CONTROL_ACTION_CODE[cause]]);
 }
 
 /** Diagnóstico de la rama aceptar y retirar en la canalización V2: no se ejecuta, así que queda sin alcanzar. */

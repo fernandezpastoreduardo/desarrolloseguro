@@ -64,7 +64,7 @@ describe("paso de rechazo con el localizador V2 (CUB2)", () => {
 
     const result = await createPublicAuditV2RejectAfterObserve(undefined, vi.fn(), { consentLocatorV2: true })(harness().context);
 
-    expect(result).toEqual({ status: "click_not_applied" });
+    expect(result).toEqual({ status: "click_not_applied", causeCode: "consent_control_stale" });
     expect(executePublicAuditConsentControlActionV1).toHaveBeenCalledWith(expect.objectContaining({
       selection: expect.objectContaining({ nodeIndex: 0 }),
     }));

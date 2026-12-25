@@ -147,7 +147,7 @@ describe("createPublicAuditV2RejectAfterObserve (dobles)", () => {
       return { status: "not_applied", causeCode: "consent_control_stale" };
     });
 
-    await expect(createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic)(contextOf(h))).resolves.toEqual({ status: "click_not_applied" });
+    await expect(createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic)(contextOf(h))).resolves.toEqual({ status: "click_not_applied", causeCode: "consent_control_stale" });
     expect(writeDiagnostic).toHaveBeenCalledWith({
       type: "public_audit_v2_reject_capture",
       stage: "before_verify",
@@ -182,7 +182,7 @@ describe("createPublicAuditV2RejectAfterObserve (dobles)", () => {
     vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture());
     vi.mocked(executePublicAuditConsentControlActionV1).mockResolvedValue({ status: "not_applied", causeCode: "consent_control_not_actionable" });
 
-    await expect(createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic)(contextOf(h))).resolves.toEqual({ status: "click_not_applied" });
+    await expect(createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic)(contextOf(h))).resolves.toEqual({ status: "click_not_applied", causeCode: "consent_control_not_actionable" });
     expect(writeDiagnostic).toHaveBeenCalledWith({
       type: "public_audit_v2_reject_step",
       outcome: "click_not_applied",
@@ -198,7 +198,7 @@ describe("createPublicAuditV2RejectAfterObserve (dobles)", () => {
     vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture());
     vi.mocked(executePublicAuditConsentControlActionV1).mockResolvedValue({ status: "uncertain", causeCode: "consent_action_outcome_uncertain" });
 
-    await expect(createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic)(contextOf(h))).resolves.toEqual({ status: "click_uncertain" });
+    await expect(createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic)(contextOf(h))).resolves.toEqual({ status: "click_uncertain", causeCode: "consent_action_outcome_uncertain" });
     expect(writeDiagnostic).toHaveBeenCalledWith({
       type: "public_audit_v2_reject_step",
       outcome: "click_uncertain",
@@ -261,7 +261,8 @@ describe("createPublicAuditV2RejectAfterObserve (dobles)", () => {
         : { status: "not_applied", causeCode: "consent_control_stale" },
     );
 
-    await expect(createPublicAuditV2RejectAfterObserve()(contextOf(h))).resolves.toEqual({ status: expected });
+    const causeCode = actionStatus === "uncertain" ? "consent_action_outcome_uncertain" : "consent_control_stale";
+    await expect(createPublicAuditV2RejectAfterObserve()(contextOf(h))).resolves.toEqual({ status: expected, causeCode });
     expect(h.browserContext.cookies).not.toHaveBeenCalled();
   });
 

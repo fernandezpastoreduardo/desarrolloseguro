@@ -198,11 +198,11 @@ async function rejectAndRead(
     });
     if (action.status === "not_applied") {
       writeDiagnostic(stepDiagnostic("click_not_applied", action.causeCode, nodes));
-      return { status: "click_not_applied" };
+      return { status: "click_not_applied", causeCode: action.causeCode };
     }
     if (action.status === "uncertain") {
       writeDiagnostic(stepDiagnostic("click_uncertain", action.causeCode, nodes));
-      return { status: "click_uncertain" };
+      return { status: "click_uncertain", causeCode: action.causeCode };
     }
 
     watch.markLoaded();
