@@ -11,6 +11,7 @@ export const NAVIGATION_CAUSE_CODES = [
   "navigation_proxy_failed",
   "navigation_connection_failed",
   "navigation_blocked",
+  "navigation_download",
   "navigation_other_error",
 ] as const;
 
@@ -18,6 +19,8 @@ export type NavigationCauseCode = (typeof NAVIGATION_CAUSE_CODES)[number];
 
 /** Patrones sobre el mensaje de Playwright, solo para clasificar: el mensaje nunca se guarda. */
 const CAUSE_PATTERNS: ReadonlyArray<readonly [RegExp, NavigationCauseCode]> = [
+  // La portada no es una página (p. ej. un PDF): el navegador la descarga en lugar de cargarla.
+  [/Download is starting/u, "navigation_download"],
   [/ERR_NAME_NOT_RESOLVED|ERR_NAME_RESOLUTION_FAILED/u, "navigation_dns_failed"],
   [/ERR_PROXY_|ERR_TUNNEL_CONNECTION_FAILED/u, "navigation_proxy_failed"],
   [/ERR_CONNECTION_|ERR_ADDRESS_UNREACHABLE|ERR_SOCKET_NOT_CONNECTED|ERR_EMPTY_RESPONSE/u, "navigation_connection_failed"],

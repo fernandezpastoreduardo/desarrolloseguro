@@ -1,7 +1,7 @@
 import type { Page, Request } from "playwright";
 
 /** Resultado de esperar el evento `load`: llegó, o no llegó dentro del plazo de navegación. */
-export type PageLoadOutcome = "loaded" | "load_timeout";
+export type PageLoadOutcome = "loaded" | "load_timeout" | "document_failed";
 /** Resultado del reposo de red tras `load`: la ventana se completó, o se agotó el plazo máximo. */
 export type QuietOutcome = "complete" | "incomplete";
 
@@ -57,6 +57,9 @@ export class PageLoadWatch {
     this.quietDeferred.reject(reason);
   };
 
+  private document: Request | undefined;
+  private readonly failedRequests = new Set<Request>();
+
   constructor(private readonly options: PageLoadWatchOptions) {
     this.budgetTimer = setTimeout(() => this.expireBudget(), options.budgetMs);
     if (options.signal.aborted) {
@@ -69,13 +72,19 @@ export class PageLoadWatch {
   attach(page: Page): void {
     page.on("request", (request) => this.onOpened(request));
     page.on("requestfinished", (request) => this.onClosed(request));
-    page.on("requestfailed", (request) => this.onClosed(request));
+    page.on("requestfailed", (request) => this.onFailed(request));
     page.on("load", () => this.onLoad());
   }
 
   /** Peticiones abiertas ahora mismo en la página. Solo un recuento. */
   get pendingRequestCount(): number {
     return this.openRequests.size;
+  }
+
+  /** Documento principal de la navegación: si falla tras la respuesta, `load` no llegará y no se espera más. */
+  expectDocument(request: Request): void {
+    this.document = request;
+    this.checkDocument();
   }
 
   waitForLoad(): Promise<PageLoadOutcome> {
@@ -111,6 +120,21 @@ export class PageLoadWatch {
   private onOpened(request: Request): void {
     this.openRequests.add(request);
     this.cancelQuietWindow();
+  }
+
+  private onFailed(request: Request): void {
+    this.failedRequests.add(request);
+    this.onClosed(request);
+    this.checkDocument();
+  }
+
+  /** `ERR_ABORTED` es una navegación sustituida por otra de la propia página, no un corte. */
+  private checkDocument(): void {
+    const document = this.document;
+    if (this.loaded || document === undefined || !this.failedRequests.has(document)) return;
+    if (document.failure()?.errorText === "net::ERR_ABORTED") return;
+    this.clearTimers();
+    this.loadDeferred.resolve("document_failed");
   }
 
   private onClosed(request: Request): void {
