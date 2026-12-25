@@ -489,3 +489,28 @@ function createContext(
     }),
   } as unknown as ExecutionContext;
 }
+
+describe("PublicScanRateLimitGuard client identity", () => {
+  const context = (ip: string): ExecutionContext => ({
+    switchToHttp: () => ({ getRequest: () => ({ ip, params: {} }), getResponse: () => ({ setHeader: vi.fn() }) }),
+  }) as unknown as ExecutionContext;
+  const exhaust = (guard: PublicScanRateLimitGuard, address: (request: number) => string) => {
+    for (let request = 0; request < ORIGIN_LIMIT; request += 1) expect(guard.canActivate(context(address(request)))).toBe(true);
+  };
+
+  it("counts every address of one IPv6 /64 as the same origin", () => {
+    const guard = new PublicScanRateLimitGuard(new PublicScanRateLimiter());
+    exhaust(guard, (request) => `2001:db8:1:2::${(request + 1).toString(16)}`);
+
+    expect(() => guard.canActivate(context("2001:DB8:0001:0002:ffff:ffff:ffff:ffff"))).toThrow(HttpException);
+    expect(guard.canActivate(context("2001:db8:1:3::1"))).toBe(true);
+  });
+
+  it("keeps IPv4 origins apart, also when they arrive IPv4-mapped", () => {
+    const guard = new PublicScanRateLimitGuard(new PublicScanRateLimiter());
+    exhaust(guard, () => "::ffff:203.0.113.10");
+
+    expect(() => guard.canActivate(context("203.0.113.10"))).toThrow(HttpException);
+    expect(guard.canActivate(context("::ffff:203.0.113.11"))).toBe(true);
+  });
+});

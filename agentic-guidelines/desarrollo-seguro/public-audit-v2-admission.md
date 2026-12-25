@@ -61,7 +61,8 @@ de lectura V2 sigue sin exponer ningún `POST`.
    - Se valida cada fila: forma, estados y que `progress.stage`/`code` estén en
      las listas permitidas. Una fila inválida → 503, nunca datos crudos.
    - Trabajo inexistente o de otro hostname → 404.
-3. Ambas rutas usan `PublicScanRateLimitGuard`. Su 429 lleva `Retry-After` en segundos; la web lo lee y, al pedir o
+3. Ambas rutas usan `PublicScanRateLimitGuard`. El origen de una dirección IPv6 es su /64 (una IPv4 mapeada cuenta
+   como su IPv4): rotar direcciones dentro del prefijo no reinicia el límite. Su 429 lleva `Retry-After` en segundos; la web lo lee y, al pedir o
    reintentar un análisis, dice «Has hecho demasiadas solicitudes. Espera N segundos y vuelve a intentarlo.». Solo
    acepta un entero de 1 a 3600; sin él, no inventa una cifra y dice «Espera un momento.». El sondeo del progreso no
    muestra la cifra.

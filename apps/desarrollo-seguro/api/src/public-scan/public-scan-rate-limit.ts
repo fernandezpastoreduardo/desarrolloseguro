@@ -7,6 +7,7 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { normalizeHostname } from "@desarrolloseguro/core";
+import { toRateLimitOrigin } from "./public-scan-origin-key.js";
 import {
   PublicScanRateLimiter,
   publicScanRateLimitErrors,
@@ -39,7 +40,7 @@ export class PublicScanRateLimitGuard implements CanActivate {
     const response = http.getResponse<ResponseContext>();
     response.setHeader?.(CACHE_CONTROL_HEADER, CACHE_CONTROL_NO_STORE);
     const decision = this.limiter.consume({
-      clientIp: resolveClientIp(request),
+      clientIp: toRateLimitOrigin(resolveClientIp(request)),
       hostname: resolveRequestedHostname(request.params?.hostname),
       reportId: resolveRequestedReportId(request.params?.reportId),
     });
