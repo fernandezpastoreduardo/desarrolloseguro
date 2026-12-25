@@ -233,6 +233,7 @@ for (const button of document.querySelectorAll("#cookie-panel button")) button.a
     ["Solo cookies necesarias", "solo cookies necesarias"],
     ["Només les necessàries", "nomes les necessaries"],
     ["Beharrezko cookieak soilik", "beharrezko cookieak soilik"],
+    ["Únicamente las imprescindibles", "unicamente las imprescindibles"],
   ])("second level: «%s» counts as a global reject next to per-purpose controls and is recorded", { timeout: 60_000 }, async (label, expression) => {
     const diagnostics: unknown[] = [];
     const result = await observeFixturePage("/only-necessary",
@@ -242,7 +243,7 @@ for (const button of document.querySelectorAll("#cookie-panel button")) button.a
     expect(diagnostics).toContainEqual({ type: "public_audit_v2_reject_step", outcome: "second_layer_reject_clicked", expression });
   });
 
-  it.each(["Guardar", "Guardar preferencias", "Confirmar mi selección", "Solo las seleccionadas"])(
+  it.each(["Guardar", "Guardar preferencias", "Confirmar mi selección", "Solo las seleccionadas", "Solo técnicas", "Solo cookies funcionales"])(
     "second level: «%s» is never clicked", { timeout: 60_000 }, async (label) => {
       const result = await observeFixturePage("/save", secondLayer("Configurar", `${TOGGLES}<button type="button" id="save">${label}</button>`), true);
 

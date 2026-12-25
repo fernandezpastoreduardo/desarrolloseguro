@@ -261,7 +261,9 @@ Hobespenak; Pribatutasun-ezarpenak; Pribatutasun ezarpenak; Pribatutasunaren kon
 
 En la segunda capa solo se pulsa un rechazo global explícito (contiene «todo/todas» o su traducción, o es el identificador de
 rechazo total de un CMP conocido). También son globales, por coincidencia exacta, «Solo necesarias», «Solo las necesarias»,
-«Solo cookies necesarias», «Continuar sin aceptar» y sus traducciones; «Guardar» y «Confirmar mi selección» nunca se pulsan. El diagnóstico `second_layer_reject_clicked` guarda
+«Solo cookies necesarias», «Continuar sin aceptar» y sus traducciones; Además, toda combinación de solo/únicamente + (nada, «las», «cookies» o «las cookies») +
+necesarias/esenciales/imprescindibles y sus traducciones a ca, gl, eu, en, fr y pt, generadas en
+`public-audit-v2-consent-only-necessary.ts` («técnicas» y «funcionales» no). «Guardar» y «Confirmar mi selección» nunca se pulsan. El diagnóstico `second_layer_reject_clicked` guarda
 la expresión del vocabulario pulsada. Cualquier otro rechazo («Rechazar») solo se pulsa si no hay ningún control por finalidad (casilla, radio, selector o interruptor) en el documento. En los demás casos, y si el rechazo aparece en
 un marco, queda `control_ambiguous` sin clic. Nunca se acepta ni se paga. Si la apertura no se aplica o es incierta, se
 informa como `click_not_applied` o `click_uncertain`. Con la bandera apagada no hay clic de apertura. La apertura no se busca
