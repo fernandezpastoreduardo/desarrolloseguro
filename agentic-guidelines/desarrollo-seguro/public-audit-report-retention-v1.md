@@ -92,7 +92,7 @@ el controlador de lectura V2, así que sigue a `DS_PUBLIC_AUDIT_V2_READ_ENABLED`
 - **Sustitución antes de 90 días.** El literal del dictamen 35.1 dice «hasta que sean sustituidos por una versión
   posterior»; hoy el informe anterior sigue legible hasta sus 90 días y el historial lo lista. Retirarlo al instante
   vaciaría el historial. **Debe decidirse antes de publicar la política.**
-- **Archivo interno tras 12 meses** (LH1 6.b): plazo provisional de 5 años fijado (ver «Decisión del coordinador»; duda
+- **Archivo interno tras 12 meses** (LH1 6.b): plazo de 5 años confirmado (ver «Decisión del coordinador»; duda
   RET-D1). Pendiente: acceso formal y si se declara en la política.
 - **Registro de clasificación candidato/acreditado** (LH1 6.c, cinco años): el registro de 095 no tiene purga; ninguna
   fila puede alcanzar cinco años antes de 2031. Sus eventos son inmutables.
@@ -120,7 +120,7 @@ el controlador de lectura V2, así que sigue a `DS_PUBLIC_AUDIT_V2_READ_ENABLED`
 - La huella es solo referencia de integridad: no permite reconstruir la evidencia eliminada.
 - La API pública muestra el resumen solo entre 90 días y 12 meses y si no está sustituido por una versión posterior (`ds_read_public_audit_report_summary`).
 - A los 12 meses el resumen sale de la API pública y se conserva solo internamente, con acceso restringido (dictamen 36, 6.b).
-- **Plazo interno (PROVISIONAL, decisión confirmada):** el registro interno se conserva **5 años** después de la ventana
+- **Plazo interno (confirmado, dictamen 40 C2):** el registro interno se conserva **5 años** después de la ventana
   pública de 12 meses, es decir, se borra a los **6 años** desde la publicación. La purga de 90 días (`ds_purge_expired_reports`)
   lo borra al cumplirse, salvo hold activo sobre el informe. El plazo es la constante única `public.ds_internal_summary_retention()`
   (migración 110): para cambiarlo basta con cambiar ese valor. La lectura lo interpreta como 12 meses + 5 años (no 5 años desde la publicación); duda RET-D1 en `textos-a-comprobar-por-el-abogado.md`.

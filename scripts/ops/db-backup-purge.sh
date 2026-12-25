@@ -2,6 +2,7 @@
 # Purga de copias de la BD (volcado y manifiesto) más antiguas que el plazo OPS_BACKUP_RETENTION_DAYS (lib-ops.sh).
 # La edad sale del nombre db-AAAAMMDDTHHMMSSZ, no de la fecha del fichero.
 # Conserva siempre la copia verificada más reciente, aunque supere el plazo, para no quedarse sin copia verificada.
+# Una verificada sustituida por otra más reciente se borra al reemplazarse, aunque esté dentro del plazo.
 # Esa excepción está en la salida (kept_latest_verified) y en textos-a-comprobar-por-el-abogado.md.
 # Solo toca db-<marca>.dump, db-<marca>.manifest y db-<marca>.dump.partial dentro de DS_OPS_BACKUP_DIR.
 # Variables: DS_OPS_BACKUP_DIR. Salida: backup_purge=ok removed=N kept=N ...
@@ -41,7 +42,18 @@ removed=0
 kept=0
 for mk in $marks; do
   e=$(epoch_of "$mk") || ops_die "backup_purge=failed reason=bad_timestamp" 1
-  if (( e >= cutoff )) || [ "$mk" = "$newest_verified" ]; then
+  # La verificada más reciente se conserva. Una verificada sustituida por otra se borra al reemplazarse
+  # (aunque esté dentro del plazo): no hay acumulación de copias verificadas.
+  if [ "$mk" = "$newest_verified" ]; then
+    kept=$((kept + 1))
+    continue
+  fi
+  if [ -f "$BK/db-$mk.manifest" ] && grep -qx 'status=verified' "$BK/db-$mk.manifest"; then
+    rm -f -- "$BK/db-$mk.dump" "$BK/db-$mk.manifest" "$BK/db-$mk.dump.partial" || ops_die "backup_purge=failed reason=remove" 1
+    removed=$((removed + 1))
+    continue
+  fi
+  if (( e >= cutoff )); then
     kept=$((kept + 1))
     continue
   fi

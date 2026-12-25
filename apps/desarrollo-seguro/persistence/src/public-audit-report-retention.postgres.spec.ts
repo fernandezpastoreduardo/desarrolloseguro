@@ -340,7 +340,7 @@ describePostgres.sequential("public audit report retention with linked jobs Post
     expect(await publicSummaryOf(reportId)).toBeUndefined();
   });
 
-  // Registro interno mínimo: 12 meses de resumen público + 5 años internos (provisional, decisión confirmada).
+  // Registro interno mínimo: 12 meses de resumen público + 5 años internos (decisión confirmada, dictamen 40 C2).
   // Se inserta como propietario con una antigüedad dada (intervalo SQL) para no esperar años reales.
   async function seedInternalSummary(hostname: string, id: string, age: string): Promise<void> {
     await admin.query(
