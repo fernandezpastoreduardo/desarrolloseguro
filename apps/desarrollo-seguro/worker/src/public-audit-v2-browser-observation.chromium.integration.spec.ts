@@ -152,6 +152,89 @@ describe.skipIf(!chromiumAvailable)("public audit V2 browser observation Chromiu
     expect(serialized).not.toContain("pixel.gif");
   });
 
+  it("explains an incomplete load: a 429 with Retry-After is named by status, and a never-ending third party by host and age", { timeout: 60_000 }, async () => {
+    for (const scenario of ["status_429", "hung_third_party"] as const) {
+      const fixture = createServer((request, response) => {
+        if (request.url === "/") {
+          if (scenario === "status_429") {
+            response.writeHead(429, { "content-type": "text/html; charset=utf-8", "retry-after": "7" });
+            response.end("<!doctype html><title>Demasiadas peticiones</title><p>Espera</p>");
+            return;
+          }
+          response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+          response.end(`<!doctype html><title>Fixture</title><main><h1>Portada</h1></main><script src="http://${TRACKER_HOST}/never.js" async></script>`);
+          return;
+        }
+        // La petición del tercero no responde nunca: queda abierta hasta que el servidor se cierra.
+      });
+      servers.push(fixture);
+      trackConnections(fixture, openSockets);
+      const fixturePort = await listen(fixture);
+      const proxy = createServer((request, response) => forwardThroughProxy(request, response, fixturePort, []));
+      proxy.on("connect", (_request, socket) => socket.destroy());
+      servers.push(proxy);
+      trackConnections(proxy, openSockets);
+      const proxyPort = await listen(proxy);
+      const diagnostics: PublicAuditV2BrowserObservationDiagnostic[] = [];
+
+      const result = await observePublicAuditV2BeforeChoice({
+        targetUrl: `http://${FIXTURE_HOST}/`,
+        proxyUrl: `http://127.0.0.1:${proxyPort}`,
+        signal: new AbortController().signal,
+        launcher: (options) => chromium.launch(options),
+        timeoutMs: 6_000,
+        quietWindowMs: 300,
+        quietMaxWaitMs: 2_000,
+        diagnosePendingHosts: true,
+        onDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
+      });
+
+      expect(result.pageLoad).toBe("incomplete");
+      const detail = diagnostics.find((item) => item.pageLoad === "incomplete")?.loadDetail;
+      if (scenario === "status_429") {
+        expect(detail).toMatchObject({ statusCode: 429, retryAfterSeconds: 7, loadOutcome: "loaded", quiet: "complete", pending: [] });
+      } else {
+        // Un script asíncrono que no responde impide el evento `load`: la carga se agota por presupuesto, no por reposo de red.
+        expect(detail).toMatchObject({ statusCode: 200, loadOutcome: "load_timeout", quiet: null });
+        expect(detail?.pending).toEqual([expect.objectContaining({ hostname: TRACKER_HOST, resourceType: "script" })]);
+        expect(detail?.pending[0]?.ageMs).toBeGreaterThanOrEqual(4_000);
+      }
+      for (const socket of openSockets.splice(0)) socket.destroy();
+      for (const server of servers.splice(0)) await closeServer(server);
+    }
+  });
+
+  it("reads a storage key the page writes shortly after the quiet window, instead of depending on the instant of the read", { timeout: 60_000 }, async () => {
+    const fixture = createServer((request, response) => {
+      if (request.url === "/") {
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        response.end(`<!doctype html><title>Fixture</title><main><h1>Portada</h1></main>
+<script>window.addEventListener("load", () => setTimeout(() => localStorage.setItem("late-theme", "light"), 400));</script>`);
+        return;
+      }
+      response.writeHead(404);
+      response.end();
+    });
+    servers.push(fixture);
+    const fixturePort = await listen(fixture);
+    const proxy = createServer((request, response) => forwardThroughProxy(request, response, fixturePort, []));
+    proxy.on("connect", (_request, socket) => socket.destroy());
+    servers.push(proxy);
+    const proxyPort = await listen(proxy);
+
+    const result = await observePublicAuditV2BeforeChoice({
+      targetUrl: `http://${FIXTURE_HOST}/`,
+      proxyUrl: `http://127.0.0.1:${proxyPort}`,
+      signal: new AbortController().signal,
+      launcher: (options) => chromium.launch(options),
+      timeoutMs: 30_000,
+      quietWindowMs: 300,
+    });
+
+    expect(result.status).toBe("observed");
+    expect(result.webStorage).toEqual(expect.arrayContaining([{ storageKind: "local_storage", keyName: "late-theme", hostname: FIXTURE_HOST }]));
+  });
+
   it("reads the visible legitimate-interest panel before any choice only when requested, through the real browser and the proxy", { timeout: 90_000 }, async () => {
     const PANEL_PAGE = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Fixture</title></head><body><main><h1>Portada de prueba</h1>
 <div><p>Interés legítimo: medición de audiencia</p><input type="checkbox" aria-label="Activar" checked></div>
@@ -411,7 +494,7 @@ describe.skipIf(!chromiumAvailable)("public audit V2 browser observation Chromiu
     expect(result.webStorage).toEqual(expect.arrayContaining([
       { storageKind: "local_storage", keyName: "ds_public_key", hostname: FIXTURE_HOST },
     ]));
-    expect(diagnostics).toEqual([{ stage: "observe", pageLoad: "incomplete", pendingRequestCount: result.pendingRequestCount, causeCode: null }]);
+    expect(diagnostics).toEqual([expect.objectContaining({ stage: "observe", pageLoad: "incomplete", pendingRequestCount: result.pendingRequestCount, causeCode: null })]);
     const serialized = JSON.stringify(result);
     expect(serialized).not.toContain(SECRET_COOKIE);
     expect(serialized).not.toContain(SECRET_STORAGE);

@@ -142,7 +142,7 @@ describePostgres.sequential("public audit V2 queue consumer over PostgreSQL", ()
         consentStageCapture: {
           snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document" as const, nodes: [] }] },
           controlNodes: [],
-          noticeProbe: { status: "read" as const, observedMs: 6000, firstVisibleMs: null, withoutScrolling: null, options: [], cookieFirstSeen: [] },
+          noticeProbe: { status: "read" as const, observedMs: 6000, firstVisibleMs: null, withoutScrolling: null, options: [], unclassifiedOverlay: false, cookieFirstSeen: [] },
         },
       }),
       consentStage: true,

@@ -82,6 +82,9 @@ export type PublicAuditV2BrowserExecutorDependencies = {
    * En producción, `runPublicAuditV2AccessibilityRun`.
    */
   measureAccessibility?(options: { targetUrl: string; proxyUrl: string; stageTimeoutMs: number }): Promise<PublicAuditAccessibilityMeasurementV1[]>;
+
+  /** Espera del único reintento por 429/503. Inyectable para pruebas; por defecto, un temporizador. */
+  sleep?: (ms: number) => Promise<void>;
 };
 
 /**
@@ -137,24 +140,36 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
 
   // El diagnóstico interno de observe no se publica: viaja con la observación fallida como causa cerrada, y el
   // worker lo añade a su diagnóstico interno junto al código de fallo.
-  const diagnostics: PublicAuditV2BrowserObservationDiagnostic[] = [];
+  const proxyUrl = deps.proxyUrl;
+  let diagnostics: PublicAuditV2BrowserObservationDiagnostic[] = [];
   let observation: PublicAuditV2BrowserObservation;
   try {
-    observation = await deps.observe({
-      targetUrl: input.targetUrl,
-      proxyUrl: deps.proxyUrl,
-      timeoutMs: input.budget.timeoutMs,
-      signal: new AbortController().signal,
-      onDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
-      ...(deps.writeProgressLine === undefined ? {} : {
-        onPhase: (event: PublicAuditV2BrowserPhaseEvent) => deps.writeProgressLine?.(serializePublicAuditV2BrowserProgressLine(input.requestId, event)),
-      }),
-      afterObserve,
-      ...(cookieless === undefined ? {} : { cookieless }),
-      legitimateInterestOptions: input.legitimateInterestOptions === true,
-      consentStage: input.consentStage === true,
-      consentNotice: resolvePublicAuditV2ConsentNoticeEnabled(process.env),
-    });
+    const observeOnce = (afterObserveForRun: PublicAuditV2AfterObserve | undefined) => {
+      diagnostics = [];
+      const runDiagnostics = diagnostics;
+      return deps.observe({
+        targetUrl: input.targetUrl,
+        proxyUrl,
+        timeoutMs: input.budget.timeoutMs,
+        signal: new AbortController().signal,
+        onDiagnostic: (diagnostic) => runDiagnostics.push(diagnostic),
+        ...(deps.writeProgressLine === undefined ? {} : {
+          onPhase: (event: PublicAuditV2BrowserPhaseEvent) => deps.writeProgressLine?.(serializePublicAuditV2BrowserProgressLine(input.requestId, event)),
+        }),
+        afterObserve: afterObserveForRun,
+        ...(cookieless === undefined ? {} : { cookieless }),
+        legitimateInterestOptions: input.legitimateInterestOptions === true,
+        consentStage: input.consentStage === true,
+        consentNotice: resolvePublicAuditV2ConsentNoticeEnabled(process.env),
+      });
+    };
+    observation = await observeOnce(afterObserve);
+    // Un 429 o 503 es el sitio pidiendo que esperemos, no la página real: un único reintento acotado antes de rendirse.
+    const wait = retryDelayMs(diagnostics);
+    if (wait !== null && observation.status !== "failed") {
+      await (deps.sleep ?? defaultSleep)(wait);
+      observation = await observeOnce(input.afterReject === true ? deps.createAfterObserve?.(input) : undefined);
+    }
   } catch (error) {
     // Un error de Chromium se reporta con su código cerrado (sección 22.5 de la spec); el resto sigue como fallo de ejecución.
     return fail(deps, [chromiumFailureCodeOf(error) ?? "runtime_failed"], PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.runtimeFailed);
@@ -247,6 +262,22 @@ async function runAccessibility(
   }
   deps.writeLine(line);
   return PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success;
+}
+
+/** Espera máxima antes del único reintento por 429/503 y la que se usa si el sitio no indica `Retry-After`. */
+export const PUBLIC_AUDIT_V2_LOAD_RETRY_MAX_WAIT_MS = 20_000;
+export const PUBLIC_AUDIT_V2_LOAD_RETRY_DEFAULT_WAIT_MS = 15_000;
+
+/** `null` si la carga no pide reintento; si no, la espera acotada. Solo 429/503 con la red ya en reposo. */
+export function retryDelayMs(diagnostics: readonly PublicAuditV2BrowserObservationDiagnostic[]): number | null {
+  const detail = diagnostics.find((item) => item.pageLoad === "incomplete")?.loadDetail;
+  if (detail === undefined || (detail.statusCode !== 429 && detail.statusCode !== 503)) return null;
+  if (detail.retryAfterSeconds === undefined) return PUBLIC_AUDIT_V2_LOAD_RETRY_DEFAULT_WAIT_MS;
+  return Math.min(detail.retryAfterSeconds * 1000, PUBLIC_AUDIT_V2_LOAD_RETRY_MAX_WAIT_MS);
+}
+
+function defaultSleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 /** Adjunta la causa interna de navegación a un fallo `failed`; el resto de observaciones no cambian. */

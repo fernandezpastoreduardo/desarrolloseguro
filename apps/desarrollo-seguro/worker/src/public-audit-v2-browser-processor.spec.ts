@@ -100,7 +100,15 @@ const signal = () => new AbortController().signal;
 const NO_NOTICE_CAPTURE = {
   snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document" as const, nodes: [] }] },
   controlNodes: [],
-  noticeProbe: { status: "read" as const, observedMs: 6000, firstVisibleMs: null, withoutScrolling: null, options: [], cookieFirstSeen: [] },
+  noticeProbe: { status: "read" as const, observedMs: 6000, firstVisibleMs: null, withoutScrolling: null, options: [], unclassifiedOverlay: false, cookieFirstSeen: [] },
+};
+/** Dos cargas con aviso visible a los 800 ms y la cookie de analítica vista después (dictamen 44: tecnologías tras el aviso). */
+const NOTICE_THEN_COOKIE_CAPTURE = {
+  ...NO_NOTICE_CAPTURE,
+  noticeProbe: {
+    status: "read" as const, observedMs: 6000, firstVisibleMs: 800, withoutScrolling: true, options: ["accept" as const, "reject" as const],
+    unclassifiedOverlay: false, cookieFirstSeen: [{ name: "_sa", domain: "stats.example.net", atMs: 1500 }],
+  },
 };
 const NO_NOTICE_CONSENT = {
   consentStage: true as const,
@@ -451,9 +459,10 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
   });
 
   describe("almacenamiento antes de elegir y tras el rechazo (LOTE4B)", () => {
-    const run = async (afterReject: PublicAuditV2BrowserObservation["afterReject"]) => {
+    // Cada caso lleva su medición del aviso explícita: con control de rechazo localizado, el aviso se midió visible en las dos cargas.
+    const run = async (afterReject: PublicAuditV2BrowserObservation["afterReject"], capture: typeof NO_NOTICE_CAPTURE | typeof NOTICE_THEN_COOKIE_CAPTURE = NOTICE_THEN_COOKIE_CAPTURE) => {
       const { instance } = processor({ ...NO_NOTICE_CONSENT, afterReject: true,
-        observe: async () => observed({ cookies: [analyticsCookie], afterReject, consentStageCapture: NO_NOTICE_CAPTURE }) });
+        observe: async () => observed({ cookies: [analyticsCookie], afterReject, consentStageCapture: capture }) });
       const result = await instance.execute(CLAIM, signal()) as unknown as {
         report: { findings: Array<{ findingCode: string; classification: string; severity: string }> };
       };
@@ -471,12 +480,26 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
       ]);
     });
 
-    it.each(["control_not_found", "control_ambiguous", "click_not_applied", "click_uncertain"] as const)(
-      "%s: sin rechazo aplicado y verificado solo queda la de antes de elegir",
+    it.each(["control_ambiguous", "click_not_applied"] as const)(
+      "%s: con aviso visible medido en las dos cargas, solo queda la de antes de elegir",
       async (status) => {
         expect(await run({ status })).toEqual([["tracking_storage_before_choice", "grave"]]);
       },
     );
+
+    it.each(["control_not_found", "click_uncertain"] as const)(
+      "%s: sin aviso medido y sin control localizado, solo queda la de antes de elegir",
+      async (status) => {
+        expect(await run({ status }, NO_NOTICE_CAPTURE)).toEqual([["tracking_storage_before_choice", "grave"]]);
+      },
+    );
+
+    it("con el aviso sin medir (sin sonda), lo previo no se acredita", async () => {
+      const { instance } = processor({ ...NO_NOTICE_CONSENT, afterReject: true,
+        observe: async () => observed({ cookies: [analyticsCookie], afterReject: { status: "control_ambiguous" }, consentStageCapture: { ...NO_NOTICE_CAPTURE, noticeProbe: { ...NO_NOTICE_CAPTURE.noticeProbe, status: "failed" as const } } }) });
+      const result = await instance.execute(CLAIM, signal()) as unknown as { report: { findings: Array<{ findingCode: string; classification: string }> } };
+      expect(result.report.findings.filter(({ classification }) => classification === "legal")).toEqual([]);
+    });
   });
 
   describe("opciones de interés legítimo (pieza A)", () => {
@@ -676,7 +699,7 @@ describe("createPublicAuditV2BrowserProcessor consent stage request (T2b, tarea 
   });
 
   it("with the notice probe present in both loads, the report carries consentNotice; without it the key is absent", async () => {
-    const PROBE = { status: "read" as const, observedMs: 6000, firstVisibleMs: 800, withoutScrolling: true, options: ["accept" as const, "reject" as const], unclassifiedOverlay: false, cookieFirstSeen: [] };
+    const PROBE = { status: "read" as const, observedMs: 6000, firstVisibleMs: 800, withoutScrolling: true, options: ["accept" as const, "reject" as const], cookieFirstSeen: [] };
     const withProbe = { ...CAPTURE, noticeProbe: PROBE };
     const run = async (capture: typeof CAPTURE) => {
       const { instance } = processor({
