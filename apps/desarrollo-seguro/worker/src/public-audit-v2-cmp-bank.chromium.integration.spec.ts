@@ -29,6 +29,8 @@ type BankCase = { manager: string; variant: CmpBankVariant; language: CmpBankLan
 const WITH_REJECT: ReadonlySet<CmpBankVariant> = new Set<CmpBankVariant>([
   "rechazo-primera-capa", "iframe-mismo-origen", "iframe-otro-origen", "shadow-abierto", "shadow-cerrado", "aparicion-tardia",
   "oculto-a-robots",
+  // Segunda capa (CMPLAB): «Configurar» se abre y el panel ofrece un «Rechazar» global explícito.
+  "rechazo-tras-configurar",
 ]);
 
 function expectedStatus({ manager, variant }: BankCase): "applied" | "control_not_found" | "capture_failed" {

@@ -94,7 +94,7 @@ export type ConsentStageCaptureIssueCode = (typeof CONSENT_STAGE_CAPTURE_ISSUE_C
 
 const CAPTURE_REQUIRED_KEYS = ["snapshot", "controlNodes"] as const;
 const CAPTURE_OPTIONAL_KEYS = ["policyLinks", "noticeProbe", "floatingCookieNotice"] as const;
-const NOTICE_PROBE_KEYS = ["status", "observedMs", "firstVisibleMs", "withoutScrolling", "options", "cookieFirstSeen"] as const;
+const NOTICE_PROBE_KEYS = ["status", "observedMs", "firstVisibleMs", "withoutScrolling", "options", "unclassifiedOverlay", "cookieFirstSeen"] as const;
 const NOTICE_PROBE_COOKIE_KEYS = ["name", "domain", "atMs"] as const;
 const POLICY_LINK_KEYS = ["href", "text", "location"] as const;
 const READ_FAILURE_KEYS = ["readFailure"] as const;
@@ -137,7 +137,7 @@ function checkNoticeProbe(value: unknown, issues: Issues): void {
   const isMs = (v: unknown): boolean => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= MAX_NOTICE_PROBE_MS;
   const valid = (value.status === "read" || value.status === "failed") && isMs(value.observedMs) &&
     (value.firstVisibleMs === null || isMs(value.firstVisibleMs)) &&
-    (value.withoutScrolling === null || typeof value.withoutScrolling === "boolean") &&
+    (value.withoutScrolling === null || typeof value.withoutScrolling === "boolean") && typeof value.unclassifiedOverlay === "boolean" &&
     Array.isArray(value.options) && value.options.every((o) => (NOTICE_PROBE_OPTIONS as readonly unknown[]).includes(o)) &&
     new Set(value.options).size === value.options.length &&
     (value.firstVisibleMs !== null || (value.withoutScrolling === null && value.options.length === 0));

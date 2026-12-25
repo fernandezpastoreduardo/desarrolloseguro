@@ -662,7 +662,7 @@ describe("createPublicAuditV2BrowserProcessor consent stage request (T2b, tarea 
   });
 
   it("with the notice probe present in both loads, the report carries consentNotice; without it the key is absent", async () => {
-    const PROBE = { status: "read" as const, observedMs: 6000, firstVisibleMs: 800, withoutScrolling: true, options: ["accept" as const, "reject" as const], cookieFirstSeen: [] };
+    const PROBE = { status: "read" as const, observedMs: 6000, firstVisibleMs: 800, withoutScrolling: true, options: ["accept" as const, "reject" as const], unclassifiedOverlay: false, cookieFirstSeen: [] };
     const withProbe = { ...CAPTURE, noticeProbe: PROBE };
     const run = async (capture: typeof CAPTURE) => {
       const { instance } = processor({

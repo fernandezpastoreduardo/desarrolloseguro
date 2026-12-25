@@ -8,6 +8,10 @@
  * - Una carga sin sonda o con lectura fallida: `undetermined` (sin discordancia).
  * - `yes` en una y `no` en la otra: `undetermined` con `loadsAgree: false`.
  * - `yes` en las dos: instante mayor, «sin desplazarse» solo si en las dos, opciones comunes.
+ * - Coherencia con los demás detectores (mismo catálogo y vocabulario): si la sonda no vio aviso pero el detector de controles
+ *   de la etapa localizó aceptar, rechazar o configurar con contexto de consentimiento, o el paso de rechazo localizó un control,
+ *   o había un elemento superpuesto con texto de cookies o privacidad sin clasificar, el resultado es `undetermined`: nunca
+ *   «no vimos ningún aviso» si algún detector vio señales. Con aviso visible, las opciones son la unión de ambos.
  * - Orden de las cookies: el de cada carga si coincide; si no, `undetermined`.
  */
 import type {
@@ -19,6 +23,8 @@ import { PUBLISHED_CONSENT_NOTICE_VERSION_V2 } from "@desarrolloseguro/core/publ
 import { nonExemptCategoryOf } from "./public-audit-non-exempt-cookie-categories.js";
 import type { TrackerCookieRecognizer } from "./privacy-tracker-catalog.js";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
+import { readConsentStageControls } from "./public-audit-v2-consent-stage-control-reading.js";
+import { COUNTED_CONSENT_CONTROL_KINDS } from "./public-audit-v2-consent-stage-types.js";
 import type { PublicAuditV2NoticeProbe } from "./public-audit-v2-notice-probe-types.js";
 
 type LoadReading =
@@ -35,11 +41,14 @@ type LoadReading =
 export function publishConsentNotice(
   loads: readonly [PublicAuditV2BrowserObservation, PublicAuditV2BrowserObservation],
   recognizer: TrackerCookieRecognizer,
+  rejectControlLocated = false,
 ): PublicAuditPublishedConsentNoticeV2 | undefined {
   const probes = loads.map(probeOf);
   if (probes.every((probe) => probe === undefined)) return undefined;
   const readings = loads.map((browser, index) => readLoad(browser, probes[index], recognizer));
-  return consolidate(readings[0]!, readings[1]!);
+  const result = consolidate(readings[0]!, readings[1]!);
+  // El paso de rechazo localizó un control: no puede decirse que no había aviso.
+  return result.visible === "no" && rejectControlLocated ? { ...UNDETERMINED(true) } : result;
 }
 
 function probeOf(browser: PublicAuditV2BrowserObservation): PublicAuditV2NoticeProbe | undefined {
@@ -64,15 +73,32 @@ function readLoad(
     .filter((cookie) => isTracking(cookie.name, cookie.domain))
     .map((cookie) => seenAt.get(`${cookie.name}\u0000${cookie.domain}`) ?? probe.observedMs);
   const firstTracking = trackingTimes.length === 0 ? null : Math.min(...trackingTimes);
+  const detected = detectorOptionsOf(browser);
+  if (probe.firstVisibleMs === null && (probe.unclassifiedOverlay || detected.length > 0)) return { visible: "undetermined" };
   const visible = probe.firstVisibleMs === null ? "no" : "yes";
   return {
     visible,
     observedMs: probe.observedMs,
     firstVisibleMs: probe.firstVisibleMs,
     withoutScrolling: probe.withoutScrolling,
-    options: probe.options,
+    options: NOTICE_OPTION_ORDER.filter((option) => probe.options.includes(option) || detected.includes(option)),
     trackingOrder: orderOf(firstTracking, probe.firstVisibleMs),
   };
+}
+
+const NOTICE_OPTION_ORDER = ["accept", "reject", "configure", "pay"] as const;
+
+/** Opciones que el detector de controles de la etapa (mismo vocabulario que el rechazo) localizó con contexto de consentimiento. */
+function detectorOptionsOf(browser: PublicAuditV2BrowserObservation): PublishedConsentNoticeOptionV2[] {
+  const capture = browser.consentStageCapture;
+  if (capture === undefined || !("controlNodes" in capture)) return [];
+  const { consentControls } = readConsentStageControls({ controlNodes: capture.controlNodes, viewport: null });
+  const found = new Set<PublishedConsentNoticeOptionV2>();
+  for (const kind of consentControls) {
+    if (!(COUNTED_CONSENT_CONTROL_KINDS as readonly string[]).includes(kind)) continue;
+    found.add(kind === "accept" ? "accept" : kind === "reject" ? "reject" : "configure");
+  }
+  return NOTICE_OPTION_ORDER.filter((option) => found.has(option));
 }
 
 function orderOf(firstTracking: number | null, firstVisible: number | null): PublishedConsentNoticeTrackingOrderV2 {
