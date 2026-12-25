@@ -13,7 +13,8 @@
  */
 import type { PublicAuditV2BrowserFailureCode } from "./public-audit-v2-browser-observation-types.js";
 import { readConsentStageControls } from "./public-audit-v2-consent-stage-control-reading.js";
-import { readConsentStageKeys } from "./public-audit-v2-consent-stage-key-reading.js";
+import type { PublishedConsentStageNoteV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
+import { readConsentStageKeys, type ConsentStageKeyReading } from "./public-audit-v2-consent-stage-key-reading.js";
 import type {
   ConsentStageCookiePolicyObservation,
   ConsentStageLoadObservation,
@@ -37,12 +38,28 @@ export function adaptConsentStageLoad(
     storageReadComplete: observation.storageReadComplete === true,
     nonExempt: keys.nonExempt,
     unrecognizedKeys: keys.unrecognizedKeys,
-    ...(keys.gaps.length === 0 ? {} : { notes: keys.gaps.map((gap) => `preference_${gap}` as const) }),
+    ...notesOf(keys),
     consentControls: controls.consentControls,
     contextlessConsentControls: controls.contextlessConsentControls,
     ambiguousCorroborated: observation.ambiguousCorroborated,
   };
 }
+
+function notesOf({ gaps, preferences }: ConsentStageKeyReading): Pick<ConsentStageLoadInput, "notes"> {
+  const notes: PublishedConsentStageNoteV2[] = [
+    ...gaps.map((gap) => `preference_${gap}` as const),
+    ...(preferences.length === 0 ? [] : ["web_preference_observed" as const]),
+    ...preferences.map((persistence) => PERSISTENCE_NOTES[persistence]),
+  ];
+  return notes.length === 0 ? {} : { notes };
+}
+
+const PERSISTENCE_NOTES = {
+  none: "web_preference_no_expiry",
+  session: "web_preference_session",
+  up_to_year: "web_preference_expires_within_year",
+  over_year: "web_preference_expires_over_year",
+} as const;
 
 function observationFailureOf(observation: ConsentStageLoadObservation): PublicAuditV2BrowserFailureCode | null {
   const browser = observation.browser;

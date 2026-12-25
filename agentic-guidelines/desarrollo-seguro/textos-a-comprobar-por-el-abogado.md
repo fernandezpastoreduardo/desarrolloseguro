@@ -239,13 +239,17 @@ Provisional, sin comprobar. Solo aparece si el navegador no puede descargar el p
 PROVISIONALES, sin dictamen. En la etapa de consentimiento, tras el texto del motivo:
 
 - «Al menos una clave con nombre de preferencia sigue sin reconocerse: su valor no se limita a una preferencia conocida.»
-- «…: no está asociada al dominio del propio sitio.»
-- «…: no se pudo descartar su envío a terceros.»
-- «…: no se observó que tenga una duración limitada.»
-- «…: no se pudo relacionar su valor con nada visible en la página.»
+- «Al menos una clave con nombre de preferencia sigue sin reconocerse: no está asociada al dominio del propio sitio.»
+- «Al menos una clave con nombre de preferencia sigue sin reconocerse: se observó enviada en una petición o no se pudo descartar.»
+- «Al menos una clave con nombre de preferencia sigue sin reconocerse: no se pudo relacionar su valor con nada visible en la página.»
+- «Al menos una clave con nombre de preferencia sigue sin reconocerse: cambió entre las dos cargas o no se pudo comparar.»
+- «Al menos una clave es una preferencia de la web, según lo observado: valor de una lista cerrada de preferencias, sin identificador, visible en la página, igual en las dos cargas y no observado en ninguna petición.»
+- «Esa preferencia se guarda en el almacenamiento local, sin caducidad.»
+- «Esa preferencia se conserva mientras dura la sesión del navegador.»
+- «Esa preferencia se guarda en una cookie que caduca en un año o antes.»
+- «Esa preferencia se guarda en una cookie que tarda más de un año en caducar.»
 
-Preguntas: ¿una preferencia en almacenamiento local (sin caducidad) cuenta como de duración limitada? ¿Vale el máximo de
-366 días? ¿Puede el catálogo técnico tratar reCAPTCHA como exento?
+Preguntas: ¿vale el catálogo técnico para reCAPTCHA como exento?
 
 ## Cabeceras que existen pero no protegen (2026-12-25, provisional)
 

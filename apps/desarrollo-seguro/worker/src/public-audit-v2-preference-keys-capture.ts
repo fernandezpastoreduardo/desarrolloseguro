@@ -1,7 +1,7 @@
 /**
  * Captura en el ejecutor de lo necesario para valorar preferencias (CLAVES, punto 2). Lee valores solo de las claves cuyo
  * nombre es candidato, los pasa en memoria a `assessPreferenceKeys` y devuelve solo nombres, dominios y códigos. También
- * recoge en memoria lo enviado a terceros para contrastarlo. Nada de esto se guarda ni se publica.
+ * recoge en memoria lo enviado en las peticiones de la carga para contrastarlo. Nada de esto se guarda ni se publica.
  */
 import type { Cookie, Page, Request } from "playwright";
 import type { PublicAuditV2BrowserWebStorageEntry } from "./public-audit-v2-browser-observation-types.js";
@@ -12,7 +12,7 @@ import {
   preferenceFamilyOf,
   type PreferenceKeyReading,
   type PreferenceVisibleState,
-  type ThirdPartyPayloads,
+  type SentPayloads,
 } from "./public-audit-v2-preference-keys.js";
 
 const MAX_PAYLOADS = 600;
@@ -21,9 +21,9 @@ const MAX_PAYLOAD_CHARS = 16_384;
 const MAX_VALUE_CHARS = 64;
 const MILLISECONDS_PER_DAY = 86_400_000;
 
-/** Recoge URL y cuerpo de las peticiones a otros hosts. Si algo no cabe, el contraste queda incompleto. */
-export class ThirdPartyPayloadRecorder {
-  private readonly payloads: { url: string; body: string | null }[] = [];
+/** Recoge URL, cuerpo y cabeceras de todas las peticiones de la carga. Si algo no cabe, el contraste queda incompleto. */
+export class SentPayloadRecorder {
+  private readonly pending: Promise<SentPayloads["payloads"][number] | null>[] = [];
   private complete = true;
 
   constructor(private readonly siteHostname: string) {}
@@ -32,26 +32,30 @@ export class ThirdPartyPayloadRecorder {
     page.on("request", (request) => this.record(request));
   }
 
-  snapshot(): ThirdPartyPayloads {
-    return { complete: this.complete, payloads: [...this.payloads] };
+  async snapshot(): Promise<SentPayloads> {
+    const read = await Promise.all(this.pending);
+    const payloads = read.filter((payload) => payload !== null);
+    return { complete: this.complete && payloads.length === read.length, payloads };
   }
 
   private record(request: Request): void {
     const url = request.url();
-    let hostname: string;
-    try {
-      hostname = new URL(url).hostname;
-    } catch {
-      this.complete = false;
-      return;
-    }
-    if (hostname === "" || hostBelongsToDomain(hostname, this.siteHostname)) return;
     const body = request.postData();
-    if (this.payloads.length >= MAX_PAYLOADS || url.length > MAX_PAYLOAD_CHARS || (body?.length ?? 0) > MAX_PAYLOAD_CHARS) {
+    if (this.pending.length >= MAX_PAYLOADS || url.length > MAX_PAYLOAD_CHARS || (body?.length ?? 0) > MAX_PAYLOAD_CHARS) {
       this.complete = false;
       return;
     }
-    this.payloads.push({ url, body });
+    // `allHeaders` incluye la cabecera Cookie. Si no se puede leer, esa petición deja el contraste incompleto.
+    this.pending.push(request.allHeaders().then((headers) => {
+      const hostname = new URL(url).hostname;
+      return {
+        url,
+        body,
+        cookieHeader: headers.cookie ?? null,
+        headerNames: Object.keys(headers),
+        firstParty: hostname !== "" && hostBelongsToDomain(hostname, this.siteHostname),
+      };
+    }).catch(() => null));
   }
 }
 
@@ -60,7 +64,7 @@ export async function collectPreferenceKeys(input: {
   cookies: readonly Cookie[];
   /** Claves ya enumeradas por la observación; solo se leen las del host de la página principal. */
   webStorage: readonly PublicAuditV2BrowserWebStorageEntry[];
-  sent: ThirdPartyPayloads;
+  sent: SentPayloads;
   siteHostname: string;
   now?: () => number;
 }): Promise<PreferenceKeyFinding[]> {

@@ -58,11 +58,14 @@ export function publishConsentStage(
 }
 
 
-/** Las notas solo acompañan a una etapa que no concluye por claves sin reconocer; unión de las dos cargas, en orden fijo. */
+/**
+ * Unión de las notas de las dos cargas, en orden fijo. Lo que faltó solo acompaña a una etapa que no concluye por claves sin
+ * reconocer; lo comprobado como preferencia de la web se dice siempre.
+ */
 function notesOf(decision: ConsentStageDecision, input: ConsentStageInput): PublishedConsentStageNoteV2[] {
-  if (!decision.motive.startsWith("unrecognized_")) return [];
+  const unrecognized = decision.motive.startsWith("unrecognized_");
   const present = new Set(input.loads.flatMap((load) => load.notes ?? []));
-  return PUBLISHED_CONSENT_STAGE_NOTES_V2.filter((note) => present.has(note));
+  return PUBLISHED_CONSENT_STAGE_NOTES_V2.filter((note) => present.has(note) && (unrecognized || !note.startsWith("preference_")));
 }
 
 function runStage<T>(stage: ConsentStageDiagnosticStage, run: () => T): StageOutcome<T> {

@@ -32,13 +32,21 @@ export const PUBLISHED_CONSENT_STAGE_MOTIVES_V2 = [
 ] as const;
 export type PublishedConsentStageMotiveV2 = (typeof PUBLISHED_CONSENT_STAGE_MOTIVES_V2)[number];
 
-/** Qué faltó a una clave con nombre de preferencia para dejar de ser «no reconocida» (CLAVES). Solo códigos. */
+/**
+ * Claves con nombre de preferencia (CLAVES): lo comprobado («preferencia de la web, según lo observado» y su persistencia) o
+ * lo que faltó para dejar de ser «no reconocida». Solo códigos, sin nombres ni valores.
+ */
 export const PUBLISHED_CONSENT_STAGE_NOTES_V2 = [
   "preference_value_not_preference",
   "preference_not_first_party",
-  "preference_third_party_sharing_not_excluded",
-  "preference_duration_unlimited",
+  "preference_sent_in_request",
   "preference_no_visible_match",
+  "preference_not_stable_between_loads",
+  "web_preference_observed",
+  "web_preference_no_expiry",
+  "web_preference_session",
+  "web_preference_expires_within_year",
+  "web_preference_expires_over_year",
 ] as const;
 export type PublishedConsentStageNoteV2 = (typeof PUBLISHED_CONSENT_STAGE_NOTES_V2)[number];
 

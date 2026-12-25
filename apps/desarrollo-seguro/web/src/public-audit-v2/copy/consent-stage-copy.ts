@@ -140,19 +140,26 @@ export const CONSENT_STAGE_MOTIVE_COPY: Readonly<Record<PublishedConsentStageMot
 };
 
 /**
- * Qué faltó a una clave con nombre de preferencia (CLAVES). Textos PROVISIONALES, sin dictamen: pendientes del abogado.
+ * Claves con nombre de preferencia (CLAVES): lo comprobado o lo que faltó. Textos PROVISIONALES, sin dictamen: pendientes
+ * del abogado. No las llaman exentas ni técnicas.
  */
 export const CONSENT_STAGE_NOTE_COPY: Readonly<Record<PublishedConsentStageNoteV2, string>> = {
   preference_value_not_preference:
     "Al menos una clave con nombre de preferencia sigue sin reconocerse: su valor no se limita a una preferencia conocida.",
   preference_not_first_party:
     "Al menos una clave con nombre de preferencia sigue sin reconocerse: no está asociada al dominio del propio sitio.",
-  preference_third_party_sharing_not_excluded:
-    "Al menos una clave con nombre de preferencia sigue sin reconocerse: no se pudo descartar su envío a terceros.",
-  preference_duration_unlimited:
-    "Al menos una clave con nombre de preferencia sigue sin reconocerse: no se observó que tenga una duración limitada.",
+  preference_sent_in_request:
+    "Al menos una clave con nombre de preferencia sigue sin reconocerse: se observó enviada en una petición o no se pudo descartar.",
   preference_no_visible_match:
     "Al menos una clave con nombre de preferencia sigue sin reconocerse: no se pudo relacionar su valor con nada visible en la página.",
+  preference_not_stable_between_loads:
+    "Al menos una clave con nombre de preferencia sigue sin reconocerse: cambió entre las dos cargas o no se pudo comparar.",
+  web_preference_observed:
+    "Al menos una clave es una preferencia de la web, según lo observado: valor de una lista cerrada de preferencias, sin identificador, visible en la página, igual en las dos cargas y no observado en ninguna petición.",
+  web_preference_no_expiry: "Esa preferencia se guarda en el almacenamiento local, sin caducidad.",
+  web_preference_session: "Esa preferencia se conserva mientras dura la sesión del navegador.",
+  web_preference_expires_within_year: "Esa preferencia se guarda en una cookie que caduca en un año o antes.",
+  web_preference_expires_over_year: "Esa preferencia se guarda en una cookie que tarda más de un año en caducar.",
 };
 
 /** Textos de interfaz del detalle técnico de la cabecera (registro técnico, D-UI-6). */

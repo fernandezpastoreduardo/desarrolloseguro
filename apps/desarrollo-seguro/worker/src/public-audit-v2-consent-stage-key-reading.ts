@@ -14,7 +14,8 @@ import type {
   ConsentStageCookiePolicyObservation,
   ConsentStageKeyRef,
 } from "./public-audit-v2-consent-stage-observation-types.js";
-import type { PreferenceGap, PreferenceKeyFinding } from "./public-audit-v2-preference-key-contract.js";
+import { preferenceFamilyOf } from "./public-audit-v2-preference-keys.js";
+import type { PreferenceGap, PreferenceKeyFinding, PreferencePersistence } from "./public-audit-v2-preference-key-contract.js";
 import type { UnrecognizedKeyDeclaration } from "./public-audit-v2-consent-stage-types.js";
 import type { NonExemptCookieCount } from "./public-audit-non-exempt-cookies-classifier.js";
 import { countNonExemptInstallations } from "./public-audit-v2-notice-two-loads-load-reading.js";
@@ -24,6 +25,8 @@ export type ConsentStageKeyReading = {
   readonly unrecognizedKeys: ReadonlyArray<{ readonly declaration: UnrecognizedKeyDeclaration }>;
   /** Qué faltó a las claves con nombre de preferencia que siguen sin reconocer. Solo códigos. */
   readonly gaps: readonly PreferenceGap[];
+  /** Persistencia de las que sí son preferencia de la web según lo observado. */
+  readonly preferences: readonly PreferencePersistence[];
 };
 
 /** `recognizer` es el catálogo del procesador: la única fuente de clasificación de la etapa (Q19). */
@@ -36,25 +39,30 @@ export function readConsentStageKeys(
   const keys = allKeyRefs(browser);
   const names = keys.map((key) => key.name);
   const preferences = preferenceFindingsOf(browser);
-  const remaining = keys
+  const unknown = keys
     .filter((key) => !recognizer.classifyTrackerCookie(key.name, key.domain, site).recognized)
-    .map((key) => ({ key, declaration: declarationOf(key, cookiePolicy) }))
+    .map((key) => ({ key, declaration: declarationOf(key, cookiePolicy), finding: preferences.get(identityOf(key)) }))
     // Una clave técnica documentada no es «sin catalogar», salvo que el sitio la declare como seguimiento.
-    .filter(({ key, declaration }) => declaration === "declared_tracking" || (!isDocumentedTechnicalKey(key, site, names) &&
-      preferences.get(identityOf(key))?.length !== 0));
-  const gaps = remaining.flatMap(({ key }) => preferences.get(identityOf(key)) ?? []);
+    .filter(({ key, declaration }) => declaration === "declared_tracking" || !isDocumentedTechnicalKey(key, site, names));
+  const observed = unknown.filter(({ declaration, finding }) =>
+    declaration !== "declared_tracking" && finding !== undefined && finding.missing.length === 0);
+  const remaining = unknown.filter((entry) => !observed.includes(entry));
+  // Un balanceador no es una preferencia: ni se anuncia como tal ni explica lo que le falta.
+  const isPreference = ({ key }: { key: TechnicalKeyObservation }): boolean => preferenceFamilyOf(key.name) !== "balancer";
+  const gaps = remaining.filter(isPreference).flatMap(({ finding }) => finding?.missing ?? []);
   return Object.freeze({
     nonExempt: countNonExemptInstallations(browser, recognizer),
     unrecognizedKeys: Object.freeze(remaining.map(({ declaration }) => Object.freeze({ declaration }))),
     gaps: Object.freeze([...new Set(gaps)]),
+    preferences: Object.freeze([...new Set(observed.filter(isPreference).map(({ finding }) => finding!.persistence))]),
   });
 }
 
 /** Preferencias valoradas en la carga, por origen, nombre y dominio. */
-function preferenceFindingsOf(browser: PublicAuditV2BrowserObservation): Map<string, PreferenceKeyFinding["missing"]> {
+function preferenceFindingsOf(browser: PublicAuditV2BrowserObservation): Map<string, PreferenceKeyFinding> {
   const capture = browser.consentStageCapture;
   const findings = capture !== undefined && "snapshot" in capture ? capture.preferenceKeys ?? [] : [];
-  return new Map(findings.map((finding) => [identityOf(finding), finding.missing]));
+  return new Map(findings.map((finding) => [identityOf(finding), finding]));
 }
 
 function identityOf({ source, name, domain }: { source: string; name: string; domain: string }): string {

@@ -27,26 +27,34 @@ exenta. Las URL de fuente se citan de memoria técnica y deben comprobarse antes
 ## 2. Nombre y contenido (preferencias)
 
 El nombre solo no basta. Se valoran las claves con nombre de tema (`theme`, `color-scheme`, `color-mode`, `dark-mode`),
-de idioma (`lang`, `language`, `locale`, `idioma`, `i18nextLng`, `pll_language`) y `ServerID`. Una preferencia deja de ser
-«no reconocida» solo si cumple todo:
+de idioma (`lang`, `language`, `locale`, `idioma`, `i18nextLng`, `pll_language`) y `ServerID`.
+
+Criterio de la central (dictamen 23): no se exige plazo, sino persistencia limitada a recordar la elección (finalidad). Una
+clave es «preferencia de la web, según lo observado» (no se llama exenta ni técnica) solo si **consta** todo:
 
 | Condición | Regla | Código si falta |
 |---|---|---|
-| Valor limitado | `light`, `dark`; `true`/`false` si el nombre dice `dark`; `es`, `en`, `ca`, `eu`, `gl`, `fr`, `de`, `it`, `pt` (con región) | `value_not_preference` |
+| Valor de una lista cerrada, sin identificador | `light`, `dark`; `true`/`false` si el nombre dice `dark`; `es`, `en`, `ca`, `eu`, `gl`, `fr`, `de`, `it`, `pt` (con región) | `value_not_preference` |
 | Primera parte | dominio del sitio | `not_first_party` |
-| Sin envío a terceros | contraste con URL y cuerpo de las peticiones observadas a otros hosts; si no se pudo recoger todo, falta | `third_party_sharing_not_excluded` |
-| Duración limitada | cookie de sesión o de 366 días como máximo, o `sessionStorage`. `localStorage` no caduca: falta | `duration_unlimited` |
+| No enviada en ninguna petición de las cargas, tampoco a la primera parte | URL, cuerpo, cabecera Cookie y nombres de cabecera; si no se pudo recoger todo, falta | `sent_in_request` |
 | Correspondencia visible | idioma igual a `html[lang]`; tema oscuro con marca en `html`/`body`; claro con marca o control de tema | `no_visible_match` |
+| Sin cambios entre las dos cargas | misma categoría en ambas; si en una no se pudo valorar, falta | `not_stable_between_loads` |
 
-`ServerID`: valor corto de etiqueta de servidor (`s1`, `web02`), cookie de sesión, primera parte y no enviado; sin
-correspondencia visible.
+La persistencia se muestra como dato y no descalifica: `localStorage` «sin caducidad»; cookie de sesión, de un año o menos,
+o de más de un año (se dice).
 
-- El valor se lee solo en memoria en el ejecutor. La observación transporta nombre, dominio y códigos; nunca el valor.
-- El catálogo de rastreadores va antes, y una clave declarada de seguimiento no se exime.
-- La etapa publica en `consentStage.notes` los códigos `preference_*` (sin nombres ni valores) cuando no concluye por
-  claves sin reconocer. Un informe sin notas es como antes.
-- Fallo al leer: no hay valoración y las claves siguen sin reconocer.
-- Límite conocido: un reenvío a terceros desde el servidor del propio sitio no es observable.
+Consecuencia del criterio de envío: el navegador manda las cookies de primera parte en cada petición posterior a su
+creación, así que una preferencia en cookie casi nunca pasa; en la práctica pasan las de almacenamiento web.
 
-Pendiente del abogado: los textos de las notas (provisionales), el máximo de 366 días y si una preferencia en
-`localStorage`, sin caducidad, puede considerarse de duración limitada. Hoy NO.
+`ServerID`: no es una preferencia. Valor corto de etiqueta de servidor (`s1`, `web02`), cookie de sesión, primera parte y
+no enviado a terceros (enviarse a su propio sitio es su función).
+
+- El valor se lee solo en memoria en el ejecutor. La observación transporta nombre, dominio, códigos, persistencia y la
+  categoría de la lista cerrada (dictamen 24 §3), que solo sirve para comparar las cargas y no se publica ni se guarda.
+- El catálogo de rastreadores va antes, y una clave declarada de seguimiento no pasa.
+- La etapa publica en `consentStage.notes`: `web_preference_*` siempre que algo pase, y `preference_*` cuando no concluye
+  por claves sin reconocer. Sin nombres ni valores.
+- Límites conocidos: un reenvío desde el servidor del propio sitio no es observable, y un envío con el valor transformado o
+  bajo otro nombre de parámetro puede no detectarse.
+
+Pendiente del abogado: los textos de las notas (provisionales).

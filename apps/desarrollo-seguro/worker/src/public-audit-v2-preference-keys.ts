@@ -2,20 +2,24 @@
  * Claves reconocibles por nombre y contenido (CLAVES, punto 2). Función pura sobre datos en memoria del ejecutor: recibe
  * el valor, decide y devuelve solo códigos cerrados. El valor no sale de este módulo: ni se guarda ni se publica.
  *
- * El nombre solo abre la comprobación. Una preferencia (tema o idioma) deja de ser «no reconocida» si: el valor está en una
- * lista cerrada, es de primera parte, no se observa enviado a terceros, tiene duración limitada y se corresponde con algo
- * visible. `SERVERID` (balanceador) exige además un valor corto de etiqueta de servidor y cookie de sesión.
+ * El nombre solo abre la comprobación. Una preferencia (tema o idioma) es «preferencia de la web, según lo observado» si
+ * consta que: el valor está en una lista cerrada, es de primera parte, no se observa enviado en ninguna petición (tampoco a
+ * la primera parte), se corresponde con algo visible y no cambia entre cargas (esto último se comprueba con las dos). La
+ * duración es un dato, no descalifica. `SERVERID` (balanceador) exige valor corto de etiqueta de servidor y cookie de
+ * sesión, y solo se contrasta con terceros: enviarse a su sitio es su función.
  */
 import { hostBelongsToDomain, normalizeCookieDomain, normalizeTrackerHostname } from "./privacy-tracker-host-match.js";
 import {
   MAX_PREFERENCE_KEYS,
+  PREFERENCE_CATEGORIES,
+  type PreferenceCategory,
   type PreferenceGap,
   type PreferenceKeyFinding,
   type PreferenceKeySource,
+  type PreferencePersistence,
 } from "./public-audit-v2-preference-key-contract.js";
 
-/** Duración máxima de una preferencia: 366 días. Criterio propio, pendiente del abogado. */
-export const MAX_PREFERENCE_LIFETIME_DAYS = 366;
+const DAYS_IN_YEAR = 366;
 
 export type PreferenceKeyReading = {
   readonly source: PreferenceKeySource;
@@ -35,10 +39,16 @@ export type PreferenceVisibleState = {
   readonly themeControl: boolean;
 };
 
-/** Lo que salió hacia terceros en la carga. `complete: false` si no se pudo recoger todo. */
-export type ThirdPartyPayloads = {
+/** Lo que salió en las peticiones de la carga. `complete: false` si no se pudo recoger todo. */
+export type SentPayloads = {
   readonly complete: boolean;
-  readonly payloads: ReadonlyArray<{ readonly url: string; readonly body: string | null }>;
+  readonly payloads: ReadonlyArray<{
+    readonly url: string;
+    readonly body: string | null;
+    readonly cookieHeader: string | null;
+    readonly headerNames: readonly string[];
+    readonly firstParty: boolean;
+  }>;
 };
 
 type Family = "theme" | "language" | "balancer";
@@ -70,12 +80,14 @@ export function preferenceFamilyOf(name: string): Family | null {
 export function assessPreferenceKeys(
   keys: readonly PreferenceKeyReading[],
   visible: PreferenceVisibleState,
-  sent: ThirdPartyPayloads,
+  sent: SentPayloads,
   siteHostname: string,
 ): PreferenceKeyFinding[] {
   const candidates = keys.flatMap((key) => {
     const family = preferenceFamilyOf(key.name);
-    return family === null ? [] : [{ key, family }];
+    // Un balanceador solo se valora como cookie de sesión: con caducidad no hay nada que afirmar de él.
+    const usable = family !== "balancer" || (key.source === "cookie" && key.lifetimeDays === null);
+    return family === null || !usable ? [] : [{ key, family }];
   });
   if (candidates.length > MAX_PREFERENCE_KEYS) return [];
   return candidates.map(({ key, family }) => Object.freeze({
@@ -83,6 +95,8 @@ export function assessPreferenceKeys(
     name: key.name,
     domain: key.domain,
     missing: Object.freeze(gapsOf(key, family, visible, sent, siteHostname)),
+    category: categoryOf(family, unquoted(key.value)),
+    persistence: persistenceOf(key),
   }));
 }
 
@@ -90,15 +104,14 @@ function gapsOf(
   key: PreferenceKeyReading,
   family: Family,
   visible: PreferenceVisibleState,
-  sent: ThirdPartyPayloads,
+  sent: SentPayloads,
   siteHostname: string,
 ): PreferenceGap[] {
   const value = unquoted(key.value);
   const gaps: PreferenceGap[] = [];
   if (!isAllowedValue(family, key.name, value)) gaps.push("value_not_preference");
   if (!isFirstParty(key.domain, siteHostname)) gaps.push("not_first_party");
-  if (!sent.complete || wasSent(sent, family, key.name, value)) gaps.push("third_party_sharing_not_excluded");
-  if (!hasLimitedDuration(key, family)) gaps.push("duration_unlimited");
+  if (!sent.complete || wasSent(sent, family, key.name, value)) gaps.push("sent_in_request");
   if (family !== "balancer" && !matchesVisible(family, value, visible)) gaps.push("no_visible_match");
   return gaps;
 }
@@ -121,11 +134,17 @@ function isFirstParty(domain: string, siteHostname: string): boolean {
   return hostBelongsToDomain(own, site) || (own.includes(".") && hostBelongsToDomain(site, own));
 }
 
-function hasLimitedDuration(key: PreferenceKeyReading, family: Family): boolean {
-  if (key.source === "session_storage") return true;
-  if (key.source === "local_storage") return false;
-  if (family === "balancer") return key.lifetimeDays === null;
-  return key.lifetimeDays === null || key.lifetimeDays <= MAX_PREFERENCE_LIFETIME_DAYS;
+function categoryOf(family: Family, value: string): PreferenceCategory | null {
+  if (family === "balancer") return null;
+  const lower = value.toLowerCase();
+  const candidate = family === "language" ? primarySubtag(lower) : lower;
+  return PREFERENCE_CATEGORIES.find((category) => category === candidate) ?? null;
+}
+
+function persistenceOf(key: PreferenceKeyReading): PreferencePersistence {
+  if (key.source === "local_storage") return "none";
+  if (key.source === "session_storage" || key.lifetimeDays === null) return "session";
+  return key.lifetimeDays > DAYS_IN_YEAR ? "over_year" : "up_to_year";
 }
 
 function matchesVisible(family: "theme" | "language", value: string, visible: PreferenceVisibleState): boolean {
@@ -144,18 +163,28 @@ function primarySubtag(language: string): string {
 }
 
 /**
- * `true` si algo enviado a un tercero puede llevar la preferencia: el nombre de la clave como parámetro, un parámetro
- * habitual de la familia con el mismo valor o, con nombres distintivos (8 caracteres o más), el nombre en cualquier parte.
+ * `true` si alguna petición puede llevar la preferencia: el nombre de la clave en la cabecera Cookie, en el nombre de otra
+ * cabecera o como parámetro; un parámetro habitual de la familia con el mismo valor o, con nombres distintivos (8
+ * caracteres o más), el nombre en cualquier parte de la URL o el cuerpo. `Accept-Language` es del navegador, no cuenta.
+ * El balanceador solo se contrasta con terceros.
  */
-function wasSent(sent: ThirdPartyPayloads, family: Family, name: string, value: string): boolean {
+function wasSent(sent: SentPayloads, family: Family, name: string, value: string): boolean {
   const wantedName = name.toLowerCase();
   const wantedValue = value.toLowerCase();
-  return sent.payloads.some(({ url, body }) => [queryOf(url), body ?? ""].some((part) => {
+  const observed = sent.payloads.filter((payload) => family !== "balancer" || !payload.firstParty);
+  return observed.some(({ url, body, cookieHeader, headerNames }) =>
+    cookieNames(cookieHeader).includes(wantedName) ||
+    headerNames.some((header) => header === wantedName || header === `x-${wantedName}`) ||
+    [queryOf(url), body ?? ""].some((part) => {
     const text = safeDecode(part).toLowerCase();
     if (wantedName.length >= 8 && (text.includes(wantedName) || safeDecode(url).toLowerCase().includes(wantedName))) return true;
     return [...new URLSearchParams(part)].some(([param, sentValue]) =>
       param.toLowerCase() === wantedName || (FAMILY_PARAMS[family].test(param) && sentValue.toLowerCase() === wantedValue));
   }));
+}
+
+function cookieNames(header: string | null): string[] {
+  return (header ?? "").split(";").map((pair) => pair.split("=")[0]!.trim().toLowerCase());
 }
 
 function queryOf(url: string): string {

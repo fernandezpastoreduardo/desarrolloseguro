@@ -32,7 +32,7 @@ import type { PublicAuditV2LiPanelReading } from "./public-audit-v2-li-options-t
 import { captureNoticeSnapshot } from "./public-audit-v2-notice-snapshot-capture.js";
 import type { PublicAuditV2NoticeSnapshot } from "./public-audit-v2-notice-snapshot.js";
 import { captureConsentStageForLoad } from "./public-audit-v2-consent-stage-capture-executor.js";
-import { collectPreferenceKeys, ThirdPartyPayloadRecorder } from "./public-audit-v2-preference-keys-capture.js";
+import { collectPreferenceKeys, SentPayloadRecorder } from "./public-audit-v2-preference-keys-capture.js";
 import type { PublicAuditV2ConsentStageCapture } from "./public-audit-v2-consent-stage-transport.js";
 import type { PublicAuditLunaVisionLoadV1 } from "@desarrolloseguro/core";
 import { captureLunaVisionLoadV1, type LunaVisionLoadCaptureResultV1 } from "./public-audit-luna-vision-capture-v1.js";
@@ -259,8 +259,8 @@ export async function observePublicAuditV2BeforeChoice(
     throwIfAborted(stop.signal);
     closeNewPagesExcept(context, page);
     tracker.attach(page);
-    // Solo en la etapa de consentimiento: lo enviado a terceros se guarda en memoria para contrastar las preferencias.
-    const sentRecorder = options.consentStage === true ? new ThirdPartyPayloadRecorder(requestedHostname) : undefined;
+    // Solo en la etapa de consentimiento: lo enviado se guarda en memoria para contrastar las preferencias.
+    const sentRecorder = options.consentStage === true ? new SentPayloadRecorder(requestedHostname) : undefined;
     sentRecorder?.attach(page);
     stage = "navigate";
     // Se espera la respuesta HTTP (commit) y no `load`, para distinguir una navegación sin respuesta de una carga que
@@ -310,7 +310,7 @@ export async function observePublicAuditV2BeforeChoice(
     const webStorage = await readWebStorage(page, counter);
     if (sentRecorder !== undefined && consentStageCapture !== undefined && "snapshot" in consentStageCapture) {
       consentStageCapture = await withPreferenceKeys(consentStageCapture, {
-        page, cookies: rawCookies, webStorage, sent: sentRecorder.snapshot(), siteHostname: requestedHostname,
+        page, cookies: rawCookies, webStorage, sent: await sentRecorder.snapshot(), siteHostname: requestedHostname,
       }, stop.signal);
     }
     // F0: lectura del panel antes de cualquier elección. Va antes de la medición sin cookies, que recarga la página.

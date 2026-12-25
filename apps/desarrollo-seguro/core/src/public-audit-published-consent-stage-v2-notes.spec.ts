@@ -5,12 +5,12 @@ const stage = { status: "indeterminate", motive: "unrecognized_undeclared" } as 
 
 describe("notas de la etapa de consentimiento (CLAVES)", () => {
   it("acepta códigos cerrados sin repetir", () => {
-    const notes = ["preference_duration_unlimited", "preference_no_visible_match"];
+    const notes = ["preference_sent_in_request", "preference_no_visible_match"];
     expect(parseOptionalPublishedConsentStageV2({ consentStage: { ...stage, notes } }).consentStage)
       .toEqual({ ...stage, notes });
   });
 
-  it.each([[[]], [["texto libre"]], [["preference_duration_unlimited", "preference_duration_unlimited"]], ["x"]])(
+  it.each([[[]], [["texto libre"]], [["preference_sent_in_request", "preference_sent_in_request"]], ["x"]])(
     "rechaza %j", (notes) => {
       expect(() => parseOptionalPublishedConsentStageV2({ consentStage: { ...stage, notes } })).toThrow();
     });

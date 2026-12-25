@@ -25,7 +25,9 @@ import { PUBLIC_AUDIT_V2_CONSENT_CONTROL_ROLES, type PublicAuditV2ConsentControl
 import { PUBLIC_AUDIT_V2_SAVE_CATEGORY_STATES } from "./public-audit-v2-consent-control-vocabulary.js";
 import {
   MAX_PREFERENCE_KEYS,
+  PREFERENCE_CATEGORIES,
   PREFERENCE_GAPS,
+  PREFERENCE_PERSISTENCES,
   PREFERENCE_KEY_SOURCES,
   type PreferenceKeyFinding,
 } from "./public-audit-v2-preference-key-contract.js";
@@ -91,7 +93,7 @@ export type ConsentStageCaptureIssueCode = (typeof CONSENT_STAGE_CAPTURE_ISSUE_C
 
 const CAPTURE_REQUIRED_KEYS = ["snapshot", "controlNodes"] as const;
 const CAPTURE_OPTIONAL_KEYS = ["policyLinks", "preferenceKeys"] as const;
-const PREFERENCE_KEY_KEYS = ["source", "name", "domain", "missing"] as const;
+const PREFERENCE_KEY_KEYS = ["source", "name", "domain", "missing", "category", "persistence"] as const;
 /** Mismo tope que los nombres de cookies y claves de la observación. */
 const MAX_PREFERENCE_NAME_CHARS = 256;
 const MAX_PREFERENCE_DOMAIN_CHARS = 253;
@@ -137,7 +139,9 @@ function isPreferenceKey(value: unknown): boolean {
   return isRecord(value) && hasExactKeys(value, PREFERENCE_KEY_KEYS) &&
     (PREFERENCE_KEY_SOURCES as readonly unknown[]).includes(value.source) &&
     isBoundedText(value.name, MAX_PREFERENCE_NAME_CHARS, true) && isBoundedText(value.domain, MAX_PREFERENCE_DOMAIN_CHARS) &&
-    Array.isArray(value.missing) && value.missing.every((gap) => (PREFERENCE_GAPS as readonly unknown[]).includes(gap));
+    Array.isArray(value.missing) && value.missing.every((gap) => (PREFERENCE_GAPS as readonly unknown[]).includes(gap)) &&
+    (value.category === null || (PREFERENCE_CATEGORIES as readonly unknown[]).includes(value.category)) &&
+    (PREFERENCE_PERSISTENCES as readonly unknown[]).includes(value.persistence);
 }
 
 /** Enlaces de la portada: arreglo acotado de candidatos http(s) absolutos, sin consulta, fragmento ni credenciales. */
