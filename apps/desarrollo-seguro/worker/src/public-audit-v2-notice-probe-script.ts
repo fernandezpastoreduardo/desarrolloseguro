@@ -25,7 +25,19 @@ const SCRIPT_BODY = `(function (cfg) {
   var textRx = /cookies?|consentimiento|consent|rgpd|gdpr/iu;
   var CONTROL = 'button, a[href], [role="button"], input[type="button"], input[type="submit"]';
   var isTop = window === window.top;
-  var state = { firstAt: null, inView: false, texts: [], frameFirstAt: null, frameTexts: [] };
+  // Raíces shadow cerradas: la sonda se instala antes que el código de la página y guarda la referencia que devuelve
+  // attachShadow para poder leerlas (solo lectura). Sin esto, un aviso en shadow cerrado quedaría como «sin aviso».
+  var closedRoots = new WeakMap();
+  try {
+    var originalAttach = Element.prototype.attachShadow;
+    Element.prototype.attachShadow = function (init) {
+      var root = originalAttach.call(this, init);
+      if (init && init.mode === "closed") closedRoots.set(this, root);
+      return root;
+    };
+  } catch (e) {}
+  function shadowOf(el) { return el.shadowRoot || closedRoots.get(el) || null; }
+  var state = { overlay: false, firstAt: null, inView: false, texts: [], frameFirstAt: null, frameTexts: [] };
   function visInfo(el) {
     var r = el.getBoundingClientRect();
     if (!(r.width >= 40 && r.height >= 20)) return null;
@@ -52,7 +64,8 @@ const SCRIPT_BODY = `(function (cfg) {
     var all = root.querySelectorAll("*");
     for (var i = 0; i < all.length; i++) {
       visit(all[i]);
-      if (all[i].shadowRoot && depth < 8) each(all[i].shadowRoot, visit, depth + 1);
+      var sr = shadowOf(all[i]);
+      if (sr && depth < 8) each(sr, visit, depth + 1);
     }
   }
   function controlTexts(container) {
@@ -80,7 +93,7 @@ const SCRIPT_BODY = `(function (cfg) {
       }
       if (depth < 8) {
         var all = root.querySelectorAll("*");
-        for (var j = 0; j < all.length; j++) if (all[j].shadowRoot) collect(all[j].shadowRoot, depth + 1);
+        for (var j = 0; j < all.length; j++) { var nested = shadowOf(all[j]); if (nested) collect(nested, depth + 1); }
       }
     }
     collect(container, 0);
@@ -124,6 +137,27 @@ const SCRIPT_BODY = `(function (cfg) {
       if (v.inView) state.inView = true;
       for (var i = 0; i < texts.length; i++) if (state.texts.indexOf(texts[i]) < 0 && state.texts.length < 64) state.texts.push(texts[i]);
     }, 0);
+    if (state.firstAt === null) overlayCheck();
+  }
+  var privRx = /cookies?|privacidad|privacy|consentimiento|consent|datos personales|rastre|tracking/iu;
+  var SKIP = { HEADER: 1, NAV: 1, FOOTER: 1, SCRIPT: 1, STYLE: 1, NOSCRIPT: 1 };
+  function overlayCheck() {
+    if (!document.body || state.overlay) return;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    (function walk(parent, depth) {
+      var kids = parent.children;
+      for (var i = 0; i < kids.length && !state.overlay; i++) {
+        var c = kids[i];
+        if (SKIP[c.tagName]) continue;
+        var pos = getComputedStyle(c).position;
+        if (pos === "fixed" || pos === "sticky") {
+          var r = c.getBoundingClientRect();
+          if ((r.width * r.height >= 0.1 * vw * vh || (r.width >= 0.6 * vw && r.height >= 40)) && visInfo(c) !== null &&
+              privRx.test((c.innerText || "").slice(0, 600)) && c.querySelector(CONTROL) !== null) state.overlay = true;
+        }
+        if (depth < 3) walk(c, depth + 1);
+      }
+    })(document.body, 0);
   }
   var scheduled = false;
   function schedule() {
@@ -138,7 +172,7 @@ const SCRIPT_BODY = `(function (cfg) {
   setTimeout(function () { clearInterval(timer); }, 60000);
   window[KEY] = {
     scanNow: function () { scan(); },
-    read: function () { return { isTop: isTop, firstAt: state.firstAt, inView: state.inView, texts: state.texts.slice(), frameFirstAt: state.frameFirstAt, frameTexts: state.frameTexts.slice() }; },
+    read: function () { return { overlay: state.overlay, isTop: isTop, firstAt: state.firstAt, inView: state.inView, texts: state.texts.slice(), frameFirstAt: state.frameFirstAt, frameTexts: state.frameTexts.slice() }; },
     visInfo: visInfo,
   };
 })`;

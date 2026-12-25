@@ -150,7 +150,7 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
         const browser = await withBrowserObservation(dependencies, claim, signal, measurement, onPhase);
         // Dos cargas de la etapa de consentimiento, solo con la bandera encendida. Con la lectura de política, su valor
         // publicable entra en el agregado (T5c, PR 1). Sin lectura o con la bandera apagada el informe no cambia.
-        const consent = dependencies.consentStage === true ? await observeConsentStage(dependencies, claim, signal) : undefined;
+        const consent = dependencies.consentStage === true ? await observeConsentStage(dependencies, claim, signal, browser.rejectControlLocated === true) : undefined;
         // La etapa de rendimiento es independiente: se ejecuta después de la observación y nunca cambia su resultado.
         const performance = await withPerformanceStage(dependencies, claim, signal, createId);
         closeBrowserPhases(progress, live, browser, consent);
@@ -245,6 +245,7 @@ async function observeConsentStage(
   dependencies: PublicAuditV2BrowserProcessorDependencies,
   claim: PublicAuditProcessorClaimV2,
   signal: AbortSignal,
+  rejectControlLocated: boolean,
 ): Promise<ObservedConsentStage> {
   const consentLoads = await observeConsentStageLoads(
     (url, stop, options) => dependencies.observeBeforeChoice(url, stop, { ...options, jobId: claim.jobId }),
@@ -268,6 +269,7 @@ async function observeConsentStage(
   const consentNotice = publishConsentNotice(
     [consentLoads.loads[0].browser, consentLoads.loads[1].browser],
     dependencies.catalog.classifier,
+    rejectControlLocated,
   );
   if (dependencies.readCookiePolicy === undefined) {
     return {
@@ -347,6 +349,8 @@ type BrowserOutcome = {
   progressCode: "completed" | "partial" | "failed";
   /** INC56: con la carga completa, el paso de rechazo buscó y no localizó ningún control. */
   rejectControlNotFound?: boolean;
+  /** El paso de rechazo localizó un control de rechazo (lo pulsó, lo encontró ambiguo o el clic no se aplicó). Lo usa la medición del aviso visible para no contradecirse. */
+  rejectControlLocated?: boolean;
   /** Resultado de la fase consent: `completed` si la lectura posterior al rechazo entró, `partial` si se pidió y no entró. */
   consentCode: "completed" | "partial" | "unavailable";
 };
@@ -478,7 +482,7 @@ async function withBrowserObservation(
     };
     return {
       capture: { ...measurement.capture, browser, browserAfterReject, ...liCapture }, progressCode: "completed",
-      consentCode: "completed", lastObservedAt: afterReject.observedAt,
+      consentCode: "completed", lastObservedAt: afterReject.observedAt, rejectControlLocated: true,
     };
   }
   // Con `afterReject` pedido, un estado no aplicado (o la ausencia de lectura) queda diagnosticado. No cambia el informe.
@@ -492,6 +496,7 @@ async function withBrowserObservation(
     ...(dependencies.afterReject === true && afterReject?.status === "control_not_found" && observation.pageLoad === "complete"
       ? { rejectControlNotFound: true }
       : {}),
+    ...(afterReject?.status === "control_ambiguous" || afterReject?.status === "click_not_applied" ? { rejectControlLocated: true } : {}),
     ...(afterRejectDiagnostic === undefined ? {} : { diagnostic: afterRejectDiagnostic }),
   };
 }
