@@ -64,7 +64,6 @@
   --ds-danger: #ff6a55;
   --ds-danger-bg: rgba(255, 106, 85, 0.07);
   --ds-danger-border: rgba(255, 106, 85, 0.3);
-  --ds-danger-chip-text: #ffb9ae;
   --ds-danger-chip-border: rgba(255, 106, 85, 0.4);
   --ds-danger-glow: rgba(255, 106, 85, 0.25);
   --ds-danger-inset: rgba(255, 106, 85, 0.15);
@@ -72,6 +71,8 @@
   --ds-danger-ink: #ffb9ae;
   // Texto grande e iconos de infracción: el rojo D7 en oscuro; en claro se oscurece para llegar al contraste sobre crema.
   --ds-danger-text: #ff6a55;
+  // Tinta de los mensajes de error (no son indicadores de infracción: deben cumplir AA en ambos temas).
+  --ds-error-ink: #ffb9ae;
 
   // Zona pantalla: siempre oscura, en ambos temas (§8.2).
   --ds-screen-text: #e8f3f1;
@@ -143,6 +144,7 @@
 
   --ds-danger-ink: #8a1d0e;
   --ds-danger-text: #9c2414;
+  --ds-error-ink: #8a1d0e;
 
   --ds-bg: #f7f1e8;
   --ds-grid-line: rgba(32, 35, 34, 0.06);

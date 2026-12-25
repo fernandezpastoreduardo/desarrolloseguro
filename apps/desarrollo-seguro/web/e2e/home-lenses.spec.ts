@@ -1,30 +1,8 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { E2E_ORIGIN } from "./support/e2e-origin.js";
+import { HOME_URL, serveStaticHome } from "./support/static-home.js";
 
 // Cinta de hallazgos y cinco lentes de la home estática (T6). La home la publica el globalSetup
-// (home-static-global-setup.mjs) en test-results/home-e2e; Vite solo sirve /app/.
-const ORIGIN = E2E_ORIGIN;
-const HOME_URL = `${ORIGIN}/desarrollo-seguro/`;
-const HOME_BUILD_DIRECTORY = "home-e2e";
-
-async function serveStaticHome(page: Page) {
-  const buildRoot = `${test.info().project.outputDir}/${HOME_BUILD_DIRECTORY}`;
-  await page.context().addCookies([{
-    name: "ds-first-entry-notice-dismissed",
-    value: "1",
-    url: `${ORIGIN}/`,
-    sameSite: "Lax",
-  }]);
-  await page.route(`${ORIGIN}/desarrollo-seguro/**`, async (route) => {
-    const pathname = new URL(route.request().url()).pathname;
-    await route.fulfill({ path: `${buildRoot}${pathname.endsWith("/") ? `${pathname}index.html` : pathname}` });
-  });
-  await page.route("**/app/assets/site-*.css", async (route) => {
-    const pathname = new URL(route.request().url()).pathname;
-    await route.fulfill({ path: `${buildRoot}/assets/${pathname.slice(pathname.lastIndexOf("/") + 1)}` });
-  });
-}
-
+// (home-static-global-setup.mjs); la sirve support/static-home.ts.
 async function openHome(browser: Browser, reducedMotion: "reduce" | "no-preference") {
   const context = await browser.newContext({ reducedMotion });
   const page = await context.newPage();

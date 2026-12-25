@@ -120,6 +120,7 @@ export const CONSENT_STAGE_MOTIVES = [
   "cookie_policy_located_unread", // caso J: política localizada pero no leída.
   "ambiguous_consent_control", // control ambiguo sin corroboración como único candidato (dictamen #13, 2.a).
   "consent_control_without_context", // control de consentimiento sin contexto y sin otro con contexto: no concluyente (dictamen #14, 14.1).
+  "reject_observation_not_evaluated", // control localizado sin rechazo observado: «No evaluado» (spec «No concluyente», CAP4). Lo publica el agregado, no la decisión.
 ] as const;
 export type ConsentStageMotive = (typeof CONSENT_STAGE_MOTIVES)[number];
 

@@ -2,7 +2,9 @@ import {
   parsePublicAuditPublishedReportV1,
   type PublicAuditPublishedReportV1,
 } from "./public-audit-published-report-v1.js";
+import type { PublicAuditPublishedLegalConsequenceV1 } from "./public-audit-published-report-legal-v1.js";
 import { PUBLIC_AUDIT_HEADERS_OBSERVATION_CAUSES_V2 } from "./public-audit-observation-causes-v2.js";
+import { parsePublicAuditDiagnosticsV1, type PublicAuditDiagnosticsV1 } from "./public-audit-diagnostics-v1.js";
 import { PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOL_FIELDS_V1 } from "./public-audit-tls-obsolete-protocols-v1.js";
 import {
   PUBLIC_AUDIT_TRANSPORT_HTTP_HOMEPAGE_KIND_V2,
@@ -73,9 +75,11 @@ export type PublicAuditPublishedLegitimateInterestOptionsV2 = {
 
 export type PublicAuditPublishedReportV2 = Omit<
   PublicAuditPublishedReportV1,
-  "policyVersion" | "finalHostname" | "score" | "factGroups" | "rubricVersion" | "rubric" | "timeline" | "coverage"
+  "policyVersion" | "finalHostname" | "score" | "factGroups" | "rubricVersion" | "rubric" | "timeline" | "coverage" | "legalConsequences"
 > & {
   policyVersion: typeof PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2;
+  /** Opcional (AMT2): la API v2 no lo sirve; los informes antiguos con cuantías siguen siendo válidos. */
+  legalConsequences?: PublicAuditPublishedLegalConsequenceV1[];
   finalHostname: string | null;
   finalScheme: "http" | "https" | null;
   causalGroupingVersion: typeof PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1;
@@ -145,10 +149,10 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       "profileVersion", "deterministicRulesVersion", "rubricVersion", "presentationCatalogVersion",
       "summaryCode", "status", "startedAt", "completedAt", "redirectChain", "timeline", "consentStates",
       "observations", "findings", "causalGroupingVersion", "factGroups", "score", "rubric", "sources",
-      "evidence", "recipientObservationStatus", "dataFlows", "legalConsequences", "coverage", "diagnostics",
+      "evidence", "recipientObservationStatus", "dataFlows", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "scoreV3"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+    if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "scoreV3", "legalConsequences"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
         input.rubricVersion !== "public-audit-rubric-v2" ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId ||
@@ -170,8 +174,8 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
     validatePublicDestination(input, navigationEvents);
     validatePublicMeasurements(input.deterministicMeasurements);
     validateCauseDiagnostics(input.timeline, input.coverage);
-    const v1Input = makeV1CompatibilityProjection(makePublicV1Projection(input));
-    const parsedV1 = parsePublicAuditPublishedReportV1(v1Input);
+    const v1Input = withLegalConsequencesForV1(makeV1CompatibilityProjection(makePublicV1Projection(input)), input);
+    const parsedV1 = parsePublicAuditPublishedReportV1(v1Input, { legalConsequencesOmitted: !Object.hasOwn(input, "legalConsequences") });
     const modelAdvisories = Object.hasOwn(input, "modelAdvisories")
       ? parsePublicAuditModelAdvisoriesV2(input.modelAdvisories, {
       evidenceRefs: parsedV1.evidence.map(({ evidenceRef }) => evidenceRef),
@@ -202,7 +206,8 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
         score.state === "not_evaluable" && rubric.reasonCode !== "essential_observation_incomplete") invalid();
 
     return {
-      ...parsedV1,
+      ...publishedV1Fields(parsedV1, input),
+      diagnostics: keepSkippedDiagnostics(parsedV1.diagnostics, input.diagnostics),
       timeline: input.timeline as PublicAuditPublishedReportV2["timeline"],
       coverage: input.coverage as PublicAuditPublishedReportV2["coverage"],
       findings,
@@ -265,10 +270,10 @@ function parseReport(
       "profileVersion", "deterministicRulesVersion", "rubricVersion", "presentationCatalogVersion",
       "summaryCode", "status", "startedAt", "completedAt", "redirectChain", "timeline", "consentStates",
       "observations", "findings", "causalGroupingVersion", "factGroups", "score", "rubric", "sources",
-      "evidence", "recipientObservationStatus", "dataFlows", "legalConsequences", "coverage", "diagnostics",
+      "evidence", "recipientObservationStatus", "dataFlows", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, v2Keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "scoreV3"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+    if (!hasExactKeys(input, v2Keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "scoreV3", "legalConsequences"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
         input.rubricVersion !== "public-audit-rubric-v2" ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId) invalid();
@@ -287,8 +292,8 @@ function parseReport(
         !sameStages(input.timeline, run.stages) || !sameJson(input.consentStates, run.consentStates) ||
         !sameCoverage(input.coverage, run.coverage) || !sameSources(input.sources, run.sources)) invalid();
 
-    const v1Input = makeV1CompatibilityProjection(makeV1Projection(input, run));
-    const parsedV1 = parsePublicAuditPublishedReportV1(v1Input);
+    const v1Input = withLegalConsequencesForV1(makeV1CompatibilityProjection(makeV1Projection(input, run)), input);
+    const parsedV1 = parsePublicAuditPublishedReportV1(v1Input, { legalConsequencesOmitted: !Object.hasOwn(input, "legalConsequences") });
     const modelAdvisories = Object.hasOwn(input, "modelAdvisories")
       ? parsePublicAuditModelAdvisoriesV2(input.modelAdvisories, {
       evidenceRefs: parsedV1.evidence.map(({ evidenceRef }) => evidenceRef),
@@ -347,7 +352,8 @@ function parseReport(
         score.state === "not_evaluable" && rubric.reasonCode !== "essential_observation_incomplete") invalid();
 
     return {
-      ...parsedV1,
+      ...publishedV1Fields(parsedV1, input),
+      diagnostics: keepSkippedDiagnostics(parsedV1.diagnostics, input.diagnostics),
       timeline: input.timeline as PublicAuditPublishedReportV2["timeline"],
       coverage: input.coverage as PublicAuditPublishedReportV2["coverage"],
       findings,
@@ -524,13 +530,41 @@ function projectCoverageDiagnostics(input: unknown): unknown {
   };
 }
 
+/**
+ * La vista v1 proyecta la omisión por diseño como un fallo para validar la composición; el informe v2 conserva el
+ * efecto propio `stage_skipped`. Un fallo real de esa misma etapa se mantiene tal cual.
+ */
+function keepSkippedDiagnostics(v1: PublicAuditDiagnosticsV1, input: unknown): PublicAuditDiagnosticsV1 {
+  // Solo se valida lo que aporta el efecto nuevo; el resto sigue la proyección tolerante de siempre.
+  if (!isPlainRecord(input) || !Array.isArray(input.diagnostics)) return v1;
+  const rawItems = input.diagnostics.filter(isPlainRecord);
+  const skippedRaw = rawItems.filter(({ effect }) => effect === "stage_skipped");
+  if (skippedRaw.length === 0) return v1;
+  const skipped = parsePublicAuditDiagnosticsV1({
+    policyVersion: "public-audit-diagnostics-v1", diagnostics: skippedRaw, limitations: [],
+  }).diagnostics;
+  const failedStages = new Set(rawItems.filter(({ effect }) => effect === "stage_failed").map(({ stage }) => stage));
+  return {
+    ...v1,
+    diagnostics: [
+      ...v1.diagnostics.filter(({ stage, code, effect }) => !(effect === "stage_failed" && code === "assessment_incomplete" &&
+        skipped.some((item) => item.stage === stage) && !failedStages.has(stage))),
+      ...skipped,
+    ],
+  };
+}
+
 /** Projects the specific V2 cause into V1's single generic diagnostic slot for compatibility validation. */
 function projectDiagnosticsForV1(diagnostics: unknown): unknown {
   if (!isPlainRecord(diagnostics) || !Array.isArray(diagnostics.diagnostics)) return diagnostics;
   const projected = new Map<string, Record<string, unknown>>();
   for (const diagnostic of diagnostics.diagnostics) {
     if (!isPlainRecord(diagnostic) || typeof diagnostic.stage !== "string") continue;
-    const item: Record<string, unknown> = { ...diagnostic, code: "assessment_incomplete" };
+    // V1 no conoce la omisión por diseño: su vista de compatibilidad usa la forma de fallo que ya acepta la etapa.
+    const item: Record<string, unknown> = {
+      ...diagnostic, code: "assessment_incomplete",
+      ...(diagnostic.effect === "stage_skipped" ? { effect: "stage_failed" } : {}),
+    };
     const key = `${item.stage}:${item.code}:${item.effect}:${item.controlId ?? ""}`;
     projected.set(key, item);
   }
@@ -886,6 +920,19 @@ function compareCanonicalKeys(left: string, right: string): number {
   });
   if (localeOrder !== 0) return localeOrder;
   return left < right ? -1 : left > right ? 1 : 0;
+}
+
+/** AMT2: sin `legalConsequences` en el informe, el parser V1 recibe una lista vacía y no exige consecuencias. */
+function withLegalConsequencesForV1(projection: Record<string, unknown>, input: Record<string, unknown>): Record<string, unknown> {
+  return { ...projection, legalConsequences: Object.hasOwn(input, "legalConsequences") ? input.legalConsequences : [] };
+}
+
+/** Quita `legalConsequences` del resultado V2 cuando el informe no lo traía (nunca se inventa una lista vacía). */
+function publishedV1Fields(parsed: PublicAuditPublishedReportV1, input: Record<string, unknown>): PublicAuditPublishedReportV1 {
+  if (Object.hasOwn(input, "legalConsequences")) return parsed;
+  const { legalConsequences, ...withoutLegal } = parsed;
+  void legalConsequences;
+  return withoutLegal as PublicAuditPublishedReportV1;
 }
 
 function hasExactKeys(input: Record<string, unknown>, keys: readonly string[], optional: readonly string[] = []): boolean {

@@ -28,6 +28,7 @@ import { projectPublicAuditNavigationFactsToEventsV1 } from "./public-audit-navi
 import { composePublicAuditRunV2, type PublicAuditRunComposerV2Result } from "./public-audit-run-composer-v2.js";
 import { composePublicAuditReportV2 } from "./public-audit-report-composer-v2.js";
 import type { ConsentBrowserCauseV2 } from "./public-audit-v2-consent-browser-cause.js";
+import { nonConclusiveConsentOf } from "./public-audit-v2-consent-non-conclusive.js";
 import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 
 export type PublicAuditBaselineAggregateInputV2 = {
@@ -61,6 +62,8 @@ export type PublicAuditBaselineAggregateInputV2 = {
 };
 
 const UNREACHED = "capture_observation_incomplete";
+/** Causa de la etapa «Análisis asistido» omitida en esta versión (sin Luna). */
+const ASSISTED_ANALYSIS_NOT_AVAILABLE = "assisted_analysis_not_available";
 
 function consentStageCauseOf(motive: string, browserCause: ConsentBrowserCauseV2 | undefined): string {
   return motive === "observation_failed" && browserCause !== undefined ? browserCause : `consent_${motive}`;
@@ -86,6 +89,18 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     (!rejectObservationRequired || capture.browserAfterReject !== undefined) && baselineObserved;
   const consentComplete = browserComplete && consent.status !== "indeterminate";
   const essentialComplete = checksComplete && consentComplete;
+  // Luna está fuera del MVP: es una etapa informativa de peso cero. Con la observación esencial completa el run es
+  // `complete`; Luna no vuelve provisional la nota (dictamen 37 §8).
+  const runStatus = essentialComplete ? "complete" as const : "incomplete" as const;
+  // La captura completa (aceptación y retirada) no la observa el navegador: la etapa queda incompleta y se declara en la
+  // cobertura. Solo con la etapa de consentimiento publicada: con la bandera apagada el agregado no cambia.
+  const captureGap = { controlId: "DS-CAPTURE-01", stage: "capture" as const, causeCode: input.captureCauseCode ?? UNREACHED };
+  // Consentimiento «no concluyente» (CAP4): la nota V3 se calcula con las partes medidas, provisional y sin sello. Solo si
+  // la captura del navegador y los checks están completos; el `run` (observación esencial, etapa y causas) no cambia.
+  const nonConclusive = consent !== undefined && baselineObserved && checksComplete &&
+    input.captureCauseCode === undefined && capture.browser !== undefined
+    ? nonConclusiveConsentOf(consent, capture.browserAfterReject !== undefined)
+    : null;
   // Sin etapa publicada la causa del consentimiento es la genérica de siempre; con etapa, la del navegador o la de la etapa.
   const consentCause = consent === undefined ? UNREACHED
     : browserComplete ? consentStageCauseOf(consent.motive, input.consentObservationCause)
@@ -102,7 +117,9 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     checksComplete
       ? { stage: "deterministic_checks", state: "complete" }
       : { stage: "deterministic_checks", state: "incomplete", causeCode: "baseline_source_unavailable" },
-    { stage: "luna_analysis", state: "skipped", causeCode: UNREACHED },
+    // Luna está fuera de esta versión: su causa es propia y no la de la captura (texto aprobado en
+    // textos-a-comprobar-por-el-abogado.md). Los informes antiguos con la causa de captura siguen siendo válidos.
+    { stage: "luna_analysis", state: "skipped", causeCode: ASSISTED_ANALYSIS_NOT_AVAILABLE },
     { stage: "persistence", state: "complete" },
   ];
   const composeRun = (sources: PublicAuditRunV2["sources"]): PublicAuditRunComposerV2Result => composePublicAuditRunV2({
@@ -113,9 +130,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     hostname: capture.requestedHostname,
     startedAt: input.startedAt,
     completedAt: input.completedAt,
-    // El contrato exige Luna completo para `status: "complete"`; con Luna fuera del MVP el estado queda `incomplete` y la
-    // observación esencial puede ser `complete` (lo que usa scoreV3).
-    status: "incomplete",
+    status: runStatus,
     profileVersion: PROFILE_VERSION,
     deterministicRulesVersion: RULES_VERSION,
     lunaModelVersion: null,
@@ -130,7 +145,10 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     observations: [],
     coverage: {
       observedControlIds: [],
-      unobserved: consentComplete ? [] : [{ controlId: "DS-CONSENT-01", stage: "consent", causeCode: consentCause }],
+      unobserved: [
+        ...(consentComplete ? [] : [{ controlId: "DS-CONSENT-01", stage: "consent" as const, causeCode: consentCause }]),
+        ...(consent === undefined ? [] : [captureGap]),
+      ],
       essentialObservationStatus: essentialComplete ? "complete" : "incomplete",
     },
   });
@@ -223,8 +241,9 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     legalConsequences: legal.legalConsequences,
     diagnostics: { policyVersion: "public-audit-diagnostics-v1", diagnostics: [], limitations: [] },
     limitations: [],
-    summaryCode: summaryCodeFor(findings),
-    ...(consent === undefined ? {} : { consentStage: consent }),
+    summaryCode: summaryCodeFor(findings, runStatus),
+    ...(consent === undefined ? {} : { consentStage: nonConclusive?.publishedStage ?? consent }),
+    ...(nonConclusive === null ? {} : { scoreObservationComplete: true }),
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
   }, createPublicAuditCausalValidationV1());
   return { run, captureFacts: runComposition.captureFacts, report };
@@ -234,10 +253,11 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
  * Only accredited findings define the summary. An accredited legal violation is the summary whenever one exists; the
  * other accredited findings never downgrade it. Candidates (pending legal review) never change the summary.
  */
-function summaryCodeFor(findings: readonly PublicAuditFindingV1[]) {
+function summaryCodeFor(findings: readonly PublicAuditFindingV1[], status: "complete" | "incomplete") {
   const accredited = findings.filter(({ status }) => status === "accredited");
   if (accredited.some(({ classification, certainty }) => classification === "legal" && certainty === "confirmed")) {
     return "confirmed_legal_violation" as const;
   }
-  return accredited.length > 0 ? "accredited_findings" as const : "audit_incomplete" as const;
+  if (accredited.length > 0) return "accredited_findings" as const;
+  return status === "complete" ? "audit_complete" as const : "audit_incomplete" as const;
 }

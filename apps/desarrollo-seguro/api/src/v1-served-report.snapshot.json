@@ -1,0 +1,186 @@
+{
+  "id": "8d140e17-68d6-489a-b451-7e87408187ae",
+  "hostname": "example.com",
+  "profileVersion": "domain-v5",
+  "scannerVersion": "domain-v5-network-adapter-2",
+  "vantage": "same_vps",
+  "trigger": "scheduled",
+  "startedAt": "2026-11-03T10:00:00.000Z",
+  "completedAt": "2026-11-03T10:01:00.000Z",
+  "expiresAt": "2030-01-01T00:00:00.000Z",
+  "verdict": "inconclusive",
+  "globalAssessment": {
+    "policyVersion": "mvp-global-v3",
+    "legalViolationAccredited": true,
+    "weights": {
+      "ethics": 50,
+      "privacy": 50
+    },
+    "ethicsCoverage": {
+      "assessedCriteria": 0,
+      "totalCriteria": 8
+    },
+    "privacyCoverage": null,
+    "status": "scored",
+    "score": 0
+  },
+  "ethicsAssessment": {
+    "policyVersion": "domain-ethics-v6",
+    "score": null,
+    "assessedCriteria": 0,
+    "totalCriteria": 8,
+    "maturity": "preliminary",
+    "criteria": [
+      {
+        "id": "dns-integrity",
+        "label": "Resolución DNS",
+        "weight": 10,
+        "status": "unknown"
+      },
+      {
+        "id": "transport-security",
+        "label": "Seguridad del transporte TLS",
+        "weight": 25,
+        "status": "unknown"
+      },
+      {
+        "id": "http-availability",
+        "label": "Respuesta HTTP",
+        "weight": 15,
+        "status": "unknown"
+      },
+      {
+        "id": "security-headers",
+        "label": "Cabeceras de seguridad",
+        "weight": 20,
+        "status": "unknown"
+      },
+      {
+        "id": "external-service-transparency",
+        "label": "Información pública sobre servicios externos",
+        "weight": 10,
+        "status": "unknown"
+      },
+      {
+        "id": "initial-cookie-risk",
+        "label": "Cookies conocidas en la respuesta inicial",
+        "weight": 10,
+        "status": "unknown"
+      },
+      {
+        "id": "tracking",
+        "label": "Rastreadores y mapas de calor",
+        "weight": 5,
+        "status": "unknown"
+      },
+      {
+        "id": "performance",
+        "label": "Rendimiento",
+        "weight": 5,
+        "status": "unknown"
+      }
+    ],
+    "reasons": [
+      "No se han comprobado todas las versiones de TLS incluidas en este criterio.",
+      "",
+      "No se pudo inspeccionar la respuesta inicial; no se ha evaluado el comportamiento posterior del consentimiento.",
+      "No se midieron conexiones ni scripts ejecutados; la comprobación se limita a referencias del HTML inicial.",
+      "No se completó la respuesta HTTP inicial o faltan métricas de móvil o escritorio."
+    ],
+    "interpretation": "Todos los dominios se valoran con las mismas señales públicas: los servicios observados, lo que el sitio declara y la información que publican los propios proveedores. La información interna que algunos titulares comparten aparece aparte y no altera esta nota."
+  },
+  "privacyAssessment": null,
+  "processorTransparencyAssessment": null,
+  "publicPolicyTransparencyAssessment": null,
+  "publicServiceComparison": null,
+  "firstEntryPolicyAccess": null,
+  "providerCatalogVersion": null,
+  "legalCookieFindings": [
+    {
+      "ruleId": "lssi-cookie-no-prior-consent-v1",
+      "ruleVersion": "1.0.0",
+      "status": "accredited",
+      "title": "Cookies no exentas instaladas antes de la elección",
+      "description": "Instalación de cookies antes de una elección del usuario.",
+      "jurisdiction": "ES",
+      "articles": [
+        {
+          "law": "LSSI",
+          "article": "22.2",
+          "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2002-13758"
+        }
+      ],
+      "authority": "Agencia Española de Protección de Datos",
+      "evidence": [
+        {
+          "flow": "initial",
+          "phase": "before_choice",
+          "capturedAtMs": 1,
+          "cookieName": "_ga",
+          "cookieDomain": "example.com",
+          "provider": "Analítica",
+          "purpose": "Medición",
+          "attributionRuleId": "rule-1",
+          "correlatedRequestHosts": [
+            "example.com"
+          ]
+        }
+      ],
+      "evidenceComplete": true
+    }
+  ],
+  "betaCertification": {
+    "policyVersion": "beta-0.1",
+    "threshold": 90,
+    "score": null,
+    "eligibility": "pending",
+    "assessedCategories": 0,
+    "totalCategories": 3,
+    "categories": [
+      {
+        "id": "transport-security",
+        "label": "Seguridad TLS",
+        "weight": 40,
+        "status": "unknown"
+      },
+      {
+        "id": "security-headers",
+        "label": "Cabeceras de seguridad",
+        "weight": 30,
+        "status": "unknown"
+      },
+      {
+        "id": "privacy-cookies",
+        "label": "Cookies y privacidad observable",
+        "weight": 30,
+        "status": "unknown"
+      }
+    ],
+    "reasons": [
+      "Seguridad TLS: falta evidencia concluyente.",
+      "Cabeceras de seguridad: falta evidencia concluyente.",
+      "Cookies y privacidad observable: falta evidencia concluyente."
+    ]
+  },
+  "certification": null,
+  "internalAuditState": null,
+  "internalAuditDiagnostic": null,
+  "internalAuditSummary": null,
+  "scope": [
+    "/"
+  ],
+  "checks": [
+    {
+      "controlId": "DS-HDR-01",
+      "status": "unknown",
+      "required": true,
+      "severity": "high",
+      "observedAt": "2026-11-03T10:00:30.000Z",
+      "targetPath": "/",
+      "method": "GET",
+      "summary": "Comprobación DS-HDR-01: unknown.",
+      "limitation": "Resultado limitado al perfil domain-v5.",
+      "evidence": {}
+    }
+  ]
+}

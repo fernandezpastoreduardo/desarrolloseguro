@@ -24,7 +24,7 @@ describe("FirstEntryPolicyAccessSection", () => {
     render(<FirstEntryPolicyAccessSection access={access({ status: "fail", reasonCode: "consent_link_missing", linkLocation: "none", link: null, documentAccess: "not_checked" })} />);
 
     expect(screen.getByRole("heading", { name: "Acceso a información legal" })).toBeVisible();
-    expect(screen.getByText("Comprobación incumplida")).toBeVisible();
+    expect(screen.getByText("Observación técnica")).toBeVisible();
     expect(screen.getByText(/el aviso de consentimiento no contiene un enlace visible/i)).toBeVisible();
     expect(screen.getByText("Cookie de terceros").parentElement).toHaveTextContent("Detectada");
   });

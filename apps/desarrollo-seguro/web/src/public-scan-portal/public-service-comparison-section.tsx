@@ -10,7 +10,7 @@ export function getPublicServiceComparisonSummary(comparison: PublicServiceCompa
     return "No se encontró información pública suficiente para conocer y contrastar los servicios externos del sitio.";
   }
   if (comparison.reasonCode === "observed_service_undisclosed") {
-    return "Incumplimiento observado: se detectó un servicio externo sin información pública del sitio que identifique su finalidad.";
+    return "Observación técnica: se detectó un servicio externo sin información pública del sitio que identifique su finalidad.";
   }
   if (comparison.reasonCode === "provider_documentation_contradiction") {
     return "Se confirmó una contradicción entre lo que declara el sitio y la documentación oficial de un proveedor.";
@@ -139,7 +139,7 @@ export function PublicServiceComparisonSection({
               <p><b>Fuente oficial del proveedor:</b> <ExternalLink url={item.providerFact.url}>{item.providerFact.title}</ExternalLink></p>
               {item.legalFinding && (
                 <div className="ds-portal__provider-legal-finding" data-status="infraccion_legal_acreditada">
-                  <strong>Incumplimiento legal acreditado</strong>
+                  <strong>Observación técnica</strong>
                   <p>{item.legalFinding.instrument}, artículos {item.legalFinding.articles.join(", ")}. Organismo competente: {item.legalFinding.authority}.</p>
                   {item.legalFinding.officialSources && (
                     <p>Fuentes jurídicas oficiales: {item.legalFinding.officialSources.map((source, index) => (
@@ -149,9 +149,6 @@ export function PublicServiceComparisonSection({
                       </span>
                     ))}.</p>
                   )}
-                  <p>Escala sancionadora prevista: {item.legalFinding.sanction.alternatives.map((scale) =>
-                    scale.type === "fixed_amount" ? `${scale.amount?.toLocaleString("es-ES")} ${scale.currency}` : `${scale.percentage} % del volumen de negocio mundial anual`,
-                  ).join(" o ")} (la cuantía concreta la determina el organismo competente).</p>
                   {item.legalFinding.supportingSources && (
                     <LegalSupportingSources
                       sources={item.legalFinding.supportingSources}

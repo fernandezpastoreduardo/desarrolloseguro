@@ -25,10 +25,10 @@ describe("BetaEvaluationCharts", () => {
     render(<BetaEvaluationCharts criteria={criteria(["pass", "pass", "fail", "unknown"])} />);
 
     expect(screen.getByRole("heading", { name: "Niveles de evaluación" })).toBeVisible();
-    expect(screen.getByText("Un incumplimiento detectado significa que la comprobación se ejecutó y falló; sin resultado significa que no pudo completarse.")).toBeVisible();
+    expect(screen.getByText("«Observación técnica» significa que la comprobación se ejecutó y falló; sin resultado significa que no pudo completarse.")).toBeVisible();
     expect(screen.queryByText(/2 superadas · 1 incumplimientos detectados · 1 sin resultado/u)).toBeNull();
     expect(screen.getByRole("img", { name: "Superadas: 2 de 4 criterios (50%)" })).toBeVisible();
-    expect(screen.getByRole("img", { name: "Incumplimientos detectados: 1 de 4 criterios (25%)" })).toBeVisible();
+    expect(screen.getByRole("img", { name: "Observación técnica: 1 de 4 criterios (25%)" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Sin resultado: 1 de 4 criterios (25%)" })).toBeVisible();
     expect(screen.getAllByText("2 de 4 criterios")).toHaveLength(1);
     await waitFor(() => {
@@ -39,9 +39,9 @@ describe("BetaEvaluationCharts", () => {
   it("keeps zero totals and zero percentages when no criteria are supplied", () => {
     render(<BetaEvaluationCharts criteria={[]} />);
 
-    expect(screen.getByText("Un incumplimiento detectado significa que la comprobación se ejecutó y falló; sin resultado significa que no pudo completarse.")).toBeVisible();
+    expect(screen.getByText("«Observación técnica» significa que la comprobación se ejecutó y falló; sin resultado significa que no pudo completarse.")).toBeVisible();
     expect(screen.getByRole("img", { name: "Superadas: 0 de 0 criterios (0%)" })).toBeVisible();
-    expect(screen.getByRole("img", { name: "Incumplimientos detectados: 0 de 0 criterios (0%)" })).toBeVisible();
+    expect(screen.getByRole("img", { name: "Observación técnica: 0 de 0 criterios (0%)" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Sin resultado: 0 de 0 criterios (0%)" })).toBeVisible();
   });
 });

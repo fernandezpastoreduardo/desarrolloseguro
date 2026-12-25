@@ -18,14 +18,12 @@ export type PublicScanRequestCallbacks = {
   onStarted: (status: DomainStatus, targetUrl: string) => void;
 };
 
-type RequestOptions = { automaticallyAuthorized?: boolean };
 type TargetKey = { hostname: string; targetUrl: string };
 
 export function createPublicScanRequestController(
   submit: (hostname: string, targetUrl: string) => Promise<AnalysisRequestResult>,
 ) {
   let activeRequest: TargetKey | null = null;
-  let automaticallyAuthorizedTarget: TargetKey | null = null;
 
   function matchesTarget(left: TargetKey | null, right: TargetKey): boolean {
     return left?.hostname === right.hostname && left.targetUrl === right.targetUrl;
@@ -34,22 +32,19 @@ export function createPublicScanRequestController(
   async function request(
     context: PublicScanRequestContext,
     callbacks: PublicScanRequestCallbacks,
-    options: RequestOptions = {},
   ): Promise<PublicScanRequestOutcome> {
     const status = context.status;
     const targetUrl = context.targetUrl;
-    const automaticallyAuthorized = options.automaticallyAuthorized ?? false;
     if (
       !status ||
       !targetUrl ||
-      (!context.authorizationConfirmed && !automaticallyAuthorized) ||
-      (context.portalState === "loading" && !automaticallyAuthorized)
+      !context.authorizationConfirmed ||
+      context.portalState === "loading"
     ) return { kind: "ignored" };
 
     const target = { hostname: status.hostname, targetUrl };
     if (matchesTarget(activeRequest, target)) return { kind: "ignored" };
 
-    if (automaticallyAuthorized) automaticallyAuthorizedTarget = target;
     activeRequest = target;
     callbacks.onStarted(status, targetUrl);
 
@@ -65,17 +60,5 @@ export function createPublicScanRequestController(
     }
   }
 
-  return {
-    request,
-    retry(context: PublicScanRequestContext, callbacks: PublicScanRequestCallbacks) {
-      const status = context.status;
-      const target = status ? { hostname: status.hostname, targetUrl: context.targetUrl } : null;
-      return request(context, callbacks, {
-        automaticallyAuthorized: target !== null && matchesTarget(automaticallyAuthorizedTarget, target),
-      });
-    },
-    clearAutomaticRetryAuthorization() {
-      automaticallyAuthorizedTarget = null;
-    },
-  };
+  return { request };
 }

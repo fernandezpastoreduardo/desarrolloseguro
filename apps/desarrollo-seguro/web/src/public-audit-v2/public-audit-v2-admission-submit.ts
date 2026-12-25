@@ -24,7 +24,13 @@ export function describeAdmissionError(error: unknown): string {
     case "unavailable": return "El análisis V2 todavía no está disponible.";
     case "capacity": return "Hay demasiados análisis en cola. Inténtalo de nuevo en unos minutos.";
     case "domain_unavailable": return "Este dominio no admite análisis.";
-    case "rate_limited": return "Has hecho demasiadas solicitudes. Espera un momento.";
+    case "rate_limited": return describeRateLimit(error instanceof PublicAuditV2AdmissionApiError ? error.retryAfterSeconds : undefined);
     default: return "No se pudo solicitar el análisis. Inténtalo de nuevo.";
   }
+}
+
+function describeRateLimit(seconds: number | undefined): string {
+  if (seconds === undefined) return "Has hecho demasiadas solicitudes. Espera un momento.";
+  const unit = seconds === 1 ? "segundo" : "segundos";
+  return `Has hecho demasiadas solicitudes. Espera ${seconds} ${unit} y vuelve a intentarlo.`;
 }

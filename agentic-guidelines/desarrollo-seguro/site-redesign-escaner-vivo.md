@@ -23,7 +23,7 @@ decidas: pregunta al usuario** (AGENTS.md §10 y §11).
 | D10 | **Lighthouse mide también las páginas estáticas** (home primero; después el resto) en móvil y escritorio, **como dato informativo durante el rediseño**: se ejecuta y se informa en cada tarea, pero no bloquea el push. Pasa a bloqueante (≥ 96 en Rendimiento, Accesibilidad y Buenas prácticas) al cerrar el rediseño en T10; antes de eso, cualquier resultado < 96 se reporta al usuario con su causa. `/app/` mantiene su gate bloqueante actual sin cambios. Resuelve P6. | Usuario, 2026-12-15. |
 | D11 | **Copy de la home: se usa tal cual el de la lámina** `references/home-escaner-vivo-v3.html` en T5–T7 (sin reescribirlo ni «mejorarlo»), con dos ajustes obligatorios: dominios de ejemplo `*.example` y etiqueta visible «Ejemplo» en la escena. Es provisional: el usuario lo revisará después de implementar; no se considera copy definitivo en `doc/`. Resuelve P4. | Usuario, 2026-12-15. |
 | D12 | **Vistas interiores: lámina antes de implementar.** Una lámina por tipo de vista (página de contenido —Qué hacemos, Personas, Empresas, Sello, Verificar, Privacidad, Política—; listado —Actualidad—; artículo; vistas del informe en `/app/`), en `agentic-guidelines/desarrollo-seguro/references/`, con ambos temas. Ninguna vista se implementa hasta que su lámina esté aprobada por el usuario. Resuelve P5. | Usuario, 2026-12-16. |
-| D7 | **Los indicadores de infracción conservan en el tema claro exactamente el rojo del oscuro** (`#ff6a55` y sus derivados: sellos «Infracción acreditada», puntos y líneas hacia destinos de datos, cruces de la cinta, filas y etiquetas de incumplimiento). No se oscurecen ni se ajustan por contraste en claro. Es una excepción consciente a la regla de contraste de §4.6 solo para estos indicadores; todo texto que no sea un indicador de infracción sigue obligado a AA. | Usuario, 2026-12-15. |
+| D7 | **Los indicadores de infracción conservan en el tema claro exactamente el rojo del oscuro** (`#ff6a55` y sus derivados: sellos «Infracción acreditada», puntos y líneas hacia destinos de datos, cruces de la cinta, filas y etiquetas de incumplimiento). No se oscurecen ni se ajustan por contraste en claro. Es una excepción consciente a la regla de contraste de §4.6 solo para estos indicadores; todo texto que no sea un indicador de infracción sigue obligado a AA. **Modificación para los chips de `/app/`, del informe V2 y de la home estática:** en claro, solo su **texto** pasa a `#8a1d0e` (`--ds-danger-ink`, AA); borde y relleno conservan el rojo del oscuro y el tema oscuro no cambia. | Usuario, 2026-12-15; modificada por el desarrollador, 2026-12-24. |
 
 Referencia visual obligatoria: [`references/home-escaner-vivo-v3.html`](references/home-escaner-vivo-v3.html)
 (ábrela en un navegador; es un prototipo, **no** código de producción: no
@@ -168,7 +168,7 @@ Formato: Objetivo · Archivos · Pasos · Aceptación · Verificación · Fuera 
   - Sin cookie y sistema en claro → claro; sistema en oscuro o sin
     preferencia → oscuro. Con cookie, manda la cookie.
   - Sin pulsar el botón no se crea cookie.
-  - Indicadores de infracción con el mismo rojo en ambos temas (D7).
+  - Indicadores de infracción con el mismo rojo en ambos temas (D7); en los chips de `/app/`, del informe V2 y de la home, el texto en claro es `#8a1d0e`.
   - Ningún color literal fuera de `_themes.scss` (comprobar con grep de
     `#[0-9a-fA-F]{3,8}` y `rgba?\(` en `desarrollo-seguro/styles/`).
   - Las 15 páginas se ven correctas en ambos temas (capturas headless
@@ -480,12 +480,15 @@ Cómputo: 63 tokens temáticos `--ds-*` (incluidos `--ds-brand` y `--ds-btn-text
 | `--ds-danger` | Color de infracción (D7: igual en ambos temas) | `#ff6a55` | `#ff6a55 *(heredado)*` | `--bad-tx` (sin redeclarar en claro) |
 | `--ds-danger-bg` | Fondo de chip o fila de infracción (D7) | `rgba(255,106,85,.07)` | `rgba(255,106,85,.07) *(heredado)*` | `--bad-bg` (sin redeclarar en claro) |
 | `--ds-danger-border` | Borde de infracción (D7) | `rgba(255,106,85,.3)` | `rgba(255,106,85,.3) *(heredado)*` | `--bad-bd` (sin redeclarar en claro) |
-| `--ds-danger-chip-text` | Texto de chip de infracción (D7) | `#ffb9ae` | `#ffb9ae *(heredado)*` | `--bad-chip-tx` (sin redeclarar en claro) |
 | `--ds-danger-chip-border` | Borde de chip de infracción (D7) | `rgba(255,106,85,.4)` | `rgba(255,106,85,.4) *(heredado)*` | `--bad-chip-bd` (sin redeclarar en claro) |
 | `--ds-danger-glow` | Halo del sello de infracción (D7) | `rgba(255,106,85,.25)` | `rgba(255,106,85,.25) *(heredado)*` | `--stamp-glow` (sin redeclarar en claro) |
 | `--ds-danger-inset` | Relleno interior del sello de infracción (D7) | `rgba(255,106,85,.15)` | `rgba(255,106,85,.15) *(heredado)*` | `--stamp-inset` (sin redeclarar en claro) |
+| `--ds-danger-ink` | Texto de los chips de infracción de `/app/`, del informe V2 y de la home (D7 modificada) | `#ffb9ae` | `#8a1d0e` | `--bad-chip-tx` en oscuro |
+| `--ds-error-ink` | Texto y borde de los mensajes de error (no es un indicador de infracción: fuera de D7, obligado a AA) | `#ffb9ae` | `#8a1d0e` | — |
 
-Reglas: todo `--ds-danger*` es idéntico en oscuro y claro (D7). Ningún componente debe escribir un color literal que tenga token. `--ds-brand` existe en ambos temas (D5).
+Los mensajes de error usan `--ds-error-ink`, nunca `--ds-status-fail-ink`, que en claro conserva el valor del oscuro por D7 y no se lee sobre crema. Lo comprueba `apps/desarrollo-seguro/web/e2e/error-message-contrast.spec.ts` en claro y oscuro, a 390 y 1440 px; en el aviso de la casilla de autorización exige además un borde de al menos 3:1 con la página y con su relleno.
+
+Reglas: todo `--ds-danger*` es idéntico en oscuro y claro (D7), salvo las tintas `--ds-danger-ink` y `--ds-danger-text`. Ningún componente debe escribir un color literal que tenga token. `--ds-brand` existe en ambos temas (D5).
 
 ### 8.2 Zona pantalla (siempre oscura)
 
@@ -595,7 +598,7 @@ Tema oscuro
 | `--ds-accent` / `--ds-surface` | 13.54 | AA |
 | `--ds-danger` / `--ds-bg` | 7.08 | AA; D7 (cumple) |
 | `--ds-danger` / `--ds-surface` | 6.61 | AA; D7 (cumple) |
-| `--ds-danger-chip-text` / `--ds-danger-bg` (sobre tarjeta) | 10.54 | AA; D7 (cumple) |
+| `--ds-danger-ink` / `--ds-danger-bg` (sobre tarjeta) | 10.54 | AA; D7 (cumple) |
 | `--ds-ok-chip-text` (`#bff9ef`) / `--ds-ok-bg` (sobre tarjeta) | 14.23 | AA |
 | `#ffffff` (`--ds-btn-text`) / `--ds-btn-from` (`#0e8379`) | 4.62 | AA |
 | `#ffffff` / `--ds-btn-to` (`#00645f`) | 7.03 | AA |
@@ -633,19 +636,20 @@ Tema claro
 | `--ds-accent` / `--ds-surface` | 6.91 | AA |
 | `--ds-danger` / `--ds-bg` | **2.51** | **Bajo 4.5. Excepción D7** |
 | `--ds-danger` / `--ds-surface` | **2.77** | **Bajo 4.5. Excepción D7** |
-| `--ds-danger-chip-text` (`#ffb9ae`) / `--ds-danger-bg` (sobre tarjeta) | **1.50** | **Bajo 4.5. Excepción D7** (ver duda 2) |
+| `--ds-danger-ink` (`#8a1d0e`) / `--ds-danger-bg` (sobre tarjeta; chips de `/app/`, del informe V2 y de la home) | 7.85 (medido en el navegador) | AA; D7 modificada |
+| `--ds-danger-ink` (`#8a1d0e`) / `--ds-status-fail-bg` (sobre tarjeta; chips «No cumple») | 7.52 (mínimo medido en el navegador) | AA; D7 modificada |
 | `--ds-ok-chip-text` (`#00514d`) / `--ds-ok-bg` (sobre tarjeta) | 8.26 | AA |
 | `#ffffff` / `--ds-btn-from` (`#00756e`) | 5.57 | AA |
 | `#ffffff` / `--ds-btn-to` (`#00645f`) | 7.03 | AA |
 | `--ds-title-1` (`#00645f`) / `--ds-bg`, texto grande | 6.26 | AA (grande) |
 | `--ds-title-2` (`#0b8077`) / `--ds-bg`, texto grande | **4.28** | Cumple 3:1 (grande); bajo 4.5. Ajuste opcional A1 |
 
-Resumen: en tema claro hay **cuatro pares bajo 4.5:1**: tres son indicadores de infracción (excepción D7) y uno es el titular en degradado (texto grande, cumple 3:1). **Ningún par de texto normal fuera de D7 queda bajo 4.5:1 en ninguno de los dos temas.** `--ds-accent-strong` claro (`#0b7f76`, 4.34:1 sobre fondo) solo se usa en gráficos y degradados, no como texto. Los valores coinciden con los comentarios de contraste de la lámina salvo el chip de infracción claro: la lámina lo cita como 1.61:1 sobre tarjeta con `#ffb9ae`; aquí se calcula sobre su fondo de chip (1.50:1).
+Resumen: en tema claro hay **tres pares bajo 4.5:1**: dos son indicadores de infracción (excepción D7) y uno es el titular en degradado (texto grande, cumple 3:1). **Ningún par de texto normal fuera de D7 queda bajo 4.5:1 en ninguno de los dos temas.** `--ds-accent-strong` claro (`#0b7f76`, 4.34:1 sobre fondo) solo se usa en gráficos y degradados, no como texto. Los valores coinciden con los comentarios de contraste de la lámina salvo el texto del chip de infracción claro: la lámina usa `#ffb9ae`, que no se leía. Desde el 2026-12-24 los chips de `/app/`, del informe V2 y de la home usan `#8a1d0e` en claro; lo comprueba `apps/desarrollo-seguro/web/e2e/infraction-chip-contrast.spec.ts`.
 
 ### 8.7 Ajustes propuestos (pendientes de aprobar, no aplicados)
 
 - **A1.** `--ds-title-2` en claro: `#0b8077` → `#097a72` (4.63:1 sobre `#f7f1e8`). Solo si se quiere AA 4.5:1 también para el titular grande. Sin él, cumple el umbral de texto grande.
-- Ningún ajuste para los pares D7: se conservan `#ff6a55` y `#ffb9ae` según D7.
+- Pares D7: se conservan `#ff6a55` y `#ffb9ae`, salvo el texto en claro de los chips de `/app/`, del informe V2 y de la home (`#8a1d0e`, desarrollador, 2026-12-24).
 
 ### 8.8 Notas de verificación
 
@@ -656,7 +660,7 @@ Resumen: en tema claro hay **cuatro pares bajo 4.5:1**: tres son indicadores de 
 ### 8.9 Resoluciones (aprobadas por el usuario, 2026-12-15)
 
 1. **Pieza del logotipo**: el isotipo va sobre la pieza `#f4efe6` en **ambos temas**, como en la lámina. Crear token fijo `--ds-logo-tile: #f4efe6` (igual en ambos temas).
-2. **Texto del chip de infracción en claro**: `#ffb9ae`, igual que en oscuro (D7). `#8f2a20` no se usa.
+2. **Texto del chip de infracción en claro**: `#ffb9ae`, igual que en oscuro (D7). `#8f2a20` no se usa. *Modificada el 2026-12-24 por el desarrollador para `/app/`, el informe V2 y la home: `#8a1d0e`; borde, relleno y tema oscuro sin cambios.*
 3. **Titular en claro**: se acepta `--ds-title-2` a 4.28:1 (texto grande, umbral 3:1). A1 descartado.
 4. **Tokens sin uso**: `--ds-bg-alt` y `--ds-accent-soft` se eliminan.
 5. **Escala tipográfica**: se consolida en la propuesta de §8.3; diferencias visuales mínimas aceptadas.
@@ -668,4 +672,4 @@ Resumen: en tema claro hay **cuatro pares bajo 4.5:1**: tres son indicadores de 
 
 ### 8.10 Extensión de tokens para `/app/` (T3b)
 
-Añadidos en `_themes.scss` para los estados del informe: `--ds-status-{pass,fail,unknown,na}-{bg,ink,border}`, `--ds-shadow`, `--ds-chart-na` y tokens de anillo de puntuación. Los `--ds-status-fail-*` **no se redefinen en claro**: conservan el rojo del oscuro (D7). `/app/` carga el mismo `_themes.scss` (vía `apps/desarrollo-seguro/web/src/app-theme.scss`) y aplica el tema antes del primer pintado cargando `/desarrollo-seguro/theme.js` en el `<head>` de su `index.html`; la lógica TS equivalente vive en `src/theme-preference/`.
+Añadidos en `_themes.scss` para los estados del informe: `--ds-status-{pass,fail,unknown,na}-{bg,ink,border}`, `--ds-shadow`, `--ds-chart-na` y tokens de anillo de puntuación. Los `--ds-status-fail-*` **no se redefinen en claro**: conservan el rojo del oscuro (D7); el texto de los chips «No cumple» usa `--ds-danger-ink` (D7 modificada). `/app/` carga el mismo `_themes.scss` (vía `apps/desarrollo-seguro/web/src/app-theme.scss`) y aplica el tema antes del primer pintado cargando `/desarrollo-seguro/theme.js` en el `<head>` de su `index.html`; la lógica TS equivalente vive en `src/theme-preference/`.

@@ -100,6 +100,14 @@ ERR-1 resuelto por el dictamen n.º 33, decidido por el abogado; sustituye al te
 | ERR-1 | Debajo se muestra una causa | El análisis se ha parado antes de terminar. La causa indicada aparece a continuación. Puedes pulsar «Reintentar» para empezar uno nuevo. | Resuelto. |
 | ERR-1 | Debajo solo se dice que la causa no se pudo determinar | El análisis se ha parado antes de terminar. Puedes pulsar «Reintentar» para empezar uno nuevo. | Resuelto. |
 
+## Informe V2: análisis asistido omitido (EE1, 2026-12-24)
+
+Fuente: `web/src/public-audit-v2/report/public-audit-report-copy.ts`, entrada `assisted_analysis_not_available`. Se ve en la etapa «Análisis asistido» omitida de la cobertura de los informes nuevos. Sin Luna en esta versión: no es «No evaluada» (ese texto es del dictamen n.º 37 y no aplica aquí).
+
+| Id | Cuándo se ve | Literal provisional | Estado |
+|---|---|---|---|
+| AA-1 | Causa de «Análisis asistido» omitido, sin Luna | El análisis asistido no forma parte de esta versión del informe; no afecta a la nota. | Provisional. |
+
 ## Progreso V2: pasos reales y tiempos (V34, 2026-12-24)
 
 Fuente: `web/src/public-audit-v2/progress/progress-copy.ts` y `progress-meta.ts`. Especificación: `public-audit-v2-progress-steps.md`. Las descripciones de «Captura», «Consentimiento» e «Informe» no cambian.
@@ -111,3 +119,19 @@ Fuente: `web/src/public-audit-v2/progress/progress-copy.ts` y `progress-meta.ts`
 | PR-3 | Panel con «Conexión» en curso | Estamos conectando con la web: comprobamos que el dominio existe, la abrimos y medimos la conexión y las cabeceras. | Provisional. |
 | PR-4 | Paso con un fallo publicado | Este paso no se ha podido completar. | Provisional. |
 | PR-5 | Cabecera al terminar | Empezó a las HH:MM · terminó a las HH:MM · duró X min YY s | Provisional. |
+## Entrada de `/app/v2/`: botón y errores del dominio (ENT1, 2026-12-24)
+
+Textos de interfaz sin contenido legal, sin comprobar. Fuente: `apps/desarrollo-seguro/web/src/public-audit-v2/copy/request-view-copy.ts`. Los textos de «%» y de nombres reservados no cambian.
+
+| Id | Dónde se ve | Literal |
+|---|---|---|
+| ENT-1 | Botón de la entrada | Auditar |
+| ENT-2 | Campo vacío | Escribe un dominio. |
+| ENT-3 | Entrada con «@» | No escribas correos ni usuarios: solo la dirección de la web. |
+| ENT-4 | Entrada con espacios | La dirección no puede llevar espacios. |
+| ENT-5 | Dirección IP | Una dirección IP no vale. Escribe el nombre de la web. |
+| ENT-6 | Nombre sin punto | Al dominio le falta la terminación, lo que va después del punto. |
+| ENT-7 | Cualquier otra entrada no válida | Eso no parece la dirección de una web. Revisa que esté bien escrita. |
+| ENT-8 | Junto al botón «Auditar» | Al pulsar «Auditar», visitaremos la web como lo haría cualquier persona y prepararemos un informe. |
+| ENT-9 | Límite de solicitudes, al pedir o reintentar | Has hecho demasiadas solicitudes. Espera N segundos y vuelve a intentarlo. («1 segundo» en singular) |
+| ENT-10 | Casilla obligatoria, en la entrada y junto a «Reintentar» | Confirmo que soy titular del sitio o que tengo autorización para solicitar este análisis y acepto que DesarrolloSeguro realice una observación automatizada del dominio indicado. (**aprobado**, dictamen 37, punto 5; literal fijo, no requiere comprobación) |

@@ -44,7 +44,7 @@ export function PublicReportHistorySection({
 export function getHistoryVerdictLabel(verdict: ScanVerdict): string {
   const labels: Record<ScanVerdict, string> = {
     pass: "Controles observados aprobados",
-    fail: "Hay controles observados que no se cumplen",
+    fail: "Hay controles con observación técnica",
     inconclusive: "En revisión · el análisis no pudo completar todas las comprobaciones",
   };
   return labels[verdict] ?? "En revisión";

@@ -43,7 +43,7 @@
         {
           "stage": "luna_analysis",
           "state": "skipped",
-          "causeCode": "capture_observation_incomplete"
+          "causeCode": "assisted_analysis_not_available"
         },
         {
           "stage": "persistence",
@@ -803,7 +803,7 @@
         {
           "stage": "luna_analysis",
           "state": "skipped",
-          "causeCode": "capture_observation_incomplete",
+          "causeCode": "assisted_analysis_not_available",
           "diagnosticCode": "assessment_incomplete",
           "startedAt": "2026-12-16T10:00:01.000Z",
           "completedAt": "2026-12-16T10:00:04.000Z"
@@ -1008,15 +1008,15 @@
             "effect": "stage_failed"
           },
           {
-            "stage": "luna_analysis",
-            "code": "assessment_incomplete",
-            "effect": "stage_failed"
-          },
-          {
             "stage": "consent",
             "code": "assessment_incomplete",
             "effect": "coverage_gap",
             "controlId": "DS-CONSENT-01"
+          },
+          {
+            "stage": "luna_analysis",
+            "code": "assisted_analysis_not_available",
+            "effect": "stage_skipped"
           }
         ],
         "limitations": []
@@ -1431,7 +1431,7 @@
         {
           "stage": "luna_analysis",
           "state": "skipped",
-          "causeCode": "capture_observation_incomplete"
+          "causeCode": "assisted_analysis_not_available"
         },
         {
           "stage": "persistence",
@@ -2276,7 +2276,7 @@
         {
           "stage": "luna_analysis",
           "state": "skipped",
-          "causeCode": "capture_observation_incomplete",
+          "causeCode": "assisted_analysis_not_available",
           "diagnosticCode": "assessment_incomplete",
           "startedAt": "2026-12-16T10:00:01.000Z",
           "completedAt": "2026-12-16T10:00:04.000Z"
@@ -2619,15 +2619,15 @@
             "effect": "stage_failed"
           },
           {
-            "stage": "luna_analysis",
-            "code": "assessment_incomplete",
-            "effect": "stage_failed"
-          },
-          {
             "stage": "consent",
             "code": "assessment_incomplete",
             "effect": "coverage_gap",
             "controlId": "DS-CONSENT-01"
+          },
+          {
+            "stage": "luna_analysis",
+            "code": "assisted_analysis_not_available",
+            "effect": "stage_skipped"
           }
         ],
         "limitations": []

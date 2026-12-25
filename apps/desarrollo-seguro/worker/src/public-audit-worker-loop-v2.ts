@@ -544,10 +544,11 @@ function parseProcessorResult(input: unknown, claim: PublicAuditJobClaimV2): Pub
   if (input.outcome === "ready_for_persistence" || input.outcome === "incomplete") {
     const hasDiagnostic = Object.hasOwn(input, "browserDiagnostic");
     const hasConsentDiagnosis = Object.hasOwn(input, "consentDiagnosis");
+    // El diagnóstico del navegador describe una observación incompleta: solo viaja con `incomplete`. El de consentimiento
+    // acompaña a cualquier resultado con la etapa publicada (también a `complete` con Luna informativa).
     const diagnosticValid = !hasDiagnostic || (input.outcome === "incomplete" &&
       readPublicAuditV2BrowserDiagnostic(input.browserDiagnostic) !== null);
-    const consentDiagnosisValid = !hasConsentDiagnosis || (input.outcome === "incomplete" &&
-      readPublicAuditV2ConsentDiagnosis(input.consentDiagnosis) !== null);
+    const consentDiagnosisValid = !hasConsentDiagnosis || readPublicAuditV2ConsentDiagnosis(input.consentDiagnosis) !== null;
     if (!diagnosticValid || !consentDiagnosisValid) return null;
     const optionalKeys = [...(hasDiagnostic ? ["browserDiagnostic"] : []), ...(hasConsentDiagnosis ? ["consentDiagnosis"] : [])];
     if (!exactKeys(input, ["outcome", "analysisId", "runId", "requestId", "reportId", "run", "captureFacts", "report",

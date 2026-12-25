@@ -31,7 +31,10 @@ export function buildConsentStageModel(report: Report): ConsentStageModel | null
   return {
     status: stage.status,
     label: CONSENT_STAGE_STATUS_LABELS[stage.status],
-    paragraphs: stage.status === "indeterminate" ? [CONSENT_STAGE_INDETERMINATE_COMMON, ...copy.paragraphs] : copy.paragraphs,
+    // El texto común no se repite si el motivo ya lo incluye (motivo de rechazo no observado, CAP4).
+    paragraphs: stage.status === "indeterminate"
+      ? [CONSENT_STAGE_INDETERMINATE_COMMON, ...copy.paragraphs.filter((paragraph) => paragraph !== CONSENT_STAGE_INDETERMINATE_COMMON)]
+      : copy.paragraphs,
     motive: stage.motive,
   };
 }

@@ -30,7 +30,7 @@ describe("report criterion copy", () => {
       CRITERION_FAIL_MEANINGS["dns-integrity"],
     );
     expect(getCriterionOutcome("new-criterion", "fail")).toBe(
-      "La comprobación detectó un incumplimiento del criterio.",
+      "Se ha acreditado un hecho incompatible con el requisito indicado en este informe.",
     );
     expect(getCriterionOutcome("new-criterion", "unknown")).toBe(
       "No se pudo completar esta comprobación. El resultado queda desconocido y no se atribuye al sitio.",
