@@ -145,22 +145,16 @@ test("matches the public navigation on mobile and opens a closable menu", async 
   await expect(mobileMenu).not.toBeVisible();
 });
 
-test("links the current portal to read-only V2 history without requesting an audit", async ({ page }) => {
+test("the portal offers no link to published V2 reports and requests no audit", async ({ page }) => {
   const apiRequests: string[] = [];
   page.on("request", (request) => {
     if (new URL(request.url()).pathname.includes("/api/")) apiRequests.push(request.url());
   });
 
   await page.goto("/");
-  const historyLink = page.getByRole("link", { name: "Consultar informes V2 publicados" });
-  await expect(historyLink).toBeVisible();
-  await expect(historyLink).toHaveAttribute("href", "/app/v2/");
-  await expect(page.getByText("Solo consulta informes publicados; no inicia una auditoría.")).toBeVisible();
-  expect(apiRequests).toEqual([]);
-
-  await historyLink.click();
-  await expect(page).toHaveURL(/\/app\/v2\/$/u);
-  await expect(page.getByRole("heading", { level: 1, name: "Mira qué hace una web con tus datos" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "¿Qué se ve desde fuera?" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Consultar informes V2 publicados" })).toHaveCount(0);
+  await expect(page.getByText("Solo consulta informes publicados")).toHaveCount(0);
   expect(apiRequests).toEqual([]);
 });
 

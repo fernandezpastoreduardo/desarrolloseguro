@@ -394,10 +394,6 @@ export function PublicScanPortal() {
             Consulta qué se pudo comprobar en una dirección web y qué sigue
             pendiente.
           </p>
-          <p className="ds-portal__hero-secondary">
-            <a href="/app/v2/">Consultar informes V2 publicados</a>
-            <span>Solo consulta informes publicados; no inicia una auditoría.</span>
-          </p>
         </div>
         <DomainSearchForm
           domain={domain}
