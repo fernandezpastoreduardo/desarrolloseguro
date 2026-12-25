@@ -90,6 +90,7 @@ Provisionales en registro llano. Fuente: `apps/desarrollo-seguro/web/src/public-
 | DS-1 | Subtítulo de «Notas por partes» con notas | Resultado de las partes que ya medimos. Las demás se incorporarán en futuras versiones de la evaluación. | Provisional; sustituye, solo con notas, al subtítulo aprobado «Dimensiones previstas para futuras versiones de la evaluación.», que deja de ser exacto. |
 | DS-2 | Frase bajo el subtítulo, con notas | Cada parte se calcula por separado. Una parte sin cifra no se mide en este informe y no suma ni resta en la evaluación global. | Provisional; sustituye, solo con notas, a «Todavía no calculamos puntuaciones independientes por dimensión…». |
 | DS-3 | Estado de una parte medida sin cifra | «No aplica» (la parte no corresponde a este sitio) y «No evaluada» (no se pudo medir en este informe) | Reutiliza etiquetas aprobadas en otros bloques (dictámenes n.º 16 y n.º 18); su uso como estado de una dimensión está sin comprobar. |
+| DS-4 | Alcance de la nota de Privacidad | «La nota de Privacidad valora la transmisión de identificadores a terceros y las peticiones de seguimiento. No incluye la instalación de cookies o almacenamiento de seguimiento sin consentimiento, que se valora en Cumplimiento legal.» | Explica por qué Privacidad puede ser 100 con cookies de seguimiento antes de elegir: la tabla aprobada pone el almacenamiento en Cumplimiento legal y un hecho no resta dos veces (dictámenes 34 E1 y 37 §1). Provisional, sin comprobar. |
 
 ## Informe V2: análisis parado antes de terminar (W5, 2026-12-24)
 

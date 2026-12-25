@@ -138,6 +138,6 @@ describe("recorrido adaptador V3 → assessPublicAuditScoreV3", () => {
       nonExemptCookiesBeforeChoice: false,
       activeFindings: [],
     });
-    expect(evidence.result).toMatchObject({ score: 75, coverage: 90, completeness: "complete", sealAllowed: false });
+    expect(evidence.result).toMatchObject({ score: 75, coverage: 90, completeness: "partial", provisional: true, sealAllowed: false });
   });
 });

@@ -116,7 +116,9 @@ export function assessPublicAuditScoreV3(input: ScoreInput): ScoreResult {
   const score = rawScore === null ? null : Math.min(rawScore, appliedCap ?? 100);
 
   const allDimensionsEvaluated = evaluatedBaseWeight === totalBaseWeight;
-  const partial = input.stages.some((stage) => stage.state === "indeterminate");
+  // Dictamen 37 §8: una parte con peso no evaluada vuelve provisional la nota y parcial la evaluación. «No aplica» cuenta
+  // como evaluada y las piezas informativas de peso cero no están en la tabla de pesos.
+  const partial = input.stages.some((stage) => stage.state === "indeterminate") || !allDimensionsEvaluated;
   const completeness = partial ? "partial" : "complete";
 
   return {

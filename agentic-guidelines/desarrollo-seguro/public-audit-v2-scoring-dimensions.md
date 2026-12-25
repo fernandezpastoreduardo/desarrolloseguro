@@ -458,5 +458,6 @@ Regla (`worker/src/public-audit-v2-score-v3-source.ts`, `honestDimensions`): una
 - **Cumplimiento legal:** consentimiento no observado (no «aplicable» ni «no aplica») ⇒ «No evaluada». Con consentimiento resuelto, 3 controles (almacenamiento antes de elegir, regla de ausencia de aviso, almacenamiento tras el rechazo): mínimo 2 evaluados y 50 % de la dimensión.
 - Una penalización acreditada mantiene la dimensión puntuada: el control falló y se observó.
 - **Cobertura mínima** (`core/src/public-audit-rubric-v3-score.ts`): por debajo del 50 % del peso base evaluado no hay nota (`no_evaluable_dimensions`, «Sin nota»). El validador del bloque publicado admite entonces dimensiones puntuadas.
-- Pendiente (no cambiado aquí): la parte con peso no evaluada no vuelve provisional la nota ni la evaluación parcial (el comportamiento actual está fijado por pruebas existentes); los pesos 35/35/10/20 con Seguridad del dictamen 41 no están implementados.
+- Una parte con peso no evaluada vuelve provisional la nota y parcial la evaluación (dictamen 37 §8; decisión del desarrollador, 2026-12-25). «No aplica» cuenta como evaluada. La nota de Privacidad lleva el texto de alcance DS-4 de la lista del abogado.
+- Pendiente: los pesos 35/35/10/20 con Seguridad del dictamen 41 no están implementados.
 - Pruebas: `public-audit-v2-score-v3-source.spec.ts`, `public-audit-v2-score-v3-real-reports.spec.ts` (estados de heraldo.es, grumphya.com, casarurallola.com y bigmat.es), `public-audit-rubric-v3-score.spec.ts`.
