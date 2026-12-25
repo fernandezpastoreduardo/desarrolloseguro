@@ -335,3 +335,18 @@ El primer párrafo añadido a la política de privacidad es el literal del dicta
 | Id | Cuándo | Literal |
 |---|---|---|
 | NOTA-1 | Informe nuevo con un indicio en un control de apoyo de Privacidad (bajo la nota) | Privacidad: indicio observado, no resta. |
+
+## Plazo de conservación de las copias de la base de datos (OPS2)
+
+Texto técnico, no visible para el usuario final: plazo de conservación de los volcados cifrados de la base de datos de
+DesarrolloSeguro, que contienen datos personales. Fijado de forma provisional en 30 días (`OPS_BACKUP_RETENTION_DAYS` en
+`scripts/ops/lib-ops.sh`). Lo aplica `scripts/ops/db-backup-purge.sh`, que `ds-backup-run.sh` ejecuta tras cada copia diaria.
+
+Duda para el abogado:
+
+- ¿Es 30 días el plazo adecuado para estas copias, o debe fijarlo otro?
+- Decisión confirmada por el desarrollador: la purga conserva siempre la última copia verificada, aunque supere el plazo,
+  para no quedarse sin copia verificada. Queda registrada aquí para que el abogado la revise.
+
+Estado: plazo provisional de 30 días pendiente de aprobación jurídica; la excepción de la última copia verificada está
+confirmada por el desarrollador.
