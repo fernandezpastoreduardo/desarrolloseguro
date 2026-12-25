@@ -424,3 +424,11 @@ El texto de cada nota son los literales del dictamen 43 §3 (pago, sin la frase 
 Sustituyen a DM-2, RP-1, LP-2, LP-3 y LP-4 por los literales de los puntos 12 y 20 de `legal-dictamen-53-2026-12-25.md`; y a los textos de las cabeceras presentes que no bastan (punto 15), al título de DNS (16), a la frase de «Notas por partes» (17) y a la cobertura de la nota global (18).
 
 Sin literal del abogado, redacción propia pendiente de confirmar: la introducción y la tabla de `metodologia.html#valores-aceptados-de-cabeceras`, y el cierre «No se pudo comprobar <qué>» que sigue al literal del punto 12 en «Notas por partes».
+
+## Retención: diferencias entre lo publicado y lo que hace el sistema (RET1, 2026-12-25)
+
+No se ha cambiado ningún literal publicado.
+
+- **Custodia de evidencias.** Un informe citado por el registro de custodia o por sus eventos se conserva sin plazo. La política de privacidad no lo dice: afirma que los informes se eliminan tras superar 90 días. Pregunta: ¿qué plazo debe tener esa conservación y cómo se informa de ella?
+- **Copias de la base de datos.** Las copias cifradas se conservan 30 días y la política de privacidad no las menciona. Pregunta: ¿debe mencionarlas, junto con su plazo?
+- **Enlace «privado» o «público».** Las condiciones de uso (`desarrollo-seguro/condiciones-de-uso.html`) dicen «un enlace privado»; la política de privacidad (`desarrollo-seguro/politica-de-privacidad.html`) dice «el enlace público» y que los informes son públicos. Pregunta: ¿cuál es el literal correcto?
