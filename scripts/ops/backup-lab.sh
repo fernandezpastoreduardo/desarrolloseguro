@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Laboratorio local de las copias cifradas con Docker real: crea una BD de prueba, hace la copia con el
 # script de producción (ds-backup-run.sh), la restaura desde cero en otra base y compara datos fila a fila, y ejerce
-# los fallos: clave errónea, copia corrupta, disco casi lleno, purga que conserva la última verificada.
+# los fallos: clave errónea, copia corrupta, disco casi lleno, purga de 30 días que conserva la última verificada.
 # Todo es efímero y se borra al salir (contenedores con --volumes, imagen y red propias, etiqueta
 # com.desarrolloseguro.ephemeral). No usa claves ni datos reales. Requiere Docker en el equipo (macOS o Linux).
 # Uso: bash scripts/ops/backup-lab.sh [--keep-evidence <directorio>]
@@ -129,16 +129,25 @@ H 'DS_OPS_BACKUP_DIR=/small bash /ops/ds-backup-alert.sh' >/dev/null 2>"$TMP/ale
 H 'grep -q "backup_alert=failed" /small/ALERT'; check "el aviso deja el fichero ALERT con el motivo" $?
 H 'DS_OPS_BACKUP_DIR=/small bash /ops/db-backup-status.sh' | grep -q '^backup_status=none'; check "estado sin copia verificada: none (rc=1)" $?
 
-# 6. Purga: 30 días; nunca borra la última verificada, aunque sea antigua.
+# 6. Purga: todas las copias de los últimos 30 días; nunca borra la última verificada, aunque sea antigua.
 H 'mkdir -p /purge; cd /purge; for d in 20000101T000000Z 20000102T000000Z; do echo x > db-$d.dump.enc; printf "status=verified\n" > db-$d.manifest; done; echo x > db-20000103T000000Z.dump.enc; printf "status=failed\nreason=dump_failed\n" > db-20000103T000000Z.manifest'
 H 'DS_OPS_BACKUP_DIR=/purge bash /ops/db-backup-purge.sh' | grep -q 'kept_latest_verified=20000102T000000Z'; check "purga: conserva la última verificada" $?
 H 'ls /purge | sort | tr "\n" " "' | grep -qx 'db-20000102T000000Z.dump.enc db-20000102T000000Z.manifest '; check "purga: solo queda la última verificada aunque supere los 30 días" $?
+# 6b. Varias verificadas dentro del plazo (dos el mismo día) se conservan todas; una de más de 30 días se borra.
+H 'mkdir -p /purge2; cd /purge2; mk() { date -u -d "$1" +%Y%m%dT%H%M%SZ; }
+for w in "1 day ago" "2 days ago" "2 days ago + 1 hour" "10 days ago" "29 days ago" "40 days ago"; do d=$(mk "$w"); echo x > db-$d.dump.enc; printf "status=verified\n" > db-$d.manifest; done
+d=$(mk "5 days ago"); echo x > db-$d.dump.enc; printf "status=failed\nreason=dump_failed\n" > db-$d.manifest'
+H 'DS_OPS_BACKUP_DIR=/purge2 bash /ops/db-backup-purge.sh' | grep -q 'removed=1 kept=6'; check "purga: 5 verificadas y 1 fallida dentro del plazo se conservan, la de 40 días se borra" $?
+H 'ls /purge2/*.manifest | wc -l' | grep -qx 6; check "purga: quedan 6 manifiestos (incluidas dos del mismo día)" $?
+# 6c. Solo hay una copia verificada y es antigua: se conserva.
+H 'mkdir -p /purge3; cd /purge3; echo x > db-20000101T000000Z.dump.enc; printf "status=verified\n" > db-20000101T000000Z.manifest'
+H 'DS_OPS_BACKUP_DIR=/purge3 bash /ops/db-backup-purge.sh' | grep -q 'removed=0 kept=1'; check "purga: la única verificada, aunque antigua, se conserva" $?
 H 'DS_OPS_BACKUP_DIR=/backups bash /ops/db-backup-purge.sh' | grep -q 'removed=0'; check "purga: la copia de hoy no se toca" $?
 
-# 7. Una segunda copia: la primera, verificada y reemplazada, se retira; queda la última.
+# 7. Una segunda copia: la primera, verificada y dentro del plazo, se conserva junto a la nueva.
 sleep 1
 H 'bash /ops/ds-backup-run.sh' >/dev/null 2>&1; check "segunda copia diaria verificada" $?
-H 'ls /backups/db-*.dump.enc | wc -l' | grep -qx 1; check "tras la segunda copia solo queda la última verificada" $?
+H 'ls /backups/db-*.dump.enc | wc -l' | grep -qx 2; check "tras la segunda copia se conservan las dos verificadas (plazo de 30 días)" $?
 
 # 8. Instalador idempotente (en el «host» del laboratorio, sin systemd).
 H 'bash /ops/install-backup.sh --check --no-systemd' >"$TMP/i1.out" 2>&1; rc=$?

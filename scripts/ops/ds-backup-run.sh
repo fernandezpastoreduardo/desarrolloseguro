@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Ejecución diaria de la copia: localiza el contenedor de la BD por las etiquetas de Compose, hace la copia cifrada con
-# verificación (db-backup-verify.sh) y aplica el plazo de conservación (db-backup-purge.sh, que nunca borra la última
+# verificación (db-backup-verify.sh) y aplica el plazo de conservación de 30 días (db-backup-purge.sh, que conserva todas las copias del plazo y nunca borra la última
 # verificada). El resultado de la copia es el código de salida. Quita el aviso ALERT al conseguir una copia verificada.
 # Variables: DS_OPS_COMPOSE_PROJECT, DS_OPS_DB_SERVICE (por defecto development-security-database), DS_OPS_DB_NAME,
 #            DS_OPS_DB_USER, DS_OPS_DB_IMAGE, DS_OPS_BACKUP_DIR, DS_OPS_BACKUP_KEY_FILE, DS_OPS_RESTORE_TIMEOUT_S
