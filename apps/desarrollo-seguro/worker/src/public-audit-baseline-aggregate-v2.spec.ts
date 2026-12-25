@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
+import { PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1 } from "@desarrolloseguro/core";
 import { assemblePublicAuditBaselineAggregateV2 } from "./public-audit-baseline-aggregate-v2.js";
 import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
 import { createPrivacyTrackerSeed } from "./privacy-tracker-seed.js";
@@ -369,5 +370,26 @@ describe("assemblePublicAuditBaselineAggregateV2 TLS obsoleto (corte 3b-3, halla
       expect(row).not.toHaveProperty("tls10Accepted");
       expect(row).not.toHaveProperty("tls11Accepted");
     }
+  });
+});
+
+describe("assemblePublicAuditBaselineAggregateV2: Transparencia", () => {
+  const measurement = {
+    measurementVersion: "public-audit-transparency-v1" as const,
+    observedAt: T,
+    signals: PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map((code) => code === "TR-A1"
+      ? { code, state: "detected" as const }
+      : { code, state: "not_measured" as const }),
+    declaration: null,
+  };
+
+  it("conecta la medición en el compositor sin tocar nota, cobertura ni evidencia", () => {
+    const without = aggregate(capture());
+    const withIt = aggregate(capture({ transparencyMeasurement: measurement }));
+
+    expect(withIt.report.transparencyMeasurement).toEqual(measurement);
+    expect(withIt.report.score).toEqual(without.report.score);
+    expect(withIt.report.coverage).toEqual(without.report.coverage);
+    expect(withIt.captureFacts).toEqual(without.captureFacts);
   });
 });

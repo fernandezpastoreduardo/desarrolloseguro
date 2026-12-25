@@ -1,3 +1,4 @@
+import { resolvePublicAuditV2TransparencyEnabled } from "./public-audit-v2-transparency-config.js";
 import { resolvePublicAuditV2TransportFactsEnabled } from "./public-audit-v2-worker-config.js";
 import { createPublicAuditV2TransportProcessor, type PublicAuditTransportRunnerV2 } from "./public-audit-v2-transport-processor.js";
 import type { PublicAuditWorkerCompositionDependenciesV2 } from "./public-audit-worker-composition-v2.js";
@@ -76,6 +77,7 @@ export function selectPublicAuditV2ProcessorFactory(
     resolvePublicAuditV2BrowserPerformanceEnabled(environment),
     resolvePublicAuditV2ConsentStageEnabled(environment),
     resolvePublicAuditV2CookiePolicyReadEnabled(environment),
+    resolvePublicAuditV2TransparencyEnabled(environment),
     scoreV3,
     transportFactsEnabled,
   );
@@ -90,6 +92,7 @@ function createPublicAuditV2BrowserProcessorFactory(
   performance: boolean,
   consentStage: boolean,
   cookiePolicyRead: boolean,
+  transparency: boolean,
   scoreV3: PublicAuditScoreV3PublicationOption,
   transportFactsEnabled: boolean,
 ): ProcessorFactory {
@@ -106,6 +109,7 @@ function createPublicAuditV2BrowserProcessorFactory(
       performance,
       consentStage,
       cookiePolicyRead,
+      transparency,
       scoreV3,
       transportFactsEnabled,
       onProgress: (progress) => onProgress(progress),

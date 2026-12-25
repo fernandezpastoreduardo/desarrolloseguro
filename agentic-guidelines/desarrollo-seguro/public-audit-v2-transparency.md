@@ -35,8 +35,9 @@ Sustituyen, donde difieran, a las decisiones anteriores.
 15. Aprobado: la nota mínima actual es 15 (techos que suman 85, sin puntos por número de socios).
 16. Aprobado: sin nombres de socios, solo recuentos y categorías.
 17. Aprobado: la nota de la dimensión se muestra con el aviso «No cuenta en la nota global todavía».
-18. (2026-12-25, encargo recibido a través del coordinador) **No se usa la lista oficial de proveedores TCF (GVL)**, tampoco la copia que cargue el CMP. Sustituye a las decisiones 5 y 11 en lo relativo a la GVL: solo cuenta lo que declaren el sitio o su CMP, atribuido. Sin esa declaración por socio, las señales y la lista que dependen de ella quedan «no medida».
+18. (2026-12-25, encargo recibido a través del coordinador) No se usaba la GVL, tampoco la copia que cargue el CMP. **Sustituida por la decisión 20.**
 19. (misma fecha) La dimensión tiene bandera propia, apagada.
+20. (2026-12-25, **decisión del usuario**, comunicada por la central) Se lee **la copia de la GVL que carga el propio sitio auditado**. Condiciones: no la descargamos nosotros; no se guarda ni se redistribuye; se publican solo recuentos y categorías, sin citar la lista. Vuelve a regir la decisión 11. **Duda de licencia conocida y no resuelta:** no consta permiso para que un no participante use ni republique datos derivados de la lista (sección «GVL», puntos «Sin confirmar» 1 y 2).
 
 ## Estado de la implementación
 
@@ -44,9 +45,17 @@ Sustituyen, donde difieran, a las decisiones anteriores.
 - Pieza 2 (agregador): `core/src/public-audit-transparency-aggregate-v1.ts`. Recibe la declaración por socio del sitio o su CMP y devuelve solo recuentos.
 - Campo opcional `transparencyMeasurement` del informe publicado V2, fuera de rúbrica, nota global y cobertura; lo prueba `core/src/public-audit-transparency-published-v1.spec.ts`. Guarda señales y declaración; la nota se deriva al presentar.
 - Pieza 6 (presentación): bloque `transparency` del informe V2 (orden 115), que solo se pinta si llega el campo. El resumen de dimensiones sigue mostrando «Transparencia» como «Previsto» mientras la bandera esté apagada. Fuente sin la segunda parte (no hay lista). Si el panel y la señal TCF difieren se muestran «Socios en el panel del aviso: N.» y «Socios en la señal TCF del sitio: M.».
-- Bandera `DS_PUBLIC_AUDIT_V2_TRANSPARENCY_ENABLED` (`worker/src/public-audit-v2-transparency-config.ts`), apagada; el ensamblador admite el campo. Todavía no la consulta nadie.
-- Pendiente: piezas 3 a 5 (lectura de la declaración del aviso y medición en navegador de las señales, con su validación en laboratorio), conectar la bandera y el compositor, y la pieza 7 (calibración).
-- Cuando más abajo se citan la GVL o «copia de la lista», rige la decisión 18.
+- Pieza 3 (lectura de la declaración), en `worker/src/public-audit-v2-transparency-page.ts` y `-reading.ts`: socios presentados por el segmento `disclosedVendors` de la cadena TC que entrega `addEventListener`, y sus categorías en la copia de la lista que el sitio haya cargado (respuesta JSON cuya ruta contiene `vendor-list` o `vendorlist`). **No se lee el número de socios del panel**, que queda en `null`.
+- Piezas 4 y 5 (señales en navegador), **parciales**:
+  - `TR-A1`: enlace a la política de privacidad; solo se detecta la ausencia con carga completa y sin mención sin enlace.
+  - `TR-A3` y `TR-A4`: solo se acredita la presencia de un control del aviso que ofrece la lista; la ausencia queda «no medida».
+  - `TR-B1`: solo lo visible en la primera capa. Sin botón de rechazo, con «configurar» y sin ningún texto visible que suene a rechazo, se detecta con «Aceptar: 1 clic. Rechazar no está en la primera capa.» (**texto propuesto, pendiente de aprobación**). Los clics hasta rechazar no se cuentan.
+  - `TR-C2`: según la copia leída.
+  - `TR-A2`, `TR-B2`, `TR-B3`, `TR-B4`, `TR-D1` y `TR-D2`: siempre «no medida».
+  - Los controles sin identificador DOM único no tienen contexto de consentimiento (criterio Q13): `TR-A3`, `TR-A4` y `TR-B1` quedan entonces «no medida».
+- Bandera `DS_PUBLIC_AUDIT_V2_TRANSPARENCY_ENABLED` (`worker/src/public-audit-v2-transparency-config.ts`), **apagada**. Conectada del registro de procesadores al ejecutor y al compositor; solo actúa con el navegador V2.
+- De la copia de la lista no sale nada del ejecutor: se guarda en memoria durante la visita y cruza solo el contrato cerrado de recuentos; lo comprueban `public-audit-v2-transparency-reading.spec.ts`, `-flag.spec.ts` y la prueba en Chromium.
+- Pendiente: las señales y lecturas citadas como no medidas, su validación en laboratorio con sitios reales y la pieza 7 (calibración).
 
 ## Alcance y fuera de alcance
 
@@ -69,7 +78,7 @@ Cada dato publicado conserva su origen:
 | Dato | Origen |
 |---|---|
 | Socios que presenta el sitio | Panel del CMP, leído sin guardar, y segmento `disclosedVendors` de la cadena TCF (decodificador de la pieza C de interés legítimo). Se conservan las dos cifras (dictamen #8, bloque A). |
-| Categorías de datos, finalidades y funciones por socio | Copia de la GVL que carga el CMP del sitio durante la visita: los campos `dataDeclaration`, `purposes`, `legIntPurposes`, `specialPurposes`, `features` y `specialFeatures` de esa copia. Sin copia legible, no medido. |
+| Categorías de datos, finalidades y funciones por socio | Copia de la GVL que carga el CMP del sitio durante la visita (decisión 20): los campos `dataDeclaration`, `purposes`, `legIntPurposes`, `specialPurposes`, `features` y `specialFeatures` de esa copia. Sin copia legible, no medido. |
 | Cookies declaradas | Lista de cookies que presenta el CMP. |
 | Clics, capas, casillas y forma de los controles | Observación del navegador en los flujos ya definidos. |
 
@@ -174,9 +183,9 @@ Orden en el informe: nota y cobertura, resumen, señales, detalle plegable. Junt
 >
 > Es lo que se declara en el aviso de este sitio y en la información de sus socios. No hemos comprobado que hayan recibido tus datos.
 >
-> Fuente: aviso de consentimiento de este sitio (FECHA) y la lista de proveedores TCF que carga ese aviso, versión V.
+> Fuente: aviso de consentimiento de este sitio (FECHA).
 
-Sin copia legible de la lista no se muestra la rejilla: solo el número de socios, si se conoce, con fuente «aviso de consentimiento de este sitio (FECHA)».
+La fuente no cita la lista (decisión 20). Sin copia legible no se muestra la rejilla: solo el número de socios, si se conoce.
 
 Estados sin lista:
 
@@ -247,13 +256,13 @@ Sin confirmar:
 4. Si la regla de caché obliga también a no participantes y cómo encaja con conservar evidencia por informe.
 5. El resto de las políticas no leído (la página se revisó en parte).
 
-**Forma de lectura decidida (decisión 11):** la copia de la lista que el propio CMP carga durante la visita ya auditada. No se añade ninguna petición, no hay descarga propia desde el servidor ni desde el navegador de la persona usuaria, y no se pide licencia externa. El repositorio no incluye la lista, el informe no la republica y la web no carga nada de terceros.
+**Forma de lectura decidida (decisiones 11 y 20):** la copia de la lista que el propio CMP carga durante la visita ya auditada. No se añade ninguna petición, no hay descarga propia desde el servidor ni desde el navegador de la persona usuaria, y no se pide licencia externa. El repositorio no incluye la lista, el informe no la republica y la web no carga nada de terceros.
 
 No está confirmado que los CMP carguen la lista en un formato legible; donde no ocurra, el resultado es «no medida». No descargarla no resuelve los puntos 1 y 2: el informe publica recuentos y categorías derivados de ella, sin permiso de reutilización confirmado.
 
 ## Evidencia
 
-Por informe: origen y fecha de cada dato, versión de la lista, recuentos de socios, identificadores de categorías y funciones, clics y capas, medidas de los controles y estado de cada señal. Los identificadores de socio se usan para deduplicar y no se publican. No se guardan copias de la lista, cadenas TCF completas, valores de cookies ni identificadores de la persona usuaria. Retención: la del dictamen #8.
+Por informe: origen y fecha de cada dato, recuentos de socios, identificadores de categorías y funciones, clics y capas, medidas de los controles y estado de cada señal. Los identificadores de socio se usan para deduplicar y no se publican. No se guardan copias de la lista, cadenas TCF completas, valores de cookies ni identificadores de la persona usuaria. Retención: la del dictamen #8.
 
 ## Relación con decisiones anteriores
 

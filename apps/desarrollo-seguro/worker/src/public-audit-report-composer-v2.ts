@@ -1,3 +1,4 @@
+import type { PublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import type {
   PublicAuditModelAdvisoryV2,
   PublicAuditFindingV1,
@@ -32,6 +33,7 @@ const INPUT_KEYS = [
 /** Campos opcionales de la entrada: ausentes, el informe no cambia. */
 const OPTIONAL_INPUT_KEYS = [
   "legitimateInterestOptions", "performanceMeasurements", "consentStage", "scoreV3", "nonExemptCookiesBeforeChoice",
+  "transparencyMeasurement",
 ];
 
 export type PublicAuditReportComposerV2Input = {
@@ -49,6 +51,8 @@ export type PublicAuditReportComposerV2Input = {
   legitimateInterestOptions?: PublicAuditPublishedLegitimateInterestOptionsV2;
   /** Filas de rendimiento (una por perfil). Ausentes, el informe y su evidencia no cambian. */
   performanceMeasurements?: PublicAuditPerformanceMeasurementV1[];
+  /** Transparencia, peso cero: no entra en la nota ni en la evidencia. */
+  transparencyMeasurement?: PublicAuditTransparencyMeasurementV1;
   /** Etapa de consentimiento publicable (T5c). Ausente con la bandera apagada: el informe no cambia. */
   consentStage?: PublicAuditPublishedConsentStageV2;
   /** Nota V3 (T5b): ausente o apagada, el informe no lleva `scoreV3` y su nota vigente es la V2. */
@@ -101,6 +105,7 @@ export function composePublicAuditReportV2(
       ...(input.performanceMeasurements === undefined ? {} : { performanceMeasurements: input.performanceMeasurements }),
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
       ...(scoreV3 === undefined ? {} : { scoreV3 }),
+      ...(input.transparencyMeasurement === undefined ? {} : { transparencyMeasurement: input.transparencyMeasurement }),
     }, causalValidation, requestedUrl404Context);
     return { run: composition.run, report };
   } catch (error) {

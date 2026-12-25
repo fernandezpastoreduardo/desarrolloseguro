@@ -3,6 +3,9 @@ import { isThirdPartyPrivacyHost } from "@desarrolloseguro/core";
 import { PrivacyBrowserRequestGate } from "./privacy-browser-request-gate.js";
 import { CookielessAuxStages, auxProbeBudgetMs } from "./public-audit-v2-cookieless-aux-budget.js";
 import { COOKIELESS_REPEAT_BUDGET_MS } from "./public-audit-v2-cookieless-repeat.js";
+import type { PublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
+import { readPublicAuditV2TransparencyPage, watchPublicAuditV2SiteVendorList } from "./public-audit-v2-transparency-page.js";
+import { readPublicAuditV2Transparency } from "./public-audit-v2-transparency-reading.js";
 import { COOKIELESS_AFTER_REJECT_BUDGET_MS } from "./public-audit-v2-cookieless-after-reject.js";
 import type { PrivacyBrowserRequestLedger } from "./privacy-browser-request-recorder.js";
 import {
@@ -122,6 +125,11 @@ export type ObservePublicAuditV2BeforeChoiceOptions = {
    * Ausente o `false` = no se captura y la observación no trae `consentStageCapture`. Un fallo de lectura falla la observación.
    */
   consentStage?: boolean;
+  /**
+   * Medición de Transparencia antes de elegir. Ausente o `false` = no se lee nada y el resultado no trae `transparency`.
+   * Solo lee; no pulsa ni pide nada, y un fallo de lectura deja las señales sin medir.
+   */
+  transparency?: boolean;
   /**
    * Progreso en curso (E-2): se llama con `capture/completed` cuando la lectura previa a elegir está completa y con
    * `consent/started` justo antes del paso posterior al rechazo. Ausente = no se emite nada. Nunca lleva datos observados.
@@ -258,6 +266,8 @@ export async function observePublicAuditV2BeforeChoice(
     throwIfAborted(stop.signal);
     closeNewPagesExcept(context, page);
     tracker.attach(page);
+    // Antes de navegar: la copia de la lista solo se lee si la pide el propio sitio durante la carga.
+    const vendorListWatch = options.transparency === true ? watchPublicAuditV2SiteVendorList(page) : undefined;
     stage = "navigate";
     // Se espera la respuesta HTTP (commit) y no `load`, para distinguir una navegación sin respuesta de una carga que
     // no llega a `load` dentro del presupuesto. El evento `load` y el reposo de red se miden con `PageLoadWatch`.
@@ -289,8 +299,9 @@ export async function observePublicAuditV2BeforeChoice(
     const pendingRequestCount = pageLoad === "complete" ? 0 : loadWatch.pendingRequestCount;
     // Antes de las lecturas de cookies: la ventana de 5 s no recarga la página ni añade peticiones.
     const consentStageRequested = options.consentStage === true;
+    const transparencyRequested = vendorListWatch !== undefined;
     let snapshot: PublicAuditV2NoticeSnapshot | undefined;
-    if (options.noticeSnapshot !== undefined || consentStageRequested) {
+    if (options.noticeSnapshot !== undefined || consentStageRequested || transparencyRequested) {
       ({ snapshot } = await captureNoticeSnapshot({ page, signal: stop.signal, loadReached: loadOutcome === "loaded" }));
       options.noticeSnapshot?.onSnapshot(snapshot);
     }
@@ -298,6 +309,18 @@ export async function observePublicAuditV2BeforeChoice(
     if (consentStageRequested) {
       // Un fallo de lectura de esta captura no falla la observación: viaja como fallo cerrado de la etapa.
       consentStageCapture = await captureConsentStageForLoad({ page, context, snapshot, signal: stop.signal });
+    }
+    let transparency: PublicAuditTransparencyMeasurementV1 | undefined;
+    if (vendorListWatch !== undefined) {
+      // Los nodos de control son los mismos que captura la etapa de consentimiento; sin su bandera, se capturan aquí.
+      const captured = consentStageCapture ?? await captureConsentStageForLoad({ page, context, snapshot, signal: stop.signal });
+      transparency = readPublicAuditV2Transparency({
+        observedAt: now().toISOString(),
+        pageComplete: pageLoad === "complete",
+        controlNodes: "controlNodes" in captured ? captured.controlNodes : null,
+        ...await readPublicAuditV2TransparencyPage(page),
+        vendorList: await vendorListWatch.read(),
+      });
     }
     await tracker.settleByteCounts();
     const cookies = projectCookies(await context.cookies(), counter);
@@ -388,6 +411,7 @@ export async function observePublicAuditV2BeforeChoice(
       ...(cookielessIdentifier === undefined ? {} : { cookielessIdentifier }),
       ...(legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions }),
       ...(consentStageCapture === undefined ? {} : { consentStageCapture }),
+      ...(transparency === undefined ? {} : { transparency }),
     };
   } catch (error) {
     const failureCode = classifyFailure(error, stage, stopReason, options.signal);

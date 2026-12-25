@@ -139,6 +139,7 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
       ...(cookieless === undefined ? {} : { cookieless }),
       legitimateInterestOptions: input.legitimateInterestOptions === true,
       consentStage: input.consentStage === true,
+      transparency: input.transparency === true,
     });
   } catch (error) {
     // Un error de Chromium se reporta con su código cerrado (sección 22.5 de la spec); el resto sigue como fallo de ejecución.
@@ -157,6 +158,7 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
         cookieless: input.cookieless === true,
         legitimateInterestOptions: input.legitimateInterestOptions === true,
         consentStage: input.consentStage === true,
+        transparency: input.transparency === true,
       },
     );
   } catch (error) {

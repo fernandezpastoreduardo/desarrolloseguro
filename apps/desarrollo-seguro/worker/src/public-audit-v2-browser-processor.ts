@@ -1,3 +1,4 @@
+import { markPublicAuditV2TransparencyWithoutMechanism } from "./public-audit-v2-transparency-reading.js";
 import { randomUUID } from "node:crypto";
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import { writeSafeStageError } from "./public-audit-safe-error.js";
@@ -76,6 +77,8 @@ export type PublicAuditV2BrowserProcessorDependencies = {
    * independientes con captura previa a elegir (tarea 3a). Sus resultados aún no entran en el informe.
    */
   consentStage?: boolean;
+  /** Pide la medición de Transparencia (peso cero). Apagado por defecto: ni se pide ni se publica. */
+  transparency?: boolean;
   /**
    * Lectura pasiva de la política de cookies para la etapa de consentimiento (3b-5b). Ausente = bandera apagada: no se
    * lee ninguna página. Solo tiene efecto con `consentStage`, porque los enlaces vienen de sus cargas.
@@ -143,7 +146,11 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
         const performance = await withPerformanceStage(dependencies, claim, signal, createId);
         closeBrowserPhases(progress, live, browser, consent);
         progress.emit("luna_analysis", "unavailable");
-        const capture = performance === undefined ? browser.capture : { ...browser.capture, performanceMeasurements: performance };
+        const measured = performance === undefined ? browser.capture : { ...browser.capture, performanceMeasurements: performance };
+        // Sin mecanismo ni cookies no necesarias (etapa de consentimiento), las señales que dependen de él no aplican.
+        const capture = measured.transparencyMeasurement !== undefined && consent?.published?.consentStage.status === "not_applicable"
+          ? { ...measured, transparencyMeasurement: markPublicAuditV2TransparencyWithoutMechanism(measured.transparencyMeasurement) }
+          : measured;
         const assembled = runEndingAt(measurement, latestInstant(browser.lastObservedAt, performance));
         progress.emit("assembly", "started");
         const result = assembleIncompleteProcessorResultV2({
@@ -432,7 +439,12 @@ async function withBrowserObservation(
   const legitimateInterestOptions = dependencies.legitimateInterestOptions === true
     ? publishedLegitimateInterestFactOf(observation)
     : undefined;
-  const liCapture = legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions };
+  const liCapture = {
+    ...(legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions }),
+    ...(dependencies.transparency === true && observation.transparency !== undefined
+      ? { transparencyMeasurement: observation.transparency }
+      : {}),
+  };
   const afterReject = observation.afterReject;
   // Solo una lectura `applied` entra en el informe; cualquier otro estado deja la fase rejected sin alcanzar.
   if (afterReject?.status === "applied") {
@@ -472,6 +484,7 @@ async function observeBrowser(
       afterReject: dependencies.afterReject === true,
       ...(dependencies.cookieless === true ? { cookieless: true } : {}),
       ...(dependencies.legitimateInterestOptions === true ? { legitimateInterestOptions: true } : {}),
+      ...(dependencies.transparency === true ? { transparency: true } : {}),
       onPhase,
     });
   } catch (error) {

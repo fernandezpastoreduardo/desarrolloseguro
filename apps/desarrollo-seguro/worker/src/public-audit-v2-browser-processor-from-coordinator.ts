@@ -31,6 +31,8 @@ export type CreatePublicAuditV2BrowserProcessorFromCoordinatorOptions = {
   legitimateInterestOptions?: boolean;
   /** Pide la captura previa a elegir de la etapa de consentimiento (T2b, tarea 2). Apagado por defecto. */
   consentStage?: boolean;
+  /** Pide la medición de Transparencia a la observación del coordinador. Apagado por defecto. */
+  transparency?: boolean;
   /** Pide la etapa de rendimiento (tarea 7b) como ejecución aparte del coordinador. Apagado por defecto. */
   performance?: boolean;
   /** Lectura pasiva de la política de cookies dentro de la etapa de consentimiento (3b-5b). Apagado por defecto. */
@@ -56,6 +58,7 @@ export function createPublicAuditV2BrowserProcessorFromCoordinator(
     cookieless: options.cookieless,
     legitimateInterestOptions: options.legitimateInterestOptions,
     consentStage: options.consentStage,
+    transparency: options.transparency,
     ...(options.scoreV3 === undefined ? {} : { scoreV3: options.scoreV3 }),
     ...(options.transportFactsEnabled === undefined ? {} : { transportFactsEnabled: options.transportFactsEnabled }),
     observeBeforeChoice: (targetUrl, signal, observeOptions) => client.observe(targetUrl, signal, observeOptions),

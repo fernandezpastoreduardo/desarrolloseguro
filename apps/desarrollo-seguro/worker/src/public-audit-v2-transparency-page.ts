@@ -1,0 +1,101 @@
+/**
+ * Lectura en la página para Transparencia. Solo lee: no pulsa, no navega y no hace ninguna petición. La copia de la
+ * lista de proveedores se toma de la respuesta que el propio sitio pidió, se guarda en memoria hasta reducirla a
+ * recuentos y no se escribe en disco, diagnósticos ni salida (decisión 20 de la spec).
+ */
+import type { Page, Response } from "playwright";
+import type { PublicAuditV2TransparencyPageFacts } from "./public-audit-v2-transparency-reading.js";
+
+const VENDOR_LIST_PATH = /vendor-?list[^/]*\.json$/iu;
+const MAX_VENDOR_LIST_BYTES = 16 * 1024 * 1024;
+const MAX_VENDOR_LIST_RESPONSES = 4;
+const READ_TIMEOUT_MS = 5_000;
+
+export type PublicAuditV2SiteVendorListWatch = { read(): Promise<unknown> };
+
+/** Escucha las respuestas de la carga. Debe instalarse antes de navegar. */
+export function watchPublicAuditV2SiteVendorList(page: Page): PublicAuditV2SiteVendorListWatch {
+  const bodies: Promise<Buffer | null>[] = [];
+  page.on("response", (response: Response) => {
+    if (bodies.length >= MAX_VENDOR_LIST_RESPONSES || !response.ok() || !isVendorListUrl(response.url())) return;
+    bodies.push(response.body().catch(() => null));
+  });
+  return {
+    async read() {
+      const lists = (await withTimeout(Promise.all(bodies), [])).map(parseList).filter((list) => list !== null);
+      // Si el sitio carga varias, la de versión más alta.
+      return lists.sort((left, right) => right.vendorListVersion - left.vendorListVersion)[0] ?? null;
+    },
+  };
+}
+
+function isVendorListUrl(url: string): boolean {
+  return URL.canParse(url) && VENDOR_LIST_PATH.test(new URL(url).pathname);
+}
+
+function parseList(body: Buffer | null): { vendorListVersion: number } | null {
+  if (body === null || body.length > MAX_VENDOR_LIST_BYTES) return null;
+  try {
+    const list: unknown = JSON.parse(body.toString("utf8"));
+    const candidate = list as { vendorListVersion?: unknown; vendors?: unknown } | null;
+    return typeof candidate?.vendorListVersion === "number" && typeof candidate.vendors === "object"
+      ? candidate as { vendorListVersion: number }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+type PageReading = Pick<PublicAuditV2TransparencyPageFacts, "privacyLink" | "rejectWordingVisible" | "tcString">;
+
+export async function readPublicAuditV2TransparencyPage(page: Page): Promise<PageReading> {
+  const [privacyLink, rejectWordingVisible, tcString] = await Promise.all([
+    withTimeout(readPrivacyLink(page).catch(() => null), null),
+    withTimeout(readRejectWording(page).catch(() => null), null),
+    withTimeout(readTcString(page).catch(() => null), null),
+  ]);
+  return { privacyLink, rejectWordingVisible, tcString };
+}
+
+async function readPrivacyLink(page: Page): Promise<PageReading["privacyLink"]> {
+  const links = 'a[href*="priva" i], a:has-text("privacidad"), a:has-text("privacy")';
+  let mentioned = false;
+  for (const frame of page.frames()) {
+    if (await frame.locator(links).count() > 0) return "link";
+    mentioned ||= await frame.getByText(/privacidad|privacy/iu).count() > 0;
+  }
+  return mentioned ? "mention_without_link" : "absent";
+}
+
+const REJECT_WORDING = /rechaz|reject|deneg|deny|decline|refus|ablehn|rifiut|sin aceptar|without accepting|solo (las |cookies )?(necesarias|esenciales)|only (necessary|essential)|(necessary|essential)( cookies)? only/iu;
+
+async function readRejectWording(page: Page): Promise<boolean> {
+  for (const frame of page.frames()) {
+    if (await frame.getByText(REJECT_WORDING).filter({ visible: true }).count() > 0) return true;
+  }
+  return false;
+}
+
+/** Cadena TC que la CMP del sitio entrega a cualquier script (CMP API v2, `addEventListener`), antes de elegir. */
+function readTcString(page: Page): Promise<string | null> {
+  return page.evaluate(() => new Promise<string | null>((resolve) => {
+    const api = (window as unknown as { __tcfapi?: (...input: unknown[]) => void }).__tcfapi;
+    if (typeof api !== "function") return resolve(null);
+    setTimeout(() => resolve(null), 1_000);
+    api("addEventListener", 2, (data: { tcString?: unknown; listenerId?: unknown; gdprApplies?: unknown } | null, success: boolean) => {
+      if (!success || data === null || data.gdprApplies === false || typeof data.tcString !== "string" || data.tcString === "") return;
+      resolve(data.tcString.slice(0, 16_384));
+      setTimeout(() => api("removeEventListener", 2, () => undefined, data.listenerId), 0);
+    });
+  }));
+}
+
+async function withTimeout<T>(work: Promise<T>, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<T>((resolve) => { timer = setTimeout(() => resolve(fallback), READ_TIMEOUT_MS); });
+  try {
+    return await Promise.race([work, expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

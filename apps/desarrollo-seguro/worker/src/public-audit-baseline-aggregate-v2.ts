@@ -219,6 +219,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     reportId: input.reportId,
     ...(capture.legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions: capture.legitimateInterestOptions }),
     ...(capture.performanceMeasurements === undefined ? {} : { performanceMeasurements: capture.performanceMeasurements }),
+    ...(capture.transparencyMeasurement === undefined ? {} : { transparencyMeasurement: capture.transparencyMeasurement }),
     ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
     findings,
     modelAdvisories: [],
