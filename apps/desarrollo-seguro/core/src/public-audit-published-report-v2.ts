@@ -84,6 +84,10 @@ import {
   parseOptionalPublishedScoreV3V2,
   type PublicAuditPublishedScoreV3V2,
 } from "./public-audit-published-score-v3-v2.js";
+import {
+  parseOptionalPublishedScoreV4V2,
+  type PublicAuditPublishedScoreV4V2,
+} from "./public-audit-published-score-v4-v2.js";
 
 export const PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 = "public-audit-published-report-v2" as const;
 export const PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 = "public-audit-fact-grouping-v1" as const;
@@ -128,6 +132,8 @@ export type PublicAuditPublishedReportV2 = Omit<
   consentStage?: PublicAuditPublishedConsentStageV2;
   /** Opcional: nota V3 sin `sealAllowed` (el sello no se publica en el MVP). Ausente en informes anteriores. */
   scoreV3?: PublicAuditPublishedScoreV3V2;
+  /** Opcional (DIC40D): nota V4 por dimensiones; bloque hermano de `scoreV3`. Ausente = el informe no cambia. */
+  scoreV4?: PublicAuditPublishedScoreV4V2;
   /** Opcional: nota propia de la dimensión de seguridad; no entra en la nota global. Ausente = bandera apagada. */
   securityDimension?: PublicAuditPublishedSecurityDimensionV1;
   timeline: Array<PublicAuditPublishedReportV1["timeline"][number] & { diagnosticCode?: "assessment_incomplete" }>;
@@ -180,7 +186,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       "evidence", "recipientObservationStatus", "dataFlows", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "scoreV3", "legalConsequences", "securityDimension"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+    if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "scoreV3", "scoreV4", "legalConsequences", "securityDimension"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
         !PUBLIC_AUDIT_SUPPORTED_RUBRIC_VERSIONS_V2_V3.includes(input.rubricVersion as PublicAuditSupportedRubricVersionV2V3) ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId ||
@@ -253,6 +259,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       ...optionalLegitimateInterestOptions(input),
       ...parseOptionalPublishedConsentStageV2(input),
       ...parseOptionalPublishedScoreV3V2(input, findings),
+      ...parseOptionalPublishedScoreV4V2(input, findings),
       ...optionalPerformanceMeasurements(input, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef)),
       ...optionalAccessibilityMeasurements(input),
       ...optionalVisualRecognitionMeasurements(input),
@@ -302,7 +309,7 @@ function parseReport(
       "evidence", "recipientObservationStatus", "dataFlows", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, v2Keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "scoreV3", "legalConsequences", "securityDimension"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+    if (!hasExactKeys(input, v2Keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "scoreV3", "scoreV4", "legalConsequences", "securityDimension"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
         !PUBLIC_AUDIT_SUPPORTED_RUBRIC_VERSIONS_V2_V3.includes(input.rubricVersion as PublicAuditSupportedRubricVersionV2V3) ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId) invalid();
@@ -400,6 +407,7 @@ function parseReport(
       ...optionalLegitimateInterestOptions(input),
       ...parseOptionalPublishedConsentStageV2(input),
       ...parseOptionalPublishedScoreV3V2(input, findings),
+      ...parseOptionalPublishedScoreV4V2(input, findings),
       ...optionalPerformanceMeasurements(input, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef)),
       ...optionalAccessibilityMeasurements(input),
       ...optionalVisualRecognitionMeasurements(input),
