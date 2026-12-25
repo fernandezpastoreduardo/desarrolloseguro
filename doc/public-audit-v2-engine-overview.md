@@ -58,11 +58,28 @@ aislado, o tiene el esquema preparado sin que nadie produzca sus datos.
 
 ## Completitud de la etapa de consentimiento («no aplica»)
 
+- Si un servicio de terceros (por ejemplo, el gestor de consentimiento o una red publicitaria) no responde ni al repetir la carga, la etapa queda «No concluyente», el informe la nombra y termina completo. No se afirma que falte el aviso ni el seguimiento; lo que sí se observó cuenta con normalidad. El texto es provisional.
 - Si la etapa queda «no aplica» (sin cookies ni claves de almacenamiento no exentas y sin controles de consentimiento), el paso de rechazo no es necesario: un sitio sin control de rechazo no deja incompleta la observación esencial, y la nota se calcula.
 - La lectura de cookies y almacenamiento es completa cuando no se ha descartado ninguna entrada que no se pudiera leer (dominio no válido, frame sin almacenamiento legible, IndexedDB sin nombre). Los duplicados y las peticiones bloqueadas por la puerta de peticiones no cuentan para esa completitud.
 - Una clave de almacenamiento local que el catálogo no reconoce (por ejemplo, una preferencia propia del sitio) deja la etapa en «No concluyente» hasta que haya una clasificación acreditada. Así lo fija la spec de «no aplica», sección 3 (D10).
 
 Detalles de implementación: `agentic-guidelines/desarrollo-seguro/public-audit-v2-consent-not-applicable.md`, secciones 20 y 21.
+
+## Tiempo del análisis: etapa de red sin observación de privacidad de la V1
+
+La primera petición de cada análisis V2 (la etapa de red) ejecuta las sondas
+DNS, TLS, HTTP y cabeceras, que terminan en menos de un segundo. Antes de
+esta mejora, el coordinador lanzaba además la observación de privacidad de la
+V1 (un navegador con su propia red y proxy que cargaba el sitio varias veces y
+pulsaba aceptar y rechazar), cuyo resultado la V2 no usa. Eso costaba entre 13
+y 23 s por análisis y hacía peticiones de más al sitio. Ahora la etapa de red
+de la V2 pide `skipPrivacyObservation` y el coordinador no la ejecuta. El
+análisis de `/app/` y la auditoría privada siguen igual. La especificación y
+las pruebas están en `agentic-guidelines/desarrollo-seguro/public-audit-v2-analysis-time.md`.
+
+La limpieza de contenedores, red y volumen de cada petición también es más
+rápida: el ejecutor, el navegador y el proxy se borran a la vez, y un borrado
+que falla nunca impide intentar los demás (ahorro de 2 a 3 s por análisis).
 
 ## Banderas
 

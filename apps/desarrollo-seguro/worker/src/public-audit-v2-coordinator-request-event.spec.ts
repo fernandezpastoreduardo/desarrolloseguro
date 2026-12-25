@@ -31,6 +31,12 @@ describe("serializePublicAuditV2CoordinatorRequestEvent", () => {
     expect(line!.endsWith("\n")).toBe(true);
   });
 
+  it("writes the closed request kind and rejects one outside the vocabulary", () => {
+    const line = serializePublicAuditV2CoordinatorRequestEvent(event({ kind: "performance" }));
+    expect(JSON.parse(line!)).toEqual(event({ kind: "performance" }));
+    expect(serializePublicAuditV2CoordinatorRequestEvent(event({ kind: "https://example.test" }))).toBeNull();
+  });
+
   it("omits jobId when the request did not carry one", () => {
     const withoutJob: Record<string, unknown> = { ...event() };
     delete withoutJob.jobId;

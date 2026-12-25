@@ -423,6 +423,7 @@ describe("RuntimeCoordinatorExecutor network progress (E-2b)", () => {
     const socketPath = await startCoordinator(
       (request) => {
         expect(request.networkProgress).toBe(true);
+        expect(request.skipPrivacyObservation).toBe(true);
         return { protocolVersion: 1, requestId: request.requestId, result: makeResult() };
       },
       undefined,
@@ -480,6 +481,7 @@ describe("RuntimeCoordinatorExecutor network progress (E-2b)", () => {
   it("does not ask the coordinator for network progress on the V1 path", async () => {
     const socketPath = await startCoordinator((request) => {
       expect(request).not.toHaveProperty("networkProgress");
+      expect(request).not.toHaveProperty("skipPrivacyObservation");
       return { protocolVersion: 1, requestId: request.requestId, result: makeResult() };
     });
     const socket = await stat(socketPath);

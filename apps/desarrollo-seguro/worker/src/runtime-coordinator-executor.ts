@@ -108,7 +108,8 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
   ): Promise<
     Omit<ScanRunInput, "jobId" | "leaseToken" | "hostname" | "profileVersion">
   > {
-    return this.executeRequest(job, signal, undefined, undefined, onNetworkPhase);
+    // La etapa de red de la V2 solo consume las sondas: no necesita la observación de privacidad de la V1.
+    return this.executeRequest(job, signal, undefined, undefined, onNetworkPhase, true);
   }
 
   /** Executes an explicitly public request and waits for its correlated rendezvous signal. */
@@ -131,6 +132,7 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
     onProgress?: (event: PublicAuditProgressEvent) => Promise<void>,
     captureReady?: { analysisId: string; onCaptureReady: (event: PublicAuditCaptureReadyEventV1) => Promise<void> },
     onNetworkPhase?: (event: PublicAuditV2NetworkPhaseEvent) => void,
+    skipPrivacyObservation = false,
   ): Promise<
     Omit<ScanRunInput, "jobId" | "leaseToken" | "hostname" | "profileVersion">
   > {
@@ -144,6 +146,7 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
         profileVersion: job.profileVersion,
         ...(captureReady ? { publicAuditAnalysisId: captureReady.analysisId } : {}),
         ...(onNetworkPhase ? { networkProgress: true } : {}),
+        ...(skipPrivacyObservation ? { skipPrivacyObservation: true } : {}),
         ...(job.profileVersion === "domain-v5" && job.targetUrl !== null ? { targetUrl: job.targetUrl } : {}),
       });
     } catch {

@@ -108,6 +108,13 @@
     }
   }
 
+  // En un móvil, en cola la barra decorativa de dirección sobra: libera sitio para ver el turno sin desplazarse.
+  &__screen[data-queued="true"] &__bar {
+    @media (max-width: #{tk.$breakpoint-mobile}) {
+      display: none;
+    }
+  }
+
   &__layout {
     display: grid;
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
@@ -116,6 +123,24 @@
     @media (max-width: #{tk.$breakpoint-mobile}) {
       grid-template-columns: 1fr;
     }
+
+    // En cola «Esperando turno» ocupa todo el ancho, encima de los pasos; al empezar el análisis vuelve la rejilla de dos columnas.
+    &[data-queued="true"] {
+      grid-template-columns: 1fr;
+    }
+
+    &[data-after-queue="true"] > * {
+      animation: ds-progress-settle 240ms ease-out;
+    }
+  }
+
+  @keyframes ds-progress-settle {
+    from { opacity: 0.4; }
+    to { opacity: 1; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &__layout[data-after-queue="true"] > * { animation: none; }
   }
 
   // Región aria-live: solo para lectores de pantalla.

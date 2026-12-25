@@ -157,6 +157,33 @@ describe("evidencia visual de la ausencia de aviso", () => {
   });
 
   it.each([
+    ["sin verificar la salida en la carga 1", [true, false], { egressUnverified: true as const }],
+    ["sin verificar la salida en la carga 2", [false, true], { egressUnverified: true as const }],
+    ["sin verificar la salida en ambas", [true, true], { egressUnverified: true as const }],
+    ["con una carga incompleta", [true, false], {}],
+  ])("%s, aunque haya imágenes: ni tope, ni «sin aviso», ni imagen guardada", async (_name, affected, extra) => {
+    let loads = 0;
+    const { instance } = processor({
+      ...NO_NOTICE_CONSENT,
+      sealVisualEvidence: createVisualEvidenceSealer(Buffer.alloc(32, 7)),
+      observe: async (_target, _signal, options) => {
+        const changes = options.consentStage === true && affected[loads++] ? { pageLoad: "incomplete" as const, ...extra } : {};
+        return observed({ cookies: [analyticsCookie], ...changes,
+          consentStageCapture: { ...NO_NOTICE_CAPTURE, visualEvidence: visualEvidence(false) } });
+      },
+    });
+
+    const result = await instance.execute(CLAIM, signal());
+
+    if (result.outcome === "failed") throw new Error("analysis_failed");
+    expect(loads).toBeGreaterThanOrEqual(2);
+    expect((result.report as { score: { appliedCap: { maximum: number } | null } }).score.appliedCap).toBeNull();
+    expect((result.report as { consentNotice?: { visible: string } }).consentNotice?.visible).toBe("undetermined");
+    expect(result).not.toHaveProperty("visualEvidence");
+    expect(result.report).not.toHaveProperty("visualEvidence");
+  });
+
+  it.each([
     ["sin clave", { seal: false }],
     ["sin imágenes", { seal: true, images: false }],
     ["con una capa equivalente", { seal: true, equivalentLayer: true }],
@@ -367,7 +394,7 @@ describe("createPublicAuditV2BrowserProcessor internal diagnosis (W6)", () => {
     const claim = { ...CLAIM, analysisId: CLAIM.jobId };
 
     it("keeps the report and its accredited facts, says what was not verified and passes the worker parser", async () => {
-      const { instance } = processor({ ...NO_NOTICE_CONSENT, observe: async () => unverified({ cookies: [analyticsCookie], consentStageCapture: NO_NOTICE_CAPTURE }) });
+      const { instance } = processor({ ...NO_NOTICE_CONSENT, observe: async () => unverified({ cookies: [analyticsCookie], consentStageCapture: NOTICE_THEN_COOKIE_CAPTURE }) });
 
       const result = await instance.execute(claim, signal());
 
@@ -379,6 +406,18 @@ describe("createPublicAuditV2BrowserProcessor internal diagnosis (W6)", () => {
       expect(report.score.state).toBe("not_evaluable");
       expect(JSON.stringify(result.captureFacts)).toContain('"browserLoadComplete":false');
       expect(publishedArtifacts(result)).not.toContain("proxy_stats_unavailable");
+      expect(parseProcessorResult(result, claim)).not.toBeNull();
+    });
+
+    it("with no notice seen, it does not say there was none and accredits nothing before the choice", async () => {
+      const { instance } = processor({ ...NO_NOTICE_CONSENT, observe: async () => unverified({ cookies: [analyticsCookie], consentStageCapture: NO_NOTICE_CAPTURE }) });
+
+      const result = await instance.execute(claim, signal());
+
+      if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+      const report = result.report as { findings: Array<Record<string, unknown>>; consentNotice?: { visible: string } };
+      expect(report.consentNotice?.visible).toBe("undetermined");
+      expect(report.findings).not.toContainEqual(expect.objectContaining({ findingCode: "tracking_storage_before_choice" }));
       expect(parseProcessorResult(result, claim)).not.toBeNull();
     });
 

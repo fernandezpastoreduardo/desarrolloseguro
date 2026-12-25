@@ -47,11 +47,15 @@ test.describe("cola", () => {
     await serve(page, [snapshot({ queueAhead: 2 }), snapshot({ queueAhead: 1 }), snapshot({ queueAhead: 0 }), running("capture", "started")]);
     await page.clock.install();
     await page.goto(PROGRESS_URL);
-    await expect(page.getByText("Hay 2 análisis por delante.")).toBeVisible();
+    // La frase está dos veces a propósito: la línea visible y la región aria-live, que es la única que anuncia.
+    const queueLine = page.locator(".ds-stage-now__queue");
+    await expect(queueLine).toHaveText("Hay 2 análisis por delante.");
+    await expect(page.locator(".ds-progress__live")).toContainText("Hay 2 análisis por delante.");
+    await expect(page.locator("[aria-live]").filter({ has: queueLine })).toHaveCount(0);
     await expect(page.getByText(/dejarla abierta o cerrarla y volver más tarde con este mismo enlace/u)).toBeVisible();
     await advanceUntil(page, visible(page, "Hay 1 análisis por delante."), 1_000);
     await page.reload();
-    await expect(page.getByText(/Hay \d análisis por delante\.|Eres el siguiente\./u)).toBeVisible();
+    await expect(queueLine).toHaveText(/Hay \d análisis por delante\.|Eres el siguiente\./u);
     await advanceUntil(page, visible(page, "Eres el siguiente."), 1_000);
     await advanceUntil(page, async () => (await page.getByText("Eres el siguiente.").count()) === 0);
     await expect(page.getByText("por delante")).toHaveCount(0);

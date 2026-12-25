@@ -22,6 +22,7 @@ import { SourcesBlock } from "./blocks/sources-block.js";
 import { selectSources } from "./blocks/sources-model.js";
 import { PerformanceBlock } from "./blocks/performance-block.js";
 import { PERFORMANCE_BLOCK_ORDER, selectPerformance, type PerformanceModel } from "./blocks/performance-presenter.js";
+import { selectNoticeState, type NoticeState } from "./blocks/notice-state.js";
 import { LegitimateInterestBlock } from "./blocks/legitimate-interest-block.js";
 import { selectLegitimateInterestOptions, type LegitimateInterestModel } from "./blocks/legitimate-interest-presenter.js";
 
@@ -41,9 +42,9 @@ function isV2(report: PublicAuditReport): report is PublicAuditPublishedReportV2
   return report.policyVersion === "public-audit-published-report-v2";
 }
 
-type EvidenceModel = { evidence: PublicAuditPublishedReportV2["evidence"] };
+type EvidenceModel = { evidence: PublicAuditPublishedReportV2["evidence"]; notice: NoticeState };
 function selectBrowserEvidence(report: PublicAuditReport): EvidenceModel | null {
-  return isV2(report) && report.evidence.some(isBrowserStateEvidence) ? { evidence: report.evidence } : null;
+  return isV2(report) && report.evidence.some(isBrowserStateEvidence) ? { evidence: report.evidence, notice: selectNoticeState(report) } : null;
 }
 
 /** Orden actual de lectura del informe. Añadir un bloque es añadir una definición aquí. */
@@ -94,11 +95,11 @@ export const REPORT_BLOCKS: readonly BoundReportBlock[] = [
   }),
   bindReportBlock<EvidenceModel>({
     id: "browser-state", order: 60, select: selectBrowserEvidence,
-    Component: ({ model }) => <PublicAuditReportBrowserStateSection evidence={model.evidence} />,
+    Component: ({ model }) => <PublicAuditReportBrowserStateSection evidence={model.evidence} notice={model.notice} />,
   }),
   bindReportBlock<EvidenceModel>({
     id: "browser-state-rejected", order: 61, select: selectBrowserEvidence,
-    Component: ({ model }) => <PublicAuditReportBrowserStateSection evidence={model.evidence} phase="rejected" />,
+    Component: ({ model }) => <PublicAuditReportBrowserStateSection evidence={model.evidence} notice={model.notice} phase="rejected" />,
   }),
 ];
 

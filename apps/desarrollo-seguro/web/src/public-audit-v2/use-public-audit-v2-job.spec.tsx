@@ -47,7 +47,8 @@ describe("usePublicAuditV2Job", () => {
   });
 
   /** Instantes (ms desde el montaje) en los que se consultó, con las opciones reales salvo que se indiquen. */
-  function recorder(answer: () => PublicAuditV2Job = () => snapshot()) {
+  const running = () => snapshot({ state: "running", startedAt: "2026-12-15T10:00:05.000Z", progress: { stage: "capture", code: "started" } });
+  function recorder(answer: () => PublicAuditV2Job = running) {
     const origin = Date.now();
     const times: number[] = [];
     const loadJob = vi.fn<PublicAuditV2JobLoader["loadJob"]>().mockImplementation(async () => {
@@ -73,7 +74,7 @@ describe("usePublicAuditV2Job", () => {
   });
 
   it("goes back to 5 s when the stage changes, but not when only the code does", async () => {
-    let current = snapshot();
+    let current = snapshot({ state: "running", startedAt: "2026-12-15T10:00:05.000Z" });
     const { loadJob, times } = recorder(() => current);
     setup(loadJob, {});
     await tick(0);
@@ -160,5 +161,48 @@ describe("usePublicAuditV2Job", () => {
     expect(loadJob).toHaveBeenCalledTimes(1);
     await tick(1);
     expect(loadJob).toHaveBeenCalledTimes(2);
+  });
+
+  describe("en cola", () => {
+    it("consulta cada 5 s sin espera creciente y sigue 15 min sin parar", async () => {
+      const { loadJob, times } = recorder(() => snapshot({ queueAhead: 3 }));
+      const { result } = setup(loadJob, {});
+      await tick(0);
+      await tick(15 * 60_000);
+      expect(result.current.tracked.tracking).toBe("active");
+      expect(times.slice(0, 5)).toEqual([0, 5_000, 10_000, 15_000, 20_000]);
+      expect(times.length).toBeGreaterThanOrEqual(180);
+    });
+
+    it("3 -> 2 -> 1 -> 0 -> en marcha: cada consulta trae el número nuevo y el plazo de 10 min cuenta desde que arranca", async () => {
+      const queue = [3, 2, 1, 0];
+      let call = 0;
+      const { loadJob, times } = recorder(() => {
+        const ahead = queue[call++];
+        return ahead === undefined
+          ? snapshot({ state: "running", startedAt: "2026-12-15T10:00:05.000Z", progress: { stage: "capture", code: "started" } })
+          : snapshot({ queueAhead: ahead });
+      });
+      const { result } = setup(loadJob, {});
+      await tick(0);
+      for (const ahead of [3, 2, 1, 0]) {
+        expect(result.current.tracked.job?.queueAhead).toBe(ahead);
+        await tick(5_000);
+      }
+      expect(result.current.tracked.state).toBe("running");
+      await tick(9 * 60_000);
+      expect(result.current.tracked.tracking).toBe("active");
+      expect(times.slice(0, 5)).toEqual([0, 5_000, 10_000, 15_000, 20_000]);
+    });
+
+    it("al volver a la pestaña consulta en el acto", async () => {
+      const { loadJob, times } = recorder(() => snapshot({ queueAhead: 2 }));
+      setup(loadJob, {});
+      await tick(0);
+      await tick(2_000);
+      Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+      expect(times).toEqual([0, 2_000]);
+    });
   });
 });

@@ -365,3 +365,13 @@ Se publica en la etapa de consentimiento, estado «No concluyente», con el text
 > Un servicio externo no respondió y, por ello, no se ha podido comprobar si el sitio muestra un aviso de cookies ni si instala seguimiento antes de que el visitante elija. Lo que sí se detectó se ha tenido en cuenta. Es un problema de ese servicio en ese momento, no un hallazgo sobre el sitio.
 
 Preguntas: si basta «no concluyente» o debe decir «no evaluado»; si se puede nombrar el dominio del tercero; y si «no un hallazgo sobre el sitio» es admisible.
+
+## «Lo más importante» según lo observado sobre el aviso (provisional)
+
+| ID | Caso | Texto |
+|---|---|---|
+| SA-1 | Sin aviso en ninguna carga | Qué pasa: «Al entrar, la web ya guardaba en tu navegador herramientas de seguimiento (analítica o publicidad) y no mostraba ningún aviso para elegir.» Qué hacer: «No cargar nada de seguimiento hasta tener el consentimiento, y pedirlo con un aviso que permita aceptar y rechazar.» |
+| SA-2 | Sin saber si había aviso (o informe sin medición del aviso) | Qué pasa: «Al entrar, antes de que hicieras ninguna elección, la web ya guardaba en tu navegador herramientas de seguimiento (analítica o publicidad).» Qué hacer: «No cargar nada de seguimiento hasta tener el consentimiento de la persona que visita la web.» |
+| SA-3 | Con aviso visible | El texto anterior (menciona el aviso). |
+| SA-4 | «Condiciones de medición» sin aviso visible | La frase aprobada sin su última oración: «Observación pasiva en un navegador de perfil limpio, sin historial ni cookies previas.» |
+| SA-5 | Tras rechazar | Título «Las cookies de seguimiento siguen después de rechazar». Qué pasa: «Tras pulsar «Rechazar», las cookies de seguimiento seguían en tu navegador.» (lo observado: cookies presentes; no se afirma nueva transmisión) |

@@ -115,7 +115,7 @@ describe("PublicAuditReportView browser state integration", () => {
   });
 
   it("states the measurement date and the clean-profile conditions without any legal wording", () => {
-    render(<PublicAuditReportBrowserStateSection evidence={publicAuditReportV2Fixture("browser-state").evidence} />);
+    render(<PublicAuditReportBrowserStateSection evidence={publicAuditReportV2Fixture("browser-state").evidence} notice="visible" />);
     const section = screen.getByRole("region", { name: /Qué guarda tu navegador y con quién se conecta/u });
     expect(within(section).getByText(/Fecha de observación:/u).closest("p")).toHaveTextContent("UTC.");
     expect(within(section).getByText(/Condiciones de medición:/u).closest("p")).toHaveTextContent(

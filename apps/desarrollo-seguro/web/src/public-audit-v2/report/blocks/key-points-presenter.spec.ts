@@ -70,3 +70,30 @@ describe("selectKeyPoints", () => {
     expect(selectKeyPoints(withFindings([], "incomplete")).nothing).toMatch(/partes que no se pudieron comprobar/iu);
   });
 });
+
+describe("selectKeyPoints: el texto depende de lo observado sobre el aviso", () => {
+  const before = finding("tracking_storage_before_choice", "grave", "legal", 1);
+  const withNotice = (consentNotice: object | undefined): Report =>
+    ({ ...withFindings([before]), ...(consentNotice === undefined ? {} : { consentNotice }) }) as Report;
+
+  it("sin aviso acreditado no habla de un aviso que no existe", () => {
+    const [point] = selectKeyPoints(withNotice({ visible: "no", observedMs: 5000 })).points;
+    expect(point!.happens).toBe("Al entrar, la web ya guardaba en tu navegador herramientas de seguimiento (analítica o publicidad) y no mostraba ningún aviso para elegir.");
+    expect(point!.todo).toBe("No cargar nada de seguimiento hasta tener el consentimiento, y pedirlo con un aviso que permita aceptar y rechazar.");
+  });
+  it("con aviso visible conserva el texto con aviso", () => {
+    const [point] = selectKeyPoints(withNotice({ visible: "yes", options: [] })).points;
+    expect(point!.happens).toMatch(/en el aviso de cookies/u);
+  });
+  it("sin saber si había aviso no menciona ninguno", () => {
+    for (const notice of [undefined, { visible: "undetermined", loadsAgree: false }]) {
+      const [point] = selectKeyPoints(withNotice(notice)).points;
+      expect(point!.happens).toMatch(/^Al entrar, antes de que hicieras ninguna elección/u);
+      expect(`${point!.happens} ${point!.todo}`).not.toMatch(/aviso/u);
+    }
+  });
+  it("tras rechazar dice lo observado: las cookies seguían en el navegador", () => {
+    const [point] = selectKeyPoints({ ...withFindings([finding("tracking_storage_persists_after_reject", "grave", "legal", 2)]) } as Report).points;
+    expect(point!.happens).toBe("Tras pulsar «Rechazar», las cookies de seguimiento seguían en tu navegador.");
+  });
+});

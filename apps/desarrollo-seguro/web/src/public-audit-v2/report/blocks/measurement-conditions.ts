@@ -6,8 +6,12 @@ import {
   PUBLIC_AUDIT_AFTER_REJECT_UNCONFIRMED_PURPOSE_TEXT_V1,
   PUBLIC_AUDIT_BROWSER_MEASUREMENT_CONDITIONS_V1,
 } from "../../legal-texts/approved-legal-texts.js";
+import { selectNoticeState } from "./notice-state.js";
 import type { PublicAuditReport } from "../report-block.js";
 import type { ReportFinding } from "./findings-shared.js";
+
+/** Las condiciones de antes de elegir sin la frase sobre el aviso (la aprobada sin su última oración). */
+const PASSIVE_CONDITIONS_WITHOUT_NOTICE = PUBLIC_AUDIT_BROWSER_MEASUREMENT_CONDITIONS_V1.replace(/ No se interactuó con el aviso de cookies\.$/u, "");
 
 /** Único código que acredita una instalación ocurrida después de rechazar; `persists` ya existía antes. */
 const INSTALLED_AFTER_REJECT_FINDING_CODE = "tracking_storage_appears_after_reject";
@@ -34,6 +38,9 @@ function afterRejectText(report: PublicAuditReport, finding: ReportFinding): str
 
 /** Condiciones de medición de un hallazgo de navegador: las de antes de elegir o las de tras rechazar (dictamen 39, p.1). */
 export function measurementConditions(report: PublicAuditReport, finding: ReportFinding): string {
-  if (finding.phase !== "rejected") return PUBLIC_AUDIT_BROWSER_MEASUREMENT_CONDITIONS_V1;
+  if (finding.phase !== "rejected") {
+    // «No se interactuó con el aviso» presupone que lo hay: solo se conserva si se vio (SA-4, provisional).
+    return selectNoticeState(report) === "visible" ? PUBLIC_AUDIT_BROWSER_MEASUREMENT_CONDITIONS_V1 : PASSIVE_CONDITIONS_WITHOUT_NOTICE;
+  }
   return `${PUBLIC_AUDIT_AFTER_REJECT_MEASUREMENT_PREFIX_V1} ${afterRejectText(report, finding)}`;
 }

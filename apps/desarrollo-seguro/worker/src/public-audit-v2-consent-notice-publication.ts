@@ -78,6 +78,10 @@ function readLoad(
   // Con un tercero colgado no se afirma la ausencia del aviso: el servicio que no respondió pudo ser el gestor de consentimiento.
   if (probe.firstVisibleMs === null && browser.loadHungThirdParty !== undefined) return { visible: "undetermined" };
   const visible = probe.firstVisibleMs === null ? "no" : "yes";
+  // Único punto que decide la ausencia: sin la carga completa y verificada, «no visto» es «no se sabe».
+  if (visible === "no" && (browser.egressUnverified === true || browser.pageLoad !== "complete")) {
+    return { visible: "undetermined" };
+  }
   return {
     visible,
     observedMs: probe.observedMs,
