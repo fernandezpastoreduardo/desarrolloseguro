@@ -9,7 +9,10 @@ import { emitSchedulerNotification } from "./scheduler-notification.js";
 export const RETENTION_WINDOW_MS = 90 * 24 * 60 * 60 * 1_000;
 export const PUBLIC_INACTIVITY_WINDOW_MS = 30 * 24 * 60 * 60 * 1_000;
 export const RETENTION_INTERVAL_MS = 24 * 60 * 60 * 1_000;
-const RETENTION_FAILURE = "retention_cycle_failed";
+// Un código seguro por etapa (norma 23): cada etapa se ejecuta aunque otra falle y ninguna se silencia.
+const REPORTS_PURGE_FAILURE = "retention_reports_purge_failed";
+const INACTIVE_PURGE_FAILURE = "retention_inactive_purge_failed";
+const FAILURE_CATEGORY_PURGE_FAILURE = "retention_failure_category_purge_failed";
 const RETENTION_RESULT_INVALID = "report_retention_result_invalid";
 const RETENTION_CONFIGURATION_INVALID = "retention_configuration_invalid";
 const RETENTION_DATABASE_URL_FILE = "DS_RETENTION_DATABASE_URL_FILE";
@@ -152,26 +155,27 @@ export async function runRetentionScheduler(
   }
 
   while (!options.signal.aborted) {
-    let failed = false;
+    const failures: string[] = [];
     let affectedCount = 0;
     try {
       affectedCount += await runRetentionCycle(pool, options.now);
     } catch {
-      failed = true;
+      failures.push(REPORTS_PURGE_FAILURE);
     }
     try {
       affectedCount += await runInactivePublicReportCleanup(pool, options.now);
     } catch {
-      failed = true;
+      failures.push(INACTIVE_PURGE_FAILURE);
     }
     try {
       affectedCount += await runFailedJobCategoryPurge(pool, options.now);
     } catch {
-      failed = true;
+      failures.push(FAILURE_CATEGORY_PURGE_FAILURE);
     }
-    if (failed) {
-      options.onError?.(RETENTION_FAILURE);
-    } else {
+    for (const category of failures) {
+      options.onError?.(category);
+    }
+    if (failures.length === 0) {
       options.onSuccess?.("retention_cycle_completed", affectedCount);
     }
     if (options.signal.aborted) return;

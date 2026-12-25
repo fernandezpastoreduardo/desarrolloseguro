@@ -36,6 +36,14 @@
       "types": "./dist/public-audit-v1-fixture.d.ts",
       "import": "./dist/public-audit-v1-fixture.js"
     },
+    "./public-audit-report-hash": {
+      "types": "./dist/public-audit-report-hash.d.ts",
+      "import": "./dist/public-audit-report-hash.js"
+    },
+    "./retention-scheduler": {
+      "types": "./dist/retention-scheduler.d.ts",
+      "import": "./dist/retention-scheduler.js"
+    },
     "./public-audit-v2-persistence-fixture": {
       "types": "./dist/public-audit-v2-persistence-fixture.d.ts",
       "import": "./dist/public-audit-v2-persistence-fixture.js"

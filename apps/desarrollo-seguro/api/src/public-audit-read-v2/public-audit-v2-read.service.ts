@@ -10,9 +10,11 @@ import {
   evaluatePublicAuditProvisionalHttpNoteForReportV1,
   getPublicAuditCausalRuleRefsV1,
   parsePublicAuditCaptureDeterministicFactsV2,
+  parsePublicAuditReportSummaryV1,
   parsePublicAuditRunV2,
   parsePublicAuditStoredReportV2,
   type PublicAuditPublishedReportV2,
+  type PublicAuditReportSummaryV1,
 } from "@desarrolloseguro/core";
 import {
   PUBLIC_AUDIT_V2_REPORT_READER,
@@ -56,6 +58,21 @@ export class PublicAuditV2ReadService {
       return toServedReportV2(report);
     } catch (error) {
       if (error instanceof NotFoundException || error instanceof BadRequestException) throw error;
+      throw new ServiceUnavailableException(STORAGE_UNAVAILABLE);
+    }
+  }
+
+  /** Resumen de un informe de más de 90 días; la base decide qué es público (edad, sustitución, exclusión). */
+  async getReportSummary(reportIdInput: unknown): Promise<PublicAuditReportSummaryV1> {
+    const reportId = normalizeReportId(reportIdInput);
+    try {
+      const stored = await this.reports.readReportSummary(reportId);
+      if (stored === null) throw new NotFoundException(REPORT_NOT_FOUND);
+      const summary = parsePublicAuditReportSummaryV1(stored);
+      if (summary.reportId !== reportId) throw new Error("public_audit_v2_report_identity_invalid");
+      return summary;
+    } catch (error) {
+      if (error instanceof NotFoundException) throw error;
       throw new ServiceUnavailableException(STORAGE_UNAVAILABLE);
     }
   }
