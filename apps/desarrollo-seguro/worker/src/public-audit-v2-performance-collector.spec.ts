@@ -224,6 +224,21 @@ describe("colector de un perfil (tarea 6, punto d)", () => {
     expect(harness.state.closed).toBe(1);
   });
 
+  it("un error de navegación que coincide con el tiempo límite conserva su clase (no se pierde en time_limit)", async () => {
+    const timeout = Object.assign(new Error("navegación sin evento load"), { name: "TimeoutError" });
+    const harness = run({
+      navigate: async (_sinks, _timeout, clock) => {
+        clock.now += 60_001;
+        throw timeout;
+      },
+    });
+    expect(await harness.collect()).toMatchObject({
+      status: "not_measured_failed",
+      failureCode: "time_limit",
+      errorClass: "timeout",
+    });
+  });
+
   it("agotar las peticiones del perfil produce not_measured_budget solo para ese perfil", async () => {
     const harness = run({
       limits: { profileMaxRequests: 2 },
