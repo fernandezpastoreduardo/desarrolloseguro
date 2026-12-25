@@ -118,7 +118,7 @@ export function assessDomainEthicsV5(
   return {
     ...assessment,
     policyVersion: "domain-ethics-v5",
-    interpretation: "Ética no es una opinión moral: resume la transparencia del sitio y señales públicas sobre prácticas que pueden afectar a las personas. Las declaraciones del titular se distinguen de lo observado por el auditor; no se afirman como hechos las prácticas internas de proveedores. La falta de información pública exigible se penaliza y un error técnico del auditor deja el punto en revisión.",
+    interpretation: "Legalidad no es una opinión moral: resume la transparencia del sitio y señales públicas sobre prácticas que pueden afectar a las personas. Las declaraciones del titular se distinguen de lo observado por el auditor; no se afirman como hechos las prácticas internas de proveedores. La falta de información pública exigible se penaliza y un error técnico del auditor deja el punto en revisión.",
   };
   }
   const base = assessDomainEthics(checks);
@@ -156,7 +156,7 @@ export function assessDomainEthicsV5(
     maturity: assessed.length < 4 ? "preliminary" : assessed.length < criteria.length ? "partial" : "broad",
     criteria,
     reasons,
-    interpretation: "Ética resume señales públicas que pueden afectar a quienes usan el sitio. Todos los dominios se valoran con la misma información pública sobre sus servicios externos. Algunos titulares comparten además datos internos en un bloque separado; ese aporte no cambia esta nota.",
+    interpretation: "Legalidad resume señales públicas que pueden afectar a quienes usan el sitio. Todos los dominios se valoran con la misma información pública sobre sus servicios externos. Algunos titulares comparten además datos internos en un bloque separado; ese aporte no cambia esta nota.",
   };
 }
 
@@ -231,7 +231,7 @@ export function assessDomainEthics(checks: unknown): DomainEthicsAssessment {
     maturity: assessed.length < 4 ? "preliminary" : assessed.length < criteria.length ? "partial" : "broad",
     criteria,
     reasons,
-    interpretation: "Ética no es una opinión moral: resume la transparencia del sitio y señales públicas sobre prácticas que pueden afectar a las personas. Las declaraciones del titular se distinguen de lo observado por el auditor; no se afirman como hechos las prácticas internas de proveedores. La falta de información pública exigible se penaliza y un error técnico del auditor deja el punto en revisión.",
+    interpretation: "Legalidad no es una opinión moral: resume la transparencia del sitio y señales públicas sobre prácticas que pueden afectar a las personas. Las declaraciones del titular se distinguen de lo observado por el auditor; no se afirman como hechos las prácticas internas de proveedores. La falta de información pública exigible se penaliza y un error técnico del auditor deja el punto en revisión.",
   };
 }
 
