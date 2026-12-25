@@ -1,6 +1,5 @@
 import { existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
-import type { AddressInfo } from "node:net";
 import { chromium, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createPlaywrightAccessibilityLoadRunner } from "./public-audit-v2-accessibility-collector-playwright.js";
@@ -13,6 +12,8 @@ import { launchPublicAuditV2PerformanceBrowser } from "./public-audit-v2-perform
  */
 
 const chromiumAvailable = existsSync(chromium.executablePath());
+/** Nombre del fixture en el contenedor de pruebas (`--add-host`). No es un host real. */
+const FIXTURE_HOST = "ds-fixture.example.com";
 
 const CLEAN = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Portada</title>
 <meta name="viewport" content="width=device-width, initial-scale=1"></head><body>
@@ -36,8 +37,11 @@ describe.skipIf(!chromiumAvailable)("colector de accesibilidad V2 con Chromium r
       if (request.url === "/wall") return send(response, 500, "<html><body>error</body></html>");
       response.writeHead(404).end();
     });
-    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    // La puerta de peticiones solo admite nombres con punto y no reservados, en los puertos 80 y 443 (no IP literales).
+    // El fixture escucha en el 80 de loopback y se pide por FIXTURE_HOST, que el contenedor resuelve a 127.0.0.1
+    // (docker run --add-host ds-fixture.example.com:127.0.0.1). Requiere puerto no privilegiado permitido (sysctl).
+    await new Promise<void>((resolve) => server.listen(80, "127.0.0.1", resolve));
+    base = `http://${FIXTURE_HOST}`;
     browser = await launchPublicAuditV2PerformanceBrowser({
       proxyUrl: "http://127.0.0.1:3128",
       launcher: () => chromium.launch({ headless: true, args: ["--no-sandbox"] }),
