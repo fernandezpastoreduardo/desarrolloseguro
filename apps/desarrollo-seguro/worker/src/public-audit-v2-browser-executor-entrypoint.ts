@@ -13,6 +13,7 @@ import {
   type PublicAuditV2AfterObserve,
   type PublicAuditV2BrowserObservationDiagnostic,
 } from "./public-audit-v2-browser-observation.js";
+import { resolvePublicAuditV2ConsentNoticeEnabled } from "./public-audit-v2-browser-config.js";
 import { parseObservationProxyUrl } from "./public-audit-v2-browser-proxy.js";
 import { runPublicAuditV2PerformanceRun } from "./public-audit-v2-performance-run.js";
 import { runPublicAuditV2AccessibilityRun } from "./public-audit-v2-accessibility-run.js";
@@ -152,6 +153,7 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
       ...(cookieless === undefined ? {} : { cookieless }),
       legitimateInterestOptions: input.legitimateInterestOptions === true,
       consentStage: input.consentStage === true,
+      consentNotice: resolvePublicAuditV2ConsentNoticeEnabled(process.env),
     });
   } catch (error) {
     // Un error de Chromium se reporta con su código cerrado (sección 22.5 de la spec); el resto sigue como fallo de ejecución.

@@ -99,6 +99,27 @@ describe("PostgresPublicAuditV2ReportStore", () => {
     expect(storedReport.scoreV3).toEqual(aggregate.report.scoreV3);
   });
 
+  it("round-trips the optional consentNotice field and rejects a malformed one before SQL", async () => {
+    const source = JSON.parse(readFileSync(BROWSER_AGGREGATE_URL, "utf8")) as { report: Record<string, unknown> };
+    const consentNotice = {
+      version: 1, visible: "yes", appearedAfterMs: 900, observedMs: 6000, visibleWithoutScrolling: true,
+      options: ["accept", "reject"], trackingOrder: "tracking_after_notice", loadsAgree: true,
+    };
+    const aggregate = { ...source, report: { ...source.report, consentNotice } } as typeof source;
+    const pool = poolReturning([{ report_id: aggregate.report.reportId }]);
+    const store = new PostgresPublicAuditV2ReportStore(pool as unknown as Pool);
+    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, aggregate, requestedUrl404Context, []))
+      .resolves.toBe(aggregate.report.reportId);
+    const storedReport = JSON.parse(publishArgs(pool)[2] as string).report as Record<string, unknown>;
+    expect(storedReport.consentNotice).toEqual(consentNotice);
+
+    const bad = { ...source, report: { ...source.report, consentNotice: { ...consentNotice, text: "x" } } } as typeof source;
+    const badPool = poolReturning([]);
+    await expect(new PostgresPublicAuditV2ReportStore(badPool as unknown as Pool)
+      .publishV2UnderLease(JOB_ID, LEASE_TOKEN, bad, requestedUrl404Context, [])).rejects.toBeDefined();
+    expect(badPool.query).not.toHaveBeenCalled();
+  });
+
   it("rejects malformed, mismatched, or oversized data before SQL", async () => {
     const pool = poolReturning([]);
     const store = new PostgresPublicAuditV2ReportStore(pool as unknown as Pool);

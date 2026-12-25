@@ -107,6 +107,7 @@ function handleConnection(
   const chunks: Buffer[] = [];
   const controller = new AbortController();
   const timeout = setTimeout(() => socket.destroy(), timeoutMs);
+  socket.on("error", () => socket.destroy());
   socket.once("close", () => {
     clearTimeout(timeout);
     controller.abort();
@@ -300,7 +301,7 @@ function exchange(
         chunks.push(chunk);
       }
     });
-    socket.once("error", (error) => reject(error));
+    socket.on("error", (error) => reject(error));
     socket.once("close", cleanup);
   });
 }

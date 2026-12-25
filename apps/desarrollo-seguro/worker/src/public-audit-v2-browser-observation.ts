@@ -33,6 +33,7 @@ import { captureNoticeSnapshot } from "./public-audit-v2-notice-snapshot-capture
 import type { PublicAuditV2NoticeSnapshot } from "./public-audit-v2-notice-snapshot.js";
 import { captureConsentStageForLoad } from "./public-audit-v2-consent-stage-capture-executor.js";
 import type { PublicAuditV2ConsentStageCapture } from "./public-audit-v2-consent-stage-transport.js";
+import { startConsentNoticeProbe, type ConsentNoticeProbe } from "./public-audit-v2-notice-probe.js";
 import type { PublicAuditLunaVisionLoadV1 } from "@desarrolloseguro/core";
 import { captureLunaVisionLoadV1, type LunaVisionLoadCaptureResultV1 } from "./public-audit-luna-vision-capture-v1.js";
 import type { LunaVisionCapturePortV1 } from "./public-audit-luna-vision-capture-port-v1.js";
@@ -122,6 +123,11 @@ export type ObservePublicAuditV2BeforeChoiceOptions = {
    * Ausente o `false` = no se captura y la observación no trae `consentStageCapture`. Un fallo de lectura falla la observación.
    */
   consentStage?: boolean;
+  /**
+   * Sonda pasiva de aviso de consentimiento visible (bandera `DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED`). Solo tiene efecto
+   * junto con `consentStage`. Ausente o `false` = no se instala nada y la captura no trae `noticeProbe`.
+   */
+  consentNotice?: boolean;
   /**
    * Progreso en curso (E-2): se llama con `capture/completed` cuando la lectura previa a elegir está completa y con
    * `consent/started` justo antes del paso posterior al rechazo. Ausente = no se emite nada. Nunca lleva datos observados.
@@ -238,6 +244,7 @@ export async function observePublicAuditV2BeforeChoice(
   stop.signal.addEventListener("abort", onStop, { once: true });
   let stage: Stage = "setup";
   let watch: PageLoadWatch | undefined;
+  let noticeProbe: ConsentNoticeProbe | undefined;
   try {
     const browser = await launcher(buildLaunchOptions(proxyServer, timeoutMs));
     session.attachBrowser(browser);
@@ -265,6 +272,8 @@ export async function observePublicAuditV2BeforeChoice(
     const loadWatch = new PageLoadWatch({ budgetMs: remainingMs, quietWindowMs, quietMaxWaitMs, signal: stop.signal });
     watch = loadWatch;
     loadWatch.attach(page);
+    // Antes de navegar: el reloj de la sonda de aviso visible empieza justo antes de la petición.
+    if (options.consentNotice === true && options.consentStage === true) noticeProbe = await startConsentNoticeProbe(context);
     const response = await page.goto(href, { waitUntil: "commit", timeout: timeoutMs });
     throwIfAborted(stop.signal);
     if (response === null) throw new BrowserObservationError("navigation_no_response", "navigation_no_response");
@@ -304,6 +313,9 @@ export async function observePublicAuditV2BeforeChoice(
     if (consentStageRequested) {
       // Un fallo de lectura de esta captura no falla la observación: viaja como fallo cerrado de la etapa.
       consentStageCapture = await captureConsentStageForLoad({ page, context, snapshot, signal: stop.signal });
+      if (noticeProbe !== undefined && "snapshot" in consentStageCapture) {
+        consentStageCapture = { ...consentStageCapture, noticeProbe: await noticeProbe.finish(page) };
+      }
     }
     await tracker.settleByteCounts();
     const cookies = projectCookies(await context.cookies(), counter);
@@ -402,6 +414,7 @@ export async function observePublicAuditV2BeforeChoice(
     return failedObservation(failureCode, requestedHostname, counter.discardedEntries, now);
   } finally {
     clearTimeout(deadline);
+    noticeProbe?.dispose();
     watch?.dispose();
     options.signal.removeEventListener("abort", forwardExternalAbort);
     stop.signal.removeEventListener("abort", onStop);

@@ -242,3 +242,18 @@ Provisional, sin comprobar. Solo aparece si el navegador no puede descargar el p
 - CSP que existe pero no es aplicable (tras el literal aprobado): «Sí existe una cabecera Content-Security-Policy, pero solo define: ...» seguido, si solo hay frame-ancestors, de «solo limita desde qué páginas puede incrustarse este sitio en un marco (frame-ancestors); no restringe de dónde se cargan scripts ni otros recursos.»
 
 - Encabezado de la lista de cookies de sesión con carencias bajo la nota de Seguridad (2026-12-25, provisional): «Cookies de sesión que mejorar en la nota de Seguridad». Los textos por atributo son los de `SESSION_COOKIE_ADVICE_V1`.
+
+## Aviso de consentimiento visible al entrar (medición; provisional)
+
+Aparecen en el bloque «Qué pasó antes y después de elegir». Solo describen lo medido; no califican.
+
+| Id | Cuándo | Literal |
+|---|---|---|
+| CN-1 | Aviso visible con opciones | Al entrar se veía un aviso con las opciones aceptar, rechazar y configurar. Apareció a los 1,2 segundos y se veía sin desplazarse. |
+| CN-2 | Aviso visible sin opciones reconocibles | Al entrar se veía un aviso de cookies, sin opciones que pudiéramos reconocer. … |
+| CN-3 | Aviso que exige desplazarse | … y hacía falta desplazarse para verlo. |
+| CN-4 | No se vio aviso | No vimos ningún aviso en N segundos. |
+| CN-5 | No determinado | No pudimos determinar si había un aviso al entrar. |
+| CN-6 | No determinado por cargas discordantes | No pudimos determinar si había un aviso al entrar: las dos cargas no coincidieron. |
+| CN-7 | Orden: cookies después / antes del aviso | Las cookies de seguimiento aparecieron después (antes) de que el aviso fuera visible. |
+| CN-8 | Cookies de seguimiento y ningún aviso / sin cookies | Se instalaron cookies de seguimiento y no vimos ningún aviso. / No vimos cookies de seguimiento al entrar. |

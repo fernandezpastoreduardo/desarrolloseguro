@@ -1,3 +1,4 @@
+import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import {
   PUBLIC_AUDIT_DNS_NON_PUBLIC_RULE_V1,
@@ -52,6 +53,7 @@ export type PublicAuditBaselineAggregateInputV2 = {
    * incompleto, con la causa genérica. Presente: con transporte, navegador y etapa resuelta el agregado es COMPLETO.
    */
   consentStage?: PublicAuditPublishedConsentStageV2;
+  consentNotice?: PublicAuditPublishedConsentNoticeV2;
   /**
    * Causa pública del navegador en la etapa de consentimiento con motivo `observation_failed` (spec
    * `public-audit-v2-observation-causes.md`, sección 3). Ausente: la causa sigue siendo `consent_observation_failed`.
@@ -280,6 +282,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     ],
     summaryCode: summaryCodeFor(findings, runStatus),
     ...(consent === undefined ? {} : { consentStage: consent }),
+    ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
   }, createPublicAuditCausalValidationV1());
   return { run, captureFacts: runComposition.captureFacts, report };

@@ -21,6 +21,7 @@ import {
   type PublicAuditAccessibilityMeasurementV1,
   type PublicAuditPerformanceMeasurementV1,
 } from "@desarrolloseguro/core";
+import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import type { PublicAuditCausalValidationV1 } from "@desarrolloseguro/core";
 import type { PublicAuditPublishedScoreV3V2 } from "@desarrolloseguro/core/public-audit-published-score-v3-v2";
@@ -32,7 +33,7 @@ const INPUT_KEYS = [
   "dataFlows", "legalConsequences", "diagnostics", "limitations", "summaryCode", "facts",
 ];
 /** Campos opcionales de la entrada: su ausencia deja el informe exactamente igual que antes. */
-const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "scoreV3", "scoreV4", "securityDimension", "rubricVersion"];
+const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "scoreV3", "scoreV4", "securityDimension", "rubricVersion"];
 const ASSISTED_ANALYSIS_NOT_AVAILABLE = "assisted_analysis_not_available";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
@@ -56,6 +57,7 @@ export type PublicAuditReportAssemblerV2Input = {
   /** Filas de accesibilidad (ACC1), una por perfil. Ausentes, el informe no cambia. */
   accessibilityMeasurements?: PublicAuditAccessibilityMeasurementV1[];
   consentStage?: PublicAuditPublishedConsentStageV2;
+  consentNotice?: PublicAuditPublishedConsentNoticeV2;
   /** Nota V3 ya calculada por el compositor (T5b). Ausente: el informe no lleva `scoreV3`. */
   scoreV3?: PublicAuditPublishedScoreV3V2;
   /** Nota V4 parcial (DIC40D) ya calculada por el compositor. Ausente: el informe no lleva `scoreV4`. */
@@ -151,6 +153,7 @@ export function assemblePublicAuditReportV2(
       ...(performanceMeasurements === undefined ? {} : { performanceMeasurements }),
       ...(accessibilityMeasurements === undefined ? {} : { accessibilityMeasurements }),
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
+      ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
       ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
       ...(input.scoreV4 === undefined ? {} : { scoreV4: input.scoreV4 }),
       ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),

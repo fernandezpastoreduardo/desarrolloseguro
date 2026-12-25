@@ -35,6 +35,7 @@ recursos. Ausente equivale a `false` en el código.
 
 Toda bandera de `public-audit-v2-browser-config.ts` se declara en `development-security-worker` y en `development-security-runtime-coordinator` con el mismo valor; el coordinador reenvía las encendidas al contenedor del navegador.
 | `DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED` | Localizador de consentimiento V2 (mide visibilidad y cobertura de los candidatos a rechazo). La necesitan el coordinador (la reenvía al navegador) y el worker (limitación de ambigüedad) | `false` | `true` (decisión 2026-12-25) |
+| `DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED` | Mide, en las dos cargas iniciales y sin interactuar, si había un aviso de consentimiento visible, cuándo apareció, si se veía sin desplazarse, qué opciones ofrecía y el orden respecto a las cookies de seguimiento (`consentNotice` del informe). Solo mide: no cambia lo que se acredita, resta ni topa. La lee el ejecutor del navegador, por lo que la declara el coordinador (no el worker); requiere la captura de la etapa de consentimiento | `false` | `false` |
 
 Puntos a tener en cuenta:
 

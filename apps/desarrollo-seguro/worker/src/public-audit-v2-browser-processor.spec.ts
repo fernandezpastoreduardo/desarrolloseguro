@@ -661,6 +661,24 @@ describe("createPublicAuditV2BrowserProcessor consent stage request (T2b, tarea 
     expect(onProgress).not.toHaveBeenCalledWith(expect.objectContaining({ stage: "consent_stage" }));
   });
 
+  it("with the notice probe present in both loads, the report carries consentNotice; without it the key is absent", async () => {
+    const PROBE = { status: "read" as const, observedMs: 6000, firstVisibleMs: 800, withoutScrolling: true, options: ["accept" as const, "reject" as const], cookieFirstSeen: [] };
+    const withProbe = { ...CAPTURE, noticeProbe: PROBE };
+    const run = async (capture: typeof CAPTURE) => {
+      const { instance } = processor({
+        consentStage: true,
+        readCookiePolicy: async () => ({ status: "not_read", reason: "not_found" }),
+        observe: async () => observed({ consentStageCapture: capture }),
+      });
+      return (await instance.execute(CLAIM, signal())) as unknown as { report: Record<string, unknown> };
+    };
+    expect((await run(withProbe as typeof CAPTURE)).report.consentNotice).toEqual({
+      version: 1, visible: "yes", appearedAfterMs: 800, observedMs: 6000, visibleWithoutScrolling: true,
+      options: ["accept", "reject"], trackingOrder: "no_tracking_cookies", loadsAgree: true,
+    });
+    expect(await run(CAPTURE)).not.toHaveProperty("report.consentNotice");
+  });
+
   it("with the flag on, a consent load that throws does not change the report and is reported as failed", async () => {
     let calls = 0;
     const { instance, onProgress } = processor({

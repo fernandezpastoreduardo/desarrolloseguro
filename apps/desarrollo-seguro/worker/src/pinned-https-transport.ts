@@ -345,7 +345,7 @@ function makeRequest(input: MakeRequestInput): Promise<MakeRequestResult> {
             finishWithError("response_size_limit_exceeded");
           }
         });
-        response.once("error", (error) => finishWithError(sanitizeRequestError(error)));
+        response.on("error", (error) => finishWithError(sanitizeRequestError(error)));
         response.once("end", () => {
           if (settled) return;
           settled = true;
@@ -417,7 +417,7 @@ function makeRequest(input: MakeRequestInput): Promise<MakeRequestResult> {
       request.destroy();
       finishWithError("request_timeout");
     }, input.timeoutMs);
-    request.once("error", (error) =>
+    request.on("error", (error) =>
       finishWithError(sanitizeRequestError(error)),
     );
     if (input.signal.aborted) {

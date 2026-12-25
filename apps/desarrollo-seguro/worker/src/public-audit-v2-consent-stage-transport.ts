@@ -23,6 +23,13 @@ import {
 } from "./public-audit-v2-notice-snapshot-limits.js";
 import { PUBLIC_AUDIT_V2_CONSENT_CONTROL_ROLES, type PublicAuditV2ConsentControlNode } from "./public-audit-v2-consent-control-candidates.js";
 import { PUBLIC_AUDIT_V2_SAVE_CATEGORY_STATES } from "./public-audit-v2-consent-control-vocabulary.js";
+import {
+  MAX_NOTICE_PROBE_COOKIES,
+  MAX_NOTICE_PROBE_MS,
+  MAX_NOTICE_PROBE_NAME_CHARS,
+  NOTICE_PROBE_OPTIONS,
+  type PublicAuditV2NoticeProbe,
+} from "./public-audit-v2-notice-probe-types.js";
 
 /** Nodos de control del DOM por carga: mismo tope que la proyección `reject_controls` de la captura de consentimiento. */
 export const MAX_CONSENT_CONTROL_NODES = 512;
@@ -70,6 +77,8 @@ export type PublicAuditV2ConsentStageCapture =
       snapshot: PublicAuditV2NoticeSnapshot;
       controlNodes: ReadonlyArray<PublicAuditV2ConsentControlNode>;
       policyLinks?: ReadonlyArray<PublicAuditV2PolicyLinkCandidate>;
+      /** Sonda de aviso visible (bandera `DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED`). Ausente con la bandera apagada. */
+      noticeProbe?: PublicAuditV2NoticeProbe;
     }
   | { readFailure: "observation_read_failed" };
 
@@ -82,7 +91,9 @@ export const CONSENT_STAGE_CAPTURE_ISSUE_CODES = [
 export type ConsentStageCaptureIssueCode = (typeof CONSENT_STAGE_CAPTURE_ISSUE_CODES)[number];
 
 const CAPTURE_REQUIRED_KEYS = ["snapshot", "controlNodes"] as const;
-const CAPTURE_OPTIONAL_KEYS = ["policyLinks"] as const;
+const CAPTURE_OPTIONAL_KEYS = ["policyLinks", "noticeProbe"] as const;
+const NOTICE_PROBE_KEYS = ["status", "observedMs", "firstVisibleMs", "withoutScrolling", "options", "cookieFirstSeen"] as const;
+const NOTICE_PROBE_COOKIE_KEYS = ["name", "domain", "atMs"] as const;
 const POLICY_LINK_KEYS = ["href", "text", "location"] as const;
 const READ_FAILURE_KEYS = ["readFailure"] as const;
 const SNAPSHOT_KEYS = ["truncation", "tcfApiPresent", "scopes"] as const;
@@ -108,7 +119,36 @@ export function consentStageCaptureIssues(value: unknown): ConsentStageCaptureIs
   checkSnapshot(value.snapshot, issues);
   checkControlNodes(value.controlNodes, issues);
   if (value.policyLinks !== undefined) checkPolicyLinks(value.policyLinks, issues);
+  if (value.noticeProbe !== undefined) checkNoticeProbe(value.noticeProbe, issues);
   return [...issues];
+}
+
+/** Sonda de aviso visible: forma exacta, instantes y listas acotados, opciones de la lista cerrada. */
+function checkNoticeProbe(value: unknown, issues: Issues): void {
+  if (!isRecord(value) || !hasExactKeys(value, NOTICE_PROBE_KEYS)) {
+    issues.add("consent_stage_capture_invalid");
+    return;
+  }
+  const isMs = (v: unknown): boolean => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= MAX_NOTICE_PROBE_MS;
+  const valid = (value.status === "read" || value.status === "failed") && isMs(value.observedMs) &&
+    (value.firstVisibleMs === null || isMs(value.firstVisibleMs)) &&
+    (value.withoutScrolling === null || typeof value.withoutScrolling === "boolean") &&
+    Array.isArray(value.options) && value.options.every((o) => (NOTICE_PROBE_OPTIONS as readonly unknown[]).includes(o)) &&
+    new Set(value.options).size === value.options.length &&
+    (value.firstVisibleMs !== null || (value.withoutScrolling === null && value.options.length === 0));
+  if (!valid || !Array.isArray(value.cookieFirstSeen)) {
+    issues.add("consent_stage_capture_invalid");
+    return;
+  }
+  if (value.cookieFirstSeen.length > MAX_NOTICE_PROBE_COOKIES) issues.add("consent_stage_capture_limit_exceeded");
+  for (const cookie of value.cookieFirstSeen) {
+    if (!isRecord(cookie) || !hasExactKeys(cookie, NOTICE_PROBE_COOKIE_KEYS) || !isMs(cookie.atMs) ||
+        typeof cookie.name !== "string" || typeof cookie.domain !== "string") {
+      issues.add("consent_stage_capture_invalid");
+    } else if (cookie.name.length > MAX_NOTICE_PROBE_NAME_CHARS || cookie.domain.length > MAX_NOTICE_PROBE_NAME_CHARS) {
+      issues.add("consent_stage_capture_limit_exceeded");
+    }
+  }
 }
 
 /** Enlaces de la portada: arreglo acotado de candidatos http(s) absolutos, sin consulta, fragmento ni credenciales. */

@@ -1,4 +1,5 @@
 import type { PublicAuditCaptureCaptureCauseV2 } from "@desarrolloseguro/core";
+import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import { assemblePublicAuditBaselineAggregateV2 } from "./public-audit-baseline-aggregate-v2.js";
 import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
@@ -25,6 +26,8 @@ export type PublicAuditIncompleteResultInputV2 = {
   createId: () => string;
   /** Etapa de consentimiento publicable (T5c). Ausente con la bandera apagada. */
   consentStage?: PublicAuditPublishedConsentStageV2;
+  /** Hecho medido «aviso de consentimiento visible al entrar». Ausente con la bandera apagada. */
+  consentNotice?: PublicAuditPublishedConsentNoticeV2;
   /** Nota V3 (T5b). Ausente o apagada, el resultado no cambia. */
   scoreV3?: PublicAuditScoreV3PublicationOption;
   /** INC56: causa de una búsqueda del control de rechazo concluida sin localizarlo. */
@@ -52,6 +55,7 @@ export function assembleIncompleteProcessorResultV2(input: PublicAuditIncomplete
     captureCauseCode: input.captureCauseCode,
     ...(measurement.transportHttpHomepage === undefined ? {} : { transportHttpHomepage: measurement.transportHttpHomepage }),
     ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
+    ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
     ...(consentObservationCause === null ? {} : { consentObservationCause }),
     ...(input.rejectAmbiguityLimitation === undefined ? {} : { rejectAmbiguityLimitation: input.rejectAmbiguityLimitation }),
     ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
