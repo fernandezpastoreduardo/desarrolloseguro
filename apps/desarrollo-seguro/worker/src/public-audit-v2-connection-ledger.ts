@@ -46,6 +46,12 @@ export class BeforeChoiceConnectionLedger {
     if (tracked !== undefined) tracked.outcome = "blocked";
   }
 
+  /** El script de reCAPTCHA llegó a cargarse (la ruta se mira en memoria y no sale de aquí). */
+  recaptchaLoaded(): boolean {
+    return [...this.requests].some(([request, { outcome }]) => outcome === "completed" &&
+      /^https:\/\/(?:www\.)?(?:google\.com|recaptcha\.net|gstatic\.com)\/recaptcha\//u.test(request.url()));
+  }
+
   async snapshot(
     storedValues: ReadonlySet<string>,
     measurementValues?: ReadonlyMap<string, "analytics" | "advertising">,

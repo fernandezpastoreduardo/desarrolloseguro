@@ -6,6 +6,7 @@ import {
   CLARITY_BEFORE_CHOICE_TITLE,
   clarityAttemptFact,
 } from "../../copy/clarity-before-choice-copy.js";
+import { EVIDENCE_NOT_STORED } from "../../copy/before-choice-connections-copy.js";
 import { ReportBlock } from "../../ui/report-block.js";
 import type { PublicAuditReport } from "../report-block.js";
 import { selectSingleScore } from "./security-dimension-model.js";
@@ -15,7 +16,7 @@ import { selectSingleScore } from "./security-dimension-model.js";
  * que no permite afirmar más. Un intento nunca se describe como comunicación observada (dictamen 52).
  */
 export type ClarityBeforeChoiceModel =
-  | { kind: "attempt"; categories: readonly PublicAuditAttemptedCategoryV1[]; accredited: boolean }
+  | { kind: "attempt"; categories: readonly PublicAuditAttemptedCategoryV1[]; accredited: boolean; unstored?: true }
   | { kind: "reserve" };
 
 /** El control P5 del informe, si su rúbrica lo tiene. Los informes anteriores no lo llevan. */
@@ -34,7 +35,10 @@ export function selectClarityBeforeChoice(report: PublicAuditReport): ClarityBef
   const attempts = [...rows.map((row) => row.attemptedCategories ?? []), ...loads.flatMap(({ categories }) =>
     categories === null ? [] : [categories])];
   const accredited = control.status === "failed";
-  if (accredited || attempts.length > 0) return { kind: "attempt", categories: attempts.flat(), accredited };
+  if (accredited || attempts.length > 0) {
+    return { kind: "attempt", categories: attempts.flat(), accredited,
+      ...(control.observation === "evidence_not_stored" ? { unstored: true as const } : {}) };
+  }
   const observed = publicAuditClarityRequestBeforeChoiceV1(report.evidence) ||
     loads.some(({ requestObserved }) => requestObserved);
   return observed ? { kind: "reserve" } : null;
@@ -46,6 +50,7 @@ export function ClarityBeforeChoiceBlock({ model }: { model: ClarityBeforeChoice
       {model.kind === "attempt" ? (
         <>
           <p>{clarityAttemptFact(model.categories)}</p>
+          {model.unstored ? <p>{EVIDENCE_NOT_STORED}</p> : null}
           {model.accredited ? <p>{CLARITY_BEFORE_CHOICE_PRECEPTS}</p> : null}
         </>
       ) : <p>{BROWSER_STATE_CLARITY_RESERVE_FACT}</p>}

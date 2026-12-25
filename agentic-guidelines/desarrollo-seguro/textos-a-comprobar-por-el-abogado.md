@@ -391,3 +391,18 @@ confirmada por el desarrollador.
 - El literal de reserva del dictamen 49 («se observó una comunicación») queda solo para peticiones completadas.
 - **Falta documentar la ponderación** del interés legítimo para conservar los registros técnicos de las comunicaciones (dictamen 52).
 - El nombre «Metodología V4».
+
+## Comunicaciones anteriores a la elección (controles P6 y P7; provisional, 2026-12-25)
+
+Literales del abogado: intento bloqueado (dictamen 52) y envío completado y hecho no concluyente (dictamen 51). El texto
+de reCAPTCHA es el de la corrección del usuario. Todos viven en
+`web/src/public-audit-v2/copy/before-choice-connections-copy.ts`.
+
+| Id | Dónde | Texto | Estado |
+| --- | --- | --- | --- |
+| CONN-1 | Envío fallido o sin respuesta | «…la página intentó enviar a {tercero} {datos}.» | Provisional. |
+| CONN-2 | Medición propia | «…la página envió / intentó enviar al propio sitio un identificador de medición.» | Provisional. |
+| CONN-3 | Identificador guardado (P7) | «…quedó guardado en el navegador un identificador persistente de {proveedor} con finalidad de {analítica o publicidad}.» | Provisional. |
+| CONN-4 | reCAPTCHA con algo que proteger o vista sin leer entera | Ver `RECAPTCHA_PROTECTED` y `RECAPTCHA_UNKNOWN`. | Provisional. |
+| CONN-5 | Hechos observados plegados | Ver `OBSERVED` y siguientes. | Provisional. |
+| CONN-6 | Preceptos | «Preceptos potencialmente aplicables: artículo 22.2 de la LSSI y artículo 6 del RGPD. Autoridad: AEPD.» | Fórmula del dictamen 52; artículos a confirmar. |

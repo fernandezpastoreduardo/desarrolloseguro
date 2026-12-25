@@ -1,4 +1,5 @@
 import { isPublicAuditV2TransparencyUnmeasuredList } from "./public-audit-v2-transparency-causes.js";
+import { parseOptionalPublishedBeforeChoiceV1 } from "@desarrolloseguro/core/public-audit-before-choice-published-v1";
 import { isPublicAuditBeforeChoiceConnectionsV1 } from "@desarrolloseguro/core/public-audit-before-choice-connections-v1";
 import { isPublicAuditAttemptedCategoriesV1 } from "@desarrolloseguro/core";
 import { parsePublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
@@ -83,7 +84,7 @@ const OBSERVATION_OPTIONAL_KEYS = [
   "navigationCauseCode", "afterReject", "cookielessIdentifier", "legitimateInterestOptions", "consentStageCapture", "unreadEntries",
   "clarityEvidence",
   "egressUnverified",
-  "transparency", "transparencyUnmeasured", "beforeChoiceConnections",
+  "transparency", "transparencyUnmeasured", "beforeChoiceConnections", "beforeChoiceStored",
 ] as const;
 const LI_OPTION_KEYS = ["semantics", "state"] as const;
 const COOKIELESS_KEYS = ["status", "completedProofs", "providers"] as const;
@@ -174,6 +175,11 @@ export function observationIssues(
 
   if (Object.hasOwn(value, "beforeChoiceConnections") &&
       (status !== "observed" || !consentStageRequested || !isPublicAuditBeforeChoiceConnectionsV1(value.beforeChoiceConnections))) {
+    issues.add("observation_shape_invalid");
+  }
+
+  if (Object.hasOwn(value, "beforeChoiceStored") &&
+      (status !== "observed" || !consentStageRequested || !isBeforeChoiceStored(value.beforeChoiceStored))) {
     issues.add("observation_shape_invalid");
   }
 
@@ -555,4 +561,15 @@ function hasOnlyKeys(value: Record<string, unknown>, required: readonly string[]
 
 function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
   return Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
+}
+
+/** La misma forma cerrada que se publica, con las filas aparte. */
+function isBeforeChoiceStored(value: unknown): boolean {
+  if (typeof value !== "object" || value === null || Object.hasOwn(value, "rows")) return false;
+  try {
+    parseOptionalPublishedBeforeChoiceV1({ beforeChoiceConnections: { version: 1, loads: [{ rows: [], ...value }] } });
+    return true;
+  } catch {
+    return false;
+  }
 }

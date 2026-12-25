@@ -1,3 +1,4 @@
+import type { PublicAuditPublishedBeforeChoiceV1 } from "@desarrolloseguro/core/public-audit-before-choice-published-v1";
 import type { PublicAuditV2TransparencyUnmeasured } from "./public-audit-v2-transparency-causes.js";
 import type { PublishedConsentClickV2 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
 import { PUBLISHED_CONSENT_CLICK_TEXT_CHARS_V2 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
@@ -9,6 +10,8 @@ import {
 } from "./public-audit-v2-consent-choice-repeat.js";
 import type { PublicAuditPublishedClarityBeforeChoiceV1 } from "@desarrolloseguro/core/public-audit-clarity-before-choice-v1";
 import type { PublicAuditClarityEvidenceItem, PublicAuditClarityEvidenceSealer } from "./public-audit-clarity-evidence-seal.js";
+import { recordBeforeChoiceEvidence } from "./public-audit-v2-before-choice-evidence.js";
+import { beforeChoiceOfLoads } from "./public-audit-v2-before-choice-loads.js";
 import { clarityBeforeChoiceOfLoads } from "./public-audit-v2-clarity-loads.js";
 import { markPublicAuditV2TransparencyWithoutMechanism } from "./public-audit-v2-transparency-reading.js";
 import { randomUUID } from "node:crypto";
@@ -229,6 +232,7 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
           ...(clicks.length === 0 ? {} : { consentClicks: clicks }),
           ...(consent?.noticeOrderDiscordantBefore === true ? { noticeOrderDiscordantBefore: true } : {}),
           ...(consent?.clarityBeforeChoice === undefined ? {} : { clarityBeforeChoice: consent.clarityBeforeChoice }),
+          ...(consent?.beforeChoiceConnections === undefined ? {} : { beforeChoiceConnections: consent.beforeChoiceConnections }),
           ...(consent?.visualEvidence === undefined ? {} : { visualAbsenceEvidence: consent.visualEvidence.absence }),
           ...(consent?.published === undefined ? {} : { nonExemptCookiesBeforeChoice: consent.published.nonExemptCookiesBeforeChoice }),
           ...(consent === undefined ? {} : { consentDiagnosis: consent.diagnosis }),
@@ -298,6 +302,7 @@ type ObservedConsentStage = {
   readonly noticeOrderDiscordantBefore?: boolean;
   /** Lo leído de Microsoft Clarity en las dos cargas limpias (dictamen 49). */
   readonly clarityBeforeChoice?: PublicAuditPublishedClarityBeforeChoiceV1;
+  readonly beforeChoiceConnections?: PublicAuditPublishedBeforeChoiceV1;
   /** En claro y solo en memoria, hasta cifrarse. */
   readonly clarityEvidence?: readonly PublicAuditClarityEvidenceItem[];
   /** Recortes de las dos cargas sin aviso. */
@@ -362,10 +367,16 @@ async function observeConsentStage(
   const visualEvidence = dependencies.sealVisualEvidence !== undefined && consentNotice?.visible === "no" && consentNotice.loadsAgree
     ? collectVisualEvidence([consentLoads.loads[0].browser, consentLoads.loads[1].browser])
     : undefined;
-  const clarityBeforeChoice = clarityBeforeChoiceOfLoads(consentLoads.loads.map(({ browser }) => browser));
-  const clarityEvidence = consentLoads.loads.flatMap(({ browser }, index) =>
+  const observedClarity = clarityBeforeChoiceOfLoads(consentLoads.loads.map(({ browser }) => browser));
+  const observedConnections = beforeChoiceOfLoads(
+    consentLoads.loads.map(({ browser }) => browser), dependencies.catalog.classifier);
+  const clarityItems = consentLoads.loads.flatMap(({ browser }, index) =>
     (browser.clarityEvidence ?? []).map((detail, sequence) =>
       ({ load: index === 0 ? 1 as const : 2 as const, sequence: sequence + 1, detail })));
+  const { clarityBeforeChoice, beforeChoiceConnections, evidenceItems: clarityEvidence } = recordBeforeChoiceEvidence({
+    seal: dependencies.sealClarityEvidence, clarity: observedClarity, clarityItems, connections: observedConnections,
+    observedAt: new Date().toISOString(),
+  });
   if (dependencies.readCookiePolicy === undefined) {
     return {
       phaseCode: "partial",
@@ -373,6 +384,7 @@ async function observeConsentStage(
       ...(consentNotice === undefined ? {} : { consentNotice }),
       ...(noticeOrderDiscordantBefore ? { noticeOrderDiscordantBefore } : {}),
       ...(clarityBeforeChoice === undefined ? {} : { clarityBeforeChoice }),
+      ...(beforeChoiceConnections === undefined ? {} : { beforeChoiceConnections }),
       ...(clarityEvidence.length === 0 ? {} : { clarityEvidence }),
       diagnosis: { codes: consentStageCodesOf({ loads: consentLoads.loads, policyFailed: false, diagnostic: null }), decision: null },
     };
@@ -393,6 +405,7 @@ async function observeConsentStage(
     ...(consentNotice === undefined ? {} : { consentNotice }),
     ...(noticeOrderDiscordantBefore ? { noticeOrderDiscordantBefore } : {}),
     ...(clarityBeforeChoice === undefined ? {} : { clarityBeforeChoice }),
+    ...(beforeChoiceConnections === undefined ? {} : { beforeChoiceConnections }),
     ...(clarityEvidence.length === 0 ? {} : { clarityEvidence }),
     published: { consentStage: decision.consentStage, nonExemptCookiesBeforeChoice: decision.nonExemptCookiesBeforeChoice },
     diagnosis: {
@@ -417,18 +430,23 @@ function sealedEvidenceOf(
   return { ...result, visualEvidence: dependencies.sealVisualEvidence({ runId: result.runId }, consent.visualEvidence.images) };
 }
 
-/** Cifra el registro de Clarity junto al informe que publica `clarityBeforeChoice`, con el estado de P5 como resultado. */
+/** Cifra los registros junto al informe que publica lo observado, con el estado de cada control como resultado. */
 function sealedClarityEvidenceOf(
   dependencies: PublicAuditV2BrowserProcessorDependencies,
   result: PublicAuditProcessorResultV2,
   consent: ObservedConsentStage | undefined,
 ): PublicAuditProcessorResultV2 {
-  if (result.outcome === "failed" || !("clarityBeforeChoice" in result.report) ||
-      dependencies.sealClarityEvidence === undefined || consent?.clarityEvidence === undefined) return result;
+  const seal = dependencies.sealClarityEvidence;
+  if (result.outcome === "failed" || seal === undefined || consent?.clarityEvidence === undefined) return result;
   const controls = (result.report.score as { controls?: readonly { controlId: string; status: string }[] }).controls;
-  const status = controls?.find(({ controlId }) => controlId === "P5")?.status === "failed" ? "failed" : "not_evaluated";
-  return { ...result, clarityEvidence: dependencies.sealClarityEvidence({ runId: result.runId, result: status },
-    consent.clarityEvidence) };
+  const sealed = (["P5", "P6", "P7"] as const).flatMap((controlId) => {
+    const published = controlId === "P5" ? "clarityBeforeChoice" : "beforeChoiceConnections";
+    const items = consent.clarityEvidence!.filter(({ control }) => (control ?? "P5") === controlId);
+    if (items.length === 0 || !(published in result.report)) return [];
+    const status = controls?.find((entry) => entry.controlId === controlId)?.status === "failed" ? "failed" : "not_evaluated";
+    return seal({ runId: result.runId, result: status }, items);
+  });
+  return sealed.length === 0 ? result : { ...result, clarityEvidence: sealed };
 }
 
 /**

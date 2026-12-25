@@ -40,15 +40,35 @@ seguridad no la acredita; una medición sin identificador no es hallazgo. El env
 `cid`) **no** está reconocido por protocolo: Google no publica esa forma (su Measurement Protocol de GA4 usa
 `/mp/collect`); hoy cuenta solo por el valor de la cookie `_ga`.
 
-La finalidad solo puede venir del catálogo con fuente oficial atribuible al dominio, nunca de la ruta. Microsoft
-Clarity tiene su propio control (P5, dictamen 49) y no vuelve a contar aquí. Una petición bloqueada, fallida o sin
-respuesta es un intento: cuenta igual y se redacta «intentó enviar… El análisis bloqueó el envío» (provisional).
+La finalidad solo puede venir del catálogo con fuente oficial atribuible al dominio, nunca de la ruta, y solo se hereda
+en dominios de medición o publicidad: `jwpsrv.com`, `jwpcdn.com`, `jwplayer.com`, `jwplatform.com`, `google.com` y
+`googletagmanager.com` no la heredan salvo que lo enviado lleve un identificador de usuario, dispositivo o clic.
+Microsoft Clarity tiene su propio control (P5) y no vuelve a contar aquí. Una petición bloqueada, fallida o sin
+respuesta es un intento. El bloqueado usa el literal del dictamen 52.
 
-## Controles (tramo 2)
+Matomo sin identificador de ninguna clase es medición anónima: se muestra como hecho y no resta (pendiente la cifra en
+Transparencia).
 
-Dentro de la «Metodología V4» (`public-audit-rubric-v5`, aún sin publicar):
+## Controles
 
-- **P6** (Privacidad, -50 una vez): `finding_a` del mismo proveedor en las dos cargas limpias. Con una se muestra sin
-  restar.
-- **P7** (Privacidad, -50 una vez): identificador persistente de tercero guardado antes de elegir en las dos cargas,
-  incluido reCAPTCHA pasivo con cookie persistente. Si descansa en la misma evidencia que P6, resta solo uno.
+Dentro de la «Metodología V4» (`public-audit-rubric-v5`, 20 controles):
+
+- **P6** (Privacidad, -50 una vez): `finding_a` del mismo proveedor (o host) en las dos cargas limpias. Con una se muestra
+  sin restar.
+- **P7** (Privacidad, -50 una vez): cookie persistente de un proveedor de analítica o publicidad reconocida por nombre,
+  guardada antes de elegir en las dos cargas; o reCAPTCHA cargado en las dos en una vista sin nada que proteger.
+- **reCAPTCHA** (decisión del usuario): excepción por vista. Se buscan formularios y campos, dentro y fuera de `<form>`,
+  en todos los marcos y ya inyectados al terminar la carga. Sin nada que proteger es incumplimiento, haya o no cookie
+  persistente; con formulario presente se muestra como hecho; si algún marco no se puede leer, no resta. No se recorre
+  la web ni se abren ventanas.
+- **Sin doble resta:** si P1 ya puntúa al mismo proveedor, P6 y P7 fallan con 0; si P7 descansa en el mismo proveedor que
+  P6, resta solo P6.
+
+## Sin evidencia guardada no se resta
+
+P5, P6 y P7 solo restan si el registro cifrado se guarda con el informe (lo publicado lleva `evidence: "stored"`). Sin
+clave o si falla el cifrado, el control queda `not_evaluated` con la observación `evidence_not_stored`, que permite
+comprobarlo tras el despliegue, y el informe lo redacta como hecho sin resta. Si falla el guardado en la base, la
+transacción entera falla y no hay informe. El registro de P6 y P7 usa las tablas de la migración 111 con la columna
+`control` (migración 112): mismo acceso, registro de consultas, detalle 90 días y resumen mientras exista el informe.
+Guarda categorías por carga, ni valores ni cuerpos.

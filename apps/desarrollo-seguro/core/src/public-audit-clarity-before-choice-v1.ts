@@ -21,11 +21,14 @@ export type PublicAuditPublishedClarityBeforeChoiceV1 = {
   readonly version: 1;
   /** Una entrada por cada carga limpia de la etapa de consentimiento que se pudo observar. */
   readonly loads: readonly PublicAuditClarityLoadV1[];
+  /** El registro cifrado se guarda con el informe. Ausente: no se pudo, y P5 no resta. */
+  readonly evidence?: "stored";
 };
 
 export type PublicAuditClarityP5VerdictV1 = {
   readonly status: "failed" | "not_evaluated" | "not_applicable";
   readonly deduction: number;
+  readonly observation?: "evidence_not_stored";
 };
 
 /** Resta única en Privacidad, sin tope (dictamen 49 §3). */
@@ -49,7 +52,10 @@ export function clarityP5VerdictV1(
   const loads = clarity?.loads ?? [];
   const accredited = loads.length === CLEAN_LOADS_TO_DEDUCT &&
     loads.every(({ categories }) => categories?.length === PUBLIC_AUDIT_ATTEMPTED_CATEGORIES_V1.length);
-  if (accredited) return { status: "failed", deduction: P5_DEDUCTION };
+  if (accredited) {
+    return clarity?.evidence === "stored" ? { status: "failed", deduction: P5_DEDUCTION }
+      : { status: "not_evaluated", deduction: 0, observation: "evidence_not_stored" };
+  }
   const observed = loads.some(({ requestObserved }) => requestObserved) || publicAuditClarityRequestBeforeChoiceV1(evidence);
   return { status: observed ? "not_evaluated" : "not_applicable", deduction: 0 };
 }
@@ -60,11 +66,12 @@ export function parseOptionalPublishedClarityBeforeChoiceV1(
 ): { clarityBeforeChoice?: PublicAuditPublishedClarityBeforeChoiceV1 } {
   if (!Object.hasOwn(input, "clarityBeforeChoice")) return {};
   const value = input.clarityBeforeChoice;
-  if (!isRecord(value) || !hasExactKeys(value, ["version", "loads"]) || value.version !== 1 || !Array.isArray(value.loads) ||
+  if (!isRecord(value) || Object.hasOwn(value, "evidence") && value.evidence !== "stored" ||
+      !hasExactKeys(value, Object.hasOwn(value, "evidence") ? ["version", "loads", "evidence"] : ["version", "loads"]) || value.version !== 1 || !Array.isArray(value.loads) ||
       value.loads.length < 1 || value.loads.length > CLEAN_LOADS_TO_DEDUCT) throw new Error(INVALID);
   const loads = value.loads.map(parseLoad);
   if (!loads.some(({ requestObserved }) => requestObserved)) throw new Error(INVALID);
-  return { clarityBeforeChoice: { version: 1, loads } };
+  return { clarityBeforeChoice: { version: 1, loads, ...(value.evidence === "stored" ? { evidence: "stored" as const } : {}) } };
 }
 
 function parseLoad(load: unknown): PublicAuditClarityLoadV1 {

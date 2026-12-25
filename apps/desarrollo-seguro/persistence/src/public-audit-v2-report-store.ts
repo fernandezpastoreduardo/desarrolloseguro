@@ -43,6 +43,8 @@ export type PublicAuditSealedClarityEvidenceV1 = {
   readonly iv: string;
   readonly authTag: string;
   readonly ciphertext: string;
+  /** Ausente: Clarity (P5). */
+  readonly control?: "P6" | "P7";
 };
 
 export class PostgresPublicAuditV2ReportStore {
@@ -75,7 +77,7 @@ export class PostgresPublicAuditV2ReportStore {
       throw new Error("public_audit_published_report_v2_invalid");
     }
     assertVisualEvidenceMatches(report.visualEvidence?.images ?? [], visualEvidence);
-    if (clarityEvidence.length > 0 && (report.clarityBeforeChoice === undefined ||
+    if (clarityEvidence.length > 0 && (report.clarityBeforeChoice === undefined && report.beforeChoiceConnections === undefined ||
         !clarityEvidence.every(({ evidenceRef }) => isUuid(evidenceRef)))) {
       throw new Error("public_audit_clarity_evidence_invalid");
     }
@@ -100,7 +102,7 @@ export class PostgresPublicAuditV2ReportStore {
         ]);
       }
       if (clarityEvidence.length > 0) {
-        await client.query("SELECT public.ds_store_public_audit_clarity_evidence_v1($1, $2, $3::jsonb)", [
+        await client.query("SELECT public.ds_store_public_audit_before_choice_evidence_v1($1, $2, $3::jsonb)", [
           report.reportId, report.runId, JSON.stringify(clarityEvidence),
         ]);
       }

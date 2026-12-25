@@ -2,6 +2,7 @@ import { createElement } from "react";
 import type { ReactElement } from "react";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import type { BoundReportBlock, PublicAuditReport, ReportBlockDefinition } from "./report-block.js";
+import { BeforeChoiceConnectionsBlock, selectBeforeChoiceConnections, type BeforeChoiceConnectionsModel } from "./blocks/before-choice-connections-block.js";
 import { ClarityBeforeChoiceBlock, clarityControlOf, selectClarityBeforeChoice, type ClarityBeforeChoiceModel } from "./blocks/clarity-before-choice-block.js";
 import { PublicAuditReportBrowserStateSection } from "./public-audit-report-browser-state-section.js";
 import { PublicAuditReportFindingsSection } from "./public-audit-report-findings-section.js";
@@ -52,6 +53,10 @@ function selectBrowserEvidence(report: PublicAuditReport): EvidenceModel | null 
 
 /** Orden actual de lectura del informe. Añadir un bloque es añadir una definición aquí. */
 export const REPORT_BLOCKS: readonly BoundReportBlock[] = [
+  bindReportBlock<BeforeChoiceConnectionsModel>({
+    id: "before-choice-connections", order: 31, select: selectBeforeChoiceConnections,
+    Component: ({ model }) => <BeforeChoiceConnectionsBlock model={model} />,
+  }),
   bindReportBlock<ClarityBeforeChoiceModel>({
     id: "clarity-before-choice", order: 30, select: selectClarityBeforeChoice,
     Component: ({ model }) => <ClarityBeforeChoiceBlock model={model} />,

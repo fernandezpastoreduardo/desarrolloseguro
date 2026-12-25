@@ -1207,6 +1207,16 @@
           "deduction": 0
         },
         {
+          "controlId": "P6",
+          "status": "not_applicable",
+          "deduction": 0
+        },
+        {
+          "controlId": "P7",
+          "status": "not_applicable",
+          "deduction": 0
+        },
+        {
           "controlId": "L1",
           "status": "failed",
           "deduction": 0

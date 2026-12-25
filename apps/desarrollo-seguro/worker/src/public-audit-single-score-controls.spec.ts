@@ -51,7 +51,7 @@ const scoreOf = (result: ReturnType<typeof build>) => assessPublicAuditSingleSco
 describe("lista de controles de la nota única", () => {
   it("medidos sin hallazgo: superados; Seguridad y Rendimiento sin medir: no evaluados", () => {
     expect(statusOf(build())).toEqual({
-      P1: "passed", P2: "passed", P3: "passed", P4: "passed", P5: "not_applicable", L1: "passed", L2: "passed", L3: "passed", L4: "not_evaluated",
+      P1: "passed", P2: "passed", P3: "passed", P4: "passed", P5: "not_applicable", P6: "not_applicable", P7: "not_applicable", L1: "passed", L2: "passed", L3: "passed", L4: "not_evaluated",
       C1: "not_evaluated", C2: "not_evaluated", C3: "not_evaluated", C4: "not_evaluated", C5: "not_evaluated",
       C6: "not_evaluated", R1: "not_evaluated", A1: "not_evaluated", T1: "not_evaluated",
     });
@@ -89,7 +89,9 @@ describe("lista de controles de la nota única", () => {
       measured: NOTHING_MEASURED, nonExemptCookiesBeforeChoice: null, afterRejectObserved: false,
       consentStage: undefined, consentNotice: undefined, clarity: { status: "not_evaluated", deduction: 0 },
     });
-    expect(result.controls.every(({ status }) => status === "not_evaluated")).toBe(true);
+    // P6 y P7 sin lo publicado de las cargas no tienen nada observado.
+    expect(result.controls.filter(({ controlId }) => controlId !== "P6" && controlId !== "P7")
+      .every(({ status }) => status === "not_evaluated")).toBe(true);
     expect(result.consentResolved).toBe(false);
   });
 
@@ -189,7 +191,9 @@ describe("lista de controles de la nota única", () => {
 
   it("observación esencial fallida: todo no evaluado y sin topes", () => {
     const result = build([group("a", "tracker_storage_before_choice_v1", 25)], { essentialObservation: "failed" });
-    expect(result.controls.every(({ status }) => status === "not_evaluated")).toBe(true);
+    // P6 y P7 sin lo publicado de las cargas no tienen nada observado.
+    expect(result.controls.filter(({ controlId }) => controlId !== "P6" && controlId !== "P7")
+      .every(({ status }) => status === "not_evaluated")).toBe(true);
     expect(result.caps).toEqual([]);
   });
 

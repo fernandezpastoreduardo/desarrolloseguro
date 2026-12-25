@@ -1,4 +1,5 @@
 import type { PublicAuditV2TransparencyUnmeasured } from "./public-audit-v2-transparency-causes.js";
+import type { PublicAuditV2BeforeChoiceStored } from "./public-audit-v2-before-choice-stored.js";
 import type { PublicAuditBeforeChoiceConnectionsV1 } from "@desarrolloseguro/core/public-audit-before-choice-connections-v1";
 import type { PublicAuditV2ClarityEvidence } from "./public-audit-v2-clarity-evidence.js";
 import type { PublicAuditAttemptedCategoryV1 } from "@desarrolloseguro/core";
@@ -80,6 +81,8 @@ export type PublicAuditV2BrowserObservation = {
   thirdPartyRequests: PublicAuditV2BrowserThirdPartyRequest[];
   /** Solo en la etapa de consentimiento: toda petición anterior a la elección, sin URLs ni valores. */
   beforeChoiceConnections?: PublicAuditBeforeChoiceConnectionsV1;
+  /** Solo en la etapa de consentimiento: lo guardado antes de elegir y reCAPTCHA, sin valores. */
+  beforeChoiceStored?: PublicAuditV2BeforeChoiceStored;
   /**
    * Entradas descartadas (no incluidas en las listas): hostname inválido, duplicadas o peticiones bloqueadas por
    * la puerta de peticiones. Una petición bloqueada nunca se observa como hecho.

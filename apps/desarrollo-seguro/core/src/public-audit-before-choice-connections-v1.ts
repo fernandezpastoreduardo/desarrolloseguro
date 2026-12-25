@@ -3,6 +3,9 @@
  * clasificación exhaustiva por contenido. Solo categorías; nunca rutas, nombres de parámetro ni valores.
  */
 export const PUBLIC_AUDIT_CONNECTION_IDENTIFIERS_V1 = ["user", "session", "device", "click", "stored_value", "hostname"] as const;
+/** Filas por carga; si se supera, `truncated` y nada se concluye por ausencia. */
+export const PUBLIC_AUDIT_MAX_BEFORE_CHOICE_ROWS_V1 = 200;
+
 export type PublicAuditConnectionIdentifierV1 = (typeof PUBLIC_AUDIT_CONNECTION_IDENTIFIERS_V1)[number];
 export const PUBLIC_AUDIT_CONNECTION_DATA_V1 = ["page_url", "page_title", "browser_device"] as const;
 export type PublicAuditConnectionDataV1 = (typeof PUBLIC_AUDIT_CONNECTION_DATA_V1)[number];
@@ -22,7 +25,7 @@ export type PublicAuditBeforeChoiceConnectionRowV1 = {
   /** Peticiones iguales agrupadas en la fila. */
   readonly requests: number;
   /** Viaja el valor de una cookie de medición documentada por nombre en el catálogo (medición acreditada). */
-  readonly measurement?: "analytics" | "advertising";
+  readonly measurement?: "analytics" | "advertising" | "anonymous";
 };
 
 /** Finalidad no necesaria demostrada por una fuente oficial atribuible al dominio; `null`: sin demostrar. */
@@ -42,7 +45,7 @@ export function classifyBeforeChoiceConnectionV1(
 ): PublicAuditConnectionClassV1 {
   if (row.identifiers.length > 0) {
     // En el propio host la finalidad del dominio no dice nada: solo cuenta la medición acreditada en la petición.
-    if (row.measurement !== undefined || (row.party === "third" && purpose !== null)) return { kind: "finding_a" };
+    if (row.measurement !== undefined && row.measurement !== "anonymous" || (row.party === "third" && purpose !== null)) return { kind: "finding_a" };
     return { kind: "observed_fact", reason: row.party === "own" ? "own_host_identifier" : "purpose_undetermined" };
   }
   if (row.contentStatus === "not_decoded") return { kind: "observed_fact", reason: "content_not_decoded" };
@@ -62,7 +65,7 @@ export function isPublicAuditBeforeChoiceConnectionsV1(value: unknown): value is
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const { version, rows, truncated, ...rest } = value as Record<string, unknown>;
   return version === 1 && Object.keys(rest).length === 0 && (truncated === undefined || truncated === true) &&
-    Array.isArray(rows) && rows.length <= 200 && rows.every(isPublicAuditBeforeChoiceConnectionRowV1);
+    Array.isArray(rows) && rows.length <= PUBLIC_AUDIT_MAX_BEFORE_CHOICE_ROWS_V1 && rows.every(isPublicAuditBeforeChoiceConnectionRowV1);
 }
 
 const ROW_KEYS =["hostname", "party", "method", "resourceType", "outcome", "identifiers", "data", "contentStatus", "requests"];
@@ -72,7 +75,7 @@ export function isPublicAuditBeforeChoiceConnectionRowV1(value: unknown): value 
   const row = value as Record<string, unknown>;
   const measured = Object.hasOwn(row, "measurement");
   return Object.keys(row).length === ROW_KEYS.length + (measured ? 1 : 0) && ROW_KEYS.every((key) => Object.hasOwn(row, key)) &&
-    (!measured || oneOf(["analytics", "advertising"], row.measurement)) &&
+    (!measured || oneOf(["analytics", "advertising", "anonymous"], row.measurement)) &&
     typeof row.hostname === "string" && /^[a-z0-9._-]{1,253}$/u.test(row.hostname) &&
     oneOf(PARTIES, row.party) && oneOf(OUTCOMES, row.outcome) && oneOf(CONTENT_STATUSES, row.contentStatus) &&
     typeof row.method === "string" && /^[A-Z]{1,16}$/u.test(row.method) &&

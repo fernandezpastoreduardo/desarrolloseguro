@@ -645,9 +645,9 @@ function isSealedVisualEvidence(input: Record<string, unknown>, report: Record<s
 /** El registro cifrado de Clarity solo acompaña a un informe que dice haber visto la petición. */
 function isSealedClarityEvidence(input: Record<string, unknown>, report: Record<string, unknown>): boolean {
   if (!Object.hasOwn(input, "clarityEvidence")) return true;
-  return Object.hasOwn(report, "clarityBeforeChoice") && Array.isArray(input.clarityEvidence) && input.clarityEvidence.length > 0 &&
+  return (Object.hasOwn(report, "clarityBeforeChoice") || Object.hasOwn(report, "beforeChoiceConnections")) && Array.isArray(input.clarityEvidence) && input.clarityEvidence.length > 0 &&
     input.clarityEvidence.every((row) => isPlainRecord(row) && exactKeys(row,
-      ["evidenceRef", "load", "sequence", "observedAt", "bodySha256", "result", "iv", "authTag", "ciphertext"]));
+      [...(Object.hasOwn(row, "control") ? ["control"] : []), "evidenceRef", "load", "sequence", "observedAt", "bodySha256", "result", "iv", "authTag", "ciphertext"]));
 }
 
 function isRequestedUrl404Context(

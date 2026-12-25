@@ -27,10 +27,16 @@ const tagRow = {
   recognition: { providerId: "microsoft-clarity" },
 };
 const clarity = (...loads: PublicAuditClarityLoadV1[]) => ({ version: 1 as const, loads });
+const stored = (...loads: PublicAuditClarityLoadV1[]) => ({ ...clarity(...loads), evidence: "stored" as const });
 
 describe("P5: intento o comunicación con Microsoft Clarity antes de elegir", () => {
   it("resta 50 con dos cargas limpias, cada una con las cinco categorías", () => {
-    expect(clarityP5VerdictV1(clarity(full, full), [clarityRow])).toEqual({ status: "failed", deduction: 50 });
+    expect(clarityP5VerdictV1(stored(full, full), [clarityRow])).toEqual({ status: "failed", deduction: 50 });
+  });
+
+  it("sin evidencia guardada no resta y lo distingue", () => {
+    expect(clarityP5VerdictV1(clarity(full, full), [clarityRow]))
+      .toEqual({ status: "not_evaluated", deduction: 0, observation: "evidence_not_stored" });
   });
 
   it.each([
@@ -73,7 +79,7 @@ describe("P5: intento o comunicación con Microsoft Clarity antes de elegir", ()
   });
 });
 
-describe("«Metodología V4»: 18 controles; V3 se conserva con 17 o 16", () => {
+describe("«Metodología V4»: 20 controles; V3 se conserva con 17 o 16", () => {
   const controls = (ids: readonly PublicAuditSingleScoreControlIdV1[]): PublicAuditSingleScoreControlV1[] =>
     ids.map((controlId) => controlId === "P5"
       ? { controlId, status: "failed", deduction: 50 }
@@ -84,7 +90,7 @@ describe("«Metodología V4»: 18 controles; V3 se conserva con 17 o 16", () => 
 
   it("P5 resta 50 solo en Privacidad y sin tope", () => {
     const score = publish(PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1);
-    expect(PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1).toHaveLength(18);
+    expect(PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1).toHaveLength(20);
     expect(score).toMatchObject({ rubricVersion: "public-audit-rubric-v5", methodology: "Metodología V4",
       policyVersion: "public-audit-score-v4", appliedCap: null });
     expect(score.dimensions).toMatchObject({ privacy: { status: "scored", score: 50 }, legal: { status: "scored", score: 100 } });
@@ -109,14 +115,16 @@ describe("«Metodología V4»: 18 controles; V3 se conserva con 17 o 16", () => 
     const published = publishPublicAuditSingleScoreV1(
       { essentialObservation: "complete", consentResolved: true, caps: [], controls: ids.map((controlId) => ({
         controlId, deduction: 0,
-        status: controlId === "P5" ? "not_applicable" as const
+        status: ["P5", "P6", "P7"].includes(controlId) ? "not_applicable" as const
           : ["L4", "R1", "A1", "T1"].includes(controlId) ? "not_evaluated" as const : "passed" as const })) },
       { noticeVisualEvidencePerLoad: false, concordantRejections: 0, ...firstLayer });
     expect(parsePublicAuditPublishedSingleScoreV1(structuredClone(published), {
       rubricVersion, essentialObservation: "complete", consentStageStatus: "applicable",
       factGroups: [], rubricGroups: [], findings: [],
       ...(rubricVersion === "public-audit-rubric-v5"
-        ? { clarity: { status: "not_applicable" as const, deduction: 0 } } : {}),
+        ? { clarity: { status: "not_applicable" as const, deduction: 0 }, beforeChoice: {
+          P6: { status: "not_applicable" as const, deduction: 0 }, P7: { status: "not_applicable" as const, deduction: 0 } } }
+        : {}),
     })).toEqual(published);
   });
 });

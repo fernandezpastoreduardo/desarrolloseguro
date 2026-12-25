@@ -599,6 +599,7 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       public.ds_read_public_audit_visual_evidence_v1(uuid, text, text),
       public.ds_delete_public_audit_visual_evidence_v1(uuid, text, text),
       public.ds_store_public_audit_clarity_evidence_v1(uuid, uuid, jsonb),
+      public.ds_store_public_audit_before_choice_evidence_v1(uuid, uuid, jsonb),
       public.ds_list_public_audit_clarity_evidence_v1(uuid, text, text),
       public.ds_read_public_audit_clarity_evidence_v1(uuid, text, text),
       public.ds_delete_public_audit_clarity_evidence_v1(uuid, text, text)

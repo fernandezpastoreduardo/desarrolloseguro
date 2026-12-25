@@ -58,7 +58,8 @@ describe("lectura en memoria del contenido de una petición", () => {
     const url = "https://sitio.example.org/estadisticas?idsite=3&rec=1&_id=0123456789abcdef";
     expect(read({ method: "GET", url })).toEqual({ identifiers: ["user"], data: [], contentStatus: "decoded", measurement: "analytics" });
     expect(read({ method: "GET", url: url.replace("rec=1", "rec=0") }).measurement).toBeUndefined();
-    expect(read({ method: "GET", url: url.split("&_id")[0]! })).toEqual({ identifiers: [], data: [], contentStatus: "decoded" });
+    expect(read({ method: "GET", url: url.split("&_id")[0]! }))
+      .toEqual({ identifiers: [], data: [], contentStatus: "decoded", measurement: "anonymous" });
   });
 
   it("un valor corto, o un campo que identifica la web, no es un identificador del visitante", () => {

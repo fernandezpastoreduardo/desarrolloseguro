@@ -81,12 +81,19 @@ export function readRequestContent(input: RequestContentInput): RequestContent {
 
   const unread = (input.body !== null && input.body.length > 0 && bodyFields === null) || (carriesBody && input.body === null);
   const added = fields.length > 0 || cookies.length > 0;
+  // Envío de Matomo sin identificador de ninguna clase: medición anónima, que no resta (dictamen 52).
+  const anonymous = identifiers.size === 0 && isMatomoEnvelope(fields);
   return {
     identifiers: PUBLIC_AUDIT_CONNECTION_IDENTIFIERS_V1.filter((kind) => identifiers.has(kind)),
     data: PUBLIC_AUDIT_CONNECTION_DATA_V1.filter((kind) => data.has(kind)),
     contentStatus: unread ? "not_decoded" : added ? "decoded" : "none",
-    ...(measurement === undefined ? {} : { measurement }),
+    ...(measurement !== undefined ? { measurement } : anonymous ? { measurement: "anonymous" as const } : {}),
   };
+}
+
+function isMatomoEnvelope(fields: readonly Field[]): boolean {
+  const values = new Map(fields.map(([name, value]) => [name.toLowerCase(), value]));
+  return values.has("idsite") && values.get("rec") === "1";
 }
 
 /**
@@ -94,9 +101,9 @@ export function readRequestContent(input: RequestContentInput): RequestContent {
  * un identificador de visitante de 16 caracteres hexadecimales. Acredita medición aunque no haya cookie.
  */
 function isMatomoHit(fields: readonly Field[]): boolean {
+  if (!isMatomoEnvelope(fields)) return false;
   const values = new Map(fields.map(([name, value]) => [name.toLowerCase(), value]));
-  return values.has("idsite") && values.get("rec") === "1" &&
-    [values.get("_id"), values.get("cid")].some((value) => value !== undefined && /^[0-9a-f]{16}$/iu.test(value));
+  return [values.get("_id"), values.get("cid")].some((value) => value !== undefined && /^[0-9a-f]{16}$/iu.test(value));
 }
 
 /** UUID o cadena hexadecimal larga con letras y cifras. */

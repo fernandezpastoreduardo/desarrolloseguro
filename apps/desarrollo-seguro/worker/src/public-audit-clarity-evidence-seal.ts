@@ -12,7 +12,9 @@ export const CLARITY_EVIDENCE_ANALYSIS_VERSION = "public-audit-clarity-evidence-
 export type PublicAuditClarityEvidenceItem = {
   readonly load: 1 | 2;
   readonly sequence: number;
-  readonly detail: PublicAuditV2ClarityEvidence;
+  /** Ausente: Clarity (P5). */
+  readonly control?: "P6" | "P7";
+  readonly detail: PublicAuditV2ClarityEvidence | { readonly requestedAt: string; readonly bodySha256: string };
 };
 
 export type PublicAuditClarityEvidenceSealer = (
@@ -22,7 +24,7 @@ export type PublicAuditClarityEvidenceSealer = (
 
 export function createClarityEvidenceSealer(visualEvidenceKey: Buffer): PublicAuditClarityEvidenceSealer {
   const key = subkey(visualEvidenceKey);
-  return ({ runId, result }, items) => items.map(({ load, sequence, detail }) => {
+  return ({ runId, result }, items) => items.map(({ load, sequence, control, detail }) => {
     const row = {
       evidenceRef: randomUUID(), load, sequence, observedAt: detail.requestedAt, bodySha256: detail.bodySha256, result,
     };
@@ -33,7 +35,7 @@ export function createClarityEvidenceSealer(visualEvidenceKey: Buffer): PublicAu
       cipher.update(JSON.stringify({ analysisVersion: CLARITY_EVIDENCE_ANALYSIS_VERSION, ...detail }), "utf8"),
       cipher.final(),
     ]);
-    return { ...row, iv: iv.toString("base64"), authTag: cipher.getAuthTag().toString("base64"),
+    return { ...row, ...(control === undefined ? {} : { control }), iv: iv.toString("base64"), authTag: cipher.getAuthTag().toString("base64"),
       ciphertext: ciphertext.toString("base64") };
   });
 }

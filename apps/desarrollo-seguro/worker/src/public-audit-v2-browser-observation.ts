@@ -35,6 +35,7 @@ import {
   type PublicAuditV2CookielessOptions,
 } from "./public-audit-v2-cookieless-measurement.js";
 import { buildCookielessIdentifier, type CookielessProofs } from "./public-audit-v2-cookieless-result.js";
+import { readBeforeChoiceStored } from "./public-audit-v2-before-choice-stored.js";
 import { BeforeChoiceConnectionLedger } from "./public-audit-v2-connection-ledger.js";
 import { MIN_IDENTIFIER_VALUE_LENGTH } from "./public-audit-v2-identifier-fingerprints.js";
 import { readStoredIdentifierValues } from "./public-audit-v2-cookieless-stored-values.js";
@@ -433,6 +434,10 @@ export async function observePublicAuditV2BeforeChoice(
     // Antes de cualquier recarga o clic: lo registrado hasta aquí es lo anterior a la elección.
     const beforeChoiceConnections = await connections?.snapshot(
       await storedValuesOf(page, context, rawCookies), measurementValuesOf(rawCookies, requestedHostname));
+    const beforeChoiceStored = connections === undefined ? undefined : await readBeforeChoiceStored({
+      page, cookies: rawCookies, siteHostname: requestedHostname,
+      classifier: createDefaultPublicAuditTrackerCatalogV2().classifier, recaptchaLoaded: connections.recaptchaLoaded(),
+    });
     connections?.pause();
     // F0: lectura del panel antes de cualquier elección. Va antes de la medición sin cookies, que recarga la página.
     const legitimateInterestOptions = legitimateInterestRequested
@@ -566,6 +571,7 @@ export async function observePublicAuditV2BeforeChoice(
       ...(legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions }),
       ...(consentStageCapture === undefined ? {} : { consentStageCapture }),
       ...(beforeChoiceConnections === undefined ? {} : { beforeChoiceConnections }),
+      ...(beforeChoiceStored === undefined ? {} : { beforeChoiceStored }),
       ...(clarityEvidence.length === 0 ? {} : { clarityEvidence }),
       ...(transparency === undefined ? {} : { transparency }),
       ...(transparencyUnmeasured === undefined ? {} : { transparencyUnmeasured }),

@@ -1,0 +1,73 @@
+import {
+  classifyBeforeChoiceConnectionV1,
+  type PublicAuditConnectionClassV1,
+} from "@desarrolloseguro/core/public-audit-before-choice-connections-v1";
+import {
+  type PublicAuditPublishedBeforeChoiceRowV1,
+} from "@desarrolloseguro/core/public-audit-before-choice-published-v1";
+import * as copy from "../../copy/before-choice-connections-copy.js";
+import { ReportBlock } from "../../ui/report-block.js";
+import type { PublicAuditReport } from "../report-block.js";
+import { selectSingleScore } from "./security-dimension-model.js";
+
+export type BeforeChoiceConnectionsModel = {
+  findings: string[];
+  /** No restan porque no se pudo guardar la evidencia. */
+  unstored: boolean;
+  /** Hechos observados y recursos, plegados y sin contador. */
+  observed: string[];
+};
+
+export function selectBeforeChoiceConnections(report: PublicAuditReport): BeforeChoiceConnectionsModel | null {
+  if (report.policyVersion !== "public-audit-published-report-v2" || report.beforeChoiceConnections === undefined) return null;
+  const { loads } = report.beforeChoiceConnections;
+  const findings = new Set<string>();
+  const observed = new Set<string>();
+  for (const { rows, stored, recaptcha } of loads) {
+    for (const row of rows) {
+      // Clarity tiene su bloque propio.
+      if (row.providerId === "microsoft-clarity") continue;
+      const kind = classifyBeforeChoiceConnectionV1(row, row.purpose);
+      if (kind.kind === "finding_a") findings.add(findingText(row));
+      else observed.add(observedText(row, kind.kind === "observed_fact" ? kind.reason : null));
+    }
+    for (const entry of stored) findings.add(copy.stored(entry.provider, entry.purpose));
+    if (recaptcha !== undefined) {
+      if (recaptcha.protectedAction === "absent") findings.add(copy.recaptchaUnprotected(recaptcha.persistentCookie));
+      else observed.add(recaptcha.protectedAction === "present" ? copy.RECAPTCHA_PROTECTED : copy.RECAPTCHA_UNKNOWN);
+    }
+  }
+  const unstored = selectSingleScore(report)?.controls.some(({ controlId, observation }) =>
+    (controlId === "P6" || controlId === "P7") && observation === "evidence_not_stored") === true;
+  return findings.size === 0 && observed.size === 0 ? null : { findings: [...findings], unstored, observed: [...observed] };
+}
+
+function findingText(row: PublicAuditPublishedBeforeChoiceRowV1): string {
+  const recipient = row.provider ?? row.hostname;
+  if (row.party === "own") return row.outcome === "completed" ? copy.OWN_MEASUREMENT_SENT : copy.ownMeasurementAttempt(row.outcome === "blocked");
+  const content = copy.contentList([...row.identifiers, ...row.data]);
+  if (row.outcome === "blocked") return copy.blockedAttempt(recipient, content);
+  return row.outcome === "completed" ? copy.sent(recipient) : copy.failedAttempt(recipient, content);
+}
+
+function observedText(row: PublicAuditPublishedBeforeChoiceRowV1, reason: Extract<PublicAuditConnectionClassV1, { kind: "observed_fact" }>["reason"] | null): string {
+  const text = row.measurement === "anonymous" ? copy.ANONYMOUS_MEASUREMENT
+    : reason === null ? copy.RESOURCE_WITHOUT_DATA : copy.OBSERVED[reason];
+  return `${row.provider ?? row.hostname}: ${text}`;
+}
+
+export function BeforeChoiceConnectionsBlock({ model }: { model: BeforeChoiceConnectionsModel }) {
+  return (
+    <ReportBlock id="public-audit-before-choice-connections" title={copy.TITLE}>
+      {model.unstored ? <p>{copy.EVIDENCE_NOT_STORED}</p> : null}
+      {model.findings.map((text) => <p key={text}>{text}</p>)}
+      {model.findings.length > 0 ? <p>{copy.PRECEPTS}</p> : null}
+      {model.observed.length > 0 ? (
+        <details>
+          <summary>{copy.OBSERVED_SUMMARY}</summary>
+          <ul>{model.observed.map((text) => <li key={text}>{text}</li>)}</ul>
+        </details>
+      ) : null}
+    </ReportBlock>
+  );
+}

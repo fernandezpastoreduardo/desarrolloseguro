@@ -1,3 +1,4 @@
+import type { PublicAuditPublishedBeforeChoiceV1 } from "@desarrolloseguro/core/public-audit-before-choice-published-v1";
 import type { PublicAuditV2TransparencyUnmeasured } from "./public-audit-v2-transparency-causes.js";
 import type { PublishedConsentClickV2 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
 import type { PublicAuditPublishedConsentChoiceV2 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
@@ -46,6 +47,7 @@ export type PublicAuditIncompleteResultInputV2 = {
   noticeOrderDiscordantBefore?: boolean;
   /** Lo leído de Microsoft Clarity en las cargas limpias (dictamen 49). Ausente: ninguna carga lo vio. */
   clarityBeforeChoice?: PublicAuditPublishedClarityBeforeChoiceV1;
+  beforeChoiceConnections?: PublicAuditPublishedBeforeChoiceV1;
   /** Bandera de la dimensión de seguridad. Ausente o `false`, el resultado no cambia. */
   securityDimension?: boolean;
 };
@@ -78,6 +80,7 @@ export function assembleIncompleteProcessorResultV2(input: PublicAuditIncomplete
     ...(input.visualAbsenceEvidence === undefined ? {} : { visualAbsenceEvidence: input.visualAbsenceEvidence }),
     ...(input.noticeOrderDiscordantBefore === true ? { noticeOrderDiscordantBefore: true } : {}),
     ...(input.clarityBeforeChoice === undefined ? {} : { clarityBeforeChoice: input.clarityBeforeChoice }),
+    ...(input.beforeChoiceConnections === undefined ? {} : { beforeChoiceConnections: input.beforeChoiceConnections }),
   });
   return {
     // El estado del run decide el resultado: `complete` cuando la observación esencial está completa (Luna informativa).

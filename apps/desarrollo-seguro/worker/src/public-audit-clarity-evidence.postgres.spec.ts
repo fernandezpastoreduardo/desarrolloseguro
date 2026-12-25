@@ -33,7 +33,10 @@ const KEY = randomBytes(32);
 const USER = "usuario-ficticio-4471";
 
 /** Informe con dos cargas que intentaron el envío, ensamblado por el camino real del worker. */
-function clarityAggregate(hostname: string) {
+function clarityAggregate(
+  hostname: string,
+  beforeChoiceConnections?: Parameters<typeof assemblePublicAuditBaselineAggregateV2>[0]["beforeChoiceConnections"],
+) {
   const observedAt = new Date().toISOString();
   const categories = ["page_url", "page_title", "browser_device", "page_content", "user_session_ids"] as const;
   const load = { requestObserved: true, categories: [...categories] };
@@ -51,7 +54,8 @@ function clarityAggregate(hostname: string) {
       browserAfterReject: { cookies: [], webStorage: [], thirdPartyRequests: [], browserLoadComplete: true, observedAt },
     } as never,
     reportId: randomUUID(), startedAt: new Date(Date.now() - 1_000).toISOString(), completedAt: new Date().toISOString(),
-    createId: randomUUID, clarityBeforeChoice: { version: 1, loads: [load, load] },
+    createId: randomUUID, clarityBeforeChoice: { version: 1, loads: [load, load], evidence: "stored" },
+    ...(beforeChoiceConnections === undefined ? {} : { beforeChoiceConnections }),
   });
   const body = Buffer.from(JSON.stringify({ e: ["0.7.0", 1, 0, 1, "p", USER, "sesion-ficticia"] }));
   const items = ([1, 2] as const).map((loadNumber) => ({ load: loadNumber, sequence: 1, detail: {
@@ -157,5 +161,29 @@ describePostgres.sequential("evidencia de Clarity PostgreSQL (migración 111)", 
     const left = await admin.query<{ evidence_ref: string }>(
       "SELECT evidence_ref FROM public.ds_public_audit_clarity_evidence WHERE report_id = $1", [gone]);
     expect(left.rows.map(({ evidence_ref }) => evidence_ref)).toEqual([held]);
+  });
+
+  it("guarda el registro de P6 en la misma transacción que su informe (migración 112)", async () => {
+    const host = `conn-${randomUUID().replaceAll("-", "")}.example.org`;
+    const load = { stored: [], rows: [{
+      hostname: "www.google-analytics.com", party: "third" as const, method: "POST", resourceType: "ping",
+      outcome: "blocked" as const, identifiers: ["user" as const], data: [], contentStatus: "decoded" as const, requests: 1,
+      providerId: "google-analytics", provider: "Google Analytics", purpose: "analytics" as const,
+    }] };
+    const { run, captureFacts, report } = clarityAggregate(host, { version: 1, loads: [load, load], evidence: "stored" });
+    const items = ([1, 2] as const).map((number) => ({ load: number, sequence: 0, control: "P6" as const,
+      detail: { requestedAt: new Date().toISOString(), bodySha256: "b".repeat(64) } }));
+    const sealed = createClarityEvidenceSealer(KEY)({ runId: run.runId, result: "failed" }, items);
+    await admin.query(
+      "INSERT INTO public.ds_domains(hostname, enrollment, profile_version) VALUES ($1, 'on_demand', 'public-audit-v1')", [host]);
+    await admin.query("INSERT INTO public.ds_public_audit_jobs(hostname, target_url) VALUES ($1, $2)", [host, `https://${host}/`]);
+    const claimed = await new PostgresPublicAuditJobStore(worker).claimNext(60_000);
+    await new PostgresPublicAuditV2ReportStore(worker).publishV2UnderLease(claimed!.jobId, claimed!.leaseToken,
+      { run, captureFacts, report }, { requestId: captureFacts.requestId, targetUrl: `https://${host}/`,
+        openedTargetUrls: { reject: `https://${host}/`, accept_withdraw: `https://${host}/` } }, [], [], sealed);
+    const rows = await admin.query<{ control: string; load_number: number }>(
+      "SELECT control, load_number FROM public.ds_public_audit_clarity_evidence WHERE report_id = $1 ORDER BY load_number",
+      [report.reportId]);
+    expect(rows.rows).toEqual([{ control: "P6", load_number: 1 }, { control: "P6", load_number: 2 }]);
   });
 });

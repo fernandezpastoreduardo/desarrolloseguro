@@ -4,7 +4,7 @@
  * topes acreditados y devuelve dimensiones, cobertura y la única cifra global. No conoce informes, API ni textos.
  */
 
-/** Informes nuevos: «Metodología V4», con los controles L4 y P5 (dictámenes 47 y 49). */
+/** Informes nuevos: «Metodología V4», con los controles L4 y P5 a P7 (dictámenes 47, 49 y 50). */
 export const PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION = "public-audit-rubric-v5" as const;
 /** Informes ya publicados con la «Metodología V3» (sin P5): se leen igual y no se recalculan. */
 export const PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION_V4 = "public-audit-rubric-v4" as const;
@@ -36,7 +36,7 @@ export const PUBLIC_AUDIT_SINGLE_SCORE_WEIGHTS_V1: Readonly<Record<PublicAuditSi
 
 /** Controles en su orden de publicación, con su dimensión (spec §2). */
 export const PUBLIC_AUDIT_SINGLE_SCORE_CONTROLS_V1 = {
-  P1: "privacy", P2: "privacy", P3: "privacy", P4: "privacy", P5: "privacy",
+  P1: "privacy", P2: "privacy", P3: "privacy", P4: "privacy", P5: "privacy", P6: "privacy", P7: "privacy",
   L1: "legal", L2: "legal", L3: "legal", L4: "legal",
   C1: "security", C2: "security", C3: "security", C4: "security", C5: "security", C6: "security",
   R1: "performance",
@@ -47,9 +47,9 @@ export type PublicAuditSingleScoreControlIdV1 = keyof typeof PUBLIC_AUDIT_SINGLE
 export const PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1 = Object.keys(
   PUBLIC_AUDIT_SINGLE_SCORE_CONTROLS_V1,
 ) as readonly PublicAuditSingleScoreControlIdV1[];
-/** Controles de la «Metodología V3»: los mismos, sin P5 (17; 16 en los informes anteriores a L4). */
+/** Controles de la «Metodología V3»: los mismos, sin P5 a P7 (17; 16 en los informes anteriores a L4). */
 export const PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V4: readonly PublicAuditSingleScoreControlIdV1[] =
-  PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1.filter((controlId) => controlId !== "P5");
+  PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1.filter((controlId) => !["P5", "P6", "P7"].includes(controlId));
 
 /** La lista de controles identifica la rúbrica: con P5, la vigente; sin P5, la V3 ya publicada. */
 export function publicAuditSingleScoreRubricVersionOf(
@@ -76,6 +76,7 @@ export type PublicAuditSingleScoreControlV1 = {
 /** Qué controles y en qué estado admiten cada hecho observado. */
 export const PUBLIC_AUDIT_SINGLE_SCORE_OBSERVATIONS_V1 = {
   candidate: { controls: ["P2", "P4"], status: "passed" },
+  evidence_not_stored: { controls: ["P5", "P6", "P7"], status: "not_evaluated" },
   installed_before_choice_notice_visible: { controls: ["L1"], status: "failed" },
   installed_before_notice_appeared: { controls: ["L1"], status: "failed" },
   installed_before_notice_order_discordant: { controls: ["L1"], status: "not_evaluated" },
