@@ -175,3 +175,26 @@ Definición: una cookie solo se incorpora al catálogo si una fuente oficial del
 
 1. Dictamen de Luna: ¿el fragmento de la política de cookies de TikTok citado en este apartado satisface el requisito de comprobación documental independiente del dictamen n.º 15, 8.3, de forma que `ttp` pueda activarse como cookie de primera parte con categoría publicidad?
 2. Resuelta el 2026-12-23 por decisión del desarrollador: `_epik` y `_derived_epik` son de primera parte del sitio auditado con duración de referencia de un año (sección 9.2).
+
+## 10. Finalidades con fuente oficial atribuible al dominio (decisión del usuario P4, 2026-12-25)
+
+Regla: un proveedor se cataloga con finalidad solo si una fuente oficial suya la declara y esa fuente nombra el dominio o es atribuible a él. No se deduce la finalidad de la ruta. Sin fuente, la comunicación sigue como hecho observado: no hay entrada curada y la semilla, si la recoge, la deja `unclassified_tracker`. Las entradas de esta sección no registran nombres de cookie. Páginas leídas el 2026-12-25 con WebFetch, que entrega extractos; los literales son los que devolvió.
+
+| Entrada | Hosts | Categoría y finalidad | Fuente (`sourceUrl`) | Literal |
+|---|---|---|---|---|
+| `google-ads` | `doubleclick.net`, `googleadservices.com`, `googlesyndication.com` | `advertising` | https://business.safety.google/adscookies/ | «Google uses cookies for advertising, including serving and rendering ads» y «including google.com, doubleclick.net, googlesyndication.com, or googleadservices.com» |
+| `permutive` | `edge.permutive.app` | `advertising` | https://docs.permutive.com/sdks/web/javascript-sdk/overview.md | «enables user segmentation, personalization, and ad targeting on your website»; el fragmento de instalación carga `<ORGANIZATION_ID>.edge.permutive.app` |
+| `marfeel` | `sdk.mrf.io`, `events.newsroom.bi` | `analytics` | https://www.marfeel.com/docs/analytics/sdk-integrations/cookies-used-by-marfeel | «under the Marfeel-owned domain `events.newsroom.bi`». Apoyo: [alta del SDK](https://www.marfeel.com/docs/analytics/sdk-integrations/adding-the-marfeel-javascript-sdk-to-your-site) (carga desde `sdk.mrf.io`, «automatically tracks an initial PageView») y [CSP](https://www.marfeel.com/docs/analytics/sdk-integrations/enable-marfeel-sdk-on-your-content-security-policy) (lista ambos hosts) |
+| `comscore` | `scorecardresearch.com` | `analytics` | https://www.scorecardresearch.com/Principle.aspx | «Comscore's tags are used for market research». La [política de Comscore](https://www.comscore.com/About/Privacy-Policy) añade publicidad basada en intereses fuera de la UE; no se usa |
+| `sensic` | `sensic.net` | `analytics` | https://sensic.net/privacypolicy_en.html | «online advertising effectiveness research and media usage research» |
+| `metricool` | `tracker.metricool.com` | `analytics` | https://help.metricool.com/en/article/use-of-cookies-in-metricool-6tkmt1/ | «data about the number of visits and pages viewed». La página no escribe el host: se atribuye por ser del dominio `metricool.com` del proveedor. Declara que no usa cookies ni identificadores únicos |
+| `cloudflare-web-analytics` | `cloudflareinsights.com` | `analytics` | https://developers.cloudflare.com/web-analytics/data-metrics/data-origin-and-collection/ | «timing metrics - to show customers how their websites perform»; la baliza se carga de `static.cloudflareinsights.com` |
+
+Sin fuente atribuible (no se catalogan con finalidad):
+
+- `amazon-adsystem.com` (Amazon Ads): las políticas de Amazon Ads leídas no nombran el dominio.
+- `jwpltx.com` (JW Player): la [ayuda de JWX](https://docs.jwplayer.com/platform/docs/vdh-upload-videos) solo lo lista para que los cortafuegos no bloqueen vídeos y recursos; no declara finalidad.
+- Prometeo (clave IndexedDB `PrometeoDatabase`): no se identificó proveedor ni dominio.
+- Google Ads `ccm` en `google.com` y `google.es`: la finalidad no se atribuye por la ruta, y esos dominios sirven también otros servicios.
+- `experiences.newsroom.bi`, `experiences.mrf.io` y `marfeelexperiments….mrf.io`: la documentación leída no les atribuye finalidad analítica ni publicitaria.
+- `scorecardresearch.net`: la fuente solo cubre `scorecardresearch.com`.
