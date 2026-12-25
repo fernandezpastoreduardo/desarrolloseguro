@@ -10,7 +10,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { Pool } from "pg";
 import { loadVisualEvidenceKey, openVisualEvidence } from "./public-audit-visual-evidence-seal.js";
-import { resolveScanWorkerPoolConfig } from "./worker-pool-config.js";
+import { resolveScanWorkerDatabasePoolConfig } from "./worker-pool-config.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
@@ -76,7 +76,7 @@ function fail(io: VisualEvidenceAccessIo, code: string, status: number): number 
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const stderr = (line: string) => { process.stderr.write(`${line}\n`); };
-  const pool = new Pool(resolveScanWorkerPoolConfig(process.env));
+  const pool = new Pool(resolveScanWorkerDatabasePoolConfig(process.env));
   try {
     process.exitCode = await runVisualEvidenceAccess(process.argv.slice(2), {
       pool, key: loadVisualEvidenceKey(process.env, stderr), stdout: process.stdout, stderr,
