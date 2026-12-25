@@ -11,7 +11,13 @@ import {
 } from "./transport-v1-executor-protocol.js";
 import type { TransportV1ScanJob } from "./transport-v1-executor.js";
 import type { ScanExecutor } from "./scan-job-processor.js";
-import { RUNTIME_COORDINATOR_CLIENT_TIMEOUT_MS } from "./runtime-coordinator-timeouts.js";
+import { RUNTIME_COORDINATOR_BUSY_RETRY_BUDGET_MS, RUNTIME_COORDINATOR_CLIENT_TIMEOUT_MS } from "./runtime-coordinator-timeouts.js";
+import {
+  RUNTIME_COORDINATOR_BUSY_MESSAGE,
+  RUNTIME_COORDINATOR_BUSY_RETRY_INTERVAL_MS,
+  isRuntimeCoordinatorBusyPayload,
+  waitBeforeBusyRetry,
+} from "./runtime-coordinator-busy.js";
 import { readRuntimeCoordinatorSocketTrust } from "./runtime-coordinator-socket-trust.js";
 import { parsePublicAuditProgressEvent, parseScanFailureDiagnostic, type PublicAuditProgressEvent, type ScanFailureDiagnostic } from "@desarrolloseguro/core";
 import { attachScanFailureDiagnostic } from "./runtime-diagnostics.js";
@@ -22,7 +28,33 @@ export type RuntimeCoordinatorExecutorOptions = {
   expectedSocketUid: number;
   expectedSocketGid: number;
   timeoutMs?: number;
+  /** Espera máxima ante la línea «slot ocupado». Por defecto, RUNTIME_COORDINATOR_BUSY_RETRY_BUDGET_MS. */
+  busyRetryBudgetMs?: number;
+  /** Destino del diagnóstico de respuesta inválida. Por defecto, una línea JSON en stderr. */
+  writeShape?: RuntimeCoordinatorExecutorShapeWriter;
 };
+
+/**
+ * Diagnóstico de `executor_response_invalid`: motivo cerrado, número de bytes y de líneas, y clase de cada línea.
+ * Nunca lleva contenido, valores, hosts ni identificadores.
+ */
+export type RuntimeCoordinatorExecutorShapeEvent = {
+  type: "runtime_coordinator_exchange_shape";
+  reason: string;
+  bytes: number;
+  lines: number;
+  lineKinds: string[];
+};
+
+export type RuntimeCoordinatorExecutorShapeWriter = (event: RuntimeCoordinatorExecutorShapeEvent) => void;
+
+function writeExecutorShapeLog(event: RuntimeCoordinatorExecutorShapeEvent): void {
+  try {
+    process.stderr.write(`${JSON.stringify(event)}\n`);
+  } catch {
+    // El diagnóstico no altera la ejecución.
+  }
+}
 
 export type PublicAuditCaptureReadyEventV1 = {
   analysisId: string;
@@ -35,9 +67,11 @@ export type PublicAuditCaptureReadyEventV1 = {
  */
 export class RuntimeCoordinatorExecutor implements ScanExecutor {
   private readonly timeoutMs: number;
+  private readonly busyRetryBudgetMs: number;
 
   constructor(private readonly options: RuntimeCoordinatorExecutorOptions) {
     this.timeoutMs = options.timeoutMs ?? RUNTIME_COORDINATOR_CLIENT_TIMEOUT_MS;
+    this.busyRetryBudgetMs = options.busyRetryBudgetMs ?? RUNTIME_COORDINATOR_BUSY_RETRY_BUDGET_MS;
     if (
       options.socketPath.length === 0 ||
       !Number.isSafeInteger(options.expectedSocketUid) ||
@@ -45,7 +79,9 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
       !Number.isSafeInteger(options.expectedSocketGid) ||
       options.expectedSocketGid < 0 ||
       !Number.isSafeInteger(this.timeoutMs) ||
-      this.timeoutMs < 1
+      this.timeoutMs < 1 ||
+      !Number.isSafeInteger(this.busyRetryBudgetMs) ||
+      this.busyRetryBudgetMs < 0
     ) {
       throw new Error("runtime_coordinator_config_invalid");
     }
@@ -118,8 +154,26 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
       throw new Error("executor_request_invalid");
     }
 
-    await this.assertReady();
-    return this.exchange(request, serializedRequest, signal, onProgress, captureReady?.onCaptureReady, onNetworkPhase);
+    // Solo la línea explícita de ocupado reintenta: el coordinador la envía antes de aceptar la petición,
+    // así que el reintento no repite ninguna ejecución. Cualquier otro cierre sigue fallando como hasta ahora.
+    const deadline = Date.now() + this.busyRetryBudgetMs;
+    for (;;) {
+      await this.assertReady();
+      const outcome = await this.exchange(request, serializedRequest, signal, onProgress, captureReady?.onCaptureReady, onNetworkPhase).then(
+        (result) => ({ result, busy: false as const }),
+        (error: unknown) => {
+          if (error instanceof Error && error.message === RUNTIME_COORDINATOR_BUSY_MESSAGE) return { busy: true as const };
+          throw error;
+        },
+      );
+      if (!outcome.busy) return outcome.result;
+      if (signal.aborted) throw new Error("request_aborted");
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) {
+        throw failure("coordinator_unavailable", "executor", "runtime_coordinator_unavailable");
+      }
+      await waitBeforeBusyRetry(Math.min(RUNTIME_COORDINATOR_BUSY_RETRY_INTERVAL_MS, remainingMs), signal);
+    }
   }
 
   async assertReady(): Promise<void> {
@@ -150,6 +204,9 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
       let progressChain = Promise.resolve();
       let responsePayload: unknown;
       let captureReadyReceived = false;
+      const lineKinds: string[] = [];
+      let shapeReason = "unclassified";
+      const writeShape = this.options.writeShape ?? writeExecutorShapeLog;
       const timer = setTimeout(() => finishWithError(
         "coordinator_unavailable",
         diagnostic("executor", "runtime_coordinator_unavailable"),
@@ -164,6 +221,15 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
         settled = true;
         cleanup();
         socket.destroy();
+        if (failureDiagnostic?.code === "executor_response_invalid") {
+          writeShape({
+            type: "runtime_coordinator_exchange_shape",
+            reason: shapeReason,
+            bytes: receivedBytes,
+            lines: lineKinds.length,
+            lineKinds: [...lineKinds],
+          });
+        }
         const error = new Error(code);
         if (failureDiagnostic !== undefined) {
           attachScanFailureDiagnostic(error, {
@@ -175,12 +241,22 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
       };
 
       const consumePayload = async (payload: unknown, text: string): Promise<void> => {
+        if (isRuntimeCoordinatorBusyPayload(payload)) {
+          lineKinds.push("busy");
+          throw new Error(RUNTIME_COORDINATOR_BUSY_MESSAGE);
+        }
+
         if (hasNetworkProgressField(payload)) {
-          if (!onNetworkPhase) throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
+          lineKinds.push("network_progress");
+          if (!onNetworkPhase) {
+            shapeReason = "network_progress_without_receiver";
+            throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
+          }
           let event: PublicAuditV2NetworkPhaseEvent;
           try {
             event = parsePublicAuditV2NetworkProgressLine(text, request.requestId);
           } catch {
+            shapeReason = "network_progress_invalid";
             throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
           }
           // Un error del emisor de secuencia sale tal cual: el procesador de red lo distingue de un fallo del informe.
@@ -189,8 +265,10 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
         }
 
         if (hasPublicAuditCaptureReadyField(payload)) {
+          lineKinds.push("capture_ready");
           const ready = parsePublicAuditCaptureReadyMessage(payload, request.requestId, request.publicAuditAnalysisId);
           if (!onCaptureReady || !ready || captureReadyReceived) {
+            shapeReason = !onCaptureReady ? "capture_ready_without_receiver" : !ready ? "capture_ready_invalid" : "capture_ready_repeated";
             throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
           }
           captureReadyReceived = true;
@@ -203,8 +281,12 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
         }
 
         if (isProgressMessage(payload, request.requestId)) {
+          lineKinds.push("progress");
           const event = parsePublicAuditProgressEvent(payload.progressEvent);
-          if (!event) throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
+          if (!event) {
+            shapeReason = "progress_invalid";
+            throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
+          }
           try {
             await onProgress?.(event);
           } catch {
@@ -213,7 +295,13 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
           return;
         }
 
-        if (responsePayload !== undefined || onCaptureReady && !captureReadyReceived) {
+        lineKinds.push("response");
+        if (responsePayload !== undefined) {
+          shapeReason = "response_repeated";
+          throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
+        }
+        if (onCaptureReady && !captureReadyReceived) {
+          shapeReason = "response_before_capture_ready";
           throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
         }
         responsePayload = payload;
@@ -224,6 +312,7 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
       socket.on("data", (chunk: Buffer) => {
         receivedBytes += chunk.byteLength;
         if (receivedBytes > MAX_EXECUTOR_RESPONSE_BYTES) {
+          shapeReason = "response_too_large";
           finishWithError("transport_failed", diagnostic("response_validation", "executor_response_invalid"));
           return;
         }
@@ -237,10 +326,17 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
             try {
               payload = JSON.parse(line) as unknown;
             } catch {
+              lineKinds.push("json_invalid");
+              shapeReason = "line_json_invalid";
               throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
             }
             await consumePayload(payload, line);
           }).catch((error: unknown) => {
+            // Ocupado no es una respuesta inválida: sin diagnóstico de forma (el reintento lo reconoce por su código).
+            if (error instanceof Error && error.message === RUNTIME_COORDINATOR_BUSY_MESSAGE) {
+              finishWithError(RUNTIME_COORDINATOR_BUSY_MESSAGE);
+              return;
+            }
             const attached = error instanceof Error && "scanFailureDiagnostic" in error
               ? parseScanFailureDiagnostic(error.scanFailureDiagnostic)
               : null;
@@ -267,11 +363,17 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
             try {
               payload = JSON.parse(finalLine) as unknown;
             } catch {
+              lineKinds.push("json_invalid");
+              shapeReason = "final_line_json_invalid";
               throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
             }
             await consumePayload(payload, finalLine);
           }
-          if (responsePayload === undefined) throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
+          if (responsePayload === undefined) {
+            shapeReason = "no_response";
+            throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
+          }
+          shapeReason = "response_invalid";
           const response = parseTransportV1ExecutorResponse(
             responsePayload,
             request.requestId,
@@ -291,6 +393,10 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
           cleanup();
           resolve(response.result);
         } catch (error: unknown) {
+          if (error instanceof Error && error.message === RUNTIME_COORDINATOR_BUSY_MESSAGE) {
+            finishWithError(RUNTIME_COORDINATOR_BUSY_MESSAGE);
+            return;
+          }
           const attached = error instanceof Error && "scanFailureDiagnostic" in error
             ? parseScanFailureDiagnostic(error.scanFailureDiagnostic)
             : null;

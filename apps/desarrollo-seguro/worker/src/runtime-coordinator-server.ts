@@ -43,12 +43,55 @@ export type RuntimeCoordinatorRunner = {
   ): Promise<PublicAuditV2BrowserRunResult>;
 };
 
+/**
+ * Diagnóstico del único slot de ejecución: adquisición, rechazo por ocupado y liberación con su duración.
+ * Solo cuenta slots y tiempos; no lleva nombres de host, identificadores de petición ni rutas.
+ */
+export type RuntimeCoordinatorSlotLogEvent = {
+  type: "runtime_coordinator_slot";
+  event: "acquired" | "rejected_busy" | "released";
+  active: number;
+  heldMs?: number;
+};
+
+export type RuntimeCoordinatorSlotLogWriter = (event: RuntimeCoordinatorSlotLogEvent) => void;
+
+function writeRuntimeCoordinatorSlotLog(event: RuntimeCoordinatorSlotLogEvent): void {
+  try {
+    process.stderr.write(`${JSON.stringify(event)}\n`);
+  } catch {
+    // Logging must not alter coordinator execution.
+  }
+}
+
+/**
+ * Diagnóstico de una petición aceptada que termina sin respuesta final escrita (DG4, LAB-04). Solo banderas:
+ * sin identificadores, hosts ni contenido.
+ */
+export type RuntimeCoordinatorRequestClosedEvent = {
+  type: "runtime_coordinator_request_closed";
+  peerClosed: boolean;
+  executionSettled: boolean;
+  aborted: boolean;
+  timedOut: boolean;
+  socketDestroyed: boolean;
+};
+
+function writeRuntimeCoordinatorRequestClosedLog(event: RuntimeCoordinatorRequestClosedEvent): void {
+  try {
+    process.stderr.write(`${JSON.stringify(event)}\n`);
+  } catch {
+    // Logging must not alter coordinator execution.
+  }
+}
+
 export type RuntimeCoordinatorServerOptions = {
   socketPath: string;
   socketUid: number;
   socketGid: number;
   executionTimeoutMs?: number;
   writeTrace?: RuntimeCoordinatorTraceWriter;
+  writeSlotLog?: RuntimeCoordinatorSlotLogWriter;
   registerPublicAuditCaptureRendezvous?: (input: {
     analysisId: string;
     hostname: string;
@@ -85,12 +128,22 @@ export async function listenRuntimeCoordinator(
   const activeTasks = new Set<Promise<void>>();
   const executionTimeoutMs = options.executionTimeoutMs ?? RUNTIME_COORDINATOR_EXECUTION_TIMEOUT_MS;
   const writeTrace = options.writeTrace ?? createRuntimeCoordinatorTraceWriter();
+  const writeSlotLog = options.writeSlotLog ?? writeRuntimeCoordinatorSlotLog;
+  let slotAcquiredAt = 0;
   server.on("connection", (socket) => {
+    // Un cliente puede resetear la conexión (ECONNRESET/EPIPE). Sin escuchador, ese error tumba el proceso coordinador
+    // entero y mata la ejecución en curso: se cierra solo esa conexión.
+    socket.on("error", () => socket.destroy());
     if (activeJobs >= MAX_ACTIVE_JOBS) {
-      socket.destroy();
+      writeSlotLog({ type: "runtime_coordinator_slot", event: "rejected_busy", active: activeJobs });
+      // Línea explícita de ocupado: el cliente reintenta solo ante ella. Se drena la petición que llegue después.
+      socket.resume();
+      socket.end(`${JSON.stringify({ protocolVersion: 1, slot: "busy" })}\n`);
       return;
     }
     activeJobs += 1;
+    slotAcquiredAt = performance.now();
+    writeSlotLog({ type: "runtime_coordinator_slot", event: "acquired", active: activeJobs });
     clients.add(socket);
     handleRequest(
       socket,
@@ -103,6 +156,12 @@ export async function listenRuntimeCoordinator(
       () => {
         activeJobs -= 1;
         clients.delete(socket);
+        writeSlotLog({
+          type: "runtime_coordinator_slot",
+          event: "released",
+          active: activeJobs,
+          heldMs: Math.round(performance.now() - slotAcquiredAt),
+        });
       },
     );
   });
@@ -179,10 +238,21 @@ function handleRequest(
     );
     return rendezvousFinalization;
   }
+  let peerClosed = false;
   const finish = () => {
     if (completed) return;
     completed = true;
     clearTimeout(timeout);
+    if (dispatched && !socket.writableEnded) {
+      writeRuntimeCoordinatorRequestClosedLog({
+        type: "runtime_coordinator_request_closed",
+        peerClosed,
+        executionSettled,
+        aborted: controller.signal.aborted,
+        timedOut: executionTimedOut,
+        socketDestroyed: socket.destroyed,
+      });
+    }
     const finalize = () => {
       controllers.delete(controller);
       onClose();
@@ -191,6 +261,7 @@ function handleRequest(
     else finalize();
   };
   socket.once("close", () => {
+    peerClosed = true;
     if (!completed) {
       controller.abort();
       void abortRendezvous();
