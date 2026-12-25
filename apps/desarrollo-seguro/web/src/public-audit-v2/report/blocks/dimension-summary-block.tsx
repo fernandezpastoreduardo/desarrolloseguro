@@ -1,8 +1,13 @@
 import { useId } from "react";
 import { DIMENSION_SUMMARY_COPY } from "../../copy/dimension-summary-copy.js";
 import { DimensionSummaryRow } from "./dimension-summary-item.js";
-import { DIMENSION_SUMMARY_ITEMS, resolveDimensionRowState, type PublishedDimensions } from "./dimension-summary-model.js";
+import { DIMENSION_SUMMARY_ITEMS, resolveDimensionRowState, type DimensionRowState, type PublishedDimensions } from "./dimension-summary-model.js";
 import "./dimension-summary.scss";
+
+/** Parte sin metodología medida todavía: con cifras publicadas se muestra en una línea compacta, no como tarjeta vacía. */
+function isPending(state: DimensionRowState): boolean {
+  return state.kind === "soon" || state.kind === "planned";
+}
 
 /**
  * Resumen «Notas por partes». Sin `dimensions` (informes anteriores, bandera de publicación apagada o cifra oculta por
@@ -16,6 +21,7 @@ export function DimensionSummaryBlock({ dimensions = null, note = null }: {
 }) {
   const titleId = `ds-dimension-summary-${useId().replace(/:/g, "")}`;
   const published = dimensions !== null;
+  const resolved = DIMENSION_SUMMARY_ITEMS.map((item) => ({ item, state: resolveDimensionRowState(item, dimensions) }));
   return (
     <section className="ds-dimension-summary" aria-labelledby={titleId}>
       <h3 id={titleId} className="ds-dimension-summary__title">{DIMENSION_SUMMARY_COPY.title}</h3>
@@ -25,11 +31,22 @@ export function DimensionSummaryBlock({ dimensions = null, note = null }: {
       <p className="ds-dimension-summary__sentence">
         {published ? DIMENSION_SUMMARY_COPY.published.sentence : DIMENSION_SUMMARY_COPY.sentence}
       </p>
-      <ul className="ds-dimension-summary__list">
-        {DIMENSION_SUMMARY_ITEMS.map((item) => (
-          <DimensionSummaryRow key={item.key} item={item} state={resolveDimensionRowState(item, dimensions)} />
-        ))}
-      </ul>
+      {published ? (
+        <>
+          <ul className="ds-dimension-summary__list">
+            {resolved.filter(({ state }) => !isPending(state)).map(({ item, state }) => <DimensionSummaryRow key={item.key} item={item} state={state} />)}
+          </ul>
+          {resolved.some(({ state }) => isPending(state)) && (
+            <ul className="ds-dimension-summary__pending" aria-label="Partes que aún no se miden">
+              {resolved.filter(({ state }) => isPending(state)).map(({ item, state }) => <DimensionSummaryRow key={item.key} item={item} state={state} compact />)}
+            </ul>
+          )}
+        </>
+      ) : (
+        <ul className="ds-dimension-summary__list">
+          {resolved.map(({ item, state }) => <DimensionSummaryRow key={item.key} item={item} state={state} />)}
+        </ul>
+      )}
       {published && note !== null ? <p className="ds-dimension-summary__sentence">{note}</p> : null}
     </section>
   );

@@ -704,3 +704,11 @@ Criterios de aceptación: pruebas de presentador y vista (consentimiento y cabec
 
 - El aviso «Rúbrica anterior» sale solo si el informe lleva `scoreV3` y su `rubricVersion` escrita no es `CURRENT_PUBLIC_AUDIT_RUBRIC_VERSION` (`web/.../report/blocks/current-rubric.ts`, hoy `public-audit-rubric-v2`). No depende de banderas ni de la presencia de la clave `security`. Al activar la rúbrica con Seguridad (mac/seguridad, `public-audit-rubric-v3`) esa constante pasa a v3 en el MISMO cambio que hace que el worker publique v3; desde entonces los informes v2 pasan a mostrar el aviso y los v3 no. Si worker y web no se despliegan juntos, hay una ventana en la que los informes nuevos mostrarían el aviso: desplegar ambos a la vez.
 - Seguridad de la conexión: una comprobación medida al cargar la página sigue «Medido» aunque las fases de rechazar no se capturen (`capture_observation_incomplete`) o aceptar/retirar no se ejecuten en esta versión (`accept_withdraw_not_executed_in_version`). Era presentación, no dato: el informe completo traía esas fases como `unknown` por diseño.
+
+### Legibilidad del informe con informes reales (mac/informe, 2026-12-25)
+
+- Los informes reales de laboratorio (cubbe, talentoypersonas) publican dos veces la captura «antes de elegir» (una por perfil de navegador): «18 cookies» eran 9. La web pliega una repetición exacta y completa de la secuencia (`collapseRepeatedCapture`); la causa está en el motor y debe corregirse allí.
+- Con cifras publicadas, las partes sin medir (Accesibilidad, Seguridad, Transparencia) se muestran en una línea de etiquetas, no como tarjetas vacías; sus textos no cambian.
+- Informe completo con nota provisional: distintivo «Completo, nota provisional» (texto provisional, en la lista para el abogado).
+- Los hechos técnicos acreditados ocupan todo el ancho de la rejilla; sin hallazgos legales ya no dejan media pantalla en blanco.
+- Fixtures reales anonimizados en `web/e2e/fixtures/real-reports/` y e2e `public-audit-v2-real-report-readability.spec.ts` (1280, 390 y 320; claro y oscuro).
