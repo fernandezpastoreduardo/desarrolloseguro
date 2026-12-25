@@ -1,3 +1,4 @@
+import type { PublicAuditV2TransparencyUnmeasured } from "./public-audit-v2-transparency-causes.js";
 import type { PublicAuditCaptureCaptureCauseV2 } from "@desarrolloseguro/core";
 import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
 import type { PublicAuditVisualAbsenceEvidenceV1 } from "@desarrolloseguro/core/public-audit-visual-evidence-v1";
@@ -21,6 +22,8 @@ export type PublicAuditIncompleteResultInputV2 = {
   browserDiagnostic?: PublicAuditV2BrowserDiagnostic;
   /** Diagnóstico de la etapa de consentimiento (spec «no aplica», sección 22). Ausente con la bandera apagada. */
   consentDiagnosis?: PublicAuditV2ConsentDiagnosis;
+  /** Causas de las señales de Transparencia sin medir. Solo para el diagnóstico. */
+  transparencyUnmeasured?: PublicAuditV2TransparencyUnmeasured[];
   /** CUB2 C: dos candidatos a rechazar en el mismo gestor, con la bandera encendida. Ausente o falso: el informe no cambia. */
   rejectAmbiguityLimitation?: boolean;
   createId: () => string;
@@ -82,5 +85,6 @@ export function assembleIncompleteProcessorResultV2(input: PublicAuditIncomplete
     },
     ...(input.browserDiagnostic === undefined ? {} : { browserDiagnostic: input.browserDiagnostic }),
     ...(input.consentDiagnosis === undefined ? {} : { consentDiagnosis: input.consentDiagnosis }),
+    ...(input.transparencyUnmeasured === undefined ? {} : { transparencyUnmeasured: input.transparencyUnmeasured }),
   };
 }

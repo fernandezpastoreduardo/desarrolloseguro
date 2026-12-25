@@ -18,6 +18,7 @@ import {
 } from "@desarrolloseguro/core";
 import type { PublicAuditV2ConsentControlNode } from "./public-audit-v2-consent-control-candidates.js";
 import { analyzePublicAuditV2ConsentControls } from "./public-audit-v2-consent-control-detector.js";
+import type { PublicAuditV2PrivacyProbe } from "./public-audit-v2-transparency-privacy.js";
 import type { PublicAuditV2TransparencyProbeInput } from "./public-audit-v2-transparency-probes.js";
 import { firstLayerOptions, readPublicAuditV2FirstLayerOffer } from "./public-audit-v2-first-layer-offer.js";
 import { decodePublicAuditV2TcfString } from "./public-audit-v2-tcf-decode.js";
@@ -25,8 +26,10 @@ import { decodePublicAuditV2TcfString } from "./public-audit-v2-tcf-decode.js";
 export type PublicAuditV2TransparencyPageFacts = {
   observedAt: string;
   pageComplete: boolean;
-  /** Enlace a la política de privacidad en la portada o el aviso. `null`: no se pudo leer. */
-  privacyLink: "link" | "mention_without_link" | "absent" | null;
+  /** Enlaces de la portada: a la política, solo a textos legales o ninguno. `null`: no se pudo leer. */
+  privacyLink: "link" | "legal_links" | "no_links" | null;
+  /** Confirmación de la ausencia del enlace. `null`: no hacía falta o no se pudo hacer. */
+  privacyProbe: PublicAuditV2PrivacyProbe | null;
   /** Algún texto visible suena a rechazo, lo reconozca o no el detector de controles. `null`: no se pudo leer. */
   rejectWordingVisible: boolean | null;
   controlNodes: readonly PublicAuditV2ConsentControlNode[] | null;
@@ -64,12 +67,15 @@ export function readPublicAuditV2Transparency(facts: PublicAuditV2TransparencyPa
   const { partnersWithoutPurpose } = declared;
   const found: Partial<Record<PublicAuditTransparencySignalCodeV1, Signal>> = {};
   const set = (signal: Signal): void => { found[signal.code] = signal; };
-  if (facts.privacyLink === "link") set({ code: "TR-A1", state: "not_detected" });
-  if (facts.privacyLink === "absent" && facts.pageComplete) set({ code: "TR-A1", state: "detected" });
+  const probe = facts.privacyProbe;
+  const located = facts.privacyLink === "link" || probe?.outcome === "link" || probe?.outcome === "in_legal_text";
+  const absent = !located && facts.pageComplete && probe?.outcome === "absent" ? probe : null;
+  if (located) set({ code: "TR-A1", state: "not_detected" });
+  if (absent !== null) set({ code: "TR-A1", state: "detected", ...(absent.legalTextsRead ? { legalTextsRead: true as const } : {}) });
   const texts = (facts.controlNodes ?? []).filter((node) => node.consentContainer === true).map((node) => node.text ?? "");
   if (texts.some((text) => PARTNER_LIST_CONTROL.test(text))) set({ code: "TR-A3", state: "not_detected" });
   if (texts.some((text) => COOKIE_LIST_CONTROL.test(text))) set({ code: "TR-A4", state: "not_detected" });
-  if (facts.privacyLink === "absent" && facts.pageComplete) set({ code: "TR-A2", state: "not_applicable" });
+  if (absent !== null) set({ code: "TR-A2", state: "not_applicable" });
   if (facts.privacyResponse !== null) {
     set({ code: "TR-A2", state: facts.privacyResponse === "failed" ? "detected" : "not_detected" });
   }

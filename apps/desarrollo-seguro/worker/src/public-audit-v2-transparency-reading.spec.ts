@@ -17,6 +17,7 @@ const facts = (changes: Partial<PublicAuditV2TransparencyPageFacts> = {}): Publi
   observedAt: "2026-12-25T10:00:00.000Z",
   pageComplete: true,
   privacyLink: "link",
+  privacyProbe: null,
   rejectWordingVisible: false,
   controlNodes: [control("Aceptar todo"), control("Configurar")],
   tcString: null,
@@ -56,9 +57,13 @@ describe("medición de Transparencia a partir de lo leído en la carga", () => {
   });
 
   it.each([
-    [{ privacyLink: "absent" }, "detected"],
-    [{ privacyLink: "absent", pageComplete: false }, "not_measured"],
-    [{ privacyLink: "mention_without_link" }, "not_measured"],
+    [{ privacyLink: "no_links", privacyProbe: { outcome: "absent", legalTextsRead: false } }, "detected"],
+    [{ privacyLink: "legal_links", privacyProbe: { outcome: "absent", legalTextsRead: true } }, "detected"],
+    [{ privacyLink: "no_links", pageComplete: false, privacyProbe: { outcome: "absent", legalTextsRead: false } }, "not_measured"],
+    [{ privacyLink: "legal_links", privacyProbe: { outcome: "in_legal_text" } }, "not_detected"],
+    [{ privacyLink: "no_links", privacyProbe: { outcome: "link" } }, "not_detected"],
+    [{ privacyLink: "no_links", privacyProbe: { outcome: "unknown", cause: "clickable_control" } }, "not_measured"],
+    [{ privacyLink: "no_links" }, "not_measured"],
     [{ privacyLink: null }, "not_measured"],
   ] as const)("TR-A1 con %j", (changes, state) => {
     expect(states(readPublicAuditV2Transparency(facts(changes)))["TR-A1"]).toBe(state);
@@ -122,7 +127,7 @@ describe("medición de Transparencia: A2, B2, B3 y número del panel", () => {
     [{ privacyResponse: "failed" }, "detected"],
     [{ privacyResponse: "ok" }, "not_detected"],
     [{ privacyResponse: null }, "not_measured"],
-    [{ privacyLink: "absent", privacyResponse: null }, "not_applicable"],
+    [{ privacyLink: "no_links", privacyProbe: { outcome: "absent", legalTextsRead: false } }, "not_applicable"],
   ] as const)("TR-A2 con %j", (changes, state) => {
     expect(signal(changes, "TR-A2")!.state).toBe(state);
   });
@@ -142,6 +147,9 @@ describe("medición de Transparencia: A2, B2, B3 y número del panel", () => {
     expect(signal({ ...both, rejectLessVisible: false }, "TR-B3")!.state).toBe("not_detected");
     expect(signal(both, "TR-B3")!.state).toBe("not_measured");
     expect(signal({ rejectLessVisible: true }, "TR-B3")!.state).toBe("not_applicable");
+    for (const changes of [{ ...both, rejectLessVisible: true }, { ...both, rejectLessVisible: false }, { rejectLessVisible: true }]) {
+      expect(signal({ ...changes, pageComplete: false }, "TR-B3")!.state).toBe("not_measured");
+    }
   });
 
   it("toma el número de socios del aviso de la lectura de la primera capa (consentNotice)", () => {
