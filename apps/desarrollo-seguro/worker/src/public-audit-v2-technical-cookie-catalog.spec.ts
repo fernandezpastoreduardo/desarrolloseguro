@@ -15,12 +15,13 @@ const hex = "0123456789abcdef0123456789abcdef";
 
 describe("CLAVES: catálogo técnico con fuente oficial", () => {
   it.each([
-    "XSRF-TOKEN", "laravel_session", "PHPSESSID", "JSESSIONID", "csrftoken",
+    "XSRF-TOKEN", "PHPSESSID", "JSESSIONID", "csrftoken",
     ".AspNetCore.Session", ".AspNetCore.Antiforgery.9TtSrW0hzOs", ".AspNetCore.Cookies", ".AspNetCore.Culture",
     "wordpress_test_cookie", "wp_woocommerce_session_abc", "woocommerce_cart_hash", "woocommerce_items_in_cart",
     "X-Magento-Vary", "private_content_version", "mage-messages", "_shopify_essential",
     "AWSALB", "AWSALBCORS", "AWSALBTG", "AWSALBTGCORS", "__cf_bm", "cf_clearance", "_iub_cs-123", "axeptio_cookies",
     "CookieConsent", "OptanonConsent", "didomi_token", "euconsent-v2", "cmplz_choice",
+    "cookielawinfo-checkbox-necessary", "cookielawinfo-checkbox-others", "viewed_cookie_policy", "CookieLawInfoConsent",
     "cmplz_event_videos", "cookieyes-consent", "borlabs-cookie",
   ])("%s del propio sitio deja de ser «sin catalogar»", (name) => {
     expect(unrecognized([own(name)])).toBe(0);
@@ -59,7 +60,7 @@ describe("CLAVES: catálogo técnico con fuente oficial", () => {
   it.each([
     ".AspNetCore.Mvc.CookieTempDataProvider", ".AspNetCore.Identity.Application", "_miapp_session", `PrestaShop-${hex}`,
     "mage-translation-storage", "mage-translation-file-version", "secure_customer_sig", "joomla_user_state",
-    "cookielawinfo-checkbox-necessary", "cookielawinfo-checkbox", "viewed_cookie_policy", "CookieLawInfoConsent",
+    "cookielawinfo-checkbox-non-necessary", "cookielawinfo-checkbox", "laravel_session", "_rails_session", "express:sess",
     "cookie_notice_accepted", "moove_gdpr_popup", "tarteaucitron", "cmplz_banner-status", "_iub_cs-s-123",
   ])("%s sin fuente oficial comprobada sale del catálogo", (name) => {
     expect(unrecognized([own(name, { httpOnly: true, session: true })])).toBe(1);

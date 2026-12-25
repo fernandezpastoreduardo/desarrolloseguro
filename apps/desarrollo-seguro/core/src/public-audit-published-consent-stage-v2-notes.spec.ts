@@ -13,7 +13,8 @@ describe("notas de la etapa de consentimiento (CLAVES)", () => {
   it("acepta el motivo y las notas de reCAPTCHA y de preferencia única", () => {
     const value = {
       status: "indeterminate", motive: "recognized_exemption_undetermined",
-      notes: ["web_preference_is_only_key", "recaptcha_exemption_undetermined"],
+      notes: ["web_preference_is_only_key", "recaptcha_exemption_undetermined", "informational_notice_observed",
+        "consent_notice_signals_observed"],
     };
     expect(parseOptionalPublishedConsentStageV2({ consentStage: value }).consentStage).toEqual(value);
   });

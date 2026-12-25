@@ -145,11 +145,14 @@ export const CONSENT_STAGE_MOTIVE_COPY: Readonly<Record<PublishedConsentStageMot
 };
 
 /**
- * «No aplica» con una preferencia de la web observada (CLAVES, PROVISIONAL): puede haber un aviso informativo, así que no se
- * afirma que no haya mecanismos. Sustituye a la primera frase de A1.
+ * «No aplica» cuando se vio un aviso o una preferencia (CLAVES, PROVISIONAL): el literal A1 solo vale si no se vio nada.
+ * Frases que acompañan a las notas y sustituyen a A1.
  */
-export const CONSENT_STAGE_PREFERENCE_NOT_APPLICABLE =
-  "Observamos una preferencia de la web, que no identifica a nadie. No se han identificado tecnologías sujetas a consentimiento. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.";
+export const CONSENT_STAGE_NOT_APPLICABLE_PARTS = {
+  preferenceAmongOthers: "Observamos una preferencia de la web, que no identifica a nadie.",
+  noSubjectTechnologies: "No se han identificado tecnologías sujetas a consentimiento.",
+  closing: "Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.",
+} as const;
 
 /**
  * Claves con nombre de preferencia (CLAVES): lo comprobado o lo que faltó. Textos PROVISIONALES, sin dictamen: pendientes
@@ -184,9 +187,11 @@ export const CONSENT_STAGE_NOTE_COPY: Readonly<Record<PublishedConsentStageNoteV
   site_technical_contradicts_catalog:
     "El titular del sitio web clasifica como técnica o necesaria una tecnología cuya identificación coincide con una tecnología asociada en el catálogo de referencia de DesarrolloSeguro a una finalidad no exenta. Esta diferencia constituye una discrepancia entre la información declarada y la clasificación de referencia, sin que permita determinar por sí sola la finalidad efectiva de la tecnología ni su régimen jurídico.",
   web_preference_is_only_key:
-    "Solo observamos una preferencia de la web, que no identifica a nadie ni se envió a ningún sitio.",
+    "Solo observamos una preferencia de la web, que no identifica a nadie y no se observó su envío en ninguna petición.",
   recaptcha_exemption_undetermined:
     "Se detectaron claves que atribuimos a reCAPTCHA, de Google, un servicio que según su proveedor se usa contra abusos. No se ha determinado si requieren consentimiento.",
+  informational_notice_observed: "Se muestra un aviso informativo, sin opciones para elegir.",
+  consent_notice_signals_observed: "Se detectaron indicios de un aviso; no se localizaron opciones para elegir.",
 };
 
 /** Textos de interfaz del detalle técnico de la cabecera (registro técnico, D-UI-6). */

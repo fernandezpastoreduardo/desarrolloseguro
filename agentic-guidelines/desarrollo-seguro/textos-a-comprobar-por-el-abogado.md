@@ -262,12 +262,14 @@ PROVISIONALES, sin dictamen. En la etapa de consentimiento, tras el texto del mo
 - (dictamen 12, 1.b con «preferencias») «Según la información publicada por el titular del sitio web, esta tecnología tiene una finalidad de preferencias. […]»
 - (adaptado de 1.c, sin la categoría; PROVISIONAL) «El titular del sitio web clasifica como técnica o necesaria una tecnología cuya identificación coincide con una tecnología asociada en el catálogo de referencia de DesarrolloSeguro a una finalidad no exenta. Esta diferencia constituye una discrepancia […]»
 
-- «No aplica» con preferencia como único dato guardado: «Solo observamos una preferencia de la web, que no identifica a nadie ni se envió a ningún sitio. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.»
+- «No aplica» con preferencia como único dato guardado: «Solo observamos una preferencia de la web, que no identifica a nadie y no se observó su envío en ninguna petición. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.»
 - «No aplica» con preferencia y algo más (o en cookie): «Observamos una preferencia de la web, que no identifica a nadie. No se han identificado tecnologías sujetas a consentimiento. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.»
 - reCAPTCHA, motivo: «Se detectaron tecnologías reconocidas sobre las que no se ha determinado si requieren consentimiento.»
 - reCAPTCHA, nota: «Se detectaron claves que atribuimos a reCAPTCHA, de Google, un servicio que según su proveedor se usa contra abusos. No se ha determinado si requieren consentimiento.»
 
-Preguntas: ¿está reCAPTCHA exenta? (`rc::a` y `rc::c` no constan en documentación oficial de Google.) «Ni se envió a ningún sitio» es más rotundo que «no se observó en ninguna petición»: ¿vale? ¿Vale seguir el enlace de privacidad como información sobre cookies si solo menciona «cookies»?
+- «No aplica» con aviso: «Se muestra un aviso informativo, sin opciones para elegir.» Con otras señales de aviso: «Se detectaron indicios de un aviso; no se localizaron opciones para elegir.» Ambas seguidas de «No se han identificado tecnologías sujetas a consentimiento. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.»
+
+Preguntas: ¿está reCAPTCHA exenta? ¿Vale seguir el enlace de privacidad como información sobre cookies si solo menciona «cookies»?
 
 
 - Ronda 2 de mac/informe, textos provisionales: bloque «Lo más importante» y sus puntos (`web/src/public-audit-v2/copy/key-points-copy.ts`); valoraciones «Buena / Mejorable / Mala», su nota sobre Core Web Vitals y frases de significado (`copy/performance-rating-copy.ts`); línea «Las fases «Tras aceptar» y «Tras retirar el consentimiento» no forman parte de esta versión del informe y no afectan a la nota.»; «Ninguna fase quedó a medias: todas se completaron.»

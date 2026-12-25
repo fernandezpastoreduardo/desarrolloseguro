@@ -1,11 +1,11 @@
 import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public-audit-published-report-v1";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
-import type { PublishedConsentStageStatusV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
+import type { PublishedConsentStageNoteV2, PublishedConsentStageStatusV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import {
   CONSENT_STAGE_INDETERMINATE_COMMON,
   CONSENT_STAGE_MOTIVE_COPY,
   CONSENT_STAGE_NOTE_COPY,
-  CONSENT_STAGE_PREFERENCE_NOT_APPLICABLE,
+  CONSENT_STAGE_NOT_APPLICABLE_PARTS,
   CONSENT_STAGE_STATUS_LABELS,
 } from "../../copy/consent-stage-copy.js";
 
@@ -30,15 +30,10 @@ export function buildConsentStageModel(report: Report): ConsentStageModel | null
   if (stage === undefined) return null;
   const copy = CONSENT_STAGE_MOTIVE_COPY[stage.motive];
   if (copy.status !== stage.status) return null;
-  let own = copy.paragraphs;
-  let notes = stage.notes ?? [];
-  if (stage.motive === "no_unexempt_cookies_two_loads" && notes.includes("web_preference_observed")) {
-    // La frase de «solo una preferencia» sustituye al literal en su sitio y no se repite entre las notas.
-    own = notes.includes("web_preference_is_only_key")
-      ? [`${CONSENT_STAGE_NOTE_COPY.web_preference_is_only_key} Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.`]
-      : [CONSENT_STAGE_PREFERENCE_NOT_APPLICABLE];
-    notes = notes.filter((note) => note !== "web_preference_is_only_key");
-  }
+  const all = stage.notes ?? [];
+  const replacement = stage.motive === "no_unexempt_cookies_two_loads" ? notApplicableParagraph(all) : null;
+  const own = replacement === null ? copy.paragraphs : [replacement.paragraph];
+  const notes = replacement === null ? all : all.filter((note) => !replacement.used.includes(note));
   return {
     status: stage.status,
     label: CONSENT_STAGE_STATUS_LABELS[stage.status],
@@ -49,4 +44,25 @@ export function buildConsentStageModel(report: Report): ConsentStageModel | null
     ],
     motive: stage.motive,
   };
+}
+
+/**
+ * Sustituye a A1 si se vio un aviso o una preferencia. `used` son las notas cuyo texto ya va en el párrafo. `null`: no
+ * se vio ninguna de las dos cosas y queda el literal del dictamen.
+ */
+function notApplicableParagraph(notes: readonly PublishedConsentStageNoteV2[]) {
+  const notice = (["consent_notice_signals_observed", "informational_notice_observed"] as const)
+    .find((note) => notes.includes(note));
+  const preference = notes.includes("web_preference_observed");
+  if (notice === undefined && !preference) return null;
+  const only = notes.includes("web_preference_is_only_key");
+  const parts = CONSENT_STAGE_NOT_APPLICABLE_PARTS;
+  const paragraph = [
+    ...(notice === undefined ? [] : [CONSENT_STAGE_NOTE_COPY[notice]]),
+    ...(preference ? [only ? CONSENT_STAGE_NOTE_COPY.web_preference_is_only_key : parts.preferenceAmongOthers] : []),
+    ...(only ? [] : [parts.noSubjectTechnologies]),
+    parts.closing,
+  ].join(" ");
+  const used: PublishedConsentStageNoteV2[] = ["web_preference_is_only_key", ...(notice === undefined ? [] : [notice])];
+  return { paragraph, used };
 }

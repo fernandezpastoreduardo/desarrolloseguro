@@ -55,6 +55,8 @@ export const PUBLISHED_CONSENT_STAGE_NOTES_V2 = [
   "site_technical_contradicts_catalog",
   "web_preference_is_only_key",
   "recaptcha_exemption_undetermined",
+  "informational_notice_observed",
+  "consent_notice_signals_observed",
 ] as const;
 export type PublishedConsentStageNoteV2 = (typeof PUBLISHED_CONSENT_STAGE_NOTES_V2)[number];
 

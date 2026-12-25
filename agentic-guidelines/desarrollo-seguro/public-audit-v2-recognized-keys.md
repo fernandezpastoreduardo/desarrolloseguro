@@ -27,22 +27,25 @@ Código: `worker/src/public-audit-v2-technical-cookie-catalog.ts` (amplía INC56
 Regla de la central: la URL existe, es documentación oficial y dice eso de esa clave; si no, fuera. Cada entrada lleva la
 fecha en `reviewedAt`. Las fuentes del catálogo C6 de core (cookies de sesión) no se han revisado aquí.
 
-Salen 18 nombres: `.AspNetCore.Mvc.CookieTempDataProvider`, `.AspNetCore.Identity.Application`, `_<app>_session` (Rails),
+Salen 16 nombres: `.AspNetCore.Mvc.CookieTempDataProvider`, `.AspNetCore.Identity.Application`, `_<app>_session` (Rails),
 `wc_cart_hash_*`, `wc_fragments_*`, `PrestaShop-*`, `mage-translation-storage`, `mage-translation-file-version`,
-`secure_customer_sig`, `joomla_user_state`, `cookielawinfo-checkbox*`, `viewed_cookie_policy`, `CookieLawInfoConsent`,
-`cookie_notice_accepted`, `moove_gdpr_popup` (solo consta en la política de cookies de la web del autor),
-`osano_consentmanager`, `osano_consentmanager_uuid` y `tarteaucitron` (su documentación da el nombre, no que guarde el
-consentimiento). Se estrechan `cmplz_*` (a los seis documentados) e `_iub_cs-*` (sin la variante `s-`).
+`secure_customer_sig`, `joomla_user_state`, `cookie_notice_accepted`, `moove_gdpr_popup` (solo consta en la política de
+cookies de la web del autor), `osano_consentmanager`, `osano_consentmanager_uuid`, `tarteaucitron` (su documentación da el
+nombre, no que guarde el consentimiento) y cualquier `cookielawinfo-checkbox-*` no documentada. Se estrechan `cmplz_*` e
+`_iub_cs-*`. `cookielawinfo-checkbox-{necessary,functional,performance,analytics,advertisement,others}`,
+`CookieLawInfoConsent` y `viewed_cookie_policy` quedan: CookieYes las documenta como de la versión anterior de su plugin.
+
+Catálogo C6 de core (cookies de sesión), misma regla: salen `laravel_session` (el nombre depende de la aplicación),
+`_rails_session` y `express:sess` (el valor documentado es `session`). Cambian de fuente `JSESSIONID` (Tomcat), `CFID` y
+`CFTOKEN` (Lucee; la página de Adobe no se pudo abrir), `_session_id` (API de Rails 2.3), WordPress, WooCommerce y Drupal.
 
 ### Reconocidas con exención no determinada: reCAPTCHA
 
-`_GRECAPTCHA`, `_grecaptcha`, `rc::a` y `rc::c` **no son técnicas**. No cuentan como no exentas ni como «sin catalogar»,
-no acusan ni restan, y por sí solas no permiten «no aplica»: la etapa queda `indeterminate` con motivo
+`_GRECAPTCHA` y `_grecaptcha` **no son técnicas**. No cuentan como no exentas ni como «sin catalogar», no acusan ni
+restan, y por sí solas no permiten «no aplica»: la etapa queda `indeterminate` con motivo
 `recognized_exemption_undetermined`. Se nombran en la nota `recaptcha_exemption_undetermined`. Solo primera parte o los
 dominios de reCAPTCHA; si la política del sitio las declara de seguimiento, siguen el camino de las no reconocidas.
-
-Fuentes: `_GRECAPTCHA` en las preguntas frecuentes de reCAPTCHA de Google; `_grecaptcha` en las de Google Cloud.
-**Ninguna documentación oficial consultada nombra `rc::a` ni `rc::c`**: se atribuyen a reCAPTCHA por decisión de la central.
+`rc::a` y `rc::c` siguen «no reconocidas»: ninguna documentación oficial consultada las nombra.
 
 `wpEmojiSettingsSupports` no se añade: no se ha encontrado documentación oficial de WordPress que la describa.
 
@@ -76,9 +79,11 @@ no enviado a terceros (enviarse a su propio sitio es su función).
 - El valor se lee solo en memoria en el ejecutor. La observación transporta nombre, dominio, códigos, persistencia y la
   categoría de la lista cerrada (dictamen 24 §3), que solo sirve para comparar las cargas y no se publica ni se guarda.
 - El catálogo de rastreadores va antes, y una clave declarada de seguimiento no pasa.
-- «No aplica» con una preferencia observada no afirma que no haya mecanismos para gestionar el consentimiento (puede
-  haber un aviso informativo). Si en las dos cargas lo único guardado son preferencias en almacenamiento, se usa la nota
-  `web_preference_is_only_key` («ni se envió a ningún sitio»); si no, una frase sin «solo» ni «ningún sitio».
+- En «no aplica», el literal A1 solo se usa si no se vio ningún aviso ni preferencia. Con un aviso informativo se dice «Se
+  muestra un aviso informativo, sin opciones para elegir.» (`informational_notice_observed`); con gestor reconocido, API TCF
+  o señales de elección no localizadas como control, «indicios de un aviso» (`consent_notice_signals_observed`). En ningún
+  caso se afirma que no haya mecanismos. Si lo único guardado son preferencias en almacenamiento:
+  `web_preference_is_only_key`.
 - La etapa publica en `consentStage.notes`: `web_preference_*` siempre que algo pase, y `preference_*` cuando no concluye
   por claves sin reconocer. Sin nombres ni valores.
 - Límites conocidos: un reenvío desde el servidor del propio sitio no es observable, y un envío con el valor transformado o

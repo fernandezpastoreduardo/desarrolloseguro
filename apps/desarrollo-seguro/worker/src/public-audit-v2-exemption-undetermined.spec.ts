@@ -25,22 +25,25 @@ describe("CLAVES: reCAPTCHA es reconocida con exención no determinada", () => {
     ["_GRECAPTCHA propia", loadWith([cookie("_GRECAPTCHA", FIXTURE_SITE)])],
     ["_GRECAPTCHA de google.com", loadWith([cookie("_GRECAPTCHA", "www.google.com")])],
     ["_grecaptcha", loadWith([], [stored("_grecaptcha")])],
-    ["rc::a", loadWith([], [stored("rc::a")])],
-    ["rc::c en google.com", loadWith([], [stored("rc::c", "session_storage", "www.google.com")])],
   ])("%s: se nombra y por sí sola no permite «no aplica»", (_case, load) => {
     expect(publish(load)).toEqual(undetermined);
   });
 
   it("basta una carga, sin volver discordantes las dos", () => {
-    expect(publish(loadWith([], [stored("rc::a")]), loadWith([]))).toEqual(undetermined);
-    expect(publish(loadWith([]), loadWith([], [stored("rc::a")]))).toEqual(undetermined);
+    expect(publish(loadWith([], [stored("_grecaptcha")]), loadWith([]))).toEqual(undetermined);
+    expect(publish(loadWith([]), loadWith([], [stored("_grecaptcha")]))).toEqual(undetermined);
   });
 
   it("junto a una desconocida manda la desconocida, y se sigue nombrando", () => {
-    expect(publish(loadWith([cookie("clave_rara", FIXTURE_SITE)], [stored("rc::a")]))).toEqual({
+    expect(publish(loadWith([cookie("clave_rara", FIXTURE_SITE)], [stored("_grecaptcha")]))).toEqual({
       status: "indeterminate", motive: "unrecognized_undeclared", notes: ["recaptcha_exemption_undetermined"],
     });
   });
+
+  it.each([["rc::a", "local_storage"], ["rc::c", "session_storage"]] as const)(
+    "%s no consta en documentación oficial: sigue «no reconocida» y no se nombra", (name, kind) => {
+      expect(publish(loadWith([], [stored(name, kind)]))).toEqual({ status: "indeterminate", motive: "unrecognized_undeclared" });
+    });
 
   it("no cuenta como sin catalogar ni como no exenta; en un dominio ajeno sigue sin catalogar", () => {
     const own = readConsentStageKeys(loadWith([cookie("_GRECAPTCHA", FIXTURE_SITE)]).browser, { state: "disabled" },

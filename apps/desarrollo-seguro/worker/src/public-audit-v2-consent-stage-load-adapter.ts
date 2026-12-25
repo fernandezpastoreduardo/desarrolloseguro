@@ -12,7 +12,8 @@
  * - El truncado se traslada tal cual lo reporta el snapshot (`tree`, `dom`, `budget` o `time`).
  */
 import type { PublicAuditV2BrowserFailureCode } from "./public-audit-v2-browser-observation-types.js";
-import { readConsentStageControls } from "./public-audit-v2-consent-stage-control-reading.js";
+import { detectPublicAuditV2Notice } from "./public-audit-v2-notice-detector.js";
+import { readConsentStageControls, type ConsentStageControlReading } from "./public-audit-v2-consent-stage-control-reading.js";
 import type { PublishedConsentStageNoteV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import { readConsentStageKeys, type ConsentStageKeyReading } from "./public-audit-v2-consent-stage-key-reading.js";
 import type {
@@ -38,7 +39,7 @@ export function adaptConsentStageLoad(
     storageReadComplete: observation.storageReadComplete === true,
     nonExempt: keys.nonExempt,
     unrecognizedKeys: keys.unrecognizedKeys,
-    ...notesOf(keys),
+    ...notesOf(keys, noticeNotesOf(observation, controls)),
     ...(keys.exemptionUndetermined ? { exemptionUndetermined: true as const } : {}),
     consentControls: controls.consentControls,
     contextlessConsentControls: controls.contextlessConsentControls,
@@ -46,7 +47,8 @@ export function adaptConsentStageLoad(
   };
 }
 
-function notesOf({ gaps, preferences, siteStatements, onlyStoragePreferences, exemptionUndetermined }: ConsentStageKeyReading): Pick<ConsentStageLoadInput, "notes"> {
+function notesOf({ gaps, preferences, siteStatements, onlyStoragePreferences, exemptionUndetermined }: ConsentStageKeyReading,
+  noticeNotes: readonly PublishedConsentStageNoteV2[]): Pick<ConsentStageLoadInput, "notes"> {
   const notes: PublishedConsentStageNoteV2[] = [
     ...gaps.map((gap) => `preference_${gap}` as const),
     ...(preferences.length === 0 ? [] : ["web_preference_observed" as const]),
@@ -57,8 +59,26 @@ function notesOf({ gaps, preferences, siteStatements, onlyStoragePreferences, ex
     ...siteStatements,
     ...(onlyStoragePreferences ? ["web_preference_is_only_key" as const] : []),
     ...(exemptionUndetermined ? ["recaptcha_exemption_undetermined" as const] : []),
+    ...noticeNotes,
   ];
   return notes.length === 0 ? {} : { notes };
+}
+
+/**
+ * Aviso visto en la carga. «Informativo» solo si lo único visto es un control de informar o cerrar, o un contenedor de
+ * aviso; con otras señales (gestor reconocido, API TCF o controles de elección) no se afirma que no haya opciones.
+ */
+function noticeNotesOf(
+  observation: ConsentStageLoadObservation,
+  { consentControls }: ConsentStageControlReading,
+): PublishedConsentStageNoteV2[] {
+  const detection = observation.snapshot === undefined ? null : detectPublicAuditV2Notice(observation.snapshot);
+  const present = detection?.state === "notice_present_recognized" || detection?.state === "notice_present_not_recognized";
+  if (present && (detection.state === "notice_present_recognized" || detection.reasons.some((reason) => reason !== "generic_notice_signal"))) {
+    return ["consent_notice_signals_observed"];
+  }
+  const informative = present || consentControls.includes("informational") || consentControls.includes("dismiss");
+  return informative ? ["informational_notice_observed"] : [];
 }
 
 const PERSISTENCE_NOTES = {

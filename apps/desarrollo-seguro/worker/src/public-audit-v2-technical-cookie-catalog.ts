@@ -28,7 +28,6 @@ export type TechnicalKeyEntry = {
 
 const COOKIE: readonly TechnicalKeySource[] = ["cookie"];
 const LOCAL: readonly TechnicalKeySource[] = ["local_storage"];
-const SESSION: readonly TechnicalKeySource[] = ["session_storage"];
 const COOKIE_OR_LOCAL: readonly TechnicalKeySource[] = ["cookie", "local_storage"];
 
 const MS_APP_STATE = "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/app-state";
@@ -97,6 +96,8 @@ export const PUBLIC_AUDIT_V2_TECHNICAL_KEYS: readonly TechnicalKeyEntry[] = Obje
   entry(/^Optanon(?:Consent|AlertBoxClosed)$/u, COOKIE, "Registro de consentimiento de OneTrust.", "https://my.onetrust.com/articles/en_US/Knowledge/UUID-2dc719a8-4be5-8d16-1dc8-c7b4147b88e0"),
   entry(/^(?:didomi_token|euconsent-v2)$/u, COOKIE_OR_LOCAL, "Registro de consentimiento (Didomi, IAB TCF).", "https://developers.didomi.io/cmp/web-sdk/consent-notice/cookies"),
   entry(/^cmplz_(?:all|event_[A-Za-z0-9_-]{1,64}|id|choice|stats|user_data)$/u, COOKIE_OR_LOCAL, "Registro de consentimiento de Complianz.", "https://complianz.io/cookies/"),
+  // Nombres que CookieYes documenta como los de la versión anterior de su plugin.
+  entry(/^(?:cookielawinfo-checkbox-(?:necessary|functional|performance|analytics|advertisement|others)|CookieLawInfoConsent|viewed_cookie_policy)$/u, COOKIE, "Registro de consentimiento de GDPR Cookie Consent (CookieYes).", "https://www.cookieyes.com/documentation/ui-migration/"),
   entry("cookieyes-consent", COOKIE, "Registro de consentimiento de CookieYes.", "https://wordpress.org/plugins/cookie-law-info/"),
   entry("borlabs-cookie", COOKIE, "Registro de consentimiento de Borlabs Cookie.", "https://de.borlabs.io/kb/welche-daten-speichert-borlabs-cookie"),
   entry("cc_cookie", COOKIE, "Registro de consentimiento de CookieConsent (Orestbida).", "https://cookieconsent.orestbida.com/reference/configuration-reference.html", { context: "guarded" }),
@@ -108,14 +109,12 @@ export const PUBLIC_AUDIT_V2_TECHNICAL_KEYS: readonly TechnicalKeyEntry[] = Obje
 
 /**
  * Reconocidas cuya exención no está determinada: no son técnicas. Se nombran (reCAPTCHA, de Google, contra abusos, según su
- * proveedor), no cuentan como no exentas ni como sin catalogar y por sí solas no permiten «no aplica». `sourceUrl` es
- * `null` en `rc::a` y `rc::c`: ninguna documentación oficial consultada los nombra; se atribuyen por decisión de la central.
+ * proveedor), no cuentan como no exentas ni como sin catalogar y por sí solas no permiten «no aplica». `rc::a` y `rc::c` no
+ * están: ninguna documentación oficial consultada los nombra, así que siguen «no reconocidas».
  */
 export const PUBLIC_AUDIT_V2_EXEMPTION_UNDETERMINED_KEYS = Object.freeze([
   { name: "_GRECAPTCHA", sources: COOKIE, sourceUrl: "https://developers.google.com/recaptcha/docs/faq" },
   { name: "_grecaptcha", sources: LOCAL, sourceUrl: "https://docs.cloud.google.com/recaptcha/docs/faq" },
-  { name: "rc::a", sources: LOCAL, sourceUrl: null },
-  { name: "rc::c", sources: SESSION, sourceUrl: null },
 ]);
 
 /** `true` si la clave es de las reconocidas con exención no determinada, del propio sitio o de los dominios de reCAPTCHA. */
@@ -174,7 +173,7 @@ function isGuarded(key: TechnicalKeyObservation): boolean {
 }
 
 /** Nombres de sesión genéricos del catálogo C6: exigen HttpOnly o sesión del navegador. */
-const GENERIC_SESSION_NAMES = /^(?:SESSION|sessionid|_session_id|_rails_session|CFID|CFTOKEN|connect\.sid|express:sess)$|^S?SESS/u;
+const GENERIC_SESSION_NAMES = /^(?:SESSION|sessionid|_session_id|CFID|CFTOKEN|connect\.sid)$|^S?SESS/u;
 
 function isRecognizedSession(key: TechnicalKeyObservation): boolean {
   if (recognizeSessionCookieV1(key.name) === null) return false;

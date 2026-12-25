@@ -67,7 +67,18 @@ function notesOf(decision: ConsentStageDecision, input: ConsentStageInput): Publ
   const present = new Set(input.loads.flatMap((load) => load.notes ?? []));
   const inBoth = input.loads.every((load) => load.notes?.includes("web_preference_is_only_key") === true);
   return PUBLISHED_CONSENT_STAGE_NOTES_V2.filter((note) => present.has(note) && (unrecognized || !note.startsWith("preference_")) &&
-    (inBoth || note !== "web_preference_is_only_key"));
+    (inBoth || note !== "web_preference_is_only_key") && noticeNoteApplies(note, decision, present));
+}
+
+/** El aviso visto solo se dice en «no aplica»; si hay señales de elección, no se llama informativo. */
+function noticeNoteApplies(
+  note: PublishedConsentStageNoteV2,
+  decision: ConsentStageDecision,
+  present: ReadonlySet<PublishedConsentStageNoteV2>,
+): boolean {
+  if (note === "consent_notice_signals_observed") return decision.status === "not_applicable";
+  if (note !== "informational_notice_observed") return true;
+  return decision.status === "not_applicable" && !present.has("consent_notice_signals_observed");
 }
 
 function runStage<T>(stage: ConsentStageDiagnosticStage, run: () => T): StageOutcome<T> {
