@@ -62,7 +62,7 @@ describe("runPublicAuditV2BrowserExecutor con entrada de accesibilidad", () => {
 
   it("con un presupuesto distinto del de la etapa responde budget_unsupported sin medir", async () => {
     const { exitCode, lines, measureAccessibility } = executor(accessibilityLine({
-      budget: { ...ACCESSIBILITY_STAGE_BUDGET, maxReceivedBytes: 64 * 1024 * 1024 },
+      budget: { ...ACCESSIBILITY_STAGE_BUDGET, maxReceivedBytes: 48 * 1024 * 1024 },
     }));
 
     expect(await exitCode).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.configInvalid);

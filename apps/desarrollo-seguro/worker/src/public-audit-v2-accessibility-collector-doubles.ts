@@ -17,13 +17,21 @@ export type FakeLoadScriptV1 = {
   readonly requests?: number;
   /** Bytes que notifica `Network.dataReceived` durante la navegación. */
   readonly receivedBytes?: number;
+  /** El evento `load` no llega dentro del plazo. */
+  readonly loadTimesOut?: boolean;
+  /** Tipos de recurso que la página pide durante la navegación y destino de cada uno. */
+  readonly resources?: readonly string[];
+  readonly onResource?: (outcome: string) => void;
+  /** Observa las órdenes CDP. */
+  readonly onSend?: (method: string) => void;
 };
 
 type Listener = (params: unknown) => void;
 type FakeRoute = {
-  request(): { url(): string; method(): string };
+  request(): { url(): string; method(): string; resourceType(): string };
   fallback(): Promise<void>;
   abort(): Promise<void>;
+  fulfill(response: unknown): Promise<void>;
 };
 type RouteHandler = (route: FakeRoute) => Promise<void>;
 
@@ -33,16 +41,24 @@ function pick<T>(items: readonly T[], index: number): T {
   return item;
 }
 
-function fakeRoute(url: string): FakeRoute {
-  return {
-    request: () => ({ url: () => url, method: () => "GET" }),
-    fallback: async () => undefined,
-    abort: async () => undefined,
-  };
+/** Como Playwright: el último manejador registrado va primero y `fallback` pasa al anterior. */
+async function dispatch(handlers: readonly RouteHandler[], resourceType: string): Promise<string> {
+  let outcome = "continued";
+  for (const handler of [...handlers].reverse()) {
+    let next = false;
+    await handler({
+      request: () => ({ url: () => `https://example.org/asset.${resourceType}`, method: () => "GET", resourceType: () => resourceType }),
+      fallback: async () => { next = true; },
+      abort: async () => { outcome = "aborted"; },
+      fulfill: async () => { outcome = "fulfilled"; },
+    });
+    if (!next) break;
+  }
+  return outcome;
 }
 
 function fakeContext(script: FakeLoadScriptV1) {
-  let routeHandler: RouteHandler | undefined;
+  const routeHandlers: RouteHandler[] = [];
   let snapshotIndex = 0;
   let queryIndex = 0;
   const listeners = new Map<string, Listener[]>();
@@ -54,6 +70,7 @@ function fakeContext(script: FakeLoadScriptV1) {
       listeners.set(event, [...(listeners.get(event) ?? []), listener]);
     },
     send: async (method: string, params?: { nodeId?: number }) => {
+      script.onSend?.(method);
       switch (method) {
         case "DOM.getDocument":
           return { root: { nodeId: 1 } };
@@ -74,7 +91,10 @@ function fakeContext(script: FakeLoadScriptV1) {
   const page = {
     goto: async () => {
       for (let index = 0; index < (script.requests ?? 0); index += 1) {
-        await routeHandler?.(fakeRoute(`https://example.org/asset-${index}.js`));
+        await dispatch(routeHandlers, "script");
+      }
+      for (const resourceType of script.resources ?? []) {
+        script.onResource?.(`${resourceType}:${await dispatch(routeHandlers, resourceType)}`);
       }
       if (script.receivedBytes !== undefined) emit("Network.dataReceived", { encodedDataLength: script.receivedBytes });
       return { status: () => 200 };
@@ -89,12 +109,15 @@ function fakeContext(script: FakeLoadScriptV1) {
       };
     },
     url: () => "https://example.org/",
+    waitForLoadState: async () => {
+      if (script.loadTimesOut === true) throw new Error("load_timeout");
+    },
   };
   return {
     newPage: async () => page,
     newCDPSession: async () => cdp,
     route: async (_pattern: string, handler: RouteHandler) => {
-      routeHandler = handler;
+      routeHandlers.push(handler);
     },
     routeWebSocket: async () => undefined,
     close: async () => undefined,

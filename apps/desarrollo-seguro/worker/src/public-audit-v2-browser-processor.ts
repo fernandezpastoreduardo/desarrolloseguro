@@ -46,7 +46,7 @@ import {
 import { decideConsentStageFromLoads, type ReadCookiePolicy } from "./public-audit-v2-consent-stage-decision.js";
 import { notMeasuredPerformanceRows } from "./public-audit-v2-performance-run.js";
 import { notMeasuredAccessibilityRows } from "./public-audit-v2-accessibility-run.js";
-import { ACCESSIBILITY_STAGE_TIMEOUT_MS } from "./public-audit-v2-accessibility-budget.js";
+import { ACCESSIBILITY_CALL_TIMEOUT_MS } from "./public-audit-v2-accessibility-budget.js";
 import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 import {
   annotateAfterRejectWithRecognition,
@@ -189,7 +189,7 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
 
 /** Avisa al terminar cada observación o medición, que son los pasos largos y silenciosos del trabajo. */
 function reportingActivity(dependencies: PublicAuditV2BrowserProcessorDependencies): PublicAuditV2BrowserProcessorDependencies {
-  const { onActivity, observeBeforeChoice, measurePerformance } = dependencies;
+  const { onActivity, observeBeforeChoice, measurePerformance, measureAccessibility } = dependencies;
   if (onActivity === undefined) return dependencies;
   return {
     ...dependencies,
@@ -199,6 +199,11 @@ function reportingActivity(dependencies: PublicAuditV2BrowserProcessorDependenci
     ...(measurePerformance === undefined ? {} : {
       measurePerformance: async (...input: Parameters<typeof measurePerformance>) => {
         try { return await measurePerformance(...input); } finally { onActivity(); }
+      },
+    }),
+    ...(measureAccessibility === undefined ? {} : {
+      measureAccessibility: async (...input: Parameters<typeof measureAccessibility>) => {
+        try { return await measureAccessibility(...input); } finally { onActivity(); }
       },
     }),
   };
@@ -315,7 +320,7 @@ async function withAccessibilityStage(
   signal: AbortSignal,
 ): Promise<PublicAuditAccessibilityMeasurementV1[] | undefined> {
   if (dependencies.measureAccessibility === undefined) return undefined;
-  const timeoutMs = dependencies.accessibilityTimeoutMs ?? ACCESSIBILITY_STAGE_TIMEOUT_MS;
+  const timeoutMs = dependencies.accessibilityTimeoutMs ?? ACCESSIBILITY_CALL_TIMEOUT_MS;
   let deadline: ReturnType<typeof setTimeout> | undefined;
   const expired = new Promise<never>((_resolve, reject) => {
     deadline = setTimeout(() => reject(new Error("accessibility_stage_deadline")), timeoutMs);
@@ -323,7 +328,8 @@ async function withAccessibilityStage(
   try {
     const rows = await Promise.race([dependencies.measureAccessibility(claim.targetUrl, signal, { jobId: claim.jobId }), expired]);
     return parsePublicAuditAccessibilityMeasurementsV1(rows);
-  } catch {
+  } catch (error) {
+    writeSafeStageError("accessibility", error);
     const observedAt = (dependencies.now ?? (() => new Date()))().toISOString();
     return notMeasuredAccessibilityRows(claim.targetUrl, () => observedAt);
   } finally {

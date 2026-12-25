@@ -2,7 +2,7 @@ import type { Browser, CDPSession, Page } from "playwright";
 import { isThirdPartyPrivacyHost, type PublicAuditAccessibilityCheckCodeV1, type PublicAuditAccessibilityProfileV1 } from "@desarrolloseguro/core";
 import { PrivacyBrowserRequestGate } from "./privacy-browser-request-gate.js";
 import { installRequestGate, type PrivacyBrowserRequestLedger } from "./privacy-browser-request-recorder.js";
-import { ACCESSIBILITY_LOAD_MAX_REQUESTS, ACCESSIBILITY_STAGE_BUDGET } from "./public-audit-v2-accessibility-budget.js";
+import { ACCESSIBILITY_LOAD_MAX_RECEIVED_BYTES, ACCESSIBILITY_LOAD_MAX_REQUESTS } from "./public-audit-v2-accessibility-budget.js";
 import { evaluateAccessibilityLoadV1, type AccessibilityPageSnapshotV1 } from "./public-audit-v2-accessibility-load-evaluator.js";
 import type { AccessibilityLoadRunnerV1 } from "./public-audit-v2-accessibility-profile-measurement.js";
 import type {
@@ -42,33 +42,27 @@ export type AccessibilityLoadRunnerOptionsV1 = {
   readonly targetUrl: string;
   /** Reloj en ms, para `measuredAt`. */
   readonly now: () => number;
-  /** Tiempo límite de navegación en ms. Si se agota, la carga falla y el perfil queda `not_measured_failed`. */
+  /** Plazo de cada carga en ms. Sin `DOMContentLoaded` dentro del plazo, la carga falla. */
   readonly timeoutMs: number;
 };
 
-/** Consumo de la etapa, compartido por todas sus cargas (H3). Lo crea un solo `createPlaywrightAccessibilityLoadRunner`. */
-type StageUsageV1 = { requests: number; receivedBytes: number };
-
-export const ACCESSIBILITY_REQUEST_BUDGET_ERROR = "accessibility_request_budget_exceeded";
-export const ACCESSIBILITY_BYTE_BUDGET_ERROR = "accessibility_byte_budget_exceeded";
+/** Imagen transparente de 1x1: ninguna comprobación lee los recursos, y servirla vacía no dispara `onerror`. */
+const EMPTY_GIF = Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64");
 
 export function createPlaywrightAccessibilityLoadRunner(options: AccessibilityLoadRunnerOptionsV1): AccessibilityLoadRunnerV1 {
-  const usage: StageUsageV1 = { requests: 0, receivedBytes: 0 };
-  return (profile, loadNumber, codes) => measureLoad(options, usage, profile, loadNumber, codes);
+  return (profile, loadNumber, codes) => measureLoad(options, profile, loadNumber, codes);
 }
 
 /**
- * Una carga. Peticiones y bytes cuentan contra el presupuesto de la etapa: el cupo de la puerta es el que queda. Si la
- * carga desborda (peticiones o bytes), lanza y el perfil queda «No evaluada»; nunca se evalúa una página incompleta.
+ * Una carga, con su propio cupo de peticiones y bytes. Al agotarlo no falla: la puerta bloquea lo que sobra o se detiene
+ * la carga, y se mide la página tal como quedó.
  */
 async function measureLoad(
   options: AccessibilityLoadRunnerOptionsV1,
-  usage: StageUsageV1,
   profile: PublicAuditAccessibilityProfileV1,
   loadNumber: AccessibilityConfirmationLoadNumberV1,
   codes: readonly PublicAuditAccessibilityCheckCodeV1[],
 ) {
-  if (usage.requests >= ACCESSIBILITY_STAGE_BUDGET.maxRequests) throw new Error(ACCESSIBILITY_REQUEST_BUDGET_ERROR);
   const settings = PERFORMANCE_COLLECTOR_PROFILES[profile];
   const context = await options.browser.newContext({
     viewport: { width: settings.viewport.width, height: settings.viewport.height },
@@ -78,34 +72,38 @@ async function measureLoad(
     serviceWorkers: "block",
   });
   try {
-    // La misma puerta que la medición de rendimiento: solo lecturas a destinos públicos. Su cupo es el de la carga, sin
-    // pasar del que queda en la etapa.
+    // La misma puerta que la medición de rendimiento: solo lecturas a destinos públicos.
     const gate = new PrivacyBrowserRequestGate({
       requestedHostname: new URL(options.targetUrl).hostname,
       isThirdPartyHost: isThirdPartyPrivacyHost,
-      maxRequests: Math.min(ACCESSIBILITY_LOAD_MAX_REQUESTS, ACCESSIBILITY_STAGE_BUDGET.maxRequests - usage.requests),
+      maxRequests: ACCESSIBILITY_LOAD_MAX_REQUESTS,
     });
     await installRequestGate(context, gate, emptyRequestLedger());
+    // Registrada después de la puerta, Playwright la ejecuta antes: estos recursos no salen a la red ni gastan cupo.
+    await context.route("**/*", async (route) => {
+      const type = route.request().resourceType();
+      if (type === "image") await route.fulfill({ status: 200, contentType: "image/gif", body: EMPTY_GIF }).catch(() => undefined);
+      else if (type === "media" || type === "font") await route.abort("blockedbyclient").catch(() => undefined);
+      else await route.fallback().catch(() => undefined);
+    });
     const page = await context.newPage();
     const cdp = await context.newCDPSession(page);
     await cdp.send("Network.enable");
+    let receivedBytes = 0;
+    let stopped = false;
     cdp.on("Network.dataReceived", (event: { encodedDataLength?: unknown }) => {
-      // Un tamaño que no es un número finito no se puede contar: se trata como desbordamiento (fallo cerrado).
       const bytes = event.encodedDataLength;
-      usage.receivedBytes += typeof bytes === "number" && Number.isFinite(bytes) && bytes >= 0 ? bytes : Number.POSITIVE_INFINITY;
+      if (typeof bytes === "number" && Number.isFinite(bytes) && bytes > 0) receivedBytes += bytes;
+      if (!stopped && receivedBytes > ACCESSIBILITY_LOAD_MAX_RECEIVED_BYTES) {
+        stopped = true;
+        void cdp.send("Page.stopLoading").catch(() => undefined);
+      }
     });
-    let observation: PublicAuditAccessibilityPageObservationV1;
-    try {
-      observation = await navigate(page, options);
-    } finally {
-      usage.requests += gate.getRequestCount();
-    }
-    assertWithinStageBudget(gate, usage);
+    const observation = await navigate(page, options);
     const snapshot: AccessibilityPageSnapshotV1 =
       observation.status === "blocked"
         ? { observation, htmlLang: null, title: null, elements: [] }
         : await readSnapshot(page, cdp);
-    assertWithinStageBudget(gate, usage);
     return evaluateAccessibilityLoadV1(
       snapshot,
       {
@@ -127,27 +125,22 @@ async function measureLoad(
 
 /**
  * Navega y decide si la página se puede ver. HTTP ≥ 400 y fallos de red distintos del tiempo límite dejan la carga
- * bloqueada (no evaluable). El tiempo límite se propaga como error de la carga.
+ * bloqueada (no evaluable). Sin `DOMContentLoaded` en el plazo, la carga falla; si solo falta `load`, se mide lo que hay.
  */
 async function navigate(page: Page, options: AccessibilityLoadRunnerOptionsV1): Promise<PublicAuditAccessibilityPageObservationV1> {
+  const startedAt = Date.now();
   let response;
   try {
-    response = await page.goto(options.targetUrl, { waitUntil: "load", timeout: options.timeoutMs });
+    response = await page.goto(options.targetUrl, { waitUntil: "domcontentloaded", timeout: options.timeoutMs });
   } catch (error) {
     if (isTimeout(error)) throw error;
     return { status: "blocked", reasonCode: NAV_ERROR_FALLBACK_REASON };
   }
   if (response === null) throw new Error("accessibility_navigation_without_response");
   if (response.status() >= 400) return { status: "blocked", reasonCode: "server_error" };
+  const remaining = Math.max(1, options.timeoutMs - (Date.now() - startedAt));
+  await page.waitForLoadState("load", { timeout: remaining }).catch(() => undefined);
   return { status: "observed" };
-}
-
-/** Desbordamiento de la puerta (peticiones) o de bytes de la etapa: la carga no es evaluable. */
-function assertWithinStageBudget(gate: PrivacyBrowserRequestGate, usage: StageUsageV1): void {
-  if (gate.hasExceededBudget() || usage.requests > ACCESSIBILITY_STAGE_BUDGET.maxRequests) {
-    throw new Error(ACCESSIBILITY_REQUEST_BUDGET_ERROR);
-  }
-  if (usage.receivedBytes > ACCESSIBILITY_STAGE_BUDGET.maxReceivedBytes) throw new Error(ACCESSIBILITY_BYTE_BUDGET_ERROR);
 }
 
 function emptyRequestLedger(): PrivacyBrowserRequestLedger {

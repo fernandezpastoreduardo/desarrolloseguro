@@ -15,6 +15,7 @@ type FakeRoute = { request(): { url(): string; method(): string }; abort: Return
 function fakeBrowser() {
   const page = {
     goto: vi.fn(async () => ({ status: () => 200 })),
+    waitForLoadState: vi.fn(async () => undefined),
     url: () => "https://example.com/",
     evaluate: vi.fn(async () => ({ htmlLang: "es", title: "Portada", elements: [] })),
   };

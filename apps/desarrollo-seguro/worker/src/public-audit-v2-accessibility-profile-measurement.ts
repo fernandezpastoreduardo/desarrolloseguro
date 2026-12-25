@@ -12,6 +12,7 @@ import {
   type PublicAuditAccessibilityLoadResultV1,
   type PublicAuditAccessibilityProfileV1,
 } from "@desarrolloseguro/core";
+import { writeSafeStageError } from "./public-audit-safe-error.js";
 import { PERFORMANCE_COLLECTOR_PROFILES } from "./public-audit-v2-performance-collector-profiles.js";
 import { indexAccessibilityLoadV1 } from "./public-audit-v2-accessibility-confirmation-loads.js";
 import { planAccessibilityThirdLoadChecksV1 } from "./public-audit-v2-accessibility-confirmation-third-load.js";
@@ -70,7 +71,9 @@ async function runValidatedLoad(
     const results = await options.runLoad(options.profile, loadNumber, codes);
     indexAccessibilityLoadV1(options.profile, loadNumber, results, codes);
     return results;
-  } catch {
+  } catch (error) {
+    // El informe solo dice «No evaluada»: la causa cerrada queda en el diagnóstico.
+    writeSafeStageError("accessibility", error);
     return errorLoadResults(options, loadNumber, codes);
   }
 }

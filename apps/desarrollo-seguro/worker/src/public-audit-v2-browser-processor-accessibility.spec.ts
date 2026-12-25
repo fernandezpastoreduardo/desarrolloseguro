@@ -131,6 +131,22 @@ describe("medición de accesibilidad en el procesador V2 (ACC1)", () => {
     expect(report.findings.map(({ findingCode }) => findingCode)).toEqual(withoutStage.findings.map(({ findingCode }) => findingCode));
   });
 
+  it("medida o no, el informe solo cambia en accesibilidad e instantes: misma nota, hallazgos, etapas y completitud", async () => {
+    const comparable = (report: Record<string, unknown>) => JSON.stringify(report, (key, value: unknown) =>
+      key === "accessibilityMeasurements" ? undefined
+        : typeof value !== "string" ? value
+          : /^\d{4}-\d{2}-\d{2}T|[0-9a-f]{64}$/u.test(value) ? "x" : value.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/gu, "uuid"));
+    const off = await processor().instance.execute(CLAIM, signal());
+    const measured = await processor(measuredRows).instance.execute(CLAIM, signal());
+    const failed = await processor(async () => { throw new Error("boom"); }).instance.execute(CLAIM, signal());
+
+    for (const flagOn of [measured, failed]) {
+      expect(flagOn.outcome).toBe(off.outcome);
+      expect(Object.keys(publishedReport(flagOn)).filter((key) => key !== "accessibilityMeasurements")).toEqual(Object.keys(publishedReport(off)));
+      expect(JSON.parse(comparable(publishedReport(flagOn)))).toEqual(JSON.parse(comparable(publishedReport(off))));
+    }
+  });
+
   it("si la etapa no termina dentro de su presupuesto de tiempo, las filas quedan «No evaluada» y el análisis termina", async () => {
     const hangs: MeasureAccessibility = () => new Promise<never>(() => undefined);
     const { instance } = processor(hangs, 10);
