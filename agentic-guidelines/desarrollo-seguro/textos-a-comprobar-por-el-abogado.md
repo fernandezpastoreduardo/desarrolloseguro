@@ -376,6 +376,8 @@ confirmada por el desarrollador.
 | SA-4 | «Condiciones de medición» sin aviso visible | La frase aprobada sin su última oración: «Observación pasiva en un navegador de perfil limpio, sin historial ni cookies previas.» |
 | SA-5 | Tras rechazar | Título «Las cookies de seguimiento siguen después de rechazar». Qué pasa: «Tras pulsar «Rechazar», las cookies de seguimiento seguían en tu navegador.» (lo observado: cookies presentes; no se afirma nueva transmisión) |
 
+**Por confirmar (SA-5, 2026-12-25, decisión del usuario):** ajustar el literal del dictamen 43 §12(ii) a lo acreditado. El literal dice que las tecnologías «continuaban instalándose o transmitiéndose»; el hallazgo `tracking_storage_persists_after_reject` acredita que la misma cookie o clave ya estaba antes de elegir y seguía tras «Rechazar», no una instalación ni una transmisión nuevas. Persistir tras «Rechazar» sigue siendo incumplimiento. Hasta la respuesta se mantienen el texto SA-5 y la puntuación.
+
 ## Transparencia: política de privacidad no localizada (TR-A1, 2026-12-25)
 
 | Id | Dónde | Texto | Estado |

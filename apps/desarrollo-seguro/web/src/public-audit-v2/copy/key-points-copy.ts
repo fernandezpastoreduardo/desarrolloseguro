@@ -43,6 +43,7 @@ export const KEY_POINT_BY_FINDING_CODE: Readonly<Record<string, KeyPointText>> =
     happens: "Durante la carga observada, antes de que se realizara una elección en el aviso de cookies, se detectó almacenamiento de tecnologías de seguimiento, como analítica o publicidad.",
     todo: "Configurar el aviso para que esas tecnologías no se carguen antes de una elección válida.",
   },
+  // Solo acredita presencia (SA-5). Pendiente del abogado: el literal del dictamen 43 §12(ii) afirma instalación o transmisión.
   tracking_storage_persists_after_reject: {
     title: "Las cookies de seguimiento siguen después de rechazar",
     happens: "Tras pulsar «Rechazar», las cookies de seguimiento seguían en tu navegador.",
