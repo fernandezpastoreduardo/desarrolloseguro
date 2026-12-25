@@ -132,7 +132,7 @@ describe("V2 recorrido de la medición sin cookies en el informe (C3b-1 y C3b-2)
     ]);
     expect(report.findings.filter((finding) => finding.findingCode.startsWith("tracking_identifier_candidate"))).toEqual([]);
     expect(report.summaryCode).toBe("confirmed_legal_violation");
-    expect(report.legalConsequences.map(({ conductCode }) => conductCode)).toContain("tracker_identifier_without_consent");
+    expect(report.legalConsequences!.map(({ conductCode }) => conductCode)).toContain("tracker_identifier_without_consent");
     expect(report.consentStates).toEqual(publish().report.consentStates);
     expect(result.captureFacts.branches[1].phases[0]!.identifierTransmission).toEqual({
       observedAt: OBSERVED_AT, status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "synthetic-ads", proof: "both" }],
@@ -145,7 +145,7 @@ describe("V2 recorrido de la medición sin cookies en el informe (C3b-1 y C3b-2)
       expect.objectContaining({ classification: "legal", status: "candidate", certainty: "possible", phase: "before_consent", sourceRefs: [], legalBasisRefs: [] }),
     ]);
     expect(report.findings.filter((finding) => finding.findingCode === "tracking_identifier_before_choice")).toEqual([]);
-    expect(report.legalConsequences.map(({ conductCode }) => conductCode)).not.toContain("tracker_identifier_without_consent");
+    expect(report.legalConsequences!.map(({ conductCode }) => conductCode)).not.toContain("tracker_identifier_without_consent");
     expect(report.summaryCode).not.toBe("confirmed_legal_violation");
   });
 
@@ -218,7 +218,7 @@ describe("V2 recorrido de la medición sin cookies tras rechazar (variante poste
         evidenceRefs: [transmissionRef, measurementRef], sourceRefs: ["es-lssi"], legalBasisRefs: ["es-lssi"],
       }),
     ]);
-    expect(report.legalConsequences.map(({ conductCode }) => conductCode)).toContain("tracker_identifier_after_reject");
+    expect(report.legalConsequences!.map(({ conductCode }) => conductCode)).toContain("tracker_identifier_after_reject");
     expect(report.findings.filter((finding) => finding.findingCode === "tracking_identifier_before_choice")).toEqual([]);
     expect(report.summaryCode).toBe("confirmed_legal_violation");
     expect(result.captureFacts.branches[0]!.phases[1]!.identifierTransmission).toEqual({

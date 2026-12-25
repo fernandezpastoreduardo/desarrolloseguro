@@ -18,7 +18,7 @@ describe("accredited legal finding presentation", () => {
     expect(screen.queryByText(/Hallazgo jurídico acreditado: Hallazgo jurídico acreditado/u)).not.toBeInTheDocument();
   });
 
-  it("shows precepto, competent authority and action route once, with the common legal block as the only fine notice", () => {
+  it("shows the duty precept (art. 22.2), action route once, with the approved common legal block as the only legal text (AMT1)", () => {
     const { container } = render(<PublicAuditReportFindingsSection report={legalPresentationReport()} />);
 
     const legal = screen.getByRole("region", { name: "Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro" });
