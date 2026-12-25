@@ -75,6 +75,7 @@ const STORAGE_KEYS = ["storageKind", "keyName", "hostname"] as const;
  */
 const OBSERVATION_OPTIONAL_KEYS = [
   "navigationCauseCode", "afterReject", "cookielessIdentifier", "legitimateInterestOptions", "consentStageCapture", "unreadEntries",
+  "egressUnverified",
 ] as const;
 const LI_OPTION_KEYS = ["semantics", "state"] as const;
 const COOKIELESS_KEYS = ["status", "completedProofs", "providers"] as const;
@@ -145,6 +146,10 @@ export function observationIssues(
   if (!Number.isSafeInteger(discardedEntries) || (discardedEntries as number) < 0) issues.add("observation_discarded_entries_invalid");
   if (Object.hasOwn(value, "unreadEntries") && (!Number.isSafeInteger(value.unreadEntries) || (value.unreadEntries as number) < 0)) {
     issues.add("observation_unread_entries_invalid");
+  }
+  if (Object.hasOwn(value, "egressUnverified") &&
+      (value.egressUnverified !== true || status !== "observed" || pageLoad !== "incomplete")) {
+    issues.add("observation_shape_invalid");
   }
   checkPageLoad(status, pageLoad, pendingRequestCount, issues);
   checkNavigationCause(value, status, failureCode, issues);

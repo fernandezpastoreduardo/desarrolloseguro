@@ -116,7 +116,26 @@ Estado: implementado y probado en el worker. Nada lo invoca todavía: ni `observ
 
 - Crea la red `--internal`, lanza el proxy `privacy-egress` con los argumentos de V1 y espera su línea `privacy_proxy_ready`. Lanza el navegador con los argumentos de seguridad de V1 (`restrictedPrivacyBrowserArguments`), la misma imagen del navegador y la entrada por stdin.
 - El coordinador fija `DS_PRIVACY_PROXY_URL=http://privacy-egress:3128` con `--env`. La entrada no contiene `proxyUrl`.
-- Con el navegador terminado, lee las estadísticas del proxy. Sin estadísticas: `proxy_stats_unavailable`. Con `budgetExceeded` o bytes por encima del presupuesto: `proxy_budget_exceeded`.
+- Con el navegador terminado, para el proxy y lee sus estadísticas. Con `budgetExceeded` o bytes por encima del presupuesto: `proxy_budget_exceeded`.
+- Plazo de `docker stop` y de `docker logs`: 10 s cada uno. Con 1 s para `logs` y el equipo cargado se perdían estadísticas ya volcadas (medido el 25/12: parada en 544 ms, lectura cortada).
+- `close()` del proxy corta toda conexión aceptada, también las peticiones a medias y los sockets rechazados que el cliente no cierra; si no, `docker stop` lo mata antes de volcar.
+- Si aun así faltan las estadísticas, el coordinador escribe en stderr `privacy_proxy_stats_unavailable` con `step` (`stop`, `logs` o `stats_line`), `code`, duraciones y, en `stats_line`, `containerExitCode`, `oomKilled` y `logLines`. Sin URLs, nombres ni contenido.
+
+#### Regla sin estadísticas del proxy
+
+Si el navegador observó la página, el informe no se tira; no consta que el proxy no cortara la carga, así que nada que dependa de ello se da por verificado.
+
+| Qué depende | Sin estadísticas |
+| --- | --- |
+| Carga de la portada y de la lectura tras el rechazo | `incomplete`: no se concluyen ausencias (`browserLoadComplete: false`) |
+| Rechazo `control_not_found` | No se da por concluido que no haya control |
+| Etapa de consentimiento (y el aviso) | `indeterminate`, `page_load_incomplete` |
+| Medición sin cookies `measured` | `not_measured_failed`; los proveedores vistos se conservan |
+| Opciones de interés legítimo | No se publican |
+| Informe | Causa `capture_observation_incomplete` en la captura y diagnóstico interno `proxy_stats_unavailable` |
+| Rendimiento y accesibilidad | `proxy_stats_unavailable`: filas sin medir |
+
+Los hechos vistos (cookies, peticiones) se conservan y sus hallazgos se publican. Un fallo del propio navegador conserva sus códigos.
 - Salida vacía: `browser_run_failed`. Línea de fallo: los códigos que traiga. Salida por encima de 1 MiB: `output_too_large`. Salida inválida: `PublicAuditV2BrowserContractError` con sus códigos.
 - Siempre elimina navegador, proxy y red. Si la limpieza falla y la operación había terminado bien, lanza `cleanup_failed`; si había fallo, conserva el fallo original.
 - Una señal abortada antes de empezar no crea ningún recurso.

@@ -165,6 +165,11 @@ export function diagnoseUnexpectedObservation(): PublicAuditV2BrowserDiagnostic 
   return diagnosticOf(["observation_unexpected_error"]);
 }
 
+/** La observación entra en el informe sin las estadísticas del proxy de egreso (ver `withUnverifiedEgress`). */
+export function diagnoseEgressUnverified(): PublicAuditV2BrowserDiagnostic {
+  return { codes: ["proxy_stats_unavailable"] };
+}
+
 /** Diagnóstico de la ausencia de la línea base de red, cuando el navegador observó pero no hubo checkpoint de red. */
 export function diagnoseNetworkBaselineMissing(): PublicAuditV2BrowserDiagnostic {
   return diagnosticOf(["network_baseline_missing"]);
