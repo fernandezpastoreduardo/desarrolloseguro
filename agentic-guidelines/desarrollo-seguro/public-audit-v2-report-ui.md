@@ -731,3 +731,14 @@ Criterios de aceptación: pruebas de presentador y vista (consentimiento y cabec
 - Si rechazar exige pagar, la causa publicada `consent_reject_option_not_located` se explica por el pago.
 - «Comprobaciones sin medir» suma las comprobaciones de la nota que no se pudieron hacer (no las de peso cero).
 - Las «clave no reconocida #n» salen ordenadas por número. Ninguna tarjeta de «Notas por partes» lleva la etiqueta «Medida».
+
+## Informe en móvil (375 px)
+
+- La hierba y el erizo no tapan el informe (ver `meadow-hedgehog.md`).
+- Los enlaces «Analizar otra web» y «Volver a analizar esta» van separados y,
+  como «Solicitar revisión o rectificación», miden al menos 44 px de alto.
+- La unidad «de 100» de los anillos pequeños y medianos se pinta a 12 unidades
+  del `viewBox` (al menos 12 px en pantalla) sin salirse del anillo.
+- El sitio sirve `/favicon.ico`, derivado del logotipo actual (`favicon.svg`).
+- A 375 y 1280 px, `scrollWidth === innerWidth`.
+- No cambian textos, motor ni puntuación.

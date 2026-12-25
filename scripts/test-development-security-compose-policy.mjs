@@ -334,6 +334,8 @@ assert.match(
   /location = \/desarrollo-seguro\/badge-widget\.js \{\s+add_header Cross-Origin-Resource-Policy "cross-origin" always;\s+add_header Cache-Control "no-cache" always;\s+try_files \$uri =404;\s+\}/u,
   "only the public badge widget opts into cross-origin embedding under COEP and is revalidated, never stored",
 );
+assert.match(nginx, /location = \/favicon\.ico \{\s+add_header Cache-Control "no-cache" always;\s+try_files \/desarrollo-seguro\/assets\/favicon\.ico =404;/u,
+  "the root favicon request is answered with the logo-derived icon");
 assert.doesNotMatch(nginx, /location = \/desarrollo-seguro\/badge-api\.mjs/u,
   "the verification helper is bundled into the single SRI-pinned entry script");
 assert.match(nginx, /location ~\* "\^\/desarrollo-seguro\/\.\+\\\.html\$" \{\s+add_header Cache-Control "no-store" always;/u,
