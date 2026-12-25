@@ -180,9 +180,9 @@ assert.doesNotMatch(worker, /DS_PUBLIC_AUDIT_(V2_SCORE_V3|V3_SECURITY_SCORE|V4_P
 // Accesibilidad (ACC1): encendida en compose (decisión de la central, LOTE5). Las banderas de navegador van también en
 // el coordinador: lo exige public-audit-v2-browser-flags-wiring.spec.ts del worker.
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED:-true\}/u);
-// Sonda de aviso visible: bandera de navegador, declarada en worker y coordinador con el mismo valor; apagada por defecto.
+// Sonda de aviso visible: bandera de navegador, declarada en worker y coordinador con el mismo valor; encendida por defecto.
 for (const block of [worker, runtimeCoordinator]) {
-  assert.match(block, /DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED:-false\}/u);
+  assert.match(block, /DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED:-true\}/u);
 }
 assert.match(processorAuditor, /AUDIT_ENABLED:\s*\$\{DEVELOPMENT_SECURITY_PROCESSOR_TRANSPARENCY_ENABLED:-false\}/u);
 assert.match(processorAuditor, /audit_jwt_private\.pem/u);

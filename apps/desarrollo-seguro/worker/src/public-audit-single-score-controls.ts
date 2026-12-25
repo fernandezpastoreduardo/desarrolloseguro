@@ -84,7 +84,6 @@ export function buildPublicAuditSingleScoreControls(
   return {
     essentialObservation: input.essentialObservation,
     consentResolved: input.consentStage?.status === "applicable" || input.consentStage?.status === "not_applicable",
-    rejectionRequiresPayment: publicAuditSingleScoreRejectionRequiresPaymentV1(input.consentNotice),
     controls: PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1.map((controlId) =>
       ({ controlId, ...(verdicts.get(controlId) ?? NOT_EVALUATED) })),
     caps: failedObservation ? [] : [...storageCaps(input), ...tlsCaps(input)],
@@ -113,6 +112,7 @@ function privacyLegalVerdict(
  */
 function withoutRejection(input: PublicAuditSingleScoreControlsInput): Verdict {
   const notice = input.consentNotice;
+  if (publicAuditSingleScoreRejectionRequiresPaymentV1(notice)) return NOT_EVALUATED;
   // La etapa «no aplica» ya es una búsqueda completa sin nada que rechazar, salvo que el aviso ofrezca rechazar o pagar.
   if (input.consentStage?.status === "not_applicable" &&
       !(notice?.options.includes("reject") || notice?.options.includes("pay"))) return NOT_APPLICABLE;

@@ -96,8 +96,9 @@ export function publicAuditSingleScoreRuleDeductionsV1(
 }
 
 /**
- * Sin rechazo gratuito: el aviso ofrece pagar y no ofrece rechazar. Punto de entrada de la oferta del primer paso
- * (`mac/pago`): cuando se publique, se lee aquí; no hay otro detector.
+ * Sin rechazo gratuito: el aviso ofrece pagar y no ofrece rechazar. Deja sin evaluar los controles posteriores al
+ * rechazo (L2 y P2–P4), no la dimensión. Punto de entrada de la oferta del primer paso (`mac/pago`): cuando se
+ * publique, se lee aquí; no hay otro detector.
  */
 export function publicAuditSingleScoreRejectionRequiresPaymentV1(
   notice: { readonly options: readonly string[] } | undefined,
@@ -106,7 +107,6 @@ export function publicAuditSingleScoreRejectionRequiresPaymentV1(
 }
 
 export type PublicAuditSingleScoreReportContextV1 = {
-  readonly consentNotice?: { readonly options: readonly string[] };
   readonly essentialObservation: "complete" | "incomplete" | "failed";
   readonly consentStageStatus: string | undefined;
   readonly factGroups: readonly (RuleGroup & { readonly findingIds: readonly string[] })[];
@@ -130,7 +130,6 @@ export function parsePublicAuditPublishedSingleScoreV1(
   const expected = publishPublicAuditSingleScoreV1({
     essentialObservation: context.essentialObservation,
     consentResolved: context.consentStageStatus === "applicable" || context.consentStageStatus === "not_applicable",
-    rejectionRequiresPayment: publicAuditSingleScoreRejectionRequiresPaymentV1(context.consentNotice),
     controls,
     caps: appliedCap === null ? [] : [{ reason: appliedCap.reason, findingRef: appliedCap.findingRef }],
   });

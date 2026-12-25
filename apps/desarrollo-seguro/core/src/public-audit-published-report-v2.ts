@@ -69,12 +69,10 @@ function parseScoreForRubric(
   if (rubric.rubricVersion === PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION) {
     if (Object.hasOwn(input, "scoreV3") || Object.hasOwn(input, "scoreV4")) invalid();
     const stage = parseOptionalPublishedConsentStageV2(input).consentStage;
-    const notice = parseOptionalPublishedConsentNoticeV2(input).consentNotice;
     const performance = optionalPerformanceMeasurements(input, report.evidenceRefs).performanceMeasurements;
     return parsePublicAuditPublishedSingleScoreV1(input.score, {
       essentialObservation: report.essentialObservation,
       consentStageStatus: stage?.status,
-      ...(notice === undefined ? {} : { consentNotice: notice }),
       factGroups: report.factGroups,
       rubricGroups: rubric.groups,
       findings: report.findings,
