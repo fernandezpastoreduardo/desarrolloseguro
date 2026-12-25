@@ -44,6 +44,7 @@ export function assembleIncompleteProcessorResultV2(input: PublicAuditIncomplete
   const consentObservationCause = input.consentDiagnosis === undefined ? null : consentBrowserCauseOf(input.consentDiagnosis.codes);
   const { run, captureFacts, report } = assemblePublicAuditBaselineAggregateV2({
     capture: input.capture,
+    ...(input.browserDiagnostic === undefined ? {} : { browserCodes: input.browserDiagnostic.codes }),
     reportId: measurement.reportId,
     startedAt: measurement.startedAt,
     completedAt: measurement.completedAt,

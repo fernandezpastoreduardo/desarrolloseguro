@@ -216,7 +216,7 @@ export async function requestPinnedHttps(
       );
       const targetKey = `${target.hostname}${target.path}`;
       if (seenTargets.has(targetKey)) {
-        throw new Error("redirect_loop_detected");
+        throw new PinnedTransportError("redirect_limit_exceeded", requestsCount, bytesCount);
       }
       seenTargets.add(targetKey);
       redirectHops.push({ statusCode: result.statusCode, from: currentHostname, to: target.hostname });

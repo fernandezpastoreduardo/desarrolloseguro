@@ -670,7 +670,7 @@ describe("header probe same-site redirects (allowSameSiteRedirects)", () => {
       FIXTURE_ROOT_PATH,
     );
 
-    expect(error).toMatchObject({ message: "transport_failed" });
+    expect(error).toMatchObject({ message: "redirect_limit_exceeded" });
   });
 
   it("keeps the default scope for callers that do not opt in", async () => {
