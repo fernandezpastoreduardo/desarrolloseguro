@@ -148,6 +148,14 @@ export const POSTGRES_INTEGRATION_STEPS = [
       "src/scan-admission-hostname.postgres.spec.ts",
     ),
   },
+  {
+    name: "public review request closure and purge PostgreSQL",
+    args: vitest(
+      "@desarrolloseguro/api",
+      "vitest.postgres.config.ts",
+      "src/public-review-request/public-review-request-retention.postgres.spec.ts",
+    ),
+  },
 ];
 
 export function runPostgresIntegration(

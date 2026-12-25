@@ -99,11 +99,14 @@ describePostgres.sequential("public audit report link over its retention, Postgr
   }
 
   it("serves the whole report at 89 days, even after both scheduler purges", async () => {
-    const { reportId, report } = await publish(89);
+    // Se compara con lo que se sirve antes de las purgas (no con el registro crudo): la lectura V2 sirve su proyección.
+    const { reportId } = await publish(89);
+    const before = await read(reportId);
+    expect(before.full).toBe(200);
     await schedulerCycle();
     const result = await read(reportId);
     expect([result.full, result.summary]).toEqual([200, 404]);
-    expect(publicAuditReportSha256V1(result.fullBody)).toBe(publicAuditReportSha256V1(report));
+    expect(publicAuditReportSha256V1(result.fullBody)).toBe(publicAuditReportSha256V1(before.fullBody));
   });
 
   it("serves only the summary at 91 days, before and after the purge, with the same hash", async () => {

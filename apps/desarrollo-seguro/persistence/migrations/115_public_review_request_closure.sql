@@ -3,18 +3,23 @@
 -- conserva el expediente (informe, tipo, fechas y resultado). El legal hold excluye solo el expediente marcado.
 -- Cierre y hold son funciones del propietario del esquema (operación manual): la API no recibe EXECUTE.
 
+-- Tras la purga la fila conserva id, referencia a la versión del informe (report_id), tipos, fechas, resultado y
+-- hash del expediente; el dominio (hostname) se borra (dictamen 40 C1, A4).
 ALTER TABLE public.ds_review_requests
   ADD COLUMN legal_hold boolean NOT NULL DEFAULT false,
   ADD COLUMN purged_at timestamptz,
+  -- Huella del expediente borrado (SHA-256 en hexadecimal, calculada antes de borrar los datos). Dictamen 41, punto 8.
+  ADD COLUMN purge_sha256 text CHECK (purge_sha256 IS NULL OR purge_sha256 ~ '^[0-9a-f]{64}$'),
+  ALTER COLUMN hostname DROP NOT NULL,
   ALTER COLUMN reason DROP NOT NULL,
   ALTER COLUMN contact_email DROP NOT NULL,
   ADD CONSTRAINT ds_review_requests_data_until_purge CHECK (
-    purged_at IS NOT NULL OR (reason IS NOT NULL AND contact_email IS NOT NULL)
+    purged_at IS NOT NULL OR (hostname IS NOT NULL AND reason IS NOT NULL AND contact_email IS NOT NULL)
   ),
   ADD CONSTRAINT ds_review_requests_purged_is_closed_and_empty CHECK (
     purged_at IS NULL OR (
-      closed_at IS NOT NULL AND reason IS NULL AND contact_email IS NULL
-      AND requester_name IS NULL AND evidence IS NULL
+      closed_at IS NOT NULL AND hostname IS NULL AND reason IS NULL AND contact_email IS NULL
+      AND requester_name IS NULL AND evidence IS NULL AND purge_sha256 IS NOT NULL
     )
   ),
   ADD CONSTRAINT ds_review_requests_closed_after_reply CHECK (
@@ -41,6 +46,9 @@ BEGIN
   END IF;
   IF p_outcome IS NULL THEN
     RAISE EXCEPTION 'public_review_closure_outcome_missing';
+  END IF;
+  IF p_outcome NOT IN ('accepted', 'rejected', 'incomplete', 'out_of_scope') THEN
+    RAISE EXCEPTION 'public_review_closure_outcome_invalid';
   END IF;
   UPDATE public.ds_review_requests AS r
      SET closure_outcome = p_outcome,
@@ -89,16 +97,37 @@ AS $$
 DECLARE
   purged integer;
 BEGIN
+  -- Cierre automático (dictamen 41, punto 9): a los 12 meses desde la recepción, solo si no es un derecho RGPD
+  -- pendiente (rectificación o supresión) y no hay legal hold. Fecha de decisión y de respuesta = la de la purga
+  -- (no hubo respuesta), para que la purga de abajo la alcance en la misma ejecución. Los derechos sin responder
+  -- nunca se cierran aquí.
+  UPDATE public.ds_review_requests AS r
+     SET closure_outcome = 'administratively_closed',
+         decided_at = now(),
+         responded_at = now(),
+         closed_at = now()
+   WHERE r.closed_at IS NULL
+     AND NOT r.legal_hold
+     AND r.request_type NOT IN ('personal_data_rectification', 'personal_data_erasure')
+     AND r.received_at <= now() - interval '12 months';
+
   WITH redacted AS (
+    -- La huella se calcula con los datos aún presentes; el SET de un UPDATE ve los valores anteriores.
     UPDATE public.ds_review_requests AS r
-       SET reason = NULL,
+       SET purge_sha256 = encode(sha256(convert_to(concat_ws(E'\n', r.hostname, r.reason, r.contact_email,
+                                   r.requester_name, r.evidence, r.request_id::text), 'UTF8')), 'hex'),
+           reason = NULL,
            contact_email = NULL,
            requester_name = NULL,
            evidence = NULL,
+           hostname = NULL,
            purged_at = now()
-     WHERE r.closed_at <= now() - interval '12 months'
-       AND r.purged_at IS NULL
+     WHERE r.purged_at IS NULL
        AND NOT r.legal_hold
+       AND (
+         r.closed_at <= now() - interval '12 months'
+         OR (r.closure_outcome = 'administratively_closed' AND r.received_at <= now() - interval '12 months')
+       )
     RETURNING r.request_id
   ), dropped AS (
     -- Un aviso interno aún sin enviar ya no tiene datos que enviar.

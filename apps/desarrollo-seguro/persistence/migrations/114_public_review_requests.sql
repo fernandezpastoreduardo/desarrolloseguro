@@ -19,11 +19,14 @@ CREATE TABLE public.ds_review_requests (
   decided_at timestamptz,
   responded_at timestamptz,
   closed_at timestamptz,
+  -- 'administratively_closed': cierre automático a los 12 meses de la recepción sin decisión (dictamen 40 C1); solo
+  -- lo pone ds_purge_closed_review_requests, nunca la API (ds_close_public_review_request lo rechaza).
   closure_outcome text CHECK (closure_outcome IS NULL OR closure_outcome IN (
-    'accepted', 'rejected', 'incomplete', 'out_of_scope'
+    'accepted', 'rejected', 'incomplete', 'out_of_scope', 'administratively_closed'
   )),
+  -- Dictamen 40 A3: la casilla de autorización solo se exige para la rectificación; la supresión no la lleva.
   CHECK (
-    request_type NOT IN ('personal_data_rectification', 'personal_data_erasure')
+    request_type <> 'personal_data_rectification'
     OR identity_verification_provided
   ),
   CHECK ((closed_at IS NULL) = (closure_outcome IS NULL))

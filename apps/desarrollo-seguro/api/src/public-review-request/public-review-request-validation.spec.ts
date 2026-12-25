@@ -117,13 +117,12 @@ describe("validatePublicReviewRequest", () => {
     expect(codeOf(validBody({ requestType: "retirada" }))).toBe("review_request_type_invalid");
   });
 
-  it("requires identity verification for GDPR rights and not for a factual error", () => {
+  it("requires identity verification for rectification, not for erasure or a factual error", () => {
     expect(codeOf(validBody({ requestType: "personal_data_rectification" }))).toBe(
       "review_request_identity_verification_required",
     );
-    expect(codeOf(validBody({ requestType: "personal_data_erasure" }))).toBe(
-      "review_request_identity_verification_required",
-    );
+    // Sin casilla de autorización en la supresión (dictamen 40 A3): no se exige ni se pide.
+    expect(codeOf(validBody({ requestType: "personal_data_erasure" }))).toBe("accepted");
     expect(
       validatePublicReviewRequest(
         validBody({ requestType: "personal_data_erasure", identityVerificationProvided: true }),

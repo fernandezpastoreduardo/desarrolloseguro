@@ -114,13 +114,13 @@ describe("POST public-audit-v2/review-requests", () => {
     expect(kick.count).toBe(0);
   });
 
-  it("refuses a GDPR request without identity verification", async () => {
-    const response = await post(validBody({ requestType: "personal_data_erasure" }));
-
-    expect(response.status).toBe(400);
-    expect(await response.json()).toMatchObject({
+  it("refuses a rectification request without identity verification, and accepts an erasure without it", async () => {
+    const refused = await post(validBody({ requestType: "personal_data_rectification" }));
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({
       message: "review_request_identity_verification_required",
     });
+    expect((await post(validBody({ requestType: "personal_data_erasure" }))).status).toBe(202);
   });
 
   it("refuses unknown fields such as a recipient smuggled into the body", async () => {

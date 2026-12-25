@@ -38,10 +38,8 @@ const KNOWN_FIELDS: ReadonlySet<string> = new Set([
   "identityVerificationProvided",
   "evidence",
 ]);
-const RIGHTS_TYPES: ReadonlySet<ReviewRequestType> = new Set([
-  "personal_data_rectification",
-  "personal_data_erasure",
-]);
+// Dictamen 40 A3: solo la rectificación exige la casilla de autorización. La supresión no la lleva.
+const IDENTITY_REQUIRED_TYPES: ReadonlySet<ReviewRequestType> = new Set(["personal_data_rectification"]);
 const REASON_MAX_CHARACTERS = 2000;
 const EVIDENCE_MAX_CHARACTERS = 2000;
 const NAME_MAX_CHARACTERS = 200;
@@ -68,7 +66,7 @@ export function validatePublicReviewRequest(body: unknown): ValidatedPublicRevie
   const identityVerificationProvided = parseFlag(body.identityVerificationProvided);
   const evidence = parseOptionalEvidence(body.evidence);
 
-  if (RIGHTS_TYPES.has(requestType) && !identityVerificationProvided) {
+  if (IDENTITY_REQUIRED_TYPES.has(requestType) && !identityVerificationProvided) {
     throw fail("review_request_identity_verification_required");
   }
 
