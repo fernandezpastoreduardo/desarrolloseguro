@@ -1,0 +1,289 @@
+# V2: dimensión Transparencia
+
+Estado: **APROBADA** por el desarrollador (2026-12-24, aprobación recibida a través del coordinador) · **implementación en curso** (encargo del 2026-12-25, recibido a través del coordinador), por piezas pequeñas (norma 17 de [`AGENTS.md`](../../AGENTS.md)). Lo hecho y lo pendiente figura en «Estado de la implementación».
+
+Fuentes de decisión:
+
+- Entrevista de requisitos con el desarrollador (cerrada el 2026-12-24). Sus decisiones están en «Decisiones del desarrollador».
+- Dictámenes #4, #6, #7 y #8, recogidos en [`public-audit-v2-abusive-practices.md`](public-audit-v2-abusive-practices.md) y [`public-audit-v2-legitimate-interest-options.md`](public-audit-v2-legitimate-interest-options.md).
+- Dictamen #34, apartado E1 (consulta del 2026-12-24): los mismos hechos no se penalizan dos veces.
+- Puntuación: [`public-audit-v2-scoring-dimensions.md`](public-audit-v2-scoring-dimensions.md), secciones «Dictamen #13» y 16.
+
+Por decisión del desarrollador, los umbrales y los textos de esta dimensión **no se consultan al abogado**: los propone el agente y los aprueba el desarrollador. No cambia `/app/`, la auditoría privada ni V1.
+
+## Decisiones del desarrollador
+
+1. La dimensión Transparencia mide la **forma**: políticas publicadas y accesibles, claridad del consentimiento, identificación del responsable, y lista de terceros y cookies declarada.
+2. Penaliza los diseños que empujan a aceptar, las políticas abusivas y el exceso de socios.
+3. Señales de la versión 1: rechazar es más difícil que aceptar (2 clics o más, casillas premarcadas, rechazo oculto o débil), «paga o acepta», número de socios desproporcionado o socios sin finalidades, y política sin información esencial.
+4. El informe muestra la lista agregada y sin repeticiones de la información que el conjunto de socios declara recoger, atribuida y sin inventar nada.
+5. Fuentes: la declaración del CMP o TCF del propio sitio y la lista oficial de proveedores TCF (GVL). El texto de la política **no se lee** por ahora.
+6. La nota resta desde 100 con techos por familia. Una señal no medida no resta y baja la cobertura (nota provisional).
+7. **Peso cero** en la evaluación global al inicio, como Accesibilidad.
+8. Sin doble cómputo con Privacidad ni con Cumplimiento legal. La comparación entre lo declarado y lo observado se queda en esas dimensiones.
+9. Presentación: resumen en lenguaje llano arriba y detalle plegable, legible a 390 y 1440 px por una persona sin conocimientos.
+
+## Decisiones posteriores (2026-12-24, recibidas a través del coordinador)
+
+Sustituyen, donde difieran, a las decisiones anteriores.
+
+10. Solo lo declarado. No se listan sexo ni poder adquisitivo salvo que sean categorías TCF declaradas.
+11. La lista de proveedores TCF se lee **solo de la copia que cargue el CMP del sitio**. Sin descarga propia ni licencia externa. Si no es legible, las señales que dependen de ella quedan «no medida».
+12. «Política sin información esencial» queda sin medir.
+13. **No se publican nombres de socios**, solo recuentos y categorías, mientras no haya otra decisión.
+14. El número de socios **no penaliza** hasta tener datos: solo se informa. Esto suspende esa parte de las decisiones 2 y 3.
+15. Aprobado: la nota mínima actual es 15 (techos que suman 85, sin puntos por número de socios).
+16. Aprobado: sin nombres de socios, solo recuentos y categorías.
+17. Aprobado: la nota de la dimensión se muestra con el aviso «No cuenta en la nota global todavía».
+18. (2026-12-25, encargo recibido a través del coordinador) **No se usa la lista oficial de proveedores TCF (GVL)**, tampoco la copia que cargue el CMP. Sustituye a las decisiones 5 y 11 en lo relativo a la GVL: solo cuenta lo que declaren el sitio o su CMP, atribuido. Sin esa declaración por socio, las señales y la lista que dependen de ella quedan «no medida».
+19. (misma fecha) La dimensión tiene bandera propia, apagada.
+
+## Estado de la implementación
+
+- Pieza 1 (contrato de señales, estados y cálculo): `core/src/public-audit-transparency-v1.ts`.
+- Cuando más abajo se citan la GVL o «copia de la lista», rige la decisión 18.
+
+## Alcance y fuera de alcance
+
+Dentro: señales de forma sobre la página de inicio y su mecanismo de consentimiento; lista agregada de lo declarado; nota de la dimensión y su cobertura.
+
+Fuera:
+
+- Leer o interpretar el texto libre de políticas de privacidad, cookies o condiciones.
+- Comparar lo declarado con lo observado.
+- Opciones de interés legítimo (spec propia).
+- Aceptar, guardar preferencias, contratar o pagar.
+- Comprobar que un socio haya recibido datos.
+- Cuantías, sanciones, preceptos sancionadores y calificaciones de infracción.
+- Información que no figure en la declaración leída. En particular, **la lista TCF no tiene categorías de sexo ni de poder adquisitivo**: el informe no las muestra ni las deduce de «perfiles».
+
+## Origen de los datos
+
+Cada dato publicado conserva su origen:
+
+| Dato | Origen |
+|---|---|
+| Socios que presenta el sitio | Panel del CMP, leído sin guardar, y segmento `disclosedVendors` de la cadena TCF (decodificador de la pieza C de interés legítimo). Se conservan las dos cifras (dictamen #8, bloque A). |
+| Categorías de datos, finalidades y funciones por socio | Copia de la GVL que carga el CMP del sitio durante la visita: los campos `dataDeclaration`, `purposes`, `legIntPurposes`, `specialPurposes`, `features` y `specialFeatures` de esa copia. Sin copia legible, no medido. |
+| Cookies declaradas | Lista de cookies que presenta el CMP. |
+| Clics, capas, casillas y forma de los controles | Observación del navegador en los flujos ya definidos. |
+
+La lectura se hace antes de elegir y en el flujo de rechazo. Nunca se pulsa «Aceptar» ni «Guardar».
+
+## Señales de la versión 1
+
+Los puntos y los techos están **aprobados**. Son criterios propios del método, no obligaciones legales, y no se han calibrado con dominios reales.
+
+| Familia (techo) | Código | Se observa | Resta |
+|---|---|---|---:|
+| A. Publicado y accesible (25) | `TR-A1` | No se localiza enlace a la política de privacidad ni en la página de inicio ni en el aviso. | 20 |
+| | `TR-A2` | El enlace se localiza y el sitio responde con error o documento vacío. Excluye a A1. | 15 |
+| | `TR-A3` | El aviso no ofrece la lista de terceros. | 10 |
+| | `TR-A4` | El aviso no ofrece la lista de cookies. | 5 |
+| B. Claridad de la elección (40) | `TR-B1` | Rechazar exige 2 clics o más que aceptar, o aceptar está en la primera capa y rechazar no, o el rechazo es socio a socio. Son las condiciones del dictamen #8. | 25 |
+| | `TR-B2` | Alguna finalidad no necesaria aparece activada con consentimiento antes de actuar. No cuenta el interés legítimo. | 15 |
+| | `TR-B3` | Aceptar y rechazar están en la misma capa y rechazar es un enlace de texto frente a un botón, o su área visible es menor que la mitad de la de aceptar. | 10 |
+| | `TR-B4` | «Paga o acepta», con todas las condiciones del dictamen #8 (bloque B). Un «indicio» no resta. | 25 |
+| C. Socios declarados (5) | `TR-C2` | La declaración lista al menos un socio sin ninguna finalidad ni finalidad especial. | 5 |
+| D. Información esencial (15) | `TR-D1` | No se identifica al responsable del sitio en el aviso. | 10 |
+| | `TR-D2` | El aviso no indica para qué se usan los datos. | 5 |
+
+**Número de socios (`TR-C1`): dato informativo, sin puntos.** Se publica «Socios declarados en el aviso: N.», sin umbral, comparación ni aviso. No cuenta en la cobertura de la nota. Si el panel y la cadena TCF dan cifras distintas, se publican las dos con su origen. Un umbral solo se propondrá cuando haya datos de dominios reales.
+
+Reglas de medición:
+
+- El área y la forma de `TR-B3` se miden con las cajas renderizadas en 390 y 1440 px. Basta que ocurra en un perfil confirmado en dos cargas independientes.
+- `TR-C2` y la lista agregada exigen la copia legible de la GVL (decisión 11). Sin ella quedan «no medida».
+- `TR-A1` a `TR-A4` exigen una observación completa. Un fallo nuestro, un muro o un bloqueo dejan la señal «no medida».
+- `TR-A2` comprueba la respuesta del enlace; no interpreta el texto.
+- `TR-D1` y `TR-D2`: en la versión 1 solo se miden si el CMP expone ese dato en un campo o control identificado por un adaptador validado. No hay adaptador definido, así que quedan **«no medida»**. No se sustituyen por una lectura de texto libre. Ver preguntas abiertas.
+- Sin mecanismo de consentimiento y sin cookies no necesarias observadas, las familias B y C y las señales A3 y A4 son «no aplica». Sin mecanismo y con cookies no necesarias, B, C, A3 y A4 quedan «no medida»: esa ausencia ya se trata en Cumplimiento legal.
+
+## Cálculo
+
+1. Cada señal queda en un estado: `detected`, `not_detected`, `not_applicable` o `not_measured`.
+2. Por familia: suma de las señales `detected`, limitada al techo.
+3. Nota: `100 − suma de familias`. Los techos suman 85 (25 + 40 + 5 + 15), así que la nota mínima actual es 15.
+4. Cobertura: texto aprobado «N de M comprobaciones resueltas.» (dictamen #16). M no incluye funciones aún no publicadas; `not_applicable` cuenta como resuelta.
+5. Con alguna señal `not_measured`, la nota lleva «Provisional» y «Nota calculada con las comprobaciones que se pudieron evaluar.»
+6. Si ninguna señal está `detected` ni `not_detected`, no hay nota: «Sin nota».
+7. La dimensión no tiene topes, no concede ni retira el sello y no aparece como incumplimiento.
+
+Mientras `TR-D1` y `TR-D2` no tengan adaptador, todo informe con aviso será provisional.
+
+## Sin doble cómputo
+
+- La dimensión tiene peso cero: no modifica la evaluación global, sus topes ni las notas de Privacidad y Cumplimiento legal.
+- No crea hallazgos ni candidatos legales. Los candidatos de «esfuerzo de rechazo» y «paga o acepta» conservan su título y texto aprobados y se muestran **una sola vez**. Transparencia resta por el hecho medido y enlaza al mismo bloque.
+- Una política o información ausente que ya sea un incumplimiento informativo acreditado mantiene allí su tope; Transparencia no añade ninguno.
+- Lo que un sitio declara frente a lo que hace (cookies mal clasificadas, rastreo antes de elegir o tras rechazar) no puntúa aquí.
+- Dentro de la dimensión, un mismo hecho resta una vez: `TR-B3` no se aplica si rechazar no está en la primera capa (ya es `TR-B1`); `TR-A1` excluye a `TR-A2`; con `TR-B4` detectado no se aplica `TR-B1` (dictamen #8: el muro de pago se evalúa por su regla).
+- **Condición para dar peso mayor que cero:** los grupos que compartan evidencia con Privacidad o Legal cuentan una sola vez en la global (dictamen #34 E1; módulo `core/src/public-audit-shared-evidence-penalty-v1.ts` como base) y se revisa la regla «candidato: 0 puntos» del dictamen #13.
+
+## Lista agregada de lo declarado
+
+- Unión sin repeticiones, por identificador de categoría, de lo que declara cada socio presentado por el sitio. Los socios se deduplican por identificador TCF; sin identificador, por nombre exacto.
+- Cada categoría indica cuántos socios la declaran. No se publican nombres ni identificadores de socios (decisión 13).
+- Los socios marcados como eliminados en la versión usada no se muestran. Un socio presentado sin datos en la fuente cuenta en el total y figura como «sin información declarada».
+- Una categoría desconocida por nuestra tabla no se traduce ni se descarta: figura como «Categoría no reconocida (número N)» y marca la lista como incompleta.
+- Si la lista es parcial, se dice. Lista vacía por fallo de lectura nunca significa «no recogen datos».
+
+### Etiquetas en lenguaje llano
+
+El nombre oficial en inglés se muestra en el detalle junto a la etiqueta. Fuente de los nombres: TCF Policies, versión 2026-05-29.5.0.b, apéndice A.
+
+| Categoría TCF | Nombre oficial | Etiqueta | Icono |
+|---|---|---|---|
+| 1 | IP addresses | Tu dirección IP | globo |
+| 2 | Device characteristics | Cómo es tu dispositivo (sistema, idioma, pantalla…) | dispositivo |
+| 3 | Device identifiers | Un código que identifica tu dispositivo o navegador | etiqueta |
+| 4 | Probabilistic identifiers | Un identificador aproximado creado a partir de las características de tu conexión y tu dispositivo | huella |
+| 5 | Authentication-derived identifiers | Un identificador creado con tus datos de acceso (correo o teléfono) | llave |
+| 6 | Browsing and interaction data | Lo que ves, buscas y pulsas | cursor |
+| 7 | User-provided data | Datos que tú escribes en formularios o al registrarte | formulario |
+| 8 | Non-precise location data | Tu zona aproximada | mapa |
+| 9 | Precise location data | Tu ubicación precisa (menos de 500 metros) | marcador |
+| 10 | Users’ profiles | Perfiles sobre tus intereses o características | persona |
+| 11 | Privacy choices | Tus decisiones de privacidad | escudo |
+
+Acciones declaradas, en un grupo aparte «También declaran que pueden:»:
+
+| Función TCF | Etiqueta |
+|---|---|
+| Feature 1 | Juntar estos datos con otros que vienen de fuera de este sitio |
+| Feature 2 | Relacionar varios de tus dispositivos |
+| Feature 3 | Reconocer tu dispositivo por la información que envía automáticamente |
+| Special Feature 1 | Usar tu ubicación precisa |
+| Special Feature 2 | Pedir datos técnicos a tu dispositivo para reconocerlo («huella del dispositivo») |
+
+## Presentación
+
+Orden en el informe: nota y cobertura, resumen, señales, detalle plegable. Junto a la nota, siempre que se muestre: «No cuenta en la nota global todavía».
+
+### Resumen
+
+> **Los socios que declara este sitio pueden recoger:**
+> (rejilla de iconos con su etiqueta; solo las categorías declaradas)
+>
+> **Socios declarados en el aviso: N.**
+>
+> Es lo que se declara en el aviso de este sitio y en la información de sus socios. No hemos comprobado que hayan recibido tus datos.
+>
+> Fuente: aviso de consentimiento de este sitio (FECHA) y la lista de proveedores TCF que carga ese aviso, versión V.
+
+Sin copia legible de la lista no se muestra la rejilla: solo el número de socios, si se conoce, con fuente «aviso de consentimiento de este sitio (FECHA)».
+
+Estados sin lista:
+
+- «Este aviso no presenta una lista de socios en lo que hemos examinado.»
+- «No hemos podido leer la declaración de socios de este sitio.»
+- «La lista puede estar incompleta: no tenemos información de N de M socios.»
+
+### Señales detectadas (título y frase)
+
+| Código | Título | Frase |
+|---|---|---|
+| `TR-A1` | No encontramos la política de privacidad | No hemos localizado un enlace en la página de inicio ni en el aviso. |
+| `TR-A2` | La política de privacidad no se abrió | El enlace respondió con un error o sin contenido en la fecha indicada. |
+| `TR-A3` | El aviso no muestra la lista de terceros | En el aviso examinado no hemos localizado dónde consultarla. |
+| `TR-A4` | El aviso no muestra la lista de cookies | En el aviso examinado no hemos localizado dónde consultarla. |
+| `TR-B1` | Rechazar cuesta más que aceptar | Aceptar: X clics. Rechazar: Y clics. |
+| `TR-B2` | Hay opciones ya activadas | El panel presenta N finalidades activadas antes de elegir. |
+| `TR-B3` | El botón de rechazar se ve menos | Aceptar y rechazar no se presentan con el mismo tamaño o formato. |
+| `TR-B4` | Hay que aceptar el seguimiento o pagar | No hemos localizado una opción gratuita sin seguimiento en el recorrido analizado. |
+| `TR-C2` | Socios sin finalidad declarada | N socios figuran sin ninguna finalidad. |
+| `TR-D1` | No se identifica al responsable en el aviso | En el aviso examinado no figura quién responde del sitio. |
+| `TR-D2` | El aviso no explica para qué usa los datos | No hemos localizado las finalidades en el aviso examinado. |
+
+### Detalle plegable
+
+- Un desplegable por categoría, cerrado por defecto: etiqueta, nombre oficial, «N de M socios lo declaran» y fuente. Sin nombres de socios.
+- El contenido abierto no desborda la página.
+
+### Reglas editoriales
+
+- Solo lo declarado, atribuido y con evidencia. Se usa «declara», «presenta», «hemos observado».
+- No se imputan hechos no comprobados ni intención.
+- Prohibido en todo texto publicado: «ilegal», «vende datos», «abusivo», «engañoso», «dark pattern», «cumple», cuantías y sanciones. El texto aprobado de los candidatos legales no se altera.
+- No se usa ningún logotipo de IAB ni del CMP.
+
+### Adaptación a 390 y 1440 px
+
+- 390 px: iconos en dos columnas, sin tablas ni desplazamiento horizontal (`scrollWidth === innerWidth`).
+- 1440 px: iconos en cuatro columnas o más.
+- El icono nunca es la única información; lleva texto y alternativa. El color no es el único indicador.
+- Los desplegables funcionan con teclado.
+
+## GVL: términos, coste, privacidad y forma de lectura
+
+Revisado el 2026-12-24 solo con documentación pública. **No se ha descargado la lista.** Conforme a la norma 9, no es una dependencia del proyecto hasta que el desarrollador la autorice.
+
+Documentos:
+
+- Términos: <https://iabeurope.eu/wp-content/uploads/2027_IABEurope_TransparencyConsentFramework_TermsConditions.docx.pdf> (la página de recursos lo fecha en diciembre de 2026; el PDF no indica fecha de efecto).
+- Políticas: <https://iabeurope.eu/iab-europe-transparency-consent-framework-policies/> (versión 2026-05-29.5.0.b; revisadas en parte).
+- Formatos: <https://github.com/InteractiveAdvertisingBureau/GDPR-Transparency-and-Consent-Framework/blob/master/TCFv2/IAB%20Tech%20Lab%20-%20Consent%20string%20and%20vendor%20list%20formats%20v2.md>.
+
+| Aspecto | Lo que consta |
+|---|---|
+| Quién firma los términos | Proveedores y CMP participantes (§1.c). DesarrolloSeguro no es ninguna de las dos cosas. |
+| Licencia | §8.a reserva a IAB Europe e IAB Tech Lab todos los derechos sobre el marco, incluida la GVL. La licencia abierta cubre las especificaciones (CC BY 3.0 en el documento de formatos), **no se ha localizado una para el contenido de la lista**. §8.b no da licencia sobre nombres ni marcas. |
+| Uso permitido | §5.a.v limita el uso del marco por participantes a transparencia y bases jurídicas. Nada dice sobre un tercero que lea la lista para informar. |
+| Visibilidad | §4.f: la lista se publica en un sitio visible al público. Visible no equivale a licencia de reutilización. |
+| Coste | No consta cuota por consultar. Participar cuesta 1.575 € al año por proveedor, y 1.575 € o 2.075 € por CMP (§6.a). |
+| Descarga | Prohibidas las peticiones desde el navegador; solo desde servidor. Se cachea según `max-age`, no más ni menos. Versión nueva semanal; hay archivos por versión. La entidad gestora dice vigilar el uso y puede bloquear. |
+| Cookies, registros y telemetría de `vendor-list.consensu.org` | No se ha encontrado documentación. Descargar expone como mínimo la IP, la fecha y el agente de usuario del servidor. |
+
+Sin confirmar:
+
+1. Permiso para que un no participante use, guarde o republique nombres y declaraciones.
+2. Derechos sobre la base de datos.
+3. Cookies, retención de registros y telemetría del dominio de descarga.
+4. Si la regla de caché obliga también a no participantes y cómo encaja con conservar evidencia por informe.
+5. El resto de las políticas no leído (la página se revisó en parte).
+
+**Forma de lectura decidida (decisión 11):** la copia de la lista que el propio CMP carga durante la visita ya auditada. No se añade ninguna petición, no hay descarga propia desde el servidor ni desde el navegador de la persona usuaria, y no se pide licencia externa. El repositorio no incluye la lista, el informe no la republica y la web no carga nada de terceros.
+
+No está confirmado que los CMP carguen la lista en un formato legible; donde no ocurra, el resultado es «no medida». No descargarla no resuelve los puntos 1 y 2: el informe publica recuentos y categorías derivados de ella, sin permiso de reutilización confirmado.
+
+## Evidencia
+
+Por informe: origen y fecha de cada dato, versión de la lista, recuentos de socios, identificadores de categorías y funciones, clics y capas, medidas de los controles y estado de cada señal. Los identificadores de socio se usan para deduplicar y no se publican. No se guardan copias de la lista, cadenas TCF completas, valores de cookies ni identificadores de la persona usuaria. Retención: la del dictamen #8.
+
+## Relación con decisiones anteriores
+
+- **Número de proveedores.** Se mantiene la respuesta Q10 del desarrollador: dato sin comparación ni efecto en la nota (decisión 14).
+- **Magnitudes internas del dictamen #4.** Los recuentos de socios enumerados, activados, con interés legítimo o contactados siguen sin publicarse.
+- **Informe V2.** Al implementar, «Transparencia» deja de mostrarse como «Previsto» en [`public-audit-v2-report-ui.md`](public-audit-v2-report-ui.md); ese cambio y el de la spec de puntuación van con su código.
+
+## Criterios de aceptación
+
+1. Con dos socios que declaran la misma categoría, el resumen la muestra una vez y el detalle dice «2 de M».
+2. Ninguna categoría aparece sin al menos un socio y una fuente que la declaren. Ningún texto, atributo ni dato del informe público contiene nombres o identificadores de socios.
+3. Una categoría desconocida no se traduce ni desaparece.
+4. La nota es la misma con 1 socio que con 1.000; solo cambia el número informado.
+5. Una familia nunca resta más que su techo.
+6. Una señal `not_measured` no resta, baja la cobertura y marca «Provisional».
+7. La evaluación global, sus topes y las otras dimensiones son idénticas con la dimensión activada y desactivada.
+8. Rechazar fuera de la primera capa resta por `TR-B1` y no además por `TR-B3`.
+9. Ningún texto contiene los términos prohibidos; una prueba de presentación lo verifica.
+10. A 390 y 1440 px no hay desplazamiento horizontal y cada icono tiene texto.
+11. La nota de la dimensión, cuando se muestra, lleva «No cuenta en la nota global todavía».
+12. La auditoría no pulsa «Aceptar» ni «Guardar» y no hace peticiones a terceros que la visita no hiciera .
+
+## Troceo propuesto
+
+1. Contrato de señales, estados y cálculo (módulo puro).
+2. Agregador de la declaración (módulo puro, entradas sintéticas). Depende de 1.
+3. Lectura del número de socios y de la copia de la lista que carga el CMP. Depende de 2 y de las piezas A y C de interés legítimo.
+4. Señales de la familia B. Depende de los bloques A y B de prácticas abusivas; `TR-B2` y `TR-B3` son nuevas.
+5. Señales de las familias A y C. Depende de 1 y 3.
+6. Presentación y textos. Depende de 1 y 2.
+7. Recogida de datos y calibración con dominios reales antes de cualquier peso mayor que cero o umbral de socios.
+
+## Preguntas abiertas
+
+Ninguna bloquea la versión 1. Quedan para más adelante:
+
+1. Umbral de socios: pendiente de datos (decisión 14).
+2. Publicar nombres de socios exigiría una decisión nueva (decisiones 13 y 16).

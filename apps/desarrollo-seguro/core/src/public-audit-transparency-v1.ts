@@ -1,0 +1,196 @@
+/**
+ * Dimensión Transparencia (spec agentic-guidelines/desarrollo-seguro/public-audit-v2-transparency.md): contrato cerrado de
+ * lo que se publica y cálculo de su nota propia. Peso cero: este módulo no lee ni modifica la nota global, la rúbrica ni
+ * la cobertura del informe. No admite nombres, identificadores de socios ni texto libre.
+ */
+
+export const PUBLIC_AUDIT_TRANSPARENCY_VERSION_V1 = "public-audit-transparency-v1" as const;
+
+/** `TR-C1` (número de socios) no está: es un dato informativo sin puntos. */
+export const PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1 = [
+  "TR-A1", "TR-A2", "TR-A3", "TR-A4", "TR-B1", "TR-B2", "TR-B3", "TR-B4", "TR-C2", "TR-D1", "TR-D2",
+] as const;
+export type PublicAuditTransparencySignalCodeV1 = (typeof PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1)[number];
+
+export const PUBLIC_AUDIT_TRANSPARENCY_POINTS_V1: Readonly<Record<PublicAuditTransparencySignalCodeV1, number>> = {
+  "TR-A1": 20, "TR-A2": 15, "TR-A3": 10, "TR-A4": 5, "TR-B1": 25, "TR-B2": 15, "TR-B3": 10, "TR-B4": 25,
+  "TR-C2": 5, "TR-D1": 10, "TR-D2": 5,
+};
+
+export const PUBLIC_AUDIT_TRANSPARENCY_FAMILIES_V1 = [
+  { family: "A", ceiling: 25, codes: ["TR-A1", "TR-A2", "TR-A3", "TR-A4"] },
+  { family: "B", ceiling: 40, codes: ["TR-B1", "TR-B2", "TR-B3", "TR-B4"] },
+  { family: "C", ceiling: 5, codes: ["TR-C2"] },
+  { family: "D", ceiling: 15, codes: ["TR-D1", "TR-D2"] },
+] as const;
+
+export const PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_STATES_V1 = [
+  "detected", "not_detected", "not_applicable", "not_measured",
+] as const;
+export type PublicAuditTransparencySignalStateV1 = (typeof PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_STATES_V1)[number];
+
+export type PublicAuditTransparencySignalV1 = {
+  code: PublicAuditTransparencySignalCodeV1;
+  state: PublicAuditTransparencySignalStateV1;
+  /** Solo en `TR-B1` detectada. */
+  clicks?: { accept: number; reject: number; rejectOnFirstLayer: boolean };
+  /** Solo en `TR-B2` (finalidades activadas) y `TR-C2` (socios sin finalidad) detectadas. */
+  count?: number;
+};
+
+export const PUBLIC_AUDIT_TRANSPARENCY_CATEGORY_GROUPS_V1 = ["data", "feature", "special_feature"] as const;
+export type PublicAuditTransparencyCategoryGroupV1 = (typeof PUBLIC_AUDIT_TRANSPARENCY_CATEGORY_GROUPS_V1)[number];
+
+export type PublicAuditTransparencyCategoryV1 = {
+  group: PublicAuditTransparencyCategoryGroupV1;
+  id: number;
+  partners: number;
+};
+
+export type PublicAuditTransparencyPartnerListV1 = {
+  total: number;
+  withoutInformation: number;
+  incomplete: boolean;
+  categories: PublicAuditTransparencyCategoryV1[];
+};
+
+/** Lo declarado por el sitio o su CMP en el aviso. Ningún dato procede de una lista externa. */
+export type PublicAuditTransparencyDeclarationV1 = {
+  partnerCounts: { panel: number | null; tcfString: number | null };
+  listStatus: "read" | "not_presented" | "unreadable";
+  list: PublicAuditTransparencyPartnerListV1 | null;
+};
+
+export type PublicAuditTransparencyMeasurementV1 = {
+  measurementVersion: typeof PUBLIC_AUDIT_TRANSPARENCY_VERSION_V1;
+  observedAt: string;
+  signals: PublicAuditTransparencySignalV1[];
+  declaration: PublicAuditTransparencyDeclarationV1 | null;
+};
+
+export type PublicAuditTransparencyResultV1 = {
+  /** `null`: ninguna señal observada («Sin nota»). */
+  score: number | null;
+  provisional: boolean;
+  coverage: { resolved: number; total: number };
+  /** Señales que restan y se muestran, sin las que repiten un hecho ya contado. */
+  applied: PublicAuditTransparencySignalCodeV1[];
+};
+
+export function calculatePublicAuditTransparencyV1(
+  signals: readonly PublicAuditTransparencySignalV1[],
+): PublicAuditTransparencyResultV1 {
+  const detected = new Map(signals.filter(({ state }) => state === "detected").map((signal) => [signal.code, signal]));
+  const repeated = (code: PublicAuditTransparencySignalCodeV1): boolean =>
+    code === "TR-A2" && detected.has("TR-A1") ||
+    code === "TR-B1" && detected.has("TR-B4") ||
+    code === "TR-B3" && detected.get("TR-B1")?.clicks?.rejectOnFirstLayer === false;
+  const applied = PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.filter((code) => detected.has(code) && !repeated(code));
+  const subtracted = PUBLIC_AUDIT_TRANSPARENCY_FAMILIES_V1.reduce((total, { ceiling, codes }) => {
+    const points = applied.filter((code) => (codes as readonly string[]).includes(code))
+      .reduce((sum, code) => sum + PUBLIC_AUDIT_TRANSPARENCY_POINTS_V1[code], 0);
+    return total + Math.min(points, ceiling);
+  }, 0);
+  const observed = signals.some(({ state }) => state === "detected" || state === "not_detected");
+  const resolved = signals.filter(({ state }) => state !== "not_measured").length;
+  return {
+    score: observed ? 100 - subtracted : null,
+    provisional: resolved < signals.length,
+    coverage: { resolved, total: signals.length },
+    applied,
+  };
+}
+
+const MAX_COUNT = 100_000;
+const MAX_CATEGORIES = 64;
+
+export function parsePublicAuditTransparencyMeasurementV1(input: unknown): PublicAuditTransparencyMeasurementV1 {
+  const value = record(input, ["measurementVersion", "observedAt", "signals", "declaration"]);
+  if (value.measurementVersion !== PUBLIC_AUDIT_TRANSPARENCY_VERSION_V1 || !isCanonicalUtc(value.observedAt) ||
+      !Array.isArray(value.signals) || value.signals.length !== PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.length) invalid();
+  return {
+    measurementVersion: PUBLIC_AUDIT_TRANSPARENCY_VERSION_V1,
+    observedAt: value.observedAt,
+    signals: value.signals.map((signal, index) => parseSignal(signal, PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1[index]!)),
+    declaration: value.declaration === null ? null : parseDeclaration(value.declaration),
+  };
+}
+
+function parseSignal(input: unknown, code: PublicAuditTransparencySignalCodeV1): PublicAuditTransparencySignalV1 {
+  const state = isRecord(input) ? input.state : null;
+  if (!isOneOf(PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_STATES_V1, state)) invalid();
+  const detail = state !== "detected" ? null : code === "TR-B1" ? "clicks" : code === "TR-B2" || code === "TR-C2" ? "count" : null;
+  const value = record(input, detail === null ? ["code", "state"] : ["code", "state", detail]);
+  if (value.code !== code) invalid();
+  if (detail === "count") return { code, state, count: integer(value.count, 1) };
+  if (detail === "clicks") {
+    const clicks = record(value.clicks, ["accept", "reject", "rejectOnFirstLayer"]);
+    if (typeof clicks.rejectOnFirstLayer !== "boolean") invalid();
+    return { code, state, clicks: {
+      accept: integer(clicks.accept, 1), reject: integer(clicks.reject, 1), rejectOnFirstLayer: clicks.rejectOnFirstLayer,
+    } };
+  }
+  return { code, state };
+}
+
+function parseDeclaration(input: unknown): PublicAuditTransparencyDeclarationV1 {
+  const value = record(input, ["partnerCounts", "listStatus", "list"]);
+  const counts = record(value.partnerCounts, ["panel", "tcfString"]);
+  if (!isOneOf(["read", "not_presented", "unreadable"] as const, value.listStatus) ||
+      (value.listStatus === "read") !== (value.list !== null)) invalid();
+  return {
+    partnerCounts: {
+      panel: counts.panel === null ? null : integer(counts.panel, 0),
+      tcfString: counts.tcfString === null ? null : integer(counts.tcfString, 0),
+    },
+    listStatus: value.listStatus,
+    list: value.list === null ? null : parseList(value.list),
+  };
+}
+
+function parseList(input: unknown): PublicAuditTransparencyPartnerListV1 {
+  const value = record(input, ["total", "withoutInformation", "incomplete", "categories"]);
+  const total = integer(value.total, 1);
+  const withoutInformation = integer(value.withoutInformation, 0);
+  if (typeof value.incomplete !== "boolean" || withoutInformation > total || !Array.isArray(value.categories) ||
+      value.categories.length > MAX_CATEGORIES) invalid();
+  const seen = new Set<string>();
+  const categories = value.categories.map((entry) => {
+    const category = record(entry, ["group", "id", "partners"]);
+    if (!isOneOf(PUBLIC_AUDIT_TRANSPARENCY_CATEGORY_GROUPS_V1, category.group)) invalid();
+    const parsed = { group: category.group, id: integer(category.id, 1), partners: integer(category.partners, 1) };
+    const key = `${parsed.group}:${parsed.id}`;
+    if (parsed.partners > total || seen.has(key)) invalid();
+    seen.add(key);
+    return parsed;
+  });
+  return { total, withoutInformation, incomplete: value.incomplete, categories };
+}
+
+function record(input: unknown, keys: readonly string[]): Record<string, unknown> {
+  if (!isRecord(input) || Reflect.ownKeys(input).length !== keys.length || !keys.every((key) => Object.hasOwn(input, key))) invalid();
+  return input;
+}
+
+function isRecord(input: unknown): input is Record<string, unknown> {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) return false;
+  const prototype = Object.getPrototypeOf(input);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function integer(input: unknown, minimum: number): number {
+  if (typeof input !== "number" || !Number.isSafeInteger(input) || input < minimum || input > MAX_COUNT) invalid();
+  return input;
+}
+
+function isOneOf<T extends string>(list: readonly T[], value: unknown): value is T {
+  return typeof value === "string" && (list as readonly string[]).includes(value);
+}
+
+function isCanonicalUtc(input: unknown): input is string {
+  return typeof input === "string" && !Number.isNaN(Date.parse(input)) && new Date(input).toISOString() === input;
+}
+
+function invalid(): never {
+  throw new Error("invalid_public_audit_transparency_v1");
+}

@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+import {
+  PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1,
+  calculatePublicAuditTransparencyV1,
+  parsePublicAuditTransparencyMeasurementV1,
+  type PublicAuditTransparencySignalCodeV1,
+  type PublicAuditTransparencySignalV1,
+} from "./public-audit-transparency-v1.js";
+
+type Overrides = Partial<Record<PublicAuditTransparencySignalCodeV1, PublicAuditTransparencySignalV1>>;
+
+const signals = (overrides: Overrides = {}, state: "not_detected" | "not_measured" | "not_applicable" = "not_detected") =>
+  PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map((code) => overrides[code] ?? ({ code, state }));
+const hit = (code: PublicAuditTransparencySignalCodeV1): PublicAuditTransparencySignalV1 => {
+  if (code === "TR-B1") return { code, state: "detected", clicks: { accept: 1, reject: 3, rejectOnFirstLayer: false } };
+  if (code === "TR-B2" || code === "TR-C2") return { code, state: "detected", count: 2 };
+  return { code, state: "detected" };
+};
+const only = (...codes: PublicAuditTransparencySignalCodeV1[]) =>
+  signals(Object.fromEntries(codes.map((code) => [code, hit(code)])) as Overrides);
+
+describe("cálculo de Transparencia (spec TR1)", () => {
+  it.each([
+    ["TR-A1", 20], ["TR-A2", 15], ["TR-A3", 10], ["TR-A4", 5], ["TR-B1", 25], ["TR-B2", 15],
+    ["TR-B3", 10], ["TR-B4", 25], ["TR-C2", 5], ["TR-D1", 10], ["TR-D2", 5],
+  ] as const)("%s resta %i", (code, points) => {
+    expect(calculatePublicAuditTransparencyV1(only(code)).score).toBe(100 - points);
+  });
+
+  it("ninguna familia resta más que su techo y la nota mínima es 15", () => {
+    expect(calculatePublicAuditTransparencyV1(only("TR-A1", "TR-A3", "TR-A4")).score).toBe(75);
+    expect(calculatePublicAuditTransparencyV1(only("TR-B2", "TR-B3", "TR-B4")).score).toBe(60);
+    expect(calculatePublicAuditTransparencyV1(PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map(hit)).score).toBe(15);
+  });
+
+  it("un mismo hecho resta una vez", () => {
+    expect(calculatePublicAuditTransparencyV1(only("TR-A1", "TR-A2")).applied).toEqual(["TR-A1"]);
+    expect(calculatePublicAuditTransparencyV1(only("TR-B1", "TR-B4")).applied).toEqual(["TR-B4"]);
+    expect(calculatePublicAuditTransparencyV1(only("TR-B1", "TR-B3")).applied).toEqual(["TR-B1"]);
+    const sameLayer = signals({
+      "TR-B1": { code: "TR-B1", state: "detected", clicks: { accept: 1, reject: 3, rejectOnFirstLayer: true } },
+      "TR-B3": hit("TR-B3"),
+    });
+    expect(calculatePublicAuditTransparencyV1(sameLayer).applied).toEqual(["TR-B1", "TR-B3"]);
+  });
+
+  it("una señal no medida no resta, baja la cobertura y marca provisional", () => {
+    const result = calculatePublicAuditTransparencyV1(signals({
+      "TR-D1": { code: "TR-D1", state: "not_measured" }, "TR-D2": { code: "TR-D2", state: "not_measured" },
+    }));
+    expect(result).toMatchObject({ score: 100, provisional: true, coverage: { resolved: 9, total: 11 } });
+  });
+
+  it("no aplica cuenta como resuelta; sin ninguna señal observada no hay nota", () => {
+    expect(calculatePublicAuditTransparencyV1(signals())).toMatchObject({ provisional: false, coverage: { resolved: 11, total: 11 } });
+    expect(calculatePublicAuditTransparencyV1(signals({}, "not_measured")).score).toBeNull();
+    expect(calculatePublicAuditTransparencyV1(signals({}, "not_applicable")).score).toBeNull();
+  });
+});
+
+const measurement = (extra: Record<string, unknown> = {}) => ({
+  measurementVersion: "public-audit-transparency-v1",
+  observedAt: "2026-12-25T10:00:00.000Z",
+  signals: signals(),
+  declaration: {
+    partnerCounts: { panel: 3, tcfString: null },
+    listStatus: "read",
+    list: { total: 3, withoutInformation: 1, incomplete: false, categories: [{ group: "data", id: 1, partners: 2 }] },
+  },
+  ...extra,
+});
+
+describe("contrato publicado de Transparencia", () => {
+  it("admite la forma cerrada y la declaración ausente", () => {
+    expect(parsePublicAuditTransparencyMeasurementV1(measurement())).toEqual(measurement());
+    expect(parsePublicAuditTransparencyMeasurementV1(measurement({ declaration: null })).declaration).toBeNull();
+  });
+
+  it("el número de socios no cambia la nota", () => {
+    const score = (partners: number) => calculatePublicAuditTransparencyV1(parsePublicAuditTransparencyMeasurementV1(measurement({
+      declaration: { partnerCounts: { panel: partners, tcfString: null }, listStatus: "not_presented", list: null },
+    })).signals).score;
+    expect(score(1)).toBe(score(1000));
+  });
+
+  it.each([
+    ["clave extra", measurement({ partnerNames: ["Ejemplo"] })],
+    ["nombre dentro de una categoría", measurement({ declaration: { partnerCounts: { panel: 1, tcfString: null }, listStatus: "read",
+      list: { total: 1, withoutInformation: 0, incomplete: false, categories: [{ group: "data", id: 1, partners: 1, names: ["x"] }] } } })],
+    ["categoría sin socios", measurement({ declaration: { partnerCounts: { panel: 1, tcfString: null }, listStatus: "read",
+      list: { total: 1, withoutInformation: 0, incomplete: false, categories: [{ group: "data", id: 1, partners: 0 }] } } })],
+    ["más socios que el total", measurement({ declaration: { partnerCounts: { panel: 1, tcfString: null }, listStatus: "read",
+      list: { total: 1, withoutInformation: 0, incomplete: false, categories: [{ group: "data", id: 1, partners: 2 }] } } })],
+    ["lista sin lectura", measurement({ declaration: { partnerCounts: { panel: 1, tcfString: null }, listStatus: "unreadable",
+      list: { total: 1, withoutInformation: 0, incomplete: false, categories: [] } } })],
+    ["falta una señal", measurement({ signals: signals().slice(1) })],
+    ["detectada sin su recuento", measurement({ signals: signals({ "TR-B2": { code: "TR-B2", state: "detected" } }) })],
+    ["fecha no canónica", measurement({ observedAt: "2026-12-25" })],
+  ])("rechaza %s", (_name, input) => {
+    expect(() => parsePublicAuditTransparencyMeasurementV1(input)).toThrow("invalid_public_audit_transparency_v1");
+  });
+});
