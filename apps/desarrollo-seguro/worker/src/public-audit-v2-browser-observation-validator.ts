@@ -375,6 +375,13 @@ function afterRejectIssues(value: unknown, cookielessRequested: boolean, legitim
   if (!isRecord(value)) return ["after_reject_shape_invalid"];
   if (!AFTER_REJECT_STATUS_VALUES.includes(value.status)) return ["after_reject_status_invalid"];
   if (value.status !== "applied") {
+    if (Object.hasOwn(value, "equivalentOption")) {
+      const { equivalentOption, ...rest } = value;
+      const allowed = value.status === "control_not_found" || value.status === "control_ambiguous";
+      return allowed && equivalentOptionIsValid(equivalentOption)
+        ? afterRejectIssues(rest, cookielessRequested, legitimateInterestRequested)
+        : ["after_reject_shape_invalid"];
+    }
     // INCREJ: el motivo del clic (`causeCode`) solo con clic no aplicado o incierto, y solo si está en el vocabulario cerrado.
     if (Object.hasOwn(value, "causeCode")) {
       const onClick = value.status === "click_not_applied" || value.status === "click_uncertain";
@@ -413,6 +420,24 @@ function afterRejectIssues(value: unknown, cookielessRequested: boolean, legitim
   checkList(value.thirdPartyRequests, MAX_THIRD_PARTY_REQUESTS, "third_party_requests", isThirdPartyRequest, issues);
   checkPageLoad("observed", value.pageLoad, value.pendingRequestCount, issues);
   return [...issues];
+}
+
+const EQUIVALENT_KEYS = ["kind", "buttonLabel", "layer", "exclusionsExplained", "explanationText", "outcome"] as const;
+
+/** Opción equivalente: forma estricta, textos acotados y la lectura con las mismas reglas que tras rechazar. */
+function equivalentOptionIsValid(value: unknown): boolean {
+  if (!isRecord(value) || !hasExactKeys(value, EQUIVALENT_KEYS)) return false;
+  const { kind, buttonLabel, layer, exclusionsExplained, explanationText, outcome } = value;
+  const text = (input: unknown, max: number): boolean => typeof input === "string" && input.length > 0 && input.length <= max;
+  if ((kind !== "technical_only" && kind !== "functional_only") || (layer !== "first" && layer !== "second")) return false;
+  if (!text(buttonLabel, 128) || (explanationText !== null && !text(explanationText, 300))) return false;
+  if (exclusionsExplained !== "yes" && exclusionsExplained !== "no" && exclusionsExplained !== "undetermined") return false;
+  if (!isRecord(outcome)) return false;
+  if (outcome.status !== "applied") {
+    return ["click_not_applied", "click_uncertain", "reading_failed"].includes(outcome.status as string) &&
+      hasExactKeys(outcome, AFTER_REJECT_NON_APPLIED_KEYS);
+  }
+  return afterRejectIssues(outcome, false, false).length === 0;
 }
 
 /** Tras rechazar solo cabe la prueba «almacenado» (proveedor `stored`), con el estado y la coherencia de la medición. */

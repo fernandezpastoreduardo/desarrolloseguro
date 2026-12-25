@@ -222,4 +222,29 @@ export type PublicAuditV2AfterReject =
       ambiguity?: PublicAuditV2RejectAmbiguityDetail;
       /** Solo con `click_not_applied` o `click_uncertain` (INCREJ): motivo cerrado de la acción de clic. */
       causeCode?: PublicAuditV2ControlActionCause;
+      /**
+       * Solo con `control_not_found` o `control_ambiguous`: sin rechazo, se seleccionó «solo técnicas» o «solo funcionales».
+       * El estado no cambia: nunca es un rechazo aplicado.
+       */
+      equivalentOption?: PublicAuditV2EquivalentOption;
     };
+
+/** Opción equivalente seleccionada y lo leído después. */
+export type PublicAuditV2EquivalentOption = {
+  kind: "technical_only" | "functional_only";
+  buttonLabel: string;
+  layer: "first" | "second";
+  exclusionsExplained: "yes" | "no" | "undetermined";
+  explanationText: string | null;
+  outcome:
+    | {
+        status: "applied";
+        observedAt: string;
+        cookies: PublicAuditV2BrowserCookie[];
+        webStorage: PublicAuditV2BrowserWebStorageEntry[];
+        thirdPartyRequests: PublicAuditV2BrowserThirdPartyRequest[];
+        pageLoad: PublicAuditV2BrowserPageLoad;
+        pendingRequestCount: number;
+      }
+    | { status: "click_not_applied" | "click_uncertain" | "reading_failed" };
+};
