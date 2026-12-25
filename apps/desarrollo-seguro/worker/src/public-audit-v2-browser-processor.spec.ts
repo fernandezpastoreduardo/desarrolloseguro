@@ -531,6 +531,28 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
     expect(onProgress).toHaveBeenCalledWith({ stage: "capture", code: "completed" });
   });
 
+  it("publishes the load cause when the wait ran out, without changing score, status or stages (dictamen 16, C4)", async () => {
+    const run = async (changes: Partial<PublicAuditV2BrowserObservation>) => {
+      const { instance } = processor({ observe: async () => observed({ pageLoad: "incomplete", pendingRequestCount: 2, ...changes }) });
+      const result = await instance.execute(CLAIM, signal());
+      if (result.outcome === "failed") throw new Error("analysis_failed");
+      return result.report as Record<string, unknown>;
+    };
+    const plain = await run({});
+    const timedOut = await run({ loadTimedOut: true });
+    expect(plain).not.toHaveProperty("pageLoadCauseCode");
+    expect(timedOut.pageLoadCauseCode).toBe("page_load_incomplete");
+    // Los identificadores de hallazgo son aleatorios en cada ejecución.
+    const withoutIds = (value: unknown) => JSON.stringify(value)
+      .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gu, "id");
+    for (const key of ["score", "rubric", "status", "findings", "summaryCode"]) expect(withoutIds(timedOut[key])).toBe(withoutIds(plain[key]));
+    const stagesOf = (report: Record<string, unknown>) => (report.timeline as Array<{ stage: string; state: string; causeCode?: string }>)
+      .map(({ stage, state, causeCode }) => [stage, state, causeCode]);
+    expect(stagesOf(timedOut)).toEqual(stagesOf(plain));
+    // Sin las estadísticas del proxy no consta que la espera se agotara por tiempo: se conserva solo la causa que ya había.
+    expect(await run({ loadTimedOut: true, egressUnverified: true })).not.toHaveProperty("pageLoadCauseCode");
+  });
+
   it("publishes the network report when the observer has already kept one cookie per name and domain", async () => {
     const { instance } = processor({
       observe: async () => observed({

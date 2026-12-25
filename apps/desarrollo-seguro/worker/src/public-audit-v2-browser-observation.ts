@@ -566,6 +566,7 @@ export async function observePublicAuditV2BeforeChoice(
       observedAt: now().toISOString(),
       pageLoad,
       pendingRequestCount,
+      ...(quiet !== "complete" && statusCode < 400 ? { loadTimedOut: true as const } : {}),
       cookies,
       webStorage,
       thirdPartyRequests,

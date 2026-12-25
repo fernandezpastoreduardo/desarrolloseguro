@@ -20,7 +20,7 @@ Un resultado `observed` significa hoy solo «el evento `load` se disparó y pasa
 
 - Incluido: definir la carga completa (evento `load` más ventana de reposo de red), exponerla en el resultado con `pageLoad` y `pendingRequestCount`, y definir el comportamiento cuando la carga no se completa, con diagnóstico interno.
 - Excluido: cambios en la política de privacidad, en los presupuestos de V1/V2 (`PRIVACY_BROWSER_BUDGET`), en la puerta de peticiones, en el proxy de egreso y en la activación de flags. Los flags siguen en `false`.
-- Excluido: cambios en el informe público y en la causa de captura pública. Una carga incompleta produce el mismo informe que hoy. Queda aplazado en [`wanna-bes.md`](../../wanna-bes.md).
+- El informe público estaba excluido en la primera fase; desde el 2026-12-26 muestra la causa cuando la carga agota la espera (sección 8).
 
 ## 2. Qué significa «carga completa»
 
@@ -86,7 +86,7 @@ Aplicado según las decisiones de la sección 6:
 - **Peticiones abiertas:** las peticiones que siguen abiertas en el cierre aparecen en `thirdPartyRequests` con `outcome: "pending"`, como hoy.
 - **Sin valores inventados:** nada se rellena con valores por defecto. Cada entrada refleja un estado real observado.
 - **`discardedEntries`** mantiene su significado actual (entradas descartadas por validación o duplicadas).
-- **Informe público:** sin cambios. Una carga incompleta no altera la causa de captura pública ni el contenido del informe.
+- **Informe público:** una carga que agota la espera añade su causa a la cronología (sección 8). No altera nota, estado ni etapas.
 - **Diagnóstico interno:** la etapa `observe` registra `pageLoad` y `pendingRequestCount`, sin URLs (regla 23 de `AGENTS.md`). En el caso `failed` sin respuesta HTTP registra además la causa interna de código cerrado de la lista de abajo. La causa nunca contiene URLs, hosts, cookies, almacenamiento ni texto crudo del error del navegador.
 
 ### Causas internas de navegación sin respuesta
@@ -223,3 +223,16 @@ Hallado por el caso (b) del recorrido integrado (`public-audit-v2-browser-wiring
 - **Fixture compartido:** `apps/desarrollo-seguro/test-fixtures/public-audit-v2-browser-aggregate.json` gana 5 líneas `"browserLoadComplete": true` (una por fase de la línea base). No cambia nada del informe.
 
 Especificación de hechos: `public-audit-v2-browser-before-choice-facts.md`.
+
+## 8. Causa en el informe público (2026-12-26)
+
+Retoma la idea «Carga incompleta en el informe público». Decisiones tomadas por el agente, pendientes de que el usuario las revise.
+
+1. **Cuándo.** Solo cuando la primera carga de la portada agota la espera: `load` no llega o la red no queda en reposo, y el código HTTP del documento principal es menor que 400. La observación lo marca con `loadTimedOut: true` (opcional; solo con `observed` e `incomplete`).
+2. **Cuándo no.** Con código 4xx o 5xx (no es una cuestión de tiempo), sin las estadísticas del proxy de egreso (`egressUnverified`: no consta qué cortó la carga) y en las cargas posteriores (rechazo, segunda carga).
+3. **Texto.** Literal del dictamen 16, C4: «No se pudo completar la observación de la carga de la página dentro del tiempo previsto para el análisis.» No atribuye el hecho a la web.
+4. **Contrato.** Campo opcional `pageLoadCauseCode: "page_load_incomplete"` en el informe V2. Ausente en los informes anteriores, que se leen igual.
+5. **Presentación.** En la cronología de «Cómo se hizo», en la fila de captura, junto a la causa que ya tuviera. La causa `consent_page_load_incomplete` de la etapa de consentimiento usa el mismo literal.
+6. **Sin efecto** en nota, rúbrica, hallazgos, estado del informe, estado de las etapas ni cobertura. Las causas de fallo de navegación (`BROWSER_FAILURE_CAPTURE_CAUSE`) no cambian.
+
+Criterios: la observación marca el plazo agotado y no el error HTTP; el procesador publica el campo sin cambiar nada más; core acepta solo ese valor; la web muestra el literal una vez y nada sin el campo. Los criterios 11 y 20 quedan sustituidos por esta sección para las cargas que agotan la espera.

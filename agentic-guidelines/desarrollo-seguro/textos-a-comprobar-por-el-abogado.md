@@ -429,3 +429,9 @@ El texto de cada nota son los literales del dictamen 43 §3 (pago, sin la frase 
 - **«Partes»** («Cada parte se calcula por separado. Una parte «No evaluada» … se muestra como provisional cuando falta una parte que corresponde al sitio.»): no aplicado. Accesibilidad y Transparencia pesan 0 y, «No evaluadas», no vuelven provisional la nota (`core/src/public-audit-single-score-v1.ts`). Propuesta: «…cuando falta una parte que puntúa».
 - **Cabeceras HSTS y Referrer-Policy** («…no alcanza el criterio aplicado en este análisis»): no aplicados. La anotación «(criterio público)» no se cumple: no se localizó el criterio publicado en la metodología ni en el informe. Se mantienen los textos anteriores.
 - **Título «La web no es accesible desde internet»**: se mantiene; afirma más que el literal del dictamen que va debajo y el dictamen no da un título (repetir el literal lo duplicaría).
+
+## Carga incompleta en la cronología (2026-12-26)
+
+| Id | Dónde | Texto | Estado |
+| --- | --- | --- | --- |
+| CI-1 | Cronología, fila de captura y causa `consent_page_load_incomplete` | No se pudo completar la observación de la carga de la página dentro del tiempo previsto para el análisis. | Literal del dictamen 16, C4, escrito para el motivo de consentimiento. Falta confirmar su uso en la fila de captura. |

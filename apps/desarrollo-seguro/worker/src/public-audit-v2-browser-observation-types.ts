@@ -90,6 +90,11 @@ export type PublicAuditV2BrowserObservation = {
    */
   egressUnverified?: true;
   /**
+   * Solo en "observed" con `pageLoad` "incomplete": la carga se agotó esperando (`load` o el reposo de red) con un código
+   * HTTP menor que 400. Ausente en una portada de error, aunque también cuente como incompleta.
+   */
+  loadTimedOut?: true;
+  /**
    * Solo en "failed" con navegación sin respuesta HTTP: causa interna cerrada que el ejecutor transporta al worker
    * para el diagnóstico interno. Nunca forma parte del informe publicado.
    */

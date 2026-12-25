@@ -51,6 +51,8 @@ export type PublicAuditBaselineAggregateInputV2 = {
   createId(): string;
   /** Closed cause of the capture stage when a capture source (the browser) did not complete; defaults to unreached. */
   captureCauseCode?: PublicAuditCaptureCaptureCauseV2;
+  /** Carga de la portada agotada: solo viaja al informe; no cambia etapas, cobertura ni nota. */
+  pageLoadCauseCode?: "page_load_incomplete";
   /**
    * Valor publicable de la etapa de consentimiento (T5c, PR 1). Ausente = bandera apagada: el agregado es el de antes,
    * incompleto, con la causa genérica. Presente: con transporte, navegador y etapa resuelta el agregado es COMPLETO.
@@ -264,6 +266,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     ...(capture.performanceMeasurements === undefined ? {} : { performanceMeasurements: capture.performanceMeasurements }),
     ...(capture.accessibilityMeasurements === undefined ? {} : { accessibilityMeasurements: capture.accessibilityMeasurements }),
     ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),
+    ...(input.pageLoadCauseCode === undefined ? {} : { pageLoadCauseCode: input.pageLoadCauseCode }),
     ...(capture.transparencyMeasurement === undefined ? {} : { transparencyMeasurement: capture.transparencyMeasurement }),
     afterRejectObserved: capture.browserAfterReject !== undefined,
     ...(legal.installedBeforeChoiceWithheld ? { installedBeforeChoiceWithheld: true } : {}),

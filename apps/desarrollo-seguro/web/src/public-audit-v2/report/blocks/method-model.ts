@@ -37,7 +37,7 @@ export function selectMethod(report: PublicAuditReport): MethodModel {
       label: getStageLabel(item.stage),
       state: item.state,
       stateLabel: getTimelineStateLabel(item.state),
-      cause: getCauseLabel(stageCauseCode(item)),
+      cause: causeOf(report, item),
       time: item.startedAt && item.completedAt ? `De ${formatAuditDate(item.startedAt)} a ${formatAuditDate(item.completedAt)}` : null,
     })),
     redirects: report.redirectChain.map((redirect, index) => ({
@@ -49,6 +49,12 @@ export function selectMethod(report: PublicAuditReport): MethodModel {
     visualRecognition: selectVisualRecognition(report),
     twoStorageFactsNote: selectTwoStorageFactsNote(report),
   };
+}
+
+/** La causa de la etapa y, en la captura, la de una portada cuya carga agotó la espera (dictamen 16, C4). */
+function causeOf(report: PublicAuditReport, stage: PublicAuditReport["timeline"][number]): string {
+  const loadCause = stage.stage === "capture" && "pageLoadCauseCode" in report ? report.pageLoadCauseCode : undefined;
+  return [stageCauseCode(stage), loadCause].map(getCauseLabel).filter(Boolean).join(" ");
 }
 
 function selectVisualRecognition(report: PublicAuditReport): MethodModel["visualRecognition"] {

@@ -43,7 +43,7 @@ const INPUT_KEYS = [
   "dataFlows", "legalConsequences", "diagnostics", "limitations", "summaryCode", "facts", "scoreSignals",
 ];
 /** Campos opcionales de la entrada: su ausencia deja el informe exactamente igual que antes. */
-const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "securityDimension", "visualAbsenceEvidence", "transparencyMeasurement", "consentChoice", "consentClicks"];
+const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "securityDimension", "visualAbsenceEvidence", "transparencyMeasurement", "consentChoice", "consentClicks", "pageLoadCauseCode"];
 const ASSISTED_ANALYSIS_NOT_AVAILABLE = "assisted_analysis_not_available";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
@@ -81,6 +81,8 @@ export type PublicAuditReportAssemblerV2Input = {
   securityDimension?: PublicAuditPublishedSecurityDimensionV1;
   /** Lo observado que la lista de controles de la nota única necesita y el informe no lleva. */
   scoreSignals: PublicAuditReportScoreSignalsV2;
+  /** La carga de la portada agotó la espera. Ausente: el informe no lo lleva. */
+  pageLoadCauseCode?: "page_load_incomplete";
   /** Transparencia, peso cero. Ausente: el informe no la lleva. */
   transparencyMeasurement?: PublicAuditTransparencyMeasurementV1;
 };
@@ -191,6 +193,7 @@ export function assemblePublicAuditReportV2(
       ...(input.consentChoice === undefined ? {} : { consentChoice: input.consentChoice }),
       ...(input.consentClicks === undefined ? {} : { consentClicks: input.consentClicks }),
       ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),
+      ...(input.pageLoadCauseCode === undefined ? {} : { pageLoadCauseCode: input.pageLoadCauseCode }),
       ...(score.appliedCap?.reason !== "no_notice_non_exempt_cookies" || input.visualAbsenceEvidence === undefined
         ? {}
         : { visualEvidence: publishVisualEvidenceV1(input.visualAbsenceEvidence) }),
