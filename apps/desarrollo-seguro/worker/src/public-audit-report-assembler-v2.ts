@@ -1,3 +1,4 @@
+import type { PublishedConsentClickV2 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
 import type { PublicAuditPublishedConsentChoiceV2 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
 import {
   parsePublicAuditPublishedReportV2,
@@ -42,7 +43,7 @@ const INPUT_KEYS = [
   "dataFlows", "legalConsequences", "diagnostics", "limitations", "summaryCode", "facts", "scoreSignals",
 ];
 /** Campos opcionales de la entrada: su ausencia deja el informe exactamente igual que antes. */
-const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "securityDimension", "visualAbsenceEvidence", "transparencyMeasurement", "consentChoice"];
+const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "securityDimension", "visualAbsenceEvidence", "transparencyMeasurement", "consentChoice", "consentClicks"];
 const ASSISTED_ANALYSIS_NOT_AVAILABLE = "assisted_analysis_not_available";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
@@ -73,6 +74,7 @@ export type PublicAuditReportAssemblerV2Input = {
   consentStage?: PublicAuditPublishedConsentStageV2;
   consentNotice?: PublicAuditPublishedConsentNoticeV2;
   consentChoice?: PublicAuditPublishedConsentChoiceV2;
+  consentClicks?: PublishedConsentClickV2[];
   /** Recortes de las dos cargas sin aviso. Solo llegan sus hashes al informe, y solo si el tope 39 se aplica. */
   visualAbsenceEvidence?: PublicAuditVisualAbsenceEvidenceV1;
   /** Nota propia de la dimensión de seguridad. Ausente: el informe no lleva `securityDimension`. */
@@ -187,6 +189,7 @@ export function assemblePublicAuditReportV2(
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
       ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
       ...(input.consentChoice === undefined ? {} : { consentChoice: input.consentChoice }),
+      ...(input.consentClicks === undefined ? {} : { consentClicks: input.consentClicks }),
       ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),
       ...(score.appliedCap?.reason !== "no_notice_non_exempt_cookies" || input.visualAbsenceEvidence === undefined
         ? {}

@@ -1,3 +1,5 @@
+import type { PublishedConsentClickV2 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
+import { PUBLISHED_CONSENT_CLICK_TEXT_CHARS_V2 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
 import {
   consentChoiceReadingOf,
   publishableConsentChoice,
@@ -20,6 +22,7 @@ import {
 } from "@desarrolloseguro/core";
 import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
 import type { PublicAuditV2BrowserObserveOptions } from "./public-audit-v2-browser-coordinator-client.js";
+import type { PublicAuditV2AfterReject, PublicAuditV2ClickEvidence } from "./public-audit-v2-browser-observation-types.js";
 import type {
   PublicAuditV2BrowserFailureCode,
   PublicAuditV2BrowserObservation,
@@ -184,9 +187,11 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
         // publicable entra en el agregado (T5c, PR 1). Sin lectura o con la bandera apagada el informe no cambia.
         const consent = dependencies.consentStage === true ? await observeConsentStage(dependencies, claim, signal, browser.choiceReading?.buttonLabel ?? undefined, browser.rejectControlLocated === true) : undefined;
         // REJ2: segunda carga limpia, solo si la primera acredita persistencia de rastreo tras la elección.
+        const clicks = browser.click === undefined ? [] : [publishedConsentClickOf(browser.click, 1)];
         const consentChoice = publishableConsentChoice(
           await observeConsentChoice(
-            dependencies, claim, signal, browser.choiceReading, consent?.policyStatesButtonExcludesAll === true),
+            dependencies, claim, signal, browser.choiceReading, consent?.policyStatesButtonExcludesAll === true,
+            (click) => clicks.push(publishedConsentClickOf(click, 2))),
           consent?.consentNotice);
         // La etapa de rendimiento es independiente: se ejecuta después de la observación y nunca cambia su resultado.
         const performance = await withPerformanceStage(dependencies, claim, signal, createId);
@@ -215,6 +220,7 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
           ...(consent?.published === undefined ? {} : { consentStage: consent.published.consentStage }),
           ...(consent?.consentNotice === undefined ? {} : { consentNotice: consent.consentNotice }),
           ...(consentChoice === undefined ? {} : { consentChoice }),
+          ...(clicks.length === 0 ? {} : { consentClicks: clicks }),
           ...(consent?.noticeOrderDiscordantBefore === true ? { noticeOrderDiscordantBefore: true } : {}),
           ...(consent?.visualEvidence === undefined ? {} : { visualAbsenceEvidence: consent.visualEvidence.absence }),
           ...(consent?.published === undefined ? {} : { nonExemptCookiesBeforeChoice: consent.published.nonExemptCookiesBeforeChoice }),
@@ -467,6 +473,8 @@ type BrowserOutcome = {
   consentCode: "completed" | "partial" | "unavailable";
   /** Elección pulsada y leída en el aviso (rechazo o botón sustituto). */
   choiceReading?: PublicAuditV2ConsentChoiceReading;
+  /** Qué se pulsó en la primera carga. */
+  click?: PublicAuditV2ClickEvidence;
 };
 
 /** Fases de navegador ya publicadas durante la observación. */
@@ -600,7 +608,11 @@ async function withBrowserObservation(
   const afterReject = observation.afterReject;
   const reading = dependencies.afterReject === true
     ? consentChoiceReadingOf(afterReject, claim.hostname, dependencies.catalog) : null;
-  const choiceReading = reading === null ? {} : { choiceReading: reading };
+  const click = clickOf(afterReject);
+  const choiceReading = {
+    ...(reading === null ? {} : { choiceReading: reading }),
+    ...(dependencies.afterReject !== true || click === undefined ? {} : { click }),
+  };
   // Solo una lectura `applied` entra en el informe; cualquier otro estado deja la fase rejected sin alcanzar.
   if (afterReject?.status === "applied") {
     const browserAfterReject = {
@@ -688,12 +700,31 @@ async function observeConsentChoice(
   signal: AbortSignal,
   first: PublicAuditV2ConsentChoiceReading | undefined,
   policyStatesExclusion: boolean,
+  onSecondClick: (click: PublicAuditV2ClickEvidence) => void,
 ) {
   if (first === undefined) return undefined;
   return repeatConsentChoice(first, async () => {
     const attempt = await observeBrowser(dependencies, claim.targetUrl, signal, () => undefined, claim.jobId);
-    return "observation" in attempt && attempt.observation.status === "observed" ? attempt.observation.afterReject : undefined;
+    const afterReject = "observation" in attempt && attempt.observation.status === "observed"
+      ? attempt.observation.afterReject : undefined;
+    const click = clickOf(afterReject);
+    if (click !== undefined) onSecondClick(click);
+    return afterReject;
   }, claim.hostname, dependencies.catalog, policyStatesExclusion);
+}
+
+/** El botón pulsado en una carga: el rechazo aplicado o el sustituto aplicado. */
+function clickOf(afterReject: PublicAuditV2AfterReject | undefined): PublicAuditV2ClickEvidence | undefined {
+  if (afterReject === undefined) return undefined;
+  if (afterReject.status === "applied") return afterReject.clicked;
+  const outcome = afterReject.equivalentOption?.outcome;
+  return outcome?.status === "applied" ? outcome.clicked : undefined;
+}
+
+function publishedConsentClickOf(click: PublicAuditV2ClickEvidence, load: 1 | 2): PublishedConsentClickV2 {
+  const text = (click.label ?? "").replace(/[\p{Cc}<>]/gu, " ").replace(/\s+/gu, " ").trim()
+    .slice(0, PUBLISHED_CONSENT_CLICK_TEXT_CHARS_V2).trim();
+  return { load, text: text === "" ? null : text, mechanism: click.cmp ?? click.mechanism };
 }
 
 /** Mirrors the bundle rule: the checkpoint `initial` exists only when at least one network source answered. */

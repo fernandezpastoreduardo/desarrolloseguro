@@ -33,3 +33,11 @@ export function readCmpConsentScope(): PublicAuditV2CmpScope | null {
   return scopeOf(groups.filter((group) => group.Status !== "always active")
     .map((group) => accepted.has(String(group.OptanonGroupId ?? group.CustomGroupId))));
 }
+
+/** Qué CMP de la lista cerrada está en la página. Se serializa hacia ella: no puede usar nada de fuera de su cuerpo. */
+export function readCmpName(): "cookiebot" | "cookieyes" | "onetrust" | null {
+  const page = globalThis as unknown as Record<string, unknown>;
+  if (page.Cookiebot !== undefined) return "cookiebot";
+  if (typeof page.getCkyConsent === "function") return "cookieyes";
+  return page.OneTrust !== undefined || page.OnetrustActiveGroups !== undefined ? "onetrust" : null;
+}

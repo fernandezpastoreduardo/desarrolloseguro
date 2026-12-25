@@ -86,3 +86,42 @@ function isCoherent(value: unknown): value is PublicAuditPublishedConsentChoiceV
     record.buttonLabel.length <= PUBLISHED_CONSENT_CHOICE_LABEL_CHARS_V2 &&
     ["yes", "no", "undetermined"].includes(record.exclusionsExplained as string);
 }
+
+/**
+ * Campo opcional `consentClicks`: qué se pulsó en cada carga con una elección aplicada, también en los rechazos limpios.
+ * Es solo evidencia: no cambia la nota ni el hecho `consentChoice`.
+ */
+export const PUBLISHED_CONSENT_CLICK_TEXT_CHARS_V2 = 60;
+export const PUBLISHED_CONSENT_CLICK_MECHANISMS_V2 = [
+  "cookiebot", "cookieyes", "onetrust", "first_layer", "second_layer", "frame",
+] as const;
+export type PublishedConsentClickV2 = {
+  load: 1 | 2;
+  /** Texto visible del botón; `null` si no se pudo leer. */
+  text: string | null;
+  /** El CMP reconocido; sin él, dónde estaba el botón. */
+  mechanism: (typeof PUBLISHED_CONSENT_CLICK_MECHANISMS_V2)[number];
+};
+
+/** Ausente: ninguna clave (informes anteriores). Presente: una o dos cargas en orden, con forma exacta, o error. */
+export function parseOptionalPublishedConsentClicksV2(
+  input: Record<string, unknown>,
+): { consentClicks?: PublishedConsentClickV2[] } {
+  if (!Object.hasOwn(input, "consentClicks")) return {};
+  const value = input.consentClicks;
+  const fail = (): never => { throw new Error("invalid_public_audit_published_consent_clicks_v2"); };
+  if (!Array.isArray(value) || value.length < 1 || value.length > 2) return fail();
+  let previous = 0;
+  return {
+    consentClicks: value.map((entry: unknown) => {
+      if (typeof entry !== "object" || entry === null || Reflect.ownKeys(entry).length !== 3) return fail();
+      const { load, text, mechanism } = entry as Record<string, unknown>;
+      if ((load !== 1 && load !== 2) || load <= previous ||
+          !(PUBLISHED_CONSENT_CLICK_MECHANISMS_V2 as readonly unknown[]).includes(mechanism) ||
+          (text !== null && (typeof text !== "string" || text.length === 0 ||
+            text.length > PUBLISHED_CONSENT_CLICK_TEXT_CHARS_V2))) return fail();
+      previous = load;
+      return { load, text, mechanism: mechanism as PublishedConsentClickV2["mechanism"] };
+    }),
+  };
+}

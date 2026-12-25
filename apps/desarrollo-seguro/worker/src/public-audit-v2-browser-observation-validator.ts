@@ -397,7 +397,8 @@ function afterRejectIssues(value: unknown, cookielessRequested: boolean, legitim
     ...(cookielessRequested ? AFTER_REJECT_COOKIELESS_KEYS : AFTER_REJECT_APPLIED_KEYS),
     ...(legitimateInterestRequested ? ["legitimateInterestOptions"] : []),
   ];
-  if (!hasExactKeys(value, keys)) return ["after_reject_shape_invalid"];
+  if (!hasExactKeys(value, Object.hasOwn(value, "clicked") ? [...keys, "clicked"] : keys) ||
+      (Object.hasOwn(value, "clicked") && !isClickEvidence(value.clicked))) return ["after_reject_shape_invalid"];
   if (legitimateInterestRequested && legitimateInterestReadingIssues(value.legitimateInterestOptions).length > 0) {
     return ["li_options_invalid"];
   }
@@ -439,6 +440,13 @@ function equivalentOptionIsValid(value: unknown): boolean {
 }
 
 /** Tras rechazar solo cabe la prueba «almacenado» (proveedor `stored`), con el estado y la coherencia de la medición. */
+function isClickEvidence(value: unknown): boolean {
+  return isRecord(value) && hasExactKeys(value, ["label", "mechanism", "cmp"]) &&
+    (value.label === null || (typeof value.label === "string" && value.label.length > 0 && value.label.length <= 128)) &&
+    ["first_layer", "second_layer", "frame"].includes(value.mechanism as string) &&
+    [null, "cookiebot", "cookieyes", "onetrust"].includes(value.cmp as string | null);
+}
+
 function afterRejectCookielessIssuesAreEmpty(value: unknown): boolean {
   if (!isRecord(value) || !hasExactKeys(value, COOKIELESS_KEYS)) return false;
   if (value.status === "not_measured_disabled" || cookielessIssues(value).length > 0) return false;

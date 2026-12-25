@@ -286,6 +286,12 @@ publicidad reconocido y no necesario (mismo criterio que L2). Sin persistencia n
 terceros no la disparan (su control, P4, no penaliza). La segunda carga no usa Luna, no publica evidencia y no cambia la
 primera: si falla, se publica `not_read` y no hay concordancia.
 
+Cómo leer `concordantRejections = 1` en un rechazo:
+
+- **Sin `consentChoice`**: la primera carga no dejó rastreo, así que no se hizo segunda carga. No es un fallo, y L2 no
+  resta por almacenamiento. Lo pulsado queda en `consentClicks`.
+- **Con `secondLoad` `not_read` o `not_reproduced`**: la primera dejó rastreo y la segunda no se pudo leer o no lo repitió.
+
 Persistencia reproducible: la segunda lectura se aplicó, es la misma elección (rechazo, o el mismo botón con la misma
 explicación del aviso) y repite al menos un par (tipo de almacenamiento, proveedor) de la primera.
 
@@ -301,6 +307,16 @@ buttonLabel, exclusionsExplained, nonNecessaryExcluded, excludedScope, loads, tr
   `trackingObserved` incluye también las peticiones de terceros reconocidas.
 - La web solo muestra el texto si `trackingObserved` (NOTA «consentChoice» de `textos-a-comprobar-por-el-abogado.md`).
   Nunca dice que se pulsara «Rechazar» cuando se pulsó otro botón.
+
+**Evidencia de lo pulsado** (decisión de la central): campo opcional `consentClicks` del informe V2, para **todos** los
+rechazos, también los limpios, y para el botón sustituto. Una entrada por carga con el clic aplicado y leído:
+`{ load: 1 | 2, text, mechanism }`.
+
+- `text`: texto visible del botón pulsado, hasta 60 caracteres; `null` si no se pudo leer.
+- `mechanism`: el CMP reconocido (`cookiebot`, `cookieyes`, `onetrust`, por su API en la página tras el clic); sin él,
+  dónde estaba el botón: `first_layer`, `second_layer` (tras «Configurar») o `frame`.
+
+No cambia la nota, la web ni `consentChoice`. Los informes guardados sin el campo se leen igual.
 
 Efecto en la nota: `public-audit-v2-single-score.md` §5.2.
 

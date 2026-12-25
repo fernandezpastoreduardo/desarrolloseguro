@@ -92,6 +92,7 @@ const observed = (
 
 type Report = {
   consentChoice?: Record<string, unknown>;
+  consentClicks?: unknown[];
   findings: Array<{ findingCode: string; classification: string }>;
   score: {
     consentInputs: { concordantRejections: number };
@@ -133,6 +134,36 @@ async function run(
 }
 
 describe("REJ2: segunda carga solo con persistencia de rastreo", () => {
+
+  const clicked = (cookies: (typeof tracker)[], label: string | null, mechanism: "first_layer" | "frame", cmp: "cookiebot" | null) => ({
+    ...reading(cookies), clicked: { label, mechanism, cmp },
+  });
+
+  it("rechazo limpio: guarda texto, CMP y carga; un informe guardado sin el campo se sigue abriendo", async () => {
+    const { report, choiceLoads } = await run(
+      [clicked([unknownCookie], "Rechazar todo", "first_layer", "cookiebot")], ["accept", "reject"]);
+    expect(choiceLoads).toBe(1);
+    expect(report.consentChoice).toBeUndefined();
+    expect(report.consentClicks).toEqual([{ load: 1, text: "Rechazar todo", mechanism: "cookiebot" }]);
+    expect(parsePublicAuditPublicReportV2(report).consentClicks).toEqual(report.consentClicks);
+    const stored = { ...report };
+    delete stored.consentClicks;
+    expect(parsePublicAuditPublicReportV2(stored).consentClicks).toBeUndefined();
+  });
+
+  it("con dos cargas guarda una entrada por carga, el texto acotado a 60 y el mecanismo sin CMP reconocido", async () => {
+    const { report } = await run([
+      clicked([tracker], `Rechazar ${"x".repeat(80)}`, "first_layer", null), clicked([tracker], null, "frame", null),
+    ], ["accept", "reject"]);
+    expect(report.consentClicks).toEqual([
+      { load: 1, text: `Rechazar ${"x".repeat(51)}`, mechanism: "first_layer" },
+      { load: 2, text: null, mechanism: "frame" },
+    ]);
+    for (const consentClicks of [[], [{ load: 1, text: "x".repeat(61), mechanism: "frame" }],
+      [{ load: 1, text: "Rechazar", mechanism: "frame", cmp: null }]]) {
+      expect(() => parsePublicAuditPublicReportV2({ ...report, consentClicks })).toThrow();
+    }
+  });
 
   it("rechazo sin persistencia: una sola carga y el informe no cambia", async () => {
     const { report, choiceLoads } = await run([reading([unknownCookie])], ["accept", "reject"]);

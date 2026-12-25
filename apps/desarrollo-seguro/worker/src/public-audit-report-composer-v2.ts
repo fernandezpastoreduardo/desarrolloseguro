@@ -1,3 +1,4 @@
+import type { PublishedConsentClickV2 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
 import { publicAuditSingleScoreSubstituteInputsV1 } from "@desarrolloseguro/core/public-audit-published-single-score-v1";
 import {
   publicAuditConsentChoiceRejectionReproducedV2,
@@ -42,7 +43,7 @@ const INPUT_KEYS = [
 ];
 /** Campos opcionales de la entrada: ausentes, el informe no cambia. */
 const OPTIONAL_INPUT_KEYS = [
-  "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "consentChoice", "nonExemptCookiesBeforeChoice", "afterRejectObserved",
+  "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "consentChoice", "consentClicks", "nonExemptCookiesBeforeChoice", "afterRejectObserved",
   "installedBeforeChoiceWithheld", "noticeOrderDiscordantBefore",
   "securityDimension", "visualAbsenceEvidence", "transparencyMeasurement",
 ];
@@ -70,6 +71,7 @@ export type PublicAuditReportComposerV2Input = {
   consentStage?: PublicAuditPublishedConsentStageV2;
   consentNotice?: PublicAuditPublishedConsentNoticeV2;
   consentChoice?: PublicAuditPublishedConsentChoiceV2;
+  consentClicks?: PublishedConsentClickV2[];
   /** Evidencia visual de las dos cargas (spec `public-audit-v2-visual-evidence.md`). */
   visualAbsenceEvidence?: PublicAuditVisualAbsenceEvidenceV1;
   /** Señal interna de la etapa de ausencia (spec T5c). No se publica en el informe. */
@@ -129,6 +131,7 @@ export function composePublicAuditReportV2(
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
       ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
       ...(input.consentChoice === undefined ? {} : { consentChoice: input.consentChoice }),
+      ...(input.consentClicks === undefined ? {} : { consentClicks: input.consentClicks }),
       ...(securityDimension === undefined ? {} : { securityDimension }),
       ...(input.visualAbsenceEvidence === undefined ? {} : { visualAbsenceEvidence: input.visualAbsenceEvidence }),
       ...(input.transparencyMeasurement === undefined ? {} : { transparencyMeasurement: input.transparencyMeasurement }),
