@@ -14,6 +14,8 @@ pinta. No despliega, no publica puertos en el equipo y no toca producción.
 2. Las banderas son las del compose sin variables de entorno ni `.env`. La adaptación local solo cambia nombres de
    proyecto, redes, volúmenes, imágenes y la subred de `edge` (con su `DS_TRUSTED_PROXY_CIDRS`); el control aborta si cambia cualquier otra variable de un servicio.
 3. Secretos y certificados se generan en cada ejecución dentro de un directorio `mktemp -d` que se borra al terminar.
+   Incluye la clave de prueba de las evidencias visuales (`development_security_evidence_capture_key`, 32 bytes
+   aleatorios en base64, modo 0600); los árboles que no la declaran la ignoran.
 4. Solo se borran los contenedores, redes, volúmenes e imágenes creados por la ejecución. No se usa `prune`.
 5. Toda espera tiene límite.
 

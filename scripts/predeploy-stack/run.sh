@@ -133,6 +133,7 @@ leaf() { # <secreto> <nombre DNS>
 }
 leaf development_security_database_tls development-security-database
 leaf development_security_api_tls development-security-api
+bash "$HERE/evidence-key.sh" "$TMP/secrets"
 
 # 2. Adaptación local: solo nombres de redes, volúmenes, imágenes efímeras y red de salida.
 # La subred fija de «edge» no se usa: la puede tener otro laboratorio del equipo (o quitársela esta ejecución).
