@@ -76,6 +76,10 @@ function readLoad(
   const detected = detectorOptionsOf(browser);
   if (probe.firstVisibleMs === null && (probe.unclassifiedOverlay || detected.length > 0)) return { visible: "undetermined" };
   const visible = probe.firstVisibleMs === null ? "no" : "yes";
+  // Único punto que decide la ausencia: sin la carga completa y verificada, «no visto» es «no se sabe».
+  if (visible === "no" && (browser.egressUnverified === true || browser.pageLoad !== "complete")) {
+    return { visible: "undetermined" };
+  }
   return {
     visible,
     observedMs: probe.observedMs,
