@@ -190,6 +190,12 @@ describe("published score V3 V2 field (T6-0a)", () => {
       expect(parse({ ...SCORED, resolvedChecks: 2, dimensions: DIMENSIONS }).scoreV3).toHaveProperty("dimensions");
     });
 
+    it("AC4: con la nota con Seguridad (M = 4) una dimensión puntuada con controles sin medir no cuenta en resolvedChecks", () => {
+      const withSecurity = { ...SCORED, completeness: "partial", provisional: true, resolvedChecks: 1, totalChecks: 4 };
+      expect(parse({ ...withSecurity, dimensions: DIMENSIONS }).scoreV3).toHaveProperty("dimensions");
+      expect(() => parse({ ...withSecurity, totalChecks: 5, dimensions: DIMENSIONS })).toThrow(INVALID);
+    });
+
     it("AC5: published dimensions carry only closed tokens and integers, no amounts or sanction vocabulary", () => {
       const serialized = JSON.stringify(parse(WITH_DIMENSIONS).scoreV3?.dimensions);
       const tokens = [...serialized.matchAll(/"([^"]+)"/gu)].map((match) => match[1]);

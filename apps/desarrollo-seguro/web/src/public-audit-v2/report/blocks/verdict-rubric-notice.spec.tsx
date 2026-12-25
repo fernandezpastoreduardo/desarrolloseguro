@@ -52,4 +52,14 @@ describe("Aviso de rúbrica sin Seguridad en el veredicto (dictamen 39, p. 7)", 
     render(<PublicAuditReportView report={report} />);
     expect(screen.queryByText(RUBRIC_NOTICE)).not.toBeInTheDocument();
   });
+
+  it("informe con rúbrica V3 (nota con Seguridad, tres dimensiones publicadas) no muestra el aviso", () => {
+    const base = reportWithScoreV3({ score: 81 });
+    const report = {
+      ...base,
+      rubricVersion: "public-audit-rubric-v3",
+      scoreV3: { ...base.scoreV3!, totalChecks: 4, dimensions: { privacy: { status: "scored", score: 80 }, legal: { status: "scored", score: 90 }, performance: { status: "scored", score: 70 } } },
+    } as unknown as typeof base;
+    expect(selectVerdict(report).rubricNotice).toBeNull();
+  });
 });

@@ -178,6 +178,8 @@ function selectCaps(report: PublicAuditReport): readonly VerdictCap[] {
 function selectRubricNotice(report: PublicAuditReport): string | null {
   const scoreV3 = "scoreV3" in report ? report.scoreV3 : undefined;
   if (scoreV3 === undefined) return null;
+  // La rúbrica V3 (nota con Seguridad) la escribe el productor solo cuando Seguridad entra en la nota global.
+  if (report.rubricVersion === "public-audit-rubric-v3") return null;
   const dimensions: object = scoreV3.dimensions ?? {};
   return "security" in dimensions ? null : SCORE_V3_COPY.rubricWithoutSecurityText;
 }

@@ -96,4 +96,22 @@ describe("composición real con la nota V3 con Seguridad (SEC4W)", () => {
     expect(report.scoreV3).toMatchObject({ appliedCap: 50 });
     expect((report.scoreV3 as { score: number }).score).toBeLessThanOrEqual(50);
   });
+
+  it("con la nota con Seguridad el informe se escribe con la rúbrica V3 y publica las tres dimensiones si se pide", () => {
+    const { report } = aggregate({
+      consentStage: STAGE_NORMAL_FLOW, nonExemptCookiesBeforeChoice: false,
+      scoreV3: { ...SCORE_V3_SECURITY, publishDimensions: true }, securityDimension: true,
+    });
+    expect(report.rubricVersion).toBe("public-audit-rubric-v3");
+    expect(report.rubric.rubricVersion).toBe("public-audit-rubric-v3");
+    expect(Object.keys((report.scoreV3 as { dimensions: object }).dimensions).sort()).toEqual(["legal", "performance", "privacy"]);
+  });
+
+  it("sin la opción de Seguridad la rúbrica sigue siendo la V2 (salida idéntica con la bandera apagada)", () => {
+    const { report } = aggregate({
+      consentStage: STAGE_NORMAL_FLOW, nonExemptCookiesBeforeChoice: false,
+      scoreV3: { enabled: true as const, publishDimensions: true }, securityDimension: true,
+    });
+    expect(report.rubricVersion).toBe("public-audit-rubric-v2");
+  });
 });
