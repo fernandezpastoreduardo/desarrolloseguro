@@ -5,7 +5,7 @@ import type { PerformanceRating } from "../report/blocks/performance-rating.js";
 export const PERFORMANCE_RATING_LABELS: Readonly<Record<PerformanceRating, string>> = { good: "Buena", improvable: "Mejorable", poor: "Mala" };
 
 export const PERFORMANCE_RATING_NOTE =
-  "Buena, mejorable o mala según los umbrales públicos de Core Web Vitals (web.dev). Es una ayuda para leer la cifra; no cambia la nota.";
+  "Buena, mejorable o mala según los umbrales públicos de web.dev y Lighthouse. Es una ayuda para leer la cifra; no cambia la nota.";
 
 /** Dónde se publican los umbrales de cada cifra valorada (dictamen 52: sin enlace no hay valoración). */
 export const PERFORMANCE_RATING_SOURCES: readonly { readonly key: PublicAuditPerformanceMetricKeyV1; readonly label: string; readonly href: string }[] = [

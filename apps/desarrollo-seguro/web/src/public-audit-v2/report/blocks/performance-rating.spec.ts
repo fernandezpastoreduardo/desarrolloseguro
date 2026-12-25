@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PERFORMANCE_RATING_SOURCES } from "../../copy/performance-rating-copy.js";
 import { ratePerformanceMetric } from "./performance-rating.js";
 
-describe("ratePerformanceMetric (umbrales públicos de Core Web Vitals)", () => {
+describe("ratePerformanceMetric (umbrales públicos de web.dev y Lighthouse)", () => {
   it.each([
     ["fcpMs", 1800, "good"], ["fcpMs", 1801, "improvable"], ["fcpMs", 3000, "improvable"], ["fcpMs", 3001, "poor"],
     ["lcpMs", 2500, "good"], ["lcpMs", 4000, "improvable"], ["lcpMs", 28636, "poor"],

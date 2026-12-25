@@ -10,7 +10,7 @@ import "./performance.scss";
 
 /**
  * Bloque «Cuánto tarda en cargar» (F1, orden 100, registrado en F1b). Cifras por perfil con unidad, valoradas con los umbrales públicos de
- * Core Web Vitals (decisión del desarrollador, 2026-12-25, sustituye a «sin umbrales», Q2) y valores crudos en el detalle técnico. Móvil y escritorio
+ * umbrales públicos de web.dev y Lighthouse (decisión del desarrollador, 2026-12-25, sustituye a «sin umbrales», Q2) y valores crudos en el detalle técnico. Móvil y escritorio
  * se presentan una sola vez (sin comparativa que repita las cifras). Textos de base: dictamen n.º 18.
  */
 export function PerformanceBlock({ model }: { model: PerformanceModel }) {

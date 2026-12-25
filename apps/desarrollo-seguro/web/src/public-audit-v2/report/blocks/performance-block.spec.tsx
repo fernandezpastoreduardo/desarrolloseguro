@@ -37,7 +37,8 @@ describe("PerformanceBlock", () => {
     expect(within(mobile).getByText("Saltos de diseño (CLS)").closest(".ds-metric-tile")).toHaveTextContent("Buena");
     expect(within(mobile).getByText("Peso transferido").closest(".ds-metric-tile")?.querySelector(".ds-metric-tile__assessment")).toBeNull();
     expect(within(mobile).getByText("Cuánto tarda en aparecer lo primero en pantalla.")).toBeInTheDocument();
-    expect(within(region).getByText(/umbrales públicos de Core Web Vitals/u)).toBeInTheDocument();
+    expect(within(region).getByText(/umbrales públicos de web\.dev y Lighthouse/u)).toBeInTheDocument();
+    expect(region.textContent).not.toContain("Core Web Vitals");
   });
 
   it("con un solo perfil: estado Incompleto con su explicación, causa del que falta, sin comparativa", () => {

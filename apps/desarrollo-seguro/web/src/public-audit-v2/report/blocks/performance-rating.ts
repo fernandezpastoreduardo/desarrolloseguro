@@ -3,7 +3,7 @@ import type { PublicAuditPerformanceMetricKeyV1, PublicAuditPerformanceProfileV1
 export type PerformanceRating = "good" | "improvable" | "poor";
 
 /**
- * Umbrales públicos de Core Web Vitals (web.dev) y, para el bloqueo (TBT) y el primer byte (TTFB), los de Lighthouse y
+ * Umbrales públicos de web.dev y, para el bloqueo (TBT) y el primer byte (TTFB), los de Lighthouse y
  * web.dev: bueno hasta el primer valor, malo por encima del segundo. El peso transferido no tiene umbral público: sin valoración.
  * Es solo una lectura de ayuda; no cambia la nota.
  */
