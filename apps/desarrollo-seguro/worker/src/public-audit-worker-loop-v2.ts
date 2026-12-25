@@ -557,7 +557,7 @@ function parseClaim(input: unknown): PublicAuditJobClaimV2 | null {
   return input as PublicAuditJobClaimV2;
 }
 
-function parseProcessorResult(input: unknown, claim: PublicAuditJobClaimV2): PublicAuditProcessorResultV2 | null {
+export function parseProcessorResult(input: unknown, claim: PublicAuditJobClaimV2): PublicAuditProcessorResultV2 | null {
   if (!isPlainRecord(input) || input.analysisId !== claim.jobId) return null;
   if (input.outcome === "ready_for_persistence" || input.outcome === "incomplete") {
     const hasDiagnostic = Object.hasOwn(input, "browserDiagnostic");

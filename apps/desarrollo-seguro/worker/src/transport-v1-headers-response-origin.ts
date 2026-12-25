@@ -37,3 +37,23 @@ export function withoutHeadersResponseOrigin(evidence: TransportV1Evidence): Tra
   for (const key of V2_ONLY_KEYS) delete rest[key];
   return rest;
 }
+
+/** Solo las claves V2 de la sonda `headers`, para el canal aparte del resultado del ejecutor. */
+export function onlyHeadersV2Evidence(evidence: TransportV1Evidence): TransportV1Evidence {
+  const picked: TransportV1Evidence = {};
+  for (const key of V2_ONLY_KEYS) if (evidence[key] !== undefined) picked[key] = evidence[key];
+  return picked;
+}
+
+/** Forma estricta del canal en el protocolo del ejecutor: solo claves V2 con boolean, número o texto corto. */
+export function parseHeadersV2EvidenceWire(value: unknown): TransportV1Evidence | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const out: TransportV1Evidence = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (!V2_ONLY_KEYS.includes(key)) return null;
+    if (typeof item === "boolean" || (typeof item === "number" && Number.isFinite(item)) ||
+        (typeof item === "string" && item.length <= 512)) out[key] = item;
+    else return null;
+  }
+  return out;
+}

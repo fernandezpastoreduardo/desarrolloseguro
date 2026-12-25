@@ -31,7 +31,7 @@ export type PublicAuditTransportRunnerV2 = {
     job: TransportV1ScanJob,
     signal: AbortSignal,
     onNetworkPhase?: (event: PublicAuditV2NetworkPhaseEvent) => void,
-  ): Promise<{ checks: readonly ScanCheck[]; transportHsts?: PublicAuditHstsPolicyV2 }>;
+  ): Promise<{ checks: readonly ScanCheck[]; transportHsts?: PublicAuditHstsPolicyV2; transportHeadersV2?: Record<string, boolean | number | string> }>;
 };
 
 export type PublicAuditV2NetworkStageDependencies = {
@@ -96,12 +96,14 @@ export function createPublicAuditV2NetworkStage(dependencies: PublicAuditV2Netwo
 
       let checks: readonly ScanCheck[];
       let transportHsts: PublicAuditHstsPolicyV2 | undefined;
+      let transportHeadersV2: Record<string, boolean | number | string> | undefined;
       try {
         const executed = await dependencies.runner.execute({
           hostname: claim.hostname, profileVersion: "transport-v1", targetUrl: null,
         }, signal, onNetworkPhase);
         checks = executed.checks;
         transportHsts = executed.transportHsts;
+        transportHeadersV2 = executed.transportHeadersV2;
       } catch {
         if (sequenceError !== undefined) throw sequenceError;
         // Una fase de red abierta (Localizar o Visitar) se cierra como fallida antes de devolver el fallo del informe.
@@ -115,7 +117,7 @@ export function createPublicAuditV2NetworkStage(dependencies: PublicAuditV2Netwo
       let measurement: PublicAuditV2NetworkMeasurement;
       try {
         const completedAt = canonicalInstant(dependencies.now());
-        const baseline = await createPublicAuditDeterministicBaselineV1({ source: createTransportChecksReplaySourceV2(checks) })
+        const baseline = await createPublicAuditDeterministicBaselineV1({ source: createTransportChecksReplaySourceV2(checks, transportHeadersV2) })
           .execute(claim.hostname, signal);
         const runId = dependencies.createId();
         const requestId = dependencies.createId();
