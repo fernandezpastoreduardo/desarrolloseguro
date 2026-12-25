@@ -1,3 +1,4 @@
+import { isPublicAuditV2TransparencyUnmeasuredList } from "./public-audit-v2-transparency-causes.js";
 import { parsePublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import {
   PUBLIC_AUDIT_V2_COOKIELESS_COMPLETED_PROOFS,
@@ -77,7 +78,7 @@ const STORAGE_KEYS = ["storageKind", "keyName", "hostname"] as const;
  */
 const OBSERVATION_OPTIONAL_KEYS = [
   "navigationCauseCode", "afterReject", "cookielessIdentifier", "legitimateInterestOptions", "consentStageCapture", "unreadEntries",
-  "transparency",
+  "transparency", "transparencyUnmeasured",
 ] as const;
 const LI_OPTION_KEYS = ["semantics", "state"] as const;
 const COOKIELESS_KEYS = ["status", "completedProofs", "providers"] as const;
@@ -261,6 +262,10 @@ function checkConsentStageCapture(
 
 /** `transparency` solo en observaciones observadas, con la forma cerrada de core: ningún campo de más puede cruzar. */
 function checkTransparency(value: Record<string, unknown>, status: unknown, requested: boolean, issues: Set<ObservationIssueCode>): void {
+  if (Object.hasOwn(value, "transparencyUnmeasured") &&
+      (!Object.hasOwn(value, "transparency") || !isPublicAuditV2TransparencyUnmeasuredList(value.transparencyUnmeasured))) {
+    issues.add("observation_transparency_invalid");
+  }
   if (!Object.hasOwn(value, "transparency")) {
     if (requested && status === "observed") issues.add("observation_transparency_invalid");
     return;

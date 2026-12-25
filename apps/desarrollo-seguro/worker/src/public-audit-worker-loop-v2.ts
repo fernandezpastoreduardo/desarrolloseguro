@@ -1,3 +1,4 @@
+import { isPublicAuditV2TransparencyUnmeasuredList, type PublicAuditV2TransparencyUnmeasured } from "./public-audit-v2-transparency-causes.js";
 import { normalizeHostname } from "@desarrolloseguro/core";
 import type { PublicAuditV2ResponseShape } from "./public-audit-v2-browser-response-shape.js";
 import { writeSafeStageError } from "./public-audit-safe-error.js";
@@ -81,6 +82,8 @@ export type PublicAuditProcessorSuccessV2 = {
   browserDiagnostic?: PublicAuditV2BrowserDiagnostic;
   /** Diagnóstico cerrado de la etapa de consentimiento (spec «no aplica», sección 22). Solo lo lee el bucle. */
   consentDiagnosis?: PublicAuditV2ConsentDiagnosis;
+  /** Señales de Transparencia sin medir con su causa cerrada. Solo lo lee el bucle. */
+  transparencyUnmeasured?: PublicAuditV2TransparencyUnmeasured[];
 };
 
 export type PublicAuditProcessorFailureV2 = {
@@ -107,6 +110,7 @@ export const PUBLIC_AUDIT_WORKER_LOOP_DIAGNOSTIC_CODES_V2 = [
   "public_processor_stalled",
   "public_browser_observation_incomplete",
   "public_consent_stage_incomplete", "public_consent_stage_decided", "public_report_published",
+  "public_transparency_unmeasured",
   "public_assembly_rejected",
 ] as const;
 
@@ -115,6 +119,8 @@ export type PublicAuditWorkerLoopEventV2 = {
   code: (typeof PUBLIC_AUDIT_WORKER_LOOP_DIAGNOSTIC_CODES_V2)[number];
   /** With `public_browser_observation_incomplete` and `public_consent_stage_incomplete`: the closed codes. */
   browserCodes?: PublicAuditV2BrowserDiagnosticCode[];
+  /** With `public_transparency_unmeasured`: `signal:closed_cause`. */
+  transparencyCauses?: PublicAuditV2TransparencyUnmeasured[];
   /** With `coordinator_response_invalid` in `browserCodes`: the safe, content-free shape of the non-JSON answer. */
   responseShape?: PublicAuditV2ResponseShape;
   /** With `public_consent_stage_decided` and `public_report_published`: the published status (`none` without stage). */
@@ -383,6 +389,11 @@ async function executeClaim(
       });
     }
     diagnoseConsentStage(dependencies, claim.jobId, parsed.consentDiagnosis);
+    if (parsed.transparencyUnmeasured !== undefined && parsed.transparencyUnmeasured.length > 0) {
+      diagnose(dependencies, claim.jobId, {
+        stage: "processor", code: "public_transparency_unmeasured", transparencyCauses: [...parsed.transparencyUnmeasured],
+      });
+    }
     await publishResult(claim, parsed, dependencies);
   } finally {
     stallWatch?.stop();
@@ -568,7 +579,10 @@ export function parseProcessorResult(input: unknown, claim: PublicAuditJobClaimV
     const diagnosticValid = !hasDiagnostic || readPublicAuditV2BrowserDiagnostic(input.browserDiagnostic) !== null;
     const consentDiagnosisValid = !hasConsentDiagnosis || readPublicAuditV2ConsentDiagnosis(input.consentDiagnosis) !== null;
     if (!diagnosticValid || !consentDiagnosisValid) return null;
-    const optionalKeys = [...(hasDiagnostic ? ["browserDiagnostic"] : []), ...(hasConsentDiagnosis ? ["consentDiagnosis"] : [])];
+    const hasUnmeasured = Object.hasOwn(input, "transparencyUnmeasured");
+    if (hasUnmeasured && !isPublicAuditV2TransparencyUnmeasuredList(input.transparencyUnmeasured)) return null;
+    const optionalKeys = [...(hasDiagnostic ? ["browserDiagnostic"] : []), ...(hasConsentDiagnosis ? ["consentDiagnosis"] : []),
+      ...(hasUnmeasured ? ["transparencyUnmeasured"] : [])];
     if (!exactKeys(input, ["outcome", "analysisId", "runId", "requestId", "reportId", "run", "captureFacts", "report",
       "requestedUrl404Context"], optionalKeys) ||
         !isUuid(input.runId) || !isUuid(input.requestId) || !isUuid(input.reportId) ||

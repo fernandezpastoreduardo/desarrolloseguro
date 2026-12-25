@@ -1,3 +1,4 @@
+import type { PublicAuditV2TransparencyUnmeasured } from "./public-audit-v2-transparency-causes.js";
 import { markPublicAuditV2TransparencyWithoutMechanism } from "./public-audit-v2-transparency-reading.js";
 import { randomUUID } from "node:crypto";
 import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
@@ -197,6 +198,11 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
           ...(consent?.consentNotice === undefined ? {} : { consentNotice: consent.consentNotice }),
           ...(consent?.published === undefined ? {} : { nonExemptCookiesBeforeChoice: consent.published.nonExemptCookiesBeforeChoice }),
           ...(consent === undefined ? {} : { consentDiagnosis: consent.diagnosis }),
+          ...(browser.transparencyUnmeasured === undefined ? {} : {
+            // Lo que la etapa de consentimiento marcó «no aplica» ya no está sin medir.
+            transparencyUnmeasured: browser.transparencyUnmeasured.filter((entry) => capture.transparencyMeasurement?.signals
+              .some(({ code, state }) => state === "not_measured" && entry.startsWith(`${code}:`))),
+          }),
           ...(dependencies.securityDimension === undefined ? {} : { securityDimension: dependencies.securityDimension }),
         });
         progress.emit("assembly", "completed");
@@ -402,6 +408,7 @@ type BrowserOutcome = {
   captureCauseCode?: PublicAuditCaptureCaptureCauseV2;
   /** Internal closed diagnosis of why the browser evidence did not reach the report. Never published. */
   diagnostic?: PublicAuditV2BrowserDiagnostic;
+  transparencyUnmeasured?: PublicAuditV2TransparencyUnmeasured[];
   progressCode: "completed" | "partial" | "failed";
   /** INC56: con la carga completa, el paso de rechazo buscó y no localizó ningún control. */
   rejectControlNotFound?: boolean;
@@ -532,6 +539,8 @@ async function withBrowserObservation(
       ? { transparencyMeasurement: observation.transparency }
       : {}),
   };
+  const unmeasured = dependencies.transparency === true && observation.transparencyUnmeasured !== undefined
+    ? { transparencyUnmeasured: observation.transparencyUnmeasured } : {};
   const afterReject = observation.afterReject;
   // Solo una lectura `applied` entra en el informe; cualquier otro estado deja la fase rejected sin alcanzar.
   if (afterReject?.status === "applied") {
@@ -541,7 +550,7 @@ async function withBrowserObservation(
     };
     return {
       capture: { ...measurement.capture, browser, browserAfterReject, ...liCapture }, progressCode: "completed",
-      consentCode: "completed", lastObservedAt: afterReject.observedAt,
+      consentCode: "completed", lastObservedAt: afterReject.observedAt, ...unmeasured,
     };
   }
   // Con `afterReject` pedido, un estado no aplicado (o la ausencia de lectura) queda diagnosticado. No cambia el informe.
@@ -552,6 +561,7 @@ async function withBrowserObservation(
   return {
     capture: { ...measurement.capture, browser, ...liCapture }, progressCode: "completed",
     consentCode: dependencies.afterReject === true ? "partial" : "unavailable",
+    ...unmeasured,
     ...(dependencies.afterReject === true && afterReject?.status === "control_not_found" && observation.pageLoad === "complete"
       ? { rejectControlNotFound: true }
       : {}),

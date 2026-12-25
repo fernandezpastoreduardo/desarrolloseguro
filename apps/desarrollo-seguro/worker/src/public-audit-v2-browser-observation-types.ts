@@ -1,3 +1,4 @@
+import type { PublicAuditV2TransparencyUnmeasured } from "./public-audit-v2-transparency-causes.js";
 import { PRIVACY_BROWSER_BUDGET, type PublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import type { NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
 import type { PublicAuditV2RejectAmbiguityDetail } from "./public-audit-v2-consent-reject-ambiguity.js";
@@ -105,6 +106,8 @@ export type PublicAuditV2BrowserObservation = {
   legitimateInterestOptions?: PublicAuditV2LiPanelReading;
   /** Solo en "observed" y si se pidió: medición de Transparencia. Contrato cerrado de core, solo estados y recuentos. */
   transparency?: PublicAuditTransparencyMeasurementV1;
+  /** Solo junto a `transparency`: causa cerrada de cada señal sin medir. Solo para el diagnóstico interno. */
+  transparencyUnmeasured?: PublicAuditV2TransparencyUnmeasured[];
   /**
    * Solo en "observed": captura previa a elegir para la etapa de consentimiento (T2b, tarea 1). Snapshot acotado y nodos de
    * control de la carga. Ausente en cualquier otro caso. Nunca se publica: solo alimenta la etapa.
