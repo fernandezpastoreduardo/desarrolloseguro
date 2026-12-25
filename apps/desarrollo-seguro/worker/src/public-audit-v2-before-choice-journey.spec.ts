@@ -76,6 +76,14 @@ describe("P6 y P7 en el informe publicado", () => {
     ]);
   });
 
+  it("reCAPTCHA hacia google.com con identificador resta una sola vez", async () => {
+    const result = await run(observed([{ ...SENT, hostname: "www.google.com", service: "recaptcha" }], RECAPTCHA));
+
+    expect(control(result, "P6")).toEqual({ controlId: "P6", status: "not_applicable", deduction: 0 });
+    expect(control(result, "P7")).toEqual({ controlId: "P7", status: "failed", deduction: 50 });
+    expect(result.report.score.dimensions.privacy).toEqual({ status: "scored", score: 50 });
+  });
+
   it("sin clave no restan, no guardan registro y el informe lo distingue", async () => {
     const result = await run(observed([SENT], RECAPTCHA), false);
 

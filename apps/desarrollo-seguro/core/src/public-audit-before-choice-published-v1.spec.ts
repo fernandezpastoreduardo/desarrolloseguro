@@ -72,6 +72,15 @@ describe("controles P6 y P7", () => {
     expect(beforeChoiceVerdictsV1({ version: 1, loads: [value, value] }, none)).toEqual({ P6: unstored, P7: unstored });
   });
 
+  it("la comunicación de reCAPTCHA con identificador no resta en P6 además de en P7", () => {
+    const own = { ...sent, hostname: "www.google.com", providerId: null, provider: null, purpose: "advertising" as const,
+      service: "recaptcha" as const };
+    const value = load({ rows: [own], recaptcha: { protectedAction: "absent", persistentCookie: true } });
+    expect(beforeChoiceVerdictsV1(of(value, value), none)).toEqual({
+      P6: { status: "not_applicable", deduction: 0 }, P7: { status: "failed", deduction: 50 },
+    });
+  });
+
   it("el lector admite solo la forma cerrada", () => {
     const value = of(load({ rows: [sent], stored: [stored], recaptcha: { protectedAction: "present", persistentCookie: true } }));
     expect(parseOptionalPublishedBeforeChoiceV1({ beforeChoiceConnections: value })).toEqual({ beforeChoiceConnections: value });

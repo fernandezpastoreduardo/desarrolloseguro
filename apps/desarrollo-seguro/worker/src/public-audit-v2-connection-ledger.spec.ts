@@ -55,6 +55,15 @@ describe("registro de conexiones anteriores a la elección", () => {
     ]);
   });
 
+  it("marca como reCAPTCHA las peticiones a sus rutas y no las demás de google.com", async () => {
+    const { ledger, emit } = setup();
+    emit("request", request("https://www.google.com/recaptcha/api2/reload", "POST", `{"client_id":"${ID}"}`));
+    emit("request", request("https://www.google.com/ccm/collect", "POST", `{"client_id":"${ID}"}`));
+    const { rows } = await ledger.snapshot(new Set());
+
+    expect(rows.map(({ service }) => service)).toEqual(["recaptcha", undefined]);
+  });
+
   it("lo que ocurre en pausa no se registra y el exceso de filas se declara", async () => {
     const { ledger, emit } = setup();
     ledger.pause();

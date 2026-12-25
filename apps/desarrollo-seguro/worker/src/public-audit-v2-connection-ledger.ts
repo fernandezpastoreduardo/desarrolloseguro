@@ -16,6 +16,8 @@ const MAX_TRACKED_REQUESTS = 2_000;
 
 type Tracked = { outcome: PublicAuditBeforeChoiceConnectionRowV1["outcome"]; cookie: Promise<string | null> | null };
 
+const RECAPTCHA_URL = /^https:\/\/(?:www\.)?(?:google\.com|recaptcha\.net|gstatic\.com)\/recaptcha\//u;
+
 export class BeforeChoiceConnectionLedger {
   private readonly requests = new Map<Request, Tracked>();
   private readonly blocked = new WeakSet<Request>();
@@ -49,7 +51,7 @@ export class BeforeChoiceConnectionLedger {
   /** El script de reCAPTCHA llegó a cargarse (la ruta se mira en memoria y no sale de aquí). */
   recaptchaLoaded(): boolean {
     return [...this.requests].some(([request, { outcome }]) => outcome === "completed" &&
-      /^https:\/\/(?:www\.)?(?:google\.com|recaptcha\.net|gstatic\.com)\/recaptcha\//u.test(request.url()));
+      RECAPTCHA_URL.test(request.url()));
   }
 
   async snapshot(
@@ -71,6 +73,7 @@ export class BeforeChoiceConnectionLedger {
       const row = {
         hostname, party: isThirdPartyPrivacyHost(this.siteHostname, hostname) ? "third" as const : "own" as const,
         method: request.method().toUpperCase(), resourceType: request.resourceType(), outcome: tracked.outcome, ...content,
+        ...(RECAPTCHA_URL.test(request.url()) ? { service: "recaptcha" as const } : {}),
       };
       const key = JSON.stringify(row);
       const previous = rows.get(key);

@@ -61,6 +61,10 @@ Dentro de la «Metodología V4» (`public-audit-rubric-v5`, 20 controles):
   en todos los marcos y ya inyectados al terminar la carga. Sin nada que proteger es incumplimiento, haya o no cookie
   persistente; con formulario presente se muestra como hecho; si algún marco no se puede leer, no resta. No se recorre
   la web ni se abren ventanas.
+- **Almacenamiento:** además de las cookies, P7 lee las claves de `localStorage` de cada marco reconocidas por nombre,
+  sin sacar valores. `sessionStorage` no es persistente y no cuenta.
+- **Peticiones de reCAPTCHA:** las de sus rutas `/recaptcha/` no son nunca `finding_a` (P6); se valoran por la regla de
+  reCAPTCHA (P7).
 - **Sin doble resta:** si P1 ya puntúa al mismo proveedor, P6 y P7 fallan con 0; si P7 descansa en el mismo proveedor que
   P6, resta solo P6.
 

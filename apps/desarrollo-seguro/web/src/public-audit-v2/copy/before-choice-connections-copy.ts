@@ -36,6 +36,7 @@ export const OBSERVED = {
   purpose_undetermined: "Antes de cualquier interacción con la página o con su aviso de consentimiento, se observó una comunicación a un tercero no identificado por nuestro catálogo que incluía un identificador y datos de navegación o del dispositivo. No se ha podido determinar si la comunicación era estrictamente necesaria para la seguridad o para un servicio solicitado, ni cuál era su finalidad.",
   own_host_identifier: "comunicación al propio sitio con un identificador; no se ha podido determinar su finalidad.",
   content_not_decoded: "comunicación con un contenido que no se pudo leer.",
+  antifraud_service: "comunicación de reCAPTCHA con un identificador; se valora en la regla de reCAPTCHA.",
   data_without_identifier: "comunicación con datos, sin identificador reconocido.",
 } as const;
 

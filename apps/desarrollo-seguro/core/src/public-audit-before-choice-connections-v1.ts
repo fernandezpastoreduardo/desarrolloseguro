@@ -26,6 +26,8 @@ export type PublicAuditBeforeChoiceConnectionRowV1 = {
   readonly requests: number;
   /** Viaja el valor de una cookie de medición documentada por nombre en el catálogo (medición acreditada). */
   readonly measurement?: "analytics" | "advertising" | "anonymous";
+  /** Petición de reCAPTCHA: se valora entera en su regla por vista (P7) y no vuelve a contar como envío (P6). */
+  readonly service?: "recaptcha";
 };
 
 /** Finalidad no necesaria demostrada por una fuente oficial atribuible al dominio; `null`: sin demostrar. */
@@ -35,7 +37,7 @@ export type PublicAuditConnectionClassV1 =
   | { readonly kind: "finding_a" }
   | {
     readonly kind: "observed_fact";
-    readonly reason: "purpose_undetermined" | "own_host_identifier" | "content_not_decoded" | "data_without_identifier";
+    readonly reason: "purpose_undetermined" | "own_host_identifier" | "content_not_decoded" | "antifraud_service" | "data_without_identifier";
   }
   | { readonly kind: "resource_without_added_data" };
 
@@ -43,6 +45,7 @@ export function classifyBeforeChoiceConnectionV1(
   row: PublicAuditBeforeChoiceConnectionRowV1,
   purpose: PublicAuditConnectionPurposeV1,
 ): PublicAuditConnectionClassV1 {
+  if (row.service === "recaptcha" && row.identifiers.length > 0) return { kind: "observed_fact", reason: "antifraud_service" };
   if (row.identifiers.length > 0) {
     // En el propio host la finalidad del dominio no dice nada: solo cuenta la medición acreditada en la petición.
     if (row.measurement !== undefined && row.measurement !== "anonymous" || (row.party === "third" && purpose !== null)) return { kind: "finding_a" };
@@ -74,7 +77,9 @@ export function isPublicAuditBeforeChoiceConnectionRowV1(value: unknown): value 
   if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
   const row = value as Record<string, unknown>;
   const measured = Object.hasOwn(row, "measurement");
-  return Object.keys(row).length === ROW_KEYS.length + (measured ? 1 : 0) && ROW_KEYS.every((key) => Object.hasOwn(row, key)) &&
+  const served = Object.hasOwn(row, "service");
+  return Object.keys(row).length === ROW_KEYS.length + (measured ? 1 : 0) + (served ? 1 : 0) && ROW_KEYS.every((key) => Object.hasOwn(row, key)) &&
+    (!served || row.service === "recaptcha") &&
     (!measured || oneOf(["analytics", "advertising", "anonymous"], row.measurement)) &&
     typeof row.hostname === "string" && /^[a-z0-9._-]{1,253}$/u.test(row.hostname) &&
     oneOf(PARTIES, row.party) && oneOf(OUTCOMES, row.outcome) && oneOf(CONTENT_STATUSES, row.contentStatus) &&
