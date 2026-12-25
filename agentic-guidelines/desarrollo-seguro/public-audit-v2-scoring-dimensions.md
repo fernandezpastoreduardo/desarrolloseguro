@@ -477,6 +477,7 @@ Regla aprobada por el dictamen 31:
 - Nueva versión de tabla: `public-audit-dimension-table-v2`. La versión actual es `public-audit-dimension-table-v1`.
 - Los pesos, topes y tabla viven junto a la constante de versión.
 - Los informes publicados conservan nota, versión y dimensiones. No se recalculan.
+- Nueva versión de metodología de la nota parcial (`public-audit-rubric-v4`, pesos fijos 45/45/10, sin tabla por rendimiento): [`public-audit-v4-partial-score.md`](public-audit-v4-partial-score.md). Detrás de `DS_PUBLIC_AUDIT_V4_PARTIAL_SCORE_ENABLED`, apagada. Esta sección 13 y la versión 3 siguen vigentes para los informes publicados.
 - Informes con la rúbrica anterior: etiqueta «Metodología anterior». Texto: «Nota calculada con una versión anterior de la metodología de DesarrolloSeguro. No es directamente comparable con las notas obtenidas mediante la metodología actual.» (dictamen 16 §16.6).
 - El parser de informes acepta la versión anterior y la nueva. Los campos de dimensiones solo existen en la nueva.
 - Quien quiera la puntuación nueva debe reanalizar el dominio. El reanálisis genera un informe nuevo.
