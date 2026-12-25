@@ -6,8 +6,8 @@
 #   evidence_withdrawn  <uuid run>:<uuid evidencia>   scan_run_deleted  <uuid>   public_report_deleted  <uuid>
 #   domain_opted_out    <hostname en minúsculas>
 # Uso: suppression-registry.sh init | add <tipo> <id> | list | prune
-#   prune: borra entradas con más edad que OPS_BACKUP_RETENTION_DAYS + DS_OPS_LAST_COPY_MAX_DAYS (hasta que caduque la
-#          última copia que pueda contener el dato). Sin DS_OPS_LAST_COPY_MAX_DAYS no borra nada (rc 2).
+#   prune: borra entradas con más edad que OPS_BACKUP_RETENTION_DAYS + OPS_BACKUP_LATEST_VERIFIED_MAX_DAYS (hasta que caduque la
+#          última copia que pueda contener el dato); el límite es OPS_BACKUP_LATEST_VERIFIED_MAX_DAYS de lib-ops.sh.
 # Variables: DS_OPS_SUPPRESSION_REGISTRY (ruta del fichero, obligatoria).
 # Códigos: 0 ok · 2 uso o configuración · 3 fichero ausente, modo inseguro o escritura fallida
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -39,8 +39,7 @@ case "$cmd" in
     cat "$R" ;;
   prune)
     ops_suppressions_check_file "$R" || exit 3
-    [[ "${DS_OPS_LAST_COPY_MAX_DAYS:-}" =~ ^[0-9]+$ ]] || ops_die "suppression_registry=refused reason=last_copy_limit_missing" 2
-    days=$((OPS_BACKUP_RETENTION_DAYS + DS_OPS_LAST_COPY_MAX_DAYS))
+    days=$((OPS_BACKUP_RETENTION_DAYS + OPS_BACKUP_LATEST_VERIFIED_MAX_DAYS))
     cutoff=$(date -u -d "-$days days" +%Y-%m-%dT%H:%M:%SZ) || ops_die "suppression_registry=failed reason=date" 3
     before=$(grep -c . "$R")
     awk -F'\t' -v c="$cutoff" '$1 >= c' "$R" > "$R.tmp" && chmod 0600 "$R.tmp" && mv -f "$R.tmp" "$R" || ops_die "suppression_registry=failed reason=prune" 3

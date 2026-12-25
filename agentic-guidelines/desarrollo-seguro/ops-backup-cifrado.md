@@ -25,7 +25,7 @@ servidor por su cuenta.
 | `ds-backup-run.sh` | Localiza el contenedor por etiquetas de Compose, ejecuta verificación y purga, quita `ALERT` si la copia es verificada |
 | `db-backup-verify.sh` | Comprobación de espacio, volcado cifrado al vuelo, restauración en contenedor efímero sin red, comparación de esquema y recuentos, manifiesto |
 | `db-backup-restore.sh` | Restaura una copia en una base **nueva**, sin claro en disco, y compara con el manifiesto |
-| `db-backup-purge.sh` | Plazo de 30 días (provisional); conserva siempre la última verificada |
+| `db-backup-purge.sh` | Conserva todas las copias de los últimos 30 días; la última verificada puede superarlos hasta 90 si no hay otra más reciente, con la excepción registrada |
 | `db-backup-status.sh` | Código de salida 0 si la última verificada tiene ≤ 36 h |
 | `ds-backup-alert.sh` / `ds-backup-alert.service` | Registro `user.crit` en el journal y fichero `ALERT` en el directorio de copias |
 | `install-backup.sh` | Instalación idempotente: `--check` dice qué haría sin cambiar nada; `--apply` lo hace; la clave se crea una vez y no se imprime |
@@ -43,11 +43,22 @@ servidor por su cuenta.
    Si no hay, no escribe nada y deja `status=failed reason=low_disk_space`.
 4. **Restauración:** la base nueva y sus objetos quedan con `DS_OPS_DB_OWNER` (`ds_migrator` en producción: el esquema y los objetos
    de la aplicación son suyos, y sin ello la migración siguiente no podría alterarlos). Destino siempre nuevo (rechaza el existente, la base en uso, `postgres` y plantillas); no genera la
-   clave; rechaza clave con modo distinto de `0400`/`0600`; rechaza copia sin manifiesto o no verificada salvo
-   `DS_OPS_RESTORE_ALLOW_UNVERIFIED=1`; ante cualquier fallo borra la base nueva, salvo en `counts_mismatch`, donde se
+   clave; rechaza clave con modo distinto de `0400`/`0600`; exige SIEMPRE el manifiesto con `dump_sha256` y lo compara con el
+   fichero cifrado antes de descifrar y de crear la base (`manifest_missing`, `manifest_sha256_missing`, `sha256_mismatch`, rc 2; ningún
+   camino lo salta, tampoco `DS_OPS_RESTORE_ALLOW_UNVERIFIED=1`, que solo admite un manifiesto sin `status=verified`). El hash está junto a la
+   copia: detecta daños, no manipulación. Mejora posible, no implementada: un HMAC-SHA256 de la copia con la clave (`openssl dgst -sha256 -hmac`
+   con la clave leída de fichero, solo openssl) guardado en el manifiesto, para detectar también la manipulación por quien no tenga la clave;
+   quien tenga la clave y escriba el manifiesto sigue pudiendo falsificarlo, así que complementa, no sustituye, la custodia del servidor; ante cualquier fallo borra la base nueva, salvo en `counts_mismatch`, donde se
    conserva para inspeccionarla.
-5. **Conservación:** 30 días por la fecha del nombre; una verificada sustituida por otra más reciente se retira; la última
-   verificada no se borra nunca, aunque supere el plazo. El plazo es provisional (ver `textos-a-comprobar-por-el-abogado.md`).
+5. **Conservación (dictamen 48 §2.1; plazo de 30 días validado por el abogado):** se conservan TODAS las copias
+   (verificadas o no, y varias del mismo día) de los últimos 30 días por la fecha del nombre; se borran las que superan el
+   plazo. La última verificada puede superar los 30 días solo si no hay otra verificada más reciente y como máximo hasta
+   `OPS_BACKUP_LATEST_VERIFIED_MAX_DAYS` (90, `lib-ops.sh`) desde su fecha; a los 90 se borra también. Mientras esa excepción
+   está activa se anota en `RETENTION_EXCEPTION` (copia, inicio, caducidad: solo marcas y fechas) y `db-backup-status.sh` y
+   `ALERT` la indican con los días que faltan; la ejecución diaria sirve de revisión periódica. La purga se ejecuta aunque la
+   copia del día falle. Las copias solo sirven para recuperar el servicio; acceso solo del administrador del servidor.
+   Con unas 30 copias el espacio libre se sigue comprobando antes de cada volcado (`low_disk_space`): un disco casi lleno
+   avisa y no copia, pero la purga nunca borra copias dentro del plazo para hacer sitio.
 6. **Supresiones tras restaurar (dictamen 48 §2.2):** una copia puede contener datos que ya se suprimieron de la base activa.
    - *Qué se rehace solo:* las purgas por fecha (`ds_purge_expired_reports`, `ds_purge_inactive_public_reports`,
      `ds_purge_failed_job_categories`, `ds_purge_stale_domains`, invocadas a diario por `retention-scheduler.ts`) vuelven a
@@ -64,8 +75,8 @@ servidor por su cuenta.
      migración queda pendiente y su número lo decide quien coordina las migraciones).
    - *Conservación de cada entrada:* hasta que caduque la última copia que pueda contener el dato = fecha de la entrada +
      `OPS_BACKUP_RETENTION_DAYS` (30) + el límite máximo documentado de la última copia verificada
-     (`DS_OPS_LAST_COPY_MAX_DAYS`, lo fija la tarea de purga). `suppression-registry.sh prune` borra las más viejas y se niega
-     (rc 2) a borrar nada si ese límite no está definido.
+     (`OPS_BACKUP_LATEST_VERIFIED_MAX_DAYS`=90, `lib-ops.sh`: no hay variable que configurar en el servidor). `suppression-registry.sh prune`
+     borra las más viejas (30 + 90 = 120 días).
    - *Restauración:* `db-backup-restore.sh` exige el registro antes de crear nada (rc 2 si falta, tiene modo inseguro o una
      entrada no se reconoce). Tras comparar con el manifiesto aplica TODAS las entradas en una transacción (idempotentes:
      lo ya suprimido no cambia) y solo entonces imprime `backup_restore=ok … suppressions_applied=N`. Si falla la aplicación,
@@ -78,7 +89,8 @@ servidor por su cuenta.
 - `bash scripts/ops/backup-lab.sh` termina con `fallos=0`: copia verificada, sin claro en disco ni volúmenes huérfanos,
   restauración en otra base con datos idénticos fila a fila, clave errónea (`decrypt_failed`), clave abierta rechazada,
   copia corrupta (`sha256_mismatch` / `decrypt_failed`), disco casi lleno (`low_disk_space`), aviso, estado y purga que
-  conserva la última verificada.
+  conserva todas las copias de 30 días, borra las más antiguas, la excepción de la última verificada (31, 89 y 91 días), el
+  registro y el estado, y que la purga se ejecuta aunque la copia falle.
 - El laboratorio también comprueba, con PostgreSQL 19 y 17: lo suprimido tras la copia (informe y mediciones, informe publicado,
   exclusión de dominio, evidencia retirada) no reaparece al restaurarla, lo demás queda idéntico, el registro sin datos
   personales, la restauración rechazada sin registro o con entrada no reconocida, el fallo al aplicar (rc 3, base borrada) y `prune`.

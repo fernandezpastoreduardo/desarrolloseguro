@@ -8,7 +8,7 @@ ops_require_env DS_OPS_BACKUP_DIR
 last=$(ls -1 "$DS_OPS_BACKUP_DIR"/db-*.manifest 2>/dev/null | sort | tail -n 1)
 reason=unknown
 [ -n "$last" ] && reason=$(sed -n 's/^reason=//p' "$last" | head -n 1)
-msg="backup_alert=failed at=$(ops_utc_iso) reason=${reason:-unknown} manifest=$(basename "${last:-none}")"
+msg="backup_alert=failed at=$(ops_utc_iso) reason=${reason:-unknown} manifest=$(basename "${last:-none}") $(ops_retention_exception_note "$DS_OPS_BACKUP_DIR")"
 mkdir -p "$DS_OPS_BACKUP_DIR" && umask 077 && echo "$msg" > "$DS_OPS_BACKUP_DIR/ALERT"
 if command -v logger >/dev/null 2>&1; then logger -p user.crit -t ds-backup "$msg"; fi
 echo "$msg" >&2

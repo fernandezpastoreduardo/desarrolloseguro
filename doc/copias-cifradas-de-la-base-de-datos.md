@@ -11,7 +11,7 @@ en `agentic-guidelines/desarrollo-seguro/ops-backup-cifrado.md`.
 - **Comprueba cada copia**: la restaura en un contenedor de prueba sin red, compara el esquema y el número de filas de
   cada tabla con los de la base real y borra el contenedor y sus datos al terminar. La copia solo cuenta como buena si
   esa comprobación pasa («verificada»).
-- **Conserva 30 días** de copias y **nunca borra la última verificada**, aunque sea más antigua.
+- **Conserva todas las copias de los últimos 30 días** (también varias del mismo día) y, si no hay otra verificada más reciente, deja la última verificada hasta **90 días** como máximo (después se borra también). Mientras eso ocurre lo anota en `RETENTION_EXCEPTION` y el estado y el aviso `ALERT` lo indican con los días que faltan. Si el disco se queda casi lleno avisa y no copia; no borra copias dentro del plazo. Calcula espacio para unas 30 copias. Las copias solo sirven para recuperar el servicio y solo accede el administrador del servidor.
 - **Avisa si falla**: deja un registro de prioridad alta en el journal del sistema (`journalctl -t ds-backup`) y crea el
   fichero `/var/backups/ds-db/ALERT`, que se borra solo cuando una copia posterior sale bien. No envía correo: no hay
   correo configurado.
@@ -193,7 +193,8 @@ retira las vencidas.
 | `reason=key_missing_or_empty` / `key_mode_…` | La clave no está o sus permisos son demasiado abiertos | Coloca la clave original; `chmod 0400` |
 | `reason=decrypt_failed` | Clave equivocada o fichero alterado | Usa la clave correcta; prueba con otra copia; la base nueva queda borrada |
 | `reason=sha256_mismatch` | La copia no coincide con su manifiesto (alterada o corrupta) | No la uses; toma otra copia |
-| `reason=copy_not_verified` / `manifest_missing` | La copia no se verificó | Usa otra; solo con `DS_OPS_RESTORE_ALLOW_UNVERIFIED=1` si no hay otra y entiendes el riesgo |
+| `reason=copy_not_verified` | La copia no se verificó | Usa otra; solo con `DS_OPS_RESTORE_ALLOW_UNVERIFIED=1` si no hay otra y entiendes el riesgo |
+| `reason=manifest_missing` / `manifest_sha256_missing` / `sha256_mismatch` | Falta el manifiesto o su hash, o el fichero cifrado no coincide con él (dañado o truncado) | Usa otra copia: la restauración se niega siempre, también con `DS_OPS_RESTORE_ALLOW_UNVERIFIED=1` |
 | `reason=restore_failed` | El volcado no se pudo cargar | Prueba con otra copia; revisa que la versión de PostgreSQL sea la misma |
 | `reason=target_exists` | Ya hay una base con ese nombre | Elige otro nombre; el script nunca sobrescribe |
 | `reason=schema_mismatch` (en la copia diaria) | El esquema restaurado no coincide con el original | Mira `db-….schema-diff` (solo DDL) y avisa a quien mantiene el código |
@@ -207,6 +208,4 @@ corrupta, disco casi lleno y purga. Borra todo lo que crea.
 
 ## Pendiente de decidir
 
-- El plazo de 30 días es provisional hasta que el abogado lo apruebe (ver
-  `agentic-guidelines/desarrollo-seguro/textos-a-comprobar-por-el-abogado.md`).
 - El aviso por correo no existe todavía; hoy es el journal y el fichero `ALERT`.

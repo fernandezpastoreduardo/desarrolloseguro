@@ -6,7 +6,7 @@
 # Uso: db-backup-restore.sh <copia.dump.enc> <base_nueva>
 # Variables: DS_OPS_DB_CID, DS_OPS_DB_USER, DS_OPS_DB_NAME (la base en uso, que no se puede usar de destino),
 #            DS_OPS_BACKUP_KEY_FILE; DS_OPS_DB_OWNER (rol dueño de la base y de sus objetos; en producción ds_migrator: sin él, la
-#            migración siguiente no podría alterar lo restaurado); DS_OPS_RESTORE_ALLOW_UNVERIFIED=1 para restaurar una copia sin manifiesto verified.
+#            migración siguiente no podría alterar lo restaurado); DS_OPS_RESTORE_ALLOW_UNVERIFIED=1 para restaurar una copia cuyo manifiesto no es status=verified (el manifiesto y su hash siguen siendo obligatorios).
 # Supresiones: tras comparar con el manifiesto, se vuelven a aplicar en la base nueva las del registro (DS_OPS_SUPPRESSION_REGISTRY,
 #            fuera de la base y de las copias; ver suppression-registry.sh) y solo entonces se da la restauración por buena. Sin registro
 #            legible, con una entrada no reconocida o si falla la aplicación, la base nueva se borra y el código es distinto de 0.
@@ -42,16 +42,14 @@ done < "$DS_OPS_SUPPRESSION_REGISTRY"
 SUPP_N=${SUPP_N:-0}
 
 MAN="${FILE%.dump.enc}.manifest"
-if [ -f "$MAN" ]; then
-  want=$(sed -n 's/^dump_sha256=//p' "$MAN")
-  if [ -n "$want" ] && [ "$want" != "$(ops_sha256 "$FILE")" ]; then
-    ops_die "backup_restore=refused reason=sha256_mismatch" 2
-  fi
-  if [ "${DS_OPS_RESTORE_ALLOW_UNVERIFIED:-}" != 1 ] && ! grep -qx 'status=verified' "$MAN"; then
-    ops_die "backup_restore=refused reason=copy_not_verified" 2
-  fi
-else
-  [ "${DS_OPS_RESTORE_ALLOW_UNVERIFIED:-}" = 1 ] || ops_die "backup_restore=refused reason=manifest_missing" 2
+# El manifiesto es obligatorio y su dump_sha256 se comprueba SIEMPRE, antes de descifrar y de crear la base: ningún camino
+# (ni DS_OPS_RESTORE_ALLOW_UNVERIFIED) lo salta. El hash vive junto a la copia: detecta daños, no manipulación.
+[ -f "$MAN" ] || ops_die "backup_restore=refused reason=manifest_missing" 2
+want=$(sed -n 's/^dump_sha256=//p' "$MAN")
+[[ "$want" =~ ^[0-9a-f]{64}$ ]] || ops_die "backup_restore=refused reason=manifest_sha256_missing" 2
+[ "$want" = "$(ops_sha256 "$FILE")" ] || ops_die "backup_restore=refused reason=sha256_mismatch" 2
+if [ "${DS_OPS_RESTORE_ALLOW_UNVERIFIED:-}" != 1 ] && ! grep -qx 'status=verified' "$MAN"; then
+  ops_die "backup_restore=refused reason=copy_not_verified" 2
 fi
 
 psql_q() { docker exec "$DS_OPS_DB_CID" psql -X -A -t -h /run/postgresql -U "$DS_OPS_DB_USER" -d postgres -c "$1"; }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Laboratorio local de las copias cifradas con Docker real: crea una BD de prueba, hace la copia con el
 # script de producción (ds-backup-run.sh), la restaura desde cero en otra base y compara datos fila a fila, y ejerce
-# los fallos: clave errónea, copia corrupta, disco casi lleno, purga que conserva la última verificada.
+# los fallos: clave errónea, copia corrupta, disco casi lleno, purga de 30 días que conserva la última verificada.
 # Todo es efímero y se borra al salir (contenedores con --volumes, imagen y red propias, etiqueta
 # com.desarrolloseguro.ephemeral). No usa claves ni datos reales. Requiere Docker en el equipo (macOS o Linux).
 # Uso: bash scripts/ops/backup-lab.sh [--keep-evidence <directorio>]
@@ -158,8 +158,7 @@ H "DS_OPS_SUPPRESSION_REGISTRY=/keys/s-falla.tsv bash /ops/db-backup-restore.sh 
 [ -z "$(SQL "select 1 from pg_database where datname='bd_aplica_mal'" postgres)" ]; check "fallo al aplicar: la base nueva queda borrada" $?
 # Caducidad de entradas: se conservan hasta que caduque la última copia que pueda contener el dato (30 d + límite).
 H "printf '2000-01-01T00:00:00Z\tdomain_opted_out\tviejo.example.org\n' >> /keys/suppressions.tsv"
-H 'bash /ops/suppression-registry.sh prune' >/dev/null 2>&1; [ $? -eq 2 ]; check "prune sin el límite de la última copia: no borra nada (rc=2)" $?
-H 'DS_OPS_LAST_COPY_MAX_DAYS=14 bash /ops/suppression-registry.sh prune' | grep -q 'removed=1'; check "prune: retira solo la entrada caducada" $?
+H 'bash /ops/suppression-registry.sh prune' | grep -q 'removed=1'; check "prune: retira solo la entrada caducada" $?
 H 'grep -c . /keys/suppressions.tsv' | grep -qx 4; check "prune: las 4 entradas vigentes se conservan" $?
 
 # 3. Clave errónea.
@@ -171,18 +170,35 @@ H 'chmod 0644 /keys/wrong.key'
 H "DS_OPS_BACKUP_KEY_FILE=/keys/wrong.key bash /ops/db-backup-restore.sh $F bd_clave_abierta" >"$TMP/openkey.out" 2>&1
 grep -q 'key_mode_644' "$TMP/openkey.out"; check "clave con permisos abiertos: rechazada" $?
 
-# 4. Copia corrupta (se ponen a cero 64 bytes al inicio del cifrado, tras la cabecera: el descifrado deja basura al comienzo del volcado
-# y pg_restore lo rechaza; alterar la mitad podía caer en datos de una tabla y restaurar contenido distinto sin error).
-H "cp $F /backups/corrupt.dump.enc; sz=\$(stat -c %s /backups/corrupt.dump.enc); head -c 64 /dev/zero | dd of=/backups/corrupt.dump.enc bs=1 seek=32 conv=notrunc 2>/dev/null"
-H "bash /ops/db-backup-restore.sh /backups/corrupt.dump.enc bd_corrupta" >"$TMP/c1.out" 2>&1
-rc=$?; [ $rc -eq 2 ] && grep -q manifest_missing "$TMP/c1.out"; check "copia sin manifiesto: rechazada sin la opción explícita (rc=2)" $?
-H "DS_OPS_RESTORE_ALLOW_UNVERIFIED=1 bash /ops/db-backup-restore.sh /backups/corrupt.dump.enc bd_corrupta" >"$TMP/c2.out" 2>&1; rc=$?
-[ $rc -eq 3 ] && grep -q 'reason=\(decrypt_failed\|restore_failed\)' "$TMP/c2.out"; check "copia corrupta forzada: falla al descifrar/restaurar (rc=3)" $?
-[ -z "$(SQL "select 1 from pg_database where datname='bd_corrupta'" postgres)" ]; check "copia corrupta: no queda base a medias" $?
-H "cp $F /backups/db-20000101T000000Z.dump.enc; cp ${F%.dump.enc}.manifest /backups/db-20000101T000000Z.manifest; sz=\$(stat -c %s /backups/db-20000101T000000Z.dump.enc); head -c 64 /dev/zero | dd of=/backups/db-20000101T000000Z.dump.enc bs=1 seek=32 conv=notrunc 2>/dev/null"
-H "bash /ops/db-backup-restore.sh /backups/db-20000101T000000Z.dump.enc bd_corrupta2" >"$TMP/c3.out" 2>&1
-[ $? -eq 2 ] && grep -q sha256_mismatch "$TMP/c3.out"; check "copia alterada con manifiesto: sha256_mismatch (rc=2)" $?
-H 'rm -f /backups/corrupt.dump.enc /backups/db-20000101T000000Z.*'
+# 4. Copia dañada: el hash del manifiesto se comprueba SIEMPRE, antes de descifrar y de crear la base. Cinco daños distintos, con manifiesto
+# (también con DS_OPS_RESTORE_ALLOW_UNVERIFIED=1: esa opción no salta el hash).
+MF=${F%.dump.enc}.manifest
+corrupt_case() { # <nombre> <orden de daño sobre /backups/db-20000101T000000Z.dump.enc, con $sz>
+  H "cp $F /backups/db-20000101T000000Z.dump.enc; cp $MF /backups/db-20000101T000000Z.manifest; f=/backups/db-20000101T000000Z.dump.enc; sz=\$(stat -c %s \$f); $2"
+  H "bash /ops/db-backup-restore.sh /backups/db-20000101T000000Z.dump.enc bd_danada" >"$TMP/c-$1.out" 2>&1; rc=$?
+  [ $rc -eq 2 ] && grep -q 'reason=sha256_mismatch' "$TMP/c-$1.out"; check "copia dañada ($1): rechazada por hash antes de crear la base (rc=2)" $?
+  H "DS_OPS_RESTORE_ALLOW_UNVERIFIED=1 bash /ops/db-backup-restore.sh /backups/db-20000101T000000Z.dump.enc bd_danada" >"$TMP/c-$1b.out" 2>&1; rc=$?
+  [ $rc -eq 2 ] && grep -q 'reason=sha256_mismatch' "$TMP/c-$1b.out"; check "copia dañada ($1): también con ALLOW_UNVERIFIED" $?
+  [ -z "$(SQL "select 1 from pg_database where datname='bd_danada'" postgres)" ]; check "copia dañada ($1): no se creó ninguna base" $?
+  H 'rm -f /backups/db-20000101T000000Z.*'
+}
+corrupt_case inicio 'head -c 64 /dev/zero | dd of=$f bs=1 seek=32 conv=notrunc 2>/dev/null'
+corrupt_case mitad 'head -c 64 /dev/zero | dd of=$f bs=1 seek=$((sz / 2)) conv=notrunc 2>/dev/null'
+corrupt_case final 'head -c 64 /dev/zero | dd of=$f bs=1 seek=$((sz - 64)) conv=notrunc 2>/dev/null'
+corrupt_case un_byte 'perl -e '"'"'open F,"+<",$ARGV[0]; seek F,$ARGV[1],0; read F,$b,1; seek F,$ARGV[1],0; print F chr((ord($b)+1)%256)'"'"' $f $((sz / 2))'
+corrupt_case truncada 'head -c $((sz - 100)) $f > $f.t && mv $f.t $f'
+# Sin manifiesto, o con manifiesto sin hash: rechazada siempre, también con ALLOW_UNVERIFIED.
+H "cp $F /backups/sinman.dump.enc"
+for opt in "" "DS_OPS_RESTORE_ALLOW_UNVERIFIED=1"; do
+  H "$opt bash /ops/db-backup-restore.sh /backups/sinman.dump.enc bd_sin_manifiesto" >"$TMP/c-m.out" 2>&1; rc=$?
+  [ $rc -eq 2 ] && grep -q manifest_missing "$TMP/c-m.out"; check "sin manifiesto: rechazada (rc=2) ${opt:+con ALLOW_UNVERIFIED}" $?
+done
+H "grep -v '^dump_sha256=' $MF > /backups/sinman.manifest"
+H "DS_OPS_RESTORE_ALLOW_UNVERIFIED=1 bash /ops/db-backup-restore.sh /backups/sinman.dump.enc bd_sin_hash" >"$TMP/c-h.out" 2>&1; rc=$?
+[ $rc -eq 2 ] && grep -q manifest_sha256_missing "$TMP/c-h.out"; check "manifiesto sin dump_sha256: rechazada (rc=2)" $?
+[ -z "$(SQL "select 1 from pg_database where datname in ('bd_sin_manifiesto','bd_sin_hash')" postgres)" ]; check "sin manifiesto ni hash: no se creó ninguna base" $?
+H 'rm -f /backups/sinman.*'
+H 'echo ok' >/dev/null
 
 # 5. Disco casi lleno (tmpfs de 8 MB exigiendo 64 MiB libres).
 H 'DS_OPS_BACKUP_DIR=/small DS_OPS_BACKUP_MIN_FREE_BYTES=67108864 bash /ops/db-backup-verify.sh backup' >"$TMP/full.out" 2>"$TMP/full.err"; rc=$?
@@ -192,16 +208,33 @@ H 'DS_OPS_BACKUP_DIR=/small bash /ops/ds-backup-alert.sh' >/dev/null 2>"$TMP/ale
 H 'grep -q "backup_alert=failed" /small/ALERT'; check "el aviso deja el fichero ALERT con el motivo" $?
 H 'DS_OPS_BACKUP_DIR=/small bash /ops/db-backup-status.sh' | grep -q '^backup_status=none'; check "estado sin copia verificada: none (rc=1)" $?
 
-# 6. Purga: 30 días; nunca borra la última verificada, aunque sea antigua.
-H 'mkdir -p /purge; cd /purge; for d in 20000101T000000Z 20000102T000000Z; do echo x > db-$d.dump.enc; printf "status=verified\n" > db-$d.manifest; done; echo x > db-20000103T000000Z.dump.enc; printf "status=failed\nreason=dump_failed\n" > db-20000103T000000Z.manifest'
-H 'DS_OPS_BACKUP_DIR=/purge bash /ops/db-backup-purge.sh' | grep -q 'kept_latest_verified=20000102T000000Z'; check "purga: conserva la última verificada" $?
-H 'ls /purge | sort | tr "\n" " "' | grep -qx 'db-20000102T000000Z.dump.enc db-20000102T000000Z.manifest '; check "purga: solo queda la última verificada aunque supere los 30 días" $?
-H 'DS_OPS_BACKUP_DIR=/backups bash /ops/db-backup-purge.sh' | grep -q 'removed=0'; check "purga: la copia de hoy no se toca" $?
+# 6. Purga: todas las copias de los últimos 30 días. La última verificada puede superarlos hasta 90 (dictamen 48 §2.1).
+# Copias de 2000 (más de 90 días): ni siquiera la última verificada se conserva.
+H 'mkdir -p /purge; cd /purge; for d in 20000101T000000Z 20000102T000000Z; do echo x > db-$d.dump.enc; printf "status=verified\n" > db-$d.manifest; done'
+H 'DS_OPS_BACKUP_DIR=/purge bash /ops/db-backup-purge.sh' | grep -q 'removed=2 kept=0.*exception=none'; check "purga: pasados 90 días se borra también la última verificada" $?
+H 'ls /purge | wc -l' | grep -qx 0; check "purga: el directorio queda vacío" $?
+# 6b. Varias verificadas dentro del plazo (dos el mismo día) se conservan todas; una de más de 30 días se borra.
+H 'mkdir -p /purge2; cd /purge2; mk() { date -u -d "$1" +%Y%m%dT%H%M%SZ; }
+for w in "1 day ago" "2 days ago" "2 days ago + 1 hour" "10 days ago" "29 days ago" "40 days ago"; do d=$(mk "$w"); echo x > db-$d.dump.enc; printf "status=verified\n" > db-$d.manifest; done
+d=$(mk "5 days ago"); echo x > db-$d.dump.enc; printf "status=failed\nreason=dump_failed\n" > db-$d.manifest'
+H 'DS_OPS_BACKUP_DIR=/purge2 bash /ops/db-backup-purge.sh' | grep -q 'removed=1 kept=6'; check "purga: 5 verificadas y 1 fallida dentro del plazo se conservan, la de 40 días se borra" $?
+H 'ls /purge2/*.manifest | wc -l' | grep -qx 6; check "purga: quedan 6 manifiestos (incluidas dos del mismo día)" $?
+# 6c. La última verificada fuera de los 30 días: 31 y 89 días se conservan con la excepción anotada; 91 se borra.
+H 'mk() { date -u -d "$1" +%Y%m%dT%H%M%SZ; }; for n in 31 89 91; do mkdir -p /ex$n; d=$(mk "$n days ago"); echo x > /ex$n/db-$d.dump.enc; printf "status=verified\n" > /ex$n/db-$d.manifest; done'
+H 'DS_OPS_BACKUP_DIR=/ex31 bash /ops/db-backup-purge.sh' | grep -q 'removed=0 kept=1.*exception=active.*expires_in_days=5[89]'; check "purga: última verificada de 31 días se conserva (excepción activa, unos 59 días)" $?
+H 'grep -q "^expires=" /ex31/RETENTION_EXCEPTION && ! grep -qiE "clave|key|password" /ex31/RETENTION_EXCEPTION'; check "purga: la excepción queda registrada solo con marcas y fechas" $?
+H 'DS_OPS_BACKUP_DIR=/ex31 bash /ops/db-backup-status.sh' | grep -q 'exception=active.*days_left='; check "estado: indica la excepción y los días que faltan" $?
+H 'DS_OPS_BACKUP_DIR=/ex89 bash /ops/db-backup-purge.sh' | grep -q 'removed=0 kept=1.*exception=active'; check "purga: última verificada de 89 días se conserva" $?
+H 'DS_OPS_BACKUP_DIR=/ex91 bash /ops/db-backup-purge.sh' | grep -q 'removed=1 kept=0.*exception=none'; check "purga: última verificada de 91 días se borra" $?
+H '! test -e /ex91/RETENTION_EXCEPTION'; check "purga: sin excepción activa no queda registro" $?
+# 6d. La excepción solo vale sin otra verificada más reciente: con una nueva, la de 31 días se borra.
+H 'mk() { date -u -d "$1" +%Y%m%dT%H%M%SZ; }; d=$(mk "1 day ago"); echo x > /ex31/db-$d.dump.enc; printf "status=verified\n" > /ex31/db-$d.manifest'
+H 'DS_OPS_BACKUP_DIR=/ex31 bash /ops/db-backup-purge.sh' | grep -q 'removed=1 kept=1.*exception=none'; check "purga: con otra verificada más reciente, la de 31 días se borra" $?
 
-# 7. Una segunda copia: la primera, verificada y reemplazada, se retira; queda la última.
+# 7. Una segunda copia: la primera, verificada y dentro del plazo, se conserva junto a la nueva.
 sleep 1
 H 'bash /ops/ds-backup-run.sh' >/dev/null 2>&1; check "segunda copia diaria verificada" $?
-H 'ls /backups/db-*.dump.enc | wc -l' | grep -qx 1; check "tras la segunda copia solo queda la última verificada" $?
+H 'ls /backups/db-*.dump.enc | wc -l' | grep -qx 2; check "tras la segunda copia se conservan las dos verificadas (plazo de 30 días)" $?
 
 # 8. Instalador idempotente (en el «host» del laboratorio, sin systemd).
 H 'bash /ops/install-backup.sh --check --no-systemd' >"$TMP/i1.out" 2>&1; rc=$?
