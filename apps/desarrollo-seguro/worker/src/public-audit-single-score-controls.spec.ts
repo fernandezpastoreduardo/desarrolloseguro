@@ -106,16 +106,10 @@ describe("lista de controles de la nota única", () => {
     expect(statusOf(build([], { consentNotice, nonExemptCookiesBeforeChoice })).L3).toBe(expected);
   });
 
-  it("heraldo.es: aviso visto y sin rechazo gratuito, sin restas → Cumplimiento legal no evaluado, no 100", () => {
+  it("heraldo.es: aviso visto y sin rechazo gratuito → solo L2 no evaluado; Legal se puntúa con L1 y L3", () => {
     const result = build([], { afterRejectObserved: false, consentNotice: { visible: "yes", options: ["accept", "pay"], loadsAgree: true } });
     expect(statusOf(result)).toMatchObject({ L1: "passed", L2: "not_evaluated", L3: "passed" });
-    expect(scoreOf(result).dimensions.legal).toEqual({ status: "not_evaluated" });
-  });
-
-  it("sin rechazo gratuito pero con una resta acreditada en Legal, la resta puntúa", () => {
-    const result = build([group("a", "tracker_storage_before_choice_v1", 25)],
-      { afterRejectObserved: false, consentNotice: { visible: "yes", options: ["accept", "pay"], loadsAgree: true } });
-    expect(scoreOf(result).dimensions.legal).toEqual({ status: "scored", score: 75 });
+    expect(scoreOf(result).dimensions.legal).toEqual({ status: "scored", score: 100 });
   });
 
   it("etapa de consentimiento «no aplica» sin aviso medido: no hay nada que rechazar", () => {

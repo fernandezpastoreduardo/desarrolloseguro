@@ -76,8 +76,6 @@ export type PublicAuditSingleScoreInputV1 = {
   readonly essentialObservation: "complete" | "incomplete" | "failed";
   /** Etapa de consentimiento «aplicable» o «no aplica». Sin ella, Cumplimiento legal no se puntúa. */
   readonly consentResolved: boolean;
-  /** Hay aviso y rechazar exige pagar: sin restas acreditadas, Cumplimiento legal no se puntúa (nunca un 100). */
-  readonly rejectionRequiresPayment?: boolean;
   /** Los 16 controles, en el orden del catálogo. */
   readonly controls: readonly PublicAuditSingleScoreControlV1[];
   readonly caps: readonly PublicAuditSingleScoreCapV1[];
@@ -148,8 +146,7 @@ function assessDimension(
   const enoughControls = evaluated.length * 2 >= applicable.length;
   const accreditedFailure = applicable.some(({ status }) => status === "failed");
   const scored = key === "legal"
-    ? input.consentResolved && enoughControls && evaluated.length >= MIN_LEGAL_CONTROLS &&
-      (input.rejectionRequiresPayment !== true || accreditedFailure)
+    ? input.consentResolved && enoughControls && evaluated.length >= MIN_LEGAL_CONTROLS
     : enoughControls || accreditedFailure;
   if (!scored) return { status: "not_evaluated" };
   const deductions = evaluated.reduce((sum, control) => sum + control.deduction, 0);

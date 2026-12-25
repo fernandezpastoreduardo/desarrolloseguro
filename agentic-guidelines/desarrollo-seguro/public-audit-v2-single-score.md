@@ -58,7 +58,7 @@ Estados:
 
 **L2 y P2–P4 sin rechazo observado** (decisión de la central, 2026-12-25): aviso ausente en las dos cargas, o aviso con opciones reconocidas y sin rechazo ⇒ «no aplica»; sin determinar, cargas discordantes, aviso sin opciones reconocidas, rechazo que exige pagar, o rechazo presente que no se pudo aplicar ⇒ «no evaluado».
 
-**L3** depende de `consentNotice` (aviso visible al entrar, dos cargas; `public-audit-v2-consent-notice-visibility.md`, dependencia de despliegue: bandera `DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED`): `yes` ⇒ «superado»; `no` con cargas concordantes y cookies no exentas ⇒ la regla de ausencia ya existente (su hallazgo acreditado la hace «fallado»; sin hallazgo, «no evaluado»); `no` concordante sin cookies no exentas ⇒ «superado»; `undetermined` o sin medir ⇒ «no evaluado». L1 no cambia.
+**L3** depende de `consentNotice` (aviso visible al entrar, dos cargas; `public-audit-v2-consent-notice-visibility.md`, bandera `DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED`, encendida por defecto en compose): `yes` ⇒ «superado»; `no` con cargas concordantes y cookies no exentas ⇒ la regla de ausencia ya existente (su hallazgo acreditado la hace «fallado»; sin hallazgo, «no evaluado»); `no` concordante sin cookies no exentas ⇒ «superado»; `undetermined` o sin medir ⇒ «no evaluado». L1 no cambia.
 
 Medición del resto: P1 = medición de identificadores antes de elegir; P3 = la misma tras el rechazo, con el rechazo observado; P2, P4 y L2 = fase tras el rechazo observada con carga completa; L1 = fase antes de elegir con carga completa; R1 = las dos filas de rendimiento medidas.
 
@@ -79,7 +79,7 @@ Estado de la dimensión, con *A* = controles aplicables (no «no aplica») y *E*
 1. *A* = 0 ⇒ «no aplica».
 2. Privacidad, Seguridad y Rendimiento: **evaluada** si *E* ≥ 50 % de *A* o hay al menos un fallo acreditado.
 3. **Cumplimiento legal**: evaluada solo si el consentimiento está resuelto (etapa «aplicable» o «no aplica»), *E* ≥ 2 **y** *E* ≥ 50 % de *A*. Un fallo acreditado **no** la puntúa sin esas tres condiciones (dictamen 40 P9 y 41 §6): el hallazgo se publica, su tope se aplica a la global y Legal queda «No evaluada».
-   Con aviso que exige pagar para rechazar (sin rechazo gratuito) y sin ninguna resta acreditada en Legal, queda «No evaluada»: nunca un 100 (dato de la central, heraldo.es). Punto de entrada de la oferta del primer paso (`mac/pago`): `publicAuditSingleScoreRejectionRequiresPaymentV1`.
+   Que rechazar exija pagar deja «no evaluado» L2 (y P2–P4), no la dimensión: Cumplimiento legal sigue la regla general (decisión de la central, 2026-12-25; heraldo.es: L1 y L3 superados, 2 de 3, se puntúa). Punto de entrada de la oferta del primer paso (`mac/pago`): `publicAuditSingleScoreRejectionRequiresPaymentV1`.
 4. Si no, «no evaluada». Accesibilidad y Transparencia no tienen cifra en esta versión.
 
 ## 4. Nota global
@@ -144,8 +144,7 @@ La web solo presenta: cifra, cobertura, tope, dimensiones y Seguridad salen de `
 | N15 | Seguridad: solo C3 medido y fallado | 60 | | | |
 | N16 | Observación esencial incompleta, todo evaluado | 100 / 100 / 100 / 100 | 100 | 100 | sí |
 | N17 | Observación esencial fallida | ne / ne / ne / ne | 0 | — | no |
-| N18 | Aviso que exige pagar para rechazar (heraldo.es), L1 y L3 superados, sin restas | Legal ne | | | sí |
-| N19 | Igual, con L1 fallado (resta 25) | Legal 75 | | | |
+| N18 | Aviso que exige pagar para rechazar (heraldo.es), L1 y L3 superados, L2 no evaluado | Legal 100 | | | |
 
 ## 8. Criterios de aceptación
 
