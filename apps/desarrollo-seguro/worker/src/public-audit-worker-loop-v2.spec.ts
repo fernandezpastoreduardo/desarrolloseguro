@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES } from "./public-audit-v2-browser-diagnostic.js";
 import {
   createPublicAuditWorkerLoopV2,
   type PublicAuditWorkerLoopDiagnosticV2,
@@ -141,20 +142,23 @@ describe("public audit worker loop V2", () => {
     expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "report_validation_failed", "internal_failure");
   });
 
-  it("rejects a browser diagnosis on a complete result", async () => {
+  it.each(PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES)("publishes a complete report that carries the browser diagnosis %s", async (code) => {
     const controller = new AbortController();
+    const diagnostics: PublicAuditWorkerLoopDiagnosticV2[] = [];
     const ports = dependencies(controller, {
       claimNext: vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
         controller.abort();
         return null;
       }),
-      execute: vi.fn(async () => ({ ...successResult("complete"), browserDiagnostic: { codes: ["proxy_missing"] } })),
+      execute: vi.fn(async () => ({ ...successResult("complete"), browserDiagnostic: { codes: [code] } })),
+      onDiagnostic: (event: PublicAuditWorkerLoopDiagnosticV2) => diagnostics.push(event),
     });
 
     await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
 
-    expect(ports.publish).not.toHaveBeenCalled();
-    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "report_validation_failed", "internal_failure");
+    expect(ports.publish).toHaveBeenCalledOnce();
+    expect(ports.fail).not.toHaveBeenCalled();
+    expect(diagnostics).toContainEqual(expect.objectContaining({ browserCodes: [code] }));
   });
 
   it("rejects an unknown profile before processor, fail or publisher", async () => {
