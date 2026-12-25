@@ -368,7 +368,11 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
       }),
     });
     const result = await instance.execute(CLAIM, signal());
-    expect(result).toEqual({ outcome: "failed", analysisId: CLAIM.analysisId, failureCode: "report_validation_failed", stage: "assembly", failureCause: "assembly_failed" });
+    expect(result).toEqual({
+      outcome: "failed", analysisId: CLAIM.analysisId, failureCode: "report_validation_failed", stage: "assembly", failureCause: "assembly_failed",
+      // El validador de la captura rechaza; el campo no se declara en esta ruta, así que queda explícito como `undetermined`.
+      assemblyRejection: { validator: "public_audit_capture_bundle_v2_invalid", field: "undetermined" },
+    });
   });
 
   it("records the safe exception name and message of an assembly failure without cookie or host data", async () => {

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { assemblyRejectionOf } from "./public-audit-assembly-rejection-v2.js";
 import { assembleIncompleteProcessorResultV2 } from "./public-audit-v2-incomplete-result.js";
 import {
   createPublicAuditV2NetworkStage,
@@ -64,6 +65,7 @@ export function createPublicAuditV2TransportProcessor(dependencies: PublicAuditV
         failOpenProgressPhase(progress);
         return {
           outcome: "failed", analysisId: claim.analysisId, failureCode: "report_validation_failed", stage: "assembly", failureCause: "assembly_failed",
+          assemblyRejection: assemblyRejectionOf(error),
         };
       }
     },

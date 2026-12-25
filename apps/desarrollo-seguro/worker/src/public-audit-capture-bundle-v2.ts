@@ -38,8 +38,11 @@ export function createPublicAuditCaptureBundleV2(input: unknown): PublicAuditCap
       deterministicFacts,
       navigationFacts,
     );
-  } catch {
-    throw new Error("public_audit_capture_bundle_v2_invalid");
+  } catch (error) {
+    // El mensaje no cambia; el campo que rechazó la parte de navegador (si lo declara) viaja para el diagnóstico cerrado.
+    const validationField = (error as { validationField?: unknown } | null)?.validationField;
+    throw Object.assign(new Error("public_audit_capture_bundle_v2_invalid"),
+      typeof validationField === "string" ? { validationField } : {});
   }
 }
 

@@ -189,7 +189,7 @@ function parseThirdPartyRequest(
       !isOneOf(PUBLIC_AUDIT_THIRD_PARTY_OUTCOMES_V2, input.outcome) ||
       typeof input.hasIdentifierParam !== "boolean" || input.observedAt !== observedAt) invalid();
   if ((input.outcome === "completed") !== (input.statusCode !== null)) invalid();
-  if (input.outcome === "pending" && context.browserLoadComplete) invalid();
+  if (input.outcome === "pending" && context.browserLoadComplete) invalidField("thirdPartyRequests.outcome");
   return {
     hostname: input.hostname as string,
     resourceType: input.resourceType,
@@ -207,4 +207,9 @@ function assertUnique(keys: readonly string[]): void {
 
 function invalid(): never {
   throw new Error("public_audit_browser_before_choice_facts_v2_invalid");
+}
+
+/** Mismo mensaje que `invalid()`, con el campo que rechaza en vocabulario cerrado (ruta, nunca contenido). */
+function invalidField(validationField: "thirdPartyRequests.outcome"): never {
+  throw Object.assign(new Error("public_audit_browser_before_choice_facts_v2_invalid"), { validationField });
 }

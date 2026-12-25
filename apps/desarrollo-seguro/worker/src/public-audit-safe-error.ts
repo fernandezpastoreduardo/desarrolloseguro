@@ -1,3 +1,6 @@
+import { ASSEMBLY_VALIDATOR_CODES_V2 } from "./public-audit-assembly-validator-codes-v2.js";
+import { assemblyRejectionOf } from "./public-audit-assembly-rejection-v2.js";
+
 /**
  * Resumen seguro de una excepción para diagnóstico del worker.
  * Sale un nombre de un conjunto cerrado y un mensaje solo si es uno de los códigos propios conocidos
@@ -8,7 +11,9 @@ const SAFE_ERROR_NAMES: ReadonlySet<string> = new Set([
   "Error", "TypeError", "RangeError", "SyntaxError", "ReferenceError", "AggregateError",
 ]);
 
-const KNOWN_OWN_MESSAGES: ReadonlySet<string> = new Set([
+const KNOWN_OWN_MESSAGES: ReadonlySet<string> = new Set<string>([
+  // Validadores del ensamblado V2 (lista generada, ver public-audit-assembly-validator-codes-v2.ts).
+  ...ASSEMBLY_VALIDATOR_CODES_V2,
   // Coordinador y runtime Docker.
   "docker_command_timeout", "docker_runtime_command_failed", "docker_removal_in_progress",
   "docker_runtime_config_invalid", "executor_failed", "runtime_cleanup_failed", "runtime_coordinator_unavailable",
@@ -43,7 +48,10 @@ export function safeErrorSummary(error: unknown): SafeErrorSummary {
 /** Línea JSON en stderr para un fallo capturado en una etapa; nunca lanza ni cambia el resultado del trabajo. */
 export function writeSafeStageError(stage: "assembly" | "processor", error: unknown): void {
   try {
-    process.stderr.write(`${JSON.stringify({ type: "public_audit_stage_error", stage, ...safeErrorSummary(error) })}\n`);
+    // Con un campo conocido que rechaza el validador, la línea lo nombra (ruta cerrada, nunca su valor).
+    const { field } = assemblyRejectionOf(error);
+    const validationField = field === "undetermined" ? {} : { validationField: field };
+    process.stderr.write(`${JSON.stringify({ type: "public_audit_stage_error", stage, ...safeErrorSummary(error), ...validationField })}\n`);
   } catch {
     // El diagnóstico no debe cambiar el resultado del trabajo.
   }
