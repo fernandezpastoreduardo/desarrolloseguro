@@ -79,6 +79,7 @@ const requiredDist = [
   "public-audit-v2-browser-observation-types.js",
   "public-audit-v2-performance-budget-limits.js",
   "public-audit-v2-browser-proxy.js",
+  "public-audit-v2-worker-config.js",
 ];
 for (const file of requiredDist) {
   try {
@@ -107,7 +108,10 @@ for (const [name, value] of Object.entries(PRODUCTION_FLAGS)) {
 
 const browserConfig = mod["public-audit-v2-browser-config.js"];
 const scoreConfig = mod["public-audit-v2-score-v3-config.js"];
+const workerConfig = mod["public-audit-v2-worker-config.js"];
 const flagsResolved = {
+  // Bandera de hechos de transporte: apagada si no está definida (igual que el registro de producción).
+  transportFacts: workerConfig.resolvePublicAuditV2TransportFactsEnabled(process.env),
   browser: browserConfig.resolvePublicAuditV2BrowserEnabled(process.env),
   reject: browserConfig.resolvePublicAuditV2BrowserRejectEnabled(process.env),
   cookieless: browserConfig.resolvePublicAuditV2BrowserCookielessEnabled(process.env),
@@ -231,6 +235,7 @@ try {
     consentStage: flagsResolved.consentStage,
     performance: flagsResolved.performance,
     cookiePolicyRead: flagsResolved.cookiePolicyRead,
+    transportFactsEnabled: flagsResolved.transportFacts,
     scoreV3: flagsResolved.scoreV3 ? { enabled: true, publishDimensions: process.env.DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED === "true" } : { enabled: false },
   });
   const claim = buildLabClaim(domain, targetUrl);
