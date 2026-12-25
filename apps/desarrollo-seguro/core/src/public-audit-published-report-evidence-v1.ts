@@ -79,7 +79,7 @@ export type PublicAuditPublishedEvidenceV1 = EvidenceBase & (
   /** Referencia de la fila `performance_measurement` de un perfil (solo números, perfil y estado; sin URLs ni valores de página). */
   | { type: "performance_measurement"; profile: PublicAuditPerformanceProfileV1; status: PublicAuditPerformanceStatusV1 }
   /** Respuesta de la portada por `http://` (hecho `transport_http_homepage`): host, esquema y código. Sin cuerpo ni cabeceras. */
-  | { type: "transport_http_homepage"; hostname: string; scheme: "http"; statusCode: number }
+  | { type: "transport_http_homepage"; hostname: string; scheme: "http"; statusCode: number; redirectsToHttps?: true }
   /** Política HSTS de la respuesta HTTPS del documento final (HSTS-2). Solo `active` lleva `maxAgeSeconds` e `includeSubDomains`. */
   | { type: "transport_hsts_policy"; hostname: string; state: "active" | "not_observed" | "not_evaluated"; maxAgeSeconds: number | null; includeSubDomains: boolean | null }
 );
@@ -245,9 +245,13 @@ function parseEvidence(input: unknown, sourceRefs: ReadonlySet<string>, legacyMe
     return { ...base, type: "transport_hsts_policy", hostname: host(input.hostname), state, maxAgeSeconds: input.maxAgeSeconds as number | null, includeSubDomains: input.includeSubDomains as boolean | null };
   }
   if (input.type === "transport_http_homepage") {
-    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "scheme", "statusCode"]);
-    if (base.phase !== "before_consent") invalid();
-    return { ...base, type: "transport_http_homepage", hostname: host(input.hostname), scheme: enumValue(input.scheme, ["http"] as const), statusCode: status(input.statusCode) };
+    const redirects = Object.hasOwn(input, "redirectsToHttps");
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "scheme", "statusCode", ...(redirects ? ["redirectsToHttps"] : [])]);
+    if (base.phase !== "before_consent" || redirects && input.redirectsToHttps !== true) invalid();
+    return {
+      ...base, type: "transport_http_homepage", hostname: host(input.hostname), scheme: enumValue(input.scheme, ["http"] as const),
+      statusCode: status(input.statusCode), ...(redirects ? { redirectsToHttps: true as const } : {}),
+    };
   }
   exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "attribute", "value", "sourceRefs"]);
   const entitySourceRefs = references(input.sourceRefs, sourceRefs, false);

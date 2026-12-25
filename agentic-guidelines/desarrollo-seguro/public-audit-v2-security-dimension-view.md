@@ -58,3 +58,13 @@ Para volver atrás, apagar la bandera. No desplegar después una API o web anter
 - El lector decide con `rubricVersion` si Seguridad cuenta en la nota global: con V3 no muestra «No cuenta en la nota global todavía» ni el aviso «Rúbrica anterior».
 - Con M = 4, `areValidDimensions` admite más dimensiones puntuadas que `resolvedChecks` (una dimensión puntuada con controles sin medir no cuenta como resuelta).
 - Seguridad solo se mide con `DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED=true` (hechos de transporte); ahora figura en `compose.production.yaml`, apagada por defecto.
+
+## Cobertura de controles medidos (2026-12-25, auditorías reales)
+
+Controles que quedaban sin medir aunque la sonda los tenía, y su conexión:
+
+- **C2 (protocolos TLS obsoletos).** La sonda de versiones ya corría en `transport-v1`, pero el contrato de ingestión (`scan-profile-contract-policy.ts`) descartaba `tls10Accepted` y `tls11Accepted` de `DS-TLS-01`. Ahora los conserva y C2 se mide. Medir C2 acredita lo que existe: bigmat.es acepta TLS 1.0 y 1.1 (resta 8).
+- **C3 (redirección HTTP a HTTPS).** Solo existía fila `transport_http_homepage` cuando la portada se servía por http. Ahora, si `http://` redirige a https, se publica la primera respuesta (3xx) con `redirectsToHttps: true` y C3 se mide sin hallazgo. La fila nunca prueba contenido servido por http (el hallazgo sigue exigiendo 2xx). La etiqueta del bloque de evidencia pasa a «Respuesta de la portada por HTTP».
+- **C6 (cookies).** Sin ninguna cookie antes de elegir y con la fase observada completa, C6 no aplica y sale del denominador (spec, anexo, fila C6). Con cookies sigue sin medir (`rule_pending_decision`): falta decidir cómo se clasifica una cookie como de sesión, autenticación o identificación.
+- **P3 (privacidad).** Con la etapa de consentimiento «no aplica» no hay rechazo cuyo identificador medir: P3 sale del total (dictamen 37 §8, parte no aplicable no afecta a la completitud). El peso de la dimensión (35) no cambia.
+- **Texto de CSP.** El hallazgo `security_header_csp_absent` usa el literal del dictamen C.bis: «Deficiencia técnica leve: no se observó una política CSP aplicable en la respuesta examinada.» Mostrar que existe una CSP que solo limita marcos exige un hecho de cabecera nuevo (cspPresent) en unos 20 archivos; pendiente de aprobación.

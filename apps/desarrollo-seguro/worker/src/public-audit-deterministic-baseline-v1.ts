@@ -47,6 +47,8 @@ export type PublicAuditDeterministicEvidenceV1 = {
   protocol?: "TLSv1.2" | "TLSv1.3";
   statusCode?: number;
   redirectedToHttps?: boolean;
+  /** Solo con `redirectedToHttps`: código de la primera respuesta por http:// (la redirección). */
+  upgradeStatusCode?: number;
   finalScheme?: "http" | "https";
   redirect?: PublicAuditDeterministicRedirectV1;
   hsts?: boolean;
@@ -113,7 +115,7 @@ const CONTROL_DEFINITIONS: readonly ControlDefinition[] = [
   {
     controlId: "DS-HTTP-01",
     allowedFields: new Set([
-      "statusCode", "redirectedToHttps", "finalScheme", "requestedHostname", "finalHostname",
+      "statusCode", "redirectedToHttps", "upgradeStatusCode", "finalScheme", "requestedHostname", "finalHostname",
       "redirectStatusCode", "redirectFromHostname", "redirectToHostname", "canonicalHostname",
     ]),
     requiredFields: ["statusCode", "redirectedToHttps", "finalScheme"],
@@ -357,7 +359,7 @@ function hasRequiredField(
 function isAllowedValue(field: string, value: unknown): boolean {
   if (["certificateValid", "hostnameMatches", "redirectedToHttps", "hsts", "nosniff", "frameProtection", "referrerPolicy", "csp", "tls10Accepted", "tls11Accepted"].includes(field)) return typeof value === "boolean";
   if (["aRecordCount", "aaaaRecordCount"].includes(field)) return Number.isSafeInteger(value) && typeof value === "number" && value >= 0 && value <= 32;
-  if (field === "statusCode") return isHttpStatus(value);
+  if (field === "statusCode" || field === "upgradeStatusCode") return isHttpStatus(value);
   if (field === "redirectStatusCode") return value === null || isHttpStatus(value);
   if (field === "addressClass") return value === "public" || value === "reserved";
   if (field === "protocol") return value === "TLSv1.2" || value === "TLSv1.3";

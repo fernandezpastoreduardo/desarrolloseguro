@@ -38,9 +38,9 @@ const CHECKS: ScanCheck[] = [
   check("DS-HTTP-01", { statusCode: 200, redirectedToHttps: true, finalScheme: "https" }),
   check("DS-HDR-01", { finalScheme: "https", hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: false }),
 ];
-// C1, C2 y C5 medidos (CSP ausente: -5); C3 y C4 sin hechos de transporte; C6 sin regla cerrada.
+// C1, C2 y C5 medidos (CSP ausente: -5); C3 y C4 sin hechos de transporte; C6 no aplica (sin cookies antes de elegir).
 const EXPECTED = {
-  policyVersion: "public-audit-security-dimension-v1", evaluation: "scored", score: 95, measured: 3, applicable: 6,
+  policyVersion: "public-audit-security-dimension-v1", evaluation: "scored", score: 95, measured: 3, applicable: 5,
 };
 
 async function run(environment: NodeJS.ProcessEnv): Promise<PublicAuditProcessorResultV2> {

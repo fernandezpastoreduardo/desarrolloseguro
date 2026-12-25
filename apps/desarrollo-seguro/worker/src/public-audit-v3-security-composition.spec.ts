@@ -114,4 +114,12 @@ describe("composición real con la nota V3 con Seguridad (SEC4W)", () => {
     });
     expect(report.rubricVersion).toBe("public-audit-rubric-v2");
   });
+
+  it("con la etapa de consentimiento «no aplica», P3 sale del total de privacidad y sube la cobertura", () => {
+    const common = { nonExemptCookiesBeforeChoice: false, scoreV3: SCORE_V3_SECURITY, securityDimension: true };
+    const notApplicable = aggregate({ ...common, consentStage: { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" } });
+    const applicable = aggregate({ ...common, consentStage: STAGE_NORMAL_FLOW });
+    expect((notApplicable.report.scoreV3 as { coverage: number }).coverage)
+      .toBeGreaterThan((applicable.report.scoreV3 as { coverage: number }).coverage);
+  });
 });

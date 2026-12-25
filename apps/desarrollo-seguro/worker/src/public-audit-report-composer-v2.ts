@@ -93,7 +93,7 @@ export function composePublicAuditReportV2(
       composition.run.coverage.essentialObservationStatus,
     );
     const securityDimension = input.securityDimension === true
-      ? buildPublishedSecurityDimensionV2(composition.run)
+      ? buildPublishedSecurityDimensionV2(composition.run, composition.captureFacts)
       : undefined;
     const report = assemblePublicAuditReportV2({
       reportId: input.reportId,
@@ -184,7 +184,7 @@ function securityScoreV3For(
   if (sourceOption === undefined || !sourceOption.enabled || sourceOption.source === undefined) return undefined;
   const evaluation = input.securityDimension === true
     ? evaluatePublicAuditSecurityDimensionV1(
-      projectSecurityDimensionFactsV2({ evidence: composition.run.deterministicMeasurements.evidence }),
+      projectSecurityDimensionFactsV2({ evidence: composition.run.deterministicMeasurements.evidence, facts: composition.captureFacts }),
       true,
     )
     : undefined;
@@ -197,6 +197,9 @@ function securityScoreV3For(
     security: evaluation === undefined ? { status: "not_evaluated" } : securityDimensionStateOf(evaluation),
     // Sin certificado acreditado (tlsCap null) no hay tope TLS; con Seguridad no evaluada, la decisión es desconocida.
     securityTlsCapApplies: evaluation === undefined ? null : evaluation.tlsCap?.applies ?? false,
+    // Etapa de consentimiento «no aplica» (sin tecnologías sujetas a consentimiento ni mecanismo): no hay rechazo cuyo
+    // identificador medir, así que P3 no aplica (dictamen 37 §8). Con cualquier otra etapa, P3 cuenta como pendiente.
+    controlsNotApplicable: input.consentStage?.status === "not_applicable" ? ["P3"] : [],
     controls: measurePrivacyLegalControlsV3({
       evidence,
       facts: composition.captureFacts,

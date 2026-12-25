@@ -21,7 +21,7 @@ import {
 import type { PublicAuditPublishedScoreV3V2 } from "@desarrolloseguro/core/public-audit-published-score-v3-v2";
 import type { ActiveFinding, DimensionKey, DimensionState } from "@desarrolloseguro/core/public-audit-rubric-v3-score";
 import type { SecurityDimensionResultV1 } from "@desarrolloseguro/core/public-audit-security-dimension-v1";
-import { controlCountsV3 } from "@desarrolloseguro/core/public-audit-privacy-legal-controls-v3";
+import { controlCountsV3, type PrivacyLegalControlIdV3 } from "@desarrolloseguro/core/public-audit-privacy-legal-controls-v3";
 import { resolveAppliedCapFindingRef } from "./public-audit-v2-score-v3-adapter.js";
 import type { PrivacyLegalControlMeasurementV3 } from "./public-audit-privacy-legal-control-measurement-v3.js";
 
@@ -52,6 +52,8 @@ export type PublicAuditV3SecurityProducerInput = {
    * 1). Privacidad y cumplimiento legal pesan según los controles medidos; un control no medido deja la nota provisional.
    */
   readonly controls: PrivacyLegalControlMeasurementV3;
+  /** Controles que no aplican a este sitio (p. ej. P3 si la etapa de consentimiento no aplica). Salen del total. */
+  readonly controlsNotApplicable?: readonly PrivacyLegalControlIdV3[];
 };
 
 const DIMENSION_TOTAL_V3 = 4;
@@ -106,7 +108,7 @@ function activeFindingsFor(input: PublicAuditV3SecurityProducerInput): readonly 
 function toSecurityDimensions(
   input: PublicAuditV3SecurityProducerInput,
 ): Record<SecurityScoreV3Key, SecurityScoreV3DimensionState> {
-  const counts = controlCountsV3(input.controls);
+  const counts = controlCountsV3(input.controls, input.controlsNotApplicable);
   return {
     privacy: fromRubricDimension(input.dimensions.privacy, counts.privacy),
     legal: fromRubricDimension(input.dimensions.legal, counts.legal),

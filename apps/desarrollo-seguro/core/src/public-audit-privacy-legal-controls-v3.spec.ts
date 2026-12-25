@@ -48,4 +48,10 @@ describe("controles de privacidad y cumplimiento legal (dictamen 37, punto 1)", 
     });
     expect(result).toMatchObject({ score: 96, provisional: true, sealAllowed: false });
   });
+
+  it("un control que no aplica sale del total sin contar como medido ni pendiente", () => {
+    expect(controlCountsV3({ ...ALL_MEASURED, P3: false }, ["P3"])).toEqual({
+      privacy: { measured: 3, total: 3 }, legal: { measured: 3, total: 3 },
+    });
+  });
 });
