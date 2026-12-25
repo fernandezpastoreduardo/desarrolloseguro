@@ -5,7 +5,7 @@ import { NestFactory } from "@nestjs/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PublicAuditV2AdmissionController } from "./public-audit-v2-admission.controller.js";
 import { PublicAuditV2AdmissionService } from "./public-audit-v2-admission.service.js";
-import { PublicAuditV2OriginQuota } from "./public-audit-v2-origin-quota.js";
+import { PublicAuditV2PendingQuota } from "./public-audit-v2-pending-quota.js";
 import {
   PUBLIC_AUDIT_V2_JOB_READER,
   PUBLIC_AUDIT_V2_REQUEST_QUEUE,
@@ -23,13 +23,13 @@ const jobs = { readJob: vi.fn<(h: string, j: string) => Promise<unknown | null>>
     { provide: PUBLIC_AUDIT_V2_REQUEST_QUEUE, useValue: queue },
     { provide: PUBLIC_AUDIT_V2_JOB_READER, useValue: jobs },
     PublicAuditV2AdmissionService,
-    PublicAuditV2OriginQuota,
+    PublicAuditV2PendingQuota,
   ],
 })
 class AdmissionHttpTestModule {}
 
 Reflect.defineMetadata(GUARDS_METADATA, [], PublicAuditV2AdmissionController);
-Reflect.defineMetadata("design:paramtypes", [PublicAuditV2AdmissionService, PublicAuditV2OriginQuota], PublicAuditV2AdmissionController);
+Reflect.defineMetadata("design:paramtypes", [PublicAuditV2AdmissionService, PublicAuditV2PendingQuota], PublicAuditV2AdmissionController);
 
 const post = (base: string, host: string, body: unknown) =>
   fetch(`${base}/${API}/domains/${host}/analysis-requests`, {
@@ -69,17 +69,34 @@ describe("public audit V2 admission API over HTTP", () => {
     await expect(status.json()).resolves.toMatchObject({ jobId: JOB, state: "queued", progress: null, reportId: null });
   });
 
-  it("one origin cannot fill the queue: its fourth recent queued analysis gets 429 with Retry-After", async () => {
+  it("one origin cannot hold more than four pending analyses; finishing one frees the slot, with no time window", async () => {
     let next = 0;
+    const finished = new Set<string>();
     queue.enqueue.mockImplementation(async () => ({ outcome: "queued", jobId: `11111111-1111-4111-8111-11111111111${next++}` }));
+    jobs.readJob.mockImplementation(async (_host, jobId) => ({ state: finished.has(jobId) ? "complete" : "queued" }));
     const base = await start();
-    for (const host of ["a.example.org", "b.example.org", "c.example.org"]) {
-      expect((await post(base, host, { targetUrl: `https://${host}/` })).status).toBe(202);
-    }
-    const blocked = await post(base, "d.example.org", { targetUrl: "https://d.example.org/" });
+    const request = (n: number) => post(base, `w${n}.example.org`, { targetUrl: `https://w${n}.example.org/` });
+    for (let n = 0; n < 4; n += 1) expect((await request(n)).status).toBe(202);
+    const blocked = await request(4);
     expect(blocked.status).toBe(429);
-    expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
-    expect(queue.enqueue).toHaveBeenCalledTimes(3);
+    expect(await blocked.json()).toMatchObject({ message: "too_many_pending_analyses", pending: 4 });
+    expect(blocked.headers.get("retry-after")).toBeNull();
+    expect(queue.enqueue).toHaveBeenCalledTimes(4);
+    finished.add("11111111-1111-4111-8111-111111111110");
+    expect((await request(5)).status).toBe(202);
+    expect((await request(6)).status).toBe(429);
+  });
+
+  it("seven webs one after another all pass while each previous analysis finishes", async () => {
+    let next = 0;
+    const finished = new Set<string>();
+    queue.enqueue.mockImplementation(async () => ({ outcome: "queued", jobId: `22222222-2222-4222-8222-22222222222${next++}` }));
+    jobs.readJob.mockImplementation(async (_host, jobId) => ({ state: finished.has(jobId) ? "complete" : "running" }));
+    const base = await start();
+    for (let n = 0; n < 7; n += 1) {
+      expect((await post(base, `s${n}.example.org`, { targetUrl: `https://s${n}.example.org/` })).status).toBe(202);
+      finished.add(`22222222-2222-4222-8222-22222222222${n}`);
+    }
   });
 
   it("a request answered with an already finished report does not use the origin quota", async () => {

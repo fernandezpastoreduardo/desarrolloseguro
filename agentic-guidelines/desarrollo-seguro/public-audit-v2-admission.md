@@ -82,9 +82,16 @@ de lectura V2 sigue sin exponer ningún `POST`.
      de 10 minutos de la 101; (3) el cupo de 1000 altas `on_demand` (compartido con V1) solo cuenta dominios con algún
      informe o dados de alta hace menos de 24 h (`ds_on_demand_enrolled_count`), así que los dominios inventados sin informe
      liberan su hueco al día siguiente. Prueba: `public-audit-admission-hardening.postgres.spec.ts`.
-   - Cupo de cola por origen (en memoria, sin base de datos): un origen (IPv6 por su /64) no puede tener más de 3 análisis
-     recién encolados (10 min); el cuarto recibe 429 con `Retry-After`. La clave es un HMAC con una clave aleatoria del
-     proceso; no se guarda ninguna IP y un reinicio lo olvida. Un informe ya existente (`complete`) no gasta cupo.
+   - Pendientes a la vez por origen (en memoria, sin base de datos): un origen (IPv6 por su /64) puede tener como mucho 4
+     análisis en cola o en curso. Al pedir otro, la API comprueba el estado de los suyos con la lectura que ya tiene
+     `ds_api`; terminado uno (cualquier estado final) se libera el hueco, sin ventana de tiempo. Si hay 4, responde 429
+     `{ message: "too_many_pending_analyses", pending: 4 }` sin `Retry-After` (no se promete un plazo) y la web dice «Ya
+     tienes N análisis en marcha. Podrás pedir otro cuando termine uno de ellos.». Solo se guarda, por origen (HMAC con
+     una clave aleatoria del proceso), los `jobId` pendientes; ninguna IP ni dato nuevo en base; un reinicio lo olvida. Si
+     la lectura de estado falla, no se libera el hueco. Un informe `complete` ya existente no gasta hueco.
+   - Purga de dominios sin nada (migración 104, `ds_purge_stale_domains(corte, lote)`): el planificador de retención borra,
+     por lotes de 500 (hasta 20 por ciclo), los dominios `on_demand` con más de 30 días que no tienen informe, trabajo,
+     análisis ni certificación y no están dados de baja (la baja se conserva siempre). Mismo candado que la admisión.
    - Límite de ritmo: se evalúa primero el del origen (60/min) y después el global, que sube a 1200/min como techo del
      proceso; antes 5 orígenes a 60/min dejaban a todos en 429.
    - Todos los clientes propios envían `Content-Type: application/json` en el POST de análisis (web V2, web V1, smoke,
