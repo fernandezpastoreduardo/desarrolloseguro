@@ -62,7 +62,9 @@ const WIRE = `function wire(root, done) {
 }
 function rejected() { document.cookie = "ds_bank_rejected=1; Path=/"; }`;
 
-const STYLE = `<style>[data-bank]{display:inline-block;min-width:120px;min-height:32px;margin:4px}</style>`;
+// Los avisos caseros y el marco del aviso flotan sobre la página, como en los sitios reales.
+const STYLE = `<style>[data-bank]{display:inline-block;min-width:120px;min-height:32px;margin:4px}
+.aviso-cookies,.barra-inferior,.modal-cookies,iframe[title="Cookies"]{position:fixed;left:0;bottom:0;background:#fff}</style>`;
 
 function controls(manager: CmpBankManager, language: CmpBankLanguage, actions: ReadonlyArray<CmpBankAction>): string {
   return actions.map((action) => manager.control({ action, label: TEXTS[language][action] })).join("");

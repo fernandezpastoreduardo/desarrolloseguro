@@ -240,6 +240,15 @@ Coste: hasta unos 5 s más en sitios sin control de rechazo.
 El snapshot del aviso retira la etiqueta de un control de rechazo que no se renderiza: no se ofrece a quien visita y no
 impide publicar `consent_reject_option_not_located`.
 
+### Aviso casero sin rechazo
+
+Para publicar que **hay** aviso (y por tanto que no ofrece la opción) basta también un aviso casero reconocido por tres
+señales a la vez, nunca por una: posición fija, pegada o superpuesta; texto propio sobre cookies o privacidad sin campos que
+rellenar; y al menos un botón (si solo habla de privacidad, de aceptar, rechazar o configurar). Se lee en el documento
+principal, el shadow DOM abierto y los marcos flotantes, con el catálogo de señales que comparte con la sonda de aviso
+visible (`public-audit-v2-notice-signals.ts`). No cambia la decisión de la etapa de consentimiento. Un aviso
+casero que no flota no se detecta por esta vía.
+
 ### Pendiente de decisión (no implementado)
 
 Rechazo en segunda capa (un segundo clic): un rechazo detrás de «Configurar» se concluye como sin opción en la primera capa.

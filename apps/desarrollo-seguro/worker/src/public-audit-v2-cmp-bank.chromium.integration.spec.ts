@@ -61,7 +61,9 @@ function sample(): BankCase[] {
     ({ manager: CMP_BANK_MANAGERS[index]!.id, variant, language: index % 2 === 0 ? "es" : "en" }) as const);
   return [...managers, ...variants, { manager: "didomi", variant: "oculto-a-robots", language: "es" }, { manager: "casero-divs", variant: "iframe-otro-origen", language: "es" },
     ...(["ca", "gl", "eu"] as const).map((language) =>
-      ({ manager: "casero-botones", variant: "rechazo-primera-capa", language }) as const), ...homemadeApexCases()];
+      ({ manager: "casero-botones", variant: "rechazo-primera-capa", language }) as const), ...homemadeApexCases(),
+    { manager: "casero-divs", variant: "solo-aceptar", language: "es" },
+    { manager: "casero-divs", variant: "iframe-sin-rechazo", language: "es" }];
 }
 
 const full = process.env.DS_CMP_BANK === "full";
@@ -153,7 +155,11 @@ describe.skipIf(!existsSync(chromium.executablePath()))("public audit V2 cookie 
     expect(dimensions.legal.status).toBe("not_evaluated");
     if (status === "applied") expect(rejected).toBe(true);
     // Con el aviso visto y sin opción, la causa es cerrada; la búsqueda nunca se queda sin concluir.
-    else if (status === "control_not_found") expect(limitation).toBeDefined();
+    // En el banco siempre hay aviso: nunca se publica que no se encontró.
+    else if (status === "control_not_found") {
+      expect(limitation).toBeDefined();
+      expect(limitation).not.toBe("consent_notice_not_located");
+    }
   });
 });
 

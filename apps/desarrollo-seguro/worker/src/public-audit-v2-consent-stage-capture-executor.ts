@@ -32,6 +32,7 @@ import {
   type PublicAuditV2PolicyLinkCandidate,
   type PublicAuditV2PolicyLinkLocation,
 } from "./public-audit-v2-consent-stage-transport.js";
+import { hasFloatingCookieNotice } from "./public-audit-v2-floating-notice.js";
 import { NOTICE_CONSENT_ATTRIBUTE_PATTERN } from "./public-audit-v2-notice-vocabulary.js";
 import type { PublicAuditV2NoticeSnapshot } from "./public-audit-v2-notice-snapshot.js";
 
@@ -50,9 +51,11 @@ export async function captureConsentStageForLoad(input: ConsentStageCaptureInput
     const controlNodes = await captureControlNodes(input.page, input.context);
     if (controlNodes === null) return readFailure;
     const policyLinks = await capturePolicyLinksOrAbsent(input.page, input.signal);
+    const floatingNotice = await hasFloatingCookieNotice(input.page);
     return {
       snapshot: input.snapshot,
       controlNodes,
+      ...(floatingNotice ? { floatingCookieNotice: true as const } : {}),
       ...(policyLinks === undefined ? {} : { policyLinks }),
     };
   } catch (error) {
