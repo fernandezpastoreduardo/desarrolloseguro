@@ -44,27 +44,3 @@ export const ONLY_FUNCTIONAL_NAMES: ReadonlyArray<string> = onlyNames({
   es: ["funcionales"], ca: ["funcionals"], gl: ["funcionais"], eu: ["funtzionalak", "cookie funtzionalak"], en: ["functional"],
   fr: ["fonctionnels", "fonctionnelles"], pt: ["funcionais"],
 });
-
-/**
- * «Aceptar necesarias», «Permitir esenciales», «Aceptar funcionales»: un aceptar acotado no afirma que rechace; es un
- * sustituto que se pulsa (L4 y REJ2). Solo coincide el nombre completo y sin «solo».
- */
-function limitedAcceptNames(adjectives: ReadonlyArray<string>, catalan: ReadonlyArray<string> = []): string[] {
-  return [
-    ...combine(["Aceptar", "Permitir", "Usar"], ["", "las", "cookies", "las cookies"], adjectives),
-    ...combine(["Acceptar", "Permetre"], ["", "les", "galetes", "les galetes", "cookies"], catalan),
-  ];
-}
-
-export const ACCEPT_NECESSARY_NAMES: ReadonlyArray<string> = [
-  ...limitedAcceptNames(["necesarias", "esenciales", "imprescindibles"], ["necessàries", "essencials"]),
-  ...combine(["Accept", "Allow", "Use"], ["necessary", "essential", "required"], ["", "cookies"]),
-];
-export const ACCEPT_TECHNICAL_NAMES: ReadonlyArray<string> = [
-  ...limitedAcceptNames(["técnicas"], ["tècniques"]),
-  ...combine(["Accept", "Allow", "Use"], ["technical"], ["", "cookies"]),
-];
-export const ACCEPT_FUNCTIONAL_NAMES: ReadonlyArray<string> = [
-  ...limitedAcceptNames(["funcionales"], ["funcionals"]),
-  ...combine(["Accept", "Allow", "Use"], ["functional"], ["", "cookies"]),
-];

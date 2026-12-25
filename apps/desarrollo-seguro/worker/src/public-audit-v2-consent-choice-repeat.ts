@@ -27,6 +27,8 @@ export type PublicAuditV2ConsentChoiceReading = {
   /** Pares (tipo de almacenamiento, proveedor) de rastreo o publicidad no necesarios. */
   storage: ReadonlySet<string>;
   nonNecessaryExcluded: boolean | null;
+  /** Lo que el CMP da por aceptado tras el clic; `null`: no se sabe o se pulsó «rechazar». */
+  cmpScope: "all_non_necessary" | "includes_optional" | null;
   /** Botón sustituto de la primera capa: el único que responde al control L4. */
   firstLayer: boolean;
   /** La página terminó de cargar tras la elección: sin ello, no ver rastreo no significa que cesara. */
@@ -47,7 +49,7 @@ export function consentChoiceReadingOf(
   if (afterReject === undefined) return null;
   if (afterReject.status === "applied") {
     return readingOf(
-      { choice: "reject", buttonLabel: null, exclusionsExplained: null, nonNecessaryExcluded: null, firstLayer: true },
+      { choice: "reject", buttonLabel: null, exclusionsExplained: null, nonNecessaryExcluded: null, cmpScope: null, firstLayer: true },
       afterReject, siteHostname, catalog,
     );
   }
@@ -56,7 +58,7 @@ export function consentChoiceReadingOf(
   return readingOf(
     {
       choice: option.kind, buttonLabel: option.buttonLabel, exclusionsExplained: option.exclusionsExplained,
-      nonNecessaryExcluded: option.nonNecessaryExcluded, firstLayer: option.layer === "first",
+      nonNecessaryExcluded: option.nonNecessaryExcluded, cmpScope: option.cmpScope, firstLayer: option.layer === "first",
     },
     afterReject.equivalentOption.outcome, siteHostname, catalog,
   );
@@ -64,7 +66,7 @@ export function consentChoiceReadingOf(
 
 function readingOf(
   choice: Pick<PublicAuditV2ConsentChoiceReading,
-    "choice" | "buttonLabel" | "exclusionsExplained" | "nonNecessaryExcluded" | "firstLayer">,
+    "choice" | "buttonLabel" | "exclusionsExplained" | "nonNecessaryExcluded" | "cmpScope" | "firstLayer">,
   observation: Parameters<typeof annotateBrowserObservationWithRecognition>[0],
   siteHostname: string,
   catalog: PublicAuditTrackerCatalogV2,
@@ -96,7 +98,16 @@ function reproduces(first: PublicAuditV2ConsentChoiceReading, second: PublicAudi
 function loadResultOf(reading: PublicAuditV2ConsentChoiceReading): PublishedConsentLoadResultV2 {
   if (!reading.firstLayer) return "not_exercised";
   if (reading.trackingObserved) return "tracking_continued";
-  return reading.complete ? "nothing_remained" : "not_exercised";
+  return reading.complete ? "nothing_remained" : "inconclusive";
+}
+
+/** Qué excluye el botón, fuera del aviso: lo que hace el CMP manda sobre lo que diga la política. */
+function excludedScopeOf(
+  readings: ReadonlyArray<PublicAuditV2ConsentChoiceReading>, policyStatesExclusion: boolean,
+): PublicAuditPublishedConsentChoiceV2["excludedScope"] {
+  if (readings.some(({ cmpScope }) => cmpScope === "includes_optional")) return "includes_optional";
+  if (readings.some(({ cmpScope }) => cmpScope === "all_non_necessary")) return "all_by_cmp_config";
+  return policyStatesExclusion ? "all_by_policy" : "unknown";
 }
 
 /**
@@ -109,17 +120,21 @@ export async function repeatConsentChoice(
   loadAgain: () => Promise<PublicAuditV2AfterReject | undefined>,
   siteHostname: string,
   catalog: PublicAuditTrackerCatalogV2,
+  policyStatesExclusion = false,
 ): Promise<PublicAuditPublishedConsentChoiceV2 | undefined> {
   const { choice, buttonLabel, exclusionsExplained, nonNecessaryExcluded, trackingObserved, storage, firstLayer } = first;
   const substitute = first.choice !== "reject";
-  const repeat = storage.size > 0 || (substitute && firstLayer && first.nonNecessaryExcluded !== true);
+  const explained = nonNecessaryExcluded === true;
+  const repeat = storage.size > 0 || (substitute && firstLayer && !explained && first.cmpScope !== "includes_optional");
   if (!substitute && !repeat) return undefined;
   const second = repeat ? consentChoiceReadingOf(await loadAgain(), siteHostname, catalog) : null;
+  const same = second !== null && sameButton(first, second) ? second : null;
   const loads: PublicAuditPublishedConsentChoiceV2["loads"] = substitute
-    ? [loadResultOf(first), second !== null && sameButton(first, second) ? loadResultOf(second) : "not_exercised"]
+    ? [loadResultOf(first), same === null ? "not_exercised" : loadResultOf(same)]
     : null;
+  const excludedScope = substitute ? excludedScopeOf(same === null ? [first] : [first, same], policyStatesExclusion) : null;
   return {
-    version: 1, choice, buttonLabel, exclusionsExplained, nonNecessaryExcluded, trackingObserved, loads,
+    version: 1, choice, buttonLabel, exclusionsExplained, nonNecessaryExcluded, excludedScope, trackingObserved, loads,
     secondLoad: !repeat ? "not_run" : second === null ? "not_read" : reproduces(first, second) ? "reproduced" : "not_reproduced",
   };
 }
@@ -130,5 +145,8 @@ export function publishableConsentChoice(
   notice: PublicAuditPublishedConsentNoticeV2 | undefined,
 ): PublicAuditPublishedConsentChoiceV2 | undefined {
   if (choice === undefined || choice.choice === "reject") return choice;
-  return notice?.options.includes("reject") || notice?.options.includes("pay") ? undefined : choice;
+  // Con la primera capa leída manda su categoría; sin ella, un «rechazar» entre las opciones basta para no publicar.
+  const rejection = notice?.firstLayer?.rejection;
+  const offeredReject = rejection === undefined ? notice?.options.includes("reject") === true : rejection === "clear";
+  return offeredReject || notice?.options.includes("pay") ? undefined : choice;
 }

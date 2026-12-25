@@ -45,6 +45,7 @@ import {
   readNoticeTextAround,
   PUBLIC_AUDIT_V2_EQUIVALENT_LABEL_CHARS,
 } from "./public-audit-v2-consent-equivalent-option.js";
+import { readCmpConsentScope, type PublicAuditV2CmpScope } from "./public-audit-v2-consent-cmp-scope.js";
 import { createDivAwareConsentControlPage } from "./public-audit-v2-div-control-page.js";
 import { readDivRejectControlTargets, type DivRejectControlTarget } from "./public-audit-v2-div-control-reader.js";
 
@@ -258,6 +259,14 @@ async function rejectAndRead(
     const noticeText = await readNoticeTextAround(page, candidate.label);
     if (noticeText === null) return result;
     const read = await clickAndRead(() => clickControl(EQUIVALENT_INTENT, candidate));
+    let cmpScope: PublicAuditV2CmpScope | null = null;
+    if (read.status === "applied") {
+      try {
+        cmpScope = await page.evaluate(readCmpConsentScope);
+      } catch {
+        cmpScope = null; // La API del CMP falló: queda «no se sabe», que nunca resta.
+      }
+    }
     return {
       ...result,
       equivalentOption: {
@@ -266,6 +275,7 @@ async function rejectAndRead(
         layer: secondLayer ? "second" : "first",
         ...explainedExclusionsOf(noticeText),
         nonNecessaryExcluded: excludesAllNonNecessaryOf(noticeText),
+        cmpScope,
         outcome: read.status === "applied"
           ? {
               status: "applied", observedAt: read.observedAt, cookies: read.cookies, webStorage: read.webStorage,

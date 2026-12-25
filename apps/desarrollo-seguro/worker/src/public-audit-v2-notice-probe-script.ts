@@ -19,6 +19,10 @@ export type NoticeProbeScriptConfig = {
   readonly containerIds: readonly string[];
   readonly attributePattern: string;
   readonly rejectIds: readonly string[];
+  /** Texto de un botón con identificador de rechazo que lo contradice (p. ej. «Aceptar»). */
+  readonly rejectIdContradictionPattern: string;
+  /** El aviso mete analítica u opcionales entre las «necesarias». */
+  readonly onlyNecessaryContradictionPattern: string;
 };
 
 export const NOTICE_PROBE_KEY = "ds.consentNoticeProbe";
@@ -36,7 +40,7 @@ const SCRIPT_BODY = `(function (cfg, findFloatingNotices) {
   }
   var CONTROL = 'button, a[href], [role="button"], input[type="button"], input[type="submit"]';
   var isTop = window === window.top;
-  var state = { firstAt: null, inView: false, texts: [], frameFirstAt: null, frameTexts: [], truncated: false, framed: false, rejectId: false };
+  var state = { firstAt: null, inView: false, texts: [], frameFirstAt: null, frameTexts: [], truncated: false, framed: false, rejectId: false, contradicted: false };
   function visInfo(el) {
     var r = el.getBoundingClientRect();
     if (!(r.width >= 40 && r.height >= 20)) return null;
@@ -98,10 +102,16 @@ const SCRIPT_BODY = `(function (cfg, findFloatingNotices) {
     if (out.length >= 64) state.truncated = true;
     return out;
   }
+  function contradicts(container) {
+    var text = normalized((container.innerText || "").slice(0, 8000));
+    return new RegExp(cfg.onlyNecessaryContradictionPattern, "u").test(text);
+  }
   function hasRejectId(container) {
     for (var i = 0; i < cfg.rejectIds.length; i++) {
       var found = container.querySelector('[id="' + cfg.rejectIds[i] + '"]');
-      if (found && found.getBoundingClientRect().width > 0 && getComputedStyle(found).visibility === "visible") return true;
+      if (!found || !(found.getBoundingClientRect().width > 0) || getComputedStyle(found).visibility !== "visible") continue;
+      var label = normalized((found.innerText || found.value || found.getAttribute("aria-label") || "").trim());
+      if (label === "" || !new RegExp(cfg.rejectIdContradictionPattern, "u").test(label)) return true;
     }
     return false;
   }
@@ -131,6 +141,7 @@ const SCRIPT_BODY = `(function (cfg, findFloatingNotices) {
       var texts = controlTexts(body);
       if (texts.length === 0) return;
       if (hasRejectId(body)) state.rejectId = true;
+      if (contradicts(body)) state.contradicted = true;
       state.frameFirstAt = now; state.frameTexts = texts;
       return;
     }
@@ -143,6 +154,7 @@ const SCRIPT_BODY = `(function (cfg, findFloatingNotices) {
       if (v.inView) state.inView = true;
       if (hasVisibleFrame(el)) state.framed = true;
       if (hasRejectId(el)) state.rejectId = true;
+      if (contradicts(el)) state.contradicted = true;
       for (var i = 0; i < texts.length; i++) if (state.texts.indexOf(texts[i]) < 0 && state.texts.length < 64) state.texts.push(texts[i]);
     }
     each(document, function (el) { if (isCandidate(el)) record(el, false); }, 0);
@@ -165,7 +177,7 @@ const SCRIPT_BODY = `(function (cfg, findFloatingNotices) {
   setTimeout(function () { clearInterval(timer); }, 60000);
   window[KEY] = {
     scanNow: function () { scan(); },
-    read: function () { return { isTop: isTop, firstAt: state.firstAt, inView: state.inView, texts: state.texts.slice(), frameFirstAt: state.frameFirstAt, frameTexts: state.frameTexts.slice(), truncated: state.truncated, framed: state.framed, rejectId: state.rejectId }; },
+    read: function () { return { isTop: isTop, firstAt: state.firstAt, inView: state.inView, texts: state.texts.slice(), frameFirstAt: state.frameFirstAt, frameTexts: state.frameTexts.slice(), truncated: state.truncated, framed: state.framed, rejectId: state.rejectId, contradicted: state.contradicted }; },
     visInfo: visInfo,
   };
 })`;

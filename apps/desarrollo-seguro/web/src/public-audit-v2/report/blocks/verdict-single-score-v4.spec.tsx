@@ -75,6 +75,26 @@ describe("veredicto de la nota única: la web solo presenta", () => {
     expect(screen.getByText(/no una opción clara y equivalente para rechazarlas/)).toBeTruthy();
   });
 
+  it.each([
+    ["necessary", "Aceptar solo necesarias"], ["functional", "Solo funcionales"], ["technical", "Solo técnicas"],
+  ] as const)("sustituto «%s» sin probar: texto neutro con el nombre del botón, sin hallazgo", (kind, button) => {
+    const report = { ...reportV4({ L4: { status: "not_evaluated", observation: `substitute_${kind}_not_exercised` } }),
+      consentNotice: { firstLayer: { readComplete: true, rejection: `${kind}_only`, acknowledgeOnly: false, substitute: button } },
+    } as unknown as PublicAuditReport;
+    expect(selectVerdict(report).firstLayerNote).toEqual({ title: null, text:
+      `El aviso ofrecía «${button}» en lugar de «Rechazar». En este análisis no se ha comprobado si esa opción detiene el seguimiento y la publicidad.` });
+  });
+
+  it.each([
+    [{ status: "failed", deduction: 25, observation: "substitute_necessary_continued_tracking" }],
+    [{ status: "failed", deduction: 0, observation: "substitute_counted_in_l2" }],
+  ] as const)("sustituto que persiste: literal del dictamen 48 con el botón", (control) => {
+    const report = { ...reportV4({ L4: control }),
+      consentNotice: { firstLayer: { readComplete: true, rejection: "necessary_only", acknowledgeOnly: false, substitute: "Solo necesarias" } },
+    } as unknown as PublicAuditReport;
+    expect(selectVerdict(report).firstLayerNote?.text).toBe("El aviso ofrecía aceptar todas las cookies y, en lugar de «Rechazar», la opción «Solo necesarias», sin explicar claramente qué finalidades excluía. Después de seleccionarla en dos cargas independientes, se siguieron observando tecnologías de seguimiento o publicidad. Este resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.");
+  });
+
   it("tecnologías antes de elegir con el aviso visible: título y texto del dictamen, sin tope", () => {
     const model = selectVerdict(reportV4({
       L1: { status: "failed", deduction: 50, observation: "installed_before_choice_notice_visible" } }));

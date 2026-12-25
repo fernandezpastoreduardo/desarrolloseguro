@@ -157,6 +157,7 @@ describe.skipIf(!existsSync(chromium.executablePath()))("public audit V2 cookie 
       nonExemptCookiesBeforeChoice: null, afterRejectObserved: status === "applied",
       noticeVisualEvidencePerLoad: false, concordantRejections: 0,
       substituteLoads: ["not_exercised", "not_exercised"], substituteCountedInL2: false, rejectBehindConfigure: false,
+      substituteExclusionExplained: false, substituteExclusionScope: "unknown",
     });
     const afterReject = controls.filter(({ controlId }) => ["P2", "P3", "P4", "L2"].includes(controlId));
     expect(afterReject.map((control) => control.status === "passed")).toEqual([rejected, rejected, rejected, rejected]);

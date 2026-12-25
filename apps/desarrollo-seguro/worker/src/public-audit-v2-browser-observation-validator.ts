@@ -392,12 +392,13 @@ function afterRejectIssues(value: unknown, cookielessRequested: boolean, legitim
   return [...issues];
 }
 
-const EQUIVALENT_KEYS = ["kind", "buttonLabel", "layer", "exclusionsExplained", "nonNecessaryExcluded", "explanationText", "outcome"] as const;
+const EQUIVALENT_KEYS = ["kind", "buttonLabel", "layer", "exclusionsExplained", "nonNecessaryExcluded", "cmpScope", "explanationText", "outcome"] as const;
 
 /** Opción equivalente: forma estricta, textos acotados y la lectura con las mismas reglas que tras rechazar. */
 function equivalentOptionIsValid(value: unknown): boolean {
   if (!isRecord(value) || !hasExactKeys(value, EQUIVALENT_KEYS)) return false;
-  const { kind, buttonLabel, layer, exclusionsExplained, explanationText, nonNecessaryExcluded, outcome } = value;
+  const { kind, buttonLabel, layer, exclusionsExplained, explanationText, nonNecessaryExcluded, cmpScope, outcome } = value;
+  if (cmpScope !== null && cmpScope !== "all_non_necessary" && cmpScope !== "includes_optional") return false;
   if (typeof nonNecessaryExcluded !== "boolean") return false;
   const text = (input: unknown, max: number): boolean => typeof input === "string" && input.length > 0 && input.length <= max;
   if (!["necessary_only", "technical_only", "functional_only"].includes(kind as string) ||

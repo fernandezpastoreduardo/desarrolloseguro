@@ -25,11 +25,11 @@ import {
 import {
   publicAuditSingleScoreConsentCapsV1,
   publicAuditSingleScoreFirstLayerVerdictV1,
+  type PublicAuditSingleScoreSubstituteScopeV1,
   type PublicAuditSingleScoreSubstituteResultV1,
   publicAuditSingleScoreNoticeAbsentV1,
   publicAuditSingleScoreRejectionRequiresPaymentV1,
   publicAuditSingleScoreRuleDeductionsV1,
-  publicAuditSingleScoreSubstituteInputsV1,
 } from "@desarrolloseguro/core/public-audit-published-single-score-v1";
 
 export type PublicAuditSingleScoreRubricGroup = {
@@ -70,6 +70,8 @@ export type PublicAuditSingleScoreControlsInput = {
   readonly substituteLoads: readonly [PublicAuditSingleScoreSubstituteResultV1, PublicAuditSingleScoreSubstituteResultV1];
   readonly substituteCountedInL2: boolean;
   readonly rejectBehindConfigure: boolean;
+  readonly substituteExclusionExplained: boolean;
+  readonly substituteExclusionScope: PublicAuditSingleScoreSubstituteScopeV1;
   readonly performanceMeasurements?: readonly PublicAuditPerformanceMeasurementV1[];
   /** Resultado de la dimensión de seguridad. Ausente (bandera apagada o sin medición): C1 a C6 no evaluados. */
   readonly security?: Pick<SecurityDimensionResultV1, "evaluation" | "controls" | "tlsCap">;
@@ -99,8 +101,6 @@ export function buildPublicAuditSingleScoreControls(
     ...PRIVACY_LEGAL_CONTROL_IDS_V3.map((id) => [id, privacyLegalVerdict(id, input, deductions.get(id))] as const),
     ["L4", publicAuditSingleScoreFirstLayerVerdictV1({
       ...input, consentStageStatus: input.consentStage?.status, l2Failed: deductions.has("L2"),
-      substituteExcludesNonNecessary:
-        publicAuditSingleScoreSubstituteInputsV1(input.consentChoice, input.consentNotice).substituteExcludesNonNecessary,
     })],
     ...securityVerdicts(input),
     ["R1", performanceVerdict(input.performanceMeasurements)],
@@ -125,6 +125,9 @@ function privacyLegalVerdict(
   input: PublicAuditSingleScoreControlsInput,
   deduction: number | undefined,
 ): Verdict {
+  if (id === "L2" && input.consentNotice?.firstLayer?.onlyNecessaryContradicted === true) {
+    return { status: "not_evaluated", deduction: 0, observation: "only_necessary_contradicted" };
+  }
   if (deduction !== undefined) {
     return id === "L1" && input.consentNotice?.visible === "yes"
       ? { status: "failed", deduction, observation: input.consentNotice.trackingOrder === "tracking_before_notice"

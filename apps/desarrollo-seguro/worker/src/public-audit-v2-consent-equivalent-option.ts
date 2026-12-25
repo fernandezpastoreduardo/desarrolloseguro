@@ -5,13 +5,8 @@
  */
 import type { Page } from "playwright";
 import type { PublicAuditConsentUiCaptureV1 } from "./public-audit-consent-ui-capture-v1.js";
-import {
-  ACCEPT_FUNCTIONAL_NAMES,
-  ACCEPT_NECESSARY_NAMES,
-  ACCEPT_TECHNICAL_NAMES,
-  ONLY_FUNCTIONAL_NAMES,
-  ONLY_TECHNICAL_NAMES,
-} from "./public-audit-v2-consent-only-necessary.js";
+import { PUBLISHED_CONSENT_NOTICE_CLICKABLE_SUBSTITUTES_V2 as CLICKABLE } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
+import { ONLY_FUNCTIONAL_NAMES, ONLY_TECHNICAL_NAMES } from "./public-audit-v2-consent-only-necessary.js";
 import { normalizePublicAuditV2ControlName } from "./public-audit-v2-consent-reject-locator.js";
 
 export type PublicAuditV2EquivalentOptionKind = "necessary_only" | "technical_only" | "functional_only";
@@ -22,9 +17,9 @@ export const PUBLIC_AUDIT_V2_EQUIVALENT_EXPLANATION_CHARS = 300;
 const set = (names: ReadonlyArray<string>): ReadonlySet<string> => new Set(names.map(normalizePublicAuditV2ControlName));
 /** De la más restrictiva a la menos: se prueba la mejor alternativa a «Rechazar». */
 const NAMES: ReadonlyArray<readonly [PublicAuditV2EquivalentOptionKind, ReadonlySet<string>]> = [
-  ["necessary_only", set(ACCEPT_NECESSARY_NAMES)],
-  ["technical_only", set([...ONLY_TECHNICAL_NAMES, ...ACCEPT_TECHNICAL_NAMES])],
-  ["functional_only", set([...ONLY_FUNCTIONAL_NAMES, ...ACCEPT_FUNCTIONAL_NAMES])],
+  ["necessary_only", set(CLICKABLE.necessary_only)],
+  ["technical_only", set([...ONLY_TECHNICAL_NAMES, ...CLICKABLE.technical_only])],
+  ["functional_only", set([...ONLY_FUNCTIONAL_NAMES, ...CLICKABLE.functional_only])],
 ];
 
 type Node = PublicAuditConsentUiCaptureV1["nodes"][number];
@@ -115,3 +110,17 @@ const ONLY_NECESSARY_STATED = new RegExp([
 export function excludesAllNonNecessaryOf(noticeText: string | null): boolean {
   return noticeText !== null && noticeText.split(/(?<=[.!?])\s+|\n+/u).some((sentence) => ONLY_NECESSARY_STATED.test(sentence));
 }
+
+/** Una frase de la política que nombra el rótulo del botón y, aparte del rótulo, dice que excluye todo lo no necesario. */
+export function policyStatesButtonExcludesAll(policyText: string, buttonLabel: string): boolean {
+  const label = buttonLabel.trim().toLowerCase();
+  return label !== "" && policyText.split(/(?<=[.!?])\s+|\n+/u).some((sentence) => {
+    const lower = sentence.toLowerCase();
+    return lower.includes(label) && excludesAllNonNecessaryOf(lower.replaceAll(label, ""));
+  });
+}
+
+const OPTIONAL = "(analitic|estadistic|publicidad|publicitari|marketing|preferencia|personaliza|opcional|analytics|advertising)";
+const NECESSARY = "(necesari|necessari|necessary|essential|esencial|essencial|imprescindible)";
+/** Se ejecuta también en la página: patrón sobre texto en minúsculas y sin tildes. */
+export const ONLY_NECESSARY_CONTRADICTION_PATTERN = `${NECESSARY}\\w*( cookies)?[^.!?]{0,60}(?<!\\bno )(?<!\\bni )\\b(incluye[ns]?|incluid[ao]s|engloban?|inclouen|include[sd]?)\\b[^.!?]{0,80}${OPTIONAL}`;

@@ -228,6 +228,8 @@ export type PublicAuditV2EquivalentOption = {
   explanationText: string | null;
   /** El aviso dice expresamente que la opción excluye todo lo no necesario. */
   nonNecessaryExcluded: boolean;
+  /** Lo que la configuración del CMP da por aceptado tras el clic; `null`: no se sabe. */
+  cmpScope: "all_non_necessary" | "includes_optional" | null;
   outcome:
     | {
         status: "applied";

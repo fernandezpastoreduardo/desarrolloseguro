@@ -171,10 +171,12 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
         const browser = await withBrowserObservation(dependencies, claim, signal, measurement, onPhase);
         // Dos cargas de la etapa de consentimiento, solo con la bandera encendida. Con la lectura de política, su valor
         // publicable entra en el agregado (T5c, PR 1). Sin lectura o con la bandera apagada el informe no cambia.
-        const consent = dependencies.consentStage === true ? await observeConsentStage(dependencies, claim, signal) : undefined;
+        const consent = dependencies.consentStage === true ? await observeConsentStage(dependencies, claim, signal, browser.choiceReading?.buttonLabel ?? undefined) : undefined;
         // REJ2: segunda carga limpia, solo si la primera acredita persistencia de rastreo tras la elección.
         const consentChoice = publishableConsentChoice(
-          await observeConsentChoice(dependencies, claim, signal, browser.choiceReading), consent?.consentNotice);
+          await observeConsentChoice(
+            dependencies, claim, signal, browser.choiceReading, consent?.policyStatesButtonExcludesAll === true),
+          consent?.consentNotice);
         // La etapa de rendimiento es independiente: se ejecuta después de la observación y nunca cambia su resultado.
         const performance = await withPerformanceStage(dependencies, claim, signal, createId);
         // La medición de accesibilidad (ACC1) también es independiente: su presupuesto de tiempo nunca cambia el resultado del análisis.
@@ -249,6 +251,7 @@ export type ConsentStagePhaseCode = "completed" | "partial" | "failed";
  * ausencia (que no se publica). Sin lectura de política no hay valor publicable.
  */
 type ObservedConsentStage = {
+  readonly policyStatesButtonExcludesAll?: boolean;
   readonly phaseCode: ConsentStagePhaseCode;
   /** `true` si la etapa publicó «no aplica»: no hay nada que rechazar, así que la lectura posterior al rechazo no cuenta. */
   readonly rejectNotRequired?: boolean;
@@ -281,6 +284,7 @@ async function observeConsentStage(
   dependencies: PublicAuditV2BrowserProcessorDependencies,
   claim: PublicAuditProcessorClaimV2,
   signal: AbortSignal,
+  buttonLabel: string | undefined,
 ): Promise<ObservedConsentStage> {
   const consentLoads = await observeConsentStageLoads(
     (url, stop, options) => dependencies.observeBeforeChoice(url, stop, { ...options, jobId: claim.jobId }),
@@ -320,8 +324,10 @@ async function observeConsentStage(
     siteHostname: claim.hostname,
     readCookiePolicy: dependencies.readCookiePolicy,
     recognizer: dependencies.catalog.classifier,
+    ...(buttonLabel === undefined ? {} : { buttonLabel }),
   });
   return {
+    policyStatesButtonExcludesAll: decision.policyStatesButtonExcludesAll,
     phaseCode: decision.code === "decided" ? "completed" : "partial",
     rejectNotRequired: decision.consentStage.status === "not_applicable",
     noticeSearch: noticeSearchOf(consentLoads.loads),
@@ -615,12 +621,13 @@ async function observeConsentChoice(
   claim: PublicAuditProcessorClaimV2,
   signal: AbortSignal,
   first: PublicAuditV2ConsentChoiceReading | undefined,
+  policyStatesExclusion: boolean,
 ) {
   if (first === undefined) return undefined;
   return repeatConsentChoice(first, async () => {
     const attempt = await observeBrowser(dependencies, claim.targetUrl, signal, () => undefined, claim.jobId);
     return "observation" in attempt && attempt.observation.status === "observed" ? attempt.observation.afterReject : undefined;
-  }, claim.hostname, dependencies.catalog);
+  }, claim.hostname, dependencies.catalog, policyStatesExclusion);
 }
 
 /** Mirrors the bundle rule: the checkpoint `initial` exists only when at least one network source answered. */

@@ -293,7 +293,7 @@ El botón sustituto de la primera capa se repite además para L4 (`public-audit-
 el aceptar acotado sin «solo» (`necessary_only`, «Aceptar funcionales», «Aceptar técnicas»).
 
 Campo opcional `consentChoice` del informe V2: `{ version: 1, choice: "reject" | "technical_only" | "functional_only" | "necessary_only",
-buttonLabel, exclusionsExplained, nonNecessaryExcluded, loads, trackingObserved, secondLoad: "not_run" | "reproduced" | "not_reproduced" | "not_read" }`.
+buttonLabel, exclusionsExplained, nonNecessaryExcluded, excludedScope, loads, trackingObserved, secondLoad: "not_run" | "reproduced" | "not_reproduced" | "not_read" }`.
 
 - `reject`: solo se publica cuando hubo segunda carga; `buttonLabel` y `exclusionsExplained` son `null`.
 - Botón sustituto: se publica cuando el clic se aplicó, el paso quedó en `control_not_found` y la sonda del aviso no vio

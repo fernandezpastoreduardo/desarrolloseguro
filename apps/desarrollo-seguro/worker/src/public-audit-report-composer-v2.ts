@@ -159,10 +159,12 @@ function scoreSignalsFor(
     noticeVisualEvidencePerLoad: false,
     concordantRejections: publicAuditConsentChoiceRejectionReproducedV2(input.consentChoice) ? 2
       : input.afterRejectObserved === true ? 1 : 0,
-    // Entradas de L4: las dos cargas del sustituto (REJ2). Nadie abre «Configurar» para comprobarlo todavía.
+    // Entradas de L4: las dos cargas del sustituto y qué excluye (REJ2). Nadie abre «Configurar» todavía.
     substituteLoads: substitute.substituteLoads,
     substituteCountedInL2: substitute.substituteCountedInL2,
     rejectBehindConfigure: false,
+    substituteExclusionExplained: substitute.substituteExclusionExplained,
+    substituteExclusionScope: substitute.substituteExclusionScope,
     nonExemptCookiesBeforeChoice,
     ...(security === undefined ? {} : { security }),
     tlsCapEligibleFindingIds: (input.findings ?? [])

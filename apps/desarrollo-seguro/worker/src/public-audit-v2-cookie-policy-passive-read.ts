@@ -31,7 +31,7 @@ export type PassiveCookiePolicyOption = { readonly enabled: boolean };
 
 export const PASSIVE_COOKIE_POLICY_OPTION_OFF: PassiveCookiePolicyOption = Object.freeze({ enabled: false });
 
-export type PassiveCookiePolicyInput = CookiePolicyLocatorInput;
+export type PassiveCookiePolicyInput = CookiePolicyLocatorInput & { readonly buttonLabel?: string };
 
 export type PassiveCookiePolicyDependencies = CookiePolicyDependencies;
 
@@ -55,7 +55,7 @@ export async function readPassiveCookiePolicy(
     return { status: "not_read", reason: location.reason };
   }
 
-  const reading = readCookiePolicy(location.page.body);
+  const reading = readCookiePolicy(location.page.body, input.buttonLabel);
   if (reading.status === "not_read") {
     return { status: "not_read", reason: reading.reason };
   }
@@ -66,5 +66,6 @@ export async function readPassiveCookiePolicy(
     declarations: reading.declarations,
     declaredCount: reading.declaredCount,
     textSha256: reading.textSha256,
+    ...(reading.statesButtonExcludesAll === undefined ? {} : { statesButtonExcludesAll: reading.statesButtonExcludesAll }),
   };
 }

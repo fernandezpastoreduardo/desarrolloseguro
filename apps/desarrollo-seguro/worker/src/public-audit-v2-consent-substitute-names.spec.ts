@@ -7,7 +7,7 @@ const layer = (texts: string[]) => noticeFirstLayerOf(texts, { readComplete: tru
 
 describe("sustitutos de «Rechazar» (L4 y REJ2)", () => {
   it.each([
-    ["Aceptar necesarias", "necessary_only"], ["Permitir esenciales", "necessary_only"],
+    ["Aceptar necesarias", "necessary_only"], ["Aceptar solo necesarias", "necessary_only"], ["Permitir esenciales", "necessary_only"],
     ["Aceptar cookies necesarias", "necessary_only"], ["Accept necessary cookies", "necessary_only"],
     ["Aceptar funcionales", "functional_only"], ["Aceptar cookies técnicas", "technical_only"],
     ["Solo cookies técnicas", "technical_only"], ["Solo funcionales", "functional_only"],
@@ -16,7 +16,7 @@ describe("sustitutos de «Rechazar» (L4 y REJ2)", () => {
     expect(layer(["Aceptar todas", text])).toBe(kind);
   });
 
-  it.each(["Aceptar todas", "Aceptar", "Aceptar solo necesarias", "Aceptar necesarias y analíticas", "Rechazar"])(
+  it.each(["Aceptar todas", "Aceptar", "Solo necesarias", "Necesarias", "Aceptar necesarias y analíticas", "Rechazar"])(
     "«%s» no es un sustituto que pulsar", (text) => {
       expect(equivalentOptionKindOf(button(text))).toBeNull();
     });
