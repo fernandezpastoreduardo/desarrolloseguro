@@ -76,6 +76,10 @@ de la V2 pide `skipPrivacyObservation` y el coordinador no la ejecuta. El
 análisis de `/app/` y la auditoría privada siguen igual. La especificación y
 las pruebas están en `agentic-guidelines/desarrollo-seguro/public-audit-v2-analysis-time.md`.
 
+La limpieza de contenedores, red y volumen de cada petición también es más
+rápida: el ejecutor, el navegador y el proxy se borran a la vez, y un borrado
+que falla nunca impide intentar los demás (ahorro de 2 a 3 s por análisis).
+
 ## Banderas
 
 Las piezas que hacen observaciones de navegador (dos cargas, captura de aviso,

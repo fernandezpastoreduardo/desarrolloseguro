@@ -13,7 +13,9 @@ Pila real, dos pasadas, tres dominios (petición a informe publicado): desarroll
 - Con la marca, el coordinador no llama a `observePrivacy`: no se crean la red, el proxy ni el contenedor del navegador de privacidad y el sitio no recibe esas cargas ni los clics de aceptar y rechazar. El resultado es el mismo que cuando la observación falla: sin evaluación de privacidad.
 - Aceptación: (a) con y sin observación de privacidad, los checks DS-DNS-01, DS-TLS-01, DS-HTTP-01 y DS-HDR-01, `transportHsts` y `transportHeadersV2` son idénticos (prueba); (b) sin la marca se llama a `observePrivacy` (prueba que fija el comportamiento V1); (c) el analizador de la petición acepta la marca solo como `true`; (d) la petición de red de la V2 la lleva y la de la V1 no; (e) en la pila real el informe es igual y el análisis tarda entre 13 y 23 s menos.
 
-## Idea 3: limpieza del runtime completa aunque falle un borrado
+## Idea 3: limpieza del runtime completa aunque falle un borrado (implementada)
+
+Implementación: `runtime-cleanup-stages.ts` (`runRuntimeCleanupStages`) la usan `close()` de la sesión del coordinador y la limpieza de cada petición de navegador V2. Un borrado que devuelve `false` o lanza no impide los demás.
 
 - `close()` de la sesión del coordinador ya intenta cada recurso en orden (ejecutor, proxy y navegador de privacidad, red de privacidad, intermediario, volumen) y falla al final si algo no se pudo borrar. Se exige y se prueba: si un borrado falla, los siguientes se intentan igualmente; los borrados de contenedores independientes (ejecutor, proxy y navegador) se lanzan a la vez y la red se borra cuando terminan; el error final sigue siendo `runtime_cleanup_failed` y no se pierde ningún recurso por un fallo anterior.
 - Aceptación: prueba de fallo parcial (falla un contenedor, la red y el volumen a la vez: se intentan todos y el fallo se informa), y la limpieza dura menos que la suma de los borrados de contenedor.

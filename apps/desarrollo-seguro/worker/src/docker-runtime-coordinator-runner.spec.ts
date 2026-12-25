@@ -1307,6 +1307,29 @@ describe("createDockerRuntimeSessionFactory", () => {
     ]);
   });
 
+  it("intenta todos los borrados aunque fallen a la vez el ejecutor, la red, el intermediario y el volumen", async () => {
+    dockerBehavior.failExecutorRemoval = true;
+    dockerBehavior.failPrivacyNetworkRemoval = true;
+    dockerBehavior.failBrokerRemoval = true;
+    dockerBehavior.failVolumeRemoval = true;
+    const runner = createDockerRuntimeCoordinatorRunner(createDockerRuntimeSessionFactory({
+      executorImage: "executor:test",
+      brokerImage: "broker:test",
+      privacyBrowserImage: "privacy-browser:test",
+      privacyEgressImage: "privacy-egress:test",
+      brokerNetwork: "development-security-egress",
+    }));
+
+    await expect(runner.execute(REQUEST, new AbortController().signal)).rejects.toThrow();
+
+    const removedContainers = dockerCalls.filter((args) => args[0] === "rm").map((args) => args[2] ?? "");
+    for (const prefix of ["development-security-executor-", "development-security-privacy-browser-", "development-security-privacy-proxy-", "development-security-broker-"]) {
+      expect(removedContainers.some((name) => name.startsWith(prefix))).toBe(true);
+    }
+    expect(dockerCalls.some((args) => args[0] === "network" && args[1] === "rm")).toBe(true);
+    expect(dockerCalls.some((args) => args[0] === "volume" && args[1] === "rm")).toBe(true);
+  });
+
   it("fails the runtime when the privacy network cannot be removed", async () => {
     dockerBehavior.failPrivacyNetworkRemoval = true;
     const diagnostic = vi.fn();
