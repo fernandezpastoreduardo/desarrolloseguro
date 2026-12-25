@@ -535,6 +535,161 @@ describe("requestPinnedHttps", () => {
   });
 });
 
+describe("header probe same-site redirects (allowSameSiteRedirects)", () => {
+  const SHOP_HOST = `shop.${FIXTURE_HOSTNAME}`;
+  const ALLOWED = [FIXTURE_ROOT_PATH, FIXTURE_SAFE_PATH];
+  type Route = { status: number; location?: string };
+  type Probe = Partial<Parameters<typeof requestPinnedHttps>[0]>;
+  type Outcome = { result?: Awaited<ReturnType<typeof requestPinnedHttps>>; error?: Error };
+
+  /** Sirve rutas por `host+path`; lo no listado responde 200. Registra cada petición recibida. */
+  async function probe(routes: Record<string, Route>, path: string, extra: Probe = {}) {
+    const seen: string[] = [];
+    const fixture = await startHttpsFixture((request, response) => {
+      const key = `${request.headers.host ?? ""}${request.url ?? ""}`;
+      seen.push(key);
+      const route = routes[key];
+      if (route && route.status !== 200 && route.location !== undefined) {
+        response.writeHead(route.status, { location: route.location });
+      } else {
+        response.writeHead(200, { "content-type": "text/html" });
+      }
+      response.end();
+    });
+    const lookup = createLoopbackLookup();
+    const requestFactory = vi.fn((options: RequestOptions, callback: (response: IncomingMessage) => void) =>
+      httpsRequest({ ...options, port: fixture.port }, callback));
+    const outcome: Outcome = await requestPinnedHttps(
+      {
+        hostname: FIXTURE_HOSTNAME,
+        path,
+        method: "GET",
+        allowedPaths: ALLOWED,
+        allowCanonicalWwwRedirects: true,
+        allowSameSiteRedirects: true,
+        allowUntrustedCertificate: true,
+        signal: new AbortController().signal,
+        ...extra,
+      },
+      { ca: FIXTURE_CERTIFICATE, lookupFactory: () => lookup, requestFactory },
+    ).then((result) => ({ result }), (error: Error) => ({ error }));
+    return { ...outcome, seen, lookup, requestFactory };
+  }
+
+  it("follows a same-site redirect to another subdomain and measures its final response", async () => {
+    const { result, seen, lookup } = await probe(
+      { [`${FIXTURE_HOSTNAME}/`]: { status: 301, location: `https://${SHOP_HOST}/` } },
+      FIXTURE_ROOT_PATH,
+    );
+
+    expect(result).toMatchObject({ statusCode: 200, finalHostname: SHOP_HOST, finalPath: "/", redirectCount: 1 });
+    expect(seen).toEqual([`${FIXTURE_HOSTNAME}/`, `${SHOP_HOST}/`]);
+    expect(lookup).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["language path", "/", "/en/", 302],
+    ["trailing slash", "/precios", "/precios/", 301],
+  ])("keeps refusing a same-site %s redirect: the probe path scope is not expanded", async (_name, from, to, status) => {
+    const { error, seen } = await probe(
+      { [`${FIXTURE_HOSTNAME}${from}`]: { status, location: to } },
+      from,
+    );
+
+    expect(error).toMatchObject({ message: "redirect_path_not_allowlisted" });
+    expect(seen).toEqual([`${FIXTURE_HOSTNAME}${from}`]);
+  });
+
+  it("follows a same-site host chain: bare to www, then to another subdomain, re-resolving each hop", async () => {
+    const { result, seen, lookup } = await probe(
+      {
+        [`${FIXTURE_HOSTNAME}/`]: { status: 301, location: `https://www.${FIXTURE_HOSTNAME}/` },
+        [`www.${FIXTURE_HOSTNAME}/`]: { status: 301, location: `https://${SHOP_HOST}/` },
+      },
+      FIXTURE_ROOT_PATH,
+    );
+
+    expect(result).toMatchObject({ statusCode: 200, finalHostname: SHOP_HOST, finalPath: "/", redirectCount: 2 });
+    expect(seen).toEqual([`${FIXTURE_HOSTNAME}/`, `www.${FIXTURE_HOSTNAME}/`, `${SHOP_HOST}/`]);
+    expect(lookup).toHaveBeenCalledTimes(3);
+  });
+
+  it("refuses a same-site-looking redirect to another registrable site", async () => {
+    const { error, requestFactory } = await probe(
+      { [`${FIXTURE_HOSTNAME}/`]: { status: 301, location: "https://outside.example.org/" } },
+      FIXTURE_ROOT_PATH,
+    );
+
+    expect(error).toMatchObject({ message: "redirect_origin_not_allowlisted" });
+    expect(requestFactory).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["http downgrade", `http://${SHOP_HOST}/`],
+    ["non-443 port", `https://${SHOP_HOST}:8443/`],
+    ["userinfo", `https://user@${SHOP_HOST}/`],
+    ["IP literal", "https://127.0.0.2/"],
+  ])("refuses a same-site redirect with %s", async (_name, location) => {
+    const { error } = await probe(
+      { [`${FIXTURE_HOSTNAME}/`]: { status: 302, location } },
+      FIXTURE_ROOT_PATH,
+    );
+
+    expect(error).toMatchObject({ message: "redirect_origin_not_allowlisted" });
+  });
+
+  it("refuses unsafe redirect paths on a same-site hop", async () => {
+    const { error } = await probe(
+      { [`${FIXTURE_HOSTNAME}/`]: { status: 302, location: "/a\\b" } },
+      FIXTURE_ROOT_PATH,
+    );
+
+    expect(error).toMatchObject({ message: "redirect_path_not_allowlisted" });
+  });
+
+  it("keeps the redirect limit across same-site hops", async () => {
+    const { error } = await probe(
+      {
+        [`${FIXTURE_HOSTNAME}/`]: { status: 302, location: `https://${SHOP_HOST}/` },
+        [`${SHOP_HOST}/`]: { status: 302, location: `https://www.${SHOP_HOST}/` },
+        [`www.${SHOP_HOST}/`]: { status: 302, location: `https://x.${FIXTURE_HOSTNAME}/` },
+        [`x.${FIXTURE_HOSTNAME}/`]: { status: 302, location: `https://y.${FIXTURE_HOSTNAME}/` },
+      },
+      FIXTURE_ROOT_PATH,
+    );
+
+    expect(error).toMatchObject({ message: "redirect_limit_exceeded" });
+  });
+
+  it("refuses a same-site redirect loop", async () => {
+    const { error } = await probe(
+      {
+        [`${FIXTURE_HOSTNAME}/`]: { status: 302, location: `https://${SHOP_HOST}/` },
+        [`${SHOP_HOST}/`]: { status: 302, location: `https://${FIXTURE_HOSTNAME}/` },
+      },
+      FIXTURE_ROOT_PATH,
+    );
+
+    expect(error).toMatchObject({ message: "transport_failed" });
+  });
+
+  it("keeps the default scope for callers that do not opt in", async () => {
+    const shop = await probe(
+      { [`${FIXTURE_HOSTNAME}/`]: { status: 301, location: `https://${SHOP_HOST}/` } },
+      FIXTURE_ROOT_PATH,
+      { allowSameSiteRedirects: false },
+    );
+    const path = await probe(
+      { [`${FIXTURE_HOSTNAME}/`]: { status: 302, location: "/en/" } },
+      FIXTURE_ROOT_PATH,
+      { allowSameSiteRedirects: false },
+    );
+
+    expect(shop.error).toMatchObject({ message: "redirect_origin_not_allowlisted" });
+    expect(path.error).toMatchObject({ message: "redirect_path_not_allowlisted" });
+  });
+});
+
 describe("pinned HTTPS transport through the worker processor", () => {
   it("persists a fixture observation under the claimed job lease", async () => {
     const requestPaths: string[] = [];

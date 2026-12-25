@@ -86,6 +86,35 @@ describe("adaptPublicAuditBaselineToCaptureInputV2", () => {
     });
   });
 
+  it.each([
+    ["example.org", "shop.example.org"],
+    ["example.org", "www.example.org"],
+  ])("attributes the headers of a same-site redirect from %s to %s that the header probe followed", (from, to) => {
+    const input = adaptPublicAuditBaselineToCaptureInputV2(baseline(GOOD.map((row) => row.controlId === "DS-HTTP-01"
+      ? ok("DS-HTTP-01", {
+        statusCode: 200, redirectedToHttps: true, finalScheme: "https",
+        redirect: { requestedHostname: from, finalHostname: to, statusCode: 301,
+          fromHostname: from, toHostname: to, canonicalHostname: null },
+      }) : row)), IDS, T);
+    expect(input.headers).toEqual({
+      state: "observed",
+      evidence: { hsts: true, nosniff: true, frameProtection: false, referrerPolicy: true, csp: false },
+    });
+  });
+
+  it.each([
+    ["example.org", "example.org.evil.net"],
+    ["example.org", "example.net"],
+  ])("does not attribute a redirect from %s to another registrable site %s", (from, to) => {
+    const input = adaptPublicAuditBaselineToCaptureInputV2(baseline(GOOD.map((row) => row.controlId === "DS-HTTP-01"
+      ? ok("DS-HTTP-01", {
+        statusCode: 200, redirectedToHttps: true, finalScheme: "https",
+        redirect: { requestedHostname: from, finalHostname: to, statusCode: 301,
+          fromHostname: from, toHostname: to, canonicalHostname: null },
+      }) : row)), IDS, T);
+    expect(input.headers).toEqual({ state: "unavailable", cause: "headers_redirect_response_not_attributable" });
+  });
+
   it("treats non-public addresses as blocked and incoherent redirects as inconsistent", () => {
     const input = adaptPublicAuditBaselineToCaptureInputV2(baseline(GOOD.map((row) => {
       if (row.controlId === "DS-DNS-01") return ok("DS-DNS-01", { addressClass: "private" as never, aRecordCount: 1, aaaaRecordCount: 0 });

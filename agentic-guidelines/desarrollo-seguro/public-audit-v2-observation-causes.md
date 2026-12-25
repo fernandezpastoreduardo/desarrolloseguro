@@ -44,10 +44,12 @@ Reglas:
   `transport_metrics_unavailable` conservan su mapeo actual (`capture_timeout`, `capture_budget_exceeded`,
   `capture_protocol_failed`).
 - Una fila de cabeceras `observed` con una respuesta redirigida produce `headers_redirect_response_not_attributable`,
-  salvo que la redirección registrada sea el alias `www` exacto del host analizado (p. ej. `example.org` → `www.example.org`
-  o al revés). En ese caso la sonda de cabeceras siguió la misma redirección canónica y sus cabeceras son las de la
-  respuesta final, así que se publican como observadas. Cualquier otra redirección (otro host, otro sitio registrable)
-  sigue sin atribuirse.
+  salvo que la redirección registrada quede en el mismo sitio registrable que el host analizado (p. ej. `example.org` →
+  `www.example.org`, `example.org` → `shop.example.org`, `example.co.uk` → `shop.example.co.uk`). En ese caso la sonda de
+  cabeceras siguió la misma redirección y sus cabeceras son las de la respuesta final, así que se publican como
+  observadas. Cualquier otra redirección (otro sitio registrable, p. ej. `example.org` → `example.net` o
+  `example.org.evil.net`) sigue sin atribuirse. El sitio registrable es una aproximación (dos etiquetas, o tres tras un
+  sufijo de segundo nivel habitual como `co.uk`); las IP literales y nombres de una etiqueta no tienen sitio.
 - Si la fila no está observada, prevalece la causa de la sonda (más específica) aunque la respuesta esté redirigida.
 - Una fila ausente, o `unknown` sin código, o con evidencia de forma inválida, conserva `headers_metadata_unavailable`
   (causa legacy: se usa solo cuando no hay causa real conocida).
@@ -101,10 +103,13 @@ navegación bloqueada», «... por tiempo agotado», «... por un fallo de red»
 - Causas de DNS, TLS y red (`dns_*`, `tls_*`, `http_metadata_unavailable`) siguen como hoy.
 - Pantalla y textos (`web`): los hace otro ejecutor sobre el contrato de esta especificación.
 - Cualquier cambio de la sonda (seguir redirecciones de ruta, ampliar `allowedPaths`) o de la nota.
-- Seguir redirecciones de host: la sonda de cabeceras ya sigue, sin cambio de alcance, solo el alias `www` exacto del host
-  analizado (`allowCanonicalWwwRedirects` en `pinned-https-transport.ts`), con las mismas protecciones en cada salto:
-  resolución y validación de IP de nuevo, solo HTTPS, destino dentro del par autorizado, saltos y bucles limitados y
-  ruta permitida. Lo que se atribuye al publicar está en §2 (regla de alias).
+- Seguir redirecciones de host al mismo sitio registrable (`allowSameSiteRedirects` en `pinned-https-transport.ts`, usado
+  por la sonda HTTP y la de cabeceras): bare↔www, otros subdominios y cadenas de esos saltos. Cambia el alcance de la sonda
+  solo en el host, nunca en la ruta: la ruta de cada salto debe seguir en `allowedPaths`, así que los cambios de ruta
+  (idioma, barra final) siguen rechazados como `redirect_path_not_allowlisted`. Con las mismas protecciones en cada salto:
+  resolución y validación de IP de nuevo, solo HTTPS, puerto 443, sin credenciales, IP literales rechazadas, destino dentro
+  del mismo sitio registrable, saltos y bucles limitados. Lo que se atribuye al publicar está en §2 (regla de sitio).
+  Pendiente de decisión de producto: seguir cambios de ruta exige que la fila HTTP registre la redirección de ruta.
 - Causas de consentimiento distintas de `observation_failed` por navegador.
 
 ## 7. Criterios de aceptación
