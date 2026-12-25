@@ -112,6 +112,17 @@ create_snapshot() {
     --exclude='.git' \
     --exclude='node_modules' \
     --exclude='.env*' \
+    --exclude='.secrets' \
+    --exclude='.audit-secrets' \
+    --exclude='*.pem' \
+    --exclude='*.key' \
+    --exclude='*.p12' \
+    --exclude='*.pfx' \
+    --exclude='*.jks' \
+    --exclude='*.keystore' \
+    --exclude='id_rsa*' \
+    --exclude='id_ed25519*' \
+    --exclude='.npmrc' \
     --exclude='.pnpm-store' \
     --exclude='.scannerwork' \
     --exclude='test-results' \

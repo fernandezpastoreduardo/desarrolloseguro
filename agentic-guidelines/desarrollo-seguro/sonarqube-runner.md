@@ -36,7 +36,7 @@ están co-localizados con el código.
 - Leer `SONAR_TOKEN` del archivo local ignorado por Git, pasarlo solo como variable
   de entorno al scanner y no imprimirlo ni incluirlo en argumentos.
 - Procedimiento recurrente versionado: `scripts/run-sonarqube-scan.sh`. Crea el
-  snapshot temporal (exclusiones de `.git`, `node_modules`, `.env*`, `.pnpm-store`,
+  snapshot temporal (exclusiones de `.git`, `node_modules`, `.env*`, secretos y claves (`.secrets`, `.audit-secrets`, `.npmrc`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `id_rsa*`, `id_ed25519*`) a cualquier profundidad, `.pnpm-store`,
   `.scannerwork`, `test-results`, `dist` y `desarrolloseguro.worktrees`), ejecuta el
   contenedor efímero etiquetado `com.desarrolloseguro.ephemeral` con el snapshot en
   solo lectura, extrae solo `SONAR_TOKEN` y borra el snapshot en `EXIT`. Debe fallar
