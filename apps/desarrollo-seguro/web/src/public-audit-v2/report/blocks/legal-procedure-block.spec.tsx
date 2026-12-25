@@ -17,11 +17,14 @@ describe("selectLegalProcedure", () => {
 describe("LegalProcedureBlock", () => {
   afterEach(cleanup);
 
-  it("pinta el bloque común literal una sola vez, sin plegable", () => {
+  it("pinta el bloque común literal una sola vez, visible; solo las referencias de evidencia van al detalle técnico", () => {
     const { container } = render(<LegalProcedureBlock model={legalPresentationReport()} />);
     const region = screen.getByRole("region", { name: "Normativa y procedimiento" });
     expect(within(region).getAllByText(PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1)).toHaveLength(1);
-    expect(container.querySelector("details")).toBeNull();
+    const details = container.querySelectorAll("details");
+    expect(details).toHaveLength(1);
+    expect(details[0]).toHaveTextContent("Detalle técnico: referencias de evidencia");
+    expect(details[0]!.textContent).not.toContain(PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1);
     expect(container.textContent).not.toMatch(/€|infracción|multa|38\.4/u);
   });
 

@@ -3,6 +3,7 @@ export * from "./scan-policy.js";
 export * from "./scan-target-url.js";
 export * from "./scan-performance-score.js";
 export * from "./public-audit-performance-measurement-v1.js";
+export * from "./public-audit-current-rubric.js";
 export * from "./public-audit-performance-measurement-parser-v1.js";
 export * from "./public-audit-performance-score-v1.js";
 export * from "./public-audit-accessibility-measurement-v1.js";

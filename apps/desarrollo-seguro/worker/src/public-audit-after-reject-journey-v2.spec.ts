@@ -143,8 +143,8 @@ describe("V2 recorrido con la lectura posterior al rechazo (paso 2b-ii)", () => 
     const rejectedCookies = report.evidence.filter((row) => row.type === "cookie" && row.phase === "rejected");
     expect(rejectedCookies).toEqual([expect.objectContaining({ name: "_sad", hostname: THIRD_PARTY, firstParty: false })]);
     expect(report.evidence.filter((row) => row.type === "third_party_request" && row.phase === "rejected")).toHaveLength(1);
-    // Both consent branches publish the single baseline (2 cookies each); the post-click rows keep their own phase.
-    expect(report.evidence.filter((row) => row.type === "cookie" && row.phase === "before_consent")).toHaveLength(4);
+    // The single baseline is published once (2 cookies, reject branch); the post-click rows keep their own phase.
+    expect(report.evidence.filter((row) => row.type === "cookie" && row.phase === "before_consent")).toHaveLength(2);
     expect(JSON.stringify(report)).not.toContain("synthetic-catalog-v1");
     expect(JSON.stringify(report)).not.toContain("consent-state");
   });

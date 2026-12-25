@@ -191,3 +191,5 @@ Provisional, sin comprobar. Aparecen en «Tras rechazar» y en los límites.
 | INC56-4 | Pie de la fase en los tres casos | Buscamos un control para rechazar. |
 
 - Distintivo del informe completo con nota provisional: «Completo, nota provisional» (antes «Completo», que contradecía el distintivo «Provisional» de la nota). Provisional, mac/informe.
+
+- Ronda 2 de mac/informe, textos provisionales: bloque «Lo más importante» y sus puntos (`web/src/public-audit-v2/copy/key-points-copy.ts`); valoraciones «Buena / Mejorable / Mala», su nota sobre Core Web Vitals y frases de significado (`copy/performance-rating-copy.ts`); línea «Las fases «Tras aceptar» y «Tras retirar el consentimiento» no forman parte de esta versión del informe y no afectan a la nota.»; «Ninguna fase quedó a medias: todas se completaron.»

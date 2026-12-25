@@ -125,95 +125,9 @@
     }
   }
 
-  &__comparison {
-    display: grid;
-    gap: tk.$space-xs;
-    padding: tk.$space-s;
-    border: 1px solid var(--ds-border);
-    border-radius: tk.$radius-card * 0.75;
-    background: var(--ds-surface-muted);
-  }
-
-  &__comparison-title {
-    margin: 0;
-    color: var(--ds-text);
-    font-size: tk.$type-body;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-  }
-
-  &__scale-note {
+  &__rating-note {
     margin: 0;
     color: var(--ds-text-muted);
     font-size: tk.$type-note;
-    line-height: 1.4;
-  }
-
-  &__comparison-list,
-  &__bars {
-    display: grid;
-    gap: tk.$space-2xs;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  &__comparison-list {
-    gap: tk.$space-xs;
-  }
-
-  &__comparison-row {
-    display: grid;
-    grid-template-columns: 170px minmax(0, 1fr);
-    gap: tk.$space-3xs tk.$space-s - 2px;
-    align-items: center;
-    color: var(--ds-text);
-    font-size: tk.$type-note + 1px;
-
-    @media (max-width: tk.$breakpoint-mobile) {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  &__bar {
-    display: grid;
-    grid-template-columns: 22px minmax(0, 1fr) auto;
-    gap: tk.$space-2xs;
-    align-items: center;
-
-    .ds-performance__icon {
-      width: 18px;
-      height: 18px;
-      color: var(--ds-text-muted);
-    }
-
-    &[data-profile="desktop"] .ds-performance__bar-fill {
-      background: var(--ds-text-muted);
-      opacity: 0.75;
-    }
-  }
-
-  &__bar-track {
-    display: block;
-    height: 10px;
-    overflow: hidden;
-    border-radius: tk.$radius-pill;
-    background: var(--ds-fill);
-  }
-
-  &__bar-fill {
-    display: block;
-    height: 100%;
-    border-radius: tk.$radius-pill;
-    background: linear-gradient(90deg, var(--ds-bar-to), var(--ds-bar-from));
-  }
-
-  &__bar-value {
-    min-width: 64px;
-    color: var(--ds-text);
-    font-family: tk.$font-mono;
-    font-size: tk.$type-note;
-    font-weight: 600;
-    text-align: right;
   }
 }

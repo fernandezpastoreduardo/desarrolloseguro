@@ -89,10 +89,10 @@ describe("browser before-choice facts across the capture pipeline", () => {
     const measuredCookies = measured.filter((row) => row.kind === "cookie");
     const measuredStorage = measured.filter((row) => row.kind === "web_storage");
     const measuredRequests = measured.filter((row) => row.kind === "third_party_request");
-    // Both consent branches receive the same baseline snapshot; identical requests remain distinct events.
-    expect(measuredCookies).toHaveLength(4);
-    expect(measuredStorage).toHaveLength(4);
-    expect(measuredRequests).toHaveLength(4);
+    // Both consent branches receive the same baseline snapshot: it is published once (reject branch); identical requests remain distinct events.
+    expect(measuredCookies).toHaveLength(2);
+    expect(measuredStorage).toHaveLength(2);
+    expect(measuredRequests).toHaveLength(2);
     expect(measuredCookies.filter((row) => row.branch === "reject")).toEqual([
       expect.objectContaining({
         kind: "cookie", phase: "before_consent", checkpoint: "initial", hostname: "ads.example.net", observedAt: T,
@@ -112,11 +112,9 @@ describe("browser before-choice facts across the capture pipeline", () => {
       recognition: { origin: "curated", providerId: "synthetic-ads", category: "advertising" },
     });
     expect(publishedCookie).not.toHaveProperty("recognition.catalogVersion");
-    expect(published.filter((row) => row.type === "third_party_request")).toHaveLength(4);
-    // Recognized keys keep their real name; the unrecognized one is published only as a label in both branches.
+    expect(published.filter((row) => row.type === "third_party_request")).toHaveLength(2);
+    // Recognized keys keep their real name; the unrecognized one is published only as a label.
     expect(published.filter((row) => row.type === "web_storage")).toEqual([
-      expect.objectContaining({ keyName: "clave no reconocida #1", recognition: null }),
-      expect.objectContaining({ keyName: "synthetic-id", recognition: { origin: "curated", providerId: "synthetic-ads", category: "advertising" } }),
       expect.objectContaining({ keyName: "clave no reconocida #1", recognition: null }),
       expect.objectContaining({ keyName: "synthetic-id", recognition: { origin: "curated", providerId: "synthetic-ads", category: "advertising" } }),
     ]);

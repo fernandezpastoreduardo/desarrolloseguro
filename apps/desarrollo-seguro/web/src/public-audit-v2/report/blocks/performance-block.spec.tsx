@@ -15,7 +15,7 @@ function renderCase(id: keyof typeof PERFORMANCE_CASES) {
 describe("PerformanceBlock", () => {
   afterEach(cleanup);
 
-  it("con ambos perfiles medidos: título, estado Medido, frase llana, dos fichas con unidades y comparativa", () => {
+  it("con ambos perfiles medidos: título, estado Medido, frase llana, dos fichas con unidades, valoración y significado", () => {
     const { container } = renderCase("both");
     const region = screen.getByRole("region", { name: "Cuánto tarda en cargar" });
     expect(region).toHaveAttribute("id", "performance");
@@ -29,16 +29,14 @@ describe("PerformanceBlock", () => {
     expect(mobile).toHaveTextContent("0,08");
     expect(mobile).toHaveTextContent("1,8MB");
     expect(within(region).getByRole("article", { name: "Escritorio de prueba" })).toBeInTheDocument();
-    expect(within(region).getByRole("heading", { name: "Móvil y escritorio, lado a lado" })).toBeInTheDocument();
-    expect(container.querySelectorAll(".ds-performance__comparison-row")).toHaveLength(6);
-  });
-
-  it("las barras tienen alternativa textual con la cifra y el nombre del perfil, y el relleno es decorativo", () => {
-    const { container } = renderCase("both");
-    const row = container.querySelector('[data-metric="fcpMs"]') as HTMLElement;
-    expect(row).toHaveTextContent("Móvil de prueba: 2,1 s");
-    expect(row).toHaveTextContent("Escritorio de prueba: 870 ms");
-    expect(row.querySelector(".ds-performance__bar-track")).toHaveAttribute("aria-hidden", "true");
+    expect(within(region).queryByRole("heading", { name: "Móvil y escritorio, lado a lado" })).toBeNull();
+    expect(container.querySelector(".ds-performance__comparison")).toBeNull();
+    // 2,1 s de FCP móvil: mejorable; 310 ms de TBT: mejorable; 0,08 de CLS: buena; el peso no tiene umbral público.
+    expect(within(mobile).getByText("Primer contenido (FCP)").closest(".ds-metric-tile")).toHaveTextContent("Mejorable");
+    expect(within(mobile).getByText("Saltos de diseño (CLS)").closest(".ds-metric-tile")).toHaveTextContent("Buena");
+    expect(within(mobile).getByText("Peso transferido").closest(".ds-metric-tile")?.querySelector(".ds-metric-tile__assessment")).toBeNull();
+    expect(within(mobile).getByText("Cuánto tarda en aparecer lo primero en pantalla.")).toBeInTheDocument();
+    expect(within(region).getByText(/umbrales públicos de Core Web Vitals/u)).toBeInTheDocument();
   });
 
   it("con un solo perfil: estado Incompleto con su explicación, causa del que falta, sin comparativa", () => {
@@ -100,7 +98,7 @@ describe("PerformanceBlock", () => {
     }
   });
 
-  it("una métrica sin valor en un perfil medido muestra «Sin dato» (nunca 0) y no tiene fila en la comparativa", () => {
+  it("una métrica sin valor en un perfil medido muestra «Sin dato» (nunca 0)", () => {
     const row = measuredPerformance("mobile");
     const withNull = { ...row, metrics: { ...row.metrics, tbtMs: null } } as unknown as typeof row;
     const model = selectPerformance(reportWithPerformance([withNull, measuredPerformance("desktop")]));
@@ -110,8 +108,6 @@ describe("PerformanceBlock", () => {
     const tbtTile = within(mobile).getByText("Bloqueo (TBT)").closest(".ds-metric-tile") as HTMLElement;
     expect(tbtTile).toHaveTextContent("Sin dato");
     expect(tbtTile).not.toHaveTextContent(/\b0\b/u);
-    expect(container.querySelector('[data-metric="tbtMs"]')).toBeNull();
-    expect(container.querySelectorAll(".ds-performance__comparison-row")).toHaveLength(5);
     const details = container.querySelector("details") as HTMLElement;
     const tbtRow = within(details).getByText("Bloqueo (TBT)").closest("tr") as HTMLElement;
     expect(tbtRow).toHaveTextContent("Sin dato");
@@ -126,15 +122,6 @@ describe("PerformanceBlock", () => {
       );
       cleanup();
     }
-  });
-
-  it("la nota de escala y las barras solo aparecen con los dos perfiles medidos", () => {
-    const both = renderCase("both").container;
-    expect(within(both as HTMLElement).getByText(PERFORMANCE_APPROVED_COPY.scaleNote)).toBeInTheDocument();
-    cleanup();
-    const budget = renderCase("budget").container;
-    expect(budget.querySelector(".ds-performance__bar")).toBeNull();
-    expect(within(budget as HTMLElement).queryByText(PERFORMANCE_APPROVED_COPY.scaleNote)).toBeNull();
   });
 
   it("no pinta anclas ni vocabulario de cumplimiento ni calificaciones de bueno o malo", () => {

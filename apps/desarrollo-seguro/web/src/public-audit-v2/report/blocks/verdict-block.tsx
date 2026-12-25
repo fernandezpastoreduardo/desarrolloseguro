@@ -1,6 +1,7 @@
 import { MetricTile } from "../../ui/metric-tile.js";
 import { ScoreRing } from "../../ui/score-ring.js";
 import { VERDICT_COPY } from "../../copy/verdict-copy.js";
+import { KeyPointsBlock } from "./key-points-block.js";
 import { DimensionSummaryBlock } from "./dimension-summary-block.js";
 import { VerdictBlockingObservations } from "./verdict-blocking-observations.js";
 import { VerdictCaps } from "./verdict-caps.js";
@@ -47,6 +48,7 @@ export function VerdictBlock({ model }: { model: VerdictModel }) {
           <p>{VERDICT_COPY.unmeasuredSentence}</p>
         </div>
       </div>
+      {model.keyPoints !== null && <KeyPointsBlock model={model.keyPoints} />}
       <DimensionSummaryBlock dimensions={model.dimensions} note={model.twoStorageFactsNote} />
       <VerdictCaps model={model} />
       <div className="ds-verdict__counts" role="list" aria-label={VERDICT_COPY.countsLabel}>
