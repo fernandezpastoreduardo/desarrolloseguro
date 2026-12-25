@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import { gzipSync } from "node:zlib";
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { chromium, type CDPSession, type Page } from "playwright";
+import { repeatOnHostNetworkChange } from "./public-audit-host-network-change-fixtures.js";
 import {
   PublicAuditResponseBodyCaptureV1,
   type PublicAuditResponseCaptureMetadataV1,
@@ -340,27 +341,6 @@ describe("public audit HTTP response body capture v1", () => {
     }
   }), 30_000);
 
-  it("repeats a browser scenario only when the host network changed under Chromium", async () => {
-    const scenario = vi.fn<() => Promise<void>>()
-      .mockRejectedValueOnce(new Error("page.goto: net::ERR_NETWORK_CHANGED at https://scan-fixture.example.net/"))
-      .mockResolvedValue(undefined);
-    const report = vi.fn<(line: string) => void>();
-    await repeatOnHostNetworkChange(scenario, report);
-    expect(scenario).toHaveBeenCalledTimes(2);
-    expect(report.mock.calls).toEqual([["fixture_host_network_changed: intento 1 anulado por net::ERR_NETWORK_CHANGED"]]);
-
-    const otherFailure = vi.fn<() => Promise<void>>().mockRejectedValue(new Error("page.goto: net::ERR_CONNECTION_REFUSED"));
-    await expect(repeatOnHostNetworkChange(otherFailure, report)).rejects.toThrow("net::ERR_CONNECTION_REFUSED");
-    expect(otherFailure).toHaveBeenCalledOnce();
-  });
-
-  it("gives up with a precise error when the host network keeps changing", async () => {
-    const scenario = vi.fn<() => Promise<void>>().mockRejectedValue(new Error("page.goto: net::ERR_NETWORK_CHANGED"));
-    await expect(repeatOnHostNetworkChange(scenario, () => undefined))
-      .rejects.toThrow("fixture_host_network_unstable: net::ERR_NETWORK_CHANGED en los 3 intentos");
-    expect(scenario).toHaveBeenCalledTimes(3);
-  });
-
   function configureStream(body: Buffer): void {
     let read = false;
     send.mockImplementation(async (method: string) => {
@@ -384,29 +364,6 @@ function event(overrides: Partial<PublicAuditResponsePausedEventV1> = {}): Publi
     responseHeaders: HTML_HEADERS,
     ...overrides,
   };
-}
-
-const HOST_NETWORK_CHANGE_ATTEMPTS = 3;
-
-/**
- * Chromium anula las peticiones en vuelo con net::ERR_NETWORK_CHANGED, tambien las de 127.0.0.1, cuando cambian las
- * direcciones del equipo (p. ej. arranca o para un contenedor). Solo esa causa repite el escenario completo.
- */
-async function repeatOnHostNetworkChange(
-  scenario: () => Promise<void>,
-  report: (line: string) => void = (line) => { process.stderr.write(`${line}\n`); },
-): Promise<void> {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return await scenario();
-    } catch (error) {
-      if (!String(error).includes("net::ERR_NETWORK_CHANGED")) throw error;
-      if (attempt === HOST_NETWORK_CHANGE_ATTEMPTS) {
-        throw new Error(`fixture_host_network_unstable: net::ERR_NETWORK_CHANGED en los ${attempt} intentos`, { cause: error });
-      }
-      report(`fixture_host_network_changed: intento ${attempt} anulado por net::ERR_NETWORK_CHANGED`);
-    }
-  }
 }
 
 /** Navega con la intercepcion activa y devuelve el resultado de la captura. */
