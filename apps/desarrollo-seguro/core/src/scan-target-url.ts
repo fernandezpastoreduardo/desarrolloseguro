@@ -1,5 +1,7 @@
 const MAX_SCAN_TARGET_URL_LENGTH = 2_048;
 const INVALID_SCAN_TARGET_URL = "invalid_scan_target_url";
+/** «home.arpa» exacto (dictamen 34): tiene punto, así que la regla de sufijos no lo cubre. */
+const RESERVED_EXACT_NAME = "home.arpa";
 const RESERVED_SUFFIXES = [
   ".localhost", ".local", ".internal", ".test", ".invalid", ".example", ".home.arpa", ".onion",
 ];
@@ -59,6 +61,7 @@ function normalizePublicHostname(input: string): string {
   if (
     hostname.length === 0 || hostname.length > 253 || !hostname.includes(".") ||
     hostname.includes(":") || /^\d{1,3}(?:\.\d{1,3}){3}$/u.test(hostname) ||
+    hostname === RESERVED_EXACT_NAME ||
     RESERVED_SUFFIXES.some((suffix) => hostname.endsWith(suffix))
   ) throw new Error(INVALID_SCAN_TARGET_URL);
   const labels = hostname.split(".");

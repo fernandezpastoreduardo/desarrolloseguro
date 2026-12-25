@@ -174,3 +174,9 @@ describe("getReportFreshness", () => {
     },
   );
 });
+
+describe("normalizeHostname y home.arpa exacto (dictamen 34)", () => {
+  it.each(["home.arpa", "HOME.ARPA."])("rechaza el nombre exacto: %s", (hostname) => {
+    expect(() => normalizeHostname(hostname)).toThrow("invalid_hostname");
+  });
+});

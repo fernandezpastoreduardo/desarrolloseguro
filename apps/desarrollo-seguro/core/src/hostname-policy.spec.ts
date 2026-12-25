@@ -88,3 +88,13 @@ describe("public audit hostname policy parity", () => {
     },
   );
 });
+
+describe("home.arpa exacto (dictamen 34)", () => {
+  it.each(["home.arpa", "HOME.ARPA."])("rechaza el nombre exacto como reservado: %s", (hostname) => {
+    expect(() => normalizePublicAuditHostname(hostname)).toThrow("hostname_reserved_suffix");
+  });
+
+  it.each(["myhome.arpa", "home.arpa.example.com"])("no confunde un nombre parecido: %s", (hostname) => {
+    expect(normalizePublicAuditHostname(hostname)).toBe(hostname);
+  });
+});

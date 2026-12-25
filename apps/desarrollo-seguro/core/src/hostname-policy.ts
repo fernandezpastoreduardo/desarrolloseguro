@@ -11,7 +11,8 @@ const HOSTNAME_LABEL_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u;
  * Lista CERRADA de nombres y sufijos reservados (especificación H6). Cambiarla exige revisar
  * public-audit-v2-hostname-policy.md y la función ds_enqueue_public_audit (migración 097), que repite la lista.
  */
-const RESERVED_NAME = "localhost";
+// «home.arpa» se rechaza también exacto (dictamen 34, RFC 8375).
+const RESERVED_NAMES = ["localhost", "home.arpa"];
 const RESERVED_SUFFIXES = [
   ".localhost", // RFC 2606 §2 y RFC 6761 §6.3
   ".test", // RFC 2606 §2 y RFC 6761 §6.2
@@ -72,7 +73,7 @@ export function isCanonicalPublicAuditHostname(input: unknown): input is string 
 }
 
 function isReservedHostname(hostname: string): boolean {
-  return hostname === RESERVED_NAME || RESERVED_SUFFIXES.some((suffix) => hostname.endsWith(suffix));
+  return RESERVED_NAMES.includes(hostname) || RESERVED_SUFFIXES.some((suffix) => hostname.endsWith(suffix));
 }
 
 function invalid(): never {

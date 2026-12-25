@@ -80,7 +80,7 @@ Los códigos nuevos (`hostname_percent_encoding`, `hostname_reserved_suffix`) se
 
 ## Nombres y sufijos reservados — H6 (PROVISIONAL, pendiente del abogado)
 
-> **PROVISIONAL: pendiente del abogado.** El texto visible y la lista de sufijos siguen pendientes del dictamen del abogado. La lista es cerrada: cambiarla exige revisar esta sección, `core/src/hostname-policy.ts` (`RESERVED_NAME`, `RESERVED_SUFFIXES`) y la migración que repite la lista en SQL.
+> **PROVISIONAL: pendiente del abogado.** El texto visible y la lista de sufijos siguen pendientes del dictamen del abogado. La lista es cerrada: cambiarla exige revisar esta sección, `core/src/hostname-policy.ts` (`RESERVED_NAMES`, `RESERVED_SUFFIXES`) y la migración que repite la lista en SQL.
 
 **Lista cerrada** (un nombre es rechazado si es exactamente el nombre o termina en el sufijo, en límite de etiqueta, tras canonicalizar):
 
@@ -94,6 +94,7 @@ Los códigos nuevos (`hostname_percent_encoding`, `hostname_reserved_suffix`) se
 | `.local` | RFC 6762 §3 | Nombres de enlace local de mDNS, fuera del DNS global: un análisis público no puede alcanzarlos ni son públicos. |
 | `.internal` | Ninguna RFC de 2606/6761 | **Regla existente**: la API ya lo rechazaba antes de H6. Se conserva para no perder la regla. Su fundamento es la reserva de uso privado de ICANN; **no verificado en esta sesión** (sin acceso externo). |
 | `.home.arpa` | RFC 8375 | **Regla existente** (red doméstica). Se conserva. |
+| `home.arpa` (nombre exacto) | RFC 8375; dictamen 34 | El dictamen 34 exige rechazar también el nombre exacto. Lo aplican el módulo canónico V2, `scan-policy` (V1) y `scan-target-url`; la regex SQL ya lo cubría. |
 | `.onion` | RFC 7686 | **Regla existente** (servicios Tor, fuera del DNS). Se conserva. |
 
 **Decisiones de H6:**

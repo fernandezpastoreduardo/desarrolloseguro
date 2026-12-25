@@ -32,3 +32,9 @@ describe("parseScanTargetUrl", () => {
     expect(() => parseScanTargetUrl(input)).toThrow("invalid_scan_target_url");
   });
 });
+
+describe("parseScanTargetUrl y home.arpa exacto (dictamen 34)", () => {
+  it.each(["https://home.arpa/", "https://HOME.ARPA./"])("rechaza el nombre exacto: %s", (url) => {
+    expect(() => parseScanTargetUrl(url)).toThrow("invalid_scan_target_url");
+  });
+});

@@ -5,6 +5,8 @@ export const REPORT_TTL_MS = 60 * 60 * 1000;
 const INVALID_HOSTNAME_ERROR = "invalid_hostname";
 
 const HOSTNAME_LABEL_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+/** Único reservado exacto con punto; los demás nombres exactos ya caen por no tener punto. */
+const RESERVED_EXACT_NAME = "home.arpa";
 const RESERVED_SUFFIXES = [
   ".localhost",
   ".local",
@@ -52,6 +54,7 @@ export function normalizeHostname(input: unknown): string {
     asciiHostname.length > 253 ||
     isIP(asciiHostname) !== 0 ||
     !asciiHostname.includes(".") ||
+    asciiHostname === RESERVED_EXACT_NAME ||
     RESERVED_SUFFIXES.some((suffix) => asciiHostname.endsWith(suffix))
   ) {
     throw new Error(INVALID_HOSTNAME_ERROR);
