@@ -1,16 +1,16 @@
 -- R1 / decisión del coordinador (2026-12-24) sobre dictámenes 34 (A1), 35 (1) y 36 (6.b).
 -- A los 90 días la purga elimina solo la EVIDENCIA (informe completo). El resumen (identificador, hostname, fecha,
 -- resultado, versión de reglas y huella) se conserva en la tabla interna, sin acceso de ningún rol de ejecución.
--- La API pública lo muestra solo entre 90 días y 12 meses, si no está sustituido: lo decide ds_read_public_audit_report_summary (105).
--- Cambios respecto de 105:
+-- La API pública lo muestra solo entre 90 días y 12 meses, si no está sustituido: lo decide ds_read_public_audit_report_summary (103).
+-- Cambios respecto de 103:
 --   1. Todo informe vencido genera resumen, también los policy v1 y los de código de resumen no estándar (antes se borraban sin resumen).
 --   2. summary_code pasa a admitir NULL: informe sin código; no se inventa un valor.
 --   3. La purga ya no borra resúmenes a los 12 meses ni al ser sustituidos: quedan en la tabla interna.
 --   4. El registro interno se borra 5 años después de la ventana pública de 12 meses (total: 6 años desde
 --      la publicación). Plazo PROVISIONAL, decisión confirmada; duda en textos-a-comprobar-por-el-abogado.md.
 --      Un resumen con hold activo sobre su informe no se borra. Constante única: ds_internal_summary_retention().
--- Repetible: CREATE OR REPLACE y DROP NOT NULL son idempotentes. No reescribe 085 ni 105.
--- Depende de 105. Lista en run-migrations.ts.
+-- Repetible: CREATE OR REPLACE y DROP NOT NULL son idempotentes. No reescribe 085 ni 103.
+-- Depende de 103. Lista en run-migrations.ts.
 
 ALTER TABLE public.ds_public_audit_report_summaries
   ALTER COLUMN summary_code DROP NOT NULL;

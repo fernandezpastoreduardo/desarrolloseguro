@@ -2,7 +2,7 @@
 -- publica un resumen con huella, hasta 12 meses o hasta su sustitución. Con hold, el informe pasa a un expediente aparte.
 -- Spec: agentic-guidelines/desarrollo-seguro/public-audit-report-retention-v1.md.
 -- Repetible: CREATE TABLE IF NOT EXISTS, DROP ... IF EXISTS antes de crear, CREATE OR REPLACE.
--- Depende de 085, 086, 090, 092 y 095; no de 100, 101 ni 102.
+-- Depende de 085, 086, 090, 092 y 095; no de 100 ni 101; sustituye la función de purga de la 102.
 
 -- 1. El registro de evidencias sobrevive al informe: sus columnas report_id dejan de referenciarlo.
 ALTER TABLE public.ds_public_audit_evidence_retention

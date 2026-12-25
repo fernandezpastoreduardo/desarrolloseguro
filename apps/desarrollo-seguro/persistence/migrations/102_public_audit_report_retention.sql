@@ -1,7 +1,7 @@
 -- R1: retención de informes públicos con trabajo asociado. Spec:
 -- agentic-guidelines/desarrollo-seguro/public-audit-report-retention-v1.md.
 -- Repetible: la FK se recrea y las funciones se reemplazan con CREATE OR REPLACE (conservan privilegios).
--- Depende solo de 085 (informes), 086 (trabajos) y 095 (registro de evidencias); no de 100, 101 ni 102.
+-- Depende solo de 085 (informes), 086 (trabajos) y 095 (registro de evidencias); no de 100 ni 101.
 
 -- 1. El trabajo conserva su fila (estado, fechas, código y categoría) y pierde solo la referencia al informe borrado.
 ALTER TABLE public.ds_public_audit_jobs
