@@ -1,26 +1,43 @@
-# Dictamen 49 (2026-12-25): petición a Microsoft Clarity sin almacenamiento acreditado
+# Dictamen 49 (2026-12-25), definitivo: comunicaciones con Microsoft Clarity antes de elegir
 
-Origen: vía central. Este documento recoge el contenido del encargo del lote 12b tal como se transmitió; no es el
-texto íntegro del dictamen. Solo el párrafo publicable de la sección 3 es literal.
+Origen: vía central. Recoge el contenido tal como se transmitió al nodo; no es el texto íntegro del dictamen. Solo los
+párrafos citados son literales. Sustituye a la versión provisional (0 puntos y otro texto). Alcance: solo Clarity.
 
-## 1. Qué no acredita
+## 1. Criterio
 
-La sola petición a `clarity.ms/collect` no acredita incumplimiento. Vale 0 puntos hasta que exista una regla propia
-aprobada. No se aplica la deducción de 50 de las cookies previas. No se escribe «seguimiento acreditado»,
-«identificador enviado» ni «incumplimiento».
+Sin interacción del usuario y sin ser estrictamente necesaria no hay base evidente para la comunicación (art. 22.2
+LSSI; el interés legítimo no lo elude). La ausencia de cookies no hace lícita la comunicación.
 
-## 2. Niveles que hay que distinguir (analítica, publicidad, mapas de calor y otros)
+## 2. Regla acreditada
 
-1. Carga de un script.
-2. Petición sin datos identificables acreditados.
-3. Envío de datos personales o identificadores.
-4. Acceso a información del dispositivo (art. 5.3 ePrivacy).
-5. Estrictamente necesario.
+Requiere todo: petición reproducible, anterior a cualquier elección, a `clarity.ms`; sin interacción; finalidad de
+analítica o seguimiento según el catálogo; y campos enviados observados (cuerpo JSON comprimido con gzip: URL, título,
+agente de usuario, sistema operativo, idioma, tamaño de ventana, estructura de la página e identificadores de usuario y
+sesión del sobre `e`).
 
-Solo los niveles 3 o 4 permitirían un hallazgo, y solo cuando exista la regla.
+> Antes de cualquier interacción con la web o con su aviso de consentimiento, se observó el envío a Microsoft Clarity de la URL y el título de la página, datos del navegador y del dispositivo, contenido o estructura de la página e identificadores de usuario y sesión. Esta comunicación se produjo antes de que el usuario realizara una elección.
 
-## 3. Texto publicable
+Solo se nombra lo observado. Si falta una categoría, se usa el texto de reserva:
 
-Solo si la carga del script y la petición, previas a cualquier elección, están observadas:
+> Antes de cualquier interacción con la web o con su aviso de consentimiento, se observó una comunicación con Microsoft Clarity. La información disponible no permite determinar todavía qué datos se transmitieron ni si existía una base jurídica suficiente para esa comunicación.
 
-> Antes de cualquier elección en el aviso de consentimiento, se observó la carga de Microsoft Clarity y una petición a `clarity.ms/collect`. En esta observación no se ha podido determinar qué datos contenía la petición ni si implicaba acceso a información almacenada en el dispositivo.
+Preceptos «potencialmente aplicables»: art. 22.2 LSSI si hay acceso al terminal o identificadores sin consentimiento;
+arts. 5.1.a, b y c y 6 RGPD; arts. 12 y 13 RGPD si la información previa es insuficiente; autoridad: AEPD. Se presenta
+como hallazgo jurídico o tratamiento previo a la elección, nunca como sanción y sin cuantías.
+
+## 3. Puntuación
+
+-50 en Privacidad (no en Cumplimiento legal), sin tope global, una vez por hecho. Acumula con el almacenamiento no
+exento previo y con la persistencia tras «Rechazar», sin contar dos veces el mismo identificador o evidencia. Resta
+solo con dos cargas limpias concordantes; con una se muestra sin restar y con la reserva.
+
+## 4. Evidencia
+
+URL, método, fecha y hora, momento respecto al aviso, nombres de campos, identificadores truncados o con hash, hash del
+cuerpo, muestra delimitada, versiones de navegador y de análisis y prueba de no interacción. No se guarda el cuerpo
+completo. Detalle cifrado durante un máximo de 90 días; hash, fecha, resultado y referencia durante 12 meses. Excluido
+de las copias de seguridad, como las imágenes de evidencia visual.
+
+## 5. Texto de la política (publicado antes o a la vez que la captura)
+
+> Para verificar determinados resultados podemos conservar durante un plazo limitado registros técnicos de las comunicaciones observadas, incluidos sus destinos, campos relevantes, fecha y hora y una huella digital del contenido. Cuando sea posible, los valores se truncan, enmascaran o sustituyen por hashes. La evidencia detallada se conserva, con carácter general, durante un máximo de 90 días y puede mantenerse más tiempo si existe una reclamación, investigación o deber legal que lo justifique.

@@ -4,9 +4,9 @@ import { PublicAuditReportBrowserStateSection } from "./public-audit-report-brow
 
 type Evidence = Parameters<typeof PublicAuditReportBrowserStateSection>[0]["evidence"];
 
-const FACT = "Antes de cualquier elección en el aviso de consentimiento, se observó la carga de Microsoft Clarity y una "
-  + "petición a clarity.ms/collect. En esta observación no se ha podido determinar qué datos contenía la petición ni si "
-  + "implicaba acceso a información almacenada en el dispositivo.";
+const FACT = "Antes de cualquier interacción con la web o con su aviso de consentimiento, se observó una comunicación con "
+  + "Microsoft Clarity. La información disponible no permite determinar todavía qué datos se transmitieron ni si existía "
+  + "una base jurídica suficiente para esa comunicación.";
 const CLARITY = { origin: "curated", providerId: "microsoft-clarity", category: "heatmap" } as const;
 const BASE = { phase: "before_consent", observedAt: "2026-12-25T10:00:00.000Z", recognition: CLARITY } as const;
 
@@ -31,18 +31,20 @@ function text(rows: unknown[]): string {
 describe("Microsoft Clarity observed before choice (dictamen 49)", () => {
   afterEach(cleanup);
 
-  it("states the approved fact when the script load and the collect request were both observed", () => {
-    expect(text([script, collect])).toContain(FACT);
+  it.each([
+    ["the script load", [script]],
+    ["the collect request", [collect]],
+    ["a communication with Clarity cookies also observed", [script, collect, cookie]],
+  ])("states the reserve text of dictamen 49 with %s", (_case, rows) => {
+    expect(text(rows)).toContain(FACT);
   });
 
   it.each([
-    ["only the script", [script]],
-    ["only the request", [collect]],
-    ["a request without the collect endpoint", [script, request("b", "xhr")]],
-    ["a failed request", [script, { ...collect, outcome: "failed", statusCode: null }]],
+    ["a failed request", [{ ...collect, outcome: "failed", statusCode: null }]],
     ["rows measured after rejecting", [{ ...script, phase: "rejected" }, { ...collect, phase: "rejected" }]],
-    ["Clarity storage observed before choice", [script, collect, cookie]],
+    ["only Clarity cookies", [cookie]],
+    ["a request of another provider", [{ ...script, recognition: { ...CLARITY, providerId: "hotjar" } }]],
   ])("says nothing with %s", (_case, rows) => {
-    expect(text(rows)).not.toContain("carga de Microsoft Clarity");
+    expect(text(rows)).not.toContain("comunicación con Microsoft Clarity");
   });
 });
