@@ -154,8 +154,6 @@ export type ObservePublicAuditV2BeforeChoiceOptions = {
    * Solo lee; no pulsa ni pide nada, y un fallo de lectura deja las señales sin medir.
    */
   transparency?: boolean;
-  /** No leer los datos que el sitio declara (segunda carga de la elección: ya los leyó la primera). */
-  skipDeclaredData?: boolean;
   /**
    * Sonda pasiva de aviso de consentimiento visible (bandera `DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED`). Solo tiene efecto
    * junto con `consentStage`. Ausente o `false` = no se instala nada y la captura no trae `noticeProbe`.
@@ -504,7 +502,7 @@ export async function observePublicAuditV2BeforeChoice(
         }
       }
       let declared = null;
-      if (PUBLIC_AUDIT_V2_DECLARED_DATA_ENABLED && options.skipDeclaredData !== true && transparencyReading !== null) {
+      if (PUBLIC_AUDIT_V2_DECLARED_DATA_ENABLED && transparencyReading !== null) {
         const reading = transparencyReading;
         const quotas = new CookielessAuxStages();
         gate.enterAuxiliaryBudget(quotas);

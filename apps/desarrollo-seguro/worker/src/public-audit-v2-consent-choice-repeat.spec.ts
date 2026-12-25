@@ -104,7 +104,7 @@ type Report = {
 /** Ejecuta el procesador con una lectura por cada carga que pide el paso posterior y valida como el bucle del worker. */
 async function run(
   loads: (PublicAuditV2AfterReject | Error)[], options: ("accept" | "reject" | "configure")[] = ["accept", "configure"],
-  rejection = "technical_only", policyStatesExclusion = false, unverifiedLoad: number | null = null,
+  rejection = "technical_only", policyStatesExclusion = false, unverifiedLoad: number | null = null, transparency = false,
 ) {
   let next = 0;
   const observe = vi.fn(async (_url: string, _signal: AbortSignal, requested?: PublicAuditV2BrowserObserveOptions) => {
@@ -119,7 +119,7 @@ async function run(
   let tick = Date.parse("2026-12-16T10:00:00.000Z");
   const processor = createPublicAuditV2BrowserProcessor({
     runner: { execute: withNetworkPhases(async () => ({ checks: GOOD })) } as never,
-    observeBeforeChoice: observe, afterReject: true, consentStage: true,
+    observeBeforeChoice: observe, afterReject: true, consentStage: true, transparency,
     readCookiePolicy: (async (input: { buttonLabel?: string }) => policyStatesExclusion && input.buttonLabel !== undefined
       ? { status: "read", source: { priority: 2, cmpId: null, tieBreak: false, otherCandidatesCount: 0 }, declarations: [],
         declaredCount: 0, textSha256: "0".repeat(64), statesButtonExcludesAll: true }
@@ -316,10 +316,11 @@ describe("segunda carga sin verificar la salida", () => {
   });
 });
 
-describe("la segunda carga no repite la lectura de datos declarados (TRDECL)", () => {
+describe("la segunda carga no repite Transparencia ni su lectura de datos declarados (TRDECL)", () => {
   it("la pide solo la primera carga", async () => {
-    const { requests } = await run([equivalent([tracker]), equivalent([tracker])]);
-    expect(requests.filter((request) => request?.afterReject === true).map((request) => request?.skipDeclaredData === true))
-      .toEqual([false, true]);
+    const { requests } = await run([equivalent([tracker]), equivalent([tracker])], ["accept", "configure"], "technical_only",
+      false, null, true);
+    expect(requests.filter((request) => request?.afterReject === true).map((request) => request?.transparency === true))
+      .toEqual([true, false]);
   });
 });

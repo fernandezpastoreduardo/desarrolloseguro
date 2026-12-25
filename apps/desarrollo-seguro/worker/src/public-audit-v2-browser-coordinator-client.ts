@@ -44,8 +44,6 @@ export type PublicAuditV2BrowserObserveOptions = {
   /** Pide los recortes de una carga sin aviso; solo con `consentStage`. */
   visualEvidence?: boolean;
   transparency?: boolean;
-  /** No leer los datos que el sitio declara (segunda carga de la elección). */
-  skipDeclaredData?: boolean;
   /** Recibe el progreso en curso de la observación (E-2), ya validado frente a esta petición. Ausente = no se pide progreso. */
   onPhase?: (event: PublicAuditV2BrowserPhaseEvent) => void;
 };
