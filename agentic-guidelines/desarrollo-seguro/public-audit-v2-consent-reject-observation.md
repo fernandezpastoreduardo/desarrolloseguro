@@ -249,9 +249,15 @@ principal, el shadow DOM abierto y los marcos flotantes, con el catálogo de se�
 visible (`public-audit-v2-notice-signals.ts`). No cambia la decisión de la etapa de consentimiento. Un aviso
 casero que no flota no se detecta por esta vía.
 
-### Pendiente de decisión (no implementado)
+### Segunda capa (tras `DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED`, apagada)
 
-Rechazo en segunda capa (un segundo clic): un rechazo detrás de «Configurar» se concluye como sin opción en la primera capa.
+Con la bandera encendida, si no hay rechazo en el documento ni en los marcos, se hace un único clic de apertura y se repite la
+búsqueda. El clic exige: nombre de la lista cerrada del dictamen 39 §4 (`public-audit-v2-consent-open-vocabulary.ts`), rol
+`button` o `link`, contenedor de consentimiento (Q13) y que sea el único candidato. Después solo se pulsa un rechazo global
+único; con varios (finalidad por finalidad) queda `control_ambiguous`; nunca se acepta ni se paga. Si la apertura no se aplica
+o es incierta, se informa como `click_not_applied` o `click_uncertain`. Con la bandera apagada no hay clic de apertura.
+Límites: la apertura no se busca en marcos ni en shadow DOM, la lista no está traducida a catalán, gallego ni euskera, y un
+panel con un único botón «Rechazar» de una sola finalidad no se distingue de un rechazo global.
 
 ### Vocabulario traducido (para revisión)
 
