@@ -41,11 +41,21 @@ export function ProgressViewPanel({ view, tracking, onResume, onOpenReport, time
         </div>
         <p className="ds-progress__meta">{buildProgressMeta(view, tracking, timeZone)}</p>
       </header>
-      <div className="ds-progress__screen" role="group" aria-label="Pasos del análisis">
+      <div className="ds-progress__screen" data-queued={view.state === "queued" ? "true" : undefined} role="group" aria-label="Pasos del análisis">
         <div className="ds-progress__bar" aria-hidden="true"><i /><i /><i /><span>/app/v2/?audit-job=…&amp;audit-host={view.hostname}</span></div>
-        <div className="ds-progress__layout">
-          <StageTrack steps={view.steps} motion={view.motion} />
-          <StageNow view={view} onOpenReport={onOpenReport} />
+        {/* En cola, «Esperando turno» va antes que los pasos (también en el DOM) y a todo el ancho: es lo que se espera ver. */}
+        <div className="ds-progress__layout" data-queued={view.state === "queued" ? "true" : undefined}>
+          {view.state === "queued" ? (
+            <>
+              <StageNow view={view} onOpenReport={onOpenReport} />
+              <StageTrack steps={view.steps} motion={view.motion} />
+            </>
+          ) : (
+            <>
+              <StageTrack steps={view.steps} motion={view.motion} />
+              <StageNow view={view} onOpenReport={onOpenReport} />
+            </>
+          )}
         </div>
       </div>
       <ProgressNotice view={view} tracking={tracking} onResume={onResume} retry={retry} failedPolls={failedPolls} />
