@@ -160,6 +160,21 @@ Hazlo siempre en una base nueva; así puedes comparar antes de cambiar nada. La 
    migración reaplica los permisos y aplica las migraciones que falten. No borres `desarrollo_seguro_anterior` hasta
    confirmar que todo funciona.
 
+### Supresiones: lo borrado no reaparece
+
+Una copia puede traer datos que ya se borraron de la base en uso. Las purgas por fecha (informes de más de 90 días, etc.) se
+rehacen solas cuando el servicio arranca. Lo borrado a petición (un informe, una retirada de evidencia, una exclusión de dominio)
+no, así que se anota en el **registro de supresiones** (`/etc/ds-backup/suppressions.tsv`, fuera de la base y de las copias; lo
+crea `install-backup.sh`). Solo guarda el tipo, un identificador interno y la fecha, nunca el dato.
+
+    sudo DS_OPS_SUPPRESSION_REGISTRY=/etc/ds-backup/suppressions.tsv /opt/desarrollo-seguro/ops/scripts/ops/suppression-registry.sh add scan_run_deleted <uuid>
+
+Tipos: `evidence_withdrawn` (`<uuid run>:<uuid evidencia>`), `scan_run_deleted`, `public_report_deleted` (uuid) y `domain_opted_out`
+(hostname). Al restaurar, `db-backup-restore.sh` vuelve a aplicarlas todas antes de dar la base por lista; si falta el registro, tiene
+una entrada rara o falla, la restauración no vale (se borra la base nueva) y no se debe abrir el servicio. La copia restaurada solo sirve
+para recuperar el servicio. Cada entrada se conserva hasta que caduque la última copia que pueda contener el dato; `suppression-registry.sh prune`
+retira las vencidas.
+
 ### Después de restaurar
 
 - La copia no lleva roles ni permisos (`--no-privileges`): los roles de la aplicación los crea el despliegue y los permisos

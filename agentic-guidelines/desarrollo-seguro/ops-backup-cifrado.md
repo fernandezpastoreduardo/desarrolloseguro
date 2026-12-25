@@ -48,7 +48,30 @@ servidor por su cuenta.
    conserva para inspeccionarla.
 5. **Conservación:** 30 días por la fecha del nombre; una verificada sustituida por otra más reciente se retira; la última
    verificada no se borra nunca, aunque supere el plazo. El plazo es provisional (ver `textos-a-comprobar-por-el-abogado.md`).
-6. **Aviso:** fallo del servicio → `ds-backup-alert.sh`. Solo códigos (`reason=`), nunca claves ni datos. No hay correo.
+6. **Supresiones tras restaurar (dictamen 48 §2.2):** una copia puede contener datos que ya se suprimieron de la base activa.
+   - *Qué se rehace solo:* las purgas por fecha (`ds_purge_expired_reports`, `ds_purge_inactive_public_reports`,
+     `ds_purge_failed_job_categories`, `ds_purge_stale_domains`, invocadas a diario por `retention-scheduler.ts`) vuelven a
+     borrar lo vencido en cuanto el servicio arranca con la base restaurada. No necesitan registro.
+   - *Qué NO se rehace solo:* lo suprimido o retirado por una decisión puntual: retirada de evidencia
+     (`ds_withdraw_public_audit_evidence_v1`, migración 095; hoy sin llamador en producción), borrado de un informe o de un
+     análisis a petición, alta de un dominio en la lista de exclusión (`ds_domains.opted_out_at`; hoy se hace a mano, no hay código que lo fije).
+   - *Registro:* `scripts/ops/suppression-registry.sh` (`init`, `add`, `list`, `prune`) mantiene `DS_OPS_SUPPRESSION_REGISTRY`
+     (`/etc/ds-backup/suppressions.tsv`, 0600, fuera de la base y de las copias; lo crea `install-backup.sh`). Una línea por
+     entrada: `instante_UTC<TAB>tipo<TAB>id`. Tipos cerrados y forma del id validada (`lib-suppressions.sh`): `evidence_withdrawn`
+     (`<uuid run>:<uuid evidencia>`), `scan_run_deleted` (uuid), `public_report_deleted` (uuid), `domain_opted_out` (hostname).
+     Nada de texto libre ni del dato original: solo el identificador interno, el tipo y la fecha. Quien suprima algo a
+     petición o retire una evidencia **añade la entrada en el mismo acto** (procedimiento manual hoy; automatizarlo con
+     migración queda pendiente y su número lo decide quien coordina las migraciones).
+   - *Conservación de cada entrada:* hasta que caduque la última copia que pueda contener el dato = fecha de la entrada +
+     `OPS_BACKUP_RETENTION_DAYS` (30) + el límite máximo documentado de la última copia verificada
+     (`DS_OPS_LAST_COPY_MAX_DAYS`, lo fija la tarea de purga). `suppression-registry.sh prune` borra las más viejas y se niega
+     (rc 2) a borrar nada si ese límite no está definido.
+   - *Restauración:* `db-backup-restore.sh` exige el registro antes de crear nada (rc 2 si falta, tiene modo inseguro o una
+     entrada no se reconoce). Tras comparar con el manifiesto aplica TODAS las entradas en una transacción (idempotentes:
+     lo ya suprimido no cambia) y solo entonces imprime `backup_restore=ok … suppressions_applied=N`. Si falla la aplicación,
+     borra la base nueva (`reason=suppressions_not_applied`, rc 3). La base nueva no se abre al servicio sin ese `ok`.
+   - *Uso de la copia restaurada:* solo para recuperar el servicio; no se consulta para operativa ordinaria.
+7. **Aviso:** fallo del servicio → `ds-backup-alert.sh`. Solo códigos (`reason=`), nunca claves ni datos. No hay correo.
 
 ## Criterios de aceptación
 
@@ -56,6 +79,9 @@ servidor por su cuenta.
   restauración en otra base con datos idénticos fila a fila, clave errónea (`decrypt_failed`), clave abierta rechazada,
   copia corrupta (`sha256_mismatch` / `decrypt_failed`), disco casi lleno (`low_disk_space`), aviso, estado y purga que
   conserva la última verificada.
+- El laboratorio también comprueba, con PostgreSQL 19 y 17: lo suprimido tras la copia (informe y mediciones, informe publicado,
+  exclusión de dominio, evidencia retirada) no reaparece al restaurarla, lo demás queda idéntico, el registro sin datos
+  personales, la restauración rechazada sin registro o con entrada no reconocida, el fallo al aplicar (rc 3, base borrada) y `prune`.
 - Ensayo de recuperación completa con la imagen de producción (PostgreSQL 19) y la pila Compose real (migrador, API, worker):
   análisis real, copia, base destruida, despliegue vacío, restauración siguiendo `doc/` al pie de la letra, redespliegue,
   informe legible por la API, análisis nuevo con el worker, y copia con esquema anterior (hasta la migración 094) migrada por
