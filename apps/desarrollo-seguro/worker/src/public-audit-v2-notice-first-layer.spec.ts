@@ -99,3 +99,11 @@ describe("«none» exige que no quede ningún control sin clasificar", () => {
     expect(of(texts).rejection).toBe("none");
   });
 });
+
+describe("encargo L4: «Aceptar» con un posible rechazo nunca da «none»", () => {
+  const cases = ["No, gracias", "No consiento", "No permitir", "No estoy de acuerdo", "Bloquear cookies", "Disagree",
+    "Do not consent", "Weigeren", "Odrzuć"];
+  it.each(cases.flatMap((text) => [["Aceptar", text], ["Aceptar todo", text]]))("«%s» y «%s»", (accept, text) => {
+    expect(noticeFirstLayerOf([accept, text], { readComplete: true, rejectDomId: false }).rejection).not.toBe("none");
+  });
+});
