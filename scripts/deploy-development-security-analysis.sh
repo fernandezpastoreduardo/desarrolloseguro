@@ -3,6 +3,8 @@ set -euo pipefail
 
 readonly PROJECT_NAME="desarrollo-seguro"
 readonly COMPOSE_FILE="compose.production.yaml"
+# Override de logs de la BD: solo se carga cuando el guardia de abajo lo indica (contenedor ya rotado en la ventana).
+readonly DB_LOG_OVERRIDE_FILE="docker/log-rotation/compose.db-logging.yaml"
 readonly RELEASE_REVISION_ARGUMENT="${1:-${DEVELOPMENT_SECURITY_RELEASE_REVISION:-}}"
 readonly RELEASE_DIRECTORY_NAME="${PWD##*/}"
 RELEASE_REVISION="$RELEASE_REVISION_ARGUMENT"
@@ -83,51 +85,81 @@ if [[ ! -s "$BADGE_ISSUER_SECRET" ]]; then
   mv "$BADGE_ISSUER_SECRET_TEMP" "$BADGE_ISSUER_SECRET"
 fi
 
-docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" config --quiet
+# --- db-gate:begin
+# Guardia de la BD antes de cualquier `up` (agentic-guidelines/desarrollo-seguro/ops-log-rotation-window.md).
+# Va después de exportar el entorno: el hash de configuración depende de la interpolación. Si el compose cambiaría
+# la BD en marcha, aborta sin levantar nada. El override de logs solo se añade si el contenedor ya lo tiene.
+DB_LOG_ARGS=()
+db_guard_rc=0
+db_guard_line=$(DS_OPS_PROJECT="$PROJECT_NAME" DS_OPS_COMPOSE_FILE="$COMPOSE_FILE" \
+  DS_OPS_LOG_OVERRIDE_FILE="$DB_LOG_OVERRIDE_FILE" DS_OPS_DB_SERVICE=development-security-database \
+  bash scripts/ops/db-recreate-guard.sh) || db_guard_rc=$?
+printf '%s\n' "$db_guard_line"
+# Las órdenes de este despliegue son todas --no-deps y ninguna nombra la BD: una BD con configuración distinta
+# (p. ej. creada con un compose antiguo) no la recrea este despliegue, así que el drift no lo bloquea aquí.
+# Si una orden llegara a levantar la BD, poner DEPLOY_TARGETS_DB=1: entonces el drift aborta antes de cualquier up.
+readonly DEPLOY_TARGETS_DB=0
+if (( db_guard_rc == 1 )) && (( DEPLOY_TARGETS_DB == 0 )); then
+  printf 'db_guard_drift_not_targeted deploy_continues\n'
+elif (( db_guard_rc != 0 )); then
+  printf 'development_security_db_guard_failed_deploy_aborted rc=%s\n' "$db_guard_rc" >&2
+  exit 4
+fi
+case "$db_guard_line" in
+  *"mode=log-override"*) DB_LOG_ARGS=(--file "$DB_LOG_OVERRIDE_FILE") ;;
+  *"mode=base"*) ;;
+  *) printf 'development_security_db_guard_output_unexpected\n' >&2; exit 4 ;;
+esac
+# --- db-gate:end
+
+docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" ${DB_LOG_ARGS[@]+"${DB_LOG_ARGS[@]}"} config --quiet
+# Espacio libre antes de construir (menos de 10 GB: el despliegue aborta sin construir ni levantar nada).
+bash scripts/ops/disk-free-guard.sh "$(docker info --format '{{.DockerRootDir}}')" \
+  || { printf 'development_security_disk_guard_failed_deploy_aborted\n' >&2; exit 3; }
 docker build --tag desarrolloseguro-executor:local --target development-security-executor .
 docker build --tag desarrolloseguro-egress-broker:local --target development-security-egress-broker .
 docker build --tag desarrolloseguro-privacy-browser:local --target development-security-privacy-browser .
 docker build --tag desarrolloseguro-privacy-egress:local --target development-security-privacy-egress .
-docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" \
+docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" ${DB_LOG_ARGS[@]+"${DB_LOG_ARGS[@]}"} \
   build development-security-api development-security-runtime-coordinator development-security-worker development-security-web
 # Apply the DS schema with its dedicated migrator against the existing DS database.
-docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" \
+docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" ${DB_LOG_ARGS[@]+"${DB_LOG_ARGS[@]}"} \
   run --rm --no-deps development-security-migrate
-docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" \
+docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" ${DB_LOG_ARGS[@]+"${DB_LOG_ARGS[@]}"} \
   up --detach --no-deps --wait development-security-runtime-coordinator
 # The worker uses --no-deps below, so start and verify its isolated inventory
 # auditor explicitly before replacing the worker that consumes its socket.
-docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" \
+docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" ${DB_LOG_ARGS[@]+"${DB_LOG_ARGS[@]}"} \
   up --detach --no-deps --wait development-security-processor-auditor
-docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" \
+docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" ${DB_LOG_ARGS[@]+"${DB_LOG_ARGS[@]}"} \
   up --detach --no-deps --wait \
   development-security-api development-security-worker \
   development-security-retention-scheduler \
   development-security-certification-scheduler development-security-web
 
-docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" \
+docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" ${DB_LOG_ARGS[@]+"${DB_LOG_ARGS[@]}"} \
   ps development-security-api development-security-runtime-coordinator \
   development-security-worker development-security-retention-scheduler \
   development-security-certification-scheduler development-security-web
 
 # Scheduler logs are bounded JSONL categories only; keep their first-cycle
 # evidence visible to the deploy log without exposing database or target data.
-docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" \
+docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" ${DB_LOG_ARGS[@]+"${DB_LOG_ARGS[@]}"} \
   logs --no-color --tail=20 \
   development-security-retention-scheduler \
   development-security-certification-scheduler
 
 # A controlled restart proves both loops recover without touching the database,
 # API, worker, web or any other application on the VPS.
-docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" \
+docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" ${DB_LOG_ARGS[@]+"${DB_LOG_ARGS[@]}"} \
   restart --no-deps \
   development-security-retention-scheduler \
   development-security-certification-scheduler
-docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" \
+docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" ${DB_LOG_ARGS[@]+"${DB_LOG_ARGS[@]}"} \
   up --detach --no-deps --wait \
   development-security-retention-scheduler \
   development-security-certification-scheduler
-docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" \
+docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" ${DB_LOG_ARGS[@]+"${DB_LOG_ARGS[@]}"} \
   logs --no-color --tail=20 \
   development-security-retention-scheduler \
   development-security-certification-scheduler

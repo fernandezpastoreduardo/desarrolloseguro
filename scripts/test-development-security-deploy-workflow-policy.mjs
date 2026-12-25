@@ -65,8 +65,8 @@ assert.doesNotMatch(
 );
 assert.equal(
   workflow.match(/^    if: github\.event_name != 'workflow_dispatch'$/gmu)?.length,
-  8,
-  "the five quality jobs, E2E, PostgreSQL and image jobs must run only on pull_request and push",
+  9,
+  "the five quality jobs, E2E, PostgreSQL, image jobs and the ops-specs job must run only on pull_request and push",
 );
 const qualityJobModes = {
   "static-and-policies": "static",
