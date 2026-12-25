@@ -24,7 +24,7 @@ recursos. Ausente equivale a `false` en el código.
 | `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED` | Medición sin cookies (requiere navegador) | `false` | `true` |
 | `DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED` | Lectura de opciones de interés legítimo (requiere navegador) | `false` | `false` |
 | `DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED` | Etapa de rendimiento (requiere navegador) | `false` | `true` |
-| `DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED` | Medición de accesibilidad de la portada (requiere navegador; solo worker). Desplegar coordinador y ejecutor antes de encenderla | `false` | `true` (decisión de la central, 2026-12-25) |
+| `DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED` | Medición de accesibilidad de la portada (requiere navegador). Desplegar coordinador y ejecutor antes de encenderla | `false` | `true` (decisión de la central, 2026-12-25) |
 | `DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED` | Nota V3 en los informes nuevos (requiere el consumidor; ver abajo) | `false` | `true` (decisión 2026-12-25) |
 | `DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED` | Publica `scoreV3.dimensions` (privacidad, cumplimiento legal y rendimiento) en los informes nuevos con la nota V3 y observación completa. Sin efecto con la nota V3 apagada | `false` | `true` (decisión 2026-12-25; los informes guardados antes no tienen `dimensions`) |
 | `DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED` | Captura previa a elegir (snapshot y controles de consentimiento) en la observación del navegador; aún no cambia el informe (requiere navegador) | `false` | `true` |
@@ -32,6 +32,8 @@ recursos. Ausente equivale a `false` en el código.
 | `DS_PUBLIC_AUDIT_V3_SECURITY_SCORE_ENABLED` | La nota global incluye Seguridad (pesos 35/35/10/20) y el informe se escribe con la rúbrica V3. Requiere la nota V3; sin la nota de Seguridad, Seguridad queda no evaluada | `false` | `true` (decisión de la central, 2026-12-25) |
 | `DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED` | Hechos de transporte (`transport_http_homepage`, HSTS) en el informe V2 (`public-audit-v2-worker-config.ts`). Solo `true` lo enciende | `false` | `true` (decisión de la central, 2026-12-25) |
 | `DS_PUBLIC_AUDIT_V2_COOKIE_POLICY_READ_ENABLED` | Recogida de enlaces de la portada y lectura pasiva de la política de cookies dentro de la etapa de consentimiento (requiere navegador). Hasta la pieza 3b-5b solo se valida la bandera; no cambia el informe | `false` | `true` |
+
+Toda bandera de `public-audit-v2-browser-config.ts` se declara en `development-security-worker` y en `development-security-runtime-coordinator` con el mismo valor; el coordinador reenvía las encendidas al contenedor del navegador.
 | `DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED` | Localizador de consentimiento V2 (mide visibilidad y cobertura de los candidatos a rechazo). La necesitan el coordinador (la reenvía al navegador) y el worker (limitación de ambigüedad) | `false` | `true` (decisión 2026-12-25) |
 
 Puntos a tener en cuenta:

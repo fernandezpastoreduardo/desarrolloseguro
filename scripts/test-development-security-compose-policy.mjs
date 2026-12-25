@@ -162,7 +162,6 @@ assert.match(worker, /DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED: \$\{DS_PUBL
 assert.match(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_TRACKER_CAPTURE_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_TRACKER_CAPTURE_ENABLED:-false\}/u);
 assert.doesNotMatch(worker, /DS_PUBLIC_AUDIT_V2_TRACKER_CAPTURE_ENABLED/u);
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED:-false\}/u);
-assert.doesNotMatch(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED/u);
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED:-true\}/u);
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED:-true\}/u);
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED:-true\}/u);
@@ -170,7 +169,6 @@ assert.doesNotMatch(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_
 // El localizador V2 se mide en el navegador (lo lanza el coordinador) y la limitación la publica el worker.
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED:-true\}/u);
 assert.match(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED:-true\}/u);
-assert.doesNotMatch(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED/u);
 // LOTE5 (decisión de la central): transporte, Seguridad y su nota, encendidas. Solo las lee el worker: ni el coordinador
 // ni el navegador las usan.
 for (const name of [
@@ -181,9 +179,9 @@ for (const name of [
   assert.match(worker, new RegExp(`${name}: \\$\\{${name}:-true\\}`, "u"));
   assert.doesNotMatch(runtimeCoordinator, new RegExp(name, "u"));
 }
-// Accesibilidad (ACC1): encendida en compose (decisión de la central, LOTE5).
+// Accesibilidad (ACC1): encendida en compose (decisión de la central, LOTE5). Las banderas de navegador van también en
+// el coordinador: lo exige public-audit-v2-browser-flags-wiring.spec.ts del worker.
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED:-true\}/u);
-assert.doesNotMatch(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED/u);
 assert.match(processorAuditor, /AUDIT_ENABLED:\s*\$\{DEVELOPMENT_SECURITY_PROCESSOR_TRANSPARENCY_ENABLED:-false\}/u);
 assert.match(processorAuditor, /audit_jwt_private\.pem/u);
 assert.match(processorAuditor, /release_attestation_public\.pem/u);

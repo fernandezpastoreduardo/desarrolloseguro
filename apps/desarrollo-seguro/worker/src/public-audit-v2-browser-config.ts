@@ -73,7 +73,7 @@ export function resolvePublicAuditV2CookiePolicyReadEnabled(environment: NodeJS.
 /**
  * Bandera de la etapa de rendimiento (tarea 7b de la spec de rendimiento). Apagada por defecto. Solo tiene efecto
  * junto con `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=true`: con ella apagada no se abre ningún contexto de rendimiento y el
- * informe no cambia. Solo la lee el worker; el coordinador no tiene bandera propia para esta etapa.
+ * informe no cambia. La etapa viaja en la petición (`performance`).
  * Cualquier valor distinto de `true`/`false` aborta el arranque antes de abrir recursos.
  */
 export function resolvePublicAuditV2BrowserPerformanceEnabled(environment: NodeJS.ProcessEnv): boolean {
@@ -96,9 +96,9 @@ export function resolvePublicAuditV2ConsentLocatorV2Enabled(environment: NodeJS.
 }
 
 /**
- * Bandera de la medición de accesibilidad (ACC1, tarjeta «Accesibilidad»). Apagada por defecto y apagada en
+ * Bandera de la medición de accesibilidad (ACC1, tarjeta «Accesibilidad»). Apagada por defecto y encendida en
  * `compose.production.yaml`. Solo tiene efecto junto con `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=true`: con ella apagada no se
- * pide ninguna medición y el informe no cambia. Solo la lee el worker; el coordinador no tiene bandera propia para esta etapa.
+ * pide ninguna medición y el informe no cambia. La etapa viaja en la petición (`accessibility`).
  * Cualquier valor distinto de `true`/`false` aborta el arranque antes de abrir recursos.
  */
 export function resolvePublicAuditV2BrowserAccessibilityEnabled(environment: NodeJS.ProcessEnv): boolean {
@@ -106,4 +106,25 @@ export function resolvePublicAuditV2BrowserAccessibilityEnabled(environment: Nod
   if (value === undefined || value === "false") return false;
   if (value === "true") return true;
   throw new Error("public_audit_v2_browser_accessibility_flag_invalid");
+}
+
+/** Todas las banderas de navegador de este fichero. `public-audit-v2-browser-flags-wiring.spec.ts` exige que no falte ninguna. */
+const BROWSER_FLAGS: ReadonlyArray<readonly [string, (environment: NodeJS.ProcessEnv) => boolean]> = [
+  ["DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED", resolvePublicAuditV2BrowserEnabled],
+  ["DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED", resolvePublicAuditV2BrowserRejectEnabled],
+  ["DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED", resolvePublicAuditV2BrowserCookielessEnabled],
+  ["DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED", resolvePublicAuditV2BrowserLiOptionsEnabled],
+  ["DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED", resolvePublicAuditV2ConsentStageEnabled],
+  ["DS_PUBLIC_AUDIT_V2_COOKIE_POLICY_READ_ENABLED", resolvePublicAuditV2CookiePolicyReadEnabled],
+  ["DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED", resolvePublicAuditV2BrowserPerformanceEnabled],
+  ["DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED", resolvePublicAuditV2ConsentLocatorV2Enabled],
+  ["DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED", resolvePublicAuditV2BrowserAccessibilityEnabled],
+];
+
+/**
+ * Nombres de las banderas de navegador encendidas, que el coordinador reenvía al contenedor del navegador. Una bandera
+ * declarada solo en el worker no llega al navegador. Un valor inválido aborta el arranque.
+ */
+export function resolvePublicAuditV2BrowserForwardedFlags(environment: NodeJS.ProcessEnv): string[] {
+  return BROWSER_FLAGS.filter(([, resolve]) => resolve(environment)).map(([name]) => name);
 }
