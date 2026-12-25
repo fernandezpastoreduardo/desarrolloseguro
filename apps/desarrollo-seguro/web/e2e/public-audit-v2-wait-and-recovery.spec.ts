@@ -106,14 +106,14 @@ test("a job that does not exist says so and offers a way out", async ({ page }) 
   await serve(page, [{ status: 404 }]);
   await page.goto(PROGRESS_URL);
   await expect(page.getByRole("heading", { level: 1, name: "No se pudo comprobar el estado de este análisis" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Solicitar análisis" })).toHaveAttribute("href", "/app/v2/");
+  await expect(page.getByRole("link", { name: "Solicitar análisis" })).toHaveAttribute("href", `/app/v2/?audit-host=${HOST}`);
 });
 
 test("a report link that does not exist explains it; a failing service can be retried", async ({ page }) => {
   await page.route(REPORT_ROUTE, (route) => route.fulfill({ status: 404, contentType: "application/json", body: "{}" }));
   await page.goto(`/app/v2/?audit-report=${REPORT}&audit-host=${HOST}`);
   await expect(page.getByRole("heading", { level: 1, name: /No se encontró el informe solicitado/u })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Volver al historial" })).toHaveAttribute("href", `/app/v2/?audit-host=${HOST}`);
+  await expect(page.getByRole("link", { name: "Solicitar análisis" })).toHaveAttribute("href", `/app/v2/?audit-host=${HOST}`);
   await expect(page.getByRole("button", { name: "Volver a intentarlo" })).toHaveCount(0);
 
   await page.unroute(REPORT_ROUTE);

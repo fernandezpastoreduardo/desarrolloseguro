@@ -50,7 +50,7 @@ describe("buildBootScript", () => {
 
   it.each([
     ["solicitud", "/app/v2/", ""],
-    ["historial", "/app/v2", "?view=history"],
+    ["dirección antigua del historial", "/app/v2", "?view=history"],
     ["progreso", "/app/v2/", "?audit-job=123e4567-e89b-42d3-a456-426614174299&audit-host=example.org"],
   ])("en la vista V2 de %s solo arranca el paquete de entrada", (_name, pathname, search) => {
     const elements = run(pathname, search);

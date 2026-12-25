@@ -85,7 +85,6 @@ test("measures the portal, the V2 route, the public home and one page per interi
   assert.deepEqual(targets.map(({ label, path }) => [label, path]), [
     ["portal", "/app/"],
     ["v2", "/app/v2/"],
-    ["v2-history", "/app/v2/?view=history"],
     ["v2-report", "/app/v2/?audit-report=123e4567-e89b-42d3-a456-426614174200&audit-host=example.org"],
     ["v2-progress", "/app/v2/?audit-job=123e4567-e89b-42d3-a456-426614174299&audit-host=example.org"],
     ["home", "/desarrollo-seguro/"],
@@ -104,7 +103,7 @@ test("blocks every target by default once the redesign is closed (T10)", () => {
 
 test("every V2 app target blocks, including v2-report (the 2026-12-19 exception ended with UI-21)", () => {
   const gates = Object.fromEntries(lighthouseTargets({ staticSiteGate: GATE_BLOCKING }).map(({ label, gate }) => [label, gate]));
-  for (const label of ["portal", "v2", "v2-history", "v2-report", "v2-progress"]) assert.equal(gates[label], GATE_BLOCKING, label);
+  for (const label of ["portal", "v2", "v2-report", "v2-progress"]) assert.equal(gates[label], GATE_BLOCKING, label);
   const result = evaluateLighthouseTarget(makeReport({ performance: 95 }), {
     target: lighthouseTargets().find(({ label }) => label === "v2-report"), origin: ORIGIN,
   });
@@ -119,7 +118,7 @@ test("the static gate switch is explicit: only 'informational' relaxes the stati
   assert.throws(() => resolveStaticSiteGate({ LIGHTHOUSE_STATIC_GATE: "" }), /lighthouse_static_gate_invalid/u);
   assert.throws(() => resolveStaticSiteGate({ LIGHTHOUSE_STATIC_GATE: "yes" }), /lighthouse_static_gate_invalid:yes/u);
   const relaxedTargets = lighthouseTargets({ staticSiteGate: resolveStaticSiteGate({ LIGHTHOUSE_STATIC_GATE: "informational" }) });
-  assert.deepEqual(relaxedTargets.filter(({ gate }) => gate === GATE_BLOCKING).map(({ label }) => label), ["portal", "v2", "v2-history", "v2-report", "v2-progress"]);
+  assert.deepEqual(relaxedTargets.filter(({ gate }) => gate === GATE_BLOCKING).map(({ label }) => label), ["portal", "v2", "v2-report", "v2-progress"]);
 });
 
 test("an informational home below 96 is reported but does not fail the gate", () => {

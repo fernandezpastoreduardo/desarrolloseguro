@@ -1,5 +1,6 @@
 import { calculatePublicAuditRubricV2, parsePublicAuditPublicReportV2, type PublicAuditPublishedReportV2 } from "@desarrolloseguro/core";
 import { publicAuditReportV2Fixture } from "../public-audit-report-test-fixture.js";
+import { MEASURED_CONSENT_NOTICE } from "../../test-support/legal-report-fixture.js";
 
 /** Formas vistas en informes reales, validadas por el parser público (LOTE4B). */
 type Json = Record<string, unknown>;
@@ -82,6 +83,7 @@ export function reportWithStorageBeforeAndAfterReject(): PublicAuditPublishedRep
   delete rest.legalConsequences;
   return parsePublicAuditPublicReportV2({
     ...rest,
+    consentNotice: MEASURED_CONSENT_NOTICE,
     findings,
     observations: [],
     coverage: { ...(base.coverage as Json), observedControlCount: 0 },

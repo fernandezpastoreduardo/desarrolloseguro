@@ -6,6 +6,7 @@ import type { VerdictModel } from "./verdict-presenter.js";
 
 function scoreStateChip(model: VerdictModel): ReactNode {
   const { score } = model;
+  if (model.inconclusiveBeforeChoice) return <ReportChip tone="na" icon="dot">{SCORE_V3_COPY.previousMethodologyLabel}</ReportChip>;
   if (score.kind === "unavailable") return <ReportChip tone="na" icon="dash">{SCORE_V3_COPY.noScoreLabel}</ReportChip>;
   if (score.provisional) return <ReportChip tone="warn" icon="warn">{SCORE_V3_COPY.provisionalLabel}</ReportChip>;
   if (score.methodology === "previous") return <ReportChip tone="na" icon="dot">{SCORE_V3_COPY.previousMethodologyLabel}</ReportChip>;
