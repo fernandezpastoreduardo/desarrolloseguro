@@ -137,11 +137,14 @@ describe("caso D: cookies no exentas reconocidas por el catálogo (D5)", () => {
     expect(result).toEqual({ status: "applicable", motive: "unexempt_cookies_normal_flow", detail: null });
   });
 
-  it("criterio 4: dos cargas con cookies no exentas que no concuerdan dan incompleto, nunca no aplica", () => {
+  it("criterio 4: recuentos distintos de cookies no exentas (publicidad) concuerdan; hay o no hay cookies es lo que decide", () => {
     const result = decideConsentStage(
       withLoads(cleanLoad({ nonExempt: nonExemptWith("advertising", 1) }), cleanLoad({ nonExempt: nonExemptWith("advertising", 2) })),
     );
-    expect(result).toEqual({ status: "indeterminate", motive: "loads_discordant", detail: null });
+    expect(result.motive).not.toBe("loads_discordant");
+    expect(result.status).toBe("applicable");
+    const presence = decideConsentStage(withLoads(cleanLoad({ nonExempt: nonExemptWith("advertising", 1) }), cleanLoad()));
+    expect(presence).toEqual({ status: "indeterminate", motive: "loads_discordant", detail: null });
   });
 
   it("D2: una carga con cookie reconocida y la otra sin ella no concuerdan (E5): incompleto", () => {

@@ -82,6 +82,9 @@ export type ScoreResult = {
   readonly sealAllowed: boolean;
 };
 
+/** Cobertura mínima (peso base evaluado, en %) para publicar una nota (dictamen 40 P3). */
+export const MIN_SCORE_COVERAGE_PERCENT = 50;
+
 const INVALID = "public_audit_score_v3_invalid_input";
 
 /** Calcula la nota V3 a partir de dimensiones, etapas e hallazgos activos. */
@@ -107,14 +110,14 @@ export function assessPublicAuditScoreV3(input: ScoreInput): ScoreResult {
     }
   }
 
-  const unavailableReason = resolveUnavailableReason(input.essentialObservation, scoredWeight);
+  const coverage = (evaluatedBaseWeight * 100) / totalBaseWeight;
+  const unavailableReason = resolveUnavailableReason(input.essentialObservation, scoredWeight, coverage);
   const rawScore = unavailableReason === null ? Math.round(weightedSum / scoredWeight) : null;
   const score = rawScore === null ? null : Math.min(rawScore, appliedCap ?? 100);
 
+  const allDimensionsEvaluated = evaluatedBaseWeight === totalBaseWeight;
   const partial = input.stages.some((stage) => stage.state === "indeterminate");
   const completeness = partial ? "partial" : "complete";
-  const coverage = (evaluatedBaseWeight * 100) / totalBaseWeight;
-  const allDimensionsEvaluated = evaluatedBaseWeight === totalBaseWeight;
 
   return {
     score,
@@ -130,9 +133,11 @@ export function assessPublicAuditScoreV3(input: ScoreInput): ScoreResult {
 function resolveUnavailableReason(
   essentialObservation: ScoreInput["essentialObservation"],
   scoredWeight: number,
+  coverage: number,
 ): ScoreResult["unavailableReason"] {
   if (essentialObservation !== "complete") return "essential_observation_incomplete";
-  if (scoredWeight === 0) return "no_evaluable_dimensions";
+  // Dictamen 40 P3: por debajo del 50 % del peso base evaluado no hay nota («Sin nota»).
+  if (scoredWeight === 0 || coverage < MIN_SCORE_COVERAGE_PERCENT) return "no_evaluable_dimensions";
   return null;
 }
 

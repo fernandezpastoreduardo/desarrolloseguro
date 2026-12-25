@@ -8,11 +8,27 @@ const rubric = (factGroupRef: string, severity: "none" | "low" | "moderate" | "g
   ({ factGroupRef, severity, consequencePenalty, distributionPenalty: 0, findingIds });
 
 describe("buildPublicAuditScoreV3PublicationSource", () => {
-  it("sin grupos: privacidad y legal valen 100, rendimiento no evaluado, etapa de consentimiento indeterminada y sin topes", () => {
+  it("honestidad de las dimensiones: solo suma lo observado (dictámenes 40 P9 y 41 §6)", () => {
+    const base = { factGroups: [], rubricGroups: [] };
+    // Consentimiento resuelto y rechazo observado: los controles se evaluaron y no hubo hallazgo, 100 legítimo.
+    expect(buildPublicAuditScoreV3PublicationSource({ ...base, consentStage: "applicable", afterRejectObserved: true }).dimensions)
+      .toMatchObject({ privacy: { status: "scored", score: 100 }, legal: { status: "scored", score: 100 } });
+    // Consentimiento no concluyente: Legal «No evaluada» aunque el rechazo se observara; Privacidad sí se puntúa.
+    expect(buildPublicAuditScoreV3PublicationSource({ ...base, consentStage: "indeterminate", afterRejectObserved: true }).dimensions)
+      .toMatchObject({ privacy: { status: "scored", score: 100 }, legal: { status: "not_evaluated" } });
+    // Consentimiento resuelto pero rechazo sin observar: Legal con 2 de 3 controles se puntúa; Privacidad (1 de 4) no.
+    expect(buildPublicAuditScoreV3PublicationSource({ ...base, consentStage: "applicable" }).dimensions)
+      .toMatchObject({ privacy: { status: "not_evaluated" }, legal: { status: "scored", score: 100 } });
+    // «No aplica»: no hay nada que rechazar, los controles posteriores al rechazo no cuentan en contra.
+    expect(buildPublicAuditScoreV3PublicationSource({ ...base, consentStage: "not_applicable" }).dimensions)
+      .toMatchObject({ privacy: { status: "scored", score: 100 }, legal: { status: "scored", score: 100 } });
+  });
+
+  it("sin grupos y sin consentimiento ni rechazo observados: ninguna dimensión se puntúa (no hay 100 por no haber hallazgos)", () => {
     expect(buildPublicAuditScoreV3PublicationSource({ factGroups: [], rubricGroups: [] })).toEqual({
       dimensions: {
-        privacy: { status: "scored", score: 100 },
-        legal: { status: "scored", score: 100 },
+        privacy: { status: "not_evaluated" },
+        legal: { status: "not_evaluated" },
         performance: { status: "not_evaluated" },
       },
       consentStage: "indeterminate",
@@ -25,6 +41,7 @@ describe("buildPublicAuditScoreV3PublicationSource", () => {
     const source = buildPublicAuditScoreV3PublicationSource({
       factGroups: [{ factGroupRef: "g-store", causalRuleRef: "tracker_storage_before_choice_v1" }],
       rubricGroups: [rubric("g-store", "grave", 50, [ID_A, ID_B])],
+      afterRejectObserved: true,
     });
     expect(source.dimensions.legal).toEqual({ status: "scored", score: 50 });
     expect(source.dimensions.privacy).toEqual({ status: "scored", score: 100 });
@@ -38,6 +55,7 @@ describe("buildPublicAuditScoreV3PublicationSource", () => {
         { factGroupRef: "g-req", causalRuleRef: "tracker_request_after_reject_v1" },
       ],
       rubricGroups: [rubric("g-store", "moderate", 8, [ID_A]), rubric("g-req", "grave", 50, [ID_B])],
+      afterRejectObserved: true,
     });
     expect(source.activeFindings).toEqual([]);
     expect(source.dimensions.privacy).toEqual({ status: "scored", score: 50 });

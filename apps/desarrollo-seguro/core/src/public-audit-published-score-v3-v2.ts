@@ -125,22 +125,19 @@ function isValidScoreV3(value: Record<string, unknown>): boolean {
 
 /**
  * Bloque `dimensions`: exactamente una entrada por dimensión, con estado cerrado, y coherente con el resto del bloque:
- * con nota hay al menos una dimensión resuelta (puntuada o no aplica); sin dimensiones evaluables ninguna está
- * puntuada; las resueltas no superan `resolvedChecks` (cada dimensión es una comprobación del catálogo).
+ * con nota hay al menos una dimensión resuelta (puntuada o no aplica); sin dimensiones evaluables puede haber alguna puntuada
+ * (cobertura insuficiente, dictamen 40 P3); las resueltas no superan `resolvedChecks` (cada dimensión es una comprobación del catálogo).
  */
 function areValidDimensions(value: Record<string, unknown>): boolean {
   const dimensions = value.dimensions;
   if (!isPlainRecord(dimensions) || !hasExactKeys(dimensions, DIMENSION_KEYS)) return false;
-  let scored = 0;
   let resolved = 0;
   for (const key of DIMENSION_KEYS) {
     const state = dimensions[key];
     if (!isValidDimensionState(state)) return false;
-    if (state.status === "scored") scored += 1;
     if (state.status !== "not_evaluated") resolved += 1;
   }
   if (value.score !== null && resolved === 0) return false;
-  if (value.unavailableReason === "no_evaluable_dimensions" && scored > 0) return false;
   return resolved <= (value.resolvedChecks as number);
 }
 
