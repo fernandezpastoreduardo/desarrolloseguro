@@ -15,8 +15,9 @@ function withoutLegalConsequences() {
 }
 
 describe("AMT2 · legalConsequences ausente en V2", () => {
-  it("no muestra normativa ni procedimiento cuando el informe no trae legalConsequences", () => {
-    expect(selectLegalProcedure(withoutLegalConsequences())).toBeNull();
+  // Dictamen 41, p.2: el alcance jurídico acompaña al hallazgo aunque no haya consecuencias (el bloque común sigue sin pintarse).
+  it("mantiene el alcance jurídico cuando el informe no trae legalConsequences", () => {
+    expect(selectLegalProcedure(withoutLegalConsequences())).not.toBeNull();
   });
 
   it("presenta los hallazgos legales sin provisiones ni cuantías cuando falta legalConsequences", () => {

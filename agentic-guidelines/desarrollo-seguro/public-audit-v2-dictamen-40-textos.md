@@ -21,6 +21,8 @@ o, sin `scoreV3`, de los grupos causales con ese límite), nunca por el valor de
   «Alcance jurídico y metodología» (antes «Normativa y procedimiento»): bloque común, alcance en redacción llana propia (aplicación territorial, art. 22.2 LSSI,
   almacenamiento técnico exento, consentimiento previo y competencia de la autoridad) y, con ausencia de
   aviso, su descargo específico.
+  El bloque acompaña a todo hallazgo jurídico acreditado, también en el informe que sirve la API sin
+  `legalConsequences` (AMT2); el bloque común solo se pinta cuando las hay.
 - **Sin incumplimiento.** El resultado de una observación dice «No se ha observado un incumplimiento en las comprobaciones realizadas.».
 - **V1.** Una comprobación superada dice «Configuración observada: correcta para esta comprobación.»; no hay chip «Correcto». En la lista de servicios externos queda
   «Observado y explicado».

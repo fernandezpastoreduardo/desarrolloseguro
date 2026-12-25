@@ -37,6 +37,15 @@ describe("LegalProcedureBlock", () => {
     expect(within(region).queryByText("Alcance de este resultado")).toBeNull();
   });
 
+  it("aparece también en el informe tal como lo sirve la API, sin consecuencias legales", () => {
+    const served = { ...legalPresentationReport() };
+    delete served.legalConsequences;
+    render(<PublicAuditReportFindingsSection report={served} />);
+    const region = screen.getByRole("region", { name: "Alcance jurídico y metodología" });
+    expect(within(region).getByText("La calificación definitiva corresponde a la Agencia Española de Protección de Datos (AEPD).")).toBeVisible();
+    expect(within(region).queryByText(PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1)).toBeNull();
+  });
+
   it("con ausencia de aviso lleva su descargo específico", () => {
     const report = legalPresentationReport(undefined, {
       findingCode: "no_notice_unexempt_cookies_before_choice", phase: "before_consent", conductCode: "unexempt_cookies_without_visible_consent",

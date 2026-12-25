@@ -17,7 +17,7 @@ export function LegalProcedureBlock({ model }: { model: PublicAuditReport }) {
       title={LEGAL_PROCEDURE_COPY.title}
       pictogram={<Pictogram name="shield" />}
     >
-      <LegalReportCommonBlock report={model} />
+      {(model.legalConsequences?.length ?? 0) > 0 ? <LegalReportCommonBlock report={model} /> : null}
       <div className="ds-audit-report__legal-provision">
         {LEGAL_SCOPE_PARAGRAPHS.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
       </div>
