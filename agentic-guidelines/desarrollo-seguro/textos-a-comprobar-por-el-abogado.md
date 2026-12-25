@@ -111,9 +111,9 @@ ERR-1 resuelto por el dictamen n.º 33, decidido por el abogado; sustituye al te
 
 Fuente: `web/src/public-audit-v2/report/public-audit-report-copy.ts`, entrada `assisted_analysis_not_available`. Se ve en la etapa «Análisis asistido» omitida de la cobertura de los informes nuevos. Sin Luna en esta versión: no es «No evaluada» (ese texto es del dictamen n.º 37 y no aplica aquí).
 
-| Id | Cuándo se ve | Literal provisional | Estado |
+| Id | Cuándo se ve | Literal | Estado |
 |---|---|---|---|
-| AA-1 | Causa de «Análisis asistido» omitido, sin Luna | El análisis asistido no forma parte de esta versión del informe; no afecta a la nota. | Provisional. |
+| AA-1 | Causa de «Análisis asistido» omitido, sin Luna | El análisis asistido no forma parte de esta versión del informe y no afecta a la nota. | Literal del dictamen 40 B4. |
 
 ## Progreso V2: pasos reales y tiempos (V34, 2026-12-24)
 
