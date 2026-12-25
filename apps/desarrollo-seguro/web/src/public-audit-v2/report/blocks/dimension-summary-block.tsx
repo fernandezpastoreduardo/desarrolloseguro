@@ -66,6 +66,9 @@ export function DimensionSummaryBlock({ dimensions = null, note = null, security
           {resolved.map(card)}
         </ul>
       )}
+      {dimensions?.privacy.status === "scored" ? (
+        <p className="ds-dimension-summary__sentence">{DIMENSION_SUMMARY_COPY.published.privacyScope}</p>
+      ) : null}
       {published && note !== null ? <p className="ds-dimension-summary__sentence">{note}</p> : null}
     </section>
   );

@@ -42,7 +42,7 @@ const INPUT_KEYS = [
 ];
 /** Campos opcionales de la entrada: ausentes, el informe no cambia. */
 const OPTIONAL_INPUT_KEYS = [
-  "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "scoreV3", "nonExemptCookiesBeforeChoice",
+  "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "scoreV3", "nonExemptCookiesBeforeChoice", "afterRejectObserved",
   "securityDimension",
 ];
 
@@ -71,6 +71,8 @@ export type PublicAuditReportComposerV2Input = {
   nonExemptCookiesBeforeChoice?: boolean | null;
   /** Bandera de la dimensión de seguridad. Ausente o `false`, el informe no cambia. */
   securityDimension?: boolean;
+  /** La observación posterior al rechazo se obtuvo. Ausente o `false`: los controles posteriores no se evaluaron. */
+  afterRejectObserved?: boolean;
 };
 
 export type PublicAuditReportComposerV2Result = {
@@ -181,6 +183,7 @@ function scoreV3SourceFor(
       ? {}
       : { consentStage: input.consentStage.status, consentStageMotive: input.consentStage.motive }),
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
+    ...(input.afterRejectObserved === undefined ? {} : { afterRejectObserved: input.afterRejectObserved }),
   });
 }
 

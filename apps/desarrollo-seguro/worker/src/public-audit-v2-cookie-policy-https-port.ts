@@ -88,8 +88,9 @@ function readResponse(
   const contentType = headerValue(response.headers["content-type"]);
   const location = headerValue(response.headers.location) || undefined;
   if (status < 200 || status > 299) {
-    response.resume();
     finish({ kind: "response", status, contentType, location, body: "", exceededLimit: false });
+    // El cuerpo no se usa: se corta la conexión. Vaciarlo lo descargaría sin tope de bytes.
+    request.destroy();
     return;
   }
 

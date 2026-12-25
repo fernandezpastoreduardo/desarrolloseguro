@@ -120,7 +120,20 @@ describe("adaptador HTTPS de la política de cookies", () => {
       body: "",
       exceededLimit: false,
     });
-    expect(response.resumed).toBe(true);
+    expect(captured[0].request.destroyed).toBe(true);
+  });
+
+  // Vaciar el cuerpo con resume() lo descargaba entero, sin tope de bytes ni de tiempo una vez respondido.
+  it.each([301, 404, 500])("corta la conexión de una respuesta %i en vez de descargar su cuerpo", async (status) => {
+    const { factory, captured } = fakeFactory();
+    const port = createCookiePolicyHttpsPort({ requestFactory: factory, resolve: PUBLIC_RESOLVER });
+    const pending = port.get(new URL("https://example.org/cookies"), { signal: new AbortController().signal, maxBytes: 8 });
+    const response = new FakeResponse(status, {});
+    respond(captured[0].request, response);
+
+    await expect(pending).resolves.toMatchObject({ kind: "response", status, body: "" });
+    expect(captured[0].request.destroyed).toBe(true);
+    expect(response.resumed).toBe(false);
   });
 
   it("un error de la petición es un fallo de transporte", async () => {

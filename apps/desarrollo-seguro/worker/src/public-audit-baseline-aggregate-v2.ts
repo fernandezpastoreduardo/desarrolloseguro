@@ -255,6 +255,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     ...(capture.accessibilityMeasurements === undefined ? {} : { accessibilityMeasurements: capture.accessibilityMeasurements }),
     ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
     ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),
+    afterRejectObserved: capture.browserAfterReject !== undefined,
     findings,
     modelAdvisories: [],
     factGroups,

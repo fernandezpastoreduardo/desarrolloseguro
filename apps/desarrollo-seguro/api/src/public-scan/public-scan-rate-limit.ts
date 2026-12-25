@@ -7,6 +7,7 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { normalizeHostname } from "@desarrolloseguro/core";
+import { toRateLimitOrigin } from "./public-scan-origin-key.js";
 import {
   PublicScanRateLimiter,
   publicScanRateLimitErrors,
@@ -19,7 +20,7 @@ const CACHE_CONTROL_NO_STORE = "no-store";
 const RETRY_AFTER_HEADER = "Retry-After";
 const RATE_LIMIT_CAPACITY_REACHED = "development_security_capacity_reached";
 const RATE_LIMITED = "rate_limited";
-type RequestContext = {
+export type RequestContext = {
   ip?: unknown;
   socket?: { remoteAddress?: unknown };
   params?: Record<string, unknown>;
@@ -39,7 +40,7 @@ export class PublicScanRateLimitGuard implements CanActivate {
     const response = http.getResponse<ResponseContext>();
     response.setHeader?.(CACHE_CONTROL_HEADER, CACHE_CONTROL_NO_STORE);
     const decision = this.limiter.consume({
-      clientIp: resolveClientIp(request),
+      clientIp: resolveRateLimitOrigin(request),
       hostname: resolveRequestedHostname(request.params?.hostname),
       reportId: resolveRequestedReportId(request.params?.reportId),
     });
@@ -55,6 +56,11 @@ export class PublicScanRateLimitGuard implements CanActivate {
     );
     throw new HttpException(RATE_LIMITED, HttpStatus.TOO_MANY_REQUESTS);
   }
+}
+
+/** Origen del límite de ritmo (IPv6 por su /64). Se usa también para el cupo de cola por origen. */
+export function resolveRateLimitOrigin(request: RequestContext): string {
+  return toRateLimitOrigin(resolveClientIp(request));
 }
 
 function resolveClientIp(request: RequestContext): string {

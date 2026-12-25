@@ -17,6 +17,8 @@ export const DIMENSION_SUMMARY_COPY = {
   published: {
     subtitle: "Resultado de las partes que ya medimos. Las demás se incorporarán en futuras versiones de la evaluación.",
     sentence: "Cada parte se calcula por separado. Una parte sin cifra no se mide en este informe y no suma ni resta en la evaluación global.",
+    /** TEXTO PROVISIONAL (lista del abogado, DS-4): alcance de la nota de Privacidad; el almacenamiento sin consentimiento va en Legal. */
+    privacyScope: "La nota de Privacidad valora la transmisión de identificadores a terceros y las peticiones de seguimiento. No incluye la instalación de cookies o almacenamiento de seguimiento sin consentimiento, que se valora en Cumplimiento legal.",
     notApplicable: "No aplica",
     notEvaluated: "No evaluada",
     /** Tarjeta de accesibilidad con las dos mediciones completas (ACC-1, provisional: textos-a-comprobar-por-el-abogado.md). */

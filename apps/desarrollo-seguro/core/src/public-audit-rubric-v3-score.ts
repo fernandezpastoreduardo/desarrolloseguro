@@ -85,6 +85,9 @@ export type ScoreResult = {
   readonly sealAllowed: boolean;
 };
 
+/** Cobertura mínima (peso base evaluado, en %) para publicar una nota (dictamen 40 P3). */
+export const MIN_SCORE_COVERAGE_PERCENT = 50;
+
 const INVALID = "public_audit_score_v3_invalid_input";
 
 /** Calcula la nota V3 a partir de dimensiones, etapas e hallazgos activos. */
@@ -110,17 +113,16 @@ export function assessPublicAuditScoreV3(input: ScoreInput): ScoreResult {
     }
   }
 
-  const unavailableReason = resolveUnavailableReason(input.essentialObservation, scoredWeight);
+  const coverage = (evaluatedBaseWeight * 100) / totalBaseWeight;
+  const unavailableReason = resolveUnavailableReason(input.essentialObservation, scoredWeight, coverage);
   const rawScore = unavailableReason === null ? Math.round(weightedSum / scoredWeight) : null;
   const score = rawScore === null ? null : Math.min(rawScore, appliedCap ?? 100);
 
-  // Decidido por el abogado (dictamen 37 punto 8; spec §9.5): una dimensión con peso «no evaluada» hace la evaluación
-  // parcial (completitud «partial») y, con nota, provisional. El parser publicado exige provisional ⇔ partial.
-  const someDimensionNotEvaluated = DIMENSION_KEYS.some((key) => input.dimensions[key].status === "not_evaluated");
-  const partial = someDimensionNotEvaluated || input.stages.some((stage) => stage.state === "indeterminate");
-  const completeness = partial ? "partial" : "complete";
-  const coverage = (evaluatedBaseWeight * 100) / totalBaseWeight;
   const allDimensionsEvaluated = evaluatedBaseWeight === totalBaseWeight;
+  // Dictamen 37 §8: una parte con peso no evaluada vuelve provisional la nota y parcial la evaluación. «No aplica» cuenta
+  // como evaluada y las piezas informativas de peso cero no están en la tabla de pesos.
+  const partial = input.stages.some((stage) => stage.state === "indeterminate") || !allDimensionsEvaluated;
+  const completeness = partial ? "partial" : "complete";
 
   return {
     score,
@@ -136,9 +138,11 @@ export function assessPublicAuditScoreV3(input: ScoreInput): ScoreResult {
 function resolveUnavailableReason(
   essentialObservation: ScoreInput["essentialObservation"],
   scoredWeight: number,
+  coverage: number,
 ): ScoreResult["unavailableReason"] {
   if (essentialObservation !== "complete") return "essential_observation_incomplete";
-  if (scoredWeight === 0) return "no_evaluable_dimensions";
+  // Dictamen 40 P3: por debajo del 50 % del peso base evaluado no hay nota («Sin nota»).
+  if (scoredWeight === 0 || coverage < MIN_SCORE_COVERAGE_PERCENT) return "no_evaluable_dimensions";
   return null;
 }
 

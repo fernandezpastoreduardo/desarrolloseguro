@@ -48,7 +48,7 @@ export type PublicAuditV2Job = {
 export type PublicAuditV2Admitted = { hostname: string; jobId: string; state: "queued" | "running" | "complete" | "incomplete" };
 
 export type PublicAuditV2AdmissionErrorCode =
-  | "invalid_input" | "hostname_percent_encoding" | "hostname_reserved_suffix" | "unavailable" | "capacity" | "domain_unavailable" | "rate_limited" | "http_error" | "invalid_response";
+  | "invalid_input" | "hostname_percent_encoding" | "hostname_reserved_suffix" | "unavailable" | "capacity" | "domain_unavailable" | "rate_limited" | "too_many_pending" | "http_error" | "invalid_response";
 
 export class PublicAuditV2AdmissionApiError extends Error {
   constructor(
@@ -56,6 +56,8 @@ export class PublicAuditV2AdmissionApiError extends Error {
     readonly status?: number,
     /** Segundos de `Retry-After` en un 429; ausente si la cabecera falta o no es un entero de 1 a 3600. */
     readonly retryAfterSeconds?: number,
+    /** Análisis que el origen tiene en cola o en curso, en un 429 `too_many_pending_analyses`. */
+    readonly pending?: number,
   ) {
     super(code);
     this.name = "PublicAuditV2AdmissionApiError";
@@ -75,14 +77,16 @@ export function createPublicAuditV2AdmissionApi(fetchImpl: typeof fetch = (...ar
 
   async function failFrom(response: Response): Promise<never> {
     let message = "";
+    let pending: number | undefined;
     try {
       const body = await readBoundedJson(response, MAX_BYTES);
       if (isRecord(body) && typeof body.message === "string") message = body.message;
+      if (isRecord(body) && typeof body.pending === "number" && Number.isInteger(body.pending) && body.pending > 0 && body.pending <= 100) pending = body.pending;
     } catch {
       // The status alone is enough to classify the failure.
     }
     const retryAfter = response.status === 429 ? readRetryAfter(response.headers) : undefined;
-    throw new PublicAuditV2AdmissionApiError(classify(response.status, message), response.status, retryAfter);
+    throw new PublicAuditV2AdmissionApiError(classify(response.status, message), response.status, retryAfter, pending);
   }
 
   return {
@@ -122,7 +126,7 @@ export const publicAuditV2AdmissionApi = createPublicAuditV2AdmissionApi();
 
 function classify(status: number, message: string): PublicAuditV2AdmissionErrorCode {
   if (status === 404) return "unavailable";
-  if (status === 429) return "rate_limited";
+  if (status === 429) return message === "too_many_pending_analyses" ? "too_many_pending" : "rate_limited";
   if (status === 409) return "domain_unavailable";
   if (status === 503 && message === "public_audit_v2_capacity_reached") return "capacity";
   if (status === 400) return "invalid_input";
