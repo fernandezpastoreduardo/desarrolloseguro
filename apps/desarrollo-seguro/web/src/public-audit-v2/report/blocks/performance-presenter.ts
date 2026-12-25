@@ -72,7 +72,7 @@ function buildTile(row: PublicAuditPerformanceMeasurementV1, key: PublicAuditPer
   const formatted = formatMetric(key, value);
   const qualifier = qualifierOf(row, key);
   // Una cifra parcial («al menos») es una cota inferior: no se valora como buena ni mala.
-  const rating = qualifier === null ? ratePerformanceMetric(key, value) : null;
+  const rating = qualifier === null ? ratePerformanceMetric(key, value, row.profile) : null;
   return {
     key, label, state: "measured", value: formatted.value, unit: formatted.unit, qualifier,
     assessment: rating === null ? null : { label: PERFORMANCE_RATING_LABELS[rating], tone: rating },

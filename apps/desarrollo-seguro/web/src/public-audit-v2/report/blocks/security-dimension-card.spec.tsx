@@ -94,7 +94,7 @@ describe("cookies de sesión en la explicación de la nota de Seguridad", () => 
         cookie("_ga", {}),
       ],
     }, base);
-    expect(row.textContent).toContain("Cookies de sesión que mejorar");
+    expect(row.textContent).toContain("Protecciones de cookies de sesión o autenticación");
     expect(row.textContent).toContain("ASP.NET_SessionId");
     expect(row.textContent).toContain("Falta el atributo SameSite");
     expect(row.textContent).not.toContain("PHPSESSID");
@@ -103,6 +103,6 @@ describe("cookies de sesión en la explicación de la nota de Seguridad", () => 
   });
 
   it("sin cookies de sesión con carencias no se pinta nada", () => {
-    expect(renderReport({ securityDimension: PARTIAL }).textContent).not.toContain("Cookies de sesión que mejorar");
+    expect(renderReport({ securityDimension: PARTIAL }).textContent).not.toContain("Protecciones de cookies de sesión o autenticación");
   });
 });

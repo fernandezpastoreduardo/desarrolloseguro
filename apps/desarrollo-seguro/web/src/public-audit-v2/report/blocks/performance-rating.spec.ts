@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PERFORMANCE_RATING_SOURCES } from "../../copy/performance-rating-copy.js";
 import { ratePerformanceMetric } from "./performance-rating.js";
 
 describe("ratePerformanceMetric (umbrales públicos de Core Web Vitals)", () => {
@@ -9,10 +10,20 @@ describe("ratePerformanceMetric (umbrales públicos de Core Web Vitals)", () => 
     ["tbtMs", 200, "good"], ["tbtMs", 600, "improvable"], ["tbtMs", 601, "poor"],
     ["ttfbMs", 800, "good"], ["ttfbMs", 1800, "improvable"], ["ttfbMs", 1801, "poor"],
   ] as const)("%s = %s es %s", (key, value, expected) => {
-    expect(ratePerformanceMetric(key, value)).toBe(expected);
+    expect(ratePerformanceMetric(key, value, "mobile")).toBe(expected);
   });
 
   it("el peso transferido no tiene valoración", () => {
-    expect(ratePerformanceMetric("transferBytes", 9_000_000)).toBeNull();
+    expect(ratePerformanceMetric("transferBytes", 9_000_000, "mobile")).toBeNull();
+  });
+
+  it.each([[150, "good"], [151, "improvable"], [350, "improvable"], [351, "poor"]] as const)(
+    "TBT en escritorio usa los umbrales de la página enlazada: %s es %s", (value, expected) => {
+      expect(ratePerformanceMetric("tbtMs", value, "desktop")).toBe(expected);
+    });
+
+  it("cada cifra valorada enlaza la página pública de sus umbrales", () => {
+    expect(PERFORMANCE_RATING_SOURCES.map(({ key }) => key)).toEqual(["fcpMs", "lcpMs", "cls", "tbtMs", "ttfbMs"]);
+    for (const { href } of PERFORMANCE_RATING_SOURCES) expect(href).toMatch(/^https:\/\/(web\.dev\/articles|developer\.chrome\.com\/docs)\//u);
   });
 });

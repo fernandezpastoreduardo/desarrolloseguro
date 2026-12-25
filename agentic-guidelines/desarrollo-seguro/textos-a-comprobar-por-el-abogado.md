@@ -149,7 +149,7 @@ Textos de interfaz sin contenido legal, sin comprobar. Fuente: `apps/desarrollo-
 | ENT-2 | Campo vacío | Escribe un dominio. |
 | ENT-3 | Entrada con «@» | No escribas correos ni usuarios: solo la dirección de la web. |
 | ENT-4 | Entrada con espacios | La dirección no puede llevar espacios. |
-| ENT-5 | Dirección IP | Una dirección IP no vale. Escribe el nombre de la web. |
+| ENT-5 | Dirección IP | Introduce el nombre de la web, no una dirección IP. (dictamen 52) |
 | ENT-6 | Nombre sin punto | Al dominio le falta la terminación, lo que va después del punto. |
 | ENT-7 | Cualquier otra entrada no válida | Eso no parece la dirección de una web. Revisa que esté bien escrita. |
 | ENT-8 | Junto al botón «Auditar» | Al pulsar «Auditar», visitaremos la web como lo haría cualquier persona y prepararemos un informe. |
@@ -231,7 +231,7 @@ Provisional, sin comprobar. Solo aparece si el navegador no puede descargar el p
 | LHREP-1 | Debajo del veredicto del informe V2 | No se pudo cargar el resto del informe. |
 | LHREP-2 | Enlace bajo LHREP-1 | Volver a cargar el informe |
 
-- Distintivo del informe completo con nota provisional: «Completo, nota provisional» (antes «Completo», que contradecía el distintivo «Provisional» de la nota). Provisional, mac/informe.
+- Distintivo del informe completo con nota provisional: «Observación completa; nota provisional» (dictamen 52; antes «Completo, nota provisional», y antes «Completo», que contradecía el distintivo «Provisional» de la nota). Provisional, mac/informe.
 
 | ENT-10 | Casilla obligatoria, en la entrada y junto a «Reintentar» | Confirmo que soy titular del sitio o que tengo autorización para solicitar este análisis y acepto que DesarrolloSeguro realice una observación automatizada del dominio indicado. (**aprobado**, dictamen 37, punto 5; literal fijo, no requiere comprobación) |
 
@@ -284,7 +284,7 @@ Preguntas: ¿está reCAPTCHA exenta? ¿Vale seguir el enlace de privacidad como 
 - Referrer-Policy existente pero laxa. Título: «La política de referencia existe pero no limita lo suficiente». Texto: «La respuesta del sitio incluye Referrer-Policy, pero su valor no limita lo bastante la información de origen que el navegador envía a otros sitios.»
 - CSP que existe pero no es aplicable (tras el literal aprobado): «Sí existe una cabecera Content-Security-Policy, pero solo define: ...» seguido, si solo hay frame-ancestors, de «solo limita desde qué páginas puede incrustarse este sitio en un marco (frame-ancestors); no restringe de dónde se cargan scripts ni otros recursos.»
 
-- Encabezado de la lista de cookies de sesión con carencias bajo la nota de Seguridad (2026-12-25, provisional): «Cookies de sesión que mejorar en la nota de Seguridad». Los textos por atributo son los de `SESSION_COOKIE_ADVICE_V1`.
+- Encabezado de la lista de cookies de sesión con carencias bajo la nota de Seguridad: «Protecciones de cookies de sesión o autenticación» (dictamen 52).
 
 ## Aviso de consentimiento visible al entrar (medición; provisional)
 

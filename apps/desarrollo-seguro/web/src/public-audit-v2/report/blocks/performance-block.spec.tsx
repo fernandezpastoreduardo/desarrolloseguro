@@ -1,4 +1,5 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
+import { PERFORMANCE_RATING_SOURCES } from "../../copy/performance-rating-copy.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { PERFORMANCE_APPROVED_COPY } from "../../copy/performance-copy.js";
 import { PERFORMANCE_CASES, measuredPerformance } from "./performance-fixtures.js";
@@ -124,10 +125,12 @@ describe("PerformanceBlock", () => {
     }
   });
 
-  it("no pinta anclas ni vocabulario de cumplimiento ni calificaciones de bueno o malo", () => {
+  it("sin anclas internas (solo los enlaces a los umbrales) ni vocabulario de cumplimiento ni calificaciones de bueno o malo", () => {
     for (const id of ["both", "budget", "none"] as const) {
       const { container } = renderCase(id);
-      expect(container.querySelector("a, [href]")).toBeNull();
+      for (const link of container.querySelectorAll("a, [href]")) {
+        expect(PERFORMANCE_RATING_SOURCES.map(({ href }) => href)).toContain(link.getAttribute("href"));
+      }
       expect(container.textContent).not.toMatch(/cumple|es seguro|está bien|incumpl|infracci|riesgo|sanci|bueno|malo|rápid/iu);
       cleanup();
     }
