@@ -16,7 +16,11 @@ import type {
 } from "./public-audit-v2-browser-observation-types.js";
 import { PageLoadWatch } from "./public-audit-v2-browser-page-load-watch.js";
 import { projectCookies, readWebStorage } from "./public-audit-v2-browser-state-readers.js";
-import { locatePublicAuditV2RejectControl } from "./public-audit-v2-consent-reject-locator.js";
+import {
+  locatePublicAuditV2RejectControl,
+  normalizePublicAuditV2ControlName,
+  PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES,
+} from "./public-audit-v2-consent-reject-locator.js";
 import { createDivAwareConsentControlPage } from "./public-audit-v2-div-control-page.js";
 import { readDivRejectControlTargets, type DivRejectControlTarget } from "./public-audit-v2-div-control-reader.js";
 
@@ -50,8 +54,24 @@ export type PublicAuditV2RejectCaptureDiagnostic = {
   projectedNodes: number;
 };
 
+/**
+ * INC56: control de rechazo no localizado. Solo recuentos de la proyección, nunca textos, etiquetas ni identificadores:
+ * `controlNodes` (botones y enlaces proyectados) y `rejectNameMatches` (de ellos, cuántos cumplen el vocabulario de
+ * rechazo). Separa «no hay controles proyectados» de «hay controles pero ninguno reconocido».
+ */
+export type PublicAuditV2RejectStepDiagnostic = {
+  type: "public_audit_v2_reject_step";
+  outcome: "control_not_found";
+  causeCode: null;
+  projectedNodes: number;
+  controlNodes: number;
+  rejectNameMatches: number;
+};
+
 /** Escritor del diagnóstico. Por defecto escribe una línea JSON en stderr, como el resto de diagnósticos del worker. */
-export type PublicAuditV2RejectDiagnosticWriter = (diagnostic: PublicAuditV2RejectCaptureDiagnostic) => void;
+export type PublicAuditV2RejectDiagnosticWriter = (
+  diagnostic: PublicAuditV2RejectCaptureDiagnostic | PublicAuditV2RejectStepDiagnostic,
+) => void;
 
 const writeStderrDiagnostic: PublicAuditV2RejectDiagnosticWriter = (diagnostic) => {
   process.stderr.write(`${JSON.stringify(diagnostic)}\n`);
@@ -103,7 +123,10 @@ async function rejectAndRead(
   let divTargets = await readDivRejectControlTargets(session, capture.viewport);
   const nodes = withDivTargets(capture.nodes, divTargets);
   const location = locatePublicAuditV2RejectControl(nodes);
-  if (location.status === "not_found") return { status: "control_not_found" };
+  if (location.status === "not_found") {
+    writeDiagnostic(controlNotFoundDiagnostic(nodes));
+    return { status: "control_not_found" };
+  }
   if (location.status === "ambiguous") return { status: "control_ambiguous" };
   const node = nodes[location.nodeIndex];
   if (node === undefined) return { status: "capture_failed" };
@@ -177,6 +200,20 @@ function withDivTargets(
   targets: ReadonlyArray<DivRejectControlTarget>,
 ): PublicAuditConsentUiCaptureV1["nodes"] {
   return [...nodes, ...targets.map((target) => ({ role: "button", text: target.label, states: {} }))];
+}
+
+const REJECT_NAMES_NORMALIZED = new Set(PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES.map(normalizePublicAuditV2ControlName));
+
+function controlNotFoundDiagnostic(nodes: PublicAuditConsentUiCaptureV1["nodes"]): PublicAuditV2RejectStepDiagnostic {
+  const controls = nodes.filter((node) => node.role === "button" || node.role === "link");
+  return {
+    type: "public_audit_v2_reject_step",
+    outcome: "control_not_found",
+    causeCode: null,
+    projectedNodes: nodes.length,
+    controlNodes: controls.length,
+    rejectNameMatches: controls.filter((node) => REJECT_NAMES_NORMALIZED.has(normalizePublicAuditV2ControlName(node.text))).length,
+  };
 }
 
 function captureDiagnostic(

@@ -174,6 +174,41 @@ describe("createPublicAuditV2RejectAfterObserve (dobles)", () => {
     expect(h.browserContext.cookies).not.toHaveBeenCalled();
   });
 
+  it("INC56: control_not_found registra recuentos sin textos ni etiquetas", async () => {
+    const h = harness();
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({
+      nodes: [
+        { role: "button", text: "Configurar", states: {} },
+        { role: "link", text: "Política de cookies", states: {} },
+        { role: "heading", text: "Cookies", states: {} },
+      ],
+    }));
+    const writeDiagnostic = vi.fn();
+
+    await expect(createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic)(contextOf(h))).resolves.toEqual({ status: "control_not_found" });
+    expect(writeDiagnostic).toHaveBeenCalledTimes(1);
+    expect(writeDiagnostic).toHaveBeenCalledWith({
+      type: "public_audit_v2_reject_step",
+      outcome: "control_not_found",
+      causeCode: null,
+      projectedNodes: 3,
+      controlNodes: 2,
+      rejectNameMatches: 0,
+    });
+    expect(JSON.stringify(writeDiagnostic.mock.calls)).not.toContain("Configurar");
+  });
+
+  it("INC56: control_not_found cuenta los controles que sí cumplen el vocabulario de rechazo", async () => {
+    const h = harness();
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({
+      nodes: [{ role: "button", text: "Configurar", states: {} }, { role: "heading", text: "Rechazar", states: {} }],
+    }));
+    const writeDiagnostic = vi.fn();
+
+    await expect(createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic)(contextOf(h))).resolves.toEqual({ status: "control_not_found" });
+    expect(writeDiagnostic).toHaveBeenCalledWith(expect.objectContaining({ controlNodes: 1, rejectNameMatches: 0 }));
+  });
+
   it("devuelve control_ambiguous con dos controles de rechazo distintos", async () => {
     const h = harness();
     vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({

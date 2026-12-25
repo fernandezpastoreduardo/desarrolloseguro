@@ -141,6 +141,10 @@ del banner (CookieYes «Reject All» y WebToffee «Rechazar»); en casarurallola
   `stage` (`before_click` o `before_verify`), `status`, `causeCode` (`capture_budget_exceeded` o `capture_protocol_failed`) y el recuento
   de nodos proyectados. Nunca contiene textos ni valores. El resultado `afterReject` sigue siendo `capture_failed`: el estado cerrado no
   cambia y el diagnóstico solo distingue la causa en el registro del worker.
+- INC56: control no localizado (`control_not_found`): una línea JSON en stderr con `type: "public_audit_v2_reject_step"`,
+  `outcome: "control_not_found"`, `causeCode: null`, `projectedNodes`, `controlNodes` (botones y enlaces proyectados) y
+  `rejectNameMatches` (de ellos, los que cumplen el vocabulario de rechazo). Solo recuentos: sin textos ni etiquetas. El
+  resultado sigue siendo `control_not_found` y no hay clic.
 - Criterios de aceptación adicionales:
   1. Opción `includeScreenshot: false`: no se toma captura, no cuenta su tope y `screenshot` es `null`.
   2. Proyección `reject_controls`: un botón al final de más de 256 nodos totales se captura; los nodos de otros roles se ignoran; más de 512 controles
