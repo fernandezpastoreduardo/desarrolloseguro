@@ -75,6 +75,9 @@ test("el plazo publicado y ponderado de la imagen es el que aplica la purga", ()
 
   assert.match(read("apps/desarrollo-seguro/persistence/migrations/105_public_audit_visual_evidence.sql"), /interval '90 days'/u);
   assert.match(read("desarrollo-seguro/politica-de-privacidad.html"), /un máximo de 90 días una imagen recortada/u);
+  // La base jurídica va justo después del tratamiento al que se refiere («esta conservación»).
+  assert.match(read("desarrollo-seguro/politica-de-privacidad.html"),
+    /una imagen recortada[^\n]*<\/p>\s*<p>La base jurídica de esta conservación/u);
   assert.match(assessment, /Borrado automático a los 90 días/u);
   assert.match(assessment, /^Autor: DesarrolloSeguro\./mu);
   assert.match(assessment, /Revisión ordinaria: \*\*\d{1,2} de [a-z]+ de \d{4}\*\*/u);
