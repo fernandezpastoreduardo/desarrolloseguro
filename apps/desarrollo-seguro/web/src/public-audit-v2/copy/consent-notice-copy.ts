@@ -41,3 +41,12 @@ export const CONSENT_NOTICE_ORDER_COPY: Readonly<Record<PublishedConsentNoticeTr
   tracking_without_notice: "Se instalaron cookies de seguimiento y no vimos ningún aviso.",
   undetermined: null,
 };
+
+/** Botón sustituto de «Rechazar» (REJ2; literales REJ2-1 y REJ2-2 de `textos-a-comprobar-por-el-abogado.md`). */
+export const CONSENT_EQUIVALENT_CHOICE_COPY = {
+  observed: (label: string) =>
+    `El aviso no ofrecía una opción denominada «Rechazar». Después de seleccionar «${label}», se observaron tecnologías ` +
+    "de seguimiento o publicidad que continuaron instalándose o transmitiéndose. Este resultado describe el " +
+    "comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.",
+  functionalExclusions: "No se ha podido determinar qué categorías quedaban excluidas por la opción seleccionada.",
+} as const;

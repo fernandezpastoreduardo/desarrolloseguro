@@ -40,7 +40,7 @@ const CASES: Record<Flag, Case> = {
   legitimateInterestOptions: { part: { legitimateInterestOptions: { status: "not_evaluable", reason: "panel_not_found" } } },
   consentStage: { part: { consentStageCapture: capture } },
   visualEvidence: { requires: ["consentStage"], part: { consentStageCapture: { ...capture, visualEvidence } } },
-  transparency: { part: { transparency: publishPublicAuditV2Transparency(null, null, AT) } },
+  transparency: { part: { transparency: publishPublicAuditV2Transparency(null, null, AT, () => undefined) } },
 };
 
 /** Lo que entrega el navegador falso: solo lo que sus opciones piden. */

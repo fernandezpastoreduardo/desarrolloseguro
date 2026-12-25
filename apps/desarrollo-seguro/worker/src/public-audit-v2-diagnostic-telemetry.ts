@@ -1,3 +1,4 @@
+import { isPublicAuditV2TransparencyUnmeasuredList } from "./public-audit-v2-transparency-causes.js";
 import {
   PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES,
   type PublicAuditV2BrowserDiagnosticCode,
@@ -16,7 +17,7 @@ import {
 export type PublicAuditV2DiagnosticWriter = (line: string) => void;
 
 const ALLOWED_KEYS: ReadonlySet<string> = new Set([
-  "stage", "code", "jobId", "browserCodes", "responseShape", "consentStatus", "consentMotive", "consentDetail", "reportId",
+  "stage", "code", "jobId", "browserCodes", "responseShape", "consentStatus", "consentMotive", "consentDetail", "reportId", "transparencyCauses",
 ]);
 const BROWSER_CODES: ReadonlySet<string> = new Set(PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES);
 const BROWSER_INCOMPLETE = "public_browser_observation_incomplete";
@@ -55,6 +56,10 @@ function serializeSafeDiagnostic(event: unknown): string | null {
       !isOneOf(PUBLIC_AUDIT_WORKER_LOOP_DIAGNOSTIC_CODES_V2, code)) return null;
   if (jobId !== undefined && (typeof jobId !== "string" || !UUID.test(jobId))) return null;
   if (!hasValidConsentFields(event, code)) return null;
+  const { transparencyCauses } = event;
+  if (code === "public_transparency_unmeasured"
+    ? !isPublicAuditV2TransparencyUnmeasuredList(transparencyCauses)
+    : transparencyCauses !== undefined) return null;
   if (code === BROWSER_INCOMPLETE || code === CONSENT_INCOMPLETE) {
     if (!isBrowserCodeList(browserCodes)) return null;
   } else if (browserCodes !== undefined) {
@@ -73,6 +78,7 @@ function serializeSafeDiagnostic(event: unknown): string | null {
     ...(consentStatus === undefined ? {} : { consentStatus }),
     ...(consentMotive === undefined ? {} : { consentMotive }),
     ...(consentDetail === undefined ? {} : { consentDetail }),
+    ...(transparencyCauses === undefined ? {} : { transparencyCauses }),
   })}\n`;
 }
 

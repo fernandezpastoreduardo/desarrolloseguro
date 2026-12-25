@@ -5,7 +5,9 @@
  */
 
 export const PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION = "public-audit-rubric-v4" as const;
-export const PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION = "public-audit-score-v3" as const;
+export const PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION = "public-audit-score-v4" as const;
+/** Política anterior, sin el control L4: los informes ya publicados se siguen leyendo con ella. */
+export const PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION_WITHOUT_L4 = "public-audit-score-v3" as const;
 export const PUBLIC_AUDIT_SINGLE_SCORE_METHODOLOGY = "Metodología V3" as const;
 
 export const PUBLIC_AUDIT_SINGLE_SCORE_DIMENSIONS_V1 = [
@@ -21,7 +23,7 @@ export const PUBLIC_AUDIT_SINGLE_SCORE_WEIGHTS_V1: Readonly<Record<PublicAuditSi
 /** Controles en su orden de publicación, con su dimensión (spec §2). */
 export const PUBLIC_AUDIT_SINGLE_SCORE_CONTROLS_V1 = {
   P1: "privacy", P2: "privacy", P3: "privacy", P4: "privacy",
-  L1: "legal", L2: "legal", L3: "legal",
+  L1: "legal", L2: "legal", L3: "legal", L4: "legal",
   C1: "security", C2: "security", C3: "security", C4: "security", C5: "security", C6: "security",
   R1: "performance",
   A1: "accessibility",
@@ -53,6 +55,21 @@ export const PUBLIC_AUDIT_SINGLE_SCORE_OBSERVATIONS_V1 = {
   installed_before_notice_appeared: { controls: ["L1"], status: "failed" },
   installed_before_notice_order_discordant: { controls: ["L1"], status: "not_evaluated" },
   consent_conditioned_to_paid_alternative: { controls: ["L2"], status: "not_evaluated" },
+  equivalent_option_selected: { controls: ["L2"], status: "not_evaluated" },
+  only_necessary_contradicted: { controls: ["L2", "L4"], status: "not_evaluated" },
+  first_layer_not_read: { controls: ["L4"], status: "not_evaluated" },
+  first_layer_unclear: { controls: ["L4"], status: "not_evaluated" },
+  substitute_functional_not_exercised: { controls: ["L4"], status: "not_evaluated" },
+  substitute_technical_not_exercised: { controls: ["L4"], status: "not_evaluated" },
+  substitute_necessary_not_exercised: { controls: ["L4"], status: "not_evaluated" },
+  substitute_inconclusive: { controls: ["L4"], status: "not_evaluated" },
+  substitute_scope_unknown: { controls: ["L4"], status: "not_evaluated" },
+  substitute_discordant: { controls: ["L4"], status: "not_evaluated" },
+  substitute_functional_continued_tracking: { controls: ["L4"], status: "failed" },
+  substitute_technical_continued_tracking: { controls: ["L4"], status: "failed" },
+  substitute_necessary_continued_tracking: { controls: ["L4"], status: "failed" },
+  substitute_counted_in_l2: { controls: ["L4"], status: "failed" },
+  reject_only_behind_configure: { controls: ["L4"], status: "failed" },
 } as const satisfies Record<string, { readonly controls: readonly string[]; readonly status: string }>;
 
 /** Topes (spec §5). Solo un hallazgo acreditado activa tope. */
@@ -83,7 +100,7 @@ export type PublicAuditSingleScoreInputV1 = {
   readonly essentialObservation: "complete" | "incomplete" | "failed";
   /** Etapa de consentimiento «aplicable» o «no aplica». Sin ella, Cumplimiento legal no se puntúa. */
   readonly consentResolved: boolean;
-  /** Los 16 controles, en el orden del catálogo. */
+  /** Los controles en el orden del catálogo (sin L4 en la política anterior). */
   readonly controls: readonly PublicAuditSingleScoreControlV1[];
   readonly caps: readonly PublicAuditSingleScoreCapV1[];
 };
@@ -176,9 +193,12 @@ function lowestCap(caps: readonly PublicAuditSingleScoreCapV1[]): PublicAuditSin
 }
 
 function validate(input: PublicAuditSingleScoreInputV1): void {
-  if (input.controls.length !== PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1.length) throw new Error(INVALID);
+  const catalog = input.controls.some(({ controlId }) => controlId === "L4")
+    ? PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1
+    : PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1.filter((id) => id !== "L4");
+  if (input.controls.length !== catalog.length) throw new Error(INVALID);
   input.controls.forEach((control, index) => {
-    if (control.controlId !== PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1[index] ||
+    if (control.controlId !== catalog[index] ||
         !PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_STATUSES_V1.includes(control.status) ||
         !Number.isInteger(control.deduction) || control.deduction < 0 ||
         (control.status !== "failed" && control.deduction !== 0) ||

@@ -19,6 +19,18 @@ export const SCORE_V3_COPY = {
     "Se observaron tecnologías sujetas a consentimiento antes de que se mostrara el aviso de consentimiento y antes de que se realizara una elección. El resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.",
   noticeOrderDiscordantText:
     "El orden de aparición del aviso y de las tecnologías varió entre las cargas. En una de las cargas se observaron tecnologías sujetas a consentimiento antes de mostrarse el aviso, pero el orden observado no fue concordante entre las cargas realizadas. No se aplica la penalización.",
+  /** Control L4 (dictamen 47 y su corrección; literales). */
+  firstLayerTitle: "Hallazgo jurídico acreditado: ausencia de opción equivalente de rechazo en la primera capa.",
+  firstLayerText:
+    "El aviso ofrecía aceptar todas las cookies, pero no una opción clara y equivalente para rechazarlas en la misma capa. Aceptar y rechazar deben presentarse de forma equivalente. Este resultado describe el aviso observado y no determina por sí solo la existencia de una infracción administrativa.",
+  firstLayerBehindConfigureText:
+    "El aviso ofrecía aceptar todas las cookies en la primera capa, pero la opción para rechazarlas solo estaba disponible después de pulsar «Configurar». Conforme al criterio aplicado en este informe, aceptar y rechazar deben presentarse de forma equivalente.",
+  /** Sustituto elegido en dos cargas y el seguimiento persiste (dictamen 48; literal). */
+  firstLayerSubstitutePersistsText: (button: string) =>
+    `El aviso ofrecía aceptar todas las cookies y, en lugar de «Rechazar», la opción «${button}», sin explicar claramente qué finalidades excluía. Después de seleccionarla en dos cargas independientes, se siguieron observando tecnologías de seguimiento o publicidad. Este resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.`,
+  /** Sustituto de «Rechazar» sin probar, solo con «No evaluada» (dictamen 48; literal). */
+  firstLayerSubstituteUntestedText: (button: string) =>
+    `El aviso ofrecía «${button}» en lugar de «Rechazar». En este análisis no se ha comprobado si esa opción detiene el seguimiento y la publicidad.`,
   /** D6: texto breve. */
   provisionalShort: "Nota calculada con las comprobaciones que se pudieron evaluar.",
   /** Título del plegable de D6 (rótulo de interfaz, sin contenido jurídico). */

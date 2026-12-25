@@ -67,6 +67,7 @@ export type VerdictModel = {
   /** Nota única: hay un indicio en un control de apoyo que se muestra y no resta; `null` en el resto. */
   readonly candidateNote: string | null;
   /** Nota única: título y texto del hallazgo con el aviso ya visible (dictamen 44, B). */
+  readonly firstLayerNote: { readonly title: string | null; readonly text: string } | null;
   readonly installedBeforeChoiceNote: { readonly title: string | null; readonly text: string } | null;
   /** «Lo más importante»: hasta tres puntos con qué pasa y qué hacer; `null` si la cifra está oculta por el aviso provisional. */
   readonly keyPoints: KeyPointsModel | null;
@@ -290,6 +291,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
       ? SCORE_V3_COPY.candidateNotDeducted
       : null,
     installedBeforeChoiceNote: selectInstalledBeforeChoiceNote(single),
+    firstLayerNote: selectFirstLayerNote(report, single),
     dimensions: provisionalHttpNoteApplies ? null : selectPresentedDimensions(report, inconclusive),
     twoStorageFactsNote: score.kind === "scored" ? selectTwoStorageFactsNote(report) : null,
     rubricNotice: inconclusive ? null : selectRubricNotice(report),
@@ -313,5 +315,33 @@ function selectInstalledBeforeChoiceNote(
       return { title: null, text: SCORE_V3_COPY.noticeOrderDiscordantText };
     default:
       return null;
+  }
+}
+
+/** Texto del control L4: el hallazgo (dictamen 47) o el sustituto sin probar; la web no lo decide. */
+function selectFirstLayerNote(
+  report: PublicAuditReport,
+  single: ReturnType<typeof selectSingleScore>,
+): VerdictModel["firstLayerNote"] {
+  const control = single?.controls.find(({ controlId }) => controlId === "L4");
+  const button = "consentNotice" in report ? report.consentNotice?.firstLayer?.substitute : undefined;
+  const title = SCORE_V3_COPY.firstLayerTitle;
+  switch (control?.observation) {
+    case "substitute_necessary_not_exercised":
+    case "substitute_functional_not_exercised":
+    case "substitute_technical_not_exercised":
+      return button === undefined ? null : { title: null, text: SCORE_V3_COPY.firstLayerSubstituteUntestedText(button) };
+  }
+  if (control?.status !== "failed") return null;
+  switch (control.observation) {
+    case "reject_only_behind_configure":
+      return { title, text: SCORE_V3_COPY.firstLayerBehindConfigureText };
+    case "substitute_necessary_continued_tracking":
+    case "substitute_functional_continued_tracking":
+    case "substitute_technical_continued_tracking":
+    case "substitute_counted_in_l2":
+      return button === undefined ? null : { title, text: SCORE_V3_COPY.firstLayerSubstitutePersistsText(button) };
+    default:
+      return { title, text: SCORE_V3_COPY.firstLayerText };
   }
 }

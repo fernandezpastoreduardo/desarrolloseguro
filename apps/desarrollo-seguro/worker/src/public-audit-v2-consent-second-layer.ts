@@ -4,6 +4,7 @@
  * necesarias», «Continuar sin aceptar» y sus traducciones) o un identificador de rechazo total de un CMP conocido; otro
  * rechazo, solo si no hay ningún control por finalidad. «Guardar» y «Confirmar mi selección» no son rechazos.
  */
+import { rejectDomIdAllowsText } from "./public-audit-v2-consent-reject-visible-text.js";
 import type { Page } from "playwright";
 import type { PublicAuditConsentUiCaptureV1 } from "./public-audit-consent-ui-capture-v1.js";
 import {
@@ -40,7 +41,7 @@ const GLOBAL_DOM_IDS: ReadonlySet<string> = new Set(PUBLIC_AUDIT_V2_REJECT_CONTR
 
 function isGlobalReject(node: Nodes[number]): boolean {
   const name = normalizePublicAuditV2ControlName(node.text);
-  return (node.domId !== undefined && node.domId !== null && GLOBAL_DOM_IDS.has(node.domId)) ||
+  return (node.domId !== undefined && node.domId !== null && GLOBAL_DOM_IDS.has(node.domId) && rejectDomIdAllowsText(node.text)) ||
     GLOBAL_WORDS.test(name) || GLOBAL_EXACT.has(name);
 }
 

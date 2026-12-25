@@ -712,3 +712,10 @@ Severidad informativa; 0 puntos; completitud incompleta; cuantía sancionadora n
 - Con evidencia de restricción sin atribución, se muestra exactamente el texto de 18.1.
 - Sin evidencia de restricción, nunca se muestra el texto de origen indeterminado; se muestra el de error de red.
 - Ninguna de las tres ramas penaliza ni declara incumplimiento.
+
+## Frase sobre un botón del aviso (REJ2, dictamen 48)
+
+Si quien lee da el rótulo de un botón, la lectura añade `statesButtonExcludesAll` (sí o no): alguna frase de la política
+nombra ese rótulo y dice que excluye todo lo no necesario. No sale texto del módulo (R9) y no cambia el detector de
+aviso (R10).
+

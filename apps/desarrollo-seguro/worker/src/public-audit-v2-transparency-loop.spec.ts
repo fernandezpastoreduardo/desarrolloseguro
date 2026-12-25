@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { createPrivacyTrackerSeed } from "./privacy-tracker-seed.js";
 import { createPublicAuditV2BrowserProcessor } from "./public-audit-v2-browser-processor.js";
+import { createJsonLinePublicAuditV2Diagnostic } from "./public-audit-v2-diagnostic-telemetry.js";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import { publishPublicAuditV2Transparency } from "./public-audit-v2-transparency-stage.js";
 import { createPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
@@ -43,8 +44,10 @@ async function published(transparency: boolean) {
   const reports: Array<Record<string, unknown>> = [];
   const failures: unknown[] = [];
   let claimed = false;
+  const lines: string[] = [];
   let tick = Date.parse("2026-12-16T10:00:00.000Z");
   await createPublicAuditWorkerLoopV2({
+    onDiagnostic: createJsonLinePublicAuditV2Diagnostic((line) => { lines.push(line); }),
     jobStore: {
       claimNext: async () => { if (!claimed) { claimed = true; return claim; } stop.abort(); return null; },
       renewLease: async () => true, updateProgress: async () => true,
@@ -59,13 +62,18 @@ async function published(transparency: boolean) {
     createProcessor: (onProgress) => createPublicAuditV2BrowserProcessor({
       runner: { execute: vi.fn(networkRunner(GOOD)) } as never,
       observeBeforeChoice: async () => ({
-        ...observed, ...(transparency ? { transparency: publishPublicAuditV2Transparency(null, null, OBSERVED_AT) } : {}),
+        ...observed, ...(transparency ? {
+          transparency: publishPublicAuditV2Transparency(null, null, OBSERVED_AT, () => undefined),
+          transparencyUnmeasured: ["TR-A1:loads_disagree" as const],
+        } : {}),
       }),
       catalog: CATALOG, onProgress, transparency,
       now: () => new Date((tick += 1_000)), createId: randomUUID,
     }),
   }).run(stop.signal);
-  return { reports, failures };
+  const causes = lines.map((line) => JSON.parse(line) as { code: string; transparencyCauses?: string[] })
+    .filter(({ code }) => code === "public_transparency_unmeasured").map((event) => event.transparencyCauses);
+  return { reports, failures, causes };
 }
 
 describe("Transparencia por el bucle del worker", () => {
@@ -74,6 +82,10 @@ describe("Transparencia por el bucle del worker", () => {
     const on = await published(true);
 
     expect(on.failures).toEqual([]);
+    // La causa llega al registro del worker y no al informe.
+    expect(on.causes).toEqual([["TR-A1:loads_disagree"]]);
+    expect(off.causes).toEqual([]);
+    expect(JSON.stringify(on.reports)).not.toContain("loads_disagree");
     expect(on.reports).toHaveLength(1);
     expect(on.reports[0]).toHaveProperty("transparencyMeasurement.signals");
     for (const key of ["status", "summaryCode", "score", "rubric", "coverage"]) {

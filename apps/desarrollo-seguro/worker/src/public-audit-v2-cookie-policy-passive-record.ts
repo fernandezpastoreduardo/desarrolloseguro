@@ -27,6 +27,8 @@ export type PassiveCookiePolicyRecord =
       readonly status: "read";
       readonly source: PassiveCookiePolicySource;
       readonly declarations: readonly CookiePolicyDeclaration[];
+      /** Solo si se dio un rótulo de botón (REJ2): un sí o no derivado, sin texto. */
+      readonly statesButtonExcludesAll?: boolean;
       /** Número de nombres distintos declarados. */
       readonly declaredCount: number;
       /** SHA-256 hexadecimal del texto normalizado (Q11). */

@@ -2,6 +2,11 @@
  * Forma publicada de la nota única (spec `public-audit-v2-single-score.md` §6) y su lector. El productor y el lector usan
  * las mismas funciones: el lector rechaza cualquier informe cuya cifra, dimensiones o restas no se reproduzcan.
  */
+import {
+  publicAuditConsentChoiceRejectionReproducedV2,
+  publicAuditConsentChoiceTechnicalBreachV2,
+  type PublicAuditPublishedConsentChoiceV2,
+} from "./public-audit-published-consent-choice-v2.js";
 import { performanceDimensionV3 } from "./public-audit-performance-dimension-v3.js";
 import type { PublicAuditPerformanceMeasurementV1 } from "./public-audit-performance-measurement-v1.js";
 import { PRIVACY_LEGAL_CONTROLS_V3, PRIVACY_LEGAL_CONTROL_IDS_V3, type PrivacyLegalControlIdV3 } from "./public-audit-privacy-legal-controls-v3.js";
@@ -10,6 +15,7 @@ import {
   PUBLIC_AUDIT_SINGLE_SCORE_CONTROLS_V1,
   PUBLIC_AUDIT_SINGLE_SCORE_METHODOLOGY,
   PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION,
+  PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION_WITHOUT_L4,
   PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION,
   assessPublicAuditSingleScoreV1,
   PUBLIC_AUDIT_SINGLE_SCORE_CAPS_V1,
@@ -29,7 +35,7 @@ export type PublicAuditRubricResultV4 = {
 
 /** La única cifra global de un informe nuevo, en `report.score`. */
 export type PublicAuditPublishedSingleScoreV1 = {
-  policyVersion: typeof PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION;
+  policyVersion: typeof PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION | typeof PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION_WITHOUT_L4;
   rubricVersion: typeof PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION;
   methodology: typeof PUBLIC_AUDIT_SINGLE_SCORE_METHODOLOGY;
   state: "scored" | "not_evaluable";
@@ -51,7 +57,8 @@ export function publishPublicAuditSingleScoreV1(
 ): PublicAuditPublishedSingleScoreV1 {
   const result = assessPublicAuditSingleScoreV1(input);
   return {
-    policyVersion: PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION,
+    policyVersion: input.controls.some(({ controlId }) => controlId === "L4")
+      ? PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION : PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION_WITHOUT_L4,
     rubricVersion: PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION,
     methodology: PUBLIC_AUDIT_SINGLE_SCORE_METHODOLOGY,
     state: result.score === null ? "not_evaluable" : "scored",
@@ -106,29 +113,153 @@ export function publicAuditSingleScoreRuleDeductionsV1(
     deductions.set("L1", 0);
     deductions.set("L3", NO_NOTICE_DEDUCTION);
   }
+  // «Solo técnicas» con las cuatro condiciones (dictamen 46): lectura posterior a la elección, sin hallazgo ni tope.
+  if (publicAuditConsentChoiceTechnicalBreachV2(facts.consentChoice)) deductions.set("L2", TECHNICAL_ONLY_DEDUCTION);
+  // El aviso contradice su «solo necesarias»: lo observado tras pulsarlo no concluye sobre el rechazo.
+  if (facts.consentNotice?.firstLayer?.onlyNecessaryContradicted === true) deductions.delete("L2");
   return deductions;
 }
 
 /** La resta única de «cookies no exentas sin aviso» (dictamen 37 §1 y dictamen 43, A). */
 const NO_NOTICE_DEDUCTION = 50;
+const TECHNICAL_ONLY_DEDUCTION = 50;
 
 export type PublicAuditSingleScoreNoticeFactV1 = {
   readonly visible: "yes" | "no" | "undetermined";
   readonly loadsAgree: boolean;
   readonly options: readonly string[];
   readonly trackingOrder: string;
+  /** Lectura de la primera capa (control L4). Ausente: no se midió. */
+  readonly firstLayer?: {
+    readonly readComplete: boolean;
+    readonly rejection: "clear" | "functional_only" | "technical_only" | "necessary_only" | "unclear" | "none";
+    readonly acknowledgeOnly: boolean;
+    readonly substitute?: string;
+    readonly onlyNecessaryContradicted?: true;
+  };
 };
+
+/** Resultado de elegir el sustituto («Solo necesarias/funcionales/técnicas») en una carga. Lo aporta la prueba de rechazo (REJ2). */
+export const PUBLIC_AUDIT_SINGLE_SCORE_SUBSTITUTE_RESULTS_V1 = ["tracking_continued", "nothing_remained", "inconclusive", "not_exercised"] as const;
+export type PublicAuditSingleScoreSubstituteResultV1 = (typeof PUBLIC_AUDIT_SINGLE_SCORE_SUBSTITUTE_RESULTS_V1)[number];
+/** Qué excluye el botón según la configuración del CMP que carga la web o su política (dictamen 48). */
+export const PUBLIC_AUDIT_SINGLE_SCORE_SUBSTITUTE_SCOPES_V1 = ["all_non_necessary", "includes_optional", "unknown"] as const;
+export type PublicAuditSingleScoreSubstituteScopeV1 = (typeof PUBLIC_AUDIT_SINGLE_SCORE_SUBSTITUTE_SCOPES_V1)[number];
+type SubstituteLoads = readonly [PublicAuditSingleScoreSubstituteResultV1, PublicAuditSingleScoreSubstituteResultV1];
 
 /** Entradas que deciden restas y topes del consentimiento (dictamen 44): se publican y se activan solas. */
 export type PublicAuditSingleScoreConsentInputsV1 = {
   /** Hay evidencia visual en cada carga de que no había aviso. Hoy no existe. */
   readonly noticeVisualEvidencePerLoad: boolean;
-  /** Rechazos aplicados y leídos que concuerdan. Hoy como mucho uno. */
+  /** Rechazos aplicados y leídos que concuerdan: 2 solo si la segunda carga reprodujo la persistencia. */
   readonly concordantRejections: number;
+  /** Las cinco siguientes solo existen con el control L4 (política «score-v4»). */
+  readonly substituteLoads?: SubstituteLoads;
+  /** La observación del sustituto ya resta en L2: L4 la indica sin sumar. */
+  readonly substituteCountedInL2?: boolean;
+  /** Se comprobó que el rechazo solo está tras «Configurar». Hoy nadie abre el panel. */
+  readonly rejectBehindConfigure?: boolean;
+  /** El aviso, leído entero, explica que el sustituto excluye todo lo no necesario. Hoy no hay detector. */
+  readonly substituteExclusionExplained?: boolean;
+  /** Hoy nadie consulta el CMP ni la política para esto: `unknown`. */
+  readonly substituteExclusionScope?: PublicAuditSingleScoreSubstituteScopeV1;
 };
+
+export type PublicAuditSingleScoreFirstLayerFactsV1 = {
+  readonly consentNotice?: PublicAuditSingleScoreNoticeFactV1 | undefined;
+  readonly consentStageStatus: string | undefined;
+  readonly concordantRejections: number;
+  readonly substituteLoads: SubstituteLoads;
+  readonly substituteCountedInL2: boolean;
+  readonly rejectBehindConfigure: boolean;
+  readonly substituteExclusionExplained: boolean;
+  readonly substituteExclusionScope: PublicAuditSingleScoreSubstituteScopeV1;
+  readonly l2Failed: boolean;
+};
+
+/**
+ * Lo que L4 toma de `consentChoice`: las dos cargas del sustituto, si ya resta en L2 y qué excluye el botón. Solo vale si
+ * se pulsó el mismo tipo de botón que nombra la primera capa.
+ */
+export function publicAuditSingleScoreSubstituteInputsV1(
+  choice: PublicAuditPublishedConsentChoiceV2 | undefined,
+  notice: PublicAuditSingleScoreNoticeFactV1 | undefined,
+): {
+  substituteLoads: SubstituteLoads; substituteCountedInL2: boolean;
+  substituteExclusionExplained: boolean; substituteExclusionScope: PublicAuditSingleScoreSubstituteScopeV1;
+} {
+  const matches = choice !== undefined && choice.loads !== null && choice.choice === notice?.firstLayer?.rejection;
+  const scope = !matches ? "unknown" : choice.excludedScope === "includes_optional" ? "includes_optional"
+    : choice.excludedScope === "all_by_cmp_config" || choice.excludedScope === "all_by_policy" ? "all_non_necessary" : "unknown";
+  return {
+    substituteLoads: matches ? choice.loads! : ["not_exercised", "not_exercised"],
+    substituteCountedInL2: publicAuditConsentChoiceTechnicalBreachV2(choice),
+    substituteExclusionExplained: matches && choice.nonNecessaryExcluded === true,
+    substituteExclusionScope: scope,
+  };
+}
+
+type FirstLayerVerdict = Pick<PublicAuditSingleScoreControlV1, "status" | "deduction" | "observation">;
+/** Resta de L4 (dictamen 47). Único punto que la fija; sin tope. */
+const FIRST_LAYER_DEDUCTION = 25;
+
+/**
+ * L4: el aviso ofrece aceptar y, en la misma capa, un rechazo claro y equivalente (dictamen 47). Un sustituto («Solo
+ * necesarias/funcionales/técnicas») ni aprueba ni suspende por su nombre (dictamen 48): solo resta si consta que pretende
+ * excluir todo lo no necesario y, al elegirlo en dos cargas, el seguimiento persiste. Si el aviso lo explicaba claramente,
+ * no aplica (la persistencia va por L2). «No evaluada»: no se ejecutó; «No concluyente»: se ejecutó y no permite concluir.
+ */
+export function publicAuditSingleScoreFirstLayerVerdictV1(facts: PublicAuditSingleScoreFirstLayerFactsV1): FirstLayerVerdict {
+  const notEvaluated: FirstLayerVerdict = { status: "not_evaluated", deduction: 0 };
+  const notApplicable: FirstLayerVerdict = { status: "not_applicable", deduction: 0 };
+  const passed: FirstLayerVerdict = { status: "passed", deduction: 0 };
+  const notice = facts.consentNotice;
+  if (notice === undefined || !notice.loadsAgree || notice.visible === "undetermined") return notEvaluated;
+  if (notice.visible === "no") return notApplicable;
+  const layer = notice.firstLayer;
+  if (layer === undefined) return notEvaluated;
+  if (!layer.readComplete) return { ...notEvaluated, observation: "first_layer_not_read" };
+  if (publicAuditSingleScoreRejectionRequiresPaymentV1(notice)) return notApplicable;
+  if (!notice.options.includes("accept")) {
+    // Sin «aceptar»: informativo o sin consentimiento que pedir. Sin nada reconocido no se sabe qué ofrecía.
+    return notice.options.length > 0 || layer.acknowledgeOnly || facts.consentStageStatus === "not_applicable"
+      ? notApplicable : notEvaluated;
+  }
+  if (layer.rejection === "clear") {
+    return layer.onlyNecessaryContradicted === true
+      ? { ...notEvaluated, observation: "only_necessary_contradicted" } : passed;
+  }
+  if (layer.rejection === "unclear") return { ...notEvaluated, observation: "first_layer_unclear" };
+  if (layer.rejection === "none") {
+    // Solo se pulsan rechazos de la primera capa: si se aplicó uno que aquí no se ve, la lectura no es fiable.
+    if (facts.concordantRejections > 0 && !facts.rejectBehindConfigure) {
+      return { ...notEvaluated, observation: "first_layer_unclear" };
+    }
+    return { status: "failed", deduction: FIRST_LAYER_DEDUCTION,
+      ...(facts.rejectBehindConfigure ? { observation: "reject_only_behind_configure" as const } : {}) };
+  }
+  if (facts.substituteExclusionExplained || facts.substituteExclusionScope === "includes_optional") return notApplicable;
+  const kind = layer.rejection === "functional_only" ? "functional" as const
+    : layer.rejection === "technical_only" ? "technical" as const : "necessary" as const;
+  const [first, second] = facts.substituteLoads;
+  if (first === "not_exercised" && second === "not_exercised") {
+    return { ...notEvaluated, observation: `substitute_${kind}_not_exercised` };
+  }
+  if (facts.substituteLoads.some((load) => load === "not_exercised" || load === "inconclusive")) {
+    return { ...notEvaluated, observation: "substitute_inconclusive" };
+  }
+  if (first !== second) return { ...notEvaluated, observation: "substitute_discordant" };
+  // Sin constancia de qué excluye no resta ni aprueba (criterio C de la central).
+  if (facts.substituteExclusionScope !== "all_non_necessary") return { ...notEvaluated, observation: "substitute_scope_unknown" };
+  if (first === "nothing_remained") return passed;
+  return facts.substituteCountedInL2 && facts.l2Failed
+    ? { status: "failed", deduction: 0, observation: "substitute_counted_in_l2" }
+    : { status: "failed", deduction: FIRST_LAYER_DEDUCTION, observation: `substitute_${kind}_continued_tracking` };
+}
 
 export type PublicAuditSingleScoreConsentFactsV1 = PublicAuditSingleScoreConsentInputsV1 & {
   readonly consentNotice?: PublicAuditSingleScoreNoticeFactV1 | undefined;
+  readonly consentChoice?: PublicAuditPublishedConsentChoiceV2 | undefined;
 };
 
 /** Aviso «no» en dos cargas limpias concordantes. */
@@ -186,6 +317,7 @@ export function publicAuditSingleScoreRejectionRequiresPaymentV1(
 
 export type PublicAuditSingleScoreReportContextV1 = {
   readonly consentNotice?: PublicAuditSingleScoreNoticeFactV1;
+  readonly consentChoice?: PublicAuditPublishedConsentChoiceV2;
   readonly essentialObservation: "complete" | "incomplete" | "failed";
   readonly consentStageStatus: string | undefined;
   readonly factGroups: readonly (RuleGroup & { readonly findingIds: readonly string[] })[];
@@ -209,11 +341,22 @@ export function parsePublicAuditPublishedSingleScoreV1(
   const raw = input.consentInputs;
   if (!isRecord(raw) || typeof raw.noticeVisualEvidencePerLoad !== "boolean" ||
       !Number.isInteger(raw.concordantRejections) || (raw.concordantRejections as number) < 0) invalid();
+  const withFirstLayer = controls.some(({ controlId }) => controlId === "L4");
+  if (withFirstLayer && !isFirstLayerInputs(raw)) invalid();
   const consentInputs: PublicAuditSingleScoreConsentInputsV1 = {
     noticeVisualEvidencePerLoad: raw.noticeVisualEvidencePerLoad as boolean,
     concordantRejections: raw.concordantRejections as number,
+    ...(withFirstLayer ? {
+      substituteLoads: [...(raw.substituteLoads as SubstituteLoads)] as unknown as SubstituteLoads,
+      substituteCountedInL2: raw.substituteCountedInL2 as boolean,
+      rejectBehindConfigure: raw.rejectBehindConfigure as boolean,
+      substituteExclusionExplained: raw.substituteExclusionExplained as boolean,
+      substituteExclusionScope: raw.substituteExclusionScope as PublicAuditSingleScoreSubstituteScopeV1,
+    } : {}),
   };
-  const facts = { ...consentInputs, consentNotice: context.consentNotice };
+  const facts = { ...consentInputs, consentNotice: context.consentNotice, consentChoice: context.consentChoice };
+  // Dos rechazos concordantes solo con la segunda carga publicada que los reprodujo, y al revés.
+  if ((consentInputs.concordantRejections >= 2) !== publicAuditConsentChoiceRejectionReproducedV2(context.consentChoice)) invalid();
   const expected = publishPublicAuditSingleScoreV1({
     essentialObservation: context.essentialObservation,
     consentResolved: context.consentStageStatus === "applicable" || context.consentStageStatus === "not_applicable" ||
@@ -226,6 +369,37 @@ export function parsePublicAuditPublishedSingleScoreV1(
   if (appliedCap !== null) validateCap(appliedCap, context, facts);
   validateConsentCaps(appliedCap, context, facts);
   return expected;
+}
+
+function isFirstLayerInputs(raw: Record<string, unknown>): boolean {
+  const loads = raw.substituteLoads;
+  return Array.isArray(loads) && loads.length === 2 &&
+    loads.every((load) => (PUBLIC_AUDIT_SINGLE_SCORE_SUBSTITUTE_RESULTS_V1 as readonly unknown[]).includes(load)) &&
+    typeof raw.substituteCountedInL2 === "boolean" && typeof raw.rejectBehindConfigure === "boolean" &&
+    typeof raw.substituteExclusionExplained === "boolean" &&
+    (PUBLIC_AUDIT_SINGLE_SCORE_SUBSTITUTE_SCOPES_V1 as readonly unknown[]).includes(raw.substituteExclusionScope);
+}
+
+function validateFirstLayer(
+  control: PublicAuditSingleScoreControlV1,
+  context: PublicAuditSingleScoreReportContextV1,
+  facts: PublicAuditSingleScoreConsentFactsV1,
+  l2Failed: boolean,
+): void {
+  const substitute = publicAuditSingleScoreSubstituteInputsV1(context.consentChoice, context.consentNotice);
+  // Las entradas publicadas son las que se derivan de `consentChoice`, no otras.
+  if (!sameJson(facts.substituteLoads, substitute.substituteLoads) ||
+      facts.substituteCountedInL2 !== substitute.substituteCountedInL2 ||
+      facts.substituteExclusionExplained !== substitute.substituteExclusionExplained ||
+      facts.substituteExclusionScope !== substitute.substituteExclusionScope) invalid();
+  const expected = publicAuditSingleScoreFirstLayerVerdictV1({
+    consentNotice: context.consentNotice, consentStageStatus: context.consentStageStatus,
+    concordantRejections: facts.concordantRejections, substituteLoads: facts.substituteLoads!,
+    substituteCountedInL2: facts.substituteCountedInL2!, rejectBehindConfigure: facts.rejectBehindConfigure!,
+    substituteExclusionExplained: facts.substituteExclusionExplained!,
+    substituteExclusionScope: facts.substituteExclusionScope!, l2Failed,
+  });
+  if (!sameJson(control, { controlId: "L4", ...expected })) invalid();
 }
 
 function validateDeductions(
@@ -245,6 +419,7 @@ function validateDeductions(
       if (control.status !== "not_evaluated") invalid();
       continue;
     }
+    if (control.controlId === "L4") validateFirstLayer(control, context, facts, deductions.has("L2"));
     if (Object.hasOwn(PRIVACY_LEGAL_CONTROLS_V3, control.controlId)) {
       const deduction = deductions.get(control.controlId as PrivacyLegalControlIdV3);
       if (deduction === undefined ? control.status === "failed" : control.status !== "failed" || control.deduction !== deduction) {
