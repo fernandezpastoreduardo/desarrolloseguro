@@ -18,9 +18,9 @@ const SYNTHETIC_CURATED: readonly PrivacyTrackerCuratedEntry[] = [
 ];
 
 describe("curated tracker data v1", () => {
-  it("contains between 15 and 25 providers with unique ids", () => {
+  it("contains between 15 and 35 providers with unique ids", () => {
     expect(PRIVACY_TRACKER_CURATED_V1.length).toBeGreaterThanOrEqual(15);
-    expect(PRIVACY_TRACKER_CURATED_V1.length).toBeLessThanOrEqual(25);
+    expect(PRIVACY_TRACKER_CURATED_V1.length).toBeLessThanOrEqual(35);
     const ids = PRIVACY_TRACKER_CURATED_V1.map((entry) => entry.providerId);
     expect(new Set(ids).size).toBe(ids.length);
   });
@@ -28,7 +28,7 @@ describe("curated tracker data v1", () => {
   it("has official https sources, the review date and normalized hostnames", () => {
     for (const entry of PRIVACY_TRACKER_CURATED_V1) {
       expect(entry.sourceUrl.startsWith("https://")).toBe(true);
-      expect(["2026-12-16", "2026-12-21", "2026-12-22", "2026-12-23"]).toContain(entry.sourceVerifiedAt);
+      expect(["2026-12-16", "2026-12-21", "2026-12-22", "2026-12-23", "2026-12-25"]).toContain(entry.sourceVerifiedAt);
       // Una entrada solo de primera parte (sin host de proveedor) debe declarar al menos un nombre de primera parte.
       expect(entry.hostnames.length > 0 || entry.firstPartyNames.length > 0, entry.providerId).toBe(true);
       for (const hostname of entry.hostnames) {

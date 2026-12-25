@@ -128,13 +128,14 @@ describe("buildBrowserStateModel edge cases", () => {
     expect(browserProviderName("google-tag-manager")).toBe("Google Tag Manager");
   });
 
-  it("names all fifteen curated providers, never with their raw identifier", () => {
+  it("names every listed curated provider, never with their raw identifier", () => {
     const curatedIds = [
       "google-analytics", "google-tag-manager", "google-ads", "meta-pixel", "tiktok-pixel", "linkedin-insight",
       "microsoft-clarity", "matomo-cloud", "hubspot", "pinterest-tag", "criteo", "taboola", "outbrain",
       "adobe-analytics", "yandex-metrica",
+      "permutive", "marfeel", "comscore", "sensic", "metricool", "cloudflare-web-analytics",
     ];
-    expect(curatedIds).toHaveLength(15);
+    expect(curatedIds).toHaveLength(21);
     for (const id of curatedIds) {
       expect(browserProviderName(id)).not.toBe(id);
     }

@@ -19,6 +19,12 @@ const PROVIDER_NAMES: ReadonlyMap<string, string> = new Map<string, string>([
   ["outbrain", "Outbrain"],
   ["adobe-analytics", "Adobe Analytics"],
   ["yandex-metrica", "Yandex Metrica"],
+  ["permutive", "Permutive"],
+  ["marfeel", "Marfeel"],
+  ["comscore", "Comscore"],
+  ["sensic", "SENSIC"],
+  ["metricool", "Metricool"],
+  ["cloudflare-web-analytics", "Cloudflare Web Analytics"],
 ]);
 
 /** Nombre visible de un proveedor publicado por su identificador; desconocido → el propio identificador. */
