@@ -17,6 +17,7 @@ const page = (rejectStyle: string, checked: string, privacy: string) => `<!docty
 <label><input type="checkbox" ${checked}> Marketing</label>
 <label><input type="checkbox"> Estadísticas</label>
 <button style="${FILLED}">Aceptar todo</button> <button style="${rejectStyle}">Rechazar todo</button>
+<button>Ver nuestros 889 socios</button>
 </div><main><h1>Portada</h1><a href="${privacy}">Política de privacidad</a></main></body></html>`;
 
 const chromiumLaunches = await chromium.launch().then(async (browser) => (await browser.close(), true), () => false);
@@ -73,11 +74,11 @@ describe.skipIf(!chromiumLaunches)("Transparencia en Chromium real: banco local"
 
     expect(result.states).toMatchObject({
       "TR-A1": "not_detected", "TR-A2": "detected", "TR-B1": "not_detected", "TR-B2": "detected", "TR-B3": "detected",
-      "TR-B4": "not_measured", "TR-D1": "not_measured", "TR-D2": "not_measured",
+      "TR-B4": "not_detected", "TR-C1": "detected", "TR-D1": "not_measured", "TR-D2": "not_measured",
     });
-    expect(result.declaration!.partnerCounts).toEqual({ panel: 1234, tcfString: null });
-    // La observación más las dos cargas del primer ancho, que ya confirman la diferencia.
-    expect(result.requested.filter((url) => url === "/")).toHaveLength(3);
+    expect(result.declaration!.partnerCounts).toEqual({ panel: 889, tcfString: null });
+    // La carga inicial y una sola carga adicional, a los dos anchos cada una.
+    expect(result.requested.filter((url) => url === "/")).toHaveLength(2);
     expect(result.thirdPartyRequests).toEqual([]);
   });
 
@@ -87,7 +88,7 @@ describe.skipIf(!chromiumLaunches)("Transparencia en Chromium real: banco local"
     expect(result.states).toMatchObject({
       "TR-A2": "not_detected", "TR-B2": "not_detected", "TR-B3": "not_detected",
     });
-    // Descartar la diferencia exige las dos cargas de cada ancho.
-    expect(result.requested.filter((url) => url === "/")).toHaveLength(5);
+    // Sin diferencia en la carga inicial no hay nada que confirmar: no se vuelve a cargar.
+    expect(result.requested.filter((url) => url === "/")).toHaveLength(1);
   });
 });

@@ -1,56 +1,91 @@
 /**
- * Comprobaciones de Transparencia que necesitan cargas propias, en contextos nuevos y con la misma puerta de peticiones:
- * el enlace a la política (`TR-A2`, solo del mismo sitio) y el tamaño y formato de aceptar frente a rechazar (`TR-B3`,
- * dos cargas independientes por cada ancho). No pulsan nada. Lo que no se llega a comprobar queda `null`.
+ * Comprobaciones de Transparencia posteriores a la lectura de la carga, sin pulsar nada:
+ * - `TR-A2`: pide el documento de la política (mismo origen) desde la propia página. No es una carga de página.
+ * - `TR-B3`: compara aceptar y rechazar a 390 y 1440 px en la carga inicial y, solo si ahí hay diferencia, en una única
+ *   carga adicional. Cada ancho queda así confirmado en dos cargas independientes.
+ * Lo que no se llega a comprobar queda `null`.
  */
 import type { BrowserContext, Locator, Page } from "playwright";
 
 export type PublicAuditV2TransparencyControl = { role: "button" | "link"; text: string };
 export type PublicAuditV2TransparencyProbeInput = {
-  /** `truncated`: la carga agotó su cupo de peticiones o bytes, así que lo visto puede estar incompleto. */
-  openContext(viewport: { width: number; height: number }): Promise<{ context: BrowserContext; truncated(): boolean }>;
-  targetUrl: string;
+  /** Página de la carga inicial, con el aviso abierto. */
+  page: Page;
+  /** Contexto de la única carga adicional. `truncated`: agotó su cupo, así que lo visto puede estar incompleto. */
+  openContext(): Promise<{ context: BrowserContext; truncated(): boolean }>;
   /** `null`: no hay enlace que comprobar. */
   privacyUrl: string | null;
-  /** `null`: no hay aceptar y rechazar en la primera capa que comparar. */
+  /** `null`: no hay aviso con aceptar y rechazar en la primera capa que comparar. */
   controls: { accept: PublicAuditV2TransparencyControl; reject: PublicAuditV2TransparencyControl } | null;
   budgetMs: number;
   signal: AbortSignal;
 };
 
+type Controls = NonNullable<PublicAuditV2TransparencyProbeInput["controls"]>;
+type Profiles = (boolean | null)[];
+
 const VIEWPORTS = [{ width: 390, height: 844 }, { width: 1440, height: 900 }] as const;
-const LOADS_PER_VIEWPORT = 2;
-const MAX_LOAD_MS = 10_000;
+const MAX_STEP_MS = 10_000;
+const RESIZE_SETTLE_MS = 300;
 /** Respuestas que pueden ser un bloqueo a nuestro navegador y no un documento roto. */
-const BLOCKED_STATUSES: ReadonlySet<number> = new Set([401, 403, 407, 429, 451, 503]);
+const BLOCKED_STATUSES: readonly number[] = [401, 403, 407, 429, 451, 503];
 
 export async function probePublicAuditV2Transparency(input: PublicAuditV2TransparencyProbeInput): Promise<{
   privacyResponse: "ok" | "failed" | null;
   rejectLessVisible: boolean | null;
 }> {
   const deadline = performance.now() + input.budgetMs;
-  const remaining = () => Math.min(MAX_LOAD_MS, deadline - performance.now());
-  const privacyResponse = input.privacyUrl === null ? null : await inContext(input, VIEWPORTS[1], remaining,
-    (page, timeout) => checkDocument(page, input.privacyUrl!, timeout));
-  const controls = input.controls;
-  return { privacyResponse, rejectLessVisible: controls === null ? null : await compareControls(input, controls, remaining) };
+  const remaining = () => Math.max(0, Math.min(MAX_STEP_MS, deadline - performance.now()));
+  // El enlace primero: usa el cupo abierto para la carga inicial, antes de que la comparación abra el suyo.
+  const privacyResponse = input.privacyUrl === null || remaining() === 0 || input.signal.aborted
+    ? null
+    : await checkDocument(input.page, input.privacyUrl, remaining()).catch(() => null);
+  const rejectLessVisible = input.controls === null ? null : await compareControls(input, input.controls, remaining);
+  return { privacyResponse, rejectLessVisible };
 }
 
-async function inContext<T>(
+async function checkDocument(page: Page, url: string, timeout: number): Promise<"ok" | "failed" | null> {
+  return page.evaluate(async ({ address, limit, blocked }) => {
+    // Sin credenciales: la comprobación no escribe ni envía cookies.
+    const response = await fetch(address, { credentials: "omit", signal: AbortSignal.timeout(limit) });
+    if (blocked.includes(response.status)) return null;
+    if (response.status >= 400) return "failed";
+    return (await response.text()).trim() === "" ? "failed" : "ok";
+  }, { address: url, limit: Math.ceil(timeout), blocked: [...BLOCKED_STATUSES] });
+}
+
+/** `true` si en algún ancho rechazar se ve menos en las dos cargas; `false` solo si se descarta en ambos anchos. */
+async function compareControls(
   input: PublicAuditV2TransparencyProbeInput,
-  viewport: { width: number; height: number },
+  controls: Controls,
   remaining: () => number,
-  work: (page: Page, timeout: number) => Promise<T>,
-): Promise<T | null> {
-  const timeout = remaining();
-  if (timeout <= 0 || input.signal.aborted) return null;
+): Promise<boolean | null> {
+  const initial = await measureProfiles(input.page, controls, remaining).catch(() => null);
+  if (initial === null) return null;
+  // Sin diferencia en la carga inicial ninguna confirmación puede detectarla: no se vuelve a cargar.
+  if (!initial.includes(true)) return initial.every((result) => result === false) ? false : null;
+  const second = await loadAgain(input, controls, remaining);
+  if (second === null) return null;
+  const pairs = initial.map((result, index) => [result, second[index]]);
+  if (pairs.some(([first, repeated]) => first === true && repeated === true)) return true;
+  return pairs.every(([first, repeated]) => first === false && repeated === false) ? false : null;
+}
+
+async function loadAgain(
+  input: PublicAuditV2TransparencyProbeInput,
+  controls: Controls,
+  remaining: () => number,
+): Promise<Profiles | null> {
+  if (remaining() === 0 || input.signal.aborted) return null;
   let context: BrowserContext | undefined;
   try {
-    const opened = await input.openContext(viewport);
+    const opened = await input.openContext();
     context = opened.context;
-    const result = await work(await context.newPage(), timeout);
-    // Una carga recortada no afirma nada: sin estilos o sin contenido parecería un defecto del sitio.
-    return opened.truncated() ? null : result;
+    const page = await context.newPage();
+    await page.goto(input.page.url(), { waitUntil: "load", timeout: remaining() });
+    const profiles = await measureProfiles(page, controls, remaining);
+    // Una carga recortada no afirma nada: sin estilos parecería un defecto del sitio.
+    return opened.truncated() ? null : profiles;
   } catch {
     return null;
   } finally {
@@ -58,41 +93,27 @@ async function inContext<T>(
   }
 }
 
-async function checkDocument(page: Page, url: string, timeout: number): Promise<"ok" | "failed" | null> {
-  const response = await page.goto(url, { waitUntil: "load", timeout });
-  if (response === null || BLOCKED_STATUSES.has(response.status())) return null;
-  if (response.status() >= 400) return "failed";
-  // Un PDF u otro tipo que no es HTML cuenta como documento servido.
-  if (!(response.headers()["content-type"] ?? "").includes("html")) return "ok";
-  return (await page.locator("body").innerText({ timeout })).trim() === "" ? "failed" : "ok";
-}
-
-/** `true` si en algún ancho rechazar se ve menos en las dos cargas; `false` solo si las cuatro cargas lo descartan. */
-async function compareControls(
-  input: PublicAuditV2TransparencyProbeInput,
-  controls: NonNullable<PublicAuditV2TransparencyProbeInput["controls"]>,
-  remaining: () => number,
-): Promise<boolean | null> {
-  let complete = true;
-  for (const viewport of VIEWPORTS) {
-    const loads: (boolean | null)[] = [];
-    for (let load = 0; load < LOADS_PER_VIEWPORT; load += 1) {
-      loads.push(await inContext(input, viewport, remaining, async (page, timeout) => {
-        await page.goto(input.targetUrl, { waitUntil: "load", timeout });
-        return rejectIsLessVisible(page, controls, timeout);
-      }));
+/** Compara a cada ancho sin recargar y deja la página con el tamaño que tenía. */
+async function measureProfiles(page: Page, controls: Controls, remaining: () => number): Promise<Profiles> {
+  const original = page.viewportSize();
+  const results: Profiles = [];
+  try {
+    for (const viewport of VIEWPORTS) {
+      if (remaining() === 0) {
+        results.push(null);
+        continue;
+      }
+      await page.setViewportSize(viewport);
+      await page.waitForTimeout(RESIZE_SETTLE_MS);
+      results.push(await rejectIsLessVisible(page, controls, remaining()));
     }
-    if (loads.every((result) => result === true)) return true;
-    complete &&= loads.every((result) => result === false);
+  } finally {
+    if (original !== null) await page.setViewportSize(original);
   }
-  return complete ? false : null;
+  return results;
 }
 
-async function rejectIsLessVisible(
-  page: Page,
-  { accept, reject }: NonNullable<PublicAuditV2TransparencyProbeInput["controls"]>,
-  timeout: number,
-): Promise<boolean | null> {
+async function rejectIsLessVisible(page: Page, { accept, reject }: Controls, timeout: number): Promise<boolean | null> {
   const [accepting, rejecting] = [await measure(page, accept, timeout), await measure(page, reject, timeout)];
   if (accepting === null || rejecting === null) return null;
   return (accepting.filled && !rejecting.filled) || rejecting.area < accepting.area / 2;
@@ -100,12 +121,11 @@ async function rejectIsLessVisible(
 
 /** Área y formato de un control, solo si hay exactamente uno visible con ese nombre. */
 async function measure(page: Page, control: PublicAuditV2TransparencyControl, timeout: number) {
-  const inFrames = () => page.frames().map((frame) =>
-    frame.getByRole(control.role, { name: control.text, exact: true }).filter({ visible: true }));
   await page.getByRole(control.role, { name: control.text, exact: true }).first()
-    .waitFor({ state: "visible", timeout: Math.min(timeout, 3_000) }).catch(() => undefined);
+    .waitFor({ state: "visible", timeout: Math.max(1, Math.min(timeout, 3_000)) }).catch(() => undefined);
   const found: Locator[] = [];
-  for (const locator of inFrames()) {
+  for (const frame of page.frames()) {
+    const locator = frame.getByRole(control.role, { name: control.text, exact: true }).filter({ visible: true });
     for (let index = 0; index < await locator.count(); index += 1) found.push(locator.nth(index));
   }
   if (found.length !== 1) return null;

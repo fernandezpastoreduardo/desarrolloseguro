@@ -72,6 +72,7 @@ export const TRANSPARENCY_SIGNAL_TITLES: Readonly<Record<PublicAuditTransparency
   "TR-B2": "Hay opciones ya activadas",
   "TR-B3": "El botón de rechazar se ve menos",
   "TR-B4": "Hay que aceptar el seguimiento o pagar",
+  "TR-C1": "Muchos socios declarados",
   "TR-C2": "Socios sin finalidad declarada",
   "TR-D1": "No se identifica al responsable en el aviso",
   "TR-D2": "El aviso no explica para qué usa los datos",
@@ -88,7 +89,9 @@ export const TRANSPARENCY_SIGNAL_TEXTS = {
     ? "El panel presenta 1 finalidad activada antes de elegir."
     : `El panel presenta ${count} finalidades activadas antes de elegir.`,
   "TR-B3": "Aceptar y rechazar no se presentan con el mismo tamaño o formato.",
-  "TR-B4": "No hemos localizado una opción gratuita sin seguimiento en el recorrido analizado.",
+  "TR-B4": "En el primer paso del aviso, rechazar es de pago y no hemos visto una opción gratuita.",
+  // TEXTO PENDIENTE (dictamen #43): el literal para N socios está en el dictamen y se aplica aparte. Provisional y neutro.
+  "TR-C1": (count: number) => `El aviso declara ${count} socios.`,
   "TR-C2": (count: number) => count === 1 ? "1 socio figura sin ninguna finalidad." : `${count} socios figuran sin ninguna finalidad.`,
   "TR-D1": "En el aviso examinado no figura quién responde del sitio.",
   "TR-D2": "No hemos localizado las finalidades en el aviso examinado.",

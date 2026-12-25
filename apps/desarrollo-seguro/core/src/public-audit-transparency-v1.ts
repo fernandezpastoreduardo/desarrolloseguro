@@ -6,23 +6,41 @@
 
 export const PUBLIC_AUDIT_TRANSPARENCY_VERSION_V1 = "public-audit-transparency-v1" as const;
 
-/** `TR-C1` (número de socios) no está: es un dato informativo sin puntos. */
 export const PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1 = [
-  "TR-A1", "TR-A2", "TR-A3", "TR-A4", "TR-B1", "TR-B2", "TR-B3", "TR-B4", "TR-C2", "TR-D1", "TR-D2",
+  "TR-A1", "TR-A2", "TR-A3", "TR-A4", "TR-B1", "TR-B2", "TR-B3", "TR-B4", "TR-C1", "TR-C2", "TR-D1", "TR-D2",
 ] as const;
 export type PublicAuditTransparencySignalCodeV1 = (typeof PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1)[number];
 
-export const PUBLIC_AUDIT_TRANSPARENCY_POINTS_V1: Readonly<Record<PublicAuditTransparencySignalCodeV1, number>> = {
+/** Puntos fijos. `TR-C1` va por tramos según el número de socios. */
+export const PUBLIC_AUDIT_TRANSPARENCY_POINTS_V1: Readonly<Record<Exclude<PublicAuditTransparencySignalCodeV1, "TR-C1">, number>> = {
   "TR-A1": 20, "TR-A2": 15, "TR-A3": 10, "TR-A4": 5, "TR-B1": 25, "TR-B2": 15, "TR-B3": 10, "TR-B4": 25,
   "TR-C2": 5, "TR-D1": 10, "TR-D2": 5,
 };
 
+/**
+ * Socios declarados (decisión del 2026-12-25, dictamen #43): más de `above` socios resta `points`. Son criterio interno
+ * del método, no un límite legal.
+ */
+export const PUBLIC_AUDIT_TRANSPARENCY_PARTNER_TIERS_V1 = [
+  { above: 800, points: 30 }, { above: 500, points: 20 }, { above: 250, points: 10 },
+] as const;
+const PARTNERS_WITHOUT_POINTS = PUBLIC_AUDIT_TRANSPARENCY_PARTNER_TIERS_V1[2].above;
+
+/**
+ * El techo de C es la suma de sus señales: no recorta. El techo conjunto de las prácticas que empujan a aceptar (B) y el
+ * número de socios está propuesto en la spec y sin aprobar, así que no se aplica.
+ */
 export const PUBLIC_AUDIT_TRANSPARENCY_FAMILIES_V1 = [
   { family: "A", ceiling: 25, codes: ["TR-A1", "TR-A2", "TR-A3", "TR-A4"] },
   { family: "B", ceiling: 40, codes: ["TR-B1", "TR-B2", "TR-B3", "TR-B4"] },
-  { family: "C", ceiling: 5, codes: ["TR-C2"] },
+  { family: "C", ceiling: 35, codes: ["TR-C1", "TR-C2"] },
   { family: "D", ceiling: 15, codes: ["TR-D1", "TR-D2"] },
 ] as const;
+
+function pointsOf({ code, count }: PublicAuditTransparencySignalV1): number {
+  if (code !== "TR-C1") return PUBLIC_AUDIT_TRANSPARENCY_POINTS_V1[code];
+  return PUBLIC_AUDIT_TRANSPARENCY_PARTNER_TIERS_V1.find(({ above }) => count! > above)?.points ?? 0;
+}
 
 export const PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_STATES_V1 = [
   "detected", "not_detected", "not_applicable", "not_measured",
@@ -34,7 +52,7 @@ export type PublicAuditTransparencySignalV1 = {
   state: PublicAuditTransparencySignalStateV1;
   /** Solo en `TR-B1` detectada. `reject: null`: no está en la primera capa y no se han contado sus clics. */
   clicks?: { accept: number; reject: number | null; rejectOnFirstLayer: boolean };
-  /** Solo en `TR-B2` (finalidades activadas) y `TR-C2` (socios sin finalidad) detectadas. */
+  /** Solo en `TR-B2` (finalidades activadas), `TR-C1` (socios declarados) y `TR-C2` (sin finalidad) detectadas. */
   count?: number;
 };
 
@@ -88,13 +106,13 @@ export function calculatePublicAuditTransparencyV1(
   const applied = PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.filter((code) => detected.has(code) && !repeated(code));
   const subtracted = PUBLIC_AUDIT_TRANSPARENCY_FAMILIES_V1.reduce((total, { ceiling, codes }) => {
     const points = applied.filter((code) => (codes as readonly string[]).includes(code))
-      .reduce((sum, code) => sum + PUBLIC_AUDIT_TRANSPARENCY_POINTS_V1[code], 0);
+      .reduce((sum, code) => sum + pointsOf(detected.get(code)!), 0);
     return total + Math.min(points, ceiling);
   }, 0);
   const observed = signals.some(({ state }) => state === "detected" || state === "not_detected");
   const resolved = signals.filter(({ state }) => state !== "not_measured").length;
   return {
-    score: observed ? 100 - subtracted : null,
+    score: observed ? Math.max(0, 100 - subtracted) : null,
     provisional: resolved < signals.length,
     coverage: { resolved, total: signals.length },
     applied,
@@ -119,10 +137,10 @@ export function parsePublicAuditTransparencyMeasurementV1(input: unknown): Publi
 function parseSignal(input: unknown, code: PublicAuditTransparencySignalCodeV1): PublicAuditTransparencySignalV1 {
   const state = isRecord(input) ? input.state : null;
   if (!isOneOf(PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_STATES_V1, state)) invalid();
-  const detail = state !== "detected" ? null : code === "TR-B1" ? "clicks" : code === "TR-B2" || code === "TR-C2" ? "count" : null;
+  const detail = state !== "detected" ? null : code === "TR-B1" ? "clicks" : code === "TR-B2" || code === "TR-C1" || code === "TR-C2" ? "count" : null;
   const value = record(input, detail === null ? ["code", "state"] : ["code", "state", detail]);
   if (value.code !== code) invalid();
-  if (detail === "count") return { code, state, count: integer(value.count, 1) };
+  if (detail === "count") return { code, state, count: integer(value.count, code === "TR-C1" ? PARTNERS_WITHOUT_POINTS + 1 : 1) };
   if (detail === "clicks") {
     const clicks = record(value.clicks, ["accept", "reject", "rejectOnFirstLayer"]);
     if (typeof clicks.rejectOnFirstLayer !== "boolean") invalid();

@@ -17,14 +17,14 @@ describe("presentador de Transparencia (spec TR1)", () => {
   it("presenta nota propia, cobertura, señales y categorías con recuentos", () => {
     const model = selectTransparency(report(TRANSPARENCY_CASES.full()))!;
 
-    // A3 10 + B (25 + 15 = 40) + C2 5.
+    // A3 10 + B (25 + 15 = 40) + C (790 socios 20 + C2 5 = 25).
     expect(model).toMatchObject({
-      score: "45 de 100", provisional: true, state: "incomplete", coverage: "9 de 11 comprobaciones resueltas.",
+      score: "25 de 100", provisional: true, state: "incomplete", coverage: "10 de 12 comprobaciones resueltas.",
       partnerLines: ["Socios en el panel del aviso: 812.", "Socios en la señal TCF del sitio: 790."],
       notes: ["La lista puede estar incompleta: no tenemos información de 3 de 812 socios."],
       source: expect.stringContaining("aviso de consentimiento de este sitio"),
     });
-    expect(model.signals.map(({ code }) => code)).toEqual(["TR-A3", "TR-B1", "TR-B2", "TR-C2"]);
+    expect(model.signals.map(({ code }) => code)).toEqual(["TR-A3", "TR-B1", "TR-B2", "TR-C1", "TR-C2"]);
     expect(model.signals[1]!.text).toBe("Aceptar: 1 clic. Rechazar: 3 clics.");
     expect(model.data[0]).toMatchObject({ label: "Tu dirección IP", declared: "2 de 812 socios lo declaran" });
     expect(model.data.at(-1)!.label).toBe("Categoría no reconocida (número 99)");
@@ -55,5 +55,20 @@ describe("presentador de Transparencia (spec TR1)", () => {
       copy.TRANSPARENCY_SIGNAL_TEXTS["TR-B1"](1, 3), copy.TRANSPARENCY_SIGNAL_TEXTS["TR-B2"](2), copy.TRANSPARENCY_SIGNAL_TEXTS["TR-C2"](2),
     ]);
     expect(texts).not.toMatch(/ilegal|vende datos|abusiv|engañ|dark pattern|cumpl|sanci|€|GVL|proveedores TCF/iu);
+  });
+});
+
+describe("presentador de Transparencia: socios y pago", () => {
+  it("dice cuántos socios declara y que rechazar es de pago, sin hablar de límites legales ni de medias", () => {
+    const measurement = TRANSPARENCY_CASES.clean();
+    measurement.signals = measurement.signals.map((signal) => signal.code === "TR-C1"
+      ? { code: "TR-C1", state: "detected", count: 889 }
+      : signal.code === "TR-B4" ? { code: "TR-B4", state: "detected" } : signal);
+    const texts = selectTransparency(report(measurement))!.signals.map(({ text }) => text);
+    expect(texts).toEqual([
+      "En el primer paso del aviso, rechazar es de pago y no hemos visto una opción gratuita.",
+      "El aviso declara 889 socios.",
+    ]);
+    expect(texts.join(" ")).not.toMatch(/legal|máximo|límite|media|permitid/iu);
   });
 });

@@ -42,6 +42,7 @@ function signalText(signal: PublicAuditTransparencySignalV1): string {
   switch (signal.code) {
     case "TR-B1": return TEXTS["TR-B1"](signal.clicks!.accept, signal.clicks!.reject);
     case "TR-B2": return TEXTS["TR-B2"](signal.count!);
+    case "TR-C1": return TEXTS["TR-C1"](signal.count!);
     case "TR-C2": return TEXTS["TR-C2"](signal.count!);
     default: return TEXTS[signal.code];
   }

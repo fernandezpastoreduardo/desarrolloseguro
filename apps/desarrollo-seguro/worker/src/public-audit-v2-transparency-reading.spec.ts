@@ -23,7 +23,6 @@ const facts = (changes: Partial<PublicAuditV2TransparencyPageFacts> = {}): Publi
   privacyResponse: null,
   firstLayerToggles: null,
   rejectLessVisible: null,
-  panelPartnerCount: null,
   ...changes,
 });
 const states = ({ signals }: PublicAuditTransparencyMeasurementV1) =>
@@ -38,7 +37,7 @@ describe("medición de Transparencia a partir de lo leído en la carga", () => {
     expect(states(result)).toEqual({
       "TR-A1": "not_detected", "TR-A2": "not_measured", "TR-A3": "not_measured", "TR-A4": "not_measured",
       "TR-B1": "detected", "TR-B2": "not_measured", "TR-B3": "not_applicable", "TR-B4": "not_measured",
-      "TR-C2": "not_measured", "TR-D1": "not_measured", "TR-D2": "not_measured",
+      "TR-C1": "not_measured", "TR-C2": "not_measured", "TR-D1": "not_measured", "TR-D2": "not_measured",
     });
     expect(parsePublicAuditTransparencyMeasurementV1(result)).toEqual(result);
   });
@@ -140,11 +139,30 @@ describe("medición de Transparencia: A2, B2, B3 y número del panel", () => {
     expect(signal({ rejectLessVisible: true }, "TR-B3")!.state).toBe("not_applicable");
   });
 
-  it("publica el número de socios del panel aunque no haya cadena TC", () => {
-    const result = readPublicAuditV2Transparency(facts({ panelPartnerCount: 812 }));
-    expect(result.declaration).toEqual({ partnerCounts: { panel: 812, tcfString: null }, listStatus: "unreadable", list: null });
+  it("toma el número de socios del aviso de la lectura de la primera capa (consentNotice)", () => {
+    const notice = [...both.controlNodes, control("Ver nuestros 889 socios")];
+    const result = readPublicAuditV2Transparency(facts({ controlNodes: notice }));
+    expect(result.declaration).toEqual({ partnerCounts: { panel: 889, tcfString: null }, listStatus: "unreadable", list: null });
+    expect(result.signals.find(({ code }) => code === "TR-C1")).toEqual({ code: "TR-C1", state: "detected", count: 889 });
     expect(parsePublicAuditTransparencyMeasurementV1(result)).toEqual(result);
-    const withString = readPublicAuditV2Transparency(facts({ panelPartnerCount: 812, tcString: transparencyTestTcString([755]) }));
-    expect(withString.declaration!.partnerCounts).toEqual({ panel: 812, tcfString: 1 });
+  });
+
+  it("TR-C1 usa la cifra menor y con 250 o menos no detecta", () => {
+    const notice = [...both.controlNodes, control("Ver nuestros 889 socios")];
+    const lower = readPublicAuditV2Transparency(facts({ controlNodes: notice, tcString: transparencyTestTcString([755]) }));
+    expect(lower.declaration!.partnerCounts).toEqual({ panel: 889, tcfString: 1 });
+    expect(lower.signals.find(({ code }) => code === "TR-C1")!.state).toBe("not_detected");
+    expect(signal({ controlNodes: [...both.controlNodes, control("250 socios")] }, "TR-C1")!.state).toBe("not_detected");
+    expect(signal(both, "TR-C1")!.state).toBe("not_measured");
+  });
+
+  it("TR-B4: rechazar en la primera capa es de pago", () => {
+    const paid = { controlNodes: [control("Aceptar todas"), control("Pagar y rechazar"), control("Configurar")],
+      rejectWordingVisible: true };
+    expect(signal(paid, "TR-B4")!.state).toBe("detected");
+    expect(signal(paid, "TR-B1")!.state).toBe("not_measured");
+    expect(signal(paid, "TR-B3")!.state).toBe("not_applicable");
+    expect(signal({ ...paid, pageComplete: false }, "TR-B4")!.state).toBe("not_measured");
+    expect(signal(both, "TR-B4")!.state).toBe("not_detected");
   });
 });

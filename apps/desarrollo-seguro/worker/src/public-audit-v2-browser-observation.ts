@@ -6,7 +6,11 @@ import { COOKIELESS_REPEAT_BUDGET_MS } from "./public-audit-v2-cookieless-repeat
 import type { PublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import { probePublicAuditV2Transparency } from "./public-audit-v2-transparency-probes.js";
 import { readPublicAuditV2TransparencyPage, watchPublicAuditV2SiteVendorList } from "./public-audit-v2-transparency-page.js";
-import { publicAuditV2TransparencyControls, readPublicAuditV2Transparency } from "./public-audit-v2-transparency-reading.js";
+import {
+  publicAuditV2TransparencyControls,
+  readPublicAuditV2Transparency,
+  type PublicAuditV2TransparencyPageFacts,
+} from "./public-audit-v2-transparency-reading.js";
 import { COOKIELESS_AFTER_REJECT_BUDGET_MS } from "./public-audit-v2-cookieless-after-reject.js";
 import type { PrivacyBrowserRequestLedger } from "./privacy-browser-request-recorder.js";
 import {
@@ -179,8 +183,14 @@ type StopReason = { deadlineExceeded: boolean; budgetExceeded: boolean };
 
 const defaultLauncher: BrowserLauncher = (options) => chromium.launch(options);
 
-/** Tiempo de las cargas propias de Transparencia (enlace de privacidad y comparación de botones), solo con bandera. */
+/** Tiempo para el enlace de privacidad, la comparación de botones y su única carga adicional, solo con bandera. */
 const TRANSPARENCY_PROBE_BUDGET_MS = 25_000;
+
+/** Lo leído de la carga, a la espera de las comprobaciones posteriores. No sale del ejecutor. */
+type PublicAuditV2TransparencyReading = {
+  privacyUrl: string | null;
+  facts: Omit<PublicAuditV2TransparencyPageFacts, "observedAt" | "privacyResponse" | "rejectLessVisible">;
+};
 
 /**
  * Observa la portada en un contexto nuevo, sin interactuar con ningún elemento.
@@ -314,42 +324,17 @@ export async function observePublicAuditV2BeforeChoice(
       // Un fallo de lectura de esta captura no falla la observación: viaja como fallo cerrado de la etapa.
       consentStageCapture = await captureConsentStageForLoad({ page, context, snapshot, signal: stop.signal });
     }
-    let transparency: PublicAuditTransparencyMeasurementV1 | undefined;
+    let transparencyReading: PublicAuditV2TransparencyReading | undefined;
     if (vendorListWatch !== undefined) {
       // Los nodos de control son los mismos que captura la etapa de consentimiento; sin su bandera, se capturan aquí.
       const captured = consentStageCapture ?? await captureConsentStageForLoad({ page, context, snapshot, signal: stop.signal });
-      const controlNodes = "controlNodes" in captured ? captured.controlNodes : null;
-      const { privacyUrl, ...reading } = await readPublicAuditV2TransparencyPage(page);
-      const transparencyStages = new CookielessAuxStages();
-      gate.enterAuxiliaryBudget(transparencyStages);
-      let probed: Awaited<ReturnType<typeof probePublicAuditV2Transparency>>;
-      try {
-        probed = await probePublicAuditV2Transparency({
-          // Cada carga abre su cupo; el agregado de la clase limita la suma de todas.
-          openContext: async (viewport) => {
-            const quota = transparencyStages.openStage();
-            const opened = await createGatedObservationContext(browser, {
-              viewport, gate, ledger, onBlocked: () => undefined, onCreated: (created) => session.attachExtraContext(created),
-            });
-            return { context: opened, truncated: () => quota.exhausted };
-          },
-          targetUrl: page.url(),
-          privacyUrl,
-          controls: publicAuditV2TransparencyControls(controlNodes),
-          budgetMs: auxProbeBudgetMs(TRANSPARENCY_PROBE_BUDGET_MS, performance.now() - startedAt),
-          signal: stop.signal,
-        });
-      } finally {
-        gate.exitAuxiliaryBudget();
-      }
-      transparency = readPublicAuditV2Transparency({
-        observedAt: now().toISOString(),
+      const { privacyUrl, ...read } = await readPublicAuditV2TransparencyPage(page);
+      transparencyReading = { privacyUrl, facts: {
+        ...read,
         pageComplete: pageLoad === "complete",
-        controlNodes,
-        ...reading,
-        ...probed,
+        controlNodes: "controlNodes" in captured ? captured.controlNodes : null,
         vendorList: await vendorListWatch.read(),
-      });
+      } };
     }
     await tracker.settleByteCounts();
     const cookies = projectCookies(await context.cookies(), counter);
@@ -402,6 +387,35 @@ export async function observePublicAuditV2BeforeChoice(
     options.onPhase?.({ stage: "capture", code: "completed" });
     // Se captura antes del paso posterior: el callback sigue acumulando peticiones en el mismo tracker.
     const thirdPartyRequests = tracker.entries();
+    let transparency: PublicAuditTransparencyMeasurementV1 | undefined;
+    if (transparencyReading !== undefined) {
+      const quotas = new CookielessAuxStages();
+      gate.enterAuxiliaryBudget(quotas);
+      // Cupo de las peticiones de la propia página (enlace de privacidad y ajustes al redimensionar).
+      quotas.openStage();
+      try {
+        // Antes de cualquier elección y con las peticiones de la observación ya cerradas.
+        const probed = await probePublicAuditV2Transparency({
+          page,
+          openContext: async () => {
+            const quota = quotas.openStage();
+            const extra = await createGatedObservationContext(browser, {
+              gate, ledger, onBlocked: () => undefined, onCreated: (created) => session.attachExtraContext(created),
+            });
+            return { context: extra, truncated: () => quota.exhausted };
+          },
+          privacyUrl: transparencyReading.privacyUrl,
+          controls: publicAuditV2TransparencyControls(transparencyReading.facts.controlNodes),
+          budgetMs: auxProbeBudgetMs(TRANSPARENCY_PROBE_BUDGET_MS, performance.now() - startedAt),
+          signal: stop.signal,
+        });
+        transparency = readPublicAuditV2Transparency({
+          ...transparencyReading.facts, ...probed, observedAt: now().toISOString(),
+        });
+      } finally {
+        gate.exitAuxiliaryBudget();
+      }
+    }
     // Paso posterior opcional (p. ej. rechazo del consentimiento). Sin callback, la salida no cambia.
     if (options.afterObserve) options.onPhase?.({ stage: "consent", code: "started" });
     const afterReject = options.afterObserve

@@ -6,7 +6,7 @@ import { E2E_HOST } from "./support/e2e-origin.js";
 const HARNESS = "/app/e2e/harness/transparency-block.html";
 const VIEWPORTS = [{ name: "movil", width: 390, height: 844, columns: 2 }, { name: "escritorio", width: 1440, height: 900, columns: 4 }] as const;
 const CASES = [
-  { id: "full", categories: 17, signals: 4 },
+  { id: "full", categories: 17, signals: 5 },
   { id: "clean", categories: 0, signals: 0 },
   { id: "none", categories: 0, signals: 0 },
 ] as const;

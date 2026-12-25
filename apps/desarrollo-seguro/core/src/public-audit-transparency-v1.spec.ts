@@ -14,6 +14,7 @@ const signals = (overrides: Overrides = {}, state: "not_detected" | "not_measure
 const hit = (code: PublicAuditTransparencySignalCodeV1): PublicAuditTransparencySignalV1 => {
   if (code === "TR-B1") return { code, state: "detected", clicks: { accept: 1, reject: 3, rejectOnFirstLayer: false } };
   if (code === "TR-B2" || code === "TR-C2") return { code, state: "detected", count: 2 };
+  if (code === "TR-C1") return { code, state: "detected", count: 900 };
   return { code, state: "detected" };
 };
 const only = (...codes: PublicAuditTransparencySignalCodeV1[]) =>
@@ -27,10 +28,13 @@ describe("cálculo de Transparencia (spec TR1)", () => {
     expect(calculatePublicAuditTransparencyV1(only(code)).score).toBe(100 - points);
   });
 
-  it("ninguna familia resta más que su techo y la nota mínima es 15", () => {
+  it("ninguna familia resta más que su techo y la nota no baja de 0", () => {
     expect(calculatePublicAuditTransparencyV1(only("TR-A1", "TR-A3", "TR-A4")).score).toBe(75);
     expect(calculatePublicAuditTransparencyV1(only("TR-B2", "TR-B3", "TR-B4")).score).toBe(60);
-    expect(calculatePublicAuditTransparencyV1(PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map(hit)).score).toBe(15);
+    expect(calculatePublicAuditTransparencyV1(PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map(hit)).score).toBe(0);
+    // Sin socios, los techos anteriores siguen dejando la nota en 15.
+    expect(calculatePublicAuditTransparencyV1(PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.filter((code) => code !== "TR-C1").map(hit))
+      .score).toBe(15);
   });
 
   it("un mismo hecho resta una vez", () => {
@@ -48,11 +52,11 @@ describe("cálculo de Transparencia (spec TR1)", () => {
     const result = calculatePublicAuditTransparencyV1(signals({
       "TR-D1": { code: "TR-D1", state: "not_measured" }, "TR-D2": { code: "TR-D2", state: "not_measured" },
     }));
-    expect(result).toMatchObject({ score: 100, provisional: true, coverage: { resolved: 9, total: 11 } });
+    expect(result).toMatchObject({ score: 100, provisional: true, coverage: { resolved: 10, total: 12 } });
   });
 
   it("no aplica cuenta como resuelta; sin ninguna señal observada no hay nota", () => {
-    expect(calculatePublicAuditTransparencyV1(signals())).toMatchObject({ provisional: false, coverage: { resolved: 11, total: 11 } });
+    expect(calculatePublicAuditTransparencyV1(signals())).toMatchObject({ provisional: false, coverage: { resolved: 12, total: 12 } });
     expect(calculatePublicAuditTransparencyV1(signals({}, "not_measured")).score).toBeNull();
     expect(calculatePublicAuditTransparencyV1(signals({}, "not_applicable")).score).toBeNull();
   });
@@ -83,7 +87,7 @@ describe("contrato publicado de Transparencia", () => {
     expect(parsePublicAuditTransparencyMeasurementV1(input)).toEqual(input);
   });
 
-  it("el número de socios no cambia la nota", () => {
+  it("los socios restan por la señal, no por la declaración", () => {
     const score = (partners: number) => calculatePublicAuditTransparencyV1(parsePublicAuditTransparencyMeasurementV1(measurement({
       declaration: { partnerCounts: { panel: partners, tcfString: null }, listStatus: "not_presented", list: null },
     })).signals).score;
@@ -105,5 +109,18 @@ describe("contrato publicado de Transparencia", () => {
     ["fecha no canónica", measurement({ observedAt: "2026-12-25" })],
   ])("rechaza %s", (_name, input) => {
     expect(() => parsePublicAuditTransparencyMeasurementV1(input)).toThrow("invalid_public_audit_transparency_v1");
+  });
+});
+
+describe("socios declarados (decisión del 2026-12-25)", () => {
+  const partners = (count: number) => signals({ "TR-C1": { code: "TR-C1", state: "detected", count } });
+
+  it.each([[251, 90], [500, 90], [501, 80], [800, 80], [801, 70], [2000, 70]])("con %i socios la nota es %i", (count, score) => {
+    expect(calculatePublicAuditTransparencyV1(partners(count)).score).toBe(score);
+  });
+
+  it("hasta 250 no se detecta: el contrato no admite esa señal con 250", () => {
+    expect(() => parsePublicAuditTransparencyMeasurementV1(measurement({ signals: partners(250) }))).toThrow();
+    expect(parsePublicAuditTransparencyMeasurementV1(measurement({ signals: partners(251) }))).toBeTruthy();
   });
 });

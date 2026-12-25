@@ -4,7 +4,7 @@
  * recuentos y no se escribe en disco, diagnósticos ni salida (decisión 20 de la spec).
  */
 import type { Page, Response } from "playwright";
-import { readPublicAuditV2FirstLayer } from "./public-audit-v2-transparency-first-layer.js";
+import { readPublicAuditV2FirstLayerToggles } from "./public-audit-v2-transparency-toggles.js";
 import type { PublicAuditV2TransparencyPageFacts } from "./public-audit-v2-transparency-reading.js";
 
 const VENDOR_LIST_PATH = /vendor-?list[^/]*\.json$/iu;
@@ -48,25 +48,24 @@ function parseList(body: Buffer | null): { vendorListVersion: number } | null {
 }
 
 type PageReading = Pick<PublicAuditV2TransparencyPageFacts,
-  "privacyLink" | "rejectWordingVisible" | "tcString" | "firstLayerToggles" | "panelPartnerCount"> & {
+  "privacyLink" | "rejectWordingVisible" | "tcString" | "firstLayerToggles"> & {
     /** Enlace del mismo sitio que se puede comprobar. No sale del ejecutor. */
     privacyUrl: string | null;
   };
 
 export async function readPublicAuditV2TransparencyPage(page: Page): Promise<PageReading> {
-  const [privacy, rejectWordingVisible, tcString, firstLayer] = await Promise.all([
+  const [privacy, rejectWordingVisible, tcString, firstLayerToggles] = await Promise.all([
     withTimeout(readPrivacyLink(page).catch(() => null), null),
     withTimeout(readRejectWording(page).catch(() => null), null),
     withTimeout(readTcString(page).catch(() => null), null),
-    withTimeout(readPublicAuditV2FirstLayer(page).catch(() => null), null),
+    withTimeout(readPublicAuditV2FirstLayerToggles(page).catch(() => null), null),
   ]);
   return {
     privacyLink: privacy?.privacyLink ?? null,
     privacyUrl: privacy?.privacyUrl ?? null,
     rejectWordingVisible,
     tcString,
-    firstLayerToggles: firstLayer?.firstLayerToggles ?? null,
-    panelPartnerCount: firstLayer?.panelPartnerCount ?? null,
+    firstLayerToggles,
   };
 }
 
@@ -77,21 +76,19 @@ async function readPrivacyLink(page: Page): Promise<Pick<PageReading, "privacyLi
     const found = frame.locator(links);
     if (await found.count() > 0) {
       const href = await found.first().evaluate((element) => (element as HTMLAnchorElement).href);
-      return { privacyLink: "link", privacyUrl: sameSiteDocument(href, page.url()) };
+      return { privacyLink: "link", privacyUrl: sameOriginDocument(href, page.url()) };
     }
     mentioned ||= await frame.getByText(/privacidad|privacy/iu).count() > 0;
   }
   return { privacyLink: mentioned ? "mention_without_link" : "absent", privacyUrl: null };
 }
 
-/** Solo un documento del mismo host o subdominio: comprobar otro añadiría una petición a un tercero. */
-function sameSiteDocument(href: string, pageUrl: string): string | null {
+/** Solo un documento del mismo origen: se pide desde la propia página y no añade peticiones a terceros. */
+function sameOriginDocument(href: string, pageUrl: string): string | null {
   if (!URL.canParse(href)) return null;
   const [link, site] = [new URL(href), new URL(pageUrl)];
-  const host = site.hostname.replace(/^www\./u, "");
-  const sameSite = link.hostname === host || link.hostname.endsWith(`.${host}`);
-  const samePage = link.pathname === site.pathname && link.search === site.search && link.hostname === site.hostname;
-  return sameSite && !samePage && /^https?:$/u.test(link.protocol) ? link.href : null;
+  const samePage = link.pathname === site.pathname && link.search === site.search;
+  return link.origin === site.origin && !samePage && /^https?:$/u.test(link.protocol) ? link.href : null;
 }
 
 const REJECT_WORDING = /rechaz|reject|deneg|deny|decline|refus|ablehn|rifiut|sin aceptar|without accepting|solo (las |cookies )?(necesarias|esenciales)|only (necessary|essential)|(necessary|essential)( cookies)? only/iu;

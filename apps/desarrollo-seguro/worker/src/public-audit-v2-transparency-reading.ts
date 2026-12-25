@@ -7,6 +7,7 @@
  */
 import {
   aggregatePublicAuditTransparencyPartnersV1,
+  PUBLIC_AUDIT_TRANSPARENCY_PARTNER_TIERS_V1,
   PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1,
   PUBLIC_AUDIT_TRANSPARENCY_VERSION_V1,
   type PublicAuditTransparencyDeclarationV1,
@@ -18,6 +19,7 @@ import {
 import type { PublicAuditV2ConsentControlNode } from "./public-audit-v2-consent-control-candidates.js";
 import { analyzePublicAuditV2ConsentControls } from "./public-audit-v2-consent-control-detector.js";
 import type { PublicAuditV2TransparencyProbeInput } from "./public-audit-v2-transparency-probes.js";
+import { firstLayerOptions, readPublicAuditV2FirstLayerOffer } from "./public-audit-v2-first-layer-offer.js";
 import { decodePublicAuditV2TcfString } from "./public-audit-v2-tcf-decode.js";
 
 export type PublicAuditV2TransparencyPageFacts = {
@@ -36,7 +38,6 @@ export type PublicAuditV2TransparencyPageFacts = {
   firstLayerToggles: { nonNecessary: number; checked: number } | null;
   /** Aceptar frente a rechazar, en dos cargas por ancho. `null`: no se pudo comparar. */
   rejectLessVisible: boolean | null;
-  panelPartnerCount: number | null;
 };
 
 type Signal = PublicAuditTransparencySignalV1;
@@ -53,7 +54,9 @@ const DECLARED_FIELDS = [
 
 export function readPublicAuditV2Transparency(facts: PublicAuditV2TransparencyPageFacts): PublicAuditTransparencyMeasurementV1 {
   const declared = declarationOf(facts.tcString, facts.vendorList);
-  const declaration = withPanelCount(declared.declaration, facts.panelPartnerCount);
+  // Botones, socios declarados y pago para rechazar: la misma lectura que `consentNotice`.
+  const offer = readPublicAuditV2FirstLayerOffer(facts.controlNodes ?? []);
+  const declaration = withPanelCount(declared.declaration, offer.declaredPartners);
   const { partnersWithoutPurpose } = declared;
   const found: Partial<Record<PublicAuditTransparencySignalCodeV1, Signal>> = {};
   const set = (signal: Signal): void => { found[signal.code] = signal; };
@@ -71,6 +74,19 @@ export function readPublicAuditV2Transparency(facts: PublicAuditV2TransparencyPa
   if (rejection?.state === "detected") set({ code: "TR-B3", state: "not_applicable" });
   if (rejection?.state === "not_detected" && facts.rejectLessVisible !== null) {
     set({ code: "TR-B3", state: facts.rejectLessVisible ? "detected" : "not_detected" });
+  }
+  const options = firstLayerOptions(offer);
+  if (options.includes("pay") && !options.includes("reject")) {
+    if (facts.pageComplete) {
+      set({ code: "TR-B4", state: "detected" });
+      set({ code: "TR-B3", state: "not_applicable" });
+    }
+  } else if (options.includes("accept") && options.includes("reject")) set({ code: "TR-B4", state: "not_detected" });
+  const partners = declaredPartnerCount(declaration);
+  if (partners !== null) {
+    set(partners > PUBLIC_AUDIT_TRANSPARENCY_PARTNER_TIERS_V1[2].above
+      ? { code: "TR-C1", state: "detected", count: partners }
+      : { code: "TR-C1", state: "not_detected" });
   }
   const toggles = facts.firstLayerToggles;
   if (toggles !== null && toggles.nonNecessary > 0) {
@@ -118,6 +134,13 @@ export function markPublicAuditV2TransparencyWithoutMechanism(
       : signal),
     declaration: null,
   };
+}
+
+/** Si el aviso y la cadena TC dan cifras distintas, la menor: nunca se resta por la mayor de dos cifras en duda. */
+function declaredPartnerCount(declaration: PublicAuditTransparencyDeclarationV1 | null): number | null {
+  const counts = [declaration?.partnerCounts.panel, declaration?.partnerCounts.tcfString]
+    .filter((count): count is number => typeof count === "number" && count > 0);
+  return counts.length === 0 ? null : Math.min(...counts);
 }
 
 /** La cifra del aviso se publica aunque no haya cadena TC: entonces la declaración por socio no se pudo leer. */
