@@ -78,6 +78,9 @@ const CONTROLS: Readonly<Record<string, ControlContract>> = {
       hostnameMatches: "boolean",
       // Only emitted by the transport-v1 diagnosis consumed by V2; domain profiles never produce it.
       certificateFailureReason: ["expired", "self_signed", "hostname_mismatch", "not_verifiable"],
+      // Only emitted by the transport-v1 version probe consumed by V2 (control C2 of the security dimension).
+      tls10Accepted: "boolean",
+      tls11Accepted: "boolean",
     },
   },
   "DS-TLS-02": {
@@ -98,6 +101,8 @@ const CONTROLS: Readonly<Record<string, ControlContract>> = {
     evidence: {
       statusCode: "http_status",
       redirectedToHttps: "boolean",
+      // Primera respuesta por http:// cuando redirige a https (control C3 de la dimensión de seguridad).
+      upgradeStatusCode: "http_status",
       finalScheme: ["http", "https"],
       requestedHostname: "hostname",
       finalHostname: "hostname",

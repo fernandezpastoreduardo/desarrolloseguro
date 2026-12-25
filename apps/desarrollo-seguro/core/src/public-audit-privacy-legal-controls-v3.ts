@@ -36,18 +36,24 @@ export const PRIVACY_LEGAL_CONTROLS_V3: Readonly<Record<PrivacyLegalControlIdV3,
 export const PRIVACY_LEGAL_CONTROL_TOTALS_V3 = { privacy: 4, legal: 3 } as const;
 
 export type PrivacyLegalControlCountsV3 = {
-  readonly privacy: { readonly measured: number; readonly total: 4 };
-  readonly legal: { readonly measured: number; readonly total: 3 };
+  readonly privacy: { readonly measured: number; readonly total: number };
+  readonly legal: { readonly measured: number; readonly total: number };
 };
 
-/** Cuenta los controles medidos de cada dimensión. `measured` debe tener una entrada booleana por cada control. */
+/**
+ * Cuenta los controles medidos de cada dimensión. `measured` debe tener una entrada booleana por cada control.
+ * `notApplicable` (dictamen 37 §8: lo no aplicable no afecta a la completitud) saca esos controles del total sin
+ * cambiar el peso de la dimensión: un control que no aplica no cuenta ni como medido ni como pendiente.
+ */
 export function controlCountsV3(
   measured: Readonly<Record<PrivacyLegalControlIdV3, boolean>>,
+  notApplicable: readonly PrivacyLegalControlIdV3[] = [],
 ): PrivacyLegalControlCountsV3 {
-  const count = (dimension: PrivacyLegalControlDimensionV3) => PRIVACY_LEGAL_CONTROL_IDS_V3
-    .filter((id) => PRIVACY_LEGAL_CONTROLS_V3[id].dimension === dimension && measured[id] === true).length;
+  const applicable = (dimension: PrivacyLegalControlDimensionV3) => PRIVACY_LEGAL_CONTROL_IDS_V3
+    .filter((id) => PRIVACY_LEGAL_CONTROLS_V3[id].dimension === dimension && !notApplicable.includes(id));
+  const count = (dimension: PrivacyLegalControlDimensionV3) => applicable(dimension).filter((id) => measured[id] === true).length;
   return {
-    privacy: { measured: count("privacy"), total: PRIVACY_LEGAL_CONTROL_TOTALS_V3.privacy },
-    legal: { measured: count("legal"), total: PRIVACY_LEGAL_CONTROL_TOTALS_V3.legal },
+    privacy: { measured: count("privacy"), total: applicable("privacy").length },
+    legal: { measured: count("legal"), total: applicable("legal").length },
   };
 }

@@ -20,10 +20,12 @@ import {
   classifyTlsCertificateFactV1,
   parseTransportHttpHomepageEvidenceV2,
   parseTransportHstsPolicyEvidenceV2,
+  type PublicAuditCaptureDeterministicFactsV2,
   type PublicAuditRunV2,
   type TransportHttpHomepageEvidenceV2,
   type TransportHstsPolicyEvidenceV2,
 } from "@desarrolloseguro/core";
+import { recognizeSessionCookieV1 } from "@desarrolloseguro/core/public-audit-recognized-session-cookies-v1";
 import type {
   CertificateFactV1,
   CookieFactV1,
@@ -46,6 +48,11 @@ type HttpRow = Extract<Evidence, { kind: "http" }>;
 
 export type SecurityDimensionFactsInputV2 = {
   readonly evidence: readonly Evidence[];
+  /**
+   * Hechos de captura de la run. Con ellos, una fase «antes de elegir» observada con la carga completa y sin ninguna fila
+   * de cookie hace C6 «no aplica» (sin cookies de sesión o identificación, spec sección 7.3, C6). Sin ellos, C6 sigue sin medir.
+   */
+  readonly facts?: PublicAuditCaptureDeterministicFactsV2;
 };
 
 type TlsCode = NonNullable<ReturnType<typeof classifyTlsCertificateFactV1>>;
@@ -76,8 +83,32 @@ export function projectSecurityDimensionFactsV2(input: SecurityDimensionFactsInp
     redirect: redirectObservation(transportRows, httpRows),
     hsts: hstsObservation(hstsRows),
     headers: headersObservation(headerRows),
-    cookies: notMeasured<readonly CookieFactV1[]>("rule_pending_decision"),
+    cookies: cookiesObservation(input),
   };
+}
+
+/**
+ * C6. Sin ninguna cookie antes de elegir (fase observada con la carga completa) no hay cookie de sesión o identificación
+ * que evaluar: se mide la lista vacía y el control sale del denominador. Con cookies, clasificarlas como sesión,
+ * autenticación o identificación (dictamen 31, definición pendiente en autenticación) sigue sin decidir: no medido.
+ */
+function cookiesObservation(input: SecurityDimensionFactsInputV2): ObservationV1<readonly CookieFactV1[]> {
+  const beforeChoiceObserved = input.facts?.branches.some((branch) => branch.phases.some((entry) =>
+    entry.phase === "before_consent" && entry.browserLoadComplete !== false)) === true;
+  if (!beforeChoiceObserved) return notMeasured("rule_pending_decision");
+  // Decisión 2026-12-25: solo cuentan las cookies de sesión o autenticación reconocidas en el catálogo técnico.
+  const found = new Map<string, CookieFactV1>();
+  for (const row of input.evidence) {
+    if (row.kind !== "cookie" || row.phase !== "before_consent") continue;
+    const recognized = recognizeSessionCookieV1(row.name);
+    if (recognized === null) continue;
+    found.set(`${row.hostname}|${row.name}`, {
+      domain: row.hostname, purpose: recognized.purpose, setOverHttps: true, secure: row.secure,
+      httpOnly: row.httpOnly,
+      sameSite: row.sameSite === "strict" ? "Strict" : row.sameSite === "lax" ? "Lax" : row.sameSite === "none" ? "None" : "absent",
+    });
+  }
+  return { kind: "measured", fact: [...found.values()] };
 }
 
 function notMeasured<T>(reason: NotMeasuredReasonV1): ObservationV1<T> {
@@ -141,6 +172,9 @@ function redirectObservation(
   if (transport.length === 0) return notMeasured("budget_or_failure");
   if (transport.some(({ statusCode }) => statusCode >= 200 && statusCode <= 299)) {
     return { kind: "measured", fact: "http_2xx_without_redirect" };
+  }
+  if (transport.some(({ redirectsToHttps }) => redirectsToHttps === true)) {
+    return { kind: "measured", fact: "redirect_to_https" };
   }
   const redirectedToHttps = http.some((row) => row.scheme === "http" && row.transition === "http_redirect" &&
     row.toScheme === "https" && row.statusCode !== null && row.statusCode >= 300 && row.statusCode <= 399);

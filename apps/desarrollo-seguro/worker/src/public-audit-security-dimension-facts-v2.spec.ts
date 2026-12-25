@@ -52,6 +52,10 @@ function transportHttp(statusCode: number): Evidence {
   } as Evidence;
 }
 
+function transportRedirect(statusCode: number): Evidence {
+  return { ...transportHttp(statusCode), redirectsToHttps: true } as Evidence;
+}
+
 function hstsPolicy(state: "active" | "not_observed" | "not_evaluated"): Evidence {
   return {
     kind: "transport_hsts_policy",
@@ -149,5 +153,44 @@ describe("proyección de hechos de seguridad V2 (SEC2, I2)", () => {
     expect(result.measured).toBe(4);
     expect(result.applicable).toBe(6);
     expect(result.score).toBe(100);
+  });
+
+  it("C3: la portada por http que redirige a https se mide sin hallazgo; sin esa fila sigue sin medir", () => {
+    expect(controlOf([transportRedirect(301)], "C3").row).toMatchObject({ status: "measured_no_finding", penalty: 0 });
+    expect(controlOf([], "C3").row).toMatchObject({ status: "not_measured" });
+  });
+
+  it("C6: sin ninguna cookie antes de elegir y con la fase observada completa, no aplica (sale del denominador)", () => {
+    const captureFacts = { branches: [{ branch: "reject", phases: [{ phase: "before_consent", browserLoadComplete: true }] }] } as never;
+    const result = evaluatePublicAuditSecurityDimensionV1(
+      projectSecurityDimensionFactsV2({ evidence: [tls({}), headers({})], facts: captureFacts }), true);
+    expect(result.controls.find((row) => row.control === "C6")).toMatchObject({ status: "not_applicable" });
+    expect(result.applicable).toBe(5);
+  });
+
+  const observedFacts = { branches: [{ branch: "reject", phases: [{ phase: "before_consent", browserLoadComplete: true }] }] } as never;
+  const cookieRow = (name: string, flags: Record<string, unknown> = {}) => ({
+    kind: "cookie", evidenceRef: name, phase: "before_consent", checkpoint: "initial", branch: "reject", hostname: "www.example.org",
+    name, secure: true, httpOnly: true, sameSite: "lax", ...flags,
+  }) as unknown as Evidence;
+
+  it("C6: sin fase observada con la carga completa sigue sin medir", () => {
+    const incomplete = { branches: [{ branch: "reject", phases: [{ phase: "before_consent", browserLoadComplete: false }] }] } as never;
+    for (const input of [{ evidence: [cookieRow("PHPSESSID")], facts: incomplete }, { evidence: [] }]) {
+      const result = evaluatePublicAuditSecurityDimensionV1(projectSecurityDimensionFactsV2(input), true);
+      expect(result.controls.find((row) => row.control === "C6")).toMatchObject({ status: "not_measured", reason: "rule_pending_decision" });
+    }
+  });
+
+  it("C6: solo cuentan las cookies reconocidas; sin ninguna el control no aplica", () => {
+    const result = evaluatePublicAuditSecurityDimensionV1(projectSecurityDimensionFactsV2({
+      evidence: [cookieRow("ServerID", { secure: false, httpOnly: false, sameSite: "unspecified" })], facts: observedFacts }), true);
+    expect(result.controls.find((row) => row.control === "C6")).toMatchObject({ status: "not_applicable" });
+  });
+
+  it("C6: una sesión reconocida sin HttpOnly resta 3", () => {
+    const result = evaluatePublicAuditSecurityDimensionV1(projectSecurityDimensionFactsV2({
+      evidence: [cookieRow("ASP.NET_SessionId", { httpOnly: false })], facts: observedFacts }), true);
+    expect(result.controls.find((row) => row.control === "C6")).toMatchObject({ status: "accredited", penalty: 3 });
   });
 });

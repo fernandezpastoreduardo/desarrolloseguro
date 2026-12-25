@@ -155,6 +155,7 @@ export type PublicAuditDeterministicEvidenceV1 =
       observedAt: string;
       scheme: "http";
       statusCode: number;
+      redirectsToHttps?: true;
     }
   /** Política HSTS de la respuesta HTTPS del documento final (HSTS-2). Autocontenida, como el hecho de transporte. */
   | TransportHstsPolicyEvidenceV2
