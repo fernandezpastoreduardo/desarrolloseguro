@@ -58,6 +58,11 @@ import {
   type PublicAuditPublishedScoreV3V2,
 } from "./public-audit-published-score-v3-v2.js";
 
+import {
+  parsePublicAuditTransparencyMeasurementV1,
+  type PublicAuditTransparencyMeasurementV1,
+} from "./public-audit-transparency-v1.js";
+
 export const PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 = "public-audit-published-report-v2" as const;
 export const PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 = "public-audit-fact-grouping-v1" as const;
 
@@ -94,6 +99,8 @@ export type PublicAuditPublishedReportV2 = Omit<
   accessibilityMeasurements?: PublicAuditAccessibilityMeasurementV1[];
   /** Opcional: una fila de escritorio cuando el reconocimiento visual de Luna se ha ejecutado. Ausente = bandera apagada o no ejecutado. */
   visualRecognitionMeasurements?: PublicAuditLunaVisionMeasurementV1[];
+  /** Opcional: dimensión Transparencia (peso cero). Ausente = bandera apagada o no medida. */
+  transparencyMeasurement?: PublicAuditTransparencyMeasurementV1;
   rubricVersion:PublicAuditRubricResultV2["rubricVersion"];
   rubric: PublicAuditRubricResultV2;
   score: PublicAuditScoreV2;
@@ -151,7 +158,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       "evidence", "recipientObservationStatus", "dataFlows", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "scoreV3", "legalConsequences"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+    if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "transparencyMeasurement", "consentStage", "scoreV3", "legalConsequences"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
         input.rubricVersion !== "public-audit-rubric-v2" ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId ||
@@ -226,6 +233,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       ...optionalPerformanceMeasurements(input, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef)),
       ...optionalAccessibilityMeasurements(input),
       ...optionalVisualRecognitionMeasurements(input),
+      ...optionalTransparencyMeasurement(input),
       score,
     };
   } catch {
@@ -271,7 +279,7 @@ function parseReport(
       "evidence", "recipientObservationStatus", "dataFlows", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, v2Keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "scoreV3", "legalConsequences"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+    if (!hasExactKeys(input, v2Keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "transparencyMeasurement", "consentStage", "scoreV3", "legalConsequences"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
         input.rubricVersion !== "public-audit-rubric-v2" ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId) invalid();
@@ -371,6 +379,7 @@ function parseReport(
       ...optionalPerformanceMeasurements(input, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef)),
       ...optionalAccessibilityMeasurements(input),
       ...optionalVisualRecognitionMeasurements(input),
+      ...optionalTransparencyMeasurement(input),
       score,
     };
   } catch {
@@ -959,6 +968,14 @@ function optionalVisualRecognitionMeasurements(
 ): { visualRecognitionMeasurements?: PublicAuditLunaVisionMeasurementV1[] } {
   if (!Object.hasOwn(input, "visualRecognitionMeasurements")) return {};
   return { visualRecognitionMeasurements: parsePublicAuditLunaVisionMeasurementsV1(input.visualRecognitionMeasurements) };
+}
+
+/** Campo opcional con peso cero: no entra en rúbrica, nota ni cobertura. */
+function optionalTransparencyMeasurement(
+  input: Record<string, unknown>,
+): { transparencyMeasurement?: PublicAuditTransparencyMeasurementV1 } {
+  if (!Object.hasOwn(input, "transparencyMeasurement")) return {};
+  return { transparencyMeasurement: parsePublicAuditTransparencyMeasurementV1(input.transparencyMeasurement) };
 }
 
 function isBoundedText(value: unknown): value is string {

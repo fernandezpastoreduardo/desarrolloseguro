@@ -10,6 +10,7 @@ export * from "./public-audit-accessibility-measurement-parser-v1.js";
 export * from "./public-audit-accessibility-load-v1.js";
 export * from "./public-audit-accessibility-load-parser-v1.js";
 export * from "./public-audit-transparency-v1.js";
+export * from "./public-audit-transparency-aggregate-v1.js";
 export * from "./public-audit-luna-vision-captures-v1.js";
 export * from "./public-audit-luna-vision-reasons-v1.js";
 export * from "./public-audit-luna-vision-limits-v1.js";

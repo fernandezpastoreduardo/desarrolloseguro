@@ -41,6 +41,8 @@ Sustituyen, donde difieran, a las decisiones anteriores.
 ## Estado de la implementación
 
 - Pieza 1 (contrato de señales, estados y cálculo): `core/src/public-audit-transparency-v1.ts`.
+- Pieza 2 (agregador): `core/src/public-audit-transparency-aggregate-v1.ts`. Recibe la declaración por socio del sitio o su CMP y devuelve solo recuentos.
+- Campo opcional `transparencyMeasurement` del informe publicado V2, fuera de rúbrica, nota global y cobertura; lo prueba `core/src/public-audit-transparency-published-v1.spec.ts`. Guarda señales y declaración; la nota se deriva al presentar.
 - Cuando más abajo se citan la GVL o «copia de la lista», rige la decisión 18.
 
 ## Alcance y fuera de alcance
