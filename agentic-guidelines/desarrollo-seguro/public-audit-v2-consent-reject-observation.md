@@ -269,6 +269,18 @@ un marco, queda `control_ambiguous` sin clic. Nunca se acepta ni se paga. Si la 
 informa como `click_not_applied` o `click_uncertain`. Con la bandera apagada no hay clic de apertura. La apertura no se busca
 en marcos ni en shadow DOM.
 
+### Opción equivalente («solo técnicas» / «solo funcionales»), tras la misma bandera
+
+Si no hay rechazo global en la primera capa ni tras «Configurar», se pulsa como mejor alternativa un único botón de las listas
+generadas `ONLY_TECHNICAL_NAMES` / `ONLY_FUNCTIONAL_NAMES` (técnicas antes que funcionales), solo dentro de un aviso de
+cookies. Nunca con un rechazo claro ni con una búsqueda no concluyente. El estado del paso no cambia (`control_not_found` o
+`control_ambiguous`) y el resultado va aparte en `afterReject.equivalentOption`: botón, capa, si el aviso explica las
+exclusiones (`yes`/`no`/`undetermined`, con la frase) y la lectura posterior. `buildPublicAuditV2EquivalentOptionFact` da el
+hecho publicable con el rastreo y la publicidad reconocidos que seguían.
+
+Pendiente (no implementado): publicar el hecho en el informe y la observación `equivalent_option_selected` de L2; los textos
+literales y la resta del dictamen 46 (exige dos cargas concordantes).
+
 ### Vocabulario traducido (para revisión)
 
 Decisión de la central de 2026-12-25: traducción directa de las expresiones de botones aprobadas en castellano a

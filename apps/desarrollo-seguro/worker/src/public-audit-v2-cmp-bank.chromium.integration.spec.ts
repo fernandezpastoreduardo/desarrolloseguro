@@ -30,9 +30,13 @@ const WITH_REJECT: ReadonlySet<CmpBankVariant> = new Set<CmpBankVariant>([
   "oculto-a-robots",
 ]);
 
+/** El abridor de la segunda capa exige identificador DOM (fallo cerrado): solo estos gestores del banco lo tienen. */
+const OPENER_WITH_ID: ReadonlySet<string> = new Set(["cookiebot", "onetrust", "didomi"]);
+
 function expectedStatus({ manager, variant }: BankCase): "applied" | "control_not_found" | "capture_failed" {
   // Un DIV sin rol dentro de un marco no se pulsa; tampoco se puede afirmar que no haya opción: no concluye.
   if (manager === "casero-divs" && variant.startsWith("iframe-") && variant !== "iframe-sin-rechazo") return "capture_failed";
+  if (variant === "rechazo-tras-configurar" && OPENER_WITH_ID.has(manager)) return "applied";
   return WITH_REJECT.has(variant) ? "applied" : "control_not_found";
 }
 
