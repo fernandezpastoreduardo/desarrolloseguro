@@ -173,6 +173,20 @@ function inputWithAfterReject(): PublicAuditV2BrowserRunInput {
   return parsePublicAuditV2BrowserRunInput({ protocolVersion: 1, requestId: REQUEST_ID, targetUrl: TARGET_URL, budget: BUDGET, afterReject: true });
 }
 
+const capturedVisualEvidence = {
+  url: TARGET_URL, capturedAt: "2026-12-16T10:00:00.000Z", equivalentLayer: false,
+  images: [{ region: "bottom", jpegBase64: "/9j/AAAA" }, { region: "center", jpegBase64: "/9j/AAAA" }],
+};
+const observationWithVisualEvidence = {
+  ...observation,
+  consentStageCapture: {
+    snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document", nodes: [] }] },
+    controlNodes: [],
+    noticeProbe: { status: "read", observedMs: 6000, firstVisibleMs: null, withoutScrolling: null, options: [], cookieFirstSeen: [] },
+    visualEvidence: capturedVisualEvidence,
+  },
+} as unknown as PublicAuditV2BrowserObservation;
+
 describe("runPublicAuditV2BrowserObservation", () => {
   it("writes one request event with the requestId and the jobId of the request, and no URL or command", async () => {
     const write = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
@@ -446,5 +460,17 @@ describe("runPublicAuditV2BrowserObservation: progreso en curso (E-2)", () => {
     expect(onPhase).not.toHaveBeenCalled();
     expect(error).toBeInstanceOf(PublicAuditV2BrowserRunFailedError);
     expect(removals()).toHaveLength(3);
+  });
+});
+
+describe("runPublicAuditV2BrowserObservation: evidencia visual", () => {
+  it("accepts the images of a load when the request asked for them", async () => {
+    behavior.browserOutput = `${JSON.stringify({ protocolVersion: 1, requestId: REQUEST_ID, observation: observationWithVisualEvidence })}\n`;
+    const request = parsePublicAuditV2BrowserRunInput({
+      protocolVersion: 1, requestId: REQUEST_ID, targetUrl: TARGET_URL, budget: BUDGET, consentStage: true, visualEvidence: true,
+    });
+
+    await expect(runPublicAuditV2BrowserObservation(OPTIONS, request, new AbortController().signal))
+      .resolves.toEqual(observationWithVisualEvidence);
   });
 });
