@@ -46,6 +46,30 @@ describe("ConnectionSecurityBlock", () => {
   });
 });
 
+describe("connection security presenter: informe real completo", () => {
+  // Patrón de un informe real completo (laboratorio 7): medido al cargar; rechazar sin captura; aceptar y retirar no ejecutados.
+  const rows = (controlId: string) => [
+    { controlId, phase: "before_consent", status: "observed", outcome: "observed", causeCode: null, evidenceRefs: [] },
+    { controlId, phase: "rejected", status: "unknown", outcome: "inconclusive", causeCode: "capture_observation_incomplete", evidenceRefs: [] },
+    { controlId, phase: "accepted", status: "unknown", outcome: "inconclusive", causeCode: "accept_withdraw_not_executed_in_version", evidenceRefs: [] },
+    { controlId, phase: "withdrawn", status: "unknown", outcome: "inconclusive", causeCode: "accept_withdraw_not_executed_in_version", evidenceRefs: [] },
+  ];
+
+  it("a check measured on load stays measured when the other phases were not run by design", () => {
+    const base = publicAuditReportV2Fixture().deterministicMeasurements;
+    const model = buildConnectionSecurityModel({ ...base, observations: ["DS-DNS-01", "DS-TLS-01", "DS-HTTP-01", "DS-HDR-01"].flatMap(rows) } as unknown as typeof base);
+    expect(model.checks.map((check) => check.state)).toEqual(["measured", "measured", "measured", "measured"]);
+    expect(model.state).toBe("measured");
+  });
+
+  it("a real failure in another phase still makes the check incomplete", () => {
+    const base = publicAuditReportV2Fixture().deterministicMeasurements;
+    const failed = rows("DS-TLS-01").map((row) => (row.phase === "rejected" ? { ...row, status: "failed", causeCode: "timeout", evidenceRefs: [] } : row));
+    const model = buildConnectionSecurityModel({ ...base, observations: failed } as unknown as typeof base);
+    expect(model.checks.find((check) => check.controlId === "DS-TLS-01")?.state).toBe("incomplete");
+  });
+});
+
 describe("connection security presenter", () => {
   it("maps statuses to the closed state vocabulary", () => {
     expect(observationState({ status: "observed" })).toBe("measured");

@@ -699,3 +699,8 @@ Reglas:
 7. **Vocabulario.** Sin «cumple/incumple/vulnerable/infracción/ilegal»; ninguna causa culpa al sitio. Textos provisionales listados para el abogado.
 
 Criterios de aceptación: pruebas de presentador y vista (consentimiento y cabeceras, solo una, legacy, desconocida, orden, plegable cerrado, sin código crudo); golden de Luna regenerado; e2e a 390 y 1440 sin desbordamiento (`scrollWidth === innerWidth`) y solo host local; Lighthouse de `v2-report` móvil medido por el nodo antes del PR.
+
+## Aviso «Rúbrica anterior» y filas de Seguridad de la conexión (mac/informe)
+
+- El aviso «Rúbrica anterior» sale solo si el informe lleva `scoreV3` y su `rubricVersion` escrita no es `CURRENT_PUBLIC_AUDIT_RUBRIC_VERSION` (`web/.../report/blocks/current-rubric.ts`, hoy `public-audit-rubric-v2`). No depende de banderas ni de la presencia de la clave `security`. Al activar la rúbrica con Seguridad (mac/seguridad, `public-audit-rubric-v3`) esa constante pasa a v3 en el MISMO cambio que hace que el worker publique v3; desde entonces los informes v2 pasan a mostrar el aviso y los v3 no. Si worker y web no se despliegan juntos, hay una ventana en la que los informes nuevos mostrarían el aviso: desplegar ambos a la vez.
+- Seguridad de la conexión: una comprobación medida al cargar la página sigue «Medido» aunque las fases de rechazar no se capturen (`capture_observation_incomplete`) o aceptar/retirar no se ejecuten en esta versión (`accept_withdraw_not_executed_in_version`). Era presentación, no dato: el informe completo traía esas fases como `unknown` por diseño.
