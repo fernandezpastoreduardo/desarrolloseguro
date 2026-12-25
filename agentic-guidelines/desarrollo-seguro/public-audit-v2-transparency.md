@@ -38,6 +38,8 @@ Sustituyen, donde difieran, a las decisiones anteriores.
 18. (2026-12-25, encargo recibido a través del coordinador) No se usaba la GVL, tampoco la copia que cargue el CMP. **Sustituida por la decisión 20.**
 19. (misma fecha) La dimensión tiene bandera propia, apagada.
 20. (2026-12-25, **decisión del usuario**, comunicada por la central) Se lee **la copia de la GVL que carga el propio sitio auditado**. Condiciones: no la descargamos nosotros; no se guarda ni se redistribuye; se publican solo recuentos y categorías, sin citar la lista. Vuelve a regir la decisión 11. **Duda de licencia conocida y no resuelta:** no consta permiso para que un no participante use ni republique datos derivados de la lista (sección «GVL», puntos «Sin confirmar» 1 y 2).
+21. (2026-12-25, decisión del usuario, comunicada por la central) **El exceso de socios tras un aviso engañoso sí cuenta** en Transparencia (peso cero). Cambiará la decisión 14 en ese caso. **Sin aplicar:** faltan el umbral de «exceso», los puntos y el techo, y qué señales hacen «engañoso» un aviso. Hasta tenerlos, `TR-C1` sigue siendo informativo.
+22. (misma fecha y origen) **Pagar para rechazar no resta en Cumplimiento legal.** Esta dimensión no cambia Legal.
 
 ## Estado de la implementación
 
@@ -45,17 +47,21 @@ Sustituyen, donde difieran, a las decisiones anteriores.
 - Pieza 2 (agregador): `core/src/public-audit-transparency-aggregate-v1.ts`. Recibe la declaración por socio del sitio o su CMP y devuelve solo recuentos.
 - Campo opcional `transparencyMeasurement` del informe publicado V2, fuera de rúbrica, nota global y cobertura; lo prueba `core/src/public-audit-transparency-published-v1.spec.ts`. Guarda señales y declaración; la nota se deriva al presentar.
 - Pieza 6 (presentación): bloque `transparency` del informe V2 (orden 115), que solo se pinta si llega el campo. El resumen de dimensiones sigue mostrando «Transparencia» como «Previsto» mientras la bandera esté apagada. Fuente sin la segunda parte (no hay lista). Si el panel y la señal TCF difieren se muestran «Socios en el panel del aviso: N.» y «Socios en la señal TCF del sitio: M.».
-- Pieza 3 (lectura de la declaración), en `worker/src/public-audit-v2-transparency-page.ts` y `-reading.ts`: socios presentados por el segmento `disclosedVendors` de la cadena TC que entrega `addEventListener`, y sus categorías en la copia de la lista que el sitio haya cargado (respuesta JSON cuya ruta contiene `vendor-list` o `vendorlist`). **No se lee el número de socios del panel**, que queda en `null`.
+- Pieza 3 (lectura de la declaración), en `worker/src/public-audit-v2-transparency-page.ts` y `-reading.ts`: socios presentados por el segmento `disclosedVendors` de la cadena TC que entrega `addEventListener`, sus categorías en la copia de la lista que el sitio haya cargado (respuesta JSON cuya ruta contiene `vendor-list` o `vendorlist`) y el número que anuncia la primera capa del aviso (`-first-layer.ts`; con dos cifras distintas queda sin número).
 - Piezas 4 y 5 (señales en navegador), **parciales**:
   - `TR-A1`: enlace a la política de privacidad; solo se detecta la ausencia con carga completa y sin mención sin enlace.
+  - `TR-A2`: solo para un enlace del mismo host o subdominio, en una carga aparte. 401, 403, 407, 429, 451, 503, un fallo de red o una carga recortada quedan «no medida».
+  - `TR-B2`: solo las casillas visibles en la primera capa; no se abre el panel.
+  - `TR-B3`: solo con un aceptar y un rechazar en la primera capa. Cargas propias a 390 y 1440 px, dos por ancho; «texto frente a botón» es un rechazo sin fondo ni borde frente a un aceptar con ellos.
   - `TR-A3` y `TR-A4`: solo se acredita la presencia de un control del aviso que ofrece la lista; la ausencia queda «no medida».
   - `TR-B1`: solo lo visible en la primera capa. Sin botón de rechazo, con «configurar» y sin ningún texto visible que suene a rechazo, se detecta con «Aceptar: 1 clic. Rechazar no está en la primera capa.» (**texto propuesto, pendiente de aprobación**). Los clics hasta rechazar no se cuentan.
   - `TR-C2`: según la copia leída.
-  - `TR-A2`, `TR-B2`, `TR-B3`, `TR-B4`, `TR-D1` y `TR-D2`: siempre «no medida».
-  - Los controles sin identificador DOM único no tienen contexto de consentimiento (criterio Q13): `TR-A3`, `TR-A4` y `TR-B1` quedan entonces «no medida».
+  - `TR-B4`, `TR-D1` y `TR-D2`: siempre «no medida» (falta validar el vocabulario de pago y definir adaptadores).
+  - Los controles sin contexto de consentimiento (criterio Q13) no se clasifican: `TR-A3`, `TR-A4` y `TR-B1` quedan entonces «no medida».
 - Bandera `DS_PUBLIC_AUDIT_V2_TRANSPARENCY_ENABLED` (`worker/src/public-audit-v2-transparency-config.ts`), **apagada**. Conectada del registro de procesadores al ejecutor y al compositor; solo actúa con el navegador V2.
 - De la copia de la lista no sale nada del ejecutor: se guarda en memoria durante la visita y cruza solo el contrato cerrado de recuentos; lo comprueban `public-audit-v2-transparency-reading.spec.ts`, `-flag.spec.ts` y la prueba en Chromium.
-- Pendiente: las señales y lecturas citadas como no medidas, su validación en laboratorio con sitios reales y la pieza 7 (calibración).
+- Las cargas propias solo ocurren con la bandera encendida, con la misma puerta de peticiones, cupo propio y como mucho 25 s; no pulsan nada.
+- Pendiente: `TR-B4`, `TR-D1`, `TR-D2`, el panel más allá de la primera capa, la decisión 21, la validación con sitios reales y la pieza 7 (calibración).
 
 ## Alcance y fuera de alcance
 

@@ -20,6 +20,10 @@ const facts = (changes: Partial<PublicAuditV2TransparencyPageFacts> = {}): Publi
   controlNodes: [control("Aceptar todo"), control("Configurar")],
   tcString: null,
   vendorList: null,
+  privacyResponse: null,
+  firstLayerToggles: null,
+  rejectLessVisible: null,
+  panelPartnerCount: null,
   ...changes,
 });
 const states = ({ signals }: PublicAuditTransparencyMeasurementV1) =>
@@ -33,7 +37,7 @@ describe("medición de Transparencia a partir de lo leído en la carga", () => {
     );
     expect(states(result)).toEqual({
       "TR-A1": "not_detected", "TR-A2": "not_measured", "TR-A3": "not_measured", "TR-A4": "not_measured",
-      "TR-B1": "detected", "TR-B2": "not_measured", "TR-B3": "not_measured", "TR-B4": "not_measured",
+      "TR-B1": "detected", "TR-B2": "not_measured", "TR-B3": "not_applicable", "TR-B4": "not_measured",
       "TR-C2": "not_measured", "TR-D1": "not_measured", "TR-D2": "not_measured",
     });
     expect(parsePublicAuditTransparencyMeasurementV1(result)).toEqual(result);
@@ -104,5 +108,43 @@ describe("medición de Transparencia a partir de lo leído en la carga", () => {
     });
     expect(marked.declaration).toBeNull();
     expect(parsePublicAuditTransparencyMeasurementV1(marked)).toEqual(marked);
+  });
+});
+
+describe("medición de Transparencia: A2, B2, B3 y número del panel", () => {
+  const signal = (changes: Partial<PublicAuditV2TransparencyPageFacts>, code: string) =>
+    readPublicAuditV2Transparency(facts(changes)).signals.find((item) => item.code === code);
+  const both = { controlNodes: [control("Aceptar todo"), control("Rechazar todo")] };
+
+  it.each([
+    [{ privacyResponse: "failed" }, "detected"],
+    [{ privacyResponse: "ok" }, "not_detected"],
+    [{ privacyResponse: null }, "not_measured"],
+    [{ privacyLink: "absent", privacyResponse: null }, "not_applicable"],
+  ] as const)("TR-A2 con %j", (changes, state) => {
+    expect(signal(changes, "TR-A2")!.state).toBe(state);
+  });
+
+  it("TR-B2 cuenta las finalidades no necesarias activadas en la primera capa", () => {
+    expect(signal({ firstLayerToggles: { nonNecessary: 3, checked: 2 } }, "TR-B2"))
+      .toEqual({ code: "TR-B2", state: "detected", count: 2 });
+    expect(signal({ firstLayerToggles: { nonNecessary: 2, checked: 0 } }, "TR-B2")!.state).toBe("not_detected");
+    expect(signal({ firstLayerToggles: { nonNecessary: 0, checked: 0 } }, "TR-B2")!.state).toBe("not_measured");
+    expect(signal({}, "TR-B2")!.state).toBe("not_measured");
+  });
+
+  it("TR-B3 solo con rechazar en la primera capa", () => {
+    expect(signal({ ...both, rejectLessVisible: true }, "TR-B3")!.state).toBe("detected");
+    expect(signal({ ...both, rejectLessVisible: false }, "TR-B3")!.state).toBe("not_detected");
+    expect(signal(both, "TR-B3")!.state).toBe("not_measured");
+    expect(signal({ rejectLessVisible: true }, "TR-B3")!.state).toBe("not_applicable");
+  });
+
+  it("publica el número de socios del panel aunque no haya cadena TC", () => {
+    const result = readPublicAuditV2Transparency(facts({ panelPartnerCount: 812 }));
+    expect(result.declaration).toEqual({ partnerCounts: { panel: 812, tcfString: null }, listStatus: "unreadable", list: null });
+    expect(parsePublicAuditTransparencyMeasurementV1(result)).toEqual(result);
+    const withString = readPublicAuditV2Transparency(facts({ panelPartnerCount: 812, tcString: transparencyTestTcString([755]) }));
+    expect(withString.declaration!.partnerCounts).toEqual({ panel: 812, tcfString: 1 });
   });
 });

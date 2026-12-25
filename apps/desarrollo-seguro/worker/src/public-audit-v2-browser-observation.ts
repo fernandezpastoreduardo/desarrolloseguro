@@ -4,8 +4,9 @@ import { PrivacyBrowserRequestGate } from "./privacy-browser-request-gate.js";
 import { CookielessAuxStages, auxProbeBudgetMs } from "./public-audit-v2-cookieless-aux-budget.js";
 import { COOKIELESS_REPEAT_BUDGET_MS } from "./public-audit-v2-cookieless-repeat.js";
 import type { PublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
+import { probePublicAuditV2Transparency } from "./public-audit-v2-transparency-probes.js";
 import { readPublicAuditV2TransparencyPage, watchPublicAuditV2SiteVendorList } from "./public-audit-v2-transparency-page.js";
-import { readPublicAuditV2Transparency } from "./public-audit-v2-transparency-reading.js";
+import { publicAuditV2TransparencyControls, readPublicAuditV2Transparency } from "./public-audit-v2-transparency-reading.js";
 import { COOKIELESS_AFTER_REJECT_BUDGET_MS } from "./public-audit-v2-cookieless-after-reject.js";
 import type { PrivacyBrowserRequestLedger } from "./privacy-browser-request-recorder.js";
 import {
@@ -178,6 +179,9 @@ type StopReason = { deadlineExceeded: boolean; budgetExceeded: boolean };
 
 const defaultLauncher: BrowserLauncher = (options) => chromium.launch(options);
 
+/** Tiempo de las cargas propias de Transparencia (enlace de privacidad y comparación de botones), solo con bandera. */
+const TRANSPARENCY_PROBE_BUDGET_MS = 25_000;
+
 /**
  * Observa la portada en un contexto nuevo, sin interactuar con ningún elemento.
  * Nunca lanza excepciones: devuelve status "failed" con un failureCode cerrado.
@@ -314,11 +318,36 @@ export async function observePublicAuditV2BeforeChoice(
     if (vendorListWatch !== undefined) {
       // Los nodos de control son los mismos que captura la etapa de consentimiento; sin su bandera, se capturan aquí.
       const captured = consentStageCapture ?? await captureConsentStageForLoad({ page, context, snapshot, signal: stop.signal });
+      const controlNodes = "controlNodes" in captured ? captured.controlNodes : null;
+      const { privacyUrl, ...reading } = await readPublicAuditV2TransparencyPage(page);
+      const transparencyStages = new CookielessAuxStages();
+      gate.enterAuxiliaryBudget(transparencyStages);
+      let probed: Awaited<ReturnType<typeof probePublicAuditV2Transparency>>;
+      try {
+        probed = await probePublicAuditV2Transparency({
+          // Cada carga abre su cupo; el agregado de la clase limita la suma de todas.
+          openContext: async (viewport) => {
+            const quota = transparencyStages.openStage();
+            const opened = await createGatedObservationContext(browser, {
+              viewport, gate, ledger, onBlocked: () => undefined, onCreated: (created) => session.attachExtraContext(created),
+            });
+            return { context: opened, truncated: () => quota.exhausted };
+          },
+          targetUrl: page.url(),
+          privacyUrl,
+          controls: publicAuditV2TransparencyControls(controlNodes),
+          budgetMs: auxProbeBudgetMs(TRANSPARENCY_PROBE_BUDGET_MS, performance.now() - startedAt),
+          signal: stop.signal,
+        });
+      } finally {
+        gate.exitAuxiliaryBudget();
+      }
       transparency = readPublicAuditV2Transparency({
         observedAt: now().toISOString(),
         pageComplete: pageLoad === "complete",
-        controlNodes: "controlNodes" in captured ? captured.controlNodes : null,
-        ...await readPublicAuditV2TransparencyPage(page),
+        controlNodes,
+        ...reading,
+        ...probed,
         vendorList: await vendorListWatch.read(),
       });
     }

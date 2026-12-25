@@ -17,6 +17,7 @@ import {
 } from "@desarrolloseguro/core";
 import type { PublicAuditV2ConsentControlNode } from "./public-audit-v2-consent-control-candidates.js";
 import { analyzePublicAuditV2ConsentControls } from "./public-audit-v2-consent-control-detector.js";
+import type { PublicAuditV2TransparencyProbeInput } from "./public-audit-v2-transparency-probes.js";
 import { decodePublicAuditV2TcfString } from "./public-audit-v2-tcf-decode.js";
 
 export type PublicAuditV2TransparencyPageFacts = {
@@ -30,9 +31,16 @@ export type PublicAuditV2TransparencyPageFacts = {
   tcString: string | null;
   /** Copia de la lista que cargó el sitio, solo en memoria. `null`: no la cargó o no se pudo leer. */
   vendorList: unknown;
+  /** Lo que respondió el enlace de privacidad. `null`: no se comprobó. */
+  privacyResponse: "ok" | "failed" | null;
+  firstLayerToggles: { nonNecessary: number; checked: number } | null;
+  /** Aceptar frente a rechazar, en dos cargas por ancho. `null`: no se pudo comparar. */
+  rejectLessVisible: boolean | null;
+  panelPartnerCount: number | null;
 };
 
 type Signal = PublicAuditTransparencySignalV1;
+type PublicAuditV2TransparencyControls = NonNullable<PublicAuditV2TransparencyProbeInput["controls"]>;
 
 const PARTNER_LIST_CONTROL = /\b(socios|proveedores|partners|vendors|terceros)\b/iu;
 const COOKIE_LIST_CONTROL = /(lista|listado|declaración|detalles?) (de )?(las )?cookies|cookie (list|declaration|details)/iu;
@@ -44,7 +52,9 @@ const DECLARED_FIELDS = [
 ] as const;
 
 export function readPublicAuditV2Transparency(facts: PublicAuditV2TransparencyPageFacts): PublicAuditTransparencyMeasurementV1 {
-  const { declaration, partnersWithoutPurpose } = declarationOf(facts.tcString, facts.vendorList);
+  const declared = declarationOf(facts.tcString, facts.vendorList);
+  const declaration = withPanelCount(declared.declaration, facts.panelPartnerCount);
+  const { partnersWithoutPurpose } = declared;
   const found: Partial<Record<PublicAuditTransparencySignalCodeV1, Signal>> = {};
   const set = (signal: Signal): void => { found[signal.code] = signal; };
   if (facts.privacyLink === "link") set({ code: "TR-A1", state: "not_detected" });
@@ -52,8 +62,22 @@ export function readPublicAuditV2Transparency(facts: PublicAuditV2TransparencyPa
   const texts = (facts.controlNodes ?? []).filter((node) => node.consentContainer === true).map((node) => node.text ?? "");
   if (texts.some((text) => PARTNER_LIST_CONTROL.test(text))) set({ code: "TR-A3", state: "not_detected" });
   if (texts.some((text) => COOKIE_LIST_CONTROL.test(text))) set({ code: "TR-A4", state: "not_detected" });
+  if (facts.privacyLink === "absent" && facts.pageComplete) set({ code: "TR-A2", state: "not_applicable" });
+  if (facts.privacyResponse !== null) {
+    set({ code: "TR-A2", state: facts.privacyResponse === "failed" ? "detected" : "not_detected" });
+  }
   const rejection = firstLayerRejection(facts);
   if (rejection !== null) set(rejection);
+  if (rejection?.state === "detected") set({ code: "TR-B3", state: "not_applicable" });
+  if (rejection?.state === "not_detected" && facts.rejectLessVisible !== null) {
+    set({ code: "TR-B3", state: facts.rejectLessVisible ? "detected" : "not_detected" });
+  }
+  const toggles = facts.firstLayerToggles;
+  if (toggles !== null && toggles.nonNecessary > 0) {
+    set(toggles.checked > 0
+      ? { code: "TR-B2", state: "detected", count: toggles.checked }
+      : { code: "TR-B2", state: "not_detected" });
+  }
   if (partnersWithoutPurpose !== null) {
     if (partnersWithoutPurpose > 0) set({ code: "TR-C2", state: "detected", count: partnersWithoutPurpose });
     else if (declaration?.list?.withoutInformation === 0) set({ code: "TR-C2", state: "not_detected" });
@@ -64,6 +88,23 @@ export function readPublicAuditV2Transparency(facts: PublicAuditV2TransparencyPa
     signals: PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map((code) => found[code] ?? { code, state: "not_measured" }),
     declaration,
   };
+}
+
+/** Aceptar y rechazar de la primera capa, para compararlos. `null` si no hay exactamente uno de cada clase. */
+export function publicAuditV2TransparencyControls(
+  nodes: readonly PublicAuditV2ConsentControlNode[] | null,
+): PublicAuditV2TransparencyControls | null {
+  if (nodes === null) return null;
+  const only = (kind: "accept" | "reject"): PublicAuditV2TransparencyControls["accept"] | null => {
+    // El detector no devuelve qué nodo es cada clase: se clasifica cada control por separado.
+    const found = nodes.filter((node) => analyzePublicAuditV2ConsentControls([node], null).classes[0] === kind);
+    const [node] = found;
+    if (found.length !== 1 || !node?.text) return null;
+    const { role, text } = node;
+    return role === "button" || role === "link" ? { role, text } : null;
+  };
+  const [accept, reject] = [only("accept"), only("reject")];
+  return accept === null || reject === null ? null : { accept, reject };
 }
 
 /** Spec: sin mecanismo de consentimiento y sin cookies no necesarias, las familias B y C y A3 y A4 no aplican. */
@@ -77,6 +118,16 @@ export function markPublicAuditV2TransparencyWithoutMechanism(
       : signal),
     declaration: null,
   };
+}
+
+/** La cifra del aviso se publica aunque no haya cadena TC: entonces la declaración por socio no se pudo leer. */
+function withPanelCount(
+  declaration: PublicAuditTransparencyDeclarationV1 | null,
+  panel: number | null,
+): PublicAuditTransparencyDeclarationV1 | null {
+  if (panel === null) return declaration;
+  if (declaration !== null) return { ...declaration, partnerCounts: { ...declaration.partnerCounts, panel } };
+  return { partnerCounts: { panel, tcfString: null }, listStatus: "unreadable", list: null };
 }
 
 /** `TR-B1` solo por lo que se ve en la primera capa. No pulsa nada, así que no conoce los clics hasta rechazar. */
