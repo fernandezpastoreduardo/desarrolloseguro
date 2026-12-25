@@ -190,3 +190,12 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+// Bloques diferidos: mientras faltan, se reserva una pantalla para que el pie no se vea ni se desplace (CLS).
+.ds-audit-report__columns[aria-busy="true"] {
+  min-height: 100vh;
+}
+
+.ds-audit-report__pending {
+  grid-column: 1 / -1;
+}
