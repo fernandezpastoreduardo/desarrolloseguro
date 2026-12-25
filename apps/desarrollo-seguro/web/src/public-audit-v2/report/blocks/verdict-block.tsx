@@ -49,7 +49,7 @@ export function VerdictBlock({ model }: { model: VerdictModel }) {
         </div>
       </div>
       {model.keyPoints !== null && <KeyPointsBlock model={model.keyPoints} />}
-      <DimensionSummaryBlock dimensions={model.dimensions} note={model.twoStorageFactsNote} security={model.security}
+      <DimensionSummaryBlock dimensions={model.dimensions} note={model.twoStorageFactsNote} missingReasons={model.missingReasons} security={model.security}
         accessibility={model.accessibility} transparency={model.transparency} />
       <VerdictCaps model={model} />
       <div className="ds-verdict__counts" role="list" aria-label={VERDICT_COPY.countsLabel}>

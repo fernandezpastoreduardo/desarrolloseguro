@@ -132,7 +132,8 @@ export function selectTransparency(report: PublicAuditReport): TransparencyModel
     data: categories(["data"]),
     actions: categories(["feature", "special_feature"]),
     partnerLines: declaration === null ? [] : partnerLines(declaration),
-    notes: declaration === null ? [COPY.unreadable] : listNotes(declaration),
+    // Sin aviso (no aplica) no hay declaración que leer: «no hemos podido leerla» contradiría el «No aplica».
+    notes: declaration === null ? (result.notApplicable ? [] : [COPY.unreadable]) : listNotes(declaration),
     partnerStatement: declaration === null ? null : partnerStatement(declaration),
     disclaimer: declaration === null || list !== null ? null : COPY.disclaimer,
     source: declaration === null ? null

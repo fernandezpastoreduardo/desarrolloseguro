@@ -391,3 +391,24 @@ confirmada por el desarrollador.
 Texto provisional que ve el lector en una comprobación de accesibilidad «No evaluada» cuando un aviso o ventana modal
 limitó la lectura: «No se pudo evaluar porque un aviso o ventana emergente cubría la página y limitó la lectura de sus
 elementos.» Solo describe lo observado; no afecta a la nota (accesibilidad pesa cero). Pendiente de aprobación jurídica.
+
+## Por qué una parte consta «No evaluada» y detalle técnico en llano (provisional)
+
+| ID | Dónde | Texto |
+|---|---|---|
+| DM-1 | Resumen «Notas por partes», parte «No evaluada» | «<Parte>: No se pudo comprobar <qué comprobación>.» (una por comprobación sin hacer) |
+| DM-2 | Igual, cuando rechazar exige pagar | «<Parte>: Para rechazar en el primer paso hay que pagar, y no compramos nada para comprobarlo: no se pudo comprobar <qué comprobación>.» No afirma que el pago sea lícito ni ilícito. |
+| NI-1 | «Entrada», aviso sin botones y sin cookies no exentas | «Al entrar se veía un aviso informativo sobre cookies, sin botones para elegir. <cuándo>» |
+| TD-1 | Detalle técnico de conexión y de la etapa de consentimiento | Se muestra el nombre de la comprobación y «medido» o «no se pudo medir»; sin códigos internos ni inglés. |
+
+## Lote 12: pago y socios en «Lo más importante» (provisional)
+
+| ID | Dónde | Texto |
+|---|---|---|
+| RP-1 | Fase «Tras rechazar» y «Qué pudimos comprobar y qué no», cuando el primer paso ofrece pagar y no rechazar | «En el primer paso, rechazar exige pagar, y no compramos nada para comprobarlo: por eso no se probó el rechazo.» |
+| LP-1 | «Lo más importante», encabezado de las notas | «Sobre transparencia (información, no cambia la nota)» |
+| LP-2 | Título de la nota de socios | «Muchos socios declarados» |
+| LP-4 | Título de la nota de pago | «Rechazar en el primer paso es de pago» |
+| LP-3 | Nombre del control L4 en «No se pudo comprobar» | «la forma de rechazar en el primer paso» |
+
+El texto de cada nota son los literales del dictamen 43 §3 (pago, sin la frase sobre «Configurar») y §8 (socios).

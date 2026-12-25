@@ -97,3 +97,23 @@ describe("selectKeyPoints: el texto depende de lo observado sobre el aviso", () 
     expect(point!.happens).toBe("Tras pulsar «Rechazar», las cookies de seguimiento seguían en tu navegador.");
   });
 });
+
+describe("selectKeyPoints: Transparencia arriba", () => {
+  const withNotice = (notice: object, findings: Finding[] = []): Report => ({
+    ...withFindings(findings), consentNotice: { options: ["accept", "configure", "pay"], ...notice },
+  }) as unknown as Report;
+
+  it("sube el pago para rechazar y los socios declarados sin convertirlos en hallazgo", () => {
+    const model = selectKeyPoints(withNotice({ declaredPartners: 889 }, [finding("security_header_hsts_absent", "low", "technical", 1)]));
+    expect(model.notes.map(({ id }) => id)).toEqual(["paid-reject", "partners"]);
+    expect(model.notes[1]!.text).toContain("889 socios");
+    expect(model.points).toHaveLength(1);
+    expect(model.omitted).toBe(0);
+    expect(JSON.stringify(model.notes)).not.toMatch(/incumpl|infracci/iu);
+  });
+
+  it("no sube nada con rechazo disponible y pocos socios", () => {
+    expect(selectKeyPoints(withNotice({ options: ["accept", "reject", "pay"], declaredPartners: 250 })).notes).toEqual([]);
+    expect(selectKeyPoints(withFindings([])).notes).toEqual([]);
+  });
+});

@@ -1,6 +1,12 @@
+import { rejectRequiresPayment } from "./blocks/notice-state.js";
+import type { PublicAuditReport } from "./report-block.js";
 import { PERFORMANCE_PARTIAL_COPY } from "../copy/performance-copy.js";
 import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public-audit-published-report-v1";
 import { NO_NOTICE_CONDUCT_CODE, NO_NOTICE_CONDUCT_LABEL } from "../copy/no-notice-copy.js";
+
+/** Provisional (RP-1): no califica el pago. */
+const REJECT_REQUIRES_PAYMENT_LABEL =
+  "En el primer paso, rechazar exige pagar, y no compramos nada para comprobarlo: por eso no se probó el rechazo.";
 
 export const AUDIT_PHASES = ["before_consent", "rejected", "accepted", "withdrawn"] as const;
 
@@ -121,6 +127,13 @@ export function getStageLabel(stage: PublicAuditPublishedReportV1["timeline"][nu
 
 export function getCauseLabel(code: string | null | undefined): string {
   return code ? CAUSE_LABELS[code] ?? "Causa técnica registrada." : "";
+}
+
+/** La limitación tal y como se entiende en este informe: si rechazar exige pagar, ese es el motivo y no que falte la opción. */
+export function getReportLimitationLabel(report: PublicAuditReport, code: PublicAuditPublishedReportV1["limitations"][number]): string {
+  return code === "consent_reject_option_not_located" && rejectRequiresPayment(report)
+    ? REJECT_REQUIRES_PAYMENT_LABEL
+    : getLimitationLabel(code);
 }
 
 export function getLimitationLabel(code: PublicAuditPublishedReportV1["limitations"][number]): string {

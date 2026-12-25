@@ -724,3 +724,10 @@ Criterios de aceptación: pruebas de presentador y vista (consentimiento y cabec
 - Contrato aditivo del trabajo (`GET .../jobs/<jobId>`): clave opcional `queueAhead` (entero 0 a 1000), solo con `state = queued`; cuenta análisis por delante, nunca dominios. La web la acepta ausente (API antigua) y la API puede añadirla sin romper webs antiguas que tolerasen claves extra: la web nueva sí las tolera. Pendiente en la API: requiere una función SQL nueva (migración) porque `ds_api` solo ejecuta funciones.
 - Web: «Hay N análisis por delante» / «Eres el siguiente», sin minutos; explica que se puede dejar la página abierta o volver con el enlace.
 - Dos consultas seguidas fallidas (red o 5xx) muestran «No conseguimos consultar el estado ahora» y se sigue reintentando; sin ningún estado leído se muestra error con «Volver a intentarlo» cuando el seguimiento se detiene. Informe con 5xx o sin red: mensaje distinto del 404 y botón de reintento.
+
+## Lote 12: lo que lee primero quien abre el informe
+
+- Bajo los puntos de «Lo más importante», un apartado aparte de Transparencia dice que rechazar en el primer paso exige pagar (opción de pago sin opción de rechazo) y el número de socios declarados a partir de 251 (primer tramo de `TR-C1`). Manda la cifra del aviso; si no enseña ninguna, la de la lista técnica. No son hallazgos, no califican y no cambian la nota.
+- Si rechazar exige pagar, la causa publicada `consent_reject_option_not_located` se explica por el pago.
+- «Comprobaciones sin medir» suma las comprobaciones de la nota que no se pudieron hacer (no las de peso cero).
+- Las «clave no reconocida #n» salen ordenadas por número. Ninguna tarjeta de «Notas por partes» lleva la etiqueta «Medida».

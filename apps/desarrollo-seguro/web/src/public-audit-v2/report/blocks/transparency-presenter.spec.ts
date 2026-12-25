@@ -106,7 +106,13 @@ describe("presentador de Transparencia: qué restó, qué no se midió y «no ap
     measurement.signals = measurement.signals.map(({ code, state }) => /^TR-(A3|A4|B|C)/u.test(code)
       ? { code, state: "not_applicable" } : { code, state });
     measurement.declaration = null;
-    expect(selectTransparency(report(measurement))).toMatchObject({ score: "No aplica", state: "not-applicable" });
+    expect(selectTransparency(report(measurement))).toMatchObject({ score: "No aplica", state: "not-applicable", notes: [] });
+  });
+
+  it("sin declaración y con comprobaciones aplicables sigue diciendo que no se pudo leer", () => {
+    const measurement = TRANSPARENCY_CASES.clean();
+    measurement.declaration = null;
+    expect(selectTransparency(report(measurement))!.notes).toEqual(["No hemos podido leer la declaración de socios de este sitio."]);
   });
 });
 

@@ -6,6 +6,7 @@ import { publicAuditReportV2Fixture } from "../public-audit-report-test-fixture.
 import { ConsentJourneyBlock } from "./consent-journey-block.js";
 import { buildConsentNoticeModel } from "./consent-notice-presenter.js";
 
+import { getLimitationLabel, getReportLimitationLabel } from "../public-audit-report-copy.js";
 type Notice = Record<string, unknown>;
 const base: Notice = {
   version: 1, visible: "yes", appearedAfterMs: 1200, observedMs: 6000, visibleWithoutScrolling: true,
@@ -38,6 +39,12 @@ describe("aviso de consentimiento visible al entrar (frases llanas)", () => {
     }))!;
     expect(model.sentences[0]).toBe("Al entrar se veía un aviso de cookies, sin opciones que pudiéramos reconocer. Apareció a los 3 segundos y hacía falta desplazarse para verlo.");
     expect(model.sentences[1]).toBe("Las cookies de seguimiento aparecieron antes de que el aviso fuera visible.");
+  });
+
+  it("sin opciones y etapa «No aplica»: aviso solo informativo, sin «opciones que pudiéramos reconocer»", () => {
+    const stage = { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" };
+    const report = parsePublicAuditPublicReportV2({ ...publicAuditReportV2Fixture("complete"), consentStage: stage, consentNotice: { ...base, options: [] } });
+    expect(buildConsentNoticeModel(report)!.sentences[0]).toBe("Al entrar se veía un aviso informativo sobre cookies, sin botones para elegir. Apareció a los 1,2 segundos y se veía sin desplazarse.");
   });
 
   it("sin aviso: «No vimos ningún aviso en N segundos»", () => {
@@ -84,5 +91,14 @@ describe("aviso de consentimiento visible al entrar (frases llanas)", () => {
     const unseen = buildConsentNoticeModel(reportWith({ ...base, options: ["accept", "configure", "pay"] }))!;
     expect(unseen.sentences.join(" ")).not.toContain("finalidad por finalidad");
     expect(unseen.sentences).toContain("Para rechazar en el primer paso hay que pagar.");
+  });
+});
+
+describe("rechazar solo pagando", () => {
+  it("dice que no se probó el rechazo por exigir pago, no que faltara la opción", () => {
+    const code = "consent_reject_option_not_located";
+    const paid = { ...publicAuditReportV2Fixture("complete"), consentNotice: { ...base, options: ["accept", "configure", "pay"] } };
+    expect(getReportLimitationLabel(paid as never, code)).toContain("rechazar exige pagar");
+    expect(getReportLimitationLabel(publicAuditReportV2Fixture("complete"), code)).toBe(getLimitationLabel(code));
   });
 });

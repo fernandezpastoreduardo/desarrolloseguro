@@ -200,10 +200,3 @@ export const CONSENT_STAGE_NOTE_COPY: Readonly<Record<PublishedConsentStageNoteV
     "Durante las dos cargas independientes realizadas no se identificaron tecnologías sujetas a consentimiento. La web muestra un aviso informativo, sin opciones para elegir. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.",
   consent_notice_signals_observed: "Se detectaron indicios de un aviso; no se localizaron opciones para elegir.",
 };
-
-/** Textos de interfaz del detalle técnico de la cabecera (registro técnico, D-UI-6). */
-export const CONSENT_STAGE_TECHNICAL_COPY = {
-  summary: "Detalle técnico: estado y motivo de la etapa de consentimiento",
-  statusTerm: "Estado de la etapa",
-  motiveTerm: "Motivo",
-} as const;
