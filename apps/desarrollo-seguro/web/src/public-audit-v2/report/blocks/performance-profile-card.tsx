@@ -26,10 +26,11 @@ export function PerformanceProfileCard({ profile }: { profile: PerformanceProfil
           <span>{profile.cause}</span>
         </p>
       )}
+      {profile.partialNote === null ? null : <p className="ds-performance__cause">{profile.partialNote}</p>}
       <div className="ds-performance__tiles" role="list" aria-labelledby={titleId}>
         {profile.tiles.map((tile) =>
           tile.state === "measured" ? (
-            <MetricTile key={tile.key} role="listitem" state="measured" label={tile.label} value={tile.value} unit={tile.unit || undefined} />
+            <MetricTile key={tile.key} role="listitem" state="measured" label={tile.label} value={tile.value} unit={tile.unit || undefined} qualifier={tile.qualifier ?? undefined} assessment={tile.assessment ?? undefined} hint={tile.hint} />
           ) : (
             <MetricTile key={tile.key} role="listitem" state="not-measured" label={tile.label} placeholder={PERFORMANCE_APPROVED_COPY.noData} />
           ),

@@ -456,3 +456,15 @@ describe("mecanismos (documenta el comportamiento actual: un control por nodo, s
     expect(detectPublicAuditV2ConsentControls(nodes, VIEWPORT)).toEqual(["reject", "reject"]);
   });
 });
+
+describe("nombre accesible «Etiqueta: descripción» (patrón de CMP con aria-describedby)", () => {
+  it("clasifica por la etiqueta anterior a «: » y no por coincidencia parcial", () => {
+    const base = { role: "button" as const, domId: null, consentContainer: true };
+    const classes = detectPublicAuditV2ConsentControls([
+      { ...base, text: "Aceptar todas: Aceptar nuestro procesamiento de datos y cerrar" },
+      { ...base, text: "Configurar: Configura tus consentimientos" },
+      { ...base, text: "Quiero aceptar todas: otra cosa" },
+    ]);
+    expect(classes).toEqual(["accept", "configure"]);
+  });
+});

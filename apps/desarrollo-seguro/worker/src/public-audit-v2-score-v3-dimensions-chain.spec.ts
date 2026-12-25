@@ -24,6 +24,7 @@ describe("recorrido integrado de las dimensiones de la nota V3 (T5c)", () => {
       consentStage: "applicable",
       consentStageMotive: "unexempt_cookies_normal_flow",
       nonExemptCookiesBeforeChoice: true,
+      afterRejectObserved: true,
     });
     expect(source.dimensions).toEqual({
       privacy: { status: "scored", score: 100 },
@@ -54,10 +55,10 @@ describe("recorrido integrado de las dimensiones de la nota V3 (T5c)", () => {
     expect(parsed.scoreV3).not.toHaveProperty("sealAllowed");
   });
 
-  it("sin grupos acreditados no hay tope y la nota es provisional con cobertura parcial", () => {
+  it("sin grupos acreditados pero sin nada observado no hay 100 falso: sin nota, sin tope", () => {
     const source = buildPublicAuditScoreV3PublicationSource({ factGroups: [], rubricGroups: [] });
     const published = publishPublicAuditScoreV3({ essentialObservation: "complete", source });
-    expect(published).toMatchObject({ score: 100, appliedCap: null, appliedCapFindingRef: null, provisional: true });
+    expect(published).toMatchObject({ score: null, unavailableReason: "no_evaluable_dimensions", appliedCap: null, appliedCapFindingRef: null });
     expect(parseOptionalPublishedScoreV3V2({ scoreV3: published }, []).scoreV3).toEqual(published);
   });
 

@@ -22,10 +22,9 @@ describe("selectPerformance", () => {
     expect(selectPerformance(reportWithPerformance([]))).toBeNull();
   });
 
-  it("con los dos perfiles medidos: estado Medido, comparativa y seis cifras por perfil con unidad", () => {
+  it("con los dos perfiles medidos: estado Medido y seis cifras por perfil con unidad", () => {
     const model = select(PERFORMANCE_CASES.both());
     expect(model.state).toBe("measured");
-    expect(model.comparison).not.toBeNull();
     expect(model.profiles.map((profile) => profile.profile)).toEqual(["mobile", "desktop"]);
     const mobile = model.profiles[0]!;
     expect(mobile.state).toBe("measured");
@@ -37,20 +36,18 @@ describe("selectPerformance", () => {
     expect(model.profiles[1]!.tiles.find((tile) => tile.key === "tbtMs")).toMatchObject({ value: "0", unit: "ms" });
   });
 
-  it("con un solo perfil medido: Incompleto, sin comparativa y con la causa del que falta", () => {
+  it("con un solo perfil medido: Incompleto y con la causa del que falta", () => {
     const budget = select(PERFORMANCE_CASES.budget());
     expect(budget.state).toBe("incomplete");
-    expect(budget.comparison).toBeNull();
     expect(budget.profiles[1]).toMatchObject({ state: "not-measured", cause: expect.stringContaining("tiempo previsto") });
     const failed = select(PERFORMANCE_CASES.failed());
     expect(failed.state).toBe("incomplete");
     expect(failed.profiles[0]).toMatchObject({ state: "not-measured", cause: expect.stringContaining("No se pudo completar") });
   });
 
-  it("sin ningún perfil medido: No medido, sin comparativa y sin cifras", () => {
+  it("sin ningún perfil medido: No medido y sin cifras", () => {
     const model = select(PERFORMANCE_CASES.none());
     expect(model.state).toBe("not-measured");
-    expect(model.comparison).toBeNull();
     for (const profile of model.profiles) {
       expect(profile.tiles.every((tile) => tile.state === "not-measured")).toBe(true);
       expect(profile.cause).not.toBeNull();
@@ -63,7 +60,6 @@ describe("selectPerformance", () => {
     const model = select([withNull, measuredPerformance("desktop")]);
     expect(model.profiles[0]!.tiles.find((tile) => tile.key === "tbtMs")).toEqual(expect.objectContaining({ state: "not-measured" }));
     expect(model.profiles[0]!.tiles.find((tile) => tile.key === "fcpMs")).toEqual(expect.objectContaining({ state: "measured" }));
-    expect(model.comparison!.map((row) => row.key)).not.toContain("tbtMs");
   });
 
   it("rotula la limitación de cada perfil", () => {
@@ -72,28 +68,11 @@ describe("selectPerformance", () => {
     expect(model.profiles[1]!.throttling).toBe("Sin limitaciones adicionales de conexión ni de procesamiento aplicadas por la prueba.");
   });
 
-  it("en cada métrica móvil y escritorio comparten escala, con origen en cero y sin mínimo artificial", () => {
-    const model = select(PERFORMANCE_CASES.both());
-    const fcp = model.comparison!.find((row) => row.key === "fcpMs")!;
-    expect(fcp.bars.map((bar) => bar.percent)).toEqual([100, 40.7]);
-    expect(fcp.bars.map((bar) => bar.text)).toEqual(["2,1 s", "870 ms"]);
-    const tbt = model.comparison!.find((row) => row.key === "tbtMs")!;
-    expect(tbt.bars.map((bar) => bar.percent)).toEqual([100, 0]);
-    const tiny = select([measuredPerformance("mobile", { tbtMs: 100_000 }), measuredPerformance("desktop", { tbtMs: 1 })]);
-    expect(tiny.comparison!.find((row) => row.key === "tbtMs")!.bars.map((bar) => bar.percent)).toEqual([100, 0]);
-  });
-
-  it("si todos los valores de una fila son 0, las barras quedan en 0 sin dividir por cero", () => {
-    const model = select([measuredPerformance("mobile", { tbtMs: 0 }), measuredPerformance("desktop", { tbtMs: 0 })]);
-    expect(model.comparison!.find((row) => row.key === "tbtMs")!.bars.map((bar) => bar.percent)).toEqual([0, 0]);
-  });
-
-  it("sin ninguna fila con valores en la comparativa, esta no existe (ni título ni nota)", () => {
-    const row = (profile: "mobile" | "desktop") => {
-      const measured = measuredPerformance(profile);
-      return { ...measured, metrics: { fcpMs: null, lcpMs: null, tbtMs: null, cls: null, ttfbMs: null, transferBytes: null } } as unknown as typeof measured;
-    };
-    expect(select([row("mobile"), row("desktop")]).comparison).toBeNull();
+  it("valora cada cifra con los umbrales públicos y deja el peso sin valoración", () => {
+    const tiles = select(PERFORMANCE_CASES.both()).profiles[0]!.tiles;
+    const rating = (key: string) => (tiles.find((tile) => tile.key === key) as { assessment: { tone: string } | null }).assessment?.tone ?? null;
+    expect([rating("fcpMs"), rating("lcpMs"), rating("cls"), rating("tbtMs"), rating("ttfbMs"), rating("transferBytes")])
+      .toEqual(["improvable", "improvable", "good", "improvable", "good", null]);
   });
 
   it("el detalle técnico lleva los valores numéricos, la puntuación con su texto, la versión, la fecha y la evidencia, con rótulos en español", () => {

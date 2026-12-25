@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
+import { PUBLIC_AUDIT_CURRENT_RUBRIC_VERSION } from "@desarrolloseguro/core/public-audit-current-rubric";
 import { assemblePublicAuditBaselineAggregateV2 } from "./public-audit-baseline-aggregate-v2.js";
 import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
 import { createPrivacyTrackerSeed } from "./privacy-tracker-seed.js";
@@ -103,6 +104,8 @@ describe("composición real con la nota V3 con Seguridad (SEC4W)", () => {
       scoreV3: { ...SCORE_V3_SECURITY, publishDimensions: true }, securityDimension: true,
     });
     expect(report.rubricVersion).toBe("public-audit-rubric-v3");
+    // La web decide el aviso «Rúbrica anterior» con esta constante: debe coincidir con la que publica el worker.
+    expect(report.rubricVersion).toBe(PUBLIC_AUDIT_CURRENT_RUBRIC_VERSION);
     expect(report.rubric.rubricVersion).toBe("public-audit-rubric-v3");
     expect(Object.keys((report.scoreV3 as { dimensions: object }).dimensions).sort()).toEqual(["legal", "performance", "privacy"]);
   });

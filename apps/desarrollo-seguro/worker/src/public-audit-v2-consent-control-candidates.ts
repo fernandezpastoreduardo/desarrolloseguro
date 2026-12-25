@@ -94,8 +94,16 @@ function isConsentControlRole(role: string): role is PublicAuditV2ConsentControl
   return (PUBLIC_AUDIT_V2_CONSENT_CONTROL_ROLES as ReadonlyArray<string>).includes(role);
 }
 
+/**
+ * Coincidencia por nombre accesible. Además del nombre completo, vale la etiqueta anterior al primer «: » cuando el nombre
+ * accesible es «Etiqueta: descripción» (el navegador concatena `aria-label` y `aria-describedby`, como hace Didomi:
+ * «Aceptar todas: Aceptar nuestro procesamiento de datos y cerrar»). La etiqueta debe ser igual a un nombre de la lista;
+ * no hay coincidencias parciales.
+ */
 function matchesName(text: string, matcher: PublicAuditV2ControlMatcher): boolean {
-  return matcher.names.has(matcher.normalize(text));
+  if (matcher.names.has(matcher.normalize(text))) return true;
+  const separator = text.indexOf(": ");
+  return separator > 0 && matcher.names.has(matcher.normalize(text.slice(0, separator)));
 }
 
 function matchesDomId(domId: string | null | undefined, matcher: PublicAuditV2ControlMatcher): boolean {

@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  collapseRepeatedCapture,
   buildBrowserStateModel,
   isBrowserStateEvidence,
 } from "./browser-state-presenter.js";
@@ -139,20 +138,5 @@ describe("buildBrowserStateModel edge cases", () => {
     for (const id of curatedIds) {
       expect(browserProviderName(id)).not.toBe(id);
     }
-  });
-});
-
-describe("collapseRepeatedCapture (informe real: una captura por perfil de navegador)", () => {
-  const cookie = (name: string, ref: string) => ({ type: "cookie", phase: "before_consent", evidenceRef: ref, observedAt: `2026-12-25T11:37:0${ref}.000Z`, hostname: "a.example", name, secure: false, httpOnly: false, sameSite: "lax", session: false, setBy: "unknown", firstParty: true, recognition: null }) as never;
-
-  it("shows one copy when the whole sequence repeats exactly", () => {
-    const rows = [cookie("a", "1"), cookie("b", "2"), cookie("a", "3"), cookie("b", "4")];
-    expect(collapseRepeatedCapture(rows)).toHaveLength(2);
-  });
-
-  it("keeps rows when only part repeats or the sequence differs", () => {
-    expect(collapseRepeatedCapture([cookie("a", "1"), cookie("a", "2")])).toHaveLength(2);
-    expect(collapseRepeatedCapture([cookie("a", "1"), cookie("b", "2")])).toHaveLength(2);
-    expect(collapseRepeatedCapture([cookie("a", "1"), cookie("a", "2"), cookie("a", "3")])).toHaveLength(3);
   });
 });

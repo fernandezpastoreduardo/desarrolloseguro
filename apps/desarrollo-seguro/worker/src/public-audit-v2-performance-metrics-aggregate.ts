@@ -19,7 +19,26 @@ import type {
 export function computePublicAuditV2PerformanceMetrics(
   input: PublicAuditV2PerformanceMetricsInput,
 ): PublicAuditV2PerformanceMetrics {
-  const windowEndMs = computeMeasurementWindowEndMs(input.loadEventEndMs);
+  return computeWithinWindow(input, computeMeasurementWindowEndMs(input.loadEventEndMs));
+}
+
+/**
+ * Lectura tomada en un corte por tiempo. Sin `load` (`loadEventEndMs` 0) la ventana sigue abierta y cuenta todo lo
+ * observado; con `load`, se aplica la ventana normal. LCP, CLS, TBT y peso son entonces cotas inferiores.
+ */
+export function computePublicAuditV2PartialPerformanceMetrics(
+  input: PublicAuditV2PerformanceMetricsInput,
+): PublicAuditV2PerformanceMetrics {
+  const windowEndMs = input.loadEventEndMs === 0
+    ? Number.MAX_SAFE_INTEGER
+    : computeMeasurementWindowEndMs(input.loadEventEndMs);
+  return computeWithinWindow(input, windowEndMs);
+}
+
+function computeWithinWindow(
+  input: PublicAuditV2PerformanceMetricsInput,
+  windowEndMs: number | null,
+): PublicAuditV2PerformanceMetrics {
   const fcpMs = windowEndMs === null ? null : computeFirstContentfulPaintMs(input.paints, windowEndMs);
 
   return {

@@ -13,7 +13,7 @@ import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-
 import { runPublicAuditV2AccessibilityStage } from "./public-audit-v2-accessibility-stage.js";
 import { loadResultFixture } from "./public-audit-v2-accessibility-confirmation-fixtures.js";
 import { createPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
-import type { PublicAuditProcessorClaimV2 } from "./public-audit-worker-loop-v2.js";
+import { createPublicAuditWorkerLoopV2, type PublicAuditProcessorClaimV2 } from "./public-audit-worker-loop-v2.js";
 import { networkRunner } from "./public-audit-v2-network-runner-fixtures.js";
 
 /*
@@ -63,7 +63,7 @@ async function measuredRows(): Promise<PublicAuditAccessibilityMeasurementV1[]> 
 
 type MeasureAccessibility = (targetUrl: string, signal: AbortSignal) => Promise<PublicAuditAccessibilityMeasurementV1[]>;
 
-function processor(measureAccessibility?: MeasureAccessibility, accessibilityTimeoutMs?: number) {
+function processor(measureAccessibility?: MeasureAccessibility, accessibilityTimeoutMs?: number, extra: Record<string, unknown> = {}) {
   let tick = Date.parse("2026-12-16T10:00:00.000Z");
   const execute = vi.fn(networkRunner(GOOD));
   const observe = vi.fn(async () => observed);
@@ -76,6 +76,7 @@ function processor(measureAccessibility?: MeasureAccessibility, accessibilityTim
     createId: randomUUID,
     ...(measureAccessibility === undefined ? {} : { measureAccessibility }),
     ...(accessibilityTimeoutMs === undefined ? {} : { accessibilityTimeoutMs }),
+    ...extra,
   });
   return { instance, observe, execute };
 }
@@ -155,5 +156,64 @@ describe("medición de accesibilidad en el procesador V2 (ACC1)", () => {
 
     const rows = report.accessibilityMeasurements as PublicAuditAccessibilityMeasurementV1[];
     expect(rows.map(({ status }) => status)).toEqual(["not_measured_failed", "not_measured_failed"]);
+  });
+});
+
+/** LOTE5: el resultado pasa por el bucle real del worker (`parseProcessorResult`), no solo por el procesador. */
+async function throughWorkerLoop(measureAccessibility?: MeasureAccessibility, accessibilityTimeoutMs?: number) {
+  const claim = { jobId: CLAIM.jobId, hostname: CLAIM.hostname, profileVersion: CLAIM.profileVersion, targetUrl: CLAIM.targetUrl, leaseToken: CLAIM.leaseToken };
+  const stop = new AbortController();
+  const published: Array<Record<string, unknown>> = [];
+  const failures: unknown[] = [];
+  let claimed = false;
+  await createPublicAuditWorkerLoopV2({
+    jobStore: {
+      claimNext: async () => {
+        if (!claimed) { claimed = true; return claim; }
+        stop.abort();
+        return null;
+      },
+      renewLease: async () => true,
+      updateProgress: async () => true,
+      fail: async (...input: unknown[]) => { failures.push(input); return true; },
+    } as never,
+    reportStore: {
+      publishV2UnderLease: async (_jobId: string, _lease: string, aggregate: { report: Record<string, unknown> }) => {
+        published.push(aggregate.report);
+        return randomUUID();
+      },
+    } as never,
+    createProcessor: (onProgress) => processor(measureAccessibility, accessibilityTimeoutMs, {
+      onProgress,
+      scoreV3: { enabled: true, publishDimensions: true, securityScore: true },
+      securityDimension: true,
+    }).instance,
+  }).run(stop.signal);
+  return { published, failures };
+}
+
+describe("LOTE5: un fallo de accesibilidad no tumba el análisis ni cambia nota o completitud (puerta del worker)", () => {
+  const cases: ReadonlyArray<{ name: string; measure: MeasureAccessibility; timeoutMs?: number }> = [
+    { name: "la etapa lanza", measure: async () => { throw new PublicAuditV2BrowserRunFailedError(["runtime_failed"]); } },
+    { name: "la etapa no termina", measure: () => new Promise<never>(() => undefined), timeoutMs: 10 },
+    { name: "la etapa devuelve cero filas", measure: async () => [] },
+    { name: "la etapa devuelve una sola fila", measure: async () => (await measuredRows()).slice(0, 1) },
+    { name: "la etapa devuelve filas que no cumplen el contrato", measure: async () => [{ profile: "mobile" }, { profile: "desktop" }] as never },
+  ];
+
+  it.each(cases)("$name: se publica, «No evaluada», con la misma nota y completitud", async ({ measure, timeoutMs }) => {
+    const off = await throughWorkerLoop();
+    const failed = await throughWorkerLoop(measure, timeoutMs);
+
+    expect(off.published).toHaveLength(1);
+    expect(failed.failures).toEqual([]);
+    expect(failed.published).toHaveLength(1);
+    const [report] = failed.published;
+    const [before] = off.published;
+    expect((report!.accessibilityMeasurements as PublicAuditAccessibilityMeasurementV1[]).map(({ profile, status }) => `${profile}:${status}`))
+      .toEqual(["mobile:not_measured_failed", "desktop:not_measured_failed"]);
+    for (const key of ["status", "summaryCode", "score", "scoreV3", "securityDimension", "coverage"]) {
+      expect(report![key], key).toEqual(before![key]);
+    }
   });
 });

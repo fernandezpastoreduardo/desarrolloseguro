@@ -8,6 +8,7 @@
 
   &__figure {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     gap: tk.$space-3xs;
   }
@@ -27,6 +28,12 @@
     letter-spacing: 0;
   }
 
+  &__qualifier {
+    display: block;
+    flex-basis: 100%;
+    font-size: 0.875rem;
+  }
+
   &__unit {
     margin-left: tk.$space-3xs;
     font-size: 14px;
@@ -36,6 +43,27 @@
 
   &__label {
     font-size: 14px;
+    color: var(--ds-text-muted);
+  }
+
+  &__assessment {
+    margin-top: tk.$space-3xs;
+    font-size: 14px;
+    font-weight: 700;
+
+    &[data-tone="good"] { color: var(--ds-status-ok-ink, var(--ds-accent)); }
+    &[data-tone="improvable"] { color: var(--ds-text); }
+    &[data-tone="poor"] { color: var(--ds-danger-text); }
+
+    &::before { margin-right: 0.35em; }
+    &[data-tone="good"]::before { content: "\2713"; }
+    &[data-tone="improvable"]::before { content: "\007E"; }
+    &[data-tone="poor"]::before { content: "\00D7"; }
+  }
+
+  &__hint {
+    margin-top: tk.$space-3xs;
+    font-size: 13px;
     color: var(--ds-text-muted);
   }
 

@@ -1,5 +1,8 @@
 /** Copy del bloque «Recorrido del consentimiento» (lámina UI-0 aprobada, bloque 50). */
 export const CONSENT_JOURNEY_COPY = {
+  /** Texto provisional: las fases que esta versión no ejecuta, en una sola línea. */
+  notExecutedLine: (labels: readonly string[]) =>
+    `${labels.length === 1 ? "La fase" : "Las fases"} «${labels.join("» y «")}» no ${labels.length === 1 ? "forma parte" : "forman parte"} de esta versión del informe y no ${labels.length === 1 ? "afecta" : "afectan"} a la nota.`,
   id: "consent-journey",
   eyebrow: "El aviso de cookies",
   title: "Qué pasó antes y después de elegir",

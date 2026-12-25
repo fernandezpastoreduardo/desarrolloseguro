@@ -29,23 +29,22 @@ export function CoverageBlock({ model }: { model: CoverageModel }) {
               </ul>
             )}
         </div>
-        <div>
-          <h3>{COVERAGE_COPY.notMeasuredHeading}</h3>
-          {model.gaps.length === 0
-            ? <p className="ds-coverage__empty">{COVERAGE_COPY.noneUnmeasured}</p>
-            : (
-              <ul className="ds-coverage__list">
-                {model.gaps.map((gap) => (
-                  <li key={gap.key}>
-                    <ReportChip tone={gap.tone} icon={gap.tone === "warn" ? "warn" : "dash"}>{gap.label}</ReportChip>
-                    {gap.controlId && <span className="ds-coverage__control"> · Control {gap.controlId}</span>}
-                    {gap.cause && <p className="ds-coverage__cause">{gap.cause}</p>}
-                  </li>
-                ))}
-              </ul>
-            )}
-        </div>
+        {model.gaps.length === 0 ? null : (
+          <div>
+            <h3>{COVERAGE_COPY.notMeasuredHeading}</h3>
+            <ul className="ds-coverage__list">
+              {model.gaps.map((gap) => (
+                <li key={gap.key}>
+                  <ReportChip tone={gap.tone} icon={gap.tone === "warn" ? "warn" : "dash"}>{gap.label}</ReportChip>
+                  {gap.controlId && <span className="ds-coverage__control"> · Control {gap.controlId}</span>}
+                  {gap.cause && <p className="ds-coverage__cause">{gap.cause}</p>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
+      {model.gaps.length === 0 && model.measured.length > 0 ? <p className="ds-coverage__empty">{COVERAGE_COPY.noneUnmeasured}</p> : null}
       <CoverageLimitations limitations={model.limitations} />
     </ReportBlock>
   );

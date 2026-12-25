@@ -2,10 +2,12 @@ import { randomUUID } from "node:crypto";
 import type { Browser } from "playwright";
 import type { PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core";
 import type { BrowserLauncher } from "./public-audit-v2-browser-observation.js";
+import type { PublicAuditV2PerformanceProfileLine } from "./performance-runtime-diagnostics.js";
+import { PERFORMANCE_BUDGET_DEFAULT_PROFILE_MAX_ELAPSED_MS } from "./public-audit-v2-performance-budget-limits.js";
 import { launchPublicAuditV2PerformanceBrowser, createPlaywrightPerformanceSessionPort } from "./public-audit-v2-performance-collector-playwright.js";
 import { PERFORMANCE_COLLECTOR_PROFILES } from "./public-audit-v2-performance-collector-profiles.js";
 import type { PublicAuditV2PerformanceProfileResult } from "./public-audit-v2-performance-collector-types.js";
-import type { PublicAuditV2PerformanceCollectorOptions } from "./public-audit-v2-performance-collector.js";
+import { classifyPerformanceError, type PublicAuditV2PerformanceCollectorOptions } from "./public-audit-v2-performance-collector.js";
 import { runPublicAuditV2PerformanceStage } from "./public-audit-v2-performance-stage.js";
 import { mapPerformanceStageRow } from "./public-audit-v2-performance-stage-row.js";
 import { runFailedDiagnostic } from "./public-audit-v2-performance-stage-diagnostics.js";
@@ -57,21 +59,44 @@ export async function runPublicAuditV2PerformanceRunDetailed(
       ...(options.collectProfile === undefined ? {} : { collectProfile: options.collectProfile }),
     });
     return { rows: [...result.rows], diagnostics: [...result.diagnostics] };
-  } catch {
+  } catch (error) {
+    const errorClass = classifyPerformanceError(error);
     return {
       rows: notMeasuredPerformanceRows(evidenceRefs, observedAt()),
-      diagnostics: PERFORMANCE_BUDGET_PROFILES.map((profile) => runFailedDiagnostic(profile)),
+      diagnostics: PERFORMANCE_BUDGET_PROFILES.map((profile) => runFailedDiagnostic(profile, errorClass)),
     };
   } finally {
     await browser?.close().catch(() => undefined);
   }
 }
 
-/** Solo las filas, como antes (contrato del ejecutor sin cambios). */
+/**
+ * Solo las filas, como antes (contrato del ejecutor sin cambios). Cada perfil fallido o parcial deja además una línea en
+ * stderr; el coordinador la reenvía a su registro, porque el stderr del contenedor del ejecutor no se conserva.
+ */
 export async function runPublicAuditV2PerformanceRun(
   options: PublicAuditV2PerformanceRunOptions,
 ): Promise<PublicAuditPerformanceMeasurementV1[]> {
-  return (await runPublicAuditV2PerformanceRunDetailed(options)).rows;
+  const now = options.now ?? (() => performance.now());
+  const startedAt = now();
+  const { rows, diagnostics } = await runPublicAuditV2PerformanceRunDetailed(options);
+  for (const diagnostic of diagnostics) {
+    if (diagnostic.code === "measured") continue;
+    // Sin consumo del perfil solo se conoce el tiempo si falló la ejecución entera.
+    const elapsedMs = diagnostic.usage?.elapsedMs ?? (diagnostic.code === "run_failed" ? now() - startedAt : null);
+    const line: PublicAuditV2PerformanceProfileLine = {
+      type: "public_audit_v2_performance_profile",
+      profile: diagnostic.profile,
+      code: diagnostic.code,
+      failureCode: diagnostic.failureCode,
+      errorClass: diagnostic.errorClass,
+      budgetDimension: diagnostic.budgetDimension,
+      elapsedMs: elapsedMs === null ? null : Math.round(elapsedMs),
+      limitMs: PERFORMANCE_BUDGET_DEFAULT_PROFILE_MAX_ELAPSED_MS,
+    };
+    process.stderr.write(`${JSON.stringify(line)}\n`);
+  }
+  return rows;
 }
 
 /**

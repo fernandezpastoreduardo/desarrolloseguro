@@ -5,9 +5,15 @@ import type {
   PerformanceProfileUsage,
 } from "./public-audit-v2-performance-budget-types.js";
 import { mapPerformanceCapture, type PerformanceCaptureIssue } from "./public-audit-v2-performance-collector-capture.js";
+import {
+  partialPerformanceValues,
+  PERFORMANCE_CUT_TOLERANCE_MS,
+  readCaptureWithin,
+} from "./public-audit-v2-performance-collector-partial.js";
 import type { PerformanceCollectorProfileSettings } from "./public-audit-v2-performance-collector-profiles.js";
 import type {
   PerformanceByteSink,
+  PerformanceCaptureReading,
   PerformanceProfileSession,
   PerformanceRequestSink,
   PerformanceSessionPort,
@@ -29,8 +35,8 @@ import { PUBLIC_AUDIT_V2_PERFORMANCE_OBSERVATION_TAIL_MS } from "./public-audit-
  * entradas, calcula las métricas puras y cierra el contexto siempre (`finally`). No interactúa con la página, no
  * pulsa controles y no envía nada fuera del navegador.
  *
- * Resultado tipado: `measured`, `not_measured_budget` (cupo de peticiones o bytes) o `not_measured_failed` (fallo,
- * tiempo límite o métrica incompleta). Un valor de la página nunca se sustituye por uno por defecto.
+ * Resultado tipado: `measured`, `measured_partial` (corte por tiempo con FCP, LCP y CLS ya observados),
+ * `not_measured_budget` (cupo de peticiones o bytes) o `not_measured_failed` (fallo, tiempo límite o métrica incompleta). Un valor de la página nunca se sustituye por uno por defecto.
  * Excepción deliberada: un reloj inyectado que retrocede lanza `PublicAuditV2PerformanceBudgetInputError`, porque es
  * un error de programación y no un dato de la página.
  */
@@ -51,6 +57,9 @@ type Verdict = { readonly kind: "time" } | { readonly kind: "budget"; readonly d
 
 type Outcome = PublicAuditV2PerformanceProfileResult;
 
+/** Marca el corte por tiempo: a partir de él las peticiones terminadas ya no cuentan. */
+type Cut = { done: boolean };
+
 export async function collectPublicAuditV2PerformanceProfile(
   options: PublicAuditV2PerformanceCollectorOptions,
 ): Promise<Outcome> {
@@ -60,8 +69,11 @@ export async function collectPublicAuditV2PerformanceProfile(
   const { budget } = options;
   const finishedRequests: PublicAuditV2FinishedRequestInput[] = [];
   const requests: PerformanceRequestSink = { countRequest: () => budget.recordRequest() };
+  const cut: Cut = { done: false };
   const bytes: PerformanceByteSink = {
     recordReceivedBytes: (amount) => {
+      // Tras un corte por tiempo ya no se cuenta, pero tampoco se cierra el contexto: falta leer lo observado.
+      if (cut.done) return true;
       const admitted = budget.recordReceivedBytes(amount);
       if (admitted) finishedRequests.push({ receivedBytes: amount });
       return admitted;
@@ -76,7 +88,7 @@ export async function collectPublicAuditV2PerformanceProfile(
   let outcome: Outcome;
   let closed: Attempt<void>;
   try {
-    outcome = await measure(options, session, target.href, finishedRequests);
+    outcome = await measure(options, session, target.href, finishedRequests, cut);
   } finally {
     closed = await attempt(() => session.close());
   }
@@ -90,6 +102,7 @@ async function measure(
   session: PerformanceProfileSession,
   targetHref: string,
   finishedRequests: PublicAuditV2FinishedRequestInput[],
+  cut: Cut,
 ): Promise<Outcome> {
   const { budget, now } = options;
   const early = currentVerdict(options);
@@ -101,19 +114,35 @@ async function measure(
   const remainingForLoad = budget.remainingTimeMs(now());
   if (remainingForLoad <= 0) return failure(options, "time_limit", {});
   const navigated = await attempt(() => session.navigate(targetHref, remainingForLoad));
-  if (!navigated.ok) return stepFailed(options, "navigation_failed", navigated);
+  if (!navigated.ok) {
+    if (!cutByTime(options, navigated.errorClass)) return stepFailed(options, "navigation_failed", navigated);
+    return partialOrTimeLimit(options, session, cut, finishedRequests, navigated.errorClass);
+  }
   const afterLoad = currentVerdict(options);
-  if (afterLoad !== null) return verdictOutcome(options, afterLoad);
+  if (afterLoad !== null) {
+    if (afterLoad.kind !== "time") return verdictOutcome(options, afterLoad);
+    return partialOrTimeLimit(options, session, cut, finishedRequests);
+  }
 
   // Ventana de P3: 5 s tras `load`. Si el perfil no tiene tiempo para toda la ventana, no se mide a medias.
-  if (budget.remainingTimeMs(now()) < PUBLIC_AUDIT_V2_PERFORMANCE_OBSERVATION_TAIL_MS) return failure(options, "time_limit", {});
+  const remainingForWindow = budget.remainingTimeMs(now());
+  if (remainingForWindow < PUBLIC_AUDIT_V2_PERFORMANCE_OBSERVATION_TAIL_MS) {
+    const rest = await attempt(() => session.waitMs(remainingForWindow));
+    if (!rest.ok) return stepFailed(options, "capture_failed", rest);
+    const atCut = currentVerdict(options);
+    if (atCut !== null && atCut.kind !== "time") return verdictOutcome(options, atCut);
+    return partialOrTimeLimit(options, session, cut, finishedRequests);
+  }
   const waited = await attempt(() => session.waitMs(PUBLIC_AUDIT_V2_PERFORMANCE_OBSERVATION_TAIL_MS));
   if (!waited.ok) return stepFailed(options, "capture_failed", waited);
 
   const read = await attempt(() => session.readCapture());
   if (!read.ok) return stepFailed(options, "capture_failed", read);
   const afterCapture = currentVerdict(options);
-  if (afterCapture !== null) return verdictOutcome(options, afterCapture);
+  if (afterCapture !== null) {
+    if (afterCapture.kind !== "time") return verdictOutcome(options, afterCapture);
+    return partialFrom(options, read.value, finishedRequests) ?? verdictOutcome(options, afterCapture);
+  }
   if (!read.value.byteCountsComplete) return failure(options, "byte_count_failed", {});
 
   const mapped = mapPerformanceCapture(read.value.raw);
@@ -131,6 +160,49 @@ async function measure(
     throttling: options.settings.throttlingLabel,
     usage: budget.usage(),
     metrics: { fcpMs, lcpMs, tbtMs, cls, ttfbMs, transferBytes },
+  };
+}
+
+/**
+ * La navegación recibe como límite el tiempo restante del perfil, así que su `timeout` al final de ese tiempo es el
+ * corte del perfil. Un cupo de peticiones o bytes ya agotado prevalece.
+ */
+function cutByTime(options: PublicAuditV2PerformanceCollectorOptions, errorClass: PerformanceErrorClass): boolean {
+  const verdict = currentVerdict(options);
+  if (errorClass !== "timeout") return false;
+  if (verdict !== null) return verdict.kind === "time";
+  return options.budget.remainingTimeMs(options.now()) <= PERFORMANCE_CUT_TOLERANCE_MS;
+}
+
+/** Tras el corte lee lo observado, con límite. Si no basta o la página no responde, queda `time_limit`. */
+async function partialOrTimeLimit(
+  options: PublicAuditV2PerformanceCollectorOptions,
+  session: PerformanceProfileSession,
+  cut: Cut,
+  finishedRequests: readonly PublicAuditV2FinishedRequestInput[],
+  errorClass?: PerformanceErrorClass,
+): Promise<Outcome> {
+  cut.done = true;
+  const read = await attempt(() => readCaptureWithin(() => session.readCapture()));
+  const partial = read.ok ? partialFrom(options, read.value, finishedRequests, errorClass) : null;
+  return partial ?? verdictOutcome(options, { kind: "time" }, errorClass);
+}
+
+function partialFrom(
+  options: PublicAuditV2PerformanceCollectorOptions,
+  reading: PerformanceCaptureReading,
+  finishedRequests: readonly PublicAuditV2FinishedRequestInput[],
+  errorClass?: PerformanceErrorClass,
+): Outcome | null {
+  const metrics = partialPerformanceValues(reading, finishedRequests);
+  if (metrics === null) return null;
+  return {
+    status: "measured_partial",
+    profile: options.settings.profile,
+    throttling: options.settings.throttlingLabel,
+    usage: options.budget.usage(),
+    metrics,
+    errorClass: errorClass ?? null,
   };
 }
 
@@ -211,11 +283,11 @@ async function attempt<T>(run: () => Promise<T>): Promise<Attempt<T>> {
   try {
     return { ok: true, value: await run() };
   } catch (error) {
-    return { ok: false, errorClass: classifyError(error) };
+    return { ok: false, errorClass: classifyPerformanceError(error) };
   }
 }
 
-function classifyError(error: unknown): PerformanceErrorClass {
+export function classifyPerformanceError(error: unknown): PerformanceErrorClass {
   if (error instanceof Error) {
     if (error.name === "TimeoutError") return "timeout";
     if (error.name === "TargetClosedError") return "target_closed";

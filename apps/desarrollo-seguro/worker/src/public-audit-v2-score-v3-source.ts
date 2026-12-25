@@ -54,6 +54,11 @@ export type PublicAuditV2ScoreV3SourceInput = {
   readonly consentStageMotive?: PublishedConsentStageMotiveV2;
   /** Señal interna de la etapa de ausencia (spec T5c, «Señal interna»). Ausente o `null`: no determinable. */
   readonly nonExemptCookiesBeforeChoice?: boolean | null;
+  /**
+   * `true` si la observación posterior al rechazo se obtuvo (el rechazo se aplicó y se leyó). Ausente o `false`: los
+   * controles posteriores al rechazo no se evaluaron. Nunca se supone evaluado lo que nadie observó.
+   */
+  readonly afterRejectObserved?: boolean;
   /** Hallazgos del informe. Ausentes: no se aplican topes técnicos. */
   readonly findings?: readonly PublicAuditFindingV1[];
   /**
@@ -76,6 +81,7 @@ export function buildPublicAuditScoreV3PublicationSource(
     factGroups: input.factGroups,
     rubricGroups: input.rubricGroups,
   });
+  const dimensionsHonest = honestDimensions(privacyAndLegal, input);
   const performance: DimensionState = input.performanceMeasurements === undefined
     ? { status: "not_evaluated" }
     : performanceDimensionV3(input.performanceMeasurements);
@@ -85,7 +91,7 @@ export function buildPublicAuditScoreV3PublicationSource(
     ? null
     : l1CapReasonV3({ status: input.consentStage, motive: input.consentStageMotive }, nonExemptCookiesBeforeChoice);
   return {
-    dimensions: { privacy: privacyAndLegal.privacy, legal: privacyAndLegal.legal, performance },
+    dimensions: { privacy: dimensionsHonest.privacy, legal: dimensionsHonest.legal, performance },
     consentStage: input.consentStage ?? "indeterminate",
     nonExemptCookiesBeforeChoice,
     activeFindings: [
@@ -93,6 +99,42 @@ export function buildPublicAuditScoreV3PublicationSource(
       ...technicalCapFindings(input.findings ?? [], new Set(input.tlsCapEligibleFindingIds ?? [])),
     ],
   };
+}
+
+/** Cobertura mínima de controles evaluados dentro de una dimensión (dictamen 41 §6: 50 % del peso de la dimensión). */
+const MIN_DIMENSION_CONTROL_SHARE = 0.5;
+/** Mínimo de controles independientes evaluados para puntuar Cumplimiento legal (dictamen 41 §6). */
+const MIN_LEGAL_CONTROLS = 2;
+
+/**
+ * Solo suma lo que se observó y dio resultado. «Sin hallazgo» no es «comprobado y correcto»: la puntuación por
+ * penalizaciones (100 menos lo que resta) solo se publica si los controles de la dimensión se evaluaron.
+ * - Privacidad: 4 controles (identificador antes de elegir; identificador, identificador acreditado y petición tras el
+ *   rechazo). Los tres posteriores al rechazo se evalúan si el rechazo se observó o si no hay nada que rechazar.
+ * - Cumplimiento legal (dictamen 40 P9 y 41 §6): consentimiento no observado ⇒ «No evaluada». Con consentimiento resuelto,
+ *   3 controles (almacenamiento antes de elegir, regla de ausencia de aviso y almacenamiento tras el rechazo); hacen
+ *   falta al menos 2 evaluados y el 50 % de la dimensión.
+ */
+function honestDimensions(
+  scored: { privacy: DimensionState; legal: DimensionState },
+  input: PublicAuditV2ScoreV3SourceInput,
+): { privacy: DimensionState; legal: DimensionState } {
+  const consent = input.consentStage ?? "indeterminate";
+  const consentResolved = consent === "applicable" || consent === "not_applicable";
+  const afterRejectEvaluated = input.afterRejectObserved === true || consent === "not_applicable";
+  const privacyEvaluated = 1 + (afterRejectEvaluated ? 3 : 0);
+  const legalEvaluated = 1 + (consentResolved ? 1 : 0) + (afterRejectEvaluated ? 1 : 0);
+  const privacyOk = privacyEvaluated / 4 >= MIN_DIMENSION_CONTROL_SHARE;
+  const legalOk = consentResolved && legalEvaluated >= MIN_LEGAL_CONTROLS && legalEvaluated / 3 >= MIN_DIMENSION_CONTROL_SHARE;
+  // Un control que falló y se acreditó sí se observó: una penalización acreditada mantiene la dimensión puntuada.
+  return {
+    privacy: privacyOk || hasPenalty(scored.privacy) ? scored.privacy : { status: "not_evaluated" },
+    legal: legalOk || hasPenalty(scored.legal) ? scored.legal : { status: "not_evaluated" },
+  };
+}
+
+function hasPenalty(state: DimensionState): boolean {
+  return state.status === "scored" && state.score < 100;
 }
 
 /** Hallazgos con tope: instalación previa acreditada de gravedad grave o crítica. Sin ellos no hay tope. */

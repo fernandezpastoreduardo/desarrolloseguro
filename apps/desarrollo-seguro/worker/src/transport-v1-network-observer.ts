@@ -201,8 +201,9 @@ export function createTransportV1NetworkObserver(
         ));
       }
       const versionEvidence: TransportV1Evidence = {};
-      let requestsCount = negotiated.requestsCount;
-      let bytesCount = negotiated.bytesCount;
+      // `diagnosed` conserva el motivo del certificado y el coste de su sonda.
+      let requestsCount = diagnosed.requestsCount;
+      let bytesCount = diagnosed.bytesCount;
       for (const [index, result] of versionResults.entries()) {
         requestsCount += result.requestsCount;
         bytesCount += result.bytesCount;
@@ -218,7 +219,7 @@ export function createTransportV1NetworkObserver(
         }
       }
       return {
-        evidence: { ...negotiated.evidence, ...versionEvidence },
+        evidence: { ...diagnosed.evidence, ...versionEvidence },
         requestsCount,
         bytesCount,
         ...(negotiated.errorCode ? { errorCode: negotiated.errorCode } : {}),

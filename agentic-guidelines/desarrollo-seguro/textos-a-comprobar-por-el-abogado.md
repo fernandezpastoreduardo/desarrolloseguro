@@ -4,7 +4,13 @@ Lista única de textos provisionales publicados o preparados en la interfaz sin 
 
 ## Bloque «Cuánto tarda en cargar» (F1/F1b)
 
-Sin textos pendientes: aprobados por el dictamen n.º 18.
+Los textos del dictamen n.º 18 están aplicados. Pendientes los de la medición parcial (PERF3, corte por tiempo).
+
+| Id | Ubicación | Texto | Estado |
+|---|---|---|---|
+| PERF3-1 | `web/src/public-audit-v2/copy/performance-copy.ts`, `PERFORMANCE_PARTIAL_COPY.cause`; bajo la ficha del perfil | La prueba llegó a su tiempo límite antes de terminar. Estas cifras son lo observado hasta ese momento: donde dice «al menos», el valor real puede ser mayor. Este perfil no recibe puntuación. | Provisional. |
+| PERF3-2 | Ídem, `PERFORMANCE_PARTIAL_COPY.atLeast`; delante de LCP, CLS, TBT y peso | al menos | Provisional. |
+| PERF3-3 | Ídem, `PERFORMANCE_PARTIAL_COPY.evidenceStatus`; fila de evidencia | medición parcial: se agotó el tiempo | Provisional. |
 
 ## Bloque «Accesibilidad» (F2)
 
@@ -90,6 +96,7 @@ Provisionales en registro llano. Fuente: `apps/desarrollo-seguro/web/src/public-
 | DS-1 | Subtítulo de «Notas por partes» con notas | Resultado de las partes que ya medimos. Las demás se incorporarán en futuras versiones de la evaluación. | Provisional; sustituye, solo con notas, al subtítulo aprobado «Dimensiones previstas para futuras versiones de la evaluación.», que deja de ser exacto. |
 | DS-2 | Frase bajo el subtítulo, con notas | Cada parte se calcula por separado. Una parte sin cifra no se mide en este informe y no suma ni resta en la evaluación global. | Provisional; sustituye, solo con notas, a «Todavía no calculamos puntuaciones independientes por dimensión…». |
 | DS-3 | Estado de una parte medida sin cifra | «No aplica» (la parte no corresponde a este sitio) y «No evaluada» (no se pudo medir en este informe) | Reutiliza etiquetas aprobadas en otros bloques (dictámenes n.º 16 y n.º 18); su uso como estado de una dimensión está sin comprobar. |
+| DS-4 | Alcance de la nota de Privacidad | «La nota de Privacidad valora la transmisión de identificadores a terceros y las peticiones de seguimiento. No incluye la instalación de cookies o almacenamiento de seguimiento sin consentimiento, que se valora en Cumplimiento legal.» | Explica por qué Privacidad puede ser 100 con cookies de seguimiento antes de elegir: la tabla aprobada pone el almacenamiento en Cumplimiento legal y un hecho no resta dos veces (dictámenes 34 E1 y 37 §1). Provisional, sin comprobar. |
 
 ## Informe V2: análisis parado antes de terminar (W5, 2026-12-24)
 
@@ -262,6 +269,8 @@ PROVISIONALES, sin dictamen. En la etapa de consentimiento, tras el texto del mo
 
 Preguntas: ¿está reCAPTCHA exenta? (`rc::a` y `rc::c` no constan en documentación oficial de Google.) «Ni se envió a ningún sitio» es más rotundo que «no se observó en ninguna petición»: ¿vale? ¿Vale seguir el enlace de privacidad como información sobre cookies si solo menciona «cookies»?
 
+
+- Ronda 2 de mac/informe, textos provisionales: bloque «Lo más importante» y sus puntos (`web/src/public-audit-v2/copy/key-points-copy.ts`); valoraciones «Buena / Mejorable / Mala», su nota sobre Core Web Vitals y frases de significado (`copy/performance-rating-copy.ts`); línea «Las fases «Tras aceptar» y «Tras retirar el consentimiento» no forman parte de esta versión del informe y no afectan a la nota.»; «Ninguna fase quedó a medias: todas se completaron.»
 ## Cabeceras que existen pero no protegen (2026-12-25, provisional)
 
 - HSTS existente pero corto, desactivado o no válido. Título: «La cabecera HSTS existe pero no protege lo suficiente». Texto: «La respuesta del sitio por HTTPS incluye Strict-Transport-Security, pero su valor es corto, está desactivado o no es válido, así que no impide con fiabilidad que el navegador vuelva a conectar sin cifrar.»

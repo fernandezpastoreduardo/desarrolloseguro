@@ -1,1 +1,1170 @@
-{"policyVersion": "public-audit-published-report-v2", "reportId": "91f89370-5b28-4f56-8a2a-9a2079602686", "runId": "3ff776ac-c2a4-45e2-8ee4-c7fcaa0c17c7", "hostname": "ejemplo.es", "finalHostname": "ejemplo.es", "profileVersion": "public-audit-v1", "deterministicRulesVersion": "public-audit-rules-v1", "rubricVersion": "public-audit-rubric-v2", "presentationCatalogVersion": "public-audit-published-copy-v1", "summaryCode": "accredited_findings", "status": "complete", "startedAt": "2026-12-25T11:37:07.820Z", "completedAt": "2026-12-25T11:38:15.731Z", "redirectChain": [], "timeline": [{"stage": "target_resolution", "state": "complete", "startedAt": "2026-12-25T11:37:07.820Z", "completedAt": "2026-12-25T11:38:15.731Z"}, {"stage": "navigation", "state": "complete", "startedAt": "2026-12-25T11:37:07.820Z", "completedAt": "2026-12-25T11:38:15.731Z"}, {"stage": "capture", "state": "complete", "startedAt": "2026-12-25T11:37:07.820Z", "completedAt": "2026-12-25T11:38:15.731Z"}, {"stage": "consent", "state": "complete", "startedAt": "2026-12-25T11:37:07.820Z", "completedAt": "2026-12-25T11:38:15.731Z"}, {"stage": "deterministic_checks", "state": "complete", "startedAt": "2026-12-25T11:37:07.820Z", "completedAt": "2026-12-25T11:38:15.731Z"}, {"stage": "luna_analysis", "state": "skipped", "causeCode": "capture_observation_incomplete", "diagnosticCode": "assessment_incomplete", "startedAt": "2026-12-25T11:37:07.820Z", "completedAt": "2026-12-25T11:38:15.731Z"}, {"stage": "persistence", "state": "complete", "startedAt": "2026-12-25T11:37:07.820Z", "completedAt": "2026-12-25T11:38:15.731Z"}], "consentStates": {"before_consent": "observed", "rejected": "observed", "accepted": "unavailable", "withdrawn": "unavailable"}, "observations": [], "findings": [{"findingId": "c1e73288-43ce-4ac6-b7fb-661e5473add9", "findingCode": "security_header_hsts_absent", "classification": "technical", "phase": "before_consent", "status": "accredited", "severity": "moderate", "certainty": "confirmed", "evidenceRefs": ["d3111ae3-0fc1-54ce-b6e2-1653f6648727", "47f8e4f3-38cb-54a5-aa94-616a44a9247e"], "sourceRefs": [], "legalBasisRefs": []}, {"findingId": "4aa6c3d5-e66a-43a3-a196-118ed1b15bcb", "findingCode": "security_header_csp_absent", "classification": "technical", "phase": "before_consent", "status": "accredited", "severity": "moderate", "certainty": "confirmed", "evidenceRefs": ["d3111ae3-0fc1-54ce-b6e2-1653f6648727", "47f8e4f3-38cb-54a5-aa94-616a44a9247e"], "sourceRefs": [], "legalBasisRefs": []}, {"findingId": "990f462c-0baf-4332-abd2-5dfb425609d2", "findingCode": "security_header_nosniff_absent", "classification": "technical", "phase": "before_consent", "status": "accredited", "severity": "low", "certainty": "confirmed", "evidenceRefs": ["d3111ae3-0fc1-54ce-b6e2-1653f6648727", "47f8e4f3-38cb-54a5-aa94-616a44a9247e"], "sourceRefs": [], "legalBasisRefs": []}, {"findingId": "85f49014-b5f7-45f5-aadb-8c8af74e51ff", "findingCode": "security_header_referrer_policy_absent", "classification": "technical", "phase": "before_consent", "status": "accredited", "severity": "low", "certainty": "confirmed", "evidenceRefs": ["d3111ae3-0fc1-54ce-b6e2-1653f6648727", "47f8e4f3-38cb-54a5-aa94-616a44a9247e"], "sourceRefs": [], "legalBasisRefs": []}], "factGroups": [{"factGroupRef": "security-header-c1e73288-43ce-4ac6-b7fb-661e5473add9", "causalRuleRef": "security_header_absent_v1", "findingIds": ["c1e73288-43ce-4ac6-b7fb-661e5473add9"], "evidenceRefs": ["d3111ae3-0fc1-54ce-b6e2-1653f6648727", "47f8e4f3-38cb-54a5-aa94-616a44a9247e"]}, {"factGroupRef": "security-header-4aa6c3d5-e66a-43a3-a196-118ed1b15bcb", "causalRuleRef": "security_header_absent_v1", "findingIds": ["4aa6c3d5-e66a-43a3-a196-118ed1b15bcb"], "evidenceRefs": ["d3111ae3-0fc1-54ce-b6e2-1653f6648727", "47f8e4f3-38cb-54a5-aa94-616a44a9247e"]}, {"factGroupRef": "security-header-990f462c-0baf-4332-abd2-5dfb425609d2", "causalRuleRef": "security_header_absent_v1", "findingIds": ["990f462c-0baf-4332-abd2-5dfb425609d2"], "evidenceRefs": ["d3111ae3-0fc1-54ce-b6e2-1653f6648727", "47f8e4f3-38cb-54a5-aa94-616a44a9247e"]}, {"factGroupRef": "security-header-85f49014-b5f7-45f5-aadb-8c8af74e51ff", "causalRuleRef": "security_header_absent_v1", "findingIds": ["85f49014-b5f7-45f5-aadb-8c8af74e51ff"], "evidenceRefs": ["d3111ae3-0fc1-54ce-b6e2-1653f6648727", "47f8e4f3-38cb-54a5-aa94-616a44a9247e"]}], "score": {"policyVersion": "public-audit-score-v2", "rubricVersion": "public-audit-rubric-v2", "state": "scored", "value": 78, "reasonCodes": [], "severityCaps": []}, "rubric": {"rubricVersion": "public-audit-rubric-v2", "score": 78, "reasonCode": null, "groups": [{"factGroupRef": "security-header-c1e73288-43ce-4ac6-b7fb-661e5473add9", "severity": "moderate", "consequencePenalty": 8, "distributionPenalty": 0, "verifiedOrganizationCount": 0, "findingIds": ["c1e73288-43ce-4ac6-b7fb-661e5473add9"]}, {"factGroupRef": "security-header-4aa6c3d5-e66a-43a3-a196-118ed1b15bcb", "severity": "moderate", "consequencePenalty": 8, "distributionPenalty": 0, "verifiedOrganizationCount": 0, "findingIds": ["4aa6c3d5-e66a-43a3-a196-118ed1b15bcb"]}, {"factGroupRef": "security-header-990f462c-0baf-4332-abd2-5dfb425609d2", "severity": "low", "consequencePenalty": 3, "distributionPenalty": 0, "verifiedOrganizationCount": 0, "findingIds": ["990f462c-0baf-4332-abd2-5dfb425609d2"]}, {"factGroupRef": "security-header-85f49014-b5f7-45f5-aadb-8c8af74e51ff", "severity": "low", "consequencePenalty": 3, "distributionPenalty": 0, "verifiedOrganizationCount": 0, "findingIds": ["85f49014-b5f7-45f5-aadb-8c8af74e51ff"]}], "severityCaps": []}, "sources": [], "evidence": [{"evidenceRef": "1244b0ce-c938-5ea2-981a-c9c3540ead92", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "dns", "hostname": "ejemplo.es", "status": "resolved", "aRecordCount": 1, "aaaaRecordCount": 0, "addressClass": "all_public", "authorization": "authorized"}, {"evidenceRef": "8a3672ef-38d9-53dc-bc68-c3d8ac98d46b", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "tls", "hostname": "ejemplo.es", "protocol": "TLSv1.3", "certificate": "valid", "hostnameMatch": "match"}, {"evidenceRef": "0ef953de-9882-5162-bc7f-40620da2816d", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "cookie", "hostname": "www.google.com", "name": "_GRECAPTCHA", "secure": true, "httpOnly": true, "sameSite": "none", "session": false, "setBy": "unknown", "firstParty": false, "recognition": null}, {"evidenceRef": "91e97c79-0efe-5b65-8957-ff19d3292f85", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-necessary", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "62009fd1-ff01-5a13-96ba-50a4ba5b4ddb", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-non-necessary", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "11002be1-05fc-5fdb-b874-ac296a46559e", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-functional", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "3f2b240f-202f-5470-8ab5-b9f684816648", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-performance", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "5d4093a2-3de8-51d6-92a3-721ec1e10b51", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-analytics", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "bab8b14f-e5f2-51ec-891f-17d4d9d1e984", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-advertisement", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "44c02a26-d869-573d-849c-f3d90d558898", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-others", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "bfda16d9-f1c0-51f6-85b6-cdd543868c47", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookieyes-consent", "secure": true, "httpOnly": false, "sameSite": "strict", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "f1fc0fb0-a46f-50b0-8d65-c755ba82d1ae", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "web_storage", "hostname": "ejemplo.es", "storageKind": "session_storage", "keyName": "clave no reconocida #2", "recognition": null}, {"evidenceRef": "45e361d2-ce5f-58cf-b623-0a5d85ead4b6", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "web_storage", "hostname": "www.google.com", "storageKind": "local_storage", "keyName": "clave no reconocida #1", "recognition": null}, {"evidenceRef": "84bf5530-abd8-50ef-8450-608ff871fe99", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "web_storage", "hostname": "www.google.com", "storageKind": "session_storage", "keyName": "clave no reconocida #3", "recognition": null}, {"evidenceRef": "e7c53307-05ad-5128-b177-95a094e6f78d", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.googletagmanager.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-tag-manager", "category": "analytics"}}, {"evidenceRef": "d811efab-1453-5209-8330-be73301611f5", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "fonts.googleapis.com", "resourceType": "stylesheet", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "6af225c6-01ff-511e-9005-f285fd69a7a6", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.google.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "fd324c74-3ebd-5688-8040-9ba7f037a905", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "tracker.metricool.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "seed", "providerId": null, "category": "unclassified_tracker"}}, {"evidenceRef": "0b86aa10-493c-5818-8de7-41b66717af59", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "cdn-cookieyes.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "feb70078-4a14-5fd6-8c97-cf5895e3be03", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.googletagmanager.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-tag-manager", "category": "analytics"}}, {"evidenceRef": "9b78ca0a-e201-5b90-a2e7-ac0f2fd71fcd", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.googletagmanager.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-tag-manager", "category": "analytics"}}, {"evidenceRef": "29cf21da-ae11-5edb-9b95-1b1433bcad6d", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.google-analytics.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-analytics", "category": "analytics"}}, {"evidenceRef": "741490bc-d67d-5aa9-9c83-64dc9fb3c8b2", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.clarity.ms", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "microsoft-clarity", "category": "heatmap"}}, {"evidenceRef": "40bbc9b6-291a-533f-948b-a13f029abc68", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.gstatic.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "ab550731-1c66-53cb-a862-dc651809806c", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "tracker.metricool.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "seed", "providerId": null, "category": "unclassified_tracker"}}, {"evidenceRef": "0930edd9-0d39-593d-9fd9-1053d784e9c0", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "cdn-cookieyes.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "241dfbef-6a9d-5449-ab35-2293a72625be", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.google.com", "resourceType": "document", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "702b77e2-a732-599d-a7c7-9908b8280332", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.gstatic.com", "resourceType": "stylesheet", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "464bb60c-1ec1-5824-a5d4-77b3cf587767", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.gstatic.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "52cb140f-3ff3-579e-93b9-be32aa82bba7", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.google.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "3a5c6a68-4e4a-5634-9084-4f56d0656ff8", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.gstatic.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "456f3996-7106-540b-9ae4-0dede0b21d06", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "fonts.gstatic.com", "resourceType": "font", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "7933cf5b-5c70-5e27-8ccd-2213b6049855", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.gstatic.com", "resourceType": "other", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "7e1176c9-7fa0-563f-9732-9267aacbb555", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "cdn-cookieyes.com", "resourceType": "fetch", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "551944d7-c2e9-5873-bcb3-09efd5e19013", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "cdn-cookieyes.com", "resourceType": "fetch", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "3c35ceba-0e84-52e5-a4c2-3395a6105437", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "cdn-cookieyes.com", "resourceType": "fetch", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "3eb14054-1902-522c-80d7-0fbcbad71886", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "cdn-cookieyes.com", "resourceType": "fetch", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "f1a127ae-0bb5-513b-8c67-b60c43a4d966", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "cdn-cookieyes.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "95511a3f-170b-5c45-8e3c-3f18403fae76", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "cdn-cookieyes.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "2a16f5b2-81b0-5bd5-b96e-c0263446855a", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "cdn-cookieyes.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "38fef2e6-b931-5282-b6ed-5ccab760202e", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "pagead2.googlesyndication.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-ads", "category": "advertising"}}, {"evidenceRef": "3d714a0d-4e2e-59b4-9261-b9b1a4d827b6", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "pagead2.googlesyndication.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-ads", "category": "advertising"}}, {"evidenceRef": "b5e04d07-70d3-5e3b-bb9f-90cb38ac3c89", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "network", "hostname": "ejemplo.es", "resourceType": "document", "scheme": "https", "method": "GET", "outcome": "completed", "statusCode": 200, "dataCategory": "network_metadata"}, {"evidenceRef": "d3111ae3-0fc1-54ce-b6e2-1653f6648727", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "headers", "hostname": "ejemplo.es", "statusCode": 200, "hsts": false, "nosniff": false, "frameProtection": true, "referrerPolicy": false, "csp": false}, {"evidenceRef": "24a23f1f-e308-53bc-8ba4-c403198e3ebd", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "type": "cookie", "hostname": "www.google.com", "name": "_GRECAPTCHA", "secure": true, "httpOnly": true, "sameSite": "none", "session": false, "setBy": "unknown", "firstParty": false, "recognition": null}, {"evidenceRef": "41ce0f7a-aebe-560b-ac57-dc36bd5a4ded", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-necessary", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "c04afa15-9a5a-559c-9f39-3cf14b6218a0", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-non-necessary", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "2ce72bdb-3e23-5ea2-8afb-5252fcdd1bfa", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-functional", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "22c38ca1-a67d-50b2-b1b9-2a3b357d2322", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-performance", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "15bc48b3-64d6-5149-9c13-ea272be8a92a", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-analytics", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "7a0475c4-bde7-53b1-8da9-33ba68c14ee9", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-advertisement", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "22ba6090-8e14-56e8-9d09-328f93cba7cd", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-others", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "5ee75a59-14fa-55bb-b33a-348f9aa14922", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookieyes-consent", "secure": true, "httpOnly": false, "sameSite": "strict", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "62ea5c98-97c2-5e37-a0b2-52f20b7779ed", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "type": "web_storage", "hostname": "ejemplo.es", "storageKind": "session_storage", "keyName": "clave no reconocida #2", "recognition": null}, {"evidenceRef": "f3420a4d-1797-5071-a280-5fe9a4de068f", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "type": "web_storage", "hostname": "www.google.com", "storageKind": "local_storage", "keyName": "clave no reconocida #1", "recognition": null}, {"evidenceRef": "3c03cb91-7b62-5d4d-9c0a-7a57a2d0035f", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "type": "web_storage", "hostname": "www.google.com", "storageKind": "session_storage", "keyName": "clave no reconocida #3", "recognition": null}, {"evidenceRef": "703350e5-16cb-5f50-8808-73da0587e3f0", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "dns", "hostname": "ejemplo.es", "status": "resolved", "aRecordCount": 1, "aaaaRecordCount": 0, "addressClass": "all_public", "authorization": "authorized"}, {"evidenceRef": "bfbf92dd-b6ed-51e4-b070-2af575bd8ea7", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "tls", "hostname": "ejemplo.es", "protocol": "TLSv1.3", "certificate": "valid", "hostnameMatch": "match"}, {"evidenceRef": "f4b3ecc3-43fb-55df-b17c-af5dc1661f77", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "cookie", "hostname": "www.google.com", "name": "_GRECAPTCHA", "secure": true, "httpOnly": true, "sameSite": "none", "session": false, "setBy": "unknown", "firstParty": false, "recognition": null}, {"evidenceRef": "30f87c48-3118-5379-a731-cb34e446a4d4", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-necessary", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "0ef0df4c-5e62-5b21-a81c-30426a462128", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-non-necessary", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "5f373520-d8a9-5f07-95a3-df3c96d349cc", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-functional", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "6781a892-6c13-555c-b7c1-3d0a376d51e1", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-performance", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "09803a64-2774-5944-a00d-ed018466e3a6", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-analytics", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "471f5eb3-c801-595d-b9d9-daeab5560a45", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-advertisement", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "a14104f7-0167-51bb-97dc-35efeaf72a88", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-others", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "ab81eb37-7cb4-5f47-a733-eb7be410eb2d", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "cookie", "hostname": "ejemplo.es", "name": "cookieyes-consent", "secure": true, "httpOnly": false, "sameSite": "strict", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "6542411e-2ff4-53e9-8c7a-5cf70d2bc02f", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "web_storage", "hostname": "ejemplo.es", "storageKind": "session_storage", "keyName": "clave no reconocida #2", "recognition": null}, {"evidenceRef": "7df87cdb-2071-5f7e-9809-57e53a3aca63", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "web_storage", "hostname": "www.google.com", "storageKind": "local_storage", "keyName": "clave no reconocida #1", "recognition": null}, {"evidenceRef": "aeb1ad64-cbdc-5447-ab58-7948754b4eb6", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "web_storage", "hostname": "www.google.com", "storageKind": "session_storage", "keyName": "clave no reconocida #3", "recognition": null}, {"evidenceRef": "edbfebc3-ff8e-518e-9c6b-7d3050310ad2", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.googletagmanager.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-tag-manager", "category": "analytics"}}, {"evidenceRef": "51119ea9-ae90-5d93-8d2f-9fa61ed66a1f", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "fonts.googleapis.com", "resourceType": "stylesheet", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "24b41627-8a77-57bd-ae98-d691bcb641a0", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.google.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "94efbf7f-a82e-52b0-b477-9b3f69230f44", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "tracker.metricool.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "seed", "providerId": null, "category": "unclassified_tracker"}}, {"evidenceRef": "d2b3ebb2-e910-56a7-88f0-f2e6bb40cb91", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "cdn-cookieyes.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "47de2fae-1f92-5460-96f7-62b3da3ee7e5", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.googletagmanager.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-tag-manager", "category": "analytics"}}, {"evidenceRef": "218aba7a-9567-57e7-9b84-4015da8f0027", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.googletagmanager.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-tag-manager", "category": "analytics"}}, {"evidenceRef": "85443b78-de06-5d3c-ad8f-d7bae11d5aa5", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.google-analytics.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-analytics", "category": "analytics"}}, {"evidenceRef": "3f95da66-a74e-5751-8971-c03c99484083", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.clarity.ms", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "microsoft-clarity", "category": "heatmap"}}, {"evidenceRef": "378c466d-2f7f-5215-ae2f-b0a31413b95c", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.gstatic.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "069620ea-b44e-51f7-b361-0e7d32f0825b", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "tracker.metricool.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "seed", "providerId": null, "category": "unclassified_tracker"}}, {"evidenceRef": "adf4ec00-a0b7-5e1f-ac5c-4e39f9b425cb", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "cdn-cookieyes.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "ccb2a9be-9e0d-5a4c-b260-204986e26184", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.google.com", "resourceType": "document", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "116e4beb-398e-5ea8-b57c-3429f664ab61", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.gstatic.com", "resourceType": "stylesheet", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "b5a5d8e2-78b0-5f6e-9466-5b4be73d598c", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.gstatic.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "f6e037f4-494a-52df-8b42-6002e7c2fd73", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.google.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "912182a6-61bd-5c8e-a262-17e0c203bca0", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.gstatic.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "05a4f0fe-8489-59c2-a547-5f3646d13312", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "fonts.gstatic.com", "resourceType": "font", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "3458e770-2b2c-5d38-9ce8-a89366b84004", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "www.gstatic.com", "resourceType": "other", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "84e027b5-a866-5e64-9802-f22c94434048", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "cdn-cookieyes.com", "resourceType": "fetch", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "9b3f9ced-a5eb-57f5-9f0e-ea635490bf7c", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "cdn-cookieyes.com", "resourceType": "fetch", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "95af1b52-36f6-5849-ae61-ab1a031c01dc", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "cdn-cookieyes.com", "resourceType": "fetch", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "af918eb3-7b1c-57c1-b787-f4e566465867", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "cdn-cookieyes.com", "resourceType": "fetch", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "e88c1692-58c9-5485-9f08-b70fa0244a00", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "cdn-cookieyes.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "37d2aa6b-8e86-5b09-ace2-b259b4388ad5", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "cdn-cookieyes.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "2a83647e-3056-5ca9-ab04-e12a5d0babc9", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "cdn-cookieyes.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "2de2408e-eaa0-5c14-b60b-392b4f3d24ce", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "pagead2.googlesyndication.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-ads", "category": "advertising"}}, {"evidenceRef": "6a77f6e7-bf46-5bbf-b99a-9ec7e6668218", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "third_party_request", "hostname": "pagead2.googlesyndication.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-ads", "category": "advertising"}}, {"evidenceRef": "8cb5b5cb-3fa3-5640-bba1-4b6cb24c52c1", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "network", "hostname": "ejemplo.es", "resourceType": "document", "scheme": "https", "method": "GET", "outcome": "completed", "statusCode": 200, "dataCategory": "network_metadata"}, {"evidenceRef": "47f8e4f3-38cb-54a5-aa94-616a44a9247e", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "headers", "hostname": "ejemplo.es", "statusCode": 200, "hsts": false, "nosniff": false, "frameProtection": true, "referrerPolicy": false, "csp": false}, {"evidenceRef": "fdd23033-33ab-5344-979a-113ea52c7d89", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "type": "identifier_measurement", "status": "measured", "completedProofs": ["stored", "repeated"]}, {"evidenceRef": "bda5cbda-bf90-5036-a8e4-6500633e1c73", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "type": "identifier_measurement", "status": "measured", "completedProofs": ["stored"]}, {"evidenceRef": "1a97c728-2545-4172-9d54-b3c0b2d99218", "phase": "before_consent", "observedAt": "2026-12-25T11:38:09.601Z", "type": "performance_measurement", "profile": "mobile", "status": "measured"}, {"evidenceRef": "c2f89dd5-9241-448d-a85c-fe14dd1f8cb4", "phase": "before_consent", "observedAt": "2026-12-25T11:38:15.731Z", "type": "performance_measurement", "profile": "desktop", "status": "measured"}], "dataFlows": [], "recipientObservationStatus": "unknown", "legalConsequences": [], "coverage": {"observedControlCount": 0, "unobserved": [], "essentialObservationStatus": "complete"}, "diagnostics": {"policyVersion": "public-audit-diagnostics-v1", "diagnostics": [{"stage": "luna_analysis", "code": "assessment_incomplete", "effect": "stage_failed"}], "limitations": [{"code": "accept_withdraw_not_executed_in_version", "scope": "run"}]}, "limitations": ["accept_withdraw_not_executed_in_version"], "finalScheme": "https", "causalGroupingVersion": "public-audit-fact-grouping-v1", "navigationEventsVersion": "public-audit-navigation-events-v1", "navigationEvents": {"navigationEventsVersion": "public-audit-navigation-events-v1", "requestedNavigations": [{"navigationId": "4eda2519-114c-4975-9480-0d24245831ce", "branch": "reject", "phase": "before_consent", "checkpoint": "initial", "requestedDocumentHostname": "ejemplo.es", "requestedDocumentStatusCode": 200, "requestedDocumentObservedAt": "2026-12-25T11:37:08.185Z", "requestedDocumentScheme": "https", "finalHostname": "ejemplo.es", "finalScheme": "https"}, {"navigationId": "7560a0d1-d600-4c3e-8598-d4fae35e6e0c", "branch": "accept_withdraw", "phase": "before_consent", "checkpoint": "initial", "requestedDocumentHostname": "ejemplo.es", "requestedDocumentStatusCode": 200, "requestedDocumentObservedAt": "2026-12-25T11:37:08.185Z", "requestedDocumentScheme": "https", "finalHostname": "ejemplo.es", "finalScheme": "https"}], "redirectChain": [], "documentNavigations": []}, "deterministicMeasurements": {"policyVersion": "public-audit-deterministic-measurements-v1", "requestId": "22486eae-75cc-452b-9817-b680d164fa04", "observations": [{"policyVersion": "public-audit-deterministic-observation-v1", "observationRef": "613ed7de-a1a2-58d0-91af-1f5de3a72d6a", "controlId": "DS-DNS-01", "phase": "before_consent", "status": "observed", "outcome": "observed", "causeCode": null, "observedAt": "2026-12-25T11:37:08.185Z", "evidenceRefs": ["1244b0ce-c938-5ea2-981a-c9c3540ead92", "703350e5-16cb-5f50-8808-73da0587e3f0"]}, {"policyVersion": "public-audit-deterministic-observation-v1", "observationRef": "16857e17-e620-529c-8602-1fedf24ba971", "controlId": "DS-DNS-01", "phase": "rejected", "status": "unknown", "outcome": "inconclusive", "causeCode": "capture_observation_incomplete", "observedAt": "2026-12-25T11:37:18.166Z", "evidenceRefs": []}, {"policyVersion": "public-audit-deterministic-observation-v1", "observationRef": "74065e56-1a0d-5a87-9ab8-e7eee3a44c3a", "controlId": "DS-DNS-01", "phase": "accepted", "status": "unknown", "outcome": "inconclusive", "causeCode": "accept_withdraw_not_executed_in_version", "observedAt": null, "evidenceRefs": []}, {"policyVersion": "public-audit-deterministic-observation-v1", "observationRef": "4daf15e8-a50f-52a7-ba5a-39c7fca1521c", "controlId": "DS-DNS-01", "phase": "withdrawn", "status": "unknown", "outcome": "inconclusive", "causeCode": "accept_withdraw_not_executed_in_version", "observedAt": null, "evidenceRefs": []}, {"policyVersion": "public-audit-deterministic-observation-v1", "observationRef": "9ad72abf-8bff-58bb-80c7-653ec451c44b", "controlId": "DS-TLS-01", "phase": "before_consent", "status": "observed", "outcome": "observed", "causeCode": null, "observedAt": "2026-12-25T11:37:08.185Z", "evidenceRefs": ["8a3672ef-38d9-53dc-bc68-c3d8ac98d46b", "bfbf92dd-b6ed-51e4-b070-2af575bd8ea7"]}, {"policyVersion": "public-audit-deterministic-observation-v1", "observationRef": "8b5ae16b-6372-52ab-ab72-3d8f880d40b6", "controlId": "DS-TLS-01", "phase": "rejected", "status": "unknown", "outcome": "inconclusive", "causeCode": "capture_observation_incomplete", "observedAt": "2026-12-25T11:37:18.166Z", "evidenceRefs": []}, {"policyVersion": "public-audit-deterministic-observation-v1", "observationRef": "031e7655-7d04-56cd-850f-5214949462cc", "controlId": "DS-TLS-01", "phase": "accepted", "status": "unknown", "outcome": "inconclusive", "causeCode": "accept_withdraw_not_executed_in_version", "observedAt": null, "evidenceRefs": []}, {"policyVersion": "public-audit-deterministic-observation-v1", "observationRef": "18a6b498-38fb-5989-9227-55a22c0f2879", "controlId": "DS-TLS-01", "phase": "withdrawn", "status": "unknown", "outcome": "inconclusive", "causeCode": "accept_withdraw_not_executed_in_version", "observedAt": null, "evidenceRefs": []}, {"policyVersion": "public-audit-deterministic-observation-v1", "observationRef": "39a3b53d-c5cf-576e-9a50-8529b8788cfa", "controlId": "DS-HTTP-01", "phase": "before_consent", "status": "observed", "outcome": "observed", "causeCode": null, "observedAt": "2026-12-25T11:37:08.185Z", "evidenceRefs": ["b5e04d07-70d3-5e3b-bb9f-90cb38ac3c89", "8cb5b5cb-3fa3-5640-bba1-4b6cb24c52c1"]}, {"policyVersion": "public-audit-deterministic-observation-v1", "observationRef": "48430aab-2f2b-58c3-b858-ceca17a444fe", "controlId": "DS-HTTP-01", "phase": "rejected", "status": "unknown", "outcome": "inconclusive", "causeCode": "capture_observation_incomplete", "observedAt": "2026-12-25T11:37:18.166Z", "evidenceRefs": []}, {"policyVersion": "public-audit-deterministic-observation-v1", "observationRef": "82632e47-e606-5256-babf-3f928d0ef9fe", "controlId": "DS-HTTP-01", "phase": "accepted", "status": "unknown", "outcome": "inconclusive", "causeCode": "accept_withdraw_not_executed_in_version", "observedAt": null, "evidenceRefs": []}, {"policyVersion": "public-audit-deterministic-observation-v1", "observationRef": "0af7125a-c6cf-5101-b1d7-23a7efb47781", "controlId": "DS-HTTP-01", "phase": "withdrawn", "status": "unknown", "outcome": "inconclusive", "causeCode": "accept_withdraw_not_executed_in_version", "observedAt": null, "evidenceRefs": []}, {"policyVersion": "public-audit-deterministic-observation-v1", "observationRef": "c22b603d-d262-5d22-a85e-977a59105556", "controlId": "DS-HDR-01", "phase": "before_consent", "status": "observed", "outcome": "observed", "causeCode": null, "observedAt": "2026-12-25T11:37:08.185Z", "evidenceRefs": ["d3111ae3-0fc1-54ce-b6e2-1653f6648727", "47f8e4f3-38cb-54a5-aa94-616a44a9247e"]}, {"policyVersion": "public-audit-deterministic-observation-v1", "observationRef": "73885e53-1d74-5e97-beda-f19d8e745fd6", "controlId": "DS-HDR-01", "phase": "rejected", "status": "unknown", "outcome": "inconclusive", "causeCode": "capture_observation_incomplete", "observedAt": "2026-12-25T11:37:18.166Z", "evidenceRefs": []}, {"policyVersion": "public-audit-deterministic-observation-v1", "observationRef": "fc95d447-aec6-52d2-b7f7-a4ef80cb20bf", "controlId": "DS-HDR-01", "phase": "accepted", "status": "unknown", "outcome": "inconclusive", "causeCode": "accept_withdraw_not_executed_in_version", "observedAt": null, "evidenceRefs": []}, {"policyVersion": "public-audit-deterministic-observation-v1", "observationRef": "1c550678-3429-556d-beea-34294878da6f", "controlId": "DS-HDR-01", "phase": "withdrawn", "status": "unknown", "outcome": "inconclusive", "causeCode": "accept_withdraw_not_executed_in_version", "observedAt": null, "evidenceRefs": []}], "evidence": [{"evidenceRef": "1244b0ce-c938-5ea2-981a-c9c3540ead92", "kind": "dns", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "ejemplo.es", "status": "resolved", "aRecordCount": 1, "aaaaRecordCount": 0, "addressClass": "all_public", "authorization": "authorized"}, {"evidenceRef": "8a3672ef-38d9-53dc-bc68-c3d8ac98d46b", "kind": "tls", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "ejemplo.es", "protocol": "TLSv1.3", "certificate": "valid", "hostnameMatch": "match"}, {"evidenceRef": "0ef953de-9882-5162-bc7f-40620da2816d", "kind": "cookie", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "www.google.com", "name": "_GRECAPTCHA", "secure": true, "httpOnly": true, "sameSite": "none", "session": false, "setBy": "unknown", "firstParty": false, "recognition": null}, {"evidenceRef": "91e97c79-0efe-5b65-8957-ff19d3292f85", "kind": "cookie", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-necessary", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "62009fd1-ff01-5a13-96ba-50a4ba5b4ddb", "kind": "cookie", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-non-necessary", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "11002be1-05fc-5fdb-b874-ac296a46559e", "kind": "cookie", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-functional", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "3f2b240f-202f-5470-8ab5-b9f684816648", "kind": "cookie", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-performance", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "5d4093a2-3de8-51d6-92a3-721ec1e10b51", "kind": "cookie", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-analytics", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "bab8b14f-e5f2-51ec-891f-17d4d9d1e984", "kind": "cookie", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-advertisement", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "44c02a26-d869-573d-849c-f3d90d558898", "kind": "cookie", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-others", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "bfda16d9-f1c0-51f6-85b6-cdd543868c47", "kind": "cookie", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "ejemplo.es", "name": "cookieyes-consent", "secure": true, "httpOnly": false, "sameSite": "strict", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "f1fc0fb0-a46f-50b0-8d65-c755ba82d1ae", "kind": "web_storage", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "ejemplo.es", "storageKind": "session_storage", "keyName": "clave no reconocida #2", "recognition": null}, {"evidenceRef": "45e361d2-ce5f-58cf-b623-0a5d85ead4b6", "kind": "web_storage", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "www.google.com", "storageKind": "local_storage", "keyName": "clave no reconocida #1", "recognition": null}, {"evidenceRef": "84bf5530-abd8-50ef-8450-608ff871fe99", "kind": "web_storage", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "www.google.com", "storageKind": "session_storage", "keyName": "clave no reconocida #3", "recognition": null}, {"evidenceRef": "e7c53307-05ad-5128-b177-95a094e6f78d", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "www.googletagmanager.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-tag-manager", "category": "analytics"}}, {"evidenceRef": "d811efab-1453-5209-8330-be73301611f5", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "fonts.googleapis.com", "resourceType": "stylesheet", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "6af225c6-01ff-511e-9005-f285fd69a7a6", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "www.google.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "fd324c74-3ebd-5688-8040-9ba7f037a905", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "tracker.metricool.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "seed", "providerId": null, "category": "unclassified_tracker"}}, {"evidenceRef": "0b86aa10-493c-5818-8de7-41b66717af59", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "cdn-cookieyes.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "feb70078-4a14-5fd6-8c97-cf5895e3be03", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "www.googletagmanager.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-tag-manager", "category": "analytics"}}, {"evidenceRef": "9b78ca0a-e201-5b90-a2e7-ac0f2fd71fcd", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "www.googletagmanager.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-tag-manager", "category": "analytics"}}, {"evidenceRef": "29cf21da-ae11-5edb-9b95-1b1433bcad6d", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "www.google-analytics.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-analytics", "category": "analytics"}}, {"evidenceRef": "741490bc-d67d-5aa9-9c83-64dc9fb3c8b2", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "www.clarity.ms", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "microsoft-clarity", "category": "heatmap"}}, {"evidenceRef": "40bbc9b6-291a-533f-948b-a13f029abc68", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "www.gstatic.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "ab550731-1c66-53cb-a862-dc651809806c", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "tracker.metricool.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "seed", "providerId": null, "category": "unclassified_tracker"}}, {"evidenceRef": "0930edd9-0d39-593d-9fd9-1053d784e9c0", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "cdn-cookieyes.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "241dfbef-6a9d-5449-ab35-2293a72625be", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "www.google.com", "resourceType": "document", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "702b77e2-a732-599d-a7c7-9908b8280332", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "www.gstatic.com", "resourceType": "stylesheet", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "464bb60c-1ec1-5824-a5d4-77b3cf587767", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "www.gstatic.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "52cb140f-3ff3-579e-93b9-be32aa82bba7", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "www.google.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "3a5c6a68-4e4a-5634-9084-4f56d0656ff8", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "www.gstatic.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "456f3996-7106-540b-9ae4-0dede0b21d06", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "fonts.gstatic.com", "resourceType": "font", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "7933cf5b-5c70-5e27-8ccd-2213b6049855", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "www.gstatic.com", "resourceType": "other", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "7e1176c9-7fa0-563f-9732-9267aacbb555", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "cdn-cookieyes.com", "resourceType": "fetch", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "551944d7-c2e9-5873-bcb3-09efd5e19013", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "cdn-cookieyes.com", "resourceType": "fetch", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "3c35ceba-0e84-52e5-a4c2-3395a6105437", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "cdn-cookieyes.com", "resourceType": "fetch", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "3eb14054-1902-522c-80d7-0fbcbad71886", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "cdn-cookieyes.com", "resourceType": "fetch", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "f1a127ae-0bb5-513b-8c67-b60c43a4d966", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "cdn-cookieyes.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "95511a3f-170b-5c45-8e3c-3f18403fae76", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "cdn-cookieyes.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "2a16f5b2-81b0-5bd5-b96e-c0263446855a", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "cdn-cookieyes.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "38fef2e6-b931-5282-b6ed-5ccab760202e", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "pagead2.googlesyndication.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-ads", "category": "advertising"}}, {"evidenceRef": "3d714a0d-4e2e-59b4-9261-b9b1a4d827b6", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "pagead2.googlesyndication.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-ads", "category": "advertising"}}, {"evidenceRef": "b5e04d07-70d3-5e3b-bb9f-90cb38ac3c89", "kind": "http", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "ejemplo.es", "documentSequence": 1, "requestSequence": 1, "scheme": "https", "resourceType": "document", "responseOutcome": "completed", "statusCode": 200, "transition": "initial", "redirectSourceSequence": null, "toHostname": null, "toScheme": null, "initiator": null}, {"evidenceRef": "d3111ae3-0fc1-54ce-b6e2-1653f6648727", "kind": "headers", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "reject", "checkpoint": "initial", "hostname": "ejemplo.es", "requestSequence": 1, "statusCode": 200, "hsts": false, "nosniff": false, "frameProtection": true, "referrerPolicy": false, "csp": false}, {"evidenceRef": "24a23f1f-e308-53bc-8ba4-c403198e3ebd", "kind": "cookie", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "branch": "reject", "checkpoint": "after_action", "hostname": "www.google.com", "name": "_GRECAPTCHA", "secure": true, "httpOnly": true, "sameSite": "none", "session": false, "setBy": "unknown", "firstParty": false, "recognition": null}, {"evidenceRef": "41ce0f7a-aebe-560b-ac57-dc36bd5a4ded", "kind": "cookie", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "branch": "reject", "checkpoint": "after_action", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-necessary", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "c04afa15-9a5a-559c-9f39-3cf14b6218a0", "kind": "cookie", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "branch": "reject", "checkpoint": "after_action", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-non-necessary", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "2ce72bdb-3e23-5ea2-8afb-5252fcdd1bfa", "kind": "cookie", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "branch": "reject", "checkpoint": "after_action", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-functional", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "22c38ca1-a67d-50b2-b1b9-2a3b357d2322", "kind": "cookie", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "branch": "reject", "checkpoint": "after_action", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-performance", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "15bc48b3-64d6-5149-9c13-ea272be8a92a", "kind": "cookie", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "branch": "reject", "checkpoint": "after_action", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-analytics", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "7a0475c4-bde7-53b1-8da9-33ba68c14ee9", "kind": "cookie", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "branch": "reject", "checkpoint": "after_action", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-advertisement", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "22ba6090-8e14-56e8-9d09-328f93cba7cd", "kind": "cookie", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "branch": "reject", "checkpoint": "after_action", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-others", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "5ee75a59-14fa-55bb-b33a-348f9aa14922", "kind": "cookie", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "branch": "reject", "checkpoint": "after_action", "hostname": "ejemplo.es", "name": "cookieyes-consent", "secure": true, "httpOnly": false, "sameSite": "strict", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "62ea5c98-97c2-5e37-a0b2-52f20b7779ed", "kind": "web_storage", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "branch": "reject", "checkpoint": "after_action", "hostname": "ejemplo.es", "storageKind": "session_storage", "keyName": "clave no reconocida #2", "recognition": null}, {"evidenceRef": "f3420a4d-1797-5071-a280-5fe9a4de068f", "kind": "web_storage", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "branch": "reject", "checkpoint": "after_action", "hostname": "www.google.com", "storageKind": "local_storage", "keyName": "clave no reconocida #1", "recognition": null}, {"evidenceRef": "3c03cb91-7b62-5d4d-9c0a-7a57a2d0035f", "kind": "web_storage", "phase": "rejected", "observedAt": "2026-12-25T11:37:18.166Z", "branch": "reject", "checkpoint": "after_action", "hostname": "www.google.com", "storageKind": "session_storage", "keyName": "clave no reconocida #3", "recognition": null}, {"evidenceRef": "703350e5-16cb-5f50-8808-73da0587e3f0", "kind": "dns", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "ejemplo.es", "status": "resolved", "aRecordCount": 1, "aaaaRecordCount": 0, "addressClass": "all_public", "authorization": "authorized"}, {"evidenceRef": "bfbf92dd-b6ed-51e4-b070-2af575bd8ea7", "kind": "tls", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "ejemplo.es", "protocol": "TLSv1.3", "certificate": "valid", "hostnameMatch": "match"}, {"evidenceRef": "f4b3ecc3-43fb-55df-b17c-af5dc1661f77", "kind": "cookie", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "www.google.com", "name": "_GRECAPTCHA", "secure": true, "httpOnly": true, "sameSite": "none", "session": false, "setBy": "unknown", "firstParty": false, "recognition": null}, {"evidenceRef": "30f87c48-3118-5379-a731-cb34e446a4d4", "kind": "cookie", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-necessary", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "0ef0df4c-5e62-5b21-a81c-30426a462128", "kind": "cookie", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-non-necessary", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "5f373520-d8a9-5f07-95a3-df3c96d349cc", "kind": "cookie", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-functional", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "6781a892-6c13-555c-b7c1-3d0a376d51e1", "kind": "cookie", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-performance", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "09803a64-2774-5944-a00d-ed018466e3a6", "kind": "cookie", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-analytics", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "471f5eb3-c801-595d-b9d9-daeab5560a45", "kind": "cookie", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-advertisement", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "a14104f7-0167-51bb-97dc-35efeaf72a88", "kind": "cookie", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "ejemplo.es", "name": "cookielawinfo-checkbox-others", "secure": false, "httpOnly": false, "sameSite": "lax", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "ab81eb37-7cb4-5f47-a733-eb7be410eb2d", "kind": "cookie", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "ejemplo.es", "name": "cookieyes-consent", "secure": true, "httpOnly": false, "sameSite": "strict", "session": false, "setBy": "unknown", "firstParty": true, "recognition": null}, {"evidenceRef": "6542411e-2ff4-53e9-8c7a-5cf70d2bc02f", "kind": "web_storage", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "ejemplo.es", "storageKind": "session_storage", "keyName": "clave no reconocida #2", "recognition": null}, {"evidenceRef": "7df87cdb-2071-5f7e-9809-57e53a3aca63", "kind": "web_storage", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "www.google.com", "storageKind": "local_storage", "keyName": "clave no reconocida #1", "recognition": null}, {"evidenceRef": "aeb1ad64-cbdc-5447-ab58-7948754b4eb6", "kind": "web_storage", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "www.google.com", "storageKind": "session_storage", "keyName": "clave no reconocida #3", "recognition": null}, {"evidenceRef": "edbfebc3-ff8e-518e-9c6b-7d3050310ad2", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "www.googletagmanager.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-tag-manager", "category": "analytics"}}, {"evidenceRef": "51119ea9-ae90-5d93-8d2f-9fa61ed66a1f", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "fonts.googleapis.com", "resourceType": "stylesheet", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "24b41627-8a77-57bd-ae98-d691bcb641a0", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "www.google.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "94efbf7f-a82e-52b0-b477-9b3f69230f44", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "tracker.metricool.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "seed", "providerId": null, "category": "unclassified_tracker"}}, {"evidenceRef": "d2b3ebb2-e910-56a7-88f0-f2e6bb40cb91", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "cdn-cookieyes.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "47de2fae-1f92-5460-96f7-62b3da3ee7e5", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "www.googletagmanager.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-tag-manager", "category": "analytics"}}, {"evidenceRef": "218aba7a-9567-57e7-9b84-4015da8f0027", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "www.googletagmanager.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-tag-manager", "category": "analytics"}}, {"evidenceRef": "85443b78-de06-5d3c-ad8f-d7bae11d5aa5", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "www.google-analytics.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-analytics", "category": "analytics"}}, {"evidenceRef": "3f95da66-a74e-5751-8971-c03c99484083", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "www.clarity.ms", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "microsoft-clarity", "category": "heatmap"}}, {"evidenceRef": "378c466d-2f7f-5215-ae2f-b0a31413b95c", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "www.gstatic.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "069620ea-b44e-51f7-b361-0e7d32f0825b", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "tracker.metricool.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "seed", "providerId": null, "category": "unclassified_tracker"}}, {"evidenceRef": "adf4ec00-a0b7-5e1f-ac5c-4e39f9b425cb", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "cdn-cookieyes.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "ccb2a9be-9e0d-5a4c-b260-204986e26184", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "www.google.com", "resourceType": "document", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "116e4beb-398e-5ea8-b57c-3429f664ab61", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "www.gstatic.com", "resourceType": "stylesheet", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "b5a5d8e2-78b0-5f6e-9466-5b4be73d598c", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "www.gstatic.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "f6e037f4-494a-52df-8b42-6002e7c2fd73", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "www.google.com", "resourceType": "script", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "912182a6-61bd-5c8e-a262-17e0c203bca0", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "www.gstatic.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "05a4f0fe-8489-59c2-a547-5f3646d13312", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "fonts.gstatic.com", "resourceType": "font", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "3458e770-2b2c-5d38-9ce8-a89366b84004", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "www.gstatic.com", "resourceType": "other", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "84e027b5-a866-5e64-9802-f22c94434048", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "cdn-cookieyes.com", "resourceType": "fetch", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "9b3f9ced-a5eb-57f5-9f0e-ea635490bf7c", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "cdn-cookieyes.com", "resourceType": "fetch", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "95af1b52-36f6-5849-ae61-ab1a031c01dc", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "cdn-cookieyes.com", "resourceType": "fetch", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "af918eb3-7b1c-57c1-b787-f4e566465867", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "cdn-cookieyes.com", "resourceType": "fetch", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "e88c1692-58c9-5485-9f08-b70fa0244a00", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "cdn-cookieyes.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "37d2aa6b-8e86-5b09-ace2-b259b4388ad5", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "cdn-cookieyes.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "2a83647e-3056-5ca9-ab04-e12a5d0babc9", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "cdn-cookieyes.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": null}, {"evidenceRef": "2de2408e-eaa0-5c14-b60b-392b4f3d24ce", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "pagead2.googlesyndication.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-ads", "category": "advertising"}}, {"evidenceRef": "6a77f6e7-bf46-5bbf-b99a-9ec7e6668218", "kind": "third_party_request", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "pagead2.googlesyndication.com", "resourceType": "image", "statusCode": 200, "outcome": "completed", "hasIdentifierParam": false, "recognition": {"origin": "curated", "providerId": "google-ads", "category": "advertising"}}, {"evidenceRef": "8cb5b5cb-3fa3-5640-bba1-4b6cb24c52c1", "kind": "http", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "ejemplo.es", "documentSequence": 1, "requestSequence": 1, "scheme": "https", "resourceType": "document", "responseOutcome": "completed", "statusCode": 200, "transition": "initial", "redirectSourceSequence": null, "toHostname": null, "toScheme": null, "initiator": null}, {"evidenceRef": "47f8e4f3-38cb-54a5-aa94-616a44a9247e", "kind": "headers", "phase": "before_consent", "observedAt": "2026-12-25T11:37:08.185Z", "branch": "accept_withdraw", "checkpoint": "initial", "hostname": "ejemplo.es", "requestSequence": 1, "statusCode": 200, "hsts": false, "nosniff": false, "frameProtection": true, "referrerPolicy": false, "csp": false}]}, "modelAdvisories": [], "consentStage": {"status": "applicable", "motive": "consent_control_located"}, "scoreV3": {"score": 95, "unavailableReason": null, "appliedCap": null, "coverage": 100, "completeness": "complete", "provisional": false, "resolvedChecks": 5, "totalChecks": 5, "appliedCapFindingRef": null, "dimensions": {"privacy": {"status": "scored", "score": 100}, "legal": {"status": "scored", "score": 100}, "performance": {"status": "scored", "score": 74}}}, "performanceMeasurements": [{"evidenceRef": "1a97c728-2545-4172-9d54-b3c0b2d99218", "profile": "mobile", "throttling": "mobile_slow_4g_cpu4x", "observedAt": "2026-12-25T11:38:09.601Z", "scoringVersion": "scan-performance-v1", "status": "measured", "metrics": {"fcpMs": 2524, "lcpMs": 28636, "tbtMs": 354, "cls": 0.07604871487858929, "ttfbMs": 197.40000000596046, "transferBytes": 5956227}, "score": 53}, {"evidenceRef": "c2f89dd5-9241-448d-a85c-fe14dd1f8cb4", "profile": "desktop", "throttling": "none", "observedAt": "2026-12-25T11:38:15.731Z", "scoringVersion": "scan-performance-v1", "status": "measured", "metrics": {"fcpMs": 364, "lcpMs": 528, "tbtMs": 0, "cls": 0.027300418855616845, "ttfbMs": 118.90000000596046, "transferBytes": 5930745}, "score": 95}]}
+{
+  "policyVersion": "public-audit-published-report-v2",
+  "reportId": "91f89370-5b28-4f56-8a2a-9a2079602686",
+  "runId": "3ff776ac-c2a4-45e2-8ee4-c7fcaa0c17c7",
+  "hostname": "ejemplo.es",
+  "finalHostname": "ejemplo.es",
+  "profileVersion": "public-audit-v1",
+  "deterministicRulesVersion": "public-audit-rules-v1",
+  "rubricVersion": "public-audit-rubric-v2",
+  "presentationCatalogVersion": "public-audit-published-copy-v1",
+  "summaryCode": "accredited_findings",
+  "status": "complete",
+  "startedAt": "2026-12-25T11:37:07.820Z",
+  "completedAt": "2026-12-25T11:38:15.731Z",
+  "redirectChain": [],
+  "timeline": [
+    {
+      "stage": "target_resolution",
+      "state": "complete",
+      "startedAt": "2026-12-25T11:37:07.820Z",
+      "completedAt": "2026-12-25T11:38:15.731Z"
+    },
+    {
+      "stage": "navigation",
+      "state": "complete",
+      "startedAt": "2026-12-25T11:37:07.820Z",
+      "completedAt": "2026-12-25T11:38:15.731Z"
+    },
+    {
+      "stage": "capture",
+      "state": "complete",
+      "startedAt": "2026-12-25T11:37:07.820Z",
+      "completedAt": "2026-12-25T11:38:15.731Z"
+    },
+    {
+      "stage": "consent",
+      "state": "complete",
+      "startedAt": "2026-12-25T11:37:07.820Z",
+      "completedAt": "2026-12-25T11:38:15.731Z"
+    },
+    {
+      "stage": "deterministic_checks",
+      "state": "complete",
+      "startedAt": "2026-12-25T11:37:07.820Z",
+      "completedAt": "2026-12-25T11:38:15.731Z"
+    },
+    {
+      "stage": "luna_analysis",
+      "state": "skipped",
+      "causeCode": "capture_observation_incomplete",
+      "diagnosticCode": "assessment_incomplete",
+      "startedAt": "2026-12-25T11:37:07.820Z",
+      "completedAt": "2026-12-25T11:38:15.731Z"
+    },
+    {
+      "stage": "persistence",
+      "state": "complete",
+      "startedAt": "2026-12-25T11:37:07.820Z",
+      "completedAt": "2026-12-25T11:38:15.731Z"
+    }
+  ],
+  "consentStates": {
+    "before_consent": "observed",
+    "rejected": "observed",
+    "accepted": "unavailable",
+    "withdrawn": "unavailable"
+  },
+  "observations": [],
+  "findings": [
+    {
+      "findingId": "c1e73288-43ce-4ac6-b7fb-661e5473add9",
+      "findingCode": "security_header_hsts_absent",
+      "classification": "technical",
+      "phase": "before_consent",
+      "status": "accredited",
+      "severity": "moderate",
+      "certainty": "confirmed",
+      "evidenceRefs": [
+        "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+        "47f8e4f3-38cb-54a5-aa94-616a44a9247e"
+      ],
+      "sourceRefs": [],
+      "legalBasisRefs": []
+    },
+    {
+      "findingId": "4aa6c3d5-e66a-43a3-a196-118ed1b15bcb",
+      "findingCode": "security_header_csp_absent",
+      "classification": "technical",
+      "phase": "before_consent",
+      "status": "accredited",
+      "severity": "moderate",
+      "certainty": "confirmed",
+      "evidenceRefs": [
+        "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+        "47f8e4f3-38cb-54a5-aa94-616a44a9247e"
+      ],
+      "sourceRefs": [],
+      "legalBasisRefs": []
+    },
+    {
+      "findingId": "990f462c-0baf-4332-abd2-5dfb425609d2",
+      "findingCode": "security_header_nosniff_absent",
+      "classification": "technical",
+      "phase": "before_consent",
+      "status": "accredited",
+      "severity": "low",
+      "certainty": "confirmed",
+      "evidenceRefs": [
+        "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+        "47f8e4f3-38cb-54a5-aa94-616a44a9247e"
+      ],
+      "sourceRefs": [],
+      "legalBasisRefs": []
+    },
+    {
+      "findingId": "85f49014-b5f7-45f5-aadb-8c8af74e51ff",
+      "findingCode": "security_header_referrer_policy_absent",
+      "classification": "technical",
+      "phase": "before_consent",
+      "status": "accredited",
+      "severity": "low",
+      "certainty": "confirmed",
+      "evidenceRefs": [
+        "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+        "47f8e4f3-38cb-54a5-aa94-616a44a9247e"
+      ],
+      "sourceRefs": [],
+      "legalBasisRefs": []
+    }
+  ],
+  "factGroups": [
+    {
+      "factGroupRef": "security-header-c1e73288-43ce-4ac6-b7fb-661e5473add9",
+      "causalRuleRef": "security_header_absent_v1",
+      "findingIds": [
+        "c1e73288-43ce-4ac6-b7fb-661e5473add9"
+      ],
+      "evidenceRefs": [
+        "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+        "47f8e4f3-38cb-54a5-aa94-616a44a9247e"
+      ]
+    },
+    {
+      "factGroupRef": "security-header-4aa6c3d5-e66a-43a3-a196-118ed1b15bcb",
+      "causalRuleRef": "security_header_absent_v1",
+      "findingIds": [
+        "4aa6c3d5-e66a-43a3-a196-118ed1b15bcb"
+      ],
+      "evidenceRefs": [
+        "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+        "47f8e4f3-38cb-54a5-aa94-616a44a9247e"
+      ]
+    },
+    {
+      "factGroupRef": "security-header-990f462c-0baf-4332-abd2-5dfb425609d2",
+      "causalRuleRef": "security_header_absent_v1",
+      "findingIds": [
+        "990f462c-0baf-4332-abd2-5dfb425609d2"
+      ],
+      "evidenceRefs": [
+        "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+        "47f8e4f3-38cb-54a5-aa94-616a44a9247e"
+      ]
+    },
+    {
+      "factGroupRef": "security-header-85f49014-b5f7-45f5-aadb-8c8af74e51ff",
+      "causalRuleRef": "security_header_absent_v1",
+      "findingIds": [
+        "85f49014-b5f7-45f5-aadb-8c8af74e51ff"
+      ],
+      "evidenceRefs": [
+        "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+        "47f8e4f3-38cb-54a5-aa94-616a44a9247e"
+      ]
+    }
+  ],
+  "score": {
+    "policyVersion": "public-audit-score-v2",
+    "rubricVersion": "public-audit-rubric-v2",
+    "state": "scored",
+    "value": 78,
+    "reasonCodes": [],
+    "severityCaps": []
+  },
+  "rubric": {
+    "rubricVersion": "public-audit-rubric-v2",
+    "score": 78,
+    "reasonCode": null,
+    "groups": [
+      {
+        "factGroupRef": "security-header-c1e73288-43ce-4ac6-b7fb-661e5473add9",
+        "severity": "moderate",
+        "consequencePenalty": 8,
+        "distributionPenalty": 0,
+        "verifiedOrganizationCount": 0,
+        "findingIds": [
+          "c1e73288-43ce-4ac6-b7fb-661e5473add9"
+        ]
+      },
+      {
+        "factGroupRef": "security-header-4aa6c3d5-e66a-43a3-a196-118ed1b15bcb",
+        "severity": "moderate",
+        "consequencePenalty": 8,
+        "distributionPenalty": 0,
+        "verifiedOrganizationCount": 0,
+        "findingIds": [
+          "4aa6c3d5-e66a-43a3-a196-118ed1b15bcb"
+        ]
+      },
+      {
+        "factGroupRef": "security-header-990f462c-0baf-4332-abd2-5dfb425609d2",
+        "severity": "low",
+        "consequencePenalty": 3,
+        "distributionPenalty": 0,
+        "verifiedOrganizationCount": 0,
+        "findingIds": [
+          "990f462c-0baf-4332-abd2-5dfb425609d2"
+        ]
+      },
+      {
+        "factGroupRef": "security-header-85f49014-b5f7-45f5-aadb-8c8af74e51ff",
+        "severity": "low",
+        "consequencePenalty": 3,
+        "distributionPenalty": 0,
+        "verifiedOrganizationCount": 0,
+        "findingIds": [
+          "85f49014-b5f7-45f5-aadb-8c8af74e51ff"
+        ]
+      }
+    ],
+    "severityCaps": []
+  },
+  "sources": [],
+  "evidence": [
+    {
+      "evidenceRef": "1244b0ce-c938-5ea2-981a-c9c3540ead92",
+      "phase": "before_consent",
+      "observedAt": "2026-12-25T11:37:08.185Z",
+      "type": "dns",
+      "hostname": "ejemplo.es",
+      "status": "resolved",
+      "aRecordCount": 1,
+      "aaaaRecordCount": 0,
+      "addressClass": "all_public",
+      "authorization": "authorized"
+    },
+    {
+      "evidenceRef": "8a3672ef-38d9-53dc-bc68-c3d8ac98d46b",
+      "phase": "before_consent",
+      "observedAt": "2026-12-25T11:37:08.185Z",
+      "type": "tls",
+      "hostname": "ejemplo.es",
+      "protocol": "TLSv1.3",
+      "certificate": "valid",
+      "hostnameMatch": "match"
+    },
+    {
+      "evidenceRef": "b5e04d07-70d3-5e3b-bb9f-90cb38ac3c89",
+      "phase": "before_consent",
+      "observedAt": "2026-12-25T11:37:08.185Z",
+      "type": "network",
+      "hostname": "ejemplo.es",
+      "resourceType": "document",
+      "scheme": "https",
+      "method": "GET",
+      "outcome": "completed",
+      "statusCode": 200,
+      "dataCategory": "network_metadata"
+    },
+    {
+      "evidenceRef": "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+      "phase": "before_consent",
+      "observedAt": "2026-12-25T11:37:08.185Z",
+      "type": "headers",
+      "hostname": "ejemplo.es",
+      "statusCode": 200,
+      "hsts": false,
+      "nosniff": false,
+      "frameProtection": true,
+      "referrerPolicy": false,
+      "csp": false
+    },
+    {
+      "evidenceRef": "24a23f1f-e308-53bc-8ba4-c403198e3ebd",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "cookie",
+      "hostname": "www.google.com",
+      "name": "_GRECAPTCHA",
+      "secure": true,
+      "httpOnly": true,
+      "sameSite": "none",
+      "session": false,
+      "setBy": "unknown",
+      "firstParty": false,
+      "recognition": null
+    },
+    {
+      "evidenceRef": "41ce0f7a-aebe-560b-ac57-dc36bd5a4ded",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "cookie",
+      "hostname": "ejemplo.es",
+      "name": "cookielawinfo-checkbox-necessary",
+      "secure": false,
+      "httpOnly": false,
+      "sameSite": "lax",
+      "session": false,
+      "setBy": "unknown",
+      "firstParty": true,
+      "recognition": null
+    },
+    {
+      "evidenceRef": "c04afa15-9a5a-559c-9f39-3cf14b6218a0",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "cookie",
+      "hostname": "ejemplo.es",
+      "name": "cookielawinfo-checkbox-non-necessary",
+      "secure": false,
+      "httpOnly": false,
+      "sameSite": "lax",
+      "session": false,
+      "setBy": "unknown",
+      "firstParty": true,
+      "recognition": null
+    },
+    {
+      "evidenceRef": "2ce72bdb-3e23-5ea2-8afb-5252fcdd1bfa",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "cookie",
+      "hostname": "ejemplo.es",
+      "name": "cookielawinfo-checkbox-functional",
+      "secure": false,
+      "httpOnly": false,
+      "sameSite": "lax",
+      "session": false,
+      "setBy": "unknown",
+      "firstParty": true,
+      "recognition": null
+    },
+    {
+      "evidenceRef": "22c38ca1-a67d-50b2-b1b9-2a3b357d2322",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "cookie",
+      "hostname": "ejemplo.es",
+      "name": "cookielawinfo-checkbox-performance",
+      "secure": false,
+      "httpOnly": false,
+      "sameSite": "lax",
+      "session": false,
+      "setBy": "unknown",
+      "firstParty": true,
+      "recognition": null
+    },
+    {
+      "evidenceRef": "15bc48b3-64d6-5149-9c13-ea272be8a92a",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "cookie",
+      "hostname": "ejemplo.es",
+      "name": "cookielawinfo-checkbox-analytics",
+      "secure": false,
+      "httpOnly": false,
+      "sameSite": "lax",
+      "session": false,
+      "setBy": "unknown",
+      "firstParty": true,
+      "recognition": null
+    },
+    {
+      "evidenceRef": "7a0475c4-bde7-53b1-8da9-33ba68c14ee9",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "cookie",
+      "hostname": "ejemplo.es",
+      "name": "cookielawinfo-checkbox-advertisement",
+      "secure": false,
+      "httpOnly": false,
+      "sameSite": "lax",
+      "session": false,
+      "setBy": "unknown",
+      "firstParty": true,
+      "recognition": null
+    },
+    {
+      "evidenceRef": "22ba6090-8e14-56e8-9d09-328f93cba7cd",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "cookie",
+      "hostname": "ejemplo.es",
+      "name": "cookielawinfo-checkbox-others",
+      "secure": false,
+      "httpOnly": false,
+      "sameSite": "lax",
+      "session": false,
+      "setBy": "unknown",
+      "firstParty": true,
+      "recognition": null
+    },
+    {
+      "evidenceRef": "5ee75a59-14fa-55bb-b33a-348f9aa14922",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "cookie",
+      "hostname": "ejemplo.es",
+      "name": "cookieyes-consent",
+      "secure": true,
+      "httpOnly": false,
+      "sameSite": "strict",
+      "session": false,
+      "setBy": "unknown",
+      "firstParty": true,
+      "recognition": null
+    },
+    {
+      "evidenceRef": "62ea5c98-97c2-5e37-a0b2-52f20b7779ed",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "web_storage",
+      "hostname": "ejemplo.es",
+      "storageKind": "session_storage",
+      "keyName": "clave no reconocida #2",
+      "recognition": null
+    },
+    {
+      "evidenceRef": "f3420a4d-1797-5071-a280-5fe9a4de068f",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "web_storage",
+      "hostname": "www.google.com",
+      "storageKind": "local_storage",
+      "keyName": "clave no reconocida #1",
+      "recognition": null
+    },
+    {
+      "evidenceRef": "3c03cb91-7b62-5d4d-9c0a-7a57a2d0035f",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "web_storage",
+      "hostname": "www.google.com",
+      "storageKind": "session_storage",
+      "keyName": "clave no reconocida #3",
+      "recognition": null
+    },
+    {
+      "evidenceRef": "703350e5-16cb-5f50-8808-73da0587e3f0",
+      "phase": "before_consent",
+      "observedAt": "2026-12-25T11:37:08.185Z",
+      "type": "dns",
+      "hostname": "ejemplo.es",
+      "status": "resolved",
+      "aRecordCount": 1,
+      "aaaaRecordCount": 0,
+      "addressClass": "all_public",
+      "authorization": "authorized"
+    },
+    {
+      "evidenceRef": "bfbf92dd-b6ed-51e4-b070-2af575bd8ea7",
+      "phase": "before_consent",
+      "observedAt": "2026-12-25T11:37:08.185Z",
+      "type": "tls",
+      "hostname": "ejemplo.es",
+      "protocol": "TLSv1.3",
+      "certificate": "valid",
+      "hostnameMatch": "match"
+    },
+    {
+      "evidenceRef": "8cb5b5cb-3fa3-5640-bba1-4b6cb24c52c1",
+      "phase": "before_consent",
+      "observedAt": "2026-12-25T11:37:08.185Z",
+      "type": "network",
+      "hostname": "ejemplo.es",
+      "resourceType": "document",
+      "scheme": "https",
+      "method": "GET",
+      "outcome": "completed",
+      "statusCode": 200,
+      "dataCategory": "network_metadata"
+    },
+    {
+      "evidenceRef": "47f8e4f3-38cb-54a5-aa94-616a44a9247e",
+      "phase": "before_consent",
+      "observedAt": "2026-12-25T11:37:08.185Z",
+      "type": "headers",
+      "hostname": "ejemplo.es",
+      "statusCode": 200,
+      "hsts": false,
+      "nosniff": false,
+      "frameProtection": true,
+      "referrerPolicy": false,
+      "csp": false
+    },
+    {
+      "evidenceRef": "fdd23033-33ab-5344-979a-113ea52c7d89",
+      "phase": "before_consent",
+      "observedAt": "2026-12-25T11:37:08.185Z",
+      "type": "identifier_measurement",
+      "status": "measured",
+      "completedProofs": [
+        "stored",
+        "repeated"
+      ]
+    },
+    {
+      "evidenceRef": "bda5cbda-bf90-5036-a8e4-6500633e1c73",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "identifier_measurement",
+      "status": "measured",
+      "completedProofs": [
+        "stored"
+      ]
+    },
+    {
+      "evidenceRef": "1a97c728-2545-4172-9d54-b3c0b2d99218",
+      "phase": "before_consent",
+      "observedAt": "2026-12-25T11:38:09.601Z",
+      "type": "performance_measurement",
+      "profile": "mobile",
+      "status": "measured"
+    },
+    {
+      "evidenceRef": "c2f89dd5-9241-448d-a85c-fe14dd1f8cb4",
+      "phase": "before_consent",
+      "observedAt": "2026-12-25T11:38:15.731Z",
+      "type": "performance_measurement",
+      "profile": "desktop",
+      "status": "measured"
+    }
+  ],
+  "dataFlows": [],
+  "recipientObservationStatus": "unknown",
+  "legalConsequences": [],
+  "coverage": {
+    "observedControlCount": 0,
+    "unobserved": [],
+    "essentialObservationStatus": "complete"
+  },
+  "diagnostics": {
+    "policyVersion": "public-audit-diagnostics-v1",
+    "diagnostics": [
+      {
+        "stage": "luna_analysis",
+        "code": "assessment_incomplete",
+        "effect": "stage_failed"
+      }
+    ],
+    "limitations": [
+      {
+        "code": "accept_withdraw_not_executed_in_version",
+        "scope": "run"
+      }
+    ]
+  },
+  "limitations": [
+    "accept_withdraw_not_executed_in_version"
+  ],
+  "finalScheme": "https",
+  "causalGroupingVersion": "public-audit-fact-grouping-v1",
+  "navigationEventsVersion": "public-audit-navigation-events-v1",
+  "navigationEvents": {
+    "navigationEventsVersion": "public-audit-navigation-events-v1",
+    "requestedNavigations": [
+      {
+        "navigationId": "4eda2519-114c-4975-9480-0d24245831ce",
+        "branch": "reject",
+        "phase": "before_consent",
+        "checkpoint": "initial",
+        "requestedDocumentHostname": "ejemplo.es",
+        "requestedDocumentStatusCode": 200,
+        "requestedDocumentObservedAt": "2026-12-25T11:37:08.185Z",
+        "requestedDocumentScheme": "https",
+        "finalHostname": "ejemplo.es",
+        "finalScheme": "https"
+      },
+      {
+        "navigationId": "7560a0d1-d600-4c3e-8598-d4fae35e6e0c",
+        "branch": "accept_withdraw",
+        "phase": "before_consent",
+        "checkpoint": "initial",
+        "requestedDocumentHostname": "ejemplo.es",
+        "requestedDocumentStatusCode": 200,
+        "requestedDocumentObservedAt": "2026-12-25T11:37:08.185Z",
+        "requestedDocumentScheme": "https",
+        "finalHostname": "ejemplo.es",
+        "finalScheme": "https"
+      }
+    ],
+    "redirectChain": [],
+    "documentNavigations": []
+  },
+  "deterministicMeasurements": {
+    "policyVersion": "public-audit-deterministic-measurements-v1",
+    "requestId": "22486eae-75cc-452b-9817-b680d164fa04",
+    "observations": [
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "613ed7de-a1a2-58d0-91af-1f5de3a72d6a",
+        "controlId": "DS-DNS-01",
+        "phase": "before_consent",
+        "status": "observed",
+        "outcome": "observed",
+        "causeCode": null,
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "evidenceRefs": [
+          "1244b0ce-c938-5ea2-981a-c9c3540ead92",
+          "703350e5-16cb-5f50-8808-73da0587e3f0"
+        ]
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "16857e17-e620-529c-8602-1fedf24ba971",
+        "controlId": "DS-DNS-01",
+        "phase": "rejected",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "capture_observation_incomplete",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "evidenceRefs": []
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "74065e56-1a0d-5a87-9ab8-e7eee3a44c3a",
+        "controlId": "DS-DNS-01",
+        "phase": "accepted",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "accept_withdraw_not_executed_in_version",
+        "observedAt": null,
+        "evidenceRefs": []
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "4daf15e8-a50f-52a7-ba5a-39c7fca1521c",
+        "controlId": "DS-DNS-01",
+        "phase": "withdrawn",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "accept_withdraw_not_executed_in_version",
+        "observedAt": null,
+        "evidenceRefs": []
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "9ad72abf-8bff-58bb-80c7-653ec451c44b",
+        "controlId": "DS-TLS-01",
+        "phase": "before_consent",
+        "status": "observed",
+        "outcome": "observed",
+        "causeCode": null,
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "evidenceRefs": [
+          "8a3672ef-38d9-53dc-bc68-c3d8ac98d46b",
+          "bfbf92dd-b6ed-51e4-b070-2af575bd8ea7"
+        ]
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "8b5ae16b-6372-52ab-ab72-3d8f880d40b6",
+        "controlId": "DS-TLS-01",
+        "phase": "rejected",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "capture_observation_incomplete",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "evidenceRefs": []
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "031e7655-7d04-56cd-850f-5214949462cc",
+        "controlId": "DS-TLS-01",
+        "phase": "accepted",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "accept_withdraw_not_executed_in_version",
+        "observedAt": null,
+        "evidenceRefs": []
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "18a6b498-38fb-5989-9227-55a22c0f2879",
+        "controlId": "DS-TLS-01",
+        "phase": "withdrawn",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "accept_withdraw_not_executed_in_version",
+        "observedAt": null,
+        "evidenceRefs": []
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "39a3b53d-c5cf-576e-9a50-8529b8788cfa",
+        "controlId": "DS-HTTP-01",
+        "phase": "before_consent",
+        "status": "observed",
+        "outcome": "observed",
+        "causeCode": null,
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "evidenceRefs": [
+          "b5e04d07-70d3-5e3b-bb9f-90cb38ac3c89",
+          "8cb5b5cb-3fa3-5640-bba1-4b6cb24c52c1"
+        ]
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "48430aab-2f2b-58c3-b858-ceca17a444fe",
+        "controlId": "DS-HTTP-01",
+        "phase": "rejected",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "capture_observation_incomplete",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "evidenceRefs": []
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "82632e47-e606-5256-babf-3f928d0ef9fe",
+        "controlId": "DS-HTTP-01",
+        "phase": "accepted",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "accept_withdraw_not_executed_in_version",
+        "observedAt": null,
+        "evidenceRefs": []
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "0af7125a-c6cf-5101-b1d7-23a7efb47781",
+        "controlId": "DS-HTTP-01",
+        "phase": "withdrawn",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "accept_withdraw_not_executed_in_version",
+        "observedAt": null,
+        "evidenceRefs": []
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "c22b603d-d262-5d22-a85e-977a59105556",
+        "controlId": "DS-HDR-01",
+        "phase": "before_consent",
+        "status": "observed",
+        "outcome": "observed",
+        "causeCode": null,
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "evidenceRefs": [
+          "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+          "47f8e4f3-38cb-54a5-aa94-616a44a9247e"
+        ]
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "73885e53-1d74-5e97-beda-f19d8e745fd6",
+        "controlId": "DS-HDR-01",
+        "phase": "rejected",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "capture_observation_incomplete",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "evidenceRefs": []
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "fc95d447-aec6-52d2-b7f7-a4ef80cb20bf",
+        "controlId": "DS-HDR-01",
+        "phase": "accepted",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "accept_withdraw_not_executed_in_version",
+        "observedAt": null,
+        "evidenceRefs": []
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "1c550678-3429-556d-beea-34294878da6f",
+        "controlId": "DS-HDR-01",
+        "phase": "withdrawn",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "accept_withdraw_not_executed_in_version",
+        "observedAt": null,
+        "evidenceRefs": []
+      }
+    ],
+    "evidence": [
+      {
+        "evidenceRef": "1244b0ce-c938-5ea2-981a-c9c3540ead92",
+        "kind": "dns",
+        "phase": "before_consent",
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "branch": "reject",
+        "checkpoint": "initial",
+        "hostname": "ejemplo.es",
+        "status": "resolved",
+        "aRecordCount": 1,
+        "aaaaRecordCount": 0,
+        "addressClass": "all_public",
+        "authorization": "authorized"
+      },
+      {
+        "evidenceRef": "8a3672ef-38d9-53dc-bc68-c3d8ac98d46b",
+        "kind": "tls",
+        "phase": "before_consent",
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "branch": "reject",
+        "checkpoint": "initial",
+        "hostname": "ejemplo.es",
+        "protocol": "TLSv1.3",
+        "certificate": "valid",
+        "hostnameMatch": "match"
+      },
+      {
+        "evidenceRef": "b5e04d07-70d3-5e3b-bb9f-90cb38ac3c89",
+        "kind": "http",
+        "phase": "before_consent",
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "branch": "reject",
+        "checkpoint": "initial",
+        "hostname": "ejemplo.es",
+        "documentSequence": 1,
+        "requestSequence": 1,
+        "scheme": "https",
+        "resourceType": "document",
+        "responseOutcome": "completed",
+        "statusCode": 200,
+        "transition": "initial",
+        "redirectSourceSequence": null,
+        "toHostname": null,
+        "toScheme": null,
+        "initiator": null
+      },
+      {
+        "evidenceRef": "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+        "kind": "headers",
+        "phase": "before_consent",
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "branch": "reject",
+        "checkpoint": "initial",
+        "hostname": "ejemplo.es",
+        "requestSequence": 1,
+        "statusCode": 200,
+        "hsts": false,
+        "nosniff": false,
+        "frameProtection": true,
+        "referrerPolicy": false,
+        "csp": false
+      },
+      {
+        "evidenceRef": "24a23f1f-e308-53bc-8ba4-c403198e3ebd",
+        "kind": "cookie",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "www.google.com",
+        "name": "_GRECAPTCHA",
+        "secure": true,
+        "httpOnly": true,
+        "sameSite": "none",
+        "session": false,
+        "setBy": "unknown",
+        "firstParty": false,
+        "recognition": null
+      },
+      {
+        "evidenceRef": "41ce0f7a-aebe-560b-ac57-dc36bd5a4ded",
+        "kind": "cookie",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "ejemplo.es",
+        "name": "cookielawinfo-checkbox-necessary",
+        "secure": false,
+        "httpOnly": false,
+        "sameSite": "lax",
+        "session": false,
+        "setBy": "unknown",
+        "firstParty": true,
+        "recognition": null
+      },
+      {
+        "evidenceRef": "c04afa15-9a5a-559c-9f39-3cf14b6218a0",
+        "kind": "cookie",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "ejemplo.es",
+        "name": "cookielawinfo-checkbox-non-necessary",
+        "secure": false,
+        "httpOnly": false,
+        "sameSite": "lax",
+        "session": false,
+        "setBy": "unknown",
+        "firstParty": true,
+        "recognition": null
+      },
+      {
+        "evidenceRef": "2ce72bdb-3e23-5ea2-8afb-5252fcdd1bfa",
+        "kind": "cookie",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "ejemplo.es",
+        "name": "cookielawinfo-checkbox-functional",
+        "secure": false,
+        "httpOnly": false,
+        "sameSite": "lax",
+        "session": false,
+        "setBy": "unknown",
+        "firstParty": true,
+        "recognition": null
+      },
+      {
+        "evidenceRef": "22c38ca1-a67d-50b2-b1b9-2a3b357d2322",
+        "kind": "cookie",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "ejemplo.es",
+        "name": "cookielawinfo-checkbox-performance",
+        "secure": false,
+        "httpOnly": false,
+        "sameSite": "lax",
+        "session": false,
+        "setBy": "unknown",
+        "firstParty": true,
+        "recognition": null
+      },
+      {
+        "evidenceRef": "15bc48b3-64d6-5149-9c13-ea272be8a92a",
+        "kind": "cookie",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "ejemplo.es",
+        "name": "cookielawinfo-checkbox-analytics",
+        "secure": false,
+        "httpOnly": false,
+        "sameSite": "lax",
+        "session": false,
+        "setBy": "unknown",
+        "firstParty": true,
+        "recognition": null
+      },
+      {
+        "evidenceRef": "7a0475c4-bde7-53b1-8da9-33ba68c14ee9",
+        "kind": "cookie",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "ejemplo.es",
+        "name": "cookielawinfo-checkbox-advertisement",
+        "secure": false,
+        "httpOnly": false,
+        "sameSite": "lax",
+        "session": false,
+        "setBy": "unknown",
+        "firstParty": true,
+        "recognition": null
+      },
+      {
+        "evidenceRef": "22ba6090-8e14-56e8-9d09-328f93cba7cd",
+        "kind": "cookie",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "ejemplo.es",
+        "name": "cookielawinfo-checkbox-others",
+        "secure": false,
+        "httpOnly": false,
+        "sameSite": "lax",
+        "session": false,
+        "setBy": "unknown",
+        "firstParty": true,
+        "recognition": null
+      },
+      {
+        "evidenceRef": "5ee75a59-14fa-55bb-b33a-348f9aa14922",
+        "kind": "cookie",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "ejemplo.es",
+        "name": "cookieyes-consent",
+        "secure": true,
+        "httpOnly": false,
+        "sameSite": "strict",
+        "session": false,
+        "setBy": "unknown",
+        "firstParty": true,
+        "recognition": null
+      },
+      {
+        "evidenceRef": "62ea5c98-97c2-5e37-a0b2-52f20b7779ed",
+        "kind": "web_storage",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "ejemplo.es",
+        "storageKind": "session_storage",
+        "keyName": "clave no reconocida #2",
+        "recognition": null
+      },
+      {
+        "evidenceRef": "f3420a4d-1797-5071-a280-5fe9a4de068f",
+        "kind": "web_storage",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "www.google.com",
+        "storageKind": "local_storage",
+        "keyName": "clave no reconocida #1",
+        "recognition": null
+      },
+      {
+        "evidenceRef": "3c03cb91-7b62-5d4d-9c0a-7a57a2d0035f",
+        "kind": "web_storage",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "www.google.com",
+        "storageKind": "session_storage",
+        "keyName": "clave no reconocida #3",
+        "recognition": null
+      },
+      {
+        "evidenceRef": "703350e5-16cb-5f50-8808-73da0587e3f0",
+        "kind": "dns",
+        "phase": "before_consent",
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "branch": "accept_withdraw",
+        "checkpoint": "initial",
+        "hostname": "ejemplo.es",
+        "status": "resolved",
+        "aRecordCount": 1,
+        "aaaaRecordCount": 0,
+        "addressClass": "all_public",
+        "authorization": "authorized"
+      },
+      {
+        "evidenceRef": "bfbf92dd-b6ed-51e4-b070-2af575bd8ea7",
+        "kind": "tls",
+        "phase": "before_consent",
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "branch": "accept_withdraw",
+        "checkpoint": "initial",
+        "hostname": "ejemplo.es",
+        "protocol": "TLSv1.3",
+        "certificate": "valid",
+        "hostnameMatch": "match"
+      },
+      {
+        "evidenceRef": "8cb5b5cb-3fa3-5640-bba1-4b6cb24c52c1",
+        "kind": "http",
+        "phase": "before_consent",
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "branch": "accept_withdraw",
+        "checkpoint": "initial",
+        "hostname": "ejemplo.es",
+        "documentSequence": 1,
+        "requestSequence": 1,
+        "scheme": "https",
+        "resourceType": "document",
+        "responseOutcome": "completed",
+        "statusCode": 200,
+        "transition": "initial",
+        "redirectSourceSequence": null,
+        "toHostname": null,
+        "toScheme": null,
+        "initiator": null
+      },
+      {
+        "evidenceRef": "47f8e4f3-38cb-54a5-aa94-616a44a9247e",
+        "kind": "headers",
+        "phase": "before_consent",
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "branch": "accept_withdraw",
+        "checkpoint": "initial",
+        "hostname": "ejemplo.es",
+        "requestSequence": 1,
+        "statusCode": 200,
+        "hsts": false,
+        "nosniff": false,
+        "frameProtection": true,
+        "referrerPolicy": false,
+        "csp": false
+      }
+    ]
+  },
+  "modelAdvisories": [],
+  "consentStage": {
+    "status": "applicable",
+    "motive": "consent_control_located"
+  },
+  "scoreV3": {
+    "score": 95,
+    "unavailableReason": null,
+    "appliedCap": null,
+    "coverage": 100,
+    "completeness": "complete",
+    "provisional": false,
+    "resolvedChecks": 5,
+    "totalChecks": 5,
+    "appliedCapFindingRef": null,
+    "dimensions": {
+      "privacy": {
+        "status": "scored",
+        "score": 100
+      },
+      "legal": {
+        "status": "scored",
+        "score": 100
+      },
+      "performance": {
+        "status": "scored",
+        "score": 74
+      }
+    }
+  },
+  "performanceMeasurements": [
+    {
+      "evidenceRef": "1a97c728-2545-4172-9d54-b3c0b2d99218",
+      "profile": "mobile",
+      "throttling": "mobile_slow_4g_cpu4x",
+      "observedAt": "2026-12-25T11:38:09.601Z",
+      "scoringVersion": "scan-performance-v1",
+      "status": "measured",
+      "metrics": {
+        "fcpMs": 2524,
+        "lcpMs": 28636,
+        "tbtMs": 354,
+        "cls": 0.07604871487858929,
+        "ttfbMs": 197.40000000596046,
+        "transferBytes": 5956227
+      },
+      "score": 53
+    },
+    {
+      "evidenceRef": "c2f89dd5-9241-448d-a85c-fe14dd1f8cb4",
+      "profile": "desktop",
+      "throttling": "none",
+      "observedAt": "2026-12-25T11:38:15.731Z",
+      "scoringVersion": "scan-performance-v1",
+      "status": "measured",
+      "metrics": {
+        "fcpMs": 364,
+        "lcpMs": 528,
+        "tbtMs": 0,
+        "cls": 0.027300418855616845,
+        "ttfbMs": 118.90000000596046,
+        "transferBytes": 5930745
+      },
+      "score": 95
+    }
+  ]
+}

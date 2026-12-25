@@ -80,6 +80,10 @@
       "types": "./dist/public-audit-provisional-http-note-v1.d.ts",
       "import": "./dist/public-audit-provisional-http-note-v1.js"
     },
+    "./public-audit-current-rubric": {
+      "types": "./dist/public-audit-current-rubric.d.ts",
+      "import": "./dist/public-audit-current-rubric.js"
+    },
     "./public-audit-performance-measurement-v1": {
       "types": "./dist/public-audit-performance-measurement-v1.d.ts",
       "import": "./dist/public-audit-performance-measurement-v1.js"

@@ -219,7 +219,7 @@ export async function requestPinnedHttps(
       );
       const targetKey = `${target.hostname}${target.path}`;
       if (seenTargets.has(targetKey)) {
-        throw new Error("redirect_loop_detected");
+        throw new PinnedTransportError("redirect_limit_exceeded", requestsCount, bytesCount);
       }
       seenTargets.add(targetKey);
       redirectHops.push({ statusCode: result.statusCode, from: currentHostname, to: target.hostname });
@@ -345,7 +345,7 @@ function makeRequest(input: MakeRequestInput): Promise<MakeRequestResult> {
             finishWithError("response_size_limit_exceeded");
           }
         });
-        response.once("error", (error) => finishWithError(sanitizeRequestError(error)));
+        response.on("error", (error) => finishWithError(sanitizeRequestError(error)));
         response.once("end", () => {
           if (settled) return;
           settled = true;
@@ -417,7 +417,7 @@ function makeRequest(input: MakeRequestInput): Promise<MakeRequestResult> {
       request.destroy();
       finishWithError("request_timeout");
     }, input.timeoutMs);
-    request.once("error", (error) =>
+    request.on("error", (error) =>
       finishWithError(sanitizeRequestError(error)),
     );
     if (input.signal.aborted) {

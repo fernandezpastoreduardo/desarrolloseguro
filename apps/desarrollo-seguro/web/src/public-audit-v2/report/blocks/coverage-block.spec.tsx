@@ -19,7 +19,8 @@ describe("bloque de cobertura", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Qué pudimos comprobar y qué no" })).toBeInTheDocument();
     const measured = screen.getByRole("heading", { name: "Medido" }).parentElement!;
     expect(within(measured).getAllByRole("listitem")).toHaveLength(7);
-    expect(screen.getByText("Todas las fases se completaron.")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "No medido o incompleto" })).toBeNull();
+    expect(screen.getByText("Ninguna fase quedó a medias: todas se completaron.")).toBeInTheDocument();
     expect(screen.getByText(/No se realizaron envíos reales\./u)).toBeInTheDocument();
     expect(screen.getByText("Esta evaluación describe únicamente las observaciones, fases y límites incluidos aquí. No es una certificación ni una garantía de seguridad completa."))
       .toBeInTheDocument();

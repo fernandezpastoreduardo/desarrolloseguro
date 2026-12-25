@@ -275,7 +275,13 @@ export async function observePublicAuditV2BeforeChoice(
     const statusCode = response.status();
     stage = "observe";
     tracker.adoptFinalHostname(page.url());
+    loadWatch.expectDocument(response.request());
     const loadOutcome = await loadWatch.waitForLoad();
+    if (loadOutcome === "document_failed") {
+      // El sitio cortó la portada a mitad: es un fallo de navegación, no una página observada.
+      stage = "navigate";
+      throw new BrowserObservationError("navigation_failed", "navigation_connection_failed");
+    }
     if (options.lunaVisionCapture !== undefined) {
       // Antes del reposo de red: los instantes de la captura se cuentan desde el evento `load`. No añade peticiones.
       const { load, port, onResult } = options.lunaVisionCapture;

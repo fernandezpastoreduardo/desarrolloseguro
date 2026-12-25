@@ -34,6 +34,7 @@ describe("nota V3 frente a rúbrica V2 con cabeceras ausentes", () => {
         factGroups,
         rubricGroups,
         consentStage: "applicable",
+        afterRejectObserved: true,
         nonExemptCookiesBeforeChoice: false,
       }),
     });

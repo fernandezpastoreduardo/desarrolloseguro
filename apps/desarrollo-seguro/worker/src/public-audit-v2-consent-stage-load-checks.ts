@@ -2,7 +2,6 @@
  * Comprobaciones por carga y comparación entre cargas de la etapa de consentimiento (NA1; D1, D3, D4, D9 y D2).
  * Funciones puras: devuelven el primer problema de una carga o si dos cargas concuerdan. No deciden el estado final.
  */
-import { NON_EXEMPT_COOKIE_CATEGORIES } from "./public-audit-non-exempt-cookie-categories.js";
 import type { NonExemptCookieCount } from "./public-audit-non-exempt-cookies-classifier.js";
 import type {
   ConsentStageDecision,
@@ -36,12 +35,16 @@ export function summarizeLoad(load: ConsentStageLoadInput): ConsentStageLoadSumm
   return Object.freeze({ nonExempt: load.nonExempt, unrecognized: Object.freeze(unrecognized) });
 }
 
-/** D2: mismo recuento de D5 por categoría y mismos recuentos de D10 por declaración en ambas cargas. */
+/**
+ * D2: las dos cargas coinciden en lo que decide el resultado: si hay o no cookies/claves no exentas reconocidas y si hay o no
+ * claves no reconocidas por declaración. Los recuentos exactos no cuentan: en un sitio con publicidad cambian de una carga
+ * a otra (pujas, pixeles rotativos) sin que cambie el resultado. Una carga con cookies no exentas y la otra sin ellas sigue
+ * siendo discordante.
+ */
 export function summariesConcordant(a: ConsentStageLoadSummary, b: ConsentStageLoadSummary): boolean {
   return (
-    a.nonExempt.total === b.nonExempt.total &&
-    NON_EXEMPT_COOKIE_CATEGORIES.every((category) => a.nonExempt.byCategory[category] === b.nonExempt.byCategory[category]) &&
-    (Object.keys(a.unrecognized) as UnrecognizedKeyDeclaration[]).every((key) => a.unrecognized[key] === b.unrecognized[key])
+    (a.nonExempt.total > 0) === (b.nonExempt.total > 0) &&
+    (Object.keys(a.unrecognized) as UnrecognizedKeyDeclaration[]).every((key) => (a.unrecognized[key] > 0) === (b.unrecognized[key] > 0))
   );
 }
 

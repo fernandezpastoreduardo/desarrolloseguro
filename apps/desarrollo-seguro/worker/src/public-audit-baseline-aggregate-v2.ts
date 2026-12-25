@@ -31,6 +31,7 @@ import type { ConsentBrowserCauseV2 } from "./public-audit-v2-consent-browser-ca
 import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 
 import type { PublicAuditV2RejectSearchLimitation } from "./public-audit-v2-reject-search.js";
+import { siteResponseLimitationOf } from "./public-audit-v2-site-response-limitation.js";
 
 export type PublicAuditBaselineAggregateInputV2 = {
   capture: PublicAuditBaselineCaptureInputV2;
@@ -69,6 +70,8 @@ export type PublicAuditBaselineAggregateInputV2 = {
    * hallazgos ni acredita ausencia de aviso.
    */
   rejectSearchLimitation?: PublicAuditV2RejectSearchLimitation;
+  /** Códigos cerrados del diagnóstico del navegador; solo para clasificar la respuesta del sitio. No se publican. */
+  browserCodes?: readonly string[];
   /** Señal interna de la etapa de ausencia (spec T5c). Solo alimenta la nota V3; no entra en el informe. */
   nonExemptCookiesBeforeChoice?: boolean | null;
   /** Bandera de la dimensión de seguridad. Ausente o `false`, el informe no cambia. */
@@ -243,6 +246,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     })),
     ...legal.factGroups,
   ];
+  const siteResponse = siteResponseLimitationOf(capture, input.browserCodes ?? []);
   const { run, report } = composePublicAuditReportV2({
     runComposition,
     reportId: input.reportId,
@@ -251,6 +255,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     ...(capture.accessibilityMeasurements === undefined ? {} : { accessibilityMeasurements: capture.accessibilityMeasurements }),
     ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
     ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),
+    afterRejectObserved: capture.browserAfterReject !== undefined,
     findings,
     modelAdvisories: [],
     factGroups,
@@ -264,12 +269,14 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
         { code: "accept_withdraw_not_executed_in_version", scope: "run" },
         ...(rejectAmbiguity ? [{ code: "consent_reject_control_ambiguous", scope: "control", controlId: "DS-CONSENT-01" }] : []),
         ...(rejectSearch === undefined ? [] : [{ code: rejectSearch, scope: "control", controlId: "DS-CONSENT-01" }]),
+        ...(siteResponse === undefined ? [] : [{ code: siteResponse, scope: "run" as const }]),
       ],
     },
     limitations: [
       "accept_withdraw_not_executed_in_version",
       ...(rejectAmbiguity ? ["consent_reject_control_ambiguous" as const] : []),
       ...(rejectSearch === undefined ? [] : [rejectSearch]),
+      ...(siteResponse === undefined ? [] : [siteResponse]),
     ],
     summaryCode: summaryCodeFor(findings, runStatus),
     ...(consent === undefined ? {} : { consentStage: consent }),

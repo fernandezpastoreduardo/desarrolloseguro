@@ -1,4 +1,11 @@
 import type { PerformanceDiagnosticField } from "./performance-browser-observer.js";
+import type { PerformanceBudgetProfile } from "./public-audit-v2-performance-budget-types.js";
+import type {
+  PerformanceBudgetExhaustedDimension,
+  PerformanceCollectorFailureCode,
+  PerformanceErrorClass,
+} from "./public-audit-v2-performance-collector-types.js";
+import type { PerformanceStageDiagnosticCode } from "./public-audit-v2-performance-stage-types.js";
 
 type RuntimeErrorClass = "timeout" | "target_closed" | "protocol" | "type" | "other";
 type MobileResultShape = {
@@ -9,7 +16,22 @@ type MobileResultShape = {
   runtimeErrorPresent: boolean;
 };
 
+type ProfileLineCode = Exclude<PerformanceStageDiagnosticCode, "measured">;
+
+/** Línea de un perfil de rendimiento V2 fallido o parcial. Solo códigos cerrados y cifras: sin dominio, URL ni valores. */
+export type PublicAuditV2PerformanceProfileLine = {
+  type: "public_audit_v2_performance_profile";
+  profile: PerformanceBudgetProfile;
+  code: ProfileLineCode;
+  failureCode: PerformanceCollectorFailureCode | null;
+  errorClass: PerformanceErrorClass | null;
+  budgetDimension: PerformanceBudgetExhaustedDimension | null;
+  elapsedMs: number | null;
+  limitMs: number;
+};
+
 export type PerformanceRuntimeDiagnostic =
+  | PublicAuditV2PerformanceProfileLine
   | { type: "lighthouse_mobile_runtime_error"; stage: "launch_browser" | "configure_page" | "run_lighthouse" | "read_result"; errorClass: RuntimeErrorClass }
   | { type: "performance_desktop_runtime_error"; stage: "create_context" | "configure_page" | "enable_network" | "navigate" | "wait_network_idle" | "settle" | "read_metrics" | "score_metrics"; errorClass: RuntimeErrorClass }
   | { type: "lighthouse_mobile_result_incomplete"; missingMetrics: readonly PerformanceDiagnosticField[]; resultShape: MobileResultShape };
@@ -21,6 +43,19 @@ const REQUIRED_AUDITS = [
   "first-contentful-paint", "speed-index", "largest-contentful-paint", "cumulative-layout-shift",
   "total-blocking-time", "total-byte-weight", "metrics",
 ] as const;
+
+// Los `Record` obligan a que estas listas sigan a sus tipos.
+const PROFILE_LINE_CODES: Record<ProfileLineCode, true> = {
+  partial_time_limit: true, budget_exhausted: true, collector_failed: true, score_unavailable: true,
+  budget_input_invalid: true, collector_threw: true, run_failed: true,
+};
+const PROFILE_FAILURE_CODES: Record<PerformanceCollectorFailureCode, true> = {
+  invalid_target: true, session_open_failed: true, throttling_failed: true, navigation_failed: true, time_limit: true,
+  capture_failed: true, capture_malformed: true, byte_count_failed: true, incomplete_metrics: true, context_close_failed: true,
+};
+const PROFILE_BUDGET_DIMENSIONS: Record<PerformanceBudgetExhaustedDimension, true> = {
+  requests: true, receivedBytes: true, stage_requests: true, stage_bytes: true,
+};
 
 /** Extracts only exact, allowlisted diagnostic records from Docker stderr. */
 export function parsePerformanceRuntimeDiagnostics(stderr: string): PerformanceRuntimeDiagnostic[] {
@@ -37,6 +72,7 @@ export function parsePerformanceRuntimeDiagnostics(stderr: string): PerformanceR
 
 function parseEvent(value: unknown): PerformanceRuntimeDiagnostic | null {
   if (!isRecord(value) || typeof value.type !== "string") return null;
+  if (value.type === "public_audit_v2_performance_profile") return isProfileLine(value) ? value : null;
   if (value.type === "lighthouse_mobile_runtime_error" &&
       hasExactKeys(value, ["type", "stage", "errorClass"]) &&
       oneOf(value.stage, ["launch_browser", "configure_page", "run_lighthouse", "read_result"]) &&
@@ -60,6 +96,24 @@ function parseEvent(value: unknown): PerformanceRuntimeDiagnostic | null {
     };
   }
   return null;
+}
+
+function isProfileLine(value: Record<string, unknown>): value is PublicAuditV2PerformanceProfileLine {
+  return hasExactKeys(value, ["type", "profile", "code", "failureCode", "errorClass", "budgetDimension", "elapsedMs", "limitMs"]) &&
+    oneOf(value.profile, ["mobile", "desktop"]) &&
+    isKeyOf(value.code, PROFILE_LINE_CODES) &&
+    (value.failureCode === null || isKeyOf(value.failureCode, PROFILE_FAILURE_CODES)) &&
+    (value.errorClass === null || oneOf(value.errorClass, ["timeout", "target_closed", "other"])) &&
+    (value.budgetDimension === null || isKeyOf(value.budgetDimension, PROFILE_BUDGET_DIMENSIONS)) &&
+    (value.elapsedMs === null || isCount(value.elapsedMs)) && isCount(value.limitMs);
+}
+
+function isKeyOf(value: unknown, record: Record<string, true>): boolean {
+  return typeof value === "string" && Object.hasOwn(record, value);
+}
+
+function isCount(value: unknown): boolean {
+  return Number.isSafeInteger(value) && (value as number) >= 0;
 }
 
 function isMobileResultShape(value: unknown): value is MobileResultShape {
