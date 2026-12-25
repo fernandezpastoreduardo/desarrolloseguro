@@ -68,7 +68,7 @@ describe("presentador de Transparencia: socios y pago", () => {
       : signal.code === "TR-B4" ? { code: "TR-B4", state: "detected" } : signal);
     const texts = selectTransparency(report(measurement))!.signals.map(({ text }) => text);
     expect(texts).toEqual([
-      "Para rechazar en la primera capa se ofrece una alternativa de pago. Este informe no determina por sí solo si la elección resultante es jurídicamente válida.",
+      "En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo comprobar el comportamiento posterior.",
       "Resta a partir de 251 socios declarados: es un criterio interno de transparencia.",
     ]);
     expect(texts.join(" ")).not.toMatch(/legal|máximo|límite|media|permitid/iu);
@@ -186,7 +186,7 @@ describe("presentador de Transparencia: datos que el sitio declara compartir al 
         { code: "email", label: "Tu correo electrónico", source: "Lo dice un texto de cookies enlazado desde el aviso.", quote: null },
       ],
       notes: ["Hemos leído: el aviso, el panel del aviso y un texto de cookies enlazado desde él.",
-        "Es lo que declara el propio sitio. No hemos pulsado «Aceptar» ni comprobado que se compartan. Puede haber datos que no hayamos reconocido."],
+        "Es una declaración del propio sitio. No hemos pulsado «Aceptar» ni comprobado que esos datos se compartan efectivamente."],
     });
   });
 

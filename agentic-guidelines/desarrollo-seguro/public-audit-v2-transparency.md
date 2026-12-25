@@ -280,7 +280,7 @@ Estados sin lista:
 | `TR-B2` | Hay opciones ya activadas | El panel presenta N finalidades activadas antes de elegir. |
 | `TR-B3` | El botón de rechazar se ve menos | Aceptar y rechazar no se presentan con el mismo tamaño o formato. |
 | `TR-B4` | Hay que aceptar el seguimiento o pagar | «Para rechazar en la primera capa se ofrece una alternativa de pago. Este informe no determina por sí solo si la elección resultante es jurídicamente válida.» (dictamen #43 §3) |
-| `TR-C1` | Muchos socios declarados | Resta a partir de 251 socios declarados: es un criterio interno de transparencia. Aparte, siempre que haya cifra, el literal del dictamen #43 §8. |
+| `TR-C1` | Número elevado de socios declarados | Resta a partir de 251 socios declarados: es un criterio interno de transparencia. Aparte, siempre que haya cifra, el literal del dictamen #43 §8. |
 | `TR-B5` | El aviso no ofrece un rechazo claro | «El aviso no ofrecía una opción denominada «Rechazar».» (dictamen #46) |
 | `TR-B6` | Quedan publicidad o seguimiento tras elegir solo lo funcional | «Después de seleccionar «Solo cookies técnicas», se observaron tecnologías de seguimiento o publicidad que continuaron instalándose o transmitiéndose. Este resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.» (dictamen #46; con otro botón, su texto literal) |
 | `TR-C2` | Socios sin finalidad declarada | N socios figuran sin ninguna finalidad. |

@@ -429,3 +429,9 @@ El texto de cada nota son los literales del dictamen 43 §3 (pago, sin la frase 
 - **«Partes»** («Cada parte se calcula por separado. Una parte «No evaluada» … se muestra como provisional cuando falta una parte que corresponde al sitio.»): no aplicado. Accesibilidad y Transparencia pesan 0 y, «No evaluadas», no vuelven provisional la nota (`core/src/public-audit-single-score-v1.ts`). Propuesta: «…cuando falta una parte que puntúa».
 - **Cabeceras HSTS y Referrer-Policy** («…no alcanza el criterio aplicado en este análisis»): no aplicados. La anotación «(criterio público)» no se cumple: no se localizó el criterio publicado en la metodología ni en el informe. Se mantienen los textos anteriores.
 - **Título «La web no es accesible desde internet»**: se mantiene; afirma más que el literal del dictamen que va debajo y el dictamen no da un título (repetir el literal lo duplicaría).
+
+## Dictamen 53: literales aplicados (2026-12-25)
+
+Sustituyen a DM-2, RP-1, LP-2, LP-3, LP-4, TRD-1 y TRD-2 por los literales de los puntos 12, 14 y 20 de `legal-dictamen-53-2026-12-25.md`; y a los textos de las cabeceras presentes que no bastan (punto 15), al título de DNS (16), a la frase de «Notas por partes» (17) y a la cobertura de la nota global (18).
+
+Sin literal del abogado, redacción propia pendiente de confirmar: la introducción y la tabla de `metodologia.html#valores-aceptados-de-cabeceras`, y el cierre «No se pudo comprobar <qué>» que sigue al literal del punto 12 en «Notas por partes».
