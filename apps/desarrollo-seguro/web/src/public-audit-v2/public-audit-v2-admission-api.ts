@@ -16,6 +16,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const MAX_BYTES = 8 * 1024;
 const RETRY_AFTER_SECONDS = /^[1-9]\d{0,3}$/u;
 const MAX_RETRY_AFTER_SECONDS = 3_600;
+const MAX_QUEUE_AHEAD = 1_000;
 
 export const PUBLIC_AUDIT_V2_JOB_STATES = ["queued", "running", "complete", "incomplete", "failed"] as const;
 /** Fases en el orden real de ejecución del motor: una única fuente, la de core. */
@@ -39,6 +40,8 @@ export type PublicAuditV2Job = {
   /** Categoría cerrada del fallo; ausente o nula fuera de `failed` y en fallos anteriores a la categoría. */
   failureCategory: PublicAuditV2FailureCategory | null;
   reportId: string | null;
+  /** Análisis por delante, solo con estado en cola y si la API lo informa (aditivo); nunca qué dominios. */
+  queueAhead?: number | null;
 };
 export type PublicAuditV2Admitted = { hostname: string; jobId: string; state: "queued" | "running" };
 
@@ -141,7 +144,9 @@ function parseAdmitted(input: unknown, hostname: string): PublicAuditV2Admitted 
 
 function parseJob(input: unknown, hostname: string, jobId: string): PublicAuditV2Job {
   const keys = ["jobId", "hostname", "state", "queuedAt", "startedAt", "finishedAt", "progress", "errorCode", "reportId"];
-  if (!isRecord(input) || !hasExactKeys(input, Object.hasOwn(input, "failureCategory") ? [...keys, "failureCategory"] : keys) ||
+  if (isRecord(input) && Object.hasOwn(input, "failureCategory")) keys.push("failureCategory");
+  if (isRecord(input) && Object.hasOwn(input, "queueAhead")) keys.push("queueAhead");
+  if (!isRecord(input) || !hasExactKeys(input, keys) ||
       input.hostname !== hostname || typeof input.jobId !== "string" || input.jobId.toLowerCase() !== jobId ||
       !oneOf(PUBLIC_AUDIT_V2_JOB_STATES, input.state)) invalid();
   const state = input.state;
@@ -150,6 +155,8 @@ function parseJob(input: unknown, hostname: string, jobId: string): PublicAuditV
   const failureCategory = input.failureCategory === undefined || input.failureCategory === null ? null
     : oneOf(PUBLIC_AUDIT_V2_FAILURE_CATEGORIES, input.failureCategory) ? input.failureCategory : invalid();
   const reportId = input.reportId === null ? null : typeof input.reportId === "string" && UUID.test(input.reportId) ? input.reportId.toLowerCase() : invalid();
+  const queueAhead = input.queueAhead === undefined || input.queueAhead === null ? null : parseQueueAhead(input.queueAhead);
+  if (queueAhead !== null && state !== "queued") invalid();
   const finished = state === "complete" || state === "incomplete" || state === "failed";
   if ((state === "complete" || state === "incomplete") !== (reportId !== null) ||
       (state === "failed") !== (errorCode !== null) ||
@@ -157,11 +164,16 @@ function parseJob(input: unknown, hostname: string, jobId: string): PublicAuditV
       finished !== (input.finishedAt !== null) ||
       (failureCategory !== null && state !== "failed")) invalid();
   return {
-    jobId, hostname, state, progress, errorCode, failureCategory, reportId,
+    jobId, hostname, state, progress, errorCode, failureCategory, reportId, queueAhead,
     queuedAt: timestamp(input.queuedAt),
     startedAt: input.startedAt === null ? null : timestamp(input.startedAt),
     finishedAt: input.finishedAt === null ? null : timestamp(input.finishedAt),
   };
+}
+
+function parseQueueAhead(input: unknown): number {
+  if (typeof input !== "number" || !Number.isInteger(input) || input < 0 || input > MAX_QUEUE_AHEAD) invalid();
+  return input;
 }
 
 function parseProgress(input: unknown): NonNullable<PublicAuditV2Job["progress"]> {
