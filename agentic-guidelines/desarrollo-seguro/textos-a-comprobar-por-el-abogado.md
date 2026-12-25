@@ -147,5 +147,45 @@ Textos de interfaz sin contenido legal, sin comprobar. Fuente: `apps/desarrollo-
 | ENT-7 | Cualquier otra entrada no válida | Eso no parece la dirección de una web. Revisa que esté bien escrita. |
 | ENT-8 | Junto al botón «Auditar» | Al pulsar «Auditar», visitaremos la web como lo haría cualquier persona y prepararemos un informe. |
 | ENT-9 | Límite de solicitudes, al pedir o reintentar | Has hecho demasiadas solicitudes. Espera N segundos y vuelve a intentarlo. («1 segundo» en singular) |
-| ENT-10 | Casilla obligatoria, en la entrada y junto a «Reintentar» | Confirmo que soy titular del sitio o que tengo autorización para solicitar este análisis y acepto que DesarrolloSeguro realice una observación automatizada del dominio indicado. (**aprobado**, dictamen 37, punto 5; literal fijo, no requiere comprobación) |
->
+| ENT-10 | Casilla de autorización | **Retirada** (sustituido por dictamen 42 + decisión del usuario, 2026-12-25). |
+
+## Sin casilla y condiciones de uso (CASILLA2, 2026-12-25)
+
+Provisional, sin comprobar. La casilla y su aviso se retiran por decisión del usuario, que anula los puntos 1, 3 y 5 del
+dictamen 42 y sustituye a los literales aprobados de los dictámenes 37 (punto 5) y 38 (puntos 5 y 8).
+
+| Id | Dónde se ve | Literal |
+|---|---|---|
+| CU-1 | Junto a cada botón que pide un análisis | Al pulsar «NOMBRE DEL BOTÓN», visitaremos la web como lo haría cualquier persona y prepararemos un informe. + enlace «Condiciones de uso» |
+| CU-2 | `/app/`, cuando se responde con un informe ya existente | Este resultado corresponde a un informe ya existente. No se inicia un análisis nuevo con esta consulta. |
+| CU-3 | `/app/`, sobre un informe o un fallo anterior | Puedes solicitar un análisis nuevo. / Puedes solicitar una nueva comprobación. / Puedes pedir una comprobación nueva. (se quita «si tienes autorización») |
+| CU-4 | `condiciones-de-uso.html`, página completa | Ver el fichero `desarrollo-seguro/condiciones-de-uso.html`: alcance, sin zonas privadas ni elusión, frecuencia y rectificación. |
+
+Pendiente: si se integra el límite de un análisis cada 10 minutos por dominio, añadirlo a la frecuencia de CU-4.
+
+## Textos de informes reales (LOTE4B, 2026-12-25)
+
+Provisional, sin comprobar.
+
+| Id | Dónde se ve | Literal |
+|---|---|---|
+| L4B-1 | Notas por partes y «Cómo se hizo», cuando constan los dos hallazgos | Son dos hechos distintos: guardar antes de preguntar y seguir guardando después de que digas que no. Cada uno resta por separado. |
+| L4B-2 | «Datos y destinatarios», red medida sin peticiones a terceros | No se observaron conexiones a terceros. |
+| L4B-3 | «Datos y destinatarios», una fila por servidor de terceros y fase | El navegador hizo una petición a SERVIDOR. |
+
+Sin literal nuevo, reutilizando textos ya publicados: en «Tras aceptar» y «Tras retirar» no ejecutados se muestra el
+texto del límite correspondiente, sin el pie «Pulsamos…»/«Retiramos…» ni la frase «Probamos la web en cuatro momentos»;
+el análisis asistido omitido pasa de «No medido o incompleto» a los límites; el recuento «0 controles con observaciones
+públicas» se omite; el resumen de un informe guardado como incompleto con observaciones esenciales completas usa el de
+auditoría completa.
+
+## Sin control de rechazo (INC56, integrado en LOTE4B, 2026-12-25)
+
+Provisional, sin comprobar. Aparecen en «Tras rechazar» y en los límites.
+
+| Id | Cuándo | Literal |
+|---|---|---|
+| INC56-1 | No se encontró aviso | No se encontró aviso de consentimiento. Este resultado no acredita que el sitio carezca de él. |
+| INC56-2 | Hay aviso sin opción de rechazo | No se encontró opción de rechazo en el aviso. |
+| INC56-3 | No se sabe si hay aviso | No se localizó ningún control de rechazo en la primera capa. Este resultado no acredita que el sitio carezca de aviso de consentimiento. |
+| INC56-4 | Pie de la fase en los tres casos | Buscamos un control para rechazar. |

@@ -2,15 +2,17 @@ import { BadRequestException } from "@nestjs/common";
 import { normalizeHostname, parseScanTargetUrl } from "@desarrolloseguro/core";
 import { REPORT_ID_PATTERN } from "./public-scan.constants.js";
 
-export function isAuthorizedAnalysisRequest(value: unknown): boolean {
+/**
+ * Cuerpo de una solicitud de análisis: `targetUrl`. La confirmación `authorized: true` de clientes anteriores se
+ * acepta y no se exige; cualquier otro valor o campo se rechaza.
+ */
+export function isAnalysisRequestBody(value: unknown): boolean {
   return (
     typeof value === "object" &&
     value !== null &&
     !Array.isArray(value) &&
-    Object.keys(value).length === 2 &&
-    "authorized" in value &&
-    value.authorized === true &&
-    "targetUrl" in value
+    "targetUrl" in value &&
+    Object.entries(value).every(([key, field]) => key === "targetUrl" || (key === "authorized" && field === true))
   );
 }
 

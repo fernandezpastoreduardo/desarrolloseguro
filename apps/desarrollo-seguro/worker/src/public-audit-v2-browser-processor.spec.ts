@@ -437,6 +437,34 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
     expect(JSON.stringify(result)).not.toContain("afterReject");
   });
 
+  describe("almacenamiento antes de elegir y tras el rechazo (LOTE4B)", () => {
+    const run = async (afterReject: PublicAuditV2BrowserObservation["afterReject"]) => {
+      const { instance } = processor({ afterReject: true, observe: async () => observed({ cookies: [analyticsCookie], afterReject }) });
+      const result = await instance.execute(CLAIM, signal()) as unknown as {
+        report: { findings: Array<{ findingCode: string; classification: string; severity: string }> };
+      };
+      return result.report.findings.filter(({ classification }) => classification === "legal")
+        .map(({ findingCode, severity }) => [findingCode, severity]);
+    };
+
+    it("rechazo aplicado y la cookie persiste: dos hallazgos graves, cada uno con su resta", async () => {
+      expect(await run({
+        status: "applied", observedAt: OBSERVED_AT, cookies: [analyticsCookie], webStorage: [],
+        thirdPartyRequests: [], pageLoad: "complete", pendingRequestCount: 0,
+      })).toEqual([
+        ["tracking_storage_before_choice", "grave"],
+        ["tracking_storage_persists_after_reject", "grave"],
+      ]);
+    });
+
+    it.each(["control_not_found", "control_ambiguous", "click_not_applied", "click_uncertain"] as const)(
+      "%s: sin rechazo aplicado y verificado solo queda la de antes de elegir",
+      async (status) => {
+        expect(await run({ status })).toEqual([["tracking_storage_before_choice", "grave"]]);
+      },
+    );
+  });
+
   describe("opciones de interés legítimo (pieza A)", () => {
     const ACTIVE_F0 = { status: "measured" as const, options: [{ semantics: "direct" as const, state: "active" as const }] };
     const INACTIVE_F0 = { status: "measured" as const, options: [{ semantics: "direct" as const, state: "inactive" as const }] };
@@ -535,6 +563,32 @@ describe("createPublicAuditV2BrowserProcessor afterReject diagnosis", () => {
     expect(onProgress).toHaveBeenCalledWith({ stage: "capture", code: "completed" });
     expect(publishedArtifacts(result)).not.toContain("afterReject");
     expect(JSON.stringify((result as { browserDiagnostic?: unknown }).browserDiagnostic)).not.toMatch(/https?:|\/|\s/);
+  });
+
+  it.each([
+    ["control_not_found", "complete", "complete"],
+    ["control_not_found", "incomplete", "incomplete"],
+    ["control_ambiguous", "complete", "incomplete"],
+    ["click_not_applied", "complete", "incomplete"],
+    ["capture_failed", "complete", "incomplete"],
+  ] as const)("INC56: afterReject %s with a %s load leaves the consent stage %s", async (status, pageLoad, state) => {
+    const CAPTURE = {
+      snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document" as const, nodes: [] }] },
+      controlNodes: [{ role: "button" as const, text: "Aceptar", domId: null }],
+    };
+    const { instance } = processor({
+      afterReject: true,
+      consentStage: true,
+      readCookiePolicy: async () => ({ status: "not_read", reason: "not_found" }),
+      observe: async () => observed({ afterReject: { status }, pageLoad, cookies: [analyticsCookie], consentStageCapture: CAPTURE }),
+    });
+
+    const result = await instance.execute(CLAIM, signal());
+
+    const run = (result as unknown as { run: { stages: { stage: string; state: string }[] } }).run;
+    expect(run.stages.find((item) => item.stage === "consent")?.state).toBe(state);
+    const { limitations } = (result as unknown as { report: { limitations: string[] } }).report;
+    expect(limitations.includes("consent_notice_not_located")).toBe(state === "complete");
   });
 
   it("declares the two-candidate reject ambiguity in the report only with the locator flag on (CUB2 C)", async () => {

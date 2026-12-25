@@ -38,7 +38,7 @@ for (const { colorScheme, reducedMotion } of MODES) {
     ];
     let jobCalls = 0;
     await page.route(`${API}/domains/${HOST}/analysis-requests`, async (route) => {
-      expect(route.request().postDataJSON()).toEqual({ authorized: true, targetUrl: `https://${HOST}/` });
+      expect(route.request().postDataJSON()).toEqual({ targetUrl: `https://${HOST}/` });
       await route.fulfill({ status: 202, json: { hostname: HOST, targetUrl: `https://${HOST}/`, state: "queued", jobId: JOB } });
     });
     await page.route(`${API}/domains/${HOST}/jobs/${JOB}`, async (route) => {
@@ -65,7 +65,6 @@ for (const { colorScheme, reducedMotion } of MODES) {
     await page.goto("/app/v2/");
     await expect(page.getByRole("heading", { level: 1, name: "Mira qué hace una web con tus datos" })).toBeVisible();
     await page.getByLabel("Dominio a analizar").fill(HOST);
-    await page.getByRole("checkbox", { name: /^Confirmo que soy titular/u }).check();
     await page.getByRole("button", { name: "Auditar" }).click();
 
     await expect(page).toHaveURL(`/app/v2/?audit-job=${JOB}&audit-host=${HOST}`);

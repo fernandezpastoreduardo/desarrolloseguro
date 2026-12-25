@@ -12,8 +12,6 @@ const ANALYSIS_REQUEST_ENDPOINT =
   "/api/desarrollo-seguro/v1/domains/example.com/analysis-requests";
 const RATE_LIMIT_MESSAGE = "Espera un minuto y vuelve a intentarlo.";
 const JOB_ID = "123e4567-e89b-42d3-a456-426614174123";
-const AUTHORIZATION_LABEL = "Confirmo que soy titular del sitio o que tengo autorización para solicitar este análisis.";
-const AUTHORIZATION_MISSING = "Debes confirmar que eres titular del sitio o que tienes autorización para solicitar este análisis. El análisis no se iniciará hasta que confirmes esta autorización.";
 const NOTICE_COOKIE = "ds-first-entry-notice-dismissed";
 
 function clearNoticeCookie(): void {
@@ -71,11 +69,9 @@ const SCORED_PUBLIC_REPORT = {
   },
 };
 
-/** Sobre una dirección sin informe nada se pide solo: hay que marcar la casilla y pulsar. */
-async function authorizeAndRequest(): Promise<void> {
-  const checkbox = await screen.findByRole("checkbox", { name: AUTHORIZATION_LABEL });
-  fireEvent.click(checkbox);
-  fireEvent.click(screen.getByRole("button", { name: "Solicitar análisis" }));
+/** Sobre una dirección sin informe nada se pide solo: hay que pulsar. */
+async function requestScan(): Promise<void> {
+  fireEvent.click(await screen.findByRole("button", { name: "Solicitar análisis" }));
 }
 
 describe("PublicScanPortal", () => {
@@ -403,9 +399,6 @@ describe("PublicScanPortal", () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("checkbox", { name: AUTHORIZATION_LABEL }));
-    });
-    await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Solicitar análisis" }));
       await vi.advanceTimersByTimeAsync(0);
     });
@@ -420,7 +413,7 @@ describe("PublicScanPortal", () => {
     expect(screen.queryByText("La consulta no está disponible")).not.toBeInTheDocument();
   });
 
-  it("waits for the authorization and an explicit action before analysing an unscanned URL", async () => {
+  it("waits for an explicit action before analysing an unscanned URL", async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(
@@ -454,28 +447,22 @@ describe("PublicScanPortal", () => {
       credentials: "omit",
       cache: "no-store",
     });
-    const checkbox = await screen.findByRole("checkbox", { name: AUTHORIZATION_LABEL });
-    expect(checkbox).not.toBeChecked();
+    const button = await screen.findByRole("button", { name: "Solicitar análisis" });
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(button).toHaveAccessibleDescription(
+      "Al pulsar «Solicitar análisis», visitaremos la web como lo haría cualquier persona y prepararemos un informe.");
     expect(screen.queryByRole("progressbar", { name: "Progreso del análisis" })).not.toBeInTheDocument();
     expect(screen.queryByText(/el análisis se está iniciando/iu)).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
-    await user.click(screen.getByRole("button", { name: "Solicitar análisis" }));
-    expect(screen.getByRole("alert")).toHaveTextContent(AUTHORIZATION_MISSING);
-    expect(checkbox).toHaveFocus();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-
-    await user.click(checkbox);
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    await user.click(screen.getByRole("button", { name: "Solicitar análisis" }));
+    await user.click(button);
 
     expect(fetchMock).toHaveBeenNthCalledWith(2, ANALYSIS_REQUEST_ENDPOINT, {
       method: "POST",
       headers: { Accept: "application/json", "Content-Type": "application/json" },
       credentials: "omit",
       cache: "no-store",
-      body: JSON.stringify({ authorized: true, targetUrl: "https://example.com/" }),
+      body: JSON.stringify({ targetUrl: "https://example.com/" }),
     });
     expect(await screen.findByRole("progressbar", { name: "Progreso del análisis" }))
       .toHaveAttribute("data-phase", "queued");
@@ -1121,7 +1108,7 @@ describe("PublicScanPortal", () => {
       "https://example.com/",
     );
     await user.click(screen.getByRole("button", { name: SEARCH_BUTTON_NAME }));
-    await authorizeAndRequest();
+    await requestScan();
     expect(await screen.findByRole("progressbar", { name: "Progreso del análisis" }))
       .toHaveAttribute("data-phase", "queued");
 
@@ -1142,7 +1129,7 @@ describe("PublicScanPortal", () => {
       headers: { Accept: "application/json", "Content-Type": "application/json" },
       credentials: "omit",
       cache: "no-store",
-      body: JSON.stringify({ authorized: true, targetUrl: "https://example.com/" }),
+      body: JSON.stringify({ targetUrl: "https://example.com/" }),
     });
   }, 10_000);
 
@@ -1618,11 +1605,6 @@ describe("PublicScanPortal", () => {
     await user.click(screen.getByRole("button", { name: SEARCH_BUTTON_NAME }));
 
     expect(await screen.findByText("Histórico")).toBeVisible();
-    await user.click(
-      screen.getByRole("checkbox", {
-        name: AUTHORIZATION_LABEL,
-      }),
-    );
     await user.click(screen.getByRole("button", { name: "Solicitar análisis" }));
 
     expect(fetchMock).toHaveBeenLastCalledWith(ANALYSIS_REQUEST_ENDPOINT, {
@@ -1630,7 +1612,7 @@ describe("PublicScanPortal", () => {
       headers: { Accept: "application/json", "Content-Type": "application/json" },
       credentials: "omit",
       cache: "no-store",
-      body: JSON.stringify({ authorized: true, targetUrl: "https://example.com/" }),
+      body: JSON.stringify({ targetUrl: "https://example.com/" }),
     });
     expect(await screen.findByRole("progressbar", { name: "Progreso del análisis" }))
       .toHaveAttribute("data-phase", "queued");
@@ -1666,7 +1648,7 @@ describe("PublicScanPortal", () => {
     render(<PublicScanPortal />);
     await user.type(screen.getByRole("textbox", { name: DOMAIN_INPUT_NAME }), "https://example.com/");
     await user.click(screen.getByRole("button", { name: SEARCH_BUTTON_NAME }));
-    await authorizeAndRequest();
+    await requestScan();
 
     expect(await screen.findByRole("progressbar", { name: "Progreso del análisis" })).toHaveAttribute("data-phase", "queued");
     expect(await screen.findByText(/no se pudo completar la conexión pública/i, {}, { timeout: 7_000 })).toBeVisible();
@@ -1706,7 +1688,6 @@ describe("PublicScanPortal", () => {
     await user.type(screen.getByRole("textbox", { name: DOMAIN_INPUT_NAME }), "https://example.com/");
     await user.click(screen.getByRole("button", { name: SEARCH_BUTTON_NAME }));
     await screen.findByText(/Este informe está vigente/i);
-    await user.click(screen.getByRole("checkbox", { name: AUTHORIZATION_LABEL }));
     await user.click(screen.getByRole("button", { name: "Solicitar análisis" }));
 
     expect(await screen.findByText("No se pudo completar la conexión pública con el dominio.", {}, { timeout: 7_000 }))
@@ -2163,6 +2144,27 @@ describe("PublicScanPortal", () => {
     expect(screen.queryByText("rate_limited")).not.toBeInTheDocument();
   });
 
+  it("does not announce a queued request when the answer is an existing report", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({
+        hostname: "example.com", enrollment: "on_demand", state: "not_scanned", failureCode: null, activeJobId: null,
+        lastReport: null, checkedAt: "2026-11-03T08:00:00.000Z",
+      }))
+      .mockResolvedValueOnce(Response.json(
+        { hostname: "example.com", targetUrl: "https://example.com/", state: "cached" }, { status: 202 },
+      ));
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+
+    render(<PublicScanPortal />);
+    await user.type(screen.getByRole("textbox", { name: DOMAIN_INPUT_NAME }), "https://example.com/");
+    await user.click(screen.getByRole("button", { name: SEARCH_BUTTON_NAME }));
+    await user.click(await screen.findByRole("button", { name: "Solicitar análisis" }));
+
+    expect(await screen.findByText(/corresponde a un informe ya existente/i)).toBeVisible();
+    expect(screen.queryByText(/Tu solicitud está en cola/i)).not.toBeInTheDocument();
+  });
+
   it("adds HTTPS to an address without a scheme and keeps the placeholder generic", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(Response.json({
@@ -2186,7 +2188,7 @@ describe("PublicScanPortal", () => {
     expect(input).toHaveAttribute("placeholder", "cualquierdominio.com");
     await user.type(input, "cualquierdominio.com/ruta?plan=basico");
     await user.click(screen.getByRole("button", { name: SEARCH_BUTTON_NAME }));
-    await authorizeAndRequest();
+    await requestScan();
 
     expect(input).toHaveValue("https://cualquierdominio.com/ruta?plan=basico");
     expect(fetchMock).toHaveBeenCalledWith(
@@ -2203,7 +2205,7 @@ describe("PublicScanPortal", () => {
       headers: { Accept: "application/json", "Content-Type": "application/json" },
       credentials: "omit",
       cache: "no-store",
-      body: JSON.stringify({ authorized: true, targetUrl: "https://cualquierdominio.com/ruta?plan=basico" }),
+      body: JSON.stringify({ targetUrl: "https://cualquierdominio.com/ruta?plan=basico" }),
     });
   });
 
@@ -2285,9 +2287,6 @@ describe("PublicScanPortal", () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("checkbox", { name: AUTHORIZATION_LABEL }));
-    });
-    await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Solicitar análisis" }));
       await vi.advanceTimersByTimeAsync(0);
     });
@@ -2327,7 +2326,7 @@ describe("PublicScanPortal", () => {
     render(<PublicScanPortal />);
     await user.type(screen.getByRole("textbox", { name: DOMAIN_INPUT_NAME }), "https://example.com/");
     await user.click(screen.getByRole("button", { name: SEARCH_BUTTON_NAME }));
-    await authorizeAndRequest();
+    await requestScan();
     const progress = await screen.findByRole("progressbar", { name: "Progreso del análisis" });
     expect(progress).toHaveAttribute("data-phase", "submitting");
     expect(progress).toHaveAttribute("aria-busy", "true");

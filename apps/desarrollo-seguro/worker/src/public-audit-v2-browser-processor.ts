@@ -24,6 +24,7 @@ import {
 } from "./public-audit-v2-browser-diagnostic.js";
 import { assembleIncompleteProcessorResultV2 } from "./public-audit-v2-incomplete-result.js";
 import { resolvePublicAuditV2ConsentLocatorV2Enabled } from "./public-audit-v2-browser-config.js";
+import { noticeSearchOf, rejectSearchLimitationOf, type PublicAuditV2NoticeSearch } from "./public-audit-v2-reject-search.js";
 import { rejectAmbiguityReportLimitationOf } from "./public-audit-v2-reject-ambiguity-limitation.js";
 import {
   createPublicAuditV2NetworkStage,
@@ -154,10 +155,13 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
         progress.emit("luna_analysis", "unavailable");
         const capture = performance === undefined ? browser.capture : { ...browser.capture, performanceMeasurements: performance };
         const assembled = runEndingAt(measurement, latestInstant(browser.lastObservedAt, performance));
+        const rejectSearchLimitation = browser.rejectControlNotFound === true
+          ? rejectSearchLimitationOf(consent?.noticeSearch) : undefined;
         progress.emit("assembly", "started");
         const result = assembleIncompleteProcessorResultV2({
           measurement: assembled, capture, targetUrl: claim.targetUrl, captureCauseCode: browser.captureCauseCode, createId,
           ...(browser.diagnostic === undefined ? {} : { browserDiagnostic: browser.diagnostic }),
+          ...(rejectSearchLimitation === undefined ? {} : { rejectSearchLimitation }),
           // CUB2 C: solo con la bandera encendida y dos candidatos en el mismo gestor; en otro caso el informe no cambia.
           ...(locatorV2Enabled && rejectAmbiguityReportLimitationOf(browser.diagnostic?.rejectAmbiguity)
             ? { rejectAmbiguityLimitation: true } : {}),
@@ -210,6 +214,8 @@ type ObservedConsentStage = {
   readonly phaseCode: ConsentStagePhaseCode;
   /** `true` si la etapa publicó «no aplica»: no hay nada que rechazar, así que la lectura posterior al rechazo no cuenta. */
   readonly rejectNotRequired?: boolean;
+  /** INC56: lo que el detector de aviso vio en las dos cargas. Solo se usa si el paso de rechazo no localizó control. */
+  readonly noticeSearch?: PublicAuditV2NoticeSearch;
   readonly published?: {
     readonly consentStage: PublicAuditPublishedConsentStageV2;
     readonly nonExemptCookiesBeforeChoice: boolean | null;
@@ -268,6 +274,7 @@ async function observeConsentStage(
   return {
     phaseCode: decision.code === "decided" ? "completed" : "partial",
     rejectNotRequired: decision.consentStage.status === "not_applicable",
+    noticeSearch: noticeSearchOf(consentLoads.loads),
     published: { consentStage: decision.consentStage, nonExemptCookiesBeforeChoice: decision.nonExemptCookiesBeforeChoice },
     diagnosis: {
       codes: consentStageCodesOf({ loads: consentLoads.loads, policyFailed: decision.policyFailed, diagnostic: decision.diagnostic }),
@@ -326,6 +333,8 @@ type BrowserOutcome = {
   /** Internal closed diagnosis of why the browser evidence did not reach the report. Never published. */
   diagnostic?: PublicAuditV2BrowserDiagnostic;
   progressCode: "completed" | "partial" | "failed";
+  /** INC56: con la carga completa, el paso de rechazo buscó y no localizó ningún control. */
+  rejectControlNotFound?: boolean;
   /** Resultado de la fase consent: `completed` si la lectura posterior al rechazo entró, `partial` si se pidió y no entró. */
   consentCode: "completed" | "partial" | "unavailable";
 };
@@ -343,7 +352,10 @@ function closeBrowserPhases(
   browser: BrowserOutcome,
   stage: ObservedConsentStage | undefined,
 ): void {
-  const consent = consentPhaseResult(browser.consentCode, stage);
+  // INC56: con la búsqueda concluida, la lectura posterior al rechazo no rebaja el resultado de la etapa.
+  const consent = browser.rejectControlNotFound === true && stage !== undefined
+    ? stage.phaseCode
+    : consentPhaseResult(browser.consentCode, stage);
   if (!live.captureDone) {
     progress.emit("capture", browser.progressCode);
     if (consent === "unavailable") {
@@ -465,6 +477,9 @@ async function withBrowserObservation(
   return {
     capture: { ...measurement.capture, browser, ...liCapture }, progressCode: "completed",
     consentCode: dependencies.afterReject === true ? "partial" : "unavailable",
+    ...(dependencies.afterReject === true && afterReject?.status === "control_not_found" && observation.pageLoad === "complete"
+      ? { rejectControlNotFound: true }
+      : {}),
     ...(afterRejectDiagnostic === undefined ? {} : { diagnostic: afterRejectDiagnostic }),
   };
 }

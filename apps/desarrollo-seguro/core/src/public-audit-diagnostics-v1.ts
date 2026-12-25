@@ -28,6 +28,10 @@ export const PUBLIC_AUDIT_LIMITATION_CODES_V1 = [
   "accept_withdraw_not_executed_in_version",
   // CUB2 C: dos controles candidatos a rechazar en el mismo gestor; el control de consentimiento queda no concluyente.
   "consent_reject_control_ambiguous",
+  // INC56: búsqueda del control de rechazo concluida sin localizarlo (con aviso, sin aviso o sin saberlo).
+  "consent_notice_not_located",
+  "consent_reject_option_not_located",
+  "consent_reject_control_not_located",
 ] as const;
 const LIMITATION_CODES = PUBLIC_AUDIT_LIMITATION_CODES_V1;
 /** `stage_skipped` solo lo usa la etapa omitida por diseño (Luna sin análisis asistido): no es un fallo. */
@@ -58,6 +62,9 @@ const LIMITATION_SCOPES: Record<(typeof LIMITATION_CODES)[number], readonly Publ
   no_destructive_actions_performed: ["run"],
   accept_withdraw_not_executed_in_version: ["run"],
   consent_reject_control_ambiguous: ["control"],
+  consent_notice_not_located: ["control"],
+  consent_reject_option_not_located: ["control"],
+  consent_reject_control_not_located: ["control"],
 };
 
 export type PublicAuditDiagnosticV1 = {

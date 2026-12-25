@@ -395,3 +395,5 @@ Pendientes tras el dictamen #5:
 - **Regla de desambiguación «un único visible no cubierto; si no, No concluyente sin pulsar y sin perder before_consent».**
   No codificada. Se decidirá con datos de laboratorio.
 - **Rama aceptar y retirar.** No se ejecuta en la canalización V2; ver `wanna-bes.md`.
+
+**Activación (2026-12-25, autorizada por el usuario; LOTE4B):** `DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED` queda `true` por defecto en `compose.production.yaml` (coordinador y worker). Sustituye lo dicho sobre no encenderla en ningún despliegue. En código sigue apagada.

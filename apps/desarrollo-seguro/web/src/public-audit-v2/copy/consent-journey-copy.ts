@@ -14,6 +14,8 @@ export const CONSENT_JOURNEY_COPY = {
   /** Textos aprobados por el desarrollador para la fase observada sin resultados y para la no observada. */
   observedWithoutResults: "Probamos esta fase, pero no hay resultados que podamos publicar.",
   notObserved: "No pudimos probar esta fase esta vez. No cuenta ni a favor ni en contra.",
+  /** INC56, provisional: leyenda de la fase cuando se buscó el control de rechazo y no se localizó. */
+  rejectSearchedCaption: "Buscamos un control para rechazar.",
   technicalSummary: "Detalle técnico: observaciones por fase",
   noObservations: "No hay observaciones publicadas para esta fase.",
 } as const;

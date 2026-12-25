@@ -14,6 +14,7 @@ const pages = [
   "desarrollo-seguro/politica-de-privacidad.html",
   "desarrollo-seguro/sello.html",
   "desarrollo-seguro/verificar.html",
+  "desarrollo-seguro/condiciones-de-uso.html",
 ];
 const allPublicPages = [
   "desarrollo-seguro/index.html",
@@ -32,6 +33,7 @@ const allPublicPages = [
   "desarrollo-seguro/politica-de-privacidad.html",
   "desarrollo-seguro/sello.html",
   "desarrollo-seguro/verificar.html",
+  "desarrollo-seguro/condiciones-de-uso.html",
 ];
 const pageContents = await Promise.all(pages.map((path) => readFile(path, "utf8")));
 const allPublicPageContents = await Promise.all(allPublicPages.map((path) => readFile(path, "utf8")));
@@ -40,7 +42,12 @@ const actuality = await readFile("desarrollo-seguro/actualidad.html", "utf8");
 const articlePageEntries = allPublicPages
   .map((path, index) => ({ path, html: allPublicPageContents[index] }))
   .filter(({ path }) => path.startsWith("desarrollo-seguro/actualidad/"));
-const [home, methodology, privacy, privacyPolicy, seal, verifier] = pageContents;
+const [home, methodology, privacy, privacyPolicy, seal, verifier, terms] = pageContents;
+const termsText = terms.replace(/<[^>]+>/gu, " ").replace(/\s+/gu, " ");
+for (const statement of [/recursos públicos|a la vista de cualquier visitante/u, /zonas privadas/u, /eludimos/u, /mailto:/u]) {
+  assert.match(statement.source === "mailto:" ? terms : termsText, statement, `terms of use state ${statement}`);
+}
+assert.doesNotMatch(termsText, /provisional|borrador|pendiente de revisión|10 minutos|\bartículo\b/iu, "terms of use show no draft marks, unimplemented limits or precepts");
 const styleSources = [
   "desarrollo-seguro/styles.scss",
   "apps/desarrollo-seguro/web/src/public-scan-portal/public-scan-portal.scss",
@@ -557,8 +564,8 @@ for (let index = 0; index < allPublicPageContents.length; index += 1) {
   assert.match(allPublicPageContents[index], /<link rel="icon" type="image\/svg\+xml" href="\/desarrollo-seguro\/assets\/favicon\.svg" \/>/u, `${allPublicPages[index]} declares the local SVG favicon`);
   const nav = allPublicPageContents[index].match(/<nav class="main-nav"[^>]*>([\s\S]*?)<\/nav>/u)?.[1] ?? "";
   const currentItems = [...nav.matchAll(/<a\b([^>]*)>/gu)].filter(([, attributes]) => attributes.includes('aria-current="page"'));
-  const isPrivacyPolicy = allPublicPages[index] === "desarrollo-seguro/politica-de-privacidad.html";
-  assert.equal(currentItems.length, isPrivacyPolicy ? 0 : 1, `${allPublicPages[index]} marks the current section when applicable`);
+  const isLegalPage = ["desarrollo-seguro/politica-de-privacidad.html", "desarrollo-seguro/condiciones-de-uso.html"].includes(allPublicPages[index]);
+  assert.equal(currentItems.length, isLegalPage ? 0 : 1, `${allPublicPages[index]} marks the current section when applicable`);
   if (allPublicPages[index].includes("/actualidad/")) {
     assert.match(currentItems[0][1], /href="\/desarrollo-seguro\/actualidad\.html"/u, "articles mark Actualidad as current");
   }
@@ -902,6 +909,7 @@ try {
   await access(join(buildDirectory, "desarrollo-seguro/pointer-glow.js"));
   await access(join(buildDirectory, "desarrollo-seguro/scroll-reveal.js"));
   await access(join(buildDirectory, "desarrollo-seguro/politica-de-privacidad.html"));
+  await access(join(buildDirectory, "desarrollo-seguro/condiciones-de-uso.html"));
   await access(join(buildDirectory, "desarrollo-seguro/verificar.js"));
   await access(join(buildDirectory, "desarrollo-seguro/assets/desarrollo-seguro-logo-v1.svg"));
   await access(join(buildDirectory, "desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg"));

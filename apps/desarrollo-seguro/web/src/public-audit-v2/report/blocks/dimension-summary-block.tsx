@@ -9,7 +9,11 @@ import "./dimension-summary.scss";
  * el aviso provisional) es el resumen estático de UI-22: todas «Próximamente» o «Previsto», sin cifras. Con `dimensions`
  * pinta la nota de privacidad, cumplimiento legal y rendimiento; accesibilidad, seguridad y transparencia siguen igual.
  */
-export function DimensionSummaryBlock({ dimensions = null }: { dimensions?: PublishedDimensions | null }) {
+export function DimensionSummaryBlock({ dimensions = null, note = null }: {
+  dimensions?: PublishedDimensions | null;
+  /** Explicación de por qué restan dos hechos; solo con cifras publicadas. */
+  note?: string | null;
+}) {
   const titleId = `ds-dimension-summary-${useId().replace(/:/g, "")}`;
   const published = dimensions !== null;
   return (
@@ -26,6 +30,7 @@ export function DimensionSummaryBlock({ dimensions = null }: { dimensions?: Publ
           <DimensionSummaryRow key={item.key} item={item} state={resolveDimensionRowState(item, dimensions)} />
         ))}
       </ul>
+      {published && note !== null ? <p className="ds-dimension-summary__sentence">{note}</p> : null}
     </section>
   );
 }

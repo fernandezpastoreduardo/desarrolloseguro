@@ -77,12 +77,20 @@ describe("public scan error contract over HTTP (real controller and service)", (
 
   it("answers an unauthorized analysis body with the catalogued public code only", async () => {
     const baseUrl = await start();
-    const response = await postAnalysis(baseUrl, JSON.stringify({ targetUrl: TARGET_URL }));
+    const response = await postAnalysis(baseUrl, JSON.stringify({ authorized: false, targetUrl: TARGET_URL }));
 
     expect(response.status).toBe(400);
     expect(response.headers.get("cache-control")).toBe("no-store");
     const body = await response.json() as { message: string };
     expect(body.message).toBe("analysis_authorization_required");
+    expect(store.requestOnDemandScan).not.toHaveBeenCalled();
+  });
+
+  it("keeps the target checks when the confirmation field is not sent", async () => {
+    const baseUrl = await start();
+    for (const targetUrl of ["https://other.example.net/legal", "https://127.0.0.1/", "http://example.com/"]) {
+      expect((await postAnalysis(baseUrl, JSON.stringify({ targetUrl }))).status).toBe(400);
+    }
     expect(store.requestOnDemandScan).not.toHaveBeenCalled();
   });
 

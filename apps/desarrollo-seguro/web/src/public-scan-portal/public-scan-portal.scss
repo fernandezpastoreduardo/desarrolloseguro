@@ -1483,9 +1483,13 @@ $ds-hero-footnote-space: 64px;
   margin-top: $ds-space;
 }
 
-// La casilla trae sus estilos; aquí solo ocupa su fila.
-.ds-portal__analysis-request .ds-authorization {
+// La frase ocupa su fila bajo el botón.
+.ds-portal__analysis-request .ds-analysis-notice {
   flex-basis: 100%;
+}
+
+.ds-portal__analysis-status .ds-analysis-notice {
+  margin-top: $ds-space-small;
 }
 
 .ds-portal__analysis-status {

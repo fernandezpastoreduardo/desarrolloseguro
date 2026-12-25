@@ -50,7 +50,7 @@ for (const file of htmlFiles) {
   assert.deepEqual(styleSrcDirectives(meta), ["'self'"], `${name} declara style-src 'self' sin 'unsafe-inline'`);
   assert.doesNotMatch(meta, /unsafe-inline/u, `${name} no contiene 'unsafe-inline'`);
 }
-assert.equal(declaringMeta.length, 8, "las ocho páginas con metaetiqueta CSP están cubiertas (verificar.html ya cumplía)");
+assert.equal(declaringMeta.length, 9, "las nueve páginas con metaetiqueta CSP están cubiertas (verificar.html ya cumplía)");
 
 // 3. El widget de sello no inserta <style>: aplica sus estilos como hoja construible.
 const widgetSource = await readFile(join(publicSiteDirectory, "badge-widget.js"), "utf8");

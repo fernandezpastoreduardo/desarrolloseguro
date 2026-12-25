@@ -74,8 +74,7 @@ Estas normas definen el proceso vigente para todos los agentes y prevalecen sobr
 
 ## Reparto de trabajo
 
-- **El agente principal planifica y orquesta; la ejecución de las tareas se delega en subagentes Haiku** (`model: haiku`). El agente principal define el alcance y los criterios de aceptación, **verifica en el código y con las pruebas los informes de los subagentes** (no los da por buenos) y decide cuándo hay commit, push y deploy. Esta norma es permanente: el usuario no tiene que repetirla en cada petición.
-- **Excepción permanente: pista UI/UX.** Un planificador Opus (`model: opus`) planifica y trocea el trabajo de UI/UX, y orquesta ejecutores Sonnet (`model: sonnet`), con un PR por ejecutor. El agente principal verifica cada PR y lo fusiona. El resto del trabajo sigue en Haiku.
+- **El orquestador es Opus (`model: opus`) y planifica; la ejecución de todo tipo de tareas se delega en subagentes Sonnet** (`model: sonnet`). El orquestador define el alcance y los criterios de aceptación, **verifica en el código y con las pruebas los informes de los subagentes** (no los da por buenos) y decide cuándo hay commit, push y deploy. En la pista UI/UX se mantiene un PR por ejecutor, que el orquestador verifica y fusiona. Esta norma es permanente: el usuario no tiene que repetirla en cada petición.
 
 ## Proceso para cada cambio
 
