@@ -34,7 +34,6 @@ const MAX_ELEMENTS_PER_LOAD = 5000;
 const DOM_READ_ATTEMPTS = 3;
 const DOM_MISMATCH_PREFIX = "accessibility_dom_mismatch:";
 const CONSENT_STATE = "not_interacted";
-const NAV_ERROR_FALLBACK_REASON = "server_error";
 
 export type AccessibilityLoadRunnerOptionsV1 = {
   readonly browser: Browser;
@@ -124,8 +123,9 @@ async function measureLoad(
 }
 
 /**
- * Navega y decide si la página se puede ver. HTTP ≥ 400 y fallos de red distintos del tiempo límite dejan la carga
- * bloqueada (no evaluable). Sin `DOMContentLoaded` en el plazo, la carga falla; si solo falta `load`, se mide lo que hay.
+ * Navega y decide si la página se puede ver. HTTP ≥ 400 (`server_error`) y una navegación sin respuesta (DNS, conexión,
+ * TLS: `navigation_failed`) dejan la carga bloqueada (no evaluable). Sin `DOMContentLoaded` en el plazo, la carga falla;
+ * si solo falta `load`, se mide lo que hay.
  */
 async function navigate(page: Page, options: AccessibilityLoadRunnerOptionsV1): Promise<PublicAuditAccessibilityPageObservationV1> {
   const startedAt = Date.now();
@@ -134,7 +134,7 @@ async function navigate(page: Page, options: AccessibilityLoadRunnerOptionsV1): 
     response = await page.goto(options.targetUrl, { waitUntil: "domcontentloaded", timeout: options.timeoutMs });
   } catch (error) {
     if (isTimeout(error)) throw error;
-    return { status: "blocked", reasonCode: NAV_ERROR_FALLBACK_REASON };
+    return { status: "blocked", reasonCode: "navigation_failed" };
   }
   if (response === null) throw new Error("accessibility_navigation_without_response");
   if (response.status() >= 400) return { status: "blocked", reasonCode: "server_error" };
