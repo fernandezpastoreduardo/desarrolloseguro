@@ -9,6 +9,7 @@ const describePostgres = isSafePostgresTestTarget(ADMIN_DATABASE_URL, process.en
   ? describe
   : describe.skip;
 const MIGRATION_106 = new URL("../migrations/106_public_audit_report_retention.sql", import.meta.url);
+const MIGRATION_115 = new URL("../migrations/115_public_audit_inactivity_keeps_reports.sql", import.meta.url);
 const EXPIRED_DAYS = 100;
 const REPORT_WINDOW_DAYS = 90;
 const INACTIVITY_WINDOW_DAYS = 30;
@@ -169,30 +170,57 @@ describePostgres.sequential("public audit report retention with linked jobs Post
     expect((await readJob(jobId)).report_id).toBe(reportId);
   });
 
-  it("purges expired inactive public reports with a linked job and skips those with evidence", async () => {
+  // La política promete 90 días con el enlace disponible: la inactividad de 30 días no borra informes publicados.
+  it("keeps published reports in the 30-day inactivity purge while the 90-day purge still deletes them", async () => {
     const hostname = await seedDomain();
-    const reportId = await seedReport(hostname, EXPIRED_DAYS);
-    const jobId = await seedJob(hostname, reportId, EXPIRED_DAYS);
-    const retainedReportId = await seedReport(hostname, EXPIRED_DAYS);
-    await admin.query(
-      `INSERT INTO public.ds_public_audit_evidence_retention(run_id, evidence_ref, report_id, clase, published_at)
-       VALUES ($1, $2, $3, 'candidato_publicado', now() - make_interval(days => $4))`,
-      [randomUUID(), randomUUID(), retainedReportId, EXPIRED_DAYS],
-    );
+    const recentReportId = await seedReport(hostname, 45);
+    const recentJobId = await seedJob(hostname, recentReportId, 45);
+    const expiredReportId = await seedReport(hostname, EXPIRED_DAYS);
+    const expiredJobId = await seedJob(hostname, expiredReportId, EXPIRED_DAYS);
 
     await admin.query("SELECT public.ds_purge_inactive_public_reports($1)", [
       cutoffDaysAgo(INACTIVITY_WINDOW_DAYS),
     ]);
 
-    expect(await reportExists(reportId)).toBe(false);
-    expect((await readJob(jobId)).report_id).toBeNull();
-    expect(await reportExists(retainedReportId)).toBe(true);
+    expect(await reportExists(recentReportId)).toBe(true);
+    expect(await reportExists(expiredReportId)).toBe(true);
+    expect((await readJob(recentJobId)).report_id).toBe(recentReportId);
+
+    await admin.query("SELECT public.ds_purge_expired_reports($1)", [cutoffDaysAgo(REPORT_WINDOW_DAYS)]);
+
+    expect(await reportExists(recentReportId)).toBe(true);
+    expect(await reportExists(expiredReportId)).toBe(false);
+    expect((await readJob(expiredJobId)).report_id).toBeNull();
+  });
+
+  it("applies migration 115 twice without overwriting a definition that already keeps reports", async () => {
+    const sql = readFileSync(MIGRATION_115, "utf8");
+    const client = await admin.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        `CREATE OR REPLACE FUNCTION public.ds_purge_inactive_public_reports(p_cutoff timestamptz)
+         RETURNS integer LANGUAGE sql AS 'SELECT 4242'`,
+      );
+      await client.query(sql);
+      await client.query(sql);
+      const result = await client.query<{ source: string }>(
+        `SELECT prosrc AS source FROM pg_proc
+         WHERE oid = 'public.ds_purge_inactive_public_reports(timestamptz)'::regprocedure`,
+      );
+      expect(result.rows[0]!.source).toBe("SELECT 4242");
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
   });
 
   it("stores the job-report reference with ON DELETE SET NULL and applies migration 106 twice", async () => {
     const sql = readFileSync(MIGRATION_106, "utf8");
     await admin.query(sql);
     await admin.query(sql);
+    // La 106 repone su purga de inactividad; la 115 debe volver a quedar aplicada para el resto del clúster.
+    await admin.query(readFileSync(MIGRATION_115, "utf8"));
     const constraint = await admin.query<{ confdeltype: string }>(
       `SELECT confdeltype::text AS confdeltype FROM pg_constraint
        WHERE conname = 'ds_public_audit_jobs_report_id_fkey'`,

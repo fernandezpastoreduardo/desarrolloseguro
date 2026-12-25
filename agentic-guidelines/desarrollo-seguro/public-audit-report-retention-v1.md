@@ -26,6 +26,13 @@
 4. **Migración repetible.** `106_public_audit_report_retention.sql` usa `DROP CONSTRAINT IF EXISTS` y
    `CREATE OR REPLACE`. Depende solo de las migraciones 085, 086 y 095.
 5. **API.** El snapshot del trabajo V2 admite un trabajo terminal sin informe (informe retirado por retención).
+6. **La inactividad de 30 días no borra informes publicados.** La política promete 90 días con el enlace disponible y
+   la regla de 30 días no figura en ningún texto publicado. `ds_purge_inactive_public_reports` deja de borrar
+   `ds_public_audit_reports`; solo la purga de 90 días los borra. Los registros de análisis antiguos
+   (`domain-v1` a `domain-v3`, con sus métricas, checks y trabajos) siguen como estaban.
+   Migración `115_public_audit_inactivity_keeps_reports`: solo sustituye la función si la definición vigente todavía borra informes, así
+   que no pisa la de la 107 de `mac/int5b` (que ya no los borra) en ningún orden de aplicación. Revertir el
+   commit no restaura la función en una base ya migrada: hace falta otra migración.
 
 ## Criterios de aceptación (PostgreSQL 19 efímero)
 
@@ -35,7 +42,8 @@
 3. Informe de 10 días con trabajo: no se toca.
 4. Informe de 100 días citado por el registro de evidencia, o solo por sus eventos: no se borra ni provoca error; los
    demás informes vencidos sí se purgan.
-5. La purga de inactividad (30 días, dominios `on_demand`) cumple 1 y 4 con su corte.
+5. La purga de inactividad (30 días, dominios `on_demand`) no borra ningún informe publicado ni su referencia en el
+   trabajo; la purga de 90 días ejecutada después sigue borrando el vencido y conserva el de 45 días.
 6. La migración 106 se aplica dos veces sin error.
 7. La API acepta un trabajo `complete` o `incomplete` sin informe y sigue rechazando un informe en otro estado.
 
