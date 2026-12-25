@@ -9,7 +9,7 @@ Fuente: [`legal-dictamen-49-2026-12-25.md`](legal-dictamen-49-2026-12-25.md). Al
 | 1 | Anotación `documentedEndpoint`, texto de reserva en el informe, texto de la política | implementado |
 | 2 | Intento bloqueado conservado, decodificación del cuerpo y categorías | implementado |
 | 3 | Control P5, versión nueva de metodología, bloque del informe y literal acreditado | implementado |
-| 4 | Evidencia cifrada, purga y exclusión de copias | pendiente |
+| 4 | Evidencia cifrada, purga y exclusión de copias | implementado |
 
 ## Tramo 1 (implementado)
 
@@ -25,9 +25,11 @@ POST se aborta. La fila se conserva como `outcome: "blocked"` con `documentedEnd
 `attemptedCategories` (`page_url`, `page_title`, `browser_device`, `page_content`, `user_session_ids`). Nunca se
 publica ni se guarda en la medición ningún valor. Nunca se dice que los datos «se enviaron».
 
-Literal acreditado **provisional** (pendiente de revisión del abogado):
+Literal del dictamen 52 (vigente; sustituye al provisional del intento y al C1; `{datos}` son las categorías leídas):
 
-> Antes de cualquier interacción con la web o con su aviso de consentimiento, la página intentó enviar a Microsoft Clarity la URL y el título de la página, datos del navegador y del dispositivo, contenido o estructura de la página e identificadores de usuario y sesión. El análisis bloqueó el envío. Este intento se produjo antes de que el usuario realizara una elección.
+> Antes de cualquier interacción, la página generó una petición dirigida a Microsoft Clarity que contenía {datos}. El análisis bloqueó la comunicación antes de su entrega. Este resultado acredita un intento de transmisión, pero no confirma la recepción efectiva por el tercero en esta observación.
+
+Nunca «se observó una comunicación» si solo hubo intento.
 
 Matiz del dictamen 50: el -50 es una vez por hecho o control diferenciado (no por destinatario ni parámetro);
 almacenamiento y transmisión pueden concurrir sin duplicar el mismo hecho; el informe destaca hallazgos y los hechos
@@ -77,7 +79,8 @@ no cambian. Un informe `public-audit-rubric-v4` («Metodología V3»: 17 control
 
 Campo opcional `clarityBeforeChoice`, solo en informes v5: `{ version: 1, loads: [...] }` con una entrada por cada carga
 limpia de la etapa de consentimiento que se pudo observar (una o dos): `{ requestObserved, categories }`.
-`categories` es `null` si no se leyó ningún cuerpo de envío; si no, los nombres de categoría (sin valores). Se omite si
+`categories` es `null` si no hubo ningún envío abortado; si no, los nombres de categoría leídos (sin valores; `[]` si no se
+identificó ninguno). Se omite si
 ninguna carga vio una petición a Clarity.
 
 ### Estado de P5
@@ -88,9 +91,12 @@ ninguna carga vio una petición a Clarity.
 | Caso | P5 | Resta | Texto |
 | --- | --- | --- | --- |
 | Sin petición a Clarity | no aplica | 0 | ninguno |
-| Dos cargas limpias, cada una con las cinco categorías | fallado | 50 | literal del intento |
-| Una sola carga, cargas discordantes, falta una categoría, cuerpo ilegible o sin cargas | no evaluado | 0 | literal de reserva |
+| Dos cargas limpias, cada una con las cinco categorías | fallado | 50 | literal del intento y preceptos |
+| Envío abortado sin llegar a lo anterior (una carga, discordantes, faltan categorías o cuerpo ilegible) | no evaluado | 0 | literal del intento con lo leído, sin preceptos |
+| Solo peticiones completadas a Clarity | no evaluado | 0 | literal de reserva |
 | Observación esencial fallida | no evaluado | 0 | como el resto de controles |
+
+Con cuerpo ilegible, `{datos}` es «datos que el análisis no pudo determinar» (redacción propia, por revisar).
 
 El lector reproduce el estado y la resta de P5 desde `evidence` y `clarityBeforeChoice`; cualquier diferencia rechaza el
 informe. La resta es única por hecho, solo en Privacidad, sin tope global. No hay fila de evidencia compartida con P1–P4:
@@ -106,17 +112,59 @@ literal del intento y:
 > Preceptos potencialmente aplicables: art. 22.2 LSSI; arts. 5.1.a, b y c y 6 RGPD; arts. 12 y 13 RGPD si la
 > información previa es insuficiente. Autoridad competente: AEPD.
 
-Con P5 no evaluado muestra solo el literal de reserva. Los informes anteriores conservan el aviso de reserva en la
-sección de estado del navegador, como en el tramo 1.
+Con P5 no evaluado, el texto de la tabla anterior. Los informes anteriores conservan el aviso de reserva en la sección de
+estado del navegador, como en el tramo 1.
 
 No se crea una entrada en el catálogo de fuentes ni una consecuencia legal: el dictamen admite presentarlo como
 «tratamiento previo a la elección».
 
 ### Pendiente del abogado
 
-- El literal del intento (provisional).
-- El literal de reserva dice «se observó una comunicación» también cuando lo observado es un intento bloqueado.
+- «datos que el análisis no pudo determinar» (cuerpo ilegible).
 - El nombre «Metodología V4».
+
+## Tramo 4: evidencia cifrada (dictamen 49, §4)
+
+### Qué se registra
+
+Solo si la etapa de consentimiento pide la evidencia (el worker tiene la clave) y solo por cada `POST` a
+`clarity.ms/collect` abortado **antes de elegir** en una carga limpia, con un máximo de 3 por carga:
+
+| Dato del dictamen | Campo |
+| --- | --- |
+| URL y método | origen y ruta del destino, sin consulta ni fragmento; `POST` |
+| Fecha y hora | `requestedAt` |
+| Momento respecto al aviso | ms desde el inicio de la navegación, instante en que la sonda vio el aviso y relación: `before_notice_visible`, `after_notice_visible` o `notice_not_measured` |
+| Nombres de campos | claves del cuerpo, posiciones del sobre y dimensiones presentes (vocabulario cerrado) |
+| Identificadores | usuario y sesión: primeros 16 caracteres hexadecimales de su SHA-256 |
+| Hash del cuerpo | SHA-256 y tamaño de los bytes observados |
+| Muestra delimitada | URL de la página sin consulta, título (120), agente de usuario (200) y hasta 20 tipos de evento |
+| Versiones | navegador, Clarity, análisis (`public-audit-clarity-evidence-v1`) |
+| Prueba de no interacción | recuento de eventos de entrada de confianza (puntero, teclado, rueda, toque) en los marcos de la página al cerrar la lectura previa a elegir; `null` si no se pudo leer |
+
+Nunca el cuerpo completo, ni el contenido de la página, ni valores de identificadores.
+
+### Cifrado y almacenamiento
+
+- AES-256-GCM con una subclave HKDF-SHA-256 (contexto `ds/public-audit/clarity-evidence/v1`) de la clave de la evidencia
+  visual. Sin secreto nuevo. Sin clave no se pide la evidencia: el análisis y P5 no cambian.
+- El texto cifrado se ata (AAD) a la referencia, la ejecución, la carga, el orden, el hash del cuerpo y el resultado.
+- Migración 111 (106 a 110 las usa otra rama; el migrador aplica por nombre registrado y admite el hueco): `ds_public_audit_clarity_evidence` (referencia, ejecución, informe, carga, orden, fecha, hash,
+  resultado de P5) y `ds_public_audit_clarity_evidence_detail` (IV, etiqueta y texto cifrado). Se guardan en la misma
+  transacción que el informe, que debe llevar `clarityBeforeChoice`.
+- Lectura solo de administración, sin ruta HTTP: `public-audit-clarity-evidence-access` (`list`, `read`, `delete`, con
+  `--actor` y `--reason`); cada acceso queda en una tabla inmutable antes de entregar nada.
+
+### Plazos y copias
+
+- El detalle cifrado se borra a los 90 días. Referencia, fecha, hash y resultado se conservan durante el plazo del
+  informe (dictamen 52; sustituye a los 12 meses del dictamen 49): se borran cuando el informe ya no existe y no queda
+  detalle. Una conservación activa de esa referencia impide ambos borrados.
+- `delete` (oposición) borra el detalle y el resumen.
+- Las copias excluyen los datos de la tabla de detalle. El resumen (sin valores) sí se copia.
+
+Base jurídica (política, dictamen 52): interés legítimo (art. 6.1.f RGPD). Falta documentar la ponderación para estos
+registros.
 
 ## Notas para los tramos 3 y 4 (leídas en el código, 2026-12-25)
 

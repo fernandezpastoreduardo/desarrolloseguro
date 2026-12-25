@@ -417,7 +417,11 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       public.ds_store_public_audit_visual_evidence_v1(uuid, uuid, jsonb),
       public.ds_list_public_audit_visual_evidence_v1(uuid, text, text),
       public.ds_read_public_audit_visual_evidence_v1(uuid, text, text),
-      public.ds_delete_public_audit_visual_evidence_v1(uuid, text, text)
+      public.ds_delete_public_audit_visual_evidence_v1(uuid, text, text),
+      public.ds_store_public_audit_clarity_evidence_v1(uuid, uuid, jsonb),
+      public.ds_list_public_audit_clarity_evidence_v1(uuid, text, text),
+      public.ds_read_public_audit_clarity_evidence_v1(uuid, text, text),
+      public.ds_delete_public_audit_clarity_evidence_v1(uuid, text, text)
       TO ds_worker;
     REVOKE EXECUTE ON FUNCTION ds_complete_scan_with_legal_cookie_findings(
       uuid, uuid, timestamptz, text, timestamptz, text, jsonb, jsonb, jsonb,

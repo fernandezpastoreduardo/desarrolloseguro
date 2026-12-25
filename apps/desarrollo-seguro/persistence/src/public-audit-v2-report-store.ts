@@ -32,6 +32,19 @@ export type PublicAuditSealedVisualEvidenceV1 = {
   readonly ciphertext: string;
 };
 
+/** Registro cifrado de un envío abortado a Clarity (dictamen 49 §4). Binarios en base64. */
+export type PublicAuditSealedClarityEvidenceV1 = {
+  readonly evidenceRef: string;
+  readonly load: 1 | 2;
+  readonly sequence: number;
+  readonly observedAt: string;
+  readonly bodySha256: string;
+  readonly result: "failed" | "not_evaluated";
+  readonly iv: string;
+  readonly authTag: string;
+  readonly ciphertext: string;
+};
+
 export class PostgresPublicAuditV2ReportStore {
   constructor(private readonly pool: Pick<Pool, "connect">) {}
 
@@ -42,6 +55,7 @@ export class PostgresPublicAuditV2ReportStore {
     requestedUrl404Context: RequestedUrl404Context,
     evidenceRefs: readonly string[],
     visualEvidence: readonly PublicAuditSealedVisualEvidenceV1[] = [],
+    clarityEvidence: readonly PublicAuditSealedClarityEvidenceV1[] = [],
   ): Promise<string> {
     if (!isUuid(jobId) || !isUuid(leaseToken)) throw new Error("invalid_public_audit_lease_identity");
     if (!Array.isArray(evidenceRefs) || !evidenceRefs.every(isUuid) || new Set(evidenceRefs).size !== evidenceRefs.length) {
@@ -61,6 +75,10 @@ export class PostgresPublicAuditV2ReportStore {
       throw new Error("public_audit_published_report_v2_invalid");
     }
     assertVisualEvidenceMatches(report.visualEvidence?.images ?? [], visualEvidence);
+    if (clarityEvidence.length > 0 && (report.clarityBeforeChoice === undefined ||
+        !clarityEvidence.every(({ evidenceRef }) => isUuid(evidenceRef)))) {
+      throw new Error("public_audit_clarity_evidence_invalid");
+    }
     const storedAggregate = serializeBoundedAggregate({ run, captureFacts, report });
 
     const client = await this.pool.connect();
@@ -79,6 +97,11 @@ export class PostgresPublicAuditV2ReportStore {
       if (visualEvidence.length > 0) {
         await client.query("SELECT public.ds_store_public_audit_visual_evidence_v1($1, $2, $3::jsonb)", [
           report.reportId, report.runId, JSON.stringify(visualEvidence),
+        ]);
+      }
+      if (clarityEvidence.length > 0) {
+        await client.query("SELECT public.ds_store_public_audit_clarity_evidence_v1($1, $2, $3::jsonb)", [
+          report.reportId, report.runId, JSON.stringify(clarityEvidence),
         ]);
       }
       await client.query("COMMIT");

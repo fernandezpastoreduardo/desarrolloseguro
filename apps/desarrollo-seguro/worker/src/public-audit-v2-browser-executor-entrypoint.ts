@@ -162,6 +162,7 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
         consentStage: input.consentStage === true,
         consentNotice: resolvePublicAuditV2ConsentNoticeEnabled(process.env),
         visualEvidence: input.visualEvidence === true,
+        clarityEvidence: input.clarityEvidence === true,
         transparency: input.transparency === true,
       });
     };
@@ -190,6 +191,7 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
         legitimateInterestOptions: input.legitimateInterestOptions === true,
         consentStage: input.consentStage === true,
         visualEvidence: input.visualEvidence === true,
+        clarityEvidence: input.clarityEvidence === true,
         transparency: input.transparency === true,
       },
     );

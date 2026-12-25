@@ -8,6 +8,7 @@ import {
   type PublicAuditV2ConsentChoiceReading,
 } from "./public-audit-v2-consent-choice-repeat.js";
 import type { PublicAuditPublishedClarityBeforeChoiceV1 } from "@desarrolloseguro/core/public-audit-clarity-before-choice-v1";
+import type { PublicAuditClarityEvidenceItem, PublicAuditClarityEvidenceSealer } from "./public-audit-clarity-evidence-seal.js";
 import { clarityBeforeChoiceOfLoads } from "./public-audit-v2-clarity-loads.js";
 import { markPublicAuditV2TransparencyWithoutMechanism } from "./public-audit-v2-transparency-reading.js";
 import { randomUUID } from "node:crypto";
@@ -108,6 +109,8 @@ export type PublicAuditV2BrowserProcessorDependencies = {
    * imágenes, no se guarda ninguna y el tope de ausencia no se activa. Solo tiene efecto con `consentStage`.
    */
   sealVisualEvidence?: PublicAuditVisualEvidenceSealer;
+  /** Cifrado de la evidencia de Clarity. Ausente = sin clave: no se pide el registro. */
+  sealClarityEvidence?: PublicAuditClarityEvidenceSealer;
   /**
    * Lectura pasiva de la política de cookies para la etapa de consentimiento (3b-5b). Ausente = bandera apagada: no se
    * lee ninguna página. Solo tiene efecto con `consentStage`, porque los enlaces vienen de sus cargas.
@@ -237,7 +240,7 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
           ...(dependencies.securityDimension === undefined ? {} : { securityDimension: dependencies.securityDimension }),
         });
         // Se cifra antes de dar por ensamblado: sin las imágenes cifradas no sale el informe que publica sus hashes.
-        const sealed = sealedEvidenceOf(dependencies, result, consent);
+        const sealed = sealedClarityEvidenceOf(dependencies, sealedEvidenceOf(dependencies, result, consent), consent);
         progress.emit("assembly", "completed");
         return sealed;
       } catch (error) {
@@ -295,6 +298,8 @@ type ObservedConsentStage = {
   readonly noticeOrderDiscordantBefore?: boolean;
   /** Lo leído de Microsoft Clarity en las dos cargas limpias (dictamen 49). */
   readonly clarityBeforeChoice?: PublicAuditPublishedClarityBeforeChoiceV1;
+  /** En claro y solo en memoria, hasta cifrarse. */
+  readonly clarityEvidence?: readonly PublicAuditClarityEvidenceItem[];
   /** Recortes de las dos cargas sin aviso. */
   readonly visualEvidence?: CollectedVisualEvidence;
   readonly published?: {
@@ -328,6 +333,7 @@ async function observeConsentStage(
     (url, stop, options) => dependencies.observeBeforeChoice(url, stop, {
       ...options, jobId: claim.jobId,
       ...(dependencies.sealVisualEvidence === undefined ? {} : { visualEvidence: true }),
+      ...(dependencies.sealClarityEvidence === undefined ? {} : { clarityEvidence: true }),
     }),
     claim.targetUrl,
     signal,
@@ -357,6 +363,9 @@ async function observeConsentStage(
     ? collectVisualEvidence([consentLoads.loads[0].browser, consentLoads.loads[1].browser])
     : undefined;
   const clarityBeforeChoice = clarityBeforeChoiceOfLoads(consentLoads.loads.map(({ browser }) => browser));
+  const clarityEvidence = consentLoads.loads.flatMap(({ browser }, index) =>
+    (browser.clarityEvidence ?? []).map((detail, sequence) =>
+      ({ load: index === 0 ? 1 as const : 2 as const, sequence: sequence + 1, detail })));
   if (dependencies.readCookiePolicy === undefined) {
     return {
       phaseCode: "partial",
@@ -364,6 +373,7 @@ async function observeConsentStage(
       ...(consentNotice === undefined ? {} : { consentNotice }),
       ...(noticeOrderDiscordantBefore ? { noticeOrderDiscordantBefore } : {}),
       ...(clarityBeforeChoice === undefined ? {} : { clarityBeforeChoice }),
+      ...(clarityEvidence.length === 0 ? {} : { clarityEvidence }),
       diagnosis: { codes: consentStageCodesOf({ loads: consentLoads.loads, policyFailed: false, diagnostic: null }), decision: null },
     };
   }
@@ -383,6 +393,7 @@ async function observeConsentStage(
     ...(consentNotice === undefined ? {} : { consentNotice }),
     ...(noticeOrderDiscordantBefore ? { noticeOrderDiscordantBefore } : {}),
     ...(clarityBeforeChoice === undefined ? {} : { clarityBeforeChoice }),
+    ...(clarityEvidence.length === 0 ? {} : { clarityEvidence }),
     published: { consentStage: decision.consentStage, nonExemptCookiesBeforeChoice: decision.nonExemptCookiesBeforeChoice },
     diagnosis: {
       codes: consentStageCodesOf({ loads: consentLoads.loads, policyFailed: decision.policyFailed, diagnostic: decision.diagnostic }),
@@ -404,6 +415,20 @@ function sealedEvidenceOf(
   if (result.outcome === "failed" || !("visualEvidence" in result.report) ||
       dependencies.sealVisualEvidence === undefined || consent?.visualEvidence === undefined) return result;
   return { ...result, visualEvidence: dependencies.sealVisualEvidence({ runId: result.runId }, consent.visualEvidence.images) };
+}
+
+/** Cifra el registro de Clarity junto al informe que publica `clarityBeforeChoice`, con el estado de P5 como resultado. */
+function sealedClarityEvidenceOf(
+  dependencies: PublicAuditV2BrowserProcessorDependencies,
+  result: PublicAuditProcessorResultV2,
+  consent: ObservedConsentStage | undefined,
+): PublicAuditProcessorResultV2 {
+  if (result.outcome === "failed" || !("clarityBeforeChoice" in result.report) ||
+      dependencies.sealClarityEvidence === undefined || consent?.clarityEvidence === undefined) return result;
+  const controls = (result.report.score as { controls?: readonly { controlId: string; status: string }[] }).controls;
+  const status = controls?.find(({ controlId }) => controlId === "P5")?.status === "failed" ? "failed" : "not_evaluated";
+  return { ...result, clarityEvidence: dependencies.sealClarityEvidence({ runId: result.runId, result: status },
+    consent.clarityEvidence) };
 }
 
 /**

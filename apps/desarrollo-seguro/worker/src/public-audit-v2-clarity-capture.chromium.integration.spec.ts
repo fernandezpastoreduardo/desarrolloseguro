@@ -9,6 +9,7 @@ import type { AddressInfo } from "node:net";
 import { chromium } from "playwright";
 import { afterEach, describe, expect, it } from "vitest";
 import { observePublicAuditV2BeforeChoice } from "./public-audit-v2-browser-observation.js";
+import { isClarityEvidence } from "./public-audit-v2-clarity-evidence.js";
 
 const FIXTURE_HOST = "scan-fixture.example.net";
 const ALL = ["page_url", "page_title", "browser_device", "page_content", "user_session_ids"];
@@ -20,7 +21,7 @@ const PAGE = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>
 (async () => {
   const payload = JSON.stringify({
     e: ["0.7.0", 1, 0, 10, "proj", "${SECRET}", "${SECRET}", 1, 0, 0, 0, "http://${FIXTURE_HOST}/"],
-    a: [[1, 1, 0, ["agent"], 3, ["${SECRET}"]]],
+    a: [[1, 1, 0, ["agent"], 3, ["Fixture"]]],
     p: [[2, 5, 1, "DIV"]],
   });
   const bytes = new Uint8Array(await new Response(
@@ -75,6 +76,9 @@ describe.skipIf(!chromiumAvailable)("cuerpo de un envío abortado a Clarity en C
       signal: new AbortController().signal,
       launcher: (options) => chromium.launch(options),
       timeoutMs: 30_000,
+      consentStage: true,
+      consentNotice: true,
+      clarityEvidence: true,
     });
 
     expect(result).toMatchObject({ status: "observed", pageLoad: "complete" });
@@ -88,6 +92,12 @@ describe.skipIf(!chromiumAvailable)("cuerpo de un envío abortado a Clarity en C
     });
     expect(reached.filter((host) => host.includes("clarity"))).toEqual([]);
     expect(JSON.stringify(result)).not.toContain(SECRET);
+    expect(result.clarityEvidence).toHaveLength(3);
+    expect(result.clarityEvidence![0]).toMatchObject({ method: "POST", trustedInputEvents: 0, clarityVersion: "0.7.0",
+      noticeRelation: "before_notice_visible", noticeFirstVisibleMs: null });
+    expect(result.clarityEvidence![0]!.url).toMatch(/^https:\/\/[a-z-]+\.clarity\.ms\/collect$/u);
+    expect(result.clarityEvidence![0]!.bodyBytes).toBeGreaterThan(0);
+    expect(isClarityEvidence(result.clarityEvidence)).toBe(true);
   });
 });
 
