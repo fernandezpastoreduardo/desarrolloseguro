@@ -49,7 +49,10 @@ function notesOf({ gaps, preferences, siteStatements }: ConsentStageKeyReading):
   const notes: PublishedConsentStageNoteV2[] = [
     ...gaps.map((gap) => `preference_${gap}` as const),
     ...(preferences.length === 0 ? [] : ["web_preference_observed" as const]),
-    ...preferences.map((persistence) => PERSISTENCE_NOTES[persistence]),
+    ...preferences.flatMap(({ cookie, persistence }) => [
+      cookie ? "web_preference_cookie_sent_to_own_site" as const : "web_preference_storage_not_sent" as const,
+      PERSISTENCE_NOTES[persistence],
+    ]),
     ...siteStatements,
   ];
   return notes.length === 0 ? {} : { notes };

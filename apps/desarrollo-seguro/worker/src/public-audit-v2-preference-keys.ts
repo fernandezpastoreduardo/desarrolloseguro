@@ -3,8 +3,9 @@
  * el valor, decide y devuelve solo códigos cerrados. El valor no sale de este módulo: ni se guarda ni se publica.
  *
  * El nombre solo abre la comprobación. Una preferencia (tema o idioma) es «preferencia de la web, según lo observado» si
- * consta que: el valor está en una lista cerrada, es de primera parte, no se observa enviado en ninguna petición (tampoco a
- * la primera parte), se corresponde con algo visible y no cambia entre cargas (esto último se comprueba con las dos). La
+ * consta que: el valor está en una lista cerrada, es de primera parte, se corresponde con algo visible, no cambia entre
+ * cargas (esto último se comprueba con las dos) y no se envía: en almacenamiento web, en ninguna petición; en cookies, a
+ * ningún tercero (al propio sitio se envía como todas las cookies). La
  * duración es un dato, no descalifica. `SERVERID` (balanceador) exige valor corto de etiqueta de servidor y cookie de
  * sesión, y solo se contrasta con terceros: enviarse a su sitio es su función.
  */
@@ -111,7 +112,7 @@ function gapsOf(
   const gaps: PreferenceGap[] = [];
   if (!isAllowedValue(family, key.name, value)) gaps.push("value_not_preference");
   if (!isFirstParty(key.domain, siteHostname)) gaps.push("not_first_party");
-  if (!sent.complete || wasSent(sent, family, key.name, value)) gaps.push("sent_in_request");
+  if (!sent.complete || wasSent(sent, family, key, value)) gaps.push("sent_in_request");
   if (family !== "balancer" && !matchesVisible(family, value, visible)) gaps.push("no_visible_match");
   return gaps;
 }
@@ -166,12 +167,12 @@ function primarySubtag(language: string): string {
  * `true` si alguna petición puede llevar la preferencia: el nombre de la clave en la cabecera Cookie, en el nombre de otra
  * cabecera o como parámetro; un parámetro habitual de la familia con el mismo valor o, con nombres distintivos (8
  * caracteres o más), el nombre en cualquier parte de la URL o el cuerpo. `Accept-Language` es del navegador, no cuenta.
- * El balanceador solo se contrasta con terceros.
+ * En una cookie (preferencia o balanceador) solo se contrasta con terceros.
  */
-function wasSent(sent: SentPayloads, family: Family, name: string, value: string): boolean {
+function wasSent(sent: SentPayloads, family: Family, { name, source }: PreferenceKeyReading, value: string): boolean {
   const wantedName = name.toLowerCase();
   const wantedValue = value.toLowerCase();
-  const observed = sent.payloads.filter((payload) => family !== "balancer" || !payload.firstParty);
+  const observed = sent.payloads.filter((payload) => source !== "cookie" || !payload.firstParty);
   return observed.some(({ url, body, cookieHeader, headerNames }) =>
     cookieNames(cookieHeader).includes(wantedName) ||
     headerNames.some((header) => header === wantedName || header === `x-${wantedName}`) ||

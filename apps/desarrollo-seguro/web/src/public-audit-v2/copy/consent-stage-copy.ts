@@ -155,7 +155,11 @@ export const CONSENT_STAGE_NOTE_COPY: Readonly<Record<PublishedConsentStageNoteV
   preference_not_stable_between_loads:
     "Al menos una clave con nombre de preferencia sigue sin reconocerse: cambió entre las dos cargas o no se pudo comparar.",
   web_preference_observed:
-    "Al menos una clave es una preferencia de la web, según lo observado: valor de una lista cerrada de preferencias, sin identificador, visible en la página, igual en las dos cargas y no observado en ninguna petición.",
+    "Al menos una clave es una preferencia de la web, según lo observado: valor de una lista cerrada de preferencias, sin identificador, visible en la página e igual en las dos cargas.",
+  web_preference_storage_not_sent:
+    "Esa preferencia está en el almacenamiento del navegador y no se observó en ninguna petición.",
+  web_preference_cookie_sent_to_own_site:
+    "Esa preferencia es una cookie: se envía al propio sitio, como todas las cookies, y no se observó enviada a terceros.",
   web_preference_no_expiry: "Esa preferencia se guarda en el almacenamiento local, sin caducidad.",
   web_preference_session: "Esa preferencia se conserva mientras dura la sesión del navegador.",
   web_preference_expires_within_year: "Esa preferencia se guarda en una cookie que caduca en un año o antes.",

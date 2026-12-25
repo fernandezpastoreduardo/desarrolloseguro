@@ -243,7 +243,9 @@ PROVISIONALES, sin dictamen. En la etapa de consentimiento, tras el texto del mo
 - «Al menos una clave con nombre de preferencia sigue sin reconocerse: se observó enviada en una petición o no se pudo descartar.»
 - «Al menos una clave con nombre de preferencia sigue sin reconocerse: no se pudo relacionar su valor con nada visible en la página.»
 - «Al menos una clave con nombre de preferencia sigue sin reconocerse: cambió entre las dos cargas o no se pudo comparar.»
-- «Al menos una clave es una preferencia de la web, según lo observado: valor de una lista cerrada de preferencias, sin identificador, visible en la página, igual en las dos cargas y no observado en ninguna petición.»
+- «Al menos una clave es una preferencia de la web, según lo observado: valor de una lista cerrada de preferencias, sin identificador, visible en la página e igual en las dos cargas.»
+- «Esa preferencia está en el almacenamiento del navegador y no se observó en ninguna petición.»
+- «Esa preferencia es una cookie: se envía al propio sitio, como todas las cookies, y no se observó enviada a terceros.»
 - «Esa preferencia se guarda en el almacenamiento local, sin caducidad.»
 - «Esa preferencia se conserva mientras dura la sesión del navegador.»
 - «Esa preferencia se guarda en una cookie que caduca en un año o antes.»

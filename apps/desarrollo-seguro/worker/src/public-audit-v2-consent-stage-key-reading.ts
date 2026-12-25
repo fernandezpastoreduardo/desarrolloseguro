@@ -29,8 +29,8 @@ export type ConsentStageKeyReading = {
   readonly gaps: readonly PreferenceGap[];
   /** Lo que el sitio explica de claves observadas, y si contradice al catálogo. */
   readonly siteStatements: readonly SiteStatement[];
-  /** Persistencia de las que sí son preferencia de la web según lo observado. */
-  readonly preferences: readonly PreferencePersistence[];
+  /** Las que sí son preferencia de la web según lo observado: dónde se guardan y cuánto persisten. */
+  readonly preferences: ReadonlyArray<{ readonly cookie: boolean; readonly persistence: PreferencePersistence }>;
 };
 
 /** `recognizer` es el catálogo del procesador: la única fuente de clasificación de la etapa (Q19). */
@@ -68,7 +68,8 @@ export function readConsentStageKeys(
     nonExempt: countNonExemptInstallations(browser, recognizer),
     unrecognizedKeys: Object.freeze(remaining.map(({ declaration }) => Object.freeze({ declaration }))),
     gaps: Object.freeze([...new Set(gaps)]),
-    preferences: Object.freeze([...new Set(observed.filter(isPreference).map(({ finding }) => finding!.persistence))]),
+    preferences: Object.freeze(observed.filter(isPreference).map(({ finding }) =>
+      Object.freeze({ cookie: finding!.source === "cookie", persistence: finding!.persistence }))),
   });
 }
 

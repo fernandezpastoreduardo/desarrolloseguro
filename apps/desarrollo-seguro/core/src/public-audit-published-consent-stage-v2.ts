@@ -43,6 +43,8 @@ export const PUBLISHED_CONSENT_STAGE_NOTES_V2 = [
   "preference_no_visible_match",
   "preference_not_stable_between_loads",
   "web_preference_observed",
+  "web_preference_storage_not_sent",
+  "web_preference_cookie_sent_to_own_site",
   "web_preference_no_expiry",
   "web_preference_session",
   "web_preference_expires_within_year",

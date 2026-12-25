@@ -36,15 +36,15 @@ clave es «preferencia de la web, según lo observado» (no se llama exenta ni t
 |---|---|---|
 | Valor de una lista cerrada, sin identificador | `light`, `dark`; `true`/`false` si el nombre dice `dark`; `es`, `en`, `ca`, `eu`, `gl`, `fr`, `de`, `it`, `pt` (con región) | `value_not_preference` |
 | Primera parte | dominio del sitio | `not_first_party` |
-| No enviada en ninguna petición de las cargas, tampoco a la primera parte | URL, cuerpo, cabecera Cookie y nombres de cabecera; si no se pudo recoger todo, falta | `sent_in_request` |
+| No enviada | almacenamiento web: en ninguna petición de las cargas, tampoco a la primera parte; cookie: a ningún tercero (al propio sitio se envía como todas, y se dice). URL, cuerpo, cabecera Cookie y nombres de cabecera; si no se pudo recoger todo, falta | `sent_in_request` |
 | Correspondencia visible | idioma igual a `html[lang]`; tema oscuro con marca en `html`/`body`; claro con marca o control de tema | `no_visible_match` |
 | Sin cambios entre las dos cargas | misma categoría en ambas; si en una no se pudo valorar, falta | `not_stable_between_loads` |
 
 La persistencia se muestra como dato y no descalifica: `localStorage` «sin caducidad»; cookie de sesión, de un año o menos,
 o de más de un año (se dice).
 
-Consecuencia del criterio de envío: el navegador manda las cookies de primera parte en cada petición posterior a su
-creación, así que una preferencia en cookie casi nunca pasa; en la práctica pasan las de almacenamiento web.
+La central aceptó (2026-12-25) que en cookies se exija solo «no enviada a terceros»: el navegador las manda siempre a su
+sitio.
 
 `ServerID`: no es una preferencia. Valor corto de etiqueta de servidor (`s1`, `web02`), cookie de sesión, primera parte y
 no enviado a terceros (enviarse a su propio sitio es su función).

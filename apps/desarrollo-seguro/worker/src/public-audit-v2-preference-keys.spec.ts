@@ -49,11 +49,26 @@ describe("CLAVES: preferencias por nombre y contenido", () => {
   it.each([
     ["como parámetro", request({ url: "https://tercero.test/c?theme=dark" })],
     ["en el cuerpo", request({ body: "lang=es&theme=dark" })],
+    ["en la cabecera Cookie a un tercero", request({ cookieHeader: "theme=dark" })],
+  ])("cookie enviada a un tercero %s: no pasa", (_case, sent) => {
+    expect(missing(key(), darkPage, sent)).toContain("sent_in_request");
+  });
+
+  it.each([
+    ["en la cabecera Cookie", request({ cookieHeader: "a=1; theme=dark", firstParty: true })],
+    ["como parámetro", request({ url: `https://${FIXTURE_SITE}/a?theme=dark`, firstParty: true })],
+  ])("una cookie se envía al propio sitio como todas: %s no impide pasar", (_case, sent) => {
+    expect(missing(key(), darkPage, sent)).toEqual([]);
+  });
+
+  it.each([
+    ["como parámetro", request({ url: "https://tercero.test/c?theme=dark" })],
+    ["en el cuerpo", request({ body: "lang=es&theme=dark" })],
     ["en un parámetro a la primera parte", request({ url: `https://${FIXTURE_SITE}/a?theme=dark`, firstParty: true })],
     ["en la cabecera Cookie a la primera parte", request({ cookieHeader: "a=1; theme=dark", firstParty: true })],
     ["en el nombre de una cabecera", request({ headerNames: ["x-theme"], firstParty: true })],
-  ])("enviada %s: no pasa", (_case, sent) => {
-    expect(missing(key(), darkPage, sent)).toContain("sent_in_request");
+  ])("almacenamiento local enviado %s: no pasa", (_case, sent) => {
+    expect(missing(key({ source: "local_storage" }), darkPage, sent)).toContain("sent_in_request");
   });
 
   it("si no se pudo contrastar con la red, no pasa", () => {
@@ -111,7 +126,7 @@ describe("CLAVES: preferencias por nombre y contenido", () => {
 });
 
 const finding = (name: string, gaps: string[], extra: object = {}) =>
-  ({ source: "cookie" as const, name, domain: FIXTURE_SITE, missing: gaps as never, category: "dark" as const,
+  ({ source: "cookie" as "cookie" | "local_storage", name, domain: FIXTURE_SITE, missing: gaps as never, category: "dark" as const,
     persistence: "session" as const, ...extra });
 
 describe("CLAVES: D10 con las preferencias valoradas", () => {
@@ -161,8 +176,25 @@ describe("CLAVES: la etapa publica lo comprobado y qué faltó", () => {
     ["up_to_year", "web_preference_expires_within_year"], ["over_year", "web_preference_expires_over_year"],
   ] as const)("cuando todo consta, es preferencia de la web y la duración (%s) es un dato", (persistence, note) => {
     expect(publish([finding("theme", [], { persistence })])).toEqual({
-      status: "not_applicable", motive: "no_unexempt_cookies_two_loads", notes: ["web_preference_observed", note],
+      status: "not_applicable", motive: "no_unexempt_cookies_two_loads",
+      notes: ["web_preference_observed", "web_preference_cookie_sent_to_own_site", note],
     });
+  });
+
+  it("en almacenamiento se dice que no apareció en ninguna petición", () => {
+    const load = cleanObservedLoad({
+      browser: observedBrowser({
+        webStorage: [{ storageKind: "local_storage", keyName: "theme", hostname: FIXTURE_SITE }],
+        consentStageCapture: {
+          snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document", nodes: [] }] },
+          controlNodes: [],
+          preferenceKeys: [finding("theme", [], { source: "local_storage", persistence: "none" })],
+        },
+      }),
+    });
+    expect(publishConsentStage(publicationInputOf({ loads: [load, load], cookiePolicy: { state: "not_located" } }),
+      INTEGRATED_TRACKER_COOKIE_RECOGNIZER).consentStage.notes)
+      .toEqual(["web_preference_observed", "web_preference_storage_not_sent", "web_preference_no_expiry"]);
   });
 
   it("cuando falla, sigue indeterminada y publica solo códigos cerrados", () => {
