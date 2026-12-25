@@ -174,3 +174,15 @@ La web solo presenta: cifra, cobertura, tope, dimensiones y Seguridad salen de `
 
 - **Transparencia:** la dimensión está en `nodo/TRANSP`, fuera de la base; su spec (decisión 14) dice que el número de socios no penaliza hasta tener datos y no define umbral. Hasta integrarla y fijar el umbral, T1 es «no evaluado».
 - Pagar para rechazar: no hay detector; la regla queda escrita.
+
+
+## 10. Informes antiguos con cookies antes de elegir (dictamen 43 §2)
+
+Solo presentación web; el informe guardado no cambia. Se aplica a un informe sin nota única ni `consentNotice` que acredite `tracking_storage_before_choice` o `no_notice_unexempt_cookies_before_choice` (decidido por el abogado, sustituye a la presentación previa):
+
+- El hallazgo no se presenta como acreditado: sale «No concluyente», con «Metodología anterior» y el literal «Se observaron tecnologías sujetas a consentimiento antes de una elección, pero el análisis no incluyó la comprobación necesaria sobre la visibilidad del mecanismo de consentimiento. No se aplica el tope de 50.»
+- Sin cifra global, sin topes, sin cobertura ni desglose de penalizaciones; fuera de rankings. Cumplimiento legal consta «No evaluada», porque su nota restaba ese hallazgo.
+- Los demás hallazgos (incluido el posterior al rechazo) no cambian.
+- El listado de análisis anteriores no lo aplica: su API solo entrega la cifra.
+
+Prueba: `inconclusive-before-choice.spec.tsx`, con un informe real.
