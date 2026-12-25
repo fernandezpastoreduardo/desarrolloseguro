@@ -40,6 +40,9 @@ de lectura V2 sigue sin exponer ningún `POST`.
 1. `POST /public-audit-v2/domains/:hostname/analysis-requests`
    - Cuerpo: `{ "targetUrl": string }`. Se acepta además `"authorized": true` (clientes anteriores), sin exigirlo. Otro
      valor de `authorized`, otro campo u otra forma → 400 `analysis_authorization_required` (código conservado).
+   - `Content-Type: application/json` obligatorio (también en la ruta V1 `POST /domains/:hostname/analysis-requests`);
+     otro tipo o ninguno → 415 `unsupported_media_type`. Sin casilla, es lo que impide que un formulario de otra web
+     encole análisis desde el navegador de sus visitantes: exigir JSON obliga al preflight de CORS.
    - `targetUrl` debe ser exactamente `https://<hostname>/` (solo raíz, sin
      query ni fragmento, mismo hostname que la ruta): el usuario introduce un
      dominio. Una ruta distinta se rechaza como `invalid_public_audit_v2_request`.
@@ -74,7 +77,20 @@ de lectura V2 sigue sin exponer ningún `POST`.
      web nueva con API antigua no admite ningún análisis («Escribe un dominio público válido.»); web antigua con la API
      nueva solo falla al sondear un trabajo en cola (clave `queueAhead` desconocida). Por eso: migraciones 101 y 102, API y
      web en un solo despliegue, con la API antes que la web.
-3. Ambas rutas usan `PublicScanRateLimitGuard`. Su 429 lleva `Retry-After` en segundos; la web lo lee y, al pedir o
+   - Endurecimiento de la admisión (migración 103, une la regla de la 101 y la de SEGADM en una sola `ds_enqueue_public_audit`;
+     quien la redefina de nuevo debe conservar las tres): (1) la cola llena no da de alta el dominio rechazado; (2) la puerta
+     de 10 minutos de la 101; (3) el cupo de 1000 altas `on_demand` (compartido con V1) solo cuenta dominios con algún
+     informe o dados de alta hace menos de 24 h (`ds_on_demand_enrolled_count`), así que los dominios inventados sin informe
+     liberan su hueco al día siguiente. Prueba: `public-audit-admission-hardening.postgres.spec.ts`.
+   - Cupo de cola por origen (en memoria, sin base de datos): un origen (IPv6 por su /64) no puede tener más de 3 análisis
+     recién encolados (10 min); el cuarto recibe 429 con `Retry-After`. La clave es un HMAC con una clave aleatoria del
+     proceso; no se guarda ninguna IP y un reinicio lo olvida. Un informe ya existente (`complete`) no gasta cupo.
+   - Límite de ritmo: se evalúa primero el del origen (60/min) y después el global, que sube a 1200/min como techo del
+     proceso; antes 5 orígenes a 60/min dejaban a todos en 429.
+   - Todos los clientes propios envían `Content-Type: application/json` en el POST de análisis (web V2, web V1, smoke,
+     LAB-04); la API responde 415 a otro tipo.
+3. Ambas rutas usan `PublicScanRateLimitGuard`. El origen de una dirección IPv6 es su /64 (una IPv4 mapeada cuenta
+   como su IPv4): rotar direcciones dentro del prefijo no reinicia el límite. Su 429 lleva `Retry-After` en segundos; la web lo lee y, al pedir o
    reintentar un análisis, dice «Has hecho demasiadas solicitudes. Espera N segundos y vuelve a intentarlo.». Solo
    acepta un entero de 1 a 3600; sin él, no inventa una cifra y dice «Espera un momento.». El sondeo del progreso no
    muestra la cifra.
@@ -96,6 +112,8 @@ de lectura V2 sigue sin exponer ningún `POST`.
   registrar con `domain-v5` (como la admisión de V1). No modifica filas existentes: no toca datos que use `/app/`.
   Una prueba de integración confirma que el estado V1 de un hostname registrado
   por V2 es el de un dominio sin informes.
+- Con la cola llena (10 en espera), la solicitud de un dominio nuevo responde capacidad **sin darlo de alta**, en V2 y
+  en V1 (migración 101): una solicitud rechazada no gasta ninguno de los 1000 huecos.
 - Las transiciones de la cola del Worker (reclamar, progreso, fallo) se ejercitan en la
   prueba de integración con el rol real `ds_worker`.
 

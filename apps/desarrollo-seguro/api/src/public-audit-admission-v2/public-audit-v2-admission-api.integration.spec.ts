@@ -5,6 +5,7 @@ import { NestFactory } from "@nestjs/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PublicAuditV2AdmissionController } from "./public-audit-v2-admission.controller.js";
 import { PublicAuditV2AdmissionService } from "./public-audit-v2-admission.service.js";
+import { PublicAuditV2OriginQuota } from "./public-audit-v2-origin-quota.js";
 import {
   PUBLIC_AUDIT_V2_JOB_READER,
   PUBLIC_AUDIT_V2_REQUEST_QUEUE,
@@ -22,12 +23,13 @@ const jobs = { readJob: vi.fn<(h: string, j: string) => Promise<unknown | null>>
     { provide: PUBLIC_AUDIT_V2_REQUEST_QUEUE, useValue: queue },
     { provide: PUBLIC_AUDIT_V2_JOB_READER, useValue: jobs },
     PublicAuditV2AdmissionService,
+    PublicAuditV2OriginQuota,
   ],
 })
 class AdmissionHttpTestModule {}
 
 Reflect.defineMetadata(GUARDS_METADATA, [], PublicAuditV2AdmissionController);
-Reflect.defineMetadata("design:paramtypes", [PublicAuditV2AdmissionService], PublicAuditV2AdmissionController);
+Reflect.defineMetadata("design:paramtypes", [PublicAuditV2AdmissionService, PublicAuditV2OriginQuota], PublicAuditV2AdmissionController);
 
 const post = (base: string, host: string, body: unknown) =>
   fetch(`${base}/${API}/domains/${host}/analysis-requests`, {
@@ -67,6 +69,25 @@ describe("public audit V2 admission API over HTTP", () => {
     await expect(status.json()).resolves.toMatchObject({ jobId: JOB, state: "queued", progress: null, reportId: null });
   });
 
+  it("one origin cannot fill the queue: its fourth recent queued analysis gets 429 with Retry-After", async () => {
+    let next = 0;
+    queue.enqueue.mockImplementation(async () => ({ outcome: "queued", jobId: `11111111-1111-4111-8111-11111111111${next++}` }));
+    const base = await start();
+    for (const host of ["a.example.org", "b.example.org", "c.example.org"]) {
+      expect((await post(base, host, { targetUrl: `https://${host}/` })).status).toBe(202);
+    }
+    const blocked = await post(base, "d.example.org", { targetUrl: "https://d.example.org/" });
+    expect(blocked.status).toBe(429);
+    expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
+    expect(queue.enqueue).toHaveBeenCalledTimes(3);
+  });
+
+  it("a request answered with an already finished report does not use the origin quota", async () => {
+    queue.enqueue.mockResolvedValue({ outcome: "complete", jobId: JOB });
+    const base = await start();
+    for (let i = 0; i < 5; i += 1) expect((await post(base, "example.org", { targetUrl: "https://example.org/" })).status).toBe(202);
+  });
+
   it("rejects bad bodies and hostnames before touching storage", async () => {
     const base = await start();
     const noAuth = await post(base, "example.org", { authorized: false, targetUrl: "https://example.org/" });
@@ -84,6 +105,33 @@ describe("public audit V2 admission API over HTTP", () => {
     const created = await post(await start(), "example.org", { targetUrl: "https://example.org/" });
     expect(created.status, await created.clone().text()).toBe(202);
     expect(queue.enqueue).toHaveBeenCalledWith("example.org", "https://example.org/");
+  });
+
+  it.each([
+    "application/x-www-form-urlencoded",
+    "text/plain",
+    "multipart/form-data; boundary=x",
+    undefined,
+  ])("refuses a request another site can send without preflight (content type %s)", async (contentType) => {
+    queue.enqueue.mockResolvedValue({ outcome: "queued", jobId: JOB });
+    const base = await start();
+    const response = await fetch(`${base}/${API}/domains/example.org/analysis-requests`, {
+      method: "POST",
+      headers: contentType === undefined ? {} : { "Content-Type": contentType },
+      body: new TextEncoder().encode("targetUrl=https%3A%2F%2Fexample.org%2F"),
+    });
+    expect(response.status).toBe(415);
+    expect(queue.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("accepts a JSON content type with parameters", async () => {
+    queue.enqueue.mockResolvedValue({ outcome: "queued", jobId: JOB });
+    const response = await fetch(`${await start()}/${API}/domains/example.org/analysis-requests`, {
+      method: "POST",
+      headers: { "Content-Type": "Application/JSON; charset=utf-8" },
+      body: JSON.stringify({ targetUrl: "https://example.org/" }),
+    });
+    expect(response.status).toBe(202);
   });
 
   it("maps capacity, unknown jobs, bad ids and invalid stored rows without leaking details", async () => {
