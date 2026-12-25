@@ -30,8 +30,15 @@ export type NoticeWalkInput = {
   labelRawChars: number;
 };
 
+/** Nodo tal como sale de la página: `notRendered` es interno y la captura lo retira antes de emitir el snapshot. */
+export type NoticeWalkNode = Omit<PublicAuditV2NoticeNode, "children" | "shadowRoot"> & {
+  notRendered?: boolean;
+  children?: readonly NoticeWalkNode[];
+  shadowRoot?: readonly NoticeWalkNode[];
+};
+
 export type NoticeWalkResult = {
-  nodes: PublicAuditV2NoticeNode[];
+  nodes: NoticeWalkNode[];
   truncation: PublicAuditV2NoticeTruncationReason | null;
   domElementsVisited: number;
   treeNodesEmitted: number;
@@ -69,8 +76,8 @@ export function walkNoticeScope(input: NoticeWalkInput): NoticeWalkResult {
     return text.slice(0, input.labelRawChars);
   }
 
-  function visitChildren(parent: ParentNode, depth: number): PublicAuditV2NoticeNode[] {
-    const out: PublicAuditV2NoticeNode[] = [];
+  function visitChildren(parent: ParentNode, depth: number): NoticeWalkNode[] {
+    const out: NoticeWalkNode[] = [];
     for (const child of Array.from(parent.children)) {
       if (state.truncation !== null) break;
       out.push(...visit(child, depth));
@@ -78,7 +85,7 @@ export function walkNoticeScope(input: NoticeWalkInput): NoticeWalkResult {
     return out;
   }
 
-  function visit(element: Element, depth: number): PublicAuditV2NoticeNode[] {
+  function visit(element: Element, depth: number): NoticeWalkNode[] {
     if (state.truncation !== null) return [];
     if (performance.now() - started > input.budgetMs) {
       state.truncation = "time";
@@ -115,14 +122,19 @@ export function walkNoticeScope(input: NoticeWalkInput): NoticeWalkResult {
     }
     state.treeNodesEmitted += 1;
 
-    const node: PublicAuditV2NoticeNode = { tag };
+    const node: NoticeWalkNode = { tag };
     if (idMatchesConsent || idIsCatalogCmp) node.id = id;
     if (isDialog || isControl) {
       if (role !== "") node.role = role;
     }
     if (ariaModal) node.ariaModal = true;
     if (consentClasses.length > 0) node.classes = consentClasses;
-    if (isControl) node.labelText = labelOf(element);
+    if (isControl) {
+      node.labelText = labelOf(element);
+      if (typeof element.checkVisibility === "function" && !element.checkVisibility({ visibilityProperty: true })) {
+        node.notRendered = true;
+      }
+    }
     if (children.length > 0) node.children = children;
     if (shadow !== null) node.shadowRoot = shadowNodes;
     return [node];

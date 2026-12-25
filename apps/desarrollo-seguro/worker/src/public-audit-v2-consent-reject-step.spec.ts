@@ -49,7 +49,7 @@ type Harness = {
 
 function harness(): Harness {
   const page = new EventEmitter();
-  Object.assign(page, { frames: () => [], url: () => "https://fixture.example.net/" });
+  Object.assign(page, { frames: () => [], waitForTimeout: async () => undefined, url: () => "https://fixture.example.net/" });
   const counter: DiscardCounter = { discardedEntries: 0, unreadEntries: 0 };
   const tracker = new ThirdPartyRequestTracker("fixture.example.net", counter);
   tracker.attach(page as unknown as Page);
@@ -233,11 +233,9 @@ describe("createPublicAuditV2RejectAfterObserve (dobles)", () => {
     await expect(createPublicAuditV2RejectAfterObserve(undefined, vi.fn())(contextOf(h))).resolves.toEqual({ status: "capture_failed" });
   });
 
-  it.each([
-    ["menciona cookies", async () => true],
-    ["no se puede leer", async () => { throw new Error("cross-origin"); }],
-  ])("INC56: un marco hijo que %s impide concluir la búsqueda", async (_case, evaluate) => {
+  it("INC56: un marco hijo que no se puede leer impide concluir la búsqueda", async () => {
     const h = harness();
+    const evaluate = async (): Promise<boolean> => { throw new Error("cross-origin"); };
     Object.assign(h.page, { frames: () => [{ parentFrame: () => ({}), isDetached: () => false, evaluate }] });
     vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({ nodes: [] }));
     const writeDiagnostic = vi.fn();
@@ -246,9 +244,17 @@ describe("createPublicAuditV2RejectAfterObserve (dobles)", () => {
     expect(writeDiagnostic).toHaveBeenCalledWith(expect.objectContaining({ outcome: "search_inconclusive", causeCode: "child_frame_not_examined" }));
   });
 
+  it("un marco de cookies que no está a la vista se da por mirado y la búsqueda concluye", async () => {
+    const h = harness();
+    Object.assign(h.page, { frames: () => [{ parentFrame: () => ({}), isDetached: () => false, frameElement: async () => ({ isVisible: async () => false }), evaluate: async () => true }] });
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({ nodes: [] }));
+
+    await expect(createPublicAuditV2RejectAfterObserve(undefined, vi.fn())(contextOf(h))).resolves.toEqual({ status: "control_not_found" });
+  });
+
   it("INC56: un marco hijo ajeno a las cookies no impide concluir", async () => {
     const h = harness();
-    Object.assign(h.page, { frames: () => [{ parentFrame: () => ({}), isDetached: () => false, evaluate: async () => false }] });
+    Object.assign(h.page, { frames: () => [{ parentFrame: () => ({}), isDetached: () => false, frameElement: async () => ({ isVisible: async () => false }), evaluate: async () => false }] });
     vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({ nodes: [] }));
 
     await expect(createPublicAuditV2RejectAfterObserve(undefined, vi.fn())(contextOf(h))).resolves.toEqual({ status: "control_not_found" });
