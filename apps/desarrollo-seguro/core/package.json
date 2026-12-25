@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./private-review-public-v2": {
+      "types": "./dist/private-review-public-v2-contract.d.ts",
+      "import": "./dist/private-review-public-v2-contract.js"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"

@@ -21,6 +21,7 @@ test("runs provisioner suites separately before restoring runtime roles", () => 
     "public audit V2 queue consumer PostgreSQL integration",
     "scan admission hostname canonicality PostgreSQL",
     "public audit V2 recent report gate PostgreSQL (migración 101)",
+    "private review latest projection PostgreSQL (PRIV1)",
     "public audit V2 queue ahead PostgreSQL (migración 102)",
     "public audit admission hardening PostgreSQL (migración 103)",
     "public audit stale domain purge PostgreSQL (migración 104)",

@@ -6,6 +6,7 @@ import {
   type PublicAuditV2ReadApi as PublicAuditV2ReadClient,
 } from "./public-audit-v2-api.js";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
+import { PRIVATE_REVIEW_PUBLIC_V2_HOSTNAME } from "@desarrolloseguro/core/private-review-public-v2";
 import { loadPublicAuditReportChunk, type PublicAuditReportChunk } from "./report/load-report-chunk.js";
 import { PublicAuditV2Frame } from "./public-audit-v2-frame.js";
 import {
@@ -32,7 +33,8 @@ type PageState =
 
 export const REUSED_REPORT_NOTICE = "Este resultado corresponde a un informe ya existente. No se inicia un análisis nuevo con esta consulta.";
 
-export type PublicAuditV2ReadApi = Pick<PublicAuditV2ReadClient, "loadReport">;
+export type PublicAuditV2ReadApi = Pick<PublicAuditV2ReadClient, "loadReport"> &
+  Partial<Pick<PublicAuditV2ReadClient, "loadPrivateReview">>;
 
 export type PublicAuditV2AdmissionClient = PublicAuditV2RequestApi & PublicAuditV2JobLoader;
 
@@ -100,7 +102,12 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
             <a href={buildEntryHref(state.report.hostname)}>Volver a analizar esta</a>
           </nav>
           {route.reused ? <p className="ds-audit-v2-report-page__reused" role="note">{REUSED_REPORT_NOTICE}</p> : null}
-          <state.ReportView report={state.report} />
+          <state.ReportView
+            report={state.report}
+            privateReview={state.report.hostname === PRIVATE_REVIEW_PUBLIC_V2_HOSTNAME && api.loadPrivateReview
+              ? { reportId: state.report.reportId, load: api.loadPrivateReview }
+              : undefined}
+          />
         </div>
       </PublicAuditV2Frame>
     );

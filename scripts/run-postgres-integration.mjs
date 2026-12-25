@@ -142,6 +142,14 @@ export const POSTGRES_INTEGRATION_STEPS = [
     ),
   },
   {
+    name: "private review latest projection PostgreSQL (PRIV1)",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/private-review-reader.postgres.spec.ts",
+    ),
+  },
+  {
     name: "public audit V2 queue ahead PostgreSQL (migración 102)",
     args: vitest(
       persistenceFilter,

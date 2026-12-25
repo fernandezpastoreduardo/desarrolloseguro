@@ -18,6 +18,7 @@ recursos. Ausente equivale a `false` en el código.
 | --- | --- | --- | --- |
 | `DS_PUBLIC_AUDIT_V2_READ_ENABLED` | Lectura de análisis V2 en la API | `false` | `true` |
 | `DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED` | Solicitud de análisis V2 en la API | `false` | `true` |
+| `DS_PUBLIC_AUDIT_V2_PRIVATE_REVIEW_ENABLED` | Resumen de la revisión interna en el último informe de `grumphya.com` (ver abajo). **No encender sin confirmar antes que Grumphya consiente** | `false` | `false` |
 | `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED` | Consumidor de la cola V2 en el worker | `false` | `true` |
 | `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` | Procesador con navegador (solo con el consumidor activo) | `false` | `true` |
 | `DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED` | Observación tras rechazar (requiere navegador) | `false` | `true` |
@@ -226,3 +227,11 @@ aprobado. El aviso no tiene sello de conformidad y la nota no entra en
 rankings, comparativas ni medias. Spec: `agentic-guidelines/desarrollo-seguro/public-audit-v2-provisional-note-http.md`.
 Pendiente de decisión de producto: con observación incompleta el motor no
 calcula número, así que el aviso aparece sin cifra de nota.
+
+## Revisión interna de Grumphya (apagada)
+
+Con `DS_PUBLIC_AUDIT_V2_PRIVATE_REVIEW_ENABLED=true` (y la lectura V2 encendida), debajo del último informe V2 de
+`grumphya.com` aparece el día de la última revisión interna y un resultado global («Sin incidencias en lo revisado» o
+«Hay aspectos a mejorar»), indicados como datos que aporta y firma la propia Grumphya. No se publica ningún área,
+criterio ni detalle. Si la última ejecución no tiene un resultado completo de menos de 24 horas, no aparece nada.
+Ningún otro dominio ni informe anterior lo muestra. El informe antiguo (V1) no cambia.

@@ -1,0 +1,18 @@
+@use "../styles/report-tokens" as tk;
+
+.ds-audit-private-review {
+  padding: tk.$space-m max(tk.$space-s, calc((100% - #{tk.$content-width}) / 2));
+  background: var(--ds-surface);
+  border-top: 1px solid var(--ds-border);
+  color: var(--ds-text);
+  font: #{tk.$type-body}/1.6 tk.$font-text;
+  overflow-wrap: anywhere;
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0 0 tk.$space-xs;
+  }
+}

@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./private-review-reader": {
+      "types": "./dist/private-review-reader.d.ts",
+      "import": "./dist/private-review-reader.js"
+    },
     ".": {
       "types": "./dist/scan-store.d.ts",
       "import": "./dist/scan-store.js"

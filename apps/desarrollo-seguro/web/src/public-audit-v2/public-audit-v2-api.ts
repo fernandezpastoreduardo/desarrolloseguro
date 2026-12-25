@@ -1,5 +1,6 @@
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { normalizePublicAuditHostname } from "@desarrolloseguro/core/public-audit-hostname";
+import { parsePrivateReviewPublicV2, type PrivateReviewPublicV2 } from "@desarrolloseguro/core/private-review-public-v2";
 import { REPORT_API_PATH, takeEarlyReportResponse } from "../spa-boot/early-report-request.js";
 import { loadPublicAuditReportChunk } from "./report/load-report-chunk.js";
 import { readBoundedJson } from "./public-audit-v2-bounded-json.js";
@@ -10,6 +11,7 @@ const REPORT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[
 const MAX_REPORT_BYTES = 16 * 1024 * 1024;
 const MAX_HISTORY_BYTES = 64 * 1024;
 const HISTORY_LIMIT = 12;
+const MAX_PRIVATE_REVIEW_BYTES = 1024;
 const HISTORY_REQUIRED_KEYS = ["reportId", "hostname", "status", "completedAt", "score", "methodology"] as const;
 const HISTORY_OPTIONAL_KEYS = ["provisionalHttpNote"] as const;
 
@@ -68,6 +70,21 @@ export function createPublicAuditV2ReadApi(fetchImpl: typeof fetch = (...args) =
   }
 
   return {
+    /** `null` con 404: bandera apagada, informe que no es el último o sin resultado vigente. */
+    async loadPrivateReview(reportIdInput: string): Promise<PrivateReviewPublicV2 | null> {
+      const reportId = normalizeReportId(reportIdInput);
+      let input: unknown;
+      try {
+        input = await getJson(`${REPORT_API_PATH}${encodeURIComponent(reportId)}/private-review`, MAX_PRIVATE_REVIEW_BYTES);
+      } catch (error) {
+        if (error instanceof PublicAuditV2ReadApiError && error.status === 404) return null;
+        throw error;
+      }
+      const review = parsePrivateReviewPublicV2(input);
+      if (review === null) throw new PublicAuditV2ReadApiError("invalid_response");
+      return review;
+    },
+
     async loadHistory(hostnameInput: string): Promise<PublicAuditV2HistoryEntry[]> {
       const hostname = normalizeHostname(hostnameInput);
       const input = await getJson(

@@ -105,6 +105,8 @@ export * from "./internal-quality-observation.js";
 export * from "./internal-privacy-observation.js";
 export * from "./internal-audit-projection.js";
 export * from "./internal-audit-report.js";
+export * from "./private-review-public-v2-contract.js";
+export * from "./private-review-public-v2.js";
 export * from "./internal-audit-reader.js";
 export * from "./internal-audit-runner.js";
 export * from "./internal-audit-diagnostic.js";
