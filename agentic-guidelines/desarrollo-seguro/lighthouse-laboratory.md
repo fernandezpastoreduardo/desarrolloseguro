@@ -123,10 +123,11 @@ El informe V2 (`v2-report`) se mide con la cadena HTML, guion de arranque, paque
 
 ## Bloques del informe diferidos (LHREP, 2026-12-25)
 
-- El paquete del informe contiene el validador del contrato y el veredicto. Los bloques que van debajo (`report-block-registry`) forman otro paquete, que se pide después del primer pintado (dos fotogramas) y se revela de uno en uno, en tareas separadas. No se precarga desde el guion de arranque.
+- El paquete del informe contiene el validador del contrato y el veredicto. Los bloques que van debajo (`report-block-registry`) forman otro paquete, que se pide después del primer pintado (dos fotogramas y un margen de 100 ms; sin margen en una pestaña oculta) y se revela de uno en uno, en tareas separadas. No se precarga desde el guion de arranque.
 - El contenido y el orden finales son los mismos que pintando todo de una vez (`public-audit-report-deferred.spec.tsx`). Mientras faltan bloques, el contenedor lleva `aria-busy` y reserva una pantalla, así que el pie no se desplaza.
 - Si el paquete de los bloques no carga, el informe lo dice y ofrece volver a cargarlo.
 - Efecto medido (imagen de CI `v1.65.0-noble`, Chromium 1254, `--network none`): baja el TBT móvil de `v2-report`; no cambia de forma apreciable el LCP, que depende de cuándo se piden los datos.
+- El margen (LHM, 2026-12-25): sin él, la petición del paquete de los bloques a veces terminaba antes del LCP observado y la simulación de Lighthouse la sumaba a la cadena del LCP (móvil: unos 2,71 s o 2,86 s en lugar de 2,56 s).
 
 ## Interruptor de las páginas estáticas (D10)
 
