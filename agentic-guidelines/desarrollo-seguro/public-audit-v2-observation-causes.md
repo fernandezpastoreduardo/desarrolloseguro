@@ -75,8 +75,11 @@ navegación bloqueada», «... por tiempo agotado», «... por un fallo de red»
 
 - Cabeceras: la causa viaja por el canal existente. `checkpoints[].sourceCauses.headers` y `causes.headers` de
   las facts de captura; la medición `DS-HDR-01` del informe publicado (`deterministicMeasurements`) expone su
-  `causeCode`. No se añade una entrada nueva a `coverage.unobserved` por cabeceras (la cobertura de consentimiento y
-  la captura `DS-CAPTURE-01`, sección 4.1, son las únicas entradas de ese array). `diagnostics` mantiene `assessment_incomplete`.
+  `causeCode`. `diagnostics` mantiene `assessment_incomplete`. `coverage.unobserved` se compone así: con el consentimiento
+  incompleto, su entrada `DS-CONSENT-01` (sin entradas de checks); con el consentimiento resuelto, una entrada por check
+  determinista sin medir (`DS-DNS-01`, `DS-TLS-01`, `DS-HTTP-01`, `DS-HDR-01`; etapa `deterministic_checks`; causa de la
+  fuente), porque sin ellas la observación esencial quedaría incompleta sin hueco declarado y core rechaza el informe.
+  Con etapa de consentimiento publicada se añade además `DS-CAPTURE-01` (sección 4.1), en todos los casos y sin duplicar.
 - Consentimiento: `stages[consent].causeCode` y `coverage.unobserved[DS-CONSENT-01].causeCode` toman la causa pública
   de la sección 3.
 - El diagnóstico interno (`browserDiagnostic`, `consentDiagnosis`) conserva sus códigos cerrados y no se publica.

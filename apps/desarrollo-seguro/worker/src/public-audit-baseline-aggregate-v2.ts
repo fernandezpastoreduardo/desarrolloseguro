@@ -145,8 +145,13 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     observations: [],
     coverage: {
       observedControlIds: [],
+      // Toda observación esencial incompleta debe declarar su hueco (contrato de core). Con el consentimiento resuelto,
+      // el hueco son los checks deterministas no medidos; sin él, la entrada de consentimiento. La captura
+      // (DS-CAPTURE-01) se declara aparte cuando hay etapa de consentimiento publicada.
       unobserved: [
-        ...(consentComplete ? [] : [{ controlId: "DS-CONSENT-01", stage: "consent" as const, causeCode: consentCause }]),
+        ...(consentComplete
+          ? deterministicGapsOf(capture)
+          : [{ controlId: "DS-CONSENT-01", stage: "consent" as const, causeCode: consentCause }]),
         ...(consent === undefined ? [] : [captureGap]),
       ],
       essentialObservationStatus: essentialComplete ? "complete" : "incomplete",
@@ -247,6 +252,18 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
   }, createPublicAuditCausalValidationV1());
   return { run, captureFacts: runComposition.captureFacts, report };
+}
+
+const DETERMINISTIC_CONTROLS = [
+  ["dns", "DS-DNS-01"], ["tls", "DS-TLS-01"], ["http", "DS-HTTP-01"], ["headers", "DS-HDR-01"],
+] as const;
+
+/** Una entrada de cobertura por cada check determinista sin medir, con la causa cerrada de su fuente. */
+function deterministicGapsOf(capture: PublicAuditBaselineCaptureInputV2): PublicAuditRunV2["coverage"]["unobserved"] {
+  return DETERMINISTIC_CONTROLS.flatMap(([source, controlId]) => {
+    const measured = capture[source];
+    return measured.state === "observed" ? [] : [{ controlId, stage: "deterministic_checks" as const, causeCode: measured.cause }];
+  });
 }
 
 /**

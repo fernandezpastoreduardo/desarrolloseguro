@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import { resolve, join, dirname } from "node:path";
 import { homedir } from "node:os";
 import { pathToFileURL, fileURLToPath } from "node:url";
+import { buildLabClaim } from "./v2-lab-claim.mjs";
 
 // Dominios autorizados (memoria reference-authorized-test-domains.md, 2026-12-23). Cualquier otro se rechaza.
 const AUTHORIZED_DOMAINS = new Map([
@@ -232,14 +233,7 @@ try {
     cookiePolicyRead: flagsResolved.cookiePolicyRead,
     scoreV3: flagsResolved.scoreV3 ? { enabled: true, publishDimensions: process.env.DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED === "true" } : { enabled: false },
   });
-  const claim = {
-    jobId: `lab-${randomUUID()}`,
-    analysisId: randomUUID(),
-    hostname: domain,
-    profileVersion: "public-audit-v1",
-    targetUrl,
-    leaseToken: `lab-${randomUUID()}`,
-  };
+  const claim = buildLabClaim(domain, targetUrl);
   const outcome = await processor.execute(claim, controller.signal);
   result.outcome = outcome.outcome;
   result.failureCode = outcome.failureCode ?? null;

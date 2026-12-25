@@ -371,6 +371,42 @@ describe("assemblePublicAuditBaselineAggregateV2 con etapa de consentimiento (T5
     expect(report).not.toHaveProperty("consentStage");
     expect(report.status).toBe("incomplete");
   });
+
+  // El consentimiento resuelto con un check determinista sin medir dejaba la observación esencial incompleta y la
+  // cobertura sin ninguna entrada: el contrato la rechaza y el job acababa en `report_validation_failed`.
+  it.each([
+    ["dns", "dns_metadata_unavailable", "DS-DNS-01"],
+    ["tls", "tls_metadata_unavailable", "DS-TLS-01"],
+    ["headers", "headers_redirect_response_not_attributable", "DS-HDR-01"],
+  ] as const)("declares the gap when consent is resolved but the %s check is unavailable", (source, cause, controlId) => {
+    const { run, report } = withConsent(
+      completeCapture({ [source]: { state: "unavailable", cause } }),
+      { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" },
+    );
+
+    expect(run.coverage.essentialObservationStatus).toBe("incomplete");
+    expect(run.coverage.unobserved).toContainEqual({ controlId, stage: "deterministic_checks", causeCode: cause });
+    expect(report.coverage.unobserved).toContainEqual({
+      controlId, stage: "deterministic_checks", causeCode: cause, diagnosticCode: "assessment_incomplete",
+    });
+    expect(report.score.state).toBe("not_evaluable");
+  });
+
+  // Fusión INT6-5 + TYP: con etapa de consentimiento publicada, la captura DS-CAPTURE-01 se declara siempre, también
+  // cuando el consentimiento está resuelto y hay checks deterministas sin medir (sin duplicados).
+  it("declares both the unmeasured deterministic check and the capture gap when consent is resolved", () => {
+    const { run, report } = withConsent(
+      completeCapture({ headers: { state: "unavailable", cause: "headers_redirect_response_not_attributable" } }),
+      { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" },
+    );
+
+    const captureEntry = { controlId: "DS-CAPTURE-01", stage: "capture", causeCode: "capture_observation_incomplete" };
+    expect(run.coverage.unobserved).toEqual([
+      { controlId: "DS-HDR-01", stage: "deterministic_checks", causeCode: "headers_redirect_response_not_attributable" },
+      captureEntry,
+    ]);
+    expect(report.coverage.unobserved).toContainEqual(expect.objectContaining(captureEntry));
+  });
 });
 
 describe("assemblePublicAuditBaselineAggregateV2 TLS obsoleto (corte 3b-3, hallazgo A)", () => {
