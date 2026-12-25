@@ -14,6 +14,10 @@ const PURPOSES = [
   ["tracker.metricool.com", "metricool", "analytics", "https://help.metricool.com/en/article/use-of-cookies-in-metricool-6tkmt1/"],
   ["c.amazon-adsystem.com", "amazon-ads", "advertising", "https://github.com/amzn/ads-pao-amznjs-gtm-template"],
   ["sb.scorecardresearch.net", "comscore", "analytics", "https://www.scorecardresearch.com/Principle.aspx"],
+  ["experiences.newsroom.bi", "marfeel", "analytics", "https://www.marfeel.com/docs/analytics/sdk-integrations/cookies-used-by-marfeel"],
+  ["experiences.mrf.io", "marfeel", "analytics", "https://www.marfeel.com/docs/analytics/sdk-integrations/cookies-used-by-marfeel"],
+  ["marfeelexperiments1.mrf.io", "marfeel", "analytics", "https://www.marfeel.com/docs/analytics/sdk-integrations/cookies-used-by-marfeel"],
+  ["prd.jwpltx.com", "jw-player", "analytics", "https://docs.jwplayer.com/platform/docs/analytics-reference"],
   [
     "static.cloudflareinsights.com",
     "cloudflare-web-analytics",
@@ -30,11 +34,8 @@ describe("curated purposes with an official source attributable to the domain", 
   });
 
   it.each([
-    "prd.jwpltx.com",
     "www.google.com",
     "www.google.es",
-    "experiences.newsroom.bi",
-    "experiences.mrf.io",
   ])("%s has no attributable source and is not curated", (host) => {
     expect(classifyTrackerHost(host).origin).not.toBe("curated");
   });
