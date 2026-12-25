@@ -1,5 +1,5 @@
-import { render, screen, waitFor, cleanup } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { act, render, screen, waitFor, cleanup } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { lighthouseReportFixture } from "../lighthouse-report-fixture.js";
 import { DeferredReportBlocks } from "./deferred-report-blocks.js";
 import { PublicAuditReportView as ChunkReportView } from "./public-audit-report-chunk.js";
@@ -24,6 +24,21 @@ describe("informe con bloques diferidos", () => {
     expect(columns()).toHaveAttribute("aria-busy", "true");
     await complete();
     expect(columns().children.length).toBeGreaterThan(0);
+  });
+
+  // Dos fotogramas no bastan: la presentación llega después y la petición podía terminar antes del LCP (LHM).
+  it("no pide el paquete de los bloques hasta dar margen a que el veredicto se presente", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "requestAnimationFrame", "cancelAnimationFrame"] });
+    try {
+      const load = vi.fn(() => new Promise<never>(() => {}));
+      render(<DeferredReportBlocks report={lighthouseReportFixture()} load={load} />);
+      act(() => { vi.advanceTimersByTime(80); });
+      expect(load).not.toHaveBeenCalled();
+      act(() => { vi.advanceTimersByTime(120); });
+      expect(load).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("termina con el mismo contenido y el mismo orden que el informe pintado de una vez", async () => {
