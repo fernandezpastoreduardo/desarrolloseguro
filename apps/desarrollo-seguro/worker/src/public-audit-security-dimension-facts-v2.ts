@@ -25,6 +25,7 @@ import {
   type TransportHttpHomepageEvidenceV2,
   type TransportHstsPolicyEvidenceV2,
 } from "@desarrolloseguro/core";
+import { recognizeSessionCookieV1 } from "@desarrolloseguro/core/public-audit-recognized-session-cookies-v1";
 import type {
   CertificateFactV1,
   CookieFactV1,
@@ -94,9 +95,20 @@ export function projectSecurityDimensionFactsV2(input: SecurityDimensionFactsInp
 function cookiesObservation(input: SecurityDimensionFactsInputV2): ObservationV1<readonly CookieFactV1[]> {
   const beforeChoiceObserved = input.facts?.branches.some((branch) => branch.phases.some((entry) =>
     entry.phase === "before_consent" && entry.browserLoadComplete !== false)) === true;
-  const anyCookieBeforeChoice = input.evidence.some((row) => row.kind === "cookie" && row.phase === "before_consent");
-  if (beforeChoiceObserved && !anyCookieBeforeChoice) return { kind: "measured", fact: [] };
-  return notMeasured("rule_pending_decision");
+  if (!beforeChoiceObserved) return notMeasured("rule_pending_decision");
+  // Decisión 2026-12-25: solo cuentan las cookies de sesión o autenticación reconocidas en el catálogo técnico.
+  const found = new Map<string, CookieFactV1>();
+  for (const row of input.evidence) {
+    if (row.kind !== "cookie" || row.phase !== "before_consent") continue;
+    const recognized = recognizeSessionCookieV1(row.name);
+    if (recognized === null) continue;
+    found.set(`${row.hostname}|${row.name}`, {
+      domain: row.hostname, purpose: recognized.purpose, setOverHttps: true, secure: row.secure,
+      httpOnly: row.httpOnly,
+      sameSite: row.sameSite === "strict" ? "Strict" : row.sameSite === "lax" ? "Lax" : row.sameSite === "none" ? "None" : "absent",
+    });
+  }
+  return { kind: "measured", fact: [...found.values()] };
 }
 
 function notMeasured<T>(reason: NotMeasuredReasonV1): ObservationV1<T> {

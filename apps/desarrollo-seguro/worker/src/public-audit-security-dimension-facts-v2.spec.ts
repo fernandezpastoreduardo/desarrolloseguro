@@ -168,15 +168,29 @@ describe("proyección de hechos de seguridad V2 (SEC2, I2)", () => {
     expect(result.applicable).toBe(5);
   });
 
-  it("C6: con cookies antes de elegir, o sin la fase observada, sigue sin medir hasta clasificar su finalidad", () => {
-    const observed = { branches: [{ branch: "reject", phases: [{ phase: "before_consent", browserLoadComplete: true }] }] } as never;
+  const observedFacts = { branches: [{ branch: "reject", phases: [{ phase: "before_consent", browserLoadComplete: true }] }] } as never;
+  const cookieRow = (name: string, flags: Record<string, unknown> = {}) => ({
+    kind: "cookie", evidenceRef: name, phase: "before_consent", checkpoint: "initial", branch: "reject", hostname: "www.example.org",
+    name, secure: true, httpOnly: true, sameSite: "lax", ...flags,
+  }) as unknown as Evidence;
+
+  it("C6: sin fase observada con la carga completa sigue sin medir", () => {
     const incomplete = { branches: [{ branch: "reject", phases: [{ phase: "before_consent", browserLoadComplete: false }] }] } as never;
-    const cookie = { kind: "cookie", evidenceRef: "c1", phase: "before_consent", checkpoint: "initial", branch: "reject" } as unknown as Evidence;
-    for (const input of [
-      { evidence: [cookie], facts: observed }, { evidence: [], facts: incomplete }, { evidence: [] },
-    ]) {
+    for (const input of [{ evidence: [cookieRow("PHPSESSID")], facts: incomplete }, { evidence: [] }]) {
       const result = evaluatePublicAuditSecurityDimensionV1(projectSecurityDimensionFactsV2(input), true);
       expect(result.controls.find((row) => row.control === "C6")).toMatchObject({ status: "not_measured", reason: "rule_pending_decision" });
     }
+  });
+
+  it("C6: solo cuentan las cookies reconocidas; sin ninguna el control no aplica", () => {
+    const result = evaluatePublicAuditSecurityDimensionV1(projectSecurityDimensionFactsV2({
+      evidence: [cookieRow("ServerID", { secure: false, httpOnly: false, sameSite: "unspecified" })], facts: observedFacts }), true);
+    expect(result.controls.find((row) => row.control === "C6")).toMatchObject({ status: "not_applicable" });
+  });
+
+  it("C6: una sesión reconocida sin HttpOnly resta 3", () => {
+    const result = evaluatePublicAuditSecurityDimensionV1(projectSecurityDimensionFactsV2({
+      evidence: [cookieRow("ASP.NET_SessionId", { httpOnly: false })], facts: observedFacts }), true);
+    expect(result.controls.find((row) => row.control === "C6")).toMatchObject({ status: "accredited", penalty: 3 });
   });
 });

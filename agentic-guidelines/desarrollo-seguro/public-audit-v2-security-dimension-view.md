@@ -68,3 +68,13 @@ Controles que quedaban sin medir aunque la sonda los tenía, y su conexión:
 - **C6 (cookies).** Sin ninguna cookie antes de elegir y con la fase observada completa, C6 no aplica y sale del denominador (spec, anexo, fila C6). Con cookies sigue sin medir (`rule_pending_decision`): falta decidir cómo se clasifica una cookie como de sesión, autenticación o identificación.
 - **P3 (privacidad).** Con la etapa de consentimiento «no aplica» no hay rechazo cuyo identificador medir: P3 sale del total (dictamen 37 §8, parte no aplicable no afecta a la completitud). El peso de la dimensión (35) no cambia.
 - **Texto de CSP.** El hallazgo `security_header_csp_absent` usa el literal del dictamen C.bis: «Deficiencia técnica leve: no se observó una política CSP aplicable en la respuesta examinada.» Mostrar que existe una CSP que solo limita marcos exige un hecho de cabecera nuevo (cspPresent) en unos 20 archivos; pendiente de aprobación.
+
+## C6: solo cookies de sesión reconocidas (decisión del desarrollador, 2026-12-25)
+
+C6 evalúa únicamente las cookies de sesión o autenticación reconocidas en el catálogo técnico
+`core/src/public-audit-recognized-session-cookies-v1.ts` (PHPSESSID, ASP.NET_SessionId, JSESSIONID, laravel_session,
+connect.sid, sessionid de Django, WordPress/WooCommerce, Drupal, etc.), cada una con la cita de su documentación oficial.
+Una cookie no reconocida no se evalúa ni penaliza. Sin ninguna reconocida, C6 sale del denominador y la nota puede ser
+definitiva. Las restas no cambian (Secure 5, HttpOnly 3, SameSite 3, techo 15). El texto por atributo ausente está en
+`SESSION_COOKIE_ADVICE_V1`. Pendiente: hallazgos publicados por cookie (aún no existen) y CSP/HSTS/Referrer en tres estados,
+mismo sitio con dominio registrable y host/estado en las cabeceras.

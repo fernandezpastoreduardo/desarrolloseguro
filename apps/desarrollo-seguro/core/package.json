@@ -124,6 +124,10 @@
       "types": "./dist/public-audit-published-security-dimension-v1.d.ts",
       "import": "./dist/public-audit-published-security-dimension-v1.js"
     },
+    "./public-audit-recognized-session-cookies-v1": {
+      "types": "./dist/public-audit-recognized-session-cookies-v1.d.ts",
+      "import": "./dist/public-audit-recognized-session-cookies-v1.js"
+    },
     "./public-audit-security-dimension-v1": {
       "types": "./dist/public-audit-security-dimension-v1.d.ts",
       "import": "./dist/public-audit-security-dimension-v1.js"
