@@ -58,6 +58,10 @@ export function TransparencyBlock({ model }: { model: TransparencyModel }) {
           </ul>
         )}
         {model.capNote === null ? null : <p className="ds-transparency__note">{model.capNote}</p>}
+        {model.measured.length === 0 || model.state === "not-applicable" ? null : <>
+          <p className="ds-transparency__note">{COPY.measuredTitle}</p>
+          <ul className="ds-transparency__unmeasured">{model.measured.map((name) => <li key={name}>{name}</li>)}</ul>
+        </>}
         {model.unmeasured.length === 0 || model.state === "not-applicable" ? null : <>
           <p className="ds-transparency__note">{COPY.unmeasuredTitle}</p>
           <ul className="ds-transparency__unmeasured">

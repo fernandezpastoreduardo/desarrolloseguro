@@ -139,8 +139,9 @@ describe("sin nada que medir y señales sin exponer (lote 11)", () => {
   it("sin aviso ni socios no hay un 100: «no aplica»; lo que sí falla se puntúa", () => {
     expect(calculatePublicAuditTransparencyV1(withoutMechanism({ code: "TR-A1", state: "not_detected" })))
       .toMatchObject({ score: null, notApplicable: true });
-    expect(calculatePublicAuditTransparencyV1(withoutMechanism({ code: "TR-A1", state: "detected" })))
-      .toMatchObject({ score: 80, notApplicable: false });
+    const measured = withoutMechanism({ code: "TR-A1", state: "detected" })
+      .map((signal) => signal.code === "TR-A2" ? { code: signal.code, state: "not_detected" as const } : signal);
+    expect(calculatePublicAuditTransparencyV1(measured)).toMatchObject({ score: 80, notApplicable: false });
   });
 
   it("con el aviso y los socios sin medir tampoco hay un 100", () => {
@@ -154,5 +155,25 @@ describe("sin nada que medir y señales sin exponer (lote 11)", () => {
     expect(() => parsePublicAuditTransparencyMeasurementV1(input("not_measured"))).not.toThrow();
     expect(() => parsePublicAuditTransparencyMeasurementV1(input("detected"))).toThrow();
     expect(() => parsePublicAuditTransparencyMeasurementV1(input("not_detected"))).toThrow();
+  });
+});
+
+describe("nota solo con la mitad de lo aplicable medido (decisión del 2026-12-25)", () => {
+  const codes = PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1;
+  const withMeasured = (count: number, na = 0) => codes.map((code, index) => index < na
+    ? { code, state: "not_applicable" as const }
+    : { code, state: index < na + count ? "not_detected" as const : "not_measured" as const });
+
+  it("7 de 14 da nota y 6 de 14 no; lo que no aplica sale del total", () => {
+    const enough = (count: number, na: number) => calculatePublicAuditTransparencyV1(withMeasured(count, na));
+    // Las señales del aviso son de B y C: a partir de la quinta hay alguna medida.
+    expect(enough(7, 0)).toMatchObject({ score: 100, coverage: { resolved: 7, total: 14 } });
+    expect(enough(6, 0)).toMatchObject({ score: null, coverage: { resolved: 6, total: 14 } });
+    expect(enough(5, 4)).toMatchObject({ score: 100, coverage: { resolved: 5, total: 10 } });
+  });
+
+  it("una resta acreditada con menos cobertura se conserva sin cifra", () => {
+    const result = calculatePublicAuditTransparencyV1(signals({ "TR-B4": hit("TR-B4") }, "not_measured"));
+    expect(result).toMatchObject({ score: null, applied: ["TR-B4"] });
   });
 });

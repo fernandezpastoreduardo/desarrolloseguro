@@ -19,8 +19,9 @@ describe("presentador de Transparencia (spec TR1)", () => {
 
     // A3 10 + aviso y socios (B 40 + C 25, techo conjunto 45).
     expect(model).toMatchObject({
-      score: "45 de 100", provisional: true, state: "incomplete", coverage: "10 de 14 comprobaciones resueltas.",
-      partnerLines: ["Socios en el panel del aviso: 812.", "Socios en la señal TCF del sitio: 790."],
+      score: "45 de 100", provisional: true, state: "incomplete", coverage: "10 de 14 comprobaciones aplicables medidas.",
+      partnerLines: ["Socios en el panel del aviso: 812.", "Socios en la señal TCF del sitio: 790.",
+        "El aviso y la lista técnica dan cifras distintas. Contamos la que el aviso enseña a quien visita la web."],
       notes: ["La lista puede estar incompleta: no tenemos información de 3 de 812 socios."],
       source: expect.stringContaining("copia de la lista de proveedores"),
     });
@@ -75,7 +76,8 @@ describe("presentador de Transparencia: socios y pago", () => {
 
 describe("presentador de Transparencia: procedencia de la cifra de socios", () => {
   it.each([
-    [{ panel: 812, tcfString: 790 }, ["Socios en el panel del aviso: 812.", "Socios en la señal TCF del sitio: 790."]],
+    [{ panel: 812, tcfString: 790 }, ["Socios en el panel del aviso: 812.", "Socios en la señal TCF del sitio: 790.",
+      "El aviso y la lista técnica dan cifras distintas. Contamos la que el aviso enseña a quien visita la web."]],
     [{ panel: null, tcfString: 790 }, ["Socios en la señal TCF del sitio: 790."]],
     [{ panel: 812, tcfString: null }, ["Socios en el panel del aviso: 812."]],
   ])("%j dice de dónde sale cada cifra", (partnerCounts, lines) => {
@@ -89,9 +91,9 @@ describe("presentador de Transparencia: qué restó, qué no se midió y «no ap
   it("cada señal dice cuánto resta y lo no medido aparece como «No medido» sin restar", () => {
     const model = selectTransparency(report(TRANSPARENCY_CASES.full()))!;
 
-    expect(model.signals.find(({ code }) => code === "TR-C1")!.points).toBe("Resta 20 puntos.");
+    expect(model.signals.find(({ code }) => code === "TR-C1")!.points).toBe("Resta 30 puntos.");
     expect(model.signals.find(({ code }) => code === "TR-C2")!.points).toBe("Resta 5 puntos.");
-    expect(model.capNote).toBe("Las señales suman 75 puntos; por los máximos de cada grupo se restan 55.");
+    expect(model.capNote).toBe("Las señales suman 85 puntos; por los máximos de cada grupo se restan 55.");
     expect(model.unmeasured).toEqual([
       "No se ofrece un rechazo claro", "Publicidad o seguimiento tras elegir solo lo funcional",
       "Identificación del responsable en el aviso", "Para qué se usan los datos",
@@ -110,9 +112,9 @@ describe("presentador de Transparencia: qué restó, qué no se midió y «no ap
 describe("presentador de Transparencia: literales de los dictámenes 43 y 46", () => {
   const statement = (count: number) => `El sitio declara ${count} socios en su gestor de consentimiento. No conocemos un número máximo fijado por la normativa. Cuantos más destinatarios se incluyen, más difícil puede resultar comprender de forma específica a quiénes alcanza la elección del usuario. Esta observación es informativa y no determina por sí sola la validez del consentimiento.`;
 
-  it("§8: con la cifra declarada, reste o no (la menor si difieren)", () => {
+  it("§8: con la cifra declarada, reste o no (la del aviso si difieren)", () => {
     expect(selectTransparency(report(TRANSPARENCY_CASES.clean()))!.partnerStatement).toBe(statement(3));
-    expect(selectTransparency(report(TRANSPARENCY_CASES.full()))!.partnerStatement).toBe(statement(790));
+    expect(selectTransparency(report(TRANSPARENCY_CASES.full()))!.partnerStatement).toBe(statement(812));
     expect(selectTransparency(report(TRANSPARENCY_CASES.none()))!.partnerStatement).toBeNull();
   });
 
@@ -126,5 +128,20 @@ describe("presentador de Transparencia: literales de los dictámenes 43 y 46", (
   it("#46: las dos señales del botón de solo técnicas", () => {
     expect(copy.TRANSPARENCY_SIGNAL_TEXTS["TR-B5"]).toBe("El aviso no ofrecía una opción denominada «Rechazar».");
     expect(copy.TRANSPARENCY_SIGNAL_TEXTS["TR-B6"]).toBe("Después de seleccionar «Solo cookies técnicas», se observaron tecnologías de seguimiento o publicidad que continuaron instalándose o transmitiéndose. Este resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.");
+  });
+});
+
+describe("presentador de Transparencia: sin cobertura suficiente", () => {
+  it("«Sin nota», con el hecho y lo que restaría, lo medido y lo que falta", () => {
+    const measurement = TRANSPARENCY_CASES.none();
+    measurement.signals = measurement.signals.map((signal) => signal.code === "TR-B4"
+      ? { code: "TR-B4", state: "detected" }
+      : signal.code === "TR-A1" ? { code: "TR-A1", state: "not_detected" } : signal);
+    const model = selectTransparency(report(measurement))!;
+
+    expect(model).toMatchObject({ score: "Sin nota", capNote: null, coverage: "2 de 14 comprobaciones aplicables medidas." });
+    expect(model.signals.map(({ points }) => points)).toEqual(["Restaría 25 puntos."]);
+    expect(model.measured).toEqual(["Enlace a la política de privacidad"]);
+    expect(model.unmeasured).toHaveLength(12);
   });
 });

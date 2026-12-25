@@ -40,7 +40,7 @@ export const TRANSPARENCY_CASES = {
     "TR-A3": { code: "TR-A3", state: "detected" },
     "TR-B1": { code: "TR-B1", state: "detected", clicks: { accept: 1, reject: 3, rejectOnFirstLayer: false } },
     "TR-B2": { code: "TR-B2", state: "detected", count: 4 },
-    "TR-C1": { code: "TR-C1", state: "detected", count: 790 },
+    "TR-C1": { code: "TR-C1", state: "detected", count: 812 },
     "TR-C2": { code: "TR-C2", state: "detected", count: 1 },
     "TR-D1": unmeasured("TR-D1"), "TR-D2": unmeasured("TR-D2"),
   }, EVERY_CATEGORY),

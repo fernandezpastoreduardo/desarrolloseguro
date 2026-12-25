@@ -128,15 +128,17 @@ export function calculatePublicAuditTransparencyV1(
   const subtracted = sumOf(false) + Math.min(sumOf(true), group.ceiling);
   const seen = ({ state }: PublicAuditTransparencySignalV1): boolean => state === "detected" || state === "not_detected";
   const ofNotice = (code: PublicAuditTransparencySignalCodeV1): boolean => /^TR-[BC]/u.test(code);
-  const observed = signals.some(seen);
   const noticeObserved = signals.some((signal) => ofNotice(signal.code) && seen(signal));
-  const resolved = signals.filter(({ state }) => state !== "not_measured").length;
+  // Nota solo con al menos la mitad de lo aplicable medido; lo que no puede existir sale del total.
+  const applicable = signals.filter(({ state }) => state !== "not_applicable").length;
+  const measured = signals.filter(seen).length;
+  const enough = measured > 0 && measured * 2 >= applicable;
   return {
     // Nunca un 100 por no haber qué medir: sin restas, hace falta haber observado el aviso o los socios.
-    score: observed && (subtracted > 0 || noticeObserved) ? 100 - subtracted : null,
+    score: enough && (subtracted > 0 || noticeObserved) ? 100 - subtracted : null,
     notApplicable: subtracted === 0 && signals.filter(({ code }) => ofNotice(code)).every(({ state }) => state === "not_applicable"),
-    provisional: resolved < signals.length,
-    coverage: { resolved, total: signals.length },
+    provisional: measured < applicable,
+    coverage: { resolved: measured, total: applicable },
     applied,
   };
 }

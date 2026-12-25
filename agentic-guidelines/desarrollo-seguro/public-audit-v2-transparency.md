@@ -50,6 +50,8 @@ Sustituyen, donde difieran, a las decisiones anteriores.
     - **`TR-B5` (no hay un rechazo claro) y `TR-B6` (tras pulsar «solo lo funcional» siguen activas tecnologías de publicidad o seguimiento):** dos señales distintas dentro de los techos. `TR-B6` solo si quedan esas tecnologías y se redacta como hecho, sin juicio. El motor aún no expone el dato (lo implementa otra rama): solo «no medida», sin puntos fijados.
     - Literales definitivos en pantalla: dictamen #43 §8 (socios, siempre que haya cifra), §10 (fuente de la lista con fecha, cuando se leyó), §3 (pago; la frase sobre «Configurar» no se usa porque no se observa) y #46 (solo técnicas). Los tramos 250/500/800 son «criterio interno de transparencia». La decisión belga 21/2022 no se cita en pantalla.
     - `TR-A1` (ajuste tras los laboratorios, 2026-12-25): un enlace «Protección de datos» cuenta como enlace a la política; si no lo hay pero sí un texto legal (aviso legal, términos, RGPD) que no se abre, queda «no medida» en vez de afirmar que falta.
+27. (2026-12-25, central) **Nota solo con al menos la mitad de las señales aplicables medidas** (las «no aplica» salen del total). Por debajo, «Sin nota», con lo medido y lo que falta; una resta acreditada se muestra como hecho con lo que restaría, sin cifra.
+28. (misma fecha, central) Para los socios **manda la cifra que el aviso enseña a la persona**; la de la lista técnica (cadena TCF) se muestra en el detalle explicando la diferencia. Sustituye a «resta la menor» de la decisión 25.
 
 ## Estado de la implementación
 
@@ -64,7 +66,7 @@ Sustituyen, donde difieran, a las decisiones anteriores.
   - `TR-B2`: solo las casillas visibles en la primera capa; no se abre el panel.
   - `TR-B3`: solo con un aceptar y un rechazar en la primera capa. Se compara a 390 y 1440 px en la carga inicial (cambiando el tamaño, sin recargar) y, solo si ahí hay diferencia, en **una única carga adicional**. «Texto frente a botón» es un rechazo sin fondo ni borde frente a un aceptar con ellos.
   - `TR-B4`: se detecta si la primera capa ofrece pagar y no ofrece rechazar (dato de `consentNotice`). Es **más amplio** que las condiciones del dictamen #7/#8 (pago y aceptación en el mismo mecanismo, sin alternativa gratuita en el recorrido): no se mira el panel. No pulsa nunca el botón de pago.
-  - `TR-C1`: cifra del aviso o de la cadena TC; si difieren, la menor.
+  - `TR-C1`: la cifra del aviso; sin ella, la de la cadena TC (decisión 28).
   - `TR-A3` y `TR-A4`: solo se acredita la presencia de un control del aviso que ofrece la lista; la ausencia queda «no medida».
   - `TR-B1`: solo lo visible en la primera capa. Sin botón de rechazo, con «configurar» y sin ningún texto visible que suene a rechazo, se detecta con «Aceptar: 1 clic. Rechazar no está en la primera capa.» (**texto propuesto, pendiente de aprobación**). Los clics hasta rechazar no se cuentan.
   - `TR-C2`: según la copia leída.

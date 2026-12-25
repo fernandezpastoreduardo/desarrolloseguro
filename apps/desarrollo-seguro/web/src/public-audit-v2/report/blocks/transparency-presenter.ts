@@ -33,6 +33,8 @@ export type TransparencyModel = {
   provisional: boolean;
   coverage: string;
   signals: { code: string; title: string; text: string; points: string }[];
+  /** Comprobaciones medidas sin incidencias, por su nombre. */
+  measured: string[];
   /** Comprobaciones sin medir, por su nombre: no restan. */
   unmeasured: string[];
   /** Solo cuando los máximos de grupo recortan la suma de las señales. */
@@ -73,13 +75,14 @@ function partnerLines({ partnerCounts: { panel, tcfString } }: PublicAuditTransp
   return [
     ...(panel === null ? [] : [COPY.panelPartners(panel)]),
     ...(tcfString === null ? [] : [COPY.stringPartners(tcfString)]),
+    ...(panel === null || tcfString === null ? [] : [COPY.partnersDiffer]),
   ];
 }
 
-/** La menor de las cifras conocidas: la misma que puede restar. */
+/** La cifra que el aviso enseña, o la de la cadena TC si no enseña ninguna: la misma que puede restar. */
 function partnerStatement({ partnerCounts: { panel, tcfString } }: PublicAuditTransparencyDeclarationV1): string | null {
   const counts = [panel, tcfString].filter((count): count is number => count !== null && count > 0);
-  return counts.length === 0 ? null : COPY.partnerStatement(Math.min(...counts));
+  return counts.length === 0 ? null : COPY.partnerStatement(counts[0]!);
 }
 
 function listNotes({ listStatus, list }: PublicAuditTransparencyDeclarationV1): string[] {
@@ -108,13 +111,14 @@ export function selectTransparency(report: PublicAuditReport): TransparencyModel
     state: result.notApplicable ? "not-applicable"
       : result.score === null ? "not-measured" : result.provisional ? "incomplete" : "measured",
     score: result.notApplicable ? COPY.notApplicable : result.score === null ? COPY.noScore : COPY.score(result.score),
+    measured: signals.filter(({ state }) => state === "not_detected").map(({ code }) => TRANSPARENCY_CHECK_NAMES[code]),
     unmeasured: signals.filter(({ state }) => state === "not_measured").map(({ code }) => TRANSPARENCY_CHECK_NAMES[code]),
     capNote: result.score !== null && sum > 100 - result.score ? COPY.capNote(sum, 100 - result.score) : null,
     provisional: result.score !== null && result.provisional,
     coverage: COPY.coverage(result.coverage.resolved, result.coverage.total),
     signals: applied.map((signal) => ({
       code: signal.code, title: TRANSPARENCY_SIGNAL_TITLES[signal.code], text: signalText(signal),
-      points: COPY.subtracts(publicAuditTransparencySignalPointsV1(signal)),
+      points: (result.score === null ? COPY.wouldSubtract : COPY.subtracts)(publicAuditTransparencySignalPointsV1(signal)),
     })),
     data: categories(["data"]),
     actions: categories(["feature", "special_feature"]),

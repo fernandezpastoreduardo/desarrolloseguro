@@ -147,11 +147,11 @@ describe("medición de Transparencia: A2, B2, B3 y número del panel", () => {
     expect(parsePublicAuditTransparencyMeasurementV1(result)).toEqual(result);
   });
 
-  it("TR-C1 usa la cifra menor y con 250 o menos no detecta", () => {
+  it("TR-C1 usa la cifra que el aviso enseña; sin ella, la de la cadena TC", () => {
     const notice = [...both.controlNodes, control("Ver nuestros 889 socios")];
-    const lower = readPublicAuditV2Transparency(facts({ controlNodes: notice, tcString: transparencyTestTcString([755]) }));
-    expect(lower.declaration!.partnerCounts).toEqual({ panel: 889, tcfString: 1 });
-    expect(lower.signals.find(({ code }) => code === "TR-C1")!.state).toBe("not_detected");
+    const both889 = readPublicAuditV2Transparency(facts({ controlNodes: notice, tcString: transparencyTestTcString([755]) }));
+    expect(both889.declaration!.partnerCounts).toEqual({ panel: 889, tcfString: 1 });
+    expect(both889.signals.find(({ code }) => code === "TR-C1")).toEqual({ code: "TR-C1", state: "detected", count: 889 });
     expect(signal({ controlNodes: [...both.controlNodes, control("250 socios")] }, "TR-C1")!.state).toBe("not_detected");
     expect(signal(both, "TR-C1")!.state).toBe("not_measured");
   });

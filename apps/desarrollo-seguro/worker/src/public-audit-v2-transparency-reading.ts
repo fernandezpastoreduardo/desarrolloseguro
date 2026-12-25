@@ -136,11 +136,10 @@ export function markPublicAuditV2TransparencyWithoutMechanism(
   };
 }
 
-/** Si el aviso y la cadena TC dan cifras distintas, la menor: nunca se resta por la mayor de dos cifras en duda. */
+/** Manda la cifra que el aviso enseña a la persona; la de la cadena TC solo cuenta si el aviso no da ninguna. */
 function declaredPartnerCount(declaration: PublicAuditTransparencyDeclarationV1 | null): number | null {
-  const counts = [declaration?.partnerCounts.panel, declaration?.partnerCounts.tcfString]
-    .filter((count): count is number => typeof count === "number" && count > 0);
-  return counts.length === 0 ? null : Math.min(...counts);
+  const { panel = null, tcfString = null } = declaration?.partnerCounts ?? {};
+  return [panel, tcfString].find((count): count is number => count !== null && count > 0) ?? null;
 }
 
 /** La cifra del aviso se publica aunque no haya cadena TC: entonces la declaración por socio no se pudo leer. */
