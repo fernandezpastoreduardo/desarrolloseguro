@@ -156,16 +156,17 @@ type RawSnapshot = { htmlLang: string | null; title: string | null; elements: Ra
 type CdpNode = { nodeName: string; backendNodeId: number; attributes?: string[] };
 type CdpAxValue = { value?: string; sources?: CdpAxSource[] };
 type CdpAxSource = { type?: string; attribute?: string; nativeSource?: string; superseded?: boolean; value?: unknown };
-type CdpAxNode = { backendDOMNodeId?: number; name?: CdpAxValue };
+type CdpAxNode = { backendDOMNodeId?: number; ignored?: boolean; name?: CdpAxValue };
 
 /**
  * Lee la página y la vincula con CDP. Si el DOM cambia entre la lectura y el enlace (un script de la página inserta o
  * quita un elemento), la discrepancia se relee hasta `DOM_READ_ATTEMPTS` veces (H5); solo si persiste, la carga falla
  * con el diagnóstico de la última lectura.
  */
-async function readSnapshot(page: Page, cdp: CDPSession): Promise<AccessibilityPageSnapshotV1> {
+export async function readSnapshot(page: Page, cdp: CDPSession): Promise<AccessibilityPageSnapshotV1> {
   await cdp.send("DOM.enable");
   await cdp.send("Accessibility.enable");
+  await page.evaluate(UNBLOCK_NOTICE_EXPRESSION);
   let lastError: unknown;
   for (let attempt = 0; attempt < DOM_READ_ATTEMPTS; attempt += 1) {
     const raw = (await page.evaluate(READ_PAGE_EXPRESSION)) as RawSnapshot;
@@ -185,7 +186,7 @@ function isDomMismatch(error: unknown): boolean {
   return error instanceof Error && error.message.startsWith(DOM_MISMATCH_PREFIX);
 }
 
-function snapshotOf(
+export function snapshotOf(
   raw: RawSnapshot,
   backendIds: readonly number[],
   names: Map<number, CdpAxNode>,
@@ -197,17 +198,44 @@ function snapshotOf(
       tag: element.tag,
       position,
       attributes: element.attributes,
-      hidden: element.hidden,
+      hidden: element.hidden || isExcludedFromAccessibilityTree(element.tag, ax),
       accessibleName: ax?.name?.value !== undefined && ax.name.value.length > 0 ? ax.name.value : null,
       nameSource: nameSourceOf(ax?.name),
     };
+  });
+  let needing = 0;
+  let exposed = 0;
+  raw.elements.forEach((element, position) => {
+    if (element.hidden || !needsTreeNode(element)) return;
+    needing += 1;
+    const backendId = backendIds[position];
+    if (!isExcludedFromAccessibilityTree(element.tag, backendId === undefined ? undefined : names.get(backendId))) exposed += 1;
   });
   return {
     observation: { status: "observed" },
     htmlLang: raw.htmlLang,
     title: raw.title,
     elements,
+    ...(needing > 0 && exposed / needing < TREE_COVERAGE_MIN ? { treeUnavailable: true } : {}),
   };
+}
+
+/** Fracción mínima de candidatos visibles que deben estar en el árbol de accesibilidad para evaluar nombres. */
+export const TREE_COVERAGE_MIN = 0.5;
+
+/**
+ * Candidatos visibles que las comprobaciones de nombre esperan encontrar en el árbol: imágenes con alternativa (no
+ * decorativas), campos, enlaces con destino y botones. Un `alt` vacío o `role=presentation` es decorativo a propósito.
+ */
+function needsTreeNode(element: RawElement): boolean {
+  const { tag, attributes } = element;
+  const role = (attributes.role ?? "").trim().toLowerCase();
+  if (role === "presentation" || role === "none") return false;
+  if (tag === "img") return attributes.alt !== "";
+  if (tag === "input") return !["hidden", "submit", "button", "reset", "image"].includes((attributes.type ?? "text").toLowerCase());
+  if (tag === "textarea" || tag === "select" || tag === "button") return true;
+  if (tag === "a") return attributes.href !== undefined;
+  return role === "button" || role === "link";
 }
 
 /**
@@ -243,6 +271,38 @@ async function accessibleNamesByBackendId(cdp: CDPSession): Promise<Map<number, 
   }
   return byId;
 }
+
+/**
+ * Un elemento que Chromium excluye del árbol de accesibilidad (`ignored`) no se expone a una tecnología de apoyo: un fondo
+ * inerte tras un diálogo modal, `aria-hidden`, un `img` con `alt` vacío. No tiene nombre porque no se anuncia, no porque
+ * falte; se trata como oculto. Un elemento sin nodo en el árbol tampoco se anuncia (el fondo de un diálogo modal ni
+ * siquiera aparece). `meta` nunca está en el árbol. Si menos de la mitad de los candidatos visibles tiene nodo, el
+ * árbol no es utilizable y las comprobaciones de nombre quedan no evaluables (`snapshotOf`), nunca favorables.
+ */
+function isExcludedFromAccessibilityTree(tag: string, ax: CdpAxNode | undefined): boolean {
+  return tag !== "meta" && (ax === undefined || ax.ignored === true);
+}
+
+/**
+ * Última lectura de una carga desechable: un aviso abierto como diálogo modal vuelve inerte el resto de la página y el
+ * navegador lo saca del árbol de accesibilidad. Sin pulsar nada del aviso, el `<dialog>` modal pasa a no modal
+ * (`close()` y `show()`) y se retiran `inert` y `aria-hidden` de los contenedores hermanos de su rama. El contexto se cierra
+ * al terminar la carga: nada de esto alcanza a las cookies, al consentimiento ni al rendimiento medidos en otras etapas.
+ */
+const UNBLOCK_NOTICE_EXPRESSION = `(() => {
+  const dialogs = Array.from(document.querySelectorAll("dialog[open], [role=dialog][aria-modal=true], [role=alertdialog]"));
+  for (const dialog of dialogs) {
+    if (dialog.localName === "dialog" && dialog.matches(":modal")) { dialog.close(); dialog.show(); }
+    for (let node = dialog; node !== null && node.parentElement !== null; node = node.parentElement) {
+      for (const sibling of Array.from(node.parentElement.children)) {
+        if (sibling === node) continue;
+        sibling.removeAttribute("inert");
+        if (sibling.getAttribute("aria-hidden") === "true") sibling.removeAttribute("aria-hidden");
+      }
+    }
+  }
+  return dialogs.length;
+})()`;
 
 const ATTRIBUTE_NAME_SOURCES: ReadonlySet<string> = new Set(["alt", "aria-label", "aria-labelledby", "title", "placeholder"]);
 
