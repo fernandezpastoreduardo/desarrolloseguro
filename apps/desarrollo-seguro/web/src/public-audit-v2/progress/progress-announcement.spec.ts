@@ -52,4 +52,12 @@ describe("buildProgressMeta", () => {
     const done = presentProgress(job({ state: "complete", progress: null, finishedAt: "2026-12-19T10:03:00.000Z", reportId: "0b6c1f9e-2a41-4c5d-8e3f-9a7b6c5d4e3f" }), NOW);
     expect(buildProgressMeta(done, "finished", "UTC")).toBe("Empezó a las 10:01 · terminó a las 10:03 · duró 2 min 00 s");
   });
+
+  it("en cola anuncia el número de análisis por delante solo cuando cambia", () => {
+    const queued = (queueAhead: number) => buildProgressAnnouncement(presentProgress(job({ progress: null, state: "queued", startedAt: null, queueAhead }), NOW), "active");
+    expect(queued(3)).toBe("example.com: En cola. Hay 3 análisis por delante.");
+    expect(queued(3)).toBe(queued(3));
+    expect(queued(1)).toBe("example.com: En cola. Hay 1 análisis por delante.");
+    expect(queued(0)).toBe("example.com: En cola. Eres el siguiente.");
+  });
 });

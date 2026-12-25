@@ -162,7 +162,9 @@ function parseSignal(input: unknown, code: PublicAuditTransparencySignalCodeV1):
   const state = isRecord(input) ? input.state : null;
   if (!isOneOf(PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_STATES_V1, state)) invalid();
   if ((PUBLIC_AUDIT_TRANSPARENCY_UNEXPOSED_CODES_V1 as readonly string[]).includes(code) &&
-      state !== "not_measured" && state !== "not_applicable") invalid();
+      state !== "not_measured" && state !== "not_applicable" &&
+      // `TR-B5` ya se puede descartar: hay rechazo claro cuando la primera capa lo ofrece.
+      !(code === "TR-B5" && state === "not_detected")) invalid();
   const detail = state !== "detected" ? null : code === "TR-B1" ? "clicks" : code === "TR-B2" || code === "TR-C1" || code === "TR-C2" ? "count" : null;
   const value = record(input, detail === null ? ["code", "state"] : ["code", "state", detail]);
   if (value.code !== code) invalid();

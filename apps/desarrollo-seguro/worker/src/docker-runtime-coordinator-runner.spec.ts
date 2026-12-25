@@ -964,6 +964,61 @@ describe("createDockerRuntimeCoordinatorRunner", () => {
   });
 });
 
+describe("observación de privacidad de la V1 y etapa de red de la V2 (mac/tiempos)", () => {
+  const CONSUMED_CONTROLS = ["DS-DNS-01", "DS-TLS-01", "DS-HTTP-01", "DS-HDR-01"];
+  const consumedBy = (checks: readonly { controlId: string }[]) => checks.filter(({ controlId }) => CONSUMED_CONTROLS.includes(controlId));
+
+  async function run(request: TransportV1ExecutorRequest, executorResult: unknown) {
+    const observePrivacy = vi.fn().mockResolvedValue(makePrivacyObservation());
+    const factory: DockerRuntimeSessionFactory = {
+      create: vi.fn().mockResolvedValue({
+        execute: vi.fn().mockResolvedValue({ protocolVersion: 1, requestId: request.requestId, result: JSON.parse(JSON.stringify(executorResult)) as unknown }),
+        observePrivacy,
+        close: vi.fn().mockResolvedValue(undefined),
+      }),
+    };
+    const result = await createDockerRuntimeCoordinatorRunner(factory).execute(request, new AbortController().signal);
+    return { result, observePrivacy };
+  }
+
+  it("sin la marca observa la privacidad como siempre (V1 y auditoría privada no cambian)", async () => {
+    const { observePrivacy } = await run(REQUEST, makeResult());
+    expect(observePrivacy).toHaveBeenCalledOnce();
+  });
+
+  it("con la marca no observa la privacidad", async () => {
+    const { observePrivacy } = await run({ ...REQUEST, skipPrivacyObservation: true }, makeResult());
+    expect(observePrivacy).not.toHaveBeenCalled();
+  });
+
+  it("con y sin observación, lo que consume la V2 es idéntico en la ruta que fusiona controles de privacidad", async () => {
+    const targetUrl = "https://sample.example.net/";
+    const request: TransportV1ExecutorRequest = { ...REQUEST, profileVersion: "domain-v5", targetUrl };
+    const executorResult = makeDomainV5Result("/");
+    const withObservation = await run(request, executorResult);
+    const skipped = await run({ ...request, skipPrivacyObservation: true }, executorResult);
+
+    expect(withObservation.observePrivacy).toHaveBeenCalledOnce();
+    expect(consumedBy(skipped.result.checks)).toEqual(consumedBy(withObservation.result.checks));
+    expect(consumedBy(skipped.result.checks)).toHaveLength(5);
+  });
+
+  it("con y sin observación, checks, transportHsts y transportHeadersV2 de la etapa de red son idénticos", async () => {
+    const executorResult = {
+      ...makeResult(),
+      transportHsts: { state: "active", maxAgeSeconds: 31_536_000, includeSubDomains: true },
+      transportHeadersV2: { headersResponseStatusCode: 200 },
+    };
+    const withObservation = await run(REQUEST, executorResult);
+    const skipped = await run({ ...REQUEST, skipPrivacyObservation: true }, executorResult);
+
+    expect(skipped.result.checks).toEqual(withObservation.result.checks);
+    expect((skipped.result as Record<string, unknown>).transportHsts).toEqual((withObservation.result as Record<string, unknown>).transportHsts);
+    expect((skipped.result as Record<string, unknown>).transportHeadersV2).toEqual((withObservation.result as Record<string, unknown>).transportHeadersV2);
+    expect((skipped.result as Record<string, unknown>).transportHsts).toEqual({ state: "active", maxAgeSeconds: 31_536_000, includeSubDomains: true });
+  });
+});
+
 describe("createDockerRuntimeSessionFactory", () => {
   it("starts isolated broker and executor containers and removes their volume", async () => {
     activeBroker = undefined;
@@ -1250,6 +1305,29 @@ describe("createDockerRuntimeSessionFactory", () => {
       "broker",
       "volume",
     ]);
+  });
+
+  it("intenta todos los borrados aunque fallen a la vez el ejecutor, la red, el intermediario y el volumen", async () => {
+    dockerBehavior.failExecutorRemoval = true;
+    dockerBehavior.failPrivacyNetworkRemoval = true;
+    dockerBehavior.failBrokerRemoval = true;
+    dockerBehavior.failVolumeRemoval = true;
+    const runner = createDockerRuntimeCoordinatorRunner(createDockerRuntimeSessionFactory({
+      executorImage: "executor:test",
+      brokerImage: "broker:test",
+      privacyBrowserImage: "privacy-browser:test",
+      privacyEgressImage: "privacy-egress:test",
+      brokerNetwork: "development-security-egress",
+    }));
+
+    await expect(runner.execute(REQUEST, new AbortController().signal)).rejects.toThrow();
+
+    const removedContainers = dockerCalls.filter((args) => args[0] === "rm").map((args) => args[2] ?? "");
+    for (const prefix of ["development-security-executor-", "development-security-privacy-browser-", "development-security-privacy-proxy-", "development-security-broker-"]) {
+      expect(removedContainers.some((name) => name.startsWith(prefix))).toBe(true);
+    }
+    expect(dockerCalls.some((args) => args[0] === "network" && args[1] === "rm")).toBe(true);
+    expect(dockerCalls.some((args) => args[0] === "volume" && args[1] === "rm")).toBe(true);
   });
 
   it("fails the runtime when the privacy network cannot be removed", async () => {

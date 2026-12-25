@@ -38,6 +38,10 @@ export type PublicAuditV2TransparencyPageFacts = {
   firstLayerToggles: { nonNecessary: number; checked: number } | null;
   /** Aceptar frente a rechazar, en dos cargas por ancho. `null`: no se pudo comparar. */
   rejectLessVisible: boolean | null;
+  /** La página expone la API de la CMP del TCF. `null`: no se pudo comprobar. */
+  tcfPresent: boolean | null;
+  /** Algún texto visible habla de una cifra o de «nuestros» socios o proveedores. `null`: no se pudo leer. */
+  partnersMentioned: boolean | null;
 };
 
 type Signal = PublicAuditTransparencySignalV1;
@@ -88,7 +92,19 @@ export function readPublicAuditV2Transparency(facts: PublicAuditV2TransparencyPa
       ? { code: "TR-C1", state: "detected", count: partners }
       : { code: "TR-C1", state: "not_detected" });
   }
+  if (options.includes("reject")) set({ code: "TR-B5", state: "not_detected" });
+  if (options.includes("reject") || options.includes("pay")) set({ code: "TR-B6", state: "not_applicable" });
+  if (options.includes("pay") && !options.includes("reject")) set({ code: "TR-B5", state: "not_applicable" });
+  // Sin TCF ni mención alguna de socios no puede haber socios declarados ni socios sin finalidad.
+  if (cannotDeclarePartners(facts, declaration, texts)) {
+    set({ code: "TR-C1", state: "not_applicable" });
+    set({ code: "TR-C2", state: "not_applicable" });
+  }
   const toggles = facts.firstLayerToggles;
+  // Primera capa leída y sin ninguna casilla opcional: en ella no hay nada premarcado.
+  if (toggles !== null && toggles.nonNecessary === 0 && facts.pageComplete && options.includes("accept")) {
+    set({ code: "TR-B2", state: "not_detected" });
+  }
   if (toggles !== null && toggles.nonNecessary > 0) {
     set(toggles.checked > 0
       ? { code: "TR-B2", state: "detected", count: toggles.checked }
@@ -113,7 +129,9 @@ export function publicAuditV2TransparencyControls(
   if (nodes === null) return null;
   const only = (kind: "accept" | "reject"): PublicAuditV2TransparencyControls["accept"] | null => {
     // El detector no devuelve qué nodo es cada clase: se clasifica cada control por separado.
-    const found = nodes.filter((node) => analyzePublicAuditV2ConsentControls([node], null).classes[0] === kind);
+    // Dos gestores pueden repetir el mismo botón: se compara por nombre, y la medida exige que solo uno sea visible.
+    const found = [...new Map(nodes.filter((node) => analyzePublicAuditV2ConsentControls([node], null).classes[0] === kind)
+      .map((node) => [`${node.role}|${node.text}`, node])).values()];
     const [node] = found;
     if (found.length !== 1 || !node?.text) return null;
     const { role, text } = node;
@@ -134,6 +152,16 @@ export function markPublicAuditV2TransparencyWithoutMechanism(
       : signal),
     declaration: null,
   };
+}
+
+function cannotDeclarePartners(
+  facts: PublicAuditV2TransparencyPageFacts,
+  declaration: PublicAuditTransparencyDeclarationV1 | null,
+  noticeTexts: readonly string[],
+): boolean {
+  return facts.pageComplete && facts.controlNodes !== null && facts.tcfPresent === false &&
+    facts.partnersMentioned === false && facts.tcString === null && facts.vendorList === null && declaration === null &&
+    !noticeTexts.some((text) => PARTNER_LIST_CONTROL.test(text));
 }
 
 /** Manda la cifra que el aviso enseña a la persona; la de la cadena TC solo cuenta si el aviso no da ninguna. */

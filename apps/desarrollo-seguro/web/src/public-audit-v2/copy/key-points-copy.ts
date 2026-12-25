@@ -44,8 +44,8 @@ export const KEY_POINT_BY_FINDING_CODE: Readonly<Record<string, KeyPointText>> =
     todo: "Configurar el aviso para que esas tecnologías no se carguen antes de una elección válida.",
   },
   tracking_storage_persists_after_reject: {
-    title: "El seguimiento sigue después de rechazar",
-    happens: "Después de seleccionar «Rechazar», se observó que determinadas tecnologías de seguimiento continuaban instalándose o transmitiéndose.",
+    title: "Las cookies de seguimiento siguen después de rechazar",
+    happens: "Tras pulsar «Rechazar», las cookies de seguimiento seguían en tu navegador.",
     todo: "Revisar que el rechazo bloquee esas tecnologías y que no se carguen antes de la elección.",
   },
   tls_certificate_expired: {
@@ -89,6 +89,21 @@ export const KEY_POINT_BY_FINDING_CODE: Readonly<Record<string, KeyPointText>> =
     todo: "Revisar los registros del servidor; la persona que lo administra puede ver la causa.",
   },
 };
+
+/** Textos provisionales (lista del abogado, SA-1 a SA-3): el seguimiento previo según lo observado sobre el aviso. */
+export const TRACKING_BEFORE_CHOICE_BY_NOTICE = {
+  visible: KEY_POINT_BY_FINDING_CODE.tracking_storage_before_choice!,
+  absent: {
+    title: "La web guarda seguimiento antes de que elijas",
+    happens: "Al entrar, la web ya guardaba en tu navegador herramientas de seguimiento (analítica o publicidad) y no mostraba ningún aviso para elegir.",
+    todo: "No cargar nada de seguimiento hasta tener el consentimiento, y pedirlo con un aviso que permita aceptar y rechazar.",
+  },
+  unknown: {
+    title: "La web guarda seguimiento antes de que elijas",
+    happens: "Al entrar, antes de que hicieras ninguna elección, la web ya guardaba en tu navegador herramientas de seguimiento (analítica o publicidad).",
+    todo: "No cargar nada de seguimiento hasta tener el consentimiento de la persona que visita la web.",
+  },
+} as const satisfies Readonly<Record<"visible" | "absent" | "unknown", KeyPointText>>;
 
 export const FALLBACK_TODO = {
   legal: "Revisar con quien gestione la web cómo funcionan el aviso de cookies y las herramientas de seguimiento; el detalle está más abajo.",

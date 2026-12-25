@@ -392,3 +392,13 @@ La frase de conservación de la política (`desarrollo-seguro/politica-de-privac
 ## Lote 11: «Lo más importante» con partes sin evaluar (PROVISIONAL)
 
 - `copy/key-points-copy.ts`, `nothing.pending`: «No hemos acreditado ningún problema en lo que se pudo comprobar, pero hay partes sin evaluar, así que este resultado está incompleto. Mira «Notas por partes» más abajo.» Se muestra con observación completa y nota provisional, no evaluable o con una dimensión ponderada (privacidad, legal, rendimiento, seguridad) sin evaluar. Transparencia y accesibilidad (peso cero) no la activan. Pendiente de revisión del abogado; el literal de «Sin hallazgos acreditados» es el del dictamen 43 §12.
+
+## «Lo más importante» según lo observado sobre el aviso (provisional)
+
+| ID | Caso | Texto |
+|---|---|---|
+| SA-1 | Sin aviso en ninguna carga | Qué pasa: «Al entrar, la web ya guardaba en tu navegador herramientas de seguimiento (analítica o publicidad) y no mostraba ningún aviso para elegir.» Qué hacer: «No cargar nada de seguimiento hasta tener el consentimiento, y pedirlo con un aviso que permita aceptar y rechazar.» |
+| SA-2 | Sin saber si había aviso (o informe sin medición del aviso) | Qué pasa: «Al entrar, antes de que hicieras ninguna elección, la web ya guardaba en tu navegador herramientas de seguimiento (analítica o publicidad).» Qué hacer: «No cargar nada de seguimiento hasta tener el consentimiento de la persona que visita la web.» |
+| SA-3 | Con aviso visible | El texto anterior (menciona el aviso). |
+| SA-4 | «Condiciones de medición» sin aviso visible | La frase aprobada sin su última oración: «Observación pasiva en un navegador de perfil limpio, sin historial ni cookies previas.» |
+| SA-5 | Tras rechazar | Título «Las cookies de seguimiento siguen después de rechazar». Qué pasa: «Tras pulsar «Rechazar», las cookies de seguimiento seguían en tu navegador.» (lo observado: cookies presentes; no se afirma nueva transmisión) |

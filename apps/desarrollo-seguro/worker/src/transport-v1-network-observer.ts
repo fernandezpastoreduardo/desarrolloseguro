@@ -300,6 +300,7 @@ export function createTransportV1NetworkObserver(
             },
           );
           if (!dependencies.inspectPublicPolicies) return { page };
+          writeProbeTiming(diagnosticWriter, hostname, "headers-page", observationStartedAt, "ok");
           const policy = await collectPublicPolicyEvidence({
             hostname,
             links: page.publicPolicyLinks ?? [],
@@ -409,6 +410,21 @@ function getTlsEvidence(
   };
 }
 
+/** Tiempo de una sonda, solo números y nombre cerrado (diagnóstico de tiempos por etapa). Nunca altera el resultado. */
+function writeProbeTiming(
+  diagnosticWriter: NetworkProbeDiagnosticWriter,
+  hostname: string,
+  operation: string,
+  startedAt: number,
+  outcome: "ok" | "error",
+): void {
+  try {
+    diagnosticWriter(JSON.stringify({ type: "network_probe_timing", hostname, operation, durationMs: Date.now() - startedAt, outcome }));
+  } catch {
+    // El diagnóstico no cambia el resultado de la sonda.
+  }
+}
+
 async function collectProbe<T>(
   operation: () => Promise<T>,
   project: (result: T) => TransportV1ProbeResult,
@@ -416,9 +432,13 @@ async function collectProbe<T>(
   operationName: string,
   diagnosticWriter: NetworkProbeDiagnosticWriter,
 ): Promise<TransportV1ProbeResult> {
+  const startedAt = Date.now();
   try {
-    return project(await operation());
+    const projected = project(await operation());
+    writeProbeTiming(diagnosticWriter, hostname, operationName, startedAt, "ok");
+    return projected;
   } catch (error) {
+    writeProbeTiming(diagnosticWriter, hostname, operationName, startedAt, "error");
     const errorCode = safeTransportErrorCode(error, "transport_failed");
     try {
       diagnosticWriter(JSON.stringify({

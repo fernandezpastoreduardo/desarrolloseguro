@@ -23,7 +23,7 @@ type Probed = Pick<PublicAuditV2TransparencyPageFacts, "privacyResponse" | "reje
 
 const UNREAD: PublicAuditV2TransparencyReadFacts = {
   pageComplete: false, privacyLink: null, rejectWordingVisible: null, controlNodes: null, tcString: null,
-  vendorList: null, firstLayerToggles: null,
+  vendorList: null, firstLayerToggles: null, tcfPresent: null, partnersMentioned: null,
 };
 const UNPROBED: Probed = { privacyResponse: null, rejectLessVisible: null };
 
