@@ -83,6 +83,8 @@ de lectura V2 sigue sin exponer ningún `POST`.
   registrar con `domain-v5` (como la admisión de V1). No modifica filas existentes: no toca datos que use `/app/`.
   Una prueba de integración confirma que el estado V1 de un hostname registrado
   por V2 es el de un dominio sin informes.
+- Con la cola llena (10 en espera), la solicitud de un dominio nuevo responde capacidad **sin darlo de alta**, en V2 y
+  en V1 (migración 101): una solicitud rechazada no gasta ninguno de los 1000 huecos.
 - Las transiciones de la cola del Worker (reclamar, progreso, fallo) se ejercitan en la
   prueba de integración con el rol real `ds_worker`.
 
