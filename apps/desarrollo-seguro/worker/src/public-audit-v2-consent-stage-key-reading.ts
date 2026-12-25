@@ -8,6 +8,7 @@
  *   leída (`disabled`, `located_unread` o `not_located`), la declaración es `undeclared` (sección 9, Q6).
  */
 import type { TrackerCookieRecognizer } from "./privacy-tracker-catalog.js";
+import { isDocumentedTechnicalCookie } from "./public-audit-v2-technical-cookie-catalog.js";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import type {
   ConsentStageCookiePolicyObservation,
@@ -31,26 +32,30 @@ export function readConsentStageKeys(
   const site = browser.requestedHostname;
   const unrecognizedKeys = allKeyRefs(browser)
     .filter((key) => !recognizer.classifyTrackerCookie(key.name, key.domain, site).recognized)
-    .map((key) => Object.freeze({ declaration: declarationOf(key, cookiePolicy) }));
+    .map((key) => ({ key, declaration: declarationOf(key, cookiePolicy) }))
+    // INC56: una cookie técnica documentada no es «sin catalogar», salvo que el sitio la declare como seguimiento.
+    .filter(({ key, declaration }) => declaration === "declared_tracking" || !key.cookie ||
+      !isDocumentedTechnicalCookie(key.name, key.domain, site))
+    .map(({ declaration }) => Object.freeze({ declaration }));
   return Object.freeze({
     nonExempt: countNonExemptInstallations(browser, recognizer),
     unrecognizedKeys: Object.freeze(unrecognizedKeys),
   });
 }
 
-function allKeyRefs(browser: PublicAuditV2BrowserObservation): ConsentStageKeyRef[] {
-  const cookies = browser.cookies.map((cookie) => ({ name: cookie.name, domain: cookie.domain }));
-  const storage = browser.webStorage.map((entry) => ({ name: entry.keyName, domain: entry.hostname }));
+function allKeyRefs(browser: PublicAuditV2BrowserObservation): Array<ConsentStageKeyRef & { cookie: boolean }> {
+  const cookies = browser.cookies.map((cookie) => ({ name: cookie.name, domain: cookie.domain, cookie: true }));
+  const storage = browser.webStorage.map((entry) => ({ name: entry.keyName, domain: entry.hostname, cookie: false }));
   return [...cookies, ...storage];
 }
 
 function declarationOf(
-  key: ConsentStageKeyRef,
+  { name, domain }: ConsentStageKeyRef,
   cookiePolicy: ConsentStageCookiePolicyObservation,
 ): UnrecognizedKeyDeclaration {
   switch (cookiePolicy.state) {
     case "read":
-      return cookiePolicy.declarationOf(key);
+      return cookiePolicy.declarationOf({ name, domain });
     case "disabled":
     case "located_unread":
     case "not_located":
