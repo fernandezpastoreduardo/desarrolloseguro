@@ -9,7 +9,7 @@ export type SubmitResult = { ok: true; href: string } | { ok: false; message: st
 export async function submitAnalysisRequest(api: PublicAuditV2RequestApi, hostname: string): Promise<SubmitResult> {
   try {
     const admitted = await api.requestAnalysis(hostname);
-    return { ok: true, href: buildJobHref(admitted.jobId, admitted.hostname) };
+    return { ok: true, href: buildJobHref(admitted.jobId, admitted.hostname, admitted.state === "complete" || admitted.state === "incomplete") };
   } catch (error) {
     return { ok: false, message: describeAdmissionError(error) };
   }

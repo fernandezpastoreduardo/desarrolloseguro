@@ -193,6 +193,18 @@ describe("public audit V2 entry", () => {
     );
   });
 
+  it("explains that a reused report is not a new analysis, and omits the notice otherwise", async () => {
+    window.history.replaceState({}, "", `/app/v2/?audit-report=${REPORT_ID}&audit-host=example.org&audit-reused=1`);
+    const reused = render(<PublicAuditV2Page api={createReadApi({ report: { reportId: REPORT_ID, hostname: "example.org" } })} />);
+    expect(await screen.findByText("Informe V2: example.org", undefined, ASYNC_WAIT)).toBeInTheDocument();
+    expect(screen.getByText("Este resultado corresponde a un informe ya existente. No se inicia un análisis nuevo con esta consulta.")).toBeInTheDocument();
+    reused.unmount();
+    window.history.replaceState({}, "", `/app/v2/?audit-report=${REPORT_ID}&audit-host=example.org`);
+    render(<PublicAuditV2Page api={createReadApi({ report: { reportId: REPORT_ID, hostname: "example.org" } })} />);
+    expect(await screen.findByText("Informe V2: example.org", undefined, ASYNC_WAIT)).toBeInTheDocument();
+    expect(screen.queryByText(/informe ya existente/u)).not.toBeInTheDocument();
+  });
+
   it("rejects malformed report identifiers without making a request", async () => {
     window.history.replaceState({}, "", "/app/v2/?audit-report=bad&audit-host=example.org");
     const api = createReadApi({});
