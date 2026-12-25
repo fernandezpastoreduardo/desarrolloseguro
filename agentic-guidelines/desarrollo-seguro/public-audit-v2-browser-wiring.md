@@ -130,7 +130,7 @@ Si el navegador observó la página, el informe no se tira; no consta que el pro
 | Carga de la portada y de la lectura tras el rechazo | `incomplete`: no se concluyen ausencias (`browserLoadComplete: false`) |
 | Rechazo `control_not_found` | No se da por concluido que no haya control |
 | Etapa de consentimiento (y el aviso) | `indeterminate`, `page_load_incomplete` |
-| Medición sin cookies `measured` | `not_measured_failed`; los proveedores vistos se conservan |
+| Medición sin cookies sin proveedores | Sin medir y sin pruebas completadas. Con proveedores vistos no cambia: son evidencia positiva |
 | Opciones de interés legítimo | No se publican |
 | Informe | Causa `capture_observation_incomplete` en la captura y diagnóstico interno `proxy_stats_unavailable` |
 | Rendimiento y accesibilidad | `proxy_stats_unavailable`: filas sin medir |

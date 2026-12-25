@@ -7,8 +7,8 @@ import type {
 /**
  * Observación sin las estadísticas del proxy de egreso: no consta que el proxy no cortara la carga al agotar el
  * presupuesto. Lo que el navegador vio se conserva; todo lo que solo vale con la carga completa deja de valer: la carga
- * pasa a `incomplete` (ausencias, rechazo sin control, etapa de consentimiento) y una medición sin cookies `measured`
- * deja de serlo (sus proveedores, evidencia positiva, se quedan).
+ * pasa a `incomplete` (ausencias, rechazo sin control, etapa de consentimiento) y una medición sin cookies que no vio
+ * ningún proveedor queda sin medir.
  */
 export function withUnverifiedEgress(observation: PublicAuditV2BrowserObservation): PublicAuditV2BrowserObservation {
   if (observation.status !== "observed") return observation;
@@ -32,6 +32,15 @@ function unverifiedAfterReject(afterReject: PublicAuditV2AfterReject): PublicAud
   };
 }
 
+/**
+ * Con proveedores vistos la medición no cambia: son evidencia positiva y cada uno exige su prueba completada. Sin ninguno,
+ * «medido» o una prueba completada afirmarían una ausencia: queda sin medir y sin pruebas completadas.
+ */
 function unverifiedCookieless(measurement: PublicAuditV2CookielessIdentifier): PublicAuditV2CookielessIdentifier {
-  return measurement.status === "measured" ? { ...measurement, status: "not_measured_failed" } : measurement;
+  if (measurement.providers.length > 0 || measurement.status === "not_measured_disabled") return measurement;
+  return {
+    status: measurement.status === "measured" ? "not_measured_failed" : measurement.status,
+    completedProofs: [],
+    providers: [],
+  };
 }

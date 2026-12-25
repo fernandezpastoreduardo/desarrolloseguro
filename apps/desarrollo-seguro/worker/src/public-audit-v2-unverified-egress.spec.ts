@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
+import { observationIssues } from "./public-audit-v2-browser-observation-validator.js";
 import { withUnverifiedEgress } from "./public-audit-v2-unverified-egress.js";
 
 const cookieless = {
@@ -18,13 +19,31 @@ const observation: PublicAuditV2BrowserObservation = {
 };
 
 describe("withUnverifiedEgress", () => {
-  it("never leaves a cookieless measurement as measured and keeps the providers it saw, before and after rejecting", () => {
-    const expected = { ...cookieless, status: "not_measured_failed" };
+  // El contrato del coordinador valida la observación ya marcada: una medición incoherente la tiraba entera.
+  const valid = (result: PublicAuditV2BrowserObservation) =>
+    observationIssues(result, { afterRejectRequested: true, cookielessRequested: true });
+  const withCookieless = (measurement: typeof cookieless): PublicAuditV2BrowserObservation => ({
+    ...observation,
+    cookielessIdentifier: measurement,
+    afterReject: { ...observation.afterReject!, status: "applied", cookielessIdentifier: {
+      ...measurement, completedProofs: ["stored"],
+    } } as PublicAuditV2BrowserObservation["afterReject"],
+  });
 
-    const result = withUnverifiedEgress(observation);
+  it("does not accept a cookieless measurement that saw nothing, before or after rejecting", () => {
+    const result = withUnverifiedEgress(withCookieless({ ...cookieless, providers: [] }));
 
+    const expected = { status: "not_measured_failed", completedProofs: [], providers: [] };
     expect(result.cookielessIdentifier).toEqual(expected);
     expect(result.afterReject).toMatchObject({ status: "applied", pageLoad: "incomplete", cookielessIdentifier: expected });
+    expect(valid(result)).toEqual([]);
+  });
+
+  it("keeps the providers a cookieless measurement saw, with their proofs", () => {
+    const result = withUnverifiedEgress(withCookieless(cookieless));
+
+    expect(result.cookielessIdentifier).toEqual(cookieless);
+    expect(valid(result)).toEqual([]);
   });
 
   it("leaves a failed observation untouched", () => {
