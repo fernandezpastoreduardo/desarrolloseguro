@@ -240,6 +240,43 @@ Provisional, sin comprobar. Solo aparece si el navegador no puede descargar el p
 | Id | Dónde se ve | Literal provisional | Estado |
 |---|---|---|---|
 | ACC-1 | Estado de la fila «Accesibilidad» cuando las dos mediciones están completas | «Medida» | Provisional, registro llano; sin cifra. Pendiente del abogado. «No evaluada» y «No aplica» son los de DS-3. |
+
+## Claves con nombre de preferencia (CLAVES, 2026-12-25)
+
+PROVISIONALES, sin dictamen. En la etapa de consentimiento, tras el texto del motivo:
+
+- «Al menos una clave con nombre de preferencia sigue sin reconocerse: su valor no se limita a una preferencia conocida.»
+- «Al menos una clave con nombre de preferencia sigue sin reconocerse: no está asociada al dominio del propio sitio.»
+- «Al menos una clave con nombre de preferencia sigue sin reconocerse: se observó enviada en una petición o no se pudo descartar.»
+- «Al menos una clave con nombre de preferencia sigue sin reconocerse: no se pudo relacionar su valor con nada visible en la página.»
+- «Al menos una clave con nombre de preferencia sigue sin reconocerse: cambió entre las dos cargas o no se pudo comparar.»
+- «Al menos una clave es una preferencia de la web, según lo observado: valor de una lista cerrada de preferencias, sin identificador, visible en la página e igual en las dos cargas.»
+- «Esa preferencia está en el almacenamiento del navegador y no se observó en ninguna petición.»
+- «Esa preferencia es una cookie: se envía al propio sitio, como todas las cookies, y no se observó enviada a terceros.»
+- «Esa preferencia se guarda en el almacenamiento local, sin caducidad.»
+- «Esa preferencia se conserva mientras dura la sesión del navegador.»
+- «Esa preferencia se guarda en una cookie que caduca en un año o antes.»
+- «Esa preferencia se guarda en una cookie que tarda más de un año en caducar.»
+
+- (dictamen 12, 1.a, literal) «El titular del sitio web declara que esta tecnología tiene una finalidad técnica o necesaria. […]»
+- (dictamen 12, 1.b con «preferencias») «Según la información publicada por el titular del sitio web, esta tecnología tiene una finalidad de preferencias. […]»
+- (adaptado de 1.c, sin la categoría; PROVISIONAL) «El titular del sitio web clasifica como técnica o necesaria una tecnología cuya identificación coincide con una tecnología asociada en el catálogo de referencia de DesarrolloSeguro a una finalidad no exenta. Esta diferencia constituye una discrepancia […]»
+
+Del dictamen 43 (literales recibidos de la central, sin cambios):
+
+- «Solo se observó una preferencia de interfaz de la web. En las observaciones realizadas no se identificó un valor que identifique al usuario ni su envío a terceros.»
+- «Durante las dos cargas independientes realizadas no se identificaron tecnologías sujetas a consentimiento. La web muestra un aviso informativo, sin opciones para elegir. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.»
+- «Tecnología reconocida; no se ha podido determinar su exención con la información observada.»
+
+Provisionales:
+
+- «Se detectaron indicios de un aviso; no se localizaron opciones para elegir.» (aprobada como provisional), seguida de «No se han identificado tecnologías sujetas a consentimiento. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.»
+- «Observamos una preferencia de la web, que no identifica a nadie.» (preferencia junto a otras claves)
+- «Se detectaron claves que atribuimos a reCAPTCHA, de Google, un servicio que según su proveedor se usa contra abusos.»
+
+Preguntas: ¿está reCAPTCHA exenta? ¿Vale seguir el enlace de privacidad como información sobre cookies si solo menciona «cookies»?
+
+
 - Ronda 2 de mac/informe, textos provisionales: bloque «Lo más importante» y sus puntos (`web/src/public-audit-v2/copy/key-points-copy.ts`); valoraciones «Buena / Mejorable / Mala», su nota sobre Core Web Vitals y frases de significado (`copy/performance-rating-copy.ts`); línea «Las fases «Tras aceptar» y «Tras retirar el consentimiento» no forman parte de esta versión del informe y no afectan a la nota.»; «Ninguna fase quedó a medias: todas se completaron.»
 ## Cabeceras que existen pero no protegen (2026-12-25, provisional)
 
@@ -264,6 +301,16 @@ Aparecen en el bloque «Qué pasó antes y después de elegir». Solo describen 
 | CN-7 | Orden: cookies después / antes del aviso | Las cookies de seguimiento aparecieron después (antes) de que el aviso fuera visible. |
 | CN-8 | Cookies de seguimiento y ningún aviso / sin cookies | Se instalaron cookies de seguimiento y no vimos ningún aviso. / No vimos cookies de seguimiento al entrar. |
 
+## Nota única «Metodología V3» (NOTA1, 2026-12-25, provisional)
+
+| Id | Cuándo | Literal |
+|---|---|---|
+| NOTA-1 | Informe nuevo con un indicio en un control de apoyo de Privacidad (bajo la nota) | Privacidad: indicio observado, no resta. |
+| NOTA-2 | Tecnologías antes de elegir con el aviso ya visible (dictamen 44, B; literal del dictamen) | Hallazgo jurídico acreditado: tecnologías sujetas a consentimiento instaladas antes de una elección pese a existir un aviso visible. Se observaron tecnologías sujetas a consentimiento antes de que se realizara una elección, aunque el aviso de consentimiento ya era visible. La presencia del aviso no acredita por sí sola que se hubiera obtenido consentimiento válido antes de la instalación. Este resultado se refiere al comportamiento observado y no determina por sí solo la existencia de una infracción administrativa. |
+| NOTA-3 | Tecnologías antes de mostrarse el aviso, en las dos cargas (dictamen 45; literal) | Instalación antes de mostrar el aviso de consentimiento. Se observaron tecnologías sujetas a consentimiento antes de que se mostrara el aviso de consentimiento y antes de que se realizara una elección. El resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa. |
+| NOTA-4 | Orden distinto entre cargas (dictamen 45; literal) | El orden de aparición del aviso y de las tecnologías varió entre las cargas. En una de las cargas se observaron tecnologías sujetas a consentimiento antes de mostrarse el aviso, pero el orden observado no fue concordante entre las cargas realizadas. No se aplica la penalización. |
+
+
 ## Oferta del primer paso del aviso (hecho observado; provisional)
 
 Aparecen junto a las frases CN-1 a CN-8. Solo describen lo visto en el primer paso; no califican, no restan ni topan. No dicen si es legal o está permitido: eso no lo decide DesarrolloSeguro.
@@ -275,11 +322,38 @@ Aparecen junto a las frases CN-1 a CN-8. Solo describen lo visto en el primer pa
 | OF-3 | El primer paso ofrece pagar y no rechazar | Para rechazar en el primer paso hay que pagar. |
 | OF-4 | Solo si se vio que Configurar permite rechazar por finalidad | Se puede rechazar finalidad por finalidad dentro de Configurar. |
 
+## Imagen recortada de la primera capa (VISUAL, 2026-12-25)
+
+El primer párrafo añadido a la política de privacidad es el literal del dictamen 45. El siguiente es redacción propia.
+
+| Id | Cuándo | Literal |
+|---|---|---|
+| VIS-1 | Política de privacidad, tras el literal del dictamen 45 | La base jurídica de esta conservación es el interés legítimo, conforme al artículo 6.1.f del RGPD, en poder acreditar y defender los resultados publicados. Puedes oponerte a ella escribiendo a contacto@desarrolloseguro.org. |
+
 ## Nota única «Metodología V3» (NOTA1, 2026-12-25, provisional)
 
 | Id | Cuándo | Literal |
 |---|---|---|
 | NOTA-1 | Informe nuevo con un indicio en un control de apoyo de Privacidad (bajo la nota) | Privacidad: indicio observado, no resta. |
+
+## Plazo de conservación de las copias de la base de datos (OPS2)
+
+Texto técnico, no visible para el usuario final: plazo de conservación de los volcados cifrados de la base de datos de
+DesarrolloSeguro, que contienen datos personales. Fijado de forma provisional en 30 días (`OPS_BACKUP_RETENTION_DAYS` en
+`scripts/ops/lib-ops.sh`). Lo aplica `scripts/ops/db-backup-purge.sh`, que `ds-backup-run.sh` ejecuta tras cada copia diaria.
+
+Duda para el abogado:
+
+- ¿Es 30 días el plazo adecuado para estas copias, o debe fijarlo otro?
+- Decisión confirmada por el desarrollador: la purga conserva siempre la última copia verificada, aunque supere el plazo,
+  para no quedarse sin copia verificada. Queda registrada aquí para que el abogado la revise.
+
+Estado: plazo provisional de 30 días pendiente de aprobación jurídica; la excepción de la última copia verificada está
+confirmada por el desarrollador.
+
+## Lote 11: «Lo más importante» con partes sin evaluar (PROVISIONAL)
+
+- `copy/key-points-copy.ts`, `nothing.pending`: «No hemos acreditado ningún problema en lo que se pudo comprobar, pero hay partes sin evaluar, así que este resultado está incompleto. Mira «Notas por partes» más abajo.» Se muestra con observación completa y nota provisional, no evaluable o con una dimensión ponderada (privacidad, legal, rendimiento, seguridad) sin evaluar. Transparencia y accesibilidad (peso cero) no la activan. Pendiente de revisión del abogado; el literal de «Sin hallazgos acreditados» es el del dictamen 43 §12.
 
 ## Transparencia: política de privacidad no localizada (TR-A1, 2026-12-25)
 

@@ -36,20 +36,24 @@ import { buildCookielessIdentifier, type CookielessProofs } from "./public-audit
 import { readStoredIdentifierValues } from "./public-audit-v2-cookieless-stored-values.js";
 import { navigationCauseOf, type NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
 import { PageLoadWatch, type QuietOutcome } from "./public-audit-v2-browser-page-load-watch.js";
-import { projectCookies, readWebStorage, BrowserObservationError } from "./public-audit-v2-browser-state-readers.js";
+import { BrowserObservationError } from "./public-audit-v2-browser-state-readers.js";
 import { parseObservationProxyUrl } from "./public-audit-v2-browser-proxy.js";
 import { parseHttpTarget } from "./public-audit-v2-browser-urls.js";
 import { readPublicAuditV2LiOptions, PUBLIC_AUDIT_V2_LI_READ_TIMEOUT_MS } from "./public-audit-v2-li-options-page-reader.js";
 import type { PublicAuditV2LiPanelReading } from "./public-audit-v2-li-options-types.js";
 import { captureNoticeSnapshot } from "./public-audit-v2-notice-snapshot-capture.js";
 import type { PublicAuditV2NoticeSnapshot } from "./public-audit-v2-notice-snapshot.js";
+import { readStableBrowserState, STABLE_STATE_INTERVAL_MS, STABLE_STATE_MAX_WAIT_MS } from "./public-audit-v2-browser-stable-state.js";
 import { captureConsentStageForLoad } from "./public-audit-v2-consent-stage-capture-executor.js";
+import { collectPreferenceKeys, SentPayloadRecorder } from "./public-audit-v2-preference-keys-capture.js";
 import type { PublicAuditV2ConsentStageCapture } from "./public-audit-v2-consent-stage-transport.js";
 import { startConsentNoticeProbe, type ConsentNoticeProbe } from "./public-audit-v2-notice-probe.js";
 import type { PublicAuditLunaVisionLoadV1 } from "@desarrolloseguro/core";
 import { captureLunaVisionLoadV1, type LunaVisionLoadCaptureResultV1 } from "./public-audit-luna-vision-capture-v1.js";
 import type { LunaVisionCapturePortV1 } from "./public-audit-luna-vision-capture-port-v1.js";
 import { playwrightLunaVisionCapturePort } from "./public-audit-luna-vision-capture-playwright-v1.js";
+import { captureVisualEvidence, visualEvidenceWanted } from "./public-audit-v2-visual-evidence-capture.js";
+import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 import type { PublicAuditV2BrowserPhaseEvent } from "./public-audit-v2-browser-progress-line.js";
 
 export { hasIdentifierParam } from "./public-audit-v2-browser-urls.js";
@@ -92,6 +96,11 @@ export type ObservePublicAuditV2BeforeChoiceOptions = {
    * Se limita a `MAX_OBSERVATION_DURATION_MS`.
    */
   timeoutMs?: number;
+  /**
+   * Solo laboratorio: incluye en `loadDetail.pending` el host, el tipo y la antigüedad de las peticiones abiertas. Por
+   * defecto el diagnóstico no lleva hosts de terceros, solo el recuento.
+   */
+  diagnosePendingHosts?: boolean;
   /** Ventana de reposo de red tras `load`. Por defecto `DEFAULT_QUIET_WINDOW_MS`. */
   quietWindowMs?: number;
   /** Plazo máximo del reposo desde `load`, dentro del tiempo total. Por defecto `DEFAULT_QUIET_MAX_WAIT_MS`. */
@@ -146,6 +155,11 @@ export type ObservePublicAuditV2BeforeChoiceOptions = {
    */
   consentNotice?: boolean;
   /**
+   * Recortes de la primera capa (spec `public-audit-v2-visual-evidence.md`). Solo actúa con la sonda de aviso, cuando no
+   * vio aviso y hay cookies no exentas. Un fallo de captura deja la carga sin evidencia; no falla la observación.
+   */
+  visualEvidence?: boolean;
+  /**
    * Progreso en curso (E-2): se llama con `capture/completed` cuando la lectura previa a elegir está completa y con
    * `consent/started` justo antes del paso posterior al rechazo. Ausente = no se emite nada. Nunca lleva datos observados.
    */
@@ -184,6 +198,16 @@ export type PublicAuditV2BrowserObservationDiagnostic = {
   pageLoad: PublicAuditV2BrowserPageLoad | null;
   pendingRequestCount: number | null;
   causeCode: NavigationCauseCode | null;
+  /** Solo diagnóstico interno: por qué una carga no se dio por completa (estado HTTP, `load`, reposo y peticiones abiertas). */
+  loadDetail?: {
+    statusCode: number;
+    /** Segundos pedidos por el sitio en `Retry-After`, si los hay y son un entero. */
+    retryAfterSeconds?: number;
+    loadOutcome: string;
+    quiet: string | null;
+    elapsedMs: number;
+    pending: { hostname: string; resourceType: string; ageMs: number }[];
+  };
 };
 
 type Stage = "setup" | "navigate" | "observe";
@@ -289,6 +313,9 @@ export async function observePublicAuditV2BeforeChoice(
     throwIfAborted(stop.signal);
     closeNewPagesExcept(context, page);
     tracker.attach(page);
+    // Solo en la etapa de consentimiento: lo enviado se guarda en memoria para contrastar las preferencias.
+    const sentRecorder = options.consentStage === true ? new SentPayloadRecorder(requestedHostname) : undefined;
+    sentRecorder?.attach(page);
     // Antes de navegar: la copia de la lista solo se lee si la pide el propio sitio durante la carga.
     const vendorListWatch = options.transparency === true ? watchPublicAuditV2SiteVendorList(page) : undefined;
     stage = "navigate";
@@ -328,6 +355,15 @@ export async function observePublicAuditV2BeforeChoice(
     const quiet: QuietOutcome | null = loadOutcome === "loaded" ? await loadWatch.waitForQuiet() : null;
     const pageLoad: PublicAuditV2BrowserPageLoad = quiet === "complete" && statusCode < 400 ? "complete" : "incomplete";
     const pendingRequestCount = pageLoad === "complete" ? 0 : loadWatch.pendingRequestCount;
+    const retryAfter = Number(response.headers()["retry-after"]);
+    const loadDetail = pageLoad === "complete" ? undefined : {
+      statusCode,
+      ...(Number.isInteger(retryAfter) && retryAfter >= 0 ? { retryAfterSeconds: retryAfter } : {}),
+      loadOutcome,
+      quiet,
+      elapsedMs: Math.round(performance.now() - startedAt),
+      pending: options.diagnosePendingHosts === true ? loadWatch.pendingSummary() : [],
+    };
     // Antes de las lecturas de cookies: la ventana de 5 s no recarga la página ni añade peticiones.
     const consentStageRequested = options.consentStage === true;
     const transparencyRequested = vendorListWatch !== undefined;
@@ -341,7 +377,13 @@ export async function observePublicAuditV2BeforeChoice(
       // Un fallo de lectura de esta captura no falla la observación: viaja como fallo cerrado de la etapa.
       consentStageCapture = await captureConsentStageForLoad({ page, context, snapshot, signal: stop.signal });
       if (noticeProbe !== undefined && "snapshot" in consentStageCapture) {
-        consentStageCapture = { ...consentStageCapture, noticeProbe: await noticeProbe.finish(page) };
+        const probe = await noticeProbe.finish(page);
+        consentStageCapture = { ...consentStageCapture, noticeProbe: probe };
+        if (options.visualEvidence === true && visualEvidenceWanted(probe, await context.cookies(),
+          createDefaultPublicAuditTrackerCatalogV2().classifier, requestedHostname)) {
+          const visualEvidence = await captureVisualEvidence(page, now);
+          if (visualEvidence !== undefined) consentStageCapture = { ...consentStageCapture, visualEvidence };
+        }
       }
     }
     let transparencyReading: PublicAuditV2TransparencyReading | null | undefined;
@@ -360,9 +402,18 @@ export async function observePublicAuditV2BeforeChoice(
       }, PUBLIC_AUDIT_V2_TRANSPARENCY_LIMITS.readMs, (failure) => { readFailure = failure; });
     }
     await tracker.settleByteCounts();
-    const cookies = projectCookies(await context.cookies(), counter);
+    const { cookies, webStorage } = await readStableBrowserState(page, context, counter, {
+      intervalMs: Math.min(STABLE_STATE_INTERVAL_MS, quietWindowMs),
+      maxWaitMs: STABLE_STATE_MAX_WAIT_MS,
+      signal: stop.signal,
+    });
     throwIfAborted(stop.signal);
-    const webStorage = await readWebStorage(page, counter);
+    const rawCookies = await context.cookies();
+    if (sentRecorder !== undefined && consentStageCapture !== undefined && "snapshot" in consentStageCapture) {
+      consentStageCapture = await withPreferenceKeys(consentStageCapture, {
+        page, cookies: rawCookies, webStorage, sent: await sentRecorder.snapshot(), siteHostname: requestedHostname,
+      }, stop.signal);
+    }
     // F0: lectura del panel antes de cualquier elección. Va antes de la medición sin cookies, que recarga la página.
     const legitimateInterestOptions = legitimateInterestRequested
       ? await readPublicAuditV2LiOptions(page, PUBLIC_AUDIT_V2_LI_READ_TIMEOUT_MS)
@@ -405,7 +456,7 @@ export async function observePublicAuditV2BeforeChoice(
     if (stopReason.budgetExceeded || tracker.overflowed) throw new BrowserObservationError("request_budget_exceeded");
     if (tracker.readFailed) throw new BrowserObservationError("observation_read_failed");
     throwIfAborted(stop.signal);
-    options.onDiagnostic?.({ stage: "observe", pageLoad, pendingRequestCount, causeCode: null });
+    options.onDiagnostic?.({ stage: "observe", pageLoad, pendingRequestCount, causeCode: null, ...(loadDetail ? { loadDetail } : {}) });
     // La lectura previa a elegir ya está completa: no quedan comprobaciones que puedan fallar antes del paso de consentimiento.
     options.onPhase?.({ stage: "capture", code: "completed" });
     // Se captura antes del paso posterior: el callback sigue acumulando peticiones en el mismo tracker.
@@ -507,6 +558,23 @@ export async function observePublicAuditV2BeforeChoice(
     options.signal.removeEventListener("abort", forwardExternalAbort);
     stop.signal.removeEventListener("abort", onStop);
     await session.close();
+  }
+}
+
+/**
+ * Añade las preferencias valoradas. Si su lectura falla, el campo queda ausente y esas claves siguen como no reconocidas:
+ * no falla la observación. La cancelación sí se propaga.
+ */
+async function withPreferenceKeys(
+  capture: Extract<PublicAuditV2ConsentStageCapture, { snapshot: unknown }>,
+  input: Parameters<typeof collectPreferenceKeys>[0],
+  signal: AbortSignal,
+): Promise<PublicAuditV2ConsentStageCapture> {
+  try {
+    return { ...capture, preferenceKeys: await collectPreferenceKeys(input) };
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return capture;
   }
 }
 

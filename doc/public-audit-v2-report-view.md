@@ -7,7 +7,6 @@ Esta guía explica, para personas, qué ves en `/app/v2/` y cómo leerlo. Hay cu
 | Solicitar análisis | `/app/v2/` | Pedir el análisis de un dominio. |
 | Progreso | `/app/v2/?audit-job=<id>&audit-host=<dominio>` | Ver en qué paso va un análisis. |
 | Informe | `/app/v2/?audit-report=<id>&audit-host=<dominio>` | Leer lo que se comprobó. |
-| Historial | `/app/v2/?view=history` (o `?audit-host=<dominio>`) | Consultar los informes que ya existen de un dominio. |
 
 Todas comparten la cabecera y el pie del sitio. Funcionan con teclado y con lector de pantalla, respetan el tema claro u oscuro de tu sistema (o el que elijas en la cabecera) y quitan las animaciones si tienes activado «reducir movimiento». No se guarda nada en tu navegador ni se usan cookies: el estado vive solo en la dirección y en la página abierta, así que puedes guardar o compartir el enlace.
 
@@ -62,7 +61,7 @@ Orden de los bloques:
 11. **Cómo se hizo.** Cronología, redirecciones y versiones, en un plegable técnico. Si el informe incluye reconocimiento visual asistido por IA, un descargo breve queda visible antes del plegable y el descargo completo va dentro.
 12. **De dónde sale lo que ves.** Las fuentes, como texto.
 
-Al final de la cabecera hay un enlace **Ver otros informes de <dominio>** que lleva al historial.
+Encima del informe hay dos enlaces: **Analizar otra web** y **Volver a analizar esta** (la entrada con el dominio ya escrito).
 
 ### Estados en lenguaje llano
 
@@ -97,12 +96,6 @@ Todo el detalle técnico (tablas de cookies y peticiones, cronología, versiones
 - Un incumplimiento legal acreditado **limita la nota máxima posible**. Los límites por severidad aparecen en el veredicto con su explicación; la «Severidad del informe (criterio interno)» es un criterio de la nota, no la calificación legal.
 - Un informe «Terminado con partes sin comprobar» conserva ese estado y los motivos: indica qué faltó, y la nota puede no estar disponible.
 - «Cómo se formó la nota», dentro de un plegable cerrado, detalla qué pesó en el cálculo de los informes con la metodología anterior. En los informes con la metodología actual no aparece; las notas por parte van junto a la cifra cuando el informe las publica.
-
-## 4. Historial
-
-![Vista «Consultar historial»: formulario de dominio y lista de informes con fecha, estado y nota](img/public-audit-v2/historial.jpg)
-
-Escribe un dominio y pulsa **Buscar informes**: verás hasta 12 informes, del más reciente al más antiguo, con la fecha y la hora de Madrid, un estado llano («Completado» o «Terminado con partes sin comprobar») y la «Evaluación global: N de 100» o «Sin nota · no se pudo comprobar lo suficiente». Si no hay informes, se explica y se ofrece **Solicitar análisis**. Consultar el historial no inicia ninguna auditoría. Más detalles en [public-audit-v2-read-only-entry.md](public-audit-v2-read-only-entry.md).
 
 ## Para quien desarrolla
 

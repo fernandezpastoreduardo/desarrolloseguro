@@ -142,6 +142,14 @@ export async function waitForPrivacyProxy(
   throw new Error("privacy_proxy_ready_timeout");
 }
 
+/**
+ * Plazo de cada orden al daemon al cerrar el proxy. Con 1 s para `docker logs` y el equipo cargado se daban por
+ * perdidas estadísticas ya volcadas. El plazo del trabajo (`signal`) sigue mandando.
+ */
+const PROXY_STATS_COMMAND_TIMEOUT_MS = 10_000;
+
+export type PrivacyProxyStats = { openedConnections: number; receivedBytes: number; budgetExceeded: boolean };
+
 export async function stopPrivacyProxyAndReadStats(
   options: {
     dockerBinary: string;
@@ -150,28 +158,71 @@ export async function stopPrivacyProxyAndReadStats(
     signal: AbortSignal;
   },
   runDocker: RuntimeEgressDockerCommand,
-): Promise<{ openedConnections: number; receivedBytes: number; budgetExceeded: boolean } | null> {
+  writeDiagnostic: (line: string) => void = (line) => { process.stderr.write(`${line}\n`); },
+): Promise<PrivacyProxyStats | null> {
+  const startedAt = performance.now();
+  let step: "stop" | "logs" = "stop";
+  let stopMs: number | undefined;
   try {
     await runDocker(options.dockerBinary, ["stop", "--time", "3", options.containerName], undefined, options.signal,
-      MAX_BROKER_STARTUP_OUTPUT_BYTES, false, 5_000, options.dockerSocketPath);
+      MAX_BROKER_STARTUP_OUTPUT_BYTES, false, PROXY_STATS_COMMAND_TIMEOUT_MS, options.dockerSocketPath);
+    stopMs = Math.round(performance.now() - startedAt);
+    step = "logs";
     const output = await runDocker(options.dockerBinary, ["logs", "--tail", "20", options.containerName], undefined,
-      options.signal, MAX_BROKER_STARTUP_OUTPUT_BYTES, true, 1_000, options.dockerSocketPath);
-    for (const line of output.split(/\r?\n/u).reverse()) {
-      try {
-        const value: unknown = JSON.parse(line);
-        if (isRecord(value) && value.event === "privacy_proxy_stats" && Number.isSafeInteger(value.openedConnections) &&
-            Number.isSafeInteger(value.receivedBytes) &&
-            typeof value.budgetExceeded === "boolean") {
-          return {
-            openedConnections: value.openedConnections as number,
-            receivedBytes: value.receivedBytes as number,
-            budgetExceeded: value.budgetExceeded,
-          };
-        }
-      } catch { /* Ignore bounded startup lines. */ }
-    }
-  } catch { return null; }
+      options.signal, MAX_BROKER_STARTUP_OUTPUT_BYTES, true, PROXY_STATS_COMMAND_TIMEOUT_MS, options.dockerSocketPath);
+    const stats = parsePrivacyProxyStats(output);
+    if (stats) return stats;
+    writeDiagnostic(JSON.stringify({
+      type: "privacy_proxy_stats_unavailable",
+      step: "stats_line",
+      code: "stats_line_missing",
+      stopMs,
+      elapsedMs: Math.round(performance.now() - startedAt),
+      logLines: output.split(/\r?\n/u).filter((line) => line.length > 0).length,
+      ...await readContainerExit(options, runDocker),
+    }));
+  } catch (error) {
+    writeDiagnostic(JSON.stringify({
+      type: "privacy_proxy_stats_unavailable",
+      step,
+      code: error instanceof Error && /^[a-z0-9_]{1,64}$/u.test(error.message) ? error.message : "unclassified",
+      ...(stopMs === undefined ? {} : { stopMs }),
+      elapsedMs: Math.round(performance.now() - startedAt),
+    }));
+  }
   return null;
+}
+
+function parsePrivacyProxyStats(output: string): PrivacyProxyStats | null {
+  for (const line of output.split(/\r?\n/u).reverse()) {
+    try {
+      const value: unknown = JSON.parse(line);
+      if (isRecord(value) && value.event === "privacy_proxy_stats" && Number.isSafeInteger(value.openedConnections) &&
+          Number.isSafeInteger(value.receivedBytes) &&
+          typeof value.budgetExceeded === "boolean") {
+        return {
+          openedConnections: value.openedConnections as number,
+          receivedBytes: value.receivedBytes as number,
+          budgetExceeded: value.budgetExceeded,
+        };
+      }
+    } catch { /* Ignore bounded startup lines. */ }
+  }
+  return null;
+}
+
+/** Código de salida del proxy parado: 137 es que no volcó antes del SIGKILL (o sin memoria, con `oomKilled`). */
+async function readContainerExit(
+  options: { dockerBinary: string; dockerSocketPath: string; containerName: string; signal: AbortSignal },
+  runDocker: RuntimeEgressDockerCommand,
+): Promise<{ containerExitCode: number; oomKilled: boolean } | Record<string, never>> {
+  try {
+    const state = await runDocker(options.dockerBinary,
+      ["inspect", "--format", "{{.State.ExitCode}} {{.State.OOMKilled}}", options.containerName], undefined,
+      options.signal, MAX_BROKER_STARTUP_OUTPUT_BYTES, false, 1_000, options.dockerSocketPath);
+    const match = /^(\d{1,3}) (true|false)$/u.exec(state.trim());
+    return match ? { containerExitCode: Number(match[1]), oomKilled: match[2] === "true" } : {};
+  } catch { return {}; }
 }
 
 export function waitForBrokerReady(

@@ -22,6 +22,7 @@ import type { PublicAuditV2PerformanceProfileResult } from "./public-audit-v2-pe
 
 const FIXTURE_HOST = "scan-fixture.example.net";
 const PAYLOAD_BYTES = 400 * 1024;
+const HEAVY_BYTES = 5_500_000;
 const chromiumAvailable = existsSync(chromium.executablePath());
 
 const FIXTURE_PAGE = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Fixture rendimiento</title></head><body><main>
@@ -65,6 +66,18 @@ describe.skipIf(!chromiumAvailable)("colector de rendimiento V2 con Chromium rea
       if (request.url === "/slow") {
         response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
         response.end(FIXTURE_PAGE.replace("</main>", '<img src="/never.png" alt=""></main>'));
+        return;
+      }
+      // Página pesada: ~5,5 MB de script, que a 1,6 Mbps tardan unos 27 s en descargarse (réplica a escala de heraldo.es).
+      if (request.url === "/heavy") {
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        response.end(FIXTURE_PAGE.replace('src="/payload.js"', 'src="/heavy.js"'));
+        return;
+      }
+      if (request.url === "/heavy.js") {
+        const body = Buffer.concat([Buffer.from("/*"), Buffer.alloc(HEAVY_BYTES, 0x61), Buffer.from("*/")]);
+        response.writeHead(200, { "content-type": "application/javascript", "content-length": String(body.length) });
+        response.end(body);
         return;
       }
       // La imagen nunca responde: `load` no llega y el perfil se corta por tiempo.
@@ -166,6 +179,52 @@ describe.skipIf(!chromiumAvailable)("colector de rendimiento V2 con Chromium rea
     expect(result.metrics.cls).toBeGreaterThan(0);
     expect(result.metrics.transferBytes).toBeGreaterThanOrEqual(PAYLOAD_BYTES);
     expect(clock() - started).toBeLessThan(14_000);
+    expect(browser.contexts()).toHaveLength(0);
+  });
+
+  it("móvil: una descarga más lenta que el límite de escritorio se mide entera con su propio límite", { timeout: 90_000 }, async () => {
+    const proxyPort = await startProxy(await startFixture());
+    const browser = await launch(`http://127.0.0.1:${proxyPort}`);
+    const clock = (): number => performance.now();
+    // El límite de escritorio (20 s) no alcanza para la descarga (~27 s); el móvil usa el suyo (50 s).
+    const limits = createPerformanceBudgetLimits({ profileMaxElapsedMs: 20_000, mobileMaxElapsedMs: 50_000 });
+    const budget = new PublicAuditV2PerformanceStageBudget(limits).openProfile("mobile", clock());
+
+    const started = clock();
+    const result = await collectPublicAuditV2PerformanceProfile({
+      settings: PERFORMANCE_COLLECTOR_PROFILES.mobile,
+      targetUrl: `http://${FIXTURE_HOST}/heavy`,
+      sessions: createPlaywrightPerformanceSessionPort(browser),
+      budget,
+      now: clock,
+    });
+
+    if (result.status !== "measured") throw new Error(JSON.stringify(result));
+    expect(clock() - started).toBeGreaterThan(20_000);
+    expect(result.metrics.transferBytes).toBeGreaterThanOrEqual(HEAVY_BYTES);
+    expect(browser.contexts()).toHaveLength(0);
+  });
+
+  it("móvil: peticiones que nunca acaban se cortan en el límite móvil y se publican como parcial", { timeout: 60_000 }, async () => {
+    const proxyPort = await startProxy(await startFixture());
+    const browser = await launch(`http://127.0.0.1:${proxyPort}`);
+    const clock = (): number => performance.now();
+    const limits = createPerformanceBudgetLimits({ profileMaxElapsedMs: 3_000, mobileMaxElapsedMs: 9_000 });
+    const budget = new PublicAuditV2PerformanceStageBudget(limits).openProfile("mobile", clock());
+
+    const started = clock();
+    const result = await collectPublicAuditV2PerformanceProfile({
+      settings: PERFORMANCE_COLLECTOR_PROFILES.mobile,
+      targetUrl: `http://${FIXTURE_HOST}/slow`,
+      sessions: createPlaywrightPerformanceSessionPort(browser),
+      budget,
+      now: clock,
+    });
+
+    if (result.status !== "measured_partial") throw new Error(JSON.stringify(result));
+    const elapsed = clock() - started;
+    expect(elapsed).toBeGreaterThanOrEqual(8_900);
+    expect(elapsed).toBeLessThan(16_000);
     expect(browser.contexts()).toHaveLength(0);
   });
 

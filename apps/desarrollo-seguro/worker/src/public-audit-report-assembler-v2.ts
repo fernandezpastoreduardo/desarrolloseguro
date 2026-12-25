@@ -24,6 +24,10 @@ import {
 import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import type { PublicAuditCausalValidationV1 } from "@desarrolloseguro/core";
+import {
+  publishVisualEvidenceV1,
+  type PublicAuditVisualAbsenceEvidenceV1,
+} from "@desarrolloseguro/core/public-audit-visual-evidence-v1";
 import { publishPublicAuditSingleScoreV1 } from "@desarrolloseguro/core/public-audit-published-single-score-v1";
 import { PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION } from "@desarrolloseguro/core/public-audit-single-score-v1";
 import {
@@ -37,12 +41,13 @@ const INPUT_KEYS = [
   "dataFlows", "legalConsequences", "diagnostics", "limitations", "summaryCode", "facts", "scoreSignals",
 ];
 /** Campos opcionales de la entrada: su ausencia deja el informe exactamente igual que antes. */
-const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "transparencyMeasurement", "consentNotice", "securityDimension"];
+const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "securityDimension", "visualAbsenceEvidence", "transparencyMeasurement"];
 const ASSISTED_ANALYSIS_NOT_AVAILABLE = "assisted_analysis_not_available";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
 export type PublicAuditReportScoreSignalsV2 = Pick<PublicAuditSingleScoreControlsInput,
-  "measured" | "afterRejectObserved" | "nonExemptCookiesBeforeChoice" | "security" | "tlsCapEligibleFindingIds">;
+  "measured" | "afterRejectObserved" | "nonExemptCookiesBeforeChoice" | "installedBeforeChoiceWithheld" | "noticeOrderDiscordantBefore" |
+  "noticeVisualEvidencePerLoad" | "concordantRejections" | "security" | "tlsCapEligibleFindingIds">;
 
 export type PublicAuditReportAssemblerV2Input = {
   reportId: string;
@@ -65,6 +70,8 @@ export type PublicAuditReportAssemblerV2Input = {
   accessibilityMeasurements?: PublicAuditAccessibilityMeasurementV1[];
   consentStage?: PublicAuditPublishedConsentStageV2;
   consentNotice?: PublicAuditPublishedConsentNoticeV2;
+  /** Recortes de las dos cargas sin aviso. Solo llegan sus hashes al informe, y solo si el tope 39 se aplica. */
+  visualAbsenceEvidence?: PublicAuditVisualAbsenceEvidenceV1;
   /** Nota propia de la dimensión de seguridad. Ausente: el informe no lleva `securityDimension`. */
   securityDimension?: PublicAuditPublishedSecurityDimensionV1;
   /** Lo observado que la lista de controles de la nota única necesita y el informe no lleva. */
@@ -110,7 +117,10 @@ export function assemblePublicAuditReportV2(
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
       ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
       ...(performanceMeasurements === undefined ? {} : { performanceMeasurements }),
-    }));
+    }), {
+      noticeVisualEvidencePerLoad: input.scoreSignals.noticeVisualEvidencePerLoad,
+      concordantRejections: input.scoreSignals.concordantRejections,
+    });
     const candidate = {
       policyVersion: "public-audit-published-report-v2",
       reportId: input.reportId,
@@ -168,6 +178,9 @@ export function assemblePublicAuditReportV2(
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
       ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
       ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),
+      ...(score.appliedCap?.reason !== "no_notice_non_exempt_cookies" || input.visualAbsenceEvidence === undefined
+        ? {}
+        : { visualEvidence: publishVisualEvidenceV1(input.visualAbsenceEvidence) }),
       ...(input.transparencyMeasurement === undefined ? {} : { transparencyMeasurement: input.transparencyMeasurement }),
     };
     const context: PublicAuditPublishedReportV2Context = {

@@ -82,6 +82,12 @@ function sequentialId(): () => string {
   };
 }
 
+/** Sin aviso en dos cargas: la cookie previa es un hallazgo (dictamen 45). */
+const NO_NOTICE = {
+  version: 1 as const, visible: "no" as const, appearedAfterMs: null, observedMs: 5000, visibleWithoutScrolling: null,
+  options: [], trackingOrder: "tracking_without_notice" as const, loadsAgree: true,
+};
+
 export function buildPublicAuditBrowserAggregateFixtureV2() {
   return assemblePublicAuditBaselineAggregateV2({
     capture: baselineCapture(),
@@ -89,6 +95,7 @@ export function buildPublicAuditBrowserAggregateFixtureV2() {
     startedAt: START,
     completedAt: END,
     createId: sequentialId(),
+    consentNotice: NO_NOTICE,
   });
 }
 

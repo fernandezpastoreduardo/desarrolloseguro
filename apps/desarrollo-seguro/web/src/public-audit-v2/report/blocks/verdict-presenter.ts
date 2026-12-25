@@ -18,6 +18,8 @@ import { selectKeyPoints, type KeyPointsModel } from "./key-points-presenter.js"
 import { selectTwoStorageFactsNote } from "./two-storage-facts.js";
 import { resolveSecurityCardState, selectSingleScore, type SecurityCardState } from "./security-dimension-model.js";
 import { selectBlockingObservations, type BlockingObservation } from "./blocking-observations.js";
+import { hasInconclusiveBeforeChoice, withoutInconclusiveBeforeChoice } from "./inconclusive-before-choice.js";
+import { NO_NOTICE_INCONCLUSIVE_LABEL } from "../../copy/no-notice-copy.js";
 
 export type VerdictScore =
   | {
@@ -46,6 +48,8 @@ export type VerdictModel = {
   /** Explicación de las dos restas por almacenamiento; `null` si no hay ambos hechos o no hay cifra. */
   readonly twoStorageFactsNote: string | null;
   readonly score: VerdictScore;
+  /** Dictamen 43 §2: informe antiguo sin medición del aviso; sin cifra global y con «Metodología anterior». */
+  readonly inconclusiveBeforeChoice: boolean;
   readonly counts: { readonly legal: number; readonly pending: number; readonly unmeasured: number };
   readonly caps: readonly VerdictCap[];
   /** Tope de nota (39 o 50) que se explica con el literal D3; `null` si no hay tope. */
@@ -62,6 +66,8 @@ export type VerdictModel = {
   readonly rankingEligible: boolean;
   /** Nota única: hay un indicio en un control de apoyo que se muestra y no resta; `null` en el resto. */
   readonly candidateNote: string | null;
+  /** Nota única: título y texto del hallazgo con el aviso ya visible (dictamen 44, B). */
+  readonly installedBeforeChoiceNote: { readonly title: string | null; readonly text: string } | null;
   /** «Lo más importante»: hasta tres puntos con qué pasa y qué hacer; `null` si la cifra está oculta por el aviso provisional. */
   readonly keyPoints: KeyPointsModel | null;
   /** Notas por parte (T5c) si el informe las publica y la cifra no está oculta; `null` en el resto de casos. */
@@ -232,11 +238,27 @@ function selectDimensions(report: PublicAuditReport): PublishedDimensions | null
   return scoreV3.dimensions ?? (scoreV3.score === null ? NOT_EVALUATED_DIMENSIONS : null);
 }
 
+/** La nota de Cumplimiento legal resta el hallazgo que queda «No concluyente»: no se muestra. */
+function selectPresentedDimensions(report: PublicAuditReport, inconclusive: boolean): VerdictModel["dimensions"] {
+  const dimensions = selectDimensions(report);
+  return inconclusive && dimensions !== null ? { ...dimensions, legal: { status: "not_evaluated" } } : dimensions;
+}
+
+/** Sin otros hechos, «no hemos acreditado ningún problema» contradiría la comprobación que quedó sin concluir. */
+function selectPresentedKeyPoints(report: PublicAuditReport, inconclusive: boolean): VerdictModel["keyPoints"] {
+  const keyPoints = selectKeyPoints(report);
+  return inconclusive && keyPoints.points.length === 0 ? null : keyPoints;
+}
+
 /** Presentador puro de la cabecera y el veredicto: todo sale del DTO publicado, nada se inventa. */
 export function selectVerdict(report: PublicAuditReport): VerdictModel {
   const modelAdvisories = "modelAdvisories" in report ? report.modelAdvisories.length : 0;
-  const score = selectScore(report);
-  const capValue = selectCapValue(report, score);
+  const inconclusive = hasInconclusiveBeforeChoice(report);
+  const presented = withoutInconclusiveBeforeChoice(report);
+  const score: VerdictScore = inconclusive
+    ? { kind: "unavailable", reason: NO_NOTICE_INCONCLUSIVE_LABEL, stage: null, cause: null, blocking: [] }
+    : selectScore(report);
+  const capValue = inconclusive ? null : selectCapValue(report, score);
   // DIC40D (P5): con bloque scoreV4 la cifra se muestra también con HTTP incompleto; el texto sin cifra no aplica.
   const scoreV4 = selectScoreV4(report);
   const single = selectSingleScore(report);
@@ -248,30 +270,48 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     status: report.status,
     summary: selectSummary(report),
     score,
+    inconclusiveBeforeChoice: inconclusive,
     counts: {
-      legal: report.findings.filter(({ status, classification }) => status === "accredited" && classification === "legal").length,
-      pending: report.findings.filter(({ status }) => status === "candidate").length + modelAdvisories,
+      legal: presented.findings.filter(({ status, classification }) => status === "accredited" && classification === "legal").length,
+      pending: presented.findings.filter(({ status }) => status === "candidate").length + modelAdvisories,
       unmeasured: report.coverage.unobserved.length,
     },
-    caps: selectCaps(report),
+    caps: inconclusive ? [] : selectCaps(report),
     capValue,
     coverage: selectCoverage(report, score),
     capFindingTarget: selectCapFindingTarget(report, capValue),
     provisionalHttpNote: buildPublicAuditProvisionalHttpNoteTextV1(provisionalHttpNoteApplies),
     scoreHidden: provisionalHttpNoteApplies,
     // P6: con V4, solo una nota con cifra y no provisional entra en rankings, listados o medias.
-    rankingEligible: single !== undefined
+    rankingEligible: inconclusive ? false : single !== undefined
       ? single.value !== null && !single.provisional
       : scoreV4 === undefined ? !provisionalHttpNoteApplies : scoreV4.score !== null && !scoreV4.provisional,
     candidateNote: single?.controls.some(({ observation }) => observation === "candidate") === true
       ? SCORE_V3_COPY.candidateNotDeducted
       : null,
-    dimensions: provisionalHttpNoteApplies ? null : selectDimensions(report),
+    installedBeforeChoiceNote: selectInstalledBeforeChoiceNote(single),
+    dimensions: provisionalHttpNoteApplies ? null : selectPresentedDimensions(report, inconclusive),
     twoStorageFactsNote: score.kind === "scored" ? selectTwoStorageFactsNote(report) : null,
-    rubricNotice: selectRubricNotice(report),
+    rubricNotice: inconclusive ? null : selectRubricNotice(report),
     security: provisionalHttpNoteApplies ? null : resolveSecurityCardState(report),
     accessibility: resolveAccessibilityCardState("accessibilityMeasurements" in report ? report.accessibilityMeasurements : undefined),
     transparency: resolveTransparencyCardState(report),
-    keyPoints: provisionalHttpNoteApplies ? null : selectKeyPoints(report),
+    keyPoints: provisionalHttpNoteApplies ? null : selectPresentedKeyPoints(presented, inconclusive),
   };
+}
+
+/** El literal del hecho de L1 según el orden respecto al aviso (dictámenes 44 y 45); la web no lo decide. */
+function selectInstalledBeforeChoiceNote(
+  single: ReturnType<typeof selectSingleScore>,
+): VerdictModel["installedBeforeChoiceNote"] {
+  switch (single?.controls.find(({ controlId }) => controlId === "L1")?.observation) {
+    case "installed_before_choice_notice_visible":
+      return { title: SCORE_V3_COPY.installedBeforeChoiceTitle, text: SCORE_V3_COPY.installedBeforeChoiceText };
+    case "installed_before_notice_appeared":
+      return { title: SCORE_V3_COPY.installedBeforeNoticeTitle, text: SCORE_V3_COPY.installedBeforeNoticeText };
+    case "installed_before_notice_order_discordant":
+      return { title: null, text: SCORE_V3_COPY.noticeOrderDiscordantText };
+    default:
+      return null;
+  }
 }

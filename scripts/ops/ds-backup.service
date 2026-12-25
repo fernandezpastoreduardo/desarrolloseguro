@@ -1,0 +1,17 @@
+# PLANTILLA — no instalada por el repo. Ver doc/copias-cifradas-de-la-base-de-datos.md.
+# Sustituir @DS_REPO@ por la ruta de la release del host antes de copiarla a /etc/systemd/system/.
+[Unit]
+Description=Copia cifrada y verificada de la BD de DesarrolloSeguro
+Documentation=file:@DS_REPO@/doc/copias-cifradas-de-la-base-de-datos.md
+After=docker.service
+Requires=docker.service
+OnFailure=ds-backup-alert.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/ds-backup/ds-backup.env
+ExecStart=@DS_REPO@/scripts/ops/ds-backup-run.sh
+User=root
+UMask=0077
+NoNewPrivileges=true
+TimeoutStartSec=1800

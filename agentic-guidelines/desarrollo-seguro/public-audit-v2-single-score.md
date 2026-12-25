@@ -1,6 +1,6 @@
 # Nota única de los informes nuevos: «Metodología V3»
 
-Estado: **contrato congelable** (NOTA1). Se implementa en cuatro pasos: contrato, módulo de cálculo y lista de controles, publicación y retirada del cálculo antiguo, presentación web.
+Estado: **contrato congelado** (NOTA1, aprobado por la central en 986fb911; los cambios posteriores, como L4, van en una versión nueva). Se implementa en cuatro pasos: contrato, módulo de cálculo y lista de controles, publicación y retirada del cálculo antiguo, presentación web.
 
 Identificadores: `rubricVersion` = `public-audit-rubric-v4`; nombre de la metodología = «Metodología V3» (dictamen 41 §5). El dictamen 41 §5 permite congelarla con ese nombre si la fórmula y la lista de controles quedan documentadas antes de publicar: este documento es esa condición.
 
@@ -58,7 +58,7 @@ Estados:
 
 **L2 y P2–P4 sin rechazo observado** (decisión de la central, 2026-12-25): aviso ausente en las dos cargas, o aviso con opciones reconocidas y sin rechazo ⇒ «no aplica»; sin determinar, cargas discordantes, aviso sin opciones reconocidas, rechazo que exige pagar, o rechazo presente que no se pudo aplicar ⇒ «no evaluado».
 
-**L3** depende de `consentNotice` (aviso visible al entrar, dos cargas; `public-audit-v2-consent-notice-visibility.md`, dependencia de despliegue: bandera `DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED`): `yes` ⇒ «superado»; `no` con cargas concordantes y cookies no exentas ⇒ la regla de ausencia ya existente (su hallazgo acreditado la hace «fallado»; sin hallazgo, «no evaluado»); `no` concordante sin cookies no exentas ⇒ «superado»; `undetermined` o sin medir ⇒ «no evaluado». L1 no cambia.
+**L3** depende de `consentNotice` (aviso visible al entrar, dos cargas; `public-audit-v2-consent-notice-visibility.md`, bandera `DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED`, encendida por defecto en compose): `yes` ⇒ «superado»; `no` con cargas concordantes y cookies no exentas ⇒ la regla de ausencia ya existente (su hallazgo acreditado la hace «fallado»; sin hallazgo, «no evaluado»); `no` concordante sin cookies no exentas ⇒ «superado»; `undetermined` o sin medir ⇒ «no evaluado». L1 no cambia.
 
 Medición del resto: P1 = medición de identificadores antes de elegir; P3 = la misma tras el rechazo, con el rechazo observado; P2, P4 y L2 = fase tras el rechazo observada con carga completa; L1 = fase antes de elegir con carga completa; R1 = las dos filas de rendimiento medidas.
 
@@ -79,7 +79,7 @@ Estado de la dimensión, con *A* = controles aplicables (no «no aplica») y *E*
 1. *A* = 0 ⇒ «no aplica».
 2. Privacidad, Seguridad y Rendimiento: **evaluada** si *E* ≥ 50 % de *A* o hay al menos un fallo acreditado.
 3. **Cumplimiento legal**: evaluada solo si el consentimiento está resuelto (etapa «aplicable» o «no aplica»), *E* ≥ 2 **y** *E* ≥ 50 % de *A*. Un fallo acreditado **no** la puntúa sin esas tres condiciones (dictamen 40 P9 y 41 §6): el hallazgo se publica, su tope se aplica a la global y Legal queda «No evaluada».
-   Con aviso que exige pagar para rechazar (sin rechazo gratuito) y sin ninguna resta acreditada en Legal, queda «No evaluada»: nunca un 100 (dato de la central, heraldo.es). Punto de entrada de la oferta del primer paso (`mac/pago`): `publicAuditSingleScoreRejectionRequiresPaymentV1`.
+   Que rechazar exija pagar deja «no evaluado» L2 (y P2–P4), no la dimensión: Cumplimiento legal sigue la regla general (decisión de la central, 2026-12-25; heraldo.es: L1 y L3 superados, 2 de 3, se puntúa). Punto de entrada de la oferta del primer paso (`mac/pago`): `publicAuditSingleScoreRejectionRequiresPaymentV1`.
 4. Si no, «no evaluada». Accesibilidad y Transparencia no tienen cifra en esta versión.
 
 ## 4. Nota global
@@ -99,13 +99,30 @@ Estado de la dimensión, con *A* = controles aplicables (no «no aplica») y *E*
 | Motivo | Tope |
 |---|---:|
 | `no_notice_non_exempt_cookies`: ausencia de mecanismo visible comprobada y reproducible | 39 |
-| `non_exempt_installation_visible_or_indeterminate`: mecanismo visible acreditado | 50 |
+| `rejection_not_respected_accredited`: L2 con dos rechazos concordantes | 50 |
 | `informative_breach_accredited`: incumplimiento informativo acreditado (hoy ninguna regla lo produce) | 50 |
 | `tls_certificate_expired`: con las condiciones del dictamen 24 §1.3 y, si C1 se midió, exposición efectiva (dictamen 34 E3) | 50 |
 
-Sin tope por redirección HTTP→HTTPS (dictamen 31 §3). El motivo de tope de L1 lo decide la etapa de consentimiento publicada (`l1CapReasonV3`); sin etapa resuelta no hay tope. Los topes 39/50 por gravedad de las rúbricas V2 y V3 no existen en esta versión.
+Sin tope por redirección HTTP→HTTPS (dictamen 31 §3). Los topes del consentimiento se deciden en un solo sitio (`publicAuditSingleScoreConsentCapsV1`) a partir de entradas explícitas, que se publican en `score.consentInputs`; no dependen de la etapa de consentimiento. Ningún informe supera el tope que sus entradas activan: el lector rechaza el que lo haga. Los topes 39/50 por gravedad de las rúbricas V2 y V3 no existen en esta versión.
 
-El tope 50 por mecanismo visible se define en un solo sitio (`PUBLIC_AUDIT_SINGLE_SCORE_CAPS_V1`, decidido por `l1CapReasonV3`).
+### 5.1 Aviso y tecnologías antes de elegir (dictamen 45, definitivo; sustituye lo anterior sobre L1 y L3)
+
+Entradas: `noticeVisualEvidencePerLoad` (imagen de cada carga, sin capas equivalentes y sin controles localizados; spec `public-audit-v2-visual-evidence.md`), `concordantRejections` (hoy 0 o 1) y el orden temporal (`consentNotice.trackingOrder`). Sin cargas extra.
+
+| Caso | L1 | L3 | Tope | Hallazgo |
+|---|---|---|---|---|
+| A: aviso «no» en dos cargas, con tecnologías no exentas | fallado, resta 0 (mismo hecho) | fallado, resta 50; Legal evaluada (50) | ninguno sin imagen; 39 con imagen por carga | acreditado |
+| B: aviso visible y `tracking_after_notice` en las dos | fallado, resta 50, `installed_before_choice_notice_visible` | superado | ninguno | acreditado |
+| B: `tracking_before_notice` en las dos | fallado, resta 50, `installed_before_notice_appeared` | superado | ninguno | acreditado |
+| B: orden distinto entre cargas | no evaluado, `installed_before_notice_order_discordant` | superado | ninguno | no se publica; queda la evidencia |
+| C: aviso indeterminado o sin medir | no evaluado | no evaluado | ninguno | no se publica |
+
+Los literales de B están en `textos-a-comprobar-por-el-abogado.md` (NOTA-2 a NOTA-4).
+
+- D: L2 resta 50 y suma a L1 (evidencia temporal separada: posterior al rechazo). Su tope 50 exige dos rechazos concordantes.
+- E: solo queda sin evaluar el control afectado; Legal sigue exigiendo consentimiento resuelto y 2 controles.
+- F: rechazar exige pagar ⇒ L2 no evaluado, `consent_conditioned_to_paid_alternative` (candidato «Consentimiento condicionado a una alternativa de pago»), sin resta, y la global queda provisional.
+- Sin tecnologías no exentas: L1 y L3 como en el §2.
 
 ## 6. Informe publicado
 
@@ -113,7 +130,7 @@ El tope 50 por mecanismo visible se define en un solo sitio (`PUBLIC_AUDIT_SINGL
 - `rubric`: `{ rubricVersion, groups }`. Grupos y penalizaciones como en la V2; **sin** `score`, `reasonCode` ni `severityCaps`.
 - `score`: exactamente `policyVersion` (`public-audit-score-v3`), `rubricVersion`, `methodology` («Metodología V3»), `state` (`scored` | `not_evaluable`), `value`, `reasonCodes` (vacío, o `coverage_below_minimum` | `essential_observation_failed`), `appliedCap` (`null` o `{ maximum, reason, findingRef }`), `coverage`, `provisional`, `resolvedChecks`, `totalChecks`, `dimensions` y `controls`.
 - `dimensions`: las seis (`privacy`, `legal`, `performance`, `security`, `accessibility`, `transparency`), cada una `{ status: "scored", score }`, `{ status: "not_applicable" }` o `{ status: "not_evaluated" }`.
-- `controls`: los 16 controles del §2, en ese orden, cada uno `{ controlId, status, deduction }` y, solo en P2 o P4 superados con indicio, `observation: "candidate"`.
+- `controls`: los 16 controles del §2, en ese orden, cada uno `{ controlId, status, deduction }` y, donde proceda, `observation` (`candidate`, `installed_before_choice_notice_visible`, `installed_before_notice_appeared`, `installed_before_notice_order_discordant`, `consent_conditioned_to_paid_alternative`); `consentInputs` lleva `{ noticeVisualEvidencePerLoad, concordantRejections }`.
 
 El lector reproduce dimensiones, cobertura, nota y provisionalidad desde `controls`; comprueba que las restas de P y L son las de los grupos acreditados de sus reglas y que `appliedCap` apunta a un hallazgo acreditado. Cualquier diferencia rechaza el informe.
 
@@ -136,16 +153,15 @@ La web solo presenta: cifra, cobertura, tope, dimensiones y Seguridad salen de `
 | N07 | N02 con topes 39 y 50 | 50 / 100 / 90 / 80 | 100 | 39 | no |
 | N08 | Privacidad: 1 de 4 medido, sin fallo | ne | | | |
 | N09 | Privacidad: 1 de 4 medido y fallado (resta 25) | 75 | | | |
-| N10 | Legal: L1 fallado con mecanismo visible, único medido | ne; tope 50 sobre la global | | | sí |
-| N11 | Legal: consentimiento sin resolver y L1 fallado | ne; sin tope (sin etapa resuelta) | | | sí |
+| N10 | Legal: tecnologías previas con aviso ya visible (dictamen 44, B) | L1 fallado −50; sin tope | | | |
+| N11 | Sin aviso y tecnologías no exentas (dictamen 45, A) | Legal 50; sin tope sin imagen | | | |
 | N12 | Legal: L1 y L2 fallados con las mismas cookies (25 + 25) | 50 | | | |
 | N13 | Consentimiento «no aplica», L1 y L3 superados | Legal 100 | | | |
 | N14 | Seguridad: 2 de 6 medidos, sin fallo | ne | | | |
 | N15 | Seguridad: solo C3 medido y fallado | 60 | | | |
 | N16 | Observación esencial incompleta, todo evaluado | 100 / 100 / 100 / 100 | 100 | 100 | sí |
 | N17 | Observación esencial fallida | ne / ne / ne / ne | 0 | — | no |
-| N18 | Aviso que exige pagar para rechazar (heraldo.es), L1 y L3 superados, sin restas | Legal ne | | | sí |
-| N19 | Igual, con L1 fallado (resta 25) | Legal 75 | | | |
+| N18 | Aviso que exige pagar para rechazar (heraldo.es), L1 y L3 superados, L2 no evaluado | Legal 100 | | | |
 
 ## 8. Criterios de aceptación
 
@@ -158,3 +174,28 @@ La web solo presenta: cifra, cobertura, tope, dimensiones y Seguridad salen de `
 
 - **Transparencia:** la dimensión está en `nodo/TRANSP`, fuera de la base; su spec (decisión 14) dice que el número de socios no penaliza hasta tener datos y no define umbral. Hasta integrarla y fijar el umbral, T1 es «no evaluado».
 - Pagar para rechazar: no hay detector; la regla queda escrita.
+
+## 10. Los 7 dominios autorizados (antes y después)
+
+Antes = 262950e1 (cifra guardada / segunda cifra de pantalla). Después = 986fb911. Una medición en vivo por lado: parte de la diferencia puede ser del propio sitio. **La tabla se repite sobre `mac/lote11`.**
+
+| Dominio | Antes | Después | Por qué |
+|---|---|---|---|
+| desarrolloseguro.org | 100 / 100 | 100 | Todo lo evaluado superado |
+| grumphya.com | 100 / 100 (provisional) | sin nota | Privacidad y Legal sin evaluar (consentimiento no reconocido): cobertura 30, por debajo de 50 |
+| casarurallola.com | 42 / 67 (provisional) | 79 | Sin aviso: L1 y L3 con una sola resta de 50 (Legal 50), sin tope; C4 −5, C5 −14 |
+| talentoypersonas.com | 0 / 50 (tope) | 59 | Legal 0: L1 −50 con aviso visible y L2 −50, sin tope; C4, C5, R1 |
+| bigmat.es | 84 / 90 (provisional) | 90 (provisional) | Legal sin evaluar; rendimiento 85, seguridad 74 |
+| cubbe.es | 92 / 95 | 94 | Privacidad y Legal 100; C4, C5, R1 |
+| heraldo.es | sin nota (cargas discordantes) | 95 (provisional) | Pago para rechazar: L2 candidato sin resta; L1 y L3 superados; cobertura 55 |
+
+## 11. Informes antiguos con cookies antes de elegir (dictamen 43 §2)
+
+Solo presentación web; el informe guardado no cambia. Se aplica a un informe sin nota única ni `consentNotice` que acredite `tracking_storage_before_choice` o `no_notice_unexempt_cookies_before_choice` (decidido por el abogado, sustituye a la presentación previa):
+
+- El hallazgo no se presenta como acreditado: sale «No concluyente», con «Metodología anterior» y el literal «Se observaron tecnologías sujetas a consentimiento antes de una elección, pero el análisis no incluyó la comprobación necesaria sobre la visibilidad del mecanismo de consentimiento. No se aplica el tope de 50.»
+- Sin cifra global, sin topes, sin cobertura ni desglose de penalizaciones; fuera de rankings. Cumplimiento legal consta «No evaluada», porque su nota restaba ese hallazgo.
+- Los demás hallazgos (incluido el posterior al rechazo) no cambian.
+- No hay listado de análisis anteriores que pueda enseñar esa cifra: la vista de historial se retiró (decisión del usuario, 24/12).
+
+Prueba: `inconclusive-before-choice.spec.tsx`, con un informe real.

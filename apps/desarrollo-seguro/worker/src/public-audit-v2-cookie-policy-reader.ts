@@ -7,7 +7,8 @@
  * a red (no encontrada, inaccesible) no pertenecen a este módulo.
  */
 import { collectPolicyDeclarations } from "./public-audit-v2-cookie-policy-declarations.js";
-import type { CookiePolicyDeclaration } from "./public-audit-v2-cookie-policy-declaration.js";
+import type { CookiePolicyDeclaration, StatedPurposeDeclaration } from "./public-audit-v2-cookie-policy-declaration.js";
+import { statedPurposeOfLabel } from "./public-audit-v2-cookie-policy-categories.js";
 import { readPolicyDocument, PolicyNestingError } from "./public-audit-v2-cookie-policy-document.js";
 import { sha256OfPolicyText } from "./public-audit-v2-cookie-policy-hash.js";
 
@@ -23,6 +24,8 @@ export type CookiePolicyReading =
       /** Número de nombres distintos declarados. */
       readonly declaredCount: number;
       readonly textSha256: string;
+      /** Finalidades técnicas o de preferencias que el sitio declara por nombre. No se verifican ni eximen. */
+      readonly statedPurposes?: readonly StatedPurposeDeclaration[];
     }
   | { readonly status: "not_read"; readonly reason: CookiePolicyNotReadReason };
 
@@ -46,10 +49,13 @@ export function readCookiePolicy(markup: string): CookiePolicyReading {
   }
 
   const declarations = collectPolicyDeclarations(document.blocks);
+  const statedPurposes = collectPolicyDeclarations(document.blocks, statedPurposeOfLabel)
+    .map(({ name, category }) => ({ name, purpose: category }));
   return {
     status: "read",
     declarations,
     declaredCount: new Set(declarations.map((declaration) => declaration.name)).size,
     textSha256: sha256OfPolicyText(document.normalizedText),
+    ...(statedPurposes.length === 0 ? {} : { statedPurposes }),
   };
 }

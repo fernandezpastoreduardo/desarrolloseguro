@@ -1,0 +1,12 @@
+# PLANTILLA — no instalada por el repo. Ver doc/copias-cifradas-de-la-base-de-datos.md.
+[Unit]
+Description=Copia diaria cifrada de la BD de DesarrolloSeguro
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=300
+Persistent=true
+Unit=ds-backup.service
+
+[Install]
+WantedBy=timers.target

@@ -8,7 +8,7 @@
 
 `/app/v2/` es la vista **Solicitar análisis**: permite pedir el análisis de un dominio y, al admitirse, abre la
 vista de progreso, que tiene su propia dirección. No cambia el portal `/app/` ni la auditoría privada. Cómo se
-ven y se leen las cuatro vistas (solicitar, progreso, informe e historial) está en
+ven y se leen las cuatro vistas (solicitar, progreso e informe) está en
 [public-audit-v2-report-view.md](public-audit-v2-report-view.md).
 
 ## Cómo se usa
@@ -46,7 +46,7 @@ terminaron, su resultado se verá en el informe. No hay porcentajes ni tiempos e
 | En cola | «Esperando turno». Puedes cerrar la pestaña y volver con el mismo enlace. |
 | Analizando | Los pasos avanzan y se indica la hora de inicio y el tiempo transcurrido. |
 | Terminado / Terminado con partes sin comprobar | El informe se abre automáticamente sin recargar la página. |
-| No se pudo terminar | El motivo en lenguaje llano, el botón **Reintentar** (lanza un análisis nuevo) y los enlaces **Solicitar de nuevo** y **Consultar historial**. No hay informe. |
+| No se pudo terminar | El motivo en lenguaje llano, el botón **Reintentar** (lanza un análisis nuevo) y el enlace **Solicitar de nuevo**. No hay informe. |
 
 Si el enlace no contiene un identificador y un dominio válidos, la vista lo dice y ofrece volver a
 **Solicitar análisis**, sin consultar nada al servicio. Un lector de pantalla recibe un aviso cortés solo
@@ -89,4 +89,4 @@ Al abrirse el informe, el foco pasa a su título y el lector de pantalla anuncia
 estados, permisos y regresión de `/app/`). Las pruebas de navegador de `/app/v2/`
 (`pnpm --filter @desarrolloseguro/web test:e2e`) simulan la API y recorren formulario,
 estados y enlace al informe, y `e2e/public-audit-v2-journey.spec.ts` recorre el camino completo (solicitar,
-progreso, apertura automática del informe, historial e informe) en tema claro y oscuro y con «reducir movimiento».
+progreso, apertura automática del informe y vuelta a la entrada) en tema claro y oscuro y con «reducir movimiento».

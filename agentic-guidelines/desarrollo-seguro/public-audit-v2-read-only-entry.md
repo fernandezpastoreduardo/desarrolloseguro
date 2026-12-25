@@ -1,5 +1,7 @@
 # Consulta de informes públicos V2
 
+> **Retirada (decisión del usuario, 24/12/2026: no hay historial).** La web V2 no tiene vista de historial ni enlaces a ella: las direcciones antiguas (`?audit-host=`, `?view=history`) abren «Solicitar análisis» con el dominio ya escrito, sin enviarlo; el informe ofrece «Analizar otra web» y «Volver a analizar esta». La API de historial se conserva sin uso visible. Sustituye a lo que este documento diga sobre la vista.
+
 > **Estado actual:** la lectura está implementada. La admisión (V2-1), el consumidor (V2-2) y el
 > procesador de red (V2-3) también lo están, con sus banderas apagadas por defecto. Las frases de
 > «captura y admisión quedan para incrementos posteriores» de la sección final describen el corte

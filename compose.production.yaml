@@ -222,7 +222,8 @@ services:
       DS_PUBLIC_AUDIT_V2_COOKIE_POLICY_READ_ENABLED: ${DS_PUBLIC_AUDIT_V2_COOKIE_POLICY_READ_ENABLED:-true}
       DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED: ${DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED:-true}
       DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED: ${DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED:-true}
-      DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED: ${DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED:-false}
+      DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED: ${DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED:-true}
+      DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED: ${DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED:-false}
     volumes:
       - development-security-runtime:/run/development-security
       - /var/run/docker.sock:/var/run/docker.sock
@@ -261,6 +262,8 @@ services:
         install -d -o node -g node -m 0700 /run/development-security-secrets
         install -o node -g node -m 0400 /run/secrets/development_security_worker_database_url /run/development-security-secrets/worker-database-url
         install -o node -g node -m 0444 /run/secrets/internal_tls_ca.crt /run/development-security-secrets/database-ca.crt
+        install -o node -g node -m 0400 /run/secrets/development_security_evidence_capture_key /run/development-security-secrets/evidence-capture-key
+        export DS_EVIDENCE_CAPTURE_KEY_FILE=/run/development-security-secrets/evidence-capture-key
         export DS_WORKER_DATABASE_URL_FILE=/run/development-security-secrets/worker-database-url
         export DS_WORKER_DATABASE_TLS_CA_FILE=/run/development-security-secrets/database-ca.crt
         export DS_WORKER_DATABASE_TLS_REQUIRED=true
@@ -285,18 +288,20 @@ services:
       DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED: ${DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED:-true}
       DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED: ${DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED:-true}
       DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED: ${DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED:-true}
-      DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED: ${DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED:-false}
+      DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED: ${DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED:-true}
       DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED: ${DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED:-true}
       DS_PUBLIC_AUDIT_V2_SECURITY_DIMENSION_ENABLED: ${DS_PUBLIC_AUDIT_V2_SECURITY_DIMENSION_ENABLED:-true}
       DS_PUBLIC_AUDIT_V2_TRANSPARENCY_ENABLED: ${DS_PUBLIC_AUDIT_V2_TRANSPARENCY_ENABLED:-true}
       DS_PUBLIC_AUDIT_V2_COOKIE_POLICY_READ_ENABLED: ${DS_PUBLIC_AUDIT_V2_COOKIE_POLICY_READ_ENABLED:-true}
       DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED: ${DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED:-true}
+      DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED: ${DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED:-false}
       DS_WORKER_ERROR_DELAY_MS: "5000"
       DS_PROCESSOR_AUDITOR_SOCKET: /run/development-security-audit/processor-auditor.sock
       DS_PROCESSOR_AUDITOR_UID: "1000"
       DS_PROCESSOR_AUDITOR_GID: "1000"
     secrets:
       - development_security_worker_database_url
+      - development_security_evidence_capture_key
       - internal_tls_ca.crt
     depends_on:
       development-security-migrate:
@@ -582,6 +587,8 @@ secrets:
     file: ${DEVELOPMENT_SECURITY_SECRETS_DIR:-./.secrets}/development_security_api_tls.crt
   development_security_api_tls.key:
     file: ${DEVELOPMENT_SECURITY_SECRETS_DIR:-./.secrets}/development_security_api_tls.key
+  development_security_evidence_capture_key:
+    file: ${DEVELOPMENT_SECURITY_SECRETS_DIR:-./.secrets}/development_security_evidence_capture_key
   development_security_badge_issuer_token:
     file: ${DEVELOPMENT_SECURITY_SECRETS_DIR:-./.secrets}/development_security_badge_issuer_token
   internal_tls_ca.crt:

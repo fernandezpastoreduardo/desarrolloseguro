@@ -85,6 +85,11 @@ export type PublicAuditV2BrowserObservation = {
    */
   unreadEntries?: number;
   /**
+   * Solo en "observed" y solo la pone el coordinador: faltan las estadísticas del proxy de egreso, así que no consta que
+   * no cortara la carga. Ver `public-audit-v2-unverified-egress.ts`.
+   */
+  egressUnverified?: true;
+  /**
    * Solo en "failed" con navegación sin respuesta HTTP: causa interna cerrada que el ejecutor transporta al worker
    * para el diagnóstico interno. Nunca forma parte del informe publicado.
    */

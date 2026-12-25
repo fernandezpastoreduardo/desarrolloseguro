@@ -17,9 +17,6 @@ export function SourcesBlock({ model }: { model: SourcesModel }) {
       {model.sources.length === 0
         ? <p>{SOURCES_COPY.empty}</p>
         : <ol className="ds-sources__list">{model.sources.map((source) => <SourcesItem key={source.key} source={source} />)}</ol>}
-      <p className="ds-sources__history">
-        <a href={model.historyHref}>{SOURCES_COPY.otherReports(model.hostname)}</a>
-      </p>
     </ReportBlock>
   );
 }

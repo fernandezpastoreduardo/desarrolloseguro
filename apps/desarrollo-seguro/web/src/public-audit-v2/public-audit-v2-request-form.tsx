@@ -6,11 +6,12 @@ import type { SubmitResult } from "./public-audit-v2-admission-submit.js";
 
 export type PublicAuditV2RequestFormProps = {
   onSubmit: (hostname: string) => Promise<SubmitResult>;
+  initialHostname?: string | undefined;
 };
 
-export function PublicAuditV2RequestForm({ onSubmit }: PublicAuditV2RequestFormProps) {
+export function PublicAuditV2RequestForm({ onSubmit, initialHostname = "" }: PublicAuditV2RequestFormProps) {
   const ids = { host: useId(), error: useId(), notice: useId() };
-  const [hostname, setHostname] = useState("");
+  const [hostname, setHostname] = useState(initialHostname);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const hostRef = useRef<HTMLInputElement>(null);

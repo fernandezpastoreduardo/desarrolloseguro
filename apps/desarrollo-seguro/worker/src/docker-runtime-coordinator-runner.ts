@@ -57,6 +57,8 @@ import {
   waitForBrokerReady,
   waitForPrivacyProxy,
 } from "./runtime-egress-lifecycle.js";
+import { withUnverifiedEgress } from "./public-audit-v2-unverified-egress.js";
+import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import {
   createJsonLineRuntimeDiagnostic,
   readScanFailureDiagnostic,
@@ -665,13 +667,16 @@ export async function runPublicAuditV2BrowserObservation(
     }
     browserEndedAt = performance.now();
     const proxyStats = await stopPrivacyProxyAndReadStats({ dockerBinary, dockerSocketPath, containerName: proxyName, signal }, runDocker);
-    if (proxyStats === null) throw new PublicAuditV2BrowserRunFailedError(["proxy_stats_unavailable"]);
-    if (proxyStats.budgetExceeded || proxyStats.receivedBytes > input.budget.maxReceivedBytes) {
+    if (proxyStats !== null && (proxyStats.budgetExceeded || proxyStats.receivedBytes > input.budget.maxReceivedBytes)) {
       throw new PublicAuditV2BrowserRunFailedError(["proxy_budget_exceeded"]);
     }
     if (text.trim().length === 0) throw new PublicAuditV2BrowserRunFailedError(["browser_run_failed"]);
     const failureCodes = readPublicAuditV2BrowserRunFailureText(text);
     if (failureCodes) throw new PublicAuditV2BrowserRunFailedError(failureCodes);
+    // Sin estadísticas no consta que el proxy no cortara la carga: las filas medidas no valen; una observación sí, marcada.
+    if (proxyStats === null && (input.performance === true || input.accessibility === true)) {
+      throw new PublicAuditV2BrowserRunFailedError(["proxy_stats_unavailable"]);
+    }
     // La entrada `performance` produce dos filas de rendimiento; cualquier otra, una observación validada frente a la petición.
     result = input.performance === true
       ? parsePublicAuditV2PerformanceRunOutputText(text, { requestId: input.requestId }).performanceMeasurements
@@ -684,8 +689,10 @@ export async function runPublicAuditV2BrowserObservation(
         cookieless: input.cookieless === true,
         legitimateInterestOptions: input.legitimateInterestOptions === true,
         consentStage: input.consentStage === true,
+        visualEvidence: input.visualEvidence === true,
         transparency: input.transparency === true,
       }).observation;
+    if (proxyStats === null) result = withUnverifiedEgress(result as PublicAuditV2BrowserObservation);
   } catch (error) {
     operationError = error;
   }

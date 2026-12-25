@@ -168,9 +168,17 @@ describe("assemblePublicAuditBaselineAggregateV2", () => {
   });
 });
 
+/** Sin aviso en dos cargas: las tecnologías previas son un hallazgo (dictamen 45). */
+function withoutNotice(input: PublicAuditBaselineCaptureInputV2) {
+  return assemblePublicAuditBaselineAggregateV2({
+    capture: input, reportId: randomUUID(), startedAt: "2026-12-15T10:00:00.000Z",
+    completedAt: "2026-12-15T10:00:10.000Z", createId: randomUUID, consentNotice: NO_NOTICE,
+  });
+}
+
 describe("assemblePublicAuditBaselineAggregateV2 legal finding (regla A)", () => {
   it("publishes an accredited legal violation with its consequence, source and grouped fact, unscored and capped at 50", () => {
-    const { run, report } = aggregate(capture({ browser: browserWithAnalyticsCookie() }));
+    const { run, report } = withoutNotice(capture({ browser: browserWithAnalyticsCookie() }));
 
     expect(report.summaryCode).toBe("confirmed_legal_violation");
     expect(report.status).toBe("incomplete");
@@ -191,7 +199,7 @@ describe("assemblePublicAuditBaselineAggregateV2 legal finding (regla A)", () =>
   });
 
   it("keeps the technical summary and no legal source when no curated non-necessary row exists", () => {
-    const { run, report } = aggregate(capture({ browser: { cookies: [], webStorage: [], thirdPartyRequests: [], browserLoadComplete: true } }));
+    const { run, report } = withoutNotice(capture({ browser: { cookies: [], webStorage: [], thirdPartyRequests: [], browserLoadComplete: true } }));
 
     expect(report.findings.filter(({ classification }) => classification === "legal")).toEqual([]);
     expect(report.legalConsequences).toEqual([]);
@@ -208,13 +216,13 @@ describe("assemblePublicAuditBaselineAggregateV2 legal finding (regla A)", () =>
       cookies: [{ name: "lang", domain: SITE, secure: true, httpOnly: false, sameSite: "lax", session: true, setBy: "unknown" }],
       webStorage: [], thirdPartyRequests: [],
     }, SITE, CATALOG);
-    const { report } = aggregate(capture({ browser: unrecognized }));
+    const { report } = withoutNotice(capture({ browser: unrecognized }));
     expect(report.findings.map(({ classification }) => classification)).not.toContain("legal");
     expect(report.summaryCode).not.toBe("confirmed_legal_violation");
   });
 
   it("keeps the technical finding in the same report as the legal one", () => {
-    const { report } = aggregate(capture({
+    const { report } = withoutNotice(capture({
       browser: browserWithAnalyticsCookie(),
       tls: { state: "observed", evidence: { protocol: "TLSv1.3", certificate: "expired", hostnameMatch: "match" } },
     }));

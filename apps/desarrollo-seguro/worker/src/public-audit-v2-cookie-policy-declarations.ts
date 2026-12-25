@@ -13,17 +13,20 @@ import type { PolicyBlock } from "./public-audit-v2-cookie-policy-document.js";
 import { declarationsFromTable } from "./public-audit-v2-cookie-policy-table.js";
 import { isCookieNameToken } from "./public-audit-v2-cookie-policy-text.js";
 
-export function collectPolicyDeclarations(blocks: readonly PolicyBlock[]): CookiePolicyDeclaration[] {
-  const declarations: CookiePolicyDeclaration[] = [];
-  let current: PolicyCookieCategory | null = null;
+export function collectPolicyDeclarations<Category extends string = PolicyCookieCategory>(
+  blocks: readonly PolicyBlock[],
+  categoryOf: (label: string) => Category | null = categoryOfLabel as (label: string) => Category | null,
+): CookiePolicyDeclaration<Category>[] {
+  const declarations: CookiePolicyDeclaration<Category>[] = [];
+  let current: Category | null = null;
 
   for (const block of blocks) {
     if (block.kind === "table") {
-      declarations.push(...declarationsFromTable(block.rows));
+      declarations.push(...declarationsFromTable(block.rows, categoryOf));
       current = null;
       continue;
     }
-    const category = categoryOfLabel(block.text);
+    const category = categoryOf(block.text);
     if (category !== null) {
       current = category;
     } else if (block.kind === "line" && current !== null && isCookieNameToken(block.text)) {

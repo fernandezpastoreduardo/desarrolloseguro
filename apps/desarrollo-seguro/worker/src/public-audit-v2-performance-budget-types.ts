@@ -21,8 +21,13 @@ export interface PerformanceBudgetLimits {
   readonly profileMaxRequests: number;
   /** Bytes recibidos (cabeceras y cuerpo) admitidos por perfil. */
   readonly profileMaxReceivedBytes: number;
-  /** Tiempo límite de cada perfil, desde su inicio. */
+  /** Tiempo límite del perfil de escritorio, desde su inicio. */
   readonly profileMaxElapsedMs: number;
+  /**
+   * Tiempo límite del perfil móvil, desde su inicio. Mayor que el de escritorio porque la red limitada a 1,6 Mbps
+   * convierte el peso de la página en tiempo de carga (12 MB tardan unos 62 s solo en descargarse).
+   */
+  readonly mobileMaxElapsedMs: number;
   /** Peticiones admitidas para el agregado de la etapa (todos los perfiles juntos). */
   readonly stageMaxRequests: number;
   /** Bytes recibidos admitidos para el agregado de la etapa. */

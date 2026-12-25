@@ -116,7 +116,9 @@ for (const width of [320, 390, 1440]) {
     await serveStaticHome(page);
     await page.goto(`${E2E_ORIGIN}${TERMS}`);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Qué puedes pedir");
-    await expect(page.getByRole("link", { name: "contacto@desarrolloseguro.org" })).toBeVisible();
+    const contact = page.getByRole("link", { name: "contacto@desarrolloseguro.org" });
+    await expect(contact).toHaveCount(2);
+    for (const link of await contact.all()) await expect(link).toBeVisible();
     if (width > 320) expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     const shotsDir = process.env.DS_E2E_SHOTS_DIR;
     if (shotsDir) await shoot(page, `${shotsDir}/condiciones-${width}.png`);
