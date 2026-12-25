@@ -565,6 +565,32 @@ describe("createPublicAuditV2BrowserProcessor afterReject diagnosis", () => {
     expect(JSON.stringify((result as { browserDiagnostic?: unknown }).browserDiagnostic)).not.toMatch(/https?:|\/|\s/);
   });
 
+  it.each([
+    ["control_not_found", "complete", "complete"],
+    ["control_not_found", "incomplete", "incomplete"],
+    ["control_ambiguous", "complete", "incomplete"],
+    ["click_not_applied", "complete", "incomplete"],
+    ["capture_failed", "complete", "incomplete"],
+  ] as const)("INC56: afterReject %s with a %s load leaves the consent stage %s", async (status, pageLoad, state) => {
+    const CAPTURE = {
+      snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document" as const, nodes: [] }] },
+      controlNodes: [{ role: "button" as const, text: "Aceptar", domId: null }],
+    };
+    const { instance } = processor({
+      afterReject: true,
+      consentStage: true,
+      readCookiePolicy: async () => ({ status: "not_read", reason: "not_found" }),
+      observe: async () => observed({ afterReject: { status }, pageLoad, cookies: [analyticsCookie], consentStageCapture: CAPTURE }),
+    });
+
+    const result = await instance.execute(CLAIM, signal());
+
+    const run = (result as unknown as { run: { stages: { stage: string; state: string }[] } }).run;
+    expect(run.stages.find((item) => item.stage === "consent")?.state).toBe(state);
+    const { limitations } = (result as unknown as { report: { limitations: string[] } }).report;
+    expect(limitations.includes("consent_notice_not_located")).toBe(state === "complete");
+  });
+
   it("declares the two-candidate reject ambiguity in the report only with the locator flag on (CUB2 C)", async () => {
     const ambiguity = {
       candidateCount: 2, mechanismCount: 1, perMechanismCounts: [2], roleCounts: { button: 2, link: 0 },

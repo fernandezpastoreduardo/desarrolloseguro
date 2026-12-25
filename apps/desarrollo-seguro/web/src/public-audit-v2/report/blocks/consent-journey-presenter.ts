@@ -71,6 +71,19 @@ function browserObservations(report: Report, phase: Phase): ConsentJourneyObserv
   return rows.map((row) => ({ id: row.evidenceRef, text: [row.typeLabel, row.name, row.hostname].join(" · ") }));
 }
 
+/** INC56: causas publicadas de una búsqueda del control de rechazo concluida sin localizarlo. */
+const REJECT_SEARCH_LIMITATIONS = [
+  "consent_notice_not_located",
+  "consent_reject_option_not_located",
+  "consent_reject_control_not_located",
+] as const;
+
+function rejectSearchNote(report: Report): string | undefined {
+  const limitations: readonly string[] = report.limitations;
+  const code = REJECT_SEARCH_LIMITATIONS.find((candidate) => limitations.includes(candidate));
+  return code === undefined ? undefined : getLimitationLabel(code);
+}
+
 /** Modelo del recorrido: las cuatro fases con estado llano y sus observaciones (solo lo que trae el informe). */
 export function buildConsentJourneyModel(report: Report): readonly ConsentJourneyPhase[] {
   return AUDIT_PHASES.map((phase, index): ConsentJourneyPhase => {
@@ -89,13 +102,18 @@ export function buildConsentJourneyModel(report: Report): readonly ConsentJourne
       ? [...controlObservations, ...browserObservations(report, phase)]
       : controlObservations;
     const notExecuted = resolved.kind === "not-observed" && notExecutedByDesign(report, phase);
+    const notLocated = phase === "rejected" ? rejectSearchNote(report) : undefined;
+    const caption = notLocated === undefined ? CONSENT_JOURNEY_COPY.phaseCaptions[phase] : CONSENT_JOURNEY_COPY.rejectSearchedCaption;
+    const note = notExecuted
+      ? getLimitationLabel(NOT_EXECUTED_LIMITATION)
+      : notLocated ?? phaseNote(resolved.kind, observations.length);
     return {
       phase,
       position: index + 1,
       label: getPhaseLabel(phase),
-      caption: notExecuted ? null : CONSENT_JOURNEY_COPY.phaseCaptions[phase],
+      caption: notExecuted ? null : caption,
       state: resolved.state,
-      note: notExecuted ? getLimitationLabel(NOT_EXECUTED_LIMITATION) : phaseNote(resolved.kind, observations.length),
+      note,
       observations,
     };
   });

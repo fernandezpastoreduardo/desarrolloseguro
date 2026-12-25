@@ -3,6 +3,7 @@ import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core";
 import { REPORT_NOTES_COPY } from "../src/public-audit-v2/copy/report-notes-copy.js";
 import {
   reportAsSeenInProduction,
+  reportWithoutRejectControl,
   reportWithScoreV3NotEvaluated,
   reportWithStorageBeforeAndAfterReject,
 } from "../src/public-audit-v2/report/blocks/production-report-fixtures.js";
@@ -86,3 +87,17 @@ test("guardar antes de preguntar y tras el rechazo se explica en la nota y en el
   expect(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
   await context.close();
 });
+
+for (const [site, code] of [
+  ["sin aviso (caso casarurallola)", "consent_notice_not_located"],
+  ["aviso sin opción de rechazo (caso grumphya)", "consent_reject_option_not_located"],
+] as const) {
+  test(`${site}: se dice lo que no se encontró, no que falló la prueba`, async ({ browser }) => {
+    const { context, page } = await openReport(browser, reportWithoutRejectControl(code));
+    const rejected = page.locator('.ds-consent-journey__phase[data-phase="rejected"]');
+    await expect(rejected).toContainText(getLimitationLabel(code));
+    await expect(rejected).not.toContainText("No pudimos probar");
+    await expect(rejected).not.toContainText("Pulsamos");
+    await context.close();
+  });
+}

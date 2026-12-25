@@ -328,6 +328,41 @@ describe("assemblePublicAuditBaselineAggregateV2 con etapa de consentimiento (T5
     });
   });
 
+  function concluded(consentStage: Parameters<typeof withConsent>[1]) {
+    return assemblePublicAuditBaselineAggregateV2({
+      capture: completeCapture({ browserAfterReject: undefined }), reportId: randomUUID(), startedAt: "2026-12-15T10:00:00.000Z",
+      completedAt: "2026-12-15T10:00:10.000Z", createId: randomUUID, consentStage, rejectSearchLimitation: "consent_reject_option_not_located",
+    });
+  }
+
+  it.each([
+    { status: "applicable", motive: "cookie_policy_not_located" },
+    { status: "indeterminate", motive: "unrecognized_undeclared" },
+    { status: "indeterminate", motive: "unrecognized_declared_technical" },
+    { status: "indeterminate", motive: "unrecognized_declared_tracking" },
+  ] as const)("INC56: completes the observation when the reject search concluded ($motive)", (consentStage) => {
+    const { run, report } = concluded(consentStage);
+
+    expect(run.coverage.essentialObservationStatus).toBe("complete");
+    expect(run.stages.find(({ stage }) => stage === "consent")).toEqual({ stage: "consent", state: "complete" });
+    expect(run.consentStates.rejected).toBe("unavailable");
+    expect(report.coverage.unobserved.map(({ controlId }) => controlId)).not.toContain("DS-CONSENT-01");
+    expect(report.findings).toEqual([]);
+    expect(report.limitations).toContain("consent_reject_option_not_located");
+  });
+
+  it("INC56: an uncatalogued technology does not leave the report incomplete when the rejected reading exists", () => {
+    const { run } = withConsent(completeCapture(), { status: "indeterminate", motive: "unrecognized_undeclared" });
+
+    expect(run.coverage.essentialObservationStatus).toBe("complete");
+  });
+
+  it("INC56: a failed consent observation stays incomplete even if the reject search concluded", () => {
+    const { run } = concluded({ status: "indeterminate", motive: "observation_failed" });
+
+    expect(run.coverage.essentialObservationStatus).toBe("incomplete");
+  });
+
   it("keeps the reject step required when the consent stage is applicable without a reject observation", () => {
     const { run, report } = withConsent(
       completeCapture({ browserAfterReject: undefined }),

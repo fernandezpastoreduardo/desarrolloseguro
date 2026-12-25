@@ -77,6 +77,11 @@ const LIMITATION_LABELS: Record<PublicAuditPublishedReportV1["limitations"][numb
   accept_withdraw_not_executed_in_version: "Esta comprobación no se ha ejecutado en esta versión del informe y no afecta a la nota.",
   // Texto aprobado B6 (dictamen 40): solo cuando hay dos candidatos a rechazar en el mismo gestor.
   consent_reject_control_ambiguous: "Se localizaron dos controles candidatos a rechazar dentro del mismo gestor de consentimiento, pero no fue posible determinar cuál expresaba el rechazo. No se realizó ninguna interacción y la comprobación queda no concluyente.",
+  // INC56, provisionales y pendientes del abogado: búsqueda concluida. Ninguno acredita ausencia de aviso.
+  consent_notice_not_located: "No se encontró aviso de consentimiento. Este resultado no acredita que el sitio carezca de él.",
+  consent_reject_option_not_located: "No se encontró opción de rechazo en el aviso.",
+  consent_reject_control_not_located:
+    "No se localizó ningún control de rechazo en la primera capa. Este resultado no acredita que el sitio carezca de aviso de consentimiento.",
 };
 
 const LEGAL_CONDUCT_LABELS: Readonly<Record<string, string>> = {
