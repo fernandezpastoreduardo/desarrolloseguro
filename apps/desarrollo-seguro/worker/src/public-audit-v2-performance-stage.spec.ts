@@ -217,7 +217,7 @@ describe("runPublicAuditV2PerformanceStage", () => {
       },
       desktop: async (o) => {
         clock.now = 12_000;
-        // El presupuesto de escritorio arranca en 10 000 ms: a los 12 000 le quedan 58 000 ms de los 60 000.
+        // El presupuesto de escritorio arranca en 10 000 ms: a los 12 000 le quedan 63 000 ms de los 65 000.
         remainingSeen.push(o.budget.remainingTimeMs(clock.now));
         profilesSeen.push(o.budget.profile);
         o.budget.recordRequest();
@@ -227,7 +227,7 @@ describe("runPublicAuditV2PerformanceStage", () => {
 
     const result = await runAndParse(stageOptions);
 
-    expect(remainingSeen).toEqual([58_000]);
+    expect(remainingSeen).toEqual([63_000]);
     expect(profilesSeen).toEqual(["desktop"]);
     expect(result.stageUsage).toEqual({ requests: 3, receivedBytes: 0 });
     expect(result.diagnostics.map((d) => d.code)).toEqual(["measured", "measured"]);
