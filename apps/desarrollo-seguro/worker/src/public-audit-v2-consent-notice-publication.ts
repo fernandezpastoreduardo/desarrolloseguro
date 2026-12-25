@@ -36,6 +36,7 @@ type LoadReading =
       readonly withoutScrolling: boolean | null;
       readonly options: readonly PublishedConsentNoticeOptionV2[];
       readonly trackingOrder: PublishedConsentNoticeTrackingOrderV2;
+      readonly verified: boolean;
     };
 
 export function publishConsentNotice(
@@ -76,17 +77,18 @@ function readLoad(
   const detected = detectorOptionsOf(browser);
   if (probe.firstVisibleMs === null && (probe.unclassifiedOverlay || detected.length > 0)) return { visible: "undetermined" };
   const visible = probe.firstVisibleMs === null ? "no" : "yes";
-  // Único punto que decide la ausencia: sin la carga completa y verificada, «no visto» es «no se sabe».
-  if (visible === "no" && (browser.egressUnverified === true || browser.pageLoad !== "complete")) {
-    return { visible: "undetermined" };
-  }
+  // Único punto que decide las ausencias: sin la carga completa y verificada, «no visto» es «no se sabe».
+  const verified = browser.egressUnverified !== true && browser.pageLoad === "complete";
+  if (visible === "no" && !verified) return { visible: "undetermined" };
+  const order = orderOf(firstTracking, probe.firstVisibleMs);
   return {
     visible,
     observedMs: probe.observedMs,
     firstVisibleMs: probe.firstVisibleMs,
     withoutScrolling: probe.withoutScrolling,
     options: NOTICE_OPTION_ORDER.filter((option) => probe.options.includes(option) || detected.includes(option)),
-    trackingOrder: orderOf(firstTracking, probe.firstVisibleMs),
+    trackingOrder: !verified && order === "no_tracking_cookies" ? "undetermined" : order,
+    verified,
   };
 }
 
@@ -122,11 +124,25 @@ const UNDETERMINED = (loadsAgree: boolean): PublicAuditPublishedConsentNoticeV2 
   loadsAgree,
 });
 
+type ReadOrder = { readonly trackingOrder: PublishedConsentNoticeTrackingOrderV2; readonly verified: boolean };
+
+/**
+ * Si las cargas difieren y alguna no está completa, solo cuenta lo que se llegó a ver (primero en la completa): su «no
+ * hay» nunca tapa una cookie vista en la otra. Dos completas que discrepan quedan sin determinar.
+ */
+function combinedOrder(first: ReadOrder, second: ReadOrder): PublishedConsentNoticeTrackingOrderV2 {
+  if (first.trackingOrder === second.trackingOrder) return first.trackingOrder;
+  if (first.verified && second.verified) return "undetermined";
+  const seen = [first, second].filter((load) => load.trackingOrder.startsWith("tracking_"));
+  const decisive = seen.length === 1 ? seen : seen.filter((load) => load.verified);
+  return decisive[0]?.trackingOrder ?? "undetermined";
+}
+
 function consolidate(first: LoadReading, second: LoadReading): PublicAuditPublishedConsentNoticeV2 {
   if (first.visible === "undetermined" || second.visible === "undetermined") return UNDETERMINED(true);
   if (first.visible !== second.visible) return UNDETERMINED(false);
   const observedMs = Math.min(first.observedMs, second.observedMs);
-  const trackingOrder = first.trackingOrder === second.trackingOrder ? first.trackingOrder : "undetermined";
+  const trackingOrder = combinedOrder(first, second);
   if (first.visible === "no") {
     return { ...UNDETERMINED(true), visible: "no", observedMs, trackingOrder };
   }

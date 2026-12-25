@@ -128,6 +128,7 @@ function privacyLegalVerdict(
       : NOT_EVALUATED;
   }
   if (id === "L3") return noNoticeVerdict(input);
+  if (id === "L1" && trackingAbsenceUnknown(input)) return NOT_EVALUATED;
   if (!input.measured[id]) return NOT_EVALUATED;
   if (groups.length === 0) return PASSED;
   // Un candidato no es un «superado»; en los controles de apoyo (P2, P4) cuenta como evaluado y se marca (dictamen 37, punto 1).
@@ -160,6 +161,12 @@ function noNoticeVerdict(input: PublicAuditSingleScoreControlsInput): Verdict {
   if (publicAuditSingleScoreNoticeAbsentV1(notice) && input.nonExemptCookiesBeforeChoice === false &&
       !installedBeforeChoice(input)) return PASSED;
   return NOT_EVALUATED;
+}
+
+/** Sin señal de cookies, solo las dos cargas completas sin seguimiento (`no_tracking_cookies`) establecen la ausencia. */
+function trackingAbsenceUnknown(input: PublicAuditSingleScoreControlsInput): boolean {
+  return input.consentNotice !== undefined && input.consentNotice.trackingOrder !== "no_tracking_cookies" &&
+    input.nonExemptCookiesBeforeChoice === null;
 }
 
 function installedBeforeChoice(input: PublicAuditSingleScoreControlsInput): boolean {

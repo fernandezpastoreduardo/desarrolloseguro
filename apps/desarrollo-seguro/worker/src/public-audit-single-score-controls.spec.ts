@@ -190,3 +190,24 @@ describe("lista de controles de la nota única", () => {
     expect(build([rejected], { concordantRejections: 2 }).caps).toMatchObject([{ reason: "rejection_not_respected_accredited" }]);
   });
 });
+
+describe("L1 nunca se supera porque una carga sin verificar no viera cookies de seguimiento", () => {
+  const l1 = (trackingOrder: string, nonExemptCookiesBeforeChoice: boolean | null, visible = "yes") => statusOf(build([], {
+    consentNotice: { ...NOTICE, visible, trackingOrder } as PublicAuditSingleScoreControlsInput["consentNotice"],
+    nonExemptCookiesBeforeChoice,
+  })).L1;
+
+  it.each([
+    ["orden sin determinar", "undetermined", "yes"],
+    ["aviso sin determinar", "undetermined", "undetermined"],
+    ["cookie vista antes del aviso", "tracking_before_notice", "yes"],
+    ["cookie vista después del aviso", "tracking_after_notice", "yes"],
+  ])("sin señal de cookies y con %s: no evaluado", (_name, order, visible) => {
+    expect(l1(order, null, visible)).toBe("not_evaluated");
+  });
+
+  it("superado con la ausencia establecida: señal negativa o las dos cargas completas sin seguimiento", () => {
+    expect(l1("undetermined", false)).toBe("passed");
+    expect(l1("no_tracking_cookies", null)).toBe("passed");
+  });
+});
