@@ -1,7 +1,6 @@
 # accept_withdraw «no ejecutada en esta versión» (CUB2, alcance A)
 
-Estado: en curso. Esta especificación fija el contrato de la causa y sus límites; la parte de informe y diagnósticos está
-pendiente de una decisión (ver «Pendiente»).
+Estado: productor y estado en informe y diagnósticos implementados (commits A2 y A3). El alcance queda fuera del básico.
 
 ## Hecho que describe
 
@@ -30,14 +29,19 @@ versión.
   en esas causas (`test-fixtures/public-audit-v2-browser-aggregate.json`, `worker/src/fixtures/*golden*.json`).
 - Web: etiqueta provisional «No se ha ejecutado en esta versión.» (dictamen pendiente, `textos-a-comprobar`, CUB-4).
 
-## Pendiente (decisión de producto)
+## Estado en el informe y diagnósticos (commit A3)
 
-No se ha cambiado todavía:
+Decisión del usuario: alcance pendiente, fuera del básico. Lo que hace el productor:
 
-1. Si la etapa `capture` debe quedar completa cuando solo faltan `accepted`/`after_withdrawal` no ejecutadas. Hoy la
-   etapa sigue incompleta también por la fase `rejected`, cuyas fuentes de red no se miden tras el rechazo (diseño
-   actual). Sin esa decisión no se puede prometer «informe completo» ni «nota» sin cambios.
-2. Cómo aparece en los diagnósticos: hoy cualquier etapa incompleta produce `stage_failed` y cada control sin observar
-   produce `coverage_gap`. Un estado propio requiere decidir el código de diagnóstico.
+- La etapa `capture` del run queda `complete` cuando la captura observada (carga inicial y rechazo) está completa y lo
+  único que falta es `accept_withdraw` no ejecutada. Si la captura está incompleta por otra causa (p. ej. sin lectura
+  tras el rechazo, o con causa de captura del navegador), la etapa sigue incompleta con esa causa.
+- Por eso no se generan `stage_failed` de captura ni `coverage_gap` por esta causa, y el estado del informe no cambia
+  por ella (la observación esencial depende de las comprobaciones y del consentimiento, como antes).
+- Estado propio: la limitación `accept_withdraw_not_executed_in_version` (alcance `run`) en `diagnostics.limitations` y
+  en la lista de limitaciones del informe. Texto aprobado B5 (dictamen 40): «Esta comprobación no se ha ejecutado en
+  esta versión del informe y no afecta a la nota.»
+- El bundle de captura (facts y cobertura de navegación) sigue marcando `captureComplete: false` con su causa.
+- Las goldens compartidas cambian solo en estos campos (etapa `capture`, `stage_failed` de captura, limitaciones).
 
-Hasta resolver 1 y 2, la causa cambia el texto de la observación en la web, pero no el estado del informe.
+La causa por comprobación («No se ha ejecutado en esta versión.», CUB-4) sigue pendiente de revisión jurídica.

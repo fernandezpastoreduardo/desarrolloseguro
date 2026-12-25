@@ -28,8 +28,7 @@
         },
         {
           "stage": "capture",
-          "state": "incomplete",
-          "causeCode": "capture_observation_incomplete"
+          "state": "complete"
         },
         {
           "stage": "consent",
@@ -780,9 +779,7 @@
         },
         {
           "stage": "capture",
-          "state": "incomplete",
-          "causeCode": "capture_observation_incomplete",
-          "diagnosticCode": "assessment_incomplete",
+          "state": "complete",
           "startedAt": "2026-12-16T10:00:01.000Z",
           "completedAt": "2026-12-16T10:00:04.000Z"
         },
@@ -998,11 +995,6 @@
         "policyVersion": "public-audit-diagnostics-v1",
         "diagnostics": [
           {
-            "stage": "capture",
-            "code": "assessment_incomplete",
-            "effect": "stage_failed"
-          },
-          {
             "stage": "consent",
             "code": "assessment_incomplete",
             "effect": "stage_failed"
@@ -1019,9 +1011,16 @@
             "controlId": "DS-CONSENT-01"
           }
         ],
-        "limitations": []
+        "limitations": [
+          {
+            "code": "accept_withdraw_not_executed_in_version",
+            "scope": "run"
+          }
+        ]
       },
-      "limitations": [],
+      "limitations": [
+        "accept_withdraw_not_executed_in_version"
+      ],
       "finalScheme": "https",
       "causalGroupingVersion": "public-audit-fact-grouping-v1",
       "navigationEventsVersion": "public-audit-navigation-events-v1",
@@ -1416,8 +1415,7 @@
         },
         {
           "stage": "capture",
-          "state": "incomplete",
-          "causeCode": "capture_observation_incomplete"
+          "state": "complete"
         },
         {
           "stage": "consent",
@@ -2253,9 +2251,7 @@
         },
         {
           "stage": "capture",
-          "state": "incomplete",
-          "causeCode": "capture_observation_incomplete",
-          "diagnosticCode": "assessment_incomplete",
+          "state": "complete",
           "startedAt": "2026-12-16T10:00:01.000Z",
           "completedAt": "2026-12-16T10:00:04.000Z"
         },
@@ -2609,11 +2605,6 @@
         "policyVersion": "public-audit-diagnostics-v1",
         "diagnostics": [
           {
-            "stage": "capture",
-            "code": "assessment_incomplete",
-            "effect": "stage_failed"
-          },
-          {
             "stage": "consent",
             "code": "assessment_incomplete",
             "effect": "stage_failed"
@@ -2630,9 +2621,16 @@
             "controlId": "DS-CONSENT-01"
           }
         ],
-        "limitations": []
+        "limitations": [
+          {
+            "code": "accept_withdraw_not_executed_in_version",
+            "scope": "run"
+          }
+        ]
       },
-      "limitations": [],
+      "limitations": [
+        "accept_withdraw_not_executed_in_version"
+      ],
       "finalScheme": "https",
       "causalGroupingVersion": "public-audit-fact-grouping-v1",
       "navigationEventsVersion": "public-audit-navigation-events-v1",

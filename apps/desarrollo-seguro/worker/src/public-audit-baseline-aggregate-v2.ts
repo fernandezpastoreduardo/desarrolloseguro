@@ -84,6 +84,8 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
   // Navegador completo: la etapa de consentimiento se publicó, no hubo causa de captura y la carga inicial se observó.
   const browserComplete = consent !== undefined && input.captureCauseCode === undefined && capture.browser !== undefined &&
     (!rejectObservationRequired || capture.browserAfterReject !== undefined) && baselineObserved;
+  const captureObservedWithoutAcceptWithdraw = input.captureCauseCode === undefined && capture.browser !== undefined &&
+    (!rejectObservationRequired || capture.browserAfterReject !== undefined) && baselineObserved;
   const consentComplete = browserComplete && consent.status !== "indeterminate";
   const essentialComplete = checksComplete && consentComplete;
   // Sin etapa publicada la causa del consentimiento es la genérica de siempre; con etapa, la del navegador o la de la etapa.
@@ -93,9 +95,11 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
   const stages: PublicAuditRunV2["stages"] = [
     { stage: "target_resolution", state: "complete" },
     { stage: "navigation", state: "complete" },
-    // La captura completa incluye los checkpoints de aceptación y retirada, que el navegador no observa: la etapa queda
-    // incompleta con su causa real aunque la observación esencial sea completa.
-    { stage: "capture", state: "incomplete", causeCode: input.captureCauseCode ?? UNREACHED },
+    // CUB2 A3: si lo único que falta es la rama aceptar y retirar (no ejecutada en esta versión), la captura observada
+    // (carga inicial y rechazo) queda completa. Cualquier otra causa mantiene la etapa incompleta con su causa real.
+    captureObservedWithoutAcceptWithdraw
+      ? { stage: "capture", state: "complete" }
+      : { stage: "capture", state: "incomplete", causeCode: input.captureCauseCode ?? UNREACHED },
     consentComplete
       ? { stage: "consent", state: "complete" }
       : { stage: "consent", state: "incomplete", causeCode: consentCause },
@@ -221,8 +225,12 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     factGroups,
     sources: legal.sources,
     legalConsequences: legal.legalConsequences,
-    diagnostics: { policyVersion: "public-audit-diagnostics-v1", diagnostics: [], limitations: [] },
-    limitations: [],
+    // CUB2 A3: la rama aceptar y retirar se declara como limitación propia, sin stage_failed ni coverage_gap.
+    diagnostics: {
+      policyVersion: "public-audit-diagnostics-v1", diagnostics: [],
+      limitations: [{ code: "accept_withdraw_not_executed_in_version", scope: "run" }],
+    },
+    limitations: ["accept_withdraw_not_executed_in_version"],
     summaryCode: summaryCodeFor(findings),
     ...(consent === undefined ? {} : { consentStage: consent }),
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),

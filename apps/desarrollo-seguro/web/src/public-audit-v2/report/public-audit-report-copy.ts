@@ -72,6 +72,8 @@ const LIMITATION_LABELS: Record<PublicAuditPublishedReportV1["limitations"][numb
   browser_capability_missing: "El entorno de navegador no pudo observar todas las capacidades.",
   consent_state_unavailable: "Algún estado de consentimiento no estuvo disponible.",
   no_destructive_actions_performed: "No se realizaron acciones destructivas.",
+  // Texto aprobado B5 (dictamen 40): comprobación fuera de versión, sin efecto en la nota.
+  accept_withdraw_not_executed_in_version: "Esta comprobación no se ha ejecutado en esta versión del informe y no afecta a la nota.",
 };
 
 const LEGAL_CONDUCT_LABELS: Readonly<Record<string, string>> = {

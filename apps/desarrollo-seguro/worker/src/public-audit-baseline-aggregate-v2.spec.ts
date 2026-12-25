@@ -198,10 +198,8 @@ describe("assemblePublicAuditBaselineAggregateV2 con etapa de consentimiento (T5
     // Luna fuera del MVP: el estado del run queda `incomplete`; la observación esencial es `complete`.
     expect(run.status).toBe("incomplete");
     expect(run.coverage).toMatchObject({ essentialObservationStatus: "complete", unobserved: [] });
-    // La captura completa exige aceptación y retirada, que el navegador no observa: la etapa sigue incompleta con su causa.
-    expect(run.stages.find(({ stage }) => stage === "capture")).toEqual({
-      stage: "capture", state: "incomplete", causeCode: "capture_observation_incomplete",
-    });
+    // CUB2 A3: la rama aceptar y retirar no se ejecuta en esta versión y no bloquea la captura observada (carga inicial y rechazo).
+    expect(run.stages.find(({ stage }) => stage === "capture")).toEqual({ stage: "capture", state: "complete" });
     expect(run.stages.find(({ stage }) => stage === "consent")).toEqual({ stage: "consent", state: "complete" });
     expect(captureFacts.captureComplete).toBe(false);
     expect(report).toMatchObject({
