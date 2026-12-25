@@ -9,7 +9,8 @@
  *   parciales: la etapa lo recibe como fallo de lectura y el informe sigue.
  * - La cancelación externa sí se propaga: no es un fallo de lectura de la etapa.
  * - `consentContainer` se deriva aquí con el criterio Q13 (contenedor de CMP del catálogo o diálogo con «cookie(s)»,
- *   `public-audit-v2-consent-container-context.ts`). Sin contexto demostrable queda `null` o `false`: no cuenta.
+ *   `public-audit-v2-consent-container-context.ts`). Sin contexto demostrable queda `null` o `false`: no cuenta. Un control
+ *   de consentimiento sin identificador DOM se localiza por su nodo de accesibilidad (`...-context-by-node.ts`).
  */
 import type { BrowserContext, Page } from "playwright";
 import { collapseCapturedWhitespace } from "./public-audit-v2-captured-text.js";
@@ -20,6 +21,9 @@ import {
   listConsentContainerDomIds,
   readConsentAncestorsByDomId,
 } from "./public-audit-v2-consent-container-context.js";
+import { readConsentAncestorsByBackendNodeId } from "./public-audit-v2-consent-container-context-by-node.js";
+import { analyzePublicAuditV2ConsentControls } from "./public-audit-v2-consent-control-detector.js";
+import type { PublicAuditCdpSessionV1 } from "./public-audit-cdp-network-interceptor-v1.js";
 import {
   MAX_POLICY_LINK_CANDIDATES,
   MAX_POLICY_LINK_HREF_CHARS,
@@ -127,27 +131,30 @@ function toCleanCandidate(link: { href: string; text: string; location: PublicAu
 /** Nodos de control con identificador DOM; `null` si la captura no está completa o trae un rol fuera de la proyección. */
 async function captureControlNodes(page: Page, context: BrowserContext): Promise<PublicAuditV2ConsentControlNode[] | null> {
   const session = await context.newCDPSession(page);
-  let capture: PublicAuditConsentUiCaptureV1;
   try {
-    capture = await capturePublicAuditConsentUiV1({
+    const capture: PublicAuditConsentUiCaptureV1 = await capturePublicAuditConsentUiV1({
       page,
       session,
       phase: "before_consent",
       includeDomIds: true,
+      includeBackendNodeIds: true,
       includeScreenshot: false,
       projection: "reject_controls",
     });
+    if (capture.status !== "complete") return null;
+    const nodes: PublicAuditV2ConsentControlNode[] = [];
+    const backendNodeIds: Array<number | null> = [];
+    for (const node of capture.nodes) {
+      if (!(PUBLIC_AUDIT_V2_CONSENT_CONTROL_ROLES as readonly string[]).includes(node.role)) return null;
+      nodes.push({ role: node.role as PublicAuditV2ConsentControlNode["role"], text: collapseCapturedWhitespace(node.text), domId: node.domId ?? null });
+      backendNodeIds.push(node.backendNodeId ?? null);
+    }
+    await attachConsentContainerContext(page, nodes);
+    await attachContextWithoutDomId(session, nodes, backendNodeIds);
+    return nodes;
   } finally {
     await session.detach();
   }
-  if (capture.status !== "complete") return null;
-  const nodes: PublicAuditV2ConsentControlNode[] = [];
-  for (const node of capture.nodes) {
-    if (!(PUBLIC_AUDIT_V2_CONSENT_CONTROL_ROLES as readonly string[]).includes(node.role)) return null;
-    nodes.push({ role: node.role as PublicAuditV2ConsentControlNode["role"], text: collapseCapturedWhitespace(node.text), domId: node.domId ?? null });
-  }
-  await attachConsentContainerContext(page, nodes);
-  return nodes;
 }
 
 /**
@@ -164,4 +171,27 @@ async function attachConsentContainerContext(page: Page, nodes: PublicAuditV2Con
     const ancestors = node.domId ? (ancestorsByDomId[node.domId] ?? null) : null;
     node.consentContainer = ancestors === null ? null : hasConsentContainerContext(ancestors, containerDomIds);
   }
+}
+
+/** Mismo criterio para los controles sin identificador DOM cuyo texto es de consentimiento (el resto no necesita contexto). */
+async function attachContextWithoutDomId(
+  session: PublicAuditCdpSessionV1,
+  nodes: PublicAuditV2ConsentControlNode[],
+  backendNodeIds: ReadonlyArray<number | null>,
+): Promise<void> {
+  const pending = nodes.flatMap((node, index) => {
+    const backendNodeId = backendNodeIds[index] ?? null;
+    return !node.domId && backendNodeId !== null && needsConsentContext(node) ? [{ node, backendNodeId }] : [];
+  });
+  const ancestors = await readConsentAncestorsByBackendNodeId(session, pending.map(({ backendNodeId }) => backendNodeId));
+  const containerDomIds = listConsentContainerDomIds();
+  pending.forEach(({ node }, index) => {
+    const own = ancestors[index] ?? null;
+    node.consentContainer = own === null ? null : hasConsentContainerContext(own, containerDomIds);
+  });
+}
+
+/** `true` si con contexto el control pertenecería a algún vocabulario de consentimiento. */
+function needsConsentContext(node: PublicAuditV2ConsentControlNode): boolean {
+  return analyzePublicAuditV2ConsentControls([{ ...node, consentContainer: true }]).classes.length > 0;
 }

@@ -21,7 +21,7 @@ const SHADOW_SCRIPT = `
 <div id="host"></div>
 <script>
   const root = document.getElementById("host").attachShadow({ mode: "open" });
-  root.innerHTML = '<div role="dialog"><p>Usamos cookies propias.</p><button id="rej-shadow">Rechazar</button></div>';
+  root.innerHTML = '<div role="dialog"><p>Usamos cookies propias.</p><button id="rej-shadow">Rechazar</button><button>Rechazar todo</button></div>';
 </script>`;
 
 const PAGE = `
@@ -31,6 +31,8 @@ const PAGE = `
 <div role="dialog"><p>Suscríbete al boletín de noticias.</p><button id="rej-news">Rechazar</button></div>
 <div role="region"><p>Usamos cookies propias.</p><button id="rej-region">Rechazar</button></div>
 <div role="dialog"><p>Este diálogo habla de productos y servicios durante varias líneas antes de mencionar las cookies.</p><button id="rej-late">Rechazar</button></div>
+<div role="dialog"><p>Usamos cookies propias.</p><button class="only-class">Aceptar todo</button></div>
+<div role="dialog"><p>Suscríbete al boletín.</p><button>Aceptar</button></div>
 ${SHADOW_SCRIPT}`;
 
 describe("consent context (Q13) derived by the executor, Chromium real", () => {
@@ -57,6 +59,11 @@ describe("consent context (Q13) derived by the executor, Chromium real", () => {
       expect(byId("rej-late")?.consentContainer).toBe(false);
       // Shadow DOM: fuera del alcance de la captura de contexto. No se infiere: no es contexto.
       expect(byId("rej-shadow")?.consentContainer ?? null).not.toBe(true);
+      // Sin identificador DOM: mismo criterio, localizado por el nodo de accesibilidad; en shadow DOM tampoco hay contexto.
+      const contextWithoutId = (text: string) => nodes.find((node) => node.domId === null && node.text === text)?.consentContainer;
+      expect(contextWithoutId("Aceptar todo")).toBe(true);
+      expect(contextWithoutId("Aceptar")).toBe(false);
+      expect(contextWithoutId("Rechazar todo") ?? null).toBeNull();
       await context.close();
     } finally {
       await browser.close();

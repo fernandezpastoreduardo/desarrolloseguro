@@ -41,6 +41,8 @@ export type PublicAuditConsentUiNodeV1 = {
   states: Record<string, boolean>;
   /** Solo si la captura se pidió con `includeDomIds`. Sirve para localizar; nunca se publica ni se guarda. */
   domId?: string | null;
+  /** Solo si la captura se pidió con `includeBackendNodeIds`. Referencia viva del navegador; nunca se publica ni se guarda. */
+  backendNodeId?: number | null;
 };
 
 /**
@@ -64,6 +66,8 @@ export async function capturePublicAuditConsentUiV1(options: {
   phase?: PublicAuditConsentUiCaptureV1["phase"];
   /** Por defecto `false`: la salida no incluye `domId` y es idéntica a la captura sin identificadores. */
   includeDomIds?: boolean;
+  /** Por defecto `false`. Añade `backendNodeId` a botones y enlaces de una captura completa. */
+  includeBackendNodeIds?: boolean;
   /** Por defecto `true`. Con `false` no se toma ni se cuenta la captura de pantalla; `screenshot` sale `null`. */
   includeScreenshot?: boolean;
   /** Por defecto `standard`. */
@@ -82,6 +86,7 @@ export async function capturePublicAuditConsentUiV1(options: {
       return result(phase, "incomplete", "capture_budget_exceeded", viewport, null, projected.nodes);
     }
     if (options.includeDomIds === true) await attachDomIds(options.session, projected);
+    if (options.includeBackendNodeIds === true) attachBackendNodeIds(projected);
     return result(phase, "complete", null, viewport, screenshot, projected.nodes);
   } catch {
     return result(phase, "failed", "capture_protocol_failed", viewport, null, []);
@@ -111,6 +116,12 @@ async function attachDomIds(session: PublicAuditCdpSessionV1, projected: Project
   const read = await readPublicAuditConsentDomIdsV1({ session, backendNodeIds: projected.backendNodeIds });
   projected.nodes.forEach((node, index) => {
     node.domId = read.ids[index] ?? null;
+  });
+}
+
+function attachBackendNodeIds(projected: ProjectedTreeV1): void {
+  projected.nodes.forEach((node, index) => {
+    node.backendNodeId = projected.backendNodeIds[index] ?? null;
   });
 }
 

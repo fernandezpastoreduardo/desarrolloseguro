@@ -20,6 +20,9 @@ import { NOTICE_CONSENT_ATTRIBUTE_PATTERN, NOTICE_GENERIC_CONTAINER_TAGS } from 
 /** Mismo límite que las etiquetas del snapshot (`MAX_NOTICE_LABEL_CHARS`). */
 export const CONSENT_CONTEXT_TEXT_CHARS = 64;
 
+/** Profundidad máxima de ancestros leídos por control. */
+export const CONSENT_CONTEXT_MAX_DEPTH = 40;
+
 /** Ancestro leído de la página. Sin valores ni URL; el texto ya va acotado. */
 export type ConsentAncestorDescriptor = {
   tag: string;
@@ -97,6 +100,6 @@ export async function readConsentAncestorsByDomId(
       }
       return result;
     },
-    { ids: [...domIds], textChars: CONSENT_CONTEXT_TEXT_CHARS, maxDepth: 40 },
+    { ids: [...domIds], textChars: CONSENT_CONTEXT_TEXT_CHARS, maxDepth: CONSENT_CONTEXT_MAX_DEPTH },
   );
 }
