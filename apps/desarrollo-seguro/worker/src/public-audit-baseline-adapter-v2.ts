@@ -1,5 +1,8 @@
 import type { CertificateFailureReason } from "./transport-v1-certificate-failure-reason.js";
-import { PUBLIC_AUDIT_HEADERS_LEGACY_CAUSE_V2, type PublicAuditCaptureSourceCauseV2 } from "@desarrolloseguro/core";
+import {
+  isPublicAuditHeaderPresenceV1, PUBLIC_AUDIT_HEADERS_LEGACY_CAUSE_V2,
+  type PublicAuditCaptureSourceCauseV2, type PublicAuditHeaderPresenceV1,
+} from "@desarrolloseguro/core";
 import { headersProbeCauseOf } from "./public-audit-headers-observation-cause-v2.js";
 import { isSameRegistrableSite } from "./registrable-site.js";
 import type {
@@ -180,8 +183,18 @@ function adaptHeaders(
       ...(typeof e.headersResponseHostname === "string" && typeof e.headersResponseStatusCode === "number"
         ? { responseOrigin: { hostname: e.headersResponseHostname, statusCode: e.headersResponseStatusCode } }
         : {}),
+      ...headerPresenceOf(e),
     },
   };
+}
+
+/** Los cuatro campos de presencia juntos y con tipo correcto, o ninguno (registros antiguos). */
+function headerPresenceOf(e: NonNullable<PublicAuditDeterministicControlObservationV1["evidence"]>): { presence?: PublicAuditHeaderPresenceV1 } {
+  const presence = {
+    hstsPresent: e.headersHstsPresent, referrerPolicyPresent: e.headersReferrerPolicyPresent,
+    cspPresent: e.headersCspPresent, cspDirectives: e.headersCspDirectives,
+  };
+  return isPublicAuditHeaderPresenceV1(presence) ? { presence: presence as PublicAuditHeaderPresenceV1 } : {};
 }
 
 type Unavailable = Extract<PublicAuditBaselineSourceV2<never>, { state: "unavailable" }>;

@@ -78,6 +78,20 @@ describe("assemblePublicAuditBaselineAggregateV2", () => {
     for (const row of headerRows) expect(row).toMatchObject({ hostname: "www.example.org", statusCode: 200 });
   });
 
+  it("publishes the presence of HSTS, Referrer-Policy and CSP with the directive names, and reads reports without it", () => {
+    const withPresence = aggregate(capture({
+      headers: { state: "observed", evidence: {
+        hsts: false, nosniff: true, frameProtection: true, referrerPolicy: false, csp: false,
+        presence: { hstsPresent: true, referrerPolicyPresent: false, cspPresent: true, cspDirectives: "frame-ancestors" },
+      } },
+    }));
+    expect(withPresence.report.evidence.find((row) => row.type === "headers")).toMatchObject({
+      hstsPresent: true, referrerPolicyPresent: false, cspPresent: true, cspDirectives: "frame-ancestors",
+    });
+    const legacy = aggregate(capture());
+    expect(legacy.report.evidence.find((row) => row.type === "headers")).not.toHaveProperty("cspPresent");
+  });
+
   it("keeps a single document when the redirect was not followed to the same destination", () => {
     const { run } = aggregate(capture({
       http: { state: "observed", evidence: { statusCode: 301, redirect: { toHostname: "www.example.org", toScheme: "https" } } },

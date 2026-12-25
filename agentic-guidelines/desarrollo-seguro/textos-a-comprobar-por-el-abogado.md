@@ -215,3 +215,9 @@ Provisional, sin comprobar. Aparecen en «Tras rechazar» y en los límites.
 | INC56-2 | Hay aviso sin opción de rechazo | No se encontró opción de rechazo en el aviso. |
 | INC56-3 | No se sabe si hay aviso | No se localizó ningún control de rechazo en la primera capa. Este resultado no acredita que el sitio carezca de aviso de consentimiento. |
 | INC56-4 | Pie de la fase en los tres casos | Buscamos un control para rechazar. |
+
+## Cabeceras que existen pero no protegen (2026-12-25, provisional)
+
+- HSTS existente pero corto, desactivado o no válido. Título: «La cabecera HSTS existe pero no protege lo suficiente». Texto: «La respuesta del sitio por HTTPS incluye Strict-Transport-Security, pero su valor es corto, está desactivado o no es válido, así que no impide con fiabilidad que el navegador vuelva a conectar sin cifrar.»
+- Referrer-Policy existente pero laxa. Título: «La política de referencia existe pero no limita lo suficiente». Texto: «La respuesta del sitio incluye Referrer-Policy, pero su valor no limita lo bastante la información de origen que el navegador envía a otros sitios.»
+- CSP que existe pero no es aplicable (tras el literal aprobado): «Sí existe una cabecera Content-Security-Policy, pero solo define: ...» seguido, si solo hay frame-ancestors, de «solo limita desde qué páginas puede incrustarse este sitio en un marco (frame-ancestors); no restringe de dónde se cargan scripts ni otros recursos.»

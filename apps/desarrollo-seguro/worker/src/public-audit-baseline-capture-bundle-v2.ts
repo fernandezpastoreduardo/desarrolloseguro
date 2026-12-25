@@ -1,5 +1,5 @@
 import { PUBLIC_AUDIT_ACCEPT_WITHDRAW_NOT_EXECUTED_CAUSE_V2 } from "@desarrolloseguro/core";
-import type { PublicAuditCaptureSourceCauseV2, PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core";
+import type { PublicAuditCaptureSourceCauseV2, PublicAuditHeaderPresenceV1, PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core";
 import {
   createPublicAuditCaptureBundleV2,
   type PublicAuditCaptureBundleV2,
@@ -45,6 +45,8 @@ export type PublicAuditBaselineCaptureInputV2 = {
     hsts: boolean; nosniff: boolean; frameProtection: boolean; referrerPolicy: boolean; csp: boolean;
     /** Host y estado de la respuesta de la que salieron las cabeceras. Ausente en registros antiguos. */
     responseOrigin?: { hostname: string; statusCode: number };
+    /** Presencia de HSTS, Referrer-Policy y CSP (y directivas CSP) de esa respuesta. Ausente en registros antiguos. */
+    presence?: PublicAuditHeaderPresenceV1;
   }>;
   /**
    * Estado del navegador ya anotado (firstParty y recognition) en `before_consent`/`initial`. Sin él, las listas
@@ -283,9 +285,12 @@ function networkEvents(input: PublicAuditBaselineCaptureInputV2, common: EventCo
   ];
 }
 
-function headerFlags(evidence: { hsts: boolean; nosniff: boolean; frameProtection: boolean; referrerPolicy: boolean; csp: boolean }) {
-  const { hsts, nosniff, frameProtection, referrerPolicy, csp } = evidence;
-  return { hsts, nosniff, frameProtection, referrerPolicy, csp };
+function headerFlags(evidence: {
+  hsts: boolean; nosniff: boolean; frameProtection: boolean; referrerPolicy: boolean; csp: boolean;
+  presence?: PublicAuditHeaderPresenceV1;
+}) {
+  const { hsts, nosniff, frameProtection, referrerPolicy, csp, presence } = evidence;
+  return { hsts, nosniff, frameProtection, referrerPolicy, csp, ...presence };
 }
 
 /** Redirección con destino medido por ambas sondas (mismo host de destino); `null` si no se puede afirmar el salto. */
