@@ -6,6 +6,8 @@
 export const SCORE_V3_COPY = {
   /** D6: etiqueta junto a la nota. */
   provisionalLabel: "Provisional",
+  /** Nota única (NOTA1): indicio en un control de apoyo de Privacidad. Provisional, pendiente del abogado. */
+  candidateNotDeducted: "Privacidad: indicio observado, no resta.",
   /** D6: texto breve. */
   provisionalShort: "Nota calculada con las comprobaciones que se pudieron evaluar.",
   /** Título del plegable de D6 (rótulo de interfaz, sin contenido jurídico). */

@@ -257,3 +257,9 @@ Aparecen en el bloque «Qué pasó antes y después de elegir». Solo describen 
 | CN-6 | No determinado por cargas discordantes | No pudimos determinar si había un aviso al entrar: las dos cargas no coincidieron. |
 | CN-7 | Orden: cookies después / antes del aviso | Las cookies de seguimiento aparecieron después (antes) de que el aviso fuera visible. |
 | CN-8 | Cookies de seguimiento y ningún aviso / sin cookies | Se instalaron cookies de seguimiento y no vimos ningún aviso. / No vimos cookies de seguimiento al entrar. |
+
+## Nota única «Metodología V3» (NOTA1, 2026-12-25, provisional)
+
+| Id | Cuándo | Literal |
+|---|---|---|
+| NOTA-1 | Informe nuevo con un indicio en un control de apoyo de Privacidad (bajo la nota) | Privacidad: indicio observado, no resta. |

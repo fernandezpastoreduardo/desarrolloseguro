@@ -34,6 +34,7 @@ export function VerdictScoreNotes({ model }: { model: VerdictModel }) {
   return (
     <>
       {notice}
+      {model.candidateNote !== null && <p className="ds-verdict__score-note">{model.candidateNote}</p>}
       <ScoreNotesBody model={model} />
     </>
   );

@@ -119,6 +119,8 @@ El lector reproduce dimensiones, cobertura, nota y provisionalidad desde `contro
 
 Una nota provisional queda fuera de rankings, listados ordenados, filtros, comparativas, medias, distintivos y sellos (dictamen 40 P6). El sello nunca se deriva de esta nota.
 
+La web solo presenta: cifra, cobertura, tope, dimensiones y Seguridad salen de `score` tal cual; el indicio de P2 o P4 se muestra como «Privacidad: indicio observado, no resta.» (`textos-a-comprobar-por-el-abogado.md`, NOTA-1).
+
 ## 7. Tabla de casos
 
 `—` = sin nota. «ne» = no evaluada; «na» = no aplica. Orden de dimensiones: Priv / Legal / Rend / Seg.

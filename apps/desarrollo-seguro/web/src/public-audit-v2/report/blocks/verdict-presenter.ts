@@ -15,7 +15,7 @@ import type { PublicAuditReport } from "../report-block.js";
 import { resolveAccessibilityCardState, type AccessibilityCardState, type PublishedDimensions } from "./dimension-summary-model.js";
 import { selectKeyPoints, type KeyPointsModel } from "./key-points-presenter.js";
 import { selectTwoStorageFactsNote } from "./two-storage-facts.js";
-import { resolveSecurityCardState, type SecurityCardState } from "./security-dimension-model.js";
+import { resolveSecurityCardState, selectSingleScore, type SecurityCardState } from "./security-dimension-model.js";
 import { selectBlockingObservations, type BlockingObservation } from "./blocking-observations.js";
 
 export type VerdictScore =
@@ -59,6 +59,8 @@ export type VerdictModel = {
   readonly scoreHidden: boolean;
   /** `false` cuando el aviso aplica: la nota no entra en rankings, comparativas ni medias (T1). */
   readonly rankingEligible: boolean;
+  /** Nota única: hay un indicio en un control de apoyo que se muestra y no resta; `null` en el resto. */
+  readonly candidateNote: string | null;
   /** «Lo más importante»: hasta tres puntos con qué pasa y qué hacer; `null` si la cifra está oculta por el aviso provisional. */
   readonly keyPoints: KeyPointsModel | null;
   /** Notas por parte (T5c) si el informe las publica y la cifra no está oculta; `null` en el resto de casos. */
@@ -93,6 +95,12 @@ function selectUnavailable(report: PublicAuditReport, reason: string): VerdictSc
 
 function selectScore(report: PublicAuditReport): VerdictScore {
   const status = report.coverage.essentialObservationStatus;
+  const single = selectSingleScore(report);
+  if (single !== undefined) {
+    if (single.value !== null) return { kind: "scored", value: single.value, methodology: "current", provisional: single.provisional };
+    return selectUnavailable(report,
+      single.reasonCodes[0] === "coverage_below_minimum" ? NO_SCORE_COVERAGE_TEXT : SCORE_V3_COPY.noScoreFallback);
+  }
   const scoreV4 = selectScoreV4(report);
   if (scoreV4 !== undefined) {
     if (scoreV4.score !== null) {
@@ -113,7 +121,7 @@ function selectScore(report: PublicAuditReport): VerdictScore {
       : SCORE_V3_COPY.noScoreFallback;
     return selectUnavailable(report, reason);
   }
-  const { value, state } = report.score;
+  const { value, state } = report.score as Extract<PublicAuditReport["score"], { severityCaps: unknown }>;
   if (state === "scored" && typeof value === "number" && status === "complete") {
     return { kind: "scored", value, methodology: "previous", provisional: false };
   }
@@ -131,6 +139,8 @@ function selectScoreV4(report: PublicAuditReport): PublicAuditPublishedScoreV4V2
 }
 
 function selectCapValue(report: PublicAuditReport, score: VerdictScore): ScoreCapValue | null {
+  const single = selectSingleScore(report);
+  if (single !== undefined) return score.kind === "scored" && single.appliedCap !== null ? assertCapValue(single.appliedCap.maximum) : null;
   const scoreV4 = selectScoreV4(report);
   if (scoreV4 !== undefined) return score.kind === "scored" && scoreV4.appliedCap !== null ? assertCapValue(scoreV4.appliedCap) : null;
   const scoreV3 = "scoreV3" in report ? report.scoreV3 : undefined;
@@ -140,6 +150,8 @@ function selectCapValue(report: PublicAuditReport, score: VerdictScore): ScoreCa
 }
 
 function selectCoverage(report: PublicAuditReport, score: VerdictScore): VerdictModel["coverage"] {
+  const single = selectSingleScore(report);
+  if (single !== undefined) return score.kind === "scored" ? { resolved: single.resolvedChecks, total: single.totalChecks } : null;
   const scoreV4 = selectScoreV4(report);
   if (scoreV4 !== undefined) return score.kind === "scored" ? { resolved: scoreV4.resolvedChecks, total: scoreV4.totalChecks } : null;
   const scoreV3 = "scoreV3" in report ? report.scoreV3 : undefined;
@@ -154,7 +166,8 @@ function selectCoverage(report: PublicAuditReport, score: VerdictScore): Verdict
 function selectCapFindingTarget(report: PublicAuditReport, capValue: ScoreCapValue | null): CapFindingTarget | null {
   const scoreV4 = selectScoreV4(report);
   const scoreV3 = "scoreV3" in report ? report.scoreV3 : undefined;
-  const ref = scoreV4?.appliedCapFindingRef ?? scoreV3?.appliedCapFindingRef ?? null;
+  const ref = selectSingleScore(report)?.appliedCap?.findingRef ?? scoreV4?.appliedCapFindingRef ??
+    scoreV3?.appliedCapFindingRef ?? null;
   if (capValue === null || ref === null) return null;
   const finding = report.findings.find(({ findingId, status }) => findingId === ref && status === "accredited");
   if (finding === undefined) return null;
@@ -207,6 +220,11 @@ const NOT_EVALUATED_DIMENSIONS: PublishedDimensions = {
 
 /** Con nota V3 sin cifra no hay `dimensions`: las tres partes calculadas constan como «No evaluada», no «Próximamente». */
 function selectDimensions(report: PublicAuditReport): PublishedDimensions | null {
+  const single = selectSingleScore(report);
+  if (single !== undefined) {
+    const { privacy, legal, performance } = single.dimensions;
+    return { privacy, legal, performance };
+  }
   const scoreV3 = "scoreV3" in report ? report.scoreV3 : undefined;
   if (scoreV3 === undefined) return null;
   return scoreV3.dimensions ?? (scoreV3.score === null ? NOT_EVALUATED_DIMENSIONS : null);
@@ -219,6 +237,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
   const capValue = selectCapValue(report, score);
   // DIC40D (P5): con bloque scoreV4 la cifra se muestra también con HTTP incompleto; el texto sin cifra no aplica.
   const scoreV4 = selectScoreV4(report);
+  const single = selectSingleScore(report);
   const provisionalHttpNoteApplies = scoreV4 === undefined && evaluatePublicAuditProvisionalHttpNoteForReportV1(report);
   return {
     hostname: report.hostname,
@@ -239,7 +258,12 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     provisionalHttpNote: buildPublicAuditProvisionalHttpNoteTextV1(provisionalHttpNoteApplies),
     scoreHidden: provisionalHttpNoteApplies,
     // P6: con V4, solo una nota con cifra y no provisional entra en rankings, listados o medias.
-    rankingEligible: scoreV4 === undefined ? !provisionalHttpNoteApplies : scoreV4.score !== null && !scoreV4.provisional,
+    rankingEligible: single !== undefined
+      ? single.value !== null && !single.provisional
+      : scoreV4 === undefined ? !provisionalHttpNoteApplies : scoreV4.score !== null && !scoreV4.provisional,
+    candidateNote: single?.controls.some(({ observation }) => observation === "candidate") === true
+      ? SCORE_V3_COPY.candidateNotDeducted
+      : null,
     dimensions: provisionalHttpNoteApplies ? null : selectDimensions(report),
     twoStorageFactsNote: score.kind === "scored" ? selectTwoStorageFactsNote(report) : null,
     rubricNotice: selectRubricNotice(report),
