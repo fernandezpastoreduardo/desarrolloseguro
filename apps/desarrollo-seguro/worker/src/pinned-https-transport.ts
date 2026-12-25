@@ -40,6 +40,8 @@ export type PinnedHttpsRequest = {
   allowCanonicalWwwRedirects?: boolean;
   /** Opt-in de la sonda de cabeceras y del HTTP: también sigue saltos de host al mismo sitio registrable (ruta sin cambio). */
   allowSameSiteRedirects?: boolean;
+  /** `false`: devuelve la primera respuesta aunque redirija. Lo usan las sondas TLS, que solo miran la conexión. */
+  followRedirects?: false;
   path: string;
   method: "GET" | "HEAD";
   allowedPaths: readonly string[];
@@ -167,6 +169,7 @@ export async function requestPinnedHttps(
       isCrossHostnameLocation(result.location, currentHostname, currentPath);
     if (
       !REDIRECT_STATUS_CODES.has(result.statusCode) ||
+      input.followRedirects === false ||
       (isCrossHostnameRedirect && input.allowCanonicalWwwRedirects !== true && input.allowSameSiteRedirects !== true)
     ) {
       return {
