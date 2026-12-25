@@ -31,13 +31,19 @@ export type PublicAuditScoreV3PublicationSource = Omit<PublicAuditV2ScoreV3Sourc
  * añade `scoreV3.dimensions` cuando hay entrada V3; ausente o `false`, el bloque queda como antes de F3-2.
  */
 export type PublicAuditScoreV3PublicationOption =
-  | { readonly enabled: false }
+  | {
+    readonly enabled: false;
+    /** DIC40D: `true` añade el bloque `scoreV4` aunque la V3 esté apagada. Ausente: el informe no cambia. */
+    readonly partialScoreV4?: true;
+  }
   | {
     readonly enabled: true;
     readonly publishDimensions?: boolean;
     readonly source?: PublicAuditScoreV3PublicationSource;
     /** SEC4W-2: nota con Seguridad (`public-audit-v3-security-producer.ts`). Ausente o `false`: la nota de siempre. */
     readonly securityScore?: boolean;
+    /** DIC40D: añade el bloque `scoreV4` (nota parcial, bandera `DS_PUBLIC_AUDIT_V4_PARTIAL_SCORE_ENABLED`). */
+    readonly partialScoreV4?: true;
   };
 
 export type PublicAuditScoreV3PublicationInput = {

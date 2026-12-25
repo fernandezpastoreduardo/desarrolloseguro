@@ -22,7 +22,11 @@ import type { PublicAuditRunComposerV2Result } from "./public-audit-run-composer
 import {
   resolvePublicAuditScoreV3ForReport,
   type PublicAuditScoreV3PublicationOption,
+  type PublicAuditScoreV3PublicationSource,
 } from "./public-audit-v2-score-v3-publication.js";
+import { buildPublicAuditV2ScoreV3Input } from "./public-audit-v2-score-v3-adapter.js";
+import { publishPublicAuditScoreV4 } from "./public-audit-v4-partial-score-publication.js";
+import type { PublicAuditPublishedScoreV4V2 } from "@desarrolloseguro/core/public-audit-published-score-v4-v2";
 import { buildPublishedSecurityDimensionV2 } from "./public-audit-v2-security-dimension-publication.js";
 import { buildPublicAuditScoreV3PublicationSource } from "./public-audit-v2-score-v3-source.js";
 import { measurePrivacyLegalControlsV3 } from "./public-audit-privacy-legal-control-measurement-v3.js";
@@ -91,6 +95,7 @@ export function composePublicAuditReportV2(
       scoreV3OptionFor(input, composition, evidence),
       composition.run.coverage.essentialObservationStatus,
     );
+    const scoreV4 = scoreV4For(input, composition, evidence);
     const securityDimension = input.securityDimension === true
       ? buildPublishedSecurityDimensionV2(composition.run)
       : undefined;
@@ -113,6 +118,7 @@ export function composePublicAuditReportV2(
       ...(input.performanceMeasurements === undefined ? {} : { performanceMeasurements: input.performanceMeasurements }),
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
       ...(scoreV3 === undefined ? {} : { scoreV3 }),
+      ...(scoreV4 === undefined ? {} : { scoreV4 }),
       ...(securityDimension === undefined ? {} : { securityDimension }),
     }, causalValidation, requestedUrl404Context);
     return { run: composition.run, report };
@@ -136,6 +142,19 @@ function scoreV3OptionFor(
       composition.run.coverage.essentialObservationStatus !== "complete") {
     return option;
   }
+  return {
+    enabled: true,
+    ...(option.publishDimensions === undefined ? {} : { publishDimensions: option.publishDimensions }),
+    source: scoreV3SourceFor(input, composition, evidence),
+  };
+}
+
+/** Entrada de la V3 construida desde el propio informe (T5c). Compartida por la nota V3 y la nota V4 parcial (DIC40D). */
+function scoreV3SourceFor(
+  input: PublicAuditReportComposerV2Input,
+  composition: PublicAuditRunComposerV2Result,
+  evidence: PublicAuditPublishedEvidenceV1[],
+): PublicAuditScoreV3PublicationSource {
   const rubric = deriveRubricV2({
     run: composition.run,
     findings: input.findings,
@@ -143,23 +162,52 @@ function scoreV3OptionFor(
     evidence,
     sources: input.sources,
   });
-  return {
-    enabled: true,
-    ...(option.publishDimensions === undefined ? {} : { publishDimensions: option.publishDimensions }),
-    source: buildPublicAuditScoreV3PublicationSource({
-      factGroups: input.factGroups,
-      rubricGroups: rubric.groups,
-      findings: input.findings,
-      tlsCapEligibleFindingIds: (input.findings ?? [])
-        .filter((finding) => evaluatePublicAuditTlsTechnicalCapV1(composition.run, finding).applies)
-        .map((finding) => finding.findingId),
-      ...(input.performanceMeasurements === undefined ? {} : { performanceMeasurements: input.performanceMeasurements }),
-      ...(input.consentStage === undefined
-        ? {}
-        : { consentStage: input.consentStage.status, consentStageMotive: input.consentStage.motive }),
-      ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
-    }),
-  };
+  return buildPublicAuditScoreV3PublicationSource({
+    factGroups: input.factGroups,
+    rubricGroups: rubric.groups,
+    findings: input.findings,
+    tlsCapEligibleFindingIds: (input.findings ?? [])
+      .filter((finding) => evaluatePublicAuditTlsTechnicalCapV1(composition.run, finding).applies)
+      .map((finding) => finding.findingId),
+    ...(input.performanceMeasurements === undefined ? {} : { performanceMeasurements: input.performanceMeasurements }),
+    ...(input.consentStage === undefined
+      ? {}
+      : { consentStage: input.consentStage.status, consentStageMotive: input.consentStage.motive }),
+    ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
+  });
+}
+
+/**
+ * DIC40D: nota parcial V4, bloque hermano de `scoreV3`. Solo con la opción `partialScoreV4`; sin ella devuelve `undefined`
+ * y el informe no cambia. Usa las mismas dimensiones y etapas que la V3 y añade Seguridad (no evaluada sin su bandera).
+ */
+function scoreV4For(
+  input: PublicAuditReportComposerV2Input,
+  composition: PublicAuditRunComposerV2Result,
+  evidence: PublicAuditPublishedEvidenceV1[],
+): PublicAuditPublishedScoreV4V2 | undefined {
+  const option = input.scoreV3;
+  if (option === undefined || option.partialScoreV4 !== true) return undefined;
+  const observation = composition.run.coverage.essentialObservationStatus;
+  if (observation === "failed") return publishPublicAuditScoreV4({ essentialObservation: "failed" });
+  const v3Input = buildPublicAuditV2ScoreV3Input({
+    ...scoreV3SourceFor(input, composition, evidence),
+    essentialObservation: observation,
+  });
+  const security = input.securityDimension === true
+    ? securityDimensionStateOf(evaluatePublicAuditSecurityDimensionV1(
+      projectSecurityDimensionFactsV2({ evidence: composition.run.deterministicMeasurements.evidence }),
+      true,
+    ))
+    : { status: "not_evaluated" as const };
+  return publishPublicAuditScoreV4({
+    essentialObservation: observation,
+    source: {
+      dimensions: { ...v3Input.dimensions, security },
+      stages: v3Input.stages,
+      activeFindings: v3Input.activeFindings,
+    },
+  });
 }
 
 /**

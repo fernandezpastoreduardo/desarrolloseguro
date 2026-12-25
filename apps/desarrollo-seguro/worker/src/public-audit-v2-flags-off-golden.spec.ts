@@ -3,10 +3,14 @@
  * (`00942145`). Se regenera solo con `DS_GOLDEN_WRITE=1` ejecutado sobre el código base; sin esa variable, compara.
  * Ver `agentic-guidelines/desarrollo-seguro/public-audit-v2-mvp-integration.md`, sección 9 (Q18).
  */
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
+import { isRankableScoreV4 } from "@desarrolloseguro/core/public-audit-rubric-v4-score";
+import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core";
 import type { ScanCheck } from "@desarrolloseguro/persistence";
+import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 import { createPrivacyTrackerSeed } from "./privacy-tracker-seed.js";
 import { createPublicAuditV2BrowserProcessor } from "./public-audit-v2-browser-processor.js";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
@@ -49,7 +53,7 @@ const afterRejectClean = {
 };
 
 /** Reloj y IDs deterministas: dos ejecuciones con el mismo código producen exactamente el mismo JSON. */
-function run(observation: PublicAuditV2BrowserObservation) {
+function run(observation: PublicAuditV2BrowserObservation, scoreV3?: PublicAuditScoreV3PublicationOption) {
   let tick = Date.parse("2026-12-16T10:00:00.000Z");
   let next = 0;
   const execute = vi.fn(withNetworkPhases(async () => ({ checks: GOOD })));
@@ -58,6 +62,7 @@ function run(observation: PublicAuditV2BrowserObservation) {
     observeBeforeChoice: vi.fn(async () => observation),
     afterReject: true,
     catalog: CATALOG,
+    ...(scoreV3 === undefined ? {} : { scoreV3 }),
     onProgress: vi.fn(),
     now: () => new Date((tick += 1_000)),
     createId: () => `00000000-0000-4000-8000-${String(++next).padStart(12, "0")}`,
@@ -79,5 +84,41 @@ describe("golden con banderas apagadas (T7)", () => {
       return;
     }
     expect(document).toBe(readFileSync(GOLDEN, "utf8"));
+  });
+});
+
+/** SHA-256 del golden tal como está en origin/nodo/DIC40A (DIC40D: la nota V4 no cambia el informe con la bandera apagada). */
+const GOLDEN_SHA256_DIC40A = "3c41ec5d6e9bd9e044eb5f7d6a445e62bc2fb95b32c852aa458ea6f3634b5949";
+
+/** Informe publicado del procesador; falla si el procesador no devolvió un informe. */
+async function reportFrom(scoreV3?: PublicAuditScoreV3PublicationOption): Promise<PublicAuditPublishedReportV2> {
+  const result = await run(observed({ afterReject: afterRejectClean }), scoreV3);
+  if (!("report" in result)) throw new Error("el procesador no devolvió informe");
+  // El informe ya pasó el parser del ensamblador; aquí solo se tipa para leer `scoreV4`, `scoreV3`, `rubric` y `score`.
+  return result.report as unknown as PublicAuditPublishedReportV2;
+}
+
+describe("DIC40D. Nota parcial V4 detrás de bandera", () => {
+  it("el golden de banderas apagadas es byte a byte el de origin/nodo/DIC40A", () => {
+    expect(createHash("sha256").update(readFileSync(GOLDEN)).digest("hex")).toBe(GOLDEN_SHA256_DIC40A);
+  });
+
+  it("con la opción V4 apagada el informe no lleva scoreV4 y su nota y rúbrica no cambian", async () => {
+    const off = await reportFrom();
+    const on = await reportFrom({ enabled: false, partialScoreV4: true });
+    expect(off).not.toHaveProperty("scoreV4");
+    expect(on.scoreV4).toBeDefined();
+    expect(on.scoreV4?.rubricVersion).toBe("public-audit-rubric-v4");
+    expect(on.scoreV3).toBeUndefined();
+    expect(on.rubric).toEqual(off.rubric);
+    expect(on.score).toEqual(off.score);
+  });
+
+  it("la nota V4 parcial de un informe no es rankable cuando es provisional o no tiene cifra", async () => {
+    const block = (await reportFrom({ enabled: false, partialScoreV4: true })).scoreV4;
+    expect(block).toBeDefined();
+    if (block === undefined) return;
+    const rankable = block.score !== null && !block.provisional;
+    expect(isRankableScoreV4(block)).toBe(rankable);
   });
 });

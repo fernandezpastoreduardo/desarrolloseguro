@@ -1,10 +1,11 @@
 /**
  * Nota parcial V4 (DIC40D; spec `agentic-guidelines/desarrollo-seguro/public-audit-v4-partial-score.md`, dictamen 40 A).
  *
- * Módulo puro, nueva versión de metodología. Pesos fijos 45/45/10 sin tabla por rendimiento. Cobertura por pesos (P1),
+ * Módulo puro, nueva versión de metodología. Pesos fijos 35/35/10/20 sin tabla por rendimiento. Cobertura por pesos (P1),
  * «No aplica» fuera de numerador y denominador (P2), umbral del 50 % (P3), orden de cálculo con renormalización, redondeo
- * único y topes después (P4), observación incompleta con cifra provisional (P5). No está cableado al informe: la versión
- * anterior (`public-audit-rubric-v3-score.ts`) se conserva para los informes publicados.
+ * único y topes después (P4), observación incompleta con cifra provisional (P5). Lo llama el productor del worker solo con
+ * la bandera `DS_PUBLIC_AUDIT_V4_PARTIAL_SCORE_ENABLED` encendida; la versión anterior (`public-audit-rubric-v3-score.ts`)
+ * se conserva para los informes publicados.
  */
 
 export const PUBLIC_AUDIT_RUBRIC_V4 = "public-audit-rubric-v4";

@@ -125,3 +125,23 @@ Solo un hallazgo **acreditado** activa tope (dictamen 40 C4).
 - Literal del tope 39 según el dictamen 41 §1 (abogado).
 - Congelación de la versión y encendido de la bandera (central).
 - Ejemplos reales en un dominio autorizado: los lanza la central, no esta tarea.
+- Confirmar con el abogado el N de M (seis comprobaciones: cuatro dimensiones y dos etapas), que el dictamen no fija (§10).
+- Confirmar la lectura de P5 («incomplete» = observación HTTP incompleta) y el literal del tope 50 por mecanismo visible.
+- `methodologyVersion V3` no es representable en el bloque: ver el conflicto con SEC4P en §10.
+
+## 10. Productor y bandera (DIC40D, segunda pasada)
+
+- **Bandera:** `DS_PUBLIC_AUDIT_V4_PARTIAL_SCORE_ENABLED`. Apagada por defecto; `true` la enciende; cualquier otro valor aborta el arranque (`public-audit-v4-partial-score-config.ts`). La lee `selectPublicAuditV2ProcessorFactory` (`public-audit-v2-processor-registry.ts`) y la pasa al compositor como `partialScoreV4` dentro de la opción `scoreV3`. No aparece en ningún compose ni en la configuración de despliegue.
+- **Encendido:** solo tras la congelación de la versión (dictamen 40 A). Con la bandera apagada el informe no cambia: el golden de banderas apagadas coincide byte a byte con el de `origin/nodo/DIC40A` (SHA-256 fijado en `public-audit-v2-flags-off-golden.spec.ts`).
+- **Productor:** `worker/src/public-audit-v4-partial-score-publication.ts`. Usa las mismas dimensiones y etapas que la V3 (`buildPublicAuditV2ScoreV3Input`) más Seguridad: «puntuada» si la dimensión de seguridad está activa y evaluada; «no evaluada» si no (nunca cero). Sin fuente, todas las dimensiones quedan «no evaluadas»: no se inventa nota.
+- **Compositor:** `scoreV4For` en `public-audit-report-composer-v2.ts` añade el bloque como hermano de `scoreV3`. No cambia `rubric` ni `score`.
+- **Cobertura N de M:** M = 6 comprobaciones (cuatro dimensiones y dos etapas, consentimiento y aviso de ausencia). Una dimensión resuelve si está puntuada o «no aplica»; una etapa, si es «aplicable» o «no aplica». El dictamen no fija M: es decisión del productor, pendiente de confirmar.
+- **Topes:** la V4 solo toma sus cuatro topes. El tope de redirección HTTP→HTTPS de la V3 no limita la nota (dictamen 31 §3); el hallazgo queda activo sin tope.
+- **Observación:** `failed` produce `essential_observation_failed` sin cifra; `incomplete` produce cifra provisional si la cobertura llega al 50 %.
+- **Invariante P6:** `isRankableScoreV4` solo acepta una nota con cifra y no provisional. Un bloque de observación incompleta, con legal no evaluada o sin cifra no es rankable.
+
+### Conflicto con SEC4P (no resuelto; decide el abogado o el desarrollador)
+
+- El bloque exige `rubricVersion === "public-audit-rubric-v4"` (`core/src/public-audit-published-score-v4-v2.ts:67`). No existe campo `methodologyVersion`, así que la etiqueta «Metodología V3» del dictamen 41 §5 no se puede escribir en el bloque sin cambiar ese contrato.
+- Subir la versión a nivel de informe chocaría con SEC4P: el parser solo acepta `rubricVersion` V2 o V3 (`core/src/public-audit-published-report-v2.ts:189` y `:311`, con `PUBLIC_AUDIT_SUPPORTED_RUBRIC_VERSIONS_V2_V3` en `core/src/public-audit-rubric-v3.ts:48`), y el despacho de recálculo solo conoce esas dos (`public-audit-published-report-v2.ts:39-44`).
+- Un bloque con `rubricVersion` V3 se confundiría con `scoreV3`. Por eso se mantiene `public-audit-rubric-v4` dentro del bloque y no se toca el nivel de informe.

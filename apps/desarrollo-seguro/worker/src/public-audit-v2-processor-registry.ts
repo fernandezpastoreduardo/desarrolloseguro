@@ -21,6 +21,7 @@ import {
 } from "./public-audit-v2-score-v3-config.js";
 import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 import { resolvePublicAuditV3SecurityScoreEnabled } from "./public-audit-v3-security-producer.js";
+import { resolvePublicAuditV4PartialScoreEnabled } from "./public-audit-v4-partial-score-config.js";
 import {
   createDefaultPublicAuditTrackerCatalogV2,
   type PublicAuditTrackerCatalogV2,
@@ -67,9 +68,16 @@ export function selectPublicAuditV2ProcessorFactory(
   const publishDimensions = resolvePublicAuditV2ScoreV3DimensionsPublishEnabled(environment);
   // SEC4W-2: la nota con Seguridad solo cambia la salida con la nota V3 encendida y su propia bandera encendida.
   const securityScore = resolvePublicAuditV3SecurityScoreEnabled(environment);
+  // DIC40D: la nota V4 parcial va detrás de su propia bandera (apagada por defecto); con ella apagada la opción no cambia.
+  const partialScoreV4 = resolvePublicAuditV4PartialScoreEnabled(environment);
   const scoreV3: PublicAuditScoreV3PublicationOption = scoreV3Enabled
-    ? { enabled: true, publishDimensions, ...(securityScore ? { securityScore: true } : {}) }
-    : { enabled: false };
+    ? {
+      enabled: true,
+      publishDimensions,
+      ...(securityScore ? { securityScore: true } : {}),
+      ...(partialScoreV4 ? { partialScoreV4: true } : {}),
+    }
+    : { enabled: false, ...(partialScoreV4 ? { partialScoreV4: true } : {}) };
   const transportFactsEnabled = resolvePublicAuditV2TransportFactsEnabled(environment);
   const securityDimension = resolvePublicAuditV2SecurityDimensionEnabled(environment);
   if (!resolvePublicAuditV2BrowserEnabled(environment)) {
