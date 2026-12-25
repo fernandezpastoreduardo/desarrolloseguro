@@ -38,7 +38,7 @@ const CAUSE_LABELS: Record<string, string> = {
   model_unavailable: "El análisis asistido no estuvo disponible.",
   analysis_timeout: "Se agotó el tiempo disponible para el análisis.",
   persistence_failed: "No se pudo validar o guardar el informe.",
-  assisted_analysis_not_available: "El análisis asistido no forma parte de esta versión del informe; no afecta a la nota.",
+  assisted_analysis_not_available: "El análisis asistido no forma parte de esta versión del informe y no afecta a la nota.",
   capture_observation_incomplete: "La observación de esta etapa no se completó: hay pasos que todavía no se han podido observar.",
   // CUB2 A (provisional, dictamen pendiente: CUB-4): la rama aceptar y retirar no se ejecuta en esta versión.
   accept_withdraw_not_executed_in_version: "No se ha ejecutado en esta versión.",

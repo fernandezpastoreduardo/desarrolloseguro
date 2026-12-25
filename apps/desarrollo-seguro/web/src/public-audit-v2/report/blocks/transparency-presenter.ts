@@ -49,14 +49,22 @@ export type TransparencyModel = {
   source: string | null;
 };
 
-function signalText(signal: PublicAuditTransparencySignalV1): string {
+function signalText(signal: PublicAuditTransparencySignalV1, report: PublicAuditReport): string {
   switch (signal.code) {
     case "TR-A1": return TEXTS["TR-A1"](signal.legalTextsRead === true);
     case "TR-B1": return TEXTS["TR-B1"](signal.clicks!.accept, signal.clicks!.reject);
     case "TR-B2": return TEXTS["TR-B2"](signal.count!);
+    case "TR-B6": return TEXTS["TR-B6"](pressedButtonLabel(report));
     case "TR-C2": return TEXTS["TR-C2"](signal.count!);
     default: return TEXTS[signal.code];
   }
+}
+
+/** TR-B6 describe lo visto tras pulsar un botón: sin su rótulo no hay nada que citar. */
+function pressedButtonLabel(report: PublicAuditReport): string {
+  const label = "consentChoice" in report ? report.consentChoice?.buttonLabel : undefined;
+  if (!label) throw new Error("transparency_tr_b6_without_button_label");
+  return label;
 }
 
 function category({ group, id, partners }: PublicAuditTransparencyCategoryV1, total: number): TransparencyCategory {
@@ -118,7 +126,7 @@ export function selectTransparency(report: PublicAuditReport): TransparencyModel
     provisional: result.score !== null && result.provisional,
     coverage: COPY.coverage(result.coverage.resolved, result.coverage.total),
     signals: applied.map((signal) => ({
-      code: signal.code, title: TRANSPARENCY_SIGNAL_TITLES[signal.code], text: signalText(signal),
+      code: signal.code, title: TRANSPARENCY_SIGNAL_TITLES[signal.code], text: signalText(signal, report),
       points: (result.score === null ? COPY.wouldSubtract : COPY.subtracts)(publicAuditTransparencySignalPointsV1(signal)),
     })),
     data: categories(["data"]),

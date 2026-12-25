@@ -110,8 +110,8 @@ export const TRANSPARENCY_SIGNAL_TEXTS = {
   "TR-B4": "Para rechazar en la primera capa se ofrece una alternativa de pago. Este informe no determina por sí solo si la elección resultante es jurídicamente válida.",
   // Literales de los dictámenes #43 §3 y #46. La frase sobre «Configurar» del §3 no se usa: no se observa.
   "TR-B5": "El aviso no ofrecía una opción denominada «Rechazar».",
-  // Con otro botón, el literal cita su texto: se parametrizará cuando el motor lo exponga.
-  "TR-B6": "Después de seleccionar «Solo cookies técnicas», se observaron tecnologías de seguimiento o publicidad que continuaron instalándose o transmitiéndose. Este resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.",
+  // El literal cita el rótulo del botón que se pulsó, que no siempre es «Solo cookies técnicas».
+  "TR-B6": (buttonLabel: string) => `Después de seleccionar «${buttonLabel}», se observaron tecnologías de seguimiento o publicidad que continuaron instalándose o transmitiéndose. Este resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.`,
   "TR-C1": "Resta a partir de 251 socios declarados: es un criterio interno de transparencia.",
   "TR-C2": (count: number) => count === 1 ? "1 socio figura sin ninguna finalidad." : `${count} socios figuran sin ninguna finalidad.`,
   "TR-D1": "En el aviso examinado no figura quién responde del sitio.",

@@ -111,9 +111,9 @@ ERR-1 resuelto por el dictamen n.º 33, decidido por el abogado; sustituye al te
 
 Fuente: `web/src/public-audit-v2/report/public-audit-report-copy.ts`, entrada `assisted_analysis_not_available`. Se ve en la etapa «Análisis asistido» omitida de la cobertura de los informes nuevos. Sin Luna en esta versión: no es «No evaluada» (ese texto es del dictamen n.º 37 y no aplica aquí).
 
-| Id | Cuándo se ve | Literal provisional | Estado |
+| Id | Cuándo se ve | Literal | Estado |
 |---|---|---|---|
-| AA-1 | Causa de «Análisis asistido» omitido, sin Luna | El análisis asistido no forma parte de esta versión del informe; no afecta a la nota. | Provisional. |
+| AA-1 | Causa de «Análisis asistido» omitido, sin Luna | El análisis asistido no forma parte de esta versión del informe y no afecta a la nota. | Literal del dictamen 40 B4. |
 
 ## Progreso V2: pasos reales y tiempos (V34, 2026-12-24)
 
@@ -375,6 +375,8 @@ confirmada por el desarrollador.
 | SA-3 | Con aviso visible | El texto anterior (menciona el aviso). |
 | SA-4 | «Condiciones de medición» sin aviso visible | La frase aprobada sin su última oración: «Observación pasiva en un navegador de perfil limpio, sin historial ni cookies previas.» |
 | SA-5 | Tras rechazar | Título «Las cookies de seguimiento siguen después de rechazar». Qué pasa: «Tras pulsar «Rechazar», las cookies de seguimiento seguían en tu navegador.» (lo observado: cookies presentes; no se afirma nueva transmisión) |
+
+**Por confirmar (SA-5, 2026-12-25, decisión del usuario):** ajustar el literal del dictamen 43 §12(ii) a lo acreditado. El literal dice que las tecnologías «continuaban instalándose o transmitiéndose»; el hallazgo `tracking_storage_persists_after_reject` acredita que la misma cookie o clave ya estaba antes de elegir y seguía tras «Rechazar», no una instalación ni una transmisión nuevas. Persistir tras «Rechazar» sigue siendo incumplimiento. Hasta la respuesta se mantienen el texto SA-5 y la puntuación.
 
 ## Transparencia: política de privacidad no localizada (TR-A1, 2026-12-25)
 
