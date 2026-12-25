@@ -229,30 +229,37 @@ log "postgres $(cat "$OUT/postgres-version.txt")"
 mkdir -p "$TMP/web"
 chmod 0755 "$TMP"
 chmod 0777 "$TMP/web"
-install -m 0444 "$HERE/web-check.mjs" "$TMP/web-check.mjs"
+install -m 0444 "$HERE/web-check.mjs" "$HERE/web-verdict.mjs" "$TMP/"
+declare -A attempts=()
 for domain in "${DOMAINS[@]}"; do
-  log "análisis $domain"
+  attempts[$domain]=$((${attempts[$domain]:-0} + 1))
+  name=$domain
+  ((attempts[$domain] == 1)) || name="$domain-${attempts[$domain]}"
+  log "análisis $name"
   since="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
   if timeout $((ANALYSIS_TIMEOUT + 180)) docker run --rm --name "$PROJECT-web-check" --label "$LABEL=$TAG" \
     --network "$PROJECT-ingress" --read-only --cap-drop ALL --security-opt no-new-privileges \
     --pids-limit 256 --memory 1g --cpus 1 --shm-size 256m \
     --tmpfs /tmp:rw,noexec,nosuid,size=128m,uid=1001,gid=1001 \
     --volume "$TMP/web-check.mjs:/workspace/apps/desarrollo-seguro/worker/scripts/web-check.mjs:ro" \
+    --volume "$TMP/web-verdict.mjs:/workspace/apps/desarrollo-seguro/worker/scripts/web-verdict.mjs:ro" \
     --volume "$TMP/web:/output" \
-    --env "STACK_HOSTNAME=$domain" --env STACK_OUTPUT=/output --env "STACK_ANALYSIS_TIMEOUT_SECONDS=$ANALYSIS_TIMEOUT" \
+    --env "STACK_HOSTNAME=$domain" --env "STACK_NAME=$name" --env STACK_OUTPUT=/output --env "STACK_ANALYSIS_TIMEOUT_SECONDS=$ANALYSIS_TIMEOUT" \
     --entrypoint node "desarrolloseguro-privacy-browser:$TAG" \
-    /workspace/apps/desarrollo-seguro/worker/scripts/web-check.mjs >"$OUT/$domain.log" 2>&1; then
-    log "análisis $domain OK"
+    /workspace/apps/desarrollo-seguro/worker/scripts/web-check.mjs >"$OUT/$name.log" 2>&1; then
+    log "análisis $name OK"
   else
-    log "análisis $domain FALLO"
+    log "análisis $name FALLO"
     status=1
     docker rm --force "$PROJECT-web-check" >/dev/null 2>&1 || true
   fi
-  cp "$TMP/web/$domain".* "$OUT/" 2>/dev/null || true
+  for file in "$TMP/web/$name".{png,txt,report.json,result.json}; do
+    [[ -f $file ]] && cp "$file" "$OUT/"
+  done
   compose logs --no-color --no-log-prefix --since "$since" development-security-worker 2>/dev/null |
-    grep -F '"public_audit_v2_diagnostic"' >"$OUT/$domain.worker-diagnostic.jsonl" || true
-  cut -c1-400 "$OUT/$domain.worker-diagnostic.jsonl" | tail -n 3
-  tail -n 1 "$OUT/$domain.log" | cut -c1-600
+    grep -F '"public_audit_v2_diagnostic"' >"$OUT/$name.worker-diagnostic.jsonl" || true
+  cut -c1-400 "$OUT/$name.worker-diagnostic.jsonl" | tail -n 3
+  tail -n 1 "$OUT/$name.log" | cut -c1-600
 done
 
 # 7. Banderas que han llegado a cada contenedor.

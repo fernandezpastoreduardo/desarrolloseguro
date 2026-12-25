@@ -1,11 +1,14 @@
 // Pide un análisis desde la web y comprueba que el informe se pinta. Corre dentro de la imagen del navegador.
 import { writeFileSync } from "node:fs";
 import { chromium } from "playwright";
+import { verdictOf } from "./web-verdict.mjs";
 
 const hostname = process.env.STACK_HOSTNAME;
 const output = process.env.STACK_OUTPUT;
+// Nombre de los ficheros de salida: distinto en cada repetición de un mismo dominio.
+const name = process.env.STACK_NAME;
 const timeout = Number(process.env.STACK_ANALYSIS_TIMEOUT_SECONDS) * 1000;
-if (!hostname || !output || !Number.isFinite(timeout) || timeout <= 0) throw new Error("web_check_configuration_invalid");
+if (!hostname || !name || !output || !Number.isFinite(timeout) || timeout <= 0) throw new Error("web_check_configuration_invalid");
 
 const result = { hostname, ok: false, pageErrors: [], httpErrors: [], job: null };
 let report = null;
@@ -46,7 +49,9 @@ try {
     await page.waitForTimeout(3_000);
     result.heading = (await page.locator("h1").first().innerText()).trim();
     result.alerts = await page.getByRole("alert").count();
-    result.ok = report !== null && result.pageErrors.length === 0;
+    Object.assign(result, verdictOf({ job: result.job, report, pageErrors: result.pageErrors }));
+    result.reportStatus = report?.status ?? null;
+    if (!result.ok) result.limitations = report?.limitations ?? null;
   } else {
     result.failure = "job_failed";
   }
@@ -54,10 +59,10 @@ try {
   result.failure = error?.name === "TimeoutError" ? "timeout" : String(error?.message ?? "unknown").split("\n")[0].slice(0, 200);
 }
 result.seconds = Math.round((Date.now() - started) / 1000);
-await page.screenshot({ path: `${output}/${hostname}.png`, fullPage: true }).catch(() => {});
-writeFileSync(`${output}/${hostname}.txt`, await page.locator("body").innerText().catch(() => ""));
-if (report !== null) writeFileSync(`${output}/${hostname}.report.json`, JSON.stringify(report, null, 2));
-writeFileSync(`${output}/${hostname}.result.json`, JSON.stringify(result, null, 2));
+await page.screenshot({ path: `${output}/${name}.png`, fullPage: true }).catch(() => {});
+writeFileSync(`${output}/${name}.txt`, await page.locator("body").innerText().catch(() => ""));
+if (report !== null) writeFileSync(`${output}/${name}.report.json`, JSON.stringify(report, null, 2));
+writeFileSync(`${output}/${name}.result.json`, JSON.stringify(result, null, 2));
 process.stdout.write(`web_check ${JSON.stringify(result)}\n`);
 await browser.close();
 process.exitCode = result.ok ? 0 : 1;

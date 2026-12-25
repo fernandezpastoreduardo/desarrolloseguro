@@ -30,8 +30,8 @@ Una ausencia intencionada se declara en `scripts/predeploy-stack/flag-exceptions
 ## Criterios de aceptación
 
 - `node --test scripts/predeploy-stack/flag-reach.spec.mjs` pasa.
-- Una ejecución completa termina con código 0 solo si no falla ninguna bandera y los siete informes se pintan sin
-  errores de página.
+- Una ejecución completa termina con código 0 solo si no falla ninguna bandera y cada informe pedido queda completo
+  y pintado sin errores de página. Un trabajo o informe `incomplete` es un fallo.
 
 ## Diferencias con producción
 

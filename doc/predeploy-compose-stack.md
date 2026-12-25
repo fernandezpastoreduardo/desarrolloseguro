@@ -11,7 +11,7 @@ bash scripts/predeploy-stack/run.sh --tree /ruta/del/arbol --out /ruta/de/salida
 | --- | --- |
 | `--tree` | Árbol del repositorio que se construye y se levanta. Puede ser otro worktree. |
 | `--out` | Directorio de resultados. |
-| `--domains "a b"` | Subconjunto de los siete dominios autorizados. Sin la opción, los siete. |
+| `--domains "a b"` | Subconjunto de los siete dominios autorizados. Sin la opción, los siete. Un dominio repetido se analiza otra vez (`<dominio>-2`). |
 | `--keep-images` | No borra al terminar las imágenes `desarrolloseguro-*:predeploy-<sha>`. |
 
 ## Requisitos
@@ -21,7 +21,8 @@ dependencias declaradas en los Dockerfiles. No hace falta `pnpm install` en el �
 
 ## Resultado
 
-Código 0 solo si no falla ninguna bandera y todos los informes se pintan sin errores de página. En `--out`:
+Código 0 solo si no falla ninguna bandera y todos los informes quedan completos y pintados sin errores de página;
+un informe incompleto es un fallo. En `--out`:
 
 - `flags-static.txt` y `flags-runtime.txt`: qué banderas lee cada proceso y los fallos (`FALLO`) o ausencias
   justificadas (`EXCEPCION`).
