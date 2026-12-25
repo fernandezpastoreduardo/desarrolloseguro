@@ -21,7 +21,8 @@ const BLOCKING_SEVERITIES = new Set(["HIGH", "CRITICAL"]);
  * comentarios ni eventos; NVD sin análisis. El 2026-12-22 (renovación de 24 h hasta el 2026-12-25): sin parche aplicable,
  * noble sigue en 1:4.13+dfsg1-4ubuntu3.4, el issue #726 abierto y NVD en «Awaiting Analysis». El 2026-12-25 (renovación
  * de 24 h hasta el 2026-12-26): Ubuntu sigue declarando corregida 1:4.13+dfsg1-4ubuntu3.4 sin versión posterior en
- * noble; Launchpad sin publicaciones posteriores; sin parche aplicable.
+ * noble; Launchpad sin publicaciones posteriores; sin parche aplicable. Segunda renovación de 24 h, hasta el 2026-12-27
+ * (aprobada por el usuario el 2026-12-25): sin imagen ni paquete nuevos.
  * Retirar cuando Trivy deje de señalarla o exista un parche aplicable.
  */
 export const TRIVY_ACCEPTED_EXCEPTIONS = Object.freeze([
@@ -29,7 +30,7 @@ export const TRIVY_ACCEPTED_EXCEPTIONS = Object.freeze([
     vulnerabilityId: "CVE-2026-150246",
     imagePrefix: "desarrolloseguro-privacy-browser:",
     packages: Object.freeze(["login", "passwd"]),
-    expiresOn: "2026-12-26",
+    expiresOn: "2026-12-27",
   }),
 ]);
 
