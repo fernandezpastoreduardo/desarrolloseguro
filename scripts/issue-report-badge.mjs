@@ -61,7 +61,7 @@ function isIssuedBadge(value, reportId) {
     typeof value.token === "string" && BADGE_TOKEN_PATTERN.test(value.token) &&
     verifyUrl.origin === "https://desarrolloseguro.org" &&
     verifyUrl.pathname === "/desarrollo-seguro/verificar.html" &&
-    verifyUrl.hash.includes(value.token) && typeof value.expiresAt === "string";
+    verifyUrl.hash.includes(value.token);
 }
 
 function isRecord(value) {

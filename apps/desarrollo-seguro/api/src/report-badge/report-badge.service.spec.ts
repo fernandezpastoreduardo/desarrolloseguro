@@ -15,9 +15,10 @@ describe("ReportBadgeService", () => {
     expect(result.verifyUrl).toBe(`https://desarrolloseguro.org/desarrollo-seguro/verificar.html#token=${result.token}&hostname=grumphya.com&reportId=${report.id}`);
     expect(store.issue).toHaveBeenCalledWith(expect.objectContaining({
       hostname: "grumphya.com", reportId: report.id,
-      tokenHash: expect.any(String), expiresAt: new Date("2026-12-11T12:00:00.000Z"),
+      tokenHash: expect.any(String),
     }));
     expect(store.issue.mock.calls[0]?.[0].tokenHash).not.toBe(result.token);
+    expect(result).not.toHaveProperty("expiresAt");
   });
 
   it("issues and verifies a badge for the Desarrollo Seguro hostname", async () => {

@@ -21,8 +21,8 @@ de sellos ya existente.
   existente. No mostrar una copia estática que pueda parecer certificada.
 - La emisión del token sigue siendo una operación explícita de producción y
   requiere una certificación activa con informe vigente. El token público se
-  inserta en el HTML del sitio y caduca o puede revocarse según el ciclo del
-  sistema (30 días).
+  inserta en el HTML del sitio y no caduca; puede revocarse (ver
+  [`report-badge-validity.md`](report-badge-validity.md)).
 - Ajustar las políticas CSP de las páginas afectadas para permitir el script
   local, la conexión same-origin y la imagen `blob:` usada por el widget, sin
   relajar otras directivas.

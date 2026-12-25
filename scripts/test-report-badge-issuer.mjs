@@ -16,7 +16,6 @@ const result = await issueReportBadge(reportId, issuerToken, async (url, options
       reportId,
       token: publicToken,
       verifyUrl: `https://desarrolloseguro.org/desarrollo-seguro/verificar.html#token=${publicToken}&hostname=grumphya.com&reportId=${reportId}`,
-      expiresAt: "2026-12-11T12:00:00.000Z",
     }),
   };
 });
@@ -39,7 +38,6 @@ const dsBadge = await issueReportBadge(reportId, issuerToken, async (_url, optio
       reportId,
       token: publicToken,
       verifyUrl: `https://desarrolloseguro.org/desarrollo-seguro/verificar.html#token=${publicToken}&hostname=desarrolloseguro.org&reportId=${reportId}`,
-      expiresAt: "2026-12-11T12:00:00.000Z",
     }),
   };
 }, "desarrolloseguro.org");

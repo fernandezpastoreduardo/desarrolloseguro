@@ -13,7 +13,6 @@ const AUTHORIZED_ORIGINS = new Set([
   "https://desarrolloseguro.org",
 ]);
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/u;
-const BADGE_LIFETIME_MS = 30 * 24 * 60 * 60 * 1000;
 const PUBLIC_API_ORIGIN = "https://desarrolloseguro.org";
 const ISSUER_TOKEN_REQUIRED = "report_badge_issuer_token_required";
 const REPORT_BADGE_NOT_FOUND = "report_badge_not_found";
@@ -22,7 +21,6 @@ export type BadgeRecord = {
   hostname: string;
   reportId: string;
   tokenHash: string;
-  expiresAt: Date;
 };
 
 export type ReportBadgeStore = {
@@ -42,20 +40,18 @@ export class ReportBadgeService {
     private readonly clock: () => Date = () => new Date(),
   ) {}
 
-  async issue(credential: unknown, hostname: unknown, reportId: unknown): Promise<{ hostname: string; canonicalHostname: string; reportId: string; token: string; verifyUrl: string; expiresAt: string }> {
+  async issue(credential: unknown, hostname: unknown, reportId: unknown): Promise<{ hostname: string; canonicalHostname: string; reportId: string; token: string; verifyUrl: string }> {
     this.authorizeIssuer(credential);
     const requested = validateIdentity(hostname, reportId);
     const identity = { ...requested, hostname: await this.resolveHostname(requested.hostname) };
     const token = randomBytes(32).toString("base64url");
-    const expiresAt = new Date(this.clock().getTime() + BADGE_LIFETIME_MS);
-    const created = await this.store.issue({ ...identity, tokenHash: hashToken(token), expiresAt });
+    const created = await this.store.issue({ ...identity, tokenHash: hashToken(token) });
     if (!created) throw new NotFoundException(REPORT_BADGE_NOT_FOUND);
     return {
       ...identity,
       canonicalHostname: identity.hostname,
       token,
       verifyUrl: `${PUBLIC_API_ORIGIN}/desarrollo-seguro/verificar.html#${new URLSearchParams({ token, hostname: identity.hostname, reportId: identity.reportId }).toString()}`,
-      expiresAt: expiresAt.toISOString(),
     };
   }
 

@@ -4,7 +4,6 @@ export type ReportBadgeRecord = {
   hostname: string;
   reportId: string;
   tokenHash: string;
-  expiresAt: Date;
 };
 
 export type ReportBadgeVerification =
@@ -19,8 +18,8 @@ export class PostgresReportBadgeStore {
 
   async issueReportBadge(record: ReportBadgeRecord): Promise<boolean> {
     const result = await this.pool.query(
-      `INSERT INTO public.ds_report_badges(token_hash, hostname, report_id, expires_at)
-       SELECT $1, reports.hostname, reports.id, $4
+      `INSERT INTO public.ds_report_badges(token_hash, hostname, report_id)
+       SELECT $1, reports.hostname, reports.id
        FROM public.ds_scan_runs AS reports
        INNER JOIN public.ds_beta_certifications AS certification
          ON certification.hostname = reports.hostname
@@ -31,7 +30,7 @@ export class PostgresReportBadgeStore {
          AND reports.expires_at > now()
          AND reports.profile_version IN ('domain-v1', 'domain-v2', 'domain-v3', 'domain-v4')
        RETURNING token_hash`,
-      [record.tokenHash, record.reportId, record.hostname, record.expiresAt],
+      [record.tokenHash, record.reportId, record.hostname],
     );
     return result.rowCount === 1;
   }
@@ -70,7 +69,7 @@ export class PostgresReportBadgeStore {
     at: Date;
   }): Promise<ReportBadgeVerification> {
     const result = await this.pool.query<Record<string, unknown>>(
-      `SELECT badges.hostname AS badge_hostname, badges.expires_at, badges.revoked_at,
+      `SELECT badges.hostname AS badge_hostname, badges.revoked_at,
          certified_report.id AS current_report_id,
          certified_report.expires_at AS current_report_expires_at,
          certification.state AS certification_state,
@@ -97,7 +96,6 @@ export class PostgresReportBadgeStore {
     ) return "redirect_not_valid";
     if (row.badge_hostname !== input.hostname) return "report_not_current";
     if (row.revoked_at !== null) return "badge_revoked";
-    if (!(row.expires_at instanceof Date) || row.expires_at <= input.at) return "badge_expired";
     if (
       row.current_report_id !== input.reportId ||
       row.certification_state !== "active" ||
