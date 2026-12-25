@@ -8,6 +8,17 @@ export const SCORE_V3_COPY = {
   provisionalLabel: "Provisional",
   /** Nota única (NOTA1): indicio en un control de apoyo de Privacidad. Provisional, pendiente del abogado. */
   candidateNotDeducted: "Privacidad: indicio observado, no resta.",
+  /** Dictamen 44, B. Literales: tecnologías previas con el aviso ya visible. */
+  installedBeforeChoiceTitle:
+    "Hallazgo jurídico acreditado: tecnologías sujetas a consentimiento instaladas antes de una elección pese a existir un aviso visible.",
+  installedBeforeChoiceText:
+    "Se observaron tecnologías sujetas a consentimiento antes de que se realizara una elección, aunque el aviso de consentimiento ya era visible. La presencia del aviso no acredita por sí sola que se hubiera obtenido consentimiento válido antes de la instalación. Este resultado se refiere al comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.",
+  /** Dictamen 45. Literales: antes de mostrarse el aviso, y orden distinto entre cargas. */
+  installedBeforeNoticeTitle: "Instalación antes de mostrar el aviso de consentimiento",
+  installedBeforeNoticeText:
+    "Se observaron tecnologías sujetas a consentimiento antes de que se mostrara el aviso de consentimiento y antes de que se realizara una elección. El resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.",
+  noticeOrderDiscordantText:
+    "El orden de aparición del aviso y de las tecnologías varió entre las cargas. En una de las cargas se observaron tecnologías sujetas a consentimiento antes de mostrarse el aviso, pero el orden observado no fue concordante entre las cargas realizadas. No se aplica la penalización.",
   /** D6: texto breve. */
   provisionalShort: "Nota calculada con las comprobaciones que se pudieron evaluar.",
   /** Título del plegable de D6 (rótulo de interfaz, sin contenido jurídico). */

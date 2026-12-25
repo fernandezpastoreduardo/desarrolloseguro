@@ -45,7 +45,8 @@ const ASSISTED_ANALYSIS_NOT_AVAILABLE = "assisted_analysis_not_available";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
 export type PublicAuditReportScoreSignalsV2 = Pick<PublicAuditSingleScoreControlsInput,
-  "measured" | "afterRejectObserved" | "nonExemptCookiesBeforeChoice" | "security" | "tlsCapEligibleFindingIds">;
+  "measured" | "afterRejectObserved" | "nonExemptCookiesBeforeChoice" | "installedBeforeChoiceWithheld" | "noticeOrderDiscordantBefore" |
+  "noticeVisualEvidencePerLoad" | "concordantRejections" | "security" | "tlsCapEligibleFindingIds">;
 
 export type PublicAuditReportAssemblerV2Input = {
   reportId: string;
@@ -113,8 +114,10 @@ export function assemblePublicAuditReportV2(
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
       ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
       ...(performanceMeasurements === undefined ? {} : { performanceMeasurements }),
-      ...(input.visualAbsenceEvidence === undefined ? {} : { visualAbsenceEvidence: input.visualAbsenceEvidence }),
-    }));
+    }), {
+      noticeVisualEvidencePerLoad: input.scoreSignals.noticeVisualEvidencePerLoad,
+      concordantRejections: input.scoreSignals.concordantRejections,
+    });
     const candidate = {
       policyVersion: "public-audit-published-report-v2",
       reportId: input.reportId,

@@ -61,6 +61,8 @@ export type VerdictModel = {
   readonly rankingEligible: boolean;
   /** Nota única: hay un indicio en un control de apoyo que se muestra y no resta; `null` en el resto. */
   readonly candidateNote: string | null;
+  /** Nota única: título y texto del hallazgo con el aviso ya visible (dictamen 44, B). */
+  readonly installedBeforeChoiceNote: { readonly title: string | null; readonly text: string } | null;
   /** «Lo más importante»: hasta tres puntos con qué pasa y qué hacer; `null` si la cifra está oculta por el aviso provisional. */
   readonly keyPoints: KeyPointsModel | null;
   /** Notas por parte (T5c) si el informe las publica y la cifra no está oculta; `null` en el resto de casos. */
@@ -264,6 +266,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     candidateNote: single?.controls.some(({ observation }) => observation === "candidate") === true
       ? SCORE_V3_COPY.candidateNotDeducted
       : null,
+    installedBeforeChoiceNote: selectInstalledBeforeChoiceNote(single),
     dimensions: provisionalHttpNoteApplies ? null : selectDimensions(report),
     twoStorageFactsNote: score.kind === "scored" ? selectTwoStorageFactsNote(report) : null,
     rubricNotice: selectRubricNotice(report),
@@ -271,4 +274,20 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     accessibility: resolveAccessibilityCardState("accessibilityMeasurements" in report ? report.accessibilityMeasurements : undefined),
     keyPoints: provisionalHttpNoteApplies ? null : selectKeyPoints(report),
   };
+}
+
+/** El literal del hecho de L1 según el orden respecto al aviso (dictámenes 44 y 45); la web no lo decide. */
+function selectInstalledBeforeChoiceNote(
+  single: ReturnType<typeof selectSingleScore>,
+): VerdictModel["installedBeforeChoiceNote"] {
+  switch (single?.controls.find(({ controlId }) => controlId === "L1")?.observation) {
+    case "installed_before_choice_notice_visible":
+      return { title: SCORE_V3_COPY.installedBeforeChoiceTitle, text: SCORE_V3_COPY.installedBeforeChoiceText };
+    case "installed_before_notice_appeared":
+      return { title: SCORE_V3_COPY.installedBeforeNoticeTitle, text: SCORE_V3_COPY.installedBeforeNoticeText };
+    case "installed_before_notice_order_discordant":
+      return { title: null, text: SCORE_V3_COPY.noticeOrderDiscordantText };
+    default:
+      return null;
+  }
 }

@@ -54,7 +54,7 @@ describe("evaluatePublicAuditLegalFindingsV2", () => {
       session: false, setBy: "unknown", firstParty: false,
       recognition: { ...ANALYTICS, providerId: "synthetic-ads", category: "advertising" },
     };
-    const result = evaluatePublicAuditLegalFindingsV2(measured(beforeRow, row("ev-after")), createId);
+    const result = evaluatePublicAuditLegalFindingsV2(measured(beforeRow, row("ev-after")), createId, [], true);
     expect(result.findings.map(({ findingCode, phase }) => ({ findingCode, phase }))).toEqual([
       { findingCode: "tracking_storage_before_choice", phase: "before_consent" },
       { findingCode: "tracking_storage_appears_after_reject", phase: "rejected" },

@@ -12,7 +12,9 @@ import {
   PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION,
   PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION,
   assessPublicAuditSingleScoreV1,
+  PUBLIC_AUDIT_SINGLE_SCORE_CAPS_V1,
   type PublicAuditSingleScoreAppliedCapV1,
+  type PublicAuditSingleScoreCapV1,
   type PublicAuditSingleScoreControlV1,
   type PublicAuditSingleScoreInputV1,
   type PublicAuditSingleScoreResultV1,
@@ -40,9 +42,13 @@ export type PublicAuditPublishedSingleScoreV1 = {
   totalChecks: number;
   dimensions: PublicAuditSingleScoreResultV1["dimensions"];
   controls: PublicAuditSingleScoreControlV1[];
+  consentInputs: PublicAuditSingleScoreConsentInputsV1;
 };
 
-export function publishPublicAuditSingleScoreV1(input: PublicAuditSingleScoreInputV1): PublicAuditPublishedSingleScoreV1 {
+export function publishPublicAuditSingleScoreV1(
+  input: PublicAuditSingleScoreInputV1,
+  consentInputs: PublicAuditSingleScoreConsentInputsV1,
+): PublicAuditPublishedSingleScoreV1 {
   const result = assessPublicAuditSingleScoreV1(input);
   return {
     policyVersion: PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION,
@@ -58,6 +64,7 @@ export function publishPublicAuditSingleScoreV1(input: PublicAuditSingleScoreInp
     totalChecks: result.totalChecks,
     dimensions: result.dimensions,
     controls: input.controls.map((control) => ({ ...control })),
+    consentInputs: { ...consentInputs },
   };
 }
 
@@ -71,10 +78,13 @@ type RuleGroup = {
  * Resta de cada control de Privacidad y Legal con grupos acreditados (ausente en el mapa: no hay hallazgo acreditado).
  * El mismo hecho —las mismas filas de evidencia— resta una sola vez dentro de una dimensión (dictamen 31), salvo L2:
  * no respetar un rechazo resta aparte de las cookies previas (decisión del usuario, 2026-12-25).
+ * Sin aviso (dictamen 45, A), las cookies previas (L1) y la ausencia de aviso (L3) son el mismo hecho: una sola resta
+ * de 50 en L3 y L1 falla sin restar.
  */
 export function publicAuditSingleScoreRuleDeductionsV1(
   factGroups: readonly RuleGroup[],
   rubricGroups: readonly Pick<PublicAuditRubricGroupResultV2, "factGroupRef" | "severity" | "consequencePenalty" | "distributionPenalty">[],
+  facts: PublicAuditSingleScoreConsentFactsV1,
 ): Map<PrivacyLegalControlIdV3, number> {
   const scored = new Map(rubricGroups.filter(({ severity }) => severity !== "none")
     .map((group) => [group.factGroupRef, group.consequencePenalty + group.distributionPenalty]));
@@ -92,7 +102,75 @@ export function publicAuditSingleScoreRuleDeductionsV1(
       counted.set(fact, Math.max(previous, penalty));
     }
   }
+  if (publicAuditSingleScoreNoticeAbsentV1(facts.consentNotice) && deductions.has("L1")) {
+    deductions.set("L1", 0);
+    deductions.set("L3", NO_NOTICE_DEDUCTION);
+  }
   return deductions;
+}
+
+/** La resta única de «cookies no exentas sin aviso» (dictamen 37 §1 y dictamen 43, A). */
+const NO_NOTICE_DEDUCTION = 50;
+
+export type PublicAuditSingleScoreNoticeFactV1 = {
+  readonly visible: "yes" | "no" | "undetermined";
+  readonly loadsAgree: boolean;
+  readonly options: readonly string[];
+  readonly trackingOrder: string;
+};
+
+/** Entradas que deciden restas y topes del consentimiento (dictamen 44): se publican y se activan solas. */
+export type PublicAuditSingleScoreConsentInputsV1 = {
+  /** Hay evidencia visual en cada carga de que no había aviso. Hoy no existe. */
+  readonly noticeVisualEvidencePerLoad: boolean;
+  /** Rechazos aplicados y leídos que concuerdan. Hoy como mucho uno. */
+  readonly concordantRejections: number;
+};
+
+export type PublicAuditSingleScoreConsentFactsV1 = PublicAuditSingleScoreConsentInputsV1 & {
+  readonly consentNotice?: PublicAuditSingleScoreNoticeFactV1 | undefined;
+};
+
+/** Aviso «no» en dos cargas limpias concordantes. */
+export function publicAuditSingleScoreNoticeAbsentV1(notice: PublicAuditSingleScoreNoticeFactV1 | undefined): boolean {
+  return notice !== undefined && notice.visible === "no" && notice.loadsAgree;
+}
+
+/**
+ * Las tecnologías instaladas antes de elegir son un hallazgo acreditado: sin aviso, o con aviso visible y el mismo orden
+ * en las dos cargas, antes o después de mostrarse (dictamen 45). Con orden distinto solo queda el hecho observado.
+ */
+export function publicAuditSingleScoreBeforeChoiceAccreditedV1(
+  notice: PublicAuditSingleScoreNoticeFactV1 | undefined,
+): boolean {
+  return publicAuditSingleScoreNoticeAbsentV1(notice) ||
+    (notice !== undefined && notice.visible === "yes" && notice.loadsAgree &&
+      (notice.trackingOrder === "tracking_after_notice" || notice.trackingOrder === "tracking_before_notice"));
+}
+
+/** Concordancia que exige el tope por no respetar el rechazo (dictamen 44, D). */
+const REJECTIONS_FOR_CAP = 2;
+
+/**
+ * Topes del consentimiento (dictamen 45): 39 sin aviso y con cookies no exentas, solo con evidencia visual (imagen) por
+ * carga; sin ella, ninguno. 50 si no se respeta el rechazo en dos ocasiones concordantes. Con aviso visible no hay tope.
+ */
+export function publicAuditSingleScoreConsentCapsV1(
+  factGroups: readonly (RuleGroup & { readonly findingIds: readonly string[] })[],
+  deductions: ReadonlyMap<PrivacyLegalControlIdV3, number>,
+  facts: PublicAuditSingleScoreConsentFactsV1,
+): PublicAuditSingleScoreCapV1[] {
+  const caps: PublicAuditSingleScoreCapV1[] = [];
+  const add = (reason: PublicAuditSingleScoreCapV1["reason"], id: PrivacyLegalControlIdV3) => {
+    const findingRef = factGroups.filter((group) => group.causalRuleRef === PRIVACY_LEGAL_CONTROLS_V3[id].ruleRef)
+      .flatMap((group) => group.findingIds).sort()[0];
+    if (findingRef !== undefined) caps.push({ reason, findingRef });
+  };
+  if (facts.noticeVisualEvidencePerLoad && publicAuditSingleScoreNoticeAbsentV1(facts.consentNotice) && deductions.has("L1")) {
+    add("no_notice_non_exempt_cookies", "L1");
+  }
+  if (deductions.has("L2") && facts.concordantRejections >= REJECTIONS_FOR_CAP) add("rejection_not_respected_accredited", "L2");
+  return caps;
 }
 
 /**
@@ -107,6 +185,7 @@ export function publicAuditSingleScoreRejectionRequiresPaymentV1(
 }
 
 export type PublicAuditSingleScoreReportContextV1 = {
+  readonly consentNotice?: PublicAuditSingleScoreNoticeFactV1;
   readonly essentialObservation: "complete" | "incomplete" | "failed";
   readonly consentStageStatus: string | undefined;
   readonly factGroups: readonly (RuleGroup & { readonly findingIds: readonly string[] })[];
@@ -127,24 +206,37 @@ export function parsePublicAuditPublishedSingleScoreV1(
   const cap = input.appliedCap;
   if (cap !== null && (!isRecord(cap) || typeof cap.findingRef !== "string" || typeof cap.reason !== "string")) invalid();
   const appliedCap = cap as PublicAuditSingleScoreAppliedCapV1 | null;
+  const raw = input.consentInputs;
+  if (!isRecord(raw) || typeof raw.noticeVisualEvidencePerLoad !== "boolean" ||
+      !Number.isInteger(raw.concordantRejections) || (raw.concordantRejections as number) < 0) invalid();
+  const consentInputs: PublicAuditSingleScoreConsentInputsV1 = {
+    noticeVisualEvidencePerLoad: raw.noticeVisualEvidencePerLoad as boolean,
+    concordantRejections: raw.concordantRejections as number,
+  };
+  const facts = { ...consentInputs, consentNotice: context.consentNotice };
   const expected = publishPublicAuditSingleScoreV1({
     essentialObservation: context.essentialObservation,
-    consentResolved: context.consentStageStatus === "applicable" || context.consentStageStatus === "not_applicable",
+    consentResolved: context.consentStageStatus === "applicable" || context.consentStageStatus === "not_applicable" ||
+      controls.some(({ controlId, status }) => controlId === "L3" && status === "failed"),
     controls,
     caps: appliedCap === null ? [] : [{ reason: appliedCap.reason, findingRef: appliedCap.findingRef }],
-  });
+  }, consentInputs);
   if (!sameJson(input, expected)) invalid();
-  validateDeductions(controls, context);
-  if (appliedCap !== null) validateCap(appliedCap, context);
+  validateDeductions(controls, context, facts);
+  if (appliedCap !== null) validateCap(appliedCap, context, facts);
+  validateConsentCaps(appliedCap, context, facts);
   return expected;
 }
 
 function validateDeductions(
   controls: readonly PublicAuditSingleScoreControlV1[],
   context: PublicAuditSingleScoreReportContextV1,
+  facts: PublicAuditSingleScoreConsentFactsV1,
 ): void {
   const failedObservation = context.essentialObservation === "failed";
-  const deductions = publicAuditSingleScoreRuleDeductionsV1(context.factGroups, context.rubricGroups);
+  const deductions = publicAuditSingleScoreRuleDeductionsV1(context.factGroups, context.rubricGroups, facts);
+  // Fuera de los casos A y B las cookies previas no son un hallazgo acreditado (dictamen 44).
+  if (!publicAuditSingleScoreBeforeChoiceAccreditedV1(context.consentNotice) && deductions.has("L1")) invalid();
   const performance = context.performanceMeasurements === undefined
     ? undefined
     : performanceDimensionV3(context.performanceMeasurements);
@@ -165,7 +257,11 @@ function validateDeductions(
 }
 
 /** El tope apunta a un hallazgo acreditado: de L1 para los topes de almacenamiento, de certificado para el TLS. */
-function validateCap(cap: PublicAuditSingleScoreAppliedCapV1, context: PublicAuditSingleScoreReportContextV1): void {
+function validateCap(
+  cap: PublicAuditSingleScoreAppliedCapV1,
+  context: PublicAuditSingleScoreReportContextV1,
+  facts: PublicAuditSingleScoreConsentFactsV1,
+): void {
   const finding = context.findings.find(({ findingId }) => findingId === cap.findingRef);
   if (finding === undefined || finding.status !== "accredited") invalid();
   if (cap.reason === "tls_certificate_expired") {
@@ -173,8 +269,29 @@ function validateCap(cap: PublicAuditSingleScoreAppliedCapV1, context: PublicAud
     return;
   }
   if (cap.reason === "informative_breach_accredited") return;
-  if (!context.factGroups.some((group) => group.causalRuleRef === PRIVACY_LEGAL_CONTROLS_V3.L1.ruleRef &&
-      group.findingIds.includes(cap.findingRef))) invalid();
+  if (!consentCapsOf(context, facts).some(({ reason, findingRef }) => reason === cap.reason && findingRef === cap.findingRef)) {
+    invalid();
+  }
+}
+
+function consentCapsOf(
+  context: PublicAuditSingleScoreReportContextV1,
+  facts: PublicAuditSingleScoreConsentFactsV1,
+): PublicAuditSingleScoreCapV1[] {
+  if (context.essentialObservation === "failed") return [];
+  return publicAuditSingleScoreConsentCapsV1(context.factGroups,
+    publicAuditSingleScoreRuleDeductionsV1(context.factGroups, context.rubricGroups, facts), facts);
+}
+
+/** Ningún informe supera el tope que sus entradas activan (dictámenes 43, G, y 44). */
+function validateConsentCaps(
+  applied: PublicAuditSingleScoreAppliedCapV1 | null,
+  context: PublicAuditSingleScoreReportContextV1,
+  facts: PublicAuditSingleScoreConsentFactsV1,
+): void {
+  for (const { reason } of consentCapsOf(context, facts)) {
+    if (applied === null || applied.maximum > PUBLIC_AUDIT_SINGLE_SCORE_CAPS_V1[reason]) invalid();
+  }
 }
 
 function sameJson(left: unknown, right: unknown): boolean {

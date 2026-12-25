@@ -1,4 +1,7 @@
-import type { PublicAuditVisualAbsenceEvidenceV1 } from "@desarrolloseguro/core/public-audit-visual-evidence-v1";
+import {
+  accreditsVisualAbsenceV1,
+  type PublicAuditVisualAbsenceEvidenceV1,
+} from "@desarrolloseguro/core/public-audit-visual-evidence-v1";
 import type {
   PublicAuditModelAdvisoryV2,
   PublicAuditFindingV1,
@@ -34,6 +37,7 @@ const INPUT_KEYS = [
 /** Campos opcionales de la entrada: ausentes, el informe no cambia. */
 const OPTIONAL_INPUT_KEYS = [
   "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "nonExemptCookiesBeforeChoice", "afterRejectObserved",
+  "installedBeforeChoiceWithheld", "noticeOrderDiscordantBefore",
   "securityDimension", "visualAbsenceEvidence",
 ];
 
@@ -65,6 +69,9 @@ export type PublicAuditReportComposerV2Input = {
   securityDimension?: boolean;
   /** La observación posterior al rechazo se obtuvo. Ausente o `false`: los controles posteriores no se evaluaron. */
   afterRejectObserved?: boolean;
+  /** Hubo instalación previa a la elección que no se publica como hallazgo (dictamen 44). */
+  installedBeforeChoiceWithheld?: boolean;
+  noticeOrderDiscordantBefore?: boolean;
 };
 
 export type PublicAuditReportComposerV2Result = {
@@ -145,6 +152,13 @@ function scoreSignalsFor(
   return {
     measured: measurePrivacyLegalControlsV3({ evidence, facts: composition.captureFacts, nonExemptCookiesBeforeChoice }),
     afterRejectObserved: input.afterRejectObserved === true,
+    ...(input.installedBeforeChoiceWithheld === true ? { installedBeforeChoiceWithheld: true } : {}),
+    ...(input.noticeOrderDiscordantBefore === true ? { noticeOrderDiscordantBefore: true } : {}),
+    // Imagen de cada carga, sin capas equivalentes y sin controles localizados (dictamen 44 §3).
+    noticeVisualEvidencePerLoad: input.consentStage?.motive !== "consent_control_located" &&
+      accreditsVisualAbsenceV1(input.visualAbsenceEvidence),
+    // El rechazo se aplica y lee una sola vez (dictamen 44).
+    concordantRejections: input.afterRejectObserved === true ? 1 : 0,
     nonExemptCookiesBeforeChoice,
     ...(security === undefined ? {} : { security }),
     tlsCapEligibleFindingIds: (input.findings ?? [])

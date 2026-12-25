@@ -105,25 +105,38 @@ describe("composición real con la nota única", () => {
     expect(() => parsePublicAuditPublicReportV2(copy)).toThrow("public_audit_public_report_v2_invalid");
   });
 
-  it("tope 39 de ausencia verificada y tope 50 con mecanismo visible", () => {
+  it("sin aviso y sin imagen no hay tope; con el aviso visible, resta sin tope", () => {
     const common = { capture: completeCapture({ browser: ANALYTICS_BEFORE_CHOICE }), nonExemptCookiesBeforeChoice: true,
       securityDimension: true };
-    const report = aggregate({ ...common, consentStage: STAGE_NORMAL_FLOW, consentNotice: NO_NOTICE,
-      visualAbsenceEvidence: ABSENCE_EVIDENCE }).report;
+    const absent = scoreOf(aggregate({ ...common, consentStage: STAGE_NORMAL_FLOW, consentNotice: {
+      ...VISIBLE_NOTICE, visible: "no", appearedAfterMs: null, visibleWithoutScrolling: null, options: [],
+      trackingOrder: "tracking_without_notice" } }));
+    expect(absent.appliedCap).toBeNull();
+    expect(absent.dimensions.legal).toEqual({ status: "scored", score: 50 });
+    // Con imagen de cada carga: tope 39, y el informe lleva solo los hashes, que los lectores aceptan.
+    const noNotice = { ...common, consentStage: STAGE_NORMAL_FLOW, consentNotice: NO_NOTICE };
+    const report = aggregate({ ...noNotice, visualAbsenceEvidence: ABSENCE_EVIDENCE }).report;
     expect((report.score as Score).appliedCap).toMatchObject({ maximum: 39, reason: "no_notice_non_exempt_cookies" });
-    // El informe lleva solo los hashes, y los lectores los aceptan.
     expect(report.visualEvidence?.images).toHaveLength(4);
     expect(parsePublicAuditPublicReportV2(structuredClone(report))).toEqual(report);
-    const without = aggregate({ ...common, consentStage: STAGE_NORMAL_FLOW, consentNotice: NO_NOTICE }).report;
-    expect((without.score as Score).appliedCap).toBeNull();
-    expect(without).not.toHaveProperty("visualEvidence");
-    const locatedReport = aggregate({ ...common, consentStage: STAGE_LOCATED, visualAbsenceEvidence: ABSENCE_EVIDENCE }).report;
-    const located = locatedReport.score as Score;
-    expect(located.appliedCap).toMatchObject({ maximum: 50 });
-    expect(located.value ?? 0).toBeLessThanOrEqual(50);
-    expect(locatedReport).not.toHaveProperty("visualEvidence");
+    const visible = scoreOf(aggregate({ ...common, consentStage: STAGE_LOCATED,
+      consentNotice: { ...VISIBLE_NOTICE, trackingOrder: "tracking_after_notice" } }));
+    expect(visible.appliedCap).toBeNull();
+    expect(visible.controls.find(({ controlId }) => controlId === "L1")).toMatchObject({ status: "failed", deduction: 50 });
+    // Controles localizados, capa equivalente o una carga sin imagen: ni tope ni hashes.
+    for (const unaccredited of [
+      { consentStage: STAGE_LOCATED, visualAbsenceEvidence: ABSENCE_EVIDENCE },
+      { visualAbsenceEvidence: { loads: [ABSENCE_EVIDENCE.loads[0]!] } },
+      { visualAbsenceEvidence: { loads: [ABSENCE_EVIDENCE.loads[0]!,
+        { ...ABSENCE_EVIDENCE.loads[1]!, equivalentLayer: true }] } },
+    ]) {
+      const without = aggregate({ ...noNotice, ...unaccredited }).report;
+      expect((without.score as Score).appliedCap).toBeNull();
+      expect(without).not.toHaveProperty("visualEvidence");
+    }
     // Hashes sin el tope que acreditan: informe rechazado.
-    expect(() => parsePublicAuditPublicReportV2({ ...structuredClone(locatedReport), visualEvidence: report.visualEvidence }))
+    const uncapped = aggregate(noNotice).report;
+    expect(() => parsePublicAuditPublicReportV2({ ...structuredClone(uncapped), visualEvidence: report.visualEvidence }))
       .toThrow("public_audit_public_report_v2_invalid");
   });
 

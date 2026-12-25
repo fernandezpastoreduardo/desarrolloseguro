@@ -1,3 +1,4 @@
+import { publicAuditSingleScoreBeforeChoiceAccreditedV1 } from "@desarrolloseguro/core/public-audit-published-single-score-v1";
 import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import {
@@ -77,6 +78,7 @@ export type PublicAuditBaselineAggregateInputV2 = {
   visualAbsenceEvidence?: PublicAuditVisualAbsenceEvidenceV1;
   /** Señal interna de la etapa de ausencia (spec T5c). Solo alimenta la nota V3; no entra en el informe. */
   nonExemptCookiesBeforeChoice?: boolean | null;
+  noticeOrderDiscordantBefore?: boolean;
   /** Bandera de la dimensión de seguridad. Ausente o `false`, el informe no cambia. */
   securityDimension?: boolean;
 };
@@ -180,6 +182,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     measuredComposition.run,
     input.createId,
     projectIdentifierTransmissionEvidenceV2(measuredComposition.captureFacts),
+    publicAuditSingleScoreBeforeChoiceAccreditedV1(input.consentNotice),
   );
   // The run declares only the reference and version of each source; the report carries the full catalog entry.
   const runComposition = legal.sources.length === 0
@@ -258,6 +261,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     ...(capture.accessibilityMeasurements === undefined ? {} : { accessibilityMeasurements: capture.accessibilityMeasurements }),
     ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),
     afterRejectObserved: capture.browserAfterReject !== undefined,
+    ...(legal.installedBeforeChoiceWithheld ? { installedBeforeChoiceWithheld: true } : {}),
     findings,
     modelAdvisories: [],
     factGroups,
@@ -285,6 +289,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
     ...(input.visualAbsenceEvidence === undefined ? {} : { visualAbsenceEvidence: input.visualAbsenceEvidence }),
+    ...(input.noticeOrderDiscordantBefore === true ? { noticeOrderDiscordantBefore: true } : {}),
   }, createPublicAuditCausalValidationV1());
   return { run, captureFacts: runComposition.captureFacts, report };
 }

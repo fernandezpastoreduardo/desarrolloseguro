@@ -35,6 +35,12 @@ export function VerdictScoreNotes({ model }: { model: VerdictModel }) {
     <>
       {notice}
       {model.candidateNote !== null && <p className="ds-verdict__score-note">{model.candidateNote}</p>}
+      {model.installedBeforeChoiceNote !== null && (
+        <p className="ds-verdict__score-note">
+          {model.installedBeforeChoiceNote.title !== null && <strong>{model.installedBeforeChoiceNote.title} </strong>}
+          {model.installedBeforeChoiceNote.text}
+        </p>
+      )}
       <ScoreNotesBody model={model} />
     </>
   );

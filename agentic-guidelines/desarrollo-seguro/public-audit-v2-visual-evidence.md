@@ -6,13 +6,12 @@ Ponderación del interés legítimo: `public-audit-v2-visual-evidence-interest-a
 
 ## 1. Regla del tope 39
 
-El tope `no_notice_non_exempt_cookies` (39) exige **ausencia acreditada en cada una de las dos cargas limpias**: sin aviso visible, sin controles de consentimiento y sin capas equivalentes, con evidencia visual y técnica conservada de cada carga. Condiciones, todas:
+El tope `no_notice_non_exempt_cookies` (39) exige **ausencia acreditada en cada una de las dos cargas limpias**: sin aviso visible, sin controles de consentimiento y sin capas equivalentes, con evidencia visual y técnica conservada de cada carga. Se calcula con las entradas explícitas de `public-audit-v2-single-score.md` §5.1. Condiciones, todas:
 
-1. Etapa de consentimiento `applicable` con motivo `unexempt_cookies_normal_flow` y cookies no exentas antes de elegir (sin controles; ya existía).
-2. Aviso visible al entrar `no` en las dos cargas concordantes.
-3. Por cada carga: sin capa equivalente, y las dos imágenes recortadas cifradas listas para guardarse.
+1. L1 acreditado (tecnologías no exentas antes de elegir) y aviso visible al entrar `no` en las dos cargas concordantes.
+2. `noticeVisualEvidencePerLoad`: la etapa de consentimiento no ha localizado controles (`consent_control_located`) y, por cada carga, no hay capa equivalente y están las dos imágenes recortadas, cifradas y listas para guardarse.
 
-Si falta cualquiera: **ningún tope** (tampoco 50: el mecanismo visible no está acreditado). El hallazgo L1/L3 y sus restas no cambian. La evidencia es una entrada explícita del cálculo (`visualAbsenceEvidence`), no un efecto lateral.
+Si falta cualquiera: **ningún tope**. El hallazgo L1/L3 y sus restas no cambian. La evidencia es una entrada explícita del cálculo (`visualAbsenceEvidence`), no un efecto lateral.
 
 ## 2. Captura (ejecutor del navegador)
 
