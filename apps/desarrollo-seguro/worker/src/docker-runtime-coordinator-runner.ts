@@ -28,7 +28,7 @@ import { PERFORMANCE_BUDGET_PROFILES, type PerformanceBudgetProfile } from "./pu
 import { parsePrivacyBrowserObservation, PRIVACY_BROWSER_MAX_RESPONSE_BYTES } from "./privacy-browser-contract.js";
 import { getExecutorCommandTimeoutMs } from "./executor-timeout-policy.js";
 import { MAX_DOCKER_COMMAND_OUTPUT_BYTES, runDockerProcess, type DockerProcessExit } from "./docker-process-adapter.js";
-import { createPublicAuditV2CoordinatorRequestWriter, type PublicAuditV2CoordinatorRequestEvent } from "./public-audit-v2-coordinator-request-event.js";
+import { createPublicAuditV2CoordinatorRequestWriter, type CoordinatorRequestKind, type PublicAuditV2CoordinatorRequestEvent } from "./public-audit-v2-coordinator-request-event.js";
 import {
   executorArguments,
   privacyBrowserArguments,
@@ -763,6 +763,16 @@ function parseCodeOf(error: unknown): string {
   return "runtime_error";
 }
 
+/** Tipo cerrado de la petición según sus banderas (diagnóstico de tiempos por etapa). */
+function requestKindOf(input: PublicAuditV2BrowserRunInput): CoordinatorRequestKind {
+  if (input.performance === true) return "performance";
+  if (input.accessibility === true) return "accessibility";
+  if (input.cookieless === true) return "cookieless";
+  if (input.consentStage === true) return "consent_stage";
+  if (input.afterReject === true) return "after_reject";
+  return "observe";
+}
+
 function requestEventOf(options: {
   input: PublicAuditV2BrowserRunInput;
   exit: DockerProcessExit | undefined;
@@ -776,6 +786,7 @@ function requestEventOf(options: {
     type: "public_audit_v2_coordinator_request",
     requestId: input.requestId,
     ...(input.jobId === undefined ? {} : { jobId: input.jobId }),
+    kind: requestKindOf(input),
     exitCode: exit?.exitCode ?? null,
     networkSetupMs: Math.round((timings.browserStartedAt ?? timings.cleanupStartedAt) - timings.startedAt),
     browserRunMs: Math.round(browserRunMs),
