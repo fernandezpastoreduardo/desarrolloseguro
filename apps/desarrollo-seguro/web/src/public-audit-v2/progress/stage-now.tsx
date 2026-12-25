@@ -58,8 +58,9 @@ export function StageNow({ view, onOpenReport }: { view: ProgressView; onOpenRep
       <div className="ds-stage-now">
         <p className="ds-stage-now__eyebrow">En cola</p>
         <h2>Esperando turno</h2>
-        <Pictogram name="assemble" className="ds-stage-now__picture" />
+        {/* El número va justo bajo el título: es lo que se busca, y en un móvil pequeño debe verse sin desplazarse. */}
         {describeQueueAhead(view.queueAhead) !== null && <p className="ds-stage-now__queue"><strong>{describeQueueAhead(view.queueAhead)}</strong></p>}
+        <Pictogram name="assemble" className="ds-stage-now__picture" />
         <p>{PROGRESS_QUEUE_COPY.waiting}</p>
       </div>
     );
