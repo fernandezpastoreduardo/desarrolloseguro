@@ -24,6 +24,7 @@ recursos. Ausente equivale a `false` en el código.
 | `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED` | Medición sin cookies (requiere navegador) | `false` | `true` |
 | `DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED` | Lectura de opciones de interés legítimo (requiere navegador) | `false` | `false` |
 | `DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED` | Etapa de rendimiento (requiere navegador) | `false` | `true` |
+| `DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED` | Medición de accesibilidad de la portada (requiere navegador; solo worker). Desplegar coordinador y ejecutor antes de encenderla | `false` | `false` |
 | `DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED` | Nota V3 en los informes nuevos (requiere el consumidor; ver abajo) | `false` | `false` (decisión 2026-12-24) |
 | `DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED` | Publica `scoreV3.dimensions` (privacidad, cumplimiento legal y rendimiento) en los informes nuevos con la nota V3 y observación completa. Sin efecto con la nota V3 apagada | `false` | `false` (decisión 2026-12-24; los informes guardados antes no tienen `dimensions`) |
 | `DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED` | Captura previa a elegir (snapshot y controles de consentimiento) en la observación del navegador; aún no cambia el informe (requiere navegador) | `false` | `true` |

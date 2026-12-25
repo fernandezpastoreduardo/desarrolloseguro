@@ -82,3 +82,16 @@ export function resolvePublicAuditV2BrowserPerformanceEnabled(environment: NodeJ
   if (value === "true") return true;
   throw new Error("public_audit_v2_browser_performance_flag_invalid");
 }
+
+/**
+ * Bandera de la medición de accesibilidad (ACC1, tarjeta «Accesibilidad»). Apagada por defecto y apagada en
+ * `compose.production.yaml`. Solo tiene efecto junto con `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=true`: con ella apagada no se
+ * pide ninguna medición y el informe no cambia. Solo la lee el worker; el coordinador no tiene bandera propia para esta etapa.
+ * Cualquier valor distinto de `true`/`false` aborta el arranque antes de abrir recursos.
+ */
+export function resolvePublicAuditV2BrowserAccessibilityEnabled(environment: NodeJS.ProcessEnv): boolean {
+  const value = environment.DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED;
+  if (value === undefined || value === "false") return false;
+  if (value === "true") return true;
+  throw new Error("public_audit_v2_browser_accessibility_flag_invalid");
+}

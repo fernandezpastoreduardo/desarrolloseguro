@@ -2,6 +2,7 @@ import { resolvePublicAuditV2TransportFactsEnabled } from "./public-audit-v2-wor
 import { createPublicAuditV2TransportProcessor, type PublicAuditTransportRunnerV2 } from "./public-audit-v2-transport-processor.js";
 import type { PublicAuditWorkerCompositionDependenciesV2 } from "./public-audit-worker-composition-v2.js";
 import {
+  resolvePublicAuditV2BrowserAccessibilityEnabled,
   resolvePublicAuditV2BrowserCookielessEnabled,
   resolvePublicAuditV2BrowserEnabled,
   resolvePublicAuditV2BrowserLiOptionsEnabled,
@@ -74,6 +75,7 @@ export function selectPublicAuditV2ProcessorFactory(
     resolvePublicAuditV2BrowserCookielessEnabled(environment),
     resolvePublicAuditV2BrowserLiOptionsEnabled(environment),
     resolvePublicAuditV2BrowserPerformanceEnabled(environment),
+    resolvePublicAuditV2BrowserAccessibilityEnabled(environment),
     resolvePublicAuditV2ConsentStageEnabled(environment),
     resolvePublicAuditV2CookiePolicyReadEnabled(environment),
     scoreV3,
@@ -88,6 +90,7 @@ function createPublicAuditV2BrowserProcessorFactory(
   cookieless: boolean,
   legitimateInterestOptions: boolean,
   performance: boolean,
+  accessibility: boolean,
   consentStage: boolean,
   cookiePolicyRead: boolean,
   scoreV3: PublicAuditScoreV3PublicationOption,
@@ -104,6 +107,7 @@ function createPublicAuditV2BrowserProcessorFactory(
       cookieless,
       legitimateInterestOptions,
       performance,
+      accessibility,
       consentStage,
       cookiePolicyRead,
       scoreV3,

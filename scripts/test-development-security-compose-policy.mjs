@@ -168,6 +168,9 @@ assert.match(worker, /DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED: \$\{DS_PUBLIC_AUDIT_V
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED:-false\}/u);
 assert.doesNotMatch(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED/u);
 assert.doesNotMatch(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED/u);
+// Accesibilidad (ACC1): apagada en compose por decisión; solo la lee el worker.
+assert.match(worker, /DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED:-false\}/u);
+assert.doesNotMatch(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED/u);
 assert.match(processorAuditor, /AUDIT_ENABLED:\s*\$\{DEVELOPMENT_SECURITY_PROCESSOR_TRANSPARENCY_ENABLED:-false\}/u);
 assert.match(processorAuditor, /audit_jwt_private\.pem/u);
 assert.match(processorAuditor, /release_attestation_public\.pem/u);
