@@ -19,11 +19,19 @@ import {
 } from "@desarrolloseguro/core";
 import type { PublicAuditV2ConsentControlNode } from "./public-audit-v2-consent-control-candidates.js";
 import { analyzePublicAuditV2ConsentControls } from "./public-audit-v2-consent-control-detector.js";
+import { publicAuditV2NoticeControlsAllClassified } from "./public-audit-v2-notice-probe-options.js";
 import { readPublicAuditV2DeclaredData } from "./public-audit-v2-transparency-declared.js";
 import type { PublicAuditV2PrivacyProbe } from "./public-audit-v2-transparency-privacy.js";
 import type { PublicAuditV2TransparencyProbeInput } from "./public-audit-v2-transparency-probes.js";
 import { firstLayerOptions, readPublicAuditV2FirstLayerOffer } from "./public-audit-v2-first-layer-offer.js";
 import { decodePublicAuditV2TcfString } from "./public-audit-v2-tcf-decode.js";
+
+/**
+ * «Datos declarados al aceptar», apagado en 12b: la extracción por vocabulario atribuye al sitio cosas que no declara (un
+ * «escríbanos a nuestro correo» junto a «cookies de terceros», un «dejamos de compartir») y puede citar nombres de socios.
+ * Apagado no se publica `declaredData` ni se hacen las lecturas que solo servían para él (documentos enlazados y panel).
+ */
+export const PUBLIC_AUDIT_V2_DECLARED_DATA_ENABLED: boolean = false;
 
 export type PublicAuditV2TransparencyPageFacts = {
   observedAt: string;
@@ -133,7 +141,7 @@ export function readPublicAuditV2Transparency(facts: PublicAuditV2TransparencyPa
     observedAt: facts.observedAt,
     signals: PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map((code) => found[code] ?? { code, state: "not_measured" }),
     declaration,
-    ...(facts.noticeText && options.includes("accept") ? { declaredData: readPublicAuditV2DeclaredData({
+    ...(PUBLIC_AUDIT_V2_DECLARED_DATA_ENABLED && facts.noticeText && options.includes("accept") ? { declaredData: readPublicAuditV2DeclaredData({
       notice: [facts.noticeText], panel: facts.panelText ? [facts.panelText] : [], linked_text: facts.linkedTexts,
     }) } : {}),
   };
@@ -207,6 +215,9 @@ function firstLayerRejection({ controlNodes, pageComplete, rejectWordingVisible 
   if (classes.includes("reject")) return { code: "TR-B1", state: "not_detected" };
   if (!classes.includes("configure") || classes.includes("save_preferences") || contextlessConsentControls > 0 ||
       rejectWordingVisible !== false) return null;
+  // Un control que no sabemos qué hace puede ser el rechazo («Disagree», «No, gracias»): no se afirma que falte.
+  const texts = controlNodes.filter((node) => node.consentContainer === true).map((node) => node.text ?? "");
+  if (!publicAuditV2NoticeControlsAllClassified(texts.filter((text) => text !== ""))) return null;
   return { code: "TR-B1", state: "detected", clicks: { accept: 1, reject: null, rejectOnFirstLayer: false } };
 }
 

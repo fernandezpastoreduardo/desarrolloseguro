@@ -10,6 +10,7 @@ import {
   publicAuditV2TransparencyPanelControl,
   readPublicAuditV2DeclaredSources,
 } from "./public-audit-v2-transparency-declared-page.js";
+import { PUBLIC_AUDIT_V2_DECLARED_DATA_ENABLED } from "./public-audit-v2-transparency-reading.js";
 import { publicAuditV2TransparencyUnmeasured, type PublicAuditV2TransparencyUnmeasured } from "./public-audit-v2-transparency-causes.js";
 import { publicAuditV2TransparencyControls } from "./public-audit-v2-transparency-reading.js";
 import {
@@ -501,7 +502,7 @@ export async function observePublicAuditV2BeforeChoice(
         }
       }
       let declared = null;
-      if (transparencyReading !== null) {
+      if (PUBLIC_AUDIT_V2_DECLARED_DATA_ENABLED && transparencyReading !== null) {
         const reading = transparencyReading;
         const quotas = new CookielessAuxStages();
         gate.enterAuxiliaryBudget(quotas);

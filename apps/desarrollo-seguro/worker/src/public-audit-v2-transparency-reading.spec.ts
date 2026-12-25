@@ -6,6 +6,7 @@ import {
   readPublicAuditV2Transparency,
   type PublicAuditV2TransparencyPageFacts,
 } from "./public-audit-v2-transparency-reading.js";
+import { readPublicAuditV2DeclaredData } from "./public-audit-v2-transparency-declared.js";
 import {
   TRANSPARENCY_LIST_MARKERS,
   transparencyTestTcString,
@@ -226,11 +227,14 @@ const NOTICE = [
 ].join("\n");
 
 describe("datos que el sitio declara que se comparten si se pulsa «Aceptar»", () => {
-  const declared = (changes: Partial<PublicAuditV2TransparencyPageFacts>) =>
-    readPublicAuditV2Transparency(facts(changes)).declaredData;
+  // La extracción se prueba sola: la medición no la publica mientras esté apagada.
+  const declared = ({ noticeText, panelText, linkedTexts }: Partial<PublicAuditV2TransparencyPageFacts>) =>
+    readPublicAuditV2DeclaredData({
+      notice: noticeText ? [noticeText] : [], panel: panelText ? [panelText] : [], linked_text: linkedTexts ?? [],
+    });
 
   it("lista solo lo que el aviso dice junto a socios o terceros, sin negarlo, con la frase que lo respalda", () => {
-    const result = readPublicAuditV2Transparency(facts({ noticeText: NOTICE }));
+    const result = { ...readPublicAuditV2Transparency(facts()), declaredData: declared({ noticeText: NOTICE }) };
 
     expect(result.declaredData?.sourcesRead).toEqual(["notice"]);
     expect(result.declaredData?.items.map(({ code, sources }) => [code, sources])).toEqual([
@@ -277,20 +281,16 @@ describe("datos que el sitio declara que se comparten si se pulsa «Aceptar»", 
     expect(declared({ noticeText })).toEqual({ sourcesRead: ["notice"], items: [] });
   });
 
-  it("sin aviso con «Aceptar» o sin texto leído no hay lista", () => {
-    expect(declared({ noticeText: NOTICE, controlNodes: [control("Configurar")] })).toBeUndefined();
-    expect(declared({ noticeText: null })).toBeUndefined();
-  });
-
   it("sin mecanismo de consentimiento no se publica la lista", () => {
-    const measured = readPublicAuditV2Transparency(facts({ noticeText: NOTICE }));
+    const measured = { ...readPublicAuditV2Transparency(facts()), declaredData: declared({ noticeText: NOTICE }) };
     expect(markPublicAuditV2TransparencyWithoutMechanism(measured)).not.toHaveProperty("declaredData");
   });
 });
 
 describe("cita de una frase que puede nombrar a un socio (decisión 31)", () => {
   const quoteOf = (noticeText: string) =>
-    readPublicAuditV2Transparency(facts({ noticeText })).declaredData!.items.find(({ code }) => code === "ip_address");
+    readPublicAuditV2DeclaredData({ notice: [noticeText], panel: [], linked_text: [] })
+      .items.find(({ code }) => code === "ip_address");
 
   it.each([
     "Nosotros y nuestros socios, entre ellos Criteo, tratamos su dirección IP.",
@@ -306,10 +306,10 @@ describe("cita de una frase que puede nombrar a un socio (decisión 31)", () => 
   });
 
   it("cita la frase de otra fuente si esa no nombra a nadie", () => {
-    const result = readPublicAuditV2Transparency(facts({
-      noticeText: "Criteo y otros socios reciben su dirección IP.",
-      linkedTexts: ["Nuestros proveedores tratan su dirección IP."],
-    })).declaredData!;
+    const result = readPublicAuditV2DeclaredData({
+      notice: ["Criteo y otros socios reciben su dirección IP."], panel: [],
+      linked_text: ["Nuestros proveedores tratan su dirección IP."],
+    });
 
     expect(result.items[0]!.quote).toEqual({ source: "linked_text", text: "Nuestros proveedores tratan su dirección IP." });
   });
@@ -319,5 +319,29 @@ describe("cita de una frase que puede nombrar a un socio (decisión 31)", () => 
     "We and our partners process your IP address.",
   ])("sigue citando una frase sin nombres: «%s»", (noticeText) => {
     expect(quoteOf(noticeText)!.quote).toEqual({ source: "notice", text: noticeText });
+  });
+});
+
+describe("datos declarados: apagado en 12b, la medición no los publica", () => {
+  it.each([
+    "Si tiene preguntas sobre las cookies de terceros, puede escribirnos a nuestro correo electrónico.",
+    "Si tiene dudas sobre las cookies de terceros, llámenos al teléfono 900 123 456.",
+    "Los socios del club reciben las novedades en su correo electrónico.",
+    "Nosotros y nuestros socios, entre los que está criteo, tratamos su dirección IP.",
+    "Dejamos de compartir su dirección IP con terceros.",
+    "Evitamos que terceros traten su dirección IP.",
+    "No compartimos su dirección IP con terceros.",
+    "Nosotros y nuestros 889 socios tratamos su dirección IP.",
+  ])("no hay `declaredData` con «%s»", (noticeText) => {
+    expect(readPublicAuditV2Transparency(facts({ noticeText }))).not.toHaveProperty("declaredData");
+  });
+});
+
+describe("TR-B1 no afirma que falte el rechazo con un control sin clasificar", () => {
+  it.each(["Disagree", "No, gracias", "No consentir", "Desactivar todas"])("«%s»", (text) => {
+    const result = readPublicAuditV2Transparency(facts({
+      controlNodes: [control("Aceptar todo"), control("Configurar"), control(text)],
+    }));
+    expect(states(result)["TR-B1"]).toBe("not_measured");
   });
 });

@@ -88,15 +88,12 @@ describe.skipIf(!chromiumLaunches)("Transparencia en Chromium real", () => {
     expect(Object.fromEntries(result.transparency!.signals.map(({ code, state }) => [code, state]))).toMatchObject({
       "TR-A1": "detected", "TR-A3": "not_detected", "TR-B1": "detected", "TR-C2": "detected",
     });
-    expect(result.transparency?.declaredData?.sourcesRead).toEqual(["notice", "panel", "linked_text"]);
-    expect(result.transparency?.declaredData?.items.map(({ code, sources }) => [code, sources])).toEqual([
-      ["ip_address", ["notice"]], ["device_identifiers", ["linked_text"]], ["browsing_data", ["panel"]],
-    ]);
-    // El panel se abre para leerlo; no se pulsa «Aceptar» ni «Guardar».
-    expect(requested).toContain("/abierto-configurar");
+    // «Datos declarados» está apagado: no se publica nada y no se abre el panel.
+    expect(result.transparency).not.toHaveProperty("declaredData");
+    expect(requested).not.toContain("/abierto-configurar");
     expect(requested.filter((url) => url.startsWith("/pulsado-"))).toEqual([]);
     // Solo la petición de la propia página, una por carga: sin enlace a la política, `TR-A1` confirma con una segunda carga.
-    expect(requested.filter((url) => url.includes("vendor-list"))).toHaveLength(3);
+    expect(requested.filter((url) => url.includes("vendor-list"))).toHaveLength(2);
     const everything = JSON.stringify([result, diagnostics, written.mock.calls.map(([chunk]) => String(chunk))]);
     for (const marker of TRANSPARENCY_LIST_MARKERS) expect(everything).not.toContain(marker);
     written.mockRestore();
