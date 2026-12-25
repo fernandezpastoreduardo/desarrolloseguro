@@ -39,13 +39,14 @@ export function adaptConsentStageLoad(
     nonExempt: keys.nonExempt,
     unrecognizedKeys: keys.unrecognizedKeys,
     ...notesOf(keys),
+    ...(keys.exemptionUndetermined ? { exemptionUndetermined: true as const } : {}),
     consentControls: controls.consentControls,
     contextlessConsentControls: controls.contextlessConsentControls,
     ambiguousCorroborated: observation.ambiguousCorroborated,
   };
 }
 
-function notesOf({ gaps, preferences, siteStatements }: ConsentStageKeyReading): Pick<ConsentStageLoadInput, "notes"> {
+function notesOf({ gaps, preferences, siteStatements, onlyStoragePreferences, exemptionUndetermined }: ConsentStageKeyReading): Pick<ConsentStageLoadInput, "notes"> {
   const notes: PublishedConsentStageNoteV2[] = [
     ...gaps.map((gap) => `preference_${gap}` as const),
     ...(preferences.length === 0 ? [] : ["web_preference_observed" as const]),
@@ -54,6 +55,8 @@ function notesOf({ gaps, preferences, siteStatements }: ConsentStageKeyReading):
       PERSISTENCE_NOTES[persistence],
     ]),
     ...siteStatements,
+    ...(onlyStoragePreferences ? ["web_preference_is_only_key" as const] : []),
+    ...(exemptionUndetermined ? ["recaptcha_exemption_undetermined" as const] : []),
   ];
   return notes.length === 0 ? {} : { notes };
 }

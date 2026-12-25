@@ -29,6 +29,7 @@ export const PUBLISHED_CONSENT_STAGE_MOTIVES_V2 = [
   "cookie_policy_located_unread",
   "ambiguous_consent_control",
   "consent_control_without_context",
+  "recognized_exemption_undetermined",
 ] as const;
 export type PublishedConsentStageMotiveV2 = (typeof PUBLISHED_CONSENT_STAGE_MOTIVES_V2)[number];
 
@@ -52,6 +53,8 @@ export const PUBLISHED_CONSENT_STAGE_NOTES_V2 = [
   "site_declares_technical",
   "site_declares_preferences",
   "site_technical_contradicts_catalog",
+  "web_preference_is_only_key",
+  "recaptcha_exemption_undetermined",
 ] as const;
 export type PublishedConsentStageNoteV2 = (typeof PUBLISHED_CONSENT_STAGE_NOTES_V2)[number];
 

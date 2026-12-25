@@ -49,11 +49,16 @@ describe("Literales de la etapa de consentimiento (dictamen n.º 16, A, B y C)",
     expect(CONSENT_STAGE_MOTIVE_COPY.cookie_policy_not_located.paragraphs).toHaveLength(2);
   });
 
-  it("hay texto para los 18 motivos cerrados y ninguno extra", () => {
+  it("hay texto para los 19 motivos cerrados y ninguno extra", () => {
     expect(Object.keys(CONSENT_STAGE_MOTIVE_COPY).sort()).toEqual([...PUBLISHED_CONSENT_STAGE_MOTIVES_V2].sort());
   });
 
-  it.each(PUBLISHED_CONSENT_STAGE_MOTIVES_V2)("%s: cada párrafo aparece literal en el dictamen y su fuente está indicada", (motive) => {
+  // El motivo de CLAVES es provisional y no tiene literal en el dictamen: se comprueba que así conste.
+  it("el motivo sin dictamen se declara provisional", () => {
+    expect(CONSENT_STAGE_MOTIVE_COPY.recognized_exemption_undetermined.source).toBe("CLAVES (provisional, sin dictamen)");
+  });
+
+  it.each(PUBLISHED_CONSENT_STAGE_MOTIVES_V2.filter((motive) => motive !== "recognized_exemption_undetermined"))("%s: cada párrafo aparece literal en el dictamen y su fuente está indicada", (motive) => {
     const copy = CONSENT_STAGE_MOTIVE_COPY[motive];
     expect(copy.source).toMatch(/^Dictamen n\.º 16, [ABC]\d?/u);
     expect(copy.paragraphs.length).toBeGreaterThan(0);
@@ -68,7 +73,7 @@ describe("Literales de la etapa de consentimiento (dictamen n.º 16, A, B y C)",
     const byStatus = (status: string) => PUBLISHED_CONSENT_STAGE_MOTIVES_V2.filter((m) => CONSENT_STAGE_MOTIVE_COPY[m].status === status);
     expect(byStatus("not_applicable")).toEqual(["no_unexempt_cookies_two_loads"]);
     expect(byStatus("applicable")).toEqual(["consent_control_located", "unexempt_cookies_normal_flow", "cookie_policy_not_located"]);
-    expect(byStatus("indeterminate")).toHaveLength(14);
+    expect(byStatus("indeterminate")).toHaveLength(15);
   });
 
   it("ningún literal contiene vocabulario prohibido", () => {

@@ -60,12 +60,14 @@ export function publishConsentStage(
 
 /**
  * Unión de las notas de las dos cargas, en orden fijo. Lo que faltó solo acompaña a una etapa que no concluye por claves sin
- * reconocer; lo comprobado como preferencia de la web se dice siempre.
+ * reconocer; lo comprobado como preferencia de la web se dice siempre. «Solo una preferencia» exige que conste en las dos.
  */
 function notesOf(decision: ConsentStageDecision, input: ConsentStageInput): PublishedConsentStageNoteV2[] {
   const unrecognized = decision.motive.startsWith("unrecognized_");
   const present = new Set(input.loads.flatMap((load) => load.notes ?? []));
-  return PUBLISHED_CONSENT_STAGE_NOTES_V2.filter((note) => present.has(note) && (unrecognized || !note.startsWith("preference_")));
+  const inBoth = input.loads.every((load) => load.notes?.includes("web_preference_is_only_key") === true);
+  return PUBLISHED_CONSENT_STAGE_NOTES_V2.filter((note) => present.has(note) && (unrecognized || !note.startsWith("preference_")) &&
+    (inBoth || note !== "web_preference_is_only_key"));
 }
 
 function runStage<T>(stage: ConsentStageDiagnosticStage, run: () => T): StageOutcome<T> {

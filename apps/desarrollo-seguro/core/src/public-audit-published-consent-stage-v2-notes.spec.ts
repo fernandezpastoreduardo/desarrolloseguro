@@ -10,6 +10,14 @@ describe("notas de la etapa de consentimiento (CLAVES)", () => {
       .toEqual({ ...stage, notes });
   });
 
+  it("acepta el motivo y las notas de reCAPTCHA y de preferencia única", () => {
+    const value = {
+      status: "indeterminate", motive: "recognized_exemption_undetermined",
+      notes: ["web_preference_is_only_key", "recaptcha_exemption_undetermined"],
+    };
+    expect(parseOptionalPublishedConsentStageV2({ consentStage: value }).consentStage).toEqual(value);
+  });
+
   it.each([[[]], [["texto libre"]], [["preference_sent_in_request", "preference_sent_in_request"]], ["x"]])(
     "rechaza %j", (notes) => {
       expect(() => parseOptionalPublishedConsentStageV2({ consentStage: { ...stage, notes } })).toThrow();

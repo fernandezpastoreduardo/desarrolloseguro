@@ -5,6 +5,7 @@ import {
   CONSENT_STAGE_INDETERMINATE_COMMON,
   CONSENT_STAGE_MOTIVE_COPY,
   CONSENT_STAGE_NOTE_COPY,
+  CONSENT_STAGE_PREFERENCE_NOT_APPLICABLE,
   CONSENT_STAGE_STATUS_LABELS,
 } from "../../copy/consent-stage-copy.js";
 
@@ -29,13 +30,22 @@ export function buildConsentStageModel(report: Report): ConsentStageModel | null
   if (stage === undefined) return null;
   const copy = CONSENT_STAGE_MOTIVE_COPY[stage.motive];
   if (copy.status !== stage.status) return null;
+  let own = copy.paragraphs;
+  let notes = stage.notes ?? [];
+  if (stage.motive === "no_unexempt_cookies_two_loads" && notes.includes("web_preference_observed")) {
+    // La frase de «solo una preferencia» sustituye al literal en su sitio y no se repite entre las notas.
+    own = notes.includes("web_preference_is_only_key")
+      ? [`${CONSENT_STAGE_NOTE_COPY.web_preference_is_only_key} Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.`]
+      : [CONSENT_STAGE_PREFERENCE_NOT_APPLICABLE];
+    notes = notes.filter((note) => note !== "web_preference_is_only_key");
+  }
   return {
     status: stage.status,
     label: CONSENT_STAGE_STATUS_LABELS[stage.status],
     paragraphs: [
       ...(stage.status === "indeterminate" ? [CONSENT_STAGE_INDETERMINATE_COMMON] : []),
-      ...copy.paragraphs,
-      ...(stage.notes ?? []).map((note) => CONSENT_STAGE_NOTE_COPY[note]),
+      ...own,
+      ...notes.map((note) => CONSENT_STAGE_NOTE_COPY[note]),
     ],
     motive: stage.motive,
   };

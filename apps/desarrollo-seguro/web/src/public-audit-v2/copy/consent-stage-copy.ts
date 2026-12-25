@@ -137,7 +137,19 @@ export const CONSENT_STAGE_MOTIVE_COPY: Readonly<Record<PublishedConsentStageMot
       "Se localizaron controles cuyo texto podría estar relacionado con el consentimiento, pero no se pudo establecer su relación con el uso de cookies o tecnologías similares.",
     ],
   },
+  recognized_exemption_undetermined: {
+    status: "indeterminate",
+    source: "CLAVES (provisional, sin dictamen)",
+    paragraphs: ["Se detectaron tecnologías reconocidas sobre las que no se ha determinado si requieren consentimiento."],
+  },
 };
+
+/**
+ * «No aplica» con una preferencia de la web observada (CLAVES, PROVISIONAL): puede haber un aviso informativo, así que no se
+ * afirma que no haya mecanismos. Sustituye a la primera frase de A1.
+ */
+export const CONSENT_STAGE_PREFERENCE_NOT_APPLICABLE =
+  "Observamos una preferencia de la web, que no identifica a nadie. No se han identificado tecnologías sujetas a consentimiento. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.";
 
 /**
  * Claves con nombre de preferencia (CLAVES): lo comprobado o lo que faltó. Textos PROVISIONALES, sin dictamen: pendientes
@@ -171,6 +183,10 @@ export const CONSENT_STAGE_NOTE_COPY: Readonly<Record<PublishedConsentStageNoteV
     "Según la información publicada por el titular del sitio web, esta tecnología tiene una finalidad de preferencias. Su presencia ha sido detectada durante la sesión analizada, si bien no se ha podido verificar de manera independiente su finalidad efectiva ni determinar de forma concluyente su régimen de consentimiento.",
   site_technical_contradicts_catalog:
     "El titular del sitio web clasifica como técnica o necesaria una tecnología cuya identificación coincide con una tecnología asociada en el catálogo de referencia de DesarrolloSeguro a una finalidad no exenta. Esta diferencia constituye una discrepancia entre la información declarada y la clasificación de referencia, sin que permita determinar por sí sola la finalidad efectiva de la tecnología ni su régimen jurídico.",
+  web_preference_is_only_key:
+    "Solo observamos una preferencia de la web, que no identifica a nadie ni se envió a ningún sitio.",
+  recaptcha_exemption_undetermined:
+    "Se detectaron claves que atribuimos a reCAPTCHA, de Google, un servicio que según su proveedor se usa contra abusos. No se ha determinado si requieren consentimiento.",
 };
 
 /** Textos de interfaz del detalle técnico de la cabecera (registro técnico, D-UI-6). */

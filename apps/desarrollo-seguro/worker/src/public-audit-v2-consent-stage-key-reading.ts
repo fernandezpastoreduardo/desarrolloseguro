@@ -8,7 +8,7 @@
  *   leída (`disabled`, `located_unread` o `not_located`), la declaración es `undeclared` (sección 9, Q6).
  */
 import type { TrackerCookieRecognizer } from "./privacy-tracker-catalog.js";
-import { isDocumentedTechnicalKey, type TechnicalKeyObservation } from "./public-audit-v2-technical-cookie-catalog.js";
+import { isDocumentedTechnicalKey, isExemptionUndeterminedKey, type TechnicalKeyObservation } from "./public-audit-v2-technical-cookie-catalog.js";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import type {
   ConsentStageCookiePolicyObservation,
@@ -31,6 +31,10 @@ export type ConsentStageKeyReading = {
   readonly siteStatements: readonly SiteStatement[];
   /** Las que sí son preferencia de la web según lo observado: dónde se guardan y cuánto persisten. */
   readonly preferences: ReadonlyArray<{ readonly cookie: boolean; readonly persistence: PreferencePersistence }>;
+  /** `true` si lo único guardado en la carga son preferencias de la web en almacenamiento. */
+  readonly onlyStoragePreferences: boolean;
+  /** Hay claves reconocidas cuya exención no está determinada (reCAPTCHA). No son técnicas ni «sin catalogar». */
+  readonly exemptionUndetermined: boolean;
 };
 
 /** `recognizer` es el catálogo del procesador: la única fuente de clasificación de la etapa (Q19). */
@@ -43,8 +47,12 @@ export function readConsentStageKeys(
   const keys = allKeyRefs(browser);
   const names = keys.map((key) => key.name);
   const preferences = preferenceFindingsOf(browser);
-  const unknown = keys
-    .filter((key) => !recognizer.classifyTrackerCookie(key.name, key.domain, site).recognized)
+  const unclassified = keys.filter((key) => !recognizer.classifyTrackerCookie(key.name, key.domain, site).recognized);
+  // Declarada de seguimiento por el propio sitio, sigue el camino de las no reconocidas.
+  const undetermined = unclassified.filter((key) =>
+    isExemptionUndeterminedKey(key, site) && declarationOf(key, cookiePolicy) !== "declared_tracking");
+  const unknown = unclassified
+    .filter((key) => !undetermined.includes(key))
     .map((key) => ({ key, declaration: declarationOf(key, cookiePolicy), finding: preferences.get(identityOf(key)) }))
     // Una clave técnica documentada no es «sin catalogar», salvo que el sitio la declare como seguimiento.
     .filter(({ key, declaration }) => declaration === "declared_tracking" || !isDocumentedTechnicalKey(key, site, names));
@@ -63,12 +71,15 @@ export function readConsentStageKeys(
     if (!remaining.some((entry) => entry.key === key)) return [];
     return [stated === "technical" ? "site_declares_technical" : "site_declares_preferences"];
   });
+  const shown = observed.filter(isPreference);
   return Object.freeze({
+    exemptionUndetermined: undetermined.length > 0,
+    onlyStoragePreferences: shown.length > 0 && shown.length === keys.length && shown.every(({ key }) => key.source !== "cookie"),
     siteStatements: Object.freeze([...new Set(statements)]),
     nonExempt: countNonExemptInstallations(browser, recognizer),
     unrecognizedKeys: Object.freeze(remaining.map(({ declaration }) => Object.freeze({ declaration }))),
     gaps: Object.freeze([...new Set(gaps)]),
-    preferences: Object.freeze(observed.filter(isPreference).map(({ finding }) =>
+    preferences: Object.freeze(shown.map(({ finding }) =>
       Object.freeze({ cookie: finding!.source === "cookie", persistence: finding!.persistence }))),
   });
 }

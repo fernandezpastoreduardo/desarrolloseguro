@@ -31,15 +31,15 @@ const LOCAL: readonly TechnicalKeySource[] = ["local_storage"];
 const SESSION: readonly TechnicalKeySource[] = ["session_storage"];
 const COOKIE_OR_LOCAL: readonly TechnicalKeySource[] = ["cookie", "local_storage"];
 
-const MS_ASPNET = "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/app-state";
-const MS_ANTIFORGERY = "https://learn.microsoft.com/en-us/aspnet/core/security/anti-request-forgery";
+const MS_APP_STATE = "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/app-state";
 const WP = "https://developer.wordpress.org/advanced-administration/wordpress/cookies/";
 const WOO = "https://woocommerce.com/document/woocommerce-cookies/";
 const ADOBE = "https://experienceleague.adobe.com/en/docs/commerce-admin/start/compliance/privacy/compliance-cookie-law";
 const SHOPIFY = "https://www.shopify.com/legal/cookies";
 const AWS = "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/sticky-sessions.html";
+const AWS_TG = "https://docs.aws.amazon.com/elasticloadbalancing/latest/application/rule-action-types.html";
 const CLOUDFLARE = "https://developers.cloudflare.com/fundamentals/reference/policies-compliances/cloudflare-cookies/";
-const RECAPTCHA = "https://developers.google.com/recaptcha/docs/faq";
+const RECAPTCHA_HOSTS = ["google.com", "recaptcha.net"] as const;
 
 const SHOPIFY_MARKER = /^(?:_shopify_essential|_secure_customer_sig|secure_customer_sig|_shopify_country|_shopify_tm|_shopify_m)$/u;
 const MAGENTO_MARKER = /^(?:mage-[a-z-]+|X-Magento-Vary|private_content_version)$/u;
@@ -56,63 +56,84 @@ function entry(
   return Object.freeze({ name: pattern, label, sources, purpose, sourceUrl, reviewedAt: "2026-12-25", ...extra });
 }
 
+/** Cada URL se abrió el 2026-12-25 (`reviewedAt`) y nombra la clave. Sin fuente oficial comprobada, no hay entrada. */
 export const PUBLIC_AUDIT_V2_TECHNICAL_KEYS: readonly TechnicalKeyEntry[] = Object.freeze([
   // .NET
   entry("ASP.NET_SessionId", COOKIE, "Sesión de ASP.NET.", "https://learn.microsoft.com/en-us/dotnet/api/system.web.configuration.sessionstatesection.cookiename"),
   entry("__RequestVerificationToken", COOKIE, "Protección anti-XSRF de ASP.NET.", "https://learn.microsoft.com/en-us/aspnet/mvc/overview/security/xsrfcsrf-prevention-in-aspnet-mvc-and-web-pages"),
-  entry(/^\.AspNetCore\.(?:Session|Culture|Mvc\.CookieTempDataProvider)$/u, COOKIE, "Sesión, cultura o datos temporales de ASP.NET Core.", MS_ASPNET),
-  entry(/^\.AspNetCore\.(?:Antiforgery\.[A-Za-z0-9_-]+|Cookies|Identity\.Application)$/u, COOKIE, "Anti-XSRF y autenticación de ASP.NET Core.", MS_ANTIFORGERY),
-  // Laravel, Django, Rails, Spring
+  entry(".AspNetCore.Session", COOKIE, "Sesión de ASP.NET Core.", MS_APP_STATE),
+  entry(".AspNetCore.Culture", COOKIE, "Cultura elegida en ASP.NET Core.", "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/localization/select-language-culture"),
+  entry(/^\.AspNetCore\.Antiforgery\.[A-Za-z0-9_-]+$/u, COOKIE, "Anti-XSRF de ASP.NET Core.", "https://learn.microsoft.com/en-us/dotnet/api/microsoft.aspnetcore.antiforgery.antiforgeryoptions.defaultcookieprefix"),
+  entry(".AspNetCore.Cookies", COOKIE, "Autenticación por cookie de ASP.NET Core.", "https://learn.microsoft.com/en-us/dotnet/api/microsoft.aspnetcore.builder.cookieauthenticationoptions.cookiename"),
+  // Laravel, Django, Spring (el nombre de la sesión de Rails lo elige cada aplicación: no se puede reconocer)
   entry("XSRF-TOKEN", COOKIE, "Protección CSRF (Laravel, Spring Security, Angular).", "https://laravel.com/docs/csrf#csrf-x-xsrf-token"),
-  entry("csrftoken", COOKIE, "Protección CSRF de Django.", "https://docs.djangoproject.com/en/stable/ref/csrf/"),
+  entry("csrftoken", COOKIE, "Protección CSRF de Django.", "https://docs.djangoproject.com/en/stable/ref/settings/"),
   entry("django_language", COOKIE, "Idioma elegido en Django.", "https://docs.djangoproject.com/en/stable/topics/i18n/translation/", { context: "guarded" }),
-  entry(/^_[a-z0-9_]{1,64}_session$/u, COOKIE, "Sesión de Ruby on Rails (nombre de la aplicación).", "https://guides.rubyonrails.org/security.html#sessions", { context: "guarded" }),
-  entry("remember-me", COOKIE, "Autenticación recordada de Spring Security.", "https://docs.spring.io/spring-security/reference/servlet/authentication/rememberme.html", { context: "guarded" }),
+  entry("remember-me", COOKIE, "Autenticación recordada de Spring Security.", "https://docs.spring.io/spring-security/reference/api/java/constant-values.html", { context: "guarded" }),
   // WordPress y WooCommerce (las de sesión y autenticación están en el catálogo de core)
   entry("wordpress_test_cookie", COOKIE, "Comprueba que el navegador admite cookies.", WP),
   entry(/^wp-settings(?:-time)?-\d+$/u, COOKIE, "Preferencias del usuario registrado de WordPress.", WP),
   entry("woocommerce_cart_hash", COOKIE, "Contenido del carrito de WooCommerce.", WOO),
   entry("woocommerce_items_in_cart", COOKIE, "Contenido del carrito de WooCommerce.", WOO),
-  entry(/^wc_(?:cart_hash|fragments)_[0-9a-f]{32}$/u, [...SESSION, ...LOCAL], "Caché del carrito de WooCommerce.", WOO),
-  // PrestaShop, Magento, Shopify
-  entry(/^PrestaShop-[0-9a-f]{32}$/u, COOKIE, "Sesión de la tienda PrestaShop.", "https://devdocs.prestashop-project.org/8/development/components/cookie/"),
+  // Magento y Shopify
   entry("X-Magento-Vary", COOKIE, "Variante de caché de Magento.", ADOBE),
   entry("private_content_version", COOKIE, "Caché de contenido privado de Magento.", ADOBE),
-  entry(/^mage-(?:cache-sessid|cache-storage|cache-storage-section-invalidation|messages|translation-storage|translation-file-version)$/u, COOKIE_OR_LOCAL, "Caché y mensajes de Magento.", ADOBE),
+  entry(/^mage-(?:cache-sessid|cache-storage|cache-storage-section-invalidation|messages)$/u, COOKIE_OR_LOCAL, "Caché y mensajes de Magento.", ADOBE),
   entry("form_key", COOKIE_OR_LOCAL, "Protección CSRF de Magento.", ADOBE, { context: { marker: MAGENTO_MARKER } }),
   entry("_shopify_essential", COOKIE, "Cookie esencial de Shopify.", SHOPIFY),
-  entry("secure_customer_sig", COOKIE, "Identificación de cliente registrado de Shopify.", SHOPIFY),
   entry("cart", COOKIE, "Carrito de Shopify.", SHOPIFY, { context: { marker: SHOPIFY_MARKER } }),
   entry("cart_currency", COOKIE, "Moneda del carrito de Shopify.", SHOPIFY, { context: { marker: SHOPIFY_MARKER } }),
   entry("localization", COOKIE, "País o idioma de la tienda Shopify.", SHOPIFY, { context: { marker: SHOPIFY_MARKER } }),
-  // Drupal y Joomla (el nombre de la sesión de Joomla es aleatorio: no se puede reconocer)
-  entry(/^S?SESS[0-9a-f]{32}$/u, COOKIE, "Sesión de Drupal.", "https://www.drupal.org/docs/administering-a-drupal-site/security-in-drupal", { context: "guarded" }),
-  entry("joomla_user_state", COOKIE, "Estado de sesión iniciada en Joomla.", "https://docs.joomla.org/Special:MyLanguage/Cookies", { context: "guarded" }),
+  // Drupal
+  entry(/^S?SESS[0-9a-f]{32}$/u, COOKIE, "Sesión de Drupal.", "https://api.drupal.org/api/drupal/core%21lib%21Drupal%21Core%21Session%21SessionConfiguration.php/11.x", { context: "guarded" }),
   // Balanceadores
-  entry(/^AWSALB(?:TG)?(?:CORS)?$/u, COOKIE, "Afinidad del balanceador de aplicaciones de AWS.", AWS),
+  entry(/^AWSALB(?:CORS)?$/u, COOKIE, "Afinidad del balanceador de aplicaciones de AWS.", AWS),
+  entry(/^AWSALBTG(?:CORS)?$/u, COOKIE, "Afinidad de grupo de destino del balanceador de AWS.", AWS_TG),
   entry(/^AWSELB(?:CORS)?$/u, COOKIE, "Afinidad del balanceador clásico de AWS.", "https://docs.aws.amazon.com/elasticloadbalancing/latest/classic/elb-sticky-sessions.html"),
   // Cloudflare (solo en el dominio del sitio)
   entry(/^(?:__cf_bm|cf_clearance|__cflb|_cfuvid|__cfwaitingroom)$/u, COOKIE, "Protección contra bots, reto de seguridad y balanceo de Cloudflare.", CLOUDFLARE),
-  // reCAPTCHA (su carácter exento está pendiente del abogado)
-  entry("_GRECAPTCHA", COOKIE, "Análisis de riesgo de reCAPTCHA.", RECAPTCHA, { providerDomains: ["google.com", "recaptcha.net"] }),
-  entry("_grecaptcha", LOCAL, "Análisis de riesgo de reCAPTCHA.", RECAPTCHA),
   // Registro del consentimiento de los gestores habituales
-  entry("CookieConsent", COOKIE, "Registro de consentimiento de Cookiebot.", "https://support.cookiebot.com/hc/en-us/articles/360003793854-Cookie-Consent-Cookie"),
-  entry(/^Optanon(?:Consent|AlertBoxClosed)$/u, COOKIE, "Registro de consentimiento de OneTrust.", "https://my.onetrust.com/s/article/UUID-2dc719a8-4be5-8d16-1dc8-c7b4147b88e0"),
+  entry("CookieConsent", COOKIE, "Registro de consentimiento de Cookiebot.", "https://www.cookiebot.com/en/developer"),
+  entry(/^Optanon(?:Consent|AlertBoxClosed)$/u, COOKIE, "Registro de consentimiento de OneTrust.", "https://my.onetrust.com/articles/en_US/Knowledge/UUID-2dc719a8-4be5-8d16-1dc8-c7b4147b88e0"),
   entry(/^(?:didomi_token|euconsent-v2)$/u, COOKIE_OR_LOCAL, "Registro de consentimiento (Didomi, IAB TCF).", "https://developers.didomi.io/cmp/web-sdk/consent-notice/cookies"),
-  entry(/^cmplz_[a-z0-9_-]{1,64}$/u, COOKIE_OR_LOCAL, "Registro de consentimiento de Complianz.", "https://complianz.io/cookies-used-by-complianz/"),
-  entry(/^(?:cookieyes-consent|cookielawinfo-checkbox-[a-z0-9-]{1,64}|cookielawinfo-checkbox|viewed_cookie_policy|CookieLawInfoConsent)$/u, COOKIE, "Registro de consentimiento de CookieYes.", "https://www.cookieyes.com/documentation/cookies-set-by-cookieyes/"),
-  entry(/^cookie_notice_accepted$/u, COOKIE, "Respuesta al aviso del plugin Cookie Notice.", "https://wordpress.org/plugins/cookie-notice/"),
-  entry(/^borlabs-cookie$/u, COOKIE, "Registro de consentimiento de Borlabs Cookie.", "https://borlabs.io/borlabs-cookie/"),
-  entry(/^moove_gdpr_popup$/u, COOKIE, "Registro de consentimiento de GDPR Cookie Compliance (Moove).", "https://wordpress.org/plugins/gdpr-cookie-compliance/"),
-  entry(/^cc_cookie$/u, COOKIE, "Registro de consentimiento de CookieConsent (Orestbida).", "https://cookieconsent.orestbida.com/reference/configuration-reference.html", { context: "guarded" }),
-  entry(/^klaro$/u, COOKIE_OR_LOCAL, "Registro de consentimiento de Klaro.", "https://klaro.org/docs/integration/annotated-configuration"),
-  entry(/^axeptio_(?:cookies|authorized_vendors|all_vendors)$/u, COOKIE, "Registro de consentimiento de Axeptio.", "https://support.axeptio.eu/"),
-  entry(/^(?:uc_settings|uc_user_interaction)$/u, LOCAL, "Registro de consentimiento de Usercentrics.", "https://usercentrics.com/docs/browser-ui-implementation"),
-  entry(/^osano_consentmanager(?:_uuid)?$/u, LOCAL, "Registro de consentimiento de Osano.", "https://docs.osano.com/"),
-  entry(/^_iub_cs-(?:s-)?\d+$/u, COOKIE, "Registro de consentimiento de iubenda.", "https://www.iubenda.com/en/help/1177-cookie-solution-getting-started/"),
-  entry(/^tarteaucitron$/u, COOKIE, "Registro de consentimiento de tarteaucitron.", "https://tarteaucitron.io/en/"),
+  entry(/^cmplz_(?:all|event_[A-Za-z0-9_-]{1,64}|id|choice|stats|user_data)$/u, COOKIE_OR_LOCAL, "Registro de consentimiento de Complianz.", "https://complianz.io/cookies/"),
+  entry("cookieyes-consent", COOKIE, "Registro de consentimiento de CookieYes.", "https://wordpress.org/plugins/cookie-law-info/"),
+  entry("borlabs-cookie", COOKIE, "Registro de consentimiento de Borlabs Cookie.", "https://de.borlabs.io/kb/welche-daten-speichert-borlabs-cookie"),
+  entry("cc_cookie", COOKIE, "Registro de consentimiento de CookieConsent (Orestbida).", "https://cookieconsent.orestbida.com/reference/configuration-reference.html", { context: "guarded" }),
+  entry("klaro", COOKIE_OR_LOCAL, "Registro de consentimiento de Klaro.", "https://klaro.org/docs/integration/annotated-configuration"),
+  entry(/^axeptio_(?:cookies|authorized_vendors|all_vendors)$/u, COOKIE, "Registro de consentimiento de Axeptio.", "https://support.axeptio.eu/en/articles/274085-does-axeptio-deposit-cookies"),
+  entry(/^(?:uc_settings|uc_user_interaction)$/u, LOCAL, "Registro de consentimiento de Usercentrics.", "https://usercentrics.com/docs/web-cmp-browser-storage-earlier-version"),
+  entry(/^_iub_cs-\d+$/u, COOKIE, "Registro de consentimiento de iubenda.", "https://www.iubenda.com/en/help/21982/"),
 ]);
+
+/**
+ * Reconocidas cuya exención no está determinada: no son técnicas. Se nombran (reCAPTCHA, de Google, contra abusos, según su
+ * proveedor), no cuentan como no exentas ni como sin catalogar y por sí solas no permiten «no aplica». `sourceUrl` es
+ * `null` en `rc::a` y `rc::c`: ninguna documentación oficial consultada los nombra; se atribuyen por decisión de la central.
+ */
+export const PUBLIC_AUDIT_V2_EXEMPTION_UNDETERMINED_KEYS = Object.freeze([
+  { name: "_GRECAPTCHA", sources: COOKIE, sourceUrl: "https://developers.google.com/recaptcha/docs/faq" },
+  { name: "_grecaptcha", sources: LOCAL, sourceUrl: "https://docs.cloud.google.com/recaptcha/docs/faq" },
+  { name: "rc::a", sources: LOCAL, sourceUrl: null },
+  { name: "rc::c", sources: SESSION, sourceUrl: null },
+]);
+
+/** `true` si la clave es de las reconocidas con exención no determinada, del propio sitio o de los dominios de reCAPTCHA. */
+export function isExemptionUndeterminedKey(key: TechnicalKeyObservation, siteHostname: string): boolean {
+  return PUBLIC_AUDIT_V2_EXEMPTION_UNDETERMINED_KEYS.some((candidate) =>
+    candidate.name === key.name && candidate.sources.includes(key.source) && isOwnOrProvider(key, siteHostname, RECAPTCHA_HOSTS));
+}
+
+function isOwnOrProvider(key: TechnicalKeyObservation, siteHostname: string, providers: readonly string[]): boolean {
+  const domain = normalizeCookieDomain(key.domain);
+  const site = normalizeTrackerHostname(siteHostname);
+  if (domain === null || site === null) return false;
+  return isFirstParty(domain, site) || providers.some((provider) => hostBelongsToDomain(domain, provider));
+}
+
+function isFirstParty(domain: string, site: string): boolean {
+  return hostBelongsToDomain(domain, site) || (domain.includes(".") && hostBelongsToDomain(site, domain));
+}
 
 export type TechnicalKeyObservation = {
   readonly source: TechnicalKeySource;
@@ -132,13 +153,10 @@ export function isDocumentedTechnicalKey(
   siteHostname: string,
   loadKeyNames: readonly string[],
 ): boolean {
-  const domain = normalizeCookieDomain(key.domain);
-  const site = normalizeTrackerHostname(siteHostname);
-  if (domain === null || site === null) return false;
-  const firstParty = hostBelongsToDomain(domain, site) || (domain.includes(".") && hostBelongsToDomain(site, domain));
+  const firstParty = isOwnOrProvider(key, siteHostname, []);
   const listed = PUBLIC_AUDIT_V2_TECHNICAL_KEYS.some((candidate) =>
     candidate.sources.includes(key.source) && candidate.name.test(key.name) &&
-    (firstParty || (candidate.providerDomains ?? []).some((provider) => hostBelongsToDomain(domain, provider))) &&
+    (firstParty || isOwnOrProvider(key, siteHostname, candidate.providerDomains ?? [])) &&
     contextHolds(candidate, key, loadKeyNames));
   if (listed) return true;
   return key.source === "cookie" && firstParty && isRecognizedSession(key);

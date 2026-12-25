@@ -194,7 +194,25 @@ describe("CLAVES: la etapa publica lo comprobado y qué faltó", () => {
     });
     expect(publishConsentStage(publicationInputOf({ loads: [load, load], cookiePolicy: { state: "not_located" } }),
       INTEGRATED_TRACKER_COOKIE_RECOGNIZER).consentStage.notes)
-      .toEqual(["web_preference_observed", "web_preference_storage_not_sent", "web_preference_no_expiry"]);
+      .toEqual(["web_preference_observed", "web_preference_storage_not_sent", "web_preference_no_expiry", "web_preference_is_only_key"]);
+  });
+
+  it("«solo una preferencia» no se dice si en una de las cargas hay además otra clave", () => {
+    const load = (extra: readonly string[], own = ["theme"]) =>
+      cleanObservedLoad({
+        browser: observedBrowser({
+          webStorage: [...own, ...extra].map((keyName) => ({ storageKind: "local_storage" as const, keyName, hostname: FIXTURE_SITE })),
+          consentStageCapture: {
+            snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document", nodes: [] }] },
+            controlNodes: [], preferenceKeys: own.map((name) => finding(name, [], { source: "local_storage", persistence: "none" })),
+          },
+        }),
+      });
+    const second = load(["mage-cache-storage"]);
+    const stage = publishConsentStage(publicationInputOf({ loads: [load([]), second], cookiePolicy: { state: "not_located" } }),
+      INTEGRATED_TRACKER_COOKIE_RECOGNIZER).consentStage;
+    expect(stage.notes).toContain("web_preference_observed");
+    expect(stage.notes).not.toContain("web_preference_is_only_key");
   });
 
   it("cuando falla, sigue indeterminada y publica solo códigos cerrados", () => {

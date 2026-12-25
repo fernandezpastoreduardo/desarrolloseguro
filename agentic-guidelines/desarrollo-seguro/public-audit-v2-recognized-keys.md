@@ -14,15 +14,39 @@ regla, y una clave que la política del sitio declara de seguimiento sigue conta
 Código: `worker/src/public-audit-v2-technical-cookie-catalog.ts` (amplía INC56) más las cookies de sesión de C6
 (`core/src/public-audit-recognized-session-cookies-v1.ts`), que no se repiten. Cada entrada cita su fuente.
 
-- Solo primera parte, salvo `_GRECAPTCHA` en los dominios de su proveedor.
-- Nombres genéricos (`sessionid`, `SESSION`, sesión de Rails, `SESS…` de Drupal, `cc_cookie`): solo si la cookie es
+- Solo primera parte.
+- Nombres genéricos (`sessionid`, `SESSION`, `SESS…` de Drupal, `cc_cookie`): solo si la cookie es
   HttpOnly o de sesión del navegador.
 - `cart`, `cart_currency`, `localization` (Shopify) y `form_key` (Magento): solo con otra clave de la plataforma en la
   misma carga.
-- `ServerID` no se reconoce por el nombre (ver punto 2). La sesión de Joomla tiene un nombre aleatorio: no se reconoce.
+- `ServerID` no se reconoce por el nombre (ver punto 2). Las sesiones de Joomla y de Rails tienen un nombre que elige cada
+  sitio: no se reconocen.
 
-Pendiente del abogado: la lista completa y, en particular, si reCAPTCHA (`_GRECAPTCHA`, `_grecaptcha`) puede tratarse como
-exenta. Las URL de fuente se citan de memoria técnica y deben comprobarse antes de publicar el catálogo.
+### Comprobación de las fuentes (consulta: 2026-12-25)
+
+Regla de la central: la URL existe, es documentación oficial y dice eso de esa clave; si no, fuera. Cada entrada lleva la
+fecha en `reviewedAt`. Las fuentes del catálogo C6 de core (cookies de sesión) no se han revisado aquí.
+
+Salen 18 nombres: `.AspNetCore.Mvc.CookieTempDataProvider`, `.AspNetCore.Identity.Application`, `_<app>_session` (Rails),
+`wc_cart_hash_*`, `wc_fragments_*`, `PrestaShop-*`, `mage-translation-storage`, `mage-translation-file-version`,
+`secure_customer_sig`, `joomla_user_state`, `cookielawinfo-checkbox*`, `viewed_cookie_policy`, `CookieLawInfoConsent`,
+`cookie_notice_accepted`, `moove_gdpr_popup` (solo consta en la política de cookies de la web del autor),
+`osano_consentmanager`, `osano_consentmanager_uuid` y `tarteaucitron` (su documentación da el nombre, no que guarde el
+consentimiento). Se estrechan `cmplz_*` (a los seis documentados) e `_iub_cs-*` (sin la variante `s-`).
+
+### Reconocidas con exención no determinada: reCAPTCHA
+
+`_GRECAPTCHA`, `_grecaptcha`, `rc::a` y `rc::c` **no son técnicas**. No cuentan como no exentas ni como «sin catalogar»,
+no acusan ni restan, y por sí solas no permiten «no aplica»: la etapa queda `indeterminate` con motivo
+`recognized_exemption_undetermined`. Se nombran en la nota `recaptcha_exemption_undetermined`. Solo primera parte o los
+dominios de reCAPTCHA; si la política del sitio las declara de seguimiento, siguen el camino de las no reconocidas.
+
+Fuentes: `_GRECAPTCHA` en las preguntas frecuentes de reCAPTCHA de Google; `_grecaptcha` en las de Google Cloud.
+**Ninguna documentación oficial consultada nombra `rc::a` ni `rc::c`**: se atribuyen a reCAPTCHA por decisión de la central.
+
+`wpEmojiSettingsSupports` no se añade: no se ha encontrado documentación oficial de WordPress que la describa.
+
+Pendiente del abogado: la lista completa y si reCAPTCHA puede tratarse como exenta.
 
 ## 2. Nombre y contenido (preferencias)
 
@@ -52,6 +76,9 @@ no enviado a terceros (enviarse a su propio sitio es su función).
 - El valor se lee solo en memoria en el ejecutor. La observación transporta nombre, dominio, códigos, persistencia y la
   categoría de la lista cerrada (dictamen 24 §3), que solo sirve para comparar las cargas y no se publica ni se guarda.
 - El catálogo de rastreadores va antes, y una clave declarada de seguimiento no pasa.
+- «No aplica» con una preferencia observada no afirma que no haya mecanismos para gestionar el consentimiento (puede
+  haber un aviso informativo). Si en las dos cargas lo único guardado son preferencias en almacenamiento, se usa la nota
+  `web_preference_is_only_key` («ni se envió a ningún sitio»); si no, una frase sin «solo» ni «ningún sitio».
 - La etapa publica en `consentStage.notes`: `web_preference_*` siempre que algo pase, y `preference_*` cuando no concluye
   por claves sin reconocer. Sin nombres ni valores.
 - Límites conocidos: un reenvío desde el servidor del propio sitio no es observable, y un envío con el valor transformado o
