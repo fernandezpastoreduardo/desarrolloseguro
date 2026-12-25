@@ -44,7 +44,7 @@ export class PublicAuditV2PerformanceProfileBudget {
     assertStartInstant(startedAtMs);
     this.ownRequests = new PublicAuditV2PerformanceBudgetCounter(limits.profileMaxRequests);
     this.ownReceivedBytes = new PublicAuditV2PerformanceBudgetCounter(limits.profileMaxReceivedBytes);
-    this.maxElapsedMs = limits.profileMaxElapsedMs;
+    this.maxElapsedMs = profile === "mobile" ? limits.mobileMaxElapsedMs : limits.profileMaxElapsedMs;
     this.lastObservedMs = startedAtMs;
   }
 

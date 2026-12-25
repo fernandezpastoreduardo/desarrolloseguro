@@ -84,13 +84,34 @@ Cuándo hay corte: (a) la navegación agota el tiempo del perfil antes de `load`
 | TBT | **cota inferior** o `null` | Bloqueo de las tareas largas ya terminadas al leer. |
 | Peso | **cota inferior** o `null` | Bytes de las peticiones terminadas antes del corte; `null` si falló algún recuento. |
 
-No se inventan, completan ni extrapolan valores. La fila lleva `score: null`: se muestra y no puntúa (la dimensión de rendimiento queda `not_evaluated`, como con un perfil no medido). Los tiempos admiten hasta 75 s (corte más lectura). La web muestra el perfil como «Incompleto», antepone «al menos» a las cotas, explica el corte (textos PERF3-1 a PERF3-3, provisionales) y no pinta la comparativa. Diagnóstico interno: `partial_time_limit`.
+No se inventan, completan ni extrapolan valores. La fila lleva `score: null`: se muestra y no puntúa (la dimensión de rendimiento queda `not_evaluated`, como con un perfil no medido). Los tiempos admiten hasta 110 s en móvil (corte más lectura; 75 s en escritorio). La web muestra el perfil como «Incompleto», antepone «al menos» a las cotas, explica el corte (textos PERF3-1 a PERF3-3, provisionales) y no pinta la comparativa. Diagnóstico interno: `partial_time_limit`.
 
 **P6. Presupuesto de la etapa.** Patrón de `COOKIELESS_AUX_*`, con cupos propios por perfil:
 
 - Por perfil: 500 peticiones y 24 MiB recibidos (el dato medido de una carga real ronda 225 a 300 peticiones).
 - Agregado de la etapa: 1.000 peticiones y 48 MiB para los dos perfiles juntos.
-- Tiempo límite duro por perfil: 65 s desde el inicio del perfil (antes 60 s). Cambio aplicado en `nodo/PERF` con medición de laboratorio: en heraldo.es y talentoypersonas.com (móvil, 3 pasadas cada uno) la carga terminaba entre 57,2 y 58,4 s, y la ventana de observación de 5 s no cabía en 60 s, así que el perfil devolvía `time_limit` sin medir. 65 s = 58,4 s + 5 s + ~1,6 s de margen. Pendiente de confirmación del desarrollador.
+- Tiempo límite duro por perfil: **100 s en móvil y 65 s en escritorio** desde el inicio del perfil (PERF-ESTABLE, 2026-12-25; ver «P6 bis»). Antes 65 s para ambos y, antes, 60 s. Cambio aplicado en `nodo/PERF` con medición de laboratorio: en heraldo.es y talentoypersonas.com (móvil, 3 pasadas cada uno) la carga terminaba entre 57,2 y 58,4 s, y la ventana de observación de 5 s no cabía en 60 s, así que el perfil devolvía `time_limit` sin medir. 65 s = 58,4 s + 5 s + ~1,6 s de margen. Pendiente de confirmación del desarrollador.
+
+**P6 bis. Estabilidad del móvil con páginas pesadas (PERF-ESTABLE, 2026-12-25).** Problema en producción: heraldo.es (12,8 MB) daba unas veces medición móvil y otras no. Con la red a 1,6 Mbps, solo descargar 12,8 MB cuesta 62,4 s: `load` llegó a los 61,8 s en las dos pasadas de laboratorio, más 5 s de ventana son 66,8 s frente al límite de 65 s. El resultado dependía de unos segundos de jitter (`measured` 58-59 puntos, o `measured_partial` sin puntuar), y la nota global cambiaba de «Sin nota» a un valor según el momento.
+
+Datos de laboratorio (móvil, mismo perfil, instante en que cada métrica quedó fijada; `~/.claude/ds-tools/out/perf-estable/probe-*.json`):
+
+| Sitio | Peso | `load` | FCP | LCP final | CLS final | TBT final |
+|---|---|---|---|---|---|---|
+| heraldo.es | 12,8 MB | 61,8 s | 1,4 s (a los 2 s) | 3,3 s (fijo desde los 4 s) | 0,011 (a los 18 s) | 213-373 ms (a los 38 s) |
+| talentoypersonas.com | 11,6 MB | 58,7 s | 0,7 s (a los 2 s) | 37,5 s (fijo desde los 38 s) | 0,026 (a los 38 s) | 762-1.043 ms (a los 60 s) |
+| cubbe.es | 5,2 MB | 25,7 s | 2,5 s (a los 4 s) | 26,8 s (fijo desde los 28 s) | 0,077 (a los 14 s) | 380 ms (a los 28 s) |
+| bigmat.es | 1,7 MB | 8,7 s | 2,0 s (a los 4 s) | 7,2 s (fijo desde los 8 s) | 0,016 (a los 6 s) | 60-100 ms (a los 10 s) |
+
+Dos pasadas por sitio, espaciadas 60 s, sondeadas cada 2 s (por eso los instantes llevan ±2 s). `load` varió menos de 0,3 s entre pasadas: es determinista y lo fija el peso dividido por 1,6 Mbps. Con 65 s de límite, heraldo.es (66,8 s con ventana) quedaba en el filo y las cargas anteriores en producción oscilaron entre 57 y 63 s según los bytes que sirvieran los anuncios. En talentoypersonas.com el TBT sigue cambiando hasta el final de la ventana (60 s) y el LCP se fija a los 38 s: el instante en que cada métrica queda fijada va de 4 s a 60 s según el sitio y no se puede saber de antemano.
+
+Opciones y decisión:
+
+- **a) Cerrar cuando las métricas llevan un intervalo estable: descartada.** Un intervalo estable no prueba que la métrica no vaya a cambiar: en talentoypersonas.com el LCP pasó de 10,4 s a 39,2 s tras 24 s sin cambios (medición PERF3), y en cubbe.es el LCP llegó a los 27 s. Cerrar antes de `load + 5 s` cambia además la definición de la ventana y, con ella, la nota de todos los sitios.
+- **c) Puntuar una medición cortada: descartada.** LCP, CLS, TBT y peso solo pueden empeorar con más tiempo, así que una puntuación parcial es una cota superior de la nota real, es decir, la inflaría. Solo sería correcta si todas las métricas que pueden crecer ya estuvieran en su tramo de puntuación cero; en heraldo.es (LCP 3,3 s, CLS 0,01) no lo están. La fila parcial sigue sin puntuar.
+- **b) Subir el límite por perfil: adoptada, solo para el móvil.** El límite móvil pasa a 100 s (`mobileMaxElapsedMs`), que admite descargas de hasta unos 19 MB a 1,6 Mbps más la ventana de 5 s; el escritorio (sin limitación de red) conserva 65 s. La fórmula de puntuación y la ventana (`load` + 5 s) no cambian, así que los sitios que ya se medían mantienen su nota.
+- **Límite total.** Los dos perfiles se miden en serie en el mismo contenedor del navegador, con un tope de 245 s (`PRIVACY_BROWSER_COMMAND_TIMEOUT_MS`). Peor caso: 100 s + 5 s de lectura del móvil, más 65 s + 5 s de lectura del escritorio y el arranque: unos 180 s, dentro del tope y de los 435 s del coordinador. Memoria: el cupo de 24 MiB por perfil no cambia; con más tiempo el navegador no recibe más datos que ese cupo, y la fila sigue siendo `not_measured_budget` si lo supera.
+- Páginas con peticiones que nunca acaban (`load` no llega): se esperan hasta los 100 s y se publican como `measured_partial` si hay FCP, LCP y CLS, como antes pero con más margen.
 
 **Revisión pendiente del presupuesto (2026-12-19).** La spec de accesibilidad ([`public-audit-v2-accessibility.md`](public-audit-v2-accessibility.md)) añade cargas de confirmación dentro de esta etapa: dos por perfil y una tercera si hace falta. Esas cargas no pueden fallar por presupuesto, y el desarrollador autoriza ampliar el presupuesto de la etapa. Con ello la etapa pasa de 2 cargas a 4 (6 en el peor caso). **Los cupos de P6 deben revisarse y ampliarse para cubrir esas cargas.** Los valores de esta spec no se han cambiado; el nuevo presupuesto queda pendiente de decisión.
 
