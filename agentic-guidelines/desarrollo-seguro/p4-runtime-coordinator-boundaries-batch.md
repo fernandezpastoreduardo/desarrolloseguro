@@ -55,3 +55,44 @@ Dos extracciones mecánicas de `worker/src/docker-runtime-coordinator-runner.ts`
   durante P4.
 - No cambiar comportamiento de auditoría, evidencia, puntuación, criterios,
   permisos de red, aislamiento de contenedor ni payloads.
+
+## Respuesta de slot ocupado (DG4)
+
+El coordinador admite una sola ejecución (`MAX_ACTIVE_JOBS = 1`). Si llega una
+conexión con el slot tomado, responde una única línea y cierra, antes de leer la
+petición y sin ejecutar nada:
+
+```
+{"protocolVersion":1,"slot":"busy"}\n
+```
+
+- Es la única forma aceptada: exactamente dos claves, `protocolVersion` 1 y
+  `slot` `"busy"`. Cualquier otra línea sigue siendo `executor_response_invalid`.
+- Los dos clientes del coordinador reintentan solo ante esa línea, cada 500 ms, con
+  presupuesto `RUNTIME_COORDINATOR_BUSY_RETRY_BUDGET_MS` (150 s): el ejecutor V1
+  (`RuntimeCoordinatorExecutor`) y el intercambio V2 del navegador
+  (`createPublicAuditV2BrowserCoordinatorSocketExchange`). Ambos reconocen la línea con
+  `runtime-coordinator-busy.ts`. Respetan la señal de cancelación: al abortar, fallan
+  con `request_aborted`. Agotado el presupuesto, fallan con `coordinator_unavailable`.
+- El coordinador no cae por un cliente que resetea su conexión: cada conexión aceptada
+  tiene escuchador de error y se cierra solo esa conexión. Antes, un ECONNRESET o EPIPE
+  sin escuchador tumbaba el proceso y mataba la ejecución en curso (LAB-04).
+- Diagnóstico sin contenido: `runtime_coordinator_exchange_shape` (motivo cerrado,
+  bytes, líneas y clase de cada línea) cuando el cliente recibe una respuesta inválida,
+  y `runtime_coordinator_request_closed` (banderas) cuando el coordinador cierra una
+  petición aceptada sin escribir respuesta final.
+- Un cierre sin esa línea (sin bytes, reset, respuesta inválida) no se reintenta.
+  El cliente no puede distinguir ese cierre de un trabajo aceptado que cae, y
+  reintentar duplicaría la ejecución.
+- Orden de despliegue: **primero el worker, después el coordinador**. Un worker
+  nuevo con un coordinador antiguo no recibe la línea y conserva el comportamiento
+  anterior. Un worker antiguo con un coordinador nuevo ve una línea que no es una
+  respuesta válida: falla como `transport_failed` con diagnóstico
+  `executor_response_invalid` en vez de `runtime_coordinator_unavailable`. Ese es el
+  único cambio visible en ese orden.
+- Pruebas de integración (`runtime-coordinator-busy-integration.spec.ts`), con el
+  coordinador real en un socket Unix y el slot tomado: V1 y V2 reciben la línea,
+  reintentan y completan al liberarse; un cliente que corta la conexión no tumba el
+  coordinador; un worker nuevo con un coordinador anterior a DG4 hace una sola conexión
+  y falla sin reintento; un worker antiguo recibe la línea como respuesta inválida.
+  Un rechazo por ocupado no escribe diagnóstico `runtime_coordinator_exchange_shape`.

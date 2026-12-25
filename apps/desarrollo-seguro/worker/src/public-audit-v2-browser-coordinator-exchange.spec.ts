@@ -203,3 +203,77 @@ describe("createPublicAuditV2BrowserCoordinatorSocketExchange: líneas de progre
     expect(await exchange("{}\n", new AbortController().signal)).toBe(PROGRESS_A + FINAL);
   });
 });
+
+describe("createPublicAuditV2BrowserCoordinatorSocketExchange: slot ocupado (DG4)", () => {
+  const BUSY = '{"protocolVersion":1,"slot":"busy"}\n';
+  const FINAL_OK = '{"protocolVersion":1,"failure":{"codes":["runtime_failed"]}}\n';
+
+  it("retries after the explicit busy line and returns the final answer of the next connection", async () => {
+    let connections = 0;
+    const coordinator = await fakeCoordinator((socket) => {
+      connections += 1;
+      const current = connections;
+      socket.resume();
+      if (current === 1) socket.end(BUSY);
+      else socket.once("data", () => socket.end(FINAL_OK));
+    });
+    const exchange = createPublicAuditV2BrowserCoordinatorSocketExchange({ ...coordinator.options, busyRetryBudgetMs: 10_000 });
+
+    const text = await exchange("{}\n", new AbortController().signal);
+
+    expect(text).toBe(FINAL_OK);
+    expect(connections).toBe(2);
+  });
+
+  it("rejects with coordinator_unavailable once the bounded busy budget is spent", async () => {
+    let connections = 0;
+    const coordinator = await fakeCoordinator((socket) => {
+      connections += 1;
+      socket.resume();
+      socket.end(BUSY);
+    });
+    const exchange = createPublicAuditV2BrowserCoordinatorSocketExchange({ ...coordinator.options, busyRetryBudgetMs: 0 });
+
+    await expect(exchange("{}\n", new AbortController().signal)).rejects.toThrow("coordinator_unavailable");
+    expect(connections).toBe(1);
+  });
+
+  it("reports the class of a line it cannot read as a final answer, never its content", async () => {
+    const shapes: unknown[] = [];
+    const coordinator = await fakeCoordinator((socket) => {
+      socket.once("data", () => socket.end('{"protocolVersion":1,"unexpectedField":"secret-value"}\n'));
+    });
+    const exchange = createPublicAuditV2BrowserCoordinatorSocketExchange({
+      ...coordinator.options,
+      writeShape: (event) => shapes.push(event),
+    });
+
+    await exchange("{}\n", new AbortController().signal);
+
+    expect(shapes).toEqual([{ type: "public_audit_v2_coordinator_exchange_shape", lines: 1, lineKinds: ["unknown_keys"] }]);
+    expect(JSON.stringify(shapes)).not.toContain("secret-value");
+  });
+
+  it("lets a client observation wait through the busy line and read the real failure answer", async () => {
+    const requestId = "7d1b2c3e-4f5a-4b6c-8d9e-0f1a2b3c4d5e";
+    let connections = 0;
+    const coordinator = await fakeCoordinator((socket) => {
+      connections += 1;
+      const current = connections;
+      socket.resume();
+      if (current === 1) socket.end(BUSY);
+      else socket.once("data", () => socket.end(FINAL_OK));
+    });
+    const client = createPublicAuditV2BrowserCoordinatorClient({
+      exchange: createPublicAuditV2BrowserCoordinatorSocketExchange({ ...coordinator.options, busyRetryBudgetMs: 10_000 }),
+      createRequestId: () => requestId,
+    });
+
+    const outcome = await client.observe("https://scan-fixture.example.net/", new AbortController().signal)
+      .then(() => "observed", (error: unknown) => error);
+
+    expect(outcome).toBeInstanceOf(PublicAuditV2BrowserRunFailedError);
+    expect((outcome as PublicAuditV2BrowserRunFailedError).codes).toEqual(["runtime_failed"]);
+    expect(connections).toBe(2);
+  });
+});
