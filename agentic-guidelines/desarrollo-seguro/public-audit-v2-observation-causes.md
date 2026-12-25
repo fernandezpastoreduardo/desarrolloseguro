@@ -43,8 +43,12 @@ Reglas:
 - Los códigos `request_aborted`, `request_timeout`, `analysis_budget_exceeded`, `observer_result_invalid` y
   `transport_metrics_unavailable` conservan su mapeo actual (`capture_timeout`, `capture_budget_exceeded`,
   `capture_protocol_failed`).
-- Una fila de cabeceras `observed` con una respuesta redirigida produce `headers_redirect_response_not_attributable`.
-  Si la fila no está observada, prevalece la causa de la sonda (más específica) aunque la respuesta esté redirigida.
+- Una fila de cabeceras `observed` con una respuesta redirigida produce `headers_redirect_response_not_attributable`,
+  salvo que la redirección registrada sea el alias `www` exacto del host analizado (p. ej. `example.org` → `www.example.org`
+  o al revés). En ese caso la sonda de cabeceras siguió la misma redirección canónica y sus cabeceras son las de la
+  respuesta final, así que se publican como observadas. Cualquier otra redirección (otro host, otro sitio registrable)
+  sigue sin atribuirse.
+- Si la fila no está observada, prevalece la causa de la sonda (más específica) aunque la respuesta esté redirigida.
 - Una fila ausente, o `unknown` sin código, o con evidencia de forma inválida, conserva `headers_metadata_unavailable`
   (causa legacy: se usa solo cuando no hay causa real conocida).
 - Ninguna causa de cabecera atribuye culpa al sitio: son hechos de la observación técnica.
@@ -75,8 +79,10 @@ navegación bloqueada», «... por tiempo agotado», «... por un fallo de red»
 
 - Cabeceras: la causa viaja por el canal existente. `checkpoints[].sourceCauses.headers` y `causes.headers` de
   las facts de captura; la medición `DS-HDR-01` del informe publicado (`deterministicMeasurements`) expone su
-  `causeCode`. No se añade una entrada nueva a `coverage.unobserved` por cabeceras (la cobertura de la etapa de
-  consentimiento sigue siendo la única entrada de ese array). `diagnostics` mantiene `assessment_incomplete`.
+  `causeCode`. `diagnostics` mantiene `assessment_incomplete`. Mientras el consentimiento está incompleto, su entrada
+  es la única de `coverage.unobserved`. Con el consentimiento resuelto y algún check determinista sin medir, ese array
+  lleva una entrada por check (`DS-DNS-01`, `DS-TLS-01`, `DS-HTTP-01`, `DS-HDR-01`; etapa `deterministic_checks`; causa
+  de la fuente): sin ella la observación esencial quedaría incompleta sin hueco declarado y core rechaza el informe.
 - Consentimiento: `stages[consent].causeCode` y `coverage.unobserved[DS-CONSENT-01].causeCode` toman la causa pública
   de la sección 3.
 - El diagnóstico interno (`browserDiagnostic`, `consentDiagnosis`) conserva sus códigos cerrados y no se publica.
@@ -94,7 +100,11 @@ navegación bloqueada», «... por tiempo agotado», «... por un fallo de red»
 
 - Causas de DNS, TLS y red (`dns_*`, `tls_*`, `http_metadata_unavailable`) siguen como hoy.
 - Pantalla y textos (`web`): los hace otro ejecutor sobre el contrato de esta especificación.
-- Cualquier cambio de la sonda (seguir redirecciones, ampliar `allowedPaths`) o de la nota.
+- Cualquier cambio de la sonda (seguir redirecciones de ruta, ampliar `allowedPaths`) o de la nota.
+- Seguir redirecciones de host: la sonda de cabeceras ya sigue, sin cambio de alcance, solo el alias `www` exacto del host
+  analizado (`allowCanonicalWwwRedirects` en `pinned-https-transport.ts`), con las mismas protecciones en cada salto:
+  resolución y validación de IP de nuevo, solo HTTPS, destino dentro del par autorizado, saltos y bucles limitados y
+  ruta permitida. Lo que se atribuye al publicar está en §2 (regla de alias).
 - Causas de consentimiento distintas de `observation_failed` por navegador.
 
 ## 7. Criterios de aceptación

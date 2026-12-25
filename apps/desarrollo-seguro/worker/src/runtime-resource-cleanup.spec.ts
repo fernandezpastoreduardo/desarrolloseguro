@@ -88,6 +88,29 @@ describe("runtime resource cleanup", () => {
     expect(JSON.stringify(diagnostics)).not.toContain("container-1");
   });
 
+  it("logs each forced removal with its operation, result and duration, never the resource name", async () => {
+    const runDocker = vi.fn()
+      .mockRejectedValueOnce(new Error("docker_command_timeout"))
+      .mockResolvedValueOnce("");
+    const logs: unknown[] = [];
+
+    await expect(removeContainer(
+      "docker", "worker-1", "/run/docker.sock", "executor_container_cleanup", vi.fn(), runDocker, (event) => logs.push(event),
+    )).resolves.toBe(true);
+
+    expect(logs).toEqual([
+      {
+        type: "runtime_cleanup_command", operation: "container_rm", stage: "executor_container_cleanup", attempt: 1,
+        result: "failed", causeCode: "docker_command_timeout", durationMs: expect.any(Number), timeoutMs: DOCKER_CLEANUP_CONTAINER_TIMEOUT_MS,
+      },
+      {
+        type: "runtime_cleanup_command", operation: "container_rm", stage: "executor_container_cleanup", attempt: 2,
+        result: "removed", durationMs: expect.any(Number), timeoutMs: DOCKER_CLEANUP_CONTAINER_TIMEOUT_MS,
+      },
+    ]);
+    expect(JSON.stringify(logs)).not.toContain("worker-1");
+  });
+
   it("confirms a slow forced rm only when the daemon reports the container absent", async () => {
     vi.useFakeTimers();
     // Daemon falso: la eliminación forzada de worker-1 tarda 15 s. El CLI del primer intento se corta al vencer
