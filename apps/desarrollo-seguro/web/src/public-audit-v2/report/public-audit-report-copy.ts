@@ -74,6 +74,8 @@ const LIMITATION_LABELS: Record<PublicAuditPublishedReportV1["limitations"][numb
   no_destructive_actions_performed: "No se realizaron acciones destructivas.",
   // Texto aprobado B5 (dictamen 40): comprobación fuera de versión, sin efecto en la nota.
   accept_withdraw_not_executed_in_version: "Esta comprobación no se ha ejecutado en esta versión del informe y no afecta a la nota.",
+  // Texto aprobado B6 (dictamen 40): solo cuando hay dos candidatos a rechazar en el mismo gestor.
+  consent_reject_control_ambiguous: "Se localizaron dos controles candidatos a rechazar dentro del mismo gestor de consentimiento, pero no fue posible determinar cuál expresaba el rechazo. No se realizó ninguna interacción y la comprobación queda no concluyente.",
 };
 
 const LEGAL_CONDUCT_LABELS: Readonly<Record<string, string>> = {
