@@ -1,0 +1,93 @@
+@use "../../styles/report-tokens" as tk;
+
+// El bloque ocupa todo el ancho aunque el contenedor del informe sea una rejilla de dos columnas.
+.ds-report-block:has(> .ds-transparency) {
+  grid-column: 1 / -1;
+}
+
+// Spec TR1: dos columnas de categorías en móvil y cuatro en escritorio, sin desplazamiento horizontal.
+.ds-transparency {
+  display: grid;
+  gap: tk.$space-s;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  p,
+  h3 {
+    margin: 0;
+  }
+
+  &__score {
+    display: grid;
+    gap: tk.$space-2xs;
+    font-size: tk.$type-body - 1.5px;
+  }
+
+  &__value {
+    font-size: tk.$type-lead;
+    font-weight: 700;
+  }
+
+  &__weight {
+    color: var(--ds-text-muted);
+    font-weight: 600;
+  }
+
+  &__group {
+    display: grid;
+    gap: tk.$space-xs;
+  }
+
+  &__group-title {
+    font-size: tk.$type-body;
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: tk.$space-xs;
+    align-items: start;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    @media (max-width: tk.$breakpoint-mobile) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  &__category,
+  &__signals li {
+    min-width: 0;
+    padding: tk.$space-xs;
+    border: 1px solid var(--ds-border);
+    border-radius: tk.$radius-control + 4px;
+    background: var(--ds-surface-muted);
+    font-size: tk.$type-body - 1.5px;
+  }
+
+  &__category summary {
+    display: grid;
+    gap: tk.$space-2xs;
+    justify-items: start;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  &__icon {
+    color: var(--ds-accent);
+  }
+
+  &__note {
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note + 1px;
+  }
+
+  &__signals {
+    display: grid;
+    gap: tk.$space-xs;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
