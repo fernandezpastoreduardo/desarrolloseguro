@@ -1,7 +1,7 @@
 # Aviso de consentimiento visible al entrar (medición)
 
 Estado: lectores desplegables (core, persistencia, API, web); productor detrás de `DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED`
-(apagada por defecto, también declarada en el coordinador de runtime). Origen: dictamen 37 §1 (el tope 50 de «cookies antes de
+(apagada por defecto; la lee el ejecutor del navegador, por eso la declara el coordinador de runtime y no el worker). Origen: dictamen 37 §1 (el tope 50 de «cookies antes de
 elegir» exige comprobar antes que no existía un mecanismo visible o elección previa válida y que es reproducible).
 
 ## Alcance de esta tarea

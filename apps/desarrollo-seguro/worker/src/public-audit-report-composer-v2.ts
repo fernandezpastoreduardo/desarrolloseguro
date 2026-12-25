@@ -12,6 +12,7 @@ import type {
   PublicAuditPublishedEvidenceV1,
 } from "@desarrolloseguro/core";
 import { evaluatePublicAuditTlsTechnicalCapV1 } from "@desarrolloseguro/core";
+import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import {
   assemblePublicAuditReportV2,
@@ -31,7 +32,7 @@ const INPUT_KEYS = [
 ];
 /** Campos opcionales de la entrada: ausentes, el informe no cambia. */
 const OPTIONAL_INPUT_KEYS = [
-  "legitimateInterestOptions", "performanceMeasurements", "consentStage", "scoreV3", "nonExemptCookiesBeforeChoice", "afterRejectObserved",
+  "legitimateInterestOptions", "performanceMeasurements", "consentStage", "consentNotice", "scoreV3", "nonExemptCookiesBeforeChoice", "afterRejectObserved",
 ];
 
 export type PublicAuditReportComposerV2Input = {
@@ -51,6 +52,7 @@ export type PublicAuditReportComposerV2Input = {
   performanceMeasurements?: PublicAuditPerformanceMeasurementV1[];
   /** Etapa de consentimiento publicable (T5c). Ausente con la bandera apagada: el informe no cambia. */
   consentStage?: PublicAuditPublishedConsentStageV2;
+  consentNotice?: PublicAuditPublishedConsentNoticeV2;
   /** Nota V3 (T5b): ausente o apagada, el informe no lleva `scoreV3` y su nota vigente es la V2. */
   scoreV3?: PublicAuditScoreV3PublicationOption;
   /** Señal interna de la etapa de ausencia (spec T5c). No se publica en el informe. */
@@ -102,6 +104,7 @@ export function composePublicAuditReportV2(
       ...(input.legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions: input.legitimateInterestOptions }),
       ...(input.performanceMeasurements === undefined ? {} : { performanceMeasurements: input.performanceMeasurements }),
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
+      ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
       ...(scoreV3 === undefined ? {} : { scoreV3 }),
     }, causalValidation, requestedUrl404Context);
     return { run: composition.run, report };

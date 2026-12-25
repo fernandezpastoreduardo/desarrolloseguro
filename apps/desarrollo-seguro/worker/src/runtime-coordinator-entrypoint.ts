@@ -18,6 +18,7 @@ import {
   resolvePublicAuditV2BrowserEnabled,
   resolvePublicAuditV2BrowserRejectEnabled,
   resolvePublicAuditV2ConsentLocatorV2Enabled,
+  resolvePublicAuditV2ConsentNoticeEnabled,
 } from "./public-audit-v2-browser-config.js";
 import {
   guardPublicAuditV2AfterRejectRequests,
@@ -41,8 +42,9 @@ export async function startRuntimeCoordinator(
   const cookielessEnabled = resolvePublicAuditV2BrowserCookielessEnabled(environment);
   const trackerCaptureEnabled = resolvePublicAuditV2TrackerCaptureEnabled(environment);
   const consentLocatorV2Enabled = resolvePublicAuditV2ConsentLocatorV2Enabled(environment);
+  const consentNoticeEnabled = resolvePublicAuditV2ConsentNoticeEnabled(environment);
   const runner = dependencies.createRunner?.(configuration)
-    ?? createDefaultRuntimeCoordinatorRunner(configuration, browserEnabled, rejectEnabled, cookielessEnabled, trackerCaptureEnabled, consentLocatorV2Enabled);
+    ?? createDefaultRuntimeCoordinatorRunner(configuration, browserEnabled, rejectEnabled, cookielessEnabled, trackerCaptureEnabled, consentLocatorV2Enabled, consentNoticeEnabled);
   const listen = dependencies.listen ?? listenRuntimeCoordinator;
   return listen(
     {
@@ -65,6 +67,7 @@ function createDefaultRuntimeCoordinatorRunner(
   cookielessEnabled: boolean,
   trackerCaptureEnabled: boolean,
   consentLocatorV2Enabled: boolean,
+  consentNoticeEnabled: boolean,
 ): RuntimeCoordinatorRunner {
   const runner = createDockerRuntimeCoordinatorRunner(
     createDockerRuntimeSessionFactory({
@@ -86,6 +89,7 @@ function createDefaultRuntimeCoordinatorRunner(
     privacyBrowserImage: configuration.privacyBrowserImage,
     privacyEgressImage: configuration.privacyEgressImage,
     consentLocatorV2Enabled,
+    consentNoticeEnabled,
   });
 }
 
