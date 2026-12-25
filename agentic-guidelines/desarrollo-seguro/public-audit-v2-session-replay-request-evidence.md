@@ -36,6 +36,10 @@ observados van plegados sin contador.
 Límites: un envío que Clarity haga con `sendBeacon` al cerrar la página, o después de la ventana de observación, no se
 ve. No se ha verificado contra un sitio real.
 
+Laboratorio (`public-audit-v2-clarity-capture.chromium.integration.spec.ts`, Chromium en contenedor sin red, 2026-12-25):
+el cuerpo del envío abortado llega legible por `fetch` (bytes, `Blob`, `keepalive`), `XMLHttpRequest` (bytes, `Blob`,
+texto) y `sendBeacon` (bytes, `Blob`, texto). Ninguna petición sale hacia el proxy.
+
 ## Decisiones de la central (2026-12-25)
 
 1. De P1 a P4 solo se excluyen las filas o evidencias que P5 ya resta. El almacenamiento previo y la persistencia tras
