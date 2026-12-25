@@ -12,6 +12,8 @@ export type MetricTileProps =
       /** Cifra ya formateada («7», «2,1»). */
       readonly value: string;
       readonly unit?: string;
+      /** Palabras delante de la cifra que la matizan («al menos»). */
+      readonly qualifier?: string;
       /** `fail` solo para el recuento de una infracción acreditada. */
       readonly tone?: "default" | "fail";
     })
@@ -19,6 +21,7 @@ export type MetricTileProps =
       readonly state: "not-measured";
       readonly value?: never;
       readonly unit?: never;
+      readonly qualifier?: never;
       readonly tone?: never;
       /** Texto visible en lugar de «—» (p. ej. «Sin dato»); sin él, la ficha conserva «—» y «: no medido». */
       readonly placeholder?: string;
@@ -40,6 +43,7 @@ export function MetricTile(props: MetricTileProps) {
       <div className="ds-metric-tile__figure" aria-hidden={measured || placeholder !== undefined ? undefined : "true"}>
         {props.state === "measured" ? (
           <>
+            {props.qualifier ? <span className="ds-metric-tile__qualifier">{props.qualifier}</span> : null}
             <span className="ds-metric-tile__value">{props.value}</span>
             {props.unit ? <span className="ds-metric-tile__unit">{props.unit}</span> : null}
           </>

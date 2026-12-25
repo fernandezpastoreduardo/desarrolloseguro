@@ -8,6 +8,7 @@ const VIEWPORTS = [{ name: "movil", width: 390, height: 844 }, { name: "escritor
 const SCHEMES = ["light", "dark"] as const;
 const CASES = [
   { id: "both", state: "Medido", articles: 2, tiles: 12, comparison: true },
+  { id: "partial", state: "Incompleto", articles: 2, tiles: 11, comparison: false },
   { id: "budget", state: "Incompleto", articles: 2, tiles: 6, comparison: false },
   { id: "failed", state: "Incompleto", articles: 2, tiles: 6, comparison: false },
   { id: "none", state: "No medido", articles: 2, tiles: 0, comparison: false },

@@ -15,6 +15,13 @@ export type PublicAuditV2PerformanceMeasuredValues = {
 
 export type PerformanceMetricKey = keyof PublicAuditV2PerformanceMetrics;
 
+/** Lo observado hasta un corte por tiempo: FCP, LCP y CLS siempre; el resto, valor o `null`. */
+export type PublicAuditV2PerformancePartialValues = PublicAuditV2PerformanceMetrics & {
+  readonly fcpMs: number;
+  readonly lcpMs: number;
+  readonly cls: number;
+};
+
 /** Cupos que producen `not_measured_budget`: peticiones y bytes, del perfil o de la etapa. */
 export type PerformanceBudgetExhaustedDimension = Exclude<PerformanceBudgetDimension, "time">;
 
@@ -47,6 +54,12 @@ export type PublicAuditV2PerformanceProfileResult =
   | (ProfileResultBase & {
       readonly status: "measured";
       readonly metrics: PublicAuditV2PerformanceMeasuredValues;
+    })
+  | (ProfileResultBase & {
+      readonly status: "measured_partial";
+      readonly metrics: PublicAuditV2PerformancePartialValues;
+      /** Clase del error del paso cortado (`timeout`), o `null` si ningún paso falló. */
+      readonly errorClass: PerformanceErrorClass | null;
     })
   | (ProfileResultBase & {
       readonly status: "not_measured_budget";

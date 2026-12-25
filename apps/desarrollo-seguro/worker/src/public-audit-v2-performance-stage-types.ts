@@ -16,6 +16,7 @@ import type {
   PerformanceErrorClass,
   PerformanceMetricKey,
   PublicAuditV2PerformanceMeasuredValues,
+  PublicAuditV2PerformancePartialValues,
 } from "./public-audit-v2-performance-collector-types.js";
 
 /**
@@ -35,6 +36,12 @@ export type PerformanceStageRowSource =
       readonly metrics: PublicAuditV2PerformanceMeasuredValues;
     }
   | {
+      readonly status: "measured_partial";
+      readonly profile: PerformanceBudgetProfile;
+      readonly throttling: PerformanceCollectorThrottlingLabel;
+      readonly metrics: PublicAuditV2PerformancePartialValues;
+    }
+  | {
       readonly status: "not_measured_budget" | "not_measured_failed";
       readonly profile: PerformanceBudgetProfile;
       readonly throttling: PerformanceCollectorThrottlingLabel;
@@ -43,6 +50,7 @@ export type PerformanceStageRowSource =
 /** Código cerrado del diagnóstico de un perfil. Nunca contiene URLs, mensajes de error ni valores de la página. */
 export type PerformanceStageDiagnosticCode =
   | "measured"
+  | "partial_time_limit"
   | "budget_exhausted"
   | "collector_failed"
   | "score_unavailable"
