@@ -57,3 +57,16 @@ ve. No se ha verificado contra un sitio real.
 - Dimensiones: `UserAgent` 0, `Url` 1, `PageTitle` 3, `Language` 9, `Platform` 22. Métricas: ancho y alto de pantalla
   14 y 15.
 
+
+## Notas para los tramos 3 y 4 (leídas en el código, 2026-12-25)
+
+- **Dos cargas limpias.** Las filas de navegador antes de elegir salen de una sola observación; no basta mirar las
+  ramas `reject` y `accept_withdraw` de la medición. La segunda carga existe en
+  `public-audit-v2-notice-two-loads.ts`, pero hoy solo publica datos del aviso: hay que sacar de ella el intento de
+  Clarity y sus categorías, igual que `trackingOrder`.
+- **Nota.** La versión nueva necesita conservar la lectura de `public-audit-rubric-v4` (16 controles). Además del
+  cálculo, la tocan el lector del informe (`public-audit-published-report-v2.ts`), el servicio de lectura de la API
+  (`public-audit-v2-read.service.ts`) y la nota provisional HTTP, que comparan la versión literal.
+- **Hallazgo.** Un hallazgo jurídico acreditado exige hoy consecuencia legal y fuente del catálogo; los preceptos del
+  RGPD necesitan sus entradas de fuente verificadas y una consecuencia sin cuantías.
+- **Evidencia.** El tramo 4 añade tabla y migración: sus pruebas de persistencia necesitan Docker.
