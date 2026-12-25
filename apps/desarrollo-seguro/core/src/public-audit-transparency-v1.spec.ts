@@ -76,6 +76,13 @@ describe("contrato publicado de Transparencia", () => {
     expect(parsePublicAuditTransparencyMeasurementV1(measurement({ declaration: null })).declaration).toBeNull();
   });
 
+  it("admite un rechazo que no está en la primera capa sin número de clics conocido", () => {
+    const input = measurement({ signals: signals({ "TR-B1": {
+      code: "TR-B1", state: "detected", clicks: { accept: 1, reject: null, rejectOnFirstLayer: false },
+    } }) });
+    expect(parsePublicAuditTransparencyMeasurementV1(input)).toEqual(input);
+  });
+
   it("el número de socios no cambia la nota", () => {
     const score = (partners: number) => calculatePublicAuditTransparencyV1(parsePublicAuditTransparencyMeasurementV1(measurement({
       declaration: { partnerCounts: { panel: partners, tcfString: null }, listStatus: "not_presented", list: null },

@@ -32,8 +32,8 @@ export type PublicAuditTransparencySignalStateV1 = (typeof PUBLIC_AUDIT_TRANSPAR
 export type PublicAuditTransparencySignalV1 = {
   code: PublicAuditTransparencySignalCodeV1;
   state: PublicAuditTransparencySignalStateV1;
-  /** Solo en `TR-B1` detectada. */
-  clicks?: { accept: number; reject: number; rejectOnFirstLayer: boolean };
+  /** Solo en `TR-B1` detectada. `reject: null`: no está en la primera capa y no se han contado sus clics. */
+  clicks?: { accept: number; reject: number | null; rejectOnFirstLayer: boolean };
   /** Solo en `TR-B2` (finalidades activadas) y `TR-C2` (socios sin finalidad) detectadas. */
   count?: number;
 };
@@ -127,7 +127,8 @@ function parseSignal(input: unknown, code: PublicAuditTransparencySignalCodeV1):
     const clicks = record(value.clicks, ["accept", "reject", "rejectOnFirstLayer"]);
     if (typeof clicks.rejectOnFirstLayer !== "boolean") invalid();
     return { code, state, clicks: {
-      accept: integer(clicks.accept, 1), reject: integer(clicks.reject, 1), rejectOnFirstLayer: clicks.rejectOnFirstLayer,
+      accept: integer(clicks.accept, 1), reject: clicks.reject === null ? null : integer(clicks.reject, 1),
+      rejectOnFirstLayer: clicks.rejectOnFirstLayer,
     } };
   }
   return { code, state };

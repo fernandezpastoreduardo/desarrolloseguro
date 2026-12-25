@@ -31,6 +31,14 @@ describe("presentador de Transparencia (spec TR1)", () => {
     expect(model.actions).toHaveLength(5);
   });
 
+  it("sin número de clics de rechazo dice dónde no está, sin inventarlo", () => {
+    const measurement = TRANSPARENCY_CASES.clean();
+    measurement.signals = measurement.signals.map((signal) => signal.code === "TR-B1"
+      ? { code: "TR-B1", state: "detected", clicks: { accept: 1, reject: null, rejectOnFirstLayer: false } }
+      : signal);
+    expect(selectTransparency(report(measurement))!.signals[0]!.text).toBe("Aceptar: 1 clic. Rechazar no está en la primera capa.");
+  });
+
   it("sin lista no afirma categorías; sin ninguna señal observada no hay nota", () => {
     expect(selectTransparency(report(TRANSPARENCY_CASES.clean()))).toMatchObject({
       score: "100 de 100", data: [], partnerLines: ["Socios declarados en el aviso: 3."],

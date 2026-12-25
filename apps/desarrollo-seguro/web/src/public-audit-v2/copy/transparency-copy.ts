@@ -82,7 +82,8 @@ export const TRANSPARENCY_SIGNAL_TEXTS = {
   "TR-A2": "El enlace respondió con un error o sin contenido en la fecha indicada.",
   "TR-A3": "En el aviso examinado no hemos localizado dónde consultarla.",
   "TR-A4": "En el aviso examinado no hemos localizado dónde consultarla.",
-  "TR-B1": (accept: number, reject: number) => `Aceptar: ${clicks(accept)}. Rechazar: ${clicks(reject)}.`,
+  "TR-B1": (accept: number, reject: number | null) =>
+    `Aceptar: ${clicks(accept)}. ${reject === null ? "Rechazar no está en la primera capa." : `Rechazar: ${clicks(reject)}.`}`,
   "TR-B2": (count: number) => count === 1
     ? "El panel presenta 1 finalidad activada antes de elegir."
     : `El panel presenta ${count} finalidades activadas antes de elegir.`,
