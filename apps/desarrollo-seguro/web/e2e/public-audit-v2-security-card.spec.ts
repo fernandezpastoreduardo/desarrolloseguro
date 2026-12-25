@@ -56,3 +56,40 @@ for (const item of CASES) {
     }
   }
 }
+
+// Bandera apagada: el informe no trae `securityDimension` y la fila sigue como «Previsto». Bandera encendida con rúbrica V3:
+// la nota global ya incluye Seguridad y no aparece el aviso «No cuenta en la nota global todavía».
+for (const { name, width, height } of VIEWPORTS) {
+  test(`tarjeta Seguridad con la bandera apagada (${name})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.route(`${API}/reports/${REPORT}`, (route) => route.fulfill({ json: reportWithScoreV3({ score: 70 }) }));
+    await page.goto(`/app/v2/?audit-report=${REPORT}&audit-host=${HOST}`);
+    await expect(page.getByRole("heading", { level: 1, name: HOST })).toBeVisible();
+    const card = page.locator('.ds-dimension-summary__item[data-dimension="security"]');
+    await expect(card.getByText("Previsto", { exact: true })).toBeVisible();
+    await expect(card.getByText("Medida", { exact: true })).toHaveCount(0);
+    const shotsDir = process.env.DS_E2E_SHOTS_DIR;
+    if (shotsDir) await page.locator(".ds-dimension-summary").screenshot({ path: `${shotsDir}/seguridad-apagada-${name}.png` });
+  });
+
+  test(`tarjeta Seguridad medida en un informe V3 (${name})`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const base = reportWithScoreV3({ score: 70 });
+    const report = {
+      ...base,
+      rubricVersion: "public-audit-rubric-v3",
+      rubric: { ...base.rubric, rubricVersion: "public-audit-rubric-v3" },
+      score: { ...base.score, rubricVersion: "public-audit-rubric-v3" },
+      securityDimension: { policyVersion: VERSION, evaluation: "scored", score: 95, measured: 6, applicable: 6 },
+    };
+    await page.route(`${API}/reports/${REPORT}`, (route) => route.fulfill({ json: report }));
+    await page.goto(`/app/v2/?audit-report=${REPORT}&audit-host=${HOST}`);
+    await expect(page.getByRole("heading", { level: 1, name: HOST })).toBeVisible();
+    const card = page.locator('.ds-dimension-summary__item[data-dimension="security"]');
+    await expect(card.getByText("Medida", { exact: true })).toBeVisible();
+    await expect(card.getByText("No cuenta en la nota global todavía", { exact: true })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
+    const shotsDir = process.env.DS_E2E_SHOTS_DIR;
+    if (shotsDir) await page.locator(".ds-dimension-summary").screenshot({ path: `${shotsDir}/seguridad-v3-${name}.png` });
+  });
+}
