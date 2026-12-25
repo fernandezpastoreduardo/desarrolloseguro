@@ -6,7 +6,7 @@ export type KeyPointText = { readonly title: string; readonly happens: string; r
 
 export const KEY_POINTS_COPY = {
   heading: "Lo más importante",
-  intro: "Lo primero que conviene mirar, de lo más grave a lo menos grave.",
+  intro: "Lo primero que conviene mirar, según el orden de la metodología.",
   happensLabel: "Qué pasa",
   notesHeading: "Sobre transparencia (información, no cambia la nota)",
   paidRejectTitle: "Rechazar en el primer paso es de pago",
@@ -25,7 +25,7 @@ export const KEY_POINTS_COPY = {
 
 /** Las cinco cabeceras que se agrupan en un solo punto: qué protege cada una. */
 export const SECURITY_HEADER_COPY: Readonly<Record<string, string>> = {
-  security_header_hsts_absent: "HSTS (obliga al navegador a usar siempre la conexión cifrada)",
+  security_header_hsts_absent: "HSTS (indica al navegador que use la conexión cifrada mientras la política sea válida)",
   security_header_csp_absent: "política de contenido (limita qué puede cargar la página)",
   security_header_nosniff_absent: "nosniff (evita que el navegador confunda el tipo de los archivos)",
   security_header_frame_protection_absent: "protección frente a marcos (impide que otra web incruste esta)",
@@ -46,12 +46,6 @@ export const KEY_POINT_BY_FINDING_CODE: Readonly<Record<string, KeyPointText>> =
     happens: "Durante la carga observada, antes de que se realizara una elección en el aviso de cookies, se detectó almacenamiento de tecnologías de seguimiento, como analítica o publicidad.",
     todo: "Configurar el aviso para que esas tecnologías no se carguen antes de una elección válida.",
   },
-  // Solo acredita presencia (SA-5). Pendiente del abogado: el literal del dictamen 43 §12(ii) afirma instalación o transmisión.
-  tracking_storage_persists_after_reject: {
-    title: "Las cookies de seguimiento siguen después de rechazar",
-    happens: "Tras pulsar «Rechazar», las cookies de seguimiento seguían en tu navegador.",
-    todo: "Revisar que el rechazo bloquee esas tecnologías y que no se carguen antes de la elección.",
-  },
   tls_certificate_expired: {
     title: "El certificado de la conexión cifrada está caducado",
     happens: "Los navegadores avisan a quien visita de que la conexión no es segura.",
@@ -69,7 +63,7 @@ export const KEY_POINT_BY_FINDING_CODE: Readonly<Record<string, KeyPointText>> =
   },
   tls_certificate_not_verifiable: {
     title: "No se pudo comprobar el certificado de la conexión cifrada",
-    happens: "El certificado no se pudo verificar con una entidad de confianza.",
+    happens: "El certificado no pudo validarse con una entidad de confianza reconocida.",
     todo: "Revisar la instalación del certificado y su cadena completa.",
   },
   tls_obsolete_protocols_accepted: {
@@ -84,7 +78,7 @@ export const KEY_POINT_BY_FINDING_CODE: Readonly<Record<string, KeyPointText>> =
   },
   dns_no_public_address: {
     title: "La web no es accesible desde internet",
-    happens: "El nombre de la web apunta solo a direcciones no públicas.",
+    happens: "El nombre de la web apunta, en esta observación, a direcciones no accesibles desde Internet.",
     todo: "Revisar el registro DNS del dominio.",
   },
   http_server_error: {
@@ -99,15 +93,22 @@ export const TRACKING_BEFORE_CHOICE_BY_NOTICE = {
   visible: KEY_POINT_BY_FINDING_CODE.tracking_storage_before_choice!,
   absent: {
     title: "La web guarda seguimiento antes de que elijas",
-    happens: "Al entrar, la web ya guardaba en tu navegador herramientas de seguimiento (analítica o publicidad) y no mostraba ningún aviso para elegir.",
+    happens: "Al entrar, la web ya guardaba en el navegador tecnologías de seguimiento, como analítica o publicidad, y no mostró ningún aviso para elegir durante la observación.",
     todo: "No cargar nada de seguimiento hasta tener el consentimiento, y pedirlo con un aviso que permita aceptar y rechazar.",
   },
   unknown: {
     title: "La web guarda seguimiento antes de que elijas",
-    happens: "Al entrar, antes de que hicieras ninguna elección, la web ya guardaba en tu navegador herramientas de seguimiento (analítica o publicidad).",
+    happens: "Al entrar, antes de que realizaras ninguna elección, se observaron tecnologías de seguimiento en el navegador. El análisis no pudo determinar si había un aviso visible en ese momento.",
     todo: "No cargar nada de seguimiento hasta tener el consentimiento de la persona que visita la web.",
   },
 } as const satisfies Readonly<Record<"visible" | "absent" | "unknown", KeyPointText>>;
+
+/** Persistencia tras «Rechazar»: el hallazgo solo acredita presencia (dictamen 52). `noun`: «cookies» solo si todo lo son. */
+export const PERSISTS_AFTER_REJECT = (noun: "cookies" | "tecnologías"): KeyPointText => ({
+  title: `Las ${noun} de seguimiento siguen después de rechazar`,
+  happens: `Después de seleccionar «Rechazar», se observaron ${noun} de seguimiento en el navegador. Esta observación no permite determinar por sí sola si se instalaron o transmitieron nuevas ${noun} después del rechazo.`,
+  todo: "Revisar que el rechazo bloquee esas tecnologías y que no se carguen antes de la elección.",
+});
 
 export const FALLBACK_TODO = {
   legal: "Revisar con quien gestione la web cómo funcionan el aviso de cookies y las herramientas de seguimiento; el detalle está más abajo.",

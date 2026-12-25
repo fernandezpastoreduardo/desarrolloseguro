@@ -149,7 +149,7 @@ Textos de interfaz sin contenido legal, sin comprobar. Fuente: `apps/desarrollo-
 | ENT-2 | Campo vacío | Escribe un dominio. |
 | ENT-3 | Entrada con «@» | No escribas correos ni usuarios: solo la dirección de la web. |
 | ENT-4 | Entrada con espacios | La dirección no puede llevar espacios. |
-| ENT-5 | Dirección IP | Una dirección IP no vale. Escribe el nombre de la web. |
+| ENT-5 | Dirección IP | Introduce el nombre de la web, no una dirección IP. (dictamen 52) |
 | ENT-6 | Nombre sin punto | Al dominio le falta la terminación, lo que va después del punto. |
 | ENT-7 | Cualquier otra entrada no válida | Eso no parece la dirección de una web. Revisa que esté bien escrita. |
 | ENT-8 | Junto al botón «Auditar» | Al pulsar «Auditar», visitaremos la web como lo haría cualquier persona y prepararemos un informe. |
@@ -231,7 +231,7 @@ Provisional, sin comprobar. Solo aparece si el navegador no puede descargar el p
 | LHREP-1 | Debajo del veredicto del informe V2 | No se pudo cargar el resto del informe. |
 | LHREP-2 | Enlace bajo LHREP-1 | Volver a cargar el informe |
 
-- Distintivo del informe completo con nota provisional: «Completo, nota provisional» (antes «Completo», que contradecía el distintivo «Provisional» de la nota). Provisional, mac/informe.
+- Distintivo del informe completo con nota provisional: «Observación completa; nota provisional» (dictamen 52; antes «Completo, nota provisional», y antes «Completo», que contradecía el distintivo «Provisional» de la nota). Provisional, mac/informe.
 
 | ENT-10 | Casilla obligatoria, en la entrada y junto a «Reintentar» | Confirmo que soy titular del sitio o que tengo autorización para solicitar este análisis y acepto que DesarrolloSeguro realice una observación automatizada del dominio indicado. (**aprobado**, dictamen 37, punto 5; literal fijo, no requiere comprobación) |
 
@@ -252,7 +252,7 @@ PROVISIONALES, sin dictamen. En la etapa de consentimiento, tras el texto del mo
 - «Al menos una clave con nombre de preferencia sigue sin reconocerse: cambió entre las dos cargas o no se pudo comparar.»
 - «Al menos una clave es una preferencia de la web, según lo observado: valor de una lista cerrada de preferencias, sin identificador, visible en la página e igual en las dos cargas.»
 - «Esa preferencia está en el almacenamiento del navegador y no se observó en ninguna petición.»
-- «Esa preferencia es una cookie: se envía al propio sitio, como todas las cookies, y no se observó enviada a terceros.»
+- «Esa preferencia es una cookie: se envía al dominio que la instaló; no se observó que se enviara a terceros.» (dictamen 52)
 - «Esa preferencia se guarda en el almacenamiento local, sin caducidad.»
 - «Esa preferencia se conserva mientras dura la sesión del navegador.»
 - «Esa preferencia se guarda en una cookie que caduca en un año o antes.»
@@ -271,20 +271,20 @@ Del dictamen 43 (literales recibidos de la central, sin cambios):
 Provisionales:
 
 - «Se detectaron indicios de un aviso; no se localizaron opciones para elegir.» (aprobada como provisional), seguida de «No se han identificado tecnologías sujetas a consentimiento. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.»
-- «Observamos una preferencia de la web, que no identifica a nadie.» (preferencia junto a otras claves)
-- «Se detectaron claves que atribuimos a reCAPTCHA, de Google, un servicio que según su proveedor se usa contra abusos.»
+- «Observamos una preferencia de la web; no se observó que identificara directamente al usuario ni que se enviara a terceros.» (dictamen 52) (preferencia junto a otras claves)
+- «Se detectaron claves que atribuimos a reCAPTCHA, de Google, un servicio que, según la documentación del proveedor, se utiliza para prevenir abusos.» (dictamen 52)
 
 Preguntas: ¿está reCAPTCHA exenta? ¿Vale seguir el enlace de privacidad como información sobre cookies si solo menciona «cookies»?
 
 
-- Ronda 2 de mac/informe, textos provisionales: bloque «Lo más importante» y sus puntos (`web/src/public-audit-v2/copy/key-points-copy.ts`); valoraciones «Buena / Mejorable / Mala», su nota sobre Core Web Vitals y frases de significado (`copy/performance-rating-copy.ts`); línea «Las fases «Tras aceptar» y «Tras retirar el consentimiento» no forman parte de esta versión del informe y no afectan a la nota.»; «Ninguna fase quedó a medias: todas se completaron.»
+- Ronda 2 de mac/informe, textos provisionales: bloque «Lo más importante» y sus puntos (`web/src/public-audit-v2/copy/key-points-copy.ts`); valoraciones «Buena / Mejorable / Mala», su nota sobre los umbrales de web.dev y Lighthouse y frases de significado (`copy/performance-rating-copy.ts`); línea «Las fases «Tras aceptar» y «Tras retirar el consentimiento» no forman parte de esta versión del informe y no afectan a la nota.»; «Ninguna fase quedó a medias: todas se completaron.»
 ## Cabeceras que existen pero no protegen (2026-12-25, provisional)
 
 - HSTS existente pero corto, desactivado o no válido. Título: «La cabecera HSTS existe pero no protege lo suficiente». Texto: «La respuesta del sitio por HTTPS incluye Strict-Transport-Security, pero su valor es corto, está desactivado o no es válido, así que no impide con fiabilidad que el navegador vuelva a conectar sin cifrar.»
 - Referrer-Policy existente pero laxa. Título: «La política de referencia existe pero no limita lo suficiente». Texto: «La respuesta del sitio incluye Referrer-Policy, pero su valor no limita lo bastante la información de origen que el navegador envía a otros sitios.»
 - CSP que existe pero no es aplicable (tras el literal aprobado): «Sí existe una cabecera Content-Security-Policy, pero solo define: ...» seguido, si solo hay frame-ancestors, de «solo limita desde qué páginas puede incrustarse este sitio en un marco (frame-ancestors); no restringe de dónde se cargan scripts ni otros recursos.»
 
-- Encabezado de la lista de cookies de sesión con carencias bajo la nota de Seguridad (2026-12-25, provisional): «Cookies de sesión que mejorar en la nota de Seguridad». Los textos por atributo son los de `SESSION_COOKIE_ADVICE_V1`.
+- Encabezado de la lista de cookies de sesión con carencias bajo la nota de Seguridad: «Protecciones de cookies de sesión o autenticación» (dictamen 52).
 
 ## Aviso de consentimiento visible al entrar (medición; provisional)
 
@@ -295,7 +295,7 @@ Aparecen en el bloque «Qué pasó antes y después de elegir». Solo describen 
 | CN-1 | Aviso visible con opciones | Al entrar se veía un aviso con las opciones aceptar, rechazar y configurar. Apareció a los 1,2 segundos y se veía sin desplazarse. |
 | CN-2 | Aviso visible sin opciones reconocibles | Al entrar se veía un aviso de cookies, sin opciones que pudiéramos reconocer. … |
 | CN-3 | Aviso que exige desplazarse | … y hacía falta desplazarse para verlo. |
-| CN-4 | No se vio aviso | No vimos ningún aviso en N segundos. |
+| CN-4 | No se vio aviso | No se observó ningún aviso durante los primeros N segundos de esta carga. (dictamen 52) |
 | CN-5 | No determinado | No pudimos determinar si había un aviso al entrar. |
 | CN-6 | No determinado por cargas discordantes | No pudimos determinar si había un aviso al entrar: las dos cargas no coincidieron. |
 | CN-7 | Orden: cookies después / antes del aviso | Las cookies de seguimiento aparecieron después (antes) de que el aviso fuera visible. |
@@ -330,7 +330,7 @@ Aparecen junto a las frases CN-1 a CN-8. Solo describen lo visto en el primer pa
 |---|---|---|
 | OF-1 | Se leyeron botones del primer paso | Los botones del primer paso decían: «Pagar y rechazar», «Aceptar todas», «Configurar». |
 | OF-2 | El aviso declara un número de socios | El aviso declaraba 889 socios. |
-| OF-3 | El primer paso ofrece pagar y no rechazar | Para rechazar en el primer paso hay que pagar. |
+| OF-3 | El primer paso ofrece pagar y no rechazar | El aviso mostraba una alternativa de pago para rechazar en el primer paso. (dictamen 52) |
 | OF-4 | Solo si se vio que Configurar permite rechazar por finalidad | Se puede rechazar finalidad por finalidad dentro de Configurar. |
 
 ## Imagen recortada de la primera capa (VISUAL, 2026-12-25)
@@ -376,15 +376,15 @@ confirmada por el desarrollador.
 | SA-4 | «Condiciones de medición» sin aviso visible | La frase aprobada sin su última oración: «Observación pasiva en un navegador de perfil limpio, sin historial ni cookies previas.» |
 | SA-5 | Tras rechazar | Título «Las cookies de seguimiento siguen después de rechazar». Qué pasa: «Tras pulsar «Rechazar», las cookies de seguimiento seguían en tu navegador.» (lo observado: cookies presentes; no se afirma nueva transmisión) |
 
-**Por confirmar (SA-5, 2026-12-25, decisión del usuario):** ajustar el literal del dictamen 43 §12(ii) a lo acreditado. El literal dice que las tecnologías «continuaban instalándose o transmitiéndose»; el hallazgo `tracking_storage_persists_after_reject` acredita que la misma cookie o clave ya estaba antes de elegir y seguía tras «Rechazar», no una instalación ni una transmisión nuevas. Persistir tras «Rechazar» sigue siendo incumplimiento. Hasta la respuesta se mantienen el texto SA-5 y la puntuación.
+**Resuelto por el dictamen 52** (sustituye SA-1, SA-2 y SA-5 por sus literales; en SA-5 se dice «tecnologías» si no todo lo observado son cookies). El hallazgo y la puntuación no cambian.
 
 ## Transparencia: política de privacidad no localizada (TR-A1, 2026-12-25)
 
 | Id | Dónde | Texto | Estado |
 | --- | --- | --- | --- |
 | TRA1-1 | `web/src/public-audit-v2/copy/transparency-copy.ts`, título de la señal | Política de privacidad no localizada | Provisional. |
-| TRA1-2 | Ídem, sin ningún enlace legal ni de cookies en la portada | No hemos encontrado en la portada un enlace a la política de privacidad. | Provisional (texto de la central). |
-| TRA1-3 | Ídem, con textos legales leídos sin apartado de privacidad | Los textos legales enlazados en la portada no incluyen un apartado de privacidad que hayamos podido reconocer. | Provisional (texto de la central). |
+| TRA1-2 | Ídem, sin ningún enlace legal ni de cookies en la portada | No hemos encontrado en la portada un enlace a una política de privacidad durante la observación. | Literal del dictamen 52. |
+| TRA1-3 | Ídem, con textos legales leídos sin apartado de privacidad | Los textos legales enlazados desde la portada no incluyen un apartado de privacidad que hayamos podido reconocer durante el análisis. | Literal del dictamen 52. |
 
 ## Accesibilidad: causa «un aviso cubría la página»
 
@@ -412,3 +412,9 @@ elementos.» Solo describe lo observado; no afecta a la nota (accesibilidad pesa
 | LP-3 | Nombre del control L4 en «No se pudo comprobar» | «la forma de rechazar en el primer paso» |
 
 El texto de cada nota son los literales del dictamen 43 §3 (pago, sin la frase sobre «Configurar») y §8 (socios).
+
+## Dictamen 52: lo no aplicado (2026-12-25, por confirmar)
+
+- **«Partes»** («Cada parte se calcula por separado. Una parte «No evaluada» … se muestra como provisional cuando falta una parte que corresponde al sitio.»): no aplicado. Accesibilidad y Transparencia pesan 0 y, «No evaluadas», no vuelven provisional la nota (`core/src/public-audit-single-score-v1.ts`). Propuesta: «…cuando falta una parte que puntúa».
+- **Cabeceras HSTS y Referrer-Policy** («…no alcanza el criterio aplicado en este análisis»): no aplicados. La anotación «(criterio público)» no se cumple: no se localizó el criterio publicado en la metodología ni en el informe. Se mantienen los textos anteriores.
+- **Título «La web no es accesible desde internet»**: se mantiene; afirma más que el literal del dictamen que va debajo y el dictamen no da un título (repetir el literal lo duplicaría).

@@ -711,12 +711,12 @@ Criterios de aceptación: pruebas de presentador y vista (consentimiento y cabec
 
 - Corregido en el motor (ronda 2): la captura «antes de elegir» la hacen las dos ramas (`reject` y `accept_withdraw`) con la misma línea base; el proyector de mediciones (`browserEvidenceRows`) solo publica cookies, almacenamiento y peticiones de esa fase para la rama `reject`. La web ya no pliega repeticiones (adivinarlas podía ocultar datos reales).
 - «Lo más importante» (bajo la nota): hasta 3 puntos de más a menos grave, cada uno con «Qué pasa» y «Qué hacer»; las cabeceras de seguridad ausentes se agrupan en un punto; sin hallazgos se dice. Sin vocabulario sancionador ni «jurídico» para hechos técnicos. Textos provisionales.
-- Rendimiento: cada cifra se valora (Buena / Mejorable / Mala) con los umbrales públicos de Core Web Vitals (FCP 1800/3000, LCP 2500/4000, CLS 0.1/0.25, TBT 200/600, TTFB 800/1800 ms; el peso transferido no se valora) y una frase de significado. Sustituye a la decisión previa «sin umbrales» (Q2), por decisión del coordinador. Una sola presentación móvil y escritorio, sin comparación repetida.
+- Rendimiento: cada cifra se valora (Buena / Mejorable / Mala) con los umbrales públicos de web.dev y Lighthouse (FCP 1800/3000, LCP 2500/4000, CLS 0.1/0.25, TBT 200/600 en móvil y 150/350 en escritorio, TTFB 800/1800 ms; el peso transferido no se valora) y una frase de significado. Sustituye a la decisión previa «sin umbrales» (Q2), por decisión del coordinador. Una sola presentación móvil y escritorio, sin comparación repetida.
 - «La norma»: los identificadores de evidencia pasan al detalle técnico. Cobertura: la columna «No medido o incompleto» solo aparece si hay huecos. Fuentes: se oculta si está vacía.
 - Fases «Tras aceptar» y «Tras retirar»: una sola línea indicando que no forman parte de esta versión y no afectan a la nota.
 - Rúbrica vigente: constante `PUBLIC_AUDIT_CURRENT_RUBRIC_VERSION` en core (`public-audit-current-rubric.ts`), compartida por worker y web. Al activar Seguridad (mac/seguridad, rúbrica v3) se cambia en ese único punto; worker y web deben desplegarse juntos.
 - Con cifras publicadas, las partes sin medir (Accesibilidad, Seguridad, Transparencia) se muestran en una línea de etiquetas, no como tarjetas vacías; sus textos no cambian.
-- Informe completo con nota provisional: distintivo «Completo, nota provisional» (texto provisional, en la lista para el abogado).
+- Informe completo con nota provisional: distintivo «Observación completa; nota provisional» (literal del dictamen 52; en la lista para el abogado).
 - Los hechos técnicos acreditados ocupan todo el ancho de la rejilla; sin hallazgos legales ya no dejan media pantalla en blanco.
 - Fixtures reales anonimizados en `web/e2e/fixtures/real-reports/` y e2e `public-audit-v2-real-report-readability.spec.ts` (1280, 390 y 320; claro y oscuro).
 ## Espera en cola y recuperación (mac/cola)

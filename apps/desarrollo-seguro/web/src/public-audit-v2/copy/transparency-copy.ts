@@ -96,8 +96,8 @@ export const TRANSPARENCY_SIGNAL_TITLES: Readonly<Record<PublicAuditTransparency
 export const TRANSPARENCY_SIGNAL_TEXTS = {
   // Provisionales: anotados en textos-a-comprobar-por-el-abogado.md. Nunca afirman que la política no exista.
   "TR-A1": (legalTextsRead: boolean) => legalTextsRead
-    ? "Los textos legales enlazados en la portada no incluyen un apartado de privacidad que hayamos podido reconocer."
-    : "No hemos encontrado en la portada un enlace a la política de privacidad.",
+    ? "Los textos legales enlazados desde la portada no incluyen un apartado de privacidad que hayamos podido reconocer durante el análisis."
+    : "No hemos encontrado en la portada un enlace a una política de privacidad durante la observación.",
   "TR-A2": "El enlace respondió con un error o sin contenido en la fecha indicada.",
   "TR-A3": "En el aviso examinado no hemos localizado dónde consultarla.",
   "TR-A4": "En el aviso examinado no hemos localizado dónde consultarla.",
