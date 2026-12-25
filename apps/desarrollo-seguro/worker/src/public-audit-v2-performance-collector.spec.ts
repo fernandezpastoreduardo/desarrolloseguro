@@ -224,9 +224,10 @@ describe("colector de un perfil (tarea 6, punto d)", () => {
     expect(await harness.collect()).toMatchObject({ status: "measured" });
   });
 
-  it("el tiempo límite del perfil se trata como fallo y no como cupo (criterio 4)", async () => {
-    // Carga que termina a 61 s: quedan 4 s, menos que la ventana de 5 s, y no se mide a medias.
+  it("el tiempo límite del perfil sin observaciones se trata como fallo y no como cupo (criterio 4)", async () => {
+    // Carga que termina a 61 s: quedan 4 s, menos que la ventana de 5 s; sin observaciones no hay parcial.
     const harness = run({
+      capture: () => ({ raw: null, byteCountsComplete: true }),
       navigate: async (_sinks, _timeout, clock) => {
         clock.now += 61_000;
       },
@@ -238,6 +239,7 @@ describe("colector de un perfil (tarea 6, punto d)", () => {
   it("un error de navegación que coincide con el tiempo límite conserva su clase (no se pierde en time_limit)", async () => {
     const timeout = Object.assign(new Error("navegación sin evento load"), { name: "TimeoutError" });
     const harness = run({
+      capture: () => ({ raw: null, byteCountsComplete: true }),
       navigate: async (_sinks, _timeout, clock) => {
         clock.now += 65_001;
         throw timeout;
