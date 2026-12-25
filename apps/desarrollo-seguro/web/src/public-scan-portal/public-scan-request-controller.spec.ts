@@ -23,21 +23,19 @@ function context(overrides: Partial<PublicScanRequestContext> = {}): PublicScanR
   return {
     status: STATUS,
     targetUrl: URL,
-    authorizationConfirmed: true,
     portalState: "ready",
     ...overrides,
   };
 }
 
 describe("public scan request controller", () => {
-  it("ignores requests missing status, URL, authorization, or permitted portal state", async () => {
+  it("ignores requests missing status, URL, or permitted portal state", async () => {
     const submit = vi.fn().mockResolvedValue(ACCEPTED);
     const controller = createPublicScanRequestController(submit);
     const callbacks = { isTargetCurrent: () => true, onStarted: vi.fn() };
 
     await expect(controller.request(context({ status: null }), callbacks)).resolves.toEqual({ kind: "ignored" });
     await expect(controller.request(context({ targetUrl: "" }), callbacks)).resolves.toEqual({ kind: "ignored" });
-    await expect(controller.request(context({ authorizationConfirmed: false }), callbacks)).resolves.toEqual({ kind: "ignored" });
     await expect(controller.request(context({ portalState: "loading" }), callbacks)).resolves.toEqual({ kind: "ignored" });
     expect(submit).not.toHaveBeenCalled();
     expect(callbacks.onStarted).not.toHaveBeenCalled();
@@ -72,18 +70,6 @@ describe("public scan request controller", () => {
     expect(submit).toHaveBeenCalledOnce();
     resolveRequest(ACCEPTED);
     await expect(first).resolves.toEqual({ kind: "accepted", response: ACCEPTED });
-  });
-
-  it("never submits without the authorization, not even for a target already requested", async () => {
-    const submit = vi.fn().mockResolvedValue(ACCEPTED);
-    const controller = createPublicScanRequestController(submit);
-    const callbacks = { isTargetCurrent: () => true, onStarted: vi.fn() };
-
-    await controller.request(context(), callbacks);
-    await expect(controller.request(context({ authorizationConfirmed: false }), callbacks))
-      .resolves.toEqual({ kind: "ignored" });
-    expect(submit).toHaveBeenCalledOnce();
-    expect(controller).toEqual({ request: expect.any(Function) });
   });
 
   it("releases request admission after both success and failure", async () => {

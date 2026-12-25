@@ -20,6 +20,17 @@ function build(overrides: { enqueue?: Mock<Enqueue>; readJob?: Mock<ReadJob> } =
 const body = { authorized: true, targetUrl: "https://example.org/" };
 
 describe("PublicAuditV2AdmissionService.requestAnalysis", () => {
+  it("enqueues a request without the confirmation field, with the same checks", async () => {
+    const { service, queue } = build();
+    await expect(service.requestAnalysis("example.org", { targetUrl: body.targetUrl })).resolves.toMatchObject({ hostname: "example.org" });
+    expect(queue.enqueue).toHaveBeenCalledTimes(1);
+    for (const [host, targetUrl] of [["127.0.0.1", "https://127.0.0.1/"], ["printer.local", "https://printer.local/"],
+      ["example.org", "https://other.example.net/"], ["example.org", "https://example.org/admin?x=1"]]) {
+      await expect(service.requestAnalysis(host, { targetUrl })).rejects.toMatchObject({ status: 400 });
+    }
+    expect(queue.enqueue).toHaveBeenCalledTimes(1);
+  });
+
   it("enqueues a valid authorized request", async () => {
     const { service, queue } = build();
     await expect(service.requestAnalysis("Example.org", body)).resolves.toEqual({
@@ -34,7 +45,6 @@ describe("PublicAuditV2AdmissionService.requestAnalysis", () => {
   });
 
   it.each([
-    ["missing authorization", { targetUrl: "https://example.org/" }],
     ["authorized false", { authorized: false, targetUrl: "https://example.org/" }],
     ["extra field", { ...body, profile: "x" }],
     ["array", []],

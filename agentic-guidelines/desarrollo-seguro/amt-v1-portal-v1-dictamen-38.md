@@ -16,7 +16,7 @@ No incluye `public-audit-v2` (ni su copy publicado), la auditoría privada ni Gr
    oculta de los elementos negativos de la cinta. Los estados de criterio («No cumple») no cambian. Color y forma no cambian;
    en tema claro el texto de los chips usa la tinta `--ds-danger-ink` (contraste AA).
 4. **Multa judicial a Vueling:** sin ninguna mención en el producto público.
-5. **Casilla de autorización** (componente común con `/app/v2/`).
+5. ~~Casilla de autorización~~ (sustituido por dictamen 42 + decisión del usuario).
 6. **Literales del dictamen 39, punto 2** (tabla siguiente): sustituyen en `/app/`, la home y `para-empresas` a los textos
    no aprobados. Ningún texto presenta una infracción, multa o sanción como consecuencia automática.
 
@@ -39,6 +39,10 @@ Sin cambiar, también pendientes: «Problema detectado», las negaciones («No s
 de certificación «existe un incumplimiento crítico» que sirve la API sin que `/app/` lo muestre.
 
 ## Casilla en `/app/`
+
+> **Sustituido por dictamen 42 + decisión del usuario** (2026-12-25): no hay casilla. Ver
+> [`public-analysis-request-conditions.md`](public-analysis-request-conditions.md).
+> Del texto que sigue solo sigue vigente que consultar no pide análisis y el pie de la cabecera.
 
 - Consultar una dirección **no pide nunca un análisis**. Sin informe, el portal muestra «Aún no hay un informe», la casilla y el
   botón «Solicitar análisis». Consultar un informe existente no exige la casilla.

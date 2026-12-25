@@ -45,7 +45,7 @@ import {
 } from "@desarrolloseguro/persistence";
 import { REPORT_ID_PATTERN } from "./public-scan.constants.js";
 import {
-  isAuthorizedAnalysisRequest,
+  isAnalysisRequestBody,
   isRecord,
   normalizeJobId,
   normalizeRequestHostname,
@@ -322,7 +322,7 @@ export class PublicScanService {
     body: unknown,
   ): Promise<PublicAnalysisRequest> {
     const hostname = normalizeRequestHostname(input);
-    if (!isAuthorizedAnalysisRequest(body) || !isRecord(body) || !("targetUrl" in body)) {
+    if (!isAnalysisRequestBody(body) || !isRecord(body) || !("targetUrl" in body)) {
       throw new BadRequestException(ANALYSIS_AUTHORIZATION_REQUIRED);
     }
     const targetUrl = normalizeTargetUrl(body.targetUrl, hostname);

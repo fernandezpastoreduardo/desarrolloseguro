@@ -21,9 +21,10 @@ Cuando una espera de elemento falla, el runner emite además una línea
 `phase=missing expected=<elemento> found=<recuentos> admissions=<estados HTTP>` con
 recuentos de botones, casillas y alertas, y los estados de admisión; nunca texto.
 
-Flujo de `/app/` (AMT-V1): consultar no lanza análisis. La etapa `authorization_gate`
-comprueba que «Solicitar análisis» sin casilla no envía ninguna admisión, marca la casilla y
-la envía; después se espera «Volver a solicitar análisis» (`expected_first_failure`).
+Flujo de `/app/` (sustituido por dictamen 42 + decisión del usuario; ver
+[`public-analysis-request-conditions.md`](public-analysis-request-conditions.md)): consultar no lanza análisis. La etapa
+`explicit_request` comprueba que hasta pulsar no hay ninguna admisión y que no hay casilla, y pulsa «Solicitar análisis»
+una vez; después se espera «Volver a solicitar análisis» (`expected_first_failure`).
 
 No se escriben URL, hostname, query, cuerpo de página o API, cabeceras, cookies,
 tokens, contenido del informe, mensajes de excepción libres ni valores de usuario.

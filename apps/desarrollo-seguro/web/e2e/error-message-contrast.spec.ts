@@ -1,18 +1,13 @@
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
 import { E2E_ORIGIN } from "./support/e2e-origin.js";
-import { borderContrasts, textContrasts } from "./support/text-contrast.js";
+import { textContrasts } from "./support/text-contrast.js";
 
 // Los mensajes de error se leen en los dos temas y en móvil y escritorio (WCAG 1.4.3, texto normal: 4,5:1).
-// El borde del aviso de la casilla de autorización se distingue además a 3:1 (WCAG 1.4.11).
 // DS_E2E_SHOTS_DIR (opcional) guarda capturas fuera del repositorio.
 const MIN_CONTRAST = 4.5;
-const MIN_BORDER_CONTRAST = 3;
 const V2_API = "**/api/desarrollo-seguro/v1/public-audit-v2";
 const HOST = "example.org";
 const JOB = "11111111-1111-4111-8111-111111111111";
-// Literal del dictamen 38, punto 8.
-const MISSING_AUTHORIZATION = "Debes confirmar que eres titular del sitio o que tienes autorización para solicitar este análisis. El análisis no se iniciará hasta que confirmes esta autorización.";
-
 type Screen = { name: string; open: (page: Page) => Promise<Locator> };
 
 const failedJob = {
@@ -37,7 +32,6 @@ const SCREENS: Screen[] = [
     open: async (page) => {
       await page.goto("/app/v2/");
       await page.getByLabel("Dominio a analizar").fill("miweb");
-      await page.getByRole("checkbox").check();
       await page.getByRole("button", { name: "Auditar" }).click();
       return page.getByRole("alert");
     },
@@ -114,43 +108,8 @@ const SCREENS: Screen[] = [
       await page.route(`**/domains/${HOST}/history`, (route) => route.fulfill({ json: [] }));
       await page.route("**/analysis-requests", (route) => route.fulfill({ status: 500, json: {} }));
       await searchPortal(page);
-      await page.getByRole("checkbox").check();
       await page.getByRole("button", { name: "Solicitar análisis" }).click();
       return page.getByRole("alert");
-    },
-  },
-];
-
-// Las pantallas que piden un análisis comparten la casilla: sin marcarla, el envío muestra su aviso.
-const UNCHECKED_AUTHORIZATION: Screen[] = [
-  {
-    name: "entrada-sin-autorizacion",
-    open: async (page) => {
-      await page.goto("/app/v2/");
-      await page.getByLabel("Dominio a analizar").fill(HOST);
-      await page.getByRole("button", { name: "Auditar" }).click();
-      return page.getByRole("alert");
-    },
-  },
-  {
-    name: "progreso-sin-autorizacion",
-    open: async (page) => {
-      await page.route(`${V2_API}/domains/${HOST}/jobs/${JOB}`, (route) => route.fulfill({ json: failedJob }));
-      await page.goto(`/app/v2/?audit-job=${JOB}&audit-host=${HOST}`);
-      await page.getByRole("button", { name: "Reintentar" }).click();
-      return page.getByRole("alert");
-    },
-  },
-  {
-    name: "portal-sin-autorizacion",
-    open: async (page) => {
-      await page.route(`**/domains/${HOST}/status*`, (route) => route.fulfill({ json: portalStatus("not_scanned") }));
-      await page.route(`**/domains/${HOST}/history`, (route) => route.fulfill({ json: [] }));
-      await searchPortal(page);
-      await page.getByRole("button", { name: "Solicitar análisis" }).click();
-      const message = page.getByRole("alert");
-      await expect(message).toHaveText(MISSING_AUTHORIZATION);
-      return message;
     },
   },
 ];
@@ -183,25 +142,6 @@ for (const width of [390, 1440]) {
         expect(contrasts.length).toBeGreaterThan(0);
         expect(contrasts.filter(({ ratio }) => ratio < MIN_CONTRAST)).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-        await page.context().close();
-      });
-    }
-    for (const { name, open } of UNCHECKED_AUTHORIZATION) {
-      test(`borde de error visible: ${name} (${width}, ${colorScheme})`, async ({ browser }) => {
-        const page = await openThemed(browser, width, colorScheme);
-        const message = await open(page);
-        await expect(message).toHaveClass("ds-authorization__error");
-        await expectTheme(page, colorScheme);
-
-        const border = await borderContrasts(message);
-        console.log(`${name} ${width} ${colorScheme}: borde fuera ${border.outside} dentro ${border.inside}`);
-        const shotsDir = process.env.DS_E2E_SHOTS_DIR;
-        if (shotsDir) await page.screenshot({ path: `${shotsDir}/${name}-${width}-${colorScheme}.png`, animations: "disabled", fullPage: true });
-
-        expect(border.width).toBeGreaterThanOrEqual(1);
-        expect(border.outside).toBeGreaterThanOrEqual(MIN_BORDER_CONTRAST);
-        expect(border.inside).toBeGreaterThanOrEqual(MIN_BORDER_CONTRAST);
-        expect((await textContrasts(message)).filter(({ ratio }) => ratio < MIN_CONTRAST)).toEqual([]);
         await page.context().close();
       });
     }
