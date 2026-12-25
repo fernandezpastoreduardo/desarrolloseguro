@@ -87,7 +87,8 @@ export function composePublicAuditReportV2(
     const evidence = input.performanceMeasurements === undefined
       ? composition.evidence
       : [...composition.evidence, ...performanceEvidenceOf(input.performanceMeasurements)];
-    const scoreV3 = securityScoreV3For(input, composition, evidence) ?? resolvePublicAuditScoreV3ForReport(
+    const securityScoreV3 = securityScoreV3For(input, composition, evidence);
+    const scoreV3 = securityScoreV3 ?? resolvePublicAuditScoreV3ForReport(
       scoreV3OptionFor(input, composition, evidence),
       composition.run.coverage.essentialObservationStatus,
     );
@@ -113,6 +114,8 @@ export function composePublicAuditReportV2(
       ...(input.performanceMeasurements === undefined ? {} : { performanceMeasurements: input.performanceMeasurements }),
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
       ...(scoreV3 === undefined ? {} : { scoreV3 }),
+      // La nota con Seguridad se escribe con la rúbrica V3: el lector decide por ella si Seguridad cuenta en la global.
+      ...(securityScoreV3 === undefined ? {} : { rubricVersion: "public-audit-rubric-v3" as const }),
       ...(securityDimension === undefined ? {} : { securityDimension }),
     }, causalValidation, requestedUrl404Context);
     return { run: composition.run, report };
@@ -187,7 +190,7 @@ function securityScoreV3For(
     : undefined;
   const nonExempt = input.nonExemptCookiesBeforeChoice ?? null;
   // SEC4W-7: el tope L1 (39 o 50) ya lo decide la fuente con la misma etapa y señal que recibe esta ruta.
-  return publishPublicAuditScoreV3Security({
+  const published = publishPublicAuditScoreV3Security({
     essentialObservation: "complete",
     dimensions: sourceOption.source.dimensions,
     activeFindings: sourceOption.source.activeFindings,
@@ -200,6 +203,8 @@ function securityScoreV3For(
       nonExemptCookiesBeforeChoice: nonExempt,
     }),
   });
+  // Igual que la ruta sin Seguridad: con `publishDimensions`, las tres dimensiones previas se publican tal cual.
+  return option.publishDimensions === true ? { ...published, dimensions: sourceOption.source.dimensions } : published;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

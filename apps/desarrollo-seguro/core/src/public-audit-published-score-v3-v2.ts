@@ -45,6 +45,8 @@ export type PublicAuditPublishedScoreV3V2 = Pick<
 /** Estado publicado de una dimensión: mismo vocabulario cerrado que `DimensionState` del módulo de puntuación. */
 export type PublicAuditPublishedScoreV3DimensionsV2 = Readonly<Record<DimensionKey, DimensionState>>;
 
+/** M de la nota V3 con Seguridad (privacidad, legal, rendimiento y seguridad); el catálogo anterior tiene 5. */
+const SECURITY_SCORE_TOTAL_CHECKS = 4;
 const SCORE_V3_KEYS = [
   "score", "unavailableReason", "appliedCap", "coverage", "completeness", "provisional",
   "resolvedChecks", "totalChecks", "appliedCapFindingRef",
@@ -126,7 +128,9 @@ function isValidScoreV3(value: Record<string, unknown>): boolean {
 /**
  * Bloque `dimensions`: exactamente una entrada por dimensión, con estado cerrado, y coherente con el resto del bloque:
  * con nota hay al menos una dimensión resuelta (puntuada o no aplica); sin dimensiones evaluables ninguna está
- * puntuada; las resueltas no superan `resolvedChecks` (cada dimensión es una comprobación del catálogo).
+ * puntuada; las resueltas no superan `resolvedChecks` (cada dimensión es una comprobación del catálogo). Con la nota con
+ * Seguridad (M = 4), una dimensión puntuada con controles sin medir figura como puntuada pero no cuenta como resuelta en
+ * `resolvedChecks`; por eso, solo con M = 4, el límite es `totalChecks`.
  */
 function areValidDimensions(value: Record<string, unknown>): boolean {
   const dimensions = value.dimensions;
@@ -141,7 +145,7 @@ function areValidDimensions(value: Record<string, unknown>): boolean {
   }
   if (value.score !== null && resolved === 0) return false;
   if (value.unavailableReason === "no_evaluable_dimensions" && scored > 0) return false;
-  return resolved <= (value.resolvedChecks as number);
+  return resolved <= (value.totalChecks === SECURITY_SCORE_TOTAL_CHECKS ? SECURITY_SCORE_TOTAL_CHECKS : value.resolvedChecks as number);
 }
 
 function isValidDimensionState(state: unknown): state is DimensionState {

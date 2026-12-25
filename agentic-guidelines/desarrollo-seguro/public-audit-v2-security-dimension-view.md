@@ -51,3 +51,10 @@ Para volver atrás, apagar la bandera. No desplegar después una API o web anter
 2. Bandera encendida: el campo sobrevive a la escritura, a la lectura de la API y al parser de la web.
 3. Los cuatro casos de la tabla se ven a 390 y 1440 px, en claro y oscuro, sin desbordes.
 4. Un fallo del cálculo no cambia el resultado del análisis.
+
+## Cableado en producción de la nota con Seguridad (2026-12-25, auditorías reales)
+
+- Con `DS_PUBLIC_AUDIT_V3_SECURITY_SCORE_ENABLED` el compositor escribe el informe con `rubricVersion: public-audit-rubric-v3` (rúbrica y `score` calculados con la V3) y, con `publishDimensions`, publica `scoreV3.dimensions` (privacidad, legal y rendimiento). Sin esa bandera la rúbrica sigue siendo la V2 y la salida no cambia.
+- El lector decide con `rubricVersion` si Seguridad cuenta en la nota global: con V3 no muestra «No cuenta en la nota global todavía» ni el aviso «Rúbrica anterior».
+- Con M = 4, `areValidDimensions` admite más dimensiones puntuadas que `resolvedChecks` (una dimensión puntuada con controles sin medir no cuenta como resuelta).
+- Seguridad solo se mide con `DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED=true` (hechos de transporte); ahora figura en `compose.production.yaml`, apagada por defecto.
