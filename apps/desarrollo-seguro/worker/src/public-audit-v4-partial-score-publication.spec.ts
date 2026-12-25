@@ -221,10 +221,13 @@ describe("Cobertura N de M: solo dimensiones ponderadas aplicables (máx. 4)", (
     expect([block.resolvedChecks, block.totalChecks, block.provisional]).toEqual([4, 4, true]);
   });
 
-  it("sin dimensiones aplicables no hay M: falla explícitamente en vez de publicar M = 0", () => {
+  it("sin dimensiones aplicables (M = 0) no lanza: no hay nota por cobertura 0 y N = M = 0", () => {
     const allNotApplicable = { privacy: NOT_APPLICABLE, legal: NOT_APPLICABLE, performance: NOT_APPLICABLE, security: NOT_APPLICABLE };
-    expect(() => publishPublicAuditScoreV4({ essentialObservation: "complete", source: source(allNotApplicable) }))
-      .toThrow("public_audit_score_v4_no_applicable_checks");
+    const block = publishPublicAuditScoreV4({ essentialObservation: "complete", source: source(allNotApplicable) });
+    expect(block).toMatchObject({
+      score: null, unavailableReason: "coverage_below_minimum", coverage: 0,
+      resolvedChecks: 0, totalChecks: 0, provisional: false, appliedCap: null,
+    });
   });
 });
 

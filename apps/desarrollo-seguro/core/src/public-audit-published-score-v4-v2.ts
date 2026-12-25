@@ -88,7 +88,10 @@ function isValidScoreV4(value: Record<string, unknown>): boolean {
   if (provisional && score === null) return false;
 
   if (!isSafeNonNegativeInteger(resolvedChecks) || !isSafeNonNegativeInteger(totalChecks)) return false;
-  if (totalChecks < 1 || resolvedChecks > totalChecks) return false;
+  // M = 0 (sin dimensiones aplicables) solo es válido sin nota: con M = 0, N ≤ M fuerza N = 0 y la cobertura 0 se
+  // comprueba en areConsistentWithDimensions.
+  if (resolvedChecks > totalChecks) return false;
+  if (totalChecks === 0 && score !== null) return false;
 
   if (appliedCap === null) {
     if (appliedCapFindingRef !== null) return false;

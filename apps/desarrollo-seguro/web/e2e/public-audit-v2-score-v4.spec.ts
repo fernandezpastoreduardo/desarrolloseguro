@@ -56,6 +56,23 @@ const CASES = [
     },
   },
   {
+    // DIC40D (M = 0): ninguna dimensión ponderada aplicable; no hay cifra ni provisionalidad, solo el literal.
+    id: "sin-dimensiones-aplicables",
+    report: () => reportWithScoreV4({
+      score: null,
+      unavailableReason: "coverage_below_minimum",
+      coverage: 0,
+      resolvedChecks: 0,
+      totalChecks: 0,
+      provisional: false,
+      dimensions: { privacy: { status: "not_applicable" }, legal: { status: "not_applicable" }, performance: { status: "not_applicable" }, security: { status: "not_applicable" } },
+    }),
+    expectations: async (page: Page) => {
+      await expect(page.getByText(NO_SCORE_COVERAGE_TEXT)).toBeVisible();
+      await expect(page.locator(".ds-verdict__score-chips")).not.toContainText(SCORE_V3_COPY.provisionalLabel);
+    },
+  },
+  {
     id: "sin-cifra-cobertura-minima",
     report: () => reportWithScoreV4({
       score: null,

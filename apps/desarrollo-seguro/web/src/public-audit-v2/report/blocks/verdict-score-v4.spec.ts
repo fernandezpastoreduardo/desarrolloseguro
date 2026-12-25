@@ -28,6 +28,18 @@ describe("DIC40D: lector web de scoreV4", () => {
     expect(PROVISIONAL_NOTE_TEXT).toBe("Nota calculada con las comprobaciones que se pudieron evaluar.");
   });
 
+  it("P3 con M = 0: sin dimensiones aplicables no hay cifra y se muestra el literal del dictamen 40", () => {
+    const verdict = selectVerdict(reportWithScoreV4({
+      score: null, unavailableReason: "coverage_below_minimum", coverage: 0, resolvedChecks: 0, totalChecks: 0, provisional: false,
+      dimensions: {
+        privacy: { status: "not_applicable" }, legal: { status: "not_applicable" },
+        performance: { status: "not_applicable" }, security: { status: "not_applicable" },
+      },
+    }));
+    expect(verdict.score).toMatchObject({ kind: "unavailable", reason: NO_SCORE_COVERAGE_TEXT });
+    expect(verdict.coverage).toBeNull();
+  });
+
   it("P3: sin cobertura mínima no hay cifra y el texto es el literal del dictamen 40", () => {
     const verdict = selectVerdict(reportWithScoreV4({
       score: null, unavailableReason: "coverage_below_minimum", coverage: 35, resolvedChecks: 1, totalChecks: 4, provisional: false,

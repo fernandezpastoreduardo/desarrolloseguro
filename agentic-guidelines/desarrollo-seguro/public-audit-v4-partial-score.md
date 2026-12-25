@@ -44,7 +44,7 @@ Si la cobertura es menor que 50, no hay nota. Motivo `coverage_below_minimum`. T
 ### P7. Textos de la nota provisional
 - Rótulo: «Provisional».
 - Texto: «Nota calculada con las comprobaciones que se pudieron evaluar.»
-- Cobertura visible: «Cobertura: N de M comprobaciones resueltas.» N y M cuentan solo dimensiones ponderadas (peso > 0) y aplicables (máximo 4): las «no aplica» quedan fuera de N y de M; las etapas de peso 0 no cuentan (§10).
+- Cobertura visible: «Cobertura: N de M comprobaciones resueltas.» N y M cuentan solo dimensiones ponderadas (peso > 0) y aplicables (máximo 4): las «no aplica» quedan fuera de N y de M; las etapas de peso 0 no cuentan (§10). Si M = 0 (ninguna dimensión ponderada aplicable), el productor no falla: la cobertura es 0, no hay nota (motivo `coverage_below_minimum`, literal «Sin nota. No se ha alcanzado la cobertura mínima necesaria para calcular una nota provisional.») y N = M = 0.
 
 ### P8. Nueva versión de metodología
 - Los informes anteriores no se recalculan.

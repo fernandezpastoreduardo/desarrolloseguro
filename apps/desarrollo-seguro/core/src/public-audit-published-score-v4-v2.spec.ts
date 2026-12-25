@@ -46,6 +46,17 @@ describe("scoreV4 publicado (DIC40D): invariantes del bloque", () => {
       .toHaveProperty("scoreV4");
   });
 
+  it("acepta M = 0 (sin dimensiones aplicables) solo sin nota, con cobertura 0 y motivo de cobertura", () => {
+    const sinAplicables = {
+      privacy: { status: "not_applicable" }, legal: { status: "not_applicable" },
+      performance: { status: "not_applicable" }, security: { status: "not_applicable" },
+    };
+    const sinNota = { ...BASE, dimensions: sinAplicables, score: null, unavailableReason: "coverage_below_minimum", coverage: 0, resolvedChecks: 0, totalChecks: 0, provisional: false };
+    expect(parse(sinNota)).toHaveProperty("scoreV4");
+    expect(() => parse({ ...sinNota, score: 78, unavailableReason: null })).toThrow();
+    expect(() => parse({ ...sinNota, resolvedChecks: 1 })).toThrow();
+  });
+
   it("rechaza claves desconocidas y cualquier texto libre", () => {
     expect(() => parse({ ...BASE, comentario: "texto libre" })).toThrow();
   });

@@ -101,6 +101,7 @@ function appliedCapFindingRefV4(findings: readonly ActiveFindingV4[]): string | 
 /**
  * N y M de «Cobertura: N de M». Cuentan solo las dimensiones ponderadas (peso > 0) y aplicables: M excluye las «no
  * aplica» y N son las puntuadas entre ellas. Las etapas tienen peso 0 y no cuentan (ni en N ni en M).
+ * M = 0 (ninguna aplicable) no lanza: la cobertura es 0, no hay nota (`coverage_below_minimum`) y N = M = 0.
  */
 function checksV4(
   dimensions: Readonly<Record<DimensionKeyV4, DimensionStateV4>>,
@@ -114,6 +115,5 @@ function checksV4(
     totalChecks += 1;
     if (status === "scored") resolvedChecks += 1;
   }
-  if (totalChecks === 0) throw new Error("public_audit_score_v4_no_applicable_checks");
   return { resolvedChecks, totalChecks };
 }
