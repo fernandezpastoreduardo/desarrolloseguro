@@ -48,6 +48,16 @@ describe("vocabulario de apertura de segundo nivel (dictamen 39, §4)", () => {
     expect(isOpenConsentOptionsName(name)).toBe(true);
   });
 
+  it.each([
+    "Configura", "Personalitza", "Personalitzar", "Gestionar galetes", "Gestionar preferències", "Preferències",
+    "Ajustos de privacitat", "Configuració de privacitat",
+    "Xestionar cookies", "Xestionar preferencias", "Axustes de privacidade", "Configuración de privacidade",
+    "Konfiguratu", "Pertsonalizatu", "Cookieak kudeatu", "Hobespenak kudeatu", "Hobespenak", "Pribatutasun-ezarpenak",
+    "Pribatutasunaren konfigurazioa",
+  ])("«%s», traducción de una apertura aprobada, también abre", (name) => {
+    expect(isOpenConsentOptionsName(name)).toBe(true);
+  });
+
   it.each(APPROVED_EXCLUDED_NAMES)("«%s» de la lista negativa no abre opciones", (name) => {
     expect(isOpenConsentOptionsName(name)).toBe(false);
   });

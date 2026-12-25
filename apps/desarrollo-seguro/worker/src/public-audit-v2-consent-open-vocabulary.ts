@@ -1,4 +1,5 @@
 import { normalizePublicAuditV2ControlName } from "./public-audit-v2-consent-reject-locator.js";
+import { OPEN_TRANSLATIONS } from "./public-audit-v2-consent-translations.js";
 
 /*
  * Vocabulario de apertura de opciones de consentimiento del segundo nivel (dictamen 39, §4; dictamen #13, secciones 2.b
@@ -38,7 +39,9 @@ export const PUBLIC_AUDIT_V2_OPEN_CONSENT_EXCLUDED_NAMES = [
   "Ir a la política",
 ] as const;
 
-const OPEN_NORMALIZED = new Set(PUBLIC_AUDIT_V2_OPEN_CONSENT_NAMES.map(normalizePublicAuditV2ControlName));
+const OPEN_NORMALIZED = new Set(
+  [...PUBLIC_AUDIT_V2_OPEN_CONSENT_NAMES, ...OPEN_TRANSLATIONS].map(normalizePublicAuditV2ControlName),
+);
 
 /** Verdadero si el nombre normalizado está en la lista cerrada de apertura. Comparación exacta, sin coincidencias parciales. */
 export function isOpenConsentOptionsName(name: string): boolean {

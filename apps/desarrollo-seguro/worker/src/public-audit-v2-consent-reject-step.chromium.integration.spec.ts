@@ -190,6 +190,40 @@ for (const button of document.querySelectorAll("fieldset button")) button.addEve
     expect(result.afterReject).toMatchObject({ status: "control_ambiguous" });
   });
 
+  // Panel de segunda capa con el contenido dado; cualquier rechazo pulsado deja una cookie.
+  const secondLayer = (opener: string, panel: string): string => `<style>button{min-width:120px;min-height:32px}</style>
+<section role="dialog" aria-label="Cookies" id="cookie-dialog"><p>Usamos cookies.</p><button type="button" id="open-in">${opener}</button>
+<div id="cookie-panel" hidden>${panel}</div></section>
+<script>
+document.getElementById("open-in").addEventListener("click", () => { document.getElementById("cookie-panel").hidden = false; });
+for (const button of document.querySelectorAll("#cookie-panel button")) button.addEventListener("click", () => {
+  document.cookie = "ds_clicked_" + button.id + "=1; Path=/";
+});
+</script>`;
+  const TOGGLES = `<label><input type="checkbox"> Analítica</label><label><input type="checkbox"> Publicidad</label>`;
+
+  it.each([
+    ["casillas", TOGGLES],
+    ["interruptores", `<div role="switch" aria-checked="false" tabindex="0">Analítica</div>`],
+  ])("second level: a bare «Rechazar» next to per-purpose controls (%s) is never clicked", { timeout: 60_000 }, async (_, toggles) => {
+    const result = await observeFixturePage("/bare-toggles", secondLayer("Configurar", `${toggles}<button type="button" id="bare">Rechazar</button>`), true);
+
+    expect(result.afterReject).toMatchObject({ status: "control_ambiguous" });
+  });
+
+  it.each([
+    ["bare «Rechazar» without any per-purpose control", "Configurar", `<button type="button" id="bare">Rechazar</button>`, "bare"],
+    ["explicit global reject next to per-purpose controls and rows", "Configurar",
+      `${TOGGLES}<button type="button" id="row">Rechazar</button><button type="button" id="global">Rechazar todo</button>`, "global"],
+    ["Catalan opener and global reject", "Personalitza", `${TOGGLES}<button type="button" id="global">Rebutja-ho tot</button>`, "global"],
+  ])("second level: clicks the %s", { timeout: 60_000 }, async (_, opener, panel, clicked) => {
+    const result = await observeFixturePage("/global", secondLayer(opener, panel), true);
+
+    expect(result.afterReject).toMatchObject({ status: "applied" });
+    if (result.afterReject?.status !== "applied") throw new Error("afterReject_not_applied");
+    expect(result.afterReject.cookies.map((cookie) => cookie.name).sort()).toEqual([`ds_clicked_${clicked}`, "ds_consent_seed"]);
+  });
+
   it("reports control_ambiguous and no reads when two distinct reject controls exist", { timeout: 60_000 }, async () => {
     const fixture = createServer((request, response) => {
       if (request.url !== "/two") {

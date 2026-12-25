@@ -252,12 +252,19 @@ casero que no flota no se detecta por esta vía.
 ### Segunda capa (tras `DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED`, apagada)
 
 Con la bandera encendida, si no hay rechazo en el documento ni en los marcos, se hace un único clic de apertura y se repite la
-búsqueda. El clic exige: nombre de la lista cerrada del dictamen 39 §4 (`public-audit-v2-consent-open-vocabulary.ts`), rol
-`button` o `link`, contenedor de consentimiento (Q13) y que sea el único candidato. Después solo se pulsa un rechazo global
-único; con varios (finalidad por finalidad) queda `control_ambiguous`; nunca se acepta ni se paga. Si la apertura no se aplica
-o es incierta, se informa como `click_not_applied` o `click_uncertain`. Con la bandera apagada no hay clic de apertura.
-Límites: la apertura no se busca en marcos ni en shadow DOM, la lista no está traducida a catalán, gallego ni euskera, y un
-panel con un único botón «Rechazar» de una sola finalidad no se distingue de un rechazo global.
+búsqueda. El clic exige: nombre de la lista cerrada del dictamen 39 §4 o su traducción, rol `button` o `link`, contenedor de
+consentimiento (Q13) y que sea el único candidato. Traducciones de apertura (decisión de la central de 2026-12-25, para
+revisión): Configura; Personalitza; Personalitzar; Gestionar galetes; Gestionar preferències; Preferències; Ajustos de
+privacitat; Configuració de privacitat; Xestionar cookies; Xestionar preferencias; Axustes de privacidade; Configuración de
+privacidade; Konfiguratu; Pertsonalizatu; Cookieak kudeatu; Kudeatu cookieak; Hobespenak kudeatu; Kudeatu hobespenak;
+Hobespenak; Pribatutasun-ezarpenak; Pribatutasun ezarpenak; Pribatutasunaren konfigurazioa.
+
+En la segunda capa solo se pulsa un rechazo global explícito (contiene «todo/todas» o su traducción, o es el identificador de
+rechazo total de un CMP conocido). Un rechazo sin esa palabra («Rechazar», «Solo necesarias») solo se pulsa si no hay ningún
+control por finalidad (casilla, radio, selector o interruptor) en el documento. En los demás casos, y si el rechazo aparece en
+un marco, queda `control_ambiguous` sin clic. Nunca se acepta ni se paga. Si la apertura no se aplica o es incierta, se
+informa como `click_not_applied` o `click_uncertain`. Con la bandera apagada no hay clic de apertura. La apertura no se busca
+en marcos ni en shadow DOM.
 
 ### Vocabulario traducido (para revisión)
 

@@ -32,6 +32,7 @@ import {
   type PublicAuditV2FrameSearch,
 } from "./public-audit-v2-consent-reject-frame.js";
 import { findConsentContainerOpeners } from "./public-audit-v2-consent-opener.js";
+import { hasPerPurposeControls, restrictSecondLayerReject } from "./public-audit-v2-consent-second-layer.js";
 import { createDivAwareConsentControlPage } from "./public-audit-v2-div-control-page.js";
 import { readDivRejectControlTargets, type DivRejectControlTarget } from "./public-audit-v2-div-control-reader.js";
 
@@ -188,6 +189,7 @@ async function rejectAndRead(
   let nodes!: PublicAuditConsentUiCaptureV1["nodes"];
   let location!: PublicAuditV2RejectControlLocation;
   let frames!: PublicAuditV2FrameSearch;
+  let secondLayer = false;
   /** Captura y localiza, repitiendo mientras el aviso pueda tardar. Falso si una captura no es completa. */
   const search = async (): Promise<boolean> => {
     capture = await capturePublicAuditConsentUiV1({ page, session, ...captureOptions });
@@ -203,7 +205,12 @@ async function rejectAndRead(
       nodes = withDivTargets(capture.nodes, divTargets);
       // CUB2: con la bandera encendida la visibilidad medida se evalúa contra el viewport de la captura; apagada, el
       // localizador y la descripción usan `null` como siempre (sin viewport, ningún nodo medido cuenta).
-      location = locatePublicAuditV2RejectControl(nodes, locatorV2 ? capture.viewport : null);
+      const restricted = secondLayer
+        ? restrictSecondLayerReject(nodes, await hasPerPurposeControls(page))
+        : { nodes, blocked: false };
+      location = restricted.blocked
+        ? { status: "ambiguous" }
+        : locatePublicAuditV2RejectControl(restricted.nodes, locatorV2 ? capture.viewport : null);
       // El documento principal manda; los marcos solo se miran si en él no hay control.
       frames = location.status === "not_found"
         ? await searchPublicAuditV2FrameRejectControls(page)
@@ -229,7 +236,10 @@ async function rejectAndRead(
         writeDiagnostic(stepDiagnostic(status, opened.causeCode, nodes));
         return { status, causeCode: opened.causeCode };
       }
+      secondLayer = true;
       if (!await search()) return { status: "capture_failed" };
+      // En un marco no se comprueba qué controles por finalidad acompañan al rechazo: no se pulsa.
+      if (frames.controls.length > 0) return { status: "control_ambiguous" };
     }
   }
   const viewport = locatorV2 ? capture.viewport : null;

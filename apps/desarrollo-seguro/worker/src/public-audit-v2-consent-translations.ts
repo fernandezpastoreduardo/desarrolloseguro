@@ -343,3 +343,35 @@ export const DISMISS_TRANSLATIONS = [
   // pt
   "Fechar",
 ] as const;
+
+/**
+ * Traducción a ca, gl y eu de las expresiones de apertura de segundo nivel aprobadas en castellano (dictamen 39, §4).
+ * Las que se escriben igual que en castellano no se repiten.
+ */
+export const OPEN_TRANSLATIONS = [
+  // ca
+  "Configura",
+  "Personalitza",
+  "Personalitzar",
+  "Gestionar galetes",
+  "Gestionar preferències",
+  "Preferències",
+  "Ajustos de privacitat",
+  "Configuració de privacitat",
+  // gl
+  "Xestionar cookies",
+  "Xestionar preferencias",
+  "Axustes de privacidade",
+  "Configuración de privacidade",
+  // eu
+  "Konfiguratu",
+  "Pertsonalizatu",
+  "Cookieak kudeatu",
+  "Kudeatu cookieak",
+  "Hobespenak kudeatu",
+  "Kudeatu hobespenak",
+  "Hobespenak",
+  "Pribatutasun-ezarpenak",
+  "Pribatutasun ezarpenak",
+  "Pribatutasunaren konfigurazioa",
+] as const;
