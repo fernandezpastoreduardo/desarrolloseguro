@@ -1,6 +1,7 @@
-import { TRACKING_BEFORE_CHOICE_BY_NOTICE, KEY_POINT_BY_FINDING_CODE, FALLBACK_TODO, KEY_POINTS_COPY, SECURITY_HEADERS_POINT, SECURITY_HEADER_COPY } from "../../copy/key-points-copy.js";
+import { TRACKING_BEFORE_CHOICE_BY_NOTICE, KEY_POINT_BY_FINDING_CODE, FALLBACK_TODO, KEY_POINTS_COPY, PERSISTS_AFTER_REJECT, SECURITY_HEADERS_POINT, SECURITY_HEADER_COPY } from "../../copy/key-points-copy.js";
+import type { KeyPointText } from "../../copy/key-points-copy.js";
 import type { PublicAuditReport } from "../report-block.js";
-import { selectNoticeState, type NoticeState } from "./notice-state.js";
+import { selectNoticeState } from "./notice-state.js";
 import { getFindingTitle } from "./findings-shared.js";
 
 export type KeyPoint = {
@@ -30,7 +31,7 @@ export function selectKeyPoints(report: PublicAuditReport): KeyPointsModel {
   const accredited = report.findings.filter(({ status }) => status === "accredited");
   const headers = accredited.filter(({ findingCode }) => findingCode in SECURITY_HEADER_COPY);
   const others = accredited.filter(({ findingCode }) => !(findingCode in SECURITY_HEADER_COPY));
-  const points: KeyPoint[] = [...others.map((finding) => pointOf(finding, selectNoticeState(report))), ...(headers.length > 0 ? [headersPoint(headers)] : [])];
+  const points: KeyPoint[] = [...others.map((finding) => pointOf(finding, report)), ...(headers.length > 0 ? [headersPoint(headers)] : [])];
   points.sort((left, right) => RANK[left.severity] - RANK[right.severity]);
   if (points.length === 0) {
     return { points: [], omitted: 0, nothing: nothingSentence(report) };
@@ -57,11 +58,9 @@ function headerCount(headers: readonly Finding[]): number {
   return headers.length;
 }
 
-function pointOf(finding: Finding, notice: NoticeState): KeyPoint {
+function pointOf(finding: Finding, report: PublicAuditReport): KeyPoint {
   const legal = finding.classification === "legal";
-  const text = finding.findingCode === "tracking_storage_before_choice"
-    ? TRACKING_BEFORE_CHOICE_BY_NOTICE[notice]
-    : KEY_POINT_BY_FINDING_CODE[finding.findingCode];
+  const text = textOf(finding, report);
   return {
     id: finding.findingId,
     severity: finding.severity,
@@ -70,6 +69,18 @@ function pointOf(finding: Finding, notice: NoticeState): KeyPoint {
     happens: text?.happens ?? getFindingTitle(finding),
     todo: text?.todo ?? (legal ? FALLBACK_TODO.legal : FALLBACK_TODO.technical),
   };
+}
+
+function textOf(finding: Finding, report: PublicAuditReport): KeyPointText | undefined {
+  if (finding.findingCode === "tracking_storage_before_choice") return TRACKING_BEFORE_CHOICE_BY_NOTICE[selectNoticeState(report)];
+  if (finding.findingCode === "tracking_storage_persists_after_reject") return PERSISTS_AFTER_REJECT(storageNoun(finding, report));
+  return KEY_POINT_BY_FINDING_CODE[finding.findingCode];
+}
+
+/** «cookies» solo si todas las filas observadas tras rechazar son cookies; si no está probado, «tecnologías». */
+function storageNoun(finding: Finding, report: PublicAuditReport): "cookies" | "tecnologías" {
+  const rows = report.evidence.filter((row) => finding.evidenceRefs.includes(row.evidenceRef) && row.phase === "rejected");
+  return rows.length > 0 && rows.every((row) => row.type === "cookie") ? "cookies" : "tecnologías";
 }
 
 function headersPoint(headers: readonly Finding[]): KeyPoint {
