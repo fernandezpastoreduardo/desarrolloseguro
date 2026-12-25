@@ -167,6 +167,9 @@ assert.match(worker, /DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED: \$\{DS_PUB
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED:-true\}/u);
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED:-true\}/u);
 assert.doesNotMatch(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED/u);
+// El localizador V2 se mide en el navegador (lo lanza el coordinador) y la limitación la publica el worker.
+assert.match(worker, /DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED:-true\}/u);
+assert.match(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED:-true\}/u);
 assert.doesNotMatch(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED/u);
 assert.match(processorAuditor, /AUDIT_ENABLED:\s*\$\{DEVELOPMENT_SECURITY_PROCESSOR_TRANSPARENCY_ENABLED:-false\}/u);
 assert.match(processorAuditor, /audit_jwt_private\.pem/u);

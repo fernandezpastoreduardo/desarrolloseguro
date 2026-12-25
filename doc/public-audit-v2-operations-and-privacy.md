@@ -29,6 +29,7 @@ recursos. Ausente equivale a `false` en el código.
 | `DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED` | Captura previa a elegir (snapshot y controles de consentimiento) en la observación del navegador; aún no cambia el informe (requiere navegador) | `false` | `true` |
 | `DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED` | Hechos de transporte (`transport_http_homepage`, HSTS) en el informe V2 (`public-audit-v2-worker-config.ts`). Solo `true` lo enciende | `false` | No definida (apagada) |
 | `DS_PUBLIC_AUDIT_V2_COOKIE_POLICY_READ_ENABLED` | Recogida de enlaces de la portada y lectura pasiva de la política de cookies dentro de la etapa de consentimiento (requiere navegador). Hasta la pieza 3b-5b solo se valida la bandera; no cambia el informe | `false` | `true` |
+| `DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED` | Localizador de consentimiento V2 (mide visibilidad y cobertura de los candidatos a rechazo). La necesitan el coordinador (la reenvía al navegador) y el worker (limitación de ambigüedad) | `false` | `true` (decisión 2026-12-25) |
 
 Puntos a tener en cuenta:
 
