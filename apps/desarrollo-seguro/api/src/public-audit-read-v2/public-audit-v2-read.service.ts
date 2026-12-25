@@ -121,7 +121,7 @@ function toHistoryEntry(report: PublicAuditPublishedReportV2): PublicAuditV2Hist
   const scoreV4 = report.scoreV4;
   const scoreV3 = report.scoreV3;
   const current = scoreV4 !== undefined || scoreV3 !== undefined || report.rubricVersion === "public-audit-rubric-v3" ||
-    report.rubricVersion === "public-audit-rubric-v4";
+    report.rubricVersion === "public-audit-rubric-v4" || report.rubricVersion === "public-audit-rubric-v5";
   return {
     reportId: report.reportId,
     hostname: report.hostname,

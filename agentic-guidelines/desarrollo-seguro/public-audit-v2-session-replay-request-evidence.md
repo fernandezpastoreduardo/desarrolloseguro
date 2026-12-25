@@ -8,7 +8,7 @@ Fuente: [`legal-dictamen-49-2026-12-25.md`](legal-dictamen-49-2026-12-25.md). Al
 | --- | --- | --- |
 | 1 | Anotación `documentedEndpoint`, texto de reserva en el informe, texto de la política | implementado |
 | 2 | Intento bloqueado conservado, decodificación del cuerpo y categorías | implementado |
-| 3 | Control P5, versión nueva de metodología, hallazgo y literal acreditado | pendiente |
+| 3 | Control P5, versión nueva de metodología, bloque del informe y literal acreditado | implementado |
 | 4 | Evidencia cifrada, purga y exclusión de copias | pendiente |
 
 ## Tramo 1 (implementado)
@@ -57,6 +57,61 @@ ve. No se ha verificado contra un sitio real.
 - Dimensiones: `UserAgent` 0, `Url` 1, `PageTitle` 3, `Language` 9, `Platform` 22. Métricas: ancho y alto de pantalla
   14 y 15.
 
+
+## Tramo 3: control P5 y «Metodología V4»
+
+### Versión
+
+Los informes nuevos usan `rubricVersion` `public-audit-rubric-v5`, nombre «Metodología V4» y `policyVersion`
+`public-audit-score-v4`. Son la nota única de [`public-audit-v2-single-score.md`](public-audit-v2-single-score.md) con un
+control más: **P5** (Privacidad), después de P4; 17 controles. Pesos, dimensiones, cobertura, redondeo y topes no
+cambian. Un informe `public-audit-rubric-v4` (16 controles, «Metodología V3») se lee y se valida como antes: no se
+recalcula, no admite P5 ni `clarityBeforeChoice`.
+
+### Datos publicados
+
+Campo opcional `clarityBeforeChoice`, solo en informes v5: `{ version: 1, loads: [...] }` con una entrada por cada carga
+limpia de la etapa de consentimiento que se pudo observar (una o dos): `{ requestObserved, categories }`.
+`categories` es `null` si no se leyó ningún cuerpo de envío; si no, los nombres de categoría (sin valores). Se omite si
+ninguna carga vio una petición a Clarity.
+
+### Estado de P5
+
+«Petición a Clarity» = fila antes de elegir de un tercero reconocido como Microsoft Clarity completada, o con
+`documentedEndpoint` (intento bloqueado), o una carga con `requestObserved`.
+
+| Caso | P5 | Resta | Texto |
+| --- | --- | --- | --- |
+| Sin petición a Clarity | no aplica | 0 | ninguno |
+| Dos cargas limpias, cada una con las cinco categorías | fallado | 50 | literal del intento |
+| Una sola carga, cargas discordantes, falta una categoría, cuerpo ilegible o sin cargas | no evaluado | 0 | literal de reserva |
+| Observación esencial fallida | no evaluado | 0 | como el resto de controles |
+
+El lector reproduce el estado y la resta de P5 desde `evidence` y `clarityBeforeChoice`; cualquier diferencia rechaza el
+informe. La resta es única por hecho, solo en Privacidad, sin tope global. No hay fila de evidencia compartida con P1–P4:
+P5 resta por envíos `POST` bloqueados antes de elegir, y las reglas de P1 a P4 solo consumen peticiones completadas o
+posteriores al rechazo. Por tanto se acumulan sin contar dos veces y no hace falta excluir filas. El almacenamiento
+previo (L1) y la persistencia tras rechazar (L2) siguen acumulando.
+
+### Presentación
+
+Bloque «Tratamiento previo a la elección» (no es un hallazgo de sanción ni lleva cuantías). Con P5 fallado muestra el
+literal del intento y:
+
+> Preceptos potencialmente aplicables: art. 22.2 LSSI; arts. 5.1.a, b y c y 6 RGPD; arts. 12 y 13 RGPD si la
+> información previa es insuficiente. Autoridad competente: AEPD.
+
+Con P5 no evaluado muestra solo el literal de reserva. Los informes anteriores conservan el aviso de reserva en la
+sección de estado del navegador, como en el tramo 1.
+
+No se crea una entrada en el catálogo de fuentes ni una consecuencia legal: el dictamen admite presentarlo como
+«tratamiento previo a la elección».
+
+### Pendiente del abogado
+
+- El literal del intento (provisional).
+- El literal de reserva dice «se observó una comunicación» también cuando lo observado es un intento bloqueado.
+- El nombre «Metodología V4».
 
 ## Notas para los tramos 3 y 4 (leídas en el código, 2026-12-25)
 

@@ -26,8 +26,8 @@ export const BROWSER_STATE_REJECTED_SECTION_ID = BROWSER_STATE_PHASE_COPY.reject
  * No pinta nada si el informe no trae evidencia de navegador de esa fase. Por defecto, el estado antes de elegir.
  */
 export function PublicAuditReportBrowserStateSection({
-  evidence, phase = "before_consent",
-}: { evidence: PublicAuditPublishedReportV2["evidence"]; phase?: BrowserStatePhase }) {
+  evidence, phase = "before_consent", clarityReserve = true,
+}: { evidence: PublicAuditPublishedReportV2["evidence"]; phase?: BrowserStatePhase; clarityReserve?: boolean }) {
   const model = buildBrowserStateModel(evidence, phase);
   if (model === null) return null;
   const copy = BROWSER_STATE_PHASE_COPY[phase];
@@ -46,7 +46,7 @@ export function PublicAuditReportBrowserStateSection({
         <p>{copy.intro} {BROWSER_STATE_PUBLISHED_NOTE}</p>
         <p>{BROWSER_STATE_UNRECOGNIZED_KEYS_NOTE}</p>
         <MeasurementNotes observedAt={model.observedAt} disclaimer={false} conditions={phase === "before_consent"} />
-        {phase === "before_consent" && observedClarityCommunicationBeforeChoice(evidence) && (
+        {clarityReserve && phase === "before_consent" && observedClarityCommunicationBeforeChoice(evidence) && (
           <p>{BROWSER_STATE_CLARITY_RESERVE_FACT}</p>
         )}
         <BrowserStateTotals counts={model.counts} />

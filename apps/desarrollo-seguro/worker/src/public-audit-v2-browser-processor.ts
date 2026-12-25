@@ -1,3 +1,5 @@
+import type { PublicAuditPublishedClarityBeforeChoiceV1 } from "@desarrolloseguro/core/public-audit-clarity-before-choice-v1";
+import { clarityBeforeChoiceOfLoads } from "./public-audit-v2-clarity-loads.js";
 import { markPublicAuditV2TransparencyWithoutMechanism } from "./public-audit-v2-transparency-reading.js";
 import { randomUUID } from "node:crypto";
 import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
@@ -204,6 +206,7 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
           ...(consent?.published === undefined ? {} : { consentStage: consent.published.consentStage }),
           ...(consent?.consentNotice === undefined ? {} : { consentNotice: consent.consentNotice }),
           ...(consent?.noticeOrderDiscordantBefore === true ? { noticeOrderDiscordantBefore: true } : {}),
+          ...(consent?.clarityBeforeChoice === undefined ? {} : { clarityBeforeChoice: consent.clarityBeforeChoice }),
           ...(consent?.visualEvidence === undefined ? {} : { visualAbsenceEvidence: consent.visualEvidence.absence }),
           ...(consent?.published === undefined ? {} : { nonExemptCookiesBeforeChoice: consent.published.nonExemptCookiesBeforeChoice }),
           ...(consent === undefined ? {} : { consentDiagnosis: consent.diagnosis }),
@@ -265,6 +268,8 @@ type ObservedConsentStage = {
   /** Hecho medido «aviso de consentimiento visible al entrar». Ausente si la sonda no estaba encendida. */
   readonly consentNotice?: PublicAuditPublishedConsentNoticeV2;
   readonly noticeOrderDiscordantBefore?: boolean;
+  /** Lo leído de Microsoft Clarity en las dos cargas limpias (dictamen 49). */
+  readonly clarityBeforeChoice?: PublicAuditPublishedClarityBeforeChoiceV1;
   /** Recortes de las dos cargas sin aviso. */
   readonly visualEvidence?: CollectedVisualEvidence;
   readonly published?: {
@@ -325,12 +330,14 @@ async function observeConsentStage(
   const visualEvidence = dependencies.sealVisualEvidence !== undefined && consentNotice?.visible === "no" && consentNotice.loadsAgree
     ? collectVisualEvidence([consentLoads.loads[0].browser, consentLoads.loads[1].browser])
     : undefined;
+  const clarityBeforeChoice = clarityBeforeChoiceOfLoads(consentLoads.loads.map(({ browser }) => browser));
   if (dependencies.readCookiePolicy === undefined) {
     return {
       phaseCode: "partial",
       ...(visualEvidence === undefined ? {} : { visualEvidence }),
       ...(consentNotice === undefined ? {} : { consentNotice }),
       ...(noticeOrderDiscordantBefore ? { noticeOrderDiscordantBefore } : {}),
+      ...(clarityBeforeChoice === undefined ? {} : { clarityBeforeChoice }),
       diagnosis: { codes: consentStageCodesOf({ loads: consentLoads.loads, policyFailed: false, diagnostic: null }), decision: null },
     };
   }
@@ -347,6 +354,7 @@ async function observeConsentStage(
     ...(visualEvidence === undefined ? {} : { visualEvidence }),
     ...(consentNotice === undefined ? {} : { consentNotice }),
     ...(noticeOrderDiscordantBefore ? { noticeOrderDiscordantBefore } : {}),
+    ...(clarityBeforeChoice === undefined ? {} : { clarityBeforeChoice }),
     published: { consentStage: decision.consentStage, nonExemptCookiesBeforeChoice: decision.nonExemptCookiesBeforeChoice },
     diagnosis: {
       codes: consentStageCodesOf({ loads: consentLoads.loads, policyFailed: decision.policyFailed, diagnostic: decision.diagnostic }),

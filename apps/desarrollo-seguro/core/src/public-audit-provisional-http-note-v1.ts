@@ -5,6 +5,8 @@
  * Función pura: solo decide si el aviso aplica y fija su literal aprobado. No recalcula la nota ni cambia el tope.
  */
 
+import { isPublicAuditSingleScoreRubricVersion } from "./public-audit-single-score-v1.js";
+
 /** Tope de nota que el aviso explica. Coincide con el tope de `https_redirect_missing` (dictamen #21 D). */
 export const PUBLIC_AUDIT_PROVISIONAL_HTTP_NOTE_CAP_V1 = 50;
 
@@ -59,8 +61,8 @@ export function evaluatePublicAuditProvisionalHttpNoteV1(input: ProvisionalHttpN
 
 /** Evaluación directa sobre un informe publicado (web y API usan la misma regla). */
 export function evaluatePublicAuditProvisionalHttpNoteForReportV1(report: ProvisionalHttpNoteReportInput): boolean {
-  // La nota única (rúbrica V4) ya marca ella misma lo provisional y se muestra (dictamen 40 P5): sin aviso aparte.
-  if (report.rubricVersion === "public-audit-rubric-v4") return false;
+  // La nota única (rúbricas V4 y V5) ya marca ella misma lo provisional y se muestra (dictamen 40 P5): sin aviso aparte.
+  if (isPublicAuditSingleScoreRubricVersion(report.rubricVersion)) return false;
   return evaluatePublicAuditProvisionalHttpNoteV1({
     essentialObservationStatus: report.coverage.essentialObservationStatus,
     findings: report.findings,

@@ -3,6 +3,7 @@
  * se observó a «superado», «fallado», «no evaluado» o «no aplica», con su resta, y reúne los topes acreditados. No calcula
  * ninguna nota: eso es `assessPublicAuditSingleScoreV1` (core), que recibe directamente lo que devuelve este módulo.
  */
+import type { PublicAuditClarityP5VerdictV1 } from "@desarrolloseguro/core/public-audit-clarity-before-choice-v1";
 import type { PublicAuditFindingV1 } from "@desarrolloseguro/core";
 import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
 import { performanceDimensionV3 } from "@desarrolloseguro/core/public-audit-performance-dimension-v3";
@@ -60,6 +61,8 @@ export type PublicAuditSingleScoreControlsInput = {
   /** Entradas explícitas de los topes (dictamen 44). */
   readonly noticeVisualEvidencePerLoad: boolean;
   readonly concordantRejections: number;
+  /** Control P5 (dictamen 49), decidido por la misma regla que aplica el lector. */
+  readonly clarity: PublicAuditClarityP5VerdictV1;
   readonly performanceMeasurements?: readonly PublicAuditPerformanceMeasurementV1[];
   /** Resultado de la dimensión de seguridad. Ausente (bandera apagada o sin medición): C1 a C6 no evaluados. */
   readonly security?: Pick<SecurityDimensionResultV1, "evaluation" | "controls" | "tlsCap">;
@@ -86,6 +89,7 @@ export function buildPublicAuditSingleScoreControls(
   const deductions = publicAuditSingleScoreRuleDeductionsV1(input.factGroups, input.rubricGroups, input);
   const verdicts = failedObservation ? new Map<PublicAuditSingleScoreControlIdV1, Verdict>() : new Map<PublicAuditSingleScoreControlIdV1, Verdict>([
     ...PRIVACY_LEGAL_CONTROL_IDS_V3.map((id) => [id, privacyLegalVerdict(id, input, deductions.get(id))] as const),
+    ["P5", input.clarity],
     ...securityVerdicts(input),
     ["R1", performanceVerdict(input.performanceMeasurements)],
   ]);

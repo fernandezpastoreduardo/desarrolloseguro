@@ -1,3 +1,4 @@
+import type { PublicAuditPublishedClarityBeforeChoiceV1 } from "@desarrolloseguro/core/public-audit-clarity-before-choice-v1";
 import {
   parsePublicAuditPublishedReportV2,
   publishDeterministicMeasurementsV1,
@@ -41,13 +42,13 @@ const INPUT_KEYS = [
   "dataFlows", "legalConsequences", "diagnostics", "limitations", "summaryCode", "facts", "scoreSignals",
 ];
 /** Campos opcionales de la entrada: su ausencia deja el informe exactamente igual que antes. */
-const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "securityDimension", "visualAbsenceEvidence", "transparencyMeasurement"];
+const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "securityDimension", "visualAbsenceEvidence", "transparencyMeasurement", "clarityBeforeChoice"];
 const ASSISTED_ANALYSIS_NOT_AVAILABLE = "assisted_analysis_not_available";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
 export type PublicAuditReportScoreSignalsV2 = Pick<PublicAuditSingleScoreControlsInput,
   "measured" | "afterRejectObserved" | "nonExemptCookiesBeforeChoice" | "installedBeforeChoiceWithheld" | "noticeOrderDiscordantBefore" |
-  "noticeVisualEvidencePerLoad" | "concordantRejections" | "security" | "tlsCapEligibleFindingIds">;
+  "noticeVisualEvidencePerLoad" | "concordantRejections" | "security" | "tlsCapEligibleFindingIds" | "clarity">;
 
 export type PublicAuditReportAssemblerV2Input = {
   reportId: string;
@@ -74,6 +75,8 @@ export type PublicAuditReportAssemblerV2Input = {
   visualAbsenceEvidence?: PublicAuditVisualAbsenceEvidenceV1;
   /** Nota propia de la dimensión de seguridad. Ausente: el informe no lleva `securityDimension`. */
   securityDimension?: PublicAuditPublishedSecurityDimensionV1;
+  /** Lo leído de Microsoft Clarity en las cargas limpias (dictamen 49). Ausente: ninguna carga lo vio. */
+  clarityBeforeChoice?: PublicAuditPublishedClarityBeforeChoiceV1;
   /** Lo observado que la lista de controles de la nota única necesita y el informe no lleva. */
   scoreSignals: PublicAuditReportScoreSignalsV2;
   /** Transparencia, peso cero. Ausente: el informe no la lleva. */
@@ -182,6 +185,7 @@ export function assemblePublicAuditReportV2(
         ? {}
         : { visualEvidence: publishVisualEvidenceV1(input.visualAbsenceEvidence) }),
       ...(input.transparencyMeasurement === undefined ? {} : { transparencyMeasurement: input.transparencyMeasurement }),
+      ...(input.clarityBeforeChoice === undefined ? {} : { clarityBeforeChoice: input.clarityBeforeChoice }),
     };
     const context: PublicAuditPublishedReportV2Context = {
       run,
