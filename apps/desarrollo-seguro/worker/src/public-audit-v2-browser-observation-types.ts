@@ -1,4 +1,4 @@
-import { PRIVACY_BROWSER_BUDGET } from "@desarrolloseguro/core";
+import { PRIVACY_BROWSER_BUDGET, type PublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import type { NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
 import type { PublicAuditV2RejectAmbiguityDetail } from "./public-audit-v2-consent-reject-ambiguity.js";
 import type { PublicAuditV2LiPanelReading } from "./public-audit-v2-li-options-types.js";
@@ -90,6 +90,11 @@ export type PublicAuditV2BrowserObservation = {
    */
   unreadEntries?: number;
   /**
+   * Solo en "observed" y solo la pone el coordinador: faltan las estadísticas del proxy de egreso, así que no consta que
+   * no cortara la carga. Ver `public-audit-v2-unverified-egress.ts`.
+   */
+  egressUnverified?: true;
+  /**
    * Solo en "failed" con navegación sin respuesta HTTP: causa interna cerrada que el ejecutor transporta al worker
    * para el diagnóstico interno. Nunca forma parte del informe publicado.
    */
@@ -109,6 +114,8 @@ export type PublicAuditV2BrowserObservation = {
    * visible antes de elegir (F0). Solo semántica y estado; nunca etiquetas, textos ni valores.
    */
   legitimateInterestOptions?: PublicAuditV2LiPanelReading;
+  /** Solo en "observed" y si se pidió: medición de Transparencia. Contrato cerrado de core, solo estados y recuentos. */
+  transparency?: PublicAuditTransparencyMeasurementV1;
   /**
    * Solo en "observed": captura previa a elegir para la etapa de consentimiento (T2b, tarea 1). Snapshot acotado y nodos de
    * control de la carga. Ausente en cualquier otro caso. Nunca se publica: solo alimenta la etapa.

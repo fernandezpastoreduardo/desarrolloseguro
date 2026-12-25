@@ -7,6 +7,15 @@ describe("recognizeSessionCookieV1", () => {
     expect(recognizeSessionCookieV1("ASP.NET_SessionId")?.purpose).toBe("session");
     expect(recognizeSessionCookieV1("wordpress_logged_in_abc")?.purpose).toBe("authentication");
   });
+  // Comprobadas el 2026-12-25: su documentación no dice que la cookie se llame así.
+  it.each(["_rails_session", "CFTOKEN"])("%s sin fuente oficial no se reconoce", (name) => {
+    expect(recognizeSessionCookieV1(name)).toBeNull();
+  });
+  it.each(["PHPSESSID", "ASP.NET_SessionId", ".ASPXAUTH", "JSESSIONID", "connect.sid", "sessionid", "_session_id", "CFID",
+    "laravel_session", "express:sess", "SESSION", "wordpress_logged_in_a", "wordpress_sec_a", "wp_woocommerce_session_a", "SESSa", "SSESSa"])(
+    "%s cita una página que la nombra", (name) => {
+      expect(recognizeSessionCookieV1(name)?.source).not.toMatch(/apis\/security|guides\.rubyonrails|laravel\.com\/docs|drupal\.org\/docs|woocommerce\.com\/document\/cookies/u);
+    });
   it("no reconoce cookies desconocidas ni el prefijo solo", () => {
     expect(recognizeSessionCookieV1("ServerID")).toBeNull();
     expect(recognizeSessionCookieV1("__RequestVerificationToken")).toBeNull();

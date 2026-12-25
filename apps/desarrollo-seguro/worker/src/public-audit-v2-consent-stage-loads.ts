@@ -138,6 +138,7 @@ export function consentStageLoadOf(observation: PublicAuditV2BrowserObservation)
     browser: observation,
     snapshot: readable?.snapshot,
     controlNodes: readable?.controlNodes ?? [],
+    ...(readable?.floatingCookieNotice === true ? { floatingCookieNotice: true as const } : {}),
     cleanProfile: true,
     passiveObservation: true,
     storageReadComplete: observation.status === "observed" && observation.unreadEntries === 0,

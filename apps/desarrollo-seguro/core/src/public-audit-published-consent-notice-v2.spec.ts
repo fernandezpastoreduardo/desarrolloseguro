@@ -22,6 +22,30 @@ describe("published consent notice V2 field", () => {
     expect(parseOptionalPublishedConsentNoticeV2({ consentNotice: undetermined }).consentNotice).toEqual(undetermined);
   });
 
+  it("accepts the optional first-layer offer: literal buttons, declared partners and per-purpose reject in Configure", () => {
+    const offer = {
+      ...yes, options: ["accept", "configure", "pay"],
+      buttons: [{ option: "pay", label: "Pagar y rechazar" }, { option: "accept", label: "Aceptar todas" }, { option: "configure", label: "Configurar" }],
+      declaredPartners: 889, purposeRejectInConfigure: true,
+    };
+    expect(parseOptionalPublishedConsentNoticeV2({ consentNotice: offer }).consentNotice).toEqual(offer);
+  });
+
+  it.each([
+    ["buttons without visible notice", { ...no, buttons: [{ option: "accept", label: "Aceptar" }] }],
+    ["buttons whose options differ from options", { ...yes, buttons: [{ option: "accept", label: "Aceptar" }] }],
+    ["empty label", { ...yes, buttons: ["accept", "reject", "configure"].map((option) => ({ option, label: "" })) }],
+    ["label with markup", { ...yes, buttons: ["accept", "reject", "configure"].map((option) => ({ option, label: "<b>x</b>" })) }],
+    ["label too long", { ...yes, buttons: ["accept", "reject", "configure"].map((option) => ({ option, label: "x".repeat(61) })) }],
+    ["button with extra key", { ...yes, buttons: ["accept", "reject", "configure"].map((option) => ({ option, label: "x", url: "u" })) }],
+    ["partners zero", { ...yes, declaredPartners: 0 }],
+    ["partners fractional", { ...yes, declaredPartners: 1.5 }],
+    ["partners without notice", { ...no, declaredPartners: 5 }],
+    ["purposeRejectInConfigure false", { ...yes, purposeRejectInConfigure: false }],
+  ])("rejects an incoherent offer: %s", (_name, consentNotice) => {
+    expect(() => parseOptionalPublishedConsentNoticeV2({ consentNotice })).toThrow("invalid_public_audit_published_consent_notice_v2");
+  });
+
   it.each([
     ["extra key", { ...yes, text: "Aceptar" }],
     ["missing key", Object.fromEntries(Object.entries(yes).filter(([key]) => key !== "loadsAgree"))],

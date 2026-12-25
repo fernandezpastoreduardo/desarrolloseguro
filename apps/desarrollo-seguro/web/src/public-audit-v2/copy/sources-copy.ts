@@ -9,7 +9,6 @@ export const SOURCES_COPY = {
   empty: "No se registraron fuentes externas para este informe.",
   openSource: "Abrir fuente",
   externalNotice: "Sitio externo: se abre fuera de DesarrolloSeguro.org.",
-  otherReports: (hostname: string) => `Ver otros informes de ${hostname}`,
 } as const;
 
 export const SOURCE_KIND_LABEL: Readonly<Record<SourceKind, string>> = {

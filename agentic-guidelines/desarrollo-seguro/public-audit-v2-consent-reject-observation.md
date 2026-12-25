@@ -240,10 +240,79 @@ Coste: hasta unos 5 s más en sitios sin control de rechazo.
 El snapshot del aviso retira la etiqueta de un control de rechazo que no se renderiza: no se ofrece a quien visita y no
 impide publicar `consent_reject_option_not_located`.
 
-### Pendiente de decisión (no implementado)
+### Aviso casero sin rechazo
 
-Vocabulario en catalán y rechazo en segunda capa (un segundo clic). Hasta entonces, un aviso en catalán sin identificador
-conocido y un rechazo detrás de «Configurar» se concluyen como sin opción en la primera capa.
+Para publicar que **hay** aviso (y por tanto que no ofrece la opción) basta también un aviso casero reconocido por tres
+señales a la vez, nunca por una: posición fija, pegada o superpuesta; texto propio sobre cookies o privacidad sin campos que
+rellenar; y al menos un botón (si solo habla de privacidad, de aceptar, rechazar o configurar). Se lee en el documento
+principal, el shadow DOM abierto y los marcos flotantes, con el catálogo de señales que comparte con la sonda de aviso
+visible (`public-audit-v2-notice-signals.ts`). No cambia la decisión de la etapa de consentimiento. Un aviso
+casero que no flota no se detecta por esta vía.
+
+### Segunda capa (tras `DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED`, apagada por defecto)
+
+Con esa bandera y la del localizador V2 encendidas, si no hay rechazo en el documento ni en los marcos, se hace un único clic de apertura y se repite la
+búsqueda. El clic exige: nombre de la lista cerrada del dictamen 39 §4 o su traducción, rol `button` o `link`, contenedor de
+consentimiento (Q13) y que sea el único candidato. Traducciones de apertura (decisión de la central de 2026-12-25, para
+revisión): Configura; Personalitza; Personalitzar; Gestionar galetes; Gestionar preferències; Preferències; Ajustos de
+privacitat; Configuració de privacitat; Xestionar cookies; Xestionar preferencias; Axustes de privacidade; Configuración de
+privacidade; Konfiguratu; Pertsonalizatu; Cookieak kudeatu; Kudeatu cookieak; Hobespenak kudeatu; Kudeatu hobespenak;
+Hobespenak; Pribatutasun-ezarpenak; Pribatutasun ezarpenak; Pribatutasunaren konfigurazioa.
+
+En la segunda capa solo se pulsa un rechazo global explícito (contiene «todo/todas» o su traducción, o es el identificador de
+rechazo total de un CMP conocido). También son globales, por coincidencia exacta, «Solo necesarias», «Solo las necesarias»,
+«Solo cookies necesarias», «Continuar sin aceptar» y sus traducciones; Además, toda combinación de solo/únicamente + (nada, «las», «cookies» o «las cookies») +
+necesarias/esenciales/imprescindibles y sus traducciones a ca, gl, eu, en, fr y pt, generadas en
+`public-audit-v2-consent-only-necessary.ts` («técnicas» y «funcionales» no). «Guardar» y «Confirmar mi selección» nunca se pulsan. El diagnóstico `second_layer_reject_clicked` guarda
+la expresión del vocabulario pulsada. Cualquier otro rechazo («Rechazar») solo se pulsa si no hay ningún control por finalidad (casilla, radio, selector o interruptor) en el documento. En los demás casos, y si el rechazo aparece en
+un marco, queda `control_ambiguous` sin clic. Nunca se acepta ni se paga. Si la apertura no se aplica o es incierta, se
+informa como `click_not_applied` o `click_uncertain`. Con la bandera apagada no hay clic de apertura. La apertura no se busca
+en marcos ni en shadow DOM.
+
+### Vocabulario traducido (para revisión)
+
+Decisión de la central de 2026-12-25: traducción directa de las expresiones de botones aprobadas en castellano a
+catalán/valenciano, gallego y euskera, y repaso de inglés, francés y portugués. El texto de «cookies» de un aviso admite
+además «galetes». Fuente: `public-audit-v2-consent-translations.ts`.
+
+- **Rechazar (ca):** Rebutjar; Rebutja; Rebutjar tot; Rebutja-ho tot; Rebutjar-ho tot; Rebutjar totes; Rebutja-les totes; Rebutjar totes les galetes; Rebutja totes les galetes; Rebutjar totes les cookies; Rebutjar galetes; Rebutjar les galetes; Rebutja les galetes; Rebutjar cookies; Rebutjar opcionals; Rebutjar galetes opcionals; Rebutjar les galetes opcionals; Denega; Denegar tot; Denegar-ho tot; No accepto; No accepte; Només necessàries; Només les necessàries; Només galetes necessàries; Només les galetes necessàries; Només cookies necessàries; Només galetes essencials; Només cookies essencials; Rebutjar no essencials; Rebutjar les no essencials; Continuar sense acceptar; Continua sense acceptar.
+- **Rechazar (gl):** Rexeitar; Rexeitar todo; Rexeitar todas; Rexeitar todas as cookies; Rexeitar cookies; Rexeitar as cookies; Rexeitar opcionais; Rexeitar cookies opcionais; Non acepto; Só necesarias; Só as necesarias; Só cookies necesarias; Só cookies esenciais; Rexeitar non esenciais; Continuar sen aceptar.
+- **Rechazar (eu):** Ukatu; Baztertu; Dena ukatu; Dena baztertu; Guztiak ukatu; Guztiak baztertu; Ukatu guztiak; Baztertu guztiak; Cookie guztiak ukatu; Cookie guztiak baztertu; Cookieak ukatu; Cookieak baztertu; Cookie-ak ukatu; Aukerakoak baztertu; Aukerako cookieak ukatu; Aukerako cookieak baztertu; Ez dut onartzen; Beharrezkoak soilik; Beharrezkoak bakarrik; Soilik beharrezkoak; Beharrezko cookieak soilik; Funtsezko cookieak soilik; Funtsezkoak ez direnak baztertu; Onartu gabe jarraitu; Jarraitu onartu gabe.
+- **Rechazar (en):** Reject cookies; Reject optional; Reject optional cookies; Reject non-essential; Reject non-essential cookies; Only necessary cookies; Necessary cookies only; Essential cookies only; Only essential; I do not accept; I don't accept; I don’t accept.
+- **Rechazar (fr):** Refuser tous les cookies; Tout refuser les cookies; Refuser les cookies optionnels; Refuser les optionnels; Je n'accepte pas; Je n’accepte pas; Uniquement nécessaires; Uniquement les nécessaires; Cookies nécessaires uniquement; Uniquement les cookies essentiels; Refuser les non essentiels.
+- **Rechazar (pt):** Rejeitar todas; Rejeitar cookies; Rejeitar opcionais; Rejeitar cookies opcionais; Recusar todos; Negar; Negar tudo; Não aceito; Só necessários; Apenas os necessários; Apenas cookies necessários; Apenas cookies essenciais; Rejeitar não essenciais.
+- **Aceptar (ca):** Acceptar; Accepta; Acceptar tot; Acceptar-ho tot; Accepta-ho tot; Acceptar totes; Accepta-les totes; Acceptar totes les galetes; Acceptar totes les cookies; Acceptar galetes; Acceptar les galetes; Acceptar cookies; Accepto; Accepte; Accepto totes les galetes; Acceptar i continuar; Permetre totes; Permetre totes les galetes; Permetre galetes; Acceptar i tancar.
+- **Aceptar (gl):** Aceptar todas as cookies; Acepto todas as cookies; Aceptar e continuar; Permitir todas as cookies; Aceptar e pechar.
+- **Aceptar (eu):** Onartu; Dena onartu; Guztiak onartu; Onartu guztiak; Cookie guztiak onartu; Cookieak onartu; Onartzen dut; Cookie guztiak onartzen ditut; Onartu eta jarraitu; Guztiak baimendu; Cookie guztiak baimendu; Cookieak baimendu; Baimendu; Onartu eta itxi.
+- **Aceptar (en):** I accept all cookies; Accept and close; Allow; Consent.
+- **Aceptar (fr):** Accepter; Tout accepter; Accepter tout; Accepter tous les cookies; Accepter les cookies; J'accepte; J’accepte; J'accepte tous les cookies; Accepter et continuer; Accepter et fermer; Tout autoriser; Autoriser tous les cookies; Autoriser les cookies.
+- **Aceptar (pt):** Aceitar; Aceitar tudo; Aceitar todos; Aceitar todas; Aceitar todos os cookies; Aceitar cookies; Aceito; Aceito todos os cookies; Aceitar e continuar; Aceitar e fechar; Permitir todos; Permitir todos os cookies.
+- **Configurar (ca):** Configura; Configurar galetes; Configurar les galetes; Configurar preferències; Configuració de galetes; Configuració de cookies; Gestionar galetes; Gestionar les galetes; Gestionar preferències; Gestionar consentiment; Administrar galetes; Personalitzar; Personalitzar galetes; Preferències; Preferències de galetes; Ajustos; Ajustos de galetes.
+- **Configurar (gl):** Configurar as cookies; Xestionar cookies; Xestionar as cookies; Xestionar preferencias; Xestionar consentimento; Axustes; Axustes de cookies.
+- **Configurar (eu):** Konfiguratu; Cookieak konfiguratu; Hobespenak konfiguratu; Cookieen konfigurazioa; Cookieak kudeatu; Hobespenak kudeatu; Baimena kudeatu; Pertsonalizatu; Cookieak pertsonalizatu; Hobespenak; Cookie-hobespenak; Ezarpenak; Cookie-ezarpenak.
+- **Configurar (fr):** Configurer; Configurer les cookies; Paramétrer; Paramétrer les cookies; Personnaliser; Gérer les cookies; Gérer les préférences; Préférences; Paramètres; Paramètres des cookies.
+- **Configurar (pt):** Gerir cookies; Gerenciar cookies; Gerir preferências; Preferências; Definições; Definições de cookies; Configurações de cookies.
+- **Guardar preferencias (ca):** Desar preferències; Desa les preferències; Desar configuració; Desar selecció; Guardar preferències; Confirmar selecció.
+- **Guardar preferencias (gl):** Gardar preferencias; Gardar configuración; Gardar selección.
+- **Guardar preferencias (eu):** Hobespenak gorde; Gorde hobespenak; Konfigurazioa gorde; Hautaketa gorde; Hautaketa berretsi.
+- **Guardar preferencias (fr):** Enregistrer les préférences; Enregistrer la configuration; Enregistrer la sélection; Confirmer la sélection.
+- **Guardar preferencias (pt):** Guardar preferências; Salvar preferências; Guardar definições; Guardar seleção; Confirmar seleção.
+- **Ambiguo (ca):** D'acord; D’acord.
+- **Ambiguo (gl):** De acordo.
+- **Ambiguo (eu):** Ados.
+- **Ambiguo (en):** Okay.
+- **Ambiguo (fr):** D'accord; D’accord.
+- **Informativo (ca):** Entesos; Entès; Continuar navegant.
+- **Informativo (eu):** Ulertuta; Nabigatzen jarraitu.
+- **Informativo (en):** Got it; Understood; Continue browsing.
+- **Informativo (fr):** J'ai compris; J’ai compris; Continuer la navigation.
+- **Informativo (pt):** Entendi; Continuar a navegar.
+- **Cerrar (ca):** Tancar; Tanca.
+- **Cerrar (gl):** Pechar.
+- **Cerrar (eu):** Itxi.
+- **Cerrar (en):** Close.
+- **Cerrar (fr):** Fermer.
+- **Cerrar (pt):** Fechar.
 
 ## Estado y limitaciones conocidas (paso 1 implementado, 2026-12-18)
 

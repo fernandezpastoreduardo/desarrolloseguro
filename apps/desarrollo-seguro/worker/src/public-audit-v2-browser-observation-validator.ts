@@ -1,3 +1,4 @@
+import { parsePublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import {
   PUBLIC_AUDIT_V2_COOKIELESS_COMPLETED_PROOFS,
   PUBLIC_AUDIT_V2_COOKIELESS_PROOFS,
@@ -22,6 +23,7 @@ import { isPublicAuditV2ControlActionCause } from "./public-audit-v2-browser-obs
  * solo indican qué regla de forma falló, para que el diagnóstico sea suficiente y seguro.
  */
 export const OBSERVATION_ISSUE_CODES = [
+  "observation_transparency_invalid",
   "observation_shape_invalid",
   "observation_status_invalid",
   "observation_failure_code_invalid",
@@ -75,6 +77,8 @@ const STORAGE_KEYS = ["storageKind", "keyName", "hostname"] as const;
  */
 const OBSERVATION_OPTIONAL_KEYS = [
   "navigationCauseCode", "afterReject", "cookielessIdentifier", "legitimateInterestOptions", "consentStageCapture", "unreadEntries", "loadHungThirdParty",
+  "egressUnverified",
+  "transparency",
 ] as const;
 const LI_OPTION_KEYS = ["semantics", "state"] as const;
 const COOKIELESS_KEYS = ["status", "completedProofs", "providers"] as const;
@@ -113,6 +117,8 @@ export type ObservationValidationOptions = {
   legitimateInterestRequested?: boolean;
   /** Se pidió la captura previa a elegir (tarea 2 de T2b): una observación observada debe traerla. */
   consentStageRequested?: boolean;
+  /** Se pidió Transparencia: una observación observada debe traerla. */
+  transparencyRequested?: boolean;
 };
 
 /**
@@ -146,6 +152,10 @@ export function observationIssues(
   if (Object.hasOwn(value, "unreadEntries") && (!Number.isSafeInteger(value.unreadEntries) || (value.unreadEntries as number) < 0)) {
     issues.add("observation_unread_entries_invalid");
   }
+  if (Object.hasOwn(value, "egressUnverified") &&
+      (value.egressUnverified !== true || status !== "observed" || pageLoad !== "incomplete")) {
+    issues.add("observation_shape_invalid");
+  }
   checkPageLoad(status, pageLoad, pendingRequestCount, issues);
   if (Object.hasOwn(value, "loadHungThirdParty") && (value.loadHungThirdParty !== true || status !== "observed" || pageLoad !== "incomplete")) {
     issues.add("observation_page_load_inconsistent");
@@ -155,6 +165,7 @@ export function observationIssues(
   checkCookieless(value, status, cookielessRequested, issues);
   checkLegitimateInterest(value, status, legitimateInterestRequested, issues);
   checkConsentStageCapture(value, status, consentStageRequested, issues);
+  checkTransparency(value, status, options?.transparencyRequested === true, issues);
 
   checkList(cookies, MAX_COOKIES, "cookies", isCookie, issues);
   checkList(webStorage, MAX_STORAGE_KEYS, "web_storage", isStorageEntry, issues);
@@ -254,6 +265,20 @@ function checkConsentStageCapture(
     return;
   }
   for (const issue of consentStageCaptureIssues(value.consentStageCapture)) issues.add(issue);
+}
+
+/** `transparency` solo en observaciones observadas, con la forma cerrada de core: ningún campo de más puede cruzar. */
+function checkTransparency(value: Record<string, unknown>, status: unknown, requested: boolean, issues: Set<ObservationIssueCode>): void {
+  if (!Object.hasOwn(value, "transparency")) {
+    if (requested && status === "observed") issues.add("observation_transparency_invalid");
+    return;
+  }
+  try {
+    if (!requested || status !== "observed") throw new Error("unexpected");
+    parsePublicAuditTransparencyMeasurementV1(value.transparency);
+  } catch {
+    issues.add("observation_transparency_invalid");
+  }
 }
 
 /** Forma de una lectura del panel LI: `measured` con opciones cerradas, o `not_evaluable` con motivo cerrado. */

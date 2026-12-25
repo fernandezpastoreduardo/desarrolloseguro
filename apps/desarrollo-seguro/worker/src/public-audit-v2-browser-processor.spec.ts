@@ -4,6 +4,7 @@ import type { ScanCheck } from "@desarrolloseguro/persistence";
 import { isPublicAuditV2ProgressCode, isPublicAuditV2ProgressStage } from "@desarrolloseguro/core";
 import { createPrivacyTrackerSeed } from "./privacy-tracker-seed.js";
 import { createPublicAuditV2BrowserProcessor } from "./public-audit-v2-browser-processor.js";
+import { PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1 } from "@desarrolloseguro/core";
 import { NAVIGATION_CAUSE_CODES } from "./public-audit-v2-browser-navigation-cause.js";
 import {
   PublicAuditV2BrowserContractError,
@@ -13,7 +14,8 @@ import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-
 import type { PublicAuditV2BrowserObserveOptions } from "./public-audit-v2-browser-coordinator-client.js";
 import { PublicAuditV2ProgressSequenceError } from "./public-audit-v2-progress-sequence.js";
 import { createPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
-import type { PublicAuditProcessorClaimV2 } from "./public-audit-worker-loop-v2.js";
+import { parseProcessorResult, type PublicAuditProcessorClaimV2 } from "./public-audit-worker-loop-v2.js";
+import { createVisualEvidenceSealer } from "./public-audit-visual-evidence-seal.js";
 import { networkRunner, withNetworkPhases } from "./public-audit-v2-network-runner-fixtures.js";
 
 const CLAIM: PublicAuditProcessorClaimV2 = {
@@ -65,8 +67,10 @@ function processor(options: {
   consentLocatorV2Enabled?: boolean;
   legitimateInterestOptions?: boolean;
   consentStage?: boolean;
+  transparency?: boolean;
   readCookiePolicy?: (input: unknown) => Promise<unknown>;
   measurePerformance?: () => Promise<never>;
+  sealVisualEvidence?: Parameters<typeof createPublicAuditV2BrowserProcessor>[0]["sealVisualEvidence"];
   onActivity?: () => void;
   observe?: (targetUrl: string, signal: AbortSignal, options: { afterReject: boolean; consentStage?: boolean }) => Promise<PublicAuditV2BrowserObservation>;
 }) {
@@ -83,8 +87,10 @@ function processor(options: {
     ...(options.consentLocatorV2Enabled === undefined ? {} : { consentLocatorV2Enabled: options.consentLocatorV2Enabled }),
     legitimateInterestOptions: options.legitimateInterestOptions,
     consentStage: options.consentStage,
+    transparency: options.transparency,
     ...(options.readCookiePolicy === undefined ? {} : { readCookiePolicy: options.readCookiePolicy as never }),
     ...(options.measurePerformance === undefined ? {} : { measurePerformance: options.measurePerformance }),
+    ...(options.sealVisualEvidence === undefined ? {} : { sealVisualEvidence: options.sealVisualEvidence }),
     ...(options.onActivity === undefined ? {} : { onActivity: options.onActivity }),
     catalog: CATALOG,
     onProgress,
@@ -96,10 +102,81 @@ function processor(options: {
 
 const signal = () => new AbortController().signal;
 
+/** Dos cargas de consentimiento sin aviso: las tecnologías previas son un hallazgo (dictamen 45). */
+const NO_NOTICE_CAPTURE = {
+  snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document" as const, nodes: [] }] },
+  controlNodes: [],
+  noticeProbe: { status: "read" as const, observedMs: 6000, firstVisibleMs: null, withoutScrolling: null, options: [], unclassifiedOverlay: false, cookieFirstSeen: [] },
+};
+/** Dos cargas con aviso visible a los 800 ms y la cookie de analítica vista después (dictamen 44: tecnologías tras el aviso). */
+const NOTICE_THEN_COOKIE_CAPTURE = {
+  ...NO_NOTICE_CAPTURE,
+  noticeProbe: {
+    status: "read" as const, observedMs: 6000, firstVisibleMs: 800, withoutScrolling: true, options: ["accept" as const, "reject" as const],
+    unclassifiedOverlay: false, cookieFirstSeen: [{ name: "_sa", domain: "stats.example.net", atMs: 1500 }],
+  },
+};
+const NO_NOTICE_CONSENT = {
+  consentStage: true as const,
+  readCookiePolicy: async () => ({ status: "not_read", reason: "not_found" }),
+};
+const ACTIVE_F0 = { status: "measured" as const, options: [{ semantics: "direct" as const, state: "active" as const }] };
+
+describe("evidencia visual de la ausencia de aviso", () => {
+  const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9]).toString("base64");
+  const visualEvidence = (equivalentLayer: boolean) => ({
+    url: "https://example.org/", capturedAt: OBSERVED_AT, equivalentLayer,
+    images: [{ region: "bottom" as const, jpegBase64: JPEG }, { region: "center" as const, jpegBase64: JPEG }],
+  });
+  const run = async (options: { seal: boolean; equivalentLayer?: boolean; images?: boolean }) => {
+    const { instance, observe } = processor({
+      ...NO_NOTICE_CONSENT,
+      ...(options.seal ? { sealVisualEvidence: createVisualEvidenceSealer(Buffer.alloc(32, 7)) } : {}),
+      observe: async () => observed({ cookies: [analyticsCookie], consentStageCapture: options.images === false
+        ? NO_NOTICE_CAPTURE
+        : { ...NO_NOTICE_CAPTURE, visualEvidence: visualEvidence(options.equivalentLayer === true) } }),
+    });
+    const result = await instance.execute(CLAIM, signal());
+    if (result.outcome === "failed") throw new Error("analysis_failed");
+    return { result, observe };
+  };
+  const capOf = ({ result }: Awaited<ReturnType<typeof run>>) =>
+    (result.report as { score: { appliedCap: { maximum: number } | null } }).score.appliedCap?.maximum ?? null;
+
+  it("con clave e imagen de cada carga: tope 39, hashes en el informe y cuatro imágenes cifradas", async () => {
+    const outcome = await run({ seal: true });
+    expect(capOf(outcome)).toBe(39);
+    expect(outcome.result.visualEvidence).toHaveLength(4);
+    const published = (outcome.result.report as { visualEvidence: { images: Array<{ sha256: string }> } }).visualEvidence;
+    expect(published.images.map(({ sha256 }) => sha256)).toEqual(outcome.result.visualEvidence!.map(({ sha256 }) => sha256));
+    expect(JSON.stringify(outcome.result.report)).not.toContain(JPEG);
+    expect(outcome.observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal),
+      expect.objectContaining({ consentStage: true, visualEvidence: true }));
+    expect(parseProcessorResult(outcome.result, { ...CLAIM, jobId: CLAIM.analysisId } as never)).not.toBeNull();
+    expect(parseProcessorResult({ ...outcome.result, visualEvidence: undefined }, { ...CLAIM, jobId: CLAIM.analysisId } as never)).toBeNull();
+  });
+
+  it.each([
+    ["sin clave", { seal: false }],
+    ["sin imágenes", { seal: true, images: false }],
+    ["con una capa equivalente", { seal: true, equivalentLayer: true }],
+  ])("%s: ningún tope, ninguna imagen y el análisis sigue", async (_name, options) => {
+    const outcome = await run(options);
+    expect(capOf(outcome)).toBeNull();
+    expect(outcome.result).not.toHaveProperty("visualEvidence");
+    expect(outcome.result.report).not.toHaveProperty("visualEvidence");
+    if (!options.seal) {
+      expect(outcome.observe).not.toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal),
+        expect.objectContaining({ visualEvidence: true }));
+    }
+  });
+});
+
 describe("createPublicAuditV2BrowserProcessor", () => {
   it("publishes the accredited legal violation of a curated analytics cookie seen before any choice", async () => {
     const { instance, observe, onProgress } = processor({
-      observe: async () => observed({ cookies: [analyticsCookie] }),
+      ...NO_NOTICE_CONSENT,
+      observe: async () => observed({ cookies: [analyticsCookie], consentStageCapture: NO_NOTICE_CAPTURE }),
     });
 
     const result = await instance.execute(CLAIM, signal());
@@ -126,7 +203,8 @@ describe("createPublicAuditV2BrowserProcessor", () => {
       { stage: "deterministic_checks", code: "completed" },
       { stage: "capture", code: "started" },
       { stage: "capture", code: "completed" },
-      { stage: "consent", code: "unavailable" },
+      { stage: "consent", code: "started" },
+      { stage: "consent", code: "completed" },
       { stage: "luna_analysis", code: "unavailable" },
       { stage: "assembly", code: "started" },
       { stage: "assembly", code: "completed" },
@@ -280,6 +358,72 @@ describe("createPublicAuditV2BrowserProcessor internal diagnosis (W6)", () => {
     if (result.outcome !== "incomplete") throw new Error("expected incomplete");
     expect(result).toMatchObject({ browserDiagnostic: { codes: [...codes] } });
     expect(publishedArtifacts(result)).not.toContain("proxy_stats_unavailable");
+  });
+
+  describe("observation without proxy statistics", () => {
+    // El proxy no confirmó que no cortara la carga (presupuesto): los hechos vistos valen; las ausencias, no.
+    const unverified = (changes: Partial<PublicAuditV2BrowserObservation> = {}) =>
+      observed({ pageLoad: "incomplete", egressUnverified: true, ...changes });
+    const claim = { ...CLAIM, analysisId: CLAIM.jobId };
+
+    it("keeps the report and its accredited facts, says what was not verified and passes the worker parser", async () => {
+      const { instance } = processor({ ...NO_NOTICE_CONSENT, observe: async () => unverified({ cookies: [analyticsCookie], consentStageCapture: NO_NOTICE_CAPTURE }) });
+
+      const result = await instance.execute(claim, signal());
+
+      if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+      expect(result).toMatchObject({ browserDiagnostic: { codes: ["proxy_stats_unavailable"] } });
+      const report = result.report as { findings: Array<Record<string, unknown>>; timeline: unknown[]; score: { state: string } };
+      expect(report.findings).toContainEqual(expect.objectContaining({ findingCode: "tracking_storage_before_choice" }));
+      expect(report.timeline).toContainEqual(expect.objectContaining({ stage: "capture", causeCode: "capture_observation_incomplete" }));
+      expect(report.score.state).toBe("not_evaluable");
+      expect(JSON.stringify(result.captureFacts)).toContain('"browserLoadComplete":false');
+      expect(publishedArtifacts(result)).not.toContain("proxy_stats_unavailable");
+      expect(parseProcessorResult(result, claim)).not.toBeNull();
+    });
+
+    it("never concludes that there is no reject control", async () => {
+      const { instance } = processor({
+        afterReject: true, observe: async () => unverified({ afterReject: { status: "control_not_found" } }),
+      });
+
+      const result = await instance.execute(claim, signal());
+
+      if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+      expect(result.browserDiagnostic?.codes).toEqual(expect.arrayContaining(["after_reject_control_not_found", "proxy_stats_unavailable"]));
+      expect(result.report).toMatchObject({ timeline: expect.arrayContaining([expect.objectContaining({
+        stage: "capture", causeCode: "capture_observation_incomplete",
+      })]) });
+      expect(parseProcessorResult(result, claim)).not.toBeNull();
+    });
+
+    it("does not publish the reading of the legitimate interest options", async () => {
+      const { instance } = processor({
+        legitimateInterestOptions: true, observe: async () => unverified({ legitimateInterestOptions: ACTIVE_F0 }),
+      });
+
+      const result = await instance.execute(claim, signal());
+
+      if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+      expect(result.report).not.toHaveProperty("legitimateInterestOptions");
+    });
+
+    it("leaves the consent stage undecided", async () => {
+      const capture = {
+        snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document" as const, nodes: [] }] },
+        controlNodes: [],
+      };
+      const readCookiePolicy = vi.fn(async () => { throw new Error("not_needed"); });
+      const { instance } = processor({ consentStage: true, readCookiePolicy, observe: async () => unverified({
+        consentStageCapture: capture,
+      }) });
+
+      const result = await instance.execute(claim, signal());
+
+      if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+      expect(result.consentDiagnosis?.decision).toMatchObject({ status: "indeterminate", motive: "page_load_incomplete" });
+      expect(parseProcessorResult(result, claim)).not.toBeNull();
+    });
   });
 
   it("keeps the contract violation of the coordinator response and its issues, without the response content", async () => {
@@ -438,8 +582,10 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
   });
 
   describe("almacenamiento antes de elegir y tras el rechazo (LOTE4B)", () => {
-    const run = async (afterReject: PublicAuditV2BrowserObservation["afterReject"]) => {
-      const { instance } = processor({ afterReject: true, observe: async () => observed({ cookies: [analyticsCookie], afterReject }) });
+    // Cada caso lleva su medición del aviso explícita: con control de rechazo localizado, el aviso se midió visible en las dos cargas.
+    const run = async (afterReject: PublicAuditV2BrowserObservation["afterReject"], capture: typeof NO_NOTICE_CAPTURE | typeof NOTICE_THEN_COOKIE_CAPTURE = NOTICE_THEN_COOKIE_CAPTURE) => {
+      const { instance } = processor({ ...NO_NOTICE_CONSENT, afterReject: true,
+        observe: async () => observed({ cookies: [analyticsCookie], afterReject, consentStageCapture: capture }) });
       const result = await instance.execute(CLAIM, signal()) as unknown as {
         report: { findings: Array<{ findingCode: string; classification: string; severity: string }> };
       };
@@ -457,16 +603,29 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
       ]);
     });
 
-    it.each(["control_not_found", "control_ambiguous", "click_not_applied", "click_uncertain"] as const)(
-      "%s: sin rechazo aplicado y verificado solo queda la de antes de elegir",
+    it.each(["control_ambiguous", "click_not_applied"] as const)(
+      "%s: con aviso visible medido en las dos cargas, solo queda la de antes de elegir",
       async (status) => {
         expect(await run({ status })).toEqual([["tracking_storage_before_choice", "grave"]]);
       },
     );
+
+    it.each(["control_not_found", "click_uncertain"] as const)(
+      "%s: sin aviso medido y sin control localizado, solo queda la de antes de elegir",
+      async (status) => {
+        expect(await run({ status }, NO_NOTICE_CAPTURE)).toEqual([["tracking_storage_before_choice", "grave"]]);
+      },
+    );
+
+    it("con el aviso sin medir (sin sonda), lo previo no se acredita", async () => {
+      const { instance } = processor({ ...NO_NOTICE_CONSENT, afterReject: true,
+        observe: async () => observed({ cookies: [analyticsCookie], afterReject: { status: "control_ambiguous" }, consentStageCapture: { ...NO_NOTICE_CAPTURE, noticeProbe: { ...NO_NOTICE_CAPTURE.noticeProbe, status: "failed" as const } } }) });
+      const result = await instance.execute(CLAIM, signal()) as unknown as { report: { findings: Array<{ findingCode: string; classification: string }> } };
+      expect(result.report.findings.filter(({ classification }) => classification === "legal")).toEqual([]);
+    });
   });
 
   describe("opciones de interés legítimo (pieza A)", () => {
-    const ACTIVE_F0 = { status: "measured" as const, options: [{ semantics: "direct" as const, state: "active" as const }] };
     const INACTIVE_F0 = { status: "measured" as const, options: [{ semantics: "direct" as const, state: "inactive" as const }] };
     const reportOf = (result: unknown) => (result as { report: Record<string, unknown> }).report;
 
@@ -1071,5 +1230,26 @@ describe("createPublicAuditV2BrowserProcessor activity signal", () => {
 
     expect(observe).toHaveBeenCalledTimes(3);
     expect(onActivity).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe("createPublicAuditV2BrowserProcessor: bandera de Transparencia", () => {
+  const measurement = {
+    measurementVersion: "public-audit-transparency-v1" as const,
+    observedAt: OBSERVED_AT,
+    signals: PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map((code) => ({ code, state: "not_measured" as const })),
+    declaration: null,
+  };
+  const reportOf = (result: unknown) => (result as { report: Record<string, unknown> }).report;
+
+  it("apagada no la pide ni la publica; encendida la pide y publica la medición", async () => {
+    const off = processor({ observe: async () => observed({ transparency: measurement }) });
+    expect(reportOf(await off.instance.execute(CLAIM, signal()))).not.toHaveProperty("transparencyMeasurement");
+    expect(off.observe.mock.calls[0]).not.toContainEqual(expect.objectContaining({ transparency: true }));
+
+    const on = processor({ transparency: true, observe: async () => observed({ transparency: measurement }) });
+    const report = reportOf(await on.instance.execute(CLAIM, signal()));
+    expect(on.observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), expect.objectContaining({ transparency: true }));
+    expect(report.transparencyMeasurement).toEqual(measurement);
   });
 });

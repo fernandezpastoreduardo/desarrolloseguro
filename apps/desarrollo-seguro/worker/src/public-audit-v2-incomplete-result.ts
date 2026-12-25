@@ -1,5 +1,6 @@
 import type { PublicAuditCaptureCaptureCauseV2 } from "@desarrolloseguro/core";
 import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
+import type { PublicAuditVisualAbsenceEvidenceV1 } from "@desarrolloseguro/core/public-audit-visual-evidence-v1";
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import { assemblePublicAuditBaselineAggregateV2 } from "./public-audit-baseline-aggregate-v2.js";
 import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
@@ -30,8 +31,11 @@ export type PublicAuditIncompleteResultInputV2 = {
   /** Nota V3 (T5b). Ausente o apagada, el resultado no cambia. */
   /** INC56: causa de una búsqueda del control de rechazo concluida sin localizarlo. */
   rejectSearchLimitation?: PublicAuditV2RejectSearchLimitation;
+  /** Evidencia visual de las dos cargas. Ausente: el tope 39 no se activa. */
+  visualAbsenceEvidence?: PublicAuditVisualAbsenceEvidenceV1;
   /** Señal interna de la etapa de ausencia (spec T5c). No se publica. */
   nonExemptCookiesBeforeChoice?: boolean | null;
+  noticeOrderDiscordantBefore?: boolean;
   /** Bandera de la dimensión de seguridad. Ausente o `false`, el resultado no cambia. */
   securityDimension?: boolean;
 };
@@ -59,6 +63,8 @@ export function assembleIncompleteProcessorResultV2(input: PublicAuditIncomplete
     ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),
     ...(input.rejectSearchLimitation === undefined ? {} : { rejectSearchLimitation: input.rejectSearchLimitation }),
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
+    ...(input.visualAbsenceEvidence === undefined ? {} : { visualAbsenceEvidence: input.visualAbsenceEvidence }),
+    ...(input.noticeOrderDiscordantBefore === true ? { noticeOrderDiscordantBefore: true } : {}),
   });
   return {
     // El estado del run decide el resultado: `complete` cuando la observación esencial está completa (Luna informativa).

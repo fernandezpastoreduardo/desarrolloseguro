@@ -22,10 +22,11 @@ import {
   type PublicAuditSingleScoreInputV1,
 } from "@desarrolloseguro/core/public-audit-single-score-v1";
 import {
+  publicAuditSingleScoreConsentCapsV1,
+  publicAuditSingleScoreNoticeAbsentV1,
   publicAuditSingleScoreRejectionRequiresPaymentV1,
   publicAuditSingleScoreRuleDeductionsV1,
 } from "@desarrolloseguro/core/public-audit-published-single-score-v1";
-import { l1CapReasonV3 } from "./public-audit-l1-cap-verification-v3.js";
 
 export type PublicAuditSingleScoreRubricGroup = {
   readonly factGroupRef: string;
@@ -52,6 +53,13 @@ export type PublicAuditSingleScoreControlsInput = {
   readonly afterRejectObserved: boolean;
   readonly consentStage?: PublicAuditPublishedConsentStageV2;
   readonly nonExemptCookiesBeforeChoice: boolean | null;
+  /** Se observaron tecnologías antes de elegir que no se publican como hallazgo (dictamen 44). */
+  readonly installedBeforeChoiceWithheld?: boolean;
+  /** En una carga las tecnologías precedieron al aviso y en la otra no (dictamen 45). */
+  readonly noticeOrderDiscordantBefore?: boolean;
+  /** Entradas explícitas de los topes (dictamen 44). */
+  readonly noticeVisualEvidencePerLoad: boolean;
+  readonly concordantRejections: number;
   readonly performanceMeasurements?: readonly PublicAuditPerformanceMeasurementV1[];
   /** Resultado de la dimensión de seguridad. Ausente (bandera apagada o sin medición): C1 a C6 no evaluados. */
   readonly security?: Pick<SecurityDimensionResultV1, "evaluation" | "controls" | "tlsCap">;
@@ -60,7 +68,7 @@ export type PublicAuditSingleScoreControlsInput = {
 };
 
 /** Subconjunto de `PublicAuditPublishedConsentNoticeV2` que usan los controles. */
-export type PublicAuditSingleScoreConsentNotice = Pick<PublicAuditPublishedConsentNoticeV2, "visible" | "loadsAgree"> &
+export type PublicAuditSingleScoreConsentNotice = Pick<PublicAuditPublishedConsentNoticeV2, "visible" | "loadsAgree" | "trackingOrder"> &
   { readonly options: Readonly<PublicAuditPublishedConsentNoticeV2["options"]> };
 
 type Verdict = Pick<PublicAuditSingleScoreControlV1, "status" | "deduction" | "observation">;
@@ -75,7 +83,7 @@ export function buildPublicAuditSingleScoreControls(
   input: PublicAuditSingleScoreControlsInput,
 ): PublicAuditSingleScoreInputV1 {
   const failedObservation = input.essentialObservation === "failed";
-  const deductions = publicAuditSingleScoreRuleDeductionsV1(input.factGroups, input.rubricGroups);
+  const deductions = publicAuditSingleScoreRuleDeductionsV1(input.factGroups, input.rubricGroups, input);
   const verdicts = failedObservation ? new Map<PublicAuditSingleScoreControlIdV1, Verdict>() : new Map<PublicAuditSingleScoreControlIdV1, Verdict>([
     ...PRIVACY_LEGAL_CONTROL_IDS_V3.map((id) => [id, privacyLegalVerdict(id, input, deductions.get(id))] as const),
     ...securityVerdicts(input),
@@ -83,11 +91,16 @@ export function buildPublicAuditSingleScoreControls(
   ]);
   return {
     essentialObservation: input.essentialObservation,
-    consentResolved: input.consentStage?.status === "applicable" || input.consentStage?.status === "not_applicable",
-    rejectionRequiresPayment: publicAuditSingleScoreRejectionRequiresPaymentV1(input.consentNotice),
+    consentResolved: input.consentStage?.status === "applicable" || input.consentStage?.status === "not_applicable" ||
+      verdicts.get("L3")?.status === "failed",
     controls: PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1.map((controlId) =>
       ({ controlId, ...(verdicts.get(controlId) ?? NOT_EVALUATED) })),
-    caps: failedObservation ? [] : [...storageCaps(input), ...tlsCaps(input)],
+    caps: failedObservation ? [] : [
+      ...publicAuditSingleScoreConsentCapsV1(input.factGroups.map((group) => ({
+        ...group, findingIds: input.rubricGroups.find((row) => row.factGroupRef === group.factGroupRef)?.findingIds ?? [],
+      })), deductions, input),
+      ...tlsCaps(input),
+    ],
   };
 }
 
@@ -96,10 +109,24 @@ function privacyLegalVerdict(
   input: PublicAuditSingleScoreControlsInput,
   deduction: number | undefined,
 ): Verdict {
-  if (deduction !== undefined) return { status: "failed", deduction };
+  if (deduction !== undefined) {
+    return id === "L1" && input.consentNotice?.visible === "yes"
+      ? { status: "failed", deduction, observation: input.consentNotice.trackingOrder === "tracking_before_notice"
+        ? "installed_before_notice_appeared" : "installed_before_choice_notice_visible" }
+      : { status: "failed", deduction };
+  }
   const definition = PRIVACY_LEGAL_CONTROLS_V3[id];
   const groups = groupsOfRule(input, definition.ruleRef);
+  if (id === "L2" && publicAuditSingleScoreRejectionRequiresPaymentV1(input.consentNotice)) {
+    return { ...NOT_EVALUATED, observation: "consent_conditioned_to_paid_alternative" };
+  }
   if (AFTER_REJECT.has(id) && !input.afterRejectObserved) return withoutRejection(input);
+  if (id === "L1" && installedBeforeChoice(input)) {
+    // Hubo instalación previa y no se acredita: nunca «superado».
+    return input.consentNotice?.visible === "yes" && input.noticeOrderDiscordantBefore === true
+      ? { ...NOT_EVALUATED, observation: "installed_before_notice_order_discordant" }
+      : NOT_EVALUATED;
+  }
   if (id === "L3") return noNoticeVerdict(input);
   if (!input.measured[id]) return NOT_EVALUATED;
   if (groups.length === 0) return PASSED;
@@ -113,6 +140,7 @@ function privacyLegalVerdict(
  */
 function withoutRejection(input: PublicAuditSingleScoreControlsInput): Verdict {
   const notice = input.consentNotice;
+  if (publicAuditSingleScoreRejectionRequiresPaymentV1(notice)) return NOT_EVALUATED;
   // La etapa «no aplica» ya es una búsqueda completa sin nada que rechazar, salvo que el aviso ofrezca rechazar o pagar.
   if (input.consentStage?.status === "not_applicable" &&
       !(notice?.options.includes("reject") || notice?.options.includes("pay"))) return NOT_APPLICABLE;
@@ -129,8 +157,14 @@ function withoutRejection(input: PublicAuditSingleScoreControlsInput): Verdict {
 function noNoticeVerdict(input: PublicAuditSingleScoreControlsInput): Verdict {
   const notice = input.consentNotice;
   if (notice?.visible === "yes") return PASSED;
-  if (notice?.visible === "no" && notice.loadsAgree && input.nonExemptCookiesBeforeChoice === false) return PASSED;
+  if (publicAuditSingleScoreNoticeAbsentV1(notice) && input.nonExemptCookiesBeforeChoice === false &&
+      !installedBeforeChoice(input)) return PASSED;
   return NOT_EVALUATED;
+}
+
+function installedBeforeChoice(input: PublicAuditSingleScoreControlsInput): boolean {
+  return input.installedBeforeChoiceWithheld === true || input.nonExemptCookiesBeforeChoice === true ||
+    groupsOfRule(input, PRIVACY_LEGAL_CONTROLS_V3.L1.ruleRef).length > 0;
 }
 
 function groupsOfRule(
@@ -158,19 +192,6 @@ function performanceVerdict(rows: readonly PublicAuditPerformanceMeasurementV1[]
   const dimension = performanceDimensionV3(rows);
   if (dimension.status !== "scored") return NOT_EVALUATED;
   return dimension.score === 100 ? PASSED : { status: "failed", deduction: 100 - dimension.score };
-}
-
-/** Tope 39 o 50 de L1: hallazgo acreditado grave o crítico y etapa de consentimiento resuelta (`l1CapReasonV3`). */
-function storageCaps(input: PublicAuditSingleScoreControlsInput): PublicAuditSingleScoreCapV1[] {
-  const reason = l1CapReasonV3(input.consentStage, input.nonExemptCookiesBeforeChoice);
-  if (reason === null) return [];
-  return groupsOfRule(input, PRIVACY_LEGAL_CONTROLS_V3.L1.ruleRef)
-    .filter(({ severity }) => severity === "grave" || severity === "critical")
-    .map((group) => {
-      const findingRef = [...group.findingIds].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0))[0];
-      if (findingRef === undefined) throw new Error("public_audit_single_score_cap_finding_missing");
-      return { reason, findingRef };
-    });
 }
 
 /** Tope TLS: hallazgo elegible y, si la dimensión de seguridad se evaluó, con exposición efectiva (dictamen 34 E3). */

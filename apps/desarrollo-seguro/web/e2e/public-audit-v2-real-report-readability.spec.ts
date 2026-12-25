@@ -16,9 +16,9 @@ for (const [scheme, width] of [["light", 1280], ["dark", 390], ["light", 320]] a
   test.describe(`${scheme} ${width}`, () => {
     test.use({ colorScheme: scheme, viewport: { width, height: 900 } });
 
-    test("complete report: no stale-rubric notice, connection rows measured, counts not doubled, no horizontal scroll", async ({ page }) => {
+    test("old complete report: shows the previous-rubric notice, connection rows measured, counts not doubled, no horizontal scroll", async ({ page }) => {
       await open(page, "complete-no-violation");
-      await expect(page.getByText("Rúbrica anterior")).toHaveCount(0);
+      await expect(page.getByText("Rúbrica anterior")).toHaveCount(1);
       const checks = page.getByRole("list", { name: "Comprobaciones de la conexión" });
       await expect(checks.getByRole("listitem")).toHaveCount(4);
       for (const row of await checks.getByRole("listitem").all()) await expect(row).toHaveAttribute("data-state", "measured");
@@ -34,9 +34,11 @@ for (const [scheme, width] of [["light", 1280], ["dark", 390], ["light", 320]] a
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     });
 
-    test("complete report with a provisional note does not contradict itself", async ({ page }) => {
+    test("old report without the notice measurement is inconclusive and shows no global figure", async ({ page }) => {
       await open(page, "complete-provisional-violation");
-      await expect(page.getByText("Completo, nota provisional")).toBeVisible();
+      await expect(page.getByRole("region", { name: "No concluyente" })).toContainText("No se aplica el tope de 50.");
+      await expect(page.getByRole("img", { name: "Evaluación global: sin nota" })).toBeVisible();
+      await expect(page.getByText("nota provisional")).toHaveCount(0);
       await expect(page.getByText("Rúbrica anterior")).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     });

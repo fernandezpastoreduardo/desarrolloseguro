@@ -602,3 +602,15 @@ describe("public audit V2 consent stage request in the run contract (T2b, tarea 
   });
 });
 
+
+describe("public audit V2 browser observation without egress proxy statistics", () => {
+  it("round-trips the mark only on an observed and incomplete load", () => {
+    const marked = observed({ pageLoad: "incomplete", egressUnverified: true });
+    const line = serializePublicAuditV2BrowserRunOutput(output(marked), EXPECTED);
+    expect(JSON.parse(line)).toMatchObject({ observation: { egressUnverified: true, pageLoad: "incomplete" } });
+    expect(issuesOf(() => serializePublicAuditV2BrowserRunOutput(output(observed({ egressUnverified: true })), EXPECTED)))
+      .toEqual(["observation_shape_invalid"]);
+    expect(issuesOf(() => serializePublicAuditV2BrowserRunOutput(
+      output({ ...marked, egressUnverified: false }), EXPECTED))).toEqual(["observation_shape_invalid"]);
+  });
+});

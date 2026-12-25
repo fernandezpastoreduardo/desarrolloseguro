@@ -180,7 +180,7 @@ describe("configurar exige contexto de consentimiento (dictamen #13, 2.b)", () =
   });
 
   it("el contexto no convierte en control un texto de otro vocabulario", () => {
-    expect(detectPublicAuditV2ConsentControls([inPanel("Got it")], VIEWPORT)).toEqual([]);
+    expect(detectPublicAuditV2ConsentControls([inPanel("Suscribirme")], VIEWPORT)).toEqual([]);
     expect(detectPublicAuditV2ConsentControls([inPanel("Entendido")], VIEWPORT)).toEqual(["informational"]);
   });
 });
@@ -325,9 +325,10 @@ describe("vocabularios disjuntos y frontera de clases", () => {
   });
 
   it("los textos de aviso y de corroboración solo aparecen en su clase", () => {
-    expect(allLists.ambiguous).toEqual(["de acuerdo", "ok"]);
-    expect(allLists.informational).toEqual(["entendido", "continuar navegando"]);
-    expect(allLists.dismiss).toEqual(["cerrar"]);
+    // Primero el castellano aprobado; detrás, sus traducciones directas (decisión de 2026-12-25).
+    expect(allLists.ambiguous.slice(0, 2)).toEqual(["de acuerdo", "ok"]);
+    expect(allLists.informational.slice(0, 2)).toEqual(["entendido", "continuar navegando"]);
+    expect(allLists.dismiss[0]).toBe("cerrar");
   });
 });
 

@@ -82,6 +82,7 @@ export type PublicAuditV2BrowserExecutorDependencies = {
    * En producción, `runPublicAuditV2AccessibilityRun`.
    */
   measureAccessibility?(options: { targetUrl: string; proxyUrl: string; stageTimeoutMs: number }): Promise<PublicAuditAccessibilityMeasurementV1[]>;
+
   /** Espera del único reintento por 429/503. Inyectable para pruebas; por defecto, un temporizador. */
   sleep?: (ms: number) => Promise<void>;
 };
@@ -160,6 +161,8 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
         legitimateInterestOptions: input.legitimateInterestOptions === true,
         consentStage: input.consentStage === true,
         consentNotice: resolvePublicAuditV2ConsentNoticeEnabled(process.env),
+        visualEvidence: input.visualEvidence === true,
+        transparency: input.transparency === true,
       });
     };
     observation = await observeOnce(afterObserve);
@@ -187,6 +190,8 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
         cookieless: input.cookieless === true,
         legitimateInterestOptions: input.legitimateInterestOptions === true,
         consentStage: input.consentStage === true,
+        visualEvidence: input.visualEvidence === true,
+        transparency: input.transparency === true,
       },
     );
   } catch (error) {

@@ -144,11 +144,11 @@ describe("corte por tiempo con observaciones (medición parcial)", () => {
     const harness = run({
       navigate: async (sinks, _timeout, clock) => {
         sinks.bytes.recordReceivedBytes(1_000);
-        clock.now += 61_000;
+        clock.now += 96_000;
       },
     });
     expect(await harness.collect()).toMatchObject({ status: "measured_partial", errorClass: null, metrics: { lcpMs: 500 } });
-    expect(harness.clock.now).toBe(65_000);
+    expect(harness.clock.now).toBe(100_000);
   });
 
   it("tiempo superado al terminar la captura: lo leído se publica como parcial", async () => {
@@ -156,7 +156,7 @@ describe("corte por tiempo con observaciones (medición parcial)", () => {
     const harness = run({
       navigate: async (sinks, _timeout, clock) => {
         sinks.bytes.recordReceivedBytes(1_000);
-        clock.now += 60_000;
+        clock.now += 100_000;
       },
       capture: () => {
         clockRef.advance();

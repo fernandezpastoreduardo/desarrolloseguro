@@ -1,0 +1,10 @@
+# PLANTILLA — no instalada por el repo. Ver doc/copias-cifradas-de-la-base-de-datos.md.
+[Unit]
+Description=Aviso de copia de la BD fallida
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/ds-backup/ds-backup.env
+ExecStart=@DS_REPO@/scripts/ops/ds-backup-alert.sh
+User=root
+UMask=0077

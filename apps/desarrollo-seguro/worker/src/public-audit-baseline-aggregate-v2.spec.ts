@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
-import { parsePublicAuditRunV2 } from "@desarrolloseguro/core";
+import { parsePublicAuditRunV2, PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1 } from "@desarrolloseguro/core";
 import { assemblePublicAuditBaselineAggregateV2 } from "./public-audit-baseline-aggregate-v2.js";
 import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
 import { createPrivacyTrackerSeed } from "./privacy-tracker-seed.js";
@@ -168,9 +168,17 @@ describe("assemblePublicAuditBaselineAggregateV2", () => {
   });
 });
 
+/** Sin aviso en dos cargas: las tecnologías previas son un hallazgo (dictamen 45). */
+function withoutNotice(input: PublicAuditBaselineCaptureInputV2) {
+  return assemblePublicAuditBaselineAggregateV2({
+    capture: input, reportId: randomUUID(), startedAt: "2026-12-15T10:00:00.000Z",
+    completedAt: "2026-12-15T10:00:10.000Z", createId: randomUUID, consentNotice: NO_NOTICE,
+  });
+}
+
 describe("assemblePublicAuditBaselineAggregateV2 legal finding (regla A)", () => {
   it("publishes an accredited legal violation with its consequence, source and grouped fact, unscored and capped at 50", () => {
-    const { run, report } = aggregate(capture({ browser: browserWithAnalyticsCookie() }));
+    const { run, report } = withoutNotice(capture({ browser: browserWithAnalyticsCookie() }));
 
     expect(report.summaryCode).toBe("confirmed_legal_violation");
     expect(report.status).toBe("incomplete");
@@ -191,7 +199,7 @@ describe("assemblePublicAuditBaselineAggregateV2 legal finding (regla A)", () =>
   });
 
   it("keeps the technical summary and no legal source when no curated non-necessary row exists", () => {
-    const { run, report } = aggregate(capture({ browser: { cookies: [], webStorage: [], thirdPartyRequests: [], browserLoadComplete: true } }));
+    const { run, report } = withoutNotice(capture({ browser: { cookies: [], webStorage: [], thirdPartyRequests: [], browserLoadComplete: true } }));
 
     expect(report.findings.filter(({ classification }) => classification === "legal")).toEqual([]);
     expect(report.legalConsequences).toEqual([]);
@@ -208,13 +216,13 @@ describe("assemblePublicAuditBaselineAggregateV2 legal finding (regla A)", () =>
       cookies: [{ name: "lang", domain: SITE, secure: true, httpOnly: false, sameSite: "lax", session: true, setBy: "unknown" }],
       webStorage: [], thirdPartyRequests: [],
     }, SITE, CATALOG);
-    const { report } = aggregate(capture({ browser: unrecognized }));
+    const { report } = withoutNotice(capture({ browser: unrecognized }));
     expect(report.findings.map(({ classification }) => classification)).not.toContain("legal");
     expect(report.summaryCode).not.toBe("confirmed_legal_violation");
   });
 
   it("keeps the technical finding in the same report as the legal one", () => {
-    const { report } = aggregate(capture({
+    const { report } = withoutNotice(capture({
       browser: browserWithAnalyticsCookie(),
       tls: { state: "observed", evidence: { protocol: "TLSv1.3", certificate: "expired", hostnameMatch: "match" } },
     }));
@@ -523,5 +531,26 @@ describe("assemblePublicAuditBaselineAggregateV2 TLS obsoleto (corte 3b-3, halla
       expect(row).not.toHaveProperty("tls10Accepted");
       expect(row).not.toHaveProperty("tls11Accepted");
     }
+  });
+});
+
+describe("assemblePublicAuditBaselineAggregateV2: Transparencia", () => {
+  const measurement = {
+    measurementVersion: "public-audit-transparency-v1" as const,
+    observedAt: T,
+    signals: PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map((code) => code === "TR-A1"
+      ? { code, state: "detected" as const }
+      : { code, state: "not_measured" as const }),
+    declaration: null,
+  };
+
+  it("conecta la medición en el compositor sin tocar nota, cobertura ni evidencia", () => {
+    const without = aggregate(capture());
+    const withIt = aggregate(capture({ transparencyMeasurement: measurement }));
+
+    expect(withIt.report.transparencyMeasurement).toEqual(measurement);
+    expect(withIt.report.score).toEqual(without.report.score);
+    expect(withIt.report.coverage).toEqual(without.report.coverage);
+    expect(withIt.captureFacts).toEqual(without.captureFacts);
   });
 });

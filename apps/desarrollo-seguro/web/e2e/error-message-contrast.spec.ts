@@ -37,23 +37,6 @@ const SCREENS: Screen[] = [
     },
   },
   {
-    name: "historial-dominio-no-valido",
-    open: async (page) => {
-      await page.goto("/app/v2/?view=history");
-      await page.getByLabel("Dominio", { exact: true }).fill("miweb");
-      await page.getByRole("button", { name: "Buscar informes" }).click();
-      return page.getByRole("alert");
-    },
-  },
-  {
-    name: "historial-servidor",
-    open: async (page) => {
-      await page.route(`${V2_API}/domains/${HOST}/history`, (route) => route.fulfill({ status: 500, json: {} }));
-      await page.goto(`/app/v2/?audit-host=${HOST}`);
-      return page.getByRole("alert");
-    },
-  },
-  {
     name: "informe-identificador-no-valido",
     open: async (page) => {
       await page.goto("/app/v2/?audit-report=no-es-un-informe");

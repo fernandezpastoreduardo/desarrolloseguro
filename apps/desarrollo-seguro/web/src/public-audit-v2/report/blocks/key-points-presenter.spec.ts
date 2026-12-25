@@ -38,6 +38,27 @@ describe("selectKeyPoints", () => {
     expect(model.omitted).toBe(2);
   });
 
+  it("with a complete observation but unevaluated parts it does not say there is nothing to fix", () => {
+    const base = publicAuditReportV2Fixture("complete");
+    const single = (score: object) => ({ ...base, findings: [], score: { ...base.score, ...score } }) as unknown as Report;
+    for (const score of [
+      { state: "not_evaluable", value: null },
+      { state: "scored", value: 90, provisional: true },
+      { state: "scored", value: 100, provisional: false, dimensions: { privacy: { status: "scored", score: 100 }, legal: { status: "not_evaluated" } } },
+    ]) {
+      const { nothing } = selectKeyPoints(single(score));
+      expect(nothing).toMatch(/partes sin evaluar/iu);
+      expect(nothing).not.toMatch(/Sin hallazgos acreditados/u);
+    }
+    const done = selectKeyPoints(single({ state: "scored", value: 100, provisional: false, dimensions: { privacy: { status: "scored", score: 100 }, legal: { status: "scored", score: 100 } } }));
+    expect(done.nothing).toMatch(/^Sin hallazgos acreditados\./u);
+    const zeroWeight = selectKeyPoints(single({ state: "scored", value: 100, provisional: false, dimensions: {
+      privacy: { status: "scored", score: 100 }, legal: { status: "scored", score: 100 }, performance: { status: "scored", score: 100 }, security: { status: "scored", score: 100 },
+      transparency: { status: "not_evaluated" }, accessibility: { status: "not_evaluated" },
+    } }));
+    expect(zeroWeight.nothing).toMatch(/^Sin hallazgos acreditados\./u);
+  });
+
   it("never uses sanction words or calls technical facts legal", () => {
     const model = selectKeyPoints(withFindings([finding("tls_certificate_expired", "grave", "technical", 1), finding("security_header_csp_absent", "moderate", "technical", 2)]));
     const text = JSON.stringify(model);
@@ -45,7 +66,7 @@ describe("selectKeyPoints", () => {
   });
 
   it("says so when there is nothing accredited, complete or not", () => {
-    expect(selectKeyPoints(withFindings([])).nothing).toMatch(/no hemos acreditado ningún problema/iu);
+    expect(selectKeyPoints(withFindings([])).nothing).toMatch(/Sin hallazgos acreditados/u);
     expect(selectKeyPoints(withFindings([], "incomplete")).nothing).toMatch(/partes que no se pudieron comprobar/iu);
   });
 });
