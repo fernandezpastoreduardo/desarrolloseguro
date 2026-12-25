@@ -493,7 +493,16 @@ const stage = (name, phase, details = {}) => {
 };
 const safeCode = (error) => typeof error?.code === 'string' && /^[A-Z0-9_]+$/.test(error.code)
   ? error.code
-  : 'UNKNOWN';
+  : error?.name === 'TimeoutError' ? 'TIMEOUT' : 'UNKNOWN';
+// Diagnóstico sin contenido: solo recuentos de elementos y estados HTTP de admisión, nunca texto de página.
+const reportMissing = async (name, expected) => {
+  const submitButtons = await page.getByRole('button', { name: 'Solicitar análisis' }).count();
+  const retryButtons = await page.getByRole('button', { name: 'Volver a solicitar análisis' }).count();
+  const checkboxes = await page.getByRole('checkbox').count();
+  const alerts = await page.getByRole('alert').count();
+  const admissions = admissionResponses.map((response) => response.status).join(',') || 'none';
+  process.stdout.write(`LAB-04_STAGE stage=${name} phase=missing expected=${expected} found=submit:${submitButtons},retry:${retryButtons},checkboxes:${checkboxes},alerts:${alerts} admissions=${admissions}\n`);
+};
 const runStage = async (name, operation) => {
   stage(name, 'started');
   try {
@@ -594,8 +603,33 @@ if (formState.namedInputCount !== 1) {
 }
 await runStage('audit_input_fill', () => auditInput.fill(targetUrl));
 await runStage('first_analysis_request', () => page.getByRole('button', { name: 'Consultar informe' }).click());
+// Consultar ya no lanza análisis (AMT-V1): el análisis exige la casilla de autorización y «Solicitar análisis».
+await runStage('authorization_gate', async () => {
+  const submit = page.getByRole('button', { name: 'Solicitar análisis' });
+  try {
+    await submit.waitFor({ timeout: 60_000 });
+  } catch (error) {
+    await reportMissing('authorization_gate', 'submit_button_visible');
+    throw error;
+  }
+  const admissionsBefore = admissionResponses.length;
+  await submit.click();
+  await page.waitForTimeout(3_000);
+  if (admissionResponses.length !== admissionsBefore) {
+    throw Object.assign(new Error('lab_analysis_started_without_authorization'), { code: 'ANALYSIS_WITHOUT_AUTHORIZATION' });
+  }
+  await page.getByRole('checkbox').first().check();
+  await submit.click();
+});
 // The first attempt is intentionally denied at the internal egress DNS alias.
-await runStage('expected_first_failure', () => page.getByRole('button', { name: 'Volver a solicitar análisis' }).waitFor({ timeout: 180_000 }));
+await runStage('expected_first_failure', async () => {
+  try {
+    await page.getByRole('button', { name: 'Volver a solicitar análisis' }).waitFor({ timeout: 180_000 });
+  } catch (error) {
+    await reportMissing('expected_first_failure', 'retry_button_visible');
+    throw error;
+  }
+});
 process.stdout.write('LAB-04 first attempt failed as expected for the isolated fixture\n');
 process.stdout.write('LAB-04_RETRY_READY\n');
 await new Promise((resolve) => process.stdin.once('data', resolve));
