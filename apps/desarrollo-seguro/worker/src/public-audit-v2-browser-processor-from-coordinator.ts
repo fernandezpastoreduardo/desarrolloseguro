@@ -12,7 +12,6 @@ import {
   type PublicAuditV2BrowserCoordinatorSocketOptions,
 } from "./public-audit-v2-browser-coordinator-exchange.js";
 import type { PublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
-import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 
 export type CreatePublicAuditV2BrowserProcessorFromCoordinatorOptions = {
   runner: PublicAuditTransportRunnerV2;
@@ -38,7 +37,6 @@ export type CreatePublicAuditV2BrowserProcessorFromCoordinatorOptions = {
   /** Lectura pasiva de la política de cookies dentro de la etapa de consentimiento (3b-5b). Apagado por defecto. */
   cookiePolicyRead?: boolean;
   /** Nota V3 (T5b). Ausente o apagada, el informe no cambia. */
-  scoreV3?: PublicAuditScoreV3PublicationOption;
   /** Bandera de hechos de transporte. Apagada, el informe no cambia. */
   transportFactsEnabled?: boolean;
   /** Bandera de la dimensión de seguridad. Apagada, el informe no cambia. */
@@ -60,7 +58,6 @@ export function createPublicAuditV2BrowserProcessorFromCoordinator(
     cookieless: options.cookieless,
     legitimateInterestOptions: options.legitimateInterestOptions,
     consentStage: options.consentStage,
-    ...(options.scoreV3 === undefined ? {} : { scoreV3: options.scoreV3 }),
     ...(options.securityDimension === undefined ? {} : { securityDimension: options.securityDimension }),
     ...(options.transportFactsEnabled === undefined ? {} : { transportFactsEnabled: options.transportFactsEnabled }),
     observeBeforeChoice: (targetUrl, signal, observeOptions) => client.observe(targetUrl, signal, observeOptions),

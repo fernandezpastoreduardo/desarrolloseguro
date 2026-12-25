@@ -31,6 +31,8 @@ export function selectScoreBasis(report: PublicAuditReport): ScoreBasisModel | n
   if ("scoreV3" in report && report.scoreV3 !== undefined) return null;
   // DIC40D: con bloque V4 la cifra tampoco sale de la rúbrica V2.
   if ("scoreV4" in report && report.scoreV4 !== undefined) return null;
+  // NOTA1: un informe con la nota única no forma su cifra con la rúbrica.
+  if (!("score" in report.rubric)) return null;
   return {
     groups: report.rubric.score === null
       ? null

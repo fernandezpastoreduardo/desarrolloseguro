@@ -31,15 +31,15 @@ const PRODUCTION_FLAGS = {
   DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED: "true",
   DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED: "false",
   DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED: "true",
-  DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED: "true",
-  DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED: "true",
+  DS_PUBLIC_AUDIT_V2_SECURITY_DIMENSION_ENABLED: "true",
+  DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED: "true",
   DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED: "true",
   DS_PUBLIC_AUDIT_V2_COOKIE_POLICY_READ_ENABLED: "true",
 };
 
 // Claves cuya primera aparicion se resume en el informe (la forma exacta la fija el worker).
 const SUMMARY_KEYS = new Set([
-  "consentStage", "nonExemptCookiesBeforeChoice", "consentDiagnosis", "browserDiagnostic", "scoreV3", "score",
+  "consentStage", "nonExemptCookiesBeforeChoice", "consentDiagnosis", "browserDiagnostic", "consentNotice", "score",
   "performanceMeasurements", "captureFailureCode", "captureCauseCode", "failureCode",
   "essentialObservationStatus", "captureComplete",
 ]);
@@ -73,7 +73,7 @@ const requiredDist = [
   "public-audit-v2-consent-reject-step.js",
   "public-audit-v2-tracker-recognition-annotator.js",
   "public-audit-v2-browser-config.js",
-  "public-audit-v2-score-v3-config.js",
+  "public-audit-v2-security-dimension-config.js",
   "public-audit-v2-browser-run-contract.js",
   "public-audit-v2-browser-observation-types.js",
   "public-audit-v2-performance-budget-limits.js",
@@ -105,7 +105,7 @@ for (const [name, value] of Object.entries(PRODUCTION_FLAGS)) {
 }
 
 const browserConfig = mod["public-audit-v2-browser-config.js"];
-const scoreConfig = mod["public-audit-v2-score-v3-config.js"];
+const securityConfig = mod["public-audit-v2-security-dimension-config.js"];
 const flagsResolved = {
   browser: browserConfig.resolvePublicAuditV2BrowserEnabled(process.env),
   reject: browserConfig.resolvePublicAuditV2BrowserRejectEnabled(process.env),
@@ -114,7 +114,7 @@ const flagsResolved = {
   performance: browserConfig.resolvePublicAuditV2BrowserPerformanceEnabled(process.env),
   consentStage: browserConfig.resolvePublicAuditV2ConsentStageEnabled(process.env),
   cookiePolicyRead: browserConfig.resolvePublicAuditV2CookiePolicyReadEnabled(process.env),
-  scoreV3: scoreConfig.resolvePublicAuditV2ScoreV3Enabled(process.env),
+  securityDimension: securityConfig.resolvePublicAuditV2SecurityDimensionEnabled(process.env),
 };
 
 const { createPublicAuditV2BrowserProcessorFromCoordinator } = mod["public-audit-v2-browser-processor-from-coordinator.js"];
@@ -230,7 +230,7 @@ try {
     consentStage: flagsResolved.consentStage,
     performance: flagsResolved.performance,
     cookiePolicyRead: flagsResolved.cookiePolicyRead,
-    scoreV3: flagsResolved.scoreV3 ? { enabled: true, publishDimensions: process.env.DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED === "true" } : { enabled: false },
+    ...(flagsResolved.securityDimension ? { securityDimension: true } : {}),
   });
   const claim = buildLabClaim(domain, targetUrl);
   const outcome = await processor.execute(claim, controller.signal);

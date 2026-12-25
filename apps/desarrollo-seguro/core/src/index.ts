@@ -122,3 +122,4 @@ export * from "./sanction-free-output-v1.js";
 export * from "./internal-audit-public-summary.js";
 export * from "./public-audit-v2-progress.js";
 export * from "./public-audit-v2-failure-category.js";
+export type { PublicAuditPublishedSingleScoreV1, PublicAuditRubricResultV4 } from "./public-audit-published-single-score-v1.js";

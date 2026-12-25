@@ -4,6 +4,7 @@
  * ninguna nota: eso es `assessPublicAuditSingleScoreV1` (core), que recibe directamente lo que devuelve este módulo.
  */
 import type { PublicAuditFindingV1 } from "@desarrolloseguro/core";
+import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
 import { performanceDimensionV3 } from "@desarrolloseguro/core/public-audit-performance-dimension-v3";
 import type { PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core/public-audit-performance-measurement-v1";
 import {
@@ -20,6 +21,10 @@ import {
   type PublicAuditSingleScoreControlV1,
   type PublicAuditSingleScoreInputV1,
 } from "@desarrolloseguro/core/public-audit-single-score-v1";
+import {
+  publicAuditSingleScoreRejectionRequiresPaymentV1,
+  publicAuditSingleScoreRuleDeductionsV1,
+} from "@desarrolloseguro/core/public-audit-published-single-score-v1";
 import { l1CapReasonV3 } from "./public-audit-l1-cap-verification-v3.js";
 
 export type PublicAuditSingleScoreRubricGroup = {
@@ -32,11 +37,17 @@ export type PublicAuditSingleScoreRubricGroup = {
 
 export type PublicAuditSingleScoreControlsInput = {
   readonly essentialObservation: "complete" | "incomplete" | "failed";
-  readonly factGroups: readonly { readonly factGroupRef: string; readonly causalRuleRef: string }[];
+  readonly factGroups: readonly {
+    readonly factGroupRef: string;
+    readonly causalRuleRef: string;
+    readonly evidenceRefs: readonly string[];
+  }[];
   readonly rubricGroups: readonly PublicAuditSingleScoreRubricGroup[];
   readonly findings: readonly PublicAuditFindingV1[];
   /** Controles P1–P4 y L1–L3 medidos (`measurePrivacyLegalControlsV3`). */
   readonly measured: Readonly<Record<PrivacyLegalControlIdV3, boolean>>;
+  /** Hecho «aviso de consentimiento visible al entrar». Ausente: no se midió; L3 y la opción de rechazo sin evaluar. */
+  readonly consentNotice?: PublicAuditSingleScoreConsentNotice;
   /** El rechazo se aplicó y se leyó. Sin ello los controles posteriores no se evalúan. */
   readonly afterRejectObserved: boolean;
   readonly consentStage?: PublicAuditPublishedConsentStageV2;
@@ -48,49 +59,78 @@ export type PublicAuditSingleScoreControlsInput = {
   readonly tlsCapEligibleFindingIds: readonly string[];
 };
 
-type Verdict = Pick<PublicAuditSingleScoreControlV1, "status" | "deduction">;
+/** Subconjunto de `PublicAuditPublishedConsentNoticeV2` que usan los controles. */
+export type PublicAuditSingleScoreConsentNotice = Pick<PublicAuditPublishedConsentNoticeV2, "visible" | "loadsAgree"> &
+  { readonly options: Readonly<PublicAuditPublishedConsentNoticeV2["options"]> };
+
+type Verdict = Pick<PublicAuditSingleScoreControlV1, "status" | "deduction" | "observation">;
 
 const PASSED: Verdict = { status: "passed", deduction: 0 };
 const NOT_EVALUATED: Verdict = { status: "not_evaluated", deduction: 0 };
 const NOT_APPLICABLE: Verdict = { status: "not_applicable", deduction: 0 };
-/** Sin rechazo posible (etapa «no aplica») estos controles no pueden existir. */
+/** Controles que solo existen si hay una opción de rechazar. */
 const AFTER_REJECT: ReadonlySet<PrivacyLegalControlIdV3> = new Set(["P2", "P3", "P4", "L2"]);
 
 export function buildPublicAuditSingleScoreControls(
   input: PublicAuditSingleScoreControlsInput,
 ): PublicAuditSingleScoreInputV1 {
   const failedObservation = input.essentialObservation === "failed";
+  const deductions = publicAuditSingleScoreRuleDeductionsV1(input.factGroups, input.rubricGroups);
   const verdicts = failedObservation ? new Map<PublicAuditSingleScoreControlIdV1, Verdict>() : new Map<PublicAuditSingleScoreControlIdV1, Verdict>([
-    ...PRIVACY_LEGAL_CONTROL_IDS_V3.map((id) => [id, privacyLegalVerdict(id, input)] as const),
+    ...PRIVACY_LEGAL_CONTROL_IDS_V3.map((id) => [id, privacyLegalVerdict(id, input, deductions.get(id))] as const),
     ...securityVerdicts(input),
     ["R1", performanceVerdict(input.performanceMeasurements)],
   ]);
   return {
     essentialObservation: input.essentialObservation,
     consentResolved: input.consentStage?.status === "applicable" || input.consentStage?.status === "not_applicable",
+    rejectionRequiresPayment: publicAuditSingleScoreRejectionRequiresPaymentV1(input.consentNotice),
     controls: PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1.map((controlId) =>
       ({ controlId, ...(verdicts.get(controlId) ?? NOT_EVALUATED) })),
     caps: failedObservation ? [] : [...storageCaps(input), ...tlsCaps(input)],
   };
 }
 
-function privacyLegalVerdict(id: PrivacyLegalControlIdV3, input: PublicAuditSingleScoreControlsInput): Verdict {
+function privacyLegalVerdict(
+  id: PrivacyLegalControlIdV3,
+  input: PublicAuditSingleScoreControlsInput,
+  deduction: number | undefined,
+): Verdict {
+  if (deduction !== undefined) return { status: "failed", deduction };
   const definition = PRIVACY_LEGAL_CONTROLS_V3[id];
   const groups = groupsOfRule(input, definition.ruleRef);
-  const accredited = groups.filter(({ severity }) => severity !== "none");
-  if (accredited.length > 0) {
-    const deduction = accredited.reduce((sum, group) => sum + group.consequencePenalty + group.distributionPenalty, 0);
-    return { status: "failed", deduction };
-  }
-  if (AFTER_REJECT.has(id) && input.consentStage?.status === "not_applicable") return NOT_APPLICABLE;
-  if (AFTER_REJECT.has(id) && !input.afterRejectObserved) return NOT_EVALUATED;
-  // L3: con cookies no exentas, solo se supera si hay un mecanismo visible acreditado.
-  const measured = id === "L3"
-    ? input.nonExemptCookiesBeforeChoice === false || input.consentStage?.motive === "consent_control_located"
-    : input.measured[id];
-  if (!measured) return NOT_EVALUATED;
-  // Un candidato no es un «superado»; en los controles de apoyo (P2, P4) cuenta como evaluado (dictamen 37, punto 1).
-  return definition.penalizes && groups.length > 0 ? NOT_EVALUATED : PASSED;
+  if (AFTER_REJECT.has(id) && !input.afterRejectObserved) return withoutRejection(input);
+  if (id === "L3") return noNoticeVerdict(input);
+  if (!input.measured[id]) return NOT_EVALUATED;
+  if (groups.length === 0) return PASSED;
+  // Un candidato no es un «superado»; en los controles de apoyo (P2, P4) cuenta como evaluado y se marca (dictamen 37, punto 1).
+  return definition.penalizes ? NOT_EVALUATED : { ...PASSED, observation: "candidate" };
+}
+
+/**
+ * Sin rechazo observado: «no aplica» si se buscó bien y no hay opción de rechazar (sin aviso o aviso sin rechazo);
+ * «no evaluado» si la búsqueda no fue concluyente, si rechazar exige pagar o si había rechazo y no se pudo aplicar.
+ */
+function withoutRejection(input: PublicAuditSingleScoreControlsInput): Verdict {
+  const notice = input.consentNotice;
+  // La etapa «no aplica» ya es una búsqueda completa sin nada que rechazar, salvo que el aviso ofrezca rechazar o pagar.
+  if (input.consentStage?.status === "not_applicable" &&
+      !(notice?.options.includes("reject") || notice?.options.includes("pay"))) return NOT_APPLICABLE;
+  if (notice === undefined || !notice.loadsAgree || notice.visible === "undetermined") return NOT_EVALUATED;
+  if (notice.visible === "no") return NOT_APPLICABLE;
+  if (notice.options.length === 0 || notice.options.includes("reject") || notice.options.includes("pay")) return NOT_EVALUATED;
+  return NOT_APPLICABLE;
+}
+
+/**
+ * L3 sin hallazgo acreditado: superado con aviso visible, o con su ausencia en dos cargas y sin cookies no exentas. Con
+ * ausencia y cookies no exentas decide la regla de ausencia (su hallazgo). Sin determinar, no evaluado.
+ */
+function noNoticeVerdict(input: PublicAuditSingleScoreControlsInput): Verdict {
+  const notice = input.consentNotice;
+  if (notice?.visible === "yes") return PASSED;
+  if (notice?.visible === "no" && notice.loadsAgree && input.nonExemptCookiesBeforeChoice === false) return PASSED;
+  return NOT_EVALUATED;
 }
 
 function groupsOfRule(

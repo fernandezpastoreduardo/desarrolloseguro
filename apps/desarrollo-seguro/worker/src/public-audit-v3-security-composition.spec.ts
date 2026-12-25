@@ -1,11 +1,11 @@
 /**
- * SEC4W: composición real del informe con la nota V3 con Seguridad encendida. Usa el agregado de línea base con
+ * Composición real del informe con la nota única («Metodología V3»). Usa el agregado de línea base con
  * observación esencial completa (mismo recorrido que `public-audit-baseline-aggregate-v2.spec.ts`), sin red ni navegador
  * real. Datos sintéticos: ningún dato de sitio real.
  */
 import { describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
-import { PUBLIC_AUDIT_CURRENT_RUBRIC_VERSION } from "@desarrolloseguro/core/public-audit-current-rubric";
+import { parsePublicAuditPublicReportV2 } from "@desarrolloseguro/core";
 import { assemblePublicAuditBaselineAggregateV2 } from "./public-audit-baseline-aggregate-v2.js";
 import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
 import { createPrivacyTrackerSeed } from "./privacy-tracker-seed.js";
@@ -58,71 +58,62 @@ function aggregate(overrides: Partial<Options> & { capture?: PublicAuditBaseline
     completedAt: "2026-12-15T10:00:10.000Z", createId: randomUUID, ...overrides,
   });
 }
-const SCORE_V3_SECURITY = { enabled: true as const, securityScore: true };
 const STAGE_NORMAL_FLOW = { status: "applicable" as const, motive: "unexempt_cookies_normal_flow" as const };
+const STAGE_LOCATED = { status: "applicable" as const, motive: "consent_control_located" as const };
+const VISIBLE_NOTICE = {
+  version: 1 as const, visible: "yes" as const, appearedAfterMs: 100, observedMs: 5000, visibleWithoutScrolling: true,
+  options: ["accept" as const, "reject" as const], trackingOrder: "no_tracking_cookies" as const, loadsAgree: true,
+};
 
-describe("composición real con la nota V3 con Seguridad (SEC4W)", () => {
-  it("con las banderas apagadas el informe no lleva scoreV3 ni dimensión de seguridad", () => {
-    const { report } = aggregate({ consentStage: { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" } });
-    expect(Object.hasOwn(report, "scoreV3")).toBe(false);
-    expect(Object.hasOwn(report, "securityDimension")).toBe(false);
+type Score = Extract<ReturnType<typeof aggregate>["report"]["score"], { methodology: string }>;
+const scoreOf = (result: ReturnType<typeof aggregate>) => result.report.score as Score;
+
+type Tampered = { scoreV3?: unknown; scoreV4?: unknown; rubric: Record<string, unknown>; score: Record<string, unknown> };
+
+describe("composición real con la nota única", () => {
+  it("el informe nuevo se escribe con la rúbrica V4 y una sola cifra global", () => {
+    const { report } = aggregate({ consentStage: STAGE_NORMAL_FLOW, nonExemptCookiesBeforeChoice: false, securityDimension: true });
+    expect(report.rubricVersion).toBe("public-audit-rubric-v4");
+    expect(report.score).toMatchObject({ methodology: "Metodología V3", rubricVersion: "public-audit-rubric-v4" });
+    expect(report).not.toHaveProperty("scoreV3");
+    expect(report).not.toHaveProperty("scoreV4");
+    expect(Object.keys(report.rubric).sort()).toEqual(["groups", "rubricVersion"]);
+    expect(report.score).not.toHaveProperty("severityCaps");
+    expect(parsePublicAuditPublicReportV2(structuredClone(report))).toEqual(report);
   });
 
-  it("la cobertura pondera cada control medido, no cada dimensión", () => {
-    const { report } = aggregate({
-      consentStage: STAGE_NORMAL_FLOW, nonExemptCookiesBeforeChoice: false,
-      scoreV3: SCORE_V3_SECURITY, securityDimension: true,
-    });
-    // Medido: L1, L2 y L3 (legal 3/3 → 35); P2 y P4 (privacidad 2/4 → 17,5); P1 y P3 no (sin medición de identificadores).
-    // Seguridad con 2 de 6 controles medidos (33 %, menos del 50 % del dictamen 31): no evaluada, peso 0. Rendimiento sin
-    // medir. Cobertura (17,5 + 35) / 100 = 52,5 → 53. Con la versión anterior (m = n = 1) la cobertura sería 70 (35 + 35).
-    expect(report.scoreV3).toMatchObject({ coverage: 53, completeness: "partial", provisional: true, totalChecks: 4 });
+  it.each([
+    ["scoreV3", (report: Tampered) => { report.scoreV3 = { score: 91 }; }],
+    ["scoreV4", (report: Tampered) => { report.scoreV4 = { score: 91 }; }],
+    ["rubric.score", (report: Tampered) => { report.rubric.score = 91; }],
+    ["score.severityCaps", (report: Tampered) => { report.score.severityCaps = []; }],
+    ["otra score.value", (report: Tampered) => { report.score.value = report.score.value === 91 ? 90 : 91; }],
+  ])("un informe nuevo con una segunda cifra global (%s) se rechaza", (_name, tamper) => {
+    const { report } = aggregate({ consentStage: STAGE_NORMAL_FLOW, nonExemptCookiesBeforeChoice: false, securityDimension: true });
+    const copy = structuredClone(report) as unknown as Tampered;
+    tamper(copy);
+    expect(() => parsePublicAuditPublicReportV2(copy)).toThrow("public_audit_public_report_v2_invalid");
   });
 
-  it("tope L1 de ausencia verificada (sin mecanismo visible y cookies no exentas concordantes): la nota queda limitada a 39", () => {
-    const { report } = aggregate({
-      capture: completeCapture({ browser: ANALYTICS_BEFORE_CHOICE }),
-      consentStage: STAGE_NORMAL_FLOW, nonExemptCookiesBeforeChoice: true,
-      scoreV3: SCORE_V3_SECURITY, securityDimension: true,
-    });
-    expect(report.scoreV3).toMatchObject({ score: 39, appliedCap: 39 });
+  it("tope 39 de ausencia verificada y tope 50 con mecanismo visible", () => {
+    const common = { capture: completeCapture({ browser: ANALYTICS_BEFORE_CHOICE }), nonExemptCookiesBeforeChoice: true,
+      securityDimension: true };
+    const absent = scoreOf(aggregate({ ...common, consentStage: STAGE_NORMAL_FLOW }));
+    expect(absent.appliedCap).toMatchObject({ maximum: 39, reason: "no_notice_non_exempt_cookies" });
+    const located = scoreOf(aggregate({ ...common, consentStage: STAGE_LOCATED }));
+    expect(located.appliedCap).toMatchObject({ maximum: 50 });
+    expect(located.value ?? 0).toBeLessThanOrEqual(50);
   });
 
-  it("tope L1 con mecanismo visible (consent_control_located): el tope es 50, no 39", () => {
-    const { report } = aggregate({
-      capture: completeCapture({ browser: ANALYTICS_BEFORE_CHOICE }),
-      consentStage: { status: "applicable", motive: "consent_control_located" }, nonExemptCookiesBeforeChoice: true,
-      scoreV3: SCORE_V3_SECURITY, securityDimension: true,
-    });
-    expect(report.scoreV3).toMatchObject({ appliedCap: 50 });
-    expect((report.scoreV3 as { score: number }).score).toBeLessThanOrEqual(50);
+  it("Seguridad con 2 de 6 controles medidos y sin fallo no se evalúa; el informe no tiene una cifra inventada", () => {
+    const score = scoreOf(aggregate({ consentStage: STAGE_NORMAL_FLOW, nonExemptCookiesBeforeChoice: false, securityDimension: true }));
+    expect(score.dimensions.security).toEqual({ status: "not_evaluated" });
   });
 
-  it("con la nota con Seguridad el informe se escribe con la rúbrica V3 y publica las tres dimensiones si se pide", () => {
-    const { report } = aggregate({
-      consentStage: STAGE_NORMAL_FLOW, nonExemptCookiesBeforeChoice: false,
-      scoreV3: { ...SCORE_V3_SECURITY, publishDimensions: true }, securityDimension: true,
-    });
-    expect(report.rubricVersion).toBe("public-audit-rubric-v3");
-    // La web decide el aviso «Rúbrica anterior» con esta constante: debe coincidir con la que publica el worker.
-    expect(report.rubricVersion).toBe(PUBLIC_AUDIT_CURRENT_RUBRIC_VERSION);
-    expect(report.rubric.rubricVersion).toBe("public-audit-rubric-v3");
-    expect(Object.keys((report.scoreV3 as { dimensions: object }).dimensions).sort()).toEqual(["legal", "performance", "privacy"]);
-  });
-
-  it("sin la opción de Seguridad la rúbrica sigue siendo la V2 (salida idéntica con la bandera apagada)", () => {
-    const { report } = aggregate({
-      consentStage: STAGE_NORMAL_FLOW, nonExemptCookiesBeforeChoice: false,
-      scoreV3: { enabled: true as const, publishDimensions: true }, securityDimension: true,
-    });
-    expect(report.rubricVersion).toBe("public-audit-rubric-v2");
-  });
-
-  it("con la etapa de consentimiento «no aplica», P3 sale del total de privacidad y sube la cobertura", () => {
-    const common = { nonExemptCookiesBeforeChoice: false, scoreV3: SCORE_V3_SECURITY, securityDimension: true };
-    const notApplicable = aggregate({ ...common, consentStage: { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" } });
-    const applicable = aggregate({ ...common, consentStage: STAGE_NORMAL_FLOW });
-    expect((notApplicable.report.scoreV3 as { coverage: number }).coverage)
-      .toBeGreaterThan((applicable.report.scoreV3 as { coverage: number }).coverage);
+  it("el aviso visible hace superado L3; sin medirlo queda no evaluado", () => {
+    const l3 = (extra: Parameters<typeof aggregate>[0]) =>
+      scoreOf(aggregate(extra)).controls.find(({ controlId }) => controlId === "L3")?.status;
+    expect(l3({ consentStage: STAGE_LOCATED, consentNotice: VISIBLE_NOTICE })).toBe("passed");
+    expect(l3({ consentStage: STAGE_LOCATED })).toBe("not_evaluated");
   });
 });

@@ -120,7 +120,8 @@ function toHistoryEntry(report: PublicAuditPublishedReportV2): PublicAuditV2Hist
   // DIC40D: con bloque scoreV4 (metodología V4) la nota mostrada es la suya; sin él, el comportamiento de siempre.
   const scoreV4 = report.scoreV4;
   const scoreV3 = report.scoreV3;
-  const current = scoreV4 !== undefined || scoreV3 !== undefined || report.rubricVersion === "public-audit-rubric-v3";
+  const current = scoreV4 !== undefined || scoreV3 !== undefined || report.rubricVersion === "public-audit-rubric-v3" ||
+    report.rubricVersion === "public-audit-rubric-v4";
   return {
     reportId: report.reportId,
     hostname: report.hostname,

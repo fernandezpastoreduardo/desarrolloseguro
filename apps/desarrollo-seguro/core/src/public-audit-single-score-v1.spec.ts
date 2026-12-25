@@ -142,9 +142,16 @@ describe("nota única «Metodología V3»", () => {
     expect(result).toMatchObject({ score: null, coverage: 0, reasonCode: "essential_observation_failed" });
   });
 
-  it("N18: pagar para rechazar no tiene control: Legal no resta", () => {
+  it("N18: rechazar exige pagar y no hay restas: Legal no evaluada, nunca 100", () => {
     expect(PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1).toHaveLength(16);
-    expect(assess().dimensions.legal).toEqual({ status: "scored", score: 100 });
+    const result = assess({ L2: "not_evaluated" }, { rejectionRequiresPayment: true });
+    expect(result.dimensions.legal).toEqual({ status: "not_evaluated" });
+    expect(result).toMatchObject({ coverage: 65, provisional: true });
+  });
+
+  it("N19: rechazar exige pagar no resta nada, pero una resta acreditada sigue puntuando", () => {
+    const result = assess({ L1: 25, L2: "not_evaluated" }, { rejectionRequiresPayment: true });
+    expect(result.dimensions.legal).toEqual({ status: "scored", score: 75 });
   });
 
   it("Accesibilidad y Transparencia pesan cero", () => {

@@ -7,12 +7,13 @@ import { buildPublicAuditSingleScoreControls, type PublicAuditSingleScoreControl
 const MEASURED = { P1: true, P2: true, P3: true, P4: true, L1: true, L2: true, L3: true } as const;
 const NOTHING_MEASURED = { P1: false, P2: false, P3: false, P4: false, L1: false, L2: false, L3: false } as const;
 const CONSENT = { status: "applicable", motive: "consent_control_located" } as const;
+const NOTICE = { visible: "yes", options: ["accept", "reject"], loadsAgree: true } as const;
 
 type Group = PublicAuditSingleScoreControlsInput["rubricGroups"][number];
 
 function group(ref: string, causalRuleRef: string, penalty: number, severity: Group["severity"] = "grave", findingIds = [`f-${ref}`]) {
   return {
-    fact: { factGroupRef: ref, causalRuleRef },
+    fact: { factGroupRef: ref, causalRuleRef, evidenceRefs: [`e-${ref}`] },
     rubric: { factGroupRef: ref, severity, consequencePenalty: penalty, distributionPenalty: 0, findingIds },
   };
 }
@@ -26,6 +27,7 @@ function build(groups: ReturnType<typeof group>[] = [], extra: Partial<PublicAud
     measured: MEASURED,
     afterRejectObserved: true,
     consentStage: CONSENT,
+    consentNotice: NOTICE,
     nonExemptCookiesBeforeChoice: false,
     tlsCapEligibleFindingIds: [],
     ...extra,
@@ -64,26 +66,66 @@ describe("lista de controles de la nota única", () => {
   });
 
   it("sin medición nada es «superado»", () => {
-    const result = build([], { measured: NOTHING_MEASURED, nonExemptCookiesBeforeChoice: null, afterRejectObserved: false, consentStage: undefined });
+    const result = build([], {
+      measured: NOTHING_MEASURED, nonExemptCookiesBeforeChoice: null, afterRejectObserved: false,
+      consentStage: undefined, consentNotice: undefined,
+    });
     expect(result.controls.every(({ status }) => status === "not_evaluated")).toBe(true);
     expect(result.consentResolved).toBe(false);
   });
 
-  it("sin rechazo observado, los controles posteriores al rechazo no se evalúan", () => {
-    expect(statusOf(build([], { afterRejectObserved: false })))
-      .toMatchObject({ P1: "passed", P2: "not_evaluated", P3: "not_evaluated", P4: "not_evaluated", L2: "not_evaluated" });
+  it("P2 y P4 con candidato: evaluados sin resta y con la marca de indicio", () => {
+    const result = build([group("b", "tracker_request_after_reject_v1", 0, "none")]);
+    expect(result.controls.find(({ controlId }) => controlId === "P4"))
+      .toEqual({ controlId: "P4", status: "passed", deduction: 0, observation: "candidate" });
+    expect(scoreOf(result).dimensions.privacy).toEqual({ status: "scored", score: 100 });
   });
 
-  it("con la etapa «no aplica» no hay rechazo: P2, P3, P4 y L2 no aplican", () => {
-    const result = build([], { consentStage: { status: "not_applicable", motive: "no_consent_required_observed" } as never });
-    expect(statusOf(result)).toMatchObject({ P1: "passed", P2: "not_applicable", P3: "not_applicable", P4: "not_applicable", L2: "not_applicable" });
-    expect(result.consentResolved).toBe(true);
+  it.each([
+    ["sin aviso en dos cargas", { visible: "no", options: [], loadsAgree: true }, "not_applicable"],
+    ["sin aviso pero cargas discordantes", { visible: "no", options: [], loadsAgree: false }, "not_evaluated"],
+    ["aviso sin rechazar", { visible: "yes", options: ["accept", "configure"], loadsAgree: true }, "not_applicable"],
+    ["aviso sin opciones reconocidas", { visible: "yes", options: [], loadsAgree: true }, "not_evaluated"],
+    ["rechazar exige pagar", { visible: "yes", options: ["accept", "pay"], loadsAgree: true }, "not_evaluated"],
+    ["búsqueda no concluyente", { visible: "undetermined", options: [], loadsAgree: false }, "not_evaluated"],
+    ["sin medir", undefined, "not_evaluated"],
+    ["había rechazo y no se aplicó", { visible: "yes", options: ["accept", "reject"], loadsAgree: true }, "not_evaluated"],
+  ] as const)("rechazo no observado, %s: L2 y P2–P4 «%s»", (_name, consentNotice, expected) => {
+    expect(statusOf(build([], { afterRejectObserved: false, consentNotice: consentNotice as never })))
+      .toMatchObject({ P1: "passed", P2: expected, P3: expected, P4: expected, L2: expected });
   });
 
-  it("L3: con cookies no exentas y mecanismo sin acreditar no se da por superado", () => {
-    const unresolved = { status: "indeterminate", motive: "observation_incomplete" } as never;
-    expect(statusOf(build([], { nonExemptCookiesBeforeChoice: true, consentStage: unresolved })).L3).toBe("not_evaluated");
-    expect(statusOf(build([], { nonExemptCookiesBeforeChoice: true })).L3).toBe("passed");
+  it.each([
+    ["aviso visible", "yes", true, true, "passed"],
+    ["ausencia en dos cargas sin cookies no exentas", "no", true, false, "passed"],
+    ["ausencia con cookies no exentas y sin hallazgo", "no", true, true, "not_evaluated"],
+    ["ausencia con cargas discordantes", "no", false, false, "not_evaluated"],
+    ["aviso sin determinar", "undetermined", true, false, "not_evaluated"],
+  ] as const)("L3, %s", (_name, visible, loadsAgree, nonExemptCookiesBeforeChoice, expected) => {
+    const consentNotice = { visible, options: [], loadsAgree };
+    expect(statusOf(build([], { consentNotice, nonExemptCookiesBeforeChoice })).L3).toBe(expected);
+  });
+
+  it("heraldo.es: aviso visto y sin rechazo gratuito, sin restas → Cumplimiento legal no evaluado, no 100", () => {
+    const result = build([], { afterRejectObserved: false, consentNotice: { visible: "yes", options: ["accept", "pay"], loadsAgree: true } });
+    expect(statusOf(result)).toMatchObject({ L1: "passed", L2: "not_evaluated", L3: "passed" });
+    expect(scoreOf(result).dimensions.legal).toEqual({ status: "not_evaluated" });
+  });
+
+  it("sin rechazo gratuito pero con una resta acreditada en Legal, la resta puntúa", () => {
+    const result = build([group("a", "tracker_storage_before_choice_v1", 25)],
+      { afterRejectObserved: false, consentNotice: { visible: "yes", options: ["accept", "pay"], loadsAgree: true } });
+    expect(scoreOf(result).dimensions.legal).toEqual({ status: "scored", score: 75 });
+  });
+
+  it("etapa de consentimiento «no aplica» sin aviso medido: no hay nada que rechazar", () => {
+    const result = build([], { afterRejectObserved: false, consentNotice: undefined,
+      consentStage: { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" } });
+    expect(statusOf(result)).toMatchObject({ P2: "not_applicable", P3: "not_applicable", P4: "not_applicable", L2: "not_applicable" });
+  });
+
+  it("L3 sin hecho de aviso: no evaluado", () => {
+    expect(statusOf(build([], { consentNotice: undefined })).L3).toBe("not_evaluated");
   });
 
   it("tope 50 de L1 con mecanismo visible y 39 con ausencia comprobada; sin etapa, ninguno", () => {

@@ -1,0 +1,2035 @@
+{
+  "run": {
+    "policyVersion": "public-audit-run-v2",
+    "runId": "123e4567-e89b-42d3-a456-426614174031",
+    "hostname": "example.org",
+    "finalHostname": "example.org",
+    "profileVersion": "public-audit-v1",
+    "deterministicRulesVersion": "public-audit-rules-v1",
+    "lunaModelVersion": null,
+    "startedAt": "2026-12-16T10:00:00.000Z",
+    "completedAt": "2026-12-16T10:00:10.000Z",
+    "status": "incomplete",
+    "redirectChain": [],
+    "stages": [
+      {
+        "stage": "target_resolution",
+        "state": "complete"
+      },
+      {
+        "stage": "navigation",
+        "state": "complete"
+      },
+      {
+        "stage": "capture",
+        "state": "incomplete",
+        "causeCode": "capture_observation_incomplete"
+      },
+      {
+        "stage": "consent",
+        "state": "incomplete",
+        "causeCode": "capture_observation_incomplete"
+      },
+      {
+        "stage": "deterministic_checks",
+        "state": "complete"
+      },
+      {
+        "stage": "luna_analysis",
+        "state": "skipped",
+        "causeCode": "assisted_analysis_not_available"
+      },
+      {
+        "stage": "persistence",
+        "state": "complete"
+      }
+    ],
+    "consentStates": {
+      "before_consent": "observed",
+      "rejected": "unavailable",
+      "accepted": "unavailable",
+      "withdrawn": "unavailable"
+    },
+    "sources": [
+      {
+        "sourceRef": "es-lssi",
+        "version": "es-lssi-v1"
+      }
+    ],
+    "observations": [],
+    "coverage": {
+      "observedControlIds": [],
+      "unobserved": [
+        {
+          "controlId": "DS-CONSENT-01",
+          "stage": "consent",
+          "causeCode": "capture_observation_incomplete"
+        }
+      ],
+      "essentialObservationStatus": "incomplete"
+    },
+    "finalScheme": "https",
+    "navigationEventsVersion": "public-audit-navigation-events-v1",
+    "navigationEvents": {
+      "navigationEventsVersion": "public-audit-navigation-events-v1",
+      "requestedNavigations": [
+        {
+          "navigationId": "123e4567-e89b-42d3-a456-000000000001",
+          "branch": "reject",
+          "phase": "before_consent",
+          "checkpoint": "initial",
+          "requestedDocumentHostname": "example.org",
+          "requestedDocumentStatusCode": 200,
+          "requestedDocumentObservedAt": "2026-12-16T10:00:05.000Z",
+          "requestedDocumentScheme": "https",
+          "finalHostname": "example.org",
+          "finalScheme": "https"
+        },
+        {
+          "navigationId": "123e4567-e89b-42d3-a456-000000000002",
+          "branch": "accept_withdraw",
+          "phase": "before_consent",
+          "checkpoint": "initial",
+          "requestedDocumentHostname": "example.org",
+          "requestedDocumentStatusCode": 200,
+          "requestedDocumentObservedAt": "2026-12-16T10:00:05.000Z",
+          "requestedDocumentScheme": "https",
+          "finalHostname": "example.org",
+          "finalScheme": "https"
+        }
+      ],
+      "redirectChain": [],
+      "documentNavigations": []
+    },
+    "deterministicMeasurements": {
+      "policyVersion": "public-audit-deterministic-measurements-v1",
+      "requestId": "123e4567-e89b-42d3-a456-426614174032",
+      "observations": [
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "613ed7de-a1a2-58d0-91af-1f5de3a72d6a",
+          "controlId": "DS-DNS-01",
+          "phase": "before_consent",
+          "status": "observed",
+          "outcome": "observed",
+          "causeCode": null,
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "evidenceRefs": [
+            "1244b0ce-c938-5ea2-981a-c9c3540ead92",
+            "703350e5-16cb-5f50-8808-73da0587e3f0"
+          ]
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "16857e17-e620-529c-8602-1fedf24ba971",
+          "controlId": "DS-DNS-01",
+          "phase": "rejected",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "capture_observation_incomplete",
+          "observedAt": null,
+          "evidenceRefs": []
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "74065e56-1a0d-5a87-9ab8-e7eee3a44c3a",
+          "controlId": "DS-DNS-01",
+          "phase": "accepted",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "accept_withdraw_not_executed_in_version",
+          "observedAt": null,
+          "evidenceRefs": []
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "4daf15e8-a50f-52a7-ba5a-39c7fca1521c",
+          "controlId": "DS-DNS-01",
+          "phase": "withdrawn",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "accept_withdraw_not_executed_in_version",
+          "observedAt": null,
+          "evidenceRefs": []
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "9ad72abf-8bff-58bb-80c7-653ec451c44b",
+          "controlId": "DS-TLS-01",
+          "phase": "before_consent",
+          "status": "observed",
+          "outcome": "observed",
+          "causeCode": null,
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "evidenceRefs": [
+            "8a3672ef-38d9-53dc-bc68-c3d8ac98d46b",
+            "bfbf92dd-b6ed-51e4-b070-2af575bd8ea7"
+          ]
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "8b5ae16b-6372-52ab-ab72-3d8f880d40b6",
+          "controlId": "DS-TLS-01",
+          "phase": "rejected",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "capture_observation_incomplete",
+          "observedAt": null,
+          "evidenceRefs": []
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "031e7655-7d04-56cd-850f-5214949462cc",
+          "controlId": "DS-TLS-01",
+          "phase": "accepted",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "accept_withdraw_not_executed_in_version",
+          "observedAt": null,
+          "evidenceRefs": []
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "18a6b498-38fb-5989-9227-55a22c0f2879",
+          "controlId": "DS-TLS-01",
+          "phase": "withdrawn",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "accept_withdraw_not_executed_in_version",
+          "observedAt": null,
+          "evidenceRefs": []
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "39a3b53d-c5cf-576e-9a50-8529b8788cfa",
+          "controlId": "DS-HTTP-01",
+          "phase": "before_consent",
+          "status": "observed",
+          "outcome": "observed",
+          "causeCode": null,
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "evidenceRefs": [
+            "b5e04d07-70d3-5e3b-bb9f-90cb38ac3c89",
+            "8cb5b5cb-3fa3-5640-bba1-4b6cb24c52c1"
+          ]
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "48430aab-2f2b-58c3-b858-ceca17a444fe",
+          "controlId": "DS-HTTP-01",
+          "phase": "rejected",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "capture_observation_incomplete",
+          "observedAt": null,
+          "evidenceRefs": []
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "82632e47-e606-5256-babf-3f928d0ef9fe",
+          "controlId": "DS-HTTP-01",
+          "phase": "accepted",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "accept_withdraw_not_executed_in_version",
+          "observedAt": null,
+          "evidenceRefs": []
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "0af7125a-c6cf-5101-b1d7-23a7efb47781",
+          "controlId": "DS-HTTP-01",
+          "phase": "withdrawn",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "accept_withdraw_not_executed_in_version",
+          "observedAt": null,
+          "evidenceRefs": []
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "c22b603d-d262-5d22-a85e-977a59105556",
+          "controlId": "DS-HDR-01",
+          "phase": "before_consent",
+          "status": "observed",
+          "outcome": "observed",
+          "causeCode": null,
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "evidenceRefs": [
+            "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+            "47f8e4f3-38cb-54a5-aa94-616a44a9247e"
+          ]
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "73885e53-1d74-5e97-beda-f19d8e745fd6",
+          "controlId": "DS-HDR-01",
+          "phase": "rejected",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "capture_observation_incomplete",
+          "observedAt": null,
+          "evidenceRefs": []
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "fc95d447-aec6-52d2-b7f7-a4ef80cb20bf",
+          "controlId": "DS-HDR-01",
+          "phase": "accepted",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "accept_withdraw_not_executed_in_version",
+          "observedAt": null,
+          "evidenceRefs": []
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "1c550678-3429-556d-beea-34294878da6f",
+          "controlId": "DS-HDR-01",
+          "phase": "withdrawn",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "accept_withdraw_not_executed_in_version",
+          "observedAt": null,
+          "evidenceRefs": []
+        }
+      ],
+      "evidence": [
+        {
+          "evidenceRef": "1244b0ce-c938-5ea2-981a-c9c3540ead92",
+          "kind": "dns",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "reject",
+          "checkpoint": "initial",
+          "hostname": "example.org",
+          "status": "resolved",
+          "aRecordCount": 2,
+          "aaaaRecordCount": 0,
+          "addressClass": "all_public",
+          "authorization": "authorized"
+        },
+        {
+          "evidenceRef": "8a3672ef-38d9-53dc-bc68-c3d8ac98d46b",
+          "kind": "tls",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "reject",
+          "checkpoint": "initial",
+          "hostname": "example.org",
+          "protocol": "TLSv1.3",
+          "certificate": "valid",
+          "hostnameMatch": "match"
+        },
+        {
+          "evidenceRef": "0ef953de-9882-5162-bc7f-40620da2816d",
+          "kind": "cookie",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "reject",
+          "checkpoint": "initial",
+          "hostname": "ads.example.net",
+          "name": "_sad",
+          "secure": true,
+          "httpOnly": false,
+          "sameSite": "none",
+          "session": false,
+          "setBy": "unknown",
+          "firstParty": false,
+          "recognition": {
+            "catalogVersion": "synthetic-catalog-v1",
+            "origin": "curated",
+            "providerId": "synthetic-ads",
+            "category": "advertising"
+          }
+        },
+        {
+          "evidenceRef": "91e97c79-0efe-5b65-8957-ff19d3292f85",
+          "kind": "cookie",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "reject",
+          "checkpoint": "initial",
+          "hostname": "example.org",
+          "name": "session",
+          "secure": true,
+          "httpOnly": true,
+          "sameSite": "lax",
+          "session": true,
+          "setBy": "unknown",
+          "firstParty": true,
+          "recognition": null
+        },
+        {
+          "evidenceRef": "f1fc0fb0-a46f-50b0-8d65-c755ba82d1ae",
+          "kind": "web_storage",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "reject",
+          "checkpoint": "initial",
+          "hostname": "example.org",
+          "storageKind": "local_storage",
+          "keyName": "consent-state",
+          "recognition": null
+        },
+        {
+          "evidenceRef": "45e361d2-ce5f-58cf-b623-0a5d85ead4b6",
+          "kind": "web_storage",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "reject",
+          "checkpoint": "initial",
+          "hostname": "ads.example.net",
+          "storageKind": "indexed_db",
+          "keyName": "synthetic-id",
+          "recognition": {
+            "catalogVersion": "synthetic-catalog-v1",
+            "origin": "curated",
+            "providerId": "synthetic-ads",
+            "category": "advertising"
+          }
+        },
+        {
+          "evidenceRef": "e7c53307-05ad-5128-b177-95a094e6f78d",
+          "kind": "third_party_request",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "reject",
+          "checkpoint": "initial",
+          "hostname": "ads.example.net",
+          "resourceType": "script",
+          "statusCode": 200,
+          "outcome": "completed",
+          "hasIdentifierParam": true,
+          "recognition": {
+            "catalogVersion": "synthetic-catalog-v1",
+            "origin": "curated",
+            "providerId": "synthetic-ads",
+            "category": "advertising"
+          }
+        },
+        {
+          "evidenceRef": "d811efab-1453-5209-8330-be73301611f5",
+          "kind": "third_party_request",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "reject",
+          "checkpoint": "initial",
+          "hostname": "ads.example.net",
+          "resourceType": "script",
+          "statusCode": 200,
+          "outcome": "completed",
+          "hasIdentifierParam": true,
+          "recognition": {
+            "catalogVersion": "synthetic-catalog-v1",
+            "origin": "curated",
+            "providerId": "synthetic-ads",
+            "category": "advertising"
+          }
+        },
+        {
+          "evidenceRef": "b5e04d07-70d3-5e3b-bb9f-90cb38ac3c89",
+          "kind": "http",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "reject",
+          "checkpoint": "initial",
+          "hostname": "example.org",
+          "documentSequence": 1,
+          "requestSequence": 1,
+          "scheme": "https",
+          "resourceType": "document",
+          "responseOutcome": "completed",
+          "statusCode": 200,
+          "transition": "initial",
+          "redirectSourceSequence": null,
+          "toHostname": null,
+          "toScheme": null,
+          "initiator": null
+        },
+        {
+          "evidenceRef": "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+          "kind": "headers",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "reject",
+          "checkpoint": "initial",
+          "hostname": "example.org",
+          "requestSequence": 1,
+          "statusCode": 200,
+          "hsts": true,
+          "nosniff": true,
+          "frameProtection": true,
+          "referrerPolicy": true,
+          "csp": false
+        },
+        {
+          "evidenceRef": "703350e5-16cb-5f50-8808-73da0587e3f0",
+          "kind": "dns",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "accept_withdraw",
+          "checkpoint": "initial",
+          "hostname": "example.org",
+          "status": "resolved",
+          "aRecordCount": 2,
+          "aaaaRecordCount": 0,
+          "addressClass": "all_public",
+          "authorization": "authorized"
+        },
+        {
+          "evidenceRef": "bfbf92dd-b6ed-51e4-b070-2af575bd8ea7",
+          "kind": "tls",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "accept_withdraw",
+          "checkpoint": "initial",
+          "hostname": "example.org",
+          "protocol": "TLSv1.3",
+          "certificate": "valid",
+          "hostnameMatch": "match"
+        },
+        {
+          "evidenceRef": "8cb5b5cb-3fa3-5640-bba1-4b6cb24c52c1",
+          "kind": "http",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "accept_withdraw",
+          "checkpoint": "initial",
+          "hostname": "example.org",
+          "documentSequence": 1,
+          "requestSequence": 1,
+          "scheme": "https",
+          "resourceType": "document",
+          "responseOutcome": "completed",
+          "statusCode": 200,
+          "transition": "initial",
+          "redirectSourceSequence": null,
+          "toHostname": null,
+          "toScheme": null,
+          "initiator": null
+        },
+        {
+          "evidenceRef": "47f8e4f3-38cb-54a5-aa94-616a44a9247e",
+          "kind": "headers",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "accept_withdraw",
+          "checkpoint": "initial",
+          "hostname": "example.org",
+          "requestSequence": 1,
+          "statusCode": 200,
+          "hsts": true,
+          "nosniff": true,
+          "frameProtection": true,
+          "referrerPolicy": true,
+          "csp": false
+        }
+      ]
+    }
+  },
+  "captureFacts": {
+    "contractVersion": 2,
+    "analysisId": "123e4567-e89b-42d3-a456-426614174030",
+    "runId": "123e4567-e89b-42d3-a456-426614174031",
+    "requestId": "123e4567-e89b-42d3-a456-426614174032",
+    "requestedHostname": "example.org",
+    "captureComplete": false,
+    "captureCauseCode": "capture_observation_incomplete",
+    "branches": [
+      {
+        "branch": "reject",
+        "phases": [
+          {
+            "phase": "before_consent",
+            "checkpoints": [
+              {
+                "checkpoint": "initial",
+                "status": "complete",
+                "observedAt": "2026-12-16T10:00:05.000Z",
+                "causeCode": null,
+                "sourceCauses": {
+                  "network": null,
+                  "dns": null,
+                  "tls": null,
+                  "headers": null
+                }
+              }
+            ],
+            "sources": {
+              "network": "complete",
+              "dns": "complete",
+              "tls": "complete",
+              "headers": "complete"
+            },
+            "causes": {
+              "network": null,
+              "dns": null,
+              "tls": null,
+              "headers": null
+            },
+            "browserLoadComplete": true,
+            "events": [
+              {
+                "branch": "reject",
+                "sequence": 1,
+                "documentSequence": 1,
+                "connectionSequence": 1,
+                "phaseAtStart": "before_consent",
+                "checkpoint": "initial",
+                "responsePhase": "before_consent",
+                "hostname": "example.org",
+                "scheme": "https",
+                "method": "GET",
+                "resourceType": "document",
+                "isMainDocument": true,
+                "outcome": "completed",
+                "statusCode": 200,
+                "redirect": null,
+                "securityHeaders": {
+                  "hsts": true,
+                  "nosniff": true,
+                  "frameProtection": true,
+                  "referrerPolicy": true,
+                  "csp": false
+                },
+                "observedAt": "2026-12-16T10:00:05.000Z"
+              }
+            ],
+            "dnsResolutions": [
+              {
+                "branch": "reject",
+                "sequence": 1,
+                "checkpoint": "initial",
+                "hostname": "example.org",
+                "status": "resolved",
+                "aRecordCount": 2,
+                "aaaaRecordCount": 0,
+                "addressClass": "all_public",
+                "authorization": "authorized",
+                "observedAt": "2026-12-16T10:00:05.000Z"
+              }
+            ],
+            "tlsConnections": [
+              {
+                "branch": "reject",
+                "connectionSequence": 1,
+                "hostname": "example.org",
+                "observedPhase": "before_consent",
+                "checkpoint": "initial",
+                "protocol": "TLSv1.3",
+                "certificate": "valid",
+                "hostnameMatch": "match",
+                "observedAt": "2026-12-16T10:00:05.000Z"
+              }
+            ],
+            "cookies": [
+              {
+                "name": "_sad",
+                "domain": "ads.example.net",
+                "secure": true,
+                "httpOnly": false,
+                "sameSite": "none",
+                "session": false,
+                "setBy": "unknown",
+                "firstParty": false,
+                "recognition": {
+                  "catalogVersion": "synthetic-catalog-v1",
+                  "origin": "curated",
+                  "providerId": "synthetic-ads",
+                  "category": "advertising"
+                },
+                "observedAt": "2026-12-16T10:00:05.000Z"
+              },
+              {
+                "name": "session",
+                "domain": "example.org",
+                "secure": true,
+                "httpOnly": true,
+                "sameSite": "lax",
+                "session": true,
+                "setBy": "unknown",
+                "firstParty": true,
+                "recognition": null,
+                "observedAt": "2026-12-16T10:00:05.000Z"
+              }
+            ],
+            "webStorage": [
+              {
+                "storageKind": "local_storage",
+                "keyName": "consent-state",
+                "hostname": "example.org",
+                "recognition": null,
+                "observedAt": "2026-12-16T10:00:05.000Z"
+              },
+              {
+                "storageKind": "indexed_db",
+                "keyName": "synthetic-id",
+                "hostname": "ads.example.net",
+                "recognition": {
+                  "catalogVersion": "synthetic-catalog-v1",
+                  "origin": "curated",
+                  "providerId": "synthetic-ads",
+                  "category": "advertising"
+                },
+                "observedAt": "2026-12-16T10:00:05.000Z"
+              }
+            ],
+            "thirdPartyRequests": [
+              {
+                "hostname": "ads.example.net",
+                "resourceType": "script",
+                "statusCode": 200,
+                "outcome": "completed",
+                "hasIdentifierParam": true,
+                "recognition": {
+                  "catalogVersion": "synthetic-catalog-v1",
+                  "origin": "curated",
+                  "providerId": "synthetic-ads",
+                  "category": "advertising"
+                },
+                "observedAt": "2026-12-16T10:00:05.000Z"
+              },
+              {
+                "hostname": "ads.example.net",
+                "resourceType": "script",
+                "statusCode": 200,
+                "outcome": "completed",
+                "hasIdentifierParam": true,
+                "recognition": {
+                  "catalogVersion": "synthetic-catalog-v1",
+                  "origin": "curated",
+                  "providerId": "synthetic-ads",
+                  "category": "advertising"
+                },
+                "observedAt": "2026-12-16T10:00:05.000Z"
+              }
+            ]
+          },
+          {
+            "phase": "rejected",
+            "checkpoints": [
+              {
+                "checkpoint": "after_action",
+                "status": "incomplete",
+                "observedAt": null,
+                "causeCode": "capture_observation_incomplete",
+                "sourceCauses": {
+                  "network": "capture_observation_incomplete",
+                  "dns": "capture_observation_incomplete",
+                  "tls": "capture_observation_incomplete",
+                  "headers": "capture_observation_incomplete"
+                }
+              }
+            ],
+            "sources": {
+              "network": "incomplete",
+              "dns": "incomplete",
+              "tls": "incomplete",
+              "headers": "incomplete"
+            },
+            "causes": {
+              "network": "capture_observation_incomplete",
+              "dns": "capture_observation_incomplete",
+              "tls": "capture_observation_incomplete",
+              "headers": "capture_observation_incomplete"
+            },
+            "browserLoadComplete": true,
+            "events": [],
+            "dnsResolutions": [],
+            "tlsConnections": [],
+            "cookies": [],
+            "webStorage": [],
+            "thirdPartyRequests": []
+          }
+        ]
+      },
+      {
+        "branch": "accept_withdraw",
+        "phases": [
+          {
+            "phase": "before_consent",
+            "checkpoints": [
+              {
+                "checkpoint": "initial",
+                "status": "complete",
+                "observedAt": "2026-12-16T10:00:05.000Z",
+                "causeCode": null,
+                "sourceCauses": {
+                  "network": null,
+                  "dns": null,
+                  "tls": null,
+                  "headers": null
+                }
+              }
+            ],
+            "sources": {
+              "network": "complete",
+              "dns": "complete",
+              "tls": "complete",
+              "headers": "complete"
+            },
+            "causes": {
+              "network": null,
+              "dns": null,
+              "tls": null,
+              "headers": null
+            },
+            "browserLoadComplete": true,
+            "events": [
+              {
+                "branch": "accept_withdraw",
+                "sequence": 1,
+                "documentSequence": 1,
+                "connectionSequence": 1,
+                "phaseAtStart": "before_consent",
+                "checkpoint": "initial",
+                "responsePhase": "before_consent",
+                "hostname": "example.org",
+                "scheme": "https",
+                "method": "GET",
+                "resourceType": "document",
+                "isMainDocument": true,
+                "outcome": "completed",
+                "statusCode": 200,
+                "redirect": null,
+                "securityHeaders": {
+                  "hsts": true,
+                  "nosniff": true,
+                  "frameProtection": true,
+                  "referrerPolicy": true,
+                  "csp": false
+                },
+                "observedAt": "2026-12-16T10:00:05.000Z"
+              }
+            ],
+            "dnsResolutions": [
+              {
+                "branch": "accept_withdraw",
+                "sequence": 1,
+                "checkpoint": "initial",
+                "hostname": "example.org",
+                "status": "resolved",
+                "aRecordCount": 2,
+                "aaaaRecordCount": 0,
+                "addressClass": "all_public",
+                "authorization": "authorized",
+                "observedAt": "2026-12-16T10:00:05.000Z"
+              }
+            ],
+            "tlsConnections": [
+              {
+                "branch": "accept_withdraw",
+                "connectionSequence": 1,
+                "hostname": "example.org",
+                "observedPhase": "before_consent",
+                "checkpoint": "initial",
+                "protocol": "TLSv1.3",
+                "certificate": "valid",
+                "hostnameMatch": "match",
+                "observedAt": "2026-12-16T10:00:05.000Z"
+              }
+            ],
+            "cookies": [
+              {
+                "name": "_sad",
+                "domain": "ads.example.net",
+                "secure": true,
+                "httpOnly": false,
+                "sameSite": "none",
+                "session": false,
+                "setBy": "unknown",
+                "firstParty": false,
+                "recognition": {
+                  "catalogVersion": "synthetic-catalog-v1",
+                  "origin": "curated",
+                  "providerId": "synthetic-ads",
+                  "category": "advertising"
+                },
+                "observedAt": "2026-12-16T10:00:05.000Z"
+              },
+              {
+                "name": "session",
+                "domain": "example.org",
+                "secure": true,
+                "httpOnly": true,
+                "sameSite": "lax",
+                "session": true,
+                "setBy": "unknown",
+                "firstParty": true,
+                "recognition": null,
+                "observedAt": "2026-12-16T10:00:05.000Z"
+              }
+            ],
+            "webStorage": [
+              {
+                "storageKind": "local_storage",
+                "keyName": "consent-state",
+                "hostname": "example.org",
+                "recognition": null,
+                "observedAt": "2026-12-16T10:00:05.000Z"
+              },
+              {
+                "storageKind": "indexed_db",
+                "keyName": "synthetic-id",
+                "hostname": "ads.example.net",
+                "recognition": {
+                  "catalogVersion": "synthetic-catalog-v1",
+                  "origin": "curated",
+                  "providerId": "synthetic-ads",
+                  "category": "advertising"
+                },
+                "observedAt": "2026-12-16T10:00:05.000Z"
+              }
+            ],
+            "thirdPartyRequests": [
+              {
+                "hostname": "ads.example.net",
+                "resourceType": "script",
+                "statusCode": 200,
+                "outcome": "completed",
+                "hasIdentifierParam": true,
+                "recognition": {
+                  "catalogVersion": "synthetic-catalog-v1",
+                  "origin": "curated",
+                  "providerId": "synthetic-ads",
+                  "category": "advertising"
+                },
+                "observedAt": "2026-12-16T10:00:05.000Z"
+              },
+              {
+                "hostname": "ads.example.net",
+                "resourceType": "script",
+                "statusCode": 200,
+                "outcome": "completed",
+                "hasIdentifierParam": true,
+                "recognition": {
+                  "catalogVersion": "synthetic-catalog-v1",
+                  "origin": "curated",
+                  "providerId": "synthetic-ads",
+                  "category": "advertising"
+                },
+                "observedAt": "2026-12-16T10:00:05.000Z"
+              }
+            ]
+          },
+          {
+            "phase": "accepted",
+            "checkpoints": [
+              {
+                "checkpoint": "after_action",
+                "status": "incomplete",
+                "observedAt": null,
+                "causeCode": "accept_withdraw_not_executed_in_version",
+                "sourceCauses": {
+                  "network": "accept_withdraw_not_executed_in_version",
+                  "dns": "accept_withdraw_not_executed_in_version",
+                  "tls": "accept_withdraw_not_executed_in_version",
+                  "headers": "accept_withdraw_not_executed_in_version"
+                }
+              },
+              {
+                "checkpoint": "after_reload",
+                "status": "incomplete",
+                "observedAt": null,
+                "causeCode": "accept_withdraw_not_executed_in_version",
+                "sourceCauses": {
+                  "network": "accept_withdraw_not_executed_in_version",
+                  "dns": "accept_withdraw_not_executed_in_version",
+                  "tls": "accept_withdraw_not_executed_in_version",
+                  "headers": "accept_withdraw_not_executed_in_version"
+                }
+              }
+            ],
+            "sources": {
+              "network": "incomplete",
+              "dns": "incomplete",
+              "tls": "incomplete",
+              "headers": "incomplete"
+            },
+            "causes": {
+              "network": "accept_withdraw_not_executed_in_version",
+              "dns": "accept_withdraw_not_executed_in_version",
+              "tls": "accept_withdraw_not_executed_in_version",
+              "headers": "accept_withdraw_not_executed_in_version"
+            },
+            "browserLoadComplete": true,
+            "events": [],
+            "dnsResolutions": [],
+            "tlsConnections": [],
+            "cookies": [],
+            "webStorage": [],
+            "thirdPartyRequests": []
+          },
+          {
+            "phase": "after_withdrawal",
+            "checkpoints": [
+              {
+                "checkpoint": "after_action",
+                "status": "incomplete",
+                "observedAt": null,
+                "causeCode": "accept_withdraw_not_executed_in_version",
+                "sourceCauses": {
+                  "network": "accept_withdraw_not_executed_in_version",
+                  "dns": "accept_withdraw_not_executed_in_version",
+                  "tls": "accept_withdraw_not_executed_in_version",
+                  "headers": "accept_withdraw_not_executed_in_version"
+                }
+              },
+              {
+                "checkpoint": "after_reload",
+                "status": "incomplete",
+                "observedAt": null,
+                "causeCode": "accept_withdraw_not_executed_in_version",
+                "sourceCauses": {
+                  "network": "accept_withdraw_not_executed_in_version",
+                  "dns": "accept_withdraw_not_executed_in_version",
+                  "tls": "accept_withdraw_not_executed_in_version",
+                  "headers": "accept_withdraw_not_executed_in_version"
+                }
+              }
+            ],
+            "sources": {
+              "network": "incomplete",
+              "dns": "incomplete",
+              "tls": "incomplete",
+              "headers": "incomplete"
+            },
+            "causes": {
+              "network": "accept_withdraw_not_executed_in_version",
+              "dns": "accept_withdraw_not_executed_in_version",
+              "tls": "accept_withdraw_not_executed_in_version",
+              "headers": "accept_withdraw_not_executed_in_version"
+            },
+            "browserLoadComplete": true,
+            "events": [],
+            "dnsResolutions": [],
+            "tlsConnections": [],
+            "cookies": [],
+            "webStorage": [],
+            "thirdPartyRequests": []
+          }
+        ]
+      }
+    ]
+  },
+  "report": {
+    "policyVersion": "public-audit-published-report-v2",
+    "reportId": "123e4567-e89b-42d3-a456-426614174033",
+    "runId": "123e4567-e89b-42d3-a456-426614174031",
+    "hostname": "example.org",
+    "finalHostname": "example.org",
+    "profileVersion": "public-audit-v1",
+    "deterministicRulesVersion": "public-audit-rules-v1",
+    "rubricVersion": "public-audit-rubric-v4",
+    "presentationCatalogVersion": "public-audit-published-copy-v1",
+    "summaryCode": "confirmed_legal_violation",
+    "status": "incomplete",
+    "startedAt": "2026-12-16T10:00:00.000Z",
+    "completedAt": "2026-12-16T10:00:10.000Z",
+    "redirectChain": [],
+    "timeline": [
+      {
+        "stage": "target_resolution",
+        "state": "complete",
+        "startedAt": "2026-12-16T10:00:00.000Z",
+        "completedAt": "2026-12-16T10:00:10.000Z"
+      },
+      {
+        "stage": "navigation",
+        "state": "complete",
+        "startedAt": "2026-12-16T10:00:00.000Z",
+        "completedAt": "2026-12-16T10:00:10.000Z"
+      },
+      {
+        "stage": "capture",
+        "state": "incomplete",
+        "causeCode": "capture_observation_incomplete",
+        "diagnosticCode": "assessment_incomplete",
+        "startedAt": "2026-12-16T10:00:00.000Z",
+        "completedAt": "2026-12-16T10:00:10.000Z"
+      },
+      {
+        "stage": "consent",
+        "state": "incomplete",
+        "causeCode": "capture_observation_incomplete",
+        "diagnosticCode": "assessment_incomplete",
+        "startedAt": "2026-12-16T10:00:00.000Z",
+        "completedAt": "2026-12-16T10:00:10.000Z"
+      },
+      {
+        "stage": "deterministic_checks",
+        "state": "complete",
+        "startedAt": "2026-12-16T10:00:00.000Z",
+        "completedAt": "2026-12-16T10:00:10.000Z"
+      },
+      {
+        "stage": "luna_analysis",
+        "state": "skipped",
+        "causeCode": "assisted_analysis_not_available",
+        "diagnosticCode": "assessment_incomplete",
+        "startedAt": "2026-12-16T10:00:00.000Z",
+        "completedAt": "2026-12-16T10:00:10.000Z"
+      },
+      {
+        "stage": "persistence",
+        "state": "complete",
+        "startedAt": "2026-12-16T10:00:00.000Z",
+        "completedAt": "2026-12-16T10:00:10.000Z"
+      }
+    ],
+    "consentStates": {
+      "before_consent": "observed",
+      "rejected": "unavailable",
+      "accepted": "unavailable",
+      "withdrawn": "unavailable"
+    },
+    "observations": [],
+    "findings": [
+      {
+        "findingId": "123e4567-e89b-42d3-a456-000000000006",
+        "findingCode": "security_header_csp_absent",
+        "classification": "technical",
+        "phase": "before_consent",
+        "status": "accredited",
+        "severity": "moderate",
+        "certainty": "confirmed",
+        "evidenceRefs": [
+          "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+          "47f8e4f3-38cb-54a5-aa94-616a44a9247e"
+        ],
+        "sourceRefs": [],
+        "legalBasisRefs": []
+      },
+      {
+        "findingId": "123e4567-e89b-42d3-a456-000000000003",
+        "findingCode": "tracking_storage_before_choice",
+        "classification": "legal",
+        "phase": "before_consent",
+        "status": "accredited",
+        "severity": "grave",
+        "certainty": "confirmed",
+        "evidenceRefs": [
+          "0ef953de-9882-5162-bc7f-40620da2816d",
+          "45e361d2-ce5f-58cf-b623-0a5d85ead4b6"
+        ],
+        "sourceRefs": [
+          "es-lssi"
+        ],
+        "legalBasisRefs": [
+          "es-lssi"
+        ]
+      }
+    ],
+    "factGroups": [
+      {
+        "factGroupRef": "security-header-123e4567-e89b-42d3-a456-000000000006",
+        "causalRuleRef": "security_header_absent_v1",
+        "findingIds": [
+          "123e4567-e89b-42d3-a456-000000000006"
+        ],
+        "evidenceRefs": [
+          "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+          "47f8e4f3-38cb-54a5-aa94-616a44a9247e"
+        ]
+      },
+      {
+        "factGroupRef": "tracker-storage-before-choice-123e4567-e89b-42d3-a456-000000000003",
+        "causalRuleRef": "tracker_storage_before_choice_v1",
+        "findingIds": [
+          "123e4567-e89b-42d3-a456-000000000003"
+        ],
+        "evidenceRefs": [
+          "0ef953de-9882-5162-bc7f-40620da2816d",
+          "45e361d2-ce5f-58cf-b623-0a5d85ead4b6"
+        ]
+      }
+    ],
+    "score": {
+      "policyVersion": "public-audit-score-v3",
+      "rubricVersion": "public-audit-rubric-v4",
+      "methodology": "Metodología V3",
+      "state": "not_evaluable",
+      "value": null,
+      "reasonCodes": [
+        "coverage_below_minimum"
+      ],
+      "appliedCap": null,
+      "coverage": 0,
+      "provisional": false,
+      "resolvedChecks": 0,
+      "totalChecks": 4,
+      "dimensions": {
+        "privacy": {
+          "status": "not_evaluated"
+        },
+        "legal": {
+          "status": "not_evaluated"
+        },
+        "performance": {
+          "status": "not_evaluated"
+        },
+        "security": {
+          "status": "not_evaluated"
+        },
+        "accessibility": {
+          "status": "not_evaluated"
+        },
+        "transparency": {
+          "status": "not_evaluated"
+        }
+      },
+      "controls": [
+        {
+          "controlId": "P1",
+          "status": "not_evaluated",
+          "deduction": 0
+        },
+        {
+          "controlId": "P2",
+          "status": "not_evaluated",
+          "deduction": 0
+        },
+        {
+          "controlId": "P3",
+          "status": "not_evaluated",
+          "deduction": 0
+        },
+        {
+          "controlId": "P4",
+          "status": "not_evaluated",
+          "deduction": 0
+        },
+        {
+          "controlId": "L1",
+          "status": "failed",
+          "deduction": 50
+        },
+        {
+          "controlId": "L2",
+          "status": "not_evaluated",
+          "deduction": 0
+        },
+        {
+          "controlId": "L3",
+          "status": "not_evaluated",
+          "deduction": 0
+        },
+        {
+          "controlId": "C1",
+          "status": "not_evaluated",
+          "deduction": 0
+        },
+        {
+          "controlId": "C2",
+          "status": "not_evaluated",
+          "deduction": 0
+        },
+        {
+          "controlId": "C3",
+          "status": "not_evaluated",
+          "deduction": 0
+        },
+        {
+          "controlId": "C4",
+          "status": "not_evaluated",
+          "deduction": 0
+        },
+        {
+          "controlId": "C5",
+          "status": "not_evaluated",
+          "deduction": 0
+        },
+        {
+          "controlId": "C6",
+          "status": "not_evaluated",
+          "deduction": 0
+        },
+        {
+          "controlId": "R1",
+          "status": "not_evaluated",
+          "deduction": 0
+        },
+        {
+          "controlId": "A1",
+          "status": "not_evaluated",
+          "deduction": 0
+        },
+        {
+          "controlId": "T1",
+          "status": "not_evaluated",
+          "deduction": 0
+        }
+      ]
+    },
+    "rubric": {
+      "rubricVersion": "public-audit-rubric-v4",
+      "groups": [
+        {
+          "factGroupRef": "security-header-123e4567-e89b-42d3-a456-000000000006",
+          "severity": "moderate",
+          "consequencePenalty": 8,
+          "distributionPenalty": 0,
+          "verifiedOrganizationCount": 0,
+          "findingIds": [
+            "123e4567-e89b-42d3-a456-000000000006"
+          ]
+        },
+        {
+          "factGroupRef": "tracker-storage-before-choice-123e4567-e89b-42d3-a456-000000000003",
+          "severity": "grave",
+          "consequencePenalty": 50,
+          "distributionPenalty": 0,
+          "verifiedOrganizationCount": 0,
+          "findingIds": [
+            "123e4567-e89b-42d3-a456-000000000003"
+          ]
+        }
+      ]
+    },
+    "sources": [
+      {
+        "sourceRef": "es-lssi",
+        "version": "es-lssi-v1",
+        "kind": "legal_primary",
+        "issuer": "Boletín Oficial del Estado",
+        "title": "Ley 34/2002 (texto consolidado)",
+        "url": "https://www.boe.es/eli/es/l/2002/07/11/34/con",
+        "jurisdiction": "ES",
+        "language": "es",
+        "revision": "Consolidated text; last update published 2025-01-23; informational consolidation",
+        "license": "not-stated-by-publisher",
+        "retrievedAt": "2026-12-09T16:02:15.000Z",
+        "reviewedAt": "2026-12-09T16:02:15.000Z"
+      }
+    ],
+    "evidence": [
+      {
+        "evidenceRef": "1244b0ce-c938-5ea2-981a-c9c3540ead92",
+        "phase": "before_consent",
+        "observedAt": "2026-12-16T10:00:05.000Z",
+        "type": "dns",
+        "hostname": "example.org",
+        "status": "resolved",
+        "aRecordCount": 2,
+        "aaaaRecordCount": 0,
+        "addressClass": "all_public",
+        "authorization": "authorized"
+      },
+      {
+        "evidenceRef": "8a3672ef-38d9-53dc-bc68-c3d8ac98d46b",
+        "phase": "before_consent",
+        "observedAt": "2026-12-16T10:00:05.000Z",
+        "type": "tls",
+        "hostname": "example.org",
+        "protocol": "TLSv1.3",
+        "certificate": "valid",
+        "hostnameMatch": "match"
+      },
+      {
+        "evidenceRef": "0ef953de-9882-5162-bc7f-40620da2816d",
+        "phase": "before_consent",
+        "observedAt": "2026-12-16T10:00:05.000Z",
+        "type": "cookie",
+        "hostname": "ads.example.net",
+        "name": "_sad",
+        "secure": true,
+        "httpOnly": false,
+        "sameSite": "none",
+        "session": false,
+        "setBy": "unknown",
+        "firstParty": false,
+        "recognition": {
+          "origin": "curated",
+          "providerId": "synthetic-ads",
+          "category": "advertising"
+        }
+      },
+      {
+        "evidenceRef": "91e97c79-0efe-5b65-8957-ff19d3292f85",
+        "phase": "before_consent",
+        "observedAt": "2026-12-16T10:00:05.000Z",
+        "type": "cookie",
+        "hostname": "example.org",
+        "name": "session",
+        "secure": true,
+        "httpOnly": true,
+        "sameSite": "lax",
+        "session": true,
+        "setBy": "unknown",
+        "firstParty": true,
+        "recognition": null
+      },
+      {
+        "evidenceRef": "f1fc0fb0-a46f-50b0-8d65-c755ba82d1ae",
+        "phase": "before_consent",
+        "observedAt": "2026-12-16T10:00:05.000Z",
+        "type": "web_storage",
+        "hostname": "example.org",
+        "storageKind": "local_storage",
+        "keyName": "clave no reconocida #1",
+        "recognition": null
+      },
+      {
+        "evidenceRef": "45e361d2-ce5f-58cf-b623-0a5d85ead4b6",
+        "phase": "before_consent",
+        "observedAt": "2026-12-16T10:00:05.000Z",
+        "type": "web_storage",
+        "hostname": "ads.example.net",
+        "storageKind": "indexed_db",
+        "keyName": "synthetic-id",
+        "recognition": {
+          "origin": "curated",
+          "providerId": "synthetic-ads",
+          "category": "advertising"
+        }
+      },
+      {
+        "evidenceRef": "e7c53307-05ad-5128-b177-95a094e6f78d",
+        "phase": "before_consent",
+        "observedAt": "2026-12-16T10:00:05.000Z",
+        "type": "third_party_request",
+        "hostname": "ads.example.net",
+        "resourceType": "script",
+        "statusCode": 200,
+        "outcome": "completed",
+        "hasIdentifierParam": true,
+        "recognition": {
+          "origin": "curated",
+          "providerId": "synthetic-ads",
+          "category": "advertising"
+        }
+      },
+      {
+        "evidenceRef": "d811efab-1453-5209-8330-be73301611f5",
+        "phase": "before_consent",
+        "observedAt": "2026-12-16T10:00:05.000Z",
+        "type": "third_party_request",
+        "hostname": "ads.example.net",
+        "resourceType": "script",
+        "statusCode": 200,
+        "outcome": "completed",
+        "hasIdentifierParam": true,
+        "recognition": {
+          "origin": "curated",
+          "providerId": "synthetic-ads",
+          "category": "advertising"
+        }
+      },
+      {
+        "evidenceRef": "b5e04d07-70d3-5e3b-bb9f-90cb38ac3c89",
+        "phase": "before_consent",
+        "observedAt": "2026-12-16T10:00:05.000Z",
+        "type": "network",
+        "hostname": "example.org",
+        "resourceType": "document",
+        "scheme": "https",
+        "method": "GET",
+        "outcome": "completed",
+        "statusCode": 200,
+        "dataCategory": "network_metadata"
+      },
+      {
+        "evidenceRef": "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+        "phase": "before_consent",
+        "observedAt": "2026-12-16T10:00:05.000Z",
+        "type": "headers",
+        "hostname": "example.org",
+        "statusCode": 200,
+        "hsts": true,
+        "nosniff": true,
+        "frameProtection": true,
+        "referrerPolicy": true,
+        "csp": false
+      },
+      {
+        "evidenceRef": "703350e5-16cb-5f50-8808-73da0587e3f0",
+        "phase": "before_consent",
+        "observedAt": "2026-12-16T10:00:05.000Z",
+        "type": "dns",
+        "hostname": "example.org",
+        "status": "resolved",
+        "aRecordCount": 2,
+        "aaaaRecordCount": 0,
+        "addressClass": "all_public",
+        "authorization": "authorized"
+      },
+      {
+        "evidenceRef": "bfbf92dd-b6ed-51e4-b070-2af575bd8ea7",
+        "phase": "before_consent",
+        "observedAt": "2026-12-16T10:00:05.000Z",
+        "type": "tls",
+        "hostname": "example.org",
+        "protocol": "TLSv1.3",
+        "certificate": "valid",
+        "hostnameMatch": "match"
+      },
+      {
+        "evidenceRef": "8cb5b5cb-3fa3-5640-bba1-4b6cb24c52c1",
+        "phase": "before_consent",
+        "observedAt": "2026-12-16T10:00:05.000Z",
+        "type": "network",
+        "hostname": "example.org",
+        "resourceType": "document",
+        "scheme": "https",
+        "method": "GET",
+        "outcome": "completed",
+        "statusCode": 200,
+        "dataCategory": "network_metadata"
+      },
+      {
+        "evidenceRef": "47f8e4f3-38cb-54a5-aa94-616a44a9247e",
+        "phase": "before_consent",
+        "observedAt": "2026-12-16T10:00:05.000Z",
+        "type": "headers",
+        "hostname": "example.org",
+        "statusCode": 200,
+        "hsts": true,
+        "nosniff": true,
+        "frameProtection": true,
+        "referrerPolicy": true,
+        "csp": false
+      }
+    ],
+    "dataFlows": [],
+    "recipientObservationStatus": "unknown",
+    "legalConsequences": [
+      {
+        "findingId": "123e4567-e89b-42d3-a456-000000000003",
+        "conductCode": "tracker_storage_without_consent",
+        "provisions": [
+          {
+            "lawCode": "es-lssi",
+            "version": "es-lssi-v1",
+            "article": "38.4.g",
+            "classification": "administrative_offence",
+            "competentAuthority": {
+              "code": "aepd",
+              "sourceRefs": [
+                "es-lssi"
+              ]
+            },
+            "actionRouteCode": "ex_officio_or_complaint",
+            "sanction": {
+              "currency": "EUR",
+              "minimumAmount": null,
+              "maximumAmount": 30000,
+              "percentageOfTurnover": null,
+              "conditionCodes": [
+                "not_specified_in_source"
+              ]
+            },
+            "sourceRefs": [
+              "es-lssi"
+            ],
+            "reviewedAt": "2026-12-09T16:02:15.000Z"
+          }
+        ]
+      }
+    ],
+    "coverage": {
+      "observedControlCount": 0,
+      "unobserved": [
+        {
+          "controlId": "DS-CONSENT-01",
+          "stage": "consent",
+          "causeCode": "capture_observation_incomplete",
+          "diagnosticCode": "assessment_incomplete"
+        }
+      ],
+      "essentialObservationStatus": "incomplete"
+    },
+    "diagnostics": {
+      "policyVersion": "public-audit-diagnostics-v1",
+      "diagnostics": [
+        {
+          "stage": "capture",
+          "code": "assessment_incomplete",
+          "effect": "stage_failed"
+        },
+        {
+          "stage": "consent",
+          "code": "assessment_incomplete",
+          "effect": "stage_failed"
+        },
+        {
+          "stage": "consent",
+          "code": "assessment_incomplete",
+          "effect": "coverage_gap",
+          "controlId": "DS-CONSENT-01"
+        },
+        {
+          "stage": "luna_analysis",
+          "code": "assisted_analysis_not_available",
+          "effect": "stage_skipped"
+        }
+      ],
+      "limitations": [
+        {
+          "code": "accept_withdraw_not_executed_in_version",
+          "scope": "run"
+        }
+      ]
+    },
+    "limitations": [
+      "accept_withdraw_not_executed_in_version"
+    ],
+    "finalScheme": "https",
+    "causalGroupingVersion": "public-audit-fact-grouping-v1",
+    "navigationEventsVersion": "public-audit-navigation-events-v1",
+    "navigationEvents": {
+      "navigationEventsVersion": "public-audit-navigation-events-v1",
+      "requestedNavigations": [
+        {
+          "navigationId": "123e4567-e89b-42d3-a456-000000000001",
+          "branch": "reject",
+          "phase": "before_consent",
+          "checkpoint": "initial",
+          "requestedDocumentHostname": "example.org",
+          "requestedDocumentStatusCode": 200,
+          "requestedDocumentObservedAt": "2026-12-16T10:00:05.000Z",
+          "requestedDocumentScheme": "https",
+          "finalHostname": "example.org",
+          "finalScheme": "https"
+        },
+        {
+          "navigationId": "123e4567-e89b-42d3-a456-000000000002",
+          "branch": "accept_withdraw",
+          "phase": "before_consent",
+          "checkpoint": "initial",
+          "requestedDocumentHostname": "example.org",
+          "requestedDocumentStatusCode": 200,
+          "requestedDocumentObservedAt": "2026-12-16T10:00:05.000Z",
+          "requestedDocumentScheme": "https",
+          "finalHostname": "example.org",
+          "finalScheme": "https"
+        }
+      ],
+      "redirectChain": [],
+      "documentNavigations": []
+    },
+    "deterministicMeasurements": {
+      "policyVersion": "public-audit-deterministic-measurements-v1",
+      "requestId": "123e4567-e89b-42d3-a456-426614174032",
+      "observations": [
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "613ed7de-a1a2-58d0-91af-1f5de3a72d6a",
+          "controlId": "DS-DNS-01",
+          "phase": "before_consent",
+          "status": "observed",
+          "outcome": "observed",
+          "causeCode": null,
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "evidenceRefs": [
+            "1244b0ce-c938-5ea2-981a-c9c3540ead92",
+            "703350e5-16cb-5f50-8808-73da0587e3f0"
+          ]
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "16857e17-e620-529c-8602-1fedf24ba971",
+          "controlId": "DS-DNS-01",
+          "phase": "rejected",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "capture_observation_incomplete",
+          "observedAt": null,
+          "evidenceRefs": []
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "74065e56-1a0d-5a87-9ab8-e7eee3a44c3a",
+          "controlId": "DS-DNS-01",
+          "phase": "accepted",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "accept_withdraw_not_executed_in_version",
+          "observedAt": null,
+          "evidenceRefs": []
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "4daf15e8-a50f-52a7-ba5a-39c7fca1521c",
+          "controlId": "DS-DNS-01",
+          "phase": "withdrawn",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "accept_withdraw_not_executed_in_version",
+          "observedAt": null,
+          "evidenceRefs": []
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "9ad72abf-8bff-58bb-80c7-653ec451c44b",
+          "controlId": "DS-TLS-01",
+          "phase": "before_consent",
+          "status": "observed",
+          "outcome": "observed",
+          "causeCode": null,
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "evidenceRefs": [
+            "8a3672ef-38d9-53dc-bc68-c3d8ac98d46b",
+            "bfbf92dd-b6ed-51e4-b070-2af575bd8ea7"
+          ]
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "8b5ae16b-6372-52ab-ab72-3d8f880d40b6",
+          "controlId": "DS-TLS-01",
+          "phase": "rejected",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "capture_observation_incomplete",
+          "observedAt": null,
+          "evidenceRefs": []
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "031e7655-7d04-56cd-850f-5214949462cc",
+          "controlId": "DS-TLS-01",
+          "phase": "accepted",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "accept_withdraw_not_executed_in_version",
+          "observedAt": null,
+          "evidenceRefs": []
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "18a6b498-38fb-5989-9227-55a22c0f2879",
+          "controlId": "DS-TLS-01",
+          "phase": "withdrawn",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "accept_withdraw_not_executed_in_version",
+          "observedAt": null,
+          "evidenceRefs": []
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "39a3b53d-c5cf-576e-9a50-8529b8788cfa",
+          "controlId": "DS-HTTP-01",
+          "phase": "before_consent",
+          "status": "observed",
+          "outcome": "observed",
+          "causeCode": null,
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "evidenceRefs": [
+            "b5e04d07-70d3-5e3b-bb9f-90cb38ac3c89",
+            "8cb5b5cb-3fa3-5640-bba1-4b6cb24c52c1"
+          ]
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "48430aab-2f2b-58c3-b858-ceca17a444fe",
+          "controlId": "DS-HTTP-01",
+          "phase": "rejected",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "capture_observation_incomplete",
+          "observedAt": null,
+          "evidenceRefs": []
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "82632e47-e606-5256-babf-3f928d0ef9fe",
+          "controlId": "DS-HTTP-01",
+          "phase": "accepted",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "accept_withdraw_not_executed_in_version",
+          "observedAt": null,
+          "evidenceRefs": []
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "0af7125a-c6cf-5101-b1d7-23a7efb47781",
+          "controlId": "DS-HTTP-01",
+          "phase": "withdrawn",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "accept_withdraw_not_executed_in_version",
+          "observedAt": null,
+          "evidenceRefs": []
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "c22b603d-d262-5d22-a85e-977a59105556",
+          "controlId": "DS-HDR-01",
+          "phase": "before_consent",
+          "status": "observed",
+          "outcome": "observed",
+          "causeCode": null,
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "evidenceRefs": [
+            "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+            "47f8e4f3-38cb-54a5-aa94-616a44a9247e"
+          ]
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "73885e53-1d74-5e97-beda-f19d8e745fd6",
+          "controlId": "DS-HDR-01",
+          "phase": "rejected",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "capture_observation_incomplete",
+          "observedAt": null,
+          "evidenceRefs": []
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "fc95d447-aec6-52d2-b7f7-a4ef80cb20bf",
+          "controlId": "DS-HDR-01",
+          "phase": "accepted",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "accept_withdraw_not_executed_in_version",
+          "observedAt": null,
+          "evidenceRefs": []
+        },
+        {
+          "policyVersion": "public-audit-deterministic-observation-v1",
+          "observationRef": "1c550678-3429-556d-beea-34294878da6f",
+          "controlId": "DS-HDR-01",
+          "phase": "withdrawn",
+          "status": "unknown",
+          "outcome": "inconclusive",
+          "causeCode": "accept_withdraw_not_executed_in_version",
+          "observedAt": null,
+          "evidenceRefs": []
+        }
+      ],
+      "evidence": [
+        {
+          "evidenceRef": "1244b0ce-c938-5ea2-981a-c9c3540ead92",
+          "kind": "dns",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "reject",
+          "checkpoint": "initial",
+          "hostname": "example.org",
+          "status": "resolved",
+          "aRecordCount": 2,
+          "aaaaRecordCount": 0,
+          "addressClass": "all_public",
+          "authorization": "authorized"
+        },
+        {
+          "evidenceRef": "8a3672ef-38d9-53dc-bc68-c3d8ac98d46b",
+          "kind": "tls",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "reject",
+          "checkpoint": "initial",
+          "hostname": "example.org",
+          "protocol": "TLSv1.3",
+          "certificate": "valid",
+          "hostnameMatch": "match"
+        },
+        {
+          "evidenceRef": "0ef953de-9882-5162-bc7f-40620da2816d",
+          "kind": "cookie",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "reject",
+          "checkpoint": "initial",
+          "hostname": "ads.example.net",
+          "name": "_sad",
+          "secure": true,
+          "httpOnly": false,
+          "sameSite": "none",
+          "session": false,
+          "setBy": "unknown",
+          "firstParty": false,
+          "recognition": {
+            "origin": "curated",
+            "providerId": "synthetic-ads",
+            "category": "advertising"
+          }
+        },
+        {
+          "evidenceRef": "91e97c79-0efe-5b65-8957-ff19d3292f85",
+          "kind": "cookie",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "reject",
+          "checkpoint": "initial",
+          "hostname": "example.org",
+          "name": "session",
+          "secure": true,
+          "httpOnly": true,
+          "sameSite": "lax",
+          "session": true,
+          "setBy": "unknown",
+          "firstParty": true,
+          "recognition": null
+        },
+        {
+          "evidenceRef": "f1fc0fb0-a46f-50b0-8d65-c755ba82d1ae",
+          "kind": "web_storage",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "reject",
+          "checkpoint": "initial",
+          "hostname": "example.org",
+          "storageKind": "local_storage",
+          "keyName": "clave no reconocida #1",
+          "recognition": null
+        },
+        {
+          "evidenceRef": "45e361d2-ce5f-58cf-b623-0a5d85ead4b6",
+          "kind": "web_storage",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "reject",
+          "checkpoint": "initial",
+          "hostname": "ads.example.net",
+          "storageKind": "indexed_db",
+          "keyName": "synthetic-id",
+          "recognition": {
+            "origin": "curated",
+            "providerId": "synthetic-ads",
+            "category": "advertising"
+          }
+        },
+        {
+          "evidenceRef": "e7c53307-05ad-5128-b177-95a094e6f78d",
+          "kind": "third_party_request",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "reject",
+          "checkpoint": "initial",
+          "hostname": "ads.example.net",
+          "resourceType": "script",
+          "statusCode": 200,
+          "outcome": "completed",
+          "hasIdentifierParam": true,
+          "recognition": {
+            "origin": "curated",
+            "providerId": "synthetic-ads",
+            "category": "advertising"
+          }
+        },
+        {
+          "evidenceRef": "d811efab-1453-5209-8330-be73301611f5",
+          "kind": "third_party_request",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "reject",
+          "checkpoint": "initial",
+          "hostname": "ads.example.net",
+          "resourceType": "script",
+          "statusCode": 200,
+          "outcome": "completed",
+          "hasIdentifierParam": true,
+          "recognition": {
+            "origin": "curated",
+            "providerId": "synthetic-ads",
+            "category": "advertising"
+          }
+        },
+        {
+          "evidenceRef": "b5e04d07-70d3-5e3b-bb9f-90cb38ac3c89",
+          "kind": "http",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "reject",
+          "checkpoint": "initial",
+          "hostname": "example.org",
+          "documentSequence": 1,
+          "requestSequence": 1,
+          "scheme": "https",
+          "resourceType": "document",
+          "responseOutcome": "completed",
+          "statusCode": 200,
+          "transition": "initial",
+          "redirectSourceSequence": null,
+          "toHostname": null,
+          "toScheme": null,
+          "initiator": null
+        },
+        {
+          "evidenceRef": "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+          "kind": "headers",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "reject",
+          "checkpoint": "initial",
+          "hostname": "example.org",
+          "requestSequence": 1,
+          "statusCode": 200,
+          "hsts": true,
+          "nosniff": true,
+          "frameProtection": true,
+          "referrerPolicy": true,
+          "csp": false
+        },
+        {
+          "evidenceRef": "703350e5-16cb-5f50-8808-73da0587e3f0",
+          "kind": "dns",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "accept_withdraw",
+          "checkpoint": "initial",
+          "hostname": "example.org",
+          "status": "resolved",
+          "aRecordCount": 2,
+          "aaaaRecordCount": 0,
+          "addressClass": "all_public",
+          "authorization": "authorized"
+        },
+        {
+          "evidenceRef": "bfbf92dd-b6ed-51e4-b070-2af575bd8ea7",
+          "kind": "tls",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "accept_withdraw",
+          "checkpoint": "initial",
+          "hostname": "example.org",
+          "protocol": "TLSv1.3",
+          "certificate": "valid",
+          "hostnameMatch": "match"
+        },
+        {
+          "evidenceRef": "8cb5b5cb-3fa3-5640-bba1-4b6cb24c52c1",
+          "kind": "http",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "accept_withdraw",
+          "checkpoint": "initial",
+          "hostname": "example.org",
+          "documentSequence": 1,
+          "requestSequence": 1,
+          "scheme": "https",
+          "resourceType": "document",
+          "responseOutcome": "completed",
+          "statusCode": 200,
+          "transition": "initial",
+          "redirectSourceSequence": null,
+          "toHostname": null,
+          "toScheme": null,
+          "initiator": null
+        },
+        {
+          "evidenceRef": "47f8e4f3-38cb-54a5-aa94-616a44a9247e",
+          "kind": "headers",
+          "phase": "before_consent",
+          "observedAt": "2026-12-16T10:00:05.000Z",
+          "branch": "accept_withdraw",
+          "checkpoint": "initial",
+          "hostname": "example.org",
+          "requestSequence": 1,
+          "statusCode": 200,
+          "hsts": true,
+          "nosniff": true,
+          "frameProtection": true,
+          "referrerPolicy": true,
+          "csp": false
+        }
+      ]
+    },
+    "modelAdvisories": []
+  }
+}

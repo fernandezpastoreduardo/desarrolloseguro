@@ -21,7 +21,7 @@ import {
  * Sin `afterReject` el agregado debe ser idéntico al fixture compartido (regresión).
  */
 
-const FIXTURE_URL = new URL("../../test-fixtures/public-audit-v2-browser-aggregate.json", import.meta.url);
+const FIXTURE_URL = new URL("../../test-fixtures/public-audit-v2-browser-aggregate-single-score.json", import.meta.url);
 const START = "2026-12-16T10:00:00.000Z";
 const END = "2026-12-16T10:00:10.000Z";
 const BASELINE_AT = "2026-12-16T10:00:05.000Z";
@@ -133,6 +133,12 @@ function parsePublished(result: ReturnType<typeof aggregate>) {
   });
 }
 
+/** Lo que resta y topa. Observar el rechazo puede añadir controles evaluados, pero un candidato no resta ni topa. */
+function figureOf(score: unknown) {
+  const { controls, appliedCap } = score as { controls: { controlId: string; status: string; deduction: number }[]; appliedCap: unknown };
+  return { failed: controls.filter(({ status }) => status === "failed"), appliedCap };
+}
+
 describe("V2 recorrido con la lectura posterior al rechazo (paso 2b-ii)", () => {
   it("publishes the rejected phase: the report validates and the rejected facts are visible", () => {
     const result = aggregate("cookie_and_request");
@@ -196,8 +202,7 @@ describe("V2 recorrido con la lectura posterior al rechazo (paso 2b-ii)", () => 
       .filter(({ factGroupRef }) => !factGroupRef.startsWith("tracker-request-after-reject-"))
       .map(({ severity, consequencePenalty, distributionPenalty }) => ({ severity, consequencePenalty, distributionPenalty }));
     expect(credited(requestOnly.rubric)).toEqual(credited(baselineOnly.rubric));
-    expect(requestOnly.rubric.score).toBe(baselineOnly.rubric.score);
-    expect(requestOnly.score).toEqual(baselineOnly.score);
+    expect(figureOf(requestOnly.score)).toEqual(figureOf(baselineOnly.score));
     const accredited = (findings: typeof baselineOnly.findings) => findings.filter((finding) => finding.status === "accredited")
       .map(({ findingCode, severity, phase }) => ({ findingCode, severity, phase }));
     expect(accredited(requestOnly.findings)).toEqual(accredited(baselineOnly.findings));
@@ -218,7 +223,7 @@ describe("V2 recorrido con la lectura posterior al rechazo (paso 2b-ii)", () => 
     ]);
     expect(blockedOnly.legalConsequences).toEqual([]);
     expect(blockedOnly.summaryCode).toBe(baselineOnly.summaryCode);
-    expect(blockedOnly.score).toEqual(baselineOnly.score);
+    expect(figureOf(blockedOnly.score)).toEqual(figureOf(baselineOnly.score));
   });
 
   it("without the post-click reading the aggregate is byte-identical to the shared fixture", () => {
@@ -251,8 +256,7 @@ describe("V2 recorrido con la lectura posterior al rechazo (paso 2b-ii)", () => 
         !factGroupRef.startsWith("tracker-identifier-after-reject-"))
       .map(({ severity, consequencePenalty, distributionPenalty }) => ({ severity, consequencePenalty, distributionPenalty }));
     expect(credited(identifierOnly.rubric)).toEqual(credited(baselineOnly.rubric));
-    expect(identifierOnly.rubric.score).toBe(baselineOnly.rubric.score);
-    expect(identifierOnly.score).toEqual(baselineOnly.score);
+    expect(figureOf(identifierOnly.score)).toEqual(figureOf(baselineOnly.score));
     const accredited = (findings: typeof baselineOnly.findings) => findings.filter((finding) => finding.status === "accredited")
       .map(({ findingCode, severity, phase }) => ({ findingCode, severity, phase }));
     expect(accredited(identifierOnly.findings)).toEqual(accredited(baselineOnly.findings));

@@ -25,11 +25,8 @@ recursos. Ausente equivale a `false` en el código.
 | `DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED` | Lectura de opciones de interés legítimo (requiere navegador) | `false` | `false` |
 | `DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED` | Etapa de rendimiento (requiere navegador) | `false` | `true` |
 | `DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED` | Medición de accesibilidad de la portada (requiere navegador). Desplegar coordinador y ejecutor antes de encenderla | `false` | `true` (decisión de la central, 2026-12-25) |
-| `DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED` | Nota V3 en los informes nuevos (requiere el consumidor; ver abajo) | `false` | `true` (decisión 2026-12-25) |
-| `DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED` | Publica `scoreV3.dimensions` (privacidad, cumplimiento legal y rendimiento) en los informes nuevos con la nota V3 y observación completa. Sin efecto con la nota V3 apagada | `false` | `true` (decisión 2026-12-25; los informes guardados antes no tienen `dimensions`) |
 | `DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED` | Captura previa a elegir (snapshot y controles de consentimiento) en la observación del navegador; aún no cambia el informe (requiere navegador) | `false` | `true` |
 | `DS_PUBLIC_AUDIT_V2_SECURITY_DIMENSION_ENABLED` | Nota propia de Seguridad en los informes nuevos (`securityDimension`). Ver abajo | `false` | `true` (decisión de la central, 2026-12-25) |
-| `DS_PUBLIC_AUDIT_V3_SECURITY_SCORE_ENABLED` | La nota global incluye Seguridad (pesos 35/35/10/20) y el informe se escribe con la rúbrica V3. Requiere la nota V3; sin la nota de Seguridad, Seguridad queda no evaluada | `false` | `true` (decisión de la central, 2026-12-25) |
 | `DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED` | Hechos de transporte (`transport_http_homepage`, HSTS) en el informe V2 (`public-audit-v2-worker-config.ts`). Solo `true` lo enciende | `false` | `true` (decisión de la central, 2026-12-25) |
 | `DS_PUBLIC_AUDIT_V2_COOKIE_POLICY_READ_ENABLED` | Recogida de enlaces de la portada y lectura pasiva de la política de cookies dentro de la etapa de consentimiento (requiere navegador). Hasta la pieza 3b-5b solo se valida la bandera; no cambia el informe | `false` | `true` |
 
@@ -57,16 +54,9 @@ Puntos a tener en cuenta:
   de red. La de opciones de interés legítimo abre paneles de la web y no debe
   encenderse sin revisar antes la observación que hace.
 
-### Nota V3 (`DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED`)
+### Nota única («Metodología V3»)
 
-Con la bandera encendida, cada informe nuevo añade el bloque `scoreV3` (sin `sealAllowed`: el sello no se publica en el MVP). La nota V3 sustituye a la V2 cuando tiene un valor numérico; en los demás casos la nota vigente sigue siendo la V2. Con la bandera apagada el informe no añade el bloque y no cambia. Los informes antiguos no se recalculan.
-
-- `scoreV3.unavailableReason` cierra el motivo cuando no hay nota: `essential_observation_incomplete` (la observación esencial no está completa), `no_evaluable_dimensions` o `v3_input_unavailable` (la entrada de la V3 no se pudo construir). Nunca se publica un valor inventado.
-- Con una comprobación de ausencia de aviso pendiente, la nota es **provisional** y no admite sello.
-- **Estado en producción.** Desde 2026-12-25 la bandera está encendida por defecto en `compose.production.yaml` (encargo LOTE4B; sustituye la decisión del 2026-12-24). La dimensión de Seguridad sigue sin implementar: la nota V3 no puntúa las cabeceras de seguridad y el informe lo avisa («Rúbrica anterior»). Con la bandera encendida, cada informe nuevo publica `scoreV3` con su nota o con el motivo de ausencia (`essential_observation_incomplete` o `v3_input_unavailable`), y la nota vigente es la V2 cuando no hay nota V3. Con la bandera apagada, los informes nuevos muestran la nota V2 y los informes que ya traen `scoreV3` conservan su nota publicada: la API lee el informe guardado y no consulta esta bandera.
-- Con `DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED` encendida (encendida por defecto en `compose.production.yaml` desde 2026-12-25; solo tiene efecto con la nota V3 encendida), el bloque añade `dimensions` con el estado de privacidad, cumplimiento legal y rendimiento (`scored` con nota 0-100, `not_applicable` o `not_evaluated`). Sin observación completa no hay dimensiones. La nota, los topes y el resto del bloque no cambian. El parser de F3-1 ya está desplegado, así que el worker puede publicarlas.
-- **Alcance del cambio.** Las notas por parte se publican solo en los informes nuevos generados con la bandera encendida. Los informes guardados antes de ese momento no tienen `dimensions` y no se recalculan.
-- La API expone `scoreV3` en el informe cuando existe. En el historial, `score` es la nota de `scoreV3` con `methodology: "current"` y la nota V2 con `methodology: "previous"`.
+Los informes nuevos llevan una sola cifra global, sin bandera (spec `agentic-guidelines/desarrollo-seguro/public-audit-v2-single-score.md`). Seguridad entra en ella si `DS_PUBLIC_AUDIT_V2_SECURITY_DIMENSION_ENABLED` está encendida. Cumplimiento legal y la existencia de una opción de rechazo dependen de `DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED` (sonda de aviso visible): sin ella quedan sin evaluar. Los informes publicados antes se leen y muestran como estaban.
 
 ### Nota de Seguridad (`DS_PUBLIC_AUDIT_V2_SECURITY_DIMENSION_ENABLED`)
 

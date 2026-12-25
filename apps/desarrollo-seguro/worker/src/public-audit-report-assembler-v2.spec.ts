@@ -72,6 +72,10 @@ function input(luna: "skipped" | "failed" = "failed"): PublicAuditReportAssemble
     diagnostics: { policyVersion: "public-audit-diagnostics-v1", diagnostics: [], limitations: [] },
     limitations: [],
     summaryCode: "audit_incomplete",
+    scoreSignals: {
+      measured: { P1: false, P2: false, P3: false, P4: false, L1: false, L2: false, L3: false },
+      afterRejectObserved: false, nonExemptCookiesBeforeChoice: null, tlsCapEligibleFindingIds: [],
+    },
   };
 }
 
@@ -82,7 +86,7 @@ describe("assemblePublicAuditReportV2", () => {
     expect(report).toMatchObject({
       status: "incomplete",
       reportId: REPORT_ID,
-      score: { state: "not_evaluable", value: null, reasonCodes: ["essential_observation_incomplete"] },
+      score: { state: "not_evaluable", value: null, reasonCodes: ["coverage_below_minimum"] },
       coverage: { essentialObservationStatus: "incomplete" },
     });
     expect(report.coverage.unobserved).toEqual([

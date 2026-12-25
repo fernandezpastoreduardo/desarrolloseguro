@@ -71,10 +71,17 @@ function publishStage(observation: ConsentStageObservation) {
   return publishConsentStage(publicationInputOf(observation), INTEGRATED_TRACKER_COOKIE_RECOGNIZER);
 }
 
+/** Dos cargas sin aviso: lo que la sonda publica en un sitio sin banner. */
+const NO_NOTICE = {
+  version: 1 as const, visible: "no" as const, appearedAfterMs: null, observedMs: 5000, visibleWithoutScrolling: null,
+  options: [], trackingOrder: "no_tracking_cookies" as const, loadsAgree: true,
+};
+
 function assemble(capture: PublicAuditBaselineCaptureInputV2, consentStage: ReturnType<typeof publishStage>["consentStage"]) {
   return assemblePublicAuditBaselineAggregateV2({
     capture, reportId: randomUUID(), startedAt: "2026-12-23T10:00:00.000Z",
     completedAt: "2026-12-23T10:00:10.000Z", createId: randomUUID, consentStage,
+    consentNotice: NO_NOTICE, nonExemptCookiesBeforeChoice: false,
   });
 }
 
@@ -96,7 +103,8 @@ describe("recorrido «no aplica»: sin cookies no exentas ni banner (sitio de pr
     expect(report).toMatchObject({
       status: "complete",
       consentStage: { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" },
-      score: { state: "scored" },
+      // Sin medición sin cookies (P1) y sin nada que rechazar, Privacidad no se evalúa; Legal sí, con el aviso medido.
+      score: { dimensions: { legal: { status: "scored", score: 100 }, privacy: { status: "not_evaluated" } } },
       coverage: { essentialObservationStatus: "complete" },
     });
     expect(report.findings.filter(({ classification }) => classification === "legal")).toEqual([]);
@@ -151,7 +159,8 @@ describe("recorrido: cookie de seguimiento sin banner (no «no aplica»)", () =>
     expect(run.stages.find(({ stage }) => stage === "consent")).toEqual({
       stage: "consent", state: "incomplete", causeCode: "capture_observation_incomplete",
     });
-    expect(report.score).toMatchObject({ state: "not_evaluable", reasonCodes: ["essential_observation_incomplete"] });
+    expect(report.coverage.essentialObservationStatus).toBe("incomplete");
+    expect((report.score as { state: string; provisional?: boolean }).provisional || report.score.state === "not_evaluable").toBe(true);
   });
 });
 

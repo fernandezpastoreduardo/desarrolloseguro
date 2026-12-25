@@ -15,7 +15,6 @@ import type {
   PublicAuditProcessorClaimV2,
   PublicAuditProcessorResultV2,
 } from "./public-audit-worker-loop-v2.js";
-import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 
 export type { PublicAuditTransportRunnerV2 } from "./public-audit-v2-network-stage.js";
 
@@ -25,7 +24,6 @@ export type PublicAuditV2TransportProcessorDependencies = {
   now?: () => Date;
   createId?: () => string;
   /** Nota V3 (T5b). Apagada, el informe no cambia. */
-  scoreV3?: PublicAuditScoreV3PublicationOption;
   /** Bandera de hechos de transporte (DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED). Apagada, la medición no cambia. */
   transportFactsEnabled?: boolean;
   /** Bandera de la dimensión de seguridad. Apagada, el informe no cambia. */
@@ -58,7 +56,6 @@ export function createPublicAuditV2TransportProcessor(dependencies: PublicAuditV
       try {
         const result = assembleIncompleteProcessorResultV2({
           measurement, capture: measurement.capture, targetUrl: claim.targetUrl, createId,
-          scoreV3: dependencies.scoreV3,
           securityDimension: dependencies.securityDimension,
         });
         progress.emit("assembly", "completed");

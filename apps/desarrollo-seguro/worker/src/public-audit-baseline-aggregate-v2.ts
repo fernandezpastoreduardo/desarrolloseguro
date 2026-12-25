@@ -29,7 +29,6 @@ import { projectPublicAuditNavigationFactsToEventsV1 } from "./public-audit-navi
 import { composePublicAuditRunV2, type PublicAuditRunComposerV2Result } from "./public-audit-run-composer-v2.js";
 import { composePublicAuditReportV2 } from "./public-audit-report-composer-v2.js";
 import type { ConsentBrowserCauseV2 } from "./public-audit-v2-consent-browser-cause.js";
-import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 
 import type { PublicAuditV2RejectSearchLimitation } from "./public-audit-v2-reject-search.js";
 import { siteResponseLimitationOf } from "./public-audit-v2-site-response-limitation.js";
@@ -65,7 +64,6 @@ export type PublicAuditBaselineAggregateInputV2 = {
    */
   rejectAmbiguityLimitation?: boolean;
   /** Nota V3 (T5b). Ausente o apagada, el informe no cambia. */
-  scoreV3?: PublicAuditScoreV3PublicationOption;
   /**
    * INC56: la búsqueda del control de rechazo concluyó sin localizarlo (spec de rechazo, «Búsqueda concluida»). La
    * lectura posterior al rechazo deja de ser exigible y se declara la causa como limitación del control; no crea
@@ -255,7 +253,6 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     ...(capture.legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions: capture.legitimateInterestOptions }),
     ...(capture.performanceMeasurements === undefined ? {} : { performanceMeasurements: capture.performanceMeasurements }),
     ...(capture.accessibilityMeasurements === undefined ? {} : { accessibilityMeasurements: capture.accessibilityMeasurements }),
-    ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
     ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),
     afterRejectObserved: capture.browserAfterReject !== undefined,
     findings,

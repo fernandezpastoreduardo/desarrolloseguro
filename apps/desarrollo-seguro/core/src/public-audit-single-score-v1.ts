@@ -42,7 +42,12 @@ export type PublicAuditSingleScoreControlV1 = {
   readonly status: PublicAuditSingleScoreControlStatusV1;
   /** Puntos que resta. Cero salvo en un control fallado (los de apoyo pueden fallar sin restar). */
   readonly deduction: number;
+  /** Solo en P2 y P4 superados: se observó un indicio (candidato) que no resta (dictamen 37, punto 1). */
+  readonly observation?: "candidate";
 };
+
+/** Controles de apoyo que pueden superarse con un indicio observado. */
+const SUPPORT_CONTROLS: ReadonlySet<string> = new Set(["P2", "P4"]);
 
 /** Topes (spec §5). Solo un hallazgo acreditado activa tope. */
 export const PUBLIC_AUDIT_SINGLE_SCORE_CAPS_V1 = {
@@ -71,6 +76,8 @@ export type PublicAuditSingleScoreInputV1 = {
   readonly essentialObservation: "complete" | "incomplete" | "failed";
   /** Etapa de consentimiento «aplicable» o «no aplica». Sin ella, Cumplimiento legal no se puntúa. */
   readonly consentResolved: boolean;
+  /** Hay aviso y rechazar exige pagar: sin restas acreditadas, Cumplimiento legal no se puntúa (nunca un 100). */
+  readonly rejectionRequiresPayment?: boolean;
   /** Los 16 controles, en el orden del catálogo. */
   readonly controls: readonly PublicAuditSingleScoreControlV1[];
   readonly caps: readonly PublicAuditSingleScoreCapV1[];
@@ -141,7 +148,8 @@ function assessDimension(
   const enoughControls = evaluated.length * 2 >= applicable.length;
   const accreditedFailure = applicable.some(({ status }) => status === "failed");
   const scored = key === "legal"
-    ? input.consentResolved && enoughControls && evaluated.length >= MIN_LEGAL_CONTROLS
+    ? input.consentResolved && enoughControls && evaluated.length >= MIN_LEGAL_CONTROLS &&
+      (input.rejectionRequiresPayment !== true || accreditedFailure)
     : enoughControls || accreditedFailure;
   if (!scored) return { status: "not_evaluated" };
   const deductions = evaluated.reduce((sum, control) => sum + control.deduction, 0);
@@ -166,7 +174,9 @@ function validate(input: PublicAuditSingleScoreInputV1): void {
     if (control.controlId !== PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1[index] ||
         !PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_STATUSES_V1.includes(control.status) ||
         !Number.isInteger(control.deduction) || control.deduction < 0 ||
-        (control.status !== "failed" && control.deduction !== 0)) throw new Error(INVALID);
+        (control.status !== "failed" && control.deduction !== 0) ||
+        (control.observation !== undefined && (control.observation !== "candidate" || control.status !== "passed" ||
+          !SUPPORT_CONTROLS.has(control.controlId)))) throw new Error(INVALID);
   });
   for (const cap of input.caps) {
     if (!Object.hasOwn(PUBLIC_AUDIT_SINGLE_SCORE_CAPS_V1, cap.reason)) throw new Error(INVALID);

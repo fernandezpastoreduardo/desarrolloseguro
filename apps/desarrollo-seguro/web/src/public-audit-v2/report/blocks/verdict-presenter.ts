@@ -135,7 +135,7 @@ function selectCapValue(report: PublicAuditReport, score: VerdictScore): ScoreCa
   if (scoreV4 !== undefined) return score.kind === "scored" && scoreV4.appliedCap !== null ? assertCapValue(scoreV4.appliedCap) : null;
   const scoreV3 = "scoreV3" in report ? report.scoreV3 : undefined;
   if (scoreV3 !== undefined) return score.kind === "scored" && scoreV3.appliedCap !== null ? assertCapValue(scoreV3.appliedCap) : null;
-  if (report.policyVersion !== "public-audit-published-report-v2" || report.score.severityCaps.length === 0) return null;
+  if (report.policyVersion !== "public-audit-published-report-v2" || !("severityCaps" in report.score) || report.score.severityCaps.length === 0) return null;
   return assertCapValue(Math.min(...report.score.severityCaps.map(({ maximum }) => maximum)));
 }
 
@@ -165,7 +165,8 @@ function selectCapFindingTarget(report: PublicAuditReport, capValue: ScoreCapVal
 
 /** Lista de límites por severidad: solo informes V2 sin `scoreV3` (con `scoreV3` el límite es `appliedCap`). */
 function selectCaps(report: PublicAuditReport): readonly VerdictCap[] {
-  if (report.policyVersion !== "public-audit-published-report-v2" || report.scoreV3 !== undefined || selectScoreV4(report) !== undefined) return [];
+  if (report.policyVersion !== "public-audit-published-report-v2" || report.scoreV3 !== undefined || selectScoreV4(report) !== undefined ||
+      !("severityCaps" in report.score)) return [];
   return report.score.severityCaps.map((cap): VerdictCap => {
     const group = report.rubric.groups.find(({ factGroupRef }) => factGroupRef === cap.factGroupRef);
     const findings = (group?.findingIds ?? []).flatMap((findingId) => report.findings.find((finding) => finding.findingId === findingId) ?? []);

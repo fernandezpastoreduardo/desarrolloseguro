@@ -56,6 +56,18 @@ function aggregate(input: PublicAuditBaselineCaptureInputV2) {
   });
 }
 
+/** Dos cargas sin aviso: lo que la sonda publica en un sitio sin banner. */
+const NO_NOTICE = {
+  version: 1 as const, visible: "no" as const, appearedAfterMs: null, observedMs: 5000, visibleWithoutScrolling: null,
+  options: [], trackingOrder: "no_tracking_cookies" as const, loadsAgree: true,
+};
+
+/** Con la observación esencial incompleta no hay cifra definitiva: o no hay cifra o es provisional. */
+function expectNotFinal(score: unknown): void {
+  const { state, provisional } = score as { state: string; provisional?: boolean };
+  expect(state === "not_evaluable" || provisional === true).toBe(true);
+}
+
 describe("assemblePublicAuditBaselineAggregateV2", () => {
   it("attributes headers to the final www response and publishes the real redirect hop", () => {
     const { run, report } = aggregate(capture({
@@ -162,7 +174,7 @@ describe("assemblePublicAuditBaselineAggregateV2 legal finding (regla A)", () =>
 
     expect(report.summaryCode).toBe("confirmed_legal_violation");
     expect(report.status).toBe("incomplete");
-    expect(report.score).toMatchObject({ state: "not_evaluable", value: null });
+    expectNotFinal(report.score);
     const legal = report.findings.filter(({ classification }) => classification === "legal");
     expect(legal).toHaveLength(1);
     expect(legal[0]).toMatchObject({
@@ -175,7 +187,7 @@ describe("assemblePublicAuditBaselineAggregateV2 legal finding (regla A)", () =>
     expect(report.factGroups).toEqual(expect.arrayContaining([expect.objectContaining({
       causalRuleRef: "tracker_storage_before_choice_v1", findingIds: [legal[0]!.findingId],
     })]));
-    expect(report.score.severityCaps).toEqual([expect.objectContaining({ severity: "grave", maximum: 50 })]);
+    expect(report.score).not.toHaveProperty("severityCaps");
   });
 
   it("keeps the technical summary and no legal source when no curated non-necessary row exists", () => {
@@ -232,6 +244,7 @@ describe("assemblePublicAuditBaselineAggregateV2 con etapa de consentimiento (T5
     return assemblePublicAuditBaselineAggregateV2({
       capture: input, reportId: randomUUID(), startedAt: "2026-12-15T10:00:00.000Z",
       completedAt: "2026-12-15T10:00:10.000Z", createId: randomUUID, consentStage,
+      consentNotice: NO_NOTICE, nonExemptCookiesBeforeChoice: false,
     });
   }
 
@@ -301,7 +314,7 @@ describe("assemblePublicAuditBaselineAggregateV2 con etapa de consentimiento (T5
     expect(report).toMatchObject({
       status: "incomplete",
       consentStage: { status: "indeterminate", motive: "observation_failed" },
-      score: { state: "not_evaluable", reasonCodes: ["essential_observation_incomplete"] },
+      coverage: { essentialObservationStatus: "incomplete" },
     });
   });
 
@@ -362,7 +375,8 @@ describe("assemblePublicAuditBaselineAggregateV2 con etapa de consentimiento (T5
     expect(report).toMatchObject({
       status: "complete",
       consentStage: { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" },
-      score: { state: "scored" },
+      // Sin medición sin cookies (P1) y sin nada que rechazar, Privacidad no se evalúa; Legal sí, con el aviso medido.
+      score: { dimensions: { legal: { status: "scored", score: 100 }, privacy: { status: "not_evaluated" } } },
       coverage: {
         unobserved: [],
         essentialObservationStatus: "complete",
@@ -415,7 +429,7 @@ describe("assemblePublicAuditBaselineAggregateV2 con etapa de consentimiento (T5
     expect(run.stages.find(({ stage }) => stage === "consent")).toEqual({
       stage: "consent", state: "incomplete", causeCode: "capture_observation_incomplete",
     });
-    expect(report.score).toMatchObject({ state: "not_evaluable", reasonCodes: ["essential_observation_incomplete"] });
+    expectNotFinal(report.score);
   });
 
   it("keeps a not applicable stage incomplete when the browser did not complete the observation", () => {
@@ -458,7 +472,7 @@ describe("assemblePublicAuditBaselineAggregateV2 con etapa de consentimiento (T5
     expect(report.coverage.unobserved).toContainEqual({
       controlId, stage: "deterministic_checks", causeCode: cause, diagnosticCode: "assessment_incomplete",
     });
-    expect(report.score.state).toBe("not_evaluable");
+    expectNotFinal(report.score);
   });
 
   // Combinación de CUB2 (limitación de ambigüedad del rechazo) y TYP (huecos deterministas): ambas deben convivir en el

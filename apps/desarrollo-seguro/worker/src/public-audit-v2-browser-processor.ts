@@ -54,7 +54,6 @@ import { decideConsentStageFromLoads, type ReadCookiePolicy } from "./public-aud
 import { notMeasuredPerformanceRows } from "./public-audit-v2-performance-run.js";
 import { notMeasuredAccessibilityRows } from "./public-audit-v2-accessibility-run.js";
 import { ACCESSIBILITY_CALL_TIMEOUT_MS } from "./public-audit-v2-accessibility-budget.js";
-import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 import {
   annotateAfterRejectWithRecognition,
   annotateBrowserObservationWithRecognition,
@@ -112,7 +111,6 @@ export type PublicAuditV2BrowserProcessorDependencies = {
   /** Presupuesto de tiempo propio de la medición de accesibilidad, en ms. Ausente = el de la etapa. */
   accessibilityTimeoutMs?: number;
   /** Nota V3 (T5b). Ausente o apagada, el informe no cambia. */
-  scoreV3?: PublicAuditScoreV3PublicationOption;
   catalog: PublicAuditTrackerCatalogV2;
   onProgress(progress: { stage: string; code: string }): void;
   /** Ha terminado (bien o mal) una ejecución del coordinador: el trabajo avanza aunque la fase pública no cambie. */
@@ -192,7 +190,6 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
           ...(consent?.consentNotice === undefined ? {} : { consentNotice: consent.consentNotice }),
           ...(consent?.published === undefined ? {} : { nonExemptCookiesBeforeChoice: consent.published.nonExemptCookiesBeforeChoice }),
           ...(consent === undefined ? {} : { consentDiagnosis: consent.diagnosis }),
-          ...(dependencies.scoreV3 === undefined ? {} : { scoreV3: dependencies.scoreV3 }),
           ...(dependencies.securityDimension === undefined ? {} : { securityDimension: dependencies.securityDimension }),
         });
         progress.emit("assembly", "completed");

@@ -9,7 +9,6 @@ import type { PublicAuditV2NetworkMeasurement } from "./public-audit-v2-network-
 import { consentBrowserCauseOf } from "./public-audit-v2-consent-browser-cause.js";
 import type { PublicAuditProcessorSuccessV2 } from "./public-audit-worker-loop-v2.js";
 import type { PublicAuditV2RejectSearchLimitation } from "./public-audit-v2-reject-search.js";
-import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 
 export type PublicAuditIncompleteResultInputV2 = {
   measurement: PublicAuditV2NetworkMeasurement;
@@ -29,7 +28,6 @@ export type PublicAuditIncompleteResultInputV2 = {
   /** Hecho medido «aviso de consentimiento visible al entrar». Ausente con la bandera apagada. */
   consentNotice?: PublicAuditPublishedConsentNoticeV2;
   /** Nota V3 (T5b). Ausente o apagada, el resultado no cambia. */
-  scoreV3?: PublicAuditScoreV3PublicationOption;
   /** INC56: causa de una búsqueda del control de rechazo concluida sin localizarlo. */
   rejectSearchLimitation?: PublicAuditV2RejectSearchLimitation;
   /** Señal interna de la etapa de ausencia (spec T5c). No se publica. */
@@ -58,7 +56,6 @@ export function assembleIncompleteProcessorResultV2(input: PublicAuditIncomplete
     ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
     ...(consentObservationCause === null ? {} : { consentObservationCause }),
     ...(input.rejectAmbiguityLimitation === undefined ? {} : { rejectAmbiguityLimitation: input.rejectAmbiguityLimitation }),
-    ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
     ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),
     ...(input.rejectSearchLimitation === undefined ? {} : { rejectSearchLimitation: input.rejectSearchLimitation }),
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
