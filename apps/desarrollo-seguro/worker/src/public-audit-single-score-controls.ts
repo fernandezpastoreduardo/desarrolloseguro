@@ -24,6 +24,7 @@ import {
 import {
   publicAuditSingleScoreConsentCapsV1,
   publicAuditSingleScoreFirstLayerVerdictV1,
+  type PublicAuditSingleScoreSubstituteScopeV1,
   type PublicAuditSingleScoreSubstituteResultV1,
   publicAuditSingleScoreNoticeAbsentV1,
   publicAuditSingleScoreRejectionRequiresPaymentV1,
@@ -67,6 +68,7 @@ export type PublicAuditSingleScoreControlsInput = {
   readonly substituteCountedInL2: boolean;
   readonly rejectBehindConfigure: boolean;
   readonly substituteExclusionExplained: boolean;
+  readonly substituteExclusionScope: PublicAuditSingleScoreSubstituteScopeV1;
   readonly performanceMeasurements?: readonly PublicAuditPerformanceMeasurementV1[];
   /** Resultado de la dimensión de seguridad. Ausente (bandera apagada o sin medición): C1 a C6 no evaluados. */
   readonly security?: Pick<SecurityDimensionResultV1, "evaluation" | "controls" | "tlsCap">;

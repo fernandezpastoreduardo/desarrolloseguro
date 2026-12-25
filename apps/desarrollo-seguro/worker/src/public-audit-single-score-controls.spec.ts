@@ -36,7 +36,7 @@ function build(groups: ReturnType<typeof group>[] = [], extra: Partial<PublicAud
     substituteLoads: ["not_exercised", "not_exercised"],
     substituteCountedInL2: false,
     rejectBehindConfigure: false,
-    substituteExclusionExplained: false,
+    substituteExclusionExplained: false, substituteExclusionScope: "unknown",
     tlsCapEligibleFindingIds: [],
     ...extra,
   });

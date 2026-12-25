@@ -60,6 +60,8 @@ export const PUBLIC_AUDIT_SINGLE_SCORE_OBSERVATIONS_V1 = {
   substitute_functional_not_exercised: { controls: ["L4"], status: "not_evaluated" },
   substitute_technical_not_exercised: { controls: ["L4"], status: "not_evaluated" },
   substitute_necessary_not_exercised: { controls: ["L4"], status: "not_evaluated" },
+  substitute_inconclusive: { controls: ["L4"], status: "not_evaluated" },
+  substitute_scope_unknown: { controls: ["L4"], status: "not_evaluated" },
   substitute_discordant: { controls: ["L4"], status: "not_evaluated" },
   substitute_functional_continued_tracking: { controls: ["L4"], status: "failed" },
   substitute_technical_continued_tracking: { controls: ["L4"], status: "failed" },

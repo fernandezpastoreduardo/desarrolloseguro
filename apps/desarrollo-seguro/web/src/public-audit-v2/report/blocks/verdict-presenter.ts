@@ -315,8 +315,8 @@ function selectFirstLayerNote(
     case "substitute_necessary_continued_tracking":
     case "substitute_functional_continued_tracking":
     case "substitute_technical_continued_tracking":
-      return { title, text: button === undefined ? SCORE_V3_COPY.firstLayerText
-        : `${SCORE_V3_COPY.firstLayerText} ${SCORE_V3_COPY.firstLayerSubstituteContinuedText(button)}` };
+    case "substitute_counted_in_l2":
+      return button === undefined ? null : { title, text: SCORE_V3_COPY.firstLayerSubstitutePersistsText(button) };
     default:
       return { title, text: SCORE_V3_COPY.firstLayerText };
   }

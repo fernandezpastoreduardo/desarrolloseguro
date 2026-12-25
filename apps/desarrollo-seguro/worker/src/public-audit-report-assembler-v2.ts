@@ -43,7 +43,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 export type PublicAuditReportScoreSignalsV2 = Pick<PublicAuditSingleScoreControlsInput,
   "measured" | "afterRejectObserved" | "nonExemptCookiesBeforeChoice" | "installedBeforeChoiceWithheld" | "noticeOrderDiscordantBefore" |
   "noticeVisualEvidencePerLoad" | "concordantRejections" |
-  "substituteLoads" | "substituteCountedInL2" | "rejectBehindConfigure" | "substituteExclusionExplained" | "security" | "tlsCapEligibleFindingIds">;
+  "substituteLoads" | "substituteCountedInL2" | "rejectBehindConfigure" | "substituteExclusionExplained" | "substituteExclusionScope" | "security" | "tlsCapEligibleFindingIds">;
 
 export type PublicAuditReportAssemblerV2Input = {
   reportId: string;
@@ -116,6 +116,7 @@ export function assemblePublicAuditReportV2(
       substituteCountedInL2: input.scoreSignals.substituteCountedInL2,
       rejectBehindConfigure: input.scoreSignals.rejectBehindConfigure,
       substituteExclusionExplained: input.scoreSignals.substituteExclusionExplained,
+      substituteExclusionScope: input.scoreSignals.substituteExclusionScope,
     });
     const candidate = {
       policyVersion: "public-audit-published-report-v2",

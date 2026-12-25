@@ -188,17 +188,22 @@ Sobre el contrato anterior solo añade **L4** (Cumplimiento legal): el aviso ofr
 | Texto que parece rechazo y no está en las listas, o rechazo aplicado que la capa no muestra (`first_layer_unclear`) | no evaluado |
 | «Aceptar» sin rechazo | fallado −25 |
 | Rechazo solo tras «Configurar» (`rejectBehindConfigure`) | fallado −25 |
-| Sustituto y el aviso, leído entero, explica que excluye todo lo no necesario (`substituteExclusionExplained`) | no aplica |
-| Sustituto: elegido en las dos cargas y sigue rastreo o publicidad reconocidos | fallado −25 |
+| Sustituto y el aviso, leído entero, lo explicaba claramente (`substituteExclusionExplained`) | no aplica; la persistencia va por L2 (dictamen 46) |
+| Sustituto que también acepta categorías opcionales (`substituteExclusionScope`: `includes_optional`) | no aplica |
+| Sustituto sin pulsar en ninguna carga (`substitute_*_not_exercised`) | No evaluada |
+| Pulsado y sin poder concluir: incompleta (`substitute_inconclusive`), cargas distintas (`substitute_discordant`) o no consta qué excluye (`substitute_scope_unknown`) | No concluyente |
+| Pulsado en las dos y no queda rastreo ni publicidad reconocidos | superado |
+| Consta que excluye todo lo no necesario y, tras pulsarlo en dos cargas limpias, independientes y concordantes, persiste | fallado −25 |
 | Ídem y ya resta en L2 (`substituteCountedInL2`) | fallado, resta 0 |
-| Ídem y no queda nada en las dos | superado |
-| No se pudo pulsar en alguna de las dos (defecto nuestro; `substitute_*_not_exercised`) | no evaluado |
-| Resultados distintos entre cargas (`substitute_discordant`) | no evaluado |
 
 «Aceptar» es solo un aceptar **global** de la lista cerrada del detector: un «aceptar» por finalidad no cuenta.
 
-**Sustitutos de «Rechazar»** (decisión de la central, lote 12; sustituye a «Solo necesarias/esenciales son rechazo claro»): «Solo/Aceptar necesarias, esenciales, funcionales o técnicas», «Permitir esenciales» y equivalentes de la lista cerrada `PUBLISHED_CONSENT_NOTICE_SUBSTITUTES_V2`. El nombre ni aprueba ni suspende, tampoco si el CMP le da identificador de rechazo; un «Rechazar» junto a ellos sí es rechazo claro. Uno que no esté en la lista queda dudoso (no evaluado). Hasta REJ2, «No evaluada» con el texto «El aviso ofrecía «{botón}» en lugar de «Rechazar». En este análisis no se ha comprobado si esa opción detiene el seguimiento y la publicidad.» (provisional). La explicación de que se excluye todo lo no necesario no tiene detector: hoy va fija a `false`.
+**Sustitutos de «Rechazar»** (dictamen 48, lote 12; prevalece sobre lo anterior): «Solo/Aceptar necesarias, esenciales, funcionales o técnicas», «Permitir esenciales» y equivalentes de la lista cerrada `PUBLISHED_CONSENT_NOTICE_SUBSTITUTES_V2`. El nombre ni aprueba ni suspende, tampoco si el CMP le da identificador de rechazo; un «Rechazar» junto a ellos sí es rechazo claro. Uno que no esté en la lista queda dudoso (no evaluado). L4 resta 25 solo si a) consta por el aviso, la configuración del CMP que carga la web o su política que el botón pretende excluir **todas** las finalidades no necesarias (hay que buscar en las tres fuentes) y b) el seguimiento persiste en dos cargas. «No evaluada»: no se ejecutó la interacción. «No concluyente»: se ejecutó y no permite concluir (en los datos, estado `not_evaluated` con la observación de la tabla).
+
+Literales aprobados: con «No evaluada», «El aviso ofrecía «{botón}» en lugar de «Rechazar». En este análisis no se ha comprobado si esa opción detiene el seguimiento y la publicidad.»; comprobado y persiste, «El aviso ofrecía aceptar todas las cookies y, en lugar de «Rechazar», la opción «{botón}», sin explicar claramente qué finalidades excluía. Después de seleccionarla en dos cargas independientes, se siguieron observando tecnologías de seguimiento o publicidad. Este resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.»
+
+Sin detector todavía (REJ2): la explicación del aviso (`false`), el alcance según CMP o política (`unknown`) y las dos cargas (`not_exercised`).
 
 La lista global de rechazo del pulsador (`public-audit-v2-consent-reject-vocabulary.ts`, usada por la segunda carga, L2 y P2–P4) **no cambia** y sigue incluyendo «Solo necesarias» y «Solo cookies esenciales».
 
-Señal nueva `consentNotice.firstLayer` (opcional): `readComplete`, `rejection` (`clear`, `functional_only`, `technical_only`, `necessary_only`, `unclear`, `none`) y `acknowledgeOnly`, y `substitute` (nombre de la lista cerrada, solo con un sustituto). Entradas publicadas en `consentInputs`: `substituteLoads` (dos valores: `tracking_continued`, `nothing_remained`, `not_exercised`), `substituteCountedInL2`, `rejectBehindConfigure` y `substituteExclusionExplained`. Hoy van fijas (`not_exercised`, `false`, `false`, `false`): las conecta REJ2. El texto de un sustituto que sigue rastreando es el literal de «Solo funcionales» con el nombre del botón observado.
+Señal nueva `consentNotice.firstLayer` (opcional): `readComplete`, `rejection` (`clear`, `functional_only`, `technical_only`, `necessary_only`, `unclear`, `none`) y `acknowledgeOnly`, y `substitute` (nombre de la lista cerrada, solo con un sustituto). Entradas publicadas en `consentInputs`: `substituteLoads` (dos valores: `tracking_continued`, `nothing_remained`, `not_exercised`), `substituteCountedInL2`, `rejectBehindConfigure`, `substituteExclusionExplained` y `substituteExclusionScope` (`all_non_necessary`, `includes_optional`, `unknown`). `substituteLoads` admite además `inconclusive`. Hoy van fijas: las conecta REJ2.

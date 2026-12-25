@@ -1276,7 +1276,8 @@
         ],
         "substituteCountedInL2": false,
         "rejectBehindConfigure": false,
-        "substituteExclusionExplained": false
+        "substituteExclusionExplained": false,
+        "substituteExclusionScope": "unknown"
       }
     },
     "rubric": {

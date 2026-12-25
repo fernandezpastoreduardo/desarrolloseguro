@@ -25,10 +25,10 @@ export const SCORE_V3_COPY = {
     "El aviso ofrecía aceptar todas las cookies, pero no una opción clara y equivalente para rechazarlas en la misma capa. Aceptar y rechazar deben presentarse de forma equivalente. Este resultado describe el aviso observado y no determina por sí solo la existencia de una infracción administrativa.",
   firstLayerBehindConfigureText:
     "El aviso ofrecía aceptar todas las cookies en la primera capa, pero la opción para rechazarlas solo estaba disponible después de pulsar «Configurar». Conforme al criterio aplicado en este informe, aceptar y rechazar deben presentarse de forma equivalente.",
-  /** El literal de «Solo funcionales» con el nombre del botón observado. */
-  firstLayerSubstituteContinuedText: (button: string) =>
-    `Después de seleccionar «${button}», se observaron tecnologías de seguimiento o publicidad que continuaron instalándose o transmitiéndose.`,
-  /** Sustituto de «Rechazar» sin probar (decisión de la central, lote 12; provisional). */
+  /** Sustituto elegido en dos cargas y el seguimiento persiste (dictamen 48; literal). */
+  firstLayerSubstitutePersistsText: (button: string) =>
+    `El aviso ofrecía aceptar todas las cookies y, en lugar de «Rechazar», la opción «${button}», sin explicar claramente qué finalidades excluía. Después de seleccionarla en dos cargas independientes, se siguieron observando tecnologías de seguimiento o publicidad. Este resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.`,
+  /** Sustituto de «Rechazar» sin probar, solo con «No evaluada» (dictamen 48; literal). */
   firstLayerSubstituteUntestedText: (button: string) =>
     `El aviso ofrecía «${button}» en lugar de «Rechazar». En este análisis no se ha comprobado si esa opción detiene el seguimiento y la publicidad.`,
   /** D6: texto breve. */

@@ -23,7 +23,7 @@ const facts = (consentNotice: Notice | undefined, extra: Partial<PublicAuditSing
   PublicAuditSingleScoreFirstLayerFactsV1 => ({
   ...(consentNotice === undefined ? {} : { consentNotice }),
   consentStageStatus: "applicable", concordantRejections: 0, substituteLoads: ["not_exercised", "not_exercised"],
-  substituteCountedInL2: false, rejectBehindConfigure: false, substituteExclusionExplained: false, l2Failed: false, ...extra,
+  substituteCountedInL2: false, rejectBehindConfigure: false, substituteExclusionExplained: false, substituteExclusionScope: "unknown", l2Failed: false, ...extra,
 });
 const verdict = publicAuditSingleScoreFirstLayerVerdictV1;
 const failed = { status: "failed", deduction: 25 };
@@ -58,26 +58,39 @@ describe("L4: casos", () => {
   it("un rechazo aplicado que la primera capa no muestra es una contradicción: no evaluado", () => {
     expect(verdict(facts(notice("none"), { concordantRejections: 1 }))).toEqual(ne("first_layer_unclear"));
   });
-  it.each(["functional", "technical", "necessary"] as const)("sustituto «solo %s»: decide la prueba en las dos cargas", (kind) => {
+  const all = { substituteExclusionScope: "all_non_necessary" as const };
+  const both = (load: "tracking_continued" | "nothing_remained" | "inconclusive" | "not_exercised") =>
+    ({ substituteLoads: [load, load] as const });
+  it.each(["functional", "technical", "necessary"] as const)("sustituto «solo %s» (dictamen 48)", (kind) => {
     const value = notice(`${kind}_only`);
-    expect(verdict(facts(value))).toEqual(ne(`substitute_${kind}_not_exercised`));
-    expect(verdict(facts(value, { substituteLoads: ["tracking_continued", "not_exercised"] })))
-      .toEqual(ne(`substitute_${kind}_not_exercised`));
-    expect(verdict(facts(value, { substituteLoads: ["tracking_continued", "tracking_continued"] })))
-      .toEqual({ ...failed, observation: `substitute_${kind}_continued_tracking` });
-    expect(verdict(facts(value, { substituteLoads: ["nothing_remained", "nothing_remained"] })))
-      .toEqual({ status: "passed", deduction: 0 });
-    expect(verdict(facts(value, { substituteLoads: ["nothing_remained", "tracking_continued"] })))
+    // Sin ejecutar la interacción: «No evaluada».
+    expect(verdict(facts(value, all))).toEqual(ne(`substitute_${kind}_not_exercised`));
+    // Ejecutada sin poder concluir: «No concluyente».
+    expect(verdict(facts(value, { ...all, substituteLoads: ["tracking_continued", "not_exercised"] })))
+      .toEqual(ne("substitute_inconclusive"));
+    expect(verdict(facts(value, { ...all, ...both("inconclusive") }))).toEqual(ne("substitute_inconclusive"));
+    expect(verdict(facts(value, { ...all, substituteLoads: ["nothing_remained", "tracking_continued"] })))
       .toEqual(ne("substitute_discordant"));
+    expect(verdict(facts(value, both("tracking_continued")))).toEqual(ne("substitute_scope_unknown"));
+    // Solo con a) y b) resta.
+    expect(verdict(facts(value, { ...all, ...both("tracking_continued") })))
+      .toEqual({ ...failed, observation: `substitute_${kind}_continued_tracking` });
+    expect(verdict(facts(value, both("nothing_remained")))).toEqual({ status: "passed", deduction: 0 });
   });
-  it("el aviso leído entero explica que el sustituto excluye todo lo no necesario: no aplica", () => {
-    expect(verdict(facts(notice("necessary_only"), { substituteExclusionExplained: true }))).toEqual(na);
+  it("si el botón también acepta categorías opcionales, no aplica", () => {
+    expect(verdict(facts(notice("necessary_only"),
+      { substituteExclusionScope: "includes_optional", ...both("tracking_continued") }))).toEqual(na);
+  });
+  it("si el aviso leído entero lo explicaba claramente, L4 no aplica y la persistencia va por L2", () => {
+    expect(verdict(facts(notice("necessary_only"),
+      { ...all, ...both("tracking_continued"), substituteExclusionExplained: true, l2Failed: true }))).toEqual(na);
     expect(verdict(facts(notice("necessary_only", {}, false), { substituteExclusionExplained: true })))
       .toEqual(ne("first_layer_not_read"));
   });
   it("si el sustituto ya resta en L2, L4 lo indica sin sumar", () => {
     expect(verdict(facts(notice("technical_only"), {
       substituteLoads: ["tracking_continued", "tracking_continued"], substituteCountedInL2: true, l2Failed: true,
+      substituteExclusionScope: "all_non_necessary",
     }))).toEqual({ status: "failed", deduction: 0, observation: "substitute_counted_in_l2" });
   });
 });
@@ -111,6 +124,7 @@ describe("L4: nota y versiones publicadas", () => {
     const report = publishPublicAuditSingleScoreV1(input(PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1), {
       noticeVisualEvidencePerLoad: false, concordantRejections: 0, substituteLoads: ["not_exercised", "not_exercised"],
       substituteCountedInL2: false, rejectBehindConfigure: false, substituteExclusionExplained: false,
+      substituteExclusionScope: "unknown",
     });
     expect(report.policyVersion).toBe("public-audit-score-v4");
     const context = { essentialObservation: "complete" as const, consentStageStatus: "applicable",
