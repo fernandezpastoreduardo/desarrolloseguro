@@ -1,0 +1,48 @@
+# Retención de informes públicos con trabajo asociado v1 (RET1)
+
+> Estado: recorte de R1 para desplegarlo antes que el resto (rama `mac/int5b`). Solo corrige el fallo de la purga:
+> `ds_purge_expired_reports` y `ds_purge_inactive_public_reports` no pueden borrar informes publicados por un trabajo
+> V2. La migración 106 es el mismo fichero, byte a byte, que la 106 de `mac/int5b`. El régimen posterior (resumen tras
+> 90 días y expediente por conservación, migraciones 107 y 110) no forma parte de este recorte. Al integrar `mac/int5b`
+> debe prevalecer su versión de este documento.
+
+## Hallazgo
+
+- `ds_public_audit_jobs.report_id` referencia `ds_public_audit_reports(id)` con la FK
+  `ds_public_audit_jobs_report_id_fkey` sin acción de borrado (`NO ACTION`).
+- Las tablas `ds_public_audit_evidence_retention` y `ds_public_audit_evidence_retention_events` también referencian
+  el informe.
+- Al borrar un informe referenciado, la FK impide el `DELETE`. La llamada a la purga es una única transacción, así que
+  el error revierte también lo ya borrado de `ds_scan_runs`, `ds_check_results` y `ds_scan_metrics`: no se purga nada.
+
+## Decisiones
+
+1. **El trabajo conserva su fila.** La FK pasa a `ON DELETE SET NULL`. El trabajo mantiene estado, fechas, código de
+   error y categoría de fallo; solo pierde la referencia `report_id`.
+2. **Ante un registro de custodia se conserva el informe.** Las dos purgas excluyen los informes citados por el
+   registro de retención por evidencia o por sus eventos, en lugar de fallar en bloque. Los eventos son inmutables y el
+   registro tiene restricciones de coherencia: no se desvinculan ni se borran.
+3. **Informes no vencidos intactos.** Ninguna purga toca informes posteriores a su corte.
+4. **Migración repetible.** `106_public_audit_report_retention.sql` usa `DROP CONSTRAINT IF EXISTS` y
+   `CREATE OR REPLACE`. Depende solo de las migraciones 085, 086 y 095.
+5. **API.** El snapshot del trabajo V2 admite un trabajo terminal sin informe (informe retirado por retención).
+
+## Criterios de aceptación (PostgreSQL 19 efímero)
+
+1. Informe de 100 días con trabajo asociado: la purga de 90 días lo borra, el trabajo sigue con el mismo estado y
+   fechas y `report_id` nulo, y la llamada no falla.
+2. Informe de 100 días sin trabajo: se borra.
+3. Informe de 10 días con trabajo: no se toca.
+4. Informe de 100 días citado por el registro de evidencia, o solo por sus eventos: no se borra ni provoca error; los
+   demás informes vencidos sí se purgan.
+5. La purga de inactividad (30 días, dominios `on_demand`) cumple 1 y 4 con su corte.
+6. La migración 106 se aplica dos veces sin error.
+7. La API acepta un trabajo `complete` o `incomplete` sin informe y sigue rechazando un informe en otro estado.
+
+## Pendiente
+
+- **Informes conservados por custodia.** Siguen retenidos más de 90 días mientras exista el registro. Es un asunto
+  jurídico y de conservación, no resuelto en este recorte (en `mac/int5b` lo trata la migración 107).
+- **Web.** El lector de trabajos de la web (`public-audit-v2-admission-api.ts`) sigue exigiendo informe en un trabajo
+  `complete` o `incomplete`: al volver a la página de un trabajo cuyo informe se purgó, rechaza la respuesta. El texto
+  a mostrar es una decisión de producto. Tampoco está resuelto en `mac/int5b`.
