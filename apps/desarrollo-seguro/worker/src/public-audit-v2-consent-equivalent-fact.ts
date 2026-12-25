@@ -34,6 +34,7 @@ export type PublicAuditV2EquivalentOptionFact = {
   layer: "first" | "second";
   exclusionsExplained: PublicAuditV2ExclusionsExplained;
   explanationText: string | null;
+  nonNecessaryExcluded: boolean;
   clickStatus: "applied" | "click_not_applied" | "click_uncertain" | "reading_failed";
   /** `null` si no hubo lectura; lista vacía si no quedó rastreo ni publicidad reconocidos. */
   stillPresent: PublicAuditV2EquivalentOptionStillPresent[] | null;
@@ -47,10 +48,10 @@ export function buildPublicAuditV2EquivalentOptionFact(
   catalog: PublicAuditTrackerCatalogV2,
 ): PublicAuditV2EquivalentOptionFact | null {
   if (afterReject.status === "applied" || afterReject.equivalentOption === undefined) return null;
-  const { kind, buttonLabel, layer, exclusionsExplained, explanationText, outcome } = afterReject.equivalentOption;
+  const { kind, buttonLabel, layer, exclusionsExplained, explanationText, nonNecessaryExcluded, outcome } = afterReject.equivalentOption;
   const base = {
     version: 1, legalObservation: "equivalent_option_selected", kind, buttonLabel, layer, exclusionsExplained,
-    explanationText, clickStatus: outcome.status,
+    explanationText, nonNecessaryExcluded, clickStatus: outcome.status,
   } as const;
   if (outcome.status !== "applied") return { ...base, stillPresent: null, readingComplete: false };
   const facts = annotateBrowserObservationWithRecognition(outcome, siteHostname, catalog);

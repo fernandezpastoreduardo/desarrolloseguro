@@ -25,12 +25,12 @@ export type PublishedConsentNoticeTrackingOrderV2 = (typeof PUBLISHED_CONSENT_NO
 /** Tope de milisegundos publicables (una hora): un valor mayor no es una medición de la ventana de observación. */
 export const PUBLISHED_CONSENT_NOTICE_MAX_MS_V2 = 3_600_000;
 
-export const PUBLISHED_CONSENT_NOTICE_REJECTION_V2 = ["clear", "functional_only", "technical_only", "unclear", "none"] as const;
+export const PUBLISHED_CONSENT_NOTICE_REJECTION_V2 = ["clear", "functional_only", "technical_only", "necessary_only", "unclear", "none"] as const;
 /** Lectura de la primera capa (control L4): solo categorías cerradas, sin textos. */
 export type PublishedConsentNoticeFirstLayerV2 = {
   /** `false` si el aviso no se leyó entero (recorte de controles o marco sin leer). */
   readComplete: boolean;
-  /** Rechazo claro, sustituto «solo funcionales/técnicas», texto dudoso o ninguno. */
+  /** Rechazo claro, sustituto («solo técnicas/funcionales», «aceptar necesarias»), texto dudoso o ninguno. */
   rejection: (typeof PUBLISHED_CONSENT_NOTICE_REJECTION_V2)[number];
   /** Solo confirma lectura («Entendido»): aviso informativo. */
   acknowledgeOnly: boolean;

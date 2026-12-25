@@ -5,7 +5,7 @@ import { buildConsentNoticeModel } from "./consent-notice-presenter.js";
 
 const choice = {
   version: 1, choice: "technical_only", buttonLabel: "Solo cookies técnicas", exclusionsExplained: "yes",
-  trackingObserved: true, secondLoad: "not_read",
+  nonNecessaryExcluded: false, loads: ["tracking_continued", "not_exercised"], trackingObserved: true, secondLoad: "not_read",
 };
 const sentences = (consentChoice: Record<string, unknown>) =>
   buildConsentNoticeModel(parsePublicAuditPublicReportV2({ ...publicAuditReportV2Fixture("complete"), consentChoice }))?.sentences;
@@ -27,7 +27,8 @@ describe("REJ2: botón sustituto de «Rechazar» en el informe", () => {
   });
 
   it("sin rastreo observado, o si la elección fue rechazar, no añade texto", () => {
-    expect(sentences({ ...choice, trackingObserved: false, secondLoad: "not_run" })).toBeUndefined();
-    expect(sentences({ ...choice, choice: "reject", buttonLabel: null, exclusionsExplained: null, secondLoad: "reproduced" })).toBeUndefined();
+    expect(sentences({ ...choice, trackingObserved: false, loads: ["nothing_remained", "not_exercised"], secondLoad: "not_run" })).toBeUndefined();
+    expect(sentences({ ...choice, choice: "reject", buttonLabel: null, exclusionsExplained: null, nonNecessaryExcluded: null,
+      loads: null, secondLoad: "reproduced" })).toBeUndefined();
   });
 });

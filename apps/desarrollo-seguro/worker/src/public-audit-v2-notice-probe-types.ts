@@ -21,7 +21,7 @@ export type NoticeProbeCookieSeen = {
  */
 export type NoticeProbeFirstLayer = {
   readonly readComplete: boolean;
-  readonly rejection: "clear" | "functional_only" | "technical_only" | "unclear" | "none";
+  readonly rejection: "clear" | "functional_only" | "necessary_only" | "technical_only" | "unclear" | "none";
   readonly acknowledgeOnly: boolean;
 };
 

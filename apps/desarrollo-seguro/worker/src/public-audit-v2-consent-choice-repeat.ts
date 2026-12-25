@@ -1,10 +1,14 @@
 /**
- * Segunda carga limpia de la elección de consentimiento (REJ2, dictámenes 44 a 47): solo cuando la primera lectura
- * acredita que seguía habiendo almacenamiento de rastreo o publicidad. Construye el hecho publicable `consentChoice`.
+ * Segunda carga limpia de la elección de consentimiento (REJ2, dictámenes 44 a 47): el rechazo, solo cuando la primera
+ * lectura acredita que seguía habiendo almacenamiento de rastreo; el botón sustituto, para el control L4. Construye el
+ * hecho publicable `consentChoice`.
  * Spec: agentic-guidelines/desarrollo-seguro/public-audit-v2-consent-reject-observation.md
  */
 import { recognizedNonNecessaryTrackerProviderIdV1 } from "@desarrolloseguro/core";
-import type { PublicAuditPublishedConsentChoiceV2 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
+import type {
+  PublicAuditPublishedConsentChoiceV2,
+  PublishedConsentLoadResultV2,
+} from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
 import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
 import type { PublicAuditV2AfterReject } from "./public-audit-v2-browser-observation-types.js";
 import { buildPublicAuditV2EquivalentOptionFact } from "./public-audit-v2-consent-equivalent-fact.js";
@@ -22,6 +26,11 @@ export type PublicAuditV2ConsentChoiceReading = {
   exclusionsExplained: PublicAuditPublishedConsentChoiceV2["exclusionsExplained"];
   /** Pares (tipo de almacenamiento, proveedor) de rastreo o publicidad no necesarios. */
   storage: ReadonlySet<string>;
+  nonNecessaryExcluded: boolean | null;
+  /** Botón sustituto de la primera capa: el único que responde al control L4. */
+  firstLayer: boolean;
+  /** La página terminó de cargar tras la elección: sin ello, no ver rastreo no significa que cesara. */
+  complete: boolean;
   /** Además del almacenamiento, peticiones de terceros reconocidas (se describen, pero no disparan la segunda carga). */
   trackingObserved: boolean;
 };
@@ -37,18 +46,25 @@ export function consentChoiceReadingOf(
 ): PublicAuditV2ConsentChoiceReading | null {
   if (afterReject === undefined) return null;
   if (afterReject.status === "applied") {
-    return readingOf({ choice: "reject", buttonLabel: null, exclusionsExplained: null }, afterReject, siteHostname, catalog);
+    return readingOf(
+      { choice: "reject", buttonLabel: null, exclusionsExplained: null, nonNecessaryExcluded: null, firstLayer: true },
+      afterReject, siteHostname, catalog,
+    );
   }
   if (afterReject.status !== "control_not_found" || afterReject.equivalentOption?.outcome.status !== "applied") return null;
   const option = buildPublicAuditV2EquivalentOptionFact(afterReject, siteHostname, catalog)!;
   return readingOf(
-    { choice: option.kind, buttonLabel: option.buttonLabel, exclusionsExplained: option.exclusionsExplained },
+    {
+      choice: option.kind, buttonLabel: option.buttonLabel, exclusionsExplained: option.exclusionsExplained,
+      nonNecessaryExcluded: option.nonNecessaryExcluded, firstLayer: option.layer === "first",
+    },
     afterReject.equivalentOption.outcome, siteHostname, catalog,
   );
 }
 
 function readingOf(
-  choice: Pick<PublicAuditV2ConsentChoiceReading, "choice" | "buttonLabel" | "exclusionsExplained">,
+  choice: Pick<PublicAuditV2ConsentChoiceReading,
+    "choice" | "buttonLabel" | "exclusionsExplained" | "nonNecessaryExcluded" | "firstLayer">,
   observation: Parameters<typeof annotateBrowserObservationWithRecognition>[0],
   siteHostname: string,
   catalog: PublicAuditTrackerCatalogV2,
@@ -63,18 +79,30 @@ function readingOf(
   for (const entry of facts.webStorage) add({ ...entry, kind: "web_storage" }, "web_storage");
   // El catálogo solo reconoce rastreo y publicidad: no tiene categoría de «necesarias».
   const transmitted = facts.thirdPartyRequests.some(({ recognition }) => recognition !== null);
-  return { ...choice, storage, trackingObserved: storage.size > 0 || transmitted };
+  return { ...choice, storage, complete: facts.browserLoadComplete, trackingObserved: storage.size > 0 || transmitted };
 }
 
-/** Misma elección y al menos un mismo par de almacenamiento. */
+function sameButton(first: PublicAuditV2ConsentChoiceReading, second: PublicAuditV2ConsentChoiceReading): boolean {
+  return first.choice === second.choice && first.buttonLabel === second.buttonLabel && first.firstLayer === second.firstLayer;
+}
+
+/** Misma elección y explicación, y al menos un mismo par de almacenamiento. */
 function reproduces(first: PublicAuditV2ConsentChoiceReading, second: PublicAuditV2ConsentChoiceReading): boolean {
-  return first.choice === second.choice && first.buttonLabel === second.buttonLabel &&
-    first.exclusionsExplained === second.exclusionsExplained && [...first.storage].some((key) => second.storage.has(key));
+  return sameButton(first, second) && first.exclusionsExplained === second.exclusionsExplained &&
+    [...first.storage].some((key) => second.storage.has(key));
+}
+
+/** Lo que dice una carga para L4: seguir rastreo o publicidad, no quedar nada, o no haberse podido medir. */
+function loadResultOf(reading: PublicAuditV2ConsentChoiceReading): PublishedConsentLoadResultV2 {
+  if (!reading.firstLayer) return "not_exercised";
+  if (reading.trackingObserved) return "tracking_continued";
+  return reading.complete ? "nothing_remained" : "not_exercised";
 }
 
 /**
- * Hecho publicable. `loadAgain` abre una carga limpia y devuelve su lectura posterior (`undefined` si no la hubo); solo
- * se llama con almacenamiento de rastreo acreditado. Sin nada que contar (rechazo sin persistencia) devuelve `undefined`.
+ * Hecho publicable. `loadAgain` abre una carga limpia y devuelve su lectura posterior (`undefined` si no la hubo). El
+ * rechazo se repite solo con almacenamiento de rastreo acreditado (sin él devuelve `undefined`); el botón sustituto,
+ * además, siempre que L4 necesite las dos cargas: está en la primera capa y el aviso no excluye todo lo no necesario.
  */
 export async function repeatConsentChoice(
   first: PublicAuditV2ConsentChoiceReading,
@@ -82,14 +110,17 @@ export async function repeatConsentChoice(
   siteHostname: string,
   catalog: PublicAuditTrackerCatalogV2,
 ): Promise<PublicAuditPublishedConsentChoiceV2 | undefined> {
-  const { storage, ...fact } = first;
-  if (storage.size === 0) {
-    return first.choice === "reject" ? undefined : { version: 1, ...fact, secondLoad: "not_run" };
-  }
-  const second = consentChoiceReadingOf(await loadAgain(), siteHostname, catalog);
+  const { choice, buttonLabel, exclusionsExplained, nonNecessaryExcluded, trackingObserved, storage, firstLayer } = first;
+  const substitute = first.choice !== "reject";
+  const repeat = storage.size > 0 || (substitute && firstLayer && first.nonNecessaryExcluded !== true);
+  if (!substitute && !repeat) return undefined;
+  const second = repeat ? consentChoiceReadingOf(await loadAgain(), siteHostname, catalog) : null;
+  const loads: PublicAuditPublishedConsentChoiceV2["loads"] = substitute
+    ? [loadResultOf(first), second !== null && sameButton(first, second) ? loadResultOf(second) : "not_exercised"]
+    : null;
   return {
-    version: 1, ...fact,
-    secondLoad: second === null ? "not_read" : reproduces(first, second) ? "reproduced" : "not_reproduced",
+    version: 1, choice, buttonLabel, exclusionsExplained, nonNecessaryExcluded, trackingObserved, loads,
+    secondLoad: !repeat ? "not_run" : second === null ? "not_read" : reproduces(first, second) ? "reproduced" : "not_reproduced",
   };
 }
 

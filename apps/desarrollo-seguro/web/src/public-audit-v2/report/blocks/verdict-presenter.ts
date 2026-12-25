@@ -268,7 +268,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
       ? SCORE_V3_COPY.candidateNotDeducted
       : null,
     installedBeforeChoiceNote: selectInstalledBeforeChoiceNote(single),
-    firstLayerNote: selectFirstLayerNote(single),
+    firstLayerNote: selectFirstLayerNote(single, "consentChoice" in report ? report.consentChoice?.buttonLabel : undefined),
     dimensions: provisionalHttpNoteApplies ? null : selectDimensions(report),
     twoStorageFactsNote: score.kind === "scored" ? selectTwoStorageFactsNote(report) : null,
     rubricNotice: selectRubricNotice(report),
@@ -295,7 +295,9 @@ function selectInstalledBeforeChoiceNote(
 }
 
 /** Texto del control L4 fallado (dictamen 47); la web no lo decide. */
-function selectFirstLayerNote(single: ReturnType<typeof selectSingleScore>): VerdictModel["firstLayerNote"] {
+function selectFirstLayerNote(
+  single: ReturnType<typeof selectSingleScore>, buttonLabel: string | null | undefined,
+): VerdictModel["firstLayerNote"] {
   const control = single?.controls.find(({ controlId }) => controlId === "L4");
   if (control?.status !== "failed") return null;
   const title = SCORE_V3_COPY.firstLayerTitle;
@@ -303,9 +305,10 @@ function selectFirstLayerNote(single: ReturnType<typeof selectSingleScore>): Ver
     case "reject_only_behind_configure":
       return { title, text: SCORE_V3_COPY.firstLayerBehindConfigureText };
     case "substitute_functional_continued_tracking":
-      return { title, text: `${SCORE_V3_COPY.firstLayerText} ${SCORE_V3_COPY.firstLayerFunctionalContinuedText}` };
     case "substitute_technical_continued_tracking":
-      return { title, text: `${SCORE_V3_COPY.firstLayerText} ${SCORE_V3_COPY.firstLayerTechnicalContinuedText}` };
+    case "substitute_necessary_continued_tracking":
+      // El informe solo admite estas observaciones con el botón publicado en `consentChoice`.
+      return { title, text: `${SCORE_V3_COPY.firstLayerText} ${SCORE_V3_COPY.firstLayerSubstituteContinuedText(buttonLabel!)}` };
     default:
       return { title, text: SCORE_V3_COPY.firstLayerText };
   }

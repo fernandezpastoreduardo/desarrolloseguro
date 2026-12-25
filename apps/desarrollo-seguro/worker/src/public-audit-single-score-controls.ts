@@ -29,6 +29,7 @@ import {
   publicAuditSingleScoreNoticeAbsentV1,
   publicAuditSingleScoreRejectionRequiresPaymentV1,
   publicAuditSingleScoreRuleDeductionsV1,
+  publicAuditSingleScoreSubstituteInputsV1,
 } from "@desarrolloseguro/core/public-audit-published-single-score-v1";
 
 export type PublicAuditSingleScoreRubricGroup = {
@@ -98,6 +99,8 @@ export function buildPublicAuditSingleScoreControls(
     ...PRIVACY_LEGAL_CONTROL_IDS_V3.map((id) => [id, privacyLegalVerdict(id, input, deductions.get(id))] as const),
     ["L4", publicAuditSingleScoreFirstLayerVerdictV1({
       ...input, consentStageStatus: input.consentStage?.status, l2Failed: deductions.has("L2"),
+      substituteExcludesNonNecessary:
+        publicAuditSingleScoreSubstituteInputsV1(input.consentChoice, input.consentNotice).substituteExcludesNonNecessary,
     })],
     ...securityVerdicts(input),
     ["R1", performanceVerdict(input.performanceMeasurements)],

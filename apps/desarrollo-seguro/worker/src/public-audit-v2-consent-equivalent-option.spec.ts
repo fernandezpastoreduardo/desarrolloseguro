@@ -8,7 +8,7 @@ const observation = (afterReject: unknown) => ({
   afterReject,
 });
 const option = {
-  kind: "technical_only", buttonLabel: "Solo técnicas", layer: "first", exclusionsExplained: "no", explanationText: null,
+  kind: "technical_only", buttonLabel: "Solo técnicas", layer: "first", exclusionsExplained: "no", nonNecessaryExcluded: false, explanationText: null,
   outcome: {
     status: "applied", observedAt: "2026-12-25T10:00:01.000Z", cookies: [], webStorage: [], thirdPartyRequests: [],
     pageLoad: "complete", pendingRequestCount: 0,

@@ -5,25 +5,34 @@
  */
 import type { Page } from "playwright";
 import type { PublicAuditConsentUiCaptureV1 } from "./public-audit-consent-ui-capture-v1.js";
-import { ONLY_FUNCTIONAL_NAMES, ONLY_TECHNICAL_NAMES } from "./public-audit-v2-consent-only-necessary.js";
+import {
+  ACCEPT_FUNCTIONAL_NAMES,
+  ACCEPT_NECESSARY_NAMES,
+  ACCEPT_TECHNICAL_NAMES,
+  ONLY_FUNCTIONAL_NAMES,
+  ONLY_TECHNICAL_NAMES,
+} from "./public-audit-v2-consent-only-necessary.js";
 import { normalizePublicAuditV2ControlName } from "./public-audit-v2-consent-reject-locator.js";
 
-export type PublicAuditV2EquivalentOptionKind = "technical_only" | "functional_only";
+export type PublicAuditV2EquivalentOptionKind = "necessary_only" | "technical_only" | "functional_only";
 export type PublicAuditV2ExclusionsExplained = "yes" | "no" | "undetermined";
 export const PUBLIC_AUDIT_V2_EQUIVALENT_LABEL_CHARS = 128;
 export const PUBLIC_AUDIT_V2_EQUIVALENT_EXPLANATION_CHARS = 300;
 
 const set = (names: ReadonlyArray<string>): ReadonlySet<string> => new Set(names.map(normalizePublicAuditV2ControlName));
-const TECHNICAL = set(ONLY_TECHNICAL_NAMES);
-const FUNCTIONAL = set(ONLY_FUNCTIONAL_NAMES);
+/** De la más restrictiva a la menos: se prueba la mejor alternativa a «Rechazar». */
+const NAMES: ReadonlyArray<readonly [PublicAuditV2EquivalentOptionKind, ReadonlySet<string>]> = [
+  ["necessary_only", set(ACCEPT_NECESSARY_NAMES)],
+  ["technical_only", set([...ONLY_TECHNICAL_NAMES, ...ACCEPT_TECHNICAL_NAMES])],
+  ["functional_only", set([...ONLY_FUNCTIONAL_NAMES, ...ACCEPT_FUNCTIONAL_NAMES])],
+];
 
 type Node = PublicAuditConsentUiCaptureV1["nodes"][number];
 
 export function equivalentOptionKindOf(node: Node): PublicAuditV2EquivalentOptionKind | null {
   if (node.role !== "button" && node.role !== "link") return null;
   const name = normalizePublicAuditV2ControlName(node.text);
-  if (TECHNICAL.has(name)) return "technical_only";
-  return FUNCTIONAL.has(name) ? "functional_only" : null;
+  return NAMES.find(([, names]) => names.has(name))?.[0] ?? null;
 }
 
 export type EquivalentOptionCandidate = {
@@ -33,9 +42,9 @@ export type EquivalentOptionCandidate = {
   kind: PublicAuditV2EquivalentOptionKind;
 };
 
-/** Un único botón de la clase preferida (técnicas antes que funcionales); con dos iguales no se pulsa ninguno. */
+/** Un único botón de la clase preferida (el orden de `NAMES`); con dos iguales no se pulsa ninguno. */
 export function locateEquivalentOption(nodes: PublicAuditConsentUiCaptureV1["nodes"]): EquivalentOptionCandidate | null {
-  for (const kind of ["technical_only", "functional_only"] as const) {
+  for (const [kind] of NAMES) {
     const found = nodes.flatMap((node, nodeIndex) => equivalentOptionKindOf(node) === kind
       ? [{ nodeIndex, role: node.role as "button" | "link", label: node.text, kind }]
       : []);
@@ -92,4 +101,17 @@ export function explainedExclusionsOf(noticeText: string | null): {
     return { exclusionsExplained: "yes", explanationText: explicit.slice(0, PUBLIC_AUDIT_V2_EQUIVALENT_EXPLANATION_CHARS) };
   }
   return { exclusionsExplained: TRACKING.test(noticeText) ? "undetermined" : "no", explanationText: null };
+}
+
+const ONLY_NECESSARY_STATED = new RegExp([
+  "(solo|sólo|únicamente|exclusivamente) se (instalan|instalarán|usan|usarán|utilizan|utilizarán|activan|activarán) (las )?(cookies )?(estrictamente |técnicamente )?(necesarias|esenciales|imprescindibles)",
+  "(se (rechazan|excluyen|bloquean|desactivan)|no se (instalan|instalarán|usan|utilizan|activan)) (todas )?(las )?(demás |restantes )?cookies (que no sean |no )(estrictamente )?(necesarias|esenciales|imprescindibles)",
+  "cookies no (necesarias|esenciales) (quedan?|serán|son) (excluidas|rechazadas|bloqueadas|desactivadas)",
+  "only (strictly )?(necessary|essential) cookies (will be|are) (set|used)",
+  "(all )?non-(essential|necessary) cookies (will be|are) (rejected|blocked|disabled|excluded)",
+].join("|"), "iu");
+
+/** El aviso dice de forma expresa que la opción excluye todo lo que no es necesario (entonces L4 no aplica). */
+export function excludesAllNonNecessaryOf(noticeText: string | null): boolean {
+  return noticeText !== null && noticeText.split(/(?<=[.!?])\s+|\n+/u).some((sentence) => ONLY_NECESSARY_STATED.test(sentence));
 }

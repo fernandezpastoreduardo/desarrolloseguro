@@ -1,3 +1,4 @@
+import type { PublicAuditV2EquivalentOption } from "./public-audit-v2-browser-observation-types.js";
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import type { ScanCheck } from "@desarrolloseguro/persistence";
@@ -44,27 +45,42 @@ const reading = (cookies: (typeof tracker)[]) => ({
 
 const equivalent = (
   cookies: (typeof tracker)[],
-  changes: { kind?: "technical_only" | "functional_only"; buttonLabel?: string; exclusionsExplained?: "yes" | "no" } = {},
+  changes: {
+    kind?: "technical_only" | "functional_only" | "necessary_only"; buttonLabel?: string; exclusionsExplained?: "yes" | "no";
+    nonNecessaryExcluded?: boolean;
+  } = {},
 ): PublicAuditV2AfterReject => ({
   status: "control_not_found",
   equivalentOption: {
     kind: "technical_only", buttonLabel: "Solo cookies técnicas", layer: "first", exclusionsExplained: "yes",
+    nonNecessaryExcluded: false,
     explanationText: "No se instalan cookies de publicidad.", outcome: reading(cookies), ...changes,
   },
 });
 
 /** Aviso visible, con las cookies después de él: aceptar y configurar, sin rechazar salvo que se pida. */
-const capture = (options: ("accept" | "reject" | "configure")[]) => ({
+const capture = (options: ("accept" | "reject" | "configure")[], rejection = "technical_only") => ({
   snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document" as const, nodes: [] }] },
   controlNodes: [],
-  noticeProbe: { status: "read" as const, observedMs: 6000, firstVisibleMs: 1000, withoutScrolling: true, options, cookieFirstSeen: [] },
+  noticeProbe: {
+    status: "read" as const, observedMs: 6000, firstVisibleMs: 1000, withoutScrolling: true, options, cookieFirstSeen: [],
+    firstLayer: { readComplete: true, rejection, acknowledgeOnly: false },
+  },
 });
 
+function equivalentIncomplete(): PublicAuditV2AfterReject {
+  const base = equivalent([unknownCookie]) as { status: "control_not_found"; equivalentOption?: PublicAuditV2EquivalentOption };
+  const option = base.equivalentOption!;
+  return { ...base, equivalentOption: { ...option, outcome: { ...option.outcome, pageLoad: "incomplete" } as never } };
+}
+
 type Observation = PublicAuditV2BrowserObservation;
-const observed = (afterReject: PublicAuditV2AfterReject, options: ("accept" | "reject" | "configure")[]): Observation => ({
+const observed = (
+  afterReject: PublicAuditV2AfterReject, options: ("accept" | "reject" | "configure")[], rejection?: string,
+): Observation => ({
   status: "observed", failureCode: null, requestedHostname: "example.org", pageLoad: "complete", pendingRequestCount: 0,
   observedAt: OBSERVED_AT, cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0, unreadEntries: 0,
-  afterReject, consentStageCapture: capture(options),
+  afterReject, consentStageCapture: capture(options, rejection),
 } as Observation);
 
 type Report = {
@@ -78,14 +94,17 @@ type Report = {
 };
 
 /** Ejecuta el procesador con una lectura por cada carga que pide el paso posterior y valida como el bucle del worker. */
-async function run(loads: (PublicAuditV2AfterReject | Error)[], options: ("accept" | "reject" | "configure")[] = ["accept", "configure"]) {
+async function run(
+  loads: (PublicAuditV2AfterReject | Error)[], options: ("accept" | "reject" | "configure")[] = ["accept", "configure"],
+  rejection = "technical_only",
+) {
   let next = 0;
   const observe = vi.fn(async (_url: string, _signal: AbortSignal, requested?: PublicAuditV2BrowserObserveOptions) => {
-    if (requested?.afterReject !== true) return observed({ status: "control_not_found" }, options);
+    if (requested?.afterReject !== true) return observed({ status: "control_not_found" }, options, rejection);
     const load = loads[next++];
     if (load === undefined) throw new Error("unexpected_extra_load");
     if (load instanceof Error) throw load;
-    return observed(load, options);
+    return observed(load, options, rejection);
   });
   let tick = Date.parse("2026-12-16T10:00:00.000Z");
   const processor = createPublicAuditV2BrowserProcessor({
@@ -98,8 +117,9 @@ async function run(loads: (PublicAuditV2AfterReject | Error)[], options: ("accep
   const claim = { jobId: CLAIM.jobId, hostname: CLAIM.hostname, profileVersion: CLAIM.profileVersion, targetUrl: CLAIM.targetUrl, leaseToken: CLAIM.leaseToken };
   expect(parseProcessorResult(result, claim as never)).not.toBeNull();
   const report = (result as unknown as { report: Report }).report;
-  const l2 = report.score.controls.find(({ controlId }) => controlId === "L2")!;
-  return { report, l2, choiceLoads: next };
+  const control = (id: string) => report.score.controls.find(({ controlId }) => controlId === id)!;
+  expect(() => parsePublicAuditPublicReportV2(report)).not.toThrow();
+  return { report, l2: control("L2"), l4: control("L4"), choiceLoads: next };
 }
 
 describe("REJ2: segunda carga solo con persistencia de rastreo", () => {
@@ -115,7 +135,8 @@ describe("REJ2: segunda carga solo con persistencia de rastreo", () => {
     const { report, l2, choiceLoads } = await run([reading([tracker]), reading([tracker])], ["accept", "reject"]);
     expect(choiceLoads).toBe(2);
     expect(report.consentChoice).toEqual({
-      version: 1, choice: "reject", buttonLabel: null, exclusionsExplained: null, trackingObserved: true, secondLoad: "reproduced",
+      version: 1, choice: "reject", buttonLabel: null, exclusionsExplained: null, nonNecessaryExcluded: null, loads: null,
+      trackingObserved: true, secondLoad: "reproduced",
     });
     expect(report.score.consentInputs.concordantRejections).toBe(2);
     expect(l2).toMatchObject({ status: "failed", deduction: 50 });
@@ -144,6 +165,7 @@ describe("REJ2: segunda carga solo con persistencia de rastreo", () => {
     expect(choiceLoads).toBe(2);
     expect(report.consentChoice).toEqual({
       version: 1, choice: "technical_only", buttonLabel: "Solo cookies técnicas", exclusionsExplained: "yes",
+      nonNecessaryExcluded: false, loads: ["tracking_continued", "tracking_continued"],
       trackingObserved: true, secondLoad: "reproduced",
     });
     expect(l2).toEqual({ controlId: "L2", status: "failed", deduction: 50 });
@@ -167,15 +189,54 @@ describe("REJ2: segunda carga solo con persistencia de rastreo", () => {
     expect(report.score.appliedCap).toBeNull();
   });
 
-  it("botón sustituto sin rastreo después: una sola carga y nada que describir", async () => {
-    const { report, choiceLoads } = await run([equivalent([unknownCookie])]);
-    expect(choiceLoads).toBe(1);
-    expect(report.consentChoice).toMatchObject({ trackingObserved: false, secondLoad: "not_run" });
-  });
-
   it("si la sonda del aviso vio «Rechazar», no se publica que no se ofrecía", async () => {
     const { report, choiceLoads } = await run([equivalent([tracker]), equivalent([tracker])], ["accept", "reject"]);
     expect(report.consentChoice).toBeUndefined();
     expect(choiceLoads).toBeLessThanOrEqual(2);
+  });
+
+  describe("L4: segunda carga del sustituto de «Rechazar»", () => {
+    const off = { exclusionsExplained: "no" as const };
+    const functional = { ...off, kind: "functional_only" as const, buttonLabel: "Aceptar funcionales" };
+    const necessary = { ...off, kind: "necessary_only" as const, buttonLabel: "Aceptar necesarias" };
+
+    it.each([
+      ["technical_only", off], ["functional_only", functional], ["necessary_only", necessary],
+    ] as const)("%s con rastreo en las dos cargas: L4 fallado −25 y L2 sin resta", async (rejection, changes) => {
+      const { l2, l4, choiceLoads } = await run([equivalent([tracker], changes), equivalent([tracker], changes)], undefined, rejection);
+      expect(choiceLoads).toBe(2);
+      const kind = rejection.replace("_only", "");
+      expect(l4).toEqual({ controlId: "L4", status: "failed", deduction: 25, observation: `substitute_${kind}_continued_tracking` });
+      expect(l2.status).toBe("not_evaluated");
+    });
+
+    it("si L2 ya resta por esa observación, L4 falla sin restar otra vez", async () => {
+      const { l2, l4 } = await run([equivalent([tracker]), equivalent([tracker])]);
+      expect(l2.deduction).toBe(50);
+      expect(l4).toEqual({ controlId: "L4", status: "failed", deduction: 0, observation: "substitute_counted_in_l2" });
+    });
+
+    it("el rastreo cesa en las dos cargas: L4 superado", async () => {
+      const { l4, choiceLoads, report } = await run([equivalent([unknownCookie]), equivalent([unknownCookie])]);
+      expect(choiceLoads).toBe(2);
+      expect(l4).toEqual({ controlId: "L4", status: "passed", deduction: 0 });
+      expect(report.consentChoice).toMatchObject({ trackingObserved: false, loads: ["nothing_remained", "nothing_remained"] });
+    });
+
+    it.each([
+      ["las cargas discrepan", equivalent([unknownCookie]), "substitute_discordant"],
+      ["la segunda no se puede medir", { status: "control_not_found" } as const, "substitute_technical_not_exercised"],
+      ["la segunda no termina de cargar", equivalentIncomplete(), "substitute_technical_not_exercised"],
+    ] as const)("%s: L4 sin restar", async (_name, second, observation) => {
+      const { l4 } = await run([equivalent([tracker], off), second]);
+      expect(l4).toEqual({ controlId: "L4", status: "not_evaluated", deduction: 0, observation });
+    });
+
+    it("el aviso explica que excluye todo lo no necesario: L4 no aplica y no hace falta repetir sin persistencia", async () => {
+      const excluded = equivalent([unknownCookie], { nonNecessaryExcluded: true });
+      const { l4, choiceLoads } = await run([excluded]);
+      expect(choiceLoads).toBe(1);
+      expect(l4).toEqual({ controlId: "L4", status: "not_applicable", deduction: 0, observation: "substitute_excludes_non_necessary" });
+    });
   });
 });

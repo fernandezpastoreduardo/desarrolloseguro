@@ -38,19 +38,14 @@ describe("«Aceptar todas»: solo un aceptar global reconocido, nunca uno por fi
   it.each(PUBLIC_AUDIT_V2_ACCEPT_CONTROL_NAMES.map((name) => [name]))("%s es un aceptar global", (name) => {
     expect(noticeProbeOptionsOf([name])).toEqual(["accept"]);
   });
+  // Decisión de la central (2026-12-25): son sustitutos de «Rechazar». Solo fallan si el rastreo sigue en dos cargas.
   it.each([
-    "Aceptar necesarias", "Aceptar solo necesarias", "Aceptar cookies necesarias", "Aceptar esenciales",
-    "Aceptar funcionales", "Aceptar solo funcionales", "Aceptar cookies técnicas", "Aceptar analíticas",
-    "Aceptar cookies analíticas", "Aceptar publicidad", "Aceptar selección", "Aceptar las seleccionadas",
-    "Accept necessary cookies", "Accept analytics", "Allow essential cookies", "Accept selection",
-  ])("%s no lo es", (name) => {
-    expect(noticeProbeOptionsOf([name])).not.toContain("accept");
-  });
-  it.each([
-    "Aceptar necesarias", "Aceptar cookies necesarias", "Permitir esenciales", "Aceptar funcionales",
-    "Aceptar cookies técnicas", "Accept necessary cookies", "Allow essential cookies",
-  ])("junto a «Aceptar todas», «%s» parece un rechazo: dudoso, nunca un fallo", (name) => {
-    expect(of(["Aceptar todas", name]).rejection).toBe("unclear");
+    ["Aceptar necesarias", "necessary_only"], ["Aceptar cookies necesarias", "necessary_only"],
+    ["Permitir esenciales", "necessary_only"], ["Accept necessary cookies", "necessary_only"],
+    ["Allow essential cookies", "necessary_only"], ["Aceptar funcionales", "functional_only"],
+    ["Aceptar cookies técnicas", "technical_only"],
+  ])("junto a «Aceptar todas», «%s» es un sustituto %s, no un rechazo claro", (name, rejection) => {
+    expect(of(["Aceptar todas", name]).rejection).toBe(rejection);
   });
   it("una categoría suelta del panel no convierte la capa en dudosa", () => {
     expect(of(["Aceptar todas", "Necesarias", "Funcionales", "Aceptar analíticas", "Configurar"]).rejection).toBe("none");

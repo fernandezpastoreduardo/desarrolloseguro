@@ -3,6 +3,13 @@
  * usa el detector de controles existente con contexto de consentimiento dado (el aviso ya se localizó como contenedor).
  * Los textos nunca salen de aquí.
  */
+import {
+  ACCEPT_FUNCTIONAL_NAMES,
+  ACCEPT_NECESSARY_NAMES,
+  ACCEPT_TECHNICAL_NAMES,
+  ONLY_FUNCTIONAL_NAMES,
+  ONLY_TECHNICAL_NAMES,
+} from "./public-audit-v2-consent-only-necessary.js";
 import { analyzePublicAuditV2ConsentControls } from "./public-audit-v2-consent-control-detector.js";
 import { PUBLIC_AUDIT_V2_INFORMATIONAL_CONTROL_NAMES } from "./public-audit-v2-consent-control-vocabulary.js";
 import { normalizePublicAuditV2ConsentControlName as normalized } from "./public-audit-v2-consent-control-normalize.js";
@@ -21,11 +28,13 @@ const CLEAR_REJECTION = namesOf([
 /** Sustitutos que no cuentan como rechazo: se nombran y se prueban pulsándolos. */
 const FUNCTIONAL_ONLY = namesOf([
   "Solo funcionales", "Solo las funcionales", "Solo cookies funcionales", "Aceptar solo funcionales",
-  "Aceptar solo cookies funcionales",
+  "Aceptar solo cookies funcionales", ...ONLY_FUNCTIONAL_NAMES, ...ACCEPT_FUNCTIONAL_NAMES,
 ]);
 const TECHNICAL_ONLY = namesOf([
   "Solo técnicas", "Solo las técnicas", "Solo cookies técnicas", "Aceptar solo técnicas", "Aceptar solo cookies técnicas",
+  ...ONLY_TECHNICAL_NAMES, ...ACCEPT_TECHNICAL_NAMES,
 ]);
+const NECESSARY_ONLY = namesOf(ACCEPT_NECESSARY_NAMES);
 const INFORMATIONAL = namesOf(PUBLIC_AUDIT_V2_INFORMATIONAL_CONTROL_NAMES);
 /** Textos que parecen un rechazo sin estar en las listas: dudosos, nunca un fallo. */
 const REJECTION_LIKE = /(rechaz|deneg|reject|declin|refus|\bdeny\b|sin aceptar|without accept|no acept|\bsolo\b|\bonly\b)/u;
@@ -40,10 +49,12 @@ export function noticeFirstLayerOf(
   const names = controlTexts.map(normalized);
   const options = noticeProbeOptionsOf(controlTexts);
   const rejection = reading.rejectDomId || options.includes("reject") ? "clear" as const
-    : names.some((name) => FUNCTIONAL_ONLY.has(name)) ? "functional_only" as const
+    // Mismo orden que el localizador del sustituto: se nombra el botón que se va a pulsar.
+    : names.some((name) => NECESSARY_ONLY.has(name)) ? "necessary_only" as const
       : names.some((name) => TECHNICAL_ONLY.has(name)) ? "technical_only" as const
-        : names.some((name) => REJECTION_LIKE.test(name) || LIMITED_ACCEPT.test(name)) ? "unclear" as const
-          : "none" as const;
+        : names.some((name) => FUNCTIONAL_ONLY.has(name)) ? "functional_only" as const
+          : names.some((name) => REJECTION_LIKE.test(name) || LIMITED_ACCEPT.test(name)) ? "unclear" as const
+            : "none" as const;
   return {
     readComplete: reading.readComplete,
     rejection,

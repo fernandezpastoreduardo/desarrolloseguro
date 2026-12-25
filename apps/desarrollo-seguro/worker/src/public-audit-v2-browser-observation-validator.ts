@@ -392,14 +392,16 @@ function afterRejectIssues(value: unknown, cookielessRequested: boolean, legitim
   return [...issues];
 }
 
-const EQUIVALENT_KEYS = ["kind", "buttonLabel", "layer", "exclusionsExplained", "explanationText", "outcome"] as const;
+const EQUIVALENT_KEYS = ["kind", "buttonLabel", "layer", "exclusionsExplained", "nonNecessaryExcluded", "explanationText", "outcome"] as const;
 
 /** Opción equivalente: forma estricta, textos acotados y la lectura con las mismas reglas que tras rechazar. */
 function equivalentOptionIsValid(value: unknown): boolean {
   if (!isRecord(value) || !hasExactKeys(value, EQUIVALENT_KEYS)) return false;
-  const { kind, buttonLabel, layer, exclusionsExplained, explanationText, outcome } = value;
+  const { kind, buttonLabel, layer, exclusionsExplained, explanationText, nonNecessaryExcluded, outcome } = value;
+  if (typeof nonNecessaryExcluded !== "boolean") return false;
   const text = (input: unknown, max: number): boolean => typeof input === "string" && input.length > 0 && input.length <= max;
-  if ((kind !== "technical_only" && kind !== "functional_only") || (layer !== "first" && layer !== "second")) return false;
+  if (!["necessary_only", "technical_only", "functional_only"].includes(kind as string) ||
+      (layer !== "first" && layer !== "second")) return false;
   if (!text(buttonLabel, 128) || (explanationText !== null && !text(explanationText, 300))) return false;
   if (exclusionsExplained !== "yes" && exclusionsExplained !== "no" && exclusionsExplained !== "undetermined") return false;
   if (!isRecord(outcome)) return false;

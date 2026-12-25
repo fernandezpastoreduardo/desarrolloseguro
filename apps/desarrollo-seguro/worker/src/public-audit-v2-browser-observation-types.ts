@@ -221,11 +221,13 @@ export type PublicAuditV2AfterReject =
 
 /** Opción equivalente seleccionada y lo leído después. */
 export type PublicAuditV2EquivalentOption = {
-  kind: "technical_only" | "functional_only";
+  kind: "necessary_only" | "technical_only" | "functional_only";
   buttonLabel: string;
   layer: "first" | "second";
   exclusionsExplained: "yes" | "no" | "undetermined";
   explanationText: string | null;
+  /** El aviso dice expresamente que la opción excluye todo lo no necesario. */
+  nonNecessaryExcluded: boolean;
   outcome:
     | {
         status: "applied";

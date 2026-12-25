@@ -130,7 +130,7 @@ export type PublicAuditSingleScoreNoticeFactV1 = {
   /** Lectura de la primera capa (control L4). Ausente: no se midió. */
   readonly firstLayer?: {
     readonly readComplete: boolean;
-    readonly rejection: "clear" | "functional_only" | "technical_only" | "unclear" | "none";
+    readonly rejection: "clear" | "functional_only" | "technical_only" | "necessary_only" | "unclear" | "none";
     readonly acknowledgeOnly: boolean;
   };
 };
@@ -162,7 +162,25 @@ export type PublicAuditSingleScoreFirstLayerFactsV1 = {
   readonly substituteCountedInL2: boolean;
   readonly rejectBehindConfigure: boolean;
   readonly l2Failed: boolean;
+  /** El aviso dice que el sustituto pulsado excluye todo lo no necesario. */
+  readonly substituteExcludesNonNecessary?: boolean;
 };
+
+/**
+ * Lo que L4 toma de `consentChoice`: las dos cargas del sustituto, si ya resta en L2 y si el aviso excluye todo lo no
+ * necesario. Solo vale si se pulsó el mismo tipo de botón que nombra la primera capa.
+ */
+export function publicAuditSingleScoreSubstituteInputsV1(
+  choice: PublicAuditPublishedConsentChoiceV2 | undefined,
+  notice: PublicAuditSingleScoreNoticeFactV1 | undefined,
+): { substituteLoads: SubstituteLoads; substituteCountedInL2: boolean; substituteExcludesNonNecessary: boolean } {
+  const matches = choice !== undefined && choice.loads !== null && choice.choice === notice?.firstLayer?.rejection;
+  return {
+    substituteLoads: matches ? choice.loads! : ["not_exercised", "not_exercised"],
+    substituteCountedInL2: publicAuditConsentChoiceTechnicalBreachV2(choice),
+    substituteExcludesNonNecessary: matches && choice.nonNecessaryExcluded === true,
+  };
+}
 
 type FirstLayerVerdict = Pick<PublicAuditSingleScoreControlV1, "status" | "deduction" | "observation">;
 /** Resta de L4 (dictamen 47). Único punto que la fija; sin tope. */
@@ -198,7 +216,9 @@ export function publicAuditSingleScoreFirstLayerVerdictV1(facts: PublicAuditSing
     return { status: "failed", deduction: FIRST_LAYER_DEDUCTION,
       ...(facts.rejectBehindConfigure ? { observation: "reject_only_behind_configure" as const } : {}) };
   }
-  const kind = layer.rejection === "functional_only" ? "functional" as const : "technical" as const;
+  const kind = layer.rejection === "functional_only" ? "functional" as const
+    : layer.rejection === "necessary_only" ? "necessary" as const : "technical" as const;
+  if (facts.substituteExcludesNonNecessary === true) return { ...notApplicable, observation: "substitute_excludes_non_necessary" };
   if (facts.substituteLoads.includes("not_exercised")) {
     return { ...notEvaluated, observation: `substitute_${kind}_not_exercised` };
   }
@@ -335,7 +355,12 @@ function validateFirstLayer(
   facts: PublicAuditSingleScoreConsentFactsV1,
   l2Failed: boolean,
 ): void {
+  const substitute = publicAuditSingleScoreSubstituteInputsV1(context.consentChoice, context.consentNotice);
+  // Las entradas publicadas son las que se derivan de `consentChoice`, no otras.
+  if (!sameJson(facts.substituteLoads, substitute.substituteLoads) ||
+      facts.substituteCountedInL2 !== substitute.substituteCountedInL2) invalid();
   const expected = publicAuditSingleScoreFirstLayerVerdictV1({
+    substituteExcludesNonNecessary: substitute.substituteExcludesNonNecessary,
     consentNotice: context.consentNotice, consentStageStatus: context.consentStageStatus,
     concordantRejections: facts.concordantRejections, substituteLoads: facts.substituteLoads!,
     substituteCountedInL2: facts.substituteCountedInL2!, rejectBehindConfigure: facts.rejectBehindConfigure!, l2Failed,

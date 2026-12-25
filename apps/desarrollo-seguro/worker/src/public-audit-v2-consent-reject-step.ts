@@ -39,6 +39,7 @@ import {
 } from "./public-audit-v2-consent-second-layer.js";
 import {
   equivalentOptionKindOf,
+  excludesAllNonNecessaryOf,
   explainedExclusionsOf,
   locateEquivalentOption,
   readNoticeTextAround,
@@ -264,6 +265,7 @@ async function rejectAndRead(
         buttonLabel: candidate.label,
         layer: secondLayer ? "second" : "first",
         ...explainedExclusionsOf(noticeText),
+        nonNecessaryExcluded: excludesAllNonNecessaryOf(noticeText),
         outcome: read.status === "applied"
           ? {
               status: "applied", observedAt: read.observedAt, cookies: read.cookies, webStorage: read.webStorage,

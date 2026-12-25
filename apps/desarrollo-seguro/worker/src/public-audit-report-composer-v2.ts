@@ -1,3 +1,4 @@
+import { publicAuditSingleScoreSubstituteInputsV1 } from "@desarrolloseguro/core/public-audit-published-single-score-v1";
 import {
   publicAuditConsentChoiceRejectionReproducedV2,
   type PublicAuditPublishedConsentChoiceV2,
@@ -148,6 +149,7 @@ function scoreSignalsFor(
 ): PublicAuditReportScoreSignalsV2 {
   const nonExemptCookiesBeforeChoice = input.nonExemptCookiesBeforeChoice ?? null;
   const security = input.securityDimension === true ? securityOf(composition) : undefined;
+  const substitute = publicAuditSingleScoreSubstituteInputsV1(input.consentChoice, input.consentNotice);
   return {
     measured: measurePrivacyLegalControlsV3({ evidence, facts: composition.captureFacts, nonExemptCookiesBeforeChoice }),
     afterRejectObserved: input.afterRejectObserved === true,
@@ -157,9 +159,9 @@ function scoreSignalsFor(
     noticeVisualEvidencePerLoad: false,
     concordantRejections: publicAuditConsentChoiceRejectionReproducedV2(input.consentChoice) ? 2
       : input.afterRejectObserved === true ? 1 : 0,
-    // Entradas explícitas de L4: hasta que REJ2 pulse el sustituto y abra «Configurar», nada se da por comprobado.
-    substituteLoads: ["not_exercised", "not_exercised"],
-    substituteCountedInL2: false,
+    // Entradas de L4: las dos cargas del sustituto (REJ2). Nadie abre «Configurar» para comprobarlo todavía.
+    substituteLoads: substitute.substituteLoads,
+    substituteCountedInL2: substitute.substituteCountedInL2,
     rejectBehindConfigure: false,
     nonExemptCookiesBeforeChoice,
     ...(security === undefined ? {} : { security }),

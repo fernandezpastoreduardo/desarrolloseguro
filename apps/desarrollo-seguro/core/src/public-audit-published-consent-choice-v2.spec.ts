@@ -8,9 +8,10 @@ import {
 
 const technical: PublicAuditPublishedConsentChoiceV2 = {
   version: 1, choice: "technical_only", buttonLabel: "Solo cookies técnicas", exclusionsExplained: "yes",
-  trackingObserved: true, secondLoad: "reproduced",
+  nonNecessaryExcluded: false, loads: ["tracking_continued", "tracking_continued"], trackingObserved: true,
+  secondLoad: "reproduced",
 };
-const reject: PublicAuditPublishedConsentChoiceV2 = { ...technical, choice: "reject", buttonLabel: null, exclusionsExplained: null };
+const reject: PublicAuditPublishedConsentChoiceV2 = { ...technical, choice: "reject", buttonLabel: null, exclusionsExplained: null, nonNecessaryExcluded: null, loads: null };
 
 describe("consentChoice publicado (REJ2)", () => {
   it("ausente no añade clave; las formas coherentes se conservan", () => {

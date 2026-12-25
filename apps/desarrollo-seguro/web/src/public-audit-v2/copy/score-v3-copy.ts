@@ -25,10 +25,8 @@ export const SCORE_V3_COPY = {
     "El aviso ofrecía aceptar todas las cookies, pero no una opción clara y equivalente para rechazarlas en la misma capa. Aceptar y rechazar deben presentarse de forma equivalente. Este resultado describe el aviso observado y no determina por sí solo la existencia de una infracción administrativa.",
   firstLayerBehindConfigureText:
     "El aviso ofrecía aceptar todas las cookies en la primera capa, pero la opción para rechazarlas solo estaba disponible después de pulsar «Configurar». Conforme al criterio aplicado en este informe, aceptar y rechazar deben presentarse de forma equivalente.",
-  firstLayerFunctionalContinuedText:
-    "Después de seleccionar «Solo funcionales», se observaron tecnologías de seguimiento o publicidad que continuaron instalándose o transmitiéndose.",
-  firstLayerTechnicalContinuedText:
-    "Después de seleccionar «Solo técnicas», se observaron tecnologías de seguimiento o publicidad que continuaron instalándose o transmitiéndose.",
+  firstLayerSubstituteContinuedText: (label: string) =>
+    `Después de seleccionar «${label}», se observaron tecnologías de seguimiento o publicidad que continuaron instalándose o transmitiéndose.`,
   /** D6: texto breve. */
   provisionalShort: "Nota calculada con las comprobaciones que se pudieron evaluar.",
   /** Título del plegable de D6 (rótulo de interfaz, sin contenido jurídico). */

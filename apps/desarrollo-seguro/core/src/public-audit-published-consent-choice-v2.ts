@@ -5,7 +5,10 @@
  * Qué se eligió en el aviso (rechazar o un botón sustituto), si después se observó rastreo o publicidad y si la segunda
  * carga limpia lo reprodujo. No lleva nombres de cookies, URL ni textos de la página, salvo el rótulo del botón.
  */
-export const PUBLISHED_CONSENT_CHOICES_V2 = ["reject", "technical_only", "functional_only"] as const;
+export const PUBLISHED_CONSENT_CHOICES_V2 = ["reject", "technical_only", "functional_only", "necessary_only"] as const;
+/** Qué quedó en una carga tras pulsar el sustituto; `not_exercised`: no se pulsó o no se pudo medir. */
+export const PUBLISHED_CONSENT_LOAD_RESULTS_V2 = ["tracking_continued", "nothing_remained", "not_exercised"] as const;
+export type PublishedConsentLoadResultV2 = (typeof PUBLISHED_CONSENT_LOAD_RESULTS_V2)[number];
 export const PUBLISHED_CONSENT_SECOND_LOADS_V2 = ["not_run", "reproduced", "not_reproduced", "not_read"] as const;
 export const PUBLISHED_CONSENT_CHOICE_LABEL_CHARS_V2 = 128;
 
@@ -16,11 +19,16 @@ export type PublicAuditPublishedConsentChoiceV2 = {
   buttonLabel: string | null;
   /** Si el aviso explica que excluye seguimiento o publicidad; `null` si se pulsó «rechazar». */
   exclusionsExplained: "yes" | "no" | "undetermined" | null;
+  /** El aviso dice que el sustituto excluye todo lo no necesario; `null` si se pulsó «rechazar». */
+  nonNecessaryExcluded: boolean | null;
+  /** Resultado del sustituto en cada carga (control L4); `null` si se pulsó «rechazar». */
+  loads: [PublishedConsentLoadResultV2, PublishedConsentLoadResultV2] | null;
   trackingObserved: boolean;
   secondLoad: (typeof PUBLISHED_CONSENT_SECOND_LOADS_V2)[number];
 };
 
-const KEYS = ["version", "choice", "buttonLabel", "exclusionsExplained", "trackingObserved", "secondLoad"];
+const KEYS = ["version", "choice", "buttonLabel", "exclusionsExplained", "nonNecessaryExcluded", "loads",
+  "trackingObserved", "secondLoad"];
 
 /** Ausente: ninguna clave (informes anteriores o sin nada que contar). Presente: forma exacta y coherente, o error. */
 export function parseOptionalPublishedConsentChoiceV2(
@@ -50,11 +58,18 @@ function isCoherent(value: unknown): value is PublicAuditPublishedConsentChoiceV
   if (record.version !== 1 || typeof record.trackingObserved !== "boolean" ||
       !(PUBLISHED_CONSENT_CHOICES_V2 as readonly unknown[]).includes(record.choice) ||
       !(PUBLISHED_CONSENT_SECOND_LOADS_V2 as readonly unknown[]).includes(record.secondLoad)) return false;
-  // Solo se repite cuando la primera carga acreditó rastreo.
-  if (record.secondLoad !== "not_run" && !record.trackingObserved) return false;
   if (record.choice === "reject") {
-    return record.buttonLabel === null && record.exclusionsExplained === null && record.secondLoad !== "not_run";
+    // El rechazo solo se repite cuando la primera carga acreditó rastreo.
+    return record.buttonLabel === null && record.exclusionsExplained === null && record.nonNecessaryExcluded === null &&
+      record.loads === null && record.secondLoad !== "not_run" && record.trackingObserved;
   }
+  const loads = record.loads;
+  if (typeof record.nonNecessaryExcluded !== "boolean" || !Array.isArray(loads) || loads.length !== 2 ||
+      !loads.every((load) => (PUBLISHED_CONSENT_LOAD_RESULTS_V2 as readonly unknown[]).includes(load))) return false;
+  if (loads[0] === "tracking_continued" && !record.trackingObserved) return false;
+  if (loads[0] === "nothing_remained" && record.trackingObserved) return false;
+  if (record.secondLoad === "not_run" && loads[1] !== "not_exercised") return false;
+  if (record.secondLoad === "reproduced" && !record.trackingObserved) return false;
   return typeof record.buttonLabel === "string" && record.buttonLabel.length > 0 &&
     record.buttonLabel.length <= PUBLISHED_CONSENT_CHOICE_LABEL_CHARS_V2 &&
     ["yes", "no", "undetermined"].includes(record.exclusionsExplained as string);

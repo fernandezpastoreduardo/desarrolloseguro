@@ -222,4 +222,24 @@ Sobre el contrato anterior solo añade **L4** (Cumplimiento legal): el aviso ofr
 
 «Aceptar» es solo un aceptar **global** de la lista cerrada del detector: un «aceptar» por finalidad no cuenta. Con «Solo funcionales/técnicas» y sin prueba (REJ2), L4 queda no evaluado y el hecho sí se publica (`firstLayer.rejection` y la observación `substitute_*_not_exercised`).
 
-Señal nueva `consentNotice.firstLayer` (opcional): `readComplete`, `rejection` (`clear`, `functional_only`, `technical_only`, `unclear`, `none`) y `acknowledgeOnly`. Entradas publicadas en `consentInputs`: `substituteLoads` (dos valores: `tracking_continued`, `nothing_remained`, `not_exercised`), `substituteCountedInL2` y `rejectBehindConfigure`. Hoy van fijas (`not_exercised`, `false`, `false`): las conecta REJ2. El texto de «Solo técnicas» es el literal de «Solo funcionales» con el nombre del botón observado.
+Señal nueva `consentNotice.firstLayer` (opcional): `readComplete`, `rejection` (`clear`, `functional_only`, `technical_only`, `unclear`, `none`) y `acknowledgeOnly`. Entradas publicadas en `consentInputs`: `substituteLoads` (dos valores: `tracking_continued`, `nothing_remained`, `not_exercised`), `substituteCountedInL2` y `rejectBehindConfigure`. REJ2 conecta las dos primeras (§11.1); `rejectBehindConfigure` sigue fija en `false`. El texto de «Solo técnicas» es el literal de «Solo funcionales» con el nombre del botón observado.
+
+### 11.1 Las dos cargas del sustituto (REJ2; decisión de la central, 2026-12-25)
+
+Sustitutos: «Solo técnicas/funcionales» y el aceptar acotado sin «solo» («Aceptar necesarias», «Permitir esenciales»,
+«Aceptar funcionales»; lista cerrada). «Solo necesarias/esenciales» sigue siendo un rechazo claro: se pulsa como
+rechazo. La primera capa lo publica como `necessary_only`, `technical_only` o `functional_only`, en ese orden de
+preferencia, el mismo del botón que se pulsa.
+
+| Dos cargas limpias | L4 |
+|---|---|
+| Rastreo o publicidad reconocidos en ambas | fallado −25 (0 si la observación ya resta en L2) |
+| Nada en ambas, con la página cargada del todo | superado |
+| Discrepan | no evaluado (`substitute_discordant`) |
+| Alguna sin medir (sin clic, otro botón, botón de segunda capa, carga incompleta sin rastreo) | no evaluado (`substitute_*_not_exercised`) |
+| El aviso dice expresamente que se excluye todo lo no necesario | no aplica (`substitute_excludes_non_necessary`) |
+
+El sustituto de la primera capa se repite **aunque la primera carga no deje rastreo** (para poder decir «superado»);
+esto alarga solo los análisis de avisos sin rechazo y con sustituto. El lector exige que `substituteLoads` y
+`substituteCountedInL2` sean los que se derivan de `consentChoice`.
+

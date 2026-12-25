@@ -280,7 +280,7 @@ hecho publicable con el rastreo y la publicidad reconocidos que seguían.
 
 ### Segunda carga y hecho publicado `consentChoice` (REJ2, dictámenes 44 a 47, vía central)
 
-La primera lectura posterior a la elección se repite en **una segunda carga limpia** (ejecución nueva del coordinador, con
+La lectura posterior al rechazo se repite en **una segunda carga limpia** (ejecución nueva del coordinador, con
 `afterReject`) **solo** si la primera acredita persistencia de rastreo: cookie o almacenamiento web de seguimiento o
 publicidad reconocido y no necesario (mismo criterio que L2). Sin persistencia no hay segunda carga. Solo las peticiones de
 terceros no la disparan (su control, P4, no penaliza). La segunda carga no usa Luna, no publica evidencia y no cambia la
@@ -289,8 +289,11 @@ primera: si falla, se publica `not_read` y no hay concordancia.
 Persistencia reproducible: la segunda lectura se aplicó, es la misma elección (rechazo, o el mismo botón con la misma
 explicación del aviso) y repite al menos un par (tipo de almacenamiento, proveedor) de la primera.
 
-Campo opcional `consentChoice` del informe V2: `{ version: 1, choice: "reject" | "technical_only" | "functional_only",
-buttonLabel, exclusionsExplained, trackingObserved, secondLoad: "not_run" | "reproduced" | "not_reproduced" | "not_read" }`.
+El botón sustituto de la primera capa se repite además para L4 (`public-audit-v2-single-score.md` §11.1); incluye
+el aceptar acotado sin «solo» (`necessary_only`, «Aceptar funcionales», «Aceptar técnicas»).
+
+Campo opcional `consentChoice` del informe V2: `{ version: 1, choice: "reject" | "technical_only" | "functional_only" | "necessary_only",
+buttonLabel, exclusionsExplained, nonNecessaryExcluded, loads, trackingObserved, secondLoad: "not_run" | "reproduced" | "not_reproduced" | "not_read" }`.
 
 - `reject`: solo se publica cuando hubo segunda carga; `buttonLabel` y `exclusionsExplained` son `null`.
 - Botón sustituto: se publica cuando el clic se aplicó, el paso quedó en `control_not_found` y la sonda del aviso no vio

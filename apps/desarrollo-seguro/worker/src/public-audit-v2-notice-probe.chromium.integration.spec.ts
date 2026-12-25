@@ -136,7 +136,7 @@ describe("sonda de aviso de consentimiento visible, Chromium real", () => {
     ["layerNone", "none"],
     ["layerFunctional", "functional_only"],
     ["layerTechnical", "technical_only"],
-    ["layerLimitedAccept", "unclear"],
+    ["layerLimitedAccept", "necessary_only"],
     ["layerEssential", "clear"],
     ["layerRejectId", "clear"],
     ["layerHiddenRejectId", "none"],
