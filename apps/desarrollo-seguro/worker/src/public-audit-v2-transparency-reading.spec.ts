@@ -287,3 +287,37 @@ describe("datos que el sitio declara que se comparten si se pulsa «Aceptar»", 
     expect(markPublicAuditV2TransparencyWithoutMechanism(measured)).not.toHaveProperty("declaredData");
   });
 });
+
+describe("cita de una frase que puede nombrar a un socio (decisión 31)", () => {
+  const quoteOf = (noticeText: string) =>
+    readPublicAuditV2Transparency(facts({ noticeText })).declaredData!.items.find(({ code }) => code === "ip_address");
+
+  it.each([
+    "Nosotros y nuestros socios, entre ellos Criteo, tratamos su dirección IP.",
+    "Criteo y otros socios reciben su dirección IP.",
+    "Compartimos su dirección IP con terceros (criteo, taboola).",
+    "Nuestros socios como criteo reciben su dirección IP.",
+    "Nuestros proveedores (criteo.com) reciben su dirección IP.",
+    "Nuestros socios de eBay reciben su dirección IP.",
+    "Nuestros socios de 360yield reciben su dirección IP.",
+    "Nosotros y nuestros socios de IAB Europe tratamos su dirección IP.",
+  ])("deja la etiqueta sin cita: «%s»", (noticeText) => {
+    expect(quoteOf(noticeText)).toEqual({ code: "ip_address", sources: ["notice"], quote: null });
+  });
+
+  it("cita la frase de otra fuente si esa no nombra a nadie", () => {
+    const result = readPublicAuditV2Transparency(facts({
+      noticeText: "Criteo y otros socios reciben su dirección IP.",
+      linkedTexts: ["Nuestros proveedores tratan su dirección IP."],
+    })).declaredData!;
+
+    expect(result.items[0]!.quote).toEqual({ source: "linked_text", text: "Nuestros proveedores tratan su dirección IP." });
+  });
+
+  it.each([
+    "Con su acuerdo, nosotros y nuestros 889 socios usamos cookies para tratar datos personales como las direcciones IP.",
+    "We and our partners process your IP address.",
+  ])("sigue citando una frase sin nombres: «%s»", (noticeText) => {
+    expect(quoteOf(noticeText)!.quote).toEqual({ source: "notice", text: noticeText });
+  });
+});

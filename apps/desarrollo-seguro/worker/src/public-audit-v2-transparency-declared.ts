@@ -35,7 +35,28 @@ const PARTNERS = /\b(socios|partners|proveedores|vendors|terceros|terceras|colab
 const EXCLUDED = /(?<![\p{L}])(no|nunca|tampoco|ni|not|never|neither)(?![\p{L}])|rechaz|reject|suscri|subscri|solicit|borr[ae]|supri|derecho|oponer|retirar|delete|erase/iu;
 /** Marca con la que las lecturas señalan un elemento de lista. */
 export const PUBLIC_AUDIT_V2_LIST_ITEM_MARK = "• ";
-const UNQUOTABLE = /@|https?:|www\./iu;
+/** Correo, enlace, dominio, o ejemplos de quiénes son los socios. */
+const UNQUOTABLE = /@|https?:|www\.|[\p{L}\p{N}]\.\p{L}{2,}|(socios|partners|proveedores|vendors|terceros|colaboradores|empresas)\s*(\(|(como|tales como|entre (ellos|ellas|otros|los que)|incluid[oa]s?|incluyendo|such as|including|like)(?![\p{L}]))/iu;
+/**
+ * Únicas palabras con mayúscula que se admiten en una cita. Cualquier otra puede ser el nombre de una empresa, también al
+ * empezar la frase: ante la duda no se cita. Ninguna entrada puede ser el nombre de una empresa.
+ */
+const CAPITALIZED_WORDS: ReadonlySet<string> = new Set((
+  "a aceptar accept al algunas algunos almacenamos almacenar acceder además al asimismo así by cada como compartimos con " +
+  "consentimiento contenido cookie cookies crear cuando data datos de del desarrollar device dirección direcciones " +
+  "dispositivo dispositivos el en entre esta estas este estos gdpr haciendo id identificador identificadores ids if in " +
+  "información ip la las le les lo los mediante medir mejorar nosotros nuestra nuestras nuestro nuestros o on our para " +
+  "partners podemos política por privacidad proveedores publicidad pulsando recogemos rgpd se según seleccionar si sitio " +
+  "socios su sus también tanto tcf terceros the their this tratamos tu tus un una unas unos usamos usar use utilizamos " +
+  "utilizar vendors we web with y you your"
+).split(" "));
+
+/** `true` si la frase puede contener el nombre propio de una empresa (decisión 31: no se publican nombres de socios). */
+function mayNameSomeone(statement: string): boolean {
+  if (UNQUOTABLE.test(statement)) return true;
+  return (statement.match(/[\p{L}\p{N}]+/gu) ?? []).some((word) =>
+    /\p{Lu}/u.test(word) ? !CAPITALIZED_WORDS.has(word.toLowerCase()) : /\p{L}/u.test(word) && /\p{N}/u.test(word));
+}
 
 /** Frases que declaran algo sobre socios. Los elementos de una lista heredan la frase que la anuncia. */
 function statements(text: string): string[] {
@@ -73,7 +94,7 @@ function excerpt(statement: string, term: RegExp): string | null {
     const to = start + window.length >= statement.length ? window.length : window.lastIndexOf(" ");
     text = `${start === 0 ? "" : "… "}${window.slice(from, to)}${to === window.length ? "" : " …"}`;
   }
-  return UNQUOTABLE.test(text) ? null : text;
+  return text;
 }
 
 export function readPublicAuditV2DeclaredData(texts: PublicAuditV2DeclaredTexts): PublicAuditTransparencyDeclaredDataV1 {
@@ -82,8 +103,10 @@ export function readPublicAuditV2DeclaredData(texts: PublicAuditV2DeclaredTexts)
   const items = PUBLIC_AUDIT_TRANSPARENCY_DECLARED_DATA_CODES_V1.flatMap((code) => {
     const term = TERMS[code];
     const backing = bySource.flatMap(({ source, statements: all }) => {
-      const statement = all.find((candidate) => term.test(candidate));
-      return statement === undefined ? [] : [{ source, text: excerpt(statement, term) }];
+      const matching = all.filter((candidate) => term.test(candidate));
+      // Se mira la frase entera, no solo el extracto: la primera de la fuente que no pueda nombrar a nadie.
+      const quotable = matching.find((candidate) => !mayNameSomeone(candidate));
+      return matching.length === 0 ? [] : [{ source, text: quotable === undefined ? null : excerpt(quotable, term) }];
     });
     if (backing.length === 0) return [];
     const quoted = backing.find((entry): entry is { source: PublicAuditTransparencyDeclaredSourceV1; text: string } =>

@@ -385,7 +385,7 @@ confirmada por el desarrollador.
 | TRA1-3 | Ídem, con textos legales leídos sin apartado de privacidad | Los textos legales enlazados en la portada no incluyen un apartado de privacidad que hayamos podido reconocer. | Provisional (texto de la central). |
 ## Transparencia: datos que el sitio declara compartir al aceptar (2026-12-25)
 
-**Se cita literalmente al sitio auditado**: un extracto de hasta 300 caracteres de su aviso, panel o texto de cookies, plegado y atribuido. Aplicado por decisión del usuario; pendiente de que lo confirme el abogado. La frase podría contener nombres de socios.
+**Se cita literalmente al sitio auditado**: un extracto de hasta 300 caracteres de su aviso, panel o texto de cookies, plegado y atribuido. Aplicado por decisión del usuario; pendiente de que lo confirme el abogado. No se cita una frase que pueda nombrar a un socio (decisión 31).
 
 | Id | Dónde | Texto | Estado |
 | --- | --- | --- | --- |

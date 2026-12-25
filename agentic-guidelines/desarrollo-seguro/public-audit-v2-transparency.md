@@ -56,6 +56,8 @@ Sustituyen, donde difieran, a las decisiones anteriores.
 
 30. (2026-12-25, **decisión del usuario**, comunicada por la central) **El informe lista los datos que el propio sitio declara que se comparten si se pulsa «Aceptar»** (sección «Datos declarados al aceptar»). Se lee el aviso o muro, los textos de cookies que enlaza y su panel («Configurar» o «Ver nuestros socios»), que se abre solo para leer. Cada dato lleva una etiqueta de catálogo cerrado y, plegada, la frase literal del sitio que la respalda. No se compara con lo observado, no resta puntos, no es un hallazgo y no se atribuye nada que el sitio no declare. Sustituye, solo para este apartado, a las decisiones 5 (no se lee texto) y a la carga adicional única de la 26.
 
+31. (2026-12-25, **decisión del usuario**, comunicada por la central) Si la frase del sitio nombra socios, **se omite la cita** y queda solo la etiqueta. La detección es conservadora: ante la duda de que contenga el nombre propio de una empresa, no se cita.
+
 ## Datos declarados al aceptar
 
 **Fuentes** (solo con un «Aceptar» reconocido en la primera capa):
@@ -70,13 +72,13 @@ Sustituyen, donde difieran, a las decisiones anteriores.
 
 **Catálogo cerrado** (código y etiqueta): datos personales sin detallar, dirección IP, identificadores de cookies, identificadores únicos, identificador de dispositivo, características del dispositivo, ubicación precisa, ubicación, navegación, datos de perfil, correo electrónico, teléfono, nombre y apellidos, datos de registro. Los reconoce un vocabulario en español e inglés (`worker/src/public-audit-v2-transparency-declared.ts`).
 
-**Cita:** un extracto literal de hasta 300 caracteres de la primera fuente que lo permita (`notice`, `panel`, `linked_text`), atribuido al sitio y plegado. Si la frase lleva una dirección de correo o un enlace, no se cita. No se guarda ningún otro texto. **Pendiente del abogado** el hecho de citar literalmente al sitio (`textos-a-comprobar-por-el-abogado.md`).
+**Cita:** un extracto literal de hasta 300 caracteres de la primera fuente que lo permita (`notice`, `panel`, `linked_text`), atribuido al sitio y plegado. No se cita (decisión 31) una frase con correo, enlace o dominio, con ejemplos de quiénes son los socios («socios como…», «terceros (…)»), con palabras que mezclan letras y cifras o con cualquier palabra con mayúscula fuera de una lista cerrada de términos de avisos, también la primera de la frase. Se cita entonces otra frase o fuente que lo permita; si no hay, solo la etiqueta. No se guarda ningún otro texto. **Pendiente del abogado** el hecho de citar literalmente al sitio (`textos-a-comprobar-por-el-abogado.md`).
 
 **Contrato:** campo opcional `declaredData` de `transparencyMeasurement`: `sourcesRead` (fuentes leídas) e `items` (`code`, `sources`, `quote`). Ausente: no se leyó un aviso con «Aceptar», o el informe es anterior. `items` vacío: se leyó y no se reconoció nada; se dice así.
 
 **Límites:** documentos enlazados y panel, 8 s (10 s como tope duro). Lo que no se lee a tiempo no figura en `sourcesRead`.
 
-**Sin comprobar:** no se ha verificado contra ningún sitio real. **Duda abierta:** la decisión 13 impide publicar nombres de socios; una frase citada del sitio podría contener alguno.
+**Sin comprobar:** no se ha verificado contra ningún sitio real. **Límite:** un nombre escrito todo en minúsculas y sin ninguna de esas formas no se reconoce. El nombre del propio sitio también impide la cita.
 
 ## Regla única de `TR-A1` (2026-12-25, visto bueno de la central; sustituye a las anteriores sobre esta señal)
 
