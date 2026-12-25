@@ -202,29 +202,3 @@ describe("TR-A1: textos legales leídos", () => {
     }
   });
 });
-
-describe("datos que el sitio declara compartir al aceptar", () => {
-  const item = { code: "ip_address", sources: ["notice", "linked_text"], quote: { source: "notice", text: "Frase del sitio." } };
-  const declaredData = { sourcesRead: ["notice", "linked_text"], items: [item, { code: "email", sources: ["linked_text"], quote: null }] };
-  const withItem = (changes: Record<string, unknown>) => ({ sourcesRead: ["notice"], items: [{ ...item, sources: ["notice"], ...changes }] });
-
-  it("admite la lista cerrada y sigue abriendo las mediciones sin ella", () => {
-    expect(parsePublicAuditTransparencyMeasurementV1(measurement({ declaredData })).declaredData).toEqual(declaredData);
-    expect(parsePublicAuditTransparencyMeasurementV1(measurement())).not.toHaveProperty("declaredData");
-  });
-
-  it.each([
-    withItem({ code: "shoe_size" }),
-    withItem({ sources: [] }),
-    withItem({ sources: ["observed"] }),
-    withItem({ sources: ["notice", "notice"] }),
-    withItem({ sources: ["panel"] }),
-    withItem({ text: "texto libre" }),
-    withItem({ quote: { source: "panel", text: "Frase." } }),
-    withItem({ quote: { source: "notice", text: "x".repeat(301) } }),
-    withItem({ quote: { source: "notice", text: "<b>Frase</b>" } }),
-    { sourcesRead: ["notice"], items: [{ ...item, sources: ["notice"] }, { ...item, sources: ["notice"] }] },
-  ])("rechaza %j", (invalid) => {
-    expect(() => parsePublicAuditTransparencyMeasurementV1(measurement({ declaredData: invalid }))).toThrow();
-  });
-});

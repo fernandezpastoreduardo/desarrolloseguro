@@ -166,35 +166,5 @@ describe("presentador de Transparencia: política no localizada (dictamen 52)", 
   it("los dos literales, según se leyeran o no los textos legales", () => {
     expect(copy.TRANSPARENCY_SIGNAL_TEXTS["TR-A1"](false)).toBe("No hemos encontrado en la portada un enlace a una política de privacidad durante la observación.");
     expect(copy.TRANSPARENCY_SIGNAL_TEXTS["TR-A1"](true)).toBe("Los textos legales enlazados desde la portada no incluyen un apartado de privacidad que hayamos podido reconocer durante el análisis.");
-    });
-  });
-
-describe("presentador de Transparencia: datos que el sitio declara compartir al aceptar", () => {
-  const model = (declaredData?: unknown) =>
-    selectTransparency(report({ ...TRANSPARENCY_CASES.clean(), ...(declaredData === undefined ? {} : { declaredData }) }))!;
-
-  it("los lista en lenguaje llano, con la frase del sitio atribuida y dónde la dice", () => {
-    expect(model({ sourcesRead: ["notice", "panel", "linked_text"], items: [
-      { code: "ip_address", sources: ["notice", "linked_text"], quote: { source: "notice", text: "Tratamos su IP." } },
-      { code: "browsing_data", sources: ["panel"], quote: null },
-      { code: "email", sources: ["linked_text"], quote: null },
-    ] }).declaredData).toEqual({
-      items: [
-        { code: "ip_address", label: "Tu dirección IP", source: "Lo dice el aviso y un texto de cookies enlazado desde él.",
-          quote: { intro: "El sitio lo dice así en el aviso:", text: "Tratamos su IP." } },
-        { code: "browsing_data", label: "Tu navegación por la web (lo que visitas)", source: "Lo dice el panel del aviso.", quote: null },
-        { code: "email", label: "Tu correo electrónico", source: "Lo dice un texto de cookies enlazado desde el aviso.", quote: null },
-      ],
-      notes: ["Hemos leído: el aviso, el panel del aviso y un texto de cookies enlazado desde él.",
-        "Es una declaración del propio sitio. No hemos pulsado «Aceptar» ni comprobado que esos datos se compartan efectivamente."],
-    });
-  });
-
-  it("sin nada reconocido lo dice, y un informe anterior no muestra el apartado", () => {
-    expect(model({ sourcesRead: ["notice"], items: [] }).declaredData).toEqual({
-      items: [], notes: ["Hemos leído: el aviso.",
-        "En los textos que hemos leído no hemos reconocido qué datos declara el sitio que se comparten al aceptar."],
-    });
-    expect(model().declaredData).toBeNull();
   });
 });

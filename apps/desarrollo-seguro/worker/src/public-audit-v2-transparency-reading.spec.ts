@@ -6,7 +6,6 @@ import {
   readPublicAuditV2Transparency,
   type PublicAuditV2TransparencyPageFacts,
 } from "./public-audit-v2-transparency-reading.js";
-import { readPublicAuditV2DeclaredData } from "./public-audit-v2-transparency-declared.js";
 import {
   TRANSPARENCY_LIST_MARKERS,
   transparencyTestTcString,
@@ -28,9 +27,6 @@ const facts = (changes: Partial<PublicAuditV2TransparencyPageFacts> = {}): Publi
   rejectLessVisible: null,
   tcfPresent: null,
   partnersMentioned: null,
-  noticeText: null,
-  panelText: null,
-  linkedTexts: [],
   ...changes,
 });
 const states = ({ signals }: PublicAuditTransparencyMeasurementV1) =>
@@ -214,148 +210,11 @@ describe("conexión de lo ya observado: lo que no puede existir no aplica", () =
   });
 });
 
-/* Texto sintético con la forma habitual de un muro de pago; no es el de ningún sitio. */
-const LEAD = "Nosotros y nuestros socios hacemos el siguiente tratamiento de datos:";
-const NOTICE = [
-  "Con su acuerdo, nosotros y nuestros 889 socios usamos cookies para tratar datos personales como su visita a esta web, las direcciones IP y los identificadores de cookies.",
-  LEAD,
-  "• Almacenar o acceder a información en un dispositivo",
-  "• Utilizar datos de localización geográfica precisa e identificación mediante las características del dispositivo",
-  "Iniciar sesión con su número de teléfono",
-  "Para suscribirse le pediremos su correo electrónico.",
-  "Nosotros y nuestros socios no tratamos su número de teléfono.",
-].join("\n");
-
-describe("datos que el sitio declara que se comparten si se pulsa «Aceptar»", () => {
-  // La extracción se prueba sola: la medición no la publica mientras esté apagada.
-  const declared = ({ noticeText, panelText, linkedTexts }: Partial<PublicAuditV2TransparencyPageFacts>) =>
-    readPublicAuditV2DeclaredData({
-      notice: noticeText ? [noticeText] : [], panel: panelText ? [panelText] : [], linked_text: linkedTexts ?? [],
-    });
-
-  it("lista solo lo que el aviso dice junto a socios o terceros, sin negarlo, con la frase que lo respalda", () => {
-    const result = { ...readPublicAuditV2Transparency(facts()), declaredData: declared({ noticeText: NOTICE }) };
-
-    expect(result.declaredData?.sourcesRead).toEqual(["notice"]);
-    expect(result.declaredData?.items.map(({ code, sources }) => [code, sources])).toEqual([
-      "personal_data", "ip_address", "cookie_identifiers", "device_characteristics", "precise_location", "browsing_data",
-    ].map((code) => [code, ["notice"]]));
-    expect(result.declaredData?.items[1]!.quote).toEqual({ source: "notice", text: NOTICE.split("\n")[0] });
-    // En una lista, la frase que nombra a los socios y el elemento, los dos literales.
-    expect(result.declaredData?.items[4]!.quote!.text).toBe(`${LEAD} … ${NOTICE.split("\n")[3]!.slice(2)}`);
-    expect(parsePublicAuditTransparencyMeasurementV1(result)).toEqual(result);
-    expect(JSON.stringify(result)).not.toContain("suscribirse");
-  });
-
-  it("junta el panel y los textos de cookies enlazados, con su procedencia y sin repetir", () => {
-    const result = declared({
-      noticeText: "Nosotros y nuestros socios tratamos direcciones IP.",
-      panelText: "Nuestros socios usan los datos de navegación.",
-      linkedTexts: ["Las cookies de terceros recogen su dirección IP y el identificador del dispositivo.\nGuardamos su correo electrónico."],
-    });
-
-    expect(result?.sourcesRead).toEqual(["notice", "panel", "linked_text"]);
-    expect(result?.items.map(({ code, sources }) => [code, sources])).toEqual([
-      ["ip_address", ["notice", "linked_text"]],
-      ["device_identifiers", ["linked_text"]],
-      ["browsing_data", ["panel"]],
-    ]);
-  });
-
-  it("acota la cita y la omite si lleva direcciones de correo o enlaces", () => {
-    const long = `Nuestros socios ${"y sus filiales ".repeat(40)}reciben su dirección IP ${"para muchas cosas ".repeat(40)}hoy.`;
-    const quote = declared({ noticeText: long })!.items[0]!.quote!.text;
-    expect(quote.length).toBeLessThanOrEqual(300);
-    expect(quote).toContain("dirección IP");
-
-    expect(declared({ noticeText: "Nuestros socios reciben su dirección IP, escriba a dpo@sitio.example." })!.items)
-      .toEqual([{ code: "ip_address", sources: ["notice"], quote: null }]);
-  });
-
-  it.each([
-    "Tratamos su dirección IP.",
-    "Si rechaza, nuestros socios no reciben su dirección IP.",
-    "Usamos cookies propias y de terceros.",
-    "Puede pedir a nuestros proveedores que borren sus datos personales.",
-  ])("no atribuye nada con «%s»", (noticeText) => {
-    expect(declared({ noticeText })).toEqual({ sourcesRead: ["notice"], items: [] });
-  });
-
-  it("sin mecanismo de consentimiento no se publica la lista", () => {
-    const measured = { ...readPublicAuditV2Transparency(facts()), declaredData: declared({ noticeText: NOTICE }) };
-    expect(markPublicAuditV2TransparencyWithoutMechanism(measured)).not.toHaveProperty("declaredData");
-  });
-});
-
-describe("cita de una frase que puede nombrar a un socio (decisión 31)", () => {
-  const quoteOf = (noticeText: string) =>
-    readPublicAuditV2DeclaredData({ notice: [noticeText], panel: [], linked_text: [] })
-      .items.find(({ code }) => code === "ip_address");
-
-  it.each([
-    "Nosotros y nuestros socios, entre ellos Criteo, tratamos su dirección IP.",
-    "Criteo y otros socios reciben su dirección IP.",
-    "Compartimos su dirección IP con terceros (criteo, taboola).",
-    "Nuestros socios como criteo reciben su dirección IP.",
-    "Nuestros proveedores (criteo.com) reciben su dirección IP.",
-    "Nuestros socios de eBay reciben su dirección IP.",
-    "Nuestros socios de 360yield reciben su dirección IP.",
-    "Nosotros y nuestros socios de IAB Europe tratamos su dirección IP.",
-  ])("deja la etiqueta sin cita: «%s»", (noticeText) => {
-    expect(quoteOf(noticeText)).toEqual({ code: "ip_address", sources: ["notice"], quote: null });
-  });
-
-  it("cita la frase de otra fuente si esa no nombra a nadie", () => {
-    const result = readPublicAuditV2DeclaredData({
-      notice: ["Criteo y otros socios reciben su dirección IP."], panel: [],
-      linked_text: ["Nuestros proveedores tratan su dirección IP."],
-    });
-
-    expect(result.items[0]!.quote).toEqual({ source: "linked_text", text: "Nuestros proveedores tratan su dirección IP." });
-  });
-
-  it.each([
-    "Con su acuerdo, nosotros y nuestros 889 socios usamos cookies para tratar datos personales como las direcciones IP.",
-    "We and our partners process your IP address.",
-  ])("sigue citando una frase sin nombres: «%s»", (noticeText) => {
-    expect(quoteOf(noticeText)!.quote).toEqual({ source: "notice", text: noticeText });
-  });
-});
-
-describe("datos declarados: apagado en 12b, la medición no los publica", () => {
-  it.each([
-    "Si tiene preguntas sobre las cookies de terceros, puede escribirnos a nuestro correo electrónico.",
-    "Si tiene dudas sobre las cookies de terceros, llámenos al teléfono 900 123 456.",
-    "Los socios del club reciben las novedades en su correo electrónico.",
-    "Nosotros y nuestros socios, entre los que está criteo, tratamos su dirección IP.",
-    "Dejamos de compartir su dirección IP con terceros.",
-    "Evitamos que terceros traten su dirección IP.",
-    "No compartimos su dirección IP con terceros.",
-    "Nosotros y nuestros 889 socios tratamos su dirección IP.",
-  ])("no hay `declaredData` con «%s»", (noticeText) => {
-    expect(readPublicAuditV2Transparency(facts({ noticeText }))).not.toHaveProperty("declaredData");
-  });
-});
-
 describe("TR-B1 no afirma que falte el rechazo con un control sin clasificar", () => {
   it.each(["Disagree", "No, gracias", "No consentir", "Desactivar todas"])("«%s»", (text) => {
     const result = readPublicAuditV2Transparency(facts({
       controlNodes: [control("Aceptar todo"), control("Configurar"), control(text)],
     }));
     expect(states(result)["TR-B1"]).toBe("not_measured");
-  });
-});
-
-describe("datos declarados: una negación no se lee como cesión (extracción, apagada)", () => {
-  it.each([
-    "En ningún caso cedemos datos personales a terceros.",
-    "Ninguno de nuestros socios recibe su dirección IP.",
-    "Jamás compartimos datos personales con terceros.",
-    "Funcionamos sin ceder datos personales a terceros.",
-    "We don't share your personal data with third parties.",
-    "We don’t share your IP address with third parties.",
-  ])("no atribuye nada con «%s»", (noticeText) => {
-    expect(readPublicAuditV2DeclaredData({ notice: [noticeText], panel: [], linked_text: [] }).items).toEqual([]);
-    expect(readPublicAuditV2Transparency(facts({ noticeText }))).not.toHaveProperty("declaredData");
   });
 });
