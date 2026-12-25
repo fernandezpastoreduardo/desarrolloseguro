@@ -115,6 +115,8 @@ test("a job that does not exist says so and offers a way out", async ({ page }) 
 
 test("a report link that does not exist explains it; a failing service can be retried", async ({ page }) => {
   await page.route(REPORT_ROUTE, (route) => route.fulfill({ status: 404, contentType: "application/json", body: "{}" }));
+  // Sin informe completo se consulta su resumen; «no encontrado» exige que tampoco exista.
+  await page.route(`${REPORT_ROUTE}/summary`, (route) => route.fulfill({ status: 404, contentType: "application/json", body: "{}" }));
   await page.goto(`/app/v2/?audit-report=${REPORT}&audit-host=${HOST}`);
   await expect(page.getByRole("heading", { level: 1, name: /No se encontró el informe solicitado/u })).toBeVisible();
   await expect(page.getByRole("link", { name: "Solicitar análisis" })).toHaveAttribute("href", `/app/v2/?audit-host=${HOST}`);
