@@ -38,7 +38,7 @@ import {
 } from "./public-audit-v2-cookieless-measurement.js";
 import { buildCookielessIdentifier, type CookielessProofs } from "./public-audit-v2-cookieless-result.js";
 import { readStoredIdentifierValues } from "./public-audit-v2-cookieless-stored-values.js";
-import { navigationCauseOf, type NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
+import { documentFailureNavigationCauseOf, navigationCauseOf, type NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
 import { PageLoadWatch, type QuietOutcome } from "./public-audit-v2-browser-page-load-watch.js";
 import { BrowserObservationError } from "./public-audit-v2-browser-state-readers.js";
 import { parseObservationProxyUrl } from "./public-audit-v2-browser-proxy.js";
@@ -343,9 +343,7 @@ export async function observePublicAuditV2BeforeChoice(
     if (loadOutcome === "document_failed") {
       // El sitio cortó la portada a mitad: es un fallo de navegación, no una página observada.
       stage = "navigate";
-      throw new BrowserObservationError("navigation_failed", loadWatch.documentFailureCause === "network_changed"
-        ? "navigation_document_network_changed"
-        : "navigation_connection_failed");
+      throw new BrowserObservationError("navigation_failed", documentFailureNavigationCauseOf(loadWatch.documentFailureCause));
     }
     if (options.lunaVisionCapture !== undefined) {
       // Antes del reposo de red: los instantes de la captura se cuentan desde el evento `load`. No añade peticiones.

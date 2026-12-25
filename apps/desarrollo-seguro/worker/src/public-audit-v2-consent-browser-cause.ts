@@ -1,3 +1,5 @@
+import { LOCAL_NETWORK_NAVIGATION_CAUSES } from "./public-audit-v2-browser-navigation-cause.js";
+
 /**
  * Causa pública de la etapa de consentimiento cuando una carga del navegador no se observó (spec
  * `public-audit-v2-observation-causes.md`, sección 3). Reduce los códigos internos cerrados del diagnóstico a una
@@ -20,15 +22,16 @@ const CATEGORY_MEMBERS: ReadonlyArray<readonly [ConsentBrowserCauseV2, ReadonlyS
   ])],
   ["consent_browser_network_failed", new Set([
     "navigation_dns_failed", "navigation_proxy_failed", "navigation_connection_failed", "navigation_no_response",
-    "navigation_document_network_changed",
   ])],
   ["consent_browser_other_failure", new Set([
-    "navigation_failed", "navigation_other_error", "navigation_network_changed", "navigation_download", "browser_launch_failed", "invalid_target", "invalid_proxy",
+    "navigation_failed", "navigation_other_error", "navigation_download", "browser_launch_failed", "invalid_target", "invalid_proxy",
     "request_budget_exceeded", "observation_aborted", "observation_read_failed",
   ])],
 ];
 
 export function consentBrowserCauseOf(codes: readonly string[]): ConsentBrowserCauseV2 | null {
+  // Corte de nuestra red: ninguna categoría de navegador; queda la causa neutra de la etapa.
+  if (codes.some((code) => LOCAL_NETWORK_NAVIGATION_CAUSES.has(code))) return null;
   for (const [cause, members] of CATEGORY_MEMBERS) {
     if (codes.some((code) => members.has(code))) return cause;
   }

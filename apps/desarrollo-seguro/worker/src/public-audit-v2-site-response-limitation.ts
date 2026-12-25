@@ -1,4 +1,5 @@
 import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
+import { LOCAL_NETWORK_NAVIGATION_CAUSES } from "./public-audit-v2-browser-navigation-cause.js";
 
 /** Límite publicable por la respuesta del sitio (spec `public-audit-v2-site-response.md`). */
 export type PublicAuditV2SiteResponseLimitation =
@@ -19,6 +20,8 @@ const statusOf = ({ http }: PublicAuditBaselineCaptureInputV2): number => http.s
 const gapIs = ({ http, headers }: PublicAuditBaselineCaptureInputV2, ...causes: string[]): boolean =>
   [http, headers].some((source) => source.state === "unavailable" && causes.includes(source.cause));
 
+const cutByOurNetwork = (codes: readonly string[]): boolean => codes.some((code) => LOCAL_NETWORK_NAVIGATION_CAUSES.has(code));
+
 /** Precedencia fija: se publica una sola causa, la primera que acrediten las sondas o el navegador. */
 const RULES: ReadonlyArray<readonly [PublicAuditV2SiteResponseLimitation, Rule]> = [
   ["site_without_ipv4", ({ dns }) =>
@@ -32,11 +35,11 @@ const RULES: ReadonlyArray<readonly [PublicAuditV2SiteResponseLimitation, Rule]>
   ["target_rate_limit", (capture) => statusOf(capture) === 429],
   ["site_server_error", (capture) => statusOf(capture) >= 500],
   ["site_homepage_not_html", (_capture, codes) => codes.includes("navigation_download")],
-  ["site_response_timeout", (capture, codes) =>
-    gapIs(capture, "capture_timeout") || codes.includes("navigation_timeout_without_headers")],
-  ["site_connection_interrupted", (capture, codes) =>
-    codes.includes("navigation_connection_failed") || codes.includes("navigation_document_network_changed") ||
-    gapIs(capture, "headers_connection_failed", "headers_https_request_failed")],
+  ["site_response_timeout", (capture, codes) => !cutByOurNetwork(codes) &&
+    (gapIs(capture, "capture_timeout") || codes.includes("navigation_timeout_without_headers"))],
+  // Solo con la declaración del navegador: la sonda de cabeceras no distingue de qué lado fue el corte.
+  ["site_connection_interrupted", (_capture, codes) =>
+    !cutByOurNetwork(codes) && codes.includes("navigation_connection_failed")],
 ];
 
 export function siteResponseLimitationOf(

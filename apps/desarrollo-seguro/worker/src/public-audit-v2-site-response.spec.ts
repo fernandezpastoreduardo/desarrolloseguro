@@ -49,7 +49,10 @@ describe("siteResponseLimitationOf", () => {
     ["sin IPv4", capture({ dns: { state: "observed", evidence: { aRecordCount: 0, aaaaRecordCount: 1, addressClass: "all_public" } } }), ["navigation_proxy_failed"], "site_without_ipv4"],
     ["corte", capture({ http: gap("http_metadata_unavailable"), headers: gap("headers_https_request_failed") }), ["navigation_connection_failed"], "site_connection_interrupted"],
     ["corte solo en el navegador", capture(), ["navigation_connection_failed"], "site_connection_interrupted"],
-    ["corte del documento por cambio de red", capture(), ["navigation_document_network_changed"], "site_connection_interrupted"],
+    ["corte de nuestra red", capture(), ["navigation_failed", "navigation_network_changed"], undefined],
+    ["sin red propia y sondas cortadas", capture({ http: gap("http_metadata_unavailable"), headers: gap("headers_connection_failed") }), ["navigation_local_network_down"], undefined],
+    ["sin red propia y plazo agotado", capture({ http: gap("capture_timeout"), headers: gap("capture_timeout") }), ["navigation_local_network_down"], undefined],
+    ["solo las sondas: no se sabe de quién es el corte", capture({ http: gap("http_metadata_unavailable"), headers: gap("headers_https_request_failed") }), [], undefined],
   ] as const)("%s", (_name, input, causes, expected) => {
     expect(siteResponseLimitationOf(input, causes)).toBe(expected);
   });

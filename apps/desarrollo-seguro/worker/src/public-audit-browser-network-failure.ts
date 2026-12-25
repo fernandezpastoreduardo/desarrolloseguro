@@ -3,7 +3,8 @@
  * mensaje, URLs ni hosts. `ERR_NETWORK_CHANGED` e `ERR_INTERNET_DISCONNECTED` son fallos del equipo, no del sitio.
  */
 export type BrowserNetworkFailureCause =
-  | "network_changed" | "internet_disconnected" | "address_unreachable" | "dns_failed" | "proxy_failed"
+  | "network_changed" | "internet_disconnected" | "network_suspended" | "network_access_denied"
+  | "address_unreachable" | "dns_failed" | "proxy_failed"
   | "connection_refused" | "connection_reset" | "connection_closed" | "connection_timed_out" | "empty_response"
   | "tls_failed" | "blocked" | "aborted" | "other";
 
@@ -12,6 +13,8 @@ export type BrowserNetworkFailureListener = (cause: BrowserNetworkFailureCause) 
 const CAUSE_BY_CODE: ReadonlyArray<readonly [RegExp, BrowserNetworkFailureCause]> = [
   [/^ERR_NETWORK_CHANGED$/u, "network_changed"],
   [/^ERR_INTERNET_DISCONNECTED$/u, "internet_disconnected"],
+  [/^ERR_NETWORK_IO_SUSPENDED$/u, "network_suspended"],
+  [/^ERR_NETWORK_ACCESS_DENIED$/u, "network_access_denied"],
   [/^ERR_ADDRESS_UNREACHABLE$/u, "address_unreachable"],
   [/^ERR_(NAME_NOT_RESOLVED|NAME_RESOLUTION_FAILED)$/u, "dns_failed"],
   [/^ERR_(PROXY_|TUNNEL_CONNECTION_FAILED$)/u, "proxy_failed"],

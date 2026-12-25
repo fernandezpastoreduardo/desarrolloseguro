@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { navigationCauseOf, NAVIGATION_CAUSE_CODES } from "./public-audit-v2-browser-navigation-cause.js";
+import { documentFailureNavigationCauseOf, navigationCauseOf, NAVIGATION_CAUSE_CODES } from "./public-audit-v2-browser-navigation-cause.js";
 
 function playwrightError(message: string, name = "Error"): Error {
   const error = new Error(message);
@@ -25,7 +25,6 @@ describe("navigationCauseOf", () => {
     ["net::ERR_TUNNEL_CONNECTION_FAILED", "navigation_proxy_failed"],
     ["net::ERR_CONNECTION_REFUSED", "navigation_connection_failed"],
     ["net::ERR_CONNECTION_RESET", "navigation_connection_failed"],
-    ["net::ERR_ADDRESS_UNREACHABLE", "navigation_connection_failed"],
     ["net::ERR_SOCKET_NOT_CONNECTED", "navigation_connection_failed"],
     ["net::ERR_EMPTY_RESPONSE", "navigation_connection_failed"],
   ])("classifies the browser message %j as %s", (message, code) => {
@@ -53,10 +52,24 @@ describe("navigationCauseOf", () => {
   });
 });
 
-describe("navigationCauseOf under a host network change", () => {
-  it("keeps the network change as its own cause", () => {
-    expect(navigationCauseOf(new Error("page.goto: net::ERR_NETWORK_CHANGED at https://example.org/")))
-      .toBe("navigation_network_changed");
-    expect(NAVIGATION_CAUSE_CODES).toContain("navigation_document_network_changed");
+describe("navigationCauseOf under a cut of our own network", () => {
+  it.each([
+    ["ERR_NETWORK_CHANGED", "navigation_network_changed"],
+    ["ERR_INTERNET_DISCONNECTED", "navigation_local_network_down"],
+    ["ERR_NETWORK_IO_SUSPENDED", "navigation_local_network_down"],
+    ["ERR_NETWORK_ACCESS_DENIED", "navigation_local_network_down"],
+    ["ERR_ADDRESS_UNREACHABLE", "navigation_local_network_down"],
+  ])("keeps net::%s apart from a failure of the site", (code, cause) => {
+    expect(navigationCauseOf(new Error(`page.goto: net::${code} at https://example.org/`))).toBe(cause);
+  });
+
+  it.each([
+    ["network_changed", "navigation_network_changed"],
+    ["internet_disconnected", "navigation_local_network_down"],
+    ["connection_reset", "navigation_connection_failed"],
+    ["other", "navigation_connection_failed"],
+    [null, "navigation_other_error"],
+  ] as const)("classifies a main document cut with cause %s as %s", (cause, code) => {
+    expect(documentFailureNavigationCauseOf(cause)).toBe(code);
   });
 });

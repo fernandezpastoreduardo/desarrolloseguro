@@ -90,7 +90,7 @@ describe("public audit V2 observation after an apex to www redirect, Chromium re
       timeoutMs: 40_000,
       consentStage: true,
       onDiagnostic: ({ causeCode }) => {
-        if (causeCode === "navigation_network_changed" || causeCode === "navigation_document_network_changed") {
+        if (causeCode === "navigation_network_changed") {
           onNetworkFailure("network_changed");
         }
       },

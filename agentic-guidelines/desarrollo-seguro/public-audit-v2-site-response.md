@@ -26,8 +26,12 @@ transporte o el navegador (`public-audit-v2-site-response-limitation.ts`). No ca
 - Un destino de redirección repetido es `redirect_limit_exceeded`, no `transport_failed`.
 - Si el documento principal falla después de la respuesta HTTP, la observación termina como `navigation_failed` con
   causa `navigation_connection_failed` sin esperar el presupuesto de carga (120 s). `ERR_ABORTED` no cuenta: es una
-  navegación sustituida por la propia página. Si el corte es `net::ERR_NETWORK_CHANGED`, la causa interna es
-  `navigation_document_network_changed`, con la misma limitación publicada (`site_connection_interrupted`).
+  navegación sustituida por la propia página.
+- Un corte de nuestra red no se publica como del sitio (2026-12-26). Con `navigation_network_changed` o
+  `navigation_local_network_down` no se publican `site_response_timeout` ni `site_connection_interrupted`.
+  `site_connection_interrupted` exige además que el navegador declare `navigation_connection_failed`: los huecos de la
+  sonda de cabeceras no distinguen de qué lado fue el corte y, solos, no atribuyen nada. Un documento principal cortado
+  sin error `net::` queda como `navigation_other_error`.
 - El motivo del certificado se conserva también cuando se sondean las versiones de TLS.
 - Las causas `baseline_*` del informe tienen texto propio en la web.
 - Las protecciones de egreso no cambian. El proxy cierra un túnel tras 5 s sin tráfico, así que un sitio muy lento

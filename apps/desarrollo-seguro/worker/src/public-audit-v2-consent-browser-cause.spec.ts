@@ -36,9 +36,13 @@ describe("consentBrowserCauseOf", () => {
   });
 });
 
-describe("consentBrowserCauseOf with network change causes", () => {
-  it("publishes the same category that each path published before the cause was kept", () => {
-    expect(consentBrowserCauseOf(["navigation_failed", "navigation_network_changed"])).toBe("consent_browser_other_failure");
-    expect(consentBrowserCauseOf(["navigation_failed", "navigation_document_network_changed"])).toBe("consent_browser_network_failed");
+describe("consentBrowserCauseOf when our own network was cut", () => {
+  it.each([
+    [["navigation_failed", "navigation_network_changed"]],
+    [["navigation_failed", "navigation_local_network_down"]],
+    [["navigation_timeout", "navigation_local_network_down"]],
+    [["navigation_connection_failed", "navigation_network_changed"]],
+  ])("publishes no browser category for %j, so the neutral stage cause applies", (codes) => {
+    expect(consentBrowserCauseOf(codes)).toBeNull();
   });
 });

@@ -68,8 +68,12 @@ función pura `consentBrowserCauseOf(codes)`. Precedencia cuando aparecen varias
 |---|---|---|
 | Navegación bloqueada | `navigation_blocked` (nuevo: `ERR_BLOCKED_BY_CLIENT`, `ERR_BLOCKED_BY_RESPONSE`) | `consent_browser_navigation_blocked` |
 | Tiempo agotado | `navigation_timeout_without_headers`, `navigation_deadline_exceeded`, `setup_timeout`, `navigation_timeout` | `consent_browser_timeout` |
-| Red | `navigation_dns_failed`, `navigation_proxy_failed`, `navigation_connection_failed`, `navigation_document_network_changed`, `navigation_no_response` | `consent_browser_network_failed` |
-| Otra | `navigation_failed`, `navigation_other_error`, `navigation_network_changed`, `browser_launch_failed`, `invalid_target`, `invalid_proxy`, `request_budget_exceeded`, `observation_aborted`, `observation_read_failed` | `consent_browser_other_failure` |
+| Red | `navigation_dns_failed`, `navigation_proxy_failed`, `navigation_connection_failed`, `navigation_no_response` | `consent_browser_network_failed` |
+| Otra | `navigation_failed`, `navigation_other_error`, `browser_launch_failed`, `invalid_target`, `invalid_proxy`, `request_budget_exceeded`, `observation_aborted`, `observation_read_failed` | `consent_browser_other_failure` |
+
+**Corte de nuestra red (2026-12-26).** Si aparece `navigation_network_changed` o `navigation_local_network_down`,
+no se publica ninguna categoría de navegador, aunque haya otros códigos: la causa es `consent_observation_failed`,
+que no atribuye el fallo. Los informes ya guardados no cambian.
 
 Sin ningún código de fallo de navegador (p. ej. solo códigos de etapa como `consent_stage_input_invalid`), la causa sigue
 siendo `consent_observation_failed` (legacy). Esta categoría no se usa cuando el motivo no es `observation_failed`.

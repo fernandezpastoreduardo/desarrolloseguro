@@ -6,6 +6,8 @@ describe("browserNetworkFailureCauseOf", () => {
     ["ERR_NETWORK_CHANGED", "network_changed"],
     ["ERR_INTERNET_DISCONNECTED", "internet_disconnected"],
     ["ERR_ADDRESS_UNREACHABLE", "address_unreachable"],
+    ["ERR_NETWORK_IO_SUSPENDED", "network_suspended"],
+    ["ERR_NETWORK_ACCESS_DENIED", "network_access_denied"],
     ["ERR_NAME_NOT_RESOLVED", "dns_failed"],
     ["ERR_NAME_RESOLUTION_FAILED", "dns_failed"],
     ["ERR_PROXY_CONNECTION_FAILED", "proxy_failed"],
