@@ -14,6 +14,7 @@ import { BrowserStateProviders } from "./blocks/browser-state-providers.js";
 import { BrowserStateTable } from "./blocks/browser-state-table.js";
 import { BrowserStateTotals } from "./blocks/browser-state-totals.js";
 import { BrowserStateUnrecognized } from "./blocks/browser-state-unrecognized.js";
+import type { NoticeState } from "./blocks/notice-state.js";
 import { MeasurementNotes } from "./public-audit-report-measurement-notes.js";
 import "./public-audit-report-browser-state.scss";
 
@@ -25,8 +26,8 @@ export const BROWSER_STATE_REJECTED_SECTION_ID = BROWSER_STATE_PHASE_COPY.reject
  * No pinta nada si el informe no trae evidencia de navegador de esa fase. Por defecto, el estado antes de elegir.
  */
 export function PublicAuditReportBrowserStateSection({
-  evidence, phase = "before_consent",
-}: { evidence: PublicAuditPublishedReportV2["evidence"]; phase?: BrowserStatePhase }) {
+  evidence, phase = "before_consent", notice = "unknown",
+}: { evidence: PublicAuditPublishedReportV2["evidence"]; phase?: BrowserStatePhase; notice?: NoticeState }) {
   const model = buildBrowserStateModel(evidence, phase);
   if (model === null) return null;
   const copy = BROWSER_STATE_PHASE_COPY[phase];
@@ -44,7 +45,7 @@ export function PublicAuditReportBrowserStateSection({
       <div className="ds-browser-state">
         <p>{copy.intro} {BROWSER_STATE_PUBLISHED_NOTE}</p>
         <p>{BROWSER_STATE_UNRECOGNIZED_KEYS_NOTE}</p>
-        <MeasurementNotes observedAt={model.observedAt} disclaimer={false} conditions={phase === "before_consent"} />
+        <MeasurementNotes observedAt={model.observedAt} disclaimer={false} conditions={phase === "before_consent"} noticeVisible={notice === "visible"} />
         <BrowserStateTotals counts={model.counts} />
         <BrowserStateLegend />
         <BrowserStateProviders idPrefix={copy.id} model={model} />

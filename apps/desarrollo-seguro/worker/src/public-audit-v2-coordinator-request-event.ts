@@ -4,10 +4,15 @@ import { PUBLIC_AUDIT_V2_BROWSER_RUN_ISSUE_CODES } from "./public-audit-v2-brows
  * Evento por petición V2 del coordinador (spec `public-audit-v2-coordinator-request-identity.md`, sección 2). Solo
  * números, identificadores y códigos cerrados: nunca texto de la respuesta, URLs, comandos ni argumentos.
  */
+/** Tipo de petición, solo para repartir el tiempo por etapa. Vocabulario cerrado. */
+export const COORDINATOR_REQUEST_KINDS = ["observe", "after_reject", "cookieless", "consent_stage", "performance", "accessibility"] as const;
+export type CoordinatorRequestKind = (typeof COORDINATOR_REQUEST_KINDS)[number];
+
 export type PublicAuditV2CoordinatorRequestEvent = {
   type: "public_audit_v2_coordinator_request";
   requestId: string;
   jobId?: string;
+  kind?: CoordinatorRequestKind;
   exitCode: number | null;
   networkSetupMs: number;
   browserRunMs: number;
@@ -25,7 +30,7 @@ const EVENT_KEYS = [
   "type", "requestId", "exitCode", "networkSetupMs", "browserRunMs", "cleanupMs",
   "stdoutBytes", "stderrBytes", "maxBytes", "parseCode", "outcome",
 ] as const;
-const OPTIONAL_KEYS = ["jobId"] as const;
+const OPTIONAL_KEYS = ["jobId", "kind"] as const;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const MAX_DURATION_MS = 3_600_000;
 const PARSE_CODES: ReadonlySet<string> = new Set(["ok", "run_failure", "runtime_error", ...PUBLIC_AUDIT_V2_BROWSER_RUN_ISSUE_CODES]);
@@ -46,11 +51,14 @@ export function serializePublicAuditV2CoordinatorRequestEvent(event: unknown): s
   if (!isCount(event.maxBytes, Number.MAX_SAFE_INTEGER) || (event.maxBytes as number) < 1) return null;
   if (typeof event.parseCode !== "string" || !PARSE_CODES.has(event.parseCode)) return null;
   if (event.outcome !== "observed" && event.outcome !== "failed") return null;
+  if (Object.hasOwn(event, "kind") && !(COORDINATOR_REQUEST_KINDS as readonly unknown[]).includes(event.kind)) return null;
   const jobId = Object.hasOwn(event, "jobId") ? { jobId: event.jobId } : {};
+  const kind = Object.hasOwn(event, "kind") ? { kind: event.kind } : {};
   return `${JSON.stringify({
     type: event.type,
     requestId: event.requestId,
     ...jobId,
+    ...kind,
     exitCode: event.exitCode,
     networkSetupMs: event.networkSetupMs,
     browserRunMs: event.browserRunMs,

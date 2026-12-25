@@ -52,6 +52,7 @@ Sustituyen, donde difieran, a las decisiones anteriores.
     - `TR-A1` (ajuste tras los laboratorios, 2026-12-25): un enlace «Protección de datos» cuenta como enlace a la política; si no lo hay pero sí un texto legal (aviso legal, términos, RGPD) que no se abre, queda «no medida» en vez de afirmar que falta.
 27. (2026-12-25, central) **Nota solo con al menos la mitad de las señales aplicables medidas** (las «no aplica» salen del total). Por debajo, «Sin nota», con lo medido y lo que falta; una resta acreditada se muestra como hecho con lo que restaría, sin cifra.
 28. (misma fecha, central) Para los socios **manda la cifra que el aviso enseña a la persona**; la de la lista técnica (cadena TCF) se muestra en el detalle explicando la diferencia. Sustituye a «resta la menor» de la decisión 25.
+29. (2026-12-25, central) **Se conecta lo ya observado y lo que no puede existir es «no aplica»:** con rechazo en la primera capa, `TR-B5` «no detectada» y `TR-B6` «no aplica»; primera capa leída sin casillas opcionales, `TR-B2` «no detectada» (solo primera capa); sin API del TCF, sin lista y sin mención de socios en la página, `TR-C1` y `TR-C2` «no aplica». Botones repetidos por dos gestores se comparan por nombre.
 
 ## Estado de la implementación
 

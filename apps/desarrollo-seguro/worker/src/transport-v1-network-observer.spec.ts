@@ -567,8 +567,11 @@ describe("createTransportV1NetworkObserver", () => {
       errorCode: "dns_resolution_failed",
     });
     expect(JSON.stringify(result)).not.toContain("private resolver detail");
-    expect(diagnostics).toHaveLength(1);
-    expect(JSON.parse(diagnostics[0] ?? "{}")).toMatchObject({
+    // Además de la excepción, cada sonda deja una línea con su duración (solo números y nombre de la operación).
+    expect(diagnostics).toHaveLength(2);
+    expect(JSON.parse(diagnostics[0] ?? "{}")).toMatchObject({ type: "network_probe_timing", operation: "dns", outcome: "error" });
+    expect(JSON.parse(diagnostics[0] ?? "{}")).not.toHaveProperty("exception");
+    expect(JSON.parse(diagnostics[1] ?? "{}")).toMatchObject({
       type: "network_probe_exception",
       hostname: HOSTNAME,
       operation: "dns",
