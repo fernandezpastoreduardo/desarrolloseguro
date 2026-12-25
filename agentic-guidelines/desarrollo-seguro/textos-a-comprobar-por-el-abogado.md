@@ -190,3 +190,18 @@ Provisional, sin comprobar. Aparecen en «Tras rechazar» y en los límites.
 | INC56-2 | Hay aviso sin opción de rechazo | No se encontró opción de rechazo en el aviso. |
 | INC56-3 | No se sabe si hay aviso | No se localizó ningún control de rechazo en la primera capa. Este resultado no acredita que el sitio carezca de aviso de consentimiento. |
 | INC56-4 | Pie de la fase en los tres casos | Buscamos un control para rechazar. |
+
+## Aviso de consentimiento visible al entrar (medición; provisional)
+
+Aparecen en el bloque «Qué pasó antes y después de elegir». Solo describen lo medido; no califican.
+
+| Id | Cuándo | Literal |
+|---|---|---|
+| CN-1 | Aviso visible con opciones | Al entrar se veía un aviso con las opciones aceptar, rechazar y configurar. Apareció a los 1,2 segundos y se veía sin desplazarse. |
+| CN-2 | Aviso visible sin opciones reconocibles | Al entrar se veía un aviso de cookies, sin opciones que pudiéramos reconocer. … |
+| CN-3 | Aviso que exige desplazarse | … y hacía falta desplazarse para verlo. |
+| CN-4 | No se vio aviso | No vimos ningún aviso en N segundos. |
+| CN-5 | No determinado | No pudimos determinar si había un aviso al entrar. |
+| CN-6 | No determinado por cargas discordantes | No pudimos determinar si había un aviso al entrar: las dos cargas no coincidieron. |
+| CN-7 | Orden: cookies después / antes del aviso | Las cookies de seguimiento aparecieron después (antes) de que el aviso fuera visible. |
+| CN-8 | Cookies de seguimiento y ningún aviso / sin cookies | Se instalaron cookies de seguimiento y no vimos ningún aviso. / No vimos cookies de seguimiento al entrar. |

@@ -86,6 +86,7 @@ describe("PublicAuditV2ReadService", () => {
 
     const report = await service.getReport(aggregate.report.reportId);
     expect(report).not.toHaveProperty("consentStage");
+    expect(report).not.toHaveProperty("consentNotice");
     expect(report).not.toHaveProperty("scoreV3");
     expect(report).not.toHaveProperty("nonExemptCookiesBeforeChoice");
     expect(report.score).toEqual(aggregate.report.score);
@@ -93,6 +94,17 @@ describe("PublicAuditV2ReadService", () => {
     const [entry] = await service.getHistory(HOSTNAME);
     expect(entry).toMatchObject({ reportId: aggregate.report.reportId, score: aggregate.report.score.value, methodology: "previous" });
     expect(entry).not.toHaveProperty("scoreV3");
+  });
+
+  it("serves the optional consentNotice field of a stored report unchanged", async () => {
+    const aggregate = storedBrowserAggregate();
+    const consentNotice = {
+      version: 1, visible: "no", appearedAfterMs: null, observedMs: 6000, visibleWithoutScrolling: null,
+      options: [], trackingOrder: "tracking_without_notice", loadsAgree: true,
+    };
+    (aggregate.report as Record<string, unknown>).consentNotice = consentNotice;
+    const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(async () => aggregate), readHistory: vi.fn() });
+    expect(await service.getReport(aggregate.report.reportId)).toMatchObject({ consentNotice });
   });
 
   it("returns only V2 entries from bounded history and normalizes the requested hostname", async () => {
