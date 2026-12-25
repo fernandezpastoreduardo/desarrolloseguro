@@ -20,6 +20,11 @@ la auditoría privada ni el worker de análisis existente.
 4. **Recupera** cada 30 s los trabajos con lease caducado: los devuelve a la cola hasta
    3 intentos y después los termina como `lease_expired`. Además, con el lease vigente, el worker falla el trabajo que pasa 5 minutos sin avanzar (`agentic-guidelines/desarrollo-seguro/public-audit-v2-stalled-job.md`).
 
+Si la escritura de la publicación falla de forma transitoria, el worker la repite (hasta 3 intentos
+en total, con una pausa de 1 s) bajo el mismo lease, sin repetir el análisis. Si la primera escritura
+llegó a confirmarse, el reintento obtiene el mismo informe y no se duplica. Detalle en
+`agentic-guidelines/desarrollo-seguro/public-audit-v2-publish-retry.md`.
+
 Si el lease se pierde, el worker aborta ese trabajo sin publicar ni fallar nada. Los
 diagnósticos solo contienen etapa y código cerrados: nunca dominio, URL ni trazas.
 
