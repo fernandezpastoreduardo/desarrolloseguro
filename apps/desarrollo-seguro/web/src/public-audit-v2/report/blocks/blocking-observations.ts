@@ -30,7 +30,10 @@ function describe(controlId: string, causeCode: string | null, stage: string | n
  */
 export function selectBlockingObservations(report: PublicAuditReport): readonly BlockingObservation[] {
   const items = new Map<string, BlockingObservation>();
-  for (const gap of report.coverage.unobserved) {
+  // Con la observación esencial completa la nota ya está calculada: las lagunas informativas (p. ej. la captura de
+  // aceptación y retirada) se declaran en la cobertura pero no bloquean nada, así que no aparecen aquí.
+  const essentialComplete = report.coverage.essentialObservationStatus === "complete";
+  for (const gap of essentialComplete ? [] : report.coverage.unobserved) {
     if (!items.has(gap.controlId)) items.set(gap.controlId, describe(gap.controlId, gap.causeCode, getStageLabel(gap.stage)));
   }
   if ("deterministicMeasurements" in report) {

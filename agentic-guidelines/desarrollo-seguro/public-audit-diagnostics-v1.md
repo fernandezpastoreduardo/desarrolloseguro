@@ -11,8 +11,10 @@ aportado libremente por el sitio.
 ## Forma
 
 - Cada diagnóstico contiene `stage`, código allowlisted, efecto (`stage_failed`,
-  `coverage_gap` o `essential_observation_failed`) y opcionalmente un `controlId`
+  `stage_skipped`, `coverage_gap` o `essential_observation_failed`) y opcionalmente un `controlId`
   validado para las dos clases de cobertura.
+- `stage_skipped` solo admite la etapa `luna_analysis` con el código `assisted_analysis_not_available`, sin
+  `controlId`. Marca una omisión por diseño, no un fallo; el código de omisión no vale con ningún otro efecto.
 - Cada límite contiene un código allowlisted y alcance (`run`, `phase` o
   `control`), con identificador de fase/control solo cuando corresponda.
 - Se permite más de una causa por ejecución para conservar causas simultáneas;

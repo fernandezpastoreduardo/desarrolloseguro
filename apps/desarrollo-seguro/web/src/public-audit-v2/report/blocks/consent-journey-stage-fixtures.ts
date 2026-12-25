@@ -22,3 +22,22 @@ export function reportWithConsentStage(
 export function reportForConsentMotive(motive: PublishedConsentStageMotiveV2): PublicAuditPublishedReportV2 {
   return reportWithConsentStage(CONSENT_STAGE_MOTIVE_COPY[motive].status, motive);
 }
+
+/**
+ * Informe con la limitación de ambigüedad del rechazo (dictamen 40, texto B6): es lo que emite el productor con la bandera
+ *  encendida y dos candidatos del mismo gestor.
+ */
+export function reportWithRejectAmbiguityLimitation(): PublicAuditPublishedReportV2 {
+  const base = publicAuditReportV2Fixture("complete");
+  return parsePublicAuditPublicReportV2({
+    ...base,
+    limitations: [...base.limitations, "consent_reject_control_ambiguous"],
+    diagnostics: {
+      ...base.diagnostics,
+      limitations: [
+        ...base.diagnostics.limitations,
+        { code: "consent_reject_control_ambiguous", scope: "control", controlId: "DS-CONSENT-01" },
+      ],
+    },
+  });
+}

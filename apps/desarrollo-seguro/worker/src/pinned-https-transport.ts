@@ -24,6 +24,7 @@ import {
 import { extractPublicPolicyLinks } from "./public-policy-link-extractor.js";
 import type { PublicPolicyLink } from "./public-policy-link-extractor.js";
 import { MAX_PUBLIC_PAGE_RESPONSE_BYTES } from "./public-page-response-budget.js";
+import { isSameRegistrableSite } from "./registrable-site.js";
 
 const HTTPS_PORT = 443;
 const MAX_REDIRECTS = 3;
@@ -37,6 +38,8 @@ export type PinnedHttpsRequest = {
   requestedHostname?: string;
   initialRedirect?: { statusCode: number; fromHostname: string; toHostname: string };
   allowCanonicalWwwRedirects?: boolean;
+  /** Opt-in de la sonda de cabeceras y del HTTP: también sigue saltos de host al mismo sitio registrable (ruta sin cambio). */
+  allowSameSiteRedirects?: boolean;
   path: string;
   method: "GET" | "HEAD";
   allowedPaths: readonly string[];
@@ -95,7 +98,8 @@ export async function requestPinnedHttps(
     !REDIRECT_STATUS_CODES.has(input.initialRedirect.statusCode) ||
     input.initialRedirect.fromHostname !== requestedHostname ||
     input.initialRedirect.toHostname !== hostname ||
-    !isWwwAliasPair(requestedHostname, hostname)
+    !(isWwwAliasPair(requestedHostname, hostname) ||
+      (input.allowSameSiteRedirects === true && isSameRegistrableSite(requestedHostname, hostname)))
   )) throw new Error("invalid_scan_redirect_context");
   validateRequestMethod(input.method);
   validateAllowedPaths(input.allowedPaths, input.allowCustomPaths === true);
@@ -161,7 +165,7 @@ export async function requestPinnedHttps(
       isCrossHostnameLocation(result.location, currentHostname, currentPath);
     if (
       !REDIRECT_STATUS_CODES.has(result.statusCode) ||
-      (isCrossHostnameRedirect && input.allowCanonicalWwwRedirects !== true)
+      (isCrossHostnameRedirect && input.allowCanonicalWwwRedirects !== true && input.allowSameSiteRedirects !== true)
     ) {
       return {
         statusCode: result.statusCode,
@@ -186,9 +190,9 @@ export async function requestPinnedHttps(
           : { publicPolicyLinks: result.publicPolicyLinks }),
         requestsCount,
         bytesCount,
-        redirectStatusCode: getSingleHostnameChange(redirectHops)?.statusCode ?? null,
-        redirectFromHostname: getSingleHostnameChange(redirectHops)?.from ?? null,
-        redirectToHostname: getSingleHostnameChange(redirectHops)?.to ?? null,
+        redirectStatusCode: getSingleHostnameChange(redirectHops, input.allowSameSiteRedirects === true)?.statusCode ?? null,
+        redirectFromHostname: getSingleHostnameChange(redirectHops, input.allowSameSiteRedirects === true)?.from ?? null,
+        redirectToHostname: getSingleHostnameChange(redirectHops, input.allowSameSiteRedirects === true)?.to ?? null,
         canonicalHostname: getCanonicalHostname(requestedHostname, currentHostname, redirectHops),
       };
     }
@@ -208,6 +212,7 @@ export async function requestPinnedHttps(
         allowedPaths,
         hostname,
         input.allowCanonicalWwwRedirects === true,
+        input.allowSameSiteRedirects === true,
       );
       const targetKey = `${target.hostname}${target.path}`;
       if (seenTargets.has(targetKey)) {
@@ -452,6 +457,7 @@ function validateRedirect(
   allowedPaths: readonly string[],
   requestedHostname: string,
   allowCanonicalWwwRedirects: boolean,
+  allowSameSiteRedirects: boolean,
 ): { hostname: string; path: string } {
   if (location === undefined || location.length > 2_048) {
     throw new Error("redirect_origin_not_allowlisted");
@@ -464,7 +470,7 @@ function validateRedirect(
   }
   if (
     target.protocol !== "https:" ||
-    !isAllowedRedirectHostname(requestedHostname, target.hostname, allowCanonicalWwwRedirects) ||
+    !isAllowedRedirectHostname(requestedHostname, target.hostname, allowCanonicalWwwRedirects, allowSameSiteRedirects) ||
     (target.port !== "" && target.port !== String(HTTPS_PORT)) ||
     target.username !== "" ||
     target.password !== "" ||
@@ -481,9 +487,11 @@ function isAllowedRedirectHostname(
   requestedHostname: string,
   targetHostname: string,
   allowCanonicalWwwRedirects: boolean,
+  allowSameSiteRedirects: boolean,
 ): boolean {
   return targetHostname === requestedHostname ||
-    (allowCanonicalWwwRedirects && isWwwAliasPair(requestedHostname, targetHostname));
+    (allowCanonicalWwwRedirects && isWwwAliasPair(requestedHostname, targetHostname)) ||
+    (allowSameSiteRedirects && isSameRegistrableSite(requestedHostname, targetHostname));
 }
 
 function isWwwAliasPair(left: string, right: string): boolean {
@@ -521,9 +529,12 @@ export function getCanonicalHostname(
 
 function getSingleHostnameChange(
   hops: readonly { statusCode: number; from: string; to: string }[],
+  allowSameSiteRedirects: boolean,
 ): { statusCode: number; from: string; to: string } | null {
   const changes = hops.filter((hop) => hop.from !== hop.to);
-  if (changes.length !== 1 || changes.some((hop) => !isWwwAliasPair(hop.from, hop.to))) return null;
+  const isRecordable = (hop: { from: string; to: string }) =>
+    isWwwAliasPair(hop.from, hop.to) || (allowSameSiteRedirects && isSameRegistrableSite(hop.from, hop.to));
+  if (changes.length !== 1 || changes.some((hop) => !isRecordable(hop))) return null;
   return changes[0] ?? null;
 }
 

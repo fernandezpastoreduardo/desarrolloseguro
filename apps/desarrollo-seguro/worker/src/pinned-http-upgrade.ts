@@ -16,6 +16,7 @@ import {
   safeTransportErrorCode,
 } from "./pinned-transport-error.js";
 import { MAX_PUBLIC_PAGE_RESPONSE_BYTES } from "./public-page-response-budget.js";
+import { isSameRegistrableSite } from "./registrable-site.js";
 
 const HTTP_PORT = 80;
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -127,6 +128,7 @@ export async function requestPinnedHttpUpgrade(
           hostname: upgradedTarget.hostname,
           requestedHostname: hostname,
           allowCanonicalWwwRedirects: true,
+          allowSameSiteRedirects: true,
           ...(upgradedTarget.hostname !== hostname ? {
             initialRedirect: {
               statusCode: httpResult.statusCode,
@@ -333,7 +335,8 @@ export function validateUpgradeLocation(
   }
   if (
     target.protocol !== "https:" ||
-    (target.hostname !== hostname && !isWwwAliasPair(hostname, target.hostname)) ||
+    (target.hostname !== hostname && !isWwwAliasPair(hostname, target.hostname) &&
+      !isSameRegistrableSite(hostname, target.hostname)) ||
     (target.port !== "" && target.port !== "443") ||
     target.username !== "" ||
     target.password !== "" ||

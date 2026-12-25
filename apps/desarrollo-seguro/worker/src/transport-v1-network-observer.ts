@@ -281,6 +281,7 @@ export function createTransportV1NetworkObserver(
             {
               hostname,
               allowCanonicalWwwRedirects: true,
+              allowSameSiteRedirects: true,
               path: targetPath,
               method: "GET",
               allowedPaths: [targetPath],
