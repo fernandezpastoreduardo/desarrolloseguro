@@ -28,7 +28,7 @@ export function adaptPublicAuditBaselineToCaptureInputV2(
 ): PublicAuditBaselineCaptureInputV2 {
   const find = (controlId: Control) => baseline.observations.find((row) => row.controlId === controlId);
   const http = requireServerErrorConfirmation(adaptHttp(find("DS-HTTP-01")), headStatusCode);
-  const redirected = http.state === "observed" && http.evidence.redirect !== null;
+  const redirect = http.state === "observed" ? http.evidence.redirect : null;
   return {
     ...identity,
     requestedHostname: baseline.hostname,
@@ -38,7 +38,7 @@ export function adaptPublicAuditBaselineToCaptureInputV2(
       ? adaptTls(find("DS-TLS-01"))
       : adaptCertificateFailure(certificateFailureReason, find("DS-TLS-01")),
     http,
-    headers: adaptHeaders(find("DS-HDR-01"), redirected),
+    headers: adaptHeaders(find("DS-HDR-01"), redirect, baseline.hostname),
   };
 }
 
@@ -138,17 +138,32 @@ function adaptHttp(row: PublicAuditDeterministicControlObservationV1 | undefined
   };
 }
 
+type HttpRedirect = Extract<PublicAuditBaselineCaptureInputV2["http"], { state: "observed" }>["evidence"]["redirect"];
+
 /**
- * Headers of a redirecting document cannot be attributed to the redirect response that is recorded. A failed probe keeps
- * its own cause: it is more specific than the redirect and both are real.
+ * The header probe follows only the exact www alias of the scanned hostname (transport `allowCanonicalWwwRedirects`), with
+ * the same pinning, HTTPS-only and path checks as every hop. Its headers come from that final document, not from the
+ * redirect response, so an alias hop the header probe also followed is attributable. Any other redirect is not.
+ */
+function isFollowedCanonicalAlias(requestedHostname: string, redirectToHostname: string): boolean {
+  return requestedHostname !== redirectToHostname &&
+    (requestedHostname === `www.${redirectToHostname}` || redirectToHostname === `www.${requestedHostname}`);
+}
+
+/**
+ * Headers of a redirecting document cannot be attributed to the redirect response that is recorded, unless the redirect
+ * is the canonical www alias the header probe followed. A failed probe keeps its own cause: it is more specific than the
+ * redirect and both are real.
  */
 function adaptHeaders(
   row: PublicAuditDeterministicControlObservationV1 | undefined,
-  redirected: boolean,
+  redirect: HttpRedirect,
+  requestedHostname: string,
 ): PublicAuditBaselineCaptureInputV2["headers"] {
   const e = row?.evidence;
   if (row?.status !== "observed") return unavailable("headers", row);
-  if (redirected) return { state: "unavailable", cause: "headers_redirect_response_not_attributable" };
+  const attributable = redirect === null || isFollowedCanonicalAlias(requestedHostname, redirect.toHostname);
+  if (!attributable) return { state: "unavailable", cause: "headers_redirect_response_not_attributable" };
   if (e?.finalScheme !== "https" || [e.hsts, e.nosniff, e.frameProtection, e.referrerPolicy, e.csp]
     .some((value) => typeof value !== "boolean")) return { state: "unavailable", cause: PUBLIC_AUDIT_HEADERS_LEGACY_CAUSE_V2 };
   return {
