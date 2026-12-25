@@ -33,6 +33,7 @@ const INPUT_KEYS = [
 /** Campos opcionales de la entrada: ausentes, el informe no cambia. */
 const OPTIONAL_INPUT_KEYS = [
   "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "nonExemptCookiesBeforeChoice", "afterRejectObserved",
+  "installedBeforeChoiceWithheld", "noticeOrderDiscordantBefore",
   "securityDimension",
 ];
 
@@ -62,6 +63,9 @@ export type PublicAuditReportComposerV2Input = {
   securityDimension?: boolean;
   /** La observación posterior al rechazo se obtuvo. Ausente o `false`: los controles posteriores no se evaluaron. */
   afterRejectObserved?: boolean;
+  /** Hubo instalación previa a la elección que no se publica como hallazgo (dictamen 44). */
+  installedBeforeChoiceWithheld?: boolean;
+  noticeOrderDiscordantBefore?: boolean;
 };
 
 export type PublicAuditReportComposerV2Result = {
@@ -141,6 +145,11 @@ function scoreSignalsFor(
   return {
     measured: measurePrivacyLegalControlsV3({ evidence, facts: composition.captureFacts, nonExemptCookiesBeforeChoice }),
     afterRejectObserved: input.afterRejectObserved === true,
+    ...(input.installedBeforeChoiceWithheld === true ? { installedBeforeChoiceWithheld: true } : {}),
+    ...(input.noticeOrderDiscordantBefore === true ? { noticeOrderDiscordantBefore: true } : {}),
+    // Hoy no hay evidencia visual por carga y el rechazo se aplica y lee una sola vez (dictamen 44).
+    noticeVisualEvidencePerLoad: false,
+    concordantRejections: input.afterRejectObserved === true ? 1 : 0,
     nonExemptCookiesBeforeChoice,
     ...(security === undefined ? {} : { security }),
     tlsCapEligibleFindingIds: (input.findings ?? [])

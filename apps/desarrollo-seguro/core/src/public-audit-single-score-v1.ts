@@ -42,18 +42,25 @@ export type PublicAuditSingleScoreControlV1 = {
   readonly status: PublicAuditSingleScoreControlStatusV1;
   /** Puntos que resta. Cero salvo en un control fallado (los de apoyo pueden fallar sin restar). */
   readonly deduction: number;
-  /** Solo en P2 y P4 superados: se observó un indicio (candidato) que no resta (dictamen 37, punto 1). */
-  readonly observation?: "candidate";
+  /** Hecho observado que acompaña al estado (dictamen 37, punto 1; dictámenes 43 y 44). */
+  readonly observation?: keyof typeof PUBLIC_AUDIT_SINGLE_SCORE_OBSERVATIONS_V1;
 };
 
-/** Controles de apoyo que pueden superarse con un indicio observado. */
-const SUPPORT_CONTROLS: ReadonlySet<string> = new Set(["P2", "P4"]);
+/** Qué controles y en qué estado admiten cada hecho observado. */
+export const PUBLIC_AUDIT_SINGLE_SCORE_OBSERVATIONS_V1 = {
+  candidate: { controls: ["P2", "P4"], status: "passed" },
+  installed_before_choice_notice_visible: { controls: ["L1"], status: "failed" },
+  installed_before_notice_appeared: { controls: ["L1"], status: "failed" },
+  installed_before_notice_order_discordant: { controls: ["L1"], status: "not_evaluated" },
+  consent_conditioned_to_paid_alternative: { controls: ["L2"], status: "not_evaluated" },
+} as const satisfies Record<string, { readonly controls: readonly string[]; readonly status: string }>;
 
 /** Topes (spec §5). Solo un hallazgo acreditado activa tope. */
 export const PUBLIC_AUDIT_SINGLE_SCORE_CAPS_V1 = {
   no_notice_non_exempt_cookies: 39,
   non_exempt_installation_visible_or_indeterminate: 50,
   informative_breach_accredited: 50,
+  rejection_not_respected_accredited: 50,
   tls_certificate_expired: 50,
 } as const;
 export type PublicAuditSingleScoreCapReasonV1 = keyof typeof PUBLIC_AUDIT_SINGLE_SCORE_CAPS_V1;
@@ -128,7 +135,10 @@ export function assessPublicAuditSingleScoreV1(input: PublicAuditSingleScoreInpu
   const score = reasonCode !== null
     ? null
     : Math.min(Math.floor(weightedSum / evaluatedWeight + 0.5), appliedCap?.maximum ?? 100);
-  const provisional = score !== null && (resolvedChecks < totalChecks || input.essentialObservation === "incomplete");
+  // Un candidato pendiente (pago para rechazar) deja la global provisional (dictamen 43, F).
+  const pendingCandidate = input.controls.some(({ observation }) => observation === "consent_conditioned_to_paid_alternative");
+  const provisional = score !== null &&
+    (resolvedChecks < totalChecks || input.essentialObservation === "incomplete" || pendingCandidate);
 
   return { dimensions, score, reasonCode, appliedCap, coverage, provisional, resolvedChecks, totalChecks };
 }
@@ -172,10 +182,16 @@ function validate(input: PublicAuditSingleScoreInputV1): void {
         !PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_STATUSES_V1.includes(control.status) ||
         !Number.isInteger(control.deduction) || control.deduction < 0 ||
         (control.status !== "failed" && control.deduction !== 0) ||
-        (control.observation !== undefined && (control.observation !== "candidate" || control.status !== "passed" ||
-          !SUPPORT_CONTROLS.has(control.controlId)))) throw new Error(INVALID);
+        !observationAllowed(control)) throw new Error(INVALID);
   });
   for (const cap of input.caps) {
     if (!Object.hasOwn(PUBLIC_AUDIT_SINGLE_SCORE_CAPS_V1, cap.reason)) throw new Error(INVALID);
   }
+}
+
+function observationAllowed({ controlId, status, observation }: PublicAuditSingleScoreControlV1): boolean {
+  if (observation === undefined) return true;
+  if (!Object.hasOwn(PUBLIC_AUDIT_SINGLE_SCORE_OBSERVATIONS_V1, observation)) return false;
+  const rule = PUBLIC_AUDIT_SINGLE_SCORE_OBSERVATIONS_V1[observation];
+  return rule.status === status && (rule.controls as readonly string[]).includes(controlId);
 }

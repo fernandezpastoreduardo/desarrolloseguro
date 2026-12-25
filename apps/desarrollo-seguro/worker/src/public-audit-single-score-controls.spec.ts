@@ -7,7 +7,9 @@ import { buildPublicAuditSingleScoreControls, type PublicAuditSingleScoreControl
 const MEASURED = { P1: true, P2: true, P3: true, P4: true, L1: true, L2: true, L3: true } as const;
 const NOTHING_MEASURED = { P1: false, P2: false, P3: false, P4: false, L1: false, L2: false, L3: false } as const;
 const CONSENT = { status: "applicable", motive: "consent_control_located" } as const;
-const NOTICE = { visible: "yes", options: ["accept", "reject"], loadsAgree: true } as const;
+const NOTICE = { visible: "yes", options: ["accept", "reject"], loadsAgree: true, trackingOrder: "tracking_after_notice" } as const;
+/** Sin aviso en dos cargas. */
+const NO_NOTICE = { visible: "no", options: [], loadsAgree: true, trackingOrder: "tracking_without_notice" } as const;
 
 type Group = PublicAuditSingleScoreControlsInput["rubricGroups"][number];
 
@@ -29,6 +31,8 @@ function build(groups: ReturnType<typeof group>[] = [], extra: Partial<PublicAud
     consentStage: CONSENT,
     consentNotice: NOTICE,
     nonExemptCookiesBeforeChoice: false,
+    noticeVisualEvidencePerLoad: false,
+    concordantRejections: 1,
     tlsCapEligibleFindingIds: [],
     ...extra,
   });
@@ -86,7 +90,7 @@ describe("lista de controles de la nota única", () => {
     ["sin aviso pero cargas discordantes", { visible: "no", options: [], loadsAgree: false }, "not_evaluated"],
     ["aviso sin rechazar", { visible: "yes", options: ["accept", "configure"], loadsAgree: true }, "not_applicable"],
     ["aviso sin opciones reconocidas", { visible: "yes", options: [], loadsAgree: true }, "not_evaluated"],
-    ["rechazar exige pagar", { visible: "yes", options: ["accept", "pay"], loadsAgree: true }, "not_evaluated"],
+    ["rechazar exige pagar", { visible: "yes", options: ["accept", "pay"], loadsAgree: true, trackingOrder: "tracking_after_notice" }, "not_evaluated"],
     ["búsqueda no concluyente", { visible: "undetermined", options: [], loadsAgree: false }, "not_evaluated"],
     ["sin medir", undefined, "not_evaluated"],
     ["había rechazo y no se aplicó", { visible: "yes", options: ["accept", "reject"], loadsAgree: true }, "not_evaluated"],
@@ -102,12 +106,12 @@ describe("lista de controles de la nota única", () => {
     ["ausencia con cargas discordantes", "no", false, false, "not_evaluated"],
     ["aviso sin determinar", "undetermined", true, false, "not_evaluated"],
   ] as const)("L3, %s", (_name, visible, loadsAgree, nonExemptCookiesBeforeChoice, expected) => {
-    const consentNotice = { visible, options: [], loadsAgree };
+    const consentNotice = { visible, options: [], loadsAgree, trackingOrder: "undetermined" as const };
     expect(statusOf(build([], { consentNotice, nonExemptCookiesBeforeChoice })).L3).toBe(expected);
   });
 
   it("heraldo.es: aviso visto y sin rechazo gratuito → solo L2 no evaluado; Legal se puntúa con L1 y L3", () => {
-    const result = build([], { afterRejectObserved: false, consentNotice: { visible: "yes", options: ["accept", "pay"], loadsAgree: true } });
+    const result = build([], { afterRejectObserved: false, consentNotice: { visible: "yes", options: ["accept", "pay"], loadsAgree: true, trackingOrder: "tracking_after_notice" } });
     expect(statusOf(result)).toMatchObject({ L1: "passed", L2: "not_evaluated", L3: "passed" });
     expect(scoreOf(result).dimensions.legal).toEqual({ status: "scored", score: 100 });
   });
@@ -122,13 +126,14 @@ describe("lista de controles de la nota única", () => {
     expect(statusOf(build([], { consentNotice: undefined })).L3).toBe("not_evaluated");
   });
 
-  it("tope 50 de L1 con mecanismo visible y 39 con ausencia comprobada; sin etapa, ninguno", () => {
+  it("sin aviso no hay tope sin imagen por carga; con ella, 39 con el primer hallazgo de L1", () => {
     const groups = [group("a", "tracker_storage_before_choice_v1", 25, "grave", ["z", "f1"])];
-    expect(build(groups).caps).toEqual([{ reason: "non_exempt_installation_visible_or_indeterminate", findingRef: "f1" }]);
-    expect(build(groups, {
-      consentStage: { status: "applicable", motive: "unexempt_cookies_normal_flow" } as never, nonExemptCookiesBeforeChoice: true,
-    }).caps).toEqual([{ reason: "no_notice_non_exempt_cookies", findingRef: "f1" }]);
-    expect(build(groups, { consentStage: undefined }).caps).toEqual([]);
+    expect(build(groups).caps).toEqual([]);
+    for (const consentStage of [CONSENT, undefined]) {
+      expect(build(groups, { consentNotice: NO_NOTICE, consentStage }).caps).toEqual([]);
+      expect(build(groups, { consentNotice: NO_NOTICE, consentStage, noticeVisualEvidencePerLoad: true }).caps)
+        .toEqual([{ reason: "no_notice_non_exempt_cookies", findingRef: "f1" }]);
+    }
   });
 
   it("tope TLS solo con hallazgo elegible y, si C1 se midió, con exposición efectiva; la redirección no topa", () => {
@@ -171,5 +176,17 @@ describe("lista de controles de la nota única", () => {
     const result = build([group("a", "tracker_storage_before_choice_v1", 25)], { essentialObservation: "failed" });
     expect(result.controls.every(({ status }) => status === "not_evaluated")).toBe(true);
     expect(result.caps).toEqual([]);
+  });
+
+  it("los topes se activan solos con sus entradas: evidencia visual por carga (39) y dos rechazos concordantes (50)", () => {
+    const stored = group("a", "tracker_storage_before_choice_v1", 50);
+    const rejected = group("b", "tracker_storage_after_reject_v1", 50);
+    expect(build([stored], { consentNotice: NO_NOTICE }).caps).toEqual([]);
+    expect(statusOf(build([stored], { consentNotice: NO_NOTICE }))).toMatchObject({ L1: 0, L3: 50 });
+    const visual = build([stored], { consentNotice: NO_NOTICE, noticeVisualEvidencePerLoad: true });
+    expect(visual.caps).toMatchObject([{ reason: "no_notice_non_exempt_cookies" }]);
+    expect(statusOf(visual)).toMatchObject({ L1: 0, L3: 50 });
+    expect(build([rejected]).caps).toEqual([]);
+    expect(build([rejected], { concordantRejections: 2 }).caps).toMatchObject([{ reason: "rejection_not_respected_accredited" }]);
   });
 });

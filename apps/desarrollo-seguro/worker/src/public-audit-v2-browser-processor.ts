@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
-import { publishConsentNotice } from "./public-audit-v2-consent-notice-publication.js";
+import { consentNoticeOrderDiscordantBefore, publishConsentNotice } from "./public-audit-v2-consent-notice-publication.js";
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import { writeSafeStageError } from "./public-audit-safe-error.js";
 import { assemblyRejectionOf } from "./public-audit-assembly-rejection-v2.js";
@@ -188,6 +188,7 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
             ? { rejectAmbiguityLimitation: true } : {}),
           ...(consent?.published === undefined ? {} : { consentStage: consent.published.consentStage }),
           ...(consent?.consentNotice === undefined ? {} : { consentNotice: consent.consentNotice }),
+          ...(consent?.noticeOrderDiscordantBefore === true ? { noticeOrderDiscordantBefore: true } : {}),
           ...(consent?.published === undefined ? {} : { nonExemptCookiesBeforeChoice: consent.published.nonExemptCookiesBeforeChoice }),
           ...(consent === undefined ? {} : { consentDiagnosis: consent.diagnosis }),
           ...(dependencies.securityDimension === undefined ? {} : { securityDimension: dependencies.securityDimension }),
@@ -245,6 +246,7 @@ type ObservedConsentStage = {
   readonly noticeSearch?: PublicAuditV2NoticeSearch;
   /** Hecho medido «aviso de consentimiento visible al entrar». Ausente si la sonda no estaba encendida. */
   readonly consentNotice?: PublicAuditPublishedConsentNoticeV2;
+  readonly noticeOrderDiscordantBefore?: boolean;
   readonly published?: {
     readonly consentStage: PublicAuditPublishedConsentStageV2;
     readonly nonExemptCookiesBeforeChoice: boolean | null;
@@ -295,10 +297,13 @@ async function observeConsentStage(
     dependencies.catalog.classifier,
     rejectControlLocated,
   );
+  const noticeOrderDiscordantBefore = consentNoticeOrderDiscordantBefore(
+    [consentLoads.loads[0].browser, consentLoads.loads[1].browser], dependencies.catalog.classifier);
   if (dependencies.readCookiePolicy === undefined) {
     return {
       phaseCode: "partial",
       ...(consentNotice === undefined ? {} : { consentNotice }),
+      ...(noticeOrderDiscordantBefore ? { noticeOrderDiscordantBefore } : {}),
       diagnosis: { codes: consentStageCodesOf({ loads: consentLoads.loads, policyFailed: false, diagnostic: null }), decision: null },
     };
   }
@@ -313,6 +318,7 @@ async function observeConsentStage(
     rejectNotRequired: decision.consentStage.status === "not_applicable",
     noticeSearch: noticeSearchOf(consentLoads.loads),
     ...(consentNotice === undefined ? {} : { consentNotice }),
+    ...(noticeOrderDiscordantBefore ? { noticeOrderDiscordantBefore } : {}),
     published: { consentStage: decision.consentStage, nonExemptCookiesBeforeChoice: decision.nonExemptCookiesBeforeChoice },
     diagnosis: {
       codes: consentStageCodesOf({ loads: consentLoads.loads, policyFailed: decision.policyFailed, diagnostic: decision.diagnostic }),

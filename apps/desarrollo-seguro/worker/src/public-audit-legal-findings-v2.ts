@@ -22,8 +22,12 @@ export function evaluatePublicAuditLegalFindingsV2(
   run: Pick<PublicAuditRunV2, "deterministicMeasurements">,
   createId: () => string,
   identifierEvidence: readonly PublicAuditPublishedEvidenceV1[] = [],
-): PublicAuditBeforeChoiceLegalFindingsV2 {
-  const beforeChoice = evaluatePublicAuditBeforeChoiceLegalFindingsV2(run, createId);
+  /** `publicAuditSingleScoreBeforeChoiceAccreditedV1` sobre el aviso medido. */
+  beforeChoiceAccredited = false,
+): PublicAuditBeforeChoiceLegalFindingsV2 & { installedBeforeChoiceWithheld: boolean } {
+  const measured = evaluatePublicAuditBeforeChoiceLegalFindingsV2(run, createId);
+  // Dictamen 44: fuera de sus dos casos la instalación previa es un hecho (evidencia), no un hallazgo.
+  const beforeChoice = beforeChoiceAccredited ? measured : { findings: [], factGroups: [], legalConsequences: [], sources: [] };
   const identifierAccredited = evaluatePublicAuditTrackerIdentifierBeforeChoiceLegalFindingsV2(identifierEvidence, createId);
   const identifierCandidate = evaluatePublicAuditTrackerIdentifierCandidateFindingsV2(identifierEvidence, createId);
   const identifierAcceptedAfterReject = evaluatePublicAuditTrackerIdentifierAccreditedAfterRejectLegalFindingsV2(identifierEvidence, createId);
@@ -31,6 +35,7 @@ export function evaluatePublicAuditLegalFindingsV2(
   const requestAfterReject = evaluatePublicAuditTrackerRequestAfterRejectFindingsV2(run, createId);
   const identifierAfterReject = evaluatePublicAuditTrackerIdentifierAfterRejectFindingsV2(run, createId);
   return {
+    installedBeforeChoiceWithheld: !beforeChoiceAccredited && measured.findings.length > 0,
     findings: [
       ...beforeChoice.findings, ...identifierAccredited.findings, ...afterReject.findings, ...requestAfterReject.findings,
       ...identifierAfterReject.findings, ...identifierCandidate.findings, ...identifierAcceptedAfterReject.findings,

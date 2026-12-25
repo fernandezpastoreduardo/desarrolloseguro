@@ -1155,16 +1155,17 @@
         "coverage_below_minimum"
       ],
       "appliedCap": null,
-      "coverage": 0,
+      "coverage": 35,
       "provisional": false,
-      "resolvedChecks": 0,
+      "resolvedChecks": 1,
       "totalChecks": 4,
       "dimensions": {
         "privacy": {
           "status": "not_evaluated"
         },
         "legal": {
-          "status": "not_evaluated"
+          "status": "scored",
+          "score": 50
         },
         "performance": {
           "status": "not_evaluated"
@@ -1187,33 +1188,33 @@
         },
         {
           "controlId": "P2",
-          "status": "not_evaluated",
+          "status": "not_applicable",
           "deduction": 0
         },
         {
           "controlId": "P3",
-          "status": "not_evaluated",
+          "status": "not_applicable",
           "deduction": 0
         },
         {
           "controlId": "P4",
-          "status": "not_evaluated",
+          "status": "not_applicable",
           "deduction": 0
         },
         {
           "controlId": "L1",
           "status": "failed",
-          "deduction": 50
+          "deduction": 0
         },
         {
           "controlId": "L2",
-          "status": "not_evaluated",
+          "status": "not_applicable",
           "deduction": 0
         },
         {
           "controlId": "L3",
-          "status": "not_evaluated",
-          "deduction": 0
+          "status": "failed",
+          "deduction": 50
         },
         {
           "controlId": "C1",
@@ -1260,7 +1261,11 @@
           "status": "not_evaluated",
           "deduction": 0
         }
-      ]
+      ],
+      "consentInputs": {
+        "noticeVisualEvidencePerLoad": false,
+        "concordantRejections": 0
+      }
     },
     "rubric": {
       "rubricVersion": "public-audit-rubric-v4",
@@ -2030,6 +2035,16 @@
         }
       ]
     },
-    "modelAdvisories": []
+    "modelAdvisories": [],
+    "consentNotice": {
+      "version": 1,
+      "visible": "no",
+      "appearedAfterMs": null,
+      "observedMs": 5000,
+      "visibleWithoutScrolling": null,
+      "options": [],
+      "trackingOrder": "tracking_without_notice",
+      "loadsAgree": true
+    }
   }
 }

@@ -96,10 +96,22 @@ function processor(options: {
 
 const signal = () => new AbortController().signal;
 
+/** Dos cargas de consentimiento sin aviso: las tecnologías previas son un hallazgo (dictamen 45). */
+const NO_NOTICE_CAPTURE = {
+  snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document" as const, nodes: [] }] },
+  controlNodes: [],
+  noticeProbe: { status: "read" as const, observedMs: 6000, firstVisibleMs: null, withoutScrolling: null, options: [], cookieFirstSeen: [] },
+};
+const NO_NOTICE_CONSENT = {
+  consentStage: true as const,
+  readCookiePolicy: async () => ({ status: "not_read", reason: "not_found" }),
+};
+
 describe("createPublicAuditV2BrowserProcessor", () => {
   it("publishes the accredited legal violation of a curated analytics cookie seen before any choice", async () => {
     const { instance, observe, onProgress } = processor({
-      observe: async () => observed({ cookies: [analyticsCookie] }),
+      ...NO_NOTICE_CONSENT,
+      observe: async () => observed({ cookies: [analyticsCookie], consentStageCapture: NO_NOTICE_CAPTURE }),
     });
 
     const result = await instance.execute(CLAIM, signal());
@@ -126,7 +138,8 @@ describe("createPublicAuditV2BrowserProcessor", () => {
       { stage: "deterministic_checks", code: "completed" },
       { stage: "capture", code: "started" },
       { stage: "capture", code: "completed" },
-      { stage: "consent", code: "unavailable" },
+      { stage: "consent", code: "started" },
+      { stage: "consent", code: "completed" },
       { stage: "luna_analysis", code: "unavailable" },
       { stage: "assembly", code: "started" },
       { stage: "assembly", code: "completed" },
@@ -439,7 +452,8 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
 
   describe("almacenamiento antes de elegir y tras el rechazo (LOTE4B)", () => {
     const run = async (afterReject: PublicAuditV2BrowserObservation["afterReject"]) => {
-      const { instance } = processor({ afterReject: true, observe: async () => observed({ cookies: [analyticsCookie], afterReject }) });
+      const { instance } = processor({ ...NO_NOTICE_CONSENT, afterReject: true,
+        observe: async () => observed({ cookies: [analyticsCookie], afterReject, consentStageCapture: NO_NOTICE_CAPTURE }) });
       const result = await instance.execute(CLAIM, signal()) as unknown as {
         report: { findings: Array<{ findingCode: string; classification: string; severity: string }> };
       };

@@ -95,14 +95,18 @@ describe("composición real con la nota única", () => {
     expect(() => parsePublicAuditPublicReportV2(copy)).toThrow("public_audit_public_report_v2_invalid");
   });
 
-  it("tope 39 de ausencia verificada y tope 50 con mecanismo visible", () => {
+  it("sin aviso y sin imagen no hay tope; con el aviso visible, resta sin tope", () => {
     const common = { capture: completeCapture({ browser: ANALYTICS_BEFORE_CHOICE }), nonExemptCookiesBeforeChoice: true,
       securityDimension: true };
-    const absent = scoreOf(aggregate({ ...common, consentStage: STAGE_NORMAL_FLOW }));
-    expect(absent.appliedCap).toMatchObject({ maximum: 39, reason: "no_notice_non_exempt_cookies" });
-    const located = scoreOf(aggregate({ ...common, consentStage: STAGE_LOCATED }));
-    expect(located.appliedCap).toMatchObject({ maximum: 50 });
-    expect(located.value ?? 0).toBeLessThanOrEqual(50);
+    const absent = scoreOf(aggregate({ ...common, consentStage: STAGE_NORMAL_FLOW, consentNotice: {
+      ...VISIBLE_NOTICE, visible: "no", appearedAfterMs: null, visibleWithoutScrolling: null, options: [],
+      trackingOrder: "tracking_without_notice" } }));
+    expect(absent.appliedCap).toBeNull();
+    expect(absent.dimensions.legal).toEqual({ status: "scored", score: 50 });
+    const visible = scoreOf(aggregate({ ...common, consentStage: STAGE_LOCATED,
+      consentNotice: { ...VISIBLE_NOTICE, trackingOrder: "tracking_after_notice" } }));
+    expect(visible.appliedCap).toBeNull();
+    expect(visible.controls.find(({ controlId }) => controlId === "L1")).toMatchObject({ status: "failed", deduction: 50 });
   });
 
   it("Seguridad con 2 de 6 controles medidos y sin fallo no se evalúa; el informe no tiene una cifra inventada", () => {
