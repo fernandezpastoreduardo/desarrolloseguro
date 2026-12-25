@@ -11,7 +11,7 @@ en `agentic-guidelines/desarrollo-seguro/ops-backup-cifrado.md`.
 - **Comprueba cada copia**: la restaura en un contenedor de prueba sin red, compara el esquema y el número de filas de
   cada tabla con los de la base real y borra el contenedor y sus datos al terminar. La copia solo cuenta como buena si
   esa comprobación pasa («verificada»).
-- **Conserva 30 días** de copias y **nunca borra la última verificada**, aunque sea más antigua.
+- **Conserva todas las copias de los últimos 30 días** (también varias del mismo día) y, si no hay otra verificada más reciente, deja la última verificada hasta **90 días** como máximo (después se borra también). Mientras eso ocurre lo anota en `RETENTION_EXCEPTION` y el estado y el aviso `ALERT` lo indican con los días que faltan. Si el disco se queda casi lleno avisa y no copia; no borra copias dentro del plazo. Calcula espacio para unas 30 copias. Las copias solo sirven para recuperar el servicio y solo accede el administrador del servidor.
 - **Avisa si falla**: deja un registro de prioridad alta en el journal del sistema (`journalctl -t ds-backup`) y crea el
   fichero `/var/backups/ds-db/ALERT`, que se borra solo cuando una copia posterior sale bien. No envía correo: no hay
   correo configurado.
@@ -192,6 +192,4 @@ corrupta, disco casi lleno y purga. Borra todo lo que crea.
 
 ## Pendiente de decidir
 
-- El plazo de 30 días es provisional hasta que el abogado lo apruebe (ver
-  `agentic-guidelines/desarrollo-seguro/textos-a-comprobar-por-el-abogado.md`).
 - El aviso por correo no existe todavía; hoy es el journal y el fichero `ALERT`.

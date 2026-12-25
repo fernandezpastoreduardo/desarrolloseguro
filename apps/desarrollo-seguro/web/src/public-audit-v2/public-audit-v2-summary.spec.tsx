@@ -86,4 +86,10 @@ describe("public audit report summary view", () => {
     );
     await expect(client.loadReportSummary(REPORT_ID, "other.org")).rejects.toMatchObject({ code: "invalid_response" });
   });
+
+  it("no recupera el historial de análisis ni cuantías", async () => {
+    await open();
+    const text = document.body.textContent ?? "";
+    expect(text).not.toMatch(/historial|informes anteriores|€|euros|multa|sanci/iu);
+  });
 });

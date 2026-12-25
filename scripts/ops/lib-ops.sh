@@ -45,9 +45,12 @@ ops_backup_key_ensure() {
   esac
 }
 
-# Plazo de conservación de las copias de la BD (volcado y manifiesto). Provisional: pendiente de aprobación jurídica
-# (agentic-guidelines/desarrollo-seguro/textos-a-comprobar-por-el-abogado.md). Única definición del plazo.
+# Plazo ordinario de conservación de las copias de la BD (volcado y manifiesto): 30 días, validado por el abogado
+# (dictamen 48 §2.1). Única definición del plazo.
 OPS_BACKUP_RETENTION_DAYS=30
+# Excepción de la última verificada (dictamen 48 §2.1): puede superar el plazo ordinario solo si no hay otra verificada más
+# reciente y, como máximo, hasta estos días desde su fecha; pasados, se borra también. Única definición del límite.
+OPS_BACKUP_LATEST_VERIFIED_MAX_DAYS=90
 
 # Recuento de filas por tabla de usuario (una línea «esquema.tabla|n»). Misma consulta en la verificación y en la restauración.
 # Tablas cuyos DATOS no entran en la copia (la estructura sí): las imágenes de evidencia visual se conservan 90 días como
@@ -58,3 +61,14 @@ OPS_COUNTS_SQL="select table_schema||'.'||table_name||'|'||(case when table_sche
 
 # Edad máxima de la copia verificada más reciente antes de dar el estado por alarmante (db-backup-status.sh).
 OPS_BACKUP_MAX_AGE_HOURS=36
+
+# Texto de la excepción de retención activa («exception=active copy=<marca> expires=<fecha> days_left=N») o vacío. Lee el
+# registro RETENTION_EXCEPTION que escribe db-backup-purge.sh; solo contiene marcas y fechas.
+ops_retention_exception_note() { # $1 = directorio de copias
+  local f="$1/RETENTION_EXCEPTION" copy expires left
+  [ -f "$f" ] || return 0
+  copy=$(sed -n 's/^copy=//p' "$f" | head -n 1); expires=$(sed -n 's/^expires=//p' "$f" | head -n 1)
+  [[ "$copy" =~ ^[0-9]{8}T[0-9]{6}Z$ && "$expires" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || return 0
+  left=$(( ( $(date -u -d "$expires" +%s) - $(date -u +%s) ) / 86400 ))
+  printf 'exception=active copy=%s expires=%s days_left=%s' "$copy" "$expires" "$left"
+}

@@ -56,3 +56,22 @@ test('la guía para personas documenta instalación, clave externa, restauració
     assert.match(g, re);
   }
 });
+
+test('ejecución diaria: la purga se ejecuta aunque la copia del día falle y el resultado de la copia es el código de salida', () => {
+  const s = read('scripts/ops/ds-backup-run.sh');
+  const verify = s.indexOf('db-backup-verify.sh" backup');
+  const purge = s.indexOf('db-backup-purge.sh"');
+  assert.ok(verify > 0 && purge > verify, 'la purga va después de la copia');
+  assert.doesNotMatch(s, /^set -e/mu, 'sin set -e: un fallo de la copia no impide la purga');
+  assert.doesNotMatch(s, /verify\.sh" backup\s*(&&|\|\|)/u, 'la copia no condiciona la purga');
+  assert.match(s, /rc=\$\?\n"\$HERE\/db-backup-purge\.sh"/u);
+  assert.match(s, /exit "\$rc"/u);
+});
+
+test('conservación de copias: 30 días ordinarios y 90 como máximo para la última verificada, definidos una sola vez', () => {
+  const lib = read('scripts/ops/lib-ops.sh');
+  assert.match(lib, /^OPS_BACKUP_RETENTION_DAYS=30$/mu);
+  assert.match(lib, /^OPS_BACKUP_LATEST_VERIFIED_MAX_DAYS=90$/mu);
+  const purge = read('scripts/ops/db-backup-purge.sh');
+  assert.doesNotMatch(purge, /\b(30|90)\b \* 86400/u, 'los plazos salen de lib-ops.sh');
+});

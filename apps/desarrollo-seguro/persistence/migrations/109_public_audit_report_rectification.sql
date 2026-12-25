@@ -1,3 +1,5 @@
+-- No es repetible por sí sola (CREATE TABLE): el ejecutor aplica todas las pendientes en UNA transacción con candado y registro.
+-- Un corte de conexión durante la 109 o la 110 revierte el lote entero y se vuelve a aplicar sin residuos (ensayado con corte real).
 -- Historial de rectificaciones de informes V2 publicados (dictámenes 33, 34 C2 y 35 punto 4). Spec:
 -- agentic-guidelines/desarrollo-seguro/public-audit-finding-rectification-procedure.md.
 -- Solo anota: el informe de ds_public_audit_reports no se modifica ni se borra por esta vía, y conserva su fecha de

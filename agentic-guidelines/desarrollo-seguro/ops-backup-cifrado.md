@@ -25,7 +25,7 @@ servidor por su cuenta.
 | `ds-backup-run.sh` | Localiza el contenedor por etiquetas de Compose, ejecuta verificación y purga, quita `ALERT` si la copia es verificada |
 | `db-backup-verify.sh` | Comprobación de espacio, volcado cifrado al vuelo, restauración en contenedor efímero sin red, comparación de esquema y recuentos, manifiesto |
 | `db-backup-restore.sh` | Restaura una copia en una base **nueva**, sin claro en disco, y compara con el manifiesto |
-| `db-backup-purge.sh` | Plazo de 30 días (provisional); conserva siempre la última verificada |
+| `db-backup-purge.sh` | Conserva todas las copias de los últimos 30 días; la última verificada puede superarlos hasta 90 si no hay otra más reciente, con la excepción registrada |
 | `db-backup-status.sh` | Código de salida 0 si la última verificada tiene ≤ 36 h |
 | `ds-backup-alert.sh` / `ds-backup-alert.service` | Registro `user.crit` en el journal y fichero `ALERT` en el directorio de copias |
 | `install-backup.sh` | Instalación idempotente: `--check` dice qué haría sin cambiar nada; `--apply` lo hace; la clave se crea una vez y no se imprime |
@@ -46,8 +46,15 @@ servidor por su cuenta.
    clave; rechaza clave con modo distinto de `0400`/`0600`; rechaza copia sin manifiesto o no verificada salvo
    `DS_OPS_RESTORE_ALLOW_UNVERIFIED=1`; ante cualquier fallo borra la base nueva, salvo en `counts_mismatch`, donde se
    conserva para inspeccionarla.
-5. **Conservación:** 30 días por la fecha del nombre; una verificada sustituida por otra más reciente se retira; la última
-   verificada no se borra nunca, aunque supere el plazo. El plazo es provisional (ver `textos-a-comprobar-por-el-abogado.md`).
+5. **Conservación (dictamen 48 §2.1; plazo de 30 días validado por el abogado):** se conservan TODAS las copias
+   (verificadas o no, y varias del mismo día) de los últimos 30 días por la fecha del nombre; se borran las que superan el
+   plazo. La última verificada puede superar los 30 días solo si no hay otra verificada más reciente y como máximo hasta
+   `OPS_BACKUP_LATEST_VERIFIED_MAX_DAYS` (90, `lib-ops.sh`) desde su fecha; a los 90 se borra también. Mientras esa excepción
+   está activa se anota en `RETENTION_EXCEPTION` (copia, inicio, caducidad: solo marcas y fechas) y `db-backup-status.sh` y
+   `ALERT` la indican con los días que faltan; la ejecución diaria sirve de revisión periódica. La purga se ejecuta aunque la
+   copia del día falle. Las copias solo sirven para recuperar el servicio; acceso solo del administrador del servidor.
+   Con unas 30 copias el espacio libre se sigue comprobando antes de cada volcado (`low_disk_space`): un disco casi lleno
+   avisa y no copia, pero la purga nunca borra copias dentro del plazo para hacer sitio.
 6. **Aviso:** fallo del servicio → `ds-backup-alert.sh`. Solo códigos (`reason=`), nunca claves ni datos. No hay correo.
 
 ## Criterios de aceptación
@@ -55,7 +62,8 @@ servidor por su cuenta.
 - `bash scripts/ops/backup-lab.sh` termina con `fallos=0`: copia verificada, sin claro en disco ni volúmenes huérfanos,
   restauración en otra base con datos idénticos fila a fila, clave errónea (`decrypt_failed`), clave abierta rechazada,
   copia corrupta (`sha256_mismatch` / `decrypt_failed`), disco casi lleno (`low_disk_space`), aviso, estado y purga que
-  conserva la última verificada.
+  conserva todas las copias de 30 días, borra las más antiguas, la excepción de la última verificada (31, 89 y 91 días), el
+  registro y el estado, y que la purga se ejecuta aunque la copia falle.
 - Ensayo de recuperación completa con la imagen de producción (PostgreSQL 19) y la pila Compose real (migrador, API, worker):
   análisis real, copia, base destruida, despliegue vacío, restauración siguiendo `doc/` al pie de la letra, redespliegue,
   informe legible por la API, análisis nuevo con el worker, y copia con esquema anterior (hasta la migración 094) migrada por
