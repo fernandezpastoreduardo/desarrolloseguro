@@ -74,3 +74,35 @@ describe("tarjeta «Seguridad» en «Notas por partes»", () => {
     expect(container.textContent).not.toContain(NOT_IN_GLOBAL);
   });
 });
+
+describe("cookies de sesión en la explicación de la nota de Seguridad", () => {
+  afterEach(cleanup);
+  const cookie = (name: string, extra: object) => ({
+    evidenceRef: `123e4567-e89b-42d3-a456-4266141743${String(name.length).padStart(2, "0")}`, type: "cookie", phase: "before_consent",
+    observedAt: "2026-12-25T10:00:00.000Z", hostname: "example.org", name, secure: false, httpOnly: false,
+    sameSite: "unspecified", session: true, setBy: "http_response", firstParty: true, recognition: null, ...extra,
+  });
+
+  it("muestra qué cookie, qué le falta y qué hacer; ignora cookies no reconocidas y las que están completas", () => {
+    const base = publicAuditReportV2Fixture("complete") as unknown as { evidence: object[] };
+    const row = renderReport({
+      securityDimension: PARTIAL,
+      evidence: [
+        ...base.evidence,
+        cookie("ASP.NET_SessionId", { httpOnly: true, secure: true }),
+        cookie("PHPSESSID", { secure: true, httpOnly: true, sameSite: "lax" }),
+        cookie("_ga", {}),
+      ],
+    }, base);
+    expect(row.textContent).toContain("Cookies de sesión que mejorar");
+    expect(row.textContent).toContain("ASP.NET_SessionId");
+    expect(row.textContent).toContain("Falta el atributo SameSite");
+    expect(row.textContent).not.toContain("PHPSESSID");
+    expect(row.textContent).not.toContain("_ga");
+    expect(row.textContent).not.toContain("Falta el atributo HttpOnly");
+  });
+
+  it("sin cookies de sesión con carencias no se pinta nada", () => {
+    expect(renderReport({ securityDimension: PARTIAL }).textContent).not.toContain("Cookies de sesión que mejorar");
+  });
+});

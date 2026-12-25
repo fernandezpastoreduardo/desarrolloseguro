@@ -95,4 +95,21 @@
     font-size: tk.$type-note;
     overflow-wrap: anywhere;
   }
+
+  &__advice {
+    flex-basis: 100%;
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note;
+    overflow-wrap: anywhere;
+
+    ul {
+      margin: 0.25rem 0 0;
+      padding-left: 1.25rem;
+    }
+  }
+
+  &__advice-heading {
+    margin: 0;
+    font-weight: 600;
+  }
 }
