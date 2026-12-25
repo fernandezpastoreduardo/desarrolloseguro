@@ -205,6 +205,14 @@ export const POSTGRES_INTEGRATION_STEPS = [
       "src/public-audit-report-rectification.postgres.spec.ts",
     ),
   },
+  {
+    name: "suppressions reapplied after restore PostgreSQL",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/suppression-restore.postgres.spec.ts",
+    ),
+  },
 ];
 
 export function runPostgresIntegration(

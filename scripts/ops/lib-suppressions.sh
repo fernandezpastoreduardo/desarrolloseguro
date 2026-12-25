@@ -30,7 +30,24 @@ ops_suppression_sql() { # <tipo> <id>
     scan_run_deleted)
       printf "delete from public.ds_scan_metrics where run_id='%s'; delete from public.ds_check_results where run_id='%s'; delete from public.ds_scan_runs where id='%s';\n" "$id" "$id" "$id" ;;
     public_report_deleted)
-      printf "delete from public.ds_public_audit_reports where id='%s';\n" "$id" ;;
+      # Informe y resumen (migración 107, sin clave ajena). Solo su dueño puede borrarlos (disparadores de inmutabilidad) y
+      # una copia anterior a la 107 no tiene la tabla de resúmenes.
+      cat <<SQL
+do \$\$
+declare owner_role name;
+begin
+  select pg_catalog.pg_get_userbyid(relowner) into owner_role
+  from pg_catalog.pg_class where oid = 'public.ds_public_audit_reports'::pg_catalog.regclass;
+  execute pg_catalog.format('set local role %I', owner_role);
+  delete from public.ds_public_audit_reports where id = '$id';
+  if pg_catalog.to_regclass('public.ds_public_audit_report_summaries') is not null then
+    delete from public.ds_public_audit_report_summaries where report_id = '$id';
+  end if;
+  reset role;
+end
+\$\$;
+SQL
+      ;;
     domain_opted_out)
       printf "update public.ds_domains set opted_out_at = coalesce(opted_out_at, now()) where hostname='%s';\n" "$id" ;;
     *) return 1 ;;

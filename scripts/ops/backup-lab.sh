@@ -63,11 +63,15 @@ SQL "create table public.ds_domains(hostname text primary key, opted_out_at time
      create table public.ds_check_results(id serial primary key, run_id uuid);
      create table public.ds_public_audit_reports(id uuid primary key);
      create table public.ds_public_audit_evidence_retention(run_id uuid, evidence_ref uuid, report_id uuid, published_at timestamptz default now(), withdrawn_at timestamptz);
-     create table public.ds_public_audit_evidence_retention_events(id serial primary key, run_id uuid, evidence_ref uuid, report_id uuid references public.ds_public_audit_reports(id), event_type text);
+     create table public.ds_public_audit_evidence_retention_events(id serial primary key, run_id uuid, evidence_ref uuid, report_id uuid, event_type text);
+     create table public.ds_public_audit_report_summaries(report_id uuid primary key);
+     create function public.lab_no_borrar() returns trigger language plpgsql as 'begin raise exception ''lab_delete_refused''; end';
+     create trigger lab_no_borrar before delete on public.ds_public_audit_reports for each row when (old.id = '00000000-0000-4000-8000-0000000000b3') execute function public.lab_no_borrar();
      insert into public.ds_domains values ('borrar.example.org', null), ('queda.example.org', null);
      insert into public.ds_scan_runs values ('00000000-0000-4000-8000-0000000000a1','x'), ('00000000-0000-4000-8000-0000000000a2','y');
      insert into public.ds_scan_metrics(run_id) values ('00000000-0000-4000-8000-0000000000a1'), ('00000000-0000-4000-8000-0000000000a2');
      insert into public.ds_check_results(run_id) values ('00000000-0000-4000-8000-0000000000a1'), ('00000000-0000-4000-8000-0000000000a2');
+     insert into public.ds_public_audit_report_summaries values ('00000000-0000-4000-8000-0000000000b1'), ('00000000-0000-4000-8000-0000000000b2');
      insert into public.ds_public_audit_reports values ('00000000-0000-4000-8000-0000000000b1'), ('00000000-0000-4000-8000-0000000000b2'), ('00000000-0000-4000-8000-0000000000b3');
      insert into public.ds_public_audit_evidence_retention(run_id,evidence_ref,report_id) values ('00000000-0000-4000-8000-0000000000c1','00000000-0000-4000-8000-0000000000d1','00000000-0000-4000-8000-0000000000b3'), ('00000000-0000-4000-8000-0000000000c1','00000000-0000-4000-8000-0000000000d2','00000000-0000-4000-8000-0000000000b3');
      insert into public.ds_public_audit_evidence_retention_events(run_id,evidence_ref,report_id,event_type) values ('00000000-0000-4000-8000-0000000000c1','00000000-0000-4000-8000-0000000000d1','00000000-0000-4000-8000-0000000000b3','published');" >/dev/null
@@ -136,6 +140,7 @@ grep -q 'suppressions_applied=4' "$TMP/s1.out"; check "se reaplicaron las 4 supr
 SQ() { SQL "$1" bd_con_supresiones; }
 [ "$(SQ "select count(*) from public.ds_scan_runs where id='${R0}a1'")" = 0 ] && [ "$(SQ "select count(*) from public.ds_scan_metrics where run_id='${R0}a1'")" = 0 ] && [ "$(SQ "select count(*) from public.ds_check_results where run_id='${R0}a1'")" = 0 ]; check "el informe borrado y sus mediciones no reaparecen" $?
 [ "$(SQ "select count(*) from public.ds_public_audit_reports where id='${R0}b1'")" = 0 ]; check "el informe publicado suprimido no reaparece" $?
+[ "$(SQ "select count(*) from public.ds_public_audit_report_summaries where report_id='${R0}b1'")" = 0 ] && [ "$(SQ "select count(*) from public.ds_public_audit_report_summaries where report_id='${R0}b2'")" = 1 ]; check "su resumen tampoco reaparece y el de otro informe queda" $?
 [ "$(SQ "select count(*) from public.ds_domains where hostname='borrar.example.org' and opted_out_at is not null")" = 1 ]; check "la exclusión de dominio se mantiene" $?
 [ "$(SQ "select count(*) from public.ds_public_audit_evidence_retention where evidence_ref='${R0}d1' and withdrawn_at is not null")" = 1 ] && [ "$(SQ "select count(*) from public.ds_public_audit_evidence_retention_events where evidence_ref='${R0}d1' and event_type='withdrawn'")" = 1 ]; check "la evidencia retirada sigue retirada (un solo evento)" $?
 [ "$(SQ "select count(*) from public.ds_scan_runs where id='${R0}a2'")" = 1 ] && [ "$(SQ "select count(*) from public.ds_scan_metrics where run_id='${R0}a2'")" = 1 ] && [ "$(SQ "select count(*) from public.ds_public_audit_reports where id in ('${R0}b2','${R0}b3')")" = 2 ] \
@@ -151,7 +156,7 @@ H "DS_OPS_SUPPRESSION_REGISTRY=/keys/no-existe.tsv bash /ops/db-backup-restore.s
 H 'cp /keys/suppressions.tsv /keys/s-malo.tsv; printf "2026-01-01T00:00:00Z\tdomain_opted_out\tpersona@example.org\n" >> /keys/s-malo.tsv; chmod 600 /keys/s-malo.tsv'
 H "DS_OPS_SUPPRESSION_REGISTRY=/keys/s-malo.tsv bash /ops/db-backup-restore.sh $F bd_entrada_mala" >"$TMP/s3.out" 2>&1; rc=$?
 [ $rc -eq 2 ] && grep -q suppression_entry_invalid "$TMP/s3.out"; check "entrada no reconocida: la restauración se rechaza (rc=2)" $?
-# Fallo al aplicar (el informe lo cita una fila de eventos: la clave ajena lo impide): la base nueva se borra.
+# Fallo al aplicar (un disparador del laboratorio impide borrar ese informe): la base nueva se borra.
 H "cp /keys/suppressions.tsv /keys/s-falla.tsv; printf '2026-01-01T00:00:00Z\tpublic_report_deleted\t${R0}b3\n' >> /keys/s-falla.tsv; chmod 600 /keys/s-falla.tsv"
 H "DS_OPS_SUPPRESSION_REGISTRY=/keys/s-falla.tsv bash /ops/db-backup-restore.sh $F bd_aplica_mal" >"$TMP/s4.out" 2>&1; rc=$?
 [ $rc -eq 3 ] && grep -q 'reason=suppressions_not_applied' "$TMP/s4.out" && ! grep -q 'backup_restore=ok' "$TMP/s4.out"; check "fallo al aplicar: no se da por buena (rc=3)" $?

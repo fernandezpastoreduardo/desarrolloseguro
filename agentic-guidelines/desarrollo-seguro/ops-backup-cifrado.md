@@ -73,6 +73,13 @@ servidor por su cuenta.
      Nada de texto libre ni del dato original: solo el identificador interno, el tipo y la fecha. Quien suprima algo a
      petición o retire una evidencia **añade la entrada en el mismo acto** (procedimiento manual hoy; automatizarlo con
      migración queda pendiente y su número lo decide quien coordina las migraciones).
+   - *Informe publicado suprimido (`public_report_deleted`):* borra el informe (`ds_public_audit_reports`) **y su resumen**
+     (`ds_public_audit_report_summaries`, migración 107, sin clave ajena): con solo lo primero el enlace volvería a publicar el
+     resumen. Los informes y resúmenes son inmutables salvo para el dueño de sus tablas, así que el borrado se hace con ese rol
+     (`set local role`) dentro de la misma transacción. Una copia anterior a la 107 no tiene la tabla de resúmenes y no falla por
+     ello. Quien suprima un informe en la base activa borra ambas cosas. No se tocan el expediente de conservación
+     (`ds_public_audit_report_hold_files`) ni el historial de rectificaciones: no se publican sin el informe y tienen su propio
+     régimen de conservación.
    - *Conservación de cada entrada:* hasta que caduque la última copia que pueda contener el dato = fecha de la entrada +
      `OPS_BACKUP_RETENTION_DAYS` (30) + el límite máximo documentado de la última copia verificada
      (`OPS_BACKUP_LATEST_VERIFIED_MAX_DAYS`=90, `lib-ops.sh`: no hay variable que configurar en el servidor). `suppression-registry.sh prune`

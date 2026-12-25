@@ -29,6 +29,7 @@ test("runs provisioner suites separately before restoring runtime roles", () => 
     "public audit visual evidence PostgreSQL (migración 105)",
     "public audit V2 failure stage PostgreSQL (migración 108)",
     "public audit report rectification PostgreSQL",
+    "suppressions reapplied after restore PostgreSQL",
   ]);
   assert.notEqual(
     POSTGRES_INTEGRATION_STEPS[2].args,
@@ -78,6 +79,9 @@ test("runs provisioner suites separately before restoring runtime roles", () => 
   ]);
   assert.deepEqual(POSTGRES_INTEGRATION_STEPS[23].args.slice(-1), [
     "src/public-audit-report-rectification.postgres.spec.ts",
+  ]);
+  assert.deepEqual(POSTGRES_INTEGRATION_STEPS[24].args.slice(-1), [
+    "src/suppression-restore.postgres.spec.ts",
   ]);
 });
 
