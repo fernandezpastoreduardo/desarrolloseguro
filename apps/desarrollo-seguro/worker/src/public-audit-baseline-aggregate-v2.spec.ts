@@ -90,6 +90,42 @@ describe("assemblePublicAuditBaselineAggregateV2", () => {
     for (const row of headerRows) expect(row).toMatchObject({ hostname: "www.example.org", statusCode: 200 });
   });
 
+  it("con salto a www, DNS y certificado quedan observados con la evidencia del host de destino", () => {
+    const redirected = {
+      http: { state: "observed" as const, evidence: {
+        statusCode: 301, redirect: { toHostname: "www.example.org", toScheme: "https" as const }, destinationStatusCode: 200,
+      } },
+      headers: { state: "observed" as const, evidence: {
+        hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: false,
+        responseOrigin: { hostname: "www.example.org", statusCode: 200 },
+      } },
+    };
+    const finalHost = {
+      hostname: "www.example.org",
+      dns: { state: "observed" as const, evidence: { aRecordCount: 4, aaaaRecordCount: 0, addressClass: "all_public" as const } },
+      tls: { state: "observed" as const, evidence: { protocol: "TLSv1.3" as const, certificate: "valid" as const, hostnameMatch: "match" as const } },
+    };
+    const statusOf = (result: ReturnType<typeof aggregate>, id: string) => result.run.deterministicMeasurements.observations
+      .find(({ controlId, phase }) => controlId === id && phase === "before_consent")?.status;
+
+    // Sin medir el destino no se afirma nada de la conexión que la persona usa.
+    const unmeasured = aggregate(capture(redirected));
+    expect([statusOf(unmeasured, "DS-DNS-01"), statusOf(unmeasured, "DS-TLS-01")]).toEqual(["unknown", "unknown"]);
+
+    const measured = aggregate(capture({ ...redirected, finalHost }));
+    expect([statusOf(measured, "DS-DNS-01"), statusOf(measured, "DS-TLS-01")]).toEqual(["observed", "observed"]);
+    for (const type of ["dns", "tls"]) {
+      expect([...new Set(measured.report.evidence.flatMap((row) => row.type === type && "hostname" in row ? [row.hostname] : []))])
+        .toEqual(["example.org", "www.example.org"]);
+    }
+
+    // Una medida de otro host, o sin salto seguido, no entra.
+    const other = aggregate(capture({ ...redirected, finalHost: { ...finalHost, hostname: "other.example.org" } }));
+    expect(statusOf(other, "DS-DNS-01")).toBe("unknown");
+    const direct = aggregate(capture({ finalHost }));
+    expect(direct.report.evidence.some((row) => "hostname" in row && row.hostname === "www.example.org")).toBe(false);
+  });
+
   it("publishes the presence of HSTS, Referrer-Policy and CSP with the directive names, and reads reports without it", () => {
     const withPresence = aggregate(capture({
       headers: { state: "observed", evidence: {

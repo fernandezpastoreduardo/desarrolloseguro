@@ -206,3 +206,65 @@ describe("public audit V2 network stage: transport_hsts_policy from the executor
     expect(measurement).not.toHaveProperty("transportHttpHomepage");
   });
 });
+
+describe("public audit V2 network stage: DNS y certificado del host final del salto", () => {
+  const checksOf = (host: string, to: string | null) => [
+    { controlId: "DS-DNS-01", evidence: { addressClass: "public", aRecordCount: host === "example.org" ? 1 : 4, aaaaRecordCount: 0 } },
+    { controlId: "DS-TLS-01", evidence: { protocol: "TLSv1.3", certificateValid: true, hostnameMatches: true, tls10Accepted: false } },
+    { controlId: "DS-HTTP-01", method: "GET", evidence: {
+      statusCode: 200, redirectedToHttps: false, finalScheme: "https",
+      ...(to === null ? {} : { requestedHostname: host, finalHostname: to, redirectStatusCode: 301, redirectFromHostname: host, redirectToHostname: to }),
+    } },
+    { controlId: "DS-HDR-01", evidence: { finalScheme: "https", hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: true } },
+  ];
+  async function measure(to: string | null, options: { headersFrom?: string; finalFails?: boolean } = {}) {
+    const calls: { hostname: string; phases: boolean }[] = [];
+    const runner: PublicAuditTransportRunnerV2 = {
+      execute: async (job, signal, onNetworkPhase) => {
+        calls.push({ hostname: job.hostname, phases: onNetworkPhase !== undefined });
+        const first = job.hostname === CLAIM.hostname;
+        if (!first && options.finalFails === true) throw new Error("executor_failed");
+        const result = {
+          checks: checksOf(job.hostname, first ? to : null) as never,
+          transportHeadersV2: { headersResponseHostname: options.headersFrom ?? (first ? to ?? job.hostname : job.hostname), headersResponseStatusCode: 200 },
+        };
+        return onNetworkPhase === undefined ? result : withNetworkPhases(async () => result)(job, signal, onNetworkPhase);
+      },
+    };
+    const stage = createPublicAuditV2NetworkStage({
+      runner, now: () => new Date("2026-12-22T10:00:00.000Z"), createId: () => "5f0f3c0e-7f7b-4a57-9d2e-0c5f1b6a9e11",
+    });
+    const measurement = await stage.measure(CLAIM, new AbortController().signal, createPublicAuditV2ProgressSequence(recorder().sink));
+    return { calls, capture: (measurement as { capture: { finalHost?: unknown } }).capture };
+  }
+
+  it("con salto a www mide también el destino, por el mismo ejecutor aislado y sin repetir las fases", async () => {
+    const { calls, capture } = await measure("www.example.org");
+
+    expect(calls).toEqual([{ hostname: "example.org", phases: true }, { hostname: "www.example.org", phases: false }]);
+    // Sin las versiones TLS del destino: el hallazgo de protocolos obsoletos sigue siendo el del nombre pedido.
+    expect(capture.finalHost).toEqual({
+      hostname: "www.example.org",
+      dns: { state: "observed", evidence: { aRecordCount: 4, aaaaRecordCount: 0, addressClass: "all_public" } },
+      tls: { state: "observed", evidence: { protocol: "TLSv1.3", certificate: "valid", hostnameMatch: "match" } },
+    });
+  });
+
+  it.each([
+    ["sin salto", null, {}],
+    ["con las cabeceras de otro host", "www.example.org", { headersFrom: "example.org" }],
+    ["con salto a otro sitio", "www.other.net", {}],
+  ] as const)("%s no hay segunda medición", async (_name, to, options) => {
+    const { calls, capture } = await measure(to, options);
+
+    expect(calls).toHaveLength(1);
+    expect(capture.finalHost).toBeUndefined();
+  });
+
+  it("si la medición del destino falla, el análisis sigue sin ella", async () => {
+    const { calls, capture } = await measure("www.example.org", { finalFails: true });
+
+    expect(calls).toHaveLength(2);
+    expect(capture.finalHost).toBeUndefined();
+  });
+});
