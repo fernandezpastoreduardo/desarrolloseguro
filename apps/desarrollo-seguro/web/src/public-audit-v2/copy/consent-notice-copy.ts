@@ -21,7 +21,7 @@ export const CONSENT_NOTICE_COPY = {
   appeared: (seconds: string) => `Apareció a los ${seconds} segundos`,
   withoutScrolling: " y se veía sin desplazarse.",
   needsScrolling: " y hacía falta desplazarse para verlo.",
-  none: (seconds: string) => `No vimos ningún aviso en ${seconds} segundos.`,
+  none: (seconds: string) => `No se observó ningún aviso durante los primeros ${seconds} segundos de esta carga.`,
   undetermined: "No pudimos determinar si había un aviso al entrar.",
   undeterminedDisagree: "No pudimos determinar si había un aviso al entrar: las dos cargas no coincidieron.",
 } as const;
@@ -29,8 +29,8 @@ export const CONSENT_NOTICE_COPY = {
 /** Lectura de los botones del primer paso (textos PROVISIONALES, pendientes del abogado; solo describen lo visto). */
 export const CONSENT_NOTICE_OFFER_COPY = {
   buttons: (labels: string) => `Los botones del primer paso decían: ${labels}.`,
-  declaredPartners: (count: number) => `El aviso declaraba ${count} socios.`,
-  payToReject: "Para rechazar en el primer paso hay que pagar.",
+  declaredPartners: (count: number) => `El aviso o gestor de consentimiento declaraba ${count} socios.`,
+  payToReject: "El aviso mostraba una alternativa de pago para rechazar en el primer paso.",
   rejectPerPurpose: "Se puede rechazar finalidad por finalidad dentro de Configurar.",
 } as const;
 

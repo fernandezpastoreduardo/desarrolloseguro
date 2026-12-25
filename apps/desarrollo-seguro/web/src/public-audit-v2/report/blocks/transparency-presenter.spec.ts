@@ -155,3 +155,10 @@ describe("presentador de Transparencia: sin cobertura suficiente", () => {
     expect(model.unmeasured).toHaveLength(12);
   });
 });
+
+describe("presentador de Transparencia: política no localizada (dictamen 52)", () => {
+  it("los dos literales, según se leyeran o no los textos legales", () => {
+    expect(copy.TRANSPARENCY_SIGNAL_TEXTS["TR-A1"](false)).toBe("No hemos encontrado en la portada un enlace a una política de privacidad durante la observación.");
+    expect(copy.TRANSPARENCY_SIGNAL_TEXTS["TR-A1"](true)).toBe("Los textos legales enlazados desde la portada no incluyen un apartado de privacidad que hayamos podido reconocer durante el análisis.");
+  });
+});

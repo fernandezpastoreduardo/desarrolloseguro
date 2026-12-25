@@ -252,7 +252,7 @@ PROVISIONALES, sin dictamen. En la etapa de consentimiento, tras el texto del mo
 - «Al menos una clave con nombre de preferencia sigue sin reconocerse: cambió entre las dos cargas o no se pudo comparar.»
 - «Al menos una clave es una preferencia de la web, según lo observado: valor de una lista cerrada de preferencias, sin identificador, visible en la página e igual en las dos cargas.»
 - «Esa preferencia está en el almacenamiento del navegador y no se observó en ninguna petición.»
-- «Esa preferencia es una cookie: se envía al propio sitio, como todas las cookies, y no se observó enviada a terceros.»
+- «Esa preferencia es una cookie: se envía al dominio que la instaló; no se observó que se enviara a terceros.» (dictamen 52)
 - «Esa preferencia se guarda en el almacenamiento local, sin caducidad.»
 - «Esa preferencia se conserva mientras dura la sesión del navegador.»
 - «Esa preferencia se guarda en una cookie que caduca en un año o antes.»
@@ -271,8 +271,8 @@ Del dictamen 43 (literales recibidos de la central, sin cambios):
 Provisionales:
 
 - «Se detectaron indicios de un aviso; no se localizaron opciones para elegir.» (aprobada como provisional), seguida de «No se han identificado tecnologías sujetas a consentimiento. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.»
-- «Observamos una preferencia de la web, que no identifica a nadie.» (preferencia junto a otras claves)
-- «Se detectaron claves que atribuimos a reCAPTCHA, de Google, un servicio que según su proveedor se usa contra abusos.»
+- «Observamos una preferencia de la web; no se observó que identificara directamente al usuario ni que se enviara a terceros.» (dictamen 52) (preferencia junto a otras claves)
+- «Se detectaron claves que atribuimos a reCAPTCHA, de Google, un servicio que, según la documentación del proveedor, se utiliza para prevenir abusos.» (dictamen 52)
 
 Preguntas: ¿está reCAPTCHA exenta? ¿Vale seguir el enlace de privacidad como información sobre cookies si solo menciona «cookies»?
 
@@ -295,7 +295,7 @@ Aparecen en el bloque «Qué pasó antes y después de elegir». Solo describen 
 | CN-1 | Aviso visible con opciones | Al entrar se veía un aviso con las opciones aceptar, rechazar y configurar. Apareció a los 1,2 segundos y se veía sin desplazarse. |
 | CN-2 | Aviso visible sin opciones reconocibles | Al entrar se veía un aviso de cookies, sin opciones que pudiéramos reconocer. … |
 | CN-3 | Aviso que exige desplazarse | … y hacía falta desplazarse para verlo. |
-| CN-4 | No se vio aviso | No vimos ningún aviso en N segundos. |
+| CN-4 | No se vio aviso | No se observó ningún aviso durante los primeros N segundos de esta carga. (dictamen 52) |
 | CN-5 | No determinado | No pudimos determinar si había un aviso al entrar. |
 | CN-6 | No determinado por cargas discordantes | No pudimos determinar si había un aviso al entrar: las dos cargas no coincidieron. |
 | CN-7 | Orden: cookies después / antes del aviso | Las cookies de seguimiento aparecieron después (antes) de que el aviso fuera visible. |
@@ -330,7 +330,7 @@ Aparecen junto a las frases CN-1 a CN-8. Solo describen lo visto en el primer pa
 |---|---|---|
 | OF-1 | Se leyeron botones del primer paso | Los botones del primer paso decían: «Pagar y rechazar», «Aceptar todas», «Configurar». |
 | OF-2 | El aviso declara un número de socios | El aviso declaraba 889 socios. |
-| OF-3 | El primer paso ofrece pagar y no rechazar | Para rechazar en el primer paso hay que pagar. |
+| OF-3 | El primer paso ofrece pagar y no rechazar | El aviso mostraba una alternativa de pago para rechazar en el primer paso. (dictamen 52) |
 | OF-4 | Solo si se vio que Configurar permite rechazar por finalidad | Se puede rechazar finalidad por finalidad dentro de Configurar. |
 
 ## Imagen recortada de la primera capa (VISUAL, 2026-12-25)
@@ -383,5 +383,5 @@ confirmada por el desarrollador.
 | Id | Dónde | Texto | Estado |
 | --- | --- | --- | --- |
 | TRA1-1 | `web/src/public-audit-v2/copy/transparency-copy.ts`, título de la señal | Política de privacidad no localizada | Provisional. |
-| TRA1-2 | Ídem, sin ningún enlace legal ni de cookies en la portada | No hemos encontrado en la portada un enlace a la política de privacidad. | Provisional (texto de la central). |
-| TRA1-3 | Ídem, con textos legales leídos sin apartado de privacidad | Los textos legales enlazados en la portada no incluyen un apartado de privacidad que hayamos podido reconocer. | Provisional (texto de la central). |
+| TRA1-2 | Ídem, sin ningún enlace legal ni de cookies en la portada | No hemos encontrado en la portada un enlace a una política de privacidad durante la observación. | Literal del dictamen 52. |
+| TRA1-3 | Ídem, con textos legales leídos sin apartado de privacidad | Los textos legales enlazados desde la portada no incluyen un apartado de privacidad que hayamos podido reconocer durante el análisis. | Literal del dictamen 52. |

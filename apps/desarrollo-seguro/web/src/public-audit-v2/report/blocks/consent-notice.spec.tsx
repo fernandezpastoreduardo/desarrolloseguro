@@ -40,11 +40,11 @@ describe("aviso de consentimiento visible al entrar (frases llanas)", () => {
     expect(model.sentences[1]).toBe("Las cookies de seguimiento aparecieron antes de que el aviso fuera visible.");
   });
 
-  it("sin aviso: «No vimos ningún aviso en N segundos»", () => {
+  it("sin aviso: «No se observó ningún aviso durante los primeros N segundos de esta carga»", () => {
     const model = buildConsentNoticeModel(reportWith({
       ...base, visible: "no", appearedAfterMs: null, visibleWithoutScrolling: null, options: [], trackingOrder: "tracking_without_notice",
     }))!;
-    expect(model.sentences[0]).toBe("No vimos ningún aviso en 6 segundos.");
+    expect(model.sentences[0]).toBe("No se observó ningún aviso durante los primeros 6 segundos de esta carga.");
   });
 
   it("no determinado, con y sin discordancia de cargas, sin frase de orden", () => {
@@ -69,8 +69,8 @@ describe("aviso de consentimiento visible al entrar (frases llanas)", () => {
     expect(model.sentences).toEqual([
       expect.stringContaining("Al entrar se veía un aviso con las opciones aceptar, configurar y pagar."),
       "Los botones del primer paso decían: «Pagar y rechazar», «Aceptar todas», «Configurar».",
-      "El aviso declaraba 889 socios.",
-      "Para rechazar en el primer paso hay que pagar.",
+      "El aviso o gestor de consentimiento declaraba 889 socios.",
+      "El aviso mostraba una alternativa de pago para rechazar en el primer paso.",
       "No vimos cookies de seguimiento al entrar.",
     ]);
     const { container } = render(<ConsentJourneyBlock report={reportWith({ ...base, options: ["accept", "configure", "pay"], buttons: [{ option: "pay", label: "Pagar y rechazar" }, { option: "accept", label: "Aceptar todas" }, { option: "configure", label: "Configurar" }], declaredPartners: 889 })} />);
@@ -80,9 +80,9 @@ describe("aviso de consentimiento visible al entrar (frases llanas)", () => {
   it("«Se puede rechazar finalidad por finalidad» solo cuando se vio; sin pago no hay frase de pago", () => {
     const withReject = buildConsentNoticeModel(reportWith({ ...base, purposeRejectInConfigure: true }))!;
     expect(withReject.sentences).toContain("Se puede rechazar finalidad por finalidad dentro de Configurar.");
-    expect(withReject.sentences.join(" ")).not.toContain("hay que pagar");
+    expect(withReject.sentences.join(" ")).not.toContain("alternativa de pago");
     const unseen = buildConsentNoticeModel(reportWith({ ...base, options: ["accept", "configure", "pay"] }))!;
     expect(unseen.sentences.join(" ")).not.toContain("finalidad por finalidad");
-    expect(unseen.sentences).toContain("Para rechazar en el primer paso hay que pagar.");
+    expect(unseen.sentences).toContain("El aviso mostraba una alternativa de pago para rechazar en el primer paso.");
   });
 });
