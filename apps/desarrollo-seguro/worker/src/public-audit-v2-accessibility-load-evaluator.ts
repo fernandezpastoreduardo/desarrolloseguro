@@ -94,13 +94,13 @@ function outcomeOf(
     case "page_title_missing":
       return checkPublicAuditV2AccessibilityPageTitle({ observation, title: snapshot.title });
     case "image_text_alternative_missing":
-      if (snapshot.treeUnavailable === true) return blockedOutcome("element_not_evaluable", variant);
+      if (snapshot.treeUnavailable === true) return blockedOutcome("notice_covering_page", variant);
       return checkPublicAuditV2AccessibilityImageAlternatives({ observation, variant, elements });
     case "form_field_name_missing":
-      if (snapshot.treeUnavailable === true) return blockedOutcome("element_not_evaluable");
+      if (snapshot.treeUnavailable === true) return blockedOutcome("notice_covering_page");
       return checkPublicAuditV2AccessibilityFormFieldNames({ observation, elements });
     case "link_or_button_name_missing":
-      if (snapshot.treeUnavailable === true) return blockedOutcome("element_not_evaluable");
+      if (snapshot.treeUnavailable === true) return blockedOutcome("notice_covering_page");
       return checkPublicAuditV2AccessibilityLinkOrButtonNames({ observation, elements });
     case "viewport_zoom_restricted":
       return checkPublicAuditV2AccessibilityViewportZoom({ observation, viewportMeta: viewportMetaOf(elements) });

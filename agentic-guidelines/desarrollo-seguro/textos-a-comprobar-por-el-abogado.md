@@ -350,3 +350,9 @@ Duda para el abogado:
 
 Estado: plazo provisional de 30 días pendiente de aprobación jurídica; la excepción de la última copia verificada está
 confirmada por el desarrollador.
+
+## Accesibilidad: causa «un aviso cubría la página»
+
+Texto provisional que ve el lector en una comprobación de accesibilidad «No evaluada» cuando un aviso o ventana modal
+limitó la lectura: «No se pudo evaluar porque un aviso o ventana emergente cubría la página y limitó la lectura de sus
+elementos.» Solo describe lo observado; no afecta a la nota (accesibilidad pesa cero). Pendiente de aprobación jurídica.
