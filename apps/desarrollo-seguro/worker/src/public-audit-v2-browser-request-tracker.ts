@@ -1,3 +1,4 @@
+import { isThirdPartyPrivacyHost } from "@desarrolloseguro/core";
 import type { Page, Request, Response } from "playwright";
 import {
   MAX_OBSERVATION_RECEIVED_BYTES,
@@ -141,7 +142,7 @@ export class ThirdPartyRequestTracker {
       this.counter.discardedEntries += 1;
       return;
     }
-    if (hostname === this.requestedHostname) return;
+    if (!isThirdPartyPrivacyHost(this.requestedHostname, hostname)) return;
     if (this.ownHostnames.has(hostname)) {
       this.counter.discardedEntries += 1;
       return;

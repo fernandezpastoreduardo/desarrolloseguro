@@ -1028,7 +1028,7 @@ describe("observePublicAuditV2BeforeChoice hostile and edge inputs", () => {
     const result = await observe(harness);
     expect(result.status).toBe("observed");
     expect(result.thirdPartyRequests.map(({ hostname }) => hostname)).not.toContain("www.example.es");
-    expect(result.discardedEntries).toBe(1);
+    expect(result.discardedEntries).toBe(0);
   });
 
   it("still lists a real third-party host when the page redirects to another host", async () => {

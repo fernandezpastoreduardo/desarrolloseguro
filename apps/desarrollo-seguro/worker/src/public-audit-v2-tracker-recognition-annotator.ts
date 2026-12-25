@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { PublicAuditCaptureDeterministicFactsV2, PublicAuditIdentifierTransmissionV1 } from "@desarrolloseguro/core";
-import { parsePublicAuditIdentifierTransmissionV1 } from "@desarrolloseguro/core";
+import { isThirdPartyPrivacyHost, parsePublicAuditIdentifierTransmissionV1 } from "@desarrolloseguro/core";
 import {
   createPrivacyTrackerCatalog,
   PRIVACY_TRACKER_CURATED_V1,
@@ -13,7 +13,7 @@ import type { PublicAuditV2AfterReject, PublicAuditV2BrowserObservation } from "
 
 /**
  * Anota la observación pasiva de navegador con los hechos del contrato V2 (E4-1c):
- * `firstParty` (dominio exacto igual al sitio) y `recognition` (catálogo de rastreadores).
+ * `firstParty` (mismo sitio: criterio de `isThirdPartyPrivacyHost`) y `recognition` (catálogo de rastreadores).
  * Especificación: agentic-guidelines/desarrollo-seguro/public-audit-v2-browser-before-choice-facts.md
  *
  * No observa nada: solo clasifica lo ya observado. Los valores de cookies y almacenamiento nunca llegan aquí.
@@ -126,7 +126,7 @@ export function annotateBrowserObservationWithRecognition(
       sameSite: cookie.sameSite,
       session: cookie.session,
       setBy: cookie.setBy,
-      firstParty: cookie.domain === siteHostname,
+      firstParty: !isThirdPartyPrivacyHost(siteHostname, cookie.domain),
       recognition: cookieRecognition(cookie, siteHostname, catalog),
       observedAt,
     })),

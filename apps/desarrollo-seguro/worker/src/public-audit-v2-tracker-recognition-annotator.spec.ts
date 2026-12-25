@@ -101,6 +101,14 @@ describe("annotateBrowserObservationWithRecognition", () => {
     expect(result.cookies[1]).toMatchObject({ firstParty: true, recognition: null });
   });
 
+  it("treats www. and subdomains of the site as first-party for cookies, and keeps real third parties", () => {
+    const result = annotateBrowserObservationWithRecognition(observation({
+      cookies: [cookie("sid", `www.${SITE}`), cookie("sid2", `cdnstatic.${SITE}`), cookie("_sad", "ads.example.net")],
+    }), SITE, SYNTHETIC_CATALOG);
+    expect(result.cookies.map((c) => c.firstParty)).toEqual([true, true, false]);
+    expect(result.cookies[2].recognition).toMatchObject({ providerId: "synthetic-ads" });
+  });
+
   it("annotates web storage by its origin host and keeps the key name without recognition when the host is unknown", () => {
     const result = annotateBrowserObservationWithRecognition(observation({
       webStorage: [
