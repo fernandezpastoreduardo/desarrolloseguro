@@ -129,7 +129,8 @@ function privacyLegalVerdict(
   }
   if (id === "L3") return noNoticeVerdict(input);
   if (!input.measured[id]) return NOT_EVALUATED;
-  if (groups.length === 0) return PASSED;
+  // Con un tercero colgado la carga no terminó: no haber visto un hecho no lo descarta (spec del tercero colgado, §2.4).
+  if (groups.length === 0) return input.consentStage?.motive === "third_party_unresponsive" ? NOT_EVALUATED : PASSED;
   // Un candidato no es un «superado»; en los controles de apoyo (P2, P4) cuenta como evaluado y se marca (dictamen 37, punto 1).
   return definition.penalizes ? NOT_EVALUATED : { ...PASSED, observation: "candidate" };
 }

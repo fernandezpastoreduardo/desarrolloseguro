@@ -143,6 +143,7 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
   const proxyUrl = deps.proxyUrl;
   let diagnostics: PublicAuditV2BrowserObservationDiagnostic[] = [];
   let observation: PublicAuditV2BrowserObservation;
+  const writePhase = phaseWriterOf(deps, input.requestId);
   try {
     const observeOnce = (afterObserveForRun: PublicAuditV2AfterObserve | undefined) => {
       diagnostics = [];
@@ -153,9 +154,7 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
         timeoutMs: input.budget.timeoutMs,
         signal: new AbortController().signal,
         onDiagnostic: (diagnostic) => runDiagnostics.push(diagnostic),
-        ...(deps.writeProgressLine === undefined ? {} : {
-          onPhase: (event: PublicAuditV2BrowserPhaseEvent) => deps.writeProgressLine?.(serializePublicAuditV2BrowserProgressLine(input.requestId, event)),
-        }),
+        ...(writePhase === undefined ? {} : { onPhase: writePhase }),
         afterObserve: afterObserveForRun,
         ...(cookieless === undefined ? {} : { cookieless }),
         legitimateInterestOptions: input.legitimateInterestOptions === true,
@@ -199,6 +198,25 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
   }
   deps.writeLine(line);
   return PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success;
+}
+
+/**
+ * Escritor de las líneas de progreso de una ejecución. Cada fase se escribe una sola vez: el reintento en carga limpia
+ * recorre las mismas fases y el worker rechaza una secuencia repetida (perdería la observación entera).
+ */
+function phaseWriterOf(
+  deps: PublicAuditV2BrowserExecutorDependencies,
+  requestId: string,
+): ((event: PublicAuditV2BrowserPhaseEvent) => void) | undefined {
+  const write = deps.writeProgressLine;
+  if (write === undefined) return undefined;
+  const written = new Set<string>();
+  return (event) => {
+    const line = serializePublicAuditV2BrowserProgressLine(requestId, event);
+    if (written.has(line)) return;
+    written.add(line);
+    write(line);
+  };
 }
 
 /**

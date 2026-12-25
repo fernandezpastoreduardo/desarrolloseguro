@@ -52,6 +52,17 @@ describe("lista de controles de la nota única", () => {
     });
   });
 
+  it("con un tercero colgado no hay «superado» por ausencia, pero lo acreditado sigue restando", () => {
+    const hung = { status: "indeterminate", motive: "third_party_unresponsive" } as const;
+    const result = build([group("a", "tracker_identifier_before_choice_v1", 25)], {
+      consentStage: hung, consentNotice: undefined,
+    });
+
+    expect(statusOf(result)).toMatchObject({
+      P1: 25, P2: "not_evaluated", P3: "not_evaluated", P4: "not_evaluated", L1: "not_evaluated", L2: "not_evaluated", L3: "not_evaluated",
+    });
+  });
+
   it("no respetar el rechazo resta aparte de las cookies previas, aunque sean las mismas cookies", () => {
     const result = build([
       group("a", "tracker_storage_before_choice_v1", 25),

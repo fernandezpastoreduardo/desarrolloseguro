@@ -16,6 +16,9 @@ import {
 } from "@desarrolloseguro/core";
 import type { ScanCheck } from "@desarrolloseguro/persistence";
 import { createPrivacyTrackerSeed } from "./privacy-tracker-seed.js";
+import { createPublicAuditV2BrowserCoordinatorClient } from "./public-audit-v2-browser-coordinator-client.js";
+import { createPublicAuditV2BrowserProcessor } from "./public-audit-v2-browser-processor.js";
+import { parseProcessorResult } from "./public-audit-worker-loop-v2.js";
 import { createPublicAuditV2BrowserProcessorFromCoordinator } from "./public-audit-v2-browser-processor-from-coordinator.js";
 import { runPublicAuditV2PerformanceRun } from "./public-audit-v2-performance-run.js";
 import type { PublicAuditV2BrowserCoordinatorExchange } from "./public-audit-v2-browser-coordinator-exchange.js";
@@ -66,6 +69,8 @@ const SHORT_TIMEOUT_MS = 8_000;
 /** Respuesta de la petición tardía: cerrada 800 ms después de `load` (la petición sale a los 300 ms). */
 const LATE_RESPONSE_MS = 500;
 const LATE_REQUEST_DELAY_MS = 300;
+/** Espera corta para dar por colgado a un tercero en el banco (en producción, 10 s). */
+const HUNG_AFTER_MS = 1_500;
 const PIXEL = Buffer.from("GIF89a");
 const CAUSAL = createPublicAuditCausalValidationV1();
 const chromiumAvailable = existsSync(chromium.executablePath());
@@ -108,9 +113,17 @@ type Trace = {
   performanceInputLine?: string; performanceOutputLine?: string;
 };
 /** Comportamiento de la portada de fixture: cada modo prepara un caso del recorrido. */
-type FixtureMode = "complete" | "hanging_third_party" | "server_error" | "late_request" | "blocked_post";
+type FixtureMode = "complete" | "hanging_third_party" | "server_error" | "late_request" | "blocked_post" | HungMode;
+/** Banco del tercero colgado (`public-audit-v2-third-party-hung.md`, §5.1 y §5.2): un script asíncrono que no responde. */
+type HungMode = keyof typeof HUNG_SCRIPT_HOSTS;
+const HUNG_SCRIPT_HOSTS = {
+  hung_consent_manager: "cmp.consent-manager.example.org",
+  hung_advertising: "ads.network.example.org",
+  hung_first_request_only: "tags.slow-once.example.org",
+  hung_own_site: "scan-fixture.example.net",
+} as const;
 /** Valores cortos inyectados en la observación; el presupuesto de contrato sigue siendo el de producción. */
-type Timing = { timeoutMs?: number; quietMaxWaitMs?: number };
+type Timing = { timeoutMs?: number; quietMaxWaitMs?: number; hungThirdPartyAfterMs?: number };
 
 describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browser wiring: end-to-end without Docker", () => {
   let certificateDirectory: string;
@@ -142,6 +155,7 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
    * las peticiones que dispara; el píxel de terceros fija siempre una cookie de seguimiento.
    */
   async function startFixture(mode: FixtureMode): Promise<number> {
+    let scriptRequests = 0;
     const fixture = createHttpsServer(certificate, (request, response) => {
       const path = new URL(request.url ?? "/", "https://fixture.invalid").pathname;
       if (path === "/pixel.gif") {
@@ -150,6 +164,13 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
           "set-cookie": `_sa=${SECRET_TRACKER_COOKIE}; Path=/; Secure; SameSite=None`,
         });
         response.end(PIXEL);
+        return;
+      }
+      if (path === "/tag.js") {
+        scriptRequests += 1;
+        if (mode !== "hung_first_request_only" || scriptRequests === 1) return;
+        response.writeHead(200, { "content-type": "application/javascript" });
+        response.end("");
         return;
       }
       if (path === "/hang") return; // Nunca responde: la petición queda abierta hasta cerrar el fixture.
@@ -546,6 +567,78 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
     });
   });
 
+  /**
+   * Banco local de `public-audit-v2-third-party-hung.md` (§5.1 y §5.2): Chromium, ejecutor, cliente del coordinador,
+   * procesador (con las dos cargas de consentimiento y el paso de rechazo), agregado, contrato del worker y parser de core.
+   * Sustituto añadido: la lectura de la política de cookies responde «no encontrada» (la real resuelve DNS público).
+   */
+  async function runHungCase(mode: HungMode) {
+    const trace: Trace = { proxiedHosts: [] };
+    const fixturePort = await startFixture(mode);
+    const proxyPort = await startTunnelProxy(fixturePort, trace);
+    vi.stubEnv("DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED", "true");
+    const client = createPublicAuditV2BrowserCoordinatorClient({
+      exchange: coordinatorExchange(`http://127.0.0.1:${proxyPort}`, trace, {
+        timeoutMs: SHORT_TIMEOUT_MS, quietMaxWaitMs: QUIET_MAX_WAIT_MS, hungThirdPartyAfterMs: HUNG_AFTER_MS,
+      }),
+    });
+    const processor = createPublicAuditV2BrowserProcessor({
+      runner: { execute: vi.fn(networkRunner(GOOD_NETWORK)) } as never, catalog: CATALOG, onProgress: vi.fn(),
+      afterReject: true, cookieless: true, consentStage: true,
+      observeBeforeChoice: (url, signal, options) => client.observe(url, signal, options),
+      readCookiePolicy: (async () => ({ status: "not_read", reason: "not_found" })) as never,
+    });
+    const result = await processor.execute(CLAIM, new AbortController().signal);
+    vi.unstubAllEnvs();
+    if (result.outcome === "failed") throw new Error(`failed: ${stageReport(trace, result)}`);
+    const run = result.run as unknown as PublicAuditRunV2;
+    const published = parsePublicAuditPublishedReportV2(result.report, {
+      run, causalRuleRefs: CAUSAL.causalRuleRefs, validateCausalGroup: CAUSAL.validateCausalGroup,
+    });
+    expect(parseProcessorResult(result, { ...CLAIM, jobId: CLAIM.analysisId } as never)).not.toBeNull();
+    const report = published as unknown as {
+      status: string; consentStage: { status: string; motive: string; unresponsiveThirdParties?: string[] };
+      consentNotice: { visible: string }; score: { appliedCap: unknown; controls: Array<{ controlId: string; status: string }> };
+    };
+    const statusOf = (id: string) => report.score.controls.find(({ controlId }) => controlId === id)?.status;
+    return { report, statusOf, outcome: result.outcome };
+  }
+
+  it.each(["hung_consent_manager", "hung_advertising"] as const)(
+    "%s: el informe termina y nombra al tercero, sin tope ni superados por ausencia",
+    { timeout: 240_000 },
+    async (mode) => {
+      const { report, statusOf, outcome } = await runHungCase(mode);
+
+      expect(outcome).toBe("ready_for_persistence");
+      expect(report.status).toBe("complete");
+      expect(report.consentStage).toEqual({
+        status: "indeterminate", motive: "third_party_unresponsive", unresponsiveThirdParties: [HUNG_SCRIPT_HOSTS[mode]],
+      });
+      expect(report.consentNotice.visible).toBe("undetermined");
+      expect(report.score.appliedCap).toBeNull();
+      for (const id of ["P1", "P2", "P3", "P4", "L1", "L2", "L3"]) expect(statusOf(id), id).not.toBe("passed");
+    },
+  );
+
+  it("el tercero que responde al reintento deja una carga normal", { timeout: 240_000 }, async () => {
+    const { report, statusOf } = await runHungCase("hung_first_request_only");
+
+    expect(report.status).toBe("complete");
+    expect(report.consentStage.motive).not.toBe("third_party_unresponsive");
+    expect(report.consentNotice.visible).toBe("no");
+    expect(statusOf("L3")).toBe("failed");
+  });
+
+  it("si lo que cuelga es del propio sitio, sigue siendo carga incompleta y no se nombra a nadie", { timeout: 240_000 }, async () => {
+    const { report, outcome } = await runHungCase("hung_own_site");
+
+    expect(outcome).toBe("incomplete");
+    expect(report.status).toBe("incomplete");
+    // Sin evento `load`, la captura del documento queda además truncada por plazo, y ese motivo tiene precedencia (D3).
+    expect(report.consentStage).toEqual({ status: "indeterminate", motive: "observation_truncated" });
+  });
+
   it("with the performance flag on, the same path ends with two performance rows and their evidence in the published report", { timeout: 240_000 }, async () => {
     const trace: Trace = { proxiedHosts: [] };
     const fixturePort = await startFixture("complete");
@@ -608,15 +701,16 @@ function observationOf(trace: Trace): PublicAuditV2BrowserObservation {
 
 /** Portada de fixture: el píxel de terceros siempre; cada modo añade solo la conducta de su caso. */
 function portadaHtml(mode: FixtureMode): string {
-  const behaviour: Record<FixtureMode, string> = {
+  const behaviour: Record<Exclude<FixtureMode, HungMode>, string> = {
     complete: "",
     server_error: "",
     hanging_third_party: `window.addEventListener("load", () => { void fetch("${TRACKER_URL}/hang?uid=${SECRET_QUERY}"); });`,
     late_request: `window.addEventListener("load", () => { setTimeout(() => { void fetch("${TRACKER_URL}/late"); }, ${LATE_REQUEST_DELAY_MS}); });`,
     blocked_post: `window.addEventListener("load", () => { void fetch("${TRACKER_URL}/collect", { method: "POST", mode: "no-cors", body: "x" }).catch(() => undefined); });`,
   };
+  const hungScript = mode in HUNG_SCRIPT_HOSTS ? `<script async src="https://${HUNG_SCRIPT_HOSTS[mode as HungMode]}/tag.js"></script>` : "";
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Fixture</title></head><body><main><h1>Portada de prueba</h1>
-<script>localStorage.setItem("ds_public_key", "${SECRET_STORAGE}"); sessionStorage.setItem("ds_session_key", "${SECRET_STORAGE}");${behaviour[mode]}</script>
+<script>localStorage.setItem("ds_public_key", "${SECRET_STORAGE}"); sessionStorage.setItem("ds_session_key", "${SECRET_STORAGE}");${behaviour[mode as keyof typeof behaviour] ?? ""}</script>${hungScript}
 <img alt="" src="${TRACKER_URL}/pixel.gif?uid=${SECRET_QUERY}"></main></body></html>`;
 }
 
