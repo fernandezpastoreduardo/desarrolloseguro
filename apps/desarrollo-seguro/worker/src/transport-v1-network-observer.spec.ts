@@ -665,3 +665,38 @@ describe("certificate failure diagnosis", () => {
     expect(unknown.evidence).toEqual({});
   });
 });
+
+describe("sonda TLS y redirecciones: el certificado ya se vio en la primera respuesta", () => {
+  it.each([
+    ["a otra ruta del mismo nombre", "/es/"],
+    ["a la misma portada", `https://${HOSTNAME}/`],
+    ["a otra ruta con consulta", `https://${HOSTNAME}/?lang=es`],
+    ["a HTTP en el mismo nombre", `http://${HOSTNAME}/`],
+    ["a otro nombre", "https://www.example.net/"],
+  ])("una redirección %s no deja el certificado sin medir ni se sigue", async (_name, location) => {
+    const requestFactory: HttpsRequestFactory = vi.fn((options: HttpsOptions, callback) => {
+      const request = new EventEmitter();
+      Object.assign(request, {
+        end() {
+          callback(responseWith(301, { location }, "", String(options.maxVersion ?? "TLSv1.3")));
+          return this;
+        },
+        destroy() {
+          return this;
+        },
+      });
+      return request as unknown as ClientRequest;
+    });
+    const observer = createTransportV1NetworkObserver({
+      diagnosticWriter: vi.fn(), lookupFactory: () => vi.fn(), httpsRequestFactory: requestFactory, probeTlsVersions: true,
+    });
+
+    const result = await observer.observeTls(HOSTNAME, new AbortController().signal);
+
+    expect(result.errorCode).toBeUndefined();
+    expect(result.evidence).toMatchObject({
+      protocol: "TLSv1.3", certificateValid: true, hostnameMatches: true, tls10Accepted: true, tls11Accepted: true,
+    });
+    expect(requestFactory).toHaveBeenCalledTimes(5);
+  });
+});

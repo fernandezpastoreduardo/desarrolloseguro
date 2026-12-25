@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { assemblePublicAuditBaselineAggregateV2 } from "./public-audit-baseline-aggregate-v2.js";
 import type { PublicAuditV2NetworkPhaseEvent } from "./public-audit-v2-network-progress-line.js";
 import { createPublicAuditV2NetworkStage, type PublicAuditTransportRunnerV2 } from "./public-audit-v2-network-stage.js";
 import {
@@ -266,5 +268,58 @@ describe("public audit V2 network stage: DNS y certificado del host final del sa
 
     expect(calls).toHaveLength(2);
     expect(capture.finalHost).toBeUndefined();
+  });
+});
+
+describe("cuándo quedan «No evaluable» el DNS y el certificado (todos los caminos de la red a la observación)", () => {
+  const DNS = { addressClass: "public", aRecordCount: 1, aaaaRecordCount: 0 };
+  const TLS = { protocol: "TLSv1.3", certificateValid: true, hostnameMatches: true };
+  const HTTP = { statusCode: 200, redirectedToHttps: false, finalScheme: "https" };
+  async function statuses(probes: { dns?: object; tls?: object; http?: object | null }) {
+    const checks = [
+      { controlId: "DS-DNS-01", evidence: probes.dns ?? DNS },
+      { controlId: "DS-TLS-01", evidence: probes.tls ?? TLS },
+      ...(probes.http === null ? [] : [{ controlId: "DS-HTTP-01", method: "GET", evidence: probes.http ?? HTTP }]),
+      { controlId: "DS-HDR-01", evidence: { finalScheme: "https", hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: true } },
+    ];
+    const stage = createPublicAuditV2NetworkStage({
+      runner: { execute: withNetworkPhases(async () => ({ checks: checks as never })) },
+      now: () => new Date("2026-12-22T10:00:00.000Z"), createId: randomUUID,
+    });
+    const measurement = await stage.measure(CLAIM, new AbortController().signal, createPublicAuditV2ProgressSequence(recorder().sink));
+    const { run } = assemblePublicAuditBaselineAggregateV2({
+      capture: (measurement as { capture: Parameters<typeof assemblePublicAuditBaselineAggregateV2>[0]["capture"] }).capture,
+      reportId: randomUUID(), startedAt: "2026-12-22T10:00:00.000Z", completedAt: "2026-12-22T10:00:10.000Z", createId: randomUUID,
+    });
+    return ["DS-DNS-01", "DS-TLS-01"].map((id) => run.deterministicMeasurements.observations
+      .find(({ controlId, phase }) => controlId === id && phase === "before_consent")?.status);
+  }
+
+  it.each<[string, object | null]>([
+    ["la portada redirige a otra ruta (p. ej. /es/)", { probeErrorCode: "redirect_path_not_allowlisted" }],
+    ["redirige a otro sitio", { probeErrorCode: "redirect_origin_not_allowlisted" }],
+    ["demasiados saltos", { probeErrorCode: "redirect_limit_exceeded" }],
+    ["la petición HTTP agota el tiempo", { probeErrorCode: "request_timeout" }],
+    ["la petición HTTP falla", { probeErrorCode: "http_request_failed" }],
+    ["la respuesta supera el tamaño", { probeErrorCode: "response_size_limit_exceeded" }],
+    ["la web acaba en HTTP sin cifrar", { ...HTTP, finalScheme: "http" }],
+    ["un 5xx que HEAD no confirma", { ...HTTP, statusCode: 503 }],
+    ["la sonda HTTP no deja resultado", null],
+  ])("la sonda HTTP no decide: con %s, DNS y certificado medidos quedan observados", async (_name, http) => {
+    expect(await statuses({ http })).toEqual(["observed", "observed"]);
+  });
+
+  it.each<[string, { dns?: object; tls?: object }, string[]]>([
+    ["el nombre no se resuelve o mezcla direcciones públicas y privadas", { dns: { probeErrorCode: "dns_resolution_failed" } }, ["unknown", "observed"]],
+    ["el DNS no devuelve direcciones", { dns: { ...DNS, aRecordCount: 0 } }, ["unknown", "observed"]],
+    ["el DNS agota el tiempo", { dns: { probeErrorCode: "request_timeout" } }, ["unknown", "observed"]],
+    ["no se puede conectar", { tls: { probeErrorCode: "connection_failed" } }, ["observed", "unknown"]],
+    ["no hay acuerdo TLS (solo versiones antiguas)", { tls: { probeErrorCode: "tls_handshake_failed" } }, ["observed", "unknown"]],
+    ["la petición TLS falla", { tls: { probeErrorCode: "https_request_failed" } }, ["observed", "unknown"]],
+    ["el certificado falla sin causa diagnosticada", { tls: { probeErrorCode: "tls_certificate_invalid" } }, ["observed", "unknown"]],
+    ["el certificado falla con causa diagnosticada", { tls: { probeErrorCode: "tls_certificate_invalid", certificateFailureReason: "expired" } }, ["observed", "observed"]],
+    ["el nombre apunta a direcciones reservadas", { dns: { ...DNS, addressClass: "reserved" } }, ["observed", "observed"]],
+  ])("cada control depende de su propia sonda: %s", async (_name, probes, expected) => {
+    expect(await statuses(probes)).toEqual(expected);
   });
 });

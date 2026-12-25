@@ -72,7 +72,7 @@ export function projectPublicAuditDeterministicMeasurementsV2(
         const phaseFacts = findPhase(facts, branch, phase);
         const checkpointFact = phaseFacts?.checkpoints.find((row) => row.checkpoint === checkpoint);
         return checkpointFact?.status === "complete" && phaseFacts?.sources[sourceFor(controlId)] === "complete" &&
-          hasCheckpointEvidence(phaseFacts, evidence, controlId, branch, phase, checkpoint);
+          hasCheckpointEvidence(facts.requestedHostname, phaseFacts, evidence, controlId, branch, phase, checkpoint);
       });
       const observationTime = complete
         ? latestEvidenceTime(evidence.filter((row) => refs.includes(row.evidenceRef)))
@@ -100,7 +100,12 @@ export function projectPublicAuditDeterministicMeasurementsV2(
   }
 }
 
+/**
+ * DNS y certificado exigen siempre el nombre pedido y además cada destino observado. No dependen de que la sonda HTTP dejara
+ * eventos: sin ellos, lo medido del nombre pedido sigue contando.
+ */
 function hasCheckpointEvidence(
+  requestedHostname: string,
   phaseFacts: NonNullable<ReturnType<typeof findPhase>>,
   evidence: PublicAuditDeterministicEvidenceV1[],
   control: PublicAuditMeasurementControlV1,
@@ -112,16 +117,17 @@ function hasCheckpointEvidence(
     row.kind === evidenceKind(control) &&
     row.phase === phase && row.branch === branch && row.checkpoint === checkpoint);
   if (control === "DS-DNS-01") {
-    const expected = new Set(phaseFacts.events.filter((event) => event.checkpoint === checkpoint)
-      .flatMap((event) => [event.hostname, ...(event.redirect?.followed ? [event.redirect.toHostname] : [])]));
-    return expected.size > 0 && [...expected].every((hostname) =>
+    const expected = new Set([requestedHostname, ...phaseFacts.events.filter((event) => event.checkpoint === checkpoint)
+      .flatMap((event) => [event.hostname, ...(event.redirect?.followed ? [event.redirect.toHostname] : [])])]);
+    return [...expected].every((hostname) =>
       rows.some((row) => row.kind === "dns" && row.hostname === hostname));
   }
   if (control === "DS-TLS-01") {
-    const expected = new Set(phaseFacts.events.filter((event) => event.checkpoint === checkpoint && event.scheme === "https")
+    const expected = new Set([requestedHostname, ...phaseFacts.events
+      .filter((event) => event.checkpoint === checkpoint && event.scheme === "https")
       .flatMap((event) => [event.hostname, ...(event.redirect?.followed && event.redirect.toScheme === "https"
-        ? [event.redirect.toHostname] : [])]));
-    return expected.size > 0 && [...expected].every((hostname) =>
+        ? [event.redirect.toHostname] : [])])]);
+    return [...expected].every((hostname) =>
       rows.some((row) => row.kind === "tls" && row.hostname === hostname));
   }
   return rows.length > 0;

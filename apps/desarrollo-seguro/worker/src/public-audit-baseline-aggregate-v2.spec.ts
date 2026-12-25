@@ -199,7 +199,8 @@ describe("assemblePublicAuditBaselineAggregateV2", () => {
     const observed = run.deterministicMeasurements.observations
       .filter(({ phase, status }) => phase === "before_consent" && status === "observed").map(({ controlId }) => controlId);
     expect(report.status).toBe("incomplete");
-    expect(observed).toEqual([]);
+    // El nombre se localizó: el control de DNS está observado aunque HTTPS no responda.
+    expect(observed).toEqual(["DS-DNS-01"]);
     expect(run.deterministicMeasurements.evidence.filter(({ kind }) => kind === "dns")).toHaveLength(2);
   });
 });
