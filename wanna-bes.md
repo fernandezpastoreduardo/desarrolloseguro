@@ -494,6 +494,6 @@ informe debe salir como «no ejecutada en esta versión», con estado propio: ni
 cobertura. No afecta a que el informe sea completo ni a la nota. Textos provisionales en
 `agentic-guidelines/desarrollo-seguro/textos-a-comprobar-por-el-abogado.md`.
 
-## Transparencia: datos que un muro de pago declara compartir (2026-12-25)
+## Transparencia: lo declarado frente a lo observado en muros de pago (2026-12-25)
 
-Transparencia: en muros de pago tipo heraldo.es, listar los datos que el propio sitio declara que se comparten si se pulsa Aceptar. Fase posterior: contrastarlo con lo observable tras aceptar y señalar datos transmitidos que no se declaran (requiere que el analizador pulse Aceptar, hoy retirado de la V2). Requisitos sin tomar.
+Transparencia: comparar lo que el sitio declara que comparte con lo observado antes de elegir y, sumado a ello, con lo observado tras pulsar «Aceptar» las cookies en el muro de pago (dominio de ejemplo: heraldo.es). Requiere que el analizador pulse Aceptar, hoy retirado de la V2. Requisitos sin tomar.
