@@ -109,14 +109,14 @@ describe("report retention scheduler", () => {
     });
 
     await vi.waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
-    expect(query).toHaveBeenCalledTimes(3);
+    expect(query).toHaveBeenCalledTimes(4);
     expect(onSuccess).toHaveBeenCalledWith("retention_cycle_completed", 0);
     await vi.advanceTimersByTimeAsync(RETENTION_INTERVAL_MS);
-    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(6));
+    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(8));
 
     controller.abort();
     await scheduler;
-    expect(query).toHaveBeenCalledTimes(6);
+    expect(query).toHaveBeenCalledTimes(8);
   });
 
   it("keeps running after a safe failure report and exits promptly on abort", async () => {
@@ -136,7 +136,7 @@ describe("report retention scheduler", () => {
     await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
     expect(onError).toHaveBeenCalledWith("retention_cycle_failed");
     await vi.advanceTimersByTimeAsync(RETENTION_INTERVAL_MS);
-    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(6));
+    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(8));
 
     controller.abort();
     await scheduler;
@@ -289,3 +289,24 @@ function generateCertificateAuthority(certificatePath: string): void {
     { stdio: "ignore" },
   );
 }
+
+describe("stale domain purge", () => {
+  it("purges in batches of 500 until a short batch, with a one-minute margin over 30 days", async () => {
+    const { runStaleDomainPurge, STALE_DOMAIN_BATCH, STALE_DOMAIN_WINDOW_MS } = await import("./retention-scheduler.js");
+    const now = new Date("2026-11-10T12:00:00.000Z");
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [{ deleted_rows: STALE_DOMAIN_BATCH }] })
+      .mockResolvedValueOnce({ rows: [{ deleted_rows: 7 }] });
+    await expect(runStaleDomainPurge({ query }, () => now)).resolves.toBe(STALE_DOMAIN_BATCH + 7);
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.ds_purge_stale_domains($1, $2) AS deleted_rows",
+      [new Date(now.getTime() - STALE_DOMAIN_WINDOW_MS - 60_000), STALE_DOMAIN_BATCH],
+    );
+  });
+
+  it("rejects an invalid count", async () => {
+    const { runStaleDomainPurge } = await import("./retention-scheduler.js");
+    await expect(runStaleDomainPurge({ query: vi.fn().mockResolvedValue({ rows: [{ deleted_rows: "x" }] }) })).rejects.toThrow();
+  });
+});

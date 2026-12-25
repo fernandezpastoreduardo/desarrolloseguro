@@ -18,6 +18,7 @@ import {
   type PublicReportHistoryEntry,
 } from "./public-scan.service.js";
 import { PublicScanRateLimitGuard } from "./public-scan-rate-limit.js";
+import { PublicScanJsonBodyGuard } from "./public-scan-json-body.guard.js";
 
 const CACHE_CONTROL_NO_STORE = "no-store";
 
@@ -37,6 +38,7 @@ export class PublicScanController {
   }
 
   @Post("domains/:hostname/analysis-requests")
+  @UseGuards(PublicScanJsonBodyGuard)
   @HttpCode(HttpStatus.ACCEPTED)
   @Header("Cache-Control", CACHE_CONTROL_NO_STORE)
   requestAnalysis(

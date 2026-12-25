@@ -114,6 +114,21 @@ describe("loadJob", () => {
   });
 });
 
+describe("análisis pendientes por origen (429)", () => {
+  it("reads the pending count from the body and tells the user plainly, without a Retry-After promise", async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response('{"message":"too_many_pending_analyses","pending":4}', { status: 429 }));
+    const error = await createPublicAuditV2AdmissionApi(fetchImpl).requestAnalysis("example.org").catch((value: unknown) => value);
+    expect(error).toMatchObject({ code: "too_many_pending", status: 429, pending: 4 });
+    expect(describeAdmissionError(error)).toBe("Ya tienes 4 análisis en marcha. Podrás pedir otro cuando termine uno de ellos.");
+  });
+
+  it("ignores an implausible pending count", async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response('{"message":"too_many_pending_analyses","pending":-3}', { status: 429 }));
+    const error = await createPublicAuditV2AdmissionApi(fetchImpl).requestAnalysis("example.org").catch((value: unknown) => value);
+    expect(describeAdmissionError(error)).toBe("Ya tienes varios análisis en marcha. Podrás pedir otro cuando termine uno de ellos.");
+  });
+});
+
 describe("límite de solicitudes (429)", () => {
   const messageFor = async (headers: Record<string, string>): Promise<string> => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response('{"message":"rate_limited"}', { status: 429, headers }));

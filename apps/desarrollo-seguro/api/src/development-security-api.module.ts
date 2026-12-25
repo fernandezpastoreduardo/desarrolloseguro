@@ -24,6 +24,7 @@ import { PUBLIC_AUDIT_V2_REPORT_READER } from "./public-audit-read-v2/public-aud
 import { PostgresPublicAuditV2ReportReader } from "./public-audit-read-v2/public-audit-v2-postgres-reader.js";
 import { resolvePublicAuditV2ReadEnabled } from "./public-audit-read-v2/public-audit-v2-read-config.js";
 import { PublicAuditV2AdmissionController } from "./public-audit-admission-v2/public-audit-v2-admission.controller.js";
+import { PublicAuditV2PendingQuota } from "./public-audit-admission-v2/public-audit-v2-pending-quota.js";
 import { PublicAuditV2AdmissionService } from "./public-audit-admission-v2/public-audit-v2-admission.service.js";
 import { resolvePublicAuditV2AdmissionEnabled } from "./public-audit-admission-v2/public-audit-v2-admission-config.js";
 import {
@@ -154,5 +155,6 @@ function publicAuditV2AdmissionProviders(): Provider[] {
         new PostgresPublicAuditV2JobReader(database.pool),
     },
     PublicAuditV2AdmissionService,
+    PublicAuditV2PendingQuota,
   ];
 }

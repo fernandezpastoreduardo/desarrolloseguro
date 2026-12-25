@@ -9,6 +9,8 @@ const describePostgres = isSafePostgresTestTarget(ADMIN_DATABASE_URL, process.en
   ? describe
   : describe.skip;
 const MIGRATION_101 = new URL("../migrations/101_public_audit_recent_report_gate.sql", import.meta.url);
+// Reaplicar la 101 sustituye la función por su versión antigua: la 103 (que la redefine con todas las reglas) se repone siempre.
+const MIGRATION_103 = new URL("../migrations/103_public_audit_admission_hardening.sql", import.meta.url);
 
 function runtimeUrl(): string {
   if (!ADMIN_DATABASE_URL) throw new Error("DS_TEST_DATABASE_URL_required");
@@ -176,10 +178,14 @@ describePostgres.sequential("public audit V2 recent report gate PostgreSQL (migr
 
   it("aplicar la migración 101 dos veces mantiene la función", async () => {
     const sql = readFileSync(MIGRATION_101, "utf8");
-    await admin.query(sql);
-    await admin.query(sql);
-    const hostname = newHostname();
-    await seedDomain(hostname);
-    expect((await enqueue(hostname)).outcome).toBe("queued");
+    try {
+      await admin.query(sql);
+      await admin.query(sql);
+      const hostname = newHostname();
+      await seedDomain(hostname);
+      expect((await enqueue(hostname)).outcome).toBe("queued");
+    } finally {
+      await admin.query(readFileSync(MIGRATION_103, "utf8"));
+    }
   });
 });

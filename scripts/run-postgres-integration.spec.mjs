@@ -22,6 +22,8 @@ test("runs provisioner suites separately before restoring runtime roles", () => 
     "scan admission hostname canonicality PostgreSQL",
     "public audit V2 recent report gate PostgreSQL (migración 101)",
     "public audit V2 queue ahead PostgreSQL (migración 102)",
+    "public audit admission hardening PostgreSQL (migración 103)",
+    "public audit stale domain purge PostgreSQL (migración 104)",
   ]);
   assert.notEqual(
     POSTGRES_INTEGRATION_STEPS[2].args,

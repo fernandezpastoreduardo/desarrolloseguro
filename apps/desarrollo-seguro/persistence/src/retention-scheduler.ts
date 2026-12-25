@@ -136,6 +136,32 @@ export async function runFailedJobCategoryPurge(
   return clearedRows;
 }
 
+// Dominios dados de alta por solicitud que a los 30 días siguen sin informe, trabajo ni análisis (p. ej. nombres inventados).
+export const STALE_DOMAIN_WINDOW_MS = 30 * 24 * 60 * 60 * 1_000;
+export const STALE_DOMAIN_BATCH = 500;
+const STALE_DOMAIN_MAX_BATCHES_PER_CYCLE = 20;
+
+export async function runStaleDomainPurge(
+  pool: Pick<Pool, "query">,
+  now: () => Date = () => new Date(),
+): Promise<number> {
+  const cutoff = new Date(now().getTime() - STALE_DOMAIN_WINDOW_MS - FAILED_CATEGORY_BOUNDARY_MARGIN_MS);
+  let total = 0;
+  for (let batch = 0; batch < STALE_DOMAIN_MAX_BATCHES_PER_CYCLE; batch += 1) {
+    const result = await pool.query<{ deleted_rows: unknown }>(
+      "SELECT public.ds_purge_stale_domains($1, $2) AS deleted_rows",
+      [cutoff, STALE_DOMAIN_BATCH],
+    );
+    const deleted = result.rows[0]?.deleted_rows;
+    if (typeof deleted !== "number" || !Number.isSafeInteger(deleted) || deleted < 0) {
+      throw new Error(RETENTION_RESULT_INVALID);
+    }
+    total += deleted;
+    if (deleted < STALE_DOMAIN_BATCH) break;
+  }
+  return total;
+}
+
 export async function runRetentionScheduler(
   pool: Pick<Pool, "query">,
   options: {
@@ -166,6 +192,11 @@ export async function runRetentionScheduler(
     }
     try {
       affectedCount += await runFailedJobCategoryPurge(pool, options.now);
+    } catch {
+      failed = true;
+    }
+    try {
+      affectedCount += await runStaleDomainPurge(pool, options.now);
     } catch {
       failed = true;
     }
