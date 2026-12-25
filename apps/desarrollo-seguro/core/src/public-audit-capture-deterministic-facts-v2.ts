@@ -7,6 +7,10 @@ import {
   type PublicAuditCaptureThirdPartyRequestFactV2,
   type PublicAuditCaptureWebStorageFactV2,
 } from "./public-audit-browser-before-choice-facts-v2.js";
+import {
+  isPublicAuditHeaderPresenceV1, pickPublicAuditHeaderPresenceV1, PUBLIC_AUDIT_HEADER_PRESENCE_KEYS_V1,
+  type PublicAuditHeaderPresenceV1,
+} from "./public-audit-header-presence-v1.js";
 import { presentObsoleteProtocolFieldsV1 } from "./public-audit-tls-obsolete-protocols-v1.js";
 import {
   PUBLIC_AUDIT_HEADERS_OBSERVATION_CAUSES_V2,
@@ -89,7 +93,7 @@ export type PublicAuditCaptureNetworkFactV2 = {
     frameProtection: boolean;
     referrerPolicy: boolean;
     csp: boolean;
-  };
+  } & Partial<PublicAuditHeaderPresenceV1>;
   observedAt: string;
 };
 
@@ -515,15 +519,19 @@ function parseSecurityHeaders(
   statusCode: unknown,
 ): PublicAuditCaptureNetworkFactV2["securityHeaders"] {
   if (input === null) return null;
-  if (!isMainDocument || scheme !== "https" || statusCode === null || !isRecord(input) ||
-      !hasExactKeys(input, ["hsts", "nosniff", "frameProtection", "referrerPolicy", "csp"]) ||
-      Object.values(input).some((value) => typeof value !== "boolean")) invalid();
+  if (!isMainDocument || scheme !== "https" || statusCode === null || !isRecord(input)) invalid();
+  // Los cuatro campos de presencia van juntos o no van (informes anteriores).
+  const presenceKeys = PUBLIC_AUDIT_HEADER_PRESENCE_KEYS_V1.filter((key) => Object.hasOwn(input, key));
+  if (presenceKeys.length !== 0 && (presenceKeys.length !== 4 || !isPublicAuditHeaderPresenceV1(input))) invalid();
+  if (!hasExactKeys(input, ["hsts", "nosniff", "frameProtection", "referrerPolicy", "csp", ...presenceKeys]) ||
+      ["hsts", "nosniff", "frameProtection", "referrerPolicy", "csp"].some((key) => typeof input[key] !== "boolean")) invalid();
   return {
     hsts: input.hsts as boolean,
     nosniff: input.nosniff as boolean,
     frameProtection: input.frameProtection as boolean,
     referrerPolicy: input.referrerPolicy as boolean,
     csp: input.csp as boolean,
+    ...pickPublicAuditHeaderPresenceV1(input),
   };
 }
 

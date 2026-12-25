@@ -49,3 +49,37 @@ export const SESSION_COOKIE_ADVICE_V1 = Object.freeze({
   httpOnly: "Falta el atributo HttpOnly: un script de la página puede leer la cookie. Añádelo al emitirla.",
   sameSite: "Falta el atributo SameSite (o SameSite=None sin Secure): el navegador la envía en peticiones entre sitios. Usa Lax o Strict.",
 });
+
+export type SessionCookieAdviceItemV1 = {
+  readonly name: string;
+  readonly technology: string;
+  /** Atributos que faltan, en el orden fijo de `SESSION_COOKIE_ADVICE_V1`. Nunca vacío. */
+  readonly missing: readonly (keyof typeof SESSION_COOKIE_ADVICE_V1)[];
+};
+
+/**
+ * Qué le falta a cada cookie de sesión reconocida, con el mismo criterio que C6: Secure ausente, HttpOnly ausente y
+ * SameSite ausente (o `None` sin Secure). Una fila por nombre; las cookies sin carencias no aparecen.
+ */
+export function adviseSessionCookiesV1(
+  cookies: readonly { readonly name: string; readonly secure: boolean; readonly httpOnly: boolean; readonly sameSite: string }[],
+): SessionCookieAdviceItemV1[] {
+  const byName = new Map<string, SessionCookieAdviceItemV1>();
+  for (const cookie of cookies) {
+    const recognized = recognizeSessionCookieV1(cookie.name);
+    if (recognized === null) continue;
+    const missing: (keyof typeof SESSION_COOKIE_ADVICE_V1)[] = [];
+    if (!cookie.secure) missing.push("secure");
+    if (!cookie.httpOnly) missing.push("httpOnly");
+    const sameSiteSet = cookie.sameSite === "strict" || cookie.sameSite === "lax" || cookie.sameSite === "none";
+    if (!sameSiteSet || (cookie.sameSite === "none" && !cookie.secure)) missing.push("sameSite");
+    if (missing.length === 0) continue;
+    const previous = byName.get(cookie.name);
+    const merged = new Set([...(previous?.missing ?? []), ...missing]);
+    byName.set(cookie.name, {
+      name: cookie.name, technology: recognized.technology,
+      missing: (["secure", "httpOnly", "sameSite"] as const).filter((key) => merged.has(key)),
+    });
+  }
+  return [...byName.values()];
+}

@@ -57,6 +57,48 @@ function aggregate(input: PublicAuditBaselineCaptureInputV2) {
 }
 
 describe("assemblePublicAuditBaselineAggregateV2", () => {
+  it("attributes headers to the final www response and publishes the real redirect hop", () => {
+    const { run, report } = aggregate(capture({
+      http: { state: "observed", evidence: {
+        statusCode: 301, redirect: { toHostname: "www.example.org", toScheme: "https" }, destinationStatusCode: 200,
+      } },
+      headers: { state: "observed", evidence: {
+        hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: false,
+        responseOrigin: { hostname: "www.example.org", statusCode: 200 },
+      } },
+    }));
+
+    expect(run.redirectChain).toEqual([{ fromHostname: "example.org", toHostname: "www.example.org", statusCode: 301 }]);
+    expect(report).toMatchObject({ finalHostname: "www.example.org", redirectChain: run.redirectChain });
+    const headers = run.deterministicMeasurements.observations.find(({ controlId, phase }) =>
+      controlId === "DS-HDR-01" && phase === "before_consent");
+    expect(headers).toMatchObject({ status: "observed" });
+    const headerRows = report.evidence.filter((row) => row.type === "headers");
+    expect(headerRows.length).toBeGreaterThan(0);
+    for (const row of headerRows) expect(row).toMatchObject({ hostname: "www.example.org", statusCode: 200 });
+  });
+
+  it("publishes the presence of HSTS, Referrer-Policy and CSP with the directive names, and reads reports without it", () => {
+    const withPresence = aggregate(capture({
+      headers: { state: "observed", evidence: {
+        hsts: false, nosniff: true, frameProtection: true, referrerPolicy: false, csp: false,
+        presence: { hstsPresent: true, referrerPolicyPresent: false, cspPresent: true, cspDirectives: "frame-ancestors" },
+      } },
+    }));
+    expect(withPresence.report.evidence.find((row) => row.type === "headers")).toMatchObject({
+      hstsPresent: true, referrerPolicyPresent: false, cspPresent: true, cspDirectives: "frame-ancestors",
+    });
+    const legacy = aggregate(capture());
+    expect(legacy.report.evidence.find((row) => row.type === "headers")).not.toHaveProperty("cspPresent");
+  });
+
+  it("keeps a single document when the redirect was not followed to the same destination", () => {
+    const { run } = aggregate(capture({
+      http: { state: "observed", evidence: { statusCode: 301, redirect: { toHostname: "www.example.org", toScheme: "https" } } },
+    }));
+    expect(run.redirectChain).toEqual([]);
+  });
+
   it("publishes an observed baseline as an incomplete, unscored report with evidence for all four controls", () => {
     const { run, report, captureFacts } = aggregate(capture());
 

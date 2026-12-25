@@ -1,3 +1,4 @@
+import { isThirdPartyPrivacyHost } from "./privacy-policy.js";
 import {
   hasExactKeys,
   isCanonicalHostname,
@@ -150,7 +151,8 @@ function parseCookie(
       !isOneOf(PUBLIC_AUDIT_COOKIE_SAME_SITE_V2, input.sameSite) || typeof input.session !== "boolean" ||
       !isOneOf(PUBLIC_AUDIT_COOKIE_SET_BY_V2, input.setBy) || typeof input.firstParty !== "boolean" ||
       input.observedAt !== observedAt || !isCanonicalUtc(input.observedAt)) invalid();
-  if (input.firstParty !== (input.domain === context.requestedHostname)) invalid();
+  // Mismo sitio = criterio de `isThirdPartyPrivacyHost` (www. y subdominios cuentan como el sitio).
+  if (input.firstParty === isThirdPartyPrivacyHost(context.requestedHostname, input.domain as string)) invalid();
   return {
     name: input.name,
     domain: input.domain as string,

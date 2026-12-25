@@ -163,3 +163,11 @@ navegación bloqueada», «... por tiempo agotado», «... por un fallo de red»
 - Consentimiento: `consentBrowserCauseOf` por categoría y precedencia; agregado con y sin categoría.
 - Recorrido integrado desde el error de la sonda hasta el JSON público (criterio 8).
 - Goldens y fixtures afectados se actualizan en la misma tarea (norma 31).
+
+## Origen de la respuesta de las cabeceras y salto de redirección (2026-12-25)
+
+La sonda `headers` informa del host y del estado de la respuesta HTTPS final de la que salen los valores (`headersResponseHostname`, `headersResponseStatusCode`, solo evidencia V2; el ejecutor V1 los retira antes de sanear). Cuando la sonda HTTP y la de cabeceras siguieron la redirección del mismo sitio hasta el mismo destino, el paquete de captura registra dos eventos del mismo documento (la redirección, sin cabeceras, y la respuesta final con las cabeceras), el hecho de navegación `http_redirect` y, por tanto, `redirectChain` con el salto real (`bigmat.es` a `www.bigmat.es`, 301). Sin origen medido (registros antiguos) o sin destino coincidente, se conserva el comportamiento anterior: un solo evento con la redirección sin seguir.
+
+## Cabeceras en tres estados (2026-12-25)
+
+Las evidencias `headers` pueden llevar, opcionales y siempre juntos, `hstsPresent`, `referrerPolicyPresent`, `cspPresent` y `cspDirectives` (solo nombres de directivas CSP conocidos, nunca valores; ver `public-audit-header-presence-v1.ts` en core). Con el booleano de cumplimiento dan tres estados: no existe (presencia falsa), existe pero no protege (presencia verdadera y booleano falso) y aplicable (booleano verdadero). Sin presencia (informes anteriores) no se afirma «ausente»: se dice que no cumple sin dato de si existe. Las restas de la nota no cambian: siguen saliendo del booleano. Para la CSP se conserva el literal aprobado «no se observó una política CSP aplicable en la respuesta examinada» y se añade que existe una y qué limita; para HSTS y Referrer-Policy, un título propio cuando la cabecera existe. Textos provisionales en `textos-a-comprobar-por-el-abogado.md`.

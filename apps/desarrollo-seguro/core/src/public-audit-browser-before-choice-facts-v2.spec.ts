@@ -146,6 +146,16 @@ describe("public audit browser before-choice facts v2", () => {
     }
   });
 
+  it("treats www. and subdomains of the requested site as first-party and requires the flag to match", () => {
+    const parse = (c: ReturnType<typeof cookie>) => parsePublicAuditBrowserBeforeChoiceFactsV2(
+      { cookies: [c], webStorage: [], thirdPartyRequests: [] }, CONTEXT,
+    ).cookies[0];
+    expect(parse(cookie({ domain: `www.${CONTEXT.requestedHostname}`, firstParty: true })).firstParty).toBe(true);
+    expect(parse(cookie({ domain: `cdn.${CONTEXT.requestedHostname}`, firstParty: true })).firstParty).toBe(true);
+    expect(() => parse(cookie({ domain: `www.${CONTEXT.requestedHostname}`, firstParty: false }))).toThrow();
+    expect(() => parse(cookie({ domain: "static.example.net", firstParty: true }))).toThrow();
+  });
+
   it("rejects duplicated cookie identities and storage identities, but allows repeated request events", () => {
     expect(() => parsePublicAuditBrowserBeforeChoiceFactsV2(
       { cookies: [cookie(), cookie({ httpOnly: true })], webStorage: [], thirdPartyRequests: [] }, CONTEXT,
@@ -155,7 +165,7 @@ describe("public audit browser before-choice facts v2", () => {
     )).toThrow();
 
     expect(parsePublicAuditBrowserBeforeChoiceFactsV2(
-      { cookies: [cookie(), cookie({ domain: "static.example.org", firstParty: false })], webStorage: [], thirdPartyRequests: [] },
+      { cookies: [cookie(), cookie({ domain: "static.example.net", firstParty: false })], webStorage: [], thirdPartyRequests: [] },
       CONTEXT,
     ).cookies).toHaveLength(2);
     expect(parsePublicAuditBrowserBeforeChoiceFactsV2(

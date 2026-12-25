@@ -269,6 +269,19 @@ export function getControlContract(controlId: string): ControlContract | undefin
   return CONTROLS[controlId];
 }
 
+/**
+ * Hechos del observador que solo publica la auditoría V2 (perfil `transport-v1`). El escaneo clásico comparte la sonda
+ * pero no los recibe: la guarda SQL de `ds_check_results` no los admite.
+ */
+const PUBLIC_AUDIT_V2_ONLY_EVIDENCE: Readonly<Record<string, readonly string[]>> = {
+  "DS-TLS-01": ["certificateFailureReason", "tls10Accepted", "tls11Accepted"],
+  "DS-HTTP-01": ["upgradeStatusCode"],
+};
+
+export function isPublicAuditV2OnlyEvidence(controlId: string, field: string): boolean {
+  return PUBLIC_AUDIT_V2_ONLY_EVIDENCE[controlId]?.includes(field) === true;
+}
+
 export function getCanonicalScanPaths(hostname: unknown): readonly string[] {
   normalizeHostname(hostname);
   return ALLOWED_SCOPE_PATHS;
