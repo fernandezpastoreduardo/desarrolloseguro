@@ -13,6 +13,12 @@ describe("submitAnalysisRequest", () => {
     expect(requestAnalysis).toHaveBeenCalledWith("example.org");
   });
 
+  it("marks the link when the API returns an already finished report", async () => {
+    const requestAnalysis = vi.fn().mockResolvedValue({ hostname: "example.org", jobId: JOB, state: "complete" });
+    await expect(submitAnalysisRequest({ requestAnalysis }, "example.org"))
+      .resolves.toEqual({ ok: true, href: `/app/v2/?audit-job=${JOB}&audit-host=example.org&audit-reused=1` });
+  });
+
   it("reports an admission failure with a safe message", async () => {
     const requestAnalysis = vi.fn().mockRejectedValue(new PublicAuditV2AdmissionApiError("capacity", 503));
     await expect(submitAnalysisRequest({ requestAnalysis }, "example.org")).resolves.toEqual({

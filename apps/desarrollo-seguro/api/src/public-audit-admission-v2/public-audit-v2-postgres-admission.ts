@@ -3,6 +3,7 @@ import { normalizePublicAuditHostname } from "@desarrolloseguro/core";
 import { ScanHostnameError } from "@desarrolloseguro/persistence";
 import type { PublicAuditV2Admission, PublicAuditV2JobReader, PublicAuditV2RequestQueue } from "./public-audit-v2-admission.tokens.js";
 
+const ADMISSION_OUTCOMES = ["queued", "running", "complete", "incomplete", "capacity_reached"] as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
 export class PostgresPublicAuditV2RequestQueue implements PublicAuditV2RequestQueue {
@@ -15,17 +16,18 @@ export class PostgresPublicAuditV2RequestQueue implements PublicAuditV2RequestQu
       [hostname, targetUrl],
     );
     const row = result.rows[0];
-    if (!row || (row.outcome !== "queued" && row.outcome !== "running" && row.outcome !== "capacity_reached")) {
+    const outcome = ADMISSION_OUTCOMES.find((candidate) => candidate === row?.outcome);
+    if (!row || outcome === undefined) {
       throw new Error("public_audit_v2_admission_response_invalid");
     }
-    if (row.outcome === "capacity_reached") {
+    if (outcome === "capacity_reached") {
       if (row.job_id !== null) throw new Error("public_audit_v2_admission_response_invalid");
       return { outcome: "capacity_reached" };
     }
     if (typeof row.job_id !== "string" || !UUID.test(row.job_id)) {
       throw new Error("public_audit_v2_admission_response_invalid");
     }
-    return { outcome: row.outcome, jobId: row.job_id };
+    return { outcome, jobId: row.job_id };
   }
 }
 

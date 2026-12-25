@@ -97,3 +97,12 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.ds-audit-v2-report-page__reused {
+  margin: 0;
+  padding: tk.$space-xs max(tk.$space-s, calc((100% - #{tk.$content-width}) / 2));
+  background: var(--ds-surface);
+  border-bottom: 1px solid var(--ds-border);
+  color: var(--ds-text);
+  font-weight: 600;
+}

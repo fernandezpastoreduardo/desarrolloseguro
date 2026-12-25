@@ -34,6 +34,8 @@ type PageState =
   | { kind: "report-ready"; report: PublicAuditPublishedReportV2; ReportView: PublicAuditReportChunk["PublicAuditReportView"] }
   | { kind: "report-error"; message: string };
 
+export const REUSED_REPORT_NOTICE = "Este resultado corresponde a un informe ya existente. No se inicia un análisis nuevo con esta consulta.";
+
 export type PublicAuditV2ReadApi = Pick<PublicAuditV2ReadClient, "loadHistory" | "loadReport">;
 
 export type PublicAuditV2AdmissionClient = PublicAuditV2RequestApi & PublicAuditV2JobLoader;
@@ -45,11 +47,12 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
 
   const [automatic, setAutomatic] = useState(false);
   const reportContainer = useRef<HTMLDivElement>(null);
+  const reusedRef = useRef(route.reused);
   const openReport = useCallback((reportId: string, domain: string) => {
-    window.history.replaceState({}, "", buildReportHref(reportId, domain));
+    window.history.replaceState({}, "", buildReportHref(reportId, domain, reusedRef.current));
     setAutomatic(true);
     setState({ kind: "report-loading" });
-    setRoute({ reportId, hostname: domain, jobId: null, view: null });
+    setRoute({ reportId, hostname: domain, jobId: null, view: null, reused: reusedRef.current });
   }, []);
   useLayoutEffect(() => {
     if (automatic && state.kind === "report-ready") reportContainer.current?.querySelector("h1")?.focus();
@@ -130,6 +133,7 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
           <nav className="ds-audit-v2-report-page__navigation" aria-label="Navegación del informe V2">
             <a href={buildHistoryHref(state.report.hostname)}>Volver al historial de {state.report.hostname}</a>
           </nav>
+          {route.reused ? <p className="ds-audit-v2-report-page__reused" role="note">{REUSED_REPORT_NOTICE}</p> : null}
           <state.ReportView report={state.report} />
         </div>
       </PublicAuditV2Frame>
@@ -187,7 +191,7 @@ function toHistoryViewState(state: PageState): HistoryViewState {
 }
 
 function readRoute(): PublicAuditV2Route {
-  if (typeof window === "undefined") return { reportId: null, jobId: null, hostname: null, view: null };
+  if (typeof window === "undefined") return { reportId: null, jobId: null, hostname: null, view: null, reused: false };
   return readPublicAuditV2Route(window.location.search);
 }
 
