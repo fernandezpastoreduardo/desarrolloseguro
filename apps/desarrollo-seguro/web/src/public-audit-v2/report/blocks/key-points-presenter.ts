@@ -32,12 +32,24 @@ export function selectKeyPoints(report: PublicAuditReport): KeyPointsModel {
   const points: KeyPoint[] = [...others.map(pointOf), ...(headers.length > 0 ? [headersPoint(headers)] : [])];
   points.sort((left, right) => RANK[left.severity] - RANK[right.severity]);
   if (points.length === 0) {
-    const complete = report.coverage.essentialObservationStatus === "complete";
-    return { points: [], omitted: 0, nothing: complete ? KEY_POINTS_COPY.nothing.complete : KEY_POINTS_COPY.nothing.incomplete };
+    return { points: [], omitted: 0, nothing: nothingSentence(report) };
   }
   const shown = points.slice(0, MAX_POINTS);
   const omitted = points.slice(MAX_POINTS).reduce((total, point) => total + (point.id === "security-headers" ? headerCount(headers) : 1), 0);
   return { points: shown, omitted, nothing: null };
+}
+
+/** «Nada que corregir» solo con observación completa y sin partes pendientes (sin nota, provisional o dimensión sin evaluar). */
+function nothingSentence(report: PublicAuditReport): string {
+  if (report.coverage.essentialObservationStatus !== "complete") return KEY_POINTS_COPY.nothing.incomplete;
+  return hasPendingParts(report) ? KEY_POINTS_COPY.nothing.pending : KEY_POINTS_COPY.nothing.complete;
+}
+
+function hasPendingParts(report: PublicAuditReport): boolean {
+  const score = report.score as { state?: string; provisional?: boolean; dimensions?: Record<string, { status?: string }> };
+  if (score.state === "not_evaluable" || score.provisional === true) return true;
+  // Solo las dimensiones que pesan en la nota; transparencia y accesibilidad (peso cero) no hacen incompleto el informe.
+  return ["privacy", "legal", "performance", "security"].some((id) => score.dimensions?.[id]?.status === "not_evaluated");
 }
 
 function headerCount(headers: readonly Finding[]): number {
