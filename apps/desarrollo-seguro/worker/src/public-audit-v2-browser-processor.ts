@@ -14,6 +14,7 @@ import type {
 } from "./public-audit-v2-browser-observation-types.js";
 import {
   diagnoseBrowserFailure,
+  diagnoseAcceptWithdrawNotAttempted,
   diagnoseAfterRejectNotApplied,
   diagnoseBrowserObservationError,
   diagnoseNetworkBaselineMissing,
@@ -444,12 +445,22 @@ async function withBrowserObservation(
     };
   }
   // Con `afterReject` pedido, un estado no aplicado (o la ausencia de lectura) queda diagnosticado. No cambia el informe.
-  const afterRejectDiagnostic = dependencies.afterReject === true ? diagnoseAfterRejectNotApplied(afterReject) : undefined;
+  // CUB2: la rama aceptar y retirar no la ejecuta la canalización V2; se declara junto al estado del rechazo.
+  const afterRejectDiagnostic = dependencies.afterReject === true
+    ? withBranchDiagnostic(diagnoseAfterRejectNotApplied(afterReject))
+    : undefined;
   return {
     capture: { ...measurement.capture, browser, ...liCapture }, progressCode: "completed",
     consentCode: dependencies.afterReject === true ? "partial" : "unavailable",
     ...(afterRejectDiagnostic === undefined ? {} : { diagnostic: afterRejectDiagnostic }),
   };
+}
+
+/** Añade el código de la rama aceptar y retirar al diagnóstico del rechazo (CUB2). Sin diagnóstico de rechazo, no se añade nada. */
+function withBranchDiagnostic(diagnostic: PublicAuditV2BrowserDiagnostic | undefined): PublicAuditV2BrowserDiagnostic | undefined {
+  if (diagnostic === undefined) return undefined;
+  const branch = diagnoseAcceptWithdrawNotAttempted().codes;
+  return { ...diagnostic, codes: [...new Set([...diagnostic.codes, ...branch])] };
 }
 
 /**

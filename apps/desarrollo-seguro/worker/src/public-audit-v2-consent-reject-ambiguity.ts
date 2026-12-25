@@ -40,6 +40,30 @@ export type PublicAuditV2RejectAmbiguityDetail = {
 };
 
 const MAX_LISTED = 8;
+const POSITIONS: ReadonlyArray<PublicAuditV2RejectAmbiguityPosition> = ["top_left", "top_right", "bottom_left", "bottom_right", "unmeasured"];
+const TIE_REASONS: ReadonlyArray<PublicAuditV2RejectAmbiguityDetail["tieReason"]> = ["multiple_candidates_same_mechanism", "multiple_mechanisms"];
+const DETAIL_KEYS = ["candidateCount", "mechanismCount", "perMechanismCounts", "roleCounts", "positions", "hiddenCount", "tieReason"];
+
+/**
+ * Validación estricta del detalle recibido de otra capa: objeto con exactamente las claves conocidas, enteros no negativos,
+ * listas acotadas y valores de lista cerrada. Cualquier texto, identificador o clave extra lo rechaza.
+ */
+export function isPublicAuditV2RejectAmbiguityDetail(value: unknown): value is PublicAuditV2RejectAmbiguityDetail {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  if (Object.keys(record).length !== DETAIL_KEYS.length || !DETAIL_KEYS.every((key) => Object.hasOwn(record, key))) return false;
+  const isCount = (n: unknown): boolean => Number.isSafeInteger(n) && (n as number) >= 0;
+  const roles = record.roleCounts as Record<string, unknown> | null;
+  const counts = record.perMechanismCounts;
+  const positions = record.positions;
+  return isCount(record.candidateCount) && isCount(record.mechanismCount) && isCount(record.hiddenCount) &&
+    typeof roles === "object" && roles !== null && Object.keys(roles).sort().join() === "button,link" &&
+    isCount(roles.button) && isCount(roles.link) &&
+    Array.isArray(counts) && counts.length <= MAX_LISTED && counts.every((n) => Number.isSafeInteger(n) && n >= 1) &&
+    Array.isArray(positions) && positions.length <= MAX_LISTED &&
+    positions.every((p) => POSITIONS.includes(p as PublicAuditV2RejectAmbiguityPosition)) &&
+    TIE_REASONS.includes(record.tieReason as PublicAuditV2RejectAmbiguityDetail["tieReason"]);
+}
 const MATCHER = createPublicAuditV2ControlMatcher(
   PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES,
   PUBLIC_AUDIT_V2_REJECT_CONTROL_DOM_IDS,

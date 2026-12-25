@@ -96,7 +96,7 @@ describe("diagnóstico del paso de rechazo: procesador → bucle → línea de l
       expect(lines).toHaveLength(2);
       expect(JSON.parse(lines[0]!)).toEqual({
         type: "public_audit_v2_diagnostic", jobId: JOB_ID, stage: "processor",
-        code: "public_browser_observation_incomplete", browserCodes: [code],
+        code: "public_browser_observation_incomplete", browserCodes: [code, "accept_withdraw_not_attempted"],
       });
       expect(JSON.parse(lines[1]!)).toEqual({
         type: "public_audit_v2_diagnostic", jobId: JOB_ID, stage: "publish", code: "public_report_published",
@@ -115,7 +115,7 @@ describe("diagnóstico del paso de rechazo: procesador → bucle → línea de l
 
     expect(lines.map((line) => JSON.parse(line))).toEqual([{
       type: "public_audit_v2_diagnostic", jobId: JOB_ID, stage: "processor",
-      code: "public_browser_observation_incomplete", browserCodes: ["after_reject_not_attempted"],
+      code: "public_browser_observation_incomplete", browserCodes: ["after_reject_not_attempted", "accept_withdraw_not_attempted"],
     }, {
       type: "public_audit_v2_diagnostic", jobId: JOB_ID, stage: "publish", code: "public_report_published",
       reportId: expect.any(String), consentStatus: "none",

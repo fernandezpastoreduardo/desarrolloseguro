@@ -16,6 +16,7 @@ import type {
 } from "./public-audit-v2-browser-observation-types.js";
 import { PageLoadWatch } from "./public-audit-v2-browser-page-load-watch.js";
 import { projectCookies, readWebStorage } from "./public-audit-v2-browser-state-readers.js";
+import { describePublicAuditV2RejectAmbiguity } from "./public-audit-v2-consent-reject-ambiguity.js";
 import { locatePublicAuditV2RejectControl } from "./public-audit-v2-consent-reject-locator.js";
 import { createDivAwareConsentControlPage } from "./public-audit-v2-div-control-page.js";
 import { readDivRejectControlTargets, type DivRejectControlTarget } from "./public-audit-v2-div-control-reader.js";
@@ -104,7 +105,12 @@ async function rejectAndRead(
   const nodes = withDivTargets(capture.nodes, divTargets);
   const location = locatePublicAuditV2RejectControl(nodes);
   if (location.status === "not_found") return { status: "control_not_found" };
-  if (location.status === "ambiguous") return { status: "control_ambiguous" };
+  if (location.status === "ambiguous") {
+    // CUB2: recuento y criterio cerrados (sin textos ni ids). Mismo argumento que el localizador (sin viewport), para que
+    // el detalle describa exactamente la decisión tomada. Si no se puede describir, queda el estado solo.
+    const ambiguity = describePublicAuditV2RejectAmbiguity(nodes, null);
+    return ambiguity === null ? { status: "control_ambiguous" } : { status: "control_ambiguous", ambiguity };
+  }
   const node = nodes[location.nodeIndex];
   if (node === undefined) return { status: "capture_failed" };
 

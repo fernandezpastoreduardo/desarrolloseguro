@@ -523,7 +523,7 @@ describe("createPublicAuditV2BrowserProcessor afterReject diagnosis", () => {
 
     const result = await instance.execute(CLAIM, signal());
 
-    expect(result).toMatchObject({ outcome: "incomplete", analysisId: CLAIM.analysisId, browserDiagnostic: { codes: [code] } });
+    expect(result).toMatchObject({ outcome: "incomplete", analysisId: CLAIM.analysisId, browserDiagnostic: { codes: [code, "accept_withdraw_not_attempted"] } });
     const report = (result as unknown as { report: { consentStates: Record<string, string> } }).report;
     expect(report.consentStates.rejected).toBe("unavailable");
     expect(onProgress).toHaveBeenCalledWith({ stage: "capture", code: "completed" });
@@ -536,7 +536,7 @@ describe("createPublicAuditV2BrowserProcessor afterReject diagnosis", () => {
 
     const result = await instance.execute(CLAIM, signal());
 
-    expect(result).toMatchObject({ outcome: "incomplete", browserDiagnostic: { codes: ["after_reject_not_attempted"] } });
+    expect(result).toMatchObject({ outcome: "incomplete", browserDiagnostic: { codes: ["after_reject_not_attempted", "accept_withdraw_not_attempted"] } });
   });
 
   it("publishes no afterReject diagnosis when the flag is off, even if the observation carried no reading", async () => {

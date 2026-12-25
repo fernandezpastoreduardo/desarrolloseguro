@@ -180,7 +180,7 @@ describe("createPublicAuditV2RejectAfterObserve (dobles)", () => {
       nodes: [REJECT_NODE, { role: "button", text: "Solo necesarias", states: {} }],
     }));
 
-    await expect(createPublicAuditV2RejectAfterObserve()(contextOf(h))).resolves.toEqual({ status: "control_ambiguous" });
+    await expect(createPublicAuditV2RejectAfterObserve()(contextOf(h))).resolves.toMatchObject({ status: "control_ambiguous", ambiguity: { candidateCount: 2, mechanismCount: 1, perMechanismCounts: [2], tieReason: "multiple_candidates_same_mechanism" } });
     expect(executePublicAuditConsentControlActionV1).not.toHaveBeenCalled();
   });
 
