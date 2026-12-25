@@ -247,6 +247,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     ...(capture.legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions: capture.legitimateInterestOptions }),
     ...(capture.performanceMeasurements === undefined ? {} : { performanceMeasurements: capture.performanceMeasurements }),
     ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
+    afterRejectObserved: capture.browserAfterReject !== undefined,
     findings,
     modelAdvisories: [],
     factGroups,

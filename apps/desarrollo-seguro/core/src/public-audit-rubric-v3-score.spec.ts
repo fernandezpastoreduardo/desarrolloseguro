@@ -73,11 +73,15 @@ describe("assessPublicAuditScoreV3 - media de dimensiones", () => {
     expect(result.score).toBe(1);
   });
 
-  it("con una sola dimensión puntuada la nota es esa dimensión", () => {
-    const result = assessPublicAuditScoreV3(input({
+  it("con una sola dimensión puntuada de 45 de peso (45 %) no hay nota; con 55 % la nota es la media de lo puntuado", () => {
+    const only = assessPublicAuditScoreV3(input({
       dimensions: { privacy: scored(60), legal: NOT_EVALUATED, performance: NOT_EVALUATED },
     }));
-    expect(result.score).toBe(60);
+    expect(only).toMatchObject({ score: null, unavailableReason: "no_evaluable_dimensions", coverage: 45 });
+    const withPerformance = assessPublicAuditScoreV3(input({
+      dimensions: { privacy: scored(60), legal: NOT_EVALUATED, performance: scored(60) },
+    }));
+    expect(withPerformance.score).toBe(60);
   });
 
   it("excluye «no aplica» del cálculo sin premiar ni penalizar", () => {
@@ -393,5 +397,22 @@ describe("completitud con una dimensión no evaluada (documenta el comportamient
       provisional: false,
       sealAllowed: false,
     });
+  });
+});
+
+describe("cobertura mínima del 50 % (dictamen 40 P3)", () => {
+  it("con solo rendimiento evaluado (10 % del peso) no hay nota, aunque esa dimensión esté puntuada", () => {
+    const result = assessPublicAuditScoreV3(input({
+      dimensions: { privacy: NOT_EVALUATED, legal: NOT_EVALUATED, performance: scored(100) },
+    }));
+    expect(result).toMatchObject({ score: null, unavailableReason: "no_evaluable_dimensions", coverage: 10, sealAllowed: false });
+  });
+
+  it("con una dimensión de 45 y rendimiento (55 %) sí hay nota", () => {
+    const result = assessPublicAuditScoreV3(input({
+      dimensions: { privacy: scored(100), legal: NOT_EVALUATED, performance: scored(80) },
+    }));
+    expect(result).toMatchObject({ unavailableReason: null, coverage: 55 });
+    expect(typeof result.score).toBe("number");
   });
 });
