@@ -32,7 +32,7 @@ type PageState =
   | { kind: "history-error"; message: string }
   | { kind: "report-loading" }
   | { kind: "report-ready"; report: PublicAuditPublishedReportV2; ReportView: PublicAuditReportChunk["PublicAuditReportView"] }
-  | { kind: "report-error"; message: string };
+  | { kind: "report-error"; message: string; transient: boolean };
 
 export const REUSED_REPORT_NOTICE = "Este resultado corresponde a un informe ya existente. No se inicia un análisis nuevo con esta consulta.";
 
@@ -63,7 +63,7 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
     if (route.reportId === null && route.jobId !== null) return undefined;
     if (route.reportId !== null) {
       if (!isPublicAuditV2Uuid(route.reportId)) {
-        setState({ kind: "report-error", message: "El identificador del informe no es válido." });
+        setState({ kind: "report-error", message: "El identificador del informe no es válido.", transient: false });
         return;
       }
       setState({ kind: "report-loading" });
@@ -73,7 +73,7 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
           if (active) setState({ kind: "report-ready", report, ReportView: PublicAuditReportView });
         })
         .catch((error: unknown) => {
-          if (active) setState({ kind: "report-error", message: getSafeErrorMessage(error, true) });
+          if (active) setState({ kind: "report-error", message: getSafeErrorMessage(error, true), transient: isTransientReadError(error) });
         });
       return () => { active = false; };
     }
@@ -153,7 +153,10 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
             ) : (
               <section role="alert" aria-labelledby="ds-audit-v2-heading">
                 <h1 id="ds-audit-v2-heading">{state.message}</h1>
-                <p>No se muestran datos internos ni contenido sin validar.</p>
+                <p>{state.transient
+                  ? "El informe puede existir: el servicio o tu conexión han fallado un momento. Vuelve a intentarlo; si sigue igual, prueba más tarde con este mismo enlace."
+                  : "No se muestran datos internos ni contenido sin validar."}</p>
+                {state.transient && <p><button type="button" className="ds-audit-v2__retry" onClick={() => window.location.reload()}>Volver a intentarlo</button></p>}
                 <a href={buildHistoryHref(route.hostname ?? "")}>Volver al historial</a>
               </section>
             )}
@@ -202,7 +205,13 @@ function initialState(route: PublicAuditV2Route): PageState {
   return { kind: "idle" };
 }
 
+/** Error pasajero (sin respuesta o 5xx), no un informe inexistente o inválido: se puede reintentar. */
+function isTransientReadError(error: unknown): boolean {
+  return error instanceof PublicAuditV2ReadApiError && error.code === "http_error" && (error.status === undefined || error.status >= 500);
+}
+
 function getSafeErrorMessage(error: unknown, report: boolean): string {
+  if (report && isTransientReadError(error)) return "No se pudo cargar el informe ahora.";
   if (error instanceof PublicAuditV2ReadApiError && error.code === "hostname_percent_encoding") {
     return HOSTNAME_PERCENT_ENCODING_MESSAGE;
   }
@@ -213,7 +222,7 @@ function getSafeErrorMessage(error: unknown, report: boolean): string {
     return report ? "El identificador o el dominio del informe no es válido." : "Escribe un dominio público válido.";
   }
   if (error instanceof PublicAuditV2ReadApiError && error.code === "http_error" && error.status === 404 && report) {
-    return "No se encontró el informe solicitado.";
+    return "No se encontró el informe solicitado. Comprueba el enlace o consulta el historial del dominio.";
   }
   return report
     ? "El informe no es compatible o no se pudo validar."

@@ -3,6 +3,8 @@ import type { PublicAuditV2RequestApi } from "../public-audit-v2-admission-submi
 import { publicAuditV2AdmissionApi } from "../public-audit-v2-admission-api.js";
 import type { PublicAuditV2JobTarget } from "../public-audit-v2-routes.js";
 import { usePublicAuditV2Job, type PublicAuditV2JobLoader, type PublicAuditV2JobOptions } from "../use-public-audit-v2-job.js";
+import { PROGRESS_CONNECTION_COPY } from "./progress-copy.js";
+import { CONNECTION_NOTICE_AFTER_FAILURES } from "./progress-notice.js";
 import { ProgressLinkError } from "./progress-link-error.js";
 import { presentProgress } from "./progress-presenter.js";
 import { ProgressSkeleton } from "./progress-skeleton.js";
@@ -63,10 +65,21 @@ function ProgressFollower({ target, api = publicAuditV2AdmissionApi, options, ti
       />
     );
   }
+  if (view === null && (tracked.tracking === "stopped" || tracked.failedPolls >= CONNECTION_NOTICE_AFTER_FAILURES)) {
+    // Nunca se pudo leer el estado: no es un enlace roto, el servicio o la conexión fallan. Se sigue intentando.
+    return (
+      <ProgressLinkError
+        title="No conseguimos consultar el estado de este análisis"
+        detail={`${PROGRESS_CONNECTION_COPY.detail}${tracked.tracking === "stopped" ? " Hemos dejado de intentarlo solos." : ""}`}
+        hostname={target.hostname}
+        onRetry={tracked.tracking === "stopped" ? resume : undefined}
+      />
+    );
+  }
   if (view === null) {
     return <ProgressSkeleton hostname={target.hostname} />;
   }
-  return <ProgressViewPanel view={view} tracking={tracked.tracking} onResume={resume} onOpenReport={openNow} timeZone={timeZone} retry={{ api: requestApi, navigate }} />;
+  return <ProgressViewPanel view={view} tracking={tracked.tracking} onResume={resume} onOpenReport={openNow} timeZone={timeZone} retry={{ api: requestApi, navigate }} failedPolls={tracked.failedPolls} />;
 }
 
 /** Reloj de un segundo para el tiempo transcurrido, ajeno al sondeo; solo corre mientras el seguimiento está activo. */

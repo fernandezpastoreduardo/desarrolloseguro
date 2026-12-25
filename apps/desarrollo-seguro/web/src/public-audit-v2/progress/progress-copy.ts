@@ -71,3 +71,19 @@ export const PROGRESS_FAILED_PLAIN_COPY = {
   withCause: "El análisis se ha parado antes de terminar. La causa indicada aparece a continuación. Puedes pulsar «Reintentar» para empezar uno nuevo.",
   withoutCause: "El análisis se ha parado antes de terminar. Puedes pulsar «Reintentar» para empezar uno nuevo.",
 } as const;
+
+/** Cola: solo un recuento, nunca qué dominios ni una promesa de minutos. */
+export function describeQueueAhead(ahead: number | null): string | null {
+  if (ahead === null) return null;
+  if (ahead === 0) return "Eres el siguiente.";
+  return ahead === 1 ? "Hay 1 análisis por delante." : `Hay ${ahead} análisis por delante.`;
+}
+
+export const PROGRESS_QUEUE_COPY = {
+  waiting: "Empezará solo y esta página se actualiza sola. Puedes dejarla abierta o cerrarla y volver más tarde con este mismo enlace.",
+} as const;
+
+export const PROGRESS_CONNECTION_COPY = {
+  title: "No conseguimos consultar el estado ahora.",
+  detail: "Puede ser un corte de tu conexión o del servicio. El análisis no se pierde: lo seguimos intentando solos y se retoma en cuanto haya conexión. Puedes dejar la página abierta o volver más tarde con este mismo enlace.",
+} as const;

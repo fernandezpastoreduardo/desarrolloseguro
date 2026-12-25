@@ -145,7 +145,20 @@
     display: flex;
     flex-wrap: wrap;
     gap: tk.$space-xs tk.$space-s;
+    align-items: center;
     font-weight: 600;
+  }
+
+  &__retry {
+    min-height: tk.$control-height;
+    padding: tk.$space-xs tk.$space-s;
+    border: 2px solid var(--ds-accent);
+    border-radius: tk.$radius-control;
+    color: var(--ds-btn-text);
+    background: var(--ds-brand);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
   }
 }
 

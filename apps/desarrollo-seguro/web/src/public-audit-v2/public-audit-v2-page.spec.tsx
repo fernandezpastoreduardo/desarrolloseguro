@@ -71,7 +71,7 @@ describe("public audit V2 entry", () => {
     api.loadReport.mockRejectedValue(new PublicAuditV2ReadApiError("http_error", 404));
     const admissionApi = { requestAnalysis: vi.fn(), loadJob: vi.fn().mockResolvedValue({ jobId, hostname: "example.org", state: "incomplete", reportId: REPORT_ID, queuedAt: "2026-12-15T10:00:00.000Z", startedAt: null, finishedAt: "2026-12-15T10:01:00.000Z", progress: null, errorCode: null }) };
     render(<PublicAuditV2Page api={api} admissionApi={admissionApi} />);
-    expect(await screen.findByRole("alert", undefined, ASYNC_WAIT)).toHaveTextContent("No se encontró el informe solicitado.");
+    expect(await screen.findByRole("alert", undefined, ASYNC_WAIT)).toHaveTextContent("No se encontró el informe solicitado. Comprueba el enlace o consulta el historial del dominio.");
     expect(screen.queryByText(/El análisis ha terminado/u)).not.toBeInTheDocument();
   });
 
