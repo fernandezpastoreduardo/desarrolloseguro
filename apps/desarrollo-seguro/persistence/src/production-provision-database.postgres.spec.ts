@@ -273,6 +273,7 @@ describePostgres.sequential(
          has_function_privilege('ds_api', 'public.ds_request_on_demand_scan(text)', 'EXECUTE') AS api_can_execute_on_demand_request,
          has_function_privilege('ds_api', 'public.ds_request_on_demand_target_scan(text,text)', 'EXECUTE') AS api_can_execute_target_url_request,
          has_function_privilege('ds_api', 'public.ds_read_public_audit_report(uuid)', 'EXECUTE') AS api_can_read_public_audit_v2_report,
+         has_function_privilege('ds_api', 'public.ds_read_public_audit_report_summary(uuid)', 'EXECUTE') AS api_can_read_public_audit_report_summary,
          has_function_privilege('ds_api', 'public.ds_read_public_audit_v2_history(text,integer)', 'EXECUTE') AS api_can_read_public_audit_v2_history,
          has_function_privilege('ds_api', 'public.ds_enqueue_public_audit(text,text)', 'EXECUTE') AS api_can_admit_public_audit,
          has_function_privilege('ds_api', 'public.ds_read_public_audit_job(text,uuid)', 'EXECUTE') AS api_can_read_public_audit_job,
@@ -353,6 +354,7 @@ describePostgres.sequential(
         api_can_execute_on_demand_request: true,
         api_can_execute_target_url_request: true,
         api_can_read_public_audit_v2_report: true,
+        api_can_read_public_audit_report_summary: true,
         api_can_read_public_audit_v2_history: true,
         api_can_admit_public_audit: true,
         api_can_read_public_audit_job: true,
@@ -438,6 +440,8 @@ describePostgres.sequential(
         can_purge_reports: boolean;
         can_purge_inactive_public_reports: boolean;
         can_enqueue_due_certification_scans: boolean;
+        can_purge_review_requests: boolean;
+        can_close_or_hold_review_requests: boolean;
         can_execute_worker_functions: boolean;
         can_read_reports: boolean;
         can_write_reports: boolean;
@@ -447,6 +451,9 @@ describePostgres.sequential(
          has_function_privilege(current_user, 'public.ds_purge_expired_reports(timestamptz)', 'EXECUTE') AS can_purge_reports,
          has_function_privilege(current_user, 'public.ds_purge_inactive_public_reports(timestamptz)', 'EXECUTE') AS can_purge_inactive_public_reports,
          has_function_privilege(current_user, 'public.ds_enqueue_due_certification_scans(timestamptz)', 'EXECUTE') AS can_enqueue_due_certification_scans,
+         has_function_privilege(current_user, 'public.ds_purge_closed_review_requests()', 'EXECUTE') AS can_purge_review_requests,
+         (has_function_privilege(current_user, 'public.ds_close_public_review_request(uuid,text,timestamptz,timestamptz)', 'EXECUTE')
+           OR has_function_privilege(current_user, 'public.ds_set_public_review_legal_hold(uuid,boolean)', 'EXECUTE')) AS can_close_or_hold_review_requests,
          (has_function_privilege(current_user, 'public.ds_claim_next_scan(integer)', 'EXECUTE')
            OR has_function_privilege(current_user, 'public.ds_renew_scan_lease(uuid,uuid,integer)', 'EXECUTE')
            OR has_function_privilege(current_user, 'public.ds_recover_expired_scan_leases(integer)', 'EXECUTE')
@@ -463,6 +470,8 @@ describePostgres.sequential(
       );
       expect(access?.rows[0]).toEqual({
         can_purge_reports: true,
+        can_purge_review_requests: true,
+        can_close_or_hold_review_requests: false,
         can_purge_inactive_public_reports: true,
         can_enqueue_due_certification_scans: true,
         can_execute_worker_functions: false,

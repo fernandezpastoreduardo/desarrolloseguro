@@ -8,6 +8,10 @@
       "types": "./dist/scan-store.d.ts",
       "import": "./dist/scan-store.js"
     },
+    "./run-migrations": {
+      "types": "./dist/run-migrations.d.ts",
+      "import": "./dist/run-migrations.js"
+    },
     "./postgres-test-safety": {
       "types": "./dist/postgres-test-safety.d.ts",
       "import": "./dist/postgres-test-safety.js"
@@ -35,6 +39,14 @@
     "./public-audit-v1-fixture": {
       "types": "./dist/public-audit-v1-fixture.d.ts",
       "import": "./dist/public-audit-v1-fixture.js"
+    },
+    "./public-audit-report-hash": {
+      "types": "./dist/public-audit-report-hash.d.ts",
+      "import": "./dist/public-audit-report-hash.js"
+    },
+    "./retention-scheduler": {
+      "types": "./dist/retention-scheduler.d.ts",
+      "import": "./dist/retention-scheduler.js"
     },
     "./public-audit-v2-persistence-fixture": {
       "types": "./dist/public-audit-v2-persistence-fixture.d.ts",

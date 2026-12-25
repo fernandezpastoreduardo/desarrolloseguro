@@ -9,7 +9,11 @@ import { emitSchedulerNotification } from "./scheduler-notification.js";
 export const RETENTION_WINDOW_MS = 90 * 24 * 60 * 60 * 1_000;
 export const PUBLIC_INACTIVITY_WINDOW_MS = 30 * 24 * 60 * 60 * 1_000;
 export const RETENTION_INTERVAL_MS = 24 * 60 * 60 * 1_000;
-const RETENTION_FAILURE = "retention_cycle_failed";
+// Un código seguro por etapa (norma 23): cada etapa se ejecuta aunque otra falle y ninguna se silencia.
+const REPORTS_PURGE_FAILURE = "retention_reports_purge_failed";
+const INACTIVE_PURGE_FAILURE = "retention_inactive_purge_failed";
+const FAILURE_CATEGORY_PURGE_FAILURE = "retention_failure_category_purge_failed";
+const REVIEW_REQUEST_PURGE_FAILURE = "retention_review_request_purge_failed";
 const RETENTION_RESULT_INVALID = "report_retention_result_invalid";
 const RETENTION_CONFIGURATION_INVALID = "retention_configuration_invalid";
 const RETENTION_DATABASE_URL_FILE = "DS_RETENTION_DATABASE_URL_FILE";
@@ -71,11 +75,17 @@ export function resolveRetentionPoolConfig(
   return config;
 }
 
+// Margen frente a la frontera SQL: la función compara el corte con now() de la base de datos y rechaza cortes
+// más recientes que 90 días. El reloj de la aplicación puede ir por delante, así que el corte se retrasa un minuto.
+export const FAILED_CATEGORY_BOUNDARY_MARGIN_MS = 60_000;
+
 export async function runRetentionCycle(
   pool: Pick<Pool, "query">,
   now: () => Date = () => new Date(),
 ): Promise<number> {
-  const cutoff = new Date(now().getTime() - RETENTION_WINDOW_MS);
+  // El mismo margen que la purga de categorías: un reloj de aplicación unos milisegundos por delante del de la base
+  // (visto con PostgreSQL en Docker) hacía fallar la purga con report_retention_window_not_reached.
+  const cutoff = new Date(now().getTime() - RETENTION_WINDOW_MS - FAILED_CATEGORY_BOUNDARY_MARGIN_MS);
   const result = await pool.query<{ deleted_rows: unknown }>(
     "SELECT public.ds_purge_expired_reports($1) AS deleted_rows",
     [cutoff],
@@ -95,7 +105,7 @@ export async function runInactivePublicReportCleanup(
   pool: Pick<Pool, "query">,
   now: () => Date = () => new Date(),
 ): Promise<number> {
-  const cutoff = new Date(now().getTime() - PUBLIC_INACTIVITY_WINDOW_MS);
+  const cutoff = new Date(now().getTime() - PUBLIC_INACTIVITY_WINDOW_MS - FAILED_CATEGORY_BOUNDARY_MARGIN_MS);
   const result = await pool.query<{ deleted_rows: unknown }>(
     "SELECT public.ds_purge_inactive_public_reports($1) AS deleted_rows",
     [cutoff],
@@ -110,10 +120,6 @@ export async function runInactivePublicReportCleanup(
   }
   return deletedRows;
 }
-
-// Margen frente a la frontera SQL: la función compara el corte con now() de la base de datos y rechaza cortes
-// más recientes que 90 días. El reloj de la aplicación puede ir por delante, así que el corte se retrasa un minuto.
-export const FAILED_CATEGORY_BOUNDARY_MARGIN_MS = 60_000;
 
 // T7c: la categoría de fallo de un trabajo V2 se conserva como máximo 90 días (dictamen 27.9).
 export async function runFailedJobCategoryPurge(
@@ -136,6 +142,19 @@ export async function runFailedJobCategoryPurge(
   return clearedRows;
 }
 
+// Datos del solicitante de una revisión cerrada: 12 meses desde el cierre (dictámenes 38 y 39). El plazo y la
+// retención en suspenso los aplica la función SQL con el reloj de la base de datos.
+export async function runReviewRequestPurge(pool: Pick<Pool, "query">): Promise<number> {
+  const result = await pool.query<{ deleted_rows: unknown }>(
+    "SELECT public.ds_purge_closed_review_requests() AS deleted_rows",
+  );
+  const purgedRows = result.rows[0]?.deleted_rows;
+  if (typeof purgedRows !== "number" || !Number.isSafeInteger(purgedRows) || purgedRows < 0) {
+    throw new Error(RETENTION_RESULT_INVALID);
+  }
+  return purgedRows;
+}
+
 export async function runRetentionScheduler(
   pool: Pick<Pool, "query">,
   options: {
@@ -152,26 +171,32 @@ export async function runRetentionScheduler(
   }
 
   while (!options.signal.aborted) {
-    let failed = false;
+    const failures: string[] = [];
     let affectedCount = 0;
     try {
       affectedCount += await runRetentionCycle(pool, options.now);
     } catch {
-      failed = true;
+      failures.push(REPORTS_PURGE_FAILURE);
     }
     try {
       affectedCount += await runInactivePublicReportCleanup(pool, options.now);
     } catch {
-      failed = true;
+      failures.push(INACTIVE_PURGE_FAILURE);
     }
     try {
       affectedCount += await runFailedJobCategoryPurge(pool, options.now);
     } catch {
-      failed = true;
+      failures.push(FAILURE_CATEGORY_PURGE_FAILURE);
     }
-    if (failed) {
-      options.onError?.(RETENTION_FAILURE);
-    } else {
+    try {
+      affectedCount += await runReviewRequestPurge(pool);
+    } catch {
+      failures.push(REVIEW_REQUEST_PURGE_FAILURE);
+    }
+    for (const category of failures) {
+      options.onError?.(category);
+    }
+    if (failures.length === 0) {
       options.onSuccess?.("retention_cycle_completed", affectedCount);
     }
     if (options.signal.aborted) return;

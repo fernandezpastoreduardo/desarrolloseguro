@@ -91,6 +91,14 @@ export const POSTGRES_INTEGRATION_STEPS = [
     ),
   },
   {
+    name: "public audit report retention with linked jobs PostgreSQL",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/public-audit-report-retention.postgres.spec.ts",
+    ),
+  },
+  {
     name: "public audit V2 queue lease PostgreSQL",
     args: vitest(
       persistenceFilter,
@@ -117,6 +125,14 @@ export const POSTGRES_INTEGRATION_STEPS = [
     ),
   },
   {
+    name: "public audit report link retention journey PostgreSQL",
+    args: vitest(
+      "@desarrolloseguro/api",
+      "vitest.postgres.config.ts",
+      "src/public-audit-read-v2/public-audit-v2-retention-journey.postgres.spec.ts",
+    ),
+  },
+  {
     name: "public audit V2 queue consumer PostgreSQL integration",
     args: vitest(
       "@desarrolloseguro/worker",
@@ -138,6 +154,38 @@ export const POSTGRES_INTEGRATION_STEPS = [
       persistenceFilter,
       "vitest.postgres.config.ts",
       "src/public-audit-recent-report.postgres.spec.ts",
+    ),
+  },
+  {
+    name: "public audit V2 failure stage PostgreSQL (migración 104)",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/public-audit-failure-stage.postgres.spec.ts",
+    ),
+  },
+  {
+    name: "public audit report rectification PostgreSQL",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/public-audit-report-rectification.postgres.spec.ts",
+    ),
+  },
+  {
+    name: "public review request PostgreSQL",
+    args: vitest(
+      "@desarrolloseguro/api",
+      "vitest.postgres.config.ts",
+      "src/public-review-request/public-review-request.postgres.spec.ts",
+    ),
+  },
+  {
+    name: "public review request retention PostgreSQL",
+    args: vitest(
+      "@desarrolloseguro/api",
+      "vitest.postgres.config.ts",
+      "src/public-review-request/public-review-request-retention.postgres.spec.ts",
     ),
   },
 ];

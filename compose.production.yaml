@@ -144,7 +144,12 @@ services:
       DS_DATABASE_URL_FILE_REQUIRED: "true"
       DS_DATABASE_TLS_REQUIRED: "true"
       DS_PUBLIC_AUDIT_V2_READ_ENABLED: ${DS_PUBLIC_AUDIT_V2_READ_ENABLED:-true}
+      # Aviso de rectificación en el informe: apagado hasta que se decida encenderlo.
+      DS_PUBLIC_AUDIT_V2_RECTIFICATION_NOTICE_ENABLED: ${DS_PUBLIC_AUDIT_V2_RECTIFICATION_NOTICE_ENABLED:-false}
       DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED: ${DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED:-true}
+      # Solicitud de revision de informes: apagada por defecto (404). Con true exige la configuracion SMTP y el
+      # secreto de contrasena del despliegue (agentic-guidelines/desarrollo-seguro/formulario-retirada-informe.md, §16.3).
+      DS_PUBLIC_REVIEW_REQUEST_ENABLED: ${DS_PUBLIC_REVIEW_REQUEST_ENABLED:-false}
       # Proxies de confianza para req.ip: 172.29.0.0/24 = edge (nginx "web").
       # 172.28.0.0/24 = red de entrada externa (ingress) del proxy publico del VPS.
       # Esa subred NO la define este repositorio: la fija el VPS (172.28.0.0/24 hoy).

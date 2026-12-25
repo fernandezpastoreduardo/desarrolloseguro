@@ -13,6 +13,12 @@ export class PublicAuditV2ReadController {
     return this.reports.getReport(reportId);
   }
 
+  @Get("reports/:reportId/summary")
+  @Header("Cache-Control", "no-store")
+  getReportSummary(@Param("reportId") reportId: string) {
+    return this.reports.getReportSummary(reportId);
+  }
+
   @Get("domains/:hostname/history")
   @Header("Cache-Control", "no-store")
   getHistory(@Param("hostname") hostname: string) {

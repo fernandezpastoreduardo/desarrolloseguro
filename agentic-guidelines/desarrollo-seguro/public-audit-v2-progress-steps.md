@@ -30,12 +30,38 @@ Grupos contiguos, en el orden de ejecución:
 
 ## 3. Fallos
 
-- El paso «No se completó» sustituye su descripción por «Este paso no se ha podido completar.» (texto provisional) y no se anima.
-- La API no publica fase en un trabajo `failed`. La pantalla solo señala el paso si ella misma recibió antes un `failed`
-  de esa fase; si no, todos quedan «Sin información» y el panel explica el fallo con los textos ya aprobados. No se
-  atribuye el fallo al último paso visto ni se deduce de la categoría.
+Decisión del desarrollador (lote 2, FLW2), sustituye a la versión anterior de esta sección, que no publicaba la fase.
+
+- La API publica la fase en la que se detuvo el trabajo en el campo aditivo `failureStage`: una de las siete fases de la
+  API, o `null` si el trabajo no llegó a publicar ninguna fase con progreso válido.
+- El valor se fija al pasar a `failed` (trigger de la migración 104, que copia la fase de `progress_json` en la
+  transición). No cambia después. Los trabajos anteriores a la migración se rellenan con la fase de su último progreso válido.
+- El paso que contiene `failureStage` queda «No se completó», con la descripción «Este paso no se ha podido completar.»
+  (texto provisional), y no se anima. Los pasos anteriores quedan «Superado» y los posteriores «Pendiente».
+- Sin `failureStage` (`null` o API antigua), la pantalla conserva el último progreso que vio antes del fallo (retención de
+  `holdStageFloor`): si ese progreso era un `failed` de una fase, su paso queda «No se completó»; si no había ninguno,
+  todos quedan «Sin información» y el panel explica el fallo con los textos ya aprobados. No se deduce el paso de la
+  categoría ni se atribuye el fallo al último paso visto cuando la API no ha publicado nada.
+- Un trabajo `failed` que llega a la web sin `failureStage` (anterior a la migración sin progreso válido) se trata como
+  `null`.
 
 ## 4. Criterios de aceptación
 
-Cuatro pasos en orden; cada fase de la API cae en uno; el actual lleva `aria-current="step"`; un `failed` visto se
-conserva al fallar el trabajo; sin él, ningún paso se señala; 390 y 1440 px, claro y oscuro, sin desbordamiento.
+Cuatro pasos en orden; cada fase de la API cae en uno; el actual lleva `aria-current="step"`; con `failureStage` el paso
+del fallo es «No se completó» y los anteriores «Superado»; sin él, un `failed` visto antes de fallar el trabajo se conserva
+(su paso queda «No se completó») y, si no hay ninguno, ningún paso se señala; 390 y 1440 px, claro y oscuro, sin desbordamiento.
+
+Pruebas exigidas: validador de la API (`failureStage` solo en `failed`, fase cerrada, clave ausente tratada como `null`
+en la web); presentador (paso del fallo, pasos previos y posteriores); worker (la última fase anunciada se escribe antes
+de `fail`, también si el procesador agota su plazo justo después); PostgreSQL (trigger y relleno de la migración 104).
+
+## 5. Compatibilidad y orden de despliegue
+
+- `failureStage` es aditivo. La API lo incluye solo en respuestas de trabajos `failed` con fase conocida; en el resto la
+  respuesta es la de antes, sin clave nueva.
+- La web acepta la clave ausente o presente.
+- Orden: (1) migración 104, que no cambia ninguna respuesta; (2) web; (3) API. Con ese orden, cualquier recarga recibe la
+  web nueva antes de que la API empiece a enviar la clave. Una pestaña ya abierta con la web antigua sí puede rechazar un
+  trabajo fallido con fase hasta recargarse («respuesta no válida», sin datos crudos); no hay forma de evitarlo sin
+  cambiar el contrato, y se acepta.
+- El worker solo cambia su orden de escritura del progreso; puede desplegarse con cualquiera de los tres pasos.

@@ -415,6 +415,8 @@ assert.match(privacyPolicy, /contacto@desarrolloseguro\.org/u);
 assert.match(privacyPolicy, /ds-first-entry-notice-dismissed/u);
 assert.match(privacyPolicy, /60 minutos/u);
 assert.match(privacyPolicy, /90 días/u);
+assert.match(privacyPolicy, /máximo de 12 meses desde su publicación o hasta que sean sustituidos por una versión posterior/u);
+assert.match(privacyPolicy, /no permite reconstruir la evidencia eliminada/u);
 assert.match(privacyPolicy, /no hay rotación ni plazo de borrado automático/u);
 assert.match(privacyPolicy, /artículo 6\.1\.f del RGPD/u);
 assert.match(privacyPolicy, /Según la configuración actual del servicio, confirmada por el responsable, los datos de usuarios alojados no se transfieren fuera del Espacio Económico Europeo/u);

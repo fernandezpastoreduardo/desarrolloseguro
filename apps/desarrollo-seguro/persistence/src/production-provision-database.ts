@@ -616,6 +616,7 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
     GRANT EXECUTE ON FUNCTION public.ds_purge_expired_reports(timestamptz),
       public.ds_purge_inactive_public_reports(timestamptz),
       public.ds_purge_failed_job_categories(timestamptz),
+      public.ds_purge_closed_review_requests(),
       public.ds_enqueue_due_certification_scans(timestamptz)
       TO ${RETENTION_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_ensure_fresh_scan(text, text, text)
@@ -625,10 +626,18 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
     GRANT EXECUTE ON FUNCTION public.ds_request_on_demand_target_scan(text, text)
       TO ${API_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_read_public_audit_report(uuid),
+      public.ds_read_public_audit_report_summary(uuid),
       public.ds_read_public_audit_v2_history(text, integer),
       public.ds_enqueue_public_audit(text, text),
       public.ds_read_public_audit_job(text, uuid),
-      public.ds_read_public_audit_failure_category(text, uuid)
+      public.ds_read_public_audit_failure_category(text, uuid),
+      public.ds_read_public_audit_failure_stage(text, uuid),
+      public.ds_read_public_audit_report_rectifications_v1(uuid)
+      TO ${API_ROLE};
+    GRANT EXECUTE ON FUNCTION public.ds_insert_public_review_request(
+      uuid, timestamptz, text, uuid, text, text, text, text, boolean, text),
+      public.ds_claim_public_review_mail(integer, integer),
+      public.ds_settle_public_review_mail(uuid, text, timestamptz, text)
       TO ${API_ROLE};
     ALTER DEFAULT PRIVILEGES FOR ROLE ${MIGRATOR_ROLE} IN SCHEMA public
       REVOKE SELECT ON TABLES FROM ${READ_ROLE};

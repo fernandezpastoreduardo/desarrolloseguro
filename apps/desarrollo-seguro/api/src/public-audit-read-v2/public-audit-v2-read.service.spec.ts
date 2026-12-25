@@ -33,7 +33,7 @@ describe("PublicAuditV2ReadService", () => {
       causalRuleRefs: getPublicAuditCausalRuleRefsV1("public-audit-fact-grouping-v1"),
     })).not.toThrow();
     const readReportAggregate = vi.fn(async () => aggregate);
-    const service = new PublicAuditV2ReadService({ readReportAggregate, readHistory: vi.fn() });
+    const service = new PublicAuditV2ReadService({ readReportAggregate, readHistory: vi.fn(), readReportSummary: vi.fn() });
 
     await expect(service.getReport(REPORT_ID)).resolves.toMatchObject({
       reportId: REPORT_ID,
@@ -48,6 +48,7 @@ describe("PublicAuditV2ReadService", () => {
     const service = new PublicAuditV2ReadService({
       readReportAggregate: vi.fn(async () => aggregate),
       readHistory: vi.fn(),
+      readReportSummary: vi.fn(),
     });
 
     const report = await service.getReport(aggregate.report.reportId);
@@ -61,7 +62,7 @@ describe("PublicAuditV2ReadService", () => {
   it("AMT2: la API v2 no sirve legalConsequences ni cuantías, artículos sancionadores ni clasificación", async () => {
     const aggregate = storedBrowserAggregate();
     expect(sanctionDataPaths(aggregate.report).length).toBeGreaterThan(0);
-    const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(async () => aggregate), readHistory: vi.fn() });
+    const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(async () => aggregate), readHistory: vi.fn(), readReportSummary: vi.fn() });
 
     const report = await service.getReport(aggregate.report.reportId);
     expect(report).not.toHaveProperty("legalConsequences");
@@ -72,7 +73,7 @@ describe("PublicAuditV2ReadService", () => {
     const aggregate = storedBrowserAggregate();
     const cookie = aggregate.report.deterministicMeasurements.evidence.find((row) => row.kind === "cookie" && row.recognition !== null)!;
     cookie.recognition = { ...(cookie.recognition as Record<string, unknown>), catalogVersion: "synthetic-catalog-v1" };
-    const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(async () => aggregate), readHistory: vi.fn() });
+    const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(async () => aggregate), readHistory: vi.fn(), readReportSummary: vi.fn() });
 
     await expect(service.getReport(aggregate.report.reportId)).rejects.toBeInstanceOf(ServiceUnavailableException);
   });
@@ -82,6 +83,7 @@ describe("PublicAuditV2ReadService", () => {
     const service = new PublicAuditV2ReadService({
       readReportAggregate: vi.fn(async () => aggregate),
       readHistory: vi.fn(async () => [aggregate]),
+      readReportSummary: vi.fn(),
     });
 
     const report = await service.getReport(aggregate.report.reportId);
@@ -102,7 +104,7 @@ describe("PublicAuditV2ReadService", () => {
       newest,
       oldest,
     ]);
-    const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory });
+    const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory, readReportSummary: vi.fn() });
 
     await expect(service.getHistory("EXAMPLE.ORG.")).resolves.toEqual([
       { reportId: "123e4567-e89b-42d3-a456-426614174202", hostname: HOSTNAME, status: "complete", completedAt: "2026-12-11T10:01:00.000Z", score: 100, methodology: "previous", provisionalHttpNote: false },
@@ -121,6 +123,7 @@ describe("PublicAuditV2ReadService", () => {
     const service = new PublicAuditV2ReadService({
       readReportAggregate: vi.fn(),
       readHistory: vi.fn(async () => [withV3, previous]),
+      readReportSummary: vi.fn(),
     });
 
     const entries = await service.getHistory(HOSTNAME);
@@ -133,7 +136,7 @@ describe("PublicAuditV2ReadService", () => {
   it("rejects malformed identifiers and hostnames before reading storage", async () => {
     const readReportAggregate = vi.fn();
     const readHistory = vi.fn();
-    const service = new PublicAuditV2ReadService({ readReportAggregate, readHistory });
+    const service = new PublicAuditV2ReadService({ readReportAggregate, readHistory, readReportSummary: vi.fn() });
 
     await expect(service.getReport("bad-id")).rejects.toBeInstanceOf(BadRequestException);
     await expect(service.getHistory("127.0.0.1")).rejects.toBeInstanceOf(BadRequestException);
@@ -143,7 +146,7 @@ describe("PublicAuditV2ReadService", () => {
 
   it("rejects a reserved name or suffix with hostname_reserved_suffix before reading storage (H6)", async () => {
     const readHistory = vi.fn();
-    const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory });
+    const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory, readReportSummary: vi.fn() });
 
     for (const input of ["localhost", "x.test", "  Printer.LOCAL. ", "x.example", "x.home.arpa"]) {
       await expect(service.getHistory(input)).rejects.toMatchObject({ message: "hostname_reserved_suffix" });
@@ -153,7 +156,7 @@ describe("PublicAuditV2ReadService", () => {
 
   it("rejects a percent sign in the history hostname with hostname_percent_encoding before reading storage (PROVISIONAL)", async () => {
     const readHistory = vi.fn();
-    const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory });
+    const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory, readReportSummary: vi.fn() });
 
     for (const input of ["ex%41mple.com", "example%2Ecom", "  example%2eorg  ", "%"]) {
       await expect(service.getHistory(input)).rejects.toMatchObject({ message: "hostname_percent_encoding" });
@@ -163,7 +166,7 @@ describe("PublicAuditV2ReadService", () => {
 
   it("keeps invalid_public_audit_v2_hostname for other invalid read hostnames", async () => {
     const readHistory = vi.fn();
-    const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory });
+    const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory, readReportSummary: vi.fn() });
 
     for (const input of ["127.0.0.1", "example.org/path", "example.org:443", "example.org..", "exa mple.org", 42]) {
       await expect(service.getHistory(input)).rejects.toMatchObject({ message: "invalid_public_audit_v2_hostname" });
@@ -175,7 +178,7 @@ describe("PublicAuditV2ReadService", () => {
     const stored = publicAuditV2PersistenceFixture({ hostname: "xn--bcher-kva.de" });
     const aggregate = { contractVersion: "public-audit-stored-aggregate-v2", ...stored };
     const readHistory = vi.fn(async () => [aggregate]);
-    const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory });
+    const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory, readReportSummary: vi.fn() });
 
     await expect(service.getHistory("bücher.de")).resolves.toEqual([
       expect.objectContaining({ hostname: "xn--bcher-kva.de" }),
@@ -194,6 +197,7 @@ describe("PublicAuditV2ReadService", () => {
     const service = new PublicAuditV2ReadService({
       readReportAggregate: vi.fn(async () => null),
       readHistory: vi.fn(async () => [v1, v1Aggregate]),
+      readReportSummary: vi.fn(),
     });
 
     await expect(service.getReport(REPORT_ID)).rejects.toBeInstanceOf(NotFoundException);
@@ -202,6 +206,7 @@ describe("PublicAuditV2ReadService", () => {
     const v1ReportReader = new PublicAuditV2ReadService({
       readReportAggregate: vi.fn(async () => v1),
       readHistory: vi.fn(),
+      readReportSummary: vi.fn(),
     });
     await expect(v1ReportReader.getReport(REPORT_ID)).rejects.toBeInstanceOf(NotFoundException);
   });
@@ -218,7 +223,7 @@ describe("PublicAuditV2ReadService", () => {
       vi.fn(async () => overLimit),
       vi.fn(async () => { throw new Error("secret-bearing database message"); }),
     ]) {
-      const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory });
+      const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory, readReportSummary: vi.fn() });
       await expect(service.getHistory(HOSTNAME)).rejects.toBeInstanceOf(ServiceUnavailableException);
     }
   });

@@ -400,7 +400,6 @@ El rechazo del consentimiento y la publicación de la fase «tras rechazar» ya 
 - **Interacción de aceptación y de retirada del consentimiento**: observar qué ocurre al aceptar y al retirar el consentimiento, no solo al rechazarlo. Requiere toma de requisitos antes de definir alcance.
 - **Pendientes del dictamen jurídico** (la revisión de interpretación y redacción se concluyó el 2026-12-18): catálogo por cookie y finalidad, y vía RGPD.
 - **Seguimiento sin cookies (CEPD 2/2023), pendiente tras el acreditado** (el hallazgo acreditado por «almacenado» y «ambas» ya está implementado; el candidato «repetido» sigue sin acreditar). Queda: (1) ampliar la finalidad no exenta por proveedor, endpoint y parámetro con fuentes oficiales (ver «Ampliar la finalidad no exenta»); (2) decidir la acumulación de penalizaciones en la nota por varios proveedores o por cookies y por identificadores; (3) si el abogado exige una evidencia separada del mecanismo de acceso al terminal; (4) si el hallazgo acreditado tras rechazar y el candidato por URL tras rechazar para el mismo proveedor deben fusionarse en un único hallazgo. Detalle en `agentic-guidelines/desarrollo-seguro/public-audit-v2-cookieless-identifier-tracking.md`, sección «Pendiente tras el hallazgo acreditado».
-- **Retirada o anotación de informes publicados** (2026-12-18): el procedimiento interno y el aviso público de revisión ya existen ([spec](agentic-guidelines/desarrollo-seguro/public-audit-finding-rectification-procedure.md), [doc](doc/rectificacion-de-hallazgos.md)). Falta la capacidad técnica: `ds_public_audit_reports` es inmutable (trigger `ds_reject_report_mutation`), no hay función para retirar ni reemitir un informe, el informe público no muestra marca de rectificación y la aplicación no fija `opted_out_at`. Requiere una spec propia antes de implementarse.
 
 ## Carga incompleta en el informe público
 
@@ -485,3 +484,12 @@ Alcance pendiente de diseñar:
 - **Sin códigos internos:** no mostrar al usuario códigos como `lease_expired`.
 
 Decisión provisional (2026-12-24): con el worker vivo, 5 minutos sin avanzar es fallo y el reintento es manual (un worker caído o un despliegue se reintentan solos); hecho en `agentic-guidelines/desarrollo-seguro/public-audit-v2-stalled-job.md`. Texto ERR-1 resuelto (dictamen n.º 33). Pendiente: el sondeo de estado.
+
+
+Pendiente de decisión de producto: textos exactos y si se ofrece reintento.
+
+## Retención de informes con evidencia publicada (R1)
+
+- Los informes con registro de evidencia publicada no se purgan a los 90 días (migración 102). Decidir con el abogado
+  la regla de retención de esos informes y sus evidencias; hasta entonces se conservan.
+- Texto de la web para un trabajo terminal cuyo informe fue retirado por retención. Pendiente de decisión de producto.

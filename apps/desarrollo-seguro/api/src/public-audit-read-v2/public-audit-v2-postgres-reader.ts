@@ -1,3 +1,4 @@
+import { PUBLIC_AUDIT_REPORT_SUMMARY_VERSION_V1 } from "@desarrolloseguro/core";
 import type { Pool } from "pg";
 import type { PublicAuditV2ReportReader } from "./public-audit-v2-read.tokens.js";
 
@@ -15,6 +16,15 @@ export class PostgresPublicAuditV2ReportReader implements PublicAuditV2ReportRea
     );
     const row = result.rows[0];
     return row ? projectStoredRow(row) : null;
+  }
+
+  async readReportSummary(reportId: string): Promise<unknown | null> {
+    const result = await this.pool.query<PublicAuditReportSummaryRow>(
+      "SELECT * FROM public.ds_read_public_audit_report_summary($1::uuid)",
+      [reportId],
+    );
+    const row = result.rows[0];
+    return row ? projectSummaryRow(row) : null;
   }
 
   async readHistory(hostname: string, limit: number): Promise<unknown[]> {
@@ -40,6 +50,34 @@ type PublicAuditV2ReportRow = {
   run_json: unknown;
   capture_facts_json: unknown;
 };
+
+type PublicAuditReportSummaryRow = {
+  report_id: unknown;
+  hostname: unknown;
+  status: unknown;
+  completed_at: unknown;
+  summary_code: unknown;
+  score_value: unknown;
+  methodology: unknown;
+  score_note: unknown;
+  report_sha256: unknown;
+};
+
+/** Proyección al contrato; la validación estricta es la del parser de core en el servicio. */
+function projectSummaryRow(row: PublicAuditReportSummaryRow): unknown {
+  return {
+    contractVersion: PUBLIC_AUDIT_REPORT_SUMMARY_VERSION_V1,
+    reportId: row.report_id,
+    hostname: row.hostname,
+    status: row.status,
+    completedAt: parseDatabaseTimestamp(row.completed_at),
+    summaryCode: row.summary_code,
+    score: row.score_value,
+    methodology: row.methodology,
+    scoreNote: row.score_note,
+    reportSha256: row.report_sha256,
+  };
+}
 
 function projectStoredRow(row: PublicAuditV2ReportRow): unknown {
   if (!isRecord(row.report_json) || typeof row.report_id !== "string" ||

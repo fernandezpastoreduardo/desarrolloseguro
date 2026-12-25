@@ -91,6 +91,19 @@ Provisionales en registro llano. Fuente: `apps/desarrollo-seguro/web/src/public-
 | DS-2 | Frase bajo el subtítulo, con notas | Cada parte se calcula por separado. Una parte sin cifra no se mide en este informe y no suma ni resta en la evaluación global. | Provisional; sustituye, solo con notas, a «Todavía no calculamos puntuaciones independientes por dimensión…». |
 | DS-3 | Estado de una parte medida sin cifra | «No aplica» (la parte no corresponde a este sitio) y «No evaluada» (no se pudo medir en este informe) | Reutiliza etiquetas aprobadas en otros bloques (dictámenes n.º 16 y n.º 18); su uso como estado de una dimensión está sin comprobar. |
 
+## Informe V2: marca de rectificación (W4, 2026-12-24)
+
+RE-1 (rótulo) y RE-2 (cuerpo) **resueltos por el dictamen 33**, decidido por el abogado, sustituye a la decisión previa (textos provisionales). Literales en `public-audit-finding-rectification-procedure.md` y `web/src/public-audit-v2/copy/rectification-copy.ts`. El aviso sigue tras `DS_PUBLIC_AUDIT_V2_RECTIFICATION_NOTICE_ENABLED`, apagada.
+
+El literal del cambio posterior del sitio («El sitio fue observado posteriormente con un comportamiento diferente.») es del [dictamen 34, C2](legal-dictamen-34.md), que lo excluye de la rectificación: se muestra en un aviso aparte, sin rótulo ni fecha.
+
+El hueco [elemento] del dictamen se rellena con los tres huecos aprobados por el dictamen 37, punto 7 (2026-12-24), con el título ya publicado del hallazgo entre comillas curvas:
+
+| Id | Dónde se ve | Literal | Estado |
+|---|---|---|---|
+| RE-3 | Frase «La rectificación afecta…» | «La rectificación afecta al hallazgo “[título]”» (hecho o presencia); «…a la clasificación del hallazgo “[título]”» (categoría, gravedad o estado); «…a la nota» (cálculo) | Aprobado por el dictamen 37, punto 7. Sustituye la composición anterior con «» (decidido por el abogado, sustituye a la decisión previa). |
+
+
 ## Informe V2: análisis parado antes de terminar (W5, 2026-12-24)
 
 ERR-1 resuelto por el dictamen n.º 33, decidido por el abogado; sustituye al texto provisional (la frase «No se debe a nada que hayas hecho al pedirlo» no se aprueba). Se ve en la tarjeta de todo trabajo V2 fallido, encima de la causa. Constante `PROGRESS_FAILED_PLAIN_COPY` en `web/src/public-audit-v2/progress/progress-copy.ts`. Especificación: `public-audit-v2-stalled-job.md`.
@@ -127,3 +140,85 @@ Textos de interfaz sin contenido legal, sin comprobar. Fuente: `apps/desarrollo-
 | ENT-8 | Junto al botón «Auditar» | Al pulsar «Auditar», visitaremos la web como lo haría cualquier persona y prepararemos un informe. |
 | ENT-9 | Límite de solicitudes, al pedir o reintentar | Has hecho demasiadas solicitudes. Espera N segundos y vuelve a intentarlo. («1 segundo» en singular) |
 | ENT-10 | Casilla obligatoria, en la entrada y junto a «Reintentar» | Confirmo que soy titular del sitio o que tengo autorización para solicitar este análisis y acepto que DesarrolloSeguro realice una observación automatizada del dominio indicado. (**aprobado**, dictamen 37, punto 5; literal fijo, no requiere comprobación) |
+
+
+## Retención de informes públicos (dictámenes 34 A1, 35 punto 1 y LH1 6.b; R1)
+
+La frase de conservación de la política (`desarrollo-seguro/politica-de-privacidad.html`) es el **literal aprobado** del dictamen 35 (1); sustituye a la antigua RET-1. Lo siguiente **no está aprobado literalmente**.
+
+| Id | Dónde se ve | Literal provisional | Estado |
+|---|---|---|---|
+| RET-2 | Política, tras el literal | «La huella digital (hash) se conserva únicamente como referencia de integridad y no permite reconstruir la evidencia eliminada.» | Redacción mínima de la aclaración que exige el dictamen 35 (1). |
+| RET-3 | Política, a continuación | «La eliminación se ejecuta en un ciclo diario, por lo que puede completarse algo después de cumplirse el plazo.» | Hecho del código (purga diaria). |
+| RES-1 | Vista de resumen, antetítulo y título | «Informe de más de 90 días» · «Resumen del informe de {dominio}» | Provisional. |
+| RES-2 | Vista de resumen, entradilla | «La evidencia técnica detallada de este informe se elimina a los 90 días. Queda este resumen.» | Provisional. |
+| RES-3 | Vista de resumen, rótulos | «Fecha del informe», «Resultado», «Estado del análisis», «Explicación resumida», «Huella digital del informe (SHA-256)» | Provisional. |
+| RES-4 | Vista de resumen, huella | «La huella digital (hash) se conserva únicamente como referencia de integridad y no permite reconstruir la evidencia eliminada.» | Igual que RET-2. |
+| RES-5 | Explicación resumida | «Algunas observaciones esenciales no pudieron completarse.» y las de `audit_complete` y `audit_failed` | Frases aprobadas del catálogo; la primera, recortada (se quita «Consulta la etapa y la causa indicadas.»). |
+| RES-6 | Explicación resumida | «El informe recogió hechos acreditados durante el análisis.» y «El informe acreditó una conducta vinculada a preceptos legales.» | Provisional: las frases del catálogo remiten a evidencia y preceptos que ya no se muestran. **Preguntar** si la segunda puede ir junto a la nota (dictamen 16, D3). |
+
+**Antes de publicar la política:** el literal dice «hasta que sean sustituidos por una versión posterior», pero el informe anterior sigue legible hasta sus 90 días (ver la spec de retención, «Sin decidir»).
+
+## Dudas abiertas de retención (R1, 2026-12-24, migración 106)
+
+- **RET-D1. Conservación interna del resumen (plazo provisional, decisión confirmada).** Tras 12 meses el resumen sale de la API pública y queda en tabla interna **5 años** más; se borra al cumplirse (6 años desde la publicación), salvo hold activo. El dictamen 36 (6.b) no fija plazo para esa información mínima. Pregunta: ¿es correcto el plazo de 5 años y su cómputo desde el fin de los 12 meses (y no desde la publicación)? Constante única: `ds_internal_summary_retention()` en la migración 106.
+- **RET-D2. Informe sustituido antes de 90 días.** Hoy sale de la API pública al ser sustituido; la evidencia se borra a los 90 días. Pregunta: ¿se debe retirar antes el informe sustituido?
+- **RET-D3. Purga de inactividad de 30 días (dominios on_demand).** Borra ejecuciones, métricas, checks y trabajos a los 30 días. No borra informes ni resúmenes. Pregunta: ¿la norma aplicable fija 30 días para esa evidencia o debe alinearse con los 90 días del informe?
+- **RET-D4. Resumen de informes sin código de resultado.** `summary_code` queda NULL. Pregunta: ¿qué se muestra al público en ese caso?
+
+
+## Formulario de solicitud de revisión (FORM; apagado)
+
+Textos del formulario según `formulario-retirada-informe.md`. El formulario no se publica hasta que el abogado apruebe los textos provisionales: la bandera `DS_PUBLIC_REVIEW_REQUEST_ENABLED` está apagada por defecto y no se enciende antes. La pantalla no lleva ninguna marca de provisional. Los literales ya aprobados por el dictamen 38 (aviso §5, acuse §6, respuesta desestimada §7, marca «en revisión» §8, «Este informe ya no está disponible.») y por el dictamen 39 (estimada, incompleta y fuera de alcance de §7; etiquetas de §3; política de §9; correo interno de §16.7) figuran en la especificación y no se repiten aquí.
+
+### Provisionales ya puestos en el código
+
+Fuente: `web/src/public-audit-v2/copy/review-request-copy.ts`, `PROVISIONAL_REVIEW_REQUEST_COPY`.
+
+| Id | Dónde se ve | Literal provisional | Estado |
+|---|---|---|---|
+| FR-20 | Título de la sección, al final del informe V2 | Pedir la revisión de este informe | Provisional. |
+| FR-21 | Botón de envío | Enviar solicitud | Provisional. |
+| FR-22 | Opción «error factual» de «Tipo de solicitud» | Un dato del informe es erróneo | Provisional. |
+| FR-23 | Opción «otra revisión» de «Tipo de solicitud» | Pido otra revisión del informe | Provisional. |
+| FR-24 | Mensaje cuando el envío falla (red, datos rechazados o límite de envíos) | No se ha podido enviar la solicitud. Lo que has escrito sigue aquí. Inténtalo más tarde o escribe a contacto@desarrolloseguro.org. | Provisional. |
+
+### Para comprobar: qué queda a los 12 meses
+
+A los 12 meses desde el cierre, salvo retención en suspenso (legal hold) del expediente, se borran de la base de datos el motivo, el correo de contacto, el nombre o denominación y la evidencia aportada. La fila del expediente se conserva, sin plazo de borrado fijado: identificador de la solicitud, fecha de recepción, dominio, identificador del informe, tipo, si se aportó verificación de identidad, fechas de decisión, respuesta, cierre y purga, y resultado. La purga no alcanza los correos ya entregados al buzón. Comprobar si basta con esto (la política dice «Los datos se conservarán durante 12 meses desde el cierre de la solicitud»), si el dominio puede ser dato personal y qué plazo tiene el expediente.
+
+### Pendientes de aprobación
+
+| Id | Dónde (spec) | Texto que falta | Qué debe cubrir |
+|---|---|---|---|
+| FR-2 | §3 | Etiqueta del campo del enlace o identificador del informe | Nombre del campo que acepta el identificador o el enlace del informe. |
+| FR-5 | §3 | Etiqueta del nombre o denominación (opcional) | Campo opcional. |
+| FR-6 | §3 y §16.7 | Opciones del tipo de solicitud | El formulario tiene cuatro opciones (error factual; rectificación de datos personales; supresión de datos personales; otra revisión). El correo interno (dictamen 39) usa otros cuatro valores: corrección; retirada; solicitud de derechos; otra. Hay que unificarlos. |
+| FR-7 | §3 | Texto del campo de verificación de identidad | Aclara que solo se pide en solicitudes sobre datos personales. |
+| FR-9 | §4.2 | Forma de la verificación de identidad en solicitudes RGPD | Qué prueba aporta el solicitante. El dictamen 38 pide verificación proporcionada, pero no fija la forma. |
+| FR-10 | §6 | Plantilla del correo de acuse al solicitante, y del correo de respuesta al solicitante | Acuse por correo tras la recepción y respuestas enviadas al solicitante. |
+| FR-14 | §7 | Cómputo del plazo RGPD (un mes, prorrogable dos) y aviso de prórroga | Cómo se cuenta el plazo y qué se comunica al solicitante. |
+| FR-17 | §10 | Texto del botón para auditar de nuevo el dominio | Etiqueta del botón de la página de enlace caducado. |
+| FR-18 | §15 | Casilla «Confirmación de autorización, cuando el análisis o la actuación solicitada lo requiera» | Conflicto: el dictamen 39 la lista como etiqueta de este formulario; el dictamen 38, punto 5, y la spec §15 la sitúan en el formulario de análisis. Decisión del abogado. |
+
+Canal de derechos de la política (FR-19): `contacto@desarrolloseguro.org`, confirmado por el usuario y puesto en la política.
+
+### Resueltos por el dictamen 39 (pendientes de aplicar en el código)
+
+Estos textos quedan decididos y salen de la lista de pendientes. El código aún tiene el texto antiguo, así que el cambio queda como tarea.
+
+| Id | Qué se resolvió | Texto actual en el código | Código que debe cambiar |
+|---|---|---|---|
+| TP-1 | «Tras rechazar»: el texto de observación pasa a «Después de que el robot seleccionara «Rechazar», se observó el comportamiento indicado en este hallazgo durante el periodo de comprobación.». Si es instalación: «Después de seleccionar «Rechazar», se observó la instalación o transmisión de [tecnología o identificador] durante el periodo de comprobación.». Si no se confirma finalidad o titular: «La observación describe el comportamiento detectado después del rechazo y no determina por sí sola la finalidad jurídica de la tecnología observada.» | «No se interactuó con el aviso de cookies.» (`core/src/public-audit-published-copy-v1.ts:19`; `web/src/public-audit-v2/report/public-audit-report-browser-state-section.spec.tsx:122`) | `core/src/public-audit-published-copy-v1.ts:19` y su spec de la sección de estado. |
+| TP-3 | Sustituto de «Incumplimientos legales acreditados»: bloque «Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro». | «Incumplimientos legales acreditados» (`web/src/public-audit-v2/copy/legal-findings-copy.ts:4`) | `legal-findings-copy.ts:4` y los specs que buscan esa región (`web/e2e/public-audit-v2-no-notice-finding.spec.ts:25`, `legal-findings-block.spec.tsx`). |
+| TP-4 | Sustitutos aprobados: individual «Se ha acreditado un hecho incompatible con el requisito indicado en este informe.»; conexión sólida «Se ha acreditado el incumplimiento del requisito indicado, conforme al alcance y a las reglas de esta auditoría.»; prudente «La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente.»; recuento «3 hallazgos jurídicos acreditados». Sin «infracción», «multa» ni «sanción» como consecuencia automática. | «Incumplimiento legal acreditado: …» (`core/src/public-audit-published-copy-v1.ts:164`, `core/src/public-audit-tracker-identifier-accredited-after-reject-v1.ts`) | Títulos del hallazgo y su spec (`public-audit-tracker-identifier-after-reject-v1.spec.ts:40`, `:112` de la copia en `web/`). |
+| TP-5 | «No cumple»: NO aprobado. Sin texto sustituto; no aparece como texto visible. | Solo en comentarios de código (`core/src/public-audit-performance-measurement-parser-v1.ts:39`, `core/src/public-audit-accessibility-measurement-parser-v1.ts:39`) | Ninguno en la interfaz. |
+| TP-6 | «Comprobación incumplida»: NO aprobado. Sustituto no decidido en el dictamen 39. | `web/src/public-scan-portal/first-entry-policy-access-section.tsx:6` | Pendiente de decidir el texto. |
+| TP-7 | «Incumplimiento observado»: NO aprobado. Sustituto no decidido en el dictamen 39. | `web/src/public-scan-portal/public-service-comparison-section.tsx:13` (y specs `processor-transparency-section.spec.tsx:147`, `public-scan-portal.spec.tsx:929`) | Pendiente de decidir el texto. |
+| TP-8 a TP-11 | «infracciones legales acreditadas», «3 infracciones acreditadas», «Las infracciones, con nombre y apellidos», «La evidencia permite nombrar incumplimientos concretos»: NO aprobados. No se localizaron en el repositorio. | Ninguno | No usar. Si aparecen, sustituir por los textos del bloque de hallazgos jurídicos (TP-4). |
+| TP-12 | Vocabulario «Configurar» de segundo nivel: aprobado (Configurar; Personalizar; Gestionar cookies; Gestionar preferencias; Preferencias; Ajustes de privacidad; Configuración de privacidad; Settings; Manage cookies; Manage preferences; Privacy settings; Customize). Solo se pulsa si el contexto indica pantalla de elección o preferencias. No se tratan como aceptar, rechazar ni guardar: Continuar; Entendido; De acuerdo; OK; Cerrar; Ver más; Más información; Ir a la política. «Guardar preferencias» sí confirma el consentimiento tras modificar opciones. La bandera la enciende la central tras validar. | No localizado con búsqueda de texto exacto en el repositorio | Pendiente de implementar, con bandera de la central. |
+
+### Preguntas resueltas (dictamen 39, §5, SEC4W)
+
+- P-1. Ruta V3 sin Seguridad y tope L1. Resuelta: la ruta V3 sin Seguridad sí debe verificar el tope L1 y todo tope jurídico aplicable, la cobertura, la provisionalidad y la ausencia de sello si falta una dimensión obligatoria. Referencia de código: `core/src/public-audit-rubric-v3-score.ts`, líneas 91 a 112 y 151 a 155. Revisar si el código cumple esta regla es trabajo pendiente, no comprobado en el encargo FORM.
+- P-2. «Política de cookies no localizada» y «sin mecanismo visible». Resuelta: no son lo mismo. La falta de política no activa por sí sola el tope del control 5. Referencias de código: `worker/src/public-audit-v2-cookie-policy-copy-texts.ts:21` y `worker/src/public-audit-v2-consent-stage-types.ts`, líneas 47, 48 y 108.
