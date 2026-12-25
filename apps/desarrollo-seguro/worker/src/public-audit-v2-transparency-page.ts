@@ -48,17 +48,19 @@ function parseList(body: Buffer | null): { vendorListVersion: number } | null {
 }
 
 type PageReading = Pick<PublicAuditV2TransparencyPageFacts,
-  "privacyLink" | "rejectWordingVisible" | "tcString" | "firstLayerToggles"> & {
+  "privacyLink" | "rejectWordingVisible" | "tcString" | "firstLayerToggles" | "tcfPresent" | "partnersMentioned"> & {
     /** Enlace del mismo sitio que se puede comprobar. No sale del ejecutor. */
     privacyUrl: string | null;
   };
 
 export async function readPublicAuditV2TransparencyPage(page: Page): Promise<PageReading> {
-  const [privacy, rejectWordingVisible, tcString, firstLayerToggles] = await Promise.all([
+  const [privacy, rejectWordingVisible, tcString, firstLayerToggles, tcfPresent, partnersMentioned] = await Promise.all([
     withTimeout(readPrivacyLink(page).catch(() => null), null),
-    withTimeout(readRejectWording(page).catch(() => null), null),
+    withTimeout(hasVisibleText(page, REJECT_WORDING).catch(() => null), null),
     withTimeout(readTcString(page).catch(() => null), null),
     withTimeout(readPublicAuditV2FirstLayerToggles(page).catch(() => null), null),
+    withTimeout(readTcfPresence(page).catch(() => null), null),
+    withTimeout(hasVisibleText(page, PARTNERS_WORDING).catch(() => null), null),
   ]);
   return {
     privacyLink: privacy?.privacyLink ?? null,
@@ -66,6 +68,8 @@ export async function readPublicAuditV2TransparencyPage(page: Page): Promise<Pag
     rejectWordingVisible,
     tcString,
     firstLayerToggles,
+    tcfPresent,
+    partnersMentioned,
   };
 }
 
@@ -97,13 +101,20 @@ function sameOriginDocument(href: string, pageUrl: string): string | null {
   return link.origin === site.origin && !samePage && /^https?:$/u.test(link.protocol) ? link.href : null;
 }
 
+const PARTNERS_WORDING = /\d[\d.,]*\s+(socios|partners|proveedores|vendors|colaboradores)|(nuestros|our)\s+(socios|partners|proveedores|vendors|colaboradores)/iu;
 const REJECT_WORDING = /rechaz|reject|deneg|deny|decline|refus|ablehn|rifiut|sin aceptar|without accepting|solo (las |cookies )?(necesarias|esenciales)|only (necessary|essential)|(necessary|essential)( cookies)? only/iu;
 
-async function readRejectWording(page: Page): Promise<boolean> {
+async function hasVisibleText(page: Page, wording: RegExp): Promise<boolean> {
   for (const frame of page.frames()) {
-    if (await frame.getByText(REJECT_WORDING).filter({ visible: true }).count() > 0) return true;
+    if (await frame.getByText(wording).filter({ visible: true }).count() > 0) return true;
   }
   return false;
+}
+
+/** La API del TCF, en la página o en el marco localizador que la anuncia. */
+async function readTcfPresence(page: Page): Promise<boolean> {
+  if (page.frames().some((frame) => frame.name() === "__tcfapiLocator")) return true;
+  return page.evaluate(() => typeof (window as unknown as { __tcfapi?: unknown }).__tcfapi === "function");
 }
 
 /** Cadena TC que la CMP del sitio entrega a cualquier script (CMP API v2, `addEventListener`), antes de elegir. */
