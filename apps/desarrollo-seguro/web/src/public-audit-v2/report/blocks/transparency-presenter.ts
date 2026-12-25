@@ -6,6 +6,7 @@ import {
   type PublicAuditTransparencyMeasurementV1,
   type PublicAuditTransparencySignalV1,
 } from "@desarrolloseguro/core/public-audit-transparency-v1";
+import { selectNoticeState } from "./notice-state.js";
 import {
   TRANSPARENCY_CATEGORY_COPY,
   TRANSPARENCY_CHECK_NAMES,
@@ -125,7 +126,8 @@ export function selectTransparency(report: PublicAuditReport): TransparencyModel
     data: categories(["data"]),
     actions: categories(["feature", "special_feature"]),
     partnerLines: declaration === null ? [] : partnerLines(declaration),
-    notes: declaration !== null ? listNotes(declaration) : result.notApplicable ? [] : [COPY.unreadable],
+    // M5: sin aviso visible no hay declaración que leer.
+    notes: declaration !== null ? listNotes(declaration) : result.notApplicable || selectNoticeState(report) === "absent" ? [] : [COPY.unreadable],
     partnerStatement: declaration === null ? null : partnerStatement(declaration),
     disclaimer: declaration === null || list !== null ? null : COPY.disclaimer,
     source: declaration === null ? null
@@ -134,9 +136,10 @@ export function selectTransparency(report: PublicAuditReport): TransparencyModel
 }
 
 /** Estado de su fila en «Notas por partes»: sin cifra. Sin medición en el informe, la fila no cambia. */
-export function resolveTransparencyCardState(report: PublicAuditReport): "measured" | "not_evaluated" | "not_applicable" | undefined {
+export function resolveTransparencyCardState(report: PublicAuditReport): "measured" | "incomplete" | "not_evaluated" | "not_applicable" | undefined {
   const model = selectTransparency(report);
   if (model === null) return undefined;
   if (model.state === "not-applicable") return "not_applicable";
+  if (model.state === "incomplete") return "incomplete";
   return model.state === "not-measured" ? "not_evaluated" : "measured";
 }

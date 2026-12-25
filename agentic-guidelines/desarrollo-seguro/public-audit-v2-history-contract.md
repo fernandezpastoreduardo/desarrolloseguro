@@ -33,3 +33,12 @@ Cualquier violación lanza `PublicAuditV2ReadApiError` con código `invalid_resp
 
 ## Pendiente del abogado
 Ninguno: el contrato es técnico y no contiene textos publicables.
+
+## API: una fila guardada que no se puede leer (H1, nodo/AUTO1, 2026-12-25)
+En producción varios dominios respondían `503` en el historial y el fallo no dejaba ningún dato de la causa.
+
+- Una fila ilegible (columnas que no cuadran con su informe, u hechos, ejecución o informe que no pasan su parser) se excluye de la lista y deja un aviso `public_audit_v2_stored_report_unreadable` con: `reportId`, etapa (`row`, `aggregate`, `capture_facts`, `run`, `report`), paso y nombres de campo cuando el parser los da, versión de rúbrica y de reglas y `completedAt`. Nunca valores ni mensajes de terceros.
+- Si hay filas V2 y ninguna se puede leer, se mantiene el `503`: una lista vacía diría que no hay historial.
+- Siguen siendo `503` para toda la respuesta: una fila de otro dominio, más de 12 filas, IDs duplicados, orden incorrecto y el fallo de lectura de la base de datos (registrado como `public_audit_v2_history_read_failed`, con su código).
+- `GET .../reports/<id>` sigue respondiendo `503` ante un informe ilegible y deja `public_audit_v2_report_read_failed` con el mismo diagnóstico.
+- Pruebas: `public-audit-v2-read.service.spec.ts` y `public-audit-v2-postgres-reader.spec.ts`.

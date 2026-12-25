@@ -1,6 +1,7 @@
 import { TRACKING_BEFORE_CHOICE_BY_NOTICE, KEY_POINT_BY_FINDING_CODE, FALLBACK_TODO, KEY_POINTS_COPY, SECURITY_HEADERS_POINT, SECURITY_HEADER_COPY } from "../../copy/key-points-copy.js";
 import type { PublicAuditReport } from "../report-block.js";
 import { selectNoticeState, type NoticeState } from "./notice-state.js";
+import { securityHeaderFindingDescription } from "./security-header-state.js";
 import { getFindingTitle } from "./findings-shared.js";
 
 export type KeyPoint = {
@@ -30,7 +31,7 @@ export function selectKeyPoints(report: PublicAuditReport): KeyPointsModel {
   const accredited = report.findings.filter(({ status }) => status === "accredited");
   const headers = accredited.filter(({ findingCode }) => findingCode in SECURITY_HEADER_COPY);
   const others = accredited.filter(({ findingCode }) => !(findingCode in SECURITY_HEADER_COPY));
-  const points: KeyPoint[] = [...others.map((finding) => pointOf(finding, selectNoticeState(report))), ...(headers.length > 0 ? [headersPoint(headers)] : [])];
+  const points: KeyPoint[] = [...others.map((finding) => pointOf(finding, selectNoticeState(report))), ...(headers.length > 0 ? [headersPoint(report, headers)] : [])];
   points.sort((left, right) => RANK[left.severity] - RANK[right.severity]);
   if (points.length === 0) {
     return { points: [], omitted: 0, nothing: nothingSentence(report) };
@@ -72,15 +73,22 @@ function pointOf(finding: Finding, notice: NoticeState): KeyPoint {
   };
 }
 
-function headersPoint(headers: readonly Finding[]): KeyPoint {
+function headersPoint(report: PublicAuditReport, headers: readonly Finding[]): KeyPoint {
   const worst = headers.map(({ severity }) => severity).sort((left, right) => RANK[left] - RANK[right])[0]!;
-  const names = headers.map(({ findingCode }) => SECURITY_HEADER_COPY[findingCode]!);
+  // H2: una cabecera que existe pero no protege no «falta por enviar»; se explica con el mismo texto que su detalle.
+  const absent: string[] = [];
+  const insufficient: string[] = [];
+  for (const finding of headers) {
+    const present = securityHeaderFindingDescription(report, finding, "").trim();
+    if (present === "") absent.push(SECURITY_HEADER_COPY[finding.findingCode]!);
+    else insufficient.push(present);
+  }
   return {
     id: "security-headers",
     severity: worst,
     tag: KEY_POINTS_COPY.technicalTag,
     title: headers.length === 1 ? SECURITY_HEADERS_POINT.titleOne : SECURITY_HEADERS_POINT.titleMany(headers.length),
-    happens: SECURITY_HEADERS_POINT.happens(names),
+    happens: [...(absent.length > 0 ? [SECURITY_HEADERS_POINT.happens(absent)] : []), ...insufficient].join(" "),
     todo: SECURITY_HEADERS_POINT.todo,
   };
 }

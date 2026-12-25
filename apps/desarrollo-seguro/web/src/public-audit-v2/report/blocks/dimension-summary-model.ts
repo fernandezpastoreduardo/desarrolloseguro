@@ -37,13 +37,14 @@ export type DimensionRowState =
   | { readonly kind: "measured" }
   | { readonly kind: "not_applicable" }
   | { readonly kind: "not_evaluated" }
+  | { readonly kind: "incomplete" }
   | { readonly kind: "planned" | "soon" };
 
 /**
  * Estado de la tarjeta «Accesibilidad» (ACC1; spec public-audit-v2-accessibility.md, «Tarjeta en «Notas por partes»»).
  * Peso cero: nunca lleva cifra.
  */
-export type AccessibilityCardState = "measured" | "not_evaluated" | "not_applicable";
+export type AccessibilityCardState = "measured" | "incomplete" | "not_evaluated" | "not_applicable";
 
 /** Subconjunto de `PublicAuditAccessibilityMeasurementV1` que necesita la tarjeta. */
 export interface AccessibilityMeasurementInput {
@@ -62,7 +63,11 @@ export function resolveAccessibilityCardState(
   if (rows === null || rows === undefined || rows.length === 0) return undefined;
   const profiles = new Set(rows.map((row) => row.profile));
   const complete = profiles.has("mobile") && profiles.has("desktop") && rows.length === profiles.size;
-  return complete && rows.every((row) => row.status === "measured") ? "measured" : "not_evaluated";
+  if (!complete) return "not_evaluated";
+  const measured = rows.filter((row) => row.status === "measured").length;
+  // M2: con un perfil medido y otro no, la fila dice lo mismo que el bloque.
+  if (measured === rows.length) return "measured";
+  return measured === 0 ? "not_evaluated" : "incomplete";
 }
 
 /**

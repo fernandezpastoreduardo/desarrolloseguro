@@ -749,3 +749,10 @@ jurídico nuevo: se reutilizan literales existentes o se retira la frase que no 
 
 `recipientObservationStatus` de V2 es la constante `unknown` (la V2 no publica `dataFlows`); «No se observaron conexiones a
 terceros» sale de la evidencia `third_party_request` y de la captura completa, y no se cambia.
+
+## Coherencia entre resumen y bloques (nodo/AUTO1, segunda tanda, 2026-12-25)
+
+- «Lo más importante» (H2): una cabecera de seguridad que existe pero no protege no se cuenta entre las que «el servidor no envía»; se explica con el mismo texto que ya usa su detalle. No cambian textos ni puntuación.
+- «Notas por partes» (M2): Accesibilidad y Transparencia dicen «Incompleto» cuando su bloque lo dice.
+- Transparencia (M5): sin aviso visible (`consentNotice.visible = "no"`) no se afirma que no se pudo leer la declaración de socios.
+

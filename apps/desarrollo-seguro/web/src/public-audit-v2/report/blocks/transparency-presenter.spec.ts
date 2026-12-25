@@ -3,7 +3,7 @@ import * as copy from "../../copy/transparency-copy.js";
 import type { PublicAuditReport } from "../report-block.js";
 import { REPORT_BLOCKS } from "../report-block-registry.js";
 import { TRANSPARENCY_CASES } from "./transparency-fixtures.js";
-import { selectTransparency } from "./transparency-presenter.js";
+import { resolveTransparencyCardState, selectTransparency } from "./transparency-presenter.js";
 
 const report = (transparencyMeasurement?: unknown) =>
   ({ policyVersion: "public-audit-published-report-v2", transparencyMeasurement }) as unknown as PublicAuditReport;
@@ -143,5 +143,18 @@ describe("presentador de Transparencia: sin cobertura suficiente", () => {
     expect(model.signals.map(({ points }) => points)).toEqual(["Restaría 25 puntos."]);
     expect(model.measured).toEqual(["Enlace a la política de privacidad"]);
     expect(model.unmeasured).toHaveLength(12);
+  });
+
+  it("la fila de «Notas por partes» dice «Incompleto» cuando el bloque lo dice (M2)", () => {
+    expect(resolveTransparencyCardState(report(TRANSPARENCY_CASES.full()))).toBe("incomplete");
+    expect(resolveTransparencyCardState(report(TRANSPARENCY_CASES.none()))).toBe("not_evaluated");
+  });
+
+  it("sin aviso visible no dice que no se pudo leer la declaración de socios (M5)", () => {
+    const measurement = { ...TRANSPARENCY_CASES.full(), declaration: null };
+    const unreadable = copy.TRANSPARENCY_COPY.unreadable;
+    expect(selectTransparency(report(measurement))!.notes).toEqual([unreadable]);
+    const withoutNotice = { ...report(measurement), consentNotice: { visible: "no" } } as unknown as PublicAuditReport;
+    expect(selectTransparency(withoutNotice)!.notes).toEqual([]);
   });
 });

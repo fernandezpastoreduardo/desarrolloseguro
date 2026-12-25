@@ -96,4 +96,23 @@ describe("selectKeyPoints: el texto depende de lo observado sobre el aviso", () 
     const [point] = selectKeyPoints({ ...withFindings([finding("tracking_storage_persists_after_reject", "grave", "legal", 2)]) } as Report).points;
     expect(point!.happens).toBe("Tras pulsar «Rechazar», las cookies de seguimiento seguían en tu navegador.");
   });
+
+  it("una política de contenido que existe pero no protege no se presenta como no enviada (H2)", () => {
+    const base = publicAuditReportV2Fixture("complete");
+    const evidenceRef = "00000000-0000-4000-8000-0000000000e1";
+    const headers = { evidenceRef, type: "headers", cspPresent: true, cspDirectives: "frame-ancestors", csp: false };
+    const csp = { ...finding("security_header_csp_absent", "moderate", "technical", 1), evidenceRefs: [evidenceRef] } as Finding;
+    const select = (findings: Finding[]) =>
+      selectKeyPoints({ ...base, findings, evidence: [headers] } as unknown as Report).points[0]!.happens;
+
+    const onlyCsp = select([csp]);
+    expect(onlyCsp).not.toContain("no envía");
+    expect(onlyCsp).toContain("Sí existe una cabecera Content-Security-Policy, pero solo define:");
+    expect(onlyCsp).toContain("frame-ancestors");
+
+    const both = select([csp, finding("security_header_nosniff_absent", "low", "technical", 2)]);
+    expect(both).toContain("El servidor no envía al navegador: nosniff");
+    expect(both).not.toContain("política de contenido (");
+    expect(both).toContain("Sí existe una cabecera Content-Security-Policy");
+  });
 });

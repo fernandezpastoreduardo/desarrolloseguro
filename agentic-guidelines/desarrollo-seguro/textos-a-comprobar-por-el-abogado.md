@@ -389,3 +389,17 @@ confirmada por el desarrollador.
 | --- | --- | --- | --- |
 | AUTO1-1 | Veredicto | «4 de 4 comprobaciones resueltas.» (dictamen 16, D1; sin cambios) | Cuenta solo las partes que puntúan: Accesibilidad y Transparencia quedan fuera y el texto no lo dice. ¿Qué redacción procede? |
 | AUTO1-2 | Aviso visible sin opciones reconocidas, etapa «no aplica» sin nota de aviso | Ahora: «Se detectaron indicios de un aviso; no se localizaron opciones para elegir.» y las dos frases comunes, en lugar de A1. | El aviso se ha visto: ¿vale «indicios» o procede el literal del dictamen 43 §14 (aviso informativo) aunque el motor no lo haya clasificado como informativo? |
+
+## nodo/AUTO1, segunda tanda (2026-12-25): incoherencias entre webs que piden redacción. No se ha cambiado nada
+
+Vistas en informes públicos de producción. No se propone literal.
+
+| Id | Texto actual | Dónde está | Problema que hay que resolver |
+|---|---|---|---|
+| AUTO1-3 (H3) | «Esta dimensión valora el envío de identificadores a terceros y las peticiones de seguimiento observadas.» (dictamen 43 §4) | `web/src/public-audit-v2/copy/dimension-summary-copy.ts` | Antes de elegir solo puntúa el identificador (P1), no las peticiones: cubbe.es tiene Privacidad 100 con peticiones de seguimiento previas. |
+| AUTO1-4 (H4) | L2 dice «con una finalidad de seguimiento no exenta» y la misma tarjeta, «El informe no evalúa la finalidad de la cookie ni las exenciones del artículo 22.2 de la LSSI». | `core/src/public-audit-published-copy-v1.ts` (descripciones L2 frente al aviso común) | La tarjeta se contradice. |
+| AUTO1-5 (H5) | «Privacidad» 100 con un identificador enviado antes de elegir a `www.google.de`, no reconocido por el catálogo. | catálogo `worker/src/privacy-tracker-curated-v1.ts` y texto de AUTO1-3 | El lector ve «envío de identificadores a terceros» y un 100. Ampliar el catálogo cambiaría notas. |
+| AUTO1-6 (M3) | «determinadas tecnologías se instalaron o transmitieron antes de la elección y continuaron instalándose o transmitiéndose…» | `web/src/public-audit-v2/copy/report-notes-copy.ts` | Se muestra igual cuando solo se midió almacenamiento y ninguna transmisión. |
+| AUTO1-7 (M4) | «Se detectaron claves que atribuimos a reCAPTCHA…» frente a «no figuran en nuestro catálogo… sin atribuirles finalidad». | `web/src/public-audit-v2/copy/consent-stage-copy.ts` y `report/blocks/browser-state-unrecognized.tsx` | El aviso usa el catálogo técnico del worker y la tabla el de rastreadores: el mismo informe atribuye y no atribuye las mismas claves. |
+| AUTO1-8 (M6) | Veredicto «no determina por sí solo la existencia de una infracción administrativa» encima de «Hallazgo jurídico acreditado» (AEPD, «Grave»). | veredicto y tarjetas de hallazgos | Conciliar ambos (norma 19 de `AGENTS.md`). |
+
