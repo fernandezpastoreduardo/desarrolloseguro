@@ -28,6 +28,8 @@ export type PublicAuditV2TransportProcessorDependencies = {
   scoreV3?: PublicAuditScoreV3PublicationOption;
   /** Bandera de hechos de transporte (DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED). Apagada, la medición no cambia. */
   transportFactsEnabled?: boolean;
+  /** Bandera de la dimensión de seguridad. Apagada, el informe no cambia. */
+  securityDimension?: boolean;
 };
 
 /**
@@ -57,6 +59,7 @@ export function createPublicAuditV2TransportProcessor(dependencies: PublicAuditV
         const result = assembleIncompleteProcessorResultV2({
           measurement, capture: measurement.capture, targetUrl: claim.targetUrl, createId,
           scoreV3: dependencies.scoreV3,
+          securityDimension: dependencies.securityDimension,
         });
         progress.emit("assembly", "completed");
         return result;

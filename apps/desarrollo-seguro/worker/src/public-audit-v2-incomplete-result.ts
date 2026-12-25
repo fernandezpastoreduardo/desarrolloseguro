@@ -28,6 +28,8 @@ export type PublicAuditIncompleteResultInputV2 = {
   scoreV3?: PublicAuditScoreV3PublicationOption;
   /** Señal interna de la etapa de ausencia (spec T5c). No se publica. */
   nonExemptCookiesBeforeChoice?: boolean | null;
+  /** Bandera de la dimensión de seguridad. Ausente o `false`, el resultado no cambia. */
+  securityDimension?: boolean;
 };
 
 /**
@@ -49,6 +51,7 @@ export function assembleIncompleteProcessorResultV2(input: PublicAuditIncomplete
     ...(consentObservationCause === null ? {} : { consentObservationCause }),
     ...(input.rejectAmbiguityLimitation === undefined ? {} : { rejectAmbiguityLimitation: input.rejectAmbiguityLimitation }),
     ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
+    ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
   });
   return {

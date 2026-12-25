@@ -130,6 +130,23 @@ describe("PublicAuditV2ReadService", () => {
     ]);
   });
 
+  it("un informe V3 sin scoreV3 cuenta como metodología actual y conserva la nota de su rúbrica (SEC4W, REV2 F2)", async () => {
+    const v3 = publicAuditStoredAggregateV2Fixture("123e4567-e89b-42d3-a456-426614174202");
+    const report = v3.report as unknown as Record<string, unknown>;
+    report.rubricVersion = "public-audit-rubric-v3";
+    report.rubric = { ...(report.rubric as Record<string, unknown>), rubricVersion: "public-audit-rubric-v3" };
+    report.score = { ...(report.score as Record<string, unknown>), rubricVersion: "public-audit-rubric-v3" };
+    const service = new PublicAuditV2ReadService({
+      readReportAggregate: vi.fn(),
+      readHistory: vi.fn(async () => [v3]),
+    });
+
+    const entries = await service.getHistory(HOSTNAME);
+    expect(entries).toEqual([
+      expect.objectContaining({ reportId: "123e4567-e89b-42d3-a456-426614174202", score: 100, methodology: "current" }),
+    ]);
+  });
+
   it("rejects malformed identifiers and hostnames before reading storage", async () => {
     const readReportAggregate = vi.fn();
     const readHistory = vi.fn();

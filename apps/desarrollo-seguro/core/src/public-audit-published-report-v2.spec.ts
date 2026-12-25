@@ -33,6 +33,23 @@ type TestReport = Record<string, unknown> & {
 };
 
 describe("public audit published report v2", () => {
+  it("SEC4P: el parser acepta public-audit-rubric-v3 y recalcula con la versión escrita; v2 no cambia y una versión desconocida se rechaza", () => {
+    const { report } = validReport();
+    const v2 = parsePublicAuditPublicReportV2(report);
+    const v3Report = {
+      ...report,
+      rubricVersion: "public-audit-rubric-v3",
+      rubric: { ...(report.rubric as Record<string, unknown>), rubricVersion: "public-audit-rubric-v3" },
+      score: { ...(report.score as Record<string, unknown>), rubricVersion: "public-audit-rubric-v3" },
+    };
+    const v3 = parsePublicAuditPublicReportV2(v3Report);
+
+    expect(v2.rubricVersion).toBe("public-audit-rubric-v2");
+    expect(v3.rubricVersion).toBe("public-audit-rubric-v3");
+    expect(v3.score.value).toBe(v2.score.value);
+    expect(() => parsePublicAuditPublicReportV2({ ...v3Report, rubricVersion: "public-audit-rubric-v9" })).toThrow();
+  });
+
   it("parses the public DTO without sidecars and verifies public arithmetic and references", () => {
     const { report } = validReport();
     const parsed = parsePublicAuditPublicReportV2(report);

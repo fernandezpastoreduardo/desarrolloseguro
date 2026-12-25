@@ -171,6 +171,7 @@ assert.doesNotMatch(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED:-true\}/u);
 assert.match(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED:-true\}/u);
 assert.doesNotMatch(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED/u);
+assert.match(worker, /DS_PUBLIC_AUDIT_V2_SECURITY_DIMENSION_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_SECURITY_DIMENSION_ENABLED:-false\}/u);
 assert.match(processorAuditor, /AUDIT_ENABLED:\s*\$\{DEVELOPMENT_SECURITY_PROCESSOR_TRANSPARENCY_ENABLED:-false\}/u);
 assert.match(processorAuditor, /audit_jwt_private\.pem/u);
 assert.match(processorAuditor, /release_attestation_public\.pem/u);

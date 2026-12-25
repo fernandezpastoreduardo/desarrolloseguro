@@ -195,11 +195,11 @@ type ScoreV3Published = {
 type ReportWithScore = { scoreV3: ScoreV3Published; coverage: { essentialObservationStatus: string } };
 
 describe("nota V3 con banderas encendidas (T7)", () => {
-  it("E1 con banderas encendidas: nota numérica, no provisional, sin tope, cobertura coherente con la observación", async () => {
+  it("E1 con banderas encendidas: nota numérica, provisional y parcial por rendimiento no medido (dictamen 37 punto 8), sin tope, cobertura coherente con la observación", async () => {
     const { instance } = consentProcessorWithScore(() => observed({ consentStageCapture: EMPTY_CONSENT_CAPTURE }));
     const result = await instance.execute(CLAIM, signal()) as unknown as { report: ReportWithScore };
     const v3 = result.report.scoreV3;
-    expect(v3).toMatchObject({ unavailableReason: null, appliedCap: null, completeness: "complete", provisional: false });
+    expect(v3).toMatchObject({ unavailableReason: null, appliedCap: null, completeness: "partial", provisional: true });
     expect(typeof v3.score).toBe("number");
     expect(v3.coverage).toBeGreaterThanOrEqual(0);
     expect(v3.coverage).toBeLessThanOrEqual(100);

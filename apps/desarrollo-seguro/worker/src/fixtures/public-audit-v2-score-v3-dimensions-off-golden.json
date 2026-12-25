@@ -612,8 +612,8 @@
     "unavailableReason": null,
     "appliedCap": null,
     "coverage": 90,
-    "completeness": "complete",
-    "provisional": false,
+    "completeness": "partial",
+    "provisional": true,
     "resolvedChecks": 4,
     "totalChecks": 5,
     "appliedCapFindingRef": null

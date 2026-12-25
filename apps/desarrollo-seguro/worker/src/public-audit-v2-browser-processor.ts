@@ -103,6 +103,8 @@ export type PublicAuditV2BrowserProcessorDependencies = {
   createId?: () => string;
   /** Bandera de hechos de transporte (DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED). Apagada, la medición no cambia. */
   transportFactsEnabled?: boolean;
+  /** Bandera de la dimensión de seguridad. Apagada, el informe no cambia. */
+  securityDimension?: boolean;
   /**
    * Bandera del localizador de consentimiento V2 (DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED). Ausente: se lee del
    * entorno, igual que el paso de rechazo. Apagada, la ambigüedad del rechazo no entra en el informe.
@@ -165,6 +167,7 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
           ...(consent?.published === undefined ? {} : { nonExemptCookiesBeforeChoice: consent.published.nonExemptCookiesBeforeChoice }),
           ...(consent === undefined ? {} : { consentDiagnosis: consent.diagnosis }),
           ...(dependencies.scoreV3 === undefined ? {} : { scoreV3: dependencies.scoreV3 }),
+          ...(dependencies.securityDimension === undefined ? {} : { securityDimension: dependencies.securityDimension }),
         });
         progress.emit("assembly", "completed");
         return result;

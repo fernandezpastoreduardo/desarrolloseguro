@@ -14,6 +14,13 @@ const COMPLETE_SOURCE: PublicAuditScoreV3PublicationSource = {
   activeFindings: [],
 };
 
+describe("publishPublicAuditScoreV3: cobertura completa sin provisionalidad (control)", () => {
+  it("con todas las dimensiones evaluadas y etapas resueltas, la nota no es provisional", () => {
+    expect(publishPublicAuditScoreV3({ essentialObservation: "complete", source: COMPLETE_SOURCE }))
+      .toMatchObject({ completeness: "complete", provisional: false, coverage: 100 });
+  });
+});
+
 describe("publishPublicAuditScoreV3", () => {
   it("publishes the module note from a complete observation and a buildable input", () => {
     expect(publishPublicAuditScoreV3({ essentialObservation: "complete", source: COMPLETE_SOURCE })).toEqual({

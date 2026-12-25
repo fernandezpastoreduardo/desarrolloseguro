@@ -21,13 +21,14 @@ import {
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import type { PublicAuditCausalValidationV1 } from "@desarrolloseguro/core";
 import type { PublicAuditPublishedScoreV3V2 } from "@desarrolloseguro/core/public-audit-published-score-v3-v2";
+import type { PublicAuditPublishedSecurityDimensionV1 } from "@desarrolloseguro/core/public-audit-published-security-dimension-v1";
 
 const INPUT_KEYS = [
   "reportId", "run", "findings", "modelAdvisories", "factGroups", "sources", "evidence", "recipientObservationStatus",
   "dataFlows", "legalConsequences", "diagnostics", "limitations", "summaryCode", "facts",
 ];
 /** Campos opcionales de la entrada: su ausencia deja el informe exactamente igual que antes. */
-const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "consentStage", "scoreV3"];
+const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "consentStage", "scoreV3", "securityDimension"];
 const ASSISTED_ANALYSIS_NOT_AVAILABLE = "assisted_analysis_not_available";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
@@ -51,6 +52,8 @@ export type PublicAuditReportAssemblerV2Input = {
   consentStage?: PublicAuditPublishedConsentStageV2;
   /** Nota V3 ya calculada por el compositor (T5b). Ausente: el informe no lleva `scoreV3`. */
   scoreV3?: PublicAuditPublishedScoreV3V2;
+  /** Nota propia de la dimensión de seguridad. Ausente: el informe no lleva `securityDimension`. */
+  securityDimension?: PublicAuditPublishedSecurityDimensionV1;
 };
 
 /** Builds and causally validates a public V2 report; it never creates identities or performs I/O. */
@@ -133,6 +136,7 @@ export function assemblePublicAuditReportV2(
       ...(performanceMeasurements === undefined ? {} : { performanceMeasurements }),
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
       ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
+      ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),
     };
     const context: PublicAuditPublishedReportV2Context = {
       run,

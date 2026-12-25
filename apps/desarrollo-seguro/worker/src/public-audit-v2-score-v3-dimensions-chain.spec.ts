@@ -15,29 +15,33 @@ const rubric = (factGroupRef: string, severity: "none" | "low" | "moderate" | "g
   ({ factGroupRef, severity, consequencePenalty, distributionPenalty: 0, findingIds });
 
 describe("recorrido integrado de las dimensiones de la nota V3 (T5c)", () => {
-  it("etapa 1-3: almacenamiento grave acreditado → legal 50, tope 50 con su hallazgo, nota 50 provisional y referencia válida", () => {
-    // Etapa 1: grupos y rúbrica → dimensiones y tope.
+  it("etapa 1-3: almacenamiento grave acreditado → legal 50, tope 39 con su hallazgo, nota 39 provisional y referencia válida", () => {
+    // Etapa 1: grupos y rúbrica → dimensiones y tope. Ausencia de mecanismo visible comprobada y reproducible (SEC4W-6,
+    // SEC4W-7): etapa aplicable con motivo sin control visible y cookies no exentas en dos cargas concordantes → 39.
     const source = buildPublicAuditScoreV3PublicationSource({
       factGroups: [{ factGroupRef: "g-store", causalRuleRef: "tracker_storage_before_choice_v1" }],
       rubricGroups: [rubric("g-store", "grave", 50, [FINDING_ID])],
+      consentStage: "applicable",
+      consentStageMotive: "unexempt_cookies_normal_flow",
+      nonExemptCookiesBeforeChoice: true,
     });
     expect(source.dimensions).toEqual({
       privacy: { status: "scored", score: 100 },
       legal: { status: "scored", score: 50 },
       performance: { status: "not_evaluated" },
     });
-    expect(source.activeFindings).toEqual([{ findingRef: FINDING_ID, capReason: "non_exempt_installation_visible_or_indeterminate" }]);
+    expect(source.activeFindings).toEqual([{ findingRef: FINDING_ID, capReason: "no_notice_non_exempt_cookies" }]);
 
-    // Etapa 2: entrada → bloque publicado. Media 75 con tope 50 => 50; etapas indeterminadas => provisional, sin sello.
+    // Etapa 2: entrada → bloque publicado. Media 75 con tope 39 => 39; etapas indeterminadas => provisional, sin sello.
     const published = publishPublicAuditScoreV3({ essentialObservation: "complete", source });
     expect(published).toEqual({
-      score: 50,
+      score: 39,
       unavailableReason: null,
-      appliedCap: 50,
+      appliedCap: 39,
       coverage: 90,
       completeness: "partial",
       provisional: true,
-      resolvedChecks: 2,
+      resolvedChecks: 3,
       totalChecks: 5,
       appliedCapFindingRef: FINDING_ID,
     });
@@ -61,9 +65,12 @@ describe("recorrido integrado de las dimensiones de la nota V3 (T5c)", () => {
     const source = buildPublicAuditScoreV3PublicationSource({
       factGroups: [{ factGroupRef: "g-store", causalRuleRef: "tracker_storage_before_choice_v1" }],
       rubricGroups: [rubric("g-store", "grave", 50, [FINDING_ID])],
+      consentStage: "applicable",
+      consentStageMotive: "unexempt_cookies_normal_flow",
+      nonExemptCookiesBeforeChoice: true,
     });
     expect(publishPublicAuditScoreV3({ essentialObservation: "incomplete", source })).toMatchObject({
-      score: null, unavailableReason: "essential_observation_incomplete", appliedCap: 50, appliedCapFindingRef: FINDING_ID,
+      score: null, unavailableReason: "essential_observation_incomplete", appliedCap: 39, appliedCapFindingRef: FINDING_ID,
     });
   });
 });
