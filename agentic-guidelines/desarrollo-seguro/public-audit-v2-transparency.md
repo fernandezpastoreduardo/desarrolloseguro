@@ -66,7 +66,7 @@ La señal detectada del caso 2 lleva `legalTextsRead: true`. Peso cero. Textos p
 
 ## Salida del proxy sin verificar
 
-Con `egressUnverified` no consta que las cargas llegaran enteras: toda conclusión por ausencia queda «no medida» (causa `egress_unverified`): `TR-A1` detectada, `TR-A2` detectada o «no aplica», `TR-B1` y `TR-B4` detectadas, `TR-B3` y `TR-B5` «no aplica», «no detectada» de `TR-B2`, `TR-C1` y `TR-C2`, y sus «no aplica». Lo visto se conserva.
+Con `egressUnverified` no consta que las cargas llegaran enteras: toda conclusión por ausencia queda «no medida» (causa `egress_unverified`): `TR-A1` detectada, `TR-A2` detectada o «no aplica», `TR-B1` y `TR-B4` detectadas, `TR-B5` «no aplica», «no detectada» de `TR-B2`, `TR-C1` y `TR-C2`, y sus «no aplica». Lo visto se conserva. `TR-B3` queda entera sin medir, en cualquier estado, con `egressUnverified` y también con `pageLoad` distinto de `complete`: comparar aceptar con rechazar exige la página cargada.
 
 ## Causas de «no medida»
 

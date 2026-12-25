@@ -84,6 +84,8 @@ describe("Transparencia sin la salida verificada: nada por ausencia, lo visto se
       { code: "TR-A1", state: "detected", legalTextsRead: true }, { code: "TR-A2", state: "detected" },
     ]],
     ["A1 ausente y A2 que no aplica", [{ code: "TR-A1", state: "detected" }, { code: "TR-A2", state: "not_applicable" }]],
+    ["B3 medida o no", [{ code: "TR-B3", state: "detected" }]],
+    ["B3 «no detectada»", [{ code: "TR-B3", state: "not_detected" }]],
     ["B: falta el rechazo", [
       { code: "TR-B1", state: "detected", clicks: { accept: 1, reject: null, rejectOnFirstLayer: false } },
       { code: "TR-B3", state: "not_applicable" }, { code: "TR-B4", state: "detected" }, { code: "TR-B5", state: "not_applicable" },
@@ -107,13 +109,15 @@ describe("Transparencia sin la salida verificada: nada por ausencia, lo visto se
     const seen: PublicAuditTransparencySignalV1[] = [
       { code: "TR-A1", state: "not_detected" }, { code: "TR-A2", state: "not_detected" }, { code: "TR-A3", state: "not_detected" },
       { code: "TR-A4", state: "not_detected" }, { code: "TR-B1", state: "not_detected" }, { code: "TR-B2", state: "detected", count: 2 },
-      { code: "TR-B3", state: "detected" }, { code: "TR-B4", state: "not_detected" }, { code: "TR-B5", state: "not_detected" },
+      { code: "TR-B4", state: "not_detected" }, { code: "TR-B5", state: "not_detected" },
       { code: "TR-B6", state: "not_applicable" }, { code: "TR-C1", state: "detected", count: 900 },
       { code: "TR-C2", state: "detected", count: 3 },
     ];
     const result = after(seen);
 
-    expect(result.transparency!.signals.slice(0, seen.length)).toEqual(seen);
-    expect(result.transparencyUnmeasured).toEqual(["TR-D1:not_observed_by_version", "TR-D2:not_observed_by_version"]);
+    expect(result.transparency!.signals.filter(({ code }) => seen.some((signal) => signal.code === code))).toEqual(seen);
+    expect(result.transparencyUnmeasured).toEqual([
+      "TR-B3:not_observed_by_version", "TR-D1:not_observed_by_version", "TR-D2:not_observed_by_version",
+    ]);
   });
 });

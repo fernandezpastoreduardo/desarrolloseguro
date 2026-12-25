@@ -62,7 +62,7 @@ type State = PublicAuditTransparencyMeasurementV1["signals"][number]["state"];
  */
 const SEEN: Partial<Record<Code, readonly State[]>> = {
   "TR-A1": ["not_detected"], "TR-A2": ["not_detected"], "TR-A3": ["not_detected"], "TR-A4": ["not_detected"],
-  "TR-B1": ["not_detected"], "TR-B2": ["detected"], "TR-B3": ["detected", "not_detected"], "TR-B4": ["not_detected"],
+  "TR-B1": ["not_detected"], "TR-B2": ["detected"], "TR-B4": ["not_detected"],
   "TR-B5": ["not_detected"], "TR-B6": ["not_applicable"], "TR-C1": ["detected"], "TR-C2": ["detected"],
 };
 

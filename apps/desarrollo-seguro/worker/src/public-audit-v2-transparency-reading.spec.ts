@@ -147,6 +147,9 @@ describe("medición de Transparencia: A2, B2, B3 y número del panel", () => {
     expect(signal({ ...both, rejectLessVisible: false }, "TR-B3")!.state).toBe("not_detected");
     expect(signal(both, "TR-B3")!.state).toBe("not_measured");
     expect(signal({ rejectLessVisible: true }, "TR-B3")!.state).toBe("not_applicable");
+    for (const changes of [{ ...both, rejectLessVisible: true }, { ...both, rejectLessVisible: false }, { rejectLessVisible: true }]) {
+      expect(signal({ ...changes, pageComplete: false }, "TR-B3")!.state).toBe("not_measured");
+    }
   });
 
   it("toma el número de socios del aviso de la lectura de la primera capa (consentNotice)", () => {
