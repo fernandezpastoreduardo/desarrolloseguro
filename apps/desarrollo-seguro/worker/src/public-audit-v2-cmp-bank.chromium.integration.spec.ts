@@ -31,9 +31,13 @@ const WITH_REJECT: ReadonlySet<CmpBankVariant> = new Set<CmpBankVariant>([
   "oculto-a-robots",
 ]);
 
+/** El abridor de la segunda capa exige identificador DOM (fallo cerrado): solo estos gestores del banco lo tienen. */
+const OPENER_WITH_ID: ReadonlySet<string> = new Set(["cookiebot", "onetrust", "didomi"]);
+
 function expectedStatus({ manager, variant }: BankCase): "applied" | "control_not_found" | "capture_failed" {
   // Un DIV sin rol dentro de un marco no se pulsa; tampoco se puede afirmar que no haya opción: no concluye.
   if (manager === "casero-divs" && variant.startsWith("iframe-") && variant !== "iframe-sin-rechazo") return "capture_failed";
+  if (variant === "rechazo-tras-configurar" && OPENER_WITH_ID.has(manager)) return "applied";
   return WITH_REJECT.has(variant) ? "applied" : "control_not_found";
 }
 
@@ -132,7 +136,7 @@ describe.skipIf(!existsSync(chromium.executablePath()))("public audit V2 cookie 
     };
     const observation = await observePublicAuditV2BeforeChoice({
       ...target,
-      afterObserve: createPublicAuditV2RejectAfterObserve(undefined, () => undefined, { consentLocatorV2: true }),
+      afterObserve: createPublicAuditV2RejectAfterObserve(undefined, () => undefined, { consentLocatorV2: true, consentSecondLayer: true }),
     });
     const load = await observePublicAuditV2BeforeChoice({ ...target, consentStage: true });
     const capture = load.consentStageCapture;
@@ -153,6 +157,8 @@ describe.skipIf(!existsSync(chromium.executablePath()))("public audit V2 cookie 
       essentialObservation: "complete", factGroups: [], rubricGroups: [], findings: [],
       measured: { P1: false, P2: applied, P3: applied, P4: applied, L1: false, L2: applied, L3: false },
       afterRejectObserved: applied, nonExemptCookiesBeforeChoice: null, tlsCapEligibleFindingIds: [], noticeVisualEvidencePerLoad: false, concordantRejections: 0,
+      substituteLoads: ["not_exercised", "not_exercised"], substituteCountedInL2: false, rejectBehindConfigure: false,
+      substituteExclusionExplained: false, substituteExclusionScope: "unknown",
     }));
     expect(dimensions.privacy.status).toBe(rejected ? "scored" : "not_evaluated");
     expect(dimensions.legal.status).toBe("not_evaluated");

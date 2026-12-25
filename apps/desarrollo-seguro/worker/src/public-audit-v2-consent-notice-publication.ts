@@ -36,6 +36,8 @@ type LoadReading =
       readonly withoutScrolling: boolean | null;
       readonly options: readonly PublishedConsentNoticeOptionV2[];
       readonly trackingOrder: PublishedConsentNoticeTrackingOrderV2;
+      readonly verified: boolean;
+      readonly firstLayer: PublicAuditV2NoticeProbe["firstLayer"];
     };
 
 export function publishConsentNotice(
@@ -76,13 +78,19 @@ function readLoad(
   const detected = detectorOptionsOf(browser);
   if (probe.firstVisibleMs === null && (probe.unclassifiedOverlay || detected.length > 0)) return { visible: "undetermined" };
   const visible = probe.firstVisibleMs === null ? "no" : "yes";
+  // Único punto que decide las ausencias: sin la carga completa y verificada, «no visto» es «no se sabe».
+  const verified = browser.egressUnverified !== true && browser.pageLoad === "complete";
+  if (visible === "no" && !verified) return { visible: "undetermined" };
+  const order = orderOf(firstTracking, probe.firstVisibleMs);
   return {
     visible,
     observedMs: probe.observedMs,
     firstVisibleMs: probe.firstVisibleMs,
     withoutScrolling: probe.withoutScrolling,
     options: NOTICE_OPTION_ORDER.filter((option) => probe.options.includes(option) || detected.includes(option)),
-    trackingOrder: orderOf(firstTracking, probe.firstVisibleMs),
+    trackingOrder: !verified && order === "no_tracking_cookies" ? "undetermined" : order,
+    verified,
+    firstLayer: probe.firstLayer,
   };
 }
 
@@ -118,11 +126,25 @@ const UNDETERMINED = (loadsAgree: boolean): PublicAuditPublishedConsentNoticeV2 
   loadsAgree,
 });
 
+type ReadOrder = { readonly trackingOrder: PublishedConsentNoticeTrackingOrderV2; readonly verified: boolean };
+
+/**
+ * Si las cargas difieren y alguna no está completa, solo cuenta lo que se llegó a ver (primero en la completa): su «no
+ * hay» nunca tapa una cookie vista en la otra. Dos completas que discrepan quedan sin determinar.
+ */
+function combinedOrder(first: ReadOrder, second: ReadOrder): PublishedConsentNoticeTrackingOrderV2 {
+  if (first.trackingOrder === second.trackingOrder) return first.trackingOrder;
+  if (first.verified && second.verified) return "undetermined";
+  const seen = [first, second].filter((load) => load.trackingOrder.startsWith("tracking_"));
+  const decisive = seen.length === 1 ? seen : seen.filter((load) => load.verified);
+  return decisive[0]?.trackingOrder ?? "undetermined";
+}
+
 function consolidate(first: LoadReading, second: LoadReading): PublicAuditPublishedConsentNoticeV2 {
   if (first.visible === "undetermined" || second.visible === "undetermined") return UNDETERMINED(true);
   if (first.visible !== second.visible) return UNDETERMINED(false);
   const observedMs = Math.min(first.observedMs, second.observedMs);
-  const trackingOrder = first.trackingOrder === second.trackingOrder ? first.trackingOrder : "undetermined";
+  const trackingOrder = combinedOrder(first, second);
   if (first.visible === "no") {
     return { ...UNDETERMINED(true), visible: "no", observedMs, trackingOrder };
   }
@@ -135,7 +157,29 @@ function consolidate(first: LoadReading, second: LoadReading): PublicAuditPublis
     options: first.options.filter((option) => second.options.includes(option)),
     trackingOrder,
     loadsAgree: true,
+    ...firstLayerOf(first, second),
   };
+}
+
+/** Las dos cargas deben coincidir: un rechazo o un «aceptar» que solo sale en una deja la lectura en duda. */
+function firstLayerOf(
+  first: Exclude<LoadReading, { visible: "undetermined" }>,
+  second: Exclude<LoadReading, { visible: "undetermined" }>,
+): Pick<PublicAuditPublishedConsentNoticeV2, "firstLayer"> {
+  const [a, b] = [first.firstLayer, second.firstLayer];
+  if (a === undefined || b === undefined) return {};
+  const agree = a.rejection === b.rejection && a.substitute === b.substitute && first.options.includes("accept") === second.options.includes("accept");
+  const rejection = agree ? a.rejection : "unclear";
+  return { firstLayer: {
+    // «No ofrece rechazar» es una ausencia: sin las dos cargas completas y verificadas, la capa no consta leída.
+    readComplete: a.readComplete && b.readComplete && (rejection !== "none" || (first.verified && second.verified)),
+    rejection,
+    ...(agree && a.substitute !== undefined ? { substitute: a.substitute } : {}),
+    acknowledgeOnly: a.acknowledgeOnly && b.acknowledgeOnly,
+    // Basta que una carga lo lea: es texto del aviso, y ante la duda no concluye.
+    ...(agree && a.rejection === "clear" && (a.onlyNecessaryContradicted === true || b.onlyNecessaryContradicted === true)
+      ? { onlyNecessaryContradicted: true as const } : {}),
+  } };
 }
 
 /** Con aviso en las dos cargas, en una las cookies de seguimiento lo precedieron y en la otra no (dictamen 45). */

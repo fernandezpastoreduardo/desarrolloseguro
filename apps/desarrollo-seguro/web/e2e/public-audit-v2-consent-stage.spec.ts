@@ -58,7 +58,7 @@ for (const item of CASES) {
         await page.goto(`/app/v2/?audit-report=${REPORT}&audit-host=${HOST}`);
         await expect(page.getByRole("heading", { level: 1, name: HOST })).toBeVisible();
         await item.expectations(page);
-        await expect(page.locator(".ds-consent-stage details.ds-report-tech")).not.toHaveAttribute("open", "");
+        await expect(page.locator(".ds-consent-stage details.ds-report-tech")).toHaveCount(0);
         expect(await page.locator("a[href^='#']").count()).toBe(0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
         if (shotsDir) await page.locator("#consent-journey").screenshot({ path: `${shotsDir}/consent-stage-${item.id}-${name}-${colorScheme}.png` });

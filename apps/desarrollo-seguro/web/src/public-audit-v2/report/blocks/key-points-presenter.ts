@@ -1,5 +1,7 @@
-import { KEY_POINT_BY_FINDING_CODE, FALLBACK_TODO, KEY_POINTS_COPY, SECURITY_HEADERS_POINT, SECURITY_HEADER_COPY } from "../../copy/key-points-copy.js";
+import { TRACKING_BEFORE_CHOICE_BY_NOTICE, KEY_POINT_BY_FINDING_CODE, FALLBACK_TODO, KEY_POINTS_COPY, SECURITY_HEADERS_POINT, SECURITY_HEADER_COPY } from "../../copy/key-points-copy.js";
+import { TRANSPARENCY_COPY, TRANSPARENCY_SIGNAL_TEXTS } from "../../copy/transparency-copy.js";
 import type { PublicAuditReport } from "../report-block.js";
+import { rejectRequiresPayment, selectNoticeState, type NoticeState } from "./notice-state.js";
 import { getFindingTitle } from "./findings-shared.js";
 
 export type KeyPoint = {
@@ -11,7 +13,11 @@ export type KeyPoint = {
   readonly todo: string;
 };
 
+export type KeyPointNote = { readonly id: string; readonly title: string; readonly text: string };
+
 export type KeyPointsModel = {
+  /** Hechos de Transparencia: informativos, no son hallazgos ni cambian la nota. */
+  readonly notes: readonly KeyPointNote[];
   readonly points: readonly KeyPoint[];
   /** Hechos acreditados que no caben en los tres primeros. */
   readonly omitted: number;
@@ -30,14 +36,36 @@ export function selectKeyPoints(report: PublicAuditReport): KeyPointsModel {
   const accredited = report.findings.filter(({ status }) => status === "accredited");
   const headers = accredited.filter(({ findingCode }) => findingCode in SECURITY_HEADER_COPY);
   const others = accredited.filter(({ findingCode }) => !(findingCode in SECURITY_HEADER_COPY));
-  const points: KeyPoint[] = [...others.map(pointOf), ...(headers.length > 0 ? [headersPoint(headers)] : [])];
+  const points: KeyPoint[] = [...others.map((finding) => pointOf(finding, selectNoticeState(report))), ...(headers.length > 0 ? [headersPoint(headers)] : [])];
   points.sort((left, right) => RANK[left.severity] - RANK[right.severity]);
   if (points.length === 0) {
-    return { points: [], omitted: 0, nothing: nothingSentence(report) };
+    return { points: [], omitted: 0, nothing: nothingSentence(report), notes: transparencyNotes(report) };
   }
   const shown = points.slice(0, MAX_POINTS);
   const omitted = points.slice(MAX_POINTS).reduce((total, point) => total + (point.id === "security-headers" ? headerCount(headers) : 1), 0);
-  return { points: shown, omitted, nothing: null };
+  return { points: shown, omitted, nothing: null, notes: transparencyNotes(report) };
+}
+
+/** Desde qué número de socios se sube arriba: el primer tramo del criterio interno de `TR-C1`. */
+const MANY_PARTNERS = 251;
+
+function transparencyNotes(report: PublicAuditReport): KeyPointNote[] {
+  const notes: KeyPointNote[] = [];
+  if (rejectRequiresPayment(report)) {
+    notes.push({ id: "paid-reject", title: KEY_POINTS_COPY.paidRejectTitle, text: TRANSPARENCY_SIGNAL_TEXTS["TR-B4"] });
+  }
+  const partners = shownPartners(report);
+  if (partners !== null && partners >= MANY_PARTNERS) {
+    notes.push({ id: "partners", title: KEY_POINTS_COPY.partnersTitle, text: TRANSPARENCY_COPY.partnerStatement(partners) });
+  }
+  return notes;
+}
+
+/** Manda la cifra que el aviso enseña a la persona; la cadena TC solo si no enseña ninguna. */
+function shownPartners(report: PublicAuditReport): number | null {
+  if (report.policyVersion !== "public-audit-published-report-v2") return null;
+  const counts = report.transparencyMeasurement?.declaration?.partnerCounts;
+  return report.consentNotice?.declaredPartners ?? counts?.panel ?? counts?.tcfString ?? null;
 }
 
 /** «Nada que corregir» solo con observación completa y sin partes pendientes (sin nota, provisional o dimensión sin evaluar). */
@@ -57,9 +85,11 @@ function headerCount(headers: readonly Finding[]): number {
   return headers.length;
 }
 
-function pointOf(finding: Finding): KeyPoint {
+function pointOf(finding: Finding, notice: NoticeState): KeyPoint {
   const legal = finding.classification === "legal";
-  const text = KEY_POINT_BY_FINDING_CODE[finding.findingCode];
+  const text = finding.findingCode === "tracking_storage_before_choice"
+    ? TRACKING_BEFORE_CHOICE_BY_NOTICE[notice]
+    : KEY_POINT_BY_FINDING_CODE[finding.findingCode];
   return {
     id: finding.findingId,
     severity: finding.severity,

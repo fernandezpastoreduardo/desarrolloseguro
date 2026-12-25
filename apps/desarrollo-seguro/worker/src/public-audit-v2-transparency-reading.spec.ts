@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { parsePublicAuditTransparencyMeasurementV1, type PublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import {
   markPublicAuditV2TransparencyWithoutMechanism,
+  publicAuditV2TransparencyControls,
   readPublicAuditV2Transparency,
   type PublicAuditV2TransparencyPageFacts,
 } from "./public-audit-v2-transparency-reading.js";
@@ -16,6 +17,7 @@ const facts = (changes: Partial<PublicAuditV2TransparencyPageFacts> = {}): Publi
   observedAt: "2026-12-25T10:00:00.000Z",
   pageComplete: true,
   privacyLink: "link",
+  privacyProbe: null,
   rejectWordingVisible: false,
   controlNodes: [control("Aceptar todo"), control("Configurar")],
   tcString: null,
@@ -23,6 +25,8 @@ const facts = (changes: Partial<PublicAuditV2TransparencyPageFacts> = {}): Publi
   privacyResponse: null,
   firstLayerToggles: null,
   rejectLessVisible: null,
+  tcfPresent: null,
+  partnersMentioned: null,
   ...changes,
 });
 const states = ({ signals }: PublicAuditTransparencyMeasurementV1) =>
@@ -53,9 +57,13 @@ describe("medición de Transparencia a partir de lo leído en la carga", () => {
   });
 
   it.each([
-    [{ privacyLink: "absent" }, "detected"],
-    [{ privacyLink: "absent", pageComplete: false }, "not_measured"],
-    [{ privacyLink: "mention_without_link" }, "not_measured"],
+    [{ privacyLink: "no_links", privacyProbe: { outcome: "absent", legalTextsRead: false } }, "detected"],
+    [{ privacyLink: "legal_links", privacyProbe: { outcome: "absent", legalTextsRead: true } }, "detected"],
+    [{ privacyLink: "no_links", pageComplete: false, privacyProbe: { outcome: "absent", legalTextsRead: false } }, "not_measured"],
+    [{ privacyLink: "legal_links", privacyProbe: { outcome: "in_legal_text" } }, "not_detected"],
+    [{ privacyLink: "no_links", privacyProbe: { outcome: "link" } }, "not_detected"],
+    [{ privacyLink: "no_links", privacyProbe: { outcome: "unknown", cause: "clickable_control" } }, "not_measured"],
+    [{ privacyLink: "no_links" }, "not_measured"],
     [{ privacyLink: null }, "not_measured"],
   ] as const)("TR-A1 con %j", (changes, state) => {
     expect(states(readPublicAuditV2Transparency(facts(changes)))["TR-A1"]).toBe(state);
@@ -119,7 +127,7 @@ describe("medición de Transparencia: A2, B2, B3 y número del panel", () => {
     [{ privacyResponse: "failed" }, "detected"],
     [{ privacyResponse: "ok" }, "not_detected"],
     [{ privacyResponse: null }, "not_measured"],
-    [{ privacyLink: "absent", privacyResponse: null }, "not_applicable"],
+    [{ privacyLink: "no_links", privacyProbe: { outcome: "absent", legalTextsRead: false } }, "not_applicable"],
   ] as const)("TR-A2 con %j", (changes, state) => {
     expect(signal(changes, "TR-A2")!.state).toBe(state);
   });
@@ -128,7 +136,9 @@ describe("medición de Transparencia: A2, B2, B3 y número del panel", () => {
     expect(signal({ firstLayerToggles: { nonNecessary: 3, checked: 2 } }, "TR-B2"))
       .toEqual({ code: "TR-B2", state: "detected", count: 2 });
     expect(signal({ firstLayerToggles: { nonNecessary: 2, checked: 0 } }, "TR-B2")!.state).toBe("not_detected");
-    expect(signal({ firstLayerToggles: { nonNecessary: 0, checked: 0 } }, "TR-B2")!.state).toBe("not_measured");
+    // Con la primera capa leída y sin casillas opcionales no hay nada premarcado; sin leerla, no se sabe.
+    expect(signal({ firstLayerToggles: { nonNecessary: 0, checked: 0 } }, "TR-B2")!.state).toBe("not_detected");
+    expect(signal({ controlNodes: null, firstLayerToggles: { nonNecessary: 0, checked: 0 } }, "TR-B2")!.state).toBe("not_measured");
     expect(signal({}, "TR-B2")!.state).toBe("not_measured");
   });
 
@@ -137,6 +147,9 @@ describe("medición de Transparencia: A2, B2, B3 y número del panel", () => {
     expect(signal({ ...both, rejectLessVisible: false }, "TR-B3")!.state).toBe("not_detected");
     expect(signal(both, "TR-B3")!.state).toBe("not_measured");
     expect(signal({ rejectLessVisible: true }, "TR-B3")!.state).toBe("not_applicable");
+    for (const changes of [{ ...both, rejectLessVisible: true }, { ...both, rejectLessVisible: false }, { rejectLessVisible: true }]) {
+      expect(signal({ ...changes, pageComplete: false }, "TR-B3")!.state).toBe("not_measured");
+    }
   });
 
   it("toma el número de socios del aviso de la lectura de la primera capa (consentNotice)", () => {
@@ -164,5 +177,35 @@ describe("medición de Transparencia: A2, B2, B3 y número del panel", () => {
     expect(signal(paid, "TR-B3")!.state).toBe("not_applicable");
     expect(signal({ ...paid, pageComplete: false }, "TR-B4")!.state).toBe("not_measured");
     expect(signal(both, "TR-B4")!.state).toBe("not_detected");
+  });
+});
+
+describe("conexión de lo ya observado: lo que no puede existir no aplica", () => {
+  const notice = { controlNodes: [control("Aceptar todo"), control("Rechazar todo"), control("Configurar")],
+    pageComplete: true, firstLayerToggles: { nonNecessary: 0, checked: 0 }, tcfPresent: false, partnersMentioned: false,
+    tcString: null, vendorList: null };
+  const states = (overrides: Parameters<typeof facts>[0]) => Object.fromEntries(
+    readPublicAuditV2Transparency(facts(overrides)).signals.map(({ code, state }) => [code, state]));
+
+  it("con rechazo en la primera capa: hay rechazo claro, sin premarcadas y sin TCF no hay socios", () => {
+    expect(states(notice)).toMatchObject({
+      "TR-B1": "not_detected", "TR-B2": "not_detected", "TR-B4": "not_detected", "TR-B5": "not_detected",
+      "TR-B6": "not_applicable", "TR-C1": "not_applicable", "TR-C2": "not_applicable",
+    });
+  });
+
+  it("no da por inexistente lo que no ha podido leer", () => {
+    for (const unknown of [{ tcfPresent: true }, { tcfPresent: null }, { partnersMentioned: true }, { pageComplete: false }]) {
+      expect(states({ ...notice, ...unknown })["TR-C1"]).toBe("not_measured");
+    }
+    const unread = states({ ...notice, controlNodes: null, firstLayerToggles: null });
+    expect([unread["TR-B2"], unread["TR-B5"], unread["TR-B6"], unread["TR-C1"]]).toEqual(Array(4).fill("not_measured"));
+  });
+
+  it("dos gestores con los mismos botones se comparan como uno", () => {
+    const twice = [control("Aceptar todo"), control("Rechazar todo"), control("Aceptar todo"), control("Rechazar todo")];
+    expect(publicAuditV2TransparencyControls(twice)).toEqual({
+      accept: { role: "button", text: "Aceptar todo" }, reject: { role: "button", text: "Rechazar todo" },
+    });
   });
 });

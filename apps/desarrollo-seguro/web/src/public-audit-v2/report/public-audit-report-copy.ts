@@ -1,6 +1,12 @@
+import { rejectRequiresPayment } from "./blocks/notice-state.js";
+import type { PublicAuditReport } from "./report-block.js";
 import { PERFORMANCE_PARTIAL_COPY } from "../copy/performance-copy.js";
 import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public-audit-published-report-v1";
 import { NO_NOTICE_CONDUCT_CODE, NO_NOTICE_CONDUCT_LABEL } from "../copy/no-notice-copy.js";
+
+/** Provisional (RP-1): no califica el pago. */
+const REJECT_REQUIRES_PAYMENT_LABEL =
+  "En el primer paso, rechazar exige pagar, y no compramos nada para comprobarlo: por eso no se probó el rechazo.";
 
 export const AUDIT_PHASES = ["before_consent", "rejected", "accepted", "withdrawn"] as const;
 
@@ -94,10 +100,10 @@ const LIMITATION_LABELS: Record<PublicAuditPublishedReportV1["limitations"][numb
   // Texto aprobado B6 (dictamen 40): solo cuando hay dos candidatos a rechazar en el mismo gestor.
   consent_reject_control_ambiguous: "Se localizaron dos controles candidatos a rechazar dentro del mismo gestor de consentimiento, pero no fue posible determinar cuál expresaba el rechazo. No se realizó ninguna interacción y la comprobación queda no concluyente.",
   // INC56, provisionales y pendientes del abogado: búsqueda concluida. Ninguno acredita ausencia de aviso.
-  consent_notice_not_located: "No se encontró aviso de consentimiento. Este resultado no acredita que el sitio carezca de él.",
-  consent_reject_option_not_located: "No se encontró opción de rechazo en el aviso.",
+  consent_notice_not_located: "No se localizó un aviso de consentimiento durante la observación. Este resultado no acredita que el sitio carezca de aviso en otras rutas, ubicaciones o circunstancias.",
+  consent_reject_option_not_located: "No se localizó una opción de rechazo en el aviso observado.",
   consent_reject_control_not_located:
-    "No se localizó ningún control de rechazo en la primera capa. Este resultado no acredita que el sitio carezca de aviso de consentimiento.",
+    "No se localizó un control de rechazo en la primera capa del aviso. Este resultado no acredita que el sitio carezca de un aviso o control de rechazo en otras capas o ubicaciones.",
 };
 
 const LEGAL_CONDUCT_LABELS: Readonly<Record<string, string>> = {
@@ -121,6 +127,13 @@ export function getStageLabel(stage: PublicAuditPublishedReportV1["timeline"][nu
 
 export function getCauseLabel(code: string | null | undefined): string {
   return code ? CAUSE_LABELS[code] ?? "Causa técnica registrada." : "";
+}
+
+/** La limitación tal y como se entiende en este informe: si rechazar exige pagar, ese es el motivo y no que falte la opción. */
+export function getReportLimitationLabel(report: PublicAuditReport, code: PublicAuditPublishedReportV1["limitations"][number]): string {
+  return code === "consent_reject_option_not_located" && rejectRequiresPayment(report)
+    ? REJECT_REQUIRES_PAYMENT_LABEL
+    : getLimitationLabel(code);
 }
 
 export function getLimitationLabel(code: PublicAuditPublishedReportV1["limitations"][number]): string {

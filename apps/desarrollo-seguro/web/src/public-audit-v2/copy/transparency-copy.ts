@@ -77,7 +77,7 @@ export const TRANSPARENCY_CATEGORY_COPY: Readonly<Record<PublicAuditTransparency
 const clicks = (count: number) => `${count} ${count === 1 ? "clic" : "clics"}`;
 
 export const TRANSPARENCY_SIGNAL_TITLES: Readonly<Record<PublicAuditTransparencySignalCodeV1, string>> = {
-  "TR-A1": "No encontramos la política de privacidad",
+  "TR-A1": "Política de privacidad no localizada",
   "TR-A2": "La política de privacidad no se abrió",
   "TR-A3": "El aviso no muestra la lista de terceros",
   "TR-A4": "El aviso no muestra la lista de cookies",
@@ -94,7 +94,10 @@ export const TRANSPARENCY_SIGNAL_TITLES: Readonly<Record<PublicAuditTransparency
 };
 
 export const TRANSPARENCY_SIGNAL_TEXTS = {
-  "TR-A1": "No hemos localizado un enlace en la página de inicio ni en el aviso.",
+  // Provisionales: anotados en textos-a-comprobar-por-el-abogado.md. Nunca afirman que la política no exista.
+  "TR-A1": (legalTextsRead: boolean) => legalTextsRead
+    ? "Los textos legales enlazados en la portada no incluyen un apartado de privacidad que hayamos podido reconocer."
+    : "No hemos encontrado en la portada un enlace a la política de privacidad.",
   "TR-A2": "El enlace respondió con un error o sin contenido en la fecha indicada.",
   "TR-A3": "En el aviso examinado no hemos localizado dónde consultarla.",
   "TR-A4": "En el aviso examinado no hemos localizado dónde consultarla.",

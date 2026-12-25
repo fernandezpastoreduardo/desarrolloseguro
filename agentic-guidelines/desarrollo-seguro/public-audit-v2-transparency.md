@@ -49,9 +49,28 @@ Sustituyen, donde difieran, a las decisiones anteriores.
     - **Límites:** lectura de la carga 5 s; enlace, botones y la única carga adicional 8 s (10 s como tope duro). Un fallo o un plazo agotado deja las señales «no medida» y no cambia el resto del análisis.
     - **`TR-B5` (no hay un rechazo claro) y `TR-B6` (tras pulsar «solo lo funcional» siguen activas tecnologías de publicidad o seguimiento):** dos señales distintas dentro de los techos. `TR-B6` solo si quedan esas tecnologías y se redacta como hecho, sin juicio. El motor aún no expone el dato (lo implementa otra rama): solo «no medida», sin puntos fijados.
     - Literales definitivos en pantalla: dictamen #43 §8 (socios, siempre que haya cifra), §10 (fuente de la lista con fecha, cuando se leyó), §3 (pago; la frase sobre «Configurar» no se usa porque no se observa) y #46 (solo técnicas). Los tramos 250/500/800 son «criterio interno de transparencia». La decisión belga 21/2022 no se cita en pantalla.
-    - `TR-A1` (ajuste tras los laboratorios, 2026-12-25): un enlace «Protección de datos» cuenta como enlace a la política; si no lo hay pero sí un texto legal (aviso legal, términos, RGPD) que no se abre, queda «no medida» en vez de afirmar que falta.
+    - `TR-A1`: ver «Regla única de `TR-A1`».
 27. (2026-12-25, central) **Nota solo con al menos la mitad de las señales aplicables medidas** (las «no aplica» salen del total). Por debajo, «Sin nota», con lo medido y lo que falta; una resta acreditada se muestra como hecho con lo que restaría, sin cifra.
 28. (misma fecha, central) Para los socios **manda la cifra que el aviso enseña a la persona**; la de la lista técnica (cadena TCF) se muestra en el detalle explicando la diferencia. Sustituye a «resta la menor» de la decisión 25.
+29. (2026-12-25, central) **Se conecta lo ya observado y lo que no puede existir es «no aplica»:** con rechazo en la primera capa, `TR-B5` «no detectada» y `TR-B6` «no aplica»; primera capa leída sin casillas opcionales, `TR-B2` «no detectada» (solo primera capa); sin API del TCF, sin lista y sin mención de socios en la página, `TR-C1` y `TR-C2` «no aplica». Botones repetidos por dos gestores se comparan por nombre.
+
+## Regla única de `TR-A1` (2026-12-25, visto bueno de la central; sustituye a las anteriores sobre esta señal)
+
+1. Enlace a una política de privacidad, propio o externo: **no detectada** (`TR-A2` según toque; un enlace externo no se comprueba y `TR-A2` queda «no medida»).
+2. Sin él, con enlaces a textos legales o de cookies: se abren los del mismo origen (máximo 2, dentro de `probeMs`). Si alguno contiene la política: **no detectada**. Si todos los enlazados se han leído completos y ninguno la contiene: **detectada**. Si alguno es externo, no abre, se lee a medias o queda fuera del máximo: «no medida».
+3. Ningún enlace de ese tipo: **detectada**, haya o no mención.
+
+Condiciones comunes para «detectada»: página completa recorrida hasta el final (incluidos enlaces ocultos en menús y carga perezosa), ningún control pulsable sin enlace que pudiera abrir la política, y dos cargas concordantes. Si falla alguna, «no medida» con causa. «Contiene la política» exige un encabezado o apartado de privacidad o protección de datos **y además** responsable y derechos; la palabra sola no basta.
+
+La señal detectada del caso 2 lleva `legalTextsRead: true`. Peso cero. Textos provisionales (`textos-a-comprobar-por-el-abogado.md`); ninguno afirma que la política no exista.
+
+## Salida del proxy sin verificar
+
+Con `egressUnverified` no consta que las cargas llegaran enteras: toda conclusión por ausencia queda «no medida» (causa `egress_unverified`): `TR-A1` detectada, `TR-A2` detectada o «no aplica», `TR-B1` y `TR-B4` detectadas, `TR-B5` «no aplica», «no detectada» de `TR-B2`, `TR-C1` y `TR-C2`, y sus «no aplica». Lo visto se conserva. `TR-B3` queda entera sin medir, en cualquier estado, con `egressUnverified` y también con `pageLoad` distinto de `complete`: comparar aceptar con rechazar exige la página cargada.
+
+## Causas de «no medida»
+
+Cada señal sin medir se registra en el diagnóstico interno del worker (`public_transparency_unmeasured`, `transparencyCauses` con `señal:causa`, catálogo cerrado en `public-audit-v2-transparency-causes.ts`), incluidos los plazos agotados y las excepciones de la lectura, las comprobaciones y la interpretación. No se publica.
 
 ## Estado de la implementación
 
@@ -61,7 +80,7 @@ Sustituyen, donde difieran, a las decisiones anteriores.
 - Pieza 6 (presentación): bloque `transparency` del informe V2 (orden 115), que solo se pinta si llega el campo. El resumen de dimensiones sigue mostrando «Transparencia» como «Previsto» mientras la bandera esté apagada. Fuente sin la segunda parte (no hay lista). Si el panel y la señal TCF difieren se muestran «Socios en el panel del aviso: N.» y «Socios en la señal TCF del sitio: M.».
 - Pieza 3 (lectura de la declaración), en `worker/src/public-audit-v2-transparency-page.ts` y `-reading.ts`: socios presentados por el segmento `disclosedVendors` de la cadena TC que entrega `addEventListener`, sus categorías en la copia de la lista que el sitio haya cargado (respuesta JSON cuya ruta contiene `vendor-list` o `vendorlist`) y el número que declara el aviso, con la misma lectura que `consentNotice` (`public-audit-v2-first-layer-offer.ts`): solo un control cuyo texto es «N socios» o equivalente; una cifra dentro de un párrafo no se lee.
 - Piezas 4 y 5 (señales en navegador), **parciales**:
-  - `TR-A1`: enlace a la política de privacidad; solo se detecta la ausencia con carga completa y sin mención sin enlace.
+  - `TR-A1`: ver «Regla única de `TR-A1`».
   - `TR-A2`: solo para un enlace del mismo origen; se pide el documento desde la propia página, sin credenciales y sin otra carga. 401, 403, 407, 429, 451, 503 o un fallo de red quedan «no medida».
   - `TR-B2`: solo las casillas visibles en la primera capa; no se abre el panel.
   - `TR-B3`: solo con un aceptar y un rechazar en la primera capa. Se compara a 390 y 1440 px en la carga inicial (cambiando el tamaño, sin recargar) y, solo si ahí hay diferencia, en **una única carga adicional**. «Texto frente a botón» es un rechazo sin fondo ni borde frente a un aceptar con ellos.
@@ -110,7 +129,7 @@ Los puntos y los techos están **aprobados**. Son criterios propios del método,
 
 | Familia (techo) | Código | Se observa | Resta |
 |---|---|---|---:|
-| A. Publicado y accesible (25) | `TR-A1` | No se localiza enlace a la política de privacidad ni en la página de inicio ni en el aviso. | 20 |
+| A. Publicado y accesible (25) | `TR-A1` | No se localiza la política de privacidad, según la regla única de `TR-A1`. | 20 |
 | | `TR-A2` | El enlace se localiza y el sitio responde con error o documento vacío. Excluye a A1. | 15 |
 | | `TR-A3` | El aviso no ofrece la lista de terceros. | 10 |
 | | `TR-A4` | El aviso no ofrece la lista de cookies. | 5 |
@@ -225,7 +244,7 @@ Estados sin lista:
 
 | Código | Título | Frase |
 |---|---|---|
-| `TR-A1` | No encontramos la política de privacidad | No hemos localizado un enlace en la página de inicio ni en el aviso. |
+| `TR-A1` | Política de privacidad no localizada | Caso 3: No hemos encontrado en la portada un enlace a la política de privacidad. Caso 2: Los textos legales enlazados en la portada no incluyen un apartado de privacidad que hayamos podido reconocer. |
 | `TR-A2` | La política de privacidad no se abrió | El enlace respondió con un error o sin contenido en la fecha indicada. |
 | `TR-A3` | El aviso no muestra la lista de terceros | En el aviso examinado no hemos localizado dónde consultarla. |
 | `TR-A4` | El aviso no muestra la lista de cookies | En el aviso examinado no hemos localizado dónde consultarla. |

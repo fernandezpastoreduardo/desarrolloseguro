@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import {
+  publicAuditSingleScoreBeforeChoiceAccreditedV1,
+  publicAuditSingleScoreNoticeAbsentV1,
+} from "@desarrolloseguro/core/public-audit-published-single-score-v1";
 import { INTEGRATED_TRACKER_COOKIE_RECOGNIZER } from "./privacy-tracker-catalog.js";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import { publishConsentNotice } from "./public-audit-v2-consent-notice-publication.js";
@@ -13,7 +17,7 @@ function load(
   controlNodes: unknown[] = [],
 ): PublicAuditV2BrowserObservation {
   return {
-    status: "observed", requestedHostname: "example.com",
+    status: "observed", requestedHostname: "example.com", pageLoad: "complete",
     cookies: cookies.map((cookie) => ({ ...cookie })),
     consentStageCapture: {
       snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document", nodes: [] }] },
@@ -114,5 +118,91 @@ describe("publishConsentNotice (aviso visible al entrar)", () => {
   it("órdenes distintos entre cargas: trackingOrder undetermined pero el aviso se conserva", () => {
     const late = probe({ firstVisibleMs: 3000 });
     expect(run(load(probe(), [GA]), load(late, [GA]))).toMatchObject({ visible: "yes", trackingOrder: "undetermined" });
+  });
+});
+
+describe("carga sin verificar o incompleta: la ausencia de aviso no se afirma", () => {
+  const unverified = (observation: PublicAuditV2BrowserObservation): PublicAuditV2BrowserObservation =>
+    ({ ...observation, pageLoad: "incomplete", egressUnverified: true });
+  const incomplete = (observation: PublicAuditV2BrowserObservation): PublicAuditV2BrowserObservation =>
+    ({ ...observation, pageLoad: "incomplete" });
+  const none = probe({ firstVisibleMs: null, withoutScrolling: null, options: [] });
+  const complete = () => load(none, [GA]);
+
+  it.each([
+    ["egressUnverified en la carga 1", unverified(complete()), complete()],
+    ["egressUnverified en la carga 2", complete(), unverified(complete())],
+    ["egressUnverified en ambas", unverified(complete()), unverified(complete())],
+    ["la carga 1 incompleta", incomplete(complete()), complete()],
+    ["las dos cargas incompletas", incomplete(complete()), incomplete(complete())],
+  ])("sin aviso visto y con %s: «no se sabe», nunca ausente", (_name, first, second) => {
+    const result = run(first, second);
+
+    expect(result).toMatchObject({ visible: "undetermined", trackingOrder: "undetermined" });
+    expect(publicAuditSingleScoreNoticeAbsentV1(result)).toBe(false);
+    expect(publicAuditSingleScoreBeforeChoiceAccreditedV1(result)).toBe(false);
+  });
+
+  it("el aviso visto sigue visible con la carga incompleta o sin verificar", () => {
+    for (const change of [incomplete, unverified]) {
+      expect(run(change(load(probe(), [GA])), change(load(probe(), [GA]))))
+        .toMatchObject({ visible: "yes", trackingOrder: "tracking_after_notice" });
+    }
+  });
+
+  it("con las dos cargas completas y sin aviso sigue siendo ausente", () => {
+    expect(publicAuditSingleScoreNoticeAbsentV1(run(complete(), complete()))).toBe(true);
+  });
+});
+
+describe("carga sin verificar o incompleta: tampoco se afirma que no haya cookies de seguimiento", () => {
+  const unverified = (observation: PublicAuditV2BrowserObservation): PublicAuditV2BrowserObservation =>
+    ({ ...observation, pageLoad: "incomplete", egressUnverified: true });
+  const incomplete = (observation: PublicAuditV2BrowserObservation): PublicAuditV2BrowserObservation =>
+    ({ ...observation, pageLoad: "incomplete" });
+  const without = () => load(probe({ cookieFirstSeen: [] }), [TECH]);
+  const after = () => load(probe(), [GA]);
+  const before = () => load(probe({ cookieFirstSeen: [{ ...GA, atMs: 300 }] }), [GA]);
+  const orderOfRun = (a: PublicAuditV2BrowserObservation, b: PublicAuditV2BrowserObservation) => run(a, b)?.trackingOrder;
+
+  it.each([
+    ["egressUnverified en ambas", unverified(without()), unverified(without())],
+    ["egressUnverified en una", unverified(without()), without()],
+    ["las dos incompletas", incomplete(without()), incomplete(without())],
+    ["una incompleta", without(), incomplete(without())],
+  ])("aviso visto, sin cookie de seguimiento y con %s: orden sin determinar", (_name, first, second) => {
+    expect(run(first, second)).toMatchObject({ visible: "yes", trackingOrder: "undetermined" });
+  });
+
+  it("con las dos cargas completas sí se afirma que no las hay", () => {
+    expect(orderOfRun(without(), without())).toBe("no_tracking_cookies");
+  });
+
+  it.each([
+    ["la completa vio la cookie y la incompleta no", after(), incomplete(without()), "tracking_after_notice"],
+    ["la incompleta la vio y la completa no", incomplete(before()), without(), "tracking_before_notice"],
+    ["la sin verificar la vio y la otra sin verificar no", unverified(after()), unverified(without()), "tracking_after_notice"],
+    ["las dos la vieron con órdenes distintos: manda la completa", after(), incomplete(before()), "tracking_after_notice"],
+    ["dos incompletas con órdenes distintos", incomplete(after()), incomplete(before()), "undetermined"],
+    ["dos completas que discrepan, como antes", after(), without(), "undetermined"],
+  ] as const)("cargas que difieren: %s", (_name, first, second, expected) => {
+    expect(orderOfRun(first, second)).toBe(expected);
+    expect(orderOfRun(second, first)).toBe(expected);
+  });
+});
+
+describe("carga sin verificar o incompleta: tampoco se afirma que la primera capa no ofrezca rechazar (L4)", () => {
+  const incomplete = (observation: PublicAuditV2BrowserObservation): PublicAuditV2BrowserObservation =>
+    ({ ...observation, pageLoad: "incomplete" });
+  const layer = (rejection: "none" | "clear") => () =>
+    load(probe({ options: ["accept"], firstLayer: { readComplete: true, rejection, acknowledgeOnly: false } }), [GA]);
+
+  it("sin «rechazar» visto y una carga incompleta, la primera capa no consta leída", () => {
+    expect(run(incomplete(layer("none")()), layer("none")())?.firstLayer?.readComplete).toBe(false);
+  });
+
+  it("con las dos cargas completas sí consta, y un «rechazar» visto vale aunque la carga esté incompleta", () => {
+    expect(run(layer("none")(), layer("none")())?.firstLayer?.readComplete).toBe(true);
+    expect(run(incomplete(layer("clear")()), layer("clear")())?.firstLayer?.readComplete).toBe(true);
   });
 });

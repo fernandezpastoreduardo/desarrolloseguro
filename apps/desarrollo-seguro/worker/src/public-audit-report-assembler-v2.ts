@@ -1,3 +1,5 @@
+import type { PublishedConsentClickV2 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
+import type { PublicAuditPublishedConsentChoiceV2 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
 import {
   parsePublicAuditPublishedReportV2,
   publishDeterministicMeasurementsV1,
@@ -41,13 +43,14 @@ const INPUT_KEYS = [
   "dataFlows", "legalConsequences", "diagnostics", "limitations", "summaryCode", "facts", "scoreSignals",
 ];
 /** Campos opcionales de la entrada: su ausencia deja el informe exactamente igual que antes. */
-const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "securityDimension", "visualAbsenceEvidence", "transparencyMeasurement"];
+const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "securityDimension", "visualAbsenceEvidence", "transparencyMeasurement", "consentChoice", "consentClicks"];
 const ASSISTED_ANALYSIS_NOT_AVAILABLE = "assisted_analysis_not_available";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
 export type PublicAuditReportScoreSignalsV2 = Pick<PublicAuditSingleScoreControlsInput,
   "measured" | "afterRejectObserved" | "nonExemptCookiesBeforeChoice" | "installedBeforeChoiceWithheld" | "noticeOrderDiscordantBefore" |
-  "noticeVisualEvidencePerLoad" | "concordantRejections" | "security" | "tlsCapEligibleFindingIds">;
+  "noticeVisualEvidencePerLoad" | "concordantRejections" |
+  "substituteLoads" | "substituteCountedInL2" | "rejectBehindConfigure" | "substituteExclusionExplained" | "substituteExclusionScope" | "security" | "tlsCapEligibleFindingIds">;
 
 export type PublicAuditReportAssemblerV2Input = {
   reportId: string;
@@ -70,6 +73,8 @@ export type PublicAuditReportAssemblerV2Input = {
   accessibilityMeasurements?: PublicAuditAccessibilityMeasurementV1[];
   consentStage?: PublicAuditPublishedConsentStageV2;
   consentNotice?: PublicAuditPublishedConsentNoticeV2;
+  consentChoice?: PublicAuditPublishedConsentChoiceV2;
+  consentClicks?: PublishedConsentClickV2[];
   /** Recortes de las dos cargas sin aviso. Solo llegan sus hashes al informe, y solo si el tope 39 se aplica. */
   visualAbsenceEvidence?: PublicAuditVisualAbsenceEvidenceV1;
   /** Nota propia de la dimensión de seguridad. Ausente: el informe no lleva `securityDimension`. */
@@ -116,10 +121,16 @@ export function assemblePublicAuditReportV2(
       findings: input.findings,
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
       ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
+      ...(input.consentChoice === undefined ? {} : { consentChoice: input.consentChoice }),
       ...(performanceMeasurements === undefined ? {} : { performanceMeasurements }),
     }), {
       noticeVisualEvidencePerLoad: input.scoreSignals.noticeVisualEvidencePerLoad,
       concordantRejections: input.scoreSignals.concordantRejections,
+      substituteLoads: input.scoreSignals.substituteLoads,
+      substituteCountedInL2: input.scoreSignals.substituteCountedInL2,
+      rejectBehindConfigure: input.scoreSignals.rejectBehindConfigure,
+      substituteExclusionExplained: input.scoreSignals.substituteExclusionExplained,
+      substituteExclusionScope: input.scoreSignals.substituteExclusionScope,
     });
     const candidate = {
       policyVersion: "public-audit-published-report-v2",
@@ -177,6 +188,8 @@ export function assemblePublicAuditReportV2(
       ...(accessibilityMeasurements === undefined ? {} : { accessibilityMeasurements }),
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
       ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
+      ...(input.consentChoice === undefined ? {} : { consentChoice: input.consentChoice }),
+      ...(input.consentClicks === undefined ? {} : { consentClicks: input.consentClicks }),
       ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),
       ...(score.appliedCap?.reason !== "no_notice_non_exempt_cookies" || input.visualAbsenceEvidence === undefined
         ? {}

@@ -10,6 +10,7 @@ export const DIMENSION_MISSING_COPY = {
     L1: "el almacenamiento no exento antes de elegir",
     L2: "el almacenamiento tras rechazar",
     L3: "las cookies no exentas sin aviso",
+    L4: "la forma de rechazar en el primer paso",
     R1: "la nota de rendimiento",
   } as Readonly<Record<string, string>>,
   paidReject: "Para rechazar en el primer paso hay que pagar, y no compramos nada para comprobarlo: no se pudo comprobar",

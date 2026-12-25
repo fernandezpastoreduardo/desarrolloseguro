@@ -18,6 +18,7 @@ import {
 } from "@desarrolloseguro/core";
 import type { PublicAuditV2ConsentControlNode } from "./public-audit-v2-consent-control-candidates.js";
 import { analyzePublicAuditV2ConsentControls } from "./public-audit-v2-consent-control-detector.js";
+import type { PublicAuditV2PrivacyProbe } from "./public-audit-v2-transparency-privacy.js";
 import type { PublicAuditV2TransparencyProbeInput } from "./public-audit-v2-transparency-probes.js";
 import { firstLayerOptions, readPublicAuditV2FirstLayerOffer } from "./public-audit-v2-first-layer-offer.js";
 import { decodePublicAuditV2TcfString } from "./public-audit-v2-tcf-decode.js";
@@ -25,8 +26,10 @@ import { decodePublicAuditV2TcfString } from "./public-audit-v2-tcf-decode.js";
 export type PublicAuditV2TransparencyPageFacts = {
   observedAt: string;
   pageComplete: boolean;
-  /** Enlace a la política de privacidad en la portada o el aviso. `null`: no se pudo leer. */
-  privacyLink: "link" | "mention_without_link" | "absent" | null;
+  /** Enlaces de la portada: a la política, solo a textos legales o ninguno. `null`: no se pudo leer. */
+  privacyLink: "link" | "legal_links" | "no_links" | null;
+  /** Confirmación de la ausencia del enlace. `null`: no hacía falta o no se pudo hacer. */
+  privacyProbe: PublicAuditV2PrivacyProbe | null;
   /** Algún texto visible suena a rechazo, lo reconozca o no el detector de controles. `null`: no se pudo leer. */
   rejectWordingVisible: boolean | null;
   controlNodes: readonly PublicAuditV2ConsentControlNode[] | null;
@@ -38,6 +41,10 @@ export type PublicAuditV2TransparencyPageFacts = {
   firstLayerToggles: { nonNecessary: number; checked: number } | null;
   /** Aceptar frente a rechazar, en dos cargas por ancho. `null`: no se pudo comparar. */
   rejectLessVisible: boolean | null;
+  /** La página expone la API de la CMP del TCF. `null`: no se pudo comprobar. */
+  tcfPresent: boolean | null;
+  /** Algún texto visible habla de una cifra o de «nuestros» socios o proveedores. `null`: no se pudo leer. */
+  partnersMentioned: boolean | null;
 };
 
 type Signal = PublicAuditTransparencySignalV1;
@@ -60,12 +67,15 @@ export function readPublicAuditV2Transparency(facts: PublicAuditV2TransparencyPa
   const { partnersWithoutPurpose } = declared;
   const found: Partial<Record<PublicAuditTransparencySignalCodeV1, Signal>> = {};
   const set = (signal: Signal): void => { found[signal.code] = signal; };
-  if (facts.privacyLink === "link") set({ code: "TR-A1", state: "not_detected" });
-  if (facts.privacyLink === "absent" && facts.pageComplete) set({ code: "TR-A1", state: "detected" });
+  const probe = facts.privacyProbe;
+  const located = facts.privacyLink === "link" || probe?.outcome === "link" || probe?.outcome === "in_legal_text";
+  const absent = !located && facts.pageComplete && probe?.outcome === "absent" ? probe : null;
+  if (located) set({ code: "TR-A1", state: "not_detected" });
+  if (absent !== null) set({ code: "TR-A1", state: "detected", ...(absent.legalTextsRead ? { legalTextsRead: true as const } : {}) });
   const texts = (facts.controlNodes ?? []).filter((node) => node.consentContainer === true).map((node) => node.text ?? "");
   if (texts.some((text) => PARTNER_LIST_CONTROL.test(text))) set({ code: "TR-A3", state: "not_detected" });
   if (texts.some((text) => COOKIE_LIST_CONTROL.test(text))) set({ code: "TR-A4", state: "not_detected" });
-  if (facts.privacyLink === "absent" && facts.pageComplete) set({ code: "TR-A2", state: "not_applicable" });
+  if (absent !== null) set({ code: "TR-A2", state: "not_applicable" });
   if (facts.privacyResponse !== null) {
     set({ code: "TR-A2", state: facts.privacyResponse === "failed" ? "detected" : "not_detected" });
   }
@@ -88,7 +98,19 @@ export function readPublicAuditV2Transparency(facts: PublicAuditV2TransparencyPa
       ? { code: "TR-C1", state: "detected", count: partners }
       : { code: "TR-C1", state: "not_detected" });
   }
+  if (options.includes("reject")) set({ code: "TR-B5", state: "not_detected" });
+  if (options.includes("reject") || options.includes("pay")) set({ code: "TR-B6", state: "not_applicable" });
+  if (options.includes("pay") && !options.includes("reject")) set({ code: "TR-B5", state: "not_applicable" });
+  // Sin TCF ni mención alguna de socios no puede haber socios declarados ni socios sin finalidad.
+  if (cannotDeclarePartners(facts, declaration, texts)) {
+    set({ code: "TR-C1", state: "not_applicable" });
+    set({ code: "TR-C2", state: "not_applicable" });
+  }
   const toggles = facts.firstLayerToggles;
+  // Primera capa leída y sin ninguna casilla opcional: en ella no hay nada premarcado.
+  if (toggles !== null && toggles.nonNecessary === 0 && facts.pageComplete && options.includes("accept")) {
+    set({ code: "TR-B2", state: "not_detected" });
+  }
   if (toggles !== null && toggles.nonNecessary > 0) {
     set(toggles.checked > 0
       ? { code: "TR-B2", state: "detected", count: toggles.checked }
@@ -113,7 +135,9 @@ export function publicAuditV2TransparencyControls(
   if (nodes === null) return null;
   const only = (kind: "accept" | "reject"): PublicAuditV2TransparencyControls["accept"] | null => {
     // El detector no devuelve qué nodo es cada clase: se clasifica cada control por separado.
-    const found = nodes.filter((node) => analyzePublicAuditV2ConsentControls([node], null).classes[0] === kind);
+    // Dos gestores pueden repetir el mismo botón: se compara por nombre, y la medida exige que solo uno sea visible.
+    const found = [...new Map(nodes.filter((node) => analyzePublicAuditV2ConsentControls([node], null).classes[0] === kind)
+      .map((node) => [`${node.role}|${node.text}`, node])).values()];
     const [node] = found;
     if (found.length !== 1 || !node?.text) return null;
     const { role, text } = node;
@@ -134,6 +158,16 @@ export function markPublicAuditV2TransparencyWithoutMechanism(
       : signal),
     declaration: null,
   };
+}
+
+function cannotDeclarePartners(
+  facts: PublicAuditV2TransparencyPageFacts,
+  declaration: PublicAuditTransparencyDeclarationV1 | null,
+  noticeTexts: readonly string[],
+): boolean {
+  return facts.pageComplete && facts.controlNodes !== null && facts.tcfPresent === false &&
+    facts.partnersMentioned === false && facts.tcString === null && facts.vendorList === null && declaration === null &&
+    !noticeTexts.some((text) => PARTNER_LIST_CONTROL.test(text));
 }
 
 /** Manda la cifra que el aviso enseña a la persona; la de la cadena TC solo cuenta si el aviso no da ninguna. */

@@ -16,9 +16,9 @@ for (const [scheme, width] of [["light", 1280], ["dark", 390], ["light", 320]] a
   test.describe(`${scheme} ${width}`, () => {
     test.use({ colorScheme: scheme, viewport: { width, height: 900 } });
 
-    test("complete report: no stale-rubric notice, connection rows measured, counts not doubled, no horizontal scroll", async ({ page }) => {
+    test("old complete report: shows the previous-rubric notice, connection rows measured, counts not doubled, no horizontal scroll", async ({ page }) => {
       await open(page, "complete-no-violation");
-      await expect(page.getByText("Rúbrica anterior")).toHaveCount(0);
+      await expect(page.getByText("Rúbrica anterior")).toHaveCount(1);
       const checks = page.getByRole("list", { name: "Comprobaciones de la conexión" });
       await expect(checks.getByRole("listitem")).toHaveCount(4);
       for (const row of await checks.getByRole("listitem").all()) await expect(row).toHaveAttribute("data-state", "measured");

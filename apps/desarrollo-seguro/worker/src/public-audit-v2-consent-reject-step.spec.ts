@@ -318,6 +318,7 @@ describe("createPublicAuditV2RejectAfterObserve (dobles)", () => {
       thirdPartyRequests: [{ hostname: "ads.example.com", resourceType: "image", statusCode: null, outcome: "pending", hasIdentifierParam: false }],
       pageLoad: "complete",
       pendingRequestCount: 0,
+      clicked: { label: "Rechazar todo", mechanism: "first_layer", cmp: null },
     });
     expect(h.session.detach).toHaveBeenCalledTimes(1);
   });

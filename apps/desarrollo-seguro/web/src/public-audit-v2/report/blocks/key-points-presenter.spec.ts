@@ -50,10 +50,13 @@ describe("selectKeyPoints", () => {
       expect(nothing).toMatch(/partes sin evaluar/iu);
       expect(nothing).not.toMatch(/Sin hallazgos acreditados/u);
     }
-    const informativeOnly = selectKeyPoints(single({ state: "scored", value: 100, provisional: false, dimensions: { privacy: { status: "scored", score: 100 }, transparency: { status: "not_evaluated" }, accessibility: { status: "not_evaluated" } } }));
-    expect(informativeOnly.nothing).toMatch(/^Sin hallazgos acreditados\./u);
     const done = selectKeyPoints(single({ state: "scored", value: 100, provisional: false, dimensions: { privacy: { status: "scored", score: 100 }, legal: { status: "scored", score: 100 } } }));
     expect(done.nothing).toMatch(/^Sin hallazgos acreditados\./u);
+    const zeroWeight = selectKeyPoints(single({ state: "scored", value: 100, provisional: false, dimensions: {
+      privacy: { status: "scored", score: 100 }, legal: { status: "scored", score: 100 }, performance: { status: "scored", score: 100 }, security: { status: "scored", score: 100 },
+      transparency: { status: "not_evaluated" }, accessibility: { status: "not_evaluated" },
+    } }));
+    expect(zeroWeight.nothing).toMatch(/^Sin hallazgos acreditados\./u);
   });
 
   it("never uses sanction words or calls technical facts legal", () => {
@@ -65,5 +68,52 @@ describe("selectKeyPoints", () => {
   it("says so when there is nothing accredited, complete or not", () => {
     expect(selectKeyPoints(withFindings([])).nothing).toMatch(/Sin hallazgos acreditados/u);
     expect(selectKeyPoints(withFindings([], "incomplete")).nothing).toMatch(/partes que no se pudieron comprobar/iu);
+  });
+});
+
+describe("selectKeyPoints: el texto depende de lo observado sobre el aviso", () => {
+  const before = finding("tracking_storage_before_choice", "grave", "legal", 1);
+  const withNotice = (consentNotice: object | undefined): Report =>
+    ({ ...withFindings([before]), ...(consentNotice === undefined ? {} : { consentNotice }) }) as Report;
+
+  it("sin aviso acreditado no habla de un aviso que no existe", () => {
+    const [point] = selectKeyPoints(withNotice({ visible: "no", observedMs: 5000 })).points;
+    expect(point!.happens).toBe("Al entrar, la web ya guardaba en tu navegador herramientas de seguimiento (analítica o publicidad) y no mostraba ningún aviso para elegir.");
+    expect(point!.todo).toBe("No cargar nada de seguimiento hasta tener el consentimiento, y pedirlo con un aviso que permita aceptar y rechazar.");
+  });
+  it("con aviso visible conserva el texto con aviso", () => {
+    const [point] = selectKeyPoints(withNotice({ visible: "yes", options: [] })).points;
+    expect(point!.happens).toMatch(/en el aviso de cookies/u);
+  });
+  it("sin saber si había aviso no menciona ninguno", () => {
+    for (const notice of [undefined, { visible: "undetermined", loadsAgree: false }]) {
+      const [point] = selectKeyPoints(withNotice(notice)).points;
+      expect(point!.happens).toMatch(/^Al entrar, antes de que hicieras ninguna elección/u);
+      expect(`${point!.happens} ${point!.todo}`).not.toMatch(/aviso/u);
+    }
+  });
+  it("tras rechazar dice lo observado: las cookies seguían en el navegador", () => {
+    const [point] = selectKeyPoints({ ...withFindings([finding("tracking_storage_persists_after_reject", "grave", "legal", 2)]) } as Report).points;
+    expect(point!.happens).toBe("Tras pulsar «Rechazar», las cookies de seguimiento seguían en tu navegador.");
+  });
+});
+
+describe("selectKeyPoints: Transparencia arriba", () => {
+  const withNotice = (notice: object, findings: Finding[] = []): Report => ({
+    ...withFindings(findings), consentNotice: { options: ["accept", "configure", "pay"], ...notice },
+  }) as unknown as Report;
+
+  it("sube el pago para rechazar y los socios declarados sin convertirlos en hallazgo", () => {
+    const model = selectKeyPoints(withNotice({ declaredPartners: 889 }, [finding("security_header_hsts_absent", "low", "technical", 1)]));
+    expect(model.notes.map(({ id }) => id)).toEqual(["paid-reject", "partners"]);
+    expect(model.notes[1]!.text).toContain("889 socios");
+    expect(model.points).toHaveLength(1);
+    expect(model.omitted).toBe(0);
+    expect(JSON.stringify(model.notes)).not.toMatch(/incumpl|infracci/iu);
+  });
+
+  it("no sube nada con rechazo disponible y pocos socios", () => {
+    expect(selectKeyPoints(withNotice({ options: ["accept", "reject", "pay"], declaredPartners: 250 })).notes).toEqual([]);
+    expect(selectKeyPoints(withFindings([])).notes).toEqual([]);
   });
 });

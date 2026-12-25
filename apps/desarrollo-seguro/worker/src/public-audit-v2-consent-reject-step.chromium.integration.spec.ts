@@ -5,6 +5,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { chromium } from "playwright";
 import { observePublicAuditV2BeforeChoice } from "./public-audit-v2-browser-observation.js";
 import { createPublicAuditV2RejectAfterObserve, type PublicAuditV2RejectDiagnosticWriter } from "./public-audit-v2-consent-reject-step.js";
+import { observationIssues } from "./public-audit-v2-browser-observation-validator.js";
+import { buildPublicAuditV2EquivalentOptionFact } from "./public-audit-v2-consent-equivalent-fact.js";
 import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 
 /*
@@ -34,6 +36,11 @@ document.querySelector("button").addEventListener("click", () => {
 
 function page(body: string, extraHead = ""): string {
   return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${PAGE_TITLE}</title>${extraHead}</head><body><main><h1>Portada de prueba</h1>${body}</main></body></html>`;
+}
+
+/** El texto del botón pulsado se guarda a propósito (`clicked`, REJ2); el resto de la salida no lleva textos de la página. */
+function serializedWithoutClickedLabel(result: unknown): string {
+  return JSON.stringify(result, (key, value: unknown) => (key === "clicked" ? undefined : value));
 }
 
 describe.skipIf(!chromiumAvailable)("public audit V2 consent reject step Chromium integration", () => {
@@ -96,7 +103,8 @@ describe.skipIf(!chromiumAvailable)("public audit V2 consent reject step Chromiu
     expect(result.afterReject.thirdPartyRequests).toHaveLength(1);
     expect(proxiedHostnames.filter((hostname) => hostname === TRACKER_HOST)).toHaveLength(2);
     // Salida serializada: sin valores de cookies, almacenamiento, consultas ni textos de la página.
-    const serialized = JSON.stringify(result);
+    expect(result.afterReject.clicked?.label).toBe("Rechazar");
+    const serialized = serializedWithoutClickedLabel(result);
     for (const secret of [SEED_COOKIE_VALUE, AFTER_COOKIE_VALUE, SECRET_STORAGE, SECRET_QUERY, PAGE_TITLE, "Portada de prueba", "Rechazar"]) {
       expect(serialized).not.toContain(secret);
     }
@@ -158,7 +166,8 @@ document.getElementById("open-out").addEventListener("click", () => { document.g
     expect(result.afterReject).toMatchObject({ status: "applied", pageLoad: "complete" });
     if (result.afterReject?.status !== "applied") throw new Error("afterReject_not_applied");
     expect(result.afterReject.cookies.map((cookie) => cookie.name)).toEqual(["ds_after_reject"]);
-    expect(JSON.stringify(result)).not.toContain("Rechazar todo");
+    expect(result.afterReject.clicked?.label).toBe("Rechazar todo");
+    expect(serializedWithoutClickedLabel(result)).not.toContain("Rechazar todo");
   });
 
   it("with the locator flag off, the same cookie dialog stays control_not_found with no opening click", { timeout: 60_000 }, async () => {
@@ -256,6 +265,50 @@ for (const button of document.querySelectorAll("#cookie-panel button")) button.a
       expect(result.afterReject).toMatchObject({ status: "control_not_found" });
     });
 
+  // Sin rechazo en ninguna capa: la opción equivalente se pulsa y se anota aparte; el estado sigue sin ser «applied».
+  const equivalent = (buttons: string, onClick = "", notice = "Usamos cookies."): string =>
+    `<style>button{min-width:120px;min-height:32px}</style>
+<section role="dialog" aria-label="Cookies" id="cookie-dialog"><p>${notice}</p>${buttons}</section>
+<script>for (const button of document.querySelectorAll("#cookie-dialog button")) button.addEventListener("click", () => {
+  document.cookie = "ds_clicked_" + button.id + "=1; Path=/"; ${onClick}
+});</script>`;
+  const factOf = (result: Awaited<ReturnType<typeof observeFixturePage>>) => buildPublicAuditV2EquivalentOptionFact(
+    result.afterReject!, FIXTURE_HOST, createDefaultPublicAuditTrackerCatalogV2());
+
+  it.each([
+    ["technical only that complies", "Solo técnicas", "", "technical_only", []],
+    ["technical only that leaves _ga", "Solo cookies técnicas", `document.cookie = "_ga=GA1.1.1; Path=/";`, "technical_only", ["analytics"]],
+    ["functional only that leaves advertising", "Solo funcionales", `document.cookie = "_ttp=abc123; Path=/";`, "functional_only", ["advertising"]],
+  ])("equivalent option: %s", { timeout: 60_000 }, async (_, label, onClick, kind, categories) => {
+    const result = await observeFixturePage("/equivalent",
+      equivalent(`<button type="button" id="only">${label}</button><button type="button" id="all">Aceptar</button>`, onClick), true);
+
+    expect(result.afterReject?.status).toBe("control_not_found");
+    expect(observationIssues(result, { afterRejectRequested: true })).toEqual([]);
+    const fact = factOf(result);
+    expect(fact).toMatchObject({ kind, buttonLabel: label, layer: "first", legalObservation: "equivalent_option_selected" });
+    expect(fact?.stillPresent?.map((entry) => entry.category)).toEqual(categories);
+  });
+
+  it("equivalent option: records the sentence that explains the exclusions", { timeout: 60_000 }, async () => {
+    const sentence = "Con «Solo técnicas» no se instalan cookies de publicidad ni de seguimiento.";
+    const result = await observeFixturePage("/explained",
+      equivalent(`<button type="button" id="only">Solo técnicas</button>`, "", `Usamos cookies. ${sentence}`), true);
+
+    expect(factOf(result)).toMatchObject({ exclusionsExplained: "yes", explanationText: sentence });
+  });
+
+  it.each([
+    ["a clear reject exists", equivalent(`<button type="button" id="only">Solo técnicas</button><button type="button" id="no">Rechazar todo</button>`), true],
+    ["it is outside a consent notice", `<style>button{min-width:120px;min-height:32px}</style><button type="button" id="only">Solo técnicas</button>`, true],
+    ["the flag is off", equivalent(`<button type="button" id="only">Solo técnicas</button>`), false],
+  ])("equivalent option: is not clicked when %s", { timeout: 60_000 }, async (_, body, flag) => {
+    const result = await observeFixturePage("/no-equivalent", body, flag);
+
+    expect(factOf(result)).toBeNull();
+    expect(JSON.stringify(result)).not.toContain("ds_clicked_only");
+  });
+
   it("reports control_ambiguous and no reads when two distinct reject controls exist", { timeout: 60_000 }, async () => {
     const fixture = createServer((request, response) => {
       if (request.url !== "/two") {
@@ -317,8 +370,9 @@ for (const button of document.querySelectorAll("#cookie-panel button")) button.a
     expect(result.afterReject.cookies.map((cookie) => cookie.name)).toEqual(["ds_after_reject"]);
     // Delta: la baliza que dispara el clic es la única petición de tercero posterior.
     expect(result.afterReject.thirdPartyRequests).toHaveLength(1);
-    // El identificador DOM y el nombre del botón no salen en la observación.
-    const serialized = JSON.stringify(result);
+    // El identificador DOM no sale; el nombre del botón solo como texto pulsado (`clicked`, REJ2).
+    expect(result.afterReject.clicked?.label).toBe("Opciones");
+    const serialized = serializedWithoutClickedLabel(result);
     for (const secret of ["onetrust-reject-all-handler", "Opciones", AFTER_COOKIE_VALUE, SECRET_STORAGE]) {
       expect(serialized).not.toContain(secret);
     }
@@ -495,7 +549,8 @@ document.querySelector(".modal-cookies__button-container.reject").addEventListen
     expect(result.afterReject).toMatchObject({ status: "applied", pageLoad: "complete" });
     if (result.afterReject?.status !== "applied") throw new Error("afterReject_not_applied");
     expect(result.afterReject.cookies.map((cookie) => cookie.name).sort()).toEqual(["ds_after_reject"]);
-    expect(JSON.stringify(result)).not.toContain("Rechazar");
+    expect(result.afterReject.clicked?.label).toBe("Rechazar");
+    expect(serializedWithoutClickedLabel(result)).not.toContain("Rechazar");
   });
 
   it("reports control_not_found for a DIV label outside any cookie container", { timeout: 60_000 }, async () => {

@@ -38,3 +38,16 @@ vista ni los textos visibles. El sondeo de V1 (`public-scan-portal`) no se toca.
 - Desmontar no deja temporizadores; una respuesta que llegue después no programa nada.
 - Con una consulta pendiente no se lanza otra.
 - «Seguir comprobando» consulta al momento y abre un plazo nuevo de 10 minutos con la espera desde 5 s.
+
+## En cola: bloque visible y consulta sin espera creciente
+
+Petición directa del usuario (2026-12-25).
+
+- **Orden.** Con el trabajo «en cola», «Esperando turno» va antes que los pasos, también en el DOM, a todo el ancho y en escritorio y móvil. El número de análisis por delante va justo bajo el título. En un móvil de 390×844 y en uno de 320×568 el título y el número se ven sin desplazarse (en cola se oculta la barra decorativa de dirección en móvil). En el resto de estados, el orden anterior. `use-follow-active-stage` no desplaza la página en cola: no hay etapa activa y solo se mueve si esta cambia.
+- **Ritmo.** En cola se consulta cada 5 s, sin espera creciente (`delayForState`). Con errores seguidos la espera vuelve a crecer. El plazo de 10 minutos no se consume en cola: se renueva con cada respuesta «en cola» y cuenta desde que arranca el análisis.
+- **Pestaña en segundo plano.** Al volver a verla (`visibilitychange`) se consulta en el acto.
+- **Número.** `use-held-job` solo retiene la etapa, nunca `queueAhead`; el número mostrado es el de la última respuesta.
+- **Lectores de pantalla.** La región `aria-live` añade «Hay N análisis por delante.» o «Eres el siguiente.»; el texto solo cambia cuando cambia el número.
+- **Transición.** Al pasar a análisis la rejilla vuelve a dos columnas con un fundido breve (sin movimiento con `prefers-reduced-motion`). Solo al venir de la cola (`data-after-queue`): quien entra con el análisis ya en marcha no ve fundido, así que tras la última fase solo se mueve la barra (P-4).
+- **Límite de la API.** La lectura del trabajo pasa por `PublicScanRateLimitGuard`: 60 peticiones por minuto por origen y 120 por dominio. A 5 s una pestaña usa 12 por minuto: más de 5 pestañas en cola desde el mismo origen (por ejemplo una oficina tras una misma IP) pueden recibir 429; el cliente lo trata como fallo transitorio y reintenta.
+- **Criterios de aceptación.** Pruebas con reloj simulado (3→2→1→0→en marcha; 15 minutos en cola sin parar; consulta al volver a la pestaña) y Playwright móvil (`e2e/public-audit-v2-queue.spec.ts`) sin recargar.

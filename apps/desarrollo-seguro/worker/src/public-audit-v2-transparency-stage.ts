@@ -18,21 +18,30 @@ export const PUBLIC_AUDIT_V2_TRANSPARENCY_LIMITS = {
 } as const;
 
 export type PublicAuditV2TransparencyReadFacts =
-  Omit<PublicAuditV2TransparencyPageFacts, "observedAt" | "privacyResponse" | "rejectLessVisible">;
-type Probed = Pick<PublicAuditV2TransparencyPageFacts, "privacyResponse" | "rejectLessVisible">;
+  Omit<PublicAuditV2TransparencyPageFacts, "observedAt" | "privacyResponse" | "rejectLessVisible" | "privacyProbe">;
+type Probed = Pick<PublicAuditV2TransparencyPageFacts, "privacyResponse" | "rejectLessVisible" | "privacyProbe">;
 
 const UNREAD: PublicAuditV2TransparencyReadFacts = {
   pageComplete: false, privacyLink: null, rejectWordingVisible: null, controlNodes: null, tcString: null,
-  vendorList: null, firstLayerToggles: null,
+  vendorList: null, firstLayerToggles: null, tcfPresent: null, partnersMentioned: null,
 };
-const UNPROBED: Probed = { privacyResponse: null, rejectLessVisible: null };
+const UNPROBED: Probed = { privacyResponse: null, rejectLessVisible: null, privacyProbe: null };
 
-/** `null` si el trabajo lanza o no termina en `limitMs`. */
-export async function withinPublicAuditV2TransparencyLimit<T>(work: () => Promise<T>, limitMs: number): Promise<T | null> {
+export type PublicAuditV2TransparencyFailure = "timeout" | "error";
+
+/** `null` si el trabajo lanza o no termina en `limitMs`; `onFailure` recibe cuál de las dos cosas pasó. */
+export async function withinPublicAuditV2TransparencyLimit<T>(
+  work: () => Promise<T>,
+  limitMs: number,
+  onFailure: (failure: PublicAuditV2TransparencyFailure) => void,
+): Promise<T | null> {
   let timer: NodeJS.Timeout | undefined;
   try {
-    return await Promise.race([work(), new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), limitMs); })]);
+    return await Promise.race([work(), new Promise<null>((resolve) => {
+      timer = setTimeout(() => { onFailure("timeout"); resolve(null); }, limitMs);
+    })]);
   } catch {
+    onFailure("error");
     return null;
   } finally {
     clearTimeout(timer);
@@ -44,10 +53,12 @@ export function publishPublicAuditV2Transparency(
   facts: PublicAuditV2TransparencyReadFacts | null,
   probed: Probed | null,
   observedAt: string,
+  onFailure: () => void,
 ): PublicAuditTransparencyMeasurementV1 {
   try {
     return readPublicAuditV2Transparency({ ...(facts ?? UNREAD), ...(probed ?? UNPROBED), observedAt });
   } catch {
+    onFailure();
     return readPublicAuditV2Transparency({ ...UNREAD, ...UNPROBED, observedAt });
   }
 }

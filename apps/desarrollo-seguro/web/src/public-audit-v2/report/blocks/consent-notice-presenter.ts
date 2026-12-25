@@ -1,6 +1,7 @@
 import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public-audit-published-report-v1";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import {
+  CONSENT_EQUIVALENT_CHOICE_COPY,
   CONSENT_NOTICE_COPY,
   CONSENT_NOTICE_ORDER_COPY,
   CONSENT_NOTICE_OFFER_COPY,
@@ -16,10 +17,23 @@ export type ConsentNoticeModel = {
   readonly sentences: readonly string[];
 };
 
-/** `null` si el informe no trae `consentNotice` (informes anteriores o medición apagada): no se pinta nada. */
+/** `null` si el informe no trae nada del aviso (informes anteriores o medición apagada): no se pinta nada. */
 export function buildConsentNoticeModel(report: Report): ConsentNoticeModel | null {
+  const sentences = [...noticeSentences(report), ...choiceSentences(report)];
+  return sentences.length === 0 ? null : { sentences };
+}
+
+/** El botón sustituto de «Rechazar» y lo observado después. Si se pulsó «rechazar», lo cuentan las fases. */
+function choiceSentences(report: Report): string[] {
+  const choice = "consentChoice" in report ? report.consentChoice : undefined;
+  if (choice === undefined || choice.buttonLabel === null || !choice.trackingObserved) return [];
+  const observed = CONSENT_EQUIVALENT_CHOICE_COPY.observed(choice.buttonLabel);
+  return choice.choice === "functional_only" ? [observed, CONSENT_EQUIVALENT_CHOICE_COPY.functionalExclusions] : [observed];
+}
+
+function noticeSentences(report: Report): string[] {
   const notice = "consentNotice" in report ? report.consentNotice : undefined;
-  if (notice === undefined) return null;
+  if (notice === undefined) return [];
   const sentences: string[] = [];
   if (notice.visible === "yes") {
     const when = whenSentence(notice.appearedAfterMs ?? 0, notice.visibleWithoutScrolling);
@@ -36,7 +50,7 @@ export function buildConsentNoticeModel(report: Report): ConsentNoticeModel | nu
   if (notice.visible === "yes") sentences.push(...offerSentences(notice));
   const order = CONSENT_NOTICE_ORDER_COPY[notice.trackingOrder];
   if (order !== null) sentences.push(order);
-  return { sentences };
+  return sentences;
 }
 
 /** Solo hechos vistos: ninguna frase sin su dato; sin calificar. */
