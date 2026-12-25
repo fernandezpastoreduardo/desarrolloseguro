@@ -11,7 +11,7 @@ import { reportWithScoreV3 } from "./verdict-score-v3-fixtures.js";
 const show = (report: Parameters<typeof PublicAuditReportView>[0]["report"]) => render(<PublicAuditReportView report={report} />).container;
 const region = (name: string) => screen.getByRole("region", { name });
 const LUNA = "El análisis asistido no forma parte de esta versión del informe; no afecta a la nota.";
-const TWO_FACTS = "Son dos hechos distintos: guardar antes de preguntar y seguir guardando después de que digas que no. Cada uno resta por separado.";
+const TWO_FACTS = "Se han observado dos hechos diferenciados: determinadas tecnologías se instalaron o transmitieron antes de la elección y continuaron instalándose o transmitiéndose después de seleccionar «Rechazar». La metodología evalúa ambos hechos por separado.";
 
 describe("textos de informes reales (LOTE4B)", () => {
   afterEach(cleanup);

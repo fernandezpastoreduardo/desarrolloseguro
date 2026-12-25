@@ -388,3 +388,7 @@ La frase de conservación de la política (`desarrollo-seguro/politica-de-privac
 - **RET-D4. Resumen de informes sin código de resultado.** `summary_code` queda NULL. Pregunta: ¿qué se muestra al público en ese caso?
 
 
+
+## Lote 11: «Lo más importante» con partes sin evaluar (PROVISIONAL)
+
+- `copy/key-points-copy.ts`, `nothing.pending`: «No hemos acreditado ningún problema en lo que se pudo comprobar, pero hay partes sin evaluar, así que este resultado está incompleto. Mira «Notas por partes» más abajo.» Se muestra con observación completa y nota provisional, no evaluable o con una dimensión ponderada (privacidad, legal, rendimiento, seguridad) sin evaluar. Transparencia y accesibilidad (peso cero) no la activan. Pendiente de revisión del abogado; el literal de «Sin hallazgos acreditados» es el del dictamen 43 §12.

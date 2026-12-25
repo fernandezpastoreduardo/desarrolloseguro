@@ -13,7 +13,7 @@ const oldReport = (): Record<string, unknown> => JSON.parse(readFileSync(
 
 const LITERAL = "Se observaron tecnologías sujetas a consentimiento antes de una elección, pero el análisis no incluyó la comprobación necesaria sobre la visibilidad del mecanismo de consentimiento. No se aplica el tope de 50.";
 const BEFORE_HEADING = "Hallazgo jurídico acreditado: cookies de seguimiento antes de elegir";
-const CAP_50 = /limita esta nota a un máximo de 50/u;
+const CAP_50 = /La evaluación global está limitada a un máximo de 50/u;
 
 describe("informe antiguo con cookies antes de elegir y sin medición del aviso (dictamen 43 §2)", () => {
   afterEach(cleanup);

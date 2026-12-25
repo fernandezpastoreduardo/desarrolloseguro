@@ -113,6 +113,7 @@ export async function answerPublicAuditV2BrowserRequest(
         legitimateInterestOptions: input.legitimateInterestOptions === true,
         consentStage: input.consentStage === true,
         visualEvidence: input.visualEvidence === true,
+        transparency: input.transparency === true,
       },
     );
   } catch (error) {

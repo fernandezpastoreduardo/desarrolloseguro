@@ -13,7 +13,9 @@ export const KEY_POINTS_COPY = {
   technicalTag: "Hallazgo técnico",
   moreSentence: (count: number) => `Hay ${count} ${count === 1 ? "hecho más" : "hechos más"} acreditados con menos gravedad; están abajo, en «Otros hechos acreditados».`,
   nothing: {
-    complete: "En lo que hemos podido comprobar no hemos acreditado ningún problema. No hay nada que corregir según este informe.",
+    complete: "Sin hallazgos acreditados. En las comprobaciones realizadas no se ha acreditado un problema dentro del alcance de este informe. El resultado no garantiza que no existan otros problemas fuera de las comprobaciones efectuadas.",
+    /** Observación completa, pero con partes sin evaluar o nota provisional: no se puede decir que no haya nada que corregir. */
+    pending: "No hemos acreditado ningún problema en lo que se pudo comprobar, pero hay partes sin evaluar, así que este resultado está incompleto. Mira «Notas por partes» más abajo.",
     incomplete: "No hemos acreditado ningún problema, pero hay partes que no se pudieron comprobar. Mira «Qué pudimos comprobar y qué no» más abajo.",
   },
 } as const;
@@ -38,13 +40,13 @@ export const SECURITY_HEADERS_POINT = {
 export const KEY_POINT_BY_FINDING_CODE: Readonly<Record<string, KeyPointText>> = {
   tracking_storage_before_choice: {
     title: "La web guarda seguimiento antes de que elijas",
-    happens: "Al entrar, antes de pulsar nada en el aviso de cookies, la web ya guardaba en tu navegador herramientas de seguimiento (analítica o publicidad).",
-    todo: "Configurar el aviso de cookies para que no se cargue nada de seguimiento hasta que la persona acepte.",
+    happens: "Durante la carga observada, antes de que se realizara una elección en el aviso de cookies, se detectó almacenamiento de tecnologías de seguimiento, como analítica o publicidad.",
+    todo: "Configurar el aviso para que esas tecnologías no se carguen antes de una elección válida.",
   },
   tracking_storage_persists_after_reject: {
     title: "El seguimiento sigue después de rechazar",
-    happens: "Tras pulsar «Rechazar», la web seguía guardando herramientas de seguimiento en el navegador.",
-    todo: "Revisar que el botón de rechazar bloquee de verdad esas herramientas, y que no se carguen antes de la elección.",
+    happens: "Después de seleccionar «Rechazar», se observó que determinadas tecnologías de seguimiento continuaban instalándose o transmitiéndose.",
+    todo: "Revisar que el rechazo bloquee esas tecnologías y que no se carguen antes de la elección.",
   },
   tls_certificate_expired: {
     title: "El certificado de la conexión cifrada está caducado",
