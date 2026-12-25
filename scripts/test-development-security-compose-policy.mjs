@@ -21,6 +21,7 @@ const SECRET_NAMES = [
   "development_security_api_database_url",
   "development_security_worker_database_url",
   "development_security_retention_database_url",
+  "development_security_evidence_capture_key",
   "development_security_database_tls.crt",
   "development_security_database_tls.key",
   "development_security_api_tls.crt",

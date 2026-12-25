@@ -44,7 +44,7 @@ Migración aditiva `116_public_audit_visual_evidence`:
 
 ## 5. Acceso interno
 
-Solo por la herramienta `public-audit-visual-evidence-access` del worker (sin ruta HTTP): `list --report <id>` (metadatos) y `read --ref <uuid> --actor <quién> --reason <por qué>`, que escribe el JPEG descifrado en la salida estándar (nunca en un terminal). Cada `read` queda registrado, también si la referencia no existe, antes de entregar nada.
+Solo por la herramienta `public-audit-visual-evidence-access` del worker (sin ruta HTTP), siempre con `--actor <quién> --reason <por qué>`: `list --report <id>` (metadatos), `read --ref <uuid>` (JPEG descifrado por la salida estándar, nunca a un terminal) y `delete --ref <uuid>` (oposición; una conservación activa lo impide). Cada acceso queda registrado en una tabla inmutable, también si la referencia no existe, antes de entregar nada. El registro anota además el rol de base de datos; `actor` y `reason` son declarados por quien ejecuta.
 
 ## 6. Borrado y retención legal
 

@@ -210,6 +210,8 @@ const MIGRATIONS = [
   { version: "102_public_audit_queue_ahead", file: "102_public_audit_queue_ahead.sql" },
   { version: "103_public_audit_admission_hardening", file: "103_public_audit_admission_hardening.sql" },
   { version: "104_public_audit_stale_domain_purge", file: "104_public_audit_stale_domain_purge.sql" },
+  // 105 a 115 los usan otras ramas en curso; el orden de aplicación es el de esta lista.
+  { version: "116_public_audit_visual_evidence", file: "116_public_audit_visual_evidence.sql" },
 ] as const;
 
 export const DEVELOPMENT_SECURITY_MIGRATION_COUNT = MIGRATIONS.length;

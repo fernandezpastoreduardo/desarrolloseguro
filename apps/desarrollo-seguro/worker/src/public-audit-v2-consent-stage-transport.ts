@@ -22,6 +22,7 @@ import {
   MAX_NOTICE_TREE_NODES,
 } from "./public-audit-v2-notice-snapshot-limits.js";
 import { PUBLIC_AUDIT_V2_CONSENT_CONTROL_ROLES, type PublicAuditV2ConsentControlNode } from "./public-audit-v2-consent-control-candidates.js";
+import { isVisualEvidenceCapture, type PublicAuditV2VisualEvidenceCapture } from "./public-audit-v2-visual-evidence-transport.js";
 import { PUBLIC_AUDIT_V2_SAVE_CATEGORY_STATES } from "./public-audit-v2-consent-control-vocabulary.js";
 import {
   MAX_NOTICE_PROBE_COOKIES,
@@ -79,6 +80,8 @@ export type PublicAuditV2ConsentStageCapture =
       policyLinks?: ReadonlyArray<PublicAuditV2PolicyLinkCandidate>;
       /** Sonda de aviso visible (bandera `DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED`). Ausente con la bandera apagada. */
       noticeProbe?: PublicAuditV2NoticeProbe;
+      /** Recortes de una carga sin aviso. Solo si el worker los pidió (tiene clave). */
+      visualEvidence?: PublicAuditV2VisualEvidenceCapture;
     }
   | { readFailure: "observation_read_failed" };
 
@@ -91,7 +94,7 @@ export const CONSENT_STAGE_CAPTURE_ISSUE_CODES = [
 export type ConsentStageCaptureIssueCode = (typeof CONSENT_STAGE_CAPTURE_ISSUE_CODES)[number];
 
 const CAPTURE_REQUIRED_KEYS = ["snapshot", "controlNodes"] as const;
-const CAPTURE_OPTIONAL_KEYS = ["policyLinks", "noticeProbe"] as const;
+const CAPTURE_OPTIONAL_KEYS = ["policyLinks", "noticeProbe", "visualEvidence"] as const;
 const NOTICE_PROBE_KEYS = ["status", "observedMs", "firstVisibleMs", "withoutScrolling", "options", "cookieFirstSeen"] as const;
 const NOTICE_PROBE_COOKIE_KEYS = ["name", "domain", "atMs"] as const;
 const POLICY_LINK_KEYS = ["href", "text", "location"] as const;
@@ -120,6 +123,7 @@ export function consentStageCaptureIssues(value: unknown): ConsentStageCaptureIs
   checkControlNodes(value.controlNodes, issues);
   if (value.policyLinks !== undefined) checkPolicyLinks(value.policyLinks, issues);
   if (value.noticeProbe !== undefined) checkNoticeProbe(value.noticeProbe, issues);
+  if (value.visualEvidence !== undefined && !isVisualEvidenceCapture(value.visualEvidence)) issues.add("consent_stage_capture_invalid");
   return [...issues];
 }
 

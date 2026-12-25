@@ -165,6 +165,14 @@ export const POSTGRES_INTEGRATION_STEPS = [
       "src/public-audit-stale-domain-purge.postgres.spec.ts",
     ),
   },
+  {
+    name: "public audit visual evidence PostgreSQL (migración 116)",
+    args: vitest(
+      "@desarrolloseguro/worker",
+      "vitest.postgres.config.ts",
+      "src/public-audit-visual-evidence.postgres.spec.ts",
+    ),
+  },
 ];
 
 export function runPostgresIntegration(

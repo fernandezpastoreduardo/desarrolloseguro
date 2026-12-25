@@ -31,7 +31,7 @@ Garantías que inclinan la balanza:
 7. Borrado automático a 90 días, salvo conservación por reclamación, investigación o deber legal.
 8. Sin transferencias ni destinatarios nuevos (misma infraestructura); sin elaboración de perfiles ni reconocimiento de personas.
 
-Conclusión: el interés prevalece con esas garantías. Oposición: por el correo de la política; atendida la oposición fundada, se borra la imagen (conservando solo el hash) salvo que exista una conservación legal activa.
+Conclusión: el interés prevalece con esas garantías. Oposición: por el correo de la política; atendida la oposición fundada, se borra la imagen con `delete` (queda solo el hash) salvo que exista una conservación legal activa.
 
 ## 5. Revisión
 

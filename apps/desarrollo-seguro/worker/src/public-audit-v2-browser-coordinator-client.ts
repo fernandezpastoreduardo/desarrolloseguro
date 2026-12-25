@@ -41,6 +41,8 @@ export type PublicAuditV2BrowserObserveOptions = {
   legitimateInterestOptions?: boolean;
   /** Pide la captura previa a elegir de la etapa de consentimiento (T2b, tarea 2). `false` o ausente no cambia la entrada. */
   consentStage?: boolean;
+  /** Pide los recortes de una carga sin aviso; solo con `consentStage`. */
+  visualEvidence?: boolean;
   /** Recibe el progreso en curso de la observación (E-2), ya validado frente a esta petición. Ausente = no se pide progreso. */
   onPhase?: (event: PublicAuditV2BrowserPhaseEvent) => void;
 };
@@ -95,6 +97,7 @@ export function createPublicAuditV2BrowserCoordinatorClient(
       const cookieless = observeOptions?.cookieless === true;
       const legitimateInterestOptions = observeOptions?.legitimateInterestOptions === true;
       const consentStage = observeOptions?.consentStage === true;
+      const visualEvidence = observeOptions?.visualEvidence === true;
       const line = serializePublicAuditV2BrowserRunInput({
         protocolVersion: 1,
         requestId,
@@ -109,6 +112,7 @@ export function createPublicAuditV2BrowserCoordinatorClient(
         ...(cookieless ? { cookieless: true as const } : {}),
         ...(legitimateInterestOptions ? { legitimateInterestOptions: true as const } : {}),
         ...(consentStage ? { consentStage: true as const } : {}),
+        ...(visualEvidence ? { visualEvidence: true as const } : {}),
       });
       const onPhase = observeOptions?.onPhase;
       // Las líneas de progreso siempre se validan frente a la petición; sin receptor se descartan. Si no, quedarían en la
@@ -121,7 +125,7 @@ export function createPublicAuditV2BrowserCoordinatorClient(
       const failureCodes = readPublicAuditV2BrowserRunFailureText(text);
       if (failureCodes !== null) throw new PublicAuditV2BrowserRunFailedError(failureCodes);
       return parsePublicAuditV2BrowserRunOutputText(text, {
-        requestId, targetUrl: canonicalUrl, afterReject, cookieless, legitimateInterestOptions, consentStage,
+        requestId, targetUrl: canonicalUrl, afterReject, cookieless, legitimateInterestOptions, consentStage, visualEvidence,
       }).observation;
     },
     async measurePerformance(targetUrl, signal, performanceOptions) {

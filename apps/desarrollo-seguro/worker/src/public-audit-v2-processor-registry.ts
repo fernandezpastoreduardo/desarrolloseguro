@@ -15,6 +15,7 @@ import {
 import {
   createPublicAuditV2BrowserProcessorFromCoordinator,
 } from "./public-audit-v2-browser-processor-from-coordinator.js";
+import { createVisualEvidenceSealer, loadVisualEvidenceKey } from "./public-audit-visual-evidence-seal.js";
 import type { PublicAuditV2BrowserCoordinatorSocketOptions } from "./public-audit-v2-browser-coordinator-exchange.js";
 import {
   createDefaultPublicAuditTrackerCatalogV2,
@@ -72,6 +73,8 @@ export function selectPublicAuditV2ProcessorFactory(
     resolvePublicAuditV2CookiePolicyReadEnabled(environment),
     transportFactsEnabled,
     securityDimension,
+    // Sin clave no se piden imágenes: no se guarda ninguna y el tope de ausencia no se activa; el análisis sigue.
+    loadVisualEvidenceKey(environment, (code) => process.stderr.write(`${JSON.stringify({ type: code })}\n`)),
   );
 }
 
@@ -87,7 +90,9 @@ function createPublicAuditV2BrowserProcessorFactory(
   cookiePolicyRead: boolean,
   transportFactsEnabled: boolean,
   securityDimension: boolean,
+  evidenceKey: Buffer | null,
 ): ProcessorFactory {
+  const sealVisualEvidence = evidenceKey === null ? undefined : createVisualEvidenceSealer(evidenceKey);
   let catalog: PublicAuditTrackerCatalogV2 | undefined;
   return (onProgress, onActivity) => {
     catalog ??= createDefaultPublicAuditTrackerCatalogV2();
@@ -103,6 +108,7 @@ function createPublicAuditV2BrowserProcessorFactory(
       consentStage,
       cookiePolicyRead,
       transportFactsEnabled,
+      ...(sealVisualEvidence === undefined ? {} : { sealVisualEvidence }),
       ...(securityDimension ? { securityDimension } : {}),
       onProgress: (progress) => onProgress(progress),
       onActivity,
