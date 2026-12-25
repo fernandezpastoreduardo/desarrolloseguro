@@ -13,7 +13,7 @@ import {
 } from "./public-audit-single-score-v1.js";
 
 type Notice = NonNullable<PublicAuditSingleScoreFirstLayerFactsV1["consentNotice"]>;
-const notice = (rejection: "clear" | "functional_only" | "technical_only" | "unclear" | "none",
+const notice = (rejection: "clear" | "functional_only" | "technical_only" | "necessary_only" | "unclear" | "none",
   extra: Partial<Notice> = {}, readComplete = true): Notice => ({
   visible: "yes", loadsAgree: true, trackingOrder: "no_tracking_cookies",
   options: rejection === "clear" ? ["accept", "reject"] : ["accept", "configure"],
@@ -23,7 +23,7 @@ const facts = (consentNotice: Notice | undefined, extra: Partial<PublicAuditSing
   PublicAuditSingleScoreFirstLayerFactsV1 => ({
   ...(consentNotice === undefined ? {} : { consentNotice }),
   consentStageStatus: "applicable", concordantRejections: 0, substituteLoads: ["not_exercised", "not_exercised"],
-  substituteCountedInL2: false, rejectBehindConfigure: false, l2Failed: false, ...extra,
+  substituteCountedInL2: false, rejectBehindConfigure: false, substituteExclusionExplained: false, l2Failed: false, ...extra,
 });
 const verdict = publicAuditSingleScoreFirstLayerVerdictV1;
 const failed = { status: "failed", deduction: 25 };
@@ -58,7 +58,7 @@ describe("L4: casos", () => {
   it("un rechazo aplicado que la primera capa no muestra es una contradicción: no evaluado", () => {
     expect(verdict(facts(notice("none"), { concordantRejections: 1 }))).toEqual(ne("first_layer_unclear"));
   });
-  it.each(["functional", "technical"] as const)("sustituto «solo %s»: decide la prueba en las dos cargas", (kind) => {
+  it.each(["functional", "technical", "necessary"] as const)("sustituto «solo %s»: decide la prueba en las dos cargas", (kind) => {
     const value = notice(`${kind}_only`);
     expect(verdict(facts(value))).toEqual(ne(`substitute_${kind}_not_exercised`));
     expect(verdict(facts(value, { substituteLoads: ["tracking_continued", "not_exercised"] })))
@@ -69,6 +69,11 @@ describe("L4: casos", () => {
       .toEqual({ status: "passed", deduction: 0 });
     expect(verdict(facts(value, { substituteLoads: ["nothing_remained", "tracking_continued"] })))
       .toEqual(ne("substitute_discordant"));
+  });
+  it("el aviso leído entero explica que el sustituto excluye todo lo no necesario: no aplica", () => {
+    expect(verdict(facts(notice("necessary_only"), { substituteExclusionExplained: true }))).toEqual(na);
+    expect(verdict(facts(notice("necessary_only", {}, false), { substituteExclusionExplained: true })))
+      .toEqual(ne("first_layer_not_read"));
   });
   it("si el sustituto ya resta en L2, L4 lo indica sin sumar", () => {
     expect(verdict(facts(notice("technical_only"), {
@@ -105,7 +110,7 @@ describe("L4: nota y versiones publicadas", () => {
   it("el lector rechaza un L4 que las entradas publicadas no sostienen", () => {
     const report = publishPublicAuditSingleScoreV1(input(PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1), {
       noticeVisualEvidencePerLoad: false, concordantRejections: 0, substituteLoads: ["not_exercised", "not_exercised"],
-      substituteCountedInL2: false, rejectBehindConfigure: false,
+      substituteCountedInL2: false, rejectBehindConfigure: false, substituteExclusionExplained: false,
     });
     expect(report.policyVersion).toBe("public-audit-score-v4");
     const context = { essentialObservation: "complete" as const, consentStageStatus: "applicable",

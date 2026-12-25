@@ -25,15 +25,42 @@ export type PublishedConsentNoticeTrackingOrderV2 = (typeof PUBLISHED_CONSENT_NO
 /** Tope de milisegundos publicables (una hora): un valor mayor no es una medición de la ventana de observación. */
 export const PUBLISHED_CONSENT_NOTICE_MAX_MS_V2 = 3_600_000;
 
-export const PUBLISHED_CONSENT_NOTICE_REJECTION_V2 = ["clear", "functional_only", "technical_only", "unclear", "none"] as const;
+/**
+ * Nombres cerrados de los sustitutos de «Rechazar» (decisión de la central, lote 12): el nombre ni aprueba ni suspende el
+ * control L4; decide lo observado al pulsarlos. Solo se publica un nombre de estas listas, nunca texto de la página.
+ */
+export const PUBLISHED_CONSENT_NOTICE_SUBSTITUTES_V2 = {
+  necessary_only: [
+    "Solo necesarias", "Solo las necesarias", "Solo cookies necesarias", "Solo las cookies necesarias",
+    "Aceptar necesarias", "Aceptar las necesarias", "Aceptar cookies necesarias", "Aceptar solo necesarias",
+    "Aceptar solo las necesarias", "Aceptar solo cookies necesarias", "Permitir necesarias", "Usar solo cookies necesarias",
+    "Solo esenciales", "Solo las esenciales", "Solo cookies esenciales", "Aceptar esenciales", "Aceptar cookies esenciales",
+    "Aceptar solo esenciales", "Aceptar solo cookies esenciales", "Permitir esenciales",
+    "Necessary only", "Only necessary", "Only necessary cookies", "Accept necessary", "Accept necessary cookies",
+    "Accept only necessary cookies", "Essential only", "Only essential cookies", "Accept essential cookies",
+    "Allow essential cookies",
+  ],
+  functional_only: [
+    "Solo funcionales", "Solo las funcionales", "Solo cookies funcionales", "Aceptar funcionales",
+    "Aceptar cookies funcionales", "Aceptar solo funcionales", "Aceptar solo cookies funcionales",
+  ],
+  technical_only: [
+    "Solo técnicas", "Solo las técnicas", "Solo cookies técnicas", "Aceptar técnicas", "Aceptar cookies técnicas",
+    "Aceptar solo técnicas", "Aceptar solo cookies técnicas",
+  ],
+} as const;
+export const PUBLISHED_CONSENT_NOTICE_REJECTION_V2 =
+  ["clear", "functional_only", "technical_only", "necessary_only", "unclear", "none"] as const;
 /** Lectura de la primera capa (control L4): solo categorías cerradas, sin textos. */
 export type PublishedConsentNoticeFirstLayerV2 = {
   /** `false` si el aviso no se leyó entero (recorte de controles o marco sin leer). */
   readComplete: boolean;
-  /** Rechazo claro, sustituto «solo funcionales/técnicas», texto dudoso o ninguno. */
+  /** Rechazo claro, sustituto («solo necesarias/funcionales/técnicas»), texto dudoso o ninguno. */
   rejection: (typeof PUBLISHED_CONSENT_NOTICE_REJECTION_V2)[number];
   /** Solo confirma lectura («Entendido»): aviso informativo. */
   acknowledgeOnly: boolean;
+  /** Nombre del sustituto, de la lista cerrada; solo y siempre con un rechazo `*_only`. */
+  substitute?: string;
 };
 
 export type PublicAuditPublishedConsentNoticeV2 = {
@@ -98,9 +125,12 @@ function isCoherent(value: Record<string, unknown>): boolean {
 
 function isFirstLayer(notice: Record<string, unknown>): boolean {
   const layer = notice.firstLayer;
-  return notice.visible === "yes" && isPlainRecord(layer) &&
-    hasExactKeys(layer, ["readComplete", "rejection", "acknowledgeOnly"]) && typeof layer.readComplete === "boolean" &&
-    includes(PUBLISHED_CONSENT_NOTICE_REJECTION_V2, layer.rejection) && typeof layer.acknowledgeOnly === "boolean";
+  if (notice.visible !== "yes" || !isPlainRecord(layer) ||
+      !includes(PUBLISHED_CONSENT_NOTICE_REJECTION_V2, layer.rejection)) return false;
+  const names = (PUBLISHED_CONSENT_NOTICE_SUBSTITUTES_V2 as Record<string, readonly string[] | undefined>)[layer.rejection];
+  const keys = ["readComplete", "rejection", "acknowledgeOnly", ...(names === undefined ? [] : ["substitute"])];
+  return hasExactKeys(layer, keys) && typeof layer.readComplete === "boolean" && typeof layer.acknowledgeOnly === "boolean" &&
+    (names === undefined || includes(names, layer.substitute));
 }
 
 function isOrderedOptions(value: unknown): boolean {

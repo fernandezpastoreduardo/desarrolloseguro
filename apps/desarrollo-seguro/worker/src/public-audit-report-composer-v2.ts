@@ -154,6 +154,7 @@ function scoreSignalsFor(
     substituteLoads: ["not_exercised", "not_exercised"],
     substituteCountedInL2: false,
     rejectBehindConfigure: false,
+    substituteExclusionExplained: false,
     nonExemptCookiesBeforeChoice,
     ...(security === undefined ? {} : { security }),
     tlsCapEligibleFindingIds: (input.findings ?? [])

@@ -76,17 +76,17 @@ function input(luna: "skipped" | "failed" = "failed"): PublicAuditReportAssemble
     scoreSignals: {
       measured: { P1: false, P2: false, P3: false, P4: false, L1: false, L2: false, L3: false },
       afterRejectObserved: false, noticeVisualEvidencePerLoad: false, concordantRejections: 0, substituteLoads: ["not_exercised", "not_exercised"], substituteCountedInL2: false,
-      rejectBehindConfigure: false, nonExemptCookiesBeforeChoice: null, tlsCapEligibleFindingIds: [],
+      rejectBehindConfigure: false, substituteExclusionExplained: false, nonExemptCookiesBeforeChoice: null, tlsCapEligibleFindingIds: [],
     },
   };
 }
 
 describe("assemblePublicAuditReportV2", () => {
-  it.each(["functional_only", "technical_only"] as const)("publica el hecho «%s» de la primera capa aunque L4 no se evalúe", (rejection) => {
+  it.each([["functional_only", "Solo funcionales"], ["technical_only", "Solo técnicas"], ["necessary_only", "Solo necesarias"]] as const)("publica el hecho «%s» de la primera capa aunque L4 no se evalúe", (rejection, substitute) => {
     const consentNotice: PublicAuditPublishedConsentNoticeV2 = {
       version: PUBLISHED_CONSENT_NOTICE_VERSION_V2, visible: "yes", appearedAfterMs: 100, observedMs: 5000,
       visibleWithoutScrolling: true, options: ["accept", "configure"], trackingOrder: "no_tracking_cookies",
-      loadsAgree: true, firstLayer: { readComplete: true, rejection, acknowledgeOnly: false },
+      loadsAgree: true, firstLayer: { readComplete: true, rejection, acknowledgeOnly: false, substitute },
     };
     const report = assemblePublicAuditReportV2({ ...input(), consentNotice }, createPublicAuditCausalValidationV1());
     expect(report.consentNotice).toEqual(consentNotice);

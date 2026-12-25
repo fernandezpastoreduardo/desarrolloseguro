@@ -1275,7 +1275,8 @@
           "not_exercised"
         ],
         "substituteCountedInL2": false,
-        "rejectBehindConfigure": false
+        "rejectBehindConfigure": false,
+        "substituteExclusionExplained": false
       }
     },
     "rubric": {

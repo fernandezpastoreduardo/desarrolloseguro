@@ -59,9 +59,11 @@ export const PUBLIC_AUDIT_SINGLE_SCORE_OBSERVATIONS_V1 = {
   first_layer_unclear: { controls: ["L4"], status: "not_evaluated" },
   substitute_functional_not_exercised: { controls: ["L4"], status: "not_evaluated" },
   substitute_technical_not_exercised: { controls: ["L4"], status: "not_evaluated" },
+  substitute_necessary_not_exercised: { controls: ["L4"], status: "not_evaluated" },
   substitute_discordant: { controls: ["L4"], status: "not_evaluated" },
   substitute_functional_continued_tracking: { controls: ["L4"], status: "failed" },
   substitute_technical_continued_tracking: { controls: ["L4"], status: "failed" },
+  substitute_necessary_continued_tracking: { controls: ["L4"], status: "failed" },
   substitute_counted_in_l2: { controls: ["L4"], status: "failed" },
   reject_only_behind_configure: { controls: ["L4"], status: "failed" },
 } as const satisfies Record<string, { readonly controls: readonly string[]; readonly status: string }>;

@@ -122,10 +122,11 @@ function firstLayerOf(
 ): Pick<PublicAuditPublishedConsentNoticeV2, "firstLayer"> {
   const [a, b] = [first.firstLayer, second.firstLayer];
   if (a === undefined || b === undefined) return {};
-  const agree = a.rejection === b.rejection && first.options.includes("accept") === second.options.includes("accept");
+  const agree = a.rejection === b.rejection && a.substitute === b.substitute && first.options.includes("accept") === second.options.includes("accept");
   return { firstLayer: {
     readComplete: a.readComplete && b.readComplete,
     rejection: agree ? a.rejection : "unclear",
+    ...(agree && a.substitute !== undefined ? { substitute: a.substitute } : {}),
     acknowledgeOnly: a.acknowledgeOnly && b.acknowledgeOnly,
   } };
 }

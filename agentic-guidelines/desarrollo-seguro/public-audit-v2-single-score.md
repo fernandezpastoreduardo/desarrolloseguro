@@ -184,16 +184,21 @@ Sobre el contrato anterior solo añade **L4** (Cumplimiento legal): el aviso ofr
 | Sin aviso; pago para rechazar; informativo o sin «aceptar» | no aplica |
 | Aviso sin medir, indeterminado o discordante; sin ninguna opción reconocida | no evaluado |
 | Aviso no leído entero (`first_layer_not_read`) | no evaluado |
-| Rechazo claro (incluidos «Solo necesarias/esenciales», «Continuar sin aceptar») | superado |
-| Texto que parece rechazo y no está en las listas (incluido un «aceptar» acotado a lo necesario, esencial, funcional o técnico, como «Aceptar necesarias»), o rechazo aplicado que la capa no muestra (`first_layer_unclear`) | no evaluado |
+| Rechazo claro por su nombre (incluido «Continuar sin aceptar») | superado |
+| Texto que parece rechazo y no está en las listas, o rechazo aplicado que la capa no muestra (`first_layer_unclear`) | no evaluado |
 | «Aceptar» sin rechazo | fallado −25 |
 | Rechazo solo tras «Configurar» (`rejectBehindConfigure`) | fallado −25 |
-| «Solo funcionales/técnicas»: elegido en las dos cargas y sigue rastreo o publicidad reconocidos | fallado −25 |
+| Sustituto y el aviso, leído entero, explica que excluye todo lo no necesario (`substituteExclusionExplained`) | no aplica |
+| Sustituto: elegido en las dos cargas y sigue rastreo o publicidad reconocidos | fallado −25 |
 | Ídem y ya resta en L2 (`substituteCountedInL2`) | fallado, resta 0 |
 | Ídem y no queda nada en las dos | superado |
 | No se pudo pulsar en alguna de las dos (defecto nuestro; `substitute_*_not_exercised`) | no evaluado |
 | Resultados distintos entre cargas (`substitute_discordant`) | no evaluado |
 
-«Aceptar» es solo un aceptar **global** de la lista cerrada del detector: un «aceptar» por finalidad no cuenta. Con «Solo funcionales/técnicas» y sin prueba (REJ2), L4 queda no evaluado y el hecho sí se publica (`firstLayer.rejection` y la observación `substitute_*_not_exercised`).
+«Aceptar» es solo un aceptar **global** de la lista cerrada del detector: un «aceptar» por finalidad no cuenta.
 
-Señal nueva `consentNotice.firstLayer` (opcional): `readComplete`, `rejection` (`clear`, `functional_only`, `technical_only`, `unclear`, `none`) y `acknowledgeOnly`. Entradas publicadas en `consentInputs`: `substituteLoads` (dos valores: `tracking_continued`, `nothing_remained`, `not_exercised`), `substituteCountedInL2` y `rejectBehindConfigure`. Hoy van fijas (`not_exercised`, `false`, `false`): las conecta REJ2. El texto de «Solo técnicas» es el literal de «Solo funcionales» con el nombre del botón observado.
+**Sustitutos de «Rechazar»** (decisión de la central, lote 12; sustituye a «Solo necesarias/esenciales son rechazo claro»): «Solo/Aceptar necesarias, esenciales, funcionales o técnicas», «Permitir esenciales» y equivalentes de la lista cerrada `PUBLISHED_CONSENT_NOTICE_SUBSTITUTES_V2`. El nombre ni aprueba ni suspende, tampoco si el CMP le da identificador de rechazo; un «Rechazar» junto a ellos sí es rechazo claro. Uno que no esté en la lista queda dudoso (no evaluado). Hasta REJ2, «No evaluada» con el texto «El aviso ofrecía «{botón}» en lugar de «Rechazar». En este análisis no se ha comprobado si esa opción detiene el seguimiento y la publicidad.» (provisional). La explicación de que se excluye todo lo no necesario no tiene detector: hoy va fija a `false`.
+
+La lista global de rechazo del pulsador (`public-audit-v2-consent-reject-vocabulary.ts`, usada por la segunda carga, L2 y P2–P4) **no cambia** y sigue incluyendo «Solo necesarias» y «Solo cookies esenciales».
+
+Señal nueva `consentNotice.firstLayer` (opcional): `readComplete`, `rejection` (`clear`, `functional_only`, `technical_only`, `necessary_only`, `unclear`, `none`) y `acknowledgeOnly`, y `substitute` (nombre de la lista cerrada, solo con un sustituto). Entradas publicadas en `consentInputs`: `substituteLoads` (dos valores: `tracking_continued`, `nothing_remained`, `not_exercised`), `substituteCountedInL2`, `rejectBehindConfigure` y `substituteExclusionExplained`. Hoy van fijas (`not_exercised`, `false`, `false`, `false`): las conecta REJ2. El texto de un sustituto que sigue rastreando es el literal de «Solo funcionales» con el nombre del botón observado.

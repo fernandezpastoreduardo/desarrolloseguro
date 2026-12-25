@@ -21,8 +21,10 @@ export type NoticeProbeCookieSeen = {
  */
 export type NoticeProbeFirstLayer = {
   readonly readComplete: boolean;
-  readonly rejection: "clear" | "functional_only" | "technical_only" | "unclear" | "none";
+  readonly rejection: "clear" | "functional_only" | "technical_only" | "necessary_only" | "unclear" | "none";
   readonly acknowledgeOnly: boolean;
+  /** Nombre de la lista cerrada de sustitutos (no el texto de la página). */
+  readonly substitute?: string;
 };
 
 export type PublicAuditV2NoticeProbe = {

@@ -36,6 +36,7 @@ function build(groups: ReturnType<typeof group>[] = [], extra: Partial<PublicAud
     substituteLoads: ["not_exercised", "not_exercised"],
     substituteCountedInL2: false,
     rejectBehindConfigure: false,
+    substituteExclusionExplained: false,
     tlsCapEligibleFindingIds: [],
     ...extra,
   });
@@ -55,7 +56,7 @@ describe("lista de controles de la nota única", () => {
     });
   });
 
-  it.each(["functional", "technical"] as const)("«solo %s» sin REJ2: L4 no evaluado y publica qué faltó", (kind) => {
+  it.each(["functional", "technical", "necessary"] as const)("«solo %s» sin REJ2: L4 no evaluado y publica qué faltó", (kind) => {
     const result = build([], {
       concordantRejections: 0, afterRejectObserved: false,
       consentNotice: { ...NOTICE, options: ["accept", "configure"],

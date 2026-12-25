@@ -122,14 +122,19 @@ describe("sonda de aviso de consentimiento visible, Chromium real", () => {
 
   it.each([
     ["layerNone", "none"],
-    ["layerFunctional", "functional_only"],
-    ["layerTechnical", "technical_only"],
-    ["layerLimitedAccept", "unclear"],
-    ["layerEssential", "clear"],
     ["layerRejectId", "clear"],
     ["layerHiddenRejectId", "none"],
   ])("primera capa %s: rechazo «%s», leída entera", async (name, rejection) => {
     expect((await probeOf(name)).firstLayer).toEqual({ readComplete: true, rejection, acknowledgeOnly: false });
+  });
+
+  it.each([
+    ["layerFunctional", "functional_only", "Solo funcionales"],
+    ["layerTechnical", "technical_only", "Solo cookies técnicas"],
+    ["layerLimitedAccept", "necessary_only", "Aceptar cookies necesarias"],
+    ["layerEssential", "necessary_only", "Solo esenciales"],
+  ])("primera capa %s: sustituto «%s», «%s»", async (name, rejection, substitute) => {
+    expect((await probeOf(name)).firstLayer).toEqual({ readComplete: true, rejection, acknowledgeOnly: false, substitute });
   });
 
   it("primera capa informativa: solo confirma lectura", async () => {

@@ -122,12 +122,13 @@ export type PublicAuditSingleScoreNoticeFactV1 = {
   /** Lectura de la primera capa (control L4). Ausente: no se midió. */
   readonly firstLayer?: {
     readonly readComplete: boolean;
-    readonly rejection: "clear" | "functional_only" | "technical_only" | "unclear" | "none";
+    readonly rejection: "clear" | "functional_only" | "technical_only" | "necessary_only" | "unclear" | "none";
     readonly acknowledgeOnly: boolean;
+    readonly substitute?: string;
   };
 };
 
-/** Resultado de elegir el sustituto («Solo funcionales/técnicas») en una carga. Lo aporta la prueba de rechazo (REJ2). */
+/** Resultado de elegir el sustituto («Solo necesarias/funcionales/técnicas») en una carga. Lo aporta la prueba de rechazo (REJ2). */
 export const PUBLIC_AUDIT_SINGLE_SCORE_SUBSTITUTE_RESULTS_V1 = ["tracking_continued", "nothing_remained", "not_exercised"] as const;
 export type PublicAuditSingleScoreSubstituteResultV1 = (typeof PUBLIC_AUDIT_SINGLE_SCORE_SUBSTITUTE_RESULTS_V1)[number];
 type SubstituteLoads = readonly [PublicAuditSingleScoreSubstituteResultV1, PublicAuditSingleScoreSubstituteResultV1];
@@ -138,12 +139,14 @@ export type PublicAuditSingleScoreConsentInputsV1 = {
   readonly noticeVisualEvidencePerLoad: boolean;
   /** Rechazos aplicados y leídos que concuerdan. Hoy como mucho uno. */
   readonly concordantRejections: number;
-  /** Las tres siguientes solo existen con el control L4 (política «score-v4»). */
+  /** Las cuatro siguientes solo existen con el control L4 (política «score-v4»). */
   readonly substituteLoads?: SubstituteLoads;
   /** La observación del sustituto ya resta en L2: L4 la indica sin sumar. */
   readonly substituteCountedInL2?: boolean;
   /** Se comprobó que el rechazo solo está tras «Configurar». Hoy nadie abre el panel. */
   readonly rejectBehindConfigure?: boolean;
+  /** El aviso, leído entero, explica que el sustituto excluye todo lo no necesario. Hoy no hay detector. */
+  readonly substituteExclusionExplained?: boolean;
 };
 
 export type PublicAuditSingleScoreFirstLayerFactsV1 = {
@@ -153,6 +156,7 @@ export type PublicAuditSingleScoreFirstLayerFactsV1 = {
   readonly substituteLoads: SubstituteLoads;
   readonly substituteCountedInL2: boolean;
   readonly rejectBehindConfigure: boolean;
+  readonly substituteExclusionExplained: boolean;
   readonly l2Failed: boolean;
 };
 
@@ -162,7 +166,8 @@ const FIRST_LAYER_DEDUCTION = 25;
 
 /**
  * L4: el aviso ofrece aceptar y, en la misma capa, un rechazo claro y equivalente (dictamen 47 y su corrección). Ante un
- * sustituto («Solo funcionales/técnicas») manda lo observado al elegirlo en las dos cargas.
+ * sustituto («Solo necesarias/funcionales/técnicas») el nombre ni aprueba ni suspende: no aplica si el aviso explica que
+ * excluye todo lo no necesario; si no, manda lo observado al elegirlo en las dos cargas.
  */
 export function publicAuditSingleScoreFirstLayerVerdictV1(facts: PublicAuditSingleScoreFirstLayerFactsV1): FirstLayerVerdict {
   const notEvaluated: FirstLayerVerdict = { status: "not_evaluated", deduction: 0 };
@@ -190,7 +195,9 @@ export function publicAuditSingleScoreFirstLayerVerdictV1(facts: PublicAuditSing
     return { status: "failed", deduction: FIRST_LAYER_DEDUCTION,
       ...(facts.rejectBehindConfigure ? { observation: "reject_only_behind_configure" as const } : {}) };
   }
-  const kind = layer.rejection === "functional_only" ? "functional" as const : "technical" as const;
+  if (facts.substituteExclusionExplained) return notApplicable;
+  const kind = layer.rejection === "functional_only" ? "functional" as const
+    : layer.rejection === "technical_only" ? "technical" as const : "necessary" as const;
   if (facts.substituteLoads.includes("not_exercised")) {
     return { ...notEvaluated, observation: `substitute_${kind}_not_exercised` };
   }
@@ -293,6 +300,7 @@ export function parsePublicAuditPublishedSingleScoreV1(
       substituteLoads: [...(raw.substituteLoads as SubstituteLoads)] as unknown as SubstituteLoads,
       substituteCountedInL2: raw.substituteCountedInL2 as boolean,
       rejectBehindConfigure: raw.rejectBehindConfigure as boolean,
+      substituteExclusionExplained: raw.substituteExclusionExplained as boolean,
     } : {}),
   };
   const facts = { ...consentInputs, consentNotice: context.consentNotice };
@@ -314,7 +322,8 @@ function isFirstLayerInputs(raw: Record<string, unknown>): boolean {
   const loads = raw.substituteLoads;
   return Array.isArray(loads) && loads.length === 2 &&
     loads.every((load) => (PUBLIC_AUDIT_SINGLE_SCORE_SUBSTITUTE_RESULTS_V1 as readonly unknown[]).includes(load)) &&
-    typeof raw.substituteCountedInL2 === "boolean" && typeof raw.rejectBehindConfigure === "boolean";
+    typeof raw.substituteCountedInL2 === "boolean" && typeof raw.rejectBehindConfigure === "boolean" &&
+    typeof raw.substituteExclusionExplained === "boolean";
 }
 
 function validateFirstLayer(
@@ -326,7 +335,8 @@ function validateFirstLayer(
   const expected = publicAuditSingleScoreFirstLayerVerdictV1({
     consentNotice: context.consentNotice, consentStageStatus: context.consentStageStatus,
     concordantRejections: facts.concordantRejections, substituteLoads: facts.substituteLoads!,
-    substituteCountedInL2: facts.substituteCountedInL2!, rejectBehindConfigure: facts.rejectBehindConfigure!, l2Failed,
+    substituteCountedInL2: facts.substituteCountedInL2!, rejectBehindConfigure: facts.rejectBehindConfigure!,
+    substituteExclusionExplained: facts.substituteExclusionExplained!, l2Failed,
   });
   if (!sameJson(control, { controlId: "L4", ...expected })) invalid();
 }

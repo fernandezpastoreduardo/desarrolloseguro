@@ -66,6 +66,7 @@ export type PublicAuditSingleScoreControlsInput = {
   readonly substituteLoads: readonly [PublicAuditSingleScoreSubstituteResultV1, PublicAuditSingleScoreSubstituteResultV1];
   readonly substituteCountedInL2: boolean;
   readonly rejectBehindConfigure: boolean;
+  readonly substituteExclusionExplained: boolean;
   readonly performanceMeasurements?: readonly PublicAuditPerformanceMeasurementV1[];
   /** Resultado de la dimensión de seguridad. Ausente (bandera apagada o sin medición): C1 a C6 no evaluados. */
   readonly security?: Pick<SecurityDimensionResultV1, "evaluation" | "controls" | "tlsCap">;

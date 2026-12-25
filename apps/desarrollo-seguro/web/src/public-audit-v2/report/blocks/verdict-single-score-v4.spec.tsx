@@ -75,6 +75,16 @@ describe("veredicto de la nota única: la web solo presenta", () => {
     expect(screen.getByText(/no una opción clara y equivalente para rechazarlas/)).toBeTruthy();
   });
 
+  it.each([
+    ["necessary", "Aceptar solo necesarias"], ["functional", "Solo funcionales"], ["technical", "Solo técnicas"],
+  ] as const)("sustituto «%s» sin probar: texto neutro con el nombre del botón, sin hallazgo", (kind, button) => {
+    const report = { ...reportV4({ L4: { status: "not_evaluated", observation: `substitute_${kind}_not_exercised` } }),
+      consentNotice: { firstLayer: { readComplete: true, rejection: `${kind}_only`, acknowledgeOnly: false, substitute: button } },
+    } as unknown as PublicAuditReport;
+    expect(selectVerdict(report).firstLayerNote).toEqual({ title: null, text:
+      `El aviso ofrecía «${button}» en lugar de «Rechazar». En este análisis no se ha comprobado si esa opción detiene el seguimiento y la publicidad.` });
+  });
+
   it("tecnologías antes de elegir con el aviso visible: título y texto del dictamen, sin tope", () => {
     const model = selectVerdict(reportV4({
       L1: { status: "failed", deduction: 50, observation: "installed_before_choice_notice_visible" } }));
