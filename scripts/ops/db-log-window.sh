@@ -9,7 +9,8 @@
 # Vuelta atrás: recrea con la configuración base (sin override). NO restaura datos: para eso está el backup verificado.
 # Variables: DS_OPS_PROJECT, DS_OPS_COMPOSE_FILE, DS_OPS_LOG_OVERRIDE_FILE, DS_OPS_DB_SERVICE, DS_OPS_DB_NAME,
 #   DS_OPS_DB_USER, DS_OPS_DB_IMAGE, DS_OPS_BACKUP_DIR, DS_OPS_STATE_DIR, DS_OPS_WINDOW_UTC (inicio-fin),
-#   DS_OPS_HEALTH_TIMEOUT_S, DS_OPS_RESTORE_TIMEOUT_S, DS_OPS_MIGRATION_CHECK_CMD (ejecutable, rc 0 = sin migraciones pendientes).
+#   DS_OPS_HEALTH_TIMEOUT_S, DS_OPS_RESTORE_TIMEOUT_S, DS_OPS_MIGRATION_CHECK_CMD (ejecutable, rc 0 = sin migraciones pendientes),
+#   DS_OPS_BACKUP_KEY_FILE (clave de cifrado de la copia previa, ver db-backup-verify.sh).
 # Códigos: 0 ok, plan, already_applied o rollback_ok · 2 uso, configuración o confirmación ·
 #   3 backup no verificado · 4 fuera de ventana · 5 BD no sana tras recrear (revertida) ·
 #   6 límite no aplicado o migraciones fallidas (revertida) · 7 vuelta atrás fallida (intervención manual)
@@ -20,7 +21,7 @@ MODE="${1:-plan}"
 case "$MODE" in plan|apply|rollback) ;; *) ops_die "uso: db-log-window.sh [plan|apply|rollback]" 2 ;; esac
 ops_require_env DS_OPS_PROJECT DS_OPS_COMPOSE_FILE DS_OPS_LOG_OVERRIDE_FILE DS_OPS_DB_SERVICE DS_OPS_DB_NAME \
   DS_OPS_DB_USER DS_OPS_DB_IMAGE DS_OPS_BACKUP_DIR DS_OPS_STATE_DIR DS_OPS_WINDOW_UTC DS_OPS_HEALTH_TIMEOUT_S \
-  DS_OPS_RESTORE_TIMEOUT_S DS_OPS_MIGRATION_CHECK_CMD
+  DS_OPS_RESTORE_TIMEOUT_S DS_OPS_MIGRATION_CHECK_CMD DS_OPS_BACKUP_KEY_FILE
 [ -f "$DS_OPS_COMPOSE_FILE" ] || ops_die "db_window=refused reason=compose_missing" 2
 [ -f "$DS_OPS_LOG_OVERRIDE_FILE" ] || ops_die "db_window=refused reason=override_missing" 2
 [ -x "$DS_OPS_MIGRATION_CHECK_CMD" ] || ops_die "db_window=refused reason=migration_check_not_executable" 2

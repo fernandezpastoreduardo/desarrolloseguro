@@ -13,8 +13,8 @@ Estado: scripts listos. **Nada de esto se ha aplicado en ningún host.** Se han 
    `docker/log-rotation/compose.db-logging.yaml`).
 3. **Guardia y despliegue** (`scripts/ops/db-recreate-guard.sh` dentro de `scripts/deploy-development-security-analysis.sh`):
    el despliegue comprueba antes de cualquier `up` que no recrearía la BD, y carga el override solo cuando corresponde.
-4. **Copias** (`scripts/ops/db-backup-verify.sh backup` y `scripts/ops/db-backup-purge.sh`): volcado verificado antes
-   de recrear, y purga de las copias más antiguas que el plazo.
+4. **Copias** (`scripts/ops/db-backup-verify.sh backup` y `scripts/ops/db-backup-purge.sh`): volcado cifrado y verificado
+   antes de recrear (clave `DS_OPS_BACKUP_KEY_FILE`, ver `ops-backup-cifrado.md`), y purga de las copias más antiguas que el plazo.
 
 ## Modos y seguridad
 
@@ -73,7 +73,7 @@ la BD viva. La aplicación real de migraciones en cada despliegue la hace el ser
 
 - Plazo: `OPS_BACKUP_RETENTION_DAYS=30` en `scripts/ops/lib-ops.sh`, única definición. **Provisional**: pendiente de
   aprobación jurídica (`textos-a-comprobar-por-el-abogado.md`).
-- `db-backup-purge.sh` borra volcados y manifiestos más antiguos que el plazo, según la fecha del nombre
+- `db-backup-purge.sh` borra volcados y manifiestos sustituidos por otra copia verificada o más antiguos que el plazo, según la fecha del nombre
   `db-AAAAMMDDTHHMMSSZ`. Solo toca esos ficheros.
 - **Excepción**: conserva siempre la copia verificada más reciente, aunque supere el plazo. La salida indica cuál con
   `kept_latest_verified=`.
@@ -108,6 +108,10 @@ release que se estaba ejecutando.
 Variables: las `DS_OPS_*` se pasan en la propia sesión del operador (ver «Variables» en `scripts/ops/db-log-window.sh`).
 El despliegue no necesita ninguna variable nueva: solo `AUDIT_ALLOWED_NETWORKS` y `DS_HOST_PUBLIC_IPV4`.
 
+Clave de las copias: `DS_OPS_BACKUP_KEY_FILE` es obligatoria en `plan`, `apply` y `rollback`. Es una ruta fuera del
+repositorio y de las releases. Si el fichero no existe, `apply` la genera: cópiala fuera del host antes de depender de
+las copias (`ops-backup-cifrado.md`).
+
 Pasos (con `R` = directorio de la release):
 
 1. `cd R`
@@ -124,7 +128,8 @@ Espacio libre: el despliegue aborta antes de construir si hay menos de 10 GB lib
 ## No verificado
 
 - Docker y Compose reales: probados en un laboratorio efímero (proyecto único, recursos etiquetados, limpieza por nombre).
-  No se ha probado journald ni systemd reales, ni ningún servidor. La BD del lab usa la imagen declarada en el repo y
+  El laboratorio incluye la copia cifrada, su restauración y el borrado del volumen de la restauración. No se ha probado
+  journald ni systemd reales, ni ningún servidor. La BD del lab usa la imagen declarada en el repo y
   las aplicaciones son stand-ins: el despliegue completo no se ha ejecutado.
 - El efecto real de los límites en journald (`systemd-analyze cat-config`) no se ha comprobado.
 - No se ha probado el despliegue entero (`scripts/deploy-development-security-analysis.sh`): necesita root, `/opt` y

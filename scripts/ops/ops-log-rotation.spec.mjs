@@ -48,6 +48,8 @@ function makeSandbox(extra = {}) {
     DS_OPS_STATE_DIR: path.join(dir, 'state'),
     DS_OPS_JOURNALD_DIR: path.join(dir, 'journald.conf.d'),
     DS_OPS_BACKUP_DIR: path.join(dir, 'backups'),
+    // Clave de prueba dentro del directorio mktemp de esta prueba (nunca una clave del host).
+    DS_OPS_BACKUP_KEY_FILE: path.join(dir, 'keys', 'backup.key'),
     ...extra.env,
   };
   return { dir, env, calls: () => fs.readFileSync(path.join(dir, 'calls.log'), 'utf8').split('\n').filter(Boolean) };
@@ -148,6 +150,9 @@ test('journald: rollback sin instalación previa elimina el drop-in y no deja re
 
 // ---------------------------------------------------------------- backup verificado
 
+// Única excepción a «no borra volúmenes»: el contenedor temporal propio se borra con su volumen anónimo.
+const isOwnRestoreRemoval = (call) => /^docker rm --force --volumes ds-ops-restore-\S+$/.test(call);
+
 test('backup: dump, restauración de prueba en contenedor temporal y manifest verificado (modo 600, sin secretos)', () => {
   const sb = makeSandbox();
   const r = run(backupScript, ['backup'], { ...sb.env, DS_OPS_DB_CID: 'aaa111', DS_OPS_DB_NAME: 'postgres', DS_OPS_DB_USER: 'ds_bootstrap', DS_OPS_DB_IMAGE: 'desarrolloseguro-postgres:local', DS_OPS_RESTORE_TIMEOUT_S: '3' });
@@ -164,8 +169,8 @@ test('backup: dump, restauración de prueba en contenedor temporal y manifest ve
   const c = sb.calls();
   assert.ok(c.some((x) => x.includes('--format=custom')), 'debe hacer pg_dump');
   assert.ok(c.some((x) => x.includes('docker_run_name=ds-ops-restore-')), 'debe usar un contenedor temporal propio');
-  assert.ok(c.some((x) => x.startsWith('docker rm -f ds-ops-restore-')), 'debe retirar el contenedor temporal');
-  assert.equal(c.filter((x) => /volume|-v |system prune|image rm/.test(x)).length, 0);
+  assert.ok(c.some((x) => x.startsWith('docker rm --force --volumes ds-ops-restore-')), 'debe retirar el contenedor temporal');
+  assert.equal(c.filter((x) => !isOwnRestoreRemoval(x) && /volume|-v |system prune|image rm/.test(x)).length, 0);
 });
 
 test('backup: si los recuentos de la restauración no coinciden, falla (rc 3), no verifica y retira el temporal', () => {
@@ -175,7 +180,7 @@ test('backup: si los recuentos de la restauración no coinciden, falla (rc 3), n
   assert.match(r.out, /backup_verify=failed reason=counts_mismatch/);
   const manifests = fs.readdirSync(sb.env.DS_OPS_BACKUP_DIR).filter((f) => f.endsWith('.manifest'));
   for (const m of manifests) assert.doesNotMatch(fs.readFileSync(path.join(sb.env.DS_OPS_BACKUP_DIR, m), 'utf8'), /^status=verified$/m);
-  assert.ok(sb.calls().some((x) => x.startsWith('docker rm -f ds-ops-restore-')));
+  assert.ok(sb.calls().some((x) => x.startsWith('docker rm --force --volumes ds-ops-restore-')));
 });
 
 test('backup: si pg_restore falla, rc 3 y no hay manifest verificado', () => {
@@ -245,7 +250,7 @@ test('ventana: apply completo hace backup verificado, recrea con el override de 
   const backup = c.findIndex((x) => x.includes('--format=custom'));
   assert.ok(backup >= 0 && recreate > backup, 'el backup verificado debe ir antes de recrear');
   assert.ok(fs.existsSync(path.join(sb.dir, 'migrate.marker')), 'debe ejecutar la comprobación de migraciones');
-  assert.equal(c.filter((x) => / down |volume|-v |system prune/.test(x)).length, 0);
+  assert.equal(c.filter((x) => !isOwnRestoreRemoval(x) && / down |volume|-v |system prune/.test(x)).length, 0);
 });
 
 test('ventana: ya aplicada es idempotente (already_applied, sin backup ni recreación)', () => {

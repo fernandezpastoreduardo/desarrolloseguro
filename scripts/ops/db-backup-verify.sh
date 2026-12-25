@@ -1,30 +1,41 @@
 #!/usr/bin/env bash
-# Backup de la BD con verificación: volcado (formato custom) y restauración en un contenedor temporal propio.
+# Backup de la BD con verificación: volcado (formato custom) cifrado con openssl (AES-256-CBC, PBKDF2) y
+# restauración en un contenedor temporal propio tras descifrarlo en un directorio de trabajo que se borra al salir.
 # Solo se marca «verified» si la restauración coincide en esquema (hash de pg_dump --schema-only) y en el recuento
-# de filas de cada tabla de usuario. El contenedor temporal se crea sin red, sin volúmenes y se retira al salir.
+# de filas de cada tabla de usuario. El contenedor temporal se crea sin red y etiquetado, y se retira al salir junto con
+# su volumen anónimo (la imagen declara VOLUME: ahí queda la BD restaurada en claro).
+# No queda ningún volcado en claro: el volcado se cifra al vuelo y el descifrado solo existe en el directorio de
+# trabajo mientras dura la verificación. Si la verificación falla, ese directorio se borra antes del manifiesto.
+# La clave es DS_OPS_BACKUP_KEY_FILE (ver lib-ops.sh, ops_backup_key_ensure). Nunca va en argv ni se imprime.
 # Uso: db-backup-verify.sh backup
-# Variables: DS_OPS_DB_CID, DS_OPS_DB_NAME, DS_OPS_DB_USER, DS_OPS_DB_IMAGE, DS_OPS_BACKUP_DIR, DS_OPS_RESTORE_TIMEOUT_S
-# Salida: rutas y hashes. Nunca contraseñas ni contenido de datos.
-# Códigos: 0 verificado · 2 uso o configuración · 3 backup o verificación fallida (no se marca verified)
+# Variables: DS_OPS_DB_CID, DS_OPS_DB_NAME, DS_OPS_DB_USER, DS_OPS_DB_IMAGE, DS_OPS_BACKUP_DIR, DS_OPS_BACKUP_KEY_FILE,
+#            DS_OPS_RESTORE_TIMEOUT_S
+# Salida: rutas y hashes. Nunca contraseñas, claves ni contenido de datos.
+# Códigos: 0 verificado · 2 uso o configuración (incluida la clave) · 3 backup o verificación fallida (no se marca verified)
 set -o pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib-ops.sh"
 
 [ "${1:-}" = backup ] || ops_die "uso: db-backup-verify.sh backup" 2
-ops_require_env DS_OPS_DB_CID DS_OPS_DB_NAME DS_OPS_DB_USER DS_OPS_DB_IMAGE DS_OPS_BACKUP_DIR DS_OPS_RESTORE_TIMEOUT_S
+ops_require_env DS_OPS_DB_CID DS_OPS_DB_NAME DS_OPS_DB_USER DS_OPS_DB_IMAGE DS_OPS_BACKUP_DIR DS_OPS_BACKUP_KEY_FILE DS_OPS_RESTORE_TIMEOUT_S
 [[ "$DS_OPS_RESTORE_TIMEOUT_S" =~ ^[0-9]+$ ]] || ops_die "ops_config=invalid var=DS_OPS_RESTORE_TIMEOUT_S" 2
+ops_backup_key_ensure "$DS_OPS_BACKUP_KEY_FILE" || ops_die "backup_verify=failed reason=backup_key" 2
 
 umask 077
 mkdir -p "$DS_OPS_BACKUP_DIR" && chmod 700 "$DS_OPS_BACKUP_DIR" || ops_die "backup_verify=failed reason=backup_dir" 3
 ts=$(date -u +%Y%m%dT%H%M%SZ)
-DUMP="$DS_OPS_BACKUP_DIR/db-$ts.dump"
+DUMP="$DS_OPS_BACKUP_DIR/db-$ts.dump.enc"
 MAN="$DS_OPS_BACKUP_DIR/db-$ts.manifest"
 RESTORE="ds-ops-restore-$ts-$$"
+WORK=""  # directorio de trabajo con el descifrado; solo existe durante la verificación
+# Parámetros de cifrado: la clave llega por fichero (-pass file:), nunca por argv.
+CRYPT_OPTS=(-aes-256-cbc -pbkdf2 -iter 600000 -pass "file:$DS_OPS_BACKUP_KEY_FILE")
 COUNTS_SQL="select table_schema||'.'||table_name||'|'||(xpath('/row/c/text()', query_to_xml(format('select count(*) as c from %I.%I', table_schema, table_name), false, true, '')))[1]::text from information_schema.tables where table_type='BASE TABLE' and table_schema not in ('pg_catalog','information_schema') order by 1"
 
 cleanup() {
-  # Solo el contenedor temporal que este script creó.
-  docker rm -f "$RESTORE" >/dev/null 2>&1 || echo "backup_verify=warning reason=restore_container_not_removed name=$RESTORE"
+  # Solo el contenedor temporal que este script creó, y el directorio de trabajo si aún existe.
+  docker rm --force --volumes "$RESTORE" >/dev/null 2>&1 || echo "backup_verify=warning reason=restore_container_not_removed name=$RESTORE"
+  if [ -n "$WORK" ]; then rm -rf -- "$WORK"; fi
 }
 trap cleanup EXIT
 
@@ -44,18 +55,21 @@ write_manifest() { # $1 = status, $2 = motivo
 }
 
 fail() { # $1 = motivo
+  # El descifrado en claro nunca persiste: se borra antes de escribir el manifiesto.
+  if [ -n "$WORK" ]; then rm -rf -- "$WORK"; WORK=""; fi
   write_manifest failed "$1"
   echo "backup_verify=failed reason=$1"
   exit 3
 }
 
-# 1. Volcado del origen.
-docker exec "$DS_OPS_DB_CID" pg_dump --format=custom --no-owner -h /run/postgresql -U "$DS_OPS_DB_USER" -d "$DS_OPS_DB_NAME" > "$DUMP.partial" \
+# 1. Volcado del origen, cifrado al vuelo: el volcado en claro no toca el disco.
+docker exec "$DS_OPS_DB_CID" pg_dump --format=custom --no-owner --no-privileges -h /run/postgresql -U "$DS_OPS_DB_USER" -d "$DS_OPS_DB_NAME" \
+  | openssl enc -salt "${CRYPT_OPTS[@]}" > "$DUMP.partial" \
   || { rm -f "$DUMP.partial"; fail dump_failed; }
 mv -f "$DUMP.partial" "$DUMP" || fail dump_failed
 
-# 2. Contenedor temporal propio: sin red, sin volúmenes, autenticación de prueba solo dentro de él.
-docker run -d --name "$RESTORE" --network none --label ds-ops=restore-test \
+# 2. Contenedor temporal propio: sin red, sin volúmenes con nombre, autenticación de prueba solo dentro de él.
+docker run -d --name "$RESTORE" --network none --label ds-ops=restore-test --label "com.desarrolloseguro.ephemeral=$RESTORE" \
   -e POSTGRES_HOST_AUTH_METHOD=trust "$DS_OPS_DB_IMAGE" >/dev/null || fail restore_container_failed
 
 # Listo = el entrypoint oficial ha terminado initdb («init process complete», el servidor definitivo arranca
@@ -67,20 +81,26 @@ until [ "$(docker logs "$RESTORE" 2>&1 | grep -c 'init process complete')" -ge 1
   sleep 1
 done
 
-# 3. Restauración del volcado en el temporal.
-docker cp "$DUMP" "$RESTORE:/tmp/restore.dump" >/dev/null || fail restore_copy_failed
-docker exec "$RESTORE" pg_restore --no-owner -U postgres -d postgres /tmp/restore.dump >/dev/null 2>&1 || fail restore_failed
+# 3. Descifrado en el directorio de trabajo y restauración del volcado en el temporal. El claro se borra enseguida.
+WORK=$(mktemp -d "$DS_OPS_BACKUP_DIR/.work.XXXXXX") || fail restore_copy_failed
+chmod 700 "$WORK"
+openssl enc -d "${CRYPT_OPTS[@]}" -in "$DUMP" -out "$WORK/restore.dump" || fail decrypt_failed
+docker cp "$WORK/restore.dump" "$RESTORE:/tmp/restore.dump" >/dev/null || fail restore_copy_failed
+rm -rf -- "$WORK"; WORK=""
+docker exec "$RESTORE" pg_restore --no-owner --no-privileges -U postgres -d postgres /tmp/restore.dump >/dev/null 2>&1 || fail restore_failed
 
 # 4. Comparación: esquema y recuento de filas por tabla de usuario.
 # Esquema comparable. pg_dump escribe un token \restrict/\unrestrict distinto en cada volcado (dos volcados del mismo
 # origen no coinciden) y la restauración con --no-owner cambia el dueño (ds_bootstrap → postgres). Se quitan los tokens
 # y se neutralizan los nombres de rol; la estructura (tablas, columnas, índices, restricciones) sí se compara.
+# Los privilegios (GRANT/REVOKE) no se restauran ni se comparan: apuntan a roles del entorno de origen que no existen
+# en el contenedor de prueba. Consecuencia: la verificación no certifica los permisos de la copia.
 schema_norm() {
   sed -E -e '/^\\(un)?restrict /d' -e 's/OWNER TO [A-Za-z0-9_]+;/OWNER TO <rol>;/' -e 's/Owner: [A-Za-z0-9_]+$/Owner: <rol>/'
 }
-src_schema=$(docker exec "$DS_OPS_DB_CID" pg_dump --schema-only -h /run/postgresql -U "$DS_OPS_DB_USER" -d "$DS_OPS_DB_NAME" | schema_norm | sha256sum | cut -d' ' -f1) \
+src_schema=$(docker exec "$DS_OPS_DB_CID" pg_dump --schema-only --no-privileges -h /run/postgresql -U "$DS_OPS_DB_USER" -d "$DS_OPS_DB_NAME" | schema_norm | sha256sum | cut -d' ' -f1) \
   || fail source_schema_failed
-dst_schema=$(docker exec "$RESTORE" pg_dump --schema-only -h /var/run/postgresql -U postgres -d postgres | schema_norm | sha256sum | cut -d' ' -f1) \
+dst_schema=$(docker exec "$RESTORE" pg_dump --schema-only --no-privileges -h /var/run/postgresql -U postgres -d postgres | schema_norm | sha256sum | cut -d' ' -f1) \
   || fail restored_schema_failed
 src_counts=$(docker exec "$DS_OPS_DB_CID" psql -X -A -t -h /run/postgresql -U "$DS_OPS_DB_USER" -d "$DS_OPS_DB_NAME" -c "$COUNTS_SQL") \
   || fail source_counts_failed
