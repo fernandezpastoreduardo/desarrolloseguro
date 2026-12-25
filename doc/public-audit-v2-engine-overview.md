@@ -64,6 +64,18 @@ aislado, o tiene el esquema preparado sin que nadie produzca sus datos.
 
 Detalles de implementación: `agentic-guidelines/desarrollo-seguro/public-audit-v2-consent-not-applicable.md`, secciones 20 y 21.
 
+## Tiempo del análisis: etapa de red sin observación de privacidad de la V1
+
+La primera petición de cada análisis V2 (la etapa de red) ejecuta las sondas
+DNS, TLS, HTTP y cabeceras, que terminan en menos de un segundo. Antes de
+esta mejora, el coordinador lanzaba además la observación de privacidad de la
+V1 (un navegador con su propia red y proxy que cargaba el sitio varias veces y
+pulsaba aceptar y rechazar), cuyo resultado la V2 no usa. Eso costaba entre 13
+y 23 s por análisis y hacía peticiones de más al sitio. Ahora la etapa de red
+de la V2 pide `skipPrivacyObservation` y el coordinador no la ejecuta. El
+análisis de `/app/` y la auditoría privada siguen igual. La especificación y
+las pruebas están en `agentic-guidelines/desarrollo-seguro/public-audit-v2-analysis-time.md`.
+
 ## Banderas
 
 Las piezas que hacen observaciones de navegador (dos cargas, captura de aviso,

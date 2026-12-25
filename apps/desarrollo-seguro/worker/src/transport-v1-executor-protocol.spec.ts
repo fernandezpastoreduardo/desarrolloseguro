@@ -67,6 +67,15 @@ describe("transport v1 executor request protocol", () => {
     expect(() => parseTransportV1ExecutorRequest({ ...base, networkProgress: "true" })).toThrow("executor_request_invalid");
   });
 
+  it("accepts the skip-privacy flag only as true, together with the other optional flags", () => {
+    const base = { protocolVersion: 1, requestId: "5f0f3c0e-7f7b-4a57-9d2e-0c5f1b6a9e11", hostname: "sample.example.net", profileVersion: "transport-v1" };
+
+    expect(parseTransportV1ExecutorRequest({ ...base, networkProgress: true, skipPrivacyObservation: true })).toEqual({ ...base, networkProgress: true, skipPrivacyObservation: true });
+    expect(parseTransportV1ExecutorRequest(base)).not.toHaveProperty("skipPrivacyObservation");
+    expect(() => parseTransportV1ExecutorRequest({ ...base, skipPrivacyObservation: false })).toThrow("executor_request_invalid");
+    expect(() => parseTransportV1ExecutorRequest({ ...base, skipPrivacyObservation: "true" })).toThrow("executor_request_invalid");
+  });
+
   it("rejects null and unexpected extension fields", () => {
     expect(() => parseTransportV1ExecutorRequest({
       protocolVersion: 1,

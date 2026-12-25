@@ -204,10 +204,15 @@ export function createDockerRuntimeCoordinatorRunner(
         let privacyAssessment = assessPrivacy({ criteria: [] });
         let legalCookieFindings: ReturnType<typeof buildLegalCookieFindings> = [];
         let observation: PrivacyBrowserObservation | undefined;
-        onProgress?.({ aspect: "privacy", state: "running" });
-        onProgress?.({ aspect: "performance", state: "running" });
+        // La etapa de red de la V2 pide no observar la privacidad de la V1: no la consume y cuesta de 13 a 23 s.
+        const skipPrivacy = request.skipPrivacyObservation === true;
+        const observePrivacy = skipPrivacy ? undefined : session.observePrivacy?.bind(session);
+        if (!skipPrivacy) {
+          onProgress?.({ aspect: "privacy", state: "running" });
+          onProgress?.({ aspect: "performance", state: "running" });
+        }
         try {
-          observation = await session.observePrivacy?.(request, signal, onProgress);
+          observation = await observePrivacy?.(request, signal, onProgress);
         } catch (error) {
           observation = undefined;
           if (isRequestAbortedError(error) || signal.aborted) throw new Error("request_aborted", { cause: error });
@@ -218,8 +223,10 @@ export function createDockerRuntimeCoordinatorRunner(
             : "executor_application_failed";
           diagnostic({ type: "runtime_diagnostic", stage: "privacy_browser_observation", code });
         }
-        onProgress?.({ aspect: "privacy", state: "complete" });
-        onProgress?.({ aspect: "performance", state: "complete" });
+        if (!skipPrivacy) {
+          onProgress?.({ aspect: "privacy", state: "complete" });
+          onProgress?.({ aspect: "performance", state: "complete" });
+        }
         if (observation) {
           try {
             privacyAssessment = assessPrivacyObservation(observation);
