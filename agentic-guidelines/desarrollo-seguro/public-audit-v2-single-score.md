@@ -41,7 +41,8 @@ Estados:
 
 - **Fallado:** hay un hallazgo acreditado y confirmado de su regla (o el control de Seguridad está acreditado). Se observó, con independencia de lo demás.
 - **Superado:** el control se midió y no hay hallazgo de su regla. «Sin hallazgo» sin medición no es «superado».
-- **No evaluado:** no se midió; o solo hay un candidato o resultado no concluyente.
+- **No evaluado:** no se midió; o solo hay un candidato o resultado no concluyente. Excepción: P2 y P4, controles de apoyo, medidos con solo un candidato quedan «superado» sin resta, porque cuentan como evaluados y no penalizan por sí solos (dictamen 37, punto 1). En Seguridad un candidato es «no evaluado».
+- **L3** solo es «superado» si no hay cookies no exentas antes de elegir o si hay un mecanismo visible acreditado.
 - **No aplica:** el hecho que comprueba no puede existir. Con la etapa de consentimiento «no aplica» no hay rechazo: P2, P3, P4 y L2 no aplican. C1 a C6 pueden no aplicar según su módulo.
 
 Medición: P1 = medición de identificadores antes de elegir; P3 = la misma tras el rechazo, con el rechazo observado; P2, P4 y L2 = fase tras el rechazo observada con carga completa; L1 = fase antes de elegir con carga completa; L3 = hecho de cookies no exentas determinado; R1 = las dos filas de rendimiento medidas.

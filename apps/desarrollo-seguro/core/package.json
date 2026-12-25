@@ -116,6 +116,10 @@
       "types": "./dist/public-audit-rubric-v3-score.d.ts",
       "import": "./dist/public-audit-rubric-v3-score.js"
     },
+    "./public-audit-single-score-v1": {
+      "types": "./dist/public-audit-single-score-v1.d.ts",
+      "import": "./dist/public-audit-single-score-v1.js"
+    },
     "./public-audit-rubric-v4-score": {
       "types": "./dist/public-audit-rubric-v4-score.d.ts",
       "import": "./dist/public-audit-rubric-v4-score.js"

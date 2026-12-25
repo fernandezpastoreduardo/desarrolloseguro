@@ -1,0 +1,174 @@
+/**
+ * El único cálculo de nota de los informes nuevos («Metodología V3», rúbrica `public-audit-rubric-v4`; spec
+ * `agentic-guidelines/desarrollo-seguro/public-audit-v2-single-score.md`). Módulo puro: recibe la lista de controles y los
+ * topes acreditados y devuelve dimensiones, cobertura y la única cifra global. No conoce informes, API ni textos.
+ */
+
+export const PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION = "public-audit-rubric-v4" as const;
+export const PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION = "public-audit-score-v3" as const;
+export const PUBLIC_AUDIT_SINGLE_SCORE_METHODOLOGY = "Metodología V3" as const;
+
+export const PUBLIC_AUDIT_SINGLE_SCORE_DIMENSIONS_V1 = [
+  "privacy", "legal", "performance", "security", "accessibility", "transparency",
+] as const;
+export type PublicAuditSingleScoreDimensionKeyV1 = (typeof PUBLIC_AUDIT_SINGLE_SCORE_DIMENSIONS_V1)[number];
+
+/** Pesos fijos (spec §4). Accesibilidad y Transparencia pesan cero. */
+export const PUBLIC_AUDIT_SINGLE_SCORE_WEIGHTS_V1: Readonly<Record<PublicAuditSingleScoreDimensionKeyV1, number>> = {
+  privacy: 35, legal: 35, performance: 10, security: 20, accessibility: 0, transparency: 0,
+};
+
+/** Controles en su orden de publicación, con su dimensión (spec §2). */
+export const PUBLIC_AUDIT_SINGLE_SCORE_CONTROLS_V1 = {
+  P1: "privacy", P2: "privacy", P3: "privacy", P4: "privacy",
+  L1: "legal", L2: "legal", L3: "legal",
+  C1: "security", C2: "security", C3: "security", C4: "security", C5: "security", C6: "security",
+  R1: "performance",
+  A1: "accessibility",
+  T1: "transparency",
+} as const satisfies Record<string, PublicAuditSingleScoreDimensionKeyV1>;
+export type PublicAuditSingleScoreControlIdV1 = keyof typeof PUBLIC_AUDIT_SINGLE_SCORE_CONTROLS_V1;
+export const PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1 = Object.keys(
+  PUBLIC_AUDIT_SINGLE_SCORE_CONTROLS_V1,
+) as readonly PublicAuditSingleScoreControlIdV1[];
+
+export const PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_STATUSES_V1 = [
+  "passed", "failed", "not_evaluated", "not_applicable",
+] as const;
+export type PublicAuditSingleScoreControlStatusV1 = (typeof PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_STATUSES_V1)[number];
+
+export type PublicAuditSingleScoreControlV1 = {
+  readonly controlId: PublicAuditSingleScoreControlIdV1;
+  readonly status: PublicAuditSingleScoreControlStatusV1;
+  /** Puntos que resta. Cero salvo en un control fallado (los de apoyo pueden fallar sin restar). */
+  readonly deduction: number;
+};
+
+/** Topes (spec §5). Solo un hallazgo acreditado activa tope. */
+export const PUBLIC_AUDIT_SINGLE_SCORE_CAPS_V1 = {
+  no_notice_non_exempt_cookies: 39,
+  non_exempt_installation_visible_or_indeterminate: 50,
+  informative_breach_accredited: 50,
+  tls_certificate_expired: 50,
+} as const;
+export type PublicAuditSingleScoreCapReasonV1 = keyof typeof PUBLIC_AUDIT_SINGLE_SCORE_CAPS_V1;
+
+export type PublicAuditSingleScoreCapV1 = {
+  readonly reason: PublicAuditSingleScoreCapReasonV1;
+  readonly findingRef: string;
+};
+
+export type PublicAuditSingleScoreAppliedCapV1 = PublicAuditSingleScoreCapV1 & { readonly maximum: number };
+
+export type PublicAuditSingleScoreDimensionV1 =
+  | { readonly status: "scored"; readonly score: number }
+  | { readonly status: "not_applicable" }
+  | { readonly status: "not_evaluated" };
+
+export type PublicAuditSingleScoreUnavailableReasonV1 = "coverage_below_minimum" | "essential_observation_failed";
+
+export type PublicAuditSingleScoreInputV1 = {
+  readonly essentialObservation: "complete" | "incomplete" | "failed";
+  /** Etapa de consentimiento «aplicable» o «no aplica». Sin ella, Cumplimiento legal no se puntúa. */
+  readonly consentResolved: boolean;
+  /** Los 16 controles, en el orden del catálogo. */
+  readonly controls: readonly PublicAuditSingleScoreControlV1[];
+  readonly caps: readonly PublicAuditSingleScoreCapV1[];
+};
+
+export type PublicAuditSingleScoreResultV1 = {
+  readonly dimensions: Readonly<Record<PublicAuditSingleScoreDimensionKeyV1, PublicAuditSingleScoreDimensionV1>>;
+  readonly score: number | null;
+  readonly reasonCode: PublicAuditSingleScoreUnavailableReasonV1 | null;
+  readonly appliedCap: PublicAuditSingleScoreAppliedCapV1 | null;
+  readonly coverage: number;
+  readonly provisional: boolean;
+  readonly resolvedChecks: number;
+  readonly totalChecks: number;
+};
+
+/** Cobertura mínima, en % del peso base (spec §4.2). */
+export const PUBLIC_AUDIT_SINGLE_SCORE_COVERAGE_MINIMUM_V1 = 50;
+/** Controles evaluados que exige además Cumplimiento legal (spec §3.3). */
+const MIN_LEGAL_CONTROLS = 2;
+const INVALID = "public_audit_single_score_invalid_input";
+
+export function assessPublicAuditSingleScoreV1(input: PublicAuditSingleScoreInputV1): PublicAuditSingleScoreResultV1 {
+  validate(input);
+  const dimensions = Object.fromEntries(PUBLIC_AUDIT_SINGLE_SCORE_DIMENSIONS_V1.map((key) =>
+    [key, assessDimension(key, input)])) as Record<PublicAuditSingleScoreDimensionKeyV1, PublicAuditSingleScoreDimensionV1>;
+
+  let applicableWeight = 0;
+  let evaluatedWeight = 0;
+  let weightedSum = 0;
+  let resolvedChecks = 0;
+  let totalChecks = 0;
+  for (const key of PUBLIC_AUDIT_SINGLE_SCORE_DIMENSIONS_V1) {
+    const weight = PUBLIC_AUDIT_SINGLE_SCORE_WEIGHTS_V1[key];
+    const dimension = dimensions[key];
+    if (weight === 0 || dimension.status === "not_applicable") continue;
+    applicableWeight += weight;
+    totalChecks += 1;
+    if (dimension.status !== "scored") continue;
+    evaluatedWeight += weight;
+    weightedSum += weight * dimension.score;
+    resolvedChecks += 1;
+  }
+
+  const coverage = applicableWeight === 0 ? 0 : (evaluatedWeight * 100) / applicableWeight;
+  const appliedCap = lowestCap(input.caps);
+  const reasonCode = input.essentialObservation === "failed"
+    ? "essential_observation_failed" as const
+    : coverage < PUBLIC_AUDIT_SINGLE_SCORE_COVERAGE_MINIMUM_V1 ? "coverage_below_minimum" as const : null;
+  const score = reasonCode !== null
+    ? null
+    : Math.min(Math.floor(weightedSum / evaluatedWeight + 0.5), appliedCap?.maximum ?? 100);
+  const provisional = score !== null && (resolvedChecks < totalChecks || input.essentialObservation === "incomplete");
+
+  return { dimensions, score, reasonCode, appliedCap, coverage, provisional, resolvedChecks, totalChecks };
+}
+
+function assessDimension(
+  key: PublicAuditSingleScoreDimensionKeyV1,
+  input: PublicAuditSingleScoreInputV1,
+): PublicAuditSingleScoreDimensionV1 {
+  const controls = input.controls.filter(({ controlId }) => PUBLIC_AUDIT_SINGLE_SCORE_CONTROLS_V1[controlId] === key);
+  const applicable = controls.filter(({ status }) => status !== "not_applicable");
+  if (applicable.length === 0) return { status: "not_applicable" };
+  // Peso cero sin criterio de puntuación en esta versión: nunca llevan cifra.
+  if (PUBLIC_AUDIT_SINGLE_SCORE_WEIGHTS_V1[key] === 0) return { status: "not_evaluated" };
+  const evaluated = applicable.filter(({ status }) => status === "passed" || status === "failed");
+  const enoughControls = evaluated.length * 2 >= applicable.length;
+  const accreditedFailure = applicable.some(({ status }) => status === "failed");
+  const scored = key === "legal"
+    ? input.consentResolved && enoughControls && evaluated.length >= MIN_LEGAL_CONTROLS
+    : enoughControls || accreditedFailure;
+  if (!scored) return { status: "not_evaluated" };
+  const deductions = evaluated.reduce((sum, control) => sum + control.deduction, 0);
+  return { status: "scored", score: Math.max(0, 100 - deductions) };
+}
+
+/** El tope más bajo; a igualdad, el de referencia alfabética menor. */
+function lowestCap(caps: readonly PublicAuditSingleScoreCapV1[]): PublicAuditSingleScoreAppliedCapV1 | null {
+  let chosen: PublicAuditSingleScoreAppliedCapV1 | null = null;
+  for (const { reason, findingRef } of caps) {
+    const maximum = PUBLIC_AUDIT_SINGLE_SCORE_CAPS_V1[reason];
+    if (chosen === null || maximum < chosen.maximum || (maximum === chosen.maximum && findingRef < chosen.findingRef)) {
+      chosen = { maximum, reason, findingRef };
+    }
+  }
+  return chosen;
+}
+
+function validate(input: PublicAuditSingleScoreInputV1): void {
+  if (input.controls.length !== PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1.length) throw new Error(INVALID);
+  input.controls.forEach((control, index) => {
+    if (control.controlId !== PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1[index] ||
+        !PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_STATUSES_V1.includes(control.status) ||
+        !Number.isInteger(control.deduction) || control.deduction < 0 ||
+        (control.status !== "failed" && control.deduction !== 0)) throw new Error(INVALID);
+  });
+  for (const cap of input.caps) {
+    if (!Object.hasOwn(PUBLIC_AUDIT_SINGLE_SCORE_CAPS_V1, cap.reason)) throw new Error(INVALID);
+  }
+}
