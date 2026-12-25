@@ -1,5 +1,6 @@
 import type { ScanCheck } from "@desarrolloseguro/persistence";
 import { writeSafeStageError } from "./public-audit-safe-error.js";
+import { assemblyRejectionOf } from "./public-audit-assembly-rejection-v2.js";
 import type { PublicAuditFailureCauseV2 } from "./public-audit-failure-category-map.js";
 import { CERTIFICATE_FAILURE_REASONS, type CertificateFailureReason } from "./transport-v1-certificate-failure-reason.js";
 import { adaptPublicAuditBaselineToCaptureInputV2 } from "./public-audit-baseline-adapter-v2.js";
@@ -140,7 +141,7 @@ export function createPublicAuditV2NetworkStage(dependencies: PublicAuditV2Netwo
       } catch (error) {
         writeSafeStageError("assembly", error);
         progress.emit("deterministic_checks", "failed");
-        return fail("assembly", "report_validation_failed", "assembly_failed");
+        return { ...fail("assembly", "report_validation_failed", "assembly_failed"), assemblyRejection: assemblyRejectionOf(error) };
       }
       progress.emit("deterministic_checks", "completed");
       return measurement;

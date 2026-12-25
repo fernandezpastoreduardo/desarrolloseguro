@@ -116,7 +116,7 @@ Categoría de datos para flujos: `cookie` y `web_storage` → `unknown` (sin cla
 ## Criterios de aceptación
 
 1. Core: un informe con los tres tipos de hecho válidos se parsea sin cambios.
-2. Claves extra, valores fuera de rango, enumeraciones inválidas, hostnames con URL, `keyName` de 129 caracteres, `statusCode` 99, `firstParty` incoherente, `observedAt` que no coincide, listas no vacías fuera de `before_consent`, `pending` con la carga del navegador completa (`browserLoadComplete: true`) y reconocimiento incoherente se rechazan.
+2. Claves extra, valores fuera de rango, enumeraciones inválidas, hostnames con URL, `keyName` de 129 caracteres, `statusCode` 99, `firstParty` incoherente, `observedAt` que no coincide, listas no vacías fuera de `before_consent`, `pending` con la carga del navegador completa (`browserLoadComplete: true`) y reconocimiento incoherente se rechazan. Ese rechazo por `pending` declara el campo `thirdPartyRequests.outcome` en el error (`validationField`); el worker lo publica en el diagnóstico `public_assembly_rejected` como ruta cerrada, nunca con el valor (`public-audit-assembly-rejection-v2.ts`).
 3. Duplicados de `(name, domain)` y de `(storageKind, keyName, hostname)` se rechazan.
 4. Límite: 400 elementos aceptados, 401 rechazados en cada lista.
 5. Mediciones: cada fila coincide con su hecho, incluido el reconocimiento; una fila manipulada se rechaza.

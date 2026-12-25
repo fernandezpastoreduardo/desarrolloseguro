@@ -226,8 +226,11 @@ export function parsePublicAuditCaptureDeterministicFactsV2(input: unknown): Pub
       captureCauseCode: input.captureCauseCode as PublicAuditCaptureCaptureCauseV2 | null,
       branches: [branches[0], branches[1]],
     };
-  } catch {
-    throw new Error("public_audit_capture_deterministic_facts_v2_invalid");
+  } catch (error) {
+    // El mensaje no cambia; el campo que rechazó la parte de navegador (si lo declara) viaja hasta el diagnóstico.
+    const validationField = (error as { validationField?: unknown } | null)?.validationField;
+    throw Object.assign(new Error("public_audit_capture_deterministic_facts_v2_invalid"),
+      typeof validationField === "string" ? { validationField } : {});
   }
 }
 
