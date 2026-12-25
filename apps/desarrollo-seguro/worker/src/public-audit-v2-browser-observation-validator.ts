@@ -1,4 +1,5 @@
 import { isPublicAuditV2TransparencyUnmeasuredList } from "./public-audit-v2-transparency-causes.js";
+import { isPublicAuditBeforeChoiceConnectionsV1 } from "@desarrolloseguro/core/public-audit-before-choice-connections-v1";
 import { isPublicAuditAttemptedCategoriesV1 } from "@desarrolloseguro/core";
 import { parsePublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import {
@@ -80,7 +81,7 @@ const STORAGE_KEYS = ["storageKind", "keyName", "hostname"] as const;
 const OBSERVATION_OPTIONAL_KEYS = [
   "navigationCauseCode", "afterReject", "cookielessIdentifier", "legitimateInterestOptions", "consentStageCapture", "unreadEntries",
   "egressUnverified",
-  "transparency", "transparencyUnmeasured",
+  "transparency", "transparencyUnmeasured", "beforeChoiceConnections",
 ] as const;
 const LI_OPTION_KEYS = ["semantics", "state"] as const;
 const COOKIELESS_KEYS = ["status", "completedProofs", "providers"] as const;
@@ -165,6 +166,11 @@ export function observationIssues(
   checkLegitimateInterest(value, status, legitimateInterestRequested, issues);
   checkConsentStageCapture(value, status, consentStageRequested, issues);
   checkTransparency(value, status, options?.transparencyRequested === true, issues);
+
+  if (Object.hasOwn(value, "beforeChoiceConnections") &&
+      (status !== "observed" || !consentStageRequested || !isPublicAuditBeforeChoiceConnectionsV1(value.beforeChoiceConnections))) {
+    issues.add("observation_shape_invalid");
+  }
 
   checkList(cookies, MAX_COOKIES, "cookies", isCookie, issues);
   checkList(webStorage, MAX_STORAGE_KEYS, "web_storage", isStorageEntry, issues);

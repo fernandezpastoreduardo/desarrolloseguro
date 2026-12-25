@@ -1,4 +1,5 @@
 import type { PublicAuditV2TransparencyUnmeasured } from "./public-audit-v2-transparency-causes.js";
+import type { PublicAuditBeforeChoiceConnectionsV1 } from "@desarrolloseguro/core/public-audit-before-choice-connections-v1";
 import type { PublicAuditAttemptedCategoryV1 } from "@desarrolloseguro/core";
 import { PRIVACY_BROWSER_BUDGET, type PublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import type { NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
@@ -76,6 +77,8 @@ export type PublicAuditV2BrowserObservation = {
   cookies: PublicAuditV2BrowserCookie[];
   webStorage: PublicAuditV2BrowserWebStorageEntry[];
   thirdPartyRequests: PublicAuditV2BrowserThirdPartyRequest[];
+  /** Solo en la etapa de consentimiento: toda petición anterior a la elección, sin URLs ni valores. */
+  beforeChoiceConnections?: PublicAuditBeforeChoiceConnectionsV1;
   /**
    * Entradas descartadas (no incluidas en las listas): hostname inválido, duplicadas o peticiones bloqueadas por
    * la puerta de peticiones. Una petición bloqueada nunca se observa como hecho.

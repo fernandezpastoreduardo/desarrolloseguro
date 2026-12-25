@@ -1,0 +1,54 @@
+# Conexiones anteriores a la elección (dictámenes 50 y 51, decisiones del usuario de 2026-12-25)
+
+## Alcance
+
+Toda petición que la portada hace o intenta antes de elegir en las cargas limpias de la etapa de consentimiento queda
+clasificada. Incluye las bloqueadas por la puerta (POST, beacon) y las dirigidas al host propio. No cambia la lista
+`thirdPartyRequests` ni sus consumidores: es un dato aparte, opcional y aditivo, y los informes guardados se leen igual.
+
+## Captura (tramo 1)
+
+El contenido (consulta, cuerpo, cabecera `Cookie`, host) se lee solo en memoria. Sale por fila: host, propio o de
+tercero, método, tipo de recurso, resultado, clases de identificador, clases de dato, estado de lectura del contenido y
+número de peticiones iguales. Nunca sale un valor, una ruta, una URL ni el nombre de un parámetro.
+
+- Cuerpo: gzip, deflate o brotli; `multipart/form-data`; `urlencoded` (también una línea por evento); JSON y JSON por
+  líneas. Límites: 1 MiB recibido y 5 MiB descomprimido. Lo que no se pueda leer queda `not_decoded`, nunca «sin datos».
+- Identificador: solo el que señala al visitante (usuario, sesión, dispositivo, clic publicitario), por nombre de campo
+  con valor de 8 caracteres o más, o porque el valor enviado es el de una cookie o clave guardada en el navegador
+  (`stored_value`). El que solo identifica la web no cuenta. Una etiqueta del host con forma de identificador
+  (`hostname`) solo cuenta si el host no se repite en la otra carga limpia.
+- Máximo 200 filas por carga; si se supera, `truncated: true` y nada se concluye por ausencia.
+
+## Clasificación (por contenido, no por tipo de servicio)
+
+| Orden | Condición | Clase | Motivo |
+| --- | --- | --- | --- |
+| 1 | Identificador y finalidad demostrada (tercero) o medición acreditada (tercero o propio) | `finding_a` | |
+| 2 | Tercero, con identificador y sin finalidad demostrada | `observed_fact` | `purpose_undetermined` |
+| 3 | Host propio, con identificador y sin medición acreditada | `observed_fact` | `own_host_identifier` |
+| 4 | Contenido presente que no se pudo leer | `observed_fact` | `content_not_decoded` |
+| 5 | Datos añadidos leídos, sin identificador reconocido | `observed_fact` | `data_without_identifier` |
+| 6 | Sin consulta, cuerpo ni cookie | `resource_without_added_data` | |
+
+**Medición acreditada** (decisión del usuario y de la central, 2026-12-25): la petición es un envío de la API de
+seguimiento de Matomo (`idsite`, `rec=1` e identificador de visitante; fuente oficial:
+https://developer.matomo.org/api-reference/tracking-api) o lleva el
+valor de una cookie que el catálogo documenta por nombre como de analítica o publicidad. Así la herramienta propia o
+reenviada por el host propio cuenta igual que la de un tercero. Un identificador suelto, de sesión, carrito, acceso o
+seguridad no la acredita; una medición sin identificador no es hallazgo. El envío de navegador de GA4 (`v=2`, `tid`,
+`cid`) **no** está reconocido por protocolo: Google no publica esa forma (su Measurement Protocol de GA4 usa
+`/mp/collect`); hoy cuenta solo por el valor de la cookie `_ga`.
+
+La finalidad solo puede venir del catálogo con fuente oficial atribuible al dominio, nunca de la ruta. Microsoft
+Clarity tiene su propio control (P5, dictamen 49) y no vuelve a contar aquí. Una petición bloqueada, fallida o sin
+respuesta es un intento: cuenta igual y se redacta «intentó enviar… El análisis bloqueó el envío» (provisional).
+
+## Controles (tramo 2)
+
+Dentro de la «Metodología V4» (`public-audit-rubric-v5`, aún sin publicar):
+
+- **P6** (Privacidad, -50 una vez): `finding_a` del mismo proveedor en las dos cargas limpias. Con una se muestra sin
+  restar.
+- **P7** (Privacidad, -50 una vez): identificador persistente de tercero guardado antes de elegir en las dos cargas,
+  incluido reCAPTCHA pasivo con cookie persistente. Si descansa en la misma evidencia que P6, resta solo uno.

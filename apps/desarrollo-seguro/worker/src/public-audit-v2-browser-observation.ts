@@ -33,6 +33,8 @@ import {
   type PublicAuditV2CookielessOptions,
 } from "./public-audit-v2-cookieless-measurement.js";
 import { buildCookielessIdentifier, type CookielessProofs } from "./public-audit-v2-cookieless-result.js";
+import { BeforeChoiceConnectionLedger } from "./public-audit-v2-connection-ledger.js";
+import { MIN_IDENTIFIER_VALUE_LENGTH } from "./public-audit-v2-identifier-fingerprints.js";
 import { readStoredIdentifierValues } from "./public-audit-v2-cookieless-stored-values.js";
 import { navigationCauseOf, type NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
 import { PageLoadWatch, type QuietOutcome } from "./public-audit-v2-browser-page-load-watch.js";
@@ -279,6 +281,8 @@ export async function observePublicAuditV2BeforeChoice(
     (request, entry) => cookieless?.recordTrackedRequest(request, entry),
     (response, entry) => cookieless?.recordTrackedResponse(response, entry),
   );
+  // Conexiones anteriores a la elección (dictamen 50): solo en las cargas de la etapa de consentimiento.
+  const connections = options.consentStage === true ? new BeforeChoiceConnectionLedger(requestedHostname) : undefined;
   const session = new BrowserSession();
   // Presupuesto de peticiones: la puerta avisa de cada bloqueo y la observación se detiene al superarlo.
   const enforceRequestBudget = (): void => {
@@ -304,6 +308,7 @@ export async function observePublicAuditV2BeforeChoice(
       ledger,
       onBlocked: (request: Request) => {
         tracker.markBlocked(request);
+        connections?.markBlocked(request);
         enforceRequestBudget();
       },
       onCreated: (created) => session.attachContext(created),
@@ -313,6 +318,7 @@ export async function observePublicAuditV2BeforeChoice(
     throwIfAborted(stop.signal);
     closeNewPagesExcept(context, page);
     tracker.attach(page);
+    connections?.attach(page);
     // Solo en la etapa de consentimiento: lo enviado se guarda en memoria para contrastar las preferencias.
     const sentRecorder = options.consentStage === true ? new SentPayloadRecorder(requestedHostname) : undefined;
     sentRecorder?.attach(page);
@@ -414,6 +420,10 @@ export async function observePublicAuditV2BeforeChoice(
         page, cookies: rawCookies, webStorage, sent: await sentRecorder.snapshot(), siteHostname: requestedHostname,
       }, stop.signal);
     }
+    // Antes de cualquier recarga o clic: lo registrado hasta aquí es lo anterior a la elección.
+    const beforeChoiceConnections = await connections?.snapshot(
+      await storedValuesOf(page, context, rawCookies), measurementValuesOf(rawCookies, requestedHostname));
+    connections?.pause();
     // F0: lectura del panel antes de cualquier elección. Va antes de la medición sin cookies, que recarga la página.
     const legitimateInterestOptions = legitimateInterestRequested
       ? await readPublicAuditV2LiOptions(page, PUBLIC_AUDIT_V2_LI_READ_TIMEOUT_MS)
@@ -543,6 +553,7 @@ export async function observePublicAuditV2BeforeChoice(
       ...(cookielessIdentifier === undefined ? {} : { cookielessIdentifier }),
       ...(legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions }),
       ...(consentStageCapture === undefined ? {} : { consentStageCapture }),
+      ...(beforeChoiceConnections === undefined ? {} : { beforeChoiceConnections }),
       ...(transparency === undefined ? {} : { transparency }),
       ...(transparencyUnmeasured === undefined ? {} : { transparencyUnmeasured }),
     };
@@ -730,4 +741,35 @@ function buildLaunchOptions(proxyServer: string, timeoutMs: number): BrowserLaun
     timeout: timeoutMs,
     proxy: { server: proxyServer, bypass: "<-loopback>" },
   };
+}
+
+/** Valores de las cookies que el catálogo documenta por nombre como de analítica o publicidad. Solo en memoria. */
+function measurementValuesOf(
+  cookies: readonly { name: string; domain: string; value: string }[],
+  siteHostname: string,
+): Map<string, "analytics" | "advertising"> {
+  const { classifier } = createDefaultPublicAuditTrackerCatalogV2();
+  const values = new Map<string, "analytics" | "advertising">();
+  for (const { name, domain, value } of cookies) {
+    const found = classifier.classifyTrackerCookie(name, domain.replace(/^\./u, ""), siteHostname);
+    if (!found.recognized || value.length < MIN_IDENTIFIER_VALUE_LENGTH) continue;
+    if (found.category !== "analytics" && found.category !== "advertising") continue;
+    values.set(value, found.category);
+    // Los envíos de Google Analytics llevan solo el identificador, sin el prefijo de versión de la cookie.
+    const bare = /^GA1\.\d\.(.+)$/u.exec(value)?.[1];
+    if (bare !== undefined) values.set(bare, found.category);
+  }
+  return values;
+}
+
+/** Valores de cookies y almacenamiento, solo en memoria, para reconocer los que viajan en una petición. */
+async function storedValuesOf(
+  page: Page,
+  context: BrowserContext,
+  cookies: readonly { value: string }[],
+): Promise<Set<string>> {
+  // Sin lectura del almacenamiento quedan las cookies: nunca se afirma menos identificación de la observada.
+  const storage = await readStoredIdentifierValues(page, context).catch(() => []);
+  return new Set([...cookies.map(({ value }) => value), ...storage]
+    .filter((value) => value.length >= MIN_IDENTIFIER_VALUE_LENGTH));
 }
