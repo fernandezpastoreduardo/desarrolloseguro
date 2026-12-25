@@ -68,7 +68,7 @@ Reglas de agrupación:
 ### Presentación
 
 - Aparece solo en «Pendiente de confirmar», con certeza «Posible» y fase «Tras rechazar».
-- No aparece en la lista de hallazgos acreditados, en «Normativa y procedimiento», ni en el resumen.
+- No aparece en la lista de hallazgos acreditados, en «Alcance jurídico y metodología», ni en el resumen.
 - Mantiene la frase «Este candidato no se presenta como hecho acreditado y no forma parte de la puntuación.»
 
 ### Validación causal
@@ -87,7 +87,7 @@ Reglas de agrupación:
 3. No cualifican: `hasIdentifierParam: false`; resultado distinto de `completed` (bloqueada, fallida o pendiente); cookies y almacenamiento; ramas `accept_withdraw`; fase distinta de `rejected`; checkpoint distinto de `after_action`; origen `seed`; sin reconocimiento; categorías no necesarias; `google-tag-manager` y `matomo-cloud`.
 4. Un proveedor con peticiones con y sin identificador produce este hallazgo con las filas con identificador y el del paso 4 con todas.
 5. Sin filas que cualifiquen, el resultado es vacío y el informe es idéntico al actual (regresión).
-6. El candidato no cambia la nota, no cambia el resumen y no aparece en «Normativa y procedimiento».
+6. El candidato no cambia la nota, no cambia el resumen y no aparece en «Alcance jurídico y metodología».
 7. El validador rechaza fase, código, certeza, severidad, referencias (incluidas las filas sin identificador), hostname, reconocimiento o marca de identificador distintos, y filas medidas ausentes. No acepta el grupo del paso 4 como propio.
 8. El informe con una petición con identificador tras rechazar y sin cookies acreditadas valida con `parsePublicAuditPublishedReportV2`. Su resumen y su nota son los de la misma medición sin esa petición, y no tiene consecuencias legales.
 9. La vista muestra el candidato en «Pendiente de confirmar» con el copy vigente.

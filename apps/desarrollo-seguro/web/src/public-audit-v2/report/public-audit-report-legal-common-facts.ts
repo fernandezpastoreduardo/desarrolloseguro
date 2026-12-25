@@ -5,7 +5,7 @@ import { measurementObservedAt } from "./public-audit-report-measurement-date.js
 type PublicAuditReport = PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2;
 
 /**
- * Datos del bloque común «Normativa y procedimiento». Solo usa campos ya publicados en el informe:
+ * Datos del bloque común «Alcance jurídico y metodología». Solo usa campos ya publicados en el informe:
  * - fecha: `observedAt` más temprano de las evidencias citadas por los hallazgos legales; si no existe, `completedAt`
  *   de la auditoría, marcado como tal (`source: "audit_completion"`). Nunca se inventa una fecha.
  * - metodología: `deterministicRulesVersion` (reglas) y `rubricVersion` (rúbrica).

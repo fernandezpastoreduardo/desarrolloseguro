@@ -16,7 +16,7 @@ describe("Nota V3 en el veredicto (dictamen 16)", () => {
     expect(screen.getByRole("heading", { level: 2, name: "Evaluación global: 81 de 100" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Evaluación global: 81 de 100" })).toBeInTheDocument();
     const text = container.textContent ?? "";
-    for (const forbidden of [SCORE_V3_COPY.provisionalLabel, SCORE_V3_COPY.previousMethodologyLabel, SCORE_V3_COPY.previousMethodologyText, SCORE_V3_COPY.capLegal39, SCORE_V3_COPY.capInformationDuty50, SCORE_V3_COPY.capUnattributed39, SCORE_V3_COPY.capUnattributed50, "La evaluación global está limitada", "Verificación pendiente"]) {
+    for (const forbidden of [SCORE_V3_COPY.provisionalLabel, SCORE_V3_COPY.previousMethodologyLabel, SCORE_V3_COPY.previousMethodologyText, SCORE_V3_COPY.capLegal39, SCORE_V3_COPY.capLegal50, SCORE_V3_COPY.capUnattributed39, SCORE_V3_COPY.capUnattributed50, "La evaluación global está limitada", "Verificación pendiente"]) {
       expect(text).not.toContain(forbidden);
     }
     expect(screen.queryByRole("group", { name: "Límites de nota por severidad acreditada" })).not.toBeInTheDocument();

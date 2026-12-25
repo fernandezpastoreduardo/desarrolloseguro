@@ -66,7 +66,7 @@ describe("pending request candidate after rejecting (tracker_request_after_rejec
 
   it("never renders a legal consequence, a fine or a breach heading for the candidate", () => {
     const { container } = render(<PublicAuditReportFindingsSection report={requestCandidateReport()} />);
-    expect(screen.queryByRole("region", { name: "Normativa y procedimiento" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Alcance jurídico y metodología" })).not.toBeInTheDocument();
     expect(container.textContent).not.toMatch(/Hallazgo jurídico acreditado|Multa máxima prevista|Calificación legal/u);
   });
 

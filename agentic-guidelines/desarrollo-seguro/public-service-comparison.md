@@ -88,7 +88,7 @@ subir ni bajar esta comparación común.
 
 - La sección común se titula **«Servicios externos detectados»** y muestra
   proveedores observados, declaración del sitio, función indicada y fuente
-  oficial del proveedor, con estados «Correcto», «Riesgo detectado» o
+  oficial del proveedor, con estados «Observado y explicado», «Riesgo detectado» o
   «Ilegalidad detectada».
 - No se muestran categorías genéricas inferidas por palabras sueltas,
   contadores internos de páginas/enlaces ni mensajes «No se detectaron
@@ -127,7 +127,7 @@ subir ni bajar esta comparación común.
 1. Un mismo informe/política puntúa el criterio público de servicios con la
    misma regla en cualquier dominio, incluido un cliente certificado.
 2. Servicio observado y declarado con proveedor y finalidad/función =
-   «Correcto»; servicio observado sin esa declaración = «Riesgo detectado» y
+   «Observado y explicado»; servicio observado sin esa declaración = «Riesgo detectado» y
    penaliza el peso público acordado.
 3. Servicio declarado no observado no penaliza; uso declarado ilegal solo se
    rotula así con regla legal explícita y evidencia directa.

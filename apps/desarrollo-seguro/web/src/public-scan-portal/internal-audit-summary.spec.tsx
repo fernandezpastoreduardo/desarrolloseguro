@@ -44,7 +44,7 @@ describe("InternalAuditSummary", () => {
     expect(screen.getByRole("heading", { name: "Uso y experiencia" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "Datos e información" })).toBeVisible();
     expect(within(section).getByRole("status")).toHaveTextContent(/Revisión completada el 30 nov 2026/u);
-    expect(within(section).getAllByText("Correcto")).toHaveLength(11);
+    expect(within(section).getAllByText("Configuración observada: correcta para esta comprobación.")).toHaveLength(11);
     expect(within(section).getByText("Atención")).toBeVisible();
     expect(within(section).getByText("En revisión")).toBeVisible();
     expect(within(section).getByText("No aplica")).toBeVisible();
@@ -69,7 +69,7 @@ describe("InternalAuditSummary", () => {
 
     const section = screen.getByRole("region", { name: "Lo que ocurre dentro de Grumphya" });
     expect(section).toHaveAttribute("data-status", "running");
-    expect(within(section).getAllByText("Correcto")).toHaveLength(14);
+    expect(within(section).getAllByText("Configuración observada: correcta para esta comprobación.")).toHaveLength(14);
     expect(within(section).queryByText("Pendiente")).not.toBeInTheDocument();
   });
 
@@ -80,7 +80,7 @@ describe("InternalAuditSummary", () => {
     expect(section).toHaveAttribute("data-status", "review");
     expect(section).toHaveTextContent("En revisión · todavía no hay un resultado vigente para mostrar.");
     expect(within(section).getAllByText("En revisión")).toHaveLength(14);
-    expect(within(section).queryByText("Correcto")).not.toBeInTheDocument();
+    expect(within(section).queryByText("Configuración observada: correcta para esta comprobación.")).not.toBeInTheDocument();
   });
 
   it("preserves complete state when the observation date is unavailable", () => {

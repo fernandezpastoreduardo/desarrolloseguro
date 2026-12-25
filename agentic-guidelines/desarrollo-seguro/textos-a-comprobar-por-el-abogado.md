@@ -104,16 +104,10 @@ ERR-1 resuelto por el dictamen n.º 33, decidido por el abogado; sustituye al te
 
 Sin textos pendientes: AA-1 aprobado por el dictamen n.º 40, B4 (2026-12-25), con la redacción «…y no afecta a la nota.».
 
-## Informe V2: tope jurídico de 50 (dictamen n.º 40, B3)
+## Informe V2: tope jurídico de 50 (dictamen n.º 41)
 
-Fuente: `web/src/public-audit-v2/copy/score-v3-copy.ts`. El abogado aprobó para el tope jurídico de 50 un literal sobre
-el deber de información, pero el único tope jurídico de 50 que emite hoy el motor es la instalación de cookies no exentas
-antes del consentimiento (dictamen 10, §3). Falta el texto para ese caso.
-
-| Id | Cuándo se ve | Literal | Estado |
-|---|---|---|---|
-| T50-1 | Tope de 50 por cookies antes del consentimiento | La metodología de DesarrolloSeguro limita esta nota a un máximo de 50 sobre 100 por un hallazgo acreditado que se detalla en este informe. | Texto anterior (dictamen 16, D3), mantenido hasta que el abogado dé el de este caso. |
-| T50-2 | Sin cablear: ningún hallazgo tiene hoy este origen | La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo jurídico acreditado relacionado con el deber de información, conforme a los criterios de evaluación de DesarrolloSeguro. | Aprobado (dictamen n.º 40, B3); confirmar a qué hallazgos corresponde. |
+Sin textos pendientes: T50-1 resuelta por el dictamen n.º 41, punto 1 (literal de consentimiento previo, en
+`web/src/public-audit-v2/copy/score-v3-copy.ts`). El literal de «deber de información» se ha retirado.
 
 ## Progreso V2: pasos reales y tiempos (V34, 2026-12-24)
 

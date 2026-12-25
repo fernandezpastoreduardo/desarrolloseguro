@@ -277,3 +277,7 @@
     animation: none;
   }
 }
+
+/* Dictamen 41, p.3: la frase de una comprobación superada es larga; va en su propia línea, sobre el nombre. */
+.ds-portal__category-evidence li[data-status="pass"] { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.ds-portal__category-evidence li[data-status="pass"] strong { border-radius: 10px; }

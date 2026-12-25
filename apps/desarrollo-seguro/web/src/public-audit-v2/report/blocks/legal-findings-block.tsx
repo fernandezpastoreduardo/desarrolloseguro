@@ -8,7 +8,7 @@ import { LEGAL_FINDINGS_COPY } from "../../copy/legal-findings-copy.js";
 import { MeasurementNotes } from "./measurement-notes.js";
 import { SourceReferences } from "./source-references.js";
 import { legalFindingCardId } from "./legal-finding-card-id.js";
-import type { LegalFindingCardModel, LegalFindingsModel, NoNoticeCardModel } from "./legal-findings-presenter.js";
+import type { LegalFindingCardModel, LegalFindingsModel } from "./legal-findings-presenter.js";
 
 /**
  * Hallazgos jurídicos acreditados. Siempre visibles, nunca en un plegable (norma 19). Sin calificación administrativa
@@ -58,7 +58,6 @@ function LegalFindingCard({ card }: { card: LegalFindingCardModel }) {
         <div><dt>Fase</dt><dd>{card.phaseLabel}</dd></div>
       </dl>
       <SourceReferences titles={card.sourceTitles} />
-      {card.noNotice ? <NoNoticeDisclaimer notice={card.noNotice} /> : null}
     </FactCard>
   );
 }
@@ -67,13 +66,4 @@ function ConductLine({ card }: { card: LegalFindingCardModel }) {
   const heading = card.noNotice ? NO_NOTICE_CONDUCT_HEADING : "Conducta";
   const text = card.conductLabel?.endsWith(".") ? card.conductLabel : `${card.conductLabel}.`;
   return <p className="ds-fact__text"><b>{heading}:</b> {text}</p>;
-}
-
-function NoNoticeDisclaimer({ notice }: { notice: NoNoticeCardModel }) {
-  return (
-    <div className="ds-fact__provision">
-      <p className="ds-fact__text"><b>{notice.disclaimerHeading}</b></p>
-      {notice.disclaimer.map((paragraph) => <p className="ds-fact__note" key={paragraph}>{paragraph}</p>)}
-    </div>
-  );
 }

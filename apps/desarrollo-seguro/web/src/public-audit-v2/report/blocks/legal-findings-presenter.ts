@@ -5,12 +5,10 @@ import {
 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
 import {
   NO_NOTICE_ABSENCE_CHECK_PUBLISHED,
-  NO_NOTICE_DISCLAIMER_HEADING,
   NO_NOTICE_FINDING_CODE,
   NO_NOTICE_INCONCLUSIVE_LABEL,
   NO_NOTICE_INCONCLUSIVE_TEXT,
   NO_NOTICE_QUALIFIED_NOTE,
-  NO_NOTICE_SPECIFIC_DISCLAIMER,
   TRACKER_STORAGE_FINDING_CODE,
 } from "../../copy/no-notice-copy.js";
 import type { PublicAuditReport } from "../report-block.js";
@@ -36,11 +34,9 @@ export type LegalProvisionModel = {
   sourceTitles: string[];
 };
 
-/** Complementos del hallazgo de ausencia de aviso (T5): su relación con la regla A y su descargo específico. */
+/** Complemento del hallazgo de ausencia de aviso (T5): su relación con la regla A. El descargo va en «Alcance jurídico y metodología». */
 export type NoNoticeCardModel = {
   qualifiedNote: string;
-  disclaimerHeading: string;
-  disclaimer: readonly string[];
 };
 
 export type LegalFindingCardModel = {
@@ -99,7 +95,7 @@ function toCard(report: PublicAuditReport, finding: ReportFinding): LegalFinding
     descriptionParagraphs: removePublicAuditLegalConsequenceBlockV1(copy.description).split("\n\n")
       .filter((paragraph) => paragraph !== PUBLIC_AUDIT_PRUDENT_QUALIFICATION_V1),
     noNotice: finding.findingCode === NO_NOTICE_FINDING_CODE
-      ? { qualifiedNote: NO_NOTICE_QUALIFIED_NOTE, disclaimerHeading: NO_NOTICE_DISCLAIMER_HEADING, disclaimer: NO_NOTICE_SPECIFIC_DISCLAIMER }
+      ? { qualifiedNote: NO_NOTICE_QUALIFIED_NOTE }
       : null,
     severityLabel: getFindingSeverityLabel(finding.severity),
     certaintyLabel: getCertaintyLabel(finding.certainty),

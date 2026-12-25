@@ -35,7 +35,7 @@ describe("accredited legal finding presentation", () => {
     expect(within(provision).queryByText(/Organismo competente:/u)).toBeNull();
     expect(within(provision).getByText(/Vía institucional de actuación:/u).closest("p")).toHaveTextContent(
       "Vía institucional de actuación: de oficio o mediante denuncia, según las competencias y circunstancias del caso.");
-    const procedure = screen.getByRole("region", { name: "Normativa y procedimiento" });
+    const procedure = screen.getByRole("region", { name: "Alcance jurídico y metodología" });
     const block = within(procedure).getAllByText(PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1);
     expect(block).toHaveLength(1);
     expect(block[0]).toHaveTextContent("La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente.");
@@ -48,7 +48,7 @@ describe("accredited legal finding presentation", () => {
 
   it("shows the common block once with observation date, methodology versions, legal evidence refs and the rectification route", () => {
     render(<PublicAuditReportFindingsSection report={legalPresentationReport()} />);
-    const legal = screen.getByRole("region", { name: "Normativa y procedimiento" });
+    const legal = screen.getByRole("region", { name: "Alcance jurídico y metodología" });
     expect(within(legal).getByText("Fecha de observación").closest("div")).toHaveTextContent("10 dic 2026, 10:00 UTC");
     expect(within(legal).getByText("Versión de metodología").closest("div")).toHaveTextContent(
       "Reglas public-audit-rules-v1 · Rúbrica public-audit-rubric-v2",
@@ -66,7 +66,7 @@ describe("accredited legal finding presentation", () => {
 
   it("labels the audit completion date when the cited evidence has no observation date", () => {
     render(<PublicAuditReportFindingsSection report={legalPresentationReport(null)} />);
-    const legal = screen.getByRole("region", { name: "Normativa y procedimiento" });
+    const legal = screen.getByRole("region", { name: "Alcance jurídico y metodología" });
     expect(within(legal).getByText("Fecha de observación").closest("div")).toHaveTextContent(
       "fecha de finalización de la auditoría; las evidencias citadas no tienen fecha de observación",
     );
@@ -93,7 +93,7 @@ describe("accredited legal finding presentation", () => {
     expect(within(finding).getByText("Severidad del informe (criterio interno)").closest("div")).toHaveTextContent("Grave");
     expect(container.textContent).not.toMatch(/gravedad/iu);
     expect(container.textContent).not.toMatch(/acceso a cookies/iu);
-    const legal = screen.getByRole("region", { name: "Normativa y procedimiento" });
+    const legal = screen.getByRole("region", { name: "Alcance jurídico y metodología" });
     expect(legal.textContent).not.toMatch(/grave/iu);
   });
 
@@ -197,7 +197,7 @@ describe("accredited legal finding presentation", () => {
       "Prueba observada: Se repite entre cargas y no aparece en un contexto limpio.",
     );
     expect(within(candidate).getByText(/no se presenta como hecho acreditado/u)).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Normativa y procedimiento" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Alcance jurídico y metodología" })).toBeNull();
     // La frase aprobada de los pendientes (dictamen 40, B2) nombra el rótulo para negarlo: es la única mención admitida.
     expect(container.textContent!.replace(PENDING_FINDINGS_COPY.meaning, "")).not.toMatch(/Multa|LSSI|artículo 22|Hallazgo jurídico acreditado|alpha-ads|hmac|fingerprint/iu);
   });

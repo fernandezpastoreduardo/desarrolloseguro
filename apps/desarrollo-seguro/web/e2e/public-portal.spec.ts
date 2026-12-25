@@ -548,7 +548,7 @@ test(
   expect((await securityDialog.boundingBox())?.width ?? 0).toBeGreaterThan(400);
   await expect(
     securityDialog.locator('.ds-portal__ethics-criteria li[data-status="pass"] > span').first(),
-  ).toHaveText("Correcto");
+  ).toHaveText("Configuración observada: correcta para esta comprobación.");
   await expect(
     securityDialog.locator('.ds-portal__ethics-criteria li[data-status="unknown"] > span').first(),
   ).toHaveText("Sin datos");

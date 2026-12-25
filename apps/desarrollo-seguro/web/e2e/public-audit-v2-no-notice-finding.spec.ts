@@ -27,7 +27,7 @@ for (const item of ["accredited", "inconclusive"] as const) {
         if (item === "accredited") {
           await expect(legal.getByRole("article", { name: new RegExp(TITLE, "u") })).toBeVisible();
           await expect(legal.getByText(NO_NOTICE_QUALIFIED_NOTE)).toBeVisible();
-          for (const paragraph of NO_NOTICE_SPECIFIC_DISCLAIMER) await expect(legal.getByText(paragraph)).toBeVisible();
+          for (const paragraph of NO_NOTICE_SPECIFIC_DISCLAIMER) await expect(legal.getByText(paragraph)).toHaveCount(0);
           await expect(legal.getByText(NO_NOTICE_INCONCLUSIVE_TEXT)).toHaveCount(0);
         } else {
           // R10 oculta hasta T8: la regla A sola no muestra la nota «No concluyente».

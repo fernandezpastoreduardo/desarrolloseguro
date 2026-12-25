@@ -122,7 +122,7 @@ export function InternalAuditSummary({
               {group.criteria.map((id) => {
                 const status = review ? "unknown" : states.get(id) ?? "unknown";
                 const copy = INTERNAL_AUDIT_COPY[id];
-                const label = status === "pass" ? "Correcto" : status === "fail" ? "Atención" : status === "not_applicable" ? "No aplica" : running ? "Pendiente" : "En revisión";
+                const label = status === "pass" ? "Configuración observada: correcta para esta comprobación." : status === "fail" ? "Atención" : status === "not_applicable" ? "No aplica" : running ? "Pendiente" : "En revisión";
                 const description = status === "pass" ? copy.pass : status === "fail" ? copy.fail : status === "not_applicable" ? "Este aspecto no corresponde a la configuración observada." : running ? "El resultado estará disponible cuando termine la revisión." : "Todavía no hay un resultado vigente para este aspecto.";
                 return <li key={id} data-status={status}><div><strong>{copy.label}</strong><p>{description}</p></div><span className="ds-portal__internal-audit-state" data-status={status}>{label}</span></li>;
               })}

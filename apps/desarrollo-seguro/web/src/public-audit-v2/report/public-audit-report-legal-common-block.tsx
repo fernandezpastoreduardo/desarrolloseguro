@@ -9,7 +9,7 @@ export const LEGAL_RECTIFICATION_LEAD_V1 =
 export const LEGAL_RECTIFICATION_LINK_TEXT_V1 = "procedimiento habilitado por Desarrollo Seguro";
 export const LEGAL_RECTIFICATION_HREF_V1 = "/desarrollo-seguro/metodologia.html#si-un-informe-es-erroneo";
 
-/** Bloque común del informe: se muestra una sola vez en «Normativa y procedimiento», no por hallazgo. */
+/** Bloque común del informe: se muestra una sola vez en «Alcance jurídico y metodología», no por hallazgo. */
 export function LegalReportCommonBlock({ report }: { report: PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2 }) {
   const facts = getLegalReportCommonFacts(report);
   return (

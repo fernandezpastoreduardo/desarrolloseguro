@@ -115,7 +115,7 @@ export function getTimelineStateLabel(state: PublicAuditPublishedReportV1["timel
 
 export function getOutcomeLabel(outcome: PublicAuditPublishedReportV1["observations"][number]["outcome"]): string {
   return {
-    pass: "Sin incumplimiento observado",
+    pass: "No se ha observado un incumplimiento en las comprobaciones realizadas.",
     fail: "Observación con perjuicio",
     inconclusive: "Resultado no concluyente",
     not_observed: "No observado",

@@ -62,7 +62,7 @@ function noConsentRequiredAssessment(): PrivacyAssessment {
 describe("privacy criterion presenter", () => {
   it("keeps the existing status labels and only changes the no-consent state when proven", () => {
     const empty = assessment();
-    expect(getPrivacyCriterionStatusLabel("pass", empty)).toBe("Correcto");
+    expect(getPrivacyCriterionStatusLabel("pass", empty)).toBe("Configuración observada: correcta para esta comprobación.");
     expect(getPrivacyCriterionStatusLabel("fail", empty)).toBe("Problema detectado");
     expect(getPrivacyCriterionStatusLabel("unknown", empty)).toBe("Sin datos");
     expect(getPrivacyCriterionStatusLabel("not_applicable", empty)).toBe("Sin flujo de consentimiento");

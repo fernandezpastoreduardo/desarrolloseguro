@@ -11,13 +11,19 @@ o, sin `scoreV3`, de los grupos causales con ese límite), nunca por el valor de
 | Origen | Literal |
 |---|---|
 | Jurídico, 39 | «La evaluación global está limitada a un máximo de 39 sobre 100 por un hallazgo jurídico acreditado relacionado con la obtención del consentimiento previo, conforme a los criterios de evaluación de DesarrolloSeguro.» |
-| Jurídico, 50 | Literal D3 del dictamen 16 («…por un hallazgo acreditado que se detalla en este informe.»). El literal de deber de información queda sin cablear (ver abajo). |
+| Jurídico, 50 | «La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo jurídico acreditado relacionado con la obtención del consentimiento previo para la instalación de tecnologías sujetas a consentimiento.» (dictamen 41, p.1; sustituye al literal de «deber de información»). |
 | Técnico | «La evaluación global está limitada a un máximo de [N] sobre 100 por una deficiencia técnica acreditada, conforme a los criterios de evaluación de DesarrolloSeguro.» |
 | No identificable en el informe | Literal D3 del dictamen 16 («…por un hallazgo acreditado que se detalla en este informe.»). |
 
-**Decisión de la coordinación (2026-12-25), pendiente del abogado.** El literal «La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo jurídico acreditado relacionado con el deber de información, conforme a los criterios de evaluación de DesarrolloSeguro.» no se usa: el único tope
-jurídico de 50 que hoy emite el motor es la instalación de cookies no exentas antes del consentimiento (dictamen 10, §3).
-Está en `SCORE_V3_COPY.capInformationDuty50`, para cuando exista un hallazgo cuyo origen sea el deber de información.
+## Dictamen 41, puntos 2 y 3 (2026-12-25)
+
+- **Tarjeta y alcance.** La tarjeta del hallazgo jurídico lleva solo el descargo breve. El resto va en el bloque
+  «Alcance jurídico y metodología» (antes «Normativa y procedimiento»): bloque común, alcance en redacción llana propia (aplicación territorial, art. 22.2 LSSI,
+  almacenamiento técnico exento, consentimiento previo y competencia de la autoridad) y, con ausencia de
+  aviso, su descargo específico.
+- **Sin incumplimiento.** El resultado de una observación dice «No se ha observado un incumplimiento en las comprobaciones realizadas.».
+- **V1.** Una comprobación superada dice «Configuración observada: correcta para esta comprobación.»; no hay chip «Correcto». En la lista de servicios externos queda
+  «Observado y explicado».
 
 ## Informes ya publicados
 

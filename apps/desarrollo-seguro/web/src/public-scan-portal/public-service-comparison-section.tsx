@@ -83,7 +83,7 @@ export function PublicServiceComparisonSection({
             const info = PUBLIC_SERVICE_PROVIDER_INFO[item.providerId] ?? null;
             const label = info?.displayName ?? (item.providerId.startsWith("dst_") ? "Destino externo sin proveedor atribuido" : item.providerId);
             const stateLabel = item.observation === "observed_and_declared"
-              ? "Correcto · observado y explicado"
+              ? "Observado y explicado"
               : item.observation === "observed"
                 ? comparison.status === "unknown"
                   ? "Servicio observado · declaración sin comprobar"

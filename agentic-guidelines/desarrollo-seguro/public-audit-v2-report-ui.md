@@ -250,7 +250,7 @@ Sin anclas ni índice dentro del informe (D-UI-4). Los bloques van en secuencia;
 | 0 | Cabecera del informe | dominio, destino final, fecha, estado | Título, `StateBadge` |
 | 10 | Veredicto | `summaryCode`, `score`, `severityCaps`, recuento por nivel | `ScoreRing` + fichas de recuento. Con `confirmed_legal_violation` no se pinta el título/frase del resumen junto a la nota: decidido por el abogado (dictamen 16, D3), sustituye a la decisión previa UI-9a/UI-10 (T6-1e) |
 | 20 | Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro | `findings` legales acreditados + descargo | `FactCard` en rojo D7, siempre desplegadas |
-| 30 | Normativa y procedimiento | bloque común literal | Texto literal |
+| 30 | Alcance jurídico y metodología | bloque común literal | Texto literal |
 | 40 | Pendiente de confirmar y pistas de revisión | candidatos, `modelAdvisories` | `FactCard` neutras |
 | 50 | Recorrido del consentimiento | `consentStates`, `observations` | `PhaseJourney` |
 | 60 | Qué guarda tu navegador y a quién se conecta | evidencias de navegador por fase | `MetricTile`, tarjetas de proveedor, `ResponsiveTable` |

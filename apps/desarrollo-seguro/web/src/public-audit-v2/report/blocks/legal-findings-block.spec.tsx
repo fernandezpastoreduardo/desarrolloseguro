@@ -98,14 +98,14 @@ describe("hallazgo de ausencia de aviso con cookies no exentas", () => {
     expect(container.textContent).not.toMatch(/38\.4|30\.000|multa|infracción/u);
   });
 
-  it("muestra el descargo específico literal y la relación con la regla A", () => {
+  it("muestra la relación con la regla A y deja el descargo específico fuera de la tarjeta (dictamen 41)", () => {
     renderNoNotice();
-    for (const paragraph of NO_NOTICE_SPECIFIC_DISCLAIMER) expect(screen.getByText(paragraph)).toBeVisible();
+    for (const paragraph of NO_NOTICE_SPECIFIC_DISCLAIMER) expect(screen.queryByText(paragraph)).toBeNull();
     expect(screen.getByText(NO_NOTICE_QUALIFIED_NOTE)).toBeVisible();
     expect(screen.getByText(NO_NOTICE_CONDUCT_LABEL, { exact: false })).toBeVisible();
     expect(screen.getByText("Hecho observado:")).toBeVisible();
     expect(screen.queryByText("Conducta:")).toBeNull();
-    expect(screen.getByText("Alcance de este resultado")).toBeVisible();
+    expect(screen.queryByText("Alcance de este resultado")).toBeNull();
   });
 
   it("no pinta la nota «No concluyente» cuando la ausencia está acreditada", () => {

@@ -96,7 +96,7 @@ Especificación, criterios y pendientes (variante tras rechazar, ampliación de 
 
 - Integrada en `assemblePublicAuditBaselineAggregateV2` mediante `public-audit-before-choice-legal-findings-v2.ts`: un hallazgo por proveedor, grupo de hechos, consecuencia `es-lssi` y `summaryCode: "confirmed_legal_violation"`.
 - Se publica solo cuando el procesador con navegador adjunta hechos de la observación antes de elegir. Procesador con navegador: [`public-audit-v2-browser-processor.md`](public-audit-v2-browser-processor.md).
-- El parser de consecuencias no tiene campo para la tipificación «leve». La calificación se presenta solo en el bloque legal común de «Normativa y procedimiento» (texto fijo `PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1`), sin tabla por precepto. El artículo de obligación (22.2) se registra en esta especificación.
+- El parser de consecuencias no tiene campo para la tipificación «leve». La calificación se presenta solo en el bloque legal común de «Alcance jurídico y metodología» (texto fijo `PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1`), sin tabla por precepto. El artículo de obligación (22.2) se registra en esta especificación.
 - Estado: la composición del worker ya ensambla la regla A (`public-audit-before-choice-legal-findings-v2.ts`, invocado desde `public-audit-baseline-aggregate-v2.ts`). Se activa cuando el procesador con navegador está registrado, lo que ocurre en producción desde el 2026-12-17 (`DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=true` por defecto en Compose).
 
 ## Decisión del desarrollador (2026-12-16)
@@ -112,7 +112,7 @@ Decisión del desarrollador. La regla A sigue siendo una infracción acreditada.
 ### Separación de severidad y calificación legal
 
 - La severidad del modelo (`grave`) es un **criterio interno del informe**. Se muestra con esa etiqueta exacta: «Severidad del informe (criterio interno)». Afecta a la nota (rúbrica), no a la calificación legal.
-- La calificación legal se muestra una sola vez, en el bloque común de «Normativa y procedimiento», dentro del texto fijo «Calificación legal: infracción leve, artículo 38.4.g de la LSSI».
+- La calificación legal se muestra una sola vez, en el bloque común de «Alcance jurídico y metodología», dentro del texto fijo «Calificación legal: infracción leve, artículo 38.4.g de la LSSI».
 - Ningún texto publicado usa «grave», «graves» o «gravedad» como adjetivo o sustantivo de la infracción. Los textos de nota interna (límites por severidad, grupos de hechos de la rúbrica) usan «Severidad del informe (criterio interno)».
 - La cuantía sigue siendo máximo legal de 30.000 € (art. 39.1). La cuantía final depende de los criterios del art. 40 y no hay resolución. La competencia es de la AEPD (art. 43.1).
 
@@ -156,7 +156,7 @@ Decidido por el abogado, sustituye a la decisión previa (2026-12-16 y norma 19 
 - Ausencia de aviso: los párrafos de calificación y sanción del dictamen #10 se sustituyen por ese literal; «Información insuficiente…» también.
 - La tarjeta muestra «Requisito indicado: [norma], art. 22.2.», sin «Clasificación» ni condiciones de cuantía.
 - Informes anteriores: conservan sus datos (38.4.g, importes) y los parsers los aceptan; se presentan con el texto nuevo, sin recalcular.
-- Se mantienen: «Observación pasiva…» (solo sin clic) y «Sin incumplimiento observado». Dictamen 40, B2: tras rechazar se dice «Observación posterior a la elección de rechazo…», y «no cuentan como infracción» no se usa; los pendientes dicen «No se ha observado un incumplimiento en las comprobaciones realizadas. Este resultado queda pendiente y no se publica como hallazgo jurídico acreditado.»
+- Se mantienen: «Observación pasiva…» (solo sin clic) y «No se ha observado un incumplimiento en las comprobaciones realizadas.» (dictamen 41, p.3). Dictamen 40, B2: tras rechazar se dice «Observación posterior a la elección de rechazo…», y «no cuentan como infracción» no se usa; los pendientes dicen «No se ha observado un incumplimiento en las comprobaciones realizadas. Este resultado queda pendiente y no se publica como hallazgo jurídico acreditado.»
 
 Criterios: (a) ningún texto de hallazgo acreditado de V2 contiene «infracción», «incumple», «multa», «sanción», 38.4.g, 39.1.c, 43.1 ni importes; (b) un informe con consecuencia 38.4.g muestra el requisito 22.2.
 
@@ -164,13 +164,13 @@ Criterios: (a) ningún texto de hallazgo acreditado de V2 contiene «infracción
 
 - El texto publicado de cada hallazgo legal conserva el bloque jurídico común íntegro (`PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1`, en `public-audit-published-copy-v1.ts`). El dato no se recorta.
 - La lista de hallazgos muestra solo la descripción propia del hallazgo: `removePublicAuditLegalConsequenceBlockV1` separa el bloque sin duplicar su texto.
-- El bloque completo se muestra una sola vez, en la sección «Normativa y procedimiento». Ahí es el único aviso de cuantía.
+- El bloque completo se muestra una sola vez, en la sección «Alcance jurídico y metodología». Ahí es el único aviso de cuantía.
 - No se muestra importe por hallazgo ni sumas. La línea «Multa máxima prevista» por precepto se elimina porque el bloque común ya la cubre; la cuantía es el máximo legal por tipo de infracción y no se acumula automáticamente con otros hallazgos.
 - Criterios de aceptación de esta presentación: (a) ningún hallazgo de la lista contiene «Calificación legal» ni «no se acumula»; (b) el bloque aparece una vez en el informe; (c) el dato publicado contiene el bloque íntegro; (d) no aparece «Multa máxima prevista» en ningún hallazgo.
 
-### Bloque común de «Normativa y procedimiento» (2026-12-18)
+### Bloque común de «Alcance jurídico y metodología» (2026-12-18)
 
-Componente `LegalReportCommonBlock` (`public-audit-report-legal-common-block.tsx`), con sus datos en `getLegalReportCommonFacts` (`public-audit-report-legal-common-facts.ts`). Se muestra una sola vez, dentro de la sección «Normativa y procedimiento», solo si hay consecuencias legales. Campos usados, todos ya publicados en el informe:
+Componente `LegalReportCommonBlock` (`public-audit-report-legal-common-block.tsx`), con sus datos en `getLegalReportCommonFacts` (`public-audit-report-legal-common-facts.ts`). Se muestra una sola vez, dentro de la sección «Alcance jurídico y metodología», solo si hay consecuencias legales. Campos usados, todos ya publicados en el informe:
 
 - **Fecha de observación:** el `observedAt` más temprano de las evidencias citadas por los hallazgos de clasificación `legal` (`measurementObservedAt`), en UTC. Si ninguna evidencia citada tiene fecha, se usa `completedAt` de la auditoría y se indica expresamente que es la fecha de finalización. Si tampoco hay fecha válida, muestra «Fecha de observación no disponible en el informe». Nunca se inventa una fecha.
 - **Versión de metodología:** `deterministicRulesVersion` (reglas) y `rubricVersion` (rúbrica), mostrados con su código.

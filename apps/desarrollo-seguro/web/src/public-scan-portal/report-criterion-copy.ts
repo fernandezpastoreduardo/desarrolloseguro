@@ -36,7 +36,7 @@ export const CRITERION_FAIL_MEANINGS: Record<string, string> = {
 };
 
 export function getCheckStatusLabel(status: string): string {
-  if (status === "pass") return "Correcto";
+  if (status === "pass") return "Configuración observada: correcta para esta comprobación.";
   if (status === "fail") return "Problema detectado";
   if (status === "not_applicable") return "No evaluado";
   return "Sin datos";

@@ -978,7 +978,7 @@ describe("PublicScanPortal", () => {
 
     expect(await screen.findByRole("heading", { name: "Servicios externos detectados" })).toBeVisible();
     expect(screen.getByText(/observación técnica: se detectó un servicio externo sin información pública/i)).toBeVisible();
-    expect(screen.getByText("Correcto · observado y explicado")).toBeVisible();
+    expect(screen.getByText("Observado y explicado")).toBeVisible();
     expect(screen.getAllByText("Servicio observado · sin finalidad declarada")).toHaveLength(2);
     expect(screen.getByText("Declarado · no observado en esta revisión")).toBeVisible();
     expect(screen.getAllByRole("link", { name: "acuerdo de tratamiento de datos" })

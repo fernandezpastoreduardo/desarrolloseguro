@@ -56,7 +56,7 @@ describe("pending identifier request candidate after rejecting (tracker_identifi
 
   it("never renders a legal consequence, a fine or an accredited breach for the candidate", () => {
     const { container } = render(<PublicAuditReportFindingsSection report={identifierCandidateReport()} />);
-    expect(screen.queryByRole("region", { name: "Normativa y procedimiento" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Alcance jurídico y metodología" })).not.toBeInTheDocument();
     expect(container.textContent).not.toMatch(/Hallazgo jurídico acreditado|Multa máxima prevista|Calificación legal/u);
   });
 });

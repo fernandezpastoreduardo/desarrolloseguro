@@ -12,7 +12,7 @@ import {
 
 describe("report criterion copy", () => {
   it("keeps status labels and fail-first priority", () => {
-    expect(getCheckStatusLabel("pass")).toBe("Correcto");
+    expect(getCheckStatusLabel("pass")).toBe("Configuración observada: correcta para esta comprobación.");
     expect(getCheckStatusLabel("fail")).toBe("Problema detectado");
     expect(getCheckStatusLabel("not_applicable")).toBe("No evaluado");
     expect(getCheckStatusLabel("future_status")).toBe("Sin datos");

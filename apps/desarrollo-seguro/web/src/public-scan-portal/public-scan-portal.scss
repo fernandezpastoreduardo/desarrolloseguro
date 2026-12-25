@@ -1774,3 +1774,11 @@ $ds-hero-footnote-space: 64px;
     animation: none;
   }
 }
+
+/* Dictamen 41, p.3: la frase de una comprobación superada no cabe como chip lateral; va en su propia línea. */
+.ds-portal__ethics-criteria li[data-status="pass"] { flex-direction: column; gap: $ds-space-small; }
+.ds-portal__category-modal .ds-portal__ethics-criteria li[data-status="pass"] > span { order: -1; border-radius: 10px; }
+.ds-portal__checks li[data-status="pass"] div { flex-wrap: wrap; }
+.ds-portal__category-modal .ds-portal__checks li[data-status="pass"] div span { border-radius: 10px; }
+.ds-portal__internal-audit-list li[data-status="pass"] { grid-template-columns: minmax(0, 1fr); gap: $ds-space-small; }
+.ds-portal__internal-audit-state[data-status="pass"] { justify-self: start; border-radius: 10px; white-space: normal; }
