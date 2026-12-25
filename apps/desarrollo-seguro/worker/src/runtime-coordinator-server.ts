@@ -19,9 +19,13 @@ import type { PublicAuditCaptureRendezvousRegistrationV1 } from "./public-audit-
 import type { PublicAuditV2BrowserRunInput, PublicAuditV2BrowserRunResult } from "./public-audit-v2-browser-run-contract.js";
 import type { PublicAuditV2BrowserPhaseEvent } from "./public-audit-v2-browser-progress-line.js";
 import { serializePublicAuditV2NetworkProgressLine, type PublicAuditV2NetworkPhaseEvent } from "./public-audit-v2-network-progress-line.js";
-import { dispatchPublicAuditV2BrowserRequest, isPublicAuditV2BrowserRequestText } from "./runtime-coordinator-public-audit-v2-browser.js";
+import {
+  dispatchPublicAuditV2BrowserRequest,
+  isPublicAuditV2BrowserRequestText,
+  publicAuditV2RequestKind,
+} from "./runtime-coordinator-public-audit-v2-browser.js";
+import { createRuntimeCoordinatorAdmission, type RuntimeCoordinatorRequestKind } from "./runtime-coordinator-admission.js";
 
-const MAX_ACTIVE_JOBS = 1;
 const REQUEST_TIMEOUT_MS = 5_000;
 const SOCKET_MODE = 0o660;
 
@@ -44,7 +48,7 @@ export type RuntimeCoordinatorRunner = {
 };
 
 /**
- * Diagnóstico del único slot de ejecución: adquisición, rechazo por ocupado y liberación con su duración.
+ * Diagnóstico de los slots de ejecución: adquisición, rechazo por ocupado y liberación con su duración.
  * Solo cuenta slots y tiempos; no lleva nombres de host, identificadores de petición ni rutas.
  */
 export type RuntimeCoordinatorSlotLogEvent = {
@@ -90,6 +94,8 @@ export type RuntimeCoordinatorServerOptions = {
   socketUid: number;
   socketGid: number;
   executionTimeoutMs?: number;
+  /** Ejecuciones a la vez (1 por defecto). Con 2 solo conviven observaciones de navegador que no miden rendimiento. */
+  maxConcurrentJobs?: 1 | 2;
   writeTrace?: RuntimeCoordinatorTraceWriter;
   writeSlotLog?: RuntimeCoordinatorSlotLogWriter;
   registerPublicAuditCaptureRendezvous?: (input: {
@@ -122,28 +128,33 @@ export async function listenRuntimeCoordinator(
   }
   await prepareRuntimeCoordinatorSocket(options.socketPath, options.socketUid, options.socketGid);
   const server = createServer();
-  let activeJobs = 0;
+  const maxConcurrentJobs = options.maxConcurrentJobs ?? 1;
+  const admission = createRuntimeCoordinatorAdmission(maxConcurrentJobs);
   const controllers = new Set<AbortController>();
   const clients = new Set<Socket>();
   const activeTasks = new Set<Promise<void>>();
   const executionTimeoutMs = options.executionTimeoutMs ?? RUNTIME_COORDINATOR_EXECUTION_TIMEOUT_MS;
   const writeTrace = options.writeTrace ?? createRuntimeCoordinatorTraceWriter();
   const writeSlotLog = options.writeSlotLog ?? writeRuntimeCoordinatorSlotLog;
-  let slotAcquiredAt = 0;
   server.on("connection", (socket) => {
     // Un cliente puede resetear la conexión (ECONNRESET/EPIPE). Sin escuchador, ese error tumba el proceso coordinador
     // entero y mata la ejecución en curso: se cierra solo esa conexión.
     socket.on("error", () => socket.destroy());
-    if (activeJobs >= MAX_ACTIVE_JOBS) {
-      writeSlotLog({ type: "runtime_coordinator_slot", event: "rejected_busy", active: activeJobs });
-      // Línea explícita de ocupado: el cliente reintenta solo ante ella. Se drena la petición que llegue después.
-      socket.resume();
-      socket.end(`${JSON.stringify({ protocolVersion: 1, slot: "busy" })}\n`);
-      return;
-    }
-    activeJobs += 1;
-    slotAcquiredAt = performance.now();
-    writeSlotLog({ type: "runtime_coordinator_slot", event: "acquired", active: activeJobs });
+    let slot: { kind: RuntimeCoordinatorRequestKind; acquiredAt: number } | undefined;
+    const acquireSlot = (kind: RuntimeCoordinatorRequestKind): boolean => {
+      if (!admission.tryAcquire(kind)) {
+        writeSlotLog({ type: "runtime_coordinator_slot", event: "rejected_busy", active: admission.active });
+        // Línea explícita de ocupado: el cliente reintenta solo ante ella. Se drena la petición que llegue después.
+        socket.resume();
+        socket.end(`${JSON.stringify({ protocolVersion: 1, slot: "busy" })}\n`);
+        return false;
+      }
+      slot = { kind, acquiredAt: performance.now() };
+      writeSlotLog({ type: "runtime_coordinator_slot", event: "acquired", active: admission.active });
+      return true;
+    };
+    // Con un slot se decide al conectar, sin leer la petición. Con dos hay que leerla para saber si admite compañía.
+    if (maxConcurrentJobs === 1 && !acquireSlot("exclusive")) return;
     clients.add(socket);
     handleRequest(
       socket,
@@ -153,15 +164,18 @@ export async function listenRuntimeCoordinator(
       executionTimeoutMs,
       writeTrace,
       options.registerPublicAuditCaptureRendezvous,
+      maxConcurrentJobs === 1 ? () => true : (requestText) => acquireSlot(publicAuditV2RequestKind(requestText)),
       () => {
-        activeJobs -= 1;
         clients.delete(socket);
+        if (!slot) return;
+        admission.release(slot.kind);
         writeSlotLog({
           type: "runtime_coordinator_slot",
           event: "released",
-          active: activeJobs,
-          heldMs: Math.round(performance.now() - slotAcquiredAt),
+          active: admission.active,
+          heldMs: Math.round(performance.now() - slot.acquiredAt),
         });
+        slot = undefined;
       },
     );
   });
@@ -206,6 +220,7 @@ function handleRequest(
   executionTimeoutMs: number,
   writeTrace: RuntimeCoordinatorTraceWriter,
   registerPublicAuditCaptureRendezvous: RuntimeCoordinatorServerOptions["registerPublicAuditCaptureRendezvous"],
+  admit: (requestText: string) => boolean,
   onClose: () => void,
 ): void {
   let receivedBytes = 0;
@@ -300,6 +315,10 @@ function handleRequest(
     dispatched = true;
     clearTimeout(timeout);
     const requestText = Buffer.concat(chunks).toString("utf8");
+    if (!admit(requestText)) {
+      executionSettled = true;
+      return;
+    }
     const observeV2Browser = runner.observePublicAuditV2Browser?.bind(runner);
     if (observeV2Browser && isPublicAuditV2BrowserRequestText(requestText)) {
       dispatchPublicAuditV2BrowserRequest({

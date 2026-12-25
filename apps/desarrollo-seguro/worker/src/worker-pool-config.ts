@@ -6,6 +6,7 @@ import {
   readScanWorkerDatabaseUrl,
   resolveScanWorkerConfiguration,
 } from "./worker-configuration.js";
+import { resolvePublicAuditV2Concurrency } from "./public-audit-v2-concurrency.js";
 
 const DATABASE_TLS_CA_FILE = "DS_WORKER_DATABASE_TLS_CA_FILE";
 const DATABASE_TLS_REQUIRED = "DS_WORKER_DATABASE_TLS_REQUIRED";
@@ -27,7 +28,8 @@ export function resolveScanWorkerPoolConfig(
 
   const poolConfig: PoolConfig = {
     connectionString: readScanWorkerDatabaseUrl(configuration.databaseUrlFile),
-    max: 1,
+    // Una conexión por análisis: el latido de uno no espera a la publicación del otro.
+    max: resolvePublicAuditV2Concurrency(environment),
     connectionTimeoutMillis: 5_000,
     idleTimeoutMillis: 10_000,
     application_name: "desarrollo-seguro-worker",

@@ -39,6 +39,15 @@ export function isPublicAuditV2BrowserRequestText(text: string): boolean {
 }
 
 /**
+ * Con dos slots, solo una observación de navegador que no mide rendimiento admite otra al lado. La medición, las
+ * sondas de red y V1 se ejecutan solas para que la carga ajena no cambie sus cifras.
+ */
+export function publicAuditV2RequestKind(text: string): "shared" | "exclusive" {
+  if (!isPublicAuditV2BrowserRequestText(text)) return "exclusive";
+  return (JSON.parse(text) as { performance?: unknown }).performance === undefined ? "shared" : "exclusive";
+}
+
+/**
  * Frontera de confianza del paso 2a: el coordinador solo ejecuta `afterReject` si su propia bandera
  * `DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED` está activa. Con la bandera apagada responde con un fallo cerrado
  * y no llega a abrir ningún recurso Docker.

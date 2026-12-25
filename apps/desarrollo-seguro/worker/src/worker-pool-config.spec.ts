@@ -30,6 +30,13 @@ describe("resolveScanWorkerPoolConfig", () => {
     });
   });
 
+  it("gives each concurrent public audit its own connection", () => {
+    temporaryDirectory = mkdtempSync(join(tmpdir(), "ds-worker-pool-"));
+    const settings = createSettings(temporaryDirectory);
+
+    expect(resolveScanWorkerPoolConfig({ ...settings.environment, DS_PUBLIC_AUDIT_V2_CONCURRENCY: "2" }).max).toBe(2);
+  });
+
   it("requires a CA-verified TLS connection in production", () => {
     temporaryDirectory = mkdtempSync(join(tmpdir(), "ds-worker-pool-"));
     const settings = createSettings(temporaryDirectory);

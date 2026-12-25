@@ -12,6 +12,7 @@ import {
   resolveRuntimeCoordinatorConfiguration,
   type RuntimeCoordinatorConfiguration,
 } from "./runtime-coordinator-configuration.js";
+import { resolvePublicAuditV2Concurrency } from "./public-audit-v2-concurrency.js";
 import { resolvePublicAuditV2TrackerCaptureEnabled } from "./privacy-tracker-capture-config.js";
 import {
   resolvePublicAuditV2BrowserCookielessEnabled,
@@ -41,6 +42,7 @@ export async function startRuntimeCoordinator(
   const cookielessEnabled = resolvePublicAuditV2BrowserCookielessEnabled(environment);
   const trackerCaptureEnabled = resolvePublicAuditV2TrackerCaptureEnabled(environment);
   const consentLocatorV2Enabled = resolvePublicAuditV2ConsentLocatorV2Enabled(environment);
+  const maxConcurrentJobs = resolvePublicAuditV2Concurrency(environment);
   const runner = dependencies.createRunner?.(configuration)
     ?? createDefaultRuntimeCoordinatorRunner(configuration, browserEnabled, rejectEnabled, cookielessEnabled, trackerCaptureEnabled, consentLocatorV2Enabled);
   const listen = dependencies.listen ?? listenRuntimeCoordinator;
@@ -49,6 +51,7 @@ export async function startRuntimeCoordinator(
       socketPath: configuration.socketPath,
       socketUid: configuration.socketUid,
       socketGid: configuration.socketGid,
+      ...(maxConcurrentJobs === 1 ? {} : { maxConcurrentJobs }),
     },
     runner,
   );

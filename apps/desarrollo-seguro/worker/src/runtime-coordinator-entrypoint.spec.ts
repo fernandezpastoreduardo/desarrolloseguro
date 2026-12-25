@@ -60,6 +60,23 @@ describe("startRuntimeCoordinator", () => {
     );
   });
 
+  it("opens a second slot only with DS_PUBLIC_AUDIT_V2_CONCURRENCY=2 and rejects other values", async () => {
+    const runner: RuntimeCoordinatorRunner = { execute: vi.fn() };
+    const listen = vi.fn(async () => ({ close: vi.fn(async () => undefined) }));
+
+    await startRuntimeCoordinator(
+      { ...ENVIRONMENT, DS_PUBLIC_AUDIT_V2_CONCURRENCY: "2" },
+      { createRunner: () => runner, listen },
+    );
+    expect(listen).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ maxConcurrentJobs: 2 }), runner);
+
+    await expect(startRuntimeCoordinator(
+      { ...ENVIRONMENT, DS_PUBLIC_AUDIT_V2_CONCURRENCY: "3" },
+      { createRunner: () => runner, listen },
+    )).rejects.toThrow("public_audit_v2_concurrency_invalid");
+    expect(listen).toHaveBeenCalledOnce();
+  });
+
   it("rejects invalid runtime configuration before opening the socket", async () => {
     const listen = vi.fn();
 

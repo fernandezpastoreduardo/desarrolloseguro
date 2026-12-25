@@ -89,3 +89,11 @@ docker compose -f compose.production.yaml down
 ```
 
 No hay despliegue automático desde CI. Antes de operar un entorno público, prepara y revisa certificados, secretos, proxy, copias de seguridad, monitorización y recuperación.
+
+## Dos análisis a la vez (apagado)
+
+`DS_PUBLIC_AUDIT_V2_CONCURRENCY` vale `1` por defecto. Con `2`, el worker lleva dos análisis y el coordinador deja
+coincidir como mucho dos observaciones de navegador; la medición de rendimiento, la sonda de red y la V1 se ejecutan
+solas. Antes de encenderlo, mide en el VPS memoria, CPU y procesos del coordinador
+([especificación](../agentic-guidelines/desarrollo-seguro/public-audit-v2-concurrency.md)). El worker y el
+coordinador leen la misma variable: recrea los dos servicios al cambiarla.

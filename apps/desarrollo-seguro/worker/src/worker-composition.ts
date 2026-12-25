@@ -17,6 +17,7 @@ import { selectPublicAuditV2ProcessorFactory } from "./public-audit-v2-processor
 import { createPublicAuditV2QueueConsumer } from "./public-audit-v2-queue-consumer.js";
 import { createJsonLinePublicAuditV2Diagnostic } from "./public-audit-v2-diagnostic-telemetry.js";
 import { resolvePublicAuditV2WorkerEnabled } from "./public-audit-v2-worker-config.js";
+import { publicAuditV2WaitLimits, resolvePublicAuditV2Concurrency } from "./public-audit-v2-concurrency.js";
 import {
   resolvePublicAuditV2BrowserCookielessEnabled,
   resolvePublicAuditV2BrowserEnabled,
@@ -32,6 +33,8 @@ export function createScanWorker(
   resolvePublicAuditV2BrowserEnabled(environment);
   resolvePublicAuditV2BrowserRejectEnabled(environment);
   resolvePublicAuditV2BrowserCookielessEnabled(environment);
+  const { busyRetryBudgetMs } = publicAuditV2WaitLimits(resolvePublicAuditV2Concurrency(environment));
+  const busyRetry = busyRetryBudgetMs === undefined ? {} : { busyRetryBudgetMs };
   const configuration = resolveScanWorkerConfiguration(environment);
   const pool = new Pool(resolveScanWorkerPoolConfig(environment));
   const store = new PostgresScanStore(pool);
@@ -40,6 +43,7 @@ export function createScanWorker(
     socketPath: configuration.coordinatorSocketPath,
     expectedSocketUid: configuration.coordinatorUid,
     expectedSocketGid: configuration.coordinatorGid,
+    ...busyRetry,
   });
   const publicAuditV2Consumer = createPublicAuditV2QueueConsumer(environment, {
     pool,
@@ -49,6 +53,7 @@ export function createScanWorker(
         socketPath: configuration.coordinatorSocketPath,
         expectedSocketUid: configuration.coordinatorUid,
         expectedSocketGid: configuration.coordinatorGid,
+        ...busyRetry,
       },
     }),
     loopOptions: { onDiagnostic: createJsonLinePublicAuditV2Diagnostic(writeTelemetry) },
