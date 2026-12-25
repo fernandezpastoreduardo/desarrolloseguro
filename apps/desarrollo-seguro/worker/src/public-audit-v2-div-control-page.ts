@@ -5,6 +5,7 @@ import {
   readDivRejectControlFacts,
   type DivRejectControlTarget,
 } from "./public-audit-v2-div-control-reader.js";
+import { withClosedShadowFallback } from "./public-audit-v2-closed-shadow-control.js";
 import { isDivRejectControlCandidate } from "./public-audit-v2-div-control-decision.js";
 import type { PublicAuditV2Viewport } from "./public-audit-v2-consent-reject-visibility.js";
 
@@ -19,13 +20,17 @@ export type DivAwareConsentControlPageInput = {
   viewport: () => PublicAuditV2Viewport | null;
   /** Candidatos sin rol de la última captura. Se consultan en cada localización, así que siempre son los vigentes. */
   targets: () => ReadonlyArray<DivRejectControlTarget>;
+  /** Nodo del control elegido en la última captura, por si está en un shadow root cerrado (fuera del localizador por rol). */
+  selectedBackendNodeId: () => number | null;
 };
 
 export function createDivAwareConsentControlPage(input: DivAwareConsentControlPageInput): PublicAuditConsentControlPageV1 {
   return {
     getByRole(role, options) {
       const target = role === "button" ? input.targets().find((item) => item.label === options.name) : undefined;
-      if (target === undefined) return input.page.getByRole(role, options);
+      if (target === undefined) {
+        return withClosedShadowFallback(input.page.getByRole(role, options), input);
+      }
       return divLocator(input, target);
     },
   };

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PERFORMANCE_PARTIAL_COPY } from "./performance-copy.js";
 
 // Este paquete no declara tipos de Node: se tipa a mano lo mínimo de node:fs. Vitest se ejecuta desde apps/desarrollo-seguro/web.
 interface NodeFs {
@@ -18,12 +19,12 @@ function sectionBody(): string {
 }
 
 describe("lista de textos a comprobar por el abogado: bloque de rendimiento", () => {
-  it("la sección existe y declara que no quedan textos pendientes (dictamen n.º 18)", () => {
-    expect(sectionBody()).toBe("Sin textos pendientes: aprobados por el dictamen n.º 18.");
-  });
-
-  it("la sección no tiene filas de tabla: todo texto pendiente tendría que listarse con su Id", () => {
-    expect(sectionBody()).not.toMatch(/^\|/mu);
+  it("la sección lista con su Id los textos de la medición parcial, pendientes del abogado", () => {
+    const rows = sectionBody().split("\n").filter((line) => line.startsWith("| PERF3-"));
+    expect(rows.map((row) => row.split("|")[1]?.trim())).toEqual(["PERF3-1", "PERF3-2", "PERF3-3"]);
+    expect(rows[0]).toContain(PERFORMANCE_PARTIAL_COPY.cause);
+    expect(rows[1]).toContain(PERFORMANCE_PARTIAL_COPY.atLeast);
+    expect(rows[2]).toContain(PERFORMANCE_PARTIAL_COPY.evidenceStatus);
   });
 
   it("el código ya no conserva textos provisionales del bloque", () => {

@@ -19,6 +19,7 @@ export const PUBLIC_AUDIT_PERFORMANCE_STATUSES_V1 = [
   "measured",
   "not_measured_budget",
   "not_measured_failed",
+  "measured_partial",
 ] as const;
 export type PublicAuditPerformanceStatusV1 = (typeof PUBLIC_AUDIT_PERFORMANCE_STATUSES_V1)[number];
 
@@ -32,7 +33,21 @@ export const PUBLIC_AUDIT_PERFORMANCE_METRIC_KEYS_V1 = [
 ] as const;
 export type PublicAuditPerformanceMetricKeyV1 = (typeof PUBLIC_AUDIT_PERFORMANCE_METRIC_KEYS_V1)[number];
 
-/** Valores de P4. Cada métrica es número cuando la medición es `measured` y `null` en cualquier `not_measured_*`. */
+/**
+ * En una fila `measured_partial` (corte por tiempo) estas métricas son cotas inferiores: el valor final es igual o mayor.
+ * El resto (FCP y TTFB) ya es definitivo cuando existe.
+ */
+export const PUBLIC_AUDIT_PERFORMANCE_PARTIAL_LOWER_BOUND_KEYS_V1 = [
+  "lcpMs",
+  "cls",
+  "tbtMs",
+  "transferBytes",
+] as const satisfies readonly PublicAuditPerformanceMetricKeyV1[];
+
+/**
+ * Valores de P4. Cada métrica es número cuando la medición es `measured` y `null` en cualquier `not_measured_*`.
+ * En `measured_partial` hay siempre FCP, LCP y CLS; TBT, TTFB y peso pueden ser `null`.
+ */
 export type PublicAuditPerformanceMetricsV1 = Record<PublicAuditPerformanceMetricKeyV1, number | null>;
 
 type PublicAuditPerformanceMeasurementBaseV1 = {
@@ -49,8 +64,15 @@ export type PublicAuditMeasuredPerformanceV1 = PublicAuditPerformanceMeasurement
   score: number;
 };
 
+/** Corte por tiempo con FCP, LCP y CLS ya observados: se muestra y no puntúa. */
+export type PublicAuditPartialPerformanceV1 = PublicAuditPerformanceMeasurementBaseV1 & {
+  status: "measured_partial";
+  metrics: PublicAuditPerformanceMetricsV1 & { fcpMs: number; lcpMs: number; cls: number };
+  score: null;
+};
+
 export type PublicAuditNotMeasuredPerformanceV1 = PublicAuditPerformanceMeasurementBaseV1 & {
-  status: Exclude<PublicAuditPerformanceStatusV1, "measured">;
+  status: Exclude<PublicAuditPerformanceStatusV1, "measured" | "measured_partial">;
   metrics: Record<PublicAuditPerformanceMetricKeyV1, null>;
   score: null;
 };
@@ -58,4 +80,5 @@ export type PublicAuditNotMeasuredPerformanceV1 = PublicAuditPerformanceMeasurem
 /** Fila `performance_measurement` de un perfil dentro del informe V2 (P7). */
 export type PublicAuditPerformanceMeasurementV1 =
   | PublicAuditMeasuredPerformanceV1
+  | PublicAuditPartialPerformanceV1
   | PublicAuditNotMeasuredPerformanceV1;

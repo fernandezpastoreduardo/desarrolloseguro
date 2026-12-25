@@ -1,9 +1,10 @@
-import type {
-  PublicAuditPerformanceMeasurementV1,
-  PublicAuditPerformanceMetricKeyV1,
-  PublicAuditPerformanceProfileV1,
+import {
+  PUBLIC_AUDIT_PERFORMANCE_PARTIAL_LOWER_BOUND_KEYS_V1,
+  type PublicAuditPerformanceMeasurementV1,
+  type PublicAuditPerformanceMetricKeyV1,
+  type PublicAuditPerformanceProfileV1,
 } from "@desarrolloseguro/core/public-audit-performance-measurement-v1";
-import { PERFORMANCE_COPY, PERFORMANCE_APPROVED_COPY, PERFORMANCE_TECHNICAL_COPY } from "../../copy/performance-copy.js";
+import { PERFORMANCE_COPY, PERFORMANCE_APPROVED_COPY, PERFORMANCE_PARTIAL_COPY, PERFORMANCE_TECHNICAL_COPY } from "../../copy/performance-copy.js";
 import { REPORT_STATE_COPY, type ReportStateId } from "../../copy/report-state-copy.js";
 import type { PublicAuditReport } from "../report-block.js";
 import { PERFORMANCE_METRIC_MEANING, PERFORMANCE_RATING_LABELS } from "../../copy/performance-rating-copy.js";
@@ -26,16 +27,18 @@ const METRIC_LABEL: Readonly<Record<PublicAuditPerformanceMetricKeyV1, string>> 
 };
 
 export type PerformanceTile =
-  | { key: PublicAuditPerformanceMetricKeyV1; label: string; state: "measured"; value: string; unit: string; assessment: { label: string; tone: PerformanceRating } | null; hint: string }
+  | { key: PublicAuditPerformanceMetricKeyV1; label: string; state: "measured"; value: string; unit: string; assessment: { label: string; tone: PerformanceRating } | null; hint: string; qualifier: string | null }
   | { key: PublicAuditPerformanceMetricKeyV1; label: string; state: "not-measured" };
 
 export type PerformanceProfile = {
   profile: PublicAuditPerformanceProfileV1;
   name: string;
-  state: Extract<ReportStateId, "measured" | "not-measured">;
+  state: Extract<ReportStateId, "measured" | "incomplete" | "not-measured">;
   throttling: string;
   /** Causa llana de un perfil no medido; `null` si se midió. */
   cause: string | null;
+  /** Explicación de una medición parcial; `null` en el resto. */
+  partialNote: string | null;
   tiles: PerformanceTile[];
 };
 
@@ -65,18 +68,33 @@ function formatMetric(key: PublicAuditPerformanceMetricKeyV1, value: number): Fo
 function buildTile(row: PublicAuditPerformanceMeasurementV1, key: PublicAuditPerformanceMetricKeyV1): PerformanceTile {
   const label = METRIC_LABEL[key];
   const value = row.metrics[key];
-  if (row.status !== "measured" || value === null) return { key, label, state: "not-measured" };
+  if (value === null) return { key, label, state: "not-measured" };
   const formatted = formatMetric(key, value);
-  const rating = ratePerformanceMetric(key, value);
+  const qualifier = qualifierOf(row, key);
+  // Una cifra parcial («al menos») es una cota inferior: no se valora como buena ni mala.
+  const rating = qualifier === null ? ratePerformanceMetric(key, value) : null;
   return {
-    key, label, state: "measured", value: formatted.value, unit: formatted.unit,
+    key, label, state: "measured", value: formatted.value, unit: formatted.unit, qualifier,
     assessment: rating === null ? null : { label: PERFORMANCE_RATING_LABELS[rating], tone: rating },
     hint: PERFORMANCE_METRIC_MEANING[key],
   };
 }
 
+/** «al menos» en las cifras de una medición parcial que solo son cotas inferiores. */
+function qualifierOf(row: PublicAuditPerformanceMeasurementV1, key: PublicAuditPerformanceMetricKeyV1): string | null {
+  const lowerBounds: readonly PublicAuditPerformanceMetricKeyV1[] = PUBLIC_AUDIT_PERFORMANCE_PARTIAL_LOWER_BOUND_KEYS_V1;
+  return row.status === "measured_partial" && lowerBounds.includes(key) ? PERFORMANCE_PARTIAL_COPY.atLeast : null;
+}
+
+const PROFILE_STATE: Readonly<Record<PublicAuditPerformanceMeasurementV1["status"], PerformanceProfile["state"]>> = {
+  measured: "measured",
+  measured_partial: "incomplete",
+  not_measured_budget: "not-measured",
+  not_measured_failed: "not-measured",
+};
+
 function causeOf(row: PublicAuditPerformanceMeasurementV1): string | null {
-  if (row.status === "measured") return null;
+  if (row.status === "measured" || row.status === "measured_partial") return null;
   return row.status === "not_measured_budget" ? PERFORMANCE_APPROVED_COPY.causeBudget : PERFORMANCE_APPROVED_COPY.causeFailed;
 }
 
@@ -88,16 +106,17 @@ function buildProfile(row: PublicAuditPerformanceMeasurementV1): PerformanceProf
   return {
     profile: row.profile,
     name: PERFORMANCE_COPY.profiles[row.profile],
-    state: row.status === "measured" ? "measured" : "not-measured",
+    state: PROFILE_STATE[row.status],
     throttling: throttlingOf(row),
     cause: causeOf(row),
+    partialNote: row.status === "measured_partial" ? PERFORMANCE_PARTIAL_COPY.cause : null,
     tiles: METRIC_ORDER.map((key) => buildTile(row, key)),
   };
 }
 
 function blockState(rows: readonly PublicAuditPerformanceMeasurementV1[]): PerformanceModel["state"] {
   const measured = rows.filter((row) => row.status === "measured").length;
-  if (measured === 0) return "not-measured";
+  if (measured === 0 && rows.every((row) => row.status !== "measured_partial")) return "not-measured";
   return measured === PROFILE_ORDER.length ? "measured" : "incomplete";
 }
 
@@ -109,9 +128,13 @@ function buildTechnicalRows(rows: readonly PublicAuditPerformanceMeasurementV1[]
   const field = (label: string, read: (row: PublicAuditPerformanceMeasurementV1) => number | string | null, note: string | null = null) =>
     ({ label, note, values: rows.map((row) => raw(read(row))) });
   return [
-    field(PERFORMANCE_TECHNICAL_COPY.state, (row) => REPORT_STATE_COPY[row.status === "measured" ? "measured" : "not-measured"].label),
+    field(PERFORMANCE_TECHNICAL_COPY.state, (row) => REPORT_STATE_COPY[PROFILE_STATE[row.status]].label),
     field(PERFORMANCE_TECHNICAL_COPY.throttling, (row) => throttlingOf(row)),
-    ...METRIC_ORDER.map((key) => field(METRIC_LABEL[key], (row) => row.metrics[key])),
+    ...METRIC_ORDER.map((key) => field(METRIC_LABEL[key], (row) => {
+      const value = row.metrics[key];
+      const qualifier = qualifierOf(row, key);
+      return value === null || qualifier === null ? value : `${qualifier} ${value}`;
+    })),
     field(PERFORMANCE_APPROVED_COPY.scoreLabel, (row) => row.score, PERFORMANCE_APPROVED_COPY.scoreNote),
     field(PERFORMANCE_TECHNICAL_COPY.scoringVersion, (row) => row.scoringVersion),
     field(PERFORMANCE_TECHNICAL_COPY.observedAt, (row) => row.observedAt),

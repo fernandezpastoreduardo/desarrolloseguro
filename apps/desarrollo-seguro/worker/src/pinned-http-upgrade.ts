@@ -274,7 +274,7 @@ function makeHttpRequest(input: MakeHttpRequestInput): Promise<HttpResult> {
             finish(new Error("response_size_limit_exceeded"));
           }
         });
-        response.once("error", () => finish(new Error("http_request_failed")));
+        response.on("error", () => finish(new Error("http_request_failed")));
         response.once("end", () =>
           finish(undefined, {
             statusCode,
@@ -296,7 +296,7 @@ function makeHttpRequest(input: MakeHttpRequestInput): Promise<HttpResult> {
       return;
     }
 
-    activeRequest.once("error", () => finish(new Error("http_request_failed")));
+    activeRequest.on("error", () => finish(new Error("http_request_failed")));
     if (input.signal.aborted) {
       abortRequest();
       return;

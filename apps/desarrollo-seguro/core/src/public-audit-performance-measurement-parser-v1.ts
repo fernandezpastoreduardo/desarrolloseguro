@@ -4,11 +4,13 @@ import {
   PUBLIC_AUDIT_PERFORMANCE_SCORING_VERSION_V1,
   PUBLIC_AUDIT_PERFORMANCE_STATUSES_V1,
   type PublicAuditMeasuredPerformanceV1,
+  type PublicAuditPartialPerformanceV1,
   type PublicAuditPerformanceMeasurementV1,
   type PublicAuditPerformanceMetricKeyV1,
 } from "./public-audit-performance-measurement-v1.js";
 import {
   PUBLIC_AUDIT_PERFORMANCE_METRIC_RANGES_V1,
+  PUBLIC_AUDIT_PERFORMANCE_PARTIAL_TIME_MAX_MS_V1,
   PUBLIC_AUDIT_PERFORMANCE_SCORE_RANGE_V1,
   PUBLIC_AUDIT_PERFORMANCE_THROTTLING_BY_PROFILE_V1,
 } from "./public-audit-performance-measurement-limits-v1.js";
@@ -66,6 +68,11 @@ export function parsePublicAuditPerformanceMeasurementV1(
     return { ...base, status, metrics: readMeasuredMetrics(metrics), score };
   }
 
+  if (status === "measured_partial") {
+    if (score !== null) invalid();
+    return { ...base, status, metrics: readPartialMetrics(metrics), score: null };
+  }
+
   // not_measured_budget y not_measured_failed no llevan valores ni puntuación (P5; decisión 7 de la spec de dimensiones).
   if (score !== null || !PUBLIC_AUDIT_PERFORMANCE_METRIC_KEYS_V1.every((key) => metrics[key] === null)) invalid();
   return { ...base, status, metrics: emptyMetrics(), score: null };
@@ -93,6 +100,21 @@ function readMeasuredMetrics(metrics: Record<string, unknown>): PublicAuditMeasu
     result[key] = value;
   }
   return result;
+}
+
+/** FCP, LCP y CLS obligatorios; el resto, valor o `null`. Los tiempos admiten hasta el corte más la lectura. */
+function readPartialMetrics(metrics: Record<string, unknown>): PublicAuditPartialPerformanceV1["metrics"] {
+  const result = emptyMetrics() as Record<PublicAuditPerformanceMetricKeyV1, number | null>;
+  for (const key of PUBLIC_AUDIT_PERFORMANCE_METRIC_KEYS_V1) {
+    const value = metrics[key];
+    const required = key === "fcpMs" || key === "lcpMs" || key === "cls";
+    if (value === null && !required) continue;
+    const range = PUBLIC_AUDIT_PERFORMANCE_METRIC_RANGES_V1[key];
+    const maximum = key.endsWith("Ms") ? PUBLIC_AUDIT_PERFORMANCE_PARTIAL_TIME_MAX_MS_V1 : range.maximum;
+    if (!isPerformanceMetricValue(value, { ...range, maximum })) invalid();
+    result[key] = value;
+  }
+  return result as PublicAuditPartialPerformanceV1["metrics"];
 }
 
 function emptyMetrics(): Record<PublicAuditPerformanceMetricKeyV1, null> {
