@@ -1,3 +1,4 @@
+import { isPublicAuditAttemptedCategoriesV1 } from "@desarrolloseguro/core";
 import { parsePublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import {
   PUBLIC_AUDIT_V2_COOKIELESS_COMPLETED_PROOFS,
@@ -467,9 +468,11 @@ function isStorageEntry(value: unknown): boolean {
 
 function isThirdPartyRequest(value: unknown): boolean {
   if (!isRecord(value)) return false;
-  const endpointKeys = Object.hasOwn(value, "documentedEndpoint") ? ["documentedEndpoint"] : [];
+  const endpointKeys = ["documentedEndpoint", "attemptedCategories"].filter((key) => Object.hasOwn(value, key));
   return hasExactKeys(value, [...THIRD_PARTY_KEYS, ...endpointKeys]) &&
-    (endpointKeys.length === 0 || value.documentedEndpoint === "clarity_collect") &&
+    (value.documentedEndpoint === undefined || value.documentedEndpoint === "clarity_collect") &&
+    (!Object.hasOwn(value, "attemptedCategories") ||
+      isPublicAuditAttemptedCategoriesV1(value.attemptedCategories, value.documentedEndpoint)) &&
     isHostname(value.hostname) && typeof value.resourceType === "string" && RESOURCE_TYPE_PATTERN.test(value.resourceType) &&
     (value.statusCode === null || (Number.isInteger(value.statusCode) && (value.statusCode as number) >= 100 && (value.statusCode as number) <= 599)) &&
     OUTCOME_VALUES.includes(value.outcome) && typeof value.hasIdentifierParam === "boolean";

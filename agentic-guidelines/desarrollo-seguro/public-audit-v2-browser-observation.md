@@ -95,6 +95,7 @@ Criterios de aceptación:
 - Duplicados: `(name, domain)` en cookies y `(storageKind, keyName, hostname)` en almacenamiento se conservan una vez, la primera. Las repeticiones cuentan en `discardedEntries`.
 - Redirección: las peticiones al host final de la portada no cuentan como terceros (se descartan y cuentan en `discardedEntries`). Las cookies de ese host no se atribuyen como primera parte. Solo producen falsos negativos, nunca acusaciones.
 - Ventanas emergentes abiertas por la portada se cierran; el contexto no admite descargas y bloquea service workers.
+- Excepción de registro (dictamen 49): el POST abortado a `clarity.ms/collect` se lista como intento (`blocked`), con las categorías de su cuerpo; ver [`public-audit-v2-session-replay-request-evidence.md`](public-audit-v2-session-replay-request-evidence.md).
 - La puerta bloquea también las peticiones no GET/HEAD de la portada (por ejemplo, balizas POST al cargar). Esto puede dejar recursos sin cargar y se registra como bloqueado; es preferible a permitirlas sin observar.
 - La validación de IP privadas por salto (redirecciones, rebinding, IPv6) corresponde al proxy de egreso y se prueba en la tarea W2.
 - El timeout de lanzamiento del navegador es el tiempo restante de la observación (`timeoutMs`).

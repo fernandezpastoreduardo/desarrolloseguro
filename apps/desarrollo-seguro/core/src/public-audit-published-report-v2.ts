@@ -904,7 +904,7 @@ function validateMeasurementEvidence(row: Record<string, unknown>): void {
   const keys = typeKeys[String(row.kind)];
   const optionalKeys = row.kind === "tls" ? [...PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOL_FIELDS_V1]
     : row.kind === "headers" ? [...PUBLIC_AUDIT_HEADER_PRESENCE_KEYS_V1]
-      : row.kind === "third_party_request" ? ["documentedEndpoint"] : [];
+      : row.kind === "third_party_request" ? ["documentedEndpoint", "attemptedCategories"] : [];
   if (!keys || !hasExactKeys(row, [...base, ...keys], optionalKeys) || !["reject", "accept_withdraw"].includes(String(row.branch)) ||
       row.kind === "tls" && optionalKeys.some((key) => Object.hasOwn(row, key) && typeof row[key] !== "boolean") ||
       row.kind === "headers" && optionalKeys.some((key) => Object.hasOwn(row, key)) && !isPublicAuditHeaderPresenceV1(row) ||

@@ -12,6 +12,7 @@ import {
   PUBLIC_AUDIT_THIRD_PARTY_OUTCOMES_V2,
   PUBLIC_AUDIT_WEB_STORAGE_KINDS_V2,
   type PublicAuditDocumentedEndpointV1,
+  type PublicAuditAttemptedCategoryV1,
 } from "./public-audit-browser-before-choice-facts-v2.js";
 import {
   PUBLIC_AUDIT_TRACKER_RECOGNITION_KEYS_V2,
@@ -64,6 +65,7 @@ export type PublicAuditThirdPartyRequestEvidenceV1 = EvidenceBaseV1 & {
   outcome: (typeof PUBLIC_AUDIT_THIRD_PARTY_OUTCOMES_V2)[number];
   hasIdentifierParam: boolean;
   documentedEndpoint?: PublicAuditDocumentedEndpointV1;
+  attemptedCategories?: PublicAuditAttemptedCategoryV1[];
   recognition: PublicAuditTrackerRecognitionV2 | null;
 };
 
@@ -126,6 +128,7 @@ export function indexPublicAuditBrowserBeforeChoiceFactsV1(
         hostname: fact.hostname, resourceType: fact.resourceType,
         statusCode: fact.statusCode, outcome: fact.outcome, hasIdentifierParam: fact.hasIdentifierParam,
         ...(fact.documentedEndpoint !== undefined ? { documentedEndpoint: fact.documentedEndpoint } : {}),
+        ...(fact.attemptedCategories !== undefined ? { attemptedCategories: fact.attemptedCategories } : {}),
         recognition: fact.recognition,
       });
     }
@@ -144,8 +147,8 @@ export function parsePublicAuditBrowserBeforeChoiceEvidenceV1(
   if (!isOneOf(PUBLIC_AUDIT_BROWSER_BEFORE_CHOICE_EVIDENCE_KINDS_V1, input.kind)) invalid();
   const kind = input.kind;
   if (!isPublicAuditBrowserEvidencePhaseCheckpointV1(input.phase, input.checkpoint)) invalid();
-  const optionalKeys = kind === "third_party_request" && Object.hasOwn(input, "documentedEndpoint")
-    ? ["documentedEndpoint"] : [];
+  const optionalKeys = kind === "third_party_request"
+    ? ["documentedEndpoint", "attemptedCategories"].filter((key) => Object.hasOwn(input, key)) : [];
   const keys = [...BASE_KEYS, ...FIELD_KEYS[kind], ...optionalKeys];
   if (!hasExactKeys(input, keys) || typeof input.evidenceRef !== "string") invalid();
   // A recognition is an object: an exact key set is checked first, then compared field by field with the fact.
@@ -154,7 +157,9 @@ export function parsePublicAuditBrowserBeforeChoiceEvidenceV1(
     const rowRecord = row as unknown as Record<string, unknown>;
     return Object.keys(rowRecord).every((key) => key === "recognition"
       ? sameRecognition(rowRecord.recognition as PublicAuditTrackerRecognitionV2 | null, input.recognition)
-      : rowRecord[key] === input[key]);
+      : key === "attemptedCategories"
+        ? JSON.stringify(rowRecord[key]) === JSON.stringify(input[key])
+        : rowRecord[key] === input[key]);
   });
   if (!matched) invalid();
   const copy: Record<string, unknown> = {};

@@ -41,7 +41,11 @@ class FakeRequest {
     private readonly type = "script",
     private readonly bytes = 0,
     private readonly verb = "GET",
+    private readonly body: Buffer | null = null,
   ) {}
+  postDataBuffer(): Buffer | null {
+    return this.body;
+  }
   url(): string {
     return this.address;
   }
@@ -676,6 +680,27 @@ describe("observePublicAuditV2BeforeChoice", () => {
       { hostname: "cdn.example.net", resourceType: "script", statusCode: null, outcome: "pending", hasIdentifierParam: false },
     ]);
     expect(result.discardedEntries).toBe(2);
+  });
+
+  it.each(["before", "after"])("keeps the blocked Clarity upload as an attempt, blocked %s the request event", async (order) => {
+    const body = Buffer.from(JSON.stringify({ e: ["0.8.0", 1, 0, 0, "p", SECRET_QUERY, "s1", 1, 1, 0, 0, ""], a: [] }));
+    const upload = new FakeRequest("https://k.clarity.ms/collect", "xhr", 0, "POST", body);
+    const routes: FakeRoute[] = [];
+    const harness = createHarness({
+      onGoto: async (page) => {
+        if (order === "after") page.emit("request", upload);
+        routes.push(await harness.intercept(upload));
+        if (order === "before") page.emit("request", upload);
+        page.emit("requestfailed", upload);
+      },
+    });
+    const result = await observe(harness);
+    expect(routes[0]?.outcomes).toEqual(["abort:blockedbyclient"]);
+    expect(result.thirdPartyRequests).toEqual([{
+      hostname: "k.clarity.ms", resourceType: "xhr", statusCode: null, outcome: "blocked", hasIdentifierParam: false,
+      documentedEndpoint: "clarity_collect", attemptedCategories: ["user_session_ids"],
+    }]);
+    expect(JSON.stringify(result)).not.toContain(SECRET_QUERY);
   });
 
   it("aborts blocked requests with blockedbyclient and continues the allowed ones", async () => {

@@ -204,6 +204,7 @@ function projectEvidence(
         statusCode: measurement.statusCode, outcome: measurement.outcome, hasIdentifierParam: measurement.hasIdentifierParam,
         recognition: publishedRecognition(measurement.recognition),
         ...(measurement.documentedEndpoint !== undefined ? { documentedEndpoint: measurement.documentedEndpoint } : {}),
+        ...(measurement.attemptedCategories !== undefined ? { attemptedCategories: measurement.attemptedCategories } : {}),
       };
     case "http":
       if (!isOneOf(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "OTHER"] as const, capture.method)) invalid();
@@ -275,6 +276,7 @@ function correlates(measurement: PublicAuditDeterministicEvidenceV1, row: Captur
       return row.value.resourceType === measurement.resourceType && row.value.statusCode === measurement.statusCode &&
         row.value.outcome === measurement.outcome && row.value.hasIdentifierParam === measurement.hasIdentifierParam &&
         row.value.documentedEndpoint === measurement.documentedEndpoint &&
+        JSON.stringify(row.value.attemptedCategories) === JSON.stringify(measurement.attemptedCategories) &&
         sameInternalRecognition(measurement.recognition, row.value.recognition);
   }
 }

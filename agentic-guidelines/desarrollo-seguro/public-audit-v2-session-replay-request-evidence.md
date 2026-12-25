@@ -7,7 +7,7 @@ Fuente: [`legal-dictamen-49-2026-12-25.md`](legal-dictamen-49-2026-12-25.md). Al
 | Tramo | Contenido | Estado |
 | --- | --- | --- |
 | 1 | Anotación `documentedEndpoint`, texto de reserva en el informe, texto de la política | implementado |
-| 2 | Captura y decodificación del cuerpo, categorías observadas y dos cargas | pendiente |
+| 2 | Intento bloqueado conservado, decodificación del cuerpo y categorías | implementado |
 | 3 | Control P5, versión nueva de metodología, hallazgo y literal acreditado | pendiente |
 | 4 | Evidencia cifrada, purga y exclusión de copias | pendiente |
 
@@ -18,24 +18,23 @@ Fuente: [`legal-dictamen-49-2026-12-25.md`](legal-dictamen-49-2026-12-25.md). Al
 - La sección «antes de elegir» muestra el texto de reserva si hay antes de elegir una petición completada reconocida
   como Microsoft Clarity, con o sin cookies. Una petición fallida o bloqueada no cuenta.
 
-## Bloqueo pendiente de decisión: el auditor no deja salir el envío
+## El envío se bloquea y el intento cuenta (decisión del usuario, 2026-12-25; confirmada por la central)
 
-La puerta de peticiones de la observación solo permite GET y HEAD (`privacy-browser-request-gate.ts`,
-`public-audit-v2-browser-observation.md` 5a). El envío de Clarity es un POST: se aborta (`method_blocked`) y
-`ThirdPartyRequestTracker.markBlocked` retira la fila. En consecuencia:
+«El hecho de que lo bloqueemos no quita el intento de acción ilícita.» El auditor sigue siendo de solo lectura: el
+POST se aborta. La fila se conserva como `outcome: "blocked"` con `documentedEndpoint` y, si el cuerpo se pudo leer,
+`attemptedCategories` (`page_url`, `page_title`, `browser_device`, `page_content`, `user_session_ids`). Nunca se
+publica ni se guarda en la medición ningún valor. Nunca se dice que los datos «se enviaron».
 
-- En el análisis real no hay ninguna fila de `/collect`; `documentedEndpoint` solo se anota si el envío se completa,
-  cosa que hoy no ocurre. El texto de reserva sí se muestra, por la carga completada del script (GET).
-- «Se observó el envío a Microsoft Clarity» (literal acreditado) no sería cierto: los datos no llegan a Microsoft.
+Literal acreditado **provisional** (pendiente de revisión del abogado):
 
-Opciones, sin elegir:
+> Antes de cualquier interacción con la web o con su aviso de consentimiento, la página intentó enviar a Microsoft Clarity la URL y el título de la página, datos del navegador y del dispositivo, contenido o estructura de la página e identificadores de usuario y sesión. El análisis bloqueó el envío. Este intento se produjo antes de que el usuario realizara una elección.
 
-- A. Permitir el POST a `clarity.ms` (el auditor transmite a Microsoft como un visitante). El literal vale tal cual;
-  cambia la garantía de solo lectura del auditor.
-- B. Mantener el bloqueo, leer el cuerpo de la petición abortada y describir el intento de envío. Requiere que el
-  dictamen apruebe otro literal y confirme que un intento acredita y resta.
+Matiz del dictamen 50: el -50 es una vez por hecho o control diferenciado (no por destinatario ni parámetro);
+almacenamiento y transmisión pueden concurrir sin duplicar el mismo hecho; el informe destaca hallazgos y los hechos
+observados van plegados sin contador.
 
-Los tramos 2 (cableado), 3 y 4 esperan esta decisión; la decodificación del cuerpo es común a las dos.
+Límites: un envío que Clarity haga con `sendBeacon` al cerrar la página, o después de la ventana de observación, no se
+ve. No se ha verificado contra un sitio real.
 
 ## Decisiones de la central (2026-12-25)
 

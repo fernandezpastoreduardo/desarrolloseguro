@@ -5,6 +5,7 @@ import {
   MAX_THIRD_PARTY_REQUESTS,
   type PublicAuditV2BrowserThirdPartyRequest,
 } from "./public-audit-v2-browser-observation-types.js";
+import { clarityAttemptedCategories } from "./public-audit-v2-clarity-payload.js";
 import { documentedEndpointFromUrl, hasIdentifierParam, hostnameFromUrl } from "./public-audit-v2-browser-urls.js";
 import { isChromiumHstsInternalRedirect } from "./public-audit-v2-network-response.js";
 
@@ -28,6 +29,9 @@ export type TrackedResponseListener = (response: Response, entry: PublicAuditV2B
  * Registra peticiones de terceros (hostname distinto del auditado) con metadatos mínimos, y acumula los bytes
  * recibidos para el presupuesto. No bloquea ni modifica: el bloqueo lo hace la puerta de peticiones, que avisa con
  * `markBlocked`. Nunca guarda URLs ni valores.
+ *
+ * Excepción (dictamen 49, decisión del usuario): el envío abortado a Microsoft Clarity se conserva como intento
+ * (`blocked`), con las categorías que su cuerpo intentaba transmitir. La petición no sale a la red.
  *
  * Limitación: si la portada redirige a otro host, las peticiones al host final se descartan al terminar la
  * navegación (`adoptFinalHostname`). Las cookies de ese host final no se atribuyen como primera parte: solo hay
@@ -107,11 +111,22 @@ export class ThirdPartyRequestTracker {
     if (this.blockedRequests.has(request)) return;
     this.blockedRequests.add(request);
     if (this.paused) return;
+    if (this.keepBlockedAttempt(request)) return;
     this.counter.discardedEntries += 1;
     const entry = this.byRequest.get(request);
     if (entry === undefined) return;
     this.byRequest.delete(request);
     this.items.splice(this.items.indexOf(entry), 1);
+  }
+
+  private keepBlockedAttempt(request: Request): boolean {
+    if (documentedEndpointFromUrl(request.url()).documentedEndpoint === undefined || request.method() !== "POST") return false;
+    const entry = this.byRequest.get(request) ?? this.add(request);
+    if (entry === undefined) return false;
+    entry.outcome = "blocked";
+    const attempted = clarityAttemptedCategories(request.postDataBuffer());
+    if (attempted !== null) entry.attemptedCategories = attempted;
+    return true;
   }
 
   /** Espera a que terminen los recuentos de bytes pendientes antes de decidir el presupuesto. */
@@ -136,7 +151,13 @@ export class ThirdPartyRequestTracker {
   }
 
   private onRequest(request: Request): void {
-    if (this.paused || this.overflowed || this.blockedRequests.has(request)) return;
+    if (this.paused || this.blockedRequests.has(request)) return;
+    const entry = this.add(request);
+    if (entry !== undefined) this.onTrackedRequest?.(request, entry);
+  }
+
+  private add(request: Request): PublicAuditV2BrowserThirdPartyRequest | undefined {
+    if (this.overflowed) return;
     const hostname = hostnameFromUrl(request.url());
     if (hostname === null) {
       this.counter.discardedEntries += 1;
@@ -161,7 +182,7 @@ export class ThirdPartyRequestTracker {
     };
     this.items.push(entry);
     this.byRequest.set(request, entry);
-    this.onTrackedRequest?.(request, entry);
+    return entry;
   }
 
   private onResponse(response: Response): void {
@@ -188,7 +209,7 @@ export class ThirdPartyRequestTracker {
 
   private onRequestFailed(request: Request): void {
     const entry = this.byRequest.get(request);
-    if (!entry) return;
+    if (!entry || this.blockedRequests.has(request)) return;
     entry.outcome = "failed";
   }
 

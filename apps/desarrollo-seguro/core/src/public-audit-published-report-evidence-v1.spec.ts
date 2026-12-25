@@ -28,6 +28,17 @@ describe("public audit published report evidence v1: browser before-choice types
     expect(() => parse({ ...thirdPartyRow(), documentedEndpoint: "/collect?uid=1" })).toThrow();
   });
 
+  it("keeps the attempted categories only as a closed list on the documented endpoint", () => {
+    const parse = (row: unknown) => parsePublicAuditPublishedEvidenceV1({
+      evidence: [row], dataFlows: [], recipientObservationStatus: "unknown", sourceRefs: [],
+    });
+    const upload = { ...thirdPartyRow(), documentedEndpoint: "clarity_collect", attemptedCategories: ["page_url"] };
+    expect(parse(upload).evidence[0]).toMatchObject({ attemptedCategories: ["page_url"] });
+    expect(() => parse({ ...upload, attemptedCategories: ["https://example.es/"] })).toThrow();
+    expect(() => parse({ ...upload, attemptedCategories: ["page_url", "page_url"] })).toThrow();
+    expect(() => parse({ ...thirdPartyRow(), attemptedCategories: ["page_url"] })).toThrow();
+  });
+
   it("publishes cookie and storage names but never the catalog version of a recognition", () => {
     const result = parsePublicAuditPublishedEvidenceV1({
       evidence: [cookieRow(), storageRow(), thirdPartyRow()],

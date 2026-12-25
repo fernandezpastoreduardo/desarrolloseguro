@@ -329,6 +329,7 @@ function browserEvidenceRows(
       resourceType: fact.resourceType, statusCode: fact.statusCode, outcome: fact.outcome,
       hasIdentifierParam: fact.hasIdentifierParam, recognition: fact.recognition,
       ...(fact.documentedEndpoint !== undefined ? { documentedEndpoint: fact.documentedEndpoint } : {}),
+      ...(fact.attemptedCategories !== undefined ? { attemptedCategories: fact.attemptedCategories } : {}),
     })),
   ];
 }
