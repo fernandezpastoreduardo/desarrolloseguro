@@ -55,7 +55,7 @@ describe("Literales de la etapa de consentimiento (dictamen n.º 16, A, B y C)",
 
   // El motivo de CLAVES es provisional y no tiene literal en el dictamen: se comprueba que así conste.
   it("el motivo sin dictamen se declara provisional", () => {
-    expect(CONSENT_STAGE_MOTIVE_COPY.recognized_exemption_undetermined.source).toBe("CLAVES (provisional, sin dictamen)");
+    expect(CONSENT_STAGE_MOTIVE_COPY.recognized_exemption_undetermined.source).toBe("Dictamen n.º 43 (literal recibido de la central)");
   });
 
   it.each(PUBLISHED_CONSENT_STAGE_MOTIVES_V2.filter((motive) => motive !== "recognized_exemption_undetermined"))("%s: cada párrafo aparece literal en el dictamen y su fuente está indicada", (motive) => {

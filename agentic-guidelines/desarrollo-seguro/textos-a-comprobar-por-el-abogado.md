@@ -262,12 +262,17 @@ PROVISIONALES, sin dictamen. En la etapa de consentimiento, tras el texto del mo
 - (dictamen 12, 1.b con «preferencias») «Según la información publicada por el titular del sitio web, esta tecnología tiene una finalidad de preferencias. […]»
 - (adaptado de 1.c, sin la categoría; PROVISIONAL) «El titular del sitio web clasifica como técnica o necesaria una tecnología cuya identificación coincide con una tecnología asociada en el catálogo de referencia de DesarrolloSeguro a una finalidad no exenta. Esta diferencia constituye una discrepancia […]»
 
-- «No aplica» con preferencia como único dato guardado: «Solo observamos una preferencia de la web, que no identifica a nadie y no se observó su envío en ninguna petición. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.»
-- «No aplica» con preferencia y algo más (o en cookie): «Observamos una preferencia de la web, que no identifica a nadie. No se han identificado tecnologías sujetas a consentimiento. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.»
-- reCAPTCHA, motivo: «Se detectaron tecnologías reconocidas sobre las que no se ha determinado si requieren consentimiento.»
-- reCAPTCHA, nota: «Se detectaron claves que atribuimos a reCAPTCHA, de Google, un servicio que según su proveedor se usa contra abusos. No se ha determinado si requieren consentimiento.»
+Del dictamen 43 (literales recibidos de la central, sin cambios):
 
-- «No aplica» con aviso: «Se muestra un aviso informativo, sin opciones para elegir.» Con otras señales de aviso: «Se detectaron indicios de un aviso; no se localizaron opciones para elegir.» Ambas seguidas de «No se han identificado tecnologías sujetas a consentimiento. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.»
+- «Solo se observó una preferencia de interfaz de la web. En las observaciones realizadas no se identificó un valor que identifique al usuario ni su envío a terceros.»
+- «Durante las dos cargas independientes realizadas no se identificaron tecnologías sujetas a consentimiento. La web muestra un aviso informativo, sin opciones para elegir. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.»
+- «Tecnología reconocida; no se ha podido determinar su exención con la información observada.»
+
+Provisionales:
+
+- «Se detectaron indicios de un aviso; no se localizaron opciones para elegir.» (aprobada como provisional), seguida de «No se han identificado tecnologías sujetas a consentimiento. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.»
+- «Observamos una preferencia de la web, que no identifica a nadie.» (preferencia junto a otras claves)
+- «Se detectaron claves que atribuimos a reCAPTCHA, de Google, un servicio que según su proveedor se usa contra abusos.»
 
 Preguntas: ¿está reCAPTCHA exenta? ¿Vale seguir el enlace de privacidad como información sobre cookies si solo menciona «cookies»?
 

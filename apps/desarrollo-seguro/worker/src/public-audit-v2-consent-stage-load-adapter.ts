@@ -47,7 +47,7 @@ export function adaptConsentStageLoad(
   };
 }
 
-function notesOf({ gaps, preferences, siteStatements, onlyStoragePreferences, exemptionUndetermined }: ConsentStageKeyReading,
+function notesOf({ gaps, preferences, siteStatements, onlyPreference, exemptionUndetermined }: ConsentStageKeyReading,
   noticeNotes: readonly PublishedConsentStageNoteV2[]): Pick<ConsentStageLoadInput, "notes"> {
   const notes: PublishedConsentStageNoteV2[] = [
     ...gaps.map((gap) => `preference_${gap}` as const),
@@ -57,7 +57,7 @@ function notesOf({ gaps, preferences, siteStatements, onlyStoragePreferences, ex
       PERSISTENCE_NOTES[persistence],
     ]),
     ...siteStatements,
-    ...(onlyStoragePreferences ? ["web_preference_is_only_key" as const] : []),
+    ...(onlyPreference ? ["web_preference_is_only_key" as const] : []),
     ...(exemptionUndetermined ? ["recaptcha_exemption_undetermined" as const] : []),
     ...noticeNotes,
   ];
@@ -65,8 +65,9 @@ function notesOf({ gaps, preferences, siteStatements, onlyStoragePreferences, ex
 }
 
 /**
- * Aviso visto en la carga. «Informativo» solo si lo único visto es un control de informar o cerrar, o un contenedor de
- * aviso; con otras señales (gestor reconocido, API TCF o controles de elección) no se afirma que no haya opciones.
+ * Aviso visto en la carga. «Informativo» exige un control visible de informar o cerrar en un contexto de consentimiento y
+ * ninguna otra señal que un contenedor de aviso. Un contenedor solo (puede ser cualquier diálogo), un gestor reconocido,
+ * la API TCF o controles de elección son indicios: no se afirma que no haya opciones.
  */
 function noticeNotesOf(
   observation: ConsentStageLoadObservation,
@@ -74,11 +75,11 @@ function noticeNotesOf(
 ): PublishedConsentStageNoteV2[] {
   const detection = observation.snapshot === undefined ? null : detectPublicAuditV2Notice(observation.snapshot);
   const present = detection?.state === "notice_present_recognized" || detection?.state === "notice_present_not_recognized";
-  if (present && (detection.state === "notice_present_recognized" || detection.reasons.some((reason) => reason !== "generic_notice_signal"))) {
-    return ["consent_notice_signals_observed"];
-  }
-  const informative = present || consentControls.includes("informational") || consentControls.includes("dismiss");
-  return informative ? ["informational_notice_observed"] : [];
+  const otherSignals = present && (detection.state === "notice_present_recognized" ||
+    detection.reasons.some((reason) => reason !== "generic_notice_signal"));
+  const informative = consentControls.includes("informational") || consentControls.includes("dismiss");
+  if (informative && !otherSignals) return ["informational_notice_observed"];
+  return present ? ["consent_notice_signals_observed"] : [];
 }
 
 const PERSISTENCE_NOTES = {

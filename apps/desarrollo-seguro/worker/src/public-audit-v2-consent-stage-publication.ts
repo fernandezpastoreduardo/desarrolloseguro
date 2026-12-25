@@ -76,6 +76,7 @@ function noticeNoteApplies(
   decision: ConsentStageDecision,
   present: ReadonlySet<PublishedConsentStageNoteV2>,
 ): boolean {
+  if (note === "web_preference_is_only_key") return decision.status === "not_applicable";
   if (note === "consent_notice_signals_observed") return decision.status === "not_applicable";
   if (note !== "informational_notice_observed") return true;
   return decision.status === "not_applicable" && !present.has("consent_notice_signals_observed");

@@ -56,19 +56,34 @@ describe("CLAVES: catálogo técnico con fuente oficial", () => {
       expect(unrecognized([own(name, { session: true, httpOnly: true })])).toBe(1);
     });
 
-  // Comprobadas una a una el 2026-12-25: ninguna página oficial abierta dice eso de esa clave.
+  // Sin documentación que las nombre, se comprobó el código fuente oficial en una versión etiquetada (2026-12-25).
   it.each([
-    ".AspNetCore.Mvc.CookieTempDataProvider", ".AspNetCore.Identity.Application", "_miapp_session", `PrestaShop-${hex}`,
-    "mage-translation-storage", "mage-translation-file-version", "secure_customer_sig", "joomla_user_state",
-    "cookielawinfo-checkbox-non-necessary", "cookielawinfo-checkbox", "laravel_session", "_rails_session", "express:sess",
-    "cookie_notice_accepted", "moove_gdpr_popup", "tarteaucitron", "cmplz_banner-status", "_iub_cs-s-123",
-  ])("%s sin fuente oficial comprobada sale del catálogo", (name) => {
-    expect(unrecognized([own(name, { httpOnly: true, session: true })])).toBe(1);
+    ".AspNetCore.Mvc.CookieTempDataProvider", ".AspNetCore.Identity.Application", `PrestaShop-${hex}`,
+    "mage-translation-storage", "mage-translation-file-version", "cookie_notice_accepted", "moove_gdpr_popup", "tarteaucitron",
+    "cookielawinfo-checkbox-non-necessary", "laravel_session",
+  ])("%s consta en el código fuente oficial", (name) => {
+    expect(unrecognized([own(name)])).toBe(0);
   });
 
+  it.each(["_miapp_session", "_rails_session", "joomla_user_state", "express:sess"])(
+    "%s, de sesión, consta en el código y exige HttpOnly o de sesión", (name) => {
+      expect(unrecognized([own(name, { httpOnly: true })])).toBe(0);
+      expect(unrecognized([own(name)])).toBe(1);
+    });
+
+  it("las claves de carrito de WooCommerce constan en su código", () => {
+    const stored = [`wc_cart_hash_${hex}`, `wc_fragments_${hex}`];
+    expect(unrecognized([], stored.map((keyName) => ({ storageKind: "session_storage", keyName, hostname: FIXTURE_SITE })))).toBe(0);
+  });
+
+  it.each(["secure_customer_sig", "cookielawinfo-checkbox", "cmplz_banner-status", "_iub_cs-s-123", "CFTOKEN"])(
+    "%s sin fuente oficial comprobada sale del catálogo", (name) => {
+      expect(unrecognized([own(name, { httpOnly: true, session: true })])).toBe(1);
+    });
+
   it("tampoco las claves de almacenamiento sin fuente", () => {
-    const stored = [`wc_cart_hash_${hex}`, `wc_fragments_${hex}`, "osano_consentmanager", "osano_consentmanager_uuid"];
-    expect(unrecognized([], stored.map((keyName) => ({ storageKind: "local_storage", keyName, hostname: FIXTURE_SITE })))).toBe(4);
+    const stored = ["osano_consentmanager", "osano_consentmanager_uuid"];
+    expect(unrecognized([], stored.map((keyName) => ({ storageKind: "local_storage", keyName, hostname: FIXTURE_SITE })))).toBe(2);
   });
 
   it("toda entrada cita una URL https y la fecha en que se consultó", () => {

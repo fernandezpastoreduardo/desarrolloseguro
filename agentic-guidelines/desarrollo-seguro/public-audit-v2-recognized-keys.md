@@ -24,20 +24,21 @@ Código: `worker/src/public-audit-v2-technical-cookie-catalog.ts` (amplía INC56
 
 ### Comprobación de las fuentes (consulta: 2026-12-25)
 
-Regla de la central: la URL existe, es documentación oficial y dice eso de esa clave; si no, fuera. Cada entrada lleva la
-fecha en `reviewedAt`. Las fuentes del catálogo C6 de core (cookies de sesión) no se han revisado aquí.
+Regla de la central: la URL existe, es documentación oficial o código fuente oficial en una versión etiquetada, y dice o
+define eso de esa clave; si no, fuera. Cada entrada lleva la fecha en `reviewedAt` y, si es código, la versión en la URL.
 
-Salen 16 nombres: `.AspNetCore.Mvc.CookieTempDataProvider`, `.AspNetCore.Identity.Application`, `_<app>_session` (Rails),
-`wc_cart_hash_*`, `wc_fragments_*`, `PrestaShop-*`, `mage-translation-storage`, `mage-translation-file-version`,
-`secure_customer_sig`, `joomla_user_state`, `cookie_notice_accepted`, `moove_gdpr_popup` (solo consta en la política de
-cookies de la web del autor), `osano_consentmanager`, `osano_consentmanager_uuid`, `tarteaucitron` (su documentación da el
-nombre, no que guarde el consentimiento) y cualquier `cookielawinfo-checkbox-*` no documentada. Se estrechan `cmplz_*` e
-`_iub_cs-*`. `cookielawinfo-checkbox-{necessary,functional,performance,analytics,advertisement,others}`,
-`CookieLawInfoConsent` y `viewed_cookie_policy` quedan: CookieYes las documenta como de la versión anterior de su plugin.
+Vuelven por su código: `.AspNetCore.Mvc.CookieTempDataProvider` y `.AspNetCore.Identity.Application` (aspnetcore v9.0.0),
+`_<app>_session` (rails v8.0.2), `wc_cart_hash_*` y `wc_fragments_*` (WooCommerce 9.5.1), `PrestaShop-*` (8.2.0),
+`mage-translation-*` (Magento 2.3.4; ya no en 2.4.7), `joomla_user_state` (5.2.0), `cookie_notice_accepted` (2.5.5),
+`moove_gdpr_popup` (4.15.0), `tarteaucitron` (v1.19.0), `cookielawinfo-checkbox-non-necessary` (1.9.4), y en C6
+`laravel_session` (laravel v11.6.1) y `express:sess` (cookie-session 1.3.3).
 
-Catálogo C6 de core (cookies de sesión), misma regla: salen `laravel_session` (el nombre depende de la aplicación),
-`_rails_session` y `express:sess` (el valor documentado es `session`). Cambian de fuente `JSESSIONID` (Tomcat), `CFID` y
-`CFTOKEN` (Lucee; la página de Adobe no se pudo abrir), `_session_id` (API de Rails 2.3), WordPress, WooCommerce y Drupal.
+Fuera: `secure_customer_sig`, `osano_consentmanager`, `osano_consentmanager_uuid` (sin código fuente público),
+`_rails_session` en C6 (el código define el patrón, no ese nombre) y `CFTOKEN` (pendiente de una buena fuente).
+`cmplz_*` e `_iub_cs-*` siguen estrechados.
+
+`cookielawinfo-checkbox-{necessary,functional,performance,analytics,advertisement,others}`, `CookieLawInfoConsent` y
+`viewed_cookie_policy`: documentadas por CookieYes como de la versión anterior de su plugin.
 
 ### Reconocidas con exención no determinada: reCAPTCHA
 
@@ -79,11 +80,12 @@ no enviado a terceros (enviarse a su propio sitio es su función).
 - El valor se lee solo en memoria en el ejecutor. La observación transporta nombre, dominio, códigos, persistencia y la
   categoría de la lista cerrada (dictamen 24 §3), que solo sirve para comparar las cargas y no se publica ni se guarda.
 - El catálogo de rastreadores va antes, y una clave declarada de seguimiento no pasa.
-- En «no aplica», el literal A1 solo se usa si no se vio ningún aviso ni preferencia. Con un aviso informativo se dice «Se
-  muestra un aviso informativo, sin opciones para elegir.» (`informational_notice_observed`); con gestor reconocido, API TCF
-  o señales de elección no localizadas como control, «indicios de un aviso» (`consent_notice_signals_observed`). En ningún
-  caso se afirma que no haya mecanismos. Si lo único guardado son preferencias en almacenamiento:
-  `web_preference_is_only_key`.
+- En «no aplica», el literal A1 (dictamen 16) solo se usa si no se vio ningún aviso ni preferencia. Literales del dictamen 43
+  (recibidos de la central):
+  - aviso informativo (control visible de informar o cerrar, sin otras señales): `informational_notice_observed`;
+  - una sola preferencia como único dato guardado, en cookie o almacenamiento, y sin aviso: `web_preference_is_only_key`;
+  - reCAPTCHA: «Tecnología reconocida; no se ha podido determinar su exención con la información observada.»
+  Con otras señales de aviso: «indicios de un aviso» (`consent_notice_signals_observed`, aprobado como provisional).
 - La etapa publica en `consentStage.notes`: `web_preference_*` siempre que algo pase, y `preference_*` cuando no concluye
   por claves sin reconocer. Sin nombres ni valores.
 - Límites conocidos: un reenvío desde el servidor del propio sitio no es observable, y un envío con el valor transformado o

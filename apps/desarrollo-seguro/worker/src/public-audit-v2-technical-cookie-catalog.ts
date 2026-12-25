@@ -28,6 +28,7 @@ export type TechnicalKeyEntry = {
 
 const COOKIE: readonly TechnicalKeySource[] = ["cookie"];
 const LOCAL: readonly TechnicalKeySource[] = ["local_storage"];
+const SESSION: readonly TechnicalKeySource[] = ["session_storage"];
 const COOKIE_OR_LOCAL: readonly TechnicalKeySource[] = ["cookie", "local_storage"];
 
 const MS_APP_STATE = "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/app-state";
@@ -55,7 +56,10 @@ function entry(
   return Object.freeze({ name: pattern, label, sources, purpose, sourceUrl, reviewedAt: "2026-12-25", ...extra });
 }
 
-/** Cada URL se abrió el 2026-12-25 (`reviewedAt`) y nombra la clave. Sin fuente oficial comprobada, no hay entrada. */
+/**
+ * Cada URL se abrió el 2026-12-25 (`reviewedAt`) y nombra la clave: documentación oficial o, si no la hay, el código fuente
+ * oficial en una versión etiquetada (va en la URL). Sin ninguna de las dos, no hay entrada.
+ */
 export const PUBLIC_AUDIT_V2_TECHNICAL_KEYS: readonly TechnicalKeyEntry[] = Object.freeze([
   // .NET
   entry("ASP.NET_SessionId", COOKIE, "Sesión de ASP.NET.", "https://learn.microsoft.com/en-us/dotnet/api/system.web.configuration.sessionstatesection.cookiename"),
@@ -64,7 +68,11 @@ export const PUBLIC_AUDIT_V2_TECHNICAL_KEYS: readonly TechnicalKeyEntry[] = Obje
   entry(".AspNetCore.Culture", COOKIE, "Cultura elegida en ASP.NET Core.", "https://learn.microsoft.com/en-us/aspnet/core/fundamentals/localization/select-language-culture"),
   entry(/^\.AspNetCore\.Antiforgery\.[A-Za-z0-9_-]+$/u, COOKIE, "Anti-XSRF de ASP.NET Core.", "https://learn.microsoft.com/en-us/dotnet/api/microsoft.aspnetcore.antiforgery.antiforgeryoptions.defaultcookieprefix"),
   entry(".AspNetCore.Cookies", COOKIE, "Autenticación por cookie de ASP.NET Core.", "https://learn.microsoft.com/en-us/dotnet/api/microsoft.aspnetcore.builder.cookieauthenticationoptions.cookiename"),
-  // Laravel, Django, Spring (el nombre de la sesión de Rails lo elige cada aplicación: no se puede reconocer)
+  entry(".AspNetCore.Mvc.CookieTempDataProvider", COOKIE, "Datos temporales de ASP.NET Core MVC.", "https://raw.githubusercontent.com/dotnet/aspnetcore/v9.0.0/src/Mvc/Mvc.ViewFeatures/src/CookieTempDataProvider.cs"),
+  // El código compone el nombre: prefijo `.AspNetCore.` y el esquema `Identity.Application`.
+  entry(".AspNetCore.Identity.Application", COOKIE, "Autenticación de ASP.NET Core Identity.", "https://raw.githubusercontent.com/dotnet/aspnetcore/v9.0.0/src/Security/Authentication/Cookies/src/PostConfigureCookieAuthenticationOptions.cs"),
+  // Laravel, Django, Rails, Spring
+  entry(/^_[a-z0-9_]{1,64}_session$/u, COOKIE, "Sesión de Ruby on Rails (nombre de la aplicación).", "https://github.com/rails/rails/blob/v8.0.2/railties/lib/rails/application/finisher.rb", { context: "guarded" }),
   entry("XSRF-TOKEN", COOKIE, "Protección CSRF (Laravel, Spring Security, Angular).", "https://laravel.com/docs/csrf#csrf-x-xsrf-token"),
   entry("csrftoken", COOKIE, "Protección CSRF de Django.", "https://docs.djangoproject.com/en/stable/ref/settings/"),
   entry("django_language", COOKIE, "Idioma elegido en Django.", "https://docs.djangoproject.com/en/stable/topics/i18n/translation/", { context: "guarded" }),
@@ -74,7 +82,11 @@ export const PUBLIC_AUDIT_V2_TECHNICAL_KEYS: readonly TechnicalKeyEntry[] = Obje
   entry(/^wp-settings(?:-time)?-\d+$/u, COOKIE, "Preferencias del usuario registrado de WordPress.", WP),
   entry("woocommerce_cart_hash", COOKIE, "Contenido del carrito de WooCommerce.", WOO),
   entry("woocommerce_items_in_cart", COOKIE, "Contenido del carrito de WooCommerce.", WOO),
-  // Magento y Shopify
+  entry(/^wc_(?:cart_hash|fragments)_[0-9a-f]{32}$/u, [...SESSION, ...LOCAL], "Caché del carrito de WooCommerce.", "https://raw.githubusercontent.com/woocommerce/woocommerce/9.5.1/plugins/woocommerce/includes/class-wc-frontend-scripts.php"),
+  // PrestaShop, Magento y Shopify
+  entry(/^PrestaShop-[0-9a-f]{32}$/u, COOKIE, "Sesión de la tienda PrestaShop.", "https://raw.githubusercontent.com/PrestaShop/PrestaShop/8.2.0/classes/Cookie.php"),
+  // Magento hasta 2.3.x; las versiones posteriores ya no las usan.
+  entry(/^mage-translation-(?:storage|file-version)$/u, COOKIE_OR_LOCAL, "Caché de traducciones de Magento.", "https://raw.githubusercontent.com/magento/magento2/2.3.4/app/code/Magento/Translation/view/base/templates/translate.phtml"),
   entry("X-Magento-Vary", COOKIE, "Variante de caché de Magento.", ADOBE),
   entry("private_content_version", COOKIE, "Caché de contenido privado de Magento.", ADOBE),
   entry(/^mage-(?:cache-sessid|cache-storage|cache-storage-section-invalidation|messages)$/u, COOKIE_OR_LOCAL, "Caché y mensajes de Magento.", ADOBE),
@@ -85,6 +97,7 @@ export const PUBLIC_AUDIT_V2_TECHNICAL_KEYS: readonly TechnicalKeyEntry[] = Obje
   entry("localization", COOKIE, "País o idioma de la tienda Shopify.", SHOPIFY, { context: { marker: SHOPIFY_MARKER } }),
   // Drupal
   entry(/^S?SESS[0-9a-f]{32}$/u, COOKIE, "Sesión de Drupal.", "https://api.drupal.org/api/drupal/core%21lib%21Drupal%21Core%21Session%21SessionConfiguration.php/11.x", { context: "guarded" }),
+  entry("joomla_user_state", COOKIE, "Estado de sesión iniciada en Joomla.", "https://raw.githubusercontent.com/joomla/joomla-cms/5.2.0/plugins/user/joomla/src/Extension/Joomla.php", { context: "guarded" }),
   // Balanceadores
   entry(/^AWSALB(?:CORS)?$/u, COOKIE, "Afinidad del balanceador de aplicaciones de AWS.", AWS),
   entry(/^AWSALBTG(?:CORS)?$/u, COOKIE, "Afinidad de grupo de destino del balanceador de AWS.", AWS_TG),
@@ -98,6 +111,10 @@ export const PUBLIC_AUDIT_V2_TECHNICAL_KEYS: readonly TechnicalKeyEntry[] = Obje
   entry(/^cmplz_(?:all|event_[A-Za-z0-9_-]{1,64}|id|choice|stats|user_data)$/u, COOKIE_OR_LOCAL, "Registro de consentimiento de Complianz.", "https://complianz.io/cookies/"),
   // Nombres que CookieYes documenta como los de la versión anterior de su plugin.
   entry(/^(?:cookielawinfo-checkbox-(?:necessary|functional|performance|analytics|advertisement|others)|CookieLawInfoConsent|viewed_cookie_policy)$/u, COOKIE, "Registro de consentimiento de GDPR Cookie Consent (CookieYes).", "https://www.cookieyes.com/documentation/ui-migration/"),
+  entry("cookielawinfo-checkbox-non-necessary", COOKIE, "Registro de consentimiento de GDPR Cookie Consent (CookieYes).", "https://plugins.svn.wordpress.org/cookie-law-info/tags/1.9.4/public/class-cookie-law-info-public.php"),
+  entry("cookie_notice_accepted", COOKIE, "Respuesta al aviso del plugin Cookie Notice.", "https://plugins.svn.wordpress.org/cookie-notice/tags/2.5.5/cookie-notice.php"),
+  entry("moove_gdpr_popup", COOKIE, "Registro de consentimiento de GDPR Cookie Compliance (Moove).", "https://plugins.svn.wordpress.org/gdpr-cookie-compliance/tags/4.15.0/dist/scripts/main.js"),
+  entry("tarteaucitron", COOKIE, "Registro de consentimiento de tarteaucitron.", "https://raw.githubusercontent.com/AmauriC/tarteaucitron.js/v1.19.0/tarteaucitron.js"),
   entry("cookieyes-consent", COOKIE, "Registro de consentimiento de CookieYes.", "https://wordpress.org/plugins/cookie-law-info/"),
   entry("borlabs-cookie", COOKIE, "Registro de consentimiento de Borlabs Cookie.", "https://de.borlabs.io/kb/welche-daten-speichert-borlabs-cookie"),
   entry("cc_cookie", COOKIE, "Registro de consentimiento de CookieConsent (Orestbida).", "https://cookieconsent.orestbida.com/reference/configuration-reference.html", { context: "guarded" }),
@@ -173,7 +190,7 @@ function isGuarded(key: TechnicalKeyObservation): boolean {
 }
 
 /** Nombres de sesión genéricos del catálogo C6: exigen HttpOnly o sesión del navegador. */
-const GENERIC_SESSION_NAMES = /^(?:SESSION|sessionid|_session_id|CFID|CFTOKEN|connect\.sid)$|^S?SESS/u;
+const GENERIC_SESSION_NAMES = /^(?:SESSION|sessionid|_session_id|CFID|connect\.sid|express:sess)$|^S?SESS/u;
 
 function isRecognizedSession(key: TechnicalKeyObservation): boolean {
   if (recognizeSessionCookieV1(key.name) === null) return false;

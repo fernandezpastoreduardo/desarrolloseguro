@@ -30,6 +30,10 @@ export const CONSENT_STAGE_STATUS_LABELS: Readonly<Record<PublishedConsentStageS
 export const CONSENT_STAGE_INDETERMINATE_COMMON =
   "No ha sido posible completar esta comprobación con la información obtenida. No se dispone de evidencia suficiente para emitir una conclusión sobre los aspectos pendientes de evaluación.";
 
+/** Dictamen n.º 43, literal recibido de la central. */
+export const RECOGNIZED_EXEMPTION_UNDETERMINED_LITERAL =
+  "Tecnología reconocida; no se ha podido determinar su exención con la información observada.";
+
 export const CONSENT_STAGE_MOTIVE_COPY: Readonly<Record<PublishedConsentStageMotiveV2, ConsentStageMotiveCopy>> = {
   no_unexempt_cookies_two_loads: {
     status: "not_applicable",
@@ -139,8 +143,8 @@ export const CONSENT_STAGE_MOTIVE_COPY: Readonly<Record<PublishedConsentStageMot
   },
   recognized_exemption_undetermined: {
     status: "indeterminate",
-    source: "CLAVES (provisional, sin dictamen)",
-    paragraphs: ["Se detectaron tecnologías reconocidas sobre las que no se ha determinado si requieren consentimiento."],
+    source: "Dictamen n.º 43 (literal recibido de la central)",
+    paragraphs: [RECOGNIZED_EXEMPTION_UNDETERMINED_LITERAL],
   },
 };
 
@@ -186,11 +190,14 @@ export const CONSENT_STAGE_NOTE_COPY: Readonly<Record<PublishedConsentStageNoteV
     "Según la información publicada por el titular del sitio web, esta tecnología tiene una finalidad de preferencias. Su presencia ha sido detectada durante la sesión analizada, si bien no se ha podido verificar de manera independiente su finalidad efectiva ni determinar de forma concluyente su régimen de consentimiento.",
   site_technical_contradicts_catalog:
     "El titular del sitio web clasifica como técnica o necesaria una tecnología cuya identificación coincide con una tecnología asociada en el catálogo de referencia de DesarrolloSeguro a una finalidad no exenta. Esta diferencia constituye una discrepancia entre la información declarada y la clasificación de referencia, sin que permita determinar por sí sola la finalidad efectiva de la tecnología ni su régimen jurídico.",
+  // Dictamen n.º 43 (literal).
   web_preference_is_only_key:
-    "Solo observamos una preferencia de la web, que no identifica a nadie y no se observó su envío en ninguna petición.",
+    "Solo se observó una preferencia de interfaz de la web. En las observaciones realizadas no se identificó un valor que identifique al usuario ni su envío a terceros.",
   recaptcha_exemption_undetermined:
-    "Se detectaron claves que atribuimos a reCAPTCHA, de Google, un servicio que según su proveedor se usa contra abusos. No se ha determinado si requieren consentimiento.",
-  informational_notice_observed: "Se muestra un aviso informativo, sin opciones para elegir.",
+    "Se detectaron claves que atribuimos a reCAPTCHA, de Google, un servicio que según su proveedor se usa contra abusos.",
+  // Dictamen n.º 43 (literal).
+  informational_notice_observed:
+    "Durante las dos cargas independientes realizadas no se identificaron tecnologías sujetas a consentimiento. La web muestra un aviso informativo, sin opciones para elegir. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.",
   consent_notice_signals_observed: "Se detectaron indicios de un aviso; no se localizaron opciones para elegir.",
 };
 

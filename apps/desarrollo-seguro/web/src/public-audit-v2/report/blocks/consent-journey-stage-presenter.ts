@@ -7,6 +7,7 @@ import {
   CONSENT_STAGE_NOTE_COPY,
   CONSENT_STAGE_NOT_APPLICABLE_PARTS,
   CONSENT_STAGE_STATUS_LABELS,
+  RECOGNIZED_EXEMPTION_UNDETERMINED_LITERAL,
 } from "../../copy/consent-stage-copy.js";
 
 type Report = PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2;
@@ -40,29 +41,39 @@ export function buildConsentStageModel(report: Report): ConsentStageModel | null
     paragraphs: [
       ...(stage.status === "indeterminate" ? [CONSENT_STAGE_INDETERMINATE_COMMON] : []),
       ...own,
-      ...notes.map((note) => CONSENT_STAGE_NOTE_COPY[note]),
+      ...notes.flatMap((note) => noteParagraphs(note, stage.motive)),
     ],
     motive: stage.motive,
   };
 }
 
+/** La nota de reCAPTCHA lleva además su literal cuando el motivo de la etapa es otro. */
+function noteParagraphs(note: PublishedConsentStageNoteV2, motive: string): string[] {
+  return note === "recaptcha_exemption_undetermined" && motive !== "recognized_exemption_undetermined"
+    ? [CONSENT_STAGE_NOTE_COPY[note], RECOGNIZED_EXEMPTION_UNDETERMINED_LITERAL]
+    : [CONSENT_STAGE_NOTE_COPY[note]];
+}
+
 /**
- * Sustituye a A1 si se vio un aviso o una preferencia. `used` son las notas cuyo texto ya va en el párrafo. `null`: no
- * se vio ninguna de las dos cosas y queda el literal del dictamen.
+ * Sustituye a A1 si se vio un aviso o una preferencia. `used` son las notas que ya van en el párrafo o que no aplican (la
+ * preferencia deja de ser el único hallazgo si se vio un aviso). `null`: queda el literal del dictamen n.º 16.
  */
 function notApplicableParagraph(notes: readonly PublishedConsentStageNoteV2[]) {
-  const notice = (["consent_notice_signals_observed", "informational_notice_observed"] as const)
-    .find((note) => notes.includes(note));
   const preference = notes.includes("web_preference_observed");
-  if (notice === undefined && !preference) return null;
-  const only = notes.includes("web_preference_is_only_key");
   const parts = CONSENT_STAGE_NOT_APPLICABLE_PARTS;
-  const paragraph = [
-    ...(notice === undefined ? [] : [CONSENT_STAGE_NOTE_COPY[notice]]),
-    ...(preference ? [only ? CONSENT_STAGE_NOTE_COPY.web_preference_is_only_key : parts.preferenceAmongOthers] : []),
-    ...(only ? [] : [parts.noSubjectTechnologies]),
-    parts.closing,
-  ].join(" ");
-  const used: PublishedConsentStageNoteV2[] = ["web_preference_is_only_key", ...(notice === undefined ? [] : [notice])];
+  const tail = [parts.noSubjectTechnologies, parts.closing];
+  const used: PublishedConsentStageNoteV2[] = ["web_preference_is_only_key"];
+  if (notes.includes("informational_notice_observed")) {
+    used.push("informational_notice_observed");
+    return { paragraph: CONSENT_STAGE_NOTE_COPY.informational_notice_observed, used };
+  }
+  if (notes.includes("consent_notice_signals_observed")) {
+    used.push("consent_notice_signals_observed");
+    return { paragraph: [CONSENT_STAGE_NOTE_COPY.consent_notice_signals_observed, ...tail].join(" "), used };
+  }
+  if (!preference) return null;
+  const paragraph = notes.includes("web_preference_is_only_key")
+    ? CONSENT_STAGE_NOTE_COPY.web_preference_is_only_key
+    : [parts.preferenceAmongOthers, ...tail].join(" ");
   return { paragraph, used };
 }

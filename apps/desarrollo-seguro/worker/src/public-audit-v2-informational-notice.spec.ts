@@ -23,6 +23,13 @@ describe("CLAVES: aviso visto en una etapa «no aplica»", () => {
     expect(publish(cleanObservedLoad(), informative())).toEqual(expected);
   });
 
+  it("un diálogo sin control de informar no basta para decir que hay aviso informativo", () => {
+    const dialog = cleanObservedLoad({ snapshot: {
+      ...completeSnapshot(), scopes: [{ kind: "document", nodes: [{ tag: "div", role: "dialog" }] }],
+    } });
+    expect(publish(dialog)).toEqual({ ...notApplicable, notes: ["consent_notice_signals_observed"] });
+  });
+
   it("con otros indicios de aviso no se afirma que sea informativo sin opciones", () => {
     expect(publish(signals(), informative())).toEqual({ ...notApplicable, notes: ["consent_notice_signals_observed"] });
   });

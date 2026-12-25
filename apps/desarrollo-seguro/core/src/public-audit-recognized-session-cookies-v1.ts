@@ -10,7 +10,10 @@ export type RecognizedSessionCookieV1 = {
   readonly match: "exact" | "prefix";
 };
 
-/** Cada URL se abrió el 2026-12-25 y nombra la cookie. Sin página oficial que lo diga, no hay entrada. */
+/**
+ * Cada URL se abrió el 2026-12-25 y nombra la cookie: documentación oficial o código fuente oficial en una versión
+ * etiquetada. Sin ninguna de las dos, no hay entrada (`CFTOKEN`: pendiente de una buena fuente).
+ */
 const ASPNET = "https://learn.microsoft.com/en-us/dotnet/api/";
 const WP = "https://developer.wordpress.org/reference/functions/wp_cookie_constants/";
 const LUCEE = "https://docs.lucee.org/recipes/session-handling.html";
@@ -24,7 +27,10 @@ const EXACT: Record<string, Omit<RecognizedSessionCookieV1, "match">> = {
   "connect.sid": { purpose: "session", technology: "Express (express-session)", source: "https://expressjs.com/en/resources/middleware/session.html" },
   sessionid: { purpose: "session", technology: "Django", source: "https://docs.djangoproject.com/en/stable/ref/settings/#session-cookie-name" },
   CFID: { purpose: "session", technology: "CFML (ColdFusion, Lucee)", source: LUCEE },
-  CFTOKEN: { purpose: "session", technology: "CFML (ColdFusion, Lucee)", source: LUCEE },
+  // Nombre por defecto con APP_NAME sin definir o «laravel»; otras aplicaciones lo derivan de su nombre.
+  laravel_session: { purpose: "session", technology: "Laravel", source: "https://raw.githubusercontent.com/laravel/laravel/v11.6.1/config/session.php" },
+  // Valor por defecto de la rama 1.x.
+  "express:sess": { purpose: "session", technology: "Express (cookie-session)", source: "https://raw.githubusercontent.com/expressjs/cookie-session/1.3.3/index.js" },
   SESSION: { purpose: "session", technology: "Spring Session", source: "https://docs.spring.io/spring-session/reference/configuration/common.html" },
   "_session_id": { purpose: "session", technology: "Ruby on Rails", source: "https://api.rubyonrails.org/v2.3/classes/ActionController/Session/CookieStore.html" },
 };

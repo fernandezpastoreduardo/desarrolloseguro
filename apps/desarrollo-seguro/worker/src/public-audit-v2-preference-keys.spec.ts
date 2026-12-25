@@ -177,7 +177,7 @@ describe("CLAVES: la etapa publica lo comprobado y qué faltó", () => {
   ] as const)("cuando todo consta, es preferencia de la web y la duración (%s) es un dato", (persistence, note) => {
     expect(publish([finding("theme", [], { persistence })])).toEqual({
       status: "not_applicable", motive: "no_unexempt_cookies_two_loads",
-      notes: ["web_preference_observed", "web_preference_cookie_sent_to_own_site", note],
+      notes: ["web_preference_observed", "web_preference_cookie_sent_to_own_site", note, "web_preference_is_only_key"],
     });
   });
 

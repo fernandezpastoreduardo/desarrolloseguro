@@ -31,8 +31,8 @@ export type ConsentStageKeyReading = {
   readonly siteStatements: readonly SiteStatement[];
   /** Las que sí son preferencia de la web según lo observado: dónde se guardan y cuánto persisten. */
   readonly preferences: ReadonlyArray<{ readonly cookie: boolean; readonly persistence: PreferencePersistence }>;
-  /** `true` si lo único guardado en la carga son preferencias de la web en almacenamiento. */
-  readonly onlyStoragePreferences: boolean;
+  /** `true` si lo único guardado en la carga es una preferencia de la web (un solo nombre). */
+  readonly onlyPreference: boolean;
   /** Hay claves reconocidas cuya exención no está determinada (reCAPTCHA). No son técnicas ni «sin catalogar». */
   readonly exemptionUndetermined: boolean;
 };
@@ -74,7 +74,7 @@ export function readConsentStageKeys(
   const shown = observed.filter(isPreference);
   return Object.freeze({
     exemptionUndetermined: undetermined.length > 0,
-    onlyStoragePreferences: shown.length > 0 && shown.length === keys.length && shown.every(({ key }) => key.source !== "cookie"),
+    onlyPreference: shown.length === keys.length && new Set(shown.map(({ key }) => key.name)).size === 1,
     siteStatements: Object.freeze([...new Set(statements)]),
     nonExempt: countNonExemptInstallations(browser, recognizer),
     unrecognizedKeys: Object.freeze(remaining.map(({ declaration }) => Object.freeze({ declaration }))),
