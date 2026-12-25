@@ -23,6 +23,13 @@ describe("PostgresPublicAuditV2RequestQueue", () => {
     expect(p.query).not.toHaveBeenCalled();
   });
 
+  it("returns the recent report job (complete or incomplete) instead of a new one (FLW2-T6)", async () => {
+    for (const state of ["complete", "incomplete"]) {
+      await expect(new PostgresPublicAuditV2RequestQueue(pool([{ outcome: state, job_id: JOB }]) as never).enqueue("example.org", "https://example.org/"))
+        .resolves.toEqual({ outcome: state, jobId: JOB });
+    }
+  });
+
   it("passes capacity through and rejects malformed responses", async () => {
     await expect(new PostgresPublicAuditV2RequestQueue(pool([{ outcome: "capacity_reached", job_id: null }]) as never).enqueue("a.org", "https://a.org/"))
       .resolves.toEqual({ outcome: "capacity_reached" });
@@ -66,6 +73,18 @@ describe("PostgresPublicAuditV2JobReader", () => {
 
   it("returns null when the function returns no row", async () => {
     await expect(new PostgresPublicAuditV2JobReader(pool([]) as never).readJob("example.org", JOB)).resolves.toBeNull();
+  });
+
+  it("adds queueAhead only for queued jobs, and omits it when the job left the queue meanwhile", async () => {
+    const queued = { ...row, state: "queued", started_at: null, progress_json: null };
+    const calls: string[] = [];
+    const reader = (ahead: unknown) => new PostgresPublicAuditV2JobReader({
+      query: async (sql: string) => { calls.push(sql); return { rows: sql.includes("queue_ahead") ? [{ queue_ahead: ahead }] : [queued] }; },
+    } as never);
+    await expect(reader(2).readJob("example.org", JOB)).resolves.toMatchObject({ state: "queued", queueAhead: 2 });
+    await expect(reader(null).readJob("example.org", JOB)).resolves.not.toHaveProperty("queueAhead");
+    calls.length = 0;
+    await expect(new PostgresPublicAuditV2JobReader(pool([row]) as never).readJob("example.org", JOB)).resolves.not.toHaveProperty("queueAhead");
   });
 
   it("does not forward progress for non-running jobs", async () => {

@@ -5,7 +5,7 @@ const RESERVED_SUFFIX_ERROR = "hostname_reserved_suffix";
 export const HOSTNAME_PERCENT_ENCODING_MESSAGE = "Dominio no válido: no se admiten caracteres codificados con «%».";
 /** Texto visible aprobado por el abogado (dictamen 29, 2026-12-24) para nombres y sufijos reservados (H6). */
 export const HOSTNAME_RESERVED_SUFFIX_MESSAGE =
-  "Dominio no válido para una auditoría pública: no se admiten nombres de host ni sufijos reservados, como «localhost» o «.test».";
+  "Esa dirección no es pública: no se admiten nombres internos ni terminaciones reservadas, como «localhost», «.test» o «.invalid».";
 const HOSTNAME_LABEL_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u;
 /**
  * Lista CERRADA de nombres y sufijos reservados (especificación H6). Cambiarla exige revisar

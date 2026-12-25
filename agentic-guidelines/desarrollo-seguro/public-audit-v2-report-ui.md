@@ -699,3 +699,9 @@ Reglas:
 7. **Vocabulario.** Sin «cumple/incumple/vulnerable/infracción/ilegal»; ninguna causa culpa al sitio. Textos provisionales listados para el abogado.
 
 Criterios de aceptación: pruebas de presentador y vista (consentimiento y cabeceras, solo una, legacy, desconocida, orden, plegable cerrado, sin código crudo); golden de Luna regenerado; e2e a 390 y 1440 sin desbordamiento (`scrollWidth === innerWidth`) y solo host local; Lighthouse de `v2-report` móvil medido por el nodo antes del PR.
+
+## Espera en cola y recuperación (mac/cola)
+
+- Contrato aditivo del trabajo (`GET .../jobs/<jobId>`): clave opcional `queueAhead` (entero 0 a 1000), solo con `state = queued`; cuenta análisis por delante, nunca dominios. La web la acepta ausente (API antigua) y la API puede añadirla sin romper webs antiguas que tolerasen claves extra: la web nueva sí las tolera. Pendiente en la API: requiere una función SQL nueva (migración) porque `ds_api` solo ejecuta funciones.
+- Web: «Hay N análisis por delante» / «Eres el siguiente», sin minutos; explica que se puede dejar la página abierta o volver con el enlace.
+- Dos consultas seguidas fallidas (red o 5xx) muestran «No conseguimos consultar el estado ahora» y se sigue reintentando; sin ningún estado leído se muestra error con «Volver a intentarlo» cuando el seguimiento se detiene. Informe con 5xx o sin red: mensaje distinto del 404 y botón de reintento.

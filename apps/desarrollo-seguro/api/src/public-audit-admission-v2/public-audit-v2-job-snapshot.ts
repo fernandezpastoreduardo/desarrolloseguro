@@ -23,11 +23,14 @@ export type PublicAuditV2JobSnapshot = {
   /** Categoría cerrada del fallo: solo en trabajos `failed`; `null` también para fallos anteriores a la categoría. */
   failureCategory: PublicAuditV2FailureCategory | null;
   reportId: string | null;
+  /** Análisis por delante: solo con estado `queued` (la clave no existe en los demás). */
+  queueAhead?: number;
 };
 
 /** Validates the closed job shape produced by the storage adapter before it reaches the public response. */
 export function parsePublicAuditV2JobSnapshot(input: unknown, hostname: string, jobId: string): PublicAuditV2JobSnapshot {
-  if (!isRecord(input) || Object.keys(input).length !== KEYS.length || !KEYS.every((key) => key in input)) fail();
+  const hasQueueAhead = isRecord(input) && "queueAhead" in input;
+  if (!isRecord(input) || Object.keys(input).length !== KEYS.length + (hasQueueAhead ? 1 : 0) || !KEYS.every((key) => key in input)) fail();
   if (input.hostname !== hostname || input.jobId !== jobId || input.profileVersion !== "public-audit-v1" || !oneOf(STATES, input.state)) fail();
   const state = input.state;
   const queuedAt = timestamp(input.queuedAt);
@@ -46,7 +49,13 @@ export function parsePublicAuditV2JobSnapshot(input: unknown, hostname: string, 
   if (state === "running" && startedAt === null) fail();
   const queued = Date.parse(queuedAt);
   if ((startedAt !== null && Date.parse(startedAt) < queued) || (finishedAt !== null && Date.parse(finishedAt) < queued)) fail();
-  return { jobId, hostname, state, queuedAt, startedAt, finishedAt, progress, errorCode, failureCategory, reportId };
+  const snapshot: PublicAuditV2JobSnapshot = { jobId, hostname, state, queuedAt, startedAt, finishedAt, progress, errorCode, failureCategory, reportId };
+  if (hasQueueAhead) {
+    const ahead = input.queueAhead;
+    if (state !== "queued" || typeof ahead !== "number" || !Number.isSafeInteger(ahead) || ahead < 0) fail();
+    snapshot.queueAhead = ahead;
+  }
+  return snapshot;
 }
 
 function parseProgress(input: unknown): NonNullable<PublicAuditV2JobSnapshot["progress"]> {

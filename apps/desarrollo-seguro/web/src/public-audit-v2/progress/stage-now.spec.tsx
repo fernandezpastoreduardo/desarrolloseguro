@@ -23,8 +23,20 @@ describe("StageNow", () => {
 
   it("in the queue, does not claim there are other analyses ahead: the API does not say so", () => {
     show({ state: "queued", startedAt: null });
-    expect(screen.getByText("Empezará solo; esta página sigue comprobando.")).toBeInTheDocument();
-    expect(screen.queryByText(/otros análisis/u)).not.toBeInTheDocument();
+    expect(screen.getByText(/Empezará solo y esta página se actualiza sola/u)).toBeInTheDocument();
+    expect(screen.queryByText(/por delante|Eres el siguiente/u)).not.toBeInTheDocument();
+  });
+
+  it.each([[0, "Eres el siguiente."], [1, "Hay 1 análisis por delante."], [4, "Hay 4 análisis por delante."]])(
+    "in the queue with %i ahead says %s and promises no minutes", (queueAhead, text) => {
+      show({ state: "queued", startedAt: null, queueAhead });
+      expect(screen.getByText(text)).toBeInTheDocument();
+      expect(screen.queryByText(/minutos/u)).not.toBeInTheDocument();
+    });
+
+  it("ignores a queue count on a job that is no longer queued", () => {
+    show({ state: "running", queueAhead: 3 });
+    expect(screen.queryByText(/por delante/u)).not.toBeInTheDocument();
   });
 
   it("never says queued while running: after a completed stage the next one is the current step", () => {
