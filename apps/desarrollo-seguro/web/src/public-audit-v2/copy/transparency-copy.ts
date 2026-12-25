@@ -1,5 +1,7 @@
 import type {
   PublicAuditTransparencyCategoryGroupV1,
+  PublicAuditTransparencyDeclaredDataCodeV1,
+  PublicAuditTransparencyDeclaredSourceV1,
   PublicAuditTransparencySignalCodeV1,
 } from "@desarrolloseguro/core/public-audit-transparency-v1";
 import type { TransparencyIconName } from "../report/blocks/transparency-icons.js";
@@ -135,3 +137,41 @@ export const TRANSPARENCY_CHECK_NAMES: Readonly<Record<PublicAuditTransparencySi
   "TR-D1": "Identificación del responsable en el aviso",
   "TR-D2": "Para qué se usan los datos",
 };
+
+export const TRANSPARENCY_DECLARED_DATA_LABELS: Readonly<Record<PublicAuditTransparencyDeclaredDataCodeV1, string>> = {
+  personal_data: "Datos personales (sin detallar cuáles)",
+  ip_address: "Tu dirección IP",
+  cookie_identifiers: "Identificadores guardados en cookies",
+  unique_identifiers: "Identificadores únicos",
+  device_identifiers: "Un código que identifica tu dispositivo",
+  device_characteristics: "Características de tu dispositivo",
+  precise_location: "Tu ubicación precisa",
+  location: "Tu ubicación",
+  browsing_data: "Tu navegación por la web (lo que visitas)",
+  profile_data: "Datos de tu perfil de usuario",
+  email: "Tu correo electrónico",
+  phone: "Tu número de teléfono",
+  name: "Tu nombre y apellidos",
+  registration_data: "Tus datos de registro",
+};
+
+const SOURCE_NAMES: Readonly<Record<PublicAuditTransparencyDeclaredSourceV1, string>> = {
+  notice: "el aviso", panel: "el panel del aviso", linked_text: "un texto de cookies enlazado desde él",
+};
+
+const sourceList = (sources: readonly PublicAuditTransparencyDeclaredSourceV1[]): string => {
+  if (sources.length === 1 && sources[0] === "linked_text") return "un texto de cookies enlazado desde el aviso";
+  const names = sources.map((source) => SOURCE_NAMES[source]);
+  return names.length === 1 ? names[0]! : `${names.slice(0, -1).join(", ")} y ${names.at(-1)}`;
+};
+
+export const TRANSPARENCY_DECLARED_DATA_COPY = {
+  title: "Datos que el sitio declara que se comparten si pulsas «Aceptar»",
+  source: (sources: readonly PublicAuditTransparencyDeclaredSourceV1[]) => `Lo dice ${sourceList(sources)}.`,
+  read: (sources: readonly PublicAuditTransparencyDeclaredSourceV1[]) => `Hemos leído: ${sourceList(sources)}.`,
+  quoteSummary: "Frase del sitio",
+  quoteIntro: (source: PublicAuditTransparencyDeclaredSourceV1) =>
+    `El sitio lo dice así en ${source === "linked_text" ? "un texto de cookies enlazado desde el aviso" : SOURCE_NAMES[source]}:`,
+  note: "Es lo que declara el propio sitio. No hemos pulsado «Aceptar» ni comprobado que se compartan. Puede haber datos que no hayamos reconocido.",
+  none: "En los textos que hemos leído no hemos reconocido qué datos declara el sitio que se comparten al aceptar.",
+} as const;

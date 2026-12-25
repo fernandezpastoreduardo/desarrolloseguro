@@ -413,6 +413,17 @@ elementos.» Solo describe lo observado; no afecta a la nota (accesibilidad pesa
 
 El texto de cada nota son los literales del dictamen 43 §3 (pago, sin la frase sobre «Configurar») y §8 (socios).
 
+## Transparencia: datos que el sitio declara compartir al aceptar (2026-12-25)
+
+**Se cita literalmente al sitio auditado**: un extracto de hasta 300 caracteres de su aviso, panel o texto de cookies, plegado y atribuido. Aplicado por decisión del usuario; pendiente de que lo confirme el abogado. No se cita una frase que pueda nombrar a un socio (decisión 31).
+
+| Id | Dónde | Texto | Estado |
+| --- | --- | --- | --- |
+| TRD-1 | `web/src/public-audit-v2/copy/transparency-copy.ts`, título | Datos que el sitio declara que se comparten si pulsas «Aceptar» | Provisional. |
+| TRD-2 | Ídem, nota | Es lo que declara el propio sitio. No hemos pulsado «Aceptar» ni comprobado que se compartan. Puede haber datos que no hayamos reconocido. | Provisional. |
+| TRD-3 | Ídem, sin datos reconocidos | En los textos que hemos leído no hemos reconocido qué datos declara el sitio que se comparten al aceptar. | Provisional. |
+| TRD-4 | Ídem, introducción de la cita | El sitio lo dice así en el aviso: | Provisional. |
+
 ## Dictamen 52: lo no aplicado (2026-12-25, por confirmar)
 
 - **«Partes»** («Cada parte se calcula por separado. Una parte «No evaluada» … se muestra como provisional cuando falta una parte que corresponde al sitio.»): no aplicado. Accesibilidad y Transparencia pesan 0 y, «No evaluadas», no vuelven provisional la nota (`core/src/public-audit-single-score-v1.ts`). Propuesta: «…cuando falta una parte que puntúa».

@@ -6,6 +6,10 @@ import { COOKIELESS_REPEAT_BUDGET_MS } from "./public-audit-v2-cookieless-repeat
 import type { PublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import { probePublicAuditV2Transparency } from "./public-audit-v2-transparency-probes.js";
 import { readPublicAuditV2TransparencyPage, watchPublicAuditV2SiteVendorList } from "./public-audit-v2-transparency-page.js";
+import {
+  publicAuditV2TransparencyPanelControl,
+  readPublicAuditV2DeclaredSources,
+} from "./public-audit-v2-transparency-declared-page.js";
 import { publicAuditV2TransparencyUnmeasured, type PublicAuditV2TransparencyUnmeasured } from "./public-audit-v2-transparency-causes.js";
 import { publicAuditV2TransparencyControls } from "./public-audit-v2-transparency-reading.js";
 import {
@@ -220,6 +224,7 @@ const defaultLauncher: BrowserLauncher = (options) => chromium.launch(options);
 /** Lo leído de la carga, a la espera de las comprobaciones posteriores. No sale del ejecutor. */
 type PublicAuditV2TransparencyReading = {
   privacyUrl: string | null;
+  cookieUrls: string[];
   facts: PublicAuditV2TransparencyReadFacts;
   unread: Awaited<ReturnType<typeof readPublicAuditV2TransparencyPage>>["unread"];
 };
@@ -392,8 +397,8 @@ export async function observePublicAuditV2BeforeChoice(
       transparencyReading = await withinPublicAuditV2TransparencyLimit(async () => {
         // Los nodos de control son los mismos que captura la etapa de consentimiento; sin su bandera, se capturan aquí.
         const captured = consentStageCapture ?? await captureConsentStageForLoad({ page, context, snapshot, signal: stop.signal });
-        const { privacyUrl, unread, ...read } = await readPublicAuditV2TransparencyPage(page);
-        return { privacyUrl, unread, facts: {
+        const { privacyUrl, cookieUrls, unread, ...read } = await readPublicAuditV2TransparencyPage(page);
+        return { privacyUrl, cookieUrls, unread, facts: {
           ...read,
           pageComplete: pageLoad === "complete",
           controlNodes: "controlNodes" in captured ? captured.controlNodes : null,
@@ -495,9 +500,36 @@ export async function observePublicAuditV2BeforeChoice(
           gate.exitAuxiliaryBudget();
         }
       }
+      let declared = null;
+      if (transparencyReading !== null) {
+        const reading = transparencyReading;
+        const quotas = new CookielessAuxStages();
+        gate.enterAuxiliaryBudget(quotas);
+        // Cupo de los documentos de cookies que pide la propia página; el panel abre el suyo.
+        quotas.openStage();
+        try {
+          declared = await withinPublicAuditV2TransparencyLimit(() => readPublicAuditV2DeclaredSources({
+            page,
+            cookieUrls: reading.cookieUrls,
+            panelControl: publicAuditV2TransparencyPanelControl(reading.facts.controlNodes),
+            openContext: async () => {
+              quotas.openStage();
+              return { context: await createGatedObservationContext(browser, {
+                gate, ledger, onBlocked: () => undefined, onCreated: (created) => session.attachExtraContext(created),
+              }) };
+            },
+            budgetMs: auxProbeBudgetMs(PUBLIC_AUDIT_V2_TRANSPARENCY_LIMITS.declaredMs, performance.now() - startedAt),
+            signal: stop.signal,
+          }), PUBLIC_AUDIT_V2_TRANSPARENCY_LIMITS.declaredMs + PUBLIC_AUDIT_V2_TRANSPARENCY_LIMITS.probeGraceMs,
+            // Lo no leído no figura entre las fuentes leídas de la medición.
+            () => undefined);
+        } finally {
+          gate.exitAuxiliaryBudget();
+        }
+      }
       let interpretFailed = false;
       transparency = publishPublicAuditV2Transparency(transparencyReading?.facts ?? null, probed, now().toISOString(),
-        () => { interpretFailed = true; });
+        () => { interpretFailed = true; }, declared);
       transparencyUnmeasured = publicAuditV2TransparencyUnmeasured(transparency, {
         read: readFailure, probe: probeFailure, interpretFailed, unread: transparencyReading?.unread ?? [],
         pageComplete: transparencyReading?.facts.pageComplete === true,

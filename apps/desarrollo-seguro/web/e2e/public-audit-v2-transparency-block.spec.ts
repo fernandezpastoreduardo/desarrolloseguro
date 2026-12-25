@@ -29,12 +29,16 @@ for (const item of CASES) {
             .evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length);
           expect(tracks).toBe(columns);
           // Desplegable con teclado.
-          const fold = block.locator("details").first();
+          const fold = block.locator("[data-category] details").first();
           await fold.locator("summary").focus();
           await page.keyboard.press("Enter");
           await expect(fold).toHaveAttribute("open", "");
           await expect(fold).toContainText("2 de 812 socios lo declaran");
-          for (const other of (await block.locator("details").all()).slice(1)) await other.locator("summary").click();
+          const closed = block.locator("details:not([open]) > summary");
+          while (await closed.count() > 0) await closed.first().click();
+          // Datos declarados: la etiqueta a la vista y la frase del sitio, plegada hasta aquí, ya abierta.
+          await expect(block.locator("[data-declared]")).toHaveCount(2);
+          await expect(block.locator("[data-declared] blockquote")).toBeVisible();
         }
         expect(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
         const shotsDir = process.env.DS_E2E_SHOTS_DIR;
