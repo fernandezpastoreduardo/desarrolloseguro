@@ -8,7 +8,7 @@
  *   leída (`disabled`, `located_unread` o `not_located`), la declaración es `undeclared` (sección 9, Q6).
  */
 import type { TrackerCookieRecognizer } from "./privacy-tracker-catalog.js";
-import { isDocumentedTechnicalCookie } from "./public-audit-v2-technical-cookie-catalog.js";
+import { isDocumentedTechnicalKey, type TechnicalKeyObservation } from "./public-audit-v2-technical-cookie-catalog.js";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import type {
   ConsentStageCookiePolicyObservation,
@@ -30,12 +30,13 @@ export function readConsentStageKeys(
   recognizer: TrackerCookieRecognizer,
 ): ConsentStageKeyReading {
   const site = browser.requestedHostname;
-  const unrecognizedKeys = allKeyRefs(browser)
+  const keys = allKeyRefs(browser);
+  const names = keys.map((key) => key.name);
+  const unrecognizedKeys = keys
     .filter((key) => !recognizer.classifyTrackerCookie(key.name, key.domain, site).recognized)
     .map((key) => ({ key, declaration: declarationOf(key, cookiePolicy) }))
-    // INC56: una cookie técnica documentada no es «sin catalogar», salvo que el sitio la declare como seguimiento.
-    .filter(({ key, declaration }) => declaration === "declared_tracking" || !key.cookie ||
-      !isDocumentedTechnicalCookie(key.name, key.domain, site))
+    // Una clave técnica documentada no es «sin catalogar», salvo que el sitio la declare como seguimiento.
+    .filter(({ key, declaration }) => declaration === "declared_tracking" || !isDocumentedTechnicalKey(key, site, names))
     .map(({ declaration }) => Object.freeze({ declaration }));
   return Object.freeze({
     nonExempt: countNonExemptInstallations(browser, recognizer),
@@ -43,9 +44,10 @@ export function readConsentStageKeys(
   });
 }
 
-function allKeyRefs(browser: PublicAuditV2BrowserObservation): Array<ConsentStageKeyRef & { cookie: boolean }> {
-  const cookies = browser.cookies.map((cookie) => ({ name: cookie.name, domain: cookie.domain, cookie: true }));
-  const storage = browser.webStorage.map((entry) => ({ name: entry.keyName, domain: entry.hostname, cookie: false }));
+function allKeyRefs(browser: PublicAuditV2BrowserObservation): TechnicalKeyObservation[] {
+  const cookies = browser.cookies.map(({ name, domain, httpOnly, session }) =>
+    ({ source: "cookie" as const, name, domain, httpOnly, session }));
+  const storage = browser.webStorage.map((entry) => ({ source: entry.storageKind, name: entry.keyName, domain: entry.hostname }));
   return [...cookies, ...storage];
 }
 
