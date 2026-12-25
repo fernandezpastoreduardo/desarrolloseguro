@@ -18,26 +18,56 @@ export type PublicAuditPublishedCopyV1 = {
 export const PUBLIC_AUDIT_BROWSER_MEASUREMENT_CONDITIONS_V1 =
   "Observación pasiva en un navegador de perfil limpio, sin historial ni cookies previas. No se interactuó con el aviso de cookies." as const;
 
+/**
+ * Condiciones de medición de un hallazgo observado tras rechazar (dictamen 39, p.1): la frase aprobada sustituye a la que
+ * niega haber tocado el aviso. El resto de las condiciones es el mismo.
+ */
+export const PUBLIC_AUDIT_AFTER_REJECT_MEASUREMENT_PREFIX_V1 =
+  "Observación pasiva en un navegador de perfil limpio, sin historial ni cookies previas." as const;
+export const PUBLIC_AUDIT_AFTER_REJECT_OBSERVED_TEXT_V1 =
+  "Después de que el robot seleccionara «Rechazar», se observó el comportamiento indicado en este hallazgo durante el periodo de comprobación." as const;
+/** Solo se usa con el nombre observado de la tecnología o del identificador; sin él no se rellena el marcador. */
+export const PUBLIC_AUDIT_AFTER_REJECT_TECHNOLOGY_PLACEHOLDER_V1 = "[tecnología o identificador]";
+export const PUBLIC_AUDIT_AFTER_REJECT_INSTALLATION_TEXT_V1 =
+  "Después de seleccionar «Rechazar», se observó la instalación o transmisión de [tecnología o identificador] durante el periodo de comprobación." as const;
+export const PUBLIC_AUDIT_AFTER_REJECT_UNCONFIRMED_PURPOSE_TEXT_V1 =
+  "La observación describe el comportamiento detectado después del rechazo y no determina por sí sola la finalidad jurídica de la tecnología observada." as const;
+
+/** Declaración individual aprobada de un hallazgo jurídico acreditado (dictamen 39, p.2). */
+export const PUBLIC_AUDIT_ACCREDITED_FINDING_STATEMENT_V1 =
+  "Se ha acreditado un hecho incompatible con el requisito indicado en este informe." as const;
+
 /** Descargo visible de cada hallazgo legal de navegador: hecho medido, no resolución sancionadora. */
 export const PUBLIC_AUDIT_LEGAL_FINDING_DISCLAIMER_V1 =
   "Es un hecho medido, no una resolución sancionadora. El precepto, la calificación y la autoridad indicados se aplican si el titular opera en España; si lo rige la normativa de otro país, pueden ser otros. La calificación definitiva corresponde a la Agencia Española de Protección de Datos (AEPD). El informe no evalúa la finalidad de la cookie ni las exenciones del artículo 22.2 de la LSSI." as const;
 
-/** Bloque jurídico común de los hallazgos legales acreditados con consecuencia LSSI (aplicable si resulta la legislación española). */
+/**
+ * Literal prudente aprobado (dictamen 39, p.2): sustituye a la calificación administrativa y a la gravedad sancionadora.
+ */
+export const PUBLIC_AUDIT_PRUDENT_QUALIFICATION_V1 =
+  "La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente." as const;
+
+/** El artículo se cita como requisito, nunca como infracción cometida. */
+const LSSI_REQUIREMENT_CITATION_V1 = "Requisito indicado: artículo 22.2 de la LSSI.";
+
+/**
+ * Bloque jurídico común de los hallazgos legales acreditados (aplicable si resulta la legislación española). Los informes
+ * guardan códigos, no textos: también los anteriores se presentan con este bloque.
+ */
 export const PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1 =
-  "Calificación legal: infracción leve, artículo 38.4.g de la LSSI. Multa máxima legal: 30.000 €, conforme al artículo 39.1.c. Organismo competente: Agencia Española de Protección de Datos, conforme al artículo 43.1. La severidad asignada por Desarrollo Seguro es un criterio interno del informe. La cuantía indicada corresponde al máximo legal previsto para este tipo de infracción, no a una sanción impuesta, y no se acumula automáticamente con otros hallazgos. La aplicación de este bloque requiere que resulte aplicable la legislación española. La mera accesibilidad de una web desde España no resulta suficiente para determinarlo.";
+  `${PUBLIC_AUDIT_PRUDENT_QUALIFICATION_V1} La severidad asignada por Desarrollo Seguro es un criterio interno del informe. La aplicación de este bloque requiere que resulte aplicable la legislación española. La mera accesibilidad de una web desde España no resulta suficiente para determinarlo.`;
 
 /**
  * Descripción jurídica literal del hallazgo de ausencia de aviso (dictamen #10, 2026-12-21, sección 4;
  * `legal-dictamen-no-notice-cookies.md`). Un párrafo por elemento; la descripción publicada los une con una línea en
- * blanco y la presentación los separa de nuevo. La prueba `public-audit-published-copy-v1.spec.ts` los compara con el
- * dictamen. No se reescriben ni se parafrasean. El descargo específico es texto del web, no de este catálogo.
+ * blanco y la presentación los separa de nuevo. Los párrafos de calificación y sanción del dictamen #10 se sustituyen
+ * por el literal prudente (dictamen 39, p.2). No se reescriben ni se parafrasean. El descargo específico es texto del web, no de este catálogo.
  */
 export const NO_NOTICE_LEGAL_DESCRIPTION_V1: readonly string[] = Object.freeze([
   "Durante la primera carga de la página analizada, en un navegador sin cookies ni preferencias de consentimiento previamente almacenadas, se ha acreditado la instalación de cookies no exentas de la obligación de obtener el consentimiento del usuario.",
   "Asimismo, durante el periodo de observación no se ha identificado un mecanismo visible que permita al usuario manifestar su consentimiento antes de dicha instalación.",
   "La instalación de estas cookies sin consentimiento previo resulta incompatible con las obligaciones establecidas en el artículo 22.2 de la Ley 34/2002, de servicios de la sociedad de la información y de comercio electrónico (LSSI).",
-  "Esta conducta puede constituir una infracción administrativa leve conforme al artículo 38.4.g de la citada ley, sancionable con una multa de hasta 30.000 euros, de acuerdo con su artículo 39.1.c.",
-  "La Agencia Española de Protección de Datos es el organismo competente para determinar la existencia de una infracción administrativa y, en su caso, imponer la sanción correspondiente, conforme al artículo 43.1 de la LSSI.",
+  PUBLIC_AUDIT_PRUDENT_QUALIFICATION_V1,
 ]);
 
 const SUMMARY_COPY: Record<(typeof PUBLIC_AUDIT_PUBLISHED_SUMMARY_CODES_V1)[number], Omit<PublicAuditPublishedCopyV1, "policyVersion">> = {
@@ -58,8 +88,8 @@ const SUMMARY_COPY: Record<(typeof PUBLIC_AUDIT_PUBLISHED_SUMMARY_CODES_V1)[numb
     description: "El informe incluye hechos respaldados por la evidencia publicada.",
   },
   confirmed_legal_violation: {
-    title: "Incumplimiento legal acreditado",
-    description: "La evidencia del informe acredita una conducta vinculada a los preceptos legales citados.",
+    title: "Hallazgo jurídico acreditado",
+    description: PUBLIC_AUDIT_ACCREDITED_FINDING_STATEMENT_V1,
   },
 };
 
@@ -145,24 +175,24 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
     description: "La respuesta del sitio no incluye Referrer-Policy, por lo que el navegador decide cuánta información de origen envía a otros sitios.",
   },
   tracking_storage_before_choice: {
-    title: "Incumplimiento legal acreditado: cookies de seguimiento antes de elegir",
-    description: "Antes de cualquier elección de consentimiento, el navegador registró la instalación observada de cookies o almacenamiento de seguimiento de un proveedor de analítica, publicidad, mapas de calor o redes sociales. Esa instalación sin consentimiento incumple el artículo 22.2 de la LSSI. " + PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1,
+    title: "Hallazgo jurídico acreditado: cookies de seguimiento antes de elegir",
+    description: "Antes de cualquier elección de consentimiento, el navegador registró la instalación observada de cookies o almacenamiento de seguimiento de un proveedor de analítica, publicidad, mapas de calor o redes sociales. " + LSSI_REQUIREMENT_CITATION_V1 + " " + PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1,
   },
   tracking_storage_persists_after_reject: {
-    title: "Incumplimiento legal acreditado: almacenamiento de seguimiento sin consentimiento que persiste tras el rechazo",
-    description: "Durante la navegación analizada se detectó la instalación de cookies o tecnologías de almacenamiento con una finalidad de seguimiento no exenta antes de obtener el consentimiento. Dicho almacenamiento continuaba presente después de rechazarlo. La instalación sin consentimiento incumple el artículo 22.2 de la LSSI. " + PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1,
+    title: "Hallazgo jurídico acreditado: almacenamiento de seguimiento sin consentimiento que persiste tras el rechazo",
+    description: "Durante la navegación analizada se detectó la instalación de cookies o tecnologías de almacenamiento con una finalidad de seguimiento no exenta antes de obtener el consentimiento. Dicho almacenamiento continuaba presente después de rechazarlo. " + LSSI_REQUIREMENT_CITATION_V1 + " " + PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1,
   },
   tracking_storage_appears_after_reject: {
-    title: "Incumplimiento legal acreditado: instalación de almacenamiento de seguimiento sin consentimiento tras el rechazo",
-    description: "Después de ejecutar el rechazo del consentimiento se acreditó la instalación de cookies o tecnologías de almacenamiento destinadas a una finalidad de seguimiento no exenta. Esta instalación sin consentimiento incumple el artículo 22.2 de la LSSI. " + PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1,
+    title: "Hallazgo jurídico acreditado: instalación de almacenamiento de seguimiento sin consentimiento tras el rechazo",
+    description: "Después de ejecutar el rechazo del consentimiento se acreditó la instalación de cookies o tecnologías de almacenamiento destinadas a una finalidad de seguimiento no exenta. " + LSSI_REQUIREMENT_CITATION_V1 + " " + PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1,
   },
   tracking_identifier_before_choice: {
-    title: "Incumplimiento legal acreditado: acceso a identificadores de seguimiento sin consentimiento",
-    description: "Durante la navegación analizada, sin haberse otorgado consentimiento, se acreditó el acceso a información del equipo terminal y la transmisión de un identificador a un proveedor para una finalidad de seguimiento no exenta. Este acceso sin consentimiento incumple el artículo 22.2 de la LSSI. " + PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1,
+    title: "Hallazgo jurídico acreditado: acceso a identificadores de seguimiento sin consentimiento",
+    description: "Durante la navegación analizada, sin haberse otorgado consentimiento, se acreditó el acceso a información del equipo terminal y la transmisión de un identificador a un proveedor para una finalidad de seguimiento no exenta. " + LSSI_REQUIREMENT_CITATION_V1 + " " + PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1,
   },
   tracking_identifier_after_reject: {
-    title: "Incumplimiento legal acreditado: acceso a identificadores de seguimiento tras rechazar el consentimiento",
-    description: "Después de rechazar el consentimiento, se acreditó el acceso a información del equipo terminal y la transmisión de un identificador a un proveedor para una finalidad de seguimiento no exenta. Este acceso sin consentimiento incumple el artículo 22.2 de la LSSI. " + PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1,
+    title: "Hallazgo jurídico acreditado: acceso a identificadores de seguimiento tras rechazar el consentimiento",
+    description: "Después de rechazar el consentimiento, se acreditó el acceso a información del equipo terminal y la transmisión de un identificador a un proveedor para una finalidad de seguimiento no exenta. " + LSSI_REQUIREMENT_CITATION_V1 + " " + PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1,
   },
   tracking_identifier_candidate_repeated: {
     title: "Transmisión de un posible identificador de seguimiento sin consentimiento previo",

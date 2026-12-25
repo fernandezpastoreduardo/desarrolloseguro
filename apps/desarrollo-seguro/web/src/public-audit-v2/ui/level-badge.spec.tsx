@@ -16,14 +16,14 @@ describe("LevelBadge", () => {
 
   it("usa los rótulos aprobados en la lámina", () => {
     expect(REPORT_LEVEL_LABEL).toEqual({
-      "legal-proven": "Incumplimiento legal acreditado",
+      "legal-proven": "Hallazgo jurídico acreditado",
       "pending-confirmation": "Pendiente de confirmar",
       "measured-fact": "Hecho medido",
       "review-hint": "Pista de revisión",
     });
   });
 
-  it("el rojo de infracción es exclusivo de «Incumplimiento legal acreditado»", () => {
+  it("el rojo de infracción es exclusivo de «Hallazgo jurídico acreditado»", () => {
     for (const level of LEVELS) {
       const { container } = render(<LevelBadge level={level} />);
       const isFail = container.querySelector(".ds-report-chip--fail") !== null;

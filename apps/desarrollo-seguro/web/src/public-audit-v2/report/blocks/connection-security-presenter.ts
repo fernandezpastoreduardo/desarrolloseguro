@@ -41,12 +41,25 @@ export function mergeStates(states: readonly ReportStateId[]): ReportStateId {
   return states.every((state) => state === states[0]) ? states[0]! : "incomplete";
 }
 
+/**
+ * Estado de una comprobación a partir de sus fases. La conexión se mide al cargar la página; si esa medición existe, las
+ * fases que el navegador no captura (`capture_observation_incomplete`) no la convierten en parcial. Cualquier otro
+ * resultado distinto (un fallo o una causa concreta) sigue contando.
+ */
+function checkState(observations: readonly Observation[]): ReportStateId {
+  const measuredOnLoad = observations.some((item) => item.phase === "before_consent" && observationState(item) === "measured");
+  const relevant = measuredOnLoad
+    ? observations.filter((item) => !(item.status === "unknown" && item.causeCode === "capture_observation_incomplete"))
+    : observations;
+  return mergeStates(relevant.map(observationState));
+}
+
 export function buildConnectionSecurityModel(measurements: Measurements): ConnectionSecurityModel {
   const evidenceByRef = new Map(measurements.evidence.filter(isControlEvidence).map((evidence) => [evidence.evidenceRef, evidence]));
   const checks = CONTROL_IDS.map((controlId): ConnectionCheck => ({
     controlId,
     label: CONNECTION_SECURITY_COPY.checks[controlId],
-    state: mergeStates(measurements.observations.filter((item) => item.controlId === controlId).map(observationState)),
+    state: checkState(measurements.observations.filter((item) => item.controlId === controlId)),
   }));
   const technicalByPhase = PHASES.map((phase) => ({
     phase: getPhaseLabel(phase),

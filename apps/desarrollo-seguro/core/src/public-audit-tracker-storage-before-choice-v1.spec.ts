@@ -122,7 +122,7 @@ describe("tracker storage before choice rule A", () => {
   it("registers the rule in the causal allowlist and a stable Spanish copy", () => {
     expect(PUBLIC_AUDIT_CAUSAL_RULE_REFS_V1).toContain(PUBLIC_AUDIT_TRACKER_STORAGE_BEFORE_CHOICE_RULE_V1);
     expect(resolvePublicAuditFindingCopyV1(PUBLIC_AUDIT_TRACKER_STORAGE_BEFORE_CHOICE_FINDING_CODE_V1).title)
-      .toBe("Incumplimiento legal acreditado: cookies de seguimiento antes de elegir");
+      .toBe("Hallazgo jurídico acreditado: cookies de seguimiento antes de elegir");
   });
 
   describe("causal validation", () => {

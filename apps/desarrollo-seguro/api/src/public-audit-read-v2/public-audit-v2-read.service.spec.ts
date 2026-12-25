@@ -5,6 +5,7 @@ import { getPublicAuditCausalRuleRefsV1, parsePublicAuditCaptureDeterministicFac
 import { publicAuditV2PersistenceFixture } from "@desarrolloseguro/persistence/public-audit-v2-persistence-fixture";
 import { publicAuditStoredAggregateV2Fixture } from "./public-audit-v2-read.fixture.js";
 import { PublicAuditV2ReadService } from "./public-audit-v2-read.service.js";
+import { expectNoSanctionData, sanctionDataPaths } from "../sanction-free-expectations.js";
 
 const REPORT_ID = "123e4567-e89b-42d3-a456-426614174200";
 const HOSTNAME = "example.org";
@@ -55,6 +56,16 @@ describe("PublicAuditV2ReadService", () => {
     expect(report.deterministicMeasurements.evidence.map((row) => row.kind))
       .toEqual(expect.arrayContaining(["cookie", "web_storage", "third_party_request"]));
     expect(JSON.stringify(report)).not.toContain("synthetic-catalog-v1");
+  });
+
+  it("AMT2: la API v2 no sirve legalConsequences ni cuantías, artículos sancionadores ni clasificación", async () => {
+    const aggregate = storedBrowserAggregate();
+    expect(sanctionDataPaths(aggregate.report).length).toBeGreaterThan(0);
+    const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(async () => aggregate), readHistory: vi.fn() });
+
+    const report = await service.getReport(aggregate.report.reportId);
+    expect(report).not.toHaveProperty("legalConsequences");
+    expectNoSanctionData(report);
   });
 
   it("refuses a stored browser report whose published measurement carries a catalog version", async () => {

@@ -56,6 +56,8 @@ export type VerdictModel = {
   readonly dimensions: PublishedDimensions | null;
   /** Tarjeta «Seguridad»; `null` si el informe no la trae o la cifra global está oculta. */
   readonly security: SecurityCardState | null;
+  /** Dictamen 39, p. 7: aviso de informe V3 sin la dimensión `scoreV3.dimensions.security`; `null` en el resto. */
+  readonly rubricNotice: string | null;
 };
 
 function selectDestination(report: PublicAuditReport): VerdictModel["destination"] {
@@ -145,6 +147,17 @@ function selectCaps(report: PublicAuditReport): readonly VerdictCap[] {
   });
 }
 
+/**
+ * Informe con `scoreV3` cuyos `dimensions` no traen `security`: la rúbrica publicada no incluía Seguridad. La marca es
+ * la clave `security` del bloque publicado; hoy el parser no la admite, así que todo `scoreV3` entra en el aviso.
+ */
+function selectRubricNotice(report: PublicAuditReport): string | null {
+  const scoreV3 = "scoreV3" in report ? report.scoreV3 : undefined;
+  if (scoreV3 === undefined) return null;
+  const dimensions: object = scoreV3.dimensions ?? {};
+  return "security" in dimensions ? null : SCORE_V3_COPY.rubricWithoutSecurityText;
+}
+
 /** Presentador puro de la cabecera y el veredicto: todo sale del DTO publicado, nada se inventa. */
 export function selectVerdict(report: PublicAuditReport): VerdictModel {
   const modelAdvisories = "modelAdvisories" in report ? report.modelAdvisories.length : 0;
@@ -172,5 +185,6 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     rankingEligible: !provisionalHttpNoteApplies,
     dimensions: provisionalHttpNoteApplies ? null : ("scoreV3" in report ? report.scoreV3?.dimensions ?? null : null),
     security: provisionalHttpNoteApplies ? null : resolveSecurityCardState(report),
+    rubricNotice: selectRubricNotice(report),
   };
 }

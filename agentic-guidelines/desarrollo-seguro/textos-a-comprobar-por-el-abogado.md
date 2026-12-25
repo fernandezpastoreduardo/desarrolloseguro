@@ -124,14 +124,32 @@ Solo se ven con `DS_PUBLIC_AUDIT_V2_SECURITY_DIMENSION_ENABLED` encendida. Fuent
 
 ## Topes y provisionalidad de la nota V3 (SEC4W-7, 2026-12-24)
 
-Decisiones del abogado ya aplicadas (no están abiertas): dictamen 37 punto 8 (dimensión con peso no medida ⇒ evaluación parcial, provisional y sin sello; sustituye a la decisión 8) y dictamen 10 §3 con dictamen 39 §5 (39 solo con ausencia verificada y reproducible; 50 con mecanismo visible o indeterminado; «política no localizada» sin tope). Fuente de la regla: `public-audit-v2-scoring-dimensions.md` §6.3, §8.6; `public-audit-v3-security-weights.md`.
+Decisiones del abogado ya aplicadas (no están abiertas): dictamen 37 punto 8 (dimensión con peso no medida ⇒ evaluación parcial, provisional y sin sello; sustituye a la decisión 8) y dictamen 10 §3 con dictamen 39 §5 (39 solo con ausencia verificada y reproducible; 50 con mecanismo visible acreditado; la indeterminación y «política no localizada» sin tope, dictamen 40 C4, DIC40A, que corrige la versión SEC4W-7). Fuente de la regla: `public-audit-v2-scoring-dimensions.md` §6.3, §8.6; `public-audit-v3-security-weights.md`.
 
 Abiertas, con el valor que el código aplica hoy:
 
 | Id | Rama | Qué aplica el código | Pregunta al abogado |
 |---|---|---|---|
 | TOP-1 | Tope 50 por «incumplimiento informativo acreditado» (dictamen 12 §2.b; spec §8.6) | No se aplica a ningún hallazgo. El valor 50 existe en la tabla `SCORE_CAP_VALUES`, pero ninguna regla produce ese motivo. | ¿Qué hallazgo o regla es un incumplimiento informativo acreditado? Sin esa correspondencia no se cablea. |
-| TOP-2 | Etapa de consentimiento «indeterminada» con cualquier motivo (`loads_discordant`, `observation_truncated`, `ambiguous_consent_control`, `cookie_policy_located_unread`, etc.) | Tope 50 para todos, porque el dictamen 10 §3 solo distingue «resultado visual indeterminado». | ¿Algún motivo de indeterminación debe quedar sin tope o con 39? |
+| TOP-2 | Etapa de consentimiento «indeterminada» con cualquier motivo (`loads_discordant`, `observation_truncated`, `ambiguous_consent_control`, `cookie_policy_located_unread`, etc.) | Sin tope (DIC40A, dictamen 40 C4: la indeterminación no activa tope; solo un hallazgo acreditado lo hace). | Resuelta por el dictamen 40 C4. Sin pregunta abierta. |
 | TOP-3 | Sin etapa de consentimiento publicada (no hay motivo que comprobar) | Sin tope; el hallazgo cuenta en la dimensión. Dictamen 37 punto 1: «candidato o no concluyente». | ¿Confirma que sin etapa no hay tope, en lugar de 50? |
 | TOP-4 | Mecanismo visible | Solo el motivo `consent_control_located` cuenta como mecanismo visible (tope 50). Los demás controles ambiguos caen en «indeterminada» (TOP-2). | ¿Es suficiente con ese motivo? |
 | TOP-5 | Reproducibilidad del 39 | Sin dos cargas concordantes con cookies no exentas no hay 39 ni 50 (sin tope). | ¿Confirma que una ausencia sin reproducibilidad es «sin tope» y no 50? |
+
+## Entrada de `/app/v2/`: botón y errores del dominio (ENT1, 2026-12-24)
+
+Textos de interfaz sin contenido legal, sin comprobar. Fuente: `apps/desarrollo-seguro/web/src/public-audit-v2/copy/request-view-copy.ts`. Los textos de «%» y de nombres reservados no cambian.
+
+| Id | Dónde se ve | Literal |
+|---|---|---|
+| ENT-1 | Botón de la entrada | Auditar |
+| ENT-2 | Campo vacío | Escribe un dominio. |
+| ENT-3 | Entrada con «@» | No escribas correos ni usuarios: solo la dirección de la web. |
+| ENT-4 | Entrada con espacios | La dirección no puede llevar espacios. |
+| ENT-5 | Dirección IP | Una dirección IP no vale. Escribe el nombre de la web. |
+| ENT-6 | Nombre sin punto | Al dominio le falta la terminación, lo que va después del punto. |
+| ENT-7 | Cualquier otra entrada no válida | Eso no parece la dirección de una web. Revisa que esté bien escrita. |
+| ENT-8 | Junto al botón «Auditar» | Al pulsar «Auditar», visitaremos la web como lo haría cualquier persona y prepararemos un informe. |
+| ENT-9 | Límite de solicitudes, al pedir o reintentar | Has hecho demasiadas solicitudes. Espera N segundos y vuelve a intentarlo. («1 segundo» en singular) |
+| ENT-10 | Casilla obligatoria, en la entrada y junto a «Reintentar» | Confirmo que soy titular del sitio o que tengo autorización para solicitar este análisis y acepto que DesarrolloSeguro realice una observación automatizada del dominio indicado. (**aprobado**, dictamen 37, punto 5; literal fijo, no requiere comprobación) |
+>

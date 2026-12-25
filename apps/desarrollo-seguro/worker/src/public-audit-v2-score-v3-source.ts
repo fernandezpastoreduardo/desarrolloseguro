@@ -12,9 +12,9 @@
  *   (dictamen 24 §1.3, `evaluatePublicAuditTlsTechnicalCapV1`). Se leen de `findings`; sin ese argumento no hay topes
  *   técnicos. El tope mínimo prevalece y no se acumulan (core, `assessPublicAuditScoreV3`).
  * - topes L1: sobre grupos `tracker_storage_before_choice_v1` acreditados con gravedad grave o crítica, el motivo lo decide
- *   `l1CapReasonV3` con la etapa publicada (SEC4W-7, dictamen 10 §3, dictamen 37 p.1, dictamen 39 §5, spec §8.6): 39 con
- *   ausencia de mecanismo visible comprobada y reproducible; 50 con mecanismo visible o resultado indeterminado; sin
- *   etapa, motivo o comprobación, sin tope: el hallazgo no entra en `activeFindings`, pero sí cuenta en la dimensión.
+ *   `l1CapReasonV3` con la etapa publicada (DIC40A, dictamen 40 C4, dictamen 10 §3, dictamen 39 §5, spec §8.6): 39 con
+ *   ausencia de mecanismo visible comprobada y reproducible; 50 con mecanismo visible acreditado; la indeterminación y
+ *   la falta de etapa, motivo o comprobación no tienen tope: el hallazgo no entra en `activeFindings`, pero sí cuenta en la dimensión.
  *   «Política de cookies no localizada» no es ausencia de mecanismo visible y no activa el 39.
  */
 import type { DimensionState, StageState } from "@desarrolloseguro/core/public-audit-rubric-v3-score";

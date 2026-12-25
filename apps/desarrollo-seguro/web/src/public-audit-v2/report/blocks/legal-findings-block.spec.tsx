@@ -32,7 +32,7 @@ describe("selectLegalFindings", () => {
     const model = selectLegalFindings(legalPresentationReport());
     expect(model?.cards).toHaveLength(1);
     expect(model?.cards[0]?.descriptionParagraphs.join(" ")).not.toMatch(/Calificación legal|no se acumula/u);
-    expect(model?.cards[0]?.heading).toBe("Incumplimiento legal acreditado: cookies de seguimiento antes de elegir");
+    expect(model?.cards[0]?.heading).toBe("Hallazgo jurídico acreditado: cookies de seguimiento antes de elegir");
   });
 });
 
@@ -41,7 +41,7 @@ describe("LegalFindingsBlock", () => {
 
   it("pinta la tarjeta siempre visible, fuera de cualquier plegable, con nivel legal acreditado", () => {
     const { container } = renderLegal();
-    const region = screen.getByRole("region", { name: "Incumplimientos legales acreditados" });
+    const region = screen.getByRole("region", { name: "Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro" });
     expect(region).toHaveAttribute("data-level", "legal-proven");
     expect(container.querySelector("details")).toBeNull();
     expect(within(region).getByRole("article", { name: /cookies de seguimiento antes de elegir/iu })).toBeVisible();
@@ -87,14 +87,15 @@ describe("hallazgo de ausencia de aviso con cookies no exentas", () => {
     return { model, ...render(<LegalFindingsBlock model={model} />) };
   }
 
-  it("pinta el título y los cinco párrafos literales del dictamen, siempre visibles", () => {
+  it("pinta el título y los párrafos del hallazgo con el literal prudente, siempre visibles", () => {
     const { model, container } = renderNoNotice();
     expect(model.cards[0]?.heading).toBe(
-      "Incumplimiento legal acreditado: Instalación de cookies no exentas sin mecanismo visible de consentimiento");
-    expect(model.cards[0]?.descriptionParagraphs).toHaveLength(5);
+      "Hallazgo jurídico acreditado: Instalación de cookies no exentas sin mecanismo visible de consentimiento");
+    expect(model.cards[0]?.descriptionParagraphs).toHaveLength(3);
     expect(container.querySelector("details")).toBeNull();
-    expect(screen.getByText(/artículo 38\.4\.g de la citada ley, sancionable con una multa de hasta 30\.000 euros/u)).toBeVisible();
-    expect(screen.getByText(/La Agencia Española de Protección de Datos es el organismo competente/u)).toBeVisible();
+    expect(screen.getByText("La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente.")).toBeVisible();
+    expect(screen.getByText(/artículo 22\.2 de la Ley 34\/2002/u)).toBeVisible();
+    expect(container.textContent).not.toMatch(/38\.4|30\.000|multa|infracción/u);
   });
 
   it("muestra el descargo específico literal y la relación con la regla A", () => {

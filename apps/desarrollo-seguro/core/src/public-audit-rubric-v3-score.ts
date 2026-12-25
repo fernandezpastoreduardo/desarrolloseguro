@@ -29,7 +29,7 @@ export type StageInput = {
  * - no_notice_non_exempt_cookies: dictamen #10 §3, instalación previa de cookies
  *   no exentas sin mecanismo de consentimiento visible acreditado (39).
  * - non_exempt_installation_visible_or_indeterminate: dictamen #10 §3, con
- *   mecanismo visible o resultado visual indeterminado (50).
+ *   mecanismo visible acreditado (50). La indeterminación no activa tope (dictamen 40 C4).
  * - informative_breach_accredited: dictamen #12 §2.b y §7, incumplimiento
  *   informativo acreditado (50).
  * - tls_certificate_expired: dictamen 24 §1.3 (decidido por el abogado); solo si constan las condiciones del tope.

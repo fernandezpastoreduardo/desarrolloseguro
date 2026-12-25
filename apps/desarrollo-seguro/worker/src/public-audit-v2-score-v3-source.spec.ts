@@ -117,13 +117,19 @@ describe("buildPublicAuditScoreV3PublicationSource: tope L1 verificado en la rut
     }).activeFindings).toEqual(CAP_50);
   });
 
-  it("con resultado indeterminado (etapa indeterminada) el tope es 50", () => {
+  it("candidato o resultado indeterminado (etapa indeterminada): sin tope (dictamen 40 C4, la indeterminación no activa tope)", () => {
     expect(buildPublicAuditScoreV3PublicationSource({
       ...STORE_GRAVE,
       consentStage: "indeterminate",
       consentStageMotive: "ambiguous_consent_control",
       nonExemptCookiesBeforeChoice: null,
-    }).activeFindings).toEqual(CAP_50);
+    }).activeFindings).toEqual([]);
+    expect(buildPublicAuditScoreV3PublicationSource({
+      ...STORE_GRAVE,
+      consentStage: "indeterminate",
+      consentStageMotive: "loads_discordant",
+      nonExemptCookiesBeforeChoice: null,
+    }).activeFindings).toEqual([]);
   });
 
   it("la política de cookies no localizada NO cuenta como ausencia de mecanismo visible: no activa el tope", () => {

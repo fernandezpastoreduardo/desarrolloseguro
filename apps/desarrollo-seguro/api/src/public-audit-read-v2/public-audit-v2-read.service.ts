@@ -53,7 +53,7 @@ export class PublicAuditV2ReadService {
       if (isV1Report(stored)) throw new NotFoundException(REPORT_NOT_FOUND);
       const report = parseStoredV2Report(stored);
       if (report.reportId !== reportId) throw new Error("public_audit_v2_report_identity_invalid");
-      return report;
+      return toServedReportV2(report);
     } catch (error) {
       if (error instanceof NotFoundException || error instanceof BadRequestException) throw error;
       throw new ServiceUnavailableException(STORAGE_UNAVAILABLE);
@@ -95,6 +95,16 @@ function parseStoredV2Report(input: unknown): PublicAuditPublishedReportV2 {
     run,
     causalRuleRefs: getCausalRuleRefs(),
   });
+}
+
+/**
+ * AMT2: la API no sirve `legalConsequences` (cuantías, artículos sancionadores, clasificación). Se filtra al servir;
+ * el informe guardado no cambia.
+ */
+function toServedReportV2(report: PublicAuditPublishedReportV2): PublicAuditPublishedReportV2 {
+  const served: PublicAuditPublishedReportV2 = { ...report };
+  delete served.legalConsequences;
+  return served;
 }
 
 function getCausalRuleRefs(): readonly string[] {

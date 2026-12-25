@@ -1,4 +1,8 @@
-import { removePublicAuditLegalConsequenceBlockV1, resolvePublicAuditFindingCopyV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
+import {
+  PUBLIC_AUDIT_PRUDENT_QUALIFICATION_V1,
+  removePublicAuditLegalConsequenceBlockV1,
+  resolvePublicAuditFindingCopyV1,
+} from "@desarrolloseguro/core/public-audit-published-copy-v1";
 import {
   NO_NOTICE_ABSENCE_CHECK_PUBLISHED,
   NO_NOTICE_DISCLAIMER_HEADING,
@@ -15,19 +19,17 @@ import {
   getCertaintyLabel,
   getFindingSeverityLabel,
   getLegalActionRouteLabel,
-  getLegalConditionLabel,
   getLegalConductLabel,
   getPhaseLabel,
 } from "../public-audit-report-copy.js";
 import { findingObservedAt, getFindingHeading, resolveSourceTitles, type ReportFinding } from "./findings-shared.js";
+import { measurementConditions } from "./measurement-conditions.js";
 
 export type LegalProvisionModel = {
   key: string;
   lawTitle: string;
   article: string;
-  classificationLabel: string;
   actionRouteLabel: string;
-  conditionLabels: string[];
   reviewedAt: string;
   sourceTitles: string[];
 };
@@ -51,6 +53,8 @@ export type LegalFindingCardModel = {
   phaseLabel: string;
   /** `null` cuando la evidencia citada no trae fecha; nunca se inventa una. */
   observedAt: string | null;
+  /** Condiciones de medición según la fase y el caso del hallazgo. */
+  conditions: string;
   conductLabel: string | null;
   provisions: LegalProvisionModel[];
   sourceTitles: string[];
@@ -65,12 +69,15 @@ export type LegalFindingsModel = {
   absenceNotice: AbsenceNoticeModel | null;
 };
 
-const CONSEQUENCE_LABELS = {
-  infringement: "infracción",
-  administrative_offence: "infracción administrativa",
-  civil_liability: "responsabilidad civil",
-  other: "consecuencia prevista por la fuente",
-} as const;
+/**
+ * Artículo que se muestra como requisito para cada precepto publicado. El informe guarda el artículo de la tipificación
+ * (38.4.g); no se muestra ni se recalcula. Un precepto sin requisito registrado no se pinta.
+ */
+const REQUIREMENT_ARTICLES: Readonly<Record<string, string>> = { "es-lssi:38.4.g": "22.2" };
+
+function requirementArticle(provision: { lawCode: string; article: string }): string | undefined {
+  return REQUIREMENT_ARTICLES[`${provision.lawCode}:${provision.article}`];
+}
 
 function humanizeCode(value: string): string {
   return value.replace(/[-_]+/gu, " ");
@@ -82,11 +89,13 @@ function lawTitle(report: PublicAuditReport, lawCode: string): string {
 
 function toCard(report: PublicAuditReport, finding: ReportFinding): LegalFindingCardModel {
   const copy = resolvePublicAuditFindingCopyV1(finding.findingCode, finding.acceptedVersions);
-  const consequence = report.legalConsequences.find(({ findingId }) => findingId === finding.findingId);
+  const consequence = (report.legalConsequences ?? []).find(({ findingId }) => findingId === finding.findingId);
   return {
     findingId: finding.findingId,
     heading: getFindingHeading(finding.classification, copy.title),
-    descriptionParagraphs: removePublicAuditLegalConsequenceBlockV1(copy.description).split("\n\n"),
+    // El literal prudente ya es la explicación del bloque: no se repite en la tarjeta.
+    descriptionParagraphs: removePublicAuditLegalConsequenceBlockV1(copy.description).split("\n\n")
+      .filter((paragraph) => paragraph !== PUBLIC_AUDIT_PRUDENT_QUALIFICATION_V1),
     noNotice: finding.findingCode === NO_NOTICE_FINDING_CODE
       ? { qualifiedNote: NO_NOTICE_QUALIFIED_NOTE, disclaimerHeading: NO_NOTICE_DISCLAIMER_HEADING, disclaimer: NO_NOTICE_SPECIFIC_DISCLAIMER }
       : null,
@@ -94,22 +103,24 @@ function toCard(report: PublicAuditReport, finding: ReportFinding): LegalFinding
     certaintyLabel: getCertaintyLabel(finding.certainty),
     phaseLabel: getPhaseLabel(finding.phase),
     observedAt: findingObservedAt(report, finding),
+    conditions: measurementConditions(report, finding),
     conductLabel: consequence ? getLegalConductLabel(consequence.conductCode) : null,
-    provisions: (consequence?.provisions ?? []).map((provision) => ({
-      key: `${provision.lawCode}:${provision.version}:${provision.article}`,
-      lawTitle: lawTitle(report, provision.lawCode),
-      article: provision.article,
-      classificationLabel: CONSEQUENCE_LABELS[provision.classification],
-      actionRouteLabel: getLegalActionRouteLabel(provision.actionRouteCode),
-      conditionLabels: provision.sanction.conditionCodes.map(getLegalConditionLabel),
-      reviewedAt: formatAuditDate(provision.reviewedAt),
-      sourceTitles: resolveSourceTitles(report, provision.sourceRefs),
-    })),
+    provisions: (consequence?.provisions ?? []).flatMap((provision) => {
+      const article = requirementArticle(provision);
+      return article === undefined ? [] : [{
+        key: `${provision.lawCode}:${provision.version}:${provision.article}`,
+        lawTitle: lawTitle(report, provision.lawCode),
+        article,
+        actionRouteLabel: getLegalActionRouteLabel(provision.actionRouteCode),
+        reviewedAt: formatAuditDate(provision.reviewedAt),
+        sourceTitles: resolveSourceTitles(report, provision.sourceRefs),
+      }];
+    }),
     sourceTitles: resolveSourceTitles(report, finding.sourceRefs),
   };
 }
 
-/** Hallazgos legales acreditados (nivel «Incumplimiento legal acreditado»). Sin ellos el bloque no se pinta. */
+/** Hallazgos legales acreditados (nivel «Hallazgo jurídico acreditado»). Sin ellos el bloque no se pinta. */
 export function selectLegalFindings(report: PublicAuditReport): LegalFindingsModel | null {
   const accredited = report.findings.filter(({ status, classification }) => status === "accredited" && classification === "legal");
   if (accredited.length === 0) return null;

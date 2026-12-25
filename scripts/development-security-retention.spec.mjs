@@ -341,7 +341,8 @@ test("el deploy invoca la retención antes del primer docker build, en modo appl
   assert.ok(call > 0, "el deploy debe llamar a la retención");
   assert.ok(firstBuild > call, "la retención debe correr antes del primer docker build");
   assert.match(deploy, /development-security-retention\.sh --mode apply --releases-root \/opt\/desarrollo-seguro\/releases --current "\$PWD"/u);
-  assert.match(deploy, /retention_rc -eq 3/u, "el código 3 (umbral) debe abortar el deploy");
+  assert.match(deploy, /\(\( retention_rc == 3 \)\)/u, "el código 3 (umbral) debe abortar el deploy");
+  assert.doesNotMatch(deploy, /retention_rc -eq/u, "-eq no es operador aritmético: con set -u falla con 'eq: unbound variable'");
   // El script se commitea sin bit de ejecución: el deploy debe invocarlo con bash, no por ruta.
   assert.match(deploy, /^bash scripts\/development-security-retention\.sh --mode apply /mu, "invocar con bash");
 });
@@ -397,4 +398,80 @@ test("df no mide el proyecto y DockerRootDir mide 8 %: aborta con código 3", ()
   fx.env.FAKE_DF_FAIL_PATH = "opt-ds";
   const result = runRetention(fx);
   assert.equal(result.status, 3, result.stdout + result.stderr);
+});
+
+// Tramo real de retención del deploy (líneas entre "retention_rc=0" y el cierre del segundo if),
+// extraído del fichero y ejecutado con set -euo pipefail. El retention del worktree es un doble
+// que sale con el código pedido; todo vive en un mktemp, nunca en rutas del sistema.
+function runDeployRetentionBlock(retentionRc, { body, env } = {}) {
+  const lines = readFileSync(DEPLOY, "utf8").split("\n");
+  const start = lines.indexOf("retention_rc=0");
+  assert.ok(start >= 0, "el deploy debe iniciar la retención con retention_rc=0");
+  const secondIf = lines.findIndex((line, index) => index > start && line.startsWith("if (( retention_rc != 0 ))"));
+  assert.ok(secondIf > start, "debe existir el segundo if de retención");
+  const end = lines.findIndex((line, index) => index > secondIf && line === "fi");
+  assert.ok(end > secondIf, "el segundo if debe cerrarse con fi");
+  const block = lines.slice(start, end + 1).join("\n");
+  const dir = mkdtempSync(join(tmpdir(), "ds-deploy-retention-"));
+  assert.ok(dir.startsWith(tmpdir()), "el directorio de dobles debe estar bajo mktemp");
+  mkdirSync(join(dir, "scripts"));
+  writeFileSync(join(dir, "scripts", "development-security-retention.sh"), body ?? `exit ${retentionRc}\n`);
+  const harness = join(dir, "harness.sh");
+  writeFileSync(harness, `set -euo pipefail\n${block}\necho deploy-continues\n`);
+  try {
+    return spawnSync("bash", [harness], { cwd: dir, encoding: "utf8", env: env ?? process.env });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("retención rc=0 no aborta el deploy: el tramo real avanza y no hay variable sin definir", () => {
+  const result = runDeployRetentionBlock(0);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /deploy-continues/u);
+  assert.doesNotMatch(result.stderr, /unbound variable/u);
+});
+
+test("retención rc=3 aborta el deploy con código 3 y mensaje", () => {
+  const result = runDeployRetentionBlock(3);
+  assert.equal(result.status, 3, result.stdout + result.stderr);
+  assert.match(result.stderr, /development_security_disk_threshold_failed_deploy_aborted/u);
+  assert.doesNotMatch(result.stdout, /deploy-continues/u);
+});
+
+test("retención rc=1 y rc=2 avisan y el deploy continúa", () => {
+  for (const code of [1, 2]) {
+    const result = runDeployRetentionBlock(code);
+    assert.equal(result.status, 0, `rc=${code}: ${result.stdout}${result.stderr}`);
+    assert.match(result.stdout, new RegExp(`development_security_retention_failed_continuing rc=${code}`, "u"));
+    assert.match(result.stdout, /deploy-continues/u);
+  }
+});
+
+// LAB de la ruta de retención del deploy: tramo real del deploy + retención real del worktree con
+// docker y df simulados en un mktemp y releases sintéticas. Nunca toca /opt ni el Docker del host.
+function runDeployLab({ dfBefore, dfAfter }) {
+  const fx = fixture({ dfBefore, dfAfter });
+  const names = makeReleases(fx, 14);
+  writeFixtureFile(fx, "containers.tsv", []);
+  const current = join(fx.releasesRoot, names[13]);
+  const wrapper = `#!/usr/bin/env bash\nexec bash ${JSON.stringify(SCRIPT)} --mode apply --releases-root ${JSON.stringify(fx.releasesRoot)} --current ${JSON.stringify(current)}\n`;
+  const result = runDeployRetentionBlock(undefined, { body: wrapper, env: fx.env });
+  return { fx, names, result };
+}
+
+test("LAB retención: disco sano tras la poda deja avanzar al deploy y poda la release fuera de las 10 últimas", () => {
+  const { fx, names, result } = runDeployLab({ dfBefore: 50, dfAfter: 50 });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /deploy-continues/u);
+  assert.ok(!existsSync(join(fx.releasesRoot, names[0])), "la release más antigua debe podarse");
+  assert.ok(existsSync(join(fx.releasesRoot, names[13])), "la release actual debe conservarse");
+  assert.ok(dockerLog(fx).includes("builder prune --force --filter until=168h"), "la poda real corre con dobles");
+});
+
+test("LAB retención: disco por debajo del 10 % tras la poda aborta el deploy con código 3", () => {
+  const { result } = runDeployLab({ dfBefore: 50, dfAfter: 8 });
+  assert.equal(result.status, 3, result.stdout + result.stderr);
+  assert.match(result.stderr, /development_security_disk_threshold_failed_deploy_aborted/u);
+  assert.doesNotMatch(result.stdout, /deploy-continues/u);
 });

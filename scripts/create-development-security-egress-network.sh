@@ -52,7 +52,6 @@ case "$mode" in
   remove)
     if network_exists; then
       verify_network
-      local local_attached
       local_attached="$(docker network inspect "$NETWORK_NAME" --format '{{len .Containers}}')"
       if [[ "$local_attached" != "0" ]]; then
         printf 'development_security_egress_network_in_use\n' >&2

@@ -21,6 +21,7 @@ export function PublicAuditReportFindingsSection({ report }: { report: PublicAud
   const procedure = selectLegalProcedure(report);
   const pending = selectPendingFindings(report);
   const technical = selectTechnicalFindings(report);
+  const scoreBasis = selectScoreBasis(report);
   return (
     <>
       {legal ? <LegalFindingsBlock model={legal} /> : null}
@@ -28,7 +29,7 @@ export function PublicAuditReportFindingsSection({ report }: { report: PublicAud
       {pending ? <PendingFindingsBlock model={pending} /> : null}
       <div className="ds-findings-details">
         {technical ? <TechnicalFindingsDetails model={technical} /> : null}
-        <ScoreBasisDetails model={selectScoreBasis(report)} />
+        {scoreBasis ? <ScoreBasisDetails model={scoreBasis} /> : null}
       </div>
     </>
   );
