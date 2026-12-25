@@ -30,14 +30,15 @@ const reportShown = () => screen.findByRole("main", { name: "Informe público de
 describe("revisión interna de Grumphya en el informe V2", { timeout: 30000 }, () => {
   afterEach(cleanup);
 
-  it("muestra solo día, resultado y a quién se atribuyen los datos", async () => {
+  it("muestra solo día, resultado sin enumerar y el literal del dictamen 53", async () => {
     const { privateCalls } = open("grumphya.com", () => response(REVIEW));
     const block = await screen.findByRole("region", { name: TITLE }, WAIT);
     expect(block.textContent).toBe(
       "Revisión interna de Grumphya" +
       "Fecha de la revisión24 de diciembre de 2026" +
       "ResultadoHay aspectos a mejorar" +
-      "Son datos que aporta y firma Grumphya, la propia aplicación analizada. No es una verificación externa de DesarrolloSeguro y no cambia la nota de este informe.",
+      // Literal del dictamen 53, punto 4.
+      "Resultado aportado por la empresa analizada. No constituye una verificación externa ni modifica la nota de este informe.",
     );
     expect(privateCalls()).toHaveLength(1);
     expect(privateCalls()[0]![0]).toBe(`/api/desarrollo-seguro/v1/public-audit-v2/reports/${REPORT_ID}/private-review`);

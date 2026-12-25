@@ -53,8 +53,11 @@ nada y el informe se abre igual. El bloque va debajo del informe:
 
 - título «Revisión interna de Grumphya»;
 - «Fecha de la revisión» (día) y «Resultado» («Sin incidencias en lo revisado» / «Hay aspectos a mejorar»);
-- aclaración: son datos que aporta y firma Grumphya, la propia aplicación analizada; no es una verificación externa de
-  DesarrolloSeguro y no cambia la nota.
+- aclaración, literal: «Resultado aportado por la empresa analizada. No constituye una verificación externa ni modifica la nota de este informe.»
+
+Dictamen 53, punto 4 (decidido por el abogado, sustituye a la decisión previa sobre la atribución «aportados y firmados
+por Grumphya»): se puede decir «Hay aspectos a mejorar» sin enumerarlos, con ese literal. Un incumplimiento propio,
+acreditado por el análisis, se muestra aparte en el informe; este bloque no lo recoge ni lo sustituye.
 
 Los textos están en [`textos-a-comprobar-por-el-abogado.md`](textos-a-comprobar-por-el-abogado.md).
 

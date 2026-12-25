@@ -365,11 +365,10 @@ confirmada por el desarrollador.
 | SA-4 | «Condiciones de medición» sin aviso visible | La frase aprobada sin su última oración: «Observación pasiva en un navegador de perfil limpio, sin historial ni cookies previas.» |
 | SA-5 | Tras rechazar | Título «Las cookies de seguimiento siguen después de rechazar». Qué pasa: «Tras pulsar «Rechazar», las cookies de seguimiento seguían en tu navegador.» (lo observado: cookies presentes; no se afirma nueva transmisión) |
 
-## Revisión interna de Grumphya en el informe V2 (PRIV1, provisional, sin publicar)
+## Revisión interna de Grumphya en el informe V2 (PRIV1, sin publicar)
 
-Ficheros: `web/src/public-audit-v2/copy/private-review-copy.ts`. Solo se ven con `DS_PUBLIC_AUDIT_V2_PRIVATE_REVIEW_ENABLED=true`, hoy apagada. Para el abogado, además:
-¿basta la atribución (PRIV-6)? ¿Puede publicarse «hay aspectos a mejorar» sin nombrar cuáles si alguno fuera una
-infracción acreditada (norma 19)?
+Ficheros: `web/src/public-audit-v2/copy/private-review-copy.ts`. Solo se ven con `DS_PUBLIC_AUDIT_V2_PRIVATE_REVIEW_ENABLED=true`, hoy apagada.
+PRIV-5 y PRIV-6 aprobados por el dictamen 53, punto 4 (2026-12-25); PRIV-1 a PRIV-4 siguen provisionales.
 
 | Id | Elemento | Texto |
 |---|---|---|
@@ -377,5 +376,5 @@ infracción acreditada (norma 19)?
 | PRIV-2 | rótulo | Fecha de la revisión |
 | PRIV-3 | rótulo | Resultado |
 | PRIV-4 | resultado | Sin incidencias en lo revisado |
-| PRIV-5 | resultado | Hay aspectos a mejorar |
-| PRIV-6 | aclaración | Son datos que aporta y firma Grumphya, la propia aplicación analizada. No es una verificación externa de DesarrolloSeguro y no cambia la nota de este informe. |
+| PRIV-5 | resultado (aprobado, dictamen 53) | Hay aspectos a mejorar |
+| PRIV-6 | aclaración (aprobado, dictamen 53) | Resultado aportado por la empresa analizada. No constituye una verificación externa ni modifica la nota de este informe. |
