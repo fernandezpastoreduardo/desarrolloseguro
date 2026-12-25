@@ -33,6 +33,11 @@ export const PUBLIC_AUDIT_CAPTURE_PHASES_V2 = [
 ] as const;
 export const PUBLIC_AUDIT_CAPTURE_CHECKPOINTS_V2 = ["initial", "after_action", "after_reload"] as const;
 
+/**
+ * Causa propia de las fases `accepted` y `after_withdrawal` de `accept_withdraw` mientras esa rama no se ejecuta en esta
+ * versión (CUB2 A). No es una causa de captura: no vale como `captureCauseCode` ni en la rama de rechazo.
+ */
+export const PUBLIC_AUDIT_ACCEPT_WITHDRAW_NOT_EXECUTED_CAUSE_V2 = "accept_withdraw_not_executed_in_version" as const;
 export type PublicAuditCaptureBranchV2 = (typeof PUBLIC_AUDIT_CAPTURE_BRANCHES_V2)[number];
 export type PublicAuditCapturePhaseV2 = (typeof PUBLIC_AUDIT_CAPTURE_PHASES_V2)[number];
 export type PublicAuditCaptureCheckpointV2 = (typeof PUBLIC_AUDIT_CAPTURE_CHECKPOINTS_V2)[number];
@@ -42,6 +47,7 @@ export type PublicAuditCaptureCaptureCauseV2 =
   | "capture_protocol_failed"
   | "capture_budget_exceeded";
 export type PublicAuditCaptureSourceCauseV2 = PublicAuditCaptureCaptureCauseV2
+  | typeof PUBLIC_AUDIT_ACCEPT_WITHDRAW_NOT_EXECUTED_CAUSE_V2
   | "dns_metadata_unavailable"
   | "dns_observation_limit_exceeded"
   | "dns_resolution_blocked"
@@ -56,7 +62,7 @@ export type PublicAuditCaptureCheckpointFactV2 = {
   checkpoint: PublicAuditCaptureCheckpointV2;
   status: "complete" | "incomplete";
   observedAt: string | null;
-  causeCode: PublicAuditCaptureCaptureCauseV2 | null;
+  causeCode: PublicAuditCaptureCaptureCauseV2 | typeof PUBLIC_AUDIT_ACCEPT_WITHDRAW_NOT_EXECUTED_CAUSE_V2 | null;
   sourceCauses: Record<"network" | "dns" | "tls" | "headers", PublicAuditCaptureSourceCauseV2 | null>;
 };
 
@@ -258,10 +264,10 @@ function parsePhase(
       input.events.length > MAX_SOURCE_FACTS_PER_BRANCH || input.dnsResolutions.length > MAX_SOURCE_FACTS_PER_BRANCH ||
       input.tlsConnections.length > MAX_SOURCE_FACTS_PER_BRANCH) invalid();
 
-  const checkpoints = parseCheckpoints(input.checkpoints, expectedPhase);
+  const checkpoints = parseCheckpoints(input.checkpoints, branch, expectedPhase);
   const sources = parseSources(input.sources);
   const browserLoadComplete = parseBrowserLoadComplete(input);
-  const causes = parseCauses(input.causes, sources);
+  const causes = parseCauses(input.causes, sources, branch, expectedPhase);
   validateCheckpointSourceSummaries(checkpoints, sources, causes);
   const checkpointByName = new Map(checkpoints.map((checkpoint) => [checkpoint.checkpoint, checkpoint]));
   const events = input.events.map((event) => parseNetworkFact(event, branch, expectedPhase, checkpointByName));
@@ -343,30 +349,47 @@ function parseBrowserLoadComplete(input: Record<string, unknown>): boolean {
   return input.browserLoadComplete;
 }
 
-function parseCheckpoints(input: unknown[], phase: PublicAuditCapturePhaseV2): PublicAuditCaptureCheckpointFactV2[] {
+/** `accept_withdraw` no se ejecuta en esta versión: solo sus fases accepted y after_withdrawal admiten la causa propia (CUB2 A). */
+function isNotExecutedSlot(branch: PublicAuditCaptureBranchV2, phase: PublicAuditCapturePhaseV2): boolean {
+  return branch === "accept_withdraw" && (phase === "accepted" || phase === "after_withdrawal");
+}
+
+function isNotExecutedCauseAllowed(branch: PublicAuditCaptureBranchV2, phase: PublicAuditCapturePhaseV2, cause: unknown): boolean {
+  return cause === PUBLIC_AUDIT_ACCEPT_WITHDRAW_NOT_EXECUTED_CAUSE_V2 && isNotExecutedSlot(branch, phase);
+}
+
+function parseCheckpoints(
+  input: unknown[],
+  branch: PublicAuditCaptureBranchV2,
+  phase: PublicAuditCapturePhaseV2,
+): PublicAuditCaptureCheckpointFactV2[] {
   const expected = PHASE_CHECKPOINTS[phase];
   if (input.length !== expected.length) invalid();
   return input.map((item, index) => {
     if (!isRecord(item) || !hasExactKeys(item, ["checkpoint", "status", "observedAt", "causeCode", "sourceCauses"]) ||
         item.checkpoint !== expected[index] || !isOneOf(["complete", "incomplete"] as const, item.status) ||
         item.observedAt !== null && !isCanonicalUtc(item.observedAt) ||
-        !isOneOf(CAPTURE_CAUSES, item.causeCode) && item.causeCode !== null ||
+        !isOneOf(CAPTURE_CAUSES, item.causeCode) && item.causeCode !== null && !isNotExecutedCauseAllowed(branch, phase, item.causeCode) ||
         (item.status === "complete" ? item.observedAt === null || item.causeCode !== null : item.causeCode === null)) invalid();
-    const sourceCauses = parseCheckpointSourceCauses(item.sourceCauses);
+    const sourceCauses = parseCheckpointSourceCauses(item.sourceCauses, branch, phase);
     return {
       checkpoint: item.checkpoint as PublicAuditCaptureCheckpointV2,
       status: item.status as PublicAuditCaptureCheckpointFactV2["status"],
       observedAt: item.observedAt as string | null,
-      causeCode: item.causeCode as PublicAuditCaptureCaptureCauseV2 | null,
+      causeCode: item.causeCode as PublicAuditCaptureCheckpointFactV2["causeCode"],
       sourceCauses,
     };
   });
 }
 
-function parseCheckpointSourceCauses(input: unknown): PublicAuditCaptureCheckpointFactV2["sourceCauses"] {
+function parseCheckpointSourceCauses(
+  input: unknown,
+  branch: PublicAuditCaptureBranchV2,
+  phase: PublicAuditCapturePhaseV2,
+): PublicAuditCaptureCheckpointFactV2["sourceCauses"] {
   if (!isRecord(input) || !hasExactKeys(input, SOURCES)) invalid();
   for (const source of SOURCES) {
-    if (!isSourceCause(source, input[source])) invalid();
+    if (!isSourceCause(source, input[source]) && !isNotExecutedCauseAllowed(branch, phase, input[source])) invalid();
   }
   return {
     network: input.network as PublicAuditCaptureSourceCauseV2 | null,
@@ -405,11 +428,14 @@ function parseSources(input: unknown): PublicAuditCapturePhaseFactsV2["sources"]
 function parseCauses(
   input: unknown,
   sources: PublicAuditCapturePhaseFactsV2["sources"],
+  branch: PublicAuditCaptureBranchV2,
+  phase: PublicAuditCapturePhaseV2,
 ): PublicAuditCapturePhaseFactsV2["causes"] {
   if (!isRecord(input) || !hasExactKeys(input, SOURCES)) invalid();
   for (const source of SOURCES) {
     const cause = input[source];
-    if (!isSourceCause(source, cause) || (sources[source] === "complete" ? cause !== null : cause === null)) invalid();
+    const allowed = isSourceCause(source, cause) || isNotExecutedCauseAllowed(branch, phase, cause);
+    if (!allowed || (sources[source] === "complete" ? cause !== null : cause === null)) invalid();
   }
   return {
     network: input.network as PublicAuditCaptureSourceCauseV2 | null,

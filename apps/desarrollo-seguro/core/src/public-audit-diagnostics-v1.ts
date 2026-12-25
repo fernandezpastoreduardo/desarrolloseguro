@@ -23,6 +23,10 @@ export const PUBLIC_AUDIT_LIMITATION_CODES_V1 = [
   "robots_or_access_policy_blocked", "target_rate_limit",
   "browser_capability_missing", "consent_state_unavailable",
   "no_destructive_actions_performed",
+  // CUB2 A3: la rama aceptar y retirar no se ejecuta en esta versión; su causa no bloquea la etapa de captura.
+  "accept_withdraw_not_executed_in_version",
+  // CUB2 C: dos controles candidatos a rechazar en el mismo gestor; el control de consentimiento queda no concluyente.
+  "consent_reject_control_ambiguous",
 ] as const;
 const LIMITATION_CODES = PUBLIC_AUDIT_LIMITATION_CODES_V1;
 const EFFECTS = ["stage_failed", "coverage_gap", "essential_observation_failed"] as const;
@@ -48,6 +52,8 @@ const LIMITATION_SCOPES: Record<(typeof LIMITATION_CODES)[number], readonly Publ
   browser_capability_missing: ["run", "control"],
   consent_state_unavailable: ["phase", "control"],
   no_destructive_actions_performed: ["run"],
+  accept_withdraw_not_executed_in_version: ["run"],
+  consent_reject_control_ambiguous: ["control"],
 };
 
 export type PublicAuditDiagnosticV1 = {

@@ -149,7 +149,10 @@ describe.skipIf(!chromiumAvailable)("public audit V2 consent reject step Chromiu
     });
 
     expect(result.status).toBe("observed");
-    expect(result.afterReject).toEqual({ status: "control_ambiguous" });
+    // CUB2: el resultado lleva el detalle cerrado de la ambigüedad (dos candidatos en un mismo mecanismo).
+    expect(result.afterReject).toEqual({ status: "control_ambiguous", ambiguity: expect.objectContaining({
+      candidateCount: 2, mechanismCount: 1, tieReason: "multiple_candidates_same_mechanism",
+    }) });
     expect(JSON.stringify(result)).not.toContain("Solo necesarias");
   });
 
@@ -382,7 +385,7 @@ document.querySelector(".modal-cookies__button-container.reject").addEventListen
   it("reports control_ambiguous when a DIV reject label and a real button reject label coexist", { timeout: 60_000 }, async () => {
     const result = await observeFixturePage("/div-and-button", `${DIV_BANNER}<button type="button">Rechazar</button>${DIV_BANNER_SCRIPT}`);
 
-    expect(result.afterReject).toEqual({ status: "control_ambiguous" });
+    expect(result.afterReject).toMatchObject({ status: "control_ambiguous" });
   });
 });
 

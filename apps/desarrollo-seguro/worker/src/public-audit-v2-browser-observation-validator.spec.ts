@@ -72,6 +72,18 @@ describe("observation validator: afterReject presence and flag", () => {
     }
   });
 
+  it("accepts the closed ambiguity detail only with control_ambiguous, and rejects a malformed one (CUB2)", () => {
+    const detail = {
+      candidateCount: 2, mechanismCount: 2, perMechanismCounts: [1, 1], roleCounts: { button: 2, link: 0 },
+      positions: ["bottom_right", "bottom_right"], hiddenCount: 0, tieReason: "multiple_mechanisms",
+    };
+    expect(observationIssues(observed({ afterReject: { status: "control_ambiguous", ambiguity: detail } }), REQUESTED)).toEqual([]);
+    expect(observationIssues(observed({ afterReject: { status: "control_ambiguous", ambiguity: { ...detail, label: "Rechazar" } } }), REQUESTED))
+      .toEqual(["after_reject_shape_invalid"]);
+    expect(observationIssues(observed({ afterReject: { status: "click_uncertain", ambiguity: detail } }), REQUESTED))
+      .toEqual(["after_reject_shape_invalid"]);
+  });
+
   it("rejects afterReject when it was not requested, even if well formed", () => {
     expect(observationIssues(observed({ afterReject: applied() }), NOT_REQUESTED)).toEqual(["observation_after_reject_unexpected"]);
     expect(observationIssues(observed({ afterReject: { status: "click_uncertain" } }))).toEqual(["observation_after_reject_unexpected"]);

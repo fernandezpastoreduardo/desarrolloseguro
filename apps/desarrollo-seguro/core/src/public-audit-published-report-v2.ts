@@ -611,7 +611,7 @@ function validatePublicMeasurements(input: unknown): void {
   const evidenceRefs = new Set<string>();
   const phases = ["before_consent", "rejected", "accepted", "withdrawn"];
   const controls = ["DS-DNS-01", "DS-TLS-01", "DS-HTTP-01", "DS-HDR-01"];
-  const causes = ["capture_observation_incomplete", "capture_timeout", "capture_protocol_failed", "capture_budget_exceeded",
+  const causes = ["accept_withdraw_not_executed_in_version", "capture_observation_incomplete", "capture_timeout", "capture_protocol_failed", "capture_budget_exceeded",
     "dns_metadata_unavailable", "dns_observation_limit_exceeded", "dns_resolution_blocked", "tls_metadata_unavailable",
     "tls_validation_failed", "http_metadata_unavailable", "redirect_metadata_inconsistent", "headers_metadata_unavailable",
     ...PUBLIC_AUDIT_HEADERS_OBSERVATION_CAUSES_V2, "required_evidence_missing", "observer_result_invalid"];

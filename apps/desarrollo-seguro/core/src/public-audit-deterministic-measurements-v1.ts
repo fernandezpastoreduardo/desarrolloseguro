@@ -61,6 +61,7 @@ export type PublicAuditMeasurementResourceTypeV1 =
   | "manifest"
   | "other";
 export type PublicAuditMeasurementCauseV1 =
+  | "accept_withdraw_not_executed_in_version"
   | "capture_observation_incomplete"
   | "capture_timeout"
   | "capture_protocol_failed"
@@ -186,6 +187,7 @@ const PHASES = ["before_consent", "rejected", "accepted", "withdrawn"] as const;
 const BRANCHES = ["reject", "accept_withdraw"] as const;
 const CHECKPOINTS = ["initial", "after_action", "after_reload"] as const;
 const CAUSES = [
+  "accept_withdraw_not_executed_in_version",
   "capture_observation_incomplete", "capture_timeout", "capture_protocol_failed", "capture_budget_exceeded",
   "dns_metadata_unavailable", "dns_observation_limit_exceeded", "dns_resolution_blocked",
   "tls_metadata_unavailable", "tls_validation_failed", "http_metadata_unavailable",

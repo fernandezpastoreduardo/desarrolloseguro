@@ -1,5 +1,6 @@
 import { PRIVACY_BROWSER_BUDGET } from "@desarrolloseguro/core";
 import type { NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
+import type { PublicAuditV2RejectAmbiguityDetail } from "./public-audit-v2-consent-reject-ambiguity.js";
 import type { PublicAuditV2LiPanelReading } from "./public-audit-v2-li-options-types.js";
 import type { PublicAuditV2ConsentStageCapture } from "./public-audit-v2-consent-stage-transport.js";
 
@@ -186,4 +187,5 @@ export type PublicAuditV2AfterReject =
        */
       legitimateInterestOptions?: PublicAuditV2LiPanelReading;
     }
-  | { status: PublicAuditV2AfterRejectNonAppliedStatus };
+  /** `ambiguity` solo con `control_ambiguous` y solo si el paso pudo describirla (CUB2). Ausente en productores anteriores. */
+  | { status: PublicAuditV2AfterRejectNonAppliedStatus; ambiguity?: PublicAuditV2RejectAmbiguityDetail };

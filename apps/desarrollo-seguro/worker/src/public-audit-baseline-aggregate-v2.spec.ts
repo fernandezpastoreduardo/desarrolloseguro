@@ -198,10 +198,8 @@ describe("assemblePublicAuditBaselineAggregateV2 con etapa de consentimiento (T5
     // Luna fuera del MVP: el estado del run queda `incomplete`; la observación esencial es `complete`.
     expect(run.status).toBe("incomplete");
     expect(run.coverage).toMatchObject({ essentialObservationStatus: "complete", unobserved: [] });
-    // La captura completa exige aceptación y retirada, que el navegador no observa: la etapa sigue incompleta con su causa.
-    expect(run.stages.find(({ stage }) => stage === "capture")).toEqual({
-      stage: "capture", state: "incomplete", causeCode: "capture_observation_incomplete",
-    });
+    // CUB2 A3: la rama aceptar y retirar no se ejecuta en esta versión y no bloquea la captura observada (carga inicial y rechazo).
+    expect(run.stages.find(({ stage }) => stage === "capture")).toEqual({ stage: "capture", state: "complete" });
     expect(run.stages.find(({ stage }) => stage === "consent")).toEqual({ stage: "consent", state: "complete" });
     expect(captureFacts.captureComplete).toBe(false);
     expect(report).toMatchObject({
@@ -339,6 +337,26 @@ describe("assemblePublicAuditBaselineAggregateV2 con etapa de consentimiento (T5
       controlId, stage: "deterministic_checks", causeCode: cause, diagnosticCode: "assessment_incomplete",
     });
     expect(report.score.state).toBe("not_evaluable");
+  });
+
+  // Combinación de CUB2 (limitación de ambigüedad del rechazo) y TYP (huecos deterministas): ambas deben convivir en el
+  // mismo informe sin que una sustituya a la otra en `coverage.unobserved` ni en `limitations`.
+  it("keeps both the reject ambiguity limitation and the deterministic gap when both apply", () => {
+    const { run, report } = assemblePublicAuditBaselineAggregateV2({
+      capture: completeCapture({ headers: { state: "unavailable", cause: "headers_redirect_response_not_attributable" } }),
+      reportId: randomUUID(), startedAt: "2026-12-15T10:00:00.000Z", completedAt: "2026-12-15T10:00:10.000Z",
+      createId: randomUUID, rejectAmbiguityLimitation: true,
+      consentStage: { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" },
+    });
+
+    expect(run.coverage.essentialObservationStatus).toBe("incomplete");
+    expect(run.coverage.unobserved).toContainEqual({
+      controlId: "DS-HDR-01", stage: "deterministic_checks", causeCode: "headers_redirect_response_not_attributable",
+    });
+    expect(report.limitations).toEqual(["accept_withdraw_not_executed_in_version", "consent_reject_control_ambiguous"]);
+    expect(report.diagnostics.limitations).toContainEqual(
+      { code: "consent_reject_control_ambiguous", scope: "control", controlId: "DS-CONSENT-01" },
+    );
   });
 });
 

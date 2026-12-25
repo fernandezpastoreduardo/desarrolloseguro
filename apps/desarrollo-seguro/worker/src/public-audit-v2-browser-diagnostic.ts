@@ -4,6 +4,10 @@ import type {
   PublicAuditV2BrowserFailureCode,
 } from "./public-audit-v2-browser-observation-types.js";
 import { NAVIGATION_CAUSE_CODES, type NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
+import {
+  isPublicAuditV2RejectAmbiguityDetail,
+  type PublicAuditV2RejectAmbiguityDetail,
+} from "./public-audit-v2-consent-reject-ambiguity.js";
 import { isPublicAuditV2ResponseShape, type PublicAuditV2ResponseShape } from "./public-audit-v2-browser-response-shape.js";
 import { PUBLIC_AUDIT_V2_BROWSER_FAILURE_CODES } from "./public-audit-v2-browser-observation-types.js";
 import {
@@ -63,6 +67,12 @@ export const PUBLIC_AUDIT_V2_CONSENT_STAGE_DIAGNOSTIC_CODES = [
   "consent_stage_unexpected_error",
 ] as const;
 
+/**
+ * Diagnóstico por rama de consentimiento (CUB2). `accept_withdraw_not_attempted`: la canalización V2 no ejecuta las
+ * fases aceptadas ni retiradas; la rama queda sin alcanzar por construcción, no por un fallo del sitio.
+ */
+export const PUBLIC_AUDIT_V2_BRANCH_DIAGNOSTIC_CODES = ["accept_withdraw_not_attempted"] as const;
+
 export const PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES = [
   ...PUBLIC_AUDIT_V2_COORDINATOR_DIAGNOSTIC_CODES,
   ...PUBLIC_AUDIT_V2_BROWSER_RUN_FAILURE_CODES,
@@ -70,6 +80,7 @@ export const PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES = [
   ...NAVIGATION_CAUSE_CODES,
   ...PUBLIC_AUDIT_V2_AFTER_REJECT_DIAGNOSTIC_CODES,
   ...PUBLIC_AUDIT_V2_CONSENT_STAGE_DIAGNOSTIC_CODES,
+  ...PUBLIC_AUDIT_V2_BRANCH_DIAGNOSTIC_CODES,
 ] as const;
 
 export type PublicAuditV2BrowserDiagnosticCode = (typeof PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES)[number];
@@ -79,6 +90,8 @@ export type PublicAuditV2BrowserDiagnostic = {
   codes: PublicAuditV2BrowserDiagnosticCode[];
   /** Solo con `coordinator_response_invalid` por salida no JSON: forma segura (sin contenido). */
   responseShape?: PublicAuditV2ResponseShape;
+  /** Solo con `after_reject_control_ambiguous`: recuento y criterio cerrados de la ambigüedad (sin textos ni ids). */
+  rejectAmbiguity?: PublicAuditV2RejectAmbiguityDetail;
 };
 
 const DIAGNOSTIC_CODE_SET: ReadonlySet<string> = new Set(PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES);
@@ -149,7 +162,18 @@ export function diagnoseAfterRejectNotApplied(afterReject: PublicAuditV2AfterRej
   if (afterReject === undefined) return diagnosticOf(["after_reject_not_attempted"]);
   if (afterReject.status === "applied") return undefined;
   if (!Object.hasOwn(AFTER_REJECT_STATUS_CODES, afterReject.status)) return diagnoseUnexpectedObservation();
-  return diagnosticOf([AFTER_REJECT_STATUS_CODES[afterReject.status as PublicAuditV2AfterRejectNonAppliedStatus]]);
+  const code = AFTER_REJECT_STATUS_CODES[afterReject.status as PublicAuditV2AfterRejectNonAppliedStatus];
+  const ambiguity = (afterReject as { ambiguity?: unknown }).ambiguity;
+  // El detalle solo acompaña a la ambigüedad y solo si es válido; un detalle inválido se descarta, no se inventa.
+  if (code === "after_reject_control_ambiguous" && isPublicAuditV2RejectAmbiguityDetail(ambiguity)) {
+    return { codes: [code], rejectAmbiguity: ambiguity };
+  }
+  return diagnosticOf([code]);
+}
+
+/** Diagnóstico de la rama aceptar y retirar en la canalización V2: no se ejecuta, así que queda sin alcanzar. */
+export function diagnoseAcceptWithdrawNotAttempted(): PublicAuditV2BrowserDiagnostic {
+  return diagnosticOf(["accept_withdraw_not_attempted"]);
 }
 
 /** Valida un diagnóstico recibido por otra capa: objeto exacto, códigos únicos y cerrados, al menos uno. */
@@ -157,13 +181,18 @@ export function readPublicAuditV2BrowserDiagnostic(value: unknown): PublicAuditV
   if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
   const keys = Object.keys(record);
-  if (!keys.every((key) => key === "codes" || key === "responseShape") || !Object.hasOwn(record, "codes")) return null;
+  if (!keys.every((key) => key === "codes" || key === "responseShape" || key === "rejectAmbiguity") || !Object.hasOwn(record, "codes")) return null;
   const codes = record.codes;
   if (!Array.isArray(codes) || codes.length === 0 || codes.length > DIAGNOSTIC_CODE_SET.size) return null;
   const unique = new Set(codes);
   if (unique.size !== codes.length) return null;
   if (!codes.every((code): code is PublicAuditV2BrowserDiagnosticCode => typeof code === "string" && DIAGNOSTIC_CODE_SET.has(code))) {
     return null;
+  }
+  if (Object.hasOwn(record, "rejectAmbiguity")) {
+    // El detalle solo existe con la ambigüedad del control de rechazo, y debe ser válido.
+    if (!codes.includes("after_reject_control_ambiguous") || !isPublicAuditV2RejectAmbiguityDetail(record.rejectAmbiguity)) return null;
+    return { codes: [...codes] as PublicAuditV2BrowserDiagnosticCode[], rejectAmbiguity: record.rejectAmbiguity };
   }
   if (!Object.hasOwn(record, "responseShape")) return { codes: [...codes] as PublicAuditV2BrowserDiagnosticCode[] };
   // La forma solo existe con `coordinator_response_invalid`: cualquier otra combinación se rechaza.

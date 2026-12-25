@@ -111,6 +111,19 @@ Fuente: `web/src/public-audit-v2/progress/progress-copy.ts` y `progress-meta.ts`
 | PR-3 | Panel con «Conexión» en curso | Estamos conectando con la web: comprobamos que el dominio existe, la abrimos y medimos la conexión y las cabeceras. | Provisional. |
 | PR-4 | Paso con un fallo publicado | Este paso no se ha podido completar. | Provisional. |
 | PR-5 | Cabecera al terminar | Empezó a las HH:MM · terminó a las HH:MM · duró X min YY s | Provisional. |
+
+
+## Diagnóstico de la rama aceptar y retirar y del control de rechazo ambiguo (CUB2, 2026-12-25)
+
+Provisionales, llanos y sin cifras. Aún no se muestran en la interfaz: se anotan para revisión antes de publicar.
+
+| Id | Cuándo se ve | Literal | Estado |
+|---|---|---|---|
+| CUB-1 | Rama aceptar y retirar en el informe | No se ha ejecutado en esta versión. No afecta a la nota ni a la integridad del informe. | Provisional. |
+| CUB-2 | Rechazo con varios botones posibles | No se ha podido identificar un único botón para rechazar. No se ha pulsado ninguno. | Provisional. |
+| CUB-3 | Etapa de rechazo sin resolver | No ha sido posible completar esta comprobación con la información obtenida. Se conserva la lectura inicial. | Provisional. Texto del dictamen 37 con la lectura inicial añadida. |
+| CUB-4 | Causa de las fases «aceptada» y «retirada» de la rama aceptar y retirar (observaciones del informe) | No se ha ejecutado en esta versión. | Provisional. Visible en la web desde CUB2 A2; no cambia la nota ni el estado del informe. |
+
 ## Entrada de `/app/v2/`: botón y errores del dominio (ENT1, 2026-12-24)
 
 Textos de interfaz sin contenido legal, sin comprobar. Fuente: `apps/desarrollo-seguro/web/src/public-audit-v2/copy/request-view-copy.ts`. Los textos de «%» y de nombres reservados no cambian.
@@ -127,3 +140,4 @@ Textos de interfaz sin contenido legal, sin comprobar. Fuente: `apps/desarrollo-
 | ENT-8 | Junto al botón «Auditar» | Al pulsar «Auditar», visitaremos la web como lo haría cualquier persona y prepararemos un informe. |
 | ENT-9 | Límite de solicitudes, al pedir o reintentar | Has hecho demasiadas solicitudes. Espera N segundos y vuelve a intentarlo. («1 segundo» en singular) |
 | ENT-10 | Casilla obligatoria, en la entrada y junto a «Reintentar» | Confirmo que soy titular del sitio o que tengo autorización para solicitar este análisis y acepto que DesarrolloSeguro realice una observación automatizada del dominio indicado. (**aprobado**, dictamen 37, punto 5; literal fijo, no requiere comprobación) |
+>
