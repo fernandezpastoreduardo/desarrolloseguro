@@ -98,6 +98,19 @@ Provisionales en registro llano. Fuente: `apps/desarrollo-seguro/web/src/public-
 | DS-3 | Estado de una parte medida sin cifra | «No aplica» (la parte no corresponde a este sitio) y «No evaluada» (no se pudo medir en este informe) | Reutiliza etiquetas aprobadas en otros bloques (dictámenes n.º 16 y n.º 18); su uso como estado de una dimensión está sin comprobar. |
 | DS-4 | Alcance de la nota de Privacidad | «La nota de Privacidad valora la transmisión de identificadores a terceros y las peticiones de seguimiento. No incluye la instalación de cookies o almacenamiento de seguimiento sin consentimiento, que se valora en Cumplimiento legal.» | Explica por qué Privacidad puede ser 100 con cookies de seguimiento antes de elegir: la tabla aprobada pone el almacenamiento en Cumplimiento legal y un hecho no resta dos veces (dictámenes 34 E1 y 37 §1). Provisional, sin comprobar. |
 
+## Informe V2: marca de rectificación (W4, 2026-12-24)
+
+RE-1 (rótulo) y RE-2 (cuerpo) **resueltos por el dictamen 33**, decidido por el abogado, sustituye a la decisión previa (textos provisionales). Literales en `public-audit-finding-rectification-procedure.md` y `web/src/public-audit-v2/copy/rectification-copy.ts`. El aviso sigue tras `DS_PUBLIC_AUDIT_V2_RECTIFICATION_NOTICE_ENABLED`, apagada.
+
+El literal del cambio posterior del sitio («El sitio fue observado posteriormente con un comportamiento diferente.») es del [dictamen 34, C2](legal-dictamen-34.md), que lo excluye de la rectificación: se muestra en un aviso aparte, sin rótulo ni fecha.
+
+El hueco [elemento] del dictamen se rellena con los tres huecos aprobados por el dictamen 37, punto 7 (2026-12-24), con el título ya publicado del hallazgo entre comillas curvas:
+
+| Id | Dónde se ve | Literal | Estado |
+|---|---|---|---|
+| RE-3 | Frase «La rectificación afecta…» | «La rectificación afecta al hallazgo “[título]”» (hecho o presencia); «…a la clasificación del hallazgo “[título]”» (categoría, gravedad o estado); «…a la nota» (cálculo) | Aprobado por el dictamen 37, punto 7. Sustituye la composición anterior con «» (decidido por el abogado, sustituye a la decisión previa). |
+
+
 ## Informe V2: análisis parado antes de terminar (W5, 2026-12-24)
 
 ERR-1 resuelto por el dictamen n.º 33, decidido por el abogado; sustituye al texto provisional (la frase «No se debe a nada que hayas hecho al pedirlo» no se aprueba). Se ve en la tarjeta de todo trabajo V2 fallido, encima de la causa. Constante `PROGRESS_FAILED_PLAIN_COPY` en `web/src/public-audit-v2/progress/progress-copy.ts`. Especificación: `public-audit-v2-stalled-job.md`.
@@ -350,3 +363,28 @@ Duda para el abogado:
 
 Estado: plazo provisional de 30 días pendiente de aprobación jurídica; la excepción de la última copia verificada está
 confirmada por el desarrollador.
+## Retención de informes públicos (dictámenes 34 A1, 35 punto 1 y LH1 6.b; R1)
+
+La frase de conservación de la política (`desarrollo-seguro/politica-de-privacidad.html`) es el **literal aprobado** del dictamen 35 (1); sustituye a la antigua RET-1. Lo siguiente **no está aprobado literalmente**.
+
+| Id | Dónde se ve | Literal provisional | Estado |
+|---|---|---|---|
+| RET-2 | Política, tras el literal | «La huella digital (hash) se conserva únicamente como referencia de integridad y no permite reconstruir la evidencia eliminada.» | Redacción mínima de la aclaración que exige el dictamen 35 (1). |
+| RET-3 | Política, a continuación | «La eliminación se ejecuta en un ciclo diario, por lo que puede completarse algo después de cumplirse el plazo.» | Hecho del código (purga diaria). |
+| RES-1 | Vista de resumen, antetítulo y título | «Informe de más de 90 días» · «Resumen del informe de {dominio}» | Provisional. |
+| RES-2 | Vista de resumen, entradilla | «La evidencia técnica detallada de este informe se elimina a los 90 días. Queda este resumen.» | Provisional. |
+| RES-3 | Vista de resumen, rótulos | «Fecha del informe», «Resultado», «Estado del análisis», «Explicación resumida», «Huella digital del informe (SHA-256)» | Provisional. |
+| RES-4 | Vista de resumen, huella | «La huella digital (hash) se conserva únicamente como referencia de integridad y no permite reconstruir la evidencia eliminada.» | Igual que RET-2. |
+| RES-5 | Explicación resumida | «Algunas observaciones esenciales no pudieron completarse.» y las de `audit_complete` y `audit_failed` | Frases aprobadas del catálogo; la primera, recortada (se quita «Consulta la etapa y la causa indicadas.»). |
+| RES-6 | Explicación resumida | «El informe recogió hechos acreditados durante el análisis.» y «El informe acreditó una conducta vinculada a preceptos legales.» | Provisional: las frases del catálogo remiten a evidencia y preceptos que ya no se muestran. **Preguntar** si la segunda puede ir junto a la nota (dictamen 16, D3). |
+
+**Antes de publicar la política:** el literal dice «hasta que sean sustituidos por una versión posterior», pero el informe anterior sigue legible hasta sus 90 días (ver la spec de retención, «Sin decidir»).
+
+## Dudas abiertas de retención (R1, 2026-12-24, migración 107)
+
+- **RET-D1. Conservación interna del resumen (plazo provisional, decisión confirmada).** Tras 12 meses el resumen sale de la API pública y queda en tabla interna **5 años** más; se borra al cumplirse (6 años desde la publicación), salvo hold activo. El dictamen 36 (6.b) no fija plazo para esa información mínima. Pregunta: ¿es correcto el plazo de 5 años y su cómputo desde el fin de los 12 meses (y no desde la publicación)? Constante única: `ds_internal_summary_retention()` en la migración 106.
+- **RET-D2. Informe sustituido antes de 90 días.** Hoy sale de la API pública al ser sustituido; la evidencia se borra a los 90 días. Pregunta: ¿se debe retirar antes el informe sustituido?
+- **RET-D3. Purga de inactividad de 30 días (dominios on_demand).** Borra ejecuciones, métricas, checks y trabajos a los 30 días. No borra informes ni resúmenes. Pregunta: ¿la norma aplicable fija 30 días para esa evidencia o debe alinearse con los 90 días del informe?
+- **RET-D4. Resumen de informes sin código de resultado.** `summary_code` queda NULL. Pregunta: ¿qué se muestra al público en ese caso?
+
+

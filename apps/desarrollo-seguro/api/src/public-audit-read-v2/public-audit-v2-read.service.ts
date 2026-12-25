@@ -3,6 +3,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
   ServiceUnavailableException,
 } from "@nestjs/common";
 import {
@@ -10,12 +11,17 @@ import {
   evaluatePublicAuditProvisionalHttpNoteForReportV1,
   getPublicAuditCausalRuleRefsV1,
   parsePublicAuditCaptureDeterministicFactsV2,
+  parsePublicAuditReportSummaryV1,
   parsePublicAuditRunV2,
   parsePublicAuditStoredReportV2,
   type PublicAuditPublishedReportV2,
+  type PublicAuditReportSummaryV1,
 } from "@desarrolloseguro/core";
 import {
+  PUBLIC_AUDIT_V2_RECTIFICATION_READER,
   PUBLIC_AUDIT_V2_REPORT_READER,
+  type PublicAuditV2Rectification,
+  type PublicAuditV2RectificationReader,
   type PublicAuditV2ReportReader,
 } from "./public-audit-v2-read.tokens.js";
 
@@ -38,14 +44,21 @@ export type PublicAuditV2HistoryEntry = {
   provisionalHttpNote: boolean;
 };
 
+/** El informe publicado, con su historial de marcas aparte cuando el aviso está encendido y el informe anotado. */
+export type PublicAuditV2ReportResponse = PublicAuditPublishedReportV2 & { rectifications?: PublicAuditV2Rectification[] };
+
 @Injectable()
 export class PublicAuditV2ReadService {
   constructor(
     @Inject(PUBLIC_AUDIT_V2_REPORT_READER)
     private readonly reports: PublicAuditV2ReportReader,
+    /** `null` con el aviso de rectificación apagado: no se consulta la marca. */
+    @Optional()
+    @Inject(PUBLIC_AUDIT_V2_RECTIFICATION_READER)
+    private readonly rectifications: PublicAuditV2RectificationReader | null = null,
   ) {}
 
-  async getReport(reportIdInput: unknown): Promise<PublicAuditPublishedReportV2> {
+  async getReport(reportIdInput: unknown): Promise<PublicAuditV2ReportResponse> {
     const reportId = normalizeReportId(reportIdInput);
     try {
       const stored = await this.reports.readReportAggregate(reportId);
@@ -53,9 +66,26 @@ export class PublicAuditV2ReadService {
       if (isV1Report(stored)) throw new NotFoundException(REPORT_NOT_FOUND);
       const report = parseStoredV2Report(stored);
       if (report.reportId !== reportId) throw new Error("public_audit_v2_report_identity_invalid");
-      return toServedReportV2(report);
+      const served = toServedReportV2(report);
+      const marks = this.rectifications === null ? [] : await this.rectifications.readRectifications(reportId);
+      return marks.length === 0 ? served : { ...served, rectifications: marks };
     } catch (error) {
       if (error instanceof NotFoundException || error instanceof BadRequestException) throw error;
+      throw new ServiceUnavailableException(STORAGE_UNAVAILABLE);
+    }
+  }
+
+  /** Resumen de un informe de más de 90 días; la base decide qué es público (edad, sustitución, exclusión). */
+  async getReportSummary(reportIdInput: unknown): Promise<PublicAuditReportSummaryV1> {
+    const reportId = normalizeReportId(reportIdInput);
+    try {
+      const stored = await this.reports.readReportSummary(reportId);
+      if (stored === null) throw new NotFoundException(REPORT_NOT_FOUND);
+      const summary = parsePublicAuditReportSummaryV1(stored);
+      if (summary.reportId !== reportId) throw new Error("public_audit_v2_report_identity_invalid");
+      return summary;
+    } catch (error) {
+      if (error instanceof NotFoundException) throw error;
       throw new ServiceUnavailableException(STORAGE_UNAVAILABLE);
     }
   }

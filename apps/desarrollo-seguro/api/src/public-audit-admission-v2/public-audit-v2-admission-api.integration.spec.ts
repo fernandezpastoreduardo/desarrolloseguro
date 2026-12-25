@@ -53,7 +53,7 @@ describe("public audit V2 admission API over HTTP", () => {
     queue.enqueue.mockResolvedValue({ outcome: "queued", jobId: JOB });
     jobs.readJob.mockResolvedValue({
       jobId: JOB, hostname: "example.org", profileVersion: "public-audit-v1", state: "queued",
-      queuedAt: "2026-12-15T10:00:00.000Z", startedAt: null, finishedAt: null, progress: null, errorCode: null, failureCategory: null, reportId: null,
+      queuedAt: "2026-12-15T10:00:00.000Z", startedAt: null, finishedAt: null, progress: null, errorCode: null, failureCategory: null, failureStage: null, reportId: null,
     });
     const base = await start();
 

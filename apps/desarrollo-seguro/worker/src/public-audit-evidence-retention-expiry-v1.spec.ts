@@ -36,14 +36,11 @@ describe("public audit evidence retention expiry v1", () => {
       .toBe(SIDECAR_EXPIRES_AT);
   });
 
-  it("a published evidence not withdrawn has no expiry", () => {
-    expect(expiry(published("candidato_publicado"))).toBeNull();
-    expect(expiry(published("acreditado_publicado"))).toBeNull();
-  });
-
-  it("a withdrawn candidate expires 12 months after withdrawal, and a withdrawn accredited one 36 months after", () => {
-    expect(expiry(published("candidato_publicado", "2027-02-01T10:00:00.000Z"))).toBe("2028-02-01T10:00:00.000Z");
-    expect(expiry(published("acreditado_publicado", "2027-02-01T10:00:00.000Z"))).toBe("2030-02-01T10:00:00.000Z");
+  it("published evidence expires 90 days after publication, whatever its class or withdrawal", () => {
+    for (const clase of ["candidato_publicado", "acreditado_publicado"] as const) {
+      expect(expiry(published(clase))).toBe("2027-03-10T00:00:00.000Z");
+      expect(expiry(published(clase, "2027-02-01T10:00:00.000Z"))).toBe("2027-03-10T00:00:00.000Z");
+    }
   });
 
   it("an active hold has no expiry, whatever the underlying regime", () => {
@@ -58,8 +55,8 @@ describe("public audit evidence retention expiry v1", () => {
       holdStatus: "lifted", holdPlacedAt: "2026-12-12T00:00:00.000Z", holdLiftedAt: "2026-12-20T00:00:00.000Z",
       holdReason: "revisión", holdLegalReviewDate: legalReviewDate,
     });
-    expect(expiry(lifted("2027-06-01", "2027-02-01T10:00:00.000Z"))).toBe("2028-02-01T10:00:00.000Z");
-    expect(expiry(lifted("2027-06-01", null))).toBeNull();
+    expect(expiry(lifted("2027-02-01", "2027-02-01T10:00:00.000Z"))).toBe("2027-03-10T00:00:00.000Z");
+    expect(expiry(lifted("2027-06-01", null))).toBe("2027-06-01T00:00:00.000Z");
     expect(expiry(row({ holdStatus: "lifted", holdPlacedAt: "2026-12-12T00:00:00.000Z", holdLiftedAt: "2026-12-20T00:00:00.000Z",
       holdReason: "revisión", holdLegalReviewDate: "2027-06-01" }))).toBe("2027-06-01T00:00:00.000Z");
   });

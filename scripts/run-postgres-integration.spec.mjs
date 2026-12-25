@@ -15,15 +15,20 @@ test("runs provisioner suites separately before restoring runtime roles", () => 
     "public audit V2 worker persistence",
     "public audit evidence retention PostgreSQL",
     "public audit V2 failure category retention PostgreSQL",
+    "public audit report retention with linked jobs PostgreSQL",
     "public audit V2 queue lease PostgreSQL",
     "worker PostgreSQL integration",
     "public audit V2 admission PostgreSQL integration",
+    "public audit report link retention journey PostgreSQL",
     "public audit V2 queue consumer PostgreSQL integration",
     "scan admission hostname canonicality PostgreSQL",
     "public audit V2 recent report gate PostgreSQL (migración 101)",
     "public audit V2 queue ahead PostgreSQL (migración 102)",
     "public audit admission hardening PostgreSQL (migración 103)",
     "public audit stale domain purge PostgreSQL (migración 104)",
+    "public audit visual evidence PostgreSQL (migración 105)",
+    "public audit V2 failure stage PostgreSQL (migración 108)",
+    "public audit report rectification PostgreSQL",
   ]);
   assert.notEqual(
     POSTGRES_INTEGRATION_STEPS[2].args,
@@ -44,24 +49,35 @@ test("runs provisioner suites separately before restoring runtime roles", () => 
   ]);
   assert.deepEqual(POSTGRES_INTEGRATION_STEPS[10].args.slice(-2), [
     "vitest.postgres.config.ts",
+    "src/public-audit-report-retention.postgres.spec.ts",
+  ]);
+  assert.deepEqual(POSTGRES_INTEGRATION_STEPS[11].args.slice(-2), [
+    "vitest.postgres.config.ts",
     "src/public-audit-v2-queue-lease.postgres.spec.ts",
   ]);
-  assert.deepEqual(POSTGRES_INTEGRATION_STEPS[11].args.slice(-4), [
+  assert.deepEqual(POSTGRES_INTEGRATION_STEPS[12].args.slice(-4), [
     "src/transport-v1-postgres.integration.postgres.spec.ts",
     "src/internal-audit-postgres.integration.postgres.spec.ts",
     "src/scan-job-processor.postgres.spec.ts",
     "src/scan-classic-evidence.postgres.spec.ts",
   ]);
-  assert.deepEqual(POSTGRES_INTEGRATION_STEPS[12].args.slice(-2), [
+  assert.deepEqual(POSTGRES_INTEGRATION_STEPS[13].args.slice(-2), [
     "vitest.postgres.config.ts",
     "src/public-audit-admission-v2/public-audit-v2-admission.postgres.spec.ts",
   ]);
-  assert.deepEqual(POSTGRES_INTEGRATION_STEPS[13].args.slice(-2), [
+  assert.deepEqual(POSTGRES_INTEGRATION_STEPS[14].args.slice(-2), [
+    "vitest.postgres.config.ts",
+    "src/public-audit-read-v2/public-audit-v2-retention-journey.postgres.spec.ts",
+  ]);
+  assert.deepEqual(POSTGRES_INTEGRATION_STEPS[15].args.slice(-2), [
     "vitest.postgres.config.ts",
     "src/public-audit-v2-queue-consumer.postgres.spec.ts",
   ]);
-  assert.deepEqual(POSTGRES_INTEGRATION_STEPS[14].args.slice(-1), [
+  assert.deepEqual(POSTGRES_INTEGRATION_STEPS[16].args.slice(-1), [
     "src/scan-admission-hostname.postgres.spec.ts",
+  ]);
+  assert.deepEqual(POSTGRES_INTEGRATION_STEPS[23].args.slice(-1), [
+    "src/public-audit-report-rectification.postgres.spec.ts",
   ]);
 });
 

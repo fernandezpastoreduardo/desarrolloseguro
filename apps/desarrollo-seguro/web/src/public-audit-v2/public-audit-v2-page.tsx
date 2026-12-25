@@ -3,9 +3,10 @@ import { HOSTNAME_PERCENT_ENCODING_MESSAGE, HOSTNAME_RESERVED_SUFFIX_MESSAGE } f
 import {
   PublicAuditV2ReadApiError,
   publicAuditV2ReadApi,
+  type PublicAuditV2LoadedReport,
   type PublicAuditV2ReadApi as PublicAuditV2ReadClient,
 } from "./public-audit-v2-api.js";
-import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
+import type { PublicAuditReportSummaryV1 } from "@desarrolloseguro/core/public-audit-report-summary-v1";
 import { loadPublicAuditReportChunk, type PublicAuditReportChunk } from "./report/load-report-chunk.js";
 import { PublicAuditV2Frame } from "./public-audit-v2-frame.js";
 import {
@@ -27,12 +28,16 @@ type PageState =
   | { kind: "idle" }
   | { kind: "progress" }
   | { kind: "report-loading" }
-  | { kind: "report-ready"; report: PublicAuditPublishedReportV2; ReportView: PublicAuditReportChunk["PublicAuditReportView"] }
-  | { kind: "report-error"; message: string; transient: boolean };
+  | { kind: "report-ready"; report: PublicAuditV2LoadedReport; ReportView: PublicAuditReportChunk["PublicAuditReportView"] }
+  | { kind: "report-error"; message: string; transient: boolean }
+  | { kind: "summary-ready"; summary: PublicAuditReportSummaryV1; SummaryView: PublicAuditSummaryChunk["PublicAuditV2SummaryView"] };
 
 export const REUSED_REPORT_NOTICE = "Este resultado corresponde a un informe ya existente. No se inicia un análisis nuevo con esta consulta.";
 
-export type PublicAuditV2ReadApi = Pick<PublicAuditV2ReadClient, "loadReport">;
+// Vista y textos del resumen: solo se descargan cuando un enlace ya no tiene informe completo.
+type PublicAuditSummaryChunk = typeof import("./public-audit-v2-summary-view.js");
+
+export type PublicAuditV2ReadApi = Pick<PublicAuditV2ReadClient, "loadReport" | "loadReportSummary">;
 
 export type PublicAuditV2AdmissionClient = PublicAuditV2RequestApi & PublicAuditV2JobLoader;
 
@@ -50,7 +55,7 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
     setRoute({ reportId, hostname: domain, jobId: null, reused: reusedRef.current });
   }, []);
   useLayoutEffect(() => {
-    if (automatic && state.kind === "report-ready") reportContainer.current?.querySelector("h1")?.focus();
+    if (automatic && (state.kind === "report-ready" || state.kind === "summary-ready")) reportContainer.current?.querySelector("h1")?.focus();
   }, [automatic, state]);
 
   useEffect(() => {
@@ -65,6 +70,15 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
       void Promise.all([api.loadReport(route.reportId, route.hostname ?? undefined), loadPublicAuditReportChunk()])
         .then(([report, { PublicAuditReportView }]) => {
           if (active) setState({ kind: "report-ready", report, ReportView: PublicAuditReportView });
+        })
+        .catch(async (error: unknown) => {
+          if (!isNotFound(error)) throw error;
+          // Sin informe completo (más de 90 días) puede quedar su resumen; un 404 del resumen es «no encontrado».
+          const [summary, { PublicAuditV2SummaryView }] = await Promise.all([
+            api.loadReportSummary(route.reportId!, route.hostname ?? undefined),
+            import("./public-audit-v2-summary-view.js"),
+          ]);
+          if (active) setState({ kind: "summary-ready", summary, SummaryView: PublicAuditV2SummaryView });
         })
         .catch((error: unknown) => {
           if (active) setState({ kind: "report-error", message: getSafeErrorMessage(error), transient: isTransientReadError(error) });
@@ -92,6 +106,7 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
   }
 
   if (state.kind === "report-ready") {
+    const { rectifications, ...publishedReport } = state.report;
     return (
       <PublicAuditV2Frame announcement={announcementMessage}>
         <div className="ds-audit-v2-report-page" ref={reportContainer}>
@@ -100,7 +115,21 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
             <a href={buildEntryHref(state.report.hostname)}>Volver a analizar esta</a>
           </nav>
           {route.reused ? <p className="ds-audit-v2-report-page__reused" role="note">{REUSED_REPORT_NOTICE}</p> : null}
-          <state.ReportView report={state.report} />
+          <state.ReportView report={publishedReport} rectifications={rectifications} />
+        </div>
+      </PublicAuditV2Frame>
+    );
+  }
+
+  if (state.kind === "summary-ready") {
+    return (
+      <PublicAuditV2Frame announcement={announcementMessage}>
+        <div className="ds-audit-v2-report-page" ref={reportContainer}>
+          <nav className="ds-audit-v2-report-page__navigation" aria-label="Navegación del informe V2">
+            <a href={PUBLIC_AUDIT_V2_ROUTE}>Analizar otra web</a>
+            <a href={buildEntryHref(state.summary.hostname)}>Volver a analizar esta</a>
+          </nav>
+          <state.SummaryView summary={state.summary} />
         </div>
       </PublicAuditV2Frame>
     );
@@ -154,6 +183,10 @@ function initialState(route: PublicAuditV2Route): PageState {
 /** Error pasajero (sin respuesta o 5xx), no un informe inexistente o inválido: se puede reintentar. */
 function isTransientReadError(error: unknown): boolean {
   return error instanceof PublicAuditV2ReadApiError && error.code === "http_error" && (error.status === undefined || error.status >= 500);
+}
+
+function isNotFound(error: unknown): boolean {
+  return error instanceof PublicAuditV2ReadApiError && error.code === "http_error" && error.status === 404;
 }
 
 function getSafeErrorMessage(error: unknown): string {

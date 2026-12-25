@@ -125,36 +125,15 @@ describe("evidence retention purge integration v1", () => {
     expect(await exists(join(root, RUN_ID))).toBe(false);
   });
 
-  it("a published evidence without withdrawal is kept past its sidecar expiry", async () => {
+  // Dictámenes 34 (A1) y LH1 6.c: publicación + 90 días, sin colas de 12 ni 36 meses.
+  it.each(["candidato_publicado", "acreditado_publicado"] as const)("keeps %s evidence past its sidecar expiry and purges it at publication plus 90 days", async (clase) => {
     const { root, table, store } = await createStore();
     await store.store(admitted(0));
-    table.publish(0, "candidato_publicado", "2026-12-10T00:00:00.000Z");
+    table.publish(0, clase, "2026-12-10T00:00:00.000Z");
 
-    expect(await store.purgeExpired("2030-01-01T00:00:00.000Z")).toEqual({
-      status: "purged", deletedArtifacts: 0, retainedArtifacts: 1, deletedRuns: 0,
-    });
-    expect(await exists(artifactDir(root, 0))).toBe(true);
-  });
-
-  it("purges a withdrawn candidate only at withdrawal plus 12 months, instant included", async () => {
-    const { root, table, store } = await createStore();
-    await store.store(admitted(0));
-    table.publish(0, "candidato_publicado", "2026-12-10T00:00:00.000Z");
-    table.withdraw(0, "2027-02-01T10:00:00.000Z");
-
-    expect((await purgeOk(store, "2028-01-31T23:59:59.999Z")).deletedArtifacts).toBe(0);
-    expect((await purgeOk(store, "2028-02-01T10:00:00.000Z")).deletedArtifacts).toBe(1);
+    expect((await purgeOk(store, "2027-03-09T23:59:59.999Z")).deletedArtifacts).toBe(0);
+    expect((await purgeOk(store, "2027-03-10T00:00:00.000Z")).deletedArtifacts).toBe(1);
     expect(await exists(artifactDir(root, 0))).toBe(false);
-  });
-
-  it("purges a withdrawn accredited finding only at withdrawal plus 36 months", async () => {
-    const { table, store } = await createStore();
-    await store.store(admitted(0));
-    table.publish(0, "acreditado_publicado", "2026-12-10T00:00:00.000Z");
-    table.withdraw(0, "2027-02-01T10:00:00.000Z");
-
-    expect((await purgeOk(store, "2030-01-31T23:59:59.999Z")).deletedArtifacts).toBe(0);
-    expect((await purgeOk(store, "2030-02-01T10:00:00.000Z")).deletedArtifacts).toBe(1);
   });
 
   it("never purges while a legal hold is active, even far past the sidecar expiry", async () => {

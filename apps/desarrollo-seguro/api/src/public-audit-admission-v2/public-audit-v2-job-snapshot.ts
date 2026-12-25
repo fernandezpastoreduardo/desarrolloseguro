@@ -8,7 +8,7 @@ const ERROR_CODES = [
   "capture_failed", "consent_incomplete", "deterministic_check_failed", "luna_unavailable",
   "report_validation_failed", "persistence_failed", "lease_expired",
 ] as const;
-const KEYS = ["jobId", "hostname", "profileVersion", "state", "queuedAt", "startedAt", "finishedAt", "progress", "errorCode", "failureCategory", "reportId"];
+const KEYS = ["jobId", "hostname", "profileVersion", "state", "queuedAt", "startedAt", "finishedAt", "progress", "errorCode", "failureCategory", "failureStage", "reportId"];
 const INVALID = "public_audit_v2_job_snapshot_invalid";
 
 export type PublicAuditV2JobSnapshot = {
@@ -22,10 +22,25 @@ export type PublicAuditV2JobSnapshot = {
   errorCode: (typeof ERROR_CODES)[number] | null;
   /** Categoría cerrada del fallo: solo en trabajos `failed`; `null` también para fallos anteriores a la categoría. */
   failureCategory: PublicAuditV2FailureCategory | null;
+  /** Fase cerrada en la que se detuvo el trabajo: solo en `failed`; `null` si no llegó a publicar una fase válida. */
+  failureStage: (typeof STAGES)[number] | null;
   reportId: string | null;
   /** Análisis por delante: solo con estado `queued` (la clave no existe en los demás). */
   queueAhead?: number;
 };
+
+/**
+ * Forma de respuesta pública. `failureStage` solo aparece en un trabajo `failed` con fase conocida: el resto de respuestas
+ * son las de antes, sin clave nueva, para que una web antigua siga leyéndolas (FLW2-T4, progress-steps §5).
+ */
+export type PublicAuditV2JobResponse = Omit<PublicAuditV2JobSnapshot, "failureStage"> & {
+  failureStage?: (typeof STAGES)[number];
+};
+
+export function toPublicAuditV2JobResponse(snapshot: PublicAuditV2JobSnapshot): PublicAuditV2JobResponse {
+  const { failureStage, ...rest } = snapshot;
+  return failureStage === null ? rest : { ...rest, failureStage };
+}
 
 /** Validates the closed job shape produced by the storage adapter before it reaches the public response. */
 export function parsePublicAuditV2JobSnapshot(input: unknown, hostname: string, jobId: string): PublicAuditV2JobSnapshot {
@@ -40,16 +55,20 @@ export function parsePublicAuditV2JobSnapshot(input: unknown, hostname: string, 
   const reportId = input.reportId === null ? null : id(input.reportId);
   const errorCode = input.errorCode === null ? null : oneOf(ERROR_CODES, input.errorCode) ? input.errorCode : fail();
   const terminal = state === "complete" || state === "incomplete" || state === "failed";
-  if ((state === "complete" || state === "incomplete") !== (reportId !== null)) fail();
+  // Un informe solo existe en estados terminales con informe. Un trabajo terminal sin informe es un informe
+  // retirado por la retención de 90 días (migración 106: ON DELETE SET NULL); el estado y los datos del trabajo se conservan.
+  if (reportId !== null && state !== "complete" && state !== "incomplete") fail();
   const failureCategory = input.failureCategory === null ? null : isPublicAuditV2FailureCategory(input.failureCategory) ? input.failureCategory : fail();
   if ((state === "failed") !== (errorCode !== null)) fail();
   if (failureCategory !== null && state !== "failed") fail();
+  const failureStage = input.failureStage === null ? null : oneOf(STAGES, input.failureStage) ? input.failureStage : fail();
+  if (failureStage !== null && state !== "failed") fail();
   if ((state === "running") !== (progress !== null)) fail();
   if (terminal !== (finishedAt !== null)) fail();
   if (state === "running" && startedAt === null) fail();
   const queued = Date.parse(queuedAt);
   if ((startedAt !== null && Date.parse(startedAt) < queued) || (finishedAt !== null && Date.parse(finishedAt) < queued)) fail();
-  const snapshot: PublicAuditV2JobSnapshot = { jobId, hostname, state, queuedAt, startedAt, finishedAt, progress, errorCode, failureCategory, reportId };
+  const snapshot: PublicAuditV2JobSnapshot = { jobId, hostname, state, queuedAt, startedAt, finishedAt, progress, errorCode, failureCategory, failureStage, reportId };
   if (hasQueueAhead) {
     const ahead = input.queueAhead;
     if (state !== "queued" || typeof ahead !== "number" || !Number.isSafeInteger(ahead) || ahead < 0) fail();

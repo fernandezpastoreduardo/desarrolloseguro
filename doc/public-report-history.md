@@ -17,6 +17,16 @@ informe correspondiente. La interfaz muestra que las puntuaciones solo son
 comparables cuando comparten el mismo perfil de controles; no mezcla perfiles
 históricos de forma silenciosa.
 
+## Cuánto dura el enlace de un informe de auditoría de URL
+
+Durante 90 días muestra el informe completo. Después, y hasta 12 meses desde su
+publicación, muestra solo un resumen: explicación breve, fecha, resultado y
+huella SHA-256. Pasados 12 meses, o si tras los 90 días existe un informe
+posterior del mismo dominio, responde «No se encontró». Un hold legal aparta el
+informe en un expediente sin acceso público. La huella se calcula con la
+serialización `ds-canonical-json-v1` y no permite reconstruir el informe. La
+purga por inactividad descrita abajo no afecta a estos informes.
+
 La conservación pública ya aplica una ventana de inactividad de 30 días para
 informes `on_demand` sin certificación activa. El scheduler diario ejecuta una
 función `SECURITY DEFINER` con el rol aislado `ds_retention`; elimina únicamente
