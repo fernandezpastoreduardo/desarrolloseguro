@@ -163,6 +163,25 @@ export const PUBLIC_AUDIT_V2_AFTER_REJECT_NON_APPLIED_STATUSES = [
 export type PublicAuditV2AfterRejectNonAppliedStatus = (typeof PUBLIC_AUDIT_V2_AFTER_REJECT_NON_APPLIED_STATUSES)[number];
 
 /**
+ * Motivo cerrado por el que una acción de clic no se aplicó o quedó incierta (INCREJ). Es la misma lista que la causa
+ * de la acción de consentimiento; sirve al rechazo y a aceptar/retirar. Nunca contiene textos, etiquetas ni dominios.
+ */
+export const PUBLIC_AUDIT_V2_CONTROL_ACTION_CAUSES = [
+  "consent_action_cancelled",
+  "consent_action_input_invalid",
+  "consent_capture_unavailable",
+  "consent_control_stale",
+  "consent_control_not_actionable",
+  "consent_action_outcome_uncertain",
+] as const;
+
+export type PublicAuditV2ControlActionCause = (typeof PUBLIC_AUDIT_V2_CONTROL_ACTION_CAUSES)[number];
+
+export function isPublicAuditV2ControlActionCause(value: unknown): value is PublicAuditV2ControlActionCause {
+  return typeof value === "string" && (PUBLIC_AUDIT_V2_CONTROL_ACTION_CAUSES as readonly string[]).includes(value);
+}
+
+/**
  * Resultado de la observación posterior al rechazo. Solo `applied` trae lecturas: cookies y almacenamiento con los
  * mismos topes que la observación previa, peticiones de terceros posteriores al clic (delta) y carga tras el clic.
  */
@@ -188,4 +207,9 @@ export type PublicAuditV2AfterReject =
       legitimateInterestOptions?: PublicAuditV2LiPanelReading;
     }
   /** `ambiguity` solo con `control_ambiguous` y solo si el paso pudo describirla (CUB2). Ausente en productores anteriores. */
-  | { status: PublicAuditV2AfterRejectNonAppliedStatus; ambiguity?: PublicAuditV2RejectAmbiguityDetail };
+  | {
+      status: PublicAuditV2AfterRejectNonAppliedStatus;
+      ambiguity?: PublicAuditV2RejectAmbiguityDetail;
+      /** Solo con `click_not_applied` o `click_uncertain` (INCREJ): motivo cerrado de la acción de clic. */
+      causeCode?: PublicAuditV2ControlActionCause;
+    };

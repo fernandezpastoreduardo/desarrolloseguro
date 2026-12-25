@@ -72,6 +72,17 @@ describe("observation validator: afterReject presence and flag", () => {
     }
   });
 
+  it("acepta el motivo cerrado del clic no aplicado o incierto y rechaza un motivo fuera de vocabulario (INCREJ)", () => {
+    expect(observationIssues(observed({ afterReject: { status: "click_not_applied", causeCode: "consent_control_not_actionable" } }), REQUESTED))
+      .toEqual([]);
+    expect(observationIssues(observed({ afterReject: { status: "click_uncertain", causeCode: "consent_action_outcome_uncertain" } }), REQUESTED))
+      .toEqual([]);
+    expect(observationIssues(observed({ afterReject: { status: "click_not_applied", causeCode: "https://example.net/x" } }), REQUESTED))
+      .toEqual(["after_reject_shape_invalid"]);
+    expect(observationIssues(observed({ afterReject: { status: "control_not_found", causeCode: "consent_control_stale" } }), REQUESTED))
+      .toEqual(["after_reject_shape_invalid"]);
+  });
+
   it("accepts the closed ambiguity detail only with control_ambiguous, and rejects a malformed one (CUB2)", () => {
     const detail = {
       candidateCount: 2, mechanismCount: 2, perMechanismCounts: [1, 1], roleCounts: { button: 2, link: 0 },
