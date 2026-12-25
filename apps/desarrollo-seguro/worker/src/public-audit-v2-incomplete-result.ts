@@ -19,6 +19,8 @@ export type PublicAuditIncompleteResultInputV2 = {
   browserDiagnostic?: PublicAuditV2BrowserDiagnostic;
   /** Diagnóstico de la etapa de consentimiento (spec «no aplica», sección 22). Ausente con la bandera apagada. */
   consentDiagnosis?: PublicAuditV2ConsentDiagnosis;
+  /** CUB2 C: dos candidatos a rechazar en el mismo gestor, con la bandera encendida. Ausente o falso: el informe no cambia. */
+  rejectAmbiguityLimitation?: boolean;
   createId: () => string;
   /** Etapa de consentimiento publicable (T5c). Ausente con la bandera apagada. */
   consentStage?: PublicAuditPublishedConsentStageV2;
@@ -45,6 +47,7 @@ export function assembleIncompleteProcessorResultV2(input: PublicAuditIncomplete
     ...(measurement.transportHttpHomepage === undefined ? {} : { transportHttpHomepage: measurement.transportHttpHomepage }),
     ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
     ...(consentObservationCause === null ? {} : { consentObservationCause }),
+    ...(input.rejectAmbiguityLimitation === undefined ? {} : { rejectAmbiguityLimitation: input.rejectAmbiguityLimitation }),
     ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
   });

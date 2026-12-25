@@ -32,8 +32,19 @@ que mida cada botón o enlace que cumple la lista cerrada de rechazo (por nombre
 - Con la bandera encendida: dos candidatos del mismo mecanismo, uno visible y otro oculto, producen un clic sobre el visible.
 - Una lectura CDP fallida deja el control no visible y libera el objeto remoto.
 
+## Detalle de la ambigüedad en el informe (CUB2 C)
+
+Solo con la bandera encendida y **dos candidatos a rechazar en el mismo gestor** (`candidateCount` 2, `mechanismCount` 1,
+`tieReason` `multiple_candidates_same_mechanism`), el informe declara la limitación `consent_reject_control_ambiguous`
+sobre el control `DS-CONSENT-01` (alcance `control`). Texto aprobado B6 del dictamen 40. Cualquier otra forma de
+ambigüedad no entra en el informe; el detalle completo sigue solo en el diagnóstico interno.
+
+- Orden de despliegue: primero los lectores (core acepta la limitación, web la etiqueta), después el productor.
+- Informes anteriores siguen siendo válidos: el código es una alternativa más del parser.
+- Con la bandera apagada el informe es el de siempre (igualdad comprobada por pruebas).
+
 ## Lo que no hace
 
-- No cambia el informe publicado ni el texto visible.
+- No cambia el informe publicado salvo esa limitación, ni el texto visible fuera de ella.
 - No pulsa ningún control nuevo: la única acción sigue siendo el clic de rechazo validado por la acción V1.
 - No añade dominios al laboratorio; el uso en laboratorio está en `informes/CUB2.md`.

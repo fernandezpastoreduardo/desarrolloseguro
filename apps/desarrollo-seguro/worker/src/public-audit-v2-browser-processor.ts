@@ -22,6 +22,8 @@ import {
   type PublicAuditV2BrowserDiagnostic,
 } from "./public-audit-v2-browser-diagnostic.js";
 import { assembleIncompleteProcessorResultV2 } from "./public-audit-v2-incomplete-result.js";
+import { resolvePublicAuditV2ConsentLocatorV2Enabled } from "./public-audit-v2-browser-config.js";
+import { rejectAmbiguityReportLimitationOf } from "./public-audit-v2-reject-ambiguity-limitation.js";
 import {
   createPublicAuditV2NetworkStage,
   type PublicAuditTransportRunnerV2,
@@ -100,6 +102,11 @@ export type PublicAuditV2BrowserProcessorDependencies = {
   createId?: () => string;
   /** Bandera de hechos de transporte (DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED). Apagada, la medición no cambia. */
   transportFactsEnabled?: boolean;
+  /**
+   * Bandera del localizador de consentimiento V2 (DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED). Ausente: se lee del
+   * entorno, igual que el paso de rechazo. Apagada, la ambigüedad del rechazo no entra en el informe.
+   */
+  consentLocatorV2Enabled?: boolean;
 };
 
 /**
@@ -111,6 +118,7 @@ export type PublicAuditV2BrowserProcessorDependencies = {
 export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2BrowserProcessorDependencies) {
   const dependencies = reportingActivity(options);
   const createId = dependencies.createId ?? randomUUID;
+  const locatorV2Enabled = dependencies.consentLocatorV2Enabled ?? resolvePublicAuditV2ConsentLocatorV2Enabled(process.env);
   const network = createPublicAuditV2NetworkStage({
     runner: dependencies.runner,
     now: dependencies.now ?? (() => new Date()),
@@ -149,6 +157,9 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
         const result = assembleIncompleteProcessorResultV2({
           measurement: assembled, capture, targetUrl: claim.targetUrl, captureCauseCode: browser.captureCauseCode, createId,
           ...(browser.diagnostic === undefined ? {} : { browserDiagnostic: browser.diagnostic }),
+          // CUB2 C: solo con la bandera encendida y dos candidatos en el mismo gestor; en otro caso el informe no cambia.
+          ...(locatorV2Enabled && rejectAmbiguityReportLimitationOf(browser.diagnostic?.rejectAmbiguity)
+            ? { rejectAmbiguityLimitation: true } : {}),
           ...(consent?.published === undefined ? {} : { consentStage: consent.published.consentStage }),
           ...(consent?.published === undefined ? {} : { nonExemptCookiesBeforeChoice: consent.published.nonExemptCookiesBeforeChoice }),
           ...(consent === undefined ? {} : { consentDiagnosis: consent.diagnosis }),

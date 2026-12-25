@@ -54,6 +54,11 @@ export type PublicAuditBaselineAggregateInputV2 = {
    * `public-audit-v2-observation-causes.md`, sección 3). Ausente: la causa sigue siendo `consent_observation_failed`.
    */
   consentObservationCause?: ConsentBrowserCauseV2;
+  /**
+   * CUB2 C: dos controles candidatos a rechazar en el mismo gestor. Ausente o `false` (bandera apagada): el informe no
+   * cambia. `true`: se declara la limitación `consent_reject_control_ambiguous` sobre el control de consentimiento.
+   */
+  rejectAmbiguityLimitation?: boolean;
   /** Nota V3 (T5b). Ausente o apagada, el informe no cambia. */
   scoreV3?: PublicAuditScoreV3PublicationOption;
   /** Señal interna de la etapa de ausencia (spec T5c). Solo alimenta la nota V3; no entra en el informe. */
@@ -84,6 +89,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
   // Navegador completo: la etapa de consentimiento se publicó, no hubo causa de captura y la carga inicial se observó.
   const browserComplete = consent !== undefined && input.captureCauseCode === undefined && capture.browser !== undefined &&
     (!rejectObservationRequired || capture.browserAfterReject !== undefined) && baselineObserved;
+  const rejectAmbiguity = input.rejectAmbiguityLimitation === true;
   const captureObservedWithoutAcceptWithdraw = input.captureCauseCode === undefined && capture.browser !== undefined &&
     (!rejectObservationRequired || capture.browserAfterReject !== undefined) && baselineObserved;
   const consentComplete = browserComplete && consent.status !== "indeterminate";
@@ -226,11 +232,18 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     sources: legal.sources,
     legalConsequences: legal.legalConsequences,
     // CUB2 A3: la rama aceptar y retirar se declara como limitación propia, sin stage_failed ni coverage_gap.
+    // CUB2 C: con la ambigüedad del rechazo (bandera encendida, dos candidatos en el mismo gestor) se añade la suya.
     diagnostics: {
       policyVersion: "public-audit-diagnostics-v1", diagnostics: [],
-      limitations: [{ code: "accept_withdraw_not_executed_in_version", scope: "run" }],
+      limitations: [
+        { code: "accept_withdraw_not_executed_in_version", scope: "run" },
+        ...(rejectAmbiguity ? [{ code: "consent_reject_control_ambiguous", scope: "control", controlId: "DS-CONSENT-01" }] : []),
+      ],
     },
-    limitations: ["accept_withdraw_not_executed_in_version"],
+    limitations: [
+      "accept_withdraw_not_executed_in_version",
+      ...(rejectAmbiguity ? ["consent_reject_control_ambiguous" as const] : []),
+    ],
     summaryCode: summaryCodeFor(findings),
     ...(consent === undefined ? {} : { consentStage: consent }),
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),

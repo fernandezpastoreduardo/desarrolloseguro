@@ -62,6 +62,7 @@ function processor(options: {
   checks?: ScanCheck[];
   runnerFails?: boolean;
   afterReject?: boolean;
+  consentLocatorV2Enabled?: boolean;
   legitimateInterestOptions?: boolean;
   consentStage?: boolean;
   readCookiePolicy?: (input: unknown) => Promise<unknown>;
@@ -79,6 +80,7 @@ function processor(options: {
     runner: { execute } as never,
     observeBeforeChoice: observe,
     afterReject: options.afterReject,
+    ...(options.consentLocatorV2Enabled === undefined ? {} : { consentLocatorV2Enabled: options.consentLocatorV2Enabled }),
     legitimateInterestOptions: options.legitimateInterestOptions,
     consentStage: options.consentStage,
     ...(options.readCookiePolicy === undefined ? {} : { readCookiePolicy: options.readCookiePolicy as never }),
@@ -529,6 +531,24 @@ describe("createPublicAuditV2BrowserProcessor afterReject diagnosis", () => {
     expect(onProgress).toHaveBeenCalledWith({ stage: "capture", code: "completed" });
     expect(publishedArtifacts(result)).not.toContain("afterReject");
     expect(JSON.stringify((result as { browserDiagnostic?: unknown }).browserDiagnostic)).not.toMatch(/https?:|\/|\s/);
+  });
+
+  it("declares the two-candidate reject ambiguity in the report only with the locator flag on (CUB2 C)", async () => {
+    const ambiguity = {
+      candidateCount: 2, mechanismCount: 1, perMechanismCounts: [2], roleCounts: { button: 2, link: 0 },
+      positions: ["unmeasured", "unmeasured"], hiddenCount: 0, tieReason: "multiple_candidates_same_mechanism",
+    };
+    const reportLimitations = async (consentLocatorV2Enabled: boolean): Promise<string[]> => {
+      const { instance } = processor({
+        afterReject: true, consentLocatorV2Enabled,
+        observe: async () => observed({ afterReject: { status: "control_ambiguous", ambiguity } as never }),
+      });
+      const result = await instance.execute(CLAIM, signal());
+      return (result as unknown as { report: { limitations: string[] } }).report.limitations;
+    };
+
+    expect(await reportLimitations(true)).toContain("consent_reject_control_ambiguous");
+    expect(await reportLimitations(false)).not.toContain("consent_reject_control_ambiguous");
   });
 
   it("diagnoses a requested afterReject that the observation did not return as not attempted", async () => {
