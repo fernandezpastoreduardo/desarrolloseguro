@@ -49,7 +49,7 @@ export function mergeStates(states: readonly ReportStateId[]): ReportStateId {
 function checkState(observations: readonly Observation[]): ReportStateId {
   const measuredOnLoad = observations.some((item) => item.phase === "before_consent" && observationState(item) === "measured");
   const relevant = measuredOnLoad
-    ? observations.filter((item) => !(item.status === "unknown" && item.causeCode === "capture_observation_incomplete"))
+    ? observations.filter((item) => !(item.status === "unknown" && (item.causeCode === "capture_observation_incomplete" || item.causeCode === "accept_withdraw_not_executed_in_version")))
     : observations;
   return mergeStates(relevant.map(observationState));
 }

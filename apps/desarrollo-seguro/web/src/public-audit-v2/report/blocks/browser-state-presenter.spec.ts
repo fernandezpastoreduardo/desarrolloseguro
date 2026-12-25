@@ -24,6 +24,13 @@ describe("buildBrowserStateModel", () => {
     expect(model?.counts).toEqual({ cookies: 3, storageKeys: 2, requests: 2 });
   });
 
+  it("counts once an observation published for both consent branches", () => {
+    const rows = browserEvidence();
+    const doubled = [...rows, ...rows.map((row, index) => ({ ...row, evidenceRef: `123e4567-e89b-42d3-a456-4266141744${String(index).padStart(2, "0")}` }))] as Evidence;
+    expect(buildBrowserStateModel(doubled)?.counts).toEqual({ cookies: 3, storageKeys: 2, requests: 2 });
+    expect(buildBrowserStateModel(doubled)?.rows).toHaveLength(buildBrowserStateModel(rows)?.rows.length ?? -1);
+  });
+
   it("groups only curated recognitions by provider and keeps unrecognized items out of providers", () => {
     const model = buildBrowserStateModel(browserEvidence());
     expect(model?.providers.map((provider) => provider.providerId)).toEqual(["google-analytics", "hotjar"]);

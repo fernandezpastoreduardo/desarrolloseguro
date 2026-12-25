@@ -1,3 +1,4 @@
+import { evidenceContentKey } from "./evidence-content-key.js";
 import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public-audit-published-report-v1";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { REPORT_NOTES_COPY } from "../../copy/report-notes-copy.js";
@@ -79,6 +80,12 @@ function selectThirdPartyConnections(report: Report): DataFlowsModel["thirdParty
   return [...new Map(rows.map((row) => [row.id, row])).values()];
 }
 
+/** La misma evidencia de una fase se publica por rama de consentimiento; solo cambia la referencia y el instante. */
+function isBranchDuplicate(item: Report["evidence"][number], index: number, all: Report["evidence"]): boolean {
+  const own = evidenceContentKey(item);
+  return all.slice(0, index).some((previous) => evidenceContentKey(previous) === own);
+}
+
 /** Modelo del bloque «Datos y destinatarios». Solo usa lo que trae el informe; nunca valores de payload. */
 export function buildDataFlowsModel(report: Report): DataFlowsModel {
   const flows = report.dataFlows.map((flow, index): DataFlowRow => ({
@@ -101,7 +108,7 @@ export function buildDataFlowsModel(report: Report): DataFlowsModel {
     thirdPartyConnections,
     flows,
     attribution: { identified, total: flows.length, state: attributionState(identified, flows.length) },
-    evidence: report.evidence.map((item) => ({
+    evidence: report.evidence.filter((item, index, all) => !isBranchDuplicate(item, index, all)).map((item) => ({
       id: item.evidenceRef,
       type: getEvidenceTypeLabel(item.type),
       phase: getPhaseLabel(item.phase),

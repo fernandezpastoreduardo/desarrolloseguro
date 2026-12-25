@@ -47,6 +47,19 @@ describe("ConnectionSecurityBlock", () => {
 });
 
 describe("connection security presenter", () => {
+  it("does not turn a measured check into incomplete because accept/withdraw phases were not run in this version", () => {
+    const obs = (phase: string, status: string, causeCode: string | null) => ({ controlId: "DS-DNS-01", phase, status, outcome: null, causeCode, evidenceRefs: [] });
+    const model = buildConnectionSecurityModel({
+      evidence: [],
+      observations: [
+        obs("before_consent", "observed", null),
+        obs("accepted", "unknown", "accept_withdraw_not_executed_in_version"),
+        obs("withdrawn", "unknown", "accept_withdraw_not_executed_in_version"),
+      ],
+    } as unknown as Parameters<typeof buildConnectionSecurityModel>[0]);
+    expect(model.checks.find((check) => check.controlId === "DS-DNS-01")?.state).toBe("measured");
+  });
+
   it("maps statuses to the closed state vocabulary", () => {
     expect(observationState({ status: "observed" })).toBe("measured");
     expect(observationState({ status: "unknown" })).toBe("not-evaluable");

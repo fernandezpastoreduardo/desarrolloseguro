@@ -1,4 +1,5 @@
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
+import { evidenceContentKey } from "./evidence-content-key.js";
 import { browserProviderName } from "./browser-state-provider-names.js";
 import { measurementObservedAt } from "../public-audit-report-measurement-date.js";
 
@@ -99,7 +100,9 @@ export function buildBrowserStateModel(
   evidence: readonly PublishedEvidence[],
   phase: BrowserStatePhase = "before_consent",
 ): BrowserStateModel | null {
-  const rows = evidence.filter((row): row is BrowserStateEvidence => isBrowserStateEvidence(row) && row.phase === phase);
+  const rows = withoutBranchDuplicates(
+    evidence.filter((row): row is BrowserStateEvidence => isBrowserStateEvidence(row) && row.phase === phase),
+  );
   if (rows.length === 0) return null;
 
   const providers = new Map<string, BrowserStateProviderSummary>();
@@ -127,6 +130,20 @@ export function buildBrowserStateModel(
     unrecognized,
     rows: rows.map(toRow),
   };
+}
+
+/**
+ * La misma observación de antes de elegir se publica una vez por rama de consentimiento (rechazar y aceptar/retirar) y
+ * solo cambia su referencia y su instante. Contarla dos veces duplicaría cookies, claves y peticiones.
+ */
+function withoutBranchDuplicates(rows: readonly BrowserStateEvidence[]): BrowserStateEvidence[] {
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    const key = evidenceContentKey(row);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 const PROVIDER_FIELD = { cookies: "cookieCount", storageKeys: "storageCount", requests: "requestCount" } as const;
