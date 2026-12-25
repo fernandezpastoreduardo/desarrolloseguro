@@ -15,9 +15,12 @@ import "./dimension-summary.scss";
 export function DimensionSummaryBlock({
   dimensions = null,
   security = null,
+  note = null,
 }: {
   dimensions?: PublishedDimensions | null;
   security?: SecurityCardState | null;
+  /** Explicación de por qué restan dos hechos; solo con cifras publicadas. */
+  note?: string | null;
 }) {
   const titleId = `ds-dimension-summary-${useId().replace(/:/g, "")}`;
   // Con una cifra de seguridad, la frase «Todavía no calculamos puntuaciones independientes» dejaría de ser cierta.
@@ -37,6 +40,7 @@ export function DimensionSummaryBlock({
           : <DimensionSummaryRow key={item.key} item={item} state={resolveDimensionRowState(item, dimensions)} />
         ))}
       </ul>
+      {published && note !== null ? <p className="ds-dimension-summary__sentence">{note}</p> : null}
     </section>
   );
 }

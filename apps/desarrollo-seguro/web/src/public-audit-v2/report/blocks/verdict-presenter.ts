@@ -11,6 +11,7 @@ import { getScoreReasonLabel } from "../public-audit-report-score-reason.js";
 import type { PublicAuditReport } from "../report-block.js";
 import type { PublishedDimensions } from "./dimension-summary-model.js";
 import { resolveSecurityCardState, type SecurityCardState } from "./security-dimension-model.js";
+import { selectTwoStorageFactsNote } from "./two-storage-facts.js";
 import { selectBlockingObservations, type BlockingObservation } from "./blocking-observations.js";
 
 export type VerdictScore =
@@ -37,6 +38,8 @@ export type VerdictModel = {
   readonly status: PublicAuditReport["status"];
   /** Resumen por nivel; `null` con `confirmed_legal_violation`: no va junto a la nota (dictamen 16, D3; T6-1e). */
   readonly summary: { readonly title: string; readonly description: string } | null;
+  /** Explicación de las dos restas por almacenamiento; `null` si no hay ambos hechos o no hay cifra. */
+  readonly twoStorageFactsNote: string | null;
   readonly score: VerdictScore;
   readonly counts: { readonly legal: number; readonly pending: number; readonly unmeasured: number };
   readonly caps: readonly VerdictCap[];
@@ -158,6 +161,29 @@ function selectRubricNotice(report: PublicAuditReport): string | null {
   return "security" in dimensions ? null : SCORE_V3_COPY.rubricWithoutSecurityText;
 }
 
+/**
+ * Un solo criterio de observación esencial, el mismo que Cobertura: los informes guardados como «incompleta» solo por el
+ * análisis asistido omitido, con las observaciones esenciales completas, no dicen que falte alguna.
+ */
+function selectSummary(report: PublicAuditReport): VerdictModel["summary"] {
+  if (report.summaryCode === "confirmed_legal_violation") return null;
+  const code = report.summaryCode === "audit_incomplete" && report.coverage.essentialObservationStatus === "complete"
+    ? "audit_complete"
+    : report.summaryCode;
+  return resolvePublicAuditSummaryCopyV1(code);
+}
+
+const NOT_EVALUATED_DIMENSIONS: PublishedDimensions = {
+  privacy: { status: "not_evaluated" }, legal: { status: "not_evaluated" }, performance: { status: "not_evaluated" },
+};
+
+/** Con nota V3 sin cifra no hay `dimensions`: las tres partes calculadas constan como «No evaluada», no «Próximamente». */
+function selectDimensions(report: PublicAuditReport): PublishedDimensions | null {
+  const scoreV3 = "scoreV3" in report ? report.scoreV3 : undefined;
+  if (scoreV3 === undefined) return null;
+  return scoreV3.dimensions ?? (scoreV3.score === null ? NOT_EVALUATED_DIMENSIONS : null);
+}
+
 /** Presentador puro de la cabecera y el veredicto: todo sale del DTO publicado, nada se inventa. */
 export function selectVerdict(report: PublicAuditReport): VerdictModel {
   const modelAdvisories = "modelAdvisories" in report ? report.modelAdvisories.length : 0;
@@ -169,7 +195,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     destination: selectDestination(report),
     observedAt: formatAuditDate(report.completedAt),
     status: report.status,
-    summary: report.summaryCode === "confirmed_legal_violation" ? null : resolvePublicAuditSummaryCopyV1(report.summaryCode),
+    summary: selectSummary(report),
     score,
     counts: {
       legal: report.findings.filter(({ status, classification }) => status === "accredited" && classification === "legal").length,
@@ -183,7 +209,8 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     provisionalHttpNote: buildPublicAuditProvisionalHttpNoteTextV1(provisionalHttpNoteApplies),
     scoreHidden: provisionalHttpNoteApplies,
     rankingEligible: !provisionalHttpNoteApplies,
-    dimensions: provisionalHttpNoteApplies ? null : ("scoreV3" in report ? report.scoreV3?.dimensions ?? null : null),
+    dimensions: provisionalHttpNoteApplies ? null : selectDimensions(report),
+    twoStorageFactsNote: score.kind === "scored" ? selectTwoStorageFactsNote(report) : null,
     rubricNotice: selectRubricNotice(report),
     security: provisionalHttpNoteApplies ? null : resolveSecurityCardState(report),
   };

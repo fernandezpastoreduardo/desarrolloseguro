@@ -1,9 +1,8 @@
 import { useId, useRef, useState, type FormEvent } from "react";
-import { AuthorizationCheckbox } from "./authorization-checkbox.js";
+import { AnalysisRequestNotice } from "../analysis-notice/analysis-request-notice.js";
 import { REQUEST_VIEW_COPY } from "./copy/request-view-copy.js";
 import { checkAuditTarget } from "./public-audit-v2-target-check.js";
 import type { SubmitResult } from "./public-audit-v2-admission-submit.js";
-import { useAuthorizationConfirmation } from "./use-authorization-confirmation.js";
 
 export type PublicAuditV2RequestFormProps = {
   onSubmit: (hostname: string) => Promise<SubmitResult>;
@@ -15,20 +14,13 @@ export function PublicAuditV2RequestForm({ onSubmit }: PublicAuditV2RequestFormP
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const hostRef = useRef<HTMLInputElement>(null);
-  const authorization = useAuthorizationConfirmation();
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     const target = checkAuditTarget(hostname);
-    const authorized = authorization.confirm();
     if (!target.ok) {
       setError(target.message);
       hostRef.current?.focus();
-      return;
-    }
-    if (!authorized) {
-      setError(null);
-      authorization.focus();
       return;
     }
     setPending(true);
@@ -37,7 +29,6 @@ export function PublicAuditV2RequestForm({ onSubmit }: PublicAuditV2RequestFormP
     setPending(false);
     if (result.ok) {
       setHostname("");
-      authorization.reset();
     } else setError(result.message);
   }
 
@@ -57,10 +48,9 @@ export function PublicAuditV2RequestForm({ onSubmit }: PublicAuditV2RequestFormP
         value={hostname}
       />
       {error !== null && <p className="ds-audit-v2-admission__error" id={ids.error} role="alert">{error}</p>}
-      <AuthorizationCheckbox confirmation={authorization} />
       <div className="ds-audit-v2-admission__actions">
         <button aria-describedby={ids.notice} disabled={pending} type="submit">{pending ? "Solicitando…" : REQUEST_VIEW_COPY.submit}</button>
-        <p className="ds-audit-v2-admission__notice" id={ids.notice}>{REQUEST_VIEW_COPY.submitNotice}</p>
+        <AnalysisRequestNotice action={REQUEST_VIEW_COPY.submit} id={ids.notice} />
       </div>
     </form>
   );

@@ -6,6 +6,7 @@ import { resolveReportState } from "../../ui/resolve-report-state.js";
 import {
   AUDIT_PHASES,
   getCauseLabel,
+  getLimitationLabel,
   getObservationStatusLabel,
   getOutcomeLabel,
   getPhaseLabel,
@@ -22,7 +23,8 @@ export type ConsentJourneyPhase = {
   readonly phase: Phase;
   readonly position: number;
   readonly label: string;
-  readonly caption: string;
+  /** `null` cuando la fase no se ejecuta en esta versión: no se afirma que se pulsó nada. */
+  readonly caption: string | null;
   readonly state: ReportStateId;
   /** Frase llana que explica el estado de la fase. */
   readonly note: string;
@@ -31,6 +33,14 @@ export type ConsentJourneyPhase = {
 
 function assertNever(value: never): never {
   throw new Error(`Estado de fase sin correspondencia: ${String(value)}`);
+}
+
+const NOT_EXECUTED_LIMITATION = "accept_withdraw_not_executed_in_version";
+
+/** Aceptar y retirar no se ejecutan por diseño cuando el informe lo declara en sus límites. */
+function notExecutedByDesign(report: Report, phase: Phase): boolean {
+  const limitations: readonly string[] = report.limitations;
+  return (phase === "accepted" || phase === "withdrawn") && limitations.includes(NOT_EXECUTED_LIMITATION);
 }
 
 /** «unavailable» y «blocked» son fases que no se pudieron observar (decisión del desarrollador, UI-12). */
@@ -78,13 +88,14 @@ export function buildConsentJourneyModel(report: Report): readonly ConsentJourne
     const observations = resolved.kind === "observed"
       ? [...controlObservations, ...browserObservations(report, phase)]
       : controlObservations;
+    const notExecuted = resolved.kind === "not-observed" && notExecutedByDesign(report, phase);
     return {
       phase,
       position: index + 1,
       label: getPhaseLabel(phase),
-      caption: CONSENT_JOURNEY_COPY.phaseCaptions[phase],
+      caption: notExecuted ? null : CONSENT_JOURNEY_COPY.phaseCaptions[phase],
       state: resolved.state,
-      note: phaseNote(resolved.kind, observations.length),
+      note: notExecuted ? getLimitationLabel(NOT_EXECUTED_LIMITATION) : phaseNote(resolved.kind, observations.length),
       observations,
     };
   });

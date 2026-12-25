@@ -22,7 +22,7 @@ describe("requestAnalysis", () => {
     const [path, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
     expect(path).toBe("/api/desarrollo-seguro/v1/public-audit-v2/domains/example.org/analysis-requests");
     expect(init).toMatchObject({ method: "POST", credentials: "omit", cache: "no-store" });
-    expect(JSON.parse(init.body as string)).toEqual({ authorized: true, targetUrl: "https://example.org/" });
+    expect(JSON.parse(init.body as string)).toEqual({ targetUrl: "https://example.org/" });
   });
 
   it.each([["", "invalid_input"], ["127.0.0.1", "invalid_input"], ["http://x.org/a", "invalid_input"]])("rejects %j before any request", async (input, expected) => {

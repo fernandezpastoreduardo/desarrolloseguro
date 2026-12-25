@@ -1,6 +1,5 @@
-import { AuthorizationCheckbox } from "../public-audit-v2/authorization-checkbox.js";
-import type { AuthorizationConfirmation } from "../public-audit-v2/use-authorization-confirmation.js";
-import { ANALYSIS_AUTHORIZATION_COPY } from "./analysis-authorization-copy.js";
+import { useId } from "react";
+import { AnalysisRequestNotice } from "../analysis-notice/analysis-request-notice.js";
 import { ANALYSIS_REQUEST_STATES } from "./public-scan-contract.js";
 
 export type AnalysisRequestState =
@@ -15,7 +14,7 @@ export type AnalysisRequestState =
 const ANALYSIS_REQUEST_MESSAGES: Record<string, string> = {
   queued: "La solicitud está en cola. El análisis empezará cuando haya un turno disponible.",
   running: "Estamos comprobando la dirección. Puede tardar unos minutos; te avisaremos cuando el informe esté listo.",
-  cached: "Ya hay un informe reciente disponible. Vuelve a consultar esta dirección.",
+  cached: "Este resultado corresponde a un informe ya existente. No se inicia un análisis nuevo con esta consulta.",
   rate_limited: "La solicitud está limitada temporalmente. Inténtalo más tarde.",
   capacity_reached: "La cola de análisis está completa. Inténtalo más tarde.",
   unavailable: "Esta dirección no está disponible para análisis.",
@@ -30,18 +29,17 @@ const ANALYSIS_REQUEST_MESSAGES: Record<string, string> = {
 };
 
 type AnalysisRequestPanelProps = {
-  authorization: AuthorizationConfirmation;
   genericErrorMessage: string;
   requestState: AnalysisRequestState | null;
   onRequest: () => void;
 };
 
 export function AnalysisRequestPanel({
-  authorization,
   genericErrorMessage,
   requestState,
   onRequest,
 }: AnalysisRequestPanelProps) {
+  const noticeId = useId();
   if (requestState !== null && ["loading", "queued", "running"].includes(requestState)) return null;
   const retry = requestState !== null && isRetryableAnalysisRequestState(requestState);
   if (requestState !== null && !retry) {
@@ -52,11 +50,7 @@ export function AnalysisRequestPanel({
     );
   }
 
-  function request(): void {
-    if (authorization.confirm()) onRequest();
-    else authorization.focus();
-  }
-
+  const action = retry ? "Volver a solicitar análisis" : "Solicitar análisis";
   return (
     <div className={retry ? "ds-portal__analysis-status" : "ds-portal__analysis-request"}>
       {retry && (
@@ -64,10 +58,10 @@ export function AnalysisRequestPanel({
           {getAnalysisRequestMessage(requestState, genericErrorMessage)}
         </p>
       )}
-      <AuthorizationCheckbox confirmation={authorization} copy={ANALYSIS_AUTHORIZATION_COPY} />
-      <button className={retry ? "ds-portal__analysis-retry" : undefined} type="button" onClick={request}>
-        {retry ? "Volver a solicitar análisis" : "Solicitar análisis"}
+      <button aria-describedby={noticeId} className={retry ? "ds-portal__analysis-retry" : undefined} type="button" onClick={onRequest}>
+        {action}
       </button>
+      <AnalysisRequestNotice action={action} id={noticeId} />
     </div>
   );
 }

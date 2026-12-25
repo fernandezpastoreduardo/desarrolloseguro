@@ -173,3 +173,34 @@ Abiertas, con el valor que el código aplica hoy:
 | TOP-4 | Mecanismo visible | Solo el motivo `consent_control_located` cuenta como mecanismo visible (tope 50). Los demás controles ambiguos caen en «indeterminada» (TOP-2). | ¿Es suficiente con ese motivo? |
 | TOP-5 | Reproducibilidad del 39 | Sin dos cargas concordantes con cookies no exentas no hay 39 ni 50 (sin tope). | ¿Confirma que una ausencia sin reproducibilidad es «sin tope» y no 50? |
 >
+| ENT-10 | Casilla de autorización | **Retirada** (sustituido por dictamen 42 + decisión del usuario, 2026-12-25). |
+
+## Sin casilla y condiciones de uso (CASILLA2, 2026-12-25)
+
+Provisional, sin comprobar. La casilla y su aviso se retiran por decisión del usuario, que anula los puntos 1, 3 y 5 del
+dictamen 42 y sustituye a los literales aprobados de los dictámenes 37 (punto 5) y 38 (puntos 5 y 8).
+
+| Id | Dónde se ve | Literal |
+|---|---|---|
+| CU-1 | Junto a cada botón que pide un análisis | Al pulsar «NOMBRE DEL BOTÓN», visitaremos la web como lo haría cualquier persona y prepararemos un informe. + enlace «Condiciones de uso» |
+| CU-2 | `/app/`, cuando se responde con un informe ya existente | Este resultado corresponde a un informe ya existente. No se inicia un análisis nuevo con esta consulta. |
+| CU-3 | `/app/`, sobre un informe o un fallo anterior | Puedes solicitar un análisis nuevo. / Puedes solicitar una nueva comprobación. / Puedes pedir una comprobación nueva. (se quita «si tienes autorización») |
+| CU-4 | `condiciones-de-uso.html`, página completa | Ver el fichero `desarrollo-seguro/condiciones-de-uso.html`: alcance, sin zonas privadas ni elusión, frecuencia y rectificación. |
+
+Pendiente: si se integra el límite de un análisis cada 10 minutos por dominio, añadirlo a la frecuencia de CU-4.
+
+## Textos de informes reales (LOTE4B, 2026-12-25)
+
+Provisional, sin comprobar.
+
+| Id | Dónde se ve | Literal |
+|---|---|---|
+| L4B-1 | Notas por partes y «Cómo se hizo», cuando constan los dos hallazgos | Son dos hechos distintos: guardar antes de preguntar y seguir guardando después de que digas que no. Cada uno resta por separado. |
+| L4B-2 | «Datos y destinatarios», red medida sin peticiones a terceros | No se observaron conexiones a terceros. |
+| L4B-3 | «Datos y destinatarios», una fila por servidor de terceros y fase | El navegador hizo una petición a SERVIDOR. |
+
+Sin literal nuevo, reutilizando textos ya publicados: en «Tras aceptar» y «Tras retirar» no ejecutados se muestra el
+texto del límite correspondiente, sin el pie «Pulsamos…»/«Retiramos…» ni la frase «Probamos la web en cuatro momentos»;
+el análisis asistido omitido pasa de «No medido o incompleto» a los límites; el recuento «0 controles con observaciones
+públicas» se omite; el resumen de un informe guardado como incompleto con observaciones esenciales completas usa el de
+auditoría completa.

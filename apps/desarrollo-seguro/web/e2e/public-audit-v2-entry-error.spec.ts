@@ -11,7 +11,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.getByRole("button", { name: "Auditar" }).click();
 
     const alerts = page.getByRole("alert");
-    await expect(alerts).toHaveCount(2);
+    await expect(alerts).toHaveCount(1);
     for (const alertLocator of await alerts.all()) {
     const ratio = await alertLocator.evaluate((alert) => {
       type Color = [number, number, number, number];

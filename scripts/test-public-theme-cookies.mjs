@@ -21,6 +21,7 @@ const staticPages = [
   "desarrollo-seguro/politica-de-privacidad.html",
   "desarrollo-seguro/sello.html",
   "desarrollo-seguro/verificar.html",
+  "desarrollo-seguro/condiciones-de-uso.html",
 ];
 
 function makeButton() {

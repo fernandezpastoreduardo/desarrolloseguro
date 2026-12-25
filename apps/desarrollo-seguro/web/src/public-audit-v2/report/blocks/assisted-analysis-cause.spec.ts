@@ -10,16 +10,19 @@ describe("causa propia de «Análisis asistido» omitido", () => {
     expect(getCauseLabel("assisted_analysis_not_available")).toBe(ASSISTED_ANALYSIS_PLAIN);
   });
 
-  it("un informe completo muestra ese texto en la etapa de análisis asistido omitida", () => {
-    const report = {
-      timeline: [{ stage: "luna_analysis", state: "skipped", causeCode: "assisted_analysis_not_available" }],
-      coverage: { observedControlCount: 0, unobserved: [], essentialObservationStatus: "complete" },
-      limitations: [],
-      diagnostics: { limitations: [] },
-    } as unknown as PublicAuditReport;
+  it("un análisis asistido omitido consta como límite, con ese texto, y no como algo sin medir", () => {
+    for (const causeCode of ["assisted_analysis_not_available", "capture_observation_incomplete"]) {
+      const report = {
+        timeline: [{ stage: "luna_analysis", state: "skipped", causeCode }],
+        coverage: { observedControlCount: 0, unobserved: [], essentialObservationStatus: "complete" },
+        limitations: [],
+        diagnostics: { limitations: [] },
+      } as unknown as PublicAuditReport;
 
-    const gap = selectCoverage(report).gaps.find(({ key }) => key === "stage:luna_analysis");
-    expect(gap?.cause).toBe(ASSISTED_ANALYSIS_PLAIN);
+      const coverage = selectCoverage(report);
+      expect(coverage.gaps).toEqual([]);
+      expect(coverage.limitations.map(({ label }) => label)).toEqual([ASSISTED_ANALYSIS_PLAIN]);
+    }
   });
 
   it("los informes ya publicados con la causa antigua conservan su texto", () => {

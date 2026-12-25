@@ -144,16 +144,18 @@ test("LAB-04 reports a precise, content-free diagnostic when an expected browser
   assert.match(runner, /TimeoutError/u, "a Playwright timeout must not be reported as UNKNOWN");
   assert.match(runner, /reportMissing\('expected_first_failure', 'retry_button_visible'\)/u);
   assert.match(runner, /found=submit:\$\{submitButtons\}/u);
-  assert.match(runner, /checkboxes/u);
+  assert.match(runner, /checkboxes:\$\{checkboxes\}/u);
   assert.match(runner, /admissions=/u);
   assert.doesNotMatch(runner, /expected_first_failure[^\n]*\btext\b/u);
 });
 
-test("LAB-04 ticks the authorization checkbox before requesting analysis, and proves no analysis starts without it", () => {
-  assert.match(runner, /runStage\('authorization_gate'/u);
-  assert.match(runner, /getByRole\('checkbox'\)\.first\(\)\.check\(\)/u);
-  assert.match(runner, /lab_analysis_started_without_authorization/u);
-  assert.ok(runner.indexOf("runStage('authorization_gate'") < runner.indexOf("runStage('expected_first_failure'"));
+test("LAB-04 requests the analysis with one explicit click, without checkbox or confirmation field", () => {
+  assert.match(runner, /runStage\('explicit_request'/u);
+  assert.doesNotMatch(runner, /\.check\(\)/u);
+  assert.doesNotMatch(runner, /authorized: true/u);
+  assert.match(runner, /lab_analysis_started_by_consulting/u);
+  assert.match(runner, /lab_unexpected_authorization_checkbox/u);
+  assert.ok(runner.indexOf("runStage('explicit_request'") < runner.indexOf("runStage('expected_first_failure'"));
 });
 
 test("LAB-04 fixture startup diagnostics expose only an allowlisted stage and error code", () => {

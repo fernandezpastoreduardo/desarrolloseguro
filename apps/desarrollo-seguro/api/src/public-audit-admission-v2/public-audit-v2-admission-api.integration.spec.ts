@@ -47,7 +47,7 @@ describe("public audit V2 admission API over HTTP", () => {
     return app.getUrl();
   }
 
-  it("admits an authorized request and reports the queued job through the whole flow", async () => {
+  it("admits a request with the former confirmation field and reports the queued job through the whole flow", async () => {
     queue.enqueue.mockResolvedValue({ outcome: "queued", jobId: JOB });
     jobs.readJob.mockResolvedValue({
       jobId: JOB, hostname: "example.org", profileVersion: "public-audit-v1", state: "queued",
@@ -69,12 +69,21 @@ describe("public audit V2 admission API over HTTP", () => {
 
   it("rejects bad bodies and hostnames before touching storage", async () => {
     const base = await start();
-    const noAuth = await post(base, "example.org", { targetUrl: "https://example.org/" });
+    const noAuth = await post(base, "example.org", { authorized: false, targetUrl: "https://example.org/" });
     expect(noAuth.status).toBe(400);
     expect(await noAuth.text()).toContain("analysis_authorization_required");
     expect((await post(base, "example.org", { authorized: true, targetUrl: "https://example.org/x?y=1" })).status).toBe(400);
     expect((await post(base, "127.0.0.1", { authorized: true, targetUrl: "https://127.0.0.1/" })).status).toBe(400);
+    expect((await post(base, "example.org", { targetUrl: "https://example.org/x?y=1" })).status).toBe(400);
+    expect((await post(base, "127.0.0.1", { targetUrl: "https://127.0.0.1/" })).status).toBe(400);
     expect(queue.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("admits a request that carries no confirmation field", async () => {
+    queue.enqueue.mockResolvedValue({ outcome: "queued", jobId: JOB });
+    const created = await post(await start(), "example.org", { targetUrl: "https://example.org/" });
+    expect(created.status, await created.clone().text()).toBe(202);
+    expect(queue.enqueue).toHaveBeenCalledWith("example.org", "https://example.org/");
   });
 
   it("maps capacity, unknown jobs, bad ids and invalid stored rows without leaking details", async () => {

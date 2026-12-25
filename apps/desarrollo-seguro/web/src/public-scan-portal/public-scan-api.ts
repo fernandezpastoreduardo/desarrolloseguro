@@ -139,7 +139,7 @@ export function createPublicScanApi(
           },
           credentials: "omit",
           cache: "no-store",
-          body: JSON.stringify({ authorized: true, targetUrl }),
+          body: JSON.stringify({ targetUrl }),
         },
       );
       const payload = await readResponse(response);

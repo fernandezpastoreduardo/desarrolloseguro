@@ -33,6 +33,7 @@ export function MethodBlock({ model }: { model: MethodModel }) {
         </TechnicalDetails>
       )}
     >
+      {model.twoStorageFactsNote === null ? null : <p>{model.twoStorageFactsNote}</p>}
       {model.visualRecognition ? <p className="ds-method__brief-disclaimer">{LUNA_VISION_BRIEF_DISCLAIMER}</p> : null}
     </ReportBlock>
   );

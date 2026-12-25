@@ -24,6 +24,7 @@ const htmlPages = [
   "privacidad.html",
   "politica-de-privacidad.html",
   "sello.html",
+  "condiciones-de-uso.html",
   "verificar.html",
 ];
 const publicScripts = ["badge-widget.js", "first-entry-notice.js", "home-placeholder-rotator.js", "meadow.js", "navigation-capability.js", "navigation.js", "pointer-glow.js", "scroll-reveal.js", "theme.js", "verificar.js"];
