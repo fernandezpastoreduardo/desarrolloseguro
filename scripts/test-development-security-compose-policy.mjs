@@ -167,6 +167,9 @@ assert.match(worker, /DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED: \$\{DS_PUB
 // El localizador V2 se mide en el navegador (lo lanza el coordinador) y la limitación la publica el worker.
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED:-true\}/u);
 assert.match(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED:-true\}/u);
+// La segunda capa del rechazo (un clic en «Configurar») va aparte y apagada por defecto en los dos servicios.
+assert.match(worker, /DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED:-false\}/u);
+assert.match(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED:-false\}/u);
 // LOTE5 (decisión de la central): transporte y Seguridad, encendidas. Solo las lee el worker: ni el coordinador
 // ni el navegador las usan.
 for (const name of [

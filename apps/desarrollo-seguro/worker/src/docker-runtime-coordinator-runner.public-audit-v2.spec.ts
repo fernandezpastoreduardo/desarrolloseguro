@@ -184,7 +184,7 @@ const observationWithVisualEvidence = {
   consentStageCapture: {
     snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document", nodes: [] }] },
     controlNodes: [],
-    noticeProbe: { status: "read", observedMs: 6000, firstVisibleMs: null, withoutScrolling: null, options: [], cookieFirstSeen: [] },
+    noticeProbe: { status: "read", observedMs: 6000, firstVisibleMs: null, withoutScrolling: null, options: [], unclassifiedOverlay: false, cookieFirstSeen: [] },
     visualEvidence: capturedVisualEvidence,
   },
 } as unknown as PublicAuditV2BrowserObservation;
