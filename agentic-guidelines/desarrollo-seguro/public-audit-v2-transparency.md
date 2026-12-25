@@ -48,7 +48,7 @@ Sustituyen, donde difieran, a las decisiones anteriores.
     - **Nunca un 100 por no haber qué medir:** sin restas hace falta haber observado algo del aviso o de los socios; si no, «Sin nota», y «No aplica» cuando no hay aviso ni socios.
     - **Límites:** lectura de la carga 5 s; enlace, botones y la única carga adicional 8 s (10 s como tope duro). Un fallo o un plazo agotado deja las señales «no medida» y no cambia el resto del análisis.
     - **`TR-B5` (no hay un rechazo claro) y `TR-B6` (tras pulsar «solo lo funcional» siguen activas tecnologías de publicidad o seguimiento):** dos señales distintas dentro de los techos. `TR-B6` solo si quedan esas tecnologías y se redacta como hecho, sin juicio. El motor aún no expone el dato (lo implementa otra rama): solo «no medida», sin puntos fijados.
-    - Los literales de los dictámenes #43 (§8 y §10) y #46 no están en la rama: los textos en pantalla son **provisionales**.
+    - Literales definitivos en pantalla: dictamen #43 §8 (socios, siempre que haya cifra), §10 (fuente de la lista con fecha, cuando se leyó), §3 (pago; la frase sobre «Configurar» no se usa porque no se observa) y #46 (solo técnicas). Los tramos 250/500/800 son «criterio interno de transparencia». La decisión belga 21/2022 no se cita en pantalla.
 
 ## Estado de la implementación
 
@@ -229,10 +229,10 @@ Estados sin lista:
 | `TR-B1` | Rechazar cuesta más que aceptar | Aceptar: X clics. Rechazar: Y clics. |
 | `TR-B2` | Hay opciones ya activadas | El panel presenta N finalidades activadas antes de elegir. |
 | `TR-B3` | El botón de rechazar se ve menos | Aceptar y rechazar no se presentan con el mismo tamaño o formato. |
-| `TR-B4` | Hay que aceptar el seguimiento o pagar | En el primer paso del aviso, rechazar es de pago y no hemos visto una opción gratuita. (**Propuesto, pendiente de aprobación.**) |
-| `TR-C1` | Muchos socios declarados | **Pendiente:** literal del dictamen #43. Provisional: «Socios declarados: N. Restamos a partir de 251; es un criterio interno de nuestro método.» |
-| `TR-B5` | El aviso no ofrece un rechazo claro | No vimos en el aviso un botón para rechazar. (Provisional.) |
-| `TR-B6` | Quedan publicidad o seguimiento tras elegir solo lo funcional | Tras pulsar la opción de solo lo funcional seguían activas tecnologías de publicidad o seguimiento. (Provisional.) |
+| `TR-B4` | Hay que aceptar el seguimiento o pagar | «Para rechazar en la primera capa se ofrece una alternativa de pago. Este informe no determina por sí solo si la elección resultante es jurídicamente válida.» (dictamen #43 §3) |
+| `TR-C1` | Muchos socios declarados | Resta a partir de 251 socios declarados: es un criterio interno de transparencia. Aparte, siempre que haya cifra, el literal del dictamen #43 §8. |
+| `TR-B5` | El aviso no ofrece un rechazo claro | «El aviso no ofrecía una opción denominada «Rechazar».» (dictamen #46) |
+| `TR-B6` | Quedan publicidad o seguimiento tras elegir solo lo funcional | «Después de seleccionar «Solo cookies técnicas», se observaron tecnologías de seguimiento o publicidad que continuaron instalándose o transmitiéndose. Este resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.» (dictamen #46; con otro botón, su texto literal) |
 | `TR-C2` | Socios sin finalidad declarada | N socios figuran sin ninguna finalidad. |
 | `TR-D1` | No se identifica al responsable en el aviso | En el aviso examinado no figura quién responde del sitio. |
 | `TR-D2` | El aviso no explica para qué usa los datos | No hemos localizado las finalidades en el aviso examinado. |

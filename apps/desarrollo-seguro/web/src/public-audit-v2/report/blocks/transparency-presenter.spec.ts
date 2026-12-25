@@ -22,7 +22,7 @@ describe("presentador de Transparencia (spec TR1)", () => {
       score: "45 de 100", provisional: true, state: "incomplete", coverage: "10 de 14 comprobaciones resueltas.",
       partnerLines: ["Socios en el panel del aviso: 812.", "Socios en la señal TCF del sitio: 790."],
       notes: ["La lista puede estar incompleta: no tenemos información de 3 de 812 socios."],
-      source: expect.stringContaining("aviso de consentimiento de este sitio"),
+      source: expect.stringContaining("copia de la lista de proveedores"),
     });
     expect(model.signals.map(({ code }) => code)).toEqual(["TR-A3", "TR-B1", "TR-B2", "TR-C1", "TR-C2"]);
     expect(model.signals[1]!.text).toBe("Aceptar: 1 clic. Rechazar: 3 clics.");
@@ -66,8 +66,8 @@ describe("presentador de Transparencia: socios y pago", () => {
       : signal.code === "TR-B4" ? { code: "TR-B4", state: "detected" } : signal);
     const texts = selectTransparency(report(measurement))!.signals.map(({ text }) => text);
     expect(texts).toEqual([
-      "En el primer paso del aviso, rechazar es de pago y no hemos visto una opción gratuita.",
-      "Socios declarados: 889. Restamos a partir de 251; es un criterio interno de nuestro método.",
+      "Para rechazar en la primera capa se ofrece una alternativa de pago. Este informe no determina por sí solo si la elección resultante es jurídicamente válida.",
+      "Resta a partir de 251 socios declarados: es un criterio interno de transparencia.",
     ]);
     expect(texts.join(" ")).not.toMatch(/legal|máximo|límite|media|permitid/iu);
   });
@@ -104,5 +104,27 @@ describe("presentador de Transparencia: qué restó, qué no se midió y «no ap
       ? { code, state: "not_applicable" } : { code, state });
     measurement.declaration = null;
     expect(selectTransparency(report(measurement))).toMatchObject({ score: "No aplica", state: "not-applicable" });
+  });
+});
+
+describe("presentador de Transparencia: literales de los dictámenes 43 y 46", () => {
+  const statement = (count: number) => `El sitio declara ${count} socios en su gestor de consentimiento. No conocemos un número máximo fijado por la normativa. Cuantos más destinatarios se incluyen, más difícil puede resultar comprender de forma específica a quiénes alcanza la elección del usuario. Esta observación es informativa y no determina por sí sola la validez del consentimiento.`;
+
+  it("§8: con la cifra declarada, reste o no (la menor si difieren)", () => {
+    expect(selectTransparency(report(TRANSPARENCY_CASES.clean()))!.partnerStatement).toBe(statement(3));
+    expect(selectTransparency(report(TRANSPARENCY_CASES.full()))!.partnerStatement).toBe(statement(790));
+    expect(selectTransparency(report(TRANSPARENCY_CASES.none()))!.partnerStatement).toBeNull();
+  });
+
+  it("§10: la fuente de la lista, con la fecha, solo cuando la lista se leyó", () => {
+    const { source, disclaimer } = selectTransparency(report(TRANSPARENCY_CASES.full()))!;
+    expect(source).toMatch(/^Fuente: copia de la lista de proveedores cargada por el gestor de consentimiento del sitio durante la observación \(.+\)\. La información describe declaraciones del CMP y no acredita por sí sola que todos los proveedores hayan recibido datos\.$/u);
+    expect(disclaimer).toBeNull();
+    expect(selectTransparency(report(TRANSPARENCY_CASES.clean()))!.source).toMatch(/^Fuente: aviso de consentimiento de este sitio/u);
+  });
+
+  it("#46: las dos señales del botón de solo técnicas", () => {
+    expect(copy.TRANSPARENCY_SIGNAL_TEXTS["TR-B5"]).toBe("El aviso no ofrecía una opción denominada «Rechazar».");
+    expect(copy.TRANSPARENCY_SIGNAL_TEXTS["TR-B6"]).toBe("Después de seleccionar «Solo cookies técnicas», se observaron tecnologías de seguimiento o publicidad que continuaron instalándose o transmitiéndose. Este resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.");
   });
 });

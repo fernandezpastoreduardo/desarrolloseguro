@@ -39,10 +39,11 @@ export function TransparencyBlock({ model }: { model: TransparencyModel }) {
         </div>
         <CategoryGrid title={COPY.collect} categories={model.data} />
         <CategoryGrid title={COPY.actions} categories={model.actions} />
+        {model.partnerStatement === null ? null : <p className="ds-transparency__partners">{model.partnerStatement}</p>}
         {model.partnerLines.map((line) => <p key={line} className="ds-transparency__partners">{line}</p>)}
         {model.notes.map((note) => <p key={note} className="ds-transparency__note">{note}</p>)}
         {model.source === null ? null : <>
-          <p className="ds-transparency__note">{COPY.disclaimer}</p>
+          {model.disclaimer === null ? null : <p className="ds-transparency__note">{model.disclaimer}</p>}
           <p className="ds-transparency__note">{model.source}</p>
         </>}
         {model.signals.length === 0 ? null : (

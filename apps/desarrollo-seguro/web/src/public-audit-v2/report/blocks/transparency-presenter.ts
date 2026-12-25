@@ -40,6 +40,9 @@ export type TransparencyModel = {
   data: TransparencyCategory[];
   actions: TransparencyCategory[];
   partnerLines: string[];
+  /** Dictamen #43 §8: siempre que haya cifra, reste o no. */
+  partnerStatement: string | null;
+  disclaimer: string | null;
   notes: string[];
   source: string | null;
 };
@@ -48,7 +51,6 @@ function signalText(signal: PublicAuditTransparencySignalV1): string {
   switch (signal.code) {
     case "TR-B1": return TEXTS["TR-B1"](signal.clicks!.accept, signal.clicks!.reject);
     case "TR-B2": return TEXTS["TR-B2"](signal.count!);
-    case "TR-C1": return TEXTS["TR-C1"](signal.count!);
     case "TR-C2": return TEXTS["TR-C2"](signal.count!);
     default: return TEXTS[signal.code];
   }
@@ -72,6 +74,12 @@ function partnerLines({ partnerCounts: { panel, tcfString } }: PublicAuditTransp
     ...(panel === null ? [] : [COPY.panelPartners(panel)]),
     ...(tcfString === null ? [] : [COPY.stringPartners(tcfString)]),
   ];
+}
+
+/** La menor de las cifras conocidas: la misma que puede restar. */
+function partnerStatement({ partnerCounts: { panel, tcfString } }: PublicAuditTransparencyDeclarationV1): string | null {
+  const counts = [panel, tcfString].filter((count): count is number => count !== null && count > 0);
+  return counts.length === 0 ? null : COPY.partnerStatement(Math.min(...counts));
 }
 
 function listNotes({ listStatus, list }: PublicAuditTransparencyDeclarationV1): string[] {
@@ -112,7 +120,10 @@ export function selectTransparency(report: PublicAuditReport): TransparencyModel
     actions: categories(["feature", "special_feature"]),
     partnerLines: declaration === null ? [] : partnerLines(declaration),
     notes: declaration === null ? [COPY.unreadable] : listNotes(declaration),
-    source: declaration === null ? null : COPY.source(formatObservedAt(measurement.observedAt)),
+    partnerStatement: declaration === null ? null : partnerStatement(declaration),
+    disclaimer: declaration === null || list !== null ? null : COPY.disclaimer,
+    source: declaration === null ? null
+      : (list === null ? COPY.source : COPY.listSource)(formatObservedAt(measurement.observedAt)),
   };
 }
 

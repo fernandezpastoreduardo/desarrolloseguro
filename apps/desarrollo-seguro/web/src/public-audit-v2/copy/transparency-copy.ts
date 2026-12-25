@@ -25,6 +25,12 @@ export const TRANSPARENCY_COPY = {
   partners: (count: number) => `Socios declarados en el aviso: ${count}.`,
   panelPartners: (count: number) => `Socios en el panel del aviso: ${count}.`,
   stringPartners: (count: number) => `Socios en la señal TCF del sitio: ${count}.`,
+  /** Dictamen #43 §8, literal. */
+  partnerStatement: (count: number) =>
+    `El sitio declara ${count} socios en su gestor de consentimiento. No conocemos un número máximo fijado por la normativa. Cuantos más destinatarios se incluyen, más difícil puede resultar comprender de forma específica a quiénes alcanza la elección del usuario. Esta observación es informativa y no determina por sí sola la validez del consentimiento.`,
+  /** Dictamen #43 §10, literal con la fecha. */
+  listSource: (date: string) =>
+    `Fuente: copia de la lista de proveedores cargada por el gestor de consentimiento del sitio durante la observación (${date}). La información describe declaraciones del CMP y no acredita por sí sola que todos los proveedores hayan recibido datos.`,
   disclaimer: "Es lo que se declara en el aviso de este sitio y en la información de sus socios. No hemos comprobado que hayan recibido tus datos.",
   source: (date: string) => `Fuente: aviso de consentimiento de este sitio (${date}).`,
   noList: "Este aviso no presenta una lista de socios en lo que hemos examinado.",
@@ -95,11 +101,12 @@ export const TRANSPARENCY_SIGNAL_TEXTS = {
     ? "El panel presenta 1 finalidad activada antes de elegir."
     : `El panel presenta ${count} finalidades activadas antes de elegir.`,
   "TR-B3": "Aceptar y rechazar no se presentan con el mismo tamaño o formato.",
-  "TR-B4": "En el primer paso del aviso, rechazar es de pago y no hemos visto una opción gratuita.",
-  // TEXTOS PENDIENTES (dictámenes #43 §8 y §10, y #46): sus literales no están en la rama. Provisionales, como hechos.
-  "TR-B5": "No vimos en el aviso un botón para rechazar.",
-  "TR-B6": "Tras pulsar la opción de solo lo funcional seguían activas tecnologías de publicidad o seguimiento.",
-  "TR-C1": (count: number) => `Socios declarados: ${count}. Restamos a partir de 251; es un criterio interno de nuestro método.`,
+  "TR-B4": "Para rechazar en la primera capa se ofrece una alternativa de pago. Este informe no determina por sí solo si la elección resultante es jurídicamente válida.",
+  // Literales de los dictámenes #43 §3 y #46. La frase sobre «Configurar» del §3 no se usa: no se observa.
+  "TR-B5": "El aviso no ofrecía una opción denominada «Rechazar».",
+  // Con otro botón, el literal cita su texto: se parametrizará cuando el motor lo exponga.
+  "TR-B6": "Después de seleccionar «Solo cookies técnicas», se observaron tecnologías de seguimiento o publicidad que continuaron instalándose o transmitiéndose. Este resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.",
+  "TR-C1": "Resta a partir de 251 socios declarados: es un criterio interno de transparencia.",
   "TR-C2": (count: number) => count === 1 ? "1 socio figura sin ninguna finalidad." : `${count} socios figuran sin ninguna finalidad.`,
   "TR-D1": "En el aviso examinado no figura quién responde del sitio.",
   "TR-D2": "No hemos localizado las finalidades en el aviso examinado.",
