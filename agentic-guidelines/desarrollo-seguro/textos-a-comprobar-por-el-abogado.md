@@ -320,3 +320,11 @@ Aparecen junto a las frases CN-1 a CN-8. Solo describen lo visto en el primer pa
 | OF-2 | El aviso declara un número de socios | El aviso declaraba 889 socios. |
 | OF-3 | El primer paso ofrece pagar y no rechazar | Para rechazar en el primer paso hay que pagar. |
 | OF-4 | Solo si se vio que Configurar permite rechazar por finalidad | Se puede rechazar finalidad por finalidad dentro de Configurar. |
+
+## Imagen recortada de la primera capa (VISUAL, 2026-12-25)
+
+El primer párrafo añadido a la política de privacidad es el literal del dictamen 45. El siguiente es redacción propia.
+
+| Id | Cuándo | Literal |
+|---|---|---|
+| VIS-1 | Política de privacidad, tras el literal del dictamen 45 | La base jurídica de esta conservación es el interés legítimo, conforme al artículo 6.1.f del RGPD, en poder acreditar y defender los resultados publicados. Puedes oponerte a ella escribiendo a contacto@desarrolloseguro.org. |

@@ -45,6 +45,8 @@ export type PublicAuditV2BrowserRunInput = {
   legitimateInterestOptions?: true;
   /** Pide la captura previa a elegir para la etapa de consentimiento (T2b, tarea 2). Ausente equivale a false. */
   consentStage?: true;
+  /** Pide los recortes de la primera capa de una carga sin aviso. Solo con `consentStage`: el worker tiene clave. */
+  visualEvidence?: true;
   /**
    * Pide una ejecución independiente de la etapa de rendimiento: dos perfiles, cada uno en su contexto. Es excluyente con
    * el resto de peticiones (`afterReject`, `cookieless`, `legitimateInterestOptions`) y su salida no es una observación.
@@ -96,6 +98,7 @@ export type PublicAuditV2BrowserRunExpectation = {
   legitimateInterestOptions?: boolean;
   /** Debe coincidir con la entrada: si es true, la observación observada debe traer `consentStageCapture`. Por defecto false. */
   consentStage?: boolean;
+  visualEvidence?: boolean;
 };
 
 /** Códigos cerrados de incumplimiento del contrato de ejecución (además de los de observación). */
@@ -142,7 +145,7 @@ export class PublicAuditV2BrowserContractError extends Error {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const INPUT_KEYS = ["protocolVersion", "requestId", "targetUrl", "budget"] as const;
 /** Campos opcionales de la entrada. Cualquier otra clave se rechaza. */
-const INPUT_OPTIONAL_KEYS = ["afterReject", "cookieless", "legitimateInterestOptions", "consentStage", "performance", "accessibility", "jobId"] as const;
+const INPUT_OPTIONAL_KEYS = ["afterReject", "cookieless", "legitimateInterestOptions", "consentStage", "visualEvidence", "performance", "accessibility", "jobId"] as const;
 const BUDGET_KEYS = ["timeoutMs", "maxRequests", "maxReceivedBytes"] as const;
 const OUTPUT_KEYS = ["protocolVersion", "requestId", "observation"] as const;
 const PERFORMANCE_OUTPUT_KEYS = ["protocolVersion", "requestId", "performanceMeasurements"] as const;
@@ -161,6 +164,9 @@ export function parsePublicAuditV2BrowserRunInput(value: unknown): PublicAuditV2
     value, "legitimateInterestOptions", "input_legitimate_interest_invalid", issues,
   );
   const consentStage = parseOptionalFlag(value, "consentStage", "input_consent_stage_invalid", issues);
+  const visualEvidence = parseOptionalFlag(value, "visualEvidence", "input_consent_stage_invalid", issues);
+  // Sin etapa de consentimiento no hay carga limpia que capturar.
+  if (visualEvidence && !consentStage) issues.add("input_consent_stage_invalid");
   const performance = parseOptionalFlag(value, "performance", "input_performance_invalid", issues);
   // jobId es opcional por compatibilidad con peticiones anteriores; si viene, debe ser un UUID (sin valor por defecto).
   const hasJobId = Object.hasOwn(value, "jobId");
@@ -191,6 +197,7 @@ export function parsePublicAuditV2BrowserRunInput(value: unknown): PublicAuditV2
     ...(cookieless ? { cookieless: true as const } : {}),
     ...(legitimateInterestOptions ? { legitimateInterestOptions: true as const } : {}),
     ...(consentStage ? { consentStage: true as const } : {}),
+    ...(visualEvidence ? { visualEvidence: true as const } : {}),
     ...(performance ? { performance: true as const } : {}),
     ...(accessibility ? { accessibility: true as const } : {}),
     ...(hasJobId ? { jobId: value.jobId as string } : {}),
@@ -200,7 +207,7 @@ export function parsePublicAuditV2BrowserRunInput(value: unknown): PublicAuditV2
 /** Ausente equivale a false; si está presente debe ser booleano. Nunca se rellena un valor distinto en silencio. */
 function parseOptionalFlag(
   value: Record<string, unknown>,
-  key: "afterReject" | "cookieless" | "legitimateInterestOptions" | "consentStage" | "performance" | "accessibility",
+  key: "afterReject" | "cookieless" | "legitimateInterestOptions" | "consentStage" | "visualEvidence" | "performance" | "accessibility",
   issue: PublicAuditV2BrowserRunIssueCode,
   issues: Set<PublicAuditV2BrowserContractIssue>,
 ): boolean {
@@ -248,6 +255,11 @@ export function parsePublicAuditV2BrowserRunOutput(
     afterRejectRequested, cookielessRequested, legitimateInterestRequested, consentStageRequested,
   })) {
     issues.add(issue);
+  }
+  // Una imagen no pedida no se acepta: sin clave no debe salir ninguna del ejecutor.
+  const capture = issues.size === 0 ? (value.observation as PublicAuditV2BrowserObservation).consentStageCapture : undefined;
+  if (expected.visualEvidence !== true && capture !== undefined && "visualEvidence" in capture) {
+    issues.add("observation_consent_stage_capture_unexpected");
   }
   if (issues.size === 0 && (value.observation as PublicAuditV2BrowserObservation).requestedHostname !== hostnameOf(expected.targetUrl)) {
     issues.add("output_hostname_mismatch");

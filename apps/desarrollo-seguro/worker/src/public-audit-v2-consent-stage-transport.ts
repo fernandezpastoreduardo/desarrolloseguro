@@ -22,6 +22,7 @@ import {
   MAX_NOTICE_TREE_NODES,
 } from "./public-audit-v2-notice-snapshot-limits.js";
 import { PUBLIC_AUDIT_V2_CONSENT_CONTROL_ROLES, type PublicAuditV2ConsentControlNode } from "./public-audit-v2-consent-control-candidates.js";
+import { isVisualEvidenceCapture, type PublicAuditV2VisualEvidenceCapture } from "./public-audit-v2-visual-evidence-transport.js";
 import { PUBLIC_AUDIT_V2_SAVE_CATEGORY_STATES } from "./public-audit-v2-consent-control-vocabulary.js";
 import {
   MAX_NOTICE_PROBE_COOKIES,
@@ -91,6 +92,8 @@ export type PublicAuditV2ConsentStageCapture =
       floatingCookieNotice?: true;
       /** Preferencias valoradas en la carga (CLAVES): nombres, dominios y códigos. Nunca valores. */
       preferenceKeys?: ReadonlyArray<PreferenceKeyFinding>;
+      /** Recortes de una carga sin aviso. Solo si el worker los pidió (tiene clave). */
+      visualEvidence?: PublicAuditV2VisualEvidenceCapture;
     }
   | { readFailure: "observation_read_failed" };
 
@@ -103,7 +106,7 @@ export const CONSENT_STAGE_CAPTURE_ISSUE_CODES = [
 export type ConsentStageCaptureIssueCode = (typeof CONSENT_STAGE_CAPTURE_ISSUE_CODES)[number];
 
 const CAPTURE_REQUIRED_KEYS = ["snapshot", "controlNodes"] as const;
-const CAPTURE_OPTIONAL_KEYS = ["policyLinks", "noticeProbe", "floatingCookieNotice", "preferenceKeys"] as const;
+const CAPTURE_OPTIONAL_KEYS = ["policyLinks", "noticeProbe", "floatingCookieNotice", "preferenceKeys", "visualEvidence"] as const;
 const NOTICE_PROBE_KEYS = ["status", "observedMs", "firstVisibleMs", "withoutScrolling", "options", "unclassifiedOverlay", "cookieFirstSeen"] as const;
 const NOTICE_PROBE_COOKIE_KEYS = ["name", "domain", "atMs"] as const;
 const PREFERENCE_KEY_KEYS = ["source", "name", "domain", "missing", "category", "persistence"] as const;
@@ -140,6 +143,7 @@ export function consentStageCaptureIssues(value: unknown): ConsentStageCaptureIs
   if (value.policyLinks !== undefined) checkPolicyLinks(value.policyLinks, issues);
   if (value.noticeProbe !== undefined) checkNoticeProbe(value.noticeProbe, issues);
   if (value.preferenceKeys !== undefined) checkPreferenceKeys(value.preferenceKeys, issues);
+  if (value.visualEvidence !== undefined && !isVisualEvidenceCapture(value.visualEvidence)) issues.add("consent_stage_capture_invalid");
   return [...issues];
 }
 

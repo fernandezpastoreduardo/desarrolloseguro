@@ -14,6 +14,7 @@ import type { PublicAuditV2BrowserObserveOptions } from "./public-audit-v2-brows
 import { PublicAuditV2ProgressSequenceError } from "./public-audit-v2-progress-sequence.js";
 import { createPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 import { parseProcessorResult, type PublicAuditProcessorClaimV2 } from "./public-audit-worker-loop-v2.js";
+import { createVisualEvidenceSealer } from "./public-audit-visual-evidence-seal.js";
 import { networkRunner, withNetworkPhases } from "./public-audit-v2-network-runner-fixtures.js";
 
 const CLAIM: PublicAuditProcessorClaimV2 = {
@@ -67,6 +68,7 @@ function processor(options: {
   consentStage?: boolean;
   readCookiePolicy?: (input: unknown) => Promise<unknown>;
   measurePerformance?: () => Promise<never>;
+  sealVisualEvidence?: Parameters<typeof createPublicAuditV2BrowserProcessor>[0]["sealVisualEvidence"];
   onActivity?: () => void;
   observe?: (targetUrl: string, signal: AbortSignal, options: { afterReject: boolean; consentStage?: boolean }) => Promise<PublicAuditV2BrowserObservation>;
 }) {
@@ -85,6 +87,7 @@ function processor(options: {
     consentStage: options.consentStage,
     ...(options.readCookiePolicy === undefined ? {} : { readCookiePolicy: options.readCookiePolicy as never }),
     ...(options.measurePerformance === undefined ? {} : { measurePerformance: options.measurePerformance }),
+    ...(options.sealVisualEvidence === undefined ? {} : { sealVisualEvidence: options.sealVisualEvidence }),
     ...(options.onActivity === undefined ? {} : { onActivity: options.onActivity }),
     catalog: CATALOG,
     onProgress,
@@ -115,6 +118,56 @@ const NO_NOTICE_CONSENT = {
   readCookiePolicy: async () => ({ status: "not_read", reason: "not_found" }),
 };
 const ACTIVE_F0 = { status: "measured" as const, options: [{ semantics: "direct" as const, state: "active" as const }] };
+
+describe("evidencia visual de la ausencia de aviso", () => {
+  const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9]).toString("base64");
+  const visualEvidence = (equivalentLayer: boolean) => ({
+    url: "https://example.org/", capturedAt: OBSERVED_AT, equivalentLayer,
+    images: [{ region: "bottom" as const, jpegBase64: JPEG }, { region: "center" as const, jpegBase64: JPEG }],
+  });
+  const run = async (options: { seal: boolean; equivalentLayer?: boolean; images?: boolean }) => {
+    const { instance, observe } = processor({
+      ...NO_NOTICE_CONSENT,
+      ...(options.seal ? { sealVisualEvidence: createVisualEvidenceSealer(Buffer.alloc(32, 7)) } : {}),
+      observe: async () => observed({ cookies: [analyticsCookie], consentStageCapture: options.images === false
+        ? NO_NOTICE_CAPTURE
+        : { ...NO_NOTICE_CAPTURE, visualEvidence: visualEvidence(options.equivalentLayer === true) } }),
+    });
+    const result = await instance.execute(CLAIM, signal());
+    if (result.outcome === "failed") throw new Error("analysis_failed");
+    return { result, observe };
+  };
+  const capOf = ({ result }: Awaited<ReturnType<typeof run>>) =>
+    (result.report as { score: { appliedCap: { maximum: number } | null } }).score.appliedCap?.maximum ?? null;
+
+  it("con clave e imagen de cada carga: tope 39, hashes en el informe y cuatro imágenes cifradas", async () => {
+    const outcome = await run({ seal: true });
+    expect(capOf(outcome)).toBe(39);
+    expect(outcome.result.visualEvidence).toHaveLength(4);
+    const published = (outcome.result.report as { visualEvidence: { images: Array<{ sha256: string }> } }).visualEvidence;
+    expect(published.images.map(({ sha256 }) => sha256)).toEqual(outcome.result.visualEvidence!.map(({ sha256 }) => sha256));
+    expect(JSON.stringify(outcome.result.report)).not.toContain(JPEG);
+    expect(outcome.observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal),
+      expect.objectContaining({ consentStage: true, visualEvidence: true }));
+    expect(parseProcessorResult(outcome.result, { ...CLAIM, jobId: CLAIM.analysisId } as never)).not.toBeNull();
+    expect(parseProcessorResult({ ...outcome.result, visualEvidence: undefined }, { ...CLAIM, jobId: CLAIM.analysisId } as never)).toBeNull();
+  });
+
+  it.each([
+    ["sin clave", { seal: false }],
+    ["sin imágenes", { seal: true, images: false }],
+    ["con una capa equivalente", { seal: true, equivalentLayer: true }],
+  ])("%s: ningún tope, ninguna imagen y el análisis sigue", async (_name, options) => {
+    const outcome = await run(options);
+    expect(capOf(outcome)).toBeNull();
+    expect(outcome.result).not.toHaveProperty("visualEvidence");
+    expect(outcome.result.report).not.toHaveProperty("visualEvidence");
+    if (!options.seal) {
+      expect(outcome.observe).not.toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal),
+        expect.objectContaining({ visualEvidence: true }));
+    }
+  });
+});
 
 describe("createPublicAuditV2BrowserProcessor", () => {
   it("publishes the accredited legal violation of a curated analytics cookie seen before any choice", async () => {

@@ -107,7 +107,7 @@ Sin tope por redirección HTTP→HTTPS (dictamen 31 §3). Los topes del consenti
 
 ### 5.1 Aviso y tecnologías antes de elegir (dictamen 45, definitivo; sustituye lo anterior sobre L1 y L3)
 
-Entradas: `noticeVisualEvidencePerLoad` (imagen por carga; hoy siempre `false`, la conecta el trabajo visual), `concordantRejections` (hoy 0 o 1) y el orden temporal (`consentNotice.trackingOrder`). Sin cargas extra.
+Entradas: `noticeVisualEvidencePerLoad` (imagen de cada carga, sin capas equivalentes y sin controles localizados; spec `public-audit-v2-visual-evidence.md`), `concordantRejections` (hoy 0 o 1) y el orden temporal (`consentNotice.trackingOrder`). Sin cargas extra.
 
 | Caso | L1 | L3 | Tope | Hallazgo |
 |---|---|---|---|---|

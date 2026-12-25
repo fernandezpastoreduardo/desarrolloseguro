@@ -40,6 +40,8 @@ import type { PublicAuditLunaVisionLoadV1 } from "@desarrolloseguro/core";
 import { captureLunaVisionLoadV1, type LunaVisionLoadCaptureResultV1 } from "./public-audit-luna-vision-capture-v1.js";
 import type { LunaVisionCapturePortV1 } from "./public-audit-luna-vision-capture-port-v1.js";
 import { playwrightLunaVisionCapturePort } from "./public-audit-luna-vision-capture-playwright-v1.js";
+import { captureVisualEvidence, visualEvidenceWanted } from "./public-audit-v2-visual-evidence-capture.js";
+import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 import type { PublicAuditV2BrowserPhaseEvent } from "./public-audit-v2-browser-progress-line.js";
 
 export { hasIdentifierParam } from "./public-audit-v2-browser-urls.js";
@@ -135,6 +137,11 @@ export type ObservePublicAuditV2BeforeChoiceOptions = {
    * junto con `consentStage`. Ausente o `false` = no se instala nada y la captura no trae `noticeProbe`.
    */
   consentNotice?: boolean;
+  /**
+   * Recortes de la primera capa (spec `public-audit-v2-visual-evidence.md`). Solo actúa con la sonda de aviso, cuando no
+   * vio aviso y hay cookies no exentas. Un fallo de captura deja la carga sin evidencia; no falla la observación.
+   */
+  visualEvidence?: boolean;
   /**
    * Progreso en curso (E-2): se llama con `capture/completed` cuando la lectura previa a elegir está completa y con
    * `consent/started` justo antes del paso posterior al rechazo. Ausente = no se emite nada. Nunca lleva datos observados.
@@ -343,7 +350,13 @@ export async function observePublicAuditV2BeforeChoice(
       // Un fallo de lectura de esta captura no falla la observación: viaja como fallo cerrado de la etapa.
       consentStageCapture = await captureConsentStageForLoad({ page, context, snapshot, signal: stop.signal });
       if (noticeProbe !== undefined && "snapshot" in consentStageCapture) {
-        consentStageCapture = { ...consentStageCapture, noticeProbe: await noticeProbe.finish(page) };
+        const probe = await noticeProbe.finish(page);
+        consentStageCapture = { ...consentStageCapture, noticeProbe: probe };
+        if (options.visualEvidence === true && visualEvidenceWanted(probe, await context.cookies(),
+          createDefaultPublicAuditTrackerCatalogV2().classifier, requestedHostname)) {
+          const visualEvidence = await captureVisualEvidence(page, now);
+          if (visualEvidence !== undefined) consentStageCapture = { ...consentStageCapture, visualEvidence };
+        }
       }
     }
     await tracker.settleByteCounts();
