@@ -148,6 +148,7 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
         const result = assembleIncompleteProcessorResultV2({
           measurement: assembled, capture, targetUrl: claim.targetUrl, captureCauseCode: browser.captureCauseCode, createId,
           ...(browser.diagnostic === undefined ? {} : { browserDiagnostic: browser.diagnostic }),
+          ...(browser.rejectControlNotFound === true ? { rejectControlNotFound: true } : {}),
           ...(consent?.published === undefined ? {} : { consentStage: consent.published.consentStage }),
           ...(consent?.published === undefined ? {} : { nonExemptCookiesBeforeChoice: consent.published.nonExemptCookiesBeforeChoice }),
           ...(consent === undefined ? {} : { consentDiagnosis: consent.diagnosis }),
@@ -312,6 +313,8 @@ type BrowserOutcome = {
   /** Internal closed diagnosis of why the browser evidence did not reach the report. Never published. */
   diagnostic?: PublicAuditV2BrowserDiagnostic;
   progressCode: "completed" | "partial" | "failed";
+  /** INC56: con la carga completa, el paso de rechazo buscó y no localizó ningún control. */
+  rejectControlNotFound?: boolean;
   /** Resultado de la fase consent: `completed` si la lectura posterior al rechazo entró, `partial` si se pidió y no entró. */
   consentCode: "completed" | "partial" | "unavailable";
 };
@@ -329,7 +332,10 @@ function closeBrowserPhases(
   browser: BrowserOutcome,
   stage: ObservedConsentStage | undefined,
 ): void {
-  const consent = consentPhaseResult(browser.consentCode, stage);
+  // INC56: con la búsqueda concluida, la lectura posterior al rechazo no rebaja el resultado de la etapa.
+  const consent = browser.rejectControlNotFound === true && stage !== undefined
+    ? stage.phaseCode
+    : consentPhaseResult(browser.consentCode, stage);
   if (!live.captureDone) {
     progress.emit("capture", browser.progressCode);
     if (consent === "unavailable") {
@@ -448,6 +454,9 @@ async function withBrowserObservation(
   return {
     capture: { ...measurement.capture, browser, ...liCapture }, progressCode: "completed",
     consentCode: dependencies.afterReject === true ? "partial" : "unavailable",
+    ...(dependencies.afterReject === true && afterReject?.status === "control_not_found" && observation.pageLoad === "complete"
+      ? { rejectControlNotFound: true }
+      : {}),
     ...(afterRejectDiagnostic === undefined ? {} : { diagnostic: afterRejectDiagnostic }),
   };
 }

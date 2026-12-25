@@ -1,4 +1,4 @@
-import type { CDPSession } from "playwright";
+import type { CDPSession, Page } from "playwright";
 import { executePublicAuditConsentControlActionV1 } from "./public-audit-consent-control-action-v1.js";
 import {
   capturePublicAuditConsentUiV1,
@@ -61,8 +61,9 @@ export type PublicAuditV2RejectCaptureDiagnostic = {
  */
 export type PublicAuditV2RejectStepDiagnostic = {
   type: "public_audit_v2_reject_step";
-  outcome: "control_not_found";
-  causeCode: null;
+  /** `search_inconclusive`: no se localizó control, pero la búsqueda no cubrió la página; se devuelve `capture_failed`. */
+  outcome: "control_not_found" | "search_inconclusive";
+  causeCode: null | "div_candidates_unread" | "child_frame_not_examined";
   projectedNodes: number;
   controlNodes: number;
   rejectNameMatches: number;
@@ -120,12 +121,17 @@ async function rejectAndRead(
 
   // Controles sin rol (DIV con texto de consentimiento dentro de un contenedor de cookies visible): se añaden como nodos de
   // botón verificados en la página. Un fallo de lectura de esos candidatos no aborta: simplemente no aportan candidatos.
-  let divTargets = await readDivRejectControlTargets(session, capture.viewport);
+  let divReadFailed = false;
+  let divTargets = await readDivRejectControlTargets(session, capture.viewport, () => { divReadFailed = true; });
   const nodes = withDivTargets(capture.nodes, divTargets);
   const location = locatePublicAuditV2RejectControl(nodes);
   if (location.status === "not_found") {
-    writeDiagnostic(controlNotFoundDiagnostic(nodes));
-    return { status: "control_not_found" };
+    // INC56: solo concluye una búsqueda que cubrió la página; si no, es un fallo de lectura.
+    const causeCode = divReadFailed ? "div_candidates_unread"
+      : await hasUnexaminedConsentFrame(page) ? "child_frame_not_examined"
+      : null;
+    writeDiagnostic(controlNotFoundDiagnostic(nodes, causeCode));
+    return { status: causeCode === null ? "control_not_found" : "capture_failed" };
   }
   if (location.status === "ambiguous") return { status: "control_ambiguous" };
   const node = nodes[location.nodeIndex];
@@ -204,12 +210,31 @@ function withDivTargets(
 
 const REJECT_NAMES_NORMALIZED = new Set(PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES.map(normalizePublicAuditV2ControlName));
 
-function controlNotFoundDiagnostic(nodes: PublicAuditConsentUiCaptureV1["nodes"]): PublicAuditV2RejectStepDiagnostic {
+/**
+ * El localizador solo examina el documento principal. Un marco hijo que menciona cookies, o que no se puede leer, puede
+ * alojar el aviso. Solo se devuelve un booleano: nunca texto del marco.
+ */
+async function hasUnexaminedConsentFrame(page: Page): Promise<boolean> {
+  for (const frame of page.frames()) {
+    if (frame.parentFrame() === null || frame.isDetached()) continue;
+    try {
+      if (await frame.evaluate(() => /cookie/i.test(document.body?.innerText ?? ""))) return true;
+    } catch {
+      if (!frame.isDetached()) return true;
+    }
+  }
+  return false;
+}
+
+function controlNotFoundDiagnostic(
+  nodes: PublicAuditConsentUiCaptureV1["nodes"],
+  causeCode: PublicAuditV2RejectStepDiagnostic["causeCode"],
+): PublicAuditV2RejectStepDiagnostic {
   const controls = nodes.filter((node) => node.role === "button" || node.role === "link");
   return {
     type: "public_audit_v2_reject_step",
-    outcome: "control_not_found",
-    causeCode: null,
+    outcome: causeCode === null ? "control_not_found" : "search_inconclusive",
+    causeCode,
     projectedNodes: nodes.length,
     controlNodes: controls.length,
     rejectNameMatches: controls.filter((node) => REJECT_NAMES_NORMALIZED.has(normalizePublicAuditV2ControlName(node.text))).length,

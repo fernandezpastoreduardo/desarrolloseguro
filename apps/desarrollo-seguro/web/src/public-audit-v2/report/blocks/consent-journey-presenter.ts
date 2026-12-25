@@ -61,6 +61,16 @@ function browserObservations(report: Report, phase: Phase): ConsentJourneyObserv
   return rows.map((row) => ({ id: row.evidenceRef, text: [row.typeLabel, row.name, row.hostname].join(" · ") }));
 }
 
+/**
+ * INC56: con la etapa publicada, `rejected` sin observar y sin `DS-CONSENT-01` pendiente, y fuera de «no aplica», el
+ * worker solo da la observación por completa si buscó el control de rechazo y no lo localizó.
+ */
+function rejectSearchConcluded(report: Report): boolean {
+  const stage = "consentStage" in report ? report.consentStage : undefined;
+  if (stage === undefined || stage.status === "not_applicable" || report.consentStates.rejected !== "unavailable") return false;
+  return !report.coverage.unobserved.some((entry) => entry.controlId === "DS-CONSENT-01");
+}
+
 /** Modelo del recorrido: las cuatro fases con estado llano y sus observaciones (solo lo que trae el informe). */
 export function buildConsentJourneyModel(report: Report): readonly ConsentJourneyPhase[] {
   return AUDIT_PHASES.map((phase, index): ConsentJourneyPhase => {
@@ -78,13 +88,14 @@ export function buildConsentJourneyModel(report: Report): readonly ConsentJourne
     const observations = resolved.kind === "observed"
       ? [...controlObservations, ...browserObservations(report, phase)]
       : controlObservations;
+    const notLocated = phase === "rejected" && rejectSearchConcluded(report);
     return {
       phase,
       position: index + 1,
       label: getPhaseLabel(phase),
-      caption: CONSENT_JOURNEY_COPY.phaseCaptions[phase],
+      caption: notLocated ? CONSENT_JOURNEY_COPY.rejectSearchedCaption : CONSENT_JOURNEY_COPY.phaseCaptions[phase],
       state: resolved.state,
-      note: phaseNote(resolved.kind, observations.length),
+      note: notLocated ? CONSENT_JOURNEY_COPY.rejectControlNotLocated : phaseNote(resolved.kind, observations.length),
       observations,
     };
   });

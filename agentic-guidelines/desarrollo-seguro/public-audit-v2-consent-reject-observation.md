@@ -248,3 +248,35 @@ paso 2b decidirá cómo se anota en el informe.
 - Decidir cómo se anota `afterReject` en el informe (sin reglas de cumplimiento aún: pasos 3 a 5).
 - Validación con Chromium real del clic y del flag activo en el entorno de laboratorio.
 
+## INC56 · Búsqueda del control de rechazo concluida (2026-12-25)
+
+Regla del desarrollador (2026-12-25): «hemos buscado bien y no hay control» es una comprobación **completa**; «la búsqueda
+falló» es **incompleta con su motivo**. Sustituye, solo para estos casos, al «caso fronterizo abierto» de
+[`public-audit-v2-consent-not-applicable.md`](public-audit-v2-consent-not-applicable.md) (sección 20).
+
+- **Búsqueda concluida.** `afterReject.status = control_not_found` con la carga `pageLoad = complete`. El paso solo devuelve
+  ese estado si la captura fue `complete`, se pudo leer el árbol de los candidatos sin rol y ningún marco hijo sin examinar
+  puede alojar el aviso.
+- **Búsqueda fallida (incompleta, como hasta ahora).** Captura `failed` o `incomplete` (incluido el tope de texto o de nodos),
+  lectura fallida de los candidatos sin rol (`capture_failed`), marco hijo que menciona cookies o que no se puede leer
+  (`capture_failed`, porque el localizador no examina marcos), `control_ambiguous`, `click_not_applied`, `click_uncertain`,
+  `reading_failed`, paso no ejecutado o `pageLoad = incomplete`.
+- **Efecto con la búsqueda concluida.** La observación esencial no exige la lectura posterior al rechazo. La etapa `consent`
+  queda completa si además el consentimiento está decidido (`applicable`, `not_applicable`) o es `indeterminate` solo por
+  tecnología sin catalogar (`unrecognized_*`). `rejected` sigue `unavailable`.
+- **Sin efecto jurídico.** No crea hallazgos, no acredita ausencia de aviso, no activa topes ni suma puntos. Los hallazgos
+  y topes de otras reglas no cambian.
+- **Tecnología sin catalogar.** Figura en el informe como hecho («clave no reconocida #N»). No se clasifica sin fuente
+  verificable y, por sí sola, no deja incompleto el informe. La cabecera de la etapa conserva el literal del dictamen 16.
+- **Texto (provisional, pendiente del abogado)**, en la fase `rejected` cuando la etapa publicada no es `not_applicable`,
+  `rejected` está `unavailable` y `DS-CONSENT-01` no figura sin observar: «No se localizó ningún control de rechazo en la
+  primera capa. Este resultado no acredita que el sitio carezca de aviso de consentimiento.», con la leyenda «Buscamos un
+  control para rechazar.».
+- **Límite declarado.** El localizador usa un vocabulario cerrado: un control con un nombre no listado se informa como no
+  localizado, nunca como inexistente.
+- **Criterios de aceptación.**
+  1. `control_not_found`, `pageLoad` completa, etapa `applicable`: observación esencial `complete` y sin hallazgo nuevo.
+  2. Lo mismo con `indeterminate / unrecognized_undeclared`.
+  3. `indeterminate` por otro motivo, o cualquier otro estado de `afterReject`, o `pageLoad` incompleta: `incomplete`.
+  4. Fallo del lector sin rol o marco hijo con cookies o ilegible, sin control localizado: `capture_failed`.
+  5. La web muestra el texto provisional solo en ese caso.

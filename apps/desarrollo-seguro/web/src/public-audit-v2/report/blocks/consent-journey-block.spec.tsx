@@ -1,4 +1,6 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
+import { buildConsentJourneyModel } from "./consent-journey-presenter.js";
+import { CONSENT_JOURNEY_COPY } from "../../copy/consent-journey-copy.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { publicAuditReportV2Fixture } from "../public-audit-report-test-fixture.js";
 import { ConsentJourneyBlock } from "./consent-journey-block.js";
@@ -22,6 +24,19 @@ function rejectedItem(report: Fixture): HTMLElement {
 }
 
 describe("ConsentJourneyBlock", () => {
+  it.each([
+    ["applicable", "cookie_policy_not_located", [], true],
+    ["indeterminate", "unrecognized_undeclared", [], true],
+    ["not_applicable", "no_unexempt_cookies_two_loads", [], false],
+    ["applicable", "cookie_policy_not_located", [{ controlId: "DS-CONSENT-01", stage: "consent", causeCode: "capture_observation_incomplete" }], false],
+  ] as const)("INC56: states that no reject control was located (%s, %s)", (status, motive, unobserved, shown) => {
+    const base = withRejected("unavailable", false);
+    const report = { ...base, consentStage: { status, motive }, coverage: { ...base.coverage, unobserved } } as unknown as Fixture;
+    const note = buildConsentJourneyModel(report).find(({ phase }) => phase === "rejected")?.note;
+
+    expect(note === CONSENT_JOURNEY_COPY.rejectControlNotLocated).toBe(shown);
+  });
+
   afterEach(cleanup);
 
   it("renders four phases in a semantic ordered list under the approved heading", () => {

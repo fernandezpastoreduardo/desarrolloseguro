@@ -56,6 +56,11 @@ export type PublicAuditBaselineAggregateInputV2 = {
   consentObservationCause?: ConsentBrowserCauseV2;
   /** Nota V3 (T5b). Ausente o apagada, el informe no cambia. */
   scoreV3?: PublicAuditScoreV3PublicationOption;
+  /**
+   * INC56: la búsqueda del control de rechazo concluyó sin localizarlo (spec de rechazo, «Búsqueda concluida»). La
+   * lectura posterior al rechazo deja de ser exigible; no crea hallazgos ni acredita ausencia de aviso.
+   */
+  rejectControlNotFound?: boolean;
   /** Señal interna de la etapa de ausencia (spec T5c). Solo alimenta la nota V3; no entra en el informe. */
   nonExemptCookiesBeforeChoice?: boolean | null;
 };
@@ -80,11 +85,13 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
   const consent = input.consentStage;
   // «No aplica» (sin cookies no exentas ni control de consentimiento) no tiene nada que rechazar: la ausencia de lectura
   // del paso de rechazo (p. ej. `control_not_found`) no es un hueco de la observación esencial (spec «no aplica», 10.1).
-  const rejectObservationRequired = consent?.status !== "not_applicable";
+  const rejectObservationRequired = consent?.status !== "not_applicable" && input.rejectControlNotFound !== true;
   // Navegador completo: la etapa de consentimiento se publicó, no hubo causa de captura y la carga inicial se observó.
   const browserComplete = consent !== undefined && input.captureCauseCode === undefined && capture.browser !== undefined &&
     (!rejectObservationRequired || capture.browserAfterReject !== undefined) && baselineObserved;
-  const consentComplete = browserComplete && consent.status !== "indeterminate";
+  // Una tecnología sin catalogar es un resultado concluido («no reconocida»), listado como hecho en la evidencia (INC56).
+  const consentComplete = browserComplete &&
+    (consent.status !== "indeterminate" || consent.motive.startsWith("unrecognized_"));
   const essentialComplete = checksComplete && consentComplete;
   // Sin etapa publicada la causa del consentimiento es la genérica de siempre; con etapa, la del navegador o la de la etapa.
   const consentCause = consent === undefined ? UNREACHED

@@ -24,6 +24,8 @@ export type PublicAuditIncompleteResultInputV2 = {
   consentStage?: PublicAuditPublishedConsentStageV2;
   /** Nota V3 (T5b). Ausente o apagada, el resultado no cambia. */
   scoreV3?: PublicAuditScoreV3PublicationOption;
+  /** INC56: la búsqueda del control de rechazo concluyó sin localizarlo. */
+  rejectControlNotFound?: boolean;
   /** Señal interna de la etapa de ausencia (spec T5c). No se publica. */
   nonExemptCookiesBeforeChoice?: boolean | null;
 };
@@ -46,6 +48,7 @@ export function assembleIncompleteProcessorResultV2(input: PublicAuditIncomplete
     ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
     ...(consentObservationCause === null ? {} : { consentObservationCause }),
     ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
+    ...(input.rejectControlNotFound === true ? { rejectControlNotFound: true } : {}),
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
   });
   return {
