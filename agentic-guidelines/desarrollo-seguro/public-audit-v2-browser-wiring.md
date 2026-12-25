@@ -16,6 +16,7 @@ Estado: especificación; activada en producción desde el 2026-12-17. `DS_PUBLIC
 3. Los presupuestos de V2 no pueden ser mayores que los de V1 (`PRIVACY_BROWSER_BUDGET`: 120 s, 1000 peticiones, 64 MiB).
 4. El contrato entre procesos (worker ↔ coordinador) se define antes de implementarlo y se prueba por separado y en el recorrido completo.
 5. Los flags V2 siguen en `false` hasta que el usuario decida activarlos.
+6. **Agente de usuario de una persona (decisión del desarrollador, 2026-12-25).** El navegador de observación se presenta como un Chrome de escritorio normal (`public-audit-v2-browser-user-agent.ts`: misma versión mayor que el Chromium real, sin la marca `HeadlessChrome`) en todos los sitios. Motivo: gestores de consentimiento como Didomi tratan `HeadlessChrome` como robot, no muestran aviso y marcan todos los fines como aceptados, de modo que el informe no reflejaba lo que ve una persona (heraldo.es). Límites: no se saltan captchas ni bloqueos, no se rotan identidades ni direcciones; si un sitio nos bloquea, el informe lo dice (causa de captura cerrada), no se intenta evadirlo.
 
 ## Tareas (cada una pequeña, revisable y con pruebas)
 
