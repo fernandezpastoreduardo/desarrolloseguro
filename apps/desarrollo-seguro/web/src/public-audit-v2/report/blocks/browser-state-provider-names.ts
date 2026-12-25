@@ -25,6 +25,7 @@ const PROVIDER_NAMES: ReadonlyMap<string, string> = new Map<string, string>([
   ["sensic", "SENSIC"],
   ["metricool", "Metricool"],
   ["cloudflare-web-analytics", "Cloudflare Web Analytics"],
+  ["amazon-ads", "Amazon Ads"],
 ]);
 
 /** Nombre visible de un proveedor publicado por su identificador; desconocido → el propio identificador. */

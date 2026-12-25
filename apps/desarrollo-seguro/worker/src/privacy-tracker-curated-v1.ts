@@ -416,7 +416,8 @@ export const PRIVACY_TRACKER_CURATED_V1: readonly PrivacyTrackerCuratedEntry[] =
     provider: "Comscore",
     referenceProvider: "Comscore",
     category: "analytics",
-    hostnames: ["scorecardresearch.com"],
+    // `.net`: sus servidores de nombres son de comscore.com (RDAP, 2026-12-25).
+    hostnames: ["scorecardresearch.com", "scorecardresearch.net"],
     cookieNames: [],
     firstPartyNames: [],
     sourceUrl: "https://www.scorecardresearch.com/Principle.aspx",
@@ -461,6 +462,20 @@ export const PRIVACY_TRACKER_CURATED_V1: readonly PrivacyTrackerCuratedEntry[] =
     sourceUrl: "https://developers.cloudflare.com/web-analytics/data-metrics/data-origin-and-collection/",
     sourceVerifiedAt: "2026-12-25",
     referencePurpose: "analytics",
+    referenceDuration: null,
+  },
+  {
+    // La plantilla oficial de etiqueta (org `amzn`) carga de `c.amazon-adsystem.com`; RDAP: titular Amazon Technologies, Inc.
+    providerId: "amazon-ads",
+    provider: "Amazon Ads",
+    referenceProvider: "Amazon Ads",
+    category: "advertising",
+    hostnames: ["amazon-adsystem.com"],
+    cookieNames: [],
+    firstPartyNames: [],
+    sourceUrl: "https://github.com/amzn/ads-pao-amznjs-gtm-template",
+    sourceVerifiedAt: "2026-12-25",
+    referencePurpose: "advertising",
     referenceDuration: null,
   },
 ];

@@ -177,7 +177,7 @@ Definición: una cookie solo se incorpora al catálogo si una fuente oficial del
 
 ## 10. Finalidades con fuente oficial atribuible al dominio (decisión del usuario P4, 2026-12-25)
 
-Regla: un proveedor se cataloga con finalidad solo si una fuente oficial suya la declara y esa fuente nombra el dominio o es atribuible a él. No se deduce la finalidad de la ruta. Sin fuente, la comunicación sigue como hecho observado: no hay entrada curada y la semilla, si la recoge, la deja `unclassified_tracker`. Las entradas de esta sección no registran nombres de cookie. Páginas leídas el 2026-12-25 con WebFetch, que entrega extractos; los literales son los que devolvió.
+Regla: un proveedor se cataloga con finalidad solo si una fuente oficial suya la describe y el dominio se le puede atribuir de forma comprobable. No hace falta que la página de la finalidad nombre el host: la atribución puede salir de otra fuente oficial o del registro del dominio (RDAP). No se deduce la finalidad de la ruta. Sin fuente, la comunicación sigue como hecho observado: no hay entrada curada y la semilla, si la recoge, la deja `unclassified_tracker`. Las entradas de esta sección no registran nombres de cookie. Páginas leídas el 2026-12-25 con WebFetch, que entrega extractos; los literales son los que devolvió.
 
 | Entrada | Hosts | Categoría y finalidad | Fuente (`sourceUrl`) | Literal |
 |---|---|---|---|---|
@@ -188,12 +188,13 @@ Regla: un proveedor se cataloga con finalidad solo si una fuente oficial suya la
 | `sensic` | `sensic.net` | `analytics` | https://sensic.net/privacypolicy_en.html | «online advertising effectiveness research and media usage research» |
 | `metricool` | `tracker.metricool.com` | `analytics` | https://help.metricool.com/en/article/use-of-cookies-in-metricool-6tkmt1/ | «data about the number of visits and pages viewed». La página no escribe el host: se atribuye por ser del dominio `metricool.com` del proveedor. Declara que no usa cookies ni identificadores únicos |
 | `cloudflare-web-analytics` | `cloudflareinsights.com` | `analytics` | https://developers.cloudflare.com/web-analytics/data-metrics/data-origin-and-collection/ | «timing metrics - to show customers how their websites perform»; la baliza se carga de `static.cloudflareinsights.com` |
+| `amazon-ads` | `amazon-adsystem.com` | `advertising` | https://github.com/amzn/ads-pao-amznjs-gtm-template | «conversion tracking, audience building, and attribution»; la [plantilla](https://raw.githubusercontent.com/amzn/ads-pao-amznjs-gtm-template/main/template.tpl) carga `https://c.amazon-adsystem.com/aat/amzn.js` y el [RDAP del dominio](https://rdap.markmonitor.com/rdap/domain/AMAZON-ADSYSTEM.COM) registra como titular «Amazon Technologies, Inc.» |
 
-Sin fuente atribuible (no se catalogan con finalidad):
+`comscore` cubre además `scorecardresearch.net`: el [RDAP del dominio](https://rdap.verisign.com/net/v1/domain/scorecardresearch.net) lo delega en servidores de nombres `*.COMSCORE.COM` (el titular figura oculto). La finalidad es la de las etiquetas ScorecardResearch de la misma fuente.
 
-- `amazon-adsystem.com` (Amazon Ads): las políticas de Amazon Ads leídas no nombran el dominio.
-- `jwpltx.com` (JW Player): la [ayuda de JWX](https://docs.jwplayer.com/platform/docs/vdh-upload-videos) solo lo lista para que los cortafuegos no bloqueen vídeos y recursos; no declara finalidad.
+Sin finalidad atribuible (no se catalogan):
+
+- `jwpltx.com` (JW Player): la [ayuda de JWX](https://docs.jwplayer.com/platform/docs/vdh-upload-videos) solo lo lista para que los cortafuegos no bloqueen vídeos y recursos; no declara finalidad. JWX documenta que el reproductor le envía señales de analítica, pero ninguna fuente leída dice que vayan a `jwpltx.com`, y el proveedor usa varios dominios con funciones distintas.
 - Prometeo (clave IndexedDB `PrometeoDatabase`): no se identificó proveedor ni dominio.
 - Google Ads `ccm` en `google.com` y `google.es`: la finalidad no se atribuye por la ruta, y esos dominios sirven también otros servicios.
 - `experiences.newsroom.bi`, `experiences.mrf.io` y `marfeelexperiments….mrf.io`: la documentación leída no les atribuye finalidad analítica ni publicitaria.
-- `scorecardresearch.net`: la fuente solo cubre `scorecardresearch.com`.

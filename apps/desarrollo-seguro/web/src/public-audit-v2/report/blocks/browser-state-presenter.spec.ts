@@ -133,9 +133,9 @@ describe("buildBrowserStateModel edge cases", () => {
       "google-analytics", "google-tag-manager", "google-ads", "meta-pixel", "tiktok-pixel", "linkedin-insight",
       "microsoft-clarity", "matomo-cloud", "hubspot", "pinterest-tag", "criteo", "taboola", "outbrain",
       "adobe-analytics", "yandex-metrica",
-      "permutive", "marfeel", "comscore", "sensic", "metricool", "cloudflare-web-analytics",
+      "permutive", "marfeel", "comscore", "sensic", "metricool", "cloudflare-web-analytics", "amazon-ads",
     ];
-    expect(curatedIds).toHaveLength(21);
+    expect(curatedIds).toHaveLength(22);
     for (const id of curatedIds) {
       expect(browserProviderName(id)).not.toBe(id);
     }

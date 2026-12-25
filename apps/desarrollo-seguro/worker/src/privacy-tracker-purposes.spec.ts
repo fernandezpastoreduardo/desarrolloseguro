@@ -12,6 +12,8 @@ const PURPOSES = [
   ["sb.scorecardresearch.com", "comscore", "analytics", "https://www.scorecardresearch.com/Principle.aspx"],
   ["es-config.sensic.net", "sensic", "analytics", "https://sensic.net/privacypolicy_en.html"],
   ["tracker.metricool.com", "metricool", "analytics", "https://help.metricool.com/en/article/use-of-cookies-in-metricool-6tkmt1/"],
+  ["c.amazon-adsystem.com", "amazon-ads", "advertising", "https://github.com/amzn/ads-pao-amznjs-gtm-template"],
+  ["sb.scorecardresearch.net", "comscore", "analytics", "https://www.scorecardresearch.com/Principle.aspx"],
   [
     "static.cloudflareinsights.com",
     "cloudflare-web-analytics",
@@ -28,13 +30,11 @@ describe("curated purposes with an official source attributable to the domain", 
   });
 
   it.each([
-    "c.amazon-adsystem.com",
     "prd.jwpltx.com",
     "www.google.com",
     "www.google.es",
     "experiences.newsroom.bi",
     "experiences.mrf.io",
-    "sb.scorecardresearch.net",
   ])("%s has no attributable source and is not curated", (host) => {
     expect(classifyTrackerHost(host).origin).not.toBe("curated");
   });
