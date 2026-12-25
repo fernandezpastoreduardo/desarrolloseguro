@@ -7,7 +7,7 @@ import { PublicScanRateLimiter } from "./public-scan-rate-limiter.js";
 const WINDOW_MS = 60_000;
 const ORIGIN_LIMIT = 60;
 const DOMAIN_LIMIT = 120;
-const GLOBAL_LIMIT = 300;
+const GLOBAL_LIMIT = 1_200;
 const REPORT_LIMIT = 120;
 const VALID_REPORT_ID = "123e4567-e89b-42d3-a456-426614174000";
 
@@ -239,6 +239,17 @@ describe("PublicScanRateLimiter", () => {
         hostname: "other.example.net",
       }),
     ).toMatchObject({ allowed: false, retryAfterSeconds: 60 });
+  });
+
+  it("five origins at their own limit do not leave everyone else rate limited", () => {
+    const limiter = new PublicScanRateLimiter();
+    for (let origin = 0; origin < 5; origin += 1) {
+      for (let request = 0; request < ORIGIN_LIMIT; request += 1) {
+        expect(limiter.consume({ clientIp: `198.51.100.${origin}`, hostname: `h${origin}-${request}.example.net` })).toMatchObject({ allowed: true });
+      }
+      expect(limiter.consume({ clientIp: `198.51.100.${origin}`, hostname: "again.example.net" })).toMatchObject({ allowed: false });
+    }
+    expect(limiter.consume({ clientIp: "203.0.113.99", hostname: "innocent.example.net" })).toMatchObject({ allowed: true });
   });
 
   it("keeps tracked keys bounded by pruning expired windows", () => {
@@ -489,3 +500,28 @@ function createContext(
     }),
   } as unknown as ExecutionContext;
 }
+
+describe("PublicScanRateLimitGuard client identity", () => {
+  const context = (ip: string): ExecutionContext => ({
+    switchToHttp: () => ({ getRequest: () => ({ ip, params: {} }), getResponse: () => ({ setHeader: vi.fn() }) }),
+  }) as unknown as ExecutionContext;
+  const exhaust = (guard: PublicScanRateLimitGuard, address: (request: number) => string) => {
+    for (let request = 0; request < ORIGIN_LIMIT; request += 1) expect(guard.canActivate(context(address(request)))).toBe(true);
+  };
+
+  it("counts every address of one IPv6 /64 as the same origin", () => {
+    const guard = new PublicScanRateLimitGuard(new PublicScanRateLimiter());
+    exhaust(guard, (request) => `2001:db8:1:2::${(request + 1).toString(16)}`);
+
+    expect(() => guard.canActivate(context("2001:DB8:0001:0002:ffff:ffff:ffff:ffff"))).toThrow(HttpException);
+    expect(guard.canActivate(context("2001:db8:1:3::1"))).toBe(true);
+  });
+
+  it("keeps IPv4 origins apart, also when they arrive IPv4-mapped", () => {
+    const guard = new PublicScanRateLimitGuard(new PublicScanRateLimiter());
+    exhaust(guard, () => "::ffff:203.0.113.10");
+
+    expect(() => guard.canActivate(context("203.0.113.10"))).toThrow(HttpException);
+    expect(guard.canActivate(context("::ffff:203.0.113.11"))).toBe(true);
+  });
+});

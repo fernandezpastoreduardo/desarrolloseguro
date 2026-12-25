@@ -5,7 +5,9 @@ const WINDOW_MS = 60_000;
 const ORIGIN_LIMIT = 60;
 const DOMAIN_LIMIT = 120;
 const REPORT_LIMIT = 120;
-const GLOBAL_LIMIT = 300;
+// Techo del proceso, no el límite de nadie: 20 orígenes al ritmo máximo de 60 por minuto. Con 300 bastaban 5 orígenes
+// para dejar a todos los demás en 429; cada origen se limita primero con ORIGIN_LIMIT.
+const GLOBAL_LIMIT = 1_200;
 const MAX_TRACKED_KEYS_PER_BUCKET = 10_000;
 const RATE_LIMIT_WINDOW_EXCEEDED = "rate_limit_window_exceeded";
 const RATE_LIMIT_CAPACITY_REACHED = "rate_limit_capacity_reached";
@@ -53,17 +55,18 @@ export class PublicScanRateLimiter {
 
   consume(input: PublicScanRateLimitInput): RateLimitDecision {
     const now = Date.now();
-    const globalDecision = consumeWindow(this.globalWindow, now, GLOBAL_LIMIT);
-    if (!globalDecision.allowed) {
-      return toWindowLimitDecision(globalDecision);
-    }
-
+    // Primero el origen: un origen que excede su límite recibe su 429 sin tocar el presupuesto global de los demás.
     const originDecision = consumeWindow(
       this.originWindows.get(input.clientIp),
       now,
       ORIGIN_LIMIT,
     );
     if (!originDecision.allowed) return toWindowLimitDecision(originDecision);
+
+    const globalDecision = consumeWindow(this.globalWindow, now, GLOBAL_LIMIT);
+    if (!globalDecision.allowed) {
+      return toWindowLimitDecision(globalDecision);
+    }
 
     let domainKey: string | null = null;
     let domainDecision: WindowDecision | null = null;

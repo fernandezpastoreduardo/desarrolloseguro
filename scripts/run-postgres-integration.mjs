@@ -148,6 +148,22 @@ export const POSTGRES_INTEGRATION_STEPS = [
       "src/public-audit-queue-ahead.postgres.spec.ts",
     ),
   },
+  {
+    name: "public audit admission hardening PostgreSQL (migración 103)",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/public-audit-admission-hardening.postgres.spec.ts",
+    ),
+  },
+  {
+    name: "public audit stale domain purge PostgreSQL (migración 104)",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/public-audit-stale-domain-purge.postgres.spec.ts",
+    ),
+  },
 ];
 
 export function runPostgresIntegration(

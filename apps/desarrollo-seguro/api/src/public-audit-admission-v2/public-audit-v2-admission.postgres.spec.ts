@@ -150,4 +150,39 @@ describePostgres.sequential("public audit V2 admission over PostgreSQL", () => {
     for (let index = 0; index < 10; index += 1) await request(host());
     await expect(request(host())).rejects.toMatchObject({ message: "public_audit_v2_capacity_reached" });
   });
+
+  // Cada alta `on_demand` consume para siempre uno de los 1000 huecos: una solicitud rechazada no puede gastarlo.
+  it("does not enrol a new domain when the V2 queue is full", async () => {
+    const hostname = host();
+    await expect(request(hostname)).rejects.toMatchObject({ message: "public_audit_v2_capacity_reached" });
+    expect(await enrolments(hostname)).toBe(0);
+  });
+
+  it("does not enrol a new domain when the V1 queue is full", async () => {
+    let outcome = "queued";
+    for (let index = 0; index <= 10 && outcome === "queued"; index += 1) outcome = await requestV1(host());
+    expect(outcome).toBe("capacity_reached");
+    const hostname = host();
+    expect(await requestV1(hostname)).toBe("capacity_reached");
+    expect(await enrolments(hostname)).toBe(0);
+  });
+
+  async function requestV1(hostname: string): Promise<string> {
+    const result = await api.query<{ outcome: string }>(
+      "SELECT outcome FROM public.ds_request_on_demand_target_scan($1, $2)",
+      [hostname, `https://${hostname}/`],
+    );
+    return result.rows[0]!.outcome;
+  }
+
+  async function enrolments(hostname: string): Promise<number> {
+    const admin = runtimePool();
+    try {
+      const result = await admin.query<{ total: number }>(
+        "SELECT count(*)::integer AS total FROM public.ds_domains WHERE hostname = $1", [hostname]);
+      return result.rows[0]!.total;
+    } finally {
+      await admin.end();
+    }
+  }
 });
