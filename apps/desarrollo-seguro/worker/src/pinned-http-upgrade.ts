@@ -36,6 +36,8 @@ export type PinnedHttpUpgradeResult = {
   finalPath: string;
   finalScheme: "http" | "https";
   redirectedToHttps: boolean;
+  /** Solo con `redirectedToHttps`: código de la primera respuesta por http:// (la redirección). */
+  upgradeStatusCode?: number;
   tlsAuthorized?: boolean;
   tlsProtocol?: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3";
   requestsCount: number;
@@ -161,6 +163,7 @@ export async function requestPinnedHttpUpgrade(
       finalPath: httpsResult.finalPath,
       finalScheme: "https",
       redirectedToHttps: true,
+      upgradeStatusCode: httpResult.statusCode,
       tlsAuthorized: httpsResult.tlsAuthorized,
       tlsProtocol: httpsResult.tlsProtocol,
       requestsCount: httpResult.requestsCount + httpsResult.requestsCount,

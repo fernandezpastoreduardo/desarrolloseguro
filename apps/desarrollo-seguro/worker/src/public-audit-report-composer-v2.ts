@@ -9,6 +9,7 @@ import type {
   PublicAuditPublishedReportV2,
   PublicAuditPublishedLegitimateInterestOptionsV2,
   PublicAuditPerformanceMeasurementV1,
+  PublicAuditAccessibilityMeasurementV1,
   PublicAuditPublishedEvidenceV1,
 } from "@desarrolloseguro/core";
 import { evaluatePublicAuditTlsTechnicalCapV1 } from "@desarrolloseguro/core";
@@ -22,8 +23,18 @@ import type { PublicAuditRunComposerV2Result } from "./public-audit-run-composer
 import {
   resolvePublicAuditScoreV3ForReport,
   type PublicAuditScoreV3PublicationOption,
+  type PublicAuditScoreV3PublicationSource,
 } from "./public-audit-v2-score-v3-publication.js";
+import { buildPublicAuditV2ScoreV3Input } from "./public-audit-v2-score-v3-adapter.js";
+import { publishPublicAuditScoreV4 } from "./public-audit-v4-partial-score-publication.js";
+import type { PublicAuditPublishedScoreV4V2 } from "@desarrolloseguro/core/public-audit-published-score-v4-v2";
+import { buildPublishedSecurityDimensionV2 } from "./public-audit-v2-security-dimension-publication.js";
 import { buildPublicAuditScoreV3PublicationSource } from "./public-audit-v2-score-v3-source.js";
+import { measurePrivacyLegalControlsV3 } from "./public-audit-privacy-legal-control-measurement-v3.js";
+import type { PublicAuditPublishedScoreV3V2 } from "@desarrolloseguro/core/public-audit-published-score-v3-v2";
+import { evaluatePublicAuditSecurityDimensionV1 } from "@desarrolloseguro/core/public-audit-security-dimension-v1";
+import { projectSecurityDimensionFactsV2 } from "./public-audit-security-dimension-facts-v2.js";
+import { publishPublicAuditScoreV3Security, securityDimensionStateOf } from "./public-audit-v3-security-producer.js";
 
 const INPUT_KEYS = [
   "runComposition", "reportId", "findings", "modelAdvisories", "factGroups", "sources", "legalConsequences",
@@ -31,7 +42,8 @@ const INPUT_KEYS = [
 ];
 /** Campos opcionales de la entrada: ausentes, el informe no cambia. */
 const OPTIONAL_INPUT_KEYS = [
-  "legitimateInterestOptions", "performanceMeasurements", "consentStage", "scoreV3", "nonExemptCookiesBeforeChoice",
+  "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "scoreV3", "nonExemptCookiesBeforeChoice",
+  "securityDimension",
 ];
 
 export type PublicAuditReportComposerV2Input = {
@@ -49,12 +61,16 @@ export type PublicAuditReportComposerV2Input = {
   legitimateInterestOptions?: PublicAuditPublishedLegitimateInterestOptionsV2;
   /** Filas de rendimiento (una por perfil). Ausentes, el informe y su evidencia no cambian. */
   performanceMeasurements?: PublicAuditPerformanceMeasurementV1[];
+  /** Filas de la medición de accesibilidad (ACC1), una por perfil. Sin evidencia propia. Ausentes, el informe no cambia. */
+  accessibilityMeasurements?: PublicAuditAccessibilityMeasurementV1[];
   /** Etapa de consentimiento publicable (T5c). Ausente con la bandera apagada: el informe no cambia. */
   consentStage?: PublicAuditPublishedConsentStageV2;
   /** Nota V3 (T5b): ausente o apagada, el informe no lleva `scoreV3` y su nota vigente es la V2. */
   scoreV3?: PublicAuditScoreV3PublicationOption;
   /** Señal interna de la etapa de ausencia (spec T5c). No se publica en el informe. */
   nonExemptCookiesBeforeChoice?: boolean | null;
+  /** Bandera de la dimensión de seguridad. Ausente o `false`, el informe no cambia. */
+  securityDimension?: boolean;
 };
 
 export type PublicAuditReportComposerV2Result = {
@@ -78,10 +94,15 @@ export function composePublicAuditReportV2(
     const evidence = input.performanceMeasurements === undefined
       ? composition.evidence
       : [...composition.evidence, ...performanceEvidenceOf(input.performanceMeasurements)];
-    const scoreV3 = resolvePublicAuditScoreV3ForReport(
+    const securityScoreV3 = securityScoreV3For(input, composition, evidence);
+    const scoreV3 = securityScoreV3 ?? resolvePublicAuditScoreV3ForReport(
       scoreV3OptionFor(input, composition, evidence),
       composition.run.coverage.essentialObservationStatus,
     );
+    const scoreV4 = scoreV4For(input, composition, evidence);
+    const securityDimension = input.securityDimension === true
+      ? buildPublishedSecurityDimensionV2(composition.run, composition.captureFacts)
+      : undefined;
     const report = assemblePublicAuditReportV2({
       reportId: input.reportId,
       run: composition.run,
@@ -99,8 +120,13 @@ export function composePublicAuditReportV2(
       facts: composition.captureFacts,
       ...(input.legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions: input.legitimateInterestOptions }),
       ...(input.performanceMeasurements === undefined ? {} : { performanceMeasurements: input.performanceMeasurements }),
+      ...(input.accessibilityMeasurements === undefined ? {} : { accessibilityMeasurements: input.accessibilityMeasurements }),
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
       ...(scoreV3 === undefined ? {} : { scoreV3 }),
+      ...(scoreV4 === undefined ? {} : { scoreV4 }),
+      // La nota con Seguridad se escribe con la rúbrica V3: el lector decide por ella si Seguridad cuenta en la global.
+      ...(securityScoreV3 === undefined ? {} : { rubricVersion: "public-audit-rubric-v3" as const }),
+      ...(securityDimension === undefined ? {} : { securityDimension }),
     }, causalValidation, requestedUrl404Context);
     return { run: composition.run, report };
   } catch (error) {
@@ -123,6 +149,19 @@ function scoreV3OptionFor(
       composition.run.coverage.essentialObservationStatus !== "complete") {
     return option;
   }
+  return {
+    enabled: true,
+    ...(option.publishDimensions === undefined ? {} : { publishDimensions: option.publishDimensions }),
+    source: scoreV3SourceFor(input, composition, evidence),
+  };
+}
+
+/** Entrada de la V3 construida desde el propio informe (T5c). Compartida por la nota V3 y la nota V4 parcial (DIC40D). */
+function scoreV3SourceFor(
+  input: PublicAuditReportComposerV2Input,
+  composition: PublicAuditRunComposerV2Result,
+  evidence: PublicAuditPublishedEvidenceV1[],
+): PublicAuditScoreV3PublicationSource {
   const rubric = deriveRubricV2({
     run: composition.run,
     findings: input.findings,
@@ -130,21 +169,97 @@ function scoreV3OptionFor(
     evidence,
     sources: input.sources,
   });
-  return {
-    enabled: true,
-    ...(option.publishDimensions === undefined ? {} : { publishDimensions: option.publishDimensions }),
-    source: buildPublicAuditScoreV3PublicationSource({
-      factGroups: input.factGroups,
-      rubricGroups: rubric.groups,
-      findings: input.findings,
-      tlsCapEligibleFindingIds: (input.findings ?? [])
-        .filter((finding) => evaluatePublicAuditTlsTechnicalCapV1(composition.run, finding).applies)
-        .map((finding) => finding.findingId),
-      ...(input.performanceMeasurements === undefined ? {} : { performanceMeasurements: input.performanceMeasurements }),
-      ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage.status }),
-      ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
+  return buildPublicAuditScoreV3PublicationSource({
+    factGroups: input.factGroups,
+    rubricGroups: rubric.groups,
+    findings: input.findings,
+    tlsCapEligibleFindingIds: (input.findings ?? [])
+      .filter((finding) => evaluatePublicAuditTlsTechnicalCapV1(composition.run, finding).applies)
+      .map((finding) => finding.findingId),
+    ...(input.performanceMeasurements === undefined ? {} : { performanceMeasurements: input.performanceMeasurements }),
+    ...(input.consentStage === undefined
+      ? {}
+      : { consentStage: input.consentStage.status, consentStageMotive: input.consentStage.motive }),
+    ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
+  });
+}
+
+/**
+ * DIC40D: nota parcial V4, bloque hermano de `scoreV3`. Solo con la opción `partialScoreV4`; sin ella devuelve `undefined`
+ * y el informe no cambia. Usa las mismas dimensiones y etapas que la V3 y añade Seguridad (no evaluada sin su bandera).
+ */
+function scoreV4For(
+  input: PublicAuditReportComposerV2Input,
+  composition: PublicAuditRunComposerV2Result,
+  evidence: PublicAuditPublishedEvidenceV1[],
+): PublicAuditPublishedScoreV4V2 | undefined {
+  const option = input.scoreV3;
+  if (option === undefined || option.partialScoreV4 !== true) return undefined;
+  const observation = composition.run.coverage.essentialObservationStatus;
+  if (observation === "failed") return publishPublicAuditScoreV4({ essentialObservation: "failed" });
+  const v3Input = buildPublicAuditV2ScoreV3Input({
+    ...scoreV3SourceFor(input, composition, evidence),
+    essentialObservation: observation,
+  });
+  const security = input.securityDimension === true
+    ? securityDimensionStateOf(evaluatePublicAuditSecurityDimensionV1(
+      projectSecurityDimensionFactsV2({ evidence: composition.run.deterministicMeasurements.evidence }),
+      true,
+    ))
+    : { status: "not_evaluated" as const };
+  return publishPublicAuditScoreV4({
+    essentialObservation: observation,
+    source: {
+      dimensions: { ...v3Input.dimensions, security },
+      stages: v3Input.stages,
+      activeFindings: v3Input.activeFindings,
+    },
+  });
+}
+
+/**
+ * SEC4W-2: nota V3 con Seguridad. Solo con la opción `securityScore`, observación completa y entrada construida; en
+ * cualquier otro caso devuelve `undefined` y el bloque es el de siempre. Con la dimensión de seguridad apagada,
+ * Seguridad queda no evaluada (informe provisional), nunca como cero.
+ */
+function securityScoreV3For(
+  input: PublicAuditReportComposerV2Input,
+  composition: PublicAuditRunComposerV2Result,
+  evidence: PublicAuditPublishedEvidenceV1[],
+): PublicAuditPublishedScoreV3V2 | undefined {
+  const option = input.scoreV3;
+  if (option === undefined || !option.enabled || option.securityScore !== true ||
+      composition.run.coverage.essentialObservationStatus !== "complete") {
+    return undefined;
+  }
+  const sourceOption = scoreV3OptionFor(input, composition, evidence);
+  if (sourceOption === undefined || !sourceOption.enabled || sourceOption.source === undefined) return undefined;
+  const evaluation = input.securityDimension === true
+    ? evaluatePublicAuditSecurityDimensionV1(
+      projectSecurityDimensionFactsV2({ evidence: composition.run.deterministicMeasurements.evidence, facts: composition.captureFacts }),
+      true,
+    )
+    : undefined;
+  const nonExempt = input.nonExemptCookiesBeforeChoice ?? null;
+  // SEC4W-7: el tope L1 (39 o 50) ya lo decide la fuente con la misma etapa y señal que recibe esta ruta.
+  const published = publishPublicAuditScoreV3Security({
+    essentialObservation: "complete",
+    dimensions: sourceOption.source.dimensions,
+    activeFindings: sourceOption.source.activeFindings,
+    security: evaluation === undefined ? { status: "not_evaluated" } : securityDimensionStateOf(evaluation),
+    // Sin certificado acreditado (tlsCap null) no hay tope TLS; con Seguridad no evaluada, la decisión es desconocida.
+    securityTlsCapApplies: evaluation === undefined ? null : evaluation.tlsCap?.applies ?? false,
+    // Etapa de consentimiento «no aplica» (sin tecnologías sujetas a consentimiento ni mecanismo): no hay rechazo cuyo
+    // identificador medir, así que P3 no aplica (dictamen 37 §8). Con cualquier otra etapa, P3 cuenta como pendiente.
+    controlsNotApplicable: input.consentStage?.status === "not_applicable" ? ["P3"] : [],
+    controls: measurePrivacyLegalControlsV3({
+      evidence,
+      facts: composition.captureFacts,
+      nonExemptCookiesBeforeChoice: nonExempt,
     }),
-  };
+  });
+  // Igual que la ruta sin Seguridad: con `publishDimensions`, las tres dimensiones previas se publican tal cual.
+  return option.publishDimensions === true ? { ...published, dimensions: sourceOption.source.dimensions } : published;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

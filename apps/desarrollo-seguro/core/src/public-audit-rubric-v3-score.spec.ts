@@ -99,8 +99,8 @@ describe("assessPublicAuditScoreV3 - media de dimensiones", () => {
     const result = assessPublicAuditScoreV3(input({
       dimensions: { privacy: scored(50), legal: scored(100), performance: NOT_EVALUATED },
     }));
-    // (45*50 + 45*100) / 90 = 75
-    expect(result).toMatchObject({ score: 75, coverage: 90, sealAllowed: false, provisional: false });
+    // (45*50 + 45*100) / 90 = 75. Decisión del abogado (dictamen 37 punto 8): dimensión con peso no medida => provisional.
+    expect(result).toMatchObject({ score: 75, coverage: 90, sealAllowed: false, provisional: true });
   });
 
   it("sin dimensiones evaluables no hay nota", () => {
@@ -273,11 +273,11 @@ describe("assessPublicAuditScoreV3 - completitud y provisionalidad", () => {
     expect(result).toMatchObject({ score: null, completeness: "partial", provisional: false, sealAllowed: false });
   });
 
-  it("la cobertura parcial impide el sello aunque la evaluación sea completa", () => {
+  it("la cobertura parcial impide el sello y deja la evaluación parcial y provisional (dimensión no evaluada)", () => {
     const result = assessPublicAuditScoreV3(input({
       dimensions: { privacy: scored(100), legal: scored(100), performance: NOT_EVALUATED },
     }));
-    expect(result).toMatchObject({ score: 100, coverage: 90, completeness: "complete", sealAllowed: false });
+    expect(result).toMatchObject({ score: 100, coverage: 90, completeness: "partial", provisional: true, sealAllowed: false });
   });
 
   it("solo una evaluación completa con todas las dimensiones evaluadas admite sello", () => {
@@ -363,15 +363,23 @@ describe("assessPublicAuditScoreV3 - validación de entrada", () => {
   });
 });
 
-describe("completitud con una dimensión no evaluada (documenta el comportamiento actual; no se cambia)", () => {
-  // La completitud solo depende de las etapas: una dimensión «no evaluada» no la vuelve «partial». Lo que sí impide el sello
-  // es que no todas las dimensiones estén evaluadas (`sealAllowed`).
-  it("una dimensión no evaluada con etapas resueltas: completeness complete, sin sello y sin provisionalidad", () => {
+describe("completitud con una dimensión no evaluada (decidido por el abogado, dictamen 37 punto 8; sustituye a la decisión 8)", () => {
+  // Una dimensión con peso «no evaluada» (p. ej. rendimiento sin medir) hace la evaluación parcial: nota provisional
+  // (completeness «partial», la invariante del parser publicado) y sin sello (`sealAllowed`).
+  it("una dimensión no evaluada con etapas resueltas: completeness partial, provisional y sin sello", () => {
     const result = assessPublicAuditScoreV3(input({
       dimensions: { privacy: scored(50), legal: scored(100), performance: NOT_EVALUATED },
       stages: STAGES_COMPLETE,
     }));
-    expect(result).toMatchObject({ score: 75, completeness: "complete", provisional: false, sealAllowed: false });
+    expect(result).toMatchObject({ score: 75, completeness: "partial", provisional: true, sealAllowed: false });
+  });
+
+  it("una dimensión «no aplica» no provisionaliza la nota", () => {
+    const result = assessPublicAuditScoreV3(input({
+      dimensions: { privacy: scored(50), legal: scored(100), performance: NOT_APPLICABLE },
+      stages: STAGES_COMPLETE,
+    }));
+    expect(result).toMatchObject({ provisional: false });
   });
 
   it("una dimensión no evaluada más una etapa indeterminada: completeness partial y nota provisional", () => {
@@ -382,14 +390,14 @@ describe("completitud con una dimensión no evaluada (documenta el comportamient
     expect(result).toMatchObject({ score: 75, completeness: "partial", provisional: true, sealAllowed: false });
   });
 
-  it("todas las dimensiones no evaluadas: sin nota, completeness complete y sin sello (la falta de nota no la cambia)", () => {
+  it("todas las dimensiones no evaluadas: sin nota, completeness partial y sin sello (sin nota no hay provisionalidad)", () => {
     const result = assessPublicAuditScoreV3(input({
       dimensions: { privacy: NOT_EVALUATED, legal: NOT_EVALUATED, performance: NOT_EVALUATED },
     }));
     expect(result).toMatchObject({
       score: null,
       unavailableReason: "no_evaluable_dimensions",
-      completeness: "complete",
+      completeness: "partial",
       provisional: false,
       sealAllowed: false,
     });

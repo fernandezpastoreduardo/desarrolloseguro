@@ -159,8 +159,9 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
     description: "La respuesta del sitio por HTTPS no incluye Strict-Transport-Security, que impide que el navegador vuelva a conectar sin cifrar.",
   },
   security_header_csp_absent: {
-    title: "Falta la política de seguridad de contenido",
-    description: "La respuesta del sitio no incluye Content-Security-Policy, que limita qué recursos puede cargar la página.",
+    title: "No se observó una política de seguridad de contenido aplicable",
+    // Literal del dictamen C.bis. «Aplicable» incluye el caso de una cabecera que existe pero solo limita el uso en marcos.
+    description: "Deficiencia técnica leve: no se observó una política CSP aplicable en la respuesta examinada.",
   },
   security_header_nosniff_absent: {
     title: "Falta la cabecera nosniff",

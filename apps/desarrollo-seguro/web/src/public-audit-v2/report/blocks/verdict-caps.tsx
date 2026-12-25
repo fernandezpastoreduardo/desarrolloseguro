@@ -1,7 +1,7 @@
 import { VERDICT_COPY } from "../../copy/verdict-copy.js";
 import { SCORE_V3_COPY, scoreCapSentence } from "../../copy/score-v3-copy.js";
 import { ReportLinkButton } from "../../ui/report-link-button.js";
-import { focusReportTarget, prefersReducedMotion } from "../focus-report-target.js";
+import { focusReportTargetWhenPresent, prefersReducedMotion } from "../focus-report-target.js";
 import type { VerdictModel } from "./verdict-presenter.js";
 
 /**
@@ -18,7 +18,7 @@ export function VerdictCaps({ model }: { model: VerdictModel }) {
       {capValue !== null && <p className="ds-verdict__cap-sentence">{scoreCapSentence(capValue)}</p>}
       {capFindingTarget !== null && (
         <p className="ds-verdict__cap-link">
-          <ReportLinkButton onClick={() => focusReportTarget(capFindingTarget.cardId, { doc: document, reducedMotion: prefersReducedMotion(window) })}>
+          <ReportLinkButton onClick={() => focusReportTargetWhenPresent(capFindingTarget.cardId, { doc: document, reducedMotion: prefersReducedMotion(window) })}>
             {SCORE_V3_COPY.capFindingLink}
           </ReportLinkButton>
         </p>

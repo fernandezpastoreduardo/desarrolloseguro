@@ -248,6 +248,7 @@ export function createTransportV1NetworkObserver(
             statusCode: result.statusCode,
             redirectedToHttps: result.redirectedToHttps,
             finalScheme: result.finalScheme,
+            ...(result.upgradeStatusCode === undefined ? {} : { upgradeStatusCode: result.upgradeStatusCode }),
             ...(result.hostnameRedirectEvidence ? {
               requestedHostname: result.hostnameRedirectEvidence.requestedHostname,
               finalHostname: result.hostnameRedirectEvidence.finalHostname,

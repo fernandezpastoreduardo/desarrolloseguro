@@ -71,6 +71,8 @@ export type PublicAuditBaselineAggregateInputV2 = {
   rejectSearchLimitation?: PublicAuditV2RejectSearchLimitation;
   /** Señal interna de la etapa de ausencia (spec T5c). Solo alimenta la nota V3; no entra en el informe. */
   nonExemptCookiesBeforeChoice?: boolean | null;
+  /** Bandera de la dimensión de seguridad. Ausente o `false`, el informe no cambia. */
+  securityDimension?: boolean;
 };
 
 const UNREACHED = "capture_observation_incomplete";
@@ -246,7 +248,9 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     reportId: input.reportId,
     ...(capture.legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions: capture.legitimateInterestOptions }),
     ...(capture.performanceMeasurements === undefined ? {} : { performanceMeasurements: capture.performanceMeasurements }),
+    ...(capture.accessibilityMeasurements === undefined ? {} : { accessibilityMeasurements: capture.accessibilityMeasurements }),
     ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
+    ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),
     findings,
     modelAdvisories: [],
     factGroups,

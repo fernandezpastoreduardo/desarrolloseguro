@@ -39,6 +39,7 @@ import {
   PublicAuditV2BrowserContractError,
   PublicAuditV2BrowserRunFailedError,
   parsePublicAuditV2BrowserRunOutputText,
+  parsePublicAuditV2AccessibilityRunOutputText,
   parsePublicAuditV2PerformanceRunOutputText,
   readPublicAuditV2BrowserRunFailureText,
   serializePublicAuditV2BrowserRunInput,
@@ -596,8 +597,8 @@ export type PublicAuditV2BrowserObservationOptions = {
   brokerNetwork: string;
   privacyBrowserImage: string;
   privacyEgressImage: string;
-  /** Reenvía la bandera del localizador de consentimiento V2 al navegador. Por defecto apagada. */
-  consentLocatorV2Enabled?: boolean;
+  /** Banderas de navegador V2 encendidas en el coordinador; se reenvían al navegador. Por defecto ninguna. */
+  forwardedFlags?: readonly string[];
 };
 
 /**
@@ -639,7 +640,7 @@ export async function runPublicAuditV2BrowserObservation(
 
     browserMayExist = true;
     browserStartedAt = performance.now();
-    const browserArguments = publicAuditV2BrowserArguments(browserName, networkName, privacyBrowserImage, PUBLIC_AUDIT_V2_PRIVACY_EGRESS_PROXY_URL, options.consentLocatorV2Enabled === true);
+    const browserArguments = publicAuditV2BrowserArguments(browserName, networkName, privacyBrowserImage, PUBLIC_AUDIT_V2_PRIVACY_EGRESS_PROXY_URL, options.forwardedFlags);
     let text: string;
     try {
       // Las líneas de progreso V2 se reenvían en curso; una línea inválida corta la ejecución como fallo del navegador.
@@ -667,7 +668,9 @@ export async function runPublicAuditV2BrowserObservation(
     // La entrada `performance` produce dos filas de rendimiento; cualquier otra, una observación validada frente a la petición.
     result = input.performance === true
       ? parsePublicAuditV2PerformanceRunOutputText(text, { requestId: input.requestId }).performanceMeasurements
-      : parsePublicAuditV2BrowserRunOutputText(text, {
+      : input.accessibility === true
+        ? parsePublicAuditV2AccessibilityRunOutputText(text, { requestId: input.requestId }).accessibilityMeasurements
+        : parsePublicAuditV2BrowserRunOutputText(text, {
         requestId: input.requestId,
         targetUrl: input.targetUrl,
         afterReject: input.afterReject === true,

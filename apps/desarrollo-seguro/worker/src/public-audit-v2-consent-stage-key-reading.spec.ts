@@ -40,6 +40,32 @@ describe("lectura de claves de la etapa de consentimiento (T2a)", () => {
     expect(JSON.stringify(reading)).not.toContain("zz_cookie_probe");
   });
 
+  it.each(["ASP.NET_SessionId", "__RequestVerificationToken"])(
+    "INC56: la cookie técnica documentada %s del propio sitio no cuenta como sin catalogar", (name) => {
+      const reading = readKeys(observedBrowser({ cookies: [cookie(name, `www.${FIXTURE_SITE}`)] }), { state: "disabled" });
+      expect(reading.unrecognizedKeys).toEqual([]);
+      expect(reading.nonExempt.total).toBe(0);
+    });
+
+  it.each([
+    ["ServerID solo por el nombre", cookie("ServerID", FIXTURE_SITE)],
+    ["el nombre documentado en un dominio ajeno", cookie("ASP.NET_SessionId", "tercero.test")],
+  ])("INC56: sigue sin catalogar %s", (_case, observed) => {
+    expect(readKeys(observedBrowser({ cookies: [observed] }), { state: "disabled" }).unrecognizedKeys)
+      .toEqual([{ declaration: "undeclared" }]);
+  });
+
+  it("INC56: una clave de almacenamiento con ese nombre no es la cookie documentada", () => {
+    const browser = observedBrowser({ webStorage: [{ storageKind: "local_storage", keyName: "ASP.NET_SessionId", hostname: FIXTURE_SITE }] });
+    expect(readKeys(browser, { state: "disabled" }).unrecognizedKeys).toEqual([{ declaration: "undeclared" }]);
+  });
+
+  it("INC56: si el sitio la declara como seguimiento, la declaración prevalece", () => {
+    const reading = readKeys(observedBrowser({ cookies: [cookie("ASP.NET_SessionId", FIXTURE_SITE)] }),
+      { state: "read", declarationOf: () => "declared_tracking" });
+    expect(reading.unrecognizedKeys).toEqual([{ declaration: "declared_tracking" }]);
+  });
+
   it("sin cookies ni claves, no hay recuento ni declaraciones", () => {
     const reading = readKeys(observedBrowser(), { state: "located_unread" });
     expect(reading.nonExempt.total).toBe(0);

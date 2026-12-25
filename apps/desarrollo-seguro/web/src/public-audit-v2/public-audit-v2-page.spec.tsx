@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PublicAuditV2ReadApiError } from "./public-audit-v2-api.js";
 import { PublicAuditV2Page, type PublicAuditV2ReadApi } from "./public-audit-v2-page.js";
 
-vi.mock("./report/public-audit-report.js", () => ({
+vi.mock("./report/public-audit-report-chunk.js", () => ({
   PublicAuditReportView: ({ report }: { report: { hostname: string } }) => (
     <main aria-label="Informe público de auditoría"><h1 tabIndex={-1}>Informe V2: {report.hostname}</h1></main>
   ),

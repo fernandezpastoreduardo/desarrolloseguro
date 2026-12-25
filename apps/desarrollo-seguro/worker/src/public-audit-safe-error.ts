@@ -21,6 +21,8 @@ const KNOWN_OWN_MESSAGES: ReadonlySet<string> = new Set<string>([
   "runtime_broker_entrypoint_failed", "runtime_broker_application_failed", "runtime_broker_process_exited",
   "privacy_proxy_ready_timeout", "privacy_browser_request_empty", "privacy_browser_request_invalid",
   "privacy_browser_request_too_large",
+  // Medición de accesibilidad.
+  "accessibility_stage_deadline", "accessibility_navigation_without_response", "accessibility_too_many_elements",
   // Captura, observación y ensamblado.
   "request_aborted", "observation_aborted", "capture_observation_incomplete", "dom_describe_timeout",
   "dom_describe_shape_invalid", "public_audit_accessibility_tree_invalid", "public_audit_browser_resource_type_invalid",
@@ -46,7 +48,7 @@ export function safeErrorSummary(error: unknown): SafeErrorSummary {
 }
 
 /** Línea JSON en stderr para un fallo capturado en una etapa; nunca lanza ni cambia el resultado del trabajo. */
-export function writeSafeStageError(stage: "assembly" | "processor", error: unknown): void {
+export function writeSafeStageError(stage: "assembly" | "processor" | "accessibility", error: unknown): void {
   try {
     // Con un campo conocido que rechaza el validador, la línea lo nombra (ruta cerrada, nunca su valor).
     const { field } = assemblyRejectionOf(error);

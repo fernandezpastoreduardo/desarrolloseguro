@@ -156,6 +156,7 @@ function projectTransportHttpHomepage(
     hostname: measurement.hostname,
     scheme: measurement.scheme,
     statusCode: measurement.statusCode,
+    ...(measurement.redirectsToHttps === true ? { redirectsToHttps: true as const } : {}),
   };
 }
 
