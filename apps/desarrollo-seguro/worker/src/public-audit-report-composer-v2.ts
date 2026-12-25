@@ -1,3 +1,4 @@
+import type { PublicAuditVisualAbsenceEvidenceV1 } from "@desarrolloseguro/core/public-audit-visual-evidence-v1";
 import type {
   PublicAuditModelAdvisoryV2,
   PublicAuditFindingV1,
@@ -33,7 +34,7 @@ const INPUT_KEYS = [
 /** Campos opcionales de la entrada: ausentes, el informe no cambia. */
 const OPTIONAL_INPUT_KEYS = [
   "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "nonExemptCookiesBeforeChoice", "afterRejectObserved",
-  "securityDimension",
+  "securityDimension", "visualAbsenceEvidence",
 ];
 
 export type PublicAuditReportComposerV2Input = {
@@ -56,6 +57,8 @@ export type PublicAuditReportComposerV2Input = {
   /** Etapa de consentimiento publicable (T5c). Ausente con la bandera apagada: el informe no cambia. */
   consentStage?: PublicAuditPublishedConsentStageV2;
   consentNotice?: PublicAuditPublishedConsentNoticeV2;
+  /** Evidencia visual de las dos cargas (spec `public-audit-v2-visual-evidence.md`). */
+  visualAbsenceEvidence?: PublicAuditVisualAbsenceEvidenceV1;
   /** Señal interna de la etapa de ausencia (spec T5c). No se publica en el informe. */
   nonExemptCookiesBeforeChoice?: boolean | null;
   /** Bandera de la dimensión de seguridad. Ausente o `false`, el informe no cambia. */
@@ -110,6 +113,7 @@ export function composePublicAuditReportV2(
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
       ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
       ...(securityDimension === undefined ? {} : { securityDimension }),
+      ...(input.visualAbsenceEvidence === undefined ? {} : { visualAbsenceEvidence: input.visualAbsenceEvidence }),
     }, causalValidation, requestedUrl404Context);
     return { run: composition.run, report };
   } catch (error) {

@@ -60,6 +60,16 @@ function aggregate(overrides: Partial<Options> & { capture?: PublicAuditBaseline
 }
 const STAGE_NORMAL_FLOW = { status: "applicable" as const, motive: "unexempt_cookies_normal_flow" as const };
 const STAGE_LOCATED = { status: "applicable" as const, motive: "consent_control_located" as const };
+const NO_NOTICE = {
+  version: 1 as const, visible: "no" as const, appearedAfterMs: null, observedMs: 5000, visibleWithoutScrolling: null,
+  options: [], trackingOrder: "tracking_without_notice" as const, loadsAgree: true,
+};
+const ABSENCE_EVIDENCE = {
+  loads: ([1, 2] as const).map((load) => ({
+    load, equivalentLayer: false,
+    images: [{ region: "bottom" as const, sha256: "a".repeat(64) }, { region: "center" as const, sha256: "b".repeat(64) }],
+  })),
+};
 const VISIBLE_NOTICE = {
   version: 1 as const, visible: "yes" as const, appearedAfterMs: 100, observedMs: 5000, visibleWithoutScrolling: true,
   options: ["accept" as const, "reject" as const], trackingOrder: "no_tracking_cookies" as const, loadsAgree: true,
@@ -98,11 +108,23 @@ describe("composición real con la nota única", () => {
   it("tope 39 de ausencia verificada y tope 50 con mecanismo visible", () => {
     const common = { capture: completeCapture({ browser: ANALYTICS_BEFORE_CHOICE }), nonExemptCookiesBeforeChoice: true,
       securityDimension: true };
-    const absent = scoreOf(aggregate({ ...common, consentStage: STAGE_NORMAL_FLOW }));
-    expect(absent.appliedCap).toMatchObject({ maximum: 39, reason: "no_notice_non_exempt_cookies" });
-    const located = scoreOf(aggregate({ ...common, consentStage: STAGE_LOCATED }));
+    const report = aggregate({ ...common, consentStage: STAGE_NORMAL_FLOW, consentNotice: NO_NOTICE,
+      visualAbsenceEvidence: ABSENCE_EVIDENCE }).report;
+    expect((report.score as Score).appliedCap).toMatchObject({ maximum: 39, reason: "no_notice_non_exempt_cookies" });
+    // El informe lleva solo los hashes, y los lectores los aceptan.
+    expect(report.visualEvidence?.images).toHaveLength(4);
+    expect(parsePublicAuditPublicReportV2(structuredClone(report))).toEqual(report);
+    const without = aggregate({ ...common, consentStage: STAGE_NORMAL_FLOW, consentNotice: NO_NOTICE }).report;
+    expect((without.score as Score).appliedCap).toBeNull();
+    expect(without).not.toHaveProperty("visualEvidence");
+    const locatedReport = aggregate({ ...common, consentStage: STAGE_LOCATED, visualAbsenceEvidence: ABSENCE_EVIDENCE }).report;
+    const located = locatedReport.score as Score;
     expect(located.appliedCap).toMatchObject({ maximum: 50 });
     expect(located.value ?? 0).toBeLessThanOrEqual(50);
+    expect(locatedReport).not.toHaveProperty("visualEvidence");
+    // Hashes sin el tope que acreditan: informe rechazado.
+    expect(() => parsePublicAuditPublicReportV2({ ...structuredClone(locatedReport), visualEvidence: report.visualEvidence }))
+      .toThrow("public_audit_public_report_v2_invalid");
   });
 
   it("Seguridad con 2 de 6 controles medidos y sin fallo no se evalúa; el informe no tiene una cifra inventada", () => {

@@ -22,6 +22,10 @@ import {
   type PublicAuditSingleScoreInputV1,
 } from "@desarrolloseguro/core/public-audit-single-score-v1";
 import {
+  accreditsVisualAbsenceV1,
+  type PublicAuditVisualAbsenceEvidenceV1,
+} from "@desarrolloseguro/core/public-audit-visual-evidence-v1";
+import {
   publicAuditSingleScoreRejectionRequiresPaymentV1,
   publicAuditSingleScoreRuleDeductionsV1,
 } from "@desarrolloseguro/core/public-audit-published-single-score-v1";
@@ -52,6 +56,8 @@ export type PublicAuditSingleScoreControlsInput = {
   readonly afterRejectObserved: boolean;
   readonly consentStage?: PublicAuditPublishedConsentStageV2;
   readonly nonExemptCookiesBeforeChoice: boolean | null;
+  /** Evidencia visual y técnica de cada carga limpia. Sin ella, la ausencia de mecanismo no topa. */
+  readonly visualAbsenceEvidence?: PublicAuditVisualAbsenceEvidenceV1;
   readonly performanceMeasurements?: readonly PublicAuditPerformanceMeasurementV1[];
   /** Resultado de la dimensión de seguridad. Ausente (bandera apagada o sin medición): C1 a C6 no evaluados. */
   readonly security?: Pick<SecurityDimensionResultV1, "evaluation" | "controls" | "tlsCap">;
@@ -160,10 +166,17 @@ function performanceVerdict(rows: readonly PublicAuditPerformanceMeasurementV1[]
   return dimension.score === 100 ? PASSED : { status: "failed", deduction: 100 - dimension.score };
 }
 
+/** Dictamen 44 §3: sin aviso en las dos cargas concordantes, sin capa equivalente y con imagen de cada una. */
+function absenceAccredited(input: PublicAuditSingleScoreControlsInput): boolean {
+  const notice = input.consentNotice;
+  return notice?.visible === "no" && notice.loadsAgree && accreditsVisualAbsenceV1(input.visualAbsenceEvidence);
+}
+
 /** Tope 39 o 50 de L1: hallazgo acreditado grave o crítico y etapa de consentimiento resuelta (`l1CapReasonV3`). */
 function storageCaps(input: PublicAuditSingleScoreControlsInput): PublicAuditSingleScoreCapV1[] {
   const reason = l1CapReasonV3(input.consentStage, input.nonExemptCookiesBeforeChoice);
   if (reason === null) return [];
+  if (reason === "no_notice_non_exempt_cookies" && !absenceAccredited(input)) return [];
   return groupsOfRule(input, PRIVACY_LEGAL_CONTROLS_V3.L1.ruleRef)
     .filter(({ severity }) => severity === "grave" || severity === "critical")
     .map((group) => {

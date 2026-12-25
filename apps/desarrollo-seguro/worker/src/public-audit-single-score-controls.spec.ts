@@ -8,6 +8,16 @@ const MEASURED = { P1: true, P2: true, P3: true, P4: true, L1: true, L2: true, L
 const NOTHING_MEASURED = { P1: false, P2: false, P3: false, P4: false, L1: false, L2: false, L3: false } as const;
 const CONSENT = { status: "applicable", motive: "consent_control_located" } as const;
 const NOTICE = { visible: "yes", options: ["accept", "reject"], loadsAgree: true } as const;
+const load = (number: 1 | 2, equivalentLayer = false) => ({
+  load: number, equivalentLayer,
+  images: [{ region: "bottom" as const, sha256: "a".repeat(64) }, { region: "center" as const, sha256: "b".repeat(64) }],
+});
+const ABSENCE = {
+  consentStage: { status: "applicable", motive: "unexempt_cookies_normal_flow" } as never,
+  consentNotice: { visible: "no", options: [], loadsAgree: true } as const,
+  nonExemptCookiesBeforeChoice: true,
+  visualAbsenceEvidence: { loads: [load(1), load(2)] },
+};
 
 type Group = PublicAuditSingleScoreControlsInput["rubricGroups"][number];
 
@@ -125,10 +135,23 @@ describe("lista de controles de la nota única", () => {
   it("tope 50 de L1 con mecanismo visible y 39 con ausencia comprobada; sin etapa, ninguno", () => {
     const groups = [group("a", "tracker_storage_before_choice_v1", 25, "grave", ["z", "f1"])];
     expect(build(groups).caps).toEqual([{ reason: "non_exempt_installation_visible_or_indeterminate", findingRef: "f1" }]);
-    expect(build(groups, {
-      consentStage: { status: "applicable", motive: "unexempt_cookies_normal_flow" } as never, nonExemptCookiesBeforeChoice: true,
-    }).caps).toEqual([{ reason: "no_notice_non_exempt_cookies", findingRef: "f1" }]);
+    expect(build(groups, ABSENCE).caps).toEqual([{ reason: "no_notice_non_exempt_cookies", findingRef: "f1" }]);
     expect(build(groups, { consentStage: undefined }).caps).toEqual([]);
+  });
+
+  it.each([
+    ["sin evidencia visual", { visualAbsenceEvidence: undefined }],
+    ["solo una carga", { visualAbsenceEvidence: { loads: [load(1)] } }],
+    ["la misma carga dos veces", { visualAbsenceEvidence: { loads: [load(1), load(1)] } }],
+    ["una carga con capa equivalente", { visualAbsenceEvidence: { loads: [load(1), load(2, true)] } }],
+    ["una carga sin una de las zonas", { visualAbsenceEvidence: { loads: [load(1), { ...load(2), images: load(2).images.slice(0, 1) }] } }],
+    ["aviso sin medir", { consentNotice: undefined }],
+    ["aviso visible", { consentNotice: NOTICE }],
+    ["cargas discordantes", { consentNotice: { visible: "no", options: [], loadsAgree: false } as const }],
+  ])("ausencia sin acreditar (%s): ningún tope, tampoco el 50; la resta no cambia", (_name, extra) => {
+    const result = build([group("a", "tracker_storage_before_choice_v1", 25)], { ...ABSENCE, ...extra });
+    expect(result.caps).toEqual([]);
+    expect(statusOf(result).L1).toBe(25);
   });
 
   it("tope TLS solo con hallazgo elegible y, si C1 se midió, con exposición efectiva; la redirección no topa", () => {
