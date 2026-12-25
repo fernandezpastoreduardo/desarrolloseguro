@@ -47,7 +47,7 @@ Pendiente del mismo dictamen: consulta 30 (explicativo de «Notas por partes») 
 
 | Id | Ubicación | Texto | Estado |
 |---|---|---|---|
-| H6-1 | `core/src/hostname-policy.ts`, `HOSTNAME_RESERVED_SUFFIX_MESSAGE`; mensaje al rechazar un nombre o sufijo reservado en el formulario V2 y en la consulta de `/app/` | Dominio no válido para una auditoría pública: no se admiten nombres de host ni sufijos reservados, como «localhost» o «.test». | Aprobado por el dictamen 29 (2026-12-24). |
+| H6-1 | `core/src/hostname-policy.ts`, `HOSTNAME_RESERVED_SUFFIX_MESSAGE`; mensaje al rechazar un nombre o sufijo reservado en el formulario V2 y en la consulta de `/app/` | Esa dirección no es pública: no se admiten nombres internos ni terminaciones reservadas, como «localhost», «.test» o «.invalid». | Aprobado por el dictamen 29 (2026-12-24). |
 
 ## Transporte V2: protocolos TLS obsoletos (corte 3b-3, hallazgo A)
 

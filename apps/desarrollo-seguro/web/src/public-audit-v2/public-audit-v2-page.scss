@@ -35,6 +35,18 @@
     background: var(--ds-surface);
   }
 
+  &__retry {
+    min-height: tk.$control-height;
+    padding: tk.$space-xs tk.$space-s;
+    border: 2px solid var(--ds-accent);
+    border-radius: tk.$radius-control;
+    color: var(--ds-btn-text);
+    background: var(--ds-brand);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
   &--loading {
     // Reserva el alto de una pantalla mientras se valida el informe: el pie queda fuera de la vista y no se desplaza
     // (CLS) cuando llega el informe.
@@ -96,4 +108,13 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+.ds-audit-v2-report-page__reused {
+  margin: 0;
+  padding: tk.$space-xs max(tk.$space-s, calc((100% - #{tk.$content-width}) / 2));
+  background: var(--ds-surface);
+  border-bottom: 1px solid var(--ds-border);
+  color: var(--ds-text);
+  font-weight: 600;
 }

@@ -22,7 +22,7 @@ const STORAGE_UNAVAILABLE = "development_security_unavailable";
 export type PublicAuditV2AnalysisRequest = {
   hostname: string;
   targetUrl: string;
-  state: "queued" | "running";
+  state: "queued" | "running" | "complete" | "incomplete";
   jobId: string;
 };
 
