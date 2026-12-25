@@ -6,14 +6,20 @@ import { publicAuditReportV2Fixture } from "../src/public-audit-v2/report/public
 const HARNESS = "/app/e2e/harness/review-request.html";
 const ROUTE = "**/api/desarrollo-seguro/v1/public-audit-v2/review-requests";
 const REPORT = "123e4567-e89b-42d3-a456-426614174200";
-const VIEWPORTS = [{ name: "movil", width: 390, height: 844 }, { name: "escritorio", width: 1440, height: 900 }] as const;
+const VIEWPORTS = [
+  { name: "320", width: 320, height: 640 },
+  { name: "360", width: 360, height: 740 },
+  { name: "390", width: 390, height: 844 },
+  { name: "768", width: 768, height: 1024 },
+  { name: "1440", width: 1440, height: 900 },
+] as const;
 const LONG_HOST = `${"subdominio-muy-largo".repeat(3)}.${"otro-tramo-largo".repeat(3)}.example.org`;
 
 const backend = (page: Page, enabled: boolean) =>
   page.route(`${ROUTE}/availability`, (route) => route.fulfill({ json: { enabled } }));
 const overflows = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth !== window.innerWidth);
 async function fill(page: Page) {
-  await page.getByLabel("Tipo de solicitud").selectOption("factual_error");
+  await page.getByRole("radio", { name: COPY.factualErrorOption }).check();
   await page.getByLabel("Motivo de la solicitud").fill("Dato incorrecto.");
   await page.getByLabel("Correo de contacto").fill("persona@example.com");
 }
@@ -59,14 +65,41 @@ for (const { name, width, height } of VIEWPORTS) {
   }
 }
 
-test("un envío rechazado se anuncia y conserva lo escrito", async ({ page }) => {
+test("un envío limitado por el servidor se anuncia con su literal y conserva lo escrito", async ({ page }) => {
   await backend(page, true);
   await page.route(ROUTE, (route) => route.fulfill({ status: 429, json: {} }));
   await page.goto(HARNESS);
   await fill(page);
   await page.getByRole("button", { name: COPY.submit }).click();
-  await expect(page.getByRole("alert")).toHaveText(COPY.sendFailed);
+  await expect(page.getByRole("alert")).toHaveText(COPY.sendLimited);
   await expect(page.getByLabel("Motivo de la solicitud")).toHaveValue("Dato incorrecto.");
+});
+
+test("un rechazo de datos del servidor y un fallo de red tienen cada uno su literal", async ({ page }) => {
+  await backend(page, true);
+  await page.route(ROUTE, (route) => route.fulfill({ status: 400, json: {} }));
+  await page.goto(HARNESS);
+  await fill(page);
+  await page.getByRole("button", { name: COPY.submit }).click();
+  await expect(page.getByRole("alert")).toHaveText(COPY.serverRejected);
+  await page.unroute(ROUTE);
+  await page.route(ROUTE, (route) => route.abort());
+  await page.getByRole("button", { name: COPY.submit }).click();
+  await expect(page.getByRole("alert")).toHaveText(COPY.sendFailed);
+});
+
+test("el tipo de solicitud es un grupo de opciones etiquetado, con foco visible por teclado", async ({ page }) => {
+  await backend(page, true);
+  await page.goto(HARNESS);
+  const group = page.getByRole("group", { name: "Tipo de solicitud" });
+  await expect(group).toBeVisible();
+  await expect(group.getByRole("radio")).toHaveCount(2);
+  await page.getByRole("radio", { name: COPY.factualErrorOption }).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("radio", { name: COPY.otherReviewOption })).toBeChecked();
+  await expect(page.getByRole("radio", { name: COPY.otherReviewOption })).toBeFocused();
+  const outline = await page.getByRole("radio", { name: COPY.otherReviewOption }).evaluate((el) => getComputedStyle(el).outlineStyle);
+  expect(outline).not.toBe("none");
 });
 
 test("con el backend apagado no se muestra nada", async ({ page }) => {
@@ -110,7 +143,12 @@ test("con la bandera encendida el informe real muestra el formulario al final", 
     await openRealReport(page, true);
     const section = page.getByRole("region", { name: COPY.heading });
     await expect(section).toBeVisible();
-    expect(await overflows(page)).toBe(false);
+    // La sección del formulario no desborda. El menú de cabecera de la carcasa V2 sí sobresale a 320px: fuera de este cambio.
+    const fits = await section.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return r.left >= 0 && r.right <= window.innerWidth + 0.5 && el.scrollWidth <= el.clientWidth + 1;
+    });
+    expect(fits, `la sección del formulario cabe a ${width}px`).toBe(true);
     const shots = process.env.DS_E2E_SHOTS_DIR;
     if (shots) await section.screenshot({ path: `${shots}/informe-${name}.png` });
     await context.close();

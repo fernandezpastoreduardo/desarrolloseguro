@@ -9,10 +9,20 @@ export type ReviewRequestBody = {
   evidence?: string;
 };
 
+// received: 202. rejected: el servidor rechazó los datos (400). limited: límite de envíos (429). failed: red, HTML o cualquier otra respuesta.
+export type SubmitOutcome = "received" | "rejected" | "limited" | "failed";
+
 export type ReviewRequestApi = {
   isEnabled(): Promise<boolean>;
-  submit(body: ReviewRequestBody): Promise<boolean>;
+  submit(body: ReviewRequestBody): Promise<SubmitOutcome>;
 };
+
+export function outcomeOfStatus(status: number): SubmitOutcome {
+  if (status === 202) return "received";
+  if (status === 400) return "rejected";
+  if (status === 429) return "limited";
+  return "failed";
+}
 
 export function createReviewRequestApi(fetchImpl: typeof fetch = (...args) => globalThis.fetch(...args)): ReviewRequestApi {
   return {
@@ -36,9 +46,9 @@ export function createReviewRequestApi(fetchImpl: typeof fetch = (...args) => gl
           cache: "no-store",
           body: JSON.stringify(body),
         });
-        return response.status === 202;
+        return outcomeOfStatus(response.status);
       } catch {
-        return false;
+        return "failed";
       }
     },
   };

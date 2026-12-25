@@ -1,11 +1,17 @@
 import { useId, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { REVIEW_REQUEST_COPY as copy } from "../copy/review-request-copy.js";
-import type { ReviewRequestApi, ReviewRequestBody } from "./review-request-api.js";
+import type { ReviewRequestApi, ReviewRequestBody, SubmitOutcome } from "./review-request-api.js";
 import { REVIEW_TEXT_LIMIT, ReviewRequestTextArea, reviewTextLength } from "./review-request-text-area.js";
 import "./review-request-form.scss";
 
 type Props = { reportId: string; hostname: string; api: ReviewRequestApi };
 type Status = "editing" | "sending" | "failed" | "received";
+
+const FAILURE_TEXT: Record<Exclude<SubmitOutcome, "received">, keyof typeof copy> = {
+  rejected: "serverRejected",
+  limited: "sendLimited",
+  failed: "sendFailed",
+};
 
 export function ReviewRequestForm({ reportId, hostname, api }: Props) {
   const id = useId();
@@ -14,6 +20,7 @@ export function ReviewRequestForm({ reportId, hostname, api }: Props) {
   const [email, setEmail] = useState("");
   const [evidence, setEvidence] = useState("");
   const [status, setStatus] = useState<Status>("editing");
+  const [failure, setFailure] = useState<Exclude<SubmitOutcome, "received">>("failed");
   const [blankReason, setBlankReason] = useState(false);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const evidenceRef = useRef<HTMLTextAreaElement>(null);
@@ -38,7 +45,7 @@ export function ReviewRequestForm({ reportId, hostname, api }: Props) {
       return;
     }
     setStatus("sending");
-    const received = await api.submit({
+    const outcome = await api.submit({
       hostname,
       reportReference: reportId,
       requestType,
@@ -46,7 +53,12 @@ export function ReviewRequestForm({ reportId, hostname, api }: Props) {
       contactEmail: email.trim(),
       ...(evidence.trim() === "" ? {} : { evidence: evidence.trim() }),
     });
-    setStatus(received ? "received" : "failed");
+    if (outcome === "received") {
+      setStatus("received");
+      return;
+    }
+    setFailure(outcome);
+    setStatus("failed");
   }
 
   return (
@@ -61,14 +73,17 @@ export function ReviewRequestForm({ reportId, hostname, api }: Props) {
             <label htmlFor={`${id}-hostname`}>{copy.hostnameLabel}</label>
             <input id={`${id}-hostname`} type="text" value={hostname} readOnly />
           </div>
-          <div className="ds-review-request__field">
-            <label htmlFor={`${id}-type`}>{copy.typeLabel}</label>
-            <select id={`${id}-type`} required value={requestType} onChange={(event) => setRequestType(event.target.value as ReviewRequestBody["requestType"] | "")}>
-              <option value="" />
-              <option value="factual_error">{copy.factualErrorOption}</option>
-              <option value="other_review">{copy.otherReviewOption}</option>
-            </select>
-          </div>
+          <fieldset className="ds-review-request__field ds-review-request__choice">
+            <legend>{copy.typeLabel}</legend>
+            <label className="ds-review-request__option">
+              <input type="radio" name={`${id}-type`} value="factual_error" required checked={requestType === "factual_error"} onChange={() => setRequestType("factual_error")} />
+              <span>{copy.factualErrorOption}</span>
+            </label>
+            <label className="ds-review-request__option">
+              <input type="radio" name={`${id}-type`} value="other_review" required checked={requestType === "other_review"} onChange={() => setRequestType("other_review")} />
+              <span>{copy.otherReviewOption}</span>
+            </label>
+          </fieldset>
           <ReviewRequestTextArea id={`${id}-reason`} label={copy.reasonLabel} value={reason} required invalid={blankReason} fieldRef={reasonRef} onChange={(value) => { setReason(value); setBlankReason(false); }} />
           <div className="ds-review-request__field">
             <label htmlFor={`${id}-email`}>{copy.emailLabel}</label>
@@ -76,7 +91,7 @@ export function ReviewRequestForm({ reportId, hostname, api }: Props) {
           </div>
           <ReviewRequestTextArea id={`${id}-evidence`} label={copy.evidenceLabel} value={evidence} invalid={false} fieldRef={evidenceRef} onChange={setEvidence} />
           <p className="ds-review-request__policy">{copy.policy}</p>
-          {status === "failed" ? <p role="alert" className="ds-review-request__result">{copy.sendFailed}</p> : null}
+          {status === "failed" ? <p role="alert" className="ds-review-request__result">{copy[FAILURE_TEXT[failure]]}</p> : null}
           <button type="submit" aria-disabled={status === "sending"}>{copy.submit}</button>
         </form>
       )}

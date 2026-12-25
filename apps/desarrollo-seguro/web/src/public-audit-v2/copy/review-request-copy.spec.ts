@@ -20,9 +20,11 @@ describe("review request copy", () => {
       emailLabel: "Correo de contacto",
       evidenceLabel: "Evidencia adicional, opcional",
       submit: "Enviar solicitud",
-      sendFailed: "No se pudo enviar la solicitud. Comprueba la conexión e inténtalo de nuevo.",
+      serverRejected: "No se pudo enviar la solicitud porque el servidor rechazó el envío. Inténtalo de nuevo más tarde. Si el problema continúa, puedes escribir a contacto@desarrolloseguro.org.",
+      sendLimited: "Se ha alcanzado el límite de solicitudes permitido. Inténtalo de nuevo más tarde. Si necesitas aportar información adicional, puedes escribir a contacto@desarrolloseguro.org.",
+      sendFailed: "No se pudo enviar la solicitud. Inténtalo de nuevo más tarde o escribe a contacto@desarrolloseguro.org.",
       notice: "Las solicitudes serán revisadas conforme a la información disponible y a los criterios de DesarrolloSeguro. Se comunicará el resultado de la revisión cuando se haya podido valorar la solicitud. La presentación de una solicitud no implica la retirada o modificación automática del informe.",
-      acknowledgement: "Solicitud enviada. Se revisará conforme a la información recibida y se comunicará el resultado cuando finalice la comprobación.",
+      acknowledgement: "Solicitud enviada. Se revisará conforme a la información recibida y se comunicará el resultado cuando finalice la comprobación. Si la solicitud constituye un ejercicio de derechos de protección de datos, se aplicarán los plazos previstos por la normativa aplicable.",
       policy: POLICY,
     });
   });

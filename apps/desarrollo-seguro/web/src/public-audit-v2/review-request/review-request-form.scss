@@ -60,6 +60,39 @@
     border: 2px solid currentcolor;
   }
 
+  // Grupo de opciones (botones de radio): etiquetado por la leyenda, sin el ancho de los campos de texto.
+  &__choice {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+
+    legend {
+      margin-bottom: tk.$space-3xs;
+      padding: 0;
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  // label#{&}: la regla general de «label» (bloque, negrita) tiene más especificidad que la clase sola.
+  label#{&}__option {
+    display: flex;
+    align-items: flex-start;
+    gap: tk.$space-xs;
+    margin-bottom: tk.$space-2xs;
+    font-weight: 400;
+    cursor: pointer;
+
+    input[type="radio"] {
+      flex: none;
+      width: auto;
+      min-height: 0;
+      margin: 0.3em 0 0;
+      accent-color: var(--ds-accent);
+    }
+  }
+
   &__count,
   &__policy {
     color: var(--ds-text-muted);

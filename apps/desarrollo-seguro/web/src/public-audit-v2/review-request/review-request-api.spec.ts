@@ -21,11 +21,13 @@ describe("review request api", () => {
   it("posts the body without credentials and counts only 202 as received", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(json(202, { requestId: "x", status: "received" }));
     const body = { hostname: "example.org", reportReference: "r", requestType: "factual_error" as const, reason: "m", contactEmail: "a@example.com" };
-    await expect(createReviewRequestApi(fetchImpl).submit(body)).resolves.toBe(true);
+    await expect(createReviewRequestApi(fetchImpl).submit(body)).resolves.toBe("received");
     expect(fetchImpl).toHaveBeenCalledWith("/api/desarrollo-seguro/v1/public-audit-v2/review-requests", expect.objectContaining({
       method: "POST", credentials: "omit", body: JSON.stringify(body),
     }));
-    await expect(createReviewRequestApi(vi.fn().mockResolvedValue(json(429, {}))).submit(body)).resolves.toBe(false);
-    await expect(createReviewRequestApi(vi.fn().mockRejectedValue(new Error("network"))).submit(body)).resolves.toBe(false);
+    await expect(createReviewRequestApi(vi.fn().mockResolvedValue(json(429, {}))).submit(body)).resolves.toBe("limited");
+    await expect(createReviewRequestApi(vi.fn().mockResolvedValue(json(400, {}))).submit(body)).resolves.toBe("rejected");
+    await expect(createReviewRequestApi(vi.fn().mockResolvedValue(json(500, {}))).submit(body)).resolves.toBe("failed");
+    await expect(createReviewRequestApi(vi.fn().mockRejectedValue(new Error("network"))).submit(body)).resolves.toBe("failed");
   });
 });

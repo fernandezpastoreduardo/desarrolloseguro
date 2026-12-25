@@ -9,7 +9,7 @@ afterEach(cleanup);
 const REPORT_ID = "123e4567-e89b-42d3-a456-426614174200";
 
 function api(overrides: Partial<ReviewRequestApi> = {}): ReviewRequestApi {
-  return { isEnabled: vi.fn().mockResolvedValue(true), submit: vi.fn().mockResolvedValue(true), ...overrides };
+  return { isEnabled: vi.fn().mockResolvedValue(true), submit: vi.fn().mockResolvedValue("received"), ...overrides };
 }
 const view = (client: ReviewRequestApi) =>
   render(<ReviewRequestGate reportId={REPORT_ID} hostname="example.org" api={client} />);
@@ -17,7 +17,7 @@ const change = (label: string, value: string) => fireEvent.change(screen.getByLa
 const send = () => fireEvent.click(screen.getByRole("button", { name: COPY.submit }));
 async function fill() {
   await screen.findByLabelText("Motivo de la solicitud");
-  change("Tipo de solicitud", "factual_error");
+  fireEvent.click(screen.getByRole("radio", { name: COPY.factualErrorOption }));
   change("Motivo de la solicitud", "Dato incorrecto.");
   change("Correo de contacto", "persona@example.com");
 }
@@ -62,7 +62,7 @@ describe("ReviewRequestGate", () => {
     expect(screen.getByLabelText("Dominio o informe afectado")).toHaveValue("example.org");
     expect(screen.getByLabelText("Evidencia adicional, opcional")).not.toBeRequired();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(screen.getAllByRole("option").map((option) => option.getAttribute("value"))).toEqual(["", "factual_error", "other_review"]);
+    expect(screen.getAllByRole("radio").map((radio) => radio.getAttribute("value"))).toEqual(["factual_error", "other_review"]);
     expect(screen.getByText(COPY.notice)).toBeVisible();
     expect(screen.getByText(COPY.policy)).toBeVisible();
   });
@@ -102,19 +102,34 @@ describe("ReviewRequestGate", () => {
   });
 
   it("shows the dictamen 40 literals for the title, the options, the button and both outcomes", async () => {
-    const submit = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
+    const submit = vi.fn().mockResolvedValueOnce("failed").mockResolvedValue("received");
     view(api({ submit }));
     await fill();
     expect(screen.getByRole("region", { name: "Solicitar la revisión o retirada de un informe" })).toBeVisible();
-    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["", "Solicitar corrección por error factual", "Solicitar otra revisión"]);
+    expect(screen.getByRole("group", { name: "Tipo de solicitud" })).toBeVisible();
+    expect(screen.getAllByRole("radio").map((radio) => radio.closest("label")?.textContent)).toEqual(["Solicitar corrección por error factual", "Solicitar otra revisión"]);
     fireEvent.click(screen.getByRole("button", { name: "Enviar solicitud" }));
-    expect((await screen.findByRole("alert")).textContent).toBe("No se pudo enviar la solicitud. Comprueba la conexión e inténtalo de nuevo.");
+    expect((await screen.findByRole("alert")).textContent).toBe("No se pudo enviar la solicitud. Inténtalo de nuevo más tarde o escribe a contacto@desarrolloseguro.org.");
     fireEvent.click(screen.getByRole("button", { name: "Enviar solicitud" }));
-    expect((await screen.findByRole("status")).textContent).toBe("Solicitud enviada. Se revisará conforme a la información recibida y se comunicará el resultado cuando finalice la comprobación.");
+    expect((await screen.findByRole("status")).textContent).toBe("Solicitud enviada. Se revisará conforme a la información recibida y se comunicará el resultado cuando finalice la comprobación. Si la solicitud constituye un ejercicio de derechos de protección de datos, se aplicarán los plazos previstos por la normativa aplicable.");
+  });
+
+  it("shows the server rejection and the send limit literals, each with its own text", async () => {
+    view(api({ submit: vi.fn().mockResolvedValue("rejected") }));
+    await fill();
+    send();
+    expect(await screen.findByRole("alert")).toHaveTextContent(COPY.serverRejected);
+  });
+
+  it("shows the send limit literal when the server limits the sends", async () => {
+    view(api({ submit: vi.fn().mockResolvedValue("limited") }));
+    await fill();
+    send();
+    expect(await screen.findByRole("alert")).toHaveTextContent(COPY.sendLimited);
   });
 
   it("announces a failed send and keeps what was typed", async () => {
-    view(api({ submit: vi.fn().mockResolvedValue(false) }));
+    view(api({ submit: vi.fn().mockResolvedValue("failed") }));
     await fill();
     send();
     expect(await screen.findByRole("alert")).toHaveTextContent(COPY.sendFailed);
