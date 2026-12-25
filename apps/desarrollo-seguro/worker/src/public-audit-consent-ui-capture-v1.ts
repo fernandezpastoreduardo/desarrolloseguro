@@ -1,6 +1,8 @@
 import type { Locator } from "playwright";
 import type { PublicAuditCdpSessionV1 } from "./public-audit-cdp-network-interceptor-v1.js";
 import { readPublicAuditConsentDomIdsV1 } from "./public-audit-consent-dom-ids-v1.js";
+import { readPublicAuditV2ControlReadings } from "./public-audit-v2-consent-control-measure.js";
+import type { PublicAuditV2RejectControlMeasure } from "./public-audit-v2-consent-reject-visibility.js";
 
 const MAX_SCREENSHOT_BYTES = 512 * 1024;
 const MAX_NODES = 256;
@@ -41,6 +43,10 @@ export type PublicAuditConsentUiNodeV1 = {
   states: Record<string, boolean>;
   /** Solo si la captura se pidió con `includeDomIds`. Sirve para localizar; nunca se publica ni se guarda. */
   domId?: string | null;
+  /** Solo si la captura pidió `measureControls` y el nodo fue seleccionado. Nunca se publica. */
+  measure?: PublicAuditV2RejectControlMeasure;
+  /** Solo junto con `measure`: clave interna del contenedor de consentimiento. Nunca se publica. */
+  mechanismKey?: string | null;
 };
 
 /**
@@ -68,6 +74,11 @@ export async function capturePublicAuditConsentUiV1(options: {
   includeScreenshot?: boolean;
   /** Por defecto `standard`. */
   projection?: PublicAuditConsentUiProjectionV1;
+  /**
+   * Solo CUB2 (bandera del localizador V2). Mide visibilidad, cobertura y mecanismo de los botones y enlaces que `select`
+   * acepta. Sin esta opción la captura no cambia.
+   */
+  measureControls?: { select: (node: PublicAuditConsentUiNodeV1) => boolean };
 }): Promise<PublicAuditConsentUiCaptureV1> {
   const phase = options.phase ?? "before_consent";
   const viewport = readViewport(options.page);
@@ -82,6 +93,7 @@ export async function capturePublicAuditConsentUiV1(options: {
       return result(phase, "incomplete", "capture_budget_exceeded", viewport, null, projected.nodes);
     }
     if (options.includeDomIds === true) await attachDomIds(options.session, projected);
+    if (options.measureControls !== undefined) await attachControlReadings(options.session, projected, options.measureControls.select);
     return result(phase, "complete", null, viewport, screenshot, projected.nodes);
   } catch {
     return result(phase, "failed", "capture_protocol_failed", viewport, null, []);
@@ -105,6 +117,29 @@ type ProjectedTreeV1 = {
   backendNodeIds: Array<number | null>;
   exceeded: boolean;
 };
+
+/**
+ * Añade medición y mecanismo a los botones y enlaces seleccionados. Un nodo que no se puede medir queda no visible
+ * (fail-closed). Los nodos sin `backendDOMNodeId` no se miden y conservan su forma anterior.
+ */
+async function attachControlReadings(
+  session: PublicAuditCdpSessionV1,
+  projected: ProjectedTreeV1,
+  select: (node: PublicAuditConsentUiNodeV1) => boolean,
+): Promise<void> {
+  const targets: Array<{ index: number; backendNodeId: number }> = [];
+  projected.nodes.forEach((node, index) => {
+    const backendNodeId = projected.backendNodeIds[index];
+    if (typeof backendNodeId === "number" && select(node)) targets.push({ index, backendNodeId });
+  });
+  const readings = await readPublicAuditV2ControlReadings(session, targets);
+  for (const [index, reading] of readings) {
+    const node = projected.nodes[index];
+    if (node === undefined) continue;
+    node.measure = reading.measure;
+    node.mechanismKey = reading.mechanismKey;
+  }
+}
 
 /** Añade `domId` a cada nodo proyectado. Un fallo de lectura deja `null`; nunca aborta la captura. */
 async function attachDomIds(session: PublicAuditCdpSessionV1, projected: ProjectedTreeV1): Promise<void> {
