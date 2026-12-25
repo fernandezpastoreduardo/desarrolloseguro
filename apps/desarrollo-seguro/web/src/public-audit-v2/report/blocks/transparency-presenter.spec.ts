@@ -54,6 +54,7 @@ describe("presentador de Transparencia (spec TR1)", () => {
     const texts = JSON.stringify([
       copy, Object.values(TRANSPARENCY_CASES).map((build) => selectTransparency(report(build()))),
       copy.TRANSPARENCY_SIGNAL_TEXTS["TR-B1"](1, 3), copy.TRANSPARENCY_SIGNAL_TEXTS["TR-B2"](2), copy.TRANSPARENCY_SIGNAL_TEXTS["TR-C2"](2),
+      copy.TRANSPARENCY_SIGNAL_TEXTS["TR-B6"]("Solo cookies técnicas"),
     ]);
     expect(texts).not.toMatch(/ilegal|vende datos|abusiv|engañ|dark pattern|cumpl|sanci|€|GVL|proveedores TCF/iu);
   });
@@ -125,9 +126,18 @@ describe("presentador de Transparencia: literales de los dictámenes 43 y 46", (
     expect(selectTransparency(report(TRANSPARENCY_CASES.clean()))!.source).toMatch(/^Fuente: aviso de consentimiento de este sitio/u);
   });
 
-  it("#46: las dos señales del botón de solo técnicas", () => {
+  it("#46: TR-B5 es el literal de «Rechazar» ausente", () => {
     expect(copy.TRANSPARENCY_SIGNAL_TEXTS["TR-B5"]).toBe("El aviso no ofrecía una opción denominada «Rechazar».");
-    expect(copy.TRANSPARENCY_SIGNAL_TEXTS["TR-B6"]).toBe("Después de seleccionar «Solo cookies técnicas», se observaron tecnologías de seguimiento o publicidad que continuaron instalándose o transmitiéndose. Este resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.");
+  });
+
+  it("#46: TR-B6 cita el rótulo del botón que se pulsó, sea cual sea", () => {
+    const measurement = TRANSPARENCY_CASES.clean();
+    measurement.signals = measurement.signals.map((signal) => signal.code === "TR-B6" ? { code: "TR-B6", state: "detected" } : signal);
+    for (const buttonLabel of ["Solo cookies técnicas", "Aceptar necesarias"]) {
+      const model = selectTransparency({ ...report(measurement), consentChoice: { buttonLabel } } as unknown as PublicAuditReport)!;
+      expect(model.signals.find(({ code }) => code === "TR-B6")!.text).toBe(`Después de seleccionar «${buttonLabel}», se observaron tecnologías de seguimiento o publicidad que continuaron instalándose o transmitiéndose. Este resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.`);
+    }
+    expect(() => selectTransparency(report(measurement))).toThrow("transparency_tr_b6_without_button_label");
   });
 });
 
