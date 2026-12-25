@@ -3,9 +3,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 /**
- * Criterio de producción (public-audit-v2-transport-findings.md, sección B): la bandera de hechos de transporte
- * queda encendida en el servicio worker de compose.production.yaml. Sin esa línea la fila `transport_http_homepage`
- * no se produce y la nota de portada http sin redirección nunca aparece en producción.
+ * Criterio de despliegue: la bandera de hechos de transporte queda APAGADA por defecto en el servicio worker de
+ * compose.production.yaml (`${DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED:-false}`). Se enciende solo por configuración
+ * explícita, nunca fijada a "true" en el fichero.
  */
 const COMPOSE_PRODUCTION = fileURLToPath(new URL("../../../../compose.production.yaml", import.meta.url));
 
@@ -18,8 +18,9 @@ function workerServiceBlock(compose: string): string {
 }
 
 describe("bandera de hechos de transporte en compose de producción", () => {
-  it("enciende DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED en el servicio worker", () => {
+  it("deja DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED apagada por defecto en el servicio worker", () => {
     const block = workerServiceBlock(readFileSync(COMPOSE_PRODUCTION, "utf8"));
-    expect(block).toMatch(/^ {6}DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED: "true"$/mu);
+    expect(block).toMatch(/^ {6}DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED:-false\}$/mu);
+    expect(block).not.toMatch(/DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED: "true"/u);
   });
 });
