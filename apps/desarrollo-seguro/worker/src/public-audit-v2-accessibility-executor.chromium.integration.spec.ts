@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer as createHttpsServer, type Server } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { AddressInfo } from "node:net";
 import { chromium } from "playwright";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { runPublicAuditV2BrowserExecutor, PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES } from "./public-audit-v2-browser-executor-entrypoint.js";
@@ -12,21 +13,12 @@ import { parsePublicAuditV2AccessibilityRunOutputText, serializePublicAuditV2Bro
 
 /*
  * Recorrido del ejecutor V2 con entrada de accesibilidad y Chromium real (imagen de producción del navegador). La entrada
- * exige https; el fixture sirve HTTPS en el 443 de loopback con certificado autofirmado temporal y se pide por un nombre
- * que el contenedor resuelve a 127.0.0.1 (`--add-host`). El lanzador de prueba no usa el proxy de egreso (no hay red) y
- * acepta el certificado autofirmado; el resto del camino es el de producción.
+ * exige https; el fixture sirve HTTPS en un puerto libre de loopback con certificado autofirmado temporal y Chromium lleva
+ * allí el 443 de un nombre ficticio (`--host-resolver-rules`). El lanzador de prueba no usa el proxy de egreso (no hay
+ * red) y acepta el certificado autofirmado; el resto del camino es el de producción.
  */
 
 const chromiumAvailable = existsSync(chromium.executablePath());
-import { createServer as createProbeServer } from "node:net";
-
-/** Estos specs sirven el fixture en 127.0.0.1:80; donde ese puerto no se puede abrir (p. ej. macOS) se omiten. */
-const fixturePortAvailable = await new Promise<boolean>((resolve) => {
-  const probe = createProbeServer();
-  probe.once("error", () => resolve(false));
-  probe.listen(80, "127.0.0.1", () => probe.close(() => resolve(true)));
-});
-
 const FIXTURE_HOST = "ds-fixture.example.com";
 const REQUEST_ID = "123e4567-e89b-42d3-a456-426614174030";
 const PROXY_URL = "http://10.0.0.5:3128";
@@ -42,7 +34,8 @@ const BAD = `<!doctype html><html><head><meta charset="utf-8"><title>   </title>
 <img src="/foto.jpg"><input type="text"><a href="/icono"><img src="/x.png" alt=""></a>
 <div hidden><input type="text"></div></body></html>`;
 
-describe.skipIf(!chromiumAvailable || !fixturePortAvailable)("ejecutor V2 de accesibilidad con Chromium real", () => {
+// En CI no se omite: sin Chromium, falla.
+describe.skipIf(!chromiumAvailable && process.env.CI === undefined)("ejecutor V2 de accesibilidad con Chromium real", () => {
   let server: Server;
   let tlsDirectory: string;
   let browserLauncher: () => Promise<import("playwright").Browser>;
@@ -61,8 +54,11 @@ describe.skipIf(!chromiumAvailable || !fixturePortAvailable)("ejecutor V2 de acc
       if (request.url === "/bad") return send(response, 200, BAD);
       response.writeHead(404).end();
     });
-    await new Promise<void>((resolve) => server.listen(443, "127.0.0.1", resolve));
-    browserLauncher = () => chromium.launch({ headless: true, args: ["--no-sandbox", "--ignore-certificate-errors"] });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    browserLauncher = () => chromium.launch({ headless: true, args: [
+      "--no-sandbox", "--ignore-certificate-errors", `--host-resolver-rules=MAP ${FIXTURE_HOST}:443 127.0.0.1:${port}`,
+    ] });
   }, 60_000);
 
   afterAll(async () => {
