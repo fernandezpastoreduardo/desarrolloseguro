@@ -1,38 +1,48 @@
 # Necesidad y ponderación del interés legítimo: imagen recortada de la primera capa
 
-Estado: redactado por el agente técnico para revisión del abogado. **No es texto del abogado** (marcador: `PENDIENTE-DICTAMEN-45-LITERAL`; el dictamen 45 literal llega con el lote 11 y, si trae una ponderación propia, sustituye a esta). Base: artículo 6.1.f del RGPD. Responsable: el de la política de privacidad.
+Autor: DesarrolloSeguro. Fecha: 25 de diciembre de 2026. Base: artículo 6.1.f del RGPD. Responsable del tratamiento: el que identifica la política de privacidad.
 
 ## 1. Tratamiento
 
-Imagen de dos zonas (franja inferior y centro) de la primera vista de una página **pública**, sin iniciar sesión ni interactuar, cuando no se ve aviso de consentimiento y se instalan cookies no exentas. Detalle técnico: `public-audit-v2-visual-evidence.md`.
+Imagen de dos zonas (franja inferior y zona central) de la primera vista de una página **pública**, sin iniciar sesión ni interactuar, cuando no se ve aviso de consentimiento y hay tecnologías no exentas. Se guarda solo si con ella se aplica el tope de 39. Detalle técnico: `public-audit-v2-visual-evidence.md`.
 
-## 2. Interés perseguido
+## 2. Finalidad
 
-Acreditar, poder revisar, reproducir y defender una afirmación concreta que se publica sobre un sitio identificado («no se mostró ningún mecanismo de consentimiento») y que limita su nota a 39. Sin prueba de lo que se veía, el titular no puede contradecirla con datos ni el responsable sostenerla.
+Verificar, reproducir y defender un resultado que afecta a un tercero: el informe afirma que un sitio identificado no mostró ningún aviso antes de usar tecnologías no exentas y por ello limita su nota a 39. El interés es de DesarrolloSeguro, de quien recibe el informe y del propio titular del sitio, que puede contradecir la afirmación con la misma prueba.
 
 ## 3. Necesidad
 
-- Los datos técnicos (DOM, cookies, instantes) muestran lo que el detector reconoció, no lo que una persona vio: un aviso dibujado en lienzo, imagen o marco no reconocido solo se descarta con la imagen.
-- Alternativas descartadas: guardar solo el DOM (más texto y más datos, y no prueba la apariencia); guardar un hash sin imagen (no permite revisar); captura de página entera (más datos de los necesarios).
-- Sin imagen no se aplica el tope: el tratamiento es necesario solo para ese resultado.
+El dictamen 44 exige evidencia visual conservada de cada carga para aplicar el tope 39. La evidencia técnica sola (DOM, cookies, instantes) no basta: recoge lo que el detector reconoció, no lo que una persona veía; un aviso dibujado como imagen, en un lienzo o dentro de un marco no reconocido solo se descarta mirando la pantalla. Sin imagen no hay tope.
 
-## 4. Ponderación
+## 4. Alternativas descartadas
 
-Riesgo: la primera vista de una web pública puede mostrar nombres o fotos de personas. Expectativa: es contenido que el propio sitio publica a cualquier visitante anónimo.
+- **No guardar nada** (ni imagen ni prueba visual): el resultado no se podría verificar ni defender, y no se podría aplicar el tope.
+- **Guardar la página completa**: añade datos personales y contenido ajeno a la cuestión, que es si había aviso donde se muestran los avisos.
 
-Garantías que inclinan la balanza:
+## 5. Minimización
 
-1. Recorte limitado a donde estaría el aviso, no la página entera.
-2. Campos de formulario tapados; sin sesión iniciada ni datos introducidos.
-3. Solo cuando hay un hallazgo que acreditar (sin aviso y con cookies no exentas, con tope aplicado).
-4. Cifrado AES-256-GCM con clave fuera de la base de datos.
-5. Sin publicación: el informe solo lleva el hash.
-6. Acceso interno, con persona y motivo, registrado de forma inmutable.
-7. Borrado automático a 90 días, salvo conservación por reclamación, investigación o deber legal.
-8. Sin transferencias ni destinatarios nuevos (misma infraestructura); sin elaboración de perfiles ni reconocimiento de personas.
+- Solo cuando no se ve aviso y hay tecnologías no exentas.
+- Recorte de las dos zonas, nunca la página entera; máximo 100 000 bytes por recorte.
+- Campos de formulario tapados antes de capturar.
+- Sin sesión iniciada, sin datos introducidos y sin interacción con la página.
+- La dirección guardada no lleva consulta, fragmento ni credenciales.
 
-Conclusión: el interés prevalece con esas garantías. Oposición: por el correo de la política; atendida la oposición fundada, se borra la imagen con `delete` (queda solo el hash) salvo que exista una conservación legal activa.
+## 6. Expectativa razonable
 
-## 5. Revisión
+La página es pública: el sitio muestra esa vista a cualquier visitante anónimo. Quien aparece en ella puede esperar que se vea y que una revisión técnica del sitio la compruebe; no espera que se difunda ni que se use para otra cosa, y no se hace.
 
-Revisar si cambia el recorte, el plazo, el acceso o los destinatarios.
+## 7. Impacto y garantías
+
+Riesgo: la primera vista puede contener nombres, fotografías u otros datos de personas. Garantías:
+
+1. Cifrado en reposo AES-256-GCM, con la clave fuera de la base de datos.
+2. Acceso solo interno, con persona y motivo, anotado en un registro que no se puede modificar.
+3. Borrado automático a los 90 días, salvo reclamación, investigación o deber legal que obligue a conservarla. El plazo rige en la base activa; las copias de seguridad de la base contienen la imagen cifrada hasta que caducan por sus propias reglas.
+4. La imagen no se publica ni se sirve por ninguna API; el informe solo lleva su hash.
+5. Sin destinatarios ni transferencias nuevos, sin perfiles y sin reconocimiento de personas.
+6. **Oposición:** por el correo de la política de privacidad. Si se estima, la imagen se borra (`delete`) y queda solo el hash, salvo conservación legal activa.
+7. **Versión enmascarada:** hoy no existe ninguna función que la genere. Si alguien la pide, se prepararía a mano una copia con los datos personales tapados a partir de la imagen descifrada, sin alterar la original (a la que corresponde el hash) y borrando las copias de trabajo al entregarla.
+
+## 8. Conclusión y revisión
+
+El interés legítimo prevalece: la página es pública, el dato se limita a lo necesario para sostener un resultado concreto y las garantías reducen el impacto. Si cambian el recorte, los supuestos de captura, el plazo, el acceso o los destinatarios, o un criterio jurídico lo exige, se revisa antes de aplicar el cambio. Revisión ordinaria: **25 de junio de 2027**.

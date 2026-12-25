@@ -68,3 +68,15 @@ for (const [name, prepare, options] of [
     assert.ok(result.stderr.includes(`openssl rand -base64 32 > ${result.path}`), result.stderr);
   });
 }
+
+test("el plazo publicado y ponderado de la imagen es el que aplica la purga", () => {
+  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  const assessment = read("agentic-guidelines/desarrollo-seguro/public-audit-v2-visual-evidence-interest-assessment.md");
+
+  assert.match(read("apps/desarrollo-seguro/persistence/migrations/105_public_audit_visual_evidence.sql"), /interval '90 days'/u);
+  assert.match(read("desarrollo-seguro/politica-de-privacidad.html"), /un máximo de 90 días una imagen recortada/u);
+  assert.match(assessment, /Borrado automático a los 90 días/u);
+  assert.match(assessment, /^Autor: DesarrolloSeguro\./mu);
+  assert.match(assessment, /Revisión ordinaria: \*\*\d{1,2} de [a-z]+ de \d{4}\*\*/u);
+  assert.doesNotMatch(assessment, /PENDIENTE/u);
+});
