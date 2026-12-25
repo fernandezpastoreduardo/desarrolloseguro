@@ -1,0 +1,13 @@
+// Texto secundario: hereda el color del contexto y no compite con el botón.
+.ds-analysis-notice {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+
+  a {
+    color: var(--ds-accent);
+    text-decoration: underline;
+  }
+}

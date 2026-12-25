@@ -1,7 +1,7 @@
 import { BadRequestException } from "@nestjs/common";
 import { describe, expect, it } from "vitest";
 import {
-  isAuthorizedAnalysisRequest,
+  isAnalysisRequestBody,
   isRecord,
   normalizeJobId,
   normalizeRequestHostname,
@@ -64,9 +64,13 @@ describe("public scan request policy", () => {
     );
   });
 
-  describe("isAuthorizedAnalysisRequest", () => {
+  describe("isAnalysisRequestBody", () => {
+    it("does not require the confirmation field", () => {
+      expect(isAnalysisRequestBody({ targetUrl: "https://example.com/" })).toBe(true);
+    });
+
     it("accepts only the two-key explicit authorization body", () => {
-      expect(isAuthorizedAnalysisRequest({
+      expect(isAnalysisRequestBody({
         authorized: true,
         targetUrl: "https://example.com/",
       })).toBe(true);
@@ -78,10 +82,12 @@ describe("public scan request policy", () => {
       [],
       { authorized: false, targetUrl: "https://example.com/" },
       { authorized: true },
+      {},
+      { authorized: "true", targetUrl: "https://example.com/" },
       { authorized: true, targetUrl: "https://example.com/", profile: "domain-v5" },
       { authorized: true, targetUrl: "https://example.com/", extra: undefined },
     ])("rejects a body outside the authorization contract", (body) => {
-      expect(isAuthorizedAnalysisRequest(body)).toBe(false);
+      expect(isAnalysisRequestBody(body)).toBe(false);
     });
   });
 

@@ -21,15 +21,13 @@ mediciones ni publica informes: eso llega con el worker V2 (entrega V2-2).
   `ds_read_public_audit_job`, migración 086). No se añaden migraciones salvo que
   una prueba demuestre que hace falta.
 - Sin dependencias nuevas. Estilos solo en SCSS.
-- Puede pedir análisis cualquier persona sobre cualquier dominio. La pantalla exige
-  marcar la casilla de autorización antes de pedirlo (dictamen 37, punto 5; ver «Web»).
+- Puede pedir análisis cualquier persona sobre cualquier dominio. Sin casilla: el botón lanza el análisis (sustituido por
+  dictamen 42 + decisión del usuario; ver [`public-analysis-request-conditions.md`](public-analysis-request-conditions.md)).
   Sin cuentas ni cookies.
 - La bandera de admisión es independiente de la de lectura y está **activada en
   producción desde el 2026-12-17** (`DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED=true` por defecto en Compose). Sin worker activo, un trabajo encolado no avanza; por eso ambas banderas se activan juntas.
 
-- **V1:** `/app/` exige su propia casilla antes de pedir un análisis y consultar una dirección no lo dispara
-  (dictamen 38, puntos 5 y 8; ver [`amt-v1-portal-v1-dictamen-38.md`](amt-v1-portal-v1-dictamen-38.md)). Su literal es el
-  del punto 5 del dictamen 38, sin la coletilla de `/app/v2/`; el aviso sin marcar es el mismo en las dos.
+- **V1:** `/app/` tampoco tiene casilla, y consultar una dirección no dispara un análisis.
 
 ## API
 
@@ -40,9 +38,8 @@ siguientes responden 404. Se registran en un controlador propio; el controlador
 de lectura V2 sigue sin exponer ningún `POST`.
 
 1. `POST /public-audit-v2/domains/:hostname/analysis-requests`
-   - Cuerpo exacto: `{ "authorized": true, "targetUrl": string }`. Cualquier otra
-     forma → 400 `analysis_authorization_required`. La API exige
-     `authorized: true`; el cliente web solo envía la petición con la casilla de autorización marcada.
+   - Cuerpo: `{ "targetUrl": string }`. Se acepta además `"authorized": true` (clientes anteriores), sin exigirlo. Otro
+     valor de `authorized`, otro campo u otra forma → 400 `analysis_authorization_required` (código conservado).
    - `targetUrl` debe ser exactamente `https://<hostname>/` (solo raíz, sin
      query ni fragmento, mismo hostname que la ruta): el usuario introduce un
      dominio. Una ruta distinta se rechaza como `invalid_public_audit_v2_request`.
@@ -90,15 +87,11 @@ de lectura V2 sigue sin exponer ningún `POST`.
 
 - Sección «Solicitar análisis»: campo de dominio y botón «Auditar», sin placeholder de ejemplo ni pista bajo el campo.
   Junto al botón, y como su descripción accesible, una frase llana y sin contenido legal dice qué se va a hacer
-  (decisión del desarrollador, 2026-12-24); es informativa y no sustituye a la casilla.
-  **Confirmación obligatoria** (dictamen 37, punto 5; decidido por el abogado, sustituye a la decisión previa «sin
-  casilla»): casilla sin marcar por defecto, con el literal «Confirmo que soy titular del sitio o que tengo autorización para solicitar este análisis y acepto que DesarrolloSeguro realice una observación automatizada del dominio indicado.».
-  Sin marcarla no se envía nada: aparece junto a ella, literal (dictamen 38, punto 8): «Debes confirmar que eres titular del sitio o que tienes
-  autorización para solicitar este análisis. El análisis no se iniciará hasta que confirmes esta autorización.», la casilla queda `aria-invalid`, descrita por el mensaje, y recibe el foco (si además el
-  dominio no vale, se muestran los dos errores y el foco va al campo). «Reintentar», en un trabajo fallido, muestra la
-  misma casilla y la exige: pide un análisis nuevo. «Solicitar de nuevo», «Solicitar análisis» y el historial solo
-  enlazan a la entrada. La casilla no se guarda en el navegador y se desmarca tras una solicitud admitida.
-  La API sigue exigiendo `authorized: true`.
+  (decisión del desarrollador, 2026-12-24), seguida del enlace «Condiciones de uso».
+  **Sin casilla** (sustituido por dictamen 42 + decisión del usuario; ver
+  [`public-analysis-request-conditions.md`](public-analysis-request-conditions.md)): un clic o Enter envían la solicitud.
+  «Reintentar», en un trabajo fallido, lleva la misma frase con su nombre. «Solicitar de nuevo», «Solicitar análisis» y el
+  historial solo enlazan a la entrada.
   La entrada no ofrece «Consultar informes anteriores» ni otra opción (decisión del desarrollador, 2026-12-24); la
   vista de historial se conserva.
   La entrada se comprueba antes de llamar a la API y el error, en lenguaje llano y según la causa (vacío, usuario o «@»,
@@ -118,7 +111,7 @@ de lectura V2 sigue sin exponer ningún `POST`.
   «Superado», los siguientes «Pendiente». Un trabajo terminado no publica etapa: todos «Superado». Un trabajo
   fallido tampoco: todos «Sin información», salvo que la pantalla hubiera recibido ya el fallo de una fase.
 - Estado `complete`/`incomplete` con `reportId`: botón «Abrir el informe» (la apertura automática es UI-9b).
-- `failed`: muestra el motivo llano (`PROGRESS_FAILURE_REASONS`), la casilla de autorización con «Reintentar» y
+- `failed`: muestra el motivo llano (`PROGRESS_FAILURE_REASONS`), «Reintentar» con su frase y
   enlaces a solicitar de nuevo o al historial.
 - Respuesta 404 en el POST: «El análisis V2 todavía no está disponible».
   503 por capacidad: mensaje propio. Nada de contenido crudo de la respuesta.

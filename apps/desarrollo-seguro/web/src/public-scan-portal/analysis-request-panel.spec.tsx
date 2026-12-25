@@ -1,12 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { useAuthorizationConfirmation } from "../public-audit-v2/use-authorization-confirmation.js";
 import { AnalysisRequestPanel, type AnalysisRequestState } from "./analysis-request-panel.js";
 
 const GENERIC_ERROR = "No se ha podido consultar el informe. Inténtalo de nuevo más tarde.";
-const LABEL = "Confirmo que soy titular del sitio o que tengo autorización para solicitar este análisis.";
-const MISSING = "Debes confirmar que eres titular del sitio o que tienes autorización para solicitar este análisis. El análisis no se iniciará hasta que confirmes esta autorización.";
-
 const RETRYABLE_STATES: Array<[AnalysisRequestState, string]> = [
   ["error", "No se ha podido registrar la solicitud. Inténtalo más tarde."],
   ["poll_error", "No se pudo actualizar el estado automáticamente. Consulta esta dirección de nuevo dentro de un momento."],
@@ -16,35 +12,24 @@ const RETRYABLE_STATES: Array<[AnalysisRequestState, string]> = [
 ];
 
 function Panel({ requestState, onRequest }: { requestState: AnalysisRequestState | null; onRequest: () => void }) {
-  const authorization = useAuthorizationConfirmation();
-  return (
-    <AnalysisRequestPanel
-      authorization={authorization}
-      genericErrorMessage={GENERIC_ERROR}
-      requestState={requestState}
-      onRequest={onRequest}
-    />
-  );
+  return <AnalysisRequestPanel genericErrorMessage={GENERIC_ERROR} requestState={requestState} onRequest={onRequest} />;
 }
+
+const phrase = (action: string) =>
+  `Al pulsar «${action}», visitaremos la web como lo haría cualquier persona y prepararemos un informe.`;
 
 describe("AnalysisRequestPanel", () => {
   afterEach(cleanup);
 
-  it("requests nothing until the authorization is checked and explains why next to it", () => {
+  it("requests directly with the button and says what it will do, with the terms of use", () => {
     const onRequest = vi.fn();
     render(<Panel requestState={null} onRequest={onRequest} />);
-    const checkbox = screen.getByRole("checkbox", { name: LABEL });
-    expect(checkbox).not.toBeChecked();
-    expect(screen.queryByRole("alert")).toBeNull();
-
-    fireEvent.click(screen.getByRole("button", { name: "Solicitar análisis" }));
-    expect(onRequest).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent(MISSING);
-    expect(checkbox).toHaveFocus();
-
-    fireEvent.click(checkbox);
-    expect(screen.queryByRole("alert")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Solicitar análisis" }));
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    const button = screen.getByRole("button", { name: "Solicitar análisis" });
+    expect(button).toHaveAccessibleDescription(phrase("Solicitar análisis"));
+    expect(screen.getByRole("link", { name: "Condiciones de uso" }))
+      .toHaveAttribute("href", "/desarrollo-seguro/condiciones-de-uso.html");
+    fireEvent.click(button);
     expect(onRequest).toHaveBeenCalledOnce();
   });
 
@@ -53,22 +38,20 @@ describe("AnalysisRequestPanel", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it.each(RETRYABLE_STATES)("presents %s as an alert with a confirmed retry action", (requestState, message) => {
+  it.each(RETRYABLE_STATES)("presents %s as an alert with a direct retry action", (requestState, message) => {
     const onRequest = vi.fn();
     render(<Panel requestState={requestState} onRequest={onRequest} />);
 
     expect(screen.getByRole("alert")).toHaveTextContent(message);
     const retryButton = screen.getByRole("button", { name: "Volver a solicitar análisis" });
     expect(retryButton).toHaveClass("ds-portal__analysis-retry");
-    fireEvent.click(retryButton);
-    expect(onRequest).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("checkbox", { name: LABEL }));
+    expect(retryButton).toHaveAccessibleDescription(phrase("Volver a solicitar análisis"));
     fireEvent.click(retryButton);
     expect(onRequest).toHaveBeenCalledOnce();
   });
 
   it.each([
-    ["cached", "Ya hay un informe reciente disponible. Vuelve a consultar esta dirección."],
+    ["cached", "Este resultado corresponde a un informe ya existente. No se inicia un análisis nuevo con esta consulta."],
     ["rate_limited", "La solicitud está limitada temporalmente. Inténtalo más tarde."],
     ["capacity_reached", "La cola de análisis está completa. Inténtalo más tarde."],
     ["unavailable", "Esta dirección no está disponible para análisis."],
