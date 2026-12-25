@@ -116,7 +116,7 @@ Notas de entorno: en `vite dev` el logotipo de la cabecera no carga (los assets 
 ## 3. Principios
 
 1. **Lenguaje llano.** Frases cortas, voz activa, segunda persona cuando ayuda («tu navegador»). Cada término técnico imprescindible lleva su explicación llana la primera vez («cookie: un pequeño archivo que la web guarda en tu navegador»). Los códigos internos (versiones, `controlId`, `evidenceRef`, estados HTTP) solo aparecen en «Detalle técnico».
-2. **Lo importante primero.** Orden de lectura: veredicto → incumplimientos legales acreditados → otros hechos → qué se pudo y qué no se pudo comprobar → detalle técnico y fuentes.
+2. **Lo importante primero.** Orden de lectura: veredicto → hallazgos jurídicos acreditados → otros hechos → qué se pudo y qué no se pudo comprobar → detalle técnico y fuentes.
 3. **Escaneable.** Cada bloque se entiende leyendo su título, su estado y su frase «Qué significa». Cifras y estados como elementos visuales (fichas, anillos, diagramas de fases), no enterrados en párrafos (norma 29).
 4. **Honestidad del estado.** Nunca se presenta como favorable algo no medido, incompleto o no evaluable. Nunca se presenta como incierto algo acreditado (norma 19).
 5. **Accesibilidad.** WCAG 2.2 AA en ambos temas salvo la excepción D7; un solo `h1`; jerarquía de encabezados sin saltos; estados con texto (nunca solo color o icono); diagramas con equivalente textual; anuncios de progreso con `aria-live="polite"` solo cuando cambia algo; foco visible; nada esencial depende de hover; `prefers-reduced-motion` desactiva toda animación.
@@ -162,7 +162,7 @@ Añadir un dato nuevo = añadir un presentador, un componente y una entrada del 
 |---|---|---|
 | `ReportBlock` | Contenedor de bloque: eyebrow, título `h2`, frase «Qué significa», estado del bloque, contenido y pie de detalle técnico. | `section` con `aria-labelledby`. |
 | `StateBadge` | Estado de una medición (vocabulario cerrado §4.4). | Texto siempre visible; icono `aria-hidden`. |
-| `LevelBadge` | Nivel de un resultado: incumplimiento legal acreditado, pendiente de confirmar, hecho medido, pista de revisión. | El rojo `--ds-danger*` solo para «Incumplimiento legal acreditado» (D7). |
+| `LevelBadge` | Nivel de un resultado: incumplimiento legal acreditado, pendiente de confirmar, hecho medido, pista de revisión. | El rojo `--ds-danger*` solo para «Hallazgo jurídico acreditado» (D7). |
 | `PlainExplainer` | Caja «Qué significa» / «Por qué importa». | Solo copy de `copy/`. |
 | `FactCard` | Un hallazgo o hecho: título, nivel, explicación llana, fase, fecha, fuentes y ranura para texto jurídico literal. | El texto jurídico se pasa por la ranura `approvedText` y se pinta sin transformar. |
 | `MetricTile` | Cifra con unidad, etiqueta y estado (recuentos, métricas de rendimiento). | Sin cifra cuando el estado no es «Medido». |
@@ -170,7 +170,7 @@ Añadir un dato nuevo = añadir un presentador, un componente y una entrada del 
 | `PhaseJourney` | Diagrama de las cuatro fases del consentimiento con su estado. | Lista ordenada semántica; el diagrama es decorativo encima de ella. |
 | `StageTrack` | Pasos del análisis en curso con su estado. | `ol`; paso actual con `aria-current="step"`. |
 | `TechnicalDetails` | Plegable `details/summary` para datos técnicos, en lenguaje técnico (D-UI-6). | Cerrado por defecto (D-UI-8). **Nunca** contiene un incumplimiento legal acreditado ni su texto jurídico (norma 19). |
-| `ResponsiveTable` | Tablas de evidencia; en móvil, filas apiladas con etiqueta por celda. | `th scope`, sin desbordamiento a 390 px. |
+| `ResponsiveTable` | Tablas de evidencia; en una columna estrecha (hasta 40rem, sea cual sea el ancho de la ventana), filas apiladas con etiqueta por celda. | `th scope`, sin desbordamiento a 390 px ni palabras partidas. |
 | `Pictogram` | SVG en línea por concepto (cookie, tercero, candado, reloj, escudo…). | `aria-hidden="true"`, 112×72, trazo 2, acento; rojo solo para infracción (regla 6 de T9). |
 
 Implementado (UI-6a): `public-audit-v2/ui/{report-block,state-badge,level-badge,plain-explainer,technical-details}` con una ficha común (`report-chip`, `chip-icon`) y el copy de estados, niveles y encabezados en `public-audit-v2/copy/`. `resolveReportState` traduce estados internos al vocabulario cerrado y devuelve `null` si no lo reconoce. Se añade el token `--ds-danger-ink` (texto de infracción legible en ambos temas) a `_themes.scss`. `TechnicalDetails` rechaza en ejecución el nivel «incumplimiento legal acreditado». `FactCard`, `MetricTile`, `ScoreRing`, `PhaseJourney`, `StageTrack`, `ResponsiveTable` y `Pictogram` llegan en tareas posteriores (UI-6b y bloques).
@@ -211,7 +211,7 @@ Implementado (UI-2): `public-audit-v2/legal-texts/approved-legal-texts.ts` reexp
 
 ### 5.2 Vocabulario
 
-- Tres niveles distintos, nunca mezclados: **incumplimiento legal acreditado** (solo para hallazgos `legal` acreditados y confirmados), **pendiente de confirmar** (candidatos), **hecho medido** (observación sin calificación). Los acreditados no se rebajan a «riesgo», «posible», «señal» ni «susceptible de sanción» (norma 19), y nunca se esconden en un plegable.
+- Tres niveles distintos, nunca mezclados: **hallazgo jurídico acreditado** (solo para hallazgos `legal` acreditados y confirmados), **pendiente de confirmar** (candidatos), **hecho medido** (observación sin calificación). Los acreditados no se rebajan a «riesgo», «posible», «señal» ni «susceptible de sanción» (norma 19), y nunca se esconden en un plegable.
 - Prohibido en todo texto de interfaz nuevo: «ilegal» o «ilegalmente», «vende datos», atribuir a un proveedor un tratamiento no observado, «el proveedor recibió datos» si la petición no se completó, «grave/gravedad» como calificación legal (la severidad es criterio interno), «sanción impuesta».
 - Cuantías: la única cifra económica visible es la que ya contiene `PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1`, una vez. La interfaz no calcula, suma, multiplica ni muestra importes por hallazgo, ni cuantías en los bloques de interés legítimo, prácticas abusivas, diseño del consentimiento o accesibilidad.
 - Accesibilidad (dictamen #9): en ese bloque, prohibidos «accesible» referido al sitio, «cumple», «certificada» y «100 %»; ni sanciones, ni organismos, ni régimen jurídico.
@@ -243,13 +243,13 @@ Desde el 2026-12-24 la lista tiene los cuatro pasos de [`public-audit-v2-progres
 
 ### 6.2 Vista del informe (orden de bloques)
 
-Sin anclas ni índice dentro del informe (D-UI-4). Los bloques van en secuencia; para acortar la vista, el detalle de cada bloque va en `TechnicalDetails` cerrado por defecto (D-UI-8). Lo que nunca se pliega: el veredicto y los incumplimientos legales acreditados con su descargo (norma 19), y el bloque común de «Normativa y procedimiento».
+Sin anclas ni índice dentro del informe (D-UI-4). Los bloques van en secuencia; para acortar la vista, el detalle de cada bloque va en `TechnicalDetails` cerrado por defecto (D-UI-8). Lo que nunca se pliega: el veredicto y los hallazgos jurídicos acreditados con su descargo (norma 19), y el bloque común de «Normativa y procedimiento».
 
 | Orden | Bloque | Datos | Visual |
 |---|---|---|---|
 | 0 | Cabecera del informe | dominio, destino final, fecha, estado | Título, `StateBadge` |
 | 10 | Veredicto | `summaryCode`, `score`, `severityCaps`, recuento por nivel | `ScoreRing` + fichas de recuento. Con `confirmed_legal_violation` no se pinta el título/frase del resumen junto a la nota: decidido por el abogado (dictamen 16, D3), sustituye a la decisión previa UI-9a/UI-10 (T6-1e) |
-| 20 | Incumplimientos legales acreditados | `findings` legales acreditados + descargo | `FactCard` en rojo D7, siempre desplegadas |
+| 20 | Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro | `findings` legales acreditados + descargo | `FactCard` en rojo D7, siempre desplegadas |
 | 30 | Normativa y procedimiento | bloque común literal | Texto literal |
 | 40 | Pendiente de confirmar y pistas de revisión | candidatos, `modelAdvisories` | `FactCard` neutras |
 | 50 | Recorrido del consentimiento | `consentStates`, `observations` | `PhaseJourney` |
@@ -392,6 +392,7 @@ Solo el bloque de veredicto (`report/blocks/verdict-*`). No toca core, API, work
 | Caso | Se pinta |
 |---|---|
 | Informe con `scoreV3` y `score` numérico | La nota es `scoreV3.score` bajo «Evaluación global» (nombre y pie de UI-23 intactos). La nota V2 no se muestra. |
+| Informe con `scoreV3` (con o sin cifra) | El plegable «Cómo se formó la nota» no se pinta: sus penalizaciones son de la rúbrica V2 y no explican la cifra mostrada. |
 | `scoreV3.provisional === true` | Chip «Provisional» junto a la nota; texto breve «Nota calculada con las comprobaciones que se pudieron evaluar.»; plegable (`TechnicalDetails`, cerrado) «Qué significa que la nota sea provisional» con el párrafo ampliado D6; si además `appliedCap !== null`, el segundo párrafo D6. Sin sello. |
 | `appliedCap` 39 o 50 (V3) | En el recuadro «Límites aplicados por hechos acreditados», el literal D3 con ese valor. No se escribe «incumplimiento legal acreditado» junto a la nota. |
 | Informe V2 sin `scoreV3` con tope | El mismo literal D3 con el menor `maximum` de `score.severityCaps` (en V2 solo llegan 39 y 50). Sustituye a la antigua frase «Hay un incumplimiento legal acreditado…». |
@@ -458,15 +459,15 @@ Decidido por el usuario (2026-12-22, opción B). Amplía la decisión 4 de T6-1c
 4. Con destino legal todo sigue igual (T6-1c).
 5. e2e con capturas 390x844 y 1440x900, claro y oscuro, tras pulsar el control con destino técnico (plegable abierto, foco visible), sin desborde horizontal ni peticiones externas.
 
-### T6-1e. Sin «Incumplimiento legal acreditado» junto a la nota global
+### T6-1e. Sin «Hallazgo jurídico acreditado» junto a la nota global
 
 Decidido por el usuario (2026-12-22, opción A) con el fundamento del dictamen 16, D3: no se recomienda usar «incumplimiento legal acreditado» directamente junto a la nota global. Decidido por el abogado (dictamen 16, D3), sustituye a la decisión previa UI-9a/UI-10.
 
 #### Decisiones
 
-1. Con `summaryCode === "confirmed_legal_violation"` el veredicto no pinta el título «Incumplimiento legal acreditado» ni su frase «La evidencia del informe acredita una conducta vinculada a los preceptos legales citados.». El presentador devuelve `summary: null`.
+1. Con `summaryCode === "confirmed_legal_violation"` el veredicto no pinta el título «Hallazgo jurídico acreditado» ni su frase «La evidencia del informe acredita una conducta vinculada a los preceptos legales citados.». El presentador devuelve `summary: null`.
 2. Los otros cuatro resúmenes (`audit_complete`, `audit_incomplete`, `audit_failed`, `accredited_findings`) se pintan como hasta ahora. El copy sigue en core, sin cambios.
-3. Se mantienen, por la norma 19: el bloque de incumplimientos legales acreditados y el recuento por nivel con su ficha «Incumplimiento legal acreditado».
+3. Se mantienen, por la norma 19: el bloque de hallazgos jurídicos acreditados y el recuento por nivel con su ficha «Hallazgo jurídico acreditado».
 4. Separación vertical: la explicación en negrita bajo la nota/plegable de «Provisional» lleva margen superior (`$space-xs`), para que no se peguen cuando falta el resumen.
 
 #### Criterios de aceptación

@@ -50,14 +50,14 @@ El informe se lee de arriba abajo, en bloques, sin índice ni saltos internos. C
 Orden de los bloques:
 
 1. **Cabecera y veredicto.** El dominio, el destino final observado, la fecha y la nota («Evaluación global: N de 100»), con el pie «Resultado basado en las comprobaciones y criterios definidos en la metodología de DesarrolloSeguro.» y el recuento de cuántos hechos hay en cada nivel. Justo debajo de la nota global aparece «Notas por partes»: Privacidad, Cumplimiento legal, Rendimiento, Accesibilidad, Seguridad y Transparencia, cada una con un anillo discontinuo vacío y una etiqueta neutra: «Previsto» en Seguridad y Transparencia (aún sin metodología definida) y «Próximamente» en las otras cuatro. Lleva el subtítulo «Dimensiones previstas para futuras versiones de la evaluación.» y un aviso fijo: «Todavía no calculamos puntuaciones independientes por dimensión. La nota actual se basa únicamente en las comprobaciones disponibles.» No lleva números, no cuenta como «Comprobaciones sin medir» y se muestra igual con o sin nota global. Cuando el informe publica las notas por parte, Privacidad, Cumplimiento legal y Rendimiento muestran su propio anillo con la nota («Privacidad: 85 de 100»); una parte que no corresponde al sitio dice «No aplica» y una que no se pudo medir dice «No evaluada», sin cifra y sin contar como cero. Accesibilidad, Seguridad y Transparencia siguen sin nota. Mientras la publicación de esas notas esté apagada, o si la cifra global se oculta por el aviso de HTTP sin cifrar, se ve el resumen sin cifras descrito arriba.
-2. **Incumplimientos legales acreditados.** Solo aparecen si la evidencia medida demuestra una conducta prohibida. Se muestran siempre desplegados y con su descargo: es un hecho medido, no una resolución sancionadora.
+2. **Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro.** Solo aparecen si la evidencia medida demuestra una conducta prohibida. Se muestran siempre desplegados y con su descargo: es un hecho medido, no una resolución sancionadora.
 3. **Normativa y procedimiento.** El texto legal común, tal cual, una sola vez.
 4. **Pendiente de confirmar y pistas de revisión.** Cosas que se vieron pero que no bastan para afirmar un incumplimiento.
 5. **Qué pasó antes y después de elegir.** El recorrido del aviso de cookies en sus cuatro momentos.
 6. **Qué guarda tu navegador y con quién se conecta.** Cookies, almacenamiento y terceros antes de elegir y, si se pudo, tras rechazar. Detalle en [public-audit-v2-browser-state-view.md](public-audit-v2-browser-state-view.md).
 7. **Datos y destinatarios.** Qué tipos de datos viajan y a quién.
 8. **Opciones de interés legítimo.** Lo que el sitio ofrece al respecto, tal como lo publica el informe.
-9. **Seguridad de la conexión.** Comprobaciones técnicas de la conexión y las cabeceras.
+9. **Seguridad de la conexión.** Comprobaciones técnicas de la conexión y las cabeceras, según lo medido al cargar la página. Que las fases posteriores del consentimiento no se capturen no las deja en «Incompleto»; un fallo en ellas sí.
 10. **Qué pudimos comprobar y qué no.** La cobertura: lo medido, lo no medido y los límites conocidos.
 11. **Cómo se hizo.** Cronología, redirecciones y versiones, en un plegable técnico. Si el informe incluye reconocimiento visual asistido por IA, un descargo breve queda visible antes del plegable y el descargo completo va dentro.
 12. **De dónde sale lo que ves.** Las fuentes, como texto.
@@ -80,7 +80,7 @@ Cada comprobación usa uno de estos rótulos. Ninguno dice que un sitio «cumple
 
 | Nivel | Cómo leerlo |
 | --- | --- |
-| Incumplimiento legal acreditado | La evidencia medida demuestra directamente una conducta prohibida. Es el único nivel que se muestra en rojo. |
+| Hallazgo jurídico acreditado | La evidencia medida demuestra directamente una conducta prohibida. Es el único nivel que se muestra en rojo. |
 | Pendiente de confirmar | Hay indicios, pero falta confirmarlos. No se presentan como incumplimiento. |
 | Hecho medido | Algo observado, sin juicio legal. |
 | Pista de revisión | Una sugerencia para que una persona revise; no es una conclusión. |
@@ -96,7 +96,7 @@ Todo el detalle técnico (tablas de cookies y peticiones, cronología, versiones
 - Si la evidencia no basta para calcularla, el informe dice «Nota no disponible con la evidencia actual» en vez de inventar una cifra. Debajo, la lista «Qué faltó para calcular la nota» nombra cada observación esencial no completada (consentimiento y cabeceras) con su causa en lenguaje llano y, plegado, el detalle técnico.
 - Un incumplimiento legal acreditado **limita la nota máxima posible**. Los límites por severidad aparecen en el veredicto con su explicación; la «Severidad del informe (criterio interno)» es un criterio de la nota, no la calificación legal.
 - Un informe «Terminado con partes sin comprobar» conserva ese estado y los motivos: indica qué faltó, y la nota puede no estar disponible.
-- «Cómo se formó la nota», dentro de un plegable cerrado, detalla qué pesó en el cálculo.
+- «Cómo se formó la nota», dentro de un plegable cerrado, detalla qué pesó en el cálculo de los informes con la metodología anterior. En los informes con la metodología actual no aparece; las notas por parte van junto a la cifra cuando el informe las publica.
 
 ## 4. Historial
 

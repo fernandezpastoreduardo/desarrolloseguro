@@ -16,7 +16,7 @@ type ReportBlockProps = {
   /** Frase llana «Qué significa», de `copy/`. */
   meaning?: string;
   state?: ReportStateId;
-  /** Con «Incumplimiento legal acreditado» el bloque adopta el tono de infracción (D7). */
+  /** Con «Hallazgo jurídico acreditado» el bloque adopta el tono de infracción (D7). */
   level?: ReportLevelId;
   /** Pictograma decorativo (`aria-hidden`), por ejemplo `Pictogram`. */
   pictogram?: ReactNode;

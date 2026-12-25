@@ -13,35 +13,35 @@ describe("accredited legal finding presentation", () => {
 
     const headings = screen.getAllByRole("heading", { level: 3, name: /Cookies de seguimiento antes de elegir/iu });
     expect(headings.map((heading) => heading.textContent)).toEqual([
-      "Incumplimiento legal acreditado: cookies de seguimiento antes de elegir",
+      "Hallazgo jurídico acreditado: cookies de seguimiento antes de elegir",
     ]);
-    expect(screen.queryByText(/Incumplimiento legal acreditado: Incumplimiento legal acreditado/u)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Hallazgo jurídico acreditado: Hallazgo jurídico acreditado/u)).not.toBeInTheDocument();
   });
 
   it("shows precepto, competent authority and action route once, with the common legal block as the only fine notice", () => {
     const { container } = render(<PublicAuditReportFindingsSection report={legalPresentationReport()} />);
 
-    const legal = screen.getByRole("region", { name: "Incumplimientos legales acreditados" });
+    const legal = screen.getByRole("region", { name: "Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro" });
     expect(within(legal).getByText(/Conducta:/u).closest("p")).toHaveTextContent(
       "Conducta: Instalación observada de cookies o almacenamiento de seguimiento antes de cualquier elección de consentimiento.",
     );
-    expect(within(legal).getByText(/Precepto:/u).closest("p")).toHaveTextContent("Precepto: Ley 34/2002 (texto consolidado), art. 38.4.g.");
-    expect(within(legal).getByText(/Clasificación:/u).closest("p")).toHaveTextContent("Clasificación: infracción administrativa.");
-    const provision = within(legal).getByText(/Precepto:/u).closest(".ds-fact__provision")! as HTMLElement;
+    // El informe guarda el artículo de la tipificación (38.4.g); se muestra el requisito, sin calificación ni recálculo.
+    expect(within(legal).getByText(/Requisito indicado:/u, { selector: "b" }).closest("p"))
+      .toHaveTextContent("Requisito indicado: Ley 34/2002 (texto consolidado), art. 22.2.");
+    expect(within(legal).queryByText(/Clasificación:/u)).toBeNull();
+    const provision = within(legal).getByText(/Vía de actuación:/u).closest(".ds-fact__provision")! as HTMLElement;
     expect(within(provision).queryByText(/Calificación legal:/u)).toBeNull();
     expect(within(provision).queryByText(/Organismo competente:/u)).toBeNull();
     expect(within(provision).getByText(/Vía de actuación:/u).closest("p")).toHaveTextContent("De oficio o por denuncia; la denuncia no es requisito.");
     const procedure = screen.getByRole("region", { name: "Normativa y procedimiento" });
     const block = within(procedure).getAllByText(PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1);
     expect(block).toHaveLength(1);
-    expect(block[0]).toHaveTextContent("Multa máxima legal: 30.000 €, conforme al artículo 39.1.c.");
-    expect(block[0]).toHaveTextContent("no se acumula automáticamente con otros hallazgos.");
+    expect(block[0]).toHaveTextContent("La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente.");
     expect(within(legal).queryByText(/Multa máxima prevista:/u)).not.toBeInTheDocument();
     expect(within(legal).queryByText(/Escala económica/u)).not.toBeInTheDocument();
     expect(within(legal).queryByText(/€/u)).not.toBeInTheDocument();
-    expect(container.textContent?.match(/Multa máxima/gu)).toHaveLength(1);
-    expect(container.textContent?.match(/Calificación legal:/gu)).toHaveLength(1);
-    expect(container.textContent?.match(/Organismo competente:/gu)).toHaveLength(1);
+    expect(container.textContent).not.toMatch(
+      /infracción(?! legal)|incumple|multa|calificación legal|organismo competente|38\.4|39\.1|43\.1|30\.000|€/iu);
   });
 
   it("shows the common block once with observation date, methodology versions, legal evidence refs and the rectification route", () => {
@@ -77,7 +77,7 @@ describe("accredited legal finding presentation", () => {
     expect(within(finding).queryByText(/Calificación legal/u)).toBeNull();
     expect(within(finding).queryByText(/Multa/u)).toBeNull();
     expect(within(finding).queryByText(/no se acumula/u)).toBeNull();
-    expect(container.textContent?.match(/no se acumula automáticamente/gu)).toHaveLength(1);
+    expect(container.textContent).not.toMatch(/no se acumula automáticamente/u);
   });
 
   it("keeps the wording contundent: a legal breach, never a signal or a risk", () => {
@@ -116,9 +116,9 @@ describe("accredited legal finding presentation", () => {
   });
 
   it.each([
-    ["tracking_storage_persists_after_reject", "Incumplimiento legal acreditado: almacenamiento de seguimiento sin consentimiento que persiste tras el rechazo",
+    ["tracking_storage_persists_after_reject", "Hallazgo jurídico acreditado: almacenamiento de seguimiento sin consentimiento que persiste tras el rechazo",
       "Dicho almacenamiento continuaba presente después de rechazarlo."],
-    ["tracking_storage_appears_after_reject", "Incumplimiento legal acreditado: instalación de almacenamiento de seguimiento sin consentimiento tras el rechazo",
+    ["tracking_storage_appears_after_reject", "Hallazgo jurídico acreditado: instalación de almacenamiento de seguimiento sin consentimiento tras el rechazo",
       "Después de ejecutar el rechazo del consentimiento se acreditó la instalación"],
   ])("presents the after-reject code %s with its own title, the rejected phase and its conduct", (findingCode, title, explanation) => {
     const report = legalPresentationReport(OBSERVED_AT, {
@@ -128,7 +128,7 @@ describe("accredited legal finding presentation", () => {
     const finding = screen.getByRole("heading", { level: 3, name: title }).closest("li")!;
     expect(within(finding).getByText(explanation, { exact: false })).toBeInTheDocument();
     expect(within(finding).getByText("Fase").closest("div")).toHaveTextContent("Tras rechazar");
-    const legal = screen.getByRole("region", { name: "Incumplimientos legales acreditados" });
+    const legal = screen.getByRole("region", { name: "Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro" });
     expect(within(legal).getByText(/Conducta:/u).closest("p")).toHaveTextContent(
       "Conducta: Cookies o almacenamiento de seguimiento presentes tras rechazar el consentimiento.",
     );
@@ -141,13 +141,13 @@ describe("accredited legal finding presentation", () => {
     render(<PublicAuditReportFindingsSection report={report} />);
     const finding = screen.getByRole("heading", {
       level: 3,
-      name: "Incumplimiento legal acreditado: acceso a identificadores de seguimiento sin consentimiento",
+      name: "Hallazgo jurídico acreditado: acceso a identificadores de seguimiento sin consentimiento",
     }).closest("li")!;
-    expect(within(finding).getByText("Incumplimiento legal acreditado")).toBeInTheDocument();
+    expect(within(finding).getByText("Hallazgo jurídico acreditado")).toBeInTheDocument();
     expect(within(finding).getByText(/Durante la navegación analizada, sin haberse otorgado consentimiento/u)).toBeInTheDocument();
     expect(within(finding).getByText(/Es un hecho medido, no una resolución sancionadora\./u)).toBeInTheDocument();
     expect(screen.queryByText(/Pendiente de confirmar/u)).toBeNull();
-    const legal = screen.getByRole("region", { name: "Incumplimientos legales acreditados" });
+    const legal = screen.getByRole("region", { name: "Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro" });
     expect(within(legal).getByText(/Conducta:/u).closest("p")).toHaveTextContent(
       "Conducta: Acceso a información del equipo terminal y transmisión de un identificador de seguimiento antes de cualquier elección de consentimiento.",
     );
@@ -161,13 +161,13 @@ describe("accredited legal finding presentation", () => {
     render(<PublicAuditReportFindingsSection report={report} />);
     const finding = screen.getByRole("heading", {
       level: 3,
-      name: "Incumplimiento legal acreditado: acceso a identificadores de seguimiento tras rechazar el consentimiento",
+      name: "Hallazgo jurídico acreditado: acceso a identificadores de seguimiento tras rechazar el consentimiento",
     }).closest("li")!;
-    expect(within(finding).getByText("Incumplimiento legal acreditado")).toBeInTheDocument();
+    expect(within(finding).getByText("Hallazgo jurídico acreditado")).toBeInTheDocument();
     expect(within(finding).getByText("Fase").closest("div")).toHaveTextContent("Tras rechazar");
     expect(within(finding).getByText(/Después de rechazar el consentimiento, se acreditó el acceso/u)).toBeInTheDocument();
     expect(screen.queryByText(/Pendiente de confirmar/u)).toBeNull();
-    const legal = screen.getByRole("region", { name: "Incumplimientos legales acreditados" });
+    const legal = screen.getByRole("region", { name: "Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro" });
     expect(within(legal).getByText(/Conducta:/u).closest("p")).toHaveTextContent(
       "Conducta: Acceso a información del equipo terminal y transmisión de un identificador de seguimiento tras rechazar el consentimiento.",
     );
@@ -199,6 +199,6 @@ describe("accredited legal finding presentation", () => {
     );
     expect(within(candidate).getByText(/no se presenta como hecho acreditado/u)).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Normativa y procedimiento" })).toBeNull();
-    expect(container.textContent).not.toMatch(/Multa|LSSI|artículo 22|Incumplimiento legal acreditado|alpha-ads|hmac|fingerprint/iu);
+    expect(container.textContent).not.toMatch(/Multa|LSSI|artículo 22|Hallazgo jurídico acreditado|alpha-ads|hmac|fingerprint/iu);
   });
 });

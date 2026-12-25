@@ -19,7 +19,7 @@ export interface ResponsiveTableProps {
 }
 
 /**
- * Tabla que en pantallas estrechas apila cada fila: cada celda muestra su nombre de columna delante (`data-label`),
+ * Tabla que en una columna estrecha apila cada fila: cada celda muestra su nombre de columna delante (`data-label`),
  * así nada se desborda a 390 px. En ancho normal es una tabla corriente.
  */
 export function ResponsiveTable({ caption, columns, rows }: ResponsiveTableProps) {

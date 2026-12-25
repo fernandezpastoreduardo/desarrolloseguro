@@ -157,6 +157,16 @@ describe("PublicAuditReportBrowserStateSection after rejecting (phase rejected)"
     expect(within(table).getAllByRole("row")).toHaveLength(3);
   });
 
+  it("keeps the date but not the passive-observation conditions, which deny the reject click that this phase made", () => {
+    render(<PublicAuditReportBrowserStateSection evidence={evidenceWithRejected("two")} phase="rejected" />);
+
+    const section = screen.getByRole("region", { name: /Qué guarda tu navegador y con quién se conecta/u });
+    expect(section).toHaveTextContent("con un único clic en el control de rechazo");
+    expect(within(section).getByText(/Fecha de observación:/u)).toBeInTheDocument();
+    expect(section).not.toHaveTextContent("No se interactuó con el aviso de cookies");
+    expect(within(section).queryByText(/Condiciones de medición:/u)).toBeNull();
+  });
+
   it("gives the two phase regions distinct accessible names", () => {
     const evidence = evidenceWithRejected("two");
     const { container } = render(<>

@@ -131,7 +131,34 @@ Cada hallazgo legal de la regla A muestra, junto a su calificación:
 
 Si el `observedAt` no se encuentra en la evidencia citada, el descargo lo indica expresamente («Fecha de observación no disponible»). No se usa una fecha por defecto.
 
-La sección «Cookies, almacenamiento y terceros antes de elegir» muestra las mismas condiciones de medición y la fecha de observación.
+La sección «Cookies, almacenamiento y terceros antes de elegir» muestra las mismas condiciones de medición y la fecha de observación. La sección del estado observado tras rechazar muestra la fecha, pero no estas condiciones: niegan haber interactuado con el aviso y en esa fase hubo un clic de rechazo.
+
+### Textos aprobados tras rechazar y del bloque (dictamen 39, 2026-12-24)
+
+En las tarjetas de la fase `rejected` (hallazgos y candidatos legales), «No se interactuó con el aviso de cookies.» se sustituye por uno de estos literales; la primera frase de las condiciones se conserva:
+
+| Caso | Literal |
+| --- | --- |
+| `tracking_storage_appears_after_reject` con nombre observado en las filas citadas de la fase `rejected` | «Después de seleccionar «Rechazar», se observó la instalación o transmisión de [tecnología o identificador] durante el periodo de comprobación.» El marcador se rellena solo con los nombres de cookie o clave del informe. |
+| Cualquier otro hallazgo acreditado, o instalación sin nombre (incluidos `persists`, que ya existía antes, y `tracking_identifier_after_reject`, cuyo identificador no se publica) | «Después de que el robot seleccionara «Rechazar», se observó el comportamiento indicado en este hallazgo durante el periodo de comprobación.» |
+| Candidato legal (finalidad o titular sin confirmar) | «La observación describe el comportamiento detectado después del rechazo y no determina por sí sola la finalidad jurídica de la tecnología observada.» |
+
+Bloque: «Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro», con la explicación «La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente.». Cada tarjeta acreditada empieza con «Se ha acreditado un hecho incompatible con el requisito indicado en este informe.». El rótulo de nivel es «Hallazgo jurídico acreditado» y el del recuento «Hallazgos jurídicos acreditados» (derivados del recuento aprobado «3 hallazgos jurídicos acreditados»).
+
+Informes ya publicados: el informe guarda códigos, no textos; el web resuelve el copy vigente al mostrarlo, así que los informes antiguos se ven con los textos aprobados. No se recalculan ni se reescriben datos.
+
+### Sin calificación administrativa ni gravedad sancionadora (dictamen 39, p.2)
+
+Decidido por el abogado, sustituye a la decisión previa (2026-12-16 y norma 19 de `AGENTS.md`). Fuente: [`legal-dictamen-39.md`](legal-dictamen-39.md), p.2. Sustituye a los apartados de esta especificación que piden calificación («infracción leve»), tipificación, multa u organismo sancionador en los textos publicados de V2:
+
+- Las descripciones citan el artículo como requisito: «Requisito indicado: artículo 22.2 de la LSSI.».
+- El bloque común empieza con «La evidencia conservada permite describir un hecho concreto y relacionarlo con el requisito jurídico indicado. La calificación administrativa definitiva corresponde, en su caso, a la autoridad competente.» y conserva la frase de severidad interna y la de aplicabilidad de la legislación española.
+- Ausencia de aviso: los párrafos de calificación y sanción del dictamen #10 se sustituyen por ese literal; «Información insuficiente…» también.
+- La tarjeta muestra «Requisito indicado: [norma], art. 22.2.», sin «Clasificación» ni condiciones de cuantía.
+- Informes anteriores: conservan sus datos (38.4.g, importes) y los parsers los aceptan; se presentan con el texto nuevo, sin recalcular.
+- Se mantienen: «Observación pasiva…», «Sin incumplimiento observado» y «no cuentan como infracción».
+
+Criterios: (a) ningún texto de hallazgo acreditado de V2 contiene «infracción», «incumple», «multa», «sanción», 38.4.g, 39.1.c, 43.1 ni importes; (b) un informe con consecuencia 38.4.g muestra el requisito 22.2.
 
 ### Presentación del bloque común (2026-12-18)
 

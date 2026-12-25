@@ -16,7 +16,7 @@ type FactCardProps = {
 
 /**
  * Un hallazgo o hecho: nivel, título y contenido. El texto jurídico aprobado se pasa como `children` y se pinta sin
- * transformar. Con «Incumplimiento legal acreditado» la tarjeta adopta el tono de infracción (D7).
+ * transformar. Con «Hallazgo jurídico acreditado» la tarjeta adopta el tono de infracción (D7).
  */
 export function FactCard({ id, level, heading, phase, children }: FactCardProps) {
   return (
