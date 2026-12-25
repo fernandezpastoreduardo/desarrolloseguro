@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { E2E_ORIGIN } from "./support/e2e-origin.js";
+import { serveStaticSite } from "./support/static-site.js";
 
 // Recorrido de la home estática: formulario → /app/?url=<valor> → el portal consulta ese dominio.
 // La home la publica el globalSetup (home-static-global-setup.mjs) en test-results/home-e2e;
@@ -10,7 +11,6 @@ const FIELD_NAME = "Dirección de la web a analizar";
 const FINAL_FIELD_NAME = "Dirección de tu web para escanearla";
 const FINAL_SEARCH_NAME = "Analizar una web desde la llamada final";
 const PORTAL_FIELD_NAME = "URL HTTPS que quieres auditar";
-const HOME_BUILD_DIRECTORY = "home-e2e";
 
 // Hay dos formularios con el mismo botón: cada uno se localiza por su landmark search con nombre exacto.
 function heroSearch(page: Page) {
@@ -21,28 +21,10 @@ function finalSearch(page: Page) {
   return page.getByRole("search", { name: FINAL_SEARCH_NAME, exact: true });
 }
 
-async function serveStaticHome(page: Page) {
-  const buildRoot = `${test.info().project.outputDir}/${HOME_BUILD_DIRECTORY}`;
-  await page.context().addCookies([{
-    name: "ds-first-entry-notice-dismissed",
-    value: "1",
-    url: `${ORIGIN}/`,
-    sameSite: "Lax",
-  }]);
-  await page.route(`${ORIGIN}/desarrollo-seguro/**`, async (route) => {
-    const pathname = new URL(route.request().url()).pathname;
-    await route.fulfill({ path: `${buildRoot}${pathname.endsWith("/") ? `${pathname}index.html` : pathname}` });
-  });
-  await page.route("**/app/assets/site-*.css", async (route) => {
-    const pathname = new URL(route.request().url()).pathname;
-    await route.fulfill({ path: `${buildRoot}/assets/${pathname.slice(pathname.lastIndexOf("/") + 1)}` });
-  });
-}
-
 async function openHome(browser: Browser, reducedMotion: "reduce" | "no-preference" = "no-preference") {
   const context = await browser.newContext({ reducedMotion });
   const page = await context.newPage();
-  await serveStaticHome(page);
+  await serveStaticSite(page);
   await page.goto(HOME_URL);
   await expect(page.getByRole("textbox", { name: FIELD_NAME })).toBeVisible();
   return { context, page };

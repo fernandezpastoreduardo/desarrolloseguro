@@ -43,7 +43,9 @@ un SVG local con solo el isotipo y el nombre a su derecha: «Desarrollo» en el
 negro del isotipo y «Seguro» en su turquesa oscuro. El mismo formato aparece en
 el encabezado y el pie, en escritorio y móvil. En escritorio los enlaces del
 menú se alinean a la derecha; en móvil se ocultan junto con la acción del
-encabezado y quedan el logo y el botón de menú. El menú móvil ocupa la pantalla,
+encabezado y quedan el logo y el botón de menú. En pantallas muy estrechas
+(320 px) el nombre se parte en dos líneas, «Desarrollo» y «Seguro», para que la
+cabecera no desborde. El menú móvil ocupa la pantalla,
 usa fondo blanco y se cierra con su aspa. Los contenedores principales dejan
 12 px de margen interior a cada lado en móvil.
 

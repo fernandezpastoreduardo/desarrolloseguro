@@ -485,3 +485,9 @@ Alcance pendiente de diseñar:
 - **Sin códigos internos:** no mostrar al usuario códigos como `lease_expired`.
 
 Decisión provisional (2026-12-24): con el worker vivo, 5 minutos sin avanzar es fallo y el reintento es manual (un worker caído o un despliegue se reintentan solos); hecho en `agentic-guidelines/desarrollo-seguro/public-audit-v2-stalled-job.md`. Texto ERR-1 resuelto (dictamen n.º 33). Pendiente: el sondeo de estado.
+
+## Desbordamiento a 320 px por la cabecera: comprobación por restaurar
+
+Corregido (`e2e/public-header-narrow.spec.ts`). En `origin/main` `54be2b67`, a 320 px `/app/` medía 355 px, `/app/v2/` 352 px y las páginas estáticas 344 px: la marca (`flex: 0 0 auto`, nombre con `white-space: nowrap`), `gap: 16px 32px` y el botón de menú de 48 px sumaban más que la cabecera.
+
+Pendiente al integrarse junto con `nodo/AMT-V1`: restaurar la comprobación `scrollWidth === innerWidth` a 320 px, retirada del test `the hero footnote stays readable below the search card at 320px` (`apps/desarrollo-seguro/web/e2e/portal-hero-footnote.spec.ts`). Ese test no está todavía en `origin/main`.

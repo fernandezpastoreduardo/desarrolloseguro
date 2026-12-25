@@ -376,6 +376,25 @@
   }
 }
 
+// Si no caben marca y botón de menú (320px), el nombre pasa a dos líneas; el isotipo no encoge.
+@media (max-width: t.$chrome-narrow-max) {
+  .ds-public-shell-header {
+    column-gap: t.$chrome-narrow-gap;
+  }
+
+  .ds-public-shell-header .ds-public-shell-brand {
+    flex-shrink: 1;
+  }
+
+  .ds-public-shell-header .ds-public-shell-brand__isotype {
+    flex: none;
+  }
+
+  .ds-public-shell-header .ds-public-shell-brand__wordmark {
+    flex-wrap: wrap;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ds-public-shell-header__nav a,
   .ds-public-shell-header .ds-public-shell-header__theme,

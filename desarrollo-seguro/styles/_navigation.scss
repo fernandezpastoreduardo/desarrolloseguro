@@ -448,6 +448,25 @@
   }
 }
 
+// Si no caben marca y botón de menú (320px), el nombre pasa a dos líneas; el isotipo no encoge.
+@media (max-width: t.$chrome-narrow-max) {
+  html.has-mobile-navigation .site-header {
+    column-gap: t.$chrome-narrow-gap;
+  }
+
+  html.has-mobile-navigation .site-header .brand {
+    flex-shrink: 1;
+  }
+
+  html.has-mobile-navigation .site-header .brand-isotype {
+    flex: none;
+  }
+
+  html.has-mobile-navigation .site-header .brand-wordmark {
+    flex-wrap: wrap;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .main-nav a,
   .theme-toggle,
