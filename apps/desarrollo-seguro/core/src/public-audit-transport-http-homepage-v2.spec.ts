@@ -34,6 +34,18 @@ describe("parseTransportHttpHomepageEvidenceV2", () => {
     expect(() => parseTransportHttpHomepageEvidenceV2(fact("a", changes))).toThrow("public_audit_transport_http_homepage_evidence_invalid");
   });
 
+  it("accepts the redirect mark only on a 3xx answer", () => {
+    expect(parseTransportHttpHomepageEvidenceV2(fact("a", { statusCode: 301, redirectsToHttps: true })))
+      .toEqual(fact("a", { statusCode: 301, redirectsToHttps: true }));
+    for (const changes of [{ redirectsToHttps: true }, { statusCode: 301, redirectsToHttps: false }, { statusCode: 404, redirectsToHttps: true }]) {
+      expect(() => parseTransportHttpHomepageEvidenceV2(fact("a", changes))).toThrow("public_audit_transport_http_homepage_evidence_invalid");
+    }
+  });
+
+  it("a redirect row never proves plain-http content (no finding)", () => {
+    expect(evaluatePublicAuditHttpsMissingFindingV2([parsed("a", { statusCode: 301, redirectsToHttps: true })], FINDING_ID)).toBeNull();
+  });
+
   it("rejects a missing field instead of defaulting it", () => {
     const rest: Record<string, unknown> = { ...fact("a") };
     delete rest.statusCode;

@@ -4,6 +4,7 @@ import {
   PublicAuditV2BrowserRunFailedError,
   parsePublicAuditV2BrowserRunInputText,
   serializePublicAuditV2BrowserRunFailure,
+  serializePublicAuditV2AccessibilityRunOutput,
   serializePublicAuditV2BrowserRunOutput,
   serializePublicAuditV2PerformanceRunOutput,
   type PublicAuditV2BrowserRunFailureCode,
@@ -94,6 +95,13 @@ export async function answerPublicAuditV2BrowserRequest(
         { requestId: input.requestId },
       );
     }
+    if (input.accessibility === true) {
+      if (!Array.isArray(result)) throw new PublicAuditV2BrowserContractError("output", ["output_shape_invalid"]);
+      return serializePublicAuditV2AccessibilityRunOutput(
+        { protocolVersion: 1, requestId: input.requestId, accessibilityMeasurements: result },
+        { requestId: input.requestId },
+      );
+    }
     if (Array.isArray(result)) throw new PublicAuditV2BrowserContractError("output", ["output_shape_invalid"]);
     return serializePublicAuditV2BrowserRunOutput(
       { protocolVersion: 1, requestId: input.requestId, observation: result },
@@ -104,6 +112,8 @@ export async function answerPublicAuditV2BrowserRequest(
         cookieless: input.cookieless === true,
         legitimateInterestOptions: input.legitimateInterestOptions === true,
         consentStage: input.consentStage === true,
+        visualEvidence: input.visualEvidence === true,
+        transparency: input.transparency === true,
       },
     );
   } catch (error) {

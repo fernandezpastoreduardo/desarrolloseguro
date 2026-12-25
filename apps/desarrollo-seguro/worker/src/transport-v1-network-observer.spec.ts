@@ -157,6 +157,8 @@ describe("createTransportV1NetworkObserver", () => {
         frameProtection: true,
         referrerPolicy: true,
         csp: true,
+        headersResponseHostname: HOSTNAME,
+        headersResponseStatusCode: 200,
       },
       requestsCount: 1,
       bytesCount: 0,

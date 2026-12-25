@@ -106,6 +106,7 @@ export const POSTGRES_INTEGRATION_STEPS = [
       "src/transport-v1-postgres.integration.postgres.spec.ts",
       "src/internal-audit-postgres.integration.postgres.spec.ts",
       "src/scan-job-processor.postgres.spec.ts",
+      "src/scan-classic-evidence.postgres.spec.ts",
     ),
   },
   {
@@ -162,6 +163,14 @@ export const POSTGRES_INTEGRATION_STEPS = [
       persistenceFilter,
       "vitest.postgres.config.ts",
       "src/public-audit-stale-domain-purge.postgres.spec.ts",
+    ),
+  },
+  {
+    name: "public audit visual evidence PostgreSQL (migración 105)",
+    args: vitest(
+      "@desarrolloseguro/worker",
+      "vitest.postgres.config.ts",
+      "src/public-audit-visual-evidence.postgres.spec.ts",
     ),
   },
 ];

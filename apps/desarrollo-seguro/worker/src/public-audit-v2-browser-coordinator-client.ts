@@ -1,8 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { parseScanTargetUrl, PRIVACY_BROWSER_BUDGET, type PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core";
+import {
+  parseScanTargetUrl,
+  PRIVACY_BROWSER_BUDGET,
+  type PublicAuditAccessibilityMeasurementV1,
+  type PublicAuditPerformanceMeasurementV1,
+} from "@desarrolloseguro/core";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
+import { ACCESSIBILITY_STAGE_BUDGET } from "./public-audit-v2-accessibility-budget.js";
 import {
   PublicAuditV2BrowserRunFailedError,
+  parsePublicAuditV2AccessibilityRunOutputText,
   parsePublicAuditV2BrowserRunOutputText,
   parsePublicAuditV2PerformanceRunOutputText,
   readPublicAuditV2BrowserRunFailureText,
@@ -34,6 +41,9 @@ export type PublicAuditV2BrowserObserveOptions = {
   legitimateInterestOptions?: boolean;
   /** Pide la captura previa a elegir de la etapa de consentimiento (T2b, tarea 2). `false` o ausente no cambia la entrada. */
   consentStage?: boolean;
+  /** Pide los recortes de una carga sin aviso; solo con `consentStage`. */
+  visualEvidence?: boolean;
+  transparency?: boolean;
   /** Recibe el progreso en curso de la observación (E-2), ya validado frente a esta petición. Ausente = no se pide progreso. */
   onPhase?: (event: PublicAuditV2BrowserPhaseEvent) => void;
 };
@@ -57,7 +67,19 @@ export type PublicAuditV2BrowserCoordinatorClient = {
     signal: AbortSignal,
     options?: PublicAuditV2PerformanceRequestOptions,
   ): Promise<PublicAuditPerformanceMeasurementV1[]>;
+  /**
+   * Medición de accesibilidad (ACC1): una ejecución aparte con entrada `accessibility` y el presupuesto de la etapa.
+   * Devuelve una fila por perfil. Un fallo del coordinador lanza `PublicAuditV2BrowserRunFailedError`.
+   */
+  measureAccessibility(
+    targetUrl: string,
+    signal: AbortSignal,
+    options?: PublicAuditV2AccessibilityRequestOptions,
+  ): Promise<PublicAuditAccessibilityMeasurementV1[]>;
 };
+
+/** Opciones de la medición de accesibilidad: solo el identificador del trabajo. */
+export type PublicAuditV2AccessibilityRequestOptions = { jobId?: string };
 
 /**
  * Cliente del contrato W3/W4: construye la entrada con el presupuesto máximo de V1, la envía por el transporte
@@ -76,6 +98,8 @@ export function createPublicAuditV2BrowserCoordinatorClient(
       const cookieless = observeOptions?.cookieless === true;
       const legitimateInterestOptions = observeOptions?.legitimateInterestOptions === true;
       const consentStage = observeOptions?.consentStage === true;
+      const visualEvidence = observeOptions?.visualEvidence === true;
+      const transparency = observeOptions?.transparency === true;
       const line = serializePublicAuditV2BrowserRunInput({
         protocolVersion: 1,
         requestId,
@@ -90,6 +114,8 @@ export function createPublicAuditV2BrowserCoordinatorClient(
         ...(cookieless ? { cookieless: true as const } : {}),
         ...(legitimateInterestOptions ? { legitimateInterestOptions: true as const } : {}),
         ...(consentStage ? { consentStage: true as const } : {}),
+        ...(visualEvidence ? { visualEvidence: true as const } : {}),
+        ...(transparency ? { transparency: true as const } : {}),
       });
       const onPhase = observeOptions?.onPhase;
       // Las líneas de progreso siempre se validan frente a la petición; sin receptor se descartan. Si no, quedarían en la
@@ -102,7 +128,7 @@ export function createPublicAuditV2BrowserCoordinatorClient(
       const failureCodes = readPublicAuditV2BrowserRunFailureText(text);
       if (failureCodes !== null) throw new PublicAuditV2BrowserRunFailedError(failureCodes);
       return parsePublicAuditV2BrowserRunOutputText(text, {
-        requestId, targetUrl: canonicalUrl, afterReject, cookieless, legitimateInterestOptions, consentStage,
+        requestId, targetUrl: canonicalUrl, afterReject, cookieless, legitimateInterestOptions, consentStage, visualEvidence, transparency,
       }).observation;
     },
     async measurePerformance(targetUrl, signal, performanceOptions) {
@@ -124,6 +150,22 @@ export function createPublicAuditV2BrowserCoordinatorClient(
       const failureCodes = readPublicAuditV2BrowserRunFailureText(text);
       if (failureCodes !== null) throw new PublicAuditV2BrowserRunFailedError(failureCodes);
       return parsePublicAuditV2PerformanceRunOutputText(text, { requestId }).performanceMeasurements;
+    },
+    async measureAccessibility(targetUrl, signal, accessibilityOptions) {
+      const canonicalUrl = parseScanTargetUrl(targetUrl).targetUrl;
+      const requestId = createRequestId();
+      const line = serializePublicAuditV2BrowserRunInput({
+        protocolVersion: 1,
+        requestId,
+        ...(accessibilityOptions?.jobId === undefined ? {} : { jobId: accessibilityOptions.jobId }),
+        targetUrl: canonicalUrl,
+        budget: { ...ACCESSIBILITY_STAGE_BUDGET },
+        accessibility: true as const,
+      });
+      const text = await options.exchange(line, signal);
+      const failureCodes = readPublicAuditV2BrowserRunFailureText(text);
+      if (failureCodes !== null) throw new PublicAuditV2BrowserRunFailedError(failureCodes);
+      return parsePublicAuditV2AccessibilityRunOutputText(text, { requestId }).accessibilityMeasurements;
     },
   };
 }

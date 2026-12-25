@@ -2,13 +2,12 @@
 
 ## Alcance
 
-El laboratorio Lighthouse mide, en escritorio y móvil, once objetivos del bundle de producción construido en el target Docker `development-security-lighthouse` (basado en la imagen Playwright ya utilizada por el proyecto):
+El laboratorio Lighthouse mide, en escritorio y móvil, diez objetivos del bundle de producción construido en el target Docker `development-security-lighthouse` (basado en la imagen Playwright ya utilizada por el proyecto):
 
 | Objetivo | Ruta | Puerta |
 |---|---|---|
 | `portal` | `/app/` | Bloqueante (umbrales y red). |
 | `v2` | `/app/v2/` | Bloqueante (umbrales y red). |
-| `v2-history` | `/app/v2/?view=history` | Bloqueante (umbrales y red); vista «Consultar historial» sin dominio, no necesita API. |
 | `v2-report` | `/app/v2/?audit-report=<id>&audit-host=example.org` | Bloqueante desde UI-21 (la excepción informativa de 2026-12-19 terminó); informe V2 con fixture de API. |
 | `v2-progress` | `/app/v2/?audit-job=<id>&audit-host=example.org` | Bloqueante; vista de progreso con fixture de API. |
 | `home` | `/desarrollo-seguro/` | Bloqueante desde T10 (umbrales y red). |
@@ -23,6 +22,8 @@ Las páginas estáticas se miden con una página representativa por plantilla (T
 página representativa.
 
 El bundle se construye en la imagen de desarrollo Alpine; el runner de navegador sirve esos mismos archivos desde un servidor estático Node por HTTPS local. El servidor sirve `/app/` con respaldo a su `index.html` y `/desarrollo-seguro/` sin respaldo (una ruta inexistente responde 404). Genera un certificado efímero con SAN para la dirección local y permite a Chromium ignorar únicamente el error de confianza de ese certificado de prueba. No se desactiva la comprobación HTTPS en el producto ni en otros destinos. La ejecución usa una red sin salida externa y no transmite informes a servicios externos. SEO se calcula y se informa, pero su puntuación no bloquea cambios de Desarrollo Seguro mientras la aplicación conserve `noindex`.
+
+El objetivo `v2-history` se retiró el 25/12/2026 junto con la vista de historial; las mediciones anteriores que lo citan son de esa vista.
 
 ## Fixtures de API (informe y progreso)
 
@@ -105,7 +106,7 @@ La CSP generada por `build-public-site-assets.mjs` usa hashes y `'strict-dynamic
 
 **Decisión de puerta (UI-21).**
 
-- `v2-history`, `v2-progress` y `/app/` siguen **bloqueantes**.
+- `v2-progress` y `/app/` siguen **bloqueantes**.
 - `v2-report` es **bloqueante** (20 de 20 ejecuciones móviles de `v2-progress` y `v2-report` con al menos 96 en Rendimiento, Accesibilidad y Buenas prácticas). La puerta de red sigue bloqueando.
 
 ## Informes JSON como diagnóstico (norma 23)
@@ -120,6 +121,13 @@ La CSP generada por `build-public-site-assets.mjs` usa hashes y `'strict-dynamic
 
 El informe V2 (`v2-report`) se mide con la cadena HTML, guion de arranque, paquete de entrada, paquete del informe y sus hojas de estilo. Cada chunk JS o CSS extra en esa cadena es una petición más y baja el LCP móvil (1-2 puntos de margen). Por eso un módulo compartido por paquetes diferidos debe vivir en el paquete de entrada (ver `href-https-defense.md`, regla 6). `pnpm build` falla si aparece un chunk de `safe-url` menor de 1 KiB (`check-app-chunks.mjs`). Antes de abrir PR con cambios de bundle, compárese la lista de `dist/assets` con la de la última línea base: no debe aparecer ningún chunk nuevo en la cadena del informe.
 
+## Bloques del informe diferidos (LHREP, 2026-12-25)
+
+- El paquete del informe contiene el validador del contrato y el veredicto. Los bloques que van debajo (`report-block-registry`) forman otro paquete, que se pide después del primer pintado (dos fotogramas) y se revela de uno en uno, en tareas separadas. No se precarga desde el guion de arranque.
+- El contenido y el orden finales son los mismos que pintando todo de una vez (`public-audit-report-deferred.spec.tsx`). Mientras faltan bloques, el contenedor lleva `aria-busy` y reserva una pantalla, así que el pie no se desplaza.
+- Si el paquete de los bloques no carga, el informe lo dice y ofrece volver a cargarlo.
+- Efecto medido (imagen de CI `v1.65.0-noble`, Chromium 1254, `--network none`): baja el TBT móvil de `v2-report`; no cambia de forma apreciable el LCP, que depende de cuándo se piden los datos.
+
 ## Interruptor de las páginas estáticas (D10)
 
 - Variable de entorno `LIGHTHOUSE_STATIC_GATE` que controla los objetivos de `/desarrollo-seguro/`:
@@ -133,7 +141,7 @@ El informe V2 (`v2-report`) se mide con la cadena HTML, guion de arranque, paque
 
 ## Criterios de aceptación
 
-- En móvil y escritorio, Rendimiento, Accesibilidad y Buenas prácticas de `/app/`, `/app/v2/`, `v2-history`, `v2-progress` y `v2-report` obtienen al menos 96 (bloqueante).
+- En móvil y escritorio, Rendimiento, Accesibilidad y Buenas prácticas de `/app/`, `/app/v2/`, `v2-progress` y `v2-report` obtienen al menos 96 (bloqueante).
 - En las páginas estáticas medidas, esas mismas categorías obtienen al menos 96 en móvil y escritorio (bloqueante). En cada categoría por debajo de 96 se imprimen sus auditorías fallidas (id y título) como causa probable.
 - Antes de activar el gate se midió tres veces: la variación previa de la home móvil (83/98) se debía a un CLS de 0,34 causado por la cabecera, que se pintaba desplegada hasta que `navigation.js` (diferido) la plegaba, y por el logo del aviso sin dimensiones. `navigation-capability.js` marca la capacidad en `<head>` antes del primer pintado y el logo declara su tamaño intrínseco.
 - La categoría SEO se incluye en el informe y se muestra como dato informativo; cualquier puntuación es válida para la puerta mientras `/app/` esté marcada `noindex`.

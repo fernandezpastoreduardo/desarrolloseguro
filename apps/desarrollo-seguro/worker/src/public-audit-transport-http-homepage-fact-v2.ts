@@ -13,6 +13,21 @@ export function buildTransportHttpHomepageFactV2(input: {
 }): TransportHttpHomepageEvidenceV2[] {
   const row = input.baseline.observations.find((observation) => observation.controlId === "DS-HTTP-01");
   const evidence = row?.evidence;
+  if (row?.status === "observed" && evidence?.finalScheme === "https" && evidence.redirectedToHttps === true &&
+      typeof evidence.upgradeStatusCode === "number" && evidence.upgradeStatusCode >= 300 && evidence.upgradeStatusCode <= 399) {
+    // La portada por http:// redirigió a https: se publica su primera respuesta, marcada como redirección (control C3).
+    return [parseTransportHttpHomepageEvidenceV2({
+      kind: "transport_http_homepage",
+      evidenceRef: input.evidenceRef,
+      hostname: input.baseline.hostname,
+      phase: "before_consent",
+      checkpoint: "initial",
+      observedAt: input.observedAt,
+      scheme: "http",
+      statusCode: evidence.upgradeStatusCode,
+      redirectsToHttps: true,
+    })];
+  }
   if (row?.status !== "observed" || evidence?.finalScheme !== "http" || typeof evidence.statusCode !== "number") return [];
   return [parseTransportHttpHomepageEvidenceV2({
     kind: "transport_http_homepage",

@@ -110,3 +110,18 @@ describe("Nota V3 en el veredicto (dictamen 16)", () => {
     expect(selectVerdict(publicAuditReportV2Fixture("complete")).capValue).toBeNull();
   });
 });
+
+describe("distintivo de estado con nota provisional (informe real talentoypersonas)", () => {
+  afterEach(cleanup);
+
+  it("un informe completo con nota provisional no dice solo «Completo»", () => {
+    render(<PublicAuditReportView report={reportWithScoreV3({ score: 50, provisional: true })} />);
+    expect(screen.getByText("Completo, nota provisional")).toBeInTheDocument();
+    expect(screen.queryByText("Completo")).not.toBeInTheDocument();
+  });
+
+  it("un informe completo con nota definitiva sigue diciendo «Completo»", () => {
+    render(<PublicAuditReportView report={reportWithScoreV3({ score: 90 })} />);
+    expect(screen.getByText("Completo")).toBeInTheDocument();
+  });
+});

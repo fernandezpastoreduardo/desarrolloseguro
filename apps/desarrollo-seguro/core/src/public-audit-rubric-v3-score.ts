@@ -76,7 +76,10 @@ export type ScoreResult = {
   /** Porcentaje (0-100) del peso base de las dimensiones evaluadas; «no aplica» cuenta como evaluada. */
   readonly coverage: number;
   readonly completeness: "complete" | "partial";
-  /** Nota puntuada con comprobaciones indeterminadas: se rotula «provisional». */
+  /**
+   * Nota puntuada con comprobaciones indeterminadas o con una dimensión «no evaluada» (dictamen 37 punto 8): se rotula
+   * «provisional» y no tiene sello.
+   */
   readonly provisional: boolean;
   /** true solo si la nota existe, la evaluación es completa y todas las dimensiones están evaluadas. */
   readonly sealAllowed: boolean;

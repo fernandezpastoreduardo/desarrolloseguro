@@ -1,23 +1,22 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { HOSTNAME_PERCENT_ENCODING_MESSAGE, HOSTNAME_RESERVED_SUFFIX_MESSAGE, normalizePublicAuditHostname } from "@desarrolloseguro/core/public-audit-hostname";
+import { HOSTNAME_PERCENT_ENCODING_MESSAGE, HOSTNAME_RESERVED_SUFFIX_MESSAGE } from "@desarrolloseguro/core/public-audit-hostname";
 import {
   PublicAuditV2ReadApiError,
   publicAuditV2ReadApi,
-  type PublicAuditV2HistoryEntry,
   type PublicAuditV2ReadApi as PublicAuditV2ReadClient,
 } from "./public-audit-v2-api.js";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { loadPublicAuditReportChunk, type PublicAuditReportChunk } from "./report/load-report-chunk.js";
 import { PublicAuditV2Frame } from "./public-audit-v2-frame.js";
 import {
-  buildHistoryHref,
+  buildEntryHref,
   buildReportHref,
   isPublicAuditV2Uuid,
   parsePublicAuditV2JobTarget,
+  PUBLIC_AUDIT_V2_ROUTE,
   readPublicAuditV2Route,
   type PublicAuditV2Route,
 } from "./public-audit-v2-routes.js";
-import { PublicAuditV2HistoryView, type HistoryViewState } from "./public-audit-v2-history-view.js";
 import { PublicAuditV2RequestView } from "./public-audit-v2-request-view.js";
 import type { PublicAuditV2RequestApi } from "./public-audit-v2-admission-submit.js";
 import { PublicAuditV2ProgressPage } from "./progress/progress-page.js";
@@ -27,22 +26,18 @@ import "./public-audit-v2-page.scss";
 type PageState =
   | { kind: "idle" }
   | { kind: "progress" }
-  | { kind: "history-loading"; hostname: string }
-  | { kind: "history-ready"; hostname: string; entries: PublicAuditV2HistoryEntry[] }
-  | { kind: "history-error"; message: string }
   | { kind: "report-loading" }
   | { kind: "report-ready"; report: PublicAuditPublishedReportV2; ReportView: PublicAuditReportChunk["PublicAuditReportView"] }
   | { kind: "report-error"; message: string; transient: boolean };
 
 export const REUSED_REPORT_NOTICE = "Este resultado corresponde a un informe ya existente. No se inicia un análisis nuevo con esta consulta.";
 
-export type PublicAuditV2ReadApi = Pick<PublicAuditV2ReadClient, "loadHistory" | "loadReport">;
+export type PublicAuditV2ReadApi = Pick<PublicAuditV2ReadClient, "loadReport">;
 
 export type PublicAuditV2AdmissionClient = PublicAuditV2RequestApi & PublicAuditV2JobLoader;
 
 export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: { api?: PublicAuditV2ReadApi; admissionApi?: PublicAuditV2AdmissionClient }) {
   const [route, setRoute] = useState(readRoute);
-  const [hostname, setHostname] = useState(route.hostname ?? "");
   const [state, setState] = useState<PageState>(() => initialState(route));
 
   const [automatic, setAutomatic] = useState(false);
@@ -52,7 +47,7 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
     window.history.replaceState({}, "", buildReportHref(reportId, domain, reusedRef.current));
     setAutomatic(true);
     setState({ kind: "report-loading" });
-    setRoute({ reportId, hostname: domain, jobId: null, view: null, reused: reusedRef.current });
+    setRoute({ reportId, hostname: domain, jobId: null, reused: reusedRef.current });
   }, []);
   useLayoutEffect(() => {
     if (automatic && state.kind === "report-ready") reportContainer.current?.querySelector("h1")?.focus();
@@ -60,7 +55,6 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
 
   useEffect(() => {
     let active = true;
-    if (route.reportId === null && route.jobId !== null) return undefined;
     if (route.reportId !== null) {
       if (!isPublicAuditV2Uuid(route.reportId)) {
         setState({ kind: "report-error", message: "El identificador del informe no es válido.", transient: false });
@@ -73,42 +67,13 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
           if (active) setState({ kind: "report-ready", report, ReportView: PublicAuditReportView });
         })
         .catch((error: unknown) => {
-          if (active) setState({ kind: "report-error", message: getSafeErrorMessage(error, true), transient: isTransientReadError(error) });
+          if (active) setState({ kind: "report-error", message: getSafeErrorMessage(error), transient: isTransientReadError(error) });
         });
       return () => { active = false; };
     }
 
-    if (route.hostname !== null) {
-      setState({ kind: "history-loading", hostname: route.hostname });
-      void api.loadHistory(route.hostname)
-        .then((entries) => {
-          if (active) setState({ kind: "history-ready", hostname: route.hostname!, entries });
-        })
-        .catch((error: unknown) => {
-          if (active) setState({ kind: "history-error", message: getSafeErrorMessage(error, false) });
-        });
-    }
-    return () => { active = false; };
+    return undefined;
   }, [api, route]);
-
-  async function submitHistory(): Promise<void> {
-    let canonicalHostname: string;
-    try {
-      canonicalHostname = normalizePublicAuditHostname(hostname.trim());
-    } catch {
-      setState({ kind: "history-error", message: "Escribe un dominio público válido." });
-      return;
-    }
-    setHostname(canonicalHostname);
-    setState({ kind: "history-loading", hostname: canonicalHostname });
-    try {
-      const entries = await api.loadHistory(canonicalHostname);
-      window.history.replaceState({}, "", buildHistoryHref(canonicalHostname));
-      setState({ kind: "history-ready", hostname: canonicalHostname, entries });
-    } catch (error) {
-      setState({ kind: "history-error", message: getSafeErrorMessage(error, false) });
-    }
-  }
 
   const announcementMessage = automatic && state.kind === "report-ready"
     ? `El análisis ha terminado. Se muestra el informe de ${state.report.hostname}.`
@@ -131,7 +96,8 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
       <PublicAuditV2Frame announcement={announcementMessage}>
         <div className="ds-audit-v2-report-page" ref={reportContainer}>
           <nav className="ds-audit-v2-report-page__navigation" aria-label="Navegación del informe V2">
-            <a href={buildHistoryHref(state.report.hostname)}>Volver al historial de {state.report.hostname}</a>
+            <a href={PUBLIC_AUDIT_V2_ROUTE}>Analizar otra web</a>
+            <a href={buildEntryHref(state.report.hostname)}>Volver a analizar esta</a>
           </nav>
           {route.reused ? <p className="ds-audit-v2-report-page__reused" role="note">{REUSED_REPORT_NOTICE}</p> : null}
           <state.ReportView report={state.report} />
@@ -157,7 +123,7 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
                   ? "El informe puede existir: el servicio o tu conexión han fallado un momento. Vuelve a intentarlo; si sigue igual, prueba más tarde con este mismo enlace."
                   : "No se muestran datos internos ni contenido sin validar."}</p>
                 {state.transient && <p><button type="button" className="ds-audit-v2__retry" onClick={() => window.location.reload()}>Volver a intentarlo</button></p>}
-                <a href={buildHistoryHref(route.hostname ?? "")}>Volver al historial</a>
+                <a href={buildEntryHref(route.hostname ?? "")}>Solicitar análisis</a>
               </section>
             )}
           </div>
@@ -166,42 +132,22 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
     );
   }
 
-  if (state.kind === "idle" && route.view !== "history") {
-    return (
-      <PublicAuditV2Frame announcement={announcementMessage}>
-        <PublicAuditV2RequestView api={admissionApi} />
-      </PublicAuditV2Frame>
-    );
-  }
-
+  // Sin historial: la entrada, también para quien llega por una dirección antigua (el dominio ya va escrito).
   return (
     <PublicAuditV2Frame announcement={announcementMessage}>
-      <PublicAuditV2HistoryView
-        state={toHistoryViewState(state)}
-        hostname={hostname}
-        onHostnameChange={setHostname}
-        onSubmit={() => void submitHistory()}
-      />
+      <PublicAuditV2RequestView api={admissionApi} initialHostname={route.hostname ?? ""} />
     </PublicAuditV2Frame>
   );
 }
 
-function toHistoryViewState(state: PageState): HistoryViewState {
-  if (state.kind === "history-loading") return { kind: "loading", hostname: state.hostname };
-  if (state.kind === "history-ready") return { kind: "ready", hostname: state.hostname, entries: state.entries };
-  if (state.kind === "history-error") return { kind: "error", message: state.message };
-  return { kind: "idle" };
-}
-
 function readRoute(): PublicAuditV2Route {
-  if (typeof window === "undefined") return { reportId: null, jobId: null, hostname: null, view: null, reused: false };
+  if (typeof window === "undefined") return { reportId: null, jobId: null, hostname: null, reused: false };
   return readPublicAuditV2Route(window.location.search);
 }
 
 function initialState(route: PublicAuditV2Route): PageState {
   if (route.reportId !== null) return { kind: "report-loading" };
   if (route.jobId !== null) return { kind: "progress" };
-  if (route.hostname !== null) return { kind: "history-loading", hostname: route.hostname };
   return { kind: "idle" };
 }
 
@@ -210,8 +156,8 @@ function isTransientReadError(error: unknown): boolean {
   return error instanceof PublicAuditV2ReadApiError && error.code === "http_error" && (error.status === undefined || error.status >= 500);
 }
 
-function getSafeErrorMessage(error: unknown, report: boolean): string {
-  if (report && isTransientReadError(error)) return "No se pudo cargar el informe ahora.";
+function getSafeErrorMessage(error: unknown): string {
+  if (isTransientReadError(error)) return "No se pudo cargar el informe ahora.";
   if (error instanceof PublicAuditV2ReadApiError && error.code === "hostname_percent_encoding") {
     return HOSTNAME_PERCENT_ENCODING_MESSAGE;
   }
@@ -219,12 +165,10 @@ function getSafeErrorMessage(error: unknown, report: boolean): string {
     return HOSTNAME_RESERVED_SUFFIX_MESSAGE;
   }
   if (error instanceof PublicAuditV2ReadApiError && error.code === "invalid_input") {
-    return report ? "El identificador o el dominio del informe no es válido." : "Escribe un dominio público válido.";
+    return "El identificador o el dominio del informe no es válido.";
   }
-  if (error instanceof PublicAuditV2ReadApiError && error.code === "http_error" && error.status === 404 && report) {
-    return "No se encontró el informe solicitado. Comprueba el enlace o consulta el historial del dominio.";
+  if (error instanceof PublicAuditV2ReadApiError && error.code === "http_error" && error.status === 404) {
+    return "No se encontró el informe solicitado. Comprueba el enlace.";
   }
-  return report
-    ? "El informe no es compatible o no se pudo validar."
-    : "No se pudo consultar el historial público.";
+  return "El informe no es compatible o no se pudo validar.";
 }

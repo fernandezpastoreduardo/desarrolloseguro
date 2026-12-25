@@ -59,6 +59,18 @@ export function resolvePublicAuditV2ConsentStageEnabled(environment: NodeJS.Proc
 }
 
 /**
+ * Bandera de la sonda de aviso de consentimiento visible (spec `public-audit-v2-consent-notice-visibility.md`). Apagada
+ * por defecto. La lee el ejecutor del navegador (el coordinador la reenvía al contenedor) y solo tiene efecto junto con la
+ * captura de la etapa de consentimiento. Cualquier valor distinto de `true`/`false` aborta el arranque.
+ */
+export function resolvePublicAuditV2ConsentNoticeEnabled(environment: NodeJS.ProcessEnv): boolean {
+  const value = environment.DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED;
+  if (value === undefined || value === "false") return false;
+  if (value === "true") return true;
+  throw new Error("public_audit_v2_consent_notice_flag_invalid");
+}
+
+/**
  * Bandera de la lectura pasiva de la política de cookies (3b-5a). Apagada por defecto. Con ella apagada no se recogen
  * los enlaces de la portada para la política y no se lee ninguna página de política. Cualquier valor distinto de
  * `true`/`false` aborta el arranque.
@@ -73,7 +85,7 @@ export function resolvePublicAuditV2CookiePolicyReadEnabled(environment: NodeJS.
 /**
  * Bandera de la etapa de rendimiento (tarea 7b de la spec de rendimiento). Apagada por defecto. Solo tiene efecto
  * junto con `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=true`: con ella apagada no se abre ningún contexto de rendimiento y el
- * informe no cambia. Solo la lee el worker; el coordinador no tiene bandera propia para esta etapa.
+ * informe no cambia. La etapa viaja en la petición (`performance`).
  * Cualquier valor distinto de `true`/`false` aborta el arranque antes de abrir recursos.
  */
 export function resolvePublicAuditV2BrowserPerformanceEnabled(environment: NodeJS.ProcessEnv): boolean {
@@ -93,4 +105,52 @@ export function resolvePublicAuditV2ConsentLocatorV2Enabled(environment: NodeJS.
   if (value === undefined || value === "false") return false;
   if (value === "true") return true;
   throw new Error("public_audit_v2_consent_locator_v2_flag_invalid");
+}
+
+/**
+ * Bandera de la medición de accesibilidad (ACC1, tarjeta «Accesibilidad»). Apagada por defecto y encendida en
+ * `compose.production.yaml`. Solo tiene efecto junto con `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=true`: con ella apagada no se
+ * pide ninguna medición y el informe no cambia. La etapa viaja en la petición (`accessibility`).
+ * Cualquier valor distinto de `true`/`false` aborta el arranque antes de abrir recursos.
+ */
+export function resolvePublicAuditV2BrowserAccessibilityEnabled(environment: NodeJS.ProcessEnv): boolean {
+  const value = environment.DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED;
+  if (value === undefined || value === "false") return false;
+  if (value === "true") return true;
+  throw new Error("public_audit_v2_browser_accessibility_flag_invalid");
+}
+
+/** Todas las banderas de navegador de este fichero. `public-audit-v2-browser-flags-wiring.spec.ts` exige que no falte ninguna. */
+const BROWSER_FLAGS: ReadonlyArray<readonly [string, (environment: NodeJS.ProcessEnv) => boolean]> = [
+  ["DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED", resolvePublicAuditV2BrowserEnabled],
+  ["DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED", resolvePublicAuditV2BrowserRejectEnabled],
+  ["DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED", resolvePublicAuditV2BrowserCookielessEnabled],
+  ["DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED", resolvePublicAuditV2BrowserLiOptionsEnabled],
+  ["DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED", resolvePublicAuditV2ConsentStageEnabled],
+  ["DS_PUBLIC_AUDIT_V2_COOKIE_POLICY_READ_ENABLED", resolvePublicAuditV2CookiePolicyReadEnabled],
+  ["DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED", resolvePublicAuditV2BrowserPerformanceEnabled],
+  ["DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED", resolvePublicAuditV2ConsentLocatorV2Enabled],
+  ["DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED", resolvePublicAuditV2BrowserAccessibilityEnabled],
+  ["DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED", resolvePublicAuditV2ConsentNoticeEnabled],
+  ["DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED", resolvePublicAuditV2ConsentSecondLayerEnabled],
+];
+
+/**
+ * Nombres de las banderas de navegador encendidas, que el coordinador reenvía al contenedor del navegador. Una bandera
+ * declarada solo en el worker no llega al navegador. Un valor inválido aborta el arranque.
+ */
+export function resolvePublicAuditV2BrowserForwardedFlags(environment: NodeJS.ProcessEnv): string[] {
+  return BROWSER_FLAGS.filter(([, resolve]) => resolve(environment)).map(([name]) => name);
+}
+
+/**
+ * Bandera de la segunda capa del rechazo: un clic en «Configurar» y rechazo global. Apagada por defecto; solo actúa con el
+ * localizador V2 encendido. Apagada, el paso se comporta como antes de existir. Cualquier valor distinto de `true`/`false`
+ * aborta el arranque.
+ */
+export function resolvePublicAuditV2ConsentSecondLayerEnabled(environment: NodeJS.ProcessEnv): boolean {
+  const value = environment.DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED;
+  if (value === undefined || value === "false") return false;
+  if (value === "true") return true;
+  throw new Error("public_audit_v2_consent_second_layer_flag_invalid");
 }

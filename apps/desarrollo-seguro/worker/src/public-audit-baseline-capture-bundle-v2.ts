@@ -1,5 +1,6 @@
+import type { PublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import { PUBLIC_AUDIT_ACCEPT_WITHDRAW_NOT_EXECUTED_CAUSE_V2 } from "@desarrolloseguro/core";
-import type { PublicAuditCaptureSourceCauseV2, PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core";
+import type { PublicAuditAccessibilityMeasurementV1, PublicAuditCaptureSourceCauseV2, PublicAuditHeaderPresenceV1, PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core";
 import {
   createPublicAuditCaptureBundleV2,
   type PublicAuditCaptureBundleV2,
@@ -35,9 +36,18 @@ export type PublicAuditBaselineCaptureInputV2 = {
   http: PublicAuditBaselineSourceV2<{
     statusCode: number;
     redirect: null | { toHostname: string; toScheme: "http" | "https" };
+    /**
+     * Solo con `redirect`: estado de la respuesta final del salto que la sonda HTTP siguió hasta `redirect.toHostname`.
+     * Ausente si no se siguió hasta ese destino: entonces la redirección se registra sin seguir.
+     */
+    destinationStatusCode?: number;
   }>;
   headers: PublicAuditBaselineSourceV2<{
     hsts: boolean; nosniff: boolean; frameProtection: boolean; referrerPolicy: boolean; csp: boolean;
+    /** Host y estado de la respuesta de la que salieron las cabeceras. Ausente en registros antiguos. */
+    responseOrigin?: { hostname: string; statusCode: number };
+    /** Presencia de HSTS, Referrer-Policy y CSP (y directivas CSP) de esa respuesta. Ausente en registros antiguos. */
+    presence?: PublicAuditHeaderPresenceV1;
   }>;
   /**
    * Estado del navegador ya anotado (firstParty y recognition) en `before_consent`/`initial`. Sin él, las listas
@@ -54,11 +64,18 @@ export type PublicAuditBaselineCaptureInputV2 = {
    * publicable. No forma parte del bundle de captura: viaja hasta el contrato del informe público.
    */
   legitimateInterestOptions?: PublicAuditV2LiPublishedInitialFact;
+  /** Medición de Transparencia: viaja hasta el informe público, fuera del bundle de captura. */
+  transparencyMeasurement?: PublicAuditTransparencyMeasurementV1;
   /**
    * Filas de la etapa de rendimiento (tarea 7b): exactamente dos, una por perfil. Ausente si la bandera está apagada.
    * Viajan hasta el contrato del informe público con su evidencia; no forman parte del bundle de captura.
    */
   performanceMeasurements?: PublicAuditPerformanceMeasurementV1[];
+  /**
+   * Filas de la medición de accesibilidad (ACC1): una por perfil. Ausentes si la bandera está apagada. Viajan hasta el
+   * contrato del informe público; no forman parte del bundle de captura y no entran en la nota.
+   */
+  accessibilityMeasurements?: PublicAuditAccessibilityMeasurementV1[];
 };
 
 const UNREACHED = "capture_observation_incomplete" as const;
@@ -144,15 +161,7 @@ function baselinePhase(branch: Branch, input: PublicAuditBaselineCaptureInputV2)
     sources: Object.fromEntries((Object.keys(causes) as Source[]).map((source) =>
       [source, causes[source] === null ? "complete" : "incomplete"])),
     causes,
-    events: input.http.state !== "observed" ? [] : [{
-      ...common, sequence: 1, documentSequence: 1,
-      connectionSequence: input.tls.state === "observed" ? 1 : null,
-      phaseAtStart: "before_consent" as const, responsePhase: "before_consent" as const,
-      scheme: "https" as const, method: "GET" as const, resourceType: "document" as const,
-      isMainDocument: true, outcome: "completed" as const, statusCode: input.http.evidence.statusCode,
-      redirect: input.http.evidence.redirect === null ? null : { ...input.http.evidence.redirect, followed: false },
-      securityHeaders: input.headers.state === "observed" ? input.headers.evidence : null,
-    }],
+    events: input.http.state !== "observed" ? [] : networkEvents(input, common),
     dnsResolutions: input.dns.state !== "observed" ? [] : [{
       ...common, sequence: 1, status: "resolved" as const,
       aRecordCount: input.dns.evidence.aRecordCount, aaaaRecordCount: input.dns.evidence.aaaaRecordCount,
@@ -250,6 +259,58 @@ function browserBeforeChoiceFacts(
   };
 }
 
+type EventCommon = { branch: Branch; checkpoint: "initial"; hostname: string; observedAt: string };
+
+/**
+ * Un solo documento: la respuesta registrada. Con una redirección que la sonda HTTP y la de cabeceras siguieron hasta el
+ * mismo destino, dos eventos del mismo documento: la redirección (sin cabeceras) y la respuesta final, que es la que
+ * lleva las cabeceras con su propio host y estado.
+ */
+function networkEvents(input: PublicAuditBaselineCaptureInputV2, common: EventCommon) {
+  if (input.http.state !== "observed") return [];
+  const http = input.http.evidence;
+  const first = {
+    ...common, sequence: 1, documentSequence: 1,
+    connectionSequence: input.tls.state === "observed" ? 1 : null,
+    phaseAtStart: "before_consent" as const, responsePhase: "before_consent" as const,
+    scheme: "https" as const, method: "GET" as const, resourceType: "document" as const,
+    isMainDocument: true, outcome: "completed" as const, statusCode: http.statusCode,
+  };
+  const followed = followedRedirect(input);
+  if (followed === null) {
+    return [{
+      ...first,
+      redirect: http.redirect === null ? null : { ...http.redirect, followed: false },
+      securityHeaders: input.headers.state === "observed" ? headerFlags(input.headers.evidence) : null,
+    }];
+  }
+  return [
+    { ...first, redirect: { ...followed.redirect, followed: true }, securityHeaders: null },
+    {
+      ...first, hostname: followed.redirect.toHostname, sequence: 2, connectionSequence: null,
+      statusCode: followed.statusCode, redirect: null, securityHeaders: followed.headers,
+    },
+  ];
+}
+
+function headerFlags(evidence: {
+  hsts: boolean; nosniff: boolean; frameProtection: boolean; referrerPolicy: boolean; csp: boolean;
+  presence?: PublicAuditHeaderPresenceV1;
+}) {
+  const { hsts, nosniff, frameProtection, referrerPolicy, csp, presence } = evidence;
+  return { hsts, nosniff, frameProtection, referrerPolicy, csp, ...presence };
+}
+
+/** Redirección con destino medido por ambas sondas (mismo host de destino); `null` si no se puede afirmar el salto. */
+export function followedRedirect(input: PublicAuditBaselineCaptureInputV2) {
+  if (input.http.state !== "observed" || input.headers.state !== "observed") return null;
+  const redirect = input.http.evidence.redirect;
+  const origin = input.headers.evidence.responseOrigin;
+  if (redirect === null || input.http.evidence.destinationStatusCode === undefined || origin === undefined ||
+      origin.hostname !== redirect.toHostname) return null;
+  return { redirect, statusCode: origin.statusCode, headers: headerFlags(input.headers.evidence) };
+}
+
 function sourceCauses(input: PublicAuditBaselineCaptureInputV2): Record<Source, PublicAuditCaptureSourceCauseV2 | null> {
   const cause = <E>(source: PublicAuditBaselineSourceV2<E>) => source.state === "observed" ? null : source.cause;
   return { network: cause(input.http), dns: cause(input.dns), tls: cause(input.tls), headers: cause(input.headers) };
@@ -258,11 +319,22 @@ function sourceCauses(input: PublicAuditBaselineCaptureInputV2): Record<Source, 
 function navigationEvents(input: PublicAuditBaselineCaptureInputV2) {
   if (input.http.state !== "observed") return [];
   const status = input.http.evidence.statusCode;
-  return (["reject", "accept_withdraw"] as const).map((branch) => ({
-    branch, phase: "before_consent", checkpoint: "initial", sequence: 1, kind: "requested_document",
-    observedAt: input.observedAt, responseObservedAt: input.observedAt,
-    destinationStatusCode: null, destinationObservedAt: null,
-    fromHostname: input.requestedHostname, fromScheme: "https", toHostname: null, toScheme: null,
-    statusCode: status, initiatorType: null, sourceSequence: null, destinationSequence: null,
-  }));
+  const followed = followedRedirect(input);
+  return (["reject", "accept_withdraw"] as const).flatMap((branch) => {
+    const base = {
+      branch, phase: "before_consent", checkpoint: "initial",
+      observedAt: input.observedAt, responseObservedAt: input.observedAt,
+      destinationStatusCode: null, destinationObservedAt: null,
+      fromHostname: input.requestedHostname, fromScheme: "https", toHostname: null, toScheme: null,
+      statusCode: status, initiatorType: null, sourceSequence: null, destinationSequence: null,
+    };
+    const requested = { ...base, sequence: 1, kind: "requested_document" };
+    if (followed === null) return [requested];
+    return [requested, {
+      ...base, sequence: 2, kind: "http_redirect",
+      toHostname: followed.redirect.toHostname, toScheme: followed.redirect.toScheme,
+      destinationStatusCode: followed.statusCode, destinationObservedAt: input.observedAt,
+      sourceSequence: 1, destinationSequence: 2,
+    }];
+  });
 }

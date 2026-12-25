@@ -8,9 +8,13 @@ const STATUS_VISUAL: Readonly<Record<VerdictModel["status"], { label: string; to
   incomplete: { label: "Incompleto", tone: "warn", icon: "warn" },
 };
 
+const PROVISIONAL_VISUAL = { label: "Completo, nota provisional", tone: "warn", icon: "warn" } as const;
+
 /** Cabecera del informe: dominio como `h1` enfocable (la página lo enfoca al abrir el informe), destino y fecha. */
 export function VerdictHeader({ model }: { model: VerdictModel }) {
-  const status = STATUS_VISUAL[model.status];
+  // Informe completo pero con la nota provisional: «Completo» solo contradice el distintivo «Provisional» de la nota.
+  const provisional = model.status === "complete" && model.score.kind === "scored" && model.score.provisional;
+  const status = provisional ? PROVISIONAL_VISUAL : STATUS_VISUAL[model.status];
   return (
     <div className="ds-verdict__head">
       <div>

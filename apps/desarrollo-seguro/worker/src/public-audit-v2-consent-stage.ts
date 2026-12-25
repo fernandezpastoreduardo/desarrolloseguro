@@ -13,7 +13,8 @@
  *   6. Cookies desconocidas (D10, de cualquier parte): indicio de seguimiento declarado, luego no declarada, luego
  *      declarada técnica. Todas dan `indeterminate` y impiden «no aplica».
  *   7. J: política localizada pero no leída.
- *   8. «No aplica» si D1 a D11 se cumplen. Una política no localizada no lo impide (dictamen #11 y #12, 4.b).
+ *   8. Claves reconocidas con exención no determinada en alguna carga (reCAPTCHA, CLAVES): `indeterminate`.
+ *   9. «No aplica» si D1 a D11 se cumplen. Una política no localizada no lo impide (dictamen #11 y #12, 4.b).
  *
  * `informational` y `dismiss` nunca cuentan como control.
  *
@@ -61,6 +62,9 @@ export function decideConsentStage(input: ConsentStageInput): ConsentStageDecisi
   if (unrecognized.undeclared > 0) return indeterminate("unrecognized_undeclared");
   if (unrecognized.declared_technical > 0) return indeterminate("unrecognized_declared_technical");
   if (input.cookiePolicy === "located_unread") return indeterminate("cookie_policy_located_unread");
+  if (first.exemptionUndetermined === true || second.exemptionUndetermined === true) {
+    return indeterminate("recognized_exemption_undetermined");
+  }
   return Object.freeze({ status: "not_applicable", motive: "no_unexempt_cookies_two_loads", detail: null });
 }
 

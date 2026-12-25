@@ -1,6 +1,6 @@
 # V2: comprobaciones automáticas de accesibilidad
 
-Estado: **especificación, no implementada** (2026-12-19). Ninguna pieza de esta spec se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones.
+Estado: **implementada detrás de `DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED`, apagada por defecto** (2026-12-25): productor, cableado y fila de «Notas por partes». Sin hacer: evidencia interna y retención (tareas 6 y 9). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones.
 
 Fuentes:
 
@@ -261,6 +261,59 @@ Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el
 8. **Integración.** Conexión tras la bandera, orden de etapas y recorrido completo. Depende de 5 y de 7.
 9. **Documentación para personas y limpieza.** Actualización de `doc/` y de `wanna-bes.md` solo con lo implementado. Depende de 8.
 
+## Productor: colector y ensamblado (ACC1-productor, 2026-12-24)
+
+Cierra las tareas 5 (colector) y el ensamblado de la 8, sin cablear el coordinador. Decisiones del agente, **pendientes de aprobación** salvo que se indique lo contrario.
+
+1. **Módulos.** Un módulo por responsabilidad en `apps/desarrollo-seguro/worker/src/`:
+   - `public-audit-v2-accessibility-load-evaluator.ts`: instantánea de página → seis resultados de comprobación (funciones puras ya existentes) → `PublicAuditAccessibilityLoadResultV1[]` con evidencia mínima.
+   - `public-audit-v2-accessibility-profile-measurement.ts`: dos cargas por perfil, tercera solo con `planAccessibilityThirdLoadChecksV1`, y `combineAccessibilityProfileConfirmationV1`.
+   - `public-audit-v2-accessibility-stage.ts`: móvil y escritorio, en serie, con el reloj y las referencias inyectadas. Devuelve `accessibilityMeasurements` en orden `[mobile, desktop]`.
+   - `public-audit-v2-accessibility-collector-playwright.ts`: único adaptador que toca el navegador.
+2. **Lectura de la página (una carga limpia, sin interacción).** Contexto nuevo por carga, navegación `load`, sin clics ni pulsaciones. La lectura combina:
+   - en la página: `lang` de `html`, `title`, metaetiqueta `viewport`, y por elemento etiqueta, atributos y si está oculto (`hidden`, `display:none`, `visibility:hidden`). Los valores de atributos solo viven en memoria y nunca salen a la evidencia;
+   - por CDP: `DOM.getFlattenedDocument` para vincular cada elemento con su `backendNodeId` (comprobando que la etiqueta coincide en cada posición) y `Accessibility.getFullAXTree` para el nombre accesible y su origen (`name.sources`). El origen se traduce así: `alt`, `aria-label`, `aria-labelledby`, `title`, `placeholder` tal cual; `relatedElement` → `label`; `contents` → `content`; sin nombre → `none`.
+   - Limitaciones: no mira iframes ni shadow DOM; no aplica heurísticas de muro de acceso. Se documenta en el informe del agente.
+3. **Variante de imágenes por carga.** Si hay alguna imagen visible sin `alt` que tenga `aria-label`, `aria-labelledby` o `title`, la carga usa `alt_attribute_only`; si no, `text_alternative`. Es una elección del agente: el texto de la spec no fija cómo se decide la variante antes de medir.
+4. **Causas de «no evaluable» y «error».**
+   - Respuesta HTTP ≥ 400 → `server_error` (`not_evaluable`).
+   - Fallo de navegación distinto de tiempo agotado → `server_error` (`not_evaluable`). Decisión del agente: un fallo de red del sitio no es un fallo de nuestra aplicación.
+   - Tiempo agotado de navegación → `time_limit` (`error`, así que la medición del perfil queda `not_measured_failed`).
+   - Cualquier excepción del colector (lanzamiento, CDP, lectura inconsistente) → las seis comprobaciones de esa carga en `error` con `internal_error`. **Nunca escapa del ensamblado.**
+5. **Cargas y perfiles.** Cada perfil hace las cargas 1 y 2. La tercera solo si el plan la pide, y en ese caso se pasan a la combinación solo las comprobaciones planificadas. Los perfiles usan la configuración de viewport de `PERFORMANCE_COLLECTOR_PROFILES`. El ensamblado no lanza: si algo falla, el perfil queda `not_measured_failed` y la tarjeta muestra «No evaluada».
+6. **Sin cableado en el flujo.** Este cambio no conecta el ensamblado al coordinador ni al compositor del informe, ni lee una bandera nueva. La tarjeta seguirá mostrando «No aplica» en producción hasta la tarea 8 completa. Motivo: el cableado toca el flujo del coordinador y la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED` aún es propuesta.
+
+## Cableado en ejecutor, coordinador y procesador (ACC1-cableado, 2026-12-24)
+
+Conecta el productor al flujo real, detrás de la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED`, apagada por defecto y apagada en `compose.production.yaml` (`:-false`). Solo la lee el worker. Con la bandera apagada el informe no cambia.
+
+1. **Contrato coordinador↔ejecutor.** Entrada `accessibility: true`, exclusiva: no se mezcla con `afterReject`, `cookieless`, `legitimateInterestOptions`, `consentStage` ni `performance` (`input_accessibility_invalid`). Presupuesto: `ACCESSIBILITY_STAGE_BUDGET` (tiempo 110 s; peticiones y bytes, los topes de V1). Salida: `{ protocolVersion, requestId, accessibilityMeasurements }`, con exactamente una fila por perfil validada con el parser de core. Una observación en esa forma es `output_shape_invalid`.
+2. **Ejecutor.** `runPublicAuditV2AccessibilityRun` usa el mismo lanzador que rendimiento (con el proxy de egreso) y el colector de accesibilidad. Cada carga instala `PrivacyBrowserRequestGate`.
+   - **Presupuesto (decisión 3: ningún perfil «No evaluada» por presupuesto).** Cupo propio por carga, una sexta parte de la ejecución (dos perfiles por tres cargas como máximo): 166 peticiones, 9 MiB y 15 s. Al agotar peticiones se bloquea lo que sobra; al agotar bytes se detiene la carga; en ambos casos **se mide la página tal como quedó**. Esta regla de medir la página recortada es decisión del agente, **pendiente de aprobación**.
+   - Imágenes (servidas como un GIF vacío), vídeo, audio y tipografías no salen a la red: ninguna comprobación las lee.
+   - Sin `DOMContentLoaded` en 15 s la carga falla (la página no se puede ver); si solo falta `load`, se mide lo que hay.
+   - Siguen dando «No evaluada» los fallos que no son de presupuesto: lanzamiento, error del colector, HTTP ≥ 400 o un sitio que no responde.
+3. **Procesador.** Se ejecuta después de la observación, como rendimiento, con su propio presupuesto de tiempo (`ACCESSIBILITY_CALL_TIMEOUT_MS`, 270 s, inyectable; es el peor caso que puede alargar un análisis). Un fallo, un contrato roto o el agotamiento del tiempo se publican como filas «No evaluada»; no cambian los hallazgos ni la observación. Las filas van a `accessibilityMeasurements` del informe. No tienen evidencia propia ni entran en la nota ni en las dimensiones (peso cero). Sus instantes entran en la ventana de la ejecución.
+4. **Orden de despliegue.** Los parsers son estrictos en ambos lados, así que el orden importa:
+   1. El parser de core que acepta `accessibilityMeasurements` en el informe ya está desplegado (es anterior a este cambio).
+   2. Coordinador y ejecutor del navegador (la imagen `development-security-privacy-browser`) se despliegan **juntos** con el contrato que acepta `accessibility`. Cada uno valida la entrada y la salida, y un ejecutor antiguo rechaza `accessibility` con `input_shape_invalid`, que el procesador publica como «No evaluada» sin tumbar el análisis.
+   3. El worker (productor) va después, con la bandera apagada. Se enciende solo cuando los pasos 1 y 2 están desplegados.
+5. **Verificación.** Chromium real en un contenedor propio de la imagen de producción del navegador (`mcr.microsoft.com/playwright:v1.66.1-noble`, usuario `pwuser`), sin red, con el fixture en HTTPS y nombre público resuelto por `--add-host`. La puerta de peticiones no admite IP literales ni nombres sin punto ni reservados.
+6. **Discrepancia de Playwright.** `web/package.json` fija `@playwright/test` 1.65.0 y la imagen de producción del navegador trae 1.66.1. Esta parte no cambia el lockfile. El colector usa solo APIs estables (`page.goto`, `context.route`, `newCDPSession`, `Accessibility.getFullAXTree`, `DOM.querySelectorAll`) y se comprobó en la imagen de producción con el paquete del worker. Queda pendiente decidir si se alinea la versión de la web con la imagen.
+## Tarjeta en «Notas por partes» (ACC1, 2026-12-24)
+
+Decisión del desarrollador (2026-12-24): la dimensión Accesibilidad entra ya en el producto básico según el dictamen #9. Peso **cero** en la nota global, sin sanciones y sin cifra. Se pinta en la fila «Accesibilidad» del resumen «Notas por partes» con uno de dos estados, derivados de `accessibilityMeasurements` del informe publicado (sin cambiar la versión del informe ni el parser):
+
+- **Medida:** el informe trae una medición por perfil (móvil y escritorio) y las dos tienen `status: measured`.
+- **No evaluada:** el informe trae mediciones, pero alguna no es `measured` (p. ej. `not_measured_failed`), o solo trae un perfil.
+- Sin `accessibilityMeasurements` (informes anteriores o bandera apagada), la fila conserva «Próximamente» y la salida no cambia.
+
+Reglas:
+
+- La tarjeta nunca lleva cifra ni anillo de nota; el anillo es decorativo, como en las filas sin nota.
+- Textos: «Medida» y «No evaluada». **Ninguno está aprobado** como estado de esta fila: «Medida» es provisional (ACC-1 en `textos-a-comprobar-por-el-abogado.md`) y «No evaluada» reutiliza la etiqueta de DS-3, cuyo uso aquí tampoco está comprobado. Decisión del usuario (2026-12-25): los textos provisionales no frenan.
+- Sin cambio de versión de informe ni de migración: el parser V2 ya acepta `accessibilityMeasurements`.
+
 ## Preguntas abiertas
 
 Cada pregunta indica qué tarea bloquea. Se formulan una por turno cuando el desarrollador decida abordar la tarea.
@@ -277,3 +330,11 @@ Cada pregunta indica qué tarea bloquea. Se formulan una por turno cuando el des
 
 - Contraste, encabezados, teclado y comprobación informativa de información de accesibilidad: en `wanna-bes.md` con su propia línea. Cada una requiere especificación propia y, si se publica como hallazgo, dictamen previo (regla 19 de `AGENTS.md`).
 - Texto de la variante de idioma inválido (`lang` presente pero inválido): no aprobado, pendiente de decisión del dictamen.
+
+## Aviso modal y árbol de accesibilidad (mac/a11y-veraz)
+
+- Falso positivo medido en desarrolloseguro.org y grumphya.com (y en parte en otros): con el aviso de cookies abierto como `<dialog>` modal, Chromium saca el fondo del árbol de accesibilidad. El colector tomaba «sin nodo o sin nombre en el árbol» como «falta el nombre accesible» y acusaba enlaces, botones, imágenes y campos que sí tienen nombre.
+- Lectura (decisión del desarrollador): en el contexto desechable de la carga y sin pulsar nada del aviso, antes de leer, un `<dialog>` abierto como modal pasa a no modal (`close()` y `show()`) y se retiran `inert` y `aria-hidden="true"` de los contenedores hermanos de la rama del aviso. Se evalúan el aviso y la página. Cada carga usa un contexto propio que se cierra al terminar: no altera las cookies ni el consentimiento observados en otras etapas ni el rendimiento.
+- Un elemento que sigue sin nodo en el árbol, o con nodo `ignored`, se trata como oculto (no se acusa). Un `aria-hidden` que pone el propio sitio sobre contenido visible es un defecto real de otra comprobación: no se acusa ahora ni se da por bueno (reduce la cobertura).
+- Cobertura mínima: si menos del 50 % de los candidatos visibles que necesitan nombre (imágenes no decorativas, campos, enlaces con destino y botones) está en el árbol, `image_text_alternative_missing`, `form_field_name_missing` y `link_or_button_name_missing` quedan `not_evaluable` con causa `element_not_evaluable` (motivo para el lector: «un aviso cubría la página»; texto provisional a la lista del abogado, y una causa propia en el contrato queda como seguimiento). Las otras tres comprobaciones no dependen del árbol y no cambian.
+- Verificado con el colector real sobre los 7 dominios, sin acusaciones falsas; se mantienen las verdaderas: `viewport_zoom_restricted` en bigmat, cubbe y talentoypersonas, enlaces con imagen decorativa y sin texto en cubbe, y un campo de búsqueda solo con `placeholder` en bigmat.

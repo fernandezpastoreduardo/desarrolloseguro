@@ -66,11 +66,11 @@ test("el análisis asistido es un límite y no hay recuento de cero controles", 
 
 test("aceptar y retirar no ejecutados no son un fallo de esta vez", async ({ browser }) => {
   const { context, page } = await openReport(browser, reportAsSeenInProduction());
-  for (const phase of ["accepted", "withdrawn"]) {
-    const item = page.locator(`.ds-consent-journey__phase[data-phase="${phase}"]`);
-    await expect(item).toContainText(getLimitationLabel("accept_withdraw_not_executed_in_version"));
-    await expect(item).not.toContainText("esta vez");
-  }
+  // Una sola línea en lugar de dos tarjetas «No medido»; no son un fallo de esta vez.
+  for (const phase of ["accepted", "withdrawn"]) await expect(page.locator(`.ds-consent-journey__phase[data-phase="${phase}"]`)).toHaveCount(0);
+  const line = page.locator(".ds-consent-journey__not-run");
+  await expect(line).toContainText("no forman parte de esta versión del informe y no afectan a la nota.");
+  await expect(line).not.toContainText("esta vez");
   await context.close();
 });
 

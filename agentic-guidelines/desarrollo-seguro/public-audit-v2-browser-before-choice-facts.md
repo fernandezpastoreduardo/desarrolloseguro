@@ -131,3 +131,7 @@ Categoría de datos para flujos: `cookie` y `web_storage` → `unknown` (sin cla
 4. **Unicidad por ruta**: el contrato no incluye `path`. Dos cookies con el mismo nombre en rutas distintas no pueden representarse; la captura deduplica por `(name, domain)`. Esta regla está documentada y aceptada.
    - Implementado: el observador conserva una sola vez cada `(name, domain)` (la primera) y cada `(storageKind, keyName, hostname)`. Las repeticiones cuentan en `discardedEntries`.
 5. **Origen de la escritura (`setBy`)**: el contrato admite `http_response`, `script` o `unknown`, pero el observador registra siempre `unknown`. Pendiente de implementar si se quiere distinguir el origen.
+
+## Mismo sitio (2026-12-25)
+
+`firstParty` de una cookie y la lista de peticiones a terceros usan el criterio de dominio de `isThirdPartyPrivacyHost` (core): el sitio solicitado, `www.` y sus subdominios cuentan como el mismo sitio. Así `www.bigmat.es` es primera parte y `cdnstatic.bigmat.es` no es un tercero. El validador de core exige `firstParty === !isThirdPartyPrivacyHost(sitio, dominio)`. El reconocimiento de rastreadores por catálogo no cambia: un host reconocido de otro dominio sigue siendo tercero. Los informes publicados antiguos se leen igual (el parser de evidencias publicadas solo exige un booleano).

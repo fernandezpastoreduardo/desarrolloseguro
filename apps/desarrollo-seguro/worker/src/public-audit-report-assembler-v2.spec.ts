@@ -3,6 +3,7 @@ import {
   createPublicAuditCausalValidationV1,
   parsePublicAuditCaptureDeterministicFactsV2,
   parsePublicAuditRunV2,
+  PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1,
 } from "@desarrolloseguro/core";
 import { publicAuditV2PersistenceFixture } from "@desarrolloseguro/persistence/public-audit-v2-persistence-fixture";
 import { assemblePublicAuditReportV2, type PublicAuditReportAssemblerV2Input } from "./public-audit-report-assembler-v2.js";
@@ -72,6 +73,10 @@ function input(luna: "skipped" | "failed" = "failed"): PublicAuditReportAssemble
     diagnostics: { policyVersion: "public-audit-diagnostics-v1", diagnostics: [], limitations: [] },
     limitations: [],
     summaryCode: "audit_incomplete",
+    scoreSignals: {
+      measured: { P1: false, P2: false, P3: false, P4: false, L1: false, L2: false, L3: false },
+      afterRejectObserved: false, noticeVisualEvidencePerLoad: false, concordantRejections: 0, nonExemptCookiesBeforeChoice: null, tlsCapEligibleFindingIds: [],
+    },
   };
 }
 
@@ -82,12 +87,29 @@ describe("assemblePublicAuditReportV2", () => {
     expect(report).toMatchObject({
       status: "incomplete",
       reportId: REPORT_ID,
-      score: { state: "not_evaluable", value: null, reasonCodes: ["essential_observation_incomplete"] },
+      score: { state: "not_evaluable", value: null, reasonCodes: ["coverage_below_minimum"] },
       coverage: { essentialObservationStatus: "incomplete" },
     });
     expect(report.coverage.unobserved).toEqual([
       { controlId: "DS-CONSENT-01", stage: "consent", causeCode: "capture_observation_incomplete", diagnosticCode: "assessment_incomplete" },
     ]);
+  });
+
+  it("carries the transparency measurement without changing score, rubric or coverage", () => {
+    const transparencyMeasurement = {
+      measurementVersion: "public-audit-transparency-v1" as const,
+      observedAt: "2026-12-25T10:00:00.000Z",
+      signals: PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map((code) => ({ code, state: "not_measured" as const })),
+      declaration: null,
+    };
+    const base = input();
+    const without = assemblePublicAuditReportV2(base, createPublicAuditCausalValidationV1());
+    const { transparencyMeasurement: published, ...rest } = assemblePublicAuditReportV2(
+      { ...base, transparencyMeasurement }, createPublicAuditCausalValidationV1(),
+    );
+
+    expect(published).toEqual(transparencyMeasurement);
+    expect(rest).toEqual(without);
   });
 
   it("gives an omitted Luna its own skipped diagnostic instead of a failed assessment", () => {

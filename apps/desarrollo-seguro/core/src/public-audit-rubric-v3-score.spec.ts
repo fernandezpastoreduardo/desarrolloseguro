@@ -277,7 +277,7 @@ describe("assessPublicAuditScoreV3 - completitud y provisionalidad", () => {
     expect(result).toMatchObject({ score: null, completeness: "partial", provisional: false, sealAllowed: false });
   });
 
-  it("la cobertura parcial impide el sello aunque la evaluación sea completa", () => {
+  it("la cobertura parcial impide el sello y deja la evaluación parcial y provisional (dimensión no evaluada)", () => {
     const result = assessPublicAuditScoreV3(input({
       dimensions: { privacy: scored(100), legal: scored(100), performance: NOT_EVALUATED },
     }));

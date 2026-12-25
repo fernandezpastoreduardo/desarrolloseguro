@@ -24,9 +24,9 @@ function rejectedItem(report: Fixture): HTMLElement {
 
 describe("ConsentJourneyBlock", () => {
   it.each([
-    ["consent_notice_not_located", "No se encontró aviso de consentimiento."],
-    ["consent_reject_option_not_located", "No se encontró opción de rechazo en el aviso."],
-    ["consent_reject_control_not_located", "No se localizó ningún control de rechazo en la primera capa."],
+    ["consent_notice_not_located", "No se localizó un aviso de consentimiento durante la observación."],
+    ["consent_reject_option_not_located", "No se localizó una opción de rechazo en el aviso observado."],
+    ["consent_reject_control_not_located", "No se localizó un control de rechazo en la primera capa del aviso."],
   ])("INC56: the rejected phase states its own cause (%s)", (code, text) => {
     const base = withRejected("unavailable", false);
     const report = { ...base, limitations: [...base.limitations, code] } as unknown as Fixture;

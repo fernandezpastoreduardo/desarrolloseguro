@@ -14,6 +14,7 @@ type BundleChunk = {
   fileName: string;
   code: string;
   facadeModuleId: string | null;
+  moduleIds?: readonly string[];
   isEntry: boolean;
   isDynamicEntry: boolean;
   viteMetadata?: { importedCss: Set<string> };
@@ -38,8 +39,14 @@ function find(chunks: BundleChunk[], match: (chunk: BundleChunk) => boolean, nam
   return chunk;
 }
 
+// Rollup deja  a null cuando otro paquete diferido importa módulos de este (el de los bloques del
+// informe usa los del informe): entonces se reconoce por los módulos que contiene.
+function holds(chunk: BundleChunk, facade: string): boolean {
+  return chunk.facadeModuleId?.endsWith(facade) === true || (chunk.moduleIds?.some((id) => id.endsWith(facade)) ?? false);
+}
+
 function bootChunk(chunks: BundleChunk[], facade: string, base: string): BootChunk {
-  const chunk = find(chunks, (candidate) => candidate.isDynamicEntry && candidate.facadeModuleId?.endsWith(facade) === true, facade);
+  const chunk = find(chunks, (candidate) => candidate.isDynamicEntry && holds(candidate, facade), facade);
   return { ...bootModule(chunk, base), styles: [...(chunk.viteMetadata?.importedCss ?? [])].map((name) => `${base}${name}`) };
 }
 

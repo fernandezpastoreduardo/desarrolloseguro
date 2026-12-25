@@ -13,6 +13,8 @@ type ProbeControl = "DS-DNS-01" | "DS-TLS-01" | "DS-HTTP-01" | "DS-HDR-01";
  */
 export function createTransportChecksReplaySourceV2(
   checks: readonly (Pick<ScanCheck, "controlId" | "evidence"> & { method?: string })[],
+  /** Canal aparte (no saneado por V1): origen de la respuesta de las cabeceras y presencia, solo para DS-HDR-01. */
+  headersV2Evidence: TransportV1Evidence = {},
 ): TransportV1ObservationSource {
   const replay = (controlId: ProbeControl) => async (): Promise<TransportV1ProbeResult> => {
     // The baseline observes the homepage with GET; the HEAD row of the same control only confirms a 5xx.
@@ -27,6 +29,7 @@ export function createTransportChecksReplaySourceV2(
         evidence[key] = value;
       }
     }
+    if (controlId === "DS-HDR-01") Object.assign(evidence, headersV2Evidence);
     return { evidence, requestsCount: 0, bytesCount: 0, ...(errorCode === undefined ? {} : { errorCode }) };
   };
   return {

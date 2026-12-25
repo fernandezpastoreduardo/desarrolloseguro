@@ -18,6 +18,7 @@ const CASES = [
   { id: "un-perfil", state: "Incompleto", bars: false, rows: PERFORMANCE_CASES.budget },
 ] as const;
 
+// Sin barras comparativas: una sola cifra global (single-score); `bars` solo distingue perfil completo de incompleto.
 // El cliente valida el informe con el parser del contrato: cada fila de rendimiento debe citar una evidencia del informe.
 function reportWithRealEvidence(rows: () => PublicAuditPerformanceMeasurementV1[]) {
   const base = publicAuditReportV2Fixture("complete");
@@ -41,8 +42,8 @@ for (const item of CASES) {
         const block = page.getByRole("region", { name: "Cuánto tarda en cargar" });
         await expect(block).toBeVisible();
         await expect(block.locator(".ds-report-block__badges")).toContainText(item.state);
-        await expect(block.locator(".ds-performance__comparison")).toHaveCount(item.bars ? 1 : 0);
-        await expect(block.getByText(PERFORMANCE_APPROVED_COPY.scaleNote)).toHaveCount(item.bars ? 1 : 0);
+        await expect(block.locator(".ds-performance__comparison")).toHaveCount(0);
+        await expect(block.getByText(PERFORMANCE_APPROVED_COPY.scaleNote)).toHaveCount(0);
         await expect(block.getByText(PERFORMANCE_APPROVED_COPY.globalNote)).toHaveCount(1);
         await expect(block.locator(".ds-metric-tile").getByText("Sin dato", { exact: true })).toHaveCount(item.bars ? 0 : 6);
         await expect(block.locator("details")).not.toHaveAttribute("open", "");

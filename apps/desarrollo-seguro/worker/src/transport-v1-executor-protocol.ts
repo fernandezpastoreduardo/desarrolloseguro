@@ -1,4 +1,5 @@
 import { parseTransportV1HstsPolicyWire } from "./transport-v1-hsts-policy-wire.js";
+import { parseHeadersV2EvidenceWire } from "./transport-v1-headers-response-origin.js";
 import { normalizeHostname, parseScanTargetUrl, SCAN_FAILURE_CODES, parseFirstEntryPolicyAccess, parseLegalCookieFindings, parsePrivacyAssessment, parsePublicPolicyTransparencyAssessment, parsePublicServiceComparison, parsePublicServiceDeclarations, parseScanFailureDiagnostic, type ScanFailureCode, type ScanFailureDiagnostic } from "@desarrolloseguro/core";
 import type { ScanCheck, ScanRunInput } from "@desarrolloseguro/persistence";
 import { isNetworkProbeFailureList, type NetworkProbeFailure } from "./transport-v1-probe-failure-contract.js";
@@ -195,6 +196,11 @@ function parseExecutorResult(
     const policy = profileVersion === "transport-v1" ? parseTransportV1HstsPolicyWire(value.transportHsts) : null;
     if (!policy) throw new Error("executor_result_invalid");
     result.transportHsts = policy;
+  }
+  if (value.transportHeadersV2 !== undefined) {
+    const evidence = profileVersion === "transport-v1" ? parseHeadersV2EvidenceWire(value.transportHeadersV2) : null;
+    if (!evidence) throw new Error("executor_result_invalid");
+    result.transportHeadersV2 = evidence;
   }
   if (value.publicPolicyTransparencyAssessment !== undefined) {
     if (!isPublicPolicyProfileScanner(profileVersion, value.scannerVersion)) {

@@ -4,14 +4,14 @@
  *   1. captura de red con certificado caducado → agregado → hallazgo `tls_certificate_expired` sin base legal;
  *   2. el literal publicado es el aprobado y el hallazgo no tiene tope: con los hechos actuales no constan las
  *      condiciones de otro host, ruta secundaria ni destino de navegación, así que la lista de elegibles queda vacía;
- *   3. la fuente de la nota no activa el tope del hallazgo no elegible, y sí lo activa si la lista lo incluye.
+ *   3. la lista de controles de la nota no activa el tope del hallazgo no elegible, y sí lo activa si la lista lo incluye.
  */
 import { describe, expect, it } from "vitest";
 import { evaluatePublicAuditTlsCertificateFindingV1, evaluatePublicAuditTlsTechnicalCapV1 } from "@desarrolloseguro/core";
 import { resolvePublicAuditFindingCopyV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
 import { assemblePublicAuditBaselineAggregateV2 } from "./public-audit-baseline-aggregate-v2.js";
 import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
-import { buildPublicAuditScoreV3PublicationSource } from "./public-audit-v2-score-v3-source.js";
+import { buildPublicAuditSingleScoreControls } from "./public-audit-single-score-controls.js";
 
 const T = "2026-12-24T10:00:05.000Z";
 const IDS = {
@@ -57,7 +57,7 @@ describe("recorrido TLS caducado: hallazgo, literal y tope (dictamen 24)", () =>
     expect(decision.unmetConditions).toEqual(expect.arrayContaining(["other_host_not_correct", "not_secondary_path_only"]));
   });
 
-  it("etapa 3: the score source ignores the expired finding unless it is listed as eligible", () => {
+  it("etapa 3: the control list ignores the expired finding unless it is listed as eligible", () => {
     const { run, report } = aggregate();
     const published = report.findings.find(({ findingCode }) => findingCode === "tls_certificate_expired");
     const internal = evaluatePublicAuditTlsCertificateFindingV1(run, published!.findingId);
@@ -65,13 +65,14 @@ describe("recorrido TLS caducado: hallazgo, literal y tope (dictamen 24)", () =>
     const decision = evaluatePublicAuditTlsTechnicalCapV1(run, internal!);
     const eligible = decision.applies ? [published!.findingId] : [];
     expect(eligible).toEqual([]);
-    const withoutCap = buildPublicAuditScoreV3PublicationSource({
-      factGroups: [], rubricGroups: [], findings: report.findings, tlsCapEligibleFindingIds: eligible,
-    });
-    expect(withoutCap.activeFindings).toEqual([]);
-    const withCap = buildPublicAuditScoreV3PublicationSource({
-      factGroups: [], rubricGroups: [], findings: report.findings, tlsCapEligibleFindingIds: [published!.findingId],
-    });
-    expect(withCap.activeFindings).toEqual([{ findingRef: published!.findingId, capReason: "tls_certificate_expired" }]);
+    const caps = (tlsCapEligibleFindingIds: string[]) => buildPublicAuditSingleScoreControls({
+      essentialObservation: "complete", factGroups: [], rubricGroups: [], findings: report.findings,
+      measured: { P1: false, P2: false, P3: false, P4: false, L1: false, L2: false, L3: false },
+      afterRejectObserved: false, nonExemptCookiesBeforeChoice: null, tlsCapEligibleFindingIds,
+      noticeVisualEvidencePerLoad: false, concordantRejections: 0,
+    }).caps;
+    expect(caps(eligible)).toEqual([]);
+    expect(caps([published!.findingId]))
+      .toEqual([{ reason: "tls_certificate_expired", findingRef: published!.findingId }]);
   });
 });

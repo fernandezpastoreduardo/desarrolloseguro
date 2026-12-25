@@ -69,6 +69,13 @@ describe("spaBoot", () => {
     expect(html).toContain('<link rel="stylesheet" crossorigin href="/app/assets/index-x.css">');
   });
 
+  it("reconoce el paquete del informe sin fachada cuando otro paquete diferido importa sus módulos", async () => {
+    const report = { ...BUNDLE["assets/report-b2.js"], facadeModuleId: null, moduleIds: [BUNDLE["assets/report-b2.js"].facadeModuleId] };
+    await plugin().writeBundle({ dir: directory }, { ...BUNDLE, "assets/report-b2.js": report });
+    const [file] = (await readdir(join(directory, "assets"))).filter((name) => name.startsWith("boot-"));
+    expect(await readFile(join(directory, "assets", file!), "utf8")).toContain("/app/assets/report-b2.js");
+  });
+
   it("falla si falta un paquete diferido en lugar de dejar la ruta sin arranque", async () => {
     const incomplete: Record<string, unknown> = { ...BUNDLE };
     delete incomplete["assets/report-b2.js"];

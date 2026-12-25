@@ -62,6 +62,15 @@ describe("buildTransportHttpHomepageFactV2", () => {
     }]);
   });
 
+  it("publishes the first answer of a redirect to https, marked as such (control C3)", () => {
+    expect(buildTransportHttpHomepageFactV2({
+      baseline: baseline({ finalScheme: "https", statusCode: 200, redirectedToHttps: true, upgradeStatusCode: 301 }), evidenceRef, observedAt,
+    })).toEqual([{
+      kind: "transport_http_homepage", evidenceRef, hostname: "example.org", phase: "before_consent",
+      checkpoint: "initial", observedAt, scheme: "http", statusCode: 301, redirectsToHttps: true,
+    }]);
+  });
+
   it("builds nothing when the probe measured HTTPS or did not measure HTTP", () => {
     expect(buildTransportHttpHomepageFactV2({
       baseline: baseline({ finalScheme: "https", statusCode: 200, redirectedToHttps: true }), evidenceRef, observedAt,

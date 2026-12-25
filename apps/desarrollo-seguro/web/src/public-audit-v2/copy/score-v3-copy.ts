@@ -6,6 +6,19 @@
 export const SCORE_V3_COPY = {
   /** D6: etiqueta junto a la nota. */
   provisionalLabel: "Provisional",
+  /** Nota única (NOTA1): indicio en un control de apoyo de Privacidad. Provisional, pendiente del abogado. */
+  candidateNotDeducted: "Privacidad: indicio observado, no resta.",
+  /** Dictamen 44, B. Literales: tecnologías previas con el aviso ya visible. */
+  installedBeforeChoiceTitle:
+    "Hallazgo jurídico acreditado: tecnologías sujetas a consentimiento instaladas antes de una elección pese a existir un aviso visible.",
+  installedBeforeChoiceText:
+    "Se observaron tecnologías sujetas a consentimiento antes de que se realizara una elección, aunque el aviso de consentimiento ya era visible. La presencia del aviso no acredita por sí sola que se hubiera obtenido consentimiento válido antes de la instalación. Este resultado se refiere al comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.",
+  /** Dictamen 45. Literales: antes de mostrarse el aviso, y orden distinto entre cargas. */
+  installedBeforeNoticeTitle: "Instalación antes de mostrar el aviso de consentimiento",
+  installedBeforeNoticeText:
+    "Se observaron tecnologías sujetas a consentimiento antes de que se mostrara el aviso de consentimiento y antes de que se realizara una elección. El resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.",
+  noticeOrderDiscordantText:
+    "El orden de aparición del aviso y de las tecnologías varió entre las cargas. En una de las cargas se observaron tecnologías sujetas a consentimiento antes de mostrarse el aviso, pero el orden observado no fue concordante entre las cargas realizadas. No se aplica la penalización.",
   /** D6: texto breve. */
   provisionalShort: "Nota calculada con las comprobaciones que se pudieron evaluar.",
   /** Título del plegable de D6 (rótulo de interfaz, sin contenido jurídico). */
@@ -17,8 +30,8 @@ export const SCORE_V3_COPY = {
   provisionalWithCap:
     "La nota también incorpora las limitaciones de puntuación derivadas de los hallazgos acreditados en este informe. Su carácter provisional se debe exclusivamente a las comprobaciones que permanecen pendientes de resolución. Un informe provisional no invalida los hallazgos que hayan sido acreditados de manera independiente.",
   /** D3: literales de tope; se identifica por el valor máximo (39 o 50). */
-  capSentence39: "La metodología de DesarrolloSeguro limita esta nota a un máximo de 39 sobre 100 por un hallazgo acreditado que se detalla en este informe.",
-  capSentence50: "La metodología de DesarrolloSeguro limita esta nota a un máximo de 50 sobre 100 por un hallazgo acreditado que se detalla en este informe.",
+  capSentence39: "El tope de 39 solo se aplica cuando dos cargas limpias y concordantes acreditan tanto la instalación previa de tecnologías sujetas a consentimiento como la ausencia observable de un mecanismo de consentimiento en la primera capa y durante el periodo de observación.",
+  capSentence50: "La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo jurídico acreditado: después de seleccionar «Rechazar», se observaron tecnologías de seguimiento que continuaron instalándose o transmitiéndose. El límite se refiere al resultado de esta evaluación y no constituye una resolución sancionadora.",
   /** D3: texto del control que lleva al hallazgo del tope (solo con `appliedCapFindingRef` y tarjeta legal en el informe). */
   capFindingLink: "Consultar el hallazgo que determina este límite.",
   /** D4: etiqueta y texto de informes con nota de una versión anterior de la metodología. */

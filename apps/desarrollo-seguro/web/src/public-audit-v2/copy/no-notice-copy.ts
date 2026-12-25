@@ -50,3 +50,7 @@ export const NO_NOTICE_INCONCLUSIVE_LABEL = "No concluyente";
 /** Dictamen n.º 19, T5-4 (sustituye al texto previo): literal que sigue a la etiqueta «No concluyente». */
 export const NO_NOTICE_INCONCLUSIVE_TEXT =
   "No se ha podido determinar si existía un mecanismo visible de consentimiento durante la navegación analizada. Esta comprobación adicional no genera una penalización propia.";
+
+/** Dictamen n.º 43 §2: informes anteriores con cookies antes de elegir y sin medición del aviso. Literal. */
+export const BEFORE_CHOICE_UNCHECKED_TEXT =
+  "Se observaron tecnologías sujetas a consentimiento antes de una elección, pero el análisis no incluyó la comprobación necesaria sobre la visibilidad del mecanismo de consentimiento. No se aplica el tope de 50.";
