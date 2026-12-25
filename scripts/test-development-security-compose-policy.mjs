@@ -170,6 +170,9 @@ assert.doesNotMatch(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_
 // El localizador V2 se mide en el navegador (lo lanza el coordinador) y la limitación la publica el worker.
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED:-true\}/u);
 assert.match(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED:-true\}/u);
+// La segunda capa del rechazo (un clic en «Configurar») va aparte y apagada por defecto en los dos servicios.
+assert.match(worker, /DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED:-false\}/u);
+assert.match(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED:-false\}/u);
 // La sonda de aviso visible solo la lee el ejecutor del navegador (lo lanza el coordinador): apagada por defecto, ausente en el worker.
 assert.match(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED:-false\}/u);
 assert.doesNotMatch(worker, /DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED/u);

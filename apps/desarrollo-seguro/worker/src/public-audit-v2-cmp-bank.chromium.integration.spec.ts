@@ -135,7 +135,7 @@ describe.skipIf(!existsSync(chromium.executablePath()))("public audit V2 cookie 
     };
     const observation = await observePublicAuditV2BeforeChoice({
       ...target,
-      afterObserve: createPublicAuditV2RejectAfterObserve(undefined, () => undefined, { consentLocatorV2: true }),
+      afterObserve: createPublicAuditV2RejectAfterObserve(undefined, () => undefined, { consentLocatorV2: true, consentSecondLayer: true }),
     });
     const load = await observePublicAuditV2BeforeChoice({ ...target, consentStage: true });
     const capture = load.consentStageCapture;

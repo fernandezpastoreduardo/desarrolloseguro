@@ -600,6 +600,8 @@ export type PublicAuditV2BrowserObservationOptions = {
   consentLocatorV2Enabled?: boolean;
   /** Reenvía la bandera de la sonda de aviso visible al navegador. Por defecto apagada. */
   consentNoticeEnabled?: boolean;
+  /** Reenvía la bandera de la segunda capa del rechazo al navegador. Por defecto apagada. */
+  consentSecondLayerEnabled?: boolean;
 };
 
 /**
@@ -641,7 +643,7 @@ export async function runPublicAuditV2BrowserObservation(
 
     browserMayExist = true;
     browserStartedAt = performance.now();
-    const browserArguments = publicAuditV2BrowserArguments(browserName, networkName, privacyBrowserImage, PUBLIC_AUDIT_V2_PRIVACY_EGRESS_PROXY_URL, options.consentLocatorV2Enabled === true, options.consentNoticeEnabled === true);
+    const browserArguments = publicAuditV2BrowserArguments(browserName, networkName, privacyBrowserImage, PUBLIC_AUDIT_V2_PRIVACY_EGRESS_PROXY_URL, options.consentLocatorV2Enabled === true, options.consentNoticeEnabled === true, options.consentSecondLayerEnabled === true);
     let text: string;
     try {
       // Las líneas de progreso V2 se reenvían en curso; una línea inválida corta la ejecución como fallo del navegador.
