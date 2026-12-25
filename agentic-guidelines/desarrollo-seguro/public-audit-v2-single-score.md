@@ -1,6 +1,6 @@
 # Nota única de los informes nuevos: «Metodología V3»
 
-Estado: **contrato congelable** (NOTA1). Se implementa en cuatro pasos: contrato, módulo de cálculo y lista de controles, publicación y retirada del cálculo antiguo, presentación web.
+Estado: **contrato congelado** (NOTA1, aprobado por la central en 986fb911; los cambios posteriores, como L4, van en una versión nueva). Se implementa en cuatro pasos: contrato, módulo de cálculo y lista de controles, publicación y retirada del cálculo antiguo, presentación web.
 
 Identificadores: `rubricVersion` = `public-audit-rubric-v4`; nombre de la metodología = «Metodología V3» (dictamen 41 §5). El dictamen 41 §5 permite congelarla con ese nombre si la fórmula y la lista de controles quedan documentadas antes de publicar: este documento es esa condición.
 
@@ -174,3 +174,17 @@ La web solo presenta: cifra, cobertura, tope, dimensiones y Seguridad salen de `
 
 - **Transparencia:** la dimensión está en `nodo/TRANSP`, fuera de la base; su spec (decisión 14) dice que el número de socios no penaliza hasta tener datos y no define umbral. Hasta integrarla y fijar el umbral, T1 es «no evaluado».
 - Pagar para rechazar: no hay detector; la regla queda escrita.
+
+## 10. Los 7 dominios autorizados (antes y después)
+
+Antes = 262950e1 (cifra guardada / segunda cifra de pantalla). Después = 986fb911. Una medición en vivo por lado: parte de la diferencia puede ser del propio sitio. **La tabla se repite sobre `mac/lote11`.**
+
+| Dominio | Antes | Después | Por qué |
+|---|---|---|---|
+| desarrolloseguro.org | 100 / 100 | 100 | Todo lo evaluado superado |
+| grumphya.com | 100 / 100 (provisional) | sin nota | Privacidad y Legal sin evaluar (consentimiento no reconocido): cobertura 30, por debajo de 50 |
+| casarurallola.com | 42 / 67 (provisional) | 79 | Sin aviso: L1 y L3 con una sola resta de 50 (Legal 50), sin tope; C4 −5, C5 −14 |
+| talentoypersonas.com | 0 / 50 (tope) | 59 | Legal 0: L1 −50 con aviso visible y L2 −50, sin tope; C4, C5, R1 |
+| bigmat.es | 84 / 90 (provisional) | 90 (provisional) | Legal sin evaluar; rendimiento 85, seguridad 74 |
+| cubbe.es | 92 / 95 | 94 | Privacidad y Legal 100; C4, C5, R1 |
+| heraldo.es | sin nota (cargas discordantes) | 95 (provisional) | Pago para rechazar: L2 candidato sin resta; L1 y L3 superados; cobertura 55 |
