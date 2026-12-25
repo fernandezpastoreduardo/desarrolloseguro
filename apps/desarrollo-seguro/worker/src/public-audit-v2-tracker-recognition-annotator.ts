@@ -113,7 +113,11 @@ export function annotateBrowserObservationWithRecognition(
 ): PublicAuditBrowserBeforeChoiceFactsV2 {
   const observedAt = observation.observedAt;
   return {
-    browserLoadComplete: observation.pageLoad === "complete",
+    // `pageLoad` se decide al quedar la red en reposo y la lista de terceros se lee después (aviso, rechazo): una petición
+    // posterior puede seguir sin respuesta. Con alguna en vuelo la carga leída no está completa (core solo admite
+    // `pending` así); sin esto, el informe entero fallaba según el instante de la petición.
+    browserLoadComplete: observation.pageLoad === "complete" &&
+      observation.thirdPartyRequests.every(({ outcome }) => outcome !== "pending"),
     cookies: observation.cookies.map((cookie) => ({
       name: cookie.name,
       domain: cookie.domain,

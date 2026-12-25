@@ -116,6 +116,31 @@ describe("public audit worker loop V2", () => {
     expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "report_validation_failed", "internal_failure");
   });
 
+  it("publishes the closed assembly validator and field of a rejected assembly before failing the job", async () => {
+    const controller = new AbortController();
+    const diagnostics: PublicAuditWorkerLoopDiagnosticV2[] = [];
+    const rejection = { validator: "public_audit_capture_bundle_v2_invalid", field: "thirdPartyRequests.outcome" };
+    const ports = dependencies(controller, {
+      claimNext: vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
+        controller.abort();
+        return null;
+      }),
+      execute: vi.fn(async () => ({
+        outcome: "failed", analysisId: claim.jobId, failureCode: "report_validation_failed", stage: "assembly",
+        failureCause: "assembly_failed", assemblyRejection: rejection,
+      })),
+      onDiagnostic: (event: PublicAuditWorkerLoopDiagnosticV2) => diagnostics.push(event),
+    });
+
+    await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
+
+    expect(diagnostics).toContainEqual(expect.objectContaining({
+      stage: "processor", code: "public_assembly_rejected", jobId: claim.jobId,
+      assemblyValidator: rejection.validator, assemblyField: rejection.field,
+    }));
+    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "report_validation_failed", "internal_failure");
+  });
+
   it("rejects a browser diagnosis on a complete result", async () => {
     const controller = new AbortController();
     const ports = dependencies(controller, {

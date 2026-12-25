@@ -10,7 +10,7 @@ Esta entrega solo define y mide. No publica hallazgos, no evalúa cumplimiento l
 
 Cada fase de rama de `PublicAuditCapturePhaseFactsV2` gana tres listas obligatorias: `cookies`, `webStorage` y `thirdPartyRequests`. Solo pueden contener elementos en `before_consent` (checkpoint `initial`). En el resto de fases deben llegar vacías.
 
-Cada fase gana además `browserLoadComplete` (boolean). Vale `pageLoad === "complete"` de la observación del navegador: `true` si la carga terminó, `false` si quedó incompleta (ver `public-audit-v2-browser-load-complete.md`). Es aditivo: un bundle sin el campo se interpreta como `true`, es decir, con la regla estricta de `pending`. Las fases sin observación del navegador llevan `true`. El campo no altera `networkComplete` ni `sources.network`.
+Cada fase gana además `browserLoadComplete` (boolean). Vale `pageLoad === "complete"` de la observación del navegador: `true` si la carga terminó, `false` si quedó incompleta (ver `public-audit-v2-browser-load-complete.md`). Es aditivo: un bundle sin el campo se interpreta como `true`, es decir, con la regla estricta de `pending`. Además vale `false` si alguna petición de terceros de la lista sigue `pending`: `pageLoad` se decide al quedar la red en reposo y la lista se lee después (aviso, rechazo), así que una petición posterior puede no tener respuesta aún. Sin esto el contrato rechazaba el informe entero (`report_validation_failed`) según el instante de esa petición. Las fases sin observación del navegador llevan `true`. El campo no altera `networkComplete` ni `sources.network`.
 
 ### CookieFact
 
@@ -116,7 +116,7 @@ Categoría de datos para flujos: `cookie` y `web_storage` → `unknown` (sin cla
 ## Criterios de aceptación
 
 1. Core: un informe con los tres tipos de hecho válidos se parsea sin cambios.
-2. Claves extra, valores fuera de rango, enumeraciones inválidas, hostnames con URL, `keyName` de 129 caracteres, `statusCode` 99, `firstParty` incoherente, `observedAt` que no coincide, listas no vacías fuera de `before_consent`, `pending` con la carga del navegador completa (`browserLoadComplete: true`) y reconocimiento incoherente se rechazan.
+2. Claves extra, valores fuera de rango, enumeraciones inválidas, hostnames con URL, `keyName` de 129 caracteres, `statusCode` 99, `firstParty` incoherente, `observedAt` que no coincide, listas no vacías fuera de `before_consent`, `pending` con la carga del navegador completa (`browserLoadComplete: true`) y reconocimiento incoherente se rechazan. Ese rechazo por `pending` declara el campo `thirdPartyRequests.outcome` en el error (`validationField`); el worker lo publica en el diagnóstico `public_assembly_rejected` como ruta cerrada, nunca con el valor (`public-audit-assembly-rejection-v2.ts`).
 3. Duplicados de `(name, domain)` y de `(storageKind, keyName, hostname)` se rechazan.
 4. Límite: 400 elementos aceptados, 401 rechazados en cada lista.
 5. Mediciones: cada fila coincide con su hecho, incluido el reconocimiento; una fila manipulada se rechaza.
