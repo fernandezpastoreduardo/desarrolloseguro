@@ -18,6 +18,9 @@ el menú móvil; no rediseña el contenido del analizador ni de los informes V2.
   que lleva a `/app/`.
 - En viewport móvil, enlaces y acción se sustituyen por el mismo menú modal
   accesible: apertura, cierre, foco visible y control del tema.
+- Ninguna página con la cabecera (compartida de `/app/` o estática) desborda en
+  horizontal a 320 px. Por debajo de 390 px, si marca y botón de menú no caben,
+  el nombre pasa a dos líneas; el isotipo y el botón conservan su tamaño.
 - El pie muestra la marca, los cinco enlaces de navegación, «Analizar una web»,
   Política de privacidad y el aviso de copyright como en la home.
 - `/app/` y `/app/V2/` importan los mismos componentes y estilos compartidos;

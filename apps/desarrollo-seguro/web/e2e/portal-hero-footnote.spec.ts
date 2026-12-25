@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 // La sombra de la tarjeta de búsqueda sobresale 8 px por debajo de ella.
 const SEARCH_SHADOW = 8;
 
-for (const width of [320, 390, 768, 1440]) {
+for (const width of [320, 340, 375, 390, 768, 1440]) {
   test(`the hero footnote stays readable below the search card at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -17,5 +17,7 @@ for (const width of [320, 390, 768, 1440]) {
       text.y < search.y + search.height + SEARCH_SHADOW && text.y + text.height > search.y;
 
     expect(covered).toBe(false);
+    const widths = await page.evaluate(() => ({ scroll: document.documentElement.scrollWidth, inner: window.innerWidth }));
+    expect(widths.scroll).toBe(widths.inner);
   });
 }

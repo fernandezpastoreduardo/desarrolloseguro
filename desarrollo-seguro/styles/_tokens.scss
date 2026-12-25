@@ -43,3 +43,6 @@ $chrome-control-height: 44px;
 $chrome-logo-width: 40px;
 $chrome-logo-height: 34px;
 $chrome-logo-padding: 5px;
+// Cabecera estrecha (por debajo de 390px): separación mínima entre marca y botón de menú.
+$chrome-narrow-max: 389px;
+$chrome-narrow-gap: 8px;
