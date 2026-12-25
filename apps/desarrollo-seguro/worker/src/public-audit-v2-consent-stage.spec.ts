@@ -268,6 +268,25 @@ describe("observación no completa (D1, D3, D4, D7, D9)", () => {
     expect(result.motive).toBe("page_load_incomplete");
   });
 
+  it("mac/tercero: un tercero colgado concluye la etapa con los hosts de las dos cargas, sin afirmar ausencias", () => {
+    const first = cleanLoad({ pageLoad: "incomplete", hungThirdPartyHosts: ["cmp.consent-manager.example.net"] });
+    const second = cleanLoad({ pageLoad: "incomplete", hungThirdPartyHosts: ["ads.network.example.org", "cmp.consent-manager.example.net"] });
+
+    expect(decideConsentStage(withLoads(first, second))).toEqual({
+      status: "indeterminate", motive: "third_party_unresponsive", detail: null,
+      unresponsiveThirdParties: ["cmp.consent-manager.example.net", "ads.network.example.org"],
+    });
+  });
+
+  it("mac/tercero: una carga incompleta sin tercero colgado sigue siendo page_load_incomplete", () => {
+    expect(decideConsentStage(withLoads(cleanLoad({ pageLoad: "incomplete" }), cleanLoad())).motive).toBe("page_load_incomplete");
+  });
+
+  it("mac/tercero: lo que el propio sitio hace imposible (truncado, fallo) gana al tercero colgado", () => {
+    const hung = cleanLoad({ pageLoad: "incomplete", hungThirdPartyHosts: ["ads.network.example.org"] });
+    expect(decideConsentStage(withLoads(cleanLoad({ truncation: "tree" }), hung)).motive).toBe("observation_truncated");
+  });
+
   it("criterio 9: lista vacía sin marca de completitud de almacenamiento no produce no aplica", () => {
     const result = decideConsentStage(withLoads(cleanLoad({ storageReadComplete: false }), cleanLoad()));
     expect(result).toEqual({ status: "indeterminate", motive: "storage_read_incomplete", detail: null });

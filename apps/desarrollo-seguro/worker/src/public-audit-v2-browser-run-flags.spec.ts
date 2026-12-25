@@ -76,6 +76,32 @@ async function roundTrip(flags: Flag[]): Promise<PublicAuditV2BrowserObservation
   return client.observe(TARGET_URL, new AbortController().signal, Object.fromEntries(flags.map((flag) => [flag, true])));
 }
 
+describe("tercero colgado (mac/tercero): la marca y sus hosts cruzan ejecutor y coordinador", () => {
+  it("la observación vuelve al worker con loadHungThirdParty tal como la entregó el navegador", async () => {
+    const hung = { ...base, pageLoad: "incomplete", pendingRequestCount: 1, loadHungThirdParty: ["cmp.consent-manager.example.net"], ...emptyLists };
+    const client = createPublicAuditV2BrowserCoordinatorClient({
+      exchange: (request: string) => answerPublicAuditV2BrowserRequest(request, async (input) => {
+        let line = "";
+        await runPublicAuditV2BrowserExecutor({
+          readInput: async () => serializePublicAuditV2BrowserRunInput(input),
+          writeLine: (written) => { line = written; },
+          proxyUrl: "http://proxy:3128",
+          createAfterObserve: () => async () => { throw new Error("unused"); },
+          observe: async () => hung as unknown as PublicAuditV2BrowserObservation,
+          measurePerformance: async () => [],
+          sleep: async () => undefined,
+        });
+        return (JSON.parse(line) as { observation: PublicAuditV2BrowserObservation }).observation;
+      }, new AbortController().signal),
+    });
+
+    const observation = await client.observe(TARGET_URL, new AbortController().signal, {});
+
+    expect(observation.loadHungThirdParty).toEqual(["cmp.consent-manager.example.net"]);
+    expect(observation.pageLoad).toBe("incomplete");
+  });
+});
+
 describe("banderas de la petición de observación, de extremo a extremo", () => {
   it.each(Object.keys(CASES) as Flag[])("%s llega al navegador y su dato vuelve al worker", async (flag) => {
     const flags = [flag, ...(CASES[flag].requires ?? [])];

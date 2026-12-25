@@ -30,6 +30,7 @@ export const PUBLISHED_CONSENT_STAGE_MOTIVES_V2 = [
   "ambiguous_consent_control",
   "consent_control_without_context",
   "recognized_exemption_undetermined",
+  "third_party_unresponsive",
 ] as const;
 export type PublishedConsentStageMotiveV2 = (typeof PUBLISHED_CONSENT_STAGE_MOTIVES_V2)[number];
 
@@ -65,7 +66,15 @@ export type PublicAuditPublishedConsentStageV2 = {
   motive: PublishedConsentStageMotiveV2;
   /** Ausente si no hay nada que añadir (también en informes anteriores). Nunca vacío. */
   notes?: PublishedConsentStageNoteV2[];
+  /**
+   * Solo con el motivo `third_party_unresponsive`: hosts de los servicios de terceros que no respondieron (1 a 5, únicos,
+   * solo nombre de host). Ausente en cualquier otro caso y en informes anteriores.
+   */
+  unresponsiveThirdParties?: string[];
 };
+
+export const PUBLISHED_UNRESPONSIVE_THIRD_PARTIES_MAX_V2 = 5;
+const HOST = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$/;
 
 /**
  * Valida el campo opcional. Ausente: no devuelve clave alguna (informes anteriores). Presente: debe ser exactamente
@@ -77,19 +86,30 @@ export function parseOptionalPublishedConsentStageV2(
   if (!Object.hasOwn(input, "consentStage")) return {};
   const value = input.consentStage;
   const withNotes = isPlainRecord(value) && Object.hasOwn(value, "notes");
-  if (!isPlainRecord(value) || !hasExactKeys(value, withNotes ? ["status", "motive", "notes"] : ["status", "motive"]) ||
+  const withHosts = isPlainRecord(value) && Object.hasOwn(value, "unresponsiveThirdParties");
+  if (!isPlainRecord(value) || !hasExactKeys(value, ["status", "motive", ...(withNotes ? ["notes"] : []), ...(withHosts ? ["unresponsiveThirdParties"] : [])]) ||
       !includes(PUBLISHED_CONSENT_STAGE_STATUSES_V2, value.status) ||
       !includes(PUBLISHED_CONSENT_STAGE_MOTIVES_V2, value.motive) ||
-      (withNotes && !isNoteList(value.notes))) {
+      (withNotes && !isNoteList(value.notes)) ||
+      // Los hosts acompañan siempre a `third_party_unresponsive` y solo a él, con estado `indeterminate`.
+      (value.motive === "third_party_unresponsive") !== withHosts ||
+      (value.motive === "third_party_unresponsive" && value.status !== "indeterminate") ||
+      (withHosts && !isHostList(value.unresponsiveThirdParties))) {
     throw new Error("invalid_public_audit_published_consent_stage_v2");
   }
   const notes = withNotes ? { notes: [...value.notes as PublishedConsentStageNoteV2[]] } : {};
-  return { consentStage: { status: value.status, motive: value.motive, ...notes } };
+  const hosts = withHosts ? { unresponsiveThirdParties: [...value.unresponsiveThirdParties as string[]] } : {};
+  return { consentStage: { status: value.status, motive: value.motive, ...notes, ...hosts } };
 }
 
 function isNoteList(value: unknown): boolean {
   return Array.isArray(value) && value.length > 0 && new Set(value).size === value.length &&
     value.every((note) => includes(PUBLISHED_CONSENT_STAGE_NOTES_V2, note));
+}
+
+function isHostList(value: unknown): boolean {
+  return Array.isArray(value) && value.length >= 1 && value.length <= PUBLISHED_UNRESPONSIVE_THIRD_PARTIES_MAX_V2 &&
+    new Set(value).size === value.length && value.every((host) => typeof host === "string" && HOST.test(host));
 }
 
 function includes<T extends string>(list: readonly T[], value: unknown): value is T {

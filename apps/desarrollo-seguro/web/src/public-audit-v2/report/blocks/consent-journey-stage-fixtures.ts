@@ -14,13 +14,18 @@ export function reportWithConsentStage(
   status: PublishedConsentStageStatusV2,
   motive: PublishedConsentStageMotiveV2,
   mode: PublicAuditReportV2FixtureMode = "complete",
+  unresponsiveThirdParties?: string[],
 ): PublicAuditPublishedReportV2 {
-  return parsePublicAuditPublicReportV2({ ...publicAuditReportV2Fixture(mode), consentStage: { status, motive } });
+  return parsePublicAuditPublicReportV2({
+    ...publicAuditReportV2Fixture(mode),
+    consentStage: { status, motive, ...(unresponsiveThirdParties === undefined ? {} : { unresponsiveThirdParties }) },
+  });
 }
 
 /** Informe con el estado que corresponde al motivo según la tabla del copy. */
 export function reportForConsentMotive(motive: PublishedConsentStageMotiveV2): PublicAuditPublishedReportV2 {
-  return reportWithConsentStage(CONSENT_STAGE_MOTIVE_COPY[motive].status, motive);
+  return reportWithConsentStage(CONSENT_STAGE_MOTIVE_COPY[motive].status, motive, "complete",
+    motive === "third_party_unresponsive" ? ["cmp.consent-manager.example.net"] : undefined);
 }
 
 /**

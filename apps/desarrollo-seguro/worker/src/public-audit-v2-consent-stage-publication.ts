@@ -126,6 +126,8 @@ function publicationOf(
       status: decision.status,
       motive: decision.motive,
       ...(notes.length === 0 ? {} : { notes }),
+      ...(decision.motive === "third_party_unresponsive" && decision.unresponsiveThirdParties !== undefined
+        ? { unresponsiveThirdParties: [...decision.unresponsiveThirdParties] } : {}),
     }),
     diagnostic,
     nonExemptCookiesBeforeChoice,

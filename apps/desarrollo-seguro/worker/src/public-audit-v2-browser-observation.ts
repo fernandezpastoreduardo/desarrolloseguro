@@ -532,7 +532,7 @@ export async function observePublicAuditV2BeforeChoice(
       observedAt: now().toISOString(),
       pageLoad,
       pendingRequestCount,
-      ...(hungThirdParty && pageLoad === "incomplete" ? { loadHungThirdParty: true as const } : {}),
+      ...(hungThirdParty && pageLoad === "incomplete" && loadWatch.hungHostnames.length > 0 ? { loadHungThirdParty: loadWatch.hungHostnames } : {}),
       cookies,
       webStorage,
       thirdPartyRequests,

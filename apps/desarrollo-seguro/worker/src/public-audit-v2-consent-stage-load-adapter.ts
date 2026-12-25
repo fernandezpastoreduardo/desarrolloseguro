@@ -37,6 +37,8 @@ export function adaptConsentStageLoad(
     truncation: observation.snapshot?.truncation ?? null,
     observationFailure: observationFailureOf(observation),
     storageReadComplete: observation.storageReadComplete === true,
+    ...(observation.browser.status === "observed" && observation.browser.loadHungThirdParty !== undefined
+      ? { hungThirdPartyHosts: observation.browser.loadHungThirdParty } : {}),
     nonExempt: keys.nonExempt,
     unrecognizedKeys: keys.unrecognizedKeys,
     ...notesOf(keys, noticeNotesOf(observation, controls)),

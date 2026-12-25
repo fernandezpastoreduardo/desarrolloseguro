@@ -354,3 +354,14 @@ confirmada por el desarrollador.
 ## Lote 11: «Lo más importante» con partes sin evaluar (PROVISIONAL)
 
 - `copy/key-points-copy.ts`, `nothing.pending`: «No hemos acreditado ningún problema en lo que se pudo comprobar, pero hay partes sin evaluar, así que este resultado está incompleto. Mira «Notas por partes» más abajo.» Se muestra con observación completa y nota provisional, no evaluable o con una dimensión ponderada (privacidad, legal, rendimiento, seguridad) sin evaluar. Transparencia y accesibilidad (peso cero) no la activan. Pendiente de revisión del abogado; el literal de «Sin hallazgos acreditados» es el del dictamen 43 §12.
+
+## Tercero colgado: «un servicio externo no respondió» (mac/tercero, paso 3, PROVISIONAL)
+
+Se publica en la etapa de consentimiento, estado «No concluyente», con el texto común de ese estado delante. Pendiente de revisión por el abogado:
+
+> Mientras cargaba la página, el servicio «{dominio}» no respondió durante más de 10 segundos, ni al repetir la carga.
+> (Con varios: «Mientras cargaba la página, los servicios «a», «b» no respondieron durante más de 10 segundos, ni al repetir la carga.»)
+>
+> Un servicio externo no respondió y, por ello, no se ha podido comprobar si el sitio muestra un aviso de cookies ni si instala seguimiento antes de que el visitante elija. Lo que sí se detectó se ha tenido en cuenta. Es un problema de ese servicio en ese momento, no un hallazgo sobre el sitio.
+
+Preguntas: si basta «no concluyente» o debe decir «no evaluado»; si se puede nombrar el dominio del tercero; y si «no un hallazgo sobre el sitio» es admisible.

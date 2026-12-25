@@ -32,6 +32,7 @@ import type {
   ConsentStageInput,
   ConsentStageLoadInput,
 } from "./public-audit-v2-consent-stage-types.js";
+import { PUBLISHED_UNRESPONSIVE_THIRD_PARTIES_MAX_V2 as UNRESPONSIVE_HOSTS_MAX } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import { COUNTED_CONSENT_CONTROL_KINDS } from "./public-audit-v2-consent-stage-types.js";
 
 export function decideConsentStage(input: ConsentStageInput): ConsentStageDecision {
@@ -39,7 +40,7 @@ export function decideConsentStage(input: ConsentStageInput): ConsentStageDecisi
 
   const [first, second] = input.loads;
   const problem = firstLoadProblem(first) ?? firstLoadProblem(second);
-  if (problem !== null) return problem;
+  if (problem !== null) return problem.motive === "third_party_unresponsive" ? withBothLoadsHosts(problem, input.loads) : problem;
 
   const firstSummary = summarizeLoad(first);
   if (!summariesConcordant(firstSummary, summarizeLoad(second))) return indeterminate("loads_discordant");
@@ -84,4 +85,13 @@ function isCountedControl(kind: ConsentStageLoadInput["consentControls"][number]
 
 function applicable(motive: ConsentStageDecision["motive"]): ConsentStageDecision {
   return Object.freeze({ status: "applicable", motive, detail: null });
+}
+
+/** Los hosts que no respondieron en cualquiera de las dos cargas, únicos y hasta el máximo publicado. */
+function withBothLoadsHosts(
+  problem: ConsentStageDecision, loads: ConsentStageInput["loads"],
+): ConsentStageDecision {
+  const hosts = [...new Set(loads.flatMap((load) => load.pageLoad === "complete" ? [] : load.hungThirdPartyHosts ?? []))]
+    .slice(0, UNRESPONSIVE_HOSTS_MAX);
+  return Object.freeze({ ...problem, unresponsiveThirdParties: hosts });
 }

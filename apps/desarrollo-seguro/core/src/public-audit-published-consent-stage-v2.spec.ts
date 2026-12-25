@@ -20,6 +20,8 @@ describe("published consent stage V2 field", () => {
     }).consentStage).toEqual({ status: "indeterminate", motive: "cookie_policy_located_unread" });
     for (const status of PUBLISHED_CONSENT_STAGE_STATUSES_V2) {
       for (const motive of PUBLISHED_CONSENT_STAGE_MOTIVES_V2) {
+        // `third_party_unresponsive` exige sus hosts y estado `indeterminate` (contrato aparte, spec de notas).
+        if (motive === "third_party_unresponsive") continue;
         expect(parseOptionalPublishedConsentStageV2({ consentStage: { status, motive } }).consentStage)
           .toEqual({ status, motive });
       }
@@ -60,7 +62,7 @@ describe("published consent stage V2 field", () => {
 
   it("keeps the motive list closed and in sync with the statuses it may accompany", () => {
     expect(PUBLISHED_CONSENT_STAGE_STATUSES_V2).toEqual(["not_applicable", "applicable", "indeterminate"]);
-    expect(PUBLISHED_CONSENT_STAGE_MOTIVES_V2).toHaveLength(19);
+    expect(PUBLISHED_CONSENT_STAGE_MOTIVES_V2).toHaveLength(20);
     expect(new Set(PUBLISHED_CONSENT_STAGE_MOTIVES_V2).size).toBe(PUBLISHED_CONSENT_STAGE_MOTIVES_V2.length);
   });
 });

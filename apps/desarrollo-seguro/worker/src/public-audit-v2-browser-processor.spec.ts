@@ -1253,3 +1253,57 @@ describe("createPublicAuditV2BrowserProcessor: bandera de Transparencia", () => 
     expect(report.transparencyMeasurement).toEqual(measurement);
   });
 });
+
+describe("tercero colgado (mac/tercero, pasos 2 y 3)", () => {
+  const claim = { ...CLAIM, analysisId: CLAIM.jobId };
+  const hung = (hosts: string[], changes: Partial<PublicAuditV2BrowserObservation> = {}) => observed({
+    pageLoad: "incomplete", pendingRequestCount: hosts.length, loadHungThirdParty: hosts, cookies: [analyticsCookie],
+    consentStageCapture: NO_NOTICE_CAPTURE, ...changes,
+  });
+  const run = async (hosts: string[], extra: Partial<PublicAuditV2BrowserObservation> = {}) => {
+    const { instance } = processor({ ...NO_NOTICE_CONSENT, observe: async () => hung(hosts, extra) });
+    return instance.execute(claim, signal());
+  };
+
+  it.each([
+    ["el gestor de consentimiento", ["cmp.consent-manager.example"]],
+    ["una red publicitaria", ["ads.network.example", "px.network.example"]],
+  ])("termina el informe cuando cuelga %s y publica qué servicio no respondió", async (_name, hosts) => {
+    const result = await run(hosts);
+
+    if (result.outcome !== "ready_for_persistence") throw new Error(`expected a complete report, got ${result.outcome}`);
+    const report = result.report as {
+      status: string; consentStage: unknown; consentNotice?: { visible: string }; score: unknown;
+      singleScore?: { appliedCap: unknown; caps: unknown[] };
+    };
+    expect(report.status).toBe("complete");
+    expect(report.consentStage).toEqual({ status: "indeterminate", motive: "third_party_unresponsive", unresponsiveThirdParties: hosts });
+    // La ausencia de aviso no se afirma: el servicio colgado pudo ser el gestor de consentimiento.
+    expect(report.consentNotice?.visible).toBe("undetermined");
+    expect(JSON.stringify(report)).not.toContain("no_notice_non_exempt_cookies");
+    expect(JSON.stringify(result.captureFacts)).toContain('"browserLoadComplete":false');
+    expect(parseProcessorResult(result, claim)).not.toBeNull();
+  });
+
+  it("no termina el informe por un tercero colgado si lo que no respondió es del propio sitio", async () => {
+    const result = await run(["unused.example"], { loadHungThirdParty: undefined });
+
+    expect(result.outcome).toBe("incomplete");
+    if (result.outcome === "incomplete") {
+      expect(result.report).toMatchObject({ consentStage: { motive: "page_load_incomplete" } });
+    }
+  });
+
+  it("una carga completa con el aviso ausente sigue acreditando la ausencia (el tercero responde al segundo intento)", async () => {
+    const { instance } = processor({
+      ...NO_NOTICE_CONSENT,
+      observe: async () => observed({ cookies: [analyticsCookie], consentStageCapture: NO_NOTICE_CAPTURE }),
+    });
+
+    const result = await instance.execute(claim, signal());
+
+    if (result.outcome === "failed") throw new Error("expected a report");
+    expect(result.report).toMatchObject({ consentNotice: { visible: "no" } });
+    expect(JSON.stringify(result.report)).not.toContain("third_party_unresponsive");
+  });
+});

@@ -4,6 +4,7 @@ import {
   CONSENT_STAGE_INDETERMINATE_COMMON,
   CONSENT_STAGE_MOTIVE_COPY,
   CONSENT_STAGE_STATUS_LABELS,
+  unresponsiveThirdPartiesParagraph,
 } from "../../copy/consent-stage-copy.js";
 import { publicAuditReportV2Fixture } from "../public-audit-report-test-fixture.js";
 import { reportForConsentMotive, reportWithConsentStage } from "./consent-journey-stage-fixtures.js";
@@ -22,7 +23,18 @@ describe("buildConsentStageModel", () => {
     expect(model?.label).toBe(CONSENT_STAGE_STATUS_LABELS[copy.status]);
     expect(model?.motive).toBe(motive);
     const expected = copy.status === "indeterminate" ? [CONSENT_STAGE_INDETERMINATE_COMMON, ...copy.paragraphs] : copy.paragraphs;
-    expect(model?.paragraphs).toEqual(expected);
+    expect(model?.paragraphs).toEqual(motive === "third_party_unresponsive"
+      ? [CONSENT_STAGE_INDETERMINATE_COMMON, unresponsiveThirdPartiesParagraph(["cmp.consent-manager.example.net"]), ...copy.paragraphs]
+      : expected);
+  });
+
+  it("mac/tercero: dice qué servicio no respondió, en singular y en plural, y que no es un hallazgo sobre el sitio", () => {
+    const one = buildConsentStageModel(reportWithConsentStage("indeterminate", "third_party_unresponsive", "complete", ["ads.network.example.org"]));
+    expect(one?.paragraphs.join(" ")).toContain("el servicio «ads.network.example.org» no respondió durante más de 10 segundos, ni al repetir la carga.");
+    expect(one?.paragraphs.join(" ")).toContain("no un hallazgo sobre el sitio");
+    const many = buildConsentStageModel(reportWithConsentStage("indeterminate", "third_party_unresponsive", "complete",
+      ["ads.network.example.org", "cmp.consent-manager.example.net"]));
+    expect(many?.paragraphs.join(" ")).toContain("los servicios «ads.network.example.org», «cmp.consent-manager.example.net» no respondieron");
   });
 
   it("una combinación estado-motivo que el worker no emite no genera texto", () => {

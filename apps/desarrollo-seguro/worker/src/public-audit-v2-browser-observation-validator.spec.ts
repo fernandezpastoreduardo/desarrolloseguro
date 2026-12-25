@@ -277,12 +277,16 @@ describe("observationIssues: medición sin cookies tras rechazar", () => {
 
 describe("loadHungThirdParty", () => {
   it("accepts the marker only on an observed, incomplete load", () => {
-    expect(observationIssues(observed({ pageLoad: "incomplete", pendingRequestCount: 2, loadHungThirdParty: true }), NOT_REQUESTED)).toEqual([]);
+    expect(observationIssues(observed({ pageLoad: "incomplete", pendingRequestCount: 2, loadHungThirdParty: ["cdn.tracker.example"] }), NOT_REQUESTED)).toEqual([]);
   });
 
-  it("rejects it on a complete load, with a value other than true, or on a failed observation", () => {
-    expect(observationIssues(observed({ loadHungThirdParty: true }), NOT_REQUESTED)).toEqual(["observation_page_load_inconsistent"]);
-    expect(observationIssues(observed({ pageLoad: "incomplete", pendingRequestCount: 1, loadHungThirdParty: false }), NOT_REQUESTED)).toEqual(["observation_page_load_inconsistent"]);
+  it("rejects it on a complete load or with hosts that are not a closed list of host names", () => {
+    const hung = { pageLoad: "incomplete", pendingRequestCount: 1 };
+    expect(observationIssues(observed({ loadHungThirdParty: ["cdn.tracker.example"] }), NOT_REQUESTED)).toEqual(["observation_page_load_inconsistent"]);
+    for (const hosts of [true, false, [], ["a.example", "a.example"], ["https://a.example/x"], ["a.example:8080"], ["a.example?q=1"], [1],
+      ["a.example", "b.example", "c.example", "d.example", "e.example", "f.example"]]) {
+      expect(observationIssues(observed({ ...hung, loadHungThirdParty: hosts }), NOT_REQUESTED)).toEqual(["observation_page_load_inconsistent"]);
+    }
   });
 });
 

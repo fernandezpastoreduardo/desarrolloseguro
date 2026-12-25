@@ -67,6 +67,8 @@ export type ConsentStageLoadInput = {
   readonly observationFailure: PublicAuditV2BrowserFailureCode | null;
   /** D4: la lectura de cookies y claves de almacenamiento antes de elegir es completa (marca de completitud). */
   readonly storageReadComplete: boolean;
+  /** `loadHungThirdParty` de la observación: hosts de terceros que no respondieron. Ausente si no hubo tercero colgado. */
+  readonly hungThirdPartyHosts?: readonly string[];
   /** D5: recuento de cookies y claves no exentas reconocidas por el catálogo, ya clasificadas (E4). */
   readonly nonExempt: NonExemptCookieCount;
   /**
@@ -126,6 +128,7 @@ export const CONSENT_STAGE_MOTIVES = [
   "ambiguous_consent_control", // control ambiguo sin corroboración como único candidato (dictamen #13, 2.a).
   "consent_control_without_context", // control de consentimiento sin contexto y sin otro con contexto: no concluyente (dictamen #14, 14.1).
   "recognized_exemption_undetermined", // solo quedan claves reconocidas cuya exención no está determinada (reCAPTCHA; CLAVES).
+  "third_party_unresponsive", // carga incompleta porque un servicio de tercero no respondió (mac/tercero): etapa concluida, sin ausencias.
 ] as const;
 export type ConsentStageMotive = (typeof CONSENT_STAGE_MOTIVES)[number];
 
@@ -137,4 +140,6 @@ export type ConsentStageDecision = {
   readonly status: ConsentStageStatus;
   readonly motive: ConsentStageMotive;
   readonly detail: PublicAuditV2NoticeTruncationReason | PublicAuditV2BrowserFailureCode | null;
+  /** Solo con `third_party_unresponsive`: hosts (únicos, hasta 5) de las dos cargas. */
+  readonly unresponsiveThirdParties?: readonly string[];
 };

@@ -19,6 +19,22 @@ describe("notas de la etapa de consentimiento (CLAVES)", () => {
     expect(parseOptionalPublishedConsentStageV2({ consentStage: value }).consentStage).toEqual(value);
   });
 
+  it("acepta third_party_unresponsive solo con sus hosts (1 a 5, únicos, nombres de host)", () => {
+    const value = { status: "indeterminate", motive: "third_party_unresponsive", unresponsiveThirdParties: ["cmp.consent-manager.example.net"] };
+    expect(parseOptionalPublishedConsentStageV2({ consentStage: value }).consentStage).toEqual(value);
+    const bad = [
+      { status: "indeterminate", motive: "third_party_unresponsive" },
+      { status: "applicable", motive: "third_party_unresponsive", unresponsiveThirdParties: ["a.example.net"] },
+      { ...stage, unresponsiveThirdParties: ["a.example.net"] },
+      { ...value, unresponsiveThirdParties: [] },
+      { ...value, unresponsiveThirdParties: ["a.example.net", "a.example.net"] },
+      { ...value, unresponsiveThirdParties: ["https://a.example.net/x"] },
+      { ...value, unresponsiveThirdParties: ["a.example.net:443"] },
+      { ...value, unresponsiveThirdParties: ["a.example.net", "b.example.net", "c.example.net", "d.example.net", "e.example.net", "f.example.net"] },
+    ];
+    for (const consentStage of bad) expect(() => parseOptionalPublishedConsentStageV2({ consentStage })).toThrow();
+  });
+
   it.each([[[]], [["texto libre"]], [["preference_sent_in_request", "preference_sent_in_request"]], ["x"]])(
     "rechaza %j", (notes) => {
       expect(() => parseOptionalPublishedConsentStageV2({ consentStage: { ...stage, notes } })).toThrow();

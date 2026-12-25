@@ -17,6 +17,11 @@ import {
 } from "./public-audit-v2-tracker-recognition-annotator.js";
 import { assemblePublicAuditBaselineAggregateV2 } from "./public-audit-baseline-aggregate-v2.js";
 import { randomUUID } from "node:crypto";
+import { createPublicAuditV2BrowserCoordinatorClient } from "./public-audit-v2-browser-coordinator-client.js";
+import { runPublicAuditV2BrowserExecutor } from "./public-audit-v2-browser-executor-entrypoint.js";
+import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
+import { PublicAuditV2BrowserRunFailedError, serializePublicAuditV2BrowserRunInput } from "./public-audit-v2-browser-run-contract.js";
+import { answerPublicAuditV2BrowserRequest } from "./runtime-coordinator-public-audit-v2-browser.js";
 import { COOKIELESS_AUX_MAX_REQUESTS } from "./public-audit-v2-cookieless-aux-budget.js";
 
 vi.mock("./public-audit-v2-identifier-purpose-rules-table.js", async (importOriginal) => ({
@@ -203,7 +208,7 @@ describe.skipIf(!chromiumAvailable)("public audit V2 browser observation Chromiu
         // Un script asíncrono de terceros que no responde impide `load`: con el documento cargado se da por «tercero colgado»
         // tras el tiempo configurado, sin agotar el presupuesto.
         expect(detail).toMatchObject({ statusCode: 200, loadOutcome: "third_party_hung", quiet: null, hungThirdParty: true });
-        expect(result.loadHungThirdParty).toBe(true);
+        expect(result.loadHungThirdParty).toEqual([TRACKER_HOST]);
         expect(detail?.elapsedMs).toBeLessThan(5_000);
         expect(detail?.pending).toEqual([expect.objectContaining({ hostname: TRACKER_HOST, resourceType: "script" })]);
         expect(detail?.pending[0]?.ageMs).toBeGreaterThanOrEqual(1_500);
@@ -809,6 +814,75 @@ for (let index = 0; index < ${beaconCount}; index += 1) new Image().src = "/beac
 
     expect(result).toMatchObject({ status: "observed", pageLoad: "complete" });
     expect(result).not.toHaveProperty("cookielessIdentifier");
+  });
+
+  // mac/tercero: la marca y los hosts salen de Chromium real por el ejecutor y el coordinador hasta el cliente del worker.
+  it.each([
+    ["el gestor de consentimiento cuelga", "cmp.consent-manager.example.net", "hang_always"],
+    ["un servicio de publicidad cuelga", "ads.network.example.org", "hang_always"],
+    ["el tercero responde al segundo intento", "ads.network.example.org", "hang_first_only"],
+  ] as const)("tercero colgado de extremo a extremo con Chromium real: %s", { timeout: 90_000 }, async (_name, host, behaviour) => {
+    let scriptRequests = 0;
+    const fixture = createServer((request, response) => {
+      if (request.url === "/") {
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        response.end(`<!doctype html><title>Fixture</title><main><h1>Portada</h1></main><script src="http://${host}/tag.js" async></script>`);
+        return;
+      }
+      scriptRequests += 1;
+      if (behaviour === "hang_first_only" && scriptRequests > 1) {
+        response.writeHead(200, { "content-type": "application/javascript" });
+        response.end("");
+      }
+      // En el resto de peticiones el servicio no responde nunca.
+    });
+    servers.push(fixture);
+    trackConnections(fixture, openSockets);
+    const fixturePort = await listen(fixture);
+    const proxy = createServer((request, response) => forwardThroughProxy(request, response, fixturePort, []));
+    proxy.on("connect", (_request, socket) => socket.destroy());
+    servers.push(proxy);
+    trackConnections(proxy, openSockets);
+    const proxyPort = await listen(proxy);
+    const proxyUrl = `http://127.0.0.1:${proxyPort}`;
+
+    const client = createPublicAuditV2BrowserCoordinatorClient({
+      exchange: (requestText: string) => answerPublicAuditV2BrowserRequest(requestText, async (input) => {
+        let line = "";
+        await runPublicAuditV2BrowserExecutor({
+          readInput: async () => serializePublicAuditV2BrowserRunInput(input),
+          writeLine: (written) => { line = written; },
+          proxyUrl,
+          sleep: async () => undefined,
+          createAfterObserve: () => async () => { throw new Error("unused"); },
+          observe: (options) => observePublicAuditV2BeforeChoice({
+            ...options,
+            // El fixture sirve http por el proxy de prueba; la entrada del contrato exige https.
+            targetUrl: `http://${FIXTURE_HOST}/`,
+            launcher: (launchOptions) => chromium.launch(launchOptions),
+            timeoutMs: 6_000, quietWindowMs: 300, quietMaxWaitMs: 2_000, hungThirdPartyAfterMs: 1_500,
+          }),
+          measurePerformance: async () => [],
+        });
+        const answer = JSON.parse(line) as { observation?: PublicAuditV2BrowserObservation; failure?: { codes: never[] } };
+        if (answer.observation === undefined) throw new PublicAuditV2BrowserRunFailedError(answer.failure!.codes);
+        return answer.observation;
+      }, new AbortController().signal),
+    });
+
+    const observation = await client.observe("https://scan-fixture.example.net/", new AbortController().signal, {});
+
+    expect(observation.status).toBe("observed");
+    if (behaviour === "hang_always") {
+      expect(observation.pageLoad).toBe("incomplete");
+      expect(observation.loadHungThirdParty).toEqual([host]);
+      // Un único reintento: la primera observación y la segunda.
+      expect(scriptRequests).toBe(2);
+    } else {
+      expect(observation.pageLoad).toBe("complete");
+      expect(observation).not.toHaveProperty("loadHungThirdParty");
+      expect(scriptRequests).toBe(2);
+    }
   });
 });
 

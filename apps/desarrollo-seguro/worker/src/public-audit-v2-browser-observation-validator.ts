@@ -17,6 +17,7 @@ import { PUBLIC_AUDIT_V2_LI_MAX_RAW_CONTROLS_PER_FRAME } from "./public-audit-v2
 import { consentStageCaptureIssues } from "./public-audit-v2-consent-stage-transport.js";
 import { isPublicAuditV2RejectAmbiguityDetail } from "./public-audit-v2-consent-reject-ambiguity.js";
 import { isPublicAuditV2ControlActionCause } from "./public-audit-v2-browser-observation-types.js";
+import { HUNG_HOST, HUNG_HOSTS_MAX } from "./public-audit-v2-browser-page-load-watch.js";
 
 /**
  * Códigos cerrados de incumplimiento del resultado de observación. Nunca contienen valores observados:
@@ -157,7 +158,7 @@ export function observationIssues(
     issues.add("observation_shape_invalid");
   }
   checkPageLoad(status, pageLoad, pendingRequestCount, issues);
-  if (Object.hasOwn(value, "loadHungThirdParty") && (value.loadHungThirdParty !== true || status !== "observed" || pageLoad !== "incomplete")) {
+  if (Object.hasOwn(value, "loadHungThirdParty") && (!isHungHostList(value.loadHungThirdParty) || status !== "observed" || pageLoad !== "incomplete")) {
     issues.add("observation_page_load_inconsistent");
   }
   checkNavigationCause(value, status, failureCode, issues);
@@ -500,4 +501,10 @@ function hasOnlyKeys(value: Record<string, unknown>, required: readonly string[]
 
 function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
   return Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
+}
+
+/** Hosts del tercero colgado: entre 1 y 5, únicos, solo nombres de host (sin ruta, consulta ni puerto). */
+function isHungHostList(value: unknown): boolean {
+  return Array.isArray(value) && value.length >= 1 && value.length <= HUNG_HOSTS_MAX && new Set(value).size === value.length &&
+    value.every((host) => typeof host === "string" && HUNG_HOST.test(host));
 }

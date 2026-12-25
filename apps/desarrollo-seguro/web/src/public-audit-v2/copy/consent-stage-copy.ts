@@ -146,7 +146,25 @@ export const CONSENT_STAGE_MOTIVE_COPY: Readonly<Record<PublishedConsentStageMot
     source: "Dictamen n.º 43 (literal recibido de la central)",
     paragraphs: [RECOGNIZED_EXEMPTION_UNDETERMINED_LITERAL],
   },
+  third_party_unresponsive: {
+    status: "indeterminate",
+    source: "PROVISIONAL, pendiente del abogado (mac/tercero, paso 3)",
+    paragraphs: [
+      "Un servicio externo no respondió y, por ello, no se ha podido comprobar si el sitio muestra un aviso de cookies ni si instala seguimiento antes de que el visitante elija. Lo que sí se detectó se ha tenido en cuenta. Es un problema de ese servicio en ese momento, no un hallazgo sobre el sitio.",
+    ],
+  },
 };
+
+/**
+ * Qué servicios no respondieron (PROVISIONAL, pendiente del abogado). Los dominios se escriben tal como llegan del
+ * informe, entre comillas; nunca se interpretan como enlaces.
+ */
+export function unresponsiveThirdPartiesParagraph(hosts: readonly string[]): string {
+  const names = hosts.map((host) => `«${host}»`).join(", ");
+  return hosts.length === 1
+    ? `Mientras cargaba la página, el servicio ${names} no respondió durante más de 10 segundos, ni al repetir la carga.`
+    : `Mientras cargaba la página, los servicios ${names} no respondieron durante más de 10 segundos, ni al repetir la carga.`;
+}
 
 /**
  * «No aplica» cuando se vio un aviso o una preferencia (CLAVES, PROVISIONAL): el literal A1 solo vale si no se vio nada.

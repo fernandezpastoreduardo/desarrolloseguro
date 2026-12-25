@@ -74,7 +74,7 @@ export type PublicAuditV2BrowserObservation = {
    * llevaban 10 s o más sin responder. Distingue «un servicio externo no respondió» de una carga incompleta por el propio
    * sitio. No altera `pageLoad`: quien lo consuma debe tratar la carga como incompleta para afirmar ausencias.
    */
-  loadHungThirdParty?: true;
+  loadHungThirdParty?: readonly string[];
   cookies: PublicAuditV2BrowserCookie[];
   webStorage: PublicAuditV2BrowserWebStorageEntry[];
   thirdPartyRequests: PublicAuditV2BrowserThirdPartyRequest[];

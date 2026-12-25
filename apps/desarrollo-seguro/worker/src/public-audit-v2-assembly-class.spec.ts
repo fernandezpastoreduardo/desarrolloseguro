@@ -108,8 +108,10 @@ describe("ensamblado V2 con peticiones de terceros en vuelo tras la carga", () =
 
 describe("ensamblado V2 con cualquier combinación de huecos (exhaustivo)", () => {
   const unmeasuredSets = Array.from({ length: 16 }, (_, mask) => SOURCES.filter((_source, bit) => (mask & (1 << bit)) !== 0));
-  const allConsents = PUBLISHED_CONSENT_STAGE_STATUSES_V2.flatMap((status) =>
-    PUBLISHED_CONSENT_STAGE_MOTIVES_V2.map((motive) => ({ status, motive })));
+  const allConsents: PublicAuditPublishedConsentStageV2[] = PUBLISHED_CONSENT_STAGE_STATUSES_V2.flatMap((status) =>
+    PUBLISHED_CONSENT_STAGE_MOTIVES_V2.flatMap((motive): PublicAuditPublishedConsentStageV2[] => motive !== "third_party_unresponsive" ? [{ status, motive }]
+      // El contrato solo admite este motivo como «no concluyente» y con sus hosts.
+      : status === "indeterminate" ? [{ status, motive, unresponsiveThirdParties: ["cdn.tercero.example"] }] : []));
   // El barrido cruzado usa un motivo por estado y el único que cambia la causa; el resto va en su propia prueba.
   const consents = [undefined, ...PUBLISHED_CONSENT_STAGE_STATUSES_V2.map((status) =>
     ({ status, motive: "cookie_policy_not_located" as const })),

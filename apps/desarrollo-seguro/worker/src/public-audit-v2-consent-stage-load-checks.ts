@@ -24,6 +24,10 @@ export function firstLoadProblem(load: ConsentStageLoadInput): ConsentStageDecis
   if (!load.passiveObservation) return indeterminate("interaction_observed");
   if (load.truncation !== null) return indeterminate("observation_truncated", load.truncation);
   if (load.observationFailure !== null) return indeterminate("observation_failed", load.observationFailure);
+  // Un tercero colgado no es un fallo del sitio ni del motor: la etapa concluye sin afirmar ausencias.
+  if (load.pageLoad !== "complete" && load.hungThirdPartyHosts !== undefined) {
+    return Object.freeze({ ...indeterminate("third_party_unresponsive"), unresponsiveThirdParties: [...load.hungThirdPartyHosts] });
+  }
   if (load.pageLoad !== "complete") return indeterminate("page_load_incomplete");
   if (!load.storageReadComplete) return indeterminate("storage_read_incomplete");
   return null;

@@ -8,6 +8,7 @@ import {
   CONSENT_STAGE_NOT_APPLICABLE_PARTS,
   CONSENT_STAGE_STATUS_LABELS,
   RECOGNIZED_EXEMPTION_UNDETERMINED_LITERAL,
+  unresponsiveThirdPartiesParagraph,
 } from "../../copy/consent-stage-copy.js";
 
 type Report = PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2;
@@ -40,6 +41,7 @@ export function buildConsentStageModel(report: Report): ConsentStageModel | null
     label: CONSENT_STAGE_STATUS_LABELS[stage.status],
     paragraphs: [
       ...(stage.status === "indeterminate" ? [CONSENT_STAGE_INDETERMINATE_COMMON] : []),
+      ...(stage.unresponsiveThirdParties === undefined ? [] : [unresponsiveThirdPartiesParagraph(stage.unresponsiveThirdParties)]),
       ...own,
       ...notes.flatMap((note) => noteParagraphs(note, stage.motive)),
     ],

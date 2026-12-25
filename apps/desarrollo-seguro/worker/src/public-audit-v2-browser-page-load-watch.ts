@@ -56,6 +56,7 @@ export class PageLoadWatch {
   private domContentLoadedAt: number | undefined;
   private hungTimer: ReturnType<typeof setInterval> | undefined;
   private hung = false;
+  private hungHosts = new Set<string>();
   private budgetTimer: ReturnType<typeof setTimeout> | undefined;
   private quietWindowTimer: ReturnType<typeof setTimeout> | undefined;
   private quietMaxTimer: ReturnType<typeof setTimeout> | undefined;
@@ -103,6 +104,11 @@ export class PageLoadWatch {
     return this.hung;
   }
 
+  /** Hosts de terceros que seguían sin responder al darse la carga por colgada (únicos, hasta 5). Vacío si no la hubo. */
+  get hungHostnames(): string[] {
+    return [...this.hungHosts];
+  }
+
   private onDomContentLoaded(): void {
     if (this.domContentLoadedAt !== undefined) return;
     this.domContentLoadedAt = Date.now();
@@ -121,6 +127,10 @@ export class PageLoadWatch {
     });
     if (!allHung) return;
     this.hung = true;
+    for (const request of this.openRequests) {
+      addHungHost(this.hungHosts, request.url());
+      if (this.hungHosts.size >= HUNG_HOSTS_MAX) break;
+    }
     if (this.loaded) this.settleQuiet("incomplete");
     else {
       this.clearTimers();
@@ -227,4 +237,16 @@ export class PageLoadWatch {
   }
 }
 
+/** Máximo de hosts que se publican por tercero colgado (contrato en `public-audit-v2-third-party-hung.md`). */
+export const HUNG_HOSTS_MAX = 5;
+/** Nombre de host publicable: el validador de la observación y el informe solo admiten esta forma. */
+export const HUNG_HOST = /^(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9-]{2,63}$/;
+
+/** Anota el host de la URL solo si es publicable; uno que no lo sea (IPv6, sin punto…) invalidaría la observación. */
+export function addHungHost(hosts: Set<string>, url: string): void {
+  try {
+    const { hostname } = new URL(url);
+    if (HUNG_HOST.test(hostname)) hosts.add(hostname);
+  } catch { /* sin host: no se anota */ }
+}
 const HUNG_CHECK_INTERVAL_MS = 500;

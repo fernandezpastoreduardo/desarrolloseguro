@@ -75,6 +75,8 @@ function readLoad(
   const firstTracking = trackingTimes.length === 0 ? null : Math.min(...trackingTimes);
   const detected = detectorOptionsOf(browser);
   if (probe.firstVisibleMs === null && (probe.unclassifiedOverlay || detected.length > 0)) return { visible: "undetermined" };
+  // Con un tercero colgado no se afirma la ausencia del aviso: el servicio que no respondió pudo ser el gestor de consentimiento.
+  if (probe.firstVisibleMs === null && browser.loadHungThirdParty !== undefined) return { visible: "undetermined" };
   const visible = probe.firstVisibleMs === null ? "no" : "yes";
   return {
     visible,

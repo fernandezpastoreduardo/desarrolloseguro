@@ -107,7 +107,9 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
   // del paso de rechazo (p. ej. `control_not_found`) no es un hueco de la observación esencial (spec «no aplica», 10.1).
   const rejectSearch = consent === undefined || consent.status === "not_applicable" || capture.browserAfterReject !== undefined
     ? undefined : input.rejectSearchLimitation;
-  const rejectObservationRequired = consent?.status !== "not_applicable" && rejectSearch === undefined;
+  // Con un tercero colgado la carga no llega a un estado estable: no se exige lectura posterior al rechazo.
+  const thirdPartyUnresponsive = consent?.motive === "third_party_unresponsive";
+  const rejectObservationRequired = consent?.status !== "not_applicable" && rejectSearch === undefined && !thirdPartyUnresponsive;
   // Navegador completo: la etapa de consentimiento se publicó, no hubo causa de captura y la carga inicial se observó.
   const browserComplete = consent !== undefined && input.captureCauseCode === undefined && capture.browser !== undefined &&
     (!rejectObservationRequired || capture.browserAfterReject !== undefined) && baselineObserved;
@@ -116,7 +118,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     (!rejectObservationRequired || capture.browserAfterReject !== undefined) && baselineObserved;
   // Una tecnología sin catalogar es un resultado concluido («no reconocida»), listado como hecho en la evidencia (INC56).
   const consentComplete = browserComplete &&
-    (consent.status !== "indeterminate" || consent.motive.startsWith("unrecognized_"));
+    (consent.status !== "indeterminate" || consent.motive.startsWith("unrecognized_") || thirdPartyUnresponsive);
   const essentialComplete = checksComplete && consentComplete;
   // Luna está fuera del MVP: es una etapa informativa de peso cero. Con la observación esencial completa el run es
   // `complete`; Luna no vuelve provisional la nota (dictamen 37 §8).
