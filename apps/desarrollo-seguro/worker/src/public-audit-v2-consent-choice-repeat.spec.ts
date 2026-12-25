@@ -132,7 +132,7 @@ async function run(
   const report = (result as unknown as { report: Report }).report;
   const control = (id: string) => report.score.controls.find(({ controlId }) => controlId === id)!;
   expect(() => parsePublicAuditPublicReportV2(report)).not.toThrow();
-  return { report, l2: control("L2"), l4: control("L4"), choiceLoads: next };
+  return { report, l2: control("L2"), l4: control("L4"), choiceLoads: next, requests: observe.mock.calls.map((call) => call[2]) };
 }
 
 describe("REJ2: segunda carga solo con persistencia de rastreo", () => {
@@ -313,5 +313,13 @@ describe("segunda carga sin verificar la salida", () => {
     const { l4 } = await run(
       [equivalent([tracker], changes), equivalent([tracker], changes)], undefined, "technical_only", false, 1);
     expect(l4).toEqual({ controlId: "L4", status: "not_evaluated", deduction: 0, observation: "substitute_inconclusive" });
+  });
+});
+
+describe("la segunda carga no repite la lectura de datos declarados (TRDECL)", () => {
+  it("la pide solo la primera carga", async () => {
+    const { requests } = await run([equivalent([tracker]), equivalent([tracker])]);
+    expect(requests.filter((request) => request?.afterReject === true).map((request) => request?.skipDeclaredData === true))
+      .toEqual([false, true]);
   });
 });

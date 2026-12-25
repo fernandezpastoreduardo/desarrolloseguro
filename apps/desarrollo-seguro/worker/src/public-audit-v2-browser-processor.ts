@@ -679,6 +679,7 @@ async function observeBrowser(
   signal: AbortSignal,
   onPhase: (event: PublicAuditV2BrowserPhaseEvent) => void,
   jobId: string,
+  skipDeclaredData = false,
 ): Promise<BrowserObservationAttempt> {
   let observation: PublicAuditV2BrowserObservation;
   try {
@@ -688,6 +689,7 @@ async function observeBrowser(
       ...(dependencies.cookieless === true ? { cookieless: true } : {}),
       ...(dependencies.legitimateInterestOptions === true ? { legitimateInterestOptions: true } : {}),
       ...(dependencies.transparency === true ? { transparency: true } : {}),
+      ...(skipDeclaredData ? { skipDeclaredData: true } : {}),
       onPhase,
     });
   } catch (error) {
@@ -715,7 +717,8 @@ async function observeConsentChoice(
 ) {
   if (first === undefined) return undefined;
   return repeatConsentChoice(first, async () => {
-    const attempt = await observeBrowser(dependencies, claim.targetUrl, signal, () => undefined, claim.jobId);
+    // La segunda carga solo aporta la elección: no repite la lectura de datos declarados.
+    const attempt = await observeBrowser(dependencies, claim.targetUrl, signal, () => undefined, claim.jobId, true);
     // Sin verificar la salida, la carga no confirma ni desmiente nada: cuenta como no leída, igual que en la primera.
     const afterReject = "observation" in attempt && attempt.observation.status === "observed" &&
       attempt.observation.egressUnverified !== true ? attempt.observation.afterReject : undefined;
