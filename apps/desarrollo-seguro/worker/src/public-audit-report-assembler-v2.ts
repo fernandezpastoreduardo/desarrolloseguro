@@ -15,22 +15,34 @@ import {
   type PublicAuditModelAdvisoryV2,
   type PublicAuditRequestedUrl404AdmissionContextV1,
   type PublicAuditPublishedLegitimateInterestOptionsV2,
+  parsePublicAuditAccessibilityMeasurementsV1,
   parsePublicAuditPerformanceMeasurementsV1,
+  type PublicAuditAccessibilityMeasurementV1,
   type PublicAuditPerformanceMeasurementV1,
   type PublicAuditTransparencyMeasurementV1,
 } from "@desarrolloseguro/core";
+import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import type { PublicAuditCausalValidationV1 } from "@desarrolloseguro/core";
-import type { PublicAuditPublishedScoreV3V2 } from "@desarrolloseguro/core/public-audit-published-score-v3-v2";
+import { publishPublicAuditSingleScoreV1 } from "@desarrolloseguro/core/public-audit-published-single-score-v1";
+import { PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION } from "@desarrolloseguro/core/public-audit-single-score-v1";
+import {
+  buildPublicAuditSingleScoreControls,
+  type PublicAuditSingleScoreControlsInput,
+} from "./public-audit-single-score-controls.js";
+import type { PublicAuditPublishedSecurityDimensionV1 } from "@desarrolloseguro/core/public-audit-published-security-dimension-v1";
 
 const INPUT_KEYS = [
   "reportId", "run", "findings", "modelAdvisories", "factGroups", "sources", "evidence", "recipientObservationStatus",
-  "dataFlows", "legalConsequences", "diagnostics", "limitations", "summaryCode", "facts",
+  "dataFlows", "legalConsequences", "diagnostics", "limitations", "summaryCode", "facts", "scoreSignals",
 ];
 /** Campos opcionales de la entrada: su ausencia deja el informe exactamente igual que antes. */
-const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "consentStage", "scoreV3", "transparencyMeasurement"];
+const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "transparencyMeasurement", "consentNotice", "securityDimension"];
 const ASSISTED_ANALYSIS_NOT_AVAILABLE = "assisted_analysis_not_available";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+
+export type PublicAuditReportScoreSignalsV2 = Pick<PublicAuditSingleScoreControlsInput,
+  "measured" | "afterRejectObserved" | "nonExemptCookiesBeforeChoice" | "security" | "tlsCapEligibleFindingIds">;
 
 export type PublicAuditReportAssemblerV2Input = {
   reportId: string;
@@ -49,11 +61,16 @@ export type PublicAuditReportAssemblerV2Input = {
   facts: unknown;
   legitimateInterestOptions?: PublicAuditPublishedLegitimateInterestOptionsV2;
   performanceMeasurements?: PublicAuditPerformanceMeasurementV1[];
+  /** Filas de accesibilidad (ACC1), una por perfil. Ausentes, el informe no cambia. */
+  accessibilityMeasurements?: PublicAuditAccessibilityMeasurementV1[];
   consentStage?: PublicAuditPublishedConsentStageV2;
+  consentNotice?: PublicAuditPublishedConsentNoticeV2;
+  /** Nota propia de la dimensión de seguridad. Ausente: el informe no lleva `securityDimension`. */
+  securityDimension?: PublicAuditPublishedSecurityDimensionV1;
+  /** Lo observado que la lista de controles de la nota única necesita y el informe no lleva. */
+  scoreSignals: PublicAuditReportScoreSignalsV2;
   /** Transparencia, peso cero. Ausente: el informe no la lleva. */
   transparencyMeasurement?: PublicAuditTransparencyMeasurementV1;
-  /** Nota V3 ya calculada por el compositor (T5b). Ausente: el informe no lleva `scoreV3`. */
-  scoreV3?: PublicAuditPublishedScoreV3V2;
 };
 
 /** Builds and causally validates a public V2 report; it never creates identities or performs I/O. */
@@ -75,8 +92,25 @@ export function assemblePublicAuditReportV2(
       : parsePublicAuditPerformanceMeasurementsV1(input.performanceMeasurements, {
         evidenceRefs: input.evidence.map(({ evidenceRef }) => evidenceRef),
       });
+    // Las filas de accesibilidad se validan con el contrato de core; no llevan evidencia propia.
+    const accessibilityMeasurements = input.accessibilityMeasurements === undefined
+      ? undefined
+      : parsePublicAuditAccessibilityMeasurementsV1(input.accessibilityMeasurements);
     if (facts.runId !== run.runId || facts.requestedHostname !== run.hostname || facts.requestId !== run.deterministicMeasurements.requestId) invalid();
-    const rubric = deriveRubricV2(input);
+    const rubric = {
+      rubricVersion: PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION,
+      groups: calculatePublicAuditRubricV2(rubricInputOf(input)).groups,
+    };
+    const score = publishPublicAuditSingleScoreV1(buildPublicAuditSingleScoreControls({
+      ...input.scoreSignals,
+      essentialObservation: run.coverage.essentialObservationStatus,
+      factGroups: input.factGroups,
+      rubricGroups: rubric.groups,
+      findings: input.findings,
+      ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
+      ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
+      ...(performanceMeasurements === undefined ? {} : { performanceMeasurements }),
+    }));
     const candidate = {
       policyVersion: "public-audit-published-report-v2",
       reportId: input.reportId,
@@ -86,7 +120,7 @@ export function assemblePublicAuditReportV2(
       finalScheme: run.finalScheme,
       profileVersion: run.profileVersion,
       deterministicRulesVersion: run.deterministicRulesVersion,
-      rubricVersion: "public-audit-rubric-v2",
+      rubricVersion: rubric.rubricVersion,
       presentationCatalogVersion: "public-audit-published-copy-v1",
       summaryCode: input.summaryCode,
       status: run.status,
@@ -111,11 +145,7 @@ export function assemblePublicAuditReportV2(
       modelAdvisories: input.modelAdvisories,
       causalGroupingVersion: "public-audit-fact-grouping-v1",
       factGroups: input.factGroups,
-      score: rubric.score === null
-        ? { policyVersion: "public-audit-score-v2", rubricVersion: "public-audit-rubric-v2",
-          state: "not_evaluable", value: null, reasonCodes: ["essential_observation_incomplete"], severityCaps: rubric.severityCaps }
-        : { policyVersion: "public-audit-score-v2", rubricVersion: "public-audit-rubric-v2",
-          state: "scored", value: rubric.score, reasonCodes: [], severityCaps: rubric.severityCaps },
+      score,
       rubric,
       sources: input.sources,
       evidence: input.evidence,
@@ -134,8 +164,10 @@ export function assemblePublicAuditReportV2(
       deterministicMeasurements: publishDeterministicMeasurementsV1(run.deterministicMeasurements),
       ...(input.legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions: input.legitimateInterestOptions }),
       ...(performanceMeasurements === undefined ? {} : { performanceMeasurements }),
+      ...(accessibilityMeasurements === undefined ? {} : { accessibilityMeasurements }),
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
-      ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
+      ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
+      ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),
       ...(input.transparencyMeasurement === undefined ? {} : { transparencyMeasurement: input.transparencyMeasurement }),
     };
     const context: PublicAuditPublishedReportV2Context = {
@@ -150,9 +182,8 @@ export function assemblePublicAuditReportV2(
   }
 }
 
-/** Rúbrica V2 del informe. Pura: el compositor la reutiliza para repartir penalizaciones por dimensión (T5c). */
-export function deriveRubricV2(input: Pick<PublicAuditReportAssemblerV2Input, "run" | "findings" | "factGroups" | "evidence" | "sources">) {
-  return calculatePublicAuditRubricV2({
+function rubricInputOf(input: Pick<PublicAuditReportAssemblerV2Input, "run" | "findings" | "factGroups" | "evidence" | "sources">) {
+  return {
     essentialObservationStatus: input.run.coverage.essentialObservationStatus,
     findings: input.findings,
     factGroups: input.factGroups.map((group) => ({
@@ -164,7 +195,7 @@ export function deriveRubricV2(input: Pick<PublicAuditReportAssemblerV2Input, "r
     })),
     evidenceRefs: input.evidence.map(({ evidenceRef }) => evidenceRef),
     sourceRefs: input.sources.map(({ sourceRef }) => sourceRef),
-  });
+  };
 }
 
 function addIncompleteDiagnostics(value: unknown, run: PublicAuditRunV2): unknown {

@@ -1,16 +1,17 @@
+import { PERFORMANCE_RATING_NOTE } from "../../copy/performance-rating-copy.js";
 import { PERFORMANCE_APPROVED_COPY, PERFORMANCE_COPY } from "../../copy/performance-copy.js";
 import { REPORT_STATE_COPY } from "../../copy/report-state-copy.js";
 import { Pictogram } from "../../ui/pictogram.js";
 import { ReportBlock } from "../../ui/report-block.js";
-import { PerformanceComparison } from "./performance-comparison.js";
 import type { PerformanceModel } from "./performance-presenter.js";
 import { PerformanceProfileCard } from "./performance-profile-card.js";
 import { PerformanceTechnical } from "./performance-technical.js";
 import "./performance.scss";
 
 /**
- * Bloque «Cuánto tarda en cargar» (F1, orden 100, registrado en F1b). Cifras por perfil con unidad, comparativa solo
- * con los dos perfiles medidos y valores crudos en el detalle técnico. Sin umbrales ni nota visible (Q2); textos aprobados por el dictamen n.º 18.
+ * Bloque «Cuánto tarda en cargar» (F1, orden 100, registrado en F1b). Cifras por perfil con unidad, valoradas con los umbrales públicos de
+ * Core Web Vitals (decisión del desarrollador, 2026-12-25, sustituye a «sin umbrales», Q2) y valores crudos en el detalle técnico. Móvil y escritorio
+ * se presentan una sola vez (sin comparativa que repita las cifras). Textos de base: dictamen n.º 18.
  */
 export function PerformanceBlock({ model }: { model: PerformanceModel }) {
   return (
@@ -25,11 +26,11 @@ export function PerformanceBlock({ model }: { model: PerformanceModel }) {
     >
       <div className="ds-performance">
         <p className="ds-performance__global-note">{PERFORMANCE_APPROVED_COPY.globalNote}</p>
+        <p className="ds-performance__rating-note">{PERFORMANCE_RATING_NOTE}</p>
         {model.state === "incomplete" ? <p className="ds-performance__state-note">{REPORT_STATE_COPY.incomplete.explanation}</p> : null}
         <div className="ds-performance__profiles">
           {model.profiles.map((profile) => <PerformanceProfileCard key={profile.profile} profile={profile} />)}
         </div>
-        {model.comparison === null ? null : <PerformanceComparison rows={model.comparison} />}
       </div>
     </ReportBlock>
   );

@@ -5,7 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromium } from "playwright";
 import { observePublicAuditV2BeforeChoice } from "./public-audit-v2-browser-observation.js";
 import { createPublicAuditV2RejectAfterObserve } from "./public-audit-v2-consent-reject-step.js";
-import { buildPublicAuditScoreV3PublicationSource } from "./public-audit-v2-score-v3-source.js";
+import { assessPublicAuditSingleScoreV1 } from "@desarrolloseguro/core/public-audit-single-score-v1";
+import { buildPublicAuditSingleScoreControls } from "./public-audit-single-score-controls.js";
 import { noticeSearchOf, rejectSearchLimitationOf } from "./public-audit-v2-reject-search.js";
 import { CMP_BANK_MANAGERS } from "./public-audit-v2-cmp-bank-managers-fixtures.js";
 import {
@@ -149,10 +150,12 @@ describe.skipIf(!existsSync(chromium.executablePath()))("public audit V2 cookie 
 
     expect(status).toBe(expectedStatus(bankCase));
     // La nota solo suma lo observado: sin rechazo leído ni consentimiento resuelto, nada posterior al rechazo puntúa 100.
-    const { dimensions } = buildPublicAuditScoreV3PublicationSource({
-      factGroups: [], rubricGroups: [], consentStage: "indeterminate", nonExemptCookiesBeforeChoice: null,
-      afterRejectObserved: status === "applied",
-    });
+    const applied = status === "applied";
+    const { dimensions } = assessPublicAuditSingleScoreV1(buildPublicAuditSingleScoreControls({
+      essentialObservation: "complete", factGroups: [], rubricGroups: [], findings: [],
+      measured: { P1: false, P2: applied, P3: applied, P4: applied, L1: false, L2: applied, L3: false },
+      afterRejectObserved: applied, nonExemptCookiesBeforeChoice: null, tlsCapEligibleFindingIds: [],
+    }));
     expect(dimensions.privacy.status).toBe(rejected ? "scored" : "not_evaluated");
     expect(dimensions.legal.status).toBe("not_evaluated");
     if (status === "applied") expect(rejected).toBe(true);

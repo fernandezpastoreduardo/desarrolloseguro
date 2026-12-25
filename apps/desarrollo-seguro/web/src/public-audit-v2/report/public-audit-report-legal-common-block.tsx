@@ -1,6 +1,7 @@
 import { PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
 import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public-audit-published-report-v1";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
+import { TechnicalDetails } from "../ui/technical-details.js";
 import { formatAuditDate } from "./public-audit-report-copy.js";
 import { getLegalReportCommonFacts, type LegalReportCommonFacts } from "./public-audit-report-legal-common-facts.js";
 
@@ -21,14 +22,16 @@ export function LegalReportCommonBlock({ report }: { report: PublicAuditPublishe
           <dd>Reglas {facts.methodology.rulesVersion} · Rúbrica {facts.methodology.rubricVersion}</dd>
         </div>
       </dl>
-      <p><strong>Referencias de evidencia usadas por los hallazgos legales:</strong></p>
-      {facts.evidenceRefs.length === 0
-        ? <p className="ds-audit-report__muted">No hay referencias de evidencia citadas.</p>
-        : (
-          <ul className="ds-audit-report__source-citations" aria-label="Referencias de evidencia de los hallazgos legales">
-            {facts.evidenceRefs.map((ref) => <li key={ref}><code>{ref}</code></li>)}
-          </ul>
-        )}
+      <TechnicalDetails summary="Detalle técnico: referencias de evidencia">
+        <span><strong>Referencias de evidencia usadas por los hallazgos legales:</strong></span>
+        {facts.evidenceRefs.length === 0
+          ? <span className="ds-audit-report__muted">No hay referencias de evidencia citadas.</span>
+          : (
+            <ul className="ds-audit-report__source-citations" aria-label="Referencias de evidencia de los hallazgos legales">
+              {facts.evidenceRefs.map((ref) => <li key={ref}><code>{ref}</code></li>)}
+            </ul>
+          )}
+      </TechnicalDetails>
       <p>{PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1}</p>
       <p>
         {LEGAL_RECTIFICATION_LEAD_V1}

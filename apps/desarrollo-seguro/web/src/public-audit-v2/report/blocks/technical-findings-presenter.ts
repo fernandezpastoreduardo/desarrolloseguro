@@ -1,6 +1,7 @@
 import type { PublicAuditReport } from "../report-block.js";
 import { getCertaintyLabel, getFindingSeverityLabel, getPhaseLabel } from "../public-audit-report-copy.js";
 import { getFindingTitle, resolveSourceTitles } from "./findings-shared.js";
+import { securityHeaderFindingDescription, securityHeaderFindingText } from "./security-header-state.js";
 import {
   examinedAddressSchemeForFindingCodeV1,
   fillPublicAuditExaminedAddressV1,
@@ -26,14 +27,14 @@ export function selectTechnicalFindings(report: PublicAuditReport): TechnicalFin
     .filter(({ status, classification }) => status === "accredited" && classification !== "legal")
     .map((finding): TechnicalFindingModel => ({
       findingId: finding.findingId,
-      title: getFindingTitle(finding),
-      description: fillPublicAuditExaminedAddressV1(
+      title: securityHeaderFindingText(report, finding)?.title ?? getFindingTitle(finding),
+      description: securityHeaderFindingDescription(report, finding, fillPublicAuditExaminedAddressV1(
         removePublicAuditLegalConsequenceBlockV1(
           resolvePublicAuditFindingCopyV1(finding.findingCode, finding.acceptedVersions).description,
         ),
         report.hostname,
         examinedAddressSchemeForFindingCodeV1(finding.findingCode),
-      ),
+      )),
       severityLabel: getFindingSeverityLabel(finding.severity),
       certaintyLabel: getCertaintyLabel(finding.certainty),
       phaseLabel: getPhaseLabel(finding.phase),

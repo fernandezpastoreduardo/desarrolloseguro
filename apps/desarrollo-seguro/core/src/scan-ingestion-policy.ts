@@ -12,6 +12,7 @@ import {
   getCanonicalScanPaths,
   getControlContract,
   isProfileVersion,
+  isPublicAuditV2OnlyEvidence,
   sanitizeProfileScope,
   PROFILE_VERSION_V2,
   PROFILE_VERSION_V3,
@@ -108,6 +109,18 @@ export function sanitizeScanObservations(
   }
 
   return { scope: safeScope, checks: safeChecks };
+}
+
+/** Lo que se guarda en un escaneo nunca lleva hechos exclusivos de la auditoría V2, tampoco con `transport-v1`. */
+export function withoutPublicAuditV2OnlyEvidence(
+  checks: readonly SanitizedScanCheck[],
+): readonly SanitizedScanCheck[] {
+  return checks.map((check) => ({
+    ...check,
+    evidence: Object.fromEntries(
+      Object.entries(check.evidence).filter(([field]) => !isPublicAuditV2OnlyEvidence(check.controlId, field)),
+    ),
+  }));
 }
 
 function sanitizeCheck(

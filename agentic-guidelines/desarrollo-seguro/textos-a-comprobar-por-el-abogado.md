@@ -186,6 +186,31 @@ el análisis asistido omitido pasa de «No medido o incompleto» a los límites;
 públicas» se omite; el resumen de un informe guardado como incompleto con observaciones esenciales completas usa el de
 auditoría completa.
 
+## Informe V2: tarjeta «Seguridad» en «Notas por partes» (SEC2, 2026-12-24)
+
+Solo se ven con `DS_PUBLIC_AUDIT_V2_SECURITY_DIMENSION_ENABLED` encendida. Fuente: `apps/desarrollo-seguro/web/src/public-audit-v2/copy/security-dimension-copy.ts`.
+
+| Id | Dónde se ve | Literal | Estado |
+|---|---|---|---|
+| SEC-1 | Fila «Seguridad» con cifra, mientras no entre en la nota global | «No cuenta en la nota global todavía» | Provisional (criterio del desarrollador). Pendiente del abogado. |
+| SEC-2 | Estado de la fila con cifra | «Medida» | Provisional; mismo literal que ACC-1. |
+| SEC-3 | Fila con cifra parcial o sin cifra | «Provisional», «N de M comprobaciones resueltas.», «Nota provisional no disponible.», «No evaluada», «No aplica» | Literales ya aprobados en otros lugares (dictámenes n.º 16 y n.º 31); su uso en esta fila está sin comprobar (ver J-doc-2 y DS-3). |
+
+## Topes y provisionalidad de la nota V3 (SEC4W-7, 2026-12-24)
+
+Decisiones del abogado ya aplicadas (no están abiertas): dictamen 37 punto 8 (dimensión con peso no medida ⇒ evaluación parcial, provisional y sin sello; sustituye a la decisión 8) y dictamen 10 §3 con dictamen 39 §5 (39 solo con ausencia verificada y reproducible; 50 con mecanismo visible o indeterminado; «política no localizada» sin tope). Fuente de la regla: `public-audit-v2-scoring-dimensions.md` §6.3, §8.6; `public-audit-v3-security-weights.md`.
+
+Abiertas, con el valor que el código aplica hoy:
+
+| Id | Rama | Qué aplica el código | Pregunta al abogado |
+|---|---|---|---|
+| TOP-1 | Tope 50 por «incumplimiento informativo acreditado» (dictamen 12 §2.b; spec §8.6) | No se aplica a ningún hallazgo. El valor 50 existe en la tabla `SCORE_CAP_VALUES`, pero ninguna regla produce ese motivo. | ¿Qué hallazgo o regla es un incumplimiento informativo acreditado? Sin esa correspondencia no se cablea. |
+| TOP-2 | Etapa de consentimiento «indeterminada» con cualquier motivo | Sin tope (regla cerrada del desarrollador, 2026-12-25: una comprobación indeterminada nunca activa un tope; solo topa un hallazgo acreditado). El hallazgo cuenta en la dimensión y la nota queda provisional. | Informativo: sustituye la lectura anterior del dictamen 10 §3 (tope 50 por «resultado visual indeterminado»). ¿Lo confirma? |
+| TOP-3 | Sin etapa de consentimiento publicada (no hay motivo que comprobar) | Sin tope; el hallazgo cuenta en la dimensión. Dictamen 37 punto 1: «candidato o no concluyente». | ¿Confirma que sin etapa no hay tope, en lugar de 50? |
+| TOP-4 | Mecanismo visible | Solo el motivo `consent_control_located` cuenta como mecanismo visible (tope 50). Los demás controles ambiguos caen en «indeterminada» (TOP-2). | ¿Es suficiente con ese motivo? |
+| TOP-5 | Reproducibilidad del 39 | Sin dos cargas concordantes con cookies no exentas no hay 39 ni 50 (sin tope). | ¿Confirma que una ausencia sin reproducibilidad es «sin tope» y no 50? |
+>
+
 ## Sin control de rechazo (INC56, integrado en LOTE4B, 2026-12-25)
 
 Provisional, sin comprobar. Aparecen en «Tras rechazar» y en los límites.
@@ -196,6 +221,33 @@ Provisional, sin comprobar. Aparecen en «Tras rechazar» y en los límites.
 | INC56-2 | Hay aviso sin opción de rechazo | No se encontró opción de rechazo en el aviso. |
 | INC56-3 | No se sabe si hay aviso | No se localizó ningún control de rechazo en la primera capa. Este resultado no acredita que el sitio carezca de aviso de consentimiento. |
 | INC56-4 | Pie de la fase en los tres casos | Buscamos un control para rechazar. |
+
+## Informe: fallo al cargar la parte inferior (LHREP, 2026-12-25)
+
+Provisional, sin comprobar. Solo aparece si el navegador no puede descargar el paquete de los bloques.
+
+| Id | Dónde se ve | Literal |
+|---|---|---|
+| LHREP-1 | Debajo del veredicto del informe V2 | No se pudo cargar el resto del informe. |
+| LHREP-2 | Enlace bajo LHREP-1 | Volver a cargar el informe |
+
+- Distintivo del informe completo con nota provisional: «Completo, nota provisional» (antes «Completo», que contradecía el distintivo «Provisional» de la nota). Provisional, mac/informe.
+
+| ENT-10 | Casilla obligatoria, en la entrada y junto a «Reintentar» | Confirmo que soy titular del sitio o que tengo autorización para solicitar este análisis y acepto que DesarrolloSeguro realice una observación automatizada del dominio indicado. (**aprobado**, dictamen 37, punto 5; literal fijo, no requiere comprobación) |
+
+## Informe V2: tarjeta «Accesibilidad» en «Notas por partes» (ACC1, 2026-12-24)
+
+| Id | Dónde se ve | Literal provisional | Estado |
+|---|---|---|---|
+| ACC-1 | Estado de la fila «Accesibilidad» cuando las dos mediciones están completas | «Medida» | Provisional, registro llano; sin cifra. Pendiente del abogado. «No evaluada» y «No aplica» son los de DS-3. |
+- Ronda 2 de mac/informe, textos provisionales: bloque «Lo más importante» y sus puntos (`web/src/public-audit-v2/copy/key-points-copy.ts`); valoraciones «Buena / Mejorable / Mala», su nota sobre Core Web Vitals y frases de significado (`copy/performance-rating-copy.ts`); línea «Las fases «Tras aceptar» y «Tras retirar el consentimiento» no forman parte de esta versión del informe y no afectan a la nota.»; «Ninguna fase quedó a medias: todas se completaron.»
+## Cabeceras que existen pero no protegen (2026-12-25, provisional)
+
+- HSTS existente pero corto, desactivado o no válido. Título: «La cabecera HSTS existe pero no protege lo suficiente». Texto: «La respuesta del sitio por HTTPS incluye Strict-Transport-Security, pero su valor es corto, está desactivado o no es válido, así que no impide con fiabilidad que el navegador vuelva a conectar sin cifrar.»
+- Referrer-Policy existente pero laxa. Título: «La política de referencia existe pero no limita lo suficiente». Texto: «La respuesta del sitio incluye Referrer-Policy, pero su valor no limita lo bastante la información de origen que el navegador envía a otros sitios.»
+- CSP que existe pero no es aplicable (tras el literal aprobado): «Sí existe una cabecera Content-Security-Policy, pero solo define: ...» seguido, si solo hay frame-ancestors, de «solo limita desde qué páginas puede incrustarse este sitio en un marco (frame-ancestors); no restringe de dónde se cargan scripts ni otros recursos.»
+
+- Encabezado de la lista de cookies de sesión con carencias bajo la nota de Seguridad (2026-12-25, provisional): «Cookies de sesión que mejorar en la nota de Seguridad». Los textos por atributo son los de `SESSION_COOKIE_ADVICE_V1`.
 
 ## Aviso de consentimiento visible al entrar (medición; provisional)
 
@@ -222,3 +274,9 @@ Aparecen junto a las frases CN-1 a CN-8. Solo describen lo visto en el primer pa
 | OF-2 | El aviso declara un número de socios | El aviso declaraba 889 socios. |
 | OF-3 | El primer paso ofrece pagar y no rechazar | Para rechazar en el primer paso hay que pagar. |
 | OF-4 | Solo si se vio que Configurar permite rechazar por finalidad | Se puede rechazar finalidad por finalidad dentro de Configurar. |
+
+## Nota única «Metodología V3» (NOTA1, 2026-12-25, provisional)
+
+| Id | Cuándo | Literal |
+|---|---|---|
+| NOTA-1 | Informe nuevo con un indicio en un control de apoyo de Privacidad (bajo la nota) | Privacidad: indicio observado, no resta. |

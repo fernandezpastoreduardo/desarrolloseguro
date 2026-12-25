@@ -78,6 +78,9 @@ const CONTROLS: Readonly<Record<string, ControlContract>> = {
       hostnameMatches: "boolean",
       // Only emitted by the transport-v1 diagnosis consumed by V2; domain profiles never produce it.
       certificateFailureReason: ["expired", "self_signed", "hostname_mismatch", "not_verifiable"],
+      // Only emitted by the transport-v1 version probe consumed by V2 (control C2 of the security dimension).
+      tls10Accepted: "boolean",
+      tls11Accepted: "boolean",
     },
   },
   "DS-TLS-02": {
@@ -98,6 +101,8 @@ const CONTROLS: Readonly<Record<string, ControlContract>> = {
     evidence: {
       statusCode: "http_status",
       redirectedToHttps: "boolean",
+      // Primera respuesta por http:// cuando redirige a https (control C3 de la dimensión de seguridad).
+      upgradeStatusCode: "http_status",
       finalScheme: ["http", "https"],
       requestedHostname: "hostname",
       finalHostname: "hostname",
@@ -262,6 +267,19 @@ export function getAllowedControlIds(profile: ProfileVersion): readonly string[]
 
 export function getControlContract(controlId: string): ControlContract | undefined {
   return CONTROLS[controlId];
+}
+
+/**
+ * Hechos del observador que solo publica la auditoría V2 (perfil `transport-v1`). El escaneo clásico comparte la sonda
+ * pero no los recibe: la guarda SQL de `ds_check_results` no los admite.
+ */
+const PUBLIC_AUDIT_V2_ONLY_EVIDENCE: Readonly<Record<string, readonly string[]>> = {
+  "DS-TLS-01": ["certificateFailureReason", "tls10Accepted", "tls11Accepted"],
+  "DS-HTTP-01": ["upgradeStatusCode"],
+};
+
+export function isPublicAuditV2OnlyEvidence(controlId: string, field: string): boolean {
+  return PUBLIC_AUDIT_V2_ONLY_EVIDENCE[controlId]?.includes(field) === true;
 }
 
 export function getCanonicalScanPaths(hostname: unknown): readonly string[] {

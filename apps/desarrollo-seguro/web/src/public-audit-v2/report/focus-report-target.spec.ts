@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { focusReportTarget, prefersReducedMotion } from "./focus-report-target.js";
+import { focusReportTarget, focusReportTargetWhenPresent, prefersReducedMotion } from "./focus-report-target.js";
 
 describe("focusReportTarget", () => {
   afterEach(() => { document.body.innerHTML = ""; });
@@ -55,6 +55,16 @@ describe("focusReportTarget", () => {
     (document.getElementById("t") as HTMLElement).scrollIntoView = vi.fn();
     focusReportTarget("t", { doc: document, reducedMotion: false });
     expect((document.getElementById("other") as HTMLDetailsElement).open).toBe(false);
+  });
+
+  it("si la tarjeta aún no está pintada, la enfoca en cuanto aparece", async () => {
+    focusReportTargetWhenPresent("t", { doc: document, reducedMotion: false });
+    const title = document.createElement("h3");
+    title.id = "t";
+    title.scrollIntoView = vi.fn();
+    document.body.append(title);
+    await vi.waitFor(() => expect(document.activeElement).toBe(title));
+    expect(title.scrollIntoView).toHaveBeenCalledTimes(1);
   });
 
   it("lee prefers-reduced-motion", () => {

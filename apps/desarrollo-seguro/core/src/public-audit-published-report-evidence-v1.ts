@@ -5,6 +5,10 @@ import {
   type PublicAuditPerformanceProfileV1,
   type PublicAuditPerformanceStatusV1,
 } from "./public-audit-performance-measurement-v1.js";
+import {
+  isPublicAuditHeaderPresenceV1, pickPublicAuditHeaderPresenceV1, PUBLIC_AUDIT_HEADER_PRESENCE_KEYS_V1,
+  type PublicAuditHeaderPresenceV1,
+} from "./public-audit-header-presence-v1.js";
 import { isRecord } from "./public-audit-strict-guards-v2.js";
 import { PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOL_FIELDS_V1 } from "./public-audit-tls-obsolete-protocols-v1.js";
 import {
@@ -63,7 +67,7 @@ export type PublicAuditPublishedEvidenceV1 = EvidenceBase & (
   | { type: "network"; hostname: string; resourceType: string; scheme: "http" | "https"; method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS" | "OTHER"; outcome: "completed" | "failed" | "blocked" | "pending"; statusCode: number | null; dataCategory: (typeof PUBLIC_AUDIT_DATA_CATEGORIES_V1)[number] }
   | { type: "dns"; hostname: string; status: "resolved" | "resolution_failed"; aRecordCount: number | null; aaaaRecordCount: number | null; addressClass: "all_public" | "contains_non_public" | "unknown"; authorization: "authorized" | "blocked" | "unknown" }
   | { type: "tls"; hostname: string; protocol: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | "other" | null; certificate: "valid" | "invalid" | "expired" | "self_signed" | "unknown"; hostnameMatch: "match" | "mismatch" | "unknown"; tls10Accepted?: boolean; tls11Accepted?: boolean }
-  | { type: "headers"; hostname: string; statusCode: number; hsts: boolean; nosniff: boolean; frameProtection: boolean; referrerPolicy: boolean; csp: boolean }
+  | ({ type: "headers"; hostname: string; statusCode: number; hsts: boolean; nosniff: boolean; frameProtection: boolean; referrerPolicy: boolean; csp: boolean } & Partial<PublicAuditHeaderPresenceV1>)
   | { type: "storage"; hostname: string; storageKind: "cookie" | "local_storage" | "session_storage" | "indexed_db"; operation: "read" | "write" | "delete"; dataCategory: (typeof PUBLIC_AUDIT_DATA_CATEGORIES_V1)[number] }
   | { type: "cookie"; hostname: string; name: string; secure: boolean; httpOnly: boolean; sameSite: (typeof PUBLIC_AUDIT_COOKIE_SAME_SITE_V2)[number]; session: boolean; setBy: (typeof PUBLIC_AUDIT_COOKIE_SET_BY_V2)[number]; firstParty: boolean; recognition: PublicAuditPublishedTrackerRecognitionV1 | null }
   | { type: "web_storage"; hostname: string; storageKind: (typeof PUBLIC_AUDIT_WEB_STORAGE_KINDS_V2)[number]; keyName: string; recognition: PublicAuditPublishedTrackerRecognitionV1 | null }
@@ -79,7 +83,7 @@ export type PublicAuditPublishedEvidenceV1 = EvidenceBase & (
   /** Referencia de la fila `performance_measurement` de un perfil (solo números, perfil y estado; sin URLs ni valores de página). */
   | { type: "performance_measurement"; profile: PublicAuditPerformanceProfileV1; status: PublicAuditPerformanceStatusV1 }
   /** Respuesta de la portada por `http://` (hecho `transport_http_homepage`): host, esquema y código. Sin cuerpo ni cabeceras. */
-  | { type: "transport_http_homepage"; hostname: string; scheme: "http"; statusCode: number }
+  | { type: "transport_http_homepage"; hostname: string; scheme: "http"; statusCode: number; redirectsToHttps?: true }
   /** Política HSTS de la respuesta HTTPS del documento final (HSTS-2). Solo `active` lleva `maxAgeSeconds` e `includeSubDomains`. */
   | { type: "transport_hsts_policy"; hostname: string; state: "active" | "not_observed" | "not_evaluated"; maxAgeSeconds: number | null; includeSubDomains: boolean | null }
 );
@@ -163,8 +167,10 @@ function parseEvidence(input: unknown, sourceRefs: ReadonlySet<string>, legacyMe
     return { ...base, type: "tls", hostname: host(input.hostname), protocol: input.protocol === null ? null : enumValue(input.protocol, ["TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3", "other"] as const), certificate: enumValue(input.certificate, ["valid", "invalid", "expired", "self_signed", "unknown"] as const), hostnameMatch: enumValue(input.hostnameMatch, ["match", "mismatch", "unknown"] as const), ...(obsoleteFields.includes("tls10Accepted") ? { tls10Accepted: boolean(input.tls10Accepted) } : {}), ...(obsoleteFields.includes("tls11Accepted") ? { tls11Accepted: boolean(input.tls11Accepted) } : {}) };
   }
   if (input.type === "headers") {
-    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "statusCode", "hsts", "nosniff", "frameProtection", "referrerPolicy", "csp"]);
-    return { ...base, type: "headers", hostname: host(input.hostname), statusCode: status(input.statusCode), hsts: boolean(input.hsts), nosniff: boolean(input.nosniff), frameProtection: boolean(input.frameProtection), referrerPolicy: boolean(input.referrerPolicy), csp: boolean(input.csp) };
+    const presenceKeys = PUBLIC_AUDIT_HEADER_PRESENCE_KEYS_V1.filter((key) => Object.hasOwn(input, key));
+    if (presenceKeys.length !== 0 && (presenceKeys.length !== 4 || !isPublicAuditHeaderPresenceV1(input))) invalid();
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "statusCode", "hsts", "nosniff", "frameProtection", "referrerPolicy", "csp", ...presenceKeys]);
+    return { ...base, type: "headers", hostname: host(input.hostname), statusCode: status(input.statusCode), hsts: boolean(input.hsts), nosniff: boolean(input.nosniff), frameProtection: boolean(input.frameProtection), referrerPolicy: boolean(input.referrerPolicy), csp: boolean(input.csp), ...pickPublicAuditHeaderPresenceV1(input) };
   }
   if (input.type === "storage") {
     exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "storageKind", "operation", "dataCategory"]);
@@ -245,9 +251,13 @@ function parseEvidence(input: unknown, sourceRefs: ReadonlySet<string>, legacyMe
     return { ...base, type: "transport_hsts_policy", hostname: host(input.hostname), state, maxAgeSeconds: input.maxAgeSeconds as number | null, includeSubDomains: input.includeSubDomains as boolean | null };
   }
   if (input.type === "transport_http_homepage") {
-    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "scheme", "statusCode"]);
-    if (base.phase !== "before_consent") invalid();
-    return { ...base, type: "transport_http_homepage", hostname: host(input.hostname), scheme: enumValue(input.scheme, ["http"] as const), statusCode: status(input.statusCode) };
+    const redirects = Object.hasOwn(input, "redirectsToHttps");
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "scheme", "statusCode", ...(redirects ? ["redirectsToHttps"] : [])]);
+    if (base.phase !== "before_consent" || redirects && input.redirectsToHttps !== true) invalid();
+    return {
+      ...base, type: "transport_http_homepage", hostname: host(input.hostname), scheme: enumValue(input.scheme, ["http"] as const),
+      statusCode: status(input.statusCode), ...(redirects ? { redirectsToHttps: true as const } : {}),
+    };
   }
   exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "attribute", "value", "sourceRefs"]);
   const entitySourceRefs = references(input.sourceRefs, sourceRefs, false);

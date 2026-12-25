@@ -1,4 +1,7 @@
+import { CURRENT_PUBLIC_AUDIT_RUBRIC_VERSION } from "./current-rubric.js";
 import { resolvePublicAuditFindingCopyV1, resolvePublicAuditSummaryCopyV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
+import { NO_SCORE_COVERAGE_TEXT } from "@desarrolloseguro/core/public-audit-rubric-v4-copy";
+import type { PublicAuditPublishedScoreV4V2 } from "@desarrolloseguro/core/public-audit-published-score-v4-v2";
 import {
   buildPublicAuditProvisionalHttpNoteTextV1,
   evaluatePublicAuditProvisionalHttpNoteForReportV1,
@@ -9,8 +12,10 @@ import { legalFindingCardId } from "./legal-finding-card-id.js";
 import { technicalFindingCardId } from "./technical-finding-card-id.js";
 import { getScoreReasonLabel } from "../public-audit-report-score-reason.js";
 import type { PublicAuditReport } from "../report-block.js";
-import type { PublishedDimensions } from "./dimension-summary-model.js";
+import { resolveAccessibilityCardState, type AccessibilityCardState, type PublishedDimensions } from "./dimension-summary-model.js";
+import { selectKeyPoints, type KeyPointsModel } from "./key-points-presenter.js";
 import { selectTwoStorageFactsNote } from "./two-storage-facts.js";
+import { resolveSecurityCardState, selectSingleScore, type SecurityCardState } from "./security-dimension-model.js";
 import { selectBlockingObservations, type BlockingObservation } from "./blocking-observations.js";
 
 export type VerdictScore =
@@ -54,10 +59,18 @@ export type VerdictModel = {
   readonly scoreHidden: boolean;
   /** `false` cuando el aviso aplica: la nota no entra en rankings, comparativas ni medias (T1). */
   readonly rankingEligible: boolean;
+  /** Nota única: hay un indicio en un control de apoyo que se muestra y no resta; `null` en el resto. */
+  readonly candidateNote: string | null;
+  /** «Lo más importante»: hasta tres puntos con qué pasa y qué hacer; `null` si la cifra está oculta por el aviso provisional. */
+  readonly keyPoints: KeyPointsModel | null;
   /** Notas por parte (T5c) si el informe las publica y la cifra no está oculta; `null` en el resto de casos. */
   readonly dimensions: PublishedDimensions | null;
   /** Dictamen 39, p. 7: aviso de informe V3 sin la dimensión `scoreV3.dimensions.security`; `null` en el resto. */
   readonly rubricNotice: string | null;
+  /** Tarjeta «Seguridad»; `null` si el informe no la trae o la cifra global está oculta. */
+  readonly security: SecurityCardState | null;
+  /** Tarjeta «Accesibilidad» (ACC1): «Medida» o «No evaluada»; `undefined` sin mediciones en el informe (fila estática). */
+  readonly accessibility: AccessibilityCardState | undefined;
 };
 
 function selectDestination(report: PublicAuditReport): VerdictModel["destination"] {
@@ -82,6 +95,21 @@ function selectUnavailable(report: PublicAuditReport, reason: string): VerdictSc
 
 function selectScore(report: PublicAuditReport): VerdictScore {
   const status = report.coverage.essentialObservationStatus;
+  const single = selectSingleScore(report);
+  if (single !== undefined) {
+    if (single.value !== null) return { kind: "scored", value: single.value, methodology: "current", provisional: single.provisional };
+    return selectUnavailable(report,
+      single.reasonCodes[0] === "coverage_below_minimum" ? NO_SCORE_COVERAGE_TEXT : SCORE_V3_COPY.noScoreFallback);
+  }
+  const scoreV4 = selectScoreV4(report);
+  if (scoreV4 !== undefined) {
+    if (scoreV4.score !== null) {
+      return { kind: "scored", value: scoreV4.score, methodology: "current", provisional: scoreV4.provisional };
+    }
+    // P3: sin cobertura mínima, el literal del dictamen 40; el resto usa el respaldo D5.
+    const reason = scoreV4.unavailableReason === "coverage_below_minimum" ? NO_SCORE_COVERAGE_TEXT : SCORE_V3_COPY.noScoreFallback;
+    return selectUnavailable(report, reason);
+  }
   const scoreV3 = "scoreV3" in report ? report.scoreV3 : undefined;
   if (scoreV3 !== undefined) {
     if (scoreV3.score !== null) {
@@ -93,7 +121,7 @@ function selectScore(report: PublicAuditReport): VerdictScore {
       : SCORE_V3_COPY.noScoreFallback;
     return selectUnavailable(report, reason);
   }
-  const { value, state } = report.score;
+  const { value, state } = report.score as Extract<PublicAuditReport["score"], { severityCaps: unknown }>;
   if (state === "scored" && typeof value === "number" && status === "complete") {
     return { kind: "scored", value, methodology: "previous", provisional: false };
   }
@@ -105,14 +133,27 @@ function assertCapValue(value: number): ScoreCapValue {
   return value;
 }
 
+/** Bloque V4 publicado (DIC40D), o `undefined` si el informe no lo trae. */
+function selectScoreV4(report: PublicAuditReport): PublicAuditPublishedScoreV4V2 | undefined {
+  return "scoreV4" in report ? report.scoreV4 : undefined;
+}
+
 function selectCapValue(report: PublicAuditReport, score: VerdictScore): ScoreCapValue | null {
+  const single = selectSingleScore(report);
+  if (single !== undefined) return score.kind === "scored" && single.appliedCap !== null ? assertCapValue(single.appliedCap.maximum) : null;
+  const scoreV4 = selectScoreV4(report);
+  if (scoreV4 !== undefined) return score.kind === "scored" && scoreV4.appliedCap !== null ? assertCapValue(scoreV4.appliedCap) : null;
   const scoreV3 = "scoreV3" in report ? report.scoreV3 : undefined;
   if (scoreV3 !== undefined) return score.kind === "scored" && scoreV3.appliedCap !== null ? assertCapValue(scoreV3.appliedCap) : null;
-  if (report.policyVersion !== "public-audit-published-report-v2" || report.score.severityCaps.length === 0) return null;
+  if (report.policyVersion !== "public-audit-published-report-v2" || !("severityCaps" in report.score) || report.score.severityCaps.length === 0) return null;
   return assertCapValue(Math.min(...report.score.severityCaps.map(({ maximum }) => maximum)));
 }
 
 function selectCoverage(report: PublicAuditReport, score: VerdictScore): VerdictModel["coverage"] {
+  const single = selectSingleScore(report);
+  if (single !== undefined) return score.kind === "scored" ? { resolved: single.resolvedChecks, total: single.totalChecks } : null;
+  const scoreV4 = selectScoreV4(report);
+  if (scoreV4 !== undefined) return score.kind === "scored" ? { resolved: scoreV4.resolvedChecks, total: scoreV4.totalChecks } : null;
   const scoreV3 = "scoreV3" in report ? report.scoreV3 : undefined;
   if (scoreV3 === undefined || score.kind !== "scored") return null;
   return { resolved: scoreV3.resolvedChecks, total: scoreV3.totalChecks };
@@ -123,8 +164,10 @@ function selectCoverage(report: PublicAuditReport, score: VerdictScore): Verdict
  * (dentro del plegable de hechos técnicos). Un hallazgo pendiente o inexistente no es destino.
  */
 function selectCapFindingTarget(report: PublicAuditReport, capValue: ScoreCapValue | null): CapFindingTarget | null {
+  const scoreV4 = selectScoreV4(report);
   const scoreV3 = "scoreV3" in report ? report.scoreV3 : undefined;
-  const ref = scoreV3?.appliedCapFindingRef ?? null;
+  const ref = selectSingleScore(report)?.appliedCap?.findingRef ?? scoreV4?.appliedCapFindingRef ??
+    scoreV3?.appliedCapFindingRef ?? null;
   if (capValue === null || ref === null) return null;
   const finding = report.findings.find(({ findingId, status }) => findingId === ref && status === "accredited");
   if (finding === undefined) return null;
@@ -135,7 +178,8 @@ function selectCapFindingTarget(report: PublicAuditReport, capValue: ScoreCapVal
 
 /** Lista de límites por severidad: solo informes V2 sin `scoreV3` (con `scoreV3` el límite es `appliedCap`). */
 function selectCaps(report: PublicAuditReport): readonly VerdictCap[] {
-  if (report.policyVersion !== "public-audit-published-report-v2" || report.scoreV3 !== undefined) return [];
+  if (report.policyVersion !== "public-audit-published-report-v2" || report.scoreV3 !== undefined || selectScoreV4(report) !== undefined ||
+      !("severityCaps" in report.score)) return [];
   return report.score.severityCaps.map((cap): VerdictCap => {
     const group = report.rubric.groups.find(({ factGroupRef }) => factGroupRef === cap.factGroupRef);
     const findings = (group?.findingIds ?? []).flatMap((findingId) => report.findings.find((finding) => finding.findingId === findingId) ?? []);
@@ -148,14 +192,13 @@ function selectCaps(report: PublicAuditReport): readonly VerdictCap[] {
 }
 
 /**
- * Informe con `scoreV3` cuyos `dimensions` no traen `security`: la rúbrica publicada no incluía Seguridad. La marca es
- * la clave `security` del bloque publicado; hoy el parser no la admite, así que todo `scoreV3` entra en el aviso.
+ * Aviso de metodología sustituida: solo en informes con `scoreV3` cuya `rubricVersion` escrita no es la vigente
+ * (`CURRENT_PUBLIC_AUDIT_RUBRIC_VERSION`). Un informe generado con la metodología en vigor nunca lo muestra.
  */
 function selectRubricNotice(report: PublicAuditReport): string | null {
   const scoreV3 = "scoreV3" in report ? report.scoreV3 : undefined;
   if (scoreV3 === undefined) return null;
-  const dimensions: object = scoreV3.dimensions ?? {};
-  return "security" in dimensions ? null : SCORE_V3_COPY.rubricWithoutSecurityText;
+  return report.rubricVersion === CURRENT_PUBLIC_AUDIT_RUBRIC_VERSION ? null : SCORE_V3_COPY.rubricWithoutSecurityText;
 }
 
 /**
@@ -163,7 +206,8 @@ function selectRubricNotice(report: PublicAuditReport): string | null {
  * análisis asistido omitido, con las observaciones esenciales completas, no dicen que falte alguna.
  */
 function selectSummary(report: PublicAuditReport): VerdictModel["summary"] {
-  if (report.summaryCode === "confirmed_legal_violation") return null;
+  // «accredited_findings» solo decía «Hallazgos acreditados / hechos respaldados»: lo sustituye «Lo más importante».
+  if (report.summaryCode === "confirmed_legal_violation" || report.summaryCode === "accredited_findings") return null;
   const code = report.summaryCode === "audit_incomplete" && report.coverage.essentialObservationStatus === "complete"
     ? "audit_complete"
     : report.summaryCode;
@@ -176,6 +220,11 @@ const NOT_EVALUATED_DIMENSIONS: PublishedDimensions = {
 
 /** Con nota V3 sin cifra no hay `dimensions`: las tres partes calculadas constan como «No evaluada», no «Próximamente». */
 function selectDimensions(report: PublicAuditReport): PublishedDimensions | null {
+  const single = selectSingleScore(report);
+  if (single !== undefined) {
+    const { privacy, legal, performance } = single.dimensions;
+    return { privacy, legal, performance };
+  }
   const scoreV3 = "scoreV3" in report ? report.scoreV3 : undefined;
   if (scoreV3 === undefined) return null;
   return scoreV3.dimensions ?? (scoreV3.score === null ? NOT_EVALUATED_DIMENSIONS : null);
@@ -186,7 +235,10 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
   const modelAdvisories = "modelAdvisories" in report ? report.modelAdvisories.length : 0;
   const score = selectScore(report);
   const capValue = selectCapValue(report, score);
-  const provisionalHttpNoteApplies = evaluatePublicAuditProvisionalHttpNoteForReportV1(report);
+  // DIC40D (P5): con bloque scoreV4 la cifra se muestra también con HTTP incompleto; el texto sin cifra no aplica.
+  const scoreV4 = selectScoreV4(report);
+  const single = selectSingleScore(report);
+  const provisionalHttpNoteApplies = scoreV4 === undefined && evaluatePublicAuditProvisionalHttpNoteForReportV1(report);
   return {
     hostname: report.hostname,
     destination: selectDestination(report),
@@ -205,9 +257,18 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     capFindingTarget: selectCapFindingTarget(report, capValue),
     provisionalHttpNote: buildPublicAuditProvisionalHttpNoteTextV1(provisionalHttpNoteApplies),
     scoreHidden: provisionalHttpNoteApplies,
-    rankingEligible: !provisionalHttpNoteApplies,
+    // P6: con V4, solo una nota con cifra y no provisional entra en rankings, listados o medias.
+    rankingEligible: single !== undefined
+      ? single.value !== null && !single.provisional
+      : scoreV4 === undefined ? !provisionalHttpNoteApplies : scoreV4.score !== null && !scoreV4.provisional,
+    candidateNote: single?.controls.some(({ observation }) => observation === "candidate") === true
+      ? SCORE_V3_COPY.candidateNotDeducted
+      : null,
     dimensions: provisionalHttpNoteApplies ? null : selectDimensions(report),
     twoStorageFactsNote: score.kind === "scored" ? selectTwoStorageFactsNote(report) : null,
     rubricNotice: selectRubricNotice(report),
+    security: provisionalHttpNoteApplies ? null : resolveSecurityCardState(report),
+    accessibility: resolveAccessibilityCardState("accessibilityMeasurements" in report ? report.accessibilityMeasurements : undefined),
+    keyPoints: provisionalHttpNoteApplies ? null : selectKeyPoints(report),
   };
 }

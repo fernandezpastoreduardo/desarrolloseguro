@@ -13,6 +13,7 @@ import {
   parsePublicServiceComparison,
   sanitizeScanObservations,
   toInternalAuditPublicSummary,
+  withoutPublicAuditV2OnlyEvidence,
 } from "@desarrolloseguro/core";
 import { ScanLeaseLostError } from "./scan-job-lease-store.js";
 import { getScanEvidenceRejectionDiagnostic } from "./scan-evidence-rejection-diagnostic.js";
@@ -27,12 +28,13 @@ export class PostgresScanReportWriter {
   constructor(private readonly pool: Pool) {}
 
   async completeScan(input: ScanRunInput): Promise<string> {
-    const observations = sanitizeScanObservations(
+    const sanitized = sanitizeScanObservations(
       input.hostname,
       input.profileVersion,
       input.scope,
       input.checks,
     );
+    const observations = { ...sanitized, checks: withoutPublicAuditV2OnlyEvidence(sanitized.checks) };
     if (evaluateVerdict(observations.checks) !== input.verdict) {
       throw new Error("scan_verdict_does_not_match_checks");
     }

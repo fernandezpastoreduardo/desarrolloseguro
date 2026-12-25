@@ -1,3 +1,4 @@
+import { pickPublicAuditHeaderPresenceV1, PUBLIC_AUDIT_HEADER_PRESENCE_KEYS_V1 } from "@desarrolloseguro/core";
 import {
   buildUnrecognizedStorageKeyLabelsV1,
   parsePublicAuditPublishedEvidenceV1,
@@ -156,6 +157,7 @@ function projectTransportHttpHomepage(
     hostname: measurement.hostname,
     scheme: measurement.scheme,
     statusCode: measurement.statusCode,
+    ...(measurement.redirectsToHttps === true ? { redirectsToHttps: true as const } : {}),
   };
 }
 
@@ -227,6 +229,7 @@ function projectEvidence(
         ...base, type: "headers", hostname: measurement.hostname, statusCode: measurement.statusCode,
         hsts: measurement.hsts, nosniff: measurement.nosniff, frameProtection: measurement.frameProtection,
         referrerPolicy: measurement.referrerPolicy, csp: measurement.csp,
+        ...pickPublicAuditHeaderPresenceV1(measurement as unknown as Record<string, unknown>),
       };
   }
 }
@@ -256,7 +259,9 @@ function correlates(measurement: PublicAuditDeterministicEvidenceV1, row: Captur
         row.value.securityHeaders !== null && isRecord(row.value.securityHeaders) &&
         row.value.securityHeaders.hsts === measurement.hsts && row.value.securityHeaders.nosniff === measurement.nosniff &&
         row.value.securityHeaders.frameProtection === measurement.frameProtection &&
-        row.value.securityHeaders.referrerPolicy === measurement.referrerPolicy && row.value.securityHeaders.csp === measurement.csp;
+        row.value.securityHeaders.referrerPolicy === measurement.referrerPolicy && row.value.securityHeaders.csp === measurement.csp &&
+        PUBLIC_AUDIT_HEADER_PRESENCE_KEYS_V1.every((key) => row.value.securityHeaders !== null &&
+          (row.value.securityHeaders as Record<string, unknown>)[key] === (measurement as Record<string, unknown>)[key]);
     case "cookie":
       return row.value.name === measurement.name && row.value.secure === measurement.secure &&
         row.value.httpOnly === measurement.httpOnly && row.value.sameSite === measurement.sameSite &&

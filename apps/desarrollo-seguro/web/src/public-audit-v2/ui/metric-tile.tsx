@@ -16,6 +16,9 @@ export type MetricTileProps =
       readonly qualifier?: string;
       /** `fail` solo para el recuento de una infracción acreditada. */
       readonly tone?: "default" | "fail";
+      /** Valoración de la cifra (texto + tono) y qué significa; ambos opcionales. */
+      readonly assessment?: { readonly label: string; readonly tone: "good" | "improvable" | "poor" };
+      readonly hint?: string;
     })
   | (MetricTileBase & {
       readonly state: "not-measured";
@@ -23,6 +26,8 @@ export type MetricTileProps =
       readonly unit?: never;
       readonly qualifier?: never;
       readonly tone?: never;
+      readonly assessment?: never;
+      readonly hint?: never;
       /** Texto visible en lugar de «—» (p. ej. «Sin dato»); sin él, la ficha conserva «—» y «: no medido». */
       readonly placeholder?: string;
     });
@@ -57,6 +62,10 @@ export function MetricTile(props: MetricTileProps) {
         {props.label}
         {measured || placeholder !== undefined ? null : <span>: no medido</span>}
       </div>
+      {props.state === "measured" && props.assessment !== undefined ? (
+        <div className="ds-metric-tile__assessment" data-tone={props.assessment.tone}>{props.assessment.label}</div>
+      ) : null}
+      {props.state === "measured" && props.hint !== undefined ? <div className="ds-metric-tile__hint">{props.hint}</div> : null}
     </div>
   );
 }

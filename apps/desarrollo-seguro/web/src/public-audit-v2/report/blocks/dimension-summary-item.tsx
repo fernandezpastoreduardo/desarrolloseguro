@@ -7,6 +7,7 @@ function stateText(state: Exclude<DimensionRowState, { kind: "scored" }>): strin
   switch (state.kind) {
     case "not_applicable": return DIMENSION_SUMMARY_COPY.published.notApplicable;
     case "not_evaluated": return DIMENSION_SUMMARY_COPY.published.notEvaluated;
+    case "measured": return DIMENSION_SUMMARY_COPY.published.measured;
     default: return DIMENSION_SUMMARY_COPY.stateLabels[state.kind];
   }
 }
@@ -15,7 +16,16 @@ function stateText(state: Exclude<DimensionRowState, { kind: "scored" }>): strin
  * Una dimensión del resumen. Con nota: anillo de nota reutilizado (nombre accesible «Privacidad: 85 de 100»; el nombre
  * visible queda como texto). Sin nota: anillo discontinuo decorativo y estado en texto; nunca un cero ni un anillo lleno.
  */
-export function DimensionSummaryRow({ item, state }: { item: DimensionSummaryItem; state: DimensionRowState }) {
+export function DimensionSummaryRow({ item, state, compact = false }: { item: DimensionSummaryItem; state: DimensionRowState; compact?: boolean }) {
+  if (compact && state.kind !== "scored") {
+    return (
+      <li className="ds-dimension-summary__pill" data-dimension={item.key}>
+        <span className="ds-dimension-summary__name">{item.name}</span>
+        <span className="ds-dimension-summary__separator">{DIMENSION_SUMMARY_COPY.screenReaderSeparator}</span>
+        <span className="ds-dimension-summary__state">{stateText(state)}</span>
+      </li>
+    );
+  }
   return (
     <li className="ds-dimension-summary__item" data-dimension={item.key} data-state={state.kind === "soon" || state.kind === "planned" ? undefined : state.kind}>
       <span className="ds-dimension-summary__name">{item.name}</span>

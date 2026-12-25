@@ -31,6 +31,8 @@ export type ScanExecutorResult = Omit<ScanRunInput, "jobId" | "leaseToken" | "ho
   publicPolicyDiscoveredDocuments?: PublicPolicyDiscoveredDocument[];
   /** Solo transport-v1: política HSTS de la respuesta HTTPS final. Fuera de `checks`; no se persiste como evidencia. */
   transportHsts?: PublicAuditHstsPolicyV2;
+  /** Solo transport-v1: origen de la respuesta de las cabeceras y presencia de cabeceras (auditoría V2). Fuera de `checks`. */
+  transportHeadersV2?: Record<string, boolean | number | string>;
 };
 
 const MAX_DOCUMENTS = 40;

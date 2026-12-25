@@ -5,6 +5,7 @@ import {
 import type { PublicAuditPublishedLegalConsequenceV1 } from "./public-audit-published-report-legal-v1.js";
 import { PUBLIC_AUDIT_HEADERS_OBSERVATION_CAUSES_V2 } from "./public-audit-observation-causes-v2.js";
 import { parsePublicAuditDiagnosticsV1, type PublicAuditDiagnosticsV1 } from "./public-audit-diagnostics-v1.js";
+import { isPublicAuditHeaderPresenceV1, PUBLIC_AUDIT_HEADER_PRESENCE_KEYS_V1 } from "./public-audit-header-presence-v1.js";
 import { PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOL_FIELDS_V1 } from "./public-audit-tls-obsolete-protocols-v1.js";
 import {
   PUBLIC_AUDIT_TRANSPORT_HTTP_HOMEPAGE_KIND_V2,
@@ -20,7 +21,72 @@ import type {
 } from "./public-audit-published-report-evidence-v1.js";
 import { parsePublicAuditFindingsV1, type PublicAuditFindingV1 } from "./public-audit-findings-v1.js";
 import { calculatePublicAuditRubricV1 } from "./public-audit-rubric-v1.js";
-import { calculatePublicAuditRubricV2, type PublicAuditRubricResultV2 } from "./public-audit-rubric-v2.js";
+import {
+  calculatePublicAuditRubricV2,
+  type PublicAuditRubricInputV2,
+  type PublicAuditRubricResultV2,
+} from "./public-audit-rubric-v2.js";
+import {
+  calculatePublicAuditRubricV3,
+  PUBLIC_AUDIT_RUBRIC_VERSION_V3,
+  PUBLIC_AUDIT_SUPPORTED_RUBRIC_VERSIONS_V2_V3,
+  type PublicAuditRubricResultV3,
+} from "./public-audit-rubric-v3.js";
+
+/**
+ * Despacha por `rubricVersion` (SEC4P, reutiliza PL1): cada informe se recalcula solo con la versión que lleva escrita.
+ * Un informe publicado con V2 nunca se recalcula con V3 ni al revés. La V4 (nota única) solo recalcula grupos.
+ */
+function calculateRubricForVersion(
+  version: PublicAuditSupportedReportRubricVersion,
+  input: PublicAuditRubricInputV2,
+): PublicAuditRubricResultV2 | PublicAuditRubricResultV3 | PublicAuditRubricResultV4 {
+  if (version === PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION) {
+    return { rubricVersion: version, groups: calculatePublicAuditRubricV2(input).groups };
+  }
+  return version === PUBLIC_AUDIT_RUBRIC_VERSION_V3 ? calculatePublicAuditRubricV3(input) : calculatePublicAuditRubricV2(input);
+}
+
+const PUBLIC_AUDIT_SUPPORTED_REPORT_RUBRIC_VERSIONS = [
+  ...PUBLIC_AUDIT_SUPPORTED_RUBRIC_VERSIONS_V2_V3, PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION,
+] as const;
+type PublicAuditSupportedReportRubricVersion = (typeof PUBLIC_AUDIT_SUPPORTED_REPORT_RUBRIC_VERSIONS)[number];
+
+/**
+ * La cifra del informe. V2 y V3: su nota de rúbrica, como siempre. V4: la nota única; un informe V4 no admite ninguna
+ * otra cifra global (`scoreV3`, `scoreV4`).
+ */
+function parseScoreForRubric(
+  input: Record<string, unknown>,
+  rubric: PublicAuditRubricResultV2 | PublicAuditRubricResultV3 | PublicAuditRubricResultV4,
+  report: {
+    essentialObservation: "complete" | "incomplete" | "failed";
+    factGroups: readonly PublicAuditFactGroupV2[];
+    findings: readonly { findingId: string; status: string; findingCode?: string }[];
+    evidenceRefs: readonly string[];
+  },
+): PublicAuditScoreV2 | PublicAuditPublishedSingleScoreV1 {
+  if (rubric.rubricVersion === PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION) {
+    if (Object.hasOwn(input, "scoreV3") || Object.hasOwn(input, "scoreV4")) invalid();
+    const stage = parseOptionalPublishedConsentStageV2(input).consentStage;
+    const notice = parseOptionalPublishedConsentNoticeV2(input).consentNotice;
+    const performance = optionalPerformanceMeasurements(input, report.evidenceRefs).performanceMeasurements;
+    return parsePublicAuditPublishedSingleScoreV1(input.score, {
+      essentialObservation: report.essentialObservation,
+      consentStageStatus: stage?.status,
+      ...(notice === undefined ? {} : { consentNotice: notice }),
+      factGroups: report.factGroups,
+      rubricGroups: rubric.groups,
+      findings: report.findings,
+      ...(performance === undefined ? {} : { performanceMeasurements: performance }),
+    });
+  }
+  const score = parsePublicAuditScoreV2(input.score, report.essentialObservation, rubric.groups);
+  if (score.rubricVersion !== rubric.rubricVersion || score.value !== rubric.score ||
+      (score.state === "scored") !== (rubric.score !== null) ||
+      score.state === "not_evaluable" && rubric.reasonCode !== "essential_observation_incomplete") invalid();
+  return score;
+}
 import type { PublicAuditRunV2 } from "./public-audit-run-v2.js";
 import type { PublicAuditFactGroupV2 } from "./public-audit-fact-groups-v2.js";
 import { parsePublicAuditFactGroupsV2 } from "./public-audit-fact-groups-v2.js";
@@ -29,6 +95,12 @@ import {
   type PublicAuditScoreV2,
 } from "./public-audit-score-v2.js";
 import type { PublicAuditSourceV1 } from "./public-audit-source-registry-v1.js";
+import {
+  parsePublicAuditPublishedSingleScoreV1,
+  type PublicAuditPublishedSingleScoreV1,
+  type PublicAuditRubricResultV4,
+} from "./public-audit-published-single-score-v1.js";
+import { PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION } from "./public-audit-single-score-v1.js";
 import type { PublicAuditNavigationEventsV1 } from "./public-audit-navigation-events-v1.js";
 import {
   publishDeterministicMeasurementsV1,
@@ -56,9 +128,17 @@ import {
   type PublicAuditPublishedConsentStageV2,
 } from "./public-audit-published-consent-stage-v2.js";
 import {
+  parsePublicAuditPublishedSecurityDimensionV1,
+  type PublicAuditPublishedSecurityDimensionV1,
+} from "./public-audit-published-security-dimension-v1.js";
+import {
   parseOptionalPublishedScoreV3V2,
   type PublicAuditPublishedScoreV3V2,
 } from "./public-audit-published-score-v3-v2.js";
+import {
+  parseOptionalPublishedScoreV4V2,
+  type PublicAuditPublishedScoreV4V2,
+} from "./public-audit-published-score-v4-v2.js";
 
 import {
   parsePublicAuditTransparencyMeasurementV1,
@@ -101,17 +181,23 @@ export type PublicAuditPublishedReportV2 = Omit<
   accessibilityMeasurements?: PublicAuditAccessibilityMeasurementV1[];
   /** Opcional: una fila de escritorio cuando el reconocimiento visual de Luna se ha ejecutado. Ausente = bandera apagada o no ejecutado. */
   visualRecognitionMeasurements?: PublicAuditLunaVisionMeasurementV1[];
+  rubricVersion: PublicAuditRubricResultV2["rubricVersion"] | PublicAuditRubricResultV3["rubricVersion"] |
+    PublicAuditRubricResultV4["rubricVersion"];
+  rubric: PublicAuditRubricResultV2 | PublicAuditRubricResultV3 | PublicAuditRubricResultV4;
+  /** Informes nuevos (rúbrica V4): la nota única. Publicados antes: su nota de rúbrica V2/V3. */
+  score: PublicAuditScoreV2 | PublicAuditPublishedSingleScoreV1;
   /** Opcional: dimensión Transparencia (peso cero). Ausente = bandera apagada o no medida. */
   transparencyMeasurement?: PublicAuditTransparencyMeasurementV1;
-  rubricVersion:PublicAuditRubricResultV2["rubricVersion"];
-  rubric: PublicAuditRubricResultV2;
-  score: PublicAuditScoreV2;
   /** Opcional: etapa de consentimiento (estado y motivo cerrados). Ausente en informes anteriores. */
   consentStage?: PublicAuditPublishedConsentStageV2;
   /** Opcional: aviso de consentimiento visible medido en las dos cargas iniciales. Ausente en informes anteriores o con la bandera apagada. */
   consentNotice?: PublicAuditPublishedConsentNoticeV2;
   /** Opcional: nota V3 sin `sealAllowed` (el sello no se publica en el MVP). Ausente en informes anteriores. */
   scoreV3?: PublicAuditPublishedScoreV3V2;
+  /** Opcional (DIC40D): nota V4 por dimensiones; bloque hermano de `scoreV3`. Ausente = el informe no cambia. */
+  scoreV4?: PublicAuditPublishedScoreV4V2;
+  /** Opcional: nota propia de la dimensión de seguridad; no entra en la nota global. Ausente = bandera apagada. */
+  securityDimension?: PublicAuditPublishedSecurityDimensionV1;
   timeline: Array<PublicAuditPublishedReportV1["timeline"][number] & { diagnosticCode?: "assessment_incomplete" }>;
   coverage: Omit<PublicAuditPublishedReportV1["coverage"], "unobserved"> & {
     unobserved: Array<PublicAuditPublishedReportV1["coverage"]["unobserved"][number] & { diagnosticCode: "assessment_incomplete" }>;
@@ -162,8 +248,8 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       "evidence", "recipientObservationStatus", "dataFlows", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "transparencyMeasurement", "consentStage", "consentNotice", "scoreV3", "legalConsequences"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
-        input.rubricVersion !== "public-audit-rubric-v2" ||
+    if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "transparencyMeasurement", "consentNotice", "scoreV3", "scoreV4", "legalConsequences", "securityDimension"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+        !PUBLIC_AUDIT_SUPPORTED_REPORT_RUBRIC_VERSIONS.includes(input.rubricVersion as PublicAuditSupportedReportRubricVersion) ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId ||
         input.profileVersion !== "public-audit-v1" ||
@@ -202,7 +288,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       void causalRuleRef;
       return arithmeticGroup;
     });
-    const rubric = calculatePublicAuditRubricV2({
+    const rubric = calculateRubricForVersion(input.rubricVersion as PublicAuditSupportedReportRubricVersion, {
       essentialObservationStatus: parsedV1.coverage.essentialObservationStatus,
       findings,
       factGroups: arithmeticGroups,
@@ -210,10 +296,12 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       sourceRefs: parsedV1.sources.map(({ sourceRef }) => sourceRef),
     });
     if (!sameJson(input.rubric, rubric)) invalid();
-    const score = parsePublicAuditScoreV2(input.score, parsedV1.coverage.essentialObservationStatus, rubric.groups);
-    if (score.rubricVersion !== rubric.rubricVersion || score.value !== rubric.score ||
-        (score.state === "scored") !== (rubric.score !== null) ||
-        score.state === "not_evaluable" && rubric.reasonCode !== "essential_observation_incomplete") invalid();
+    const score = parseScoreForRubric(input, rubric, {
+      essentialObservation: parsedV1.coverage.essentialObservationStatus,
+      factGroups,
+      findings,
+      evidenceRefs: parsedV1.evidence.map(({ evidenceRef }) => evidenceRef),
+    });
 
     return {
       ...publishedV1Fields(parsedV1, input),
@@ -236,10 +324,12 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       ...parseOptionalPublishedConsentStageV2(input),
       ...parseOptionalPublishedConsentNoticeV2(input),
       ...parseOptionalPublishedScoreV3V2(input, findings),
+      ...parseOptionalPublishedScoreV4V2(input, findings),
       ...optionalPerformanceMeasurements(input, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef)),
       ...optionalAccessibilityMeasurements(input),
       ...optionalVisualRecognitionMeasurements(input),
       ...optionalTransparencyMeasurement(input),
+      ...optionalSecurityDimension(input),
       score,
     };
   } catch {
@@ -285,8 +375,8 @@ function parseReport(
       "evidence", "recipientObservationStatus", "dataFlows", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, v2Keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "transparencyMeasurement", "consentStage", "consentNotice", "scoreV3", "legalConsequences"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
-        input.rubricVersion !== "public-audit-rubric-v2" ||
+    if (!hasExactKeys(input, v2Keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "transparencyMeasurement", "consentNotice", "scoreV3", "scoreV4", "legalConsequences", "securityDimension"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+        !PUBLIC_AUDIT_SUPPORTED_REPORT_RUBRIC_VERSIONS.includes(input.rubricVersion as PublicAuditSupportedReportRubricVersion) ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId) invalid();
 
@@ -350,7 +440,7 @@ function parseReport(
       void causalRuleRef;
       return arithmeticGroup;
     });
-    const rubric = calculatePublicAuditRubricV2({
+    const rubric = calculateRubricForVersion(input.rubricVersion as PublicAuditSupportedReportRubricVersion, {
       essentialObservationStatus: parsedV1.coverage.essentialObservationStatus,
       findings,
       factGroups: factGroupsV1,
@@ -358,10 +448,12 @@ function parseReport(
       sourceRefs: parsedV1.sources.map(({ sourceRef }) => sourceRef),
     });
     if (!sameJson(input.rubric, rubric)) invalid();
-    const score = parsePublicAuditScoreV2(input.score, parsedV1.coverage.essentialObservationStatus, rubric.groups);
-    if (score.rubricVersion !== rubric.rubricVersion || score.value !== rubric.score ||
-        (score.state === "scored") !== (rubric.score !== null) ||
-        score.state === "not_evaluable" && rubric.reasonCode !== "essential_observation_incomplete") invalid();
+    const score = parseScoreForRubric(input, rubric, {
+      essentialObservation: parsedV1.coverage.essentialObservationStatus,
+      factGroups,
+      findings,
+      evidenceRefs: parsedV1.evidence.map(({ evidenceRef }) => evidenceRef),
+    });
 
     return {
       ...publishedV1Fields(parsedV1, input),
@@ -384,15 +476,24 @@ function parseReport(
       ...parseOptionalPublishedConsentStageV2(input),
       ...parseOptionalPublishedConsentNoticeV2(input),
       ...parseOptionalPublishedScoreV3V2(input, findings),
+      ...parseOptionalPublishedScoreV4V2(input, findings),
       ...optionalPerformanceMeasurements(input, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef)),
       ...optionalAccessibilityMeasurements(input),
       ...optionalVisualRecognitionMeasurements(input),
       ...optionalTransparencyMeasurement(input),
+      ...optionalSecurityDimension(input),
       score,
     };
   } catch {
     throw new Error("public_audit_published_report_v2_invalid");
   }
+}
+
+function optionalSecurityDimension(
+  input: Record<string, unknown>,
+): { securityDimension?: PublicAuditPublishedSecurityDimensionV1 } {
+  if (!Object.hasOwn(input, "securityDimension")) return {};
+  return { securityDimension: parsePublicAuditPublishedSecurityDimensionV1(input.securityDimension) };
 }
 
 function makeV1Projection(input: Record<string, unknown>, run: PublicAuditRunV2): Record<string, unknown> {
@@ -782,9 +883,11 @@ function validateMeasurementEvidence(row: Record<string, unknown>): void {
     third_party_request: ["resourceType", "statusCode", "outcome", "hasIdentifierParam", "recognition"],
   };
   const keys = typeKeys[String(row.kind)];
-  const optionalKeys = row.kind === "tls" ? [...PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOL_FIELDS_V1] : [];
+  const optionalKeys = row.kind === "tls" ? [...PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOL_FIELDS_V1]
+    : row.kind === "headers" ? [...PUBLIC_AUDIT_HEADER_PRESENCE_KEYS_V1] : [];
   if (!keys || !hasExactKeys(row, [...base, ...keys], optionalKeys) || !["reject", "accept_withdraw"].includes(String(row.branch)) ||
-      optionalKeys.some((key) => Object.hasOwn(row, key) && typeof row[key] !== "boolean") ||
+      row.kind === "tls" && optionalKeys.some((key) => Object.hasOwn(row, key) && typeof row[key] !== "boolean") ||
+      row.kind === "headers" && optionalKeys.some((key) => Object.hasOwn(row, key)) && !isPublicAuditHeaderPresenceV1(row) ||
       !["initial", "after_action", "after_reload"].includes(String(row.checkpoint))) invalid();
   if (PUBLISHED_BROWSER_KINDS.includes(String(row.kind))) {
     validatePublishedBrowserRow(row);

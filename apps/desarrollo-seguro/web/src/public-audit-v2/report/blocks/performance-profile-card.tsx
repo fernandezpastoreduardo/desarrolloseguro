@@ -30,7 +30,7 @@ export function PerformanceProfileCard({ profile }: { profile: PerformanceProfil
       <div className="ds-performance__tiles" role="list" aria-labelledby={titleId}>
         {profile.tiles.map((tile) =>
           tile.state === "measured" ? (
-            <MetricTile key={tile.key} role="listitem" state="measured" label={tile.label} value={tile.value} unit={tile.unit || undefined} qualifier={tile.qualifier ?? undefined} />
+            <MetricTile key={tile.key} role="listitem" state="measured" label={tile.label} value={tile.value} unit={tile.unit || undefined} qualifier={tile.qualifier ?? undefined} assessment={tile.assessment ?? undefined} hint={tile.hint} />
           ) : (
             <MetricTile key={tile.key} role="listitem" state="not-measured" label={tile.label} placeholder={PERFORMANCE_APPROVED_COPY.noData} />
           ),

@@ -1,3 +1,4 @@
+import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import {
   PUBLIC_AUDIT_DNS_NON_PUBLIC_RULE_V1,
@@ -28,9 +29,9 @@ import { projectPublicAuditNavigationFactsToEventsV1 } from "./public-audit-navi
 import { composePublicAuditRunV2, type PublicAuditRunComposerV2Result } from "./public-audit-run-composer-v2.js";
 import { composePublicAuditReportV2 } from "./public-audit-report-composer-v2.js";
 import type { ConsentBrowserCauseV2 } from "./public-audit-v2-consent-browser-cause.js";
-import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 
 import type { PublicAuditV2RejectSearchLimitation } from "./public-audit-v2-reject-search.js";
+import { siteResponseLimitationOf } from "./public-audit-v2-site-response-limitation.js";
 
 export type PublicAuditBaselineAggregateInputV2 = {
   capture: PublicAuditBaselineCaptureInputV2;
@@ -51,6 +52,7 @@ export type PublicAuditBaselineAggregateInputV2 = {
    * incompleto, con la causa genérica. Presente: con transporte, navegador y etapa resuelta el agregado es COMPLETO.
    */
   consentStage?: PublicAuditPublishedConsentStageV2;
+  consentNotice?: PublicAuditPublishedConsentNoticeV2;
   /**
    * Causa pública del navegador en la etapa de consentimiento con motivo `observation_failed` (spec
    * `public-audit-v2-observation-causes.md`, sección 3). Ausente: la causa sigue siendo `consent_observation_failed`.
@@ -62,15 +64,18 @@ export type PublicAuditBaselineAggregateInputV2 = {
    */
   rejectAmbiguityLimitation?: boolean;
   /** Nota V3 (T5b). Ausente o apagada, el informe no cambia. */
-  scoreV3?: PublicAuditScoreV3PublicationOption;
   /**
    * INC56: la búsqueda del control de rechazo concluyó sin localizarlo (spec de rechazo, «Búsqueda concluida»). La
    * lectura posterior al rechazo deja de ser exigible y se declara la causa como limitación del control; no crea
    * hallazgos ni acredita ausencia de aviso.
    */
   rejectSearchLimitation?: PublicAuditV2RejectSearchLimitation;
+  /** Códigos cerrados del diagnóstico del navegador; solo para clasificar la respuesta del sitio. No se publican. */
+  browserCodes?: readonly string[];
   /** Señal interna de la etapa de ausencia (spec T5c). Solo alimenta la nota V3; no entra en el informe. */
   nonExemptCookiesBeforeChoice?: boolean | null;
+  /** Bandera de la dimensión de seguridad. Ausente o `false`, el informe no cambia. */
+  securityDimension?: boolean;
 };
 
 const UNREACHED = "capture_observation_incomplete";
@@ -241,13 +246,15 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     })),
     ...legal.factGroups,
   ];
+  const siteResponse = siteResponseLimitationOf(capture, input.browserCodes ?? []);
   const { run, report } = composePublicAuditReportV2({
     runComposition,
     reportId: input.reportId,
     ...(capture.legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions: capture.legitimateInterestOptions }),
     ...(capture.performanceMeasurements === undefined ? {} : { performanceMeasurements: capture.performanceMeasurements }),
+    ...(capture.accessibilityMeasurements === undefined ? {} : { accessibilityMeasurements: capture.accessibilityMeasurements }),
+    ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),
     ...(capture.transparencyMeasurement === undefined ? {} : { transparencyMeasurement: capture.transparencyMeasurement }),
-    ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
     afterRejectObserved: capture.browserAfterReject !== undefined,
     findings,
     modelAdvisories: [],
@@ -262,15 +269,18 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
         { code: "accept_withdraw_not_executed_in_version", scope: "run" },
         ...(rejectAmbiguity ? [{ code: "consent_reject_control_ambiguous", scope: "control", controlId: "DS-CONSENT-01" }] : []),
         ...(rejectSearch === undefined ? [] : [{ code: rejectSearch, scope: "control", controlId: "DS-CONSENT-01" }]),
+        ...(siteResponse === undefined ? [] : [{ code: siteResponse, scope: "run" as const }]),
       ],
     },
     limitations: [
       "accept_withdraw_not_executed_in_version",
       ...(rejectAmbiguity ? ["consent_reject_control_ambiguous" as const] : []),
       ...(rejectSearch === undefined ? [] : [rejectSearch]),
+      ...(siteResponse === undefined ? [] : [siteResponse]),
     ],
     summaryCode: summaryCodeFor(findings, runStatus),
     ...(consent === undefined ? {} : { consentStage: consent }),
+    ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
   }, createPublicAuditCausalValidationV1());
   return { run, captureFacts: runComposition.captureFacts, report };

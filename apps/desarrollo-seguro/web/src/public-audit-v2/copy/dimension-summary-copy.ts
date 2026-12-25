@@ -21,6 +21,8 @@ export const DIMENSION_SUMMARY_COPY = {
     privacyScope: "La nota de Privacidad valora la transmisión de identificadores a terceros y las peticiones de seguimiento. No incluye la instalación de cookies o almacenamiento de seguimiento sin consentimiento, que se valora en Cumplimiento legal.",
     notApplicable: "No aplica",
     notEvaluated: "No evaluada",
+    /** Tarjeta de accesibilidad con las dos mediciones completas (ACC-1, provisional: textos-a-comprobar-por-el-abogado.md). */
+    measured: "Medida",
   },
   /** Separador solo para lectores de pantalla: el nombre accesible queda «Privacidad: próximamente» o «Seguridad: previsto». */
   screenReaderSeparator: ": ",

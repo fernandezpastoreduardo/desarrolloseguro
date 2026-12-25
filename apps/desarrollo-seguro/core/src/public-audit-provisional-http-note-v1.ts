@@ -27,6 +27,7 @@ export type ProvisionalHttpNoteInput = {
 
 /** Forma mínima de un informe publicado que necesita el aviso (el DTO completo la cumple sin conversión). */
 export type ProvisionalHttpNoteReportInput = {
+  readonly rubricVersion?: string;
   readonly coverage: { readonly essentialObservationStatus: "complete" | "incomplete" | "failed" };
   readonly findings: readonly ProvisionalHttpNoteFindingInput[];
   readonly evidence: readonly { readonly type: string; readonly statusCode?: unknown }[];
@@ -58,6 +59,8 @@ export function evaluatePublicAuditProvisionalHttpNoteV1(input: ProvisionalHttpN
 
 /** Evaluación directa sobre un informe publicado (web y API usan la misma regla). */
 export function evaluatePublicAuditProvisionalHttpNoteForReportV1(report: ProvisionalHttpNoteReportInput): boolean {
+  // La nota única (rúbrica V4) ya marca ella misma lo provisional y se muestra (dictamen 40 P5): sin aviso aparte.
+  if (report.rubricVersion === "public-audit-rubric-v4") return false;
   return evaluatePublicAuditProvisionalHttpNoteV1({
     essentialObservationStatus: report.coverage.essentialObservationStatus,
     findings: report.findings,

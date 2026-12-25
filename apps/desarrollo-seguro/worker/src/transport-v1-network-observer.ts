@@ -33,6 +33,7 @@ import {
 import { createPublicPolicyHttpsFetcher } from "./public-policy-https-fetcher.js";
 import { classifyPublicPolicyHtml } from "./public-policy-classifier.js";
 import { captureInternalException } from "./internal-exception-diagnostic.js";
+import { HEADERS_RESPONSE_HOSTNAME_KEY, HEADERS_RESPONSE_STATUS_KEY, headersPresenceEvidence } from "./transport-v1-headers-response-origin.js";
 import { classifyCertificateFailureReason, type CertificateFailureReason } from "./transport-v1-certificate-failure-reason.js";
 
 export type NetworkProbeDiagnosticWriter = (line: string) => void;
@@ -200,8 +201,9 @@ export function createTransportV1NetworkObserver(
         ));
       }
       const versionEvidence: TransportV1Evidence = {};
-      let requestsCount = negotiated.requestsCount;
-      let bytesCount = negotiated.bytesCount;
+      // `diagnosed` conserva el motivo del certificado y el coste de su sonda.
+      let requestsCount = diagnosed.requestsCount;
+      let bytesCount = diagnosed.bytesCount;
       for (const [index, result] of versionResults.entries()) {
         requestsCount += result.requestsCount;
         bytesCount += result.bytesCount;
@@ -217,7 +219,7 @@ export function createTransportV1NetworkObserver(
         }
       }
       return {
-        evidence: { ...negotiated.evidence, ...versionEvidence },
+        evidence: { ...diagnosed.evidence, ...versionEvidence },
         requestsCount,
         bytesCount,
         ...(negotiated.errorCode ? { errorCode: negotiated.errorCode } : {}),
@@ -248,6 +250,7 @@ export function createTransportV1NetworkObserver(
             statusCode: result.statusCode,
             redirectedToHttps: result.redirectedToHttps,
             finalScheme: result.finalScheme,
+            ...(result.upgradeStatusCode === undefined ? {} : { upgradeStatusCode: result.upgradeStatusCode }),
             ...(result.hostnameRedirectEvidence ? {
               requestedHostname: result.hostnameRedirectEvidence.requestedHostname,
               finalHostname: result.hostnameRedirectEvidence.finalHostname,
@@ -317,6 +320,14 @@ export function createTransportV1NetworkObserver(
           evidence: {
             finalScheme: "https",
             ...(page.tlsAuthorized ? (page.securityHeaders ?? {}) : {}),
+            // Respuesta de la que salen las cabeceras (tras seguir redirecciones del mismo sitio). Solo la consume la
+            // auditoría V2; el ejecutor V1 las retira antes de sanear (`withoutHeadersResponseOrigin`).
+            ...(page.tlsAuthorized && page.securityHeaders
+              ? {
+                [HEADERS_RESPONSE_HOSTNAME_KEY]: page.finalHostname, [HEADERS_RESPONSE_STATUS_KEY]: page.statusCode,
+                ...headersPresenceEvidence(page.headerPresence),
+              }
+              : {}),
             ...(page.tlsAuthorized && page.passivePageSignals
               ? toPassivePageEvidence(page.passivePageSignals)
               : {}),

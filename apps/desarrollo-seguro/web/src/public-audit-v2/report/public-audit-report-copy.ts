@@ -16,6 +16,11 @@ const STAGE_LABELS: Record<PublicAuditPublishedReportV1["timeline"][number]["sta
 
 const CAUSE_LABELS: Record<string, string> = {
   dns_resolution_failed: "No se pudo resolver el DNS.",
+  // Provisionales y pendientes del abogado (spec public-audit-v2-site-response).
+  baseline_response_missing: "El sitio no entregó ninguna respuesta que se pudiera comprobar.",
+  baseline_destination_unresolved: "No se pudo determinar la dirección final de la portada.",
+  baseline_destinations_diverged: "Las comprobaciones llegaron a direcciones finales distintas.",
+  baseline_source_unavailable: "Faltan datos de la respuesta del sitio para completar las comprobaciones técnicas.",
   connection_failed: "No se pudo establecer la conexión.",
   tls_certificate_invalid: "El certificado TLS no pasó la validación.",
   tls_handshake_failed: "Falló el inicio de la conexión TLS.",
@@ -66,6 +71,16 @@ const CAUSE_LABELS: Record<string, string> = {
 
 const LIMITATION_LABELS: Record<PublicAuditPublishedReportV1["limitations"][number], string> = {
   no_real_submission: "No se realizaron envíos reales.",
+  // Respuesta del sitio: provisionales y pendientes del abogado.
+  site_without_ipv4: "El sitio solo tiene dirección IPv6 y el análisis necesita IPv4.",
+  site_certificate_expired: "El certificado del sitio ha caducado.",
+  site_certificate_invalid: "El certificado del sitio no superó la validación.",
+  site_redirect_loop: "La portada redirige en bucle o demasiadas veces.",
+  site_access_denied: "El sitio denegó el acceso a la portada (401 o 403). Lo observado corresponde a la página de denegación.",
+  site_server_error: "El sitio respondió con un error del servidor (5xx).",
+  site_homepage_not_html: "La portada no es una página web (por ejemplo, un PDF que se descarga).",
+  site_response_timeout: "El sitio tardó demasiado en responder.",
+  site_connection_interrupted: "La conexión con el sitio se interrumpió antes de completar la carga de la portada.",
   cross_origin_frame_unavailable: "Algunos iframes de otros orígenes pueden no haberse podido observar.",
   service_identity_unverified: "La identidad de algunos servicios no se pudo verificar.",
   jurisdiction_unverified: "La jurisdicción de algunos destinatarios no se pudo verificar.",
@@ -160,7 +175,7 @@ export function getEvidenceTypeLabel(type: PublicAuditPublishedReportV1["evidenc
     form: "Formulario sintético",
     consent: "Control de consentimiento",
     entity_attribution: "Atribución con fuente",
-    transport_http_homepage: "Portada por HTTP sin cifrar",
+    transport_http_homepage: "Respuesta de la portada por HTTP",
     transport_hsts_policy: "Política HSTS del documento final",
     cookie: "Cookie",
     web_storage: "Almacenamiento web",

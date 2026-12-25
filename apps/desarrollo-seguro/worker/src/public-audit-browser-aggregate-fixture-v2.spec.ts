@@ -15,7 +15,7 @@ import {
  * el mismo JSON: si cambia el pipeline, regenéralo con `DS_REGENERATE_PUBLIC_AUDIT_FIXTURES=1` y revisa el diff.
  */
 
-const FIXTURE_URL = new URL("../../test-fixtures/public-audit-v2-browser-aggregate.json", import.meta.url);
+const FIXTURE_URL = new URL("../../test-fixtures/public-audit-v2-browser-aggregate-single-score.json", import.meta.url);
 const START = "2026-12-16T10:00:00.000Z";
 const END = "2026-12-16T10:00:10.000Z";
 const OBSERVED_AT = "2026-12-16T10:00:05.000Z";

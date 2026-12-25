@@ -1,10 +1,14 @@
 import { markPublicAuditV2TransparencyWithoutMechanism } from "./public-audit-v2-transparency-reading.js";
 import { randomUUID } from "node:crypto";
+import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
+import { publishConsentNotice } from "./public-audit-v2-consent-notice-publication.js";
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import { writeSafeStageError } from "./public-audit-safe-error.js";
 import { assemblyRejectionOf } from "./public-audit-assembly-rejection-v2.js";
 import {
+  parsePublicAuditAccessibilityMeasurementsV1,
   parsePublicAuditPerformanceMeasurementsV1,
+  type PublicAuditAccessibilityMeasurementV1,
   type PublicAuditCaptureCaptureCauseV2,
   type PublicAuditPerformanceMeasurementV1,
 } from "@desarrolloseguro/core";
@@ -49,7 +53,8 @@ import {
 } from "./public-audit-v2-consent-stage-diagnosis.js";
 import { decideConsentStageFromLoads, type ReadCookiePolicy } from "./public-audit-v2-consent-stage-decision.js";
 import { notMeasuredPerformanceRows } from "./public-audit-v2-performance-run.js";
-import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
+import { notMeasuredAccessibilityRows } from "./public-audit-v2-accessibility-run.js";
+import { ACCESSIBILITY_CALL_TIMEOUT_MS } from "./public-audit-v2-accessibility-budget.js";
 import {
   annotateAfterRejectWithRecognition,
   annotateBrowserObservationWithRecognition,
@@ -97,8 +102,18 @@ export type PublicAuditV2BrowserProcessorDependencies = {
     signal: AbortSignal,
     options?: { jobId?: string },
   ): Promise<PublicAuditPerformanceMeasurementV1[]>;
+  /**
+   * Medición de accesibilidad (ACC1): ejecución aparte que devuelve una fila por perfil. Ausente = bandera apagada: no se
+   * ejecuta nada y el informe no cambia. Sus fallos y su presupuesto de tiempo se convierten en filas `not_measured_failed`.
+   */
+  measureAccessibility?(
+    targetUrl: string,
+    signal: AbortSignal,
+    options?: { jobId?: string },
+  ): Promise<PublicAuditAccessibilityMeasurementV1[]>;
+  /** Presupuesto de tiempo propio de la medición de accesibilidad, en ms. Ausente = el de la etapa. */
+  accessibilityTimeoutMs?: number;
   /** Nota V3 (T5b). Ausente o apagada, el informe no cambia. */
-  scoreV3?: PublicAuditScoreV3PublicationOption;
   catalog: PublicAuditTrackerCatalogV2;
   onProgress(progress: { stage: string; code: string }): void;
   /** Ha terminado (bien o mal) una ejecución del coordinador: el trabajo avanza aunque la fase pública no cambie. */
@@ -107,6 +122,8 @@ export type PublicAuditV2BrowserProcessorDependencies = {
   createId?: () => string;
   /** Bandera de hechos de transporte (DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED). Apagada, la medición no cambia. */
   transportFactsEnabled?: boolean;
+  /** Bandera de la dimensión de seguridad. Apagada, el informe no cambia. */
+  securityDimension?: boolean;
   /**
    * Bandera del localizador de consentimiento V2 (DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED). Ausente: se lee del
    * entorno, igual que el paso de rechazo. Apagada, la ambigüedad del rechazo no entra en el informe.
@@ -154,14 +171,18 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
         const consent = dependencies.consentStage === true ? await observeConsentStage(dependencies, claim, signal) : undefined;
         // La etapa de rendimiento es independiente: se ejecuta después de la observación y nunca cambia su resultado.
         const performance = await withPerformanceStage(dependencies, claim, signal, createId);
+        // La medición de accesibilidad (ACC1) también es independiente: su presupuesto de tiempo nunca cambia el resultado del análisis.
+        const accessibility = await withAccessibilityStage(dependencies, claim, signal);
         closeBrowserPhases(progress, live, browser, consent);
         progress.emit("luna_analysis", "unavailable");
-        const measured = performance === undefined ? browser.capture : { ...browser.capture, performanceMeasurements: performance };
+        const withPerformance = performance === undefined ? browser.capture : { ...browser.capture, performanceMeasurements: performance };
+        const measured = accessibility === undefined ? withPerformance : { ...withPerformance, accessibilityMeasurements: accessibility };
         // Sin mecanismo ni cookies no necesarias (etapa de consentimiento), las señales que dependen de él no aplican.
         const capture = measured.transparencyMeasurement !== undefined && consent?.published?.consentStage.status === "not_applicable"
           ? { ...measured, transparencyMeasurement: markPublicAuditV2TransparencyWithoutMechanism(measured.transparencyMeasurement) }
           : measured;
-        const assembled = runEndingAt(measurement, latestInstant(browser.lastObservedAt, performance));
+        const measuredRows = [...(performance ?? []), ...(accessibility ?? [])];
+        const assembled = runEndingAt(measurement, latestInstant(browser.lastObservedAt, measuredRows));
         const rejectSearchLimitation = browser.rejectControlNotFound === true
           ? rejectSearchLimitationOf(consent?.noticeSearch) : undefined;
         progress.emit("assembly", "started");
@@ -173,9 +194,10 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
           ...(locatorV2Enabled && rejectAmbiguityReportLimitationOf(browser.diagnostic?.rejectAmbiguity)
             ? { rejectAmbiguityLimitation: true } : {}),
           ...(consent?.published === undefined ? {} : { consentStage: consent.published.consentStage }),
+          ...(consent?.consentNotice === undefined ? {} : { consentNotice: consent.consentNotice }),
           ...(consent?.published === undefined ? {} : { nonExemptCookiesBeforeChoice: consent.published.nonExemptCookiesBeforeChoice }),
           ...(consent === undefined ? {} : { consentDiagnosis: consent.diagnosis }),
-          ...(dependencies.scoreV3 === undefined ? {} : { scoreV3: dependencies.scoreV3 }),
+          ...(dependencies.securityDimension === undefined ? {} : { securityDimension: dependencies.securityDimension }),
         });
         progress.emit("assembly", "completed");
         return result;
@@ -195,7 +217,7 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
 
 /** Avisa al terminar cada observación o medición, que son los pasos largos y silenciosos del trabajo. */
 function reportingActivity(dependencies: PublicAuditV2BrowserProcessorDependencies): PublicAuditV2BrowserProcessorDependencies {
-  const { onActivity, observeBeforeChoice, measurePerformance } = dependencies;
+  const { onActivity, observeBeforeChoice, measurePerformance, measureAccessibility } = dependencies;
   if (onActivity === undefined) return dependencies;
   return {
     ...dependencies,
@@ -205,6 +227,11 @@ function reportingActivity(dependencies: PublicAuditV2BrowserProcessorDependenci
     ...(measurePerformance === undefined ? {} : {
       measurePerformance: async (...input: Parameters<typeof measurePerformance>) => {
         try { return await measurePerformance(...input); } finally { onActivity(); }
+      },
+    }),
+    ...(measureAccessibility === undefined ? {} : {
+      measureAccessibility: async (...input: Parameters<typeof measureAccessibility>) => {
+        try { return await measureAccessibility(...input); } finally { onActivity(); }
       },
     }),
   };
@@ -223,6 +250,8 @@ type ObservedConsentStage = {
   readonly rejectNotRequired?: boolean;
   /** INC56: lo que el detector de aviso vio en las dos cargas. Solo se usa si el paso de rechazo no localizó control. */
   readonly noticeSearch?: PublicAuditV2NoticeSearch;
+  /** Hecho medido «aviso de consentimiento visible al entrar». Ausente si la sonda no estaba encendida. */
+  readonly consentNotice?: PublicAuditPublishedConsentNoticeV2;
   readonly published?: {
     readonly consentStage: PublicAuditPublishedConsentStageV2;
     readonly nonExemptCookiesBeforeChoice: boolean | null;
@@ -266,9 +295,15 @@ async function observeConsentStage(
       },
     };
   }
+  // La medición del aviso visible no depende de la política de cookies ni de la decisión de la etapa.
+  const consentNotice = publishConsentNotice(
+    [consentLoads.loads[0].browser, consentLoads.loads[1].browser],
+    dependencies.catalog.classifier,
+  );
   if (dependencies.readCookiePolicy === undefined) {
     return {
       phaseCode: "partial",
+      ...(consentNotice === undefined ? {} : { consentNotice }),
       diagnosis: { codes: consentStageCodesOf({ loads: consentLoads.loads, policyFailed: false, diagnostic: null }), decision: null },
     };
   }
@@ -282,6 +317,7 @@ async function observeConsentStage(
     phaseCode: decision.code === "decided" ? "completed" : "partial",
     rejectNotRequired: decision.consentStage.status === "not_applicable",
     noticeSearch: noticeSearchOf(consentLoads.loads),
+    ...(consentNotice === undefined ? {} : { consentNotice }),
     published: { consentStage: decision.consentStage, nonExemptCookiesBeforeChoice: decision.nonExemptCookiesBeforeChoice },
     diagnosis: {
       codes: consentStageCodesOf({ loads: consentLoads.loads, policyFailed: decision.policyFailed, diagnostic: decision.diagnostic }),
@@ -314,9 +350,36 @@ async function withPerformanceStage(
   }
 }
 
-/** Instante más tardío entre las lecturas del consentimiento y las filas de rendimiento; `undefined` si no hay ninguna. */
-function latestInstant(consentInstant: string | undefined, performance: readonly PublicAuditPerformanceMeasurementV1[] | undefined): string | undefined {
-  const instants = [consentInstant, ...(performance ?? []).map(({ observedAt }) => observedAt)].filter((value): value is string => value !== undefined);
+/**
+ * Ejecuta la medición de accesibilidad sin lanzar nunca y con su propio presupuesto de tiempo. Un fallo, un contrato roto
+ * o el agotamiento del presupuesto se publican como dos filas «No evaluada». Sin dependencia devuelve `undefined`.
+ */
+async function withAccessibilityStage(
+  dependencies: PublicAuditV2BrowserProcessorDependencies,
+  claim: PublicAuditProcessorClaimV2,
+  signal: AbortSignal,
+): Promise<PublicAuditAccessibilityMeasurementV1[] | undefined> {
+  if (dependencies.measureAccessibility === undefined) return undefined;
+  const timeoutMs = dependencies.accessibilityTimeoutMs ?? ACCESSIBILITY_CALL_TIMEOUT_MS;
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_resolve, reject) => {
+    deadline = setTimeout(() => reject(new Error("accessibility_stage_deadline")), timeoutMs);
+  });
+  try {
+    const rows = await Promise.race([dependencies.measureAccessibility(claim.targetUrl, signal, { jobId: claim.jobId }), expired]);
+    return parsePublicAuditAccessibilityMeasurementsV1(rows);
+  } catch (error) {
+    writeSafeStageError("accessibility", error);
+    const observedAt = (dependencies.now ?? (() => new Date()))().toISOString();
+    return notMeasuredAccessibilityRows(claim.targetUrl, () => observedAt);
+  } finally {
+    if (deadline !== undefined) clearTimeout(deadline);
+  }
+}
+
+/** Instante más tardío entre las lecturas del consentimiento y las filas medidas (rendimiento, accesibilidad); `undefined` si no hay ninguna. */
+function latestInstant(consentInstant: string | undefined, measuredRows: readonly { readonly observedAt: string }[]): string | undefined {
+  const instants = [consentInstant, ...measuredRows.map(({ observedAt }) => observedAt)].filter((value): value is string => value !== undefined);
   if (instants.length === 0) return undefined;
   const [first, ...rest] = instants;
   return rest.reduce((latest, instant) => (Date.parse(instant) > Date.parse(latest) ? instant : latest), first);

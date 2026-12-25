@@ -29,58 +29,6 @@ beforeEach(() => {
   browserProcessor.mockClear();
 });
 
-describe("V2 processor registry with the score V3 flag (T5b)", () => {
-  it("is off by default and reaches both the transport and the browser processor when on", () => {
-    registeredMarker({ DS_PUBLIC_AUDIT_V2_WORKER_ENABLED: "true" });
-    expect(transportProcessor.mock.calls[0][0]).toMatchObject({ scoreV3: { enabled: false } });
-
-    transportProcessor.mockClear();
-    registeredMarker({ DS_PUBLIC_AUDIT_V2_WORKER_ENABLED: "true", DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED: "true" });
-    expect(transportProcessor.mock.calls[0][0]).toMatchObject({ scoreV3: { enabled: true } });
-
-    registeredMarker({
-      DS_PUBLIC_AUDIT_V2_WORKER_ENABLED: "true", DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: "true",
-      DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED: "true",
-    });
-    expect(browserProcessor.mock.calls[0][0]).toMatchObject({ scoreV3: { enabled: true } });
-  });
-
-  it("passes publishDimensions only with the score V3 flag on; the dimensions flag is off by default", () => {
-    registeredMarker({ DS_PUBLIC_AUDIT_V2_WORKER_ENABLED: "true", DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED: "true" });
-    expect(transportProcessor.mock.calls[0][0]).toMatchObject({ scoreV3: { enabled: true, publishDimensions: false } });
-
-    transportProcessor.mockClear();
-    registeredMarker({
-      DS_PUBLIC_AUDIT_V2_WORKER_ENABLED: "true", DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED: "true",
-      DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED: "true",
-    });
-    expect(transportProcessor.mock.calls[0][0]).toMatchObject({ scoreV3: { enabled: true, publishDimensions: true } });
-
-    transportProcessor.mockClear();
-    registeredMarker({ DS_PUBLIC_AUDIT_V2_WORKER_ENABLED: "true", DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED: "true" });
-    expect(transportProcessor.mock.calls[0][0]).toStrictEqual(expect.objectContaining({ scoreV3: { enabled: false } }));
-  });
-
-  it("an invalid dimensions flag aborts the startup even with the score V3 flag off", () => {
-    expect(() => selectPublicAuditV2ProcessorFactory(
-      { DS_PUBLIC_AUDIT_V2_SCORE_V3_DIMENSIONS_PUBLISH_ENABLED: "on" },
-      DEPENDENCIES,
-    )).toThrow("public_audit_v2_score_v3_dimensions_flag_invalid");
-    expect(transportProcessor).not.toHaveBeenCalled();
-  });
-
-  it("an invalid score V3 flag fails before any processor is selected, in both branches", () => {
-    expect(() => selectPublicAuditV2ProcessorFactory({ DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED: "on" }, DEPENDENCIES))
-      .toThrow("public_audit_v2_score_v3_flag_invalid");
-    expect(() => selectPublicAuditV2ProcessorFactory(
-      { DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: "true", DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED: "on" },
-      DEPENDENCIES,
-    )).toThrow("public_audit_v2_score_v3_flag_invalid");
-    expect(transportProcessor).not.toHaveBeenCalled();
-    expect(browserProcessor).not.toHaveBeenCalled();
-  });
-});
-
 describe("V2 processor registry with the browser flag", () => {
   it("flags off: registers exactly the network transport processor, as before", () => {
     const factory = selectPublicAuditV2ProcessorFactory({ DS_PUBLIC_AUDIT_V2_WORKER_ENABLED: "true" }, DEPENDENCIES);

@@ -33,6 +33,23 @@ type TestReport = Record<string, unknown> & {
 };
 
 describe("public audit published report v2", () => {
+  it("SEC4P: el parser acepta public-audit-rubric-v3 y recalcula con la versión escrita; v2 no cambia y una versión desconocida se rechaza", () => {
+    const { report } = validReport();
+    const v2 = parsePublicAuditPublicReportV2(report);
+    const v3Report = {
+      ...report,
+      rubricVersion: "public-audit-rubric-v3",
+      rubric: { ...(report.rubric as Record<string, unknown>), rubricVersion: "public-audit-rubric-v3" },
+      score: { ...(report.score as Record<string, unknown>), rubricVersion: "public-audit-rubric-v3" },
+    };
+    const v3 = parsePublicAuditPublicReportV2(v3Report);
+
+    expect(v2.rubricVersion).toBe("public-audit-rubric-v2");
+    expect(v3.rubricVersion).toBe("public-audit-rubric-v3");
+    expect(v3.score.value).toBe(v2.score.value);
+    expect(() => parsePublicAuditPublicReportV2({ ...v3Report, rubricVersion: "public-audit-rubric-v9" })).toThrow();
+  });
+
   it("parses the public DTO without sidecars and verifies public arithmetic and references", () => {
     const { report } = validReport();
     const parsed = parsePublicAuditPublicReportV2(report);
@@ -500,6 +517,33 @@ describe("public audit published report v2", () => {
     expect(parsePublicAuditPublishedReportV2(current, context(run)).scoreV3).toEqual({ ...legacy, dimensions });
     const invalid = { ...structuredClone(report), scoreV3: { ...legacy, dimensions: { ...dimensions, legal: { status: "scored" } } } };
     expect(() => parsePublicAuditStoredReportV2(invalid, { run, causalRuleRefs: [RULE] })).toThrow();
+  });
+
+  it("DIC40D: reads an optional scoreV4 block in every parser; without it the parsed output is unchanged", () => {
+    const { report, run } = validReport();
+    const plain = parsePublicAuditPublicReportV2(structuredClone(report));
+    expect(JSON.stringify(parsePublicAuditPublicReportV2(structuredClone(report)))).toBe(JSON.stringify(plain));
+    expect(plain).not.toHaveProperty("scoreV4");
+
+    const dimensions = {
+      privacy: { status: "scored", score: 50 }, legal: { status: "scored", score: 100 },
+      performance: { status: "scored", score: 90 }, security: { status: "scored", score: 80 },
+    };
+    const scoreV4 = {
+      rubricVersion: "public-audit-rubric-v4", score: 78, unavailableReason: null, appliedCap: null, coverage: 100,
+      provisional: false, resolvedChecks: 3, totalChecks: 3, appliedCapFindingRef: null, dimensions,
+    };
+    const withV4 = { ...structuredClone(report), scoreV4 };
+
+    expect(parsePublicAuditPublicReportV2(withV4)).toMatchObject({ scoreV4 });
+    expect(parsePublicAuditPublishedReportV2(withV4, context(run))).toMatchObject({ scoreV4 });
+    expect(parsePublicAuditStoredReportV2(withV4, { run, causalRuleRefs: [RULE] })).toMatchObject({ scoreV4 });
+
+    // Coherencia con el cálculo: la nota publicada debe reproducirse desde las dimensiones (E1: 77,5 → 78).
+    expect(() => parsePublicAuditPublicReportV2({ ...structuredClone(report), scoreV4: { ...scoreV4, score: 77 } })).toThrow();
+    expect(() => parsePublicAuditPublicReportV2({ ...structuredClone(report), scoreV4: { ...scoreV4, dimensions: { ...dimensions, legal: { status: "scored" } } } })).toThrow();
+    expect(() => parsePublicAuditPublicReportV2({ ...structuredClone(report), scoreV4: { ...scoreV4, rubricVersion: "public-audit-rubric-v9" } })).toThrow();
+    expect(() => parsePublicAuditPublicReportV2({ ...structuredClone(report), scoreV4: { ...scoreV4, sealAllowed: true } })).toThrow();
   });
 
   it("requires the appliedCapFindingRef of a capped scoreV3 to be a published finding in every parser", () => {

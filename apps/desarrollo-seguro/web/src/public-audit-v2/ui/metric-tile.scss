@@ -46,6 +46,27 @@
     color: var(--ds-text-muted);
   }
 
+  &__assessment {
+    margin-top: tk.$space-3xs;
+    font-size: 14px;
+    font-weight: 700;
+
+    &[data-tone="good"] { color: var(--ds-status-ok-ink, var(--ds-accent)); }
+    &[data-tone="improvable"] { color: var(--ds-text); }
+    &[data-tone="poor"] { color: var(--ds-danger-text); }
+
+    &::before { margin-right: 0.35em; }
+    &[data-tone="good"]::before { content: "\2713"; }
+    &[data-tone="improvable"]::before { content: "\007E"; }
+    &[data-tone="poor"]::before { content: "\00D7"; }
+  }
+
+  &__hint {
+    margin-top: tk.$space-3xs;
+    font-size: 13px;
+    color: var(--ds-text-muted);
+  }
+
   &--fail {
     border-color: var(--ds-danger-border);
     background: var(--ds-danger-bg);

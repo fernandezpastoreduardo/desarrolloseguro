@@ -69,7 +69,7 @@ export const REPORT_BLOCKS: readonly BoundReportBlock[] = [
     Component: ({ model }) => <PublicAuditReportFindingsSection report={model} />,
   }),
   bindReportBlock<PublicAuditReport>({
-    id: "sources", order: 160, select: (report) => report,
+    id: "sources", order: 160, select: (report) => (report.sources.length === 0 ? null : report),
     Component: ({ model }) => <SourcesBlock model={selectSources(model)} />,
   }),
   bindReportBlock<PublicAuditReport>({
