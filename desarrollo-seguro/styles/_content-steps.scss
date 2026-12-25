@@ -1,14 +1,14 @@
 @use "tokens" as t;
 @use "surface-mixins" as m;
 
-// Pasos de la vista de contenido (lámina, variante A): tres o cuatro etapas sobre una línea de luz
+// Pasos de la vista de contenido (lámina, variante A): dos etapas, o cuatro con su variante, sobre una línea de luz
 // estática. Cada paso puede llevar una fuente enlazada y una marca («RGPD», «LSSI»…).
 // En 820 px o menos se apilan en una columna. Sin colores literales (SPEC §8).
 
 .content-steps {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: t.$space-small;
   margin: t.$space-medium 0 0;
   padding: 0;

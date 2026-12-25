@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import { PublicScanService } from "./public-scan/public-scan.service.js";
 
 /**
- * Snapshot de los informes V1 (/app/): lo que sirve `reports/:id` debe ser idéntico al de origin/main.
- * El snapshot se generó con el código de origin/main antes de añadir la parte V2 y no debe cambiar.
+ * Snapshot de los informes V1 (/app/): lo que sirve `reports/:id` no debe cambiar sin una decisión jurídica registrada.
+ * Actualizado por AMT-V1 (dictamen 38): la salida V1 ya no sirve cuantía, clasificación de infracción ni los artículos
+ * sancionadores (38.4.g, 39.1.c, 43.1). Los demás campos siguen siendo los de origin/main.
  */
 const REPORT_ID = "8d140e17-68d6-489a-b451-7e87408187ae";
 
@@ -68,8 +69,8 @@ function v1StoredReport() {
   };
 }
 
-describe("informes V1 (/app/) sin cambios respecto a origin/main", () => {
-  it("sirve reports/:id exactamente igual que en origin/main", async () => {
+describe("informes V1 (/app/) sin cuantías ni artículos sancionadores (dictamen 38)", () => {
+  it("sirve reports/:id según el snapshot V1 sin sanciones", async () => {
     vi.useFakeTimers({ now: new Date("2026-11-03T10:30:00.000Z") });
     try {
       const service = new PublicScanService({

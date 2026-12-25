@@ -71,7 +71,7 @@ export function ReportCategoryCard({
           <h4>{title}</h4>
           <strong>{scoreLabel}</strong>
           {legalFindings.length > 0 && (
-            <span className="ds-portal__legal-chip">Incumplimiento legal acreditado</span>
+            <span className="ds-portal__legal-chip">Observación técnica</span>
           )}
         </div>
         <CategoryScoreRing
@@ -111,7 +111,7 @@ export function ReportCategoryCard({
       )}
       {legalFindings.length > 0 && (
         <div className="ds-portal__category-legal-findings">
-          <strong>{legalFindings.length === 1 ? "1 incumplimiento legal acreditado" : `${legalFindings.length} incumplimientos legales acreditados`}</strong>
+          <strong>{legalFindings.length === 1 ? "1 hallazgo jurídico acreditado" : `${legalFindings.length} hallazgos jurídicos acreditados`}</strong>
           <ul>
             {legalFindings.map(({ id, title: findingTitle }) => <li key={id}>{findingTitle}</li>)}
           </ul>
