@@ -149,7 +149,7 @@ describe("sin nada que medir y señales sin exponer (lote 11)", () => {
     expect(calculatePublicAuditTransparencyV1(unread)).toMatchObject({ score: null, notApplicable: false });
   });
 
-  it.each(["TR-B5", "TR-B6"] as const)("%s solo admite «no medida» o «no aplica» mientras el motor no lo exponga", (code) => {
+  it.each(["TR-B6"] as const)("%s solo admite «no medida» o «no aplica» mientras el motor no lo exponga", (code) => {
     const input = (state: "detected" | "not_detected" | "not_measured") =>
       measurement({ signals: signals({ [code]: { code, state } }) });
     expect(() => parsePublicAuditTransparencyMeasurementV1(input("not_measured"))).not.toThrow();
@@ -175,5 +175,30 @@ describe("nota solo con la mitad de lo aplicable medido (decisión del 2026-12-2
   it("una resta acreditada con menos cobertura se conserva sin cifra", () => {
     const result = calculatePublicAuditTransparencyV1(signals({ "TR-B4": hit("TR-B4") }, "not_measured"));
     expect(result).toMatchObject({ score: null, applied: ["TR-B4"] });
+  });
+});
+
+describe("TR-B5 medida cuando hay un rechazo claro", () => {
+  it("admite «no detectada», pero no «detectada» mientras no tenga puntos", () => {
+    const input = (state: "detected" | "not_detected") => measurement({ signals: signals({ "TR-B5": { code: "TR-B5", state } }) });
+    expect(() => parsePublicAuditTransparencyMeasurementV1(input("not_detected"))).not.toThrow();
+    expect(() => parsePublicAuditTransparencyMeasurementV1(input("detected"))).toThrow();
+  });
+});
+
+describe("TR-A1: textos legales leídos", () => {
+  const withA1 = (signal: Record<string, unknown>) => ({
+    measurementVersion: "public-audit-transparency-v1", observedAt: "2026-12-25T10:00:00.000Z", declaration: null,
+    signals: PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map((code) => code === "TR-A1" ? signal : { code, state: "not_measured" }),
+  });
+
+  it("admite la marca solo en la detectada y sigue admitiendo su ausencia", () => {
+    for (const signal of [{ code: "TR-A1", state: "detected", legalTextsRead: true }, { code: "TR-A1", state: "detected" }]) {
+      expect(parsePublicAuditTransparencyMeasurementV1(withA1(signal)).signals[0]).toEqual(signal);
+    }
+    for (const signal of [{ code: "TR-A1", state: "not_detected", legalTextsRead: true },
+      { code: "TR-A1", state: "detected", legalTextsRead: false }]) {
+      expect(() => parsePublicAuditTransparencyMeasurementV1(withA1(signal))).toThrow("invalid_public_audit_transparency_v1");
+    }
   });
 });

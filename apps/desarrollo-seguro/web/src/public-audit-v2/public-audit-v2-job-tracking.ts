@@ -26,6 +26,14 @@ export function nextDelayMs(unchangedPolls: number, baseMs: number): number {
   return baseMs * Math.min(2 ** (unchangedPolls - 1), MAX_BACKOFF_FACTOR);
 }
 
+/**
+ * Espera antes de la siguiente consulta. En cola es siempre la base (5 s): el número cambia cuando acaba otro análisis,
+ * no por etapas, y una espera creciente haría que la cola avanzara sin que se viera. Fuera de cola, la creciente.
+ */
+export function delayForState(state: PublicAuditV2JobState, unchangedPolls: number, baseMs: number): number {
+  return state === "queued" ? baseMs : nextDelayMs(unchangedPolls, baseMs);
+}
+
 function stageOf(job: PublicAuditV2Job): string {
   return `${job.state}:${job.progress === null ? "" : job.progress.stage}`;
 }

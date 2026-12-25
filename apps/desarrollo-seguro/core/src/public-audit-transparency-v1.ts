@@ -64,6 +64,8 @@ export type PublicAuditTransparencySignalV1 = {
   clicks?: { accept: number; reject: number | null; rejectOnFirstLayer: boolean };
   /** Solo en `TR-B2` (finalidades activadas), `TR-C1` (socios declarados) y `TR-C2` (sin finalidad) detectadas. */
   count?: number;
+  /** Solo en `TR-A1` detectada: se leyeron los textos legales enlazados y ninguno incluye la política. */
+  legalTextsRead?: true;
 };
 
 export const PUBLIC_AUDIT_TRANSPARENCY_CATEGORY_GROUPS_V1 = ["data", "feature", "special_feature"] as const;
@@ -162,9 +164,13 @@ function parseSignal(input: unknown, code: PublicAuditTransparencySignalCodeV1):
   const state = isRecord(input) ? input.state : null;
   if (!isOneOf(PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_STATES_V1, state)) invalid();
   if ((PUBLIC_AUDIT_TRANSPARENCY_UNEXPOSED_CODES_V1 as readonly string[]).includes(code) &&
-      state !== "not_measured" && state !== "not_applicable") invalid();
+      state !== "not_measured" && state !== "not_applicable" &&
+      // `TR-B5` ya se puede descartar: hay rechazo claro cuando la primera capa lo ofrece.
+      !(code === "TR-B5" && state === "not_detected")) invalid();
   const detail = state !== "detected" ? null : code === "TR-B1" ? "clicks" : code === "TR-B2" || code === "TR-C1" || code === "TR-C2" ? "count" : null;
-  const value = record(input, detail === null ? ["code", "state"] : ["code", "state", detail]);
+  const legalTextsRead = code === "TR-A1" && state === "detected" && isRecord(input) && Object.hasOwn(input, "legalTextsRead");
+  const value = record(input, legalTextsRead ? ["code", "state", "legalTextsRead"]
+    : detail === null ? ["code", "state"] : ["code", "state", detail]);
   if (value.code !== code) invalid();
   if (detail === "count") return { code, state, count: integer(value.count, code === "TR-C1" ? PARTNERS_WITHOUT_POINTS + 1 : 1) };
   if (detail === "clicks") {
@@ -174,6 +180,10 @@ function parseSignal(input: unknown, code: PublicAuditTransparencySignalCodeV1):
       accept: integer(clicks.accept, 1), reject: clicks.reject === null ? null : integer(clicks.reject, 1),
       rejectOnFirstLayer: clicks.rejectOnFirstLayer,
     } };
+  }
+  if (legalTextsRead) {
+    if (value.legalTextsRead !== true) invalid();
+    return { code, state, legalTextsRead: true };
   }
   return { code, state };
 }

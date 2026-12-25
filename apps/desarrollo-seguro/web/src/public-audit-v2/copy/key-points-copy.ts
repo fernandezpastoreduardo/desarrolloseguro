@@ -13,7 +13,9 @@ export const KEY_POINTS_COPY = {
   technicalTag: "Hallazgo técnico",
   moreSentence: (count: number) => `Hay ${count} ${count === 1 ? "hecho más" : "hechos más"} acreditados con menos gravedad; están abajo, en «Otros hechos acreditados».`,
   nothing: {
-    complete: "En lo que hemos podido comprobar no hemos acreditado ningún problema. No hay nada que corregir según este informe.",
+    complete: "Sin hallazgos acreditados. En las comprobaciones realizadas no se ha acreditado un problema dentro del alcance de este informe. El resultado no garantiza que no existan otros problemas fuera de las comprobaciones efectuadas.",
+    /** Observación completa, pero con partes sin evaluar o nota provisional: no se puede decir que no haya nada que corregir. */
+    pending: "No hemos acreditado ningún problema en lo que se pudo comprobar, pero hay partes sin evaluar, así que este resultado está incompleto. Mira «Notas por partes» más abajo.",
     incomplete: "No hemos acreditado ningún problema, pero hay partes que no se pudieron comprobar. Mira «Qué pudimos comprobar y qué no» más abajo.",
   },
 } as const;
@@ -38,13 +40,13 @@ export const SECURITY_HEADERS_POINT = {
 export const KEY_POINT_BY_FINDING_CODE: Readonly<Record<string, KeyPointText>> = {
   tracking_storage_before_choice: {
     title: "La web guarda seguimiento antes de que elijas",
-    happens: "Al entrar, antes de pulsar nada en el aviso de cookies, la web ya guardaba en tu navegador herramientas de seguimiento (analítica o publicidad).",
-    todo: "Configurar el aviso de cookies para que no se cargue nada de seguimiento hasta que la persona acepte.",
+    happens: "Durante la carga observada, antes de que se realizara una elección en el aviso de cookies, se detectó almacenamiento de tecnologías de seguimiento, como analítica o publicidad.",
+    todo: "Configurar el aviso para que esas tecnologías no se carguen antes de una elección válida.",
   },
   tracking_storage_persists_after_reject: {
-    title: "El seguimiento sigue después de rechazar",
-    happens: "Tras pulsar «Rechazar», la web seguía guardando herramientas de seguimiento en el navegador.",
-    todo: "Revisar que el botón de rechazar bloquee de verdad esas herramientas, y que no se carguen antes de la elección.",
+    title: "Las cookies de seguimiento siguen después de rechazar",
+    happens: "Tras pulsar «Rechazar», las cookies de seguimiento seguían en tu navegador.",
+    todo: "Revisar que el rechazo bloquee esas tecnologías y que no se carguen antes de la elección.",
   },
   tls_certificate_expired: {
     title: "El certificado de la conexión cifrada está caducado",
@@ -87,6 +89,21 @@ export const KEY_POINT_BY_FINDING_CODE: Readonly<Record<string, KeyPointText>> =
     todo: "Revisar los registros del servidor; la persona que lo administra puede ver la causa.",
   },
 };
+
+/** Textos provisionales (lista del abogado, SA-1 a SA-3): el seguimiento previo según lo observado sobre el aviso. */
+export const TRACKING_BEFORE_CHOICE_BY_NOTICE = {
+  visible: KEY_POINT_BY_FINDING_CODE.tracking_storage_before_choice!,
+  absent: {
+    title: "La web guarda seguimiento antes de que elijas",
+    happens: "Al entrar, la web ya guardaba en tu navegador herramientas de seguimiento (analítica o publicidad) y no mostraba ningún aviso para elegir.",
+    todo: "No cargar nada de seguimiento hasta tener el consentimiento, y pedirlo con un aviso que permita aceptar y rechazar.",
+  },
+  unknown: {
+    title: "La web guarda seguimiento antes de que elijas",
+    happens: "Al entrar, antes de que hicieras ninguna elección, la web ya guardaba en tu navegador herramientas de seguimiento (analítica o publicidad).",
+    todo: "No cargar nada de seguimiento hasta tener el consentimiento de la persona que visita la web.",
+  },
+} as const satisfies Readonly<Record<"visible" | "absent" | "unknown", KeyPointText>>;
 
 export const FALLBACK_TODO = {
   legal: "Revisar con quien gestione la web cómo funcionan el aviso de cookies y las herramientas de seguimiento; el detalle está más abajo.",

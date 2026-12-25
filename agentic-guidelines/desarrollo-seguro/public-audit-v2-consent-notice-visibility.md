@@ -43,6 +43,21 @@ Reglas de consolidación de las dos cargas: `visible` solo vale `yes` o `no` si 
 `loadsAgree: false`. Con `yes`, el instante es el mayor de los dos y las opciones, la intersección. Una carga con fallo de lectura
 da `undetermined`.
 
+**Ausencia solo con carga completa y verificada (2026-12-25).** Si en una carga no se ve el aviso y la salida del proxy no
+está verificada (`egressUnverified`) o `pageLoad` no es `complete`, esa carga es «no se sabe», nunca «sin aviso»; basta una
+de las dos. El resultado es `undetermined`: no se acredita lo previo a elegir por falta de aviso, no se aplica el tope 39
+aunque haya imágenes y no se guarda imagen como prueba de ausencia. Un aviso visto sigue siendo `yes`. La decisión está en
+un único punto, `readLoad`.
+
+Lo mismo vale para las cookies: en una carga así, no haber visto ninguna de seguimiento no es `no_tracking_cookies` sino
+`undetermined`; la que sí se vio se conserva con su orden. Si las cargas difieren y alguna no está completa, solo cuenta lo
+observado (con dos órdenes vistos, el de la completa): el «no hay» de la completa nunca se impone. Dos cargas completas que
+discrepan siguen `undetermined`. `L1` queda no evaluado, nunca «superado», cuando no hay señal de cookies no exentas
+(`null`) y el orden no es `no_tracking_cookies`.
+
+Lo mismo vale para la primera capa (control `L4`): con `rejection: "none"`, si alguna carga no está completa y verificada,
+`readComplete` es `false` y `L4` queda no evaluado (`first_layer_not_read`), sin restar. Un rechazo visto sí cuenta.
+
 ## Texto en la web (provisional, pendiente del abogado)
 
 Frase llana en el bloque «Qué pasó antes y después de elegir»: «Al entrar se veía un aviso con las opciones …», «No vimos ningún

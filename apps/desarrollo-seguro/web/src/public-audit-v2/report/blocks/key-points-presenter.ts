@@ -1,5 +1,6 @@
-import { KEY_POINT_BY_FINDING_CODE, FALLBACK_TODO, KEY_POINTS_COPY, SECURITY_HEADERS_POINT, SECURITY_HEADER_COPY } from "../../copy/key-points-copy.js";
+import { TRACKING_BEFORE_CHOICE_BY_NOTICE, KEY_POINT_BY_FINDING_CODE, FALLBACK_TODO, KEY_POINTS_COPY, SECURITY_HEADERS_POINT, SECURITY_HEADER_COPY } from "../../copy/key-points-copy.js";
 import type { PublicAuditReport } from "../report-block.js";
+import { selectNoticeState, type NoticeState } from "./notice-state.js";
 import { getFindingTitle } from "./findings-shared.js";
 
 export type KeyPoint = {
@@ -29,24 +30,38 @@ export function selectKeyPoints(report: PublicAuditReport): KeyPointsModel {
   const accredited = report.findings.filter(({ status }) => status === "accredited");
   const headers = accredited.filter(({ findingCode }) => findingCode in SECURITY_HEADER_COPY);
   const others = accredited.filter(({ findingCode }) => !(findingCode in SECURITY_HEADER_COPY));
-  const points: KeyPoint[] = [...others.map(pointOf), ...(headers.length > 0 ? [headersPoint(headers)] : [])];
+  const points: KeyPoint[] = [...others.map((finding) => pointOf(finding, selectNoticeState(report))), ...(headers.length > 0 ? [headersPoint(headers)] : [])];
   points.sort((left, right) => RANK[left.severity] - RANK[right.severity]);
   if (points.length === 0) {
-    const complete = report.coverage.essentialObservationStatus === "complete";
-    return { points: [], omitted: 0, nothing: complete ? KEY_POINTS_COPY.nothing.complete : KEY_POINTS_COPY.nothing.incomplete };
+    return { points: [], omitted: 0, nothing: nothingSentence(report) };
   }
   const shown = points.slice(0, MAX_POINTS);
   const omitted = points.slice(MAX_POINTS).reduce((total, point) => total + (point.id === "security-headers" ? headerCount(headers) : 1), 0);
   return { points: shown, omitted, nothing: null };
 }
 
+/** «Nada que corregir» solo con observación completa y sin partes pendientes (sin nota, provisional o dimensión sin evaluar). */
+function nothingSentence(report: PublicAuditReport): string {
+  if (report.coverage.essentialObservationStatus !== "complete") return KEY_POINTS_COPY.nothing.incomplete;
+  return hasPendingParts(report) ? KEY_POINTS_COPY.nothing.pending : KEY_POINTS_COPY.nothing.complete;
+}
+
+function hasPendingParts(report: PublicAuditReport): boolean {
+  const score = report.score as { state?: string; provisional?: boolean; dimensions?: Record<string, { status?: string }> };
+  if (score.state === "not_evaluable" || score.provisional === true) return true;
+  // Solo las dimensiones que pesan en la nota; transparencia y accesibilidad (peso cero) no hacen incompleto el informe.
+  return ["privacy", "legal", "performance", "security"].some((id) => score.dimensions?.[id]?.status === "not_evaluated");
+}
+
 function headerCount(headers: readonly Finding[]): number {
   return headers.length;
 }
 
-function pointOf(finding: Finding): KeyPoint {
+function pointOf(finding: Finding, notice: NoticeState): KeyPoint {
   const legal = finding.classification === "legal";
-  const text = KEY_POINT_BY_FINDING_CODE[finding.findingCode];
+  const text = finding.findingCode === "tracking_storage_before_choice"
+    ? TRACKING_BEFORE_CHOICE_BY_NOTICE[notice]
+    : KEY_POINT_BY_FINDING_CODE[finding.findingCode];
   return {
     id: finding.findingId,
     severity: finding.severity,

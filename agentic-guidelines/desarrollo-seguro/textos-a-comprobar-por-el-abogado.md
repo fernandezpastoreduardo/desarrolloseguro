@@ -309,6 +309,17 @@ Aparecen en el bloque «Qué pasó antes y después de elegir». Solo describen 
 | NOTA-2 | Tecnologías antes de elegir con el aviso ya visible (dictamen 44, B; literal del dictamen) | Hallazgo jurídico acreditado: tecnologías sujetas a consentimiento instaladas antes de una elección pese a existir un aviso visible. Se observaron tecnologías sujetas a consentimiento antes de que se realizara una elección, aunque el aviso de consentimiento ya era visible. La presencia del aviso no acredita por sí sola que se hubiera obtenido consentimiento válido antes de la instalación. Este resultado se refiere al comportamiento observado y no determina por sí solo la existencia de una infracción administrativa. |
 | NOTA-3 | Tecnologías antes de mostrarse el aviso, en las dos cargas (dictamen 45; literal) | Instalación antes de mostrar el aviso de consentimiento. Se observaron tecnologías sujetas a consentimiento antes de que se mostrara el aviso de consentimiento y antes de que se realizara una elección. El resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa. |
 | NOTA-4 | Orden distinto entre cargas (dictamen 45; literal) | El orden de aparición del aviso y de las tecnologías varió entre las cargas. En una de las cargas se observaron tecnologías sujetas a consentimiento antes de mostrarse el aviso, pero el orden observado no fue concordante entre las cargas realizadas. No se aplica la penalización. |
+| L4-1 | Sin rechazo equivalente en la primera capa (dictamen 47; literal) | Hallazgo jurídico acreditado: ausencia de opción equivalente de rechazo en la primera capa. |
+| L4-2 | Sustituto elegido en dos cargas y sigue el rastreo (dictamen 48; literal aprobado) | El aviso ofrecía aceptar todas las cookies y, en lugar de «Rechazar», la opción «{botón}», sin explicar claramente qué finalidades excluía. Después de seleccionarla en dos cargas independientes, se siguieron observando tecnologías de seguimiento o publicidad. Este resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa. |
+| L4-3 | Sustituto sin probar, solo con «No evaluada» (dictamen 48; literal aprobado) | El aviso ofrecía «{botón}» en lugar de «Rechazar». En este análisis no se ha comprobado si esa opción detiene el seguimiento y la publicidad. |
+
+## Botón sustituto de «Rechazar» (REJ2, 2026-12-25; literales de la central, dictámenes 44 a 47)
+
+| Id | Cuándo | Literal |
+|---|---|---|
+| REJ2-1 | Botón sustituto seleccionado y tecnologías observadas después; «…» es el rótulo real del botón | El aviso no ofrecía una opción denominada «Rechazar». Después de seleccionar «Solo cookies técnicas», se observaron tecnologías de seguimiento o publicidad que continuaron instalándose o transmitiéndose. Este resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa. |
+| REJ2-2 | Se añade a REJ2-1 cuando el botón es de «solo funcionales» | No se ha podido determinar qué categorías quedaban excluidas por la opción seleccionada. |
+| REJ2-3 | Criterio interno por confirmar (central, 2026-12-25): no es un texto publicado | «Solo/Únicamente … necesarias/esenciales/imprescindibles» (y sus traducciones) se trata como un rechazo válido: cumple el control de rechazo equivalente y, si se pulsa, cuenta como rechazo. Si el aviso dice que esas cookies incluyen analítica u opcionales, el resultado es «No concluyente». |
 
 
 ## Oferta del primer paso del aviso (hecho observado; provisional)
@@ -350,6 +361,28 @@ Duda para el abogado:
 
 Estado: plazo provisional de 30 días pendiente de aprobación jurídica; la excepción de la última copia verificada está
 confirmada por el desarrollador.
+
+## Lote 11: «Lo más importante» con partes sin evaluar (PROVISIONAL)
+
+- `copy/key-points-copy.ts`, `nothing.pending`: «No hemos acreditado ningún problema en lo que se pudo comprobar, pero hay partes sin evaluar, así que este resultado está incompleto. Mira «Notas por partes» más abajo.» Se muestra con observación completa y nota provisional, no evaluable o con una dimensión ponderada (privacidad, legal, rendimiento, seguridad) sin evaluar. Transparencia y accesibilidad (peso cero) no la activan. Pendiente de revisión del abogado; el literal de «Sin hallazgos acreditados» es el del dictamen 43 §12.
+
+## «Lo más importante» según lo observado sobre el aviso (provisional)
+
+| ID | Caso | Texto |
+|---|---|---|
+| SA-1 | Sin aviso en ninguna carga | Qué pasa: «Al entrar, la web ya guardaba en tu navegador herramientas de seguimiento (analítica o publicidad) y no mostraba ningún aviso para elegir.» Qué hacer: «No cargar nada de seguimiento hasta tener el consentimiento, y pedirlo con un aviso que permita aceptar y rechazar.» |
+| SA-2 | Sin saber si había aviso (o informe sin medición del aviso) | Qué pasa: «Al entrar, antes de que hicieras ninguna elección, la web ya guardaba en tu navegador herramientas de seguimiento (analítica o publicidad).» Qué hacer: «No cargar nada de seguimiento hasta tener el consentimiento de la persona que visita la web.» |
+| SA-3 | Con aviso visible | El texto anterior (menciona el aviso). |
+| SA-4 | «Condiciones de medición» sin aviso visible | La frase aprobada sin su última oración: «Observación pasiva en un navegador de perfil limpio, sin historial ni cookies previas.» |
+| SA-5 | Tras rechazar | Título «Las cookies de seguimiento siguen después de rechazar». Qué pasa: «Tras pulsar «Rechazar», las cookies de seguimiento seguían en tu navegador.» (lo observado: cookies presentes; no se afirma nueva transmisión) |
+
+## Transparencia: política de privacidad no localizada (TR-A1, 2026-12-25)
+
+| Id | Dónde | Texto | Estado |
+| --- | --- | --- | --- |
+| TRA1-1 | `web/src/public-audit-v2/copy/transparency-copy.ts`, título de la señal | Política de privacidad no localizada | Provisional. |
+| TRA1-2 | Ídem, sin ningún enlace legal ni de cookies en la portada | No hemos encontrado en la portada un enlace a la política de privacidad. | Provisional (texto de la central). |
+| TRA1-3 | Ídem, con textos legales leídos sin apartado de privacidad | Los textos legales enlazados en la portada no incluyen un apartado de privacidad que hayamos podido reconocer. | Provisional (texto de la central). |
 
 ## Accesibilidad: causa «un aviso cubría la página»
 

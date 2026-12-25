@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicAuditV2Job } from "./public-audit-v2-admission-api.js";
-import { applyFailure, applySnapshot, nextDelayMs, resumeTracking, startTracking } from "./public-audit-v2-job-tracking.js";
+import { applyFailure, applySnapshot, delayForState, nextDelayMs, resumeTracking, startTracking } from "./public-audit-v2-job-tracking.js";
 
 const job = (state: PublicAuditV2Job["state"]): PublicAuditV2Job => ({
   jobId: "11111111-1111-4111-8111-111111111111", hostname: "example.org", state, queuedAt: "2026-12-15T10:00:00.000Z",
@@ -45,5 +45,10 @@ describe("job tracking transitions", () => {
     const sameStage = applySnapshot(capture, at("capture", "completed"), false);
     expect(sameStage.unchangedPolls).toBe(2);
     expect(applySnapshot(sameStage, at("consent", "started"), false).unchangedPolls).toBe(1);
+  });
+
+  it("en cola la espera es siempre la base; fuera de cola, la creciente", () => {
+    expect([1, 2, 3, 4, 40].map((polls) => delayForState("queued", polls, 5_000))).toEqual([5_000, 5_000, 5_000, 5_000, 5_000]);
+    expect([1, 2, 3, 4, 40].map((polls) => delayForState("running", polls, 5_000))).toEqual([5_000, 10_000, 20_000, 30_000, 30_000]);
   });
 });

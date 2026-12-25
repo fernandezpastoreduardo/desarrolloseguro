@@ -51,6 +51,7 @@ export type TransparencyModel = {
 
 function signalText(signal: PublicAuditTransparencySignalV1): string {
   switch (signal.code) {
+    case "TR-A1": return TEXTS["TR-A1"](signal.legalTextsRead === true);
     case "TR-B1": return TEXTS["TR-B1"](signal.clicks!.accept, signal.clicks!.reject);
     case "TR-B2": return TEXTS["TR-B2"](signal.count!);
     case "TR-C2": return TEXTS["TR-C2"](signal.count!);
