@@ -9,7 +9,7 @@
  * de verificación (`agentic-guidelines/desarrollo-seguro/public-audit-v2-cmp-containers.md`). Sin fuente verificada no se añade.
  */
 
-export const CMP_SIGNATURE_CATALOG_VERSION = "2026-12-23.3";
+export const CMP_SIGNATURE_CATALOG_VERSION = "2026-12-25.1";
 
 type CmpContainerBase = {
   /** Identificador DOM exacto (sin distinguir mayúsculas). */
@@ -149,6 +149,21 @@ export const CMP_SIGNATURE_CATALOG: readonly CmpSignatureEntry[] = [
         source: "https://www.iubenda.com/en/help/1205-how-to-configure-your-cookie-solution-advanced-guide-2/",
         quote: "#iubenda-cs-banner + *",
         verifiedOn: "2026-12-22",
+      },
+    ],
+  },
+  {
+    id: "didomi",
+    name: "Didomi",
+    source: "https://developers.didomi.io/",
+    domIds: [],
+    observedControls: [],
+    containers: [
+      {
+        domId: "didomi-popup",
+        sourceType: "observed_real_deployment",
+        quote: '<div id="didomi-popup" class="didomi-popup-backdrop didomi-notice-popup didomi-popup__backdrop">',
+        verifiedOn: "2026-12-25",
       },
     ],
   },

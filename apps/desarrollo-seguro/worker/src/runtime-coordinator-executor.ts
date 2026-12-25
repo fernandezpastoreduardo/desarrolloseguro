@@ -348,7 +348,7 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
           newline = pending.indexOf(0x0a);
         }
       });
-      socket.once("error", () => finishWithError(
+      socket.on("error", () => finishWithError(
         "coordinator_unavailable",
         diagnostic("executor", "runtime_coordinator_unavailable"),
       ));

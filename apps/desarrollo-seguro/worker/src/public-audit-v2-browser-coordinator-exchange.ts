@@ -177,7 +177,7 @@ function exchangeLine(
         newline = pending.indexOf("\n");
       }
     });
-    socket.once("error", () => settle(new Error("coordinator_unavailable")));
+    socket.on("error", () => settle(new Error("coordinator_unavailable")));
     socket.once("end", () => {
       pending += decoder.end();
       if (pending.length > 0 && !settled) routeLine(pending);
