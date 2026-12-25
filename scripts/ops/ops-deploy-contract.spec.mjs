@@ -261,6 +261,14 @@ test('guardia: con marcador v1 usa base + override y compara con ese mismo conju
   assert.match(outOf(r), /db_guard=ok mode=log-override/);
 });
 
+// ---------------------------------------------------------------- modo del índice
+
+test('migrations-check.sh es ejecutable en el índice de git (el guardia exige -x; el modo del fichero local no basta)', () => {
+  const r = spawnSync('git', ['-C', repo, 'ls-files', '-s', '--', 'scripts/ops/migrations-check.sh'], { encoding: 'utf8' });
+  assert.equal(r.status, 0, outOf(r));
+  assert.match(r.stdout, /^100755 /u, `modo en el índice: ${r.stdout.trim()}`);
+});
+
 // ---------------------------------------------------------------- purga de backups
 
 function writeBackup(dir, daysAgo, status) {
