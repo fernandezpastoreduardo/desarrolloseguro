@@ -566,10 +566,21 @@ function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): 
 /** La misma forma cerrada que se publica, con las filas aparte. */
 function isBeforeChoiceStored(value: unknown): boolean {
   if (typeof value !== "object" || value === null || Object.hasOwn(value, "rows")) return false;
+  const { trace, ...published } = value as Record<string, unknown>;
+  if (trace !== undefined && !isStoredTrace(trace)) return false;
   try {
-    parseOptionalPublishedBeforeChoiceV1({ beforeChoiceConnections: { version: 1, loads: [{ rows: [], ...value }] } });
+    parseOptionalPublishedBeforeChoiceV1({ beforeChoiceConnections: { version: 1, loads: [{ rows: [], ...published }] } });
     return true;
   } catch {
     return false;
   }
+}
+
+function isStoredTrace(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const { requestedAt, elapsedMs, names, ...rest } = value as Record<string, unknown>;
+  return Object.keys(rest).length === 0 && typeof requestedAt === "string" && !Number.isNaN(Date.parse(requestedAt)) &&
+    Number.isSafeInteger(elapsedMs) && Array.isArray(names) && names.length <= 20 &&
+    names.every((entry: unknown) => typeof entry === "object" && entry !== null &&
+      Object.values(entry).every((text) => typeof text === "string" && text.length <= 64));
 }

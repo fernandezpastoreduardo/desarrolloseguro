@@ -55,3 +55,26 @@ describe("evidencia del intento de envío a Clarity (dictamen 49 §4)", () => {
     expect(() => openVisualEvidence(key, "run-1", { ...sealed!, region: "bottom", sha256: sealed!.bodySha256 })).toThrow();
   });
 });
+
+describe("muestra sin correos ni códigos", () => {
+  const sampleOf = (url: string, title: string) => buildClarityEvidenceRecord({
+    url: "https://k.clarity.ms/collect", requestedAt: "2026-12-25T10:00:00.000Z", elapsedMs: 1,
+    body: Buffer.from(JSON.stringify({
+      e: ["0.7.0", 1, 0, 10, "proj", "u", "s", 1, 0, 0, 0, url], a: [[1, 1, 0, ["Agente"], 3, [title]]], p: [],
+    })),
+  }).sample!;
+
+  it("recorta correos y códigos de la ruta y del título", () => {
+    const sample = sampleOf("https://example.org/alta/ana.perez%40example.org/reset/9f8a7b6c5d4e3f2a1b0c9d8e",
+      "Cuenta de ana.perez@example.org · eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig12345");
+
+    expect(sample.pageUrl).toBe("https://example.org/alta/recortado/reset/recortado");
+    expect(sample.title).toBe("Cuenta de [recortado] · [recortado]");
+  });
+
+  it("no toca una ruta ni un título corrientes", () => {
+    const sample = sampleOf("https://example.org/blog/guia-de-cookies-2026", "Guía de cookies 2026");
+
+    expect(sample).toMatchObject({ pageUrl: "https://example.org/blog/guia-de-cookies-2026", title: "Guía de cookies 2026" });
+  });
+});

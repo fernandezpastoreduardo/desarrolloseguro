@@ -29,6 +29,8 @@ export type PublicAuditBeforeChoiceRecaptchaV1 = {
   readonly persistentCookie: boolean;
   /** Formulario o campo que proteger en la vista analizada; `unknown`: algún marco no se pudo leer. */
   readonly protectedAction: "present" | "absent" | "unknown";
+  /** reCAPTCHA dejó un identificador en el almacenamiento persistente. */
+  readonly storedIdentifier?: true;
 };
 
 export type PublicAuditBeforeChoiceLoadV1 = {
@@ -101,15 +103,18 @@ export function beforeChoiceVerdictsV1(
   const stored = loads.map(({ stored: entries }) =>
     new Set(entries.map(({ providerId }) => providerId).filter((id) => !OWN_RULE_PROVIDERS.has(id))));
   const accreditedStored = inEveryCleanLoad(stored);
-  const unprotected = loads.length === CLEAN_LOADS_TO_DEDUCT &&
-    loads.every(({ recaptcha }) => recaptcha?.protectedAction === "absent");
+  const unprotected = loads.length === CLEAN_LOADS_TO_DEDUCT && loads.every(isUnprotectedRecaptchaV1);
   const unresolved = stored.some((keys) => keys.size > 0) ||
     loads.some(({ recaptcha }) => recaptcha !== undefined && recaptcha.protectedAction !== "present");
 
   const P6: PublicAuditBeforeChoiceVerdictV1 = accreditedSent.length > 0
-    ? { status: "failed", deduction: accreditedSent.every((key) => covered.has(key)) ? 0 : DEDUCTION }
+    ? { status: "failed", deduction: accreditedSent.every((key) =>
+      covered.has(key) || [...providersSentTo(loads, key)].some((id) => covered.has(id))) ? 0 : DEDUCTION }
     : { status: sent.some((keys) => keys.size > 0) ? "not_evaluated" : "not_applicable", deduction: 0 };
-  const newStored = accreditedStored.some((key) => !covered.has(key) && !accreditedSent.includes(key));
+  // La cookie cuyo valor ya cuenta como envío no vuelve a restar como guardada.
+  const sentProviders = new Set(accreditedSent.flatMap((key) => [...providersSentTo(loads, key)]));
+  const newStored = accreditedStored.some((key) =>
+    !covered.has(key) && !accreditedSent.includes(key) && !sentProviders.has(key));
   const P7: PublicAuditBeforeChoiceVerdictV1 = accreditedStored.length > 0 || unprotected
     ? { status: "failed", deduction: unprotected || newStored ? DEDUCTION : 0 }
     : { status: unresolved ? "not_evaluated" : "not_applicable", deduction: 0 };
@@ -118,6 +123,21 @@ export function beforeChoiceVerdictsV1(
 
 function withoutEvidence(verdict: PublicAuditBeforeChoiceVerdictV1): PublicAuditBeforeChoiceVerdictV1 {
   return verdict.status === "failed" ? { status: "not_evaluated", deduction: 0, observation: "evidence_not_stored" } : verdict;
+}
+
+/**
+ * reCAPTCHA que resta (dictamen 53, punto 5): carga pasiva, guarda o envía un identificador y no hay en la vista
+ * ninguna acción que proteger.
+ */
+export function isUnprotectedRecaptchaV1({ rows, recaptcha }: PublicAuditBeforeChoiceLoadV1): boolean {
+  return recaptcha?.protectedAction === "absent" && (recaptcha.persistentCookie || recaptcha.storedIdentifier === true ||
+    rows.some((row) => row.service === "recaptcha" && row.identifiers.length > 0));
+}
+
+function providersSentTo(loads: readonly PublicAuditBeforeChoiceLoadV1[], key: string): ReadonlySet<string> {
+  return new Set(loads.flatMap(({ rows }) => rows)
+    .filter((row) => beforeChoiceKeyV1(row) === key && row.measurementProvider !== undefined)
+    .map((row) => row.measurementProvider!));
 }
 
 /** Claves con hallazgo (a) en una carga. */
@@ -158,7 +178,7 @@ function isLoad(load: unknown): boolean {
 function isRow(row: unknown): boolean {
   if (!isRecord(row)) return false;
   const { providerId, provider, purpose, ...connection } = row;
-  return isPublicAuditBeforeChoiceConnectionRowV1(connection) && isName(providerId) && isName(provider) &&
+  return !Object.hasOwn(connection, "trace") && isPublicAuditBeforeChoiceConnectionRowV1(connection) && isName(providerId) && isName(provider) &&
     (purpose === null || purpose === "analytics" || purpose === "advertising" || purpose === "tracking");
 }
 
@@ -170,7 +190,8 @@ function isStored(entry: unknown): boolean {
 }
 
 function isRecaptcha(value: unknown): boolean {
-  return isRecord(value) && hasKeys(value, ["persistentCookie", "protectedAction"]) &&
+  return isRecord(value) && hasKeys(value, ["persistentCookie", "protectedAction"], ["storedIdentifier"]) &&
+    (!Object.hasOwn(value, "storedIdentifier") || value.storedIdentifier === true) &&
     typeof value.persistentCookie === "boolean" &&
     (value.protectedAction === "present" || value.protectedAction === "absent" || value.protectedAction === "unknown");
 }

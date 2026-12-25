@@ -5,9 +5,11 @@ import type { PublicAuditReport } from "../report-block.js";
 import { REPORT_BLOCKS, renderReportBlocks } from "../report-block-registry.js";
 import { ClarityBeforeChoiceBlock, selectClarityBeforeChoice } from "./clarity-before-choice-block.js";
 
-const literal = (data: string) => "Antes de cualquier interacción, la página generó una petición dirigida a Microsoft "
-  + `Clarity que contenía ${data}. El análisis bloqueó la comunicación antes de su entrega. Este resultado acredita un `
-  + "intento de transmisión, pero no confirma la recepción efectiva por el tercero en esta observación.";
+const literal = (data: string) => "Antes de cualquier interacción con la web o con su aviso de consentimiento, la página "
+  + `intentó enviar a Microsoft Clarity ${data}. El análisis bloqueó el envío antes de que llegara al destinatario. Este `
+  + "hecho no acredita que Microsoft recibiera esos datos.";
+const UNREADABLE = "Antes de cualquier interacción, la página intentó enviar una petición a Microsoft Clarity. El análisis "
+  + "bloqueó el envío y no pudo determinar su contenido. Este hecho no acredita que Microsoft recibiera datos.";
 const ATTEMPT = literal("la URL y el título de la página, datos del navegador y del dispositivo, contenido o estructura "
   + "de la página e identificadores de usuario y sesión");
 const RESERVE = "Antes de cualquier interacción con la web o con su aviso de consentimiento, se observó una comunicación con "
@@ -54,9 +56,9 @@ describe("Clarity antes de elegir en el informe", () => {
       ["page_url", "page_title", "browser_device", "page_content", "user_session_ids"]) }), ATTEMPT],
     ["faltan categorías", report("not_evaluated", loads(["page_url", "browser_device", "user_session_ids"])),
       literal("la URL de la página, datos del navegador y del dispositivo e identificadores de usuario y sesión")],
-    ["cuerpo ilegible", report("not_evaluated", loads([])), literal("datos que el análisis no pudo determinar")],
+    ["cuerpo ilegible", report("not_evaluated", loads([])), UNREADABLE],
     ["intento en la carga principal sin cargas limpias", report("not_evaluated"),
-      literal("datos que el análisis no pudo determinar")],
+      UNREADABLE],
     ["las categorías solo en la fila observada", report("not_evaluated", {
       evidence: [{ ...row, attemptedCategories: ["page_title"] }] }), literal("el título de la página")],
   ])("sin resta, un intento nunca se describe como comunicación observada: %s", (_case, input, expected) => {

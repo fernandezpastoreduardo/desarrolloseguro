@@ -3,10 +3,15 @@ import { describe, expect, it } from "vitest";
 import { readRequestContent, type RequestContentInput } from "./public-audit-v2-request-content.js";
 
 const ID = "a81f0c93b7d24e10";
-const read = (change: Partial<RequestContentInput> = {}) => readRequestContent({
-  url: "https://collect.example.net/c", method: "POST", body: null, contentType: null, contentEncoding: null,
-  cookieHeader: null, storedValues: new Set(), ...change,
-});
+/** Sin `trace` (nombres y huellas), que tiene sus pruebas en la de falsos positivos. */
+const read = (change: Partial<RequestContentInput> = {}) => {
+  const content = readRequestContent({
+    url: "https://collect.example.net/c", method: "POST", body: null, contentType: null, contentEncoding: null,
+    cookieHeader: null, storedValues: new Set(), ...change,
+  });
+  Reflect.deleteProperty(content, "trace");
+  return content;
+};
 const json = JSON.stringify({ client_id: ID, events: [{ page_location: "https://sitio.example/", page_title: "Portada" }] });
 const found = { identifiers: ["user"], data: ["page_url", "page_title"], contentStatus: "decoded" };
 

@@ -79,6 +79,17 @@ describe("P5: intento o comunicación con Microsoft Clarity antes de elegir", ()
   });
 });
 
+describe("P5 y P1 no restan dos veces", () => {
+  it.each([["el proveedor", "microsoft-clarity"], ["un host suyo", "k.clarity.ms"]])(
+    "si P1 ya puntúa %s, P5 falla sin restar", (_case, key) => {
+      expect(clarityP5VerdictV1(stored(full, full), [], new Set([key]))).toEqual({ status: "failed", deduction: 0 });
+    });
+
+  it("otro proveedor cubierto no le quita la resta", () => {
+    expect(clarityP5VerdictV1(stored(full, full), [], new Set(["google-analytics"]))).toEqual({ status: "failed", deduction: 50 });
+  });
+});
+
 describe("«Metodología V4»: 20 controles; V3 se conserva con 17 o 16", () => {
   const controls = (ids: readonly PublicAuditSingleScoreControlIdV1[]): PublicAuditSingleScoreControlV1[] =>
     ids.map((controlId) => controlId === "P5"

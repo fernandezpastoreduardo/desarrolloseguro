@@ -13,8 +13,8 @@ export const blockedAttempt = (recipient: string, content: string): string =>
 export const failedAttempt = (recipient: string, content: string): string =>
   `Antes de cualquier elección, la página intentó enviar a ${recipient} ${content}.`;
 
-export const sent = (recipient: string): string =>
-  `Antes de cualquier elección, se observó el envío a un tercero de un identificador y datos de navegación o del dispositivo con una finalidad no estrictamente necesaria para mostrar la página o prestar el servicio solicitado. Destinatario: ${recipient}.`;
+export const sent = (recipient: string, withData: boolean): string =>
+  `Antes de cualquier elección, se observó el envío a un tercero de un identificador${withData ? " y datos de navegación o del dispositivo" : ""} con una finalidad no estrictamente necesaria para mostrar la página o prestar el servicio solicitado. Destinatario: ${recipient}.`;
 
 export const OWN_MEASUREMENT_SENT = "Antes de cualquier elección, la página envió al propio sitio un identificador de medición.";
 
@@ -28,19 +28,21 @@ export const recaptchaUnprotected = (persistentCookie: boolean): string =>
   `Antes de cualquier interacción, se cargó reCAPTCHA${persistentCookie ? " y se observó una cookie persistente" : ""}. En la vista analizada no había ningún formulario ni acción que requiriera esa protección.`;
 
 export const RECAPTCHA_PROTECTED = "Antes de cualquier interacción, se cargó reCAPTCHA en una vista con un formulario o una acción que puede requerir esa protección.";
-export const RECAPTCHA_UNKNOWN = "Antes de cualquier interacción, se cargó reCAPTCHA. No se pudo leer toda la vista para saber si había algo que proteger.";
+export const RECAPTCHA_UNKNOWN = "Antes de cualquier interacción, se cargó reCAPTCHA. El análisis no pudo determinar si la vista tenía una acción que requiriera esa protección.";
+export const RECAPTCHA_WITHOUT_IDENTIFIER = "Antes de cualquier interacción, se cargó reCAPTCHA. No se observó que guardara ni enviara un identificador.";
 
 export const OBSERVED_SUMMARY = "Otras comunicaciones observadas";
 
 export const OBSERVED = {
   purpose_undetermined: "Antes de cualquier interacción con la página o con su aviso de consentimiento, se observó una comunicación a un tercero no identificado por nuestro catálogo que incluía un identificador y datos de navegación o del dispositivo. No se ha podido determinar si la comunicación era estrictamente necesaria para la seguridad o para un servicio solicitado, ni cuál era su finalidad.",
+  purpose_undetermined_without_data: "Antes de cualquier interacción con la página o con su aviso de consentimiento, se observó una comunicación a un tercero no identificado por nuestro catálogo que incluía un identificador. No se ha podido determinar si la comunicación era estrictamente necesaria para la seguridad o para un servicio solicitado, ni cuál era su finalidad.",
   own_host_identifier: "comunicación al propio sitio con un identificador; no se ha podido determinar su finalidad.",
   content_not_decoded: "comunicación con un contenido que no se pudo leer.",
   antifraud_service: "comunicación de reCAPTCHA con un identificador; se valora en la regla de reCAPTCHA.",
   data_without_identifier: "comunicación con datos, sin identificador reconocido.",
 } as const;
 
-export const ANONYMOUS_MEASUREMENT = "se observó una medición propia sin identificadores en la petición.";
+export const ANONYMOUS_MEASUREMENT = "Se observó una medición propia sin identificadores en la petición, sin almacenamiento en el navegador asociado a ella ni envío a terceros. El análisis no puede comprobar cómo trata el servidor esos datos.";
 export const RESOURCE_WITHOUT_DATA = "recurso sin datos añadidos.";
 
 const CONTENT = {

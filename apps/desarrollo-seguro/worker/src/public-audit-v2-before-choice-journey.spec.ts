@@ -24,7 +24,7 @@ const SENT = {
   hostname: "www.google-analytics.com", party: "third", method: "POST", resourceType: "ping", outcome: "blocked",
   identifiers: ["user"], data: ["page_url"], contentStatus: "decoded", requests: 1,
 } as const;
-const RECAPTCHA = { stored: [], recaptcha: { persistentCookie: false, protectedAction: "absent" } };
+const RECAPTCHA = { stored: [], recaptcha: { persistentCookie: true, protectedAction: "absent" } };
 
 const observed = (rows: readonly unknown[], stored: unknown): PublicAuditV2BrowserObservation => ({
   status: "observed", failureCode: null, requestedHostname: "example.org", pageLoad: "complete", pendingRequestCount: 0,

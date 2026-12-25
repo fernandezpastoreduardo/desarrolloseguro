@@ -28,6 +28,18 @@ export type PublicAuditBeforeChoiceConnectionRowV1 = {
   readonly measurement?: "analytics" | "advertising" | "anonymous";
   /** Petición de reCAPTCHA: se valora entera en su regla por vista (P7) y no vuelve a contar como envío (P6). */
   readonly service?: "recaptcha";
+  /** Proveedor de la cookie de medición cuyo valor viaja: el mismo hecho no vuelve a restar por tenerla guardada. */
+  readonly measurementProvider?: string;
+  /** Solo entre la observación y el informe: se quita antes de publicar y va al registro cifrado. */
+  readonly trace?: PublicAuditConnectionTraceV1;
+};
+
+/** Nombres de campo (nunca valores), momento de la petición y huellas para comparar las dos cargas limpias. */
+export type PublicAuditConnectionTraceV1 = {
+  readonly fields: readonly string[];
+  readonly requestedAt: string;
+  readonly elapsedMs: number;
+  readonly values: readonly (readonly [PublicAuditConnectionIdentifierV1, string])[];
 };
 
 /** Finalidad no necesaria demostrada por una fuente oficial atribuible al dominio; `null`: sin demostrar. */
@@ -78,8 +90,12 @@ export function isPublicAuditBeforeChoiceConnectionRowV1(value: unknown): value 
   const row = value as Record<string, unknown>;
   const measured = Object.hasOwn(row, "measurement");
   const served = Object.hasOwn(row, "service");
-  return Object.keys(row).length === ROW_KEYS.length + (measured ? 1 : 0) + (served ? 1 : 0) && ROW_KEYS.every((key) => Object.hasOwn(row, key)) &&
+  const provided = Object.hasOwn(row, "measurementProvider");
+  const traced = Object.hasOwn(row, "trace");
+  return Object.keys(row).length === ROW_KEYS.length + (measured ? 1 : 0) + (served ? 1 : 0) + (provided ? 1 : 0) + (traced ? 1 : 0) && ROW_KEYS.every((key) => Object.hasOwn(row, key)) &&
     (!served || row.service === "recaptcha") &&
+    (!provided || typeof row.measurementProvider === "string" && /^[a-z0-9-]{1,64}$/u.test(row.measurementProvider)) &&
+    (!traced || isTrace(row.trace)) &&
     (!measured || oneOf(["analytics", "advertising", "anonymous"], row.measurement)) &&
     typeof row.hostname === "string" && /^[a-z0-9._-]{1,253}$/u.test(row.hostname) &&
     oneOf(PARTIES, row.party) && oneOf(OUTCOMES, row.outcome) && oneOf(CONTENT_STATUSES, row.contentStatus) &&
@@ -95,4 +111,15 @@ function oneOf(allowed: readonly string[], value: unknown): boolean {
 
 function subset(allowed: readonly string[], value: unknown): boolean {
   return Array.isArray(value) && new Set(value).size === value.length && value.every((item) => oneOf(allowed, item));
+}
+
+function isTrace(value: unknown): boolean {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const { fields, requestedAt, elapsedMs, values, ...rest } = value as Record<string, unknown>;
+  return Object.keys(rest).length === 0 && Array.isArray(fields) && fields.length <= 20 &&
+    fields.every((name) => typeof name === "string" && name.length <= 40) &&
+    typeof requestedAt === "string" && !Number.isNaN(Date.parse(requestedAt)) &&
+    Number.isSafeInteger(elapsedMs) && (elapsedMs as number) >= 0 && Array.isArray(values) && values.length <= 40 &&
+    values.every((pair) => Array.isArray(pair) && pair.length === 2 && oneOf(PUBLIC_AUDIT_CONNECTION_IDENTIFIERS_V1, pair[0]) &&
+      typeof pair[1] === "string" && /^[0-9a-f]{16}$/u.test(pair[1]));
 }

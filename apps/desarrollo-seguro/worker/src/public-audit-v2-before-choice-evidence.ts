@@ -10,6 +10,7 @@ import type {
   PublicAuditPublishedBeforeChoiceV1,
 } from "@desarrolloseguro/core/public-audit-before-choice-published-v1";
 import type { PublicAuditPublishedClarityBeforeChoiceV1 } from "@desarrolloseguro/core/public-audit-clarity-before-choice-v1";
+import type { beforeChoiceTracesOfLoads } from "./public-audit-v2-before-choice-loads.js";
 import type { PublicAuditClarityEvidenceItem, PublicAuditClarityEvidenceSealer } from "./public-audit-clarity-evidence-seal.js";
 
 /** El registro cifrado admite 8192 bytes. */
@@ -22,6 +23,8 @@ export function recordBeforeChoiceEvidence(input: {
   clarityItems: readonly PublicAuditClarityEvidenceItem[];
   connections: PublicAuditPublishedBeforeChoiceV1 | undefined;
   observedAt: string;
+  /** Nombres y momentos de cada carga, en el orden de lo publicado; solo van al registro cifrado. */
+  traces?: ReturnType<typeof beforeChoiceTracesOfLoads>;
 }): {
   clarityBeforeChoice?: PublicAuditPublishedClarityBeforeChoiceV1;
   beforeChoiceConnections?: PublicAuditPublishedBeforeChoiceV1;
@@ -30,7 +33,7 @@ export function recordBeforeChoiceEvidence(input: {
   const { seal, clarity, clarityItems, connections, observedAt } = input;
   // P5 exige el registro de las dos cargas que concuerdan.
   const clarityStored = new Set(clarityItems.map(({ load }) => load)).size === 2 && sealable(seal, clarityItems);
-  const items = connections === undefined ? [] : connectionItems(connections, observedAt);
+  const items = connections === undefined ? [] : connectionItems(connections, observedAt, input.traces ?? []);
   const connectionsStored = items.length > 0 && sealable(seal, items);
   return {
     ...(clarity === undefined ? {} : { clarityBeforeChoice: clarityStored ? { ...clarity, evidence: "stored" as const } : clarity }),
@@ -57,14 +60,26 @@ function sealable(seal: PublicAuditClarityEvidenceSealer | undefined, items: rea
 function connectionItems(
   published: PublicAuditPublishedBeforeChoiceV1,
   observedAt: string,
+  traces: ReturnType<typeof beforeChoiceTracesOfLoads>,
 ): PublicAuditClarityEvidenceItem[] {
   return published.loads.flatMap((load, index) => {
     const number = index === 0 ? 1 as const : 2 as const;
-    const sent = load.rows.filter((row) => classifyBeforeChoiceConnectionV1(row, row.purpose).kind === "finding_a");
+    const trace = traces[index];
+    const sent = load.rows.flatMap((row, at) => {
+      if (classifyBeforeChoiceConnectionV1(row, row.purpose).kind !== "finding_a") return [];
+      const of = trace?.rows[at];
+      return [of === undefined ? row
+        : { ...row, fields: of.fields, requestedAt: of.requestedAt, elapsedMs: of.elapsedMs }];
+    });
     const kept = load.stored.length > 0 || load.recaptcha !== undefined;
     return [
       ...(sent.length === 0 ? [] : [item("P6", number, observedAt, { rows: sent })]),
-      ...(kept ? [item("P7", number, observedAt, storedDetail(load))] : []),
+      ...(kept ? [item("P7", number, observedAt, {
+        ...storedDetail(load),
+        ...(trace?.stored === undefined ? {} : {
+          names: trace.stored.names, readAt: trace.stored.requestedAt, elapsedMs: trace.stored.elapsedMs,
+        }),
+      })] : []),
     ];
   });
 }

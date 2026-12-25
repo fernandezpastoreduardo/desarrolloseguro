@@ -31,6 +31,8 @@ describe("registro de conexiones anteriores a la elección", () => {
     emit("request", own);
     ledger.markBlocked(own);
     const result = await ledger.snapshot(new Set());
+    // `trace` (nombres de campo, momento y huellas) no se publica; aquí se mira lo demás.
+    for (const row of result.rows) Reflect.deleteProperty(row, "trace");
 
     expect(result).toEqual({ version: 1, rows: [
       { hostname: "collect.example.net", party: "third", method: "POST", resourceType: "ping", outcome: "blocked",

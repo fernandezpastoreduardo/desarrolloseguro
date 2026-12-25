@@ -3,6 +3,7 @@ import {
   type PublicAuditConnectionClassV1,
 } from "@desarrolloseguro/core/public-audit-before-choice-connections-v1";
 import {
+  isUnprotectedRecaptchaV1,
   type PublicAuditPublishedBeforeChoiceRowV1,
 } from "@desarrolloseguro/core/public-audit-before-choice-published-v1";
 import * as copy from "../../copy/before-choice-connections-copy.js";
@@ -23,6 +24,8 @@ export function selectBeforeChoiceConnections(report: PublicAuditReport): Before
   const { loads } = report.beforeChoiceConnections;
   const findings = new Set<string>();
   const observed = new Set<string>();
+  // «Sin nada que proteger» solo se afirma si así fue en las dos cargas.
+  const unprotected = loads.length === 2 && loads.every(isUnprotectedRecaptchaV1);
   for (const { rows, stored, recaptcha } of loads) {
     for (const row of rows) {
       // Clarity tiene su bloque propio.
@@ -33,8 +36,9 @@ export function selectBeforeChoiceConnections(report: PublicAuditReport): Before
     }
     for (const entry of stored) findings.add(copy.stored(entry.provider, entry.purpose));
     if (recaptcha !== undefined) {
-      if (recaptcha.protectedAction === "absent") findings.add(copy.recaptchaUnprotected(recaptcha.persistentCookie));
-      else observed.add(recaptcha.protectedAction === "present" ? copy.RECAPTCHA_PROTECTED : copy.RECAPTCHA_UNKNOWN);
+      if (unprotected) findings.add(copy.recaptchaUnprotected(recaptcha.persistentCookie));
+      else if (recaptcha.protectedAction === "present") observed.add(copy.RECAPTCHA_PROTECTED);
+      else observed.add(recaptcha.protectedAction === "absent" ? copy.RECAPTCHA_WITHOUT_IDENTIFIER : copy.RECAPTCHA_UNKNOWN);
     }
   }
   const unstored = selectSingleScore(report)?.controls.some(({ controlId, observation }) =>
@@ -47,12 +51,15 @@ function findingText(row: PublicAuditPublishedBeforeChoiceRowV1): string {
   if (row.party === "own") return row.outcome === "completed" ? copy.OWN_MEASUREMENT_SENT : copy.ownMeasurementAttempt(row.outcome === "blocked");
   const content = copy.contentList([...row.identifiers, ...row.data]);
   if (row.outcome === "blocked") return copy.blockedAttempt(recipient, content);
-  return row.outcome === "completed" ? copy.sent(recipient) : copy.failedAttempt(recipient, content);
+  return row.outcome === "completed" ? copy.sent(recipient, row.data.length > 0) : copy.failedAttempt(recipient, content);
 }
 
 function observedText(row: PublicAuditPublishedBeforeChoiceRowV1, reason: Extract<PublicAuditConnectionClassV1, { kind: "observed_fact" }>["reason"] | null): string {
   const text = row.measurement === "anonymous" ? copy.ANONYMOUS_MEASUREMENT
-    : reason === null ? copy.RESOURCE_WITHOUT_DATA : copy.OBSERVED[reason];
+    : reason === null ? copy.RESOURCE_WITHOUT_DATA
+    : copy.OBSERVED[reason === "purpose_undetermined" && row.data.length === 0 ? "purpose_undetermined_without_data" : reason];
+  // El literal de la medición anónima va entero, sin prefijo.
+  if (row.measurement === "anonymous") return text;
   return `${row.provider ?? row.hostname}: ${text}`;
 }
 

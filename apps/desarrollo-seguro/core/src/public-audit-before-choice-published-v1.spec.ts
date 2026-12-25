@@ -44,7 +44,7 @@ describe("controles P6 y P7", () => {
   });
 
   it.each([
-    ["absent", false, { status: "failed", deduction: 50 }],
+    ["absent", false, { status: "not_evaluated", deduction: 0 }],
     ["absent", true, { status: "failed", deduction: 50 }],
     ["present", true, { status: "not_applicable", deduction: 0 }],
     ["unknown", true, { status: "not_evaluated", deduction: 0 }],
@@ -67,7 +67,7 @@ describe("controles P6 y P7", () => {
   });
 
   it("sin evidencia guardada no resta y lo dice", () => {
-    const value = load({ rows: [sent], recaptcha: { protectedAction: "absent", persistentCookie: false } });
+    const value = load({ rows: [sent], recaptcha: { protectedAction: "absent", persistentCookie: true } });
     const unstored = { status: "not_evaluated", deduction: 0, observation: "evidence_not_stored" };
     expect(beforeChoiceVerdictsV1({ version: 1, loads: [value, value] }, none)).toEqual({ P6: unstored, P7: unstored });
   });

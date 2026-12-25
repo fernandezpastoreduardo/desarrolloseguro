@@ -36,6 +36,7 @@ import {
 } from "./public-audit-v2-cookieless-measurement.js";
 import { buildCookielessIdentifier, type CookielessProofs } from "./public-audit-v2-cookieless-result.js";
 import { readBeforeChoiceStored } from "./public-audit-v2-before-choice-stored.js";
+import { storedIdentifierLeaves } from "./public-audit-v2-request-content.js";
 import { BeforeChoiceConnectionLedger } from "./public-audit-v2-connection-ledger.js";
 import { MIN_IDENTIFIER_VALUE_LENGTH } from "./public-audit-v2-identifier-fingerprints.js";
 import { readStoredIdentifierValues } from "./public-audit-v2-cookieless-stored-values.js";
@@ -433,10 +434,11 @@ export async function observePublicAuditV2BeforeChoice(
     }
     // Antes de cualquier recarga o clic: lo registrado hasta aquí es lo anterior a la elección.
     const beforeChoiceConnections = await connections?.snapshot(
-      await storedValuesOf(page, context, rawCookies), measurementValuesOf(rawCookies, requestedHostname));
+      await storedValuesOf(page, context, rawCookies), measurementValuesOf(rawCookies, requestedHostname),
+      measurementProvidersOf(rawCookies, requestedHostname), rawCookies.some(({ name }) => /^(?:_pk_|mtm_|_mtm)/u.test(name)));
     const beforeChoiceStored = connections === undefined ? undefined : await readBeforeChoiceStored({
       page, cookies: rawCookies, siteHostname: requestedHostname,
-      classifier: createDefaultPublicAuditTrackerCatalogV2().classifier, recaptchaLoaded: connections.recaptchaLoaded(),
+      classifier: createDefaultPublicAuditTrackerCatalogV2().classifier, recaptchaLoaded: connections.recaptchaLoaded(), readAt: connections.moment(),
     });
     connections?.pause();
     // F0: lectura del panel antes de cualquier elección. Va antes de la medición sin cookies, que recarga la página.
@@ -782,6 +784,21 @@ function measurementValuesOf(
 }
 
 /** Valores de cookies y almacenamiento, solo en memoria, para reconocer los que viajan en una petición. */
+/** El proveedor de cada uno de esos valores. */
+function measurementProvidersOf(
+  cookies: readonly { name: string; domain: string; value: string }[],
+  siteHostname: string,
+): Map<string, string> {
+  const { classifier } = createDefaultPublicAuditTrackerCatalogV2();
+  const providers = new Map<string, string>();
+  for (const cookie of cookies) {
+    const found = classifier.classifyTrackerCookie(cookie.name, cookie.domain.replace(/^\./u, ""), siteHostname);
+    if (found.providerId === null) continue;
+    for (const value of measurementValuesOf([cookie], siteHostname).keys()) providers.set(value, found.providerId);
+  }
+  return providers;
+}
+
 async function storedValuesOf(
   page: Page,
   context: BrowserContext,
@@ -789,6 +806,5 @@ async function storedValuesOf(
 ): Promise<Set<string>> {
   // Sin lectura del almacenamiento quedan las cookies: nunca se afirma menos identificación de la observada.
   const storage = await readStoredIdentifierValues(page, context).catch(() => []);
-  return new Set([...cookies.map(({ value }) => value), ...storage]
-    .filter((value) => value.length >= MIN_IDENTIFIER_VALUE_LENGTH));
+  return new Set(storedIdentifierLeaves([...cookies.map(({ value }) => value), ...storage]));
 }

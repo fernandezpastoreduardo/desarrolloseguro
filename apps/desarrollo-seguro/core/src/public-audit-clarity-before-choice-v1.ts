@@ -48,16 +48,26 @@ export function publicAuditClarityRequestBeforeChoiceV1(evidence: readonly unkno
 export function clarityP5VerdictV1(
   clarity: PublicAuditPublishedClarityBeforeChoiceV1 | undefined,
   evidence: readonly unknown[],
+  covered: ReadonlySet<string> = new Set(),
 ): PublicAuditClarityP5VerdictV1 {
   const loads = clarity?.loads ?? [];
   const accredited = loads.length === CLEAN_LOADS_TO_DEDUCT &&
     loads.every(({ categories }) => categories?.length === PUBLIC_AUDIT_ATTEMPTED_CATEGORIES_V1.length);
   if (accredited) {
-    return clarity?.evidence === "stored" ? { status: "failed", deduction: P5_DEDUCTION }
+    return clarity?.evidence === "stored" ? clarityP5WithoutDoubleV1({ status: "failed", deduction: P5_DEDUCTION }, covered)
       : { status: "not_evaluated", deduction: 0, observation: "evidence_not_stored" };
   }
   const observed = loads.some(({ requestObserved }) => requestObserved) || publicAuditClarityRequestBeforeChoiceV1(evidence);
   return { status: observed ? "not_evaluated" : "not_applicable", deduction: 0 };
+}
+
+/** Si P1 ya puntúa a Clarity, el mismo hecho no resta otra vez en Privacidad. */
+export function clarityP5WithoutDoubleV1(
+  verdict: PublicAuditClarityP5VerdictV1,
+  covered: ReadonlySet<string>,
+): PublicAuditClarityP5VerdictV1 {
+  const scored = [...covered].some((key) => key === CLARITY_PROVIDER_ID || key === "clarity.ms" || key.endsWith(".clarity.ms"));
+  return scored && verdict.deduction > 0 ? { ...verdict, deduction: 0 } : verdict;
 }
 
 /** Ausente: ninguna clave. Presente: forma cerrada, con una o dos cargas y alguna petición observada. */

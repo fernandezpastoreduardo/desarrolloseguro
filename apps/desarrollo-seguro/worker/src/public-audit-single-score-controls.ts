@@ -3,6 +3,7 @@
  * se observó a «superado», «fallado», «no evaluado» o «no aplica», con su resta, y reúne los topes acreditados. No calcula
  * ninguna nota: eso es `assessPublicAuditSingleScoreV1` (core), que recibe directamente lo que devuelve este módulo.
  */
+import { clarityP5WithoutDoubleV1 } from "@desarrolloseguro/core/public-audit-clarity-before-choice-v1";
 import {
   beforeChoiceCoveredKeysV1,
   beforeChoiceVerdictsV1,
@@ -107,14 +108,15 @@ export function buildPublicAuditSingleScoreControls(
 ): PublicAuditSingleScoreInputV1 {
   const failedObservation = input.essentialObservation === "failed";
   const deductions = publicAuditSingleScoreRuleDeductionsV1(input.factGroups, input.rubricGroups, input);
+  const covered = beforeChoiceCoveredKeysV1(input.factGroups, input.rubricGroups, input.beforeChoice?.evidence ?? []);
   const verdicts = failedObservation ? new Map<PublicAuditSingleScoreControlIdV1, Verdict>() : new Map<PublicAuditSingleScoreControlIdV1, Verdict>([
     ...PRIVACY_LEGAL_CONTROL_IDS_V3.map((id) => [id, privacyLegalVerdict(id, input, deductions.get(id))] as const),
     ["L4", publicAuditSingleScoreFirstLayerVerdictV1({
       ...input, consentStageStatus: input.consentStage?.status, l2Failed: deductions.has("L2"),
     })],
-    ["P5", input.clarity],
-    ...Object.entries(beforeChoiceVerdictsV1(input.beforeChoice?.published, beforeChoiceCoveredKeysV1(
-      input.factGroups, input.rubricGroups, input.beforeChoice?.evidence ?? []))) as [PublicAuditSingleScoreControlIdV1, Verdict][],
+    ["P5", clarityP5WithoutDoubleV1(input.clarity, covered)],
+    ...Object.entries(beforeChoiceVerdictsV1(input.beforeChoice?.published, covered)) as
+      [PublicAuditSingleScoreControlIdV1, Verdict][],
     ...securityVerdicts(input),
     ["R1", performanceVerdict(input.performanceMeasurements)],
   ]);

@@ -95,7 +95,8 @@ function parseScoreForRubric(
       rubricVersion: rubric.rubricVersion,
       ...(rubric.rubricVersion === PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION
         ? {
-          clarity: clarityP5VerdictV1(clarity, report.evidence),
+          clarity: clarityP5VerdictV1(clarity, report.evidence,
+            beforeChoiceCoveredKeysV1(report.factGroups, rubric.groups, report.evidence)),
           beforeChoice: beforeChoiceVerdictsV1(parseOptionalPublishedBeforeChoiceV1(input).beforeChoiceConnections,
             beforeChoiceCoveredKeysV1(report.factGroups, rubric.groups, report.evidence)),
         } : {}),

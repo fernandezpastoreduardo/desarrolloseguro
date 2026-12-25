@@ -76,3 +76,27 @@ comprobarlo tras el despliegue, y el informe lo redacta como hecho sin resta. Si
 transacción entera falla y no hay informe. El registro de P6 y P7 usa las tablas de la migración 111 con la columna
 `control` (migración 112): mismo acceso, registro de consultas, detalle 90 días y resumen mientras exista el informe.
 Guarda categorías por carga, ni valores ni cuerpos.
+
+## Correcciones de la revisión previa a V4 (2026-12-25; regla: ante la duda no se resta)
+
+- **Identificador del sitio no es del visitante.** Un valor que se repite en las dos cargas limpias (contextos nuevos) no
+  identifica al visitante: se descarta, sea cual sea su nombre (`client_id` de Google Sign-In, `cid` de Maps). En
+  `accounts.google.com` y Maps no se cuentan `client_id`/`cid` ni se hereda finalidad.
+- **`stored_value`** exige además forma de identificador (UUID, hexadecimal o cifras largas, identificador con letras y
+  cifras). `accepted`, una resolución, un idioma o una URL no cuentan.
+- **Cabecera `Cookie` en el host propio:** la envía el navegador solo; no es un envío nuevo y no se lee. En terceros sí.
+- **Sin doble resta en Privacidad:** el envío que lleva el valor de una cookie de medición queda ligado a su proveedor:
+  P6 no resta si P1 ya puntúa a ese proveedor y P7 no resta por la misma cookie. P5 no resta si P1 ya puntúa a Clarity.
+  L1 y L3 son de Cumplimiento legal: se mantienen (dimensiones distintas).
+- **reCAPTCHA:** solo cuentan campos visibles de la vista. Si hay un botón o enlace visible de acceso, alta, contacto,
+  compra, búsqueda o que abre un diálogo, el análisis no lo ha mirado: `unknown`, no resta. La redacción «sin nada que
+  proteger» exige las dos cargas.
+- **Texto del envío completado:** solo menciona datos de navegación o del dispositivo si se observaron.
+- **Evidencia P6/P7:** nombres de campo, cookie o clave (nunca valores), momento desde la navegación y hora. Van solo al
+  registro cifrado; lo publicado no los lleva. Las huellas para comparar las dos cargas viven solo en memoria.
+- **Muestra de Clarity:** correos y tokens del título y de la ruta se recortan antes de guardar.
+- **reCAPTCHA (dictamen 53, punto 5; sustituye «con o sin cookie»):** resta si en las dos cargas no hay nada que proteger y
+  además guarda (cookie `_GRECAPTCHA` persistente o clave `_grecaptcha`) o envía un identificador.
+- **Medición anónima (dictamen 53, punto 9):** su literal solo con las cuatro condiciones: propia, sin identificadores,
+  sin cookies de Matomo y sin envío a terceros.
+- **Valores dentro de JSON guardado:** cuentan sueltos (p. ej. el `userId` de `___nrbi` en `sessionStorage` enviado).

@@ -66,8 +66,8 @@ export function buildClarityEvidenceRecord(input: {
     fieldNames,
     ids: { user: hashedId(envelope[5]), session: hashedId(envelope[6]) },
     sample: {
-      pageUrl: cleanUrl(envelope[11]) ?? cleanUrl(dimensions.get(1)),
-      title: bounded(dimensions.get(3), 120),
+      pageUrl: redactedUrl(cleanUrl(envelope[11]) ?? cleanUrl(dimensions.get(1))),
+      title: bounded(redactedText(dimensions.get(3)), 120),
       userAgent: bounded(dimensions.get(0), 200),
       eventTypes: eventTypes.slice(0, 20),
     },
@@ -222,4 +222,33 @@ function bounded(value: unknown, max: number): string | null {
 
 function list(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
+}
+
+/** Correos y códigos (tokens, identificadores) que un título o una ruta pueden llevar. */
+const EMAIL = /[^\s/@]+@[^\s/@]+\.[^\s/@.]+/gu;
+const CODE = /[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){2}|[A-Za-z0-9_-]{16,}/gu;
+
+function isCode(text: string): boolean {
+  if (text.startsWith("eyJ")) return true;
+  // Un título o un «slug» largo son palabras unidas por guiones; un código mezcla cifras y letras en un mismo tramo.
+  return text.split(/[-_.]/u).some((part) => part.length >= 12 && /\d/u.test(part) && /[A-Za-z]/u.test(part) || /\d{9,}/u.test(part));
+}
+
+function redactedText(value: string | undefined): string | undefined {
+  return value?.replace(EMAIL, "[recortado]").replace(CODE, (match) => (isCode(match) ? "[recortado]" : match));
+}
+
+function redactedUrl(value: string | null): string | null {
+  if (value === null) return null;
+  const url = new URL(value);
+  const path = url.pathname.split("/").map((segment) => {
+    let decoded = segment;
+    try {
+      decoded = decodeURIComponent(segment);
+    } catch {
+      // Segmento mal codificado: se examina tal cual.
+    }
+    return decoded.includes("@") || (decoded.match(CODE) ?? []).some(isCode) ? "recortado" : segment;
+  }).join("/");
+  return `${url.origin}${path}`.slice(0, 200);
 }

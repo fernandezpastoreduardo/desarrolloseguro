@@ -11,7 +11,7 @@ import {
 import type { PublicAuditPublishedClarityBeforeChoiceV1 } from "@desarrolloseguro/core/public-audit-clarity-before-choice-v1";
 import type { PublicAuditClarityEvidenceItem, PublicAuditClarityEvidenceSealer } from "./public-audit-clarity-evidence-seal.js";
 import { recordBeforeChoiceEvidence } from "./public-audit-v2-before-choice-evidence.js";
-import { beforeChoiceOfLoads } from "./public-audit-v2-before-choice-loads.js";
+import { beforeChoiceOfLoads, beforeChoiceTracesOfLoads } from "./public-audit-v2-before-choice-loads.js";
 import { clarityBeforeChoiceOfLoads } from "./public-audit-v2-clarity-loads.js";
 import { markPublicAuditV2TransparencyWithoutMechanism } from "./public-audit-v2-transparency-reading.js";
 import { randomUUID } from "node:crypto";
@@ -375,6 +375,7 @@ async function observeConsentStage(
       ({ load: index === 0 ? 1 as const : 2 as const, sequence: sequence + 1, detail })));
   const { clarityBeforeChoice, beforeChoiceConnections, evidenceItems: clarityEvidence } = recordBeforeChoiceEvidence({
     seal: dependencies.sealClarityEvidence, clarity: observedClarity, clarityItems, connections: observedConnections,
+    traces: beforeChoiceTracesOfLoads(consentLoads.loads.map(({ browser }) => browser)),
     observedAt: new Date().toISOString(),
   });
   if (dependencies.readCookiePolicy === undefined) {

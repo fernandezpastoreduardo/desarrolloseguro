@@ -1,13 +1,17 @@
-/** Bloque «Tratamiento previo a la elección» (dictámenes 49 y 52). Literal textual del intento bloqueado, dictamen 52. */
+/** Bloque «Tratamiento previo a la elección» (dictámenes 49, 52 y 53). */
 import type { PublicAuditAttemptedCategoryV1 } from "@desarrolloseguro/core";
 
 export const CLARITY_BEFORE_CHOICE_TITLE = "Tratamiento previo a la elección";
 
-/** `{datos}` son las categorías leídas en el envío abortado; nunca valores. */
+/** `{datos}` son las categorías leídas en el envío abortado; nunca valores. Literales del dictamen 53, punto 6. */
 export function clarityAttemptFact(categories: readonly PublicAuditAttemptedCategoryV1[]): string {
-  return "Antes de cualquier interacción, la página generó una petición dirigida a Microsoft Clarity que contenía "
-    + `${observedData(categories)}. El análisis bloqueó la comunicación antes de su entrega. Este resultado acredita un `
-    + "intento de transmisión, pero no confirma la recepción efectiva por el tercero en esta observación.";
+  if (categories.length === 0) {
+    return "Antes de cualquier interacción, la página intentó enviar una petición a Microsoft Clarity. El análisis bloqueó "
+      + "el envío y no pudo determinar su contenido. Este hecho no acredita que Microsoft recibiera datos.";
+  }
+  return "Antes de cualquier interacción con la web o con su aviso de consentimiento, la página intentó enviar a Microsoft "
+    + `Clarity ${observedData(categories)}. El análisis bloqueó el envío antes de que llegara al destinatario. Este hecho `
+    + "no acredita que Microsoft recibiera esos datos.";
 }
 
 function observedData(categories: readonly PublicAuditAttemptedCategoryV1[]): string {
@@ -20,8 +24,7 @@ function observedData(categories: readonly PublicAuditAttemptedCategoryV1[]): st
     found.has("page_content") ? "contenido o estructura de la página" : null,
     found.has("user_session_ids") ? "identificadores de usuario y sesión" : null,
   ].filter((part): part is string => part !== null);
-  const last = parts.pop();
-  if (last === undefined) return "datos que el análisis no pudo determinar";
+  const last = parts.pop()!;
   return parts.length === 0 ? last : `${parts.join(", ")} ${last.startsWith("i") ? "e" : "y"} ${last}`;
 }
 

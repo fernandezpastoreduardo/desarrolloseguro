@@ -24,13 +24,29 @@ describe("bloque de comunicaciones anteriores a la elección", () => {
     expect(model?.unstored).toBe(false);
   });
 
-  it("reCAPTCHA sin nada que proteger usa el texto de la corrección, con o sin cookie", () => {
-    const model = selectBeforeChoiceConnections(report([{ rows: [], stored: [],
-      recaptcha: { persistentCookie: false, protectedAction: "absent" } }]));
+  it("reCAPTCHA sin nada que proteger usa el texto de la corrección cuando guarda un identificador", () => {
+    const load = { rows: [], stored: [], recaptcha: { persistentCookie: true, protectedAction: "absent" } };
+    const model = selectBeforeChoiceConnections(report([load, load]));
 
     expect(model?.findings).toEqual([
-      "Antes de cualquier interacción, se cargó reCAPTCHA. En la vista analizada no había ningún formulario ni acción que requiriera esa protección.",
+      "Antes de cualquier interacción, se cargó reCAPTCHA y se observó una cookie persistente. En la vista analizada no había ningún formulario ni acción que requiriera esa protección.",
     ]);
+  });
+
+  it("un envío sin datos de navegación no los afirma", () => {
+    const model = selectBeforeChoiceConnections(report([{ stored: [], rows: [
+      { ...row("www.google-analytics.com", "google-analytics", "analytics", ["user"]), outcome: "completed", data: [] },
+      { ...row("x.example.net", null, null, ["user"]), data: [] },
+    ] }]));
+
+    expect([...model!.findings, ...model!.observed].join(" ")).not.toContain("datos de navegación");
+  });
+
+  it("reCAPTCHA sin mirar en una de las dos cargas no afirma que no hubiera nada que proteger", () => {
+    const load = (protectedAction: string) => ({ rows: [], stored: [], recaptcha: { persistentCookie: false, protectedAction } });
+    const model = selectBeforeChoiceConnections(report([load("absent"), load("unknown")]));
+
+    expect(model?.findings).toEqual([]);
   });
 
   it("un informe anterior no lleva el bloque", () => {

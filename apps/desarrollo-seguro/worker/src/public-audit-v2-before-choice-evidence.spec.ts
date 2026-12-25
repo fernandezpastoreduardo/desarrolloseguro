@@ -24,6 +24,24 @@ describe("sin evidencia guardada no se resta", () => {
       .toMatchObject({ rows: [{ hostname: "www.google-analytics.com" }] });
   });
 
+  it("el registro lleva los nombres de campo y de cookie, el momento y la hora, y lo publicado no", () => {
+    const seal = createClarityEvidenceSealer(key);
+    const at = { requestedAt: "2026-12-25T09:59:58.000Z", elapsedMs: 420 };
+    const traces = [0, 1].map(() => ({
+      rows: [{ ...at, fields: ["cid"], values: [] }],
+      stored: { ...at, names: [{ providerId: "google-analytics", name: "_ga", storage: "cookie" as const }] },
+    }));
+    const published = { version: 1 as const, loads: connections.loads.map((load) => ({ ...load,
+      stored: [{ providerId: "google-analytics", provider: "Google Analytics", purpose: "analytics" as const }] })) };
+    const result = recordBeforeChoiceEvidence({ ...input, connections: published, traces, seal });
+    const sealed = seal({ runId: "11111111-1111-4111-8111-111111111111", result: "failed" }, result.evidenceItems);
+    const open = (index: number) => openClarityEvidence(key, "11111111-1111-4111-8111-111111111111", sealed[index]!);
+
+    expect(open(0)).toMatchObject({ rows: [{ fields: ["cid"], requestedAt: at.requestedAt, elapsedMs: 420 }] });
+    expect(open(1)).toMatchObject({ names: [{ name: "_ga", storage: "cookie" }], readAt: at.requestedAt, elapsedMs: 420 });
+    expect(JSON.stringify(result.beforeChoiceConnections)).not.toContain("_ga");
+  });
+
   it.each([
     ["sin clave", undefined],
     ["con fallo al cifrar", () => { throw new Error("x"); }],
