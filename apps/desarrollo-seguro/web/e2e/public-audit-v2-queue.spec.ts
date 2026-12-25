@@ -54,6 +54,7 @@ for (const viewport of SCREENS) {
     await page.clock.runFor(5_000);
     await expect(page.getByRole("heading", { level: 2, name: "Esperando turno" })).toHaveCount(0);
     await expect(page.locator("[aria-current='step']").first()).toBeVisible();
+    await expect(page.locator(".ds-progress__layout")).toHaveAttribute("data-after-queue", "true");
     expect(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
     await page.screenshot({ path: test.info().outputPath(`cola-${viewport.width}-en-marcha.png`) });
     await context.close();
