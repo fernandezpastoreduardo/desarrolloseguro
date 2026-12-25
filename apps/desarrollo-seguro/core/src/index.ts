@@ -26,6 +26,7 @@ export * from "./public-audit-luna-vision-measurement-parser-v1.js";
 export * from "./public-audit-luna-vision-evidence-v1.js";
 export * from "./public-audit-luna-vision-evidence-parser-v1.js";
 export * from "./security-header-evidence.js";
+export * from "./public-audit-header-presence-v1.js";
 export * from "./domain-ethics-score.js";
 export * from "./global-score.js";
 export * from "./privacy-score.js";

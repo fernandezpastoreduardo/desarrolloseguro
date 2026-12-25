@@ -1,4 +1,8 @@
 import { normalizePublicAuditHostname as normalizeHostname } from "./hostname-policy.js";
+import {
+  isPublicAuditHeaderPresenceV1, pickPublicAuditHeaderPresenceV1, PUBLIC_AUDIT_HEADER_PRESENCE_KEYS_V1,
+  type PublicAuditHeaderPresenceV1,
+} from "./public-audit-header-presence-v1.js";
 import { presentObsoleteProtocolFieldsV1 } from "./public-audit-tls-obsolete-protocols-v1.js";
 import {
   PUBLIC_AUDIT_HEADERS_OBSERVATION_CAUSES_V2,
@@ -141,7 +145,7 @@ export type PublicAuditDeterministicEvidenceV1 =
       frameProtection: boolean;
       referrerPolicy: boolean;
       csp: boolean;
-    })
+    } & Partial<PublicAuditHeaderPresenceV1>)
   /**
    * Respuesta de la portada por `http://` (hallazgo B). Es un hecho de transporte autocontenido: no pertenece a la
    * captura de navegación, así que no lleva `branch` y su validez la fija su propio parser.
@@ -473,7 +477,9 @@ function parseHeadersEvidence(
   baseKeys: readonly string[],
   context: ParsedContext,
 ): PublicAuditDeterministicEvidenceV1 {
-  if (!hasExactKeys(input, [...baseKeys, "requestSequence", "statusCode", "hsts", "nosniff", "frameProtection", "referrerPolicy", "csp"]) ||
+  const presenceKeys = PUBLIC_AUDIT_HEADER_PRESENCE_KEYS_V1.filter((key) => Object.hasOwn(input, key));
+  if (presenceKeys.length !== 0 && (presenceKeys.length !== 4 || !isPublicAuditHeaderPresenceV1(input))) invalid();
+  if (!hasExactKeys(input, [...baseKeys, "requestSequence", "statusCode", "hsts", "nosniff", "frameProtection", "referrerPolicy", "csp", ...presenceKeys]) ||
       !isIntegerInRange(input.requestSequence, 1, 400) || !isIntegerInRange(input.statusCode, 100, 599) ||
       [input.hsts, input.nosniff, input.frameProtection, input.referrerPolicy, input.csp]
         .some((value) => typeof value !== "boolean")) invalid();
@@ -483,7 +489,8 @@ function parseHeadersEvidence(
     candidate.scheme === "https" && candidate.isMainDocument && candidate.securityHeaders !== null &&
     candidate.securityHeaders.hsts === input.hsts && candidate.securityHeaders.nosniff === input.nosniff &&
     candidate.securityHeaders.frameProtection === input.frameProtection &&
-    candidate.securityHeaders.referrerPolicy === input.referrerPolicy && candidate.securityHeaders.csp === input.csp);
+    candidate.securityHeaders.referrerPolicy === input.referrerPolicy && candidate.securityHeaders.csp === input.csp &&
+    PUBLIC_AUDIT_HEADER_PRESENCE_KEYS_V1.every((key) => candidate.securityHeaders?.[key] === (presenceKeys.includes(key) ? input[key] : undefined)));
   if (!event) invalid();
   return {
     evidenceRef: input.evidenceRef as string,
@@ -500,6 +507,7 @@ function parseHeadersEvidence(
     frameProtection: input.frameProtection as boolean,
     referrerPolicy: input.referrerPolicy as boolean,
     csp: input.csp as boolean,
+    ...pickPublicAuditHeaderPresenceV1(input),
   };
 }
 
@@ -644,7 +652,7 @@ function indexEvidence(evidence: PublicAuditDeterministicEvidenceV1[]): Map<stri
 function captureFacts(context: ParsedContext): {
   dns: Array<{ branch: PublicAuditCaptureBranchV2; phase: PublicAuditMeasurementPhaseV1; checkpoint: PublicAuditCaptureCheckpointV2; hostname: string; observedAt: string; status: string; aRecordCount: number | null; aaaaRecordCount: number | null; addressClass: string; authorization: string }>;
   tls: Array<{ branch: PublicAuditCaptureBranchV2; phase: PublicAuditMeasurementPhaseV1; checkpoint: PublicAuditCaptureCheckpointV2; hostname: string; observedAt: string; protocol: string | null; certificate: string; hostnameMatch: string; tls10Accepted?: boolean; tls11Accepted?: boolean }>;
-  network: Array<{ branch: PublicAuditCaptureBranchV2; phase: PublicAuditMeasurementPhaseV1; responsePhase: PublicAuditCaptureDeterministicFactsV2["branches"][number]["phases"][number]["events"][number]["responsePhase"]; checkpoint: PublicAuditCaptureCheckpointV2; hostname: string; observedAt: string; sequence: number; documentSequence: number | null; scheme: string; resourceType: string; outcome: string; statusCode: number | null; isMainDocument: boolean; redirect: { toHostname: string; toScheme: string; followed: boolean } | null; securityHeaders: { hsts: boolean; nosniff: boolean; frameProtection: boolean; referrerPolicy: boolean; csp: boolean } | null }>;
+  network: Array<{ branch: PublicAuditCaptureBranchV2; phase: PublicAuditMeasurementPhaseV1; responsePhase: PublicAuditCaptureDeterministicFactsV2["branches"][number]["phases"][number]["events"][number]["responsePhase"]; checkpoint: PublicAuditCaptureCheckpointV2; hostname: string; observedAt: string; sequence: number; documentSequence: number | null; scheme: string; resourceType: string; outcome: string; statusCode: number | null; isMainDocument: boolean; redirect: { toHostname: string; toScheme: string; followed: boolean } | null; securityHeaders: ({ hsts: boolean; nosniff: boolean; frameProtection: boolean; referrerPolicy: boolean; csp: boolean } & Partial<PublicAuditHeaderPresenceV1>) | null }>;
 } {
   const dns: ReturnType<typeof captureFacts>["dns"] = [];
   const tls: ReturnType<typeof captureFacts>["tls"] = [];

@@ -78,3 +78,7 @@ Una cookie no reconocida no se evalúa ni penaliza. Sin ninguna reconocida, C6 s
 definitiva. Las restas no cambian (Secure 5, HttpOnly 3, SameSite 3, techo 15). El texto por atributo ausente está en
 `SESSION_COOKIE_ADVICE_V1`. Pendiente: hallazgos publicados por cookie (aún no existen) y CSP/HSTS/Referrer en tres estados,
 mismo sitio con dominio registrable y host/estado en las cabeceras.
+
+## Cookies de sesión en la explicación de la nota (2026-12-25)
+
+Bajo la fila «Seguridad» el informe lista las cookies de sesión reconocidas (catálogo de C6) a las que les falta algún atributo: qué cookie (nombre y tecnología), qué atributo falta y qué hacer, con el literal de `SESSION_COOKIE_ADVICE_V1`. Se calcula en el cliente con `adviseSessionCookiesV1` (core), a partir de las cookies publicadas antes de elegir y con el mismo criterio que C6; no cambia la nota ni el contrato publicado. Sin carencias no se pinta nada. Encabezado provisional: «Cookies de sesión que mejorar en la nota de Seguridad».

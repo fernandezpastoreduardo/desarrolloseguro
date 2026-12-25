@@ -186,7 +186,7 @@ describe("ThirdPartyRequestTracker: bytes de cargas auxiliares", () => {
 describe("ThirdPartyRequestTracker: entradas no contables y bloqueos", () => {
   // Host propio válido: «audited.example» es sufijo reservado y el normalizador lo rechaza, así que no sirve aquí.
   const OWN_HOST = "scan-fixture.example.net";
-  const CDN_HOST = `cdn.${OWN_HOST}`;
+  const CDN_HOST = "redirect-target.example.org";
   const setupOwn = () => {
     const page = new FakePage();
     const counter: DiscardCounter = { discardedEntries: 0, unreadEntries: 0 };
@@ -259,5 +259,15 @@ describe("ThirdPartyRequestTracker: entradas no contables y bloqueos", () => {
     tracker.adoptFinalHostname("https://static.hotjar.com/after-redirect");
     expect(tracker.entries()).toEqual([]);
     expect(counter.discardedEntries).toBe(1);
+  });
+});
+
+describe("ThirdPartyRequestTracker: mismo sitio", () => {
+  it("does not list www. or subdomains of the requested site, and keeps real third parties", () => {
+    const { page, tracker } = setup();
+    emitExchange(page, `https://www.${HOST}/a.js`, 200);
+    emitExchange(page, `https://cdnstatic.${HOST}/b.css`, 200);
+    emitExchange(page, "https://static.hotjar.com/c", 200);
+    expect(tracker.entries().map((e) => e.hostname)).toEqual(["static.hotjar.com"]);
   });
 });

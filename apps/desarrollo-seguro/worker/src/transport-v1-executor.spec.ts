@@ -332,7 +332,10 @@ describe("TransportV1 executors", () => {
       observeTls: async () => ({ evidence: { protocol: "TLSv1.3", certificateValid: true, hostnameMatches: true }, requestsCount: 1, bytesCount: 1 }),
       observeHttp: async () => ({ evidence: { statusCode: 200, redirectedToHttps: true, finalScheme: "https" }, requestsCount: 1, bytesCount: 1 }),
       observeHeaders: async () => ({
-        evidence: { finalScheme: "https", hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: true },
+        evidence: {
+          finalScheme: "https", hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: true,
+          headersResponseHostname: "www.example.net", headersResponseStatusCode: 200,
+        },
         requestsCount: 1, bytesCount: 1, ...(hstsPolicy === undefined ? {} : { hstsPolicy }),
       }),
     });
@@ -343,6 +346,11 @@ describe("TransportV1 executors", () => {
     expect(withPolicy.transportHsts).toEqual(policy);
     expect(without).not.toHaveProperty("transportHsts");
     expect(withPolicy.checks.find(({ controlId }) => controlId === "DS-HDR-01")?.evidence).not.toHaveProperty("hstsPolicy");
+    // El origen de la respuesta es solo para V2: el saneado V1 no lo ve y el control sigue siendo válido.
+    const headersEvidence = withPolicy.checks.find(({ controlId }) => controlId === "DS-HDR-01")?.evidence;
+    expect(headersEvidence).not.toHaveProperty("headersResponseHostname");
+    expect(headersEvidence).not.toHaveProperty("headersResponseStatusCode");
+    expect(headersEvidence).toMatchObject({ hsts: true, csp: true });
   });
 
   it("parses transportHsts on the transport-v1 wire only in its strict shape", async () => {

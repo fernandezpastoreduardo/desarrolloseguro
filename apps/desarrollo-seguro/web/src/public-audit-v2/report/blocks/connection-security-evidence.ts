@@ -1,3 +1,5 @@
+import { SECURITY_HEADER_STATE_COPY } from "../../copy/security-header-state-copy.js";
+import { securityHeaderState } from "./security-header-state.js";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 
 type MeasurementEvidence = PublicAuditPublishedReportV2["deterministicMeasurements"]["evidence"][number];
@@ -20,6 +22,8 @@ const BRANCH = { reject: "rama de rechazo", accept_withdraw: "rama de aceptació
 const CHECKPOINT = { initial: "carga inicial", after_action: "después de la acción", after_reload: "después de recargar" } as const;
 
 const presence = (value: boolean): string => (value ? "presente" : "ausente");
+const headerState = (applicable: boolean, present: boolean | undefined): string =>
+  SECURITY_HEADER_STATE_COPY.states[securityHeaderState(applicable, present)];
 
 /** Descripción técnica de una evidencia determinista: aquí sí van los códigos (A, AAAA, HTTP, nombres de cabecera). */
 export function describeControlEvidence(evidence: ControlEvidence): string {
@@ -32,7 +36,7 @@ export function describeControlEvidence(evidence: ControlEvidence): string {
     case "http":
       return `${host}; HTTP ${evidence.statusCode ?? "sin respuesta"}; ${TRANSITION[evidence.transition]}.`;
     case "headers":
-      return `${host}; HTTP ${evidence.statusCode}; Strict-Transport-Security ${presence(evidence.hsts)}, X-Content-Type-Options nosniff ${presence(evidence.nosniff)}, protección de marcos ${presence(evidence.frameProtection)}, Referrer-Policy ${presence(evidence.referrerPolicy)}, Content-Security-Policy ${presence(evidence.csp)}.`;
+      return `${host}; HTTP ${evidence.statusCode}; Strict-Transport-Security ${headerState(evidence.hsts, evidence.hstsPresent)}, X-Content-Type-Options nosniff ${presence(evidence.nosniff)}, protección de marcos ${presence(evidence.frameProtection)}, Referrer-Policy ${headerState(evidence.referrerPolicy, evidence.referrerPolicyPresent)}, Content-Security-Policy ${headerState(evidence.csp, evidence.cspPresent)}${evidence.cspPresent && !evidence.csp && evidence.cspDirectives ? ` (directivas: ${evidence.cspDirectives.split(",").join(", ")})` : ""}.`;
   }
 }
 

@@ -5,6 +5,7 @@ import {
 import type { PublicAuditPublishedLegalConsequenceV1 } from "./public-audit-published-report-legal-v1.js";
 import { PUBLIC_AUDIT_HEADERS_OBSERVATION_CAUSES_V2 } from "./public-audit-observation-causes-v2.js";
 import { parsePublicAuditDiagnosticsV1, type PublicAuditDiagnosticsV1 } from "./public-audit-diagnostics-v1.js";
+import { isPublicAuditHeaderPresenceV1, PUBLIC_AUDIT_HEADER_PRESENCE_KEYS_V1 } from "./public-audit-header-presence-v1.js";
 import { PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOL_FIELDS_V1 } from "./public-audit-tls-obsolete-protocols-v1.js";
 import {
   PUBLIC_AUDIT_TRANSPORT_HTTP_HOMEPAGE_KIND_V2,
@@ -813,9 +814,11 @@ function validateMeasurementEvidence(row: Record<string, unknown>): void {
     third_party_request: ["resourceType", "statusCode", "outcome", "hasIdentifierParam", "recognition"],
   };
   const keys = typeKeys[String(row.kind)];
-  const optionalKeys = row.kind === "tls" ? [...PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOL_FIELDS_V1] : [];
+  const optionalKeys = row.kind === "tls" ? [...PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOL_FIELDS_V1]
+    : row.kind === "headers" ? [...PUBLIC_AUDIT_HEADER_PRESENCE_KEYS_V1] : [];
   if (!keys || !hasExactKeys(row, [...base, ...keys], optionalKeys) || !["reject", "accept_withdraw"].includes(String(row.branch)) ||
-      optionalKeys.some((key) => Object.hasOwn(row, key) && typeof row[key] !== "boolean") ||
+      row.kind === "tls" && optionalKeys.some((key) => Object.hasOwn(row, key) && typeof row[key] !== "boolean") ||
+      row.kind === "headers" && optionalKeys.some((key) => Object.hasOwn(row, key)) && !isPublicAuditHeaderPresenceV1(row) ||
       !["initial", "after_action", "after_reload"].includes(String(row.checkpoint))) invalid();
   if (PUBLISHED_BROWSER_KINDS.includes(String(row.kind))) {
     validatePublishedBrowserRow(row);

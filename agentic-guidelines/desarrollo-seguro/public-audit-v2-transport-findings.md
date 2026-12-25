@@ -28,6 +28,7 @@ Dos hallazgos técnicos acreditados del informe V2 que nacen de la medición de 
 ### Medición
 
 - `DS-TLS-01` gana dos campos booleanos, `tls10Accepted` y `tls11Accepted`, que solo existen cuando el perfil `transport-v1` pide la sonda de versiones. `true` = el handshake HTTPS con esa versión se completó; `false` = el servidor la rechazó (`tls_handshake_failed`); ausente = no medido (error propio, timeout, presupuesto).
+- Alcance: `tls10Accepted`, `tls11Accepted`, `certificateFailureReason` (en `DS-TLS-01`) y `upgradeStatusCode` (en `DS-HTTP-01`) son exclusivos de la auditoría V2. El saneado los descarta en cualquier otro perfil y el escritor de informes no los guarda nunca (tampoco con `transport-v1`): la guarda SQL de `ds_check_results` no los admite y el escaneo clásico fallaba con `scan_evidence_not_allowlisted`.
 - Para `transport-v1` la opción `probeTlsVersions` pasa a `true`. Los perfiles `domain-v1…v5` no cambian.
 - La sonda de versiones prueba las cuatro versiones (TLS 1.0 a 1.3) reutilizando `TLS_VERSION_PROBES`. Cuatro peticiones extra están dentro del presupuesto de 24 peticiones por análisis; el informe debe comprobarlo.
 - Si el presupuesto se agota durante las sondas, `DS-TLS-01` queda no disponible. Es el comportamiento actual del presupuesto y no se cambia.

@@ -1,3 +1,4 @@
+import { SESSION_COOKIE_ADVICE_V1 } from "@desarrolloseguro/core/public-audit-recognized-session-cookies-v1";
 import { PROVISIONAL_UNAVAILABLE_TEXT_V1 } from "@desarrolloseguro/core/public-audit-security-dimension-v1";
 import { DIMENSION_SUMMARY_COPY } from "../../copy/dimension-summary-copy.js";
 import { SCORE_V3_COPY, scoreCoverageSentence } from "../../copy/score-v3-copy.js";
@@ -14,6 +15,7 @@ export function SecurityDimensionRow({ item, state }: { item: DimensionSummaryIt
       {state.kind === "measured"
         ? <MeasuredSecurity name={item.name} state={state} />
         : <UnscoredSecurity state={state} />}
+      <SessionCookieAdvice advice={state.cookieAdvice ?? []} />
     </li>
   );
 }
@@ -50,5 +52,23 @@ function UnscoredSecurity({ state }: { state: Exclude<SecurityCardState, { kind:
         ? <>{" "}<span className="ds-dimension-summary__note">{PROVISIONAL_UNAVAILABLE_TEXT_V1}</span></>
         : null}
     </>
+  );
+}
+
+/** Qué cookie de sesión, qué atributo le falta y qué hacer. Sin carencias no se pinta nada. */
+function SessionCookieAdvice({ advice }: { advice: NonNullable<SecurityCardState["cookieAdvice"]> }) {
+  if (advice.length === 0) return null;
+  return (
+    <div className="ds-dimension-summary__advice">
+      <p className="ds-dimension-summary__advice-heading">{SECURITY_DIMENSION_COPY.cookieAdviceHeading}</p>
+      <ul>
+        {advice.map((cookie) => (
+          <li key={cookie.name}>
+            <strong>{cookie.name}</strong> ({cookie.technology})
+            <ul>{cookie.missing.map((attribute) => <li key={attribute}>{SESSION_COOKIE_ADVICE_V1[attribute]}</li>)}</ul>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
