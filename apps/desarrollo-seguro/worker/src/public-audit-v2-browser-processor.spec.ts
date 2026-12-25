@@ -13,7 +13,7 @@ import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-
 import type { PublicAuditV2BrowserObserveOptions } from "./public-audit-v2-browser-coordinator-client.js";
 import { PublicAuditV2ProgressSequenceError } from "./public-audit-v2-progress-sequence.js";
 import { createPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
-import type { PublicAuditProcessorClaimV2 } from "./public-audit-worker-loop-v2.js";
+import { parseProcessorResult, type PublicAuditProcessorClaimV2 } from "./public-audit-worker-loop-v2.js";
 import { networkRunner, withNetworkPhases } from "./public-audit-v2-network-runner-fixtures.js";
 
 const CLAIM: PublicAuditProcessorClaimV2 = {
@@ -114,6 +114,7 @@ const NO_NOTICE_CONSENT = {
   consentStage: true as const,
   readCookiePolicy: async () => ({ status: "not_read", reason: "not_found" }),
 };
+const ACTIVE_F0 = { status: "measured" as const, options: [{ semantics: "direct" as const, state: "active" as const }] };
 
 describe("createPublicAuditV2BrowserProcessor", () => {
   it("publishes the accredited legal violation of a curated analytics cookie seen before any choice", async () => {
@@ -301,6 +302,72 @@ describe("createPublicAuditV2BrowserProcessor internal diagnosis (W6)", () => {
     if (result.outcome !== "incomplete") throw new Error("expected incomplete");
     expect(result).toMatchObject({ browserDiagnostic: { codes: [...codes] } });
     expect(publishedArtifacts(result)).not.toContain("proxy_stats_unavailable");
+  });
+
+  describe("observation without proxy statistics", () => {
+    // El proxy no confirmó que no cortara la carga (presupuesto): los hechos vistos valen; las ausencias, no.
+    const unverified = (changes: Partial<PublicAuditV2BrowserObservation> = {}) =>
+      observed({ pageLoad: "incomplete", egressUnverified: true, ...changes });
+    const claim = { ...CLAIM, analysisId: CLAIM.jobId };
+
+    it("keeps the report and its accredited facts, says what was not verified and passes the worker parser", async () => {
+      const { instance } = processor({ ...NO_NOTICE_CONSENT, observe: async () => unverified({ cookies: [analyticsCookie], consentStageCapture: NO_NOTICE_CAPTURE }) });
+
+      const result = await instance.execute(claim, signal());
+
+      if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+      expect(result).toMatchObject({ browserDiagnostic: { codes: ["proxy_stats_unavailable"] } });
+      const report = result.report as { findings: Array<Record<string, unknown>>; timeline: unknown[]; score: { state: string } };
+      expect(report.findings).toContainEqual(expect.objectContaining({ findingCode: "tracking_storage_before_choice" }));
+      expect(report.timeline).toContainEqual(expect.objectContaining({ stage: "capture", causeCode: "capture_observation_incomplete" }));
+      expect(report.score.state).toBe("not_evaluable");
+      expect(JSON.stringify(result.captureFacts)).toContain('"browserLoadComplete":false');
+      expect(publishedArtifacts(result)).not.toContain("proxy_stats_unavailable");
+      expect(parseProcessorResult(result, claim)).not.toBeNull();
+    });
+
+    it("never concludes that there is no reject control", async () => {
+      const { instance } = processor({
+        afterReject: true, observe: async () => unverified({ afterReject: { status: "control_not_found" } }),
+      });
+
+      const result = await instance.execute(claim, signal());
+
+      if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+      expect(result.browserDiagnostic?.codes).toEqual(expect.arrayContaining(["after_reject_control_not_found", "proxy_stats_unavailable"]));
+      expect(result.report).toMatchObject({ timeline: expect.arrayContaining([expect.objectContaining({
+        stage: "capture", causeCode: "capture_observation_incomplete",
+      })]) });
+      expect(parseProcessorResult(result, claim)).not.toBeNull();
+    });
+
+    it("does not publish the reading of the legitimate interest options", async () => {
+      const { instance } = processor({
+        legitimateInterestOptions: true, observe: async () => unverified({ legitimateInterestOptions: ACTIVE_F0 }),
+      });
+
+      const result = await instance.execute(claim, signal());
+
+      if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+      expect(result.report).not.toHaveProperty("legitimateInterestOptions");
+    });
+
+    it("leaves the consent stage undecided", async () => {
+      const capture = {
+        snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document" as const, nodes: [] }] },
+        controlNodes: [],
+      };
+      const readCookiePolicy = vi.fn(async () => { throw new Error("not_needed"); });
+      const { instance } = processor({ consentStage: true, readCookiePolicy, observe: async () => unverified({
+        consentStageCapture: capture,
+      }) });
+
+      const result = await instance.execute(claim, signal());
+
+      if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+      expect(result.consentDiagnosis?.decision).toMatchObject({ status: "indeterminate", motive: "page_load_incomplete" });
+      expect(parseProcessorResult(result, claim)).not.toBeNull();
+    });
   });
 
   it("keeps the contract violation of the coordinator response and its issues, without the response content", async () => {
@@ -503,7 +570,6 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
   });
 
   describe("opciones de interés legítimo (pieza A)", () => {
-    const ACTIVE_F0 = { status: "measured" as const, options: [{ semantics: "direct" as const, state: "active" as const }] };
     const INACTIVE_F0 = { status: "measured" as const, options: [{ semantics: "direct" as const, state: "inactive" as const }] };
     const reportOf = (result: unknown) => (result as { report: Record<string, unknown> }).report;
 

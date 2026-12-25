@@ -323,10 +323,30 @@ describe("runPublicAuditV2BrowserObservation", () => {
     expect(removals()).toHaveLength(3);
   });
 
-  it("fails closed when the proxy statistics are unavailable", async () => {
+  // Regla: sin estadísticas del proxy, lo que el navegador observó no se tira; nada que dependa de ellas se da por bueno.
+  it("keeps the observation, marked as not egress verified, when the proxy statistics are unavailable", async () => {
     behavior.proxyStatsLine = false;
 
+    const result = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal);
+
+    expect(result).toEqual({ ...observation, pageLoad: "incomplete", egressUnverified: true });
+    expect(removals()).toHaveLength(3);
+  });
+
+  it("still reports the browser failure when the proxy statistics are also unavailable", async () => {
+    behavior.proxyStatsLine = false;
+    behavior.browserOutput = serializePublicAuditV2BrowserRunFailure(["budget_unsupported"]);
+
     const error = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal).catch((caught: unknown) => caught);
+
+    expect((error as PublicAuditV2BrowserRunFailedError).codes).toEqual(["budget_unsupported"]);
+  });
+
+  it("does not accept performance rows without the proxy statistics", async () => {
+    behavior.proxyStatsLine = false;
+
+    const error = await runPublicAuditV2BrowserObservation(OPTIONS, performanceInput(), new AbortController().signal)
+      .catch((caught: unknown) => caught);
 
     expect((error as PublicAuditV2BrowserRunFailedError).codes).toEqual(["proxy_stats_unavailable"]);
     expect(removals()).toHaveLength(3);

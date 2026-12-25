@@ -19,6 +19,7 @@ import type {
 } from "./public-audit-v2-browser-observation-types.js";
 import {
   diagnoseBrowserFailure,
+  diagnoseEgressUnverified,
   diagnoseAcceptWithdrawNotAttempted,
   diagnoseAfterRejectNotApplied,
   diagnoseBrowserObservationError,
@@ -526,10 +527,15 @@ async function withBrowserObservation(
   }
   const browser = annotateBrowserObservationWithRecognition(observation, claim.hostname, dependencies.catalog);
   // Solo con la bandera encendida: con ella apagada el informe no cambia aunque la observación trajera una lectura.
-  const legitimateInterestOptions = dependencies.legitimateInterestOptions === true
+  const egressUnverified = observation.egressUnverified === true;
+  // Sin las estadísticas del proxy la lectura del panel no consta completa: no se publica.
+  const legitimateInterestOptions = dependencies.legitimateInterestOptions === true && !egressUnverified
     ? publishedLegitimateInterestFactOf(observation)
     : undefined;
   const liCapture = legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions };
+  // Lo visto entra en el informe; el diagnóstico y la causa de captura dicen que la carga no se pudo comprobar.
+  const unverified = egressUnverified
+    ? { captureCauseCode: "capture_observation_incomplete" as const, diagnostic: diagnoseEgressUnverified() } : undefined;
   const afterReject = observation.afterReject;
   // Solo una lectura `applied` entra en el informe; cualquier otro estado deja la fase rejected sin alcanzar.
   if (afterReject?.status === "applied") {
@@ -538,8 +544,8 @@ async function withBrowserObservation(
       observedAt: afterReject.observedAt,
     };
     return {
-      capture: { ...measurement.capture, browser, browserAfterReject, ...liCapture }, progressCode: "completed",
-      consentCode: "completed", lastObservedAt: afterReject.observedAt, rejectControlLocated: true,
+      capture: { ...measurement.capture, browser, browserAfterReject, ...liCapture }, progressCode: unverified ? "partial" : "completed",
+      consentCode: unverified ? "partial" : "completed", lastObservedAt: afterReject.observedAt, rejectControlLocated: true, ...unverified,
     };
   }
   // Con `afterReject` pedido, un estado no aplicado (o la ausencia de lectura) queda diagnosticado. No cambia el informe.
@@ -548,14 +554,25 @@ async function withBrowserObservation(
     ? withBranchDiagnostic(diagnoseAfterRejectNotApplied(afterReject))
     : undefined;
   return {
-    capture: { ...measurement.capture, browser, ...liCapture }, progressCode: "completed",
+    capture: { ...measurement.capture, browser, ...liCapture }, progressCode: unverified ? "partial" : "completed",
     consentCode: dependencies.afterReject === true ? "partial" : "unavailable",
     ...(dependencies.afterReject === true && afterReject?.status === "control_not_found" && observation.pageLoad === "complete"
       ? { rejectControlNotFound: true }
       : {}),
     ...(afterReject?.status === "control_ambiguous" || afterReject?.status === "click_not_applied" ? { rejectControlLocated: true } : {}),
     ...(afterRejectDiagnostic === undefined ? {} : { diagnostic: afterRejectDiagnostic }),
+    ...(unverified === undefined ? {} : {
+      captureCauseCode: unverified.captureCauseCode,
+      diagnostic: withCodes(afterRejectDiagnostic, unverified.diagnostic),
+    }),
   };
+}
+
+/** Suma los códigos de `added` al diagnóstico que ya hubiera. */
+function withCodes(
+  diagnostic: PublicAuditV2BrowserDiagnostic | undefined, added: PublicAuditV2BrowserDiagnostic,
+): PublicAuditV2BrowserDiagnostic {
+  return diagnostic === undefined ? added : { ...diagnostic, codes: [...new Set([...diagnostic.codes, ...added.codes])] };
 }
 
 /** Añade el código de la rama aceptar y retirar al diagnóstico del rechazo (CUB2). Sin diagnóstico de rechazo, no se añade nada. */
