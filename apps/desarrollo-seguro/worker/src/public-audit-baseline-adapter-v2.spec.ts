@@ -62,15 +62,28 @@ describe("adaptPublicAuditBaselineToCaptureInputV2", () => {
     ]);
   });
 
-  it("records a same-domain redirect without following it and refuses to attribute headers to it", () => {
+  it("records a redirect to another registrable site without following it and refuses to attribute headers to it", () => {
+    const input = adaptPublicAuditBaselineToCaptureInputV2(baseline(GOOD.map((row) => row.controlId === "DS-HTTP-01"
+      ? ok("DS-HTTP-01", {
+        statusCode: 200, redirectedToHttps: true, finalScheme: "https",
+        redirect: { requestedHostname: "example.org", finalHostname: "shop.example.net", statusCode: 301,
+          fromHostname: "example.org", toHostname: "shop.example.net", canonicalHostname: "shop.example.net" },
+      }) : row)), IDS, T);
+    expect(input.http).toEqual({ state: "observed", evidence: { statusCode: 301, redirect: { toHostname: "shop.example.net", toScheme: "https" } } });
+    expect(input.headers).toEqual({ state: "unavailable", cause: "headers_redirect_response_not_attributable" });
+  });
+
+  it("attributes the measured headers of the canonical www alias the header probe followed", () => {
     const input = adaptPublicAuditBaselineToCaptureInputV2(baseline(GOOD.map((row) => row.controlId === "DS-HTTP-01"
       ? ok("DS-HTTP-01", {
         statusCode: 200, redirectedToHttps: true, finalScheme: "https",
         redirect: { requestedHostname: "example.org", finalHostname: "www.example.org", statusCode: 301,
           fromHostname: "example.org", toHostname: "www.example.org", canonicalHostname: "www.example.org" },
       }) : row)), IDS, T);
-    expect(input.http).toEqual({ state: "observed", evidence: { statusCode: 301, redirect: { toHostname: "www.example.org", toScheme: "https" } } });
-    expect(input.headers).toEqual({ state: "unavailable", cause: "headers_redirect_response_not_attributable" });
+    expect(input.headers).toEqual({
+      state: "observed",
+      evidence: { hsts: true, nosniff: true, frameProtection: false, referrerPolicy: true, csp: false },
+    });
   });
 
   it("treats non-public addresses as blocked and incoherent redirects as inconsistent", () => {
