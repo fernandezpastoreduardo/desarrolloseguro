@@ -204,6 +204,47 @@ Criterios de aceptación (la decisión los fija; las pruebas están en `public-a
 Fuera de alcance: DIV sin texto exacto de la lista, controles de aceptar o de configurar, controles sin contenedor de cookies y cualquier
 control en iframes u otro origen.
 
+## Banco local de avisos (CMPLAB, 2026-12-25)
+
+El banco (`public-audit-v2-cmp-bank.chromium.integration.spec.ts`) reproduce con HTML propio la estructura de los gestores
+habituales y de tres avisos caseros sin identificador, servidos desde loopback. Criterio: el motor **concluye** en cada caso,
+es decir, aplica el rechazo o declara una búsqueda concluida sin opción (`control_not_found`). La muestra corre por defecto;
+`DS_CMP_BANK=full` corre la matriz completa. Exige el Chromium completo de Playwright (imagen
+`mcr.microsoft.com/playwright`); sin él la prueba se salta.
+
+### Shadow DOM
+
+1. La cobertura del centro de un control dentro de un shadow root (abierto o cerrado) se comprueba raíz a raíz: en su propia
+   raíz el punto devuelve el control, y en cada raíz exterior devuelve el anfitrión. La opacidad, el contenedor de
+   consentimiento y el mecanismo se leen también a través de los anfitriones.
+2. Un botón o enlace que el árbol AX expone pero el localizador por rol no alcanza (shadow root cerrado) recibe **un** clic de
+   ratón del CDP en su centro, tras revalidar su visibilidad.
+
+El banco incluye un gestor que no muestra el aviso a un navegador que se anuncia como `HeadlessChrome`. Cada caso comprueba
+además la nota V3: sin rechazo leído ni consentimiento resuelto, ni Privacidad ni Cumplimiento legal se puntúan.
+
+### Marcos
+
+Solo si el documento principal no tiene control se miran los marcos hijos **visibles** que mencionan cookies, del mismo u
+otro origen: botones y enlaces, con la lista cerrada y la visibilidad mínima. Un único control → un único clic; dos o más →
+`control_ambiguous`. Un marco leído sin control ya no impide concluir. Un marco que no se puede leer, o con un rechazo sin
+rol (DIV o SPAN, que no se pulsa en un marco), deja la búsqueda sin concluir (`capture_failed`).
+
+### Aparición tardía
+
+Si no se encuentra control, la búsqueda (documento y marcos) se repite cada 500 ms, 10 veces como mucho, antes de concluir.
+Coste: hasta unos 5 s más en sitios sin control de rechazo.
+
+### Panel cerrado
+
+El snapshot del aviso retira la etiqueta de un control de rechazo que no se renderiza: no se ofrece a quien visita y no
+impide publicar `consent_reject_option_not_located`.
+
+### Pendiente de decisión (no implementado)
+
+Vocabulario en catalán y rechazo en segunda capa (un segundo clic). Hasta entonces, un aviso en catalán sin identificador
+conocido y un rechazo detrás de «Configurar» se concluyen como sin opción en la primera capa.
+
 ## Estado y limitaciones conocidas (paso 1 implementado, 2026-12-18)
 
 El paso existe en `public-audit-v2-consent-reject-step.ts` y el contrato/validador admiten `afterReject`, pero **ningún flujo lo activa** todavía
