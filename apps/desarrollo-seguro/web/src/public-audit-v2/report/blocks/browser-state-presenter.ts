@@ -99,7 +99,7 @@ export function buildBrowserStateModel(
   evidence: readonly PublishedEvidence[],
   phase: BrowserStatePhase = "before_consent",
 ): BrowserStateModel | null {
-  const rows = evidence.filter((row): row is BrowserStateEvidence => isBrowserStateEvidence(row) && row.phase === phase);
+  const rows = collapseRepeatedCapture(evidence.filter((row): row is BrowserStateEvidence => isBrowserStateEvidence(row) && row.phase === phase));
   if (rows.length === 0) return null;
 
   const providers = new Map<string, BrowserStateProviderSummary>();
@@ -127,6 +127,25 @@ export function buildBrowserStateModel(
     unrecognized,
     rows: rows.map(toRow),
   };
+}
+
+/** Contenido de una fila sin su identificador ni la hora: dos capturas idénticas dan la misma clave. */
+function contentKey(row: BrowserStateEvidence): string {
+  const { evidenceRef: _ref, observedAt: _at, ...content } = row;
+  void _ref; void _at;
+  return JSON.stringify(content);
+}
+
+/**
+ * Si la fase publica dos veces la misma secuencia de filas (una captura por perfil de navegador, escritorio y móvil),
+ * se muestra una sola: la persona lee «9 cookies», no «18». Solo se pliega una repetición exacta y completa de toda la
+ * secuencia de 4 filas o más; peticiones repetidas dentro de una misma captura se conservan. El origen del duplicado está en el motor.
+ */
+export function collapseRepeatedCapture<T extends BrowserStateEvidence>(rows: readonly T[]): T[] {
+  const half = rows.length / 2;
+  if (rows.length < 4 || !Number.isInteger(half)) return [...rows];
+  const keys = rows.map(contentKey);
+  return keys.slice(0, half).every((key, index) => key === keys[index + half]) ? rows.slice(0, half) : [...rows];
 }
 
 const PROVIDER_FIELD = { cookies: "cookieCount", storageKeys: "storageCount", requests: "requestCount" } as const;

@@ -387,3 +387,15 @@
     transform: none;
   }
 }
+
+// 320 px: marca y botón de menú no caben en una fila; la marca se compacta para no desbordar la página.
+@media (max-width: 360px) {
+  .ds-public-shell-brand__wordmark {
+    font-size: 15px;
+  }
+
+  .ds-public-shell-header .ds-public-shell-brand {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+}

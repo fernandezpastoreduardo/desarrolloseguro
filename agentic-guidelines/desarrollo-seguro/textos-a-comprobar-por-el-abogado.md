@@ -223,3 +223,5 @@ Provisional, sin comprobar. Solo aparece si el navegador no puede descargar el p
 |---|---|---|
 | LHREP-1 | Debajo del veredicto del informe V2 | No se pudo cargar el resto del informe. |
 | LHREP-2 | Enlace bajo LHREP-1 | Volver a cargar el informe |
+
+- Distintivo del informe completo con nota provisional: «Completo, nota provisional» (antes «Completo», que contradecía el distintivo «Provisional» de la nota). Provisional, mac/informe.

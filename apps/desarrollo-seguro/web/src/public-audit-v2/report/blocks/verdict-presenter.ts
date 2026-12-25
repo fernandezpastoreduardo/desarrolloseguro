@@ -1,3 +1,4 @@
+import { CURRENT_PUBLIC_AUDIT_RUBRIC_VERSION } from "./current-rubric.js";
 import { resolvePublicAuditFindingCopyV1, resolvePublicAuditSummaryCopyV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
 import { NO_SCORE_COVERAGE_TEXT } from "@desarrolloseguro/core/public-audit-rubric-v4-copy";
 import type { PublicAuditPublishedScoreV4V2 } from "@desarrolloseguro/core/public-audit-published-score-v4-v2";
@@ -172,16 +173,13 @@ function selectCaps(report: PublicAuditReport): readonly VerdictCap[] {
 }
 
 /**
- * Informe con `scoreV3` cuyos `dimensions` no traen `security`: la rúbrica publicada no incluía Seguridad. La marca es
- * la clave `security` del bloque publicado; hoy el parser no la admite, así que todo `scoreV3` entra en el aviso.
+ * Aviso de metodología sustituida: solo en informes con `scoreV3` cuya `rubricVersion` escrita no es la vigente
+ * (`CURRENT_PUBLIC_AUDIT_RUBRIC_VERSION`). Un informe generado con la metodología en vigor nunca lo muestra.
  */
 function selectRubricNotice(report: PublicAuditReport): string | null {
   const scoreV3 = "scoreV3" in report ? report.scoreV3 : undefined;
   if (scoreV3 === undefined) return null;
-  // La rúbrica V3 (nota con Seguridad) la escribe el productor solo cuando Seguridad entra en la nota global.
-  if (report.rubricVersion === "public-audit-rubric-v3") return null;
-  const dimensions: object = scoreV3.dimensions ?? {};
-  return "security" in dimensions ? null : SCORE_V3_COPY.rubricWithoutSecurityText;
+  return report.rubricVersion === CURRENT_PUBLIC_AUDIT_RUBRIC_VERSION ? null : SCORE_V3_COPY.rubricWithoutSecurityText;
 }
 
 /**
