@@ -13,6 +13,12 @@ export const BROWSER_STATE_UNRECOGNIZED_KEYS_NOTE =
   "Por privacidad, no se publican los nombres de las claves de almacenamiento no reconocidas en nuestro catálogo. "
   + "Cada una aparece con una etiqueta numerada («clave no reconocida #1», «#2»…), que identifica la clave dentro de este informe.";
 
+/** Literal de reserva del dictamen 49 (hecho observado, sin hallazgo). */
+export const BROWSER_STATE_CLARITY_RESERVE_FACT =
+  "Antes de cualquier interacción con la web o con su aviso de consentimiento, se observó una comunicación con "
+  + "Microsoft Clarity. La información disponible no permite determinar todavía qué datos se transmitieron ni si existía "
+  + "una base jurídica suficiente para esa comunicación.";
+
 /** Copy de cada fase: la misma estructura, con el texto del momento en que se observó el estado. */
 export const BROWSER_STATE_PHASE_COPY: Readonly<Record<BrowserStatePhase, { id: string; eyebrow: string; intro: string }>> = {
   before_consent: {

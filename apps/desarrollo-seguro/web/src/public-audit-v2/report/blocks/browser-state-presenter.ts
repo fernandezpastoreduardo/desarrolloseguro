@@ -88,6 +88,15 @@ export function isBrowserStateEvidence(evidence: PublishedEvidence): evidence is
   return evidence.type === "cookie" || evidence.type === "web_storage" || evidence.type === "third_party_request";
 }
 
+/**
+ * Dictamen 49: texto de reserva. Basta una comunicación completada con Microsoft Clarity antes de cualquier elección,
+ * con o sin cookies. Una petición fallida o bloqueada no es una comunicación efectuada.
+ */
+export function observedClarityCommunicationBeforeChoice(evidence: readonly PublishedEvidence[]): boolean {
+  return evidence.some((row) => row.type === "third_party_request" && row.phase === "before_consent" &&
+    row.outcome === "completed" && curatedProviderId(row.recognition) === "microsoft-clarity");
+}
+
 /** Phases that carry browser evidence: before any choice, and after rejecting the consent. */
 export type BrowserStatePhase = "before_consent" | "rejected";
 

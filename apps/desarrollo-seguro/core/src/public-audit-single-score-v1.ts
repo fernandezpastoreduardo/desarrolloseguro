@@ -1,14 +1,28 @@
 /**
- * El único cálculo de nota de los informes nuevos («Metodología V3», rúbrica `public-audit-rubric-v4`; spec
+ * El único cálculo de nota de los informes nuevos («Metodología V4», rúbrica `public-audit-rubric-v5`; spec
  * `agentic-guidelines/desarrollo-seguro/public-audit-v2-single-score.md`). Módulo puro: recibe la lista de controles y los
  * topes acreditados y devuelve dimensiones, cobertura y la única cifra global. No conoce informes, API ni textos.
  */
 
-export const PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION = "public-audit-rubric-v4" as const;
+/** Informes nuevos: «Metodología V4», con los controles L4 y P5 (dictámenes 47 y 49). */
+export const PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION = "public-audit-rubric-v5" as const;
+/** Informes ya publicados con la «Metodología V3» (sin P5): se leen igual y no se recalculan. */
+export const PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION_V4 = "public-audit-rubric-v4" as const;
 export const PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION = "public-audit-score-v4" as const;
 /** Política anterior, sin el control L4: los informes ya publicados se siguen leyendo con ella. */
 export const PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION_WITHOUT_L4 = "public-audit-score-v3" as const;
-export const PUBLIC_AUDIT_SINGLE_SCORE_METHODOLOGY = "Metodología V3" as const;
+export type PublicAuditSingleScoreRubricVersion =
+  typeof PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION | typeof PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION_V4;
+
+export function isPublicAuditSingleScoreRubricVersion(value: unknown): value is PublicAuditSingleScoreRubricVersion {
+  return value === PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION || value === PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION_V4;
+}
+
+/** Nombre y versión de puntuación de cada rúbrica de nota única. La rúbrica distingue las dos con «score-v4». */
+export const PUBLIC_AUDIT_SINGLE_SCORE_IDENTITIES = {
+  [PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION]: { policyVersion: PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION, methodology: "Metodología V4" },
+  [PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION_V4]: { policyVersion: PUBLIC_AUDIT_SINGLE_SCORE_POLICY_VERSION, methodology: "Metodología V3" },
+} as const;
 
 export const PUBLIC_AUDIT_SINGLE_SCORE_DIMENSIONS_V1 = [
   "privacy", "legal", "performance", "security", "accessibility", "transparency",
@@ -22,7 +36,7 @@ export const PUBLIC_AUDIT_SINGLE_SCORE_WEIGHTS_V1: Readonly<Record<PublicAuditSi
 
 /** Controles en su orden de publicación, con su dimensión (spec §2). */
 export const PUBLIC_AUDIT_SINGLE_SCORE_CONTROLS_V1 = {
-  P1: "privacy", P2: "privacy", P3: "privacy", P4: "privacy",
+  P1: "privacy", P2: "privacy", P3: "privacy", P4: "privacy", P5: "privacy",
   L1: "legal", L2: "legal", L3: "legal", L4: "legal",
   C1: "security", C2: "security", C3: "security", C4: "security", C5: "security", C6: "security",
   R1: "performance",
@@ -33,6 +47,17 @@ export type PublicAuditSingleScoreControlIdV1 = keyof typeof PUBLIC_AUDIT_SINGLE
 export const PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1 = Object.keys(
   PUBLIC_AUDIT_SINGLE_SCORE_CONTROLS_V1,
 ) as readonly PublicAuditSingleScoreControlIdV1[];
+/** Controles de la «Metodología V3»: los mismos, sin P5 (17; 16 en los informes anteriores a L4). */
+export const PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V4: readonly PublicAuditSingleScoreControlIdV1[] =
+  PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1.filter((controlId) => controlId !== "P5");
+
+/** La lista de controles identifica la rúbrica: con P5, la vigente; sin P5, la V3 ya publicada. */
+export function publicAuditSingleScoreRubricVersionOf(
+  controls: readonly { readonly controlId: string }[],
+): PublicAuditSingleScoreRubricVersion {
+  return controls.some(({ controlId }) => controlId === "P5")
+    ? PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION : PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION_V4;
+}
 
 export const PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_STATUSES_V1 = [
   "passed", "failed", "not_evaluated", "not_applicable",
@@ -100,7 +125,7 @@ export type PublicAuditSingleScoreInputV1 = {
   readonly essentialObservation: "complete" | "incomplete" | "failed";
   /** Etapa de consentimiento «aplicable» o «no aplica». Sin ella, Cumplimiento legal no se puntúa. */
   readonly consentResolved: boolean;
-  /** Los controles en el orden del catálogo (sin L4 en la política anterior). */
+  /** Los controles de su rúbrica en el orden del catálogo (sin P5 en la V3; sin L4 en su política anterior). */
   readonly controls: readonly PublicAuditSingleScoreControlV1[];
   readonly caps: readonly PublicAuditSingleScoreCapV1[];
 };
@@ -193,12 +218,13 @@ function lowestCap(caps: readonly PublicAuditSingleScoreCapV1[]): PublicAuditSin
 }
 
 function validate(input: PublicAuditSingleScoreInputV1): void {
-  const catalog = input.controls.some(({ controlId }) => controlId === "L4")
-    ? PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1
-    : PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1.filter((id) => id !== "L4");
-  if (input.controls.length !== catalog.length) throw new Error(INVALID);
+  const rubric = publicAuditSingleScoreRubricVersionOf(input.controls) === PUBLIC_AUDIT_SINGLE_SCORE_RUBRIC_VERSION_V4
+    ? PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V4 : PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1;
+  const ids = rubric === PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V4 && !input.controls.some(({ controlId }) => controlId === "L4")
+    ? rubric.filter((id) => id !== "L4") : rubric;
+  if (input.controls.length !== ids.length) throw new Error(INVALID);
   input.controls.forEach((control, index) => {
-    if (control.controlId !== catalog[index] ||
+    if (control.controlId !== ids[index] ||
         !PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_STATUSES_V1.includes(control.status) ||
         !Number.isInteger(control.deduction) || control.deduction < 0 ||
         (control.status !== "failed" && control.deduction !== 0) ||

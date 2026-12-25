@@ -1,4 +1,5 @@
 import type { PublicAuditV2TransparencyUnmeasured } from "./public-audit-v2-transparency-causes.js";
+import type { PublicAuditAttemptedCategoryV1 } from "@desarrolloseguro/core";
 import { PRIVACY_BROWSER_BUDGET, type PublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import type { NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
 import type { PublicAuditV2RejectAmbiguityDetail } from "./public-audit-v2-consent-reject-ambiguity.js";
@@ -52,6 +53,8 @@ export type PublicAuditV2BrowserThirdPartyRequest = {
   statusCode: number | null;
   outcome: "completed" | "failed" | "blocked" | "pending";
   hasIdentifierParam: boolean;
+  documentedEndpoint?: "clarity_collect";
+  attemptedCategories?: PublicAuditAttemptedCategoryV1[];
 };
 
 /** Carga de la portada: completa si llegó `load`, la red quedó en reposo y el documento principal respondió con código < 400. */

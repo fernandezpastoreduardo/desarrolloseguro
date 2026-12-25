@@ -8,6 +8,7 @@ import {
 } from "./public-audit-published-single-score-v1.js";
 import {
   PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1,
+  PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V4,
   assessPublicAuditSingleScoreV1,
   type PublicAuditSingleScoreControlV1,
 } from "./public-audit-single-score-v1.js";
@@ -113,23 +114,24 @@ describe("L4: nota y versiones publicadas", () => {
   });
 
   it("un informe «score-v3» de 16 controles (NOTA1) se sigue leyendo igual", () => {
-    const ids = PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1.filter((id) => id !== "L4");
+    const ids = PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V4.filter((id) => id !== "L4");
     const old = publishPublicAuditSingleScoreV1(input(ids), { noticeVisualEvidencePerLoad: false, concordantRejections: 0 });
     expect(old.policyVersion).toBe("public-audit-score-v3");
     expect(old.consentInputs).toEqual({ noticeVisualEvidencePerLoad: false, concordantRejections: 0 });
     expect(parsePublicAuditPublishedSingleScoreV1(structuredClone(old), {
+      rubricVersion: "public-audit-rubric-v4",
       essentialObservation: "complete", consentStageStatus: "applicable", factGroups: [], rubricGroups: [], findings: [],
     })).toEqual(old);
   });
 
   it("el lector rechaza un L4 que las entradas publicadas no sostienen", () => {
-    const report = publishPublicAuditSingleScoreV1(input(PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1), {
+    const report = publishPublicAuditSingleScoreV1(input(PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V4), {
       noticeVisualEvidencePerLoad: false, concordantRejections: 0, substituteLoads: ["not_exercised", "not_exercised"],
       substituteCountedInL2: false, rejectBehindConfigure: false, substituteExclusionExplained: false,
       substituteExclusionScope: "unknown",
     });
     expect(report.policyVersion).toBe("public-audit-score-v4");
-    const context = { essentialObservation: "complete" as const, consentStageStatus: "applicable",
+    const context = { rubricVersion: "public-audit-rubric-v4" as const, essentialObservation: "complete" as const, consentStageStatus: "applicable",
       factGroups: [], rubricGroups: [], findings: [] };
     expect(parsePublicAuditPublishedSingleScoreV1(structuredClone(report), { ...context, consentNotice: notice("none") }))
       .toEqual(report);

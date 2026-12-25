@@ -59,6 +59,10 @@ for (const literal of [
 ]) assert.ok(termsText.includes(literal), `terms of use state: ${literal}`);
 assert.match(terms, /href="mailto:contacto@desarrolloseguro\.org"/u, "terms of use give the contact address");
 assert.match(terms, /href="\/desarrollo-seguro\/politica-de-privacidad\.html"/u, "terms of use link the privacy policy");
+// Dictamen 49: texto literal sobre los registros técnicos de comunicaciones observadas.
+assert.ok((await readFile("desarrollo-seguro/politica-de-privacidad.html", "utf8")).includes(
+  "Para verificar determinados resultados podemos conservar durante un plazo limitado registros técnicos de las comunicaciones observadas, incluidos sus destinos, campos relevantes, fecha y hora y una huella digital del contenido. Cuando sea posible, los valores se truncan, enmascaran o sustituyen por hashes. La evidencia detallada se conserva, con carácter general, durante un máximo de 90 días y puede mantenerse más tiempo si existe una reclamación, investigación o deber legal que lo justifique.",
+), "privacy policy discloses the technical records of observed communications");
 assert.doesNotMatch(termsText, /domicilio|Avenida|Zaragoza|\b\d{5}\b|jurisdicci|tribunales|legislación|\bley\b/iu, "terms of use give no postal address, law or jurisdiction");
 const styleSources = [
   "desarrollo-seguro/styles.scss",

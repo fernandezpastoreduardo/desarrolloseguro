@@ -383,3 +383,12 @@ confirmada por el desarrollador.
 | TRA1-1 | `web/src/public-audit-v2/copy/transparency-copy.ts`, título de la señal | Política de privacidad no localizada | Provisional. |
 | TRA1-2 | Ídem, sin ningún enlace legal ni de cookies en la portada | No hemos encontrado en la portada un enlace a la política de privacidad. | Provisional (texto de la central). |
 | TRA1-3 | Ídem, con textos legales leídos sin apartado de privacidad | Los textos legales enlazados en la portada no incluyen un apartado de privacidad que hayamos podido reconocer. | Provisional (texto de la central). |
+
+## Microsoft Clarity antes de elegir (dictamen 49, control P5; provisional)
+
+Bloque «Tratamiento previo a la elección» de los informes «Metodología V4». Con dos cargas limpias concordantes (resta 50 en Privacidad):
+
+- «Antes de cualquier interacción con la web o con su aviso de consentimiento, la página intentó enviar a Microsoft Clarity la URL y el título de la página, datos del navegador y del dispositivo, contenido o estructura de la página e identificadores de usuario y sesión. El análisis bloqueó el envío. Este intento se produjo antes de que el usuario realizara una elección.»
+- «Preceptos potencialmente aplicables: art. 22.2 LSSI; arts. 5.1.a, b y c y 6 RGPD; arts. 12 y 13 RGPD si la información previa es insuficiente. Autoridad competente: AEPD.»
+
+En los demás casos solo se muestra el literal de reserva del dictamen 49, que dice «se observó una comunicación» también cuando lo observado es un intento bloqueado. Pendiente además el nombre «Metodología V4».
