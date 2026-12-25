@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { sanitizeScanObservations } from "./scan-ingestion-policy.js";
+import { sanitizeScanObservations, withoutPublicAuditV2OnlyEvidence } from "./scan-ingestion-policy.js";
 
 const DOMAIN_V5_PERFORMANCE_CONTRACT = JSON.parse(readFileSync(
   new URL("../../test-fixtures/domain-v5-performance-contract.json", import.meta.url),
@@ -1555,3 +1555,32 @@ function makeUnknownCheck(
     evidence: {},
   };
 }
+
+describe("hechos exclusivos de la auditoría V2", () => {
+  const observedAt = new Date("2026-12-25T10:00:00.000Z");
+  const extra: Record<string, Record<string, boolean | number>> = {
+    "DS-TLS-01": { tls10Accepted: true, tls11Accepted: false },
+    "DS-HTTP-01": { upgradeStatusCode: 301 },
+  };
+  const checks = [
+    ["DS-DNS-01", "DNS"], ["DS-TLS-01", "TLS"], ["DS-HTTP-01", "HEAD"], ["DS-HTTP-01", "GET"], ["DS-HDR-01", "GET"],
+  ].map(([controlId, method]) => ({
+    controlId, method, targetPath: "/", status: "unknown", required: true, severity: "medium", observedAt,
+    evidence: extra[controlId] ?? {},
+  }));
+  const evidenceOf = (result: readonly { controlId: string; evidence: object }[], controlId: string) =>
+    result.find((check) => check.controlId === controlId)?.evidence;
+  const transport = () => sanitizeScanObservations("example.com", "transport-v1", ["/"], checks).checks;
+
+  it("llegan a la auditoría V2 por el perfil transport-v1", () => {
+    expect(evidenceOf(transport(), "DS-TLS-01")).toEqual(extra["DS-TLS-01"]);
+    expect(evidenceOf(transport(), "DS-HTTP-01")).toEqual(extra["DS-HTTP-01"]);
+  });
+
+  it("no se guardan en ningún escaneo", () => {
+    const stored = withoutPublicAuditV2OnlyEvidence(transport());
+
+    expect(evidenceOf(stored, "DS-TLS-01")).toEqual({});
+    expect(evidenceOf(stored, "DS-HTTP-01")).toEqual({});
+  });
+});
