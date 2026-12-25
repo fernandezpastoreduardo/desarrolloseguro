@@ -28,6 +28,7 @@ const INPUT_KEYS = [
 ];
 /** Campos opcionales de la entrada: su ausencia deja el informe exactamente igual que antes. */
 const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "consentStage", "scoreV3"];
+const ASSISTED_ANALYSIS_NOT_AVAILABLE = "assisted_analysis_not_available";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
 export type PublicAuditReportAssemblerV2Input = {
@@ -169,7 +170,17 @@ function addIncompleteDiagnostics(value: unknown, run: PublicAuditRunV2): unknow
     return item;
   });
   for (const stage of run.stages) {
-    if (stage.state !== "complete" && !diagnostics.some((item) => item.stage === stage.stage &&
+    if (stage.state === "complete") continue;
+    // Luna omitida por diseño (sin análisis asistido en esta versión) tiene su propio estado: no es un fallo.
+    // Cualquier otra etapa no completa, también una omitida, se sigue reportando como fallo.
+    if (stage.stage === "luna_analysis" && stage.state === "skipped" && stage.causeCode === ASSISTED_ANALYSIS_NOT_AVAILABLE) {
+      if (!diagnostics.some((item) => item.stage === stage.stage && item.code === ASSISTED_ANALYSIS_NOT_AVAILABLE &&
+          item.effect === "stage_skipped")) {
+        diagnostics.push({ stage: stage.stage, code: ASSISTED_ANALYSIS_NOT_AVAILABLE, effect: "stage_skipped" });
+      }
+      continue;
+    }
+    if (!diagnostics.some((item) => item.stage === stage.stage &&
         item.code === "assessment_incomplete" && item.effect === "stage_failed")) {
       diagnostics.push({ stage: stage.stage, code: "assessment_incomplete", effect: "stage_failed" });
     }

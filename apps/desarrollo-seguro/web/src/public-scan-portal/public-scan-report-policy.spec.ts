@@ -175,6 +175,40 @@ describe("public scan report policy", () => {
     expect(isPublicReport(PUBLIC_REPORT)).toBe(true);
   });
 
+  it("accepts the public output shape without sanction data (AMT2)", () => {
+    const report = scoredReport();
+    const full = accreditedFinding();
+    const publicFinding = {
+      ruleId: full.ruleId,
+      ruleVersion: full.ruleVersion,
+      status: full.status,
+      title: full.title,
+      description: full.description,
+      jurisdiction: full.jurisdiction,
+      articles: [{ law: "LSSI", article: "22.2", url: "https://www.boe.es/buscar/act.php?id=BOE-A-2002-13758" }],
+      authority: full.authority,
+      evidence: full.evidence,
+      evidenceComplete: full.evidenceComplete,
+    };
+    const legalReport = {
+      ...report,
+      verdict: "fail",
+      checks: report.checks.map((check) => ({ ...check, status: "fail" })),
+      legalCookieFindings: [publicFinding],
+      globalAssessment: { ...report.globalAssessment, score: 0, legalViolationAccredited: true },
+    };
+    expect(isPublicReport(legalReport)).toBe(true);
+    expect(isPublicReport({
+      ...legalReport,
+      legalCookieFindings: [accreditedFinding()],
+    })).toBe(true);
+    expect(isPublicReport({
+      ...legalReport,
+      legalCookieFindings: [{ ...publicFinding, sanction: accreditedFinding().sanction }],
+    })).toBe(false);
+  });
+
+
   it("requires accredited legal findings to match a zero global score", () => {
     const report = scoredReport();
     const legalReport = {

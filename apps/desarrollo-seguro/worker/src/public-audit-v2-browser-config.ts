@@ -82,3 +82,15 @@ export function resolvePublicAuditV2BrowserPerformanceEnabled(environment: NodeJ
   if (value === "true") return true;
   throw new Error("public_audit_v2_browser_performance_flag_invalid");
 }
+
+/**
+ * Bandera del localizador de consentimiento V2 (CUB2): medir la visibilidad de los botones de rechazo y asignarles
+ * . Apagada por defecto y no se enciende en ningún despliegue hasta aprobación expresa. Cualquier valor
+ * distinto de / aborta el arranque.
+ */
+export function resolvePublicAuditV2ConsentLocatorV2Enabled(environment: NodeJS.ProcessEnv): boolean {
+  const value = environment.DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED;
+  if (value === undefined || value === "false") return false;
+  if (value === "true") return true;
+  throw new Error("public_audit_v2_consent_locator_v2_flag_invalid");
+}

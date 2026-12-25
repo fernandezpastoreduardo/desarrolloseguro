@@ -62,6 +62,15 @@ Para dominios alojados en este VPS, el firewall permite solo desde `br-ds-egress
 
 Antes de cualquier build o efecto de Compose, el deploy ejecuta `scripts/development-security-retention.sh --mode apply` (detalle en [`release-and-image-retention.md`](../agentic-guidelines/desarrollo-seguro/release-and-image-retention.md)). Conserva la release actual, toda release que sea `working_dir` de algún contenedor (parado o de otro proyecto) o que contenga el origen de un bind mount, y las 10 más recientes; borra el resto de `/opt/desarrollo-seguro/releases` salvo los directorios sin prefijo `gha-`, que solo se listan como aviso y nunca se borran; si no se pueden leer contenedores, labels o mounts, no borra releases ni tags; borra tags antiguos de los repositorios exactos del proyecto sin uso; y poda la caché de build con `until=168h`. La caché de build se comparte con otros proyectos del daemon (incluido Grumphya), y no se toca nada de ellos por nombre. Nunca ejecuta `system prune`, `volume prune` ni `image prune -a`. Registra el disco antes y después en la salida del deploy. Si tras la poda queda menos del 10 % libre en una medida válida, el deploy aborta con código 3 antes de tocar contenedores. Si una medida no se puede tomar (p. ej. `docker info` falla), se avisa con `development_security_retention_warning disk_unmeasured` y se usa la otra; si no hay ninguna, se avisa y el deploy continúa. Para simular sin borrar: `scripts/development-security-retention.sh --mode dry-run --releases-root /opt/desarrollo-seguro/releases --current <release>`.
 
+### Cambios que exigen desplegar web y API a la vez
+
+La retirada de cuantías y clasificación sancionadora de los informes V1 cambia a la vez lo que sirve la API y lo que acepta la web. Despliega **web y API en la misma operación**; no actualices solo uno de los dos servicios. Con versiones mezcladas, la web rechaza el informe entero:
+
+- API nueva con web anterior: fallan los informes con hallazgos de cookies o con una contradicción documental con hallazgo legal, porque la web anterior exige la cuantía y la clasificación.
+- Web nueva con API anterior: fallan los informes con una contradicción documental con hallazgo legal, porque la web nueva rechaza la cuantía y la clasificación. Los hallazgos de cookies se aceptan en las dos formas.
+
+`scripts/deploy-development-security-analysis.sh` construye las dos imágenes y actualiza ambos servicios en el mismo `up`, así que no necesita pasos añadidos. Una vuelta atrás también debe devolver los dos a la versión anterior. No hace falta migrar la base de datos. Una pestaña de `/app/` abierta antes del despliegue conserva la web anterior hasta que se recargue.
+
 Para actualizar el resto de servicios o iniciar una instalación nueva, conserva además el flujo habitual:
 
 ```sh

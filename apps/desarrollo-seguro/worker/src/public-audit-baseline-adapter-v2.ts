@@ -1,6 +1,7 @@
 import type { CertificateFailureReason } from "./transport-v1-certificate-failure-reason.js";
 import { PUBLIC_AUDIT_HEADERS_LEGACY_CAUSE_V2, type PublicAuditCaptureSourceCauseV2 } from "@desarrolloseguro/core";
 import { headersProbeCauseOf } from "./public-audit-headers-observation-cause-v2.js";
+import { isSameRegistrableSite } from "./registrable-site.js";
 import type {
   PublicAuditDeterministicBaselineV1,
   PublicAuditDeterministicControlObservationV1,
@@ -141,19 +142,19 @@ function adaptHttp(row: PublicAuditDeterministicControlObservationV1 | undefined
 type HttpRedirect = Extract<PublicAuditBaselineCaptureInputV2["http"], { state: "observed" }>["evidence"]["redirect"];
 
 /**
- * The header probe follows only the exact www alias of the scanned hostname (transport `allowCanonicalWwwRedirects`), with
- * the same pinning, HTTPS-only and path checks as every hop. Its headers come from that final document, not from the
- * redirect response, so an alias hop the header probe also followed is attributable. Any other redirect is not.
+ * The header probe follows redirects to the same registrable site as the scanned hostname (transport
+ * `allowSameSiteRedirects`), with the same pinning, HTTPS-only, port and hop-limit checks as every hop. Its headers come
+ * from that final document, not from the redirect response, so a same-site hop the probe also followed is attributable.
+ * Any other redirect (another registrable site) is not.
  */
-function isFollowedCanonicalAlias(requestedHostname: string, redirectToHostname: string): boolean {
-  return requestedHostname !== redirectToHostname &&
-    (requestedHostname === `www.${redirectToHostname}` || redirectToHostname === `www.${requestedHostname}`);
+function isFollowedSameSiteRedirect(requestedHostname: string, redirectToHostname: string): boolean {
+  return isSameRegistrableSite(requestedHostname, redirectToHostname);
 }
 
 /**
  * Headers of a redirecting document cannot be attributed to the redirect response that is recorded, unless the redirect
- * is the canonical www alias the header probe followed. A failed probe keeps its own cause: it is more specific than the
- * redirect and both are real.
+ * stays on the same registrable site and the header probe followed it. A failed probe keeps its own cause: it is more
+ * specific than the redirect and both are real.
  */
 function adaptHeaders(
   row: PublicAuditDeterministicControlObservationV1 | undefined,
@@ -162,7 +163,7 @@ function adaptHeaders(
 ): PublicAuditBaselineCaptureInputV2["headers"] {
   const e = row?.evidence;
   if (row?.status !== "observed") return unavailable("headers", row);
-  const attributable = redirect === null || isFollowedCanonicalAlias(requestedHostname, redirect.toHostname);
+  const attributable = redirect === null || isFollowedSameSiteRedirect(requestedHostname, redirect.toHostname);
   if (!attributable) return { state: "unavailable", cause: "headers_redirect_response_not_attributable" };
   if (e?.finalScheme !== "https" || [e.hsts, e.nosniff, e.frameProtection, e.referrerPolicy, e.csp]
     .some((value) => typeof value !== "boolean")) return { state: "unavailable", cause: PUBLIC_AUDIT_HEADERS_LEGACY_CAUSE_V2 };

@@ -25,9 +25,11 @@ import {
   type PrivacyAssessment,
   type ProcessorTransparencyAssessment,
   type PublicPolicyTransparencyAssessment,
-  type PublicServiceComparison,
+  type PublicServiceComparisonOutput,
+  toPublicServiceComparisonWithoutSanctions,
   type FirstEntryPolicyAccess,
-  type LegalCookieFinding,
+  type PublicLegalCookieFinding,
+  toPublicLegalCookieFindings,
   type ScanFailureDiagnostic,
 } from "@desarrolloseguro/core";
 import type { PublicAuditProgress } from "@desarrolloseguro/core";
@@ -79,10 +81,10 @@ export type PublicReport = {
   privacyAssessment: PrivacyAssessment | null;
   processorTransparencyAssessment: ProcessorTransparencyAssessment | null;
   publicPolicyTransparencyAssessment: PublicPolicyTransparencyAssessment | null;
-  publicServiceComparison: PublicServiceComparison | null;
+  publicServiceComparison: PublicServiceComparisonOutput | null;
   firstEntryPolicyAccess: FirstEntryPolicyAccess | null;
   providerCatalogVersion: string | null;
-  legalCookieFindings?: LegalCookieFinding[];
+  legalCookieFindings?: PublicLegalCookieFinding[];
   betaCertification: ReturnType<typeof assessBetaCertification>;
   certification: PublicBetaCertificationResponse | null;
   internalAuditSummary: InternalAuditPublicSummary | null;
@@ -388,10 +390,12 @@ function toPublicReport(
     privacyAssessment,
     processorTransparencyAssessment,
     publicPolicyTransparencyAssessment,
-    publicServiceComparison,
+    publicServiceComparison: publicServiceComparison === null
+      ? null
+      : toPublicServiceComparisonWithoutSanctions(publicServiceComparison),
     firstEntryPolicyAccess: report.firstEntryPolicyAccess ?? null,
     providerCatalogVersion: report.providerCatalogVersion ?? null,
-    ...(legalCookieFindings?.length ? { legalCookieFindings } : {}),
+    ...(legalCookieFindings?.length ? { legalCookieFindings: toPublicLegalCookieFindings(legalCookieFindings) } : {}),
     betaCertification: assessBetaCertification(toBetaObservations(report.checks)),
     certification: toPublicCertification(report.certification),
     internalAuditState: resolvedInternalAuditState,

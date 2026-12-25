@@ -2,6 +2,10 @@ import { normalizeHostname } from "@desarrolloseguro/core";
 import type { PublicAuditV2ResponseShape } from "./public-audit-v2-browser-response-shape.js";
 import { writeSafeStageError } from "./public-audit-safe-error.js";
 import {
+  isAssemblyRejectionV2,
+  type AssemblyFieldV2, type AssemblyRejectionV2, type AssemblyValidatorCodeV2,
+} from "./public-audit-assembly-rejection-v2.js";
+import {
   readPublicAuditV2ConsentDiagnosis,
   type PublicAuditV2ConsentDecisionSummary,
   type PublicAuditV2ConsentDiagnosis,
@@ -86,6 +90,8 @@ export type PublicAuditProcessorFailureV2 = {
   stage: "admission" | "capture" | "deterministic_checks" | "luna" | "assembly" | "cleanup";
   /** Causa interna cerrada del fallo. Sin causa declarada, la categoría es `undetermined_cause`. Nunca sale del worker. */
   failureCause?: PublicAuditFailureCauseV2;
+  /** Con un fallo de ensamblado: código cerrado del validador y campo que rechaza. Solo sale como diagnóstico cerrado. */
+  assemblyRejection?: AssemblyRejectionV2;
 };
 
 export type PublicAuditProcessorResultV2 = PublicAuditProcessorSuccessV2 | PublicAuditProcessorFailureV2;
@@ -101,6 +107,7 @@ export const PUBLIC_AUDIT_WORKER_LOOP_DIAGNOSTIC_CODES_V2 = [
   "public_processor_stalled",
   "public_browser_observation_incomplete",
   "public_consent_stage_incomplete", "public_consent_stage_decided", "public_report_published",
+  "public_assembly_rejected",
 ] as const;
 
 export type PublicAuditWorkerLoopEventV2 = {
@@ -118,6 +125,10 @@ export type PublicAuditWorkerLoopEventV2 = {
   consentDetail?: PublicAuditV2BrowserDiagnosticCode;
   /** With `public_report_published`: the report published for the job. */
   reportId?: string;
+  /** With `public_assembly_rejected`: the closed code of the validator that rejected the assembly. */
+  assemblyValidator?: AssemblyValidatorCodeV2;
+  /** With `public_assembly_rejected`: the closed field the validator rejected (`undetermined` when not declared). */
+  assemblyField?: AssemblyFieldV2;
 };
 
 /** Diagnostic emitted by the loop. `jobId` is present once the claim is known (absent for claim-stage failures). */
@@ -504,6 +515,13 @@ async function failResult(
     diagnose(dependencies, claim.jobId, { stage: "processor", code: "public_processor_result_invalid" });
     return;
   }
+  // La causa de ensamblado se publica antes de la escritura del fallo: sale aunque el lease o el almacén fallen después.
+  if (result.assemblyRejection !== undefined) {
+    diagnose(dependencies, claim.jobId, {
+      stage: "processor", code: "public_assembly_rejected",
+      assemblyValidator: result.assemblyRejection.validator, assemblyField: result.assemblyRejection.field,
+    });
+  }
   let owned: boolean;
   try {
     owned = await dependencies.jobStore.renewLease(claim.jobId, claim.leaseToken, leaseDurationMs);
@@ -544,10 +562,11 @@ function parseProcessorResult(input: unknown, claim: PublicAuditJobClaimV2): Pub
   if (input.outcome === "ready_for_persistence" || input.outcome === "incomplete") {
     const hasDiagnostic = Object.hasOwn(input, "browserDiagnostic");
     const hasConsentDiagnosis = Object.hasOwn(input, "consentDiagnosis");
+    // El diagnóstico del navegador describe una observación incompleta: solo viaja con `incomplete`. El de consentimiento
+    // acompaña a cualquier resultado con la etapa publicada (también a `complete` con Luna informativa).
     const diagnosticValid = !hasDiagnostic || (input.outcome === "incomplete" &&
       readPublicAuditV2BrowserDiagnostic(input.browserDiagnostic) !== null);
-    const consentDiagnosisValid = !hasConsentDiagnosis || (input.outcome === "incomplete" &&
-      readPublicAuditV2ConsentDiagnosis(input.consentDiagnosis) !== null);
+    const consentDiagnosisValid = !hasConsentDiagnosis || readPublicAuditV2ConsentDiagnosis(input.consentDiagnosis) !== null;
     if (!diagnosticValid || !consentDiagnosisValid) return null;
     const optionalKeys = [...(hasDiagnostic ? ["browserDiagnostic"] : []), ...(hasConsentDiagnosis ? ["consentDiagnosis"] : [])];
     if (!exactKeys(input, ["outcome", "analysisId", "runId", "requestId", "reportId", "run", "captureFacts", "report",
@@ -572,10 +591,11 @@ function parseProcessorResult(input: unknown, claim: PublicAuditJobClaimV2): Pub
     return input as unknown as PublicAuditProcessorSuccessV2;
   }
   if (input.outcome === "failed" && input.analysisId === claim.jobId &&
-      exactKeys(input, ["outcome", "analysisId", "failureCode", "stage"], ["failureCause"]) &&
+      exactKeys(input, ["outcome", "analysisId", "failureCode", "stage"], ["failureCause", "assemblyRejection"]) &&
       FAILURE_CODES.includes(input.failureCode as PublicAuditFailureCodeV1) &&
       isOneOf(["admission", "capture", "deterministic_checks", "luna", "assembly", "cleanup"] as const, input.stage) &&
-      (!Object.hasOwn(input, "failureCause") || isOneOf(PUBLIC_AUDIT_FAILURE_CAUSES_V2, input.failureCause))) {
+      (!Object.hasOwn(input, "failureCause") || isOneOf(PUBLIC_AUDIT_FAILURE_CAUSES_V2, input.failureCause)) &&
+      (!Object.hasOwn(input, "assemblyRejection") || isAssemblyRejectionV2(input.assemblyRejection))) {
     return input as unknown as PublicAuditProcessorFailureV2;
   }
   return null;

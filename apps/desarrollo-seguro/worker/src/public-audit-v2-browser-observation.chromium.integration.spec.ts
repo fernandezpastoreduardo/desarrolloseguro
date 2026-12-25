@@ -11,7 +11,12 @@ import {
   type PublicAuditV2BrowserObservationDiagnostic,
 } from "./public-audit-v2-browser-observation.js";
 import type { PublicAuditV2CookielessDiagnostic } from "./public-audit-v2-cookieless-measurement.js";
-import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
+import {
+  annotateBrowserObservationWithRecognition,
+  createDefaultPublicAuditTrackerCatalogV2,
+} from "./public-audit-v2-tracker-recognition-annotator.js";
+import { assemblePublicAuditBaselineAggregateV2 } from "./public-audit-baseline-aggregate-v2.js";
+import { randomUUID } from "node:crypto";
 import { COOKIELESS_AUX_MAX_REQUESTS } from "./public-audit-v2-cookieless-aux-budget.js";
 
 vi.mock("./public-audit-v2-identifier-purpose-rules-table.js", async (importOriginal) => ({
@@ -226,7 +231,8 @@ describe.skipIf(!chromiumAvailable)("public audit V2 browser observation Chromiu
     expect(capture.snapshot.truncation).toBeNull();
     expect(capture.controlNodes.map(({ role, text }) => ({ role, text })))
       .toEqual(expect.arrayContaining([{ role: "button", text: "Rechazar" }, { role: "button", text: "Configurar" }]));
-    expect(capture.controlNodes.every(({ consentContainer }) => consentContainer === undefined)).toBe(true);
+    // Botones sin identificador DOM dentro de un diálogo de cookies: tienen contexto (Q13).
+    expect(capture.controlNodes.every(({ consentContainer }) => consentContainer === true)).toBe(true);
 
     const withoutFlag = await observePublicAuditV2BeforeChoice(common);
     expect(withoutFlag.status).toBe("observed");
@@ -299,7 +305,61 @@ describe.skipIf(!chromiumAvailable)("public audit V2 browser observation Chromiu
     expect(JSON.stringify(result)).not.toContain(causeCode!);
   });
 
-  it("reports an incomplete load when the document answers 200 but a third-party image never answers, with cookies and storage as observed", { timeout: 60_000 }, async () => {
+  it("assembles the report when a third-party request fired after the load was at rest is still unanswered at the end of the observation", { timeout: 90_000 }, async () => {
+    const fixture = createServer((request, response) => {
+      if (request.url !== "/") {
+        response.writeHead(404);
+        response.end();
+        return;
+      }
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      // La baliza sale 2,5 s después de `load`: fuera de la ventana de reposo (1 s) y dentro de la espera de 5 s del aviso.
+      response.end(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Fixture</title></head><body><main><h1>Portada de prueba</h1>
+<script>addEventListener("load", () => setTimeout(() => { new Image().src = "http://${TRACKER_HOST}/beacon.gif"; }, 2500));</script></main></body></html>`);
+    });
+    servers.push(fixture);
+    const fixturePort = await listen(fixture);
+    const proxiedHostnames: string[] = [];
+    const proxy = createServer((request, response) => {
+      // El tercero recibe la baliza y nunca responde.
+      if (new URL(request.url ?? "").hostname === TRACKER_HOST) return;
+      forwardThroughProxy(request, response, fixturePort, proxiedHostnames);
+    });
+    servers.push(proxy);
+    trackConnections(proxy, openSockets);
+    const proxyPort = await listen(proxy);
+
+    const result = await observePublicAuditV2BeforeChoice({
+      targetUrl: `http://${FIXTURE_HOST}/`,
+      proxyUrl: `http://127.0.0.1:${proxyPort}`,
+      signal: new AbortController().signal,
+      launcher: (options) => chromium.launch(options),
+      timeoutMs: 30_000,
+      consentStage: true,
+    });
+
+    // Es la observación real que produce el fallo: carga completa y una petición todavía sin respuesta.
+    expect(result).toMatchObject({ status: "observed", pageLoad: "complete", pendingRequestCount: 0 });
+    expect(result.thirdPartyRequests).toEqual([expect.objectContaining({ hostname: TRACKER_HOST, outcome: "pending" })]);
+
+    const browser = annotateBrowserObservationWithRecognition(result, FIXTURE_HOST, createDefaultPublicAuditTrackerCatalogV2());
+    const observedAt = result.observedAt;
+    const { captureFacts } = assemblePublicAuditBaselineAggregateV2({
+      capture: {
+        analysisId: randomUUID(), runId: randomUUID(), requestId: randomUUID(), requestedHostname: FIXTURE_HOST, observedAt,
+        dns: { state: "observed", evidence: { aRecordCount: 1, aaaaRecordCount: 0, addressClass: "all_public" } },
+        tls: { state: "observed", evidence: { protocol: "TLSv1.3", certificate: "valid", hostnameMatch: "match" } },
+        http: { state: "observed", evidence: { statusCode: 200, redirect: null } },
+        headers: { state: "observed", evidence: { hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: false } },
+        browser,
+      },
+      reportId: randomUUID(), createId: randomUUID,
+      startedAt: new Date(Date.parse(observedAt) - 1_000).toISOString(), completedAt: observedAt,
+    });
+    expect(captureFacts.branches[0]!.phases[0]).toMatchObject({ browserLoadComplete: false });
+  });
+
+  it("reports an incomplete load when the document answers 200 but a third-party image never answers, with cookies and storage as observed",{ timeout: 60_000 }, async () => {
     const fixture = createServer((request, response) => {
       if (request.url !== "/") {
         response.writeHead(404);

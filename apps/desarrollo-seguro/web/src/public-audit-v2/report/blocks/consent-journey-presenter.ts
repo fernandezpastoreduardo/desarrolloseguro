@@ -6,6 +6,7 @@ import { resolveReportState } from "../../ui/resolve-report-state.js";
 import {
   AUDIT_PHASES,
   getCauseLabel,
+  getLimitationLabel,
   getObservationStatusLabel,
   getOutcomeLabel,
   getPhaseLabel,
@@ -61,14 +62,17 @@ function browserObservations(report: Report, phase: Phase): ConsentJourneyObserv
   return rows.map((row) => ({ id: row.evidenceRef, text: [row.typeLabel, row.name, row.hostname].join(" · ") }));
 }
 
-/**
- * INC56: con la etapa publicada, `rejected` sin observar y sin `DS-CONSENT-01` pendiente, y fuera de «no aplica», el
- * worker solo da la observación por completa si buscó el control de rechazo y no lo localizó.
- */
-function rejectSearchConcluded(report: Report): boolean {
-  const stage = "consentStage" in report ? report.consentStage : undefined;
-  if (stage === undefined || stage.status === "not_applicable" || report.consentStates.rejected !== "unavailable") return false;
-  return !report.coverage.unobserved.some((entry) => entry.controlId === "DS-CONSENT-01");
+/** INC56: causas publicadas de una búsqueda del control de rechazo concluida sin localizarlo. */
+const REJECT_SEARCH_LIMITATIONS = [
+  "consent_notice_not_located",
+  "consent_reject_option_not_located",
+  "consent_reject_control_not_located",
+] as const;
+
+function rejectSearchNote(report: Report): string | undefined {
+  const limitations: readonly string[] = report.limitations;
+  const code = REJECT_SEARCH_LIMITATIONS.find((candidate) => limitations.includes(candidate));
+  return code === undefined ? undefined : getLimitationLabel(code);
 }
 
 /** Modelo del recorrido: las cuatro fases con estado llano y sus observaciones (solo lo que trae el informe). */
@@ -88,14 +92,14 @@ export function buildConsentJourneyModel(report: Report): readonly ConsentJourne
     const observations = resolved.kind === "observed"
       ? [...controlObservations, ...browserObservations(report, phase)]
       : controlObservations;
-    const notLocated = phase === "rejected" && rejectSearchConcluded(report);
+    const notLocated = phase === "rejected" ? rejectSearchNote(report) : undefined;
     return {
       phase,
       position: index + 1,
       label: getPhaseLabel(phase),
-      caption: notLocated ? CONSENT_JOURNEY_COPY.rejectSearchedCaption : CONSENT_JOURNEY_COPY.phaseCaptions[phase],
+      caption: notLocated !== undefined ? CONSENT_JOURNEY_COPY.rejectSearchedCaption : CONSENT_JOURNEY_COPY.phaseCaptions[phase],
       state: resolved.state,
-      note: notLocated ? CONSENT_JOURNEY_COPY.rejectControlNotLocated : phaseNote(resolved.kind, observations.length),
+      note: notLocated ?? phaseNote(resolved.kind, observations.length),
       observations,
     };
   });

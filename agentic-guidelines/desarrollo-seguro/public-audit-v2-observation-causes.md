@@ -44,10 +44,12 @@ Reglas:
   `transport_metrics_unavailable` conservan su mapeo actual (`capture_timeout`, `capture_budget_exceeded`,
   `capture_protocol_failed`).
 - Una fila de cabeceras `observed` con una respuesta redirigida produce `headers_redirect_response_not_attributable`,
-  salvo que la redirección registrada sea el alias `www` exacto del host analizado (p. ej. `example.org` → `www.example.org`
-  o al revés). En ese caso la sonda de cabeceras siguió la misma redirección canónica y sus cabeceras son las de la
-  respuesta final, así que se publican como observadas. Cualquier otra redirección (otro host, otro sitio registrable)
-  sigue sin atribuirse.
+  salvo que la redirección registrada quede en el mismo sitio registrable que el host analizado (p. ej. `example.org` →
+  `www.example.org`, `example.org` → `shop.example.org`, `example.co.uk` → `shop.example.co.uk`). En ese caso la sonda de
+  cabeceras siguió la misma redirección y sus cabeceras son las de la respuesta final, así que se publican como
+  observadas. Cualquier otra redirección (otro sitio registrable, p. ej. `example.org` → `example.net` o
+  `example.org.evil.net`) sigue sin atribuirse. El sitio registrable es una aproximación (dos etiquetas, o tres tras un
+  sufijo de segundo nivel habitual como `co.uk`); las IP literales y nombres de una etiqueta no tienen sitio.
 - Si la fila no está observada, prevalece la causa de la sonda (más específica) aunque la respuesta esté redirigida.
 - Una fila ausente, o `unknown` sin código, o con evidencia de forma inválida, conserva `headers_metadata_unavailable`
   (causa legacy: se usa solo cuando no hay causa real conocida).
@@ -87,6 +89,32 @@ navegación bloqueada», «... por tiempo agotado», «... por un fallo de red»
   de la sección 3.
 - El diagnóstico interno (`browserDiagnostic`, `consentDiagnosis`) conserva sus códigos cerrados y no se publica.
 
+### 4.1 Estado `complete` con Luna fuera del MVP y captura declarada
+
+- Luna es una etapa informativa de peso cero (fuera del MVP): `stages[luna_analysis]` queda `skipped` y `lunaModelVersion`
+  es `null`. Luna no vuelve provisional la nota ni impide `complete`.
+- Su causa es propia: `causeCode: assisted_analysis_not_available` (EE1, 2026-12-24). Ya no se reutiliza
+  `capture_observation_incomplete`, que describía la captura y se mostraba bajo «Análisis asistido». El texto público es
+  «El análisis asistido no forma parte de esta versión del informe; no afecta a la nota.» (pendiente de aprobación en
+  `textos-a-comprobar-por-el-abogado.md`, AA-1). Los informes ya publicados con la causa antigua siguen siendo válidos y
+  su texto se conserva en la interfaz.
+- En `diagnostics` la omisión tiene efecto propio: `{ stage: luna_analysis, code: assisted_analysis_not_available,
+  effect: stage_skipped }`, sin `controlId`. No es un fallo ni aparece como `assessment_incomplete`. Un fallo real de
+  Luna (etapa no completa y no omitida) sigue como `assessment_incomplete` con `stage_failed`. El parser v1 de
+  `diagnostics` acepta el efecto nuevo; los informes antiguos con `assessment_incomplete` siguen siendo válidos.
+  La línea `timeline` de Luna conserva `diagnosticCode: assessment_incomplete` porque el invariante de etapa no
+  completa lo exige (pendiente de decisión, ver el informe EE1-run20).
+- Orden de despliegue: primero `core`, `web` y `api` (consumen el parser nuevo de `diagnostics`), después `worker`,
+  único productor de `stage_skipped`. Desplegar `worker` antes que `core` hace que los informes nuevos no se lean.
+- Con la observación esencial completa (`coverage.essentialObservationStatus: complete`) el run y el informe son
+  `complete`. La captura de aceptación y retirada no se ejecuta en esta versión y **no** deja `stages[capture]`
+  incompleta ni añade hueco: se declara como limitación `accept_withdraw_not_executed_in_version`. Con consentimiento
+  `not_applicable` tampoco se exige el paso de rechazo. No se añade `DS-CAPTURE-01` sin una medida fallida.
+- El contrato de core admite además un run `complete` con la captura `incomplete` si declara `DS-CAPTURE-01`; este
+  productor no lo genera.
+- Sin etapa de consentimiento (bandera apagada) el agregado no cambia: sigue `incomplete` y sin `DS-CAPTURE-01`.
+- Un informe `incomplete` ya publicado sigue siendo válido.
+
 ## 5. Compatibilidad
 
 - Ningún código legacy se retira: `headers_metadata_unavailable` y `consent_observation_failed` siguen siendo válidos
@@ -101,10 +129,13 @@ navegación bloqueada», «... por tiempo agotado», «... por un fallo de red»
 - Causas de DNS, TLS y red (`dns_*`, `tls_*`, `http_metadata_unavailable`) siguen como hoy.
 - Pantalla y textos (`web`): los hace otro ejecutor sobre el contrato de esta especificación.
 - Cualquier cambio de la sonda (seguir redirecciones de ruta, ampliar `allowedPaths`) o de la nota.
-- Seguir redirecciones de host: la sonda de cabeceras ya sigue, sin cambio de alcance, solo el alias `www` exacto del host
-  analizado (`allowCanonicalWwwRedirects` en `pinned-https-transport.ts`), con las mismas protecciones en cada salto:
-  resolución y validación de IP de nuevo, solo HTTPS, destino dentro del par autorizado, saltos y bucles limitados y
-  ruta permitida. Lo que se atribuye al publicar está en §2 (regla de alias).
+- Seguir redirecciones de host al mismo sitio registrable (`allowSameSiteRedirects` en `pinned-https-transport.ts`, usado
+  por la sonda HTTP y la de cabeceras): bare↔www, otros subdominios y cadenas de esos saltos. Cambia el alcance de la sonda
+  solo en el host, nunca en la ruta: la ruta de cada salto debe seguir en `allowedPaths`, así que los cambios de ruta
+  (idioma, barra final) siguen rechazados como `redirect_path_not_allowlisted`. Con las mismas protecciones en cada salto:
+  resolución y validación de IP de nuevo, solo HTTPS, puerto 443, sin credenciales, IP literales rechazadas, destino dentro
+  del mismo sitio registrable, saltos y bucles limitados. Lo que se atribuye al publicar está en §2 (regla de sitio).
+  Pendiente de decisión de producto: seguir cambios de ruta exige que la fila HTTP registre la redirección de ruta.
 - Causas de consentimiento distintas de `observation_failed` por navegador.
 
 ## 7. Criterios de aceptación

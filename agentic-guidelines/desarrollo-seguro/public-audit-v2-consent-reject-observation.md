@@ -141,10 +141,16 @@ del banner (CookieYes «Reject All» y WebToffee «Rechazar»); en casarurallola
   `stage` (`before_click` o `before_verify`), `status`, `causeCode` (`capture_budget_exceeded` o `capture_protocol_failed`) y el recuento
   de nodos proyectados. Nunca contiene textos ni valores. El resultado `afterReject` sigue siendo `capture_failed`: el estado cerrado no
   cambia y el diagnóstico solo distingue la causa en el registro del worker.
-- INC56: control no localizado (`control_not_found`): una línea JSON en stderr con `type: "public_audit_v2_reject_step"`,
-  `outcome: "control_not_found"`, `causeCode: null`, `projectedNodes`, `controlNodes` (botones y enlaces proyectados) y
-  `rejectNameMatches` (de ellos, los que cumplen el vocabulario de rechazo). Solo recuentos: sin textos ni etiquetas. El
-  resultado sigue siendo `control_not_found` y no hay clic.
+- Diagnóstico del paso de clic (B5): cuando no hay control localizado o el clic no se aplica o queda incierto, el paso escribe otra línea
+  JSON en stderr con `type: "public_audit_v2_reject_step"`, `outcome` (`control_not_found`, `click_not_applied` o `click_uncertain`),
+  `causeCode` (la causa cerrada de la acción de clic, o `null` si no hubo acción) y los recuentos `projectedNodes` y `controlNodes`
+  (nodos de botón o enlace). Nunca contiene textos, etiquetas ni valores de la página. El resultado sigue siendo el mismo.
+- Motivo del clic en `browserCodes` (INCREJ): el estado `click_not_applied` o `click_uncertain` del paso de rechazo lleva `causeCode`
+  (vocabulario cerrado de seis causas de la acción). El diagnóstico añade un código `control_action_*` junto al código del estado.
+  El mismo vocabulario sirve a aceptar o retirar mediante `diagnoseControlActionNotApplied`; hoy la canalización V2 no ejecuta esas
+  acciones (`accept_withdraw_not_attempted`), así que no hay productor que lo use todavía.
+- INC56: sin control localizado, `outcome: "search_inconclusive"` con `causeCode` `div_candidates_unread` o
+  `child_frame_not_examined` cuando la búsqueda no cubrió la página (el estado pasa a `capture_failed`).
 - Criterios de aceptación adicionales:
   1. Opción `includeScreenshot: false`: no se toma captura, no cuenta su tope y `screenshot` es `null`.
   2. Proyección `reject_controls`: un botón al final de más de 256 nodos totales se captura; los nodos de otros roles se ignoran; más de 512 controles
@@ -268,10 +274,17 @@ falló» es **incompleta con su motivo**. Sustituye, solo para estos casos, al �
   y topes de otras reglas no cambian.
 - **Tecnología sin catalogar.** Figura en el informe como hecho («clave no reconocida #N»). No se clasifica sin fuente
   verificable y, por sí sola, no deja incompleto el informe. La cabecera de la etapa conserva el literal del dictamen 16.
-- **Texto (provisional, pendiente del abogado)**, en la fase `rejected` cuando la etapa publicada no es `not_applicable`,
-  `rejected` está `unavailable` y `DS-CONSENT-01` no figura sin observar: «No se localizó ningún control de rechazo en la
-  primera capa. Este resultado no acredita que el sitio carezca de aviso de consentimiento.», con la leyenda «Buscamos un
-  control para rechazar.».
+- **Causa publicada.** `rejected` nunca se publica `observed`. El informe declara una limitación del control
+  `DS-CONSENT-01`, según lo que el detector de aviso vio en las dos cargas de la etapa (textos provisionales, pendientes del
+  abogado):
+  - `consent_notice_not_located` (en ambas cargas, sin truncado ni marco inaccesible, sin más señal que un diálogo genérico
+    y sin ningún control en contenedor de cookies): «No se encontró aviso de consentimiento. Este
+    resultado no acredita que el sitio carezca de él.»
+  - `consent_reject_option_not_located` (algún control en un contenedor de consentimiento que menciona cookies, criterio Q13): «No se encontró opción de rechazo en el aviso.»
+  - `consent_reject_control_not_located` (no se sabe): «No se localizó ningún control de rechazo en la primera capa. Este
+    resultado no acredita que el sitio carezca de aviso de consentimiento.»
+  - Si el detector ve un control de rechazo que el paso no localizó, la búsqueda **no** concluye.
+  La web muestra ese texto en la fase `rejected`, con la leyenda «Buscamos un control para rechazar.».
 - **Límite declarado.** El localizador usa un vocabulario cerrado: un control con un nombre no listado se informa como no
   localizado, nunca como inexistente.
 - **Criterios de aceptación.**
@@ -279,4 +292,4 @@ falló» es **incompleta con su motivo**. Sustituye, solo para estos casos, al �
   2. Lo mismo con `indeterminate / unrecognized_undeclared`.
   3. `indeterminate` por otro motivo, o cualquier otro estado de `afterReject`, o `pageLoad` incompleta: `incomplete`.
   4. Fallo del lector sin rol o marco hijo con cookies o ilegible, sin control localizado: `capture_failed`.
-  5. La web muestra el texto provisional solo en ese caso.
+  5. La web muestra el texto de la causa solo en ese caso.

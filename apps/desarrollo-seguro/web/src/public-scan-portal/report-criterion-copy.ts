@@ -51,7 +51,7 @@ export function getCriterionPriority(status: CheckStatus): number {
 
 export function getCriterionOutcome(criterionId: string, status: string): string {
   if (status === "unknown") return "No se pudo completar esta comprobación. El resultado queda desconocido y no se atribuye al sitio.";
-  if (status === "fail") return CRITERION_FAIL_MEANINGS[criterionId] ?? "La comprobación detectó un incumplimiento del criterio.";
+  if (status === "fail") return CRITERION_FAIL_MEANINGS[criterionId] ?? "Se ha acreditado un hecho incompatible con el requisito indicado en este informe.";
   const outcomes: Record<string, string> = {
     "dns-integrity": "El sitio respondió con direcciones públicas durante esta comprobación; esto no confirma quién lo controla.",
     "transport-security": "La conexión superó las comprobaciones de TLS incluidas en este informe.",

@@ -1,5 +1,5 @@
 import { parseFirstEntryPolicyAccess, type FirstEntryPolicyAccess } from "@desarrolloseguro/core/first-entry-policy-access";
-import { parseLegalCookieFindings } from "@desarrolloseguro/core/legal-cookie-findings";
+import { parseLegalCookieFindings, parsePublicLegalCookieFindings } from "@desarrolloseguro/core/legal-cookie-findings";
 import { parsePublicServiceComparison } from "@desarrolloseguro/core/public-service-comparison";
 import { parsePrivacyAssessment, type PrivacyAssessment } from "@desarrolloseguro/core/privacy-score";
 import { parsePublicAuditProgress } from "@desarrolloseguro/core/public-audit-progress";
@@ -101,7 +101,7 @@ export function isPublicReport(value: unknown): value is PublicReport {
     !isProcessorTransparencyAssessment(value.processorTransparencyAssessment) ||
     !isPublicPolicyTransparencyAssessment(value.publicPolicyTransparencyAssessment) ||
     !isPublicServiceComparison(value.publicServiceComparison) ||
-    !(value.legalCookieFindings === undefined || parseLegalCookieFindings(value.legalCookieFindings) !== null) ||
+    !(value.legalCookieFindings === undefined || parseAnyLegalCookieFindings(value.legalCookieFindings) !== null) ||
     !(value.providerCatalogVersion === undefined || value.providerCatalogVersion === null || typeof value.providerCatalogVersion === "string" && /^[a-f0-9]{64}$/u.test(value.providerCatalogVersion)) ||
     !isFirstEntryPolicyAccess(value.firstEntryPolicyAccess) ||
     !isInternalAuditPublicSummary(value.internalAuditSummary) ||
@@ -253,8 +253,8 @@ function isGlobalAssessment(value: unknown): value is PublicReport["globalAssess
 }
 
 function hasAccreditedLegalViolation(cookieFindings: unknown, serviceComparison: unknown): boolean {
-  const parsedCookieFindings = parseLegalCookieFindings(cookieFindings);
-  const parsedServiceComparison = parsePublicServiceComparison(serviceComparison);
+  const parsedCookieFindings = parseAnyLegalCookieFindings(cookieFindings);
+  const parsedServiceComparison = parsePublicServiceComparison(serviceComparison, { publicOutput: true });
   return Boolean(parsedCookieFindings?.length) || Boolean(
     parsedServiceComparison?.providerDocumentation?.some(({ comparisons }) =>
       comparisons.some(({ legalFinding }) => legalFinding?.status === "infraccion_legal_acreditada"),
@@ -414,7 +414,12 @@ function isPublicPolicyTransparencyAssessment(value: unknown): value is PublicPo
 }
 
 function isPublicServiceComparison(value: unknown): value is PublicServiceComparison | null | undefined {
-  return value === undefined || value === null || parsePublicServiceComparison(value) !== null;
+  return value === undefined || value === null || parsePublicServiceComparison(value, { publicOutput: true }) !== null;
+}
+
+/** Acepta la forma de salida de la API (AMT2) o la completa de almacenamiento, para desplegar web antes que API. */
+function parseAnyLegalCookieFindings(value: unknown): unknown[] | null {
+  return parseLegalCookieFindings(value) ?? parsePublicLegalCookieFindings(value);
 }
 
 function isProcessorTransparencyAssessment(value: unknown): value is PublicProcessorTransparencyAssessment | null {

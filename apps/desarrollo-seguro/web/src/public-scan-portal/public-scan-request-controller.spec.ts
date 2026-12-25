@@ -74,39 +74,16 @@ describe("public scan request controller", () => {
     await expect(first).resolves.toEqual({ kind: "accepted", response: ACCEPTED });
   });
 
-  it("retries automatically only for the same target, then clears that authorization on navigation", async () => {
+  it("never submits without the authorization, not even for a target already requested", async () => {
     const submit = vi.fn().mockResolvedValue(ACCEPTED);
     const controller = createPublicScanRequestController(submit);
     const callbacks = { isTargetCurrent: () => true, onStarted: vi.fn() };
 
-    await controller.request(context({ authorizationConfirmed: false, portalState: "loading" }), callbacks, {
-      automaticallyAuthorized: true,
-    });
-    await expect(controller.retry(context({ authorizationConfirmed: false, portalState: "ready" }), callbacks))
-      .resolves.toEqual({ kind: "accepted", response: ACCEPTED });
-    await controller.clearAutomaticRetryAuthorization();
-    await expect(controller.retry(context({ authorizationConfirmed: false }), callbacks))
+    await controller.request(context(), callbacks);
+    await expect(controller.request(context({ authorizationConfirmed: false }), callbacks))
       .resolves.toEqual({ kind: "ignored" });
-    expect(submit).toHaveBeenCalledTimes(2);
-  });
-
-  it("does not carry automatic retry authorization to another path or hostname", async () => {
-    const submit = vi.fn().mockResolvedValue(ACCEPTED);
-    const controller = createPublicScanRequestController(submit);
-    const callbacks = { isTargetCurrent: () => true, onStarted: vi.fn() };
-
-    await controller.request(context({ authorizationConfirmed: false }), callbacks, {
-      automaticallyAuthorized: true,
-    });
-    await expect(controller.retry(context({
-      authorizationConfirmed: false,
-      targetUrl: "https://example.com/pricing",
-    }), callbacks)).resolves.toEqual({ kind: "ignored" });
-    await expect(controller.retry(context({
-      status: { ...STATUS, hostname: "other.example" },
-      authorizationConfirmed: false,
-    }), callbacks)).resolves.toEqual({ kind: "ignored" });
     expect(submit).toHaveBeenCalledOnce();
+    expect(controller).toEqual({ request: expect.any(Function) });
   });
 
   it("releases request admission after both success and failure", async () => {
