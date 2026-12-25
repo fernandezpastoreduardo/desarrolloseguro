@@ -1,6 +1,7 @@
 import type { Browser, BrowserContext, Page, Request } from "playwright";
 import { installRequestGate, type PrivacyBrowserRequestLedger } from "./privacy-browser-request-recorder.js";
 import type { PrivacyBrowserRequestGate } from "./privacy-browser-request-gate.js";
+import { visibleUserAgentFor } from "./public-audit-v2-browser-user-agent.js";
 
 /** Contexto sin descargas ni service workers: la observación no persiste ni ejecuta código de fondo. */
 export const OBSERVATION_CONTEXT_OPTIONS = { acceptDownloads: false, serviceWorkers: "block" } as const;
@@ -24,8 +25,10 @@ export type GatedContextOptions = {
  * Si la puerta no se puede instalar, el contexto se cierra antes de propagar el error.
  */
 export async function createGatedObservationContext(browser: Browser, options: GatedContextOptions): Promise<BrowserContext> {
+  const userAgent = visibleUserAgentFor(browser);
   const context = await browser.newContext({
     ...OBSERVATION_CONTEXT_OPTIONS,
+    ...(userAgent === undefined ? {} : { userAgent }),
     ...(options.viewport === undefined ? {} : { viewport: options.viewport }),
   });
   options.onCreated?.(context);
