@@ -12,7 +12,10 @@ servidor por su cuenta.
   (`DS_OPS_BACKUP_KEY_FILE`). Nunca se imprime, registra ni pasa por argumentos (`-pass file:`). La copia externa de la
   clave la guarda la persona responsable.
 - Sin clave no hay recuperación. Rotarla exige conservar la anterior mientras existan copias con ella.
-- La copia no incluye roles ni privilegios (`--no-owner --no-privileges`); la verificación no certifica permisos.
+- La copia no incluye roles ni privilegios (`--no-owner --no-privileges`); la verificación no certifica permisos. Tras
+  restaurar hay que desplegar: el servicio de migración reaplica los permisos y las migraciones que falten.
+- El esquema `public` de producción es de `ds_migrator`; `schema_norm` en `db-backup-verify.sh` quita ese bloque de dueño
+  porque el destino (con `--no-owner`) no lo tiene. Si el esquema no coincide, `db-<marca>.schema-diff` guarda la diferencia (solo DDL).
 
 ## Piezas (`scripts/ops/`)
 
@@ -25,6 +28,7 @@ servidor por su cuenta.
 | `db-backup-purge.sh` | Plazo de 30 días (provisional); conserva siempre la última verificada |
 | `db-backup-status.sh` | Código de salida 0 si la última verificada tiene ≤ 36 h |
 | `ds-backup-alert.sh` / `ds-backup-alert.service` | Registro `user.crit` en el journal y fichero `ALERT` en el directorio de copias |
+| `install-backup.sh` | Instalación idempotente: `--check` dice qué haría sin cambiar nada; `--apply` lo hace; la clave se crea una vez y no se imprime |
 | `backup-lab.sh` | Ensayo local con Docker real (ver criterios) |
 
 ## Reglas
@@ -37,7 +41,8 @@ servidor por su cuenta.
    borra siempre, también si falla.
 3. **Espacio:** antes de volcar exige el mayor de `DS_OPS_BACKUP_MIN_FREE_BYTES` (1 GiB) y el doble del tamaño de la BD.
    Si no hay, no escribe nada y deja `status=failed reason=low_disk_space`.
-4. **Restauración:** destino siempre nuevo (rechaza el existente, la base en uso, `postgres` y plantillas); no genera la
+4. **Restauración:** la base nueva y sus objetos quedan con `DS_OPS_DB_OWNER` (`ds_migrator` en producción: el esquema y los objetos
+   de la aplicación son suyos, y sin ello la migración siguiente no podría alterarlos). Destino siempre nuevo (rechaza el existente, la base en uso, `postgres` y plantillas); no genera la
    clave; rechaza clave con modo distinto de `0400`/`0600`; rechaza copia sin manifiesto o no verificada salvo
    `DS_OPS_RESTORE_ALLOW_UNVERIFIED=1`; ante cualquier fallo borra la base nueva, salvo en `counts_mismatch`, donde se
    conserva para inspeccionarla.
@@ -51,4 +56,9 @@ servidor por su cuenta.
   restauración en otra base con datos idénticos fila a fila, clave errónea (`decrypt_failed`), clave abierta rechazada,
   copia corrupta (`sha256_mismatch` / `decrypt_failed`), disco casi lleno (`low_disk_space`), aviso, estado y purga que
   conserva la última verificada.
+- Ensayo de recuperación completa con la imagen de producción (PostgreSQL 19) y la pila Compose real (migrador, API, worker):
+  análisis real, copia, base destruida, despliegue vacío, restauración siguiendo `doc/` al pie de la letra, redespliegue,
+  informe legible por la API, análisis nuevo con el worker, y copia con esquema anterior (hasta la migración 094) migrada por
+  el despliegue actual. Resultado de la última ejecución: sin fallos (ver el informe de la tarea).
+- `systemd-analyze verify` sin errores sobre las tres unidades (Debian trixie, systemd 257).
 - `node --test scripts/ops/*.spec.mjs` pasa (dobles de `docker`/`openssl` en directorios `mktemp` propios).

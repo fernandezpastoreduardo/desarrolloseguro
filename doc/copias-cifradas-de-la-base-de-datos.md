@@ -22,60 +22,43 @@ de restaurar»).
 
 ## Instalación (una vez, con acceso de administrador al servidor)
 
-Antes de empezar, localiza el nombre del proyecto de Compose (el despliegue usa `desarrollo-seguro`) y la imagen que usa
-la base en marcha:
+La instalación la hace `scripts/ops/install-backup.sh`. Es idempotente: cada paso mira el estado y solo cambia lo que
+falta, así que se puede repetir sin riesgo. Con `--check` no cambia nada y cuenta qué haría. Ejecútalo desde la raíz de la
+release que tengas en el servidor.
 
-```
-docker ps --filter label=com.docker.compose.service=development-security-database \
-  --format '{{.Label "com.docker.compose.project"}} {{.Image}}'
-```
-
-1. **Crea los directorios.** La clave y el directorio de copias son solo de root.
+1. **Mira qué haría** (no cambia nada; devuelve 1 si hay cambios pendientes):
 
    ```
-   sudo install -d -m 700 /etc/ds-backup /var/backups/ds-db
+   sudo bash scripts/ops/install-backup.sh --check
    ```
 
-2. **Genera la clave y guárdala fuera del servidor ANTES de depender de las copias.** Sin la clave no se puede
-   recuperar ninguna copia. La clave no se muestra nunca por pantalla ni en los registros.
+   Si la base de datos está en marcha, detecta sola el nombre del proyecto de Compose (el despliegue usa
+   `desarrollo-seguro`) y la imagen. Si no, indícalos con `--project desarrollo-seguro --image <imagen de la base>`.
+   La lista de pasos es: directorios (`/etc/ds-backup` y `/var/backups/ds-db`, modo 700), clave, fichero de variables,
+   copia de los scripts a `/opt/desarrollo-seguro/ops/scripts/ops` (la release cambia en cada despliegue, esa ruta no) y
+   unidades de systemd.
+
+2. **Aplícalo**:
 
    ```
-   sudo sh -c 'umask 077; head -c 48 /dev/urandom | base64 -w0 > /etc/ds-backup/backup.key; chmod 0400 /etc/ds-backup/backup.key'
+   sudo bash scripts/ops/install-backup.sh --apply
    ```
 
-   Descarga el fichero a tu almacén de secretos (por ejemplo, con `scp` desde tu equipo; no uses `cat` por pantalla):
+   Crea la clave de cifrado una sola vez (48 bytes aleatorios, modo 0400) y **no la muestra nunca**. Si ya existe, no la
+   toca. Un modo distinto de 0400 es un error que debes corregir tú.
+
+3. **Copia la clave FUERA del servidor ahora, antes de depender de las copias.** Sin la clave no se puede recuperar
+   ninguna copia. No uses `cat` por pantalla: descárgala, por ejemplo con `scp`, a tu gestor de contraseñas o a un disco
+   cifrado, y comprueba con `sha256sum` en ambos lados que es idéntica. Guarda más de una copia. Si rotas la clave en el
+   futuro, conserva la anterior mientras existan copias cifradas con ella.
 
    ```
-   scp root@SERVIDOR:/etc/ds-backup/backup.key ./ds-backup.key   # y guárdalo en el gestor de contraseñas o en un disco cifrado
+   scp root@SERVIDOR:/etc/ds-backup/backup.key ./ds-backup.key
    ```
 
-   Comprueba que la copia local es idéntica (`sha256sum` en ambos lados) y que tienes más de una copia de la clave.
-   Si rotas la clave en el futuro, conserva la anterior mientras existan copias cifradas con ella.
-
-3. **Crea el fichero de variables** a partir de la plantilla y edítalo:
-
-   ```
-   sudo cp scripts/ops/ds-backup.env.example /etc/ds-backup/ds-backup.env
-   sudo chmod 600 /etc/ds-backup/ds-backup.env
-   sudo nano /etc/ds-backup/ds-backup.env
-   ```
-
-   Rellena `DS_OPS_COMPOSE_PROJECT` (nombre del proyecto Compose) y `DS_OPS_DB_IMAGE` (la misma imagen que la base en
-   marcha; el contenedor de prueba debe ser de la misma versión de PostgreSQL). El resto de valores de la plantilla son
-   los de producción.
-
-4. **Copia los scripts a una ruta estable e instala las unidades de systemd.** La release cambia en cada despliegue,
-   así que los scripts se copian a `/opt/desarrollo-seguro/ops` (y se vuelven a copiar si cambian). Ejecuta esto desde la
-   raíz de la release:
-
-   ```
-   sudo mkdir -p /opt/desarrollo-seguro/ops/scripts
-   sudo rm -rf /opt/desarrollo-seguro/ops/scripts/ops && sudo cp -a scripts/ops /opt/desarrollo-seguro/ops/scripts/ops
-   for u in ds-backup.service ds-backup-alert.service ds-backup.timer; do
-     sudo sed 's#@DS_REPO@#/opt/desarrollo-seguro/ops#g' scripts/ops/$u | sudo tee /etc/systemd/system/$u >/dev/null
-   done
-   sudo systemctl daemon-reload
-   ```
+4. **Revisa `/etc/ds-backup/ds-backup.env`.** Si lo escribió el instalador, ya lleva el proyecto y la imagen. Si cambias la
+   versión de PostgreSQL de la base en producción, actualiza `DS_OPS_DB_IMAGE` (el contenedor de prueba de la verificación
+   debe ser de la misma versión). `DS_OPS_DB_OWNER=ds_migrator` es el rol dueño de la base de la aplicación.
 
 5. **Haz una primera copia a mano y comprueba el resultado** antes de activar el temporizador:
 
@@ -83,23 +66,25 @@ docker ps --filter label=com.docker.compose.service=development-security-databas
    sudo systemctl start ds-backup.service
    journalctl -u ds-backup.service -n 20 --no-pager
    sudo ls -l /var/backups/ds-db
-   sudo /opt/desarrollo-seguro/ops/scripts/ops/db-backup-status.sh   # con DS_OPS_BACKUP_DIR=/var/backups/ds-db
+   sudo env DS_OPS_BACKUP_DIR=/var/backups/ds-db /opt/desarrollo-seguro/ops/scripts/ops/db-backup-status.sh
    ```
 
-   Debe aparecer un `db-….dump.enc` y un `db-….manifest` con `status=verified`. No debe existir `ALERT`.
+   Debe aparecer un `db-….dump.enc` y un `db-….manifest` con `status=verified`, y no debe existir `ALERT`. Si la copia
+   falla por `schema_mismatch`, se guarda la diferencia en `db-….schema-diff` (solo DDL).
 
-6. **Activa la copia diaria.**
+6. **Activa la copia diaria**:
 
    ```
-   sudo systemctl enable --now ds-backup.timer
+   sudo bash scripts/ops/install-backup.sh --apply --enable-timer
    systemctl list-timers ds-backup.timer
    ```
 
-7. **Haz un ensayo de recuperación real** una vez (siguiente apartado), en una base nueva, para saber que tu clave
-   externa funciona.
+7. **Haz un ensayo de recuperación real** una vez (apartado siguiente), en una base nueva, para saber que tu copia externa
+   de la clave funciona.
 
-Para desinstalar: `sudo systemctl disable --now ds-backup.timer` y borra las tres unidades de `/etc/systemd/system/`.
-Las copias y la clave no se borran solas.
+Tras actualizar los scripts en una release nueva, vuelve a ejecutar `install-backup.sh --check` y `--apply`: solo copia lo
+que cambió. Para desinstalar: `sudo systemctl disable --now ds-backup.timer` y borra las tres unidades de
+`/etc/systemd/system/`. Las copias y la clave no se borran solas.
 
 ## Comprobar que va bien
 
@@ -126,30 +111,53 @@ Hazlo siempre en una base nueva; así puedes comparar antes de cambiar nada. La 
 2. **Si recuperas en otro servidor**, necesitas la copia (`.dump.enc` y `.manifest`) y tu copia externa de la clave.
    Colócalas en un directorio y la clave en un fichero con modo `0400`.
 
-3. **Restaura en una base nueva** (sustituye el nombre de la copia y el de la base nueva):
+3. **Restaura en una base nueva** (sustituye el nombre de la copia; el de la base nueva puede ser el que quieras):
 
    ```
-   export DS_OPS_DB_CID=$(docker ps -q --filter label=com.docker.compose.service=development-security-database)
-   export DS_OPS_DB_USER=ds_bootstrap DS_OPS_DB_NAME=desarrollo_seguro DS_OPS_BACKUP_KEY_FILE=/etc/ds-backup/backup.key
-   sudo -E /opt/desarrollo-seguro/ops/scripts/ops/db-backup-restore.sh \
-     /var/backups/ds-db/db-AAAAMMDDTHHMMSSZ.dump.enc desarrollo_seguro_restaurada
+   sudo bash -c 'set -a; . /etc/ds-backup/ds-backup.env; set +a
+     export DS_OPS_DB_CID=$(docker ps -q --filter label=com.docker.compose.service=development-security-database)
+     /opt/desarrollo-seguro/ops/scripts/ops/db-backup-restore.sh \
+       /var/backups/ds-db/db-AAAAMMDDTHHMMSSZ.dump.enc desarrollo_seguro_restaurada'
    ```
 
    El resultado correcto es `backup_restore=ok db=… compared_with_manifest=yes`: el recuento de filas de cada tabla
-   coincide con el de la copia. El volcado se descifra al vuelo y no se escribe en claro en el disco.
+   coincide con el de la copia. El volcado se descifra al vuelo y no se escribe en claro en el disco. La base nueva queda
+   con `ds_migrator` como dueño, igual que la de la aplicación.
 
 4. **Comprueba los datos** con las consultas que necesites (por ejemplo, el recuento de informes y la fecha del último)
-   en la base `desarrollo_seguro_restaurada`.
+   en la base `desarrollo_seguro_restaurada`:
 
-5. **Si de verdad hay que sustituir la base en uso** (decisión de una persona, con el servicio parado): para la API y el
-   worker, renombra la base en uso (`ALTER DATABASE desarrollo_seguro RENAME TO desarrollo_seguro_anterior`) y la
-   restaurada a `desarrollo_seguro`, y arranca de nuevo. No borres la anterior hasta confirmar que todo funciona.
+   ```
+   docker exec $(docker ps -q --filter label=com.docker.compose.service=development-security-database) \
+     psql -U ds_bootstrap -d desarrollo_seguro_restaurada -c 'select count(*), max(completed_at) from public.ds_public_audit_reports'
+   ```
+
+5. **Si de verdad hay que sustituir la base en uso** (decisión de una persona):
+
+   ```
+   DB=$(docker ps -q --filter label=com.docker.compose.service=development-security-database)
+   # a) para todo menos la base de datos
+   docker ps -q --filter label=com.docker.compose.project=desarrollo-seguro | grep -v "^${DB:0:12}" | xargs -r docker stop
+   # b) cierra las conexiones que queden y cambia los nombres
+   docker exec $DB psql -U ds_bootstrap -d postgres -c "select pg_terminate_backend(pid) from pg_stat_activity where datname='desarrollo_seguro'"
+   docker exec $DB psql -U ds_bootstrap -d postgres -c "alter database desarrollo_seguro rename to desarrollo_seguro_anterior"
+   docker exec $DB psql -U ds_bootstrap -d postgres -c "alter database desarrollo_seguro_restaurada rename to desarrollo_seguro"
+   ```
+
+   Después, **lanza un despliegue normal** de la release actual (el mismo flujo de siempre). Al arrancar, el servicio de
+   migración reaplica los permisos y aplica las migraciones que falten. No borres `desarrollo_seguro_anterior` hasta
+   confirmar que todo funciona.
 
 ### Después de restaurar
 
-La copia no lleva roles ni permisos. Con los roles de la aplicación ya creados (existen en el servidor mientras no
-reconstruyas el volumen), lanza un despliegue normal: el aprovisionamiento reaplica los permisos. En un servidor nuevo y
-vacío, el despliegue crea los roles antes de restaurar; restaura después de ese primer despliegue y vuelve a desplegar.
+- La copia no lleva roles ni permisos (`--no-privileges`): los roles de la aplicación los crea el despliegue y los permisos
+  los reaplica el servicio de migración al desplegar. Por eso el despliegue del paso 5 no es opcional.
+- **Servidor nuevo y vacío**: haz primero un despliegue normal (crea los roles y un esquema vacío), restaura en una base
+  nueva, cambia los nombres como en el paso 5 y vuelve a desplegar.
+- **Copia con esquema anterior** (de antes de las últimas migraciones): el despliegue de la release actual aplica solo las
+  migraciones que faltan. Está ensayado con una copia hecha 11 migraciones antes: los datos se conservan.
+- Comprueba por último: lee un informe desde la web y pide un análisis nuevo; mira que el servicio y el worker no
+  registren errores de permisos (`docker logs`).
 
 ### Qué hacer si algo falla
 
@@ -161,6 +169,7 @@ vacío, el despliegue crea los roles antes de restaurar; restaura después de es
 | `reason=copy_not_verified` / `manifest_missing` | La copia no se verificó | Usa otra; solo con `DS_OPS_RESTORE_ALLOW_UNVERIFIED=1` si no hay otra y entiendes el riesgo |
 | `reason=restore_failed` | El volcado no se pudo cargar | Prueba con otra copia; revisa que la versión de PostgreSQL sea la misma |
 | `reason=target_exists` | Ya hay una base con ese nombre | Elige otro nombre; el script nunca sobrescribe |
+| `reason=schema_mismatch` (en la copia diaria) | El esquema restaurado no coincide con el original | Mira `db-….schema-diff` (solo DDL) y avisa a quien mantiene el código |
 | `reason=low_disk_space` (en la copia diaria) | El disco no tiene hueco para la copia (necesita el doble del tamaño de la BD y 1 GiB) | Libera espacio; la copia diaria siguiente lo reintenta |
 
 ## Ensayo local

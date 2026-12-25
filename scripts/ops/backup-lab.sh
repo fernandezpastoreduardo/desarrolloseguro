@@ -42,6 +42,7 @@ docker run -d --name "$SRC" --label "$LABEL" --label com.docker.compose.project=
   -e POSTGRES_USER=ds_bootstrap -e POSTGRES_PASSWORD=lab-only "$PG_IMAGE" >/dev/null || { echo "FAIL start_source"; exit 1; }
 for _ in $(seq 60); do docker exec "$SRC" pg_isready -h /run/postgresql -U ds_bootstrap >/dev/null 2>&1 && [ "$(docker logs "$SRC" 2>&1 | grep -c 'init process complete')" -ge 1 ] && break; sleep 1; done
 SQL "create database desarrollo_seguro" postgres >/dev/null
+SQL "create role lab_dueno nologin" postgres >/dev/null; SQL "alter database desarrollo_seguro owner to lab_dueno; alter schema public owner to lab_dueno" >/dev/null
 SQL "create table public.sitios(id serial primary key, host text not null, nota text);
      create table public.informes(id serial primary key, sitio_id int references public.sitios(id), cuerpo jsonb);
      create schema extra; create table extra.eventos(id serial primary key, t timestamptz default now(), dato text);
@@ -96,13 +97,13 @@ H "DS_OPS_BACKUP_KEY_FILE=/keys/wrong.key bash /ops/db-backup-restore.sh $F bd_c
 grep -q 'key_mode_644' "$TMP/openkey.out"; check "clave con permisos abiertos: rechazada" $?
 
 # 4. Copia corrupta (se altera un byte del cifrado).
-H "cp $F /backups/corrupt.dump.enc; printf 'X' | dd of=/backups/corrupt.dump.enc bs=1 seek=300 conv=notrunc 2>/dev/null"
+H "cp $F /backups/corrupt.dump.enc; sz=\$(stat -c %s /backups/corrupt.dump.enc); head -c 64 /dev/zero | dd of=/backups/corrupt.dump.enc bs=1 seek=\$((sz / 2)) conv=notrunc 2>/dev/null"
 H "bash /ops/db-backup-restore.sh /backups/corrupt.dump.enc bd_corrupta" >"$TMP/c1.out" 2>&1
 rc=$?; [ $rc -eq 2 ] && grep -q manifest_missing "$TMP/c1.out"; check "copia sin manifiesto: rechazada sin la opción explícita (rc=2)" $?
 H "DS_OPS_RESTORE_ALLOW_UNVERIFIED=1 bash /ops/db-backup-restore.sh /backups/corrupt.dump.enc bd_corrupta" >"$TMP/c2.out" 2>&1; rc=$?
 [ $rc -eq 3 ] && grep -q 'reason=\(decrypt_failed\|restore_failed\)' "$TMP/c2.out"; check "copia corrupta forzada: falla al descifrar/restaurar (rc=3)" $?
 [ -z "$(SQL "select 1 from pg_database where datname='bd_corrupta'" postgres)" ]; check "copia corrupta: no queda base a medias" $?
-H "cp $F /backups/db-20000101T000000Z.dump.enc; cp ${F%.dump.enc}.manifest /backups/db-20000101T000000Z.manifest; printf 'X' | dd of=/backups/db-20000101T000000Z.dump.enc bs=1 seek=300 conv=notrunc 2>/dev/null"
+H "cp $F /backups/db-20000101T000000Z.dump.enc; cp ${F%.dump.enc}.manifest /backups/db-20000101T000000Z.manifest; sz=\$(stat -c %s /backups/db-20000101T000000Z.dump.enc); head -c 64 /dev/zero | dd of=/backups/db-20000101T000000Z.dump.enc bs=1 seek=\$((sz / 2)) conv=notrunc 2>/dev/null"
 H "bash /ops/db-backup-restore.sh /backups/db-20000101T000000Z.dump.enc bd_corrupta2" >"$TMP/c3.out" 2>&1
 [ $? -eq 2 ] && grep -q sha256_mismatch "$TMP/c3.out"; check "copia alterada con manifiesto: sha256_mismatch (rc=2)" $?
 H 'rm -f /backups/corrupt.dump.enc /backups/db-20000101T000000Z.*'
@@ -125,6 +126,21 @@ H 'DS_OPS_BACKUP_DIR=/backups bash /ops/db-backup-purge.sh' | grep -q 'removed=0
 sleep 1
 H 'bash /ops/ds-backup-run.sh' >/dev/null 2>&1; check "segunda copia diaria verificada" $?
 H 'ls /backups/db-*.dump.enc | wc -l' | grep -qx 1; check "tras la segunda copia solo queda la última verificada" $?
+
+# 8. Instalador idempotente (en el «host» del laboratorio, sin systemd).
+H 'bash /ops/install-backup.sh --check --no-systemd' >"$TMP/i1.out" 2>&1; rc=$?
+[ $rc -eq 1 ] && grep -q 'cambios_pendientes' "$TMP/i1.out"; check "instalador --check: dice qué haría y no cambia nada (rc=1)" $?
+H 'test ! -e /etc/ds-backup/ds-backup.env && test ! -e /opt/desarrollo-seguro/ops'; check "instalador --check: no creó nada" $?
+H 'bash /ops/install-backup.sh --apply --no-systemd --project lab --image '"$PG_IMAGE" >"$TMP/i2.out" 2>"$TMP/i2.err"; rc=$?
+check "instalador --apply (rc=0)" $rc
+H 'stat -c %a /etc/ds-backup/backup.key /etc/ds-backup/ds-backup.env /var/backups/ds-db' | tr '\n' ' ' | grep -qx '400 600 700 '; check "instalador: clave 0400, env 0600, directorio de copias 0700" $?
+KEY2=$(H 'cat /etc/ds-backup/backup.key'); ! cat "$TMP"/i2.* | grep -qF -- "$KEY2"; check "instalador: la clave no se imprime" $?
+H 'grep -q "^ExecStart=/opt/desarrollo-seguro/ops/scripts/ops/ds-backup-run.sh" /etc/systemd/system/ds-backup.service'; check "instalador: unidad con la ruta estable" $?
+H 'bash /ops/install-backup.sh --check --no-systemd' | grep -q 'nada_que_hacer'; check "instalador: segunda comprobación sin cambios pendientes (rc=0)" $?
+H 'bash /ops/install-backup.sh --apply --no-systemd' | grep -q 'applied nada_que_hacer'; check "instalador: aplicar otra vez no cambia nada (idempotente)" $?
+K1=$(H 'sha256sum /etc/ds-backup/backup.key'); H 'bash /ops/install-backup.sh --apply --no-systemd' >/dev/null; [ "$K1" = "$(H 'sha256sum /etc/ds-backup/backup.key')" ]; check "instalador: no regenera la clave existente" $?
+H 'chmod 0644 /etc/ds-backup/backup.key'; H 'bash /ops/install-backup.sh --check --no-systemd' >"$TMP/i3.out" 2>&1; [ $? -eq 3 ] && grep -q 'estado=error' "$TMP/i3.out"; check "instalador: clave con modo abierto es un error (rc=3), no se corrige sola" $?
+H 'chmod 0400 /etc/ds-backup/backup.key'
 
 echo "fallos=$fails"
 [ "$fails" -eq 0 ]

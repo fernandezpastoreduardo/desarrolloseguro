@@ -23,7 +23,7 @@ epoch_of() { # $1 = marca AAAAMMDDTHHMMSSZ
 }
 
 remove_copy() { # $1 = marca: borra todos los ficheros de esa copia
-  rm -f -- "$BK/db-$1.dump.enc" "$BK/db-$1.dump.enc.partial" "$BK/db-$1.dump" "$BK/db-$1.dump.partial" "$BK/db-$1.manifest" \
+  rm -f -- "$BK/db-$1.dump.enc" "$BK/db-$1.dump.enc.partial" "$BK/db-$1.dump" "$BK/db-$1.dump.partial" "$BK/db-$1.manifest" "$BK/db-$1.schema-diff" \
     || ops_die "backup_purge=failed reason=remove" 1
 }
 

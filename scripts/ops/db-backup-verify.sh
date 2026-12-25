@@ -13,6 +13,7 @@
 # reason=low_disk_space.
 # Variables: DS_OPS_DB_CID, DS_OPS_DB_NAME, DS_OPS_DB_USER, DS_OPS_DB_IMAGE, DS_OPS_BACKUP_DIR, DS_OPS_BACKUP_KEY_FILE,
 #            DS_OPS_RESTORE_TIMEOUT_S; opcional DS_OPS_BACKUP_MIN_FREE_BYTES
+# Si el esquema restaurado no coincide, deja las diferencias (solo DDL) en db-<marca>.schema-diff.
 # Salida: rutas y hashes. Nunca contraseñas, claves ni contenido de datos.
 # Códigos: 0 verificado · 2 uso o configuración (incluida la clave) · 3 backup o verificación fallida (no se marca verified)
 set -o pipefail
@@ -39,6 +40,7 @@ cleanup() {
   # Solo el contenedor temporal que este script creó, y el directorio de trabajo si aún existe.
   docker rm --force --volumes "$RESTORE" >/dev/null 2>&1 || echo "backup_verify=warning reason=restore_container_not_removed name=$RESTORE"
   if [ -n "$WORK" ]; then rm -rf -- "$WORK"; fi
+  if [ -n "${SCHEMAS:-}" ]; then rm -rf -- "$SCHEMAS"; fi
 }
 trap cleanup EXIT
 
@@ -113,13 +115,29 @@ docker exec "$RESTORE" pg_restore --no-owner --no-privileges -U postgres -d post
 # y se neutralizan los nombres de rol; la estructura (tablas, columnas, índices, restricciones) sí se compara.
 # Los privilegios (GRANT/REVOKE) no se restauran ni se comparan: apuntan a roles del entorno de origen que no existen
 # en el contenedor de prueba. Consecuencia: la verificación no certifica los permisos de la copia.
+# El esquema «public» de producción es de ds_migrator, no del dueño por defecto: pg_dump lo escribe como un bloque propio
+# (CREATE/ALTER SCHEMA public OWNER TO) que el destino, con --no-owner, no tiene. Es solo el dueño: se quita el bloque.
 schema_norm() {
-  sed -E -e '/^\\(un)?restrict /d' -e 's/OWNER TO [A-Za-z0-9_]+;/OWNER TO <rol>;/' -e 's/Owner: [A-Za-z0-9_]+$/Owner: <rol>/'
+  sed -E -e '/^\\(un)?restrict /d' -e 's/OWNER TO [A-Za-z0-9_]+;/OWNER TO <rol>;/' -e 's/Owner: [A-Za-z0-9_]+$/Owner: <rol>/' \
+    | awk '{ l[NR] = $0 }
+      END {
+        for (i = 1; i <= NR; i++) {
+          if (l[i] ~ /^-- Name: public; Type: SCHEMA; Schema: -; Owner: <rol>$/) {
+            for (j = i; j <= NR && l[j] !~ /^ALTER SCHEMA public OWNER TO <rol>;$/; j++) ;
+            if (j <= NR) { drop_from = i - 1; drop_to = j + 1 }
+          }
+        }
+        for (i = 1; i <= NR; i++) if (!(drop_from && i >= drop_from && i <= drop_to)) print l[i]
+      }'
 }
-src_schema=$(docker exec "$DS_OPS_DB_CID" pg_dump --schema-only --no-privileges -h /run/postgresql -U "$DS_OPS_DB_USER" -d "$DS_OPS_DB_NAME" | schema_norm | sha256sum | cut -d' ' -f1) \
-  || fail source_schema_failed
-dst_schema=$(docker exec "$RESTORE" pg_dump --schema-only --no-privileges -h /var/run/postgresql -U postgres -d postgres | schema_norm | sha256sum | cut -d' ' -f1) \
-  || fail restored_schema_failed
+# Los esquemas normalizados se guardan (solo DDL, sin datos) para dejar la diferencia en db-<marca>.schema-diff si no coinciden.
+SCHEMAS=$(mktemp -d "$DS_OPS_BACKUP_DIR/.schema.XXXXXX") || fail source_schema_failed
+docker exec "$DS_OPS_DB_CID" pg_dump --schema-only --no-privileges -h /run/postgresql -U "$DS_OPS_DB_USER" -d "$DS_OPS_DB_NAME" \
+  | schema_norm > "$SCHEMAS/src.sql" || fail source_schema_failed
+docker exec "$RESTORE" pg_dump --schema-only --no-privileges -h /var/run/postgresql -U postgres -d postgres \
+  | schema_norm > "$SCHEMAS/dst.sql" || fail restored_schema_failed
+src_schema=$(sha256sum < "$SCHEMAS/src.sql" | cut -d' ' -f1)
+dst_schema=$(sha256sum < "$SCHEMAS/dst.sql" | cut -d' ' -f1)
 src_counts=$(docker exec "$DS_OPS_DB_CID" psql -X -A -t -h /run/postgresql -U "$DS_OPS_DB_USER" -d "$DS_OPS_DB_NAME" -c "$COUNTS_SQL") \
   || fail source_counts_failed
 dst_counts=$(docker exec "$RESTORE" psql -X -A -t -h /var/run/postgresql -U postgres -d postgres -c "$COUNTS_SQL") \
@@ -130,7 +148,10 @@ TABLES=$(printf '%s\n' "$src_counts" | grep -c .)
 SCHEMA_HASH="$src_schema"
 COUNTS_HASH=$(printf '%s\n' "$src_counts" | sha256sum | cut -d' ' -f1)
 
-[ "$src_schema" = "$dst_schema" ] || fail schema_mismatch
+if [ "$src_schema" != "$dst_schema" ]; then
+  diff "$SCHEMAS/src.sql" "$SCHEMAS/dst.sql" | head -n 200 > "$DS_OPS_BACKUP_DIR/db-$ts.schema-diff"
+  fail schema_mismatch
+fi
 [ "$src_counts" = "$dst_counts" ] || fail counts_mismatch
 
 write_manifest verified

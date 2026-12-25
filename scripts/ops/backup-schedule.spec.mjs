@@ -41,9 +41,18 @@ test('variables de ejemplo: contiene las que exige ds-backup-run.sh y no lleva n
   assert.doesNotMatch(env, /PASSWORD|SECRET|TOKEN/iu);
 });
 
+test('el instalador existe y es idempotente por diseño: --check, --apply y la clave sin imprimir', () => {
+  const i = read('scripts/ops/install-backup.sh');
+  assert.match(i, /--check/u);
+  assert.match(i, /--apply/u);
+  assert.match(i, /NUNCA se imprime/u);
+  assert.match(i, /cambios_pendientes/u);
+  assert.match(i, /nada_que_hacer/u);
+});
+
 test('la guía para personas documenta instalación, clave externa, restauración y fallos', () => {
   const g = read('doc/copias-cifradas-de-la-base-de-datos.md');
-  for (const re of [/ds-backup\.timer/u, /db-backup-restore\.sh/u, /0400/u, /copia externa|fuera del servidor/iu, /clave errónea|clave equivocada/iu, /disco/iu, /db-backup-status\.sh/u]) {
+  for (const re of [/ds-backup\.timer/u, /db-backup-restore\.sh/u, /0400/u, /copia externa|fuera del servidor/iu, /clave errónea|clave equivocada/iu, /disco/iu, /db-backup-status\.sh/u, /install-backup\.sh/u]) {
     assert.match(g, re);
   }
 });
