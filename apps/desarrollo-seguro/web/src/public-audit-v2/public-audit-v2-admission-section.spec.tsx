@@ -10,7 +10,8 @@ const type = () => {
 };
 const ask = () => {
   type();
-  fireEvent.click(screen.getByRole("button", { name: "Solicitar análisis" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /^Confirmo que soy titular/u }));
+  fireEvent.click(screen.getByRole("button", { name: "Auditar" }));
 };
 
 describe("PublicAuditV2AdmissionSection", () => {
@@ -23,13 +24,16 @@ describe("PublicAuditV2AdmissionSection", () => {
     expect(requestAnalysis).toHaveBeenCalledWith("example.org");
   });
 
-  it("starts the analysis when Enter is pressed in the domain field, without a checkbox", async () => {
+  it("starts no analysis when Enter is pressed without the confirmation, and starts it once checked", async () => {
     const requestAnalysis = vi.fn().mockResolvedValue({ hostname: "example.org", jobId: JOB, state: "queued" });
     const navigate = vi.fn();
     render(<PublicAuditV2AdmissionSection api={{ requestAnalysis }} navigate={navigate} />);
-    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     type();
-    fireEvent.submit(screen.getByLabelText("Dominio a analizar").closest("form")!);
+    const form = screen.getByLabelText("Dominio a analizar").closest("form")!;
+    fireEvent.submit(form);
+    expect(requestAnalysis).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("checkbox", { name: /^Confirmo que soy titular/u }));
+    fireEvent.submit(form);
     await waitFor(() => expect(navigate).toHaveBeenCalledWith(`/app/v2/?audit-job=${JOB}&audit-host=example.org`));
     expect(requestAnalysis).toHaveBeenCalledWith("example.org");
   });
