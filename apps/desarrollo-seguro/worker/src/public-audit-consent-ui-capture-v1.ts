@@ -52,6 +52,8 @@ export type PublicAuditConsentUiNodeV1 = {
   measure?: PublicAuditV2RejectControlMeasure;
   /** Solo junto con `measure`: clave interna del contenedor de consentimiento. Nunca se publica. */
   mechanismKey?: string | null;
+  /** Solo si la captura se pidió con `includeBackendNodeIds`. Referencia viva del navegador; nunca se publica ni se guarda. */
+  backendNodeId?: number | null;
 };
 
 /**
@@ -75,6 +77,8 @@ export async function capturePublicAuditConsentUiV1(options: {
   phase?: PublicAuditConsentUiCaptureV1["phase"];
   /** Por defecto `false`: la salida no incluye `domId` y es idéntica a la captura sin identificadores. */
   includeDomIds?: boolean;
+  /** Por defecto `false`. Añade `backendNodeId` a botones y enlaces de una captura completa. */
+  includeBackendNodeIds?: boolean;
   /** Por defecto `true`. Con `false` no se toma ni se cuenta la captura de pantalla; `screenshot` sale `null`. */
   includeScreenshot?: boolean;
   /** Por defecto `standard`. */
@@ -99,6 +103,7 @@ export async function capturePublicAuditConsentUiV1(options: {
     }
     if (options.includeDomIds === true) await attachDomIds(options.session, projected);
     if (options.measureControls !== undefined) await attachControlReadings(options.session, projected, options.measureControls.select);
+    if (options.includeBackendNodeIds === true) attachBackendNodeIds(projected);
     return result(phase, "complete", null, viewport, screenshot, projected.nodes);
   } catch {
     return result(phase, "failed", "capture_protocol_failed", viewport, null, []);
@@ -151,6 +156,12 @@ async function attachDomIds(session: PublicAuditCdpSessionV1, projected: Project
   const read = await readPublicAuditConsentDomIdsV1({ session, backendNodeIds: projected.backendNodeIds });
   projected.nodes.forEach((node, index) => {
     node.domId = read.ids[index] ?? null;
+  });
+}
+
+function attachBackendNodeIds(projected: ProjectedTreeV1): void {
+  projected.nodes.forEach((node, index) => {
+    node.backendNodeId = projected.backendNodeIds[index] ?? null;
   });
 }
 

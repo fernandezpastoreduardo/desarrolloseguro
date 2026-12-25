@@ -231,7 +231,8 @@ describe.skipIf(!chromiumAvailable)("public audit V2 browser observation Chromiu
     expect(capture.snapshot.truncation).toBeNull();
     expect(capture.controlNodes.map(({ role, text }) => ({ role, text })))
       .toEqual(expect.arrayContaining([{ role: "button", text: "Rechazar" }, { role: "button", text: "Configurar" }]));
-    expect(capture.controlNodes.every(({ consentContainer }) => consentContainer === undefined)).toBe(true);
+    // Botones sin identificador DOM dentro de un diálogo de cookies: tienen contexto (Q13).
+    expect(capture.controlNodes.every(({ consentContainer }) => consentContainer === true)).toBe(true);
 
     const withoutFlag = await observePublicAuditV2BeforeChoice(common);
     expect(withoutFlag.status).toBe("observed");
