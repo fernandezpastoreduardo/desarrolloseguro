@@ -10,28 +10,37 @@ export type RecognizedSessionCookieV1 = {
   readonly match: "exact" | "prefix";
 };
 
+/**
+ * Cada URL se abrió el 2026-12-25 y nombra la cookie: documentación oficial o código fuente oficial en una versión
+ * etiquetada. Sin ninguna de las dos, no hay entrada (`CFTOKEN`: pendiente de una buena fuente).
+ */
+const ASPNET = "https://learn.microsoft.com/en-us/dotnet/api/";
+const WP = "https://developer.wordpress.org/reference/functions/wp_cookie_constants/";
+const LUCEE = "https://docs.lucee.org/recipes/session-handling.html";
+const DRUPAL = "https://api.drupal.org/api/drupal/core%21lib%21Drupal%21Core%21Session%21SessionConfiguration.php/11.x";
+
 const EXACT: Record<string, Omit<RecognizedSessionCookieV1, "match">> = {
   PHPSESSID: { purpose: "session", technology: "PHP", source: "https://www.php.net/manual/en/session.configuration.php#ini.session.name" },
-  "ASP.NET_SessionId": { purpose: "session", technology: "ASP.NET", source: "https://learn.microsoft.com/en-us/dotnet/api/system.web.configuration.sessionstatesection.cookiename" },
-  ".ASPXAUTH": { purpose: "authentication", technology: "ASP.NET Forms", source: "https://learn.microsoft.com/en-us/dotnet/api/system.web.security.formsauthentication.formscookiename" },
-  JSESSIONID: { purpose: "session", technology: "Java Servlet", source: "https://jakarta.ee/specifications/servlet/6.0/jakarta-servlet-spec-6.0#session-tracking-mechanisms" },
-  laravel_session: { purpose: "session", technology: "Laravel", source: "https://laravel.com/docs/session" },
+  "ASP.NET_SessionId": { purpose: "session", technology: "ASP.NET", source: `${ASPNET}system.web.configuration.sessionstatesection.cookiename` },
+  ".ASPXAUTH": { purpose: "authentication", technology: "ASP.NET Forms", source: `${ASPNET}system.web.security.formsauthentication.formscookiename` },
+  JSESSIONID: { purpose: "session", technology: "Java Servlet", source: "https://tomcat.apache.org/tomcat-10.1-doc/config/context.html" },
   "connect.sid": { purpose: "session", technology: "Express (express-session)", source: "https://expressjs.com/en/resources/middleware/session.html" },
   sessionid: { purpose: "session", technology: "Django", source: "https://docs.djangoproject.com/en/stable/ref/settings/#session-cookie-name" },
-  _rails_session: { purpose: "session", technology: "Ruby on Rails", source: "https://guides.rubyonrails.org/security.html#sessions" },
-  CFID: { purpose: "session", technology: "ColdFusion", source: "https://helpx.adobe.com/coldfusion/developing-applications/developing-cfml-applications/configuring-and-using-session-variables.html" },
-  CFTOKEN: { purpose: "session", technology: "ColdFusion", source: "https://helpx.adobe.com/coldfusion/developing-applications/developing-cfml-applications/configuring-and-using-session-variables.html" },
-  "express:sess": { purpose: "session", technology: "Express (cookie-session)", source: "https://expressjs.com/en/resources/middleware/cookie-session.html" },
+  CFID: { purpose: "session", technology: "CFML (ColdFusion, Lucee)", source: LUCEE },
+  // Nombre por defecto con APP_NAME sin definir o «laravel»; otras aplicaciones lo derivan de su nombre.
+  laravel_session: { purpose: "session", technology: "Laravel", source: "https://raw.githubusercontent.com/laravel/laravel/v11.6.1/config/session.php" },
+  // Valor por defecto de la rama 1.x.
+  "express:sess": { purpose: "session", technology: "Express (cookie-session)", source: "https://raw.githubusercontent.com/expressjs/cookie-session/1.3.3/index.js" },
   SESSION: { purpose: "session", technology: "Spring Session", source: "https://docs.spring.io/spring-session/reference/configuration/common.html" },
-  "_session_id": { purpose: "session", technology: "Rack", source: "https://github.com/rack/rack/blob/main/lib/rack/session/abstract/id.rb" },
+  "_session_id": { purpose: "session", technology: "Ruby on Rails", source: "https://api.rubyonrails.org/v2.3/classes/ActionController/Session/CookieStore.html" },
 };
 
 const PREFIX: Record<string, Omit<RecognizedSessionCookieV1, "match">> = {
-  wordpress_logged_in_: { purpose: "authentication", technology: "WordPress", source: "https://developer.wordpress.org/apis/security/" },
-  wordpress_sec_: { purpose: "authentication", technology: "WordPress", source: "https://developer.wordpress.org/apis/security/" },
-  wp_woocommerce_session_: { purpose: "session", technology: "WooCommerce", source: "https://woocommerce.com/document/cookies/" },
-  SESS: { purpose: "session", technology: "Drupal", source: "https://www.drupal.org/docs/administering-a-drupal-site/security-in-drupal" },
-  SSESS: { purpose: "session", technology: "Drupal (HTTPS)", source: "https://www.drupal.org/docs/administering-a-drupal-site/security-in-drupal" },
+  wordpress_logged_in_: { purpose: "authentication", technology: "WordPress", source: WP },
+  wordpress_sec_: { purpose: "authentication", technology: "WordPress", source: WP },
+  wp_woocommerce_session_: { purpose: "session", technology: "WooCommerce", source: "https://woocommerce.com/document/woocommerce-cookies/" },
+  SESS: { purpose: "session", technology: "Drupal", source: DRUPAL },
+  SSESS: { purpose: "session", technology: "Drupal (HTTPS)", source: DRUPAL },
 };
 
 /** Devuelve la entrada del catálogo para el nombre de cookie, o null si no está reconocida. */

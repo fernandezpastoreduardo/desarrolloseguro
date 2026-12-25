@@ -1,3 +1,4 @@
+import type { PublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import { PUBLIC_AUDIT_ACCEPT_WITHDRAW_NOT_EXECUTED_CAUSE_V2 } from "@desarrolloseguro/core";
 import type { PublicAuditAccessibilityMeasurementV1, PublicAuditCaptureSourceCauseV2, PublicAuditHeaderPresenceV1, PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core";
 import {
@@ -63,6 +64,8 @@ export type PublicAuditBaselineCaptureInputV2 = {
    * publicable. No forma parte del bundle de captura: viaja hasta el contrato del informe público.
    */
   legitimateInterestOptions?: PublicAuditV2LiPublishedInitialFact;
+  /** Medición de Transparencia: viaja hasta el informe público, fuera del bundle de captura. */
+  transparencyMeasurement?: PublicAuditTransparencyMeasurementV1;
   /**
    * Filas de la etapa de rendimiento (tarea 7b): exactamente dos, una por perfil. Ausente si la bandera está apagada.
    * Viajan hasta el contrato del informe público con su evidencia; no forman parte del bundle de captura.

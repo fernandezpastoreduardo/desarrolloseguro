@@ -6,7 +6,7 @@
  * normalizado y la prioridad y CMP usados para localizar la página. No contiene el texto de la política, ni la URL
  * de la página, ni citas. Es el único tipo que sale del módulo de lectura pasiva.
  */
-import type { CookiePolicyDeclaration } from "./public-audit-v2-cookie-policy-declaration.js";
+import type { CookiePolicyDeclaration, StatedPurposeDeclaration } from "./public-audit-v2-cookie-policy-declaration.js";
 import type { PolicyLinkPriority, PolicyLinkSelection } from "./public-audit-v2-cookie-policy-link-selector.js";
 import { RECOGNIZED_COOKIE_POLICY_CMPS } from "./public-audit-v2-cookie-policy-cmp-registry.js";
 import type { CookiePolicyNotReadReason } from "./public-audit-v2-cookie-policy-page-port.js";
@@ -33,6 +33,8 @@ export type PassiveCookiePolicyRecord =
       readonly declaredCount: number;
       /** SHA-256 hexadecimal del texto normalizado (Q11). */
       readonly textSha256: string;
+      /** Nombres con finalidad técnica o de preferencias según el sitio (CLAVES). */
+      readonly statedPurposes?: readonly StatedPurposeDeclaration[];
     }
   | { readonly status: "not_read"; readonly reason: CookiePolicyNotReadReason };
 

@@ -124,6 +124,10 @@
       "types": "./dist/public-audit-published-single-score-v1.d.ts",
       "import": "./dist/public-audit-published-single-score-v1.js"
     },
+    "./public-audit-visual-evidence-v1": {
+      "types": "./dist/public-audit-visual-evidence-v1.d.ts",
+      "import": "./dist/public-audit-visual-evidence-v1.js"
+    },
     "./public-audit-single-score-v1": {
       "types": "./dist/public-audit-single-score-v1.d.ts",
       "import": "./dist/public-audit-single-score-v1.js"
@@ -167,6 +171,10 @@
     "./public-audit-performance-dimension-v3": {
       "types": "./dist/public-audit-performance-dimension-v3.d.ts",
       "import": "./dist/public-audit-performance-dimension-v3.js"
+    },
+    "./public-audit-transparency-v1": {
+      "types": "./dist/public-audit-transparency-v1.d.ts",
+      "import": "./dist/public-audit-transparency-v1.js"
     },
     "./public-audit-accessibility-load-v1": {
       "types": "./dist/public-audit-accessibility-load-v1.d.ts",

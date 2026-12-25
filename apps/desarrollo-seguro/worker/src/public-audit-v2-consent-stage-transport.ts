@@ -13,6 +13,10 @@
  *   nodos de control. Superar un límite es un incumplimiento, nunca un recorte silencioso.
  * - No se aceptan campos fuera de la lista. Los textos solo sirven para clasificar y nunca se publican.
  */
+import {
+  PUBLISHED_CONSENT_NOTICE_REJECTION_V2,
+  PUBLISHED_CONSENT_NOTICE_SUBSTITUTES_V2,
+} from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
 import type { PublicAuditV2NoticeSnapshot, PublicAuditV2NoticeNode, PublicAuditV2NoticeScope } from "./public-audit-v2-notice-snapshot.js";
 import { PUBLIC_AUDIT_V2_NOTICE_TRUNCATION_REASONS } from "./public-audit-v2-notice-snapshot.js";
 import {
@@ -22,6 +26,7 @@ import {
   MAX_NOTICE_TREE_NODES,
 } from "./public-audit-v2-notice-snapshot-limits.js";
 import { PUBLIC_AUDIT_V2_CONSENT_CONTROL_ROLES, type PublicAuditV2ConsentControlNode } from "./public-audit-v2-consent-control-candidates.js";
+import { isVisualEvidenceCapture, type PublicAuditV2VisualEvidenceCapture } from "./public-audit-v2-visual-evidence-transport.js";
 import { PUBLIC_AUDIT_V2_SAVE_CATEGORY_STATES } from "./public-audit-v2-consent-control-vocabulary.js";
 import {
   MAX_NOTICE_PROBE_COOKIES,
@@ -30,6 +35,14 @@ import {
   NOTICE_PROBE_OPTIONS,
   type PublicAuditV2NoticeProbe,
 } from "./public-audit-v2-notice-probe-types.js";
+import {
+  MAX_PREFERENCE_KEYS,
+  PREFERENCE_CATEGORIES,
+  PREFERENCE_GAPS,
+  PREFERENCE_PERSISTENCES,
+  PREFERENCE_KEY_SOURCES,
+  type PreferenceKeyFinding,
+} from "./public-audit-v2-preference-key-contract.js";
 
 /** Nodos de control del DOM por carga: mismo tope que la proyección `reject_controls` de la captura de consentimiento. */
 export const MAX_CONSENT_CONTROL_NODES = 512;
@@ -81,6 +94,10 @@ export type PublicAuditV2ConsentStageCapture =
       noticeProbe?: PublicAuditV2NoticeProbe;
       /** Aviso casero superpuesto visto por sus señales combinadas. Ausente = no visto. */
       floatingCookieNotice?: true;
+      /** Preferencias valoradas en la carga (CLAVES): nombres, dominios y códigos. Nunca valores. */
+      preferenceKeys?: ReadonlyArray<PreferenceKeyFinding>;
+      /** Recortes de una carga sin aviso. Solo si el worker los pidió (tiene clave). */
+      visualEvidence?: PublicAuditV2VisualEvidenceCapture;
     }
   | { readFailure: "observation_read_failed" };
 
@@ -93,9 +110,13 @@ export const CONSENT_STAGE_CAPTURE_ISSUE_CODES = [
 export type ConsentStageCaptureIssueCode = (typeof CONSENT_STAGE_CAPTURE_ISSUE_CODES)[number];
 
 const CAPTURE_REQUIRED_KEYS = ["snapshot", "controlNodes"] as const;
-const CAPTURE_OPTIONAL_KEYS = ["policyLinks", "noticeProbe", "floatingCookieNotice"] as const;
-const NOTICE_PROBE_KEYS = ["status", "observedMs", "firstVisibleMs", "withoutScrolling", "options", "cookieFirstSeen"] as const;
+const CAPTURE_OPTIONAL_KEYS = ["policyLinks", "noticeProbe", "floatingCookieNotice", "preferenceKeys", "visualEvidence"] as const;
+const NOTICE_PROBE_KEYS = ["status", "observedMs", "firstVisibleMs", "withoutScrolling", "options", "unclassifiedOverlay", "cookieFirstSeen"] as const;
 const NOTICE_PROBE_COOKIE_KEYS = ["name", "domain", "atMs"] as const;
+const PREFERENCE_KEY_KEYS = ["source", "name", "domain", "missing", "category", "persistence"] as const;
+/** Mismo tope que los nombres de cookies y claves de la observación. */
+const MAX_PREFERENCE_NAME_CHARS = 256;
+const MAX_PREFERENCE_DOMAIN_CHARS = 253;
 const POLICY_LINK_KEYS = ["href", "text", "location"] as const;
 const READ_FAILURE_KEYS = ["readFailure"] as const;
 const SNAPSHOT_KEYS = ["truncation", "tcfApiPresent", "scopes"] as const;
@@ -125,6 +146,8 @@ export function consentStageCaptureIssues(value: unknown): ConsentStageCaptureIs
   }
   if (value.policyLinks !== undefined) checkPolicyLinks(value.policyLinks, issues);
   if (value.noticeProbe !== undefined) checkNoticeProbe(value.noticeProbe, issues);
+  if (value.preferenceKeys !== undefined) checkPreferenceKeys(value.preferenceKeys, issues);
+  if (value.visualEvidence !== undefined && !isVisualEvidenceCapture(value.visualEvidence)) issues.add("consent_stage_capture_invalid");
   return [...issues];
 }
 
@@ -138,7 +161,7 @@ function checkNoticeProbe(value: unknown, issues: Issues): void {
   const isMs = (v: unknown): boolean => typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= MAX_NOTICE_PROBE_MS;
   const valid = (value.status === "read" || value.status === "failed") && isMs(value.observedMs) &&
     (value.firstVisibleMs === null || isMs(value.firstVisibleMs)) &&
-    (value.withoutScrolling === null || typeof value.withoutScrolling === "boolean") &&
+    (value.withoutScrolling === null || typeof value.withoutScrolling === "boolean") && typeof value.unclassifiedOverlay === "boolean" &&
     Array.isArray(value.options) && value.options.every((o) => (NOTICE_PROBE_OPTIONS as readonly unknown[]).includes(o)) &&
     new Set(value.options).size === value.options.length &&
     (value.firstVisibleMs !== null || (value.withoutScrolling === null && value.options.length === 0));
@@ -158,9 +181,32 @@ function checkNoticeProbe(value: unknown, issues: Issues): void {
 }
 
 function isNoticeFirstLayer(value: unknown): boolean {
-  return isRecord(value) && hasExactKeys(value, ["readComplete", "rejection", "acknowledgeOnly"]) &&
+  if (!isRecord(value) || !(PUBLISHED_CONSENT_NOTICE_REJECTION_V2 as readonly unknown[]).includes(value.rejection)) return false;
+  const names = (PUBLISHED_CONSENT_NOTICE_SUBSTITUTES_V2 as Record<string, readonly string[] | undefined>)[value.rejection as string];
+  const contradicted = Object.hasOwn(value, "onlyNecessaryContradicted");
+  return hasExactKeys(value, ["readComplete", "rejection", "acknowledgeOnly", ...(names === undefined ? [] : ["substitute"]),
+    ...(contradicted ? ["onlyNecessaryContradicted"] : [])]) &&
     typeof value.readComplete === "boolean" && typeof value.acknowledgeOnly === "boolean" &&
-    ["clear", "functional_only", "technical_only", "unclear", "none"].includes(value.rejection as string);
+    (names === undefined || names.includes(value.substitute as string)) &&
+    (!contradicted || (value.onlyNecessaryContradicted === true && value.rejection === "clear"));
+}
+
+function checkPreferenceKeys(value: unknown, issues: Issues): void {
+  if (!Array.isArray(value)) {
+    issues.add("consent_stage_capture_invalid");
+    return;
+  }
+  if (value.length > MAX_PREFERENCE_KEYS) issues.add("consent_stage_capture_limit_exceeded");
+  if (!value.every(isPreferenceKey)) issues.add("consent_stage_capture_invalid");
+}
+
+function isPreferenceKey(value: unknown): boolean {
+  return isRecord(value) && hasExactKeys(value, PREFERENCE_KEY_KEYS) &&
+    (PREFERENCE_KEY_SOURCES as readonly unknown[]).includes(value.source) &&
+    isBoundedText(value.name, MAX_PREFERENCE_NAME_CHARS, true) && isBoundedText(value.domain, MAX_PREFERENCE_DOMAIN_CHARS) &&
+    Array.isArray(value.missing) && value.missing.every((gap) => (PREFERENCE_GAPS as readonly unknown[]).includes(gap)) &&
+    (value.category === null || (PREFERENCE_CATEGORIES as readonly unknown[]).includes(value.category)) &&
+    (PREFERENCE_PERSISTENCES as readonly unknown[]).includes(value.persistence);
 }
 
 /** Enlaces de la portada: arreglo acotado de candidatos http(s) absolutos, sin consulta, fragmento ni credenciales. */

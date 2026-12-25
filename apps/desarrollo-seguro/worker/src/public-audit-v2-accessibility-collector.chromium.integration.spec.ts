@@ -1,5 +1,7 @@
 import { existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
+import { PUBLIC_AUDIT_ACCESSIBILITY_CHECK_CODES_V1 } from "@desarrolloseguro/core";
+import type { AddressInfo } from "node:net";
 import { chromium, type Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createPlaywrightAccessibilityLoadRunner } from "./public-audit-v2-accessibility-collector-playwright.js";
@@ -12,17 +14,10 @@ import { launchPublicAuditV2PerformanceBrowser } from "./public-audit-v2-perform
  */
 
 const chromiumAvailable = existsSync(chromium.executablePath());
-import { createServer as createProbeServer } from "node:net";
-
-/** Estos specs sirven el fixture en 127.0.0.1:80; donde ese puerto no se puede abrir (p. ej. macOS) se omiten. */
-const fixturePortAvailable = await new Promise<boolean>((resolve) => {
-  const probe = createProbeServer();
-  probe.once("error", () => resolve(false));
-  probe.listen(80, "127.0.0.1", () => probe.close(() => resolve(true)));
-});
-
-/** Nombre del fixture en el contenedor de pruebas (`--add-host`). No es un host real. */
+/** Nombres ficticios que Chromium resuelve con `--host-resolver-rules`: ni puerto 80, ni `--add-host`, ni red. */
 const FIXTURE_HOST = "ds-fixture.example.com";
+const DOWN_HOST = "ds-down.example.com";
+const UNRESOLVED_HOST = "ds-nodns.example.com";
 
 const CLEAN = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Portada</title>
 <meta name="viewport" content="width=device-width, initial-scale=1"></head><body>
@@ -34,7 +29,8 @@ const BAD = `<!doctype html><html><head><meta charset="utf-8"><title>   </title>
 <img src="/foto.jpg"><input type="text"><a href="/icono"><img src="/x.png" alt=""></a>
 <div hidden><input type="text"></div></body></html>`;
 
-describe.skipIf(!chromiumAvailable || !fixturePortAvailable)("colector de accesibilidad V2 con Chromium real", () => {
+// En CI no se omite: sin Chromium, falla.
+describe.skipIf(!chromiumAvailable && process.env.CI === undefined)("colector de accesibilidad V2 con Chromium real", () => {
   let server: Server;
   let base: string;
   let browser: Browser;
@@ -46,14 +42,15 @@ describe.skipIf(!chromiumAvailable || !fixturePortAvailable)("colector de accesi
       if (request.url === "/wall") return send(response, 500, "<html><body>error</body></html>");
       response.writeHead(404).end();
     });
-    // La puerta de peticiones solo admite nombres con punto y no reservados, en los puertos 80 y 443 (no IP literales).
-    // El fixture escucha en el 80 de loopback y se pide por FIXTURE_HOST, que el contenedor resuelve a 127.0.0.1
-    // (docker run --add-host ds-fixture.example.com:127.0.0.1). Requiere puerto no privilegiado permitido (sysctl).
-    await new Promise<void>((resolve) => server.listen(80, "127.0.0.1", resolve));
+    // La puerta de peticiones solo admite nombres con punto y no reservados, en los puertos 80 y 443 (no IP literales):
+    // la URL va al 80 del nombre ficticio y Chromium la lleva al puerto libre del fixture.
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    const rules = [`MAP ${FIXTURE_HOST}:80 127.0.0.1:${port}`, `MAP ${DOWN_HOST}:80 127.0.0.1:1`, `MAP ${UNRESOLVED_HOST} ~NOTFOUND`];
     base = `http://${FIXTURE_HOST}`;
     browser = await launchPublicAuditV2PerformanceBrowser({
       proxyUrl: "http://127.0.0.1:3128",
-      launcher: () => chromium.launch({ headless: true, args: ["--no-sandbox"] }),
+      launcher: () => chromium.launch({ headless: true, args: ["--no-sandbox", `--host-resolver-rules=${rules.join(", ")}`] }),
     });
   }, 60_000);
 
@@ -70,6 +67,15 @@ describe.skipIf(!chromiumAvailable || !fixturePortAvailable)("colector de accesi
       timeoutMs: 20_000,
     });
   }
+
+  it.each([["sin resolución DNS", UNRESOLVED_HOST], ["conexión rechazada", DOWN_HOST]])(
+    "%s: la causa es el fallo de navegación, nunca un error del servidor", async (_name, host) => {
+      const load = await createPlaywrightAccessibilityLoadRunner({
+        browser, targetUrl: `http://${host}/`, now: () => Date.parse("2026-12-24T10:00:00.000Z"), timeoutMs: 20_000,
+      })("mobile", 1, PUBLIC_AUDIT_ACCESSIBILITY_CHECK_CODES_V1);
+      expect(JSON.stringify(load)).toContain('"navigation_failed"');
+      expect(JSON.stringify(load)).not.toContain("server_error");
+    }, 60_000);
 
   it("una página limpia mide ambos perfiles sin incidencias", async () => {
     const result = await runPublicAuditV2AccessibilityStage({

@@ -127,9 +127,9 @@ describe("runtime egress lifecycle", () => {
       openedConnections: 4, receivedBytes: 321, budgetExceeded: false,
     });
     expect(runDocker).toHaveBeenNthCalledWith(1, "docker", ["stop", "--time", "3", "proxy-1"], undefined,
-      signal, MAX_BROKER_STARTUP_OUTPUT_BYTES, false, 5_000, "/run/docker.sock");
+      signal, MAX_BROKER_STARTUP_OUTPUT_BYTES, false, 10_000, "/run/docker.sock");
     expect(runDocker).toHaveBeenNthCalledWith(2, "docker", ["logs", "--tail", "20", "proxy-1"], undefined,
-      signal, MAX_BROKER_STARTUP_OUTPUT_BYTES, true, 1_000, "/run/docker.sock");
+      signal, MAX_BROKER_STARTUP_OUTPUT_BYTES, true, 10_000, "/run/docker.sock");
   });
 
   it("returns null for invalid or missing stats and for stop/log command errors", async () => {
@@ -145,6 +145,41 @@ describe("runtime egress lifecycle", () => {
     await expect(stopPrivacyProxyAndReadStats({
       dockerBinary: "docker", dockerSocketPath: "/run/docker.sock", containerName: "proxy-1", signal,
     }, stopFailure as unknown as RuntimeEgressDockerCommand)).resolves.toBeNull();
+  });
+
+  // Caso real (25/12): el proxy paró en 544 ms y había volcado, pero `docker logs` tardó más del segundo concedido.
+  it("reads the stats of a stopped proxy when the Docker daemon is slow", async () => {
+    const stats = '{"event":"privacy_proxy_stats","openedConnections":4,"receivedBytes":321,"budgetExceeded":false}';
+    const slowDaemon = vi.fn(async (...input: Parameters<RuntimeEgressDockerCommand>) => {
+      const [, args, , , , , timeoutMs] = input;
+      const tookMs = args[0] === "stop" ? 6_000 : 4_000;
+      if (tookMs > (timeoutMs ?? 0)) throw new Error("docker_command_timeout");
+      return args[0] === "logs" ? stats : "";
+    });
+    await expect(stopPrivacyProxyAndReadStats({
+      dockerBinary: "docker", dockerSocketPath: "/run/docker.sock", containerName: "proxy-1", signal: new AbortController().signal,
+    }, slowDaemon)).resolves.toEqual({ openedConnections: 4, receivedBytes: 321, budgetExceeded: false });
+  });
+
+  // Sin esta línea, "proxy_stats_unavailable" no dice si falló la parada, la lectura o si el proxy murió sin volcar.
+  it.each([
+    ["stop", [new Error("docker_command_timeout")], { step: "stop", code: "docker_command_timeout" }],
+    ["logs", ["", new Error("docker_command_timeout")], { step: "logs", code: "docker_command_timeout" }],
+    ["stats_line", ["", "{\"event\":\"privacy_proxy_ready\",\"port\":3128}\n", "137 false\n"],
+      { step: "stats_line", code: "stats_line_missing", containerExitCode: 137, oomKilled: false, logLines: 1 }],
+  ])("says which step lost the proxy stats (%s)", async (_name, outputs, expected) => {
+    const runDocker = vi.fn();
+    for (const output of outputs as Array<string | Error>) {
+      if (output instanceof Error) runDocker.mockRejectedValueOnce(output);
+      else runDocker.mockResolvedValueOnce(output);
+    }
+    const lines: string[] = [];
+    await expect(stopPrivacyProxyAndReadStats({
+      dockerBinary: "docker", dockerSocketPath: "/run/docker.sock", containerName: "proxy-1", signal: new AbortController().signal,
+    }, runDocker as unknown as RuntimeEgressDockerCommand, (line) => lines.push(line))).resolves.toBeNull();
+    expect(lines).toHaveLength(1);
+    expect(JSON.parse(lines[0]!)).toMatchObject({ type: "privacy_proxy_stats_unavailable", ...(expected as object) });
+    expect(lines[0]).not.toContain("proxy-1");
   });
 
   it("accepts the exact broker ready JSONL line across chunks", async () => {

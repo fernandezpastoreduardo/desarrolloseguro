@@ -30,6 +30,7 @@ import { projectIdentifierTransmissionEvidenceV2 } from "./public-audit-identifi
 import { projectPublicAuditNavigationFactsToEventsV1 } from "./public-audit-navigation-facts-projector-v2.js";
 import { composePublicAuditRunV2, type PublicAuditRunComposerV2Result } from "./public-audit-run-composer-v2.js";
 import { composePublicAuditReportV2 } from "./public-audit-report-composer-v2.js";
+import type { PublicAuditVisualAbsenceEvidenceV1 } from "@desarrolloseguro/core/public-audit-visual-evidence-v1";
 import type { ConsentBrowserCauseV2 } from "./public-audit-v2-consent-browser-cause.js";
 
 import type { PublicAuditV2RejectSearchLimitation } from "./public-audit-v2-reject-search.js";
@@ -75,6 +76,8 @@ export type PublicAuditBaselineAggregateInputV2 = {
   rejectSearchLimitation?: PublicAuditV2RejectSearchLimitation;
   /** Códigos cerrados del diagnóstico del navegador; solo para clasificar la respuesta del sitio. No se publican. */
   browserCodes?: readonly string[];
+  /** Evidencia visual de las dos cargas. Ausente: el tope 39 no se activa. */
+  visualAbsenceEvidence?: PublicAuditVisualAbsenceEvidenceV1;
   /** Señal interna de la etapa de ausencia (spec T5c). Solo alimenta la nota V3; no entra en el informe. */
   nonExemptCookiesBeforeChoice?: boolean | null;
   noticeOrderDiscordantBefore?: boolean;
@@ -259,6 +262,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     ...(capture.performanceMeasurements === undefined ? {} : { performanceMeasurements: capture.performanceMeasurements }),
     ...(capture.accessibilityMeasurements === undefined ? {} : { accessibilityMeasurements: capture.accessibilityMeasurements }),
     ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),
+    ...(capture.transparencyMeasurement === undefined ? {} : { transparencyMeasurement: capture.transparencyMeasurement }),
     afterRejectObserved: capture.browserAfterReject !== undefined,
     ...(legal.installedBeforeChoiceWithheld ? { installedBeforeChoiceWithheld: true } : {}),
     findings,
@@ -288,6 +292,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
     ...(input.consentChoice === undefined ? {} : { consentChoice: input.consentChoice }),
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
+    ...(input.visualAbsenceEvidence === undefined ? {} : { visualAbsenceEvidence: input.visualAbsenceEvidence }),
     ...(input.noticeOrderDiscordantBefore === true ? { noticeOrderDiscordantBefore: true } : {}),
   }, createPublicAuditCausalValidationV1());
   return { run, captureFacts: runComposition.captureFacts, report };

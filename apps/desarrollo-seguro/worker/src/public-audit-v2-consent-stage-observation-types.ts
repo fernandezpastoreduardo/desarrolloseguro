@@ -44,6 +44,8 @@ export type ConsentStageCookiePolicyObservation =
   | {
       readonly state: "read";
       readonly declarationOf: (key: ConsentStageKeyRef) => UnrecognizedKeyDeclaration;
+      /** Finalidad técnica o de preferencias que declara el sitio, para atribuirla. Ausente = no se leyó ninguna. */
+      readonly statedPurposeOf?: (key: ConsentStageKeyRef) => "technical" | "preferences" | null;
     };
 
 /**

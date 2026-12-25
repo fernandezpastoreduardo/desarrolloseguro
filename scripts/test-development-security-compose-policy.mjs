@@ -21,6 +21,7 @@ const SECRET_NAMES = [
   "development_security_api_database_url",
   "development_security_worker_database_url",
   "development_security_retention_database_url",
+  "development_security_evidence_capture_key",
   "development_security_database_tls.crt",
   "development_security_database_tls.key",
   "development_security_api_tls.crt",
@@ -166,6 +167,9 @@ assert.match(worker, /DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED: \$\{DS_PUB
 // El localizador V2 se mide en el navegador (lo lanza el coordinador) y la limitación la publica el worker.
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED:-true\}/u);
 assert.match(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED:-true\}/u);
+// La segunda capa del rechazo (un clic en «Configurar») va aparte y apagada por defecto en los dos servicios.
+assert.match(worker, /DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED:-false\}/u);
+assert.match(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED:-false\}/u);
 // LOTE5 (decisión de la central): transporte y Seguridad, encendidas. Solo las lee el worker: ni el coordinador
 // ni el navegador las usan.
 for (const name of [
@@ -383,3 +387,6 @@ if (!composeCli.error) {
 }
 
 process.stdout.write("Development Seguro standalone Compose policy passed.\n");
+
+// Transparencia (lote 11): encendida en el worker; el coordinador no la necesita, viaja en la petición.
+assert.match(worker, /DS_PUBLIC_AUDIT_V2_TRANSPARENCY_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_TRANSPARENCY_ENABLED:-true\}/u);

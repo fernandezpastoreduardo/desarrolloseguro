@@ -67,6 +67,7 @@ const capture = (options: ("accept" | "reject" | "configure")[], rejection = "te
   controlNodes: [],
   noticeProbe: {
     status: "read" as const, observedMs: 6000, firstVisibleMs: 1000, withoutScrolling: true, options, cookieFirstSeen: [],
+    unclassifiedOverlay: false,
     firstLayer: {
       readComplete: true, rejection, acknowledgeOnly: false,
       ...(rejection.endsWith("_only") ? { substitute: SUBSTITUTE_NAME[rejection]! } : {}),

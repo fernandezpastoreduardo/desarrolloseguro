@@ -109,4 +109,43 @@ describe("consentStageLoadOf", () => {
     expect(load.snapshot).toBeUndefined();
     expect(load.controlNodes).toEqual([]);
   });
+
+  describe("third load when the first two see different state", () => {
+    const withKey = (keyName: string) => observation({
+      consentStageCapture: CAPTURE,
+      webStorage: [{ storageKind: "local_storage", keyName, hostname: "example.org" }],
+    });
+    const withCookie = () => observation({
+      consentStageCapture: CAPTURE,
+      cookies: [{ name: "_sa", domain: "example.org", secure: true, httpOnly: false, sameSite: "lax", session: false, setBy: "unknown" }],
+    });
+    const run = async (seen: PublicAuditV2BrowserObservation[]) => {
+      let index = 0;
+      const observe = vi.fn(async () => seen[Math.min(index++, seen.length - 1)] as PublicAuditV2BrowserObservation);
+      const result = await observeConsentStageLoads(observe, URL_TARGET, signal());
+      return { observe, result };
+    };
+
+    it("runs only two loads when they agree", async () => {
+      const { observe } = await run([withKey("theme"), withKey("theme")]);
+      expect(observe).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps the two loads that agree when one of them simply did not see a late key", async () => {
+      const { observe, result } = await run([observation({ consentStageCapture: CAPTURE }), withKey("theme"), withKey("theme")]);
+      expect(observe).toHaveBeenCalledTimes(3);
+      expect(result.ok && result.loads.map((load) => load.browser.webStorage?.length)).toEqual([1, 1]);
+    });
+
+    it("never discards a load that saw more: a cookie seen in a single load stays a discordance", async () => {
+      const { observe, result } = await run([withCookie(), observation({ consentStageCapture: CAPTURE }), observation({ consentStageCapture: CAPTURE })]);
+      expect(observe).toHaveBeenCalledTimes(3);
+      expect(result.ok && result.loads.map((load) => load.browser.cookies?.length)).toEqual([1, 0]);
+    });
+
+    it("keeps the first two loads when the third agrees with neither", async () => {
+      const { result } = await run([withKey("a"), withKey("b"), withKey("c")]);
+      expect(result.ok && result.loads.map((load) => load.browser.webStorage?.[0]?.keyName)).toEqual(["a", "b"]);
+    });
+  });
 });

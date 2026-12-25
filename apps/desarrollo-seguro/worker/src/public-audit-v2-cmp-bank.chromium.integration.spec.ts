@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromium } from "playwright";
 import { observePublicAuditV2BeforeChoice } from "./public-audit-v2-browser-observation.js";
 import { createPublicAuditV2RejectAfterObserve } from "./public-audit-v2-consent-reject-step.js";
+import { assessPublicAuditSingleScoreV1 } from "@desarrolloseguro/core/public-audit-single-score-v1";
 import { buildPublicAuditSingleScoreControls } from "./public-audit-single-score-controls.js";
 import { noticeSearchOf, rejectSearchLimitationOf } from "./public-audit-v2-reject-search.js";
 import { CMP_BANK_MANAGERS } from "./public-audit-v2-cmp-bank-managers-fixtures.js";
@@ -150,17 +151,17 @@ describe.skipIf(!existsSync(chromium.executablePath()))("public audit V2 cookie 
     }
 
     expect(status).toBe(expectedStatus(bankCase));
-    // La nota solo suma lo observado: sin rechazo leído, ningún control posterior al rechazo queda superado.
-    const { controls } = buildPublicAuditSingleScoreControls({
-      essentialObservation: "complete", factGroups: [], rubricGroups: [], findings: [], tlsCapEligibleFindingIds: [],
-      measured: { P1: true, P2: true, P3: true, P4: true, L1: true, L2: true, L3: true },
-      nonExemptCookiesBeforeChoice: null, afterRejectObserved: status === "applied",
-      noticeVisualEvidencePerLoad: false, concordantRejections: 0,
+    // La nota solo suma lo observado: sin rechazo leído ni consentimiento resuelto, nada posterior al rechazo puntúa 100.
+    const applied = status === "applied";
+    const { dimensions } = assessPublicAuditSingleScoreV1(buildPublicAuditSingleScoreControls({
+      essentialObservation: "complete", factGroups: [], rubricGroups: [], findings: [],
+      measured: { P1: false, P2: applied, P3: applied, P4: applied, L1: false, L2: applied, L3: false },
+      afterRejectObserved: applied, nonExemptCookiesBeforeChoice: null, tlsCapEligibleFindingIds: [], noticeVisualEvidencePerLoad: false, concordantRejections: 0,
       substituteLoads: ["not_exercised", "not_exercised"], substituteCountedInL2: false, rejectBehindConfigure: false,
       substituteExclusionExplained: false, substituteExclusionScope: "unknown",
-    });
-    const afterReject = controls.filter(({ controlId }) => ["P2", "P3", "P4", "L2"].includes(controlId));
-    expect(afterReject.map((control) => control.status === "passed")).toEqual([rejected, rejected, rejected, rejected]);
+    }));
+    expect(dimensions.privacy.status).toBe(rejected ? "scored" : "not_evaluated");
+    expect(dimensions.legal.status).toBe("not_evaluated");
     if (status === "applied") expect(rejected).toBe(true);
     // Con el aviso visto y sin opción, la causa es cerrada; la búsqueda nunca se queda sin concluir.
     // En el banco siempre hay aviso: nunca se publica que no se encontró.

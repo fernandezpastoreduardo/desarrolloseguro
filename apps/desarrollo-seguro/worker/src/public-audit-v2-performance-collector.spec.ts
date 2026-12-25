@@ -134,7 +134,7 @@ describe("colector de un perfil (tarea 6, punto d)", () => {
   it("pide navegar con el tiempo restante del perfil", async () => {
     const harness = run();
     await harness.collect();
-    expect(harness.state.navigations).toEqual([65_000]);
+    expect(harness.state.navigations).toEqual([100_000]);
   });
 
   it("una URL de destino no válida devuelve invalid_target sin abrir sesión", async () => {
@@ -229,7 +229,7 @@ describe("colector de un perfil (tarea 6, punto d)", () => {
     const harness = run({
       capture: () => ({ raw: null, byteCountsComplete: true }),
       navigate: async (_sinks, _timeout, clock) => {
-        clock.now += 61_000;
+        clock.now += 96_000;
       },
     });
     expect(await harness.collect()).toMatchObject({ status: "not_measured_failed", failureCode: "time_limit" });
@@ -241,7 +241,7 @@ describe("colector de un perfil (tarea 6, punto d)", () => {
     const harness = run({
       capture: () => ({ raw: null, byteCountsComplete: true }),
       navigate: async (_sinks, _timeout, clock) => {
-        clock.now += 65_001;
+        clock.now += 100_001;
         throw timeout;
       },
     });

@@ -27,6 +27,7 @@ type FrameReading = {
   firstAt: number | null;
   inView: boolean | null;
   texts: string[];
+  overlay: boolean;
   frameFirstAt: number | null;
   frameTexts: string[];
   truncated: boolean;
@@ -85,7 +86,7 @@ export async function startConsentNoticeProbe(context: BrowserContext, now: () =
       try {
         return await summarize(page, startedAt, observedMs, cookieFirstSeen);
       } catch {
-        return { status: "failed", observedMs, firstVisibleMs: null, withoutScrolling: null, options: [], cookieFirstSeen };
+        return { status: "failed", observedMs, firstVisibleMs: null, withoutScrolling: null, options: [], unclassifiedOverlay: false, cookieFirstSeen };
       }
     },
   };
@@ -133,6 +134,7 @@ async function summarize(
     firstVisibleMs: firstAt === null ? null : clampMs(firstAt - startedAt),
     withoutScrolling: firstAt === null ? null : inView === true,
     options: firstAt === null ? [] : noticeProbeOptionsOf(texts),
+    unclassifiedOverlay: firstAt === null && mainReading.overlay,
     cookieFirstSeen,
     // Entero: sin recorte de controles y, si el aviso vive en un marco, con ese marco leído.
     ...(firstAt === null ? {} : { firstLayer: noticeFirstLayerOf(texts, {

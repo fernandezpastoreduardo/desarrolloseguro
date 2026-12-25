@@ -19,7 +19,7 @@ import { checkPublicAuditV2AccessibilityFormFieldNames } from "./public-audit-v2
 import { checkPublicAuditV2AccessibilityLinkOrButtonNames } from "./public-audit-v2-accessibility-check-link-or-button-name.js";
 import { checkPublicAuditV2AccessibilityViewportZoom } from "./public-audit-v2-accessibility-check-viewport-zoom.js";
 import { attributeValueV1 } from "./public-audit-v2-accessibility-check-element.js";
-import type { PublicAuditAccessibilityCheckOutcomeV1 } from "./public-audit-v2-accessibility-check-outcome.js";
+import { blockedOutcome, type PublicAuditAccessibilityCheckOutcomeV1 } from "./public-audit-v2-accessibility-check-outcome.js";
 import type {
   PublicAuditAccessibilityElementV1,
   PublicAuditAccessibilityPageObservationV1,
@@ -34,6 +34,11 @@ export type AccessibilityPageSnapshotV1 = {
   /** Texto del elemento `title`; null si no existe. */
   title: string | null;
   elements: readonly PublicAuditAccessibilityElementV1[];
+  /**
+   * `true` si menos de la mitad de los candidatos visibles que necesitan nombre están en el árbol de accesibilidad (un aviso
+   * cubría la página y no se pudo leer el fondo). Las comprobaciones que dependen del árbol quedan no evaluables.
+   */
+  treeUnavailable?: boolean;
 };
 
 /** Datos de la carga que van a la evidencia. No contienen valores de la página. */
@@ -89,10 +94,13 @@ function outcomeOf(
     case "page_title_missing":
       return checkPublicAuditV2AccessibilityPageTitle({ observation, title: snapshot.title });
     case "image_text_alternative_missing":
+      if (snapshot.treeUnavailable === true) return blockedOutcome("element_not_evaluable", variant);
       return checkPublicAuditV2AccessibilityImageAlternatives({ observation, variant, elements });
     case "form_field_name_missing":
+      if (snapshot.treeUnavailable === true) return blockedOutcome("element_not_evaluable");
       return checkPublicAuditV2AccessibilityFormFieldNames({ observation, elements });
     case "link_or_button_name_missing":
+      if (snapshot.treeUnavailable === true) return blockedOutcome("element_not_evaluable");
       return checkPublicAuditV2AccessibilityLinkOrButtonNames({ observation, elements });
     case "viewport_zoom_restricted":
       return checkPublicAuditV2AccessibilityViewportZoom({ observation, viewportMeta: viewportMetaOf(elements) });

@@ -128,6 +128,10 @@ import { parsePublicAuditAccessibilityMeasurementsV1 } from "./public-audit-acce
 import type { PublicAuditAccessibilityMeasurementV1 } from "./public-audit-accessibility-measurement-v1.js";
 import type { PublicAuditLunaVisionMeasurementV1 } from "./public-audit-luna-vision-measurement-v1.js";
 import { parsePublicAuditLunaVisionMeasurementsV1 } from "./public-audit-luna-vision-measurement-parser-v1.js";
+import {
+  parsePublicAuditPublishedVisualEvidenceV1,
+  type PublicAuditPublishedVisualEvidenceV1,
+} from "./public-audit-visual-evidence-v1.js";
 import { parseOptionalPublishedConsentNoticeV2, type PublicAuditPublishedConsentNoticeV2 } from "./public-audit-published-consent-notice-v2.js";
 import {
   parseOptionalPublishedConsentStageV2,
@@ -145,6 +149,11 @@ import {
   parseOptionalPublishedScoreV4V2,
   type PublicAuditPublishedScoreV4V2,
 } from "./public-audit-published-score-v4-v2.js";
+
+import {
+  parsePublicAuditTransparencyMeasurementV1,
+  type PublicAuditTransparencyMeasurementV1,
+} from "./public-audit-transparency-v1.js";
 
 export const PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 = "public-audit-published-report-v2" as const;
 export const PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 = "public-audit-fact-grouping-v1" as const;
@@ -187,11 +196,15 @@ export type PublicAuditPublishedReportV2 = Omit<
   rubric: PublicAuditRubricResultV2 | PublicAuditRubricResultV3 | PublicAuditRubricResultV4;
   /** Informes nuevos (rúbrica V4): la nota única. Publicados antes: su nota de rúbrica V2/V3. */
   score: PublicAuditScoreV2 | PublicAuditPublishedSingleScoreV1;
+  /** Opcional: dimensión Transparencia (peso cero). Ausente = bandera apagada o no medida. */
+  transparencyMeasurement?: PublicAuditTransparencyMeasurementV1;
   /** Opcional: etapa de consentimiento (estado y motivo cerrados). Ausente en informes anteriores. */
   consentStage?: PublicAuditPublishedConsentStageV2;
   /** Opcional: aviso de consentimiento visible medido en las dos cargas iniciales. Ausente en informes anteriores o con la bandera apagada. */
   consentNotice?: PublicAuditPublishedConsentNoticeV2;
   consentChoice?: PublicAuditPublishedConsentChoiceV2;
+  /** Opcional: hashes de los recortes que acreditan la ausencia de aviso. Solo con el tope 39; la imagen nunca se publica. */
+  visualEvidence?: PublicAuditPublishedVisualEvidenceV1;
   /** Opcional: nota V3 sin `sealAllowed` (el sello no se publica en el MVP). Ausente en informes anteriores. */
   scoreV3?: PublicAuditPublishedScoreV3V2;
   /** Opcional (DIC40D): nota V4 por dimensiones; bloque hermano de `scoreV3`. Ausente = el informe no cambia. */
@@ -248,7 +261,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       "evidence", "recipientObservationStatus", "dataFlows", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "consentNotice", "consentChoice", "scoreV3", "scoreV4", "legalConsequences", "securityDimension"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+    if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "consentNotice", "scoreV3", "scoreV4", "legalConsequences", "securityDimension", "visualEvidence", "transparencyMeasurement", "consentChoice"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
         !PUBLIC_AUDIT_SUPPORTED_REPORT_RUBRIC_VERSIONS.includes(input.rubricVersion as PublicAuditSupportedReportRubricVersion) ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId ||
@@ -329,7 +342,9 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       ...optionalPerformanceMeasurements(input, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef)),
       ...optionalAccessibilityMeasurements(input),
       ...optionalVisualRecognitionMeasurements(input),
+      ...optionalTransparencyMeasurement(input),
       ...optionalSecurityDimension(input),
+      ...optionalVisualEvidence(input, score),
       score,
     };
   } catch {
@@ -375,7 +390,7 @@ function parseReport(
       "evidence", "recipientObservationStatus", "dataFlows", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, v2Keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "consentNotice", "consentChoice", "scoreV3", "scoreV4", "legalConsequences", "securityDimension"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+    if (!hasExactKeys(input, v2Keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "consentNotice", "scoreV3", "scoreV4", "legalConsequences", "securityDimension", "visualEvidence", "transparencyMeasurement", "consentChoice"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
         !PUBLIC_AUDIT_SUPPORTED_REPORT_RUBRIC_VERSIONS.includes(input.rubricVersion as PublicAuditSupportedReportRubricVersion) ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId) invalid();
@@ -481,12 +496,25 @@ function parseReport(
       ...optionalPerformanceMeasurements(input, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef)),
       ...optionalAccessibilityMeasurements(input),
       ...optionalVisualRecognitionMeasurements(input),
+      ...optionalTransparencyMeasurement(input),
       ...optionalSecurityDimension(input),
+      ...optionalVisualEvidence(input, score),
       score,
     };
   } catch {
     throw new Error("public_audit_published_report_v2_invalid");
   }
+}
+
+/** Los hashes solo pueden acompañar al tope de ausencia que acreditan. */
+function optionalVisualEvidence(
+  input: Record<string, unknown>,
+  score: unknown,
+): { visualEvidence?: PublicAuditPublishedVisualEvidenceV1 } {
+  if (!Object.hasOwn(input, "visualEvidence")) return {};
+  const appliedCap = isPlainRecord(score) && isPlainRecord(score.appliedCap) ? score.appliedCap : undefined;
+  if (appliedCap?.reason !== "no_notice_non_exempt_cookies") invalid();
+  return { visualEvidence: parsePublicAuditPublishedVisualEvidenceV1(input.visualEvidence) };
 }
 
 function optionalSecurityDimension(
@@ -1107,6 +1135,14 @@ function optionalVisualRecognitionMeasurements(
 ): { visualRecognitionMeasurements?: PublicAuditLunaVisionMeasurementV1[] } {
   if (!Object.hasOwn(input, "visualRecognitionMeasurements")) return {};
   return { visualRecognitionMeasurements: parsePublicAuditLunaVisionMeasurementsV1(input.visualRecognitionMeasurements) };
+}
+
+/** Campo opcional con peso cero: no entra en rúbrica, nota ni cobertura. */
+function optionalTransparencyMeasurement(
+  input: Record<string, unknown>,
+): { transparencyMeasurement?: PublicAuditTransparencyMeasurementV1 } {
+  if (!Object.hasOwn(input, "transparencyMeasurement")) return {};
+  return { transparencyMeasurement: parsePublicAuditTransparencyMeasurementV1(input.transparencyMeasurement) };
 }
 
 function isBoundedText(value: unknown): value is string {

@@ -26,6 +26,9 @@ export type {
   PassiveCookiePolicySource,
 } from "./public-audit-v2-cookie-policy-passive-record.js";
 
+/** Un enlace de privacidad solo cuenta si su página habla de cookies o de almacenamiento local. */
+const MENTIONS_STORAGE = /cookie|almacenamiento local|local ?storage/iu;
+
 /** Opción de la lectura pasiva. Apagada por defecto (CP3). */
 export type PassiveCookiePolicyOption = { readonly enabled: boolean };
 
@@ -51,13 +54,18 @@ export async function readPassiveCookiePolicy(
   if (!option.enabled) return { status: "disabled" };
 
   const location = await locateAndReadCookiePolicy(input, dependencies);
+  // El enlace de privacidad solo cuenta como información sobre cookies si se lee y habla de ellas.
+  const privacyLink = location.selection.status === "selected" && location.selection.privacyLink;
   if (location.status === "not_read") {
-    return { status: "not_read", reason: location.reason };
+    return { status: "not_read", reason: privacyLink ? "not_found" : location.reason };
   }
 
   const reading = readCookiePolicy(location.page.body, input.buttonLabel);
   if (reading.status === "not_read") {
-    return { status: "not_read", reason: reading.reason };
+    return { status: "not_read", reason: privacyLink ? "not_found" : reading.reason };
+  }
+  if (privacyLink && !MENTIONS_STORAGE.test(location.page.body)) {
+    return { status: "not_read", reason: "not_found" };
   }
 
   return {
@@ -67,5 +75,6 @@ export async function readPassiveCookiePolicy(
     declaredCount: reading.declaredCount,
     textSha256: reading.textSha256,
     ...(reading.statesButtonExcludesAll === undefined ? {} : { statesButtonExcludesAll: reading.statesButtonExcludesAll }),
+    ...(reading.statedPurposes === undefined ? {} : { statedPurposes: reading.statedPurposes }),
   };
 }

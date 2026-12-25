@@ -18,6 +18,10 @@ Módulo del worker que abre la portada de un sitio en un navegador nuevo y regis
 - No envía ni observa peticiones que no sean de lectura (GET y HEAD) a http(s) en los puertos 80 y 443. Esas peticiones se bloquean y se cuentan como descartadas; no aparecen como terceros.
 - Cada observación usa un perfil nuevo, sin datos de visitas anteriores, y lo cierra al terminar o al abortar.
 
+## Si faltan las estadísticas del proxy
+
+El proxy de egreso informa al terminar de si tuvo que cortar la carga por superar el límite de descarga. Si ese dato no llega, el informe no se descarta: conserva lo que el navegador vio (cookies, peticiones y sus hallazgos) y marca la carga como incompleta, así que no afirma que algo no exista, no decide la etapa de consentimiento y no publica opciones de interés legítimo. El rendimiento y la accesibilidad quedan sin medir. El coordinador registra en su salida de errores en qué paso se perdió el dato (`privacy_proxy_stats_unavailable`).
+
 ## Carga completa de la portada
 
 Una observación `observed` indica si la portada terminó de cargarse con el campo `pageLoad`:

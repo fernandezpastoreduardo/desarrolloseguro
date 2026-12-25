@@ -1,5 +1,7 @@
 # Categorías de fallo del análisis V2 (T7a)
 
+> **Retirada (decisión del usuario, 24/12/2026: no hay historial).** La web V2 no tiene vista de historial ni enlaces a ella: las direcciones antiguas (`?audit-host=`, `?view=history`) abren «Solicitar análisis» con el dominio ya escrito, sin enviarlo; el informe ofrece «Analizar otra web» y «Volver a analizar esta». La API de historial se conserva sin uso visible. Sustituye a lo que este documento diga sobre la vista.
+
 Estado: backend, contrato y pantalla de error (T7b, sección 9).
 Fuente jurídica: dictamen 26-27-28 (2026-12-24), secciones 26.2, 27 y 28.1. Decidido por el abogado; sustituye a decisiones previas.
 

@@ -26,6 +26,14 @@ export const CONSENT_NOTICE_COPY = {
   undeterminedDisagree: "No pudimos determinar si había un aviso al entrar: las dos cargas no coincidieron.",
 } as const;
 
+/** Lectura de los botones del primer paso (textos PROVISIONALES, pendientes del abogado; solo describen lo visto). */
+export const CONSENT_NOTICE_OFFER_COPY = {
+  buttons: (labels: string) => `Los botones del primer paso decían: ${labels}.`,
+  declaredPartners: (count: number) => `El aviso declaraba ${count} socios.`,
+  payToReject: "Para rechazar en el primer paso hay que pagar.",
+  rejectPerPurpose: "Se puede rechazar finalidad por finalidad dentro de Configurar.",
+} as const;
+
 export const CONSENT_NOTICE_ORDER_COPY: Readonly<Record<PublishedConsentNoticeTrackingOrderV2, string | null>> = {
   no_tracking_cookies: "No vimos cookies de seguimiento al entrar.",
   tracking_after_notice: "Las cookies de seguimiento aparecieron después de que el aviso fuera visible.",

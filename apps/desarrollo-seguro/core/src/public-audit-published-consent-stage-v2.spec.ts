@@ -60,7 +60,7 @@ describe("published consent stage V2 field", () => {
 
   it("keeps the motive list closed and in sync with the statuses it may accompany", () => {
     expect(PUBLISHED_CONSENT_STAGE_STATUSES_V2).toEqual(["not_applicable", "applicable", "indeterminate"]);
-    expect(PUBLISHED_CONSENT_STAGE_MOTIVES_V2).toHaveLength(18);
+    expect(PUBLISHED_CONSENT_STAGE_MOTIVES_V2).toHaveLength(19);
     expect(new Set(PUBLISHED_CONSENT_STAGE_MOTIVES_V2).size).toBe(PUBLISHED_CONSENT_STAGE_MOTIVES_V2.length);
   });
 });

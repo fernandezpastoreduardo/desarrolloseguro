@@ -107,7 +107,7 @@ Sin tope por redirección HTTP→HTTPS (dictamen 31 §3). Los topes del consenti
 
 ### 5.1 Aviso y tecnologías antes de elegir (dictamen 45, definitivo; sustituye lo anterior sobre L1 y L3)
 
-Entradas: `noticeVisualEvidencePerLoad` (imagen por carga; hoy siempre `false`, la conecta el trabajo visual), `concordantRejections` (0, 1 o 2; §5.2) y el orden temporal (`consentNotice.trackingOrder`). La única carga extra es la del §5.2.
+Entradas: `noticeVisualEvidencePerLoad` (imagen por carga; hoy siempre `false`, la conecta el trabajo visual), `concordantRejections` (0, 1 o 2; §5.2) y el orden temporal (`consentNotice.trackingOrder`). La única carga extra es la del §5.2. El tope 39 exige imagen de cada carga, sin capas equivalentes y sin controles localizados (spec `public-audit-v2-visual-evidence.md`).
 
 | Caso | L1 | L3 | Tope | Hallazgo |
 |---|---|---|---|---|
@@ -250,3 +250,14 @@ sustituto de la primera capa se pulsa en dos cargas aunque la primera no deje ra
 o el CMP acepte opcionales.
 
 Señal nueva `consentNotice.firstLayer` (opcional): `readComplete`, `rejection` (`clear`, `functional_only`, `technical_only`, `necessary_only`, `unclear`, `none`) y `acknowledgeOnly`, y `substitute` (nombre de la lista cerrada, solo con un sustituto). Entradas publicadas en `consentInputs`: `substituteLoads` (dos valores: `tracking_continued`, `nothing_remained`, `not_exercised`), `substituteCountedInL2`, `rejectBehindConfigure`, `substituteExclusionExplained` y `substituteExclusionScope` (`all_non_necessary`, `includes_optional`, `unknown`). `substituteLoads` admite además `inconclusive`. REJ2 las deriva de `consentChoice`, salvo `rejectBehindConfigure` (fija en `false`). L2 resta 50 con «solo técnicas» o un «aceptar necesarias» cuando el aviso lo explica y dos cargas reproducen el rastreo; «funcionales» nunca resta en L2.
+
+## 12. Informes antiguos con cookies antes de elegir (dictamen 43 §2)
+
+Solo presentación web; el informe guardado no cambia. Se aplica a un informe sin nota única ni `consentNotice` que acredite `tracking_storage_before_choice` o `no_notice_unexempt_cookies_before_choice` (decidido por el abogado, sustituye a la presentación previa):
+
+- El hallazgo no se presenta como acreditado: sale «No concluyente», con «Metodología anterior» y el literal «Se observaron tecnologías sujetas a consentimiento antes de una elección, pero el análisis no incluyó la comprobación necesaria sobre la visibilidad del mecanismo de consentimiento. No se aplica el tope de 50.»
+- Sin cifra global, sin topes, sin cobertura ni desglose de penalizaciones; fuera de rankings. Cumplimiento legal consta «No evaluada», porque su nota restaba ese hallazgo.
+- Los demás hallazgos (incluido el posterior al rechazo) no cambian.
+- No hay listado de análisis anteriores que pueda enseñar esa cifra: la vista de historial se retiró (decisión del usuario, 24/12).
+
+Prueba: `inconclusive-before-choice.spec.tsx`, con un informe real.

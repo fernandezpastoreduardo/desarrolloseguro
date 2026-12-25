@@ -249,9 +249,9 @@ principal, el shadow DOM abierto y los marcos flotantes, con el catálogo de se�
 visible (`public-audit-v2-notice-signals.ts`). No cambia la decisión de la etapa de consentimiento. Un aviso
 casero que no flota no se detecta por esta vía.
 
-### Segunda capa (tras `DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED`, apagada)
+### Segunda capa (tras `DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED`, apagada por defecto)
 
-Con la bandera encendida, si no hay rechazo en el documento ni en los marcos, se hace un único clic de apertura y se repite la
+Con esa bandera y la del localizador V2 encendidas, si no hay rechazo en el documento ni en los marcos, se hace un único clic de apertura y se repite la
 búsqueda. El clic exige: nombre de la lista cerrada del dictamen 39 §4 o su traducción, rol `button` o `link`, contenedor de
 consentimiento (Q13) y que sea el único candidato. Traducciones de apertura (decisión de la central de 2026-12-25, para
 revisión): Configura; Personalitza; Personalitzar; Gestionar galetes; Gestionar preferències; Preferències; Ajustos de

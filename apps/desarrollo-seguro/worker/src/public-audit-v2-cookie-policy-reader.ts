@@ -8,7 +8,8 @@
  */
 import { policyStatesButtonExcludesAll } from "./public-audit-v2-consent-equivalent-option.js";
 import { collectPolicyDeclarations } from "./public-audit-v2-cookie-policy-declarations.js";
-import type { CookiePolicyDeclaration } from "./public-audit-v2-cookie-policy-declaration.js";
+import type { CookiePolicyDeclaration, StatedPurposeDeclaration } from "./public-audit-v2-cookie-policy-declaration.js";
+import { statedPurposeOfLabel } from "./public-audit-v2-cookie-policy-categories.js";
 import { readPolicyDocument, PolicyNestingError } from "./public-audit-v2-cookie-policy-document.js";
 import { sha256OfPolicyText } from "./public-audit-v2-cookie-policy-hash.js";
 
@@ -26,6 +27,8 @@ export type CookiePolicyReading =
       readonly textSha256: string;
       /** Solo si se dio un rótulo: la política dice que ese botón excluye todo lo no necesario. */
       readonly statesButtonExcludesAll?: boolean;
+      /** Finalidades técnicas o de preferencias que el sitio declara por nombre. No se verifican ni eximen. */
+      readonly statedPurposes?: readonly StatedPurposeDeclaration[];
     }
   | { readonly status: "not_read"; readonly reason: CookiePolicyNotReadReason };
 
@@ -49,6 +52,8 @@ export function readCookiePolicy(markup: string, buttonLabel?: string): CookiePo
   }
 
   const declarations = collectPolicyDeclarations(document.blocks);
+  const statedPurposes = collectPolicyDeclarations(document.blocks, statedPurposeOfLabel)
+    .map(({ name, category }) => ({ name, purpose: category }));
   return {
     status: "read",
     declarations,
@@ -56,5 +61,6 @@ export function readCookiePolicy(markup: string, buttonLabel?: string): CookiePo
     textSha256: sha256OfPolicyText(document.normalizedText),
     ...(buttonLabel === undefined
       ? {} : { statesButtonExcludesAll: policyStatesButtonExcludesAll(document.normalizedText, buttonLabel) }),
+    ...(statedPurposes.length === 0 ? {} : { statedPurposes }),
   };
 }

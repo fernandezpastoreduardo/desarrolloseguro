@@ -59,4 +59,30 @@ describe("aviso de consentimiento visible al entrar (frases llanas)", () => {
     expect(screen.getByLabelText("Aviso al entrar")).toBeInTheDocument();
     expect(findVocabularyViolations(container.textContent ?? "", { expectLegalConsequences: false })).toEqual([]);
   });
+
+  it("oferta del primer paso: botones literales, socios y pago para rechazar, sin calificar", () => {
+    const model = buildConsentNoticeModel(reportWith({
+      ...base, options: ["accept", "configure", "pay"], trackingOrder: "no_tracking_cookies",
+      buttons: [{ option: "pay", label: "Pagar y rechazar" }, { option: "accept", label: "Aceptar todas" }, { option: "configure", label: "Configurar" }],
+      declaredPartners: 889,
+    }))!;
+    expect(model.sentences).toEqual([
+      expect.stringContaining("Al entrar se veía un aviso con las opciones aceptar, configurar y pagar."),
+      "Los botones del primer paso decían: «Pagar y rechazar», «Aceptar todas», «Configurar».",
+      "El aviso declaraba 889 socios.",
+      "Para rechazar en el primer paso hay que pagar.",
+      "No vimos cookies de seguimiento al entrar.",
+    ]);
+    const { container } = render(<ConsentJourneyBlock report={reportWith({ ...base, options: ["accept", "configure", "pay"], buttons: [{ option: "pay", label: "Pagar y rechazar" }, { option: "accept", label: "Aceptar todas" }, { option: "configure", label: "Configurar" }], declaredPartners: 889 })} />);
+    expect(findVocabularyViolations(container.textContent ?? "", { expectLegalConsequences: false })).toEqual([]);
+  });
+
+  it("«Se puede rechazar finalidad por finalidad» solo cuando se vio; sin pago no hay frase de pago", () => {
+    const withReject = buildConsentNoticeModel(reportWith({ ...base, purposeRejectInConfigure: true }))!;
+    expect(withReject.sentences).toContain("Se puede rechazar finalidad por finalidad dentro de Configurar.");
+    expect(withReject.sentences.join(" ")).not.toContain("hay que pagar");
+    const unseen = buildConsentNoticeModel(reportWith({ ...base, options: ["accept", "configure", "pay"] }))!;
+    expect(unseen.sentences.join(" ")).not.toContain("finalidad por finalidad");
+    expect(unseen.sentences).toContain("Para rechazar en el primer paso hay que pagar.");
+  });
 });

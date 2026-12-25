@@ -23,7 +23,8 @@ import {
 } from "./privacy-observation-failure.js";
 import { recognizeObservationTrackerRequests } from "./privacy-tracker-observation-recognition.js";
 import { resolvePublicAuditV2TrackerCaptureEnabled } from "./privacy-tracker-capture-config.js";
-import type { PerformanceRuntimeDiagnostic } from "./performance-runtime-diagnostics.js";
+import type { PerformanceRuntimeDiagnostic, PublicAuditV2PerformanceProfileLine } from "./performance-runtime-diagnostics.js";
+import { PERFORMANCE_BUDGET_PROFILES, type PerformanceBudgetProfile } from "./public-audit-v2-performance-budget-types.js";
 import { parsePrivacyBrowserObservation, PRIVACY_BROWSER_MAX_RESPONSE_BYTES } from "./privacy-browser-contract.js";
 import { getExecutorCommandTimeoutMs } from "./executor-timeout-policy.js";
 import { MAX_DOCKER_COMMAND_OUTPUT_BYTES, runDockerProcess, type DockerProcessExit } from "./docker-process-adapter.js";
@@ -56,6 +57,8 @@ import {
   waitForBrokerReady,
   waitForPrivacyProxy,
 } from "./runtime-egress-lifecycle.js";
+import { withUnverifiedEgress } from "./public-audit-v2-unverified-egress.js";
+import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import {
   createJsonLineRuntimeDiagnostic,
   readScanFailureDiagnostic,
@@ -630,6 +633,8 @@ export async function runPublicAuditV2BrowserObservation(
   let browserMayExist = false;
   let result: PublicAuditV2BrowserRunResult | undefined;
   let operationError: unknown;
+  let browserTimedOut = false;
+  const profileLines = new Map<PerformanceBudgetProfile, PublicAuditV2PerformanceProfileLine>();
   try {
     networkMayExist = true;
     await runDocker(dockerBinary, ["network", "create", "--internal", "--label", "io.desarrolloseguro.role=ephemeral-privacy", networkName], undefined, signal, undefined, undefined, undefined, dockerSocketPath);
@@ -650,21 +655,28 @@ export async function runPublicAuditV2BrowserObservation(
         maxOutputBytes: PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES, allowNonZeroExit: true,
         timeoutMs: PRIVACY_BROWSER_COMMAND_TIMEOUT_MS, onPublicAuditV2Progress: forwardPhase,
         onExit: (exit) => { browserExit = exit; },
+        onRuntimeDiagnostic: input.performance !== true ? undefined : (event) => {
+          if (event.type === "public_audit_v2_performance_profile") profileLines.set(event.profile, event);
+        },
         classifyFailure: classifyDockerCommandFailure, onCommandFailure: writeLabDockerFailureDiagnostic,
       });
     } catch (error) {
       browserEndedAt = performance.now();
+      browserTimedOut = error instanceof Error && error.message === "docker_command_timeout";
       throw mapBrowserRunError(error, signal);
     }
     browserEndedAt = performance.now();
     const proxyStats = await stopPrivacyProxyAndReadStats({ dockerBinary, dockerSocketPath, containerName: proxyName, signal }, runDocker);
-    if (proxyStats === null) throw new PublicAuditV2BrowserRunFailedError(["proxy_stats_unavailable"]);
-    if (proxyStats.budgetExceeded || proxyStats.receivedBytes > input.budget.maxReceivedBytes) {
+    if (proxyStats !== null && (proxyStats.budgetExceeded || proxyStats.receivedBytes > input.budget.maxReceivedBytes)) {
       throw new PublicAuditV2BrowserRunFailedError(["proxy_budget_exceeded"]);
     }
     if (text.trim().length === 0) throw new PublicAuditV2BrowserRunFailedError(["browser_run_failed"]);
     const failureCodes = readPublicAuditV2BrowserRunFailureText(text);
     if (failureCodes) throw new PublicAuditV2BrowserRunFailedError(failureCodes);
+    // Sin estadísticas no consta que el proxy no cortara la carga: las filas medidas no valen; una observación sí, marcada.
+    if (proxyStats === null && (input.performance === true || input.accessibility === true)) {
+      throw new PublicAuditV2BrowserRunFailedError(["proxy_stats_unavailable"]);
+    }
     // La entrada `performance` produce dos filas de rendimiento; cualquier otra, una observación validada frente a la petición.
     result = input.performance === true
       ? parsePublicAuditV2PerformanceRunOutputText(text, { requestId: input.requestId }).performanceMeasurements
@@ -677,7 +689,10 @@ export async function runPublicAuditV2BrowserObservation(
         cookieless: input.cookieless === true,
         legitimateInterestOptions: input.legitimateInterestOptions === true,
         consentStage: input.consentStage === true,
+        visualEvidence: input.visualEvidence === true,
+        transparency: input.transparency === true,
       }).observation;
+    if (proxyStats === null) result = withUnverifiedEgress(result as PublicAuditV2BrowserObservation);
   } catch (error) {
     operationError = error;
   }
@@ -696,9 +711,49 @@ export async function runPublicAuditV2BrowserObservation(
     parseCode: operationError !== undefined ? parseCodeOf(operationError) : cleanupFailed || result === undefined ? "runtime_error" : "ok",
     observed: operationError === undefined && !cleanupFailed && result !== undefined,
   }));
+  if (input.performance === true) {
+    writePerformanceProfileLines(input, profileLines, operationError === undefined && !cleanupFailed && result !== undefined ? null : {
+      failureCode: performanceRunFailureCodeOf(operationError, signal),
+      errorClass: browserTimedOut ? "timeout" : null,
+      elapsedMs: browserStartedAt === undefined ? null : Math.round((browserEndedAt ?? finishedAt) - browserStartedAt),
+    });
+  }
   if (operationError !== undefined) throw operationError;
   if (cleanupFailed || result === undefined) throw new PublicAuditV2BrowserRunFailedError(["cleanup_failed"]);
   return result;
+}
+
+/** Causa de una ejecución de rendimiento fallida entera: sin error de operación, lo que falló fue la limpieza. */
+function performanceRunFailureCodeOf(error: unknown, signal: AbortSignal): string {
+  if (error === undefined) return "cleanup_failed";
+  if (signal.aborted) return "request_aborted";
+  if (error instanceof PublicAuditV2BrowserRunFailedError) return error.codes[0] ?? "runtime_failed";
+  if (error instanceof PublicAuditV2BrowserContractError) return error.issues[0] ?? "runtime_failed";
+  return "runtime_failed";
+}
+
+/**
+ * Una línea por perfil fallido o parcial en el registro del coordinador: la del ejecutor si la escribió y, si falló la
+ * ejecución entera sin ella, una `run_failed` con el tiempo y el límite del contenedor. Nunca lanza.
+ */
+function writePerformanceProfileLines(
+  input: PublicAuditV2BrowserRunInput,
+  lines: ReadonlyMap<PerformanceBudgetProfile, PublicAuditV2PerformanceProfileLine>,
+  runFailure: { failureCode: string; errorClass: "timeout" | null; elapsedMs: number | null } | null,
+): void {
+  try {
+    for (const profile of PERFORMANCE_BUDGET_PROFILES) {
+      const line = lines.get(profile) ?? (runFailure === null ? undefined : {
+        type: "public_audit_v2_performance_profile", profile, code: "run_failed", failureCode: runFailure.failureCode,
+        errorClass: runFailure.errorClass, budgetDimension: null, elapsedMs: runFailure.elapsedMs,
+        limitMs: PRIVACY_BROWSER_COMMAND_TIMEOUT_MS,
+      });
+      if (line === undefined) continue;
+      process.stderr.write(`${JSON.stringify({ ...line, requestId: input.requestId, ...(input.jobId === undefined ? {} : { jobId: input.jobId }) })}\n`);
+    }
+  } catch {
+    // El diagnóstico no debe cambiar el resultado de la petición.
+  }
 }
 
 /** Escritor del evento por petición V2 (stderr, una línea). Un fallo del escritor no cambia la petición. */

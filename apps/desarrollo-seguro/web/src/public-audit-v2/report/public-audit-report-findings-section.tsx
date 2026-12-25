@@ -7,6 +7,8 @@ import { PendingFindingsBlock } from "./blocks/pending-findings-block.js";
 import { selectPendingFindings } from "./blocks/pending-findings-presenter.js";
 import { ScoreBasisDetails } from "./blocks/score-basis-details.js";
 import { selectScoreBasis } from "./blocks/score-basis-presenter.js";
+import { InconclusiveBeforeChoiceBlock } from "./blocks/inconclusive-before-choice-block.js";
+import { hasInconclusiveBeforeChoice, withoutInconclusiveBeforeChoice } from "./blocks/inconclusive-before-choice.js";
 import { TechnicalFindingsDetails } from "./blocks/technical-findings-details.js";
 import { selectTechnicalFindings } from "./blocks/technical-findings-presenter.js";
 import "./blocks/findings-section.scss";
@@ -17,13 +19,17 @@ import "./blocks/findings-section.scss";
  * técnico cerrado. Un bloque sin datos no se pinta.
  */
 export function PublicAuditReportFindingsSection({ report }: { report: PublicAuditReport }) {
-  const legal = selectLegalFindings(report);
-  const procedure = selectLegalProcedure(report);
-  const pending = selectPendingFindings(report);
-  const technical = selectTechnicalFindings(report);
-  const scoreBasis = selectScoreBasis(report);
+  const inconclusive = hasInconclusiveBeforeChoice(report);
+  const presented = withoutInconclusiveBeforeChoice(report);
+  const legal = selectLegalFindings(presented);
+  const procedure = selectLegalProcedure(presented);
+  const pending = selectPendingFindings(presented);
+  const technical = selectTechnicalFindings(presented);
+  // Las penalizaciones de la rúbrica formarían la cifra que este informe ya no muestra.
+  const scoreBasis = inconclusive ? null : selectScoreBasis(report);
   return (
     <>
+      {inconclusive ? <InconclusiveBeforeChoiceBlock /> : null}
       {legal ? <LegalFindingsBlock model={legal} /> : null}
       {procedure ? <LegalProcedureBlock model={procedure} /> : null}
       {pending ? <PendingFindingsBlock model={pending} /> : null}

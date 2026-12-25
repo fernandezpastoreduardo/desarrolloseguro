@@ -10,12 +10,13 @@ import { adaptConsentStageLoad } from "./public-audit-v2-consent-stage-load-adap
 import type { ConsentStageObservation } from "./public-audit-v2-consent-stage-observation-types.js";
 import type { ConsentStageInput } from "./public-audit-v2-consent-stage-types.js";
 import type { TrackerCookieRecognizer } from "./privacy-tracker-catalog.js";
+import { withStablePreferences } from "./public-audit-v2-preference-stability.js";
 
 export function adaptConsentStageObservation(
   observation: ConsentStageObservation,
   recognizer: TrackerCookieRecognizer,
 ): ConsentStageInput {
-  const [first, second] = observation.loads;
+  const [first, second] = withStablePreferences(observation.loads);
   const policy = observation.cookiePolicy;
   return {
     captureLocation: PUBLIC_AUDIT_V2_CAPTURE_LOCATION,

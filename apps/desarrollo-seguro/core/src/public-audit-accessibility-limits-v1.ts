@@ -55,10 +55,11 @@ export const PUBLIC_AUDIT_ACCESSIBILITY_BUDGET_LOADS_V1 = { typical: 4, worst: 6
 /** Retención de capturas internas en días (spec «Evidencia interna y minimización»). */
 export const PUBLIC_AUDIT_ACCESSIBILITY_SCREENSHOT_RETENTION_DAYS_V1 = 30;
 
-/** Causas cerradas que dejan una comprobación en `not_evaluable` (muro, error de servidor, protección, elemento) o en `error`. */
+/** Causas cerradas que dejan una comprobación en `not_evaluable` (muro, error de servidor, navegación sin respuesta, protección, elemento) o en `error`. */
 export const PUBLIC_AUDIT_ACCESSIBILITY_REASON_CODES_V1 = [
   "access_wall",
   "server_error",
+  "navigation_failed",
   "protection_block",
   "element_not_evaluable",
   "time_limit",
@@ -71,6 +72,7 @@ export const PUBLIC_AUDIT_ACCESSIBILITY_REASON_STATES_V1: Readonly<
 > = {
   access_wall: "not_evaluable",
   server_error: "not_evaluable",
+  navigation_failed: "not_evaluable",
   protection_block: "not_evaluable",
   element_not_evaluable: "not_evaluable",
   time_limit: "error",
