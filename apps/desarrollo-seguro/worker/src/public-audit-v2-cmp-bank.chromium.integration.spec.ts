@@ -157,6 +157,8 @@ describe.skipIf(!existsSync(chromium.executablePath()))("public audit V2 cookie 
       essentialObservation: "complete", factGroups: [], rubricGroups: [], findings: [],
       measured: { P1: false, P2: applied, P3: applied, P4: applied, L1: false, L2: applied, L3: false },
       afterRejectObserved: applied, nonExemptCookiesBeforeChoice: null, tlsCapEligibleFindingIds: [], noticeVisualEvidencePerLoad: false, concordantRejections: 0,
+      substituteLoads: ["not_exercised", "not_exercised"], substituteCountedInL2: false, rejectBehindConfigure: false,
+      substituteExclusionExplained: false, substituteExclusionScope: "unknown",
     }));
     expect(dimensions.privacy.status).toBe(rejected ? "scored" : "not_evaluated");
     expect(dimensions.legal.status).toBe("not_evaluated");

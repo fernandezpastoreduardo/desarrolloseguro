@@ -190,3 +190,19 @@ describe("carga sin verificar o incompleta: tampoco se afirma que no haya cookie
     expect(orderOfRun(second, first)).toBe(expected);
   });
 });
+
+describe("carga sin verificar o incompleta: tampoco se afirma que la primera capa no ofrezca rechazar (L4)", () => {
+  const incomplete = (observation: PublicAuditV2BrowserObservation): PublicAuditV2BrowserObservation =>
+    ({ ...observation, pageLoad: "incomplete" });
+  const layer = (rejection: "none" | "clear") => () =>
+    load(probe({ options: ["accept"], firstLayer: { readComplete: true, rejection, acknowledgeOnly: false } }), [GA]);
+
+  it("sin «rechazar» visto y una carga incompleta, la primera capa no consta leída", () => {
+    expect(run(incomplete(layer("none")()), layer("none")())?.firstLayer?.readComplete).toBe(false);
+  });
+
+  it("con las dos cargas completas sí consta, y un «rechazar» visto vale aunque la carga esté incompleta", () => {
+    expect(run(layer("none")(), layer("none")())?.firstLayer?.readComplete).toBe(true);
+    expect(run(incomplete(layer("clear")()), layer("clear")())?.firstLayer?.readComplete).toBe(true);
+  });
+});

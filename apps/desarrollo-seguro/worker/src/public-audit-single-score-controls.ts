@@ -4,6 +4,7 @@
  * ninguna nota: eso es `assessPublicAuditSingleScoreV1` (core), que recibe directamente lo que devuelve este módulo.
  */
 import type { PublicAuditFindingV1 } from "@desarrolloseguro/core";
+import type { PublicAuditPublishedConsentChoiceV2 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
 import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
 import { performanceDimensionV3 } from "@desarrolloseguro/core/public-audit-performance-dimension-v3";
 import type { PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core/public-audit-performance-measurement-v1";
@@ -23,6 +24,9 @@ import {
 } from "@desarrolloseguro/core/public-audit-single-score-v1";
 import {
   publicAuditSingleScoreConsentCapsV1,
+  publicAuditSingleScoreFirstLayerVerdictV1,
+  type PublicAuditSingleScoreSubstituteScopeV1,
+  type PublicAuditSingleScoreSubstituteResultV1,
   publicAuditSingleScoreNoticeAbsentV1,
   publicAuditSingleScoreRejectionRequiresPaymentV1,
   publicAuditSingleScoreRuleDeductionsV1,
@@ -49,6 +53,8 @@ export type PublicAuditSingleScoreControlsInput = {
   readonly measured: Readonly<Record<PrivacyLegalControlIdV3, boolean>>;
   /** Hecho «aviso de consentimiento visible al entrar». Ausente: no se midió; L3 y la opción de rechazo sin evaluar. */
   readonly consentNotice?: PublicAuditSingleScoreConsentNotice;
+  /** Elección leída en el aviso y su segunda carga (REJ2). */
+  readonly consentChoice?: PublicAuditPublishedConsentChoiceV2;
   /** El rechazo se aplicó y se leyó. Sin ello los controles posteriores no se evalúan. */
   readonly afterRejectObserved: boolean;
   readonly consentStage?: PublicAuditPublishedConsentStageV2;
@@ -60,6 +66,12 @@ export type PublicAuditSingleScoreControlsInput = {
   /** Entradas explícitas de los topes (dictamen 44). */
   readonly noticeVisualEvidencePerLoad: boolean;
   readonly concordantRejections: number;
+  /** Entradas de L4: el resultado de elegir «Solo funcionales/técnicas» (REJ2) y si ya resta en L2. */
+  readonly substituteLoads: readonly [PublicAuditSingleScoreSubstituteResultV1, PublicAuditSingleScoreSubstituteResultV1];
+  readonly substituteCountedInL2: boolean;
+  readonly rejectBehindConfigure: boolean;
+  readonly substituteExclusionExplained: boolean;
+  readonly substituteExclusionScope: PublicAuditSingleScoreSubstituteScopeV1;
   readonly performanceMeasurements?: readonly PublicAuditPerformanceMeasurementV1[];
   /** Resultado de la dimensión de seguridad. Ausente (bandera apagada o sin medición): C1 a C6 no evaluados. */
   readonly security?: Pick<SecurityDimensionResultV1, "evaluation" | "controls" | "tlsCap">;
@@ -69,7 +81,8 @@ export type PublicAuditSingleScoreControlsInput = {
 
 /** Subconjunto de `PublicAuditPublishedConsentNoticeV2` que usan los controles. */
 export type PublicAuditSingleScoreConsentNotice = Pick<PublicAuditPublishedConsentNoticeV2, "visible" | "loadsAgree" | "trackingOrder"> &
-  { readonly options: Readonly<PublicAuditPublishedConsentNoticeV2["options"]> };
+  { readonly options: Readonly<PublicAuditPublishedConsentNoticeV2["options"]> } &
+  Pick<PublicAuditPublishedConsentNoticeV2, "firstLayer">;
 
 type Verdict = Pick<PublicAuditSingleScoreControlV1, "status" | "deduction" | "observation">;
 
@@ -86,6 +99,9 @@ export function buildPublicAuditSingleScoreControls(
   const deductions = publicAuditSingleScoreRuleDeductionsV1(input.factGroups, input.rubricGroups, input);
   const verdicts = failedObservation ? new Map<PublicAuditSingleScoreControlIdV1, Verdict>() : new Map<PublicAuditSingleScoreControlIdV1, Verdict>([
     ...PRIVACY_LEGAL_CONTROL_IDS_V3.map((id) => [id, privacyLegalVerdict(id, input, deductions.get(id))] as const),
+    ["L4", publicAuditSingleScoreFirstLayerVerdictV1({
+      ...input, consentStageStatus: input.consentStage?.status, l2Failed: deductions.has("L2"),
+    })],
     ...securityVerdicts(input),
     ["R1", performanceVerdict(input.performanceMeasurements)],
   ]);
@@ -109,6 +125,9 @@ function privacyLegalVerdict(
   input: PublicAuditSingleScoreControlsInput,
   deduction: number | undefined,
 ): Verdict {
+  if (id === "L2" && input.consentNotice?.firstLayer?.onlyNecessaryContradicted === true) {
+    return { status: "not_evaluated", deduction: 0, observation: "only_necessary_contradicted" };
+  }
   if (deduction !== undefined) {
     return id === "L1" && input.consentNotice?.visible === "yes"
       ? { status: "failed", deduction, observation: input.consentNotice.trackingOrder === "tracking_before_notice"
@@ -119,6 +138,10 @@ function privacyLegalVerdict(
   const groups = groupsOfRule(input, definition.ruleRef);
   if (id === "L2" && publicAuditSingleScoreRejectionRequiresPaymentV1(input.consentNotice)) {
     return { ...NOT_EVALUATED, observation: "consent_conditioned_to_paid_alternative" };
+  }
+  // Con un botón sustituto pulsado, L2 no se da por «no aplica» (dictamen 46).
+  if (id === "L2" && input.consentChoice !== undefined && input.consentChoice.choice !== "reject") {
+    return { ...NOT_EVALUATED, observation: "equivalent_option_selected" };
   }
   if (AFTER_REJECT.has(id) && !input.afterRejectObserved) return withoutRejection(input);
   if (id === "L1" && installedBeforeChoice(input)) {

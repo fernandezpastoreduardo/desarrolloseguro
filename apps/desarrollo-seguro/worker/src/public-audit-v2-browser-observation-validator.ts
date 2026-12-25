@@ -402,7 +402,8 @@ function afterRejectIssues(value: unknown, cookielessRequested: boolean, legitim
     ...(cookielessRequested ? AFTER_REJECT_COOKIELESS_KEYS : AFTER_REJECT_APPLIED_KEYS),
     ...(legitimateInterestRequested ? ["legitimateInterestOptions"] : []),
   ];
-  if (!hasExactKeys(value, keys)) return ["after_reject_shape_invalid"];
+  if (!hasExactKeys(value, Object.hasOwn(value, "clicked") ? [...keys, "clicked"] : keys) ||
+      (Object.hasOwn(value, "clicked") && !isClickEvidence(value.clicked))) return ["after_reject_shape_invalid"];
   if (legitimateInterestRequested && legitimateInterestReadingIssues(value.legitimateInterestOptions).length > 0) {
     return ["li_options_invalid"];
   }
@@ -422,14 +423,17 @@ function afterRejectIssues(value: unknown, cookielessRequested: boolean, legitim
   return [...issues];
 }
 
-const EQUIVALENT_KEYS = ["kind", "buttonLabel", "layer", "exclusionsExplained", "explanationText", "outcome"] as const;
+const EQUIVALENT_KEYS = ["kind", "buttonLabel", "layer", "exclusionsExplained", "nonNecessaryExcluded", "cmpScope", "explanationText", "outcome"] as const;
 
 /** Opción equivalente: forma estricta, textos acotados y la lectura con las mismas reglas que tras rechazar. */
 function equivalentOptionIsValid(value: unknown): boolean {
   if (!isRecord(value) || !hasExactKeys(value, EQUIVALENT_KEYS)) return false;
-  const { kind, buttonLabel, layer, exclusionsExplained, explanationText, outcome } = value;
+  const { kind, buttonLabel, layer, exclusionsExplained, explanationText, nonNecessaryExcluded, cmpScope, outcome } = value;
+  if (cmpScope !== null && cmpScope !== "all_non_necessary" && cmpScope !== "includes_optional") return false;
+  if (typeof nonNecessaryExcluded !== "boolean") return false;
   const text = (input: unknown, max: number): boolean => typeof input === "string" && input.length > 0 && input.length <= max;
-  if ((kind !== "technical_only" && kind !== "functional_only") || (layer !== "first" && layer !== "second")) return false;
+  if (!["necessary_only", "technical_only", "functional_only"].includes(kind as string) ||
+      (layer !== "first" && layer !== "second")) return false;
   if (!text(buttonLabel, 128) || (explanationText !== null && !text(explanationText, 300))) return false;
   if (exclusionsExplained !== "yes" && exclusionsExplained !== "no" && exclusionsExplained !== "undetermined") return false;
   if (!isRecord(outcome)) return false;
@@ -441,6 +445,13 @@ function equivalentOptionIsValid(value: unknown): boolean {
 }
 
 /** Tras rechazar solo cabe la prueba «almacenado» (proveedor `stored`), con el estado y la coherencia de la medición. */
+function isClickEvidence(value: unknown): boolean {
+  return isRecord(value) && hasExactKeys(value, ["label", "mechanism", "cmp"]) &&
+    (value.label === null || (typeof value.label === "string" && value.label.length > 0 && value.label.length <= 128)) &&
+    ["first_layer", "second_layer", "frame"].includes(value.mechanism as string) &&
+    [null, "cookiebot", "cookieyes", "onetrust"].includes(value.cmp as string | null);
+}
+
 function afterRejectCookielessIssuesAreEmpty(value: unknown): boolean {
   if (!isRecord(value) || !hasExactKeys(value, COOKIELESS_KEYS)) return false;
   if (value.status === "not_measured_disabled" || cookielessIssues(value).length > 0) return false;

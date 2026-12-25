@@ -15,6 +15,8 @@ import { NOTICE_COOKIE_TEXT_PATTERN } from "./public-audit-v2-notice-vocabulary.
  */
 export type PublicAuditV2FrameControl = {
   click(signal: AbortSignal): Promise<PublicAuditConsentControlActionResultV1>;
+  /** Texto visible del botón, leído antes de pulsarlo; ausente si no se pudo leer. */
+  label?(): Promise<string>;
 };
 
 export type PublicAuditV2FrameSearch = {
@@ -105,6 +107,7 @@ async function hasRoleLessReject(frame: Frame): Promise<boolean> {
 
 function frameControl(element: Locator): PublicAuditV2FrameControl {
   return {
+    label: () => element.evaluate((node) => (node as HTMLElement).innerText || (node as HTMLInputElement).value || ""),
     async click(signal) {
       if (signal.aborted) return { status: "not_applied", causeCode: "consent_action_cancelled" };
       try {

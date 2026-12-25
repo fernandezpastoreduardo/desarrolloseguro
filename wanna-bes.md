@@ -493,3 +493,11 @@ V2. Hoy sus fases «aceptada» y «tras retirar» quedan sin alcanzar. Alcance p
 informe debe salir como «no ejecutada en esta versión», con estado propio: ni fallo de etapa, ni incompleta, ni hueco de
 cobertura. No afecta a que el informe sea completo ni a la nota. Textos provisionales en
 `agentic-guidelines/desarrollo-seguro/textos-a-comprobar-por-el-abogado.md`.
+
+## Ampliación del catalán (2026-12-25)
+
+Aplazado por decisión del desarrollador. Ya está hecho el vocabulario para leer los botones del aviso en catalán/valenciano, gallego y euskera. Pendiente para más adelante, en catalán: los textos informativos del aviso que aún no se reconozcan; y, si se decide, el propio informe en catalán.
+
+## Avisos caseros con Luna (2026-12-25)
+
+Aplazado por decisión del desarrollador. La detección de avisos caseros con señales fijas se queda. Luna, en el futuro, se usará solo como respaldo para lo que esas señales no resuelven: avisos dentro de marcos o en árbol cerrado, avisos no superpuestos y casos dudosos. Luna sigue apagada.

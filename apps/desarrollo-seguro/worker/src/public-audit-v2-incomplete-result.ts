@@ -1,4 +1,6 @@
 import type { PublicAuditV2TransparencyUnmeasured } from "./public-audit-v2-transparency-causes.js";
+import type { PublishedConsentClickV2 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
+import type { PublicAuditPublishedConsentChoiceV2 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
 import type { PublicAuditCaptureCaptureCauseV2 } from "@desarrolloseguro/core";
 import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
 import type { PublicAuditVisualAbsenceEvidenceV1 } from "@desarrolloseguro/core/public-audit-visual-evidence-v1";
@@ -31,6 +33,8 @@ export type PublicAuditIncompleteResultInputV2 = {
   consentStage?: PublicAuditPublishedConsentStageV2;
   /** Hecho medido «aviso de consentimiento visible al entrar». Ausente con la bandera apagada. */
   consentNotice?: PublicAuditPublishedConsentNoticeV2;
+  consentChoice?: PublicAuditPublishedConsentChoiceV2;
+  consentClicks?: PublishedConsentClickV2[];
   /** Nota V3 (T5b). Ausente o apagada, el resultado no cambia. */
   /** INC56: causa de una búsqueda del control de rechazo concluida sin localizarlo. */
   rejectSearchLimitation?: PublicAuditV2RejectSearchLimitation;
@@ -61,6 +65,8 @@ export function assembleIncompleteProcessorResultV2(input: PublicAuditIncomplete
     ...(measurement.transportHttpHomepage === undefined ? {} : { transportHttpHomepage: measurement.transportHttpHomepage }),
     ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
     ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
+    ...(input.consentChoice === undefined ? {} : { consentChoice: input.consentChoice }),
+    ...(input.consentClicks === undefined ? {} : { consentClicks: input.consentClicks }),
     ...(consentObservationCause === null ? {} : { consentObservationCause }),
     ...(input.rejectAmbiguityLimitation === undefined ? {} : { rejectAmbiguityLimitation: input.rejectAmbiguityLimitation }),
     ...(input.securityDimension === undefined ? {} : { securityDimension: input.securityDimension }),

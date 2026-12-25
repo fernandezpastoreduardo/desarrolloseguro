@@ -191,6 +191,13 @@ export function isPublicAuditV2ControlActionCause(value: unknown): value is Publ
   return typeof value === "string" && (PUBLIC_AUDIT_V2_CONTROL_ACTION_CAUSES as readonly string[]).includes(value);
 }
 
+/** Qué se pulsó en una carga: evidencia del hecho `consentChoice`. */
+export type PublicAuditV2ClickEvidence = {
+  label: string | null;
+  mechanism: "first_layer" | "second_layer" | "frame";
+  cmp: "cookiebot" | "cookieyes" | "onetrust" | null;
+};
+
 /**
  * Resultado de la observación posterior al rechazo. Solo `applied` trae lecturas: cookies y almacenamiento con los
  * mismos topes que la observación previa, peticiones de terceros posteriores al clic (delta) y carga tras el clic.
@@ -205,6 +212,8 @@ export type PublicAuditV2AfterReject =
       thirdPartyRequests: PublicAuditV2BrowserThirdPartyRequest[];
       pageLoad: PublicAuditV2BrowserPageLoad;
       pendingRequestCount: number;
+      /** Ausente en productores anteriores. */
+      clicked?: PublicAuditV2ClickEvidence;
       /**
        * Solo si se pidió la medición sin cookies y el rechazo quedó aplicado: prueba «almacenado» tras rechazar (una
        * recarga posterior al rechazo). Sin prueba «repetido» en esta fase. Solo categórico; nunca valores ni huellas.
@@ -231,11 +240,15 @@ export type PublicAuditV2AfterReject =
 
 /** Opción equivalente seleccionada y lo leído después. */
 export type PublicAuditV2EquivalentOption = {
-  kind: "technical_only" | "functional_only";
+  kind: "necessary_only" | "technical_only" | "functional_only";
   buttonLabel: string;
   layer: "first" | "second";
   exclusionsExplained: "yes" | "no" | "undetermined";
   explanationText: string | null;
+  /** El aviso dice expresamente que la opción excluye todo lo no necesario. */
+  nonNecessaryExcluded: boolean;
+  /** Lo que la configuración del CMP da por aceptado tras el clic; `null`: no se sabe. */
+  cmpScope: "all_non_necessary" | "includes_optional" | null;
   outcome:
     | {
         status: "applied";
@@ -245,6 +258,7 @@ export type PublicAuditV2EquivalentOption = {
         thirdPartyRequests: PublicAuditV2BrowserThirdPartyRequest[];
         pageLoad: PublicAuditV2BrowserPageLoad;
         pendingRequestCount: number;
+        clicked?: PublicAuditV2ClickEvidence;
       }
     | { status: "click_not_applied" | "click_uncertain" | "reading_failed" };
 };

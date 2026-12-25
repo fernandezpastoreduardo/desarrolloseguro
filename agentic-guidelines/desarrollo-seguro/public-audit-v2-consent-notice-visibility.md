@@ -55,6 +55,9 @@ observado (con dos órdenes vistos, el de la completa): el «no hay» de la comp
 discrepan siguen `undetermined`. `L1` queda no evaluado, nunca «superado», cuando no hay señal de cookies no exentas
 (`null`) y el orden no es `no_tracking_cookies`.
 
+Lo mismo vale para la primera capa (control `L4`): con `rejection: "none"`, si alguna carga no está completa y verificada,
+`readComplete` es `false` y `L4` queda no evaluado (`first_layer_not_read`), sin restar. Un rechazo visto sí cuenta.
+
 ## Texto en la web (provisional, pendiente del abogado)
 
 Frase llana en el bloque «Qué pasó antes y después de elegir»: «Al entrar se veía un aviso con las opciones …», «No vimos ningún

@@ -15,7 +15,7 @@ import {
   type PublicAuditV2AfterObserveContext,
 } from "./public-audit-v2-browser-observation.js";
 import type {
-  PublicAuditV2AfterReject,
+  PublicAuditV2ClickEvidence, PublicAuditV2AfterReject,
   PublicAuditV2BrowserPageLoad,
 } from "./public-audit-v2-browser-observation-types.js";
 import { PageLoadWatch } from "./public-audit-v2-browser-page-load-watch.js";
@@ -43,11 +43,13 @@ import {
 } from "./public-audit-v2-consent-second-layer.js";
 import {
   equivalentOptionKindOf,
+  excludesAllNonNecessaryOf,
   explainedExclusionsOf,
   locateEquivalentOption,
   readNoticeTextAround,
   PUBLIC_AUDIT_V2_EQUIVALENT_LABEL_CHARS,
 } from "./public-audit-v2-consent-equivalent-option.js";
+import { readCmpConsentScope, readCmpName, type PublicAuditV2CmpScope } from "./public-audit-v2-consent-cmp-scope.js";
 import { createDivAwareConsentControlPage } from "./public-audit-v2-div-control-page.js";
 import { readDivRejectControlTargets, type DivRejectControlTarget } from "./public-audit-v2-div-control-reader.js";
 
@@ -270,7 +272,16 @@ async function rejectAndRead(
     if (candidate === null || candidate.label.length > PUBLIC_AUDIT_V2_EQUIVALENT_LABEL_CHARS) return result;
     const noticeText = await readNoticeTextAround(page, candidate.label);
     if (noticeText === null) return result;
-    const read = await clickAndRead(() => clickControl(EQUIVALENT_INTENT, candidate));
+    const read = await withClickEvidence(await clickAndRead(() => clickControl(EQUIVALENT_INTENT, candidate)),
+      candidate.label, secondLayer ? "second_layer" : "first_layer");
+    let cmpScope: PublicAuditV2CmpScope | null = null;
+    if (read.status === "applied") {
+      try {
+        cmpScope = await page.evaluate(readCmpConsentScope);
+      } catch {
+        cmpScope = null; // La API del CMP falló: queda «no se sabe», que nunca resta.
+      }
+    }
     return {
       ...result,
       equivalentOption: {
@@ -278,11 +289,14 @@ async function rejectAndRead(
         buttonLabel: candidate.label,
         layer: secondLayer ? "second" : "first",
         ...explainedExclusionsOf(noticeText),
+        nonNecessaryExcluded: excludesAllNonNecessaryOf(noticeText),
+        cmpScope,
         outcome: read.status === "applied"
           ? {
               status: "applied", observedAt: read.observedAt, cookies: read.cookies, webStorage: read.webStorage,
               thirdPartyRequests: read.thirdPartyRequests, pageLoad: read.pageLoad,
               pendingRequestCount: read.pendingRequestCount,
+              ...(read.clicked === undefined ? {} : { clicked: read.clicked }),
             }
           : { status: read.status as "click_not_applied" | "click_uncertain" | "reading_failed" },
       },
@@ -332,6 +346,10 @@ async function rejectAndRead(
   }
 
   if (deadline - performance.now() <= 0 || signal.aborted) return { status: "reading_failed" };
+  // El texto se lee antes del clic: después el aviso suele haberse cerrado.
+  const label = location.status === "found"
+    ? nodes[location.nodeIndex]?.text ?? ""
+    : await frameControl!.label?.().catch(() => "") ?? "";
   const read = await clickAndRead(async () => {
     const action = location.status === "found" ? await clickControl(REJECT_INTENT, location) : await frameControl!.click(signal);
     if (action.status === "applied" && secondLayer && location.status === "found") {
@@ -344,7 +362,25 @@ async function rejectAndRead(
     }
     return action;
   });
-  return read.status === "applied" ? withCookielessAfterReject(context, read) : read;
+  if (read.status !== "applied") return read;
+  const mechanism = location.status !== "found" ? "frame" : secondLayer ? "second_layer" : "first_layer";
+  return withCookielessAfterReject(context, await withClickEvidence(read, label, mechanism));
+
+  /** Anota en una lectura aplicada qué se pulsó y qué CMP hay; si la API falla, el CMP queda sin reconocer. */
+  async function withClickEvidence(
+    read: PublicAuditV2AfterReject, text: string, mechanism: PublicAuditV2ClickEvidence["mechanism"],
+  ): Promise<PublicAuditV2AfterReject> {
+    if (read.status !== "applied") return read;
+    let cmp: PublicAuditV2ClickEvidence["cmp"] = null;
+    try {
+      const name: unknown = await page.evaluate(readCmpName);
+      if (name === "cookiebot" || name === "cookieyes" || name === "onetrust") cmp = name;
+    } catch {
+      cmp = null;
+    }
+    const label = text.replace(/\s+/gu, " ").trim().slice(0, 128).trim();
+    return { ...read, clicked: { label: label === "" ? null : label, mechanism, cmp } };
+  }
 
   /** Un clic y la lectura posterior de cookies, almacenamiento y terceros. */
   async function clickAndRead(click: () => Promise<PublicAuditConsentControlActionResultV1>): Promise<PublicAuditV2AfterReject> {
