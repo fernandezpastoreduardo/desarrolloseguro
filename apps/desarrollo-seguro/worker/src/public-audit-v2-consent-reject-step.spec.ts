@@ -225,6 +225,35 @@ describe("createPublicAuditV2RejectAfterObserve (dobles)", () => {
     expect(h.browserContext.cookies).not.toHaveBeenCalled();
   });
 
+  it("INC56: si no se puede leer el árbol de candidatos sin rol la búsqueda falla, no concluye", async () => {
+    const h = harness();
+    h.session.send.mockRejectedValue(new Error("protocol"));
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({ nodes: [] }));
+
+    await expect(createPublicAuditV2RejectAfterObserve(undefined, vi.fn())(contextOf(h))).resolves.toEqual({ status: "capture_failed" });
+  });
+
+  it.each([
+    ["menciona cookies", async () => true],
+    ["no se puede leer", async () => { throw new Error("cross-origin"); }],
+  ])("INC56: un marco hijo que %s impide concluir la búsqueda", async (_case, evaluate) => {
+    const h = harness();
+    Object.assign(h.page, { frames: () => [{ parentFrame: () => ({}), isDetached: () => false, evaluate }] });
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({ nodes: [] }));
+    const writeDiagnostic = vi.fn();
+
+    await expect(createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic)(contextOf(h))).resolves.toEqual({ status: "capture_failed" });
+    expect(writeDiagnostic).toHaveBeenCalledWith(expect.objectContaining({ outcome: "search_inconclusive", causeCode: "child_frame_not_examined" }));
+  });
+
+  it("INC56: un marco hijo ajeno a las cookies no impide concluir", async () => {
+    const h = harness();
+    Object.assign(h.page, { frames: () => [{ parentFrame: () => ({}), isDetached: () => false, evaluate: async () => false }] });
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({ nodes: [] }));
+
+    await expect(createPublicAuditV2RejectAfterObserve(undefined, vi.fn())(contextOf(h))).resolves.toEqual({ status: "control_not_found" });
+  });
+
   it("devuelve control_ambiguous con dos controles de rechazo distintos", async () => {
     const h = harness();
     vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({

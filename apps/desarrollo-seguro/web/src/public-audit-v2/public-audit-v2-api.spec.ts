@@ -105,6 +105,23 @@ describe("public audit V2 read API", () => {
     );
   });
 
+  it("usa la petición adelantada por el arranque y, si falló la red, pide de nuevo", async () => {
+    const report = publicAuditReportV2Fixture();
+    const path = `/api/desarrollo-seguro/v1/public-audit-v2/reports/${REPORT_ID}`;
+    const holder = globalThis as Record<string, unknown>;
+    const fetchImpl = vi.fn(async () => Response.json(report));
+    const api = createPublicAuditV2ReadApi(fetchImpl);
+
+    holder.__dsEarlyReport = { path, response: Promise.resolve(Response.json(report)) };
+    await expect(api.loadReport(REPORT_ID, HOST)).resolves.toMatchObject({ reportId: REPORT_ID });
+    expect(fetchImpl).not.toHaveBeenCalled();
+
+    holder.__dsEarlyReport = { path, response: Promise.reject(new TypeError("network")) };
+    await expect(api.loadReport(REPORT_ID, HOST)).resolves.toMatchObject({ reportId: REPORT_ID });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(holder.__dsEarlyReport).toBeUndefined();
+  });
+
   it("rejects mismatched report identity, legacy reports, and non-success responses", async () => {
     const report = publicAuditReportV2Fixture();
     const mismatch = createPublicAuditV2ReadApi(vi.fn(async () => Response.json({ ...report, hostname: "other.example.org" })));
