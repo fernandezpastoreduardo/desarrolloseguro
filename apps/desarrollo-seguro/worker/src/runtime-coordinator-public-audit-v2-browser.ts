@@ -4,6 +4,7 @@ import {
   PublicAuditV2BrowserRunFailedError,
   parsePublicAuditV2BrowserRunInputText,
   serializePublicAuditV2BrowserRunFailure,
+  serializePublicAuditV2AccessibilityRunOutput,
   serializePublicAuditV2BrowserRunOutput,
   serializePublicAuditV2PerformanceRunOutput,
   type PublicAuditV2BrowserRunFailureCode,
@@ -91,6 +92,13 @@ export async function answerPublicAuditV2BrowserRequest(
       if (!Array.isArray(result)) throw new PublicAuditV2BrowserContractError("output", ["output_shape_invalid"]);
       return serializePublicAuditV2PerformanceRunOutput(
         { protocolVersion: 1, requestId: input.requestId, performanceMeasurements: result },
+        { requestId: input.requestId },
+      );
+    }
+    if (input.accessibility === true) {
+      if (!Array.isArray(result)) throw new PublicAuditV2BrowserContractError("output", ["output_shape_invalid"]);
+      return serializePublicAuditV2AccessibilityRunOutput(
+        { protocolVersion: 1, requestId: input.requestId, accessibilityMeasurements: result },
         { requestId: input.requestId },
       );
     }

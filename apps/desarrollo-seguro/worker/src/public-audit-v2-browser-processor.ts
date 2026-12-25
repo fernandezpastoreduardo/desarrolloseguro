@@ -3,7 +3,9 @@ import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/
 import { writeSafeStageError } from "./public-audit-safe-error.js";
 import { assemblyRejectionOf } from "./public-audit-assembly-rejection-v2.js";
 import {
+  parsePublicAuditAccessibilityMeasurementsV1,
   parsePublicAuditPerformanceMeasurementsV1,
+  type PublicAuditAccessibilityMeasurementV1,
   type PublicAuditCaptureCaptureCauseV2,
   type PublicAuditPerformanceMeasurementV1,
 } from "@desarrolloseguro/core";
@@ -48,6 +50,8 @@ import {
 } from "./public-audit-v2-consent-stage-diagnosis.js";
 import { decideConsentStageFromLoads, type ReadCookiePolicy } from "./public-audit-v2-consent-stage-decision.js";
 import { notMeasuredPerformanceRows } from "./public-audit-v2-performance-run.js";
+import { notMeasuredAccessibilityRows } from "./public-audit-v2-accessibility-run.js";
+import { ACCESSIBILITY_CALL_TIMEOUT_MS } from "./public-audit-v2-accessibility-budget.js";
 import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 import {
   annotateAfterRejectWithRecognition,
@@ -94,6 +98,17 @@ export type PublicAuditV2BrowserProcessorDependencies = {
     signal: AbortSignal,
     options?: { jobId?: string },
   ): Promise<PublicAuditPerformanceMeasurementV1[]>;
+  /**
+   * Medición de accesibilidad (ACC1): ejecución aparte que devuelve una fila por perfil. Ausente = bandera apagada: no se
+   * ejecuta nada y el informe no cambia. Sus fallos y su presupuesto de tiempo se convierten en filas `not_measured_failed`.
+   */
+  measureAccessibility?(
+    targetUrl: string,
+    signal: AbortSignal,
+    options?: { jobId?: string },
+  ): Promise<PublicAuditAccessibilityMeasurementV1[]>;
+  /** Presupuesto de tiempo propio de la medición de accesibilidad, en ms. Ausente = el de la etapa. */
+  accessibilityTimeoutMs?: number;
   /** Nota V3 (T5b). Ausente o apagada, el informe no cambia. */
   scoreV3?: PublicAuditScoreV3PublicationOption;
   catalog: PublicAuditTrackerCatalogV2;
@@ -153,10 +168,14 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
         const consent = dependencies.consentStage === true ? await observeConsentStage(dependencies, claim, signal) : undefined;
         // La etapa de rendimiento es independiente: se ejecuta después de la observación y nunca cambia su resultado.
         const performance = await withPerformanceStage(dependencies, claim, signal, createId);
+        // La medición de accesibilidad (ACC1) también es independiente: su presupuesto de tiempo nunca cambia el resultado del análisis.
+        const accessibility = await withAccessibilityStage(dependencies, claim, signal);
         closeBrowserPhases(progress, live, browser, consent);
         progress.emit("luna_analysis", "unavailable");
-        const capture = performance === undefined ? browser.capture : { ...browser.capture, performanceMeasurements: performance };
-        const assembled = runEndingAt(measurement, latestInstant(browser.lastObservedAt, performance));
+        const withPerformance = performance === undefined ? browser.capture : { ...browser.capture, performanceMeasurements: performance };
+        const capture = accessibility === undefined ? withPerformance : { ...withPerformance, accessibilityMeasurements: accessibility };
+        const measuredRows = [...(performance ?? []), ...(accessibility ?? [])];
+        const assembled = runEndingAt(measurement, latestInstant(browser.lastObservedAt, measuredRows));
         const rejectSearchLimitation = browser.rejectControlNotFound === true
           ? rejectSearchLimitationOf(consent?.noticeSearch) : undefined;
         progress.emit("assembly", "started");
@@ -191,7 +210,7 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
 
 /** Avisa al terminar cada observación o medición, que son los pasos largos y silenciosos del trabajo. */
 function reportingActivity(dependencies: PublicAuditV2BrowserProcessorDependencies): PublicAuditV2BrowserProcessorDependencies {
-  const { onActivity, observeBeforeChoice, measurePerformance } = dependencies;
+  const { onActivity, observeBeforeChoice, measurePerformance, measureAccessibility } = dependencies;
   if (onActivity === undefined) return dependencies;
   return {
     ...dependencies,
@@ -201,6 +220,11 @@ function reportingActivity(dependencies: PublicAuditV2BrowserProcessorDependenci
     ...(measurePerformance === undefined ? {} : {
       measurePerformance: async (...input: Parameters<typeof measurePerformance>) => {
         try { return await measurePerformance(...input); } finally { onActivity(); }
+      },
+    }),
+    ...(measureAccessibility === undefined ? {} : {
+      measureAccessibility: async (...input: Parameters<typeof measureAccessibility>) => {
+        try { return await measureAccessibility(...input); } finally { onActivity(); }
       },
     }),
   };
@@ -310,9 +334,36 @@ async function withPerformanceStage(
   }
 }
 
-/** Instante más tardío entre las lecturas del consentimiento y las filas de rendimiento; `undefined` si no hay ninguna. */
-function latestInstant(consentInstant: string | undefined, performance: readonly PublicAuditPerformanceMeasurementV1[] | undefined): string | undefined {
-  const instants = [consentInstant, ...(performance ?? []).map(({ observedAt }) => observedAt)].filter((value): value is string => value !== undefined);
+/**
+ * Ejecuta la medición de accesibilidad sin lanzar nunca y con su propio presupuesto de tiempo. Un fallo, un contrato roto
+ * o el agotamiento del presupuesto se publican como dos filas «No evaluada». Sin dependencia devuelve `undefined`.
+ */
+async function withAccessibilityStage(
+  dependencies: PublicAuditV2BrowserProcessorDependencies,
+  claim: PublicAuditProcessorClaimV2,
+  signal: AbortSignal,
+): Promise<PublicAuditAccessibilityMeasurementV1[] | undefined> {
+  if (dependencies.measureAccessibility === undefined) return undefined;
+  const timeoutMs = dependencies.accessibilityTimeoutMs ?? ACCESSIBILITY_CALL_TIMEOUT_MS;
+  let deadline: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_resolve, reject) => {
+    deadline = setTimeout(() => reject(new Error("accessibility_stage_deadline")), timeoutMs);
+  });
+  try {
+    const rows = await Promise.race([dependencies.measureAccessibility(claim.targetUrl, signal, { jobId: claim.jobId }), expired]);
+    return parsePublicAuditAccessibilityMeasurementsV1(rows);
+  } catch (error) {
+    writeSafeStageError("accessibility", error);
+    const observedAt = (dependencies.now ?? (() => new Date()))().toISOString();
+    return notMeasuredAccessibilityRows(claim.targetUrl, () => observedAt);
+  } finally {
+    if (deadline !== undefined) clearTimeout(deadline);
+  }
+}
+
+/** Instante más tardío entre las lecturas del consentimiento y las filas medidas (rendimiento, accesibilidad); `undefined` si no hay ninguna. */
+function latestInstant(consentInstant: string | undefined, measuredRows: readonly { readonly observedAt: string }[]): string | undefined {
+  const instants = [consentInstant, ...measuredRows.map(({ observedAt }) => observedAt)].filter((value): value is string => value !== undefined);
   if (instants.length === 0) return undefined;
   const [first, ...rest] = instants;
   return rest.reduce((latest, instant) => (Date.parse(instant) > Date.parse(latest) ? instant : latest), first);

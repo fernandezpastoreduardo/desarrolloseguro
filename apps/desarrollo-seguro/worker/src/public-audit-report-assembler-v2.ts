@@ -16,7 +16,9 @@ import {
   type PublicAuditModelAdvisoryV2,
   type PublicAuditRequestedUrl404AdmissionContextV1,
   type PublicAuditPublishedLegitimateInterestOptionsV2,
+  parsePublicAuditAccessibilityMeasurementsV1,
   parsePublicAuditPerformanceMeasurementsV1,
+  type PublicAuditAccessibilityMeasurementV1,
   type PublicAuditPerformanceMeasurementV1,
 } from "@desarrolloseguro/core";
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
@@ -30,7 +32,7 @@ const INPUT_KEYS = [
   "dataFlows", "legalConsequences", "diagnostics", "limitations", "summaryCode", "facts",
 ];
 /** Campos opcionales de la entrada: su ausencia deja el informe exactamente igual que antes. */
-const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "consentStage", "scoreV3", "scoreV4", "securityDimension", "rubricVersion"];
+const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "scoreV3", "scoreV4", "securityDimension", "rubricVersion"];
 const ASSISTED_ANALYSIS_NOT_AVAILABLE = "assisted_analysis_not_available";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
@@ -51,6 +53,8 @@ export type PublicAuditReportAssemblerV2Input = {
   facts: unknown;
   legitimateInterestOptions?: PublicAuditPublishedLegitimateInterestOptionsV2;
   performanceMeasurements?: PublicAuditPerformanceMeasurementV1[];
+  /** Filas de accesibilidad (ACC1), una por perfil. Ausentes, el informe no cambia. */
+  accessibilityMeasurements?: PublicAuditAccessibilityMeasurementV1[];
   consentStage?: PublicAuditPublishedConsentStageV2;
   /** Nota V3 ya calculada por el compositor (T5b). Ausente: el informe no lleva `scoreV3`. */
   scoreV3?: PublicAuditPublishedScoreV3V2;
@@ -81,6 +85,10 @@ export function assemblePublicAuditReportV2(
       : parsePublicAuditPerformanceMeasurementsV1(input.performanceMeasurements, {
         evidenceRefs: input.evidence.map(({ evidenceRef }) => evidenceRef),
       });
+    // Las filas de accesibilidad se validan con el contrato de core; no llevan evidencia propia.
+    const accessibilityMeasurements = input.accessibilityMeasurements === undefined
+      ? undefined
+      : parsePublicAuditAccessibilityMeasurementsV1(input.accessibilityMeasurements);
     if (facts.runId !== run.runId || facts.requestedHostname !== run.hostname || facts.requestId !== run.deterministicMeasurements.requestId) invalid();
     const rubricVersion = input.rubricVersion ?? "public-audit-rubric-v2";
     const rubric = rubricVersion === "public-audit-rubric-v3" ? deriveRubricV3(input) : deriveRubricV2(input);
@@ -141,6 +149,7 @@ export function assemblePublicAuditReportV2(
       deterministicMeasurements: publishDeterministicMeasurementsV1(run.deterministicMeasurements),
       ...(input.legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions: input.legitimateInterestOptions }),
       ...(performanceMeasurements === undefined ? {} : { performanceMeasurements }),
+      ...(accessibilityMeasurements === undefined ? {} : { accessibilityMeasurements }),
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
       ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
       ...(input.scoreV4 === undefined ? {} : { scoreV4: input.scoreV4 }),

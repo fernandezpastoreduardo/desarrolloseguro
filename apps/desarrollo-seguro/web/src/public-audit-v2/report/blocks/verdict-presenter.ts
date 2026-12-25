@@ -12,7 +12,7 @@ import { legalFindingCardId } from "./legal-finding-card-id.js";
 import { technicalFindingCardId } from "./technical-finding-card-id.js";
 import { getScoreReasonLabel } from "../public-audit-report-score-reason.js";
 import type { PublicAuditReport } from "../report-block.js";
-import type { PublishedDimensions } from "./dimension-summary-model.js";
+import { resolveAccessibilityCardState, type AccessibilityCardState, type PublishedDimensions } from "./dimension-summary-model.js";
 import { selectTwoStorageFactsNote } from "./two-storage-facts.js";
 import { resolveSecurityCardState, type SecurityCardState } from "./security-dimension-model.js";
 import { selectBlockingObservations, type BlockingObservation } from "./blocking-observations.js";
@@ -64,6 +64,8 @@ export type VerdictModel = {
   readonly rubricNotice: string | null;
   /** Tarjeta «Seguridad»; `null` si el informe no la trae o la cifra global está oculta. */
   readonly security: SecurityCardState | null;
+  /** Tarjeta «Accesibilidad» (ACC1): «Medida» o «No evaluada»; `undefined` sin mediciones en el informe (fila estática). */
+  readonly accessibility: AccessibilityCardState | undefined;
 };
 
 function selectDestination(report: PublicAuditReport): VerdictModel["destination"] {
@@ -237,5 +239,6 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     twoStorageFactsNote: score.kind === "scored" ? selectTwoStorageFactsNote(report) : null,
     rubricNotice: selectRubricNotice(report),
     security: provisionalHttpNoteApplies ? null : resolveSecurityCardState(report),
+    accessibility: resolveAccessibilityCardState("accessibilityMeasurements" in report ? report.accessibilityMeasurements : undefined),
   };
 }

@@ -1,7 +1,13 @@
 import { useId } from "react";
 import { DIMENSION_SUMMARY_COPY } from "../../copy/dimension-summary-copy.js";
 import { DimensionSummaryRow } from "./dimension-summary-item.js";
-import { DIMENSION_SUMMARY_ITEMS, resolveDimensionRowState, type DimensionRowState, type PublishedDimensions } from "./dimension-summary-model.js";
+import {
+  DIMENSION_SUMMARY_ITEMS,
+  resolveDimensionRowState,
+  type AccessibilityCardState,
+  type DimensionRowState,
+  type PublishedDimensions,
+} from "./dimension-summary-model.js";
 import type { SecurityCardState } from "./security-dimension-model.js";
 import { SecurityDimensionRow } from "./security-dimension-row.js";
 import "./dimension-summary.scss";
@@ -14,19 +20,21 @@ function isPending(state: DimensionRowState): boolean {
 /**
  * Resumen «Notas por partes». Sin `dimensions` (informes anteriores, bandera de publicación apagada o cifra oculta por
  * el aviso provisional) es el resumen estático de UI-22: todas «Próximamente» o «Previsto», sin cifras. Con `dimensions`
- * pinta la nota de privacidad, cumplimiento legal y rendimiento; accesibilidad y transparencia siguen igual.
+ * pinta la nota de privacidad, cumplimiento legal y rendimiento; transparencia sigue igual.
  * Con `security` la fila de seguridad muestra su estado (spec public-audit-v2-security-dimension-view.md).
+ * Con `accessibility` (ACC1) la fila de accesibilidad muestra «Medida», «No evaluada» o «No aplica», sin cifra.
  */
-export function DimensionSummaryBlock({ dimensions = null, note = null, security = null }: {
+export function DimensionSummaryBlock({ dimensions = null, note = null, security = null, accessibility }: {
   dimensions?: PublishedDimensions | null;
   /** Explicación de por qué restan dos hechos; solo con cifras publicadas. */
   note?: string | null;
   security?: SecurityCardState | null;
+  accessibility?: AccessibilityCardState;
 }) {
   const titleId = `ds-dimension-summary-${useId().replace(/:/g, "")}`;
   // Con una cifra de seguridad, la frase «Todavía no calculamos puntuaciones independientes» dejaría de ser cierta.
   const published = dimensions !== null || security !== null;
-  const resolved = DIMENSION_SUMMARY_ITEMS.map((item) => ({ item, state: resolveDimensionRowState(item, dimensions) }));
+  const resolved = DIMENSION_SUMMARY_ITEMS.map((item) => ({ item, state: resolveDimensionRowState(item, dimensions, accessibility) }));
   type Row = (typeof resolved)[number];
   // La fila de Seguridad con dato propio nunca va a la línea de «aún no se miden».
   const pending = ({ item, state }: Row) => isPending(state) && !(item.key === "security" && security !== null);

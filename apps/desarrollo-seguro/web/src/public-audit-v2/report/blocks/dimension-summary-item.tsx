@@ -7,6 +7,7 @@ function stateText(state: Exclude<DimensionRowState, { kind: "scored" }>): strin
   switch (state.kind) {
     case "not_applicable": return DIMENSION_SUMMARY_COPY.published.notApplicable;
     case "not_evaluated": return DIMENSION_SUMMARY_COPY.published.notEvaluated;
+    case "measured": return DIMENSION_SUMMARY_COPY.published.measured;
     default: return DIMENSION_SUMMARY_COPY.stateLabels[state.kind];
   }
 }

@@ -181,6 +181,9 @@ for (const name of [
   assert.match(worker, new RegExp(`${name}: \\$\\{${name}:-true\\}`, "u"));
   assert.doesNotMatch(runtimeCoordinator, new RegExp(name, "u"));
 }
+// Accesibilidad (ACC1): encendida en compose (decisión de la central, LOTE5).
+assert.match(worker, /DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED:-true\}/u);
+assert.doesNotMatch(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED/u);
 assert.match(processorAuditor, /AUDIT_ENABLED:\s*\$\{DEVELOPMENT_SECURITY_PROCESSOR_TRANSPARENCY_ENABLED:-false\}/u);
 assert.match(processorAuditor, /audit_jwt_private\.pem/u);
 assert.match(processorAuditor, /release_attestation_public\.pem/u);

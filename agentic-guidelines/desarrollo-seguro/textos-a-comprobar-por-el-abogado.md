@@ -225,3 +225,11 @@ Provisional, sin comprobar. Solo aparece si el navegador no puede descargar el p
 | LHREP-2 | Enlace bajo LHREP-1 | Volver a cargar el informe |
 
 - Distintivo del informe completo con nota provisional: «Completo, nota provisional» (antes «Completo», que contradecía el distintivo «Provisional» de la nota). Provisional, mac/informe.
+
+| ENT-10 | Casilla obligatoria, en la entrada y junto a «Reintentar» | Confirmo que soy titular del sitio o que tengo autorización para solicitar este análisis y acepto que DesarrolloSeguro realice una observación automatizada del dominio indicado. (**aprobado**, dictamen 37, punto 5; literal fijo, no requiere comprobación) |
+
+## Informe V2: tarjeta «Accesibilidad» en «Notas por partes» (ACC1, 2026-12-24)
+
+| Id | Dónde se ve | Literal provisional | Estado |
+|---|---|---|---|
+| ACC-1 | Estado de la fila «Accesibilidad» cuando las dos mediciones están completas | «Medida» | Provisional, registro llano; sin cifra. Pendiente del abogado. «No evaluada» y «No aplica» son los de DS-3. |

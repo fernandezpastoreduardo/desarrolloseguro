@@ -19,6 +19,8 @@ export const DIMENSION_SUMMARY_COPY = {
     sentence: "Cada parte se calcula por separado. Una parte sin cifra no se mide en este informe y no suma ni resta en la evaluación global.",
     notApplicable: "No aplica",
     notEvaluated: "No evaluada",
+    /** Tarjeta de accesibilidad con las dos mediciones completas (ACC-1, provisional: textos-a-comprobar-por-el-abogado.md). */
+    measured: "Medida",
   },
   /** Separador solo para lectores de pantalla: el nombre accesible queda «Privacidad: próximamente» o «Seguridad: previsto». */
   screenReaderSeparator: ": ",
