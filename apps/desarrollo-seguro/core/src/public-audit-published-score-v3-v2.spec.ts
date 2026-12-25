@@ -175,14 +175,15 @@ describe("published score V3 V2 field (T6-0a)", () => {
         .toHaveProperty("dimensions");
     });
 
-    it("AC4: no_evaluable_dimensions admits no scored dimension", () => {
+    it("AC4: no_evaluable_dimensions con cobertura insuficiente admite una dimensión puntuada (dictamen 40 P3)", () => {
       const unavailable = {
         score: null, unavailableReason: "no_evaluable_dimensions", appliedCap: null, coverage: 0, completeness: "partial",
         provisional: false, resolvedChecks: 2, totalChecks: 5, appliedCapFindingRef: null,
       };
       const notScored = { privacy: { status: "not_applicable" }, legal: { status: "not_applicable" }, performance: { status: "not_evaluated" } };
       expect(parse({ ...unavailable, dimensions: notScored }).scoreV3?.dimensions).toEqual(notScored);
-      expect(() => parse({ ...unavailable, dimensions: { ...notScored, privacy: { status: "scored", score: 90 } } })).toThrow(INVALID);
+      const lowCoverage = { privacy: { status: "not_evaluated" }, legal: { status: "not_evaluated" }, performance: { status: "scored", score: 90 } };
+      expect(parse({ ...unavailable, dimensions: lowCoverage }).scoreV3?.dimensions).toEqual(lowCoverage);
     });
 
     it("AC4: resolved dimensions never exceed resolvedChecks", () => {
