@@ -240,6 +240,43 @@ Provisional, sin comprobar. Solo aparece si el navegador no puede descargar el p
 | Id | Dónde se ve | Literal provisional | Estado |
 |---|---|---|---|
 | ACC-1 | Estado de la fila «Accesibilidad» cuando las dos mediciones están completas | «Medida» | Provisional, registro llano; sin cifra. Pendiente del abogado. «No evaluada» y «No aplica» son los de DS-3. |
+
+## Claves con nombre de preferencia (CLAVES, 2026-12-25)
+
+PROVISIONALES, sin dictamen. En la etapa de consentimiento, tras el texto del motivo:
+
+- «Al menos una clave con nombre de preferencia sigue sin reconocerse: su valor no se limita a una preferencia conocida.»
+- «Al menos una clave con nombre de preferencia sigue sin reconocerse: no está asociada al dominio del propio sitio.»
+- «Al menos una clave con nombre de preferencia sigue sin reconocerse: se observó enviada en una petición o no se pudo descartar.»
+- «Al menos una clave con nombre de preferencia sigue sin reconocerse: no se pudo relacionar su valor con nada visible en la página.»
+- «Al menos una clave con nombre de preferencia sigue sin reconocerse: cambió entre las dos cargas o no se pudo comparar.»
+- «Al menos una clave es una preferencia de la web, según lo observado: valor de una lista cerrada de preferencias, sin identificador, visible en la página e igual en las dos cargas.»
+- «Esa preferencia está en el almacenamiento del navegador y no se observó en ninguna petición.»
+- «Esa preferencia es una cookie: se envía al propio sitio, como todas las cookies, y no se observó enviada a terceros.»
+- «Esa preferencia se guarda en el almacenamiento local, sin caducidad.»
+- «Esa preferencia se conserva mientras dura la sesión del navegador.»
+- «Esa preferencia se guarda en una cookie que caduca en un año o antes.»
+- «Esa preferencia se guarda en una cookie que tarda más de un año en caducar.»
+
+- (dictamen 12, 1.a, literal) «El titular del sitio web declara que esta tecnología tiene una finalidad técnica o necesaria. […]»
+- (dictamen 12, 1.b con «preferencias») «Según la información publicada por el titular del sitio web, esta tecnología tiene una finalidad de preferencias. […]»
+- (adaptado de 1.c, sin la categoría; PROVISIONAL) «El titular del sitio web clasifica como técnica o necesaria una tecnología cuya identificación coincide con una tecnología asociada en el catálogo de referencia de DesarrolloSeguro a una finalidad no exenta. Esta diferencia constituye una discrepancia […]»
+
+Del dictamen 43 (literales recibidos de la central, sin cambios):
+
+- «Solo se observó una preferencia de interfaz de la web. En las observaciones realizadas no se identificó un valor que identifique al usuario ni su envío a terceros.»
+- «Durante las dos cargas independientes realizadas no se identificaron tecnologías sujetas a consentimiento. La web muestra un aviso informativo, sin opciones para elegir. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.»
+- «Tecnología reconocida; no se ha podido determinar su exención con la información observada.»
+
+Provisionales:
+
+- «Se detectaron indicios de un aviso; no se localizaron opciones para elegir.» (aprobada como provisional), seguida de «No se han identificado tecnologías sujetas a consentimiento. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.»
+- «Observamos una preferencia de la web, que no identifica a nadie.» (preferencia junto a otras claves)
+- «Se detectaron claves que atribuimos a reCAPTCHA, de Google, un servicio que según su proveedor se usa contra abusos.»
+
+Preguntas: ¿está reCAPTCHA exenta? ¿Vale seguir el enlace de privacidad como información sobre cookies si solo menciona «cookies»?
+
+
 - Ronda 2 de mac/informe, textos provisionales: bloque «Lo más importante» y sus puntos (`web/src/public-audit-v2/copy/key-points-copy.ts`); valoraciones «Buena / Mejorable / Mala», su nota sobre Core Web Vitals y frases de significado (`copy/performance-rating-copy.ts`); línea «Las fases «Tras aceptar» y «Tras retirar el consentimiento» no forman parte de esta versión del informe y no afectan a la nota.»; «Ninguna fase quedó a medias: todas se completaron.»
 ## Cabeceras que existen pero no protegen (2026-12-25, provisional)
 

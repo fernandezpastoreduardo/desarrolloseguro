@@ -4,7 +4,6 @@
  * (por ejemplo, varias categorías en la misma celda) no cuenta.
  */
 import type { CookiePolicyDeclaration } from "./public-audit-v2-cookie-policy-declaration.js";
-import { categoryOfLabel } from "./public-audit-v2-cookie-policy-categories.js";
 import type { PolicyRows } from "./public-audit-v2-cookie-policy-document.js";
 import { isCookieNameToken, normalizeLabel } from "./public-audit-v2-cookie-policy-text.js";
 
@@ -13,7 +12,10 @@ const NAME_HEADERS: ReadonlySet<string> = new Set(["nombre", "cookie"]);
 /** Encabezados de columna de categoría (`finalidad`, `categoría`). */
 const CATEGORY_HEADERS: ReadonlySet<string> = new Set(["finalidad", "categoria"]);
 
-export function declarationsFromTable(rows: PolicyRows): CookiePolicyDeclaration[] {
+export function declarationsFromTable<Category extends string>(
+  rows: PolicyRows,
+  categoryOf: (label: string) => Category | null,
+): CookiePolicyDeclaration<Category>[] {
   const [header, ...body] = rows;
   if (header === undefined) {
     return [];
@@ -25,10 +27,10 @@ export function declarationsFromTable(rows: PolicyRows): CookiePolicyDeclaration
     return [];
   }
 
-  const declarations: CookiePolicyDeclaration[] = [];
+  const declarations: CookiePolicyDeclaration<Category>[] = [];
   for (const row of body) {
     const name = row[nameIndex]?.trim() ?? "";
-    const category = categoryOfLabel(row[categoryIndex] ?? "");
+    const category = categoryOf(row[categoryIndex] ?? "");
     if (category !== null && isCookieNameToken(name)) {
       declarations.push({ name, category });
     }

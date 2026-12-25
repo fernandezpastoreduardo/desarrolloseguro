@@ -104,7 +104,7 @@ describe("selector de enlaces a la política de cookies", () => {
       siteHostname: SITE,
       recognizedCmps: CMP_LIST,
       links: [
-        link("https://tienda.example.es/privacidad", "Privacidad", "footer"),
+        link("https://tienda.example.es/aviso-legal", "Aviso legal", "footer"),
         link("http://tienda.example.es/cookies", "Cookies", "footer"),
         link("no es una url", "Cookies", "footer"),
       ],

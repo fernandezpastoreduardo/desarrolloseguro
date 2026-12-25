@@ -24,6 +24,31 @@ const LABEL_TO_CATEGORY: ReadonlyMap<string, PolicyCookieCategory> = new Map(
   ),
 );
 
+/**
+ * Finalidades que el sitio puede declarar y que no son de R1 (CLAVES). Se atribuyen al sitio («según la información
+ * publicada por el titular»): no se verifican, no eximen y no cambian el cruce de R1.
+ */
+export const STATED_PURPOSES = ["technical", "preferences"] as const;
+export type StatedPurpose = (typeof STATED_PURPOSES)[number];
+
+const STATED_SYNONYMS: Readonly<Record<StatedPurpose, readonly string[]>> = Object.freeze({
+  technical: [
+    "técnica", "técnicas", "cookies técnicas", "necesaria", "necesarias", "cookies necesarias",
+    "estrictamente necesaria", "estrictamente necesarias", "cookies estrictamente necesarias", "esencial", "esenciales",
+  ],
+  preferences: ["preferencias", "cookies de preferencias"],
+});
+
+const LABEL_TO_STATED: ReadonlyMap<string, StatedPurpose> = new Map(
+  STATED_PURPOSES.flatMap((purpose) =>
+    STATED_SYNONYMS[purpose].map((synonym): [string, StatedPurpose] => [normalizeLabel(synonym), purpose]),
+  ),
+);
+
+export function statedPurposeOfLabel(label: string): StatedPurpose | null {
+  return LABEL_TO_STATED.get(normalizeLabel(label)) ?? null;
+}
+
 /** Categoría de un encabezado o etiqueta que coincide exactamente con un sinónimo de R1; `null` si no coincide. */
 export function categoryOfLabel(label: string): PolicyCookieCategory | null {
   return LABEL_TO_CATEGORY.get(normalizeLabel(label)) ?? null;

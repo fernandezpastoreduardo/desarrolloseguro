@@ -33,6 +33,7 @@ import { captureNoticeSnapshot } from "./public-audit-v2-notice-snapshot-capture
 import type { PublicAuditV2NoticeSnapshot } from "./public-audit-v2-notice-snapshot.js";
 import { readStableBrowserState, STABLE_STATE_INTERVAL_MS, STABLE_STATE_MAX_WAIT_MS } from "./public-audit-v2-browser-stable-state.js";
 import { captureConsentStageForLoad } from "./public-audit-v2-consent-stage-capture-executor.js";
+import { collectPreferenceKeys, SentPayloadRecorder } from "./public-audit-v2-preference-keys-capture.js";
 import type { PublicAuditV2ConsentStageCapture } from "./public-audit-v2-consent-stage-transport.js";
 import { startConsentNoticeProbe, type ConsentNoticeProbe } from "./public-audit-v2-notice-probe.js";
 import type { PublicAuditLunaVisionLoadV1 } from "@desarrolloseguro/core";
@@ -281,6 +282,9 @@ export async function observePublicAuditV2BeforeChoice(
     throwIfAborted(stop.signal);
     closeNewPagesExcept(context, page);
     tracker.attach(page);
+    // Solo en la etapa de consentimiento: lo enviado se guarda en memoria para contrastar las preferencias.
+    const sentRecorder = options.consentStage === true ? new SentPayloadRecorder(requestedHostname) : undefined;
+    sentRecorder?.attach(page);
     stage = "navigate";
     // Se espera la respuesta HTTP (commit) y no `load`, para distinguir una navegación sin respuesta de una carga que
     // no llega a `load` dentro del presupuesto. El evento `load` y el reposo de red se miden con `PageLoadWatch`.
@@ -349,6 +353,12 @@ export async function observePublicAuditV2BeforeChoice(
       signal: stop.signal,
     });
     throwIfAborted(stop.signal);
+    const rawCookies = await context.cookies();
+    if (sentRecorder !== undefined && consentStageCapture !== undefined && "snapshot" in consentStageCapture) {
+      consentStageCapture = await withPreferenceKeys(consentStageCapture, {
+        page, cookies: rawCookies, webStorage, sent: await sentRecorder.snapshot(), siteHostname: requestedHostname,
+      }, stop.signal);
+    }
     // F0: lectura del panel antes de cualquier elección. Va antes de la medición sin cookies, que recarga la página.
     const legitimateInterestOptions = legitimateInterestRequested
       ? await readPublicAuditV2LiOptions(page, PUBLIC_AUDIT_V2_LI_READ_TIMEOUT_MS)
@@ -447,6 +457,23 @@ export async function observePublicAuditV2BeforeChoice(
     options.signal.removeEventListener("abort", forwardExternalAbort);
     stop.signal.removeEventListener("abort", onStop);
     await session.close();
+  }
+}
+
+/**
+ * Añade las preferencias valoradas. Si su lectura falla, el campo queda ausente y esas claves siguen como no reconocidas:
+ * no falla la observación. La cancelación sí se propaga.
+ */
+async function withPreferenceKeys(
+  capture: Extract<PublicAuditV2ConsentStageCapture, { snapshot: unknown }>,
+  input: Parameters<typeof collectPreferenceKeys>[0],
+  signal: AbortSignal,
+): Promise<PublicAuditV2ConsentStageCapture> {
+  try {
+    return { ...capture, preferenceKeys: await collectPreferenceKeys(input) };
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return capture;
   }
 }
 

@@ -9,9 +9,8 @@
  * - Leída → `read`. Una cookie no reconocida cuyo nombre aparece en la política con una categoría de R1
  *   (analítica, publicidad, seguimiento, mapa de calor o redes sociales) → `declared_tracking`. Cualquier otra → `undeclared`.
  *
- * Limitación (decisión B, revisable): el registro pasivo solo conserva las cinco categorías de R1. Una cookie que la
- * política declara técnica o necesaria no se registra y se clasifica `undeclared`, no `declared_technical`. Ver la
- * entrada correspondiente en `wanna-bes.md`.
+ * CLAVES: una cookie que la política declara técnica o necesaria es `declared_technical` (no exime); si además la declara
+ * en una categoría de R1, prevalece `declared_tracking`.
  *
  * Solo usa nombres exactos de cookie, que son los que declara la política (sin dominio).
  */
@@ -28,9 +27,19 @@ export function consentStageCookiePolicyOf(result: PassiveCookiePolicyResult): C
     return { state: result.reason === "not_found" ? "not_located" : "located_unread" };
   }
   const declaredNames = new Set(result.declarations.map(({ name }) => name));
+  const stated = (purpose: string): Set<string> =>
+    new Set((result.statedPurposes ?? []).filter((entry) => entry.purpose === purpose).map(({ name }) => name));
+  const technical = stated("technical");
+  const preferences = stated("preferences");
   return {
     state: "read",
-    declarationOf: (key: ConsentStageKeyRef): UnrecognizedKeyDeclaration =>
-      declaredNames.has(key.name) ? "declared_tracking" : "undeclared",
+    declarationOf: (key: ConsentStageKeyRef): UnrecognizedKeyDeclaration => {
+      if (declaredNames.has(key.name)) return "declared_tracking";
+      return technical.has(key.name) ? "declared_technical" : "undeclared";
+    },
+    statedPurposeOf: (key: ConsentStageKeyRef) => {
+      if (technical.has(key.name)) return "technical";
+      return preferences.has(key.name) ? "preferences" : null;
+    },
   };
 }

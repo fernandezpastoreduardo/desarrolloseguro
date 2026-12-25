@@ -3,6 +3,7 @@
  * NA1). Son entradas ya reducidas por el llamador: este módulo no lee páginas, no observa navegadores y no conoce nombres,
  * valores ni dominios de cookies.
  */
+import type { PublishedConsentStageNoteV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import type { NonExemptCookieCount } from "./public-audit-non-exempt-cookies-classifier.js";
 import type { PublicAuditV2BrowserFailureCode } from "./public-audit-v2-browser-observation-types.js";
 import type { PublicAuditV2NoticeTruncationReason } from "./public-audit-v2-notice-snapshot.js";
@@ -74,6 +75,10 @@ export type ConsentStageLoadInput = {
    * no cambia el resultado y por eso no es entrada de este módulo.
    */
   readonly unrecognizedKeys: ReadonlyArray<{ readonly declaration: UnrecognizedKeyDeclaration }>;
+  /** Claves reconocidas con exención no determinada (CLAVES). Ausente si no hay: por sí solas impiden «no aplica». */
+  readonly exemptionUndetermined?: true;
+  /** Notas publicables de la carga (CLAVES): qué faltó a claves sin reconocer. No cambian la decisión. */
+  readonly notes?: readonly PublishedConsentStageNoteV2[];
   /** D8: clases de control localizadas en la carga por el detector. Vacío si no hay ninguna. */
   readonly consentControls: readonly ConsentControlClass[];
   /**
@@ -120,6 +125,7 @@ export const CONSENT_STAGE_MOTIVES = [
   "cookie_policy_located_unread", // caso J: política localizada pero no leída.
   "ambiguous_consent_control", // control ambiguo sin corroboración como único candidato (dictamen #13, 2.a).
   "consent_control_without_context", // control de consentimiento sin contexto y sin otro con contexto: no concluyente (dictamen #14, 14.1).
+  "recognized_exemption_undetermined", // solo quedan claves reconocidas cuya exención no está determinada (reCAPTCHA; CLAVES).
 ] as const;
 export type ConsentStageMotive = (typeof CONSENT_STAGE_MOTIVES)[number];
 
