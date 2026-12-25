@@ -22,6 +22,8 @@ import {
   readConsentAncestorsByDomId,
 } from "./public-audit-v2-consent-container-context.js";
 import { readConsentAncestorsByBackendNodeId } from "./public-audit-v2-consent-container-context-by-node.js";
+import { isPublicAuditV2PayControlNode } from "./public-audit-v2-consent-pay-vocabulary.js";
+import { isPublicAuditV2PartnersLabel } from "./public-audit-v2-first-layer-offer.js";
 import { analyzePublicAuditV2ConsentControls } from "./public-audit-v2-consent-control-detector.js";
 import type { PublicAuditCdpSessionV1 } from "./public-audit-cdp-network-interceptor-v1.js";
 import {
@@ -194,7 +196,9 @@ async function attachContextWithoutDomId(
   });
 }
 
-/** `true` si con contexto el control pertenecería a algún vocabulario de consentimiento. */
+/** `true` si con contexto el control pertenecería a algún vocabulario de consentimiento, es de pago o declara socios. */
 function needsConsentContext(node: PublicAuditV2ConsentControlNode): boolean {
-  return analyzePublicAuditV2ConsentControls([{ ...node, consentContainer: true }]).classes.length > 0;
+  return analyzePublicAuditV2ConsentControls([{ ...node, consentContainer: true }]).classes.length > 0
+    || isPublicAuditV2PayControlNode(node)
+    || isPublicAuditV2PartnersLabel(node.text);
 }
