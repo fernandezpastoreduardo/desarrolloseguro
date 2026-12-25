@@ -39,6 +39,8 @@ export type CreatePublicAuditV2BrowserProcessorFromCoordinatorOptions = {
   scoreV3?: PublicAuditScoreV3PublicationOption;
   /** Bandera de hechos de transporte. Apagada, el informe no cambia. */
   transportFactsEnabled?: boolean;
+  /** Bandera de la dimensión de seguridad. Apagada, el informe no cambia. */
+  securityDimension?: boolean;
 };
 
 /** Procesador V2 con navegador cuya observación previa a la elección la ejecuta el coordinador por su socket. */
@@ -57,6 +59,7 @@ export function createPublicAuditV2BrowserProcessorFromCoordinator(
     legitimateInterestOptions: options.legitimateInterestOptions,
     consentStage: options.consentStage,
     ...(options.scoreV3 === undefined ? {} : { scoreV3: options.scoreV3 }),
+    ...(options.securityDimension === undefined ? {} : { securityDimension: options.securityDimension }),
     ...(options.transportFactsEnabled === undefined ? {} : { transportFactsEnabled: options.transportFactsEnabled }),
     observeBeforeChoice: (targetUrl, signal, observeOptions) => client.observe(targetUrl, signal, observeOptions),
     // Sin la bandera no se entrega dependencia: el procesador no ejecuta la etapa ni abre ningún contexto de rendimiento.

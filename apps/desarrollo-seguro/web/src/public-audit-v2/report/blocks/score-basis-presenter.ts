@@ -17,6 +17,9 @@ export type ScoreBasisModel = {
 
 const NOTE_V2 =
   "Los hechos repetidos dentro de un mismo grupo reciben una sola penalización por su consecuencia más grave. La distribución solo cuenta organizaciones receptoras acreditadas.";
+/** Rúbrica V3 (REV2 F1): además de la regla V2, los grupos que comparten las mismas filas de evidencia penalizan una vez. */
+const NOTE_V3 =
+  "Los hechos repetidos dentro de un mismo grupo reciben una sola penalización por su consecuencia más grave. Los grupos que comparten las mismas filas de evidencia penalizan una sola vez, por la mayor de sus penalizaciones. La distribución solo cuenta organizaciones receptoras acreditadas.";
 const NOTE_V1 =
   "Los hechos repetidos dentro de un mismo grupo reciben una sola penalización por su consecuencia más grave. La escala se contabiliza por separado conforme a la rúbrica V1.";
 
@@ -39,6 +42,11 @@ export function selectScoreBasis(report: PublicAuditReport): ScoreBasisModel | n
           distributionPenalty: isV2 ? group.distributionPenalty : group.scalePenalty,
         };
       }),
-    note: report.rubricVersion === "public-audit-rubric-v2" || report.rubricVersion === "public-audit-rubric-v3" ? NOTE_V2 : NOTE_V1,
+    note: noteFor(report.rubricVersion),
   };
+}
+
+function noteFor(rubricVersion: string): string {
+  if (rubricVersion === "public-audit-rubric-v3") return NOTE_V3;
+  return rubricVersion === "public-audit-rubric-v2" ? NOTE_V2 : NOTE_V1;
 }

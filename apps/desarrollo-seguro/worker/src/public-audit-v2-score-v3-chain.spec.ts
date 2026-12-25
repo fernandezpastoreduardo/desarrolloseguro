@@ -130,7 +130,7 @@ describe("recorrido adaptador V3 → assessPublicAuditScoreV3", () => {
     });
   });
 
-  it("rendimiento no medido: la nota usa privacidad y legal con pesos base, sin sello por cobertura incompleta", () => {
+  it("rendimiento no medido: la nota usa privacidad y legal con pesos base, provisional y parcial, sin sello (dictamen 37 punto 8)", () => {
     const evidence = run("performance-not-measured", {
       essentialObservation: "complete",
       dimensions: { privacy: scored(50), legal: scored(100), performance: { status: "not_evaluated" } },
@@ -138,6 +138,6 @@ describe("recorrido adaptador V3 → assessPublicAuditScoreV3", () => {
       nonExemptCookiesBeforeChoice: false,
       activeFindings: [],
     });
-    expect(evidence.result).toMatchObject({ score: 75, coverage: 90, completeness: "complete", sealAllowed: false });
+    expect(evidence.result).toMatchObject({ score: 75, coverage: 90, completeness: "partial", provisional: true, sealAllowed: false });
   });
 });

@@ -10,6 +10,7 @@ import { technicalFindingCardId } from "./technical-finding-card-id.js";
 import { getScoreReasonLabel } from "../public-audit-report-score-reason.js";
 import type { PublicAuditReport } from "../report-block.js";
 import type { PublishedDimensions } from "./dimension-summary-model.js";
+import { resolveSecurityCardState, type SecurityCardState } from "./security-dimension-model.js";
 import { selectBlockingObservations, type BlockingObservation } from "./blocking-observations.js";
 
 export type VerdictScore =
@@ -55,6 +56,8 @@ export type VerdictModel = {
   readonly dimensions: PublishedDimensions | null;
   /** Dictamen 39, p. 7: aviso de informe V3 sin la dimensión `scoreV3.dimensions.security`; `null` en el resto. */
   readonly rubricNotice: string | null;
+  /** Tarjeta «Seguridad»; `null` si el informe no la trae o la cifra global está oculta. */
+  readonly security: SecurityCardState | null;
 };
 
 function selectDestination(report: PublicAuditReport): VerdictModel["destination"] {
@@ -182,5 +185,6 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     rankingEligible: !provisionalHttpNoteApplies,
     dimensions: provisionalHttpNoteApplies ? null : ("scoreV3" in report ? report.scoreV3?.dimensions ?? null : null),
     rubricNotice: selectRubricNotice(report),
+    security: provisionalHttpNoteApplies ? null : resolveSecurityCardState(report),
   };
 }

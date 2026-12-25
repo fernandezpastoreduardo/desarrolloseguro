@@ -36,6 +36,8 @@ export type PublicAuditScoreV3PublicationOption =
     readonly enabled: true;
     readonly publishDimensions?: boolean;
     readonly source?: PublicAuditScoreV3PublicationSource;
+    /** SEC4W-2: nota con Seguridad (`public-audit-v3-security-producer.ts`). Ausente o `false`: la nota de siempre. */
+    readonly securityScore?: boolean;
   };
 
 export type PublicAuditScoreV3PublicationInput = {
