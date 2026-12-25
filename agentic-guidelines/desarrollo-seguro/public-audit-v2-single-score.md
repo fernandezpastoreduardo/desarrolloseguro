@@ -107,7 +107,7 @@ Sin tope por redirección HTTP→HTTPS (dictamen 31 §3). Los topes del consenti
 
 ### 5.1 Aviso y tecnologías antes de elegir (dictamen 45, definitivo; sustituye lo anterior sobre L1 y L3)
 
-Entradas: `noticeVisualEvidencePerLoad` (imagen por carga; hoy siempre `false`, la conecta el trabajo visual), `concordantRejections` (hoy 0 o 1) y el orden temporal (`consentNotice.trackingOrder`). Sin cargas extra.
+Entradas: `noticeVisualEvidencePerLoad` (imagen de cada carga, sin capas equivalentes y sin controles localizados; spec `public-audit-v2-visual-evidence.md`), `concordantRejections` (hoy 0 o 1) y el orden temporal (`consentNotice.trackingOrder`). Sin cargas extra.
 
 | Caso | L1 | L3 | Tope | Hallazgo |
 |---|---|---|---|---|
@@ -188,3 +188,14 @@ Antes = 262950e1 (cifra guardada / segunda cifra de pantalla). Después = 986fb9
 | bigmat.es | 84 / 90 (provisional) | 90 (provisional) | Legal sin evaluar; rendimiento 85, seguridad 74 |
 | cubbe.es | 92 / 95 | 94 | Privacidad y Legal 100; C4, C5, R1 |
 | heraldo.es | sin nota (cargas discordantes) | 95 (provisional) | Pago para rechazar: L2 candidato sin resta; L1 y L3 superados; cobertura 55 |
+
+## 11. Informes antiguos con cookies antes de elegir (dictamen 43 §2)
+
+Solo presentación web; el informe guardado no cambia. Se aplica a un informe sin nota única ni `consentNotice` que acredite `tracking_storage_before_choice` o `no_notice_unexempt_cookies_before_choice` (decidido por el abogado, sustituye a la presentación previa):
+
+- El hallazgo no se presenta como acreditado: sale «No concluyente», con «Metodología anterior» y el literal «Se observaron tecnologías sujetas a consentimiento antes de una elección, pero el análisis no incluyó la comprobación necesaria sobre la visibilidad del mecanismo de consentimiento. No se aplica el tope de 50.»
+- Sin cifra global, sin topes, sin cobertura ni desglose de penalizaciones; fuera de rankings. Cumplimiento legal consta «No evaluada», porque su nota restaba ese hallazgo.
+- Los demás hallazgos (incluido el posterior al rechazo) no cambian.
+- No hay listado de análisis anteriores que pueda enseñar esa cifra: la vista de historial se retiró (decisión del usuario, 24/12).
+
+Prueba: `inconclusive-before-choice.spec.tsx`, con un informe real.

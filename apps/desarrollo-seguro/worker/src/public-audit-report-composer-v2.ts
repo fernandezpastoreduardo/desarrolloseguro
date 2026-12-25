@@ -1,3 +1,8 @@
+import {
+  accreditsVisualAbsenceV1,
+  type PublicAuditVisualAbsenceEvidenceV1,
+} from "@desarrolloseguro/core/public-audit-visual-evidence-v1";
+import type { PublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import type {
   PublicAuditModelAdvisoryV2,
   PublicAuditFindingV1,
@@ -34,7 +39,7 @@ const INPUT_KEYS = [
 const OPTIONAL_INPUT_KEYS = [
   "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "nonExemptCookiesBeforeChoice", "afterRejectObserved",
   "installedBeforeChoiceWithheld", "noticeOrderDiscordantBefore",
-  "securityDimension",
+  "securityDimension", "visualAbsenceEvidence", "transparencyMeasurement",
 ];
 
 export type PublicAuditReportComposerV2Input = {
@@ -52,11 +57,15 @@ export type PublicAuditReportComposerV2Input = {
   legitimateInterestOptions?: PublicAuditPublishedLegitimateInterestOptionsV2;
   /** Filas de rendimiento (una por perfil). Ausentes, el informe y su evidencia no cambian. */
   performanceMeasurements?: PublicAuditPerformanceMeasurementV1[];
+  /** Transparencia, peso cero: no entra en la nota ni en la evidencia. */
+  transparencyMeasurement?: PublicAuditTransparencyMeasurementV1;
   /** Filas de la medición de accesibilidad (ACC1), una por perfil. Sin evidencia propia. Ausentes, el informe no cambia. */
   accessibilityMeasurements?: PublicAuditAccessibilityMeasurementV1[];
   /** Etapa de consentimiento publicable (T5c). Ausente con la bandera apagada: el informe no cambia. */
   consentStage?: PublicAuditPublishedConsentStageV2;
   consentNotice?: PublicAuditPublishedConsentNoticeV2;
+  /** Evidencia visual de las dos cargas (spec `public-audit-v2-visual-evidence.md`). */
+  visualAbsenceEvidence?: PublicAuditVisualAbsenceEvidenceV1;
   /** Señal interna de la etapa de ausencia (spec T5c). No se publica en el informe. */
   nonExemptCookiesBeforeChoice?: boolean | null;
   /** Bandera de la dimensión de seguridad. Ausente o `false`, el informe no cambia. */
@@ -114,6 +123,8 @@ export function composePublicAuditReportV2(
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
       ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
       ...(securityDimension === undefined ? {} : { securityDimension }),
+      ...(input.visualAbsenceEvidence === undefined ? {} : { visualAbsenceEvidence: input.visualAbsenceEvidence }),
+      ...(input.transparencyMeasurement === undefined ? {} : { transparencyMeasurement: input.transparencyMeasurement }),
     }, causalValidation, requestedUrl404Context);
     return { run: composition.run, report };
   } catch (error) {
@@ -147,8 +158,10 @@ function scoreSignalsFor(
     afterRejectObserved: input.afterRejectObserved === true,
     ...(input.installedBeforeChoiceWithheld === true ? { installedBeforeChoiceWithheld: true } : {}),
     ...(input.noticeOrderDiscordantBefore === true ? { noticeOrderDiscordantBefore: true } : {}),
-    // Hoy no hay evidencia visual por carga y el rechazo se aplica y lee una sola vez (dictamen 44).
-    noticeVisualEvidencePerLoad: false,
+    // Imagen de cada carga, sin capas equivalentes y sin controles localizados (dictamen 44 §3).
+    noticeVisualEvidencePerLoad: input.consentStage?.motive !== "consent_control_located" &&
+      accreditsVisualAbsenceV1(input.visualAbsenceEvidence),
+    // El rechazo se aplica y lee una sola vez (dictamen 44).
     concordantRejections: input.afterRejectObserved === true ? 1 : 0,
     nonExemptCookiesBeforeChoice,
     ...(security === undefined ? {} : { security }),

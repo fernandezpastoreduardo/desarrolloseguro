@@ -20,9 +20,13 @@ import type {
 } from "./public-audit-v2-browser-observation-types.js";
 import { PageLoadWatch } from "./public-audit-v2-browser-page-load-watch.js";
 import { projectCookies, readWebStorage } from "./public-audit-v2-browser-state-readers.js";
-import { resolvePublicAuditV2ConsentLocatorV2Enabled } from "./public-audit-v2-browser-config.js";
+import {
+  resolvePublicAuditV2ConsentLocatorV2Enabled,
+  resolvePublicAuditV2ConsentSecondLayerEnabled,
+} from "./public-audit-v2-browser-config.js";
 import { describePublicAuditV2RejectAmbiguity } from "./public-audit-v2-consent-reject-ambiguity.js";
 import {
+  isPublicAuditV2RejectControlCandidateNode,
   locatePublicAuditV2RejectControl,
   type PublicAuditV2RejectControlLocation,
 } from "./public-audit-v2-consent-reject-locator.js";
@@ -67,9 +71,11 @@ const REJECT_CAPTURE_OPTIONS = {
  * Opciones de captura del paso. Con la bandera del localizador V2 (CUB2) encendida, además se mide la visibilidad, la
  * cobertura y el mecanismo de los botones y enlaces candidatos. Apagada, son exactamente las de siempre.
  */
-function rejectCaptureOptions(locatorV2: boolean) {
+function rejectCaptureOptions(locatorV2: boolean, secondLayerEnabled: boolean) {
   return locatorV2
-    ? { ...REJECT_CAPTURE_OPTIONS, measureControls: { select: isSecondLayerRejectCandidate } }
+    ? { ...REJECT_CAPTURE_OPTIONS, measureControls: {
+      select: secondLayerEnabled ? isSecondLayerRejectCandidate : isPublicAuditV2RejectControlCandidateNode,
+    } }
     : REJECT_CAPTURE_OPTIONS;
 }
 
@@ -81,7 +87,7 @@ const LATE_SEARCH_ATTEMPTS = 10;
 const LATE_SEARCH_INTERVAL_MS = 500;
 
 /** Opciones de la fábrica del paso. Sin valor explícito, la bandera se lee del entorno del proceso. */
-export type PublicAuditV2RejectStepOptions = { consentLocatorV2?: boolean };
+export type PublicAuditV2RejectStepOptions = { consentLocatorV2?: boolean; consentSecondLayer?: boolean };
 
 /** Diagnóstico seguro de una captura no completa: solo estado, causa cerrada y recuento. Nunca datos de la página. */
 export type PublicAuditV2RejectCaptureDiagnostic = {
@@ -131,10 +137,14 @@ const writeStderrDiagnostic: PublicAuditV2RejectDiagnosticWriter = (diagnostic) 
 export function createPublicAuditV2RejectAfterObserve(
   now: () => Date = () => new Date(),
   writeDiagnostic: PublicAuditV2RejectDiagnosticWriter = writeStderrDiagnostic,
-  options: PublicAuditV2RejectStepOptions = { consentLocatorV2: resolvePublicAuditV2ConsentLocatorV2Enabled(process.env) },
+  options: PublicAuditV2RejectStepOptions = {
+    consentLocatorV2: resolvePublicAuditV2ConsentLocatorV2Enabled(process.env),
+    consentSecondLayer: resolvePublicAuditV2ConsentSecondLayerEnabled(process.env),
+  },
 ): PublicAuditV2AfterObserve {
   const locatorV2 = options.consentLocatorV2 === true;
-  return (context) => runRejectStep(context, now, writeDiagnostic, locatorV2);
+  const secondLayerEnabled = locatorV2 && options.consentSecondLayer === true;
+  return (context) => runRejectStep(context, now, writeDiagnostic, locatorV2, secondLayerEnabled);
 }
 
 async function runRejectStep(
@@ -142,6 +152,7 @@ async function runRejectStep(
   now: () => Date,
   writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
   locatorV2: boolean,
+  secondLayerEnabled: boolean,
 ): Promise<PublicAuditV2AfterReject> {
   const deadline = performance.now() + context.remainingMs;
   let session: CDPSession;
@@ -151,7 +162,7 @@ async function runRejectStep(
     return { status: "capture_failed" };
   }
   try {
-    return await rejectAndRead(context, session, deadline, now, writeDiagnostic, locatorV2);
+    return await rejectAndRead(context, session, deadline, now, writeDiagnostic, locatorV2, secondLayerEnabled);
   } finally {
     await session.detach().catch(() => undefined);
   }
@@ -164,9 +175,10 @@ async function rejectAndRead(
   now: () => Date,
   writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
   locatorV2: boolean,
+  secondLayerEnabled: boolean,
 ): Promise<PublicAuditV2AfterReject> {
   const { page, signal } = context;
-  const captureOptions = rejectCaptureOptions(locatorV2);
+  const captureOptions = rejectCaptureOptions(locatorV2, secondLayerEnabled);
   const clickControl = async (
     intent: string,
     found: { nodeIndex: number; role: "button" | "link" },
@@ -239,7 +251,7 @@ async function rejectAndRead(
   if (!await search()) return { status: "capture_failed" };
   // Segunda capa: sin rechazo a la vista, un único clic en «Configurar» (vocabulario aprobado) dentro del contenedor de
   // consentimiento y la misma búsqueda otra vez. Solo se pulsa un rechazo global; nunca aceptar, pagar ni por finalidad.
-  if (locatorV2 && location.status === "not_found" && frames.controls.length === 0 && !signal.aborted &&
+  if (secondLayerEnabled && location.status === "not_found" && frames.controls.length === 0 && !signal.aborted &&
       deadline - performance.now() > 0) {
     const openers = await findConsentContainerOpeners(page, nodes);
     const opener = openers.length === 1 ? openers[0] : undefined;

@@ -167,6 +167,12 @@ document.getElementById("open-out").addEventListener("click", () => { document.g
     expect(result.afterReject).toEqual({ status: "control_not_found" });
   });
 
+  it("with the locator on and the second layer flag off, there is no opening click", { timeout: 60_000 }, async () => {
+    const result = await observeFixturePage("/second-layer-flag-off", SECOND_LEVEL_DIALOG, true, undefined, false);
+
+    expect(result.afterReject).toEqual({ status: "control_not_found" });
+  });
+
   it("with the locator flag on, does not click an opener outside a consent container", { timeout: 60_000 }, async () => {
     const result = await observeFixturePage("/player-settings", PLAYER_SETTINGS_PAGE, true);
 
@@ -457,7 +463,8 @@ document.querySelector(".modal-cookies__button-container.reject").addEventListen
 </div></section>`;
 
   async function observeFixturePage(path: string, body: string, consentLocatorV2 = false,
-    writeDiagnostic?: PublicAuditV2RejectDiagnosticWriter): Promise<Awaited<ReturnType<typeof observePublicAuditV2BeforeChoice>>> {
+    writeDiagnostic?: PublicAuditV2RejectDiagnosticWriter,
+    consentSecondLayer = consentLocatorV2): Promise<Awaited<ReturnType<typeof observePublicAuditV2BeforeChoice>>> {
     const fixture = createServer((request, response) => {
       if (request.url !== path) {
         response.writeHead(404);
@@ -477,7 +484,7 @@ document.querySelector(".modal-cookies__button-container.reject").addEventListen
       signal: new AbortController().signal,
       launcher: (options) => chromium.launch(options),
       timeoutMs: 30_000,
-      afterObserve: createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic, { consentLocatorV2 }),
+      afterObserve: createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic, { consentLocatorV2, consentSecondLayer }),
     });
   }
 

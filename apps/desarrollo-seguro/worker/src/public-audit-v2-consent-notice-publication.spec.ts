@@ -59,7 +59,7 @@ describe("publishConsentNotice (aviso visible al entrar)", () => {
   });
 
   it("sin aviso y sin cookies de seguimiento (solo técnicas): no_tracking_cookies", () => {
-    const none = probe({ firstVisibleMs: null, withoutScrolling: null, options: [], cookieFirstSeen: [{ ...TECH, atMs: 10 }] });
+    const none = probe({ firstVisibleMs: null, withoutScrolling: null, options: [], unclassifiedOverlay: false, cookieFirstSeen: [{ ...TECH, atMs: 10 }] });
     expect(run(load(none, [TECH]), load(none, [TECH]))).toMatchObject({ visible: "no", trackingOrder: "no_tracking_cookies" });
   });
 

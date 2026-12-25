@@ -1,5 +1,6 @@
 import type {
   PublishedConsentStageMotiveV2,
+  PublishedConsentStageNoteV2,
   PublishedConsentStageStatusV2,
 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 
@@ -28,6 +29,10 @@ export const CONSENT_STAGE_STATUS_LABELS: Readonly<Record<PublishedConsentStageS
 /** Texto común de «No concluyente» (dictamen 16, C): va antes de la frase específica de cada motivo. */
 export const CONSENT_STAGE_INDETERMINATE_COMMON =
   "No ha sido posible completar esta comprobación con la información obtenida. No se dispone de evidencia suficiente para emitir una conclusión sobre los aspectos pendientes de evaluación.";
+
+/** Dictamen n.º 43, literal recibido de la central. */
+export const RECOGNIZED_EXEMPTION_UNDETERMINED_LITERAL =
+  "Tecnología reconocida; no se ha podido determinar su exención con la información observada.";
 
 export const CONSENT_STAGE_MOTIVE_COPY: Readonly<Record<PublishedConsentStageMotiveV2, ConsentStageMotiveCopy>> = {
   no_unexempt_cookies_two_loads: {
@@ -136,6 +141,64 @@ export const CONSENT_STAGE_MOTIVE_COPY: Readonly<Record<PublishedConsentStageMot
       "Se localizaron controles cuyo texto podría estar relacionado con el consentimiento, pero no se pudo establecer su relación con el uso de cookies o tecnologías similares.",
     ],
   },
+  recognized_exemption_undetermined: {
+    status: "indeterminate",
+    source: "Dictamen n.º 43 (literal recibido de la central)",
+    paragraphs: [RECOGNIZED_EXEMPTION_UNDETERMINED_LITERAL],
+  },
+};
+
+/**
+ * «No aplica» cuando se vio un aviso o una preferencia (CLAVES, PROVISIONAL): el literal A1 solo vale si no se vio nada.
+ * Frases que acompañan a las notas y sustituyen a A1.
+ */
+export const CONSENT_STAGE_NOT_APPLICABLE_PARTS = {
+  preferenceAmongOthers: "Observamos una preferencia de la web, que no identifica a nadie.",
+  noSubjectTechnologies: "No se han identificado tecnologías sujetas a consentimiento.",
+  closing: "Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.",
+} as const;
+
+/**
+ * Claves con nombre de preferencia (CLAVES): lo comprobado o lo que faltó. Textos PROVISIONALES, sin dictamen: pendientes
+ * del abogado. No las llaman exentas ni técnicas.
+ */
+export const CONSENT_STAGE_NOTE_COPY: Readonly<Record<PublishedConsentStageNoteV2, string>> = {
+  preference_value_not_preference:
+    "Al menos una clave con nombre de preferencia sigue sin reconocerse: su valor no se limita a una preferencia conocida.",
+  preference_not_first_party:
+    "Al menos una clave con nombre de preferencia sigue sin reconocerse: no está asociada al dominio del propio sitio.",
+  preference_sent_in_request:
+    "Al menos una clave con nombre de preferencia sigue sin reconocerse: se observó enviada en una petición o no se pudo descartar.",
+  preference_no_visible_match:
+    "Al menos una clave con nombre de preferencia sigue sin reconocerse: no se pudo relacionar su valor con nada visible en la página.",
+  preference_not_stable_between_loads:
+    "Al menos una clave con nombre de preferencia sigue sin reconocerse: cambió entre las dos cargas o no se pudo comparar.",
+  web_preference_observed:
+    "Al menos una clave es una preferencia de la web, según lo observado: valor de una lista cerrada de preferencias, sin identificador, visible en la página e igual en las dos cargas.",
+  web_preference_storage_not_sent:
+    "Esa preferencia está en el almacenamiento del navegador y no se observó en ninguna petición.",
+  web_preference_cookie_sent_to_own_site:
+    "Esa preferencia es una cookie: se envía al propio sitio, como todas las cookies, y no se observó enviada a terceros.",
+  web_preference_no_expiry: "Esa preferencia se guarda en el almacenamiento local, sin caducidad.",
+  web_preference_session: "Esa preferencia se conserva mientras dura la sesión del navegador.",
+  web_preference_expires_within_year: "Esa preferencia se guarda en una cookie que caduca en un año o antes.",
+  web_preference_expires_over_year: "Esa preferencia se guarda en una cookie que tarda más de un año en caducar.",
+  // Dictamen n.º 12: 1.a (literal), 1.b (literal con la categoría «preferencias») y 1.c (adaptado: provisional).
+  site_declares_technical:
+    "El titular del sitio web declara que esta tecnología tiene una finalidad técnica o necesaria. Durante la auditoría no se ha podido verificar de manera independiente su finalidad efectiva ni determinar si concurren las condiciones de exención previstas en el artículo 22.2 de la LSSI.",
+  site_declares_preferences:
+    "Según la información publicada por el titular del sitio web, esta tecnología tiene una finalidad de preferencias. Su presencia ha sido detectada durante la sesión analizada, si bien no se ha podido verificar de manera independiente su finalidad efectiva ni determinar de forma concluyente su régimen de consentimiento.",
+  site_technical_contradicts_catalog:
+    "El titular del sitio web clasifica como técnica o necesaria una tecnología cuya identificación coincide con una tecnología asociada en el catálogo de referencia de DesarrolloSeguro a una finalidad no exenta. Esta diferencia constituye una discrepancia entre la información declarada y la clasificación de referencia, sin que permita determinar por sí sola la finalidad efectiva de la tecnología ni su régimen jurídico.",
+  // Dictamen n.º 43 (literal).
+  web_preference_is_only_key:
+    "Solo se observó una preferencia de interfaz de la web. En las observaciones realizadas no se identificó un valor que identifique al usuario ni su envío a terceros.",
+  recaptcha_exemption_undetermined:
+    "Se detectaron claves que atribuimos a reCAPTCHA, de Google, un servicio que según su proveedor se usa contra abusos.",
+  // Dictamen n.º 43 (literal).
+  informational_notice_observed:
+    "Durante las dos cargas independientes realizadas no se identificaron tecnologías sujetas a consentimiento. La web muestra un aviso informativo, sin opciones para elegir. Esta comprobación no resulta aplicable dentro del alcance del análisis realizado.",
+  consent_notice_signals_observed: "Se detectaron indicios de un aviso; no se localizaron opciones para elegir.",
 };
 
 /** Textos de interfaz del detalle técnico de la cabecera (registro técnico, D-UI-6). */

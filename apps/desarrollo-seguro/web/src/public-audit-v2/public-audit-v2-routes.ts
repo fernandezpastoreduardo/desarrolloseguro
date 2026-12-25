@@ -23,22 +23,17 @@ export function buildJobHref(jobId: string, hostname: string, reused = false): s
   return `${PUBLIC_AUDIT_V2_ROUTE}?${params.toString()}`;
 }
 
-export function buildHistoryHref(hostname: string): string {
+/** La entrada, con el dominio ya escrito si se conoce. */
+export function buildEntryHref(hostname: string): string {
   return hostname.length > 0
     ? `${PUBLIC_AUDIT_V2_ROUTE}?${new URLSearchParams({ "audit-host": hostname }).toString()}`
     : PUBLIC_AUDIT_V2_ROUTE;
-}
-
-/** Vista de historial sin dominio (`?view=history`); cualquier otro valor se ignora. */
-export function buildHistoryEntryHref(): string {
-  return `${PUBLIC_AUDIT_V2_ROUTE}?${new URLSearchParams({ view: "history" }).toString()}`;
 }
 
 export type PublicAuditV2Route = {
   reportId: string | null;
   jobId: string | null;
   hostname: string | null;
-  view: "history" | null;
   reused: boolean;
 };
 
@@ -48,7 +43,6 @@ export function readPublicAuditV2Route(search: string): PublicAuditV2Route {
     reportId: params.get("audit-report"),
     jobId: params.get("audit-job"),
     hostname: params.get("audit-host"),
-    view: params.get("view") === "history" ? "history" : null,
     reused: params.get(REUSED_PARAM) === "1",
   };
 }

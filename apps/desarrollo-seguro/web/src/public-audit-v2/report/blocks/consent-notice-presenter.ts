@@ -3,10 +3,13 @@ import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public
 import {
   CONSENT_NOTICE_COPY,
   CONSENT_NOTICE_ORDER_COPY,
+  CONSENT_NOTICE_OFFER_COPY,
   CONSENT_NOTICE_OPTION_LABELS,
 } from "../../copy/consent-notice-copy.js";
 
 type Report = PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2;
+
+type ConsentNoticeSource = NonNullable<Extract<Report, { consentNotice?: unknown }>["consentNotice"]>;
 
 export type ConsentNoticeModel = {
   /** Frases llanas con lo medido, en orden. */
@@ -29,9 +32,22 @@ export function buildConsentNoticeModel(report: Report): ConsentNoticeModel | nu
   } else {
     sentences.push(notice.loadsAgree ? CONSENT_NOTICE_COPY.undetermined : CONSENT_NOTICE_COPY.undeterminedDisagree);
   }
+  if (notice.visible === "yes") sentences.push(...offerSentences(notice));
   const order = CONSENT_NOTICE_ORDER_COPY[notice.trackingOrder];
   if (order !== null) sentences.push(order);
   return { sentences };
+}
+
+/** Solo hechos vistos: ninguna frase sin su dato; sin calificar. */
+function offerSentences(notice: NonNullable<ConsentNoticeSource>): string[] {
+  const sentences: string[] = [];
+  if (notice.buttons !== undefined && notice.buttons.length > 0) {
+    sentences.push(CONSENT_NOTICE_OFFER_COPY.buttons(notice.buttons.map(({ label }) => `«${label}»`).join(", ")));
+  }
+  if (notice.declaredPartners !== undefined) sentences.push(CONSENT_NOTICE_OFFER_COPY.declaredPartners(notice.declaredPartners));
+  if (notice.options.includes("pay") && !notice.options.includes("reject")) sentences.push(CONSENT_NOTICE_OFFER_COPY.payToReject);
+  if (notice.purposeRejectInConfigure === true) sentences.push(CONSENT_NOTICE_OFFER_COPY.rejectPerPurpose);
+  return sentences;
 }
 
 function whenSentence(appearedAfterMs: number, withoutScrolling: boolean | null): string {

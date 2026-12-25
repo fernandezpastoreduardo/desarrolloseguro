@@ -1,3 +1,4 @@
+import { resolvePublicAuditV2TransparencyEnabled } from "./public-audit-v2-transparency-config.js";
 import { resolvePublicAuditV2SecurityDimensionEnabled } from "./public-audit-v2-security-dimension-config.js";
 import { resolvePublicAuditV2TransportFactsEnabled } from "./public-audit-v2-worker-config.js";
 import { createPublicAuditV2TransportProcessor, type PublicAuditTransportRunnerV2 } from "./public-audit-v2-transport-processor.js";
@@ -15,6 +16,7 @@ import {
 import {
   createPublicAuditV2BrowserProcessorFromCoordinator,
 } from "./public-audit-v2-browser-processor-from-coordinator.js";
+import { createVisualEvidenceSealer, loadVisualEvidenceKey } from "./public-audit-visual-evidence-seal.js";
 import type { PublicAuditV2BrowserCoordinatorSocketOptions } from "./public-audit-v2-browser-coordinator-exchange.js";
 import {
   createDefaultPublicAuditTrackerCatalogV2,
@@ -70,8 +72,11 @@ export function selectPublicAuditV2ProcessorFactory(
     resolvePublicAuditV2BrowserAccessibilityEnabled(environment),
     resolvePublicAuditV2ConsentStageEnabled(environment),
     resolvePublicAuditV2CookiePolicyReadEnabled(environment),
+    resolvePublicAuditV2TransparencyEnabled(environment),
     transportFactsEnabled,
     securityDimension,
+    // Sin clave no se piden imágenes: no se guarda ninguna y el tope de ausencia no se activa; el análisis sigue.
+    loadVisualEvidenceKey(environment, (code) => process.stderr.write(`${JSON.stringify({ type: code })}\n`)),
   );
 }
 
@@ -85,9 +90,12 @@ function createPublicAuditV2BrowserProcessorFactory(
   accessibility: boolean,
   consentStage: boolean,
   cookiePolicyRead: boolean,
+  transparency: boolean,
   transportFactsEnabled: boolean,
   securityDimension: boolean,
+  evidenceKey: Buffer | null,
 ): ProcessorFactory {
+  const sealVisualEvidence = evidenceKey === null ? undefined : createVisualEvidenceSealer(evidenceKey);
   let catalog: PublicAuditTrackerCatalogV2 | undefined;
   return (onProgress, onActivity) => {
     catalog ??= createDefaultPublicAuditTrackerCatalogV2();
@@ -102,7 +110,9 @@ function createPublicAuditV2BrowserProcessorFactory(
       accessibility,
       consentStage,
       cookiePolicyRead,
+      transparency,
       transportFactsEnabled,
+      ...(sealVisualEvidence === undefined ? {} : { sealVisualEvidence }),
       ...(securityDimension ? { securityDimension } : {}),
       onProgress: (progress) => onProgress(progress),
       onActivity,

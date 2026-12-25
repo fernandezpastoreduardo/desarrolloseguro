@@ -112,6 +112,7 @@ export async function answerPublicAuditV2BrowserRequest(
         cookieless: input.cookieless === true,
         legitimateInterestOptions: input.legitimateInterestOptions === true,
         consentStage: input.consentStage === true,
+        visualEvidence: input.visualEvidence === true,
       },
     );
   } catch (error) {
