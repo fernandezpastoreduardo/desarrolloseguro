@@ -26,14 +26,15 @@ const FACTS_FUNCTION = `function (label, cookiePatternSource) {
   const norm = (value) => (value || "").replace(/\\s+/gu, " ").trim();
   const el = this.parentElement;
   if (!el) return null;
+  const up = (node) => node.parentElement || (node.parentNode && node.parentNode.host) || null;
   const interactiveSelector = "button,a,input,select,textarea,label,[role=button],[role=link],[role=checkbox],[role=switch],[role=tab],[role=menuitem],[role=option]";
   let disabled = false;
-  for (let a = el, depth = 0; a && depth < 3; a = a.parentElement, depth++) {
+  for (let a = el, depth = 0; a && depth < 3; a = up(a), depth++) {
     if (a.getAttribute("aria-disabled") === "true") disabled = true;
   }
   let cookieContainer = false;
   let containerVisible = false;
-  for (let a = el, depth = 0; a && depth < 8; a = a.parentElement, depth++) {
+  for (let a = el, depth = 0; a && depth < 8; a = up(a), depth++) {
     const cls = typeof a.className === "string" ? a.className : "";
     const role = a.getAttribute("role");
     const isDialog = role === "dialog" || role === "alertdialog" || a.getAttribute("aria-modal") === "true";
@@ -51,8 +52,13 @@ const FACTS_FUNCTION = `function (label, cookiePatternSource) {
   const cs = getComputedStyle(el);
   let measure = null;
   if (r.width > 0 && r.height > 0) {
-    const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-    const centerCovered = !(top !== null && (top === el || el.contains(top)));
+    let centerCovered = false;
+    for (let node = el; node && !centerCovered;) {
+      const root = node.getRootNode();
+      const top = root.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      centerCovered = !(top !== null && (top === node || node.contains(top)));
+      node = root.host || null;
+    }
     measure = {
       box: { x: r.x, y: r.y, width: r.width, height: r.height },
       opacity: Number(cs.opacity),
@@ -144,12 +150,20 @@ export async function clickDivRejectControl(
 ): Promise<boolean> {
   const facts = await readDivRejectControlFacts(session, target);
   if (facts === null || facts.measure === null || !isDivRejectControlCandidate(facts, viewport)) return false;
-  const { x, y, width, height } = facts.measure.box;
+  await clickAtCenter(session, facts.measure.box);
+  return true;
+}
+
+/** Un clic de ratón del CDP en el centro de la caja. */
+export async function clickAtCenter(
+  session: PublicAuditCdpSessionV1,
+  box: PublicAuditV2RejectControlMeasure["box"],
+): Promise<void> {
+  const { x, y, width, height } = box;
   const point = { x: x + width / 2, y: y + height / 2, button: "left", clickCount: 1 };
   await session.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: point.x, y: point.y });
   await session.send("Input.dispatchMouseEvent", { type: "mousePressed", ...point });
   await session.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...point });
-  return true;
 }
 
 function parseFacts(value: unknown): DivRejectControlFacts | null {

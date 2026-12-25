@@ -1,7 +1,8 @@
-import type { CDPSession, Page } from "playwright";
+import type { CDPSession } from "playwright";
 import {
   executePublicAuditConsentControlActionV1,
   type PublicAuditConsentControlActionCauseV1,
+  type PublicAuditConsentControlActionResultV1,
 } from "./public-audit-consent-control-action-v1.js";
 import {
   capturePublicAuditConsentUiV1,
@@ -24,7 +25,12 @@ import { describePublicAuditV2RejectAmbiguity } from "./public-audit-v2-consent-
 import {
   isPublicAuditV2RejectControlCandidateNode,
   locatePublicAuditV2RejectControl,
+  type PublicAuditV2RejectControlLocation,
 } from "./public-audit-v2-consent-reject-locator.js";
+import {
+  searchPublicAuditV2FrameRejectControls,
+  type PublicAuditV2FrameSearch,
+} from "./public-audit-v2-consent-reject-frame.js";
 import { createDivAwareConsentControlPage } from "./public-audit-v2-div-control-page.js";
 import { readDivRejectControlTargets, type DivRejectControlTarget } from "./public-audit-v2-div-control-reader.js";
 
@@ -44,6 +50,7 @@ const REJECT_INTENT = "reject_consent";
  */
 const REJECT_CAPTURE_OPTIONS = {
   includeDomIds: true,
+  includeBackendNodeIds: true,
   includeScreenshot: false,
   projection: "reject_controls",
 } as const;
@@ -57,6 +64,13 @@ function rejectCaptureOptions(locatorV2: boolean) {
     ? { ...REJECT_CAPTURE_OPTIONS, measureControls: { select: isPublicAuditV2RejectControlCandidateNode } }
     : REJECT_CAPTURE_OPTIONS;
 }
+
+/**
+ * Hay avisos que aparecen segundos después de `load`: antes de concluir que no hay control, la búsqueda se repite. Son 5 s
+ * como mucho y solo cuando aún no se ha encontrado.
+ */
+const LATE_SEARCH_ATTEMPTS = 10;
+const LATE_SEARCH_INTERVAL_MS = 500;
 
 /** Opciones de la fábrica del paso. Sin valor explícito, la bandera se lee del entorno del proceso. */
 export type PublicAuditV2RejectStepOptions = { consentLocatorV2?: boolean };
@@ -135,40 +149,83 @@ async function rejectAndRead(
 ): Promise<PublicAuditV2AfterReject> {
   const { page, signal } = context;
   const captureOptions = rejectCaptureOptions(locatorV2);
-  const capture = await capturePublicAuditConsentUiV1({ page, session, ...captureOptions });
-  if (capture.status !== "complete") {
-    writeDiagnostic(captureDiagnostic("before_click", capture));
-    return { status: "capture_failed" };
+  let capture = await capturePublicAuditConsentUiV1({ page, session, ...captureOptions });
+  let divReadFailed: boolean;
+  let divTargets: DivRejectControlTarget[] = [];
+  let nodes = capture.nodes;
+  let location: PublicAuditV2RejectControlLocation;
+  let frames: PublicAuditV2FrameSearch;
+  for (let attempt = 1; ; attempt += 1) {
+    if (capture.status !== "complete") {
+      writeDiagnostic(captureDiagnostic("before_click", capture));
+      return { status: "capture_failed" };
+    }
+    // Controles sin rol (DIV con texto de consentimiento dentro de un contenedor de cookies visible): se añaden como nodos de
+    // botón verificados en la página. Un fallo de lectura de esos candidatos no aborta: simplemente no aportan candidatos.
+    divReadFailed = false;
+    divTargets = await readDivRejectControlTargets(session, capture.viewport, () => { divReadFailed = true; });
+    nodes = withDivTargets(capture.nodes, divTargets);
+    // CUB2: con la bandera encendida la visibilidad medida se evalúa contra el viewport de la captura; apagada, el
+    // localizador y la descripción usan `null` como siempre (sin viewport, ningún nodo medido cuenta).
+    location = locatePublicAuditV2RejectControl(nodes, locatorV2 ? capture.viewport : null);
+    // El documento principal manda; los marcos solo se miran si en él no hay control.
+    frames = location.status === "not_found"
+      ? await searchPublicAuditV2FrameRejectControls(page)
+      : { controls: [], unexamined: false };
+    if (location.status !== "not_found" || frames.controls.length > 0 || attempt >= LATE_SEARCH_ATTEMPTS ||
+        signal.aborted || deadline - performance.now() <= LATE_SEARCH_INTERVAL_MS) break;
+    await page.waitForTimeout(LATE_SEARCH_INTERVAL_MS);
+    capture = await capturePublicAuditConsentUiV1({ page, session, ...captureOptions });
   }
-
-  // Controles sin rol (DIV con texto de consentimiento dentro de un contenedor de cookies visible): se añaden como nodos de
-  // botón verificados en la página. Un fallo de lectura de esos candidatos no aborta: simplemente no aportan candidatos.
-  let divReadFailed = false;
-  let divTargets = await readDivRejectControlTargets(session, capture.viewport, () => { divReadFailed = true; });
-  const nodes = withDivTargets(capture.nodes, divTargets);
-  // CUB2: con la bandera encendida la visibilidad medida se evalúa contra el viewport de la captura; apagada, el localizador
-  // y la descripción usan `null` como siempre (sin viewport, ningún nodo medido cuenta).
   const viewport = locatorV2 ? capture.viewport : null;
-  const location = locatePublicAuditV2RejectControl(nodes, viewport);
-  if (location.status === "not_found") {
+  const [frameControl, ...otherFrameControls] = frames.controls;
+  if (location.status === "not_found" && frameControl === undefined) {
     // INC56: solo concluye una búsqueda que cubrió la página; si no, es un fallo de lectura.
     const causeCode = divReadFailed ? "div_candidates_unread"
-      : await hasUnexaminedConsentFrame(page) ? "child_frame_not_examined"
+      : frames.unexamined ? "child_frame_not_examined"
       : null;
     writeDiagnostic(stepDiagnostic(causeCode === null ? "control_not_found" : "search_inconclusive", causeCode, nodes));
     return { status: causeCode === null ? "control_not_found" : "capture_failed" };
   }
+  if (otherFrameControls.length > 0) return { status: "control_ambiguous" };
   if (location.status === "ambiguous") {
     // CUB2: recuento y criterio cerrados (sin textos ni ids). Mismo argumento que el localizador, para que el detalle
     // describa exactamente la decisión tomada. Si no se puede describir, queda el estado solo.
     const ambiguity = describePublicAuditV2RejectAmbiguity(nodes, viewport);
     return ambiguity === null ? { status: "control_ambiguous" } : { status: "control_ambiguous", ambiguity };
   }
-  const node = nodes[location.nodeIndex];
-  if (node === undefined) return { status: "capture_failed" };
 
   const remainingMs = deadline - performance.now();
   if (remainingMs <= 0 || signal.aborted) return { status: "reading_failed" };
+
+  const clickMainControl = async (
+    found: Extract<PublicAuditV2RejectControlLocation, { status: "found" }>,
+  ): Promise<PublicAuditConsentControlActionResultV1> => {
+    const node = nodes[found.nodeIndex];
+    if (node === undefined) return { status: "not_applied", causeCode: "consent_control_stale" };
+    let selected = node.backendNodeId ?? null;
+    return executePublicAuditConsentControlActionV1({
+      page: createDivAwareConsentControlPage({
+        page,
+        session,
+        viewport: () => capture.viewport,
+        targets: () => divTargets,
+        selectedBackendNodeId: () => selected,
+      }),
+      currentCapture: { ...capture, nodes },
+      selection: { intent: REJECT_INTENT, role: found.role, label: node.text, nodeIndex: found.nodeIndex },
+      allowedIntents: [REJECT_INTENT],
+      expectedPhase: "before_consent",
+      captureCurrent: async () => {
+        const current = await capturePublicAuditConsentUiV1({ page, session, ...captureOptions });
+        if (current.status !== "complete") writeDiagnostic(captureDiagnostic("before_verify", current));
+        divTargets = await readDivRejectControlTargets(session, current.viewport);
+        selected = current.nodes[found.nodeIndex]?.backendNodeId ?? null;
+        return { ...current, nodes: withDivTargets(current.nodes, divTargets) };
+      },
+      signal,
+    });
+  };
 
   // El vigilante se crea antes del clic para contar las peticiones que el clic dispara. La página se da por cargada
   // justo después de un clic aplicado, porque un banner puede cerrarse sin navegar y `load` no llegaría.
@@ -183,25 +240,7 @@ async function rejectAndRead(
     // Limitación: el índice es el tamaño del tracker antes del clic. Si una petición anterior se retira después
     // (bloqueo tardío), el corte puede desplazarse una posición.
     const clickIndex = context.tracker.entries().length;
-    const action = await executePublicAuditConsentControlActionV1({
-      page: createDivAwareConsentControlPage({
-        page,
-        session,
-        viewport: () => capture.viewport,
-        targets: () => divTargets,
-      }),
-      currentCapture: { ...capture, nodes },
-      selection: { intent: REJECT_INTENT, role: location.role, label: node.text, nodeIndex: location.nodeIndex },
-      allowedIntents: [REJECT_INTENT],
-      expectedPhase: "before_consent",
-      captureCurrent: async () => {
-        const current = await capturePublicAuditConsentUiV1({ page, session, ...captureOptions });
-        if (current.status !== "complete") writeDiagnostic(captureDiagnostic("before_verify", current));
-        divTargets = await readDivRejectControlTargets(session, current.viewport);
-        return { ...current, nodes: withDivTargets(current.nodes, divTargets) };
-      },
-      signal,
-    });
+    const action = location.status === "found" ? await clickMainControl(location) : await frameControl!.click(signal);
     if (action.status === "not_applied") {
       writeDiagnostic(stepDiagnostic("click_not_applied", action.causeCode, nodes));
       return { status: "click_not_applied", causeCode: action.causeCode };
@@ -242,22 +281,6 @@ function withDivTargets(
   targets: ReadonlyArray<DivRejectControlTarget>,
 ): PublicAuditConsentUiCaptureV1["nodes"] {
   return [...nodes, ...targets.map((target) => ({ role: "button", text: target.label, states: {} }))];
-}
-
-/**
- * El localizador solo examina el documento principal. Un marco hijo que menciona cookies, o que no se puede leer, puede
- * alojar el aviso. Solo se devuelve un booleano: nunca texto del marco.
- */
-async function hasUnexaminedConsentFrame(page: Page): Promise<boolean> {
-  for (const frame of page.frames()) {
-    if (frame.parentFrame() === null || frame.isDetached()) continue;
-    try {
-      if (await frame.evaluate(() => /cookie/i.test(document.body?.innerText ?? ""))) return true;
-    } catch {
-      if (!frame.isDetached()) return true;
-    }
-  }
-  return false;
 }
 
 function stepDiagnostic(

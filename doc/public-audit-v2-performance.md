@@ -48,9 +48,9 @@ Cada perfil tiene su propio presupuesto:
 |---|---|---|
 | Peticiones | 500 | 1 000 |
 | Bytes recibidos | 24 MiB | 48 MiB |
-| Tiempo | 60 s desde el inicio del perfil | Sin tiempo propio |
+| Tiempo | 65 s desde el inicio del perfil | Sin tiempo propio |
 
-Si un perfil agota el presupuesto, ese perfil queda como `not_measured_budget`; el otro perfil conserva su medición. Si el tiempo se agota, el resultado es `not_measured_failed` con el motivo de tiempo, no un agotamiento de presupuesto.
+Si un perfil agota el presupuesto, ese perfil queda como `not_measured_budget`; el otro perfil conserva su medición. Si el tiempo se agota y ya se habían observado FCP, LCP y CLS, el resultado es `measured_partial` (ver [Medición parcial](#medición-parcial)); si no, `not_measured_failed` con el motivo de tiempo.
 
 Los valores anteriores son los que el código usa hoy. Hay una revisión pendiente para ampliarlos, porque las cargas de confirmación de accesibilidad también consumen este presupuesto. Hasta que se decida, no se cambian.
 
@@ -82,10 +82,21 @@ Cada perfil publica una fila con uno de estos estados:
 | Estado | Significado | Valores | Puntuación |
 |---|---|---|---|
 | `measured` | La medición se completó y todas las métricas tienen valor. | Todas las métricas. | Entera, de 0 a 100. |
+| `measured_partial` | Se cortó por tiempo con FCP, LCP y CLS ya observados. | Lo observado hasta el corte; TBT, TTFB y peso pueden ser `null`. | `null` |
 | `not_measured_budget` | Se agotó el presupuesto de peticiones o de bytes del perfil. | Todos `null`. | `null` |
 | `not_measured_failed` | La medición no se pudo completar: fallo de navegación, de captura, de cierre, tiempo agotado o métricas incompletas. | Todos `null`. | `null` |
 
 Una medición incompleta nunca se publica como `measured`, y nunca se reutiliza una medición anterior del mismo sitio. Un estado `not_measured_*` no penaliza la nota.
+
+### Medición parcial
+
+Si el perfil llega a su tiempo límite, se publica lo observado hasta ese momento sin inventar ni extrapolar nada:
+
+- FCP y TTFB son definitivos.
+- LCP (el mayor candidato visto hasta el corte), CLS, TBT y peso son cotas inferiores: el valor final es igual o mayor. La web les antepone «al menos».
+- No lleva puntuación, la dimensión de rendimiento queda sin evaluar y no se pinta la comparativa entre móvil y escritorio. La web marca el perfil como «Incompleto».
+
+No se corta antes porque las cifras parezcan estables: una página puede pintar su contenido principal muy tarde. Los informes anteriores no cambian.
 
 Hay otro caso: si el informe no tiene el campo `performanceMeasurements`, la etapa no se ejecutó. Eso ocurre cuando la bandera está apagada o en informes anteriores a la etapa.
 
@@ -112,7 +123,7 @@ La respuesta lleva `Cache-Control: no-store`. Si el análisis tuvo la etapa, inc
 
 - `profile`: `mobile` o `desktop`.
 - `throttling`: `mobile_slow_4g_cpu4x` o `none`.
-- `status`: `measured`, `not_measured_budget` o `not_measured_failed`.
+- `status`: `measured`, `measured_partial`, `not_measured_budget` o `not_measured_failed`.
 - `observedAt`: instante de la medición.
 - `scoringVersion`: siempre `scan-performance-v1`.
 - `metrics`: `fcpMs`, `lcpMs`, `tbtMs`, `cls`, `ttfbMs` y `transferBytes`; cada una es un número o `null`.
@@ -134,7 +145,7 @@ Ejemplo de la forma de una fila medida (valores ilustrativos):
 }
 ```
 
-Las filas no medidas tienen todas las métricas y la puntuación a `null`.
+Las filas no medidas tienen todas las métricas y la puntuación a `null`; las parciales, `score` a `null`.
 
 En la interfaz de `/app/v2/`, el bloque de rendimiento aparece como evidencia con su perfil y su estado. Su presentación completa llega con el rediseño de la página de informe.
 

@@ -3,7 +3,8 @@
  *
  * Su valor sale de las puntuaciones `scan-performance-v1` de las filas de rendimiento del informe. No tiene penalizaciones
  * de grupos. Con las dos filas medidas (móvil y escritorio), la dimensión es la media redondeada de ambas puntuaciones.
- * Si alguna fila no está medida (`not_measured_budget` o `not_measured_failed`), la dimensión no se evalúa (`not_evaluated`):
+ * Si alguna fila no está medida por completo (`measured_partial`, `not_measured_budget` o `not_measured_failed`), la
+ * dimensión no se evalúa (`not_evaluated`):
  * no se sustituye por la otra medición ni se penaliza (decisión 7).
  */
 import type { PublicAuditPerformanceMeasurementV1 } from "./public-audit-performance-measurement-v1.js";

@@ -6,7 +6,7 @@ import "../../src/app-theme.scss";
 import "../../src/public-audit-v2/report/public-audit-report.scss";
 
 // Montaje aislado del bloque de rendimiento para capturas y e2e (F1): el bloque no está en el registro del informe.
-// Parámetros: ?case=both|budget|failed|none|absent. El tema lo decide la preferencia del navegador (colorScheme).
+// Parámetros: ?case=both|partial|budget|failed|none|absent. El tema lo decide la preferencia del navegador (colorScheme).
 const params = new URLSearchParams(location.search);
 const requested = params.get("case") ?? "both";
 const caseId = requested in PERFORMANCE_CASES ? (requested as PerformanceCaseId) : null;

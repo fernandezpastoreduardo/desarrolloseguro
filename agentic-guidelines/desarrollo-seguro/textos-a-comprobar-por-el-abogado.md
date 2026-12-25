@@ -4,7 +4,13 @@ Lista única de textos provisionales publicados o preparados en la interfaz sin 
 
 ## Bloque «Cuánto tarda en cargar» (F1/F1b)
 
-Sin textos pendientes: aprobados por el dictamen n.º 18.
+Los textos del dictamen n.º 18 están aplicados. Pendientes los de la medición parcial (PERF3, corte por tiempo).
+
+| Id | Ubicación | Texto | Estado |
+|---|---|---|---|
+| PERF3-1 | `web/src/public-audit-v2/copy/performance-copy.ts`, `PERFORMANCE_PARTIAL_COPY.cause`; bajo la ficha del perfil | La prueba llegó a su tiempo límite antes de terminar. Estas cifras son lo observado hasta ese momento: donde dice «al menos», el valor real puede ser mayor. Este perfil no recibe puntuación. | Provisional. |
+| PERF3-2 | Ídem, `PERFORMANCE_PARTIAL_COPY.atLeast`; delante de LCP, CLS, TBT y peso | al menos | Provisional. |
+| PERF3-3 | Ídem, `PERFORMANCE_PARTIAL_COPY.evidenceStatus`; fila de evidencia | medición parcial: se agotó el tiempo | Provisional. |
 
 ## Bloque «Accesibilidad» (F2)
 
@@ -190,3 +196,29 @@ Provisional, sin comprobar. Aparecen en «Tras rechazar» y en los límites.
 | INC56-2 | Hay aviso sin opción de rechazo | No se encontró opción de rechazo en el aviso. |
 | INC56-3 | No se sabe si hay aviso | No se localizó ningún control de rechazo en la primera capa. Este resultado no acredita que el sitio carezca de aviso de consentimiento. |
 | INC56-4 | Pie de la fase en los tres casos | Buscamos un control para rechazar. |
+
+## Aviso de consentimiento visible al entrar (medición; provisional)
+
+Aparecen en el bloque «Qué pasó antes y después de elegir». Solo describen lo medido; no califican.
+
+| Id | Cuándo | Literal |
+|---|---|---|
+| CN-1 | Aviso visible con opciones | Al entrar se veía un aviso con las opciones aceptar, rechazar y configurar. Apareció a los 1,2 segundos y se veía sin desplazarse. |
+| CN-2 | Aviso visible sin opciones reconocibles | Al entrar se veía un aviso de cookies, sin opciones que pudiéramos reconocer. … |
+| CN-3 | Aviso que exige desplazarse | … y hacía falta desplazarse para verlo. |
+| CN-4 | No se vio aviso | No vimos ningún aviso en N segundos. |
+| CN-5 | No determinado | No pudimos determinar si había un aviso al entrar. |
+| CN-6 | No determinado por cargas discordantes | No pudimos determinar si había un aviso al entrar: las dos cargas no coincidieron. |
+| CN-7 | Orden: cookies después / antes del aviso | Las cookies de seguimiento aparecieron después (antes) de que el aviso fuera visible. |
+| CN-8 | Cookies de seguimiento y ningún aviso / sin cookies | Se instalaron cookies de seguimiento y no vimos ningún aviso. / No vimos cookies de seguimiento al entrar. |
+
+## Oferta del primer paso del aviso (hecho observado; provisional)
+
+Aparecen junto a las frases CN-1 a CN-8. Solo describen lo visto en el primer paso; no califican, no restan ni topan. No dicen si es legal o está permitido: eso no lo decide DesarrolloSeguro.
+
+| Id | Cuándo | Literal |
+|---|---|---|
+| OF-1 | Se leyeron botones del primer paso | Los botones del primer paso decían: «Pagar y rechazar», «Aceptar todas», «Configurar». |
+| OF-2 | El aviso declara un número de socios | El aviso declaraba 889 socios. |
+| OF-3 | El primer paso ofrece pagar y no rechazar | Para rechazar en el primer paso hay que pagar. |
+| OF-4 | Solo si se vio que Configurar permite rechazar por finalidad | Se puede rechazar finalidad por finalidad dentro de Configurar. |

@@ -54,6 +54,8 @@ export function createPrivacyEgressProxy(options: PrivacyEgressProxyOptions) {
   });
   server.on("upgrade", (_request, socket) => rejectSocket(socket as Socket, 405));
   server.on("clientError", (_error, socket) => rejectSocket(socket as Socket, 400));
+  // Un reinicio de conexión (ECONNRESET) del navegador en cualquier fase nunca debe ser una excepción de proceso.
+  server.on("connection", (socket) => socket.on("error", ignoreSocketError));
 
   async function handleTunnel(request: IncomingMessage, client: Socket, head: Buffer) {
     const endpoint = parseAuthority(request.url, 443);
@@ -62,16 +64,25 @@ export function createPrivacyEgressProxy(options: PrivacyEgressProxyOptions) {
       return;
     }
     if (!admitConnection(client)) return;
+    let upstream: Socket | undefined;
     try {
       const address = await resolvePinnedPublicIpv4(endpoint.hostname, options.lookup);
-      const upstream = connect(endpoint.port, address);
+      if (client.destroyed) return;
+      const connected = connect(endpoint.port, address);
+      upstream = connected;
+      upstream.on("error", ignoreSocketError);
       clients.add(upstream);
-      upstream.once("close", () => clients.delete(upstream));
+      connected.once("close", () => clients.delete(connected));
       await waitForConnect(upstream);
+      if (client.destroyed) {
+        upstream.destroy();
+        return;
+      }
       client.write("HTTP/1.1 200 Connection Established\r\nProxy-Agent: ds-privacy-egress\r\n\r\n");
       if (head.length > 0) upstream.write(head);
       tunnel(client, upstream);
     } catch {
+      upstream?.destroy();
       rejectSocket(client, 502);
     }
   }
@@ -185,8 +196,8 @@ export function createPrivacyEgressProxy(options: PrivacyEgressProxyOptions) {
     client.on("drain", () => upstream.resume());
     client.once("end", () => upstream.end());
     upstream.once("end", () => client.end());
-    client.once("error", () => closePair(client, upstream));
-    upstream.once("error", () => closePair(client, upstream));
+    client.on("error", () => closePair(client, upstream));
+    upstream.on("error", () => closePair(client, upstream));
     client.once("close", () => upstream.destroy());
     upstream.once("close", () => client.destroy());
   }
@@ -233,6 +244,7 @@ export function createPrivacyEgressProxy(options: PrivacyEgressProxyOptions) {
   };
 
   function rejectSocket(socket: Socket, statusCode: number) {
+    socket.on("error", ignoreSocketError);
     if (!socket.destroyed) socket.end(`HTTP/1.1 ${statusCode} ${statusText(statusCode)}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
   }
 
@@ -268,6 +280,9 @@ function copySafeHeaders(headers: IncomingMessage["headers"]): Record<string, st
     .filter(([name, value]) => value !== undefined && !HOP_BY_HOP_HEADERS.has(name.toLowerCase()))
     .map(([name, value]) => [name, value!]));
 }
+
+/** Los errores de socket se resuelven con el cierre del par o un 5xx; este oyente solo evita la excepción de proceso. */
+function ignoreSocketError(): void {}
 
 function closePair(client: Socket, upstream: Socket) {
   client.destroy();
