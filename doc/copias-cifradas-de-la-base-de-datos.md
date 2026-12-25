@@ -160,6 +160,21 @@ Hazlo siempre en una base nueva; así puedes comparar antes de cambiar nada. La 
    migración reaplica los permisos y aplica las migraciones que falten. No borres `desarrollo_seguro_anterior` hasta
    confirmar que todo funciona.
 
+### Supresiones: lo borrado no reaparece
+
+Una copia puede traer datos que ya se borraron de la base en uso. Las purgas por fecha (informes de más de 90 días, etc.) se
+rehacen solas cuando el servicio arranca. Lo borrado a petición (un informe, una retirada de evidencia, una exclusión de dominio)
+no, así que se anota en el **registro de supresiones** (`/etc/ds-backup/suppressions.tsv`, fuera de la base y de las copias; lo
+crea `install-backup.sh`). Solo guarda el tipo, un identificador interno y la fecha, nunca el dato.
+
+    sudo DS_OPS_SUPPRESSION_REGISTRY=/etc/ds-backup/suppressions.tsv /opt/desarrollo-seguro/ops/scripts/ops/suppression-registry.sh add scan_run_deleted <uuid>
+
+Tipos: `evidence_withdrawn` (`<uuid run>:<uuid evidencia>`), `scan_run_deleted`, `public_report_deleted` (uuid) y `domain_opted_out`
+(hostname). Al restaurar, `db-backup-restore.sh` vuelve a aplicarlas todas antes de dar la base por lista; si falta el registro, tiene
+una entrada rara o falla, la restauración no vale (se borra la base nueva) y no se debe abrir el servicio. La copia restaurada solo sirve
+para recuperar el servicio. Cada entrada se conserva hasta que caduque la última copia que pueda contener el dato; `suppression-registry.sh prune`
+retira las vencidas.
+
 ### Después de restaurar
 
 - La copia no lleva roles ni permisos (`--no-privileges`): los roles de la aplicación los crea el despliegue y los permisos
@@ -178,7 +193,8 @@ Hazlo siempre en una base nueva; así puedes comparar antes de cambiar nada. La 
 | `reason=key_missing_or_empty` / `key_mode_…` | La clave no está o sus permisos son demasiado abiertos | Coloca la clave original; `chmod 0400` |
 | `reason=decrypt_failed` | Clave equivocada o fichero alterado | Usa la clave correcta; prueba con otra copia; la base nueva queda borrada |
 | `reason=sha256_mismatch` | La copia no coincide con su manifiesto (alterada o corrupta) | No la uses; toma otra copia |
-| `reason=copy_not_verified` / `manifest_missing` | La copia no se verificó | Usa otra; solo con `DS_OPS_RESTORE_ALLOW_UNVERIFIED=1` si no hay otra y entiendes el riesgo |
+| `reason=copy_not_verified` | La copia no se verificó | Usa otra; solo con `DS_OPS_RESTORE_ALLOW_UNVERIFIED=1` si no hay otra y entiendes el riesgo |
+| `reason=manifest_missing` / `manifest_sha256_missing` / `sha256_mismatch` | Falta el manifiesto o su hash, o el fichero cifrado no coincide con él (dañado o truncado) | Usa otra copia: la restauración se niega siempre, también con `DS_OPS_RESTORE_ALLOW_UNVERIFIED=1` |
 | `reason=restore_failed` | El volcado no se pudo cargar | Prueba con otra copia; revisa que la versión de PostgreSQL sea la misma |
 | `reason=target_exists` | Ya hay una base con ese nombre | Elige otro nombre; el script nunca sobrescribe |
 | `reason=schema_mismatch` (en la copia diaria) | El esquema restaurado no coincide con el original | Mira `db-….schema-diff` (solo DDL) y avisa a quien mantiene el código |

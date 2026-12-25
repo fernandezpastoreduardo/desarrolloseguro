@@ -43,8 +43,12 @@ servidor por su cuenta.
    Si no hay, no escribe nada y deja `status=failed reason=low_disk_space`.
 4. **Restauración:** la base nueva y sus objetos quedan con `DS_OPS_DB_OWNER` (`ds_migrator` en producción: el esquema y los objetos
    de la aplicación son suyos, y sin ello la migración siguiente no podría alterarlos). Destino siempre nuevo (rechaza el existente, la base en uso, `postgres` y plantillas); no genera la
-   clave; rechaza clave con modo distinto de `0400`/`0600`; rechaza copia sin manifiesto o no verificada salvo
-   `DS_OPS_RESTORE_ALLOW_UNVERIFIED=1`; ante cualquier fallo borra la base nueva, salvo en `counts_mismatch`, donde se
+   clave; rechaza clave con modo distinto de `0400`/`0600`; exige SIEMPRE el manifiesto con `dump_sha256` y lo compara con el
+   fichero cifrado antes de descifrar y de crear la base (`manifest_missing`, `manifest_sha256_missing`, `sha256_mismatch`, rc 2; ningún
+   camino lo salta, tampoco `DS_OPS_RESTORE_ALLOW_UNVERIFIED=1`, que solo admite un manifiesto sin `status=verified`). El hash está junto a la
+   copia: detecta daños, no manipulación. Mejora posible, no implementada: un HMAC-SHA256 de la copia con la clave (`openssl dgst -sha256 -hmac`
+   con la clave leída de fichero, solo openssl) guardado en el manifiesto, para detectar también la manipulación por quien no tenga la clave;
+   quien tenga la clave y escriba el manifiesto sigue pudiendo falsificarlo, así que complementa, no sustituye, la custodia del servidor; ante cualquier fallo borra la base nueva, salvo en `counts_mismatch`, donde se
    conserva para inspeccionarla.
 5. **Conservación (dictamen 48 §2.1; plazo de 30 días validado por el abogado):** se conservan TODAS las copias
    (verificadas o no, y varias del mismo día) de los últimos 30 días por la fecha del nombre; se borran las que superan el
@@ -55,7 +59,30 @@ servidor por su cuenta.
    copia del día falle. Las copias solo sirven para recuperar el servicio; acceso solo del administrador del servidor.
    Con unas 30 copias el espacio libre se sigue comprobando antes de cada volcado (`low_disk_space`): un disco casi lleno
    avisa y no copia, pero la purga nunca borra copias dentro del plazo para hacer sitio.
-6. **Aviso:** fallo del servicio → `ds-backup-alert.sh`. Solo códigos (`reason=`), nunca claves ni datos. No hay correo.
+6. **Supresiones tras restaurar (dictamen 48 §2.2):** una copia puede contener datos que ya se suprimieron de la base activa.
+   - *Qué se rehace solo:* las purgas por fecha (`ds_purge_expired_reports`, `ds_purge_inactive_public_reports`,
+     `ds_purge_failed_job_categories`, `ds_purge_stale_domains`, invocadas a diario por `retention-scheduler.ts`) vuelven a
+     borrar lo vencido en cuanto el servicio arranca con la base restaurada. No necesitan registro.
+   - *Qué NO se rehace solo:* lo suprimido o retirado por una decisión puntual: retirada de evidencia
+     (`ds_withdraw_public_audit_evidence_v1`, migración 095; hoy sin llamador en producción), borrado de un informe o de un
+     análisis a petición, alta de un dominio en la lista de exclusión (`ds_domains.opted_out_at`; hoy se hace a mano, no hay código que lo fije).
+   - *Registro:* `scripts/ops/suppression-registry.sh` (`init`, `add`, `list`, `prune`) mantiene `DS_OPS_SUPPRESSION_REGISTRY`
+     (`/etc/ds-backup/suppressions.tsv`, 0600, fuera de la base y de las copias; lo crea `install-backup.sh`). Una línea por
+     entrada: `instante_UTC<TAB>tipo<TAB>id`. Tipos cerrados y forma del id validada (`lib-suppressions.sh`): `evidence_withdrawn`
+     (`<uuid run>:<uuid evidencia>`), `scan_run_deleted` (uuid), `public_report_deleted` (uuid), `domain_opted_out` (hostname).
+     Nada de texto libre ni del dato original: solo el identificador interno, el tipo y la fecha. Quien suprima algo a
+     petición o retire una evidencia **añade la entrada en el mismo acto** (procedimiento manual hoy; automatizarlo con
+     migración queda pendiente y su número lo decide quien coordina las migraciones).
+   - *Conservación de cada entrada:* hasta que caduque la última copia que pueda contener el dato = fecha de la entrada +
+     `OPS_BACKUP_RETENTION_DAYS` (30) + el límite máximo documentado de la última copia verificada
+     (`OPS_BACKUP_LATEST_VERIFIED_MAX_DAYS`=90, `lib-ops.sh`: no hay variable que configurar en el servidor). `suppression-registry.sh prune`
+     borra las más viejas (30 + 90 = 120 días).
+   - *Restauración:* `db-backup-restore.sh` exige el registro antes de crear nada (rc 2 si falta, tiene modo inseguro o una
+     entrada no se reconoce). Tras comparar con el manifiesto aplica TODAS las entradas en una transacción (idempotentes:
+     lo ya suprimido no cambia) y solo entonces imprime `backup_restore=ok … suppressions_applied=N`. Si falla la aplicación,
+     borra la base nueva (`reason=suppressions_not_applied`, rc 3). La base nueva no se abre al servicio sin ese `ok`.
+   - *Uso de la copia restaurada:* solo para recuperar el servicio; no se consulta para operativa ordinaria.
+7. **Aviso:** fallo del servicio → `ds-backup-alert.sh`. Solo códigos (`reason=`), nunca claves ni datos. No hay correo.
 
 ## Criterios de aceptación
 
@@ -64,6 +91,9 @@ servidor por su cuenta.
   copia corrupta (`sha256_mismatch` / `decrypt_failed`), disco casi lleno (`low_disk_space`), aviso, estado y purga que
   conserva todas las copias de 30 días, borra las más antiguas, la excepción de la última verificada (31, 89 y 91 días), el
   registro y el estado, y que la purga se ejecuta aunque la copia falle.
+- El laboratorio también comprueba, con PostgreSQL 19 y 17: lo suprimido tras la copia (informe y mediciones, informe publicado,
+  exclusión de dominio, evidencia retirada) no reaparece al restaurarla, lo demás queda idéntico, el registro sin datos
+  personales, la restauración rechazada sin registro o con entrada no reconocida, el fallo al aplicar (rc 3, base borrada) y `prune`.
 - Ensayo de recuperación completa con la imagen de producción (PostgreSQL 19) y la pila Compose real (migrador, API, worker):
   análisis real, copia, base destruida, despliegue vacío, restauración siguiendo `doc/` al pie de la letra, redespliegue,
   informe legible por la API, análisis nuevo con el worker, y copia con esquema anterior (hasta la migración 094) migrada por
