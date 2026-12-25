@@ -86,6 +86,33 @@ describe("public audit V2 admission API over HTTP", () => {
     expect(queue.enqueue).toHaveBeenCalledWith("example.org", "https://example.org/");
   });
 
+  it.each([
+    "application/x-www-form-urlencoded",
+    "text/plain",
+    "multipart/form-data; boundary=x",
+    undefined,
+  ])("refuses a request another site can send without preflight (content type %s)", async (contentType) => {
+    queue.enqueue.mockResolvedValue({ outcome: "queued", jobId: JOB });
+    const base = await start();
+    const response = await fetch(`${base}/${API}/domains/example.org/analysis-requests`, {
+      method: "POST",
+      headers: contentType === undefined ? {} : { "Content-Type": contentType },
+      body: new TextEncoder().encode("targetUrl=https%3A%2F%2Fexample.org%2F"),
+    });
+    expect(response.status).toBe(415);
+    expect(queue.enqueue).not.toHaveBeenCalled();
+  });
+
+  it("accepts a JSON content type with parameters", async () => {
+    queue.enqueue.mockResolvedValue({ outcome: "queued", jobId: JOB });
+    const response = await fetch(`${await start()}/${API}/domains/example.org/analysis-requests`, {
+      method: "POST",
+      headers: { "Content-Type": "Application/JSON; charset=utf-8" },
+      body: JSON.stringify({ targetUrl: "https://example.org/" }),
+    });
+    expect(response.status).toBe(202);
+  });
+
   it("maps capacity, unknown jobs, bad ids and invalid stored rows without leaking details", async () => {
     const base = await start();
     queue.enqueue.mockResolvedValue({ outcome: "capacity_reached" });

@@ -40,6 +40,9 @@ de lectura V2 sigue sin exponer ningún `POST`.
 1. `POST /public-audit-v2/domains/:hostname/analysis-requests`
    - Cuerpo: `{ "targetUrl": string }`. Se acepta además `"authorized": true` (clientes anteriores), sin exigirlo. Otro
      valor de `authorized`, otro campo u otra forma → 400 `analysis_authorization_required` (código conservado).
+   - `Content-Type: application/json` obligatorio (también en la ruta V1 `POST /domains/:hostname/analysis-requests`);
+     otro tipo o ninguno → 415 `unsupported_media_type`. Sin casilla, es lo que impide que un formulario de otra web
+     encole análisis desde el navegador de sus visitantes: exigir JSON obliga al preflight de CORS.
    - `targetUrl` debe ser exactamente `https://<hostname>/` (solo raíz, sin
      query ni fragmento, mismo hostname que la ruta): el usuario introduce un
      dominio. Una ruta distinta se rechaza como `invalid_public_audit_v2_request`.
