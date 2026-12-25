@@ -196,3 +196,18 @@ Provisional, sin comprobar. Aparecen en «Tras rechazar» y en los límites.
 | INC56-2 | Hay aviso sin opción de rechazo | No se encontró opción de rechazo en el aviso. |
 | INC56-3 | No se sabe si hay aviso | No se localizó ningún control de rechazo en la primera capa. Este resultado no acredita que el sitio carezca de aviso de consentimiento. |
 | INC56-4 | Pie de la fase en los tres casos | Buscamos un control para rechazar. |
+
+## Plazo de conservación de las copias de la base de datos (OPS2)
+
+Texto técnico, no visible para el usuario final: plazo de conservación de los volcados cifrados de la base de datos de
+DesarrolloSeguro, que contienen datos personales. Fijado de forma provisional en 30 días (`OPS_BACKUP_RETENTION_DAYS` en
+`scripts/ops/lib-ops.sh`). Lo aplica `scripts/ops/db-backup-purge.sh`, que `ds-backup-run.sh` ejecuta tras cada copia diaria.
+
+Duda para el abogado:
+
+- ¿Es 30 días el plazo adecuado para estas copias, o debe fijarlo otro?
+- Decisión confirmada por el desarrollador: la purga conserva siempre la última copia verificada, aunque supere el plazo,
+  para no quedarse sin copia verificada. Queda registrada aquí para que el abogado la revise.
+
+Estado: plazo provisional de 30 días pendiente de aprobación jurídica; la excepción de la última copia verificada está
+confirmada por el desarrollador.

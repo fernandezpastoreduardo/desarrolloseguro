@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# Laboratorio local de las copias cifradas con Docker real: crea una BD de prueba, hace la copia con el
+# script de producción (ds-backup-run.sh), la restaura desde cero en otra base y compara datos fila a fila, y ejerce
+# los fallos: clave errónea, copia corrupta, disco casi lleno, purga que conserva la última verificada.
+# Todo es efímero y se borra al salir (contenedores con --volumes, imagen y red propias, etiqueta
+# com.desarrolloseguro.ephemeral). No usa claves ni datos reales. Requiere Docker en el equipo (macOS o Linux).
+# Uso: bash scripts/ops/backup-lab.sh [--keep-evidence <directorio>]
+# Salida: una línea PASS/FAIL por comprobación; rc 0 solo si todas pasan.
+set -u
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+ID="lab$(date +%s)$$"
+SRC="ds-ops-$ID-src"; HOST="ds-ops-$ID-host"; IMG="ds-ops-$ID-host:img"; LABEL="com.desarrolloseguro.ephemeral=ds-ops-$ID"
+PG_IMAGE=${DS_OPS_LAB_PG_IMAGE:-postgres:17.12-bookworm}
+EVID=""
+[ "${1:-}" = "--keep-evidence" ] && EVID=${2:?directorio}
+TMP=$(mktemp -d); fails=0
+
+cleanup() {
+  docker rm --force --volumes "$HOST" "$SRC" >/dev/null 2>&1
+  # Restos de verificaciones de este laboratorio (solo los de esta ejecución, por etiqueta).
+  for c in $(docker ps -aq --filter "label=com.desarrolloseguro.ephemeral" --filter "name=ds-ops-restore-"); do
+    docker rm --force --volumes "$c" >/dev/null 2>&1
+  done
+  docker image rm "$IMG" >/dev/null 2>&1
+  [ -n "$EVID" ] && cp -R "$TMP/." "$EVID/" 2>/dev/null
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
+
+check() { # <nombre> <cond: 0 pasa>
+  if [ "$2" -eq 0 ]; then echo "PASS $1"; else echo "FAIL $1"; fails=$((fails + 1)); fi
+}
+inh() { docker exec "$HOST" bash -c "$1"; }                      # en el «host» (Debian con docker CLI)
+SQL() { docker exec "$SRC" psql -X -A -t -h /run/postgresql -U ds_bootstrap -d "${2:-desarrollo_seguro}" -c "$1"; }
+
+# Imagen del «host»: Debian (el de la imagen de PostgreSQL) con el cliente de Docker estático.
+mkdir "$TMP/ctx"
+printf 'FROM docker:cli AS d\nFROM %s\nCOPY --from=d /usr/local/bin/docker /usr/local/bin/docker\n' "$PG_IMAGE" > "$TMP/ctx/Dockerfile"
+docker build -q --label "$LABEL" -t "$IMG" "$TMP/ctx" >/dev/null || { echo "FAIL build_host_image"; exit 1; }
+
+docker run -d --name "$SRC" --label "$LABEL" --label com.docker.compose.project=lab --label com.docker.compose.service=development-security-database \
+  -e POSTGRES_USER=ds_bootstrap -e POSTGRES_PASSWORD=lab-only "$PG_IMAGE" >/dev/null || { echo "FAIL start_source"; exit 1; }
+for _ in $(seq 60); do docker exec "$SRC" pg_isready -h /run/postgresql -U ds_bootstrap >/dev/null 2>&1 && [ "$(docker logs "$SRC" 2>&1 | grep -c 'init process complete')" -ge 1 ] && break; sleep 1; done
+SQL "create database desarrollo_seguro" postgres >/dev/null
+SQL "create table public.sitios(id serial primary key, host text not null, nota text);
+     create table public.informes(id serial primary key, sitio_id int references public.sitios(id), cuerpo jsonb);
+     create schema extra; create table extra.eventos(id serial primary key, t timestamptz default now(), dato text);
+     insert into public.sitios(host,nota) select 'sitio'||g||'.example.org', 'LABMARKER-'||g from generate_series(1,500) g;
+     insert into public.informes(sitio_id,cuerpo) select g, jsonb_build_object('n',g,'texto',repeat('x',200),'marca','LABMARKER') from generate_series(1,500) g;
+     insert into extra.eventos(dato) select 'e'||g from generate_series(1,2000) g;" >/dev/null
+SQL "select count(*) from public.sitios" >/dev/null || { echo "FAIL seed"; exit 1; }
+
+PV=$(docker run -d --rm --name "$HOST" --label "$LABEL" -v /var/run/docker.sock:/var/run/docker.sock -v "$ROOT/scripts/ops:/ops:ro" \
+  --tmpfs /small:rw,size=8m,mode=700 --entrypoint sleep "$IMG" 3600) || { echo "FAIL start_host"; exit 1; }
+ENVV="export DS_OPS_COMPOSE_PROJECT=lab DS_OPS_DB_NAME=desarrollo_seguro DS_OPS_DB_USER=ds_bootstrap DS_OPS_DB_IMAGE=$PG_IMAGE DS_OPS_BACKUP_DIR=/backups DS_OPS_BACKUP_KEY_FILE=/keys/backup.key DS_OPS_RESTORE_TIMEOUT_S=120"
+inh "$ENVV" ; ENVV="$ENVV; export DS_OPS_DB_CID=$SRC"
+H() { inh "$ENVV; $1"; }
+
+dangling_before=$(docker volume ls -qf dangling=true | sort)
+
+# 1. Copia (primera vez: genera la clave, 0400, sin imprimirla).
+H 'bash /ops/ds-backup-run.sh' >"$TMP/backup1.out" 2>"$TMP/backup1.err"; rc=$?
+check "copia diaria verificada (rc=0)" $rc
+H 'ls /backups' >"$TMP/ls1.txt"
+grep -q '\.dump\.enc$' "$TMP/ls1.txt"; check "queda el volcado cifrado" $?
+! grep -q '\.dump$' "$TMP/ls1.txt"; check "no queda ningún volcado en claro" $?
+H 'grep -rl LABMARKER /backups | wc -l' | grep -qx 0; check "el contenido no aparece en claro en el directorio de copias" $?
+H 'stat -c %a /keys/backup.key' | grep -qx 400; check "clave con modo 0400" $?
+KEYTXT=$(H 'cat /keys/backup.key'); ! cat "$TMP"/backup1.* | grep -qF -- "$KEYTXT"; check "la clave no se imprime" $?
+H 'grep -c "^status=verified" /backups/*.manifest' | grep -qx 1; check "manifiesto status=verified" $?
+dangling_after=$(docker volume ls -qf dangling=true | sort)
+[ "$dangling_before" = "$dangling_after" ]; check "la verificación no deja volúmenes huérfanos" $?
+[ -z "$(docker ps -aq --filter label=ds-ops=restore-test)" ]; check "no queda contenedor de restauración" $?
+H 'bash /ops/db-backup-status.sh' | grep -q '^backup_status=ok'; check "estado: copia reciente ok" $?
+
+# 2. Restaurar desde cero en otra base y comparar datos fila a fila.
+F=$(H 'ls /backups/db-*.dump.enc | head -n 1' | tr -d '\r')
+H "bash /ops/db-backup-restore.sh $F desarrollo_seguro_restaurada" >"$TMP/restore.out" 2>&1; rc=$?
+check "restauración en base nueva (rc=0)" $rc
+grep -q 'compared_with_manifest=yes' "$TMP/restore.out"; check "recuentos iguales a los del manifiesto" $?
+for t in public.sitios public.informes extra.eventos; do
+  a=$(SQL "select md5(string_agg(x::text, '|' order by id)) from $t x" desarrollo_seguro)
+  b=$(SQL "select md5(string_agg(x::text, '|' order by id)) from $t x" desarrollo_seguro_restaurada)
+  [ -n "$a" ] && [ "$a" = "$b" ]; check "datos idénticos fila a fila en $t" $?
+done
+H "bash /ops/db-backup-restore.sh $F desarrollo_seguro_restaurada" >"$TMP/r2.out" 2>&1; [ $? -eq 2 ] && grep -q target_exists "$TMP/r2.out"; check "rechaza un destino que ya existe" $?
+H "bash /ops/db-backup-restore.sh $F desarrollo_seguro" >"$TMP/r3.out" 2>&1; [ $? -eq 2 ] && grep -q target_is_protected "$TMP/r3.out"; check "rechaza la base en uso como destino" $?
+
+# 3. Clave errónea.
+H 'head -c 48 /dev/urandom | base64 -w0 > /keys/wrong.key; chmod 0400 /keys/wrong.key'
+H "DS_OPS_BACKUP_KEY_FILE=/keys/wrong.key bash /ops/db-backup-restore.sh $F bd_clave_mala" >"$TMP/wrongkey.out" 2>&1; rc=$?
+[ $rc -eq 3 ] && grep -q 'reason=decrypt_failed' "$TMP/wrongkey.out"; check "clave errónea: falla con decrypt_failed (rc=3)" $?
+[ -z "$(SQL "select 1 from pg_database where datname='bd_clave_mala'" postgres)" ]; check "clave errónea: no queda base a medias" $?
+H 'chmod 0644 /keys/wrong.key'
+H "DS_OPS_BACKUP_KEY_FILE=/keys/wrong.key bash /ops/db-backup-restore.sh $F bd_clave_abierta" >"$TMP/openkey.out" 2>&1
+grep -q 'key_mode_644' "$TMP/openkey.out"; check "clave con permisos abiertos: rechazada" $?
+
+# 4. Copia corrupta (se altera un byte del cifrado).
+H "cp $F /backups/corrupt.dump.enc; printf 'X' | dd of=/backups/corrupt.dump.enc bs=1 seek=300 conv=notrunc 2>/dev/null"
+H "bash /ops/db-backup-restore.sh /backups/corrupt.dump.enc bd_corrupta" >"$TMP/c1.out" 2>&1
+rc=$?; [ $rc -eq 2 ] && grep -q manifest_missing "$TMP/c1.out"; check "copia sin manifiesto: rechazada sin la opción explícita (rc=2)" $?
+H "DS_OPS_RESTORE_ALLOW_UNVERIFIED=1 bash /ops/db-backup-restore.sh /backups/corrupt.dump.enc bd_corrupta" >"$TMP/c2.out" 2>&1; rc=$?
+[ $rc -eq 3 ] && grep -q 'reason=\(decrypt_failed\|restore_failed\)' "$TMP/c2.out"; check "copia corrupta forzada: falla al descifrar/restaurar (rc=3)" $?
+[ -z "$(SQL "select 1 from pg_database where datname='bd_corrupta'" postgres)" ]; check "copia corrupta: no queda base a medias" $?
+H "cp $F /backups/db-20000101T000000Z.dump.enc; cp ${F%.dump.enc}.manifest /backups/db-20000101T000000Z.manifest; printf 'X' | dd of=/backups/db-20000101T000000Z.dump.enc bs=1 seek=300 conv=notrunc 2>/dev/null"
+H "bash /ops/db-backup-restore.sh /backups/db-20000101T000000Z.dump.enc bd_corrupta2" >"$TMP/c3.out" 2>&1
+[ $? -eq 2 ] && grep -q sha256_mismatch "$TMP/c3.out"; check "copia alterada con manifiesto: sha256_mismatch (rc=2)" $?
+H 'rm -f /backups/corrupt.dump.enc /backups/db-20000101T000000Z.*'
+
+# 5. Disco casi lleno (tmpfs de 8 MB exigiendo 64 MiB libres).
+H 'DS_OPS_BACKUP_DIR=/small DS_OPS_BACKUP_MIN_FREE_BYTES=67108864 bash /ops/db-backup-verify.sh backup' >"$TMP/full.out" 2>"$TMP/full.err"; rc=$?
+[ $rc -eq 3 ] && grep -q 'reason=low_disk_space' "$TMP/full.out"; check "disco casi lleno: no copia (rc=3, low_disk_space)" $?
+H 'ls /small' | grep -q '\.dump'; [ $? -ne 0 ]; check "disco casi lleno: no escribe ningún volcado" $?
+H 'DS_OPS_BACKUP_DIR=/small bash /ops/ds-backup-alert.sh' >/dev/null 2>"$TMP/alert.err"
+H 'grep -q "backup_alert=failed" /small/ALERT'; check "el aviso deja el fichero ALERT con el motivo" $?
+H 'DS_OPS_BACKUP_DIR=/small bash /ops/db-backup-status.sh' | grep -q '^backup_status=none'; check "estado sin copia verificada: none (rc=1)" $?
+
+# 6. Purga: 30 días; nunca borra la última verificada, aunque sea antigua.
+H 'mkdir -p /purge; cd /purge; for d in 20000101T000000Z 20000102T000000Z; do echo x > db-$d.dump.enc; printf "status=verified\n" > db-$d.manifest; done; echo x > db-20000103T000000Z.dump.enc; printf "status=failed\nreason=dump_failed\n" > db-20000103T000000Z.manifest'
+H 'DS_OPS_BACKUP_DIR=/purge bash /ops/db-backup-purge.sh' | grep -q 'kept_latest_verified=20000102T000000Z'; check "purga: conserva la última verificada" $?
+H 'ls /purge | sort | tr "\n" " "' | grep -qx 'db-20000102T000000Z.dump.enc db-20000102T000000Z.manifest '; check "purga: solo queda la última verificada aunque supere los 30 días" $?
+H 'DS_OPS_BACKUP_DIR=/backups bash /ops/db-backup-purge.sh' | grep -q 'removed=0'; check "purga: la copia de hoy no se toca" $?
+
+# 7. Una segunda copia: la primera, verificada y reemplazada, se retira; queda la última.
+sleep 1
+H 'bash /ops/ds-backup-run.sh' >/dev/null 2>&1; check "segunda copia diaria verificada" $?
+H 'ls /backups/db-*.dump.enc | wc -l' | grep -qx 1; check "tras la segunda copia solo queda la última verificada" $?
+
+echo "fallos=$fails"
+[ "$fails" -eq 0 ]
