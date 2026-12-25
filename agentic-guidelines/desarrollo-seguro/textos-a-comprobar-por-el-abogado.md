@@ -114,19 +114,16 @@ Fuente: `web/src/public-audit-v2/progress/progress-copy.ts` y `progress-meta.ts`
 
 ## Formulario de solicitud de revisión (FORM; apagado)
 
-Textos del formulario según `formulario-retirada-informe.md`. El formulario no se publica hasta que el abogado apruebe los textos provisionales: la bandera `DS_PUBLIC_REVIEW_REQUEST_ENABLED` está apagada por defecto y no se enciende antes. La pantalla no lleva ninguna marca de provisional. Los literales ya aprobados por el dictamen 38 (aviso §5, acuse §6, respuesta desestimada §7, marca «en revisión» §8, «Este informe ya no está disponible.») y por el dictamen 39 (estimada, incompleta y fuera de alcance de §7; etiquetas de §3; política de §9; correo interno de §16.7) figuran en la especificación y no se repiten aquí.
+Textos del formulario según `formulario-retirada-informe.md`. La bandera `DS_PUBLIC_REVIEW_REQUEST_ENABLED` está apagada por defecto y sigue así hasta que el usuario configure SMTP (dictamen 40). Los literales ya aprobados por el dictamen 38 (aviso §5, respuesta desestimada §7, marca «en revisión» §8, «Este informe ya no está disponible.»), por el dictamen 39 (estimada, incompleta y fuera de alcance de §7; etiquetas de §3; política de §9; correo interno de §16.7) y por el dictamen 40 (B7) figuran en la especificación y no se repiten aquí.
 
-### Provisionales ya puestos en el código
+El dictamen 40 (B7) resuelve FR-20 (título), FR-21 (botón), FR-22 y FR-23 (opciones) y FR-24 (envío fallido), y sustituye el acuse §6. Aplicados en `web/src/public-audit-v2/copy/review-request-copy.ts`; salen de esta lista. El formulario no tiene textos provisionales en el código.
 
-Fuente: `web/src/public-audit-v2/copy/review-request-copy.ts`, `PROVISIONAL_REVIEW_REQUEST_COPY`.
+### Para comprobar: efectos de los literales del dictamen 40
 
-| Id | Dónde se ve | Literal provisional | Estado |
-|---|---|---|---|
-| FR-20 | Título de la sección, al final del informe V2 | Pedir la revisión de este informe | Provisional. |
-| FR-21 | Botón de envío | Enviar solicitud | Provisional. |
-| FR-22 | Opción «error factual» de «Tipo de solicitud» | Un dato del informe es erróneo | Provisional. |
-| FR-23 | Opción «otra revisión» de «Tipo de solicitud» | Pido otra revisión del informe | Provisional. |
-| FR-24 | Mensaje cuando el envío falla (red, datos rechazados o límite de envíos) | No se ha podido enviar la solicitud. Lo que has escrito sigue aquí. Inténtalo más tarde o escribe a contacto@desarrolloseguro.org. | Provisional. |
+Aplicados tal cual. Comprobar si basta con esto:
+
+- El acuse ya no dice que a las solicitudes de derechos de protección de datos se les aplican los plazos de la normativa (lo decía el acuse del dictamen 38).
+- El aviso de envío fallido habla de la conexión también cuando el fallo es por datos rechazados o por el límite de envíos, y ya no ofrece `contacto@desarrolloseguro.org` como alternativa (la dirección sigue en la política, al pie del formulario).
 
 ### Para comprobar: qué queda a los 12 meses
 
@@ -138,7 +135,7 @@ A los 12 meses desde el cierre, salvo retención en suspenso (legal hold) del ex
 |---|---|---|---|
 | FR-2 | §3 | Etiqueta del campo del enlace o identificador del informe | Nombre del campo que acepta el identificador o el enlace del informe. |
 | FR-5 | §3 | Etiqueta del nombre o denominación (opcional) | Campo opcional. |
-| FR-6 | §3 y §16.7 | Opciones del tipo de solicitud | El formulario tiene cuatro opciones (error factual; rectificación de datos personales; supresión de datos personales; otra revisión). El correo interno (dictamen 39) usa otros cuatro valores: corrección; retirada; solicitud de derechos; otra. Hay que unificarlos. |
+| FR-6 | §3 y §16.7 | Opciones de derechos RGPD del tipo de solicitud | El dictamen 40 fija «error factual» y «otra revisión»; faltan rectificación y supresión de datos personales, que la interfaz no ofrece. El correo interno (dictamen 39) usa otros cuatro valores: corrección; retirada; solicitud de derechos; otra. Hay que unificarlos. |
 | FR-7 | §3 | Texto del campo de verificación de identidad | Aclara que solo se pide en solicitudes sobre datos personales. |
 | FR-9 | §4.2 | Forma de la verificación de identidad en solicitudes RGPD | Qué prueba aporta el solicitante. El dictamen 38 pide verificación proporcionada, pero no fija la forma. |
 | FR-10 | §6 | Plantilla del correo de acuse al solicitante, y del correo de respuesta al solicitante | Acuse por correo tras la recepción y respuestas enviadas al solicitante. |

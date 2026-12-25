@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { APPROVED_REVIEW_REQUEST_COPY, PROVISIONAL_REVIEW_REQUEST_COPY } from "../src/public-audit-v2/copy/review-request-copy.js";
+import { REVIEW_REQUEST_COPY as COPY } from "../src/public-audit-v2/copy/review-request-copy.js";
 import { publicAuditReportV2Fixture } from "../src/public-audit-v2/report/public-audit-report-test-fixture.js";
 
 // Formulario de revisión. La API se simula con page.route.
@@ -30,7 +30,7 @@ for (const { name, width, height } of VIEWPORTS) {
         return route.fulfill({ status: 202, json: { requestId: REPORT, status: "received" } });
       });
       await page.goto(`${HARNESS}?host=${LONG_HOST}`);
-      await expect(page.getByText(APPROVED_REVIEW_REQUEST_COPY.notice)).toBeVisible();
+      await expect(page.getByText(COPY.notice)).toBeVisible();
       await expect(page.getByRole("checkbox")).toHaveCount(0);
       expect(await overflows(page)).toBe(false);
       const shots = process.env.DS_E2E_SHOTS_DIR;
@@ -38,7 +38,7 @@ for (const { name, width, height } of VIEWPORTS) {
 
       await fill(page);
       await page.getByLabel("Motivo de la solicitud").fill("a".repeat(2001));
-      await page.getByRole("button", { name: PROVISIONAL_REVIEW_REQUEST_COPY.submit }).click();
+      await page.getByRole("button", { name: COPY.submit }).click();
       await expect(page.getByText("2001 / 2000")).toBeVisible();
       await expect(page.getByLabel("Motivo de la solicitud")).toBeFocused();
       expect(sent).toHaveLength(0);
@@ -47,9 +47,9 @@ for (const { name, width, height } of VIEWPORTS) {
       // Envío solo con teclado: del motivo al botón con Tab y activación con Intro.
       await page.getByLabel("Motivo de la solicitud").fill("Dato incorrecto.");
       for (let step = 0; step < 3; step += 1) await page.keyboard.press("Tab");
-      await expect(page.getByRole("button", { name: PROVISIONAL_REVIEW_REQUEST_COPY.submit })).toBeFocused();
+      await expect(page.getByRole("button", { name: COPY.submit })).toBeFocused();
       await page.keyboard.press("Enter");
-      await expect(page.getByRole("status")).toHaveText(APPROVED_REVIEW_REQUEST_COPY.acknowledgement);
+      await expect(page.getByRole("status")).toHaveText(COPY.acknowledgement);
       await expect(page.getByRole("status")).toBeFocused();
       expect(sent).toEqual([{ hostname: LONG_HOST, reportReference: REPORT, requestType: "factual_error", reason: "Dato incorrecto.", contactEmail: "persona@example.com" }]);
       expect(await overflows(page)).toBe(false);
@@ -64,8 +64,8 @@ test("un envío rechazado se anuncia y conserva lo escrito", async ({ page }) =>
   await page.route(ROUTE, (route) => route.fulfill({ status: 429, json: {} }));
   await page.goto(HARNESS);
   await fill(page);
-  await page.getByRole("button", { name: PROVISIONAL_REVIEW_REQUEST_COPY.submit }).click();
-  await expect(page.getByRole("alert")).toHaveText(PROVISIONAL_REVIEW_REQUEST_COPY.sendFailed);
+  await page.getByRole("button", { name: COPY.submit }).click();
+  await expect(page.getByRole("alert")).toHaveText(COPY.sendFailed);
   await expect(page.getByLabel("Motivo de la solicitud")).toHaveValue("Dato incorrecto.");
 });
 
@@ -93,7 +93,7 @@ test("con la bandera apagada el informe real no pinta nada y solo pregunta si es
   const requested = await openRealReport(page, false);
   await expect(page.locator(".ds-review-request")).toHaveCount(0);
   await expect(page.locator("form")).toHaveCount(0);
-  for (const value of Object.values(PROVISIONAL_REVIEW_REQUEST_COPY)) await expect(page.getByText(value)).toHaveCount(0);
+  for (const value of [COPY.heading, COPY.submit, COPY.factualErrorOption, COPY.otherReviewOption, COPY.sendFailed]) await expect(page.getByText(value)).toHaveCount(0);
   // Vite sirve React en desarrollo con StrictMode, que repite el efecto: aquí pueden verse dos consultas iguales.
   // Que el componente consulta una sola vez lo fija la prueba unitaria.
   const asked = requested.filter((entry) => entry.includes("review-requests"));
@@ -108,7 +108,7 @@ test("con la bandera encendida el informe real muestra el formulario al final", 
     const context = await browser.newContext({ viewport: { width, height } });
     const page = await context.newPage();
     await openRealReport(page, true);
-    const section = page.getByRole("region", { name: PROVISIONAL_REVIEW_REQUEST_COPY.heading });
+    const section = page.getByRole("region", { name: COPY.heading });
     await expect(section).toBeVisible();
     expect(await overflows(page)).toBe(false);
     const shots = process.env.DS_E2E_SHOTS_DIR;

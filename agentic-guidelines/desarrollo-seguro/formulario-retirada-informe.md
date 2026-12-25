@@ -3,7 +3,7 @@
 Estado: **especificación (sin implementar)**. Origen: dictamen 38 (2026-12-24), sección A, transmitido por la sesión central. El dictamen prevalece sobre las especificaciones anteriores (norma 32).
 
 Convención de esta especificación:
-- Los textos marcados como literales son **exactos** del dictamen 38.
+- Los textos marcados como literales son **exactos** del dictamen 38, salvo los que indican otro dictamen.
 - Lo que no está redactado en el dictamen se marca **«texto no aprobado»** y no puede publicarse hasta que el desarrollador o el abogado lo aprueben.
 
 ## 1. Alcance
@@ -35,7 +35,7 @@ Convención de esta especificación:
 | Motivo | sí | Texto libre, **máximo 2000 caracteres**. Contador visible y rechazo por encima del límite (no truncado en silencio). | Motivo de la solicitud (dictamen 39) |
 | Correo de respuesta | sí | Formato de correo válido. Es el único dato de contacto obligatorio. | Correo de contacto (dictamen 39) |
 | Nombre o denominación | no | Opcional. | texto no aprobado |
-| Declaración de tipo de solicitud | sí | Elegir entre: error factual; rectificación de datos personales; supresión de datos personales; otra revisión. | Tipo de solicitud (dictamen 39); opciones: texto no aprobado, ver §15 |
+| Declaración de tipo de solicitud | sí | Elegir entre: error factual; rectificación de datos personales; supresión de datos personales; otra revisión. | Tipo de solicitud (dictamen 39); opciones (dictamen 40): «Solicitar corrección por error factual» y «Solicitar otra revisión»; las dos de derechos RGPD: texto no aprobado |
 | Verificación de identidad | solo si es derecho RGPD | Ver §4.2. No se exige para error factual. | texto no aprobado |
 | Evidencia adjunta | no | Opcional. Se usa solo para la revisión; no se publica ni se reutiliza (procedimiento §Privacidad). | Evidencia adicional, opcional (dictamen 39) |
 
@@ -65,7 +65,9 @@ Se muestra en el formulario, antes del envío:
 
 Se muestra tras el envío correcto:
 
-> «Hemos recibido tu solicitud de revisión. La analizaremos y te comunicaremos el resultado cuando finalice la comprobación. Si la solicitud se refiere a derechos de protección de datos, se aplicarán los plazos previstos por la normativa aplicable.»
+> «Solicitud enviada. Se revisará conforme a la información recibida y se comunicará el resultado cuando finalice la comprobación.»
+
+Literal del dictamen 40 (B7). Sustituye al acuse del dictamen 38.
 
 Envío del acuse por correo al solicitante: **texto no aprobado** (plantilla de correo).
 
@@ -260,8 +262,8 @@ Alcance de este apartado: envío de solicitudes. La interfaz, el cierre y la pur
 ### 18.1 Interfaz web V2
 - Sección al final de la vista del informe (`web/src/public-audit-v2/review-request/`), sin enlace, vista ni ancla nuevos. No se toca V1.
 - Se muestra solo si el backend está encendido (`GET public-audit-v2/review-requests/availability`, siempre registrada; responde `{enabled:true|false}`; no consume el límite de envíos). La bandera está **apagada por defecto**: entonces la web hace esa única consulta (`200 {enabled:false}`), no pinta nada, no envía y no descarga el paquete del formulario ni sus textos. Un 404 de una API antigua también deja el formulario oculto.
-- Textos en `copy/review-request-copy.ts`: los aprobados (con el canal de derechos) y, aparte, los **provisionales** `PROVISIONAL_REVIEW_REQUEST_COPY` (título, botón, opciones «error factual» y «otra revisión», aviso de envío fallido), sin marca visible y anotados en `textos-a-comprobar-por-el-abogado.md`.
-- Lo que impide publicar los provisionales sin aprobación es la bandera apagada: **no se enciende hasta que el abogado los apruebe o los sustituya**. Las pruebas fijan el valor por defecto en el código y en `compose.production.yaml`; no impiden que quien opera el despliegue la ponga a `true`.
+- Textos en `copy/review-request-copy.ts`, todos aprobados (con el canal de derechos). Los del dictamen 40 (B7): título «Solicitar la revisión o retirada de un informe»; botón «Enviar solicitud»; opciones «Solicitar corrección por error factual» y «Solicitar otra revisión»; aviso de envío fallido «No se pudo enviar la solicitud. Comprueba la conexión e inténtalo de nuevo.» (se usa para todo envío fallido: red, datos rechazados o límite de envíos); y el acuse del §6.
+- La bandera sigue apagada **hasta que el usuario configure SMTP** (dictamen 40). Las pruebas fijan el valor por defecto en el código y en `compose.production.yaml`; no impiden que quien opera el despliegue la ponga a `true`.
 - Dominio y referencia salen del informe abierto. Campos: tipo, motivo, correo y evidencia. Sin casilla. No se pide nombre (etiqueta sin aprobar).
 - Los derechos RGPD (rectificación y supresión) **no se ofrecen** en la interfaz: exigen verificación de identidad y ni su forma ni su texto están aprobados. La política remite al canal de derechos.
 - Motivo y evidencia: contador «n / 2000», sin truncar; por encima del límite no se envía.
