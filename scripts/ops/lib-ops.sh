@@ -24,6 +24,27 @@ ops_in_window() {
 
 ops_sha256() { sha256sum "$1" | cut -d' ' -f1; }
 
+# Clave de cifrado de las copias (DS_OPS_BACKUP_KEY_FILE): fichero del host, root 0400, fuera del repo y de las
+# releases. Si no existe, se genera una sola vez con 48 bytes aleatorios. Nunca se imprime ni se pasa por argv: el
+# aviso dice dónde está y que hay que copiarla fuera del host. Devuelve 0 si la clave es válida (no vacía y con modo
+# 0400 o 0600); si no, 1 y el motivo en stderr.
+ops_backup_key_ensure() {
+  local k=$1 d mode
+  if [ ! -e "$k" ]; then
+    d=$(dirname "$k")
+    if [ ! -d "$d" ]; then mkdir -p "$d" && chmod 700 "$d" || return 1; fi
+    ( umask 077; head -c 48 /dev/urandom | base64 -w0 > "$k.tmp" ) || return 1
+    chmod 0400 "$k.tmp" && mv -f "$k.tmp" "$k" || return 1
+    echo "backup_key=generated path=$k accion=copiar_fuera_del_host_antes_de_depender_de_las_copias" >&2
+  fi
+  [ -s "$k" ] || { echo "backup_key=refused reason=empty" >&2; return 1; }
+  mode=$(stat -c %a "$k") || return 1
+  case "$mode" in
+    400|600) return 0 ;;
+    *) echo "backup_key=refused reason=mode_$mode" >&2; return 1 ;;
+  esac
+}
+
 # Plazo de conservación de las copias de la BD (volcado y manifiesto). Provisional: pendiente de aprobación jurídica
 # (agentic-guidelines/desarrollo-seguro/textos-a-comprobar-por-el-abogado.md). Única definición del plazo.
 OPS_BACKUP_RETENTION_DAYS=30

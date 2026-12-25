@@ -56,6 +56,8 @@ function makeSandbox() {
     DOUBLE_LEGACY: path.join(dir, 'legacy-docker'),
     DS_OPS_STATE_DIR: path.join(dir, 'state-ops'),
     DS_OPS_BACKUP_DIR: path.join(dir, 'backups'),
+    // Clave de prueba generada dentro del directorio mktemp de esta prueba (nunca una clave del host).
+    DS_OPS_BACKUP_KEY_FILE: path.join(dir, 'keys', 'backup.key'),
   };
   const readLines = (name) => {
     const f = path.join(dir, name);
@@ -312,6 +314,25 @@ test('purga: una copia verificada sustituida por otra verificada se borra al ree
   const names = fs.readdirSync(dir);
   assert.ok(!names.some((n) => n.includes(replaced)), 'la verificada sustituida debe borrarse al reemplazarse');
   assert.ok(names.includes(`db-${current}.dump`) && names.includes(`db-${current}.manifest`));
+});
+
+test('purga: borra también las copias cifradas (db-*.dump.enc) con su manifiesto, y deja la verificada más reciente', () => {
+  const sb = makeSandbox();
+  const dir = sb.env.DS_OPS_BACKUP_DIR;
+  const writeEncrypted = (daysAgo, status) => {
+    const ts = new Date(Date.now() - daysAgo * 86400000).toISOString().slice(0, 19).replace(/[-:]/g, '') + 'Z';
+    fs.writeFileSync(path.join(dir, `db-${ts}.dump.enc`), 'Salted__CIFRADO-FAKE\n');
+    fs.writeFileSync(path.join(dir, `db-${ts}.manifest`), `status=${status}\ndump_file=db-${ts}.dump.enc\n`);
+    return ts;
+  };
+  const oldEnc = writeEncrypted(40, 'verified');
+  const newEnc = writeEncrypted(2, 'verified');
+  const r = runPurge(sb);
+  assert.equal(r.status, 0, outOf(r));
+  assert.match(outOf(r), /backup_purge=ok removed=1 kept=1 retention_days=30 kept_latest_verified=/u);
+  const names = fs.readdirSync(dir);
+  assert.ok(!names.some((n) => n.includes(oldEnc)), 'el cifrado de 40 días y su manifiesto deben borrarse');
+  assert.ok(names.includes(`db-${newEnc}.dump.enc`) && names.includes(`db-${newEnc}.manifest`));
 });
 
 test('purga: si la única copia verificada es más antigua que el plazo, se conserva y se dice', () => {

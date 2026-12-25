@@ -48,6 +48,8 @@ function makeSandbox(extra = {}) {
     DS_OPS_STATE_DIR: path.join(dir, 'state'),
     DS_OPS_JOURNALD_DIR: path.join(dir, 'journald.conf.d'),
     DS_OPS_BACKUP_DIR: path.join(dir, 'backups'),
+    // Clave de prueba dentro del directorio mktemp de esta prueba (nunca una clave del host).
+    DS_OPS_BACKUP_KEY_FILE: path.join(dir, 'keys', 'backup.key'),
     ...extra.env,
   };
   return { dir, env, calls: () => fs.readFileSync(path.join(dir, 'calls.log'), 'utf8').split('\n').filter(Boolean) };

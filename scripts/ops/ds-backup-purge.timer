@@ -1,0 +1,11 @@
+# PLANTILLA — no instalada por el repo. Ver agentic-guidelines/desarrollo-seguro/ops-backup-cifrado.md.
+[Unit]
+Description=Purga diaria de copias cifradas de la BD de DesarrolloSeguro
+
+[Timer]
+OnCalendar=*-*-* 04:30:00
+Persistent=true
+Unit=ds-backup-purge.service
+
+[Install]
+WantedBy=timers.target

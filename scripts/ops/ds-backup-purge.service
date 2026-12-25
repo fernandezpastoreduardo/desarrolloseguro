@@ -1,0 +1,13 @@
+# PLANTILLA — no instalada por el repo. Ver agentic-guidelines/desarrollo-seguro/ops-backup-cifrado.md.
+# Sustituir @DS_REPO@ y @DS_OPS_BACKUP_DIR@ por rutas del host antes de copiarla a /etc/systemd/system/.
+[Unit]
+Description=Purga de copias cifradas de la BD de DesarrolloSeguro (plazo de conservación)
+Documentation=file:@DS_REPO@/agentic-guidelines/desarrollo-seguro/ops-backup-cifrado.md
+
+[Service]
+Type=oneshot
+Environment=DS_OPS_BACKUP_DIR=@DS_OPS_BACKUP_DIR@
+ExecStart=@DS_REPO@/scripts/ops/db-backup-purge.sh
+User=root
+UMask=0077
+NoNewPrivileges=true
