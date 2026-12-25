@@ -87,8 +87,8 @@ describe("golden con banderas apagadas (T7)", () => {
   });
 });
 
-/** SHA-256 del golden de la base de integración (LOTE4): la nota V4 no cambia el informe con la bandera apagada. */
-const GOLDEN_SHA256_BASE = "49dafd8cd0aeaea959c1ae80cff9ecd7eedfd9db011e7f667fcd026e569351c4";
+/** SHA-256 del golden de la base de integración (LOTE4 + «antes de elegir» publicado una sola vez, mac/informe): la nota V4 no cambia el informe con la bandera apagada. */
+const GOLDEN_SHA256_BASE = "b36ca6f34c204cf5cf946c95a2257d6830ae9ecd478977bd2795bd11d647f85f";
 
 /** Informe publicado del procesador; falla si el procesador no devolvió un informe. */
 async function reportFrom(scoreV3?: PublicAuditScoreV3PublicationOption): Promise<PublicAuditPublishedReportV2> {

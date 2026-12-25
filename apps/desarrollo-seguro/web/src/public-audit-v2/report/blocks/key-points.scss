@@ -1,0 +1,60 @@
+@use "../../styles/report-tokens" as tk;
+
+.ds-key-points {
+  margin-top: tk.$space-m;
+
+  &__title {
+    margin: 0 0 tk.$space-3xs;
+    font-size: tk.$type-h3;
+  }
+
+  &__intro,
+  &__nothing,
+  &__more {
+    margin: 0 0 tk.$space-xs;
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note;
+  }
+
+  &__list {
+    display: grid;
+    gap: tk.$space-xs;
+    margin: 0 0 tk.$space-xs;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__item {
+    padding: tk.$space-s;
+    border: 1px solid var(--ds-border);
+    border-left-width: 4px;
+    border-radius: tk.$radius-card * 0.75;
+    background: var(--ds-surface);
+
+    h4 {
+      margin: 0 0 tk.$space-3xs;
+      font-size: tk.$type-body;
+    }
+
+    p {
+      margin: 0 0 tk.$space-3xs;
+    }
+
+    &[data-severity="grave"],
+    &[data-severity="critical"] {
+      border-left-color: var(--ds-danger);
+    }
+
+    &[data-severity="moderate"] {
+      border-left-color: var(--ds-accent);
+    }
+  }
+
+  &__tag {
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+}

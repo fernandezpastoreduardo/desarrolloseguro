@@ -1798,28 +1798,6 @@
             "hostnameMatch": "match"
           },
           {
-            "evidenceRef": "f4b3ecc3-43fb-55df-b17c-af5dc1661f77",
-            "kind": "cookie",
-            "phase": "before_consent",
-            "observedAt": "2026-12-16T10:00:02.000Z",
-            "branch": "accept_withdraw",
-            "checkpoint": "initial",
-            "hostname": "stats.example.net",
-            "name": "_sa",
-            "secure": true,
-            "httpOnly": false,
-            "sameSite": "none",
-            "session": false,
-            "setBy": "unknown",
-            "firstParty": false,
-            "recognition": {
-              "catalogVersion": "synthetic-catalog-v1",
-              "origin": "curated",
-              "providerId": "synthetic-analytics",
-              "category": "analytics"
-            }
-          },
-          {
             "evidenceRef": "8cb5b5cb-3fa3-5640-bba1-4b6cb24c52c1",
             "kind": "http",
             "phase": "before_consent",
@@ -2316,8 +2294,7 @@
           "severity": "grave",
           "certainty": "confirmed",
           "evidenceRefs": [
-            "0ef953de-9882-5162-bc7f-40620da2816d",
-            "f4b3ecc3-43fb-55df-b17c-af5dc1661f77"
+            "0ef953de-9882-5162-bc7f-40620da2816d"
           ],
           "sourceRefs": [
             "es-lssi"
@@ -2346,8 +2323,7 @@
             "00000000-0000-4000-8000-000000000006"
           ],
           "evidenceRefs": [
-            "0ef953de-9882-5162-bc7f-40620da2816d",
-            "f4b3ecc3-43fb-55df-b17c-af5dc1661f77"
+            "0ef953de-9882-5162-bc7f-40620da2816d"
           ]
         }
       ],
@@ -2506,25 +2482,6 @@
           "protocol": "TLSv1.3",
           "certificate": "valid",
           "hostnameMatch": "match"
-        },
-        {
-          "evidenceRef": "f4b3ecc3-43fb-55df-b17c-af5dc1661f77",
-          "phase": "before_consent",
-          "observedAt": "2026-12-16T10:00:02.000Z",
-          "type": "cookie",
-          "hostname": "stats.example.net",
-          "name": "_sa",
-          "secure": true,
-          "httpOnly": false,
-          "sameSite": "none",
-          "session": false,
-          "setBy": "unknown",
-          "firstParty": false,
-          "recognition": {
-            "origin": "curated",
-            "providerId": "synthetic-analytics",
-            "category": "analytics"
-          }
         },
         {
           "evidenceRef": "8cb5b5cb-3fa3-5640-bba1-4b6cb24c52c1",
@@ -2967,27 +2924,6 @@
             "protocol": "TLSv1.3",
             "certificate": "valid",
             "hostnameMatch": "match"
-          },
-          {
-            "evidenceRef": "f4b3ecc3-43fb-55df-b17c-af5dc1661f77",
-            "kind": "cookie",
-            "phase": "before_consent",
-            "observedAt": "2026-12-16T10:00:02.000Z",
-            "branch": "accept_withdraw",
-            "checkpoint": "initial",
-            "hostname": "stats.example.net",
-            "name": "_sa",
-            "secure": true,
-            "httpOnly": false,
-            "sameSite": "none",
-            "session": false,
-            "setBy": "unknown",
-            "firstParty": false,
-            "recognition": {
-              "origin": "curated",
-              "providerId": "synthetic-analytics",
-              "category": "analytics"
-            }
           },
           {
             "evidenceRef": "8cb5b5cb-3fa3-5640-bba1-4b6cb24c52c1",

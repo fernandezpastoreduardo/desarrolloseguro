@@ -97,7 +97,16 @@ describe("Cabecera y veredicto del informe", () => {
   });
 
   it("T6-1e: los demás resúmenes se siguen pintando", () => {
-    const { container } = render(<PublicAuditReportView report={publicAuditReportFixture()} />);
+    const { container } = render(<PublicAuditReportView report={publicAuditReportV2Fixture("incomplete")} />);
     expect(container.querySelector(".ds-verdict__text h3")).not.toBeNull();
+  });
+
+  it("«accredited_findings» no pinta la frase vacía «Hallazgos acreditados»: lo sustituye «Lo más importante»", () => {
+    const report = publicAuditReportV2Fixture("complete");
+    expect(report.summaryCode).toBe("accredited_findings");
+    expect(selectVerdict(report).summary).toBeNull();
+    render(<PublicAuditReportView report={report} />);
+    expect(screen.queryByText("El informe incluye hechos respaldados por la evidencia publicada.")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 3, name: "Lo más importante" })).toBeInTheDocument();
   });
 });

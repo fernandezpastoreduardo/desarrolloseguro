@@ -13,6 +13,7 @@ import { technicalFindingCardId } from "./technical-finding-card-id.js";
 import { getScoreReasonLabel } from "../public-audit-report-score-reason.js";
 import type { PublicAuditReport } from "../report-block.js";
 import { resolveAccessibilityCardState, type AccessibilityCardState, type PublishedDimensions } from "./dimension-summary-model.js";
+import { selectKeyPoints, type KeyPointsModel } from "./key-points-presenter.js";
 import { selectTwoStorageFactsNote } from "./two-storage-facts.js";
 import { resolveSecurityCardState, type SecurityCardState } from "./security-dimension-model.js";
 import { selectBlockingObservations, type BlockingObservation } from "./blocking-observations.js";
@@ -58,6 +59,8 @@ export type VerdictModel = {
   readonly scoreHidden: boolean;
   /** `false` cuando el aviso aplica: la nota no entra en rankings, comparativas ni medias (T1). */
   readonly rankingEligible: boolean;
+  /** «Lo más importante»: hasta tres puntos con qué pasa y qué hacer; `null` si la cifra está oculta por el aviso provisional. */
+  readonly keyPoints: KeyPointsModel | null;
   /** Notas por parte (T5c) si el informe las publica y la cifra no está oculta; `null` en el resto de casos. */
   readonly dimensions: PublishedDimensions | null;
   /** Dictamen 39, p. 7: aviso de informe V3 sin la dimensión `scoreV3.dimensions.security`; `null` en el resto. */
@@ -189,7 +192,8 @@ function selectRubricNotice(report: PublicAuditReport): string | null {
  * análisis asistido omitido, con las observaciones esenciales completas, no dicen que falte alguna.
  */
 function selectSummary(report: PublicAuditReport): VerdictModel["summary"] {
-  if (report.summaryCode === "confirmed_legal_violation") return null;
+  // «accredited_findings» solo decía «Hallazgos acreditados / hechos respaldados»: lo sustituye «Lo más importante».
+  if (report.summaryCode === "confirmed_legal_violation" || report.summaryCode === "accredited_findings") return null;
   const code = report.summaryCode === "audit_incomplete" && report.coverage.essentialObservationStatus === "complete"
     ? "audit_complete"
     : report.summaryCode;
@@ -240,5 +244,6 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     rubricNotice: selectRubricNotice(report),
     security: provisionalHttpNoteApplies ? null : resolveSecurityCardState(report),
     accessibility: resolveAccessibilityCardState("accessibilityMeasurements" in report ? report.accessibilityMeasurements : undefined),
+    keyPoints: provisionalHttpNoteApplies ? null : selectKeyPoints(report),
   };
 }

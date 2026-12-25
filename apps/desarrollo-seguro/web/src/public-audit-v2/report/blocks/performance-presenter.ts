@@ -6,6 +6,8 @@ import type {
 import { PERFORMANCE_COPY, PERFORMANCE_APPROVED_COPY, PERFORMANCE_TECHNICAL_COPY } from "../../copy/performance-copy.js";
 import { REPORT_STATE_COPY, type ReportStateId } from "../../copy/report-state-copy.js";
 import type { PublicAuditReport } from "../report-block.js";
+import { PERFORMANCE_METRIC_MEANING, PERFORMANCE_RATING_LABELS } from "../../copy/performance-rating-copy.js";
+import { ratePerformanceMetric, type PerformanceRating } from "./performance-rating.js";
 import { formatDuration, formatLayoutShift, formatTransfer, type FormattedMetric } from "./performance-format.js";
 
 /** Posición del bloque en el informe (spec §6.2); registrado en F1b. */
@@ -24,7 +26,7 @@ const METRIC_LABEL: Readonly<Record<PublicAuditPerformanceMetricKeyV1, string>> 
 };
 
 export type PerformanceTile =
-  | { key: PublicAuditPerformanceMetricKeyV1; label: string; state: "measured"; value: string; unit: string }
+  | { key: PublicAuditPerformanceMetricKeyV1; label: string; state: "measured"; value: string; unit: string; assessment: { label: string; tone: PerformanceRating } | null; hint: string }
   | { key: PublicAuditPerformanceMetricKeyV1; label: string; state: "not-measured" };
 
 export type PerformanceProfile = {
@@ -37,8 +39,6 @@ export type PerformanceProfile = {
   tiles: PerformanceTile[];
 };
 
-export type PerformanceBar = { profile: PublicAuditPerformanceProfileV1; name: string; percent: number; text: string };
-export type PerformanceComparisonRow = { key: PublicAuditPerformanceMetricKeyV1; label: string; bars: PerformanceBar[] };
 
 export type PerformanceTechnicalRow = {
   /** Rótulo en español del dato (nunca el nombre del campo del contrato). */
@@ -53,8 +53,6 @@ export type PerformanceModel = {
   /** Medido (los dos perfiles), Incompleto (uno) o No medido (ninguno): Q5. */
   state: Extract<ReportStateId, "measured" | "incomplete" | "not-measured">;
   profiles: PerformanceProfile[];
-  /** Solo con los dos perfiles medidos (Q6); `null` en otro caso. */
-  comparison: PerformanceComparisonRow[] | null;
   technical: { profiles: PublicAuditPerformanceProfileV1[]; rows: PerformanceTechnicalRow[] };
 };
 
@@ -64,16 +62,17 @@ function formatMetric(key: PublicAuditPerformanceMetricKeyV1, value: number): Fo
   return formatDuration(value);
 }
 
-function textOf(formatted: FormattedMetric): string {
-  return formatted.unit === "" ? formatted.value : `${formatted.value} ${formatted.unit}`;
-}
-
 function buildTile(row: PublicAuditPerformanceMeasurementV1, key: PublicAuditPerformanceMetricKeyV1): PerformanceTile {
   const label = METRIC_LABEL[key];
   const value = row.metrics[key];
   if (row.status !== "measured" || value === null) return { key, label, state: "not-measured" };
   const formatted = formatMetric(key, value);
-  return { key, label, state: "measured", value: formatted.value, unit: formatted.unit };
+  const rating = ratePerformanceMetric(key, value);
+  return {
+    key, label, state: "measured", value: formatted.value, unit: formatted.unit,
+    assessment: rating === null ? null : { label: PERFORMANCE_RATING_LABELS[rating], tone: rating },
+    hint: PERFORMANCE_METRIC_MEANING[key],
+  };
 }
 
 function causeOf(row: PublicAuditPerformanceMeasurementV1): string | null {
@@ -102,34 +101,6 @@ function blockState(rows: readonly PublicAuditPerformanceMeasurementV1[]): Perfo
   return measured === PROFILE_ORDER.length ? "measured" : "incomplete";
 }
 
-/** Longitud proporcional a la escala común de la métrica (origen en cero, sin mínimo artificial). */
-function percentOf(value: number, maximum: number): number {
-  if (value <= 0 || maximum <= 0) return 0;
-  return Math.round((value / maximum) * 1000) / 10;
-}
-
-function buildComparison(rows: readonly PublicAuditPerformanceMeasurementV1[]): PerformanceComparisonRow[] | null {
-  if (rows.length !== PROFILE_ORDER.length || rows.some((row) => row.status !== "measured")) return null;
-  const comparison = METRIC_ORDER.flatMap((key) => {
-    const values = rows.map((row) => row.metrics[key]);
-    // Sin dato en un perfil: la fila no se pinta (nunca una barra de longitud cero inventada).
-    if (values.some((value) => value === null)) return [];
-    const numbers = values as number[];
-    const maximum = Math.max(...numbers);
-    return [{
-      key,
-      label: METRIC_LABEL[key],
-      bars: rows.map((row, index) => ({
-        profile: row.profile,
-        name: PERFORMANCE_COPY.profiles[row.profile],
-        percent: percentOf(numbers[index]!, maximum),
-        text: textOf(formatMetric(key, numbers[index]!)),
-      })),
-    }];
-  });
-  return comparison.length === 0 ? null : comparison;
-}
-
 function raw(value: number | string | null): string {
   return value === null ? PERFORMANCE_APPROVED_COPY.noData : String(value);
 }
@@ -155,7 +126,6 @@ export function buildPerformanceModel(measurements: readonly PublicAuditPerforma
   return {
     state: blockState(rows),
     profiles: rows.map(buildProfile),
-    comparison: buildComparison(rows),
     technical: { profiles: rows.map((row) => row.profile), rows: buildTechnicalRows(rows) },
   };
 }
