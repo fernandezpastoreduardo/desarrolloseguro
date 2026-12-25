@@ -140,6 +140,14 @@ export const POSTGRES_INTEGRATION_STEPS = [
       "src/public-audit-recent-report.postgres.spec.ts",
     ),
   },
+  {
+    name: "public audit V2 queue ahead PostgreSQL (migración 102)",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/public-audit-queue-ahead.postgres.spec.ts",
+    ),
+  },
 ];
 
 export function runPostgresIntegration(

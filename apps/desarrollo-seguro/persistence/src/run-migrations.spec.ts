@@ -35,7 +35,7 @@ describe("runDevelopmentSecurityMigrations", () => {
     expect(migrationChecks).toHaveLength(DEVELOPMENT_SECURITY_MIGRATION_COUNT);
     expect(migrationRecords).toHaveLength(DEVELOPMENT_SECURITY_MIGRATION_COUNT);
     expect(migrationRecords.at(-1)?.[1]).toEqual([
-      "101_public_audit_recent_report_gate",
+      "102_public_audit_queue_ahead",
     ]);
     expect(query).toHaveBeenCalledWith("BEGIN");
     expect(query).toHaveBeenCalledWith("COMMIT");

@@ -65,6 +65,15 @@ de lectura V2 sigue sin exponer ningún `POST`.
    - Se valida cada fila: forma, estados y que `progress.stage`/`code` estén en
      las listas permitidas. Una fila inválida → 503, nunca datos crudos.
    - Trabajo inexistente o de otro hostname → 404.
+   - `queueAhead` (entero >= 0, migración 102): solo con `state: "queued"`; en los demás estados la clave no existe. Cuenta
+     los trabajos `queued` anteriores en el orden de reclamación (`queued_at`, `id`) más los `running`, con la función de
+     solo lectura `ds_public_audit_queue_ahead(hostname, jobId)` (`SECURITY DEFINER`, `EXECUTE` solo para `ds_api`,
+     devuelve únicamente un número, nunca qué dominios). Si el trabajo sale de la cola entre las dos lecturas, la clave
+     se omite. La web acepta su ausencia (API antigua).
+   - Orden de despliegue y desfase (medido): la web de este lote ya no envía `authorized` y la API anterior lo exige, así que
+     web nueva con API antigua no admite ningún análisis («Escribe un dominio público válido.»); web antigua con la API
+     nueva solo falla al sondear un trabajo en cola (clave `queueAhead` desconocida). Por eso: migraciones 101 y 102, API y
+     web en un solo despliegue, con la API antes que la web.
 3. Ambas rutas usan `PublicScanRateLimitGuard`. Su 429 lleva `Retry-After` en segundos; la web lo lee y, al pedir o
    reintentar un análisis, dice «Has hecho demasiadas solicitudes. Espera N segundos y vuelve a intentarlo.». Solo
    acepta un entero de 1 a 3600; sin él, no inventa una cifra y dice «Espera un momento.». El sondeo del progreso no

@@ -20,6 +20,15 @@ describe("parsePublicAuditV2JobSnapshot", () => {
       .toBe("capture_failed");
   });
 
+  it("accepts queueAhead only on queued jobs, as a non-negative integer", () => {
+    expect(parse({ queueAhead: 0 }).queueAhead).toBe(0);
+    expect(parse({ queueAhead: 3 }).queueAhead).toBe(3);
+    expect(parse({}).queueAhead).toBeUndefined();
+    for (const bad of [-1, 1.5, "1", null]) expect(() => parse({ queueAhead: bad })).toThrow("public_audit_v2_job_snapshot_invalid");
+    expect(() => parse({ state: "running", startedAt: "2026-12-15T10:00:05.000Z", progress: { stage: "capture", code: "started" }, queueAhead: 1 }))
+      .toThrow("public_audit_v2_job_snapshot_invalid");
+  });
+
   it("accepts a failure category only on failed jobs, and null for jobs failed before the category existed", () => {
     const failed = { state: "failed", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "capture_failed" };
     expect(parse({ ...failed, failureCategory: "timeout_global" }).failureCategory).toBe("timeout_global");

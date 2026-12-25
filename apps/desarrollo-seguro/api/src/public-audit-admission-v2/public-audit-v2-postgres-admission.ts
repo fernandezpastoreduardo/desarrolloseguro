@@ -46,6 +46,7 @@ export class PostgresPublicAuditV2JobReader implements PublicAuditV2JobReader {
     );
     const row = result.rows[0];
     if (!row) return null;
+    const queueAhead = row.state === "queued" ? await this.readQueueAhead(hostname, jobId) : null;
     return {
       jobId: row.job_id,
       hostname: row.hostname,
@@ -58,7 +59,19 @@ export class PostgresPublicAuditV2JobReader implements PublicAuditV2JobReader {
       errorCode: row.public_error_code,
       failureCategory: row.state === "failed" ? await this.readFailureCategory(hostname, jobId) : null,
       reportId: row.report_id,
+      // null: el trabajo salió de la cola entre las dos lecturas; sin recuento, no se inventa uno.
+      ...(queueAhead === null ? {} : { queueAhead }),
     };
+  }
+
+  /** Solo un recuento de análisis por delante; nunca qué dominios. */
+  private async readQueueAhead(hostname: string, jobId: string): Promise<unknown> {
+    const result = await this.pool.query<{ queue_ahead: unknown }>(
+      "SELECT public.ds_public_audit_queue_ahead($1, $2::uuid) AS queue_ahead",
+      [hostname, jobId],
+    );
+    if (result.rows.length !== 1) throw new Error("public_audit_v2_queue_ahead_response_invalid");
+    return result.rows[0]!.queue_ahead;
   }
 
   /** Categoría cerrada de un trabajo fallido. Se lee aparte para no cambiar la firma de ds_read_public_audit_job. */

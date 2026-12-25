@@ -30,7 +30,6 @@ test("a second request within 10 minutes opens the existing report with a notice
   const audit = async (): Promise<void> => {
     await page.goto("/app/v2/");
     await page.getByLabel("Dominio a analizar").fill(HOST);
-    await page.getByRole("checkbox", { name: /^Confirmo que soy titular/u }).check();
     await page.getByRole("button", { name: "Auditar" }).click();
   };
 

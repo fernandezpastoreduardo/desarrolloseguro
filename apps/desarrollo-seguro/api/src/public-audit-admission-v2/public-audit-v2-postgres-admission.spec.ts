@@ -75,6 +75,18 @@ describe("PostgresPublicAuditV2JobReader", () => {
     await expect(new PostgresPublicAuditV2JobReader(pool([]) as never).readJob("example.org", JOB)).resolves.toBeNull();
   });
 
+  it("adds queueAhead only for queued jobs, and omits it when the job left the queue meanwhile", async () => {
+    const queued = { ...row, state: "queued", started_at: null, progress_json: null };
+    const calls: string[] = [];
+    const reader = (ahead: unknown) => new PostgresPublicAuditV2JobReader({
+      query: async (sql: string) => { calls.push(sql); return { rows: sql.includes("queue_ahead") ? [{ queue_ahead: ahead }] : [queued] }; },
+    } as never);
+    await expect(reader(2).readJob("example.org", JOB)).resolves.toMatchObject({ state: "queued", queueAhead: 2 });
+    await expect(reader(null).readJob("example.org", JOB)).resolves.not.toHaveProperty("queueAhead");
+    calls.length = 0;
+    await expect(new PostgresPublicAuditV2JobReader(pool([row]) as never).readJob("example.org", JOB)).resolves.not.toHaveProperty("queueAhead");
+  });
+
   it("does not forward progress for non-running jobs", async () => {
     const result = await new PostgresPublicAuditV2JobReader(pool([{ ...row, state: "queued", started_at: null }]) as never).readJob("example.org", JOB);
     expect(result).toMatchObject({ progress: null });
