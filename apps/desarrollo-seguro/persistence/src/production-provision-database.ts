@@ -616,6 +616,7 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
     GRANT EXECUTE ON FUNCTION public.ds_purge_expired_reports(timestamptz),
       public.ds_purge_inactive_public_reports(timestamptz),
       public.ds_purge_failed_job_categories(timestamptz),
+      public.ds_purge_stale_domains(timestamptz, integer),
       public.ds_enqueue_due_certification_scans(timestamptz)
       TO ${RETENTION_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_ensure_fresh_scan(text, text, text)
@@ -628,7 +629,8 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       public.ds_read_public_audit_v2_history(text, integer),
       public.ds_enqueue_public_audit(text, text),
       public.ds_read_public_audit_job(text, uuid),
-      public.ds_read_public_audit_failure_category(text, uuid)
+      public.ds_read_public_audit_failure_category(text, uuid),
+      public.ds_public_audit_queue_ahead(text, uuid)
       TO ${API_ROLE};
     ALTER DEFAULT PRIVILEGES FOR ROLE ${MIGRATOR_ROLE} IN SCHEMA public
       REVOKE SELECT ON TABLES FROM ${READ_ROLE};

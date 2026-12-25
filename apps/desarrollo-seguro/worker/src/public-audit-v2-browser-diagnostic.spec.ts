@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { diagnoseControlActionNotApplied } from "./public-audit-v2-browser-diagnostic.js";
 import {
   PUBLIC_AUDIT_V2_AFTER_REJECT_DIAGNOSTIC_CODES,
   PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES,
@@ -124,6 +125,30 @@ describe("public audit V2 browser diagnostic of the afterReject step", () => {
 
   it("diagnoses a missing afterReject reading as not attempted instead of omitting it", () => {
     expect(diagnoseAfterRejectNotApplied(undefined)).toEqual({ codes: ["after_reject_not_attempted"] });
+  });
+
+  it("registra el motivo cerrado del clic no aplicado junto al estado (INCREJ)", () => {
+    expect(diagnoseAfterRejectNotApplied({ status: "click_not_applied", causeCode: "consent_control_not_actionable" })).toEqual({
+      codes: ["after_reject_click_not_applied", "control_action_control_not_actionable"],
+    });
+  });
+
+  it("registra el motivo cerrado del clic incierto junto al estado (INCREJ)", () => {
+    expect(diagnoseAfterRejectNotApplied({ status: "click_uncertain", causeCode: "consent_action_outcome_uncertain" })).toEqual({
+      codes: ["after_reject_click_uncertain", "control_action_outcome_uncertain"],
+    });
+  });
+
+  it("los motivos de acción son códigos del lector cerrado y se aceptan al releerlos (INCREJ)", () => {
+    const diagnostic = diagnoseControlActionNotApplied("consent_control_stale");
+    expect(diagnostic).toEqual({ codes: ["control_action_control_stale"] });
+    expect(readPublicAuditV2BrowserDiagnostic(diagnostic)).toEqual(diagnostic);
+  });
+
+  it("un motivo fuera del vocabulario cerrado no se registra y el estado queda sin motivo (INCREJ)", () => {
+    expect(diagnoseAfterRejectNotApplied({ status: "click_not_applied", causeCode: "https://example.net/x" as never })).toEqual({
+      codes: ["after_reject_click_not_applied"],
+    });
   });
 
   it("publishes no diagnosis when the reading was applied", () => {

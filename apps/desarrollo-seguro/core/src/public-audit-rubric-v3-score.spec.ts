@@ -73,11 +73,15 @@ describe("assessPublicAuditScoreV3 - media de dimensiones", () => {
     expect(result.score).toBe(1);
   });
 
-  it("con una sola dimensión puntuada la nota es esa dimensión", () => {
-    const result = assessPublicAuditScoreV3(input({
+  it("con una sola dimensión puntuada de 45 de peso (45 %) no hay nota; con 55 % la nota es la media de lo puntuado", () => {
+    const only = assessPublicAuditScoreV3(input({
       dimensions: { privacy: scored(60), legal: NOT_EVALUATED, performance: NOT_EVALUATED },
     }));
-    expect(result.score).toBe(60);
+    expect(only).toMatchObject({ score: null, unavailableReason: "no_evaluable_dimensions", coverage: 45 });
+    const withPerformance = assessPublicAuditScoreV3(input({
+      dimensions: { privacy: scored(60), legal: NOT_EVALUATED, performance: scored(60) },
+    }));
+    expect(withPerformance.score).toBe(60);
   });
 
   it("excluye «no aplica» del cálculo sin premiar ni penalizar", () => {
@@ -100,7 +104,7 @@ describe("assessPublicAuditScoreV3 - media de dimensiones", () => {
       dimensions: { privacy: scored(50), legal: scored(100), performance: NOT_EVALUATED },
     }));
     // (45*50 + 45*100) / 90 = 75
-    expect(result).toMatchObject({ score: 75, coverage: 90, sealAllowed: false, provisional: false });
+    expect(result).toMatchObject({ score: 75, coverage: 90, sealAllowed: false, provisional: true });
   });
 
   it("sin dimensiones evaluables no hay nota", () => {
@@ -277,7 +281,7 @@ describe("assessPublicAuditScoreV3 - completitud y provisionalidad", () => {
     const result = assessPublicAuditScoreV3(input({
       dimensions: { privacy: scored(100), legal: scored(100), performance: NOT_EVALUATED },
     }));
-    expect(result).toMatchObject({ score: 100, coverage: 90, completeness: "complete", sealAllowed: false });
+    expect(result).toMatchObject({ score: 100, coverage: 90, completeness: "partial", sealAllowed: false });
   });
 
   it("solo una evaluación completa con todas las dimensiones evaluadas admite sello", () => {
@@ -363,15 +367,13 @@ describe("assessPublicAuditScoreV3 - validación de entrada", () => {
   });
 });
 
-describe("completitud con una dimensión no evaluada (documenta el comportamiento actual; no se cambia)", () => {
-  // La completitud solo depende de las etapas: una dimensión «no evaluada» no la vuelve «partial». Lo que sí impide el sello
-  // es que no todas las dimensiones estén evaluadas (`sealAllowed`).
-  it("una dimensión no evaluada con etapas resueltas: completeness complete, sin sello y sin provisionalidad", () => {
+describe("completitud con una dimensión no evaluada (dictamen 37 §8: una parte con peso no evaluada vuelve provisional la nota)", () => {
+  it("una dimensión no evaluada con etapas resueltas: completeness partial, provisional y sin sello", () => {
     const result = assessPublicAuditScoreV3(input({
       dimensions: { privacy: scored(50), legal: scored(100), performance: NOT_EVALUATED },
       stages: STAGES_COMPLETE,
     }));
-    expect(result).toMatchObject({ score: 75, completeness: "complete", provisional: false, sealAllowed: false });
+    expect(result).toMatchObject({ score: 75, completeness: "partial", provisional: true, sealAllowed: false });
   });
 
   it("una dimensión no evaluada más una etapa indeterminada: completeness partial y nota provisional", () => {
@@ -382,16 +384,33 @@ describe("completitud con una dimensión no evaluada (documenta el comportamient
     expect(result).toMatchObject({ score: 75, completeness: "partial", provisional: true, sealAllowed: false });
   });
 
-  it("todas las dimensiones no evaluadas: sin nota, completeness complete y sin sello (la falta de nota no la cambia)", () => {
+  it("todas las dimensiones no evaluadas: sin nota, completeness partial, sin provisional (no hay nota) y sin sello", () => {
     const result = assessPublicAuditScoreV3(input({
       dimensions: { privacy: NOT_EVALUATED, legal: NOT_EVALUATED, performance: NOT_EVALUATED },
     }));
     expect(result).toMatchObject({
       score: null,
       unavailableReason: "no_evaluable_dimensions",
-      completeness: "complete",
+      completeness: "partial",
       provisional: false,
       sealAllowed: false,
     });
+  });
+});
+
+describe("cobertura mínima del 50 % (dictamen 40 P3)", () => {
+  it("con solo rendimiento evaluado (10 % del peso) no hay nota, aunque esa dimensión esté puntuada", () => {
+    const result = assessPublicAuditScoreV3(input({
+      dimensions: { privacy: NOT_EVALUATED, legal: NOT_EVALUATED, performance: scored(100) },
+    }));
+    expect(result).toMatchObject({ score: null, unavailableReason: "no_evaluable_dimensions", coverage: 10, sealAllowed: false });
+  });
+
+  it("con una dimensión de 45 y rendimiento (55 %) sí hay nota", () => {
+    const result = assessPublicAuditScoreV3(input({
+      dimensions: { privacy: scored(100), legal: NOT_EVALUATED, performance: scored(80) },
+    }));
+    expect(result).toMatchObject({ unavailableReason: null, coverage: 55 });
+    expect(typeof result.score).toBe("number");
   });
 });

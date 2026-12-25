@@ -26,7 +26,7 @@ function PhaseItem({ phase }: { phase: ConsentJourneyPhase }) {
       <Pictogram name={PHASE_PICTOGRAMS[phase.phase]} />
       <h3>{phase.position}. {phase.label}</h3>
       <StateBadge state={phase.state} />
-      <p>{phase.caption}</p>
+      {phase.caption === null ? null : <p>{phase.caption}</p>}
       <p className="ds-consent-journey__note">{phase.note}</p>
     </li>
   );
@@ -43,12 +43,14 @@ export function ConsentJourneyBlock({ report }: { report: Report }) {
   const stage = buildConsentStageModel(report);
   const replacesJourney = stage?.status === "not_applicable";
   const hasObservations = report.observations.length > 0;
+  // «Probamos la web en cuatro momentos» no es cierto si alguna fase no se ejecuta.
+  const allPhasesRun = phases.every((phase) => phase.caption !== null);
   return (
     <ReportBlock
       id={CONSENT_JOURNEY_COPY.id}
       eyebrow={CONSENT_JOURNEY_COPY.eyebrow}
       title={CONSENT_JOURNEY_COPY.title}
-      meaning={replacesJourney ? undefined : CONSENT_JOURNEY_COPY.meaning}
+      meaning={replacesJourney || !allPhasesRun ? undefined : CONSENT_JOURNEY_COPY.meaning}
       pictogram={<Pictogram name="cookie" />}
       technical={replacesJourney && !hasObservations ? undefined : (
         <TechnicalDetails summary={CONSENT_JOURNEY_COPY.technicalSummary}>

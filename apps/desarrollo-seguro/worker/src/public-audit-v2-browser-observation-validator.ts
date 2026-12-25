@@ -15,6 +15,8 @@ import { NAVIGATION_CAUSE_CODES } from "./public-audit-v2-browser-navigation-cau
 import { PUBLIC_AUDIT_V2_LI_NOT_EVALUABLE_REASONS } from "./public-audit-v2-li-options-types.js";
 import { PUBLIC_AUDIT_V2_LI_MAX_RAW_CONTROLS_PER_FRAME } from "./public-audit-v2-li-options-panel-reader.js";
 import { consentStageCaptureIssues } from "./public-audit-v2-consent-stage-transport.js";
+import { isPublicAuditV2RejectAmbiguityDetail } from "./public-audit-v2-consent-reject-ambiguity.js";
+import { isPublicAuditV2ControlActionCause } from "./public-audit-v2-browser-observation-types.js";
 
 /**
  * Códigos cerrados de incumplimiento del resultado de observación. Nunca contienen valores observados:
@@ -363,6 +365,19 @@ function afterRejectIssues(value: unknown, cookielessRequested: boolean, legitim
   if (!isRecord(value)) return ["after_reject_shape_invalid"];
   if (!AFTER_REJECT_STATUS_VALUES.includes(value.status)) return ["after_reject_status_invalid"];
   if (value.status !== "applied") {
+    // INCREJ: el motivo del clic (`causeCode`) solo con clic no aplicado o incierto, y solo si está en el vocabulario cerrado.
+    if (Object.hasOwn(value, "causeCode")) {
+      const onClick = value.status === "click_not_applied" || value.status === "click_uncertain";
+      return onClick && hasExactKeys(value, ["status", "causeCode"]) && isPublicAuditV2ControlActionCause(value.causeCode)
+        ? []
+        : ["after_reject_shape_invalid"];
+    }
+    // Productores anteriores envían solo `status`. La ambigüedad (CUB2) añade `ambiguity` y solo se admite con su estado.
+    if (Object.hasOwn(value, "ambiguity")) {
+      const withDetail = value.status === "control_ambiguous" && hasExactKeys(value, ["status", "ambiguity"]) &&
+        isPublicAuditV2RejectAmbiguityDetail(value.ambiguity);
+      return withDetail ? [] : ["after_reject_shape_invalid"];
+    }
     return hasExactKeys(value, AFTER_REJECT_NON_APPLIED_KEYS) ? [] : ["after_reject_shape_invalid"];
   }
   // Con la medición pedida, una lectura `applied` trae su medición tras rechazar; sin pedirla, no puede traerla.

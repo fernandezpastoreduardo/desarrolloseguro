@@ -28,10 +28,6 @@ import {
 import { ReportCertificationStatus } from "./report-certification-status.js";
 import { ReportReadingNotes } from "./report-reading-notes.js";
 import { AnalysisRequestPanel, type AnalysisRequestState } from "./analysis-request-panel.js";
-import {
-  useAuthorizationConfirmation,
-  type AuthorizationConfirmation,
-} from "../public-audit-v2/use-authorization-confirmation.js";
 import { AspectProgress } from "./aspect-progress.js";
 import { DOMAIN_ERROR_ID, DomainSearchForm } from "./domain-search-form.js";
 import {
@@ -113,7 +109,6 @@ export function PublicScanPortal() {
   const [message, setMessage] = useState("");
   const [domainInputInvalid, setDomainInputInvalid] = useState(false);
   const { darkTheme, toggleTheme } = useThemePreference();
-  const authorization = useAuthorizationConfirmation();
   const [analysisRequestState, setAnalysisRequestState] =
     useState<AnalysisRequestState | null>(null);
   const reportBeforeAnalysisId = useRef<string | null>(null);
@@ -287,7 +282,6 @@ export function PublicScanPortal() {
     setDomain(targetUrl);
     setAuditTargetUrl(targetUrl);
     setDomainInputInvalid(false);
-    authorization.reset();
     analysisJob.current = null;
     setAnalysisRequestState(null);
     setState("loading");
@@ -347,7 +341,6 @@ export function PublicScanPortal() {
     const context = {
       status: requestStatus,
       targetUrl: requestTargetUrl,
-      authorizationConfirmed: authorization.checked,
       portalState: state,
     };
     const callbacks = {
@@ -375,10 +368,13 @@ export function PublicScanPortal() {
     analysisJob.current = payload.state === "queued" || payload.state === "running"
       ? { hostname: requestStatus.hostname, targetUrl: requestTargetUrl, jobId: payload.jobId }
       : null;
-    announceScanPhase(
-      "queued",
-      "Tu solicitud está en cola. Te avisaremos cuando empiece la comprobación.",
-    );
+    // Solo hay algo en cola si se ha creado un trabajo: con informe existente o límite no se anuncia.
+    if (analysisJob.current) {
+      announceScanPhase(
+        "queued",
+        "Tu solicitud está en cola. Te avisaremos cuando empiece la comprobación.",
+      );
+    }
     setAnalysisRequestState(payload.state);
   }
 
@@ -428,7 +424,6 @@ export function PublicScanPortal() {
           status={status}
           report={report}
           history={history}
-          authorization={authorization}
           analysisRequestState={analysisRequestState}
           onRequestAnalysis={() => void requestAnalysis()}
         />
@@ -467,7 +462,6 @@ export function PublicScanPortal() {
           </p>
           {analysisRequestState !== "loading" && analysisRequestState !== "queued" && analysisRequestState !== "running" && (
             <AnalysisRequestPanel
-              authorization={authorization}
               genericErrorMessage={GENERIC_ERROR}
               requestState={analysisRequestState}
               onRequest={() => void requestAnalysis()}
@@ -484,14 +478,12 @@ function DomainResult({
   status,
   report,
   history,
-  authorization,
   analysisRequestState,
   onRequestAnalysis,
 }: {
   status: DomainStatus;
   report: PublicReport | null;
   history: PublicReportHistoryEntry[];
-  authorization: AuthorizationConfirmation;
   analysisRequestState: AnalysisRequestState | null;
   onRequestAnalysis: () => void;
 }) {
@@ -512,7 +504,6 @@ function DomainResult({
             </p>
             <ScanFailureDiagnostics diagnostic={status.failureDiagnostic} />
             <AnalysisRequestPanel
-              authorization={authorization}
               genericErrorMessage={GENERIC_ERROR}
               requestState={analysisRequestState}
               onRequest={onRequestAnalysis}
@@ -549,10 +540,9 @@ function DomainResult({
           </p>
           <ScanFailureDiagnostics diagnostic={status.failureDiagnostic} />
           <p className="ds-portal__disclaimer">
-            El informe anterior sigue disponible como histórico. Puedes pedir una comprobación nueva si tienes autorización.
+            El informe anterior sigue disponible como histórico. Puedes pedir una comprobación nueva.
           </p>
           <AnalysisRequestPanel
-            authorization={authorization}
             genericErrorMessage={GENERIC_ERROR}
             requestState={analysisRequestState}
             onRequest={onRequestAnalysis}
@@ -563,11 +553,10 @@ function DomainResult({
         <>
           <p className="ds-portal__disclaimer">
             {status.state === "stale"
-              ? "Este informe es histórico. Puedes solicitar un análisis nuevo si tienes autorización."
-              : "Este informe está vigente. Puedes solicitar una nueva comprobación si tienes autorización."}
+              ? "Este informe es histórico. Puedes solicitar un análisis nuevo."
+              : "Este informe está vigente. Puedes solicitar una nueva comprobación."}
           </p>
           <AnalysisRequestPanel
-            authorization={authorization}
             genericErrorMessage={GENERIC_ERROR}
             requestState={analysisRequestState}
             onRequest={onRequestAnalysis}

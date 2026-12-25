@@ -574,8 +574,8 @@ await runStage('first_entry_notice', async () => {
 });
 const ssrfResponses = await runStage('ssrf_preflight', () => page.evaluate(async ({ hostname, runId }) => {
   const requests = [
-    [`/api/desarrollo-seguro/v1/domains/127.0.0.1/analysis-requests`, { authorized: true, targetUrl: 'https://127.0.0.1/' }],
-    [`/api/desarrollo-seguro/v1/domains/${encodeURIComponent(hostname)}/analysis-requests`, { authorized: true, targetUrl: `https://scan-${runId}.example.net.evil.invalid/` }],
+    [`/api/desarrollo-seguro/v1/domains/127.0.0.1/analysis-requests`, { targetUrl: 'https://127.0.0.1/' }],
+    [`/api/desarrollo-seguro/v1/domains/${encodeURIComponent(hostname)}/analysis-requests`, { targetUrl: `https://scan-${runId}.example.net.evil.invalid/` }],
   ];
   return Promise.all(requests.map(async ([path, body]) => {
     const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -603,22 +603,23 @@ if (formState.namedInputCount !== 1) {
 }
 await runStage('audit_input_fill', () => auditInput.fill(targetUrl));
 await runStage('first_analysis_request', () => page.getByRole('button', { name: 'Consultar informe' }).click());
-// Consultar ya no lanza análisis (AMT-V1): el análisis exige la casilla de autorización y «Solicitar análisis».
-await runStage('authorization_gate', async () => {
+// Consultar no lanza análisis; «Solicitar análisis» lo pide con un solo clic, sin casilla.
+await runStage('explicit_request', async () => {
   const submit = page.getByRole('button', { name: 'Solicitar análisis' });
+  const admissionsBefore = admissionResponses.length;
   try {
     await submit.waitFor({ timeout: 60_000 });
   } catch (error) {
-    await reportMissing('authorization_gate', 'submit_button_visible');
+    await reportMissing('explicit_request', 'submit_button_visible');
     throw error;
   }
-  const admissionsBefore = admissionResponses.length;
-  await submit.click();
   await page.waitForTimeout(3_000);
   if (admissionResponses.length !== admissionsBefore) {
-    throw Object.assign(new Error('lab_analysis_started_without_authorization'), { code: 'ANALYSIS_WITHOUT_AUTHORIZATION' });
+    throw Object.assign(new Error('lab_analysis_started_by_consulting'), { code: 'ANALYSIS_WITHOUT_REQUEST' });
   }
-  await page.getByRole('checkbox').first().check();
+  if (await page.getByRole('checkbox').count() !== 0) {
+    throw Object.assign(new Error('lab_unexpected_authorization_checkbox'), { code: 'UNEXPECTED_CHECKBOX' });
+  }
   await submit.click();
 });
 // The first attempt is intentionally denied at the internal egress DNS alias.

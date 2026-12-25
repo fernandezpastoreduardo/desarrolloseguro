@@ -439,3 +439,25 @@ Con sello previamente concedido se aplica el régimen de suspensión, revisión 
 ### 16.10 Pregunta abierta (no decidida)
 
 - El criterio interno de sello («Sello permitido: cobertura 100», criterio 3b) se expresa hoy con pesos base. El dictamen define la cobertura visible como número de comprobaciones resueltas. Falta decidir si el criterio de sello usa pesos o comprobaciones. No se implementa hasta que el desarrollador lo decida.
+
+## 17. Checkpoints de aceptación y retirada (dictamen 37 §8, EE1, 2026-12-24)
+
+Decidido por la tabla de pesos vigente; no hay decisión previa que sustituir. Regla del dictamen 37 §8: una parte con peso o control obligatorio no evaluada vuelve provisional la nota; una parte informativa o de peso cero, no.
+
+- Los checkpoints de aceptación y retirada no tienen peso en la tabla de la nota: no están en el catálogo de comprobaciones (`core/src/public-audit-score-v3-check-catalog-v1.ts`, solo `privacy`, `legal`, `performance`, `consent_stage` y `absence_notice_rule`), no están en la tabla grupo → dimensión de esta spec y no son control obligatorio de la nota.
+- Resultado: **informativos**. Su captura incompleta se declara en la cobertura (`DS-CAPTURE-01`) y no hace provisional la nota ni cambia su completitud.
+- Si en el futuro se asignara peso a un checkpoint, debe añadirse a la tabla de la nota y su estado indeterminado haría la nota provisional (ya lo hace `consent_stage`).
+- Pruebas: `worker/src/public-audit-v2-score-v3-adapter.spec.ts` (sin peso: `complete`, `provisional` falso; con etapa con peso indeterminada: `partial`, `provisional` verdadero).
+
+## 17. Solo suma lo observado (corrección del 2026-12-25, dictámenes 40 P3/P9 y 41 §6)
+
+Hallazgo: con 78f87724, heraldo.es y grumphya.com salían «Completo 100» con el consentimiento «No concluyente». Causa: privacidad y cumplimiento legal eran siempre `scored` = 100 menos las penalizaciones; sin grupos de hechos valían 100 aunque nadie hubiera comprobado nada. «No hay hallazgo» no es «comprobado y correcto».
+
+Regla (`worker/src/public-audit-v2-score-v3-source.ts`, `honestDimensions`): una dimensión solo se puntúa si sus controles se evaluaron.
+- **Privacidad:** 4 controles (identificador antes de elegir; identificador, identificador acreditado y petición tras el rechazo). Los tres posteriores al rechazo cuentan si la observación posterior al rechazo se obtuvo (`afterRejectObserved`) o si el consentimiento es «no aplica». Hace falta al menos el 50 %.
+- **Cumplimiento legal:** consentimiento no observado (no «aplicable» ni «no aplica») ⇒ «No evaluada». Con consentimiento resuelto, 3 controles (almacenamiento antes de elegir, regla de ausencia de aviso, almacenamiento tras el rechazo): mínimo 2 evaluados y 50 % de la dimensión.
+- Una penalización acreditada mantiene la dimensión puntuada: el control falló y se observó.
+- **Cobertura mínima** (`core/src/public-audit-rubric-v3-score.ts`): por debajo del 50 % del peso base evaluado no hay nota (`no_evaluable_dimensions`, «Sin nota»). El validador del bloque publicado admite entonces dimensiones puntuadas.
+- Una parte con peso no evaluada vuelve provisional la nota y parcial la evaluación (dictamen 37 §8; decisión del desarrollador, 2026-12-25). «No aplica» cuenta como evaluada. La nota de Privacidad lleva el texto de alcance DS-4 de la lista del abogado.
+- Pendiente: los pesos 35/35/10/20 con Seguridad del dictamen 41 no están implementados.
+- Pruebas: `public-audit-v2-score-v3-source.spec.ts`, `public-audit-v2-score-v3-real-reports.spec.ts` (estados de heraldo.es, grumphya.com, casarurallola.com y bigmat.es), `public-audit-rubric-v3-score.spec.ts`.

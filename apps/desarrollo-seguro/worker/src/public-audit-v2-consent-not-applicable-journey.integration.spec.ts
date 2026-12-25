@@ -87,9 +87,14 @@ describe("recorrido «no aplica»: sin cookies no exentas ni banner (sitio de pr
     // El paso de rechazo no encuentra control: `browserAfterReject` no existe y no debe impedir la observación esencial.
     const { run, report } = assemble({ ...networkCapture(), browser: browserBeforeChoice([]) }, published.consentStage);
 
-    expect(run.coverage).toMatchObject({ essentialObservationStatus: "complete", unobserved: [] });
+    expect(run).toMatchObject({ status: "complete" });
+    expect(run.coverage).toMatchObject({
+      essentialObservationStatus: "complete",
+      unobserved: [],
+    });
     expect(run.stages.find(({ stage }) => stage === "consent")).toEqual({ stage: "consent", state: "complete" });
     expect(report).toMatchObject({
+      status: "complete",
       consentStage: { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" },
       score: { state: "scored" },
       coverage: { essentialObservationStatus: "complete" },
@@ -107,7 +112,10 @@ describe("recorrido «no aplica»: sin cookies no exentas ni banner (sitio de pr
     expect(published.consentStage).toEqual({ status: "not_applicable", motive: "no_unexempt_cookies_two_loads" });
 
     const { run, report } = assemble({ ...networkCapture(), browser: browserBeforeChoice([]) }, published.consentStage);
-    expect(run.coverage).toMatchObject({ essentialObservationStatus: "complete", unobserved: [] });
+    expect(run.coverage).toMatchObject({
+      essentialObservationStatus: "complete",
+      unobserved: [],
+    });
     expect(report).toMatchObject({ consentStage: { status: "not_applicable" }, coverage: { essentialObservationStatus: "complete" } });
   });
 

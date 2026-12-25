@@ -28,6 +28,29 @@ describe("public audit diagnostics v1", () => {
     });
   });
 
+  it("parses an omitted assisted analysis as a skipped stage without a control id", () => {
+    expect(parsePublicAuditDiagnosticsV1({
+      policyVersion: "public-audit-diagnostics-v1",
+      diagnostics: [{ stage: "luna_analysis", code: "assisted_analysis_not_available", effect: "stage_skipped" }],
+      limitations: [],
+    })).toEqual({
+      policyVersion: "public-audit-diagnostics-v1",
+      diagnostics: [{ stage: "luna_analysis", code: "assisted_analysis_not_available", effect: "stage_skipped" }],
+      limitations: [],
+    });
+  });
+
+  it("rejects the skipped cause on other stages, with a control id, or with a failure effect", () => {
+    const skipped = { stage: "luna_analysis", code: "assisted_analysis_not_available", effect: "stage_skipped" };
+    const wrap = (diagnostic: Record<string, unknown>) => ({ policyVersion: "public-audit-diagnostics-v1", diagnostics: [diagnostic], limitations: [] });
+    expect(() => parsePublicAuditDiagnosticsV1(wrap({ ...skipped, stage: "capture" })))
+      .toThrow("public_audit_diagnostics_invalid");
+    expect(() => parsePublicAuditDiagnosticsV1(wrap({ ...skipped, controlId: "DS-X-01" })))
+      .toThrow("public_audit_diagnostics_invalid");
+    expect(() => parsePublicAuditDiagnosticsV1(wrap({ ...skipped, effect: "stage_failed" })))
+      .toThrow("public_audit_diagnostics_invalid");
+  });
+
   it("rejects malformed, unallowlisted, duplicated, oversized, and sensitive data", () => {
     const base = {
       policyVersion: "public-audit-diagnostics-v1",

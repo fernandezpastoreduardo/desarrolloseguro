@@ -23,6 +23,11 @@
     color: var(--ds-screen-text-muted);
   }
 
+  &__queue strong {
+    color: var(--ds-screen-text);
+    font-size: 18px;
+  }
+
   &__eyebrow {
     color: var(--ds-screen-accent) !important;
     font-size: tk.$type-small;

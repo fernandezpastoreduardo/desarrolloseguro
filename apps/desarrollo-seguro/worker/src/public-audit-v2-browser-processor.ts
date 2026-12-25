@@ -16,6 +16,7 @@ import type {
 } from "./public-audit-v2-browser-observation-types.js";
 import {
   diagnoseBrowserFailure,
+  diagnoseAcceptWithdrawNotAttempted,
   diagnoseAfterRejectNotApplied,
   diagnoseBrowserObservationError,
   diagnoseNetworkBaselineMissing,
@@ -23,6 +24,9 @@ import {
   type PublicAuditV2BrowserDiagnostic,
 } from "./public-audit-v2-browser-diagnostic.js";
 import { assembleIncompleteProcessorResultV2 } from "./public-audit-v2-incomplete-result.js";
+import { resolvePublicAuditV2ConsentLocatorV2Enabled } from "./public-audit-v2-browser-config.js";
+import { noticeSearchOf, rejectSearchLimitationOf, type PublicAuditV2NoticeSearch } from "./public-audit-v2-reject-search.js";
+import { rejectAmbiguityReportLimitationOf } from "./public-audit-v2-reject-ambiguity-limitation.js";
 import {
   createPublicAuditV2NetworkStage,
   type PublicAuditTransportRunnerV2,
@@ -103,6 +107,11 @@ export type PublicAuditV2BrowserProcessorDependencies = {
   createId?: () => string;
   /** Bandera de hechos de transporte (DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED). Apagada, la medición no cambia. */
   transportFactsEnabled?: boolean;
+  /**
+   * Bandera del localizador de consentimiento V2 (DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED). Ausente: se lee del
+   * entorno, igual que el paso de rechazo. Apagada, la ambigüedad del rechazo no entra en el informe.
+   */
+  consentLocatorV2Enabled?: boolean;
 };
 
 /**
@@ -114,6 +123,7 @@ export type PublicAuditV2BrowserProcessorDependencies = {
 export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2BrowserProcessorDependencies) {
   const dependencies = reportingActivity(options);
   const createId = dependencies.createId ?? randomUUID;
+  const locatorV2Enabled = dependencies.consentLocatorV2Enabled ?? resolvePublicAuditV2ConsentLocatorV2Enabled(process.env);
   const network = createPublicAuditV2NetworkStage({
     runner: dependencies.runner,
     now: dependencies.now ?? (() => new Date()),
@@ -152,10 +162,16 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
           ? { ...measured, transparencyMeasurement: markPublicAuditV2TransparencyWithoutMechanism(measured.transparencyMeasurement) }
           : measured;
         const assembled = runEndingAt(measurement, latestInstant(browser.lastObservedAt, performance));
+        const rejectSearchLimitation = browser.rejectControlNotFound === true
+          ? rejectSearchLimitationOf(consent?.noticeSearch) : undefined;
         progress.emit("assembly", "started");
         const result = assembleIncompleteProcessorResultV2({
           measurement: assembled, capture, targetUrl: claim.targetUrl, captureCauseCode: browser.captureCauseCode, createId,
           ...(browser.diagnostic === undefined ? {} : { browserDiagnostic: browser.diagnostic }),
+          ...(rejectSearchLimitation === undefined ? {} : { rejectSearchLimitation }),
+          // CUB2 C: solo con la bandera encendida y dos candidatos en el mismo gestor; en otro caso el informe no cambia.
+          ...(locatorV2Enabled && rejectAmbiguityReportLimitationOf(browser.diagnostic?.rejectAmbiguity)
+            ? { rejectAmbiguityLimitation: true } : {}),
           ...(consent?.published === undefined ? {} : { consentStage: consent.published.consentStage }),
           ...(consent?.published === undefined ? {} : { nonExemptCookiesBeforeChoice: consent.published.nonExemptCookiesBeforeChoice }),
           ...(consent === undefined ? {} : { consentDiagnosis: consent.diagnosis }),
@@ -205,6 +221,8 @@ type ObservedConsentStage = {
   readonly phaseCode: ConsentStagePhaseCode;
   /** `true` si la etapa publicó «no aplica»: no hay nada que rechazar, así que la lectura posterior al rechazo no cuenta. */
   readonly rejectNotRequired?: boolean;
+  /** INC56: lo que el detector de aviso vio en las dos cargas. Solo se usa si el paso de rechazo no localizó control. */
+  readonly noticeSearch?: PublicAuditV2NoticeSearch;
   readonly published?: {
     readonly consentStage: PublicAuditPublishedConsentStageV2;
     readonly nonExemptCookiesBeforeChoice: boolean | null;
@@ -263,6 +281,7 @@ async function observeConsentStage(
   return {
     phaseCode: decision.code === "decided" ? "completed" : "partial",
     rejectNotRequired: decision.consentStage.status === "not_applicable",
+    noticeSearch: noticeSearchOf(consentLoads.loads),
     published: { consentStage: decision.consentStage, nonExemptCookiesBeforeChoice: decision.nonExemptCookiesBeforeChoice },
     diagnosis: {
       codes: consentStageCodesOf({ loads: consentLoads.loads, policyFailed: decision.policyFailed, diagnostic: decision.diagnostic }),
@@ -321,6 +340,8 @@ type BrowserOutcome = {
   /** Internal closed diagnosis of why the browser evidence did not reach the report. Never published. */
   diagnostic?: PublicAuditV2BrowserDiagnostic;
   progressCode: "completed" | "partial" | "failed";
+  /** INC56: con la carga completa, el paso de rechazo buscó y no localizó ningún control. */
+  rejectControlNotFound?: boolean;
   /** Resultado de la fase consent: `completed` si la lectura posterior al rechazo entró, `partial` si se pidió y no entró. */
   consentCode: "completed" | "partial" | "unavailable";
 };
@@ -338,7 +359,10 @@ function closeBrowserPhases(
   browser: BrowserOutcome,
   stage: ObservedConsentStage | undefined,
 ): void {
-  const consent = consentPhaseResult(browser.consentCode, stage);
+  // INC56: con la búsqueda concluida, la lectura posterior al rechazo no rebaja el resultado de la etapa.
+  const consent = browser.rejectControlNotFound === true && stage !== undefined
+    ? stage.phaseCode
+    : consentPhaseResult(browser.consentCode, stage);
   if (!live.captureDone) {
     progress.emit("capture", browser.progressCode);
     if (consent === "unavailable") {
@@ -458,12 +482,25 @@ async function withBrowserObservation(
     };
   }
   // Con `afterReject` pedido, un estado no aplicado (o la ausencia de lectura) queda diagnosticado. No cambia el informe.
-  const afterRejectDiagnostic = dependencies.afterReject === true ? diagnoseAfterRejectNotApplied(afterReject) : undefined;
+  // CUB2: la rama aceptar y retirar no la ejecuta la canalización V2; se declara junto al estado del rechazo.
+  const afterRejectDiagnostic = dependencies.afterReject === true
+    ? withBranchDiagnostic(diagnoseAfterRejectNotApplied(afterReject))
+    : undefined;
   return {
     capture: { ...measurement.capture, browser, ...liCapture }, progressCode: "completed",
     consentCode: dependencies.afterReject === true ? "partial" : "unavailable",
+    ...(dependencies.afterReject === true && afterReject?.status === "control_not_found" && observation.pageLoad === "complete"
+      ? { rejectControlNotFound: true }
+      : {}),
     ...(afterRejectDiagnostic === undefined ? {} : { diagnostic: afterRejectDiagnostic }),
   };
+}
+
+/** Añade el código de la rama aceptar y retirar al diagnóstico del rechazo (CUB2). Sin diagnóstico de rechazo, no se añade nada. */
+function withBranchDiagnostic(diagnostic: PublicAuditV2BrowserDiagnostic | undefined): PublicAuditV2BrowserDiagnostic | undefined {
+  if (diagnostic === undefined) return undefined;
+  const branch = diagnoseAcceptWithdrawNotAttempted().codes;
+  return { ...diagnostic, codes: [...new Set([...diagnostic.codes, ...branch])] };
 }
 
 /**

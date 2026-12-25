@@ -7,6 +7,7 @@ import type { PublicAuditV2ConsentDiagnosis } from "./public-audit-v2-consent-st
 import type { PublicAuditV2NetworkMeasurement } from "./public-audit-v2-network-stage.js";
 import { consentBrowserCauseOf } from "./public-audit-v2-consent-browser-cause.js";
 import type { PublicAuditProcessorSuccessV2 } from "./public-audit-worker-loop-v2.js";
+import type { PublicAuditV2RejectSearchLimitation } from "./public-audit-v2-reject-search.js";
 import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 
 export type PublicAuditIncompleteResultInputV2 = {
@@ -19,11 +20,15 @@ export type PublicAuditIncompleteResultInputV2 = {
   browserDiagnostic?: PublicAuditV2BrowserDiagnostic;
   /** Diagnóstico de la etapa de consentimiento (spec «no aplica», sección 22). Ausente con la bandera apagada. */
   consentDiagnosis?: PublicAuditV2ConsentDiagnosis;
+  /** CUB2 C: dos candidatos a rechazar en el mismo gestor, con la bandera encendida. Ausente o falso: el informe no cambia. */
+  rejectAmbiguityLimitation?: boolean;
   createId: () => string;
   /** Etapa de consentimiento publicable (T5c). Ausente con la bandera apagada. */
   consentStage?: PublicAuditPublishedConsentStageV2;
   /** Nota V3 (T5b). Ausente o apagada, el resultado no cambia. */
   scoreV3?: PublicAuditScoreV3PublicationOption;
+  /** INC56: causa de una búsqueda del control de rechazo concluida sin localizarlo. */
+  rejectSearchLimitation?: PublicAuditV2RejectSearchLimitation;
   /** Señal interna de la etapa de ausencia (spec T5c). No se publica. */
   nonExemptCookiesBeforeChoice?: boolean | null;
 };
@@ -45,11 +50,14 @@ export function assembleIncompleteProcessorResultV2(input: PublicAuditIncomplete
     ...(measurement.transportHttpHomepage === undefined ? {} : { transportHttpHomepage: measurement.transportHttpHomepage }),
     ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
     ...(consentObservationCause === null ? {} : { consentObservationCause }),
+    ...(input.rejectAmbiguityLimitation === undefined ? {} : { rejectAmbiguityLimitation: input.rejectAmbiguityLimitation }),
     ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
+    ...(input.rejectSearchLimitation === undefined ? {} : { rejectSearchLimitation: input.rejectSearchLimitation }),
     ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
   });
   return {
-    outcome: "incomplete",
+    // El estado del run decide el resultado: `complete` cuando la observación esencial está completa (Luna informativa).
+    outcome: run.status === "complete" ? "ready_for_persistence" : "incomplete",
     analysisId: measurement.analysisId,
     runId: measurement.runId,
     requestId: measurement.requestId,

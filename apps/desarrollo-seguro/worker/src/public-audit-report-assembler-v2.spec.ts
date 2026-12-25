@@ -11,7 +11,7 @@ import { assemblePublicAuditReportV2, type PublicAuditReportAssemblerV2Input } f
 const REPORT_ID = "123e4567-e89b-42d3-a456-426614174300";
 
 /** A run whose consent phases were never reached: baseline observed, everything after it incomplete. */
-function incompleteRun() {
+function incompleteRun(luna: "skipped" | "failed" = "failed") {
   const fixture = publicAuditV2PersistenceFixture({ hostname: "example.org" });
   const captureFacts = structuredClone(fixture.captureFacts) as ReturnType<typeof parsePublicAuditCaptureDeterministicFactsV2>;
   const unreached = "capture_observation_incomplete" as const;
@@ -40,7 +40,11 @@ function incompleteRun() {
     lunaModelVersion: null,
     stages: [
       stage("target_resolution", true), stage("navigation", true), stage("capture", false), stage("consent", false),
-      stage("deterministic_checks", true), stage("luna_analysis", false), stage("persistence", true),
+      stage("deterministic_checks", true),
+      luna === "skipped"
+        ? { stage: "luna_analysis", state: "skipped", causeCode: "assisted_analysis_not_available" }
+        : stage("luna_analysis", false),
+      stage("persistence", true),
     ],
     consentStates: { before_consent: "observed", rejected: "unavailable", accepted: "unavailable", withdrawn: "unavailable" },
     coverage: {
@@ -52,8 +56,8 @@ function incompleteRun() {
   return { run, facts };
 }
 
-function input(): PublicAuditReportAssemblerV2Input {
-  const { run, facts } = incompleteRun();
+function input(luna: "skipped" | "failed" = "failed"): PublicAuditReportAssemblerV2Input {
+  const { run, facts } = incompleteRun(luna);
   return {
     reportId: REPORT_ID,
     run,
@@ -102,6 +106,41 @@ describe("assemblePublicAuditReportV2", () => {
 
     expect(published).toEqual(transparencyMeasurement);
     expect(rest).toEqual(without);
+  });
+
+  it("gives an omitted Luna its own skipped diagnostic instead of a failed assessment", () => {
+    const report = assemblePublicAuditReportV2(input("skipped"), createPublicAuditCausalValidationV1());
+
+    expect(report.diagnostics.diagnostics).toContainEqual({
+      stage: "luna_analysis", code: "assisted_analysis_not_available", effect: "stage_skipped",
+    });
+    expect(report.diagnostics.diagnostics).not.toContainEqual({
+      stage: "luna_analysis", code: "assessment_incomplete", effect: "stage_failed",
+    });
+    // La omisión de Luna no oculta fallos reales de otras etapas.
+    expect(report.diagnostics.diagnostics).toContainEqual({
+      stage: "capture", code: "assessment_incomplete", effect: "stage_failed",
+    });
+  });
+
+  it("keeps reporting a real Luna failure as a failed stage, never as skipped", () => {
+    const report = assemblePublicAuditReportV2(input("failed"), createPublicAuditCausalValidationV1());
+
+    expect(report.diagnostics.diagnostics).toContainEqual({
+      stage: "luna_analysis", code: "assessment_incomplete", effect: "stage_failed",
+    });
+    expect(report.diagnostics.diagnostics.some(({ effect }) => effect === "stage_skipped")).toBe(false);
+  });
+
+  it("keeps reporting a skipped stage without the Luna skip cause as a failed assessment", () => {
+    const base = input("skipped");
+    const run = { ...base.run, stages: base.run.stages.map((item) =>
+      item.stage === "capture" ? { stage: "capture", state: "skipped", causeCode: "not_run" } : item) };
+    const report = assemblePublicAuditReportV2({ ...base, run } as PublicAuditReportAssemblerV2Input,
+      createPublicAuditCausalValidationV1());
+
+    expect(report.diagnostics.diagnostics).toContainEqual({ stage: "capture", code: "assessment_incomplete", effect: "stage_failed" });
+    expect(report.diagnostics.diagnostics.some(({ effect, stage }) => effect === "stage_skipped" && stage === "capture")).toBe(false);
   });
 
   it("rejects a report id equal to the run id and unexpected input keys", () => {

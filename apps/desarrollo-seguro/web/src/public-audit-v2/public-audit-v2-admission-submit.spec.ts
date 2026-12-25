@@ -13,6 +13,12 @@ describe("submitAnalysisRequest", () => {
     expect(requestAnalysis).toHaveBeenCalledWith("example.org");
   });
 
+  it("marks the link when the API returns an already finished report", async () => {
+    const requestAnalysis = vi.fn().mockResolvedValue({ hostname: "example.org", jobId: JOB, state: "complete" });
+    await expect(submitAnalysisRequest({ requestAnalysis }, "example.org"))
+      .resolves.toEqual({ ok: true, href: `/app/v2/?audit-job=${JOB}&audit-host=example.org&audit-reused=1` });
+  });
+
   it("reports an admission failure with a safe message", async () => {
     const requestAnalysis = vi.fn().mockRejectedValue(new PublicAuditV2AdmissionApiError("capacity", 503));
     await expect(submitAnalysisRequest({ requestAnalysis }, "example.org")).resolves.toEqual({
@@ -22,6 +28,13 @@ describe("submitAnalysisRequest", () => {
 });
 
 describe("describeAdmissionError", () => {
+  it("explains plainly that the origin has analyses in progress, without promising minutes", () => {
+    expect(describeAdmissionError(new PublicAuditV2AdmissionApiError("too_many_pending", 429, undefined, 4)))
+      .toBe("Ya tienes 4 análisis en marcha. Podrás pedir otro cuando termine uno de ellos.");
+    expect(describeAdmissionError(new PublicAuditV2AdmissionApiError("too_many_pending", 429)))
+      .toBe("Ya tienes varios análisis en marcha. Podrás pedir otro cuando termine uno de ellos.");
+  });
+
   it("never echoes unknown error content", () => {
     expect(describeAdmissionError(new Error("secret stack"))).toBe("No se pudo solicitar el análisis. Inténtalo de nuevo.");
     expect(describeAdmissionError(new PublicAuditV2AdmissionApiError("unavailable", 404))).toBe("El análisis V2 todavía no está disponible.");

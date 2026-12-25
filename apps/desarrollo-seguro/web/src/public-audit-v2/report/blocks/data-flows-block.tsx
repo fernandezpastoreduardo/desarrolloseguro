@@ -48,7 +48,13 @@ function Attributions({ flow }: { flow: DataFlowRow }) {
 /** Bloque «Datos y destinatarios»: conexiones del navegador y a quién llegan; la evidencia pública va en el detalle técnico. */
 export function DataFlowsBlock({ report }: { report: Report }) {
   const model = buildDataFlowsModel(report);
-  const rows = [...model.flows.map(flowRow), ...attributionRows(model)];
+  const connections = (model.thirdPartyConnections ?? []).map((connection): CheckRow => ({
+    id: connection.id,
+    label: <>El navegador hizo una petición a <span className="ds-data-flows__host">{connection.hostname}</span>.</>,
+    detail: connection.phase,
+    state: "measured",
+  }));
+  const rows = [...model.flows.map(flowRow), ...connections, ...attributionRows(model)];
   return (
     <ReportBlock
       id={DATA_FLOWS_COPY.id}
@@ -69,8 +75,8 @@ export function DataFlowsBlock({ report }: { report: Report }) {
       )}
     >
       <p>{DATA_FLOWS_COPY.recipientDefinition}</p>
-      <p className="ds-data-flows__muted">{model.observationLabel}</p>
-      {rows.length === 0 ? <p>{DATA_FLOWS_COPY.noFlows}</p> : <CheckRowList rows={rows} label="Conexiones y destinatarios" />}
+      {model.observationLabel === "" ? null : <p className="ds-data-flows__muted">{model.observationLabel}</p>}
+      {rows.length === 0 ? (model.thirdPartyConnections === null ? <p>{DATA_FLOWS_COPY.noFlows}</p> : null) : <CheckRowList rows={rows} label="Conexiones y destinatarios" />}
       {model.flows.length > 0 && <ul className="ds-data-flows__destinations" aria-label="Atribuciones verificadas por destino">
         {model.flows.map((flow) => <Attributions key={flow.id} flow={flow} />)}
       </ul>}

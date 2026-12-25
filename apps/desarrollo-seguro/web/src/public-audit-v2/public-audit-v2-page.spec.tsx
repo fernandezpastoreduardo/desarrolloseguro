@@ -71,7 +71,7 @@ describe("public audit V2 entry", () => {
     api.loadReport.mockRejectedValue(new PublicAuditV2ReadApiError("http_error", 404));
     const admissionApi = { requestAnalysis: vi.fn(), loadJob: vi.fn().mockResolvedValue({ jobId, hostname: "example.org", state: "incomplete", reportId: REPORT_ID, queuedAt: "2026-12-15T10:00:00.000Z", startedAt: null, finishedAt: "2026-12-15T10:01:00.000Z", progress: null, errorCode: null }) };
     render(<PublicAuditV2Page api={api} admissionApi={admissionApi} />);
-    expect(await screen.findByRole("alert", undefined, ASYNC_WAIT)).toHaveTextContent("No se encontró el informe solicitado.");
+    expect(await screen.findByRole("alert", undefined, ASYNC_WAIT)).toHaveTextContent("No se encontró el informe solicitado. Comprueba el enlace o consulta el historial del dominio.");
     expect(screen.queryByText(/El análisis ha terminado/u)).not.toBeInTheDocument();
   });
 
@@ -83,8 +83,8 @@ describe("public audit V2 entry", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Mira qué hace una web con tus datos" })).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Pasos del análisis" }).querySelectorAll("li")).toHaveLength(3);
     expect(screen.queryByRole("link", { name: "Consultar informes anteriores" })).not.toBeInTheDocument();
-    expect(screen.getByRole("main").querySelectorAll("a")).toHaveLength(0);
-    expect(screen.getByRole("checkbox", { name: /^Confirmo que soy titular/u })).not.toBeChecked();
+    expect([...screen.getByRole("main").querySelectorAll("a")].map((link) => link.textContent)).toEqual(["Condiciones de uso"]);
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Auditar" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Dominio", { exact: true })).not.toBeInTheDocument();
     expect(screen.queryByText(/V2|Análisis de esta sesión/u)).not.toBeInTheDocument();
@@ -191,6 +191,18 @@ describe("public audit V2 entry", () => {
       "href",
       "/app/v2/?audit-host=example.org",
     );
+  });
+
+  it("explains that a reused report is not a new analysis, and omits the notice otherwise", async () => {
+    window.history.replaceState({}, "", `/app/v2/?audit-report=${REPORT_ID}&audit-host=example.org&audit-reused=1`);
+    const reused = render(<PublicAuditV2Page api={createReadApi({ report: { reportId: REPORT_ID, hostname: "example.org" } })} />);
+    expect(await screen.findByText("Informe V2: example.org", undefined, ASYNC_WAIT)).toBeInTheDocument();
+    expect(screen.getByText("Este resultado corresponde a un informe ya existente. No se inicia un análisis nuevo con esta consulta.")).toBeInTheDocument();
+    reused.unmount();
+    window.history.replaceState({}, "", `/app/v2/?audit-report=${REPORT_ID}&audit-host=example.org`);
+    render(<PublicAuditV2Page api={createReadApi({ report: { reportId: REPORT_ID, hostname: "example.org" } })} />);
+    expect(await screen.findByText("Informe V2: example.org", undefined, ASYNC_WAIT)).toBeInTheDocument();
+    expect(screen.queryByText(/informe ya existente/u)).not.toBeInTheDocument();
   });
 
   it("rejects malformed report identifiers without making a request", async () => {

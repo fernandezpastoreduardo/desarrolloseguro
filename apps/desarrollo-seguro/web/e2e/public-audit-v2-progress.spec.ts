@@ -113,13 +113,14 @@ test("is reachable with the keyboard and respects reduced motion", async ({ page
   await page.goto(PROGRESS_URL);
   const retry = page.getByRole("button", { name: "Reintentar" });
   await expect(retry).toBeVisible();
-  await page.getByRole("checkbox", { name: /^Confirmo que soy titular/u }).focus();
-  await page.keyboard.press("Tab");
+  await retry.focus();
   await expect(retry).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Solicitar de nuevo" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Consultar historial" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Condiciones de uso" })).toBeFocused();
 
   await serveJob(page, [running("capture", "started")]);
   await page.reload();
@@ -330,7 +331,6 @@ test.describe("failed analysis view", () => {
       await route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({ jobId: NEW_JOB, hostname: HOST, targetUrl: `https://${HOST}/`, state: "queued" }) });
     });
     await page.goto(PROGRESS_URL);
-    await page.getByRole("checkbox", { name: /^Confirmo que soy titular/u }).check();
     await page.getByRole("button", { name: "Reintentar" }).click();
     await expect(page).toHaveURL(`/app/v2/?audit-job=${NEW_JOB}&audit-host=${HOST}`);
     expect(posts).toHaveLength(1);
@@ -340,7 +340,6 @@ test.describe("failed analysis view", () => {
     await serveJob(page, [FAILED()]);
     await page.route(ANALYSIS_REQUESTS, (route) => route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: "rate_limited" }) }));
     await page.goto(PROGRESS_URL);
-    await page.getByRole("checkbox", { name: /^Confirmo que soy titular/u }).check();
     await page.getByRole("button", { name: "Reintentar" }).click();
     await expect(page.getByRole("alert")).toContainText("Has hecho demasiadas solicitudes");
     await expect(page.getByRole("button", { name: "Reintentar" })).toBeVisible();

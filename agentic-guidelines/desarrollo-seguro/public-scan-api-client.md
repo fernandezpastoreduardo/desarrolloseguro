@@ -13,7 +13,7 @@ el componente hasta una extracción separada.
 - GET de estado para una URL exacta.
 - GET de estado de un trabajo activo por `jobId`.
 - GET de historial por hostname.
-- POST de solicitud autorizada con `{ authorized: true, targetUrl }`.
+- POST de solicitud de análisis con `{ targetUrl }`.
 - Validar las respuestas con los esquemas compartidos del portal y propagar fallos
   tipados que no expongan cuerpos, URLs ni datos libres del servidor.
 - Permitir inyectar `fetch` para probar método, URL, opciones y respuestas. La

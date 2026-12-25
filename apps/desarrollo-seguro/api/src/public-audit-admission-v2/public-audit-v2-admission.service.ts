@@ -22,7 +22,7 @@ const STORAGE_UNAVAILABLE = "development_security_unavailable";
 export type PublicAuditV2AnalysisRequest = {
   hostname: string;
   targetUrl: string;
-  state: "queued" | "running";
+  state: "queued" | "running" | "complete" | "incomplete";
   jobId: string;
 };
 
@@ -35,7 +35,7 @@ export class PublicAuditV2AdmissionService {
 
   async requestAnalysis(hostInput: unknown, body: unknown): Promise<PublicAuditV2AnalysisRequest> {
     const hostname = normalizeRequestHostname(hostInput);
-    if (!isAuthorizedRequest(body)) throw new BadRequestException("analysis_authorization_required");
+    if (!isAnalysisRequestBody(body)) throw new BadRequestException("analysis_authorization_required");
     const targetUrl = validatePublicAuditV2TargetUrl(body.targetUrl, hostname);
     try {
       const admission = await this.queue.enqueue(hostname, targetUrl);
@@ -94,7 +94,11 @@ function normalizeRequestHostname(input: unknown): string {
   }
 }
 
-function isAuthorizedRequest(input: unknown): input is { authorized: true; targetUrl: unknown } {
-  return typeof input === "object" && input !== null && !Array.isArray(input) &&
-    Object.keys(input).length === 2 && "targetUrl" in input && (input as { authorized?: unknown }).authorized === true;
+/**
+ * Cuerpo: `targetUrl`. La confirmación `authorized: true` de clientes anteriores se acepta y no se exige; cualquier
+ * otro valor o campo se rechaza.
+ */
+function isAnalysisRequestBody(input: unknown): input is { targetUrl: unknown } {
+  return typeof input === "object" && input !== null && !Array.isArray(input) && "targetUrl" in input &&
+    Object.entries(input).every(([key, value]) => key === "targetUrl" || (key === "authorized" && value === true));
 }

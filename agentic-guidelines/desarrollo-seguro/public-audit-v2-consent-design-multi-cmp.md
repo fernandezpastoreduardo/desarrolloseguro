@@ -381,3 +381,19 @@ Pendientes tras el dictamen #5:
    (por ejemplo, qué pares de orden se prueban). Bloquea la extensión del escenario 4 a más de dos controles (tarea 3).
 3. **Valor del presupuesto de observación.** La spec no fija cuántas sesiones o qué tiempo total se considera presupuesto suficiente. Sin
    ese valor, no se puede decidir si B→A se ejecuta o queda «no evaluado» (tarea 3).
+
+## Estado de implementación (CUB2, 2026-12-25)
+
+- **Detalle de ambigüedad (implementado tras la bandera de diagnóstico, sin efecto en la nota).** El paso de rechazo
+  devuelve, con `control_ambiguous`, un detalle cerrado: número de candidatos, de mecanismos, por mecanismo, roles,
+  cuadrantes, ocultos y criterio que empata. No incluye textos, identificadores DOM ni claves de mecanismo.
+- **Limitación medida.** En laboratorio (cubbe.es), la captura de rechazo no asigna `mechanismKey` y no mide visibilidad
+  de botones: todos los candidatos caen en un mecanismo por defecto y los ocultos cuentan igual.
+- **Bandera `DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED` (apagada por defecto, no se enciende en ningún despliegue).**
+  Destinada a medir visibilidad de botones y asignar `mechanismKey`. Pendiente de implementar: sin ella encendida el
+  comportamiento no cambia.
+- **Regla de desambiguación «un único visible no cubierto; si no, No concluyente sin pulsar y sin perder before_consent».**
+  No codificada. Se decidirá con datos de laboratorio.
+- **Rama aceptar y retirar.** No se ejecuta en la canalización V2; ver `wanna-bes.md`.
+
+**Activación (2026-12-25, autorizada por el usuario; LOTE4B):** `DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED` queda `true` por defecto en `compose.production.yaml` (coordinador y worker). Sustituye lo dicho sobre no encenderla en ningún despliegue. En código sigue apagada.

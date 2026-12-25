@@ -1,6 +1,8 @@
 import type { PublicAuditReport } from "../report-block.js";
 import { formatAuditDate, getCauseLabel, getStageLabel, getTimelineStateLabel } from "../public-audit-report-copy.js";
 import { selectNavigationEvents, type NavigationEventRow } from "./method-navigation-model.js";
+import { stageCauseCode } from "./stage-cause.js";
+import { selectTwoStorageFactsNote } from "./two-storage-facts.js";
 
 export type MethodModel = {
   interval: string;
@@ -10,6 +12,8 @@ export type MethodModel = {
   versions: Array<{ name: string; value: string }>;
   /** Solo si el informe publica la fila de Luna (`visualRecognitionMeasurements`); si no, `null` y no se pinta nada. */
   visualRecognition: { criteriaVersion: string } | null;
+  /** Explicación de las dos restas por almacenamiento; `null` si el informe no acredita ambos hechos. */
+  twoStorageFactsNote: string | null;
 };
 
 /** Presentador puro del método: cronología, redirecciones, navegaciones y versiones de reglas y rúbrica. */
@@ -33,7 +37,7 @@ export function selectMethod(report: PublicAuditReport): MethodModel {
       label: getStageLabel(item.stage),
       state: item.state,
       stateLabel: getTimelineStateLabel(item.state),
-      cause: getCauseLabel(item.causeCode),
+      cause: getCauseLabel(stageCauseCode(item)),
       time: item.startedAt && item.completedAt ? `De ${formatAuditDate(item.startedAt)} a ${formatAuditDate(item.completedAt)}` : null,
     })),
     redirects: report.redirectChain.map((redirect, index) => ({
@@ -43,6 +47,7 @@ export function selectMethod(report: PublicAuditReport): MethodModel {
     navigation: selectNavigationEvents(report),
     versions,
     visualRecognition: selectVisualRecognition(report),
+    twoStorageFactsNote: selectTwoStorageFactsNote(report),
   };
 }
 

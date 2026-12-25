@@ -562,10 +562,10 @@ function parseProcessorResult(input: unknown, claim: PublicAuditJobClaimV2): Pub
   if (input.outcome === "ready_for_persistence" || input.outcome === "incomplete") {
     const hasDiagnostic = Object.hasOwn(input, "browserDiagnostic");
     const hasConsentDiagnosis = Object.hasOwn(input, "consentDiagnosis");
-    const diagnosticValid = !hasDiagnostic || (input.outcome === "incomplete" &&
-      readPublicAuditV2BrowserDiagnostic(input.browserDiagnostic) !== null);
-    const consentDiagnosisValid = !hasConsentDiagnosis || (input.outcome === "incomplete" &&
-      readPublicAuditV2ConsentDiagnosis(input.consentDiagnosis) !== null);
+    // Los dos diagnósticos son internos y acompañan a cualquier resultado: un informe `complete` también los lleva, por
+    // ejemplo `after_reject_control_not_found` en un sitio sin opción de rechazo. Solo se exige su forma cerrada.
+    const diagnosticValid = !hasDiagnostic || readPublicAuditV2BrowserDiagnostic(input.browserDiagnostic) !== null;
+    const consentDiagnosisValid = !hasConsentDiagnosis || readPublicAuditV2ConsentDiagnosis(input.consentDiagnosis) !== null;
     if (!diagnosticValid || !consentDiagnosisValid) return null;
     const optionalKeys = [...(hasDiagnostic ? ["browserDiagnostic"] : []), ...(hasConsentDiagnosis ? ["consentDiagnosis"] : [])];
     if (!exactKeys(input, ["outcome", "analysisId", "runId", "requestId", "reportId", "run", "captureFacts", "report",

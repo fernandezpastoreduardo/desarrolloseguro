@@ -21,6 +21,7 @@ const PRIVATE_IPV4_RANGES: readonly (readonly [Ipv4Octets, number])[] = [
   [[172, 16, 0, 0], 12], // privado (RFC 1918)
   [[192, 0, 0, 0], 24], // asignaciones de protocolo IETF
   [[192, 0, 2, 0], 24], // documentación (TEST-NET-1)
+  [[192, 88, 99, 0], 24], // anycast de retransmisión 6to4 (RFC 7526)
   [[192, 168, 0, 0], 16], // privado (RFC 1918)
   [[198, 18, 0, 0], 15], // pruebas de benchmark
   [[198, 51, 100, 0], 24], // documentación (TEST-NET-2)
@@ -63,7 +64,10 @@ export function isNonPublicIpv6(address: string): boolean {
   }
   if (first === 0x0100 && groups[1] === 0 && groups[2] === 0 && groups[3] === 0) return true; // 100::/64 (descarte, RFC 6666)
   if (first === 0x2001 && groups[1] === 0) return isTeredoNonPublic(groups); // 2001::/32 (Teredo): servidor y cliente
-  return false;
+  // Lista de admitidos, como en pinned-dns-lookup: solo 2000::/3 (unicast global) menos sus bloques especiales.
+  if ((first & 0xe000) !== 0x2000) return true;
+  if (first === 0x2001 && groups[1] < 0x0200) return true; // 2001::/23 (asignaciones de protocolo IETF)
+  return first === 0x3fff && groups[1] < 0x1000; // 3fff::/20 (documentación)
 }
 
 /** Teredo (2001:0000::/32): el servidor ocupa los grupos 2-3 y el cliente va ofuscado (XOR 0xffff) en los grupos 6-7. */

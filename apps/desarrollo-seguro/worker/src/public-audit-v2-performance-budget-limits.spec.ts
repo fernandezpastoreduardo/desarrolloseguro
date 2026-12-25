@@ -6,14 +6,18 @@ import {
 import { PublicAuditV2PerformanceBudgetInputError } from "./public-audit-v2-performance-budget-types.js";
 
 describe("valores por defecto de P6", () => {
-  it("fija 500 peticiones, 24 MiB y 60 s por perfil, y 1.000 peticiones y 48 MiB para la etapa", () => {
+  it("fija 500 peticiones, 24 MiB y 65 s por perfil, y 1.000 peticiones y 48 MiB para la etapa", () => {
     expect(PERFORMANCE_BUDGET_DEFAULT_LIMITS).toEqual({
       profileMaxRequests: 500,
       profileMaxReceivedBytes: 24 * 1024 * 1024,
-      profileMaxElapsedMs: 60_000,
+      profileMaxElapsedMs: 65_000,
       stageMaxRequests: 1_000,
       stageMaxReceivedBytes: 48 * 1024 * 1024,
     });
+  });
+
+  it("el tiempo por perfil cubre la carga más lenta medida en laboratorio (58,43 s) más la ventana de 5 s", () => {
+    expect(PERFORMANCE_BUDGET_DEFAULT_LIMITS.profileMaxElapsedMs).toBeGreaterThanOrEqual(58_430 + 5_000);
   });
 
   it("no puede modificarse", () => {

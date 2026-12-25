@@ -32,7 +32,7 @@ const INPUT_KEYS = [
 ];
 /** Campos opcionales de la entrada: ausentes, el informe no cambia. */
 const OPTIONAL_INPUT_KEYS = [
-  "legitimateInterestOptions", "performanceMeasurements", "consentStage", "scoreV3", "nonExemptCookiesBeforeChoice",
+  "legitimateInterestOptions", "performanceMeasurements", "consentStage", "scoreV3", "nonExemptCookiesBeforeChoice", "afterRejectObserved",
   "transparencyMeasurement",
 ];
 
@@ -59,6 +59,8 @@ export type PublicAuditReportComposerV2Input = {
   scoreV3?: PublicAuditScoreV3PublicationOption;
   /** Señal interna de la etapa de ausencia (spec T5c). No se publica en el informe. */
   nonExemptCookiesBeforeChoice?: boolean | null;
+  /** La observación posterior al rechazo se obtuvo. Ausente o `false`: los controles posteriores no se evaluaron. */
+  afterRejectObserved?: boolean;
 };
 
 export type PublicAuditReportComposerV2Result = {
@@ -148,6 +150,7 @@ function scoreV3OptionFor(
       ...(input.performanceMeasurements === undefined ? {} : { performanceMeasurements: input.performanceMeasurements }),
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage.status }),
       ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
+      ...(input.afterRejectObserved === undefined ? {} : { afterRejectObserved: input.afterRejectObserved }),
     }),
   };
 }

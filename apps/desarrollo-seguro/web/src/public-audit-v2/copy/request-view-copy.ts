@@ -6,18 +6,8 @@ export const REQUEST_VIEW_COPY = {
   title: "Mira qué hace una web con tus datos",
   lead: "Dinos el dominio y lo visitamos como lo haría cualquier persona. Te contamos qué hemos podido comprobar y qué no.",
   submit: "Auditar",
-  submitNotice: "Al pulsar «Auditar», visitaremos la web como lo haría cualquier persona y prepararemos un informe.",
   stepsHeading: "Qué pasa al solicitarlo",
   stepsLabel: "Pasos del análisis",
-} as const;
-
-/**
- * Confirmación obligatoria para pedir un análisis (entrada y «Reintentar»). `label` es literal aprobado por el
- * abogado (dictamen 37, punto 5) y `missing` también (dictamen 38, punto 8): no se modifican.
- */
-export const AUTHORIZATION_COPY = {
-  label: "Confirmo que soy titular del sitio o que tengo autorización para solicitar este análisis y acepto que DesarrolloSeguro realice una observación automatizada del dominio indicado.",
-  missing: "Debes confirmar que eres titular del sitio o que tienes autorización para solicitar este análisis. El análisis no se iniciará hasta que confirmes esta autorización.",
 } as const;
 
 /** Errores de la entrada, por causa (textos a comprobar, ENT-2 a ENT-7). «%» y reservados usan los aprobados de core. */

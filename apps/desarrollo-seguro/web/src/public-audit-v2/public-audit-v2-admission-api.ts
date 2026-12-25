@@ -16,7 +16,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const MAX_BYTES = 8 * 1024;
 const RETRY_AFTER_SECONDS = /^[1-9]\d{0,3}$/u;
 const MAX_RETRY_AFTER_SECONDS = 3_600;
+const MAX_QUEUE_AHEAD = 1_000;
 
+const ADMITTED_STATES = ["queued", "running", "complete", "incomplete"] as const;
 export const PUBLIC_AUDIT_V2_JOB_STATES = ["queued", "running", "complete", "incomplete", "failed"] as const;
 /** Fases en el orden real de ejecución del motor: una única fuente, la de core. */
 export const PUBLIC_AUDIT_V2_STAGES = PUBLIC_AUDIT_V2_PROGRESS_STAGES;
@@ -39,11 +41,14 @@ export type PublicAuditV2Job = {
   /** Categoría cerrada del fallo; ausente o nula fuera de `failed` y en fallos anteriores a la categoría. */
   failureCategory: PublicAuditV2FailureCategory | null;
   reportId: string | null;
+  /** Análisis por delante, solo con estado en cola y si la API lo informa (aditivo); nunca qué dominios. */
+  queueAhead?: number | null;
 };
-export type PublicAuditV2Admitted = { hostname: string; jobId: string; state: "queued" | "running" };
+// complete/incomplete: informe de hace menos de 10 min; la API devuelve ese trabajo (FLW2-T6).
+export type PublicAuditV2Admitted = { hostname: string; jobId: string; state: "queued" | "running" | "complete" | "incomplete" };
 
 export type PublicAuditV2AdmissionErrorCode =
-  | "invalid_input" | "hostname_percent_encoding" | "hostname_reserved_suffix" | "unavailable" | "capacity" | "domain_unavailable" | "rate_limited" | "http_error" | "invalid_response";
+  | "invalid_input" | "hostname_percent_encoding" | "hostname_reserved_suffix" | "unavailable" | "capacity" | "domain_unavailable" | "rate_limited" | "too_many_pending" | "http_error" | "invalid_response";
 
 export class PublicAuditV2AdmissionApiError extends Error {
   constructor(
@@ -51,6 +56,8 @@ export class PublicAuditV2AdmissionApiError extends Error {
     readonly status?: number,
     /** Segundos de `Retry-After` en un 429; ausente si la cabecera falta o no es un entero de 1 a 3600. */
     readonly retryAfterSeconds?: number,
+    /** Análisis que el origen tiene en cola o en curso, en un 429 `too_many_pending_analyses`. */
+    readonly pending?: number,
   ) {
     super(code);
     this.name = "PublicAuditV2AdmissionApiError";
@@ -70,14 +77,16 @@ export function createPublicAuditV2AdmissionApi(fetchImpl: typeof fetch = (...ar
 
   async function failFrom(response: Response): Promise<never> {
     let message = "";
+    let pending: number | undefined;
     try {
       const body = await readBoundedJson(response, MAX_BYTES);
       if (isRecord(body) && typeof body.message === "string") message = body.message;
+      if (isRecord(body) && typeof body.pending === "number" && Number.isInteger(body.pending) && body.pending > 0 && body.pending <= 100) pending = body.pending;
     } catch {
       // The status alone is enough to classify the failure.
     }
     const retryAfter = response.status === 429 ? readRetryAfter(response.headers) : undefined;
-    throw new PublicAuditV2AdmissionApiError(classify(response.status, message), response.status, retryAfter);
+    throw new PublicAuditV2AdmissionApiError(classify(response.status, message), response.status, retryAfter, pending);
   }
 
   return {
@@ -86,8 +95,7 @@ export function createPublicAuditV2AdmissionApi(fetchImpl: typeof fetch = (...ar
       const response = await send(`${API_ROOT}/domains/${encodeURIComponent(hostname)}/analysis-requests`, {
         method: "POST",
         headers: { Accept: "application/json", "Content-Type": "application/json" },
-        // La API exige `authorized: true`; quien llama solo lo hace con la casilla de autorización marcada.
-        body: JSON.stringify({ authorized: true, targetUrl: `https://${hostname}/` }),
+        body: JSON.stringify({ targetUrl: `https://${hostname}/` }),
       });
       if (!response.ok) return failFrom(response);
       try {
@@ -118,7 +126,7 @@ export const publicAuditV2AdmissionApi = createPublicAuditV2AdmissionApi();
 
 function classify(status: number, message: string): PublicAuditV2AdmissionErrorCode {
   if (status === 404) return "unavailable";
-  if (status === 429) return "rate_limited";
+  if (status === 429) return message === "too_many_pending_analyses" ? "too_many_pending" : "rate_limited";
   if (status === 409) return "domain_unavailable";
   if (status === 503 && message === "public_audit_v2_capacity_reached") return "capacity";
   if (status === 400) return "invalid_input";
@@ -134,14 +142,16 @@ function readRetryAfter(headers: Headers): number | undefined {
 function parseAdmitted(input: unknown, hostname: string): PublicAuditV2Admitted {
   if (!isRecord(input) || !hasExactKeys(input, ["hostname", "targetUrl", "state", "jobId"]) ||
       input.hostname !== hostname || input.targetUrl !== `https://${hostname}/` ||
-      (input.state !== "queued" && input.state !== "running") ||
+      !oneOf(ADMITTED_STATES, input.state) ||
       typeof input.jobId !== "string" || !UUID.test(input.jobId)) invalid();
   return { hostname, jobId: input.jobId.toLowerCase(), state: input.state };
 }
 
 function parseJob(input: unknown, hostname: string, jobId: string): PublicAuditV2Job {
   const keys = ["jobId", "hostname", "state", "queuedAt", "startedAt", "finishedAt", "progress", "errorCode", "reportId"];
-  if (!isRecord(input) || !hasExactKeys(input, Object.hasOwn(input, "failureCategory") ? [...keys, "failureCategory"] : keys) ||
+  if (isRecord(input) && Object.hasOwn(input, "failureCategory")) keys.push("failureCategory");
+  if (isRecord(input) && Object.hasOwn(input, "queueAhead")) keys.push("queueAhead");
+  if (!isRecord(input) || !hasExactKeys(input, keys) ||
       input.hostname !== hostname || typeof input.jobId !== "string" || input.jobId.toLowerCase() !== jobId ||
       !oneOf(PUBLIC_AUDIT_V2_JOB_STATES, input.state)) invalid();
   const state = input.state;
@@ -150,6 +160,8 @@ function parseJob(input: unknown, hostname: string, jobId: string): PublicAuditV
   const failureCategory = input.failureCategory === undefined || input.failureCategory === null ? null
     : oneOf(PUBLIC_AUDIT_V2_FAILURE_CATEGORIES, input.failureCategory) ? input.failureCategory : invalid();
   const reportId = input.reportId === null ? null : typeof input.reportId === "string" && UUID.test(input.reportId) ? input.reportId.toLowerCase() : invalid();
+  const queueAhead = input.queueAhead === undefined || input.queueAhead === null ? null : parseQueueAhead(input.queueAhead);
+  if (queueAhead !== null && state !== "queued") invalid();
   const finished = state === "complete" || state === "incomplete" || state === "failed";
   if ((state === "complete" || state === "incomplete") !== (reportId !== null) ||
       (state === "failed") !== (errorCode !== null) ||
@@ -157,11 +169,16 @@ function parseJob(input: unknown, hostname: string, jobId: string): PublicAuditV
       finished !== (input.finishedAt !== null) ||
       (failureCategory !== null && state !== "failed")) invalid();
   return {
-    jobId, hostname, state, progress, errorCode, failureCategory, reportId,
+    jobId, hostname, state, progress, errorCode, failureCategory, reportId, queueAhead,
     queuedAt: timestamp(input.queuedAt),
     startedAt: input.startedAt === null ? null : timestamp(input.startedAt),
     finishedAt: input.finishedAt === null ? null : timestamp(input.finishedAt),
   };
+}
+
+function parseQueueAhead(input: unknown): number {
+  if (typeof input !== "number" || !Number.isInteger(input) || input < 0 || input > MAX_QUEUE_AHEAD) invalid();
+  return input;
 }
 
 function parseProgress(input: unknown): NonNullable<PublicAuditV2Job["progress"]> {

@@ -93,3 +93,24 @@ describe("direcciones no públicas", () => {
     expect(isNonPublicIpv6("64:ff9b::8.8.8.8")).toBe(true);
   });
 });
+
+describe("IPv6 fuera del espacio público", () => {
+  // Se admite solo 2000::/3 (unicast global) menos sus bloques especiales: lo no asignado no es público.
+  it.each([
+    "fec0::1", // site-local (en desuso)
+    "::ffff:0:127.0.0.1", // IPv4-translated (SIIT)
+    "::ffff:0:a9fe:a9fe",
+    "5f00::1", // SRv6 SID
+    "4000::1", // sin asignar
+    "2001:2::1", // benchmark
+    "2001:10::1", // ORCHID
+    "3fff::1", // documentación
+  ])("clasifica la IPv6 %s como no pública", (address) => {
+    expect(isNonPublicIpv6(address)).toBe(true);
+  });
+
+  it("clasifica 192.88.99.0/24 (anycast de retransmisión 6to4) como no pública", () => {
+    expect(isNonPublicIpv4("192.88.99.1")).toBe(true);
+    expect(isNonPublicIpv4("192.88.100.1")).toBe(false);
+  });
+});

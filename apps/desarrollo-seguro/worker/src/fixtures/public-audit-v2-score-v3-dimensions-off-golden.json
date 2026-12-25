@@ -9,7 +9,7 @@
   "rubricVersion": "public-audit-rubric-v2",
   "presentationCatalogVersion": "public-audit-published-copy-v1",
   "summaryCode": "accredited_findings",
-  "status": "incomplete",
+  "status": "complete",
   "startedAt": "2026-12-16T10:00:01.000Z",
   "completedAt": "2026-12-16T10:00:04.000Z",
   "redirectChain": [],
@@ -28,9 +28,7 @@
     },
     {
       "stage": "capture",
-      "state": "incomplete",
-      "causeCode": "capture_observation_incomplete",
-      "diagnosticCode": "assessment_incomplete",
+      "state": "complete",
       "startedAt": "2026-12-16T10:00:01.000Z",
       "completedAt": "2026-12-16T10:00:04.000Z"
     },
@@ -49,7 +47,7 @@
     {
       "stage": "luna_analysis",
       "state": "skipped",
-      "causeCode": "capture_observation_incomplete",
+      "causeCode": "assisted_analysis_not_available",
       "diagnosticCode": "assessment_incomplete",
       "startedAt": "2026-12-16T10:00:01.000Z",
       "completedAt": "2026-12-16T10:00:04.000Z"
@@ -235,19 +233,21 @@
     "policyVersion": "public-audit-diagnostics-v1",
     "diagnostics": [
       {
-        "stage": "capture",
-        "code": "assessment_incomplete",
-        "effect": "stage_failed"
-      },
-      {
         "stage": "luna_analysis",
-        "code": "assessment_incomplete",
-        "effect": "stage_failed"
+        "code": "assisted_analysis_not_available",
+        "effect": "stage_skipped"
       }
     ],
-    "limitations": []
+    "limitations": [
+      {
+        "code": "accept_withdraw_not_executed_in_version",
+        "scope": "run"
+      }
+    ]
   },
-  "limitations": [],
+  "limitations": [
+    "accept_withdraw_not_executed_in_version"
+  ],
   "finalScheme": "https",
   "causalGroupingVersion": "public-audit-fact-grouping-v1",
   "navigationEventsVersion": "public-audit-navigation-events-v1",
@@ -318,7 +318,7 @@
         "phase": "accepted",
         "status": "unknown",
         "outcome": "inconclusive",
-        "causeCode": "capture_observation_incomplete",
+        "causeCode": "accept_withdraw_not_executed_in_version",
         "observedAt": null,
         "evidenceRefs": []
       },
@@ -329,7 +329,7 @@
         "phase": "withdrawn",
         "status": "unknown",
         "outcome": "inconclusive",
-        "causeCode": "capture_observation_incomplete",
+        "causeCode": "accept_withdraw_not_executed_in_version",
         "observedAt": null,
         "evidenceRefs": []
       },
@@ -365,7 +365,7 @@
         "phase": "accepted",
         "status": "unknown",
         "outcome": "inconclusive",
-        "causeCode": "capture_observation_incomplete",
+        "causeCode": "accept_withdraw_not_executed_in_version",
         "observedAt": null,
         "evidenceRefs": []
       },
@@ -376,7 +376,7 @@
         "phase": "withdrawn",
         "status": "unknown",
         "outcome": "inconclusive",
-        "causeCode": "capture_observation_incomplete",
+        "causeCode": "accept_withdraw_not_executed_in_version",
         "observedAt": null,
         "evidenceRefs": []
       },
@@ -412,7 +412,7 @@
         "phase": "accepted",
         "status": "unknown",
         "outcome": "inconclusive",
-        "causeCode": "capture_observation_incomplete",
+        "causeCode": "accept_withdraw_not_executed_in_version",
         "observedAt": null,
         "evidenceRefs": []
       },
@@ -423,7 +423,7 @@
         "phase": "withdrawn",
         "status": "unknown",
         "outcome": "inconclusive",
-        "causeCode": "capture_observation_incomplete",
+        "causeCode": "accept_withdraw_not_executed_in_version",
         "observedAt": null,
         "evidenceRefs": []
       },
@@ -459,7 +459,7 @@
         "phase": "accepted",
         "status": "unknown",
         "outcome": "inconclusive",
-        "causeCode": "capture_observation_incomplete",
+        "causeCode": "accept_withdraw_not_executed_in_version",
         "observedAt": null,
         "evidenceRefs": []
       },
@@ -470,7 +470,7 @@
         "phase": "withdrawn",
         "status": "unknown",
         "outcome": "inconclusive",
-        "causeCode": "capture_observation_incomplete",
+        "causeCode": "accept_withdraw_not_executed_in_version",
         "observedAt": null,
         "evidenceRefs": []
       }
@@ -612,8 +612,8 @@
     "unavailableReason": null,
     "appliedCap": null,
     "coverage": 90,
-    "completeness": "complete",
-    "provisional": false,
+    "completeness": "partial",
+    "provisional": true,
     "resolvedChecks": 4,
     "totalChecks": 5,
     "appliedCapFindingRef": null

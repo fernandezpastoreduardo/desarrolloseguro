@@ -1,5 +1,6 @@
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { normalizePublicAuditHostname } from "@desarrolloseguro/core/public-audit-hostname";
+import { REPORT_API_PATH, takeEarlyReportResponse } from "../spa-boot/early-report-request.js";
 import { loadPublicAuditReportChunk } from "./report/load-report-chunk.js";
 import { readBoundedJson } from "./public-audit-v2-bounded-json.js";
 import { hostnameInputErrorCode } from "./public-audit-v2-hostname-input.js";
@@ -36,10 +37,12 @@ export class PublicAuditV2ReadApiError extends Error {
 }
 
 export function createPublicAuditV2ReadApi(fetchImpl: typeof fetch = (...args) => globalThis.fetch(...args)) {
-  async function getJson(path: string, maxBytes: number): Promise<unknown> {
+  async function getJson(path: string, maxBytes: number, early: Promise<Response> | null = null): Promise<unknown> {
     let response: Response;
     try {
-      response = await fetchImpl(path, {
+      // Si la petición adelantada no llegó a tener respuesta (fallo de red), se pide de nuevo.
+      const earlyResponse = early === null ? null : await early.catch(() => null);
+      response = earlyResponse ?? await fetchImpl(path, {
         method: "GET",
         headers: { Accept: "application/json" },
         credentials: "omit",
@@ -83,9 +86,10 @@ export function createPublicAuditV2ReadApi(fetchImpl: typeof fetch = (...args) =
       const expectedHostname = expectedHostnameInput === undefined
         ? undefined
         : normalizeHostname(expectedHostnameInput);
+      const reportPath = `${REPORT_API_PATH}${encodeURIComponent(reportId)}`;
       // El validador vive en el paquete del informe: se pide a la vez que los datos.
       const [input, { parsePublicAuditPublicReportV2 }] = await Promise.all([
-        getJson(`${API_ROOT}/reports/${encodeURIComponent(reportId)}`, MAX_REPORT_BYTES),
+        getJson(reportPath, MAX_REPORT_BYTES, takeEarlyReportResponse(reportPath)),
         loadPublicAuditReportChunk(),
       ]);
       try {

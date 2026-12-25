@@ -86,7 +86,7 @@ describe("public scan API client", () => {
         headers: { Accept: "application/json", "Content-Type": "application/json" },
         credentials: "omit",
         cache: "no-store",
-        body: JSON.stringify({ authorized: true, targetUrl: TARGET_URL }),
+        body: JSON.stringify({ targetUrl: TARGET_URL }),
       },
     );
   });

@@ -147,13 +147,64 @@ describe("createPublicAuditV2RejectAfterObserve (dobles)", () => {
       return { status: "not_applied", causeCode: "consent_control_stale" };
     });
 
-    await expect(createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic)(contextOf(h))).resolves.toEqual({ status: "click_not_applied" });
+    await expect(createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic)(contextOf(h))).resolves.toEqual({ status: "click_not_applied", causeCode: "consent_control_stale" });
     expect(writeDiagnostic).toHaveBeenCalledWith({
       type: "public_audit_v2_reject_capture",
       stage: "before_verify",
       status: "failed",
       causeCode: "capture_protocol_failed",
       projectedNodes: 0,
+    });
+  });
+
+  it("B5: el diagnóstico de control no localizado registra solo recuentos, sin textos de la página", async () => {
+    const h = harness();
+    const writeDiagnostic = vi.fn();
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({
+      nodes: [{ role: "button", text: "Configurar", states: {} }, { role: "link", text: "Política", states: {} }, { role: "heading", text: "Cookies", states: {} }],
+    }));
+
+    await expect(createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic)(contextOf(h))).resolves.toEqual({ status: "control_not_found" });
+    expect(writeDiagnostic).toHaveBeenCalledTimes(1);
+    expect(writeDiagnostic).toHaveBeenCalledWith({
+      type: "public_audit_v2_reject_step",
+      outcome: "control_not_found",
+      causeCode: null,
+      projectedNodes: 3,
+      controlNodes: 2,
+    });
+    expect(JSON.stringify(writeDiagnostic.mock.calls)).not.toContain("Configurar");
+  });
+
+  it("B5: el diagnóstico de clic no aplicado conserva la causa de la acción", async () => {
+    const h = harness();
+    const writeDiagnostic = vi.fn();
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture());
+    vi.mocked(executePublicAuditConsentControlActionV1).mockResolvedValue({ status: "not_applied", causeCode: "consent_control_not_actionable" });
+
+    await expect(createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic)(contextOf(h))).resolves.toEqual({ status: "click_not_applied", causeCode: "consent_control_not_actionable" });
+    expect(writeDiagnostic).toHaveBeenCalledWith({
+      type: "public_audit_v2_reject_step",
+      outcome: "click_not_applied",
+      causeCode: "consent_control_not_actionable",
+      projectedNodes: 1,
+      controlNodes: 1,
+    });
+  });
+
+  it("B5: el diagnóstico de clic incierto conserva su causa", async () => {
+    const h = harness();
+    const writeDiagnostic = vi.fn();
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture());
+    vi.mocked(executePublicAuditConsentControlActionV1).mockResolvedValue({ status: "uncertain", causeCode: "consent_action_outcome_uncertain" });
+
+    await expect(createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic)(contextOf(h))).resolves.toEqual({ status: "click_uncertain", causeCode: "consent_action_outcome_uncertain" });
+    expect(writeDiagnostic).toHaveBeenCalledWith({
+      type: "public_audit_v2_reject_step",
+      outcome: "click_uncertain",
+      causeCode: "consent_action_outcome_uncertain",
+      projectedNodes: 1,
+      controlNodes: 1,
     });
   });
 
@@ -174,13 +225,42 @@ describe("createPublicAuditV2RejectAfterObserve (dobles)", () => {
     expect(h.browserContext.cookies).not.toHaveBeenCalled();
   });
 
+  it("INC56: si no se puede leer el árbol de candidatos sin rol la búsqueda falla, no concluye", async () => {
+    const h = harness();
+    h.session.send.mockRejectedValue(new Error("protocol"));
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({ nodes: [] }));
+
+    await expect(createPublicAuditV2RejectAfterObserve(undefined, vi.fn())(contextOf(h))).resolves.toEqual({ status: "capture_failed" });
+  });
+
+  it.each([
+    ["menciona cookies", async () => true],
+    ["no se puede leer", async () => { throw new Error("cross-origin"); }],
+  ])("INC56: un marco hijo que %s impide concluir la búsqueda", async (_case, evaluate) => {
+    const h = harness();
+    Object.assign(h.page, { frames: () => [{ parentFrame: () => ({}), isDetached: () => false, evaluate }] });
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({ nodes: [] }));
+    const writeDiagnostic = vi.fn();
+
+    await expect(createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic)(contextOf(h))).resolves.toEqual({ status: "capture_failed" });
+    expect(writeDiagnostic).toHaveBeenCalledWith(expect.objectContaining({ outcome: "search_inconclusive", causeCode: "child_frame_not_examined" }));
+  });
+
+  it("INC56: un marco hijo ajeno a las cookies no impide concluir", async () => {
+    const h = harness();
+    Object.assign(h.page, { frames: () => [{ parentFrame: () => ({}), isDetached: () => false, evaluate: async () => false }] });
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({ nodes: [] }));
+
+    await expect(createPublicAuditV2RejectAfterObserve(undefined, vi.fn())(contextOf(h))).resolves.toEqual({ status: "control_not_found" });
+  });
+
   it("devuelve control_ambiguous con dos controles de rechazo distintos", async () => {
     const h = harness();
     vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({
       nodes: [REJECT_NODE, { role: "button", text: "Solo necesarias", states: {} }],
     }));
 
-    await expect(createPublicAuditV2RejectAfterObserve()(contextOf(h))).resolves.toEqual({ status: "control_ambiguous" });
+    await expect(createPublicAuditV2RejectAfterObserve()(contextOf(h))).resolves.toMatchObject({ status: "control_ambiguous", ambiguity: { candidateCount: 2, mechanismCount: 1, perMechanismCounts: [2], tieReason: "multiple_candidates_same_mechanism" } });
     expect(executePublicAuditConsentControlActionV1).not.toHaveBeenCalled();
   });
 
@@ -210,7 +290,8 @@ describe("createPublicAuditV2RejectAfterObserve (dobles)", () => {
         : { status: "not_applied", causeCode: "consent_control_stale" },
     );
 
-    await expect(createPublicAuditV2RejectAfterObserve()(contextOf(h))).resolves.toEqual({ status: expected });
+    const causeCode = actionStatus === "uncertain" ? "consent_action_outcome_uncertain" : "consent_control_stale";
+    await expect(createPublicAuditV2RejectAfterObserve()(contextOf(h))).resolves.toEqual({ status: expected, causeCode });
     expect(h.browserContext.cookies).not.toHaveBeenCalled();
   });
 

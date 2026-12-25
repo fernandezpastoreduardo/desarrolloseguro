@@ -109,6 +109,34 @@ describe("public scan API over HTTP", () => {
     );
   });
 
+  it("refuses a form post, which another site could send from a visitor's browser", async () => {
+    app = await createTestApplication(undefined);
+    const response = await fetch(`${await app.getUrl()}/${API_PREFIX}/${ANALYSIS_REQUEST_PATH}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ targetUrl: TARGET_URL }).toString(),
+    });
+
+    expect(response.status).toBe(415);
+    expect(service.requestAnalysis).not.toHaveBeenCalled();
+  });
+
+  it("still rate limits analysis requests that carry no confirmation field", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: FROZEN_NOW });
+    app = await createTestApplication(undefined);
+    const url = `${await app.getUrl()}/${API_PREFIX}/${ANALYSIS_REQUEST_PATH}`;
+    const post = () => fetch(url, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ targetUrl: TARGET_URL }),
+    });
+
+    for (let request = 0; request < RATE_LIMIT; request += 1) expect((await post()).status).toBe(202);
+    const limited = await post();
+
+    expect(limited.status).toBe(RATE_LIMIT_STATUS);
+    expect(limited.headers.get("retry-after")).toBe("60");
+    expect(service.requestAnalysis).toHaveBeenCalledTimes(RATE_LIMIT);
+  });
+
   it("does not trust forwarded IPs unless the proxy address is configured", async () => {
     vi.useFakeTimers({ toFake: ["Date"], now: FROZEN_NOW });
     app = await createTestApplication(undefined);
