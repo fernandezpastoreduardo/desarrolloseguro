@@ -48,6 +48,6 @@ Petición directa del usuario (2026-12-25).
 - **Pestaña en segundo plano.** Al volver a verla (`visibilitychange`) se consulta en el acto.
 - **Número.** `use-held-job` solo retiene la etapa, nunca `queueAhead`; el número mostrado es el de la última respuesta.
 - **Lectores de pantalla.** La región `aria-live` añade «Hay N análisis por delante.» o «Eres el siguiente.»; el texto solo cambia cuando cambia el número.
-- **Transición.** Al pasar a análisis la rejilla vuelve a dos columnas con un fundido breve (sin movimiento con `prefers-reduced-motion`).
+- **Transición.** Al pasar a análisis la rejilla vuelve a dos columnas con un fundido breve (sin movimiento con `prefers-reduced-motion`). Solo al venir de la cola (`data-after-queue`): quien entra con el análisis ya en marcha no ve fundido, así que tras la última fase solo se mueve la barra (P-4).
 - **Límite de la API.** La lectura del trabajo pasa por `PublicScanRateLimitGuard`: 60 peticiones por minuto por origen y 120 por dominio. A 5 s una pestaña usa 12 por minuto: más de 5 pestañas en cola desde el mismo origen (por ejemplo una oficina tras una misma IP) pueden recibir 429; el cliente lo trata como fallo transitorio y reintenta.
 - **Criterios de aceptación.** Pruebas con reloj simulado (3→2→1→0→en marcha; 15 minutos en cola sin parar; consulta al volver a la pestaña) y Playwright móvil (`e2e/public-audit-v2-queue.spec.ts`) sin recargar.
