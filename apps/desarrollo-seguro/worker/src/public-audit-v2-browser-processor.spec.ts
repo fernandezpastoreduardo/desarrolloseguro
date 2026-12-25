@@ -1233,6 +1233,26 @@ describe("createPublicAuditV2BrowserProcessor activity signal", () => {
   });
 });
 
+describe("createPublicAuditV2BrowserProcessor: fallo de la etapa de rendimiento", () => {
+  it("deja en el registro un código cerrado, la clase del error y el trabajo, sin mensaje ni dominio", async () => {
+    const write = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      const { instance } = processor({
+        measurePerformance: async () => { throw new Error(`fallo en ${CLAIM.targetUrl} secreto`); },
+      });
+      await instance.execute(CLAIM, signal());
+      const lines = write.mock.calls.map((call) => String(call[0])).filter((line) => line.includes("performance_stage_failed"));
+
+      expect(lines.map((line) => JSON.parse(line) as unknown)).toEqual([
+        { type: "public_audit_v2_performance_stage_failed", code: "measure_failed", errorClass: "other", jobId: CLAIM.jobId },
+      ]);
+      expect(lines.join("")).not.toMatch(/secreto|example/);
+    } finally {
+      write.mockRestore();
+    }
+  });
+});
+
 describe("createPublicAuditV2BrowserProcessor: bandera de Transparencia", () => {
   const measurement = {
     measurementVersion: "public-audit-transparency-v1" as const,

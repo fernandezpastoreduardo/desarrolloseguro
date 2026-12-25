@@ -536,7 +536,7 @@ describe("rendimiento: diagnóstico por perfil en el registro del coordinador", 
     const { lines, all } = await profileLinesOf(performanceWithJob());
 
     expect(lines).toEqual(["mobile", "desktop"].map((profile) => expect.objectContaining({
-      profile, code: "run_failed", errorClass: "other", limitMs: 65_000, requestId: REQUEST_ID, jobId: JOB_ID,
+      profile, code: "run_failed", errorClass: "other", limitMs: profile === "mobile" ? 100_000 : 65_000, requestId: REQUEST_ID, jobId: JOB_ID,
     })));
     expect(all).not.toContain("example.org");
   });
@@ -549,7 +549,8 @@ describe("rendimiento: diagnóstico por perfil en el registro del coordinador", 
 
     expect(lines).toEqual(["mobile", "desktop"].map((profile) => ({
       type: "public_audit_v2_performance_profile", profile, code: "run_failed", failureCode: "proxy_budget_exceeded",
-      errorClass: null, budgetDimension: null, elapsedMs: expect.any(Number), limitMs: 245_000,
+      errorClass: null, budgetDimension: null, captureIssue: null, missingMetrics: [], requests: null, receivedBytes: null,
+      elapsedMs: expect.any(Number), limitMs: 245_000,
       requestId: REQUEST_ID, jobId: JOB_ID,
     })));
     expect(all).not.toContain("example.org");

@@ -200,11 +200,13 @@ describe("diagnóstico en stderr de la ejecución de rendimiento", () => {
     expect(lines.map((line) => JSON.parse(line) as unknown)).toEqual([
       {
         type: "public_audit_v2_performance_profile", profile: "mobile", code: "collector_failed",
-        failureCode: "time_limit", errorClass: "timeout", budgetDimension: null, elapsedMs: 65_012, limitMs: 65_000,
+        failureCode: "time_limit", errorClass: "timeout", budgetDimension: null, captureIssue: null, missingMetrics: [],
+        requests: 4, receivedBytes: 2_000, elapsedMs: 65_012, limitMs: 100_000,
       },
       {
         type: "public_audit_v2_performance_profile", profile: "desktop", code: "partial_time_limit",
-        failureCode: "time_limit", errorClass: null, budgetDimension: null, elapsedMs: 65_003, limitMs: 65_000,
+        failureCode: "time_limit", errorClass: null, budgetDimension: null, captureIssue: null, missingMetrics: [],
+        requests: 7, receivedBytes: 9_000, elapsedMs: 65_003, limitMs: 65_000,
       },
     ]);
     expect(lines.every((line) => line.endsWith("\n"))).toBe(true);
@@ -233,7 +235,8 @@ describe("diagnóstico en stderr de la ejecución de rendimiento", () => {
 
     expect(lines.map((line) => JSON.parse(line) as unknown)).toEqual(["mobile", "desktop"].map((profile) => ({
       type: "public_audit_v2_performance_profile", profile, code: "run_failed",
-      failureCode: null, errorClass: "timeout", budgetDimension: null, elapsedMs: 1_234, limitMs: 65_000,
+      failureCode: null, errorClass: "timeout", budgetDimension: null, captureIssue: null, missingMetrics: [],
+      requests: null, receivedBytes: null, elapsedMs: 1_234, limitMs: profile === "mobile" ? 100_000 : 65_000,
     })));
     expect(lines.join("")).not.toMatch(/secreto|example|token|browserType/);
   });
@@ -248,5 +251,28 @@ describe("notMeasuredPerformanceRows", () => {
       { profile: "desktop", throttling: "none", evidenceRef: REFS.desktop },
     ]);
     expect(parsePublicAuditPerformanceMeasurementsV1(rows, { evidenceRefs: [REFS.mobile, REFS.desktop] })).toHaveLength(2);
+  });
+
+  it("una métrica ausente o una captura mal formada dejan su causa cerrada y el consumo en la línea", async () => {
+    const lines = await stderrLinesOf(() => run({
+      collectProfile: async (options) => ({
+        status: "not_measured_failed",
+        profile: options.settings.profile,
+        throttling: options.settings.throttlingLabel,
+        usage: { requests: 120, receivedBytes: 18_000_000, elapsedMs: 41_000 },
+        failureCode: options.settings.profile === "mobile" ? "incomplete_metrics" : "capture_malformed",
+        errorClass: null,
+        captureIssue: options.settings.profile === "mobile" ? null : "navigation_entry_count",
+        missingMetrics: options.settings.profile === "mobile" ? ["lcpMs", "ttfbMs"] : [],
+      }),
+    }));
+
+    const parsed = lines.map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(parsed[0]).toMatchObject({
+      profile: "mobile", code: "collector_failed", failureCode: "incomplete_metrics", missingMetrics: ["lcpMs", "ttfbMs"],
+      captureIssue: null, requests: 120, receivedBytes: 18_000_000,
+    });
+    expect(parsed[1]).toMatchObject({ profile: "desktop", failureCode: "capture_malformed", captureIssue: "navigation_entry_count" });
+    expect(lines.join("")).not.toMatch(/secreto|example|token/);
   });
 });

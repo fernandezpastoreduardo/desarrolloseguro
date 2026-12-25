@@ -381,12 +381,31 @@ async function withPerformanceStage(
   createId: () => string,
 ): Promise<PublicAuditPerformanceMeasurementV1[] | undefined> {
   if (dependencies.measurePerformance === undefined) return undefined;
+  let step: "measure" | "parse" = "measure";
   try {
+    const rows = await dependencies.measurePerformance(claim.targetUrl, signal, { jobId: claim.jobId });
+    step = "parse";
     // Filas que no cumplen el contrato (cardinalidad, perfiles, forma) son un fallo de la etapa, no un informe roto.
-    return parsePublicAuditPerformanceMeasurementsV1(await dependencies.measurePerformance(claim.targetUrl, signal, { jobId: claim.jobId }));
-  } catch {
+    return parsePublicAuditPerformanceMeasurementsV1(rows);
+  } catch (error) {
+    writePerformanceStageFailure(claim.jobId, step, error);
     const observedAt = (dependencies.now ?? (() => new Date()))().toISOString();
     return notMeasuredPerformanceRows({ mobile: createId(), desktop: createId() }, observedAt);
+  }
+}
+
+/**
+ * Deja en el registro del worker por qué la etapa de rendimiento entera quedó sin medir (dos filas `not_measured_failed`).
+ * Solo un código cerrado (`measure_failed` si no llegaron filas, `rows_invalid` si no cumplen el contrato), la clase
+ * del error y el identificador del trabajo: sin dominio, URL ni mensaje. Nunca lanza.
+ */
+function writePerformanceStageFailure(jobId: string, step: "measure" | "parse", error: unknown): void {
+  try {
+    const errorClass = error instanceof Error && error.name === "TimeoutError" ? "timeout" : "other";
+    const code = step === "measure" ? "measure_failed" : "rows_invalid";
+    process.stderr.write(`${JSON.stringify({ type: "public_audit_v2_performance_stage_failed", code, errorClass, jobId })}\n`);
+  } catch {
+    // El diagnóstico no debe cambiar el resultado del análisis.
   }
 }
 

@@ -3,7 +3,10 @@ import type { Browser } from "playwright";
 import type { PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core";
 import type { BrowserLauncher } from "./public-audit-v2-browser-observation.js";
 import type { PublicAuditV2PerformanceProfileLine } from "./performance-runtime-diagnostics.js";
-import { PERFORMANCE_BUDGET_DEFAULT_PROFILE_MAX_ELAPSED_MS } from "./public-audit-v2-performance-budget-limits.js";
+import {
+  PERFORMANCE_BUDGET_DEFAULT_MOBILE_MAX_ELAPSED_MS,
+  PERFORMANCE_BUDGET_DEFAULT_PROFILE_MAX_ELAPSED_MS,
+} from "./public-audit-v2-performance-budget-limits.js";
 import { launchPublicAuditV2PerformanceBrowser, createPlaywrightPerformanceSessionPort } from "./public-audit-v2-performance-collector-playwright.js";
 import { PERFORMANCE_COLLECTOR_PROFILES } from "./public-audit-v2-performance-collector-profiles.js";
 import type { PublicAuditV2PerformanceProfileResult } from "./public-audit-v2-performance-collector-types.js";
@@ -91,8 +94,14 @@ export async function runPublicAuditV2PerformanceRun(
       failureCode: diagnostic.failureCode,
       errorClass: diagnostic.errorClass,
       budgetDimension: diagnostic.budgetDimension,
+      captureIssue: diagnostic.captureIssue,
+      missingMetrics: [...diagnostic.missingMetrics],
+      requests: diagnostic.usage?.requests ?? null,
+      receivedBytes: diagnostic.usage?.receivedBytes ?? null,
       elapsedMs: elapsedMs === null ? null : Math.round(elapsedMs),
-      limitMs: PERFORMANCE_BUDGET_DEFAULT_PROFILE_MAX_ELAPSED_MS,
+      limitMs: diagnostic.profile === "mobile"
+        ? PERFORMANCE_BUDGET_DEFAULT_MOBILE_MAX_ELAPSED_MS
+        : PERFORMANCE_BUDGET_DEFAULT_PROFILE_MAX_ELAPSED_MS,
     };
     process.stderr.write(`${JSON.stringify(line)}\n`);
   }

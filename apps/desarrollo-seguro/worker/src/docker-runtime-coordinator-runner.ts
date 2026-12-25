@@ -739,7 +739,8 @@ function writePerformanceProfileLines(
     for (const profile of PERFORMANCE_BUDGET_PROFILES) {
       const line = lines.get(profile) ?? (runFailure === null ? undefined : {
         type: "public_audit_v2_performance_profile", profile, code: "run_failed", failureCode: runFailure.failureCode,
-        errorClass: runFailure.errorClass, budgetDimension: null, elapsedMs: runFailure.elapsedMs,
+        errorClass: runFailure.errorClass, budgetDimension: null, captureIssue: null, missingMetrics: [],
+        requests: null, receivedBytes: null, elapsedMs: runFailure.elapsedMs,
         limitMs: PRIVACY_BROWSER_COMMAND_TIMEOUT_MS,
       });
       if (line === undefined) continue;

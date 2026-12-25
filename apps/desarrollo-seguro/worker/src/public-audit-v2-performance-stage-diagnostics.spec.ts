@@ -30,6 +30,14 @@ describe("diagnosticFromThrownError", () => {
     expect(diagnostic.code).toBe("collector_threw");
     expect(diagnostic.profile).toBe("desktop");
     expect(diagnostic.budgetInputErrorCode).toBeNull();
+    expect(diagnostic.errorClass).toBe("other");
     expect(JSON.stringify(diagnostic)).not.toContain("secreto");
+  });
+
+  it("conserva la clase de un tiempo agotado que escapa del colector", () => {
+    const error = new Error("https://sitio.example/secreto");
+    error.name = "TimeoutError";
+
+    expect(diagnosticFromThrownError("mobile", error).errorClass).toBe("timeout");
   });
 });

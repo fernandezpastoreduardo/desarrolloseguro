@@ -7,6 +7,7 @@ import type {
   PerformanceErrorClass,
   PublicAuditV2PerformanceProfileResult,
 } from "./public-audit-v2-performance-collector-types.js";
+import { classifyPerformanceError } from "./public-audit-v2-performance-collector.js";
 import type { PerformanceStageProfileDiagnostic } from "./public-audit-v2-performance-stage-types.js";
 
 /**
@@ -97,5 +98,11 @@ export function diagnosticFromThrownError(
       budgetInputErrorCode: error.code,
     };
   }
-  return { ...EMPTY_DIAGNOSTIC_FIELDS, profile, status: "not_measured_failed", code: "collector_threw" };
+  return {
+    ...EMPTY_DIAGNOSTIC_FIELDS,
+    profile,
+    status: "not_measured_failed",
+    code: "collector_threw",
+    errorClass: classifyPerformanceError(error),
+  };
 }

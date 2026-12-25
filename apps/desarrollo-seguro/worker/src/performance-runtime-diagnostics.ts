@@ -5,6 +5,8 @@ import type {
   PerformanceCollectorFailureCode,
   PerformanceErrorClass,
 } from "./public-audit-v2-performance-collector-types.js";
+import type { PerformanceCaptureIssue } from "./public-audit-v2-performance-collector-capture.js";
+import type { PerformanceMetricKey } from "./public-audit-v2-performance-collector-types.js";
 import type { PerformanceStageDiagnosticCode } from "./public-audit-v2-performance-stage-types.js";
 
 type RuntimeErrorClass = "timeout" | "target_closed" | "protocol" | "type" | "other";
@@ -26,6 +28,13 @@ export type PublicAuditV2PerformanceProfileLine = {
   failureCode: PerformanceCollectorFailureCode | null;
   errorClass: PerformanceErrorClass | null;
   budgetDimension: PerformanceBudgetExhaustedDimension | null;
+  /** Motivo cerrado de una captura mal formada (`capture_malformed`). */
+  captureIssue: PerformanceCaptureIssue | null;
+  /** Métricas que faltaban (`incomplete_metrics`). */
+  missingMetrics: readonly PerformanceMetricKey[];
+  /** Consumo del perfil (cifras, sin contenido). `null` si no se conoce. */
+  requests: number | null;
+  receivedBytes: number | null;
   elapsedMs: number | null;
   limitMs: number;
 };
@@ -52,6 +61,13 @@ const PROFILE_LINE_CODES: Record<ProfileLineCode, true> = {
 const PROFILE_FAILURE_CODES: Record<PerformanceCollectorFailureCode, true> = {
   invalid_target: true, session_open_failed: true, throttling_failed: true, navigation_failed: true, time_limit: true,
   capture_failed: true, capture_malformed: true, byte_count_failed: true, incomplete_metrics: true, context_close_failed: true,
+};
+const PROFILE_CAPTURE_ISSUES: Record<PerformanceCaptureIssue, true> = {
+  capture_not_object: true, observer_unsupported: true, entry_list_malformed: true, navigation_entry_count: true,
+  entry_field_malformed: true,
+};
+const PROFILE_METRIC_KEYS: Record<PerformanceMetricKey, true> = {
+  fcpMs: true, lcpMs: true, tbtMs: true, cls: true, ttfbMs: true, transferBytes: true,
 };
 const PROFILE_BUDGET_DIMENSIONS: Record<PerformanceBudgetExhaustedDimension, true> = {
   requests: true, receivedBytes: true, stage_requests: true, stage_bytes: true,
@@ -99,12 +115,18 @@ function parseEvent(value: unknown): PerformanceRuntimeDiagnostic | null {
 }
 
 function isProfileLine(value: Record<string, unknown>): value is PublicAuditV2PerformanceProfileLine {
-  return hasExactKeys(value, ["type", "profile", "code", "failureCode", "errorClass", "budgetDimension", "elapsedMs", "limitMs"]) &&
+  return hasExactKeys(value, [
+    "type", "profile", "code", "failureCode", "errorClass", "budgetDimension", "captureIssue", "missingMetrics",
+    "requests", "receivedBytes", "elapsedMs", "limitMs",
+  ]) &&
     oneOf(value.profile, ["mobile", "desktop"]) &&
     isKeyOf(value.code, PROFILE_LINE_CODES) &&
     (value.failureCode === null || isKeyOf(value.failureCode, PROFILE_FAILURE_CODES)) &&
     (value.errorClass === null || oneOf(value.errorClass, ["timeout", "target_closed", "other"])) &&
     (value.budgetDimension === null || isKeyOf(value.budgetDimension, PROFILE_BUDGET_DIMENSIONS)) &&
+    (value.captureIssue === null || isKeyOf(value.captureIssue, PROFILE_CAPTURE_ISSUES)) &&
+    Array.isArray(value.missingMetrics) && value.missingMetrics.every((key) => isKeyOf(key, PROFILE_METRIC_KEYS)) &&
+    (value.requests === null || isCount(value.requests)) && (value.receivedBytes === null || isCount(value.receivedBytes)) &&
     (value.elapsedMs === null || isCount(value.elapsedMs)) && isCount(value.limitMs);
 }
 
