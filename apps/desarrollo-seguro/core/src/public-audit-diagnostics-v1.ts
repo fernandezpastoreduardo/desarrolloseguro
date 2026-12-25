@@ -16,6 +16,7 @@ const DIAGNOSTIC_CODES = [
   "assessment_incomplete",
   "source_unavailable", "model_unavailable", "analysis_timeout",
   "persistence_failed",
+  "assisted_analysis_not_available",
 ] as const;
 export const PUBLIC_AUDIT_LIMITATION_CODES_V1 = [
   "no_real_submission", "cross_origin_frame_unavailable",
@@ -29,7 +30,10 @@ export const PUBLIC_AUDIT_LIMITATION_CODES_V1 = [
   "consent_reject_control_ambiguous",
 ] as const;
 const LIMITATION_CODES = PUBLIC_AUDIT_LIMITATION_CODES_V1;
-const EFFECTS = ["stage_failed", "coverage_gap", "essential_observation_failed"] as const;
+/** `stage_skipped` solo lo usa la etapa omitida por diseño (Luna sin análisis asistido): no es un fallo. */
+const EFFECTS = ["stage_failed", "stage_skipped", "coverage_gap", "essential_observation_failed"] as const;
+const SKIPPED_STAGE: PublicAuditStageV1 = "luna_analysis";
+const SKIPPED_CODE = "assisted_analysis_not_available" as const;
 const SCOPES = ["run", "phase", "control"] as const;
 const MAX_RECORDS = 100;
 const CONTROL_ID = /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+){1,5}$/u;
@@ -39,7 +43,7 @@ const STAGE_CODES: Record<PublicAuditStageV1, readonly (typeof DIAGNOSTIC_CODES)
   capture: ["browser_runtime_unavailable", "response_size_limit_exceeded", "cross_origin_frame_unavailable", "evidence_sanitization_failed", "assessment_incomplete"],
   consent: ["consent_control_unavailable", "essential_control_not_observed", "assessment_incomplete"],
   deterministic_checks: ["dns_resolution_failed", "connection_failed", "tls_certificate_invalid", "tls_handshake_failed", "http_request_failed", "invalid_http_response", "source_unavailable", "assessment_incomplete"],
-  luna_analysis: ["source_unavailable", "model_unavailable", "analysis_timeout", "assessment_incomplete"],
+  luna_analysis: ["source_unavailable", "model_unavailable", "analysis_timeout", "assessment_incomplete", SKIPPED_CODE],
   persistence: ["persistence_failed", "assessment_incomplete"],
 };
 const LIMITATION_SCOPES: Record<(typeof LIMITATION_CODES)[number], readonly PublicAuditLimitationV1["scope"][]> = {
@@ -95,7 +99,10 @@ function parseDiagnostics(input: unknown): PublicAuditDiagnosticV1[] {
     if (!isRecord(item) || !isOneOf(STAGES, item.stage) || !isOneOf(DIAGNOSTIC_CODES, item.code) ||
         !STAGE_CODES[item.stage as PublicAuditStageV1].includes(item.code as (typeof DIAGNOSTIC_CODES)[number]) ||
         !isOneOf(EFFECTS, item.effect)) invalid();
-    const needsControl = item.effect !== "stage_failed";
+    // El código de omisión solo vale con su efecto y su etapa; el efecto de omisión solo con ese código.
+    const skipped = item.effect === "stage_skipped";
+    if (skipped !== (item.code === SKIPPED_CODE) || (skipped && item.stage !== SKIPPED_STAGE)) invalid();
+    const needsControl = item.effect === "coverage_gap" || item.effect === "essential_observation_failed";
     if (needsControl !== (typeof item.controlId === "string" && CONTROL_ID.test(item.controlId)) ||
         !hasExactKeys(item, ["stage", "code", "effect"], needsControl ? ["controlId"] : [])) invalid();
     return {

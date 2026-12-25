@@ -89,6 +89,32 @@ navegación bloqueada», «... por tiempo agotado», «... por un fallo de red»
   de la sección 3.
 - El diagnóstico interno (`browserDiagnostic`, `consentDiagnosis`) conserva sus códigos cerrados y no se publica.
 
+### 4.1 Estado `complete` con Luna fuera del MVP y captura declarada
+
+- Luna es una etapa informativa de peso cero (fuera del MVP): `stages[luna_analysis]` queda `skipped` y `lunaModelVersion`
+  es `null`. Luna no vuelve provisional la nota ni impide `complete`.
+- Su causa es propia: `causeCode: assisted_analysis_not_available` (EE1, 2026-12-24). Ya no se reutiliza
+  `capture_observation_incomplete`, que describía la captura y se mostraba bajo «Análisis asistido». El texto público es
+  «El análisis asistido no forma parte de esta versión del informe; no afecta a la nota.» (pendiente de aprobación en
+  `textos-a-comprobar-por-el-abogado.md`, AA-1). Los informes ya publicados con la causa antigua siguen siendo válidos y
+  su texto se conserva en la interfaz.
+- En `diagnostics` la omisión tiene efecto propio: `{ stage: luna_analysis, code: assisted_analysis_not_available,
+  effect: stage_skipped }`, sin `controlId`. No es un fallo ni aparece como `assessment_incomplete`. Un fallo real de
+  Luna (etapa no completa y no omitida) sigue como `assessment_incomplete` con `stage_failed`. El parser v1 de
+  `diagnostics` acepta el efecto nuevo; los informes antiguos con `assessment_incomplete` siguen siendo válidos.
+  La línea `timeline` de Luna conserva `diagnosticCode: assessment_incomplete` porque el invariante de etapa no
+  completa lo exige (pendiente de decisión, ver el informe EE1-run20).
+- Orden de despliegue: primero `core`, `web` y `api` (consumen el parser nuevo de `diagnostics`), después `worker`,
+  único productor de `stage_skipped`. Desplegar `worker` antes que `core` hace que los informes nuevos no se lean.
+- Con la observación esencial completa (`coverage.essentialObservationStatus: complete`) el run y el informe son
+  `complete`. La captura de aceptación y retirada no se ejecuta en esta versión y **no** deja `stages[capture]`
+  incompleta ni añade hueco: se declara como limitación `accept_withdraw_not_executed_in_version`. Con consentimiento
+  `not_applicable` tampoco se exige el paso de rechazo. No se añade `DS-CAPTURE-01` sin una medida fallida.
+- El contrato de core admite además un run `complete` con la captura `incomplete` si declara `DS-CAPTURE-01`; este
+  productor no lo genera.
+- Sin etapa de consentimiento (bandera apagada) el agregado no cambia: sigue `incomplete` y sin `DS-CAPTURE-01`.
+- Un informe `incomplete` ya publicado sigue siendo válido.
+
 ## 5. Compatibilidad
 
 - Ningún código legacy se retira: `headers_metadata_unavailable` y `consent_observation_failed` siguen siendo válidos

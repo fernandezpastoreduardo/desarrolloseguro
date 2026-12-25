@@ -439,3 +439,12 @@ Con sello previamente concedido se aplica el régimen de suspensión, revisión 
 ### 16.10 Pregunta abierta (no decidida)
 
 - El criterio interno de sello («Sello permitido: cobertura 100», criterio 3b) se expresa hoy con pesos base. El dictamen define la cobertura visible como número de comprobaciones resueltas. Falta decidir si el criterio de sello usa pesos o comprobaciones. No se implementa hasta que el desarrollador lo decida.
+
+## 17. Checkpoints de aceptación y retirada (dictamen 37 §8, EE1, 2026-12-24)
+
+Decidido por la tabla de pesos vigente; no hay decisión previa que sustituir. Regla del dictamen 37 §8: una parte con peso o control obligatorio no evaluada vuelve provisional la nota; una parte informativa o de peso cero, no.
+
+- Los checkpoints de aceptación y retirada no tienen peso en la tabla de la nota: no están en el catálogo de comprobaciones (`core/src/public-audit-score-v3-check-catalog-v1.ts`, solo `privacy`, `legal`, `performance`, `consent_stage` y `absence_notice_rule`), no están en la tabla grupo → dimensión de esta spec y no son control obligatorio de la nota.
+- Resultado: **informativos**. Su captura incompleta se declara en la cobertura (`DS-CAPTURE-01`) y no hace provisional la nota ni cambia su completitud.
+- Si en el futuro se asignara peso a un checkpoint, debe añadirse a la tabla de la nota y su estado indeterminado haría la nota provisional (ya lo hace `consent_stage`).
+- Pruebas: `worker/src/public-audit-v2-score-v3-adapter.spec.ts` (sin peso: `complete`, `provisional` falso; con etapa con peso indeterminada: `partial`, `provisional` verdadero).

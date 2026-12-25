@@ -108,6 +108,19 @@ describe("public audit run contract v1", () => {
     expect(parsePublicAuditRunV1(incomplete).status).toBe("incomplete");
   });
 
+  it.each(["assisted_analysis_not_available", "capture_observation_incomplete"])(
+    "accepts a complete run with Luna omitted under the cause %s (la causa propia y la antigua siguen válidas)",
+    (causeCode) => {
+      const complete = validRun();
+      complete.lunaModelVersion = null;
+      complete.stages = complete.stages.map((stage) => stage.stage === "luna_analysis"
+        ? { stage: stage.stage, state: "skipped", causeCode }
+        : stage);
+      complete.coverage = { ...complete.coverage, unobserved: [{ controlId: "DS-CAPTURE-01", stage: "capture", causeCode: "capture_observation_incomplete" }] };
+      expect(parsePublicAuditRunV1(complete).status).toBe("complete");
+    },
+  );
+
   it("rejects observations whose evidence or source references are duplicated", () => {
     const invalid = validRun();
     invalid.observations[0].evidenceRefs = ["evidence-cookie-1", "evidence-cookie-1"];

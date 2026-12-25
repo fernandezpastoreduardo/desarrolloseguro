@@ -100,6 +100,14 @@ ERR-1 resuelto por el dictamen n.º 33, decidido por el abogado; sustituye al te
 | ERR-1 | Debajo se muestra una causa | El análisis se ha parado antes de terminar. La causa indicada aparece a continuación. Puedes pulsar «Reintentar» para empezar uno nuevo. | Resuelto. |
 | ERR-1 | Debajo solo se dice que la causa no se pudo determinar | El análisis se ha parado antes de terminar. Puedes pulsar «Reintentar» para empezar uno nuevo. | Resuelto. |
 
+## Informe V2: análisis asistido omitido (EE1, 2026-12-24)
+
+Fuente: `web/src/public-audit-v2/report/public-audit-report-copy.ts`, entrada `assisted_analysis_not_available`. Se ve en la etapa «Análisis asistido» omitida de la cobertura de los informes nuevos. Sin Luna en esta versión: no es «No evaluada» (ese texto es del dictamen n.º 37 y no aplica aquí).
+
+| Id | Cuándo se ve | Literal provisional | Estado |
+|---|---|---|---|
+| AA-1 | Causa de «Análisis asistido» omitido, sin Luna | El análisis asistido no forma parte de esta versión del informe; no afecta a la nota. | Provisional. |
+
 ## Progreso V2: pasos reales y tiempos (V34, 2026-12-24)
 
 Fuente: `web/src/public-audit-v2/progress/progress-copy.ts` y `progress-meta.ts`. Especificación: `public-audit-v2-progress-steps.md`. Las descripciones de «Captura», «Consentimiento» e «Informe» no cambian.

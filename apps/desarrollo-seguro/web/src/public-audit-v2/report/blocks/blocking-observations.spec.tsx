@@ -43,6 +43,15 @@ describe("Lista de observaciones que bloquean la nota (P-5)", () => {
     expect(selectBlockingObservations(report).map(({ key }) => key)).toEqual(["DS-CONSENT-01"]);
   });
 
+  it("captura declarada con observación esencial completa: no bloquea la nota ni aparece en la lista", () => {
+    const CAPTURE_GAP = { controlId: "DS-CAPTURE-01", stage: "capture", causeCode: "capture_observation_incomplete" };
+    const report = reportWithBlockingCauses({ gaps: [CAPTURE_GAP] });
+    const complete = { ...report, coverage: { ...report.coverage, essentialObservationStatus: "complete" as const } };
+    expect(selectBlockingObservations(complete)).toEqual([]);
+    // Con la observación esencial incompleta la misma laguna sí bloquea la nota.
+    expect(selectBlockingObservations(report).map(({ key }) => key)).toEqual(["DS-CAPTURE-01"]);
+  });
+
   it("solo cabeceras: una entrada sin tocar la cobertura", () => {
     const report = reportWithBlockingCauses({ gaps: [], headersCause: "headers_connection_failed" });
     expect(selectBlockingObservations(report).map(({ key }) => key)).toEqual(["DS-HDR-01"]);

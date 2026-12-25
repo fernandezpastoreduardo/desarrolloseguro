@@ -102,10 +102,7 @@ export function parsePublicAuditRunV1(input: unknown): PublicAuditRunV1 {
     const observations = parseObservations(input.observations, input.startedAt, input.completedAt);
     const coverage = parseCoverage(input.coverage);
     const stageStates = new Map(stages.map(({ stage, state }) => [stage, state]));
-    if (input.status === "complete" &&
-        (STAGES.some((stage) => stageStates.get(stage) !== "complete") ||
-          input.lunaModelVersion === null ||
-          coverage.essentialObservationStatus !== "complete")) invalid();
+    if (input.status === "complete" && !completeRunAllowed(input.lunaModelVersion, stageStates, coverage)) invalid();
     if (input.status === "failed" && !stages.some(({ state }) => state === "failed")) invalid();
     if (input.status === "incomplete" &&
         stages.every(({ state }) => state === "complete") &&
@@ -268,6 +265,26 @@ function parseCoverage(input: unknown): PublicAuditRunV1["coverage"] {
     unobserved,
     essentialObservationStatus: input.essentialObservationStatus,
   } as PublicAuditRunV1["coverage"];
+}
+
+/**
+ * `complete` exige la observación esencial completa. Luna es informativa (peso cero): sin modelo (`lunaModelVersion`
+ * null) su etapa queda `skipped`; con modelo, debe estar `complete`. La captura de aceptación y retirada puede quedar
+ * incompleta solo si la cobertura la declara. El resto de etapas deben estar completas.
+ */
+function completeRunAllowed(
+  lunaModelVersion: string | null,
+  stageStates: ReadonlyMap<string, string>,
+  coverage: PublicAuditRunV1["coverage"],
+): boolean {
+  if (coverage.essentialObservationStatus !== "complete") return false;
+  const declared = new Set(coverage.unobserved.map(({ stage }) => stage));
+  return STAGES.every((stage) => {
+    const state = stageStates.get(stage);
+    if (stage === "luna_analysis") return lunaModelVersion === null ? state === "skipped" : state === "complete";
+    if (stage === "capture") return state === "complete" || declared.has("capture");
+    return state === "complete";
+  });
 }
 
 function parseReferences(input: unknown): string[] {
