@@ -2,12 +2,11 @@ import { expect, test } from "@playwright/test";
 import { publicAuditReportV2Fixture } from "../src/public-audit-v2/report/public-audit-report-test-fixture.js";
 import { E2E_HOST } from "./support/e2e-origin.js";
 
-// Recorrido integrado (norma 21): solicitar -> progreso -> apertura automática del informe -> historial -> informe.
+// Recorrido integrado (norma 21): solicitar -> progreso -> apertura automática del informe -> entrada con el dominio escrito.
 // La API se simula con page.route; solo se admiten peticiones a 127.0.0.1 en el puerto de DS_E2E_PORT (4173 por defecto).
 const JOB = "11111111-1111-4111-8111-111111111111";
 const HOST = "example.org";
 const REPORT = "123e4567-e89b-42d3-a456-426614174200";
-const OLDER_REPORT = "123e4567-e89b-42d3-a456-426614174201";
 const API = "**/api/desarrollo-seguro/v1/public-audit-v2";
 
 const snapshot = (patch: Record<string, unknown>): Record<string, unknown> => ({
@@ -25,7 +24,7 @@ const MODES = [
 ] as const;
 
 for (const { colorScheme, reducedMotion } of MODES) {
-  test(`walks request, progress, automatic report, history and report (${colorScheme}, motion ${reducedMotion})`, async ({ browser }) => {
+  test(`walks request, progress, automatic report and back to the entry (${colorScheme}, motion ${reducedMotion})`, async ({ browser }) => {
     const context = await browser.newContext({ colorScheme, reducedMotion });
     const page = await context.newPage();
     const hosts = new Set<string>();
@@ -48,17 +47,6 @@ for (const { colorScheme, reducedMotion } of MODES) {
     });
     await page.route(`${API}/reports/${REPORT}`, async (route) => {
       await route.fulfill({ json: publicAuditReportV2Fixture("incomplete") });
-    });
-    await page.route(`${API}/domains/${HOST}/history`, async (route) => {
-      await route.fulfill({
-        json: [
-          { reportId: REPORT, hostname: HOST, status: "incomplete", completedAt: "2026-12-15T10:01:00.000Z", score: null, methodology: "previous", provisionalHttpNote: false },
-          { reportId: OLDER_REPORT, hostname: HOST, status: "complete", completedAt: "2026-12-02T17:10:00.000Z", score: 61, methodology: "previous", provisionalHttpNote: false },
-        ],
-      });
-    });
-    await page.route(`${API}/reports/${OLDER_REPORT}`, async (route) => {
-      await route.fulfill({ json: { ...publicAuditReportV2Fixture("complete"), reportId: OLDER_REPORT } });
     });
 
     await page.clock.install();
@@ -93,19 +81,15 @@ for (const { colorScheme, reducedMotion } of MODES) {
     await expect(page.locator(".ds-dimension-summary__item")).toHaveCount(6);
     await expect(page.locator(".ds-dimension-summary__state")).toHaveText(["Próximamente", "Próximamente", "Próximamente", "Próximamente", "Previsto", "Previsto"]);
 
-    await page.getByRole("link", { name: `Volver al historial de ${HOST}` }).click();
+    await expect(page.getByRole("link", { name: /historial/iu })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Analizar otra web" })).toHaveAttribute("href", "/app/v2/");
+    await page.getByRole("link", { name: "Volver a analizar esta" }).click();
     await expect(page).toHaveURL(`/app/v2/?audit-host=${HOST}`);
-    await expect(page.getByRole("heading", { level: 1, name: "Consulta el historial de una web" })).toBeVisible();
-    const list = page.getByRole("list", { name: `Informes de ${HOST}` });
-    await expect(list.getByRole("listitem")).toHaveCount(2);
-    await expect(list).toContainText("Evaluación global: 61 de 100");
-
-    await list.getByRole("link").nth(1).click();
-    await expect(page).toHaveURL(`/app/v2/?audit-report=${OLDER_REPORT}&audit-host=${HOST}`);
-    await expect(page.getByRole("heading", { level: 1, name: HOST })).toBeVisible();
-    // Una apertura manual no mueve el foco ni anuncia nada.
-    await expect(page.getByRole("heading", { level: 1, name: HOST })).not.toBeFocused();
-    await expect(page.locator(".ds-audit-v2__announcement")).toHaveText("");
+    await expect(page.getByLabel("Dominio a analizar")).toHaveValue(HOST);
+    // Una dirección antigua del historial abre la misma entrada.
+    await page.goto(`/app/v2/?view=history&audit-host=${HOST}`);
+    await expect(page.getByRole("heading", { level: 1, name: "Mira qué hace una web con tus datos" })).toBeVisible();
+    await expect(page.getByLabel("Dominio a analizar")).toHaveValue(HOST);
 
     expect(await page.evaluate(() => ({ local: localStorage.length, session: sessionStorage.length })))
       .toEqual({ local: 0, session: 0 });

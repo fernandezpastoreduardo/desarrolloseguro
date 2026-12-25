@@ -1,4 +1,4 @@
-import { buildHistoryHref, PUBLIC_AUDIT_V2_ROUTE } from "../public-audit-v2-routes.js";
+import { buildEntryHref, PUBLIC_AUDIT_V2_ROUTE } from "../public-audit-v2-routes.js";
 
 export type ProgressLinkErrorProps = {
   title: string;
@@ -16,8 +16,7 @@ export function ProgressLinkError({ title, detail, hostname, onRetry }: Progress
       <p>{detail}</p>
       <p className="ds-progress__error-actions">
         {onRetry !== undefined && <button type="button" className="ds-progress__retry" onClick={onRetry}>Volver a intentarlo</button>}
-        <a href={PUBLIC_AUDIT_V2_ROUTE}>Solicitar análisis</a>
-        {hostname !== undefined && <a href={buildHistoryHref(hostname)}>Consultar historial</a>}
+        <a href={hostname === undefined ? PUBLIC_AUDIT_V2_ROUTE : buildEntryHref(hostname)}>Solicitar análisis</a>
       </p>
     </section>
   );

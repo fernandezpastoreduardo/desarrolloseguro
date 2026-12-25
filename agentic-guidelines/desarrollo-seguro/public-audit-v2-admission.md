@@ -1,5 +1,7 @@
 # Admisión de análisis V2 y estado del trabajo (entrega V2-1)
 
+> **Retirada (decisión del usuario, 24/12/2026: no hay historial).** La web V2 no tiene vista de historial ni enlaces a ella: las direcciones antiguas (`?audit-host=`, `?view=history`) abren «Solicitar análisis» con el dominio ya escrito, sin enviarlo; el informe ofrece «Analizar otra web» y «Volver a analizar esta». La API de historial se conserva sin uso visible. Sustituye a lo que este documento diga sobre la vista.
+
 > **Estado actual:** la admisión está implementada y activada en producción desde el 2026-12-17. El consumidor V2-2 y el
 > procesador de red V2-3 están registrados en el worker y activados desde esa fecha; un análisis avanza mientras
 > `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED=true`. Las frases de este documento sobre «sin worker» describen

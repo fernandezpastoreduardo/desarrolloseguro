@@ -183,6 +183,6 @@ Solo presentación web; el informe guardado no cambia. Se aplica a un informe si
 - El hallazgo no se presenta como acreditado: sale «No concluyente», con «Metodología anterior» y el literal «Se observaron tecnologías sujetas a consentimiento antes de una elección, pero el análisis no incluyó la comprobación necesaria sobre la visibilidad del mecanismo de consentimiento. No se aplica el tope de 50.»
 - Sin cifra global, sin topes, sin cobertura ni desglose de penalizaciones; fuera de rankings. Cumplimiento legal consta «No evaluada», porque su nota restaba ese hallazgo.
 - Los demás hallazgos (incluido el posterior al rechazo) no cambian.
-- El listado de análisis anteriores no lo aplica: su API solo entrega la cifra.
+- No hay listado de análisis anteriores que pueda enseñar esa cifra: la vista de historial se retiró (decisión del usuario, 24/12).
 
 Prueba: `inconclusive-before-choice.spec.tsx`, con un informe real.

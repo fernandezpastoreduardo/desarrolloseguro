@@ -1,5 +1,7 @@
 # Entrada desde el portal actual a informes V2
 
+> **Retirada (decisión del usuario, 24/12/2026: no hay historial).** La web V2 no tiene vista de historial ni enlaces a ella: las direcciones antiguas (`?audit-host=`, `?view=history`) abren «Solicitar análisis» con el dominio ya escrito, sin enviarlo; el informe ofrece «Analizar otra web» y «Volver a analizar esta». La API de historial se conserva sin uso visible. Sustituye a lo que este documento diga sobre la vista.
+
 ## Alcance
 
 Añadir al portal público existente `/app/` un enlace visible y accesible a la

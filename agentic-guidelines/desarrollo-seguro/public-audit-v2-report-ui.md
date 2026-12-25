@@ -1,5 +1,7 @@
 # V2: interfaz del informe y del análisis en curso para personas no técnicas
 
+> **Retirada (decisión del usuario, 24/12/2026: no hay historial).** La web V2 no tiene vista de historial ni enlaces a ella: las direcciones antiguas (`?audit-host=`, `?view=history`) abren «Solicitar análisis» con el dominio ya escrito, sin enviarlo; el informe ofrece «Analizar otra web» y «Volver a analizar esta». La API de historial se conserva sin uso visible. Sustituye a lo que este documento diga sobre la vista.
+
 Estado: **implementada** (UI-1 a UI-17, 2026-12-21). Especificación original de 2026-12-19; las preguntas abiertas P1–P10 quedaron resueltas por el desarrollador el 2026-12-19 (§0) y la lámina UI-0 fue aprobada. Excepción vigente: el objetivo Lighthouse `v2-report` sigue informativo en móvil (96 con una ejecución de 95) por la cadena HTML, JS y API, ver [`lighthouse-laboratory.md`](lighthouse-laboratory.md). Lo marcado como «PROPUESTA» en esta spec es histórico: el aspecto final es el de la lámina aprobada. El troceo y los briefs de ejecución están en [`public-audit-v2-report-ui-tasks.md`](public-audit-v2-report-ui-tasks.md).
 
 ## 0. Decisiones del desarrollador (2026-12-19)
