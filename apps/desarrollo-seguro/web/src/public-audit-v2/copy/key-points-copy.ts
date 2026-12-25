@@ -13,7 +13,9 @@ export const KEY_POINTS_COPY = {
   technicalTag: "Hallazgo técnico",
   moreSentence: (count: number) => `Hay ${count} ${count === 1 ? "hecho más" : "hechos más"} acreditados con menos gravedad; están abajo, en «Otros hechos acreditados».`,
   nothing: {
-    complete: "En lo que hemos podido comprobar no hemos acreditado ningún problema. No hay nada que corregir según este informe.",
+    complete: "Sin hallazgos acreditados. En las comprobaciones realizadas no se ha acreditado un problema dentro del alcance de este informe. El resultado no garantiza que no existan otros problemas fuera de las comprobaciones efectuadas.",
+    /** Observación completa, pero con partes sin evaluar o nota provisional: no se puede decir que no haya nada que corregir. */
+    pending: "No hemos acreditado ningún problema en lo que se pudo comprobar, pero hay partes sin evaluar, así que este resultado está incompleto. Mira «Notas por partes» más abajo.",
     incomplete: "No hemos acreditado ningún problema, pero hay partes que no se pudieron comprobar. Mira «Qué pudimos comprobar y qué no» más abajo.",
   },
 } as const;

@@ -350,3 +350,11 @@ Duda para el abogado:
 
 Estado: plazo provisional de 30 días pendiente de aprobación jurídica; la excepción de la última copia verificada está
 confirmada por el desarrollador.
+
+## «Lo más importante» con partes sin evaluar (provisional)
+
+| Id | Cuándo | Literal |
+|---|---|---|
+| KP-1 | Sin hallazgos acreditados y la nota es «Sin nota», provisional o alguna parte con peso (Privacidad, Cumplimiento legal, Rendimiento, Seguridad) está sin evaluar | No hemos acreditado ningún problema en lo que se pudo comprobar, pero hay partes sin evaluar, así que este resultado está incompleto. Mira «Notas por partes» más abajo. |
+
+Con nota completa y sin partes pendientes se usa el literal del dictamen 43 §12 («Sin hallazgos acreditados. …»). Transparencia y Accesibilidad sin evaluar no cuentan como pendientes.
