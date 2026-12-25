@@ -18,6 +18,25 @@ Fuente: [`legal-dictamen-49-2026-12-25.md`](legal-dictamen-49-2026-12-25.md). Al
 - La sección «antes de elegir» muestra el texto de reserva si hay antes de elegir una petición completada reconocida
   como Microsoft Clarity, con o sin cookies. Una petición fallida o bloqueada no cuenta.
 
+## Bloqueo pendiente de decisión: el auditor no deja salir el envío
+
+La puerta de peticiones de la observación solo permite GET y HEAD (`privacy-browser-request-gate.ts`,
+`public-audit-v2-browser-observation.md` 5a). El envío de Clarity es un POST: se aborta (`method_blocked`) y
+`ThirdPartyRequestTracker.markBlocked` retira la fila. En consecuencia:
+
+- En el análisis real no hay ninguna fila de `/collect`; `documentedEndpoint` solo se anota si el envío se completa,
+  cosa que hoy no ocurre. El texto de reserva sí se muestra, por la carga completada del script (GET).
+- «Se observó el envío a Microsoft Clarity» (literal acreditado) no sería cierto: los datos no llegan a Microsoft.
+
+Opciones, sin elegir:
+
+- A. Permitir el POST a `clarity.ms` (el auditor transmite a Microsoft como un visitante). El literal vale tal cual;
+  cambia la garantía de solo lectura del auditor.
+- B. Mantener el bloqueo, leer el cuerpo de la petición abortada y describir el intento de envío. Requiere que el
+  dictamen apruebe otro literal y confirme que un intento acredita y resta.
+
+Los tramos 2 (cableado), 3 y 4 esperan esta decisión; la decodificación del cuerpo es común a las dos.
+
 ## Decisiones de la central (2026-12-25)
 
 1. De P1 a P4 solo se excluyen las filas o evidencias que P5 ya resta. El almacenamiento previo y la persistencia tras
