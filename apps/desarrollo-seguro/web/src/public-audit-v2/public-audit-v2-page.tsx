@@ -9,6 +9,7 @@ import {
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import type { PublicAuditReportSummaryV1 } from "@desarrolloseguro/core/public-audit-report-summary-v1";
 import { loadPublicAuditReportChunk, type PublicAuditReportChunk } from "./report/load-report-chunk.js";
+import { ReviewRequestGate } from "./review-request/review-request-gate.js";
 import { PublicAuditV2Frame } from "./public-audit-v2-frame.js";
 import {
   buildHistoryHref,
@@ -145,6 +146,7 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
             <a href={buildHistoryHref(state.report.hostname)}>Volver al historial de {state.report.hostname}</a>
           </nav>
           <state.ReportView report={state.report} />
+          <ReviewRequestGate reportId={state.report.reportId} hostname={state.report.hostname} />
         </div>
       </PublicAuditV2Frame>
     );
