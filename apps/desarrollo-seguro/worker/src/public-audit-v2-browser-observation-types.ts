@@ -1,3 +1,4 @@
+import type { PublicAuditV2ClarityEvidence } from "./public-audit-v2-clarity-evidence.js";
 import type { PublicAuditAttemptedCategoryV1 } from "@desarrolloseguro/core";
 import { PRIVACY_BROWSER_BUDGET, type PublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import type { NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
@@ -118,6 +119,8 @@ export type PublicAuditV2BrowserObservation = {
    * control de la carga. Ausente en cualquier otro caso. Nunca se publica: solo alimenta la etapa.
    */
   consentStageCapture?: PublicAuditV2ConsentStageCapture;
+  /** Solo si se pidió y hubo envíos abortados a Clarity antes de elegir. Nunca se publica: se cifra en el worker. */
+  clarityEvidence?: PublicAuditV2ClarityEvidence[];
 };
 
 /**

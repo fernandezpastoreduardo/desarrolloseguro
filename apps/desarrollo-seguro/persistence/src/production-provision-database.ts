@@ -597,7 +597,11 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       public.ds_store_public_audit_visual_evidence_v1(uuid, uuid, jsonb),
       public.ds_list_public_audit_visual_evidence_v1(uuid, text, text),
       public.ds_read_public_audit_visual_evidence_v1(uuid, text, text),
-      public.ds_delete_public_audit_visual_evidence_v1(uuid, text, text)
+      public.ds_delete_public_audit_visual_evidence_v1(uuid, text, text),
+      public.ds_store_public_audit_clarity_evidence_v1(uuid, uuid, jsonb),
+      public.ds_list_public_audit_clarity_evidence_v1(uuid, text, text),
+      public.ds_read_public_audit_clarity_evidence_v1(uuid, text, text),
+      public.ds_delete_public_audit_clarity_evidence_v1(uuid, text, text)
       TO ${WORKER_ROLE};
     REVOKE EXECUTE ON FUNCTION public.ds_complete_scan_with_legal_cookie_findings(
       uuid, uuid, timestamptz, text, timestamptz, text, jsonb, jsonb, jsonb,
@@ -622,6 +626,7 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       public.ds_purge_failed_job_categories(timestamptz),
       public.ds_purge_stale_domains(timestamptz, integer),
       public.ds_purge_public_audit_visual_evidence(timestamptz),
+      public.ds_purge_public_audit_clarity_evidence(timestamptz, timestamptz),
       public.ds_enqueue_due_certification_scans(timestamptz)
       TO ${RETENTION_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_ensure_fresh_scan(text, text, text)

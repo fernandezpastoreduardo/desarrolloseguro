@@ -15,6 +15,7 @@ import {
 import { NAVIGATION_CAUSE_CODES } from "./public-audit-v2-browser-navigation-cause.js";
 import { PUBLIC_AUDIT_V2_LI_NOT_EVALUABLE_REASONS } from "./public-audit-v2-li-options-types.js";
 import { PUBLIC_AUDIT_V2_LI_MAX_RAW_CONTROLS_PER_FRAME } from "./public-audit-v2-li-options-panel-reader.js";
+import { isClarityEvidence } from "./public-audit-v2-clarity-evidence.js";
 import { consentStageCaptureIssues } from "./public-audit-v2-consent-stage-transport.js";
 import { isPublicAuditV2RejectAmbiguityDetail } from "./public-audit-v2-consent-reject-ambiguity.js";
 import { isPublicAuditV2ControlActionCause } from "./public-audit-v2-browser-observation-types.js";
@@ -78,6 +79,7 @@ const STORAGE_KEYS = ["storageKind", "keyName", "hostname"] as const;
  */
 const OBSERVATION_OPTIONAL_KEYS = [
   "navigationCauseCode", "afterReject", "cookielessIdentifier", "legitimateInterestOptions", "consentStageCapture", "unreadEntries",
+  "clarityEvidence",
   "egressUnverified",
   "transparency",
 ] as const;
@@ -164,6 +166,9 @@ export function observationIssues(
   checkLegitimateInterest(value, status, legitimateInterestRequested, issues);
   checkConsentStageCapture(value, status, consentStageRequested, issues);
   checkTransparency(value, status, options?.transparencyRequested === true, issues);
+  if (Object.hasOwn(value, "clarityEvidence") && !(status === "observed" && isClarityEvidence(value.clarityEvidence))) {
+    issues.add("observation_shape_invalid");
+  }
 
   checkList(cookies, MAX_COOKIES, "cookies", isCookie, issues);
   checkList(webStorage, MAX_STORAGE_KEYS, "web_storage", isStorageEntry, issues);

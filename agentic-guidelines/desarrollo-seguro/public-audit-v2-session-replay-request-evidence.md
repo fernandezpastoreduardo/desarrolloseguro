@@ -9,7 +9,7 @@ Fuente: [`legal-dictamen-49-2026-12-25.md`](legal-dictamen-49-2026-12-25.md). Al
 | 1 | Anotación `documentedEndpoint`, texto de reserva en el informe, texto de la política | implementado |
 | 2 | Intento bloqueado conservado, decodificación del cuerpo y categorías | implementado |
 | 3 | Control P5, versión nueva de metodología, bloque del informe y literal acreditado | implementado |
-| 4 | Evidencia cifrada, purga y exclusión de copias | pendiente |
+| 4 | Evidencia cifrada, purga y exclusión de copias | implementado |
 
 ## Tramo 1 (implementado)
 
@@ -116,6 +116,45 @@ No se crea una entrada en el catálogo de fuentes ni una consecuencia legal: el 
 - El literal del intento (provisional).
 - El literal de reserva dice «se observó una comunicación» también cuando lo observado es un intento bloqueado.
 - El nombre «Metodología V4».
+
+## Tramo 4: evidencia cifrada (dictamen 49, §4)
+
+### Qué se registra
+
+Solo si la etapa de consentimiento pide la evidencia (el worker tiene la clave) y solo por cada `POST` a
+`clarity.ms/collect` abortado **antes de elegir** en una carga limpia, con un máximo de 3 por carga:
+
+| Dato del dictamen | Campo |
+| --- | --- |
+| URL y método | origen y ruta del destino, sin consulta ni fragmento; `POST` |
+| Fecha y hora | `requestedAt` |
+| Momento respecto al aviso | ms desde el inicio de la navegación, instante en que la sonda vio el aviso y relación: `before_notice_visible`, `after_notice_visible` o `notice_not_measured` |
+| Nombres de campos | claves del cuerpo, posiciones del sobre y dimensiones presentes (vocabulario cerrado) |
+| Identificadores | usuario y sesión: primeros 16 caracteres hexadecimales de su SHA-256 |
+| Hash del cuerpo | SHA-256 y tamaño de los bytes observados |
+| Muestra delimitada | URL de la página sin consulta, título (120), agente de usuario (200) y hasta 20 tipos de evento |
+| Versiones | navegador, Clarity, análisis (`public-audit-clarity-evidence-v1`) |
+| Prueba de no interacción | recuento de eventos de entrada de confianza (puntero, teclado, rueda, toque) en los marcos de la página al cerrar la lectura previa a elegir; `null` si no se pudo leer |
+
+Nunca el cuerpo completo, ni el contenido de la página, ni valores de identificadores.
+
+### Cifrado y almacenamiento
+
+- AES-256-GCM con una subclave HKDF-SHA-256 (contexto `ds/public-audit/clarity-evidence/v1`) de la clave de la evidencia
+  visual. Sin secreto nuevo. Sin clave no se pide la evidencia: el análisis y P5 no cambian.
+- El texto cifrado se ata (AAD) a la referencia, la ejecución, la carga, el orden, el hash del cuerpo y el resultado.
+- Migración 106: `ds_public_audit_clarity_evidence` (referencia, ejecución, informe, carga, orden, fecha, hash,
+  resultado de P5) y `ds_public_audit_clarity_evidence_detail` (IV, etiqueta y texto cifrado). Se guardan en la misma
+  transacción que el informe, que debe llevar `clarityBeforeChoice`.
+- Lectura solo de administración, sin ruta HTTP: `public-audit-clarity-evidence-access` (`list`, `read`, `delete`, con
+  `--actor` y `--reason`); cada acceso queda en una tabla inmutable antes de entregar nada.
+
+### Plazos y copias
+
+- El detalle cifrado se borra a los 90 días; referencia, fecha, hash y resultado, a los 365. Una conservación activa de
+  esa referencia impide ambos borrados.
+- `delete` (oposición) borra el detalle y el resumen.
+- Las copias excluyen los datos de la tabla de detalle. El resumen (sin valores) sí se copia.
 
 ## Notas para los tramos 3 y 4 (leídas en el código, 2026-12-25)
 

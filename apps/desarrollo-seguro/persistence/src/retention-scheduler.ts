@@ -153,6 +153,25 @@ export async function runVisualEvidencePurge(
   return deletedRows;
 }
 
+// Evidencia de Clarity: detalle a los 90 días y resumen a los 365, salvo conservación activa (dictamen 49 §4).
+export const CLARITY_SUMMARY_WINDOW_MS = 365 * 24 * 60 * 60 * 1_000;
+
+export async function runClarityEvidencePurge(
+  pool: Pick<Pool, "query">,
+  now: () => Date = () => new Date(),
+): Promise<number> {
+  const at = now().getTime() - FAILED_CATEGORY_BOUNDARY_MARGIN_MS;
+  const result = await pool.query<{ deleted_rows: unknown }>(
+    "SELECT public.ds_purge_public_audit_clarity_evidence($1, $2) AS deleted_rows",
+    [new Date(at - RETENTION_WINDOW_MS), new Date(at - CLARITY_SUMMARY_WINDOW_MS)],
+  );
+  const deletedRows = result.rows[0]?.deleted_rows;
+  if (typeof deletedRows !== "number" || !Number.isSafeInteger(deletedRows) || deletedRows < 0) {
+    throw new Error(RETENTION_RESULT_INVALID);
+  }
+  return deletedRows;
+}
+
 // Dominios dados de alta por solicitud que a los 30 días siguen sin informe, trabajo ni análisis (p. ej. nombres inventados).
 export const STALE_DOMAIN_WINDOW_MS = 30 * 24 * 60 * 60 * 1_000;
 export const STALE_DOMAIN_BATCH = 500;
@@ -214,6 +233,11 @@ export async function runRetentionScheduler(
     }
     try {
       affectedCount += await runVisualEvidencePurge(pool, options.now);
+    } catch {
+      failed = true;
+    }
+    try {
+      affectedCount += await runClarityEvidencePurge(pool, options.now);
     } catch {
       failed = true;
     }

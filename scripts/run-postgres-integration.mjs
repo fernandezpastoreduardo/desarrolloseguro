@@ -173,6 +173,14 @@ export const POSTGRES_INTEGRATION_STEPS = [
       "src/public-audit-visual-evidence.postgres.spec.ts",
     ),
   },
+  {
+    name: "public audit Clarity evidence PostgreSQL (migración 106)",
+    args: vitest(
+      "@desarrolloseguro/worker",
+      "vitest.postgres.config.ts",
+      "src/public-audit-clarity-evidence.postgres.spec.ts",
+    ),
+  },
 ];
 
 export function runPostgresIntegration(

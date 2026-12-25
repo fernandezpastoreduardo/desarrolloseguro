@@ -16,6 +16,7 @@ import {
 import {
   createPublicAuditV2BrowserProcessorFromCoordinator,
 } from "./public-audit-v2-browser-processor-from-coordinator.js";
+import { createClarityEvidenceSealer } from "./public-audit-clarity-evidence-seal.js";
 import { createVisualEvidenceSealer, loadVisualEvidenceKey } from "./public-audit-visual-evidence-seal.js";
 import type { PublicAuditV2BrowserCoordinatorSocketOptions } from "./public-audit-v2-browser-coordinator-exchange.js";
 import {
@@ -96,6 +97,7 @@ function createPublicAuditV2BrowserProcessorFactory(
   evidenceKey: Buffer | null,
 ): ProcessorFactory {
   const sealVisualEvidence = evidenceKey === null ? undefined : createVisualEvidenceSealer(evidenceKey);
+  const sealClarityEvidence = evidenceKey === null ? undefined : createClarityEvidenceSealer(evidenceKey);
   let catalog: PublicAuditTrackerCatalogV2 | undefined;
   return (onProgress, onActivity) => {
     catalog ??= createDefaultPublicAuditTrackerCatalogV2();
@@ -113,6 +115,7 @@ function createPublicAuditV2BrowserProcessorFactory(
       transparency,
       transportFactsEnabled,
       ...(sealVisualEvidence === undefined ? {} : { sealVisualEvidence }),
+      ...(sealClarityEvidence === undefined ? {} : { sealClarityEvidence }),
       ...(securityDimension ? { securityDimension } : {}),
       onProgress: (progress) => onProgress(progress),
       onActivity,

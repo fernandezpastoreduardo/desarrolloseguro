@@ -21,7 +21,7 @@ const TITLE_DIMENSION = 3;
 
 /** `null`: el cuerpo no se pudo leer o no es un envío de Clarity (no se afirma nada de su contenido). */
 export function clarityAttemptedCategories(body: Buffer | null): PublicAuditAttemptedCategoryV1[] | null {
-  const payload = decode(body);
+  const payload = decodeClarityPayload(body);
   if (payload === null) return null;
   const envelope = payload.e as unknown[];
   const events = [...list(payload.a), ...list(payload.p)].filter(Array.isArray) as unknown[][];
@@ -42,7 +42,7 @@ export function clarityAttemptedCategories(body: Buffer | null): PublicAuditAtte
   return found.filter(([, present]) => present).map(([category]) => category);
 }
 
-function decode(body: Buffer | null): { e: unknown; a?: unknown; p?: unknown } | null {
+export function decodeClarityPayload(body: Buffer | null): { e: unknown; a?: unknown; p?: unknown } | null {
   if (body === null || body.length === 0 || body.length > MAX_BODY_BYTES) return null;
   try {
     const gzip = body[0] === 0x1f && body[1] === 0x8b;

@@ -1,3 +1,5 @@
+import { ClarityEvidenceRecorder } from "./public-audit-v2-clarity-evidence.js";
+import type { PublicAuditV2NoticeProbe } from "./public-audit-v2-notice-probe-types.js";
 import { chromium, type Browser, type BrowserContext, type Page, type Request } from "playwright";
 import { isThirdPartyPrivacyHost } from "@desarrolloseguro/core";
 import { PrivacyBrowserRequestGate } from "./privacy-browser-request-gate.js";
@@ -157,6 +159,8 @@ export type ObservePublicAuditV2BeforeChoiceOptions = {
    * vio aviso y hay cookies no exentas. Un fallo de captura deja la carga sin evidencia; no falla la observación.
    */
   visualEvidence?: boolean;
+  /** Registro de los envíos abortados a Clarity antes de elegir (dictamen 49 §4). Solo con `consentStage`. */
+  clarityEvidence?: boolean;
   /**
    * Progreso en curso (E-2): se llama con `capture/completed` cuando la lectura previa a elegir está completa y con
    * `consent/started` justo antes del paso posterior al rechazo. Ausente = no se emite nada. Nunca lleva datos observados.
@@ -290,6 +294,9 @@ export async function observePublicAuditV2BeforeChoice(
   let stage: Stage = "setup";
   let watch: PageLoadWatch | undefined;
   let noticeProbe: ConsentNoticeProbe | undefined;
+  const clarityRecorder = options.clarityEvidence === true && options.consentStage === true
+    ? new ClarityEvidenceRecorder(now) : undefined;
+  let finishedProbe: PublicAuditV2NoticeProbe | undefined;
   try {
     const browser = await launcher(buildLaunchOptions(proxyServer, timeoutMs));
     session.attachBrowser(browser);
@@ -301,6 +308,7 @@ export async function observePublicAuditV2BeforeChoice(
       ledger,
       onBlocked: (request: Request) => {
         tracker.markBlocked(request);
+        clarityRecorder?.record(request);
         enforceRequestBudget();
       },
       onCreated: (created) => session.attachContext(created),
@@ -324,6 +332,7 @@ export async function observePublicAuditV2BeforeChoice(
     loadWatch.attach(page);
     // Antes de navegar: el reloj de la sonda de aviso visible empieza justo antes de la petición.
     if (options.consentNotice === true && options.consentStage === true) noticeProbe = await startConsentNoticeProbe(context);
+    await clarityRecorder?.start(context);
     const response = await page.goto(href, { waitUntil: "commit", timeout: timeoutMs });
     throwIfAborted(stop.signal);
     if (response === null) throw new BrowserObservationError("navigation_no_response", "navigation_no_response");
@@ -376,6 +385,7 @@ export async function observePublicAuditV2BeforeChoice(
       if (noticeProbe !== undefined && "snapshot" in consentStageCapture) {
         const probe = await noticeProbe.finish(page);
         consentStageCapture = { ...consentStageCapture, noticeProbe: probe };
+        finishedProbe = probe;
         if (options.visualEvidence === true && visualEvidenceWanted(probe, await context.cookies(),
           createDefaultPublicAuditTrackerCatalogV2().classifier, requestedHostname)) {
           const visualEvidence = await captureVisualEvidence(page, now);
@@ -414,6 +424,8 @@ export async function observePublicAuditV2BeforeChoice(
     const legitimateInterestOptions = legitimateInterestRequested
       ? await readPublicAuditV2LiOptions(page, PUBLIC_AUDIT_V2_LI_READ_TIMEOUT_MS)
       : undefined;
+    // Antes de la medición sin cookies, que recarga la página: solo cuentan los envíos de la carga limpia.
+    const clarityEvidence = await clarityRecorder?.finish(page, finishedProbe, browser.version()) ?? [];
     // Antes de la lista de terceros: la medición cierra con las peticiones `completed` que el tracker tiene en este punto.
     let cookielessIdentifier: PublicAuditV2CookielessIdentifier | undefined;
     if (cookieless !== undefined) {
@@ -526,6 +538,7 @@ export async function observePublicAuditV2BeforeChoice(
       ...(cookielessIdentifier === undefined ? {} : { cookielessIdentifier }),
       ...(legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions }),
       ...(consentStageCapture === undefined ? {} : { consentStageCapture }),
+      ...(clarityEvidence.length === 0 ? {} : { clarityEvidence }),
       ...(transparency === undefined ? {} : { transparency }),
     };
   } catch (error) {
