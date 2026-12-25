@@ -15,7 +15,10 @@ describe("Literales de la nota V3 (dictamen n.º 16)", () => {
 
   it("dictamen 40, B3: el tope distingue el origen jurídico del técnico", () => {
     expect(scoreCapSentence(39, "legal")).toBe("La evaluación global está limitada a un máximo de 39 sobre 100 por un hallazgo jurídico acreditado relacionado con la obtención del consentimiento previo, conforme a los criterios de evaluación de DesarrolloSeguro.");
-    expect(scoreCapSentence(50, "legal")).toBe("La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo jurídico acreditado relacionado con el deber de información, conforme a los criterios de evaluación de DesarrolloSeguro.");
+    // El único tope jurídico de 50 que emite el motor es de consentimiento: conserva la frase anterior.
+    expect(scoreCapSentence(50, "legal")).toBe("La metodología de DesarrolloSeguro limita esta nota a un máximo de 50 sobre 100 por un hallazgo acreditado que se detalla en este informe.");
+    // El literal de deber de información queda guardado, sin cablear: hoy ningún hallazgo tiene ese origen.
+    expect(SCORE_V3_COPY.capInformationDuty50).toBe("La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo jurídico acreditado relacionado con el deber de información, conforme a los criterios de evaluación de DesarrolloSeguro.");
     expect(scoreCapSentence(50, "technical")).toBe("La evaluación global está limitada a un máximo de 50 sobre 100 por una deficiencia técnica acreditada, conforme a los criterios de evaluación de DesarrolloSeguro.");
   });
 

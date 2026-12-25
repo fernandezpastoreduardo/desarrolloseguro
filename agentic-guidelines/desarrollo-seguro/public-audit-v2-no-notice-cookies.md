@@ -360,7 +360,7 @@ Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-di
 **Consolidación (dictamen 17 §2):** el dictamen n.º 16 prevalece en caso de divergencia textual con dictámenes anteriores sobre los mismos supuestos. No se retiran textos ni se recalculan informes por esta causa.
 
 - **Texto visible del tope 39 (sección 5 de esta spec).** Literal jurídico 39 del dictamen 40, B3 (ver `public-audit-v2-dictamen-40-textos.md`). Enlace: «Consultar el hallazgo que determina este límite.»
-- **Texto visible del tope 50.** Literal jurídico 50 del dictamen 40, B3 (mismo documento, con su duda abierta).
+- **Texto visible del tope 50.** Literal D3 (spec de dimensiones, 16.4); el literal de 50 del dictamen 40 no se usa en este caso (ver `public-audit-v2-dictamen-40-textos.md`).
 - **Concurrencia de topes.** Sin cambios en el cálculo (`Math.min` sobre los topes aplicables, sección 5); la tabla de concurrencia del dictamen figura en la spec de dimensiones, 16.5.
 - **Observación no concluyente (sección 2 de esta spec).** La presentación del motivo pasa a los textos C1 a C14 del dictamen n.º 16 (spec de consentimiento, 19.3), con etiqueta «No concluyente». Penalización 0, sin tope, nota provisional y sin sello. Sustituye «No evaluado para este control» como texto visible.
 - **Estado incompleto (sección 5).** «Se muestra como no evaluado» se sustituye por «No concluyente» y el texto correspondiente de la sección C.

@@ -18,10 +18,14 @@ export const SCORE_V3_COPY = {
   /** D6: segundo párrafo cuando conviven tope acreditado y nota provisional. */
   provisionalWithCap:
     "La nota también incorpora las limitaciones de puntuación derivadas de los hallazgos acreditados en este informe. Su carácter provisional se debe exclusivamente a las comprobaciones que permanecen pendientes de resolución. Un informe provisional no invalida los hallazgos que hayan sido acreditados de manera independiente.",
-  /** Dictamen 40, B3: literales de tope por hallazgo jurídico (39: consentimiento previo; 50: deber de información). */
+  /** Dictamen 40, B3: tope jurídico de 39 (consentimiento previo). */
   capLegal39: "La evaluación global está limitada a un máximo de 39 sobre 100 por un hallazgo jurídico acreditado relacionado con la obtención del consentimiento previo, conforme a los criterios de evaluación de DesarrolloSeguro.",
-  capLegal50: "La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo jurídico acreditado relacionado con el deber de información, conforme a los criterios de evaluación de DesarrolloSeguro.",
-  /** D3 (dictamen 16): solo si el informe no permite saber si el hallazgo del tope es jurídico o técnico. */
+  /**
+   * Dictamen 40, B3: tope de 50 por deber de información. Sin cablear: hoy ningún hallazgo tiene ese origen (el único
+   * tope jurídico de 50 que emite el motor es de consentimiento) y la frase sería inexacta sobre el sitio auditado.
+   */
+  capInformationDuty50: "La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo jurídico acreditado relacionado con el deber de información, conforme a los criterios de evaluación de DesarrolloSeguro.",
+  /** D3 (dictamen 16): sin origen identificable en el informe o, con 50, origen jurídico sin literal propio. */
   capUnattributed39: "La metodología de DesarrolloSeguro limita esta nota a un máximo de 39 sobre 100 por un hallazgo acreditado que se detalla en este informe.",
   capUnattributed50: "La metodología de DesarrolloSeguro limita esta nota a un máximo de 50 sobre 100 por un hallazgo acreditado que se detalla en este informe.",
   /** D3: texto del control que lleva al hallazgo del tope (solo con `appliedCapFindingRef` y tarjeta legal en el informe). */
@@ -55,6 +59,6 @@ export type ScoreCapOrigin = "legal" | "technical" | null;
 
 export function scoreCapSentence(cap: ScoreCapValue, origin: ScoreCapOrigin): string {
   if (origin === "technical") return buildPublicAuditTechnicalCapNoteV1(cap);
-  if (origin === "legal") return cap === 39 ? SCORE_V3_COPY.capLegal39 : SCORE_V3_COPY.capLegal50;
+  if (origin === "legal" && cap === 39) return SCORE_V3_COPY.capLegal39;
   return cap === 39 ? SCORE_V3_COPY.capUnattributed39 : SCORE_V3_COPY.capUnattributed50;
 }

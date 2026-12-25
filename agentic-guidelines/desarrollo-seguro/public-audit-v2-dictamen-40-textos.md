@@ -11,13 +11,13 @@ o, sin `scoreV3`, de los grupos causales con ese límite), nunca por el valor de
 | Origen | Literal |
 |---|---|
 | Jurídico, 39 | «La evaluación global está limitada a un máximo de 39 sobre 100 por un hallazgo jurídico acreditado relacionado con la obtención del consentimiento previo, conforme a los criterios de evaluación de DesarrolloSeguro.» |
-| Jurídico, 50 | «La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo jurídico acreditado relacionado con el deber de información, conforme a los criterios de evaluación de DesarrolloSeguro.» |
+| Jurídico, 50 | Literal D3 del dictamen 16 («…por un hallazgo acreditado que se detalla en este informe.»). El literal de deber de información queda sin cablear (ver abajo). |
 | Técnico | «La evaluación global está limitada a un máximo de [N] sobre 100 por una deficiencia técnica acreditada, conforme a los criterios de evaluación de DesarrolloSeguro.» |
 | No identificable en el informe | Literal D3 del dictamen 16 («…por un hallazgo acreditado que se detalla en este informe.»). |
 
-**Duda abierta para el abogado.** El único tope jurídico de 50 que hoy emite el motor es la instalación previa de
-cookies no exentas con mecanismo visible o indeterminado (dictamen 10, §3), que trata del consentimiento, no del deber
-de información. Se aplica el literal tal como está escrito; debe confirmarse antes de publicar la nota.
+**Decisión de la coordinación (2026-12-25), pendiente del abogado.** El literal «La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo jurídico acreditado relacionado con el deber de información, conforme a los criterios de evaluación de DesarrolloSeguro.» no se usa: el único tope
+jurídico de 50 que hoy emite el motor es la instalación de cookies no exentas antes del consentimiento (dictamen 10, §3).
+Está en `SCORE_V3_COPY.capInformationDuty50`, para cuando exista un hallazgo cuyo origen sea el deber de información.
 
 ## Informes ya publicados
 
