@@ -25,6 +25,17 @@ export type PublishedConsentNoticeTrackingOrderV2 = (typeof PUBLISHED_CONSENT_NO
 /** Tope de milisegundos publicables (una hora): un valor mayor no es una medición de la ventana de observación. */
 export const PUBLISHED_CONSENT_NOTICE_MAX_MS_V2 = 3_600_000;
 
+export const PUBLISHED_CONSENT_NOTICE_REJECTION_V2 = ["clear", "functional_only", "technical_only", "unclear", "none"] as const;
+/** Lectura de la primera capa (control L4): solo categorías cerradas, sin textos. */
+export type PublishedConsentNoticeFirstLayerV2 = {
+  /** `false` si el aviso no se leyó entero (recorte de controles o marco sin leer). */
+  readComplete: boolean;
+  /** Rechazo claro, sustituto «solo funcionales/técnicas», texto dudoso o ninguno. */
+  rejection: (typeof PUBLISHED_CONSENT_NOTICE_REJECTION_V2)[number];
+  /** Solo confirma lectura («Entendido»): aviso informativo. */
+  acknowledgeOnly: boolean;
+};
+
 export type PublicAuditPublishedConsentNoticeV2 = {
   version: typeof PUBLISHED_CONSENT_NOTICE_VERSION_V2;
   visible: PublishedConsentNoticeVisibleV2;
@@ -38,6 +49,8 @@ export type PublicAuditPublishedConsentNoticeV2 = {
   trackingOrder: PublishedConsentNoticeTrackingOrderV2;
   /** `false` si las dos cargas no coincidieron en la visibilidad; entonces `visible` es `undetermined`. */
   loadsAgree: boolean;
+  /** Solo con aviso visible. Ausente en informes anteriores. */
+  firstLayer?: PublishedConsentNoticeFirstLayerV2;
 };
 
 const KEYS = ["version", "visible", "appearedAfterMs", "observedMs", "visibleWithoutScrolling", "options", "trackingOrder", "loadsAgree"];
@@ -48,7 +61,8 @@ export function parseOptionalPublishedConsentNoticeV2(
 ): { consentNotice?: PublicAuditPublishedConsentNoticeV2 } {
   if (!Object.hasOwn(input, "consentNotice")) return {};
   const value = input.consentNotice;
-  if (!isPlainRecord(value) || !hasExactKeys(value, KEYS) || !isCoherent(value)) {
+  if (!isPlainRecord(value) || !hasExactKeys(value, Object.hasOwn(value, "firstLayer") ? [...KEYS, "firstLayer"] : KEYS) ||
+      !isCoherent(value) || (Object.hasOwn(value, "firstLayer") && !isFirstLayer(value))) {
     throw new Error("invalid_public_audit_published_consent_notice_v2");
   }
   return {
@@ -61,6 +75,7 @@ export function parseOptionalPublishedConsentNoticeV2(
       options: [...(value.options as PublishedConsentNoticeOptionV2[])],
       trackingOrder: value.trackingOrder as PublishedConsentNoticeTrackingOrderV2,
       loadsAgree: value.loadsAgree as boolean,
+      ...(value.firstLayer === undefined ? {} : { firstLayer: { ...(value.firstLayer as PublishedConsentNoticeFirstLayerV2) } }),
     },
   };
 }
@@ -79,6 +94,13 @@ function isCoherent(value: Record<string, unknown>): boolean {
   if (value.appearedAfterMs !== null || value.visibleWithoutScrolling !== null) return false;
   if ((value.options as unknown[]).length > 0) return false;
   return value.visible === "undetermined" || value.loadsAgree === true;
+}
+
+function isFirstLayer(notice: Record<string, unknown>): boolean {
+  const layer = notice.firstLayer;
+  return notice.visible === "yes" && isPlainRecord(layer) &&
+    hasExactKeys(layer, ["readComplete", "rejection", "acknowledgeOnly"]) && typeof layer.readComplete === "boolean" &&
+    includes(PUBLISHED_CONSENT_NOTICE_REJECTION_V2, layer.rejection) && typeof layer.acknowledgeOnly === "boolean";
 }
 
 function isOrderedOptions(value: unknown): boolean {

@@ -1,3 +1,5 @@
+import { VerdictScoreNotes } from "./verdict-score-notes.js";
+import { render, screen } from "@testing-library/react";
 import { publishPublicAuditSingleScoreV1 } from "@desarrolloseguro/core/public-audit-published-single-score-v1";
 import {
   PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1,
@@ -63,6 +65,14 @@ describe("veredicto de la nota única: la web solo presenta", () => {
     const model = selectVerdict(reportV4({ P4: { observation: "candidate" } }));
 
     expect(model.candidateNote).toBe("Privacidad: indicio observado, no resta.");
+  });
+
+  it("L4 fallado: título y texto del dictamen 47 bajo la nota", () => {
+    const report = reportV4({ L4: { status: "failed", deduction: 25 } });
+    expect(selectVerdict(report).firstLayerNote?.title).toContain("opción equivalente de rechazo");
+    render(<VerdictScoreNotes model={selectVerdict(report)} />);
+    expect(screen.getByText(/ausencia de opción equivalente de rechazo en la primera capa/)).toBeTruthy();
+    expect(screen.getByText(/no una opción clara y equivalente para rechazarlas/)).toBeTruthy();
   });
 
   it("tecnologías antes de elegir con el aviso visible: título y texto del dictamen, sin tope", () => {

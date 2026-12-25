@@ -41,6 +41,12 @@ export function VerdictScoreNotes({ model }: { model: VerdictModel }) {
           {model.installedBeforeChoiceNote.text}
         </p>
       )}
+      {model.firstLayerNote !== null && (
+        <p className="ds-verdict__score-note">
+          <strong>{model.firstLayerNote.title} </strong>
+          {model.firstLayerNote.text}
+        </p>
+      )}
       <ScoreNotesBody model={model} />
     </>
   );

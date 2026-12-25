@@ -150,6 +150,10 @@ function scoreSignalsFor(
     // Hoy no hay evidencia visual por carga y el rechazo se aplica y lee una sola vez (dictamen 44).
     noticeVisualEvidencePerLoad: false,
     concordantRejections: input.afterRejectObserved === true ? 1 : 0,
+    // Entradas explícitas de L4: hasta que REJ2 pulse el sustituto y abra «Configurar», nada se da por comprobado.
+    substituteLoads: ["not_exercised", "not_exercised"],
+    substituteCountedInL2: false,
+    rejectBehindConfigure: false,
     nonExemptCookiesBeforeChoice,
     ...(security === undefined ? {} : { security }),
     tlsCapEligibleFindingIds: (input.findings ?? [])

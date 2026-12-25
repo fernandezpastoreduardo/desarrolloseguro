@@ -7,7 +7,8 @@
 import type { BrowserContext, Frame, Page } from "playwright";
 import { CMP_SIGNATURE_CATALOG } from "./public-audit-v2-cmp-signature-catalog.js";
 import { NOTICE_CONSENT_ATTRIBUTE_PATTERN } from "./public-audit-v2-notice-vocabulary.js";
-import { noticeProbeOptionsOf } from "./public-audit-v2-notice-probe-options.js";
+import { PUBLIC_AUDIT_V2_REJECT_CONTROL_DOM_IDS } from "./public-audit-v2-consent-reject-vocabulary.js";
+import { noticeFirstLayerOf, noticeProbeOptionsOf } from "./public-audit-v2-notice-probe-options.js";
 import { buildNoticeProbeScript, NOTICE_PROBE_KEY } from "./public-audit-v2-notice-probe-script.js";
 import {
   MAX_NOTICE_PROBE_COOKIES,
@@ -26,6 +27,9 @@ type FrameReading = {
   texts: string[];
   frameFirstAt: number | null;
   frameTexts: string[];
+  truncated: boolean;
+  framed: boolean;
+  rejectId: boolean;
 };
 
 export type ConsentNoticeProbe = {
@@ -41,6 +45,7 @@ export async function startConsentNoticeProbe(context: BrowserContext, now: () =
     content: buildNoticeProbeScript({
       containerIds: CMP_SIGNATURE_CATALOG.flatMap((entry) => entry.containers.map((container) => container.domId.toLowerCase())),
       attributePattern: NOTICE_CONSENT_ATTRIBUTE_PATTERN.source,
+      rejectIds: PUBLIC_AUDIT_V2_REJECT_CONTROL_DOM_IDS,
     }),
   });
   const startedAt = now();
@@ -99,11 +104,17 @@ async function summarize(
   let firstAt = mainReading.firstAt;
   let inView = mainReading.inView;
   const texts = [...mainReading.texts];
+  let rejectDomId = mainReading.rejectId;
+  let truncated = mainReading.truncated;
+  let frameRead = false;
   for (const [frame, reading] of readings) {
     if (frame === main || reading.frameFirstAt === null) continue;
     const view = await iframeVisibility(frame);
     if (view === null) continue;
     texts.push(...reading.frameTexts);
+    frameRead = true;
+    truncated ||= reading.truncated;
+    rejectDomId ||= reading.rejectId;
     if (firstAt === null || reading.frameFirstAt < firstAt) {
       firstAt = reading.frameFirstAt;
       inView = view.inView;
@@ -116,6 +127,10 @@ async function summarize(
     withoutScrolling: firstAt === null ? null : inView === true,
     options: firstAt === null ? [] : noticeProbeOptionsOf(texts),
     cookieFirstSeen,
+    // Entero: sin recorte de controles y, si el aviso vive en un marco, con ese marco leído.
+    ...(firstAt === null ? {} : { firstLayer: noticeFirstLayerOf(texts, {
+      readComplete: !truncated && (!mainReading.framed || frameRead), rejectDomId,
+    }) }),
   };
 }
 

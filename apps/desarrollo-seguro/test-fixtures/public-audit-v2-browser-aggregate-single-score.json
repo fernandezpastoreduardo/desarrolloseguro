@@ -1146,7 +1146,7 @@
       }
     ],
     "score": {
-      "policyVersion": "public-audit-score-v3",
+      "policyVersion": "public-audit-score-v4",
       "rubricVersion": "public-audit-rubric-v4",
       "methodology": "Metodología V3",
       "state": "not_evaluable",
@@ -1217,6 +1217,11 @@
           "deduction": 50
         },
         {
+          "controlId": "L4",
+          "status": "not_applicable",
+          "deduction": 0
+        },
+        {
           "controlId": "C1",
           "status": "not_evaluated",
           "deduction": 0
@@ -1264,7 +1269,13 @@
       ],
       "consentInputs": {
         "noticeVisualEvidencePerLoad": false,
-        "concordantRejections": 0
+        "concordantRejections": 0,
+        "substituteLoads": [
+          "not_exercised",
+          "not_exercised"
+        ],
+        "substituteCountedInL2": false,
+        "rejectBehindConfigure": false
       }
     },
     "rubric": {

@@ -13,6 +13,7 @@
 export type NoticeProbeScriptConfig = {
   readonly containerIds: readonly string[];
   readonly attributePattern: string;
+  readonly rejectIds: readonly string[];
 };
 
 export const NOTICE_PROBE_KEY = "ds.consentNoticeProbe";
@@ -25,7 +26,7 @@ const SCRIPT_BODY = `(function (cfg) {
   var textRx = /cookies?|consentimiento|consent|rgpd|gdpr/iu;
   var CONTROL = 'button, a[href], [role="button"], input[type="button"], input[type="submit"]';
   var isTop = window === window.top;
-  var state = { firstAt: null, inView: false, texts: [], frameFirstAt: null, frameTexts: [] };
+  var state = { firstAt: null, inView: false, texts: [], frameFirstAt: null, frameTexts: [], truncated: false, framed: false, rejectId: false };
   function visInfo(el) {
     var r = el.getBoundingClientRect();
     if (!(r.width >= 40 && r.height >= 20)) return null;
@@ -84,7 +85,15 @@ const SCRIPT_BODY = `(function (cfg) {
       }
     }
     collect(container, 0);
+    if (out.length >= 64) state.truncated = true;
     return out;
+  }
+  function hasRejectId(container) {
+    for (var i = 0; i < cfg.rejectIds.length; i++) {
+      var found = container.querySelector('[id="' + cfg.rejectIds[i] + '"]');
+      if (found && found.getBoundingClientRect().width > 0 && getComputedStyle(found).visibility === "visible") return true;
+    }
+    return false;
   }
   function hasVisibleFrame(container) {
     var frames = container.querySelectorAll("iframe");
@@ -111,6 +120,7 @@ const SCRIPT_BODY = `(function (cfg) {
       if (!textRx.test((body.innerText || "").slice(0, 600))) return;
       var texts = controlTexts(body);
       if (texts.length === 0) return;
+      if (hasRejectId(body)) state.rejectId = true;
       state.frameFirstAt = now; state.frameTexts = texts;
       return;
     }
@@ -122,6 +132,8 @@ const SCRIPT_BODY = `(function (cfg) {
       if (texts.length === 0 && !hasVisibleFrame(el)) return;
       if (state.firstAt === null) state.firstAt = now;
       if (v.inView) state.inView = true;
+      if (hasVisibleFrame(el)) state.framed = true;
+      if (hasRejectId(el)) state.rejectId = true;
       for (var i = 0; i < texts.length; i++) if (state.texts.indexOf(texts[i]) < 0 && state.texts.length < 64) state.texts.push(texts[i]);
     }, 0);
   }
@@ -138,7 +150,7 @@ const SCRIPT_BODY = `(function (cfg) {
   setTimeout(function () { clearInterval(timer); }, 60000);
   window[KEY] = {
     scanNow: function () { scan(); },
-    read: function () { return { isTop: isTop, firstAt: state.firstAt, inView: state.inView, texts: state.texts.slice(), frameFirstAt: state.frameFirstAt, frameTexts: state.frameTexts.slice() }; },
+    read: function () { return { isTop: isTop, firstAt: state.firstAt, inView: state.inView, texts: state.texts.slice(), frameFirstAt: state.frameFirstAt, frameTexts: state.frameTexts.slice(), truncated: state.truncated, framed: state.framed, rejectId: state.rejectId }; },
     visInfo: visInfo,
   };
 })`;

@@ -19,7 +19,15 @@ export type NoticeProbeCookieSeen = {
  * `read`: la sonda leyó el documento principal. `failed`: no se pudo leer (la medición es `undetermined`).
  * `firstVisibleMs` es `null` si en la ventana observada no se vio ningún aviso.
  */
+export type NoticeProbeFirstLayer = {
+  readonly readComplete: boolean;
+  readonly rejection: "clear" | "functional_only" | "technical_only" | "unclear" | "none";
+  readonly acknowledgeOnly: boolean;
+};
+
 export type PublicAuditV2NoticeProbe = {
+  /** Lectura de la primera capa; ausente sin aviso. */
+  readonly firstLayer?: NoticeProbeFirstLayer;
   readonly status: "read" | "failed";
   readonly observedMs: number;
   readonly firstVisibleMs: number | null;
