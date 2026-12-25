@@ -9,14 +9,18 @@
 
 export const PUBLIC_AUDIT_RUBRIC_V4 = "public-audit-rubric-v4";
 
-export const DIMENSION_KEYS_V4 = ["privacy", "legal", "performance"] as const;
+export const DIMENSION_KEYS_V4 = ["privacy", "legal", "performance", "security"] as const;
 export type DimensionKeyV4 = (typeof DIMENSION_KEYS_V4)[number];
 
-/** Pesos fijos de la versión (spec §1). No hay tabla alternativa. */
+/**
+ * Pesos fijos de la versión (spec §1; dictamen 41 §5: «Metodología V3»). Constante única: no hay tabla alternativa ni
+ * pesos dinámicos. Un cambio de pesos se hace solo aquí y con su congelación.
+ */
 export const RUBRIC_V4_WEIGHTS: Readonly<Record<DimensionKeyV4, number>> = {
-  privacy: 45,
-  legal: 45,
+  privacy: 35,
+  legal: 35,
   performance: 10,
+  security: 20,
 };
 
 /** Umbral de cobertura del 50 % (P3): por debajo no hay nota. */

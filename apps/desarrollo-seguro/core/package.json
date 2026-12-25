@@ -112,6 +112,22 @@
       "types": "./dist/public-audit-rubric-v3-score.d.ts",
       "import": "./dist/public-audit-rubric-v3-score.js"
     },
+    "./public-audit-rubric-v4-score": {
+      "types": "./dist/public-audit-rubric-v4-score.d.ts",
+      "import": "./dist/public-audit-rubric-v4-score.js"
+    },
+    "./public-audit-rubric-v4-copy": {
+      "types": "./dist/public-audit-rubric-v4-copy.d.ts",
+      "import": "./dist/public-audit-rubric-v4-copy.js"
+    },
+    "./public-audit-published-score-v4-v2": {
+      "types": "./dist/public-audit-published-score-v4-v2.d.ts",
+      "import": "./dist/public-audit-published-score-v4-v2.js"
+    },
+    "./public-audit-v4-evidence-rules": {
+      "types": "./dist/public-audit-v4-evidence-rules.d.ts",
+      "import": "./dist/public-audit-v4-evidence-rules.js"
+    },
     "./public-audit-score-v3-security-v1": {
       "types": "./dist/public-audit-score-v3-security-v1.d.ts",
       "import": "./dist/public-audit-score-v3-security-v1.js"

@@ -147,6 +147,28 @@ describe("PublicAuditV2ReadService", () => {
     ]);
   });
 
+  it("DIC40D: con bloque scoreV4 el historial muestra la nota V4 como metodología actual; sin él, nada cambia", async () => {
+    const withV4 = publicAuditStoredAggregateV2Fixture("123e4567-e89b-42d3-a456-426614174203");
+    const report = withV4.report as unknown as Record<string, unknown>;
+    report.scoreV4 = {
+      rubricVersion: "public-audit-rubric-v4", score: 78, unavailableReason: null, appliedCap: null, coverage: 100,
+      provisional: false, resolvedChecks: 4, totalChecks: 4, appliedCapFindingRef: null,
+      dimensions: {
+        privacy: { status: "scored", score: 50 }, legal: { status: "scored", score: 100 },
+        performance: { status: "scored", score: 90 }, security: { status: "scored", score: 80 },
+      },
+    };
+    const plain = publicAuditStoredAggregateV2Fixture("123e4567-e89b-42d3-a456-426614174204");
+    const service = new PublicAuditV2ReadService({
+      readReportAggregate: vi.fn(),
+      readHistory: vi.fn(async () => [withV4, plain]),
+    });
+
+    const entries = await service.getHistory(HOSTNAME);
+    expect(entries[0]).toEqual(expect.objectContaining({ reportId: "123e4567-e89b-42d3-a456-426614174203", score: 78, methodology: "current" }));
+    expect(entries[1]).toEqual(expect.objectContaining({ reportId: "123e4567-e89b-42d3-a456-426614174204", score: 100, methodology: "previous" }));
+  });
+
   it("rejects malformed identifiers and hostnames before reading storage", async () => {
     const readReportAggregate = vi.fn();
     const readHistory = vi.fn();

@@ -1,144 +1,127 @@
 # Nota parcial V4: nueva versión de metodología detrás de bandera apagada (DIC40D)
 
-Estado: **especificación.** La implementación de esta versión es un módulo puro en core más textos y una bandera. **No está cableada al informe**: ningún productor emite todavía `public-audit-rubric-v4`. La bandera `DS_PUBLIC_AUDIT_V4_PARTIAL_SCORE_ENABLED` está apagada por defecto y no aparece en ningún `compose` ni configuración de despliegue. No se enciende sin aprobación expresa de la congelación de la versión.
+Estado: **especificación.** Implementación en tres piezas: (a) módulo puro en core (`public-audit-rubric-v4-score.ts`, reglas de evidencia `public-audit-v4-evidence-rules.ts`, textos `public-audit-rubric-v4-copy.ts`); (b) bloque opcional `scoreV4` en el informe publicado, con lectores en core, API y web; (c) productor en el worker tras la bandera `DS_PUBLIC_AUDIT_V4_PARTIAL_SCORE_ENABLED`, apagada por defecto y ausente de cualquier `compose` o configuración de despliegue. No se enciende sin aprobación expresa de la congelación de la versión.
 
-Fuente: dictamen 40 del abogado, sección A (2026-12-25), transcrito en `lote2/dictamen-40.md`. Prevalece sobre decisiones previas (norma 32 de `AGENTS.md`). Los literales entre comillas son exactos.
+Fuentes: dictamen 40 del abogado, sección A (2026-12-25), y dictamen 41 (2026-12-25), puntos 5 a 7 y secciones finales; ambos en `lote2/`. Prevalecen sobre decisiones previas (norma 32 de `AGENTS.md`). Los literales entre comillas son exactos.
 
-Relación con la versión anterior: `public-audit-rubric-v3` (tabla 45/45/10 con rendimiento bajo 40/40/20, `public-audit-rubric-v3-score.ts`) **se conserva sin cambios** para los informes ya publicados. Esta versión no la sustituye en código hasta que se congele.
+Relación con la versión anterior: `public-audit-rubric-v3` (y su tabla 40/40/20) **se conserva sin cambios** para los informes ya publicados. Esta versión no la sustituye en código.
 
-## 1. Versión y pesos
+## 1. Versión, dimensiones y pesos
 
-- Identificador: `public-audit-rubric-v4`.
-- Pesos **fijos**, sin tabla alternativa: privacidad 45, cumplimiento legal 45, rendimiento 10. Suma 100.
-- No hay ponderación dinámica. La modificación a 40/40/20 con rendimiento menor de 80 **no** se aprueba (dictamen 40, sección A).
-- Los pesos se leen de un único objeto de la versión, no de la versión anterior.
+- Identificador: `public-audit-rubric-v4`. Es el `rubricVersion` **dentro del bloque `scoreV4`**; `rubric` y `score` del informe no cambian.
+- Cuatro dimensiones: privacidad, cumplimiento legal, rendimiento y seguridad.
+- Pesos **fijos**: privacidad 35, cumplimiento legal 35, rendimiento 10, seguridad 20. Suma 100. Dictamen 41 §5 los llama «Metodología V3».
+- Constante única `RUBRIC_V4_WEIGHTS` en `public-audit-rubric-v4-score.ts`. No hay tabla alternativa ni pesos dinámicos (la modificación a 40/40/20 no se aprueba).
+- La nota se calcula desde las mismas dimensiones que `scoreV3`.
 
 ## 2. Reglas P1 a P9
 
 ### P1. Cobertura por pesos
-
-`cobertura = Σ peso base de dimensiones evaluadas / Σ peso base de dimensiones no «no aplica» × 100`
-
-- Una dimensión evaluada es una con puntuación. Una dimensión «no evaluada» cuenta en el denominador y no en el numerador.
-- Se pondera por peso, no por número de comprobaciones.
+`cobertura = Σ peso de dimensiones evaluadas / Σ peso de dimensiones no «no aplica» × 100`. Una dimensión «no evaluada» cuenta en el denominador y no en el numerador. Se pondera por peso, no por número de comprobaciones.
 
 ### P2. «No aplica» fuera de numerador y denominador
+Sale del numerador y del denominador. No reduce la cobertura y no vuelve provisional la nota.
 
-- Una dimensión «no aplica» sale del numerador y del denominador de la cobertura.
-- No reduce la cobertura y no vuelve provisional la nota.
-
-### P3. Umbral de cobertura del 50 %
-
-- Si la cobertura es menor que 50, no hay nota. Motivo `coverage_below_minimum`. Texto: «Sin nota. No se ha alcanzado la cobertura mínima necesaria para calcular una nota provisional.»
-- Una cobertura igual a 50 cumple el umbral.
+### P3. Umbral del 50 %
+Si la cobertura es menor que 50, no hay nota. Motivo `coverage_below_minimum`. Texto: «Sin nota. No se ha alcanzado la cobertura mínima necesaria para calcular una nota provisional.» Una cobertura igual a 50 cumple.
 
 ### P4. Orden de cálculo
-
 1. Excluir las dimensiones no evaluadas.
-2. Calcular la media ponderada de las evaluadas y renormalizar: `N = Σ w·S / Σ w`.
-3. Redondear una sola vez, mitad hacia arriba: `⌊N + 1/2⌋`.
-4. Aplicar los topes acreditados: si concurren varios, prevalece el más bajo (39 gana a 50).
-
-El tope se aplica después del redondeo.
+2. Media ponderada de las evaluadas, renormalizada: `N = Σ w·S / Σ w`.
+3. Redondeo único, mitad hacia arriba: `⌊N + 1/2⌋`.
+4. Topes acreditados: prevalece el más bajo (39 gana a 50). El tope se aplica después del redondeo.
 
 ### P5. Observación esencial incompleta (HTTP incompleto)
-
-- En esta versión, una observación esencial incompleta **no oculta la cifra**: si la cobertura cumple P3, se calcula la nota provisional y se marca como provisional.
-- Una observación esencial fallida (`failed`) no tiene nota. Motivo `essential_observation_failed`.
-- Esta regla **sustituye** la ocultación de la cifra en HTTP incompleto (dictamen 38 §6) **solo** dentro de esta versión nueva. La versión anterior mantiene el texto sin cifra.
+- **Solo con la bandera encendida** se calcula la cifra provisional cuando la cobertura cumple P3. Con la bandera apagada se mantiene el texto sin cifra del dictamen 38 §6 (sin cambios en el informe).
+- Observación `failed`: sin nota, motivo `essential_observation_failed`.
+- Esta regla sustituye la ocultación de la cifra **solo** dentro de la versión nueva.
 
 ### P6. Provisional fuera de rankings
-
-- Una nota provisional queda fuera de rankings, listados ordenados, filtros por puntuación, comparativas, medias, distintivos y sellos.
-- Solo puede mostrarse en la ficha individual del informe, marcada como provisional.
-- Predicado: `isRankableScoreV4(resultado)` = hay nota y no es provisional.
+- Una nota provisional queda fuera de rankings, listados ordenados, filtros por puntuación, comparativas, medias, distintivos y sellos. Solo se muestra en la ficha individual, marcada.
+- Predicado: `isRankableScoreV4` = hay nota y no es provisional.
+- **Estado en el código:** no existe hoy ningún ranking, listado ordenado, filtro por puntuación, comparativa, media ni distintivo en la API ni en la web (búsqueda sin coincidencias). El predicado queda como invariante. Si algún día existe un listado, debe usarlo; el test de invariante lo recuerda.
 
 ### P7. Textos de la nota provisional
-
 - Rótulo: «Provisional».
 - Texto: «Nota calculada con las comprobaciones que se pudieron evaluar.»
 - Cobertura visible: «Cobertura: N de M comprobaciones resueltas.»
 
 ### P8. Nueva versión de metodología
-
-- Esta es una versión nueva. Los informes anteriores no se recalculan.
-- Un informe de la versión anterior se etiqueta «Metodología anterior». Texto (dictamen 16 §16.6): «Nota calculada con una versión anterior de la metodología de DesarrolloSeguro. No es directamente comparable con las notas obtenidas mediante la metodología actual.»
-- Un informe de esta versión no lleva esa etiqueta.
+- Los informes anteriores no se recalculan.
+- Etiqueta «Metodología anterior» con el texto completo del dictamen 16 §16.6: «Nota calculada con una versión anterior de la metodología de DesarrolloSeguro. No es directamente comparable con las notas obtenidas mediante la metodología actual.»
+- **Dónde se muestra (decisión mía, reversible, pendiente de confirmar):** la etiqueta se muestra solo en el bloque `scoreV3` cuando el informe también trae `scoreV4`, es decir, cuando la nota vigente es V4 y la V3 pasa a ser la anterior. Un informe sin `scoreV4` (todos los publicados hoy) no cambia: el dictamen pide la etiqueta para informes viejos, pero añadirla hoy cambiaría la salida con la bandera apagada, que debe ser idéntica. Con la bandera encendida, esta regla es la que aplica.
 
 ### P9. Consentimiento no observado
-
 - Un consentimiento no observado **no es un hallazgo acreditado**.
-- Si el consentimiento es necesario para la evaluación de cumplimiento legal y no se pudo evaluar, cumplimiento legal queda «No evaluada».
-- Puede calcularse parcialmente con otros controles independientes y suficientes. Un incumplimiento distinto acreditado directamente sí se publica.
-- Una dimensión «No evaluada» no activa tope.
+- Si es necesario para cumplimiento legal y no se pudo evaluar, legal queda «No evaluada», salvo que la regla del punto 6 (dictamen 41) permita puntuarla con controles independientes.
+- Una dimensión «No evaluada» no activa tope. Un incumplimiento distinto acreditado directamente sí se publica.
 
-## 3. Provisionalidad
+## 3. Dictamen 41, puntos 6 y 7 (reglas de evidencia)
 
-Una nota con cifra es provisional si ocurre cualquiera de estas situaciones:
+**Punto 6, cumplimiento legal parcial** (`legalPartialStateV4`): legal se puntúa solo si hay **al menos dos controles independientes medidos** y **suman al menos el 50 % del peso** de los controles de legal. Un CMP declarado (`declaredByCmp`) **no cuenta como medido**: no sustituye la observación. Si no se cumple, legal queda «No evaluada».
 
-- alguna dimensión está «no evaluada» (P1, P9);
-- alguna etapa está indeterminada (no concluyente, candidato, política no localizada, carga discordante);
-- la observación esencial está incompleta (P5).
+**Punto 7, tope 39** (`cap39EligibleV4`): bastan **dos cargas limpias, pasivas y concordantes**. Solo si la comprobación depende de viewport, geo, idioma, UA o CMP (`dependency`), hace falta además una **variante válida** (limpia, pasiva y concordante). Sin dependencia, una variante extra no es necesaria.
 
-«No aplica» no vuelve provisional la nota (P2).
+## 4. Provisionalidad
 
-## 4. Topes
+Una nota con cifra es provisional si: alguna dimensión está «no evaluada» (P1, P9); alguna etapa está indeterminada; o la observación esencial está incompleta (P5). «No aplica» no vuelve provisional la nota (P2).
 
-Solo un hallazgo **acreditado** activa tope (dictamen 40 C4). Los topes son los de la versión anterior, sin el de redirección HTTP→HTTPS, retirado por el dictamen 31 §3.
+## 5. Topes
+
+Solo un hallazgo **acreditado** activa tope (dictamen 40 C4).
 
 | Motivo | Tope |
 |---|---:|
-| Instalación previa de cookies no exentas sin mecanismo visible acreditado | 39 |
+| Instalación previa de cookies no exentas sin mecanismo visible acreditado (dos cargas, dictamen 41 §7) | 39 |
 | Mecanismo visible acreditado (`consent_control_located`) | 50 |
 | Incumplimiento informativo acreditado | 50 |
-| Certificado TLS no válido (condiciones de la sección 8.2 de la versión anterior) | 50 |
+| Certificado TLS no válido | 50 |
 
-- Indeterminación, candidato, no concluyente, no evaluada, política no localizada y ausencia sin reproducibilidad: **sin tope**.
-- Varios topes: se aplica el mínimo.
+- El texto del tope 50 por mecanismo visible **no tiene literal aprobado**: el dictamen 40 B3 solo fija el del deber de información. Se conserva el valor, sin texto publicado nuevo. Pendiente del abogado.
+- El tope 39 usa el literal del dictamen 40 B3 (`CAP_TEXT_39`). El dictamen 41 §1 propone otro literal para la causa de cookies; no se aplica hasta que lo confirme el abogado (pendiente, no inventado).
+- La redirección HTTP→HTTPS no tiene tope en esta versión (dictamen 31 §3).
+- Indeterminación, candidato, no concluyente, no evaluada, política no localizada y ausencia sin reproducibilidad: sin tope.
 
-## 5. Ejemplos numéricos
+## 6. Ejemplos numéricos (pesos 35/35/10/20)
 
-Los ejemplos usan pesos 45/45/10. Cada ejemplo corresponde a un test de `public-audit-rubric-v4-score.spec.ts`.
+**E1 (P4).** Privacidad 50, legal 100, rendimiento 90, seguridad 80. `(35·50 + 35·100 + 10·90 + 20·80)/100 = 7750/100 = 77,5` → **78**. Cobertura 100.
 
-**E1 (P4, caso base).** Privacidad 50, legal 100, rendimiento 90, sin topes.
-`(45·50 + 45·100 + 10·90) / 100 = 7650/100 = 76,5` → **77** (mitad hacia arriba). Cobertura 100.
+**E2 (P1, pesos).** Privacidad 80, legal no evaluada, rendimiento 100, seguridad 80. Cobertura `(35 + 10 + 20)/100 = 65` (por conteo daría 75). Nota `(35·80 + 10·100 + 20·80)/65 = 5400/65 = 83,08` → **83**, provisional.
 
-**E2 (P1, pesos y no número de comprobaciones).** Privacidad 80 evaluada, legal no evaluada, rendimiento 100 evaluado.
-Cobertura `(45 + 10) / (45 + 45 + 10) × 100 = 55`. Con conteo de dimensiones daría 66,7: la regla es por pesos.
-Nota `(45·80 + 10·100) / 55 = 4600/55 = 83,6` → **84**, provisional, cobertura 55.
+**E3 (P2).** Privacidad 80, legal no aplica, rendimiento 60, seguridad 80. Cobertura `65/65 = 100`. Nota `(35·80 + 10·60 + 20·80)/65 = 5000/65 = 76,92` → **77**. No provisional.
 
-**E3 (P2, no aplica).** Privacidad 80, legal no aplica, rendimiento 60.
-Cobertura `55 / 55 × 100 = 100`. Nota `(45·80 + 10·60) / 55 = 4200/55 = 76,4` → **76**. No provisional.
+**E4 (P3).** Privacidad 80, legal, rendimiento y seguridad no evaluados. Cobertura `35/100 = 35` < 50 → **sin nota**, motivo `coverage_below_minimum`.
 
-**E4 (P3, umbral).** Privacidad 80 evaluada, legal no evaluada, rendimiento no evaluado.
-Cobertura `45 / 100 × 100 = 45` < 50 → **sin nota**, motivo `coverage_below_minimum`.
+**E5 (P4, renormalización).** Privacidad 80, legal no evaluada, rendimiento 60, seguridad 80. Cobertura 65. Nota `76,92` → **77**, provisional.
 
-**E5 (P4, renormalización y redondeo).** Privacidad 80, legal no evaluada, rendimiento 60.
-Cobertura 55. Nota `(45·80 + 10·60) / 55 = 76,4` → **76**, provisional.
+**E6 (P4, orden de topes).** Caso E1 (77,5 → 78) con tope 39 y tope 50: `min(78, 39, 50) = 39`. Solo tope 50: `min(78, 50) = 50`.
 
-**E6 (P4, orden de topes).** Caso E1 (76,5 → 77) con tope 39 (cookies) y tope 50 (TLS).
-Redondeo 77, luego topes: `min(77, 39, 50) = 39`.
-Caso E1 con solo tope 50: `min(77, 50) = 50`. El tope se aplica después del redondeo.
+**E7 (P5).** Observación incompleta (bandera encendida); 80/80/60/80, cobertura 100. Nota `(35·80 + 35·80 + 10·60 + 20·80)/100 = 78` → **78**, provisional. Observación `failed`: sin nota.
 
-**E7 (P5, observación incompleta).** Observación esencial incompleta; privacidad 80, legal 80, rendimiento 60, cobertura 100.
-Nota `(45·80 + 45·80 + 10·60) / 100 = 77,8` → **78**, provisional (por la observación, no por cobertura).
-Observación `failed`: sin nota, motivo `essential_observation_failed`.
+**E8 (P9).** Legal no evaluada por consentimiento no observado; 80/60/80. Cobertura 65. Nota `76,92` → **77**, provisional, sin tope. Con tope TLS: `min(77, 50) = 50`.
 
-**E8 (P9, consentimiento no observado).** Legal no evaluada por consentimiento no observado; privacidad 80; rendimiento 60.
-Cobertura 55, nota 76, provisional. Sin tope por el consentimiento no observado.
-Si además hay un tope TLS acreditado: `min(76, 50) = 50`.
+**E9 (dictamen 41 §6).** Legal con dos controles independientes medidos de 25 de peso cada uno y dos no medidos: 50 % → puntúa. Con un control medido de 60 % → no puntúa.
 
-## 6. Criterios de aceptación
+**E10 (dictamen 41 §7).** Dos cargas válidas sin dependencia → tope 39 aplicable. Con dependencia de viewport y sin variante → no aplicable.
 
-1. Cada regla P1 a P9 tiene al menos un test que falla antes del cambio y pasa después.
-2. Los ejemplos E1 a E8 se comprueban numéricamente.
-3. Con la bandera apagada, la salida de la versión anterior es idéntica a la base (test de igualdad: las suites existentes no cambian).
-4. Los literales de texto son exactos. No se inventan textos legales. Los topes 39 y 50 de la sección 4 tienen el literal del dictamen 40 B3 en la copia de textos.
+## 7. Bloque `scoreV4` en el informe (contrato)
+
+- Opcional, hermano de `scoreV3`. Sin el bloque, el informe es idéntico al actual (test de igualdad).
+- Campos exactos: `rubricVersion` (`public-audit-rubric-v4`), `score`, `unavailableReason`, `appliedCap`, `coverage`, `provisional`, `resolvedChecks`, `totalChecks`, `appliedCapFindingRef`, `dimensions` (las cuatro dimensiones).
+- Coherencia validada en el parser: la cobertura se reproduce desde las dimensiones; la nota, cuando existe, es la del cálculo sin topes limitada por el tope publicado; el tope referencia un hallazgo acreditado.
+- Sin `sealAllowed`. Sin texto libre.
+
+## 8. Criterios de aceptación
+
+1. Cada regla P1 a P9 y cada punto 6 y 7 del dictamen 41 tiene al menos un test que falla antes del cambio y pasa después.
+2. Los ejemplos E1 a E10 se comprueban numéricamente.
+3. Con la bandera apagada el informe no cambia: sin bloque `scoreV4` y sin etiqueta nueva; las goldens existentes pasan sin cambios.
+4. Los literales son exactos. No se inventan textos legales.
 5. Ningún texto contiene cuantías ni palabras de sanción.
 
-## 7. Pendiente (no hecho en esta versión)
+## 9. Pendiente
 
-- Cableado del productor `public-audit-rubric-v4` al compositor del informe y su parser (`public-audit-published-report-v2.ts` acepta hoy V2 y V3).
-- Visualización de P5 y P7 en la web, y filtro de P6 en listados y API.
-- Literal del tope 50 por mecanismo visible (`consent_control_located`): el dictamen 40 B3 solo fija el literal del tope 50 por deber de información. Sin literal no se publica el texto.
-- Congelación de la versión y encendido de la bandera: decisión del abogado y del desarrollador.
+- Literal del tope 50 por mecanismo visible (abogado).
+- Literal del tope 39 según el dictamen 41 §1 (abogado).
+- Congelación de la versión y encendido de la bandera (central).
+- Ejemplos reales en un dominio autorizado: los lanza la central, no esta tarea.
