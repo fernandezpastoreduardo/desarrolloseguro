@@ -274,3 +274,15 @@ describe("observationIssues: medición sin cookies tras rechazar", () => {
       .toEqual(["after_reject_shape_invalid"]);
   });
 });
+
+describe("loadHungThirdParty", () => {
+  it("accepts the marker only on an observed, incomplete load", () => {
+    expect(observationIssues(observed({ pageLoad: "incomplete", pendingRequestCount: 2, loadHungThirdParty: true }), NOT_REQUESTED)).toEqual([]);
+  });
+
+  it("rejects it on a complete load, with a value other than true, or on a failed observation", () => {
+    expect(observationIssues(observed({ loadHungThirdParty: true }), NOT_REQUESTED)).toEqual(["observation_page_load_inconsistent"]);
+    expect(observationIssues(observed({ pageLoad: "incomplete", pendingRequestCount: 1, loadHungThirdParty: false }), NOT_REQUESTED)).toEqual(["observation_page_load_inconsistent"]);
+  });
+});
+

@@ -74,7 +74,7 @@ const STORAGE_KEYS = ["storageKind", "keyName", "hostname"] as const;
  * (causa interna); `afterReject` solo aparece en observaciones observadas cuando se pidió el paso posterior.
  */
 const OBSERVATION_OPTIONAL_KEYS = [
-  "navigationCauseCode", "afterReject", "cookielessIdentifier", "legitimateInterestOptions", "consentStageCapture", "unreadEntries",
+  "navigationCauseCode", "afterReject", "cookielessIdentifier", "legitimateInterestOptions", "consentStageCapture", "unreadEntries", "loadHungThirdParty",
 ] as const;
 const LI_OPTION_KEYS = ["semantics", "state"] as const;
 const COOKIELESS_KEYS = ["status", "completedProofs", "providers"] as const;
@@ -147,6 +147,9 @@ export function observationIssues(
     issues.add("observation_unread_entries_invalid");
   }
   checkPageLoad(status, pageLoad, pendingRequestCount, issues);
+  if (Object.hasOwn(value, "loadHungThirdParty") && (value.loadHungThirdParty !== true || status !== "observed" || pageLoad !== "incomplete")) {
+    issues.add("observation_page_load_inconsistent");
+  }
   checkNavigationCause(value, status, failureCode, issues);
   checkAfterReject(value, status, afterRejectRequested, cookielessRequested, legitimateInterestRequested, issues);
   checkCookieless(value, status, cookielessRequested, issues);

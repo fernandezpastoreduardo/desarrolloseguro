@@ -153,7 +153,7 @@ describe.skipIf(!chromiumAvailable)("public audit V2 browser observation Chromiu
   });
 
   it("explains an incomplete load: a 429 with Retry-After is named by status, and a never-ending third party by host and age", { timeout: 60_000 }, async () => {
-    for (const scenario of ["status_429", "hung_third_party"] as const) {
+    for (const scenario of ["status_429", "hung_third_party", "hung_own_site"] as const) {
       const fixture = createServer((request, response) => {
         if (request.url === "/") {
           if (scenario === "status_429") {
@@ -162,10 +162,11 @@ describe.skipIf(!chromiumAvailable)("public audit V2 browser observation Chromiu
             return;
           }
           response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-          response.end(`<!doctype html><title>Fixture</title><main><h1>Portada</h1></main><script src="http://${TRACKER_HOST}/never.js" async></script>`);
+          const scriptHost = scenario === "hung_own_site" ? FIXTURE_HOST : TRACKER_HOST;
+          response.end(`<!doctype html><title>Fixture</title><main><h1>Portada</h1></main><script src="http://${scriptHost}/never.js" async></script>`);
           return;
         }
-        // La petición del tercero no responde nunca: queda abierta hasta que el servidor se cierra.
+        // La petición del script no responde nunca: queda abierta hasta que el servidor se cierra.
       });
       servers.push(fixture);
       trackConnections(fixture, openSockets);
@@ -185,6 +186,7 @@ describe.skipIf(!chromiumAvailable)("public audit V2 browser observation Chromiu
         timeoutMs: 6_000,
         quietWindowMs: 300,
         quietMaxWaitMs: 2_000,
+        hungThirdPartyAfterMs: 1_500,
         diagnosePendingHosts: true,
         onDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
       });
@@ -193,11 +195,18 @@ describe.skipIf(!chromiumAvailable)("public audit V2 browser observation Chromiu
       const detail = diagnostics.find((item) => item.pageLoad === "incomplete")?.loadDetail;
       if (scenario === "status_429") {
         expect(detail).toMatchObject({ statusCode: 429, retryAfterSeconds: 7, loadOutcome: "loaded", quiet: "complete", pending: [] });
+      } else if (scenario === "hung_own_site") {
+        // Si lo que no responde es del propio sitio, no es «tercero colgado»: sigue siendo carga incompleta por presupuesto.
+        expect(result.loadHungThirdParty).toBeUndefined();
+        expect(detail).toMatchObject({ loadOutcome: "load_timeout" });
       } else {
-        // Un script asíncrono que no responde impide el evento `load`: la carga se agota por presupuesto, no por reposo de red.
-        expect(detail).toMatchObject({ statusCode: 200, loadOutcome: "load_timeout", quiet: null });
+        // Un script asíncrono de terceros que no responde impide `load`: con el documento cargado se da por «tercero colgado»
+        // tras el tiempo configurado, sin agotar el presupuesto.
+        expect(detail).toMatchObject({ statusCode: 200, loadOutcome: "third_party_hung", quiet: null, hungThirdParty: true });
+        expect(result.loadHungThirdParty).toBe(true);
+        expect(detail?.elapsedMs).toBeLessThan(5_000);
         expect(detail?.pending).toEqual([expect.objectContaining({ hostname: TRACKER_HOST, resourceType: "script" })]);
-        expect(detail?.pending[0]?.ageMs).toBeGreaterThanOrEqual(4_000);
+        expect(detail?.pending[0]?.ageMs).toBeGreaterThanOrEqual(1_500);
       }
       for (const socket of openSockets.splice(0)) socket.destroy();
       for (const server of servers.splice(0)) await closeServer(server);

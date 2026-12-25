@@ -49,6 +49,8 @@ export const DEFAULT_OBSERVATION_TIMEOUT_MS = MAX_OBSERVATION_DURATION_MS;
 export const DEFAULT_QUIET_WINDOW_MS = 1_000;
 /** Plazo máximo, desde `load`, para que la red se calme. Si no se cumple, la carga es incompleta. */
 export const DEFAULT_QUIET_MAX_WAIT_MS = 30_000;
+/** Peticiones solo de terceros abiertas este tiempo desde `DOMContentLoaded` se dan por colgadas (no se agotan los 30 s). */
+export const HUNG_THIRD_PARTY_AFTER_MS = 10_000;
 
 const LAUNCH_ARGS = [
   "--disable-background-networking",
@@ -86,6 +88,8 @@ export type ObservePublicAuditV2BeforeChoiceOptions = {
    * defecto el diagnóstico no lleva hosts de terceros, solo el recuento.
    */
   diagnosePendingHosts?: boolean;
+  /** Tiempo con peticiones de terceros abiertas, desde `DOMContentLoaded`, para dar la carga por colgada. Por defecto 10 s. */
+  hungThirdPartyAfterMs?: number;
   /** Ventana de reposo de red tras `load`. Por defecto `DEFAULT_QUIET_WINDOW_MS`. */
   quietWindowMs?: number;
   /** Plazo máximo del reposo desde `load`, dentro del tiempo total. Por defecto `DEFAULT_QUIET_MAX_WAIT_MS`. */
@@ -180,6 +184,8 @@ export type PublicAuditV2BrowserObservationDiagnostic = {
     retryAfterSeconds?: number;
     loadOutcome: string;
     quiet: string | null;
+    /** `true` si el documento cargó pero solo terceros llevaban abiertas peticiones el tiempo de «colgado». */
+    hungThirdParty?: true;
     elapsedMs: number;
     pending: { hostname: string; resourceType: string; ageMs: number }[];
   };
@@ -285,7 +291,13 @@ export async function observePublicAuditV2BeforeChoice(
     // Se espera la respuesta HTTP (commit) y no `load`, para distinguir una navegación sin respuesta de una carga que
     // no llega a `load` dentro del presupuesto. El evento `load` y el reposo de red se miden con `PageLoadWatch`.
     const remainingMs = Math.max(1, timeoutMs - (performance.now() - startedAt));
-    const loadWatch = new PageLoadWatch({ budgetMs: remainingMs, quietWindowMs, quietMaxWaitMs, signal: stop.signal });
+    const loadWatch = new PageLoadWatch({
+      budgetMs: remainingMs,
+      quietWindowMs,
+      quietMaxWaitMs,
+      signal: stop.signal,
+      hung: { afterMs: options.hungThirdPartyAfterMs ?? HUNG_THIRD_PARTY_AFTER_MS, isThirdPartyHost: (host) => isThirdPartyPrivacyHost(requestedHostname, host) },
+    });
     watch = loadWatch;
     loadWatch.attach(page);
     // Antes de navegar: el reloj de la sonda de aviso visible empieza justo antes de la petición.
@@ -315,7 +327,9 @@ export async function observePublicAuditV2BeforeChoice(
       });
       onResult(captured);
     }
+    const documentLoaded = loadOutcome === "loaded" || loadOutcome === "third_party_hung";
     const quiet: QuietOutcome | null = loadOutcome === "loaded" ? await loadWatch.waitForQuiet() : null;
+    const hungThirdParty = loadWatch.thirdPartyHung;
     const pageLoad: PublicAuditV2BrowserPageLoad = quiet === "complete" && statusCode < 400 ? "complete" : "incomplete";
     const pendingRequestCount = pageLoad === "complete" ? 0 : loadWatch.pendingRequestCount;
     const retryAfter = Number(response.headers()["retry-after"]);
@@ -324,6 +338,7 @@ export async function observePublicAuditV2BeforeChoice(
       ...(Number.isInteger(retryAfter) && retryAfter >= 0 ? { retryAfterSeconds: retryAfter } : {}),
       loadOutcome,
       quiet,
+      ...(hungThirdParty ? { hungThirdParty: true as const } : {}),
       elapsedMs: Math.round(performance.now() - startedAt),
       pending: options.diagnosePendingHosts === true ? loadWatch.pendingSummary() : [],
     };
@@ -331,7 +346,7 @@ export async function observePublicAuditV2BeforeChoice(
     const consentStageRequested = options.consentStage === true;
     let snapshot: PublicAuditV2NoticeSnapshot | undefined;
     if (options.noticeSnapshot !== undefined || consentStageRequested) {
-      ({ snapshot } = await captureNoticeSnapshot({ page, signal: stop.signal, loadReached: loadOutcome === "loaded" }));
+      ({ snapshot } = await captureNoticeSnapshot({ page, signal: stop.signal, loadReached: documentLoaded }));
       options.noticeSnapshot?.onSnapshot(snapshot);
     }
     let consentStageCapture: PublicAuditV2ConsentStageCapture | undefined;
@@ -425,6 +440,7 @@ export async function observePublicAuditV2BeforeChoice(
       observedAt: now().toISOString(),
       pageLoad,
       pendingRequestCount,
+      ...(hungThirdParty && pageLoad === "incomplete" ? { loadHungThirdParty: true as const } : {}),
       cookies,
       webStorage,
       thirdPartyRequests,

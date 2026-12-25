@@ -69,6 +69,12 @@ export type PublicAuditV2BrowserObservation = {
   pageLoad: PublicAuditV2BrowserPageLoad | null;
   /** Peticiones abiertas al cerrar la observación: 0 si pageLoad es "complete". Solo un recuento, sin URLs. */
   pendingRequestCount: number | null;
+  /**
+   * Solo con `pageLoad` "incomplete": el documento principal cargó y las únicas peticiones abiertas eran de terceros que
+   * llevaban 10 s o más sin responder. Distingue «un servicio externo no respondió» de una carga incompleta por el propio
+   * sitio. No altera `pageLoad`: quien lo consuma debe tratar la carga como incompleta para afirmar ausencias.
+   */
+  loadHungThirdParty?: true;
   cookies: PublicAuditV2BrowserCookie[];
   webStorage: PublicAuditV2BrowserWebStorageEntry[];
   thirdPartyRequests: PublicAuditV2BrowserThirdPartyRequest[];

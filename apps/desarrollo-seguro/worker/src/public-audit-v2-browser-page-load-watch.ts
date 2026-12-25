@@ -1,7 +1,7 @@
 import type { Page, Request } from "playwright";
 
 /** Resultado de esperar el evento `load`: llegó, o no llegó dentro del plazo de navegación. */
-export type PageLoadOutcome = "loaded" | "load_timeout" | "document_failed";
+export type PageLoadOutcome = "loaded" | "load_timeout" | "document_failed" | "third_party_hung";
 /** Resultado del reposo de red tras `load`: la ventana se completó, o se agotó el plazo máximo. */
 export type QuietOutcome = "complete" | "incomplete";
 
@@ -17,6 +17,12 @@ export type PageLoadWatchOptions = {
   quietMaxWaitMs: number;
   /** Señal interna de parada: rechaza las esperas pendientes. */
   signal: AbortSignal;
+  /**
+   * Solo la observación previa a elegir lo pide. Con el documento principal cargado (`DOMContentLoaded`), si todas las
+   * peticiones abiertas son de terceros y llevan `hungAfterMs` o más abiertas desde ese momento, la carga se da por
+   * «tercero colgado» sin agotar el presupuesto. Si alguna petición abierta es del propio sitio, no aplica.
+   */
+  hung?: { afterMs: number; isThirdPartyHost: (hostname: string) => boolean };
 };
 
 type Deferred<T> = { promise: Promise<T>; resolve: (value: T) => void; reject: (reason: Error) => void };
@@ -47,6 +53,9 @@ export class PageLoadWatch {
   private readonly loadDeferred = createDeferred<PageLoadOutcome>();
   private readonly quietDeferred = createDeferred<QuietOutcome>();
   private loaded = false;
+  private domContentLoadedAt: number | undefined;
+  private hungTimer: ReturnType<typeof setInterval> | undefined;
+  private hung = false;
   private budgetTimer: ReturnType<typeof setTimeout> | undefined;
   private quietWindowTimer: ReturnType<typeof setTimeout> | undefined;
   private quietMaxTimer: ReturnType<typeof setTimeout> | undefined;
@@ -75,6 +84,7 @@ export class PageLoadWatch {
     page.on("requestfinished", (request) => this.onClosed(request));
     page.on("requestfailed", (request) => this.onFailed(request));
     page.on("load", () => this.onLoad());
+    if (this.options.hung !== undefined) page.on("domcontentloaded", () => this.onDomContentLoaded());
   }
 
   /** Peticiones abiertas ahora mismo en la página. Solo un recuento. */
@@ -86,6 +96,36 @@ export class PageLoadWatch {
   expectDocument(request: Request): void {
     this.document = request;
     this.checkDocument();
+  }
+
+  /** `true` si la carga se dio por colgada de terceros (ver `PageLoadWatchOptions.hung`). */
+  get thirdPartyHung(): boolean {
+    return this.hung;
+  }
+
+  private onDomContentLoaded(): void {
+    if (this.domContentLoadedAt !== undefined) return;
+    this.domContentLoadedAt = Date.now();
+    this.hungTimer = setInterval(() => this.checkHung(), HUNG_CHECK_INTERVAL_MS);
+  }
+
+  private checkHung(): void {
+    const hung = this.options.hung;
+    const since = this.domContentLoadedAt;
+    if (hung === undefined || since === undefined || this.hung || this.openRequests.size === 0) return;
+    const now = Date.now();
+    const allHung = [...this.openRequests].every((request) => {
+      const hostname = ((): string => { try { return new URL(request.url()).hostname; } catch { return ""; } })();
+      const openSince = Math.max(this.openedAt.get(request) ?? now, since);
+      return hostname !== "" && hung.isThirdPartyHost(hostname) && now - openSince >= hung.afterMs;
+    });
+    if (!allHung) return;
+    this.hung = true;
+    if (this.loaded) this.settleQuiet("incomplete");
+    else {
+      this.clearTimers();
+      this.loadDeferred.resolve("third_party_hung");
+    }
   }
 
   /** Diagnóstico interno de lo que seguía abierto: solo host, tipo de recurso y antigüedad; nunca URL ni valores. */
@@ -183,5 +223,8 @@ export class PageLoadWatch {
     clearTimeout(this.budgetTimer);
     clearTimeout(this.quietWindowTimer);
     clearTimeout(this.quietMaxTimer);
+    clearInterval(this.hungTimer);
   }
 }
+
+const HUNG_CHECK_INTERVAL_MS = 500;

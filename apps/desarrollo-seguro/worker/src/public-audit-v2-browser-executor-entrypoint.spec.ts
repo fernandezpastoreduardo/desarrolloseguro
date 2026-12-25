@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES,
   PUBLIC_AUDIT_V2_LOAD_RETRY_DEFAULT_WAIT_MS,
+  PUBLIC_AUDIT_V2_LOAD_RETRY_HUNG_WAIT_MS,
   PUBLIC_AUDIT_V2_LOAD_RETRY_MAX_WAIT_MS,
   retryDelayMs,
   runPublicAuditV2BrowserExecutor,
@@ -365,6 +366,19 @@ describe("public audit V2 browser executor entrypoint: progreso en curso (E-2)",
         expect(calls).toBe(1);
         expect(sleep).not.toHaveBeenCalled();
       }
+    });
+
+    it("retries once, after a short wait, when a third party hung, and keeps the second observation", async () => {
+      const sleep = vi.fn(async () => undefined);
+      let calls = 0;
+      const hung = { ...incompleteBy(200), loadDetail: { ...incompleteBy(200).loadDetail, hungThirdParty: true as const } };
+      const { deps } = dependencies({
+        sleep,
+        observe: async (options) => { calls += 1; options.onDiagnostic?.(hung); return { ...observation, pageLoad: "incomplete" }; },
+      });
+      await runPublicAuditV2BrowserExecutor(deps);
+      expect(calls).toBe(2);
+      expect(sleep).toHaveBeenCalledWith(PUBLIC_AUDIT_V2_LOAD_RETRY_HUNG_WAIT_MS);
     });
 
     it("honours Retry-After up to a cap", () => {

@@ -163,7 +163,8 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
       });
     };
     observation = await observeOnce(afterObserve);
-    // Un 429 o 503 es el sitio pidiendo que esperemos, no la página real: un único reintento acotado antes de rendirse.
+    // Un 429/503 es el sitio pidiendo que esperemos, y un tercero colgado puede ser pasajero: un único reintento, en carga
+    // limpia, antes de rendirse. Si se repite, la segunda observación lo dice.
     const wait = retryDelayMs(diagnostics);
     if (wait !== null && observation.status !== "failed") {
       await (deps.sleep ?? defaultSleep)(wait);
@@ -266,10 +267,13 @@ async function runAccessibility(
 /** Espera máxima antes del único reintento por 429/503 y la que se usa si el sitio no indica `Retry-After`. */
 export const PUBLIC_AUDIT_V2_LOAD_RETRY_MAX_WAIT_MS = 20_000;
 export const PUBLIC_AUDIT_V2_LOAD_RETRY_DEFAULT_WAIT_MS = 15_000;
+/** Espera antes del único reintento cuando un tercero quedó colgado: carga limpia, sin pedir nada al sitio. */
+export const PUBLIC_AUDIT_V2_LOAD_RETRY_HUNG_WAIT_MS = 1_000;
 
-/** `null` si la carga no pide reintento; si no, la espera acotada. Solo 429/503 con la red ya en reposo. */
+/** `null` si la carga no pide reintento; si no, la espera acotada. Solo 429/503 con la red en reposo, o un tercero colgado. */
 export function retryDelayMs(diagnostics: readonly PublicAuditV2BrowserObservationDiagnostic[]): number | null {
   const detail = diagnostics.find((item) => item.pageLoad === "incomplete")?.loadDetail;
+  if (detail?.hungThirdParty === true) return PUBLIC_AUDIT_V2_LOAD_RETRY_HUNG_WAIT_MS;
   if (detail === undefined || (detail.statusCode !== 429 && detail.statusCode !== 503)) return null;
   if (detail.retryAfterSeconds === undefined) return PUBLIC_AUDIT_V2_LOAD_RETRY_DEFAULT_WAIT_MS;
   return Math.min(detail.retryAfterSeconds * 1000, PUBLIC_AUDIT_V2_LOAD_RETRY_MAX_WAIT_MS);
