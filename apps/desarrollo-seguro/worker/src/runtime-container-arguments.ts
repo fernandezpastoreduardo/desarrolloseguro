@@ -123,6 +123,7 @@ export function publicAuditV2BrowserArguments(
   proxyUrl: string,
   consentLocatorV2Enabled = false,
   consentNoticeEnabled = false,
+  consentSecondLayerEnabled = false,
 ): string[] {
   return [
     "run", "--interactive",
@@ -131,6 +132,7 @@ export function publicAuditV2BrowserArguments(
     "--env", `DS_PRIVACY_PROXY_URL=${proxyUrl}`,
     ...(consentLocatorV2Enabled ? ["--env", "DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED=true"] : []),
     ...(consentNoticeEnabled ? ["--env", "DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED=true"] : []),
+    ...(consentSecondLayerEnabled ? ["--env", "DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED=true"] : []),
     "--entrypoint", "node",
     image,
     PUBLIC_AUDIT_V2_BROWSER_ENTRYPOINT,

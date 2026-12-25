@@ -106,3 +106,15 @@ export function resolvePublicAuditV2ConsentLocatorV2Enabled(environment: NodeJS.
   if (value === "true") return true;
   throw new Error("public_audit_v2_consent_locator_v2_flag_invalid");
 }
+
+/**
+ * Bandera de la segunda capa del rechazo: un clic en «Configurar» y rechazo global. Apagada por defecto; solo actúa con el
+ * localizador V2 encendido. Apagada, el paso se comporta como antes de existir. Cualquier valor distinto de `true`/`false`
+ * aborta el arranque.
+ */
+export function resolvePublicAuditV2ConsentSecondLayerEnabled(environment: NodeJS.ProcessEnv): boolean {
+  const value = environment.DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED;
+  if (value === undefined || value === "false") return false;
+  if (value === "true") return true;
+  throw new Error("public_audit_v2_consent_second_layer_flag_invalid");
+}
