@@ -23,7 +23,6 @@ import { projectCookies, readWebStorage } from "./public-audit-v2-browser-state-
 import { resolvePublicAuditV2ConsentLocatorV2Enabled } from "./public-audit-v2-browser-config.js";
 import { describePublicAuditV2RejectAmbiguity } from "./public-audit-v2-consent-reject-ambiguity.js";
 import {
-  isPublicAuditV2RejectControlCandidateNode,
   locatePublicAuditV2RejectControl,
   type PublicAuditV2RejectControlLocation,
 } from "./public-audit-v2-consent-reject-locator.js";
@@ -32,7 +31,12 @@ import {
   type PublicAuditV2FrameSearch,
 } from "./public-audit-v2-consent-reject-frame.js";
 import { findConsentContainerOpeners } from "./public-audit-v2-consent-opener.js";
-import { hasPerPurposeControls, rejectExpressionOf, restrictSecondLayerReject } from "./public-audit-v2-consent-second-layer.js";
+import {
+  hasPerPurposeControls,
+  isSecondLayerRejectCandidate,
+  rejectExpressionOf,
+  restrictSecondLayerReject,
+} from "./public-audit-v2-consent-second-layer.js";
 import { createDivAwareConsentControlPage } from "./public-audit-v2-div-control-page.js";
 import { readDivRejectControlTargets, type DivRejectControlTarget } from "./public-audit-v2-div-control-reader.js";
 
@@ -65,7 +69,7 @@ const REJECT_CAPTURE_OPTIONS = {
  */
 function rejectCaptureOptions(locatorV2: boolean) {
   return locatorV2
-    ? { ...REJECT_CAPTURE_OPTIONS, measureControls: { select: isPublicAuditV2RejectControlCandidateNode } }
+    ? { ...REJECT_CAPTURE_OPTIONS, measureControls: { select: isSecondLayerRejectCandidate } }
     : REJECT_CAPTURE_OPTIONS;
 }
 
