@@ -30,6 +30,8 @@ import { composePublicAuditReportV2 } from "./public-audit-report-composer-v2.js
 import type { ConsentBrowserCauseV2 } from "./public-audit-v2-consent-browser-cause.js";
 import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 
+import type { PublicAuditV2RejectSearchLimitation } from "./public-audit-v2-reject-search.js";
+
 export type PublicAuditBaselineAggregateInputV2 = {
   capture: PublicAuditBaselineCaptureInputV2;
   /**
@@ -61,6 +63,12 @@ export type PublicAuditBaselineAggregateInputV2 = {
   rejectAmbiguityLimitation?: boolean;
   /** Nota V3 (T5b). Ausente o apagada, el informe no cambia. */
   scoreV3?: PublicAuditScoreV3PublicationOption;
+  /**
+   * INC56: la búsqueda del control de rechazo concluyó sin localizarlo (spec de rechazo, «Búsqueda concluida»). La
+   * lectura posterior al rechazo deja de ser exigible y se declara la causa como limitación del control; no crea
+   * hallazgos ni acredita ausencia de aviso.
+   */
+  rejectSearchLimitation?: PublicAuditV2RejectSearchLimitation;
   /** Señal interna de la etapa de ausencia (spec T5c). Solo alimenta la nota V3; no entra en el informe. */
   nonExemptCookiesBeforeChoice?: boolean | null;
 };
@@ -87,14 +95,18 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
   const consent = input.consentStage;
   // «No aplica» (sin cookies no exentas ni control de consentimiento) no tiene nada que rechazar: la ausencia de lectura
   // del paso de rechazo (p. ej. `control_not_found`) no es un hueco de la observación esencial (spec «no aplica», 10.1).
-  const rejectObservationRequired = consent?.status !== "not_applicable";
+  const rejectSearch = consent === undefined || consent.status === "not_applicable" || capture.browserAfterReject !== undefined
+    ? undefined : input.rejectSearchLimitation;
+  const rejectObservationRequired = consent?.status !== "not_applicable" && rejectSearch === undefined;
   // Navegador completo: la etapa de consentimiento se publicó, no hubo causa de captura y la carga inicial se observó.
   const browserComplete = consent !== undefined && input.captureCauseCode === undefined && capture.browser !== undefined &&
     (!rejectObservationRequired || capture.browserAfterReject !== undefined) && baselineObserved;
   const rejectAmbiguity = input.rejectAmbiguityLimitation === true;
   const captureObservedWithoutAcceptWithdraw = input.captureCauseCode === undefined && capture.browser !== undefined &&
     (!rejectObservationRequired || capture.browserAfterReject !== undefined) && baselineObserved;
-  const consentComplete = browserComplete && consent.status !== "indeterminate";
+  // Una tecnología sin catalogar es un resultado concluido («no reconocida»), listado como hecho en la evidencia (INC56).
+  const consentComplete = browserComplete &&
+    (consent.status !== "indeterminate" || consent.motive.startsWith("unrecognized_"));
   const essentialComplete = checksComplete && consentComplete;
   // Luna está fuera del MVP: es una etapa informativa de peso cero. Con la observación esencial completa el run es
   // `complete`; Luna no vuelve provisional la nota (dictamen 37 §8).
@@ -247,11 +259,13 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
       limitations: [
         { code: "accept_withdraw_not_executed_in_version", scope: "run" },
         ...(rejectAmbiguity ? [{ code: "consent_reject_control_ambiguous", scope: "control", controlId: "DS-CONSENT-01" }] : []),
+        ...(rejectSearch === undefined ? [] : [{ code: rejectSearch, scope: "control", controlId: "DS-CONSENT-01" }]),
       ],
     },
     limitations: [
       "accept_withdraw_not_executed_in_version",
       ...(rejectAmbiguity ? ["consent_reject_control_ambiguous" as const] : []),
+      ...(rejectSearch === undefined ? [] : [rejectSearch]),
     ],
     summaryCode: summaryCodeFor(findings, runStatus),
     ...(consent === undefined ? {} : { consentStage: consent }),

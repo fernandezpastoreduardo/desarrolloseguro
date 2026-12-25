@@ -178,3 +178,14 @@ texto del límite correspondiente, sin el pie «Pulsamos…»/«Retiramos…» n
 el análisis asistido omitido pasa de «No medido o incompleto» a los límites; el recuento «0 controles con observaciones
 públicas» se omite; el resumen de un informe guardado como incompleto con observaciones esenciales completas usa el de
 auditoría completa.
+
+## Sin control de rechazo (INC56, integrado en LOTE4B, 2026-12-25)
+
+Provisional, sin comprobar. Aparecen en «Tras rechazar» y en los límites.
+
+| Id | Cuándo | Literal |
+|---|---|---|
+| INC56-1 | No se encontró aviso | No se encontró aviso de consentimiento. Este resultado no acredita que el sitio carezca de él. |
+| INC56-2 | Hay aviso sin opción de rechazo | No se encontró opción de rechazo en el aviso. |
+| INC56-3 | No se sabe si hay aviso | No se localizó ningún control de rechazo en la primera capa. Este resultado no acredita que el sitio carezca de aviso de consentimiento. |
+| INC56-4 | Pie de la fase en los tres casos | Buscamos un control para rechazar. |
