@@ -10,7 +10,7 @@ import type { PublicAuditV2TransparencyFailure } from "./public-audit-v2-transpa
 export const PUBLIC_AUDIT_V2_TRANSPARENCY_UNMEASURED_CAUSES = [
   ...PUBLIC_AUDIT_V2_PRIVACY_UNKNOWN_CAUSES,
   "read_timeout", "read_failed", "input_read_timeout", "input_read_failed", "probe_timeout", "probe_failed",
-  "document_check_failed", "interpret_failed", "not_observed_by_version", "controls_unread", "insufficient_evidence",
+  "document_check_failed", "interpret_failed", "not_observed_by_version", "controls_unread", "insufficient_evidence", "egress_unverified",
 ] as const;
 type Cause = (typeof PUBLIC_AUDIT_V2_TRANSPARENCY_UNMEASURED_CAUSES)[number];
 type Code = (typeof PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1)[number];
@@ -53,6 +53,33 @@ export function isPublicAuditV2TransparencyUnmeasured(value: unknown): value is 
 export function isPublicAuditV2TransparencyUnmeasuredList(value: unknown): value is PublicAuditV2TransparencyUnmeasured[] {
   return Array.isArray(value) && value.length <= PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.length &&
     value.every(isPublicAuditV2TransparencyUnmeasured);
+}
+
+type State = PublicAuditTransparencyMeasurementV1["signals"][number]["state"];
+/**
+ * Con la salida del proxy sin verificar solo vale lo que se llegó a ver. Lista cerrada de lo que se conserva: todo lo
+ * demás concluye por una ausencia (falta el enlace, la respuesta, el rechazo, la casilla o los socios).
+ */
+const SEEN: Partial<Record<Code, readonly State[]>> = {
+  "TR-A1": ["not_detected"], "TR-A2": ["not_detected"], "TR-A3": ["not_detected"], "TR-A4": ["not_detected"],
+  "TR-B1": ["not_detected"], "TR-B2": ["detected"], "TR-B3": ["detected", "not_detected"], "TR-B4": ["not_detected"],
+  "TR-B5": ["not_detected"], "TR-B6": ["not_applicable"], "TR-C1": ["detected"], "TR-C2": ["detected"],
+};
+
+export function publicAuditV2TransparencyWithoutAbsences(
+  measurement: PublicAuditTransparencyMeasurementV1,
+  unmeasured: readonly PublicAuditV2TransparencyUnmeasured[],
+): { transparency: PublicAuditTransparencyMeasurementV1; transparencyUnmeasured: PublicAuditV2TransparencyUnmeasured[] } {
+  const dropped = new Set(measurement.signals
+    .filter(({ code, state }) => state !== "not_measured" && !SEEN[code]?.includes(state))
+    .map(({ code }) => code));
+  return {
+    transparency: {
+      ...measurement,
+      signals: measurement.signals.map((signal) => dropped.has(signal.code) ? { code: signal.code, state: "not_measured" } : signal),
+    },
+    transparencyUnmeasured: [...unmeasured, ...[...dropped].map((code) => `${code}:egress_unverified` as const)],
+  };
 }
 
 function causeOf(code: Code, trace: PublicAuditV2TransparencyTrace): Cause {

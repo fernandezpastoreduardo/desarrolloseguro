@@ -33,6 +33,7 @@ describe.skipIf(!chromiumLaunches)("TR-A1 en Chromium real", () => {
   const observe = async (home: (load: number) => string, documents: Record<string, string> = {}) => {
     let loads = 0;
     const fixturePort = await listen(createServer((request, response) => {
+      if (request.url === "/colgada") return undefined;
       const body = request.url === "/" ? html(home(++loads)) : documents[request.url ?? ""];
       if (body === undefined) return response.writeHead(404).end();
       return response.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(body);
@@ -111,6 +112,14 @@ describe.skipIf(!chromiumLaunches)("TR-A1 en Chromium real", () => {
     </script>`;
 
     expect((await observe(() => lazy)).a1.state).toBe("not_detected");
+  });
+
+  it("la ausencia vista en una sola carga completa no basta", { timeout: 120_000 }, async () => {
+    // La segunda carga no termina: su imagen no responde nunca.
+    const result = await observe((load) => load === 1 ? "<footer>Contacto</footer>" : '<img src="/colgada" alt="">');
+
+    expect(result.a1.state).toBe("not_measured");
+    expect(result.cause).toBe("TR-A1:second_load_failed");
   });
 
   it("dos cargas que no concuerdan: sin medir", { timeout: 120_000 }, async () => {

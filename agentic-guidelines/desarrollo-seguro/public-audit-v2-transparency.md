@@ -64,6 +64,10 @@ Condiciones comunes para «detectada»: página completa recorrida hasta el fina
 
 La señal detectada del caso 2 lleva `legalTextsRead: true`. Peso cero. Textos provisionales (`textos-a-comprobar-por-el-abogado.md`); ninguno afirma que la política no exista.
 
+## Salida del proxy sin verificar
+
+Con `egressUnverified` no consta que las cargas llegaran enteras: toda conclusión por ausencia queda «no medida» (causa `egress_unverified`): `TR-A1` detectada, `TR-A2` detectada o «no aplica», `TR-B1` y `TR-B4` detectadas, `TR-B3` y `TR-B5` «no aplica», «no detectada» de `TR-B2`, `TR-C1` y `TR-C2`, y sus «no aplica». Lo visto se conserva.
+
 ## Causas de «no medida»
 
 Cada señal sin medir se registra en el diagnóstico interno del worker (`public_transparency_unmeasured`, `transparencyCauses` con `señal:causa`, catálogo cerrado en `public-audit-v2-transparency-causes.ts`), incluidos los plazos agotados y las excepciones de la lectura, las comprobaciones y la interpretación. No se publica.

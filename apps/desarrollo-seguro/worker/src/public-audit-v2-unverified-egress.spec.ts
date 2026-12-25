@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1, type PublicAuditTransparencySignalV1 } from "@desarrolloseguro/core";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import { observationIssues } from "./public-audit-v2-browser-observation-validator.js";
 import { withUnverifiedEgress } from "./public-audit-v2-unverified-egress.js";
@@ -52,5 +53,67 @@ describe("withUnverifiedEgress", () => {
     };
 
     expect(withUnverifiedEgress(failed)).toBe(failed);
+  });
+});
+
+describe("Transparencia sin la salida verificada: nada por ausencia, lo visto se mantiene", () => {
+  const of = (signals: PublicAuditTransparencySignalV1[]): PublicAuditV2BrowserObservation => ({
+    ...observation,
+    transparency: {
+      measurementVersion: "public-audit-transparency-v1", observedAt: "2026-12-16T10:00:00.000Z", declaration: null,
+      signals: PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map((code) =>
+        signals.find((signal) => signal.code === code) ?? { code, state: "not_measured" }),
+    },
+    transparencyUnmeasured: PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1
+      .filter((code) => !signals.some((signal) => signal.code === code))
+      .map((code) => `${code}:not_observed_by_version` as const),
+  });
+  const after = (signals: PublicAuditTransparencySignalV1[]) => {
+    const plain = of(signals);
+    delete plain.cookielessIdentifier;
+    delete plain.afterReject;
+    const result = withUnverifiedEgress(plain);
+    expect(observationIssues(result, {
+      afterRejectRequested: false, cookielessRequested: false, transparencyRequested: true,
+    })).toEqual([]);
+    return result;
+  };
+
+  it.each<[string, PublicAuditTransparencySignalV1[]]>([
+    ["A: falta el enlace o la respuesta", [
+      { code: "TR-A1", state: "detected", legalTextsRead: true }, { code: "TR-A2", state: "detected" },
+    ]],
+    ["A1 ausente y A2 que no aplica", [{ code: "TR-A1", state: "detected" }, { code: "TR-A2", state: "not_applicable" }]],
+    ["B: falta el rechazo", [
+      { code: "TR-B1", state: "detected", clicks: { accept: 1, reject: null, rejectOnFirstLayer: false } },
+      { code: "TR-B3", state: "not_applicable" }, { code: "TR-B4", state: "detected" }, { code: "TR-B5", state: "not_applicable" },
+    ]],
+    ["«no detectada» que exige la página entera", [
+      { code: "TR-B2", state: "not_detected" }, { code: "TR-C1", state: "not_detected" }, { code: "TR-C2", state: "not_detected" },
+    ]],
+    ["«no aplica» por falta de TCF o de socios", [
+      { code: "TR-C1", state: "not_applicable" }, { code: "TR-C2", state: "not_applicable" },
+    ]],
+  ])("%s: sin medir con causa", (_group, signals) => {
+    const result = after(signals);
+
+    for (const { code } of signals) {
+      expect(result.transparency!.signals.find((signal) => signal.code === code)).toEqual({ code, state: "not_measured" });
+      expect(result.transparencyUnmeasured).toContain(`${code}:egress_unverified`);
+    }
+  });
+
+  it("lo visto se mantiene", () => {
+    const seen: PublicAuditTransparencySignalV1[] = [
+      { code: "TR-A1", state: "not_detected" }, { code: "TR-A2", state: "not_detected" }, { code: "TR-A3", state: "not_detected" },
+      { code: "TR-A4", state: "not_detected" }, { code: "TR-B1", state: "not_detected" }, { code: "TR-B2", state: "detected", count: 2 },
+      { code: "TR-B3", state: "detected" }, { code: "TR-B4", state: "not_detected" }, { code: "TR-B5", state: "not_detected" },
+      { code: "TR-B6", state: "not_applicable" }, { code: "TR-C1", state: "detected", count: 900 },
+      { code: "TR-C2", state: "detected", count: 3 },
+    ];
+    const result = after(seen);
+
+    expect(result.transparency!.signals.slice(0, seen.length)).toEqual(seen);
+    expect(result.transparencyUnmeasured).toEqual(["TR-D1:not_observed_by_version", "TR-D2:not_observed_by_version"]);
   });
 });
