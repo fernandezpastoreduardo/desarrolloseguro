@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# Purga de copias de la BD (volcado y manifiesto) más antiguas que el plazo OPS_BACKUP_RETENTION_DAYS (lib-ops.sh).
+# La edad sale del nombre db-AAAAMMDDTHHMMSSZ, no de la fecha del fichero.
+# Conserva siempre la copia verificada más reciente, aunque supere el plazo, para no quedarse sin copia verificada.
+# Esa excepción está en la salida (kept_latest_verified) y en textos-a-comprobar-por-el-abogado.md.
+# Solo toca db-<marca>.dump, db-<marca>.manifest y db-<marca>.dump.partial dentro de DS_OPS_BACKUP_DIR.
+# Variables: DS_OPS_BACKUP_DIR. Salida: backup_purge=ok removed=N kept=N ...
+# Códigos: 0 ok · 1 fallo al borrar o al leer una fecha · 2 uso o configuración
+HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/lib-ops.sh"
+ops_require_env DS_OPS_BACKUP_DIR
+
+BK="$DS_OPS_BACKUP_DIR"
+if [ ! -d "$BK" ]; then
+  echo "backup_purge=ok removed=0 kept=0 retention_days=$OPS_BACKUP_RETENTION_DAYS kept_latest_verified=none"
+  exit 0
+fi
+
+epoch_of() { # $1 = marca AAAAMMDDTHHMMSSZ
+  date -u -d "${1:0:4}-${1:4:2}-${1:6:2}T${1:9:2}:${1:11:2}:${1:13:2}Z" +%s
+}
+
+# Marcas de las copias (solo nombres con el formato exacto).
+marks=$(for f in "$BK"/db-*.dump "$BK"/db-*.manifest "$BK"/db-*.dump.partial; do
+  [ -f "$f" ] || continue
+  b=$(basename "$f"); b=${b#db-}; echo "${b%%.*}"
+done | grep -E '^[0-9]{8}T[0-9]{6}Z$' | sort -u)
+
+# Copia verificada más reciente (manifiesto con status=verified).
+newest_verified=""
+for m in "$BK"/db-*.manifest; do
+  [ -f "$m" ] || continue
+  grep -qx 'status=verified' "$m" || continue
+  b=$(basename "$m"); mk=${b#db-}; mk=${mk%.manifest}
+  [[ "$mk" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || continue
+  if [ -z "$newest_verified" ] || [[ "$mk" > "$newest_verified" ]]; then newest_verified="$mk"; fi
+done
+
+cutoff=$(( $(date -u +%s) - OPS_BACKUP_RETENTION_DAYS * 86400 ))
+removed=0
+kept=0
+for mk in $marks; do
+  e=$(epoch_of "$mk") || ops_die "backup_purge=failed reason=bad_timestamp" 1
+  if (( e >= cutoff )) || [ "$mk" = "$newest_verified" ]; then
+    kept=$((kept + 1))
+    continue
+  fi
+  rm -f -- "$BK/db-$mk.dump" "$BK/db-$mk.manifest" "$BK/db-$mk.dump.partial" || ops_die "backup_purge=failed reason=remove" 1
+  removed=$((removed + 1))
+done
+
+echo "backup_purge=ok removed=$removed kept=$kept retention_days=$OPS_BACKUP_RETENTION_DAYS kept_latest_verified=${newest_verified:-none}"
+exit 0

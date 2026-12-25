@@ -191,3 +191,18 @@ Estos textos quedan decididos y salen de la lista de pendientes. El código aún
 
 - P-1. Ruta V3 sin Seguridad y tope L1. Resuelta: la ruta V3 sin Seguridad sí debe verificar el tope L1 y todo tope jurídico aplicable, la cobertura, la provisionalidad y la ausencia de sello si falta una dimensión obligatoria. Referencia de código: `core/src/public-audit-rubric-v3-score.ts`, líneas 91 a 112 y 151 a 155. Revisar si el código cumple esta regla es trabajo pendiente, no comprobado en el encargo FORM.
 - P-2. «Política de cookies no localizada» y «sin mecanismo visible». Resuelta: no son lo mismo. La falta de política no activa por sí sola el tope del control 5. Referencias de código: `worker/src/public-audit-v2-cookie-policy-copy-texts.ts:21` y `worker/src/public-audit-v2-consent-stage-types.ts`, líneas 47, 48 y 108.
+
+## Plazo de conservación de las copias de la base de datos (OPS2)
+
+Texto técnico, no visible para el usuario final: plazo de conservación de los volcados de la base de datos de
+DesarrolloSeguro, que contienen datos personales. Fijado de forma provisional en 30 días (`OPS_BACKUP_RETENTION_DAYS` en
+`scripts/ops/lib-ops.sh`). Lo borra `scripts/ops/db-backup-purge.sh` cuando se ejecuta; hoy no está programado.
+
+Duda para el abogado:
+
+- ¿Es 30 días el plazo adecuado para estas copias, o debe fijarlo otro?
+- Decisión confirmada por el desarrollador: la purga conserva siempre la última copia verificada, aunque supere el plazo,
+  para no quedarse sin copia verificada. Queda registrada aquí para que el abogado la revise.
+
+Estado: plazo provisional de 30 días pendiente de aprobación jurídica; la excepción de la última copia verificada está
+confirmada por el desarrollador.

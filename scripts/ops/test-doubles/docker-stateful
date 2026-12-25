@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Doble con estado de docker para las pruebas de contrato del despliegue (ops-deploy-contract.spec.mjs).
+# Solo se copia a un directorio mktemp propio de cada prueba. Nunca toca docker real.
+# Modela un único contenedor de la BD con estado en $DOUBLE_DIR/state: db.cid, db.hash, db.marker.
+# Hash de configuración = sha256 del contenido de los -f del comando: el override de logs cambia el hash.
+# Marcador: label ds.ops.log-rotation del contenedor; vale v1 si el contenedor se creó con el override.
+# Eventos: db-events.log (db_created, db_recreated) y services.log (servicios de la aplicación levantados con up).
+# exec, run y cp fuera de compose se delegan en DOUBLE_LEGACY (el doble simple, para la verificación del backup).
+set -u
+D="${DOUBLE_DIR:?DOUBLE_DIR vacío}"
+S="$D/state"
+mkdir -p "$S"
+echo "docker $*" >> "$D/calls.log"
+DB=development-security-database
+OVERRIDE_NAME=compose.db-logging.yaml
+BASE='{"Type":"json-file","Config":{}}'
+APPLIED='{"Type":"json-file","Config":{"max-file":"5","max-size":"50m"}}'
+
+hash_of() {
+  local f
+  [ "$#" -gt 0 ] || { echo "doble: sin ficheros de compose" >&2; exit 1; }
+  for f in "$@"; do
+    [ -f "$f" ] || { echo "doble: falta el fichero de compose $f" >&2; exit 1; }
+  done
+  cat "$@" | sha256sum | cut -c1-16
+}
+
+marker_of() {
+  local f
+  for f in "$@"; do
+    case "$f" in
+      */"$OVERRIDE_NAME"|"$OVERRIDE_NAME") echo v1; return 0 ;;
+    esac
+  done
+  echo ""
+}
+
+create_db() { # $1 = hash, $2 = marcador
+  echo aaa111 > "$S/db.cid"
+  echo "$1" > "$S/db.hash"
+  echo "$2" > "$S/db.marker"
+}
+
+compose() {
+  local files=() sub="" a svc force=0 new marker
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -p|--project-name) shift 2 ;;
+      -f|--file) files+=("$2"); shift 2 ;;
+      -*) shift ;;
+      *) sub="$1"; shift; break ;;
+    esac
+  done
+  case "$sub" in
+    config)
+      for a in "$@"; do
+        case "$a" in
+          --hash=*) echo "${a#--hash=} $(hash_of "${files[@]}")"; return 0 ;;
+        esac
+      done
+      hash_of "${files[@]}" >/dev/null
+      return 0 ;;
+    up)
+      for a in "$@"; do [ "$a" = --force-recreate ] && force=1; done
+      new=$(hash_of "${files[@]}") || exit 1
+      marker=$(marker_of "${files[@]}")
+      for svc in "$@"; do
+        case "$svc" in development-security-*) ;; *) continue ;; esac
+        if [ "$svc" != "$DB" ]; then
+          echo "$svc" >> "$D/services.log"
+          continue
+        fi
+        if [ ! -f "$S/db.cid" ]; then
+          create_db "$new" "$marker"
+          echo db_created >> "$D/db-events.log"
+        elif [ "$force" = 1 ] || [ "$(cat "$S/db.hash")" != "$new" ]; then
+          create_db "$new" "$marker"
+          echo db_recreated >> "$D/db-events.log"
+        fi
+      done
+      return 0 ;;
+    ps)
+      if [ "${1:-}" = -q ] && [ -f "$S/db.cid" ]; then cat "$S/db.cid"; fi
+      return 0 ;;
+    *) return 0 ;;
+  esac
+}
+
+inspect() {
+  local fmt="$*"
+  [ -f "$S/db.cid" ] || { echo "Error: No such object" >&2; exit 1; }
+  case "$fmt" in
+    *com.docker.compose.config-hash*) cat "$S/db.hash" ;;
+    *ds.ops.log-rotation*) cat "$S/db.marker" ;;
+    *LogConfig*)
+      if [ "$(cat "$S/db.marker")" = v1 ]; then printf '%s\n' "$APPLIED"; else printf '%s\n' "$BASE"; fi ;;
+    *State.Health*) echo healthy ;;
+    *Config.Image*) echo desarrolloseguro-postgres:local ;;
+    *) echo running ;;
+  esac
+  exit 0
+}
+
+case "${1:-}" in
+  compose) shift; compose "$@"; exit 0 ;;
+  ps) [ -f "$S/db.cid" ] && cat "$S/db.cid"; exit 0 ;;
+  inspect) shift; inspect "$@" ;;
+  exec|run|cp|logs) exec "${DOUBLE_LEGACY:?DOUBLE_LEGACY vacío}" "$@" ;;
+  rm|stop) exit 0 ;;
+  *) echo "doble docker-stateful: orden no prevista: $*" >&2; exit 97 ;;
+esac
