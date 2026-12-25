@@ -28,7 +28,8 @@ import { PERFORMANCE_BUDGET_PROFILES, type PerformanceBudgetProfile } from "./pu
 import { parsePrivacyBrowserObservation, PRIVACY_BROWSER_MAX_RESPONSE_BYTES } from "./privacy-browser-contract.js";
 import { getExecutorCommandTimeoutMs } from "./executor-timeout-policy.js";
 import { MAX_DOCKER_COMMAND_OUTPUT_BYTES, runDockerProcess, type DockerProcessExit } from "./docker-process-adapter.js";
-import { createPublicAuditV2CoordinatorRequestWriter, type PublicAuditV2CoordinatorRequestEvent } from "./public-audit-v2-coordinator-request-event.js";
+import { runRuntimeCleanupStages, type RuntimeCleanupStep } from "./runtime-cleanup-stages.js";
+import { createPublicAuditV2CoordinatorRequestWriter, type CoordinatorRequestKind, type PublicAuditV2CoordinatorRequestEvent } from "./public-audit-v2-coordinator-request-event.js";
 import {
   executorArguments,
   privacyBrowserArguments,
@@ -206,10 +207,15 @@ export function createDockerRuntimeCoordinatorRunner(
         let privacyAssessment = assessPrivacy({ criteria: [] });
         let legalCookieFindings: ReturnType<typeof buildLegalCookieFindings> = [];
         let observation: PrivacyBrowserObservation | undefined;
-        onProgress?.({ aspect: "privacy", state: "running" });
-        onProgress?.({ aspect: "performance", state: "running" });
+        // La etapa de red de la V2 pide no observar la privacidad de la V1: no la consume y cuesta de 13 a 23 s.
+        const skipPrivacy = request.skipPrivacyObservation === true;
+        const observePrivacy = skipPrivacy ? undefined : session.observePrivacy?.bind(session);
+        if (!skipPrivacy) {
+          onProgress?.({ aspect: "privacy", state: "running" });
+          onProgress?.({ aspect: "performance", state: "running" });
+        }
         try {
-          observation = await session.observePrivacy?.(request, signal, onProgress);
+          observation = await observePrivacy?.(request, signal, onProgress);
         } catch (error) {
           observation = undefined;
           if (isRequestAbortedError(error) || signal.aborted) throw new Error("request_aborted", { cause: error });
@@ -220,8 +226,10 @@ export function createDockerRuntimeCoordinatorRunner(
             : "executor_application_failed";
           diagnostic({ type: "runtime_diagnostic", stage: "privacy_browser_observation", code });
         }
-        onProgress?.({ aspect: "privacy", state: "complete" });
-        onProgress?.({ aspect: "performance", state: "complete" });
+        if (!skipPrivacy) {
+          onProgress?.({ aspect: "privacy", state: "complete" });
+          onProgress?.({ aspect: "performance", state: "complete" });
+        }
         if (observation) {
           try {
             privacyAssessment = assessPrivacyObservation(observation);
@@ -369,36 +377,23 @@ export function createDockerRuntimeSessionFactory(
       const close = async () => {
         if (closed) return;
         closed = true;
-        let cleanupFailed = false;
-        if (executorMayExist) {
-          const removed = await removeContainer(
-            dockerBinary,
-            executorName,
-            dockerSocketPath,
-            "executor_container_cleanup",
-            diagnostic,
-            runDocker,
-          );
-          if (!removed) cleanupFailed = true;
-          executorMayExist = false;
-        }
-        for (const [name, active] of [[privacyBrowserName, privacyBrowserMayExist], [privacyProxyName, privacyProxyMayExist]] as const) {
-          if (active && !await removeContainer(dockerBinary, name, dockerSocketPath, "executor_container_cleanup", diagnostic, runDocker)) cleanupFailed = true;
-        }
-        if (privacyNetworkMayExist) {
-          if (!await removeNetwork(dockerBinary, privacyNetworkName, dockerSocketPath, diagnostic, runDocker)) cleanupFailed = true;
-        }
-        if (brokerProcess) {
-          const removed = await removeContainer(
-            dockerBinary,
-            brokerName,
-            dockerSocketPath,
-            "broker_container_cleanup",
-            diagnostic,
-            runDocker,
-          );
+        const removeNamed = (name: string, stage: "executor_container_cleanup" | "broker_container_cleanup") =>
+          removeContainer(dockerBinary, name, dockerSocketPath, stage, diagnostic, runDocker);
+        // Etapa 1: ejecutor, navegador y proxy de privacidad no dependen entre sí. Luego la red, el intermediario y el volumen.
+        const containers: RuntimeCleanupStep[] = [];
+        if (executorMayExist) containers.push(() => removeNamed(executorName, "executor_container_cleanup"));
+        if (privacyBrowserMayExist) containers.push(() => removeNamed(privacyBrowserName, "executor_container_cleanup"));
+        if (privacyProxyMayExist) containers.push(() => removeNamed(privacyProxyName, "executor_container_cleanup"));
+        executorMayExist = false;
+        const network: RuntimeCleanupStep[] = privacyNetworkMayExist
+          ? [() => removeNetwork(dockerBinary, privacyNetworkName, dockerSocketPath, diagnostic, runDocker)]
+          : [];
+        const broker: RuntimeCleanupStep[] = brokerProcess === undefined ? [] : [async () => {
+          const process = brokerProcess;
+          if (process === undefined) return true;
+          const removed = await removeNamed(brokerName, "broker_container_cleanup");
           const stopStartedAt = performance.now();
-          const processClosed = await waitForChildClose(brokerProcess, BROKER_STOP_TIMEOUT_MS);
+          const processClosed = await waitForChildClose(process, BROKER_STOP_TIMEOUT_MS);
           logCleanupCommand(writeRuntimeCleanupCommandLog, {
             operation: "broker_process_stop",
             stage: "broker_container_cleanup",
@@ -406,21 +401,19 @@ export function createDockerRuntimeSessionFactory(
             durationMs: performance.now() - stopStartedAt,
             timeoutMs: BROKER_STOP_TIMEOUT_MS,
           });
-          if (!isBrokerCleanupComplete(removed, processClosed)) cleanupFailed = true;
-          if (!processClosed) brokerProcess.kill("SIGKILL");
+          const complete = isBrokerCleanupComplete(removed, processClosed);
+          if (!processClosed) process.kill("SIGKILL");
           brokerProcess = undefined;
-        }
-        if (volumeMayExist) {
-          const removed = await removeVolume(
-            dockerBinary,
-            volumeName,
-            dockerSocketPath,
-            diagnostic,
-            runDocker,
-          );
-          if (!removed) cleanupFailed = true;
-          volumeMayExist = false;
-        }
+          return complete;
+        }];
+        const volume: RuntimeCleanupStep[] = volumeMayExist
+          ? [async () => {
+            const removed = await removeVolume(dockerBinary, volumeName, dockerSocketPath, diagnostic, runDocker);
+            volumeMayExist = false;
+            return removed;
+          }]
+          : [];
+        const cleanupFailed = await runRuntimeCleanupStages([containers, network, broker, volume]);
         if (cleanupFailed) throw new Error("runtime_cleanup_failed");
       };
 
@@ -698,10 +691,11 @@ export async function runPublicAuditV2BrowserObservation(
   }
 
   const cleanupStartedAt = performance.now();
-  let cleanupFailed = false;
-  if (browserMayExist && !await removeContainer(dockerBinary, browserName, dockerSocketPath, "executor_container_cleanup", diagnostic, runDocker)) cleanupFailed = true;
-  if (proxyMayExist && !await removeContainer(dockerBinary, proxyName, dockerSocketPath, "executor_container_cleanup", diagnostic, runDocker)) cleanupFailed = true;
-  if (networkMayExist && !await removeNetwork(dockerBinary, networkName, dockerSocketPath, diagnostic, runDocker)) cleanupFailed = true;
+  const removeNamed = (name: string) => removeContainer(dockerBinary, name, dockerSocketPath, "executor_container_cleanup", diagnostic, runDocker);
+  const cleanupFailed = await runRuntimeCleanupStages([
+    [...(browserMayExist ? [() => removeNamed(browserName)] : []), ...(proxyMayExist ? [() => removeNamed(proxyName)] : [])],
+    networkMayExist ? [() => removeNetwork(dockerBinary, networkName, dockerSocketPath, diagnostic, runDocker)] : [],
+  ]);
 
   const finishedAt = performance.now();
   writePublicAuditV2RequestEvent(requestEventOf({
@@ -771,6 +765,16 @@ function parseCodeOf(error: unknown): string {
   return "runtime_error";
 }
 
+/** Tipo cerrado de la petición según sus banderas (diagnóstico de tiempos por etapa). */
+function requestKindOf(input: PublicAuditV2BrowserRunInput): CoordinatorRequestKind {
+  if (input.performance === true) return "performance";
+  if (input.accessibility === true) return "accessibility";
+  if (input.cookieless === true) return "cookieless";
+  if (input.consentStage === true) return "consent_stage";
+  if (input.afterReject === true) return "after_reject";
+  return "observe";
+}
+
 function requestEventOf(options: {
   input: PublicAuditV2BrowserRunInput;
   exit: DockerProcessExit | undefined;
@@ -784,6 +788,7 @@ function requestEventOf(options: {
     type: "public_audit_v2_coordinator_request",
     requestId: input.requestId,
     ...(input.jobId === undefined ? {} : { jobId: input.jobId }),
+    kind: requestKindOf(input),
     exitCode: exit?.exitCode ?? null,
     networkSetupMs: Math.round((timings.browserStartedAt ?? timings.cleanupStartedAt) - timings.startedAt),
     browserRunMs: Math.round(browserRunMs),

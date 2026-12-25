@@ -36,6 +36,7 @@ coordinador), tipo `public_audit_v2_coordinator_request`, con solo estos campos:
 - `parseCode`: `ok` si la salida se validó; si no, uno de: el primer código de contrato de salida (p. ej. `json_invalid`,
   `output_too_large`), `run_failure` (línea de fallo del ejecutor o error de Docker) o `runtime_error` (cualquier otro).
 - `outcome`: `observed` o `failed`.
+- `kind` (opcional, diagnóstico de tiempos, mac/tiempos 2026-12-25): tipo cerrado de la petición, `observe`, `after_reject`, `cookieless`, `consent_stage`, `performance` o `accessibility`. Permite repartir el tiempo del análisis por etapa. Además, cada sonda de red escribe una línea `network_probe_timing` (`hostname`, `operation`, `durationMs`, `outcome`), sin contenido.
 
 Ningún campo contiene texto de la respuesta, URLs, comandos ni argumentos. Un valor fuera de vocabulario o de rango
 descarta el evento entero (mismo criterio que el emisor de diagnósticos).
