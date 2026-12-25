@@ -1,6 +1,7 @@
 import type {
   PublicAuditNotMeasuredPerformanceV1,
   PublicAuditMeasuredPerformanceV1,
+  PublicAuditPartialPerformanceV1,
   PublicAuditPerformanceProfileV1,
 } from "@desarrolloseguro/core/public-audit-performance-measurement-v1";
 
@@ -38,7 +39,17 @@ export function notMeasuredPerformance(
   };
 }
 
+export function partialPerformance(profile: PublicAuditPerformanceProfileV1): PublicAuditPartialPerformanceV1 {
+  return {
+    ...base(profile),
+    status: "measured_partial",
+    metrics: { fcpMs: 2140, lcpMs: 39_200, tbtMs: 676, cls: 0.03, ttfbMs: 640, transferBytes: null },
+    score: null,
+  };
+}
+
 export const PERFORMANCE_CASES = {
+  partial: () => [partialPerformance("mobile"), measuredPerformance("desktop")],
   both: () => [measuredPerformance("mobile"), measuredPerformance("desktop")],
   budget: () => [measuredPerformance("mobile"), notMeasuredPerformance("desktop", "not_measured_budget")],
   failed: () => [notMeasuredPerformance("mobile", "not_measured_failed"), measuredPerformance("desktop")],

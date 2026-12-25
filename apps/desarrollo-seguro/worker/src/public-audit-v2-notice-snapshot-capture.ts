@@ -5,8 +5,15 @@ import {
   DEFAULT_NOTICE_SNAPSHOT_LIMITS,
   type NoticeSnapshotLimits,
 } from "./public-audit-v2-notice-snapshot-limits.js";
-import { walkNoticeScope, type NoticeWalkInput, type NoticeWalkResult, type NoticeWalkVocabulary } from "./public-audit-v2-notice-page-walk.js";
+import {
+  walkNoticeScope,
+  type NoticeWalkInput,
+  type NoticeWalkNode,
+  type NoticeWalkResult,
+  type NoticeWalkVocabulary,
+} from "./public-audit-v2-notice-page-walk.js";
 import type {
+  PublicAuditV2NoticeNode,
   PublicAuditV2NoticeScope,
   PublicAuditV2NoticeSnapshot,
   PublicAuditV2NoticeTruncationReason,
@@ -18,6 +25,8 @@ import {
   NOTICE_CONTROL_TAGS,
   NOTICE_DIALOG_ROLES,
   NOTICE_GENERIC_CONTAINER_TAGS,
+  NOTICE_REJECT_LABELS,
+  normalizeNoticeLabel,
 } from "./public-audit-v2-notice-vocabulary.js";
 
 /**
@@ -98,7 +107,7 @@ export async function captureNoticeSnapshot(input: CaptureNoticeSnapshotInput): 
     throw new BrowserObservationError("observation_read_failed");
   }
   counts.scopes += 1;
-  scopes.push({ kind: "document", nodes: normalizeNoticeNodeLabels(mainResult.nodes, limits.labelChars) });
+  scopes.push({ kind: "document", nodes: normalizeNoticeNodeLabels(withoutHiddenRejects(mainResult.nodes), limits.labelChars) });
   truncation ??= mainResult.truncation;
   const tcfApiPresent = await readTcfApiPresence(main);
 
@@ -133,13 +142,27 @@ export async function captureNoticeSnapshot(input: CaptureNoticeSnapshotInput): 
       continue;
     }
     truncation ??= frameResult.truncation;
-    scopes.push({ kind: "frame", nodes: normalizeNoticeNodeLabels(frameResult.nodes, limits.labelChars) });
+    scopes.push({ kind: "frame", nodes: normalizeNoticeNodeLabels(withoutHiddenRejects(frameResult.nodes), limits.labelChars) });
   }
 
   return {
     snapshot: { truncation, tcfApiPresent, scopes },
     counts,
   };
+}
+
+/**
+ * Un rechazo que no se renderiza (p. ej. dentro de un panel cerrado) no se ofrece a quien visita: se conserva el nodo y se
+ * retira su etiqueta, para que no cuente como «hay un control de rechazo».
+ */
+function withoutHiddenRejects(nodes: readonly NoticeWalkNode[]): PublicAuditV2NoticeNode[] {
+  return nodes.map(({ notRendered, labelText, children, shadowRoot, ...node }) => ({
+    ...node,
+    ...(labelText === undefined || (notRendered === true && NOTICE_REJECT_LABELS.has(normalizeNoticeLabel(labelText)))
+      ? {} : { labelText }),
+    ...(children === undefined ? {} : { children: withoutHiddenRejects(children) }),
+    ...(shadowRoot === undefined ? {} : { shadowRoot: withoutHiddenRejects(shadowRoot) }),
+  }));
 }
 
 function buildWalkVocabulary(): NoticeWalkVocabulary {
