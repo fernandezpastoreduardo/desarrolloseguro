@@ -1,3 +1,4 @@
+import type { PublicAuditSealedVisualEvidenceV1 } from "@desarrolloseguro/persistence/public-audit-v2-report-store";
 import { normalizeHostname } from "@desarrolloseguro/core";
 import type { PublicAuditV2ResponseShape } from "./public-audit-v2-browser-response-shape.js";
 import { writeSafeStageError } from "./public-audit-safe-error.js";
@@ -73,6 +74,8 @@ export type PublicAuditProcessorSuccessV2 = {
   run: Record<string, unknown>;
   captureFacts: Record<string, unknown>;
   report: Record<string, unknown>;
+  /** Solo si el informe publica hashes de evidencia visual. */
+  readonly visualEvidence?: readonly PublicAuditSealedVisualEvidenceV1[];
   requestedUrl404Context: PublicAuditRequestedUrl404AdmissionContextV1;
   /**
    * Internal closed diagnosis of an incomplete browser observation. Only the loop reads it: it is emitted on the
@@ -148,6 +151,7 @@ type PublicAuditReportPublisherPortV2 = {
     aggregate: { run: unknown; captureFacts: unknown; report: unknown },
     requestedUrl404Context: PublicAuditRequestedUrl404AdmissionContextV1,
     evidenceRefs: readonly string[],
+    visualEvidence?: readonly PublicAuditSealedVisualEvidenceV1[],
   ): Promise<string>;
 };
 
@@ -492,6 +496,7 @@ async function publishResult(
       result.requestedUrl404Context,
       // Las evidencias publicadas se asocian cuando la escritura de evidencias exista (LV7). Hasta entonces, lista vacía.
       [],
+      ...(result.visualEvidence === undefined ? [] : [result.visualEvidence] as const),
     );
     if (reportId !== result.reportId) {
       diagnose(dependencies, claim.jobId, { stage: "publish", code: "public_publish_failed" });
@@ -568,7 +573,8 @@ export function parseProcessorResult(input: unknown, claim: PublicAuditJobClaimV
     const diagnosticValid = !hasDiagnostic || readPublicAuditV2BrowserDiagnostic(input.browserDiagnostic) !== null;
     const consentDiagnosisValid = !hasConsentDiagnosis || readPublicAuditV2ConsentDiagnosis(input.consentDiagnosis) !== null;
     if (!diagnosticValid || !consentDiagnosisValid) return null;
-    const optionalKeys = [...(hasDiagnostic ? ["browserDiagnostic"] : []), ...(hasConsentDiagnosis ? ["consentDiagnosis"] : [])];
+    const optionalKeys = [...(hasDiagnostic ? ["browserDiagnostic"] : []), ...(hasConsentDiagnosis ? ["consentDiagnosis"] : []),
+      ...(Object.hasOwn(input, "visualEvidence") ? ["visualEvidence"] : [])];
     if (!exactKeys(input, ["outcome", "analysisId", "runId", "requestId", "reportId", "run", "captureFacts", "report",
       "requestedUrl404Context"], optionalKeys) ||
         !isUuid(input.runId) || !isUuid(input.requestId) || !isUuid(input.reportId) ||
@@ -587,7 +593,8 @@ export function parseProcessorResult(input: unknown, claim: PublicAuditJobClaimV
         report.runId !== input.runId || report.hostname !== claim.hostname || report.profileVersion !== claim.profileVersion ||
         report.status !== status || report.startedAt !== run.startedAt || report.completedAt !== run.completedAt ||
         report.finalHostname !== run.finalHostname || report.finalScheme !== run.finalScheme ||
-        typeof run.startedAt !== "string" || typeof run.completedAt !== "string") return null;
+        typeof run.startedAt !== "string" || typeof run.completedAt !== "string" ||
+        !isSealedVisualEvidence(input, report)) return null;
     return input as unknown as PublicAuditProcessorSuccessV2;
   }
   if (input.outcome === "failed" && input.analysisId === claim.jobId &&
@@ -599,6 +606,14 @@ export function parseProcessorResult(input: unknown, claim: PublicAuditJobClaimV
     return input as unknown as PublicAuditProcessorFailureV2;
   }
   return null;
+}
+
+/** Las imágenes cifradas acompañan exactamente a un informe que publica sus hashes. */
+function isSealedVisualEvidence(input: Record<string, unknown>, report: Record<string, unknown>): boolean {
+  if (!Object.hasOwn(input, "visualEvidence")) return !Object.hasOwn(report, "visualEvidence");
+  return Object.hasOwn(report, "visualEvidence") && Array.isArray(input.visualEvidence) && input.visualEvidence.length > 0 &&
+    input.visualEvidence.every((row) => isPlainRecord(row) && exactKeys(row,
+      ["evidenceRef", "load", "region", "url", "capturedAt", "sha256", "iv", "authTag", "ciphertext"]));
 }
 
 function isRequestedUrl404Context(

@@ -6,6 +6,7 @@ import {
   PUBLIC_AUDIT_V2_REJECT_CONTROL_DOM_IDS,
   PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES,
 } from "./public-audit-v2-consent-reject-vocabulary.js";
+import { NOTICE_COOKIE_TEXT_PATTERN } from "./public-audit-v2-notice-vocabulary.js";
 
 /**
  * Rechazo dentro de un marco (del mismo u otro origen), cuando el documento principal no tiene control. Solo se miran los
@@ -33,7 +34,9 @@ export async function searchPublicAuditV2FrameRejectControls(page: Page): Promis
   for (const frame of page.frames()) {
     if (frame.parentFrame() === null || frame.isDetached()) continue;
     try {
-      if (!await frame.evaluate(() => /cookie/i.test(document.body?.innerText ?? ""))) continue;
+      const mentionsCookies = await frame.evaluate(
+        (source) => new RegExp(source, "iu").test(document.body?.innerText ?? ""), NOTICE_COOKIE_TEXT_PATTERN.source);
+      if (!mentionsCookies) continue;
       if (!await isShown(frame)) continue;
       const found = await rejectControlsOf(frame);
       search.controls.push(...found);

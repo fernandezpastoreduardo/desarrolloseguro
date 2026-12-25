@@ -132,6 +132,7 @@ const BROWSER_FLAGS: ReadonlyArray<readonly [string, (environment: NodeJS.Proces
   ["DS_PUBLIC_AUDIT_V2_CONSENT_LOCATOR_V2_ENABLED", resolvePublicAuditV2ConsentLocatorV2Enabled],
   ["DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED", resolvePublicAuditV2BrowserAccessibilityEnabled],
   ["DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED", resolvePublicAuditV2ConsentNoticeEnabled],
+  ["DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED", resolvePublicAuditV2ConsentSecondLayerEnabled],
 ];
 
 /**
@@ -140,4 +141,16 @@ const BROWSER_FLAGS: ReadonlyArray<readonly [string, (environment: NodeJS.Proces
  */
 export function resolvePublicAuditV2BrowserForwardedFlags(environment: NodeJS.ProcessEnv): string[] {
   return BROWSER_FLAGS.filter(([, resolve]) => resolve(environment)).map(([name]) => name);
+}
+
+/**
+ * Bandera de la segunda capa del rechazo: un clic en «Configurar» y rechazo global. Apagada por defecto; solo actúa con el
+ * localizador V2 encendido. Apagada, el paso se comporta como antes de existir. Cualquier valor distinto de `true`/`false`
+ * aborta el arranque.
+ */
+export function resolvePublicAuditV2ConsentSecondLayerEnabled(environment: NodeJS.ProcessEnv): boolean {
+  const value = environment.DS_PUBLIC_AUDIT_V2_CONSENT_SECOND_LAYER_ENABLED;
+  if (value === undefined || value === "false") return false;
+  if (value === "true") return true;
+  throw new Error("public_audit_v2_consent_second_layer_flag_invalid");
 }

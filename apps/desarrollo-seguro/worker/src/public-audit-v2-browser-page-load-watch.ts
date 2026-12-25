@@ -43,6 +43,7 @@ function createDeferred<T>(): Deferred<T> {
  */
 export class PageLoadWatch {
   private readonly openRequests = new Set<Request>();
+  private readonly openedAt = new Map<Request, number>();
   private readonly loadDeferred = createDeferred<PageLoadOutcome>();
   private readonly quietDeferred = createDeferred<QuietOutcome>();
   private loaded = false;
@@ -87,6 +88,15 @@ export class PageLoadWatch {
     this.checkDocument();
   }
 
+  /** Diagnóstico interno de lo que seguía abierto: solo host, tipo de recurso y antigüedad; nunca URL ni valores. */
+  pendingSummary(): { hostname: string; resourceType: string; ageMs: number }[] {
+    const now = Date.now();
+    return [...this.openRequests].map((request) => {
+      const hostname = ((): string => { try { return new URL(request.url()).hostname; } catch { return ""; } })();
+      return { hostname, resourceType: request.resourceType(), ageMs: now - (this.openedAt.get(request) ?? now) };
+    });
+  }
+
   waitForLoad(): Promise<PageLoadOutcome> {
     return this.loadDeferred.promise;
   }
@@ -119,6 +129,7 @@ export class PageLoadWatch {
 
   private onOpened(request: Request): void {
     this.openRequests.add(request);
+    this.openedAt.set(request, Date.now());
     this.cancelQuietWindow();
   }
 
@@ -138,6 +149,7 @@ export class PageLoadWatch {
   }
 
   private onClosed(request: Request): void {
+    this.openedAt.delete(request);
     if (this.openRequests.delete(request)) this.scheduleQuietWindow();
   }
 

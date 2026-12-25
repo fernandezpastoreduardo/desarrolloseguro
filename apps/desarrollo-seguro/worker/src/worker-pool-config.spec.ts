@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkServerIdentity } from "node:tls";
 import { afterEach, describe, expect, it } from "vitest";
-import { resolveScanWorkerPoolConfig } from "./worker-pool-config.js";
+import { resolveScanWorkerDatabasePoolConfig, resolveScanWorkerPoolConfig } from "./worker-pool-config.js";
 
 const DATABASE_URL = "postgresql://ds_worker:secret@database/desarrollo_seguro";
 const ERROR_CODE = "scan_worker_database_configuration_invalid";
@@ -14,6 +14,17 @@ afterEach(() => {
   if (!temporaryDirectory) return;
   rmSync(temporaryDirectory, { recursive: true, force: true });
   temporaryDirectory = undefined;
+});
+
+describe("resolveScanWorkerDatabasePoolConfig", () => {
+  it("needs only the database settings, as the evidence access command receives them", () => {
+    temporaryDirectory = mkdtempSync(join(tmpdir(), "ds-worker-pool-"));
+    const { environment } = createSettings(temporaryDirectory);
+
+    expect(resolveScanWorkerDatabasePoolConfig({ DS_WORKER_DATABASE_URL_FILE: environment.DS_WORKER_DATABASE_URL_FILE }))
+      .toMatchObject({ connectionString: DATABASE_URL, max: 1 });
+    expect(() => resolveScanWorkerDatabasePoolConfig({})).toThrow(ERROR_CODE);
+  });
 });
 
 describe("resolveScanWorkerPoolConfig", () => {

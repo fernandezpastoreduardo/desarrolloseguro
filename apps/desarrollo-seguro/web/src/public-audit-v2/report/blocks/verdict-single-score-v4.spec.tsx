@@ -17,7 +17,8 @@ function reportV4(overrides: Overrides = {}, extra: Partial<PublicAuditSingleSco
     controlId, status: controlId === "A1" || controlId === "T1" ? "not_evaluated" as const : "passed" as const,
     deduction: 0, ...overrides[controlId],
   }));
-  const score = publishPublicAuditSingleScoreV1({ essentialObservation: "complete", consentResolved: true, controls, caps: [], ...extra });
+  const score = publishPublicAuditSingleScoreV1({ essentialObservation: "complete", consentResolved: true, controls, caps: [], ...extra },
+    { noticeVisualEvidencePerLoad: false, concordantRejections: 0 });
   const base: Record<string, unknown> = { ...reportWithScoreV3({ score: 81 }) };
   delete base.scoreV3;
   return { ...base, rubricVersion: "public-audit-rubric-v4", rubric: { rubricVersion: "public-audit-rubric-v4", groups: [] }, score } as unknown as PublicAuditReport;
@@ -62,5 +63,14 @@ describe("veredicto de la nota única: la web solo presenta", () => {
     const model = selectVerdict(reportV4({ P4: { observation: "candidate" } }));
 
     expect(model.candidateNote).toBe("Privacidad: indicio observado, no resta.");
+  });
+
+  it("tecnologías antes de elegir con el aviso visible: título y texto del dictamen, sin tope", () => {
+    const model = selectVerdict(reportV4({
+      L1: { status: "failed", deduction: 50, observation: "installed_before_choice_notice_visible" } }));
+
+    expect(model.installedBeforeChoiceNote?.title).toContain("pese a existir un aviso visible");
+    expect(model.installedBeforeChoiceNote?.text).toContain("no determina por sí solo la existencia de una infracción");
+    expect(model.capValue).toBeNull();
   });
 });

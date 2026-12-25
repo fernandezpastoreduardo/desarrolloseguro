@@ -65,7 +65,7 @@ test("follows a job through its steps, resumes after a reload and ends failed wi
   await expect(page.getByText("La página no terminó de responder dentro del tiempo previsto para esta observación. La comprobación quedó incompleta.")).toBeVisible();
   await expect(page.getByText("De este intento no se emite informe ni nota.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Solicitar de nuevo" })).toHaveAttribute("href", "/app/v2/");
-  await expect(page.getByRole("link", { name: "Consultar historial" })).toHaveAttribute("href", `/app/v2/?audit-host=${HOST}`);
+  await expect(page.getByRole("link", { name: /historial/iu })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Abrir el informe" })).toHaveCount(0);
   await expect(page).toHaveURL(PROGRESS_URL);
   expect(job.calls()).toBeGreaterThanOrEqual(5);
@@ -117,8 +117,6 @@ test("is reachable with the keyboard and respects reduced motion", async ({ page
   await expect(retry).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Solicitar de nuevo" })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: "Consultar historial" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Condiciones de uso" })).toBeFocused();
 

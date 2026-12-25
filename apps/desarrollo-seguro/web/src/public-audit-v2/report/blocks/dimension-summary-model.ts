@@ -74,8 +74,11 @@ export function resolveDimensionRowState(
   item: DimensionSummaryItem,
   dimensions: PublishedDimensions | null,
   accessibility?: AccessibilityCardState,
+  transparency?: AccessibilityCardState,
 ): DimensionRowState {
   if (item.key === "accessibility" && accessibility !== undefined) return { kind: accessibility };
+  // Peso cero: la fila dice si se midió; la cifra y su aviso están en el bloque propio.
+  if (item.key === "transparency" && transparency !== undefined) return { kind: transparency };
   if (dimensions === null || item.publishedKey === undefined) return { kind: item.status };
   const published = dimensions[item.publishedKey];
   return published.status === "scored" ? { kind: "scored", score: published.score } : { kind: published.status };

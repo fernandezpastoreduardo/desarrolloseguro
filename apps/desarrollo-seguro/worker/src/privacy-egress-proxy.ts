@@ -41,6 +41,8 @@ export function createPrivacyEgressProxy(options: PrivacyEgressProxyOptions) {
   }
 
   const clients = new Set<Socket>();
+  // Toda conexión aceptada, con o sin túnel: es lo que `close()` tiene que cortar para terminar.
+  const accepted = new Set<Socket>();
   const activeTunnels = new Set<Socket>();
   let openedConnections = 0;
   let receivedBytes = 0;
@@ -55,7 +57,11 @@ export function createPrivacyEgressProxy(options: PrivacyEgressProxyOptions) {
   server.on("upgrade", (_request, socket) => rejectSocket(socket as Socket, 405));
   server.on("clientError", (_error, socket) => rejectSocket(socket as Socket, 400));
   // Un reinicio de conexión (ECONNRESET) del navegador en cualquier fase nunca debe ser una excepción de proceso.
-  server.on("connection", (socket) => socket.on("error", ignoreSocketError));
+  server.on("connection", (socket) => {
+    socket.on("error", ignoreSocketError);
+    accepted.add(socket);
+    socket.once("close", () => accepted.delete(socket));
+  });
 
   async function handleTunnel(request: IncomingMessage, client: Socket, head: Buffer) {
     const endpoint = parseAuthority(request.url, 443);
@@ -227,7 +233,9 @@ export function createPrivacyEgressProxy(options: PrivacyEgressProxyOptions) {
   }
 
   async function close(): Promise<void> {
-    for (const socket of clients) socket.destroy();
+    // `server.close()` espera a las peticiones a medias y a los sockets rechazados que el cliente no cierra: el proxy
+    // tiene que volcar sus estadísticas antes de que `docker stop` lo mate, así que no se espera a nadie.
+    for (const socket of [...clients, ...accepted]) socket.destroy();
     if (!server.listening) return;
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   }

@@ -6,7 +6,7 @@ const base = {
   controlNodes: [],
 };
 const probe = {
-  status: "read", observedMs: 6000, firstVisibleMs: 1000, withoutScrolling: true, options: ["accept"],
+  status: "read", observedMs: 6000, firstVisibleMs: 1000, withoutScrolling: true, options: ["accept"], unclassifiedOverlay: false,
   cookieFirstSeen: [{ name: "_ga", domain: ".example.com", atMs: 20 }],
 };
 
@@ -27,6 +27,7 @@ describe("noticeProbe en la captura de la etapa de consentimiento", () => {
     ["instante negativo", { ...probe, observedMs: -1 }],
     ["instante enorme", { ...probe, observedMs: 99_999_999 }],
     ["cookie con clave extra", { ...probe, cookieFirstSeen: [{ name: "a", domain: "b", atMs: 1, value: "x" }] }],
+    ["sin unclassifiedOverlay", Object.fromEntries(Object.entries(probe).filter(([key]) => key !== "unclassifiedOverlay"))],
     ["estado desconocido", { ...probe, status: "maybe" }],
   ])("rechaza %s", (_name, noticeProbe) => {
     expect(consentStageCaptureIssues({ ...base, noticeProbe })).not.toEqual([]);

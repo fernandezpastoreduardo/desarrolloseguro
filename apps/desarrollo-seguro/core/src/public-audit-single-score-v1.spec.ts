@@ -142,16 +142,18 @@ describe("nota única «Metodología V3»", () => {
     expect(result).toMatchObject({ score: null, coverage: 0, reasonCode: "essential_observation_failed" });
   });
 
-  it("N18: rechazar exige pagar y no hay restas: Legal no evaluada, nunca 100", () => {
+  it("N18: rechazar exige pagar deja sin evaluar solo L2; Legal sigue la regla general (2 de 3)", () => {
     expect(PUBLIC_AUDIT_SINGLE_SCORE_CONTROL_IDS_V1).toHaveLength(16);
-    const result = assess({ L2: "not_evaluated" }, { rejectionRequiresPayment: true });
-    expect(result.dimensions.legal).toEqual({ status: "not_evaluated" });
-    expect(result).toMatchObject({ coverage: 65, provisional: true });
+    const result = assess({ L2: "not_evaluated" });
+    expect(result.dimensions.legal).toEqual({ status: "scored", score: 100 });
+    expect(result).toMatchObject({ coverage: 100, provisional: false });
   });
 
-  it("N19: rechazar exige pagar no resta nada, pero una resta acreditada sigue puntuando", () => {
-    const result = assess({ L1: 25, L2: "not_evaluated" }, { rejectionRequiresPayment: true });
-    expect(result.dimensions.legal).toEqual({ status: "scored", score: 75 });
+  it("N19: un candidato pendiente por pago para rechazar deja provisional una global con todo evaluado", () => {
+    const rows = controls({ L2: "not_evaluated" });
+    const result = assess({}, { controls: rows.map((control) =>
+      control.controlId === "L2" ? { ...control, observation: "consent_conditioned_to_paid_alternative" as const } : control) });
+    expect(result).toMatchObject({ score: 100, coverage: 100, provisional: true });
   });
 
   it("Accesibilidad y Transparencia pesan cero", () => {

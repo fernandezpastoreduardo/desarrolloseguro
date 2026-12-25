@@ -136,6 +136,23 @@ export async function runFailedJobCategoryPurge(
   return clearedRows;
 }
 
+// Evidencia visual: se borra a los 90 días salvo conservación activa (spec `public-audit-v2-visual-evidence.md` §6).
+export async function runVisualEvidencePurge(
+  pool: Pick<Pool, "query">,
+  now: () => Date = () => new Date(),
+): Promise<number> {
+  const cutoff = new Date(now().getTime() - RETENTION_WINDOW_MS - FAILED_CATEGORY_BOUNDARY_MARGIN_MS);
+  const result = await pool.query<{ deleted_rows: unknown }>(
+    "SELECT public.ds_purge_public_audit_visual_evidence($1) AS deleted_rows",
+    [cutoff],
+  );
+  const deletedRows = result.rows[0]?.deleted_rows;
+  if (typeof deletedRows !== "number" || !Number.isSafeInteger(deletedRows) || deletedRows < 0) {
+    throw new Error(RETENTION_RESULT_INVALID);
+  }
+  return deletedRows;
+}
+
 // Dominios dados de alta por solicitud que a los 30 días siguen sin informe, trabajo ni análisis (p. ej. nombres inventados).
 export const STALE_DOMAIN_WINDOW_MS = 30 * 24 * 60 * 60 * 1_000;
 export const STALE_DOMAIN_BATCH = 500;
@@ -192,6 +209,11 @@ export async function runRetentionScheduler(
     }
     try {
       affectedCount += await runFailedJobCategoryPurge(pool, options.now);
+    } catch {
+      failed = true;
+    }
+    try {
+      affectedCount += await runVisualEvidencePurge(pool, options.now);
     } catch {
       failed = true;
     }

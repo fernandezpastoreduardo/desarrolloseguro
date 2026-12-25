@@ -185,7 +185,7 @@ describe("PublicAuditV2ProgressPage", () => {
     expect(screen.getByText("De este intento no se emite informe ni nota.")).toBeInTheDocument();
     expect(screen.getByText("El análisis se ha parado antes de terminar. La causa indicada aparece a continuación. Puedes pulsar «Reintentar» para empezar uno nuevo.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Solicitar de nuevo" })).toHaveAttribute("href", "/app/v2/");
-    expect(screen.getByRole("link", { name: "Consultar historial" })).toHaveAttribute("href", "/app/v2/?audit-host=example.org");
+    expect(screen.queryByRole("link", { name: /historial/iu })).not.toBeInTheDocument();
     expect(screen.getAllByText("Sin información")).toHaveLength(4);
     expect(screen.queryByRole("link", { name: "Abrir el informe" })).not.toBeInTheDocument();
     expect(screen.queryByText(/consent_incomplete|Fallo interno|Error de red/u)).not.toBeInTheDocument();
@@ -281,7 +281,7 @@ describe("PublicAuditV2ProgressPage", () => {
     render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} />);
     await tick(0);
     expect(screen.getByRole("alert")).toHaveTextContent("No se pudo comprobar el estado de este análisis");
-    expect(screen.getByRole("link", { name: "Consultar historial" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Solicitar análisis" })).toHaveAttribute("href", "/app/v2/?audit-host=example.org");
   });
 
   it("stores nothing in the browser", async () => {

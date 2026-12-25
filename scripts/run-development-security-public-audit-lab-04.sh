@@ -188,6 +188,8 @@ create_secret development_security_api_database_password
 create_secret development_security_worker_database_password
 create_secret development_security_retention_database_password
 create_secret development_security_badge_issuer_token
+# Clave efímera de la evidencia visual: 32 bytes en base64, solo para este laboratorio.
+openssl rand -base64 32 > "$TEMP_ROOT/secrets/development_security_evidence_capture_key"
 readonly ADMIN_PASSWORD="$(cat "$TEMP_ROOT/secrets/development_security_admin_password")"
 readonly MIGRATOR_PASSWORD="$(cat "$TEMP_ROOT/secrets/development_security_migrator_password")"
 readonly API_PASSWORD="$(cat "$TEMP_ROOT/secrets/development_security_api_database_password")"

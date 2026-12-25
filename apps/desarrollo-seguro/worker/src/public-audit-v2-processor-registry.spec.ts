@@ -144,3 +144,14 @@ describe("V2 processor registry with the browser flag", () => {
     expect(browserProcessor).not.toHaveBeenCalled();
   });
 });
+
+describe("selectPublicAuditV2ProcessorFactory: bandera de Transparencia", () => {
+  it.each([[{}, false], [{ DS_PUBLIC_AUDIT_V2_TRANSPARENCY_ENABLED: "true" }, true]])(
+    "con %j entrega transparency=%s al procesador",
+    (flags, transparency) => {
+      browserProcessor.mockClear();
+      selectPublicAuditV2ProcessorFactory({ DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: "true", ...flags }, DEPENDENCIES)(onProgress);
+      expect(browserProcessor.mock.calls[0]?.[0]).toMatchObject({ transparency });
+    },
+  );
+});

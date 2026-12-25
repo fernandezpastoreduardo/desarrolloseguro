@@ -25,6 +25,11 @@ export type PublicAuditV2NoticeProbe = {
   readonly firstVisibleMs: number | null;
   readonly withoutScrolling: boolean | null;
   readonly options: readonly NoticeProbeOption[];
+  /**
+   * Había un elemento fijo o superpuesto con texto de cookies o privacidad y un control que la sonda no supo clasificar como
+   * aviso. Sin aviso visible, el resultado es «no se pudo determinar»: nunca «no vimos ningún aviso».
+   */
+  readonly unclassifiedOverlay: boolean;
   readonly cookieFirstSeen: readonly NoticeProbeCookieSeen[];
 };
 

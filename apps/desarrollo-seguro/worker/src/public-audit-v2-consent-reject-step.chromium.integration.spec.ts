@@ -4,7 +4,7 @@ import type { AddressInfo, Socket } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { chromium } from "playwright";
 import { observePublicAuditV2BeforeChoice } from "./public-audit-v2-browser-observation.js";
-import { createPublicAuditV2RejectAfterObserve } from "./public-audit-v2-consent-reject-step.js";
+import { createPublicAuditV2RejectAfterObserve, type PublicAuditV2RejectDiagnosticWriter } from "./public-audit-v2-consent-reject-step.js";
 import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 
 /*
@@ -126,6 +126,135 @@ describe.skipIf(!chromiumAvailable)("public audit V2 consent reject step Chromiu
     expect(result.status).toBe("observed");
     expect(result.afterReject).toEqual({ status: "control_not_found" });
   });
+
+  // Segundo nivel (CAP3). «Configurar» (nombre aprobado) dentro de un diálogo de cookies abre un panel con «Rechazar todo».
+  const SECOND_LEVEL_DIALOG = `<style>button{min-width:120px;min-height:32px}</style>
+<section role="dialog" aria-label="Cookies" id="cookie-dialog">
+<p>Usamos cookies para medir la audiencia.</p>
+<button type="button" id="open-in">Configurar</button>
+<div id="cookie-panel" hidden><button type="button" id="reject-in">Rechazar todo</button></div>
+</section>
+<script>
+document.getElementById("open-in").addEventListener("click", () => { document.getElementById("cookie-panel").hidden = false; });
+document.getElementById("reject-in").addEventListener("click", () => {
+  document.cookie = "ds_consent_seed=; Path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+  document.cookie = "ds_after_reject=${AFTER_COOKIE_VALUE}; Path=/";
+});
+</script>`;
+  // «Settings» (nombre aprobado) de un reproductor, fuera de cualquier contenedor de consentimiento: nunca se clica.
+  const PLAYER_SETTINGS_PAGE = `<style>button{min-width:120px;min-height:32px}</style>
+<section class="video-player"><p>Reproductor</p>
+<button type="button" id="open-out">Settings</button>
+<div id="player-panel" hidden><button type="button" id="reject-out">Rechazar todo</button></div>
+</section>
+<script>
+document.getElementById("open-out").addEventListener("click", () => { document.getElementById("player-panel").hidden = false; });
+</script>`;
+
+  it("with the locator flag on, opens the second level inside a cookie dialog and applies the reject click", { timeout: 60_000 }, async () => {
+    const result = await observeFixturePage("/second-level", SECOND_LEVEL_DIALOG, true);
+
+    expect(result.status).toBe("observed");
+    expect(result.afterReject).toMatchObject({ status: "applied", pageLoad: "complete" });
+    if (result.afterReject?.status !== "applied") throw new Error("afterReject_not_applied");
+    expect(result.afterReject.cookies.map((cookie) => cookie.name)).toEqual(["ds_after_reject"]);
+    expect(JSON.stringify(result)).not.toContain("Rechazar todo");
+  });
+
+  it("with the locator flag off, the same cookie dialog stays control_not_found with no opening click", { timeout: 60_000 }, async () => {
+    const result = await observeFixturePage("/second-level-off", SECOND_LEVEL_DIALOG, false);
+
+    expect(result.afterReject).toEqual({ status: "control_not_found" });
+  });
+
+  it("with the locator on and the second layer flag off, there is no opening click", { timeout: 60_000 }, async () => {
+    const result = await observeFixturePage("/second-layer-flag-off", SECOND_LEVEL_DIALOG, true, undefined, false);
+
+    expect(result.afterReject).toEqual({ status: "control_not_found" });
+  });
+
+  it("with the locator flag on, does not click an opener outside a consent container", { timeout: 60_000 }, async () => {
+    const result = await observeFixturePage("/player-settings", PLAYER_SETTINGS_PAGE, true);
+
+    expect(result.afterReject).toEqual({ status: "control_not_found" });
+  });
+
+  // Un panel que solo permite rechazar finalidad por finalidad: nunca se pulsa ninguna.
+  const PER_PURPOSE_DIALOG = `<style>button{min-width:120px;min-height:32px}</style>
+<section role="dialog" aria-label="Cookies" id="cookie-dialog">
+<p>Usamos cookies.</p><button type="button" id="open-in">Configurar</button>
+<div id="cookie-panel" hidden><fieldset><legend>Analítica</legend><button type="button">Rechazar</button></fieldset>
+<fieldset><legend>Publicidad</legend><button type="button">Rechazar</button></fieldset></div></section>
+<script>
+document.getElementById("open-in").addEventListener("click", () => { document.getElementById("cookie-panel").hidden = false; });
+for (const button of document.querySelectorAll("fieldset button")) button.addEventListener("click", () => { document.cookie = "ds_per_purpose=1; Path=/"; });
+</script>`;
+
+  it("with the locator flag on, never rejects purpose by purpose in the second level", { timeout: 60_000 }, async () => {
+    const result = await observeFixturePage("/per-purpose", PER_PURPOSE_DIALOG, true);
+
+    expect(result.afterReject).toMatchObject({ status: "control_ambiguous" });
+  });
+
+  // Panel de segunda capa con el contenido dado; cualquier rechazo pulsado deja una cookie.
+  const secondLayer = (opener: string, panel: string): string => `<style>button{min-width:120px;min-height:32px}</style>
+<section role="dialog" aria-label="Cookies" id="cookie-dialog"><p>Usamos cookies.</p><button type="button" id="open-in">${opener}</button>
+<div id="cookie-panel" hidden>${panel}</div></section>
+<script>
+document.getElementById("open-in").addEventListener("click", () => { document.getElementById("cookie-panel").hidden = false; });
+for (const button of document.querySelectorAll("#cookie-panel button")) button.addEventListener("click", () => {
+  document.cookie = "ds_clicked_" + button.id + "=1; Path=/";
+});
+</script>`;
+  const TOGGLES = `<label><input type="checkbox"> Analítica</label><label><input type="checkbox"> Publicidad</label>`;
+
+  it.each([
+    ["casillas", TOGGLES],
+    ["interruptores", `<div role="switch" aria-checked="false" tabindex="0">Analítica</div>`],
+  ])("second level: a bare «Rechazar» next to per-purpose controls (%s) is never clicked", { timeout: 60_000 }, async (_, toggles) => {
+    const result = await observeFixturePage("/bare-toggles", secondLayer("Configurar", `${toggles}<button type="button" id="bare">Rechazar</button>`), true);
+
+    expect(result.afterReject).toMatchObject({ status: "control_ambiguous" });
+  });
+
+  it.each([
+    ["bare «Rechazar» without any per-purpose control", "Configurar", `<button type="button" id="bare">Rechazar</button>`, "bare"],
+    ["explicit global reject next to per-purpose controls and rows", "Configurar",
+      `${TOGGLES}<button type="button" id="row">Rechazar</button><button type="button" id="global">Rechazar todo</button>`, "global"],
+    ["Catalan opener and global reject", "Personalitza", `${TOGGLES}<button type="button" id="global">Rebutja-ho tot</button>`, "global"],
+  ])("second level: clicks the %s", { timeout: 60_000 }, async (_, opener, panel, clicked) => {
+    const result = await observeFixturePage("/global", secondLayer(opener, panel), true);
+
+    expect(result.afterReject).toMatchObject({ status: "applied" });
+    if (result.afterReject?.status !== "applied") throw new Error("afterReject_not_applied");
+    expect(result.afterReject.cookies.map((cookie) => cookie.name).sort()).toEqual([`ds_clicked_${clicked}`, "ds_consent_seed"]);
+  });
+
+  it.each([
+    ["Solo necesarias", "solo necesarias"],
+    ["Continuar sin aceptar", "continuar sin aceptar"],
+    ["Només necessàries", "nomes necessaries"],
+    ["Onartu gabe jarraitu", "onartu gabe jarraitu"],
+    ["Solo las necesarias", "solo las necesarias"],
+    ["Solo cookies necesarias", "solo cookies necesarias"],
+    ["Només les necessàries", "nomes les necessaries"],
+    ["Beharrezko cookieak soilik", "beharrezko cookieak soilik"],
+    ["Únicamente las imprescindibles", "unicamente las imprescindibles"],
+  ])("second level: «%s» counts as a global reject next to per-purpose controls and is recorded", { timeout: 60_000 }, async (label, expression) => {
+    const diagnostics: unknown[] = [];
+    const result = await observeFixturePage("/only-necessary",
+      secondLayer("Configurar", `${TOGGLES}<button type="button" id="global">${label}</button>`), true, (entry) => diagnostics.push(entry));
+
+    expect(result.afterReject).toMatchObject({ status: "applied" });
+    expect(diagnostics).toContainEqual({ type: "public_audit_v2_reject_step", outcome: "second_layer_reject_clicked", expression });
+  });
+
+  it.each(["Guardar", "Guardar preferencias", "Confirmar mi selección", "Solo las seleccionadas", "Solo técnicas", "Solo cookies funcionales"])(
+    "second level: «%s» is never clicked", { timeout: 60_000 }, async (label) => {
+      const result = await observeFixturePage("/save", secondLayer("Configurar", `${TOGGLES}<button type="button" id="save">${label}</button>`), true);
+
+      expect(result.afterReject).toMatchObject({ status: "control_not_found" });
+    });
 
   it("reports control_ambiguous and no reads when two distinct reject controls exist", { timeout: 60_000 }, async () => {
     const fixture = createServer((request, response) => {
@@ -333,7 +462,9 @@ document.querySelector(".modal-cookies__button-container.reject").addEventListen
 <div class="modal-cookies__button-container accept">Aceptar</div>
 </div></section>`;
 
-  async function observeFixturePage(path: string, body: string): Promise<Awaited<ReturnType<typeof observePublicAuditV2BeforeChoice>>> {
+  async function observeFixturePage(path: string, body: string, consentLocatorV2 = false,
+    writeDiagnostic?: PublicAuditV2RejectDiagnosticWriter,
+    consentSecondLayer = consentLocatorV2): Promise<Awaited<ReturnType<typeof observePublicAuditV2BeforeChoice>>> {
     const fixture = createServer((request, response) => {
       if (request.url !== path) {
         response.writeHead(404);
@@ -353,7 +484,7 @@ document.querySelector(".modal-cookies__button-container.reject").addEventListen
       signal: new AbortController().signal,
       launcher: (options) => chromium.launch(options),
       timeoutMs: 30_000,
-      afterObserve: createPublicAuditV2RejectAfterObserve(),
+      afterObserve: createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic, { consentLocatorV2, consentSecondLayer }),
     });
   }
 

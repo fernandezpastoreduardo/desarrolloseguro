@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES,
+  PUBLIC_AUDIT_V2_LOAD_RETRY_DEFAULT_WAIT_MS,
+  PUBLIC_AUDIT_V2_LOAD_RETRY_MAX_WAIT_MS,
+  retryDelayMs,
   runPublicAuditV2BrowserExecutor,
   type PublicAuditV2BrowserExecutorDependencies,
 } from "./public-audit-v2-browser-executor-entrypoint.js";
@@ -313,5 +316,61 @@ describe("public audit V2 browser executor entrypoint: progreso en curso (E-2)",
 
     expect(await runPublicAuditV2BrowserExecutor(deps)).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success);
     expect(lines).toHaveLength(1);
+  });
+
+  describe("one bounded retry when the site answers 429 or 503", () => {
+    const incompleteBy = (statusCode: number, retryAfterSeconds?: number) => ({
+      stage: "observe" as const, pageLoad: "incomplete" as const, pendingRequestCount: 0, causeCode: null,
+      loadDetail: { statusCode, ...(retryAfterSeconds === undefined ? {} : { retryAfterSeconds }), loadOutcome: "loaded", quiet: "complete", elapsedMs: 3000, pending: [] },
+    });
+
+    it("waits and observes a second time, keeping the second observation", async () => {
+      const sleep = vi.fn(async () => undefined);
+      let calls = 0;
+      const { deps, lines } = dependencies({
+        sleep,
+        observe: async (options) => {
+          calls += 1;
+          if (calls === 1) { options.onDiagnostic?.(incompleteBy(429)); return { ...observation, pageLoad: "incomplete" }; }
+          options.onDiagnostic?.({ stage: "observe", pageLoad: "complete", pendingRequestCount: 0, causeCode: null });
+          return observation;
+        },
+      });
+
+      expect(await runPublicAuditV2BrowserExecutor(deps)).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success);
+      expect(calls).toBe(2);
+      expect(sleep).toHaveBeenCalledWith(PUBLIC_AUDIT_V2_LOAD_RETRY_DEFAULT_WAIT_MS);
+      expect(parsePublicAuditV2BrowserRunOutputText(lines[0] as string, { requestId: REQUEST_ID, targetUrl: TARGET_URL }).observation).toEqual(observation);
+    });
+
+    it("retries only once even if the site keeps refusing", async () => {
+      const sleep = vi.fn(async () => undefined);
+      let calls = 0;
+      const { deps } = dependencies({
+        sleep,
+        observe: async (options) => { calls += 1; options.onDiagnostic?.(incompleteBy(503)); return { ...observation, pageLoad: "incomplete" }; },
+      });
+
+      await runPublicAuditV2BrowserExecutor(deps);
+      expect(calls).toBe(2);
+      expect(sleep).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not retry other statuses nor a load that is merely slow", async () => {
+      for (const diagnostic of [incompleteBy(404), incompleteBy(500), { ...incompleteBy(200), loadDetail: undefined }]) {
+        const sleep = vi.fn(async () => undefined);
+        let calls = 0;
+        const { deps } = dependencies({ sleep, observe: async (options) => { calls += 1; options.onDiagnostic?.(diagnostic); return observation; } });
+        await runPublicAuditV2BrowserExecutor(deps);
+        expect(calls).toBe(1);
+        expect(sleep).not.toHaveBeenCalled();
+      }
+    });
+
+    it("honours Retry-After up to a cap", () => {
+      expect(retryDelayMs([incompleteBy(429, 3)])).toBe(3000);
+      expect(retryDelayMs([incompleteBy(429, 600)])).toBe(PUBLIC_AUDIT_V2_LOAD_RETRY_MAX_WAIT_MS);
+      expect(retryDelayMs([])).toBeNull();
+    });
   });
 });

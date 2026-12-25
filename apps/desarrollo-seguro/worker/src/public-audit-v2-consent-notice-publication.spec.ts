@@ -7,13 +7,17 @@ import type { PublicAuditV2NoticeProbe } from "./public-audit-v2-notice-probe-ty
 const GA = { name: "_ga", domain: ".example.com" };
 const TECH = { name: "sessionid", domain: "example.com" };
 
-function load(probe: PublicAuditV2NoticeProbe | undefined, cookies: Array<{ name: string; domain: string }> = []): PublicAuditV2BrowserObservation {
+function load(
+  probe: PublicAuditV2NoticeProbe | undefined,
+  cookies: Array<{ name: string; domain: string }> = [],
+  controlNodes: unknown[] = [],
+): PublicAuditV2BrowserObservation {
   return {
     status: "observed", requestedHostname: "example.com",
     cookies: cookies.map((cookie) => ({ ...cookie })),
     consentStageCapture: {
       snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document", nodes: [] }] },
-      controlNodes: [],
+      controlNodes,
       ...(probe === undefined ? {} : { noticeProbe: probe }),
     },
   } as unknown as PublicAuditV2BrowserObservation;
@@ -22,12 +26,12 @@ function load(probe: PublicAuditV2NoticeProbe | undefined, cookies: Array<{ name
 function probe(overrides: Partial<PublicAuditV2NoticeProbe> = {}): PublicAuditV2NoticeProbe {
   return {
     status: "read", observedMs: 6000, firstVisibleMs: 1000, withoutScrolling: true,
-    options: ["accept", "reject"], cookieFirstSeen: [{ ...GA, atMs: 2000 }], ...overrides,
+    options: ["accept", "reject"], unclassifiedOverlay: false, cookieFirstSeen: [{ ...GA, atMs: 2000 }], ...overrides,
   };
 }
 
-const run = (a: PublicAuditV2BrowserObservation, b: PublicAuditV2BrowserObservation) =>
-  publishConsentNotice([a, b], INTEGRATED_TRACKER_COOKIE_RECOGNIZER);
+const run = (a: PublicAuditV2BrowserObservation, b: PublicAuditV2BrowserObservation, rejectLocated = false) =>
+  publishConsentNotice([a, b], INTEGRATED_TRACKER_COOKIE_RECOGNIZER, rejectLocated);
 
 describe("publishConsentNotice (aviso visible al entrar)", () => {
   it("sin sonda en ninguna carga (bandera apagada) no publica nada", () => {
@@ -55,7 +59,7 @@ describe("publishConsentNotice (aviso visible al entrar)", () => {
   });
 
   it("sin aviso y sin cookies de seguimiento (solo técnicas): no_tracking_cookies", () => {
-    const none = probe({ firstVisibleMs: null, withoutScrolling: null, options: [], cookieFirstSeen: [{ ...TECH, atMs: 10 }] });
+    const none = probe({ firstVisibleMs: null, withoutScrolling: null, options: [], unclassifiedOverlay: false, cookieFirstSeen: [{ ...TECH, atMs: 10 }] });
     expect(run(load(none, [TECH]), load(none, [TECH]))).toMatchObject({ visible: "no", trackingOrder: "no_tracking_cookies" });
   });
 
@@ -78,6 +82,33 @@ describe("publishConsentNotice (aviso visible al entrar)", () => {
   it("requiere desplazarse si alguna carga no lo veía sin desplazarse; opciones comunes", () => {
     const result = run(load(probe({ withoutScrolling: false, options: ["accept", "configure"] }), []), load(probe({ options: ["accept"] }), []));
     expect(result).toMatchObject({ visibleWithoutScrolling: false, options: ["accept"] });
+  });
+
+  describe("coherencia con los demás detectores (nunca «no vimos ningún aviso» si alguien vio señales)", () => {
+    const none = (): PublicAuditV2NoticeProbe => probe({ firstVisibleMs: null, withoutScrolling: null, options: [] });
+    const REJECT_NODE = { role: "button", text: "Rechazar todo", domId: null, consentContainer: true };
+
+    it("un elemento superpuesto con texto de cookies sin clasificar: undetermined", () => {
+      const overlay = { ...none(), unclassifiedOverlay: true };
+      expect(run(load(overlay, [GA]), load(overlay, [GA]))).toMatchObject({ visible: "undetermined", loadsAgree: true });
+    });
+
+    it("el detector de controles de la etapa vio un control de consentimiento y la sonda no vio aviso: undetermined", () => {
+      expect(run(load(none(), [GA], [REJECT_NODE]), load(none(), [GA], [REJECT_NODE]))).toMatchObject({ visible: "undetermined" });
+    });
+
+    it("el paso de rechazo localizó un control y la sonda no vio aviso: undetermined", () => {
+      expect(run(load(none(), [GA]), load(none(), [GA]), true)).toMatchObject({ visible: "undetermined" });
+    });
+
+    it("con aviso visible las opciones son la unión de la sonda y del detector", () => {
+      const onlyAccept = probe({ options: ["accept"] });
+      expect(run(load(onlyAccept, [], [REJECT_NODE]), load(onlyAccept, [], [REJECT_NODE]))).toMatchObject({ visible: "yes", options: ["accept", "reject"] });
+    });
+
+    it("sin ninguna señal sigue siendo «no»", () => {
+      expect(run(load(none(), [GA]), load(none(), [GA]))).toMatchObject({ visible: "no" });
+    });
   });
 
   it("órdenes distintos entre cargas: trackingOrder undetermined pero el aviso se conserva", () => {

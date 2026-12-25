@@ -28,6 +28,22 @@ if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
   exit 2
 fi
 
+# >>> clave de la evidencia visual
+# Antes de podar o construir nada (agentic-guidelines/desarrollo-seguro/public-audit-v2-visual-evidence.md §3). El
+# fichero debe existir, aunque esté vacío (evidencia apagada), ser de root y no ser legible por nadie más.
+readonly EVIDENCE_KEY_FILE="/opt/desarrollo-seguro/secrets/development_security_evidence_capture_key"
+evidence_key_state=""
+if [[ -f "$EVIDENCE_KEY_FILE" && ! -L "$EVIDENCE_KEY_FILE" ]]; then
+  evidence_key_state="$(stat -c '%u:%g:%a' "$EVIDENCE_KEY_FILE")"
+fi
+if [[ "$evidence_key_state" != "0:0:400" && "$evidence_key_state" != "0:0:600" ]]; then
+  printf 'development_security_evidence_capture_key_invalid\n' >&2
+  printf 'Falta el secreto o no es de root con 0400 o 0600. Créalo como root (vacío deja la evidencia visual apagada):\n' >&2
+  printf '  umask 077; openssl rand -base64 32 > %s\n' "$EVIDENCE_KEY_FILE" >&2
+  exit 2
+fi
+# <<< clave de la evidencia visual
+
 # Retención al inicio, antes de cualquier build o efecto de Compose (spec:
 # agentic-guidelines/desarrollo-seguro/release-and-image-retention.md). Si tras la poda
 # queda menos del 10 % libre (código 3) el deploy aborta sin tocar contenedores. Otros

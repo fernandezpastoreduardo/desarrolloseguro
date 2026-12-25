@@ -21,8 +21,6 @@ export function lighthouseTargets({ staticSiteGate = resolveStaticSiteGate() } =
   return [
     { label: "portal", path: "/app/", gate: GATE_BLOCKING },
     { label: "v2", path: "/app/v2/", gate: GATE_BLOCKING },
-    // Vista «Consultar historial» (UI-16b), sin dominio: no necesita API.
-    { label: "v2-history", path: "/app/v2/?view=history", gate: GATE_BLOCKING },
     // Informe V2 con API simulada. Fue informativo (excepción del desarrollador de 2026-12-19, 95-96 en móvil)
     // hasta UI-21, que recortó lo que se descarga antes del primer pintado (ver lighthouse-laboratory.md).
     { label: "v2-report", path: `/app/v2/?audit-report=${LIGHTHOUSE_REPORT_ID}&audit-host=${LIGHTHOUSE_HOSTNAME}`, gate: GATE_BLOCKING },

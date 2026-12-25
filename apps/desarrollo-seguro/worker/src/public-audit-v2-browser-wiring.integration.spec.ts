@@ -261,7 +261,7 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
 
   function buildProcessor(
     exchange: PublicAuditV2BrowserCoordinatorExchange,
-    flags: { performance?: boolean; afterReject?: boolean } = {},
+    flags: { performance?: boolean; afterReject?: boolean; consentStage?: boolean } = {},
     sink?: (event: { stage: string; code: string }) => void,
   ) {
     const onProgress = vi.fn(sink);
@@ -286,19 +286,29 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
     return { trace, result, onProgress };
   }
 
+  it("sin la medición del aviso, la instalación previa a elegir no se acredita: queda no concluyente (dictámenes 43 a 45)", { timeout: 120_000 }, async () => {
+    const { result } = await runCase("complete");
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    const findings = (result.report as { findings: Array<{ classification: string }> }).findings;
+    expect(findings.filter(({ classification }) => classification === "legal")).toEqual([]);
+  });
+
   it("runs the whole path on Chromium through the proxy and checks every stage, ending in the published facts", { timeout: 120_000 }, async () => {
     const trace: Trace = { proxiedHosts: [] };
     const fixturePort = await startFixture("complete");
     const proxyPort = await startTunnelProxy(fixturePort, trace);
-    const { processor, onProgress } = buildProcessor(coordinatorExchange(`http://127.0.0.1:${proxyPort}`, trace));
+    // Con la etapa de consentimiento y la sonda del aviso encendidas, el aviso se mide («ausente») y la instalación previa se acredita.
+    vi.stubEnv("DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED", "true");
+    const { processor, onProgress } = buildProcessor(coordinatorExchange(`http://127.0.0.1:${proxyPort}`, trace), { consentStage: true });
 
     const result = await processor.execute(CLAIM, new AbortController().signal);
+    vi.unstubAllEnvs();
 
     withStages(trace, result, () => {
       // 1. Entrada: una línea, cuatro claves, validada por el contrato; ninguna proxyUrl viaja desde el worker.
       if (trace.inputLine === undefined) throw new Error("stage input was not reached");
       expect(trace.inputLine.endsWith("\n")).toBe(true);
-      expect(Object.keys(JSON.parse(trace.inputLine) as object).sort()).toEqual(["budget", "jobId", "protocolVersion", "requestId", "targetUrl"]);
+      expect(Object.keys(JSON.parse(trace.inputLine) as object).sort()).toEqual(["budget", "consentStage", "jobId", "protocolVersion", "requestId", "targetUrl"]);
       expect(parsePublicAuditV2BrowserRunInputText(trace.inputLine).targetUrl).toBe(CLAIM.targetUrl);
 
       // 2. Observación: Chromium salió por el proxy; la carga es completa y no queda ninguna petición abierta.
@@ -341,7 +351,8 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
       { stage: "deterministic_checks", code: "completed" },
       { stage: "capture", code: "started" },
       { stage: "capture", code: "completed" },
-      { stage: "consent", code: "unavailable" },
+      { stage: "consent", code: "started" },
+      { stage: "consent", code: "partial" },
       { stage: "luna_analysis", code: "unavailable" },
       { stage: "assembly", code: "started" },
       { stage: "assembly", code: "completed" },

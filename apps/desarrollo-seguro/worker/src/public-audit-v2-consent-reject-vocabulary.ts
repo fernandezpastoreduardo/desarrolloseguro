@@ -4,6 +4,7 @@
  */
 import type { PublicAuditV2ConsentControlRole } from "./public-audit-v2-consent-control-candidates.js";
 import { PUBLIC_AUDIT_V2_CONSENT_CONTROL_ROLES } from "./public-audit-v2-consent-control-candidates.js";
+import { REJECT_TRANSLATIONS } from "./public-audit-v2-consent-translations.js";
 
 export const PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES = [
   // es
@@ -68,6 +69,8 @@ export const PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES = [
   "Recusar tudo",
   "Apenas necessários",
   "Continuar sem aceitar",
+  // ca/va, gl, eu y repaso de en, fr y pt
+  ...REJECT_TRANSLATIONS,
 ] as const;
 
 /** Identificadores DOM exactos de CMP conocidos (ver spec para las fuentes de cada uno). */

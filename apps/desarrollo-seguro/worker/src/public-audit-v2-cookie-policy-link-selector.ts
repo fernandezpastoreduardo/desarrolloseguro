@@ -29,6 +29,8 @@ export type PolicyLinkSelection =
       readonly tieBreak: boolean;
       /** Número de candidatos distintos del elegido. */
       readonly otherCandidatesCount: number;
+      /** No había enlace de cookies: es el de privacidad, y solo vale si su texto habla de cookies (CLAVES). */
+      readonly privacyLink?: true;
     }
   | { readonly status: "none" };
 
@@ -42,11 +44,15 @@ export type PolicyLinkSelectionInput = {
 type CandidateLink = { readonly url: string; readonly priority: PolicyLinkPriority };
 
 const COOKIES_TOKEN = "cookies";
+const PRIVACY_TOKENS = /privacidad|privacy|privacitat|pribatutasun|privacidade/iu;
 
 /** Elige el enlace de política de cookies según la prioridad de Q9. */
 export function selectCookiePolicyLink(input: PolicyLinkSelectionInput): PolicyLinkSelection {
   const cmpHostnames = new Set(input.recognizedCmps.map((cmp) => cmp.hostname));
-  const candidates = collectCandidates(input, cmpHostnames);
+  const cookieCandidates = collectCandidates(input, cmpHostnames, mentionsCookies);
+  const privacyLink = cookieCandidates.length === 0;
+  // Sin enlace de cookies se sigue el de privacidad del propio sitio (aviso o pie antes que otros).
+  const candidates = privacyLink ? collectCandidates(input, new Set(), mentionsPrivacy) : cookieCandidates;
   if (candidates.length === 0) return { status: "none" };
 
   const best = Math.min(...candidates.map((candidate) => candidate.priority)) as PolicyLinkPriority;
@@ -58,18 +64,20 @@ export function selectCookiePolicyLink(input: PolicyLinkSelectionInput): PolicyL
     priority: best,
     tieBreak: bestCandidates.length > 1,
     otherCandidatesCount: candidates.length - 1,
+    ...(privacyLink ? { privacyLink: true as const } : {}),
   };
 }
 
 function collectCandidates(
   input: PolicyLinkSelectionInput,
   cmpHostnames: ReadonlySet<string>,
+  mentions: (text: string, url: URL) => boolean,
 ): CandidateLink[] {
   const candidates: CandidateLink[] = [];
   for (const link of input.links) {
     const url = parseHttpsUrl(link.href);
     if (url === null) continue;
-    if (!mentionsCookies(link.text, url)) continue;
+    if (!mentions(link.text, url)) continue;
     const priority = priorityOf(url.hostname, link.location, input.siteHostname, cmpHostnames);
     if (priority === null) continue;
     candidates.push({ url: url.href, priority });
@@ -90,6 +98,10 @@ function priorityOf(
 
 function mentionsCookies(text: string, url: URL): boolean {
   return text.toLowerCase().includes(COOKIES_TOKEN) || url.pathname.toLowerCase().includes(COOKIES_TOKEN);
+}
+
+function mentionsPrivacy(text: string, url: URL): boolean {
+  return PRIVACY_TOKENS.test(text) || PRIVACY_TOKENS.test(url.pathname);
 }
 
 function parseHttpsUrl(href: string): URL | null {

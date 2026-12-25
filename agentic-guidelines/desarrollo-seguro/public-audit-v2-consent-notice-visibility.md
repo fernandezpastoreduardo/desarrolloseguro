@@ -1,7 +1,7 @@
 # Aviso de consentimiento visible al entrar (medición)
 
 Estado: lectores desplegables (core, persistencia, API, web); productor detrás de `DS_PUBLIC_AUDIT_V2_CONSENT_NOTICE_ENABLED`
-(apagada por defecto; la lee el ejecutor del navegador, por eso la declara el coordinador de runtime y no el worker). Origen: dictamen 37 §1 (el tope 50 de «cookies antes de
+(apagada en código; `true` por defecto en `compose.production.yaml` desde 2026-12-25, decisión del coordinador; la lee el ejecutor del navegador, por eso la declara el coordinador de runtime y no el worker). Origen: dictamen 37 §1 (el tope 50 de «cookies antes de
 elegir» exige comprobar antes que no existía un mecanismo visible o elección previa válida y que es reproducible).
 
 ## Alcance de esta tarea
@@ -35,6 +35,10 @@ marcos, incluido shadow DOM abierto) que registra el primer instante en que un c
 opacidad, visibilidad, no cubierto), y las opciones que ofrece (vocabulario del detector de controles). Registra también el
 primer instante en que se vio cada cookie. El worker clasifica las cookies con el reconocedor de seguimiento y calcula el orden.
 
+Un aviso casero sin esas marcas cuenta si reúne a la vez las tres señales del catálogo compartido
+(`public-audit-v2-notice-signals.ts`, el mismo que usa la etapa de consentimiento): posición fija, pegada o superpuesta;
+texto sobre cookies o privacidad sin campos que rellenar; y al menos un botón.
+
 Reglas de consolidación de las dos cargas: `visible` solo vale `yes` o `no` si ambas coinciden; si discrepan, `undetermined` con
 `loadsAgree: false`. Con `yes`, el instante es el mayor de los dos y las opciones, la intersección. Una carga con fallo de lectura
 da `undetermined`.
@@ -50,3 +54,14 @@ aviso en N segundos.», más una frase de orden de las cookies. Registrado en `t
 2. Forma inválida o incoherente: error del parser (`invalid_public_audit_published_consent_notice_v2`).
 3. Con la bandera apagada el productor no instala observador ni añade campo.
 4. Contraste con la verdad de referencia (`mac-veracidad`) en los 7 dominios autorizados.
+
+## Coherencia con los demás detectores (decisión del coordinador, 2026-12-25)
+
+La sonda y el rechazo (reject-search, localizador V2, banco CMPLAB) comparten catálogo de contenedores de CMP, vocabulario de
+controles y criterio de visibilidad. Para que no puedan contradecirse en un informe: sin aviso visible para la sonda, el
+resultado es `undetermined` (nunca «no vimos ningún aviso») si (a) el detector de controles de la etapa localizó aceptar,
+rechazar o configurar con contexto, (b) el paso de rechazo localizó un control, o (c) había un elemento fijo o superpuesto con
+texto de cookies o privacidad y un control que no se supo clasificar (`unclassifiedOverlay`). Con aviso visible, las opciones
+son la unión de la sonda y del detector. La sonda lee también shadow DOM cerrado (guarda la raíz que devuelve `attachShadow`).
+Prueba: `public-audit-v2-notice-probe-bank.chromium.integration.spec.ts` recorre las variantes del banco de CMPLAB.
+La forma publicada (`consentNotice` v1) no cambia.

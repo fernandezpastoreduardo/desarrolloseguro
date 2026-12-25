@@ -175,6 +175,20 @@ function inputWithAfterReject(): PublicAuditV2BrowserRunInput {
   return parsePublicAuditV2BrowserRunInput({ protocolVersion: 1, requestId: REQUEST_ID, targetUrl: TARGET_URL, budget: BUDGET, afterReject: true });
 }
 
+const capturedVisualEvidence = {
+  url: TARGET_URL, capturedAt: "2026-12-16T10:00:00.000Z", equivalentLayer: false,
+  images: [{ region: "bottom", jpegBase64: "/9j/AAAA" }, { region: "center", jpegBase64: "/9j/AAAA" }],
+};
+const observationWithVisualEvidence = {
+  ...observation,
+  consentStageCapture: {
+    snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document", nodes: [] }] },
+    controlNodes: [],
+    noticeProbe: { status: "read", observedMs: 6000, firstVisibleMs: null, withoutScrolling: null, options: [], unclassifiedOverlay: false, cookieFirstSeen: [] },
+    visualEvidence: capturedVisualEvidence,
+  },
+} as unknown as PublicAuditV2BrowserObservation;
+
 describe("runPublicAuditV2BrowserObservation", () => {
   it("writes one request event with the requestId and the jobId of the request, and no URL or command", async () => {
     const write = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
@@ -323,10 +337,30 @@ describe("runPublicAuditV2BrowserObservation", () => {
     expect(removals()).toHaveLength(3);
   });
 
-  it("fails closed when the proxy statistics are unavailable", async () => {
+  // Regla: sin estadísticas del proxy, lo que el navegador observó no se tira; nada que dependa de ellas se da por bueno.
+  it("keeps the observation, marked as not egress verified, when the proxy statistics are unavailable", async () => {
     behavior.proxyStatsLine = false;
 
+    const result = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal);
+
+    expect(result).toEqual({ ...observation, pageLoad: "incomplete", egressUnverified: true });
+    expect(removals()).toHaveLength(3);
+  });
+
+  it("still reports the browser failure when the proxy statistics are also unavailable", async () => {
+    behavior.proxyStatsLine = false;
+    behavior.browserOutput = serializePublicAuditV2BrowserRunFailure(["budget_unsupported"]);
+
     const error = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal).catch((caught: unknown) => caught);
+
+    expect((error as PublicAuditV2BrowserRunFailedError).codes).toEqual(["budget_unsupported"]);
+  });
+
+  it("does not accept performance rows without the proxy statistics", async () => {
+    behavior.proxyStatsLine = false;
+
+    const error = await runPublicAuditV2BrowserObservation(OPTIONS, performanceInput(), new AbortController().signal)
+      .catch((caught: unknown) => caught);
 
     expect((error as PublicAuditV2BrowserRunFailedError).codes).toEqual(["proxy_stats_unavailable"]);
     expect(removals()).toHaveLength(3);
@@ -527,5 +561,17 @@ describe("rendimiento: diagnóstico por perfil en el registro del coordinador", 
     const { lines } = await profileLinesOf(input());
 
     expect(lines).toEqual([]);
+  });
+});
+
+describe("runPublicAuditV2BrowserObservation: evidencia visual", () => {
+  it("accepts the images of a load when the request asked for them", async () => {
+    behavior.browserOutput = `${JSON.stringify({ protocolVersion: 1, requestId: REQUEST_ID, observation: observationWithVisualEvidence })}\n`;
+    const request = parsePublicAuditV2BrowserRunInput({
+      protocolVersion: 1, requestId: REQUEST_ID, targetUrl: TARGET_URL, budget: BUDGET, consentStage: true, visualEvidence: true,
+    });
+
+    await expect(runPublicAuditV2BrowserObservation(OPTIONS, request, new AbortController().signal))
+      .resolves.toEqual(observationWithVisualEvidence);
   });
 });

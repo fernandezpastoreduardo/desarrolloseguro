@@ -147,6 +147,8 @@ describe("lector de declaraciones de la política de cookies", () => {
         declarations: [],
         declaredCount: 0,
         textSha256: expect.stringMatching(/^[0-9a-f]{64}$/u),
+        // CLAVES: se recoge aparte, solo para atribuirla al sitio; no es una declaración de R1.
+        statedPurposes: [{ name: "session_id", purpose: "technical" }],
       });
     });
 
