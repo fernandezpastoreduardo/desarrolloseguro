@@ -229,6 +229,10 @@ for (const button of document.querySelectorAll("#cookie-panel button")) button.a
     ["Continuar sin aceptar", "continuar sin aceptar"],
     ["Només necessàries", "nomes necessaries"],
     ["Onartu gabe jarraitu", "onartu gabe jarraitu"],
+    ["Solo las necesarias", "solo las necesarias"],
+    ["Solo cookies necesarias", "solo cookies necesarias"],
+    ["Només les necessàries", "nomes les necessaries"],
+    ["Beharrezko cookieak soilik", "beharrezko cookieak soilik"],
   ])("second level: «%s» counts as a global reject next to per-purpose controls and is recorded", { timeout: 60_000 }, async (label, expression) => {
     const diagnostics: unknown[] = [];
     const result = await observeFixturePage("/only-necessary",

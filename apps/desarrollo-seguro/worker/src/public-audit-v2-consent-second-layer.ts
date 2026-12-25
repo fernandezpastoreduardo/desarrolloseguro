@@ -19,7 +19,7 @@ type Nodes = PublicAuditConsentUiCaptureV1["nodes"];
 
 /** «Todo/todas» en los idiomas del vocabulario de rechazo, sobre el nombre ya normalizado. */
 const GLOBAL_WORDS = /(?<!\p{L})(todo|todos|todas|all|alle|tout|tous|toutes|tutto|tutti|tudo|tot|totes|tots|dena|guztiak)(?!\p{L})/u;
-/** «Solo necesarias», «Continuar sin aceptar» y sus traducciones: coincidencia exacta del nombre completo. */
+/** Expresiones de «solo lo necesario» o «sin aceptar» y sus traducciones: coincidencia exacta del nombre completo. */
 const GLOBAL_EXACT: ReadonlySet<string> = new Set([
   "Solo necesarias", "Continuar sin aceptar",
   "Només necessàries", "Continuar sense acceptar", "Continua sense acceptar",
@@ -30,6 +30,16 @@ const GLOBAL_EXACT: ReadonlySet<string> = new Set([
   "Nur notwendige",
   "Solo necessari", "Continua senza accettare",
   "Apenas necessários", "Só necessários", "Continuar sem aceitar",
+  // «Solo las necesarias», «Solo cookies necesarias» y sus traducciones.
+  "Solo las necesarias", "Solo cookies necesarias",
+  "Només les necessàries", "Només cookies necessàries", "Només galetes necessàries", "Només les galetes necessàries",
+  "Só as necesarias", "Só cookies necesarias",
+  "Beharrezko cookieak soilik",
+  "Necessary cookies only", "Only necessary cookies",
+  "Uniquement les nécessaires", "Uniquement les cookies nécessaires", "Cookies nécessaires uniquement",
+  "Nur notwendige Cookies", "Nur erforderliche Cookies",
+  "Solo cookie necessari",
+  "Apenas os necessários", "Apenas cookies necessários",
 ].map(normalizePublicAuditV2ControlName));
 const GLOBAL_DOM_IDS: ReadonlySet<string> = new Set(PUBLIC_AUDIT_V2_REJECT_CONTROL_DOM_IDS);
 
