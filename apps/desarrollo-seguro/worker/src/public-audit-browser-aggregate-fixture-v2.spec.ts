@@ -15,7 +15,7 @@ import {
  * el mismo JSON: si cambia el pipeline, regenéralo con `DS_REGENERATE_PUBLIC_AUDIT_FIXTURES=1` y revisa el diff.
  */
 
-const FIXTURE_URL = new URL("../../test-fixtures/public-audit-v2-browser-aggregate.json", import.meta.url);
+const FIXTURE_URL = new URL("../../test-fixtures/public-audit-v2-browser-aggregate-single-score.json", import.meta.url);
 const START = "2026-12-16T10:00:00.000Z";
 const END = "2026-12-16T10:00:10.000Z";
 const OBSERVED_AT = "2026-12-16T10:00:05.000Z";
@@ -82,6 +82,12 @@ function sequentialId(): () => string {
   };
 }
 
+/** Sin aviso en dos cargas: la cookie previa es un hallazgo (dictamen 45). */
+const NO_NOTICE = {
+  version: 1 as const, visible: "no" as const, appearedAfterMs: null, observedMs: 5000, visibleWithoutScrolling: null,
+  options: [], trackingOrder: "tracking_without_notice" as const, loadsAgree: true,
+};
+
 export function buildPublicAuditBrowserAggregateFixtureV2() {
   return assemblePublicAuditBaselineAggregateV2({
     capture: baselineCapture(),
@@ -89,6 +95,7 @@ export function buildPublicAuditBrowserAggregateFixtureV2() {
     startedAt: START,
     completedAt: END,
     createId: sequentialId(),
+    consentNotice: NO_NOTICE,
   });
 }
 

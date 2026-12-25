@@ -32,6 +32,16 @@ export const PUBLIC_AUDIT_LIMITATION_CODES_V1 = [
   "consent_notice_not_located",
   "consent_reject_option_not_located",
   "consent_reject_control_not_located",
+  // Respuesta del sitio que limita la auditoría (spec public-audit-v2-site-response). `target_rate_limit` ya existía.
+  "site_without_ipv4",
+  "site_certificate_expired",
+  "site_certificate_invalid",
+  "site_redirect_loop",
+  "site_access_denied",
+  "site_server_error",
+  "site_homepage_not_html",
+  "site_response_timeout",
+  "site_connection_interrupted",
 ] as const;
 const LIMITATION_CODES = PUBLIC_AUDIT_LIMITATION_CODES_V1;
 /** `stage_skipped` solo lo usa la etapa omitida por diseño (Luna sin análisis asistido): no es un fallo. */
@@ -65,6 +75,15 @@ const LIMITATION_SCOPES: Record<(typeof LIMITATION_CODES)[number], readonly Publ
   consent_notice_not_located: ["control"],
   consent_reject_option_not_located: ["control"],
   consent_reject_control_not_located: ["control"],
+  site_without_ipv4: ["run"],
+  site_certificate_expired: ["run"],
+  site_certificate_invalid: ["run"],
+  site_redirect_loop: ["run"],
+  site_access_denied: ["run"],
+  site_server_error: ["run"],
+  site_homepage_not_html: ["run"],
+  site_response_timeout: ["run"],
+  site_connection_interrupted: ["run"],
 };
 
 export type PublicAuditDiagnosticV1 = {

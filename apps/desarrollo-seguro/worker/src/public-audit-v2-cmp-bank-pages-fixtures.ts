@@ -7,7 +7,7 @@ import { CMP_BANK_MANAGERS, type CmpBankAction, type CmpBankManager } from "./pu
 export const CMP_BANK_HOST = "cmp-bank.example.net";
 export const CMP_BANK_FRAME_HOST = "consent.cmp-bank.example.org";
 
-export const CMP_BANK_LANGUAGES = ["es", "en", "ca"] as const;
+export const CMP_BANK_LANGUAGES = ["es", "en", "ca", "gl", "eu"] as const;
 export type CmpBankLanguage = (typeof CMP_BANK_LANGUAGES)[number];
 
 export const CMP_BANK_VARIANTS = [
@@ -41,6 +41,14 @@ const TEXTS: Record<CmpBankLanguage, Record<CmpBankAction | "text", string>> = {
     text: "Fem servir galetes pròpies i de tercers.",
     accept: "Accepta-ho tot", reject: "Rebutja-ho tot", configure: "Configura", pay: "Subscriu-me per 2 € al mes",
   },
+  gl: {
+    text: "Usamos cookies propias e de terceiros.",
+    accept: "Aceptar todo", reject: "Rexeitar todo", configure: "Configurar", pay: "Subscribirme por 2 € ao mes",
+  },
+  eu: {
+    text: "Geure eta hirugarrenen cookieak erabiltzen ditugu.",
+    accept: "Guztiak onartu", reject: "Guztiak baztertu", configure: "Konfiguratu", pay: "Harpidetu hilean 2 € ordainduta",
+  },
 };
 
 /** Conecta los controles de un árbol (documento o raíz shadow). El rechazo deja una cookie, que es la prueba del clic. */
@@ -54,7 +62,9 @@ const WIRE = `function wire(root, done) {
 }
 function rejected() { document.cookie = "ds_bank_rejected=1; Path=/"; }`;
 
-const STYLE = `<style>[data-bank]{display:inline-block;min-width:120px;min-height:32px;margin:4px}</style>`;
+// Los avisos caseros y el marco del aviso flotan sobre la página, como en los sitios reales.
+const STYLE = `<style>[data-bank]{display:inline-block;min-width:120px;min-height:32px;margin:4px}
+.aviso-cookies,.barra-inferior,.modal-cookies,iframe[title="Cookies"]{position:fixed;left:0;bottom:0;background:#fff}</style>`;
 
 function controls(manager: CmpBankManager, language: CmpBankLanguage, actions: ReadonlyArray<CmpBankAction>): string {
   return actions.map((action) => manager.control({ action, label: TEXTS[language][action] })).join("");

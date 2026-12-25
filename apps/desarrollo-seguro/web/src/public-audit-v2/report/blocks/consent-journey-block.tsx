@@ -9,6 +9,8 @@ import { TechnicalDetails } from "../../ui/technical-details.js";
 import { buildConsentJourneyModel, type ConsentJourneyPhase } from "./consent-journey-presenter.js";
 import { ConsentJourneyStageHeader } from "./consent-journey-stage-header.js";
 import { buildConsentStageModel } from "./consent-journey-stage-presenter.js";
+import { ConsentNotice } from "./consent-notice.js";
+import { buildConsentNoticeModel } from "./consent-notice-presenter.js";
 import "./consent-journey.scss";
 
 type Report = PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2;
@@ -41,10 +43,14 @@ function PhaseItem({ phase }: { phase: ConsentJourneyPhase }) {
 export function ConsentJourneyBlock({ report }: { report: Report }) {
   const phases = buildConsentJourneyModel(report);
   const stage = buildConsentStageModel(report);
+  const notice = buildConsentNoticeModel(report);
   const replacesJourney = stage?.status === "not_applicable";
   const hasObservations = report.observations.length > 0;
   // «Probamos la web en cuatro momentos» no es cierto si alguna fase no se ejecuta.
   const allPhasesRun = phases.every((phase) => phase.caption !== null);
+  // Las fases que esta versión no ejecuta no son dos tarjetas «No medido»: una sola línea lo dice.
+  const executed = phases.filter((phase) => phase.caption !== null);
+  const notExecuted = phases.filter((phase) => phase.caption === null);
   return (
     <ReportBlock
       id={CONSENT_JOURNEY_COPY.id}
@@ -67,11 +73,15 @@ export function ConsentJourneyBlock({ report }: { report: Report }) {
         </TechnicalDetails>
       )}
     >
+      {notice === null ? null : <ConsentNotice notice={notice} />}
       {stage === null ? null : <ConsentJourneyStageHeader stage={stage} />}
       {replacesJourney ? null : (
         <ol className="ds-consent-journey__list" aria-label={CONSENT_JOURNEY_COPY.listLabel}>
-          {phases.map((phase) => <PhaseItem key={phase.phase} phase={phase} />)}
+          {executed.map((phase) => <PhaseItem key={phase.phase} phase={phase} />)}
         </ol>
+      )}
+      {replacesJourney || notExecuted.length === 0 ? null : (
+        <p className="ds-consent-journey__not-run">{CONSENT_JOURNEY_COPY.notExecutedLine(notExecuted.map((phase) => phase.label))}</p>
       )}
     </ReportBlock>
   );

@@ -55,19 +55,70 @@ export async function observeConsentStageLoads(
   targetUrl: string,
   signal: AbortSignal,
 ): Promise<ConsentStageLoadsOutcome> {
-  const loads: ConsentStagePublicationLoad[] = [];
-  const diagnostics: PublicAuditV2BrowserDiagnostic[] = [];
-  const durationsMs: number[] = [];
-  for (let index = 0; index < CONSENT_STAGE_LOAD_COUNT; index += 1) {
-    const startedAt = performance.now();
-    const attempt = await observeOne(observe, targetUrl, signal);
-    durationsMs.push(performance.now() - startedAt);
-    if ("diagnostic" in attempt) diagnostics.push(attempt.diagnostic);
-    else loads.push(consentStageLoadOf(attempt.observation));
+  const attempts: ConsentStageAttempt[] = [];
+  for (let index = 0; index < CONSENT_STAGE_LOAD_COUNT; index += 1) attempts.push(await timedAttempt(observe, targetUrl, signal));
+  // Dos cargas que difieren en las claves o cookies que ven pueden estar leyendo la misma página en instantes distintos
+  // (una clave escrita tarde). Una única tercera carga decide cuál de las dos coincide con ella; sin pareja idéntica, se
+  // conservan las dos primeras y la etapa sigue declarándolas discordantes.
+  const [first, second] = attempts;
+  if (first !== undefined && second !== undefined && statesDiffer(first, second)) {
+    const third = await timedAttempt(observe, targetUrl, signal);
+    const pair = pairThatAgrees(first, second, third);
+    if (pair !== null) attempts.splice(0, attempts.length, ...pair);
   }
-  const timing = [durationsMs[0], durationsMs[1]] as const;
+  const diagnostics: PublicAuditV2BrowserDiagnostic[] = [];
+  const loads: ConsentStagePublicationLoad[] = [];
+  for (const attempt of attempts) {
+    if ("diagnostic" in attempt.result) diagnostics.push(attempt.result.diagnostic);
+    else loads.push(consentStageLoadOf(attempt.result.observation));
+  }
+  const timing = [attempts[0]?.durationMs ?? 0, attempts[1]?.durationMs ?? 0] as const;
   if (diagnostics.length > 0 || loads.length !== CONSENT_STAGE_LOAD_COUNT) return { ok: false, diagnostics, durationsMs: timing };
   return { ok: true, loads: [loads[0], loads[1]], durationsMs: timing };
+}
+
+type ConsentStageAttempt = { readonly result: Awaited<ReturnType<typeof observeOne>>; readonly durationMs: number };
+
+async function timedAttempt(observe: Observe, targetUrl: string, signal: AbortSignal): Promise<ConsentStageAttempt> {
+  const startedAt = performance.now();
+  const result = await observeOne(observe, targetUrl, signal);
+  return { result, durationMs: performance.now() - startedAt };
+}
+
+/** Nombres de cookies y claves de almacenamiento de una carga observada (nunca valores); `null` si no hay lectura. */
+function stateOf(attempt: ConsentStageAttempt): ReadonlySet<string> | null {
+  if ("diagnostic" in attempt.result || attempt.result.observation.status !== "observed") return null;
+  const { cookies, webStorage } = attempt.result.observation;
+  return new Set([
+    ...cookies.map((cookie) => `c:${cookie.domain}:${cookie.name}`),
+    ...webStorage.map((entry) => `s:${entry.storageKind}:${entry.hostname}:${entry.keyName}`),
+  ]);
+}
+
+const sameState = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => a.size === b.size && [...a].every((item) => b.has(item));
+const containedIn = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean => [...a].every((item) => b.has(item));
+
+function statesDiffer(a: ConsentStageAttempt, b: ConsentStageAttempt): boolean {
+  const left = stateOf(a);
+  const right = stateOf(b);
+  return left !== null && right !== null && !sameState(left, right);
+}
+
+/**
+ * La pareja que ve lo mismo, preferida la que incluye la tercera carga. Solo se descarta la carga que ve MENOS que la
+ * pareja (una clave escrita tarde que esa carga no alcanzó a ver); una carga que ve algo que las otras no ven nunca se
+ * descarta: una cookie vista en una sola carga sigue siendo discordancia. `null` si ninguna pareja cumple.
+ */
+function pairThatAgrees(
+  first: ConsentStageAttempt,
+  second: ConsentStageAttempt,
+  third: ConsentStageAttempt,
+): readonly [ConsentStageAttempt, ConsentStageAttempt] | null {
+  const [a, b, c] = [stateOf(first), stateOf(second), stateOf(third)];
+  if (a === null || b === null || c === null) return null;
+  if (sameState(b, c) && containedIn(a, c)) return [second, third];
+  if (sameState(a, c) && containedIn(b, c)) return [first, third];
+  return null;
 }
 
 /**
@@ -87,6 +138,7 @@ export function consentStageLoadOf(observation: PublicAuditV2BrowserObservation)
     browser: observation,
     snapshot: readable?.snapshot,
     controlNodes: readable?.controlNodes ?? [],
+    ...(readable?.floatingCookieNotice === true ? { floatingCookieNotice: true as const } : {}),
     cleanProfile: true,
     passiveObservation: true,
     storageReadComplete: observation.status === "observed" && observation.unreadEntries === 0,

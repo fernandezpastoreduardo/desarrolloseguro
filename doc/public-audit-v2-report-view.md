@@ -7,7 +7,6 @@ Esta guía explica, para personas, qué ves en `/app/v2/` y cómo leerlo. Hay cu
 | Solicitar análisis | `/app/v2/` | Pedir el análisis de un dominio. |
 | Progreso | `/app/v2/?audit-job=<id>&audit-host=<dominio>` | Ver en qué paso va un análisis. |
 | Informe | `/app/v2/?audit-report=<id>&audit-host=<dominio>` | Leer lo que se comprobó. |
-| Historial | `/app/v2/?view=history` (o `?audit-host=<dominio>`) | Consultar los informes que ya existen de un dominio. |
 
 Todas comparten la cabecera y el pie del sitio. Funcionan con teclado y con lector de pantalla, respetan el tema claro u oscuro de tu sistema (o el que elijas en la cabecera) y quitan las animaciones si tienes activado «reducir movimiento». No se guarda nada en tu navegador ni se usan cookies: el estado vive solo en la dirección y en la página abierta, así que puedes guardar o compartir el enlace.
 
@@ -62,7 +61,7 @@ Orden de los bloques:
 11. **Cómo se hizo.** Cronología, redirecciones y versiones, en un plegable técnico. Si el informe incluye reconocimiento visual asistido por IA, un descargo breve queda visible antes del plegable y el descargo completo va dentro.
 12. **De dónde sale lo que ves.** Las fuentes, como texto.
 
-Al final de la cabecera hay un enlace **Ver otros informes de <dominio>** que lleva al historial.
+Encima del informe hay dos enlaces: **Analizar otra web** y **Volver a analizar esta** (la entrada con el dominio ya escrito).
 
 ### Estados en lenguaje llano
 
@@ -98,17 +97,12 @@ Todo el detalle técnico (tablas de cookies y peticiones, cronología, versiones
 - Un informe «Terminado con partes sin comprobar» conserva ese estado y los motivos: indica qué faltó, y la nota puede no estar disponible.
 - «Cómo se formó la nota», dentro de un plegable cerrado, detalla qué pesó en el cálculo de los informes con la metodología anterior. En los informes con la metodología actual no aparece; las notas por parte van junto a la cifra cuando el informe las publica.
 
-## 4. Historial
-
-![Vista «Consultar historial»: formulario de dominio y lista de informes con fecha, estado y nota](img/public-audit-v2/historial.jpg)
-
-Escribe un dominio y pulsa **Buscar informes**: verás hasta 12 informes, del más reciente al más antiguo, con la fecha y la hora de Madrid, un estado llano («Completado» o «Terminado con partes sin comprobar») y la «Evaluación global: N de 100» o «Sin nota · no se pudo comprobar lo suficiente». Si no hay informes, se explica y se ofrece **Solicitar análisis**. Consultar el historial no inicia ninguna auditoría. Más detalles en [public-audit-v2-read-only-entry.md](public-audit-v2-read-only-entry.md).
-
 ## Para quien desarrolla
 
 - El código vive en `apps/desarrollo-seguro/web/src/public-audit-v2/`: `ui/` (primitivas reutilizables), `copy/` (textos), `progress/` (vista de progreso) y `report/` (registro de bloques y un directorio `blocks/` con un presentador puro, un componente y su SCSS por bloque).
 - Añadir un bloque es añadir una definición en `report/report-block-registry.tsx`; el orden de lectura es el campo `order`.
 - La API devuelve `scoreV3` cuando el informe lo trae. En el historial, `score` es la nota de `scoreV3` con `methodology: "current"` y la nota V2 con `methodology: "previous"` (informes sin `scoreV3`, antiguos o con la bandera apagada). La presentación todavía muestra la V2; el cambio de vista es una tarea aparte.
+- El veredicto se pinta primero y los bloques que van debajo se cargan justo después. Si esa segunda carga falla, el informe lo indica y ofrece volver a cargarlo.
 - Las vistas se comprueban con pruebas unitarias, con el recorrido completo en Chromium (`e2e/public-audit-v2-journey.spec.ts`) y con Lighthouse en laboratorio (ver [ci-cd.md](ci-cd.md)).
 
 ## Análisis fallido

@@ -19,6 +19,19 @@ const CAUSAL_VALIDATION = createPublicAuditCausalValidationV1();
  * Publishes a fully validated ReportV2 using the database's atomic, lease-fenced C4 operation.
  * The report and its evidence retention records (migration 095) commit in one transaction.
  */
+/** Fila de evidencia visual ya cifrada (`public-audit-v2-visual-evidence.md` §4). Binarios en base64. */
+export type PublicAuditSealedVisualEvidenceV1 = {
+  readonly evidenceRef: string;
+  readonly load: 1 | 2;
+  readonly region: "bottom" | "center";
+  readonly url: string;
+  readonly capturedAt: string;
+  readonly sha256: string;
+  readonly iv: string;
+  readonly authTag: string;
+  readonly ciphertext: string;
+};
+
 export class PostgresPublicAuditV2ReportStore {
   constructor(private readonly pool: Pick<Pool, "connect">) {}
 
@@ -28,6 +41,7 @@ export class PostgresPublicAuditV2ReportStore {
     input: unknown,
     requestedUrl404Context: RequestedUrl404Context,
     evidenceRefs: readonly string[],
+    visualEvidence: readonly PublicAuditSealedVisualEvidenceV1[] = [],
   ): Promise<string> {
     if (!isUuid(jobId) || !isUuid(leaseToken)) throw new Error("invalid_public_audit_lease_identity");
     if (!Array.isArray(evidenceRefs) || !evidenceRefs.every(isUuid) || new Set(evidenceRefs).size !== evidenceRefs.length) {
@@ -46,6 +60,7 @@ export class PostgresPublicAuditV2ReportStore {
     if (report.reportId === report.runId || !isUuid(report.reportId) || report.runId !== run.runId) {
       throw new Error("public_audit_published_report_v2_invalid");
     }
+    assertVisualEvidenceMatches(report.visualEvidence?.images ?? [], visualEvidence);
     const storedAggregate = serializeBoundedAggregate({ run, captureFacts, report });
 
     const client = await this.pool.connect();
@@ -60,6 +75,12 @@ export class PostgresPublicAuditV2ReportStore {
         report.reportId,
         [...evidenceRefs],
       ]);
+      // Las imágenes se guardan en la misma transacción que el informe que solo lleva sus hashes.
+      if (visualEvidence.length > 0) {
+        await client.query("SELECT public.ds_store_public_audit_visual_evidence_v1($1, $2, $3::jsonb)", [
+          report.reportId, report.runId, JSON.stringify(visualEvidence),
+        ]);
+      }
       await client.query("COMMIT");
     } catch (error) {
       await client.query("ROLLBACK");
@@ -68,6 +89,18 @@ export class PostgresPublicAuditV2ReportStore {
       client.release();
     }
     return report.reportId;
+  }
+}
+
+/** Cada hash del informe tiene su imagen cifrada y no sobra ninguna. */
+function assertVisualEvidenceMatches(
+  published: readonly { load: number; region: string; sha256: string }[],
+  sealed: readonly PublicAuditSealedVisualEvidenceV1[],
+): void {
+  const key = ({ load, region, sha256 }: { load: number; region: string; sha256: string }) => `${load}:${region}:${sha256}`;
+  if (published.length !== sealed.length || published.some((image, index) => key(image) !== key(sealed[index]!)) ||
+      !sealed.every(({ evidenceRef }) => isUuid(evidenceRef)) || new Set(sealed.map(({ evidenceRef }) => evidenceRef)).size !== sealed.length) {
+    throw new Error("public_audit_visual_evidence_invalid");
   }
 }
 

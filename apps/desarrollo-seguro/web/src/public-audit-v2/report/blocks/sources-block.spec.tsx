@@ -20,19 +20,19 @@ describe("bloque de fuentes", () => {
     expect(findVocabularyViolations(container.textContent ?? "", { expectLegalConsequences: false })).toEqual([]);
   });
 
-  it("ofrece el historial del dominio sin anclas internas", () => {
+  it("no enlaza a ningún historial ni usa anclas internas", () => {
     const { container } = render(<SourcesBlock model={selectSources(parsePublicAuditReportResponse(publicAuditReportFixture()))} />);
-    expect(screen.getByRole("link", { name: "Ver otros informes de example.org" })).toHaveAttribute("href", "/app/v2/?audit-host=example.org");
+    expect(screen.queryByRole("link", { name: /informes|historial/iu })).not.toBeInTheDocument();
     expect(container.querySelector("a[href^='#']")).toBeNull();
   });
 
-  it("sin fuentes muestra el aviso y mantiene el enlace al historial", () => {
+  it("sin fuentes muestra el aviso", () => {
     const report = { ...publicAuditReportFixture(), sources: [] };
     const model = selectSources({ ...parsePublicAuditReportResponse(publicAuditReportFixture()), sources: [] } as never);
     render(<SourcesBlock model={model} />);
     expect(report.sources).toEqual([]);
     expect(screen.getByText("No se registraron fuentes externas para este informe.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Ver otros informes de/u })).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
   it.each(["http://desarrolloseguro.org/metodologia.html", "javascript:alert(1)", "no es una url"])(

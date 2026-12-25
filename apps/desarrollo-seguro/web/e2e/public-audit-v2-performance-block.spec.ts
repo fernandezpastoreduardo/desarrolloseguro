@@ -7,7 +7,7 @@ const HARNESS = "/app/e2e/harness/performance-block.html";
 const VIEWPORTS = [{ name: "movil", width: 390, height: 844 }, { name: "escritorio", width: 1440, height: 900 }] as const;
 const SCHEMES = ["light", "dark"] as const;
 const CASES = [
-  { id: "both", state: "Medido", articles: 2, tiles: 12, comparison: true },
+  { id: "both", state: "Medido", articles: 2, tiles: 12, comparison: false },
   { id: "partial", state: "Incompleto", articles: 2, tiles: 11, comparison: false },
   { id: "budget", state: "Incompleto", articles: 2, tiles: 6, comparison: false },
   { id: "failed", state: "Incompleto", articles: 2, tiles: 6, comparison: false },

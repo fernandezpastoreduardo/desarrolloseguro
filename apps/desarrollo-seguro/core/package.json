@@ -64,6 +64,10 @@
       "types": "./dist/public-audit-published-report-v2.d.ts",
       "import": "./dist/public-audit-published-report-v2.js"
     },
+    "./public-audit-published-consent-notice-v2": {
+      "types": "./dist/public-audit-published-consent-notice-v2.d.ts",
+      "import": "./dist/public-audit-published-consent-notice-v2.js"
+    },
     "./public-audit-published-consent-stage-v2": {
       "types": "./dist/public-audit-published-consent-stage-v2.d.ts",
       "import": "./dist/public-audit-published-consent-stage-v2.js"
@@ -79,6 +83,10 @@
     "./public-audit-provisional-http-note-v1": {
       "types": "./dist/public-audit-provisional-http-note-v1.d.ts",
       "import": "./dist/public-audit-provisional-http-note-v1.js"
+    },
+    "./public-audit-current-rubric": {
+      "types": "./dist/public-audit-current-rubric.d.ts",
+      "import": "./dist/public-audit-current-rubric.js"
     },
     "./public-audit-performance-measurement-v1": {
       "types": "./dist/public-audit-performance-measurement-v1.d.ts",
@@ -104,13 +112,49 @@
       "types": "./dist/public-audit-accessibility-limits-v1.d.ts",
       "import": "./dist/public-audit-accessibility-limits-v1.js"
     },
-    "./public-audit-score-v3-check-catalog-v1": {
-      "types": "./dist/public-audit-score-v3-check-catalog-v1.d.ts",
-      "import": "./dist/public-audit-score-v3-check-catalog-v1.js"
-    },
     "./public-audit-rubric-v3-score": {
       "types": "./dist/public-audit-rubric-v3-score.d.ts",
       "import": "./dist/public-audit-rubric-v3-score.js"
+    },
+    "./public-audit-published-single-score-v1": {
+      "types": "./dist/public-audit-published-single-score-v1.d.ts",
+      "import": "./dist/public-audit-published-single-score-v1.js"
+    },
+    "./public-audit-visual-evidence-v1": {
+      "types": "./dist/public-audit-visual-evidence-v1.d.ts",
+      "import": "./dist/public-audit-visual-evidence-v1.js"
+    },
+    "./public-audit-single-score-v1": {
+      "types": "./dist/public-audit-single-score-v1.d.ts",
+      "import": "./dist/public-audit-single-score-v1.js"
+    },
+    "./public-audit-rubric-v4-score": {
+      "types": "./dist/public-audit-rubric-v4-score.d.ts",
+      "import": "./dist/public-audit-rubric-v4-score.js"
+    },
+    "./public-audit-rubric-v4-copy": {
+      "types": "./dist/public-audit-rubric-v4-copy.d.ts",
+      "import": "./dist/public-audit-rubric-v4-copy.js"
+    },
+    "./public-audit-published-score-v4-v2": {
+      "types": "./dist/public-audit-published-score-v4-v2.d.ts",
+      "import": "./dist/public-audit-published-score-v4-v2.js"
+    },
+    "./public-audit-privacy-legal-controls-v3": {
+      "types": "./dist/public-audit-privacy-legal-controls-v3.d.ts",
+      "import": "./dist/public-audit-privacy-legal-controls-v3.js"
+    },
+    "./public-audit-published-security-dimension-v1": {
+      "types": "./dist/public-audit-published-security-dimension-v1.d.ts",
+      "import": "./dist/public-audit-published-security-dimension-v1.js"
+    },
+    "./public-audit-recognized-session-cookies-v1": {
+      "types": "./dist/public-audit-recognized-session-cookies-v1.d.ts",
+      "import": "./dist/public-audit-recognized-session-cookies-v1.js"
+    },
+    "./public-audit-security-dimension-v1": {
+      "types": "./dist/public-audit-security-dimension-v1.d.ts",
+      "import": "./dist/public-audit-security-dimension-v1.js"
     },
     "./public-audit-dimension-table-v3": {
       "types": "./dist/public-audit-dimension-table-v3.d.ts",
@@ -123,6 +167,10 @@
     "./public-audit-performance-dimension-v3": {
       "types": "./dist/public-audit-performance-dimension-v3.d.ts",
       "import": "./dist/public-audit-performance-dimension-v3.js"
+    },
+    "./public-audit-transparency-v1": {
+      "types": "./dist/public-audit-transparency-v1.d.ts",
+      "import": "./dist/public-audit-transparency-v1.js"
     },
     "./public-audit-accessibility-load-v1": {
       "types": "./dist/public-audit-accessibility-load-v1.d.ts",

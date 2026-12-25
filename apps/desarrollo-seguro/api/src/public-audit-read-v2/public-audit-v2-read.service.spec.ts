@@ -86,6 +86,7 @@ describe("PublicAuditV2ReadService", () => {
 
     const report = await service.getReport(aggregate.report.reportId);
     expect(report).not.toHaveProperty("consentStage");
+    expect(report).not.toHaveProperty("consentNotice");
     expect(report).not.toHaveProperty("scoreV3");
     expect(report).not.toHaveProperty("nonExemptCookiesBeforeChoice");
     expect(report.score).toEqual(aggregate.report.score);
@@ -93,6 +94,17 @@ describe("PublicAuditV2ReadService", () => {
     const [entry] = await service.getHistory(HOSTNAME);
     expect(entry).toMatchObject({ reportId: aggregate.report.reportId, score: aggregate.report.score.value, methodology: "previous" });
     expect(entry).not.toHaveProperty("scoreV3");
+  });
+
+  it("serves the optional consentNotice field of a stored report unchanged", async () => {
+    const aggregate = storedBrowserAggregate();
+    const consentNotice = {
+      version: 1, visible: "no", appearedAfterMs: null, observedMs: 6000, visibleWithoutScrolling: null,
+      options: [], trackingOrder: "tracking_without_notice", loadsAgree: true,
+    };
+    (aggregate.report as Record<string, unknown>).consentNotice = consentNotice;
+    const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(async () => aggregate), readHistory: vi.fn() });
+    expect(await service.getReport(aggregate.report.reportId)).toMatchObject({ consentNotice });
   });
 
   it("returns only V2 entries from bounded history and normalizes the requested hostname", async () => {
@@ -128,6 +140,45 @@ describe("PublicAuditV2ReadService", () => {
       expect.objectContaining({ reportId: "123e4567-e89b-42d3-a456-426614174202", score: 84, methodology: "current" }),
       expect.objectContaining({ reportId: "123e4567-e89b-42d3-a456-426614174200", score: 100, methodology: "previous" }),
     ]);
+  });
+
+  it("un informe V3 sin scoreV3 cuenta como metodología actual y conserva la nota de su rúbrica (SEC4W, REV2 F2)", async () => {
+    const v3 = publicAuditStoredAggregateV2Fixture("123e4567-e89b-42d3-a456-426614174202");
+    const report = v3.report as unknown as Record<string, unknown>;
+    report.rubricVersion = "public-audit-rubric-v3";
+    report.rubric = { ...(report.rubric as Record<string, unknown>), rubricVersion: "public-audit-rubric-v3" };
+    report.score = { ...(report.score as Record<string, unknown>), rubricVersion: "public-audit-rubric-v3" };
+    const service = new PublicAuditV2ReadService({
+      readReportAggregate: vi.fn(),
+      readHistory: vi.fn(async () => [v3]),
+    });
+
+    const entries = await service.getHistory(HOSTNAME);
+    expect(entries).toEqual([
+      expect.objectContaining({ reportId: "123e4567-e89b-42d3-a456-426614174202", score: 100, methodology: "current" }),
+    ]);
+  });
+
+  it("DIC40D: con bloque scoreV4 el historial muestra la nota V4 como metodología actual; sin él, nada cambia", async () => {
+    const withV4 = publicAuditStoredAggregateV2Fixture("123e4567-e89b-42d3-a456-426614174203");
+    const report = withV4.report as unknown as Record<string, unknown>;
+    report.scoreV4 = {
+      rubricVersion: "public-audit-rubric-v4", score: 78, unavailableReason: null, appliedCap: null, coverage: 100,
+      provisional: false, resolvedChecks: 4, totalChecks: 4, appliedCapFindingRef: null,
+      dimensions: {
+        privacy: { status: "scored", score: 50 }, legal: { status: "scored", score: 100 },
+        performance: { status: "scored", score: 90 }, security: { status: "scored", score: 80 },
+      },
+    };
+    const plain = publicAuditStoredAggregateV2Fixture("123e4567-e89b-42d3-a456-426614174204");
+    const service = new PublicAuditV2ReadService({
+      readReportAggregate: vi.fn(),
+      readHistory: vi.fn(async () => [withV4, plain]),
+    });
+
+    const entries = await service.getHistory(HOSTNAME);
+    expect(entries[0]).toEqual(expect.objectContaining({ reportId: "123e4567-e89b-42d3-a456-426614174203", score: 78, methodology: "current" }));
+    expect(entries[1]).toEqual(expect.objectContaining({ reportId: "123e4567-e89b-42d3-a456-426614174204", score: 100, methodology: "previous" }));
   });
 
   it("rejects malformed identifiers and hostnames before reading storage", async () => {

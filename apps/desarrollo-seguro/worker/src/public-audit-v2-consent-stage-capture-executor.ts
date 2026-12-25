@@ -22,6 +22,8 @@ import {
   readConsentAncestorsByDomId,
 } from "./public-audit-v2-consent-container-context.js";
 import { readConsentAncestorsByBackendNodeId } from "./public-audit-v2-consent-container-context-by-node.js";
+import { isPublicAuditV2PayControlNode } from "./public-audit-v2-consent-pay-vocabulary.js";
+import { isPublicAuditV2PartnersLabel } from "./public-audit-v2-first-layer-offer.js";
 import { analyzePublicAuditV2ConsentControls } from "./public-audit-v2-consent-control-detector.js";
 import type { PublicAuditCdpSessionV1 } from "./public-audit-cdp-network-interceptor-v1.js";
 import {
@@ -32,6 +34,7 @@ import {
   type PublicAuditV2PolicyLinkCandidate,
   type PublicAuditV2PolicyLinkLocation,
 } from "./public-audit-v2-consent-stage-transport.js";
+import { hasFloatingCookieNotice } from "./public-audit-v2-floating-notice.js";
 import { NOTICE_CONSENT_ATTRIBUTE_PATTERN } from "./public-audit-v2-notice-vocabulary.js";
 import type { PublicAuditV2NoticeSnapshot } from "./public-audit-v2-notice-snapshot.js";
 
@@ -50,9 +53,11 @@ export async function captureConsentStageForLoad(input: ConsentStageCaptureInput
     const controlNodes = await captureControlNodes(input.page, input.context);
     if (controlNodes === null) return readFailure;
     const policyLinks = await capturePolicyLinksOrAbsent(input.page, input.signal);
+    const floatingNotice = await hasFloatingCookieNotice(input.page);
     return {
       snapshot: input.snapshot,
       controlNodes,
+      ...(floatingNotice ? { floatingCookieNotice: true as const } : {}),
       ...(policyLinks === undefined ? {} : { policyLinks }),
     };
   } catch (error) {
@@ -191,7 +196,9 @@ async function attachContextWithoutDomId(
   });
 }
 
-/** `true` si con contexto el control pertenecería a algún vocabulario de consentimiento. */
+/** `true` si con contexto el control pertenecería a algún vocabulario de consentimiento, es de pago o declara socios. */
 function needsConsentContext(node: PublicAuditV2ConsentControlNode): boolean {
-  return analyzePublicAuditV2ConsentControls([{ ...node, consentContainer: true }]).classes.length > 0;
+  return analyzePublicAuditV2ConsentControls([{ ...node, consentContainer: true }]).classes.length > 0
+    || isPublicAuditV2PayControlNode(node)
+    || isPublicAuditV2PartnersLabel(node.text);
 }

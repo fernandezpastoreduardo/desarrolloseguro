@@ -48,6 +48,18 @@ for (const statement of [/recursos públicos|a la vista de cualquier visitante/u
   assert.match(statement.source === "mailto:" ? terms : termsText, statement, `terms of use state ${statement}`);
 }
 assert.doesNotMatch(termsText, /provisional|borrador|pendiente de revisión|10 minutos|\bartículo\b/iu, "terms of use show no draft marks, unimplemented limits or precepts");
+// Dictamen 43 §9 y §11: responsable sin dirección postal, literales exactos, límites de uso y rectificación.
+const controllerName = privacyPolicy.match(/El responsable del tratamiento es ([^,<]+),/u)?.[1];
+assert.ok(controllerName, "the privacy policy names the controller");
+for (const literal of [
+  "DesarrolloSeguro.org puede generar un informe técnico y jurídico accesible mediante un enlace privado durante el plazo indicado en la política de privacidad. El informe describe observaciones realizadas en una fecha concreta y no constituye una certificación general, una garantía de seguridad ni una resolución administrativa.",
+  "Para observar la web de forma comparable a una visita ordinaria, el análisis utiliza un navegador corriente. No resuelve captchas, no elude bloqueos ni cambia de identidad o dirección. Si el sitio impide la observación, se indica en el informe.",
+  `El responsable de DesarrolloSeguro.org es ${controllerName}.`,
+  "orientativo", "abusar", "sobrecargar", "eludir", "Rectificación",
+]) assert.ok(termsText.includes(literal), `terms of use state: ${literal}`);
+assert.match(terms, /href="mailto:contacto@desarrolloseguro\.org"/u, "terms of use give the contact address");
+assert.match(terms, /href="\/desarrollo-seguro\/politica-de-privacidad\.html"/u, "terms of use link the privacy policy");
+assert.doesNotMatch(termsText, /domicilio|Avenida|Zaragoza|\b\d{5}\b|jurisdicci|tribunales|legislación|\bley\b/iu, "terms of use give no postal address, law or jurisdiction");
 const styleSources = [
   "desarrollo-seguro/styles.scss",
   "apps/desarrollo-seguro/web/src/public-scan-portal/public-scan-portal.scss",

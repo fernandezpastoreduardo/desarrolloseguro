@@ -3,6 +3,7 @@ import { MAX_PUBLIC_PAGE_RESPONSE_BYTES } from "./public-page-response-budget.js
 import { normalizeHostname } from "./scan-policy.js";
 import { validateHostnameRedirectEvidence } from "./scan-hostname-redirect-evidence.js";
 import {
+  isPublicAuditV2OnlyEvidence,
   MAX_EVIDENCE_COUNT,
   PROFILE_VERSION_DOMAIN_V5,
   PROFILE_VERSION_DOMAIN_V1,
@@ -44,6 +45,7 @@ export function sanitizeScanEvidence(
     ) {
       continue;
     }
+    if (profileVersion !== PROFILE_VERSION_TRANSPORT_V1 && isPublicAuditV2OnlyEvidence(controlId, key)) continue;
     const rule = contract.evidence[key];
     if (!rule) continue;
     if (rule === "boolean" && typeof value === "boolean") {

@@ -43,13 +43,16 @@ export function mergeStates(states: readonly ReportStateId[]): ReportStateId {
 
 /**
  * Estado de una comprobación a partir de sus fases. La conexión se mide al cargar la página; si esa medición existe, las
- * fases que el navegador no captura (`capture_observation_incomplete`) no la convierten en parcial. Cualquier otro
+ * fases que el navegador no captura (`capture_observation_incomplete`) o que esta versión no ejecuta
+ * (`accept_withdraw_not_executed_in_version`: aceptar y retirar) no la convierten en parcial. Cualquier otro
  * resultado distinto (un fallo o una causa concreta) sigue contando.
  */
+const NOT_MEASURED_BY_DESIGN = ["capture_observation_incomplete", "accept_withdraw_not_executed_in_version"];
+
 function checkState(observations: readonly Observation[]): ReportStateId {
   const measuredOnLoad = observations.some((item) => item.phase === "before_consent" && observationState(item) === "measured");
   const relevant = measuredOnLoad
-    ? observations.filter((item) => !(item.status === "unknown" && item.causeCode === "capture_observation_incomplete"))
+    ? observations.filter((item) => !(item.status === "unknown" && item.causeCode !== undefined && item.causeCode !== null && NOT_MEASURED_BY_DESIGN.includes(item.causeCode)))
     : observations;
   return mergeStates(relevant.map(observationState));
 }

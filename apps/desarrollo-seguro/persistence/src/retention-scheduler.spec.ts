@@ -109,14 +109,14 @@ describe("report retention scheduler", () => {
     });
 
     await vi.waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
-    expect(query).toHaveBeenCalledTimes(4);
+    expect(query).toHaveBeenCalledTimes(5);
     expect(onSuccess).toHaveBeenCalledWith("retention_cycle_completed", 0);
     await vi.advanceTimersByTimeAsync(RETENTION_INTERVAL_MS);
-    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(8));
+    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(10));
 
     controller.abort();
     await scheduler;
-    expect(query).toHaveBeenCalledTimes(8);
+    expect(query).toHaveBeenCalledTimes(10);
   });
 
   it("keeps running after a safe failure report and exits promptly on abort", async () => {
@@ -136,10 +136,22 @@ describe("report retention scheduler", () => {
     await vi.waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
     expect(onError).toHaveBeenCalledWith("retention_cycle_failed");
     await vi.advanceTimersByTimeAsync(RETENTION_INTERVAL_MS);
-    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(8));
+    await vi.waitFor(() => expect(query).toHaveBeenCalledTimes(10));
 
     controller.abort();
     await scheduler;
+  });
+
+  it("purges the visual evidence older than 90 days, with the margin against the database clock", async () => {
+    const { runVisualEvidencePurge } = await import("./retention-scheduler.js");
+    const now = new Date("2026-12-25T12:00:00.000Z");
+    const query = vi.fn().mockResolvedValue({ rows: [{ deleted_rows: 3 }] });
+    await expect(runVisualEvidencePurge({ query }, () => now)).resolves.toBe(3);
+    expect(query).toHaveBeenCalledWith(
+      "SELECT public.ds_purge_public_audit_visual_evidence($1) AS deleted_rows",
+      [new Date(now.getTime() - 90 * 86_400_000 - 60_000)],
+    );
+    await expect(runVisualEvidencePurge({ query: vi.fn().mockResolvedValue({ rows: [] }) })).rejects.toThrow();
   });
 
   it("uses a dedicated file secret and CA-verified TLS in production", () => {

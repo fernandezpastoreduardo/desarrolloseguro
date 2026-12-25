@@ -9,7 +9,7 @@ import {
   getCanonicalScanPaths,
   normalizeHostname,
 } from "@desarrolloseguro/core";
-import type { PublicAuditHstsPolicyV2, SecurityHeaderEvidence } from "@desarrolloseguro/core";
+import { assessPublicAuditHeaderPresenceV1, type PublicAuditHeaderPresenceV1, type PublicAuditHstsPolicyV2, type SecurityHeaderEvidence } from "@desarrolloseguro/core";
 import { inspectPassivePageSignals } from "./passive-page-signals.js";
 import type { PassivePageSignalInput } from "./passive-page-signals.js";
 import {
@@ -66,6 +66,8 @@ export type PinnedHttpsResult = {
   securityHeaders: SecurityHeaderEvidence | null;
   /** Política HSTS de esta misma respuesta HTTPS (HSTS-2). No sustituye al booleano `securityHeaders.hsts` de V1. */
   hstsPolicy: PublicAuditHstsPolicyV2;
+  /** Presencia de HSTS, Referrer-Policy y CSP en esta misma respuesta (solo auditoría V2). `null` si no es legible. */
+  headerPresence: PublicAuditHeaderPresenceV1 | null;
   passivePageSignals?: ReturnType<typeof inspectPassivePageSignals>;
   publicPolicyPageInspectable?: boolean;
   publicPolicyLinks?: PublicPolicyLink[];
@@ -179,6 +181,7 @@ export async function requestPinnedHttps(
         tlsProtocol: result.tlsProtocol,
         securityHeaders: result.securityHeaders,
         hstsPolicy: result.hstsPolicy,
+        headerPresence: result.headerPresence,
         ...(result.passivePageSignals
           ? { passivePageSignals: result.passivePageSignals }
           : {}),
@@ -216,7 +219,7 @@ export async function requestPinnedHttps(
       );
       const targetKey = `${target.hostname}${target.path}`;
       if (seenTargets.has(targetKey)) {
-        throw new Error("redirect_loop_detected");
+        throw new PinnedTransportError("redirect_limit_exceeded", requestsCount, bytesCount);
       }
       seenTargets.add(targetKey);
       redirectHops.push({ statusCode: result.statusCode, from: currentHostname, to: target.hostname });
@@ -256,6 +259,7 @@ type MakeRequestResult = {
   tlsProtocol: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | undefined;
   securityHeaders: SecurityHeaderEvidence | null;
   hstsPolicy: PublicAuditHstsPolicyV2;
+  headerPresence: PublicAuditHeaderPresenceV1 | null;
   bytesCount: number;
   passivePageSignals?: ReturnType<typeof inspectPassivePageSignals>;
   publicPolicyPageInspectable?: boolean;
@@ -388,6 +392,7 @@ function makeRequest(input: MakeRequestInput): Promise<MakeRequestResult> {
               "https",
             ).evidence,
             hstsPolicy: evaluatePublicAuditHstsPolicyV2({ finalScheme: "https", headers: response.headers }),
+            headerPresence: assessPublicAuditHeaderPresenceV1(response.headers),
             bytesCount: getReceivedBytesCount(socket, receivedBytes),
             ...(passivePageSignals ? { passivePageSignals } : {}),
             ...(publicPolicyPageInspectable === undefined

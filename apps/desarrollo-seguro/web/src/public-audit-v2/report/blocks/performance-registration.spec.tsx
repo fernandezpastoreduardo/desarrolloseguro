@@ -22,14 +22,7 @@ describe("bloque de rendimiento registrado (F1b)", () => {
     const { container } = render(<>{renderReportBlocks(report)}</>);
     expect(container.querySelector("#performance")).not.toBeNull();
     expect(container.textContent).toContain(PERFORMANCE_COPY.title);
-    expect(container.textContent).toContain(PERFORMANCE_APPROVED_COPY.scaleNote);
     expect(container.textContent).toContain(PERFORMANCE_APPROVED_COPY.globalNote);
-  });
-
-  it("la nota de escala solo aparece cuando hay barras (con los dos perfiles medidos)", () => {
-    const { container } = render(<>{renderReportBlocks(reportWithPerformance(PERFORMANCE_CASES.budget()))}</>);
-    expect(container.querySelector("#performance")).not.toBeNull();
-    expect(container.textContent).not.toContain(PERFORMANCE_APPROVED_COPY.scaleNote);
   });
 
   it("sin performanceMeasurements (V2 sin la clave, lista vacía o informe V1) no se pinta", () => {

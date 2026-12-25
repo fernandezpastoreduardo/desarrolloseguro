@@ -304,6 +304,10 @@ function browserEvidenceRows(
     if (hasBrowserRows) throw new Error("public_audit_browser_evidence_outside_browser_phases");
     return [];
   }
+  // La carga inicial se captura en las dos ramas (rechazo y aceptar/retirar), con el mismo estado del navegador: se publica
+  // una sola vez, la de la rama de rechazo, que además es la única con fase «rejected». Si no, cada cookie, clave y
+  // petición saldría duplicada en el informe (18 cookies donde hay 9).
+  if (phaseFacts.phase === "before_consent" && branch !== "reject") return [];
   const base = phaseFacts.phase === "before_consent"
     ? { phase: "before_consent" as const, branch, checkpoint: "initial" as const }
     : { phase: "rejected" as const, branch, checkpoint: "after_action" as const };

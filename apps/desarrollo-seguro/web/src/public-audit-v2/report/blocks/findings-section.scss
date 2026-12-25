@@ -2,6 +2,8 @@
 
 // Detalle técnico de los hallazgos: separación respecto del último bloque.
 .ds-findings-details {
+  // Ocupa todo el ancho de la rejilla del informe: sin hallazgos legales no deja media pantalla en blanco junto al siguiente bloque.
+  grid-column: 1 / -1;
   display: grid;
   gap: tk.$space-xs;
   margin-top: tk.$space-s;

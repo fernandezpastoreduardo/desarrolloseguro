@@ -19,6 +19,12 @@ export const BEFORE_CHOICE_VARIANT: LegalVariant = {
   findingCode: "tracking_storage_before_choice", phase: "before_consent", conductCode: "tracker_storage_without_consent",
 };
 
+/** Aviso medido: sin él, las cookies antes de elegir de un informe antiguo salen «No concluyente» (dictamen 43 §2). */
+export const MEASURED_CONSENT_NOTICE = {
+  version: 1, visible: "yes", appearedAfterMs: 1200, observedMs: 6000, visibleWithoutScrolling: true,
+  options: ["accept", "reject"], trackingOrder: "tracking_after_notice", loadsAgree: true,
+} as const;
+
 export function legalPresentationReport(
   observedAt: string | null = OBSERVED_AT,
   variant: LegalVariant = BEFORE_CHOICE_VARIANT,
@@ -29,6 +35,7 @@ export function legalPresentationReport(
   else cookieRow.observedAt = observedAt;
   return {
     ...base,
+    consentNotice: MEASURED_CONSENT_NOTICE,
     evidence: [cookieRow, ...base.evidence.slice(1)],
     findings: base.findings.map((finding) => ({
       ...finding,

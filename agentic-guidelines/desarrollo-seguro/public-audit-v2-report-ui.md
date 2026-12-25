@@ -1,5 +1,7 @@
 # V2: interfaz del informe y del análisis en curso para personas no técnicas
 
+> **Retirada (decisión del usuario, 24/12/2026: no hay historial).** La web V2 no tiene vista de historial ni enlaces a ella: las direcciones antiguas (`?audit-host=`, `?view=history`) abren «Solicitar análisis» con el dominio ya escrito, sin enviarlo; el informe ofrece «Analizar otra web» y «Volver a analizar esta». La API de historial se conserva sin uso visible. Sustituye a lo que este documento diga sobre la vista.
+
 Estado: **implementada** (UI-1 a UI-17, 2026-12-21). Especificación original de 2026-12-19; las preguntas abiertas P1–P10 quedaron resueltas por el desarrollador el 2026-12-19 (§0) y la lámina UI-0 fue aprobada. Excepción vigente: el objetivo Lighthouse `v2-report` sigue informativo en móvil (96 con una ejecución de 95) por la cadena HTML, JS y API, ver [`lighthouse-laboratory.md`](lighthouse-laboratory.md). Lo marcado como «PROPUESTA» en esta spec es histórico: el aspecto final es el de la lámina aprobada. El troceo y los briefs de ejecución están en [`public-audit-v2-report-ui-tasks.md`](public-audit-v2-report-ui-tasks.md).
 
 ## 0. Decisiones del desarrollador (2026-12-19)
@@ -700,6 +702,23 @@ Reglas:
 
 Criterios de aceptación: pruebas de presentador y vista (consentimiento y cabeceras, solo una, legacy, desconocida, orden, plegable cerrado, sin código crudo); golden de Luna regenerado; e2e a 390 y 1440 sin desbordamiento (`scrollWidth === innerWidth`) y solo host local; Lighthouse de `v2-report` móvil medido por el nodo antes del PR.
 
+## Aviso «Rúbrica anterior» y filas de Seguridad de la conexión (mac/informe)
+
+- El aviso «Rúbrica anterior» sale solo si el informe lleva `scoreV3` y su `rubricVersion` escrita no es `CURRENT_PUBLIC_AUDIT_RUBRIC_VERSION` (`web/.../report/blocks/current-rubric.ts`, hoy `public-audit-rubric-v2`). No depende de banderas ni de la presencia de la clave `security`. Al activar la rúbrica con Seguridad (mac/seguridad, `public-audit-rubric-v3`) esa constante pasa a v3 en el MISMO cambio que hace que el worker publique v3; desde entonces los informes v2 pasan a mostrar el aviso y los v3 no. Si worker y web no se despliegan juntos, hay una ventana en la que los informes nuevos mostrarían el aviso: desplegar ambos a la vez.
+- Seguridad de la conexión: una comprobación medida al cargar la página sigue «Medido» aunque las fases de rechazar no se capturen (`capture_observation_incomplete`) o aceptar/retirar no se ejecuten en esta versión (`accept_withdraw_not_executed_in_version`). Era presentación, no dato: el informe completo traía esas fases como `unknown` por diseño.
+
+### Legibilidad del informe con informes reales (mac/informe, 2026-12-25)
+
+- Corregido en el motor (ronda 2): la captura «antes de elegir» la hacen las dos ramas (`reject` y `accept_withdraw`) con la misma línea base; el proyector de mediciones (`browserEvidenceRows`) solo publica cookies, almacenamiento y peticiones de esa fase para la rama `reject`. La web ya no pliega repeticiones (adivinarlas podía ocultar datos reales).
+- «Lo más importante» (bajo la nota): hasta 3 puntos de más a menos grave, cada uno con «Qué pasa» y «Qué hacer»; las cabeceras de seguridad ausentes se agrupan en un punto; sin hallazgos se dice. Sin vocabulario sancionador ni «jurídico» para hechos técnicos. Textos provisionales.
+- Rendimiento: cada cifra se valora (Buena / Mejorable / Mala) con los umbrales públicos de Core Web Vitals (FCP 1800/3000, LCP 2500/4000, CLS 0.1/0.25, TBT 200/600, TTFB 800/1800 ms; el peso transferido no se valora) y una frase de significado. Sustituye a la decisión previa «sin umbrales» (Q2), por decisión del coordinador. Una sola presentación móvil y escritorio, sin comparación repetida.
+- «La norma»: los identificadores de evidencia pasan al detalle técnico. Cobertura: la columna «No medido o incompleto» solo aparece si hay huecos. Fuentes: se oculta si está vacía.
+- Fases «Tras aceptar» y «Tras retirar»: una sola línea indicando que no forman parte de esta versión y no afectan a la nota.
+- Rúbrica vigente: constante `PUBLIC_AUDIT_CURRENT_RUBRIC_VERSION` en core (`public-audit-current-rubric.ts`), compartida por worker y web. Al activar Seguridad (mac/seguridad, rúbrica v3) se cambia en ese único punto; worker y web deben desplegarse juntos.
+- Con cifras publicadas, las partes sin medir (Accesibilidad, Seguridad, Transparencia) se muestran en una línea de etiquetas, no como tarjetas vacías; sus textos no cambian.
+- Informe completo con nota provisional: distintivo «Completo, nota provisional» (texto provisional, en la lista para el abogado).
+- Los hechos técnicos acreditados ocupan todo el ancho de la rejilla; sin hallazgos legales ya no dejan media pantalla en blanco.
+- Fixtures reales anonimizados en `web/e2e/fixtures/real-reports/` y e2e `public-audit-v2-real-report-readability.spec.ts` (1280, 390 y 320; claro y oscuro).
 ## Espera en cola y recuperación (mac/cola)
 
 - Contrato aditivo del trabajo (`GET .../jobs/<jobId>`): clave opcional `queueAhead` (entero 0 a 1000), solo con `state = queued`; cuenta análisis por delante, nunca dominios. La web la acepta ausente (API antigua) y la API puede añadirla sin romper webs antiguas que tolerasen claves extra: la web nueva sí las tolera. Pendiente en la API: requiere una función SQL nueva (migración) porque `ds_api` solo ejecuta funciones.

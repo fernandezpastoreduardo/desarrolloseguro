@@ -48,7 +48,7 @@ Cada perfil tiene su propio presupuesto:
 |---|---|---|
 | Peticiones | 500 | 1 000 |
 | Bytes recibidos | 24 MiB | 48 MiB |
-| Tiempo | 65 s desde el inicio del perfil | Sin tiempo propio |
+| Tiempo | 100 s en móvil y 65 s en escritorio, desde el inicio del perfil | Sin tiempo propio (los dos perfiles caben en los 245 s del navegador) |
 
 Si un perfil agota el presupuesto, ese perfil queda como `not_measured_budget`; el otro perfil conserva su medición. Si el tiempo se agota y ya se habían observado FCP, LCP y CLS, el resultado es `measured_partial` (ver [Medición parcial](#medición-parcial)); si no, `not_measured_failed` con el motivo de tiempo.
 

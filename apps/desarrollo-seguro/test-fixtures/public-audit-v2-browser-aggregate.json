@@ -490,112 +490,6 @@
           "hostnameMatch": "match"
         },
         {
-          "evidenceRef": "f4b3ecc3-43fb-55df-b17c-af5dc1661f77",
-          "kind": "cookie",
-          "phase": "before_consent",
-          "observedAt": "2026-12-16T10:00:05.000Z",
-          "branch": "accept_withdraw",
-          "checkpoint": "initial",
-          "hostname": "ads.example.net",
-          "name": "_sad",
-          "secure": true,
-          "httpOnly": false,
-          "sameSite": "none",
-          "session": false,
-          "setBy": "unknown",
-          "firstParty": false,
-          "recognition": {
-            "catalogVersion": "synthetic-catalog-v1",
-            "origin": "curated",
-            "providerId": "synthetic-ads",
-            "category": "advertising"
-          }
-        },
-        {
-          "evidenceRef": "30f87c48-3118-5379-a731-cb34e446a4d4",
-          "kind": "cookie",
-          "phase": "before_consent",
-          "observedAt": "2026-12-16T10:00:05.000Z",
-          "branch": "accept_withdraw",
-          "checkpoint": "initial",
-          "hostname": "example.org",
-          "name": "session",
-          "secure": true,
-          "httpOnly": true,
-          "sameSite": "lax",
-          "session": true,
-          "setBy": "unknown",
-          "firstParty": true,
-          "recognition": null
-        },
-        {
-          "evidenceRef": "6542411e-2ff4-53e9-8c7a-5cf70d2bc02f",
-          "kind": "web_storage",
-          "phase": "before_consent",
-          "observedAt": "2026-12-16T10:00:05.000Z",
-          "branch": "accept_withdraw",
-          "checkpoint": "initial",
-          "hostname": "example.org",
-          "storageKind": "local_storage",
-          "keyName": "consent-state",
-          "recognition": null
-        },
-        {
-          "evidenceRef": "7df87cdb-2071-5f7e-9809-57e53a3aca63",
-          "kind": "web_storage",
-          "phase": "before_consent",
-          "observedAt": "2026-12-16T10:00:05.000Z",
-          "branch": "accept_withdraw",
-          "checkpoint": "initial",
-          "hostname": "ads.example.net",
-          "storageKind": "indexed_db",
-          "keyName": "synthetic-id",
-          "recognition": {
-            "catalogVersion": "synthetic-catalog-v1",
-            "origin": "curated",
-            "providerId": "synthetic-ads",
-            "category": "advertising"
-          }
-        },
-        {
-          "evidenceRef": "edbfebc3-ff8e-518e-9c6b-7d3050310ad2",
-          "kind": "third_party_request",
-          "phase": "before_consent",
-          "observedAt": "2026-12-16T10:00:05.000Z",
-          "branch": "accept_withdraw",
-          "checkpoint": "initial",
-          "hostname": "ads.example.net",
-          "resourceType": "script",
-          "statusCode": 200,
-          "outcome": "completed",
-          "hasIdentifierParam": true,
-          "recognition": {
-            "catalogVersion": "synthetic-catalog-v1",
-            "origin": "curated",
-            "providerId": "synthetic-ads",
-            "category": "advertising"
-          }
-        },
-        {
-          "evidenceRef": "51119ea9-ae90-5d93-8d2f-9fa61ed66a1f",
-          "kind": "third_party_request",
-          "phase": "before_consent",
-          "observedAt": "2026-12-16T10:00:05.000Z",
-          "branch": "accept_withdraw",
-          "checkpoint": "initial",
-          "hostname": "ads.example.net",
-          "resourceType": "script",
-          "statusCode": 200,
-          "outcome": "completed",
-          "hasIdentifierParam": true,
-          "recognition": {
-            "catalogVersion": "synthetic-catalog-v1",
-            "origin": "curated",
-            "providerId": "synthetic-ads",
-            "category": "advertising"
-          }
-        },
-        {
           "evidenceRef": "8cb5b5cb-3fa3-5640-bba1-4b6cb24c52c1",
           "kind": "http",
           "phase": "before_consent",
@@ -1217,9 +1111,7 @@
         "certainty": "confirmed",
         "evidenceRefs": [
           "0ef953de-9882-5162-bc7f-40620da2816d",
-          "45e361d2-ce5f-58cf-b623-0a5d85ead4b6",
-          "f4b3ecc3-43fb-55df-b17c-af5dc1661f77",
-          "7df87cdb-2071-5f7e-9809-57e53a3aca63"
+          "45e361d2-ce5f-58cf-b623-0a5d85ead4b6"
         ],
         "sourceRefs": [
           "es-lssi"
@@ -1249,9 +1141,7 @@
         ],
         "evidenceRefs": [
           "0ef953de-9882-5162-bc7f-40620da2816d",
-          "45e361d2-ce5f-58cf-b623-0a5d85ead4b6",
-          "f4b3ecc3-43fb-55df-b17c-af5dc1661f77",
-          "7df87cdb-2071-5f7e-9809-57e53a3aca63"
+          "45e361d2-ce5f-58cf-b623-0a5d85ead4b6"
         ]
       }
     ],
@@ -1481,96 +1371,6 @@
         "protocol": "TLSv1.3",
         "certificate": "valid",
         "hostnameMatch": "match"
-      },
-      {
-        "evidenceRef": "f4b3ecc3-43fb-55df-b17c-af5dc1661f77",
-        "phase": "before_consent",
-        "observedAt": "2026-12-16T10:00:05.000Z",
-        "type": "cookie",
-        "hostname": "ads.example.net",
-        "name": "_sad",
-        "secure": true,
-        "httpOnly": false,
-        "sameSite": "none",
-        "session": false,
-        "setBy": "unknown",
-        "firstParty": false,
-        "recognition": {
-          "origin": "curated",
-          "providerId": "synthetic-ads",
-          "category": "advertising"
-        }
-      },
-      {
-        "evidenceRef": "30f87c48-3118-5379-a731-cb34e446a4d4",
-        "phase": "before_consent",
-        "observedAt": "2026-12-16T10:00:05.000Z",
-        "type": "cookie",
-        "hostname": "example.org",
-        "name": "session",
-        "secure": true,
-        "httpOnly": true,
-        "sameSite": "lax",
-        "session": true,
-        "setBy": "unknown",
-        "firstParty": true,
-        "recognition": null
-      },
-      {
-        "evidenceRef": "6542411e-2ff4-53e9-8c7a-5cf70d2bc02f",
-        "phase": "before_consent",
-        "observedAt": "2026-12-16T10:00:05.000Z",
-        "type": "web_storage",
-        "hostname": "example.org",
-        "storageKind": "local_storage",
-        "keyName": "clave no reconocida #1",
-        "recognition": null
-      },
-      {
-        "evidenceRef": "7df87cdb-2071-5f7e-9809-57e53a3aca63",
-        "phase": "before_consent",
-        "observedAt": "2026-12-16T10:00:05.000Z",
-        "type": "web_storage",
-        "hostname": "ads.example.net",
-        "storageKind": "indexed_db",
-        "keyName": "synthetic-id",
-        "recognition": {
-          "origin": "curated",
-          "providerId": "synthetic-ads",
-          "category": "advertising"
-        }
-      },
-      {
-        "evidenceRef": "edbfebc3-ff8e-518e-9c6b-7d3050310ad2",
-        "phase": "before_consent",
-        "observedAt": "2026-12-16T10:00:05.000Z",
-        "type": "third_party_request",
-        "hostname": "ads.example.net",
-        "resourceType": "script",
-        "statusCode": 200,
-        "outcome": "completed",
-        "hasIdentifierParam": true,
-        "recognition": {
-          "origin": "curated",
-          "providerId": "synthetic-ads",
-          "category": "advertising"
-        }
-      },
-      {
-        "evidenceRef": "51119ea9-ae90-5d93-8d2f-9fa61ed66a1f",
-        "phase": "before_consent",
-        "observedAt": "2026-12-16T10:00:05.000Z",
-        "type": "third_party_request",
-        "hostname": "ads.example.net",
-        "resourceType": "script",
-        "statusCode": 200,
-        "outcome": "completed",
-        "hasIdentifierParam": true,
-        "recognition": {
-          "origin": "curated",
-          "providerId": "synthetic-ads",
-          "category": "advertising"
-        }
       },
       {
         "evidenceRef": "8cb5b5cb-3fa3-5640-bba1-4b6cb24c52c1",
@@ -2099,108 +1899,6 @@
           "protocol": "TLSv1.3",
           "certificate": "valid",
           "hostnameMatch": "match"
-        },
-        {
-          "evidenceRef": "f4b3ecc3-43fb-55df-b17c-af5dc1661f77",
-          "kind": "cookie",
-          "phase": "before_consent",
-          "observedAt": "2026-12-16T10:00:05.000Z",
-          "branch": "accept_withdraw",
-          "checkpoint": "initial",
-          "hostname": "ads.example.net",
-          "name": "_sad",
-          "secure": true,
-          "httpOnly": false,
-          "sameSite": "none",
-          "session": false,
-          "setBy": "unknown",
-          "firstParty": false,
-          "recognition": {
-            "origin": "curated",
-            "providerId": "synthetic-ads",
-            "category": "advertising"
-          }
-        },
-        {
-          "evidenceRef": "30f87c48-3118-5379-a731-cb34e446a4d4",
-          "kind": "cookie",
-          "phase": "before_consent",
-          "observedAt": "2026-12-16T10:00:05.000Z",
-          "branch": "accept_withdraw",
-          "checkpoint": "initial",
-          "hostname": "example.org",
-          "name": "session",
-          "secure": true,
-          "httpOnly": true,
-          "sameSite": "lax",
-          "session": true,
-          "setBy": "unknown",
-          "firstParty": true,
-          "recognition": null
-        },
-        {
-          "evidenceRef": "6542411e-2ff4-53e9-8c7a-5cf70d2bc02f",
-          "kind": "web_storage",
-          "phase": "before_consent",
-          "observedAt": "2026-12-16T10:00:05.000Z",
-          "branch": "accept_withdraw",
-          "checkpoint": "initial",
-          "hostname": "example.org",
-          "storageKind": "local_storage",
-          "keyName": "clave no reconocida #1",
-          "recognition": null
-        },
-        {
-          "evidenceRef": "7df87cdb-2071-5f7e-9809-57e53a3aca63",
-          "kind": "web_storage",
-          "phase": "before_consent",
-          "observedAt": "2026-12-16T10:00:05.000Z",
-          "branch": "accept_withdraw",
-          "checkpoint": "initial",
-          "hostname": "ads.example.net",
-          "storageKind": "indexed_db",
-          "keyName": "synthetic-id",
-          "recognition": {
-            "origin": "curated",
-            "providerId": "synthetic-ads",
-            "category": "advertising"
-          }
-        },
-        {
-          "evidenceRef": "edbfebc3-ff8e-518e-9c6b-7d3050310ad2",
-          "kind": "third_party_request",
-          "phase": "before_consent",
-          "observedAt": "2026-12-16T10:00:05.000Z",
-          "branch": "accept_withdraw",
-          "checkpoint": "initial",
-          "hostname": "ads.example.net",
-          "resourceType": "script",
-          "statusCode": 200,
-          "outcome": "completed",
-          "hasIdentifierParam": true,
-          "recognition": {
-            "origin": "curated",
-            "providerId": "synthetic-ads",
-            "category": "advertising"
-          }
-        },
-        {
-          "evidenceRef": "51119ea9-ae90-5d93-8d2f-9fa61ed66a1f",
-          "kind": "third_party_request",
-          "phase": "before_consent",
-          "observedAt": "2026-12-16T10:00:05.000Z",
-          "branch": "accept_withdraw",
-          "checkpoint": "initial",
-          "hostname": "ads.example.net",
-          "resourceType": "script",
-          "statusCode": 200,
-          "outcome": "completed",
-          "hasIdentifierParam": true,
-          "recognition": {
-            "origin": "curated",
-            "providerId": "synthetic-ads",
-            "category": "advertising"
-          }
         },
         {
           "evidenceRef": "8cb5b5cb-3fa3-5640-bba1-4b6cb24c52c1",

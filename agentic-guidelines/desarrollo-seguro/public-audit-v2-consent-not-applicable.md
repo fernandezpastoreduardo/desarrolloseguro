@@ -661,3 +661,15 @@ El ejecutor de observación traduce los errores no previstos de Chromium a los c
 - Módulo: diagnóstico de consentimiento (propagación y códigos) y validador del canal (`public-audit-v2-diagnostic-telemetry.spec.ts`).
 - Integración: el recorrido glue → procesador → bucle emite los eventos de los criterios 1 a 6 con evidencia de cada etapa.
 - Ejecutor: mapeo de errores de Chromium (criterio 7).
+
+## INC56 · Cookies técnicas documentadas (D10, 2026-12-25)
+
+Decisión del desarrollador (2026-12-25). Una cookie de la lista de `public-audit-v2-technical-cookie-catalog.ts`, con nombre
+exacto y dominio del propio sitio, no cuenta como sin catalogar en D10, salvo que la política del sitio la declare como
+seguimiento. No suma ni resta, no se publica como clasificada y no afecta a claves de almacenamiento.
+
+- `ASP.NET_SessionId`: nombre por defecto de la cookie de sesión, [documentación de Microsoft](https://learn.microsoft.com/en-us/dotnet/api/system.web.configuration.sessionstatesection.cookiename).
+- `__RequestVerificationToken`: cookie anti-XSRF de ASP.NET MVC y Web Pages, [documentación de Microsoft](https://learn.microsoft.com/en-us/aspnet/mvc/overview/security/xsrfcsrf-prevention-in-aspnet-mvc-and-web-pages).
+- `ServerID` **no** se cataloga: el nombre por sí solo no acredita proveedor ni finalidad.
+- Criterios de aceptación: las dos cookies del propio sitio no cuentan; `ServerID`, un dominio ajeno, una clave de
+  almacenamiento y una declaración de seguimiento siguen contando.

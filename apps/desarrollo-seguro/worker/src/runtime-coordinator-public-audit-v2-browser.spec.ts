@@ -26,6 +26,21 @@ function validInput(overrides: Record<string, unknown> = {}): string {
   });
 }
 
+const TARGET_URL = "https://example.org/";
+const capturedVisualEvidence = {
+  url: TARGET_URL, capturedAt: "2026-12-16T10:00:00.000Z", equivalentLayer: false,
+  images: [{ region: "bottom", jpegBase64: "/9j/AAAA" }, { region: "center", jpegBase64: "/9j/AAAA" }],
+};
+const observationWithVisualEvidence = {
+  ...observation,
+  consentStageCapture: {
+    snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document", nodes: [] }] },
+    controlNodes: [],
+    noticeProbe: { status: "read", observedMs: 6000, firstVisibleMs: null, withoutScrolling: null, options: [], unclassifiedOverlay: false, cookieFirstSeen: [] },
+    visualEvidence: capturedVisualEvidence,
+  },
+} as unknown as PublicAuditV2BrowserObservation;
+
 describe("isPublicAuditV2BrowserRequestText", () => {
   it("recognises only requests that carry a budget, so V1 requests keep their route", () => {
     expect(isPublicAuditV2BrowserRequestText(validInput())).toBe(true);
@@ -215,5 +230,17 @@ describe("progreso en curso del coordinador V2 (E-2)", () => {
     await guardPublicAuditV2CookielessRequests(observe, true)({ requestId: REQUEST_ID } as never, new AbortController().signal, onPhase);
 
     expect(observe.mock.calls.map((call) => call[2])).toEqual([onPhase, onPhase]);
+  });
+});
+
+describe("answerPublicAuditV2BrowserRequest: evidencia visual", () => {
+  it("answers the images of a load when the request asked for them", async () => {
+    const line = await answerPublicAuditV2BrowserRequest(
+      validInput({ consentStage: true, visualEvidence: true }),
+      async () => observationWithVisualEvidence,
+      new AbortController().signal,
+    );
+
+    expect(JSON.parse(line)).toEqual({ protocolVersion: 1, requestId: REQUEST_ID, observation: observationWithVisualEvidence });
   });
 });

@@ -12,6 +12,9 @@ import { selectCoverage } from "./blocks/coverage-model.js";
 import { AccessibilityBlock } from "./blocks/accessibility-block.js";
 import { ACCESSIBILITY_BLOCK_ORDER, selectAccessibility, type AccessibilityModel } from "./blocks/accessibility-presenter.js";
 import { ACCESSIBILITY_BLOCK_ID } from "../copy/accessibility-copy.js";
+import { TransparencyBlock } from "./blocks/transparency-block.js";
+import { TRANSPARENCY_BLOCK_ORDER, selectTransparency, type TransparencyModel } from "./blocks/transparency-presenter.js";
+import { TRANSPARENCY_BLOCK_ID } from "../copy/transparency-copy.js";
 import { DataFlowsBlock } from "./blocks/data-flows-block.js";
 import { MethodBlock } from "./blocks/method-block.js";
 import { selectMethod } from "./blocks/method-model.js";
@@ -66,7 +69,7 @@ export const REPORT_BLOCKS: readonly BoundReportBlock[] = [
     Component: ({ model }) => <PublicAuditReportFindingsSection report={model} />,
   }),
   bindReportBlock<PublicAuditReport>({
-    id: "sources", order: 160, select: (report) => report,
+    id: "sources", order: 160, select: (report) => (report.sources.length === 0 ? null : report),
     Component: ({ model }) => <SourcesBlock model={selectSources(model)} />,
   }),
   bindReportBlock<PublicAuditReport>({
@@ -84,6 +87,10 @@ export const REPORT_BLOCKS: readonly BoundReportBlock[] = [
   bindReportBlock<AccessibilityModel>({
     id: ACCESSIBILITY_BLOCK_ID, order: ACCESSIBILITY_BLOCK_ORDER, select: selectAccessibility,
     Component: ({ model }) => <AccessibilityBlock model={model} />,
+  }),
+  bindReportBlock<TransparencyModel>({
+    id: TRANSPARENCY_BLOCK_ID, order: TRANSPARENCY_BLOCK_ORDER, select: selectTransparency,
+    Component: ({ model }) => <TransparencyBlock model={model} />,
   }),
   bindReportBlock<EvidenceModel>({
     id: "browser-state", order: 60, select: selectBrowserEvidence,

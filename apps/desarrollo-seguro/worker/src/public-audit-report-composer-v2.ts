@@ -1,3 +1,8 @@
+import {
+  accreditsVisualAbsenceV1,
+  type PublicAuditVisualAbsenceEvidenceV1,
+} from "@desarrolloseguro/core/public-audit-visual-evidence-v1";
+import type { PublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import type {
   PublicAuditModelAdvisoryV2,
   PublicAuditFindingV1,
@@ -9,21 +14,22 @@ import type {
   PublicAuditPublishedReportV2,
   PublicAuditPublishedLegitimateInterestOptionsV2,
   PublicAuditPerformanceMeasurementV1,
+  PublicAuditAccessibilityMeasurementV1,
   PublicAuditPublishedEvidenceV1,
 } from "@desarrolloseguro/core";
 import { evaluatePublicAuditTlsTechnicalCapV1 } from "@desarrolloseguro/core";
+import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import {
   assemblePublicAuditReportV2,
-  deriveRubricV2,
+  type PublicAuditReportScoreSignalsV2,
 } from "./public-audit-report-assembler-v2.js";
 import { performanceEvidenceOf } from "./public-audit-v2-performance-evidence.js";
 import type { PublicAuditRunComposerV2Result } from "./public-audit-run-composer-v2.js";
-import {
-  resolvePublicAuditScoreV3ForReport,
-  type PublicAuditScoreV3PublicationOption,
-} from "./public-audit-v2-score-v3-publication.js";
-import { buildPublicAuditScoreV3PublicationSource } from "./public-audit-v2-score-v3-source.js";
+import { buildPublishedSecurityDimensionV2, SECURITY_DIMENSION_FAILURE_EVENT_V2 } from "./public-audit-v2-security-dimension-publication.js";
+import { measurePrivacyLegalControlsV3 } from "./public-audit-privacy-legal-control-measurement-v3.js";
+import { evaluatePublicAuditSecurityDimensionV1 } from "@desarrolloseguro/core/public-audit-security-dimension-v1";
+import { projectSecurityDimensionFactsV2 } from "./public-audit-security-dimension-facts-v2.js";
 
 const INPUT_KEYS = [
   "runComposition", "reportId", "findings", "modelAdvisories", "factGroups", "sources", "legalConsequences",
@@ -31,7 +37,9 @@ const INPUT_KEYS = [
 ];
 /** Campos opcionales de la entrada: ausentes, el informe no cambia. */
 const OPTIONAL_INPUT_KEYS = [
-  "legitimateInterestOptions", "performanceMeasurements", "consentStage", "scoreV3", "nonExemptCookiesBeforeChoice", "afterRejectObserved",
+  "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "nonExemptCookiesBeforeChoice", "afterRejectObserved",
+  "installedBeforeChoiceWithheld", "noticeOrderDiscordantBefore",
+  "securityDimension", "visualAbsenceEvidence", "transparencyMeasurement",
 ];
 
 export type PublicAuditReportComposerV2Input = {
@@ -49,14 +57,24 @@ export type PublicAuditReportComposerV2Input = {
   legitimateInterestOptions?: PublicAuditPublishedLegitimateInterestOptionsV2;
   /** Filas de rendimiento (una por perfil). Ausentes, el informe y su evidencia no cambian. */
   performanceMeasurements?: PublicAuditPerformanceMeasurementV1[];
+  /** Transparencia, peso cero: no entra en la nota ni en la evidencia. */
+  transparencyMeasurement?: PublicAuditTransparencyMeasurementV1;
+  /** Filas de la medición de accesibilidad (ACC1), una por perfil. Sin evidencia propia. Ausentes, el informe no cambia. */
+  accessibilityMeasurements?: PublicAuditAccessibilityMeasurementV1[];
   /** Etapa de consentimiento publicable (T5c). Ausente con la bandera apagada: el informe no cambia. */
   consentStage?: PublicAuditPublishedConsentStageV2;
-  /** Nota V3 (T5b): ausente o apagada, el informe no lleva `scoreV3` y su nota vigente es la V2. */
-  scoreV3?: PublicAuditScoreV3PublicationOption;
+  consentNotice?: PublicAuditPublishedConsentNoticeV2;
+  /** Evidencia visual de las dos cargas (spec `public-audit-v2-visual-evidence.md`). */
+  visualAbsenceEvidence?: PublicAuditVisualAbsenceEvidenceV1;
   /** Señal interna de la etapa de ausencia (spec T5c). No se publica en el informe. */
   nonExemptCookiesBeforeChoice?: boolean | null;
+  /** Bandera de la dimensión de seguridad. Ausente o `false`, el informe no cambia. */
+  securityDimension?: boolean;
   /** La observación posterior al rechazo se obtuvo. Ausente o `false`: los controles posteriores no se evaluaron. */
   afterRejectObserved?: boolean;
+  /** Hubo instalación previa a la elección que no se publica como hallazgo (dictamen 44). */
+  installedBeforeChoiceWithheld?: boolean;
+  noticeOrderDiscordantBefore?: boolean;
 };
 
 export type PublicAuditReportComposerV2Result = {
@@ -80,10 +98,9 @@ export function composePublicAuditReportV2(
     const evidence = input.performanceMeasurements === undefined
       ? composition.evidence
       : [...composition.evidence, ...performanceEvidenceOf(input.performanceMeasurements)];
-    const scoreV3 = resolvePublicAuditScoreV3ForReport(
-      scoreV3OptionFor(input, composition, evidence),
-      composition.run.coverage.essentialObservationStatus,
-    );
+    const securityDimension = input.securityDimension === true
+      ? buildPublishedSecurityDimensionV2(composition.run, composition.captureFacts)
+      : undefined;
     const report = assemblePublicAuditReportV2({
       reportId: input.reportId,
       run: composition.run,
@@ -99,10 +116,15 @@ export function composePublicAuditReportV2(
       limitations: input.limitations,
       summaryCode: input.summaryCode,
       facts: composition.captureFacts,
+      scoreSignals: scoreSignalsFor(input, composition, evidence),
       ...(input.legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions: input.legitimateInterestOptions }),
       ...(input.performanceMeasurements === undefined ? {} : { performanceMeasurements: input.performanceMeasurements }),
+      ...(input.accessibilityMeasurements === undefined ? {} : { accessibilityMeasurements: input.accessibilityMeasurements }),
       ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
-      ...(scoreV3 === undefined ? {} : { scoreV3 }),
+      ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
+      ...(securityDimension === undefined ? {} : { securityDimension }),
+      ...(input.visualAbsenceEvidence === undefined ? {} : { visualAbsenceEvidence: input.visualAbsenceEvidence }),
+      ...(input.transparencyMeasurement === undefined ? {} : { transparencyMeasurement: input.transparencyMeasurement }),
     }, causalValidation, requestedUrl404Context);
     return { run: composition.run, report };
   } catch (error) {
@@ -110,43 +132,42 @@ export function composePublicAuditReportV2(
   }
 }
 
-/**
- * Opción V3 que recibe la publicación. Con la bandera encendida, observación completa y sin fuente explícita, la entrada
- * se construye desde la rúbrica del propio informe (T5c). Con observación no completa la opción pasa tal cual: la
- * publicación decide `essential_observation_incomplete` sin construir nada.
- */
-function scoreV3OptionFor(
+/** Un fallo de la dimensión nunca tumba el análisis: C1 a C6 quedan sin evaluar y se registra el evento cerrado. */
+function securityOf(composition: PublicAuditRunComposerV2Result) {
+  try {
+    return evaluatePublicAuditSecurityDimensionV1(
+      projectSecurityDimensionFactsV2({ evidence: composition.run.deterministicMeasurements.evidence, facts: composition.captureFacts }),
+      true,
+    );
+  } catch {
+    process.stderr.write(`${JSON.stringify({ event: SECURITY_DIMENSION_FAILURE_EVENT_V2 })}\n`);
+    return undefined;
+  }
+}
+
+/** Lo observado que necesita la lista de controles: medición de P/L, rechazo, Seguridad y certificados elegibles. */
+function scoreSignalsFor(
   input: PublicAuditReportComposerV2Input,
   composition: PublicAuditRunComposerV2Result,
   evidence: PublicAuditPublishedEvidenceV1[],
-): PublicAuditScoreV3PublicationOption | undefined {
-  const option = input.scoreV3;
-  if (option === undefined || !option.enabled || option.source !== undefined ||
-      composition.run.coverage.essentialObservationStatus !== "complete") {
-    return option;
-  }
-  const rubric = deriveRubricV2({
-    run: composition.run,
-    findings: input.findings,
-    factGroups: input.factGroups,
-    evidence,
-    sources: input.sources,
-  });
+): PublicAuditReportScoreSignalsV2 {
+  const nonExemptCookiesBeforeChoice = input.nonExemptCookiesBeforeChoice ?? null;
+  const security = input.securityDimension === true ? securityOf(composition) : undefined;
   return {
-    enabled: true,
-    ...(option.publishDimensions === undefined ? {} : { publishDimensions: option.publishDimensions }),
-    source: buildPublicAuditScoreV3PublicationSource({
-      factGroups: input.factGroups,
-      rubricGroups: rubric.groups,
-      findings: input.findings,
-      tlsCapEligibleFindingIds: (input.findings ?? [])
-        .filter((finding) => evaluatePublicAuditTlsTechnicalCapV1(composition.run, finding).applies)
-        .map((finding) => finding.findingId),
-      ...(input.performanceMeasurements === undefined ? {} : { performanceMeasurements: input.performanceMeasurements }),
-      ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage.status }),
-      ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
-      ...(input.afterRejectObserved === undefined ? {} : { afterRejectObserved: input.afterRejectObserved }),
-    }),
+    measured: measurePrivacyLegalControlsV3({ evidence, facts: composition.captureFacts, nonExemptCookiesBeforeChoice }),
+    afterRejectObserved: input.afterRejectObserved === true,
+    ...(input.installedBeforeChoiceWithheld === true ? { installedBeforeChoiceWithheld: true } : {}),
+    ...(input.noticeOrderDiscordantBefore === true ? { noticeOrderDiscordantBefore: true } : {}),
+    // Imagen de cada carga, sin capas equivalentes y sin controles localizados (dictamen 44 §3).
+    noticeVisualEvidencePerLoad: input.consentStage?.motive !== "consent_control_located" &&
+      accreditsVisualAbsenceV1(input.visualAbsenceEvidence),
+    // El rechazo se aplica y lee una sola vez (dictamen 44).
+    concordantRejections: input.afterRejectObserved === true ? 1 : 0,
+    nonExemptCookiesBeforeChoice,
+    ...(security === undefined ? {} : { security }),
+    tlsCapEligibleFindingIds: (input.findings ?? [])
+      .filter((finding) => evaluatePublicAuditTlsTechnicalCapV1(composition.run, finding).applies)
+      .map((finding) => finding.findingId),
   };
 }
 

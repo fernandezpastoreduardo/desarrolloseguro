@@ -2,7 +2,7 @@
  * Campo opcional `consentStage` del informe publicado V2 (T1 de
  * agentic-guidelines/desarrollo-seguro/public-audit-v2-mvp-integration.md, sección 6).
  *
- * Solo transporta el estado y el motivo cerrados de la etapa de consentimiento. No contiene
+ * Solo transporta el estado, el motivo y las notas cerradas de la etapa de consentimiento. No contiene
  * texto, URL, citas ni fragmentos. La lista de motivos es una copia de `CONSENT_STAGE_MOTIVES`
  * del worker; una prueba de igualdad en el worker impide que diverjan.
  */
@@ -29,29 +29,67 @@ export const PUBLISHED_CONSENT_STAGE_MOTIVES_V2 = [
   "cookie_policy_located_unread",
   "ambiguous_consent_control",
   "consent_control_without_context",
+  "recognized_exemption_undetermined",
 ] as const;
 export type PublishedConsentStageMotiveV2 = (typeof PUBLISHED_CONSENT_STAGE_MOTIVES_V2)[number];
+
+/**
+ * Claves con nombre de preferencia (CLAVES): lo comprobado («preferencia de la web, según lo observado» y su persistencia) o
+ * lo que faltó para dejar de ser «no reconocida». Solo códigos, sin nombres ni valores.
+ */
+export const PUBLISHED_CONSENT_STAGE_NOTES_V2 = [
+  "preference_value_not_preference",
+  "preference_not_first_party",
+  "preference_sent_in_request",
+  "preference_no_visible_match",
+  "preference_not_stable_between_loads",
+  "web_preference_observed",
+  "web_preference_storage_not_sent",
+  "web_preference_cookie_sent_to_own_site",
+  "web_preference_no_expiry",
+  "web_preference_session",
+  "web_preference_expires_within_year",
+  "web_preference_expires_over_year",
+  "site_declares_technical",
+  "site_declares_preferences",
+  "site_technical_contradicts_catalog",
+  "web_preference_is_only_key",
+  "recaptcha_exemption_undetermined",
+  "informational_notice_observed",
+  "consent_notice_signals_observed",
+] as const;
+export type PublishedConsentStageNoteV2 = (typeof PUBLISHED_CONSENT_STAGE_NOTES_V2)[number];
 
 export type PublicAuditPublishedConsentStageV2 = {
   status: PublishedConsentStageStatusV2;
   motive: PublishedConsentStageMotiveV2;
+  /** Ausente si no hay nada que añadir (también en informes anteriores). Nunca vacío. */
+  notes?: PublishedConsentStageNoteV2[];
 };
 
 /**
  * Valida el campo opcional. Ausente: no devuelve clave alguna (informes anteriores). Presente: debe ser exactamente
- * `{ status, motive }` con valores de las listas cerradas; cualquier otra forma lanza error.
+ * `{ status, motive }`, con `notes` opcional, con valores de las listas cerradas; cualquier otra forma lanza error.
  */
 export function parseOptionalPublishedConsentStageV2(
   input: Record<string, unknown>,
 ): { consentStage?: PublicAuditPublishedConsentStageV2 } {
   if (!Object.hasOwn(input, "consentStage")) return {};
   const value = input.consentStage;
-  if (!isPlainRecord(value) || !hasExactKeys(value, ["status", "motive"]) ||
+  const withNotes = isPlainRecord(value) && Object.hasOwn(value, "notes");
+  if (!isPlainRecord(value) || !hasExactKeys(value, withNotes ? ["status", "motive", "notes"] : ["status", "motive"]) ||
       !includes(PUBLISHED_CONSENT_STAGE_STATUSES_V2, value.status) ||
-      !includes(PUBLISHED_CONSENT_STAGE_MOTIVES_V2, value.motive)) {
+      !includes(PUBLISHED_CONSENT_STAGE_MOTIVES_V2, value.motive) ||
+      (withNotes && !isNoteList(value.notes))) {
     throw new Error("invalid_public_audit_published_consent_stage_v2");
   }
-  return { consentStage: { status: value.status, motive: value.motive } };
+  const notes = withNotes ? { notes: [...value.notes as PublishedConsentStageNoteV2[]] } : {};
+  return { consentStage: { status: value.status, motive: value.motive, ...notes } };
+}
+
+function isNoteList(value: unknown): boolean {
+  return Array.isArray(value) && value.length > 0 && new Set(value).size === value.length &&
+    value.every((note) => includes(PUBLISHED_CONSENT_STAGE_NOTES_V2, note));
 }
 
 function includes<T extends string>(list: readonly T[], value: unknown): value is T {

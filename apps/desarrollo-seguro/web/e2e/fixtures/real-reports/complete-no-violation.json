@@ -1,0 +1,1170 @@
+{
+  "policyVersion": "public-audit-published-report-v2",
+  "reportId": "91f89370-5b28-4f56-8a2a-9a2079602686",
+  "runId": "3ff776ac-c2a4-45e2-8ee4-c7fcaa0c17c7",
+  "hostname": "ejemplo.es",
+  "finalHostname": "ejemplo.es",
+  "profileVersion": "public-audit-v1",
+  "deterministicRulesVersion": "public-audit-rules-v1",
+  "rubricVersion": "public-audit-rubric-v2",
+  "presentationCatalogVersion": "public-audit-published-copy-v1",
+  "summaryCode": "accredited_findings",
+  "status": "complete",
+  "startedAt": "2026-12-25T11:37:07.820Z",
+  "completedAt": "2026-12-25T11:38:15.731Z",
+  "redirectChain": [],
+  "timeline": [
+    {
+      "stage": "target_resolution",
+      "state": "complete",
+      "startedAt": "2026-12-25T11:37:07.820Z",
+      "completedAt": "2026-12-25T11:38:15.731Z"
+    },
+    {
+      "stage": "navigation",
+      "state": "complete",
+      "startedAt": "2026-12-25T11:37:07.820Z",
+      "completedAt": "2026-12-25T11:38:15.731Z"
+    },
+    {
+      "stage": "capture",
+      "state": "complete",
+      "startedAt": "2026-12-25T11:37:07.820Z",
+      "completedAt": "2026-12-25T11:38:15.731Z"
+    },
+    {
+      "stage": "consent",
+      "state": "complete",
+      "startedAt": "2026-12-25T11:37:07.820Z",
+      "completedAt": "2026-12-25T11:38:15.731Z"
+    },
+    {
+      "stage": "deterministic_checks",
+      "state": "complete",
+      "startedAt": "2026-12-25T11:37:07.820Z",
+      "completedAt": "2026-12-25T11:38:15.731Z"
+    },
+    {
+      "stage": "luna_analysis",
+      "state": "skipped",
+      "causeCode": "capture_observation_incomplete",
+      "diagnosticCode": "assessment_incomplete",
+      "startedAt": "2026-12-25T11:37:07.820Z",
+      "completedAt": "2026-12-25T11:38:15.731Z"
+    },
+    {
+      "stage": "persistence",
+      "state": "complete",
+      "startedAt": "2026-12-25T11:37:07.820Z",
+      "completedAt": "2026-12-25T11:38:15.731Z"
+    }
+  ],
+  "consentStates": {
+    "before_consent": "observed",
+    "rejected": "observed",
+    "accepted": "unavailable",
+    "withdrawn": "unavailable"
+  },
+  "observations": [],
+  "findings": [
+    {
+      "findingId": "c1e73288-43ce-4ac6-b7fb-661e5473add9",
+      "findingCode": "security_header_hsts_absent",
+      "classification": "technical",
+      "phase": "before_consent",
+      "status": "accredited",
+      "severity": "moderate",
+      "certainty": "confirmed",
+      "evidenceRefs": [
+        "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+        "47f8e4f3-38cb-54a5-aa94-616a44a9247e"
+      ],
+      "sourceRefs": [],
+      "legalBasisRefs": []
+    },
+    {
+      "findingId": "4aa6c3d5-e66a-43a3-a196-118ed1b15bcb",
+      "findingCode": "security_header_csp_absent",
+      "classification": "technical",
+      "phase": "before_consent",
+      "status": "accredited",
+      "severity": "moderate",
+      "certainty": "confirmed",
+      "evidenceRefs": [
+        "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+        "47f8e4f3-38cb-54a5-aa94-616a44a9247e"
+      ],
+      "sourceRefs": [],
+      "legalBasisRefs": []
+    },
+    {
+      "findingId": "990f462c-0baf-4332-abd2-5dfb425609d2",
+      "findingCode": "security_header_nosniff_absent",
+      "classification": "technical",
+      "phase": "before_consent",
+      "status": "accredited",
+      "severity": "low",
+      "certainty": "confirmed",
+      "evidenceRefs": [
+        "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+        "47f8e4f3-38cb-54a5-aa94-616a44a9247e"
+      ],
+      "sourceRefs": [],
+      "legalBasisRefs": []
+    },
+    {
+      "findingId": "85f49014-b5f7-45f5-aadb-8c8af74e51ff",
+      "findingCode": "security_header_referrer_policy_absent",
+      "classification": "technical",
+      "phase": "before_consent",
+      "status": "accredited",
+      "severity": "low",
+      "certainty": "confirmed",
+      "evidenceRefs": [
+        "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+        "47f8e4f3-38cb-54a5-aa94-616a44a9247e"
+      ],
+      "sourceRefs": [],
+      "legalBasisRefs": []
+    }
+  ],
+  "factGroups": [
+    {
+      "factGroupRef": "security-header-c1e73288-43ce-4ac6-b7fb-661e5473add9",
+      "causalRuleRef": "security_header_absent_v1",
+      "findingIds": [
+        "c1e73288-43ce-4ac6-b7fb-661e5473add9"
+      ],
+      "evidenceRefs": [
+        "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+        "47f8e4f3-38cb-54a5-aa94-616a44a9247e"
+      ]
+    },
+    {
+      "factGroupRef": "security-header-4aa6c3d5-e66a-43a3-a196-118ed1b15bcb",
+      "causalRuleRef": "security_header_absent_v1",
+      "findingIds": [
+        "4aa6c3d5-e66a-43a3-a196-118ed1b15bcb"
+      ],
+      "evidenceRefs": [
+        "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+        "47f8e4f3-38cb-54a5-aa94-616a44a9247e"
+      ]
+    },
+    {
+      "factGroupRef": "security-header-990f462c-0baf-4332-abd2-5dfb425609d2",
+      "causalRuleRef": "security_header_absent_v1",
+      "findingIds": [
+        "990f462c-0baf-4332-abd2-5dfb425609d2"
+      ],
+      "evidenceRefs": [
+        "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+        "47f8e4f3-38cb-54a5-aa94-616a44a9247e"
+      ]
+    },
+    {
+      "factGroupRef": "security-header-85f49014-b5f7-45f5-aadb-8c8af74e51ff",
+      "causalRuleRef": "security_header_absent_v1",
+      "findingIds": [
+        "85f49014-b5f7-45f5-aadb-8c8af74e51ff"
+      ],
+      "evidenceRefs": [
+        "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+        "47f8e4f3-38cb-54a5-aa94-616a44a9247e"
+      ]
+    }
+  ],
+  "score": {
+    "policyVersion": "public-audit-score-v2",
+    "rubricVersion": "public-audit-rubric-v2",
+    "state": "scored",
+    "value": 78,
+    "reasonCodes": [],
+    "severityCaps": []
+  },
+  "rubric": {
+    "rubricVersion": "public-audit-rubric-v2",
+    "score": 78,
+    "reasonCode": null,
+    "groups": [
+      {
+        "factGroupRef": "security-header-c1e73288-43ce-4ac6-b7fb-661e5473add9",
+        "severity": "moderate",
+        "consequencePenalty": 8,
+        "distributionPenalty": 0,
+        "verifiedOrganizationCount": 0,
+        "findingIds": [
+          "c1e73288-43ce-4ac6-b7fb-661e5473add9"
+        ]
+      },
+      {
+        "factGroupRef": "security-header-4aa6c3d5-e66a-43a3-a196-118ed1b15bcb",
+        "severity": "moderate",
+        "consequencePenalty": 8,
+        "distributionPenalty": 0,
+        "verifiedOrganizationCount": 0,
+        "findingIds": [
+          "4aa6c3d5-e66a-43a3-a196-118ed1b15bcb"
+        ]
+      },
+      {
+        "factGroupRef": "security-header-990f462c-0baf-4332-abd2-5dfb425609d2",
+        "severity": "low",
+        "consequencePenalty": 3,
+        "distributionPenalty": 0,
+        "verifiedOrganizationCount": 0,
+        "findingIds": [
+          "990f462c-0baf-4332-abd2-5dfb425609d2"
+        ]
+      },
+      {
+        "factGroupRef": "security-header-85f49014-b5f7-45f5-aadb-8c8af74e51ff",
+        "severity": "low",
+        "consequencePenalty": 3,
+        "distributionPenalty": 0,
+        "verifiedOrganizationCount": 0,
+        "findingIds": [
+          "85f49014-b5f7-45f5-aadb-8c8af74e51ff"
+        ]
+      }
+    ],
+    "severityCaps": []
+  },
+  "sources": [],
+  "evidence": [
+    {
+      "evidenceRef": "1244b0ce-c938-5ea2-981a-c9c3540ead92",
+      "phase": "before_consent",
+      "observedAt": "2026-12-25T11:37:08.185Z",
+      "type": "dns",
+      "hostname": "ejemplo.es",
+      "status": "resolved",
+      "aRecordCount": 1,
+      "aaaaRecordCount": 0,
+      "addressClass": "all_public",
+      "authorization": "authorized"
+    },
+    {
+      "evidenceRef": "8a3672ef-38d9-53dc-bc68-c3d8ac98d46b",
+      "phase": "before_consent",
+      "observedAt": "2026-12-25T11:37:08.185Z",
+      "type": "tls",
+      "hostname": "ejemplo.es",
+      "protocol": "TLSv1.3",
+      "certificate": "valid",
+      "hostnameMatch": "match"
+    },
+    {
+      "evidenceRef": "b5e04d07-70d3-5e3b-bb9f-90cb38ac3c89",
+      "phase": "before_consent",
+      "observedAt": "2026-12-25T11:37:08.185Z",
+      "type": "network",
+      "hostname": "ejemplo.es",
+      "resourceType": "document",
+      "scheme": "https",
+      "method": "GET",
+      "outcome": "completed",
+      "statusCode": 200,
+      "dataCategory": "network_metadata"
+    },
+    {
+      "evidenceRef": "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+      "phase": "before_consent",
+      "observedAt": "2026-12-25T11:37:08.185Z",
+      "type": "headers",
+      "hostname": "ejemplo.es",
+      "statusCode": 200,
+      "hsts": false,
+      "nosniff": false,
+      "frameProtection": true,
+      "referrerPolicy": false,
+      "csp": false
+    },
+    {
+      "evidenceRef": "24a23f1f-e308-53bc-8ba4-c403198e3ebd",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "cookie",
+      "hostname": "www.google.com",
+      "name": "_GRECAPTCHA",
+      "secure": true,
+      "httpOnly": true,
+      "sameSite": "none",
+      "session": false,
+      "setBy": "unknown",
+      "firstParty": false,
+      "recognition": null
+    },
+    {
+      "evidenceRef": "41ce0f7a-aebe-560b-ac57-dc36bd5a4ded",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "cookie",
+      "hostname": "ejemplo.es",
+      "name": "cookielawinfo-checkbox-necessary",
+      "secure": false,
+      "httpOnly": false,
+      "sameSite": "lax",
+      "session": false,
+      "setBy": "unknown",
+      "firstParty": true,
+      "recognition": null
+    },
+    {
+      "evidenceRef": "c04afa15-9a5a-559c-9f39-3cf14b6218a0",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "cookie",
+      "hostname": "ejemplo.es",
+      "name": "cookielawinfo-checkbox-non-necessary",
+      "secure": false,
+      "httpOnly": false,
+      "sameSite": "lax",
+      "session": false,
+      "setBy": "unknown",
+      "firstParty": true,
+      "recognition": null
+    },
+    {
+      "evidenceRef": "2ce72bdb-3e23-5ea2-8afb-5252fcdd1bfa",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "cookie",
+      "hostname": "ejemplo.es",
+      "name": "cookielawinfo-checkbox-functional",
+      "secure": false,
+      "httpOnly": false,
+      "sameSite": "lax",
+      "session": false,
+      "setBy": "unknown",
+      "firstParty": true,
+      "recognition": null
+    },
+    {
+      "evidenceRef": "22c38ca1-a67d-50b2-b1b9-2a3b357d2322",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "cookie",
+      "hostname": "ejemplo.es",
+      "name": "cookielawinfo-checkbox-performance",
+      "secure": false,
+      "httpOnly": false,
+      "sameSite": "lax",
+      "session": false,
+      "setBy": "unknown",
+      "firstParty": true,
+      "recognition": null
+    },
+    {
+      "evidenceRef": "15bc48b3-64d6-5149-9c13-ea272be8a92a",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "cookie",
+      "hostname": "ejemplo.es",
+      "name": "cookielawinfo-checkbox-analytics",
+      "secure": false,
+      "httpOnly": false,
+      "sameSite": "lax",
+      "session": false,
+      "setBy": "unknown",
+      "firstParty": true,
+      "recognition": null
+    },
+    {
+      "evidenceRef": "7a0475c4-bde7-53b1-8da9-33ba68c14ee9",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "cookie",
+      "hostname": "ejemplo.es",
+      "name": "cookielawinfo-checkbox-advertisement",
+      "secure": false,
+      "httpOnly": false,
+      "sameSite": "lax",
+      "session": false,
+      "setBy": "unknown",
+      "firstParty": true,
+      "recognition": null
+    },
+    {
+      "evidenceRef": "22ba6090-8e14-56e8-9d09-328f93cba7cd",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "cookie",
+      "hostname": "ejemplo.es",
+      "name": "cookielawinfo-checkbox-others",
+      "secure": false,
+      "httpOnly": false,
+      "sameSite": "lax",
+      "session": false,
+      "setBy": "unknown",
+      "firstParty": true,
+      "recognition": null
+    },
+    {
+      "evidenceRef": "5ee75a59-14fa-55bb-b33a-348f9aa14922",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "cookie",
+      "hostname": "ejemplo.es",
+      "name": "cookieyes-consent",
+      "secure": true,
+      "httpOnly": false,
+      "sameSite": "strict",
+      "session": false,
+      "setBy": "unknown",
+      "firstParty": true,
+      "recognition": null
+    },
+    {
+      "evidenceRef": "62ea5c98-97c2-5e37-a0b2-52f20b7779ed",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "web_storage",
+      "hostname": "ejemplo.es",
+      "storageKind": "session_storage",
+      "keyName": "clave no reconocida #2",
+      "recognition": null
+    },
+    {
+      "evidenceRef": "f3420a4d-1797-5071-a280-5fe9a4de068f",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "web_storage",
+      "hostname": "www.google.com",
+      "storageKind": "local_storage",
+      "keyName": "clave no reconocida #1",
+      "recognition": null
+    },
+    {
+      "evidenceRef": "3c03cb91-7b62-5d4d-9c0a-7a57a2d0035f",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "web_storage",
+      "hostname": "www.google.com",
+      "storageKind": "session_storage",
+      "keyName": "clave no reconocida #3",
+      "recognition": null
+    },
+    {
+      "evidenceRef": "703350e5-16cb-5f50-8808-73da0587e3f0",
+      "phase": "before_consent",
+      "observedAt": "2026-12-25T11:37:08.185Z",
+      "type": "dns",
+      "hostname": "ejemplo.es",
+      "status": "resolved",
+      "aRecordCount": 1,
+      "aaaaRecordCount": 0,
+      "addressClass": "all_public",
+      "authorization": "authorized"
+    },
+    {
+      "evidenceRef": "bfbf92dd-b6ed-51e4-b070-2af575bd8ea7",
+      "phase": "before_consent",
+      "observedAt": "2026-12-25T11:37:08.185Z",
+      "type": "tls",
+      "hostname": "ejemplo.es",
+      "protocol": "TLSv1.3",
+      "certificate": "valid",
+      "hostnameMatch": "match"
+    },
+    {
+      "evidenceRef": "8cb5b5cb-3fa3-5640-bba1-4b6cb24c52c1",
+      "phase": "before_consent",
+      "observedAt": "2026-12-25T11:37:08.185Z",
+      "type": "network",
+      "hostname": "ejemplo.es",
+      "resourceType": "document",
+      "scheme": "https",
+      "method": "GET",
+      "outcome": "completed",
+      "statusCode": 200,
+      "dataCategory": "network_metadata"
+    },
+    {
+      "evidenceRef": "47f8e4f3-38cb-54a5-aa94-616a44a9247e",
+      "phase": "before_consent",
+      "observedAt": "2026-12-25T11:37:08.185Z",
+      "type": "headers",
+      "hostname": "ejemplo.es",
+      "statusCode": 200,
+      "hsts": false,
+      "nosniff": false,
+      "frameProtection": true,
+      "referrerPolicy": false,
+      "csp": false
+    },
+    {
+      "evidenceRef": "fdd23033-33ab-5344-979a-113ea52c7d89",
+      "phase": "before_consent",
+      "observedAt": "2026-12-25T11:37:08.185Z",
+      "type": "identifier_measurement",
+      "status": "measured",
+      "completedProofs": [
+        "stored",
+        "repeated"
+      ]
+    },
+    {
+      "evidenceRef": "bda5cbda-bf90-5036-a8e4-6500633e1c73",
+      "phase": "rejected",
+      "observedAt": "2026-12-25T11:37:18.166Z",
+      "type": "identifier_measurement",
+      "status": "measured",
+      "completedProofs": [
+        "stored"
+      ]
+    },
+    {
+      "evidenceRef": "1a97c728-2545-4172-9d54-b3c0b2d99218",
+      "phase": "before_consent",
+      "observedAt": "2026-12-25T11:38:09.601Z",
+      "type": "performance_measurement",
+      "profile": "mobile",
+      "status": "measured"
+    },
+    {
+      "evidenceRef": "c2f89dd5-9241-448d-a85c-fe14dd1f8cb4",
+      "phase": "before_consent",
+      "observedAt": "2026-12-25T11:38:15.731Z",
+      "type": "performance_measurement",
+      "profile": "desktop",
+      "status": "measured"
+    }
+  ],
+  "dataFlows": [],
+  "recipientObservationStatus": "unknown",
+  "legalConsequences": [],
+  "coverage": {
+    "observedControlCount": 0,
+    "unobserved": [],
+    "essentialObservationStatus": "complete"
+  },
+  "diagnostics": {
+    "policyVersion": "public-audit-diagnostics-v1",
+    "diagnostics": [
+      {
+        "stage": "luna_analysis",
+        "code": "assessment_incomplete",
+        "effect": "stage_failed"
+      }
+    ],
+    "limitations": [
+      {
+        "code": "accept_withdraw_not_executed_in_version",
+        "scope": "run"
+      }
+    ]
+  },
+  "limitations": [
+    "accept_withdraw_not_executed_in_version"
+  ],
+  "finalScheme": "https",
+  "causalGroupingVersion": "public-audit-fact-grouping-v1",
+  "navigationEventsVersion": "public-audit-navigation-events-v1",
+  "navigationEvents": {
+    "navigationEventsVersion": "public-audit-navigation-events-v1",
+    "requestedNavigations": [
+      {
+        "navigationId": "4eda2519-114c-4975-9480-0d24245831ce",
+        "branch": "reject",
+        "phase": "before_consent",
+        "checkpoint": "initial",
+        "requestedDocumentHostname": "ejemplo.es",
+        "requestedDocumentStatusCode": 200,
+        "requestedDocumentObservedAt": "2026-12-25T11:37:08.185Z",
+        "requestedDocumentScheme": "https",
+        "finalHostname": "ejemplo.es",
+        "finalScheme": "https"
+      },
+      {
+        "navigationId": "7560a0d1-d600-4c3e-8598-d4fae35e6e0c",
+        "branch": "accept_withdraw",
+        "phase": "before_consent",
+        "checkpoint": "initial",
+        "requestedDocumentHostname": "ejemplo.es",
+        "requestedDocumentStatusCode": 200,
+        "requestedDocumentObservedAt": "2026-12-25T11:37:08.185Z",
+        "requestedDocumentScheme": "https",
+        "finalHostname": "ejemplo.es",
+        "finalScheme": "https"
+      }
+    ],
+    "redirectChain": [],
+    "documentNavigations": []
+  },
+  "deterministicMeasurements": {
+    "policyVersion": "public-audit-deterministic-measurements-v1",
+    "requestId": "22486eae-75cc-452b-9817-b680d164fa04",
+    "observations": [
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "613ed7de-a1a2-58d0-91af-1f5de3a72d6a",
+        "controlId": "DS-DNS-01",
+        "phase": "before_consent",
+        "status": "observed",
+        "outcome": "observed",
+        "causeCode": null,
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "evidenceRefs": [
+          "1244b0ce-c938-5ea2-981a-c9c3540ead92",
+          "703350e5-16cb-5f50-8808-73da0587e3f0"
+        ]
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "16857e17-e620-529c-8602-1fedf24ba971",
+        "controlId": "DS-DNS-01",
+        "phase": "rejected",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "capture_observation_incomplete",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "evidenceRefs": []
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "74065e56-1a0d-5a87-9ab8-e7eee3a44c3a",
+        "controlId": "DS-DNS-01",
+        "phase": "accepted",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "accept_withdraw_not_executed_in_version",
+        "observedAt": null,
+        "evidenceRefs": []
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "4daf15e8-a50f-52a7-ba5a-39c7fca1521c",
+        "controlId": "DS-DNS-01",
+        "phase": "withdrawn",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "accept_withdraw_not_executed_in_version",
+        "observedAt": null,
+        "evidenceRefs": []
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "9ad72abf-8bff-58bb-80c7-653ec451c44b",
+        "controlId": "DS-TLS-01",
+        "phase": "before_consent",
+        "status": "observed",
+        "outcome": "observed",
+        "causeCode": null,
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "evidenceRefs": [
+          "8a3672ef-38d9-53dc-bc68-c3d8ac98d46b",
+          "bfbf92dd-b6ed-51e4-b070-2af575bd8ea7"
+        ]
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "8b5ae16b-6372-52ab-ab72-3d8f880d40b6",
+        "controlId": "DS-TLS-01",
+        "phase": "rejected",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "capture_observation_incomplete",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "evidenceRefs": []
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "031e7655-7d04-56cd-850f-5214949462cc",
+        "controlId": "DS-TLS-01",
+        "phase": "accepted",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "accept_withdraw_not_executed_in_version",
+        "observedAt": null,
+        "evidenceRefs": []
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "18a6b498-38fb-5989-9227-55a22c0f2879",
+        "controlId": "DS-TLS-01",
+        "phase": "withdrawn",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "accept_withdraw_not_executed_in_version",
+        "observedAt": null,
+        "evidenceRefs": []
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "39a3b53d-c5cf-576e-9a50-8529b8788cfa",
+        "controlId": "DS-HTTP-01",
+        "phase": "before_consent",
+        "status": "observed",
+        "outcome": "observed",
+        "causeCode": null,
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "evidenceRefs": [
+          "b5e04d07-70d3-5e3b-bb9f-90cb38ac3c89",
+          "8cb5b5cb-3fa3-5640-bba1-4b6cb24c52c1"
+        ]
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "48430aab-2f2b-58c3-b858-ceca17a444fe",
+        "controlId": "DS-HTTP-01",
+        "phase": "rejected",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "capture_observation_incomplete",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "evidenceRefs": []
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "82632e47-e606-5256-babf-3f928d0ef9fe",
+        "controlId": "DS-HTTP-01",
+        "phase": "accepted",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "accept_withdraw_not_executed_in_version",
+        "observedAt": null,
+        "evidenceRefs": []
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "0af7125a-c6cf-5101-b1d7-23a7efb47781",
+        "controlId": "DS-HTTP-01",
+        "phase": "withdrawn",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "accept_withdraw_not_executed_in_version",
+        "observedAt": null,
+        "evidenceRefs": []
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "c22b603d-d262-5d22-a85e-977a59105556",
+        "controlId": "DS-HDR-01",
+        "phase": "before_consent",
+        "status": "observed",
+        "outcome": "observed",
+        "causeCode": null,
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "evidenceRefs": [
+          "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+          "47f8e4f3-38cb-54a5-aa94-616a44a9247e"
+        ]
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "73885e53-1d74-5e97-beda-f19d8e745fd6",
+        "controlId": "DS-HDR-01",
+        "phase": "rejected",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "capture_observation_incomplete",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "evidenceRefs": []
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "fc95d447-aec6-52d2-b7f7-a4ef80cb20bf",
+        "controlId": "DS-HDR-01",
+        "phase": "accepted",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "accept_withdraw_not_executed_in_version",
+        "observedAt": null,
+        "evidenceRefs": []
+      },
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "1c550678-3429-556d-beea-34294878da6f",
+        "controlId": "DS-HDR-01",
+        "phase": "withdrawn",
+        "status": "unknown",
+        "outcome": "inconclusive",
+        "causeCode": "accept_withdraw_not_executed_in_version",
+        "observedAt": null,
+        "evidenceRefs": []
+      }
+    ],
+    "evidence": [
+      {
+        "evidenceRef": "1244b0ce-c938-5ea2-981a-c9c3540ead92",
+        "kind": "dns",
+        "phase": "before_consent",
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "branch": "reject",
+        "checkpoint": "initial",
+        "hostname": "ejemplo.es",
+        "status": "resolved",
+        "aRecordCount": 1,
+        "aaaaRecordCount": 0,
+        "addressClass": "all_public",
+        "authorization": "authorized"
+      },
+      {
+        "evidenceRef": "8a3672ef-38d9-53dc-bc68-c3d8ac98d46b",
+        "kind": "tls",
+        "phase": "before_consent",
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "branch": "reject",
+        "checkpoint": "initial",
+        "hostname": "ejemplo.es",
+        "protocol": "TLSv1.3",
+        "certificate": "valid",
+        "hostnameMatch": "match"
+      },
+      {
+        "evidenceRef": "b5e04d07-70d3-5e3b-bb9f-90cb38ac3c89",
+        "kind": "http",
+        "phase": "before_consent",
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "branch": "reject",
+        "checkpoint": "initial",
+        "hostname": "ejemplo.es",
+        "documentSequence": 1,
+        "requestSequence": 1,
+        "scheme": "https",
+        "resourceType": "document",
+        "responseOutcome": "completed",
+        "statusCode": 200,
+        "transition": "initial",
+        "redirectSourceSequence": null,
+        "toHostname": null,
+        "toScheme": null,
+        "initiator": null
+      },
+      {
+        "evidenceRef": "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+        "kind": "headers",
+        "phase": "before_consent",
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "branch": "reject",
+        "checkpoint": "initial",
+        "hostname": "ejemplo.es",
+        "requestSequence": 1,
+        "statusCode": 200,
+        "hsts": false,
+        "nosniff": false,
+        "frameProtection": true,
+        "referrerPolicy": false,
+        "csp": false
+      },
+      {
+        "evidenceRef": "24a23f1f-e308-53bc-8ba4-c403198e3ebd",
+        "kind": "cookie",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "www.google.com",
+        "name": "_GRECAPTCHA",
+        "secure": true,
+        "httpOnly": true,
+        "sameSite": "none",
+        "session": false,
+        "setBy": "unknown",
+        "firstParty": false,
+        "recognition": null
+      },
+      {
+        "evidenceRef": "41ce0f7a-aebe-560b-ac57-dc36bd5a4ded",
+        "kind": "cookie",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "ejemplo.es",
+        "name": "cookielawinfo-checkbox-necessary",
+        "secure": false,
+        "httpOnly": false,
+        "sameSite": "lax",
+        "session": false,
+        "setBy": "unknown",
+        "firstParty": true,
+        "recognition": null
+      },
+      {
+        "evidenceRef": "c04afa15-9a5a-559c-9f39-3cf14b6218a0",
+        "kind": "cookie",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "ejemplo.es",
+        "name": "cookielawinfo-checkbox-non-necessary",
+        "secure": false,
+        "httpOnly": false,
+        "sameSite": "lax",
+        "session": false,
+        "setBy": "unknown",
+        "firstParty": true,
+        "recognition": null
+      },
+      {
+        "evidenceRef": "2ce72bdb-3e23-5ea2-8afb-5252fcdd1bfa",
+        "kind": "cookie",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "ejemplo.es",
+        "name": "cookielawinfo-checkbox-functional",
+        "secure": false,
+        "httpOnly": false,
+        "sameSite": "lax",
+        "session": false,
+        "setBy": "unknown",
+        "firstParty": true,
+        "recognition": null
+      },
+      {
+        "evidenceRef": "22c38ca1-a67d-50b2-b1b9-2a3b357d2322",
+        "kind": "cookie",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "ejemplo.es",
+        "name": "cookielawinfo-checkbox-performance",
+        "secure": false,
+        "httpOnly": false,
+        "sameSite": "lax",
+        "session": false,
+        "setBy": "unknown",
+        "firstParty": true,
+        "recognition": null
+      },
+      {
+        "evidenceRef": "15bc48b3-64d6-5149-9c13-ea272be8a92a",
+        "kind": "cookie",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "ejemplo.es",
+        "name": "cookielawinfo-checkbox-analytics",
+        "secure": false,
+        "httpOnly": false,
+        "sameSite": "lax",
+        "session": false,
+        "setBy": "unknown",
+        "firstParty": true,
+        "recognition": null
+      },
+      {
+        "evidenceRef": "7a0475c4-bde7-53b1-8da9-33ba68c14ee9",
+        "kind": "cookie",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "ejemplo.es",
+        "name": "cookielawinfo-checkbox-advertisement",
+        "secure": false,
+        "httpOnly": false,
+        "sameSite": "lax",
+        "session": false,
+        "setBy": "unknown",
+        "firstParty": true,
+        "recognition": null
+      },
+      {
+        "evidenceRef": "22ba6090-8e14-56e8-9d09-328f93cba7cd",
+        "kind": "cookie",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "ejemplo.es",
+        "name": "cookielawinfo-checkbox-others",
+        "secure": false,
+        "httpOnly": false,
+        "sameSite": "lax",
+        "session": false,
+        "setBy": "unknown",
+        "firstParty": true,
+        "recognition": null
+      },
+      {
+        "evidenceRef": "5ee75a59-14fa-55bb-b33a-348f9aa14922",
+        "kind": "cookie",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "ejemplo.es",
+        "name": "cookieyes-consent",
+        "secure": true,
+        "httpOnly": false,
+        "sameSite": "strict",
+        "session": false,
+        "setBy": "unknown",
+        "firstParty": true,
+        "recognition": null
+      },
+      {
+        "evidenceRef": "62ea5c98-97c2-5e37-a0b2-52f20b7779ed",
+        "kind": "web_storage",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "ejemplo.es",
+        "storageKind": "session_storage",
+        "keyName": "clave no reconocida #2",
+        "recognition": null
+      },
+      {
+        "evidenceRef": "f3420a4d-1797-5071-a280-5fe9a4de068f",
+        "kind": "web_storage",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "www.google.com",
+        "storageKind": "local_storage",
+        "keyName": "clave no reconocida #1",
+        "recognition": null
+      },
+      {
+        "evidenceRef": "3c03cb91-7b62-5d4d-9c0a-7a57a2d0035f",
+        "kind": "web_storage",
+        "phase": "rejected",
+        "observedAt": "2026-12-25T11:37:18.166Z",
+        "branch": "reject",
+        "checkpoint": "after_action",
+        "hostname": "www.google.com",
+        "storageKind": "session_storage",
+        "keyName": "clave no reconocida #3",
+        "recognition": null
+      },
+      {
+        "evidenceRef": "703350e5-16cb-5f50-8808-73da0587e3f0",
+        "kind": "dns",
+        "phase": "before_consent",
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "branch": "accept_withdraw",
+        "checkpoint": "initial",
+        "hostname": "ejemplo.es",
+        "status": "resolved",
+        "aRecordCount": 1,
+        "aaaaRecordCount": 0,
+        "addressClass": "all_public",
+        "authorization": "authorized"
+      },
+      {
+        "evidenceRef": "bfbf92dd-b6ed-51e4-b070-2af575bd8ea7",
+        "kind": "tls",
+        "phase": "before_consent",
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "branch": "accept_withdraw",
+        "checkpoint": "initial",
+        "hostname": "ejemplo.es",
+        "protocol": "TLSv1.3",
+        "certificate": "valid",
+        "hostnameMatch": "match"
+      },
+      {
+        "evidenceRef": "8cb5b5cb-3fa3-5640-bba1-4b6cb24c52c1",
+        "kind": "http",
+        "phase": "before_consent",
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "branch": "accept_withdraw",
+        "checkpoint": "initial",
+        "hostname": "ejemplo.es",
+        "documentSequence": 1,
+        "requestSequence": 1,
+        "scheme": "https",
+        "resourceType": "document",
+        "responseOutcome": "completed",
+        "statusCode": 200,
+        "transition": "initial",
+        "redirectSourceSequence": null,
+        "toHostname": null,
+        "toScheme": null,
+        "initiator": null
+      },
+      {
+        "evidenceRef": "47f8e4f3-38cb-54a5-aa94-616a44a9247e",
+        "kind": "headers",
+        "phase": "before_consent",
+        "observedAt": "2026-12-25T11:37:08.185Z",
+        "branch": "accept_withdraw",
+        "checkpoint": "initial",
+        "hostname": "ejemplo.es",
+        "requestSequence": 1,
+        "statusCode": 200,
+        "hsts": false,
+        "nosniff": false,
+        "frameProtection": true,
+        "referrerPolicy": false,
+        "csp": false
+      }
+    ]
+  },
+  "modelAdvisories": [],
+  "consentStage": {
+    "status": "applicable",
+    "motive": "consent_control_located"
+  },
+  "scoreV3": {
+    "score": 95,
+    "unavailableReason": null,
+    "appliedCap": null,
+    "coverage": 100,
+    "completeness": "complete",
+    "provisional": false,
+    "resolvedChecks": 5,
+    "totalChecks": 5,
+    "appliedCapFindingRef": null,
+    "dimensions": {
+      "privacy": {
+        "status": "scored",
+        "score": 100
+      },
+      "legal": {
+        "status": "scored",
+        "score": 100
+      },
+      "performance": {
+        "status": "scored",
+        "score": 74
+      }
+    }
+  },
+  "performanceMeasurements": [
+    {
+      "evidenceRef": "1a97c728-2545-4172-9d54-b3c0b2d99218",
+      "profile": "mobile",
+      "throttling": "mobile_slow_4g_cpu4x",
+      "observedAt": "2026-12-25T11:38:09.601Z",
+      "scoringVersion": "scan-performance-v1",
+      "status": "measured",
+      "metrics": {
+        "fcpMs": 2524,
+        "lcpMs": 28636,
+        "tbtMs": 354,
+        "cls": 0.07604871487858929,
+        "ttfbMs": 197.40000000596046,
+        "transferBytes": 5956227
+      },
+      "score": 53
+    },
+    {
+      "evidenceRef": "c2f89dd5-9241-448d-a85c-fe14dd1f8cb4",
+      "profile": "desktop",
+      "throttling": "none",
+      "observedAt": "2026-12-25T11:38:15.731Z",
+      "scoringVersion": "scan-performance-v1",
+      "status": "measured",
+      "metrics": {
+        "fcpMs": 364,
+        "lcpMs": 528,
+        "tbtMs": 0,
+        "cls": 0.027300418855616845,
+        "ttfbMs": 118.90000000596046,
+        "transferBytes": 5930745
+      },
+      "score": 95
+    }
+  ]
+}

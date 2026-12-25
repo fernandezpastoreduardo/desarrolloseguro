@@ -35,6 +35,32 @@
     }
   }
 
+  // Partes aún sin medir (con cifras publicadas): una línea de etiquetas en lugar de tarjetas vacías.
+  &__pending {
+    display: flex;
+    flex-wrap: wrap;
+    gap: tk.$space-2xs tk.$space-xs;
+    margin: tk.$space-xs 0 tk.$space-s;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__pill {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: tk.$space-3xs;
+    align-items: baseline;
+    padding: tk.$space-3xs tk.$space-xs;
+    border: 1px dashed var(--ds-border);
+    border-radius: tk.$radius-pill;
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note;
+
+    .ds-dimension-summary__name {
+      color: var(--ds-text);
+    }
+  }
+
   &__item {
     display: grid;
     justify-items: center;
@@ -88,5 +114,28 @@
   &__state {
     color: var(--ds-text-muted);
     font-size: tk.$type-note;
+  }
+
+  &__note {
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note;
+    overflow-wrap: anywhere;
+  }
+
+  &__advice {
+    flex-basis: 100%;
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note;
+    overflow-wrap: anywhere;
+
+    ul {
+      margin: 0.25rem 0 0;
+      padding-left: 1.25rem;
+    }
+  }
+
+  &__advice-heading {
+    margin: 0;
+    font-weight: 600;
   }
 }

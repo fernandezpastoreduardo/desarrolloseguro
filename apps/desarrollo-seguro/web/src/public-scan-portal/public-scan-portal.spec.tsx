@@ -25,6 +25,18 @@ function queuedAnalysisResponse(
   return Response.json({ hostname, targetUrl, state: "queued", jobId: JOB_ID }, { status: 202 });
 }
 
+// Sin historial (decisión del usuario): el portal no promete consultar informes V2 publicados.
+describe("public portal without the V2 reports link", () => {
+  afterEach(cleanup);
+
+  it("offers no link to published V2 reports nor its explanation", () => {
+    const { container } = render(<PublicScanPortal />);
+    expect(screen.queryByRole("link", { name: "Consultar informes V2 publicados" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Solo consulta informes publicados/u)).not.toBeInTheDocument();
+    expect(container.querySelector('a[href="/app/v2/"]')).toBeNull();
+  });
+});
+
 const SCORED_PUBLIC_REPORT = {
   ...PUBLIC_REPORT,
   globalAssessment: {

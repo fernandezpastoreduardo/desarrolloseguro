@@ -283,11 +283,11 @@ async function attempt<T>(run: () => Promise<T>): Promise<Attempt<T>> {
   try {
     return { ok: true, value: await run() };
   } catch (error) {
-    return { ok: false, errorClass: classifyError(error) };
+    return { ok: false, errorClass: classifyPerformanceError(error) };
   }
 }
 
-function classifyError(error: unknown): PerformanceErrorClass {
+export function classifyPerformanceError(error: unknown): PerformanceErrorClass {
   if (error instanceof Error) {
     if (error.name === "TimeoutError") return "timeout";
     if (error.name === "TargetClosedError") return "target_closed";

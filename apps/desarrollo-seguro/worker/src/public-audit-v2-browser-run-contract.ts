@@ -1,7 +1,9 @@
 import {
+  parsePublicAuditAccessibilityMeasurementsV1,
   parsePublicAuditPerformanceMeasurementsV1,
   parseScanTargetUrl,
   PRIVACY_BROWSER_BUDGET,
+  type PublicAuditAccessibilityMeasurementV1,
   type PublicAuditPerformanceMeasurementV1,
 } from "@desarrolloseguro/core";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
@@ -43,11 +45,20 @@ export type PublicAuditV2BrowserRunInput = {
   legitimateInterestOptions?: true;
   /** Pide la captura previa a elegir para la etapa de consentimiento (T2b, tarea 2). Ausente equivale a false. */
   consentStage?: true;
+  /** Pide los recortes de la primera capa de una carga sin aviso. Solo con `consentStage`: el worker tiene clave. */
+  visualEvidence?: true;
+  /** Pide la medición de Transparencia antes de elegir. Ausente equivale a false. */
+  transparency?: true;
   /**
    * Pide una ejecución independiente de la etapa de rendimiento: dos perfiles, cada uno en su contexto. Es excluyente con
    * el resto de peticiones (`afterReject`, `cookieless`, `legitimateInterestOptions`) y su salida no es una observación.
    */
   performance?: true;
+  /**
+   * Pide una ejecución independiente de la medición de accesibilidad: dos perfiles, cada uno con sus cargas. Es excluyente
+   * con el resto de peticiones y su salida no es una observación ni son filas de rendimiento.
+   */
+  accessibility?: true;
   /** Identificador opaco del trabajo del worker (UUID). Ausente en peticiones anteriores; nunca se rellena por defecto. */
   jobId?: string;
 };
@@ -59,7 +70,17 @@ export type PublicAuditV2BrowserRunOutput = {
 };
 
 /** Resultado que devuelve el coordinador por una petición V2: una observación, o las dos filas de rendimiento. */
-export type PublicAuditV2BrowserRunResult = PublicAuditV2BrowserObservation | PublicAuditPerformanceMeasurementV1[];
+export type PublicAuditV2BrowserRunResult =
+  | PublicAuditV2BrowserObservation
+  | PublicAuditPerformanceMeasurementV1[]
+  | PublicAuditAccessibilityMeasurementV1[];
+
+/** Salida de una ejecución de accesibilidad: exactamente una fila por perfil, sin observación. */
+export type PublicAuditV2AccessibilityRunOutput = {
+  protocolVersion: typeof PUBLIC_AUDIT_V2_BROWSER_RUN_PROTOCOL_VERSION;
+  requestId: string;
+  accessibilityMeasurements: PublicAuditAccessibilityMeasurementV1[];
+};
 
 /** Salida de una ejecución de rendimiento: exactamente las dos filas `performance_measurement`, sin observación. */
 export type PublicAuditV2PerformanceRunOutput = {
@@ -79,6 +100,9 @@ export type PublicAuditV2BrowserRunExpectation = {
   legitimateInterestOptions?: boolean;
   /** Debe coincidir con la entrada: si es true, la observación observada debe traer `consentStageCapture`. Por defecto false. */
   consentStage?: boolean;
+  visualEvidence?: boolean;
+  /** Debe coincidir con la entrada: si es true, la observación observada debe traer `transparency`. Por defecto false. */
+  transparency?: boolean;
 };
 
 /** Códigos cerrados de incumplimiento del contrato de ejecución (además de los de observación). */
@@ -87,6 +111,7 @@ export const PUBLIC_AUDIT_V2_BROWSER_RUN_ISSUE_CODES = [
   "job_id_invalid",
   "output_too_large",
   "json_invalid",
+  "input_transparency_invalid",
   "protocol_version_invalid",
   "request_id_invalid",
   "input_shape_invalid",
@@ -100,6 +125,7 @@ export const PUBLIC_AUDIT_V2_BROWSER_RUN_ISSUE_CODES = [
   "input_legitimate_interest_invalid",
   "input_performance_invalid",
   "input_consent_stage_invalid",
+  "input_accessibility_invalid",
   "output_shape_invalid",
   "output_request_id_mismatch",
   "output_hostname_mismatch",
@@ -124,10 +150,11 @@ export class PublicAuditV2BrowserContractError extends Error {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const INPUT_KEYS = ["protocolVersion", "requestId", "targetUrl", "budget"] as const;
 /** Campos opcionales de la entrada. Cualquier otra clave se rechaza. */
-const INPUT_OPTIONAL_KEYS = ["afterReject", "cookieless", "legitimateInterestOptions", "consentStage", "performance", "jobId"] as const;
+const INPUT_OPTIONAL_KEYS = ["afterReject", "cookieless", "legitimateInterestOptions", "consentStage", "visualEvidence", "transparency", "performance", "accessibility", "jobId"] as const;
 const BUDGET_KEYS = ["timeoutMs", "maxRequests", "maxReceivedBytes"] as const;
 const OUTPUT_KEYS = ["protocolVersion", "requestId", "observation"] as const;
 const PERFORMANCE_OUTPUT_KEYS = ["protocolVersion", "requestId", "performanceMeasurements"] as const;
+const ACCESSIBILITY_OUTPUT_KEYS = ["protocolVersion", "requestId", "accessibilityMeasurements"] as const;
 
 /** Valida una entrada de ejecución ya decodificada y devuelve su forma canónica. */
 export function parsePublicAuditV2BrowserRunInput(value: unknown): PublicAuditV2BrowserRunInput {
@@ -142,12 +169,21 @@ export function parsePublicAuditV2BrowserRunInput(value: unknown): PublicAuditV2
     value, "legitimateInterestOptions", "input_legitimate_interest_invalid", issues,
   );
   const consentStage = parseOptionalFlag(value, "consentStage", "input_consent_stage_invalid", issues);
+  const visualEvidence = parseOptionalFlag(value, "visualEvidence", "input_consent_stage_invalid", issues);
+  // Sin etapa de consentimiento no hay carga limpia que capturar.
+  if (visualEvidence && !consentStage) issues.add("input_consent_stage_invalid");
+  const transparency = parseOptionalFlag(value, "transparency", "input_transparency_invalid", issues);
   const performance = parseOptionalFlag(value, "performance", "input_performance_invalid", issues);
   // jobId es opcional por compatibilidad con peticiones anteriores; si viene, debe ser un UUID (sin valor por defecto).
   const hasJobId = Object.hasOwn(value, "jobId");
   if (hasJobId && !isUuid(value.jobId)) issues.add("job_id_invalid");
   // La etapa de rendimiento es una ejecución aparte: no puede mezclarse con las lecturas del consentimiento.
-  if (performance && (afterReject || cookieless || legitimateInterestOptions || consentStage)) issues.add("input_performance_invalid");
+  if (performance && (afterReject || cookieless || legitimateInterestOptions || consentStage || transparency)) issues.add("input_performance_invalid");
+  const accessibility = parseOptionalFlag(value, "accessibility", "input_accessibility_invalid", issues);
+  // La medición de accesibilidad es otra ejecución aparte: no se mezcla con rendimiento ni con las lecturas del consentimiento.
+  if (accessibility && (performance || afterReject || cookieless || legitimateInterestOptions || consentStage || transparency)) {
+    issues.add("input_accessibility_invalid");
+  }
 
   let targetUrl = "";
   try {
@@ -167,7 +203,10 @@ export function parsePublicAuditV2BrowserRunInput(value: unknown): PublicAuditV2
     ...(cookieless ? { cookieless: true as const } : {}),
     ...(legitimateInterestOptions ? { legitimateInterestOptions: true as const } : {}),
     ...(consentStage ? { consentStage: true as const } : {}),
+    ...(visualEvidence ? { visualEvidence: true as const } : {}),
+    ...(transparency ? { transparency: true as const } : {}),
     ...(performance ? { performance: true as const } : {}),
+    ...(accessibility ? { accessibility: true as const } : {}),
     ...(hasJobId ? { jobId: value.jobId as string } : {}),
   };
 }
@@ -175,7 +214,7 @@ export function parsePublicAuditV2BrowserRunInput(value: unknown): PublicAuditV2
 /** Ausente equivale a false; si está presente debe ser booleano. Nunca se rellena un valor distinto en silencio. */
 function parseOptionalFlag(
   value: Record<string, unknown>,
-  key: "afterReject" | "cookieless" | "legitimateInterestOptions" | "consentStage" | "performance",
+  key: "afterReject" | "cookieless" | "legitimateInterestOptions" | "consentStage" | "visualEvidence" | "transparency" | "performance" | "accessibility",
   issue: PublicAuditV2BrowserRunIssueCode,
   issues: Set<PublicAuditV2BrowserContractIssue>,
 ): boolean {
@@ -221,8 +260,14 @@ export function parsePublicAuditV2BrowserRunOutput(
   const consentStageRequested = expected.consentStage === true;
   for (const issue of observationIssues(value.observation, {
     afterRejectRequested, cookielessRequested, legitimateInterestRequested, consentStageRequested,
+    transparencyRequested: expected.transparency === true,
   })) {
     issues.add(issue);
+  }
+  // Una imagen no pedida no se acepta: sin clave no debe salir ninguna del ejecutor.
+  const capture = issues.size === 0 ? (value.observation as PublicAuditV2BrowserObservation).consentStageCapture : undefined;
+  if (expected.visualEvidence !== true && capture !== undefined && "visualEvidence" in capture) {
+    issues.add("observation_consent_stage_capture_unexpected");
   }
   if (issues.size === 0 && (value.observation as PublicAuditV2BrowserObservation).requestedHostname !== hostnameOf(expected.targetUrl)) {
     issues.add("output_hostname_mismatch");
@@ -284,6 +329,57 @@ export function parsePublicAuditV2PerformanceRunOutput(
     requestId: value.requestId as string,
     performanceMeasurements: rows,
   };
+}
+
+/**
+ * Valida la salida de una ejecución de accesibilidad: exactamente una fila por perfil (core) y el requestId de la petición.
+ * Cualquier otra forma, como una observación, es `output_shape_invalid`.
+ */
+export function parsePublicAuditV2AccessibilityRunOutput(
+  value: unknown,
+  expected: { requestId: string },
+): PublicAuditV2AccessibilityRunOutput {
+  if (!isRecord(value) || !hasExactKeys(value, ACCESSIBILITY_OUTPUT_KEYS)) throw contractError("output", ["output_shape_invalid"]);
+  const issues = new Set<PublicAuditV2BrowserContractIssue>();
+  if (value.protocolVersion !== PUBLIC_AUDIT_V2_BROWSER_RUN_PROTOCOL_VERSION) issues.add("protocol_version_invalid");
+  if (!isUuid(value.requestId)) issues.add("request_id_invalid");
+  else if (value.requestId !== expected.requestId) issues.add("output_request_id_mismatch");
+  if (issues.size > 0) throw contractError("output", [...issues]);
+  let rows: PublicAuditAccessibilityMeasurementV1[];
+  try {
+    rows = parsePublicAuditAccessibilityMeasurementsV1(value.accessibilityMeasurements);
+  } catch {
+    throw contractError("output", ["output_shape_invalid"]);
+  }
+  return {
+    protocolVersion: PUBLIC_AUDIT_V2_BROWSER_RUN_PROTOCOL_VERSION,
+    requestId: value.requestId as string,
+    accessibilityMeasurements: rows,
+  };
+}
+
+/** Decodifica la salida de accesibilidad recibida del coordinador, con el mismo tope de tamaño que las demás. */
+export function parsePublicAuditV2AccessibilityRunOutputText(
+  text: string,
+  expected: { requestId: string },
+): PublicAuditV2AccessibilityRunOutput {
+  if (Buffer.byteLength(text, "utf8") > PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES) {
+    throw contractError("output", ["output_too_large"]);
+  }
+  return parsePublicAuditV2AccessibilityRunOutput(decodeJson("output", text), expected);
+}
+
+/** Serializa una salida de accesibilidad validada en una línea JSON. */
+export function serializePublicAuditV2AccessibilityRunOutput(
+  value: unknown,
+  expected: { requestId: string },
+): string {
+  const output = parsePublicAuditV2AccessibilityRunOutput(value, expected);
+  const serialized = `${JSON.stringify(output)}\n`;
+  if (Buffer.byteLength(serialized, "utf8") > PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES) {
+    throw contractError("output", ["output_too_large"]);
+  }
+  return serialized;
 }
 
 /** Decodifica la salida de rendimiento recibida del coordinador, con el mismo tope de tamaño que una observación. */

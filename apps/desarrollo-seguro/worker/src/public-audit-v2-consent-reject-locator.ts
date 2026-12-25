@@ -1,3 +1,4 @@
+import { isPublicAuditV2PayControlNode } from "./public-audit-v2-consent-pay-vocabulary.js";
 import {
   createPublicAuditV2ControlMatcher,
   selectPublicAuditV2ConsentControlCandidates,
@@ -58,7 +59,9 @@ export function locatePublicAuditV2RejectControls(
   nodes: ReadonlyArray<PublicAuditV2RejectLocatorNode>,
   viewport: PublicAuditV2Viewport | null = null,
 ): PublicAuditV2RejectControlsLocation {
-  const candidates = selectPublicAuditV2ConsentControlCandidates(nodes, REJECT_MATCHER, viewport);
+  // Un botón de pago («Pagar y rechazar») nunca es un control de rechazo: el motor no lo pulsa jamás.
+  const candidates = selectPublicAuditV2ConsentControlCandidates(nodes, REJECT_MATCHER, viewport)
+    .filter(({ nodeIndex }) => !isPublicAuditV2PayControlNode(nodes[nodeIndex]));
   const groups = groupPublicAuditV2RejectCandidatesByMechanism(candidates);
   if (groups.some((group) => group.length > 1)) return { status: "ambiguous" };
   const controls = orderPublicAuditV2RejectControls(

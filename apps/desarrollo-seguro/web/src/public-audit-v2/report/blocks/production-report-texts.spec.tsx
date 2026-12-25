@@ -10,22 +10,19 @@ import { reportWithScoreV3 } from "./verdict-score-v3-fixtures.js";
 
 const show = (report: Parameters<typeof PublicAuditReportView>[0]["report"]) => render(<PublicAuditReportView report={report} />).container;
 const region = (name: string) => screen.getByRole("region", { name });
-const NOT_EXECUTED = "Esta comprobación no se ha ejecutado en esta versión del informe y no afecta a la nota.";
 const LUNA = "El análisis asistido no forma parte de esta versión del informe; no afecta a la nota.";
-const TWO_FACTS = "Son dos hechos distintos: guardar antes de preguntar y seguir guardando después de que digas que no. Cada uno resta por separado.";
+const TWO_FACTS = "Se han observado dos hechos diferenciados: determinadas tecnologías se instalaron o transmitieron antes de la elección y continuaron instalándose o transmitiéndose después de seleccionar «Rechazar». La metodología evalúa ambos hechos por separado.";
 
 describe("textos de informes reales (LOTE4B)", () => {
   afterEach(cleanup);
 
   it("aceptar y retirar, no ejecutados por diseño, no se presentan como fallo de esta vez", () => {
     const container = show(reportAsSeenInProduction());
-    for (const phase of ["accepted", "withdrawn"]) {
-      const item = container.querySelector<HTMLElement>(`.ds-consent-journey__phase[data-phase="${phase}"]`)!;
-      expect(item).toHaveTextContent(NOT_EXECUTED);
-      expect(item).not.toHaveTextContent("esta vez");
-      expect(item).not.toHaveTextContent("Pulsamos");
-      expect(item).not.toHaveTextContent("Retiramos");
-    }
+    // Una sola línea en lugar de dos tarjetas «No medido»; no son un fallo de esta vez.
+    for (const phase of ["accepted", "withdrawn"]) expect(container.querySelector(`.ds-consent-journey__phase[data-phase="${phase}"]`)).toBeNull();
+    const line = container.querySelector<HTMLElement>(".ds-consent-journey__not-run")!;
+    expect(line).toHaveTextContent("Las fases «Tras aceptar» y «Tras retirar el consentimiento» no forman parte de esta versión del informe y no afectan a la nota.");
+    expect(line).not.toHaveTextContent("esta vez");
     expect(container).not.toHaveTextContent("Probamos la web en cuatro momentos");
   });
 
@@ -47,8 +44,9 @@ describe("textos de informes reales (LOTE4B)", () => {
   it("el análisis asistido omitido es un límite, no algo sin medir", () => {
     show(reportAsSeenInProduction());
     const coverage = region("Qué pudimos comprobar y qué no");
-    const gaps = within(coverage).getByRole("heading", { name: "No medido o incompleto" }).parentElement!;
-    expect(gaps).not.toHaveTextContent("Análisis asistido");
+    // Sin nada a medias no hay columna «No medido o incompleto» (antes decía a la vez «incompleto» y «todas las fases se completaron»).
+    expect(within(coverage).queryByRole("heading", { name: "No medido o incompleto" })).toBeNull();
+    expect(coverage).toHaveTextContent("Ninguna fase quedó a medias: todas se completaron.");
     expect(coverage).toHaveTextContent(LUNA);
     expect(coverage).not.toHaveTextContent("Hay pasos que todavía no se han podido observar");
   });

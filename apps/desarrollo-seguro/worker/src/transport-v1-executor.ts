@@ -1,4 +1,5 @@
 import type { PublicAuditHstsPolicyV2 } from "@desarrolloseguro/core";
+import { onlyHeadersV2Evidence, withoutHeadersResponseOrigin } from "./transport-v1-headers-response-origin.js";
 import { randomUUID } from "node:crypto";
 import {
   assessPublicPolicyTransparency,
@@ -66,6 +67,13 @@ const CHECKS = [
   { controlId: "DS-HTTP-01", method: "GET", severity: "medium" },
   { controlId: "DS-HDR-01", method: "GET", severity: "medium" },
 ] as const;
+
+const HEADERS_PROBE_INDEX = 4;
+
+/** La sonda `headers` (índice 4) lleva origen de respuesta para V2; el saneado V1 no lo admite. */
+function controlEvidence(index: number, evidence: TransportV1Evidence): TransportV1Evidence {
+  return index === HEADERS_PROBE_INDEX ? withoutHeadersResponseOrigin(evidence) : evidence;
+}
 
 export type TransportV1Evidence = Record<string, boolean | number | string>;
 
@@ -153,7 +161,7 @@ export class TransportV1FixtureExecutor {
       targetPath: "/",
       summary: "",
       limitation: "",
-      evidence: observations[index] ?? {},
+      evidence: controlEvidence(index, observations[index] ?? {}),
     }));
     appendTlsVersionCheck(candidateChecks, job.profileVersion, observations[1] ?? {}, observedAt);
     appendInitialCookieCheck(candidateChecks, job.profileVersion, observations[4] ?? {}, observedAt);
@@ -271,7 +279,7 @@ export class TransportV1NetworkExecutor {
         targetPath,
         summary: "",
         limitation: "",
-        evidence: probes[index]?.evidence ?? {},
+        evidence: controlEvidence(index, probes[index]?.evidence ?? {}),
       }));
       appendTlsVersionCheck(candidateChecks, profileVersion, probes[1]?.evidence ?? {}, completedAt, targetPath);
       appendInitialCookieCheck(candidateChecks, profileVersion, probes[4]?.evidence ?? {}, completedAt, targetPath);
@@ -324,6 +332,8 @@ export class TransportV1NetworkExecutor {
       ...(publicPolicyTransparencyAssessment ? { publicServiceDeclarations } : {}),
       ...(publicPolicyTransparencyAssessment ? { publicPolicyDiscoveredDocuments } : {}),
       ...(profileVersion === "transport-v1" && probes[4]?.hstsPolicy ? { transportHsts: probes[4].hstsPolicy } : {}),
+      ...(profileVersion === "transport-v1" && Object.keys(onlyHeadersV2Evidence(probes[4]?.evidence ?? {})).length > 0
+        ? { transportHeadersV2: onlyHeadersV2Evidence(probes[4]?.evidence ?? {}) } : {}),
       metrics: {
         requestsCount: probes.reduce((sum, probe) => sum + (probe?.requestsCount ?? 0), 0),
         bytesCount: probes.reduce((sum, probe) => sum + (probe?.bytesCount ?? 0), 0),

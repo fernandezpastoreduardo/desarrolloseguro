@@ -6,6 +6,7 @@ import type { VerdictModel } from "./verdict-presenter.js";
 
 function scoreStateChip(model: VerdictModel): ReactNode {
   const { score } = model;
+  if (model.inconclusiveBeforeChoice) return <ReportChip tone="na" icon="dot">{SCORE_V3_COPY.previousMethodologyLabel}</ReportChip>;
   if (score.kind === "unavailable") return <ReportChip tone="na" icon="dash">{SCORE_V3_COPY.noScoreLabel}</ReportChip>;
   if (score.provisional) return <ReportChip tone="warn" icon="warn">{SCORE_V3_COPY.provisionalLabel}</ReportChip>;
   if (score.methodology === "previous") return <ReportChip tone="na" icon="dot">{SCORE_V3_COPY.previousMethodologyLabel}</ReportChip>;
@@ -34,6 +35,13 @@ export function VerdictScoreNotes({ model }: { model: VerdictModel }) {
   return (
     <>
       {notice}
+      {model.candidateNote !== null && <p className="ds-verdict__score-note">{model.candidateNote}</p>}
+      {model.installedBeforeChoiceNote !== null && (
+        <p className="ds-verdict__score-note">
+          {model.installedBeforeChoiceNote.title !== null && <strong>{model.installedBeforeChoiceNote.title} </strong>}
+          {model.installedBeforeChoiceNote.text}
+        </p>
+      )}
       <ScoreNotesBody model={model} />
     </>
   );

@@ -5,7 +5,7 @@ export const COVERAGE_COPY = {
   measuredHeading: "Medido",
   notMeasuredHeading: "No medido o incompleto",
   noneMeasured: "Ninguna fase se completó.",
-  noneUnmeasured: "Todas las fases se completaron.",
+  noneUnmeasured: "Ninguna fase quedó a medias: todas se completaron.",
   limitationsHeading: "Límites conocidos",
   noLimitations: "No se registraron límites adicionales.",
   disclaimer: "Esta evaluación describe únicamente las observaciones, fases y límites incluidos aquí. No es una certificación ni una garantía de seguridad completa.",

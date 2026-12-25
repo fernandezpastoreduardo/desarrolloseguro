@@ -72,29 +72,39 @@ describe("cupo de bytes del perfil", () => {
   });
 });
 
-describe("tiempo límite del perfil (65 s desde su inicio)", () => {
-  it("admite exactamente 65 s transcurridos y excede a partir de 65.001 ms", () => {
+describe("tiempo límite por perfil", () => {
+  it("el escritorio conserva 65 s y el móvil usa los suyos", () => {
+    const stage = new PublicAuditV2PerformanceStageBudget(createPerformanceBudgetLimits());
+    const mobile = stage.openProfile("mobile", 0);
+    const desktop = stage.openProfile("desktop", 0);
+    expect(mobile.remainingTimeMs(0)).toBe(100_000);
+    expect(desktop.remainingTimeMs(0)).toBe(65_000);
+  });
+});
+
+describe("tiempo límite del perfil (100 s desde su inicio)", () => {
+  it("admite exactamente 100 s transcurridos y excede a partir de 100.001 ms", () => {
     const budget = openMobile({}, 5_000);
-    expect(budget.observeTime(70_000)).toBe(true);
-    expect(budget.usage().elapsedMs).toBe(65_000);
+    expect(budget.observeTime(105_000)).toBe(true);
+    expect(budget.usage().elapsedMs).toBe(100_000);
     expect(budget.exceeded).toBe(false);
 
-    expect(budget.observeTime(70_001)).toBe(false);
+    expect(budget.observeTime(105_001)).toBe(false);
     expect(budget.exceededDimension).toBe("time");
   });
 
   it("calcula el tiempo restante sin cambiar el estado y nunca lo devuelve negativo", () => {
     const budget = openMobile({}, 0);
-    expect(budget.remainingTimeMs(15_000)).toBe(50_000);
+    expect(budget.remainingTimeMs(15_000)).toBe(85_000);
     expect(budget.usage().elapsedMs).toBe(0);
-    expect(budget.remainingTimeMs(70_000)).toBe(0);
+    expect(budget.remainingTimeMs(105_000)).toBe(0);
   });
 
   it("un perfil excedido por tiempo no admite peticiones", () => {
     const budget = openMobile({}, 0);
-    budget.observeTime(65_001);
+    budget.observeTime(100_001);
     expect(budget.recordRequest()).toBe(false);
-    expect(budget.remainingTimeMs(65_001)).toBe(0);
+    expect(budget.remainingTimeMs(100_001)).toBe(0);
   });
 });
 
