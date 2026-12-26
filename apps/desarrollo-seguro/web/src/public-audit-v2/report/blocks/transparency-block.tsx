@@ -34,7 +34,7 @@ export function TransparencyBlock({ model }: { model: TransparencyModel }) {
         <div className="ds-transparency__score">
           <p className="ds-transparency__value">{model.score}{model.provisional ? <span> · {COPY.provisional}</span> : null}</p>
           <p className="ds-transparency__weight">{COPY.zeroWeight}</p>
-          <p>{model.coverage}</p>
+          {model.coverage === null ? null : <p>{model.coverage}</p>}
           {model.provisional ? <p>{COPY.provisionalNote}</p> : null}
         </div>
         <CategoryGrid title={COPY.collect} categories={model.data} />

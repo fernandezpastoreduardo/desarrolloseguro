@@ -1,3 +1,5 @@
+import { CAP_TEXT_39 } from "@desarrolloseguro/core/public-audit-rubric-v4-copy";
+
 /**
  * Textos de la nota V3 («Evaluación global») del veredicto. Literales versionados del dictamen n.º 16 del abogado
  * (2026-12-22; agentic-guidelines/desarrollo-seguro/legal-dictamen-16-etapa-consentimiento-evaluacion-global.md), apartados D1, D3, D4, D5 y D6. Se copian exactos: no se parafrasean ni se generan.
@@ -42,8 +44,14 @@ export const SCORE_V3_COPY = {
   provisionalWithCap:
     "La nota también incorpora las limitaciones de puntuación derivadas de los hallazgos acreditados en este informe. Su carácter provisional se debe exclusivamente a las comprobaciones que permanecen pendientes de resolución. Un informe provisional no invalida los hallazgos que hayan sido acreditados de manera independiente.",
   /** D3: literales de tope; se identifica por el valor máximo (39 o 50). */
-  capSentence39: "El tope de 39 solo se aplica cuando dos cargas limpias y concordantes acreditan tanto la instalación previa de tecnologías sujetas a consentimiento como la ausencia observable de un mecanismo de consentimiento en la primera capa y durante el periodo de observación.",
+  capSentence39: CAP_TEXT_39,
+  /** Dictamen 44, 3: texto de criterio que acompaña al tope 39. */
+  capCriterion39: "El tope de 39 solo se aplica cuando dos cargas limpias y concordantes acreditan tanto la instalación previa de tecnologías sujetas a consentimiento como la ausencia observable de un mecanismo de consentimiento en la primera capa y durante el periodo de observación.",
   capSentence50: "La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo jurídico acreditado: después de seleccionar «Rechazar», se observaron tecnologías de seguimiento que continuaron instalándose o transmitiéndose. El límite se refiere al resultado de esta evaluación y no constituye una resolución sancionadora.",
+  /** Provisional (lista del abogado, INF6-1): dictamen 44, 2 sin afirmar actividad posterior cuando solo hay presencia. */
+  capSentence50Presence: "La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo jurídico acreditado: después de seleccionar «Rechazar», se observaron tecnologías de seguimiento que seguían presentes en el navegador. El límite se refiere al resultado de esta evaluación y no constituye una resolución sancionadora.",
+  /** Dictamen 16, D3: tope de 50 cuya causa no tiene literal propio. */
+  capSentence50Generic: "La metodología de DesarrolloSeguro limita esta nota a un máximo de 50 sobre 100 por un hallazgo acreditado que se detalla en este informe.",
   /** D3: texto del control que lleva al hallazgo del tope (solo con `appliedCapFindingRef` y tarjeta legal en el informe). */
   capFindingLink: "Consultar el hallazgo que determina este límite.",
   /** D4: etiqueta y texto de informes con nota de una versión anterior de la metodología. */

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { publicAuditReportV2Fixture } from "../src/public-audit-v2/report/public-audit-report-test-fixture.js";
 import { E2E_HOST, E2E_ORIGIN } from "./support/e2e-origin.js";
+import { serveStaticHome } from "./support/static-home.js";
 
 const JOB_ID = "123e4567-e89b-42d3-a456-426614174000";
 
@@ -50,6 +51,29 @@ test("shows the first-entry notice once and stores only its acknowledgement", as
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await context.close();
 });
+
+for (const [surface, path] of [["/app/", "/app/"], ["the static home", "/desarrollo-seguro/"]] as const) {
+  test(`Escape closes the first-entry notice of ${surface} without accepting it`, async ({ browser }) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    if (path !== "/app/") {
+      await serveStaticHome(page);
+      await context.clearCookies();
+    }
+    await page.goto(`${E2E_ORIGIN}${path}`);
+    const notice = page.getByRole("dialog", { name: "Aviso informativo sobre cookies" });
+    await expect(notice).toBeVisible();
+
+    await page.keyboard.press("Escape");
+
+    await expect(notice).toHaveCount(0);
+    expect(await context.cookies()).toEqual([]);
+    expect(await page.evaluate(() => Object.keys(window.localStorage))).toEqual([]);
+    await page.reload();
+    await expect(notice).toBeVisible();
+    await context.close();
+  });
+}
 
 test("renders the public portal and allows changing its theme", async ({
   page,

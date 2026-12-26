@@ -5,7 +5,7 @@ import type { PublicAuditFailureCauseV2 } from "./public-audit-failure-category-
 import { CERTIFICATE_FAILURE_REASONS, type CertificateFailureReason } from "./transport-v1-certificate-failure-reason.js";
 import { adaptPublicAuditBaselineToCaptureInputV2 } from "./public-audit-baseline-adapter-v2.js";
 import { followedRedirect, type PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
-import { isSameRegistrableSite } from "./registrable-site.js";
+import { wwwAliasOf } from "./www-alias.js";
 import { createPublicAuditDeterministicBaselineV1 } from "./public-audit-deterministic-baseline-v1.js";
 import { createTransportChecksReplaySourceV2 } from "./public-audit-transport-replay-source-v2.js";
 import { buildTransportHttpHomepageFactV2 } from "./public-audit-transport-http-homepage-fact-v2.js";
@@ -81,15 +81,15 @@ export function createPublicAuditV2NetworkStage(dependencies: PublicAuditV2Netwo
       const startedAt = canonicalInstant(dependencies.now());
       progress.emit("target_resolution", "started");
 
-      // DNS y certificado del destino de un salto, con otra ejecución aislada: mismas protecciones de red que el pedido.
-      // Si falla, esos dos controles quedan sin observar y el análisis sigue. Las versiones TLS del destino no se copian.
+      // DNS y certificado de la variante con o sin `www` a la que redirige el nombre pedido, con otra ejecución aislada:
+      // misma validación del nombre y mismas protecciones de red. Si falla, se conserva como no medido y el análisis sigue.
+      // Las versiones TLS del destino no se copian.
       const measureFinalHost = async (
         capture: PublicAuditBaselineCaptureInputV2,
+        requestedChecks: readonly ScanCheck[],
       ): Promise<PublicAuditBaselineCaptureInputV2["finalHost"]> => {
-        const followed = followedRedirect(capture);
-        const hostname = followed?.redirect.toHostname;
-        if (hostname === undefined || hostname === claim.hostname || followed?.redirect.toScheme !== "https" ||
-            !isSameRegistrableSite(claim.hostname, hostname)) return undefined;
+        const hostname = wwwAliasOf(claim.hostname);
+        if (hostname === null || !redirectsTo(hostname, claim.hostname, capture, requestedChecks)) return undefined;
         try {
           const executed = await dependencies.runner.execute(
             { hostname, profileVersion: "transport-v1", targetUrl: null }, signal);
@@ -104,7 +104,11 @@ export function createPublicAuditV2NetworkStage(dependencies: PublicAuditV2Netwo
           return { hostname, dns, tls: { state: "observed", evidence: { protocol, certificate, hostnameMatch } } };
         } catch (error) {
           writeSafeStageError("processor", error);
-          return undefined;
+          return {
+            hostname,
+            dns: { state: "unavailable", cause: "dns_metadata_unavailable" },
+            tls: { state: "unavailable", cause: "tls_metadata_unavailable" },
+          };
         }
       };
 
@@ -152,7 +156,7 @@ export function createPublicAuditV2NetworkStage(dependencies: PublicAuditV2Netwo
         const reportId = dependencies.createId();
         const requested = adaptPublicAuditBaselineToCaptureInputV2(
           baseline, { analysisId: claim.analysisId, runId, requestId }, completedAt, readCertificateFailureReason(checks), readHeadStatusCode(checks));
-        const finalHost = await measureFinalHost(requested);
+        const finalHost = await measureFinalHost(requested, checks);
         const capture = finalHost === undefined ? requested : { ...requested, finalHost };
         // Con la bandera: fila HTTP (si hubo respuesta http) y política HSTS; sin política de la sonda, `not_evaluated`.
         const transportHttpHomepage = dependencies.transportFactsEnabled === true
@@ -183,6 +187,27 @@ export function createPublicAuditV2NetworkStage(dependencies: PublicAuditV2Netwo
 
 function canonicalInstant(value: Date): string {
   return value.toISOString();
+}
+
+/**
+ * El destino efectivo es `alias`: lo dicen las sondas que siguieron el salto o, si no llegaron (p. ej. redirige a otra
+ * ruta), la primera respuesta del nombre pedido sin que la sonda HTTP terminara en un tercer nombre ni la portada
+ * respondiera 2xx en el nombre pedido.
+ */
+function redirectsTo(
+  alias: string,
+  requestedHostname: string,
+  capture: PublicAuditBaselineCaptureInputV2,
+  checks: readonly ScanCheck[],
+): boolean {
+  const followed = followedRedirect(capture);
+  if (followed !== null) return followed.redirect.toHostname === alias && followed.redirect.toScheme === "https";
+  const homepage = checks.find((check) => check.controlId === "DS-HTTP-01" && check.method === "GET")?.evidence;
+  const httpFinal = homepage?.finalHostname;
+  const status = homepage?.statusCode;
+  if (typeof status === "number" && status >= 200 && status < 300 && httpFinal !== alias) return false;
+  return checks.find((check) => check.controlId === "DS-TLS-01")?.evidence?.redirectsToWwwAlias === true &&
+    (httpFinal === undefined || httpFinal === requestedHostname || httpFinal === alias);
 }
 
 /** Reads the closed diagnosis of a failed strict TLS verification; anything else is ignored, never guessed. */

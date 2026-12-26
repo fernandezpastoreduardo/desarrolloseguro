@@ -14,7 +14,8 @@ describe("Literales de la nota V3 (dictamen n.º 16)", () => {
   });
 
   it("D3: literales de tope 39 y 50 y texto del enlace, exactos", () => {
-    expect(scoreCapSentence(39)).toBe("El tope de 39 solo se aplica cuando dos cargas limpias y concordantes acreditan tanto la instalación previa de tecnologías sujetas a consentimiento como la ausencia observable de un mecanismo de consentimiento en la primera capa y durante el periodo de observación.");
+    expect(scoreCapSentence(39)).toBe("La evaluación global está limitada a un máximo de 39 sobre 100 por un hallazgo jurídico acreditado relacionado con la obtención del consentimiento previo, conforme a los criterios de evaluación de DesarrolloSeguro.");
+    expect(SCORE_V3_COPY.capCriterion39).toBe("El tope de 39 solo se aplica cuando dos cargas limpias y concordantes acreditan tanto la instalación previa de tecnologías sujetas a consentimiento como la ausencia observable de un mecanismo de consentimiento en la primera capa y durante el periodo de observación.");
     expect(scoreCapSentence(50)).toBe("La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo jurídico acreditado: después de seleccionar «Rechazar», se observaron tecnologías de seguimiento que continuaron instalándose o transmitiéndose. El límite se refiere al resultado de esta evaluación y no constituye una resolución sancionadora.");
     expect(SCORE_V3_COPY.capFindingLink).toBe("Consultar el hallazgo que determina este límite.");
     expect(isScoreCapValue(39)).toBe(true);

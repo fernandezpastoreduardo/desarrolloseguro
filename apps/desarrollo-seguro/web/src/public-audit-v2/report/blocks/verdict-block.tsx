@@ -28,6 +28,7 @@ export function VerdictBlock({ model }: { model: VerdictModel }) {
         <div className="ds-verdict__text">
           <p className="ds-verdict__eyebrow">{VERDICT_COPY.verdictEyebrow}</p>
           <h2>{score.kind === "scored" && showNumber ? `${VERDICT_COPY.scoreName}: ${score.value} de 100` : VERDICT_COPY.noScoreTitle}</h2>
+          {model.homePageObserved && <p className="ds-verdict__scope">{VERDICT_COPY.singlePageScope}</p>}
           <VerdictScoreChips model={model} />
           {score.kind === "scored" && showNumber && <p className="ds-verdict__score-footnote">{VERDICT_COPY.scoreFootnote}</p>}
           <VerdictScoreNotes model={model} />
@@ -50,12 +51,13 @@ export function VerdictBlock({ model }: { model: VerdictModel }) {
       </div>
       {model.keyPoints !== null && <KeyPointsBlock model={model.keyPoints} />}
       <DimensionSummaryBlock dimensions={model.dimensions} note={model.twoStorageFactsNote} missingReasons={model.missingReasons} security={model.security}
-        accessibility={model.accessibility} transparency={model.transparency} />
+        accessibility={model.accessibility} transparency={model.transparency}
+        results={model.unscoredResults} />
       <VerdictCaps model={model} />
       <div className="ds-verdict__counts" role="list" aria-label={VERDICT_COPY.countsLabel}>
         <MetricTile role="listitem" state="measured" value={String(counts.legal)} label={VERDICT_COPY.countLegal} tone={counts.legal > 0 ? "fail" : "default"} />
         <MetricTile role="listitem" state="measured" value={String(counts.pending)} label={VERDICT_COPY.countPending} />
-        <MetricTile role="listitem" state="measured" value={String(counts.unmeasured)} label={VERDICT_COPY.countUnmeasured} />
+        {counts.unmeasured !== null && <MetricTile role="listitem" state="measured" value={String(counts.unmeasured)} label={VERDICT_COPY.countUnmeasured} />}
       </div>
       <p className="ds-verdict__disclaimer">{VERDICT_COPY.disclaimer}</p>
     </article>

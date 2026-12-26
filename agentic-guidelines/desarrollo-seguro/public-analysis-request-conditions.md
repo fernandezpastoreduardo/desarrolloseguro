@@ -36,6 +36,15 @@ Página estática, sin plazos ni preceptos, con texto provisional anotado en
 solo recursos públicos; sin zonas privadas ni elusión de controles; frecuencia; rectificación por
 `contacto@desarrolloseguro.org` con enlace al procedimiento de `metodologia.html`. No hay formulario de rectificación.
 
+**Enlace del informe:** es público (decisión del usuario, 2026-12-26). La página lo llama «enlace no indexado»
+(dictamen 53 §11), nunca «privado», y dice que cualquiera que lo tenga puede consultar el informe y que este
+aparece en el historial de informes de su dominio. La segunda frase es provisional hasta que la apruebe el abogado.
+Lo comprueba `scripts/test-public-site-pages.mjs`.
+
+**Versión:** la página muestra «Versión de estas condiciones: 26 de diciembre de 2026.» (decisión del usuario,
+2026-12-26). La anterior fue la del 25 de diciembre de 2026 (dictamen 52). La fecha cambia con cada cambio de
+texto; no se registra al pedir un análisis ni la valida la API.
+
 **Frecuencia:** la página solo afirma lo que hace el código: no se inicia otro análisis de un dominio mientras hay uno en
 marcha y se limitan las solicitudes seguidas. El límite de «un análisis cada 10 minutos por dominio» no está en esta base
 (es la migración 107 de `nodo/FLW2`); la frase se añade cuando se integre.

@@ -37,6 +37,12 @@ export const SECURITY_HEADERS_POINT = {
   titleMany: (count: number) => `Faltan ${count} protecciones de seguridad en la web`,
   happens: (names: readonly string[]) => `El servidor no envía al navegador: ${names.join("; ")}.`,
   todo: "Quien administre el servidor las añade en su configuración (son unas líneas de texto en nginx, Apache o el panel del hosting). No hace falta rehacer la web.",
+  /** H2: la cabecera existe pero no protege; no se puede decir que falta ni que hay que añadirla. */
+  insufficientTitleOne: "Una protección de seguridad de la web no es suficiente",
+  insufficientTitleMany: (count: number) => `${count} protecciones de seguridad de la web no son suficientes`,
+  insufficientTodo: "Quien administre el servidor revisa esas líneas en su configuración (nginx, Apache o el panel del hosting). No hace falta rehacer la web.",
+  mixedTitle: (count: number) => `Hay ${count} protecciones de seguridad que revisar en la web`,
+  mixedTodo: "Quien administre el servidor añade las que faltan y corrige las que no bastan en su configuración (nginx, Apache o el panel del hosting). No hace falta rehacer la web.",
 } as const;
 
 /** Resto de hechos acreditados con texto propio en llano. Un código sin entrada usa el título del catálogo y un «qué hacer» general. */

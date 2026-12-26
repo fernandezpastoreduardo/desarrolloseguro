@@ -30,7 +30,11 @@ export function PublicAuditV2RequestForm({ onSubmit, initialHostname = "" }: Pub
     setPending(false);
     if (result.ok) {
       setHostname("");
-    } else setError(result.message);
+    } else {
+      setError(result.message);
+      // El botón deshabilitado perdió el foco: vuelve al campo, como en el error de validación.
+      hostRef.current?.focus();
+    }
   }
 
   return (

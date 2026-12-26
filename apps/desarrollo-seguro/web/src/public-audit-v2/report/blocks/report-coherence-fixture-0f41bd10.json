@@ -1,0 +1,985 @@
+{
+ "policyVersion": "public-audit-published-report-v2",
+ "reportId": "0f41bd10-caf3-4512-9819-861c7c632973",
+ "runId": "90e4a6fb-365b-495d-9fb4-a4c08949e32f",
+ "hostname": "desarrolloseguro.org",
+ "finalHostname": "desarrolloseguro.org",
+ "profileVersion": "public-audit-v1",
+ "deterministicRulesVersion": "public-audit-rules-v1",
+ "rubricVersion": "public-audit-rubric-v4",
+ "presentationCatalogVersion": "public-audit-published-copy-v1",
+ "summaryCode": "audit_complete",
+ "status": "complete",
+ "startedAt": "2026-12-25T20:49:08.177Z",
+ "completedAt": "2026-12-25T20:50:26.466Z",
+ "redirectChain": [],
+ "timeline": [
+  {
+   "stage": "target_resolution",
+   "state": "complete",
+   "startedAt": "2026-12-25T20:49:08.177Z",
+   "completedAt": "2026-12-25T20:50:26.466Z"
+  },
+  {
+   "stage": "navigation",
+   "state": "complete",
+   "startedAt": "2026-12-25T20:49:08.177Z",
+   "completedAt": "2026-12-25T20:50:26.466Z"
+  },
+  {
+   "stage": "capture",
+   "state": "complete",
+   "startedAt": "2026-12-25T20:49:08.177Z",
+   "completedAt": "2026-12-25T20:50:26.466Z"
+  },
+  {
+   "stage": "consent",
+   "state": "complete",
+   "startedAt": "2026-12-25T20:49:08.177Z",
+   "completedAt": "2026-12-25T20:50:26.466Z"
+  },
+  {
+   "stage": "deterministic_checks",
+   "state": "complete",
+   "startedAt": "2026-12-25T20:49:08.177Z",
+   "completedAt": "2026-12-25T20:50:26.466Z"
+  },
+  {
+   "stage": "luna_analysis",
+   "state": "skipped",
+   "causeCode": "assisted_analysis_not_available",
+   "startedAt": "2026-12-25T20:49:08.177Z",
+   "completedAt": "2026-12-25T20:50:26.466Z",
+   "diagnosticCode": "assessment_incomplete"
+  },
+  {
+   "stage": "persistence",
+   "state": "complete",
+   "startedAt": "2026-12-25T20:49:08.177Z",
+   "completedAt": "2026-12-25T20:50:26.466Z"
+  }
+ ],
+ "consentStates": {
+  "before_consent": "observed",
+  "rejected": "unavailable",
+  "accepted": "unavailable",
+  "withdrawn": "unavailable"
+ },
+ "observations": [],
+ "findings": [],
+ "factGroups": [],
+ "score": {
+  "policyVersion": "public-audit-score-v3",
+  "rubricVersion": "public-audit-rubric-v4",
+  "methodology": "Metodología V3",
+  "state": "scored",
+  "value": 100,
+  "reasonCodes": [],
+  "appliedCap": null,
+  "coverage": 100,
+  "provisional": false,
+  "resolvedChecks": 4,
+  "totalChecks": 4,
+  "dimensions": {
+   "privacy": {
+    "status": "scored",
+    "score": 100
+   },
+   "legal": {
+    "status": "scored",
+    "score": 100
+   },
+   "performance": {
+    "status": "scored",
+    "score": 100
+   },
+   "security": {
+    "status": "scored",
+    "score": 100
+   },
+   "accessibility": {
+    "status": "not_evaluated"
+   },
+   "transparency": {
+    "status": "not_evaluated"
+   }
+  },
+  "controls": [
+   {
+    "status": "passed",
+    "controlId": "P1",
+    "deduction": 0
+   },
+   {
+    "status": "not_applicable",
+    "controlId": "P2",
+    "deduction": 0
+   },
+   {
+    "status": "not_applicable",
+    "controlId": "P3",
+    "deduction": 0
+   },
+   {
+    "status": "not_applicable",
+    "controlId": "P4",
+    "deduction": 0
+   },
+   {
+    "status": "passed",
+    "controlId": "L1",
+    "deduction": 0
+   },
+   {
+    "status": "not_applicable",
+    "controlId": "L2",
+    "deduction": 0
+   },
+   {
+    "status": "passed",
+    "controlId": "L3",
+    "deduction": 0
+   },
+   {
+    "status": "passed",
+    "controlId": "C1",
+    "deduction": 0
+   },
+   {
+    "status": "passed",
+    "controlId": "C2",
+    "deduction": 0
+   },
+   {
+    "status": "passed",
+    "controlId": "C3",
+    "deduction": 0
+   },
+   {
+    "status": "passed",
+    "controlId": "C4",
+    "deduction": 0
+   },
+   {
+    "status": "passed",
+    "controlId": "C5",
+    "deduction": 0
+   },
+   {
+    "status": "not_applicable",
+    "controlId": "C6",
+    "deduction": 0
+   },
+   {
+    "status": "passed",
+    "controlId": "R1",
+    "deduction": 0
+   },
+   {
+    "status": "not_evaluated",
+    "controlId": "A1",
+    "deduction": 0
+   },
+   {
+    "status": "not_evaluated",
+    "controlId": "T1",
+    "deduction": 0
+   }
+  ],
+  "consentInputs": {
+   "noticeVisualEvidencePerLoad": false,
+   "concordantRejections": 0
+  }
+ },
+ "rubric": {
+  "rubricVersion": "public-audit-rubric-v4",
+  "groups": []
+ },
+ "sources": [],
+ "evidence": [
+  {
+   "evidenceRef": "1244b0ce-c938-5ea2-981a-c9c3540ead92",
+   "phase": "before_consent",
+   "observedAt": "2026-12-25T20:49:11.745Z",
+   "type": "dns",
+   "hostname": "desarrolloseguro.org",
+   "status": "resolved",
+   "aRecordCount": 1,
+   "aaaaRecordCount": 0,
+   "addressClass": "all_public",
+   "authorization": "authorized"
+  },
+  {
+   "evidenceRef": "8a3672ef-38d9-53dc-bc68-c3d8ac98d46b",
+   "phase": "before_consent",
+   "observedAt": "2026-12-25T20:49:11.745Z",
+   "type": "tls",
+   "hostname": "desarrolloseguro.org",
+   "protocol": "TLSv1.3",
+   "certificate": "valid",
+   "hostnameMatch": "match",
+   "tls10Accepted": false,
+   "tls11Accepted": false
+  },
+  {
+   "evidenceRef": "b5e04d07-70d3-5e3b-bb9f-90cb38ac3c89",
+   "phase": "before_consent",
+   "observedAt": "2026-12-25T20:49:11.745Z",
+   "type": "network",
+   "hostname": "desarrolloseguro.org",
+   "resourceType": "document",
+   "scheme": "https",
+   "method": "GET",
+   "outcome": "completed",
+   "statusCode": 200,
+   "dataCategory": "network_metadata"
+  },
+  {
+   "evidenceRef": "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+   "phase": "before_consent",
+   "observedAt": "2026-12-25T20:49:11.745Z",
+   "type": "headers",
+   "hostname": "desarrolloseguro.org",
+   "statusCode": 200,
+   "hsts": true,
+   "nosniff": true,
+   "frameProtection": true,
+   "referrerPolicy": true,
+   "csp": true,
+   "hstsPresent": true,
+   "referrerPolicyPresent": true,
+   "cspPresent": true,
+   "cspDirectives": "default-src,base-uri,object-src,frame-ancestors,form-action,img-src,style-src,script-src,connect-src"
+  },
+  {
+   "evidenceRef": "703350e5-16cb-5f50-8808-73da0587e3f0",
+   "phase": "before_consent",
+   "observedAt": "2026-12-25T20:49:11.745Z",
+   "type": "dns",
+   "hostname": "desarrolloseguro.org",
+   "status": "resolved",
+   "aRecordCount": 1,
+   "aaaaRecordCount": 0,
+   "addressClass": "all_public",
+   "authorization": "authorized"
+  },
+  {
+   "evidenceRef": "bfbf92dd-b6ed-51e4-b070-2af575bd8ea7",
+   "phase": "before_consent",
+   "observedAt": "2026-12-25T20:49:11.745Z",
+   "type": "tls",
+   "hostname": "desarrolloseguro.org",
+   "protocol": "TLSv1.3",
+   "certificate": "valid",
+   "hostnameMatch": "match",
+   "tls10Accepted": false,
+   "tls11Accepted": false
+  },
+  {
+   "evidenceRef": "8cb5b5cb-3fa3-5640-bba1-4b6cb24c52c1",
+   "phase": "before_consent",
+   "observedAt": "2026-12-25T20:49:11.745Z",
+   "type": "network",
+   "hostname": "desarrolloseguro.org",
+   "resourceType": "document",
+   "scheme": "https",
+   "method": "GET",
+   "outcome": "completed",
+   "statusCode": 200,
+   "dataCategory": "network_metadata"
+  },
+  {
+   "evidenceRef": "47f8e4f3-38cb-54a5-aa94-616a44a9247e",
+   "phase": "before_consent",
+   "observedAt": "2026-12-25T20:49:11.745Z",
+   "type": "headers",
+   "hostname": "desarrolloseguro.org",
+   "statusCode": 200,
+   "hsts": true,
+   "nosniff": true,
+   "frameProtection": true,
+   "referrerPolicy": true,
+   "csp": true,
+   "hstsPresent": true,
+   "referrerPolicyPresent": true,
+   "cspPresent": true,
+   "cspDirectives": "default-src,base-uri,object-src,frame-ancestors,form-action,img-src,style-src,script-src,connect-src"
+  },
+  {
+   "evidenceRef": "682d8a42-683a-48e2-a10b-c224a3019fa5",
+   "phase": "before_consent",
+   "observedAt": "2026-12-25T20:49:11.745Z",
+   "type": "transport_http_homepage",
+   "hostname": "desarrolloseguro.org",
+   "scheme": "http",
+   "statusCode": 308,
+   "redirectsToHttps": true
+  },
+  {
+   "evidenceRef": "4c1eb374-6335-473d-8688-82986cef18f5",
+   "phase": "before_consent",
+   "observedAt": "2026-12-25T20:49:11.745Z",
+   "type": "transport_hsts_policy",
+   "hostname": "desarrolloseguro.org",
+   "state": "active",
+   "maxAgeSeconds": 31536000,
+   "includeSubDomains": true
+  },
+  {
+   "evidenceRef": "fdd23033-33ab-5344-979a-113ea52c7d89",
+   "phase": "before_consent",
+   "observedAt": "2026-12-25T20:49:11.745Z",
+   "type": "identifier_measurement",
+   "status": "measured",
+   "completedProofs": [
+    "stored",
+    "repeated"
+   ]
+  },
+  {
+   "evidenceRef": "dcb156ce-9a89-485b-b25a-52e70a920d46",
+   "phase": "before_consent",
+   "observedAt": "2026-12-25T20:50:14.973Z",
+   "type": "performance_measurement",
+   "profile": "mobile",
+   "status": "measured"
+  },
+  {
+   "evidenceRef": "247b7c15-02d7-41fb-a51a-ff9412661b14",
+   "phase": "before_consent",
+   "observedAt": "2026-12-25T20:50:20.375Z",
+   "type": "performance_measurement",
+   "profile": "desktop",
+   "status": "measured"
+  }
+ ],
+ "dataFlows": [],
+ "recipientObservationStatus": "unknown",
+ "coverage": {
+  "unobserved": [],
+  "observedControlCount": 0,
+  "essentialObservationStatus": "complete"
+ },
+ "diagnostics": {
+  "policyVersion": "public-audit-diagnostics-v1",
+  "diagnostics": [
+   {
+    "stage": "luna_analysis",
+    "code": "assisted_analysis_not_available",
+    "effect": "stage_skipped"
+   }
+  ],
+  "limitations": [
+   {
+    "code": "accept_withdraw_not_executed_in_version",
+    "scope": "run"
+   }
+  ]
+ },
+ "limitations": [
+  "accept_withdraw_not_executed_in_version"
+ ],
+ "finalScheme": "https",
+ "causalGroupingVersion": "public-audit-fact-grouping-v1",
+ "navigationEventsVersion": "public-audit-navigation-events-v1",
+ "navigationEvents": {
+  "navigationEventsVersion": "public-audit-navigation-events-v1",
+  "requestedNavigations": [
+   {
+    "navigationId": "14db7c0d-a0c9-431f-91a6-d867028cb38e",
+    "branch": "reject",
+    "phase": "before_consent",
+    "checkpoint": "initial",
+    "requestedDocumentHostname": "desarrolloseguro.org",
+    "requestedDocumentStatusCode": 200,
+    "requestedDocumentObservedAt": "2026-12-25T20:49:11.745Z",
+    "requestedDocumentScheme": "https",
+    "finalHostname": "desarrolloseguro.org",
+    "finalScheme": "https"
+   },
+   {
+    "navigationId": "774712fd-432d-4f52-bfc6-a2a0c10a5ccf",
+    "branch": "accept_withdraw",
+    "phase": "before_consent",
+    "checkpoint": "initial",
+    "requestedDocumentHostname": "desarrolloseguro.org",
+    "requestedDocumentStatusCode": 200,
+    "requestedDocumentObservedAt": "2026-12-25T20:49:11.745Z",
+    "requestedDocumentScheme": "https",
+    "finalHostname": "desarrolloseguro.org",
+    "finalScheme": "https"
+   }
+  ],
+  "redirectChain": [],
+  "documentNavigations": []
+ },
+ "deterministicMeasurements": {
+  "policyVersion": "public-audit-deterministic-measurements-v1",
+  "requestId": "133ae405-d599-4c55-a9e2-9d971c8b002e",
+  "observations": [
+   {
+    "policyVersion": "public-audit-deterministic-observation-v1",
+    "observationRef": "613ed7de-a1a2-58d0-91af-1f5de3a72d6a",
+    "controlId": "DS-DNS-01",
+    "phase": "before_consent",
+    "status": "observed",
+    "outcome": "observed",
+    "causeCode": null,
+    "observedAt": "2026-12-25T20:49:11.745Z",
+    "evidenceRefs": [
+     "1244b0ce-c938-5ea2-981a-c9c3540ead92",
+     "703350e5-16cb-5f50-8808-73da0587e3f0"
+    ]
+   },
+   {
+    "policyVersion": "public-audit-deterministic-observation-v1",
+    "observationRef": "16857e17-e620-529c-8602-1fedf24ba971",
+    "controlId": "DS-DNS-01",
+    "phase": "rejected",
+    "status": "unknown",
+    "outcome": "inconclusive",
+    "causeCode": "capture_observation_incomplete",
+    "observedAt": null,
+    "evidenceRefs": []
+   },
+   {
+    "policyVersion": "public-audit-deterministic-observation-v1",
+    "observationRef": "74065e56-1a0d-5a87-9ab8-e7eee3a44c3a",
+    "controlId": "DS-DNS-01",
+    "phase": "accepted",
+    "status": "unknown",
+    "outcome": "inconclusive",
+    "causeCode": "accept_withdraw_not_executed_in_version",
+    "observedAt": null,
+    "evidenceRefs": []
+   },
+   {
+    "policyVersion": "public-audit-deterministic-observation-v1",
+    "observationRef": "4daf15e8-a50f-52a7-ba5a-39c7fca1521c",
+    "controlId": "DS-DNS-01",
+    "phase": "withdrawn",
+    "status": "unknown",
+    "outcome": "inconclusive",
+    "causeCode": "accept_withdraw_not_executed_in_version",
+    "observedAt": null,
+    "evidenceRefs": []
+   },
+   {
+    "policyVersion": "public-audit-deterministic-observation-v1",
+    "observationRef": "9ad72abf-8bff-58bb-80c7-653ec451c44b",
+    "controlId": "DS-TLS-01",
+    "phase": "before_consent",
+    "status": "observed",
+    "outcome": "observed",
+    "causeCode": null,
+    "observedAt": "2026-12-25T20:49:11.745Z",
+    "evidenceRefs": [
+     "8a3672ef-38d9-53dc-bc68-c3d8ac98d46b",
+     "bfbf92dd-b6ed-51e4-b070-2af575bd8ea7"
+    ]
+   },
+   {
+    "policyVersion": "public-audit-deterministic-observation-v1",
+    "observationRef": "8b5ae16b-6372-52ab-ab72-3d8f880d40b6",
+    "controlId": "DS-TLS-01",
+    "phase": "rejected",
+    "status": "unknown",
+    "outcome": "inconclusive",
+    "causeCode": "capture_observation_incomplete",
+    "observedAt": null,
+    "evidenceRefs": []
+   },
+   {
+    "policyVersion": "public-audit-deterministic-observation-v1",
+    "observationRef": "031e7655-7d04-56cd-850f-5214949462cc",
+    "controlId": "DS-TLS-01",
+    "phase": "accepted",
+    "status": "unknown",
+    "outcome": "inconclusive",
+    "causeCode": "accept_withdraw_not_executed_in_version",
+    "observedAt": null,
+    "evidenceRefs": []
+   },
+   {
+    "policyVersion": "public-audit-deterministic-observation-v1",
+    "observationRef": "18a6b498-38fb-5989-9227-55a22c0f2879",
+    "controlId": "DS-TLS-01",
+    "phase": "withdrawn",
+    "status": "unknown",
+    "outcome": "inconclusive",
+    "causeCode": "accept_withdraw_not_executed_in_version",
+    "observedAt": null,
+    "evidenceRefs": []
+   },
+   {
+    "policyVersion": "public-audit-deterministic-observation-v1",
+    "observationRef": "39a3b53d-c5cf-576e-9a50-8529b8788cfa",
+    "controlId": "DS-HTTP-01",
+    "phase": "before_consent",
+    "status": "observed",
+    "outcome": "observed",
+    "causeCode": null,
+    "observedAt": "2026-12-25T20:49:11.745Z",
+    "evidenceRefs": [
+     "b5e04d07-70d3-5e3b-bb9f-90cb38ac3c89",
+     "8cb5b5cb-3fa3-5640-bba1-4b6cb24c52c1"
+    ]
+   },
+   {
+    "policyVersion": "public-audit-deterministic-observation-v1",
+    "observationRef": "48430aab-2f2b-58c3-b858-ceca17a444fe",
+    "controlId": "DS-HTTP-01",
+    "phase": "rejected",
+    "status": "unknown",
+    "outcome": "inconclusive",
+    "causeCode": "capture_observation_incomplete",
+    "observedAt": null,
+    "evidenceRefs": []
+   },
+   {
+    "policyVersion": "public-audit-deterministic-observation-v1",
+    "observationRef": "82632e47-e606-5256-babf-3f928d0ef9fe",
+    "controlId": "DS-HTTP-01",
+    "phase": "accepted",
+    "status": "unknown",
+    "outcome": "inconclusive",
+    "causeCode": "accept_withdraw_not_executed_in_version",
+    "observedAt": null,
+    "evidenceRefs": []
+   },
+   {
+    "policyVersion": "public-audit-deterministic-observation-v1",
+    "observationRef": "0af7125a-c6cf-5101-b1d7-23a7efb47781",
+    "controlId": "DS-HTTP-01",
+    "phase": "withdrawn",
+    "status": "unknown",
+    "outcome": "inconclusive",
+    "causeCode": "accept_withdraw_not_executed_in_version",
+    "observedAt": null,
+    "evidenceRefs": []
+   },
+   {
+    "policyVersion": "public-audit-deterministic-observation-v1",
+    "observationRef": "c22b603d-d262-5d22-a85e-977a59105556",
+    "controlId": "DS-HDR-01",
+    "phase": "before_consent",
+    "status": "observed",
+    "outcome": "observed",
+    "causeCode": null,
+    "observedAt": "2026-12-25T20:49:11.745Z",
+    "evidenceRefs": [
+     "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+     "47f8e4f3-38cb-54a5-aa94-616a44a9247e"
+    ]
+   },
+   {
+    "policyVersion": "public-audit-deterministic-observation-v1",
+    "observationRef": "73885e53-1d74-5e97-beda-f19d8e745fd6",
+    "controlId": "DS-HDR-01",
+    "phase": "rejected",
+    "status": "unknown",
+    "outcome": "inconclusive",
+    "causeCode": "capture_observation_incomplete",
+    "observedAt": null,
+    "evidenceRefs": []
+   },
+   {
+    "policyVersion": "public-audit-deterministic-observation-v1",
+    "observationRef": "fc95d447-aec6-52d2-b7f7-a4ef80cb20bf",
+    "controlId": "DS-HDR-01",
+    "phase": "accepted",
+    "status": "unknown",
+    "outcome": "inconclusive",
+    "causeCode": "accept_withdraw_not_executed_in_version",
+    "observedAt": null,
+    "evidenceRefs": []
+   },
+   {
+    "policyVersion": "public-audit-deterministic-observation-v1",
+    "observationRef": "1c550678-3429-556d-beea-34294878da6f",
+    "controlId": "DS-HDR-01",
+    "phase": "withdrawn",
+    "status": "unknown",
+    "outcome": "inconclusive",
+    "causeCode": "accept_withdraw_not_executed_in_version",
+    "observedAt": null,
+    "evidenceRefs": []
+   }
+  ],
+  "evidence": [
+   {
+    "evidenceRef": "1244b0ce-c938-5ea2-981a-c9c3540ead92",
+    "kind": "dns",
+    "phase": "before_consent",
+    "observedAt": "2026-12-25T20:49:11.745Z",
+    "branch": "reject",
+    "checkpoint": "initial",
+    "hostname": "desarrolloseguro.org",
+    "status": "resolved",
+    "aRecordCount": 1,
+    "aaaaRecordCount": 0,
+    "addressClass": "all_public",
+    "authorization": "authorized"
+   },
+   {
+    "evidenceRef": "8a3672ef-38d9-53dc-bc68-c3d8ac98d46b",
+    "kind": "tls",
+    "phase": "before_consent",
+    "observedAt": "2026-12-25T20:49:11.745Z",
+    "branch": "reject",
+    "checkpoint": "initial",
+    "hostname": "desarrolloseguro.org",
+    "protocol": "TLSv1.3",
+    "certificate": "valid",
+    "hostnameMatch": "match",
+    "tls10Accepted": false,
+    "tls11Accepted": false
+   },
+   {
+    "evidenceRef": "b5e04d07-70d3-5e3b-bb9f-90cb38ac3c89",
+    "kind": "http",
+    "phase": "before_consent",
+    "observedAt": "2026-12-25T20:49:11.745Z",
+    "branch": "reject",
+    "checkpoint": "initial",
+    "hostname": "desarrolloseguro.org",
+    "documentSequence": 1,
+    "requestSequence": 1,
+    "scheme": "https",
+    "resourceType": "document",
+    "responseOutcome": "completed",
+    "statusCode": 200,
+    "transition": "initial",
+    "redirectSourceSequence": null,
+    "toHostname": null,
+    "toScheme": null,
+    "initiator": null
+   },
+   {
+    "evidenceRef": "d3111ae3-0fc1-54ce-b6e2-1653f6648727",
+    "kind": "headers",
+    "phase": "before_consent",
+    "observedAt": "2026-12-25T20:49:11.745Z",
+    "branch": "reject",
+    "checkpoint": "initial",
+    "hostname": "desarrolloseguro.org",
+    "requestSequence": 1,
+    "statusCode": 200,
+    "hsts": true,
+    "nosniff": true,
+    "frameProtection": true,
+    "referrerPolicy": true,
+    "csp": true,
+    "hstsPresent": true,
+    "referrerPolicyPresent": true,
+    "cspPresent": true,
+    "cspDirectives": "default-src,base-uri,object-src,frame-ancestors,form-action,img-src,style-src,script-src,connect-src"
+   },
+   {
+    "evidenceRef": "703350e5-16cb-5f50-8808-73da0587e3f0",
+    "kind": "dns",
+    "phase": "before_consent",
+    "observedAt": "2026-12-25T20:49:11.745Z",
+    "branch": "accept_withdraw",
+    "checkpoint": "initial",
+    "hostname": "desarrolloseguro.org",
+    "status": "resolved",
+    "aRecordCount": 1,
+    "aaaaRecordCount": 0,
+    "addressClass": "all_public",
+    "authorization": "authorized"
+   },
+   {
+    "evidenceRef": "bfbf92dd-b6ed-51e4-b070-2af575bd8ea7",
+    "kind": "tls",
+    "phase": "before_consent",
+    "observedAt": "2026-12-25T20:49:11.745Z",
+    "branch": "accept_withdraw",
+    "checkpoint": "initial",
+    "hostname": "desarrolloseguro.org",
+    "protocol": "TLSv1.3",
+    "certificate": "valid",
+    "hostnameMatch": "match",
+    "tls10Accepted": false,
+    "tls11Accepted": false
+   },
+   {
+    "evidenceRef": "8cb5b5cb-3fa3-5640-bba1-4b6cb24c52c1",
+    "kind": "http",
+    "phase": "before_consent",
+    "observedAt": "2026-12-25T20:49:11.745Z",
+    "branch": "accept_withdraw",
+    "checkpoint": "initial",
+    "hostname": "desarrolloseguro.org",
+    "documentSequence": 1,
+    "requestSequence": 1,
+    "scheme": "https",
+    "resourceType": "document",
+    "responseOutcome": "completed",
+    "statusCode": 200,
+    "transition": "initial",
+    "redirectSourceSequence": null,
+    "toHostname": null,
+    "toScheme": null,
+    "initiator": null
+   },
+   {
+    "evidenceRef": "47f8e4f3-38cb-54a5-aa94-616a44a9247e",
+    "kind": "headers",
+    "phase": "before_consent",
+    "observedAt": "2026-12-25T20:49:11.745Z",
+    "branch": "accept_withdraw",
+    "checkpoint": "initial",
+    "hostname": "desarrolloseguro.org",
+    "requestSequence": 1,
+    "statusCode": 200,
+    "hsts": true,
+    "nosniff": true,
+    "frameProtection": true,
+    "referrerPolicy": true,
+    "csp": true,
+    "hstsPresent": true,
+    "referrerPolicyPresent": true,
+    "cspPresent": true,
+    "cspDirectives": "default-src,base-uri,object-src,frame-ancestors,form-action,img-src,style-src,script-src,connect-src"
+   },
+   {
+    "kind": "transport_http_homepage",
+    "evidenceRef": "682d8a42-683a-48e2-a10b-c224a3019fa5",
+    "hostname": "desarrolloseguro.org",
+    "phase": "before_consent",
+    "checkpoint": "initial",
+    "observedAt": "2026-12-25T20:49:11.745Z",
+    "scheme": "http",
+    "statusCode": 308,
+    "redirectsToHttps": true
+   },
+   {
+    "kind": "transport_hsts_policy",
+    "evidenceRef": "4c1eb374-6335-473d-8688-82986cef18f5",
+    "phase": "before_consent",
+    "checkpoint": "initial",
+    "hostname": "desarrolloseguro.org",
+    "observedAt": "2026-12-25T20:49:11.745Z",
+    "state": "active",
+    "maxAgeSeconds": 31536000,
+    "includeSubDomains": true
+   }
+  ]
+ },
+ "modelAdvisories": [],
+ "consentStage": {
+  "status": "not_applicable",
+  "motive": "no_unexempt_cookies_two_loads"
+ },
+ "consentNotice": {
+  "version": 1,
+  "visible": "yes",
+  "appearedAfterMs": 363,
+  "observedMs": 6594,
+  "visibleWithoutScrolling": true,
+  "options": [],
+  "trackingOrder": "no_tracking_cookies",
+  "loadsAgree": true
+ },
+ "performanceMeasurements": [
+  {
+   "evidenceRef": "dcb156ce-9a89-485b-b25a-52e70a920d46",
+   "profile": "mobile",
+   "throttling": "mobile_slow_4g_cpu4x",
+   "observedAt": "2026-12-25T20:50:14.973Z",
+   "scoringVersion": "scan-performance-v1",
+   "status": "measured",
+   "metrics": {
+    "fcpMs": 1504,
+    "lcpMs": 1504,
+    "tbtMs": 119,
+    "cls": 0,
+    "ttfbMs": 188,
+    "transferBytes": 68566
+   },
+   "score": 100
+  },
+  {
+   "evidenceRef": "247b7c15-02d7-41fb-a51a-ff9412661b14",
+   "profile": "desktop",
+   "throttling": "none",
+   "observedAt": "2026-12-25T20:50:20.375Z",
+   "scoringVersion": "scan-performance-v1",
+   "status": "measured",
+   "metrics": {
+    "fcpMs": 416,
+    "lcpMs": 416,
+    "tbtMs": 0,
+    "cls": 0.0001754983509908648,
+    "ttfbMs": 12.5,
+    "transferBytes": 183608
+   },
+   "score": 100
+  }
+ ],
+ "accessibilityMeasurements": [
+  {
+   "measurementVersion": "public-audit-accessibility-measurement-v1",
+   "referenceVersion": "wcag-2.2-a-aa",
+   "profile": "mobile",
+   "status": "measured",
+   "observedAt": "2026-12-25T20:50:25.319Z",
+   "noIssuesPublished": true,
+   "checks": [
+    {
+     "code": "language_not_declared",
+     "state": "no_issue_published",
+     "variant": null,
+     "counts": null
+    },
+    {
+     "code": "page_title_missing",
+     "state": "no_issue_published",
+     "variant": null,
+     "counts": null
+    },
+    {
+     "code": "image_text_alternative_missing",
+     "state": "no_issue_published",
+     "variant": "text_alternative",
+     "counts": null
+    },
+    {
+     "code": "form_field_name_missing",
+     "state": "no_issue_published",
+     "variant": null,
+     "counts": null
+    },
+    {
+     "code": "link_or_button_name_missing",
+     "state": "no_issue_published",
+     "variant": null,
+     "counts": null
+    },
+    {
+     "code": "viewport_zoom_restricted",
+     "state": "no_issue_published",
+     "variant": null,
+     "counts": null
+    }
+   ]
+  },
+  {
+   "measurementVersion": "public-audit-accessibility-measurement-v1",
+   "referenceVersion": "wcag-2.2-a-aa",
+   "profile": "desktop",
+   "status": "measured",
+   "observedAt": "2026-12-25T20:50:26.466Z",
+   "noIssuesPublished": true,
+   "checks": [
+    {
+     "code": "language_not_declared",
+     "state": "no_issue_published",
+     "variant": null,
+     "counts": null
+    },
+    {
+     "code": "page_title_missing",
+     "state": "no_issue_published",
+     "variant": null,
+     "counts": null
+    },
+    {
+     "code": "image_text_alternative_missing",
+     "state": "no_issue_published",
+     "variant": "text_alternative",
+     "counts": null
+    },
+    {
+     "code": "form_field_name_missing",
+     "state": "no_issue_published",
+     "variant": null,
+     "counts": null
+    },
+    {
+     "code": "link_or_button_name_missing",
+     "state": "no_issue_published",
+     "variant": null,
+     "counts": null
+    },
+    {
+     "code": "viewport_zoom_restricted",
+     "state": "no_issue_published",
+     "variant": null,
+     "counts": null
+    }
+   ]
+  }
+ ],
+ "transparencyMeasurement": {
+  "measurementVersion": "public-audit-transparency-v1",
+  "observedAt": "2026-12-25T20:49:27.025Z",
+  "signals": [
+   {
+    "code": "TR-A1",
+    "state": "not_detected"
+   },
+   {
+    "code": "TR-A2",
+    "state": "not_detected"
+   },
+   {
+    "code": "TR-A3",
+    "state": "not_applicable"
+   },
+   {
+    "code": "TR-A4",
+    "state": "not_applicable"
+   },
+   {
+    "code": "TR-B1",
+    "state": "not_applicable"
+   },
+   {
+    "code": "TR-B2",
+    "state": "not_applicable"
+   },
+   {
+    "code": "TR-B3",
+    "state": "not_applicable"
+   },
+   {
+    "code": "TR-B4",
+    "state": "not_applicable"
+   },
+   {
+    "code": "TR-B5",
+    "state": "not_applicable"
+   },
+   {
+    "code": "TR-B6",
+    "state": "not_applicable"
+   },
+   {
+    "code": "TR-C1",
+    "state": "not_applicable"
+   },
+   {
+    "code": "TR-C2",
+    "state": "not_applicable"
+   },
+   {
+    "code": "TR-D1",
+    "state": "not_measured"
+   },
+   {
+    "code": "TR-D2",
+    "state": "not_measured"
+   }
+  ],
+  "declaration": null
+ },
+ "securityDimension": {
+  "policyVersion": "public-audit-security-dimension-v1",
+  "evaluation": "scored",
+  "score": 100,
+  "measured": 5,
+  "applicable": 5
+ }
+}
