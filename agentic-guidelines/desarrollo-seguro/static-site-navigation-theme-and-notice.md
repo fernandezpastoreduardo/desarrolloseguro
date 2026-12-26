@@ -73,7 +73,7 @@ del uso exclusivo de cookies propias técnicas o de preferencias.
   redacción aplicada es: «Solo usamos cookies propias técnicas: una recuerda el
   tema que eliges (claro u oscuro) y otra que ya viste este aviso. No usamos
   cookies de terceros, publicidad ni analítica. No guardan datos sensibles y no
-  vendemos datos personales.» Debe coincidir con la política de privacidad
+  vendemos datos personales. Responsable: Eduardo Fernández Pastor (contacto@desarrolloseguro.org).» Debe coincidir con la política de privacidad
   publicada.
 - El diálogo conserva accesibilidad de nombre, descripción, foco inicial,
   cierre por el botón y comportamiento de teclado, sin pedir consentimiento

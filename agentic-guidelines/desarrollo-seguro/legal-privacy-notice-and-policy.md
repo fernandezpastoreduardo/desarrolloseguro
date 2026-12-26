@@ -74,7 +74,7 @@ despliegue actual; no promete prácticas o garantías que no estén configuradas
 - Contiene el logotipo oficial, el texto «Solo usamos cookies propias técnicas:
   una recuerda el tema que eliges (claro u oscuro) y otra que ya viste este
   aviso. No usamos cookies de terceros, publicidad ni analítica. No guardan
-  datos sensibles y no vendemos datos personales.», enlace directo a la política
+  datos sensibles y no vendemos datos personales. Responsable: Eduardo Fernández Pastor (contacto@desarrolloseguro.org).», enlace directo a la política
   y el botón «Entendido».
 - El cambio de tema se persiste solo tras una elección explícita y solo en las
   páginas estáticas. El tema inicial es claro y no crea una cookie. La cookie

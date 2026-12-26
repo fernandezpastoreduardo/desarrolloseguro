@@ -49,7 +49,7 @@ con valor `1`. Muestra el logo, el enlace a la política y el botón
 > Solo usamos cookies propias técnicas: una recuerda el tema que eliges (claro
 > u oscuro) y otra que ya viste este aviso. No usamos cookies de terceros,
 > publicidad ni analítica. No guardan datos sensibles y no vendemos datos
-> personales.
+> personales. Responsable: Eduardo Fernández Pastor (contacto@desarrolloseguro.org).
 
 Solo «Entendido» crea esa cookie: `Max-Age=31536000` (un año), `Path=/`,
 `SameSite=Lax` y `Secure` cuando la página se sirve por HTTPS. El aviso y su

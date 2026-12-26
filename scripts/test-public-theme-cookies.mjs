@@ -5,7 +5,7 @@ import { runInNewContext } from "node:vm";
 const ONE_YEAR_IN_SECONDS = 60 * 60 * 24 * 365;
 const THEME_COOKIE = "ds-theme";
 const NOTICE_COOKIE = "ds-first-entry-notice-dismissed";
-const NOTICE_COPY = "Solo usamos cookies propias técnicas: una recuerda el tema que eliges (claro u oscuro) y otra que ya viste este aviso. No usamos cookies de terceros, publicidad ni analítica. No guardan datos sensibles y no vendemos datos personales.";
+const NOTICE_COPY = "Solo usamos cookies propias técnicas: una recuerda el tema que eliges (claro u oscuro) y otra que ya viste este aviso. No usamos cookies de terceros, publicidad ni analítica. No guardan datos sensibles y no vendemos datos personales. Responsable: Eduardo Fernández Pastor (contacto@desarrolloseguro.org).";
 const staticPages = [
   "desarrollo-seguro/index.html",
   "desarrollo-seguro/actualidad.html",
