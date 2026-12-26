@@ -31,7 +31,7 @@ export type RequestContentInput = {
 };
 
 export type RequestContent = Pick<PublicAuditBeforeChoiceConnectionRowV1,
-  "identifiers" | "data" | "contentStatus" | "measurement" | "measurementProvider"> & {
+  "identifiers" | "data" | "contentStatus" | "measurement" | "measurementProvider" | "otherMeasurementProviders"> & {
   /** Nombres de los campos que identifican y huellas de sus valores; nunca los valores. */
   trace: { fields: string[]; values: [PublicAuditConnectionIdentifierV1, string][] };
 };
@@ -75,7 +75,7 @@ export function readRequestContent(input: RequestContentInput): RequestContent {
   const names = new Set<string>();
   const values = new Map<string, [PublicAuditConnectionIdentifierV1, string]>();
   let measurement: RequestContent["measurement"];
-  let measurementProvider: string | undefined;
+  const measurementProviders = new Set<string>();
   const appId = namesAnApplication(url);
   const found = (kind: PublicAuditConnectionIdentifierV1, name: string, value: string): void => {
     identifiers.add(kind);
@@ -91,10 +91,9 @@ export function readRequestContent(input: RequestContentInput): RequestContent {
       ? undefined : IDENTIFIER_NAMES.get(key);
     if (long && byName !== undefined) found(byName, name, trimmed);
     if (long && input.storedValues.has(trimmed) && looksLikeIdentifierValue(trimmed)) found("stored_value", name, trimmed);
-    if (measurement === undefined) {
-      measurement = input.measurementValues?.get(trimmed);
-      measurementProvider = input.measurementProviders?.get(trimmed);
-    }
+    measurement ??= input.measurementValues?.get(trimmed);
+    const provider = input.measurementProviders?.get(trimmed);
+    if (provider !== undefined) measurementProviders.add(provider);
     const kind = DATA_NAMES.get(key);
     if (kind !== undefined && trimmed !== "") data.add(kind);
   }
@@ -110,12 +109,14 @@ export function readRequestContent(input: RequestContentInput): RequestContent {
   const added = fields.length > 0 || cookies.length > 0;
   // Envío de Matomo sin identificador ni almacenamiento asociado: medición anónima, que no resta (dictamen 53, punto 9).
   const anonymous = identifiers.size === 0 && isMatomoEnvelope(fields) && input.hasMeasurementStorage !== true;
+  const [first, ...others] = measurementProviders;
   return {
     identifiers: PUBLIC_AUDIT_CONNECTION_IDENTIFIERS_V1.filter((kind) => identifiers.has(kind)),
     data: PUBLIC_AUDIT_CONNECTION_DATA_V1.filter((kind) => data.has(kind)),
     contentStatus: unread ? "not_decoded" : added ? "decoded" : "none",
     ...(measurement !== undefined ? { measurement } : anonymous ? { measurement: "anonymous" as const } : {}),
-    ...(measurementProvider === undefined ? {} : { measurementProvider }),
+    ...(first === undefined ? {} : { measurementProvider: first }),
+    ...(others.length === 0 ? {} : { otherMeasurementProviders: others.slice(0, 8) }),
     trace: { fields: [...names].sort(), values: [...values.values()] },
   };
 }

@@ -107,10 +107,18 @@ export function beforeChoiceVerdictsV1(
   const unresolved = stored.some((keys) => keys.size > 0) ||
     loads.some(({ recaptcha }) => recaptcha !== undefined && recaptcha.protectedAction !== "present");
 
+  // Deja de restar solo si P1 ya puntúa todo lo que viaja: la clave o cada uno de sus proveedores.
+  const alreadyCounted = (key: string): boolean => {
+    const providers = [...providersSentTo(loads, key)];
+    return covered.has(key) || providers.length > 0 && providers.every((id) => covered.has(id));
+  };
+  const unsettled = sent.some((keys) => keys.size > 0) || loads.some(({ rows }) => rows.some((row) => {
+    const found = classifyBeforeChoiceConnectionV1(row, row.purpose);
+    return found.kind === "observed_fact" && found.reason === "unvarying_identifier";
+  }));
   const P6: PublicAuditBeforeChoiceVerdictV1 = accreditedSent.length > 0
-    ? { status: "failed", deduction: accreditedSent.every((key) =>
-      covered.has(key) || [...providersSentTo(loads, key)].some((id) => covered.has(id))) ? 0 : DEDUCTION }
-    : { status: sent.some((keys) => keys.size > 0) ? "not_evaluated" : "not_applicable", deduction: 0 };
+    ? { status: "failed", deduction: accreditedSent.every(alreadyCounted) ? 0 : DEDUCTION }
+    : { status: unsettled ? "not_evaluated" : "not_applicable", deduction: 0 };
   // La cookie cuyo valor ya cuenta como envío no vuelve a restar como guardada.
   const sentProviders = new Set(accreditedSent.flatMap((key) => [...providersSentTo(loads, key)]));
   const newStored = accreditedStored.some((key) =>
@@ -127,7 +135,7 @@ function withoutEvidence(verdict: PublicAuditBeforeChoiceVerdictV1): PublicAudit
 
 /**
  * reCAPTCHA que resta (dictamen 53, punto 5): carga pasiva, guarda o envía un identificador y no hay en la vista
- * ninguna acción que proteger.
+ * ningún formulario ni campo que proteger.
  */
 export function isUnprotectedRecaptchaV1({ rows, recaptcha }: PublicAuditBeforeChoiceLoadV1): boolean {
   return recaptcha?.protectedAction === "absent" && (recaptcha.persistentCookie || recaptcha.storedIdentifier === true ||
@@ -137,7 +145,7 @@ export function isUnprotectedRecaptchaV1({ rows, recaptcha }: PublicAuditBeforeC
 function providersSentTo(loads: readonly PublicAuditBeforeChoiceLoadV1[], key: string): ReadonlySet<string> {
   return new Set(loads.flatMap(({ rows }) => rows)
     .filter((row) => beforeChoiceKeyV1(row) === key && row.measurementProvider !== undefined)
-    .map((row) => row.measurementProvider!));
+    .flatMap((row) => [row.measurementProvider!, ...row.otherMeasurementProviders ?? []]));
 }
 
 /** Claves con hallazgo (a) en una carga. */

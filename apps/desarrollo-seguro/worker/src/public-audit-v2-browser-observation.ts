@@ -1,7 +1,7 @@
 import { ClarityEvidenceRecorder } from "./public-audit-v2-clarity-evidence.js";
 import type { PublicAuditV2NoticeProbe } from "./public-audit-v2-notice-probe-types.js";
 import { chromium, type Browser, type BrowserContext, type Page, type Request } from "playwright";
-import { isThirdPartyPrivacyHost } from "@desarrolloseguro/core";
+import { isThirdPartyPrivacyHost, recognizedNonNecessaryProviderIdForRecognitionV1 } from "@desarrolloseguro/core";
 import { PrivacyBrowserRequestGate } from "./privacy-browser-request-gate.js";
 import { CookielessAuxStages, auxProbeBudgetMs } from "./public-audit-v2-cookieless-aux-budget.js";
 import { COOKIELESS_REPEAT_BUDGET_MS } from "./public-audit-v2-cookieless-repeat.js";
@@ -59,7 +59,8 @@ import { captureLunaVisionLoadV1, type LunaVisionLoadCaptureResultV1 } from "./p
 import type { LunaVisionCapturePortV1 } from "./public-audit-luna-vision-capture-port-v1.js";
 import { playwrightLunaVisionCapturePort } from "./public-audit-luna-vision-capture-playwright-v1.js";
 import { captureVisualEvidence, visualEvidenceWanted } from "./public-audit-v2-visual-evidence-capture.js";
-import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
+import { createDefaultPublicAuditTrackerCatalogV2, hostRecognition } from "./public-audit-v2-tracker-recognition-annotator.js";
+import type { PublicAuditV2AfterRejectMeasurement } from "./public-audit-v2-cookieless-after-reject.js";
 import type { PublicAuditV2BrowserPhaseEvent } from "./public-audit-v2-browser-progress-line.js";
 
 export { hasIdentifierParam } from "./public-audit-v2-browser-urls.js";
@@ -191,7 +192,7 @@ export type PublicAuditV2AfterObserveContext = {
    * Medición sin cookies tras rechazar (prueba «almacenado»). Solo existe si la observación pidió la medición sin cookies.
    * Pausa el tracker durante su recarga: sus peticiones no entran en las listas de la observación.
    */
-  measureCookielessAfterReject?: () => Promise<PublicAuditV2CookielessIdentifier>;
+  measureCookielessAfterReject?: () => Promise<PublicAuditV2AfterRejectMeasurement>;
   /**
    * Lectura del panel de opciones LI tras el rechazo (F1). Solo existe si la observación pidió las opciones LI. Nunca lanza.
    */
@@ -536,6 +537,11 @@ export async function observePublicAuditV2BeforeChoice(
     }
     // Paso posterior opcional (p. ej. rechazo del consentimiento). Sin callback, la salida no cambia.
     if (options.afterObserve) options.onPhase?.({ stage: "consent", code: "started" });
+    const attemptCatalog = options.cookieless?.catalog;
+    if (options.afterObserve && attemptCatalog !== undefined) {
+      tracker.keepBlockedAttempts((hostname) =>
+        recognizedNonNecessaryProviderIdForRecognitionV1(hostRecognition(hostname, attemptCatalog)) !== null);
+    }
     const afterReject = options.afterObserve
       ? await options.afterObserve({
           page,
@@ -628,7 +634,7 @@ async function measureCookielessAfterReject(
     budgetMs: number;
     stages: CookielessAuxStages;
   },
-): Promise<PublicAuditV2CookielessIdentifier> {
+): Promise<PublicAuditV2AfterRejectMeasurement> {
   input.tracker.pause();
   input.gate.enterAuxiliaryBudget(input.stages);
   try {
@@ -636,6 +642,9 @@ async function measureCookielessAfterReject(
       page: input.page,
       requestedHostname: input.requestedHostname,
       readStoredValues: () => readStoredIdentifierValues(input.page, input.context),
+      wasBlocked: (request) => input.tracker.wasBlocked(request),
+      readMeasurementValues: async () =>
+        [...measurementValuesOf(await input.context.cookies(input.page.url()), input.requestedHostname).keys()],
       signal: input.signal,
       quietWindowMs: input.quietWindowMs,
       quietMaxWaitMs: input.quietMaxWaitMs,

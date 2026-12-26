@@ -88,9 +88,10 @@ Guarda categorías por carga, ni valores ni cuerpos.
 - **Sin doble resta en Privacidad:** el envío que lleva el valor de una cookie de medición queda ligado a su proveedor:
   P6 no resta si P1 ya puntúa a ese proveedor y P7 no resta por la misma cookie. P5 no resta si P1 ya puntúa a Clarity.
   L1 y L3 son de Cumplimiento legal: se mantienen (dimensiones distintas).
-- **reCAPTCHA:** solo cuentan campos visibles de la vista. Si hay un botón o enlace visible de acceso, alta, contacto,
-  compra, búsqueda o que abre un diálogo, el análisis no lo ha mirado: `unknown`, no resta. La redacción «sin nada que
-  proteger» exige las dos cargas.
+- **reCAPTCHA (decisión del usuario, 2026-12-26):** solo se mira si hay formulario en la vista actual. Los botones o enlaces
+  de contacto, búsqueda o acceso no impiden restar (el formulario que abran es el que debe cargar reCAPTCHA). Con un campo
+  visible no resta; con un formulario o campo oculto o transparente, o un marco ilegible, no resta ni se afirma que no
+  hubiera formulario. Sigue exigiendo las dos cargas, la evidencia guardada y el identificador (dictamen 53, punto 5).
 - **Texto del envío completado:** solo menciona datos de navegación o del dispositivo si se observaron.
 - **Evidencia P6/P7:** nombres de campo, cookie o clave (nunca valores), momento desde la navegación y hora. Van solo al
   registro cifrado; lo publicado no los lleva. Las huellas para comparar las dos cargas viven solo en memoria.
@@ -100,3 +101,15 @@ Guarda categorías por carga, ni valores ni cuerpos.
 - **Medición anónima (dictamen 53, punto 9):** su literal solo con las cuatro condiciones: propia, sin identificadores,
   sin cookies de Matomo y sin envío a terceros.
 - **Valores dentro de JSON guardado:** cuentan sueltos (p. ej. el `userId` de `___nrbi` en `sessionStorage` enviado).
+
+## Correcciones de la segunda revisión (2026-12-26)
+
+Ante la duda no se resta ni se afirma una ausencia.
+
+- **reCAPTCHA, texto.** Si en alguna carga hay un identificador (cookie persistente, almacenado o enviado), no se publica «No se observó que guardara ni enviara un identificador»; se dice que se observó y que no se pudo confirmar en las dos cargas que no hubiera nada que proteger.
+- **Identificador que no cambia.** Si ningún valor de una petición varía entre las dos cargas limpias, la fila lleva `unvarying` y no es hallazgo: es un hecho observado y P6 queda «no evaluado», no «no aplica». Los identificadores de aplicación (Google Sign-In, Maps) siguen sin contar.
+- **reCAPTCHA, ausencia de formulario.** «Nada que proteger» exige que ningún marco legible tenga formularios ni campos
+  (visibles u ocultos, salvo `type=hidden` y el de reCAPTCHA) y que no haya marcos ilegibles.
+- **Dos cookies en una petición propia.** La fila anota todos los proveedores cuyo valor viaja (`measurementProvider` y `otherMeasurementProviders`): ninguno vuelve a restar como guardado. P6 solo deja de restar si P1 ya puntúa a todos.
+- **Proveedor del catálogo sin finalidad no necesaria.** No se le llama «no identificado por nuestro catálogo».
+- **Muestra de Clarity.** No se guarda el título. De la ruta solo se conservan segmentos de una lista cerrada de palabras genéricas; el resto es `recortado`.

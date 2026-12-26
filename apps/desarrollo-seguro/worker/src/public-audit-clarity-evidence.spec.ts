@@ -26,7 +26,7 @@ describe("evidencia del intento de envío a Clarity (dictamen 49 §4)", () => {
       fieldNames: ["a", "dimension.PageTitle", "dimension.UserAgent", "e", "e.duration", "e.end", "e.pageNum", "e.platform",
         "e.projectId", "e.sequence", "e.sessionId", "e.start", "e.upload", "e.url", "e.userId", "e.version", "p"],
       ids: { user: short(USER), session: short(SESSION) },
-      sample: { pageUrl: "https://example.org/area", title: "Título de prueba", userAgent: "Agente de prueba",
+      sample: { pageUrl: "https://example.org/area", title: null, userAgent: "Agente de prueba",
         eventTypes: [1, 5] },
       clarityVersion: "0.7.0",
     });
@@ -64,17 +64,18 @@ describe("muestra sin correos ni códigos", () => {
     })),
   }).sample!;
 
-  it("recorta correos y códigos de la ruta y del título", () => {
-    const sample = sampleOf("https://example.org/alta/ana.perez%40example.org/reset/9f8a7b6c5d4e3f2a1b0c9d8e",
-      "Cuenta de ana.perez@example.org · eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.sig12345");
+  it("no guarda el título ni un segmento de ruta que no sea claramente genérico", () => {
+    const sample = sampleOf("https://example.org/cliente/12345678Z/612345678/ana-perez/ES9121000418450200051332",
+      "Ana Pérez · 12345678Z · 612 345 678");
 
-    expect(sample.pageUrl).toBe("https://example.org/alta/recortado/reset/recortado");
-    expect(sample.title).toBe("Cuenta de [recortado] · [recortado]");
+    expect(sample.pageUrl).toBe("https://example.org/cliente/recortado/recortado/recortado/recortado");
+    expect(sample.title).toBeNull();
+    expect(JSON.stringify(sample)).not.toMatch(/Ana|ana-perez|12345678|612345678|ES91/u);
   });
 
-  it("no toca una ruta ni un título corrientes", () => {
-    const sample = sampleOf("https://example.org/blog/guia-de-cookies-2026", "Guía de cookies 2026");
+  it("conserva los segmentos genéricos", () => {
+    const sample = sampleOf("https://example.org/es/productos/contacto/", "Productos");
 
-    expect(sample).toMatchObject({ pageUrl: "https://example.org/blog/guia-de-cookies-2026", title: "Guía de cookies 2026" });
+    expect(sample.pageUrl).toBe("https://example.org/es/productos/contacto/");
   });
 });

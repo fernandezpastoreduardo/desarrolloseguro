@@ -30,6 +30,10 @@ export type PublicAuditBeforeChoiceConnectionRowV1 = {
   readonly service?: "recaptcha";
   /** Proveedor de la cookie de medición cuyo valor viaja: el mismo hecho no vuelve a restar por tenerla guardada. */
   readonly measurementProvider?: string;
+  /** Los demás proveedores cuyas cookies de medición viajan en la misma petición. */
+  readonly otherMeasurementProviders?: readonly string[];
+  /** Ningún valor identificador cambia entre las dos cargas limpias: no se puede afirmar que identifique al visitante. */
+  readonly unvarying?: true;
   /** Solo entre la observación y el informe: se quita antes de publicar y va al registro cifrado. */
   readonly trace?: PublicAuditConnectionTraceV1;
 };
@@ -49,7 +53,8 @@ export type PublicAuditConnectionClassV1 =
   | { readonly kind: "finding_a" }
   | {
     readonly kind: "observed_fact";
-    readonly reason: "purpose_undetermined" | "own_host_identifier" | "content_not_decoded" | "antifraud_service" | "data_without_identifier";
+    readonly reason: | "purpose_undetermined" | "own_host_identifier" | "content_not_decoded" | "antifraud_service" | "data_without_identifier"
+      | "unvarying_identifier";
   }
   | { readonly kind: "resource_without_added_data" };
 
@@ -60,7 +65,9 @@ export function classifyBeforeChoiceConnectionV1(
   if (row.service === "recaptcha" && row.identifiers.length > 0) return { kind: "observed_fact", reason: "antifraud_service" };
   if (row.identifiers.length > 0) {
     // En el propio host la finalidad del dominio no dice nada: solo cuenta la medición acreditada en la petición.
-    if (row.measurement !== undefined && row.measurement !== "anonymous" || (row.party === "third" && purpose !== null)) return { kind: "finding_a" };
+    if (row.measurement !== undefined && row.measurement !== "anonymous" || (row.party === "third" && purpose !== null)) {
+      return row.unvarying === true ? { kind: "observed_fact", reason: "unvarying_identifier" } : { kind: "finding_a" };
+    }
     return { kind: "observed_fact", reason: row.party === "own" ? "own_host_identifier" : "purpose_undetermined" };
   }
   if (row.contentStatus === "not_decoded") return { kind: "observed_fact", reason: "content_not_decoded" };
@@ -92,9 +99,15 @@ export function isPublicAuditBeforeChoiceConnectionRowV1(value: unknown): value 
   const served = Object.hasOwn(row, "service");
   const provided = Object.hasOwn(row, "measurementProvider");
   const traced = Object.hasOwn(row, "trace");
-  return Object.keys(row).length === ROW_KEYS.length + (measured ? 1 : 0) + (served ? 1 : 0) + (provided ? 1 : 0) + (traced ? 1 : 0) && ROW_KEYS.every((key) => Object.hasOwn(row, key)) &&
+  const others = Object.hasOwn(row, "otherMeasurementProviders");
+  const unvarying = Object.hasOwn(row, "unvarying");
+  return Object.keys(row).length === ROW_KEYS.length + (measured ? 1 : 0) + (served ? 1 : 0) + (provided ? 1 : 0) + (traced ? 1 : 0) +
+      (others ? 1 : 0) + (unvarying ? 1 : 0) && ROW_KEYS.every((key) => Object.hasOwn(row, key)) &&
     (!served || row.service === "recaptcha") &&
-    (!provided || typeof row.measurementProvider === "string" && /^[a-z0-9-]{1,64}$/u.test(row.measurementProvider)) &&
+    (!provided || isProviderId(row.measurementProvider)) &&
+    (!others || provided && Array.isArray(row.otherMeasurementProviders) && row.otherMeasurementProviders.length > 0 &&
+      row.otherMeasurementProviders.length <= 8 && row.otherMeasurementProviders.every(isProviderId)) &&
+    (!unvarying || row.unvarying === true) &&
     (!traced || isTrace(row.trace)) &&
     (!measured || oneOf(["analytics", "advertising", "anonymous"], row.measurement)) &&
     typeof row.hostname === "string" && /^[a-z0-9._-]{1,253}$/u.test(row.hostname) &&
@@ -103,6 +116,10 @@ export function isPublicAuditBeforeChoiceConnectionRowV1(value: unknown): value 
     typeof row.resourceType === "string" && /^[a-z]{1,32}$/u.test(row.resourceType) &&
     subset(PUBLIC_AUDIT_CONNECTION_IDENTIFIERS_V1, row.identifiers) && subset(PUBLIC_AUDIT_CONNECTION_DATA_V1, row.data) &&
     Number.isSafeInteger(row.requests) && (row.requests as number) > 0;
+}
+
+function isProviderId(value: unknown): boolean {
+  return typeof value === "string" && /^[a-z0-9-]{1,64}$/u.test(value);
 }
 
 function oneOf(allowed: readonly string[], value: unknown): boolean {

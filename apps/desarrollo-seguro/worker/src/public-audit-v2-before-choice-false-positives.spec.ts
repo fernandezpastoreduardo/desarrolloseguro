@@ -11,9 +11,9 @@ const { classifier } = createDefaultPublicAuditTrackerCatalogV2();
 const GA = { providerId: "google-analytics", provider: "Google Analytics", purpose: "analytics" as const };
 
 type Sent = { url: string; body?: string; cookie?: string };
-type Load = { sent: Sent[]; storedValues?: string[]; measurement?: string[]; stored?: unknown[] };
+type Load = { sent: Sent[]; storedValues?: string[]; measurement?: string[]; providers?: string[]; stored?: unknown[] };
 
-async function observe({ sent, storedValues = [], measurement = [], stored = [] }: Load) {
+async function observe({ sent, storedValues = [], measurement = [], providers = [], stored = [] }: Load) {
   const handlers: Record<string, (value: unknown) => void> = {};
   const page = { on: (event: string, handler: (value: unknown) => void) => { handlers[event] = handler; } } as unknown as Page;
   const ledger = new BeforeChoiceConnectionLedger("sitio.example.org");
@@ -30,7 +30,7 @@ async function observe({ sent, storedValues = [], measurement = [], stored = [] 
   }
   const connections = await ledger.snapshot(new Set(storedValues),
     new Map(measurement.map((value) => [value, "analytics" as const])),
-    new Map(measurement.map((value) => [value, "google-analytics"])));
+    new Map(measurement.map((value, index) => [value, providers[index] ?? "google-analytics"])));
   return { status: "observed", beforeChoiceConnections: connections, beforeChoiceStored: { stored } } as unknown as
     PublicAuditV2BrowserObservation;
 }
@@ -120,5 +120,54 @@ describe("lo publicado y el registro", () => {
 
     expect(JSON.stringify(published)).not.toContain("trace");
     expect(JSON.stringify(published)).not.toContain(visitor(1));
+  });
+});
+
+describe("identificador que no cambia entre las dos cargas limpias", () => {
+  const collect = (value: string) => ({ url: `https://www.google-analytics.com/g/collect?cid=${value}` });
+
+  it("una huella estable hacia un proveedor con finalidad no resta, pero no queda como «no aplica»", async () => {
+    const result = await verdicts(() => ({ sent: [collect("fp_9a8b7c6d5e4f3a2b")] }));
+
+    expect(result.P6).toEqual({ status: "not_evaluated", deduction: 0 });
+  });
+
+  it("el identificador de aplicación de Google sigue fuera: no aplica", async () => {
+    const result = await verdicts(() => ({ sent: [{
+      url: "https://accounts.google.com/gsi/status?client_id=407408718192-abc123def456.apps.googleusercontent.com" }] }));
+
+    expect(result.P6).toEqual({ status: "not_applicable", deduction: 0 });
+  });
+});
+
+describe("una petición propia con dos cookies de medición", () => {
+  const BOTH = [GA, { providerId: "meta-pixel", provider: "Meta", purpose: "advertising" as const }];
+  const ga = (visit: 1 | 2) => visitor(visit);
+  const fbp = (visit: 1 | 2) => `fb.1.170000000000${visit}.98765432${visit}`;
+  const own = (visit: 1 | 2, stored: unknown[]) => {
+    const value = `https://sitio.example.org/t?cid=${ga(visit)}&_fbp=${fbp(visit)}`;
+    return {
+      sent: [{ url: value }], storedValues: [ga(visit), fbp(visit)], stored,
+      measurement: [ga(visit), fbp(visit)], providers: ["google-analytics", "meta-pixel"],
+    };
+  };
+
+  it("resta una vez: ninguna de las dos cookies vuelve a restar como guardada", async () => {
+    const result = await verdicts((visit) => own(visit, BOTH));
+
+    expect([result.P6.deduction, result.P7.deduction]).toEqual([50, 0]);
+  });
+
+  it("si P1 solo puntúa a uno de los dos, el otro sigue restando en P6", async () => {
+    const result = await verdicts((visit) => own(visit, BOTH), ["google-analytics"]);
+
+    expect([result.P6.deduction, result.P7.deduction]).toEqual([50, 0]);
+  });
+
+  it("una cookie de otro proveedor que no viaja sí resta como guardada", async () => {
+    const other = { providerId: "hotjar", provider: "Hotjar", purpose: "analytics" as const };
+    const result = await verdicts((visit) => own(visit, [...BOTH, other]));
+
+    expect([result.P6.deduction, result.P7.deduction]).toEqual([50, 50]);
   });
 });

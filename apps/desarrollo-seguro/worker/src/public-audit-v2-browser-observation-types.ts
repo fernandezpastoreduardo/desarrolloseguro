@@ -232,6 +232,10 @@ export type PublicAuditV2AfterReject =
        */
       cookielessIdentifier?: PublicAuditV2CookielessIdentifier;
       /**
+       * Proveedores vistos tras rechazar solo por un intento bloqueado. Sin confirmar en otra carga no se publican.
+       */
+      cookielessAttemptedProviders?: string[];
+      /**
        * Solo si se pidieron las opciones de interés legítimo: lectura del panel visible tras el rechazo (F1). Se mide y se
        * valida, pero no se publica: no hay texto aprobado para esta fase.
        */

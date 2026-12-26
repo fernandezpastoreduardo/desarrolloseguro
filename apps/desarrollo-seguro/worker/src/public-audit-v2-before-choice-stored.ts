@@ -27,10 +27,6 @@ export type PublicAuditV2BeforeChoiceStoredTrace = {
 };
 
 const MAX_STORAGE_KEYS = 200;
-/** Acciones que un formulario o una ventana sin abrir podrían proteger. */
-const ACTION_WORDS = "acceder|acceso|iniciar sesi|inicia sesi|entrar|log ?in|sign ?in|sign ?up|regist|crear (?:una )?cuenta|" +
-  "\\balta\\b|alta de|suscr|subscri|contact|coment|comprar|pagar|reserv|presupuesto|buscar|search|mi cuenta|my account";
-
 type CookieFact = { name: string; domain: string; value: string; expires: number };
 
 export async function readBeforeChoiceStored(input: {
@@ -98,8 +94,10 @@ async function persistentKeysIn(page: Page): Promise<{ key: string; hostname: st
 }
 
 /**
- * Qué hay que proteger en la vista: campos visibles (dentro o fuera de `<form>`), en todos los marcos visibles. Un
- * botón o enlace visible de acceso, alta, contacto, compra, búsqueda o que abre un diálogo no se ha mirado: `unknown`.
+ * Qué hay que proteger en la vista actual: `present` con un campo visible (dentro o fuera de `<form>`); `unknown` con un
+ * formulario o campo no visible o un marco que no se deja leer; `absent` solo sin formularios ni campos en ningún marco.
+ * Los botones y enlaces no cuentan: el formulario que abran es el que debe cargar reCAPTCHA (decisión del usuario,
+ * 2026-12-26).
  */
 async function protectedActionIn(page: Page): Promise<"present" | "absent" | "unknown"> {
   let unknown = false;
@@ -107,8 +105,8 @@ async function protectedActionIn(page: Page): Promise<"present" | "absent" | "un
     // El propio marco de reCAPTCHA no es algo que proteger.
     if (/\/recaptcha\//u.test(frame.url())) continue;
     try {
-      if (frame !== page.mainFrame() && !(await (await frame.frameElement()).isVisible())) continue;
-      const found = await frame.evaluate((actionWords) => {
+      const shown = frame === page.mainFrame() || await (await frame.frameElement()).isVisible();
+      const found = await frame.evaluate(() => {
         const fields = "input:not([type=hidden]):not([type=button]):not([type=submit]):not([type=reset]), " +
           "textarea:not(.g-recaptcha-response), select, [contenteditable=''], [contenteditable='true']";
         const visible = (element: Element): boolean => {
@@ -116,25 +114,21 @@ async function protectedActionIn(page: Page): Promise<"present" | "absent" | "un
           const box = element.getBoundingClientRect();
           return box.width > 1 && box.height > 1 && box.right + window.scrollX > 0 && box.bottom + window.scrollY > 0;
         };
-        const action = new RegExp(actionWords, "iu");
         let unexplored = false;
         const roots: (Document | ShadowRoot)[] = [document];
         for (let index = 0; index < roots.length; index += 1) {
-          if ([...roots[index]!.querySelectorAll(fields)].some(visible)) return "present";
-          for (const element of roots[index]!.querySelectorAll("button, a, [role=button], input[type=button], input[type=submit]")) {
-            if (!visible(element)) continue;
-            const label = `${element.textContent ?? ""} ${element.getAttribute("aria-label") ?? ""} ` +
-              `${element.getAttribute("value") ?? ""} ${element.getAttribute("href") ?? ""}`;
-            unexplored ||= action.test(label) || element.matches("[aria-haspopup=dialog], [data-toggle=modal], [data-bs-toggle=modal]");
-          }
+          const inputs = [...roots[index]!.querySelectorAll(fields)];
+          if (inputs.some(visible)) return "present";
+          unexplored ||= inputs.length > 0 || roots[index]!.querySelector("form") !== null;
           for (const element of roots[index]!.querySelectorAll("*")) {
             if (element.shadowRoot !== null) roots.push(element.shadowRoot);
           }
         }
         return unexplored ? "unknown" : "absent";
-      }, ACTION_WORDS);
-      if (found === "present") return "present";
-      unknown ||= found === "unknown";
+      });
+      if (found === "present" && shown) return "present";
+      // En un marco oculto no se sabe si lo que hay se llega a mostrar.
+      unknown ||= found !== "absent";
     } catch {
       // Marco que no se pudo leer: no se afirma la ausencia.
       unknown = true;

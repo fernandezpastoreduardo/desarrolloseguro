@@ -15,6 +15,7 @@ import { beforeChoiceOfLoads, beforeChoiceTracesOfLoads } from "./public-audit-v
 import { clarityBeforeChoiceOfLoads } from "./public-audit-v2-clarity-loads.js";
 import { markPublicAuditV2TransparencyWithoutMechanism } from "./public-audit-v2-transparency-reading.js";
 import { randomUUID } from "node:crypto";
+import { parsePublicAuditIdentifierTransmissionV1 } from "@desarrolloseguro/core";
 import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
 import { consentNoticeOrderDiscordantBefore, publishConsentNotice } from "./public-audit-v2-consent-notice-publication.js";
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
@@ -197,18 +198,28 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
         const consent = dependencies.consentStage === true ? await observeConsentStage(dependencies, claim, signal, browser.choiceReading?.buttonLabel ?? undefined, browser.rejectControlLocated === true) : undefined;
         // REJ2: segunda carga limpia, solo si la primera acredita persistencia de rastreo tras la elección.
         const clicks = browser.click === undefined ? [] : [publishedConsentClickOf(browser.click, 1)];
+        let secondReading: Promise<PublicAuditV2AfterReject | undefined> | undefined;
+        const loadRejectionAgain = () => (secondReading ??= observeAfterRejectAgain(dependencies, claim, signal));
         const consentChoice = publishableConsentChoice(
           await observeConsentChoice(
-            dependencies, claim, signal, browser.choiceReading, consent?.policyStatesButtonExcludesAll === true,
-            (click) => clicks.push(publishedConsentClickOf(click, 2))),
+            claim, dependencies, browser.choiceReading, consent?.policyStatesButtonExcludesAll === true,
+            async () => {
+              const afterReject = await loadRejectionAgain();
+              const click = clickOf(afterReject);
+              if (click !== undefined) clicks.push(publishedConsentClickOf(click, 2));
+              return afterReject;
+            }),
           consent?.consentNotice);
+        // Un proveedor visto solo por un intento bloqueado exige otra carga que lo confirme.
+        const confirmed = browser.attemptedProviders === undefined
+          ? browser.capture : withConfirmedAttempts(browser.capture, browser.attemptedProviders, await loadRejectionAgain());
         // La etapa de rendimiento es independiente: se ejecuta después de la observación y nunca cambia su resultado.
         const performance = await withPerformanceStage(dependencies, claim, signal, createId);
         // La medición de accesibilidad (ACC1) también es independiente: su presupuesto de tiempo nunca cambia el resultado del análisis.
         const accessibility = await withAccessibilityStage(dependencies, claim, signal);
         closeBrowserPhases(progress, live, browser, consent);
         progress.emit("luna_analysis", "unavailable");
-        const withPerformance = performance === undefined ? browser.capture : { ...browser.capture, performanceMeasurements: performance };
+        const withPerformance = performance === undefined ? confirmed : { ...confirmed, performanceMeasurements: performance };
         const measured = accessibility === undefined ? withPerformance : { ...withPerformance, accessibilityMeasurements: accessibility };
         // Sin mecanismo ni cookies no necesarias (etapa de consentimiento), las señales que dependen de él no aplican.
         const capture = measured.transparencyMeasurement !== undefined && consent?.published?.consentStage.status === "not_applicable"
@@ -534,6 +545,8 @@ type BrowserOutcome = {
   choiceReading?: PublicAuditV2ConsentChoiceReading;
   /** Qué se pulsó en la primera carga. */
   click?: PublicAuditV2ClickEvidence;
+  /** Proveedores que tras rechazar solo se vieron por un intento bloqueado: esperan confirmación. */
+  attemptedProviders?: readonly string[];
 };
 
 /** Fases de navegador ya publicadas durante la observación. */
@@ -684,6 +697,8 @@ async function withBrowserObservation(
       capture: { ...measurement.capture, browser, browserAfterReject, ...liCapture }, progressCode: unverified ? "partial" : "completed",
       consentCode: unverified ? "partial" : "completed", lastObservedAt: afterReject.observedAt, rejectControlLocated: true, ...unverified, ...unmeasured,
       ...(unverified ? {} : choiceReading),
+      ...(unverified || dependencies.afterReject !== true || afterReject.cookielessAttemptedProviders === undefined
+        ? {} : { attemptedProviders: afterReject.cookielessAttemptedProviders }),
     };
   }
   // Con `afterReject` pedido, un estado no aplicado (o la ausencia de lectura) queda diagnosticado. No cambia el informe.
@@ -753,27 +768,58 @@ async function observeBrowser(
   return { observation };
 }
 
-/**
- * La segunda carga no aporta evidencia al informe: si falla, se publica que no se leyó y no hay concordancia. El fallo
- * queda descrito en `secondLoad`.
- */
-async function observeConsentChoice(
+/** Otra carga limpia con su propio clic; `undefined` si no se observó. */
+async function observeAfterRejectAgain(
   dependencies: PublicAuditV2BrowserProcessorDependencies,
   claim: PublicAuditProcessorClaimV2,
   signal: AbortSignal,
+): Promise<PublicAuditV2AfterReject | undefined> {
+  const attempt = await observeBrowser(dependencies, claim.targetUrl, signal, () => undefined, claim.jobId);
+  return "observation" in attempt && attempt.observation.status === "observed" ? attempt.observation.afterReject : undefined;
+}
+
+/**
+ * La segunda carga no aporta evidencia propia al informe: si falla, se publica que no se leyó y no hay concordancia. El
+ * fallo queda descrito en `secondLoad`.
+ */
+async function observeConsentChoice(
+  claim: PublicAuditProcessorClaimV2,
+  dependencies: PublicAuditV2BrowserProcessorDependencies,
   first: PublicAuditV2ConsentChoiceReading | undefined,
   policyStatesExclusion: boolean,
-  onSecondClick: (click: PublicAuditV2ClickEvidence) => void,
+  loadAgain: () => Promise<PublicAuditV2AfterReject | undefined>,
 ) {
   if (first === undefined) return undefined;
-  return repeatConsentChoice(first, async () => {
-    const attempt = await observeBrowser(dependencies, claim.targetUrl, signal, () => undefined, claim.jobId);
-    const afterReject = "observation" in attempt && attempt.observation.status === "observed"
-      ? attempt.observation.afterReject : undefined;
-    const click = clickOf(afterReject);
-    if (click !== undefined) onSecondClick(click);
-    return afterReject;
-  }, claim.hostname, dependencies.catalog, policyStatesExclusion);
+  return repeatConsentChoice(first, loadAgain, claim.hostname, dependencies.catalog, policyStatesExclusion);
+}
+
+/**
+ * Suma a la transmisión tras rechazar los proveedores que la primera carga solo vio por un intento bloqueado y que otra
+ * carga con rechazo aplicado vuelve a ver, por intento o con respuesta. Sin esa concordancia no entran.
+ */
+function withConfirmedAttempts(
+  capture: PublicAuditBaselineCaptureInputV2,
+  attempted: readonly string[],
+  second: PublicAuditV2AfterReject | undefined,
+): PublicAuditBaselineCaptureInputV2 {
+  const first = capture.browserAfterReject;
+  const measured = first?.identifierTransmission;
+  if (first === undefined || measured?.status !== "measured" || second?.status !== "applied" ||
+      second.cookielessIdentifier?.status !== "measured") return capture;
+  const seenAgain = new Set([
+    ...second.cookielessIdentifier.providers.map(({ providerId }) => providerId),
+    ...(second.cookielessAttemptedProviders ?? []),
+  ]);
+  const confirmed = attempted.filter((providerId) => seenAgain.has(providerId));
+  if (confirmed.length === 0) return capture;
+  const providers = [...measured.providers, ...confirmed.map((providerId) => ({ providerId, proof: "stored" as const }))]
+    .sort((left, right) => (left.providerId < right.providerId ? -1 : 1));
+  return {
+    ...capture,
+    browserAfterReject: {
+      ...first, identifierTransmission: parsePublicAuditIdentifierTransmissionV1({ ...measured, providers }),
+    },
+  };
 }
 
 /** El botón pulsado en una carga: el rechazo aplicado o el sustituto aplicado. */

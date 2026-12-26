@@ -29,7 +29,7 @@ describe("bloque de comunicaciones anteriores a la elección", () => {
     const model = selectBeforeChoiceConnections(report([load, load]));
 
     expect(model?.findings).toEqual([
-      "Antes de cualquier interacción, se cargó reCAPTCHA y se observó una cookie persistente. En la vista analizada no había ningún formulario ni acción que requiriera esa protección.",
+      "Antes de cualquier interacción, se cargó reCAPTCHA y se observó una cookie persistente. En la vista analizada no había ningún formulario ni campo de entrada que requiriera esa protección.",
     ]);
   });
 
@@ -51,5 +51,44 @@ describe("bloque de comunicaciones anteriores a la elección", () => {
 
   it("un informe anterior no lleva el bloque", () => {
     expect(selectBeforeChoiceConnections({ policyVersion: "public-audit-published-report-v2" } as PublicAuditReport)).toBeNull();
+  });
+});
+
+describe("lo que el bloque no puede afirmar", () => {
+  const recaptcha = (persistentCookie: boolean, protectedAction: string) =>
+    ({ rows: [], stored: [], recaptcha: { persistentCookie, protectedAction } });
+  const texts = (loads: unknown[]) => {
+    const model = selectBeforeChoiceConnections(report(loads))!;
+    return [...model.findings, ...model.observed].join(" ");
+  };
+
+  it.each([
+    ["una sola carga", [recaptcha(true, "absent")]],
+    ["absent y unknown", [recaptcha(true, "absent"), recaptcha(true, "unknown")]],
+    ["la cookie solo en la otra carga", [recaptcha(false, "absent"), recaptcha(true, "unknown")]],
+  ])("con un identificador observado no dice que no se observara (%s)", (_name, loads) => {
+    expect(texts(loads)).not.toContain("No se observó que guardara ni enviara un identificador");
+  });
+
+  it("sin identificador en ninguna carga sí lo dice", () => {
+    expect(texts([recaptcha(false, "absent")])).toContain(copy.RECAPTCHA_WITHOUT_IDENTIFIER);
+  });
+
+  it("no llama «no identificado» a un proveedor del catálogo sin finalidad no necesaria", () => {
+    const text = texts([{ stored: [], rows: [row("www.youtube.com", "youtube-embed", null, ["user"])] }]);
+
+    expect(text).not.toContain("no identificado por nuestro catálogo");
+  });
+
+  it("a un tercero que no está en el catálogo sí", () => {
+    expect(texts([{ stored: [], rows: [row("x.example.net", null, null, ["user"])] }])).toContain("no identificado por nuestro catálogo");
+  });
+});
+
+describe("reCAPTCHA y los botones sin formulario", () => {
+  it("ningún texto habla de una acción: la regla solo mira formularios y campos", () => {
+    const texts = [copy.recaptchaUnprotected(true), copy.RECAPTCHA_PROTECTED, copy.RECAPTCHA_UNKNOWN, copy.RECAPTCHA_NOT_CONFIRMED];
+
+    expect(texts.join(" ")).not.toMatch(/(?<!inter)acción/u);
   });
 });

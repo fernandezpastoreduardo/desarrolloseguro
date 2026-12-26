@@ -315,3 +315,90 @@ describe("registro de la recarga tras rechazar no fiable", () => {
     expect(emitted).toEqual([]);
   });
 });
+
+describe("intento bloqueado tras rechazar", () => {
+  const VALUE = "ds-blocked-attempt-7731";
+
+  /** La recarga emite una petición que el análisis bloquea (o que falla sola): sin respuesta. */
+  async function reloadWith(options: { method: string; blocked: boolean; stored?: boolean }) {
+    const measurement = new CookielessIdentifierMeasurement({ catalog: CATALOG, writeDiagnostic: () => undefined });
+    const page = new FakePage();
+    const blocked = new WeakSet<Request>();
+    page.reloadImpl = async (current) => {
+      const request = {
+        url: () => PROVIDER_URL(VALUE), method: () => options.method, resourceType: () => "ping",
+        sizes: async () => ({ responseBodySize: 0, responseHeadersSize: 0 }),
+      } as unknown as Request;
+      current.emit("request", request);
+      if (options.blocked) blocked.add(request);
+      current.emit("requestfailed", request);
+      current.emit("load");
+    };
+    return measurement.measureAfterReject({
+      page: page as unknown as Page, requestedHostname: HOST,
+      readStoredValues: async () => [options.stored === false ? "ds-other-value-0001" : VALUE],
+      wasBlocked: (request) => blocked.has(request),
+      signal: new AbortController().signal, quietWindowMs: 5, quietMaxWaitMs: 1_000, stages: new CookielessAuxStages(),
+    });
+  }
+
+  it("anota aparte el proveedor cuyo POST bloqueado lleva un valor ya guardado", async () => {
+    expect(await reloadWith({ method: "POST", blocked: true })).toEqual({
+      status: "measured", completedProofs: ["stored"], providers: [], attemptedProviders: ["google-analytics"],
+    });
+  });
+
+  it.each([
+    ["una petición fallida sin bloqueo del análisis", { method: "POST", blocked: false }],
+    ["un bloqueo de otro método", { method: "GET", blocked: true }],
+    ["un valor que no estaba guardado", { method: "POST", blocked: true, stored: false }],
+  ])("no anota %s", async (_name, options) => {
+    expect(await reloadWith(options)).toEqual({ status: "measured", completedProofs: ["stored"], providers: [] });
+  });
+});
+
+describe("identificador de una cookie de medición enviado tras rechazar", () => {
+  const VALUE = "1234567890.1700000000";
+
+  /** Parámetro sin regla de finalidad: solo el valor de la cookie de medición acredita para qué sirve. */
+  async function reloadWith(options: { measured: boolean; blocked: boolean }) {
+    const measurement = new CookielessIdentifierMeasurement({ catalog: CATALOG, writeDiagnostic: () => undefined });
+    const page = new FakePage();
+    const blocked = new WeakSet<Request>();
+    page.reloadImpl = async (current) => {
+      const request = {
+        url: () => `https://www.google-analytics.com/other?uid=${VALUE}`, method: () => "POST", resourceType: () => "ping",
+        sizes: async () => ({ responseBodySize: 0, responseHeadersSize: 0 }),
+      } as unknown as Request;
+      current.emit("request", request);
+      if (options.blocked) {
+        blocked.add(request);
+        current.emit("requestfailed", request);
+      } else {
+        current.emit("response", { status: () => 200, headers: () => ({}), request: () => request });
+        current.emit("requestfinished", request);
+      }
+      current.emit("load");
+    };
+    return measurement.measureAfterReject({
+      page: page as unknown as Page, requestedHostname: HOST,
+      readStoredValues: async () => ["GA1.1." + VALUE],
+      readMeasurementValues: async () => (options.measured ? ["GA1.1." + VALUE, VALUE] : []),
+      wasBlocked: (request) => blocked.has(request),
+      signal: new AbortController().signal, quietWindowMs: 5, quietMaxWaitMs: 1_000, stages: new CookielessAuxStages(),
+    });
+  }
+
+  it.each([["bloqueado", true], ["con respuesta", false]])(
+    "queda pendiente de confirmar en otra carga (%s)", async (_name, blocked) => {
+      expect(await reloadWith({ measured: true, blocked })).toEqual({
+        status: "measured", completedProofs: ["stored"], providers: [], attemptedProviders: ["google-analytics"],
+      });
+    });
+
+  it("un valor que no es de una cookie de medición no se anota", async () => {
+    expect(await reloadWith({ measured: false, blocked: true })).toEqual({
+      status: "measured", completedProofs: ["stored"], providers: [],
+    });
+  });
+});

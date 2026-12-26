@@ -271,3 +271,29 @@ describe("ThirdPartyRequestTracker: mismo sitio", () => {
     expect(tracker.entries().map((e) => e.hostname)).toEqual(["static.hotjar.com"]);
   });
 });
+
+describe("ThirdPartyRequestTracker: intentos bloqueados tras un clic de consentimiento", () => {
+  const post = (url: string, method = "POST"): Request => ({ ...fakeRequest(url), method: () => method }) as unknown as Request;
+  const attempt = (page: EventEmitter, tracker: ThirdPartyRequestTracker, request: Request) => {
+    page.emit("request", request);
+    tracker.markBlocked(request);
+    page.emit("requestfailed", request);
+    return request;
+  };
+
+  it("los lista como bloqueados solo desde que se pide y solo para el host admitido", () => {
+    const { page, counter, tracker } = setup();
+    attempt(page, tracker, post("https://static.hotjar.com/before?uid=1"));
+    tracker.keepBlockedAttempts((hostname) => hostname === "static.hotjar.com");
+
+    const kept = attempt(page, tracker, post("https://static.hotjar.com/after?uid=1"));
+    attempt(page, tracker, post("https://other.example.org/x"));
+    attempt(page, tracker, post("https://static.hotjar.com/after", "GET"));
+
+    expect(tracker.entries()).toEqual([
+      { hostname: "static.hotjar.com", resourceType: "image", statusCode: null, outcome: "blocked", hasIdentifierParam: true },
+    ]);
+    expect(counter.discardedEntries).toBe(3);
+    expect(tracker.wasBlocked(kept)).toBe(true);
+  });
+});

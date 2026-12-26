@@ -431,7 +431,11 @@ async function withCookielessAfterReject(
   result: PublicAuditV2AfterReject,
 ): Promise<PublicAuditV2AfterReject> {
   if (result.status !== "applied" || context.measureCookielessAfterReject === undefined) return result;
-  return { ...result, cookielessIdentifier: await context.measureCookielessAfterReject() };
+  const { attemptedProviders, ...cookielessIdentifier } = await context.measureCookielessAfterReject();
+  return {
+    ...result, cookielessIdentifier,
+    ...(attemptedProviders === undefined ? {} : { cookielessAttemptedProviders: attemptedProviders }),
+  };
 }
 
 /** Añade a los nodos de la captura los candidatos sin rol verificados, como botones con su etiqueta del vocabulario. */

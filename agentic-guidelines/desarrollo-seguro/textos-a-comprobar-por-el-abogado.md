@@ -410,11 +410,15 @@ de reCAPTCHA es el de la corrección del usuario. Todos viven en
 ### Comunicaciones anteriores a la elección (2026-12-26)
 
 - Dictamen 53, punto 5 (reCAPTCHA que resta): se dice solo lo observado: «Antes de cualquier interacción, se cargó
-  reCAPTCHA y se observó una cookie persistente. En la vista analizada no había ningún formulario ni acción que
-  requiriera esa protección.» (sin «y se observó una cookie persistente» cuando no la hubo).
+  reCAPTCHA y se observó una cookie persistente. En la vista analizada no había ningún formulario ni campo de entrada
+  que requiriera esa protección.» (sin «y se observó una cookie persistente» cuando no la hubo).
 - reCAPTCHA sin resta: «Antes de cualquier interacción, se cargó reCAPTCHA. El análisis no pudo determinar si la vista
-  tenía una acción que requiriera esa protección.» y «… No se observó que guardara ni enviara un identificador.»
+  tenía un formulario que requiriera esa protección.» y «… No se observó que guardara ni enviara un identificador.»
 - «comunicación de reCAPTCHA con un identificador; se valora en la regla de reCAPTCHA.»
 - Variante sin datos de navegación del envío completado y del hecho no concluyente: igual que su literal, sin «y datos de
   navegación o del dispositivo».
 - Dictamen 53, punto 8 («Preceptos potencialmente aplicables»): no aplicado, choca con la norma 19.
+
+## Comunicaciones anteriores a la elección, segunda revisión (2026-12-26, provisionales)
+
+Constantes en `before-choice-connections-copy.ts`: `RECAPTCHA_NOT_CONFIRMED`; `OBSERVED.purpose_undetermined_identified` (y sin datos: el literal del tercero sin las palabras «no identificado por nuestro catálogo»); `OBSERVED.unvarying_identifier`.

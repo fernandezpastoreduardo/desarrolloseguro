@@ -26,6 +26,9 @@ export function selectBeforeChoiceConnections(report: PublicAuditReport): Before
   const observed = new Set<string>();
   // «Sin nada que proteger» solo se afirma si así fue en las dos cargas.
   const unprotected = loads.length === 2 && loads.every(isUnprotectedRecaptchaV1);
+  // No se puede decir que no se observara identificador si en alguna carga lo hubo.
+  const identified = loads.some(({ rows, recaptcha }) => recaptcha !== undefined && (recaptcha.persistentCookie ||
+    recaptcha.storedIdentifier === true || rows.some((row) => row.service === "recaptcha" && row.identifiers.length > 0)));
   for (const { rows, stored, recaptcha } of loads) {
     for (const row of rows) {
       // Clarity tiene su bloque propio.
@@ -38,7 +41,8 @@ export function selectBeforeChoiceConnections(report: PublicAuditReport): Before
     if (recaptcha !== undefined) {
       if (unprotected) findings.add(copy.recaptchaUnprotected(recaptcha.persistentCookie));
       else if (recaptcha.protectedAction === "present") observed.add(copy.RECAPTCHA_PROTECTED);
-      else observed.add(recaptcha.protectedAction === "absent" ? copy.RECAPTCHA_WITHOUT_IDENTIFIER : copy.RECAPTCHA_UNKNOWN);
+      else if (recaptcha.protectedAction === "unknown") observed.add(copy.RECAPTCHA_UNKNOWN);
+      else observed.add(identified ? copy.RECAPTCHA_NOT_CONFIRMED : copy.RECAPTCHA_WITHOUT_IDENTIFIER);
     }
   }
   const unstored = selectSingleScore(report)?.controls.some(({ controlId, observation }) =>
@@ -57,10 +61,16 @@ function findingText(row: PublicAuditPublishedBeforeChoiceRowV1): string {
 function observedText(row: PublicAuditPublishedBeforeChoiceRowV1, reason: Extract<PublicAuditConnectionClassV1, { kind: "observed_fact" }>["reason"] | null): string {
   const text = row.measurement === "anonymous" ? copy.ANONYMOUS_MEASUREMENT
     : reason === null ? copy.RESOURCE_WITHOUT_DATA
-    : copy.OBSERVED[reason === "purpose_undetermined" && row.data.length === 0 ? "purpose_undetermined_without_data" : reason];
+    : copy.OBSERVED[reason === "purpose_undetermined" ? undeterminedKey(row) : reason];
   // El literal de la medición anónima va entero, sin prefijo.
   if (row.measurement === "anonymous") return text;
   return `${row.provider ?? row.hostname}: ${text}`;
+}
+
+/** A un proveedor que el catálogo sí identifica no se le llama «no identificado». */
+function undeterminedKey({ provider, data }: PublicAuditPublishedBeforeChoiceRowV1) {
+  const base = provider === null ? "purpose_undetermined" : "purpose_undetermined_identified";
+  return data.length === 0 ? `${base}_without_data` as const : base;
 }
 
 export function BeforeChoiceConnectionsBlock({ model }: { model: BeforeChoiceConnectionsModel }) {

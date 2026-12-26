@@ -66,6 +66,8 @@ export class ThirdPartyRequestTracker {
     this.ownHostnames = new Set([requestedHostname]);
   }
 
+  private admitsBlockedAttempt?: (hostname: string) => boolean;
+
   attach(page: Page): void {
     page.on("request", this.handlers.request);
     page.on("response", this.handlers.response);
@@ -120,13 +122,30 @@ export class ThirdPartyRequestTracker {
   }
 
   private keepBlockedAttempt(request: Request): boolean {
-    if (documentedEndpointFromUrl(request.url()).documentedEndpoint === undefined || request.method() !== "POST") return false;
+    const documented = documentedEndpointFromUrl(request.url()).documentedEndpoint !== undefined;
+    const hostname = hostnameFromUrl(request.url());
+    if (!documented && (hostname === null || this.admitsBlockedAttempt?.(hostname) !== true)) return false;
+    if (request.method() !== "POST") return false;
     const entry = this.byRequest.get(request) ?? this.add(request);
     if (entry === undefined) return false;
     entry.outcome = "blocked";
+    if (!documented) return true;
     const attempted = clarityAttemptedCategories(request.postDataBuffer());
     if (attempted !== null) entry.attemptedCategories = attempted;
     return true;
+  }
+
+  /**
+   * A partir de aquí, los `POST` bloqueados a un host admitido siguen en la lista como intentos (`blocked`). Se pide tras
+   * la observación previa, para la lectura posterior a un clic de consentimiento.
+   */
+  keepBlockedAttempts(admits: (hostname: string) => boolean): void {
+    this.admitsBlockedAttempt = admits;
+  }
+
+  /** True si la puerta bloqueó esa petición, también con el tracker en pausa. */
+  wasBlocked(request: Request): boolean {
+    return this.blockedRequests.has(request);
   }
 
   /** Espera a que terminen los recuentos de bytes pendientes antes de decidir el presupuesto. */

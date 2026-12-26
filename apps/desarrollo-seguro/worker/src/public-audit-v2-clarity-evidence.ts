@@ -67,7 +67,8 @@ export function buildClarityEvidenceRecord(input: {
     ids: { user: hashedId(envelope[5]), session: hashedId(envelope[6]) },
     sample: {
       pageUrl: redactedUrl(cleanUrl(envelope[11]) ?? cleanUrl(dimensions.get(1))),
-      title: bounded(redactedText(dimensions.get(3)), 120),
+      // El título puede nombrar a una persona: no se guarda.
+      title: null,
       userAgent: bounded(dimensions.get(0), 200),
       eventTypes: eventTypes.slice(0, 20),
     },
@@ -224,31 +225,18 @@ function list(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
-/** Correos y códigos (tokens, identificadores) que un título o una ruta pueden llevar. */
-const EMAIL = /[^\s/@]+@[^\s/@]+\.[^\s/@.]+/gu;
-const CODE = /[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+){2}|[A-Za-z0-9_-]{16,}/gu;
-
-function isCode(text: string): boolean {
-  if (text.startsWith("eyJ")) return true;
-  // Un título o un «slug» largo son palabras unidas por guiones; un código mezcla cifras y letras en un mismo tramo.
-  return text.split(/[-_.]/u).some((part) => part.length >= 12 && /\d/u.test(part) && /[A-Za-z]/u.test(part) || /\d{9,}/u.test(part));
-}
-
-function redactedText(value: string | undefined): string | undefined {
-  return value?.replace(EMAIL, "[recortado]").replace(CODE, (match) => (isCode(match) ? "[recortado]" : match));
-}
+/** Segmentos de ruta que no dicen nada de nadie. Cualquier otro puede ser un nombre, un documento o un código. */
+const GENERIC_SEGMENTS: ReadonlySet<string> = new Set(("es en ca eu gl fr pt de it inicio home index index.html index.php " +
+  "producto productos product products servicio servicios services tienda shop store catalogo categoria category " +
+  "carrito cesta cart checkout pedido pedidos pago login acceso registro alta signup account cuenta area cliente clientes " +
+  "usuario contacto contact blog noticias news articulo articulos about nosotros quienes-somos empresa faq ayuda help " +
+  "reservas reserva citas galeria portfolio proyectos precios tarifas buscar search reset pagina page legal aviso-legal " +
+  "privacidad politica-de-privacidad privacy cookies politica-de-cookies terminos condiciones").split(" "));
 
 function redactedUrl(value: string | null): string | null {
   if (value === null) return null;
   const url = new URL(value);
-  const path = url.pathname.split("/").map((segment) => {
-    let decoded = segment;
-    try {
-      decoded = decodeURIComponent(segment);
-    } catch {
-      // Segmento mal codificado: se examina tal cual.
-    }
-    return decoded.includes("@") || (decoded.match(CODE) ?? []).some(isCode) ? "recortado" : segment;
-  }).join("/");
+  const path = url.pathname.split("/")
+    .map((segment) => (segment === "" || GENERIC_SEGMENTS.has(segment.toLowerCase()) ? segment : "recortado")).join("/");
   return `${url.origin}${path}`.slice(0, 200);
 }

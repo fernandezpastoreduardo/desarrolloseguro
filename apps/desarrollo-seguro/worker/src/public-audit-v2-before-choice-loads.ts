@@ -45,7 +45,11 @@ export function beforeChoiceOfLoads(
         const own = trace?.values.filter(([of]) => of === kind) ?? [];
         return own.length === 0 || own.some(([, hash]) => !other.has(hash));
       });
-      return publishedRow({ ...row, identifiers }, classifier);
+      // Si no varía ningún valor, se conservan marcados: ni hallazgo ni «no aplica».
+      const unvarying = identifiers.length === 0 && row.identifiers.some((kind) => kind !== "hostname");
+      return publishedRow(unvarying
+        ? { ...row, identifiers: row.identifiers.filter((kind) => kind !== "hostname"), unvarying }
+        : { ...row, identifiers }, classifier);
     }),
     ...(beforeChoiceConnections!.truncated === true ? { truncated: true as const } : {}),
     stored: beforeChoiceStored?.stored ?? [],
