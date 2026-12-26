@@ -10,6 +10,7 @@ const describePostgres = isSafePostgresTestTarget(ADMIN_DATABASE_URL, process.en
   : describe.skip;
 const MIGRATION_106 = new URL("../migrations/106_public_audit_report_retention.sql", import.meta.url);
 const MIGRATION_115 = new URL("../migrations/115_public_audit_inactivity_keeps_reports.sql", import.meta.url);
+const MIGRATION_116 = new URL("../migrations/116_public_audit_inactivity_keeps_domain_reports.sql", import.meta.url);
 const EXPIRED_DAYS = 100;
 const REPORT_WINDOW_DAYS = 90;
 const INACTIVITY_WINDOW_DAYS = 30;
@@ -221,6 +222,7 @@ describePostgres.sequential("public audit report retention with linked jobs Post
     await admin.query(sql);
     // La 106 repone su purga de inactividad; la 115 debe volver a quedar aplicada para el resto del clúster.
     await admin.query(readFileSync(MIGRATION_115, "utf8"));
+    await admin.query(readFileSync(MIGRATION_116, "utf8"));
     const constraint = await admin.query<{ confdeltype: string }>(
       `SELECT confdeltype::text AS confdeltype FROM pg_constraint
        WHERE conname = 'ds_public_audit_jobs_report_id_fkey'`,

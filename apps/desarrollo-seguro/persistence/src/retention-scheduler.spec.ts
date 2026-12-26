@@ -40,13 +40,13 @@ describe("report retention scheduler", () => {
     );
   });
 
-  it("purges inactive public reports using the separate 30-day policy", async () => {
+  it("cleans orphan public scan jobs with the separate 30-day window, without the report purge", async () => {
     const now = new Date("2026-11-10T12:00:00.000Z");
     const query = vi.fn().mockResolvedValue({ rows: [{ deleted_rows: 3 }] });
 
     await expect(runInactivePublicReportCleanup({ query }, () => now)).resolves.toBe(3);
     expect(query).toHaveBeenCalledWith(
-      "SELECT public.ds_purge_inactive_public_reports($1) AS deleted_rows",
+      "SELECT public.ds_purge_orphan_public_scan_jobs($1) AS deleted_rows",
       [new Date(now.getTime() - PUBLIC_INACTIVITY_WINDOW_MS)],
     );
   });

@@ -97,7 +97,7 @@ export async function runInactivePublicReportCleanup(
 ): Promise<number> {
   const cutoff = new Date(now().getTime() - PUBLIC_INACTIVITY_WINDOW_MS);
   const result = await pool.query<{ deleted_rows: unknown }>(
-    "SELECT public.ds_purge_inactive_public_reports($1) AS deleted_rows",
+    "SELECT public.ds_purge_orphan_public_scan_jobs($1) AS deleted_rows",
     [cutoff],
   );
   const deletedRows = result.rows[0]?.deleted_rows;
