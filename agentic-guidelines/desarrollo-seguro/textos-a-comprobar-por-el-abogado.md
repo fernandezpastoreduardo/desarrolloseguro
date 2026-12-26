@@ -510,3 +510,7 @@ Provisionales, sin comprobar.
 | NP-8 | Transparencia sin nota por falta de medición | «No se pudo comprobar lo suficiente» | Provisional. |
 
 - NP-7 con la sección «Incompleto» (alguna señal sin medir) va seguido del literal de NP-4.
+
+## Rediseño del informe (2026-12-26, provisional, sin publicar)
+
+Textos RS-1 a RS-14 en [`public-audit-v2-report-redesign.md`](public-audit-v2-report-redesign.md) §6, y preguntas jurídicas P1, P2, P4, P7 y P8 en su §8. Ninguno está publicado: cada uno se copia aquí al implementar su unidad.
