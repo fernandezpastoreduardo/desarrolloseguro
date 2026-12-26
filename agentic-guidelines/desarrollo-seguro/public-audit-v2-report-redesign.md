@@ -17,6 +17,7 @@ Estado: **especificación, sin implementar** (2026-12-26). Lámina aprobada: «i
 | R9 | Los textos nuevos son provisionales y se listan para el abogado. |
 | R10 | Nada legalmente obligatorio desaparece y no se afirma nada no acreditado. |
 | R11 | Solo se conservan el logotipo y el turquesa oscuro. SCSS, sin dependencias nuevas, SOLID, Lighthouse ≥ 96. |
+| R12 | (Respuesta a P3) El informe se dirige a quien visita: se quitan los «Qué hacer» dirigidos al titular en los hallazgos, salvo las dos frases que forman parte de literales del dictamen 43 §12 (ver RD-2 y P12). |
 
 ## 2. Qué sustituye de `public-audit-v2-report-ui.md`
 
@@ -69,7 +70,7 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 - **Alcance:** sustituye a «Lo más importante». Una tarjeta de una frase por hecho, con pictograma. Primero todos los hallazgos `legal` acreditados (rótulo «Hallazgo jurídico acreditado»). Después, mientras el total sea menor de 4 y en este orden: (a) oferta de pago o botón sustituto del primer paso; (b) sin aviso exigible (literal A1); (c) peticiones a terceros antes de elegir; (d) socios declarados (251 o más); (e) hallazgos técnicos acreditados, con las cabeceras agrupadas en un punto; (f) tiempo del contenido principal en móvil, solo si el informe ya lo valora «Mala».
 - **Textos:** (a) título y literal del dictamen 53, punto 12, o REJ2/L4 según el caso; (d) «Número elevado de socios declarados» y su literal; (c) RS-5 y RS-6; (f) RS-7. Las siglas (HSTS, nosniff) no salen aquí.
 - **Reglas de (c):** el total es el de filas `third_party_request` de `before_consent`. Se nombran solo proveedores de catálogo curado; las filas `unclassified_tracker` no se presentan como «no están en el catálogo» ni como identificadas. Si alguna petición no llegó a completarse, se dice «intentó hacer». «No vimos cookies de seguimiento al entrar.» solo con `trackingOrder === "no_tracking_cookies"`.
-- **«Qué hacer» del titular (no se pierde):** las tarjetas jurídicas conservan el vigente a la vista (literales del dictamen 43 §12 y 52); los de hallazgos técnicos pasan a «Otros hechos acreditados», junto a su hallazgo.
+- **«Qué hacer» del titular (R12):** se quitan de todos los hallazgos, jurídicos y técnicos (cabeceras, TLS, textos de respaldo y variantes SA-1 y SA-2), y no se trasladan a otro bloque ni vista. **Excepción:** el dictamen 43 §12 incluye la frase «Qué hacer» dentro de dos literales aprobados, que no se recortan sin el abogado (P12): (i) seguimiento antes de elegir con aviso visible y (ii) seguimiento que sigue tras rechazar. Solo esas dos se conservan, a la vista en su tarjeta. Los literales del dictamen 52 no traen «Qué hacer».
 - **Sin hallazgos:** «Sin hallazgos acreditados. …» completo (dictamen 43 §12), o las variantes actuales `pending` e `incomplete`.
 - **Archivos:** `…/report/blocks/key-points-{presenter,block}.ts(x)`, `key-points.scss`, `…/copy/key-points-copy.ts`; una fuente por tipo de hecho en `…/report/blocks/facts/` y un selector que aplica el orden y el tope.
 - **Aceptación:** con 5 hallazgos jurídicos salen los 5 y ningún otro hecho; con 2 jurídicos, como máximo 2 más; sin jurídicos, hasta 4; no aparece «según el orden de la metodología» ni «Hay N hechos más» para los jurídicos; los hechos que no caben siguen en su bloque o vista.
@@ -79,7 +80,7 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 
 - **Alcance:** el bloque «Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro» y «Normativa y procedimiento» pasan a ir justo después de la nota y sin plegar (R1). Encima de cada tarjeta, la frase llana (R5), reutilizando solo los títulos vigentes de `key-points-copy.ts`; un código sin frase propia muestra solo su título actual. El recuento «N hallazgos jurídicos acreditados» encabeza el bloque.
 - Las tarjetas completas sustituyen, para los hallazgos jurídicos, a las tarjetas cortas de «Lo que debes saber»: cada hallazgo aparece una vez en el resumen.
-- **No cambia:** el «Qué hacer» del titular de cada tarjeta, título, «Se ha acreditado un hecho incompatible…», descripción, requisito, vía de actuación, fecha, condiciones, descargo en cada tarjeta, severidad como criterio interno, fuentes, aviso de ausencia de aviso y bloque común una sola vez.
+- **No cambia:** las dos frases «Qué hacer» del dictamen 43 §12 (RD-2), título, «Se ha acreditado un hecho incompatible…», descripción, requisito, vía de actuación, fecha, condiciones, descargo en cada tarjeta, severidad como criterio interno, fuentes, aviso de ausencia de aviso y bloque común una sola vez.
 - **Archivos:** `…/report/{report-layout.tsx,report-block-registry.tsx,public-audit-report-findings-section.tsx,deferred-report-blocks.tsx}`, `…/report/blocks/legal-findings-{block,presenter}.ts(x)`.
 - **Aceptación:** primer elemento tras la nota y el aviso de la nota; ningún `details` contiene un hallazgo jurídico ni el bloque común; «Consultar el hallazgo que determina este límite.» sigue enfocando su tarjeta; sin candidatos convertidos en hallazgo.
 - **Pruebas:** `legal-findings-block.spec`, `public-audit-report-legal-finding.spec`, `verdict-coverage-cap-link.spec`, e2e de enfoque.
@@ -111,7 +112,7 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 ### RD-7. «Qué puedes hacer»
 
 - **Alcance:** bloque del resumen para quien visita (R3). Solo consejos definidos; en esta unidad, uno: RS-10, cuando el aviso ofrecía aceptar y pagar y además «Configurar». Sin consejo aplicable, no se pinta el bloque.
-- Este bloque no usa los «Qué hacer» del titular, que siguen junto a su hallazgo (RD-2, P3).
+- Este bloque no usa los «Qué hacer» del titular (R12).
 - **Archivos:** nuevos `…/report/blocks/visitor-advice-{presenter,block}.ts(x)` y `…/copy/visitor-advice-copy.ts`.
 - **Aceptación:** cada consejo declara la observación que lo activa; prueba negativa sin ella; ningún consejo afirma el efecto de una opción no probada.
 
@@ -130,7 +131,7 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 
 ### RD-10. Vista «Seguridad»
 
-- **Alcance:** cada comprobación de conexión y cabeceras con su resultado en vez de «Medido», los hallazgos técnicos con su «Qué hacer» del titular y el detalle de cabeceras y TLS plegado. Se mueven «Seguridad de la conexión» y «Otros hechos acreditados».
+- **Alcance:** cada comprobación de conexión y cabeceras con su resultado en vez de «Medido», los hallazgos técnicos, sin «Qué hacer» del titular (R12), y el detalle de cabeceras y TLS plegado. Se mueven «Seguridad de la conexión» y «Otros hechos acreditados».
 - **Aceptación:** el enlace del tope con destino técnico abre la vista, despliega y enfoca la tarjeta (cambia T6-1d); «cifrada y certificado válido» solo si ese es el resultado; una comprobación sin medir no se muestra como correcta; literales del dictamen 53, punto 15.
 - **Archivos:** `connection-security-*`, `technical-findings-*`, `check-row-list.*`, `focus-report-target.ts`, `verdict-caps.tsx`.
 
@@ -163,7 +164,7 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 | Tope D3 y enlace; notas NOTA y L4; T1; D4; D5; D6; «Rúbrica anterior»; bloqueos P-5 | Resumen | RD-1 |
 | «Lo que no se pudo medir no suma ni resta.» | Método | RD-1 |
 | «Lo más importante» y notas de Transparencia | «Lo que debes saber» | RD-2 |
-| «Qué hacer» del titular | Junto a cada hallazgo (jurídicos a la vista; técnicos en su detalle) y después en su tema | RD-2, RD-3, RD-10 |
+| «Qué hacer» del titular | Se quita (R12); quedan las dos frases del dictamen 43 §12 en su tarjeta jurídica | RD-2 |
 | Hallazgos jurídicos, ausencia de aviso y su descargo | Resumen, sin plegar | RD-3 |
 | Normativa y procedimiento, con rectificación | Resumen, sin plegar, una vez | RD-3 |
 | Pendientes de confirmar, pistas de revisión y «antes de elegir no concluyente» | Resumen, tras «Lo que debes saber», sin cambios (P5) | — |
@@ -227,7 +228,9 @@ Para el abogado:
 
 Para el usuario:
 
-- **P3.** Los «Qué hacer» para el titular, ¿se conservan en la vista de cada tema, como propone RD-2, o desaparecen (los literales del dictamen 43 §12 requerirían además al abogado)?
+- **P12.** ¿Pueden quitarse las dos frases «Qué hacer» de los literales del dictamen 43 §12, puesto que el informe se dirige a quien visita? (para el abogado)
+
+(P3 quedó respondida: R12.)
 - **P5.** Los pendientes de confirmar y las pistas de revisión, ¿se quedan en el resumen o pasan a una vista?
 - **P6.** ¿En qué vista va el interés legítimo?
 - **P9.** ¿Qué consejos para visitantes hay además de RS-10, sobre todo ante seguimiento antes de elegir o tras rechazar?
