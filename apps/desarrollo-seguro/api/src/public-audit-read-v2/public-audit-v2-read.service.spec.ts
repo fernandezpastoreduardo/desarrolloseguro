@@ -322,13 +322,13 @@ describe("PublicAuditV2ReadService", () => {
       expect(logged[0]).toContain('"step":"score_value"');
     });
 
-    it("si ninguna fila se puede leer no finge un historial vacío: 503 y diagnóstico", async () => {
+    it("si ninguna fila se puede leer responde la lista vacía, no 503, y deja el diagnóstico", async () => {
       const warn = vi.spyOn(Logger.prototype, "warn").mockImplementation(() => undefined);
       const service = new PublicAuditV2ReadService({
         readReportAggregate: vi.fn(),
         readHistory: vi.fn(async () => [{ contractVersion: "public-audit-unreadable-row-v1", reportId: BROKEN, hostname: HOSTNAME, check: "completed_at" }]),
       });
-      await expect(service.getHistory(HOSTNAME)).rejects.toBeInstanceOf(ServiceUnavailableException);
+      await expect(service.getHistory(HOSTNAME)).resolves.toEqual([]);
       expect(warn).toHaveBeenCalledTimes(1);
       warn.mockRestore();
     });

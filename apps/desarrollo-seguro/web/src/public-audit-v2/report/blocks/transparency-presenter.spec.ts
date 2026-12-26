@@ -157,4 +157,14 @@ describe("presentador de Transparencia: sin cobertura suficiente", () => {
     const withoutNotice = { ...report(measurement), consentNotice: { visible: "no" } } as unknown as PublicAuditReport;
     expect(selectTransparency(withoutNotice)!.notes).toEqual([]);
   });
+
+  it("con el número de socios a la vista no dice que no se pudo leer la declaración (heraldo.es)", () => {
+    const measurement = { ...TRANSPARENCY_CASES.full(), declaration: { partnerCounts: { panel: 889, tcfString: null }, listStatus: "unreadable", list: null } };
+    const model = selectTransparency(report(measurement))!;
+    expect(model.partnerStatement).toContain("889 socios");
+    expect(model.notes).not.toContain(copy.TRANSPARENCY_COPY.unreadable);
+
+    const withoutCount = { ...measurement, declaration: { ...measurement.declaration, partnerCounts: { panel: null, tcfString: null } } };
+    expect(selectTransparency(report(withoutCount))!.notes).toEqual([copy.TRANSPARENCY_COPY.unreadable]);
+  });
 });

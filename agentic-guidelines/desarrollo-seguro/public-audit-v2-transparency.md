@@ -237,7 +237,7 @@ La fuente no cita la lista (decisión 20). Sin copia legible no se muestra la re
 Estados sin lista:
 
 - «Este aviso no presenta una lista de socios en lo que hemos examinado.»
-- «No hemos podido leer la declaración de socios de este sitio.»
+- «No hemos podido leer la declaración de socios de este sitio.» Solo si tampoco hay número de socios: con la cifra a la vista se contradiría (nodo/AUTO1, 2026-12-26).
 - «La lista puede estar incompleta: no tenemos información de N de M socios.»
 
 ### Señales detectadas (título y frase)

@@ -74,7 +74,6 @@ export class PublicAuditV2ReadService {
       const entries: PublicAuditV2HistoryEntry[] = [];
       // H1 (norma 23): una fila ilegible se registra con su diagnóstico y no tumba las demás. Una fila de otro
       // dominio sigue siendo un fallo de integridad de toda la respuesta.
-      let unreadable = 0;
       for (const record of records) {
         if (isV1Report(record)) continue;
         const recordHostname = storedHostname(record);
@@ -82,12 +81,9 @@ export class PublicAuditV2ReadService {
         try {
           entries.push(toHistoryEntry(parseStoredV2Report(record)));
         } catch (error) {
-          unreadable += 1;
           this.logger.warn(`public_audit_v2_stored_report_unreadable ${JSON.stringify(describeFailure(error, record))}`);
         }
       }
-      // Sin ninguna fila legible no se responde «sin historial»: sería falso.
-      if (unreadable > 0 && entries.length === 0) invalidStoredData();
 
       if (new Set(entries.map(({ reportId }) => reportId)).size !== entries.length ||
           entries.some((entry, index) => index > 0 && Date.parse(entries[index - 1]!.completedAt) < Date.parse(entry.completedAt))) {

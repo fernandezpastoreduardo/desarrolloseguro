@@ -87,9 +87,10 @@ function partnerStatement({ partnerCounts: { panel, tcfString } }: PublicAuditTr
   return counts.length === 0 ? null : COPY.partnerStatement(counts[0]!);
 }
 
-function listNotes({ listStatus, list }: PublicAuditTransparencyDeclarationV1): string[] {
+function listNotes({ listStatus, list, partnerCounts: { panel, tcfString } }: PublicAuditTransparencyDeclarationV1): string[] {
   if (listStatus === "not_presented") return [COPY.noList];
-  if (list === null) return [COPY.unreadable];
+  // Con un número de socios leído no se puede decir a la vez que la declaración no se pudo leer (heraldo.es).
+  if (list === null) return panel === null && tcfString === null ? [COPY.unreadable] : [];
   if (list.withoutInformation > 0) return [COPY.withoutInformation(list.withoutInformation, list.total)];
   return list.incomplete ? [COPY.incomplete] : [];
 }

@@ -512,7 +512,7 @@ function parseReport(
       evidenceRefs: parsedV1.evidence.map(({ evidenceRef }) => evidenceRef),
     });
 
-    step = "optional_blocks";
+    // Cada bloque opcional marca su paso: es la regla que el diagnóstico nombra.
     return {
       ...publishedV1Fields(parsedV1, input),
       diagnostics: keepSkippedDiagnostics(parsedV1.diagnostics, input.diagnostics),
@@ -530,19 +530,19 @@ function parseReport(
       deterministicMeasurements: publishedMeasurements,
       factGroups: factGroups,
       modelAdvisories,
-      ...optionalLegitimateInterestOptions(input),
-      ...parseOptionalPublishedConsentStageV2(input),
-      ...parseOptionalPublishedConsentNoticeV2(input),
-      ...parseOptionalPublishedConsentChoiceV2(input),
-      ...parseOptionalPublishedConsentClicksV2(input),
-      ...parseOptionalPublishedScoreV3V2(input, findings),
-      ...parseOptionalPublishedScoreV4V2(input, findings),
-      ...optionalPerformanceMeasurements(input, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef)),
-      ...optionalAccessibilityMeasurements(input),
-      ...optionalVisualRecognitionMeasurements(input),
-      ...optionalTransparencyMeasurement(input),
-      ...optionalSecurityDimension(input),
-      ...optionalVisualEvidence(input, score),
+      ...((step = "legitimate_interest_options"), optionalLegitimateInterestOptions(input)),
+      ...((step = "consent_stage"), parseOptionalPublishedConsentStageV2(input)),
+      ...((step = "consent_notice"), parseOptionalPublishedConsentNoticeV2(input)),
+      ...((step = "consent_choice"), parseOptionalPublishedConsentChoiceV2(input)),
+      ...((step = "consent_clicks"), parseOptionalPublishedConsentClicksV2(input)),
+      ...((step = "score_v3"), parseOptionalPublishedScoreV3V2(input, findings)),
+      ...((step = "score_v4"), parseOptionalPublishedScoreV4V2(input, findings)),
+      ...((step = "performance"), optionalPerformanceMeasurements(input, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef))),
+      ...((step = "accessibility"), optionalAccessibilityMeasurements(input)),
+      ...((step = "visual_recognition"), optionalVisualRecognitionMeasurements(input)),
+      ...((step = "transparency"), optionalTransparencyMeasurement(input)),
+      ...((step = "security_dimension"), optionalSecurityDimension(input)),
+      ...((step = "visual_evidence"), optionalVisualEvidence(input, score)),
       score,
     };
   } catch {
