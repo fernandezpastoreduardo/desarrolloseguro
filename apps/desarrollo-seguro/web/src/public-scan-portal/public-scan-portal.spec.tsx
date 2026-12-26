@@ -551,31 +551,11 @@ describe("PublicScanPortal", () => {
     expect(screen.getByRole("heading", { name: /Informe/ })).toBeVisible();
   });
 
-  it("shows the separate plain-language block for Grumphya's 14 private criteria", async () => {
-    const ids = [
-      "infrastructure.tls", "infrastructure.headers", "infrastructure.network",
-      "application.dependencies", "application.secrets", "authentication.authorization",
-      "quality.e2e", "quality.accessibility", "performance.page_load",
-      "privacy.cookies", "privacy.third_parties", "privacy.consent",
-      "ethics.transparency", "ai.disclosure",
-    ];
+  it("muestra de la revisión interna de Grumphya solo el resultado global", async () => {
     const report = {
       ...PUBLIC_REPORT,
       hostname: "grumphya.com",
-      internalAuditSummary: {
-        policyVersion: "internal-audit-public-v1",
-        status: "complete",
-        observedAt: "2026-11-03T10:00:00.000Z",
-        criteria: ids.map((id) => ({ id, status: id === "application.secrets" ? "fail" : "pass" })),
-      },
-      internalAuditDiagnostic: {
-        policyVersion: "internal-audit-diagnostic-v1",
-        status: "completed",
-        stage: "complete",
-        completedOperations: 7,
-        totalOperations: 7,
-        summaryStatus: "complete",
-      },
+      internalAuditResult: { policyVersion: "private-review-public-v2", reviewedOn: "2026-11-03", outcome: "sin_incidencias" },
     };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
       hostname: "grumphya.com", enrollment: "monitored", state: "fresh",
@@ -587,64 +567,12 @@ describe("PublicScanPortal", () => {
     await user.type(screen.getByRole("textbox", { name: DOMAIN_INPUT_NAME }), "https://grumphya.com/");
     await user.click(screen.getByRole("button", { name: SEARCH_BUTTON_NAME }));
 
-    expect(await screen.findByRole("heading", { name: "Lo que ocurre dentro de Grumphya" })).toBeVisible();
-    expect(screen.getByText(/Grumphya ha decidido permitir una revisión de aspectos internos/i)).toBeVisible();
-    expect(screen.getByText("Protección de claves de acceso")).toBeVisible();
-    expect(screen.getByText(/Una clave expuesta podría permitir/i)).toBeVisible();
-    expect(screen.getByText(/Revisión completada el/i)).toBeVisible();
-    expect(screen.getByText(/7 de 7 operaciones completadas/u)).toBeVisible();
-    expect(screen.queryByText(/Qué revisar/i)).not.toBeInTheDocument();
-    const auditSection = screen.getByRole("region", { name: "Lo que ocurre dentro de Grumphya" });
-    expect(auditSection.querySelectorAll("li")).toHaveLength(14);
-    expect(screen.getByRole("heading", { name: "Conexión y protección" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Datos e información" })).toBeVisible();
-  });
-
-  it("shows active internal checks as running, not as a final review state", async () => {
-    const ids = [
-      "infrastructure.tls", "infrastructure.headers", "infrastructure.network",
-      "application.dependencies", "application.secrets", "authentication.authorization",
-      "quality.e2e", "quality.accessibility", "performance.page_load",
-      "privacy.cookies", "privacy.third_parties", "privacy.consent",
-      "ethics.transparency", "ai.disclosure",
-    ];
-    const report = {
-      ...PUBLIC_REPORT,
-      hostname: "grumphya.com",
-      internalAuditState: "running",
-      internalAuditSummary: {
-        policyVersion: "internal-audit-public-v1",
-        status: "review",
-        observedAt: null,
-        criteria: ids.map((id) => ({ id, status: "unknown" })),
-      },
-      internalAuditDiagnostic: {
-        policyVersion: "internal-audit-diagnostic-v1",
-        status: "transport_failure",
-        stage: "transport",
-        completedOperations: null,
-        totalOperations: 7,
-        transportFailureCode: "timeout",
-      },
-    };
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
-      hostname: "grumphya.com", enrollment: "monitored", state: "updating",
-      activeJobId: "123e4567-e89b-42d3-a456-426614174123", failureCode: null,
-      lastReport: report, checkedAt: "2026-11-03T10:01:00.000Z",
-    })));
-    const user = userEvent.setup();
-    render(<PublicScanPortal />);
-    await user.type(screen.getByRole("textbox", { name: DOMAIN_INPUT_NAME }), "https://grumphya.com/");
-    await user.click(screen.getByRole("button", { name: SEARCH_BUTTON_NAME }));
-
-    const auditSection = await screen.findByRole("region", { name: "Lo que ocurre dentro de Grumphya" });
-    expect(auditSection).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByText(/El informe se está actualizando/i)).toBeVisible();
-    expect(auditSection.querySelectorAll(".ds-portal__spinner")).toHaveLength(1);
-    expect(within(auditSection).getAllByText("Pendiente")).toHaveLength(14);
-    expect(within(auditSection).getByText(/Diagnóstico de la ejecución de este informe/u)).toBeVisible();
-    expect(within(auditSection).getByText(/No se pudo determinar cuántas de las 7 operaciones/u)).toBeVisible();
-    expect(auditSection).not.toHaveTextContent("timeout");
+    const auditSection = await screen.findByRole("region", { name: "Revisión interna de Grumphya" });
+    expect(auditSection).toHaveTextContent("3 de noviembre de 2026");
+    expect(auditSection).toHaveTextContent("Sin incidencias en lo revisado");
+    expect(auditSection.querySelectorAll("li")).toHaveLength(0);
+    expect(screen.queryByText("Protección de claves de acceso")).not.toBeInTheDocument();
+    expect(screen.queryByText(/operaciones completadas/u)).not.toBeInTheDocument();
   });
 
   it("shows verified backend providers and attributes treatment statements to Grumphya", async () => {

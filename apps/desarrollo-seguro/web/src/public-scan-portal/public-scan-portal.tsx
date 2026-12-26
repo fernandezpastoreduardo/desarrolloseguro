@@ -755,15 +755,7 @@ function ReportSummary({
           <PublicPolicyTransparencySection assessment={report.publicPolicyTransparencyAssessment} />
         )}
       </section>
-      {report.hostname === "grumphya.com" && (
-        <InternalAuditSummary
-          summary={report.internalAuditSummary ?? null}
-          diagnostic={report.internalAuditDiagnostic ?? null}
-          state={report.internalAuditState ?? (state === "updating"
-            ? "running"
-            : report.internalAuditSummary?.status === "complete" ? "complete" : "review")}
-        />
-      )}
+      {report.internalAuditResult && <InternalAuditSummary result={report.internalAuditResult} />}
       {report.privacyAssessment && (
         <PrivacyReportSummary
           assessment={report.privacyAssessment}

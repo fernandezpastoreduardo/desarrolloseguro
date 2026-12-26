@@ -1,5 +1,9 @@
 # Resumen público de la auditoría interna de Grumphya
 
+> **Sustituido (2026-12-26, decisión del usuario):** lo público muestra solo día y resultado global, sin criterios ni
+> diagnóstico. Manda [`public-audit-v2-private-review.md`](public-audit-v2-private-review.md), sección «V1».
+> Lo que sigue describe la presentación anterior.
+
 ## Propósito
 
 La ficha pública de `grumphya.com` debe explicar el alcance del trabajo técnico privado de Desarrollo Seguro, que actualmente no aparece en la ficha. El resumen es independiente de las puntuaciones Ética y Privacidad, de la certificación y del sello público.

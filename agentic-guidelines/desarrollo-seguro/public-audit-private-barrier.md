@@ -77,8 +77,9 @@ dedicado. El recorrido integrado aceptado es:
 5. El writer/función PostgreSQL valida y persiste el resumen junto al informe
    inmutable. El lector devuelve los mismos 14 estados para Grumphya y no lo
    devuelve para otro hostname.
-6. API, historial y portal presentan estado/resumen privado correcto sin
-   filtrar score, evidencia, razón privada, JWT, firma, URL ni contenido bruto.
+6. API, historial y portal presentan como mucho día y resultado global (desde el 2026-12-26,
+   [`public-audit-v2-private-review.md`](public-audit-v2-private-review.md)), sin
+   filtrar criterios, diagnóstico, score, evidencia, razón privada, JWT, firma, URL ni contenido bruto.
 7. El recorrido de informes antiguos, programación de certificación, sello y
    retención conserva sus resultados y reglas.
 

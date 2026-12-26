@@ -12,10 +12,9 @@ import {
   assessDomainEthicsV4,
   assessGlobalScore,
   assessBetaCertification,
-  parseInternalAuditDiagnostic,
-  toInternalAuditPublicSummary,
-  type InternalAuditDiagnostic,
-  type InternalAuditPublicSummary,
+  PRIVATE_REVIEW_PUBLIC_V2_HOSTNAME,
+  toPrivateReviewPublicV2,
+  type PrivateReviewPublicV2,
   projectPublicEvidence,
   type BetaControlId,
   type BetaControlObservation,
@@ -61,10 +60,6 @@ const PUBLIC_SCAN_ADMISSION_FAILED = "PUBLIC_SCAN_ADMISSION_FAILED";
 const ANALYSIS_AUTHORIZATION_REQUIRED = "analysis_authorization_required";
 const PUBLIC_HISTORY_LIMIT = 12;
 
-export type PublicInternalAuditDiagnostic = InternalAuditDiagnostic & {
-  policyVersion: "internal-audit-diagnostic-v1";
-};
-
 export type PublicReport = {
   id: string;
   hostname: string;
@@ -87,9 +82,8 @@ export type PublicReport = {
   legalCookieFindings?: PublicLegalCookieFinding[];
   betaCertification: ReturnType<typeof assessBetaCertification>;
   certification: PublicBetaCertificationResponse | null;
-  internalAuditSummary: InternalAuditPublicSummary | null;
-  internalAuditDiagnostic: PublicInternalAuditDiagnostic | null;
-  internalAuditState?: "running" | "review" | "complete" | null;
+  /** Revisión interna: solo día y resultado global, y solo en el último informe de grumphya.com. */
+  internalAuditResult: PrivateReviewPublicV2 | null;
   scope: string[];
   checks: Array<{
     controlId: string;
@@ -256,9 +250,7 @@ export class PublicScanService {
         : {}),
       failureCode: state === "failed" ? lastFailure?.code ?? null : null,
       failureDiagnostic: state === "failed" ? lastFailure?.diagnostic ?? null : null,
-      lastReport: report ? toPublicReport(report, report.hostname === "grumphya.com"
-        ? state === "updating" ? "running" : state === "fresh" ? undefined : "review"
-        : null) : null,
+      lastReport: report ? toPublicReport(report, true) : null,
       ...(jobId === undefined && snapshot.hostnameResolution
         ? { hostnameResolution: snapshot.hostnameResolution }
         : {}),
@@ -276,19 +268,9 @@ export class PublicScanService {
       if (!report) {
         throw new NotFoundException("development_security_report_not_found");
       }
-      let internalAuditState: "running" | "review" | "complete" | null = null;
-      if (report.hostname === "grumphya.com") {
-        const snapshot = await this.store.scanStore.readPublicDomainSnapshot("grumphya.com");
-        const isLatest = snapshot?.lastReport?.id === report.id;
-        const hasNewerFailure = Boolean(snapshot?.lastFailure && snapshot.lastReport &&
-          snapshot.lastFailure.failedAt > snapshot.lastReport.completedAt);
-        internalAuditState = isLatest && snapshot?.activeJobId !== null
-          ? "running"
-          : isLatest && snapshot && (snapshot.lastReport!.expiresAt.getTime() <= Date.now() || hasNewerFailure)
-            ? "review"
-            : report.internalAuditSummary?.status === "complete" ? "complete" : "review";
-      }
-      return toPublicReport(report, internalAuditState);
+      const isLatest = report.hostname === PRIVATE_REVIEW_PUBLIC_V2_HOSTNAME &&
+        (await this.store.scanStore.readPublicDomainSnapshot(report.hostname))?.lastReport?.id === report.id;
+      return toPublicReport(report, isLatest);
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
       this.logger.error(PUBLIC_SCAN_READ_FAILED);
@@ -345,10 +327,7 @@ export class PublicScanService {
   }
 }
 
-function toPublicReport(
-  report: PublicScanReport,
-  internalAuditState: "running" | "review" | "complete" | null | undefined = undefined,
-): PublicReport {
+function toPublicReport(report: PublicScanReport, isLatest: boolean): PublicReport {
   const processorTransparencyAssessment = report.processorTransparencyAssessment ?? null;
   const publicPolicyTransparencyAssessment = report.publicPolicyTransparencyAssessment ?? null;
   const publicServiceComparison = report.publicServiceComparison ?? null;
@@ -371,9 +350,6 @@ function toPublicReport(
       comparisons.some(({ legalFinding }) => legalFinding?.status === "infraccion_legal_acreditada"),
     ),
   );
-  const resolvedInternalAuditState = report.hostname !== "grumphya.com"
-    ? null
-    : internalAuditState ?? (report.internalAuditSummary?.status === "complete" ? "complete" : "review");
   return {
     id: report.id,
     hostname: report.hostname,
@@ -398,15 +374,7 @@ function toPublicReport(
     ...(legalCookieFindings?.length ? { legalCookieFindings: toPublicLegalCookieFindings(legalCookieFindings) } : {}),
     betaCertification: assessBetaCertification(toBetaObservations(report.checks)),
     certification: toPublicCertification(report.certification),
-    internalAuditState: resolvedInternalAuditState,
-    internalAuditDiagnostic: report.hostname === "grumphya.com"
-      ? toPublicInternalAuditDiagnostic(report.internalAuditDiagnostic)
-      : null,
-    internalAuditSummary: report.hostname === "grumphya.com"
-      ? resolvedInternalAuditState !== "complete" || !report.internalAuditSummary
-        ? toInternalAuditPublicSummary(null)
-        : report.internalAuditSummary
-      : null,
+    internalAuditResult: toInternalAuditResult(report, isLatest),
     scope: report.scope,
     checks: report.checks.map((check) => ({
       controlId: check.controlId,
@@ -423,15 +391,14 @@ function toPublicReport(
   };
 }
 
-function toPublicInternalAuditDiagnostic(input: unknown): PublicInternalAuditDiagnostic | null {
-  if (!isRecord(input) || input.policyVersion !== "internal-audit-diagnostic-v1") return null;
-  const { policyVersion, ...diagnostic } = input;
-  const parsed = parseInternalAuditDiagnostic(diagnostic);
-  return parsed ? { policyVersion, ...parsed } : null;
+/** El detalle (criterios y diagnóstico) queda guardado y no sale de aquí. Sin caducidad: la fecha dice de cuándo es. */
+function toInternalAuditResult(report: PublicScanReport, isLatest: boolean): PrivateReviewPublicV2 | null {
+  if (!isLatest || report.hostname !== PRIVATE_REVIEW_PUBLIC_V2_HOSTNAME || !report.internalAuditSummary) return null;
+  return toPrivateReviewPublicV2(report.internalAuditSummary, new Date());
 }
 
 function toPublicHistoryEntry(report: PublicScanReport): PublicReportHistoryEntry {
-  const publicReport = toPublicReport(report);
+  const publicReport = toPublicReport(report, false);
   return {
     id: publicReport.id,
     hostname: publicReport.hostname,

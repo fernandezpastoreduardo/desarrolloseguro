@@ -371,22 +371,7 @@ test(
         },
         processorTransparencyAssessment: null,
         publicPolicyTransparencyAssessment: null,
-        internalAuditState: "complete",
-        internalAuditSummary: {
-          policyVersion: "internal-audit-public-v1",
-          status: "complete",
-          observedAt: "2026-11-11T00:00:00.000Z",
-          criteria: [
-            "infrastructure.tls", "infrastructure.headers", "infrastructure.network",
-            "application.dependencies", "application.secrets", "authentication.authorization",
-            "quality.e2e", "quality.accessibility", "performance.page_load",
-            "privacy.cookies", "privacy.third_parties", "privacy.consent",
-            "ethics.transparency", "ai.disclosure",
-          ].map((id) => ({
-            id,
-            status: id === "application.secrets" ? "fail" : id === "ai.disclosure" ? "not_applicable" : "pass",
-          })),
-        },
+        internalAuditResult: { policyVersion: "private-review-public-v2", reviewedOn: "2026-11-11", outcome: "con_aspectos_a_mejorar" },
 
         scope: ["/"],
         checks: [
@@ -546,12 +531,10 @@ test(
   await expect(page.getByText("Hay controles con observación técnica")).toBeVisible();
   await page.getByRole("button", { name: "Cerrar detalle" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  const internalAudit = page.getByRole("region", { name: "Lo que ocurre dentro de Grumphya" });
+  const internalAudit = page.getByRole("region", { name: "Revisión interna de Grumphya" });
   await expect(internalAudit).toBeVisible();
-  await expect(internalAudit.locator("li")).toHaveCount(14);
-  await expect(internalAudit.getByRole("heading", { name: "Conexión y protección" })).toBeVisible();
-  await expect(internalAudit.getByRole("heading", { name: "Datos e información" })).toBeVisible();
-  await expect(internalAudit.getByText("Atención")).toBeVisible();
+  await expect(internalAudit.locator("li")).toHaveCount(0);
+  await expect(internalAudit.getByText("Hay aspectos a mejorar")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("grumphya-internal-audit-desktop.png"), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   const mobileHorizontalPadding = await page.locator(".ds-portal__result").evaluate((element) => ({

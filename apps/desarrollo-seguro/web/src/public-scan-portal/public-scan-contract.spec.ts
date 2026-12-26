@@ -19,42 +19,15 @@ describe("public scan response contract", () => {
     expect(isPublicReport({ ...PUBLIC_REPORT, id: "not-a-uuid" })).toBe(false);
   });
 
-  it("accepts internal-audit diagnostics only on Grumphya and rejects unrecognized fields or codes", () => {
-    const internalAuditDiagnostic = {
-      policyVersion: "internal-audit-diagnostic-v1",
-      status: "failed",
-      stage: "runtime",
-      counts: { completedOperations: 3, totalOperations: 7 },
-      reasonCode: "internal_audit_resource_unavailable",
-      failedOperation: "privacy_observation",
-    } as const;
-    const grumphyaReport = { ...PUBLIC_REPORT, hostname: "grumphya.com", internalAuditDiagnostic };
+  it("acepta el resultado global de la revisión interna solo en Grumphya y sin datos de más", () => {
+    const internalAuditResult = { policyVersion: "private-review-public-v2", reviewedOn: "2026-09-01", outcome: "sin_incidencias" };
+    const grumphyaReport = { ...PUBLIC_REPORT, hostname: "grumphya.com", internalAuditResult };
 
     expect(isPublicReport(grumphyaReport)).toBe(true);
-    expect(isPublicReport({ ...PUBLIC_REPORT, internalAuditDiagnostic })).toBe(false);
-    expect(isPublicReport({
-      ...grumphyaReport,
-      internalAuditDiagnostic: { ...internalAuditDiagnostic, reasonCode: "raw failure detail" },
-    })).toBe(false);
-    expect(isPublicReport({
-      ...grumphyaReport,
-      internalAuditDiagnostic: { ...internalAuditDiagnostic, rawError: "secret content" },
-    })).toBe(false);
-
-    expect(isPublicReport({
-      ...PUBLIC_REPORT,
-      hostname: "grumphya.com",
-      internalAuditDiagnostic: {
-        policyVersion: "internal-audit-diagnostic-v1",
-        status: "transport_failure",
-        stage: "transport",
-        completedOperations: null,
-        totalOperations: null,
-        transportFailureCode: "socket_unavailable",
-      },
-    })).toBe(true);
+    expect(isPublicReport({ ...grumphyaReport, internalAuditResult: null })).toBe(true);
+    expect(isPublicReport({ ...PUBLIC_REPORT, internalAuditResult })).toBe(false);
+    expect(isPublicReport({ ...grumphyaReport, internalAuditResult: { ...internalAuditResult, criteria: [] } })).toBe(false);
   });
-
   it("validates domain status and keeps invalid nested reports out", () => {
     const status = {
       hostname: "example.com",

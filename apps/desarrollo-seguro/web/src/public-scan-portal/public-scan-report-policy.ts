@@ -3,13 +3,13 @@ import { parseLegalCookieFindings, parsePublicLegalCookieFindings } from "@desar
 import { parsePublicServiceComparison } from "@desarrolloseguro/core/public-service-comparison";
 import { parsePrivacyAssessment, type PrivacyAssessment } from "@desarrolloseguro/core/privacy-score";
 import { parsePublicAuditProgress } from "@desarrolloseguro/core/public-audit-progress";
-import { parseInternalAuditDiagnostic } from "@desarrolloseguro/core/internal-audit-diagnostic";
+import {
+  parsePrivateReviewPublicV2,
+  PRIVATE_REVIEW_PUBLIC_V2_HOSTNAME,
+} from "@desarrolloseguro/core/private-review-public-v2";
 import { parseScanFailureDiagnostic } from "@desarrolloseguro/core/scan-failure-diagnostic";
 import type {
   DomainStatus,
-  InternalAuditCriterionId,
-  InternalAuditDiagnostic,
-  InternalAuditPublicSummary,
   PublicCheck,
   PublicProcessorDisclosure,
   PublicProcessorTransparencyAssessment,
@@ -104,12 +104,7 @@ export function isPublicReport(value: unknown): value is PublicReport {
     !(value.legalCookieFindings === undefined || parseAnyLegalCookieFindings(value.legalCookieFindings) !== null) ||
     !(value.providerCatalogVersion === undefined || value.providerCatalogVersion === null || typeof value.providerCatalogVersion === "string" && /^[a-f0-9]{64}$/u.test(value.providerCatalogVersion)) ||
     !isFirstEntryPolicyAccess(value.firstEntryPolicyAccess) ||
-    !isInternalAuditPublicSummary(value.internalAuditSummary) ||
-    !isInternalAuditDiagnostic(value.internalAuditDiagnostic) ||
-    value.internalAuditState !== undefined && value.internalAuditState !== null &&
-      !isOneOf(value.internalAuditState, ["running", "review", "complete"] as const) ||
-    value.internalAuditSummary != null && value.hostname !== "grumphya.com" ||
-    value.internalAuditDiagnostic != null && value.hostname !== "grumphya.com" ||
+    !isInternalAuditResult(value.internalAuditResult, value.hostname) ||
     !isGlobalAssessment(value.globalAssessment) ||
     !isPublicCertification(value.certification) ||
     !Array.isArray(value.checks) ||
@@ -171,33 +166,9 @@ function isFirstEntryPolicyAccess(value: unknown): value is FirstEntryPolicyAcce
   return value === undefined || value === null || parseFirstEntryPolicyAccess(value) !== null;
 }
 
-function isInternalAuditPublicSummary(value: unknown): value is InternalAuditPublicSummary | null | undefined {
+function isInternalAuditResult(value: unknown, hostname: unknown): boolean {
   if (value === undefined || value === null) return true;
-  const ids: InternalAuditCriterionId[] = [
-    "infrastructure.tls", "infrastructure.headers", "infrastructure.network",
-    "application.dependencies", "application.secrets", "authentication.authorization",
-    "quality.e2e", "quality.accessibility", "performance.page_load",
-    "privacy.cookies", "privacy.third_parties", "privacy.consent",
-    "ethics.transparency", "ai.disclosure",
-  ];
-  if (!isRecord(value) || value.policyVersion !== "internal-audit-public-v1" ||
-      !isOneOf(value.status, ["complete", "review"] as const) ||
-      !(value.observedAt === null || isIsoTimestamp(value.observedAt)) ||
-      !Array.isArray(value.criteria) || value.criteria.length !== ids.length) return false;
-  const criteria = value.criteria;
-  if (!criteria.every((item, index) => isRecord(item) && item.id === ids[index] &&
-      isOneOf(item.status, CHECK_STATUSES))) return false;
-  return value.status === "complete"
-    ? value.observedAt !== null && criteria.every((item) => isRecord(item) && item.status !== "unknown")
-    : criteria.every((item) => isRecord(item) && item.status === "unknown");
-}
-
-function isInternalAuditDiagnostic(value: unknown): value is InternalAuditDiagnostic | null | undefined {
-  if (value === undefined || value === null) return true;
-  if (!isRecord(value) || value.policyVersion !== "internal-audit-diagnostic-v1") return false;
-  const diagnostic = { ...value };
-  delete diagnostic.policyVersion;
-  return parseInternalAuditDiagnostic(diagnostic) !== null;
+  return hostname === PRIVATE_REVIEW_PUBLIC_V2_HOSTNAME && parsePrivateReviewPublicV2(value) !== null;
 }
 
 function isPrivacyAssessment(value: unknown): value is PrivacyAssessment | null | undefined {

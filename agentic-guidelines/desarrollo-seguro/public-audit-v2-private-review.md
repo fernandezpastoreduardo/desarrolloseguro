@@ -1,4 +1,4 @@
-# Revisión interna de Grumphya en el informe V2 (PRIV1)
+# Revisión interna de Grumphya en los informes públicos (PRIV1)
 
 Estado: implementada **con la bandera apagada**. No se enciende hasta que el desarrollador confirme que Grumphya
 consiente publicar este resumen. Variante elegida: la que publica menos.
@@ -10,8 +10,8 @@ consiente publicar este resumen. Variante elegida: la que publica menos.
 - Solo dos datos: **día** de la revisión y **resultado global**. Sin áreas, criterios, recuentos, puntuación, motivos,
   hora, diagnóstico, operaciones, rutas, versiones ni configuración.
 - El informe V2 almacenado, su contrato, su nota y el historial no cambian: el resumen se lee aparte. Sin migraciones.
-- No se toca la auditoría privada (`internal-audit-*`, `processor-auditor-*`) ni V1, que sigue publicando lo de siempre.
-  La barrera de [`public-audit-private-barrier.md`](public-audit-private-barrier.md) sigue vigente.
+- No se toca la auditoría privada (`internal-audit-*`, `processor-auditor-*`), ni su persistencia. V1 aplica el mismo
+  recorte al servir (ver «V1»). La barrera de [`public-audit-private-barrier.md`](public-audit-private-barrier.md) sigue vigente.
 
 ## Fuente
 
@@ -73,3 +73,20 @@ Los textos están en [`textos-a-comprobar-por-el-abogado.md`](textos-a-comprobar
 5. Con la bandera apagada la ruta no existe.
 6. El informe guardado se sirve igual que antes.
 7. Pruebas solo con datos sintéticos.
+
+## V1: el mismo recorte (decisión del usuario, 2026-12-26)
+
+Sustituye la presentación de 14 criterios y diagnóstico descrita en
+[`public-internal-audit-summary.md`](public-internal-audit-summary.md) y
+[`internal-audit-summary-presenter.md`](internal-audit-summary-presenter.md). No depende de la bandera de V2: V1 ya
+publicaba este resumen y ahora publica menos.
+
+- La respuesta pública (`reports/:id` y el estado del dominio) **no** lleva `internalAuditSummary`,
+  `internalAuditDiagnostic` ni `internalAuditState`.
+- Lleva `internalAuditResult`: `PrivateReviewPublicV2 | null`, con la misma reducción (sin caducidad) que V2. Solo el
+  **último** informe de `grumphya.com` lo trae; en informes anteriores y en otros dominios es `null`.
+- Un análisis en curso o fallido posterior no cambia el resultado publicado: se muestra con su fecha.
+- La web V1 pinta el mismo bloque y los mismos textos que V2; con `null` no pinta nada.
+- Los informes guardados no se modifican y siguen abriendo. El nombre nuevo del campo permite que una web antigua en
+  caché los abra (ignora lo que no conoce y los campos antiguos son opcionales).
+

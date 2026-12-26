@@ -2,7 +2,7 @@ import type { FirstEntryPolicyAccess } from "@desarrolloseguro/core/first-entry-
 import type { PublicLegalCookieFinding } from "@desarrolloseguro/core/legal-cookie-findings";
 import type { PrivacyAssessment } from "@desarrolloseguro/core/privacy-score";
 import type { PublicAuditProgress } from "@desarrolloseguro/core/public-audit-progress";
-import type { InternalAuditDiagnostic as CoreInternalAuditDiagnostic } from "@desarrolloseguro/core/internal-audit-diagnostic";
+import type { PrivateReviewPublicV2 } from "@desarrolloseguro/core/private-review-public-v2";
 import type { ScanFailureDiagnostic } from "@desarrolloseguro/core/scan-failure-diagnostic";
 
 export const ANALYSIS_REQUEST_STATES = [
@@ -183,21 +183,6 @@ export type ProcessorServiceEntry = {
   comparisonItems: PublicServiceItem[];
   providerDocumentation: PublicServiceProviderDocumentation[];
 };
-export type InternalAuditCriterionId =
-  | "infrastructure.tls" | "infrastructure.headers" | "infrastructure.network"
-  | "application.dependencies" | "application.secrets" | "authentication.authorization"
-  | "quality.e2e" | "quality.accessibility" | "performance.page_load"
-  | "privacy.cookies" | "privacy.third_parties" | "privacy.consent"
-  | "ethics.transparency" | "ai.disclosure";
-export type InternalAuditPublicSummary = {
-  policyVersion: "internal-audit-public-v1";
-  status: "complete" | "review";
-  observedAt: string | null;
-  criteria: Array<{ id: InternalAuditCriterionId; status: CheckStatus }>;
-};
-export type InternalAuditDiagnostic = CoreInternalAuditDiagnostic & {
-  policyVersion: "internal-audit-diagnostic-v1";
-};
 export type PublicReport = {
   id: string;
   hostname: string;
@@ -245,9 +230,7 @@ export type PublicReport = {
   legalCookieFindings?: PublicLegalCookieFinding[];
   providerCatalogVersion?: string | null;
   firstEntryPolicyAccess?: FirstEntryPolicyAccess | null;
-  internalAuditSummary?: InternalAuditPublicSummary | null;
-  internalAuditDiagnostic?: InternalAuditDiagnostic | null;
-  internalAuditState?: "running" | "review" | "complete" | null;
+  internalAuditResult?: PrivateReviewPublicV2 | null;
   certification: {
     policyVersion: "beta-0.1";
     state: "pending" | "active" | "suspended";

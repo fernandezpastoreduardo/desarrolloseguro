@@ -1,5 +1,9 @@
 # Diagnóstico categórico del auditor interno
 
+> **Sustituido (2026-12-26, decisión del usuario):** lo público muestra solo día y resultado global, sin criterios ni
+> diagnóstico. Manda [`public-audit-v2-private-review.md`](public-audit-v2-private-review.md), sección «V1».
+> Lo que sigue describe la presentación anterior.
+
 ## Propósito
 
 Conservar por separado el resultado de ejecutar el auditor interno y el resumen
