@@ -1,0 +1,9 @@
+@use "../../styles/report-tokens" as tk;
+
+// Frase llana sobre cada tarjeta jurídica.
+.ds-legal-plain {
+  margin: 0 0 tk.$space-2xs;
+  font-size: tk.$type-lead;
+  font-weight: 700;
+  line-height: 1.3;
+}

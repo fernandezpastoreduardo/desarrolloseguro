@@ -4,11 +4,13 @@ import { Pictogram } from "../../ui/pictogram.js";
 import { FactCard } from "../../ui/fact-card.js";
 import { ReportBlock } from "../../ui/report-block.js";
 import { NO_NOTICE_CONDUCT_HEADING } from "../../copy/no-notice-copy.js";
+import { KEY_POINTS_COPY } from "../../copy/key-points-copy.js";
 import { LEGAL_FINDINGS_COPY } from "../../copy/legal-findings-copy.js";
 import { MeasurementNotes } from "./measurement-notes.js";
 import { SourceReferences } from "./source-references.js";
 import { legalFindingCardId } from "./legal-finding-card-id.js";
 import type { LegalFindingCardModel, LegalFindingsModel, NoNoticeCardModel } from "./legal-findings-presenter.js";
+import "./legal-findings-block.scss";
 
 /**
  * Hallazgos jurídicos acreditados. Siempre visibles, nunca en un plegable (norma 19). Sin calificación administrativa
@@ -18,7 +20,7 @@ export function LegalFindingsBlock({ model }: { model: LegalFindingsModel }) {
   return (
     <ReportBlock
       id="legal-findings"
-      eyebrow={LEGAL_FINDINGS_COPY.eyebrow}
+      eyebrow={LEGAL_FINDINGS_COPY.count(model.cards.length)}
       title={LEGAL_FINDINGS_COPY.title}
       meaning={LEGAL_FINDINGS_COPY.meaning}
       level="legal-proven"
@@ -26,7 +28,10 @@ export function LegalFindingsBlock({ model }: { model: LegalFindingsModel }) {
     >
       <ul className="ds-fact-list">
         {model.cards.map((card) => (
-          <li key={card.findingId}><LegalFindingCard card={card} /></li>
+          <li key={card.findingId}>
+            {card.plainTitle !== null && <p className="ds-legal-plain">{card.plainTitle}</p>}
+            <LegalFindingCard card={card} />
+          </li>
         ))}
       </ul>
       {model.absenceNotice ? (
@@ -39,6 +44,12 @@ export function LegalFindingsBlock({ model }: { model: LegalFindingsModel }) {
 function LegalFindingCard({ card }: { card: LegalFindingCardModel }) {
   return (
     <FactCard id={legalFindingCardId(card.findingId)} level="legal-proven" heading={card.heading} phase={card.phaseLabel}>
+      {card.plainDetail !== null && (
+        <>
+          <p className="ds-fact__text"><b>{KEY_POINTS_COPY.happensLabel}.</b> {card.plainDetail.happens}</p>
+          <p className="ds-fact__text"><b>{KEY_POINTS_COPY.todoLabel}.</b> {card.plainDetail.todo}</p>
+        </>
+      )}
       <p className="ds-fact__text">{PUBLIC_AUDIT_ACCREDITED_FINDING_STATEMENT_V1}</p>
       {card.descriptionParagraphs.map((paragraph) => <p className="ds-fact__text" key={paragraph}>{paragraph}</p>)}
       {card.noNotice ? <p className="ds-fact__note">{card.noNotice.qualifiedNote}</p> : null}

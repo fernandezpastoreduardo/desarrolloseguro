@@ -6,6 +6,8 @@ import { parsePublicAuditReportResponse } from "../public-audit-report-parser.js
 import { selectVerdict } from "./verdict-presenter.js";
 import { legalCapReportWithScoreV3 } from "./verdict-legal-cap-fixtures.js";
 
+const SCOPE = /^Analizamos solo la portada de esta web, el .+ a las \d{1,2}:\d{2} UTC\.$/u;
+
 describe("Cabecera y veredicto del informe", () => {
   afterEach(cleanup);
 
@@ -117,14 +119,37 @@ describe("Cabecera y veredicto del informe", () => {
     ...(["complete", "incomplete", "grave-cap", "critical-cap", "browser-state", "legitimate-interest"] as const)
       .map((mode) => [`v2-${mode}`, () => publicAuditReportV2Fixture(mode)] as const),
     ["v2-score-v3", () => legalCapReportWithScoreV3()],
-  ] as const)("«%s»: avisa junto a la nota, una sola vez, de que solo se analizó la página de inicio", (_name, report) => {
+  ] as const)("«%s»: avisa encima del dominio, una sola vez, de que solo se analizó la portada", (_name, report) => {
     const { container } = render(<PublicAuditReportView report={report()} />);
-    const notice = screen.getByText("Solo se ha analizado la página de inicio.");
-    expect(container.querySelector(".ds-verdict__text > h2")?.nextElementSibling).toBe(notice);
+    const notice = screen.getByText(SCOPE);
+    const host = container.querySelector("h1")!;
+    expect(notice.compareDocumentPosition(host) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("con la navegación sin observar no dice que se analizó la portada", () => {
     render(<PublicAuditReportView report={publicAuditReportV2Fixture("unknown-destination")} />);
-    expect(screen.queryByText("Solo se ha analizado la página de inicio.")).toBeNull();
+    expect(screen.queryByText(SCOPE)).toBeNull();
+  });
+});
+
+describe("primera pantalla (rediseño RD-1)", () => {
+  afterEach(cleanup);
+
+  it("el destino observado y «lo que no se pudo medir» pasan al bloque de método", () => {
+    const { container } = render(<PublicAuditReportView report={publicAuditReportFixture()} />);
+    const verdict = container.querySelector(".ds-verdict")!;
+    const method = container.querySelector("#method")!;
+    for (const sentence of ["Destino final observado:", "Lo que no se pudo medir no suma ni resta."]) {
+      expect(verdict.textContent).not.toContain(sentence);
+      expect(method.textContent).toContain(sentence);
+    }
+  });
+
+  it("con cifra, el anillo compacto va junto al título; sin ella, no hay número en el anillo", () => {
+    const { container } = render(<PublicAuditReportView report={publicAuditReportFixture()} />);
+    expect(container.querySelector(".ds-verdict__figure[data-ring='compact'] .ds-score-ring--md")).not.toBeNull();
+    cleanup();
+    render(<PublicAuditReportView report={publicAuditReportFixture("incomplete")} />);
+    expect(screen.getByRole("img", { name: "Evaluación global: sin nota" }).textContent).not.toMatch(/\d/u);
   });
 });

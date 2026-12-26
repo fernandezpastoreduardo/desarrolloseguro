@@ -327,3 +327,11 @@ export function formatAuditDate(value: string): string {
   if (!Number.isFinite(date.getTime())) return "Fecha no disponible";
   return new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(date);
 }
+
+/** La misma fecha y hora que `formatAuditDate`, por separado. */
+export function formatAuditDateParts(value: string): { date: string; time: string } {
+  const instant = new Date(value);
+  if (!Number.isFinite(instant.getTime())) return { date: "Fecha no disponible", time: "" };
+  const format = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("es-ES", { ...options, timeZone: "UTC" }).format(instant);
+  return { date: format({ dateStyle: "medium" }), time: format({ timeStyle: "short" }) };
+}

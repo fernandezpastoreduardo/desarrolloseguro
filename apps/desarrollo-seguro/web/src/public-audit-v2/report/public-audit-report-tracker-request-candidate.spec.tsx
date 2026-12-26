@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { afterEach, describe, expect, it } from "vitest";
-import { PublicAuditReportFindingsSection } from "./public-audit-report-findings-section.js";
+import { ReportFindings } from "../test-support/report-findings.js";
 import { publicAuditReportV2Fixture } from "./public-audit-report-test-fixture.js";
 
 const FINDING_ID = "123e4567-e89b-42d3-a456-426614174301";
@@ -46,7 +46,7 @@ describe("pending request candidate after rejecting (tracker_request_after_rejec
   afterEach(cleanup);
 
   it("lists the candidate under «Pendiente de confirmar» with its neutral copy, never as an accredited breach", () => {
-    render(<PublicAuditReportFindingsSection report={requestCandidateReport()} />);
+    render(<ReportFindings report={requestCandidateReport()} />);
 
     expect(screen.queryByRole("region", { name: "Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro" })).not.toBeInTheDocument();
     const pending = screen.getByRole("region", { name: "Pendiente de confirmar y pistas de revisión" });
@@ -57,7 +57,7 @@ describe("pending request candidate after rejecting (tracker_request_after_rejec
   });
 
   it("shows the observation date and conditions of the measurement, without the legal disclaimer of an accredited finding", () => {
-    render(<PublicAuditReportFindingsSection report={requestCandidateReport()} />);
+    render(<ReportFindings report={requestCandidateReport()} />);
     const finding = screen.getByRole("heading", { level: 3, name: CANDIDATE_TITLE }).closest("li")!;
     expect(within(finding).getByText(/Fecha de observación:/u).closest("p")).toHaveTextContent("UTC.");
     expect(within(finding).getByText(/Condiciones de medición:/u)).toBeInTheDocument();
@@ -65,13 +65,13 @@ describe("pending request candidate after rejecting (tracker_request_after_rejec
   });
 
   it("never renders a legal consequence, a fine or a breach heading for the candidate", () => {
-    const { container } = render(<PublicAuditReportFindingsSection report={requestCandidateReport()} />);
+    const { container } = render(<ReportFindings report={requestCandidateReport()} />);
     expect(screen.queryByRole("region", { name: "Normativa y procedimiento" })).not.toBeInTheDocument();
     expect(container.textContent).not.toMatch(/Hallazgo jurídico acreditado|Multa máxima prevista|Calificación legal/u);
   });
 
   it("renders an attempt that was not completed with its own copy, never as a transmission", () => {
-    render(<PublicAuditReportFindingsSection report={requestCandidateReport(OBSERVED_AT, true)} />);
+    render(<ReportFindings report={requestCandidateReport(OBSERVED_AT, true)} />);
     const pending = screen.getByRole("region", { name: "Pendiente de confirmar y pistas de revisión" });
     const finding = within(pending).getByRole("heading", { level: 3, name: ATTEMPT_TITLE }).closest("li")!;
     expect(within(finding).getByText(/La petición no llegó a completarse, por lo que no se acredita transmisión alguna\./u))
@@ -82,7 +82,7 @@ describe("pending request candidate after rejecting (tracker_request_after_rejec
   });
 
   it("says the observation date is unavailable instead of inventing one", () => {
-    render(<PublicAuditReportFindingsSection report={requestCandidateReport(null)} />);
+    render(<ReportFindings report={requestCandidateReport(null)} />);
     const finding = screen.getByRole("heading", { level: 3, name: CANDIDATE_TITLE }).closest("li")!;
     expect(within(finding).getByText("Fecha de observación no disponible.")).toBeInTheDocument();
   });
