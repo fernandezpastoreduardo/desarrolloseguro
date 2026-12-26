@@ -28,7 +28,7 @@ export function VerdictBlock({ model }: { model: VerdictModel }) {
         <div className="ds-verdict__text">
           <p className="ds-verdict__eyebrow">{VERDICT_COPY.verdictEyebrow}</p>
           <h2>{score.kind === "scored" && showNumber ? `${VERDICT_COPY.scoreName}: ${score.value} de 100` : VERDICT_COPY.noScoreTitle}</h2>
-          <p className="ds-verdict__scope">{VERDICT_COPY.singlePageScope}</p>
+          {model.homePageObserved && <p className="ds-verdict__scope">{VERDICT_COPY.singlePageScope}</p>}
           <VerdictScoreChips model={model} />
           {score.kind === "scored" && showNumber && <p className="ds-verdict__score-footnote">{VERDICT_COPY.scoreFootnote}</p>}
           <VerdictScoreNotes model={model} />

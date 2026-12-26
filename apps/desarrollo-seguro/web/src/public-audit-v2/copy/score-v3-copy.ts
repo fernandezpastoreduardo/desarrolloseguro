@@ -50,6 +50,8 @@ export const SCORE_V3_COPY = {
   capSentence50: "La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo jurídico acreditado: después de seleccionar «Rechazar», se observaron tecnologías de seguimiento que continuaron instalándose o transmitiéndose. El límite se refiere al resultado de esta evaluación y no constituye una resolución sancionadora.",
   /** Provisional (lista del abogado, INF6-1): dictamen 44, 2 sin afirmar actividad posterior cuando solo hay presencia. */
   capSentence50Presence: "La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo jurídico acreditado: después de seleccionar «Rechazar», se observaron tecnologías de seguimiento que seguían presentes en el navegador. El límite se refiere al resultado de esta evaluación y no constituye una resolución sancionadora.",
+  /** Dictamen 16, D3: tope de 50 cuya causa no tiene literal propio. */
+  capSentence50Generic: "La metodología de DesarrolloSeguro limita esta nota a un máximo de 50 sobre 100 por un hallazgo acreditado que se detalla en este informe.",
   /** D3: texto del control que lleva al hallazgo del tope (solo con `appliedCapFindingRef` y tarjeta legal en el informe). */
   capFindingLink: "Consultar el hallazgo que determina este límite.",
   /** D4: etiqueta y texto de informes con nota de una versión anterior de la metodología. */

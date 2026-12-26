@@ -477,7 +477,7 @@ En «Lo más importante» (`web/src/public-audit-v2/copy/key-points-copy.ts`):
 
 | ID | Dónde | Texto |
 |---|---|---|
-| SP-1 | Veredicto del informe, bajo el título de la nota (informes nuevos y antiguos, con y sin cifra) | «Solo se ha analizado la página de inicio.» |
+| SP-1 | Veredicto del informe, bajo el título de la nota (informes nuevos y antiguos, con y sin cifra; no sale si la portada no se observó) | «Solo se ha analizado la página de inicio.» |
 
 Por confirmar: el análisis abre además el documento enlazado de la política de privacidad y, si está activada, una única página de política de cookies para leerla. Pregunta: ¿la frase debe mencionarlo? También sale en informes sin nota porque no se pudo observar la portada: ¿conviene otra frase ahí?
 

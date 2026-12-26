@@ -114,12 +114,17 @@ describe("Cabecera y veredicto del informe", () => {
   it.each([
     ["v1-complete", () => publicAuditReportFixture()],
     ["v1-incomplete", () => publicAuditReportFixture("incomplete")],
-    ...(["complete", "incomplete", "grave-cap", "critical-cap", "unknown-destination", "browser-state", "legitimate-interest"] as const)
+    ...(["complete", "incomplete", "grave-cap", "critical-cap", "browser-state", "legitimate-interest"] as const)
       .map((mode) => [`v2-${mode}`, () => publicAuditReportV2Fixture(mode)] as const),
     ["v2-score-v3", () => legalCapReportWithScoreV3()],
   ] as const)("«%s»: avisa junto a la nota, una sola vez, de que solo se analizó la página de inicio", (_name, report) => {
     const { container } = render(<PublicAuditReportView report={report()} />);
     const notice = screen.getByText("Solo se ha analizado la página de inicio.");
     expect(container.querySelector(".ds-verdict__text > h2")?.nextElementSibling).toBe(notice);
+  });
+
+  it("con la navegación sin observar no dice que se analizó la portada", () => {
+    render(<PublicAuditReportView report={publicAuditReportV2Fixture("unknown-destination")} />);
+    expect(screen.queryByText("Solo se ha analizado la página de inicio.")).toBeNull();
   });
 });

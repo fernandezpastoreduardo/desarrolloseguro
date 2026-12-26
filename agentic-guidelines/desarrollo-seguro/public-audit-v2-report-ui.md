@@ -245,7 +245,7 @@ Desde el 2026-12-24 la lista tiene los cuatro pasos de [`public-audit-v2-progres
 
 ### 6.2 Vista del informe (orden de bloques)
 
-**Alcance junto a la nota.** El veredicto muestra, justo bajo el título de la nota (también sin cifra), «Solo se ha analizado la página de inicio.» (texto provisional, SP-1). No depende de ningún dato del informe: ninguna versión publicada analiza otras páginas, así que los informes antiguos también lo muestran. No cambia notas ni datos. Cuando un análisis recorra más páginas, el aviso debe depender de un dato publicado.
+**Alcance junto a la nota.** El veredicto muestra, justo bajo el título de la nota (también sin cifra), «Solo se ha analizado la página de inicio.» (texto provisional, SP-1). Solo depende de que la portada se observara (véase «Causa del tope de 50 y alcance de la portada»); en lo demás no depende de ningún dato del informe: ninguna versión publicada analiza otras páginas, así que los informes antiguos también lo muestran. No cambia notas ni datos. Cuando un análisis recorra más páginas, el aviso debe depender de un dato publicado.
 
 Sin anclas ni índice dentro del informe (D-UI-4). Los bloques van en secuencia; para acortar la vista, el detalle de cada bloque va en `TechnicalDetails` cerrado por defecto (D-UI-8). Lo que nunca se pliega: el veredicto y los hallazgos jurídicos acreditados con su descargo (norma 19), y el bloque común de «Normativa y procedimiento».
 
@@ -791,3 +791,16 @@ Solo presentación; no cambia notas ni el informe guardado.
   hallazgo que acredita instalación (`tracking_storage_appears_after_reject`) o transmisión
   (`tracking_identifier_after_reject`). Con `tracking_storage_persists_after_reject` solo, dicen que seguían presentes.
 - Fuentes: los metadatos de revisión y licencia en inglés se muestran en español; un valor no previsto, tal como viene.
+
+## Causa del tope de 50 y alcance de la portada (INT13, 2026-12-26)
+
+Solo presentación; no cambia notas ni el informe guardado.
+
+- La frase del tope de 50 nombra la causa publicada (`appliedCap.reason`); en informes sin motivo, la del hallazgo al
+  que apunta el tope (`report/blocks/cap-sentence.ts`). Todos los literales son aprobados:
+  - certificado TLS: dictamen 34 E3 (`TLS_CAP_TEXT_V1`);
+  - rechazo no respetado: dictamen 44, 2 (o INF6-1 si solo consta presencia);
+  - deber de información: dictamen 40 B3 (`CAP_TEXT_50_INFORMATIVE`);
+  - cualquier otra causa o sin hallazgo: genérico del dictamen 16 D3.
+- «Solo se ha analizado la página de inicio.» no sale si la portada no se observó: observación esencial fallida, una
+  comprobación de navegación sin observar o la etapa de navegación fallida.

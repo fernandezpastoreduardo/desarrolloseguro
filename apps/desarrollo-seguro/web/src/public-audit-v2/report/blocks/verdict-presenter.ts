@@ -17,6 +17,7 @@ import type { PublicAuditReport } from "../report-block.js";
 import { resolveAccessibilityCardState, type AccessibilityCardState, type PublishedDimensions } from "./dimension-summary-model.js";
 import { selectKeyPoints, type KeyPointsModel } from "./key-points-presenter.js";
 import { selectTwoStorageFactsNote } from "./two-storage-facts.js";
+import { capSentence50For } from "./cap-sentence.js";
 import { quoteRejectButton, rejectionShowsPresenceOnly } from "./after-reject-wording.js";
 import { resolveSecurityCardState, selectSingleScore, type SecurityCardState } from "./security-dimension-model.js";
 import { selectBlockingObservations, type BlockingObservation } from "./blocking-observations.js";
@@ -60,6 +61,7 @@ export type VerdictModel = {
   readonly capValue: ScoreCapValue | null;
   /** Frase del tope con el botón registrado y solo lo acreditado; `null` si no hay tope. */
   readonly capSentence: string | null;
+  readonly homePageObserved: boolean;
   /** D1: «N de M comprobaciones resueltas.»; solo con `scoreV3` y nota numérica. */
   readonly coverage: { readonly resolved: number; readonly total: number } | null;
   /** Tarjeta que origina el tope, solo si el informe la pinta; `null` si no hay control que mostrar. */
@@ -150,10 +152,26 @@ function assertCapValue(value: number): ScoreCapValue {
 
 function selectCapSentence(report: PublicAuditReport, capValue: ScoreCapValue | null): string | null {
   if (capValue === null) return null;
-  const sentence = capValue === 50 && rejectionShowsPresenceOnly(report)
-    ? SCORE_V3_COPY.capSentence50Presence
-    : scoreCapSentence(capValue);
-  return quoteRejectButton(sentence, report);
+  if (capValue !== 50) return scoreCapSentence(capValue);
+  const ref = selectCapFindingRef(report);
+  return quoteRejectButton(capSentence50For({
+    reason: selectSingleScore(report)?.appliedCap?.reason,
+    findingCode: report.findings.find(({ findingId }) => findingId === ref)?.findingCode,
+    presenceOnly: rejectionShowsPresenceOnly(report),
+  }), report);
+}
+
+function selectCapFindingRef(report: PublicAuditReport): string | null {
+  const scoreV3 = "scoreV3" in report ? report.scoreV3 : undefined;
+  return selectSingleScore(report)?.appliedCap?.findingRef ?? selectScoreV4(report)?.appliedCapFindingRef ??
+    scoreV3?.appliedCapFindingRef ?? null;
+}
+
+/** La portada no se observó: decir que solo se analizó ella afirmaría un análisis que no hubo. */
+function homePageObserved(report: PublicAuditReport): boolean {
+  return report.coverage.essentialObservationStatus !== "failed" &&
+    !report.coverage.unobserved.some(({ stage }) => stage === "navigation") &&
+    !report.timeline.some(({ stage, state }) => stage === "navigation" && state === "failed");
 }
 
 /** Bloque V4 publicado (DIC40D), o `undefined` si el informe no lo trae. */
@@ -187,10 +205,7 @@ function selectCoverage(report: PublicAuditReport, score: VerdictScore): Verdict
  * (dentro del plegable de hechos técnicos). Un hallazgo pendiente o inexistente no es destino.
  */
 function selectCapFindingTarget(report: PublicAuditReport, capValue: ScoreCapValue | null): CapFindingTarget | null {
-  const scoreV4 = selectScoreV4(report);
-  const scoreV3 = "scoreV3" in report ? report.scoreV3 : undefined;
-  const ref = selectSingleScore(report)?.appliedCap?.findingRef ?? scoreV4?.appliedCapFindingRef ??
-    scoreV3?.appliedCapFindingRef ?? null;
+  const ref = selectCapFindingRef(report);
   if (capValue === null || ref === null) return null;
   const finding = report.findings.find(({ findingId, status }) => findingId === ref && status === "accredited");
   if (finding === undefined) return null;
@@ -309,6 +324,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     caps: inconclusive ? [] : selectCaps(report),
     capValue,
     capSentence: selectCapSentence(report, capValue),
+    homePageObserved: homePageObserved(report),
     coverage: selectCoverage(report, score),
     capFindingTarget: selectCapFindingTarget(report, capValue),
     provisionalHttpNote: buildPublicAuditProvisionalHttpNoteTextV1(provisionalHttpNoteApplies),
