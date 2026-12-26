@@ -50,6 +50,7 @@ try {
     "--volume", `${join(workDirectory, "csp.conf")}:/etc/nginx/snippets/development-security-csp.conf:ro`,
     "--volume", `${outputDirectory}:/usr/share/nginx/html/app:ro`,
     "--volume", `${join(outputDirectory, "desarrollo-seguro")}:/usr/share/nginx/html/desarrollo-seguro:ro`,
+    "--volume", `${join(repositoryRoot, "docker/security.txt")}:/usr/share/nginx/html/.well-known/security.txt:ro`,
     NGINX_IMAGE,
   ]);
   started = true;
@@ -100,6 +101,14 @@ try {
   assert.equal(page.headers.get("cache-control"), "no-store");
   assert.ok(page.headers.get("content-security-policy"), "the CSP must still ship with HTML");
   await page.arrayBuffer();
+  // 7. security.txt (RFC 9116): texto plano UTF-8 en la raíz, y la imagen de producción lo incluye.
+  const securityTxt = await fetch(`${baseUrl}/.well-known/security.txt`, { redirect: "manual" });
+  assert.equal(securityTxt.status, 200, `security.txt status ${securityTxt.status}`);
+  assert.equal(securityTxt.headers.get("content-type"), "text/plain; charset=utf-8");
+  assert.equal(securityTxt.headers.get("cache-control"), publicCacheControl("/.well-known/security.txt"));
+  assert.equal(await securityTxt.text(), await readFile(join(repositoryRoot, "docker/security.txt"), "utf8"));
+  const dockerfile = await readFile(join(repositoryRoot, "Dockerfile"), "utf8");
+  assert.match(dockerfile, /^COPY docker\/security\.txt \/usr\/share\/nginx\/html\/\.well-known\/security\.txt$/mu);
   console.log(`public static caching integration passed against ${NGINX_IMAGE} (${routes.length} routes)`);
 } finally {
   if (started) docker(["rm", "--force", "--volumes", containerName]);

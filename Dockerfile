@@ -209,6 +209,7 @@ FROM nginx:1.30-alpine AS development-security-web
 RUN apk upgrade --no-cache
 
 COPY docker/nginx-development-security.conf /etc/nginx/conf.d/default.conf
+COPY docker/security.txt /usr/share/nginx/html/.well-known/security.txt
 COPY --from=development-security-build /workspace/apps/desarrollo-seguro/web/dist/nginx-security-headers.conf /etc/nginx/snippets/development-security-csp.conf
 COPY --from=development-security-build /workspace/apps/desarrollo-seguro/web/dist /usr/share/nginx/html/app
 COPY --from=development-security-build /workspace/apps/desarrollo-seguro/web/dist/desarrollo-seguro /usr/share/nginx/html/desarrollo-seguro
