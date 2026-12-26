@@ -3,8 +3,9 @@
  * `maximum-scale` menor de 2. Es un indicio: el resultado se publica como «potencialmente restrictivo», nunca como
  * incumplimiento. Sin metaetiqueta `viewport`, o sin atributo `content`, no hay indicio y la comprobación pasa.
  *
- * Lectura del atributo `content`: pares `clave=valor` separados por comas, claves sin distinguir mayúsculas, espacios
- * alrededor ignorados. Si una clave aparece varias veces, gana la última.
+ * Lectura del atributo `content`, como el navegador: pares `clave=valor` separados por comas o punto y coma, claves sin
+ * distinguir mayúsculas, espacios alrededor ignorados. Si una clave aparece varias veces, gana la última.
+ * `user-scalable=0` equivale a `no`; una `maximum-scale` negativa se ignora.
  */
 import { candidateForElementV1 } from "./public-audit-v2-accessibility-check-candidate.js";
 import {
@@ -32,16 +33,17 @@ export function checkPublicAuditV2AccessibilityViewportZoom(
 
 function isRestrictiveViewport(content: string): boolean {
   const declarations = parseViewportDeclarations(content);
-  if (declarations.get("user-scalable")?.toLowerCase() === "no") return true;
+  const userScalable = declarations.get("user-scalable")?.toLowerCase();
+  if (userScalable === "no" || userScalable === "0") return true;
   const maximumScale = declarations.get("maximum-scale");
   if (maximumScale === undefined || maximumScale === "") return false;
   const value = Number(maximumScale);
-  return Number.isFinite(value) && value < RESTRICTIVE_MAXIMUM_SCALE;
+  return Number.isFinite(value) && value >= 0 && value < RESTRICTIVE_MAXIMUM_SCALE;
 }
 
 function parseViewportDeclarations(content: string): Map<string, string> {
   const declarations = new Map<string, string>();
-  for (const part of content.split(",")) {
+  for (const part of content.split(/[,;]/u)) {
     const separator = part.indexOf("=");
     if (separator === -1) continue;
     const key = part.slice(0, separator).trim().toLowerCase();

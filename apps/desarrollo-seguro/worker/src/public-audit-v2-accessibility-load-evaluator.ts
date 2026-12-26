@@ -3,7 +3,7 @@
  * agentic-guidelines/desarrollo-seguro/public-audit-v2-accessibility.md, sección «Productor»). Pura: no toca el navegador.
  *
  * Cada resultado usa el contrato core y lleva evidencia mínima: código de la regla, perfil, número de carga y candidatos
- * sin valores de atributos. La variante de imágenes se decide por carga (ver `imageVariantOfSnapshotV1`).
+ * sin valores de atributos.
  */
 import {
   PUBLIC_AUDIT_ACCESSIBILITY_ENGINE_VERSION_V1,
@@ -59,23 +59,12 @@ export type AccessibilityLoadContextV1 = {
   consentState: string;
 };
 
-const IMAGE_ALTERNATIVE_ATTRIBUTES = ["aria-label", "aria-labelledby", "title"] as const;
-
 /**
- * Variante de la comprobación de imágenes para esta carga: `alt_attribute_only` si alguna imagen visible sin `alt` tiene
- * `aria-label`, `aria-labelledby` o `title`; en otro caso, `text_alternative`. Es una decisión del productor, pendiente
- * de aprobación en la spec.
+ * Variante de la comprobación de imágenes. `aria-label`, `aria-labelledby` y `title` son alternativas textuales: la
+ * variante que solo mira `alt` las señalaba como ausentes y ya no se usa para medir (el contrato la sigue admitiendo
+ * para los informes publicados).
  */
-export function imageVariantOfSnapshotV1(elements: readonly PublicAuditAccessibilityElementV1[]): PublicAuditAccessibilityImageVariantV1 {
-  const hasAlternativeAttributeWithoutAlt = elements.some(
-    (element) =>
-      !element.hidden &&
-      isImageElement(element) &&
-      attributeValueV1(element, "alt") === undefined &&
-      IMAGE_ALTERNATIVE_ATTRIBUTES.some((name) => attributeValueV1(element, name) !== undefined),
-  );
-  return hasAlternativeAttributeWithoutAlt ? "alt_attribute_only" : "text_alternative";
-}
+const IMAGE_VARIANT: PublicAuditAccessibilityImageVariantV1 = "text_alternative";
 
 /** Resultados de las comprobaciones pedidas, en el orden recibido. Nunca lanza por el contenido de la página. */
 export function evaluateAccessibilityLoadV1(
@@ -83,8 +72,7 @@ export function evaluateAccessibilityLoadV1(
   context: AccessibilityLoadContextV1,
   codes: readonly PublicAuditAccessibilityCheckCodeV1[],
 ): PublicAuditAccessibilityLoadResultV1[] {
-  const variant = imageVariantOfSnapshotV1(snapshot.elements);
-  return codes.map((code) => toLoadResult(code, outcomeOf(code, snapshot, variant), context));
+  return codes.map((code) => toLoadResult(code, outcomeOf(code, snapshot, IMAGE_VARIANT), context));
 }
 
 function outcomeOf(
@@ -161,8 +149,8 @@ function toLoadResult(
 
 function viewportMetaOf(elements: readonly PublicAuditAccessibilityElementV1[]): PublicAuditAccessibilityElementV1 | null {
   return (
-    elements.find((element) => element.tag === "meta" && attributeValueV1(element, "name")?.trim().toLowerCase() === "viewport") ??
-    null
+    elements.filter((element) => element.tag === "meta" && attributeValueV1(element, "name")?.trim().toLowerCase() === "viewport" &&
+      attributeValueV1(element, "content") !== undefined).at(-1) ?? null
   );
 }
 

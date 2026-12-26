@@ -364,3 +364,13 @@ Cada pregunta indica qué tarea bloquea. Se formulan una por turno cuando el des
 - Tras `load`, el colector espera a la red en calma y a que haya texto o algún control visible con el número de nodos estable 500 ms. La espera es de 8 s como máximo y nunca pasa del plazo de la carga (15 s). Motivo: una aplicación que pide sus vistas después de `load` se medía sobre su pantalla de carga.
 - Si agotada la espera no hay texto ni controles visibles, imágenes, campos y enlaces quedan `not_evaluable` (`element_not_evaluable`). Idioma, título y zoom se evalúan.
 - Imágenes, campos y enlaces quedan también `not_evaluable` si no hay ningún elemento visible de su clase (con las imágenes, una `alt=""` no se expone y no cuenta): nunca «superado» sin haber evaluado nada. Publicado consta como «no evaluada».
+
+## Falsos positivos y negativos de la validación V0 (nodo/A11Y-FALSOS, 2026-12-26)
+
+Aprobado por la central; sustituye a lo dicho antes sobre la variante de imágenes por carga (punto 3 del productor y decisión d).
+
+- Imágenes: se mide siempre con `text_alternative`; `aria-label`, `aria-labelledby` y `title` son alternativas. `alt_attribute_only` queda solo para leer lo ya publicado.
+- Zoom: `user-scalable=0` cuenta como `no`; se separa también por punto y coma; `maximum-scale` negativa se ignora; aplica la última metaetiqueta `viewport` con `content`.
+- Título: el `<title>` de un SVG no cuenta.
+- Botones: `input type="button"` sin nombre cuenta.
+- Sin corregir: imágenes en shadow DOM y en iframes.
