@@ -10,7 +10,7 @@ import "./connection-security.scss";
 
 /** Bloque «Seguridad de la conexión»: cuatro comprobaciones en lenguaje llano; códigos y valores en el detalle técnico. */
 export function ConnectionSecurityBlock({ report }: { report: PublicAuditPublishedReportV2 }) {
-  const model = buildConnectionSecurityModel(report.deterministicMeasurements);
+  const model = buildConnectionSecurityModel(report.deterministicMeasurements, report.consentStage?.status === "not_applicable");
   return (
     <ReportBlock
       id={CONNECTION_SECURITY_COPY.id}
@@ -27,7 +27,9 @@ export function ConnectionSecurityBlock({ report }: { report: PublicAuditPublish
               <b>{group.phase}</b>
               {group.lines.map((line) => (
                 <span className="ds-connection-security__line" key={line.id}>
-                  <span><b>{line.label}</b>{line.status === "observed" ? " · medido" : " · no se pudo medir"}{line.cause ? ` · ${line.cause}` : ""}</span>
+                  {line.notApplicable === null
+                    ? <span><b>{line.label}</b>{line.status === "observed" ? " · medido" : " · no se pudo medir"}{line.cause ? ` · ${line.cause}` : ""}</span>
+                    : <span><b>{line.label}</b> · {line.notApplicable}</span>}
                   {line.evidence.map((item) => (
                     <span key={item.ref}>{item.description} · {item.provenance} · {formatAuditDate(item.observedAt)} UTC</span>
                   ))}
@@ -42,6 +44,7 @@ export function ConnectionSecurityBlock({ report }: { report: PublicAuditPublish
         label="Comprobaciones de la conexión"
         rows={model.checks.map((check) => ({ id: check.controlId, label: check.label, state: check.state }))}
       />
+      {model.measuredAddresses.map((line) => <p className="ds-connection-security__address" key={line}>{line}</p>)}
     </ReportBlock>
   );
 }

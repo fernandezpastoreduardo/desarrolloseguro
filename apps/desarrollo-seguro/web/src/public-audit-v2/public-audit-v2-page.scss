@@ -35,6 +35,13 @@
     background: var(--ds-surface);
   }
 
+  // Salida suelta del error del informe: diana táctil.
+  section[role="alert"] > a {
+    display: inline-flex;
+    min-height: tk.$touch-target;
+    align-items: center;
+  }
+
   &__retry {
     min-height: tk.$control-height;
     padding: tk.$space-xs tk.$space-s;
@@ -106,7 +113,8 @@
 }
 
 // En el informe, la hierba y el erizo cierran la página en vez de flotar sobre el texto (meadow-hedgehog.md).
-body:has(.ds-audit-v2-report-page) {
+// También mientras carga: si fuera fija entonces, saltaría al final al llegar el informe (CLS).
+body:has(.ds-audit-v2-report-page, .ds-audit-v2--loading) {
   margin-bottom: 0;
   padding-bottom: 0;
 

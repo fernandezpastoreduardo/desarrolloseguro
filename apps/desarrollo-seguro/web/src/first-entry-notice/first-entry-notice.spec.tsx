@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FirstEntryNotice } from "./first-entry-notice.js";
 
@@ -52,8 +52,17 @@ afterEach(() => {
   }
 });
 
+// jsdom no implementa Escape en <dialog>: se reproduce la secuencia nativa (cancel y, si nadie lo impide, close).
+function pressEscape(dialog: HTMLElement): void {
+  act(() => {
+    if (!dialog.dispatchEvent(new Event("cancel", { cancelable: true }))) return;
+    dialog.removeAttribute("open");
+    dialog.dispatchEvent(new Event("close"));
+  });
+}
+
 describe("FirstEntryNotice", () => {
-  it("shows the informational notice with a policy link and prevents dismissal with Escape", () => {
+  it("shows the informational notice with a policy link", () => {
     render(<FirstEntryNotice />);
 
     const dialog = screen.getByRole("dialog", { name: "Aviso informativo sobre cookies" });
@@ -70,11 +79,30 @@ describe("FirstEntryNotice", () => {
       "rel",
       "noopener noreferrer",
     );
+  });
 
-    const cancel = new Event("cancel", { cancelable: true });
-    dialog.dispatchEvent(cancel);
-    expect(cancel.defaultPrevented).toBe(true);
-    expect(dialog).toHaveAttribute("open");
+  it("closes with Escape without storing anything, so the next visit shows it again", () => {
+    const { unmount } = render(<FirstEntryNotice />);
+
+    pressEscape(screen.getByRole("dialog", { name: "Aviso informativo sobre cookies" }));
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.cookie).not.toContain(NOTICE_COOKIE);
+    expect(window.localStorage.getItem(NOTICE_COOKIE)).toBeNull();
+    unmount();
+    render(<FirstEntryNotice />);
+    expect(screen.getByRole("dialog", { name: "Aviso informativo sobre cookies" })).toHaveAttribute("open");
+  });
+
+  it("ignores a late close event from a dialog that has been reopened", () => {
+    render(<FirstEntryNotice />);
+    const dialog = screen.getByRole("dialog", { name: "Aviso informativo sobre cookies" });
+
+    act(() => {
+      dialog.dispatchEvent(new Event("close"));
+    });
+
+    expect(dialog).toBeInTheDocument();
   });
 
   it("uses native modal methods and closes the dialog when the component unmounts", () => {

@@ -170,7 +170,7 @@ Criterios: (a) ningún texto de hallazgo acreditado de V2 contiene «infracción
 
 ### Bloque común de «Normativa y procedimiento» (2026-12-18)
 
-Componente `LegalReportCommonBlock` (`public-audit-report-legal-common-block.tsx`), con sus datos en `getLegalReportCommonFacts` (`public-audit-report-legal-common-facts.ts`). Se muestra una sola vez, dentro de la sección «Normativa y procedimiento», solo si hay consecuencias legales. Campos usados, todos ya publicados en el informe:
+Componente `LegalReportCommonBlock` (`public-audit-report-legal-common-block.tsx`), con sus datos en `getLegalReportCommonFacts` (`public-audit-report-legal-common-facts.ts`). Se muestra una sola vez, dentro de la sección «Normativa y procedimiento», si hay hallazgos jurídicos acreditados (la API no sirve `legalConsequences`, AMT2). Campos usados, todos ya publicados en el informe:
 
 - **Fecha de observación:** el `observedAt` más temprano de las evidencias citadas por los hallazgos de clasificación `legal` (`measurementObservedAt`), en UTC. Si ninguna evidencia citada tiene fecha, se usa `completedAt` de la auditoría y se indica expresamente que es la fecha de finalización. Si tampoco hay fecha válida, muestra «Fecha de observación no disponible en el informe». Nunca se inventa una fecha.
 - **Versión de metodología:** `deterministicRulesVersion` (reglas) y `rubricVersion` (rúbrica), mostrados con su código.

@@ -703,3 +703,42 @@ describe("sonda TLS y redirecciones: el certificado ya se vio en la primera resp
     expect(requestFactory).toHaveBeenCalledTimes(5);
   });
 });
+
+describe("sonda TLS: aviso cerrado de salto a la variante con o sin www", () => {
+  async function observe(hostname: string, location: string, reportWwwAliasRedirect = true) {
+    const requestFactory: HttpsRequestFactory = vi.fn((_options: HttpsOptions, callback) => {
+      const request = new EventEmitter();
+      Object.assign(request, {
+        end() { callback(responseWith(301, { location })); return this; },
+        destroy() { return this; },
+      });
+      return request as unknown as ClientRequest;
+    });
+    const observer = createTransportV1NetworkObserver({
+      diagnosticWriter: vi.fn(), lookupFactory: () => vi.fn(), httpsRequestFactory: requestFactory, reportWwwAliasRedirect,
+    });
+    const result = await observer.observeTls(hostname, new AbortController().signal);
+    expect(requestFactory).toHaveBeenCalledTimes(1);
+    return result.evidence;
+  }
+
+  it.each([
+    ["example.net", "https://www.example.net/es/"],
+    ["www.example.net", "https://example.net/"],
+    ["example.net", "https://WWW.Example.net:443/"],
+  ])("desde %s a %s lo anota", async (from, location) => {
+    expect(await observe(from, location)).toMatchObject({ redirectsToWwwAlias: true });
+  });
+
+  it.each([
+    "https://tienda.example.net/", "https://www.example.org/", "https://www.tienda.example.net/", "http://www.example.net/",
+    "https://www.example.net:8443/", "https://user@www.example.net/", "/es/", "https://www.example.net.evil.test/",
+    "https://127.0.0.1/", "::::",
+  ])("no anota nada con la redirección %s", async (location) => {
+    expect(await observe("example.net", location)).not.toHaveProperty("redirectsToWwwAlias");
+  });
+
+  it("sin pedirlo (perfiles de dominio), no lo anota", async () => {
+    expect(await observe("example.net", "https://www.example.net/", false)).not.toHaveProperty("redirectsToWwwAlias");
+  });
+});

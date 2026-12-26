@@ -7,13 +7,23 @@ const CONTROL_DIMENSION: Readonly<Record<string, Dimension>> = {
 };
 const PAID = "consent_conditioned_to_paid_alternative";
 
+/** Comprobaciones que solo se pueden hacer después de rechazar. */
+const AFTER_REJECT_CONTROLS: ReadonlySet<string> = new Set(["P2", "P3", "P4", "L2"]);
+
+export type DimensionMissing = {
+  /** Frase completa con las comprobaciones que faltaron. */
+  readonly reason: string;
+  /** Frase de la primera pantalla: RS-2 si solo faltó probar el rechazo; si no, la completa sin reescribir. */
+  readonly headline: string;
+};
+
 /**
- * Una frase por parte «No evaluada», con las comprobaciones que faltaron según los controles de la nota publicada.
- * Sin controles que lo expliquen no inventa un motivo: devuelve una lista vacía.
+ * Una entrada por parte «No evaluada», según los controles de la nota publicada. Sin controles que la expliquen no
+ * inventa un motivo. La alternativa de pago es un motivo propio y conserva su frase.
  */
-export function selectDimensionMissingReasons(score: PublicAuditPublishedSingleScoreV1 | undefined): string[] {
+export function selectDimensionMissing(score: PublicAuditPublishedSingleScoreV1 | undefined): DimensionMissing[] {
   if (score === undefined) return [];
-  const out: string[] = [];
+  const out: DimensionMissing[] = [];
   for (const dimension of Object.keys(COPY.names) as Dimension[]) {
     if (score.dimensions[dimension].status !== "not_evaluated") continue;
     const missing = score.controls.filter((c) => c.status === "not_evaluated" && CONTROL_DIMENSION[c.controlId] === dimension);
@@ -22,7 +32,10 @@ export function selectDimensionMissingReasons(score: PublicAuditPublishedSingleS
       const what = COPY.checks[c.controlId] ?? c.controlId;
       return `${c.observation === PAID ? COPY.paidReject : COPY.generic} ${what}`;
     });
-    out.push(COPY.sentence(COPY.names[dimension], parts.join("; ")));
+    const name = COPY.names[dimension];
+    const reason = COPY.sentence(name, parts.join("; "));
+    const onlyAfterReject = missing.every((c) => AFTER_REJECT_CONTROLS.has(c.controlId) && c.observation !== PAID);
+    out.push({ reason, headline: onlyAfterReject ? COPY.onlyAfterReject(name) : reason });
   }
   return out;
 }

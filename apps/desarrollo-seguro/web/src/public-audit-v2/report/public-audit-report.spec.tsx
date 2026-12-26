@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SCORE_V3_COPY } from "../copy/score-v3-copy.js";
 import { PublicAuditReportView } from "./public-audit-report.js";
 import { getScoreReasonLabel } from "./public-audit-report-score-reason.js";
-import { PublicAuditReportFindingsSection } from "./public-audit-report-findings-section.js";
+import { ReportFindings } from "../test-support/report-findings.js";
 import { getCauseLabel } from "./public-audit-report-copy.js";
 import { publicAuditReportFixture, publicAuditReportV2Fixture } from "./public-audit-report-test-fixture.js";
 
@@ -154,7 +154,7 @@ describe("technical TLS certificate finding", () => {
     const report = structuredClone(publicAuditReportV2Fixture("grave-cap"));
     const finding = report.findings[0] as Record<string, unknown>;
     Object.assign(finding, { findingCode: "tls_certificate_expired", classification: "technical", legalBasisRefs: [], severity: "grave" });
-    render(<PublicAuditReportFindingsSection report={report} />);
+    render(<ReportFindings report={report} />);
     expect(screen.getByRole("heading", { level: 3, name: /certificado/iu })).not.toHaveTextContent(/Incumplimiento legal/u);
     expect(screen.getByText("Grave")).toBeInTheDocument();
   });

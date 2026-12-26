@@ -6,6 +6,7 @@ import {
   type PublicAuditTransparencyMeasurementV1,
   type PublicAuditTransparencySignalV1,
 } from "@desarrolloseguro/core/public-audit-transparency-v1";
+import { selectNoticeState } from "./notice-state.js";
 import {
   TRANSPARENCY_CATEGORY_COPY,
   TRANSPARENCY_CHECK_NAMES,
@@ -31,7 +32,7 @@ export type TransparencyModel = {
   state: "measured" | "incomplete" | "not-measured" | "not-applicable";
   score: string;
   provisional: boolean;
-  coverage: string;
+  coverage: string | null;
   signals: { code: string; title: string; text: string; points: string }[];
   /** Comprobaciones medidas sin incidencias, por su nombre. */
   measured: string[];
@@ -94,9 +95,10 @@ function partnerStatement({ partnerCounts: { panel, tcfString } }: PublicAuditTr
   return counts.length === 0 ? null : COPY.partnerStatement(counts[0]!);
 }
 
-function listNotes({ listStatus, list }: PublicAuditTransparencyDeclarationV1): string[] {
+function listNotes({ listStatus, list, partnerCounts: { panel, tcfString } }: PublicAuditTransparencyDeclarationV1): string[] {
   if (listStatus === "not_presented") return [COPY.noList];
-  if (list === null) return [COPY.unreadable];
+  // Con un número de socios leído no se puede decir a la vez que la declaración no se pudo leer (heraldo.es).
+  if (list === null) return panel === null && tcfString === null ? [COPY.unreadable] : [];
   if (list.withoutInformation > 0) return [COPY.withoutInformation(list.withoutInformation, list.total)];
   return list.incomplete ? [COPY.incomplete] : [];
 }
@@ -124,7 +126,8 @@ export function selectTransparency(report: PublicAuditReport): TransparencyModel
     unmeasured: signals.filter(({ state }) => state === "not_measured").map(({ code }) => TRANSPARENCY_CHECK_NAMES[code]),
     capNote: result.score !== null && sum > 100 - result.score ? COPY.capNote(sum, 100 - result.score) : null,
     provisional: result.score !== null && result.provisional,
-    coverage: COPY.coverage(result.coverage.resolved, result.coverage.total),
+    // «No aplica» (sin aviso ni socios) no cuenta comprobaciones ni habla de una declaración que no hay.
+    coverage: result.notApplicable ? null : COPY.coverage(result.coverage.resolved, result.coverage.total),
     signals: applied.map((signal) => ({
       code: signal.code, title: TRANSPARENCY_SIGNAL_TITLES[signal.code], text: signalText(signal, report),
       points: (result.score === null ? COPY.wouldSubtract : COPY.subtracts)(publicAuditTransparencySignalPointsV1(signal)),
@@ -132,8 +135,8 @@ export function selectTransparency(report: PublicAuditReport): TransparencyModel
     data: categories(["data"]),
     actions: categories(["feature", "special_feature"]),
     partnerLines: declaration === null ? [] : partnerLines(declaration),
-    // Sin aviso (no aplica) no hay declaración que leer: «no hemos podido leerla» contradiría el «No aplica».
-    notes: declaration === null ? (result.notApplicable ? [] : [COPY.unreadable]) : listNotes(declaration),
+    // M5: sin aviso visible no hay declaración que leer.
+    notes: declaration !== null ? listNotes(declaration) : result.notApplicable || selectNoticeState(report) === "absent" ? [] : [COPY.unreadable],
     partnerStatement: declaration === null ? null : partnerStatement(declaration),
     disclaimer: declaration === null || list !== null ? null : COPY.disclaimer,
     source: declaration === null ? null
@@ -142,9 +145,10 @@ export function selectTransparency(report: PublicAuditReport): TransparencyModel
 }
 
 /** Estado de su fila en «Notas por partes»: sin cifra. Sin medición en el informe, la fila no cambia. */
-export function resolveTransparencyCardState(report: PublicAuditReport): "measured" | "not_evaluated" | "not_applicable" | undefined {
+export function resolveTransparencyCardState(report: PublicAuditReport): "measured" | "incomplete" | "not_evaluated" | "not_applicable" | undefined {
   const model = selectTransparency(report);
   if (model === null) return undefined;
   if (model.state === "not-applicable") return "not_applicable";
+  if (model.state === "incomplete") return "incomplete";
   return model.state === "not-measured" ? "not_evaluated" : "measured";
 }

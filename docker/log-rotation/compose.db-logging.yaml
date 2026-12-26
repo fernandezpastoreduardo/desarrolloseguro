@@ -1,0 +1,13 @@
+# Registros del contenedor de la BD en journald, como el resto de servicios (ops-compose-log-limits.md).
+# Uso (detalle en agentic-guidelines/desarrollo-seguro/ops-log-rotation-window.md):
+# - Lo aplica una sola vez scripts/ops/db-log-window.sh, dentro de la ventana, con --force-recreate.
+# - Después, el despliegue lo carga SOLO si el contenedor lleva el marcador de abajo (label que pone este mismo fichero).
+#   Por eso un despliegue antes de la ventana usa solo compose.production.yaml, y uno después usa los dos:
+#   en ambos casos el hash de configuración coincide con el del contenedor y el guardia no bloquea.
+# - No quitar el marcador ni este fichero a mano: el guardia (scripts/ops/db-recreate-guard.sh) bloquearía el despliegue.
+services:
+  development-security-database:
+    labels:
+      ds.ops.log-rotation: "v1"
+    logging:
+      driver: journald

@@ -323,6 +323,8 @@ volumes:
 EOF
 
 export DEVELOPMENT_SECURITY_SECRETS_DIR="$TEMP_ROOT/secrets"
+# El laboratorio no escribe en el journal del equipo, y Docker Desktop no tiene journald.
+export DEVELOPMENT_SECURITY_LOG_DRIVER=json-file
 export DEVELOPMENT_SECURITY_AUDIT_SECRETS_DIR="$TEMP_ROOT/audit-secrets"
 export DEVELOPMENT_SECURITY_POSTGRES_VOLUME="${PROJECT}-postgres"
 export DEVELOPMENT_SECURITY_DATABASE_IMAGE="$POSTGRES_IMAGE"

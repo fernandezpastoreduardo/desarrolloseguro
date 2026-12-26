@@ -4,6 +4,8 @@
 
 Estado: **implementada** (UI-1 a UI-17, 2026-12-21). Especificación original de 2026-12-19; las preguntas abiertas P1–P10 quedaron resueltas por el desarrollador el 2026-12-19 (§0) y la lámina UI-0 fue aprobada. Excepción vigente: el objetivo Lighthouse `v2-report` sigue informativo en móvil (96 con una ejecución de 95) por la cadena HTML, JS y API, ver [`lighthouse-laboratory.md`](lighthouse-laboratory.md). Lo marcado como «PROPUESTA» en esta spec es histórico: el aspecto final es el de la lámina aprobada. El troceo y los briefs de ejecución están en [`public-audit-v2-report-ui-tasks.md`](public-audit-v2-report-ui-tasks.md).
 
+> **Rediseño especificado (2026-12-26, sin implementar):** [`public-audit-v2-report-redesign.md`](public-audit-v2-report-redesign.md) sustituye, según se implementen sus unidades, D-UI-4, el orden de bloques de §6.2 y lo que detalla su §2.
+
 ## 0. Decisiones del desarrollador (2026-12-19)
 
 Respuestas a las preguntas abiertas P1–P10 de la primera versión de este plan, tal como se registraron. No se reabren.
@@ -245,6 +247,8 @@ Desde el 2026-12-24 la lista tiene los cuatro pasos de [`public-audit-v2-progres
 
 ### 6.2 Vista del informe (orden de bloques)
 
+**Alcance junto a la nota.** El veredicto muestra, justo bajo el título de la nota (también sin cifra), «Solo se ha analizado la página de inicio.» (texto provisional, SP-1). Solo depende de que la portada se observara (véase «Causa del tope de 50 y alcance de la portada»); en lo demás no depende de ningún dato del informe: ninguna versión publicada analiza otras páginas, así que los informes antiguos también lo muestran. No cambia notas ni datos. Cuando un análisis recorra más páginas, el aviso debe depender de un dato publicado.
+
 Sin anclas ni índice dentro del informe (D-UI-4). Los bloques van en secuencia; para acortar la vista, el detalle de cada bloque va en `TechnicalDetails` cerrado por defecto (D-UI-8). Lo que nunca se pliega: el veredicto y los hallazgos jurídicos acreditados con su descargo (norma 19), y el bloque común de «Normativa y procedimiento».
 
 | Orden | Bloque | Datos | Visual |
@@ -289,6 +293,8 @@ Dos vistas separadas, cada una con su `h1` y su URL:
 | Consultar historial | `/app/v2/?audit-host=<dominio>` (formulario sin dominio: `/app/v2/?view=history`) | Formulario de dominio y lista de informes (fecha, estado llano, «Evaluación global: N de 100» o «Sin nota» con motivo). Sin informes: explicación y enlace a «Solicitar análisis». |
 
 La ruta concreta del historial vacío se fija en la lámina UI-0; las rutas con `audit-host`, `audit-report` y `audit-job` no cambian de significado.
+
+**Accesibilidad de `/app/v2/`** (`e2e/public-audit-v2-touch-and-names.spec.ts`): en el móvil, los enlaces y desplegables sueltos (pie, salidas de error, fuentes de los umbrales, frase del sitio) miden al menos 44 px; los enlaces dentro de una frase quedan en línea. El nombre accesible de un enlace a una fuente empieza por su texto visible («Abrir fuente: <título>, enlace externo»). Si la solicitud de análisis falla, el foco vuelve al campo del dominio.
 
 ## 7. Criterio de maquetación para datos futuros
 
@@ -725,6 +731,38 @@ Criterios de aceptación: pruebas de presentador y vista (consentimiento y cabec
 - Web: «Hay N análisis por delante» / «Eres el siguiente», sin minutos; explica que se puede dejar la página abierta o volver con el enlace.
 - Dos consultas seguidas fallidas (red o 5xx) muestran «No conseguimos consultar el estado ahora» y se sigue reintentando; sin ningún estado leído se muestra error con «Volver a intentarlo» cuando el seguimiento se detiene. Informe con 5xx o sin red: mensaje distinto del 404 y botón de reintento.
 
+## Coherencia entre bloques (nodo/AUTO1, 2026-12-25)
+
+Solo presentación: no cambia datos publicados, contratos, cálculo ni notas, y vale para informes ya guardados. Caso de
+referencia: informe `0f41bd10` de `desarrolloseguro.org` (`report-coherence-fixture-0f41bd10.json`). No se redacta texto
+jurídico nuevo: se reutilizan literales existentes o se retira la frase que no se puede sostener.
+
+1. Cobertura solo dice «Ninguna fase quedó a medias: todas se completaron.» si **todas** las fases de la cronología están
+   completas. El análisis asistido omitido sigue siendo un límite conocido y no una fase sin medir, pero impide esa frase.
+2. La cifra «Comprobaciones sin medir» no se muestra cuando vale 0 y el mismo informe tiene algo sin medir o sin ejecutar:
+   una señal de Transparencia `not_measured`, un perfil de accesibilidad sin medir o la limitación
+   `accept_withdraw_not_executed_in_version`. No se inventa otro recuento.
+3. Transparencia «No aplica» no muestra «N de M comprobaciones aplicables medidas.» ni, sin declaración, «No hemos podido
+   leer la declaración de socios de este sitio.».
+4. Con la etapa de consentimiento «no aplica», las fases posteriores sin observación (`capture_observation_incomplete` o
+   `accept_withdraw_not_executed_in_version`) se muestran en el detalle técnico como «No aplica». Un fallo con otra causa
+   se sigue mostrando.
+5. Con etapa «no aplica» por `no_unexempt_cookies_two_loads`, aviso visible (`consentNotice.visible = yes`) sin opciones y
+   sin nota de aviso, no se usa el literal A1 («ni mecanismos destinados a gestionarlo»): se usa el de indicios de aviso ya
+   publicado (`consent_notice_signals_observed`), seguido de las dos frases comunes.
+6. El límite `accept_withdraw_not_executed_in_version` dice en «Alcance» las dos fases («Tras aceptar y Tras retirar el
+   consentimiento») en lugar de «Toda la auditoría».
+
+`recipientObservationStatus` de V2 es la constante `unknown` (la V2 no publica `dataFlows`); «No se observaron conexiones a
+terceros» sale de la evidencia `third_party_request` y de la captura completa, y no se cambia.
+
+## Coherencia entre resumen y bloques (nodo/AUTO1, segunda tanda, 2026-12-25)
+
+- «Lo más importante» (H2): una cabecera de seguridad que existe pero no protege no se cuenta entre las que «el servidor no envía»; se explica con el mismo texto que ya usa su detalle. No cambian textos ni puntuación.
+- «Notas por partes» (M2): Accesibilidad y Transparencia dicen «Incompleto» cuando su bloque lo dice.
+- Transparencia (M5): sin aviso visible (`consentNotice.visible = "no"`) no se afirma que no se pudo leer la declaración de socios.
+
+
 ## Lote 12: lo que lee primero quien abre el informe
 
 - Bajo los puntos de «Lo más importante», un apartado aparte de Transparencia dice que rechazar en el primer paso exige pagar (opción de pago sin opción de rechazo) y el número de socios declarados a partir de 251 (primer tramo de `TR-C1`). Manda la cifra del aviso; si no enseña ninguna, la de la lista técnica. No son hallazgos, no califican y no cambian la nota.
@@ -742,3 +780,33 @@ Criterios de aceptación: pruebas de presentador y vista (consentimiento y cabec
 - El sitio sirve `/favicon.ico`, derivado del logotipo actual (`favicon.svg`).
 - A 375 y 1280 px, `scrollWidth === innerWidth`.
 - No cambian textos, motor ni puntuación.
+
+- «Lo más importante» (H2, 2026-12-26): con cabeceras presentes que no protegen, ni el título dice «Falta(n)» ni la acción «las añade»; hay textos propios para «no es suficiente» y para el caso mixto.
+
+## Informes reales del 2026-12-26 (INFORME6)
+
+Solo presentación; no cambia notas ni el informe guardado.
+
+- «Normativa y procedimiento» se pinta si hay un hallazgo jurídico acreditado, con o sin `legalConsequences`.
+- Tope 39: se muestra el literal del dictamen 40 B3 (`CAP_TEXT_39`) y, debajo, el texto de criterio del dictamen 44, 3.
+- El botón de rechazo se nombra con el texto de `consentClicks` cuando todas las cargas registran el mismo; sin él,
+  «Rechazar» (`report/blocks/after-reject-wording.ts`).
+- El tope 50 y la nota de los dos hechos solo dicen «instalándose o transmitiéndose» después del rechazo cuando hay un
+  hallazgo que acredita instalación (`tracking_storage_appears_after_reject`) o transmisión
+  (`tracking_identifier_after_reject`). Con `tracking_storage_persists_after_reject` solo, dicen que seguían presentes.
+- Fuentes: los metadatos de revisión y licencia en inglés se muestran en español; un valor no previsto, tal como viene.
+
+## Causa del tope de 50 y alcance de la portada (INT13, 2026-12-26)
+
+Solo presentación; no cambia notas ni el informe guardado.
+
+- La frase del tope de 50 nombra la causa publicada (`appliedCap.reason`); en informes sin motivo, la del hallazgo al
+  que apunta el tope (`report/blocks/cap-sentence.ts`). Todos los literales son aprobados:
+  - certificado TLS: dictamen 34 E3 (`TLS_CAP_TEXT_V1`);
+  - rechazo no respetado: dictamen 44, 2 (o INF6-1 si solo consta presencia);
+  - deber de información: dictamen 40 B3 (`CAP_TEXT_50_INFORMATIVE`);
+  - cualquier otra causa o sin hallazgo: genérico del dictamen 16 D3.
+- «Solo se ha analizado la página de inicio.» no sale si la portada no se observó: observación esencial fallida, una
+  comprobación de navegación sin observar o la etapa de navegación fallida.
+- «Notas por partes» en móvil (320–390 px) no parte palabras: dos columnas mientras quepa «Transparencia» entera y una
+  si no (`e2e/public-audit-v2-unscored-cards.spec.ts`).

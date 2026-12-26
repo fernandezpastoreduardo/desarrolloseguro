@@ -10,6 +10,8 @@ export interface DimensionSummaryItem {
   readonly name: string;
   /** Clave en `scoreV3.dimensions` cuando la dimensión ya se calcula en el backend; ausente si no. */
   readonly publishedKey?: "privacy" | "legal" | "performance";
+  /** No puntúa en esta versión: con medición en el informe, su tarjeta lo dice. */
+  readonly zeroWeight?: true;
   /** «planned»: sin metodología definida (dictamen #15, B.4); «soon»: con metodología en curso. */
   readonly status: "planned" | "soon";
 }
@@ -18,9 +20,9 @@ export const DIMENSION_SUMMARY_ITEMS: readonly DimensionSummaryItem[] = [
   { key: "privacy", status: "soon", name: "Privacidad", publishedKey: "privacy" },
   { key: "legal-compliance", status: "soon", name: "Cumplimiento legal", publishedKey: "legal" },
   { key: "performance", status: "soon", name: "Rendimiento", publishedKey: "performance" },
-  { key: "accessibility", status: "soon", name: "Accesibilidad" },
+  { key: "accessibility", status: "soon", name: "Accesibilidad", zeroWeight: true },
   { key: "security", status: "planned", name: "Seguridad" },
-  { key: "transparency", status: "planned", name: "Transparencia" },
+  { key: "transparency", status: "planned", name: "Transparencia", zeroWeight: true },
 ];
 
 /** Estado publicado de una dimensión (mismo vocabulario cerrado que `scoreV3.dimensions`). */
@@ -37,13 +39,14 @@ export type DimensionRowState =
   | { readonly kind: "measured" }
   | { readonly kind: "not_applicable" }
   | { readonly kind: "not_evaluated" }
+  | { readonly kind: "incomplete" }
   | { readonly kind: "planned" | "soon" };
 
 /**
  * Estado de la tarjeta «Accesibilidad» (ACC1; spec public-audit-v2-accessibility.md, «Tarjeta en «Notas por partes»»).
  * Peso cero: nunca lleva cifra.
  */
-export type AccessibilityCardState = "measured" | "not_evaluated" | "not_applicable";
+export type AccessibilityCardState = "measured" | "incomplete" | "not_evaluated" | "not_applicable";
 
 /** Subconjunto de `PublicAuditAccessibilityMeasurementV1` que necesita la tarjeta. */
 export interface AccessibilityMeasurementInput {
@@ -62,7 +65,11 @@ export function resolveAccessibilityCardState(
   if (rows === null || rows === undefined || rows.length === 0) return undefined;
   const profiles = new Set(rows.map((row) => row.profile));
   const complete = profiles.has("mobile") && profiles.has("desktop") && rows.length === profiles.size;
-  return complete && rows.every((row) => row.status === "measured") ? "measured" : "not_evaluated";
+  if (!complete) return "not_evaluated";
+  const measured = rows.filter((row) => row.status === "measured").length;
+  // M2: con un perfil medido y otro no, la fila dice lo mismo que el bloque.
+  if (measured === rows.length) return "measured";
+  return measured === 0 ? "not_evaluated" : "incomplete";
 }
 
 /**
