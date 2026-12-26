@@ -85,18 +85,16 @@ export const PERSISTS_AFTER_REJECT = (noun: "cookies" | "tecnologías"): Approve
   todo: "Revisar que el rechazo bloquee esas tecnologías y que no se carguen antes de la elección.",
 });
 
-/** Textos provisionales (lista del abogado, GA-1 a GA-3): transmisión acreditada solo si la petición se completó. */
-export const IDENTIFIER_AFTER_REJECT = (recipients: readonly string[], attempted: boolean): ApprovedKeyPointText => {
+/** Textos provisionales (lista del abogado, GA-1 a GA-3): transmisión acreditada solo si la petición se completó. Sin «Qué hacer» (R12). */
+export const IDENTIFIER_AFTER_REJECT = (recipients: readonly string[], attempted: boolean): KeyPointText & { readonly happens: string } => {
   const to = recipients.length === 0 ? "un proveedor de seguimiento" : recipients.join(" y ");
   return attempted
     ? {
       title: "La web intenta seguir enviando un identificador después de rechazar",
       happens: `Después de seleccionar «Rechazar», la página intentó transmitir a ${to} un identificador ya guardado en el navegador. El análisis bloqueó el envío antes de su entrega.`,
-      todo: "Revisar que el rechazo detenga esos envíos.",
     }
     : {
       title: "Se sigue enviando un identificador después de rechazar",
       happens: `Después de seleccionar «Rechazar», se acreditó la transmisión a ${to} de un identificador ya guardado en el navegador.`,
-      todo: "Revisar que el rechazo detenga esos envíos.",
     };
 };

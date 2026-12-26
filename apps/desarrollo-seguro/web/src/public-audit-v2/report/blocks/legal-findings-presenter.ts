@@ -49,7 +49,7 @@ export type LegalFindingCardModel = {
   /** Frase llana encima de la tarjeta; `null` si el código no tiene una propia. */
   plainTitle: string | null;
   /** Frase aprobada con su «Qué hacer» (dictamen 43 §12), completa; `null` en el resto. */
-  plainDetail: { happens: string; todo: string } | null;
+  plainDetail: { happens: string; todo: string | null } | null;
   /** Párrafos de la descripción propia del hallazgo, sin el bloque jurídico común. */
   descriptionParagraphs: string[];
   /** Solo el hallazgo de ausencia de aviso lo trae. */
@@ -101,7 +101,7 @@ function toCard(report: PublicAuditReport, finding: ReportFinding): LegalFinding
   return {
     findingId: finding.findingId,
     plainTitle: selectPlainFindingText(finding, report)?.title ?? null,
-    plainDetail: approved ? { happens: approved.happens, todo: approved.todo } : null,
+    plainDetail: approved ? { happens: approved.happens, todo: approved.todo ?? null } : null,
     heading: getFindingHeading(finding.classification, copy.title),
     // El literal prudente ya es la explicación del bloque: no se repite en la tarjeta.
     descriptionParagraphs: removePublicAuditLegalConsequenceBlockV1(copy.description).split("\n\n")

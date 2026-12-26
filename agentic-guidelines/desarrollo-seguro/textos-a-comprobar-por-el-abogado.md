@@ -533,7 +533,7 @@ Constantes en `before-choice-connections-copy.ts`: `RECAPTCHA_NOT_CONFIRMED`; `O
 | INT-4 | Tipo de evidencia | «Identificador que la web intentó transmitir a un proveedor (envío bloqueado)» |
 | PAGO-2 | «Pagar o aceptar» sin nada que restar | «Privacidad: Sin nota. En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo probar el rechazo.» |
 
-- GA-1 a GA-3 se pintan en la tarjeta jurídica del hallazgo, antes del detalle INT-1 (decisión de la central, 2026-12-26).
+- GA-1 a GA-3 se pintan en la tarjeta jurídica del hallazgo, antes del detalle INT-1 (decisión de la central, 2026-12-26). El consejo «Revisar que el rechazo detenga esos envíos.» ya no se publica (R12, decisión del usuario).
 - **Por confirmar:** el hallazgo jurídico con solo intento conserva título («acceso a identificadores»), cita y bloque de consecuencias del completado.
 
 - **Por confirmar (intentos bloqueados tras rechazar):** `tracking_identifier_request_after_reject` («se observaron peticiones … que incluían parámetros…») y `tracking_request_attempt_after_reject` pueden apoyarse solo en intentos que el análisis bloqueó. El literal del dictamen 52 para el intento dice «Antes de cualquier interacción…»; no hay variante para después de rechazar y no se ha inventado.

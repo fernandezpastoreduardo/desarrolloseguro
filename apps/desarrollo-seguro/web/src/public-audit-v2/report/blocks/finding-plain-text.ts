@@ -1,5 +1,5 @@
 import { isPublicAuditAttemptedOnlyFindingV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
-import { IDENTIFIER_AFTER_REJECT, KEY_POINT_BY_FINDING_CODE, PERSISTS_AFTER_REJECT, TRACKING_BEFORE_CHOICE_BY_NOTICE, type ApprovedKeyPointText, type KeyPointText } from "../../copy/key-points-copy.js";
+import { IDENTIFIER_AFTER_REJECT, KEY_POINT_BY_FINDING_CODE, PERSISTS_AFTER_REJECT, TRACKING_BEFORE_CHOICE_BY_NOTICE, type KeyPointText } from "../../copy/key-points-copy.js";
 import type { PublicAuditReport } from "../report-block.js";
 import { quoteRejectButton } from "./after-reject-wording.js";
 import { selectNoticeState } from "./notice-state.js";
@@ -37,14 +37,14 @@ export function selectPlainFindingText(finding: Finding, report: PublicAuditRepo
 }
 
 /**
- * Frase completa que el dictamen 43 §12 aprobó con su «Qué hacer» incluido y que no se recorta: seguimiento antes de
- * elegir con el aviso visible y seguimiento que sigue tras rechazar. El identificador que se envía tras rechazar lleva
- * además su texto provisional (GA-1 a GA-3). El resto de hallazgos solo llevan el título.
+ * Frase completa bajo la tarjeta: las que el dictamen 43 §12 aprobó con su «Qué hacer» incluido (seguimiento antes de
+ * elegir con el aviso visible y seguimiento que sigue tras rechazar) y el hecho del identificador que se envía tras
+ * rechazar (GA-1 a GA-3, sin consejo: R12). El resto de hallazgos solo llevan el título.
  */
-export function selectApprovedPlainDetail(finding: Finding, report: PublicAuditReport): ApprovedKeyPointText | undefined {
+export function selectApprovedPlainDetail(finding: Finding, report: PublicAuditReport): (KeyPointText & { readonly happens: string }) | undefined {
   const approved = finding.findingCode === "tracking_storage_persists_after_reject" ||
     finding.findingCode === "tracking_identifier_after_reject" ||
     (finding.findingCode === "tracking_storage_before_choice" && selectNoticeState(report) === "visible");
-  // Las dos aprobadas son justo las que llevan `happens` y `todo`.
-  return approved ? selectPlainFindingText(finding, report) as ApprovedKeyPointText : undefined;
+  // Las tres llevan siempre `happens`.
+  return approved ? selectPlainFindingText(finding, report) as KeyPointText & { readonly happens: string } : undefined;
 }

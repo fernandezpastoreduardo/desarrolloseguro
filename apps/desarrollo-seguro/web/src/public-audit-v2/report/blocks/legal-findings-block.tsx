@@ -47,7 +47,8 @@ function LegalFindingCard({ card }: { card: LegalFindingCardModel }) {
       {card.plainDetail !== null && (
         <>
           <p className="ds-fact__text"><b>{KEY_POINTS_COPY.happensLabel}.</b> {card.plainDetail.happens}</p>
-          <p className="ds-fact__text"><b>{KEY_POINTS_COPY.todoLabel}.</b> {card.plainDetail.todo}</p>
+          {card.plainDetail.todo === null ? null
+            : <p className="ds-fact__text"><b>{KEY_POINTS_COPY.todoLabel}.</b> {card.plainDetail.todo}</p>}
         </>
       )}
       <p className="ds-fact__text">{PUBLIC_AUDIT_ACCREDITED_FINDING_STATEMENT_V1}</p>
