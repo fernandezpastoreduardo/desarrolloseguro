@@ -88,7 +88,9 @@ formato antes de desplegarse o documentar el suyo.
 
 `main` (RET1) desplegó antes la 106 y la 115; no se reescriben. Sobre esa base se aplican la 107 a la 110 (el migrador
 salta lo registrado), y el resultado es el mismo que en una base nueva: la 115 no hace nada si la purga de inactividad ya
-conserva los informes.
+conserva los informes. La 107 no redefine `ds_purge_inactive_public_reports` (lo hace la 115), para no deshacer una
+definición posterior ya aplicada. Al integrar `nodo/RET1-dominio` (116) se conservan su función
+`ds_purge_orphan_public_scan_jobs` en el planificador y su permiso.
 
 Orden: migración 107 → aprovisionamiento de permisos (`EXECUTE` del lector de resumen para `ds_api`) → API → web.
 Sin bandera: el resumen es una ruta nueva y el informe completo no cambia de forma. Web antigua con API nueva: «No se

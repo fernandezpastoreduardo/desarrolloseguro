@@ -166,6 +166,61 @@ describePostgres.sequential("suppressions reapplied after a restore PostgreSQL (
     });
   });
 
+  it("applies a whole registry, every entry type, in one transaction over the real migrations", async () => {
+    await rolledBack(async (client) => {
+      const summarised = await seedReport(client, 100);
+      const detailed = await seedReport(client, 10);
+      const optedOut = await seedReport(client, 100);
+      await client.query("SELECT public.ds_purge_expired_reports(now() - interval '91 days')");
+      const hostname = (await client.query<{ hostname: string }>(
+        "SELECT hostname FROM public.ds_public_audit_report_summaries WHERE report_id = $1",
+        [optedOut],
+      )).rows[0]!.hostname;
+      const runId = randomUUID();
+      const jobId = randomUUID();
+      const scanHost = `suppression-all-${runId.replaceAll("-", "")}.example.org`;
+      await client.query("SET LOCAL session_replication_role = replica");
+      await client.query(
+        "INSERT INTO public.ds_domains(hostname, enrollment, profile_version) VALUES ($1, 'on_demand', 'domain-v1')",
+        [scanHost],
+      );
+      await client.query(
+        `INSERT INTO public.ds_scan_runs(id, job_id, hostname, profile_version, scanner_version, vantage, trigger,
+           started_at, completed_at, expires_at, verdict, scope_json)
+         VALUES ($1, $2, $3, 'domain-v1', 'test', 'same_vps', 'requested', now(), now(), now() + interval '60 minutes',
+           'pass', '{}')`,
+        [runId, jobId, scanHost],
+      );
+      await client.query("SET LOCAL session_replication_role = origin");
+      const evidence = randomUUID();
+      await client.query(
+        `INSERT INTO public.ds_public_audit_evidence_retention(run_id, evidence_ref, report_id, clase, published_at)
+         VALUES ($1, $1, $2, 'candidato_publicado', now() - interval '10 days')`,
+        [evidence, detailed],
+      );
+      const registry = [
+        suppressionSql("evidence_withdrawn", `${evidence}:${evidence}`),
+        suppressionSql("scan_run_deleted", runId),
+        suppressionSql("public_report_deleted", summarised),
+        suppressionSql("public_report_deleted", detailed),
+        suppressionSql("domain_opted_out", hostname),
+      ].join("\n");
+
+      await client.query(registry);
+      await client.query(registry);
+
+      expect(await count(client, "public.ds_scan_runs", "id", runId)).toBe(0);
+      expect(await count(client, "public.ds_public_audit_reports", "id", detailed)).toBe(0);
+      expect(await count(client, "public.ds_public_audit_report_summaries", "report_id", summarised)).toBe(0);
+      expect(await publicSummaries(client, optedOut)).toBe(0);
+      const events = await client.query(
+        "SELECT event_type FROM public.ds_public_audit_evidence_retention_events WHERE run_id = $1",
+        [evidence],
+      );
+      expect(events.rows).toEqual([{ event_type: "withdrawn" }]);
+    });
+  });
+
   it("applies to a copy older than migration 107, which has no summaries table", async () => {
     await rolledBack(async (client) => {
       const id = await seedReport(client, 10);

@@ -13,6 +13,7 @@ const describePostgres = isSafePostgresTestTarget(ADMIN_DATABASE_URL, process.en
   : describe.skip;
 const MIGRATION_106 = new URL("../migrations/106_public_audit_report_retention.sql", import.meta.url);
 const MIGRATION_115 = new URL("../migrations/115_public_audit_inactivity_keeps_reports.sql", import.meta.url);
+const MIGRATION_110 = new URL("../migrations/110_public_audit_summary_coverage.sql", import.meta.url);
 const MIGRATION_107 = new URL("../migrations/107_public_audit_report_retention_hold.sql", import.meta.url);
 const EXPIRED_DAYS = 100;
 const REPORT_WINDOW_DAYS = 90;
@@ -309,6 +310,27 @@ describePostgres.sequential("public audit report retention with linked jobs Post
     }
   });
 
+  // nodo/RET1 (116) redefine la purga de inactividad; la 107 se aplica después en producción y no debe deshacerlo.
+  it("migration 107 leaves the inactivity purge as a later migration defined it", async () => {
+    const client = await admin.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        `CREATE OR REPLACE FUNCTION public.ds_purge_inactive_public_reports(p_cutoff timestamptz)
+         RETURNS integer LANGUAGE sql AS 'SELECT 4242'`,
+      );
+      await client.query(readFileSync(MIGRATION_107, "utf8"));
+      const result = await client.query<{ source: string }>(
+        `SELECT prosrc AS source FROM pg_proc
+         WHERE oid = 'public.ds_purge_inactive_public_reports(timestamptz)'::regprocedure`,
+      );
+      expect(result.rows[0]!.source).toBe("SELECT 4242");
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
+  });
+
   it("keeps a summary with the report hash after the detail is purged", async () => {
     const hostname = await seedDomain();
     const reportId = await seedReport(hostname, EXPIRED_DAYS);
@@ -531,7 +553,7 @@ describePostgres.sequential("public audit report retention with linked jobs Post
   });
 
   it("applies migrations 105 and 106 twice; the registry has no foreign key to reports", async () => {
-    for (const file of [MIGRATION_106, MIGRATION_107]) {
+    for (const file of [MIGRATION_106, MIGRATION_107, MIGRATION_115, MIGRATION_110]) {
       const sql = readFileSync(file, "utf8");
       await admin.query(sql);
       await admin.query(sql);
