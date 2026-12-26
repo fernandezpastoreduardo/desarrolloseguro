@@ -419,6 +419,14 @@ El texto de cada nota son los literales del dictamen 43 §3 (pago, sin la frase 
 - **Cabeceras HSTS y Referrer-Policy** («…no alcanza el criterio aplicado en este análisis»): no aplicados. La anotación «(criterio público)» no se cumple: no se localizó el criterio publicado en la metodología ni en el informe. Se mantienen los textos anteriores.
 - **Título «La web no es accesible desde internet»**: se mantiene; afirma más que el literal del dictamen que va debajo y el dictamen no da un título (repetir el literal lo duplicaría).
 
+## Dirección medida en «Seguridad de la conexión» (2026-12-26)
+
+| Id | Dónde | Texto | Estado |
+| --- | --- | --- | --- |
+| DIR-1 | `web/src/public-audit-v2/copy/connection-security-copy.ts`, bajo las cuatro comprobaciones | «Dirección medida (DNS y certificado): {dirección}.» / «Direcciones medidas (DNS y certificado): {dirección} y {dirección}.» | Provisional. |
+| DIR-2 | Ídem, cuando no coinciden las de DNS y certificado | «Dirección medida (DNS): {dirección}.» / «Dirección medida (certificado): {dirección}.» (y sus plurales) | Provisional. |
+| DIR-3 | Ídem, cuando no se pudo conectar con un nombre examinado | «No se pudo comprobar el DNS en {dirección}.» / «No se pudo comprobar el certificado en {dirección}.» | Provisional. |
+
 ## Dictamen 53: literales aplicados (2026-12-25)
 
 Sustituyen a DM-2, RP-1, LP-2, LP-3 y LP-4 por los literales de los puntos 12 y 20 de `legal-dictamen-53-2026-12-25.md`; y a los textos de las cabeceras presentes que no bastan (punto 15), al título de DNS (16), a la frase de «Notas por partes» (17) y a la cobertura de la nota global (18).
