@@ -4,6 +4,8 @@
 
 Estado: **implementada** (UI-1 a UI-17, 2026-12-21). Especificación original de 2026-12-19; las preguntas abiertas P1–P10 quedaron resueltas por el desarrollador el 2026-12-19 (§0) y la lámina UI-0 fue aprobada. Excepción vigente: el objetivo Lighthouse `v2-report` sigue informativo en móvil (96 con una ejecución de 95) por la cadena HTML, JS y API, ver [`lighthouse-laboratory.md`](lighthouse-laboratory.md). Lo marcado como «PROPUESTA» en esta spec es histórico: el aspecto final es el de la lámina aprobada. El troceo y los briefs de ejecución están en [`public-audit-v2-report-ui-tasks.md`](public-audit-v2-report-ui-tasks.md).
 
+> **Rediseño especificado (2026-12-26, sin implementar):** [`public-audit-v2-report-redesign.md`](public-audit-v2-report-redesign.md) sustituye, según se implementen sus unidades, D-UI-4, el orden de bloques de §6.2 y lo que detalla su §2.
+
 ## 0. Decisiones del desarrollador (2026-12-19)
 
 Respuestas a las preguntas abiertas P1–P10 de la primera versión de este plan, tal como se registraron. No se reabren.
