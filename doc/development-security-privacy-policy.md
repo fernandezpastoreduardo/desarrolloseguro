@@ -26,7 +26,9 @@ clientes.
 - Los contenedores de Desarrollo Seguro escriben en journald (retención de 21 días,
   fichero diario) y el VPS copia a syslog (rotación semanal, 3 copias): como mucho
   28 días (comprobado el 26 de diciembre de 2026). La política declara un máximo de
-  30 días, sin contar los registros del proxy Caddy de entrada, no comprobados.
+  30 días. El proxy Caddy de entrada no tiene access log, pero sus errores registran
+  la IP del visitante y se borran por tamaño (5 × 20 MB), sin plazo por edad; la política
+  lo declara. No se gestiona desde este repositorio.
 - IONOS presta el VPS para la web, API y base de datos y trata allí los datos
   alojados para suministrar la infraestructura. El responsable confirma que la
   configuración actual no transfiere esos datos fuera del EEE.
