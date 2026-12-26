@@ -18,6 +18,7 @@ Estado: **especificación, sin implementar** (2026-12-26). Lámina aprobada: «i
 | R10 | Nada legalmente obligatorio desaparece y no se afirma nada no acreditado. |
 | R11 | Solo se conservan el logotipo y el turquesa oscuro. SCSS, sin dependencias nuevas, SOLID, Lighthouse ≥ 96. |
 | R12 | (Respuesta a P3) El informe se dirige a quien visita: se quitan los «Qué hacer» dirigidos al titular en los hallazgos, salvo las dos frases que forman parte de literales del dictamen 43 §12 (ver RD-2 y P12). |
+| R13 | (Respuesta a P9) Ante envíos antes de elegir o tras rechazar, el único consejo al visitante es reclamar ante la AEPD, con enlace a su sede y sin hablar de sanciones. Ni protección del navegador ni ejercicio de derechos. |
 
 ## 2. Qué sustituye de `public-audit-v2-report-ui.md`
 
@@ -111,10 +112,10 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 
 ### RD-7. «Qué puedes hacer»
 
-- **Alcance:** bloque del resumen para quien visita (R3). Solo consejos definidos; en esta unidad, uno: RS-10, cuando el aviso ofrecía aceptar y pagar y además «Configurar». Sin consejo aplicable, no se pinta el bloque.
+- **Alcance:** bloque del resumen para quien visita (R3). Dos consejos, excluyentes y en este orden: (1) con un hallazgo jurídico acreditado de seguimiento antes de elegir o tras rechazar, **solo** RS-15 (R13), con enlace a la sede de la AEPD (`https://sedeaepd.gob.es/`, comprobarlo en un navegador al implementar); (2) si no lo hay, RS-10, cuando el aviso ofrecía aceptar y pagar y además «Configurar». Sin consejo aplicable, no se pinta el bloque. Las peticiones a terceros sin hallazgo acreditado no activan RS-15 (P13).
 - Este bloque no usa los «Qué hacer» del titular (R12).
 - **Archivos:** nuevos `…/report/blocks/visitor-advice-{presenter,block}.ts(x)` y `…/copy/visitor-advice-copy.ts`.
-- **Aceptación:** cada consejo declara la observación que lo activa; prueba negativa sin ella; ningún consejo afirma el efecto de una opción no probada.
+- **Aceptación:** cada consejo declara la observación que lo activa; prueba negativa sin ella; ningún consejo afirma el efecto de una opción no probada; con RS-15 no sale ningún otro consejo, y el texto no menciona sanciones, multas, protección del navegador ni ejercicio de derechos; el enlace es un `a` normal, sin parámetros con datos del informe.
 
 ### RD-8. Vista «Transparencia»
 
@@ -201,6 +202,7 @@ Se copian a `textos-a-comprobar-por-el-abogado.md` con estos identificadores al 
 | RS-12 | Al entrar, sin tocar nada · A los {s} segundos apareció el aviso · Quién aparece antes de elegir |
 | RS-13 | Lo que restaría cuando esta parte puntúe (aún no cuenta) |
 | RS-14 | Todavía no puntúa |
+| RS-15 | Puedes reclamar ante la Agencia Española de Protección de Datos (AEPD). |
 
 (No hay RS-4: las frases llanas de los hallazgos son las ya vigentes.)
 
@@ -233,6 +235,8 @@ Para el usuario:
 (P3 quedó respondida: R12.)
 - **P5.** Los pendientes de confirmar y las pistas de revisión, ¿se quedan en el resumen o pasan a una vista?
 - **P6.** ¿En qué vista va el interés legítimo?
-- **P9.** ¿Qué consejos para visitantes hay además de RS-10, sobre todo ante seguimiento antes de elegir o tras rechazar?
+- **P13.** ¿Activan también RS-15 los envíos observados que no son un hallazgo acreditado (por ejemplo, peticiones a terceros antes de elegir)?
+
+(P9 quedó respondida: R13.)
 - **P10.** La lámina lista una vista «Evidencias técnicas» sin decir qué contiene. ¿Se crea, y con qué, o las evidencias quedan plegadas en cada tema?
 - **P11.** ¿Vale el orden de los hechos no jurídicos de RD-2 y que la velocidad entre solo con valoración «Mala»?
