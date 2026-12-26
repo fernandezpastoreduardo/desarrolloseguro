@@ -14,18 +14,26 @@ import { hostRecognition, type PublicAuditTrackerCatalogV2 } from "./public-audi
  *
  * Criterio de petición válida (spec C2b): solo cuenta una petición a un proveedor del catálogo con respuesta real del
  * servidor (2xx/3xx). Las redirecciones internas de Chromium por HSTS (cabecera `non-authoritative-reason: HSTS`), las
- * peticiones fallidas, bloqueadas o pendientes no cuentan. Solo se guardan huellas y el proveedor, nunca la URL.
+ * peticiones fallidas, bloqueadas o pendientes no cuentan. La excepción son los `POST` que el propio análisis bloqueó,
+ * que se consultan aparte (`attemptedFingerprintsByProvider`). Solo se guardan huellas y el proveedor, nunca la URL.
  */
 
 export type CookielessLoadOptions = {
   catalog: PublicAuditTrackerCatalogV2;
   fingerprinter: IdentifierFingerprinter;
   emit: CookielessDiagnosticEmitter;
+  /** Dice si el análisis bloqueó esa petición. Sin él no se distingue ningún intento. */
+  wasBlocked?: (request: Request) => boolean;
+  /** Huellas de los valores de cookies de medición documentadas: acreditan la finalidad del identificador que viaja. */
+  measurementFingerprints?: ReadonlySet<string>;
 };
 
 type LoadRecord = {
+  request: Request;
   providerId: string;
   fingerprints: string[];
+  /** Acreditadas solo por ser el valor de una cookie de medición: piden confirmación en otra carga. */
+  measured: string[];
   realResponse: boolean;
 };
 
@@ -63,17 +71,20 @@ export class CookielessLoadRecorder {
       });
       if (technology?.level === "inconclusive") this.reportUndetermined();
       const fingerprints: string[] = [];
+      const measured: string[] = [];
       for (const candidate of extractIdentifierCandidates(url, this.options.fingerprinter)) {
         const purpose = classifyIdentifierPurpose({ providerId, hostname: entry.hostname, pathname, paramName: candidate.paramName });
         if (purpose === "non_exempt_tracking") {
           fingerprints.push(candidate.fingerprint);
+        } else if (this.options.measurementFingerprints?.has(candidate.fingerprint) === true) {
+          measured.push(candidate.fingerprint);
         } else {
           this.reportUndetermined();
         }
       }
       // Solo las huellas de finalidad no exenta cuentan como identificador: la petición sin ellas no entra en las pruebas.
-      if (fingerprints.length === 0) return;
-      this.records.set(entry, { providerId, fingerprints, realResponse: false });
+      if (fingerprints.length === 0 && measured.length === 0) return;
+      this.records.set(entry, { request, providerId, fingerprints, measured, realResponse: false });
     } catch {
       this.requestFailed = true;
       this.options.emit("request_fingerprint", "fingerprint_failed");
@@ -99,13 +110,24 @@ export class CookielessLoadRecorder {
 
   /** Huellas de las peticiones válidas agrupadas por proveedor (entrada de la prueba «repetido»). */
   fingerprintsByProvider(entries: readonly PublicAuditV2BrowserThirdPartyRequest[]): Map<string, string[]> {
-    const byProvider = new Map<string, string[]>();
-    for (const record of this.validRecords(entries)) {
-      const current = byProvider.get(record.providerId) ?? [];
-      current.push(...record.fingerprints);
-      byProvider.set(record.providerId, current);
-    }
-    return byProvider;
+    return groupByProvider(this.validRecords(entries));
+  }
+
+  /**
+   * Huellas que solo cuentan confirmadas en otra carga, por proveedor: las de los `POST` que el análisis bloqueó y las
+   * acreditadas por una cookie de medición.
+   */
+  attemptedFingerprintsByProvider(entries: readonly PublicAuditV2BrowserThirdPartyRequest[]): Map<string, string[]> {
+    const { wasBlocked } = this.options;
+    const answered = new Set(this.validRecords(entries));
+    return groupByProvider(entries.flatMap((entry) => {
+      const record = this.records.get(entry);
+      if (record === undefined) return [];
+      if (wasBlocked?.(record.request) === true && record.request.method() === "POST") {
+        return [{ ...record, fingerprints: [...record.fingerprints, ...record.measured] }];
+      }
+      return answered.has(record) ? [{ ...record, fingerprints: record.measured }] : [];
+    }));
   }
 
   private validRecords(entries: readonly PublicAuditV2BrowserThirdPartyRequest[]): LoadRecord[] {
@@ -117,4 +139,15 @@ export class CookielessLoadRecorder {
     }
     return valid;
   }
+}
+
+function groupByProvider(records: readonly LoadRecord[]): Map<string, string[]> {
+    const byProvider = new Map<string, string[]>();
+    for (const record of records) {
+      if (record.fingerprints.length === 0) continue;
+      const current = byProvider.get(record.providerId) ?? [];
+      current.push(...record.fingerprints);
+      byProvider.set(record.providerId, current);
+    }
+    return byProvider;
 }

@@ -7,7 +7,7 @@ import { isPublicAuditV2TransparencyUnmeasuredList } from "./public-audit-v2-tra
 /** Vocabulario cerrado de la parte rechazada. Es lo único que sale en el diagnóstico: nunca claves ni valores. */
 export const PROCESSOR_RESULT_REJECTIONS_V2 = [
   "analysisId", "browserDiagnostic", "consentDiagnosis", "resultKeys", "resultIds", "requestedUrl404Context",
-  "captureFacts", "run", "report", "transparencyUnmeasured", "visualEvidence", "failureShape",
+  "captureFacts", "run", "report", "transparencyUnmeasured", "visualEvidence", "clarityEvidence", "failureShape",
 ] as const;
 export type ProcessorResultRejectionV2 = (typeof PROCESSOR_RESULT_REJECTIONS_V2)[number];
 
@@ -39,7 +39,8 @@ function successRejectionOf(input: Input, claim: Claim): ProcessorResultRejectio
   if (hasUnmeasured && !isPublicAuditV2TransparencyUnmeasuredList(input.transparencyUnmeasured)) return "transparencyUnmeasured";
   const optionalKeys = [...(hasDiagnostic ? ["browserDiagnostic"] : []), ...(hasConsentDiagnosis ? ["consentDiagnosis"] : []),
     ...(Object.hasOwn(input, "visualEvidence") ? ["visualEvidence"] : []),
-    ...(hasUnmeasured ? ["transparencyUnmeasured"] : [])];
+    ...(hasUnmeasured ? ["transparencyUnmeasured"] : []),
+    ...(Object.hasOwn(input, "clarityEvidence") ? ["clarityEvidence"] : [])];
   if (!exactKeys(input, ["outcome", "analysisId", "runId", "requestId", "reportId", "run", "captureFacts", "report",
     "requestedUrl404Context"], optionalKeys)) return "resultKeys";
   if (!isUuid(input.runId) || !isUuid(input.requestId) || !isUuid(input.reportId) ||
@@ -62,7 +63,8 @@ function aggregateRejectionOf(input: Input, claim: Claim): ProcessorResultReject
       report.profileVersion !== claim.profileVersion || report.status !== status || report.startedAt !== run.startedAt ||
       report.completedAt !== run.completedAt || report.finalHostname !== run.finalHostname ||
       report.finalScheme !== run.finalScheme) return "report";
-  return isSealedVisualEvidence(input, report) ? null : "visualEvidence";
+  if (!isSealedVisualEvidence(input, report)) return "visualEvidence";
+  return isSealedClarityEvidence(input, report) ? null : "clarityEvidence";
 }
 
 /** Las imágenes cifradas acompañan exactamente a un informe que publica sus hashes. */
@@ -71,6 +73,16 @@ function isSealedVisualEvidence(input: Input, report: Input): boolean {
   return Object.hasOwn(report, "visualEvidence") && Array.isArray(input.visualEvidence) && input.visualEvidence.length > 0 &&
     input.visualEvidence.every((row) => isPlainRecord(row) && exactKeys(row,
       ["evidenceRef", "load", "region", "url", "capturedAt", "sha256", "iv", "authTag", "ciphertext"]));
+}
+
+/** El registro cifrado solo acompaña a un informe que dice haber visto la petición. */
+function isSealedClarityEvidence(input: Input, report: Input): boolean {
+  if (!Object.hasOwn(input, "clarityEvidence")) return true;
+  return (Object.hasOwn(report, "clarityBeforeChoice") || Object.hasOwn(report, "beforeChoiceConnections")) &&
+    Array.isArray(input.clarityEvidence) && input.clarityEvidence.length > 0 &&
+    input.clarityEvidence.every((row) => isPlainRecord(row) && exactKeys(row,
+      [...(Object.hasOwn(row, "control") ? ["control"] : []), "evidenceRef", "load", "sequence", "observedAt",
+        "bodySha256", "result", "iv", "authTag", "ciphertext"]));
 }
 
 function isValidFailure(input: Input): boolean {

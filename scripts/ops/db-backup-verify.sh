@@ -84,7 +84,9 @@ if (( free_bytes < need )); then
 fi
 
 # 1. Volcado del origen, cifrado al vuelo: el volcado en claro no toca el disco.
-docker exec "$DS_OPS_DB_CID" pg_dump --format=custom --no-owner --no-privileges --exclude-table-data="$OPS_EXCLUDED_DATA_TABLES" -h /run/postgresql -U "$DS_OPS_DB_USER" -d "$DS_OPS_DB_NAME" \
+exclude_args=()
+for table in $OPS_EXCLUDED_DATA_TABLES; do exclude_args+=(--exclude-table-data="$table"); done
+docker exec "$DS_OPS_DB_CID" pg_dump --format=custom --no-owner --no-privileges "${exclude_args[@]}" -h /run/postgresql -U "$DS_OPS_DB_USER" -d "$DS_OPS_DB_NAME" \
   | openssl enc -salt "${CRYPT_OPTS[@]}" > "$DUMP.partial" \
   || { rm -f "$DUMP.partial"; fail dump_failed; }
 mv -f "$DUMP.partial" "$DUMP" || fail dump_failed

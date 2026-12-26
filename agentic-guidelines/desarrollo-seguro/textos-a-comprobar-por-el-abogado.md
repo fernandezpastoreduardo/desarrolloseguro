@@ -432,3 +432,48 @@ No se ha cambiado ningún literal publicado.
 - **Custodia de evidencias.** Un informe citado por el registro de custodia o por sus eventos se conserva sin plazo. La política de privacidad no lo dice: afirma que los informes se eliminan tras superar 90 días. Pregunta: ¿qué plazo debe tener esa conservación y cómo se informa de ella?
 - **Copias de la base de datos.** Las copias cifradas se conservan 30 días y la política de privacidad no las menciona. Pregunta: ¿debe mencionarlas, junto con su plazo?
 - **Enlace «privado» o «público».** Las condiciones de uso (`desarrollo-seguro/condiciones-de-uso.html`) dicen «un enlace privado»; la política de privacidad (`desarrollo-seguro/politica-de-privacidad.html`) dice «el enlace público» y que los informes son públicos. Pregunta: ¿cuál es el literal correcto?
+
+## Microsoft Clarity antes de elegir (dictámenes 49 y 52, control P5)
+
+- Literal del intento (dictamen 52): «Antes de cualquier interacción, la página generó una petición dirigida a Microsoft Clarity que contenía {datos}. El análisis bloqueó la comunicación antes de su entrega. Este resultado acredita un intento de transmisión, pero no confirma la recepción efectiva por el tercero en esta observación.»
+- Redacción propia, por revisar, cuando el cuerpo del envío no se pudo leer: `{datos}` = «datos que el análisis no pudo determinar».
+- El literal de reserva del dictamen 49 («se observó una comunicación») queda solo para peticiones completadas.
+- **Falta documentar la ponderación** del interés legítimo para conservar los registros técnicos de las comunicaciones (dictamen 52).
+- El nombre «Metodología V4».
+
+## Comunicaciones anteriores a la elección (controles P6 y P7; provisional, 2026-12-25)
+
+Literales del abogado: intento bloqueado (dictamen 52) y envío completado y hecho no concluyente (dictamen 51). El texto
+de reCAPTCHA es el de la corrección del usuario. Todos viven en
+`web/src/public-audit-v2/copy/before-choice-connections-copy.ts`.
+
+| Id | Dónde | Texto | Estado |
+| --- | --- | --- | --- |
+| CONN-1 | Envío fallido o sin respuesta | «…la página intentó enviar a {tercero} {datos}.» | Provisional. |
+| CONN-2 | Medición propia | «…la página envió / intentó enviar al propio sitio un identificador de medición.» | Provisional. |
+| CONN-3 | Identificador guardado (P7) | «…quedó guardado en el navegador un identificador persistente de {proveedor} con finalidad de {analítica o publicidad}.» | Provisional. |
+| CONN-4 | reCAPTCHA con algo que proteger o vista sin leer entera | Ver `RECAPTCHA_PROTECTED` y `RECAPTCHA_UNKNOWN`. | Provisional. |
+| CONN-5 | Hechos observados plegados | Ver `OBSERVED` y siguientes. | Provisional. |
+| CONN-6 | Preceptos | «Preceptos potencialmente aplicables: artículo 22.2 de la LSSI y artículo 6 del RGPD. Autoridad: AEPD.» | Fórmula del dictamen 52; artículos a confirmar. |
+
+### Comunicaciones anteriores a la elección (2026-12-26)
+
+- Dictamen 53, punto 5 (reCAPTCHA que resta): se dice solo lo observado: «Antes de cualquier interacción, se cargó
+  reCAPTCHA y se observó una cookie persistente. En la vista analizada no había ningún formulario ni campo de entrada
+  que requiriera esa protección.» (sin «y se observó una cookie persistente» cuando no la hubo).
+- reCAPTCHA sin resta: «Antes de cualquier interacción, se cargó reCAPTCHA. El análisis no pudo determinar si la vista
+  tenía un formulario que requiriera esa protección.» y «… No se observó que guardara ni enviara un identificador.»
+- «comunicación de reCAPTCHA con un identificador; se valora en la regla de reCAPTCHA.»
+- Variante sin datos de navegación del envío completado y del hecho no concluyente: igual que su literal, sin «y datos de
+  navegación o del dispositivo».
+- Dictamen 53, punto 8 («Preceptos potencialmente aplicables»): no aplicado, choca con la norma 19.
+
+## Pendientes de la integración V4 (2026-12-26; sin cambios en los textos)
+
+| Id | Dónde | Texto | Estado |
+| --- | --- | --- | --- |
+| CONN-7 | `web/src/public-audit-v2/copy/before-choice-connections-copy.ts`, hecho observado `antifraud_service` | «comunicación de reCAPTCHA con un identificador; se valora en la regla de reCAPTCHA.» | Literal nuevo, provisional. |
+
+## Comunicaciones anteriores a la elección, segunda revisión (2026-12-26, provisionales)
+
+Constantes en `before-choice-connections-copy.ts`: `RECAPTCHA_NOT_CONFIRMED`; `OBSERVED.purpose_undetermined_identified` (y sin datos: el literal del tercero sin las palabras «no identificado por nuestro catálogo»); `OBSERVED.unvarying_identifier`.

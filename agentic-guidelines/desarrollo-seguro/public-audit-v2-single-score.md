@@ -6,6 +6,8 @@ Identificadores: `rubricVersion` = `public-audit-rubric-v4`; nombre de la metodo
 
 Decisiones de la central (2026-12-25): se publica **encendida y sin bandera**; visto bueno = tabla antes/después de los 7 dominios autorizados y ensayo con contenedores.
 
+**Ampliado por el dictamen 49:** los informes nuevos son `public-audit-rubric-v5` («Metodología V4», controles P5 a P7 añadidos; specs `public-audit-v2-session-replay-request-evidence.md` y `public-audit-v2-before-choice-connections.md`). Lo que sigue describe la base común y los informes `public-audit-rubric-v4`, que se leen igual.
+
 Sustituye, **solo para informes nuevos**, a `public-audit-v2-scoring-dimensions.md`, `public-audit-v3-security-weights.md` y `public-audit-v4-partial-score.md`. Sus lectores se conservan: un informe ya publicado se lee igual que antes y no se recalcula (dictamen 40 P8). La auditoría clásica `/app/` no cambia.
 
 ## 1. Una sola cifra global
