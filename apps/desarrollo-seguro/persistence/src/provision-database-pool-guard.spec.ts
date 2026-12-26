@@ -12,6 +12,7 @@ vi.mock("pg", () => ({
 
     query = poolQuery;
     end = poolEnd;
+    on = vi.fn();
   },
 }));
 

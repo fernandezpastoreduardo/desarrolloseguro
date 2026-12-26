@@ -1,5 +1,6 @@
 import { Pool } from "pg";
 import { PostgresScanStore } from "@desarrolloseguro/persistence";
+import { observeDatabasePoolErrors } from "@desarrolloseguro/persistence/database-pool-errors";
 import { PostgresProviderCatalogStore } from "@desarrolloseguro/persistence/provider-catalog";
 import { RuntimeCoordinatorExecutor } from "./runtime-coordinator-executor.js";
 import { createPublicAuditV2TransportRunner } from "./public-audit-v2-transport-runner.js";
@@ -34,6 +35,7 @@ export function createScanWorker(
   resolvePublicAuditV2BrowserCookielessEnabled(environment);
   const configuration = resolveScanWorkerConfiguration(environment);
   const pool = new Pool(resolveScanWorkerPoolConfig(environment));
+  observeDatabasePoolErrors(pool, "worker");
   const store = new PostgresScanStore(pool);
   const providerCatalog = new PostgresProviderCatalogStore(pool);
   const scanExecutor = new RuntimeCoordinatorExecutor({

@@ -9,6 +9,7 @@
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { Pool } from "pg";
+import { observeDatabasePoolErrors } from "@desarrolloseguro/persistence/database-pool-errors";
 import { loadVisualEvidenceKey, openVisualEvidence } from "./public-audit-visual-evidence-seal.js";
 import { resolveScanWorkerDatabasePoolConfig } from "./worker-pool-config.js";
 
@@ -77,6 +78,7 @@ function fail(io: VisualEvidenceAccessIo, code: string, status: number): number 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const stderr = (line: string) => { process.stderr.write(`${line}\n`); };
   const pool = new Pool(resolveScanWorkerDatabasePoolConfig(process.env));
+  observeDatabasePoolErrors(pool, "visual_evidence_access");
   try {
     process.exitCode = await runVisualEvidenceAccess(process.argv.slice(2), {
       pool, key: loadVisualEvidenceKey(process.env, stderr), stdout: process.stdout, stderr,

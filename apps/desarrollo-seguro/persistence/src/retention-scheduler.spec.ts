@@ -261,7 +261,7 @@ describe("report retention scheduler", () => {
     writeFileSync(urlPath, `${DATABASE_URL}\n`, { mode: 0o600 });
     const stdout = vi.fn();
     const stderr = vi.fn();
-    const pool = { query: vi.fn(), end: vi.fn().mockResolvedValue(undefined) };
+    const pool = { query: vi.fn(), on: vi.fn(), end: vi.fn().mockResolvedValue(undefined) };
     const createPool = vi.fn().mockReturnValue(pool);
     const controller = new AbortController();
     controller.abort();

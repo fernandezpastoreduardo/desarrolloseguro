@@ -10,6 +10,7 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { PostgresScanStore } from "@desarrolloseguro/persistence";
+import { observeDatabasePoolErrors } from "@desarrolloseguro/persistence/database-pool-errors";
 import { Pool } from "pg";
 import { PublicScanController } from "./public-scan/public-scan.controller.js";
 import { PublicScanService } from "./public-scan/public-scan.service.js";
@@ -43,6 +44,7 @@ export class DevelopmentSecurityDatabase implements OnApplicationShutdown {
 
   constructor() {
     this.pool = new Pool(resolveDevelopmentSecurityDatabasePoolConfig(process.env));
+    observeDatabasePoolErrors(this.pool, "api");
     this.scanStore = new PostgresScanStore(this.pool);
   }
 

@@ -90,6 +90,10 @@ docker compose -f compose.production.yaml down
 
 No hay despliegue automático desde CI. Antes de operar un entorno público, prepara y revisa certificados, secretos, proxy, copias de seguridad, monitorización y recuperación.
 
+## Reinicio o recreación de la base de datos
+
+API, worker y schedulers no se detienen si PostgreSQL cierra sus conexiones: cada corte deja en su salida de error una línea `ds_database_pool_error` (proceso, conexión en reposo o en uso, causa y código, sin datos de conexión) y la siguiente consulta abre una conexión nueva. Mientras la base no esté disponible, las consultas fallan y el estado de la API responde 503. Especificación: `agentic-guidelines/desarrollo-seguro/database-pool-errors.md`.
+
 ## Página de seguimiento: la cola
 
 Cuando el análisis está en cola, la página muestra arriba «Esperando turno» con cuántos análisis hay por delante y se actualiza sola cada 5 segundos, sin recargar. Si dejas la pestaña en segundo plano, al volver a verla consulta de inmediato. La cola no gasta el tiempo máximo de seguimiento (10 minutos): este empieza a contar cuando arranca el análisis.
