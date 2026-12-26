@@ -36,7 +36,8 @@ describe("ConnectionSecurityBlock", () => {
     render(<ConnectionSecurityBlock report={publicAuditReportV2Fixture("incomplete")} />);
     const checks = screen.getByRole("list", { name: "Comprobaciones de la conexión" });
     expect(checks.children[0]).toHaveAttribute("data-state", "not-evaluable");
-    expect(screen.getByText(/capture_observation_incomplete/u)).toBeInTheDocument();
+    expect(screen.getAllByText(/La observación de esta etapa no se completó/u).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/capture_observation_incomplete|status:/u)).toBeNull();
   });
 
   it("never renders anchors and never says the site complies or is secure", () => {
@@ -70,6 +71,35 @@ describe("connection security presenter: informe real completo", () => {
   });
 });
 
+describe("connection security: detalle técnico en llano", () => {
+  const unknownRow = (controlId: string, phase: string, causeCode: string) => ({ controlId, phase, status: "unknown", outcome: "inconclusive", causeCode, evidenceRefs: [] });
+
+  it("no lista fases sin concluir ni códigos internos ni palabras en inglés", () => {
+    const base = publicAuditReportV2Fixture();
+    const observations = ["DS-DNS-01", "DS-TLS-01"].flatMap((controlId) => [
+      { controlId, phase: "before_consent", status: "observed", outcome: "observed", causeCode: null, evidenceRefs: [] },
+      unknownRow(controlId, "rejected", "capture_observation_incomplete"),
+      unknownRow(controlId, "accepted", "accept_withdraw_not_executed_in_version"),
+    ]);
+    const report = { ...base, deterministicMeasurements: { ...base.deterministicMeasurements, observations } } as unknown as typeof base;
+    const { container } = render(<ConnectionSecurityBlock report={report} />);
+    const text = container.textContent ?? "";
+    expect(text).not.toMatch(/DS-[A-Z]+-\d|status:|outcome:|inconclusive|capture_observation|causa:/u);
+    expect(text).not.toContain("Tras rechazar");
+    expect(text).toContain("Antes de elegir");
+    expect(text).toContain("Que el nombre de la web se localiza (DNS) · medido");
+  });
+
+  it("una medición que falló sigue visible con su causa en llano", () => {
+    const base = publicAuditReportV2Fixture();
+    const observations = [{ controlId: "DS-TLS-01", phase: "rejected", status: "failed", outcome: "failed", causeCode: "timeout", evidenceRefs: [] }];
+    const report = { ...base, deterministicMeasurements: { ...base.deterministicMeasurements, observations } } as unknown as typeof base;
+    const { container } = render(<ConnectionSecurityBlock report={report} />);
+    expect(container.textContent).toContain("no se pudo medir");
+    expect(container.textContent).not.toMatch(/timeout|status:/u);
+  });
+});
+
 describe("connection security presenter", () => {
   it("maps statuses to the closed state vocabulary", () => {
     expect(observationState({ status: "observed" })).toBe("measured");
@@ -86,6 +116,6 @@ describe("connection security presenter", () => {
   it("builds one check per control with a technical group per phase", () => {
     const model = buildConnectionSecurityModel(publicAuditReportV2Fixture().deterministicMeasurements);
     expect(model.checks.map((check) => check.controlId)).toEqual(["DS-DNS-01", "DS-TLS-01", "DS-HTTP-01", "DS-HDR-01"]);
-    expect(model.technicalByPhase).toHaveLength(4);
+    expect(model.technicalByPhase.length).toBeGreaterThan(0);
   });
 });

@@ -56,3 +56,22 @@ existente para Grumphya conserva sus reglas propias.
 7. La integración PostgreSQL persiste evidencia exacta `www` en ambos sentidos
    para un hostname sintético y rechaza un tercer hostname, sin excepciones
    específicas para dominios de cliente.
+
+## DNS y certificado del host final (auditoría V2, 2026-12-25)
+
+Cuando las sondas HTTP y de cabeceras siguen el salto hasta otro host del mismo sitio, la etapa de red mide además el DNS y
+el certificado de ese host con una segunda ejecución del transporte aislado (mismo DNS fijado, validación TLS y política de
+egress que el pedido). Sin ella, `DS-DNS-01` y `DS-TLS-01` quedan sin observar, porque exigen evidencia del destino. La
+evidencia del nombre pedido se conserva; la del destino se añade con su hostname. Las versiones TLS obsoletas del destino no
+se publican en esta versión. Si la segunda ejecución falla, el análisis sigue y los dos controles quedan sin observar.
+
+## Cuándo quedan sin observar DNS y certificado
+
+- Las sondas TLS no siguen redirecciones: el certificado se ve en la primera respuesta. Antes, una portada que redirigía a
+  otra ruta (`/es/`) hacía fallar la sonda con `redirect_path_not_allowlisted`.
+- La observación del nombre pedido no depende de la sonda HTTP: si esta no deja respuesta utilizable (redirección a otra
+  ruta o sitio, demasiados saltos, plazo, fallo, final en HTTP o 5xx sin confirmar), DNS y certificado medidos cuentan.
+- Siguen sin observar: DNS sin resolver, sin direcciones, fuera de plazo o con direcciones públicas y privadas mezcladas;
+  TLS sin conexión, sin acuerdo de versión, con la petición fallida o con un certificado que falla sin causa diagnosticada;
+  y, con un salto seguido, el destino sin medir.
+

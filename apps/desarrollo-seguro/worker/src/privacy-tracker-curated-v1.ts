@@ -121,8 +121,10 @@ export const PRIVACY_TRACKER_CURATED_V1: readonly PrivacyTrackerCuratedEntry[] =
     referenceProvider: "Microsoft Clarity",
     category: "heatmap",
     hostnames: ["clarity.ms"],
-    cookieNames: ["_clck", "_clsk", "CLID"],
-    firstPartyNames: ["_clck", "_clsk"],
+    // Third-party MUID, ANONCHK, MR, SM: listed in sourceUrl. _cltk: sessionStorage tab key (Constant.TabKey in
+    // github.com/microsoft/clarity, packages/clarity-js/types/data.d.ts).
+    cookieNames: ["_clck", "_clsk", "CLID", "MUID", "ANONCHK", "MR", "SM", "_cltk"],
+    firstPartyNames: ["_clck", "_clsk", "_cltk"],
     sourceUrl: "https://learn.microsoft.com/en-us/clarity/setup-and-installation/clarity-cookies",
     sourceVerifiedAt: "2026-12-16",
     referencePurpose: null,

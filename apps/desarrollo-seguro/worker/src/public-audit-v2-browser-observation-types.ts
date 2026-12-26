@@ -1,3 +1,4 @@
+import type { PublicAuditV2TransparencyUnmeasured } from "./public-audit-v2-transparency-causes.js";
 import { PRIVACY_BROWSER_BUDGET, type PublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import type { NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
 import type { PublicAuditV2RejectAmbiguityDetail } from "./public-audit-v2-consent-reject-ambiguity.js";
@@ -110,6 +111,8 @@ export type PublicAuditV2BrowserObservation = {
   legitimateInterestOptions?: PublicAuditV2LiPanelReading;
   /** Solo en "observed" y si se pidió: medición de Transparencia. Contrato cerrado de core, solo estados y recuentos. */
   transparency?: PublicAuditTransparencyMeasurementV1;
+  /** Solo junto a `transparency`: causa cerrada de cada señal sin medir. Solo para el diagnóstico interno. */
+  transparencyUnmeasured?: PublicAuditV2TransparencyUnmeasured[];
   /**
    * Solo en "observed": captura previa a elegir para la etapa de consentimiento (T2b, tarea 1). Snapshot acotado y nodos de
    * control de la carga. Ausente en cualquier otro caso. Nunca se publica: solo alimenta la etapa.
@@ -188,6 +191,13 @@ export function isPublicAuditV2ControlActionCause(value: unknown): value is Publ
   return typeof value === "string" && (PUBLIC_AUDIT_V2_CONTROL_ACTION_CAUSES as readonly string[]).includes(value);
 }
 
+/** Qué se pulsó en una carga: evidencia del hecho `consentChoice`. */
+export type PublicAuditV2ClickEvidence = {
+  label: string | null;
+  mechanism: "first_layer" | "second_layer" | "frame";
+  cmp: "cookiebot" | "cookieyes" | "onetrust" | null;
+};
+
 /**
  * Resultado de la observación posterior al rechazo. Solo `applied` trae lecturas: cookies y almacenamiento con los
  * mismos topes que la observación previa, peticiones de terceros posteriores al clic (delta) y carga tras el clic.
@@ -202,6 +212,8 @@ export type PublicAuditV2AfterReject =
       thirdPartyRequests: PublicAuditV2BrowserThirdPartyRequest[];
       pageLoad: PublicAuditV2BrowserPageLoad;
       pendingRequestCount: number;
+      /** Ausente en productores anteriores. */
+      clicked?: PublicAuditV2ClickEvidence;
       /**
        * Solo si se pidió la medición sin cookies y el rechazo quedó aplicado: prueba «almacenado» tras rechazar (una
        * recarga posterior al rechazo). Sin prueba «repetido» en esta fase. Solo categórico; nunca valores ni huellas.
@@ -219,4 +231,34 @@ export type PublicAuditV2AfterReject =
       ambiguity?: PublicAuditV2RejectAmbiguityDetail;
       /** Solo con `click_not_applied` o `click_uncertain` (INCREJ): motivo cerrado de la acción de clic. */
       causeCode?: PublicAuditV2ControlActionCause;
+      /**
+       * Solo con `control_not_found` o `control_ambiguous`: sin rechazo, se seleccionó «solo técnicas» o «solo funcionales».
+       * El estado no cambia: nunca es un rechazo aplicado.
+       */
+      equivalentOption?: PublicAuditV2EquivalentOption;
     };
+
+/** Opción equivalente seleccionada y lo leído después. */
+export type PublicAuditV2EquivalentOption = {
+  kind: "necessary_only" | "technical_only" | "functional_only";
+  buttonLabel: string;
+  layer: "first" | "second";
+  exclusionsExplained: "yes" | "no" | "undetermined";
+  explanationText: string | null;
+  /** El aviso dice expresamente que la opción excluye todo lo no necesario. */
+  nonNecessaryExcluded: boolean;
+  /** Lo que la configuración del CMP da por aceptado tras el clic; `null`: no se sabe. */
+  cmpScope: "all_non_necessary" | "includes_optional" | null;
+  outcome:
+    | {
+        status: "applied";
+        observedAt: string;
+        cookies: PublicAuditV2BrowserCookie[];
+        webStorage: PublicAuditV2BrowserWebStorageEntry[];
+        thirdPartyRequests: PublicAuditV2BrowserThirdPartyRequest[];
+        pageLoad: PublicAuditV2BrowserPageLoad;
+        pendingRequestCount: number;
+        clicked?: PublicAuditV2ClickEvidence;
+      }
+    | { status: "click_not_applied" | "click_uncertain" | "reading_failed" };
+};

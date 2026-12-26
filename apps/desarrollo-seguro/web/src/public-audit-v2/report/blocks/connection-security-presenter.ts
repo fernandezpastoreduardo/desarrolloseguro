@@ -17,6 +17,8 @@ export type ConnectionCheck = { readonly controlId: ControlId; readonly label: s
 export type ConnectionTechnicalLine = {
   readonly id: string;
   readonly controlId: string;
+  /** Nombre llano de la comprobación; el código interno no se muestra. */
+  readonly label: string;
   readonly phase: string;
   readonly status: string;
   readonly outcome: string;
@@ -64,15 +66,20 @@ export function buildConnectionSecurityModel(measurements: Measurements): Connec
     label: CONNECTION_SECURITY_COPY.checks[controlId],
     state: checkState(measurements.observations.filter((item) => item.controlId === controlId)),
   }));
+  // Una comprobación medida al cargar no lista sus otras fases. Las fases «sin concluir» (rechazar sin captura, aceptar y retirar no ejecutados)
+  // no son una medición de la conexión: mostrarlas como «inconclusive» confunde, sobre todo en webs sin aviso.
+  const measuredOnLoad = new Set(measurements.observations
+    .filter((item) => item.phase === "before_consent" && item.status === "observed").map((item) => item.controlId));
   const technicalByPhase = PHASES.map((phase) => ({
     phase: getPhaseLabel(phase),
-    lines: measurements.observations.filter((item) => item.phase === phase).map((item): ConnectionTechnicalLine => ({
+    lines: measurements.observations.filter((item) => item.phase === phase && !(item.status === "unknown" && measuredOnLoad.has(item.controlId))).map((item): ConnectionTechnicalLine => ({
       id: `${item.controlId}:${item.phase}`,
       controlId: item.controlId,
+      label: CONNECTION_SECURITY_COPY.checks[item.controlId as ControlId] ?? item.controlId,
       phase: getPhaseLabel(phase),
       status: item.status,
       outcome: item.outcome,
-      cause: item.causeCode ? `${item.causeCode} · ${getCauseLabel(item.causeCode)}` : null,
+      cause: item.causeCode ? getCauseLabel(item.causeCode) : null,
       evidence: item.status !== "observed" ? [] : item.evidenceRefs.flatMap((ref) => {
         const evidence = evidenceByRef.get(ref);
         if (evidence === undefined) return [];
@@ -81,5 +88,5 @@ export function buildConnectionSecurityModel(measurements: Measurements): Connec
       }),
     })),
   }));
-  return { state: mergeStates(checks.map((check) => check.state)), checks, technicalByPhase };
+  return { state: mergeStates(checks.map((check) => check.state)), checks, technicalByPhase: technicalByPhase.filter(({ lines }) => lines.length > 0) };
 }

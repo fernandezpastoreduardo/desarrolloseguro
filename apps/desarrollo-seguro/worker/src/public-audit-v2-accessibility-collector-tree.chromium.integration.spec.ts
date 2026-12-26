@@ -67,9 +67,17 @@ describe.skipIf(!chromiumAvailable)("colector de accesibilidad: árbol con aviso
     }, 60_000);
   }
 
+  it("sin ningún aviso, un fondo ilegible no se atribuye a un aviso", async () => {
+    const { snapshot, states } = await measure(NO_NOTICE(`<div aria-hidden="true">${CLEAN_BODY}</div>`));
+    expect(snapshot.treeUnavailable).toBe(true);
+    expect(snapshot.noticeObserved).toBeUndefined();
+    expect(Object.values(states)).toEqual(["not_evaluable", "not_evaluable", "not_evaluable"]);
+  }, 60_000);
+
   it("si el propio sitio oculta la página y no se puede leer, las comprobaciones de nombre quedan no evaluables", async () => {
     const { snapshot, states } = await measure(SITE_HIDES_PAGE(CLEAN_BODY));
     expect(snapshot.treeUnavailable).toBe(true);
+    expect(snapshot.noticeObserved).toBe(true);
     expect(Object.values(states)).toEqual(["not_evaluable", "not_evaluable", "not_evaluable"]);
   }, 60_000);
 });

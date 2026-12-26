@@ -9,3 +9,9 @@ export function selectNoticeState(report: PublicAuditReport): NoticeState {
   if (notice?.visible === "no") return "absent";
   return "unknown";
 }
+
+/** El primer paso ofrece pagar y no ofrece rechazar: para rechazar ahí hay que pagar. */
+export function rejectRequiresPayment(report: PublicAuditReport): boolean {
+  const options = "consentNotice" in report ? report.consentNotice?.options : undefined;
+  return options?.includes("pay") === true && !options.includes("reject");
+}

@@ -264,3 +264,25 @@ describe("combineAccessibilityProfileConfirmationV1: third load input", () => {
     }))).toBe("missing_check");
   });
 });
+
+describe("causa notice_covering_page", () => {
+  const covered = (loadNumber: 1 | 2) => fullLoadFixture(PROFILE, loadNumber).map((result) =>
+    result.evidence.ruleCode === "form_field_name_missing"
+      ? { ...result, state: "not_evaluable" as const, reasonCode: "notice_covering_page" as const }
+      : result);
+  it("se publica solo en la comprobación no evaluada por esa causa", () => {
+    const output = combineAccessibilityProfileConfirmationV1({
+      profile: PROFILE, observedAt: CONFIRMATION_OBSERVED_AT, loads: { first: covered(1), second: covered(2), third: null },
+    });
+    expect(resultOf(output.row, "form_field_name_missing")).toMatchObject({ state: "not_evaluated", cause: "notice_covering_page" });
+    expect(resultOf(output.row, "page_title_missing")).not.toHaveProperty("cause");
+    expect(output.row.status).toBe("measured");
+  });
+  it("otra causa no evaluable no declara aviso", () => {
+    const output = combineAccessibilityProfileConfirmationV1({
+      profile: PROFILE, observedAt: CONFIRMATION_OBSERVED_AT,
+      loads: { first: fullLoadFixture(PROFILE, 1, { form_field_name_missing: "not_evaluable" }), second: fullLoadFixture(PROFILE, 2), third: null },
+    });
+    expect(resultOf(output.row, "form_field_name_missing")).not.toHaveProperty("cause");
+  });
+});

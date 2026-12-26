@@ -26,14 +26,14 @@ describe("tarjeta «Seguridad» en «Notas por partes»", () => {
     const row = renderReport({ securityDimension: PARTIAL });
     expect(row.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe("Seguridad: 95 de 100");
     expect(row.getAttribute("data-state")).toBe("scored");
-    for (const text of ["Medida", "Provisional", "3 de 6 comprobaciones resueltas.", NOT_IN_GLOBAL]) {
+    for (const text of ["Provisional", "3 de 6 comprobaciones resueltas.", NOT_IN_GLOBAL]) {
       expect(row.textContent).toContain(text);
     }
   });
 
   it("«Medida» completa: sin «Provisional» ni recuento", () => {
     const row = renderReport({ securityDimension: { ...PARTIAL, measured: 6 } });
-    expect(row.textContent).toContain("Medida");
+    expect(row.textContent).not.toContain("Medida");
     expect(row.textContent).not.toContain("Provisional");
     expect(row.textContent).not.toContain("comprobaciones resueltas");
   });
@@ -70,7 +70,7 @@ describe("tarjeta «Seguridad» en «Notas por partes»", () => {
 
   it("si la versión del informe ya cuenta Seguridad en la global, no aparece el aviso", () => {
     const { container } = render(<DimensionSummaryBlock security={{ kind: "measured", score: 95, measured: 3, applicable: 6, countsInGlobal: true }} />);
-    expect(rowOf(container).textContent).toContain("Medida");
+    expect(rowOf(container).textContent).toContain("95");
     expect(container.textContent).not.toContain(NOT_IN_GLOBAL);
   });
 });
@@ -94,7 +94,7 @@ describe("cookies de sesión en la explicación de la nota de Seguridad", () => 
         cookie("_ga", {}),
       ],
     }, base);
-    expect(row.textContent).toContain("Cookies de sesión que mejorar");
+    expect(row.textContent).toContain("Protecciones de cookies de sesión o autenticación");
     expect(row.textContent).toContain("ASP.NET_SessionId");
     expect(row.textContent).toContain("Falta el atributo SameSite");
     expect(row.textContent).not.toContain("PHPSESSID");
@@ -103,6 +103,6 @@ describe("cookies de sesión en la explicación de la nota de Seguridad", () => 
   });
 
   it("sin cookies de sesión con carencias no se pinta nada", () => {
-    expect(renderReport({ securityDimension: PARTIAL }).textContent).not.toContain("Cookies de sesión que mejorar");
+    expect(renderReport({ securityDimension: PARTIAL }).textContent).not.toContain("Protecciones de cookies de sesión o autenticación");
   });
 });
