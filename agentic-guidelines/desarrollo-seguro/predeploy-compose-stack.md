@@ -19,6 +19,13 @@ pinta. No despliega, no publica puertos en el equipo y no toca producción.
 4. Solo se borran los contenedores, redes, volúmenes e imágenes creados por la ejecución. No se usa `prune`.
 5. Toda espera tiene límite.
 
+## Driver de registros
+
+La producción escribe en journald (`ops-compose-log-limits.md`). El control fija
+`DEVELOPMENT_SECURITY_LOG_DRIVER=json-file` en su entorno limpio: así funciona también donde Docker no tiene journald
+(Docker Desktop) y no escribe en el journal del equipo. Por eso **no comprueba journald**; eso lo hacen el despliegue y la
+ventana de la BD.
+
 ## Banderas
 
 Una bandera es una variable `DS_*_ENABLED`. El control falla si:
@@ -40,3 +47,4 @@ Una ausencia intencionada se declara en `scripts/predeploy-stack/flag-exceptions
 
 No se aplica el cortafuegos de salida del host (cambiaría `iptables` del equipo), no hay proxy público delante y la
 transparencia de encargados queda apagada, como en el compose (el script de despliegue la enciende con claves reales).
+Los registros van a `json-file`, no a journald.

@@ -51,6 +51,7 @@ clean_env() {
     DEVELOPMENT_SECURITY_WORKER_IMAGE="desarrolloseguro-worker:$TAG" \
     DEVELOPMENT_SECURITY_RUNTIME_IMAGE="desarrolloseguro-runtime:$TAG" \
     DEVELOPMENT_SECURITY_RELEASE_REVISION="$REVISION" \
+    DEVELOPMENT_SECURITY_LOG_DRIVER=json-file \
     "$@"
 }
 compose() {
