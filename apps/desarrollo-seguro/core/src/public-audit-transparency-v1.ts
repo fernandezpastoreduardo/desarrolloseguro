@@ -111,13 +111,15 @@ export type PublicAuditTransparencyResultV1 = {
 
 export function calculatePublicAuditTransparencyV1(
   signals: readonly PublicAuditTransparencySignalV1[],
+  /** Hechos que ya restan en otra dimensión (nota global): no restan aquí, pero siguen contando como medidos. */
+  countedElsewhere: ReadonlySet<PublicAuditTransparencySignalCodeV1> = new Set(),
 ): PublicAuditTransparencyResultV1 {
   const detected = new Map(signals.filter(({ state }) => state === "detected").map((signal) => [signal.code, signal]));
   const repeated = (code: PublicAuditTransparencySignalCodeV1): boolean =>
     code === "TR-A2" && detected.has("TR-A1") ||
     code === "TR-B1" && detected.has("TR-B4") ||
     code === "TR-B3" && detected.get("TR-B1")?.clicks?.rejectOnFirstLayer === false;
-  const applied = PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.filter((code) => detected.has(code) && !repeated(code));
+  const applied = PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.filter((code) => detected.has(code) && !repeated(code) && !countedElsewhere.has(code));
   const byFamily = PUBLIC_AUDIT_TRANSPARENCY_FAMILIES_V1.map(({ family, ceiling, codes }) => {
     const points = applied.filter((code) => (codes as readonly string[]).includes(code))
       .reduce((sum, code) => sum + publicAuditTransparencySignalPointsV1(detected.get(code)!), 0);
