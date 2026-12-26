@@ -396,3 +396,24 @@ No se ha cambiado ningún literal publicado.
 - **Custodia de evidencias.** Un informe citado por el registro de custodia o por sus eventos se conserva sin plazo. La política de privacidad no lo dice: afirma que los informes se eliminan tras superar 90 días. Pregunta: ¿qué plazo debe tener esa conservación y cómo se informa de ella?
 - **Copias de la base de datos.** Las copias cifradas se conservan 30 días y la política de privacidad no las menciona. Pregunta: ¿debe mencionarlas, junto con su plazo?
 - **Enlace «privado» o «público».** Las condiciones de uso (`desarrollo-seguro/condiciones-de-uso.html`) dicen «un enlace privado»; la política de privacidad (`desarrollo-seguro/politica-de-privacidad.html`) dice «el enlace público» y que los informes son públicos. Pregunta: ¿cuál es el literal correcto?
+
+## SUP-1: qué se conserva al suprimir un informe (decisión del usuario, 2026-12-26)
+
+Al suprimir un informe (`public_report_deleted`, también al restaurar una copia) se borran el informe y su resumen y se
+**conservan** el expediente de conservación (`ds_public_audit_report_hold_files`), el registro de evidencias y el historial
+de rectificaciones, que guarda copias completas de las versiones publicadas.
+
+**Pendiente:** explicarlo en la política de privacidad. No hay literal aprobado: no se publica ningún texto sin dictamen.
+
+## D53-60MIN: vigencia de 60 minutos frente a «deja de ser el vigente» (2026-12-26)
+
+La política dice: «Un informe conserva su vigencia durante 60 minutos. Al vencer, deja de ser el informe vigente, pero el
+enlace público sigue disponible.» El punto 1 del dictamen 53, también publicado: «El informe deja de ser el vigente cuando
+se publica una versión posterior». Son dos criterios distintos. El código marca «Informe histórico» cuando existe un informe
+posterior del mismo dominio. No se ha cambiado ningún literal.
+
+## D53-REV y D53-MET: dos criterios que el dictamen no da (2026-12-26)
+
+- **Revisión periódica de una conservación abierta (punto 2):** se avisa al año. Intervalo operativo por confirmar.
+- **Punto 21:** a los 30 días se borran las métricas de análisis. ¿Cuentan también como «métricas técnicas internas» la
+  categoría y el diagnóstico de fallo de un trabajo? La categoría del fallo se conserva hasta 90 días (dictamen 27.9).

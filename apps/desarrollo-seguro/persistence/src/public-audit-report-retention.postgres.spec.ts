@@ -781,6 +781,27 @@ describePostgres.sequential("technical metrics and custody retention PostgreSQL 
     });
   });
 
+  it("marks a report as superseded only when a later one of the same domain exists", async () => {
+    await rolledBack(async (client) => {
+      const hostname = `superseded-${randomUUID().replaceAll("-", "")}.example.org`;
+      const [older, newer, alone] = [randomUUID(), randomUUID(), randomUUID()];
+      for (const [reportId, host, daysAgo] of [[older, hostname, 200], [newer, hostname, 120], [alone, `other-${hostname}`, 200]] as const) {
+        await client.query(
+          `INSERT INTO public.ds_public_audit_report_summaries(report_id, hostname, profile_version, status, completed_at,
+             summary_code, methodology, report_sha256)
+           VALUES ($1, $2, 'public-audit-v1', 'complete', now() - make_interval(days => $3), 'audit_complete', 'current', repeat('a', 64))`,
+          [reportId, host, daysAgo],
+        );
+      }
+      const superseded = async (reportId: string): Promise<boolean> => (await client.query<{ value: boolean }>(
+        "SELECT public.ds_public_audit_report_superseded($1) AS value", [reportId])).rows[0]!.value;
+
+      await expect(superseded(older)).resolves.toBe(true);
+      await expect(superseded(newer)).resolves.toBe(false);
+      await expect(superseded(alone)).resolves.toBe(false);
+    });
+  });
+
   it("counts an open hold as due for review after a year, until a review is recorded", async () => {
     await rolledBack(async (client) => {
       const due = async (): Promise<number> => (await client.query<{ due: number }>(
