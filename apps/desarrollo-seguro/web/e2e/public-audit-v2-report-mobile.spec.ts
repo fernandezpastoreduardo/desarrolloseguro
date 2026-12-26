@@ -72,6 +72,35 @@ test("«Solicitar revisión o rectificación» mide al menos 44 px", async ({ br
   await context.close();
 });
 
+test("al llegar el informe la hierba no se desplaza (CLS)", async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: `${E2E_ORIGIN}/app/`, viewport: { width: 412, height: 823 } });
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    const scores: number[] = [];
+    Object.assign(window, { layoutShifts: scores });
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) scores.push((entry as PerformanceEntry & { value: number }).value);
+    }).observe({ type: "layout-shift", buffered: true });
+  });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(API, async (route) => {
+    await held;
+    await route.fulfill({ json: reportWithScoreV3({ score: 70 }) });
+  });
+  await page.goto(`/app/v2/?audit-report=${REPORT}&audit-host=example.org`);
+  await expect(page.locator(".ds-audit-v2--loading")).toBeVisible();
+  // La posición ya es la del informe mientras carga: un fotograma con la hierba fija la haría saltar después.
+  await expect(page.locator(".meadow")).toHaveCSS("position", "relative");
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  release();
+  await expect(page.locator(".ds-audit-report__columns:not([aria-busy])")).toBeVisible();
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const total = await page.evaluate(() => (window as unknown as { layoutShifts: number[] }).layoutShifts.reduce((sum, value) => sum + value, 0));
+  expect(total).toBeLessThan(0.01);
+  await context.close();
+});
+
 test("fuera del informe la hierba sigue fija en el borde", async ({ page }) => {
   await page.goto("/app/v2/");
   await expect(page.locator(".meadow")).toHaveCSS("position", "fixed");
