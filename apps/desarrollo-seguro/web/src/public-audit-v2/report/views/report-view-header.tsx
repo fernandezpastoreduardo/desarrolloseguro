@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { Pictogram } from "../../ui/pictogram.js";
+import { REPORT_VIEWS_COPY } from "../../copy/report-views-copy.js";
 import { ReportViewLink } from "./report-view-link.js";
 import { REPORT_VIEW_INFO, type ReportTopicView } from "./report-views.js";
 import "./report-views.scss";
@@ -15,6 +16,7 @@ export function ReportViewHeader({ view, hostname }: { view: ReportTopicView; ho
         <Pictogram name={REPORT_VIEW_INFO[view].pictogram} />
         <h1 ref={heading} tabIndex={-1}>{REPORT_VIEW_INFO[view].title}</h1>
       </div>
+      <p className="ds-report-view-header__intro">{REPORT_VIEWS_COPY.intros[view]}</p>
     </header>
   );
 }

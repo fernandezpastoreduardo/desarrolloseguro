@@ -112,8 +112,9 @@
   }
 }
 
-// En el informe, la hierba y el erizo cierran la página en vez de flotar sobre el texto (meadow-hedgehog.md).
-body:has(.ds-audit-v2-report-page) {
+// En el informe, la hierba y el erizo cierran la página en vez de flotar sobre el texto (meadow-hedgehog.md). Ya
+// mientras carga: si flotase entonces, al llegar el informe saltaría al final y contaría como desplazamiento (CLS).
+body:has(.ds-audit-v2-report-page, .ds-audit-v2--loading) {
   margin-bottom: 0;
   padding-bottom: 0;
 

@@ -45,6 +45,11 @@
     font-weight: 600;
   }
 
+  &__intro {
+    margin: tk.$space-s 0 0;
+    font-size: tk.$type-lead;
+  }
+
   > div {
     display: flex;
     gap: tk.$space-s;

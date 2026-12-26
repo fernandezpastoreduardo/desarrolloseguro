@@ -132,6 +132,7 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 - **Archivos:** `data-flows-{block,presenter}.ts(x)`, `data-flows.scss`, `browser-state-provider-names.ts`.
 - **Pruebas:** presentador de agrupación; fixture con 26 dominios.
 - **Hecho:** total de dominios de terceros observados, una barra por proveedor reconocido (con su categoría) y «no identificado» para el resto; el catálogo no tiene empresa, así que se agrupa por servicio. Un dominio con dos proveedores reconocidos cuenta una vez, en un grupo que los nombra. La lista dominio a dominio queda plegada. Las pistas y pendientes de peticiones pasan a esta vista.
+- **Rendimiento:** cada vista abre con una frase de entrada (RS-21) en su cabecera; es el mayor texto pintado antes de que lleguen los bloques diferidos y sin ella las vistas quedaban en 94-95 en móvil.
 
 ### RD-7. «Qué puedes hacer»
 
