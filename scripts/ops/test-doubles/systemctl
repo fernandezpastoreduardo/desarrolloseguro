@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Doble de systemctl para las pruebas de ops. Solo registra la llamada; nunca toca systemd real.
+set -u
+D="${DOUBLE_DIR:?DOUBLE_DIR vacío}"
+echo "systemctl $*" >> "$D/calls.log"
+case "$*" in
+  is-active*) echo active; exit 0 ;;
+  *) exit "${DOUBLE_SYSTEMCTL_RC:-0}" ;;
+esac
