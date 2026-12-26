@@ -530,6 +530,10 @@ describePostgres.sequential("public audit report retention with linked jobs Post
     ["provisional score", { scoreV3: { score: 64, provisional: true } }, { score_value: 64, methodology: "current", score_note: "provisional" }],
     ["unavailable score", { scoreV3: { score: null, provisional: true } }, { score_value: null, methodology: "current", score_note: null }],
     ["unencrypted HTTP note (T1)", HTTP_NOTE, { score_value: null, methodology: "current", score_note: "provisional_http" }],
+    ["single score, rubric V4", { rubricVersion: "public-audit-rubric-v4", score: { state: "scored", value: 81 } }, { score_value: 81, methodology: "current", score_note: null }],
+    ["single score, rubric V5", { rubricVersion: "public-audit-rubric-v5", score: { state: "scored", value: 72 } }, { score_value: 72, methodology: "current", score_note: null }],
+    ["rubric V5 not evaluable", { rubricVersion: "public-audit-rubric-v5", score: { state: "not_evaluable", value: null } }, { score_value: null, methodology: "current", score_note: null }],
+    ["rubric V5 has no HTTP note", { ...HTTP_NOTE, scoreV3: undefined, rubricVersion: "public-audit-rubric-v5", score: { state: "scored", value: 40 } }, { score_value: 40, methodology: "current", score_note: null }],
   ])("summarizes what the report showed: %s", async (_name, extra, expected) => {
     const hostname = await seedDomain();
     const reportId = await seedReport(hostname, EXPIRED_DAYS, extra);
