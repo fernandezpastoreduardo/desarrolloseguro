@@ -711,12 +711,12 @@ Criterios de aceptación: pruebas de presentador y vista (consentimiento y cabec
 
 - Corregido en el motor (ronda 2): la captura «antes de elegir» la hacen las dos ramas (`reject` y `accept_withdraw`) con la misma línea base; el proyector de mediciones (`browserEvidenceRows`) solo publica cookies, almacenamiento y peticiones de esa fase para la rama `reject`. La web ya no pliega repeticiones (adivinarlas podía ocultar datos reales).
 - «Lo más importante» (bajo la nota): hasta 3 puntos de más a menos grave, cada uno con «Qué pasa» y «Qué hacer»; las cabeceras de seguridad ausentes se agrupan en un punto; sin hallazgos se dice. Sin vocabulario sancionador ni «jurídico» para hechos técnicos. Textos provisionales.
-- Rendimiento: cada cifra se valora (Buena / Mejorable / Mala) con los umbrales públicos de Core Web Vitals (FCP 1800/3000, LCP 2500/4000, CLS 0.1/0.25, TBT 200/600, TTFB 800/1800 ms; el peso transferido no se valora) y una frase de significado. Sustituye a la decisión previa «sin umbrales» (Q2), por decisión del coordinador. Una sola presentación móvil y escritorio, sin comparación repetida.
+- Rendimiento: cada cifra se valora (Buena / Mejorable / Mala) con los umbrales públicos de web.dev y Lighthouse (FCP 1800/3000, LCP 2500/4000, CLS 0.1/0.25, TBT 200/600 en móvil y 150/350 en escritorio, TTFB 800/1800 ms; el peso transferido no se valora) y una frase de significado. Sustituye a la decisión previa «sin umbrales» (Q2), por decisión del coordinador. Una sola presentación móvil y escritorio, sin comparación repetida.
 - «La norma»: los identificadores de evidencia pasan al detalle técnico. Cobertura: la columna «No medido o incompleto» solo aparece si hay huecos. Fuentes: se oculta si está vacía.
 - Fases «Tras aceptar» y «Tras retirar»: una sola línea indicando que no forman parte de esta versión y no afectan a la nota.
 - Rúbrica vigente: constante `PUBLIC_AUDIT_CURRENT_RUBRIC_VERSION` en core (`public-audit-current-rubric.ts`), compartida por worker y web. Al activar Seguridad (mac/seguridad, rúbrica v3) se cambia en ese único punto; worker y web deben desplegarse juntos.
 - Con cifras publicadas, las partes sin medir (Accesibilidad, Seguridad, Transparencia) se muestran en una línea de etiquetas, no como tarjetas vacías; sus textos no cambian.
-- Informe completo con nota provisional: distintivo «Completo, nota provisional» (texto provisional, en la lista para el abogado).
+- Informe completo con nota provisional: distintivo «Observación completa; nota provisional» (literal del dictamen 52; en la lista para el abogado).
 - Los hechos técnicos acreditados ocupan todo el ancho de la rejilla; sin hallazgos legales ya no dejan media pantalla en blanco.
 - Fixtures reales anonimizados en `web/e2e/fixtures/real-reports/` y e2e `public-audit-v2-real-report-readability.spec.ts` (1280, 390 y 320; claro y oscuro).
 ## Espera en cola y recuperación (mac/cola)
@@ -724,3 +724,21 @@ Criterios de aceptación: pruebas de presentador y vista (consentimiento y cabec
 - Contrato aditivo del trabajo (`GET .../jobs/<jobId>`): clave opcional `queueAhead` (entero 0 a 1000), solo con `state = queued`; cuenta análisis por delante, nunca dominios. La web la acepta ausente (API antigua) y la API puede añadirla sin romper webs antiguas que tolerasen claves extra: la web nueva sí las tolera. Pendiente en la API: requiere una función SQL nueva (migración) porque `ds_api` solo ejecuta funciones.
 - Web: «Hay N análisis por delante» / «Eres el siguiente», sin minutos; explica que se puede dejar la página abierta o volver con el enlace.
 - Dos consultas seguidas fallidas (red o 5xx) muestran «No conseguimos consultar el estado ahora» y se sigue reintentando; sin ningún estado leído se muestra error con «Volver a intentarlo» cuando el seguimiento se detiene. Informe con 5xx o sin red: mensaje distinto del 404 y botón de reintento.
+
+## Lote 12: lo que lee primero quien abre el informe
+
+- Bajo los puntos de «Lo más importante», un apartado aparte de Transparencia dice que rechazar en el primer paso exige pagar (opción de pago sin opción de rechazo) y el número de socios declarados a partir de 251 (primer tramo de `TR-C1`). Manda la cifra del aviso; si no enseña ninguna, la de la lista técnica. No son hallazgos, no califican y no cambian la nota.
+- Si rechazar exige pagar, la causa publicada `consent_reject_option_not_located` se explica por el pago.
+- «Comprobaciones sin medir» suma las comprobaciones de la nota que no se pudieron hacer (no las de peso cero).
+- Las «clave no reconocida #n» salen ordenadas por número. Ninguna tarjeta de «Notas por partes» lleva la etiqueta «Medida».
+
+## Informe en móvil (375 px)
+
+- La hierba y el erizo no tapan el informe (ver `meadow-hedgehog.md`).
+- Los enlaces «Analizar otra web» y «Volver a analizar esta» van separados y,
+  como «Solicitar revisión o rectificación», miden al menos 44 px de alto.
+- La unidad «de 100» de los anillos pequeños y medianos se pinta a 12 unidades
+  del `viewBox` (al menos 12 px en pantalla) sin salirse del anillo.
+- El sitio sirve `/favicon.ico`, derivado del logotipo actual (`favicon.svg`).
+- A 375 y 1280 px, `scrollWidth === innerWidth`.
+- No cambian textos, motor ni puntuación.

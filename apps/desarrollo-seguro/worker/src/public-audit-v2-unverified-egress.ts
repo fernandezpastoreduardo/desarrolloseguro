@@ -3,6 +3,7 @@ import type {
   PublicAuditV2BrowserObservation,
   PublicAuditV2CookielessIdentifier,
 } from "./public-audit-v2-browser-observation-types.js";
+import { publicAuditV2TransparencyWithoutAbsences } from "./public-audit-v2-transparency-causes.js";
 
 /**
  * Observación sin las estadísticas del proxy de egreso: no consta que el proxy no cortara la carga al agotar el
@@ -16,6 +17,8 @@ export function withUnverifiedEgress(observation: PublicAuditV2BrowserObservatio
     ...observation,
     pageLoad: "incomplete",
     egressUnverified: true,
+    ...(observation.transparency === undefined
+      ? {} : publicAuditV2TransparencyWithoutAbsences(observation.transparency, observation.transparencyUnmeasured ?? [])),
     ...(observation.afterReject === undefined ? {} : { afterReject: unverifiedAfterReject(observation.afterReject) }),
     ...(observation.cookielessIdentifier === undefined
       ? {} : { cookielessIdentifier: unverifiedCookieless(observation.cookielessIdentifier) }),

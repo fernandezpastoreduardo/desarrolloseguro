@@ -219,3 +219,17 @@ describe("public audit accessibility measurement contract v1", () => {
     }))).toThrow();
   });
 });
+
+describe("causa opcional de «no evaluada»", () => {
+  const withCheck = (overrides: Record<string, unknown>) => row("mobile", {
+    noIssuesPublished: false,
+    checks: CODES.map((code) => code === "page_title_missing" ? check(code, overrides) : check(code)),
+  });
+  it("acepta la causa solo en not_evaluated y sigue aceptando filas sin ella", () => {
+    expect(parsePublicAuditAccessibilityMeasurementV1(withCheck({ state: "not_evaluated", cause: "notice_covering_page" })).checks[1])
+      .toMatchObject({ cause: "notice_covering_page" });
+    expect(parsePublicAuditAccessibilityMeasurementV1(withCheck({ state: "not_evaluated" })).checks[1]).not.toHaveProperty("cause");
+    expect(() => parsePublicAuditAccessibilityMeasurementV1(withCheck({ cause: "notice_covering_page" }))).toThrow();
+    expect(() => parsePublicAuditAccessibilityMeasurementV1(withCheck({ state: "not_evaluated", cause: "otra" }))).toThrow();
+  });
+});

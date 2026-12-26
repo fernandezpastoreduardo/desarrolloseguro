@@ -15,7 +15,7 @@ export const TARGET_ERROR_COPY = {
   empty: "Escribe un dominio.",
   credentials: "No escribas correos ni usuarios: solo la dirección de la web.",
   spaces: "La dirección no puede llevar espacios.",
-  ipAddress: "Una dirección IP no vale. Escribe el nombre de la web.",
+  ipAddress: "Introduce el nombre de la web, no una dirección IP.",
   missingEnding: "Al dominio le falta la terminación, lo que va después del punto.",
   other: "Eso no parece la dirección de una web. Revisa que esté bien escrita.",
 } as const;

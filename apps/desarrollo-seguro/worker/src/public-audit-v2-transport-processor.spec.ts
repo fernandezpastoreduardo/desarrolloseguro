@@ -226,7 +226,9 @@ describe("createPublicAuditV2TransportProcessor", () => {
     const measurements = (result.run as { deterministicMeasurements: {
       observations: Array<Record<string, unknown>>; evidence: Array<Record<string, unknown>>;
     } }).deterministicMeasurements;
-    expect(measurements.observations.filter(({ phase, status }) => phase === "before_consent" && status === "observed")).toEqual([]);
+    // Solo el DNS, que sí se leyó, cuenta como observado.
+    expect(measurements.observations.filter(({ phase, status }) => phase === "before_consent" && status === "observed")
+      .map(({ controlId }) => controlId)).toEqual(["DS-DNS-01"]);
     expect(measurements.evidence.map(({ kind }) => kind)).toEqual(["dns", "dns"]);
   });
 });

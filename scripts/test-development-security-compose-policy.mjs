@@ -78,6 +78,12 @@ assert.doesNotMatch(databaseOverride, /max-size|max-file|json-file|\$\{/u);
 const deployScript = await readFile("scripts/deploy-development-security-analysis.sh", "utf8");
 assert.match(deployScript, /^export DEVELOPMENT_SECURITY_LOG_DRIVER=journald$/mu, "production never inherits another driver");
 assert.match(auditLab4, /^export DEVELOPMENT_SECURITY_LOG_DRIVER=json-file$/mu, "the local lab must not need journald");
+const predeployStack = await readFile("scripts/predeploy-stack/run.sh", "utf8");
+assert.match(
+  predeployStack,
+  /^clean_env\(\) \{\n  env -i [^\n]*\\\n(?:    [^\n]*\\\n)*?    DEVELOPMENT_SECURITY_LOG_DRIVER=json-file \\$/mu,
+  "the local predeploy stack must not need journald",
+);
 for (const name of serviceNames.filter((service) => service !== DATABASE_SERVICE)) {
   assert.match(serviceBlock(name), /^    logging: \*ds-logging$/mu, `${name} must log to journald`);
 }
@@ -361,6 +367,8 @@ assert.match(
   /location = \/desarrollo-seguro\/badge-widget\.js \{\s+add_header Cross-Origin-Resource-Policy "cross-origin" always;\s+add_header Cache-Control "no-cache" always;\s+try_files \$uri =404;\s+\}/u,
   "only the public badge widget opts into cross-origin embedding under COEP and is revalidated, never stored",
 );
+assert.match(nginx, /location = \/favicon\.ico \{\s+add_header Cache-Control "no-cache" always;\s+try_files \/desarrollo-seguro\/assets\/favicon\.ico =404;/u,
+  "the root favicon request is answered with the logo-derived icon");
 assert.doesNotMatch(nginx, /location = \/desarrollo-seguro\/badge-api\.mjs/u,
   "the verification helper is bundled into the single SRI-pinned entry script");
 assert.match(nginx, /location ~\* "\^\/desarrollo-seguro\/\.\+\\\.html\$" \{\s+add_header Cache-Control "no-store" always;/u,

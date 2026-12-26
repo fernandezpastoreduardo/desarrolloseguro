@@ -70,6 +70,7 @@ describe("recorrido TLS caducado: hallazgo, literal y tope (dictamen 24)", () =>
       measured: { P1: false, P2: false, P3: false, P4: false, L1: false, L2: false, L3: false },
       afterRejectObserved: false, nonExemptCookiesBeforeChoice: null, tlsCapEligibleFindingIds,
       noticeVisualEvidencePerLoad: false, concordantRejections: 0,
+      substituteLoads: ["not_exercised", "not_exercised"], substituteCountedInL2: false, rejectBehindConfigure: false, substituteExclusionExplained: false, substituteExclusionScope: "unknown",
     }).caps;
     expect(caps(eligible)).toEqual([]);
     expect(caps([published!.findingId]))

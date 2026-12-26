@@ -54,6 +54,7 @@ describe("presentador de Transparencia (spec TR1)", () => {
     const texts = JSON.stringify([
       copy, Object.values(TRANSPARENCY_CASES).map((build) => selectTransparency(report(build()))),
       copy.TRANSPARENCY_SIGNAL_TEXTS["TR-B1"](1, 3), copy.TRANSPARENCY_SIGNAL_TEXTS["TR-B2"](2), copy.TRANSPARENCY_SIGNAL_TEXTS["TR-C2"](2),
+      copy.TRANSPARENCY_SIGNAL_TEXTS["TR-B6"]("Solo cookies técnicas"),
     ]);
     expect(texts).not.toMatch(/ilegal|vende datos|abusiv|engañ|dark pattern|cumpl|sanci|€|GVL|proveedores TCF/iu);
   });
@@ -67,7 +68,7 @@ describe("presentador de Transparencia: socios y pago", () => {
       : signal.code === "TR-B4" ? { code: "TR-B4", state: "detected" } : signal);
     const texts = selectTransparency(report(measurement))!.signals.map(({ text }) => text);
     expect(texts).toEqual([
-      "Para rechazar en la primera capa se ofrece una alternativa de pago. Este informe no determina por sí solo si la elección resultante es jurídicamente válida.",
+      "En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo comprobar el comportamiento posterior.",
       "Resta a partir de 251 socios declarados: es un criterio interno de transparencia.",
     ]);
     expect(texts.join(" ")).not.toMatch(/legal|máximo|límite|media|permitid/iu);
@@ -105,7 +106,13 @@ describe("presentador de Transparencia: qué restó, qué no se midió y «no ap
     measurement.signals = measurement.signals.map(({ code, state }) => /^TR-(A3|A4|B|C)/u.test(code)
       ? { code, state: "not_applicable" } : { code, state });
     measurement.declaration = null;
-    expect(selectTransparency(report(measurement))).toMatchObject({ score: "No aplica", state: "not-applicable" });
+    expect(selectTransparency(report(measurement))).toMatchObject({ score: "No aplica", state: "not-applicable", notes: [] });
+  });
+
+  it("sin declaración y con comprobaciones aplicables sigue diciendo que no se pudo leer", () => {
+    const measurement = TRANSPARENCY_CASES.clean();
+    measurement.declaration = null;
+    expect(selectTransparency(report(measurement))!.notes).toEqual(["No hemos podido leer la declaración de socios de este sitio."]);
   });
 });
 
@@ -125,9 +132,18 @@ describe("presentador de Transparencia: literales de los dictámenes 43 y 46", (
     expect(selectTransparency(report(TRANSPARENCY_CASES.clean()))!.source).toMatch(/^Fuente: aviso de consentimiento de este sitio/u);
   });
 
-  it("#46: las dos señales del botón de solo técnicas", () => {
+  it("#46: TR-B5 es el literal de «Rechazar» ausente", () => {
     expect(copy.TRANSPARENCY_SIGNAL_TEXTS["TR-B5"]).toBe("El aviso no ofrecía una opción denominada «Rechazar».");
-    expect(copy.TRANSPARENCY_SIGNAL_TEXTS["TR-B6"]).toBe("Después de seleccionar «Solo cookies técnicas», se observaron tecnologías de seguimiento o publicidad que continuaron instalándose o transmitiéndose. Este resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.");
+  });
+
+  it("#46: TR-B6 cita el rótulo del botón que se pulsó, sea cual sea", () => {
+    const measurement = TRANSPARENCY_CASES.clean();
+    measurement.signals = measurement.signals.map((signal) => signal.code === "TR-B6" ? { code: "TR-B6", state: "detected" } : signal);
+    for (const buttonLabel of ["Solo cookies técnicas", "Aceptar necesarias"]) {
+      const model = selectTransparency({ ...report(measurement), consentChoice: { buttonLabel } } as unknown as PublicAuditReport)!;
+      expect(model.signals.find(({ code }) => code === "TR-B6")!.text).toBe(`Después de seleccionar «${buttonLabel}», se observaron tecnologías de seguimiento o publicidad que continuaron instalándose o transmitiéndose. Este resultado describe el comportamiento observado y no determina por sí solo la existencia de una infracción administrativa.`);
+    }
+    expect(() => selectTransparency(report(measurement))).toThrow("transparency_tr_b6_without_button_label");
   });
 });
 
@@ -143,5 +159,12 @@ describe("presentador de Transparencia: sin cobertura suficiente", () => {
     expect(model.signals.map(({ points }) => points)).toEqual(["Restaría 25 puntos."]);
     expect(model.measured).toEqual(["Enlace a la política de privacidad"]);
     expect(model.unmeasured).toHaveLength(12);
+  });
+});
+
+describe("presentador de Transparencia: política no localizada (dictamen 52)", () => {
+  it("los dos literales, según se leyeran o no los textos legales", () => {
+    expect(copy.TRANSPARENCY_SIGNAL_TEXTS["TR-A1"](false)).toBe("No hemos encontrado en la portada un enlace a una política de privacidad durante la observación.");
+    expect(copy.TRANSPARENCY_SIGNAL_TEXTS["TR-A1"](true)).toBe("Los textos legales enlazados desde la portada no incluyen un apartado de privacidad que hayamos podido reconocer durante el análisis.");
   });
 });

@@ -87,6 +87,49 @@ describe("paso de rechazo según la bandera de la segunda capa", () => {
   });
 });
 
+describe("opción «solo técnicas» según la misma bandera", () => {
+  beforeEach(() => {
+    vi.mocked(capturePublicAuditConsentUiV1).mockReset();
+    vi.mocked(executePublicAuditConsentControlActionV1).mockReset();
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue({
+      status: "complete", causeCode: null, phase: "before_consent", viewport: { width: 800, height: 600 }, screenshot: null,
+      nodes: [{ role: "button", text: "Solo técnicas", states: {}, domId: "tech" }],
+    } as PublicAuditConsentUiCaptureV1);
+    vi.mocked(executePublicAuditConsentControlActionV1).mockResolvedValue({ status: "not_applied", causeCode: "consent_control_stale" });
+  });
+
+  async function run(): Promise<unknown> {
+    const page = Object.assign(new EventEmitter(), {
+      frames: () => [], waitForTimeout: async () => undefined, url: () => "https://fixture.example.net/",
+      evaluate: async () => "Usamos cookies propias y de terceros en este sitio.",
+    });
+    const counter = { discardedEntries: 0, unreadEntries: 0 };
+    return createPublicAuditV2RejectAfterObserve(undefined, vi.fn())({
+      page: page as unknown as Page,
+      context: {
+        newCDPSession: async () => ({ send: async () => ({ nodes: [] }), detach: async () => undefined }),
+        cookies: async () => [],
+      } as unknown as BrowserContext,
+      tracker: new ThirdPartyRequestTracker("fixture.example.net", counter),
+      counter, signal: new AbortController().signal, remainingMs: 60_000,
+    });
+  }
+
+  it("apagada, no se pulsa ni se anota", async () => {
+    vi.stubEnv(LOCATOR, "true");
+
+    await expect(run()).resolves.toEqual({ status: "control_not_found" });
+    expect(executePublicAuditConsentControlActionV1).not.toHaveBeenCalled();
+  });
+
+  it("encendida, se anota como opción equivalente y el rechazo sigue sin encontrarse", async () => {
+    vi.stubEnv(LOCATOR, "true");
+    vi.stubEnv(FLAG, "true");
+
+    await expect(run()).resolves.toMatchObject({ status: "control_not_found", equivalentOption: { layer: "first" } });
+  });
+});
+
 /** Docker de mentira: registra los argumentos y deja terminar cada orden. */
 function fakeDocker(calls: string[][]): void {
   spawnMock.mockImplementation((_binary: string, raw: string[]) => {

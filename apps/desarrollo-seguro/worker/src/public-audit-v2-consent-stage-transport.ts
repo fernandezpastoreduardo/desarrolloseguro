@@ -13,6 +13,10 @@
  *   nodos de control. Superar un límite es un incumplimiento, nunca un recorte silencioso.
  * - No se aceptan campos fuera de la lista. Los textos solo sirven para clasificar y nunca se publican.
  */
+import {
+  PUBLISHED_CONSENT_NOTICE_REJECTION_V2,
+  PUBLISHED_CONSENT_NOTICE_SUBSTITUTES_V2,
+} from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
 import type { PublicAuditV2NoticeSnapshot, PublicAuditV2NoticeNode, PublicAuditV2NoticeScope } from "./public-audit-v2-notice-snapshot.js";
 import { PUBLIC_AUDIT_V2_NOTICE_TRUNCATION_REASONS } from "./public-audit-v2-notice-snapshot.js";
 import {
@@ -149,7 +153,8 @@ export function consentStageCaptureIssues(value: unknown): ConsentStageCaptureIs
 
 /** Sonda de aviso visible: forma exacta, instantes y listas acotados, opciones de la lista cerrada. */
 function checkNoticeProbe(value: unknown, issues: Issues): void {
-  if (!isRecord(value) || !hasExactKeys(value, NOTICE_PROBE_KEYS)) {
+  if (!isRecord(value) || !hasOnlyKeys(value, NOTICE_PROBE_KEYS, ["firstLayer"]) ||
+      (value.firstLayer !== undefined && !isNoticeFirstLayer(value.firstLayer))) {
     issues.add("consent_stage_capture_invalid");
     return;
   }
@@ -173,6 +178,17 @@ function checkNoticeProbe(value: unknown, issues: Issues): void {
       issues.add("consent_stage_capture_limit_exceeded");
     }
   }
+}
+
+function isNoticeFirstLayer(value: unknown): boolean {
+  if (!isRecord(value) || !(PUBLISHED_CONSENT_NOTICE_REJECTION_V2 as readonly unknown[]).includes(value.rejection)) return false;
+  const names = (PUBLISHED_CONSENT_NOTICE_SUBSTITUTES_V2 as Record<string, readonly string[] | undefined>)[value.rejection as string];
+  const contradicted = Object.hasOwn(value, "onlyNecessaryContradicted");
+  return hasExactKeys(value, ["readComplete", "rejection", "acknowledgeOnly", ...(names === undefined ? [] : ["substitute"]),
+    ...(contradicted ? ["onlyNecessaryContradicted"] : [])]) &&
+    typeof value.readComplete === "boolean" && typeof value.acknowledgeOnly === "boolean" &&
+    (names === undefined || names.includes(value.substitute as string)) &&
+    (!contradicted || (value.onlyNecessaryContradicted === true && value.rejection === "clear"));
 }
 
 function checkPreferenceKeys(value: unknown, issues: Issues): void {

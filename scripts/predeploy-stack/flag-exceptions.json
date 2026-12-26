@@ -1,0 +1,12 @@
+[
+  {
+    "service": "development-security-worker",
+    "flag": "DS_PUBLIC_AUDIT_V2_TRANSPORT_FACTS_ENABLED",
+    "reason": "doc/public-audit-v2-operations-and-privacy.md: en producción no está definida (apagada)"
+  },
+  {
+    "service": "development-security-worker",
+    "flag": "DS_PUBLIC_AUDIT_V4_PARTIAL_SCORE_ENABLED",
+    "reason": "public-audit-v4-partial-score-config.ts: apagada y sin entrada en ningún compose a propósito"
+  }
+]

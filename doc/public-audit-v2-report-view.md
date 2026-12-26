@@ -113,3 +113,7 @@ observación.»), la frase «El resultado no permite determinar la presencia ni 
 cuando el fallo impide concluir y el literal de la causa no la incluye ya, y «De este intento no se emite informe ni nota.». No se muestra el código interno.
 «Reintentar» pide un análisis nuevo del mismo dominio y abre su seguimiento; nunca se reintenta solo. Especificación:
 `agentic-guidelines/desarrollo-seguro/public-audit-v2-failure-categories.md`, sección 9.
+
+## Lo que se ve arriba
+
+Bajo la nota, «Lo más importante» resume hasta tres hechos acreditados. Aparte, como información de transparencia que no cambia la nota, indica si para rechazar en el primer paso hay que pagar y cuántos socios declara el aviso cuando son más de 250. El contador «Comprobaciones sin medir» incluye las comprobaciones de la nota que no se pudieron hacer, y en «Notas por partes» se explica cuáles.

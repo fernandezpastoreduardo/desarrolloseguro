@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { PERFORMANCE_RATING_SOURCES } from "../src/public-audit-v2/copy/performance-rating-copy.js";
 import { E2E_HOST } from "./support/e2e-origin.js";
 
 // F1: bloque «Cuánto tarda en cargar» montado aislado (el recorrido del informe completo está en public-audit-v2-performance-report.spec.ts). Solo se admiten peticiones al
@@ -30,7 +31,9 @@ for (const item of CASES) {
         await expect(block.locator(".ds-metric-tile[data-state='measured']")).toHaveCount(item.tiles);
         await expect(block.locator(".ds-performance__comparison")).toHaveCount(item.comparison ? 1 : 0);
         await expect(block.locator("details")).not.toHaveAttribute("open", "");
-        expect(await page.locator("a[href]").count()).toBe(0);
+        // Los únicos enlaces son las fuentes de los umbrales (dictamen 52); no se cargan, solo se ofrecen.
+        const hrefs = await page.locator("a[href]").evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+        expect(hrefs).toEqual(PERFORMANCE_RATING_SOURCES.map(({ href }) => href));
         expect(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
         const shotsDir = process.env.DS_E2E_SHOTS_DIR;
         if (shotsDir) {

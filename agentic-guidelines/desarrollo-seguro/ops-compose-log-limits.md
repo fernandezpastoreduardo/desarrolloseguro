@@ -16,7 +16,8 @@ Con esto la edad de los registros la limita el host: `MaxRetentionSec=21d` más 
   configuración, y una orden `up` que la nombrara la recrearía sin copia previa ni ventana. La pasa a journald la ventana
   manual con `docker/log-rotation/compose.db-logging.yaml` (`ops-log-rotation-window.md`).
 - `DEVELOPMENT_SECURITY_LOG_DRIVER` cambia el driver solo para laboratorios sin journald (Docker Desktop no lo tiene).
-  El despliegue la fija a `journald`; el lab de auditoría pública, a `json-file`.
+  El despliegue la fija a `journald`; el lab de auditoría pública y el control previo
+  (`predeploy-compose-stack.md`), a `json-file`.
 
 ## Comprobación antes de recrear servicios
 
