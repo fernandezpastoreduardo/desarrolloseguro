@@ -33,6 +33,8 @@ const MAX_ELEMENTS_PER_LOAD = 5000;
 /** Lecturas que se intentan si el DOM cambia entre la lectura de la página y el enlace CDP (H5). */
 const DOM_READ_ATTEMPTS = 3;
 const DOM_MISMATCH_PREFIX = "accessibility_dom_mismatch:";
+/** Mensaje de CDP cuando un nodo recién listado ya no está en el documento. */
+const GONE_NODE_MESSAGE = "Could not find node with given id";
 const CONSENT_STATE = "not_interacted";
 /** Espera máxima tras `load` a que la página se pinte; nunca pasa del plazo de la carga. */
 const RENDER_WAIT_MS = 8_000;
@@ -283,13 +285,26 @@ async function candidateBackendIds(cdp: CDPSession, expected: readonly RawElemen
   }
   const backendIds: number[] = [];
   for (const [index, nodeId] of matched.nodeIds.entries()) {
-    const described = (await cdp.send("DOM.describeNode", { nodeId, depth: 0 })) as { node: CdpNode };
+    const described = await describeCandidate(cdp, nodeId);
     if (described.node.nodeName.toLowerCase() !== expected[index]?.tag) {
       throw new Error(`${DOM_MISMATCH_PREFIX}tag:${index}`);
     }
     backendIds.push(described.node.backendNodeId);
   }
   return backendIds;
+}
+
+/**
+ * Un nodo puede retirarse entre listarlo y describirlo (p. ej. un aviso que el sitio quita al cerrarse, cosa que provoca
+ * el propio desbloqueo previo): es un cambio del DOM como cualquier otro y la lectura se repite.
+ */
+async function describeCandidate(cdp: CDPSession, nodeId: number): Promise<{ node: CdpNode }> {
+  try {
+    return (await cdp.send("DOM.describeNode", { nodeId, depth: 0 })) as { node: CdpNode };
+  } catch (error) {
+    if (error instanceof Error && error.message.includes(GONE_NODE_MESSAGE)) throw new Error(`${DOM_MISMATCH_PREFIX}gone`, { cause: error });
+    throw error;
+  }
 }
 
 async function accessibleNamesByBackendId(cdp: CDPSession): Promise<Map<number, CdpAxNode>> {
