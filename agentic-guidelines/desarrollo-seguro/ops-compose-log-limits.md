@@ -18,6 +18,13 @@ Con esto la edad de los registros la limita el host: `MaxRetentionSec=21d` más 
 - `DEVELOPMENT_SECURITY_LOG_DRIVER` cambia el driver solo para laboratorios sin journald (Docker Desktop no lo tiene).
   El despliegue la fija a `journald`; el lab de auditoría pública, a `json-file`.
 
+## Comprobación antes de recrear servicios
+
+El despliegue, después de construir las imágenes y antes de la primera orden `docker compose run` o `up`, arranca un
+contenedor de usar y tirar con `--log-driver journald` (imagen del intermediario de salida, sin red). Si no arranca, el
+despliegue termina con código 3 sin haber migrado ni recreado nada. La lista de plugins de `docker info` no basta: Docker
+incluye `journald` aunque el host no lo tenga en marcha.
+
 ## Efecto al desplegar
 
 Docker fija el driver al crear el contenedor. Los servicios que el despliegue recrea pasan entonces a journald, y el log

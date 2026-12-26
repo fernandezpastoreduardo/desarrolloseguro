@@ -96,6 +96,9 @@ function extractDeploy() {
   const begin = lines.indexOf('# --- db-gate:begin');
   const end = lines.indexOf('# --- db-gate:end');
   const gate = begin >= 0 && end > begin ? lines.slice(begin, end + 1) : [];
+  const probeBegin = lines.indexOf('# --- journald-gate:begin');
+  const probeEnd = lines.indexOf('# --- journald-gate:end');
+  const probe = probeBegin >= 0 && probeEnd > probeBegin ? lines.slice(probeBegin, probeEnd + 1) : [];
   const compose = [];
   for (let i = 0; i < lines.length; i += 1) {
     if (/^\s*docker compose\b/.test(lines[i])) {
@@ -105,7 +108,7 @@ function extractDeploy() {
       i = j;
     }
   }
-  return { readonlys, gate, compose, lines };
+  return { readonlys, gate, probe, probeEnd, compose, lines };
 }
 
 // Ejecuta el bloque del guardia y las órdenes compose del despliegue, en ese orden, contra el doble.
@@ -113,7 +116,7 @@ function runDeploy(sb) {
   const d = extractDeploy();
   assert.ok(d.gate.length > 0, 'falta el bloque db-gate:begin/end en el despliegue');
   assert.ok(d.compose.length > 0, 'no hay órdenes docker compose en el despliegue');
-  const script = ['set -euo pipefail', ...d.readonlys, ...d.gate, ...d.compose.map((c) => c.text)].join('\n');
+  const script = ['set -euo pipefail', ...d.readonlys, ...d.gate, ...d.probe, ...d.compose.map((c) => c.text)].join('\n');
   return spawnSync('bash', ['-c', script], { cwd: sb.dir, env: sb.env, encoding: 'utf8' });
 }
 
@@ -244,6 +247,28 @@ test('despliegue: todas las órdenes docker compose cargan DB_LOG_ARGS (el overr
   for (const c of d.compose) {
     assert.match(c.text, /\$\{DB_LOG_ARGS\[@\]\+"\$\{DB_LOG_ARGS\[@\]\}"\}/u, `sin DB_LOG_ARGS: ${c.text.split('\n')[0]}`);
   }
+});
+
+// ---------------------------------------------------------------- journald antes de recrear
+
+test('despliegue: si Docker no puede arrancar un contenedor con journald, sale con 3 sin migrar ni levantar nada', () => {
+  const sb = makeSandbox();
+  seedDb(sb);
+  sb.env.DOUBLE_JOURNALD_RC = '125';
+  const r = runDeploy(sb);
+  assert.equal(r.status, 3, outOf(r));
+  assert.match(outOf(r), /development_security_journald_unavailable_deploy_aborted/);
+  assert.deepEqual(sb.services(), []);
+});
+
+test('despliegue: la sonda de journald va después de construir su imagen y antes de cualquier run o up', () => {
+  const d = extractDeploy();
+  assert.ok(d.probe.length > 0, 'falta el bloque journald-gate');
+  assert.match(d.probe.join('\n'), /docker run --rm[^\n]*--log-driver journald/u);
+  const built = d.lines.findIndex((l) => l.startsWith('docker build --tag desarrolloseguro-egress-broker:local'));
+  assert.ok(built >= 0 && built < d.lines.indexOf('# --- journald-gate:begin'), 'la imagen de la sonda ya está construida');
+  const first = d.compose.find((c) => /\s(run|up)\s/u.test(c.text));
+  assert.ok(d.probeEnd < first.start);
 });
 
 // ---------------------------------------------------------------- guardia: modo por marcador

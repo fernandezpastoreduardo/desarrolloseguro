@@ -168,6 +168,92 @@ test('ventana: si tras recrear la BD no tiene las mismas tablas, revierte y sale
   assert.equal(recreations(sb).length, 2, 'recreación y vuelta atrás');
 });
 
+// ---------------------------------------------------------------- vuelta atrás sin contenedor
+
+test('ventana rollback: sin ningún contenedor de la BD, la recrea desde la configuración base', () => {
+  const sb = windowSandbox({ DOUBLE_DB_IDS: '' });
+  const r = sb.run('rollback');
+  assert.equal(r.rc, 0, r.out);
+  assert.match(r.out, /db_window=rollback_ok/);
+  assert.equal(recreations(sb).length, 1);
+  const probe = sb.calls().find((c) => c.includes('PG_VERSION'));
+  assert.match(probe, /--network none/u);
+  assert.match(probe, new RegExp(`source=${VOLUME},target=/pgprobe,readonly`, 'u'));
+});
+
+for (const [title, extra, reason] of [
+  ['el volumen no existe', { DOUBLE_VOLUME_RC: '1' }, 'volume_missing'],
+  ['PGDATA no tiene una base', { DOUBLE_PGVERSION_RC: '1' }, 'database_missing'],
+  ['el compose montaría otro volumen', { DOUBLE_CFG_VOLUME: 'otro' }, 'volume_mismatch'],
+  ['el compose usa otra imagen', { DOUBLE_CFG_IMAGE: 'otra:imagen' }, 'image_mismatch'],
+  ['PGDATA cae fuera del volumen', { DOUBLE_CFG_PGDATA: '/tmp/pg' }, 'pgdata_outside_volume'],
+]) {
+  test(`ventana rollback sin contenedor: si ${title}, aborta (rc 8) sin crear nada`, () => {
+    const sb = windowSandbox({ DOUBLE_DB_IDS: '', ...extra });
+    const r = sb.run('rollback');
+    assert.equal(r.rc, 8, r.out);
+    assert.match(r.out, new RegExp(`reason=${reason}`, 'u'));
+    assert.deepEqual(recreations(sb), []);
+  });
+}
+
+for (const mode of ['plan', 'apply']) {
+  test(`ventana ${mode}: sin contenedor de la BD sigue rechazando (rc 2)`, () => {
+    const sb = windowSandbox({ DOUBLE_DB_IDS: '' });
+    const r = sb.run(mode);
+    assert.equal(r.rc, 2, r.out);
+    assertUntouched(sb);
+  });
+}
+
+// ---------------------------------------------------------------- copia previa fuera de la purga
+
+const copies = (dir) => (fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^db-.*\.(dump\.enc|manifest)$/u.test(f)).sort() : []);
+
+for (const [title, extra, rc] of [['al terminar bien', {}, 0], ['si la ventana revierte', { DOUBLE_TABLES_AFTER: '0' }, 6]]) {
+  test(`ventana: ${title}, la copia previa queda en ventana/ (0700) y no la borra la purga de una posterior`, () => {
+    const sb = windowSandbox(extra);
+    const r = sb.run('apply');
+    assert.equal(r.rc, rc, r.out);
+    const backups = path.join(sb.dir, 'backups');
+    const kept = path.join(backups, 'ventana');
+    assert.deepEqual(copies(backups), [], 'no queda bajo la regla de la copia diaria');
+    assert.equal(copies(kept).length, 2);
+    assert.equal(fs.statSync(kept).mode & 0o777, 0o700);
+    assert.match(r.out, /copia_previa=\S+ventana\/db-\S+\.dump\.enc borrar_antes_de=\d{4}-\d{2}-\d{2}/);
+  });
+}
+
+test('ventana: si no puede apartar la copia previa, no recrea nada (rc 3)', () => {
+  const sb = windowSandbox();
+  fs.writeFileSync(path.join(sb.dir, 'backups', 'ventana'), 'no es un directorio\n');
+  const r = sb.run('apply');
+  assert.equal(r.rc, 3, r.out);
+  assert.match(r.out, /reason=backup_not_kept/);
+  assert.deepEqual(recreations(sb), []);
+});
+
+test('purga: en ventana/ borra a los 29 días aunque sea la única verificada, y conserva las más nuevas', () => {
+  const dir = tempDir();
+  const kept = path.join(dir, 'ventana');
+  fs.mkdirSync(kept);
+  const make = (days) => {
+    const ts = new Date(Date.now() - days * 86400000).toISOString().slice(0, 19).replace(/[-:]/g, '') + 'Z';
+    fs.writeFileSync(path.join(kept, `db-${ts}.dump.enc`), 'x\n');
+    fs.writeFileSync(path.join(kept, `db-${ts}.manifest`), 'status=verified\n');
+    return ts;
+  };
+  make(29.1);
+  const young = make(28);
+  fs.writeFileSync(path.join(kept, 'otro.txt'), 'x\n');
+  const r = spawnSync('bash', [path.join(here, 'db-backup-purge.sh')], {
+    encoding: 'utf8', env: { PATH: process.env.PATH, DS_OPS_BACKUP_DIR: dir },
+  });
+  assert.equal(r.status, 0, `${r.stdout}${r.stderr}`);
+  assert.match(r.stdout, /window_removed=1/);
+  assert.deepEqual(fs.readdirSync(kept).sort(), [`db-${young}.dump.enc`, `db-${young}.manifest`, 'otro.txt']);
+});
+
 // ---------------------------------------------------------------- guardia entre releases
 
 function release(pgHba) {
@@ -220,6 +306,7 @@ test('guardia: si la release nueva cambia pg_hba.conf, informa del cambio (la BD
 test('guía: exige el directorio de secretos, avisa de la purga de la copia previa y no pide node', () => {
   const text = fs.readFileSync(guide, 'utf8');
   assert.match(text, /DEVELOPMENT_SECURITY_SECRETS_DIR=\/opt\/desarrollo-seguro\/secrets/u);
-  assert.match(text, /purga diaria borra la copia previa/u);
+  assert.match(text, /DS_OPS_BACKUP_DIR\/ventana\//u);
+  assert.match(text, /borra de `ventana\/` las copias con 29 días o más/u);
   assert.doesNotMatch(text, /DS_OPS_MIGRATION_CHECK_CMD/u);
 });

@@ -89,15 +89,26 @@ La vuelta atrás recrea con la configuración base del compose, es decir, con el
 manual. `rollback` hace solo la vuelta atrás, con las mismas precondiciones. **No restaura datos**: para eso está el
 backup verificado. En el host solo hacen falta `bash`, `docker` y `openssl` (no `node`).
 
+`rollback` funciona también **sin ningún contenedor de la BD** (una recreación a medias). No hay con qué comparar, así que
+exige (si no, rc 8): los secretos; que el volumen `DS_OPS_DB_VOLUME` exista y el compose monte ese; que la imagen del
+compose sea `DS_OPS_DB_IMAGE` y esté en el host; y que `PGDATA` esté dentro del volumen y ya tenga una base
+(`PG_VERSION`, leído con un contenedor temporal de solo lectura). Así nunca arranca sobre un volumen o directorio vacío.
+Si tras recrear no hay tablas, sale con rc 7.
+
 ## Copia previa a la ventana
 
 La ventana usa el mismo `db-backup-verify.sh` que la copia diaria. Si la copia diaria está instalada en el host, pasa a
 la ventana el mismo `DS_OPS_BACKUP_DIR` y la misma clave (`/etc/ds-backup/ds-backup.env`): así la copia previa queda bajo
 la purga diaria y no se crea una segunda clave. Para restaurar, `db-backup-restore.sh` (`ops-backup-cifrado.md`).
 
-**La purga diaria borra la copia previa** en cuanto hay otra verificada más reciente (con la copia instalada, la de las
-03:30 UTC siguientes). Si se quiere conservar como punto de vuelta, hay que copiar su `.dump.enc` y su `.manifest` fuera
-de `DS_OPS_BACKUP_DIR` antes de esa hora, y borrarlos a mano dentro del plazo de conservación.
+Nada más verificarla, la ventana **mueve la copia previa** (`.dump.enc` y `.manifest`) a
+`DS_OPS_BACKUP_DIR/ventana/` (0700), fuera de la regla «solo la última verificada» de la purga diaria. Si no puede
+moverla, no recrea nada (rc 3).
+
+**Caducidad**: `db-backup-purge.sh` borra de `ventana/` las copias con 29 días o más, aunque sean las únicas
+verificadas; con la pasada diaria no llegan a 30. El borrado automático **depende de que la copia diaria esté instalada**
+en el host, con el mismo `DS_OPS_BACKUP_DIR` y los scripts de esta versión (`install-backup.sh --apply` los vuelve a
+copiar). Sin ella, hay que borrar la carpeta a mano antes de la fecha que imprime la ventana (`borrar_antes_de=`).
 
 ## Prerrequisitos antes de aplicar en un host
 

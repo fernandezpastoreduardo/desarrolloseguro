@@ -6,10 +6,12 @@
 #   Antes de tocar nada (también en plan y rollback): secretos de la BD presentes, y el contenedor nuevo tendría el mismo
 #   volumen, PGDATA e imagen que el que corre. En plan y apply, además, el daemon admite journald y el override lo pone.
 #   Si no, rc 8.
-#   4 backup verificado (db-backup-verify.sh; si no verifica, rc 3 sin recrear nada)
+#   4 backup verificado (db-backup-verify.sh) y apartado en DS_OPS_BACKUP_DIR/ventana/ (si no, rc 3 sin recrear nada);
+#     db-backup-purge.sh lo borra antes de 30 días
 #   5 recreación con el override de logs (--force-recreate: conserva el volumen de datos; no hay down ni -v)
 #   6 salud (si no, revierte a la config base, rc 5) · 7 driver journald aplicado y las mismas tablas que antes (si no, revierte, rc 6)
 # Vuelta atrás: recrea con la configuración base (sin override). NO restaura datos: para eso está el backup verificado.
+#   Vale también sin ningún contenedor de la BD: entonces exige que el volumen exista y que PGDATA ya tenga una base.
 # Variables: DS_OPS_PROJECT, DS_OPS_COMPOSE_FILE, DS_OPS_LOG_OVERRIDE_FILE, DS_OPS_DB_SERVICE, DS_OPS_DB_NAME,
 #   DS_OPS_DB_USER, DS_OPS_DB_IMAGE, DS_OPS_BACKUP_DIR, DS_OPS_STATE_DIR, DS_OPS_WINDOW_UTC (inicio-fin),
 #   DS_OPS_HEALTH_TIMEOUT_S, DS_OPS_RESTORE_TIMEOUT_S, DS_OPS_BACKUP_KEY_FILE (clave de cifrado de la copia previa, ver
@@ -35,12 +37,14 @@ export DEVELOPMENT_SECURITY_SECRETS_DIR
 compose() { docker compose -p "$DS_OPS_PROJECT" -f "$DS_OPS_COMPOSE_FILE" "$@"; }
 compose_with_logs() { docker compose -p "$DS_OPS_PROJECT" -f "$DS_OPS_COMPOSE_FILE" -f "$DS_OPS_LOG_OVERRIDE_FILE" "$@"; }
 
-# Un único contenedor de la BD en el proyecto. Deja el id en DB_CID.
-find_db() {
+# Un único contenedor de la BD en el proyecto. Deja el id en DB_CID. Con «allow_none», ninguno deja DB_CID vacío.
+find_db() { # $1 = allow_none (opcional)
   local ids n
   ids=$(docker ps -aq --no-trunc --filter "label=com.docker.compose.project=$DS_OPS_PROJECT" \
     --filter "label=com.docker.compose.service=$DS_OPS_DB_SERVICE") || ops_die "db_window=refused reason=docker_ps_failed" 1
   n=$(printf '%s\n' "$ids" | grep -c . || true)
+  DB_CID=""
+  if [ "$n" -eq 0 ] && [ "${1:-}" = allow_none ]; then return 0; fi
   [ "$n" -eq 1 ] || ops_die "db_window=refused reason=database_containers count=$n" 2
   DB_CID=$(printf '%s\n' "$ids" | grep .)
 }
@@ -75,12 +79,17 @@ config_facts() {
 
 # Solo lectura. Comprueba que se puede recrear (y volver atrás) y que el contenedor nuevo montaría y ejecutaría lo mismo
 # que el que corre. $1 = función de compose (compose o compose_with_logs).
-preflight() {
-  local s cfg facts image pgdata volume run_image run_id run_pgdata run_volume tag_id driver
+check_secrets() {
+  local s
   [[ "$DEVELOPMENT_SECURITY_SECRETS_DIR" == /* ]] || refuse secrets_dir_not_absolute
   for s in development_security_admin_password development_security_database_tls.crt development_security_database_tls.key; do
     [ -s "$DEVELOPMENT_SECURITY_SECRETS_DIR/$s" ] || refuse "secret_missing name=$s"
   done
+}
+
+preflight() {
+  local cfg facts image pgdata volume run_image run_id run_pgdata run_volume tag_id driver
+  check_secrets
   cfg=$("$1" config "$DS_OPS_DB_SERVICE") || refuse compose_config_failed
   facts=$(printf '%s\n' "$cfg" | config_facts "$DS_OPS_DB_SERVICE")
   if [ "$1" = compose_with_logs ]; then
@@ -104,6 +113,44 @@ preflight() {
   [ "$image" = "$run_image" ] || refuse "image_mismatch running=$run_image compose=$image"
   tag_id=$(docker image inspect --format '{{.Id}}' "$image") || refuse "image_mismatch missing=$image"
   [ "$tag_id" = "$run_id" ] || refuse "image_mismatch tag=$image running_id=$run_id tag_id=$tag_id"
+}
+
+# Sin contenedor no hay con qué comparar: el volumen tiene que existir ya (Compose crearía uno vacío) y PGDATA contener
+# una base (con otro directorio, PostgreSQL inicializaría una nueva y vacía). Solo lectura.
+preflight_without_container() {
+  local cfg facts image pgdata volume target
+  check_secrets
+  cfg=$(compose config "$DS_OPS_DB_SERVICE") || refuse compose_config_failed
+  facts=$(printf '%s\n' "$cfg" | config_facts "$DS_OPS_DB_SERVICE")
+  image=$(printf '%s\n' "$facts" | sed -n 's/^image //p')
+  pgdata=$(printf '%s\n' "$facts" | sed -n 's/^pgdata //p')
+  volume=$(printf '%s\n' "$facts" | sed -n 's/^volume //p')
+  [[ "$volume" == "$DS_OPS_DB_VOLUME "* && "$volume" != *$'\n'* ]] \
+    || refuse "volume_mismatch expected=$DS_OPS_DB_VOLUME compose=${volume//$'\n'/,}"
+  target=${volume#* }
+  [[ "$pgdata" == "$target"/* ]] || refuse "pgdata_outside_volume compose=$pgdata"
+  [ "$image" = "$DS_OPS_DB_IMAGE" ] || refuse "image_mismatch expected=$DS_OPS_DB_IMAGE compose=$image"
+  docker image inspect --format '{{.Id}}' "$image" >/dev/null || refuse "image_mismatch missing=$image"
+  docker volume inspect "$DS_OPS_DB_VOLUME" >/dev/null || refuse "volume_missing name=$DS_OPS_DB_VOLUME"
+  docker run --rm --pull never --network none --log-driver none --read-only --user 0:0 --cap-drop ALL --cap-add DAC_READ_SEARCH \
+    --label ds-ops=pgdata-probe --mount "type=volume,source=$DS_OPS_DB_VOLUME,target=/pgprobe,readonly,volume-nocopy" \
+    --entrypoint /bin/sh "$image" -c 'test -s "/pgprobe/$1/PG_VERSION"' probe "${pgdata#"$target"/}" \
+    || refuse "database_missing pgdata=$pgdata"
+}
+
+# Aparta la copia previa de la regla «solo la última verificada» de la purga diaria. $1 = salida de db-backup-verify.sh.
+keep_copy() {
+  local man dump keep name mark
+  man=$(printf '%s\n' "$1" | sed -n 's/^backup_verify=verified manifest=\(.*\) dump_sha256=.*/\1/p')
+  [ -n "$man" ] && [ -f "$man" ] || return 1
+  dump="${man%.manifest}.dump.enc"
+  [ -f "$dump" ] || return 1
+  keep="$DS_OPS_BACKUP_DIR/ventana"
+  mkdir -p "$keep" && chmod 700 "$keep" || return 1
+  mv -- "$dump" "$man" "$keep/" || return 1
+  name=$(basename "$dump")
+  mark=${name#db-}
+  echo "copia_previa=$keep/$name borrar_antes_de=$(date -u -d "${mark:0:8} + $OPS_BACKUP_RETENTION_DAYS days" +%Y-%m-%d)"
 }
 
 # Tablas de usuario de la base: prueba, sin nada en el host, que el contenedor nuevo abre los mismos datos.
@@ -161,9 +208,15 @@ case "$MODE" in
     exit 0 ;;
 
   rollback)
-    find_db
-    preflight compose
+    find_db allow_none
+    had_container=$DB_CID
+    if [ -n "$had_container" ]; then preflight compose; else preflight_without_container; fi
     revert_base || { echo "db_window=revert_failed" >&2; record revert_failed; exit 7; }
+    if [ -z "$had_container" ]; then
+      find_db
+      tables=$(db_tables) && [[ "$tables" =~ ^[1-9][0-9]*$ ]] \
+        || { echo "db_window=revert_failed reason=database_unreadable" >&2; record revert_failed; exit 7; }
+    fi
     echo "db_window=rollback_ok"
     record rollback_ok
     exit 0 ;;
@@ -193,6 +246,8 @@ case "$MODE" in
       ops_die "db_window=refused reason=backup_not_verified (no se ha recreado nada)" 3
     fi
     echo "$backup_out"
+    kept=$(keep_copy "$backup_out") || ops_die "db_window=refused reason=backup_not_kept (no se ha recreado nada)" 3
+    echo "$kept"
 
     if ! compose_with_logs up -d --no-deps --no-build --pull never --force-recreate "$DS_OPS_DB_SERVICE" >/dev/null; then
       fail_reverted 5 recreate_failed

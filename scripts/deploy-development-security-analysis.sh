@@ -139,6 +139,13 @@ docker build --tag desarrolloseguro-executor:local --target development-security
 docker build --tag desarrolloseguro-egress-broker:local --target development-security-egress-broker .
 docker build --tag desarrolloseguro-privacy-browser:local --target development-security-privacy-browser .
 docker build --tag desarrolloseguro-privacy-egress:local --target development-security-privacy-egress .
+# --- journald-gate:begin
+# Antes de migrar o recrear nada: que Docker pueda arrancar un contenedor con el driver journald (la lista de plugins no
+# basta, lo incluye aunque el host no tenga journald).
+docker run --rm --pull never --network none --log-driver journald --user 1000:1000 --cap-drop ALL --read-only \
+  --entrypoint /bin/sh desarrolloseguro-egress-broker:local -c : \
+  || { printf 'development_security_journald_unavailable_deploy_aborted\n' >&2; exit 3; }
+# --- journald-gate:end
 docker compose --project-name "$PROJECT_NAME" --file "$COMPOSE_FILE" ${DB_LOG_ARGS[@]+"${DB_LOG_ARGS[@]}"} \
   build development-security-api development-security-runtime-coordinator development-security-worker development-security-web
 # Apply the DS schema with its dedicated migrator against the existing DS database.
