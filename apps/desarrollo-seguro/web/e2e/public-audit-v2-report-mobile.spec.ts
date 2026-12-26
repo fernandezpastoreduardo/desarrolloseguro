@@ -19,6 +19,9 @@ for (const width of [375, 1280]) {
     await expect(page.getByRole("heading", { level: 1, name: "example.org" })).toBeVisible();
     await expect(page.locator(".ds-audit-report__columns:not([aria-busy])")).toBeVisible();
 
+    // El aviso de alcance va arriba, encima del dominio.
+    await expect(page.locator(".ds-verdict__scope")).toHaveText(/^Analizamos solo la portada de esta web, el .+ UTC\.$/u);
+
     await expect(page.locator(".meadow")).toHaveCSS("position", "relative");
     await expect(page.locator("body")).toHaveCSS("padding-bottom", "0px");
 

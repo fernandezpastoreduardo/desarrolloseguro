@@ -6,6 +6,9 @@ import { BeforeChoiceConnectionsBlock, selectBeforeChoiceConnections, type Befor
 import { ClarityBeforeChoiceBlock, clarityControlOf, selectClarityBeforeChoice, type ClarityBeforeChoiceModel } from "./blocks/clarity-before-choice-block.js";
 import { PublicAuditReportBrowserStateSection } from "./public-audit-report-browser-state-section.js";
 import { PublicAuditReportFindingsSection } from "./public-audit-report-findings-section.js";
+import { PublicAuditReportLegalLead } from "./public-audit-report-legal-lead.js";
+import { selectLegalProcedure } from "./blocks/legal-procedure-presenter.js";
+import { withoutInconclusiveBeforeChoice } from "./blocks/inconclusive-before-choice.js";
 import { isBrowserStateEvidence } from "./blocks/browser-state-presenter.js";
 import { ConnectionSecurityBlock } from "./blocks/connection-security-block.js";
 import { ConsentJourneyBlock } from "./blocks/consent-journey-block.js";
@@ -27,6 +30,8 @@ import { PERFORMANCE_BLOCK_ORDER, selectPerformance, type PerformanceModel } fro
 import { selectNoticeState, type NoticeState } from "./blocks/notice-state.js";
 import { LegitimateInterestBlock } from "./blocks/legitimate-interest-block.js";
 import { selectLegitimateInterestOptions, type LegitimateInterestModel } from "./blocks/legitimate-interest-presenter.js";
+import { VisitorAdviceBlock } from "./blocks/visitor-advice-block.js";
+import { selectVisitorAdvice, type VisitorAdviceModel } from "./blocks/visitor-advice-presenter.js";
 
 /** Liga una definición con su modelo: el tipo `M` queda encapsulado. */
 export function bindReportBlock<M>(definition: ReportBlockDefinition<M>): BoundReportBlock {
@@ -60,6 +65,10 @@ export const REPORT_BLOCKS: readonly BoundReportBlock[] = [
   bindReportBlock<ClarityBeforeChoiceModel>({
     id: "clarity-before-choice", order: 30, select: selectClarityBeforeChoice,
     Component: ({ model }) => <ClarityBeforeChoiceBlock model={model} />,
+  }),
+  bindReportBlock<VisitorAdviceModel>({
+    id: "visitor-advice", order: 10, select: selectVisitorAdvice,
+    Component: ({ model }) => <VisitorAdviceBlock model={model} />,
   }),
   bindReportBlock<PublicAuditReport>({
     id: "timeline", order: 150, select: (report) => report,
@@ -114,6 +123,18 @@ export const REPORT_BLOCKS: readonly BoundReportBlock[] = [
     Component: ({ model }) => <PublicAuditReportBrowserStateSection evidence={model.evidence} notice={model.notice} phase="rejected" />,
   }),
 ];
+
+/** Bloques que van dentro del resumen, justo después de la nota. */
+export const REPORT_LEAD_BLOCKS: readonly BoundReportBlock[] = [
+  bindReportBlock<PublicAuditReport>({
+    id: "legal-lead", order: 10, select: (report) => (selectLegalProcedure(withoutInconclusiveBeforeChoice(report)) === null ? null : report),
+    Component: ({ model }) => <PublicAuditReportLegalLead report={model} />,
+  }),
+];
+
+export function renderLeadBlocks(report: PublicAuditReport): ReactElement[] {
+  return renderReportBlocks(report, REPORT_LEAD_BLOCKS);
+}
 
 /** Pinta los bloques en orden estable; los que no tienen dato (`select` → `null`) se omiten. */
 export function renderReportBlocks(

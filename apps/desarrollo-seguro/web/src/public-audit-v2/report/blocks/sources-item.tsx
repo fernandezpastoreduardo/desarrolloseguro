@@ -13,7 +13,7 @@ export function SourcesItem({ source }: { source: SourceItem }) {
       </dl>
       {source.href ? (
         <p>
-          <a href={source.href} rel="noopener noreferrer" aria-label={`${source.title}, enlace externo`}>
+          <a href={source.href} rel="noopener noreferrer" aria-label={`${SOURCES_COPY.openSource}: ${source.title}, enlace externo`}>
             {SOURCES_COPY.openSource} <span aria-hidden="true">↗</span>
           </a>
           <span className="ds-sources__external"> {SOURCES_COPY.externalNotice}</span>

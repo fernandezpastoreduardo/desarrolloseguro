@@ -24,6 +24,7 @@ import {
   getPhaseLabel,
 } from "../public-audit-report-copy.js";
 import { findingObservedAt, getFindingHeading, resolveSourceTitles, type ReportFinding } from "./findings-shared.js";
+import { selectApprovedPlainDetail, selectPlainFindingText } from "./finding-plain-text.js";
 import { measurementConditions } from "./measurement-conditions.js";
 
 export type LegalProvisionModel = {
@@ -45,6 +46,10 @@ export type NoNoticeCardModel = {
 export type LegalFindingCardModel = {
   findingId: string;
   heading: string;
+  /** Frase llana encima de la tarjeta; `null` si el código no tiene una propia. */
+  plainTitle: string | null;
+  /** Frase aprobada con su «Qué hacer» (dictamen 43 §12), completa; `null` en el resto. */
+  plainDetail: { happens: string; todo: string } | null;
   /** Párrafos de la descripción propia del hallazgo, sin el bloque jurídico común. */
   descriptionParagraphs: string[];
   /** Solo el hallazgo de ausencia de aviso lo trae. */
@@ -92,8 +97,11 @@ function toCard(report: PublicAuditReport, finding: ReportFinding): LegalFinding
   const attempted = "evidence" in report && isPublicAuditAttemptedOnlyFindingV1(finding, report.evidence);
   const copy = resolvePublicAuditFindingCopyV1(finding.findingCode, finding.acceptedVersions, attempted);
   const consequence = (report.legalConsequences ?? []).find(({ findingId }) => findingId === finding.findingId);
+  const approved = selectApprovedPlainDetail(finding, report);
   return {
     findingId: finding.findingId,
+    plainTitle: selectPlainFindingText(finding, report)?.title ?? null,
+    plainDetail: approved ? { happens: approved.happens, todo: approved.todo } : null,
     heading: getFindingHeading(finding.classification, copy.title),
     // El literal prudente ya es la explicación del bloque: no se repite en la tarjeta.
     descriptionParagraphs: removePublicAuditLegalConsequenceBlockV1(copy.description).split("\n\n")

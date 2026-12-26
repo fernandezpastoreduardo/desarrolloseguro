@@ -129,5 +129,16 @@
     margin: 0;
     color: var(--ds-text-muted);
     font-size: tk.$type-note;
+
+    // Siglas enlazadas a su fuente: en el móvil cada una es una diana táctil.
+    @media (max-width: tk.$breakpoint-mobile) {
+      a {
+        display: inline-flex;
+        min-width: tk.$touch-target;
+        min-height: tk.$touch-target;
+        align-items: center;
+        justify-content: center;
+      }
+    }
   }
 }

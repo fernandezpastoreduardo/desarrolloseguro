@@ -194,3 +194,18 @@ describe("proyección de hechos de seguridad V2 (SEC2, I2)", () => {
     expect(result.controls.find((row) => row.control === "C6")).toMatchObject({ status: "accredited", penalty: 3 });
   });
 });
+
+describe("C1 con un destino examinado sin resultado", () => {
+  const unexamined = tls({ certificate: "unknown", hostnameMatch: "unknown", protocol: null }, "destino");
+  const certificateOf = (...rows: Evidence[]) => projectSecurityDimensionFactsV2({ evidence: rows }).certificate;
+
+  it("no da por válido el conjunto con el certificado del otro nombre", () => {
+    expect(certificateOf(tls({}), unexamined)).toEqual({ kind: "not_measured", reason: "inconclusive" });
+  });
+
+  it("conserva el fallo acreditado del nombre que sí se examinó, sin afirmar que HTTPS no se pueda autenticar", () => {
+    expect(certificateOf(tls({ hostnameMatch: "mismatch" }), unexamined)).toMatchObject({
+      kind: "measured", fact: { kind: "failure", category: "hostname_mismatch", cap: { httpsNotAuthenticable: false } },
+    });
+  });
+});

@@ -373,6 +373,16 @@
 
   .ds-public-shell-footer__main nav {
     justify-content: flex-start;
+    row-gap: 0;
+  }
+
+  // Enlaces sueltos del pie: diana táctil de 44 px.
+  .ds-public-shell-footer .ds-public-shell-brand,
+  .ds-public-shell-footer__main nav a {
+    display: inline-flex;
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
   }
 }
 

@@ -20,4 +20,6 @@ export const DIMENSION_MISSING_COPY = {
   paidRejectNoScore: "Sin nota. En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo probar el rechazo.",
   generic: "No se pudo comprobar",
   sentence: (name: string, what: string) => `${name}: ${what}.`,
+  /** RS-2: la parte falta solo porque no se pudo probar qué ocurre tras rechazar. */
+  onlyAfterReject: (name: string) => `Falta la parte de ${name}: no pudimos comprobar qué ocurre después de rechazar.`,
 } as const;

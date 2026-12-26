@@ -13,5 +13,6 @@ desarrolloseguro.org {
 }
 
 www.desarrolloseguro.org {
+	header Strict-Transport-Security "max-age=31536000; includeSubDomains"
 	redir https://desarrolloseguro.org{uri} permanent
 }

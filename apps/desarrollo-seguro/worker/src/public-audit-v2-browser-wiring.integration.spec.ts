@@ -318,7 +318,9 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
       // 3. Salida: una línea validada frente a la petición, dentro del tope.
       if (trace.outputLine === undefined) throw new Error("stage output was not reached");
       expect(Buffer.byteLength(trace.outputLine, "utf8")).toBeLessThanOrEqual(PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES);
-      const output = parsePublicAuditV2BrowserRunOutputText(trace.outputLine, { requestId: requestIdOf(trace.inputLine), targetUrl: CLAIM.targetUrl });
+      const output = parsePublicAuditV2BrowserRunOutputText(trace.outputLine, {
+        requestId: requestIdOf(trace.inputLine), targetUrl: CLAIM.targetUrl, consentStage: true,
+      });
       const observation: PublicAuditV2BrowserObservation = output.observation;
       expect(observation).toMatchObject({ status: "observed", failureCode: null, requestedHostname: FIXTURE_HOST, pageLoad: "complete", pendingRequestCount: 0 });
       expect(observation.cookies).toEqual(expect.arrayContaining([
@@ -540,8 +542,10 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
       expect(observation.thirdPartyRequests).not.toEqual(expect.arrayContaining([
         expect.objectContaining({ outcome: "pending" }),
       ]));
-      // Una petición bloqueada por la puerta nunca es un hecho: cuenta como descartada, no como abierta ni observada.
-      expect(observation.discardedEntries).toBeGreaterThan(0);
+      // Un POST que la puerta no deja salir se conserva como intento bloqueado, no como petición abierta.
+      expect(observation.thirdPartyRequests).toEqual(expect.arrayContaining([
+        expect.objectContaining({ hostname: TRACKER_HOST, resourceType: "fetch", outcome: "blocked", statusCode: null }),
+      ]));
       expectParsedPublishedReport(result);
     });
   });
