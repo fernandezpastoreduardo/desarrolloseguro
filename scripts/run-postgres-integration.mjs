@@ -181,6 +181,23 @@ export const POSTGRES_INTEGRATION_STEPS = [
       "src/public-audit-visual-evidence.postgres.spec.ts",
     ),
   },
+  {
+    name: "database pool connection loss PostgreSQL (persistence)",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/database-pool-errors.postgres.spec.ts",
+      "src/scheduler-pool-errors.postgres.spec.ts",
+    ),
+  },
+  {
+    name: "database pool connection loss PostgreSQL (api)",
+    args: vitest(
+      "@desarrolloseguro/api",
+      "vitest.postgres.config.ts",
+      "src/database-pool-errors.postgres.spec.ts",
+    ),
+  },
 ];
 
 export function runPostgresIntegration(

@@ -1,5 +1,6 @@
 import { Pool, type PoolConfig } from "pg";
 import { pathToFileURL } from "node:url";
+import { observeDatabasePoolErrors } from "./database-pool-errors.js";
 import { resolveRetentionPoolConfig } from "./retention-scheduler.js";
 import { emitSchedulerNotification } from "./scheduler-notification.js";
 
@@ -84,13 +85,14 @@ export async function runCertificationSchedulerEntry(
     signal: AbortSignal;
     stdout: (line: string) => void;
     stderr: (line: string) => void;
-    createPool?: (config: PoolConfig) => Pick<Pool, "query" | "end">;
+    createPool?: (config: PoolConfig) => Pick<Pool, "query" | "end" | "on">;
   },
 ): Promise<number> {
-  let pool: Pick<Pool, "query" | "end"> | undefined;
+  let pool: Pick<Pool, "query" | "end" | "on"> | undefined;
   try {
     const createPool = io.createPool ?? ((config: PoolConfig) => new Pool(config));
     pool = createPool(resolveCertificationPoolConfig(environment));
+    observeDatabasePoolErrors(pool, "certification_scheduler", io.stderr);
     await runCertificationScheduler(pool, {
       signal: io.signal,
       onError: (category) => emitSchedulerNotification(category, io.stderr),

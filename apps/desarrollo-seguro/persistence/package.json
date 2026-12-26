@@ -12,6 +12,10 @@
       "types": "./dist/postgres-test-safety.d.ts",
       "import": "./dist/postgres-test-safety.js"
     },
+    "./database-pool-errors": {
+      "types": "./dist/database-pool-errors.d.ts",
+      "import": "./dist/database-pool-errors.js"
+    },
     "./provider-catalog": {
       "types": "./dist/provider-catalog-store.d.ts",
       "import": "./dist/provider-catalog-store.js"

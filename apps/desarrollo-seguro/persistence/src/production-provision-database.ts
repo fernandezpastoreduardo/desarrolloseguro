@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 import { X509Certificate } from "node:crypto";
 import { checkServerIdentity } from "node:tls";
 import { Pool, type PoolConfig } from "pg";
+import { observeDatabasePoolErrors } from "./database-pool-errors.js";
 import { runDevelopmentSecurityMigrations } from "./run-migrations.js";
 import {
   assertSafePostgresTestTarget,
@@ -181,6 +182,7 @@ async function runProductionProvisioningSteps(
     max: 1,
     ...tls,
   });
+  observeDatabasePoolErrors(adminPool, "production_provisioner");
   // Las contraseñas ya se decodificaron sin error en assertSafeProductionProvisioningTarget
   // (parseRuntimeDatabaseUrl), así que aquí no pueden lanzar URIError.
   const apiPassword = decodeURIComponent(
@@ -245,6 +247,7 @@ async function runProductionProvisioningSteps(
     max: 1,
     ...tls,
   });
+  observeDatabasePoolErrors(migratorPool, "production_provisioner");
   try {
     await migratorPool.query("REVOKE ALL ON SCHEMA public FROM PUBLIC");
     await migratorPool.query(`ALTER SCHEMA public OWNER TO ${MIGRATOR_ROLE}`);

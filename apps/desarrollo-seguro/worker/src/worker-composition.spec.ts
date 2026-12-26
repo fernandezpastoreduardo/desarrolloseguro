@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 const poolConstructed = vi.fn();
-vi.mock("pg", () => ({ Pool: vi.fn(function Pool() { poolConstructed(); return { end: vi.fn(), query: vi.fn() }; }) }));
+const poolOn = vi.fn();
+vi.mock("pg", () => ({ Pool: vi.fn(function Pool() { poolConstructed(); return { end: vi.fn(), query: vi.fn(), on: poolOn }; }) }));
 const createPublicAuditV2QueueConsumer = vi.fn((environment: unknown, dependencies: unknown) => { void environment; void dependencies; return null; });
 vi.mock("./public-audit-v2-queue-consumer.js", () => ({
   createPublicAuditV2QueueConsumer: (environment: unknown, dependencies: unknown) => createPublicAuditV2QueueConsumer(environment, dependencies),
@@ -40,6 +41,7 @@ describe("createScanWorker V2 diagnostics", () => {
     }, writeTelemetry);
 
     expect(createPublicAuditV2QueueConsumer).toHaveBeenCalledOnce();
+    expect(poolOn).toHaveBeenCalledWith("error", expect.any(Function));
     const dependencies = createPublicAuditV2QueueConsumer.mock.calls[0]![1] as {
       loopOptions?: { onDiagnostic?: (event: unknown) => void };
     };

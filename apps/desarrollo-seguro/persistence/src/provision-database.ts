@@ -1,4 +1,5 @@
 import { Pool } from "pg";
+import { observeDatabasePoolErrors } from "./database-pool-errors.js";
 import { pathToFileURL } from "node:url";
 import { runDevelopmentSecurityMigrations } from "./run-migrations.js";
 import {
@@ -75,6 +76,7 @@ export async function provisionDevelopmentSecurityDatabase(
 async function runProvisioningSteps(rawSettings: unknown): Promise<void> {
   const settings = assertSafeProvisioningTarget(rawSettings);
   const adminPool = new Pool({ connectionString: settings.adminUrl, max: 1 });
+  observeDatabasePoolErrors(adminPool, "provisioner");
   try {
     await assertExpectedReadRoleMembers(adminPool);
     await ensureRole(adminPool, "ds_read", null);
@@ -104,6 +106,7 @@ async function runProvisioningSteps(rawSettings: unknown): Promise<void> {
     ),
     max: 1,
   });
+  observeDatabasePoolErrors(migratorPool, "provisioner");
   try {
     await migratorPool.query(
       "REVOKE ALL ON SCHEMA public FROM PUBLIC; GRANT USAGE, CREATE ON SCHEMA public TO ds_migrator",

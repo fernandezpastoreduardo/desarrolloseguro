@@ -26,6 +26,8 @@ test("runs provisioner suites separately before restoring runtime roles", () => 
     "public audit admission hardening PostgreSQL (migración 103)",
     "public audit stale domain purge PostgreSQL (migración 104)",
     "public audit visual evidence PostgreSQL (migración 105)",
+    "database pool connection loss PostgreSQL (persistence)",
+    "database pool connection loss PostgreSQL (api)",
   ]);
   assert.notEqual(
     POSTGRES_INTEGRATION_STEPS[2].args,
