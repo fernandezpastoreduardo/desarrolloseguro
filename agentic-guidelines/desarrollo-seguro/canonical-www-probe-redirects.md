@@ -57,13 +57,26 @@ existente para Grumphya conserva sus reglas propias.
    para un hostname sintético y rechaza un tercer hostname, sin excepciones
    específicas para dominios de cliente.
 
-## DNS y certificado del host final (auditoría V2, 2026-12-25)
+## DNS y certificado del host de destino (auditoría V2, 2026-12-26)
 
-Cuando las sondas HTTP y de cabeceras siguen el salto hasta otro host del mismo sitio, la etapa de red mide además el DNS y
-el certificado de ese host con una segunda ejecución del transporte aislado (mismo DNS fijado, validación TLS y política de
-egress que el pedido). Sin ella, `DS-DNS-01` y `DS-TLS-01` quedan sin observar, porque exigen evidencia del destino. La
-evidencia del nombre pedido se conserva; la del destino se añade con su hostname. Las versiones TLS obsoletas del destino no
-se publican en esta versión. Si la segunda ejecución falla, el análisis sigue y los dos controles quedan sin observar.
+Decisión del usuario, con el dictamen 26-27-28 §26.5: cuando el nombre pedido redirige a su variante con o sin `www`, el
+DNS y el certificado se miden también en ese destino, que es el que usa la persona, y el informe dice qué direcciones se
+midieron. Solo ese par: ni otros subdominios ni terceros.
+
+- **Cuándo.** Las sondas HTTP y de cabeceras siguieron el salto hasta la variante; o no llegaron (p. ej. `apex` →
+  `www/es/`) y la primera respuesta del nombre pedido, con TLS válido, redirige por HTTPS y puerto 443 a la variante. La
+  sonda TLS anota solo un booleano (`redirectsToWwwAlias`), nunca la URL. Si la sonda HTTP terminó en un tercer nombre, no
+  se mide.
+- **Seguridad de la segunda sonda.** El destino se deriva del nombre pedido (añadir o quitar `www.`), no se copia de la
+  respuesta; pasa la misma normalización y usa el mismo ejecutor aislado, con el mismo DNS fijado, validación TLS y política
+  de egress.
+- **Hechos.** Se conservan los dos nombres. Las versiones TLS obsoletas del destino no se publican en esta versión.
+- **Fallo.** Si el DNS o el certificado del destino no se pueden medir, ese control queda sin observar con la causa del
+  destino (nunca se da por comprobado con el del nombre pedido) y lo medido del nombre pedido se conserva.
+- **Otros saltos.** Con salto seguido a otro subdominio, el destino no se mide y los dos controles quedan sin observar. Con
+  salto a otro sitio, solo se mide el nombre pedido.
+- **Lectura.** La web deriva las direcciones de la evidencia publicada: el contrato no cambia y los informes guardados
+  muestran la que se midió.
 
 ## Cuándo quedan sin observar DNS y certificado
 
@@ -73,5 +86,5 @@ se publican en esta versión. Si la segunda ejecución falla, el análisis sigue
   ruta o sitio, demasiados saltos, plazo, fallo, final en HTTP o 5xx sin confirmar), DNS y certificado medidos cuentan.
 - Siguen sin observar: DNS sin resolver, sin direcciones, fuera de plazo o con direcciones públicas y privadas mezcladas;
   TLS sin conexión, sin acuerdo de versión, con la petición fallida o con un certificado que falla sin causa diagnosticada;
-  y, con un salto seguido, el destino sin medir.
+  y, con salto a `www`/apex o a otro subdominio, el destino sin medir.
 

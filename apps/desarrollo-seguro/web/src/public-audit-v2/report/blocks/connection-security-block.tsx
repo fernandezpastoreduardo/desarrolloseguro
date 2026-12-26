@@ -42,6 +42,7 @@ export function ConnectionSecurityBlock({ report }: { report: PublicAuditPublish
         label="Comprobaciones de la conexión"
         rows={model.checks.map((check) => ({ id: check.controlId, label: check.label, state: check.state }))}
       />
+      {model.measuredAddresses.map((line) => <p className="ds-connection-security__address" key={line}>{line}</p>)}
     </ReportBlock>
   );
 }

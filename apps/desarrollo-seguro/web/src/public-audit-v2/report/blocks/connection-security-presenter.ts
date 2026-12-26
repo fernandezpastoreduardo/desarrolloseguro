@@ -29,6 +29,8 @@ export type ConnectionTechnicalLine = {
 export type ConnectionSecurityModel = {
   readonly state: ReportStateId;
   readonly checks: readonly ConnectionCheck[];
+  /** Nombres cuyo DNS y certificado se midieron, según la evidencia (vale para informes guardados). */
+  readonly measuredAddresses: readonly string[];
   readonly technicalByPhase: readonly { readonly phase: string; readonly lines: readonly ConnectionTechnicalLine[] }[];
 };
 
@@ -57,6 +59,19 @@ function checkState(observations: readonly Observation[]): ReportStateId {
     ? observations.filter((item) => !(item.status === "unknown" && item.causeCode !== undefined && item.causeCode !== null && NOT_MEASURED_BY_DESIGN.includes(item.causeCode)))
     : observations;
   return mergeStates(relevant.map(observationState));
+}
+
+function measuredAddressLines(evidence: Measurements["evidence"]): string[] {
+  const hostsOf = (kind: "dns" | "tls") => [...new Set(evidence.filter(isControlEvidence)
+    .filter((row) => row.kind === kind && row.phase === "before_consent").map((row) => row.hostname))];
+  const { measuredAddress, measuredSubjects } = CONNECTION_SECURITY_COPY;
+  const dns = hostsOf("dns");
+  const tls = hostsOf("tls");
+  if (dns.length > 0 && dns.join() === tls.join()) return [measuredAddress(dns, measuredSubjects.both)];
+  return [
+    ...(dns.length > 0 ? [measuredAddress(dns, measuredSubjects.dns)] : []),
+    ...(tls.length > 0 ? [measuredAddress(tls, measuredSubjects.tls)] : []),
+  ];
 }
 
 export function buildConnectionSecurityModel(measurements: Measurements): ConnectionSecurityModel {
@@ -88,5 +103,6 @@ export function buildConnectionSecurityModel(measurements: Measurements): Connec
       }),
     })),
   }));
-  return { state: mergeStates(checks.map((check) => check.state)), checks, technicalByPhase: technicalByPhase.filter(({ lines }) => lines.length > 0) };
+  return { state: mergeStates(checks.map((check) => check.state)), checks,
+    measuredAddresses: measuredAddressLines(measurements.evidence), technicalByPhase: technicalByPhase.filter(({ lines }) => lines.length > 0) };
 }

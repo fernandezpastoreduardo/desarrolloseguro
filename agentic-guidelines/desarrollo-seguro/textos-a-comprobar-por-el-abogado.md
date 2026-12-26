@@ -429,3 +429,10 @@ El texto de cada nota son los literales del dictamen 43 §3 (pago, sin la frase 
 - **«Partes»** («Cada parte se calcula por separado. Una parte «No evaluada» … se muestra como provisional cuando falta una parte que corresponde al sitio.»): no aplicado. Accesibilidad y Transparencia pesan 0 y, «No evaluadas», no vuelven provisional la nota (`core/src/public-audit-single-score-v1.ts`). Propuesta: «…cuando falta una parte que puntúa».
 - **Cabeceras HSTS y Referrer-Policy** («…no alcanza el criterio aplicado en este análisis»): no aplicados. La anotación «(criterio público)» no se cumple: no se localizó el criterio publicado en la metodología ni en el informe. Se mantienen los textos anteriores.
 - **Título «La web no es accesible desde internet»**: se mantiene; afirma más que el literal del dictamen que va debajo y el dictamen no da un título (repetir el literal lo duplicaría).
+
+## Dirección medida en «Seguridad de la conexión» (2026-12-26)
+
+| Id | Dónde | Texto | Estado |
+| --- | --- | --- | --- |
+| DIR-1 | `web/src/public-audit-v2/copy/connection-security-copy.ts`, bajo las cuatro comprobaciones | «Dirección medida (DNS y certificado): {dirección}.» / «Direcciones medidas (DNS y certificado): {dirección} y {dirección}.» | Provisional. |
+| DIR-2 | Ídem, cuando no coinciden las de DNS y certificado | «Dirección medida (DNS): {dirección}.» / «Dirección medida (certificado): {dirección}.» (y sus plurales) | Provisional. |

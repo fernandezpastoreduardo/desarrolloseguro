@@ -12,5 +12,8 @@ export const CONNECTION_SECURITY_COPY = {
     "DS-HTTP-01": "Que el servidor responde a la petición de la página",
     "DS-HDR-01": "Que la web envía ajustes de protección al navegador (cabeceras)",
   },
+  measuredAddress: (hosts: readonly string[], subject: string) =>
+    `${hosts.length === 1 ? "Dirección medida" : "Direcciones medidas"} (${subject}): ${hosts.join(" y ")}.`,
+  measuredSubjects: { both: "DNS y certificado", dns: "DNS", tls: "certificado" },
   noPublishedMeasurements: "No hay mediciones publicadas para esta fase.",
 } as const;

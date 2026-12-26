@@ -256,6 +256,7 @@ describe("public audit V2 network stage: DNS y certificado del host final del sa
     ["sin salto", null, {}],
     ["con las cabeceras de otro host", "www.example.org", { headersFrom: "example.org" }],
     ["con salto a otro sitio", "www.other.net", {}],
+    ["con salto a un subdominio", "tienda.example.org", {}],
   ] as const)("%s no hay segunda medición", async (_name, to, options) => {
     const { calls, capture } = await measure(to, options);
 
@@ -263,11 +264,11 @@ describe("public audit V2 network stage: DNS y certificado del host final del sa
     expect(capture.finalHost).toBeUndefined();
   });
 
-  it("si la medición del destino falla, el análisis sigue sin ella", async () => {
+  it("si la medición del destino falla, el análisis sigue y lo anota como no medido", async () => {
     const { calls, capture } = await measure("www.example.org", { finalFails: true });
 
     expect(calls).toHaveLength(2);
-    expect(capture.finalHost).toBeUndefined();
+    expect(capture.finalHost).toMatchObject({ dns: { state: "unavailable" }, tls: { state: "unavailable" } });
   });
 });
 
@@ -321,5 +322,63 @@ describe("cuándo quedan «No evaluable» el DNS y el certificado (todos los cam
     ["el nombre apunta a direcciones reservadas", { dns: { ...DNS, addressClass: "reserved" } }, ["observed", "observed"]],
   ])("cada control depende de su propia sonda: %s", async (_name, probes, expected) => {
     expect(await statuses(probes)).toEqual(expected);
+  });
+});
+
+describe("public audit V2 network stage: solo www y apex, aunque la sonda HTTP no llegue al destino", () => {
+  type Probes = { flag?: boolean; http?: object; requested?: string; finalFails?: boolean };
+  async function measure(options: Probes) {
+    const requested = options.requested ?? "example.org";
+    const calls: string[] = [];
+    const runner: PublicAuditTransportRunnerV2 = {
+      execute: async (job, signal, onNetworkPhase) => {
+        calls.push(job.hostname);
+        const first = job.hostname === requested;
+        if (!first && options.finalFails === true) throw new Error("executor_failed");
+        const result = { checks: [
+          { controlId: "DS-DNS-01", evidence: { addressClass: "public", aRecordCount: 1, aaaaRecordCount: 0 } },
+          { controlId: "DS-TLS-01", evidence: { protocol: "TLSv1.3", certificateValid: true, hostnameMatches: true,
+            ...(first && options.flag === true ? { redirectsToWwwAlias: true } : {}) } },
+          { controlId: "DS-HTTP-01", method: "GET", evidence: first && options.http !== undefined ? options.http
+            : { probeErrorCode: "redirect_path_not_allowlisted" } },
+        ] as never };
+        return onNetworkPhase === undefined ? result : withNetworkPhases(async () => result)(job, signal, onNetworkPhase);
+      },
+    };
+    const stage = createPublicAuditV2NetworkStage({
+      runner, now: () => new Date("2026-12-22T10:00:00.000Z"), createId: randomUUID,
+    });
+    const measurement = await stage.measure({ ...CLAIM, hostname: requested }, new AbortController().signal,
+      createPublicAuditV2ProgressSequence(recorder().sink));
+    return { calls, capture: (measurement as { capture: { finalHost?: { hostname: string; dns: unknown; tls: unknown } } }).capture };
+  }
+
+  it.each([
+    ["de apex a www", "example.org", "www.example.org"],
+    ["de www a apex", "www.example.org", "example.org"],
+  ])("portada que redirige %s a otra ruta: mide DNS y certificado del destino", async (_name, requested, destination) => {
+    const { calls, capture } = await measure({ requested, flag: true });
+
+    expect(calls).toEqual([requested, destination]);
+    expect(capture.finalHost?.hostname).toBe(destination);
+  });
+
+  it("si la sonda HTTP terminó en un tercer nombre, el destino no se mide", async () => {
+    const { calls } = await measure({ flag: true, http: {
+      statusCode: 200, redirectedToHttps: false, finalScheme: "https",
+      requestedHostname: "example.org", finalHostname: "tienda.example.org",
+    } });
+
+    expect(calls).toEqual(["example.org"]);
+  });
+
+  it("si la conexión con el destino no se puede medir, se conserva el hecho", async () => {
+    const { capture } = await measure({ flag: true, finalFails: true });
+
+    expect(capture.finalHost).toEqual({
+      hostname: "www.example.org",
+      dns: { state: "unavailable", cause: "dns_metadata_unavailable" },
+      tls: { state: "unavailable", cause: "tls_metadata_unavailable" },
+    });
   });
 });
