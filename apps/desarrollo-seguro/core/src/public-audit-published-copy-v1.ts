@@ -221,6 +221,32 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
   },
 };
 
+/**
+ * Textos provisionales (lista del abogado, INT-1 y INT-2) cuando el análisis bloqueó el envío: solo se acredita el
+ * intento. «Se acreditó la transmisión» queda para las peticiones completadas.
+ */
+const ATTEMPTED_DESCRIPTION: Readonly<Record<string, string>> = {
+  tracking_identifier_after_reject: "Después de rechazar el consentimiento, se acreditó el acceso a información del equipo terminal y que la web intentó transmitir un identificador a un proveedor para una finalidad de seguimiento no exenta. El análisis bloqueó el envío antes de su entrega. " + LSSI_REQUIREMENT_CITATION_V1 + " " + PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1,
+  tracking_identifier_request_after_reject: "Después de ejecutar el rechazo del consentimiento, la web intentó transmitir a proveedores asociados a tecnologías de seguimiento peticiones con parámetros habitualmente utilizados para transportar identificadores; el análisis bloqueó los envíos antes de su entrega. La presencia de dichos parámetros no acredita por sí sola la transmisión de identificadores personales ni la existencia de una infracción legal.",
+};
+
+/** True cuando todo lo que cita el hallazgo sobre el envío tras rechazar son intentos que no llegaron a salir. */
+export function isPublicAuditAttemptedOnlyFindingV1(
+  finding: { findingCode: string; evidenceRefs: readonly string[] },
+  evidence: readonly { evidenceRef: string; type: string; outcome?: string; attempted?: true }[],
+): boolean {
+  const cited = evidence.filter(({ evidenceRef }) => finding.evidenceRefs.includes(evidenceRef));
+  if (finding.findingCode === "tracking_identifier_after_reject") {
+    const rows = cited.filter(({ type }) => type === "identifier_transmission");
+    return rows.length > 0 && rows.every(({ attempted }) => attempted === true);
+  }
+  if (finding.findingCode === "tracking_identifier_request_after_reject") {
+    const rows = cited.filter(({ type }) => type === "third_party_request");
+    return rows.length > 0 && rows.every(({ outcome }) => outcome === "blocked");
+  }
+  return false;
+}
+
 const UNKNOWN_FINDING_COPY: Omit<PublicAuditPublishedCopyV1, "policyVersion"> = {
   title: "Hallazgo sin descripción disponible",
   description: "Este código no tiene una descripción revisada en la versión actual del catálogo.",
@@ -281,8 +307,11 @@ export function examinedAddressSchemeForFindingCodeV1(findingCode: string): "htt
 export function resolvePublicAuditFindingCopyV1(
   findingCode: string,
   acceptedVersions?: readonly string[],
+  attemptedOnly?: boolean,
 ): PublicAuditPublishedCopyV1 {
-  const copy = FINDING_COPY[findingCode] ?? UNKNOWN_FINDING_COPY;
+  const base = FINDING_COPY[findingCode] ?? UNKNOWN_FINDING_COPY;
+  const attempted = attemptedOnly === true ? ATTEMPTED_DESCRIPTION[findingCode] : undefined;
+  const copy = attempted === undefined ? base : { title: base.title, description: attempted };
   if (findingCode !== PUBLIC_AUDIT_TLS_OBSOLETE_PROTOCOLS_FINDING_CODE_V1) {
     return { policyVersion: PUBLIC_AUDIT_PUBLISHED_COPY_VERSION_V1, ...copy };
   }

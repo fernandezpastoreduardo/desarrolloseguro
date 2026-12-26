@@ -1,6 +1,6 @@
 import { DIMENSION_SUMMARY_COPY } from "../../copy/dimension-summary-copy.js";
 import { REPORT_STATE_COPY } from "../../copy/report-state-copy.js";
-import { ScoreRing } from "../../ui/score-ring.js";
+import { DimensionScoreValue } from "./dimension-score-value.js";
 import type { DimensionRowState, DimensionSummaryItem } from "./dimension-summary-model.js";
 
 /** Fila de peso cero cuyo informe trae medición: sin anillo, dice que no puntúa. */
@@ -21,44 +21,27 @@ function stateText(item: DimensionSummaryItem, state: Exclude<DimensionRowState,
 }
 
 /**
- * Una dimensión del resumen. Con nota: anillo de nota reutilizado (nombre accesible «Privacidad: 85 de 100»; el nombre
- * visible queda como texto). Sin nota: anillo discontinuo decorativo y estado en texto; nunca un cero ni un anillo lleno.
- * De peso cero con medición: sin anillo; «No puntúa en esta versión» y `details` con lo que salió.
+ * Fila de una dimensión. Con nota: cifra y barra. Sin nota: el estado en texto, nunca una barra ni un cero. De peso cero
+ * con medición: «No puntúa en esta versión» y `details` con lo que salió.
  */
-export function DimensionSummaryRow({ item, state, compact = false, details = [] }: {
+export function DimensionSummaryRow({ item, state, details = [], note = null }: {
   item: DimensionSummaryItem;
   state: DimensionRowState;
-  compact?: boolean;
   details?: readonly string[];
+  /** Alcance de la cifra, junto a su parte. */
+  note?: string | null;
 }) {
-  if (compact && state.kind !== "scored") {
-    return (
-      <li className="ds-dimension-summary__pill" data-dimension={item.key}>
-        <span className="ds-dimension-summary__name">{item.name}</span>
-        <span className="ds-dimension-summary__separator">{DIMENSION_SUMMARY_COPY.screenReaderSeparator}</span>
-        <span className="ds-dimension-summary__state">{stateText(item, state)}</span>
-      </li>
-    );
-  }
   return (
     <li className="ds-dimension-summary__item" data-dimension={item.key} data-unscored={isUnscored(item, state) || undefined} data-state={state.kind === "soon" || state.kind === "planned" ? undefined : state.kind}>
       <span className="ds-dimension-summary__name">{item.name}</span>
+      <span className="ds-dimension-summary__hidden">{DIMENSION_SUMMARY_COPY.screenReaderSeparator}</span>
       {state.kind === "scored"
-        ? <ScoreRing score={state.score} label={item.name} size="sm" />
-        : (
-          <>
-            <span className="ds-dimension-summary__separator">{DIMENSION_SUMMARY_COPY.screenReaderSeparator}</span>
-            {isUnscored(item, state) ? null : (
-              <svg className="ds-dimension-summary__ring" viewBox="0 0 84 84" aria-hidden="true" focusable="false">
-                <circle cx="42" cy="42" r="32" />
-              </svg>
-            )}
-            <span className="ds-dimension-summary__state">{stateText(item, state)}</span>
-            {isUnscored(item, state)
-              ? details.map((line) => <span key={line} className="ds-dimension-summary__result">{line}</span>)
-              : null}
-          </>
-        )}
+        ? <DimensionScoreValue score={state.score} />
+        : <span className="ds-dimension-summary__state">{stateText(item, state)}</span>}
+      {state.kind !== "scored" && isUnscored(item, state)
+        ? details.map((line) => <span key={line} className="ds-dimension-summary__result">{line}</span>)
+        : null}
+      {note === null ? null : <span className="ds-dimension-summary__note">{note}</span>}
     </li>
   );
 }

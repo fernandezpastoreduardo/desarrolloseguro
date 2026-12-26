@@ -35,7 +35,7 @@ for (const width of [320, 375, 390] as const) {
       for (const [dimension, lines] of Object.entries(texts)) {
         const card = page.locator(`.ds-dimension-summary__item[data-dimension="${dimension}"]`);
         for (const text of lines) await expect(card.getByText(text, { exact: true })).toBeVisible();
-        await expect(card.locator(".ds-dimension-summary__ring")).toHaveCount(0);
+        await expect(card.locator(".ds-dimension-summary__meter")).toHaveCount(0);
         await expect(card).toHaveCSS("border-top-style", "solid");
         expect(await card.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
       }

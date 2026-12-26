@@ -1,10 +1,13 @@
 import type { PublicAuditReport } from "../report-block.js";
 import { formatAuditDate, getCauseLabel, getStageLabel, getTimelineStateLabel } from "../public-audit-report-copy.js";
 import { selectNavigationEvents, type NavigationEventRow } from "./method-navigation-model.js";
+import { selectDestination, type Destination } from "./destination-presenter.js";
 import { stageCauseCode } from "./stage-cause.js";
 import { selectTwoStorageFactsNote } from "./two-storage-facts.js";
 
 export type MethodModel = {
+  /** Destino final, si añade algo al dominio. */
+  destination: Destination;
   interval: string;
   stages: Array<{ stage: string; label: string; state: string; stateLabel: string; cause: string; time: string | null }>;
   redirects: Array<{ key: string; text: string }>;
@@ -31,6 +34,7 @@ export function selectMethod(report: PublicAuditReport): MethodModel {
     );
   }
   return {
+    destination: selectDestination(report),
     interval: `${formatAuditDate(report.startedAt)} – ${formatAuditDate(report.completedAt)} UTC`,
     stages: report.timeline.map((item) => ({
       stage: item.stage,

@@ -1,3 +1,4 @@
+import type { PublicAuditPublishedBeforeChoiceV1 } from "@desarrolloseguro/core/public-audit-before-choice-published-v1";
 import type { PublicAuditV2TransparencyUnmeasured } from "./public-audit-v2-transparency-causes.js";
 import type { PublishedConsentClickV2 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
 import { PUBLISHED_CONSENT_CLICK_TEXT_CHARS_V2 } from "@desarrolloseguro/core/public-audit-published-consent-choice-v2";
@@ -7,8 +8,14 @@ import {
   repeatConsentChoice,
   type PublicAuditV2ConsentChoiceReading,
 } from "./public-audit-v2-consent-choice-repeat.js";
+import type { PublicAuditPublishedClarityBeforeChoiceV1 } from "@desarrolloseguro/core/public-audit-clarity-before-choice-v1";
+import type { PublicAuditClarityEvidenceItem, PublicAuditClarityEvidenceSealer } from "./public-audit-clarity-evidence-seal.js";
+import { recordBeforeChoiceEvidence } from "./public-audit-v2-before-choice-evidence.js";
+import { beforeChoiceOfLoads, beforeChoiceTracesOfLoads } from "./public-audit-v2-before-choice-loads.js";
+import { clarityBeforeChoiceOfLoads } from "./public-audit-v2-clarity-loads.js";
 import { markPublicAuditV2TransparencyWithoutMechanism } from "./public-audit-v2-transparency-reading.js";
 import { randomUUID } from "node:crypto";
+import { parsePublicAuditIdentifierTransmissionV1 } from "@desarrolloseguro/core";
 import type { PublicAuditPublishedConsentNoticeV2 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
 import { consentNoticeOrderDiscordantBefore, publishConsentNotice } from "./public-audit-v2-consent-notice-publication.js";
 import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
@@ -106,6 +113,8 @@ export type PublicAuditV2BrowserProcessorDependencies = {
    * imágenes, no se guarda ninguna y el tope de ausencia no se activa. Solo tiene efecto con `consentStage`.
    */
   sealVisualEvidence?: PublicAuditVisualEvidenceSealer;
+  /** Cifrado de la evidencia de Clarity. Ausente = sin clave: no se pide el registro. */
+  sealClarityEvidence?: PublicAuditClarityEvidenceSealer;
   /**
    * Lectura pasiva de la política de cookies para la etapa de consentimiento (3b-5b). Ausente = bandera apagada: no se
    * lee ninguna página. Solo tiene efecto con `consentStage`, porque los enlaces vienen de sus cargas.
@@ -189,18 +198,29 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
         const consent = dependencies.consentStage === true ? await observeConsentStage(dependencies, claim, signal, browser.choiceReading?.buttonLabel ?? undefined, browser.rejectControlLocated === true) : undefined;
         // REJ2: segunda carga limpia, solo si la primera acredita persistencia de rastreo tras la elección.
         const clicks = browser.click === undefined ? [] : [publishedConsentClickOf(browser.click, 1)];
+        let secondReading: Promise<PublicAuditV2AfterReject | undefined> | undefined;
+        const loadRejectionAgain = () => (secondReading ??= observeAfterRejectAgain(dependencies, claim, signal));
         const consentChoice = publishableConsentChoice(
           await observeConsentChoice(
-            dependencies, claim, signal, browser.choiceReading, consent?.policyStatesButtonExcludesAll === true,
-            (click) => clicks.push(publishedConsentClickOf(click, 2))),
+            claim, dependencies, browser.choiceReading, consent?.policyStatesButtonExcludesAll === true,
+            async () => {
+              const afterReject = await loadRejectionAgain();
+              const click = clickOf(afterReject);
+              if (click !== undefined) clicks.push(publishedConsentClickOf(click, 2));
+              return afterReject;
+            }),
           consent?.consentNotice);
+        // Un proveedor visto solo por un intento bloqueado exige otra carga que lo confirme.
+        const confirmed = browser.attemptedProviders === undefined
+          ? browser.capture : withConfirmedAttempts(
+            browser.capture, browser.attemptedProviders, browser.blockedProviders ?? [], await loadRejectionAgain());
         // La etapa de rendimiento es independiente: se ejecuta después de la observación y nunca cambia su resultado.
         const performance = await withPerformanceStage(dependencies, claim, signal, createId);
         // La medición de accesibilidad (ACC1) también es independiente: su presupuesto de tiempo nunca cambia el resultado del análisis.
         const accessibility = await withAccessibilityStage(dependencies, claim, signal);
         closeBrowserPhases(progress, live, browser, consent);
         progress.emit("luna_analysis", "unavailable");
-        const withPerformance = performance === undefined ? browser.capture : { ...browser.capture, performanceMeasurements: performance };
+        const withPerformance = performance === undefined ? confirmed : { ...confirmed, performanceMeasurements: performance };
         const measured = accessibility === undefined ? withPerformance : { ...withPerformance, accessibilityMeasurements: accessibility };
         // Sin mecanismo ni cookies no necesarias (etapa de consentimiento), las señales que dependen de él no aplican.
         const capture = measured.transparencyMeasurement !== undefined && consent?.published?.consentStage.status === "not_applicable"
@@ -223,6 +243,8 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
           ...(consentChoice === undefined ? {} : { consentChoice }),
           ...(clicks.length === 0 ? {} : { consentClicks: clicks }),
           ...(consent?.noticeOrderDiscordantBefore === true ? { noticeOrderDiscordantBefore: true } : {}),
+          ...(consent?.clarityBeforeChoice === undefined ? {} : { clarityBeforeChoice: consent.clarityBeforeChoice }),
+          ...(consent?.beforeChoiceConnections === undefined ? {} : { beforeChoiceConnections: consent.beforeChoiceConnections }),
           ...(consent?.visualEvidence === undefined ? {} : { visualAbsenceEvidence: consent.visualEvidence.absence }),
           ...(consent?.published === undefined ? {} : { nonExemptCookiesBeforeChoice: consent.published.nonExemptCookiesBeforeChoice }),
           ...(consent === undefined ? {} : { consentDiagnosis: consent.diagnosis }),
@@ -234,7 +256,7 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
           ...(dependencies.securityDimension === undefined ? {} : { securityDimension: dependencies.securityDimension }),
         });
         // Se cifra antes de dar por ensamblado: sin las imágenes cifradas no sale el informe que publica sus hashes.
-        const sealed = sealedEvidenceOf(dependencies, result, consent);
+        const sealed = sealedClarityEvidenceOf(dependencies, sealedEvidenceOf(dependencies, result, consent), consent);
         progress.emit("assembly", "completed");
         return sealed;
       } catch (error) {
@@ -290,6 +312,11 @@ type ObservedConsentStage = {
   /** Hecho medido «aviso de consentimiento visible al entrar». Ausente si la sonda no estaba encendida. */
   readonly consentNotice?: PublicAuditPublishedConsentNoticeV2;
   readonly noticeOrderDiscordantBefore?: boolean;
+  /** Lo leído de Microsoft Clarity en las dos cargas limpias (dictamen 49). */
+  readonly clarityBeforeChoice?: PublicAuditPublishedClarityBeforeChoiceV1;
+  readonly beforeChoiceConnections?: PublicAuditPublishedBeforeChoiceV1;
+  /** En claro y solo en memoria, hasta cifrarse. */
+  readonly clarityEvidence?: readonly PublicAuditClarityEvidenceItem[];
   /** Recortes de las dos cargas sin aviso. */
   readonly visualEvidence?: CollectedVisualEvidence;
   readonly published?: {
@@ -323,6 +350,7 @@ async function observeConsentStage(
     (url, stop, options) => dependencies.observeBeforeChoice(url, stop, {
       ...options, jobId: claim.jobId,
       ...(dependencies.sealVisualEvidence === undefined ? {} : { visualEvidence: true }),
+      ...(dependencies.sealClarityEvidence === undefined ? {} : { clarityEvidence: true }),
     }),
     claim.targetUrl,
     signal,
@@ -351,12 +379,26 @@ async function observeConsentStage(
   const visualEvidence = dependencies.sealVisualEvidence !== undefined && consentNotice?.visible === "no" && consentNotice.loadsAgree
     ? collectVisualEvidence([consentLoads.loads[0].browser, consentLoads.loads[1].browser])
     : undefined;
+  const observedClarity = clarityBeforeChoiceOfLoads(consentLoads.loads.map(({ browser }) => browser));
+  const observedConnections = beforeChoiceOfLoads(
+    consentLoads.loads.map(({ browser }) => browser), dependencies.catalog.classifier);
+  const clarityItems = consentLoads.loads.flatMap(({ browser }, index) =>
+    (browser.clarityEvidence ?? []).map((detail, sequence) =>
+      ({ load: index === 0 ? 1 as const : 2 as const, sequence: sequence + 1, detail })));
+  const { clarityBeforeChoice, beforeChoiceConnections, evidenceItems: clarityEvidence } = recordBeforeChoiceEvidence({
+    seal: dependencies.sealClarityEvidence, clarity: observedClarity, clarityItems, connections: observedConnections,
+    traces: beforeChoiceTracesOfLoads(consentLoads.loads.map(({ browser }) => browser)),
+    observedAt: new Date().toISOString(),
+  });
   if (dependencies.readCookiePolicy === undefined) {
     return {
       phaseCode: "partial",
       ...(visualEvidence === undefined ? {} : { visualEvidence }),
       ...(consentNotice === undefined ? {} : { consentNotice }),
       ...(noticeOrderDiscordantBefore ? { noticeOrderDiscordantBefore } : {}),
+      ...(clarityBeforeChoice === undefined ? {} : { clarityBeforeChoice }),
+      ...(beforeChoiceConnections === undefined ? {} : { beforeChoiceConnections }),
+      ...(clarityEvidence.length === 0 ? {} : { clarityEvidence }),
       diagnosis: { codes: consentStageCodesOf({ loads: consentLoads.loads, policyFailed: false, diagnostic: null }), decision: null },
     };
   }
@@ -375,6 +417,9 @@ async function observeConsentStage(
     ...(visualEvidence === undefined ? {} : { visualEvidence }),
     ...(consentNotice === undefined ? {} : { consentNotice }),
     ...(noticeOrderDiscordantBefore ? { noticeOrderDiscordantBefore } : {}),
+    ...(clarityBeforeChoice === undefined ? {} : { clarityBeforeChoice }),
+    ...(beforeChoiceConnections === undefined ? {} : { beforeChoiceConnections }),
+    ...(clarityEvidence.length === 0 ? {} : { clarityEvidence }),
     published: { consentStage: decision.consentStage, nonExemptCookiesBeforeChoice: decision.nonExemptCookiesBeforeChoice },
     diagnosis: {
       codes: consentStageCodesOf({ loads: consentLoads.loads, policyFailed: decision.policyFailed, diagnostic: decision.diagnostic }),
@@ -396,6 +441,25 @@ function sealedEvidenceOf(
   if (result.outcome === "failed" || !("visualEvidence" in result.report) ||
       dependencies.sealVisualEvidence === undefined || consent?.visualEvidence === undefined) return result;
   return { ...result, visualEvidence: dependencies.sealVisualEvidence({ runId: result.runId }, consent.visualEvidence.images) };
+}
+
+/** Cifra los registros junto al informe que publica lo observado, con el estado de cada control como resultado. */
+function sealedClarityEvidenceOf(
+  dependencies: PublicAuditV2BrowserProcessorDependencies,
+  result: PublicAuditProcessorResultV2,
+  consent: ObservedConsentStage | undefined,
+): PublicAuditProcessorResultV2 {
+  const seal = dependencies.sealClarityEvidence;
+  if (result.outcome === "failed" || seal === undefined || consent?.clarityEvidence === undefined) return result;
+  const controls = (result.report.score as { controls?: readonly { controlId: string; status: string }[] }).controls;
+  const sealed = (["P5", "P6", "P7"] as const).flatMap((controlId) => {
+    const published = controlId === "P5" ? "clarityBeforeChoice" : "beforeChoiceConnections";
+    const items = consent.clarityEvidence!.filter(({ control }) => (control ?? "P5") === controlId);
+    if (items.length === 0 || !(published in result.report)) return [];
+    const status = controls?.find((entry) => entry.controlId === controlId)?.status === "failed" ? "failed" : "not_evaluated";
+    return seal({ runId: result.runId, result: status }, items);
+  });
+  return sealed.length === 0 ? result : { ...result, clarityEvidence: sealed };
 }
 
 /**
@@ -482,6 +546,10 @@ type BrowserOutcome = {
   choiceReading?: PublicAuditV2ConsentChoiceReading;
   /** Qué se pulsó en la primera carga. */
   click?: PublicAuditV2ClickEvidence;
+  /** Proveedores que tras rechazar solo se vieron por un intento bloqueado: esperan confirmación. */
+  attemptedProviders?: readonly string[];
+  /** De ellos, los que en esa carga no tuvieron ninguna petición respondida. */
+  blockedProviders?: readonly string[];
 };
 
 /** Fases de navegador ya publicadas durante la observación. */
@@ -632,6 +700,9 @@ async function withBrowserObservation(
       capture: { ...measurement.capture, browser, browserAfterReject, ...liCapture }, progressCode: unverified ? "partial" : "completed",
       consentCode: unverified ? "partial" : "completed", lastObservedAt: afterReject.observedAt, rejectControlLocated: true, ...unverified, ...unmeasured,
       ...(unverified ? {} : choiceReading),
+      ...(unverified || dependencies.afterReject !== true || afterReject.cookielessAttemptedProviders === undefined
+        ? {} : { attemptedProviders: afterReject.cookielessAttemptedProviders,
+          blockedProviders: afterReject.cookielessBlockedProviders ?? [] }),
     };
   }
   // Con `afterReject` pedido, un estado no aplicado (o la ausencia de lectura) queda diagnosticado. No cambia el informe.
@@ -701,28 +772,70 @@ async function observeBrowser(
   return { observation };
 }
 
-/**
- * La segunda carga no aporta evidencia al informe: si falla, se publica que no se leyó y no hay concordancia. El fallo
- * queda descrito en `secondLoad`.
- */
-async function observeConsentChoice(
+/** Otra carga limpia con su propio clic; `undefined` si no se observó. */
+async function observeAfterRejectAgain(
   dependencies: PublicAuditV2BrowserProcessorDependencies,
   claim: PublicAuditProcessorClaimV2,
   signal: AbortSignal,
+): Promise<PublicAuditV2AfterReject | undefined> {
+  const attempt = await observeBrowser(dependencies, claim.targetUrl, signal, () => undefined, claim.jobId);
+  // Sin verificar la salida, la carga no confirma ni desmiente nada: cuenta como no leída, igual que en la primera.
+  return "observation" in attempt && attempt.observation.status === "observed" &&
+    attempt.observation.egressUnverified !== true ? attempt.observation.afterReject : undefined;
+}
+
+/**
+ * La segunda carga no aporta evidencia propia al informe: si falla, se publica que no se leyó y no hay concordancia. El
+ * fallo queda descrito en `secondLoad`.
+ */
+async function observeConsentChoice(
+  claim: PublicAuditProcessorClaimV2,
+  dependencies: PublicAuditV2BrowserProcessorDependencies,
   first: PublicAuditV2ConsentChoiceReading | undefined,
   policyStatesExclusion: boolean,
-  onSecondClick: (click: PublicAuditV2ClickEvidence) => void,
+  loadAgain: () => Promise<PublicAuditV2AfterReject | undefined>,
 ) {
   if (first === undefined) return undefined;
-  return repeatConsentChoice(first, async () => {
-    const attempt = await observeBrowser(dependencies, claim.targetUrl, signal, () => undefined, claim.jobId);
-    // Sin verificar la salida, la carga no confirma ni desmiente nada: cuenta como no leída, igual que en la primera.
-    const afterReject = "observation" in attempt && attempt.observation.status === "observed" &&
-      attempt.observation.egressUnverified !== true ? attempt.observation.afterReject : undefined;
-    const click = clickOf(afterReject);
-    if (click !== undefined) onSecondClick(click);
-    return afterReject;
-  }, claim.hostname, dependencies.catalog, policyStatesExclusion);
+  return repeatConsentChoice(first, loadAgain, claim.hostname, dependencies.catalog, policyStatesExclusion);
+}
+
+/**
+ * Suma a la transmisión tras rechazar los proveedores que la primera carga solo vio por un intento bloqueado y que otra
+ * carga con rechazo aplicado vuelve a ver, por intento o con respuesta. Sin esa concordancia no entran. Quedan marcados
+ * como intento (`attempted`) los que ninguna de las dos cargas llegó a enviar.
+ */
+function withConfirmedAttempts(
+  capture: PublicAuditBaselineCaptureInputV2,
+  attempted: readonly string[],
+  blocked: readonly string[],
+  second: PublicAuditV2AfterReject | undefined,
+): PublicAuditBaselineCaptureInputV2 {
+  const first = capture.browserAfterReject;
+  const measured = first?.identifierTransmission;
+  if (first === undefined || measured?.status !== "measured" || second?.status !== "applied" ||
+      second.cookielessIdentifier?.status !== "measured") return capture;
+  const seenAgain = new Set([
+    ...second.cookielessIdentifier.providers.map(({ providerId }) => providerId),
+    ...(second.cookielessAttemptedProviders ?? []),
+  ]);
+  const confirmed = attempted.filter((providerId) => seenAgain.has(providerId));
+  if (confirmed.length === 0) return capture;
+  const sentAgain = new Set([
+    ...second.cookielessIdentifier.providers.map(({ providerId }) => providerId),
+    ...(second.cookielessAttemptedProviders ?? [])
+      .filter((providerId) => !(second.cookielessBlockedProviders ?? []).includes(providerId)),
+  ]);
+  const providers = [...measured.providers, ...confirmed.map((providerId) => ({
+    providerId, proof: "stored" as const,
+    ...(blocked.includes(providerId) && !sentAgain.has(providerId) ? { attempted: true as const } : {}),
+  }))]
+    .sort((left, right) => (left.providerId < right.providerId ? -1 : 1));
+  return {
+    ...capture,
+    browserAfterReject: {
+      ...first, identifierTransmission: parsePublicAuditIdentifierTransmissionV1({ ...measured, providers }),
+    },
+  };
 }
 
 /** El botón pulsado en una carga: el rechazo aplicado o el sustituto aplicado. */

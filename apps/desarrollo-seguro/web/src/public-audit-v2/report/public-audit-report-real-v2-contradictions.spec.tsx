@@ -5,7 +5,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { publicAuditReportV2Fixture } from "./public-audit-report-test-fixture.js";
-import { PublicAuditReportFindingsSection } from "./public-audit-report-findings-section.js";
+import { ReportFindings } from "../test-support/report-findings.js";
 import { ConsentJourneyBlock } from "./blocks/consent-journey-block.js";
 import { buildConnectionSecurityModel } from "./blocks/connection-security-presenter.js";
 import { reportWithScoreV3 } from "./blocks/verdict-score-v3-fixtures.js";
@@ -18,7 +18,7 @@ afterEach(cleanup);
 
 describe("«Cómo se formó la nota» corresponde a la cifra mostrada", () => {
   it.each([100, null])("con scoreV3 (score %s) no explica la nota con las penalizaciones de la rúbrica V2", (score) => {
-    const { container } = render(<PublicAuditReportFindingsSection report={reportWithScoreV3({ score })} />);
+    const { container } = render(<ReportFindings report={reportWithScoreV3({ score })} />);
     expect(screen.queryByText("Cómo se formó la nota")).toBeNull();
     expect(container).not.toHaveTextContent(/Penalización por consecuencia/u);
   });

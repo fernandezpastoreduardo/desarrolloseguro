@@ -6,6 +6,8 @@ Identificadores: `rubricVersion` = `public-audit-rubric-v4`; nombre de la metodo
 
 Decisiones de la central (2026-12-25): se publica **encendida y sin bandera**; visto bueno = tabla antes/después de los 7 dominios autorizados y ensayo con contenedores.
 
+**Ampliado por el dictamen 49:** los informes nuevos son `public-audit-rubric-v5` («Metodología V4», controles P5 a P7 añadidos; specs `public-audit-v2-session-replay-request-evidence.md` y `public-audit-v2-before-choice-connections.md`). Lo que sigue describe la base común y los informes `public-audit-rubric-v4`, que se leen igual.
+
 Sustituye, **solo para informes nuevos**, a `public-audit-v2-scoring-dimensions.md`, `public-audit-v3-security-weights.md` y `public-audit-v4-partial-score.md`. Sus lectores se conservan: un informe ya publicado se lee igual que antes y no se recalcula (dictamen 40 P8). La auditoría clásica `/app/` no cambia.
 
 ## 1. Una sola cifra global
@@ -81,6 +83,7 @@ Estado de la dimensión, con *A* = controles aplicables (no «no aplica») y *E*
 3. **Cumplimiento legal**: evaluada solo si el consentimiento está resuelto (etapa «aplicable» o «no aplica»), *E* ≥ 2 **y** *E* ≥ 50 % de *A*. Un fallo acreditado **no** la puntúa sin esas tres condiciones (dictamen 40 P9 y 41 §6): el hallazgo se publica, su tope se aplica a la global y Legal queda «No evaluada».
    Que rechazar exija pagar deja «no evaluado» L2 (y P2–P4), no la dimensión: Cumplimiento legal sigue la regla general (decisión de la central, 2026-12-25; heraldo.es: L1 y L3 superados, 2 de 3, se puntúa). Punto de entrada de la oferta del primer paso (`mac/pago`): `publicAuditSingleScoreRejectionRequiresPaymentV1`.
 4. Si no, «no evaluada». Accesibilidad y Transparencia no tienen cifra en esta versión.
+5. **«Pagar o aceptar», solo `public-audit-rubric-v5`** (decisión del usuario, 2026-12-26). Si L2 lleva `consent_conditioned_to_paid_alternative`, el rechazo no se puede probar: los controles P2 a P4 sin evaluar no cuentan en *A* de Privacidad, y esta solo tiene cifra si hay algún control fallado (algo que restar, con evidencia guardada). Sin nada que restar, Privacidad queda sin nota. En ambos casos la global queda provisional y la web lo dice junto a las notas por partes (con nota, literal del dictamen 53, punto 12; sin nota, texto provisional PAGO-2). Los informes `public-audit-rubric-v4` ya publicados se leen como se calcularon.
 
 ## 4. Nota global
 
@@ -199,7 +202,7 @@ Antes = 262950e1 (cifra guardada / segunda cifra de pantalla). Después = 986fb9
 | talentoypersonas.com | 0 / 50 (tope) | 59 | Legal 0: L1 −50 con aviso visible y L2 −50, sin tope; C4, C5, R1 |
 | bigmat.es | 84 / 90 (provisional) | 90 (provisional) | Legal sin evaluar; rendimiento 85, seguridad 74 |
 | cubbe.es | 92 / 95 | 94 | Privacidad y Legal 100; C4, C5, R1 |
-| heraldo.es | sin nota (cargas discordantes) | 95 (provisional) | Pago para rechazar: L2 candidato sin resta; L1 y L3 superados; cobertura 55 |
+| heraldo.es | sin nota (cargas discordantes) | 95 (provisional) | Pago para rechazar: L2 candidato sin resta; L1 y L3 superados; cobertura 55. Con `public-audit-rubric-v5`, Privacidad se puntúa además con lo observado antes de elegir (§3, punto 5) |
 
 ## 11. Versión `public-audit-score-v4`: control L4 (lote 12; dictamen 47 y su corrección)
 

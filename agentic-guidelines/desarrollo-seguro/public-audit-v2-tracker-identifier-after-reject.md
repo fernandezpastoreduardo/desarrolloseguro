@@ -38,7 +38,7 @@ Código de hallazgo: `tracking_identifier_request_after_reject`. Un hallazgo por
 Una fila `third_party_request` cualifica cuando cumple todo lo siguiente:
 
 - Fase `rejected`, checkpoint `after_action`, rama `reject`.
-- `outcome === "completed"`. Una petición bloqueada, fallida o pendiente no se efectuó, así que no transmite ningún identificador y no cualifica. Sus filas siguen siendo evidencia del código de intento de la regla del paso 4.
+- `outcome === "completed"` o `"blocked"`. El intento que bloqueó el análisis cuenta (la página generó la petición); una fallida o pendiente no cualifica. Un proveedor cita sus filas completadas y, solo si no tiene ninguna, las bloqueadas. `hasIdentifierParam` mira solo la URL: el cuerpo no se inspecciona y el texto no afirma nada sobre él.
   Una redirección interna de Chromium por HSTS (307 con `non-authoritative-reason: HSTS`) no es una petición efectuada: la observación no la registra como fila, así que tampoco cualifica. Cuenta la petición `https` que la sustituye, si lleva identificador y tuvo respuesta real.
 - `hasIdentifierParam === true`.
 - `recognition` no nula, `origin: "curated"`, `providerId` no nulo y categoría `analytics`, `advertising`, `heatmap` o `social`.
@@ -84,7 +84,7 @@ Reglas de agrupación:
 
 1. Una petición `third_party_request` curada de analítica o publicidad, medida tras rechazar con `hasIdentifierParam: true`, produce un hallazgo candidato por proveedor, con `status: "candidate"`, certeza `possible`, sin `sourceRefs`, sin `legalBasisRefs` y sin consecuencia legal.
 2. Varias peticiones con identificador del mismo proveedor se citan en un único hallazgo, en orden de medición.
-3. No cualifican: `hasIdentifierParam: false`; resultado distinto de `completed` (bloqueada, fallida o pendiente); cookies y almacenamiento; ramas `accept_withdraw`; fase distinta de `rejected`; checkpoint distinto de `after_action`; origen `seed`; sin reconocimiento; categorías no necesarias; `google-tag-manager` y `matomo-cloud`.
+3. No cualifican: `hasIdentifierParam: false`; resultado `failed` o `pending`; cookies y almacenamiento; ramas `accept_withdraw`; fase distinta de `rejected`; checkpoint distinto de `after_action`; origen `seed`; sin reconocimiento; categorías no necesarias; `google-tag-manager` y `matomo-cloud`.
 4. Un proveedor con peticiones con y sin identificador produce este hallazgo con las filas con identificador y el del paso 4 con todas.
 5. Sin filas que cualifiquen, el resultado es vacío y el informe es idéntico al actual (regresión).
 6. El candidato no cambia la nota, no cambia el resumen y no aparece en «Normativa y procedimiento».
@@ -95,8 +95,9 @@ Reglas de agrupación:
 10a. Cada grupo que cuenta (clic publicitario, usuario o cliente, sesión) marca `true` con un valor no vacío: `?fbclid=1`, `?uid=abc`, `?sid=7`.
 10b. Los nombres ambiguos solos no marcan `true`: `?id=5`, `?vid=9` y `?cd=1` dan `false`. Combinados con un nombre que cuenta, sí: `?id=5&uid=7` da `true`.
 10c. Un nombre ambiguo con valor vacío no cambia el resultado de los demás parámetros: `?id=&uid=` da `false`.
-11. Una petición con identificador bloqueada, fallida o pendiente tras rechazar no produce este hallazgo. Si el proveedor solo tiene esas filas, no hay hallazgo con identificador (el del paso 4 sí puede existir, con código de intento).
+11. Una petición con identificador bloqueada tras rechazar produce este hallazgo si el proveedor no tiene ninguna completada; una fallida o pendiente no lo produce (el del paso 4 sí puede existir, con código de intento).
 12. Un proveedor con una petición con identificador completada y otra bloqueada cita solo la completada.
+13. Si todas las filas citadas son bloqueadas, el texto publicado dice que la web intentó transmitir y que el análisis bloqueó el envío (provisional, INT-2).
 
 ## Límites
 
