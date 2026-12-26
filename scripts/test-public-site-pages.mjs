@@ -52,7 +52,7 @@ assert.doesNotMatch(termsText, /provisional|borrador|pendiente de revisión|10 m
 const controllerName = privacyPolicy.match(/El responsable del tratamiento es ([^,<]+),/u)?.[1];
 assert.ok(controllerName, "the privacy policy names the controller");
 for (const literal of [
-  "DesarrolloSeguro.org puede generar un informe técnico y jurídico accesible mediante un enlace privado durante el plazo indicado en la política de privacidad. El informe describe observaciones realizadas en una fecha concreta y no constituye una certificación general, una garantía de seguridad ni una resolución administrativa.",
+  "DesarrolloSeguro.org puede generar un informe técnico y jurídico accesible mediante un enlace no indexado durante el plazo indicado en la política de privacidad. El informe describe observaciones realizadas en una fecha concreta y no constituye una certificación general, una garantía de seguridad ni una resolución administrativa.",
   "Para observar la web de forma comparable a una visita ordinaria, el análisis utiliza un navegador corriente. No resuelve captchas, no elude bloqueos ni cambia de identidad o dirección. Si el sitio impide la observación, se indica en el informe.",
   `El responsable de DesarrolloSeguro.org es ${controllerName}.`,
   "orientativo", "abusar", "sobrecargar", "eludir", "Rectificación",
@@ -60,6 +60,12 @@ for (const literal of [
 assert.match(terms, /href="mailto:contacto@desarrolloseguro\.org"/u, "terms of use give the contact address");
 assert.match(terms, /href="\/desarrollo-seguro\/politica-de-privacidad\.html"/u, "terms of use link the privacy policy");
 assert.doesNotMatch(termsText, /domicilio|Avenida|Zaragoza|\b\d{5}\b|jurisdicci|tribunales|legislación|\bley\b/iu, "terms of use give no postal address, law or jurisdiction");
+// Dictamen 53 §11 y decisión del usuario (26/12): el enlace del informe es público; nada lo presenta como privado.
+for (const literal of [
+  "accesible mediante un enlace no indexado durante el plazo indicado en la política de privacidad.",
+  "El informe es público: cualquier persona que tenga el enlace puede consultarlo y aparece en el historial de informes de su dominio.",
+]) assert.ok(termsText.includes(literal), `terms of use state: ${literal}`);
+assert.doesNotMatch(termsText, /enlace[^.]{0,20}privad|informe[^.]{0,60}(?:privad|confidencial|secreto)/iu, "terms of use never present a report as private");
 const styleSources = [
   "desarrollo-seguro/styles.scss",
   "apps/desarrollo-seguro/web/src/public-scan-portal/public-scan-portal.scss",
