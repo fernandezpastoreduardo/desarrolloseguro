@@ -1,8 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { isSafePostgresTestTarget, POSTGRES_TEST_OPT_IN } from "./postgres-test-safety.js";
+import { runRetentionSchedulerEntry } from "./retention-scheduler.js";
 
 const ADMIN_DATABASE_URL = process.env.DS_TEST_DATABASE_URL;
 const describePostgres = isSafePostgresTestTarget(ADMIN_DATABASE_URL, process.env[POSTGRES_TEST_OPT_IN])
@@ -16,6 +19,8 @@ const REPORT_WINDOW_DAYS = 90;
 const INACTIVITY_WINDOW_DAYS = 30;
 // Margen de un minuto: la función compara el corte con now() de la base y el reloj del cliente puede adelantarse.
 const BOUNDARY_MARGIN_MS = 60_000;
+// Una fila más de las que admite el aviso de un ciclo.
+const ROWS_OVER_NOTIFICATION_BOUND = 1_001;
 
 function runtimeUrl(): string {
   if (!ADMIN_DATABASE_URL) throw new Error("DS_TEST_DATABASE_URL_required");
@@ -192,6 +197,60 @@ describePostgres.sequential("public audit report retention with linked jobs Post
     expect(await reportExists(recentReportId)).toBe(true);
     expect(await reportExists(expiredReportId)).toBe(false);
     expect((await readJob(expiredJobId)).report_id).toBeNull();
+  });
+
+  it("completes a scheduler cycle that removes more than 1000 rows", async () => {
+    const hostname = await seedDomain();
+    await admin.query(
+      `INSERT INTO public.ds_public_audit_reports(id, hostname, status, completed_at, report_json)
+       SELECT seeded.id, $1, 'complete', now() - make_interval(days => $2),
+         jsonb_build_object(
+           'policyVersion', 'public-audit-published-report-v1',
+           'reportId', seeded.id::text,
+           'hostname', $1::text,
+           'profileVersion', 'public-audit-v1',
+           'status', 'complete',
+           'completedAt', to_jsonb(now() - make_interval(days => $2))
+         )
+       FROM (SELECT gen_random_uuid() AS id FROM generate_series(1, $3)) AS seeded`,
+      [hostname, EXPIRED_DAYS, ROWS_OVER_NOTIFICATION_BOUND],
+    );
+    const directory = mkdtempSync(join(tmpdir(), "ds-retention-bound-"));
+    const urlFile = join(directory, "database-url");
+    // Solo pasa la validación de configuración: la conexión real es la de la base de pruebas.
+    writeFileSync(urlFile, "postgresql://ds_retention:unused@development-security-database:5432/desarrollo_seguro");
+    const controller = new AbortController();
+    const stdout: string[] = [];
+    const stderr: string[] = [];
+    const record = (lines: string[]) => (line: string) => {
+      lines.push(line);
+      controller.abort();
+    };
+
+    try {
+      const exitCode = await runRetentionSchedulerEntry(
+        { DS_RETENTION_DATABASE_URL_FILE: urlFile },
+        {
+          signal: controller.signal,
+          stdout: record(stdout),
+          stderr: record(stderr),
+          createPool: () => ({ query: admin.query.bind(admin), end: async () => {} }),
+        },
+      );
+
+      expect(stderr).toEqual([]);
+      expect(exitCode).toBe(0);
+      expect(stdout.map((line) => JSON.parse(line))).toEqual([
+        expect.objectContaining({ category: "retention_cycle_completed", affectedCount: 1_000 }),
+      ]);
+      const remaining = await admin.query<{ count: number }>(
+        "SELECT count(*)::integer AS count FROM public.ds_public_audit_reports WHERE hostname = $1",
+        [hostname],
+      );
+      expect(remaining.rows[0]!.count).toBe(0);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   });
 
   it("applies migration 115 twice without overwriting a definition that already keeps reports", async () => {

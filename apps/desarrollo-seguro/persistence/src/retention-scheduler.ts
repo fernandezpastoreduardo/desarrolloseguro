@@ -10,6 +10,8 @@ export const RETENTION_WINDOW_MS = 90 * 24 * 60 * 60 * 1_000;
 export const PUBLIC_INACTIVITY_WINDOW_MS = 30 * 24 * 60 * 60 * 1_000;
 export const RETENTION_INTERVAL_MS = 24 * 60 * 60 * 1_000;
 const RETENTION_FAILURE = "retention_cycle_failed";
+// El aviso de un ciclo admite hasta 1000 filas; más filas no son un fallo del planificador.
+const MAX_REPORTED_ROWS = 1_000;
 const RETENTION_RESULT_INVALID = "report_retention_result_invalid";
 const RETENTION_CONFIGURATION_INVALID = "retention_configuration_invalid";
 const RETENTION_DATABASE_URL_FILE = "DS_RETENTION_DATABASE_URL_FILE";
@@ -225,7 +227,7 @@ export async function runRetentionScheduler(
     if (failed) {
       options.onError?.(RETENTION_FAILURE);
     } else {
-      options.onSuccess?.("retention_cycle_completed", affectedCount);
+      options.onSuccess?.("retention_cycle_completed", Math.min(affectedCount, MAX_REPORTED_ROWS));
     }
     if (options.signal.aborted) return;
     await waitForNextCycle(intervalMs, options.signal);

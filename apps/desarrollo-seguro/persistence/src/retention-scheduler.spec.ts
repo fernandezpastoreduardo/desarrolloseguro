@@ -322,3 +322,14 @@ describe("stale domain purge", () => {
     await expect(runStaleDomainPurge({ query: vi.fn().mockResolvedValue({ rows: [{ deleted_rows: "x" }] }) })).rejects.toThrow();
   });
 });
+
+describe("retention cycle notification bound", () => {
+  it("keeps running when a cycle affects more rows than a notification may report", async () => {
+    const { runRetentionScheduler } = await import("./retention-scheduler.js");
+    const controller = new AbortController();
+    const onSuccess = vi.fn(() => controller.abort());
+    const query = vi.fn().mockResolvedValue({ rows: [{ deleted_rows: 400, cleared_rows: 400 }] });
+    await runRetentionScheduler({ query }, { signal: controller.signal, onSuccess });
+    expect(onSuccess).toHaveBeenCalledWith("retention_cycle_completed", 1_000);
+  });
+});
