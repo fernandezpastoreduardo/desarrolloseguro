@@ -716,8 +716,9 @@ async function observeConsentChoice(
   if (first === undefined) return undefined;
   return repeatConsentChoice(first, async () => {
     const attempt = await observeBrowser(dependencies, claim.targetUrl, signal, () => undefined, claim.jobId);
-    const afterReject = "observation" in attempt && attempt.observation.status === "observed"
-      ? attempt.observation.afterReject : undefined;
+    // Sin verificar la salida, la carga no confirma ni desmiente nada: cuenta como no leída, igual que en la primera.
+    const afterReject = "observation" in attempt && attempt.observation.status === "observed" &&
+      attempt.observation.egressUnverified !== true ? attempt.observation.afterReject : undefined;
     const click = clickOf(afterReject);
     if (click !== undefined) onSecondClick(click);
     return afterReject;

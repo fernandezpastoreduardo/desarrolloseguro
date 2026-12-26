@@ -77,7 +77,7 @@ describe("aviso de consentimiento visible al entrar (frases llanas)", () => {
       expect.stringContaining("Al entrar se veía un aviso con las opciones aceptar, configurar y pagar."),
       "Los botones del primer paso decían: «Pagar y rechazar», «Aceptar todas», «Configurar».",
       "El aviso o gestor de consentimiento declaraba 889 socios.",
-      "El aviso mostraba una alternativa de pago para rechazar en el primer paso.",
+      "En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo comprobar el comportamiento posterior.",
       "No vimos cookies de seguimiento al entrar.",
     ]);
     const { container } = render(<ConsentJourneyBlock report={reportWith({ ...base, options: ["accept", "configure", "pay"], buttons: [{ option: "pay", label: "Pagar y rechazar" }, { option: "accept", label: "Aceptar todas" }, { option: "configure", label: "Configurar" }], declaredPartners: 889 })} />);
@@ -90,7 +90,7 @@ describe("aviso de consentimiento visible al entrar (frases llanas)", () => {
     expect(withReject.sentences.join(" ")).not.toContain("alternativa de pago");
     const unseen = buildConsentNoticeModel(reportWith({ ...base, options: ["accept", "configure", "pay"] }))!;
     expect(unseen.sentences.join(" ")).not.toContain("finalidad por finalidad");
-    expect(unseen.sentences).toContain("El aviso mostraba una alternativa de pago para rechazar en el primer paso.");
+    expect(unseen.sentences).toContain("En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo comprobar el comportamiento posterior.");
   });
 });
 
@@ -98,7 +98,7 @@ describe("rechazar solo pagando", () => {
   it("dice que no se probó el rechazo por exigir pago, no que faltara la opción", () => {
     const code = "consent_reject_option_not_located";
     const paid = { ...publicAuditReportV2Fixture("complete"), consentNotice: { ...base, options: ["accept", "configure", "pay"] } };
-    expect(getReportLimitationLabel(paid as never, code)).toContain("rechazar exige pagar");
+    expect(getReportLimitationLabel(paid as never, code)).toBe("En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo comprobar el comportamiento posterior.");
     expect(getReportLimitationLabel(publicAuditReportV2Fixture("complete"), code)).toBe(getLimitationLabel(code));
   });
 });

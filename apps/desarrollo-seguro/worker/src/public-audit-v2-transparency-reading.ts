@@ -1,8 +1,7 @@
 /**
  * Medición de Transparencia (spec public-audit-v2-transparency.md): función pura sobre lo leído en la carga previa a
  * elegir. La salida es el contrato cerrado de core: estados, clics y recuentos. La copia de la lista de proveedores que
- * cargó el sitio, los nombres de los socios y la cadena TC entran aquí y no salen (decisión 20). De los textos del sitio
- * solo salen códigos de datos declarados y su cita acotada.
+ * cargó el sitio, los nombres de los socios y la cadena TC entran aquí y no salen (decisión 20).
  *
  * Una ausencia solo se afirma con la carga completa; lo que esta versión no sabe observar queda `not_measured`.
  */
@@ -19,7 +18,7 @@ import {
 } from "@desarrolloseguro/core";
 import type { PublicAuditV2ConsentControlNode } from "./public-audit-v2-consent-control-candidates.js";
 import { analyzePublicAuditV2ConsentControls } from "./public-audit-v2-consent-control-detector.js";
-import { readPublicAuditV2DeclaredData } from "./public-audit-v2-transparency-declared.js";
+import { publicAuditV2NoticeControlsAllClassified } from "./public-audit-v2-notice-probe-options.js";
 import type { PublicAuditV2PrivacyProbe } from "./public-audit-v2-transparency-privacy.js";
 import type { PublicAuditV2TransparencyProbeInput } from "./public-audit-v2-transparency-probes.js";
 import { firstLayerOptions, readPublicAuditV2FirstLayerOffer } from "./public-audit-v2-first-layer-offer.js";
@@ -47,12 +46,6 @@ export type PublicAuditV2TransparencyPageFacts = {
   tcfPresent: boolean | null;
   /** Algún texto visible habla de una cifra o de «nuestros» socios o proveedores. `null`: no se pudo leer. */
   partnersMentioned: boolean | null;
-  /** Texto del aviso o muro. `null`: no se pudo leer. */
-  noticeText: string | null;
-  /** Texto del panel de preferencias, abierto en una carga aparte. `null`: no se abrió. */
-  panelText: string | null;
-  /** Textos de cookies del mismo sitio que enlaza el aviso. */
-  linkedTexts: readonly string[];
 };
 
 type Signal = PublicAuditTransparencySignalV1;
@@ -133,9 +126,6 @@ export function readPublicAuditV2Transparency(facts: PublicAuditV2TransparencyPa
     observedAt: facts.observedAt,
     signals: PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map((code) => found[code] ?? { code, state: "not_measured" }),
     declaration,
-    ...(facts.noticeText && options.includes("accept") ? { declaredData: readPublicAuditV2DeclaredData({
-      notice: [facts.noticeText], panel: facts.panelText ? [facts.panelText] : [], linked_text: facts.linkedTexts,
-    }) } : {}),
   };
 }
 
@@ -162,10 +152,8 @@ export function publicAuditV2TransparencyControls(
 export function markPublicAuditV2TransparencyWithoutMechanism(
   measurement: PublicAuditTransparencyMeasurementV1,
 ): PublicAuditTransparencyMeasurementV1 {
-  const rest = { ...measurement };
-  delete rest.declaredData;
   return {
-    ...rest,
+    ...measurement,
     signals: measurement.signals.map((signal) => /^TR-(A3|A4|B|C)/u.test(signal.code)
       ? { code: signal.code, state: "not_applicable" }
       : signal),
@@ -207,6 +195,9 @@ function firstLayerRejection({ controlNodes, pageComplete, rejectWordingVisible 
   if (classes.includes("reject")) return { code: "TR-B1", state: "not_detected" };
   if (!classes.includes("configure") || classes.includes("save_preferences") || contextlessConsentControls > 0 ||
       rejectWordingVisible !== false) return null;
+  // Un control que no sabemos qué hace puede ser el rechazo («Disagree», «No, gracias»): no se afirma que falte.
+  const texts = controlNodes.filter((node) => node.consentContainer === true).map((node) => node.text ?? "");
+  if (!publicAuditV2NoticeControlsAllClassified(texts.filter((text) => text !== ""))) return null;
   return { code: "TR-B1", state: "detected", clicks: { accept: 1, reject: null, rejectOnFirstLayer: false } };
 }
 
