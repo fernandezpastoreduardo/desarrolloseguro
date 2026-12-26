@@ -104,7 +104,7 @@ type Report = {
 /** Ejecuta el procesador con una lectura por cada carga que pide el paso posterior y valida como el bucle del worker. */
 async function run(
   loads: (PublicAuditV2AfterReject | Error)[], options: ("accept" | "reject" | "configure")[] = ["accept", "configure"],
-  rejection = "technical_only", policyStatesExclusion = false,
+  rejection = "technical_only", policyStatesExclusion = false, unverifiedLoad: number | null = null,
 ) {
   let next = 0;
   const observe = vi.fn(async (_url: string, _signal: AbortSignal, requested?: PublicAuditV2BrowserObserveOptions) => {
@@ -112,7 +112,9 @@ async function run(
     const load = loads[next++];
     if (load === undefined) throw new Error("unexpected_extra_load");
     if (load instanceof Error) throw load;
-    return observed(load, options, rejection);
+    const observation = observed(load, options, rejection);
+    return next - 1 === unverifiedLoad
+      ? { ...observation, pageLoad: "incomplete" as const, egressUnverified: true as const } : observation;
   });
   let tick = Date.parse("2026-12-16T10:00:00.000Z");
   const processor = createPublicAuditV2BrowserProcessor({
@@ -294,5 +296,22 @@ describe("REJ2: segunda carga solo con persistencia de rastreo", () => {
       expect(l4.deduction).toBe(25);
       expect(report.consentChoice).toMatchObject({ excludedScope: "all_by_policy" });
     });
+  });
+});
+
+describe("segunda carga sin verificar la salida", () => {
+  it("no confirma el rechazo de la primera", async () => {
+    const { report } = await run(
+      [reading([tracker]), reading([tracker])], ["accept", "reject"], "clear", false, 1);
+    expect(report.consentChoice).toMatchObject({ choice: "reject", secondLoad: "not_read" });
+    expect(report.score.consentInputs.concordantRejections).toBe(1);
+    expect(report.score.appliedCap).toBeNull();
+  });
+
+  it("no hace restar a L4", async () => {
+    const changes = { exclusionsExplained: "no" as const };
+    const { l4 } = await run(
+      [equivalent([tracker], changes), equivalent([tracker], changes)], undefined, "technical_only", false, 1);
+    expect(l4).toEqual({ controlId: "L4", status: "not_evaluated", deduction: 0, observation: "substitute_inconclusive" });
   });
 });

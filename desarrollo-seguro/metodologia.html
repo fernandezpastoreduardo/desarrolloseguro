@@ -41,6 +41,17 @@
         <span class="content-callout__icon" aria-hidden="true">i</span>
         <div><h2>Cómo leer la puntuación de Legalidad</h2><p>Es una valoración propia de Desarrollo Seguro y resume solo criterios con evidencia disponible. No convierte la ausencia de datos en una señal positiva ni constituye una certificación o garantía general.</p></div>
       </aside>
+      <div class="content-intro" id="valores-aceptados-de-cabeceras" data-reveal>
+        <h2>Valores que aceptamos en dos cabeceras de seguridad.</h2>
+        <p>Es el criterio de este análisis. Una cabecera presente con otro valor consta como existente, pero no suficiente.</p>
+        <table>
+          <thead><tr><th scope="col">Cabecera</th><th scope="col">Valores aceptados</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Strict-Transport-Security</th><td>Una sola cabecera, con una sola directiva <code>max-age</code> de <code>15768000</code> segundos o más.</td></tr>
+            <tr><th scope="row">Referrer-Policy</th><td>Todos los valores enviados deben estar en esta lista: <code>no-referrer</code>, <code>same-origin</code>, <code>strict-origin</code>, <code>strict-origin-when-cross-origin</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
       <div class="content-intro" id="si-un-informe-es-erroneo" data-reveal>
         <svg class="content-pict" viewBox="0 0 112 72" aria-hidden="true" focusable="false"><rect class="content-pict__surface" x="10" y="14" width="92" height="44" rx="6"/><path class="content-pict__line" d="M24 30h64M24 40h36"/><circle class="content-pict__node" cx="84" cy="44" r="7"/></svg>
         <p class="content-intro__ordinal">04 / SI UN INFORME ES ERRÓNEO</p>

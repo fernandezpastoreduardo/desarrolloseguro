@@ -9,7 +9,10 @@ import {
   PUBLISHED_CONSENT_NOTICE_CLICKABLE_SUBSTITUTES_V2,
   PUBLISHED_CONSENT_NOTICE_SUBSTITUTES_V2,
 } from "@desarrolloseguro/core/public-audit-published-consent-notice-v2";
-import { PUBLIC_AUDIT_V2_INFORMATIONAL_CONTROL_NAMES } from "./public-audit-v2-consent-control-vocabulary.js";
+import {
+  PUBLIC_AUDIT_V2_INFORMATIONAL_CONTROL_NAMES,
+  PUBLIC_AUDIT_V2_SAVE_PREFERENCES_CONTROL_NAMES,
+} from "./public-audit-v2-consent-control-vocabulary.js";
 import { normalizePublicAuditV2ConsentControlName as normalized } from "./public-audit-v2-consent-control-normalize.js";
 import { normalizePublicAuditV2ControlName as comparable } from "./public-audit-v2-consent-reject-normalize.js";
 import type { NoticeProbeFirstLayer, NoticeProbeOption } from "./public-audit-v2-notice-probe-types.js";
@@ -33,8 +36,39 @@ const rankOf = (name: string): number => {
   return rank < 0 ? CLICKABLE_ORDER.length : rank;
 };
 const INFORMATIONAL = namesOf(PUBLIC_AUDIT_V2_INFORMATIONAL_CONTROL_NAMES);
-/** Textos que parecen un rechazo sin estar en las listas: dudosos, nunca un fallo. */
-const REJECTION_LIKE = /(rechaz|deneg|reject|declin|refus|\bdeny\b|sin aceptar|without accept|no acept|\bsolo\b|\bonly\b)/u;
+/** Clases del detector que consta que no rechazan. */
+const NOT_A_REJECTION: ReadonlySet<string> = new Set(["accept", "configure", "informational", "dismiss", "ambiguous"]);
+/** «Guardar selección» puede ser el rechazo (casillas sin marcar), aunque el detector lo dé por ambiguo. */
+const SAVE_SELECTION = namesOf(PUBLIC_AUDIT_V2_SAVE_PREFERENCES_CONTROL_NAMES);
+const PAY_ONLY_CONTROL = /\b(suscr[ií]b\w*|pagar|pago|hazte (socio|premium)|subscribe|pay)\b/iu;
+/**
+ * Enlaces y botones informativos habituales de un aviso, en la forma de `normalized` (sin acentos ni artículos). Solo
+ * coincide el nombre completo. No entran «aquí» ni nada que pueda llevar al rechazo.
+ */
+const INFORMATION_LINK = new RegExp("^(?:(?:ver|leer|consultar|read|view|see|show) )?(?:(?:nuestra|nuestros|our) )?(?:" + [
+  "(?:politica|aviso) (?:de )?(?:cookies|privacidad|proteccion de datos)", "aviso legal", "politica de galetes",
+  "politica de privacitat", "avis legal", "(?:cookie|privacy) (?:policy|notice)", "legal notice", "cookie politika",
+  "pribatutasun politika", "politique de (?:cookies|confidentialite)", "politica de privacidade",
+  "mas (?:informacion|info|detalles|opciones)", "informacion", "saber mas", "leer mas", "detalles", "preferencias",
+  "finalidades", "mes informacio", "informazio gehiago", "en savoir plus", "saiba mais", "mais informacoes",
+  "(?:more|further) (?:information|info|details|options)", "learn more", "read more", "details", "purposes",
+  "(?:(?:\\d+ )?(?:socios|proveedores|partners|vendors))", "lista de (?:socios|proveedores)", "vendor list",
+].join("|") + ")$", "u");
+/** Aspa de cierre y selector de idioma. */
+const NEUTRAL_MARKS: ReadonlySet<string> = new Set(["x", "×", "✕", "✖", "es", "en", "ca", "gl", "eu", "fr", "pt", "de", "it"]);
+
+/** `true` si consta que ese control no rechaza. Cualquier otro puede ser un rechazo que no reconocemos. */
+function isKnownNotToReject(text: string): boolean {
+  const [kind] = analyzePublicAuditV2ConsentControls([{ role: "button", text, consentContainer: true }]).classes;
+  const name = normalized(text);
+  if (kind !== undefined) return NOT_A_REJECTION.has(kind) && !SAVE_SELECTION.has(name);
+  return PAY_ONLY_CONTROL.test(text) || INFORMATION_LINK.test(name) || NEUTRAL_MARKS.has(name);
+}
+
+/** `true` si no queda ningún control sin clasificar: solo entonces se puede afirmar que no hay rechazo a la vista. */
+export function publicAuditV2NoticeControlsAllClassified(controlTexts: readonly string[]): boolean {
+  return controlTexts.every(isKnownNotToReject);
+}
 
 /** Parece un sustituto sin estar en la lista (otro idioma u otra redacción): dudoso, nunca un fallo. */
 const SUBSTITUTE_LIKE = /^(?:(?:aceptar|permitir|usar|solo|solamente|unicamente|accept|allow|use|only|nur|uniquement|apenas|nomes|so|soilik)\b.*\b(?:necesari|necess|esencia|essencia|essential|funcional|functional|tecnic|technical|notwendig|erforderlich|required|beharrezko|funtsezko)|(?:necessary|essential|required)\b.*\bonly$|(?:beharrezko|funtsezko).*\b(?:soilik|bakarrik)$)/u;
@@ -55,8 +89,8 @@ export function noticeFirstLayerOf(
     : substitute !== undefined ? substitute
       : names.some((name) => SUBSTITUTE_LIKE.test(name)) ? { rejection: "unclear" as const }
         : reading.rejectDomId ? { rejection: "clear" as const }
-          : names.some((name) => REJECTION_LIKE.test(name)) ? { rejection: "unclear" as const }
-            : { rejection: "none" as const };
+          : publicAuditV2NoticeControlsAllClassified(controlTexts) ? { rejection: "none" as const }
+            : { rejection: "unclear" as const };
   return {
     readComplete: reading.readComplete,
     ...rejection,

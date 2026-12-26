@@ -166,14 +166,14 @@ type CdpAxNode = { backendDOMNodeId?: number; ignored?: boolean; name?: CdpAxVal
 export async function readSnapshot(page: Page, cdp: CDPSession): Promise<AccessibilityPageSnapshotV1> {
   await cdp.send("DOM.enable");
   await cdp.send("Accessibility.enable");
-  await page.evaluate(UNBLOCK_NOTICE_EXPRESSION);
+  const noticeObserved = (await page.evaluate(UNBLOCK_NOTICE_EXPRESSION) as number) > 0;
   let lastError: unknown;
   for (let attempt = 0; attempt < DOM_READ_ATTEMPTS; attempt += 1) {
     const raw = (await page.evaluate(READ_PAGE_EXPRESSION)) as RawSnapshot;
     if (raw.elements.length > MAX_ELEMENTS_PER_LOAD) throw new Error("accessibility_too_many_elements");
     try {
       const backendIds = await candidateBackendIds(cdp, raw.elements);
-      return snapshotOf(raw, backendIds, await accessibleNamesByBackendId(cdp));
+      return snapshotOf(raw, backendIds, await accessibleNamesByBackendId(cdp), noticeObserved);
     } catch (error) {
       if (!isDomMismatch(error)) throw error;
       lastError = error;
@@ -190,6 +190,7 @@ export function snapshotOf(
   raw: RawSnapshot,
   backendIds: readonly number[],
   names: Map<number, CdpAxNode>,
+  noticeObserved = false,
 ): AccessibilityPageSnapshotV1 {
   const elements: PublicAuditAccessibilityElementV1[] = raw.elements.map((element, position) => {
     const backendId = backendIds[position];
@@ -217,6 +218,7 @@ export function snapshotOf(
     title: raw.title,
     elements,
     ...(needing > 0 && exposed / needing < TREE_COVERAGE_MIN ? { treeUnavailable: true } : {}),
+    ...(noticeObserved ? { noticeObserved: true } : {}),
   };
 }
 
@@ -288,6 +290,8 @@ function isExcludedFromAccessibilityTree(tag: string, ax: CdpAxNode | undefined)
  * navegador lo saca del árbol de accesibilidad. Sin pulsar nada del aviso, el `<dialog>` modal pasa a no modal
  * (`close()` y `show()`) y se retiran `inert` y `aria-hidden` de los contenedores hermanos de su rama. El contexto se cierra
  * al terminar la carga: nada de esto alcanza a las cookies, al consentimiento ni al rendimiento medidos en otras etapas.
+ * Devuelve cuántos de esos diálogos se veían y hablaban de cookies, consentimiento o privacidad: sin ninguno no consta que
+ * un aviso cubriera la página.
  */
 const UNBLOCK_NOTICE_EXPRESSION = `(() => {
   const dialogs = Array.from(document.querySelectorAll("dialog[open], [role=dialog][aria-modal=true], [role=alertdialog]"));
@@ -301,7 +305,8 @@ const UNBLOCK_NOTICE_EXPRESSION = `(() => {
       }
     }
   }
-  return dialogs.length;
+  return dialogs.filter((dialog) => dialog.getClientRects().length > 0 && getComputedStyle(dialog).visibility !== "hidden" &&
+    /cookie|consent|privacidad|privacy/i.test(dialog.textContent + " " + dialog.id + " " + dialog.className)).length;
 })()`;
 
 const ATTRIBUTE_NAME_SOURCES: ReadonlySet<string> = new Set(["alt", "aria-label", "aria-labelledby", "title", "placeholder"]);

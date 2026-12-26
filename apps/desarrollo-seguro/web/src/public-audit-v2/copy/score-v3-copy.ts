@@ -64,6 +64,11 @@ export function scoreCoverageSentence(resolved: number, total: number): string {
   return `${resolved} de ${total} comprobaciones resueltas.`;
 }
 
+/** Cobertura de la nota global (dictamen 53, 18): esas comprobaciones son las que puntúan. */
+export function scoringCoverageSentence(resolved: number, total: number): string {
+  return `${resolved} de ${total} comprobaciones que puntúan resueltas.`;
+}
+
 export type ScoreCapValue = 39 | 50;
 
 export function isScoreCapValue(value: number): value is ScoreCapValue {

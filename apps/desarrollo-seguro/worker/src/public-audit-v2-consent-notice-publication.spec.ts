@@ -206,3 +206,12 @@ describe("carga sin verificar o incompleta: tampoco se afirma que la primera cap
     expect(run(incomplete(layer("clear")()), layer("clear")())?.firstLayer?.readComplete).toBe(true);
   });
 });
+describe("«rechazar» visto en una sola carga", () => {
+  const layer = (options: ("accept" | "reject")[]) =>
+    load(probe({ options, firstLayer: { readComplete: true, rejection: "none", acknowledgeOnly: false } }), [GA]);
+
+  it("la primera capa no afirma que no haya rechazo", () => {
+    expect(run(layer(["accept", "reject"]), layer(["accept"]))?.firstLayer?.rejection).toBe("unclear");
+    expect(run(layer(["accept"]), layer(["accept", "reject"]))?.firstLayer?.rejection).toBe("unclear");
+  });
+});
