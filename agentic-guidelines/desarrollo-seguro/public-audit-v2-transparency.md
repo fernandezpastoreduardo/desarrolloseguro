@@ -351,3 +351,7 @@ Ninguna bloquea la versión 1. Quedan para más adelante:
 
 1. Umbral de socios: pendiente de datos (decisión 14).
 2. Publicar nombres de socios exigiría una decisión nueva (decisiones 13 y 16).
+
+## Tarjeta en «Notas por partes» (2026-12-26, petición del usuario)
+
+Con `transparencyMeasurement` en el informe, la fila «Transparencia» no lleva anillo ni cifra y su borde es continuo. El estado visible es «No puntúa en esta versión» (NP-1) y debajo: «Detalle en su apartado» si hay nota en su bloque (NP-7), «No se pudo comprobar lo suficiente» si no la hay (NP-8) o «No aplica». Sin medición en el informe, la fila conserva «Previsto». No cambian notas, estados ni informes publicados. Textos provisionales en `textos-a-comprobar-por-el-abogado.md`.

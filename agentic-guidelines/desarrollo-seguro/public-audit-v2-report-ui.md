@@ -292,6 +292,8 @@ Dos vistas separadas, cada una con su `h1` y su URL:
 
 La ruta concreta del historial vacío se fija en la lámina UI-0; las rutas con `audit-host`, `audit-report` y `audit-job` no cambian de significado.
 
+**Accesibilidad de `/app/v2/`** (`e2e/public-audit-v2-touch-and-names.spec.ts`): en el móvil, los enlaces y desplegables sueltos (pie, salidas de error, fuentes de los umbrales, frase del sitio) miden al menos 44 px; los enlaces dentro de una frase quedan en línea. El nombre accesible de un enlace a una fuente empieza por su texto visible («Abrir fuente: <título>, enlace externo»). Si la solicitud de análisis falla, el foco vuelve al campo del dominio.
+
 ## 7. Criterio de maquetación para datos futuros
 
 Cualquier dato nuevo del informe se formatea así, sin rediseñar:

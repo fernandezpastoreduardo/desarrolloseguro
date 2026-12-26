@@ -495,3 +495,18 @@ Provisionales, sin comprobar.
 
 - INF6-4: en los literales de los dictámenes 39, 44 y 52 que dicen «Rechazar», el informe escribe entre las comillas el
   texto del botón que se pulsó (por ejemplo «Rechazar no esenciales»). ¿Se aprueba esa sustitución?
+
+## Informe V2: tarjetas que no puntúan en «Notas por partes» (NOPUNTUA, 2026-12-26)
+
+| Id | Dónde se ve | Literal provisional | Estado |
+|---|---|---|---|
+| NP-1 | Estado de las filas «Accesibilidad» y «Transparencia» cuando el informe las midió | «No puntúa en esta versión» | Provisional; sustituye a «Medida» (ACC-1) y, en estas dos filas, a «No evaluada». |
+| NP-2 | Accesibilidad, con incidencias confirmadas | «Incidencias en {K} de {N} comprobaciones» (singular: «Incidencia en la única comprobación hecha») | Provisional. |
+| NP-3 | Accesibilidad, sin incidencias publicadas | «Sin incidencias publicadas en {N} comprobaciones» (singular: «… en 1 comprobación») | Provisional. |
+| NP-4 | Accesibilidad, debajo de NP-2 o NP-3 si quedó algo sin evaluar | «Alguna comprobación quedó sin hacer» | Provisional. |
+| NP-5 | Accesibilidad, ninguna comprobación evaluada | «No se pudo comprobar» | Provisional. |
+| NP-6 | Fila sin nada que comprobar | «No aplica» | Reutiliza DS-3. |
+| NP-7 | Transparencia con nota en su apartado | «Detalle en su apartado» | Provisional. |
+| NP-8 | Transparencia sin nota por falta de medición | «No se pudo comprobar lo suficiente» | Provisional. |
+
+- NP-7 con la sección «Incompleto» (alguna señal sin medir) va seguido del literal de NP-4.

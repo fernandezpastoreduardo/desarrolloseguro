@@ -79,6 +79,22 @@
     border-style: solid;
   }
 
+  // De peso cero con medición: no está a medias, así que borde continuo y sin anillo.
+  &__item[data-unscored] {
+    border-style: solid;
+
+    .ds-dimension-summary__state {
+      color: var(--ds-text);
+      font-weight: 600;
+    }
+  }
+
+  &__result {
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note;
+    overflow-wrap: anywhere;
+  }
+
   &__name {
     color: var(--ds-text);
     font-weight: 600;

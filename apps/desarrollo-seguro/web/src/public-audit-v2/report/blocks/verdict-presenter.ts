@@ -1,6 +1,7 @@
 import { countNotEvaluatedControls, selectDimensionMissingReasons } from "./dimension-missing-presenter.js";
 import { CURRENT_PUBLIC_AUDIT_RUBRIC_VERSION } from "./current-rubric.js";
 import { resolveTransparencyCardState } from "./transparency-presenter.js";
+import { selectAccessibilityCardResult, selectTransparencyCardResult } from "./unscored-card-result.js";
 import { resolvePublicAuditFindingCopyV1, resolvePublicAuditSummaryCopyV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
 import { NO_SCORE_COVERAGE_TEXT } from "@desarrolloseguro/core/public-audit-rubric-v4-copy";
 import type { PublicAuditPublishedScoreV4V2 } from "@desarrolloseguro/core/public-audit-published-score-v4-v2";
@@ -85,9 +86,11 @@ export type VerdictModel = {
   readonly rubricNotice: string | null;
   /** Tarjeta «Seguridad»; `null` si el informe no la trae o la cifra global está oculta. */
   readonly security: SecurityCardState | null;
-  /** Tarjeta «Accesibilidad» (ACC1): «Medida» o «No evaluada»; `undefined` sin mediciones en el informe (fila estática). */
+  /** Tarjeta «Accesibilidad» (ACC1); `undefined` sin mediciones en el informe (fila estática). */
   readonly accessibility: AccessibilityCardState | undefined;
   readonly transparency: AccessibilityCardState | undefined;
+  /** Qué salió en las filas de peso cero, para su tarjeta. */
+  readonly unscoredResults: Readonly<Partial<Record<"accessibility" | "transparency", readonly string[]>>>;
 };
 
 function selectDestination(report: PublicAuditReport): VerdictModel["destination"] {
@@ -295,6 +298,17 @@ function selectUnmeasuredCount(report: PublicAuditReport): number | null {
   return elsewhere ? null : 0;
 }
 
+/** Las dos filas de peso cero: su estado y las líneas que acompañan a «No puntúa en esta versión». */
+function selectUnscoredCards(report: PublicAuditReport): Pick<VerdictModel, "accessibility" | "transparency" | "unscoredResults"> {
+  const rows = "accessibilityMeasurements" in report ? report.accessibilityMeasurements : undefined;
+  const transparency = resolveTransparencyCardState(report);
+  return {
+    accessibility: resolveAccessibilityCardState(rows),
+    transparency,
+    unscoredResults: { accessibility: selectAccessibilityCardResult(rows), transparency: selectTransparencyCardResult(transparency) },
+  };
+}
+
 /** Presentador puro de la cabecera y el veredicto: todo sale del DTO publicado, nada se inventa. */
 export function selectVerdict(report: PublicAuditReport): VerdictModel {
   const modelAdvisories = "modelAdvisories" in report ? report.modelAdvisories.length : 0;
@@ -343,8 +357,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     missingReasons: selectDimensionMissingReasons(selectSingleScore(report)),
     rubricNotice: inconclusive ? null : selectRubricNotice(report),
     security: provisionalHttpNoteApplies ? null : resolveSecurityCardState(report),
-    accessibility: resolveAccessibilityCardState("accessibilityMeasurements" in report ? report.accessibilityMeasurements : undefined),
-    transparency: resolveTransparencyCardState(report),
+    ...selectUnscoredCards(report),
     keyPoints: provisionalHttpNoteApplies ? null : selectPresentedKeyPoints(presented, inconclusive),
   };
 }
