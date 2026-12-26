@@ -47,6 +47,8 @@ export type PublicAuditV2BrowserRunInput = {
   consentStage?: true;
   /** Pide los recortes de la primera capa de una carga sin aviso. Solo con `consentStage`: el worker tiene clave. */
   visualEvidence?: true;
+  /** Pide el registro de los envíos abortados a Clarity. Solo con `consentStage`: el worker tiene clave. */
+  clarityEvidence?: true;
   /** Pide la medición de Transparencia antes de elegir. Ausente equivale a false. */
   transparency?: true;
   /**
@@ -101,6 +103,7 @@ export type PublicAuditV2BrowserRunExpectation = {
   /** Debe coincidir con la entrada: si es true, la observación observada debe traer `consentStageCapture`. Por defecto false. */
   consentStage?: boolean;
   visualEvidence?: boolean;
+  clarityEvidence?: boolean;
   /** Debe coincidir con la entrada: si es true, la observación observada debe traer `transparency`. Por defecto false. */
   transparency?: boolean;
 };
@@ -150,7 +153,7 @@ export class PublicAuditV2BrowserContractError extends Error {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const INPUT_KEYS = ["protocolVersion", "requestId", "targetUrl", "budget"] as const;
 /** Campos opcionales de la entrada. Cualquier otra clave se rechaza. */
-const INPUT_OPTIONAL_KEYS = ["afterReject", "cookieless", "legitimateInterestOptions", "consentStage", "visualEvidence", "transparency", "performance", "accessibility", "jobId"] as const;
+const INPUT_OPTIONAL_KEYS = ["afterReject", "cookieless", "legitimateInterestOptions", "consentStage", "visualEvidence", "clarityEvidence", "transparency", "performance", "accessibility", "jobId"] as const;
 const BUDGET_KEYS = ["timeoutMs", "maxRequests", "maxReceivedBytes"] as const;
 const OUTPUT_KEYS = ["protocolVersion", "requestId", "observation"] as const;
 const PERFORMANCE_OUTPUT_KEYS = ["protocolVersion", "requestId", "performanceMeasurements"] as const;
@@ -172,6 +175,8 @@ export function parsePublicAuditV2BrowserRunInput(value: unknown): PublicAuditV2
   const visualEvidence = parseOptionalFlag(value, "visualEvidence", "input_consent_stage_invalid", issues);
   // Sin etapa de consentimiento no hay carga limpia que capturar.
   if (visualEvidence && !consentStage) issues.add("input_consent_stage_invalid");
+  const clarityEvidence = parseOptionalFlag(value, "clarityEvidence", "input_consent_stage_invalid", issues);
+  if (clarityEvidence && !consentStage) issues.add("input_consent_stage_invalid");
   const transparency = parseOptionalFlag(value, "transparency", "input_transparency_invalid", issues);
   const performance = parseOptionalFlag(value, "performance", "input_performance_invalid", issues);
   // jobId es opcional por compatibilidad con peticiones anteriores; si viene, debe ser un UUID (sin valor por defecto).
@@ -204,6 +209,7 @@ export function parsePublicAuditV2BrowserRunInput(value: unknown): PublicAuditV2
     ...(legitimateInterestOptions ? { legitimateInterestOptions: true as const } : {}),
     ...(consentStage ? { consentStage: true as const } : {}),
     ...(visualEvidence ? { visualEvidence: true as const } : {}),
+    ...(clarityEvidence ? { clarityEvidence: true as const } : {}),
     ...(transparency ? { transparency: true as const } : {}),
     ...(performance ? { performance: true as const } : {}),
     ...(accessibility ? { accessibility: true as const } : {}),
@@ -214,7 +220,7 @@ export function parsePublicAuditV2BrowserRunInput(value: unknown): PublicAuditV2
 /** Ausente equivale a false; si está presente debe ser booleano. Nunca se rellena un valor distinto en silencio. */
 function parseOptionalFlag(
   value: Record<string, unknown>,
-  key: "afterReject" | "cookieless" | "legitimateInterestOptions" | "consentStage" | "visualEvidence" | "transparency" | "performance" | "accessibility",
+  key: "afterReject" | "cookieless" | "legitimateInterestOptions" | "consentStage" | "visualEvidence" | "clarityEvidence" | "transparency" | "performance" | "accessibility",
   issue: PublicAuditV2BrowserRunIssueCode,
   issues: Set<PublicAuditV2BrowserContractIssue>,
 ): boolean {
@@ -267,6 +273,10 @@ export function parsePublicAuditV2BrowserRunOutput(
   // Una imagen no pedida no se acepta: sin clave no debe salir ninguna del ejecutor.
   const capture = issues.size === 0 ? (value.observation as PublicAuditV2BrowserObservation).consentStageCapture : undefined;
   if (expected.visualEvidence !== true && capture !== undefined && "visualEvidence" in capture) {
+    issues.add("observation_consent_stage_capture_unexpected");
+  }
+  if (issues.size === 0 && expected.clarityEvidence !== true &&
+      Object.hasOwn(value.observation as object, "clarityEvidence")) {
     issues.add("observation_consent_stage_capture_unexpected");
   }
   if (issues.size === 0 && (value.observation as PublicAuditV2BrowserObservation).requestedHostname !== hostnameOf(expected.targetUrl)) {

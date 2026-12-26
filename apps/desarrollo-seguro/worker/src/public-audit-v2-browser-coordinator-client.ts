@@ -43,6 +43,7 @@ export type PublicAuditV2BrowserObserveOptions = {
   consentStage?: boolean;
   /** Pide los recortes de una carga sin aviso; solo con `consentStage`. */
   visualEvidence?: boolean;
+  clarityEvidence?: boolean;
   transparency?: boolean;
   /** Recibe el progreso en curso de la observación (E-2), ya validado frente a esta petición. Ausente = no se pide progreso. */
   onPhase?: (event: PublicAuditV2BrowserPhaseEvent) => void;
@@ -99,6 +100,7 @@ export function createPublicAuditV2BrowserCoordinatorClient(
       const legitimateInterestOptions = observeOptions?.legitimateInterestOptions === true;
       const consentStage = observeOptions?.consentStage === true;
       const visualEvidence = observeOptions?.visualEvidence === true;
+      const clarityEvidence = observeOptions?.clarityEvidence === true;
       const transparency = observeOptions?.transparency === true;
       const line = serializePublicAuditV2BrowserRunInput({
         protocolVersion: 1,
@@ -115,6 +117,7 @@ export function createPublicAuditV2BrowserCoordinatorClient(
         ...(legitimateInterestOptions ? { legitimateInterestOptions: true as const } : {}),
         ...(consentStage ? { consentStage: true as const } : {}),
         ...(visualEvidence ? { visualEvidence: true as const } : {}),
+        ...(clarityEvidence ? { clarityEvidence: true as const } : {}),
         ...(transparency ? { transparency: true as const } : {}),
       });
       const onPhase = observeOptions?.onPhase;
@@ -128,7 +131,7 @@ export function createPublicAuditV2BrowserCoordinatorClient(
       const failureCodes = readPublicAuditV2BrowserRunFailureText(text);
       if (failureCodes !== null) throw new PublicAuditV2BrowserRunFailedError(failureCodes);
       return parsePublicAuditV2BrowserRunOutputText(text, {
-        requestId, targetUrl: canonicalUrl, afterReject, cookieless, legitimateInterestOptions, consentStage, visualEvidence, transparency,
+        requestId, targetUrl: canonicalUrl, afterReject, cookieless, legitimateInterestOptions, consentStage, visualEvidence, clarityEvidence, transparency,
       }).observation;
     },
     async measurePerformance(targetUrl, signal, performanceOptions) {

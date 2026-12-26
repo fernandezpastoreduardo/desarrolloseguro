@@ -1,4 +1,8 @@
 import type { PublicAuditV2TransparencyUnmeasured } from "./public-audit-v2-transparency-causes.js";
+import type { PublicAuditV2BeforeChoiceStored } from "./public-audit-v2-before-choice-stored.js";
+import type { PublicAuditBeforeChoiceConnectionsV1 } from "@desarrolloseguro/core/public-audit-before-choice-connections-v1";
+import type { PublicAuditV2ClarityEvidence } from "./public-audit-v2-clarity-evidence.js";
+import type { PublicAuditAttemptedCategoryV1 } from "@desarrolloseguro/core";
 import { PRIVACY_BROWSER_BUDGET, type PublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import type { NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
 import type { PublicAuditV2RejectAmbiguityDetail } from "./public-audit-v2-consent-reject-ambiguity.js";
@@ -52,6 +56,8 @@ export type PublicAuditV2BrowserThirdPartyRequest = {
   statusCode: number | null;
   outcome: "completed" | "failed" | "blocked" | "pending";
   hasIdentifierParam: boolean;
+  documentedEndpoint?: "clarity_collect";
+  attemptedCategories?: PublicAuditAttemptedCategoryV1[];
 };
 
 /** Carga de la portada: completa si llegó `load`, la red quedó en reposo y el documento principal respondió con código < 400. */
@@ -73,6 +79,10 @@ export type PublicAuditV2BrowserObservation = {
   cookies: PublicAuditV2BrowserCookie[];
   webStorage: PublicAuditV2BrowserWebStorageEntry[];
   thirdPartyRequests: PublicAuditV2BrowserThirdPartyRequest[];
+  /** Solo en la etapa de consentimiento: toda petición anterior a la elección, sin URLs ni valores. */
+  beforeChoiceConnections?: PublicAuditBeforeChoiceConnectionsV1;
+  /** Solo en la etapa de consentimiento: lo guardado antes de elegir y reCAPTCHA, sin valores. */
+  beforeChoiceStored?: PublicAuditV2BeforeChoiceStored;
   /**
    * Entradas descartadas (no incluidas en las listas): hostname inválido, duplicadas o peticiones bloqueadas por
    * la puerta de peticiones. Una petición bloqueada nunca se observa como hecho.
@@ -118,6 +128,8 @@ export type PublicAuditV2BrowserObservation = {
    * control de la carga. Ausente en cualquier otro caso. Nunca se publica: solo alimenta la etapa.
    */
   consentStageCapture?: PublicAuditV2ConsentStageCapture;
+  /** Solo si se pidió y hubo envíos abortados a Clarity antes de elegir. Nunca se publica: se cifra en el worker. */
+  clarityEvidence?: PublicAuditV2ClarityEvidence[];
 };
 
 /**
@@ -219,6 +231,12 @@ export type PublicAuditV2AfterReject =
        * recarga posterior al rechazo). Sin prueba «repetido» en esta fase. Solo categórico; nunca valores ni huellas.
        */
       cookielessIdentifier?: PublicAuditV2CookielessIdentifier;
+      /**
+       * Proveedores vistos tras rechazar solo por un intento bloqueado. Sin confirmar en otra carga no se publican.
+       */
+      cookielessAttemptedProviders?: string[];
+      /** De los anteriores, los que no tienen ninguna petición respondida con el valor. */
+      cookielessBlockedProviders?: string[];
       /**
        * Solo si se pidieron las opciones de interés legítimo: lectura del panel visible tras el rechazo (F1). Se mide y se
        * valida, pero no se publica: no hay texto aprobado para esta fase.

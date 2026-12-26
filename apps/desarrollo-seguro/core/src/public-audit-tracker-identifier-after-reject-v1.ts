@@ -22,31 +22,37 @@ export type PublicAuditTrackerIdentifierAfterRejectGroupV1 = {
   evidenceRefs: string[];
 };
 
-/** Groups the qualifying `rejected` request rows that carry an identifier parameter by provider, in provider order. */
+/**
+ * Groups the qualifying `rejected` request rows that carry an identifier parameter by provider, in provider order. A
+ * provider cites its completed rows; only when it has none, the attempts the analysis blocked (same split as
+ * `tracker_request_after_reject_v1`, so reports with completed rows recompute unchanged).
+ */
 export function collectPublicAuditTrackerIdentifierAfterRejectGroupsV1(
   run: Pick<PublicAuditRunV2, "deterministicMeasurements">,
 ): PublicAuditTrackerIdentifierAfterRejectGroupV1[] {
-  const byProvider = new Map<string, string[]>();
+  const byProvider = new Map<string, { completed: string[]; blocked: string[] }>();
   for (const evidence of run.deterministicMeasurements.evidence) {
     const providerId = trackerIdentifierAfterRejectProviderIdV1(evidence);
-    if (providerId === null) continue;
-    const refs = byProvider.get(providerId) ?? [];
+    if (providerId === null || evidence.kind !== "third_party_request") continue;
+    const rows = byProvider.get(providerId) ?? { completed: [], blocked: [] };
+    const refs = evidence.outcome === "completed" ? rows.completed : rows.blocked;
     if (!refs.includes(evidence.evidenceRef)) refs.push(evidence.evidenceRef);
-    byProvider.set(providerId, refs);
+    byProvider.set(providerId, rows);
   }
-  return [...byProvider.keys()].sort(compareText).map((providerId) => ({
-    providerId,
-    evidenceRefs: [...byProvider.get(providerId)!],
-  }));
+  return [...byProvider.keys()].sort(compareText).map((providerId) => {
+    const rows = byProvider.get(providerId)!;
+    return { providerId, evidenceRefs: [...(rows.completed.length > 0 ? rows.completed : rows.blocked)] };
+  });
 }
 
 /**
  * Returns the curated provider of a measured row that qualifies for the request rule (same criteria as
- * `tracker_request_after_reject_v1`), was completed (an identifier is not transmitted when the request was not
- * effected) and whose URL carried an identifier parameter, or null.
+ * `tracker_request_after_reject_v1`), was completed or blocked by the analysis (a generated attempt counts; a failed or
+ * pending request does not) and whose URL carried an identifier parameter, or null. The body is not inspected here.
  */
 function trackerIdentifierAfterRejectProviderIdV1(evidence: MeasuredEvidenceV1): string | null {
-  if (evidence.kind !== "third_party_request" || evidence.outcome !== "completed" || evidence.hasIdentifierParam !== true) {
+  if (evidence.kind !== "third_party_request" || (evidence.outcome !== "completed" && evidence.outcome !== "blocked") ||
+    evidence.hasIdentifierParam !== true) {
     return null;
   }
   return trackerRequestAfterRejectProviderIdV1(evidence);

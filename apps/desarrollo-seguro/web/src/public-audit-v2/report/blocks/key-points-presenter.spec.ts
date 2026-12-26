@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { publicAuditReportV2Fixture } from "../public-audit-report-test-fixture.js";
 import { KEY_POINTS_COPY } from "../../copy/key-points-copy.js";
+import { selectPlainFindingText } from "./finding-plain-text.js";
 import { selectKeyPoints } from "./key-points-presenter.js";
 
 type Report = ReturnType<typeof publicAuditReportV2Fixture>;
@@ -151,5 +152,34 @@ describe("selectKeyPoints: Transparencia arriba", () => {
     const absent = select([finding("security_header_nosniff_absent", "low", "technical", 2)]);
     expect(absent.title).toBe("Falta una protección de seguridad en la web");
     expect(absent.todo).toContain("las añade");
+  });
+});
+
+describe("identificador enviado después de rechazar", () => {
+  const sentAfterReject = (row: object = {}, extra: object = {}) => {
+    const found = finding("tracking_identifier_after_reject", "grave", "legal", 3);
+    const evidence = [{ type: "identifier_transmission", phase: "rejected", evidenceRef: "ev-0", providerId: "google-analytics", ...row }];
+    // Es un hallazgo jurídico: su frase llana la usa la tarjeta de arriba, no «Lo más importante».
+    const cited = { ...found, evidenceRefs: ["ev-0"] } as Finding;
+    return selectPlainFindingText(cited, { ...withFindings([cited]), evidence, ...extra } as unknown as Report)!;
+  };
+  const named = { beforeChoiceConnections: { version: 1, loads: [{ rows: [{ providerId: "google-analytics", provider: "Google Analytics" }], stored: [] }] } };
+
+  it("petición completada: se acreditó la transmisión y a quién", () => {
+    expect(sentAfterReject({}, named)).toMatchObject({
+      title: "Se sigue enviando un identificador después de rechazar",
+      happens: "Después de seleccionar «Rechazar», se acreditó la transmisión a Google Analytics de un identificador ya guardado en el navegador.",
+    });
+  });
+
+  it("envío bloqueado: dice que intentó transmitirlo", () => {
+    expect(sentAfterReject({ attempted: true }, named)).toMatchObject({
+      title: "La web intenta seguir enviando un identificador después de rechazar",
+      happens: "Después de seleccionar «Rechazar», la página intentó transmitir a Google Analytics un identificador ya guardado en el navegador. El análisis bloqueó el envío antes de su entrega.",
+    });
+  });
+
+  it("sin nombre de proveedor publicado no lo inventa", () => {
+    expect(sentAfterReject().happens).toContain("a un proveedor de seguimiento ");
   });
 });

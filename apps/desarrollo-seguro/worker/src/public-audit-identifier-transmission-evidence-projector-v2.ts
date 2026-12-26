@@ -42,6 +42,7 @@ function projectPhaseRows(
     ...measurement.providers.map((provider, index): PublicAuditPublishedEvidenceV1 => ({
       evidenceRef: ref("identifier_transmission", index + 1), phase, observedAt,
       type: "identifier_transmission", providerId: provider.providerId, proof: provider.proof,
+      ...(provider.attempted === true ? { attempted: true as const } : {}),
     })),
   ];
 }
