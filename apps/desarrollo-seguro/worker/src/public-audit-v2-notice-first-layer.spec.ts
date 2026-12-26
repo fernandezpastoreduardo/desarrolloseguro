@@ -73,3 +73,37 @@ describe("«Aceptar todas»: solo un aceptar global reconocido, nunca uno por fi
       .toBe("necessary_only");
   });
 });
+
+describe("«none» exige que no quede ningún control sin clasificar", () => {
+  it.each([
+    "Disagree", "No, gracias", "No consentir", "Desactivar todas", "Desactivar todo", "No, thanks", "Opt out",
+    "Continuar sin publicidad", "Guardar selección", "Aquí", "Gestionar mis opciones",
+  ])("«Aceptar» + «%s»: unclear", (text) => {
+    expect(of(["Aceptar", text]).rejection).toBe("unclear");
+    expect(of(["Aceptar todas", "Configurar", text]).rejection).toBe("unclear");
+  });
+  it.each([
+    [["Aceptar todas"]],
+    [["Aceptar todas", "Configurar"]],
+    [["Aceptar", "Política de cookies", "Política de privacidad", "Aviso legal", "Más información"]],
+    [["Aceptar", "Configurar", "Ver nuestros 889 socios", "Lista de proveedores"]],
+    [["Accept all", "Cookie settings", "Privacy Policy", "Learn more", "Our partners"]],
+    [["Acceptar tot", "Configurar galetes", "Política de galetes", "Més informació"]],
+    [["Aceptar", "×"]],
+    [["Aceptar", "Cerrar"]],
+    [["Entendido"]],
+    [["OK", "Leer más"]],
+    [["Aceptar", "Suscríbete"]],
+    [["Aceptar", "Ver la política de cookies", "ES"]],
+  ])("sigue siendo none: %j", (texts) => {
+    expect(of(texts).rejection).toBe("none");
+  });
+});
+
+describe("encargo L4: «Aceptar» con un posible rechazo nunca da «none»", () => {
+  const cases = ["No, gracias", "No consiento", "No permitir", "No estoy de acuerdo", "Bloquear cookies", "Disagree",
+    "Do not consent", "Weigeren", "Odrzuć"];
+  it.each(cases.flatMap((text) => [["Aceptar", text], ["Aceptar todo", text]]))("«%s» y «%s»", (accept, text) => {
+    expect(noticeFirstLayerOf([accept, text], { readComplete: true, rejectDomId: false }).rejection).not.toBe("none");
+  });
+});

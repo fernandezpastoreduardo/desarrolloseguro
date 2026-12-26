@@ -413,22 +413,25 @@ elementos.» Solo describe lo observado; no afecta a la nota (accesibilidad pesa
 
 El texto de cada nota son los literales del dictamen 43 §3 (pago, sin la frase sobre «Configurar») y §8 (socios).
 
-## Transparencia: datos que el sitio declara compartir al aceptar (2026-12-25)
-
-**Se cita literalmente al sitio auditado**: un extracto de hasta 300 caracteres de su aviso, panel o texto de cookies, plegado y atribuido. Aplicado por decisión del usuario; pendiente de que lo confirme el abogado. No se cita una frase que pueda nombrar a un socio (decisión 31).
-
-| Id | Dónde | Texto | Estado |
-| --- | --- | --- | --- |
-| TRD-1 | `web/src/public-audit-v2/copy/transparency-copy.ts`, título | Datos que el sitio declara que se comparten si pulsas «Aceptar» | Provisional. |
-| TRD-2 | Ídem, nota | Es lo que declara el propio sitio. No hemos pulsado «Aceptar» ni comprobado que se compartan. Puede haber datos que no hayamos reconocido. | Provisional. |
-| TRD-3 | Ídem, sin datos reconocidos | En los textos que hemos leído no hemos reconocido qué datos declara el sitio que se comparten al aceptar. | Provisional. |
-| TRD-4 | Ídem, introducción de la cita | El sitio lo dice así en el aviso: | Provisional. |
-
 ## Dictamen 52: lo no aplicado (2026-12-25, por confirmar)
 
 - **«Partes»** («Cada parte se calcula por separado. Una parte «No evaluada» … se muestra como provisional cuando falta una parte que corresponde al sitio.»): no aplicado. Accesibilidad y Transparencia pesan 0 y, «No evaluadas», no vuelven provisional la nota (`core/src/public-audit-single-score-v1.ts`). Propuesta: «…cuando falta una parte que puntúa».
 - **Cabeceras HSTS y Referrer-Policy** («…no alcanza el criterio aplicado en este análisis»): no aplicados. La anotación «(criterio público)» no se cumple: no se localizó el criterio publicado en la metodología ni en el informe. Se mantienen los textos anteriores.
 - **Título «La web no es accesible desde internet»**: se mantiene; afirma más que el literal del dictamen que va debajo y el dictamen no da un título (repetir el literal lo duplicaría).
+
+## Dictamen 53: literales aplicados (2026-12-25)
+
+Sustituyen a DM-2, RP-1, LP-2, LP-3 y LP-4 por los literales de los puntos 12 y 20 de `legal-dictamen-53-2026-12-25.md`; y a los textos de las cabeceras presentes que no bastan (punto 15), al título de DNS (16), a la frase de «Notas por partes» (17) y a la cobertura de la nota global (18).
+
+Sin literal del abogado, redacción propia pendiente de confirmar: la introducción y la tabla de `metodologia.html#valores-aceptados-de-cabeceras`, y el cierre «No se pudo comprobar <qué>» que sigue al literal del punto 12 en «Notas por partes».
+
+## Retención: diferencias entre lo publicado y lo que hace el sistema (RET1, 2026-12-25)
+
+No se ha cambiado ningún literal publicado.
+
+- **Custodia de evidencias.** Un informe citado por el registro de custodia o por sus eventos se conserva sin plazo. La política de privacidad no lo dice: afirma que los informes se eliminan tras superar 90 días. Pregunta: ¿qué plazo debe tener esa conservación y cómo se informa de ella?
+- **Copias de la base de datos.** Las copias cifradas se conservan 30 días y la política de privacidad no las menciona. Pregunta: ¿debe mencionarlas, junto con su plazo?
+- **Enlace «privado» o «público».** Las condiciones de uso (`desarrollo-seguro/condiciones-de-uso.html`) dicen «un enlace privado»; la política de privacidad (`desarrollo-seguro/politica-de-privacidad.html`) dice «el enlace público» y que los informes son públicos. Pregunta: ¿cuál es el literal correcto?
 
 ## Carga incompleta en la cronología (2026-12-26)
 

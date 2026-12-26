@@ -15,18 +15,18 @@ function mockMotionPreference(reduce: boolean): void {
 describe("Cobertura D1 en el veredicto (T6-1c)", () => {
   afterEach(cleanup);
 
-  it("provisional: «Provisional» seguido de «N de M comprobaciones resueltas.» y antes del texto breve", () => {
+  it("provisional: «Provisional» seguido de «N de M comprobaciones que puntúan resueltas.» y antes del texto breve", () => {
     const { container } = render(<PublicAuditReportView report={reportWithScoreV3({ score: 70, provisional: true })} />);
     const row = container.querySelector(".ds-verdict__score-chips") as HTMLElement;
-    expect(row.textContent).toBe("Provisional17 de 20 comprobaciones resueltas.");
-    expect(row.querySelector(".ds-verdict__coverage")?.textContent).toBe("17 de 20 comprobaciones resueltas.");
+    expect(row.textContent).toBe("Provisional17 de 20 comprobaciones que puntúan resueltas.");
+    expect(row.querySelector(".ds-verdict__coverage")?.textContent).toBe("17 de 20 comprobaciones que puntúan resueltas.");
     const text = container.querySelector(".ds-verdict__text")?.textContent ?? "";
-    expect(text.indexOf("17 de 20 comprobaciones resueltas.")).toBeLessThan(text.indexOf(SCORE_V3_COPY.provisionalShort));
+    expect(text.indexOf("17 de 20 comprobaciones que puntúan resueltas.")).toBeLessThan(text.indexOf(SCORE_V3_COPY.provisionalShort));
   });
 
   it("no provisional con scoreV3: solo la cobertura, sin etiqueta", () => {
     const { container } = render(<PublicAuditReportView report={reportWithScoreV3({ score: 81 })} />);
-    expect(container.querySelector(".ds-verdict__score-chips")?.textContent).toBe("20 de 20 comprobaciones resueltas.");
+    expect(container.querySelector(".ds-verdict__score-chips")?.textContent).toBe("20 de 20 comprobaciones que puntúan resueltas.");
     expect(container.querySelector(".ds-verdict__score-chips .ds-report-chip")).toBeNull();
   });
 
@@ -40,7 +40,7 @@ describe("Cobertura D1 en el veredicto (T6-1c)", () => {
   it("informe sin scoreV3 no muestra cobertura", () => {
     const { container } = render(<PublicAuditReportView report={publicAuditReportV2Fixture("complete")} />);
     expect(container.querySelector(".ds-verdict__coverage")).toBeNull();
-    expect(container.querySelector(".ds-verdict__text")?.textContent ?? "").not.toMatch(/comprobaciones resueltas|\d\s*%/u);
+    expect(container.querySelector(".ds-verdict__text")?.textContent ?? "").not.toMatch(/comprobaciones (que puntúan )?resueltas|\d\s*%/u);
   });
 
   it("el presentador entrega las cifras tal cual y la frase sale del literal D1", () => {

@@ -6,7 +6,7 @@ import { NO_NOTICE_CONDUCT_CODE, NO_NOTICE_CONDUCT_LABEL } from "../copy/no-noti
 
 /** Provisional (RP-1): no califica el pago. */
 const REJECT_REQUIRES_PAYMENT_LABEL =
-  "En el primer paso, rechazar exige pagar, y no compramos nada para comprobarlo: por eso no se probó el rechazo.";
+  "En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo comprobar el comportamiento posterior.";
 
 export const AUDIT_PHASES = ["before_consent", "rejected", "accepted", "withdrawn"] as const;
 

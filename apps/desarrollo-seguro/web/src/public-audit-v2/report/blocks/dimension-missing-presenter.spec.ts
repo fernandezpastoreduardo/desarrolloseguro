@@ -10,7 +10,7 @@ const score = (controls: object[], legal: string) => ({
 describe("selectDimensionMissingReasons", () => {
   it("explica el pago para rechazar sin códigos internos", () => {
     const [text] = selectDimensionMissingReasons(score([{ controlId: "L2", status: "not_evaluated", deduction: 0, observation: "consent_conditioned_to_paid_alternative" }], "not_evaluated"));
-    expect(text).toContain("hay que pagar");
+    expect(text).toContain("alternativa de pago para rechazar");
     expect(text).toContain("Cumplimiento legal");
     expect(text).not.toMatch(/L2|consent_conditioned/);
   });
@@ -28,6 +28,6 @@ describe("countNotEvaluatedControls", () => {
   });
   it("nombra la comprobación del rechazo en el primer paso", () => {
     const [text] = selectDimensionMissingReasons(score([{ controlId: "L4", status: "not_evaluated" }], "not_evaluated"));
-    expect(text).toContain("la forma de rechazar en el primer paso");
+    expect(text).toContain("cómo rechazar en el primer paso");
   });
 });

@@ -129,6 +129,8 @@ export type PublicAuditSingleScoreNoticeFactV1 = {
   readonly loadsAgree: boolean;
   readonly options: readonly string[];
   readonly trackingOrder: string;
+  /** Botones que el informe lista del primer paso. */
+  readonly buttons?: readonly { readonly option: string }[];
   /** Lectura de la primera capa (control L4). Ausente: no se midió. */
   readonly firstLayer?: {
     readonly readComplete: boolean;
@@ -224,6 +226,11 @@ export function publicAuditSingleScoreFirstLayerVerdictV1(facts: PublicAuditSing
     // Sin «aceptar»: informativo o sin consentimiento que pedir. Sin nada reconocido no se sabe qué ofrecía.
     return notice.options.length > 0 || layer.acknowledgeOnly || facts.consentStageStatus === "not_applicable"
       ? notApplicable : notEvaluated;
+  }
+  // El informe no puede listar «Rechazar» y restar porque falte: si las dos lecturas no encajan, no se concluye.
+  if (layer.rejection !== "clear" &&
+      (notice.options.includes("reject") || notice.buttons?.some(({ option }) => option === "reject") === true)) {
+    return { ...notEvaluated, observation: "first_layer_unclear" };
   }
   if (layer.rejection === "clear") {
     return layer.onlyNecessaryContradicted === true
