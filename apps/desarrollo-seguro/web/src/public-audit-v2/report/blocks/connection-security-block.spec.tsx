@@ -167,3 +167,23 @@ describe("connection security presenter", () => {
     expect(model.technicalByPhase.length).toBeGreaterThan(0);
   });
 });
+
+describe("frases del dictamen 52 en «Seguridad de la conexión»", () => {
+  afterEach(cleanup);
+  const literals = [
+    "El servidor no envía al navegador: HSTS (indica al navegador que use la conexión cifrada mientras la política sea válida).",
+    "El certificado no pudo validarse con una entidad de confianza reconocida.",
+    "El nombre de la web apunta, en esta observación, a direcciones no accesibles desde Internet.",
+  ];
+
+  it("salen literales con su hallazgo acreditado y no salen sin él", () => {
+    const report = publicAuditReportV2Fixture();
+    const findings = ["security_header_hsts_absent", "tls_certificate_not_verifiable", "dns_no_public_address"]
+      .map((findingCode) => ({ findingCode, status: "accredited" }));
+    const { container } = render(<ConnectionSecurityBlock report={{ ...report, findings } as unknown as typeof report} />);
+    for (const literal of literals) expect(container).toHaveTextContent(literal);
+    cleanup();
+    const clean = render(<ConnectionSecurityBlock report={{ ...report, findings: [] }} />);
+    for (const literal of literals) expect(clean.container).not.toHaveTextContent(literal);
+  });
+});
