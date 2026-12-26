@@ -19,7 +19,7 @@ describe("«Qué puedes hacer» (RD-7)", () => {
   afterEach(cleanup);
 
   it.each(["tracking_storage_before_choice", "tracking_identifier_before_choice", "tracking_storage_persists_after_reject",
-    "tracking_storage_appears_after_reject", "tracking_identifier_after_reject"])(
+    "tracking_storage_appears_after_reject", "tracking_identifier_after_reject", "no_notice_unexempt_cookies_before_choice"])(
     "con %s acreditado, solo reclamar ante la AEPD", (code) => {
       const model = selectVisitorAdvice(report([finding(code)], paywall))!;
       expect(model).toEqual({ advice: "complaint", trigger: "accredited-tracking-finding" });
@@ -43,6 +43,10 @@ describe("«Qué puedes hacer» (RD-7)", () => {
     "sin la observación que lo activa (%j) no hay bloque", (options) => {
       expect(selectVisitorAdvice(report([], options))).toBeNull();
     });
+
+  it("sin aviso y sin acreditar, no hay reclamación", () => {
+    expect(selectVisitorAdvice(report([finding("no_notice_unexempt_cookies_before_choice", "indicated")]))).toBeNull();
+  });
 
   it("un hallazgo legal que no es de seguimiento no activa la reclamación", () => {
     expect(selectVisitorAdvice(report([finding("https_redirect_missing")]))).toBeNull();
