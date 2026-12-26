@@ -1,3 +1,5 @@
+import { ClarityEvidenceRecorder } from "./public-audit-v2-clarity-evidence.js";
+import type { PublicAuditV2NoticeProbe } from "./public-audit-v2-notice-probe-types.js";
 import { chromium, type Browser, type BrowserContext, type Page, type Request } from "playwright";
 import { isThirdPartyPrivacyHost } from "@desarrolloseguro/core";
 import { PrivacyBrowserRequestGate } from "./privacy-browser-request-gate.js";
@@ -33,6 +35,11 @@ import {
   type PublicAuditV2CookielessOptions,
 } from "./public-audit-v2-cookieless-measurement.js";
 import { buildCookielessIdentifier, type CookielessProofs } from "./public-audit-v2-cookieless-result.js";
+import { beforeChoiceAbsence } from "./public-audit-v2-before-choice-absence.js";
+import { readBeforeChoiceStored } from "./public-audit-v2-before-choice-stored.js";
+import { storedIdentifierLeaves } from "./public-audit-v2-request-content.js";
+import { BeforeChoiceConnectionLedger } from "./public-audit-v2-connection-ledger.js";
+import { MIN_IDENTIFIER_VALUE_LENGTH } from "./public-audit-v2-identifier-fingerprints.js";
 import { readStoredIdentifierValues } from "./public-audit-v2-cookieless-stored-values.js";
 import { navigationCauseOf, type NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
 import { PageLoadWatch, type QuietOutcome } from "./public-audit-v2-browser-page-load-watch.js";
@@ -54,6 +61,7 @@ import type { LunaVisionCapturePortV1 } from "./public-audit-luna-vision-capture
 import { playwrightLunaVisionCapturePort } from "./public-audit-luna-vision-capture-playwright-v1.js";
 import { captureVisualEvidence, visualEvidenceWanted } from "./public-audit-v2-visual-evidence-capture.js";
 import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
+import type { PublicAuditV2AfterRejectMeasurement } from "./public-audit-v2-cookieless-after-reject.js";
 import type { PublicAuditV2BrowserPhaseEvent } from "./public-audit-v2-browser-progress-line.js";
 
 export { hasIdentifierParam } from "./public-audit-v2-browser-urls.js";
@@ -159,6 +167,8 @@ export type ObservePublicAuditV2BeforeChoiceOptions = {
    * vio aviso y hay cookies no exentas. Un fallo de captura deja la carga sin evidencia; no falla la observación.
    */
   visualEvidence?: boolean;
+  /** Registro de los envíos abortados a Clarity antes de elegir (dictamen 49 §4). Solo con `consentStage`. */
+  clarityEvidence?: boolean;
   /**
    * Progreso en curso (E-2): se llama con `capture/completed` cuando la lectura previa a elegir está completa y con
    * `consent/started` justo antes del paso posterior al rechazo. Ausente = no se emite nada. Nunca lleva datos observados.
@@ -183,7 +193,7 @@ export type PublicAuditV2AfterObserveContext = {
    * Medición sin cookies tras rechazar (prueba «almacenado»). Solo existe si la observación pidió la medición sin cookies.
    * Pausa el tracker durante su recarga: sus peticiones no entran en las listas de la observación.
    */
-  measureCookielessAfterReject?: () => Promise<PublicAuditV2CookielessIdentifier>;
+  measureCookielessAfterReject?: () => Promise<PublicAuditV2AfterRejectMeasurement>;
   /**
    * Lectura del panel de opciones LI tras el rechazo (F1). Solo existe si la observación pidió las opciones LI. Nunca lanza.
    */
@@ -279,6 +289,8 @@ export async function observePublicAuditV2BeforeChoice(
     (request, entry) => cookieless?.recordTrackedRequest(request, entry),
     (response, entry) => cookieless?.recordTrackedResponse(response, entry),
   );
+  // Conexiones anteriores a la elección (dictamen 50): solo en las cargas de la etapa de consentimiento.
+  const connections = options.consentStage === true ? new BeforeChoiceConnectionLedger(requestedHostname) : undefined;
   const session = new BrowserSession();
   // Presupuesto de peticiones: la puerta avisa de cada bloqueo y la observación se detiene al superarlo.
   const enforceRequestBudget = (): void => {
@@ -293,6 +305,9 @@ export async function observePublicAuditV2BeforeChoice(
   let stage: Stage = "setup";
   let watch: PageLoadWatch | undefined;
   let noticeProbe: ConsentNoticeProbe | undefined;
+  const clarityRecorder = options.clarityEvidence === true && options.consentStage === true
+    ? new ClarityEvidenceRecorder(now) : undefined;
+  let finishedProbe: PublicAuditV2NoticeProbe | undefined;
   try {
     const browser = await launcher(buildLaunchOptions(proxyServer, timeoutMs));
     session.attachBrowser(browser);
@@ -302,8 +317,10 @@ export async function observePublicAuditV2BeforeChoice(
       ...(options.consentStage === true ? { viewport: CONSENT_STAGE_LOAD_VIEWPORT } : {}),
       gate,
       ledger,
-      onBlocked: (request: Request) => {
-        tracker.markBlocked(request);
+      onBlocked: (request: Request, reason) => {
+        tracker.markBlocked(request, reason);
+        connections?.markBlocked(request);
+        clarityRecorder?.record(request);
         enforceRequestBudget();
       },
       onCreated: (created) => session.attachContext(created),
@@ -313,6 +330,7 @@ export async function observePublicAuditV2BeforeChoice(
     throwIfAborted(stop.signal);
     closeNewPagesExcept(context, page);
     tracker.attach(page);
+    connections?.attach(page);
     // Solo en la etapa de consentimiento: lo enviado se guarda en memoria para contrastar las preferencias.
     const sentRecorder = options.consentStage === true ? new SentPayloadRecorder(requestedHostname) : undefined;
     sentRecorder?.attach(page);
@@ -327,6 +345,7 @@ export async function observePublicAuditV2BeforeChoice(
     loadWatch.attach(page);
     // Antes de navegar: el reloj de la sonda de aviso visible empieza justo antes de la petición.
     if (options.consentNotice === true && options.consentStage === true) noticeProbe = await startConsentNoticeProbe(context);
+    await clarityRecorder?.start(context);
     const response = await page.goto(href, { waitUntil: "commit", timeout: timeoutMs });
     throwIfAborted(stop.signal);
     if (response === null) throw new BrowserObservationError("navigation_no_response", "navigation_no_response");
@@ -379,6 +398,7 @@ export async function observePublicAuditV2BeforeChoice(
       if (noticeProbe !== undefined && "snapshot" in consentStageCapture) {
         const probe = await noticeProbe.finish(page);
         consentStageCapture = { ...consentStageCapture, noticeProbe: probe };
+        finishedProbe = probe;
         if (options.visualEvidence === true && visualEvidenceWanted(probe, await context.cookies(),
           createDefaultPublicAuditTrackerCatalogV2().classifier, requestedHostname)) {
           const visualEvidence = await captureVisualEvidence(page, now);
@@ -414,10 +434,23 @@ export async function observePublicAuditV2BeforeChoice(
         page, cookies: rawCookies, webStorage, sent: await sentRecorder.snapshot(), siteHostname: requestedHostname,
       }, stop.signal);
     }
+    // Antes de cualquier recarga o clic: lo registrado hasta aquí es lo anterior a la elección.
+    const kept = connections === undefined ? undefined : await storedValuesOf(page, context, rawCookies);
+    const beforeChoiceConnections = kept === undefined ? undefined : await connections!.snapshot(
+      kept.values, measurementValuesOf(rawCookies, requestedHostname),
+      measurementProvidersOf(rawCookies, requestedHostname), rawCookies.some(({ name }) => /^(?:_pk_|mtm_|_mtm)/u.test(name)),
+      beforeChoiceAbsence(rawCookies, requestedHostname, kept.read));
+    const beforeChoiceStored = connections === undefined ? undefined : await readBeforeChoiceStored({
+      page, cookies: rawCookies, siteHostname: requestedHostname,
+      classifier: createDefaultPublicAuditTrackerCatalogV2().classifier, recaptchaLoaded: connections.recaptchaLoaded(), readAt: connections.moment(),
+    });
+    connections?.pause();
     // F0: lectura del panel antes de cualquier elección. Va antes de la medición sin cookies, que recarga la página.
     const legitimateInterestOptions = legitimateInterestRequested
       ? await readPublicAuditV2LiOptions(page, PUBLIC_AUDIT_V2_LI_READ_TIMEOUT_MS)
       : undefined;
+    // Antes de la medición sin cookies, que recarga la página: solo cuentan los envíos de la carga limpia.
+    const clarityEvidence = await clarityRecorder?.finish(page, finishedProbe, browser.version()) ?? [];
     // Antes de la lista de terceros: la medición cierra con las peticiones `completed` que el tracker tiene en este punto.
     let cookielessIdentifier: PublicAuditV2CookielessIdentifier | undefined;
     if (cookieless !== undefined) {
@@ -543,6 +576,9 @@ export async function observePublicAuditV2BeforeChoice(
       ...(cookielessIdentifier === undefined ? {} : { cookielessIdentifier }),
       ...(legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions }),
       ...(consentStageCapture === undefined ? {} : { consentStageCapture }),
+      ...(beforeChoiceConnections === undefined ? {} : { beforeChoiceConnections }),
+      ...(beforeChoiceStored === undefined ? {} : { beforeChoiceStored }),
+      ...(clarityEvidence.length === 0 ? {} : { clarityEvidence }),
       ...(transparency === undefined ? {} : { transparency }),
       ...(transparencyUnmeasured === undefined ? {} : { transparencyUnmeasured }),
     };
@@ -596,7 +632,7 @@ async function measureCookielessAfterReject(
     budgetMs: number;
     stages: CookielessAuxStages;
   },
-): Promise<PublicAuditV2CookielessIdentifier> {
+): Promise<PublicAuditV2AfterRejectMeasurement> {
   input.tracker.pause();
   input.gate.enterAuxiliaryBudget(input.stages);
   try {
@@ -604,6 +640,9 @@ async function measureCookielessAfterReject(
       page: input.page,
       requestedHostname: input.requestedHostname,
       readStoredValues: () => readStoredIdentifierValues(input.page, input.context),
+      wasBlocked: (request) => input.tracker.wasBlocked(request),
+      readMeasurementValues: async () =>
+        [...measurementValuesOf(await input.context.cookies(input.page.url()), input.requestedHostname).keys()],
       signal: input.signal,
       quietWindowMs: input.quietWindowMs,
       quietMaxWaitMs: input.quietMaxWaitMs,
@@ -730,4 +769,49 @@ function buildLaunchOptions(proxyServer: string, timeoutMs: number): BrowserLaun
     timeout: timeoutMs,
     proxy: { server: proxyServer, bypass: "<-loopback>" },
   };
+}
+
+/** Valores de las cookies que el catálogo documenta por nombre como de analítica o publicidad. Solo en memoria. */
+function measurementValuesOf(
+  cookies: readonly { name: string; domain: string; value: string }[],
+  siteHostname: string,
+): Map<string, "analytics" | "advertising"> {
+  const { classifier } = createDefaultPublicAuditTrackerCatalogV2();
+  const values = new Map<string, "analytics" | "advertising">();
+  for (const { name, domain, value } of cookies) {
+    const found = classifier.classifyTrackerCookie(name, domain.replace(/^\./u, ""), siteHostname);
+    if (!found.recognized || value.length < MIN_IDENTIFIER_VALUE_LENGTH) continue;
+    if (found.category !== "analytics" && found.category !== "advertising") continue;
+    values.set(value, found.category);
+    // Los envíos de Google Analytics llevan solo el identificador, sin el prefijo de versión de la cookie.
+    const bare = /^GA1\.\d\.(.+)$/u.exec(value)?.[1];
+    if (bare !== undefined) values.set(bare, found.category);
+  }
+  return values;
+}
+
+/** Valores de cookies y almacenamiento, solo en memoria, para reconocer los que viajan en una petición. */
+/** El proveedor de cada uno de esos valores. */
+function measurementProvidersOf(
+  cookies: readonly { name: string; domain: string; value: string }[],
+  siteHostname: string,
+): Map<string, string> {
+  const { classifier } = createDefaultPublicAuditTrackerCatalogV2();
+  const providers = new Map<string, string>();
+  for (const cookie of cookies) {
+    const found = classifier.classifyTrackerCookie(cookie.name, cookie.domain.replace(/^\./u, ""), siteHostname);
+    if (found.providerId === null) continue;
+    for (const value of measurementValuesOf([cookie], siteHostname).keys()) providers.set(value, found.providerId);
+  }
+  return providers;
+}
+
+async function storedValuesOf(
+  page: Page,
+  context: BrowserContext,
+  cookies: readonly { value: string }[],
+): Promise<{ values: Set<string>; read: boolean }> {
+  // Sin lectura del almacenamiento quedan las cookies: nunca se afirma menos identificación de la observada.
+  const storage = await readStoredIdentifierValues(page, context).catch(() => null);
+  return { values: new Set(storedIdentifierLeaves([...cookies.map(({ value }) => value), ...storage ?? []])), read: storage !== null };
 }

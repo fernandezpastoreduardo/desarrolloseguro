@@ -18,13 +18,11 @@ export function VerdictHeader({ model }: { model: VerdictModel }) {
   return (
     <div className="ds-verdict__head">
       <div>
+        {model.homePageObserved
+          ? <p className="ds-verdict__scope">{VERDICT_COPY.pageScope(model.observedAt.date, model.observedAt.time)}</p>
+          : <p className="ds-verdict__dest">Observado {model.observedAt.date}, {model.observedAt.time} UTC</p>}
         <p className="ds-verdict__eyebrow">{VERDICT_COPY.headerEyebrow}</p>
         <h1 className="ds-verdict__host" tabIndex={-1}>{model.hostname}</h1>
-        <p className="ds-verdict__dest">
-          {model.destination?.kind === "final" && <>Destino final observado: <strong>{model.destination.hostname}</strong>. Pertenece a este mismo informe. · </>}
-          {model.destination?.kind === "unknown" && <>No se pudo determinar el destino final de forma suficiente. · </>}
-          Observado {model.observedAt} UTC
-        </p>
       </div>
       <div className="ds-verdict__status">
         <ReportChip tone={status.tone} icon={status.icon}>{status.label}</ReportChip>

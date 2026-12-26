@@ -12,7 +12,6 @@ export const KEY_POINTS_COPY = {
   paidRejectTitle: "Alternativa de pago para rechazar en el primer paso",
   partnersTitle: "Número elevado de socios declarados",
   todoLabel: "Qué hacer",
-  legalTag: "Hallazgo jurídico",
   technicalTag: "Hallazgo técnico",
   moreSentence: (count: number) => `Hay ${count} ${count === 1 ? "hecho más" : "hechos más"} acreditados con menos gravedad; están abajo, en «Otros hechos acreditados».`,
   nothing: {
@@ -117,6 +116,21 @@ export const PERSISTS_AFTER_REJECT = (noun: "cookies" | "tecnologías"): KeyPoin
 });
 
 export const FALLBACK_TODO = {
-  legal: "Revisar con quien gestione la web cómo funcionan el aviso de cookies y las herramientas de seguimiento; el detalle está más abajo.",
   technical: "Consultar el detalle más abajo y trasladarlo a quien administre la web.",
 } as const;
+
+/** Textos provisionales (lista del abogado, GA-1 a GA-3): transmisión acreditada solo si la petición se completó. */
+export const IDENTIFIER_AFTER_REJECT = (recipients: readonly string[], attempted: boolean): KeyPointText => {
+  const to = recipients.length === 0 ? "un proveedor de seguimiento" : recipients.join(" y ");
+  return attempted
+    ? {
+      title: "La web intenta seguir enviando un identificador después de rechazar",
+      happens: `Después de seleccionar «Rechazar», la página intentó transmitir a ${to} un identificador ya guardado en el navegador. El análisis bloqueó el envío antes de su entrega.`,
+      todo: "Revisar que el rechazo detenga esos envíos.",
+    }
+    : {
+      title: "Se sigue enviando un identificador después de rechazar",
+      happens: `Después de seleccionar «Rechazar», se acreditó la transmisión a ${to} de un identificador ya guardado en el navegador.`,
+      todo: "Revisar que el rechazo detenga esos envíos.",
+    };
+};

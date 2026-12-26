@@ -13,7 +13,7 @@ import { technicalCapReportWithScoreV3 } from "./verdict-technical-cap-fixtures.
 type Report = PublicAuditPublishedReportV2;
 
 const GENERIC = "La metodología de DesarrolloSeguro limita esta nota a un máximo de 50 sobre 100 por un hallazgo acreditado que se detalla en este informe.";
-const SCOPE = "Solo se ha analizado la página de inicio.";
+const SCOPE = "Analizamos solo la portada de esta web";
 
 const textOf = (report: Report): string => render(<VerdictBlock model={selectVerdict(report)} />).container.textContent ?? "";
 

@@ -24,6 +24,8 @@ export type PublicAuditIdentifierCompletedProofV1 = (typeof PUBLIC_AUDIT_IDENTIF
 export type PublicAuditIdentifierProviderV1 = {
   providerId: string;
   proof: PublicAuditIdentifierProofV1;
+  /** Solo tras rechazar: ninguna petición con el valor llegó a completarse (el análisis bloqueó el envío). */
+  attempted?: true;
 };
 
 export type PublicAuditIdentifierTransmissionV1 = {
@@ -120,9 +122,12 @@ export function legacyCompletedProofs(
 }
 
 function parseProvider(input: unknown): PublicAuditIdentifierProviderV1 {
-  if (!isRecord(input) || !hasExactKeys(input, PROVIDER_KEYS) || typeof input.providerId !== "string" ||
+  if (!isRecord(input)) invalid();
+  const attempted = Object.hasOwn(input, "attempted");
+  if (!hasExactKeys(input, attempted ? [...PROVIDER_KEYS, "attempted"] : PROVIDER_KEYS) ||
+      (attempted && input.attempted !== true) || typeof input.providerId !== "string" ||
       !PROVIDER_ID.test(input.providerId) || !isOneOf(PUBLIC_AUDIT_IDENTIFIER_PROOFS_V1, input.proof)) invalid();
-  return { providerId: input.providerId, proof: input.proof };
+  return { providerId: input.providerId, proof: input.proof, ...(attempted ? { attempted: true as const } : {}) };
 }
 
 function invalid(): never {

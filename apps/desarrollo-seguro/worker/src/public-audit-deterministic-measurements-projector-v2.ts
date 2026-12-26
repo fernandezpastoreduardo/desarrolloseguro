@@ -340,6 +340,8 @@ function browserEvidenceRows(
       kind: "third_party_request" as const, ...base, observedAt: fact.observedAt, hostname: fact.hostname,
       resourceType: fact.resourceType, statusCode: fact.statusCode, outcome: fact.outcome,
       hasIdentifierParam: fact.hasIdentifierParam, recognition: fact.recognition,
+      ...(fact.documentedEndpoint !== undefined ? { documentedEndpoint: fact.documentedEndpoint } : {}),
+      ...(fact.attemptedCategories !== undefined ? { attemptedCategories: fact.attemptedCategories } : {}),
     })),
   ];
 }

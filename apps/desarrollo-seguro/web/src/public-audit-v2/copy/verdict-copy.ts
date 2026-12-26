@@ -8,10 +8,11 @@ export const VERDICT_COPY = {
   scoreFootnote: "Resultado basado en las comprobaciones y criterios definidos en la metodología de DesarrolloSeguro.",
   /** Se muestra siempre junto a la nota: la cifra no es una certificación (norma 19 y spec §5). */
   scoreExplanation: "Es una nota de 0 a 100 sobre lo que pudimos comprobar desde fuera. No es una certificación ni un sello.",
+  /** Se muestra en el bloque de método (rediseño RD-1). */
   unmeasuredSentence: "Lo que no se pudo medir no suma ni resta.",
   noScoreTitle: "Nota no disponible con la evidencia actual",
-  /** Alcance, junto a la nota (provisional, SP-1): todo informe publicado analizó solo la portada. */
-  singlePageScope: "Solo se ha analizado la página de inicio.",
+  /** Alcance, encima del dominio (provisional, RS-1): todo informe publicado analizó solo la portada. */
+  pageScope: (date: string, time: string) => `Analizamos solo la portada de esta web, el ${date} a las ${time} UTC.`,
   countsLabel: "Recuento por nivel",
   countLegal: "Hallazgos jurídicos acreditados",
   countPending: "Pendientes de confirmar o de revisar",
