@@ -55,6 +55,24 @@ function serviceBlock(serviceName) {
 }
 
 const database = serviceBlock("development-security-database");
+
+// Límite de logs json-file (agentic-guidelines/desarrollo-seguro/ops-compose-log-limits.md). La BD queda fuera:
+// su límite lo pone la ventana manual, porque cambiar su bloque la haría recreable fuera de ella.
+const DATABASE_SERVICE = "development-security-database";
+const serviceNames = [
+  ...compose.slice(compose.search(/^services:$/mu),compose.indexOf("\nnetworks:\n"))
+    .matchAll(/^  ([a-z][a-z0-9-]*):$/gmu),
+].map((match) => match[1]);
+assert.ok(serviceNames.length >= 10, "Compose services must be discovered for the log limit policy");
+assert.match(
+  compose,
+  /^x-ds-logging: &ds-logging\n  driver: json-file\n  options:\n    max-size: "50m"\n    max-file: "5"$/mu,
+  "Compose must define the shared json-file log limit once",
+);
+for (const name of serviceNames.filter((service) => service !== DATABASE_SERVICE)) {
+  assert.match(serviceBlock(name), /^    logging: \*ds-logging$/mu, `${name} must limit its json-file logs`);
+}
+assert.doesNotMatch(database, /^    logging:/mu, "the database log limit is applied only by its manual window");
 const migration = serviceBlock("development-security-migrate");
 const api = serviceBlock("development-security-api");
 const web = serviceBlock("development-security-web");
@@ -381,6 +399,21 @@ if (!composeCli.error) {
       0,
       `docker compose config rejected the standalone stack: ${result.stderr}`,
     );
+    const resolved = spawnSync(
+      "docker",
+      ["compose", "--file", COMPOSE_PATH, "--profile", "internal-audit", "config", "--format", "json"],
+      { encoding: "utf8", env: { ...process.env, DEVELOPMENT_SECURITY_SECRETS_DIR: secretDirectory } },
+    );
+    assert.equal(resolved.status, 0, `docker compose config --format json failed: ${resolved.stderr}`);
+    const services = Object.entries(JSON.parse(resolved.stdout).services);
+    assert.equal(services.length, serviceNames.length, "the resolved stack must contain every declared service");
+    for (const [name, service] of services) {
+      assert.deepEqual(
+        service.logging,
+        name === DATABASE_SERVICE ? undefined : { driver: "json-file", options: { "max-file": "5", "max-size": "50m" } },
+        `${name} resolved log limit`,
+      );
+    }
   } finally {
     rmSync(tempRoot, { recursive: true, force: true });
   }
