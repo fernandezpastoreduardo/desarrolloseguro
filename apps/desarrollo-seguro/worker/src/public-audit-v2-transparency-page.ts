@@ -5,7 +5,6 @@
  */
 import type { Page, Response } from "playwright";
 import { readPublicAuditV2FirstLayerToggles } from "./public-audit-v2-transparency-toggles.js";
-import { readPublicAuditV2NoticeText } from "./public-audit-v2-transparency-declared-page.js";
 import { readPublicAuditV2TransparencyLinks } from "./public-audit-v2-transparency-links.js";
 import type { PublicAuditV2TransparencyPageFacts } from "./public-audit-v2-transparency-reading.js";
 
@@ -51,16 +50,13 @@ function parseList(body: Buffer | null): { vendorListVersion: number } | null {
 
 /** Lecturas de la página que pueden fallar por separado. Cada fallo se registra: nunca se traga sin más. */
 export type PublicAuditV2TransparencyInput =
-  "privacy_links" | "reject_wording" | "tc_string" | "toggles" | "tcf_presence" | "partners_wording" | "notice_text";
+  "privacy_links" | "reject_wording" | "tc_string" | "toggles" | "tcf_presence" | "partners_wording";
 export type PublicAuditV2TransparencyUnread = { input: PublicAuditV2TransparencyInput; failure: "timeout" | "error" };
 
 type PageReading = Pick<PublicAuditV2TransparencyPageFacts,
   "privacyLink" | "rejectWordingVisible" | "tcString" | "firstLayerToggles" | "tcfPresent" | "partnersMentioned"> & {
     /** Enlace del mismo sitio que se puede comprobar. No sale del ejecutor. */
     privacyUrl: string | null;
-    noticeText: string | null;
-    /** No salen del ejecutor. */
-    cookieUrls: string[];
     unread: PublicAuditV2TransparencyUnread[];
   };
 
@@ -69,14 +65,13 @@ export async function readPublicAuditV2TransparencyPage(page: Page): Promise<Pag
   const attempt = <T>(input: PublicAuditV2TransparencyInput, work: Promise<T>): Promise<T | null> =>
     withTimeout<T | null>(work.catch(() => { unread.push({ input, failure: "error" }); return null; }), null,
       () => unread.push({ input, failure: "timeout" }));
-  const [links, rejectWordingVisible, tcString, firstLayerToggles, tcfPresent, partnersMentioned, notice] = await Promise.all([
+  const [links, rejectWordingVisible, tcString, firstLayerToggles, tcfPresent, partnersMentioned] = await Promise.all([
     attempt("privacy_links", readPublicAuditV2TransparencyLinks(page)),
     attempt("reject_wording", hasVisibleText(page, REJECT_WORDING)),
     attempt("tc_string", readTcString(page)),
     attempt("toggles", readPublicAuditV2FirstLayerToggles(page)),
     attempt("tcf_presence", readTcfPresence(page)),
     attempt("partners_wording", hasVisibleText(page, PARTNERS_WORDING)),
-    attempt("notice_text", readPublicAuditV2NoticeText(page)),
   ]);
   return {
     privacyLink: links?.privacyLink ?? null,
@@ -86,8 +81,6 @@ export async function readPublicAuditV2TransparencyPage(page: Page): Promise<Pag
     firstLayerToggles,
     tcfPresent,
     partnersMentioned,
-    noticeText: notice?.text || null,
-    cookieUrls: notice?.cookieUrls ?? [],
     unread,
   };
 }

@@ -352,3 +352,7 @@ Cada pregunta indica qué tarea bloquea. Se formulan una por turno cuando el des
 - Web: la comprobación «No evaluada» con esa causa muestra «No se pudo evaluar porque un aviso o ventana emergente cubría la
   página y limitó la lectura de sus elementos.» (provisional, en la lista del abogado).
 - Solo describe lo observado: no cambia notas, estados ni convierte en «no evaluado» nada que se midiera.
+
+## Causa «un aviso cubría la página» (2026-12-25, revisión dotese)
+
+`notice_covering_page` exige haber observado un diálogo visible de cookies, consentimiento o privacidad en esa carga. Sin él, un árbol de accesibilidad incompleto deja las comprobaciones de nombre no evaluables con `element_not_evaluable`, sin nombrar ningún aviso.

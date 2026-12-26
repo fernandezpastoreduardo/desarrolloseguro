@@ -33,26 +33,17 @@ const EVERY_CATEGORY: PublicAuditTransparencyDeclarationV1 = {
   ] },
 };
 
-const DECLARED_DATA: NonNullable<PublicAuditTransparencyMeasurementV1["declaredData"]> = {
-  sourcesRead: ["notice", "panel", "linked_text"],
-  items: [
-    { code: "ip_address", sources: ["notice", "linked_text"],
-      quote: { source: "notice", text: "Nosotros y nuestros socios tratamos datos personales como las direcciones IP." } },
-    { code: "browsing_data", sources: ["panel"], quote: null },
-  ],
-};
-
 const unmeasured = (code: PublicAuditTransparencySignalCodeV1) => ({ code, state: "not_measured" as const });
 
 export const TRANSPARENCY_CASES = {
-  full: () => ({ ...measurement({
+  full: () => measurement({
     "TR-A3": { code: "TR-A3", state: "detected" },
     "TR-B1": { code: "TR-B1", state: "detected", clicks: { accept: 1, reject: 3, rejectOnFirstLayer: false } },
     "TR-B2": { code: "TR-B2", state: "detected", count: 4 },
     "TR-C1": { code: "TR-C1", state: "detected", count: 812 },
     "TR-C2": { code: "TR-C2", state: "detected", count: 1 },
     "TR-D1": unmeasured("TR-D1"), "TR-D2": unmeasured("TR-D2"),
-  }, EVERY_CATEGORY), declaredData: DECLARED_DATA }),
+  }, EVERY_CATEGORY),
   clean: () => measurement({}, { partnerCounts: { panel: 3, tcfString: null }, listStatus: "not_presented", list: null }),
   none: () => measurement({}, null, "not_measured"),
 };

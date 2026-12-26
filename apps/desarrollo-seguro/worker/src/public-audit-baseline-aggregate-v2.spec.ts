@@ -127,6 +127,27 @@ describe("assemblePublicAuditBaselineAggregateV2", () => {
     expect(unrelated.report.evidence.some((row) => "hostname" in row && row.hostname === "other.example.org")).toBe(false);
   });
 
+  it("con salto a un subdominio que no es www, DNS y certificado siguen siendo los del nombre pedido", () => {
+    const redirectedTo = (toHostname: string) => aggregate(capture({ http: { state: "observed", evidence: {
+      statusCode: 301, redirect: { toHostname, toScheme: "https" }, destinationStatusCode: 200,
+    } }, headers: { state: "observed", evidence: {
+      hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: false,
+      responseOrigin: { hostname: toHostname, statusCode: 200 },
+    } } }));
+    const statusOf = (result: ReturnType<typeof aggregate>) => ["DS-DNS-01", "DS-TLS-01"].map((id) =>
+      result.run.deterministicMeasurements.observations
+        .find(({ controlId, phase }) => controlId === id && phase === "before_consent")?.status);
+    const subdomain = redirectedTo("tienda.example.org");
+
+    expect(statusOf(subdomain)).toEqual(["observed", "observed"]);
+    for (const type of ["dns", "tls"]) {
+      expect([...new Set(subdomain.report.evidence.flatMap((row) => row.type === type && "hostname" in row ? [row.hostname] : []))])
+        .toEqual(["example.org"]);
+    }
+    // Un salto a otro sitio no cambia: no se afirma nada de la conexión que la persona usa.
+    expect(statusOf(redirectedTo("www.otro-sitio.net"))).toEqual(["unknown", "unknown"]);
+  });
+
   const WWW = {
     hostname: "www.example.org",
     dns: { state: "observed" as const, evidence: { aRecordCount: 4, aaaaRecordCount: 0, addressClass: "all_public" as const } },

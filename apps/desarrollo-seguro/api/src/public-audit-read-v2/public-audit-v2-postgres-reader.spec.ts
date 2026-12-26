@@ -75,6 +75,15 @@ describe("PostgresPublicAuditV2ReportReader", () => {
     await expect(invalidReader.readReportAggregate(ROW.report_id)).rejects.toThrow("public_audit_v2_report_row_invalid");
   });
 
+  it("una fila incoherente no tumba la lista: la marca con su comprobación (H1)", async () => {
+    const broken = { ...ROW, score_value: 1 };
+    const reader = new PostgresPublicAuditV2ReportReader({ query: asPoolQuery(vi.fn(async () => ({ rows: [broken, ROW] }))) });
+
+    const records = await reader.readHistory("example.org", 12);
+    expect(records).toHaveLength(2);
+    expect(records[0]).toEqual({ contractVersion: "public-audit-unreadable-row-v1", reportId: ROW.report_id, hostname: ROW.hostname, check: "score_value" });
+  });
+
   it("rejects unsafe limits before querying", async () => {
     const query = vi.fn();
     const reader = new PostgresPublicAuditV2ReportReader({ query: asPoolQuery(query) });

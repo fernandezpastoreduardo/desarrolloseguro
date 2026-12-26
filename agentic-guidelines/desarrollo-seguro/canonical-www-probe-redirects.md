@@ -75,8 +75,9 @@ midieron. Solo ese par: ni otros subdominios ni terceros.
   destino (nunca se da por comprobado con el del nombre pedido) y lo medido del nombre pedido se conserva. El TLS del
   destino queda como fila sin resultado (todo desconocido): el informe dice qué no se pudo comprobar en esa dirección y
   la dimensión de seguridad no da el certificado por válido (un fallo acreditado del otro nombre sí se mantiene).
-- **Otros saltos.** Con salto seguido a otro subdominio, el destino no se mide y los dos controles quedan sin observar. Con
-  salto a otro sitio, solo se mide el nombre pedido.
+- **Otros saltos.** Con salto a otro subdominio, el destino no se mide: los dos controles son los del nombre pedido y el
+  informe dice que esa fue la dirección medida. Con salto a otro sitio tampoco se mide el destino y, si las sondas
+  siguieron el salto, los dos controles quedan sin observar, como hasta ahora.
 - **Lectura.** La web deriva las direcciones de la evidencia publicada: el contrato no cambia y los informes guardados
   muestran la que se midió.
 
@@ -88,5 +89,5 @@ midieron. Solo ese par: ni otros subdominios ni terceros.
   ruta o sitio, demasiados saltos, plazo, fallo, final en HTTP o 5xx sin confirmar), DNS y certificado medidos cuentan.
 - Siguen sin observar: DNS sin resolver, sin direcciones, fuera de plazo o con direcciones públicas y privadas mezcladas;
   TLS sin conexión, sin acuerdo de versión, con la petición fallida o con un certificado que falla sin causa diagnosticada;
-  y, con salto a `www`/apex o a otro subdominio, el destino sin medir.
+  y, con salto a `www`/apex, el destino sin medir.
 

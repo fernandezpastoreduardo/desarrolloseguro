@@ -32,7 +32,7 @@ export const CONSENT_NOTICE_COPY = {
 export const CONSENT_NOTICE_OFFER_COPY = {
   buttons: (labels: string) => `Los botones del primer paso decían: ${labels}.`,
   declaredPartners: (count: number) => `El aviso o gestor de consentimiento declaraba ${count} socios.`,
-  payToReject: "El aviso mostraba una alternativa de pago para rechazar en el primer paso.",
+  payToReject: "En el primer paso, el aviso mostraba una alternativa de pago para rechazar. No se realizó ningún pago y no se pudo comprobar el comportamiento posterior.",
   rejectPerPurpose: "Se puede rechazar finalidad por finalidad dentro de Configurar.",
 } as const;
 
