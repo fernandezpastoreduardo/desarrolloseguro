@@ -316,6 +316,7 @@ const AFTER_105 = [
   "108_public_audit_failure_stage",
   "109_public_audit_report_rectification",
   "110_public_audit_summary_coverage",
+  "115_public_audit_inactivity_keeps_reports",
 ];
 
 // Una copia hecha antes de la 106: las claves ajenas de 086 y 095 hacia el informe no tienen ON DELETE.

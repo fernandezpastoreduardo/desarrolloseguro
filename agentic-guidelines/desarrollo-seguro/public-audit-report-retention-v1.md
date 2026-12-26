@@ -86,6 +86,10 @@ formato antes de desplegarse o documentar el suyo.
 
 ## Despliegue y compatibilidad
 
+`main` (RET1) desplegó antes la 106 y la 115; no se reescriben. Sobre esa base se aplican la 107 a la 110 (el migrador
+salta lo registrado), y el resultado es el mismo que en una base nueva: la 115 no hace nada si la purga de inactividad ya
+conserva los informes.
+
 Orden: migración 107 → aprovisionamiento de permisos (`EXECUTE` del lector de resumen para `ds_api`) → API → web.
 Sin bandera: el resumen es una ruta nueva y el informe completo no cambia de forma. Web antigua con API nueva: «No se
 encontró» pasados 90 días, como hoy. Web nueva con API antigua: el resumen responde 404 y se ve igual. La ruta vive en

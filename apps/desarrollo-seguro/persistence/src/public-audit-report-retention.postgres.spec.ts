@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Pool } from "pg";
+import { runDevelopmentSecurityMigrations } from "./run-migrations.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { publicAuditReportSha256V1 } from "./public-audit-report-hash.js";
 import { CANONICAL_VECTOR } from "./public-audit-report-hash-vector.js";
@@ -11,6 +12,7 @@ const describePostgres = isSafePostgresTestTarget(ADMIN_DATABASE_URL, process.en
   ? describe
   : describe.skip;
 const MIGRATION_106 = new URL("../migrations/106_public_audit_report_retention.sql", import.meta.url);
+const MIGRATION_115 = new URL("../migrations/115_public_audit_inactivity_keeps_reports.sql", import.meta.url);
 const MIGRATION_107 = new URL("../migrations/107_public_audit_report_retention_hold.sql", import.meta.url);
 const EXPIRED_DAYS = 100;
 const REPORT_WINDOW_DAYS = 90;
@@ -285,6 +287,28 @@ describePostgres.sequential("public audit report retention with linked jobs Post
     return result.rows[0];
   }
 
+  it("applies migration 115 twice without overwriting a definition that already keeps reports", async () => {
+    const sql = readFileSync(MIGRATION_115, "utf8");
+    const client = await admin.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(
+        `CREATE OR REPLACE FUNCTION public.ds_purge_inactive_public_reports(p_cutoff timestamptz)
+         RETURNS integer LANGUAGE sql AS 'SELECT 4242'`,
+      );
+      await client.query(sql);
+      await client.query(sql);
+      const result = await client.query<{ source: string }>(
+        `SELECT prosrc AS source FROM pg_proc
+         WHERE oid = 'public.ds_purge_inactive_public_reports(timestamptz)'::regprocedure`,
+      );
+      expect(result.rows[0]!.source).toBe("SELECT 4242");
+    } finally {
+      await client.query("ROLLBACK");
+      client.release();
+    }
+  });
+
   it("keeps a summary with the report hash after the detail is purged", async () => {
     const hostname = await seedDomain();
     const reportId = await seedReport(hostname, EXPIRED_DAYS);
@@ -526,4 +550,71 @@ describePostgres.sequential("public audit report retention with linked jobs Post
     );
     expect(registryFk.rows[0]?.count).toBe(0);
   });
+});
+
+const AFTER_MAIN = [
+  "107_public_audit_report_retention_hold",
+  "108_public_audit_failure_stage",
+  "109_public_audit_report_rectification",
+  "110_public_audit_summary_coverage",
+];
+// Producción tiene la 106 y la 115 de main: las de INT5C llegan después, aunque en la lista vayan antes que la 115.
+describePostgres.sequential("upgrade order from main (106, 115) PostgreSQL", () => {
+  const names = ["development_security_test_upgrade", "development_security_test_fresh"] as const;
+  let admin: Pool;
+  const pools: Pool[] = [];
+
+  async function database(name: string): Promise<Pool> {
+    await admin.query(`DROP DATABASE IF EXISTS ${name}`);
+    await admin.query(`CREATE DATABASE ${name} OWNER ds_migrator`);
+    const url = new URL(runtimeUrl());
+    url.pathname = `/${name}`;
+    const pool = new Pool({ connectionString: url.toString(), max: 1, options: "-c role=ds_migrator" });
+    pools.push(pool);
+    await pool.query(
+      "CREATE TABLE ds_schema_migrations (version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())",
+    );
+    return pool;
+  }
+
+  const schema = async (pool: Pool) => (await pool.query<{ item: string }>(
+    `SELECT pg_get_functiondef(p.oid) || coalesce(p.proacl::text, '') AS item FROM pg_proc AS p
+       WHERE p.pronamespace = 'public'::regnamespace AND p.proname LIKE 'ds\\_%'
+     UNION ALL SELECT c.conname || ' ' || pg_get_constraintdef(c.oid) FROM pg_constraint AS c
+       WHERE c.connamespace = 'public'::regnamespace
+     UNION ALL SELECT v.viewname || ' ' || v.definition FROM pg_views AS v WHERE v.schemaname = 'public'
+     UNION ALL SELECT table_name || '.' || column_name || ' ' || data_type || ' ' || is_nullable
+       FROM information_schema.columns WHERE table_schema = 'public'
+     ORDER BY 1`,
+  )).rows.map((row) => row.item);
+
+  beforeAll(() => {
+    admin = new Pool({ connectionString: runtimeUrl(), max: 1 });
+  });
+
+  afterAll(async () => {
+    await Promise.all(pools.map((pool) => pool.end()));
+    for (const name of names) await admin.query(`DROP DATABASE IF EXISTS ${name}`);
+    await admin.end();
+  });
+
+  it("applies 107 to 110 over a main database and ends with the same schema as a new one", async () => {
+    const upgraded = await database(names[0]);
+    await upgraded.query("INSERT INTO ds_schema_migrations(version) SELECT unnest($1::text[])", [AFTER_MAIN]);
+    await runDevelopmentSecurityMigrations(upgraded);
+    const applied = async () => (await upgraded.query<{ version: string }>(
+      "SELECT version FROM ds_schema_migrations WHERE version >= '106' ORDER BY applied_at, version",
+    )).rows.map((row) => row.version);
+    // Estado de producción: la 106 y la 115 aplicadas y ninguna de las tablas de INT5C.
+    await upgraded.query("DELETE FROM ds_schema_migrations WHERE version = ANY($1)", [AFTER_MAIN]);
+    await expect(upgraded.query("SELECT to_regclass('public.ds_public_audit_report_summaries') AS t"))
+      .resolves.toMatchObject({ rows: [{ t: null }] });
+
+    await runDevelopmentSecurityMigrations(upgraded);
+    const fresh = await database(names[1]);
+    await runDevelopmentSecurityMigrations(fresh);
+
+    expect((await applied()).slice(-AFTER_MAIN.length)).toEqual(AFTER_MAIN);
+    expect(await schema(upgraded)).toEqual(await schema(fresh));
+  }, 240_000);
 });
