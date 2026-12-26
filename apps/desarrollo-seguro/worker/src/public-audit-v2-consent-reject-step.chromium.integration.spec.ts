@@ -141,7 +141,7 @@ fetch("http://keepalive.example.org/collect", { method: "POST", mode: "no-cors",
     expect(result.status).toBe("observed");
     expect([...result.thirdPartyRequests].sort((a, b) => a.hostname.localeCompare(b.hostname))).toEqual([
       expect.objectContaining({ hostname: "keepalive.example.org", outcome: "blocked", statusCode: null }),
-      expect.objectContaining({ hostname: TRACKER_HOST, outcome: "blocked", statusCode: null, hasIdentifierParam: true }),
+      expect.objectContaining({ hostname: TRACKER_HOST, resourceType: "other", outcome: "blocked", statusCode: null, hasIdentifierParam: true }),
     ]);
     expect(proxiedHostnames).not.toContain(TRACKER_HOST);
     expect(proxiedHostnames).not.toContain("keepalive.example.org");

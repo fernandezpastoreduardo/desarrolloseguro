@@ -27,6 +27,12 @@ export type TrackedRequestListener = (request: Request, entry: PublicAuditV2Brow
 export type TrackedResponseListener = (response: Response, entry: PublicAuditV2BrowserThirdPartyRequest) => void;
 
 /**
+ * Tipos de Chromium que el conjunto publicable no tiene (`sendBeacon` y `<a ping>`, informes CSP, preflight CORS):
+ * se publican como `other`. Cualquier otro tipo ajeno sigue fallando en el anotador.
+ */
+const TYPES_PUBLISHED_AS_OTHER = new Set(["ping", "cspviolationreport", "preflight"]);
+
+/**
  * Registra peticiones de terceros (hostname distinto del auditado) con metadatos mínimos, y acumula los bytes
  * recibidos para el presupuesto. No bloquea ni modifica: el bloqueo lo hace la puerta de peticiones, que avisa con
  * `markBlocked`. Nunca guarda URLs ni valores.
@@ -188,7 +194,7 @@ export class ThirdPartyRequestTracker {
     }
     const entry: PublicAuditV2BrowserThirdPartyRequest = {
       hostname,
-      resourceType: request.resourceType(),
+      resourceType: TYPES_PUBLISHED_AS_OTHER.has(request.resourceType()) ? "other" : request.resourceType(),
       statusCode: null,
       outcome: "pending",
       hasIdentifierParam: hasIdentifierParam(request.url()),

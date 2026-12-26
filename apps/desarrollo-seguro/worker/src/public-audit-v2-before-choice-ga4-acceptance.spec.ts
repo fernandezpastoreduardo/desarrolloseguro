@@ -11,6 +11,7 @@ import { createClarityEvidenceSealer } from "./public-audit-clarity-evidence-sea
 import { readBeforeChoiceStored } from "./public-audit-v2-before-choice-stored.js";
 import { createPublicAuditV2BrowserProcessor } from "./public-audit-v2-browser-processor.js";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
+import { ThirdPartyRequestTracker } from "./public-audit-v2-browser-request-tracker.js";
 import { BeforeChoiceConnectionLedger } from "./public-audit-v2-connection-ledger.js";
 import { CookielessAuxStages } from "./public-audit-v2-cookieless-aux-budget.js";
 import { CookielessIdentifierMeasurement } from "./public-audit-v2-cookieless-measurement.js";
@@ -187,5 +188,30 @@ describe("sello de DesarrolloSeguro en la web auditada", () => {
       findings: published.findings.map(({ findingCode }) => findingCode).sort(),
     });
     expect(scored(sealed)).toEqual(scored(without));
+  });
+});
+
+describe("balizas POST bloqueadas en el informe", () => {
+  /** Lo que el registro de terceros deja de un `sendBeacon` (tipo `ping`) que la puerta bloquea por el método. */
+  const beacons = () => {
+    const tracker = new ThirdPartyRequestTracker(HOST, { discardedEntries: 0, unreadEntries: 0 });
+    for (const url of [collect(visit(1), "page_view"), "https://telemetry.example.net/beacon"]) {
+      tracker.markBlocked({ url: () => url, method: () => "POST", resourceType: () => "ping", postDataBuffer: () => null } as unknown as Request,
+        "method_blocked");
+    }
+    return tracker.entries();
+  };
+
+  it("no rompen el informe antes de elegir ni tras rechazar", async () => {
+    let loads = 0;
+    const published = await report(async () => {
+      const load = await observe((loads += 1));
+      return { ...load, thirdPartyRequests: beacons(), afterReject: { ...load.afterReject!, thirdPartyRequests: beacons() } } as PublicAuditV2BrowserObservation;
+    });
+    const rows = (published as unknown as { evidence: { type: string; phase: string; hostname: string; resourceType: string; outcome: string }[] })
+      .evidence.filter(({ type }) => type === "third_party_request");
+    expect(rows.map(({ phase, hostname, resourceType, outcome }) => [phase, hostname, resourceType, outcome]).sort()).toEqual(
+      ["before_consent", "rejected"].flatMap((phase) => ["region1.google-analytics.com", "telemetry.example.net"]
+        .map((hostname) => [phase, hostname, "other", "blocked"])));
   });
 });
