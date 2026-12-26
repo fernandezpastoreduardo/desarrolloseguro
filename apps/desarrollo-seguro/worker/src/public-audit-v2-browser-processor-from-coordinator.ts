@@ -1,6 +1,7 @@
 import type { PublicAuditTransportRunnerV2 } from "./public-audit-v2-network-stage.js";
 import { createCookiePolicyHttpsPort } from "./public-audit-v2-cookie-policy-https-port.js";
 import { readPassiveCookiePolicy } from "./public-audit-v2-cookie-policy-passive-read.js";
+import type { PublicAuditClarityEvidenceSealer } from "./public-audit-clarity-evidence-seal.js";
 import type { PublicAuditVisualEvidenceSealer } from "./public-audit-visual-evidence-seal.js";
 import type { ReadCookiePolicy } from "./public-audit-v2-consent-stage-decision.js";
 import { createPublicAuditV2BrowserProcessor } from "./public-audit-v2-browser-processor.js";
@@ -33,6 +34,7 @@ export type CreatePublicAuditV2BrowserProcessorFromCoordinatorOptions = {
   consentStage?: boolean;
   /** Cifrado de la evidencia visual. Ausente = sin clave: no se piden imágenes. */
   sealVisualEvidence?: PublicAuditVisualEvidenceSealer;
+  sealClarityEvidence?: PublicAuditClarityEvidenceSealer;
   /** Pide la medición de Transparencia a la observación del coordinador. Apagado por defecto. */
   transparency?: boolean;
   /** Pide la etapa de rendimiento (tarea 7b) como ejecución aparte del coordinador. Apagado por defecto. */
@@ -64,6 +66,7 @@ export function createPublicAuditV2BrowserProcessorFromCoordinator(
     legitimateInterestOptions: options.legitimateInterestOptions,
     consentStage: options.consentStage,
     ...(options.sealVisualEvidence === undefined ? {} : { sealVisualEvidence: options.sealVisualEvidence }),
+    ...(options.sealClarityEvidence === undefined ? {} : { sealClarityEvidence: options.sealClarityEvidence }),
     transparency: options.transparency,
     ...(options.securityDimension === undefined ? {} : { securityDimension: options.securityDimension }),
     ...(options.transportFactsEnabled === undefined ? {} : { transportFactsEnabled: options.transportFactsEnabled }),

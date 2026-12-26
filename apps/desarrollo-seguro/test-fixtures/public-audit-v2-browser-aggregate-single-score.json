@@ -1021,7 +1021,7 @@
     "finalHostname": "example.org",
     "profileVersion": "public-audit-v1",
     "deterministicRulesVersion": "public-audit-rules-v1",
-    "rubricVersion": "public-audit-rubric-v4",
+    "rubricVersion": "public-audit-rubric-v5",
     "presentationCatalogVersion": "public-audit-published-copy-v1",
     "summaryCode": "confirmed_legal_violation",
     "status": "incomplete",
@@ -1147,8 +1147,8 @@
     ],
     "score": {
       "policyVersion": "public-audit-score-v4",
-      "rubricVersion": "public-audit-rubric-v4",
-      "methodology": "Metodología V3",
+      "rubricVersion": "public-audit-rubric-v5",
+      "methodology": "Metodología V4",
       "state": "not_evaluable",
       "value": null,
       "reasonCodes": [
@@ -1198,6 +1198,21 @@
         },
         {
           "controlId": "P4",
+          "status": "not_applicable",
+          "deduction": 0
+        },
+        {
+          "controlId": "P5",
+          "status": "not_applicable",
+          "deduction": 0
+        },
+        {
+          "controlId": "P6",
+          "status": "not_applicable",
+          "deduction": 0
+        },
+        {
+          "controlId": "P7",
           "status": "not_applicable",
           "deduction": 0
         },
@@ -1281,7 +1296,7 @@
       }
     },
     "rubric": {
-      "rubricVersion": "public-audit-rubric-v4",
+      "rubricVersion": "public-audit-rubric-v5",
       "groups": [
         {
           "factGroupRef": "security-header-123e4567-e89b-42d3-a456-000000000006",

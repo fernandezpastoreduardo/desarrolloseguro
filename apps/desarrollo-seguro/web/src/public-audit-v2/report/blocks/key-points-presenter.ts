@@ -1,9 +1,8 @@
-import { TRACKING_BEFORE_CHOICE_BY_NOTICE, KEY_POINT_BY_FINDING_CODE, FALLBACK_TODO, KEY_POINTS_COPY, PERSISTS_AFTER_REJECT, SECURITY_HEADERS_POINT, SECURITY_HEADER_COPY } from "../../copy/key-points-copy.js";
-import type { KeyPointText } from "../../copy/key-points-copy.js";
+import { FALLBACK_TODO, KEY_POINTS_COPY, SECURITY_HEADERS_POINT, SECURITY_HEADER_COPY } from "../../copy/key-points-copy.js";
 import { TRANSPARENCY_COPY, TRANSPARENCY_SIGNAL_TEXTS } from "../../copy/transparency-copy.js";
 import type { PublicAuditReport } from "../report-block.js";
-import { quoteRejectButton } from "./after-reject-wording.js";
-import { rejectRequiresPayment, selectNoticeState } from "./notice-state.js";
+import { selectPlainFindingText } from "./finding-plain-text.js";
+import { rejectRequiresPayment } from "./notice-state.js";
 import { securityHeaderFindingDescription } from "./security-header-state.js";
 import { getFindingTitle } from "./findings-shared.js";
 
@@ -36,13 +35,16 @@ type Finding = PublicAuditReport["findings"][number];
 
 /** Hasta tres puntos, del más grave al menos: los hechos acreditados con su «qué pasa» y «qué hacer» en llano. */
 export function selectKeyPoints(report: PublicAuditReport): KeyPointsModel {
-  const accredited = report.findings.filter(({ status }) => status === "accredited");
+  // Los jurídicos acreditados van arriba, en su tarjeta completa: aquí no se repiten.
+  const legal = report.findings.some(({ status, classification }) => status === "accredited" && classification === "legal");
+  const accredited = report.findings.filter(({ status, classification }) => status === "accredited" && classification !== "legal");
   const headers = accredited.filter(({ findingCode }) => findingCode in SECURITY_HEADER_COPY);
   const others = accredited.filter(({ findingCode }) => !(findingCode in SECURITY_HEADER_COPY));
   const points: KeyPoint[] = [...others.map((finding) => pointOf(finding, report)), ...(headers.length > 0 ? [headersPoint(report, headers)] : [])];
   points.sort((left, right) => RANK[left.severity] - RANK[right.severity]);
   if (points.length === 0) {
-    return { points: [], omitted: 0, nothing: nothingSentence(report), notes: transparencyNotes(report) };
+    // Con hallazgos jurídicos arriba, «Sin hallazgos acreditados» sería falso.
+    return { points: [], omitted: 0, nothing: legal ? null : nothingSentence(report), notes: transparencyNotes(report) };
   }
   const shown = points.slice(0, MAX_POINTS);
   const omitted = points.slice(MAX_POINTS).reduce((total, point) => total + (point.id === "security-headers" ? headerCount(headers) : 1), 0);
@@ -89,31 +91,15 @@ function headerCount(headers: readonly Finding[]): number {
 }
 
 function pointOf(finding: Finding, report: PublicAuditReport): KeyPoint {
-  const legal = finding.classification === "legal";
-  const text = textOf(finding, report);
+  const text = selectPlainFindingText(finding, report);
   return {
     id: finding.findingId,
     severity: finding.severity,
-    tag: legal ? KEY_POINTS_COPY.legalTag : KEY_POINTS_COPY.technicalTag,
+    tag: KEY_POINTS_COPY.technicalTag,
     title: text?.title ?? getFindingTitle(finding),
     happens: text?.happens ?? getFindingTitle(finding),
-    todo: text?.todo ?? (legal ? FALLBACK_TODO.legal : FALLBACK_TODO.technical),
+    todo: text?.todo ?? FALLBACK_TODO.technical,
   };
-}
-
-function textOf(finding: Finding, report: PublicAuditReport): KeyPointText | undefined {
-  if (finding.findingCode === "tracking_storage_before_choice") return TRACKING_BEFORE_CHOICE_BY_NOTICE[selectNoticeState(report)];
-  if (finding.findingCode === "tracking_storage_persists_after_reject") {
-    const point = PERSISTS_AFTER_REJECT(storageNoun(finding, report));
-    return { ...point, happens: quoteRejectButton(point.happens, report) };
-  }
-  return KEY_POINT_BY_FINDING_CODE[finding.findingCode];
-}
-
-/** «cookies» solo si todas las filas observadas tras rechazar son cookies; si no está probado, «tecnologías». */
-function storageNoun(finding: Finding, report: PublicAuditReport): "cookies" | "tecnologías" {
-  const rows = report.evidence.filter((row) => finding.evidenceRefs.includes(row.evidenceRef) && row.phase === "rejected");
-  return rows.length > 0 && rows.every((row) => row.type === "cookie") ? "cookies" : "tecnologías";
 }
 
 function headersPoint(report: PublicAuditReport, headers: readonly Finding[]): KeyPoint {

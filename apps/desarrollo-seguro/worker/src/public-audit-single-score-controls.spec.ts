@@ -38,6 +38,7 @@ function build(groups: ReturnType<typeof group>[] = [], extra: Partial<PublicAud
     rejectBehindConfigure: false,
     substituteExclusionExplained: false, substituteExclusionScope: "unknown",
     tlsCapEligibleFindingIds: [],
+    clarity: { status: "not_applicable", deduction: 0 },
     ...extra,
   });
 }
@@ -50,7 +51,7 @@ const scoreOf = (result: ReturnType<typeof build>) => assessPublicAuditSingleSco
 describe("lista de controles de la nota única", () => {
   it("medidos sin hallazgo: superados; Seguridad y Rendimiento sin medir: no evaluados", () => {
     expect(statusOf(build())).toEqual({
-      P1: "passed", P2: "passed", P3: "passed", P4: "passed", L1: "passed", L2: "passed", L3: "passed", L4: "not_evaluated",
+      P1: "passed", P2: "passed", P3: "passed", P4: "passed", P5: "not_applicable", P6: "not_applicable", P7: "not_applicable", L1: "passed", L2: "passed", L3: "passed", L4: "not_evaluated",
       C1: "not_evaluated", C2: "not_evaluated", C3: "not_evaluated", C4: "not_evaluated", C5: "not_evaluated",
       C6: "not_evaluated", R1: "not_evaluated", A1: "not_evaluated", T1: "not_evaluated",
     });
@@ -86,9 +87,11 @@ describe("lista de controles de la nota única", () => {
   it("sin medición nada es «superado»", () => {
     const result = build([], {
       measured: NOTHING_MEASURED, nonExemptCookiesBeforeChoice: null, afterRejectObserved: false,
-      consentStage: undefined, consentNotice: undefined,
+      consentStage: undefined, consentNotice: undefined, clarity: { status: "not_evaluated", deduction: 0 },
     });
-    expect(result.controls.every(({ status }) => status === "not_evaluated")).toBe(true);
+    // P6 y P7 sin lo publicado de las cargas no tienen nada observado.
+    expect(result.controls.filter(({ controlId }) => controlId !== "P6" && controlId !== "P7")
+      .every(({ status }) => status === "not_evaluated")).toBe(true);
     expect(result.consentResolved).toBe(false);
   });
 
@@ -188,7 +191,9 @@ describe("lista de controles de la nota única", () => {
 
   it("observación esencial fallida: todo no evaluado y sin topes", () => {
     const result = build([group("a", "tracker_storage_before_choice_v1", 25)], { essentialObservation: "failed" });
-    expect(result.controls.every(({ status }) => status === "not_evaluated")).toBe(true);
+    // P6 y P7 sin lo publicado de las cargas no tienen nada observado.
+    expect(result.controls.filter(({ controlId }) => controlId !== "P6" && controlId !== "P7")
+      .every(({ status }) => status === "not_evaluated")).toBe(true);
     expect(result.caps).toEqual([]);
   });
 
@@ -223,5 +228,24 @@ describe("L1 nunca se supera porque una carga sin verificar no viera cookies de 
   it("superado con la ausencia establecida: señal negativa o las dos cargas completas sin seguimiento", () => {
     expect(l1("undetermined", false)).toBe("passed");
     expect(l1("no_tracking_cookies", null)).toBe("passed");
+  });
+});
+
+describe("heraldo.es: aviso «pagar o aceptar»", () => {
+  const heraldo = (groups: ReturnType<typeof group>[]) => scoreOf(build(groups, {
+    afterRejectObserved: false, concordantRejections: 0,
+    consentNotice: { visible: "yes", options: ["accept", "configure", "pay"], loadsAgree: true, trackingOrder: "no_tracking_cookies" },
+  }));
+
+  it("sin nada que restar antes de elegir, Privacidad queda sin nota", () => {
+    const result = heraldo([]);
+    expect(result.dimensions.privacy).toEqual({ status: "not_evaluated" });
+  });
+
+  it("con un envío acreditado antes de elegir, Privacidad tiene nota y es provisional", () => {
+    const result = heraldo([group("a", "tracker_identifier_before_choice_v1", 50)]);
+    expect(result.dimensions.privacy).toEqual({ status: "scored", score: 50 });
+    expect(result.provisional).toBe(true);
+    expect(result.reasonCode).toBeNull();
   });
 });

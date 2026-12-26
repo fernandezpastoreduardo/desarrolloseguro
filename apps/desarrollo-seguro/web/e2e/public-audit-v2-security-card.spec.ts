@@ -86,7 +86,8 @@ for (const { name, width, height } of VIEWPORTS) {
     await page.goto(`/app/v2/?audit-report=${REPORT}&audit-host=${HOST}`);
     await expect(page.getByRole("heading", { level: 1, name: HOST })).toBeVisible();
     const card = page.locator('.ds-dimension-summary__item[data-dimension="security"]');
-    await expect(card.getByRole("img", { name: "Seguridad: 95 de 100" })).toBeVisible();
+    await expect(card).toContainText("Seguridad: 95 de 100");
+    await expect(card.locator(".ds-dimension-summary__meter")).toBeVisible();
     await expect(card.getByText("No cuenta en la nota global todavía", { exact: true })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
     const shotsDir = process.env.DS_E2E_SHOTS_DIR;

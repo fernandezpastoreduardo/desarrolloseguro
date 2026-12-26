@@ -1,6 +1,6 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { PublicAuditReportFindingsSection } from "./public-audit-report-findings-section.js";
+import { ReportFindings } from "../test-support/report-findings.js";
 import { PublicAuditReportView } from "./public-audit-report.js";
 import { ReportView } from "./report-view.js";
 import { publicAuditReportV2Fixture, type PublicAuditReportV2FixtureMode } from "./public-audit-report-test-fixture.js";
@@ -23,7 +23,7 @@ describe("published vocabulary of the V2 report", () => {
   });
 
   it("legal variant renders the common block exactly once and nothing forbidden", () => {
-    const { container } = render(<PublicAuditReportFindingsSection report={legalPresentationReport()} />);
+    const { container } = render(<ReportFindings report={legalPresentationReport()} />);
     expect(findVocabularyViolations(container.textContent ?? "", { expectLegalConsequences: true })).toEqual([]);
   });
 
@@ -31,7 +31,7 @@ describe("published vocabulary of the V2 report", () => {
     const report = legalPresentationReport(undefined, {
       findingCode: "no_notice_unexempt_cookies_before_choice", phase: "before_consent", conductCode: "unexempt_cookies_without_visible_consent",
     });
-    const { container } = render(<PublicAuditReportFindingsSection report={report} />);
+    const { container } = render(<ReportFindings report={report} />);
     expect(findVocabularyViolations(container.textContent ?? "", { expectLegalConsequences: true })).toEqual([]);
   });
 

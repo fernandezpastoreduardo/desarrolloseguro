@@ -1,5 +1,5 @@
 /**
- * Composición real del informe con la nota única («Metodología V3»). Usa el agregado de línea base con
+ * Composición real del informe con la nota única («Metodología V4»). Usa el agregado de línea base con
  * observación esencial completa (mismo recorrido que `public-audit-baseline-aggregate-v2.spec.ts`), sin red ni navegador
  * real. Datos sintéticos: ningún dato de sitio real.
  */
@@ -81,10 +81,10 @@ const scoreOf = (result: ReturnType<typeof aggregate>) => result.report.score as
 type Tampered = { scoreV3?: unknown; scoreV4?: unknown; rubric: Record<string, unknown>; score: Record<string, unknown> };
 
 describe("composición real con la nota única", () => {
-  it("el informe nuevo se escribe con la rúbrica V4 y una sola cifra global", () => {
+  it("el informe nuevo se escribe con la rúbrica V5 y una sola cifra global", () => {
     const { report } = aggregate({ consentStage: STAGE_NORMAL_FLOW, nonExemptCookiesBeforeChoice: false, securityDimension: true });
-    expect(report.rubricVersion).toBe("public-audit-rubric-v4");
-    expect(report.score).toMatchObject({ methodology: "Metodología V3", rubricVersion: "public-audit-rubric-v4" });
+    expect(report.rubricVersion).toBe("public-audit-rubric-v5");
+    expect(report.score).toMatchObject({ methodology: "Metodología V4", rubricVersion: "public-audit-rubric-v5" });
     expect(report).not.toHaveProperty("scoreV3");
     expect(report).not.toHaveProperty("scoreV4");
     expect(Object.keys(report.rubric).sort()).toEqual(["groups", "rubricVersion"]);

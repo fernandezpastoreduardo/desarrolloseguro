@@ -1,5 +1,5 @@
 import type { PublicAuditV2TransparencyUnmeasured } from "./public-audit-v2-transparency-causes.js";
-import type { PublicAuditSealedVisualEvidenceV1 } from "@desarrolloseguro/persistence/public-audit-v2-report-store";
+import type { PublicAuditSealedClarityEvidenceV1, PublicAuditSealedVisualEvidenceV1 } from "@desarrolloseguro/persistence/public-audit-v2-report-store";
 import { normalizeHostname } from "@desarrolloseguro/core";
 import type { PublicAuditV2ResponseShape } from "./public-audit-v2-browser-response-shape.js";
 import { writeSafeStageError } from "./public-audit-safe-error.js";
@@ -77,6 +77,8 @@ export type PublicAuditProcessorSuccessV2 = {
   report: Record<string, unknown>;
   /** Solo si el informe publica hashes de evidencia visual. */
   readonly visualEvidence?: readonly PublicAuditSealedVisualEvidenceV1[];
+  /** Registro cifrado de Clarity; solo con un informe que publica `clarityBeforeChoice`. */
+  readonly clarityEvidence?: readonly PublicAuditSealedClarityEvidenceV1[];
   requestedUrl404Context: PublicAuditRequestedUrl404AdmissionContextV1;
   /**
    * Internal closed diagnosis of an incomplete browser observation. Only the loop reads it: it is emitted on the
@@ -160,6 +162,7 @@ type PublicAuditReportPublisherPortV2 = {
     requestedUrl404Context: PublicAuditRequestedUrl404AdmissionContextV1,
     evidenceRefs: readonly string[],
     visualEvidence?: readonly PublicAuditSealedVisualEvidenceV1[],
+    clarityEvidence?: readonly PublicAuditSealedClarityEvidenceV1[],
   ): Promise<string>;
 };
 
@@ -497,6 +500,14 @@ async function waitForProcessor(
   return { kind: "aborted" };
 }
 
+/** Argumentos opcionales de publicación: sin evidencia no se pasa ninguno. */
+function sealedEvidenceArguments({ visualEvidence, clarityEvidence }: PublicAuditProcessorSuccessV2): [
+  visual?: readonly PublicAuditSealedVisualEvidenceV1[], clarity?: readonly PublicAuditSealedClarityEvidenceV1[],
+] {
+  if (clarityEvidence !== undefined) return [visualEvidence ?? [], clarityEvidence];
+  return visualEvidence === undefined ? [] : [visualEvidence];
+}
+
 async function publishResult(
   claim: PublicAuditJobClaimV2,
   result: PublicAuditProcessorSuccessV2,
@@ -510,7 +521,7 @@ async function publishResult(
       result.requestedUrl404Context,
       // Las evidencias publicadas se asocian cuando la escritura de evidencias exista (LV7). Hasta entonces, lista vacía.
       [],
-      ...(result.visualEvidence === undefined ? [] : [result.visualEvidence] as const),
+      ...sealedEvidenceArguments(result),
     );
     if (reportId !== result.reportId) {
       diagnose(dependencies, claim.jobId, { stage: "publish", code: "public_publish_failed" });

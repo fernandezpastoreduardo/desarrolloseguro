@@ -43,6 +43,7 @@ describe("processorResultRejectionOf", () => {
     ["report", { report: {} }],
     ["transparencyUnmeasured", { transparencyUnmeasured: ["valor de página"] }],
     ["visualEvidence", { visualEvidence: [] }],
+    ["clarityEvidence", { clarityEvidence: [] }],
   ])("names the rejected part %s without echoing its value", (rejection, change) => {
     expect(processorResultRejectionOf({ ...result(), ...change }, claim)).toBe(rejection);
   });
@@ -55,6 +56,16 @@ describe("processorResultRejectionOf", () => {
       browserDiagnostic: { codes: ["after_reject_control_not_found"] },
     };
     expect(processorResultRejectionOf(aggregate, claim)).toBeNull();
+  });
+
+  it.each([["clarityBeforeChoice"], ["beforeChoiceConnections"]])("accepts sealed evidence with %s", (block) => {
+    const base = result();
+    const row = {
+      control: "P6", evidenceRef: "e", load: 1, sequence: 1, observedAt: at, bodySha256: "0", result: "blocked",
+      iv: "i", authTag: "t", ciphertext: "c",
+    };
+    const sealed = { ...base, report: { ...base.report, [block]: {} }, clarityEvidence: [row] };
+    expect(processorResultRejectionOf(sealed, claim)).toBeNull();
   });
 
   it("names the failed outcome shape", () => {

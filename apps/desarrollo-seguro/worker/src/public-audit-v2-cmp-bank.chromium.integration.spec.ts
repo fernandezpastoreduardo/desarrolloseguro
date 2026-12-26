@@ -156,7 +156,7 @@ describe.skipIf(!existsSync(chromium.executablePath()))("public audit V2 cookie 
     const { dimensions } = assessPublicAuditSingleScoreV1(buildPublicAuditSingleScoreControls({
       essentialObservation: "complete", factGroups: [], rubricGroups: [], findings: [],
       measured: { P1: false, P2: applied, P3: applied, P4: applied, L1: false, L2: applied, L3: false },
-      afterRejectObserved: applied, nonExemptCookiesBeforeChoice: null, tlsCapEligibleFindingIds: [], noticeVisualEvidencePerLoad: false, concordantRejections: 0,
+      afterRejectObserved: applied, nonExemptCookiesBeforeChoice: null, tlsCapEligibleFindingIds: [], noticeVisualEvidencePerLoad: false, concordantRejections: 0, clarity: { status: "not_applicable", deduction: 0 }, 
       substituteLoads: ["not_exercised", "not_exercised"], substituteCountedInL2: false, rejectBehindConfigure: false,
       substituteExclusionExplained: false, substituteExclusionScope: "unknown",
     }));

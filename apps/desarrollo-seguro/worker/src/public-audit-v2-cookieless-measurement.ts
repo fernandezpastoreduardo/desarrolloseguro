@@ -14,7 +14,7 @@ import { CookielessLoadRecorder } from "./public-audit-v2-cookieless-load-record
 import type { BrowserContext, Page } from "playwright";
 import { runCookielessProofProbe, type RepeatProbeDeps } from "./public-audit-v2-cookieless-repeat.js";
 import { afterRejectCookielessIdentifier, runStoredProofAfterReject } from "./public-audit-v2-cookieless-after-reject.js";
-import type { PublicAuditV2CookielessIdentifier } from "./public-audit-v2-browser-observation-types.js";
+import type { PublicAuditV2AfterRejectMeasurement } from "./public-audit-v2-cookieless-after-reject.js";
 import type { CookielessProofs } from "./public-audit-v2-cookieless-result.js";
 import type { StoredValuesReader } from "./public-audit-v2-cookieless-stored-values.js";
 import type { PublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
@@ -56,6 +56,10 @@ export type CookielessProofInput = {
 
 /** Entrada de la prueba «almacenado» tras rechazar: la página ya tras el clic verificado y sus límites de espera. */
 export type CookielessAfterRejectInput = {
+  /** Dice si el análisis bloqueó una petición de la recarga (intento). */
+  wasBlocked?: (request: Request) => boolean;
+  /** Valores de cookies de medición documentadas por nombre en el catálogo. */
+  readMeasurementValues?: StoredValuesReader;
   page: Page;
   requestedHostname: string;
   readStoredValues: StoredValuesReader;
@@ -79,8 +83,14 @@ export class CookielessIdentifierMeasurement {
   }
 
   /** Registro de una carga adicional (recarga o contexto limpio) que comparte la sal de la observación. */
-  createLoadRecorder(): CookielessLoadRecorder {
-    return new CookielessLoadRecorder({ catalog: this.options.catalog, fingerprinter: this.fingerprinter, emit: this.emit });
+  createLoadRecorder(
+    wasBlocked?: (request: Request) => boolean, measurementFingerprints?: ReadonlySet<string>,
+  ): CookielessLoadRecorder {
+    return new CookielessLoadRecorder({
+      catalog: this.options.catalog, fingerprinter: this.fingerprinter, emit: this.emit,
+      ...(wasBlocked === undefined ? {} : { wasBlocked }),
+      ...(measurementFingerprints === undefined ? {} : { measurementFingerprints }),
+    });
   }
 
   /** Registra la primera carga: la petición viva solo aporta huellas y proveedor. */
@@ -96,12 +106,14 @@ export class CookielessIdentifierMeasurement {
    * Prueba «almacenado» tras rechazar (variante posterior al rechazo verificado). Misma prueba temporal que antes de elegir,
    * sin «repetido» ni contexto limpio, con presupuesto propio. Solo se llama cuando el rechazo quedó aplicado.
    */
-  async measureAfterReject(input: CookielessAfterRejectInput): Promise<PublicAuditV2CookielessIdentifier> {
+  async measureAfterReject(input: CookielessAfterRejectInput): Promise<PublicAuditV2AfterRejectMeasurement> {
     const outcome = await runStoredProofAfterReject({
       page: input.page,
       requestedHostname: input.requestedHostname,
       readStoredFingerprints: async () => fingerprintStoredValues(await input.readStoredValues(), this.fingerprinter),
-      createRecorder: () => this.createLoadRecorder(),
+      readMeasurementFingerprints: async () =>
+        fingerprintStoredValues(await input.readMeasurementValues?.() ?? [], this.fingerprinter),
+      createRecorder: (measured) => this.createLoadRecorder(input.wasBlocked, measured),
       signal: input.signal,
       emit: this.emit,
       quietWindowMs: input.quietWindowMs,

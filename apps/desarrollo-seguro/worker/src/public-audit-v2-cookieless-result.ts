@@ -28,7 +28,13 @@ export type ProofFingerprintsByProvider = Readonly<Record<string, readonly strin
  * no llega a ejecutarse por presupuesto, el estado es `budget`; un fallo real (lectura, recarga) es `failed`.
  */
 export type StoredProofOutcome =
-  | { status: "completed"; providerIds: readonly string[]; fingerprintsByProvider: ProofFingerprintsByProvider }
+  | {
+    status: "completed"; providerIds: readonly string[]; fingerprintsByProvider: ProofFingerprintsByProvider;
+    /** Solo tras rechazar: proveedores vistos únicamente por un intento que el análisis bloqueó. */
+    attemptedProviderIds?: readonly string[];
+    /** De esos, los que no tienen ninguna petición respondida con el valor: solo intento. */
+    blockedProviderIds?: readonly string[];
+  }
   | { status: "budget" }
   | { status: "failed" };
 

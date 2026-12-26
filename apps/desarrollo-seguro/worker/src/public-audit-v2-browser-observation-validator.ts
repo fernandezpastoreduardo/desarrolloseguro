@@ -1,4 +1,7 @@
 import { isPublicAuditV2TransparencyUnmeasuredList } from "./public-audit-v2-transparency-causes.js";
+import { parseOptionalPublishedBeforeChoiceV1 } from "@desarrolloseguro/core/public-audit-before-choice-published-v1";
+import { isPublicAuditBeforeChoiceConnectionsV1 } from "@desarrolloseguro/core/public-audit-before-choice-connections-v1";
+import { isPublicAuditAttemptedCategoriesV1 } from "@desarrolloseguro/core";
 import { parsePublicAuditTransparencyMeasurementV1 } from "@desarrolloseguro/core";
 import {
   PUBLIC_AUDIT_V2_COOKIELESS_COMPLETED_PROOFS,
@@ -15,6 +18,7 @@ import {
 import { NAVIGATION_CAUSE_CODES } from "./public-audit-v2-browser-navigation-cause.js";
 import { PUBLIC_AUDIT_V2_LI_NOT_EVALUABLE_REASONS } from "./public-audit-v2-li-options-types.js";
 import { PUBLIC_AUDIT_V2_LI_MAX_RAW_CONTROLS_PER_FRAME } from "./public-audit-v2-li-options-panel-reader.js";
+import { isClarityEvidence } from "./public-audit-v2-clarity-evidence.js";
 import { consentStageCaptureIssues } from "./public-audit-v2-consent-stage-transport.js";
 import { isPublicAuditV2RejectAmbiguityDetail } from "./public-audit-v2-consent-reject-ambiguity.js";
 import { isPublicAuditV2ControlActionCause } from "./public-audit-v2-browser-observation-types.js";
@@ -78,8 +82,9 @@ const STORAGE_KEYS = ["storageKind", "keyName", "hostname"] as const;
  */
 const OBSERVATION_OPTIONAL_KEYS = [
   "navigationCauseCode", "afterReject", "cookielessIdentifier", "legitimateInterestOptions", "consentStageCapture", "unreadEntries",
+  "clarityEvidence",
   "egressUnverified",
-  "transparency", "transparencyUnmeasured",
+  "transparency", "transparencyUnmeasured", "beforeChoiceConnections", "beforeChoiceStored",
 ] as const;
 const LI_OPTION_KEYS = ["semantics", "state"] as const;
 const COOKIELESS_KEYS = ["status", "completedProofs", "providers"] as const;
@@ -164,6 +169,19 @@ export function observationIssues(
   checkLegitimateInterest(value, status, legitimateInterestRequested, issues);
   checkConsentStageCapture(value, status, consentStageRequested, issues);
   checkTransparency(value, status, options?.transparencyRequested === true, issues);
+  if (Object.hasOwn(value, "clarityEvidence") && !(status === "observed" && isClarityEvidence(value.clarityEvidence))) {
+    issues.add("observation_shape_invalid");
+  }
+
+  if (Object.hasOwn(value, "beforeChoiceConnections") &&
+      (status !== "observed" || !consentStageRequested || !isPublicAuditBeforeChoiceConnectionsV1(value.beforeChoiceConnections))) {
+    issues.add("observation_shape_invalid");
+  }
+
+  if (Object.hasOwn(value, "beforeChoiceStored") &&
+      (status !== "observed" || !consentStageRequested || !isBeforeChoiceStored(value.beforeChoiceStored))) {
+    issues.add("observation_shape_invalid");
+  }
 
   checkList(cookies, MAX_COOKIES, "cookies", isCookie, issues);
   checkList(webStorage, MAX_STORAGE_KEYS, "web_storage", isStorageEntry, issues);
@@ -402,12 +420,18 @@ function afterRejectIssues(value: unknown, cookielessRequested: boolean, legitim
     ...(cookielessRequested ? AFTER_REJECT_COOKIELESS_KEYS : AFTER_REJECT_APPLIED_KEYS),
     ...(legitimateInterestRequested ? ["legitimateInterestOptions"] : []),
   ];
-  if (!hasExactKeys(value, Object.hasOwn(value, "clicked") ? [...keys, "clicked"] : keys) ||
+  const optional = ["clicked", ...(cookielessRequested ? ["cookielessAttemptedProviders", "cookielessBlockedProviders"] : [])]
+    .filter((key) => Object.hasOwn(value, key));
+  if (!hasExactKeys(value, [...keys, ...optional]) ||
       (Object.hasOwn(value, "clicked") && !isClickEvidence(value.clicked))) return ["after_reject_shape_invalid"];
   if (legitimateInterestRequested && legitimateInterestReadingIssues(value.legitimateInterestOptions).length > 0) {
     return ["li_options_invalid"];
   }
-  if (cookielessRequested && !afterRejectCookielessIssuesAreEmpty(value.cookielessIdentifier)) {
+  if (cookielessRequested && (!afterRejectCookielessIssuesAreEmpty(value.cookielessIdentifier) ||
+      (Object.hasOwn(value, "cookielessAttemptedProviders") &&
+        !attemptedProvidersAreValid(value.cookielessAttemptedProviders)) ||
+      (Object.hasOwn(value, "cookielessBlockedProviders") &&
+        !attemptedProvidersAreValid(value.cookielessBlockedProviders)))) {
     return ["after_reject_cookieless_invalid"];
   }
   if (!Array.isArray(value.cookies) || !Array.isArray(value.webStorage) || !Array.isArray(value.thirdPartyRequests)) {
@@ -450,6 +474,13 @@ function isClickEvidence(value: unknown): boolean {
     (value.label === null || (typeof value.label === "string" && value.label.length > 0 && value.label.length <= 128)) &&
     ["first_layer", "second_layer", "frame"].includes(value.mechanism as string) &&
     [null, "cookiebot", "cookieyes", "onetrust"].includes(value.cmp as string | null);
+}
+
+/** Identificadores de proveedor, sin repetir y en orden, con las mismas reglas que los de la medición. */
+function attemptedProvidersAreValid(value: unknown): boolean {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_COOKIELESS_PROVIDERS) return false;
+  const providers = value.map((providerId: unknown) => ({ providerId, proof: "stored" }));
+  return providers.every(isCookielessProvider) && isStrictlyAscendingProviderIds(providers);
 }
 
 function afterRejectCookielessIssuesAreEmpty(value: unknown): boolean {
@@ -507,7 +538,12 @@ function isStorageEntry(value: unknown): boolean {
 }
 
 function isThirdPartyRequest(value: unknown): boolean {
-  return isRecord(value) && hasExactKeys(value, THIRD_PARTY_KEYS) &&
+  if (!isRecord(value)) return false;
+  const endpointKeys = ["documentedEndpoint", "attemptedCategories"].filter((key) => Object.hasOwn(value, key));
+  return hasExactKeys(value, [...THIRD_PARTY_KEYS, ...endpointKeys]) &&
+    (value.documentedEndpoint === undefined || value.documentedEndpoint === "clarity_collect") &&
+    (!Object.hasOwn(value, "attemptedCategories") ||
+      isPublicAuditAttemptedCategoriesV1(value.attemptedCategories, value.documentedEndpoint)) &&
     isHostname(value.hostname) && typeof value.resourceType === "string" && RESOURCE_TYPE_PATTERN.test(value.resourceType) &&
     (value.statusCode === null || (Number.isInteger(value.statusCode) && (value.statusCode as number) >= 100 && (value.statusCode as number) <= 599)) &&
     OUTCOME_VALUES.includes(value.outcome) && typeof value.hasIdentifierParam === "boolean";
@@ -538,4 +574,26 @@ function hasOnlyKeys(value: Record<string, unknown>, required: readonly string[]
 
 function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
   return Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
+}
+
+/** La misma forma cerrada que se publica, con las filas aparte. */
+function isBeforeChoiceStored(value: unknown): boolean {
+  if (typeof value !== "object" || value === null || Object.hasOwn(value, "rows")) return false;
+  const { trace, ...published } = value as Record<string, unknown>;
+  if (trace !== undefined && !isStoredTrace(trace)) return false;
+  try {
+    parseOptionalPublishedBeforeChoiceV1({ beforeChoiceConnections: { version: 1, loads: [{ rows: [], ...published }] } });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isStoredTrace(value: unknown): boolean {
+  if (typeof value !== "object" || value === null) return false;
+  const { requestedAt, elapsedMs, names, ...rest } = value as Record<string, unknown>;
+  return Object.keys(rest).length === 0 && typeof requestedAt === "string" && !Number.isNaN(Date.parse(requestedAt)) &&
+    Number.isSafeInteger(elapsedMs) && Array.isArray(names) && names.length <= 20 &&
+    names.every((entry: unknown) => typeof entry === "object" && entry !== null &&
+      Object.values(entry).every((text) => typeof text === "string" && text.length <= 64));
 }
