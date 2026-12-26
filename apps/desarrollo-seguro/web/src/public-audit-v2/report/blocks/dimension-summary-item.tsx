@@ -1,4 +1,5 @@
 import { DIMENSION_SUMMARY_COPY } from "../../copy/dimension-summary-copy.js";
+import { REPORT_STATE_COPY } from "../../copy/report-state-copy.js";
 import { ScoreRing } from "../../ui/score-ring.js";
 import type { DimensionRowState, DimensionSummaryItem } from "./dimension-summary-model.js";
 
@@ -8,6 +9,7 @@ function stateText(state: Exclude<DimensionRowState, { kind: "scored" }>): strin
     case "not_applicable": return DIMENSION_SUMMARY_COPY.published.notApplicable;
     case "not_evaluated": return DIMENSION_SUMMARY_COPY.published.notEvaluated;
     case "measured": return DIMENSION_SUMMARY_COPY.published.measured;
+    case "incomplete": return REPORT_STATE_COPY.incomplete.label;
     default: return DIMENSION_SUMMARY_COPY.stateLabels[state.kind];
   }
 }

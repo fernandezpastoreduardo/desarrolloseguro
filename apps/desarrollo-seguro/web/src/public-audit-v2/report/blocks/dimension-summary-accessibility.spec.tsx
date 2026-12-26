@@ -26,8 +26,8 @@ describe("tarjeta «Accesibilidad» del resumen «Notas por partes»", () => {
     expect(resolveAccessibilityCardState([row("mobile", "measured"), row("desktop", "measured")])).toBe("measured");
   });
 
-  it("si algún perfil no está medido o falta un perfil es «No evaluada»", () => {
-    expect(resolveAccessibilityCardState([row("mobile", "measured"), row("desktop", "not_measured_failed")])).toBe("not_evaluated");
+  it("con un perfil medido y otro no es «Incompleto», como el bloque (M2); sin medición o sin un perfil, «No evaluada»", () => {
+    expect(resolveAccessibilityCardState([row("mobile", "measured"), row("desktop", "not_measured_failed")])).toBe("incomplete");
     expect(resolveAccessibilityCardState([row("mobile", "not_measured_failed"), row("desktop", "not_measured_failed")])).toBe("not_evaluated");
     expect(resolveAccessibilityCardState([row("mobile", "measured")])).toBe("not_evaluated");
   });
@@ -46,6 +46,7 @@ describe("tarjeta «Accesibilidad» del resumen «Notas por partes»", () => {
     const cases = [
       ["measured", "Medida"],
       ["not_evaluated", "No evaluada"],
+      ["incomplete", "Incompleto"],
       ["not_applicable", "No aplica"],
     ] as const;
     for (const [state, label] of cases) {

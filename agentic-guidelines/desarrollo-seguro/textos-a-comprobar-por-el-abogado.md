@@ -383,6 +383,29 @@ confirmada por el desarrollador.
 | Id | Dónde | Texto | Estado |
 | --- | --- | --- | --- |
 | TRA1-1 | `web/src/public-audit-v2/copy/transparency-copy.ts`, título de la señal | Política de privacidad no localizada | Provisional. |
+| TRA1-2 | Ídem, sin ningún enlace legal ni de cookies en la portada | No hemos encontrado en la portada un enlace a la política de privacidad. | Provisional (texto de la central). |
+| TRA1-3 | Ídem, con textos legales leídos sin apartado de privacidad | Los textos legales enlazados en la portada no incluyen un apartado de privacidad que hayamos podido reconocer. | Provisional (texto de la central). |
+## nodo/AUTO1 (2026-12-25): coherencia entre bloques, sin texto nuevo
+
+| Ref. | Dónde | Texto | Duda |
+| --- | --- | --- | --- |
+| AUTO1-1 | Veredicto | «4 de 4 comprobaciones resueltas.» (dictamen 16, D1; sin cambios) | Cuenta solo las partes que puntúan: Accesibilidad y Transparencia quedan fuera y el texto no lo dice. ¿Qué redacción procede? |
+| AUTO1-2 | Aviso visible sin opciones reconocidas, etapa «no aplica» sin nota de aviso | Ahora: «Se detectaron indicios de un aviso; no se localizaron opciones para elegir.» y las dos frases comunes, en lugar de A1. | El aviso se ha visto: ¿vale «indicios» o procede el literal del dictamen 43 §14 (aviso informativo) aunque el motor no lo haya clasificado como informativo? |
+
+## nodo/AUTO1, segunda tanda (2026-12-25): incoherencias entre webs que piden redacción. No se ha cambiado nada
+
+Vistas en informes públicos de producción. No se propone literal.
+
+| Id | Texto actual | Dónde está | Problema que hay que resolver |
+|---|---|---|---|
+| AUTO1-3 (H3) | «Esta dimensión valora el envío de identificadores a terceros y las peticiones de seguimiento observadas.» (dictamen 43 §4) | `web/src/public-audit-v2/copy/dimension-summary-copy.ts` | Antes de elegir solo puntúa el identificador (P1), no las peticiones: cubbe.es tiene Privacidad 100 con peticiones de seguimiento previas. |
+| AUTO1-4 (H4) | L2 dice «con una finalidad de seguimiento no exenta» y la misma tarjeta, «El informe no evalúa la finalidad de la cookie ni las exenciones del artículo 22.2 de la LSSI». | `core/src/public-audit-published-copy-v1.ts` (descripciones L2 frente al aviso común) | La tarjeta se contradice. |
+| AUTO1-5 (H5) | «Privacidad» 100 con un identificador enviado antes de elegir a `www.google.de`, no reconocido por el catálogo. | catálogo `worker/src/privacy-tracker-curated-v1.ts` y texto de AUTO1-3 | El lector ve «envío de identificadores a terceros» y un 100. Ampliar el catálogo cambiaría notas. |
+| AUTO1-6 (M3) | «determinadas tecnologías se instalaron o transmitieron antes de la elección y continuaron instalándose o transmitiéndose…» | `web/src/public-audit-v2/copy/report-notes-copy.ts` | Se muestra igual cuando solo se midió almacenamiento y ninguna transmisión. |
+| AUTO1-7 (M4) | «Se detectaron claves que atribuimos a reCAPTCHA…» frente a «no figuran en nuestro catálogo… sin atribuirles finalidad». | `web/src/public-audit-v2/copy/consent-stage-copy.ts` y `report/blocks/browser-state-unrecognized.tsx` | El aviso usa el catálogo técnico del worker y la tabla el de rastreadores: el mismo informe atribuye y no atribuye las mismas claves. |
+| AUTO1-8 (M6) | Veredicto «no determina por sí solo la existencia de una infracción administrativa» encima de «Hallazgo jurídico acreditado» (AEPD, «Grave»). | veredicto y tarjetas de hallazgos | Conciliar ambos (norma 19 de `AGENTS.md`). |
+| AUTO1-9 | Cuando se conoce el número de socios pero no la lista, no se muestra ninguna frase sobre la lista (antes: «No hemos podido leer la declaración de socios de este sitio.»). | `web/src/public-audit-v2/report/blocks/transparency-presenter.ts` | Valorar si conviene una frase aprobada que diga que la lista no se pudo leer. |
+
 | TRA1-2 | Ídem, sin ningún enlace legal ni de cookies en la portada | No hemos encontrado en la portada un enlace a una política de privacidad durante la observación. | Literal del dictamen 52. |
 | TRA1-3 | Ídem, con textos legales leídos sin apartado de privacidad | Los textos legales enlazados desde la portada no incluyen un apartado de privacidad que hayamos podido reconocer durante el análisis. | Literal del dictamen 52. |
 
@@ -440,3 +463,12 @@ No se ha cambiado ningún literal publicado.
 - **Custodia de evidencias.** Un informe citado por el registro de custodia o por sus eventos se conserva sin plazo. La política de privacidad no lo dice: afirma que los informes se eliminan tras superar 90 días. Pregunta: ¿qué plazo debe tener esa conservación y cómo se informa de ella?
 - **Copias de la base de datos.** Las copias cifradas se conservan 30 días y la política de privacidad no las menciona. Pregunta: ¿debe mencionarlas, junto con su plazo?
 - **Enlace «privado» o «público».** Las condiciones de uso (`desarrollo-seguro/condiciones-de-uso.html`) dicen «un enlace privado»; la política de privacidad (`desarrollo-seguro/politica-de-privacidad.html`) dice «el enlace público» y que los informes son públicos. Pregunta: ¿cuál es el literal correcto?
+
+## nodo/AUTO1: cabeceras que existen pero no protegen (H2, 2026-12-26). Textos PROVISIONALES
+
+En «Lo más importante» (`web/src/public-audit-v2/copy/key-points-copy.ts`):
+
+- «Una protección de seguridad de la web no es suficiente» / «N protecciones de seguridad de la web no son suficientes».
+- «Quien administre el servidor revisa esas líneas en su configuración (nginx, Apache o el panel del hosting). No hace falta rehacer la web.»
+- «Hay N protecciones de seguridad que revisar en la web».
+- «Quien administre el servidor añade las que faltan y corrige las que no bastan en su configuración (nginx, Apache o el panel del hosting). No hace falta rehacer la web.»

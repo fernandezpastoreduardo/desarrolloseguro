@@ -3,6 +3,7 @@ import type { KeyPointText } from "../../copy/key-points-copy.js";
 import { TRANSPARENCY_COPY, TRANSPARENCY_SIGNAL_TEXTS } from "../../copy/transparency-copy.js";
 import type { PublicAuditReport } from "../report-block.js";
 import { rejectRequiresPayment, selectNoticeState } from "./notice-state.js";
+import { securityHeaderFindingDescription } from "./security-header-state.js";
 import { getFindingTitle } from "./findings-shared.js";
 
 export type KeyPoint = {
@@ -37,7 +38,7 @@ export function selectKeyPoints(report: PublicAuditReport): KeyPointsModel {
   const accredited = report.findings.filter(({ status }) => status === "accredited");
   const headers = accredited.filter(({ findingCode }) => findingCode in SECURITY_HEADER_COPY);
   const others = accredited.filter(({ findingCode }) => !(findingCode in SECURITY_HEADER_COPY));
-  const points: KeyPoint[] = [...others.map((finding) => pointOf(finding, report)), ...(headers.length > 0 ? [headersPoint(headers)] : [])];
+  const points: KeyPoint[] = [...others.map((finding) => pointOf(finding, report)), ...(headers.length > 0 ? [headersPoint(report, headers)] : [])];
   points.sort((left, right) => RANK[left.severity] - RANK[right.severity]);
   if (points.length === 0) {
     return { points: [], omitted: 0, nothing: nothingSentence(report), notes: transparencyNotes(report) };
@@ -111,15 +112,31 @@ function storageNoun(finding: Finding, report: PublicAuditReport): "cookies" | "
   return rows.length > 0 && rows.every((row) => row.type === "cookie") ? "cookies" : "tecnologías";
 }
 
-function headersPoint(headers: readonly Finding[]): KeyPoint {
+function headersPoint(report: PublicAuditReport, headers: readonly Finding[]): KeyPoint {
   const worst = headers.map(({ severity }) => severity).sort((left, right) => RANK[left] - RANK[right])[0]!;
-  const names = headers.map(({ findingCode }) => SECURITY_HEADER_COPY[findingCode]!);
+  // H2: una cabecera que existe pero no protege no «falta por enviar»; se explica con el mismo texto que su detalle.
+  const absent: string[] = [];
+  const insufficient: string[] = [];
+  for (const finding of headers) {
+    const present = securityHeaderFindingDescription(report, finding, "").trim();
+    if (present === "") absent.push(SECURITY_HEADER_COPY[finding.findingCode]!);
+    else insufficient.push(present);
+  }
   return {
     id: "security-headers",
     severity: worst,
     tag: KEY_POINTS_COPY.technicalTag,
-    title: headers.length === 1 ? SECURITY_HEADERS_POINT.titleOne : SECURITY_HEADERS_POINT.titleMany(headers.length),
-    happens: SECURITY_HEADERS_POINT.happens(names),
-    todo: SECURITY_HEADERS_POINT.todo,
+    ...headerWording(absent.length, insufficient.length),
+    happens: [...(absent.length > 0 ? [SECURITY_HEADERS_POINT.happens(absent)] : []), ...insufficient].join(" "),
   };
+}
+
+/** Título y acción según si las cabeceras faltan, existen sin proteger lo suficiente, o hay de las dos. */
+function headerWording(absent: number, insufficient: number): { title: string; todo: string } {
+  const copy = SECURITY_HEADERS_POINT;
+  if (insufficient === 0) return { title: absent === 1 ? copy.titleOne : copy.titleMany(absent), todo: copy.todo };
+  if (absent === 0) {
+    return { title: insufficient === 1 ? copy.insufficientTitleOne : copy.insufficientTitleMany(insufficient), todo: copy.insufficientTodo };
+  }
+  return { title: copy.mixedTitle(absent + insufficient), todo: copy.mixedTodo };
 }

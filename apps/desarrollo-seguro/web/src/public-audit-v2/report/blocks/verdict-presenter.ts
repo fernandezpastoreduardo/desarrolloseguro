@@ -53,7 +53,7 @@ export type VerdictModel = {
   readonly score: VerdictScore;
   /** Dictamen 43 §2: informe antiguo sin medición del aviso; sin cifra global y con «Metodología anterior». */
   readonly inconclusiveBeforeChoice: boolean;
-  readonly counts: { readonly legal: number; readonly pending: number; readonly unmeasured: number };
+  readonly counts: { readonly legal: number; readonly pending: number; readonly unmeasured: number | null };
   readonly caps: readonly VerdictCap[];
   /** Tope de nota (39 o 50) que se explica con el literal D3; `null` si no hay tope. */
   readonly capValue: ScoreCapValue | null;
@@ -254,6 +254,21 @@ function selectPresentedKeyPoints(report: PublicAuditReport, inconclusive: boole
   return inconclusive && keyPoints.points.length === 0 ? null : keyPoints;
 }
 
+/**
+ * «Comprobaciones sin medir» suma los controles esenciales no observados y los controles de la nota sin evaluar. Un 0 no se muestra (`null`) si el informe tiene
+ * otra cosa sin medir o sin ejecutar: la misma página la nombra.
+ */
+function selectUnmeasuredCount(report: PublicAuditReport): number | null {
+  const count = report.coverage.unobserved.length + countNotEvaluatedControls(selectSingleScore(report));
+  if (count > 0) return count;
+  const transparency = "transparencyMeasurement" in report ? report.transparencyMeasurement : undefined;
+  const accessibility = "accessibilityMeasurements" in report ? report.accessibilityMeasurements : undefined;
+  const elsewhere = report.limitations.includes("accept_withdraw_not_executed_in_version") ||
+    transparency?.signals.some(({ state }) => state === "not_measured") === true ||
+    accessibility?.some(({ status }) => status !== "measured") === true;
+  return elsewhere ? null : 0;
+}
+
 /** Presentador puro de la cabecera y el veredicto: todo sale del DTO publicado, nada se inventa. */
 export function selectVerdict(report: PublicAuditReport): VerdictModel {
   const modelAdvisories = "modelAdvisories" in report ? report.modelAdvisories.length : 0;
@@ -278,7 +293,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     counts: {
       legal: presented.findings.filter(({ status, classification }) => status === "accredited" && classification === "legal").length,
       pending: presented.findings.filter(({ status }) => status === "candidate").length + modelAdvisories,
-      unmeasured: report.coverage.unobserved.length + countNotEvaluatedControls(selectSingleScore(report)),
+      unmeasured: selectUnmeasuredCount(report),
     },
     caps: inconclusive ? [] : selectCaps(report),
     capValue,
