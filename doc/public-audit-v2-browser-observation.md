@@ -194,4 +194,4 @@ Las peticiones a Google Analytics con `cid` en `/collect` se registran como «Te
 
 ## Qué ve quien lee el informe cuando la carga no termina a tiempo
 
-Si la portada no termina de cargar dentro del plazo, la cronología de «Cómo se hizo» lo dice en la fila de captura: «No se pudo completar la observación de la carga de la página dentro del tiempo previsto para el análisis.» La nota y el resto del informe no cambian. No se muestra cuando la portada responde con un error HTTP ni cuando faltan las estadísticas del proxy. Los informes anteriores no lo llevan.
+Si la portada no termina de cargar dentro del plazo, la cronología de «Cómo se hizo» lo dice en la fila de captura, que aparece como «Incompleta» y no como «Completada»: «No se pudo completar la observación de la carga de la página dentro del tiempo previsto para el análisis.» La nota y el resto del informe no cambian. No se muestra cuando la portada responde con un error HTTP ni cuando faltan las estadísticas del proxy. Los informes anteriores no lo llevan.

@@ -435,3 +435,4 @@ El texto de cada nota son los literales del dictamen 43 §3 (pago, sin la frase 
 | Id | Dónde | Texto | Estado |
 | --- | --- | --- | --- |
 | CI-1 | Cronología, fila de captura y causa `consent_page_load_incomplete` | No se pudo completar la observación de la carga de la página dentro del tiempo previsto para el análisis. | Literal del dictamen 16, C4, escrito para el motivo de consentimiento. Falta confirmar su uso en la fila de captura. |
+| CI-2 | Ídem, rótulo de estado de la fila de captura | Incompleta | Rótulo ya usado en la cronología; sustituye a «Completada» solo como texto. Decisión del usuario (2026-12-26). |

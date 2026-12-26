@@ -36,7 +36,7 @@ export function selectMethod(report: PublicAuditReport): MethodModel {
       stage: item.stage,
       label: getStageLabel(item.stage),
       state: item.state,
-      stateLabel: getTimelineStateLabel(item.state),
+      stateLabel: stateLabelOf(report, item),
       cause: causeOf(report, item),
       time: item.startedAt && item.completedAt ? `De ${formatAuditDate(item.startedAt)} a ${formatAuditDate(item.completedAt)}` : null,
     })),
@@ -51,10 +51,20 @@ export function selectMethod(report: PublicAuditReport): MethodModel {
   };
 }
 
-/** La causa de la etapa y, en la captura, la de una portada cuya carga agotó la espera (dictamen 16, C4). */
+/** Causa de una portada cuya carga agotó la espera; solo afecta a la fila de captura. */
+function loadCauseOf(report: PublicAuditReport, stage: PublicAuditReport["timeline"][number]): string | undefined {
+  return stage.stage === "capture" && "pageLoadCauseCode" in report ? report.pageLoadCauseCode : undefined;
+}
+
+/** La causa de la etapa y, en la captura, la de la carga (dictamen 16, C4). */
 function causeOf(report: PublicAuditReport, stage: PublicAuditReport["timeline"][number]): string {
-  const loadCause = stage.stage === "capture" && "pageLoadCauseCode" in report ? report.pageLoadCauseCode : undefined;
-  return [stageCauseCode(stage), loadCause].map(getCauseLabel).filter(Boolean).join(" ");
+  return [stageCauseCode(stage), loadCauseOf(report, stage)].map(getCauseLabel).filter(Boolean).join(" ");
+}
+
+/** Con la carga agotada la fila no dice «Completada». Solo cambia el texto: el estado publicado es el mismo. */
+function stateLabelOf(report: PublicAuditReport, stage: PublicAuditReport["timeline"][number]): string {
+  const shown = stage.state === "complete" && loadCauseOf(report, stage) !== undefined ? "incomplete" : stage.state;
+  return getTimelineStateLabel(shown);
 }
 
 function selectVisualRecognition(report: PublicAuditReport): MethodModel["visualRecognition"] {

@@ -49,6 +49,23 @@ describe("bloque «Cómo se hizo»", () => {
     expect(findVocabularyViolations(container.textContent ?? "", { expectLegalConsequences: false })).toEqual([]);
   });
 
+  it("con la carga agotada, la fila de captura no dice «Completada»; el dato y las demás filas no cambian", () => {
+    const rowsOf = (report: unknown) => {
+      const { container } = renderMethod(report);
+      const rows = [...container.querySelectorAll(".ds-method__timeline li")]
+        .map((row) => ({ state: row.getAttribute("data-state"), text: row.textContent ?? "" }));
+      cleanup();
+      return rows;
+    };
+    const plain = rowsOf(publicAuditReportV2Fixture("complete"));
+    const loaded = rowsOf({ ...publicAuditReportV2Fixture("complete"), pageLoadCauseCode: "page_load_incomplete" });
+    const capture = plain.findIndex((row) => /captura/iu.test(row.text));
+    expect(plain[capture]).toMatchObject({ state: "complete", text: expect.stringContaining("· Completada") });
+    expect(loaded[capture]).toMatchObject({ state: "complete", text: expect.stringContaining("· Incompleta · ") });
+    expect(loaded[capture]?.text).not.toContain("Completada");
+    expect(loaded.filter((_, index) => index !== capture)).toEqual(plain.filter((_, index) => index !== capture));
+  });
+
   it("la causa de consentimiento por carga incompleta usa el mismo literal y no la etiqueta genérica", () => {
     expect(getCauseLabel("consent_page_load_incomplete"))
       .toBe("No se pudo completar la observación de la carga de la página dentro del tiempo previsto para el análisis.");
