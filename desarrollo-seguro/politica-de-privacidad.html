@@ -17,7 +17,7 @@
           <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> INFORMACIÓN LEGAL · PROTECCIÓN DE DATOS</p>
           <h1 id="privacy-policy-title">Política de <em>privacidad.</em></h1>
           <p class="content-hero__summary">Qué datos trata DesarrolloSeguro.org, para qué, durante cuánto tiempo y cómo ejercer tus derechos.</p>
-          <p class="legal-date">Actualizada el 25 de diciembre de 2026.</p>
+          <p class="legal-date">Actualizada el 26 de diciembre de 2026.</p>
         </div>
       </section>
       <section class="legal page-shell" aria-label="Política de privacidad">
@@ -70,7 +70,7 @@
           <p>Un informe conserva su vigencia durante 60 minutos. Al vencer, deja de ser el informe vigente, pero el enlace público sigue disponible. En producción, los informes se eliminan tras superar 90 días desde su finalización, en un ciclo diario de purga; por ello, pueden permanecer algo más de 90 días.</p>
           <p>Para acreditar algunos resultados podemos conservar durante un máximo de 90 días una imagen recortada de la parte visible relevante de la página pública analizada. La imagen no se publica y solo se consulta para revisar, reproducir o defender el informe. Se aplican medidas de acceso restringido, seguridad y borrado, salvo que exista una reclamación, investigación o deber legal que justifique conservarla durante más tiempo.</p>
           <p>La base jurídica de esta conservación es el interés legítimo, conforme al artículo 6.1.f del RGPD, en poder acreditar y defender los resultados publicados. Puedes oponerte a ella escribiendo a <a href="mailto:contacto@desarrolloseguro.org">contacto@desarrolloseguro.org</a>.</p>
-          <p>Los logs de acceso de Nginx se envían a stdout y los errores de nivel warning o superior a stderr; Docker los guarda en el VPS. En la configuración comprobada no hay rotación ni plazo de borrado automático: permanecen hasta que se eliminen manualmente o se sustituya/elimine el contenedor que los contiene.</p>
+          <p>Los logs de acceso de Nginx se envían a stdout y los errores de nivel warning o superior a stderr; el VPS los guarda en el registro del sistema. Los registros técnicos de los contenedores de DesarrolloSeguro.org, tanto los ficheros activos como los rotados y sus copias en el registro del sistema, se eliminan dentro de los 30 días, salvo que exista una incidencia, reclamación, investigación o deber legal documentado que justifique una conservación más larga. Ese plazo no se aplica al proxy de entrada Caddy: cuando hay un error, el proxy de entrada registra la dirección IP, la fecha y hora, la dirección solicitada y datos que envía el navegador (cabeceras). Esos registros se borran por tamaño, sin un plazo fijo.</p>
         </section>
         <section class="legal-section" aria-labelledby="privacy-recipients-title">
           <p class="eyebrow">05 · DESTINATARIOS Y TRANSFERENCIAS</p>
