@@ -660,7 +660,7 @@ describe("observePublicAuditV2BeforeChoice", () => {
     expect(harness.browser.close).toHaveBeenCalledTimes(1);
   });
 
-  it("does not list blocked requests as facts, even when the request event arrives before the block", async () => {
+  it("lists the requests blocked by method as attempts, even when the request event arrives after the block", async () => {
     const blockedAfterEvent = new FakeRequest("https://tracker.example.org/a.js", "script", 0, "POST");
     const blockedBeforeEvent = new FakeRequest("https://ads.example.com/b.js", "script", 0, "POST");
     const allowed = new FakeRequest("https://cdn.example.net/lib.js", "script");
@@ -677,9 +677,11 @@ describe("observePublicAuditV2BeforeChoice", () => {
     const result = await observe(harness);
     expect(result.status).toBe("observed");
     expect(result.thirdPartyRequests).toEqual([
+      ...["tracker.example.org", "ads.example.com"].map((hostname) =>
+        ({ hostname, resourceType: "script", statusCode: null, outcome: "blocked", hasIdentifierParam: false })),
       { hostname: "cdn.example.net", resourceType: "script", statusCode: null, outcome: "pending", hasIdentifierParam: false },
     ]);
-    expect(result.discardedEntries).toBe(2);
+    expect(result.discardedEntries).toBe(0);
   });
 
   it.each(["before", "after"])("keeps the blocked Clarity upload as an attempt, blocked %s the request event", async (order) => {

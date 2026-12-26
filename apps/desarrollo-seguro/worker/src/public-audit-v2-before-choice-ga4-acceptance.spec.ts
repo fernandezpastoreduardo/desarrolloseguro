@@ -80,6 +80,29 @@ async function afterReject(of: Visit) {
   });
 }
 
+const SEAL = "https://desarrolloseguro.org/desarrollo-seguro/api/badges/verify";
+
+/** El sello propio verifica por POST desde la web auditada: el análisis lo bloquea y queda como intento. */
+async function sealOnly(withSeal: boolean) {
+  const page = new EventEmitter();
+  const ledger = new BeforeChoiceConnectionLedger(HOST);
+  ledger.attach(page as unknown as Page);
+  if (withSeal) {
+    const request = post(SEAL);
+    ledger.markBlocked(request);
+    page.emit("request", request);
+    page.emit("requestfailed", request);
+  }
+  const connections = await ledger.snapshot(new Set<string>(), new Map(), new Map());
+  const stored = await readBeforeChoiceStored({
+    page: { frames: () => [] } as unknown as Page, cookies: [], siteHostname: HOST,
+    classifier: CATALOG.classifier, recaptchaLoaded: false,
+  });
+  return { ...(await observe(1)), cookies: [], beforeChoiceConnections: connections, beforeChoiceStored: stored, afterReject: undefined,
+    thirdPartyRequests: withSeal ? [{ hostname: "desarrolloseguro.org", resourceType: "fetch", statusCode: null, outcome: "blocked", hasIdentifierParam: false }] : [],
+  } as unknown as PublicAuditV2BrowserObservation;
+}
+
 async function observe(number: number) {
   const of = visit(number);
   const { connections, stored } = await beforeChoice(of);
@@ -104,7 +127,7 @@ async function observe(number: number) {
   return load;
 }
 
-async function report() {
+async function report(load?: () => Promise<PublicAuditV2BrowserObservation>) {
   let loads = 0;
   const check = (controlId: string, evidence: Record<string, unknown>) => ({ controlId, evidence }) as ScanCheck;
   let tick = Date.parse("2026-12-16T10:00:00.000Z");
@@ -115,7 +138,7 @@ async function report() {
       check("DS-HTTP-01", { statusCode: 200, redirectedToHttps: true, finalScheme: "https" }),
       check("DS-HDR-01", { finalScheme: "https", hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: false }),
     ] })) } as never,
-    observeBeforeChoice: async () => observe((loads += 1)),
+    observeBeforeChoice: load ?? (async () => observe((loads += 1))),
     consentStage: true,
     afterReject: true,
     sealClarityEvidence: createClarityEvidenceSealer(Buffer.alloc(32, 1)),
@@ -153,5 +176,16 @@ describe("GA4 antes de elegir y tras rechazar", () => {
     expect(published.score.dimensions.privacy).toEqual({ status: "scored", score: 0 });
     expect(published.findings.filter(({ findingCode }) => findingCode === "tracking_identifier_after_reject"))
       .toHaveLength(1);
+  });
+});
+
+describe("sello de DesarrolloSeguro en la web auditada", () => {
+  it("su verificación por POST no resta ni produce hallazgos", async () => {
+    const [without, sealed] = [await report(() => sealOnly(false)), await report(() => sealOnly(true))];
+    const scored = (published: typeof without) => ({
+      controls: published.score.controls.map(({ controlId, status, deduction }) => [controlId, status, deduction]),
+      findings: published.findings.map(({ findingCode }) => findingCode).sort(),
+    });
+    expect(scored(sealed)).toEqual(scored(without));
   });
 });

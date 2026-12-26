@@ -214,7 +214,7 @@ describe("ThirdPartyRequestTracker: entradas no contables y bloqueos", () => {
   it("counts a request blocked before its request event once, and never lists it afterwards", () => {
     const { page, tracker, counter } = setup();
     const blocked = fakeRequest(PROVIDER_HTTPS);
-    tracker.markBlocked(blocked);
+    tracker.markBlocked(blocked, "target_blocked");
     page.emit("request", blocked);
 
     expect(tracker.entries()).toEqual([]);
@@ -227,8 +227,8 @@ describe("ThirdPartyRequestTracker: entradas no contables y bloqueos", () => {
     page.emit("request", request);
     expect(tracker.entries()).toHaveLength(1);
 
-    tracker.markBlocked(request);
-    tracker.markBlocked(request);
+    tracker.markBlocked(request, "request_budget_exceeded");
+    tracker.markBlocked(request, "request_budget_exceeded");
 
     expect(tracker.entries()).toEqual([]);
     expect(counter.discardedEntries).toBe(1);
@@ -272,28 +272,38 @@ describe("ThirdPartyRequestTracker: mismo sitio", () => {
   });
 });
 
-describe("ThirdPartyRequestTracker: intentos bloqueados tras un clic de consentimiento", () => {
-  const post = (url: string, method = "POST"): Request => ({ ...fakeRequest(url), method: () => method }) as unknown as Request;
-  const attempt = (page: EventEmitter, tracker: ThirdPartyRequestTracker, request: Request) => {
-    page.emit("request", request);
-    tracker.markBlocked(request);
-    page.emit("requestfailed", request);
-    return request;
-  };
+describe("ThirdPartyRequestTracker: intentos bloqueados por el método", () => {
+  const post = (url: string): Request => ({ ...fakeRequest(url), method: () => "POST" }) as unknown as Request;
+  const listed = { hostname: "static.hotjar.com", resourceType: "image", statusCode: null, outcome: "blocked", hasIdentifierParam: true };
 
-  it("los lista como bloqueados solo desde que se pide y solo para el host admitido", () => {
+  it.each([
+    ["el bloqueo llega después de request", ["request", "block", "requestfailed"]],
+    ["el bloqueo llega antes que request", ["block", "request", "requestfailed"]],
+  ])("conserva la petición como intento, sin que requestfailed la pise, cuando %s", (_name, order) => {
     const { page, counter, tracker } = setup();
-    attempt(page, tracker, post("https://static.hotjar.com/before?uid=1"));
-    tracker.keepBlockedAttempts((hostname) => hostname === "static.hotjar.com");
+    const request = post(PROVIDER_HTTPS);
+    for (const step of order) {
+      if (step === "block") tracker.markBlocked(request, "method_blocked");
+      else page.emit(step, request);
+    }
+    expect(tracker.entries()).toEqual([listed]);
+    expect(counter.discardedEntries).toBe(0);
+    expect(tracker.wasBlocked(request)).toBe(true);
+  });
 
-    const kept = attempt(page, tracker, post("https://static.hotjar.com/after?uid=1"));
-    attempt(page, tracker, post("https://other.example.org/x"));
-    attempt(page, tracker, post("https://static.hotjar.com/after", "GET"));
+  it("un POST al propio sitio no entra en la lista de terceros", () => {
+    const { tracker, counter } = setup();
+    tracker.markBlocked(post(`https://www.${HOST}/api`), "method_blocked");
+    expect(tracker.entries()).toEqual([]);
+    expect(counter.discardedEntries).toBe(1);
+  });
 
-    expect(tracker.entries()).toEqual([
-      { hostname: "static.hotjar.com", resourceType: "image", statusCode: null, outcome: "blocked", hasIdentifierParam: true },
-    ]);
-    expect(counter.discardedEntries).toBe(3);
-    expect(tracker.wasBlocked(kept)).toBe(true);
+  it.each(["target_blocked", "request_budget_exceeded"] as const)("un bloqueo por %s no se lista", (reason) => {
+    const { page, tracker, counter } = setup();
+    const request = post(PROVIDER_HTTPS);
+    page.emit("request", request);
+    tracker.markBlocked(request, reason);
+    expect(tracker.entries()).toEqual([]);
+    expect(counter.discardedEntries).toBe(1);
   });
 });

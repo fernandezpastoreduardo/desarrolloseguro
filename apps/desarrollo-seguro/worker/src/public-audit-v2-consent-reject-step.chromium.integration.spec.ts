@@ -113,6 +113,42 @@ describe.skipIf(!chromiumAvailable)("public audit V2 consent reject step Chromiu
     expectLabelOnlyAsClicked(result, "Rechazar");
   });
 
+  it("conserva como intento los POST bloqueados antes de elegir (sendBeacon y fetch keepalive)", { timeout: 60_000 }, async () => {
+    const fixture = createServer((request, response) => {
+      if (request.url !== "/beacons") {
+        response.writeHead(404);
+        response.end();
+        return;
+      }
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      response.end(page(`<script>
+navigator.sendBeacon("http://${TRACKER_HOST}/beacon?uid=${SECRET_QUERY}", "en=page_view");
+fetch("http://keepalive.example.org/collect", { method: "POST", mode: "no-cors", keepalive: true, body: "en=page_view" })
+  .catch(() => undefined);
+</script>`));
+    });
+    const { proxyUrl, proxiedHostnames } = await startFixtureAndProxy(fixture);
+
+    const result = await observePublicAuditV2BeforeChoice({
+      targetUrl: `http://${FIXTURE_HOST}/beacons`,
+      proxyUrl,
+      signal: new AbortController().signal,
+      launcher: (options) => chromium.launch(options),
+      timeoutMs: 30_000,
+      consentStage: true,
+    });
+
+    expect(result.status).toBe("observed");
+    expect([...result.thirdPartyRequests].sort((a, b) => a.hostname.localeCompare(b.hostname))).toEqual([
+      expect.objectContaining({ hostname: "keepalive.example.org", outcome: "blocked", statusCode: null }),
+      expect.objectContaining({ hostname: TRACKER_HOST, outcome: "blocked", statusCode: null, hasIdentifierParam: true }),
+    ]);
+    expect(proxiedHostnames).not.toContain(TRACKER_HOST);
+    expect(proxiedHostnames).not.toContain("keepalive.example.org");
+    expect(observationIssues(result, { afterRejectRequested: false, cookielessRequested: false })).toEqual([]);
+    expect(JSON.stringify(result)).not.toContain(SECRET_QUERY);
+  });
+
   it("lists the blocked GA4 POST after rejecting and marks it when it carries a stored identifier", { timeout: 60_000 }, async () => {
     const stored = "1234567890.1700000000";
     const fixture = createServer((request, response) => {
