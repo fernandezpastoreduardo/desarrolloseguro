@@ -49,7 +49,11 @@ assert.match(
   deployScript.replace(/\\\n/gu, " "),
   /development-security-api development-security-worker\s+development-security-retention-scheduler\s+development-security-certification-scheduler development-security-web/u,
 );
-assert.doesNotMatch(deployScript, /(?:down|--volumes|grumphya|development-security-database)/u);
+// La única mención de la BD que se admite es decirle al guardia cuál vigilar (ops-log-rotation-window.md): ninguna
+// orden del despliegue la nombra.
+const dbGuardTarget = "DS_OPS_DB_SERVICE=development-security-database";
+assert.equal(deployScript.split(dbGuardTarget).length, 2, "el guardia de la BD se invoca una sola vez");
+assert.doesNotMatch(deployScript.replace(dbGuardTarget, ""), /(?:down|--volumes|grumphya|development-security-database)/u);
 assert.match(compose, /DS_RUNTIME_EGRESS_NETWORK:\s*development-security-egress/u);
 assert.match(compose, /development-security-analysis-egress:\n    name: development-security-egress\n    external: true/u);
 for (const serviceName of [
