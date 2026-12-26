@@ -579,6 +579,7 @@ const AFTER_MAIN = [
   "108_public_audit_failure_stage",
   "109_public_audit_report_rectification",
   "110_public_audit_summary_coverage",
+  "117_retention_custody_and_metrics",
 ];
 // Producción tiene la 106 y la 115 de main: las de INT5C llegan después, aunque en la lista vayan antes que la 115.
 describePostgres.sequential("upgrade order from main (106, 115) PostgreSQL", () => {
@@ -671,12 +672,16 @@ describePostgres.sequential("technical metrics and custody retention PostgreSQL 
       "INSERT INTO public.ds_domains(hostname, enrollment, profile_version) VALUES ($1, 'on_demand', $2)",
       [hostname, profile],
     );
+    // Sin trabajo de análisis: solo importa la ejecución y sus métricas.
+    await client.query("SET LOCAL session_replication_role = replica");
     await client.query(
-      `INSERT INTO public.ds_scan_runs(id, hostname, profile_version, status, started_at, completed_at, expires_at)
-       VALUES ($1, $2, $3, 'completed', now() - make_interval(days => $4, hours => 1), now() - make_interval(days => $4),
-         now() - make_interval(days => $4) + interval '1 hour')`,
+      `INSERT INTO public.ds_scan_runs(id, job_id, hostname, profile_version, scanner_version, vantage, trigger,
+         started_at, completed_at, expires_at, verdict, scope_json)
+       VALUES ($1, $1, $2, $3, 'test', 'same_vps', 'requested', now() - make_interval(days => $4), now() - make_interval(days => $4),
+         now() - make_interval(days => $4) + interval '60 minutes', 'pass', '{}')`,
       [id, hostname, profile, daysAgo],
     );
+    await client.query("SET LOCAL session_replication_role = origin");
     await client.query(
       "INSERT INTO public.ds_scan_metrics(run_id, requests_count, bytes_count, duration_ms, pages_count) VALUES ($1, 1, 1, 1, 1)",
       [id],

@@ -59,11 +59,14 @@ describePostgres.sequential("suppressions reapplied after a restore PostgreSQL (
        VALUES ($1, 'on_demand', 'domain-v4') ON CONFLICT (hostname) DO NOTHING`,
       [hostname],
     );
+    await client.query("SET LOCAL session_replication_role = replica");
     await client.query(
-      `INSERT INTO public.ds_scan_runs(id, hostname, profile_version, status, started_at, completed_at, expires_at)
-       VALUES ($1, $2, 'domain-v4', 'completed', now() - interval '1 hour', now(), now() + interval '1 hour')`,
+      `INSERT INTO public.ds_scan_runs(id, job_id, hostname, profile_version, scanner_version, vantage, trigger,
+         started_at, completed_at, expires_at, verdict, scope_json)
+       VALUES ($1, $1, $2, 'domain-v4', 'test', 'same_vps', 'requested', now(), now(), now() + interval '60 minutes', 'pass', '{}')`,
       [runId, hostname],
     );
+    await client.query("SET LOCAL session_replication_role = origin");
     await client.query(
       `INSERT INTO public.ds_report_badges(token_hash, hostname, report_id, issued_at, expires_at)
        VALUES ($1, $2, $3, now() - make_interval(days => $4), now() - make_interval(days => $4) + interval '20 days')`,
@@ -416,6 +419,7 @@ const AFTER_105 = [
   "109_public_audit_report_rectification",
   "110_public_audit_summary_coverage",
   "115_public_audit_inactivity_keeps_reports",
+  "117_retention_custody_and_metrics",
 ];
 
 // Una copia hecha antes de la 106: las claves ajenas de 086 y 095 hacia el informe no tienen ON DELETE.
