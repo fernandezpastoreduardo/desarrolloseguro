@@ -7,6 +7,7 @@ import {
   type PublicAuditPublishedBeforeChoiceRowV1,
   type PublicAuditPublishedBeforeChoiceV1,
 } from "./public-audit-before-choice-published-v1.js";
+import { clarityP5VerdictV1 } from "./public-audit-clarity-before-choice-v1.js";
 
 const sent: PublicAuditPublishedBeforeChoiceRowV1 = {
   hostname: "www.google-analytics.com", party: "third", method: "POST", resourceType: "ping", outcome: "blocked",
@@ -88,5 +89,29 @@ describe("controles P6 y P7", () => {
     for (const bad of [of(), of(load({ rows: [{ ...sent, url: "x" } as never] })), { ...value, version: 2 }]) {
       expect(() => parseOptionalPublishedBeforeChoiceV1({ beforeChoiceConnections: bad })).toThrow();
     }
+  });
+});
+
+describe("cargas sin comprobar (proxy de egreso)", () => {
+  const notEvaluated = { status: "not_evaluated", deduction: 0 };
+
+  it("P6, P7 y P5 no dan por «no aplica» lo que no se vio", () => {
+    const value = of(load(), load({ unverified: true }));
+    expect(beforeChoiceVerdictsV1(value, none)).toEqual({ P6: notEvaluated, P7: notEvaluated });
+    expect(clarityP5VerdictV1(undefined, [], none, value)).toEqual(notEvaluated);
+    expect(clarityP5VerdictV1(undefined, [], none, of(load(), load()))).toEqual({ status: "not_applicable", deduction: 0 });
+  });
+
+  it("lo que sí se vio en las dos cargas sigue restando", () => {
+    const value = load({ rows: [sent], unverified: true });
+    expect(beforeChoiceVerdictsV1(of(value, value), none).P6).toEqual({ status: "failed", deduction: 50 });
+  });
+
+  it("el lector admite la marca y solo con valor true", () => {
+    const value = of(load({ unverified: true }));
+    expect(parseOptionalPublishedBeforeChoiceV1({ beforeChoiceConnections: value }).beforeChoiceConnections).toEqual(value);
+    expect(() => parseOptionalPublishedBeforeChoiceV1({
+      beforeChoiceConnections: { version: 1, loads: [{ rows: [], stored: [], unverified: false }] },
+    })).toThrow("invalid_public_audit_published_before_choice_v1");
   });
 });

@@ -4,6 +4,7 @@
  */
 import type { PublicAuditConnectionPurposeV1 } from "@desarrolloseguro/core/public-audit-before-choice-connections-v1";
 import type {
+  PublicAuditBeforeChoiceRecaptchaV1,
   PublicAuditPublishedBeforeChoiceRowV1,
   PublicAuditPublishedBeforeChoiceV1,
 } from "@desarrolloseguro/core/public-audit-before-choice-published-v1";
@@ -37,7 +38,7 @@ export function beforeChoiceOfLoads(
     new Set(beforeChoiceConnections!.rows.map(({ hostname }) => hostname)));
   // Un identificador en el nombre del host solo lo es si ese host no se repite en la otra carga.
   const repeated = (hostname: string): boolean => hostsOf.length === 2 && hostsOf.every((hosts) => hosts.has(hostname));
-  const published = read.map(({ beforeChoiceConnections, beforeChoiceStored }, index) => ({
+  const published = read.map(({ beforeChoiceConnections, beforeChoiceStored, egressUnverified }, index) => ({
     rows: beforeChoiceConnections!.rows.map(({ trace, ...row }) => {
       const other = valuesOf.length === 2 ? valuesOf[1 - index]! : new Set<string>();
       const identifiers = row.identifiers.filter((kind) => {
@@ -47,16 +48,35 @@ export function beforeChoiceOfLoads(
       });
       // Si no varía ningún valor, se conservan marcados: ni hallazgo ni «no aplica».
       const unvarying = identifiers.length === 0 && row.identifiers.some((kind) => kind !== "hostname");
-      return publishedRow(unvarying
+      const read = publishedRow(unvarying
         ? { ...row, identifiers: row.identifiers.filter((kind) => kind !== "hostname"), unvarying }
         : { ...row, identifiers }, classifier);
+      return egressUnverified === true ? withoutAbsenceTraits(read) : read;
     }),
     ...(beforeChoiceConnections!.truncated === true ? { truncated: true as const } : {}),
     stored: beforeChoiceStored?.stored ?? [],
-    ...(beforeChoiceStored?.recaptcha === undefined ? {} : { recaptcha: beforeChoiceStored.recaptcha }),
+    ...(beforeChoiceStored?.recaptcha === undefined ? {} : {
+      recaptcha: egressUnverified === true ? withoutAbsentAction(beforeChoiceStored.recaptcha) : beforeChoiceStored.recaptcha,
+    }),
+    ...(egressUnverified === true ? { unverified: true as const } : {}),
   }));
-  const something = published.some((load) => load.rows.length > 0 || load.stored.length > 0 || load.recaptcha !== undefined);
+  // Una carga sin comprobar se publica aunque no se viera nada: sin el campo, P5 a P7 dirían «no aplica».
+  const something = published.some((load) =>
+    load.rows.length > 0 || load.stored.length > 0 || load.recaptcha !== undefined || load.unverified === true);
   return something ? { version: 1, loads: published } : undefined;
+}
+
+/** «Sin cookies» y «no persistente» afirman que algo no estaba: con la carga sin comprobar no constan. */
+function withoutAbsenceTraits(row: PublicAuditPublishedBeforeChoiceRowV1): PublicAuditPublishedBeforeChoiceRowV1 {
+  const seen = { ...row };
+  delete seen.cookieless;
+  delete seen.notPersisted;
+  return seen;
+}
+
+/** Sin la carga entera, no ver formularios ni campos no acredita que no haya nada que proteger. */
+function withoutAbsentAction(recaptcha: PublicAuditBeforeChoiceRecaptchaV1): PublicAuditBeforeChoiceRecaptchaV1 {
+  return recaptcha.protectedAction === "absent" ? { ...recaptcha, protectedAction: "unknown" } : recaptcha;
 }
 
 function readLoads(loads: readonly PublicAuditV2BrowserObservation[]): PublicAuditV2BrowserObservation[] {
