@@ -388,7 +388,9 @@ const READ_PAGE_EXPRESSION = `(() => {
     for (const attribute of Array.from(element.attributes)) attributes[attribute.name.toLowerCase()] = attribute.value;
     return { tag: element.localName, hidden: isHidden(element), attributes };
   });
-  const titleElement = document.querySelector("title");
+  // El title de un SVG no es el título de la página.
+  const titleElement = Array.from(document.querySelectorAll("title"))
+    .find((element) => element.namespaceURI === "http://www.w3.org/1999/xhtml") ?? null;
   return {
     htmlLang: document.documentElement.getAttribute("lang"),
     title: titleElement === null ? null : titleElement.textContent,

@@ -3,7 +3,7 @@
  * identificado. Se aplica el algoritmo de nombre accesible del navegador: cualquier origen con texto cuenta, y un
  * icono con aria-label o aria-labelledby es válido.
  *
- * Elementos no ocultos: `a[href]`, `button` y elementos con `role` de enlace o de botón. La clase es `button` si la
+ * Elementos no ocultos: `a[href]`, `button`, `input type="button"` y elementos con `role` de enlace o de botón. La clase es `button` si la
  * etiqueta es `button` o el rol es `button`; en otro caso, `link`. Recuentos: enlaces (`links`) y botones (`buttons`).
  */
 import { sampleCandidatesV1 } from "./public-audit-v2-accessibility-check-candidate.js";
@@ -47,7 +47,8 @@ export function checkPublicAuditV2AccessibilityLinkOrButtonNames(
 
 export function interactiveKindOf(element: PublicAuditAccessibilityElementV1): InteractiveKind | null {
   const role = attributeValueV1(element, "role")?.trim().toLowerCase();
-  if (element.tag === "button" || role === "button") return "button";
+  const inputButton = element.tag === "input" && attributeValueV1(element, "type")?.trim().toLowerCase() === "button";
+  if (element.tag === "button" || role === "button" || inputButton) return "button";
   if ((element.tag === "a" && attributeValueV1(element, "href") !== undefined) || role === "link") return "link";
   return null;
 }

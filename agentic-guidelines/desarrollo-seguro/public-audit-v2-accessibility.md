@@ -109,7 +109,7 @@ Decisiones propias del agente (2026-12-21), **pendientes de aprobación**. El de
 - **Idioma:** se mira el atributo en el elemento `html` del documento cargado. Un valor no vacío basta aunque no sea válido (la validez del código de idioma queda fuera).
 - **Título:** se mira el elemento `title` del documento cargado. Un título con solo espacios cuenta como vacío.
 - **Imágenes:** se consideran los elementos `img` y los `input type="image"` no ocultos. Una imagen con `alt=""` se trata como posiblemente decorativa y **no es incidencia automática**. Una imagen con nombre calculado por el árbol de accesibilidad (`alt`, `aria-label`, `aria-labelledby`, `title` como último recurso) tiene alternativa identificada.
-- **Campos de formulario:** se consideran los `input` (excepto `type` `hidden`, `submit`, `button`, `reset`, `image`), `textarea` y `select` no ocultos. Se acepta el nombre calculado por el árbol de accesibilidad que proviene de `label` asociada (`for` o anidada), `aria-label` o `aria-labelledby`. Un campo ocultado por CSS o `hidden` queda excluido.
+- **Campos de formulario:** se consideran los `input` (excepto `type` `hidden`, `submit`, `button`, `reset`, `image`), `textarea` y `select` no ocultos. Se acepta cualquier nombre accesible calculado por el árbol de accesibilidad, también el que proviene solo de `placeholder` o `title`: si el navegador lee el nombre, el campo no es un fallo (decisión del usuario, 2026-12-26; sustituye a la regla que exigía `label`, `aria-label` o `aria-labelledby`). Un campo ocultado por CSS o `hidden` queda excluido.
 - **Enlaces y botones:** se consideran los `a[href]`, los `button` y los elementos con `role` de enlace o botón no ocultos. Se aplica el algoritmo de nombre accesible del navegador. Un icono con `aria-label` o con `aria-labelledby` es válido.
 - **Zoom:** la metaetiqueta `viewport` es solo un indicio. Un valor restrictivo se publica como «potencialmente restrictivo», nunca como incumplimiento.
 - **Ocultos:** cualquier elemento con `display:none`, `visibility:hidden` o `hidden` queda excluido de las comprobaciones 2 a 5.
@@ -339,7 +339,7 @@ Cada pregunta indica qué tarea bloquea. Se formulan una por turno cuando el des
 - Lectura (decisión del desarrollador): en el contexto desechable de la carga y sin pulsar nada del aviso, antes de leer, un `<dialog>` abierto como modal pasa a no modal (`close()` y `show()`) y se retiran `inert` y `aria-hidden="true"` de los contenedores hermanos de la rama del aviso. Se evalúan el aviso y la página. Cada carga usa un contexto propio que se cierra al terminar: no altera las cookies ni el consentimiento observados en otras etapas ni el rendimiento.
 - Un elemento que sigue sin nodo en el árbol, o con nodo `ignored`, se trata como oculto (no se acusa). Un `aria-hidden` que pone el propio sitio sobre contenido visible es un defecto real de otra comprobación: no se acusa ahora ni se da por bueno (reduce la cobertura).
 - Cobertura mínima: si menos del 50 % de los candidatos visibles que necesitan nombre (imágenes no decorativas, campos, enlaces con destino y botones) está en el árbol, `image_text_alternative_missing`, `form_field_name_missing` y `link_or_button_name_missing` quedan `not_evaluable` con causa `element_not_evaluable` (motivo para el lector: «un aviso cubría la página»; texto provisional a la lista del abogado, y una causa propia en el contrato queda como seguimiento). Las otras tres comprobaciones no dependen del árbol y no cambian.
-- Verificado con el colector real sobre los 7 dominios, sin acusaciones falsas; se mantienen las verdaderas: `viewport_zoom_restricted` en bigmat, cubbe y talentoypersonas, enlaces con imagen decorativa y sin texto en cubbe, y un campo de búsqueda solo con `placeholder` en bigmat.
+- Verificado con el colector real sobre los 7 dominios, sin acusaciones falsas; se mantienen las verdaderas: `viewport_zoom_restricted` en bigmat, cubbe y talentoypersonas, enlaces con imagen decorativa y sin texto en cubbe, y (hasta la decisión del 2026-12-26, que lo deja de contar) un campo de búsqueda solo con `placeholder` en bigmat.
 
 ## Causa «un aviso cubría la página» (mac/causa-aviso)
 
@@ -364,3 +364,13 @@ Cada pregunta indica qué tarea bloquea. Se formulan una por turno cuando el des
 - Tras `load`, el colector espera a la red en calma y a que haya texto o algún control visible con el número de nodos estable 500 ms. La espera es de 8 s como máximo y nunca pasa del plazo de la carga (15 s). Motivo: una aplicación que pide sus vistas después de `load` se medía sobre su pantalla de carga.
 - Si agotada la espera no hay texto ni controles visibles, imágenes, campos y enlaces quedan `not_evaluable` (`element_not_evaluable`). Idioma, título y zoom se evalúan.
 - Imágenes, campos y enlaces quedan también `not_evaluable` si no hay ningún elemento visible de su clase (con las imágenes, una `alt=""` no se expone y no cuenta): nunca «superado» sin haber evaluado nada. Publicado consta como «no evaluada».
+
+## Falsos positivos y negativos de la validación V0 (nodo/A11Y-FALSOS, 2026-12-26)
+
+Aprobado por la central; sustituye a lo dicho antes sobre la variante de imágenes por carga (punto 3 del productor y decisión d).
+
+- Imágenes: se mide siempre con `text_alternative`; `aria-label`, `aria-labelledby` y `title` son alternativas. `alt_attribute_only` queda solo para leer lo ya publicado.
+- Zoom: `user-scalable=0` cuenta como `no`; se separa también por punto y coma; `maximum-scale` negativa se ignora; aplica la última metaetiqueta `viewport` con `content`.
+- Título: el `<title>` de un SVG no cuenta.
+- Botones: `input type="button"` sin nombre cuenta.
+- Sin corregir: imágenes en shadow DOM y en iframes.

@@ -19,11 +19,10 @@ describe("checkPublicAuditV2AccessibilityFormFieldNames (1.3.1, 3.3.2, 4.1.2)", 
     }
   });
 
-  it("does not accept placeholder, title or content as the name of a field", () => {
-    for (const nameSource of ["placeholder", "title", "content"] as const) {
+  it("does not report a field whose name the browser reads from placeholder or title (user decision 2026-12-26)", () => {
+    for (const nameSource of ["placeholder", "title"] as const) {
       const outcome = run([elementFixture("input", { accessibleName: "Buscar", nameSource })]);
-      expect(outcome.state, nameSource).toBe("evaluated_issue");
-      expect(outcome.counts).toEqual({ fields: 1 });
+      expect(outcome.state, nameSource).toBe("evaluated_pass");
     }
   });
 
