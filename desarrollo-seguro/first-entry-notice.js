@@ -64,7 +64,8 @@ function createNotice() {
   content.append(logo, copy, policyLink, button);
   dialog.append(content);
   document.body.append(dialog);
-  dialog.addEventListener("cancel", (event) => event.preventDefault());
+  // Escape cierra sin aceptar: no se guarda nada y el aviso vuelve en la siguiente visita.
+  dialog.addEventListener("close", () => dialog.remove());
   dialog.showModal();
   button.focus();
 }

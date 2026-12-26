@@ -4,6 +4,7 @@ import { parsePublicAuditRunV2, PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1 } from
 import { assemblePublicAuditBaselineAggregateV2 } from "./public-audit-baseline-aggregate-v2.js";
 import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
 import { createPrivacyTrackerSeed } from "./privacy-tracker-seed.js";
+import { projectSecurityDimensionFactsV2 } from "./public-audit-security-dimension-facts-v2.js";
 import {
   annotateBrowserObservationWithRecognition,
   createPublicAuditTrackerCatalogV2,
@@ -119,11 +120,76 @@ describe("assemblePublicAuditBaselineAggregateV2", () => {
         .toEqual(["example.org", "www.example.org"]);
     }
 
-    // Una medida de otro host, o sin salto seguido, no entra.
+    // Una medida de otro host no entra.
     const other = aggregate(capture({ ...redirected, finalHost: { ...finalHost, hostname: "other.example.org" } }));
     expect(statusOf(other, "DS-DNS-01")).toBe("unknown");
-    const direct = aggregate(capture({ finalHost }));
-    expect(direct.report.evidence.some((row) => "hostname" in row && row.hostname === "www.example.org")).toBe(false);
+    const unrelated = aggregate(capture({ finalHost: { ...finalHost, hostname: "other.example.org" } }));
+    expect(unrelated.report.evidence.some((row) => "hostname" in row && row.hostname === "other.example.org")).toBe(false);
+  });
+
+  it("con salto a un subdominio que no es www, DNS y certificado siguen siendo los del nombre pedido", () => {
+    const redirectedTo = (toHostname: string) => aggregate(capture({ http: { state: "observed", evidence: {
+      statusCode: 301, redirect: { toHostname, toScheme: "https" }, destinationStatusCode: 200,
+    } }, headers: { state: "observed", evidence: {
+      hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: false,
+      responseOrigin: { hostname: toHostname, statusCode: 200 },
+    } } }));
+    const statusOf = (result: ReturnType<typeof aggregate>) => ["DS-DNS-01", "DS-TLS-01"].map((id) =>
+      result.run.deterministicMeasurements.observations
+        .find(({ controlId, phase }) => controlId === id && phase === "before_consent")?.status);
+    const subdomain = redirectedTo("tienda.example.org");
+
+    expect(statusOf(subdomain)).toEqual(["observed", "observed"]);
+    for (const type of ["dns", "tls"]) {
+      expect([...new Set(subdomain.report.evidence.flatMap((row) => row.type === type && "hostname" in row ? [row.hostname] : []))])
+        .toEqual(["example.org"]);
+    }
+    // Un salto a otro sitio no cambia: no se afirma nada de la conexión que la persona usa.
+    expect(statusOf(redirectedTo("www.otro-sitio.net"))).toEqual(["unknown", "unknown"]);
+  });
+
+  const WWW = {
+    hostname: "www.example.org",
+    dns: { state: "observed" as const, evidence: { aRecordCount: 4, aaaaRecordCount: 0, addressClass: "all_public" as const } },
+    tls: { state: "observed" as const, evidence: { protocol: null, certificate: "expired" as const, hostnameMatch: "unknown" as const } },
+  };
+  const NO_HTTP = { http: { state: "unavailable" as const, cause: "http_metadata_unavailable" as const } };
+  const connectionOf = (result: ReturnType<typeof aggregate>, id: string) => result.run.deterministicMeasurements.observations
+    .find(({ controlId, phase }) => controlId === id && phase === "before_consent");
+
+  it("sin respuesta HTTP, publica el certificado del destino www con su nombre", () => {
+    const result = aggregate(capture({ ...NO_HTTP, finalHost: WWW }));
+
+    expect(result.report.evidence.filter((row) => row.type === "tls"))
+      .toContainEqual(expect.objectContaining({ hostname: "www.example.org", certificate: "expired" }));
+    expect(connectionOf(result, "DS-TLS-01")?.status).toBe("observed");
+  });
+
+  it("con la conexión al destino sin medir, el certificado no se da por comprobado con el del nombre pedido", () => {
+    const result = aggregate(capture({ ...NO_HTTP, finalHost: {
+      ...WWW, tls: { state: "unavailable", cause: "tls_metadata_unavailable" },
+    } }));
+
+    expect(connectionOf(result, "DS-TLS-01")).toMatchObject({ status: "unknown", causeCode: "tls_metadata_unavailable" });
+    expect(connectionOf(result, "DS-DNS-01")?.status).toBe("observed");
+    expect(result.report.evidence.some((row) => row.type === "tls" && "hostname" in row && row.hostname === "example.org"))
+      .toBe(true);
+  });
+
+  it("si falla el certificado del destino, queda su nombre sin resultado y Seguridad no lo da por válido", () => {
+    const result = aggregate(capture({ ...NO_HTTP, finalHost: {
+      ...WWW,
+      dns: { state: "unavailable", cause: "dns_metadata_unavailable" },
+      tls: { state: "unavailable", cause: "tls_metadata_unavailable" },
+    } }));
+
+    expect(result.report.evidence.filter((row) => row.type === "tls")).toContainEqual(expect.objectContaining({
+      hostname: "www.example.org", protocol: null, certificate: "unknown", hostnameMatch: "unknown",
+    }));
+    expect(result.report.evidence.some((row) => row.type === "dns" && row.hostname === "www.example.org")).toBe(false);
+    expect(projectSecurityDimensionFactsV2({ evidence: result.run.deterministicMeasurements.evidence }).certificate)
+      .toEqual({ kind: "not_measured", reason: "inconclusive" });
+    expect(result.report.findings.filter(({ findingCode }) => findingCode.startsWith("tls_"))).toEqual([]);
   });
 
   it("publishes the presence of HSTS, Referrer-Policy and CSP with the directive names, and reads reports without it", () => {

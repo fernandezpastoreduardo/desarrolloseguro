@@ -383,6 +383,29 @@ confirmada por el desarrollador.
 | Id | Dónde | Texto | Estado |
 | --- | --- | --- | --- |
 | TRA1-1 | `web/src/public-audit-v2/copy/transparency-copy.ts`, título de la señal | Política de privacidad no localizada | Provisional. |
+| TRA1-2 | Ídem, sin ningún enlace legal ni de cookies en la portada | No hemos encontrado en la portada un enlace a la política de privacidad. | Provisional (texto de la central). |
+| TRA1-3 | Ídem, con textos legales leídos sin apartado de privacidad | Los textos legales enlazados en la portada no incluyen un apartado de privacidad que hayamos podido reconocer. | Provisional (texto de la central). |
+## nodo/AUTO1 (2026-12-25): coherencia entre bloques, sin texto nuevo
+
+| Ref. | Dónde | Texto | Duda |
+| --- | --- | --- | --- |
+| AUTO1-1 | Veredicto | «4 de 4 comprobaciones resueltas.» (dictamen 16, D1; sin cambios) | Cuenta solo las partes que puntúan: Accesibilidad y Transparencia quedan fuera y el texto no lo dice. ¿Qué redacción procede? |
+| AUTO1-2 | Aviso visible sin opciones reconocidas, etapa «no aplica» sin nota de aviso | Ahora: «Se detectaron indicios de un aviso; no se localizaron opciones para elegir.» y las dos frases comunes, en lugar de A1. | El aviso se ha visto: ¿vale «indicios» o procede el literal del dictamen 43 §14 (aviso informativo) aunque el motor no lo haya clasificado como informativo? |
+
+## nodo/AUTO1, segunda tanda (2026-12-25): incoherencias entre webs que piden redacción. No se ha cambiado nada
+
+Vistas en informes públicos de producción. No se propone literal.
+
+| Id | Texto actual | Dónde está | Problema que hay que resolver |
+|---|---|---|---|
+| AUTO1-3 (H3) | «Esta dimensión valora el envío de identificadores a terceros y las peticiones de seguimiento observadas.» (dictamen 43 §4) | `web/src/public-audit-v2/copy/dimension-summary-copy.ts` | Antes de elegir solo puntúa el identificador (P1), no las peticiones: cubbe.es tiene Privacidad 100 con peticiones de seguimiento previas. |
+| AUTO1-4 (H4) | L2 dice «con una finalidad de seguimiento no exenta» y la misma tarjeta, «El informe no evalúa la finalidad de la cookie ni las exenciones del artículo 22.2 de la LSSI». | `core/src/public-audit-published-copy-v1.ts` (descripciones L2 frente al aviso común) | La tarjeta se contradice. |
+| AUTO1-5 (H5) | «Privacidad» 100 con un identificador enviado antes de elegir a `www.google.de`, no reconocido por el catálogo. | catálogo `worker/src/privacy-tracker-curated-v1.ts` y texto de AUTO1-3 | El lector ve «envío de identificadores a terceros» y un 100. Ampliar el catálogo cambiaría notas. |
+| AUTO1-6 (M3) | «determinadas tecnologías se instalaron o transmitieron antes de la elección y continuaron instalándose o transmitiéndose…» | `web/src/public-audit-v2/copy/report-notes-copy.ts` | Se muestra igual cuando solo se midió almacenamiento y ninguna transmisión. |
+| AUTO1-7 (M4) | «Se detectaron claves que atribuimos a reCAPTCHA…» frente a «no figuran en nuestro catálogo… sin atribuirles finalidad». | `web/src/public-audit-v2/copy/consent-stage-copy.ts` y `report/blocks/browser-state-unrecognized.tsx` | El aviso usa el catálogo técnico del worker y la tabla el de rastreadores: el mismo informe atribuye y no atribuye las mismas claves. |
+| AUTO1-8 (M6) | Veredicto «no determina por sí solo la existencia de una infracción administrativa» encima de «Hallazgo jurídico acreditado» (AEPD, «Grave»). | veredicto y tarjetas de hallazgos | Conciliar ambos (norma 19 de `AGENTS.md`). |
+| AUTO1-9 | Cuando se conoce el número de socios pero no la lista, no se muestra ninguna frase sobre la lista (antes: «No hemos podido leer la declaración de socios de este sitio.»). | `web/src/public-audit-v2/report/blocks/transparency-presenter.ts` | Valorar si conviene una frase aprobada que diga que la lista no se pudo leer. |
+
 | TRA1-2 | Ídem, sin ningún enlace legal ni de cookies en la portada | No hemos encontrado en la portada un enlace a una política de privacidad durante la observación. | Literal del dictamen 52. |
 | TRA1-3 | Ídem, con textos legales leídos sin apartado de privacidad | Los textos legales enlazados desde la portada no incluyen un apartado de privacidad que hayamos podido reconocer durante el análisis. | Literal del dictamen 52. |
 
@@ -418,6 +441,14 @@ El texto de cada nota son los literales del dictamen 43 §3 (pago, sin la frase 
 - **«Partes»** («Cada parte se calcula por separado. Una parte «No evaluada» … se muestra como provisional cuando falta una parte que corresponde al sitio.»): no aplicado. Accesibilidad y Transparencia pesan 0 y, «No evaluadas», no vuelven provisional la nota (`core/src/public-audit-single-score-v1.ts`). Propuesta: «…cuando falta una parte que puntúa».
 - **Cabeceras HSTS y Referrer-Policy** («…no alcanza el criterio aplicado en este análisis»): no aplicados. La anotación «(criterio público)» no se cumple: no se localizó el criterio publicado en la metodología ni en el informe. Se mantienen los textos anteriores.
 - **Título «La web no es accesible desde internet»**: se mantiene; afirma más que el literal del dictamen que va debajo y el dictamen no da un título (repetir el literal lo duplicaría).
+
+## Dirección medida en «Seguridad de la conexión» (2026-12-26)
+
+| Id | Dónde | Texto | Estado |
+| --- | --- | --- | --- |
+| DIR-1 | `web/src/public-audit-v2/copy/connection-security-copy.ts`, bajo las cuatro comprobaciones | «Dirección medida (DNS y certificado): {dirección}.» / «Direcciones medidas (DNS y certificado): {dirección} y {dirección}.» | Provisional. |
+| DIR-2 | Ídem, cuando no coinciden las de DNS y certificado | «Dirección medida (DNS): {dirección}.» / «Dirección medida (certificado): {dirección}.» (y sus plurales) | Provisional. |
+| DIR-3 | Ídem, cuando no se pudo conectar con un nombre examinado | «No se pudo comprobar el DNS en {dirección}.» / «No se pudo comprobar el certificado en {dirección}.» | Provisional. |
 
 ## Dictamen 53: literales aplicados (2026-12-25)
 
@@ -511,3 +542,50 @@ Constantes en `before-choice-connections-copy.ts`: `RECAPTCHA_NOT_CONFIRMED`; `O
 | Id | Dónde | Texto | Estado |
 | --- | --- | --- | --- |
 | P6-1 | Bloque «Comunicaciones anteriores a tu elección», tras el intento o envío del mismo destinatario | «{proveedor}: en las dos cargas analizadas, el envío se {intentó\|hizo} sin cookies del proveedor y con un identificador no persistente (distinto en cada carga y no encontrado guardado en el navegador).» Cada parte aparece solo si se comprobó. | Provisional. La resta de P6 se mantiene (decisión del usuario). |
+
+## nodo/AUTO1: cabeceras que existen pero no protegen (H2, 2026-12-26). Textos PROVISIONALES
+
+En «Lo más importante» (`web/src/public-audit-v2/copy/key-points-copy.ts`):
+
+- «Una protección de seguridad de la web no es suficiente» / «N protecciones de seguridad de la web no son suficientes».
+- «Quien administre el servidor revisa esas líneas en su configuración (nginx, Apache o el panel del hosting). No hace falta rehacer la web.»
+- «Hay N protecciones de seguridad que revisar en la web».
+- «Quien administre el servidor añade las que faltan y corrige las que no bastan en su configuración (nginx, Apache o el panel del hosting). No hace falta rehacer la web.»
+
+## Alcance junto a la nota (2026-12-26, provisional)
+
+| ID | Dónde | Texto |
+|---|---|---|
+| SP-1 | Veredicto del informe, bajo el título de la nota (informes nuevos y antiguos, con y sin cifra; no sale si la portada no se observó) | «Solo se ha analizado la página de inicio.» |
+
+Por confirmar: el análisis abre además el documento enlazado de la política de privacidad y, si está activada, una única página de política de cookies para leerla. Pregunta: ¿la frase debe mencionarlo? También sale en informes sin nota porque no se pudo observar la portada: ¿conviene otra frase ahí?
+
+- **Enlace «privado» o «público» (resuelto de forma provisional, 2026-12-26).** El usuario ha decidido que el enlace de un informe es público. Las condiciones de uso dicen «un enlace no indexado» (literal del dictamen 53 §11) y añaden, sin aprobación del abogado: «El informe es público: cualquier persona que tenga el enlace puede consultarlo y aparece en el historial de informes de su dominio.» El historial muestra los doce informes más recientes del dominio y ninguno de un dominio excluido. Preguntas: ¿se aprueba la frase?; ¿debe mencionar esos límites?; ¿debe la política de privacidad mencionar también el historial? La versión publicada de las condiciones pasa del 25 al 26 de diciembre de 2026 por decisión del usuario.
+
+## Informes reales (INFORME6, 2026-12-26)
+
+Provisionales, sin comprobar.
+
+| Id | Cuándo | Literal |
+|---|---|---|
+| INF6-1 | Tope 50 cuando tras rechazar solo consta presencia (adapta el dictamen 44, 2) | La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo jurídico acreditado: después de seleccionar «Rechazar», se observaron tecnologías de seguimiento que seguían presentes en el navegador. El límite se refiere al resultado de esta evaluación y no constituye una resolución sancionadora. |
+| INF6-2 | Dos hechos cuando tras rechazar solo consta presencia (adapta el dictamen 44, 1) | Se han observado dos hechos diferenciados: determinadas tecnologías se instalaron o transmitieron antes de la elección y seguían presentes en el navegador después de seleccionar «Rechazar». La metodología evalúa ambos hechos por separado. |
+| INF6-3 | Fuentes, «Revisión» y «Licencia» (`web/src/public-audit-v2/copy/sources-copy.ts`) | DOUE L 119, 4 de mayo de 2016 · Texto consolidado; consolidación de carácter informativo · Texto consolidado; última actualización publicada el 23 de enero de 2025; consolidación de carácter informativo · Guía actualizada en mayo de 2024 · El editor no la indica |
+
+- INF6-4: en los literales de los dictámenes 39, 44 y 52 que dicen «Rechazar», el informe escribe entre las comillas el
+  texto del botón que se pulsó (por ejemplo «Rechazar no esenciales»). ¿Se aprueba esa sustitución?
+
+## Informe V2: tarjetas que no puntúan en «Notas por partes» (NOPUNTUA, 2026-12-26)
+
+| Id | Dónde se ve | Literal provisional | Estado |
+|---|---|---|---|
+| NP-1 | Estado de las filas «Accesibilidad» y «Transparencia» cuando el informe las midió | «No puntúa en esta versión» | Provisional; sustituye a «Medida» (ACC-1) y, en estas dos filas, a «No evaluada». |
+| NP-2 | Accesibilidad, con incidencias confirmadas | «Incidencias en {K} de {N} comprobaciones» (singular: «Incidencia en la única comprobación hecha») | Provisional. |
+| NP-3 | Accesibilidad, sin incidencias publicadas | «Sin incidencias publicadas en {N} comprobaciones» (singular: «… en 1 comprobación») | Provisional. |
+| NP-4 | Accesibilidad, debajo de NP-2 o NP-3 si quedó algo sin evaluar | «Alguna comprobación quedó sin hacer» | Provisional. |
+| NP-5 | Accesibilidad, ninguna comprobación evaluada | «No se pudo comprobar» | Provisional. |
+| NP-6 | Fila sin nada que comprobar | «No aplica» | Reutiliza DS-3. |
+| NP-7 | Transparencia con nota en su apartado | «Detalle en su apartado» | Provisional. |
+| NP-8 | Transparencia sin nota por falta de medición | «No se pudo comprobar lo suficiente» | Provisional. |
+
+- NP-7 con la sección «Incompleto» (alguna señal sin medir) va seguido del literal de NP-4.

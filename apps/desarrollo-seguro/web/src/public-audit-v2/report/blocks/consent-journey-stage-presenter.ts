@@ -32,7 +32,9 @@ export function buildConsentStageModel(report: Report): ConsentStageModel | null
   const copy = CONSENT_STAGE_MOTIVE_COPY[stage.motive];
   if (copy.status !== stage.status) return null;
   const all = stage.notes ?? [];
-  const replacement = stage.motive === "no_unexempt_cookies_two_loads" ? notApplicableParagraph(all) : null;
+  const replacement = stage.motive === "no_unexempt_cookies_two_loads"
+    ? notApplicableParagraph(all) ?? noticeWithoutOptionsParagraph(report)
+    : null;
   const own = replacement === null ? copy.paragraphs : [replacement.paragraph];
   const notes = replacement === null ? all : all.filter((note) => !replacement.used.includes(note));
   return {
@@ -52,6 +54,16 @@ function noteParagraphs(note: PublishedConsentStageNoteV2, motive: string): stri
   return note === "recaptcha_exemption_undetermined" && motive !== "recognized_exemption_undetermined"
     ? [CONSENT_STAGE_NOTE_COPY[note], RECOGNIZED_EXEMPTION_UNDETERMINED_LITERAL]
     : [CONSENT_STAGE_NOTE_COPY[note]];
+}
+
+/**
+ * El informe dice que se vio un aviso sin opciones y la etapa no trae nota de aviso: A1 («ni mecanismos destinados a
+ * gestionarlo») lo contradiría. Se usa el literal de indicios ya publicado, sin llamarlo informativo.
+ */
+function noticeWithoutOptionsParagraph(report: Report) {
+  const notice = "consentNotice" in report ? report.consentNotice : undefined;
+  if (notice?.visible !== "yes" || notice.options.length > 0) return null;
+  return notApplicableParagraph(["consent_notice_signals_observed"]);
 }
 
 /**

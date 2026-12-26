@@ -56,6 +56,8 @@ export type TransportV1NetworkObserverDependencies = {
   probeTlsVersions?: boolean;
   /** Adds one tolerant handshake that reads why strict certificate verification failed. */
   diagnoseCertificateFailure?: boolean;
+  /** Solo auditoría V2: anota en `DS-TLS-01` que la primera respuesta redirige a la variante con o sin `www`. */
+  reportWwwAliasRedirect?: boolean;
   allowCustomTargetPath?: boolean;
   publicPolicyFetchDocument?: PublicPolicyFetchDocument;
   diagnosticWriter?: NetworkProbeDiagnosticWriter;
@@ -158,7 +160,12 @@ export function createTransportV1NetworkObserver(
             },
           ),
         (result) => ({
-          evidence: getTlsEvidence(result.tlsAuthorized, result.tlsProtocol),
+          evidence: {
+            ...getTlsEvidence(result.tlsAuthorized, result.tlsProtocol),
+            ...(dependencies.reportWwwAliasRedirect === true && result.tlsAuthorized && result.redirectsToWwwAlias === true
+              ? { redirectsToWwwAlias: true }
+              : {}),
+          },
           requestsCount: result.requestsCount,
           bytesCount: result.bytesCount,
         }),

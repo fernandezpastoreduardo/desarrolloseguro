@@ -21,8 +21,21 @@ export const DIMENSION_SUMMARY_COPY = {
     privacyScope: "Esta dimensión valora el envío de identificadores a terceros y las peticiones de seguimiento observadas. La instalación o el almacenamiento de tecnologías sujetas a consentimiento se evalúan en Cumplimiento legal y no se penalizan de nuevo por el mismo hecho.",
     notApplicable: "No aplica",
     notEvaluated: "No evaluada",
-    /** Tarjeta de accesibilidad con las dos mediciones completas (ACC-1, provisional: textos-a-comprobar-por-el-abogado.md). */
-    measured: "Medida",
+  },
+  /** Filas de peso cero con medición en el informe. TEXTOS PROVISIONALES (lista del abogado, NP-1 a NP-8). */
+  unscored: {
+    state: "No puntúa en esta versión",
+    issues: (withIssues: number, evaluated: number) => evaluated === 1
+      ? "Incidencia en la única comprobación hecha"
+      : `Incidencias en ${withIssues} de ${evaluated} comprobaciones`,
+    noIssues: (evaluated: number) => `Sin incidencias publicadas en ${evaluated} ${evaluated === 1 ? "comprobación" : "comprobaciones"}`,
+    incomplete: "Alguna comprobación quedó sin hacer",
+    nothingChecked: "No se pudo comprobar",
+    transparency: {
+      measured: "Detalle en su apartado",
+      not_evaluated: "No se pudo comprobar lo suficiente",
+      not_applicable: "No aplica",
+    },
   },
   /** Separador solo para lectores de pantalla: el nombre accesible queda «Privacidad: próximamente» o «Seguridad: previsto». */
   screenReaderSeparator: ": ",

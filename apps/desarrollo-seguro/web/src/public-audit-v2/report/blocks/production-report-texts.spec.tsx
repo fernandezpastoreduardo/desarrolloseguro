@@ -11,7 +11,7 @@ import { reportWithScoreV3 } from "./verdict-score-v3-fixtures.js";
 const show = (report: Parameters<typeof PublicAuditReportView>[0]["report"]) => render(<PublicAuditReportView report={report} />).container;
 const region = (name: string) => screen.getByRole("region", { name });
 const LUNA = "El análisis asistido no forma parte de esta versión del informe y no afecta a la nota.";
-const TWO_FACTS = "Se han observado dos hechos diferenciados: determinadas tecnologías se instalaron o transmitieron antes de la elección y continuaron instalándose o transmitiéndose después de seleccionar «Rechazar». La metodología evalúa ambos hechos por separado.";
+const TWO_FACTS = "Se han observado dos hechos diferenciados: determinadas tecnologías se instalaron o transmitieron antes de la elección y seguían presentes en el navegador después de seleccionar «Rechazar». La metodología evalúa ambos hechos por separado.";
 
 describe("textos de informes reales (LOTE4B)", () => {
   afterEach(cleanup);
@@ -46,7 +46,8 @@ describe("textos de informes reales (LOTE4B)", () => {
     const coverage = region("Qué pudimos comprobar y qué no");
     // Sin nada a medias no hay columna «No medido o incompleto» (antes decía a la vez «incompleto» y «todas las fases se completaron»).
     expect(within(coverage).queryByRole("heading", { name: "No medido o incompleto" })).toBeNull();
-    expect(coverage).toHaveTextContent("Ninguna fase quedó a medias: todas se completaron.");
+    // AUTO1: con una fase «No ejecutada» en la cronología no se afirma que todas se completaron.
+    expect(coverage).not.toHaveTextContent("Ninguna fase quedó a medias");
     expect(coverage).toHaveTextContent(LUNA);
     expect(coverage).not.toHaveTextContent("Hay pasos que todavía no se han podido observar");
   });

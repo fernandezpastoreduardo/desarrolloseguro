@@ -120,7 +120,10 @@ function certificateObservation(
   transport: readonly TransportHttpHomepageEvidenceV2[],
 ): ObservationV1<CertificateFactV1> {
   if (rows.length === 0) return notMeasured("budget_or_failure");
-  if (rows.some((row) => row.certificate === "unknown" || row.hostnameMatch === "unknown")) {
+  // Un nombre examinado sin conexión (todo desconocido) impide dar el conjunto por válido, pero no borra el fallo
+  // acreditado de otro nombre.
+  const unexamined = (row: TlsRow) => row.protocol === null && row.certificate === "unknown" && row.hostnameMatch === "unknown";
+  if (rows.some((row) => !unexamined(row) && (row.certificate === "unknown" || row.hostnameMatch === "unknown"))) {
     return notMeasured("inconclusive");
   }
   const failures: { row: TlsRow; code: TlsCode }[] = [];
@@ -128,7 +131,9 @@ function certificateObservation(
     const code = classifyTlsCertificateFactV1(row);
     if (code !== null) failures.push({ row, code });
   }
-  if (failures.length === 0) return { kind: "measured", fact: { kind: "valid" } };
+  if (failures.length === 0) {
+    return rows.some(unexamined) ? notMeasured("inconclusive") : { kind: "measured", fact: { kind: "valid" } };
+  }
   const first = failures[0];
   const category = CATEGORY_BY_CODE[first.code];
   const sameCode = failures.filter((failure) => failure.code === first.code);
