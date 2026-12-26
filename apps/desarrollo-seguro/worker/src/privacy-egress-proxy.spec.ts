@@ -30,7 +30,7 @@ describe("privacy egress proxy", () => {
     proxies.push(proxy);
     const proxyAddress = await proxy.listen();
 
-    const tunnels = await Promise.all(Array.from({ length: 32 }, (_, index) =>
+    const tunnels = await Promise.all(Array.from({ length: 128 }, (_, index) =>
       openTunnel(proxyAddress, `parallel-${index}.example.net:443`)));
     expect(tunnels.every(({ statusCode }) => statusCode === 200)).toBe(true);
 

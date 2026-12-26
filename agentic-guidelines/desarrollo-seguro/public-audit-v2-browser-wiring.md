@@ -123,7 +123,7 @@ Estado: implementado y probado en el worker. Nada lo invoca todavía: ni `observ
 
 #### Regla sin estadísticas del proxy o con conexiones rechazadas
 
-El proxy cuenta en `rejectedConnections` las conexiones que no admite por sus topes (32 túneles a la vez, 300 en total). Con alguna, una observación se trata igual que sin estadísticas: la parte rechazada de la carga no llegó. El diagnóstico interno es `proxy_connections_rejected` y el coordinador anota en stderr `privacy_proxy_connections_rejected` con el número y el tipo de petición. Rendimiento y accesibilidad solo quedan anotados: sus filas no cambian.
+El proxy cuenta en `rejectedConnections` las conexiones que no admite por sus topes (128 túneles a la vez, 300 en total). Con alguna, una observación se trata igual que sin estadísticas: la parte rechazada de la carga no llegó. El diagnóstico interno es `proxy_connections_rejected` y el coordinador anota en stderr `privacy_proxy_connections_rejected` con el número y el tipo de petición. Rendimiento y accesibilidad solo quedan anotados: sus filas no cambian.
 
 Si el navegador observó la página, el informe no se tira; no consta que el proxy no cortara la carga, así que nada que dependa de ello se da por verificado.
 

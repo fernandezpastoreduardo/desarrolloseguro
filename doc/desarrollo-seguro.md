@@ -111,7 +111,7 @@ respuesta JSON de navegador limitada a 1 MiB. Si el auditor bloquea una
 solicitud, el informe la distingue de las comunicaciones que llegaron a recibir
 respuesta.
 
-El proxy de privacidad admite hasta 32 túneles TLS simultáneos y contabiliza
+El proxy de privacidad admite hasta 128 túneles TLS simultáneos y contabiliza
 cada túnel una sola vez, aunque internamente tenga un socket en cada extremo.
 También conserva el límite total de conexiones y de bytes por análisis. Esto
 evita que una página con muchas cargas paralelas deje sin conexión recursos

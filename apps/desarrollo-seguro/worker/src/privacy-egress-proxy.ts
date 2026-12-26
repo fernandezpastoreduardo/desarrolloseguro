@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { resolvePinnedPublicIpv4, type PrivacyDnsLookup } from "./privacy-egress-policy.js";
 
 const MAX_AUTHORITY_BYTES = 512;
-const MAX_ACTIVE_TUNNELS = 32;
+const MAX_ACTIVE_TUNNELS = 128;
 const MAX_TOTAL_CONNECTIONS = 300;
 const TARGET_CONNECT_TIMEOUT_MS = 5_000;
 const HOP_BY_HOP_HEADERS = new Set([
