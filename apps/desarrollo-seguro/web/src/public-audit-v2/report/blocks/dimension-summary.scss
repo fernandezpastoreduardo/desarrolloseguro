@@ -22,82 +22,32 @@
   }
 
   &__list {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: tk.$space-xs;
-    margin: 0;
+    margin: 0 0 tk.$space-xs;
     padding: 0;
     list-style: none;
-
-    @media (max-width: tk.$breakpoint-mobile) {
-      // Dos columnas mientras quepa «Transparencia» entera; una si no (nunca se parte una palabra).
-      grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
-      gap: tk.$space-xs - 2px;
-    }
   }
 
-  // Partes aún sin medir (con cifras publicadas): una línea de etiquetas en lugar de tarjetas vacías.
-  &__pending {
+  &__group {
+    margin: tk.$space-s 0 0;
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  // Fila: nombre y cifra o estado (que baja si no cabe, sin partir el nombre); barra, resultados y notas a todo el ancho.
+  &__item {
     display: flex;
     flex-wrap: wrap;
-    gap: tk.$space-2xs tk.$space-xs;
-    margin: tk.$space-xs 0 tk.$space-s;
-    padding: 0;
-    list-style: none;
-  }
-
-  &__pill {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: tk.$space-3xs;
+    justify-content: space-between;
+    gap: tk.$space-3xs tk.$space-xs;
     align-items: baseline;
-    padding: tk.$space-3xs tk.$space-xs;
-    border: 1px dashed var(--ds-border);
-    border-radius: tk.$radius-pill;
-    color: var(--ds-text-muted);
-    font-size: tk.$type-note;
+    padding: tk.$space-xs 0;
+    border-top: 1px solid var(--ds-border);
 
-    .ds-dimension-summary__name {
-      color: var(--ds-text);
+    > :not(.ds-dimension-summary__name, .ds-dimension-summary__value, .ds-dimension-summary__state, .ds-dimension-summary__hidden) {
+      flex: 0 0 100%;
     }
-  }
-
-  &__item {
-    display: grid;
-    justify-items: center;
-    align-content: start;
-    gap: tk.$space-2xs;
-    min-width: 0;
-    padding: tk.$space-s tk.$space-xs;
-    border: 1px dashed var(--ds-border);
-    border-radius: tk.$radius-card * 0.75;
-    background: var(--ds-surface);
-    text-align: center;
-
-    @media (max-width: tk.$breakpoint-mobile) {
-      padding-inline: tk.$space-2xs;
-    }
-  }
-
-  // Fila con nota: borde continuo (la discontinua es solo de «sin medir») y el anillo de nota en tamaño pequeño.
-  &__item[data-state="scored"] {
-    border-style: solid;
-  }
-
-  // De peso cero con medición: no está a medias, así que borde continuo y sin anillo.
-  &__item[data-unscored] {
-    border-style: solid;
-
-    .ds-dimension-summary__state {
-      color: var(--ds-text);
-      font-weight: 600;
-    }
-  }
-
-  &__result {
-    color: var(--ds-text-muted);
-    font-size: tk.$type-note;
-    overflow-wrap: anywhere;
   }
 
   &__name {
@@ -106,8 +56,8 @@
     overflow-wrap: anywhere;
   }
 
-  // Solo lectores de pantalla: une nombre y estado («Privacidad: próximamente»).
-  &__separator {
+  // Solo lectores de pantalla: «Privacidad: 85 de 100».
+  &__hidden {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -118,25 +68,41 @@
     white-space: nowrap;
   }
 
-  &__ring {
-    display: block;
-    width: 64px;
-    height: 64px;
-
-    circle {
-      fill: none;
-      stroke: var(--ds-text-muted);
-      stroke-width: 4;
-      stroke-dasharray: 6 7;
-      stroke-linecap: round;
-    }
+  &__value {
+    font-size: tk.$type-lead;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
   }
 
   &__state {
     color: var(--ds-text-muted);
     font-size: tk.$type-note;
+    text-align: right;
   }
 
+  &__item[data-unscored] &__state {
+    color: var(--ds-text);
+    font-weight: 600;
+  }
+
+  &__meter {
+    display: block;
+    width: 100%;
+    height: 6px;
+    border-radius: tk.$radius-pill;
+    overflow: hidden;
+  }
+
+  &__track {
+    fill: var(--ds-border);
+  }
+
+  &__fill {
+    fill: var(--ds-accent);
+  }
+
+  &__result,
   &__note {
     color: var(--ds-text-muted);
     font-size: tk.$type-note;
@@ -144,7 +110,6 @@
   }
 
   &__advice {
-    flex-basis: 100%;
     color: var(--ds-text-muted);
     font-size: tk.$type-note;
     overflow-wrap: anywhere;

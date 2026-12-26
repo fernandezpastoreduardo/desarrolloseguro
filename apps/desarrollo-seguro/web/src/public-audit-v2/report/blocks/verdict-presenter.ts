@@ -21,6 +21,7 @@ import { selectTwoStorageFactsNote } from "./two-storage-facts.js";
 import { capSentence50For } from "./cap-sentence.js";
 import { quoteRejectButton, rejectionShowsPresenceOnly } from "./after-reject-wording.js";
 import { resolveSecurityCardState, selectSingleScore, type SecurityCardState } from "./security-dimension-model.js";
+import { selectDimensionGrouping, type DimensionGrouping } from "./dimension-grouping-presenter.js";
 import { selectBlockingObservations, type BlockingObservation } from "./blocking-observations.js";
 import { hasInconclusiveBeforeChoice, withoutInconclusiveBeforeChoice } from "./inconclusive-before-choice.js";
 import { NO_NOTICE_INCONCLUSIVE_LABEL } from "../../copy/no-notice-copy.js";
@@ -83,6 +84,8 @@ export type VerdictModel = {
   readonly keyPoints: KeyPointsModel | null;
   /** Notas por parte (T5c) si el informe las publica y la cifra no está oculta; `null` en el resto de casos. */
   readonly dimensions: PublishedDimensions | null;
+  /** Qué filas de «Notas por partes» puntúan; `null` sin notas publicadas. */
+  readonly grouping: DimensionGrouping | null;
   /** Dictamen 39, p. 7: aviso de informe V3 sin la dimensión `scoreV3.dimensions.security`; `null` en el resto. */
   readonly rubricNotice: string | null;
   /** Tarjeta «Seguridad»; `null` si el informe no la trae o la cifra global está oculta. */
@@ -358,6 +361,7 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     firstLayerNote: selectFirstLayerNote(report, single),
     dimensions: provisionalHttpNoteApplies ? null : selectPresentedDimensions(report, inconclusive),
     twoStorageFactsNote: score.kind === "scored" ? selectTwoStorageFactsNote(report) : null,
+    grouping: provisionalHttpNoteApplies ? null : selectDimensionGrouping(report),
     ...selectMissingSentences(report, score.kind === "scored" && !provisionalHttpNoteApplies),
     rubricNotice: inconclusive ? null : selectRubricNotice(report),
     security: provisionalHttpNoteApplies ? null : resolveSecurityCardState(report),

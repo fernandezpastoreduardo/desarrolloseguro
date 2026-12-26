@@ -26,7 +26,7 @@ for (const [scheme, width] of [["light", 1280], ["dark", 390], ["light", 320]] a
       // Nueve cookies distintas, no dieciocho: la captura de dos perfiles no se suma.
       const stats = page.getByRole("region", { name: /Qué guarda tu navegador/u }).first();
       await expect(stats.getByText("18")).toHaveCount(0);
-      await expect(page.getByRole("list", { name: "Partes que aún no se miden" }).getByRole("listitem")).toHaveCount(3);
+      await expect(page.locator(".ds-dimension-summary__state").filter({ hasText: /^(Próximamente|Previsto)$/u })).toHaveCount(3);
       await expect(page.getByRole("heading", { name: "Lo más importante" })).toBeVisible();
       await expect(page.getByText(/Todas las fases se completaron/u)).toHaveCount(0);
       await expect(page.getByText(/no forman parte de esta versión del informe/u)).toHaveCount(1);

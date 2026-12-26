@@ -1,6 +1,6 @@
 # V2: rediseño del informe público (resumen y vistas por tema)
 
-Estado: **en implementación** (2026-12-26): RD-1 y RD-3 hechas. Lámina aprobada: «informe V2 en móvil» del 2026-12-26 (no está en el repositorio). Donde esta spec y la lámina difieren, manda esta spec: la lámina es anterior a las decisiones de §1 y algunos de sus textos no respetan literales vigentes (§7).
+Estado: **en implementación** (2026-12-26): RD-1, RD-3 y RD-4 hechas. Lámina aprobada: «informe V2 en móvil» del 2026-12-26 (no está en el repositorio). Donde esta spec y la lámina difieren, manda esta spec: la lámina es anterior a las decisiones de §1 y algunos de sus textos no respetan literales vigentes (§7).
 
 ## 1. Decisiones del usuario (2026-12-26)
 
@@ -95,6 +95,7 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 - Privacidad sin cifra se muestra con su estado vigente. La nota provisional de Privacidad con lo observado antes de elegir **no** se anuncia hasta que el motor la calcule.
 - **Archivos:** `…/report/blocks/dimension-summary-{block,item,model}.ts(x)`, `security-dimension-row.tsx`, `dimension-summary.scss`, `…/copy/dimension-summary-copy.ts`.
 - **Aceptación:** sin cifra no hay barra ni 0; una fixture sintética con Transparencia puntuando la coloca en el primer grupo; lector de pantalla «Parte: valor o estado».
+- **Hecho:** la pertenencia sale de `dimension-grouping-presenter.ts`: con nota única, las claves con peso o con estado `scored`; sin ella, Privacidad, Cumplimiento legal y Rendimiento (y Seguridad con la rúbrica V3). Sin notas publicadas no hay grupos.
 - **Pruebas:** specs `dimension-summary-*`, `security-dimension-card`, `single-global-figure`.
 
 ### RD-5. Vistas propias y «Cookies y aviso»

@@ -67,8 +67,8 @@ const CASES = [
     }),
     expectations: async (page: Page) => {
       const summary = page.locator(".ds-dimension-summary");
-      await expect(summary.getByRole("img", { name: "Privacidad: 85 de 100" })).toBeVisible();
-      await expect(summary.getByRole("img", { name: "Cumplimiento legal: 40 de 100" })).toBeVisible();
+      await expect(summary.locator('[data-dimension="privacy"]')).toContainText("Privacidad: 85 de 100");
+      await expect(summary.locator('[data-dimension="legal-compliance"] .ds-dimension-summary__meter')).toBeVisible();
       await expect(summary.locator(".ds-dimension-summary__state")).toHaveText(["No evaluada", "Próximamente", "Previsto", "Previsto"]);
     },
     shot: true,

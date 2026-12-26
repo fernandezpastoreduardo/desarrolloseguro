@@ -12,7 +12,7 @@ export function VerdictOverview({ model }: { model: VerdictModel }) {
       {model.keyPoints !== null && <KeyPointsBlock model={model.keyPoints} />}
       <DimensionSummaryBlock dimensions={model.dimensions} note={model.twoStorageFactsNote} missingReasons={model.missingReasons} security={model.security}
         accessibility={model.accessibility} transparency={model.transparency}
-        results={model.unscoredResults} />
+        results={model.unscoredResults} grouping={model.grouping} />
       <div className="ds-verdict__counts" role="list" aria-label={VERDICT_COPY.countsLabel}>
         <MetricTile role="listitem" state="measured" value={String(counts.legal)} label={VERDICT_COPY.countLegal} tone={counts.legal > 0 ? "fail" : "default"} />
         <MetricTile role="listitem" state="measured" value={String(counts.pending)} label={VERDICT_COPY.countPending} />
