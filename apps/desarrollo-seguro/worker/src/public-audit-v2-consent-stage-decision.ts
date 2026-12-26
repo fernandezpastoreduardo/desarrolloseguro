@@ -28,6 +28,8 @@ export type ConsentStageDecisionResult = {
   readonly diagnostic: ConsentStageDiagnostic | null;
   /** `true` si la lectura de la política lanzó y se trató como `inaccessible`. */
   readonly policyFailed: boolean;
+  /** La política dice que el botón pulsado excluye todo lo no necesario (REJ2). */
+  readonly policyStatesButtonExcludesAll: boolean;
 };
 
 export type ReadCookiePolicy = (input: PassiveCookiePolicyInput) => Promise<PassiveCookiePolicyResult>;
@@ -38,12 +40,17 @@ export async function decideConsentStageFromLoads(input: {
   readCookiePolicy: ReadCookiePolicy;
   /** Catálogo del procesador: clasifica las cookies de la etapa (Q19). */
   recognizer: TrackerCookieRecognizer;
+  /** Rótulo del botón sustituto pulsado, si lo hubo. */
+  buttonLabel?: string;
 }): Promise<ConsentStageDecisionResult> {
   const links = policyLinksOf(input.loads[0]);
   let policyFailed = false;
   let policy: PassiveCookiePolicyResult;
   try {
-    policy = await input.readCookiePolicy({ siteHostname: input.siteHostname, links });
+    policy = await input.readCookiePolicy({
+      siteHostname: input.siteHostname, links,
+      ...(input.buttonLabel === undefined ? {} : { buttonLabel: input.buttonLabel }),
+    });
   } catch {
     policyFailed = true;
     policy = { status: "not_read", reason: "inaccessible" };
@@ -61,6 +68,7 @@ export async function decideConsentStageFromLoads(input: {
     nonExemptCookiesBeforeChoice: publication.nonExemptCookiesBeforeChoice,
     diagnostic: publication.diagnostic,
     policyFailed,
+    policyStatesButtonExcludesAll: policy.status === "read" && policy.statesButtonExcludesAll === true,
   };
 }
 

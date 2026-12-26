@@ -32,6 +32,7 @@ const publicAssets = [
   "assets/desarrollo-seguro-logo-v1.svg",
   "assets/desarrollo-seguro-isotype-v1.svg",
   "assets/favicon.svg",
+  "assets/favicon.ico",
   "assets/grumphya-mascot-isotype.svg",
   "assets/home/area-analysis.jpg",
   "assets/home/area-analysis.webp",

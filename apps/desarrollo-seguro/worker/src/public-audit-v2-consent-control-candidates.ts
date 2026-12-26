@@ -5,6 +5,7 @@
  * devuelve textos de la página.
  */
 import type { PublicAuditConsentUiNodeV1 } from "./public-audit-consent-ui-capture-v1.js";
+import { rejectDomIdAllowsText } from "./public-audit-v2-consent-reject-visible-text.js";
 import { normalizePublicAuditV2ControlName } from "./public-audit-v2-consent-reject-normalize.js";
 import type { PublicAuditV2SaveCategoryState } from "./public-audit-v2-consent-control-vocabulary.js";
 import {
@@ -83,7 +84,7 @@ export function selectPublicAuditV2ConsentControlCandidates(
   const candidates: PublicAuditV2ConsentControlCandidate[] = [];
   nodes.forEach((node, nodeIndex) => {
     if (!isConsentControlRole(node.role)) return;
-    if (!matchesName(node.text, matcher) && !matchesDomId(node.domId, matcher)) return;
+    if (!matchesName(node.text, matcher) && !(matchesDomId(node.domId, matcher) && rejectDomIdAllowsText(node.text))) return;
     if (node.measure !== undefined && !isPublicAuditV2ConsentControlVisible(node.measure, viewport)) return;
     candidates.push({ nodeIndex, role: node.role, mechanismKey: node.mechanismKey ?? null });
   });

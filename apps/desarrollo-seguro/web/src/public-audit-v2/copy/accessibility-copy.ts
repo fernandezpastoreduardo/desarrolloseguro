@@ -69,6 +69,8 @@ export const ACCESSIBILITY_LAMINA_COPY = {
   profiles: { mobile: "Móvil de prueba", desktop: "Escritorio de prueba" } as const satisfies Record<PublicAuditAccessibilityProfileV1, string>,
   tiles: { images: "elementos de imagen", fields: "campos de formulario", links: "enlaces", buttons: "botones" },
   notEvaluatedLabel: "No evaluada",
+  /** Provisional (lista del abogado, causa de aviso): describe solo lo observado. */
+  noticeCoveringPage: "No se pudo evaluar porque un aviso o ventana emergente cubría la página y limitó la lectura de sus elementos.",
   technicalSummary: "Detalle técnico: comprobaciones y versiones",
 } as const;
 

@@ -62,6 +62,7 @@ export const PUBLIC_AUDIT_ACCESSIBILITY_REASON_CODES_V1 = [
   "navigation_failed",
   "protection_block",
   "element_not_evaluable",
+  "notice_covering_page",
   "time_limit",
   "internal_error",
 ] as const;
@@ -75,6 +76,7 @@ export const PUBLIC_AUDIT_ACCESSIBILITY_REASON_STATES_V1: Readonly<
   navigation_failed: "not_evaluable",
   protection_block: "not_evaluable",
   element_not_evaluable: "not_evaluable",
+  notice_covering_page: "not_evaluable",
   time_limit: "error",
   internal_error: "error",
 };

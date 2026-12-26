@@ -21,13 +21,13 @@ export function ConnectionSecurityBlock({ report }: { report: PublicAuditPublish
       pictogram={<Pictogram name="shield" />}
       technical={(
         <TechnicalDetails summary={CONNECTION_SECURITY_COPY.technicalSummary}>
+          {model.technicalByPhase.length === 0 && <span>{CONNECTION_SECURITY_COPY.noPublishedMeasurements}</span>}
           {model.technicalByPhase.map((group) => (
             <span className="ds-connection-security__phase" key={group.phase}>
               <b>{group.phase}</b>
-              {group.lines.length === 0 && <span>{CONNECTION_SECURITY_COPY.noPublishedMeasurements}</span>}
               {group.lines.map((line) => (
                 <span className="ds-connection-security__line" key={line.id}>
-                  <span><b>{line.controlId}</b> · status: {line.status} · outcome: {line.outcome}{line.cause ? ` · causa: ${line.cause}` : ""}</span>
+                  <span><b>{line.label}</b>{line.status === "observed" ? " · medido" : " · no se pudo medir"}{line.cause ? ` · ${line.cause}` : ""}</span>
                   {line.evidence.map((item) => (
                     <span key={item.ref}>{item.description} · {item.provenance} · {formatAuditDate(item.observedAt)} UTC</span>
                   ))}

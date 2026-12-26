@@ -15,7 +15,7 @@ import {
   type PublicAuditV2AfterObserveContext,
 } from "./public-audit-v2-browser-observation.js";
 import type {
-  PublicAuditV2AfterReject,
+  PublicAuditV2ClickEvidence, PublicAuditV2AfterReject,
   PublicAuditV2BrowserPageLoad,
 } from "./public-audit-v2-browser-observation-types.js";
 import { PageLoadWatch } from "./public-audit-v2-browser-page-load-watch.js";
@@ -41,6 +41,15 @@ import {
   rejectExpressionOf,
   restrictSecondLayerReject,
 } from "./public-audit-v2-consent-second-layer.js";
+import {
+  equivalentOptionKindOf,
+  excludesAllNonNecessaryOf,
+  explainedExclusionsOf,
+  locateEquivalentOption,
+  readNoticeTextAround,
+  PUBLIC_AUDIT_V2_EQUIVALENT_LABEL_CHARS,
+} from "./public-audit-v2-consent-equivalent-option.js";
+import { readCmpConsentScope, readCmpName, type PublicAuditV2CmpScope } from "./public-audit-v2-consent-cmp-scope.js";
 import { createDivAwareConsentControlPage } from "./public-audit-v2-div-control-page.js";
 import { readDivRejectControlTargets, type DivRejectControlTarget } from "./public-audit-v2-div-control-reader.js";
 
@@ -55,6 +64,8 @@ import { readDivRejectControlTargets, type DivRejectControlTarget } from "./publ
 const REJECT_INTENT = "reject_consent";
 /** Intención del clic que abre las opciones (segunda capa). Solo se usa con la bandera del localizador V2. */
 const OPEN_INTENT = "open_consent_options";
+/** Intención del clic en «solo técnicas/funcionales» cuando no hay rechazo en ninguna capa. No es un rechazo. */
+const EQUIVALENT_INTENT = "select_equivalent_option";
 
 /**
  * Captura del paso de rechazo: sin captura de pantalla y solo con botones y enlaces. El banner puede llegar tarde en
@@ -67,6 +78,9 @@ const REJECT_CAPTURE_OPTIONS = {
   projection: "reject_controls",
 } as const;
 
+const isSecondLayerOrEquivalentCandidate = (node: PublicAuditConsentUiCaptureV1["nodes"][number]): boolean =>
+  isSecondLayerRejectCandidate(node) || equivalentOptionKindOf(node) !== null;
+
 /**
  * Opciones de captura del paso. Con la bandera del localizador V2 (CUB2) encendida, además se mide la visibilidad, la
  * cobertura y el mecanismo de los botones y enlaces candidatos. Apagada, son exactamente las de siempre.
@@ -74,7 +88,7 @@ const REJECT_CAPTURE_OPTIONS = {
 function rejectCaptureOptions(locatorV2: boolean, secondLayerEnabled: boolean) {
   return locatorV2
     ? { ...REJECT_CAPTURE_OPTIONS, measureControls: {
-      select: secondLayerEnabled ? isSecondLayerRejectCandidate : isPublicAuditV2RejectControlCandidateNode,
+      select: secondLayerEnabled ? isSecondLayerOrEquivalentCandidate : isPublicAuditV2RejectControlCandidateNode,
     } }
     : REJECT_CAPTURE_OPTIONS;
 }
@@ -216,6 +230,8 @@ async function rejectAndRead(
   let location!: PublicAuditV2RejectControlLocation;
   let frames!: PublicAuditV2FrameSearch;
   let secondLayer = false;
+  /** Hay un rechazo sin «todo» que no se pulsa por los controles por finalidad. */
+  let blocked = false;
   /** Captura y localiza, repitiendo mientras el aviso pueda tardar. Falso si una captura no es completa. */
   const search = async (): Promise<boolean> => {
     capture = await capturePublicAuditConsentUiV1({ page, session, ...captureOptions });
@@ -234,6 +250,7 @@ async function rejectAndRead(
       const restricted = secondLayer
         ? restrictSecondLayerReject(nodes, await hasPerPurposeControls(page))
         : { nodes, blocked: false };
+      blocked = restricted.blocked;
       location = restricted.blocked
         ? { status: "ambiguous" }
         : locatePublicAuditV2RejectControl(restricted.nodes, locatorV2 ? capture.viewport : null);
@@ -248,6 +265,44 @@ async function rejectAndRead(
     }
     return true;
   };
+  /** Sin rechazo: selecciona la opción equivalente, si la hay dentro del aviso, y anota lo que queda. */
+  async function withEquivalentOption(result: PublicAuditV2AfterReject): Promise<PublicAuditV2AfterReject> {
+    if (!secondLayerEnabled || result.status === "applied" || signal.aborted || deadline - performance.now() <= 0) return result;
+    const candidate = locateEquivalentOption(nodes);
+    if (candidate === null || candidate.label.length > PUBLIC_AUDIT_V2_EQUIVALENT_LABEL_CHARS) return result;
+    const noticeText = await readNoticeTextAround(page, candidate.label);
+    if (noticeText === null) return result;
+    const read = await withClickEvidence(await clickAndRead(() => clickControl(EQUIVALENT_INTENT, candidate)),
+      candidate.label, secondLayer ? "second_layer" : "first_layer");
+    let cmpScope: PublicAuditV2CmpScope | null = null;
+    if (read.status === "applied") {
+      try {
+        cmpScope = await page.evaluate(readCmpConsentScope);
+      } catch {
+        cmpScope = null; // La API del CMP falló: queda «no se sabe», que nunca resta.
+      }
+    }
+    return {
+      ...result,
+      equivalentOption: {
+        kind: candidate.kind,
+        buttonLabel: candidate.label,
+        layer: secondLayer ? "second" : "first",
+        ...explainedExclusionsOf(noticeText),
+        nonNecessaryExcluded: excludesAllNonNecessaryOf(noticeText),
+        cmpScope,
+        outcome: read.status === "applied"
+          ? {
+              status: "applied", observedAt: read.observedAt, cookies: read.cookies, webStorage: read.webStorage,
+              thirdPartyRequests: read.thirdPartyRequests, pageLoad: read.pageLoad,
+              pendingRequestCount: read.pendingRequestCount,
+              ...(read.clicked === undefined ? {} : { clicked: read.clicked }),
+            }
+          : { status: read.status as "click_not_applied" | "click_uncertain" | "reading_failed" },
+      },
+    };
+  }
+
   if (!await search()) return { status: "capture_failed" };
   // Segunda capa: sin rechazo a la vista, un único clic en «Configurar» (vocabulario aprobado) dentro del contenedor de
   // consentimiento y la misma búsqueda otra vez. Solo se pulsa un rechazo global; nunca aceptar, pagar ni por finalidad.
@@ -276,43 +331,28 @@ async function rejectAndRead(
       : frames.unexamined ? "child_frame_not_examined"
       : null;
     writeDiagnostic(stepDiagnostic(causeCode === null ? "control_not_found" : "search_inconclusive", causeCode, nodes));
-    return { status: causeCode === null ? "control_not_found" : "capture_failed" };
+    if (causeCode !== null) return { status: "capture_failed" };
+    return withEquivalentOption({ status: "control_not_found" });
   }
   if (otherFrameControls.length > 0) return { status: "control_ambiguous" };
   if (location.status === "ambiguous") {
     // CUB2: recuento y criterio cerrados (sin textos ni ids). Mismo argumento que el localizador, para que el detalle
     // describa exactamente la decisión tomada. Si no se puede describir, queda el estado solo.
     const ambiguity = describePublicAuditV2RejectAmbiguity(nodes, viewport);
-    return ambiguity === null ? { status: "control_ambiguous" } : { status: "control_ambiguous", ambiguity };
+    const result: PublicAuditV2AfterReject = ambiguity === null
+      ? { status: "control_ambiguous" }
+      : { status: "control_ambiguous", ambiguity };
+    return blocked ? withEquivalentOption(result) : result;
   }
 
-  const remainingMs = deadline - performance.now();
-  if (remainingMs <= 0 || signal.aborted) return { status: "reading_failed" };
-
-  // El vigilante se crea antes del clic para contar las peticiones que el clic dispara. La página se da por cargada
-  // justo después de un clic aplicado, porque un banner puede cerrarse sin navegar y `load` no llegaría.
-  const watch = new PageLoadWatch({
-    budgetMs: remainingMs,
-    quietWindowMs: DEFAULT_QUIET_WINDOW_MS,
-    quietMaxWaitMs: DEFAULT_QUIET_MAX_WAIT_MS,
-    signal,
-  });
-  watch.attach(page);
-  try {
-    // Limitación: el índice es el tamaño del tracker antes del clic. Si una petición anterior se retira después
-    // (bloqueo tardío), el corte puede desplazarse una posición.
-    const clickIndex = context.tracker.entries().length;
+  if (deadline - performance.now() <= 0 || signal.aborted) return { status: "reading_failed" };
+  // El texto se lee antes del clic: después el aviso suele haberse cerrado.
+  const label = location.status === "found"
+    ? nodes[location.nodeIndex]?.text ?? ""
+    : await frameControl!.label?.().catch(() => "") ?? "";
+  const read = await clickAndRead(async () => {
     const action = location.status === "found" ? await clickControl(REJECT_INTENT, location) : await frameControl!.click(signal);
-    if (action.status === "not_applied") {
-      writeDiagnostic(stepDiagnostic("click_not_applied", action.causeCode, nodes));
-      return { status: "click_not_applied", causeCode: action.causeCode };
-    }
-    if (action.status === "uncertain") {
-      writeDiagnostic(stepDiagnostic("click_uncertain", action.causeCode, nodes));
-      return { status: "click_uncertain", causeCode: action.causeCode };
-    }
-
-    if (secondLayer && location.status === "found") {
+    if (action.status === "applied" && secondLayer && location.status === "found") {
       const clicked = nodes[location.nodeIndex];
       writeDiagnostic({
         type: "public_audit_v2_reject_step",
@@ -320,17 +360,65 @@ async function rejectAndRead(
         expression: clicked === undefined ? null : rejectExpressionOf(clicked),
       });
     }
+    return action;
+  });
+  if (read.status !== "applied") return read;
+  const mechanism = location.status !== "found" ? "frame" : secondLayer ? "second_layer" : "first_layer";
+  return withCookielessAfterReject(context, await withClickEvidence(read, label, mechanism));
 
-    watch.markLoaded();
-    const loadOutcome = await watch.waitForLoad();
-    if (loadOutcome !== "loaded") return { status: "reading_failed" };
-    const quiet = await watch.waitForQuiet();
-    return await withCookielessAfterReject(context, await readAfterClick(context, watch, quiet, clickIndex, now));
-  } catch {
-    // Parada de la observación durante la espera o lectura: el clic pudo ocurrir, pero no hay lectura válida.
-    return { status: "reading_failed" };
-  } finally {
-    watch.dispose();
+  /** Anota en una lectura aplicada qué se pulsó y qué CMP hay; si la API falla, el CMP queda sin reconocer. */
+  async function withClickEvidence(
+    read: PublicAuditV2AfterReject, text: string, mechanism: PublicAuditV2ClickEvidence["mechanism"],
+  ): Promise<PublicAuditV2AfterReject> {
+    if (read.status !== "applied") return read;
+    let cmp: PublicAuditV2ClickEvidence["cmp"] = null;
+    try {
+      const name: unknown = await page.evaluate(readCmpName);
+      if (name === "cookiebot" || name === "cookieyes" || name === "onetrust") cmp = name;
+    } catch {
+      cmp = null;
+    }
+    const label = text.replace(/\s+/gu, " ").trim().slice(0, 128).trim();
+    return { ...read, clicked: { label: label === "" ? null : label, mechanism, cmp } };
+  }
+
+  /** Un clic y la lectura posterior de cookies, almacenamiento y terceros. */
+  async function clickAndRead(click: () => Promise<PublicAuditConsentControlActionResultV1>): Promise<PublicAuditV2AfterReject> {
+    const remainingMs = deadline - performance.now();
+    if (remainingMs <= 0 || signal.aborted) return { status: "reading_failed" };
+    // El vigilante se crea antes del clic para contar las peticiones que el clic dispara. La página se da por cargada
+    // justo después de un clic aplicado, porque un banner puede cerrarse sin navegar y `load` no llegaría.
+    const watch = new PageLoadWatch({
+      budgetMs: remainingMs,
+      quietWindowMs: DEFAULT_QUIET_WINDOW_MS,
+      quietMaxWaitMs: DEFAULT_QUIET_MAX_WAIT_MS,
+      signal,
+    });
+    watch.attach(page);
+    try {
+      // Limitación: el índice es el tamaño del tracker antes del clic. Si una petición anterior se retira después
+      // (bloqueo tardío), el corte puede desplazarse una posición.
+      const clickIndex = context.tracker.entries().length;
+      const action = await click();
+      if (action.status === "not_applied") {
+        writeDiagnostic(stepDiagnostic("click_not_applied", action.causeCode, nodes));
+        return { status: "click_not_applied", causeCode: action.causeCode };
+      }
+      if (action.status === "uncertain") {
+        writeDiagnostic(stepDiagnostic("click_uncertain", action.causeCode, nodes));
+        return { status: "click_uncertain", causeCode: action.causeCode };
+      }
+      watch.markLoaded();
+      const loadOutcome = await watch.waitForLoad();
+      if (loadOutcome !== "loaded") return { status: "reading_failed" };
+      const quiet = await watch.waitForQuiet();
+      return await readAfterClick(context, watch, quiet, clickIndex, now);
+    } catch {
+      // Parada de la observación durante la espera o lectura: el clic pudo ocurrir, pero no hay lectura válida.
+      return { status: "reading_failed" };
+    } finally {
+      watch.dispose();
+    }
   }
 }
 

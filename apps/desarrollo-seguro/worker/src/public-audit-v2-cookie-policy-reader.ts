@@ -6,6 +6,7 @@
  * con la página y no conserva el texto de la política. La obtención (CP2) y los motivos de no lectura asociados
  * a red (no encontrada, inaccesible) no pertenecen a este módulo.
  */
+import { policyStatesButtonExcludesAll } from "./public-audit-v2-consent-equivalent-option.js";
 import { collectPolicyDeclarations } from "./public-audit-v2-cookie-policy-declarations.js";
 import type { CookiePolicyDeclaration, StatedPurposeDeclaration } from "./public-audit-v2-cookie-policy-declaration.js";
 import { statedPurposeOfLabel } from "./public-audit-v2-cookie-policy-categories.js";
@@ -24,12 +25,14 @@ export type CookiePolicyReading =
       /** Número de nombres distintos declarados. */
       readonly declaredCount: number;
       readonly textSha256: string;
+      /** Solo si se dio un rótulo: la política dice que ese botón excluye todo lo no necesario. */
+      readonly statesButtonExcludesAll?: boolean;
       /** Finalidades técnicas o de preferencias que el sitio declara por nombre. No se verifican ni eximen. */
       readonly statedPurposes?: readonly StatedPurposeDeclaration[];
     }
   | { readonly status: "not_read"; readonly reason: CookiePolicyNotReadReason };
 
-export function readCookiePolicy(markup: string): CookiePolicyReading {
+export function readCookiePolicy(markup: string, buttonLabel?: string): CookiePolicyReading {
   if (Buffer.byteLength(markup, "utf8") > MAX_COOKIE_POLICY_BYTES) {
     return { status: "not_read", reason: "too_large" };
   }
@@ -56,6 +59,8 @@ export function readCookiePolicy(markup: string): CookiePolicyReading {
     declarations,
     declaredCount: new Set(declarations.map((declaration) => declaration.name)).size,
     textSha256: sha256OfPolicyText(document.normalizedText),
+    ...(buttonLabel === undefined
+      ? {} : { statesButtonExcludesAll: policyStatesButtonExcludesAll(document.normalizedText, buttonLabel) }),
     ...(statedPurposes.length === 0 ? {} : { statedPurposes }),
   };
 }

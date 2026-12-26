@@ -116,7 +116,7 @@ describe("distintivo de estado con nota provisional (informe real talentoyperson
 
   it("un informe completo con nota provisional no dice solo «Completo»", () => {
     render(<PublicAuditReportView report={reportWithScoreV3({ score: 50, provisional: true })} />);
-    expect(screen.getByText("Completo, nota provisional")).toBeInTheDocument();
+    expect(screen.getByText("Observación completa; nota provisional")).toBeInTheDocument();
     expect(screen.queryByText("Completo")).not.toBeInTheDocument();
   });
 
