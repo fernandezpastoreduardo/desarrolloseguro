@@ -1,6 +1,6 @@
 # V2: rediseño del informe público (resumen y vistas por tema)
 
-Estado: **en implementación** (2026-12-26): RD-1, RD-2, RD-3, RD-4 y RD-7 hechas. Lámina aprobada: «informe V2 en móvil» del 2026-12-26 (no está en el repositorio). Donde esta spec y la lámina difieren, manda esta spec: la lámina es anterior a las decisiones de §1 y algunos de sus textos no respetan literales vigentes (§7).
+Estado: **en implementación** (2026-12-26): RD-1, RD-2, RD-3, RD-4, RD-5, RD-7 y RD-15 (apagada) hechas. Lámina aprobada: «informe V2 en móvil» del 2026-12-26 (no está en el repositorio). Donde esta spec y la lámina difieren, manda esta spec: la lámina es anterior a las decisiones de §1 y algunos de sus textos no respetan literales vigentes (§7).
 
 ## 1. Decisiones del usuario (2026-12-26)
 
@@ -122,6 +122,7 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 - **Aceptación:** criterios de §3; el bloque sale del resumen y está íntegro en la vista; una sola petición de informe al navegar.
 - **Pruebas:** `public-audit-v2-routes.spec`, e2e nuevo de navegación (atrás, recarga, foco, slug inválido).
 
+- **Hecho:** la vista reutiliza los bloques actuales en tres pasos numerados (sin reescribir sus textos). Pendientes de cookies: códigos `tracking_*` (salvo los de peticiones), `analytics_*`, `consent_*`, `no_notice_*` y las pistas de almacenamiento y de señales de consentimiento. La vista va en la URL (`audit-view`), sin guardar nada en el navegador.
 - **Pendientes y pistas (R17):** cada unidad de vista (RD-5, RD-6, RD-10 y las demás que tengan) se lleva los de su tema, con su rótulo y literales actuales, sin presentarlos como acreditados; `pending-findings-*` los filtra por tema. Uno sin vista propia se queda en el resumen.
 
 ### RD-6. «Con quién se conecta»

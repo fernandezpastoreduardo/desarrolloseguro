@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { PublicAuditReportBrowserStateSection } from "./public-audit-report-browser-state-section.js";
 import { PublicAuditReportView } from "./public-audit-report.js";
 import { publicAuditReportFixture, publicAuditReportV2Fixture } from "./public-audit-report-test-fixture.js";
+import { showReportView } from "../test-support/report-view-url.js";
 
 describe("PublicAuditReportBrowserStateSection", () => {
   afterEach(cleanup);
@@ -106,9 +107,10 @@ describe("PublicAuditReportBrowserStateSection", () => {
 });
 
 describe("PublicAuditReportView browser state integration", () => {
-  afterEach(cleanup);
+  afterEach(() => { cleanup(); showReportView("summary"); });
 
-  it("adds the section to the body only for reports with browser evidence", () => {
+  it("adds the section to the cookies view only for reports with browser evidence", () => {
+    showReportView("cookies");
     const { unmount } = render(<PublicAuditReportView report={publicAuditReportV2Fixture("browser-state")} />);
     expect(screen.getByRole("heading", { name: "Qué guarda tu navegador y con quién se conecta" })).toBeInTheDocument();
     unmount();
@@ -125,6 +127,7 @@ describe("PublicAuditReportView browser state integration", () => {
   });
 
   it("keeps reports without browser evidence unchanged", () => {
+    showReportView("cookies");
     render(<PublicAuditReportView report={publicAuditReportFixture()} />);
     expect(screen.queryByRole("heading", { name: "Qué guarda tu navegador y con quién se conecta" })).not.toBeInTheDocument();
   });

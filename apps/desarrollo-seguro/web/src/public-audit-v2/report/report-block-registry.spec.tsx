@@ -36,7 +36,7 @@ describe("registro de bloques del informe", () => {
   it("omite medición y estado del navegador cuando el informe no los trae", () => {
     const v1 = parsePublicAuditReportResponse(publicAuditReportFixture());
     const selected = REPORT_BLOCKS.filter((block) => block.render(v1) !== null).map(({ id }) => id);
-    expect(selected).toEqual(["timeline", "consent", "data", "findings", "sources", "coverage"]);
+    expect(selected).toEqual(["view-list", "timeline", "consent", "data", "findings", "sources", "coverage"]);
   });
 
   it("incluye mediciones y estado del navegador en un informe V2 con evidencia", () => {

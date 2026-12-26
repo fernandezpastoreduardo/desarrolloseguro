@@ -116,6 +116,12 @@ cuando el fallo impide concluir y el literal de la causa no la incluye ya, y «D
 «Reintentar» pide un análisis nuevo del mismo dominio y abre su seguimiento; nunca se reintenta solo. Especificación:
 `agentic-guidelines/desarrollo-seguro/public-audit-v2-failure-categories.md`, sección 9.
 
+## Vistas por tema
+
+La página del informe es un resumen; en «Ver con detalle» se abre cada tema en su propia vista, con la misma dirección más `audit-view=<tema>`. «Atrás» y recargar funcionan y no se vuelve a pedir el informe. **Cookies y aviso** (`cookies`) recorre en pasos lo observado al entrar, el aviso y lo observado tras rechazar, con las opciones de interés legítimo y los pendientes de ese tema.
+
+Si la web declara qué datos recoge, el resumen lo destaca como Transparencia tras los hallazgos jurídicos (hoy el motor no publica ese dato y no se ve nada).
+
 ## Lo que se ve arriba
 
 Bajo la nota y los hallazgos jurídicos, «Lo que debes saber» da una tarjeta corta por hecho, hasta un total de cuatro contando los jurídicos (que salen todos aunque lo superen y tienen su propia tarjeta). Orden: pagar o usar otro botón para rechazar; que no se exigía aviso; peticiones a terceros antes de elegir; más de 250 socios declarados; hallazgos técnicos (las cabeceras juntas, sin siglas); y el tiempo del contenido principal en móvil cuando se valora «Mala». El informe se dirige a quien visita: no trae consejos para el titular, salvo las dos frases «Qué hacer» de los literales aprobados. El contador «Comprobaciones sin medir» incluye las comprobaciones de la nota que no se pudieron hacer, y en «Notas por partes» se explica cuáles (salvo la frase que ya esté dicha bajo la nota).

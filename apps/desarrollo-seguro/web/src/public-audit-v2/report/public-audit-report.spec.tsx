@@ -6,6 +6,7 @@ import { getScoreReasonLabel } from "./public-audit-report-score-reason.js";
 import { ReportFindings } from "../test-support/report-findings.js";
 import { getCauseLabel } from "./public-audit-report-copy.js";
 import { publicAuditReportFixture, publicAuditReportV2Fixture } from "./public-audit-report-test-fixture.js";
+import { showReportView } from "../test-support/report-view-url.js";
 
 describe("PublicAuditReportView", () => {
   afterEach(cleanup);
@@ -19,8 +20,6 @@ describe("PublicAuditReportView", () => {
     expect(screen.getByText(/Intervalo observado: 10 dic 2026, 11:58 – 10 dic 2026, 12:00 UTC/u)).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Cronología de la auditoría" }).children).toHaveLength(7);
     expect(screen.getByText("Redirección observada: example.org → www.example.org (HTTP 301)")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Qué pasó antes y después de elegir" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "1. Antes de elegir" }).closest("li")).toHaveTextContent("Medido");
     expect(screen.getByRole("heading", { name: "Datos y destinatarios" })).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Datos y destinatarios" })).getAllByText("analytics.example.net").length).toBeGreaterThan(0);
     expect(screen.getByText("Otros hechos acreditados (1)")).toBeInTheDocument();
@@ -32,6 +31,15 @@ describe("PublicAuditReportView", () => {
     expect(screen.getByRole("link", { name: /enlace externo/u })).toHaveAttribute("rel", "noopener noreferrer");
     expect(screen.getByRole("heading", { name: "Qué pudimos comprobar y qué no" })).toBeInTheDocument();
     expect(screen.getByText(/No se realizaron envíos reales\./u)).toBeInTheDocument();
+    cleanup();
+
+    showReportView("cookies");
+    render(<PublicAuditReportView report={publicAuditReportFixture()} />);
+    expect(screen.getByRole("heading", { level: 1, name: "Cookies y aviso" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Qué pasó antes y después de elegir" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "1. Antes de elegir" }).closest("li")).toHaveTextContent("Medido");
+    expect(screen.getByRole("link", { name: "‹ example.org" })).toBeInTheDocument();
+    showReportView("summary");
   });
 
   it("never renders a score for an incomplete report with an essential gap", () => {
@@ -68,9 +76,8 @@ describe("PublicAuditReportView", () => {
 
   it("exposes semantic labels without an own section navigation", () => {
     render(<PublicAuditReportView report={publicAuditReportFixture()} />);
-    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
+    expect(screen.getByRole("navigation", { name: "Ver con detalle" }).querySelector("a[href^='#']")).toBeNull();
     expect(screen.getByRole("list", { name: "Cronología de la auditoría" }).children).toHaveLength(7);
-    expect(screen.getByRole("heading", { name: "Qué pasó antes y después de elegir" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Qué pudimos comprobar y qué no" })).toBeInTheDocument();
   });
 

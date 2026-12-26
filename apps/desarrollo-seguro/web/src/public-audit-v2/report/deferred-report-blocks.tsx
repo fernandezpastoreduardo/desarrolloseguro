@@ -1,18 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ReactElement } from "react";
 import type { PublicAuditReport } from "./report-block.js";
 import { ReportLayout } from "./report-layout.js";
 import { hasLegalLead } from "./has-legal-lead.js";
+import { useReportView } from "./views/use-report-view.js";
+import type { ReportViewId } from "./views/report-views.js";
 
 type BlocksModule = {
   renderLeadBlocks(report: PublicAuditReport): ReactElement[];
-  renderReportBlocks(report: PublicAuditReport): ReactElement[];
+  renderViewBlocks(report: PublicAuditReport, view: ReportViewId): ReactElement[];
 };
 const loadBlocksModule = (): Promise<BlocksModule> => import("./report-block-registry.js");
-
-/** Los `leading` primeros elementos van dentro del resumen; el resto, debajo. */
-type BlocksState = { elements: ReactElement[] | null; leading: number; shown: number; failed: boolean };
-const PENDING: BlocksState = { elements: null, leading: 0, shown: 0, failed: false };
 
 /** La presentación en pantalla llega algo después del segundo fotograma; este margen la deja atrás. */
 const PRESENTATION_MARGIN_MS = 100;
@@ -37,40 +35,48 @@ function afterNextPaint(task: () => void): () => void {
 /**
  * Veredicto primero y bloques después (lighthouse-laboratory.md): el paquete de los bloques se pide tras el primer
  * pintado y se revelan de uno en uno, en tareas separadas, para no bloquear el hilo principal. Los bloques se añaden
- * al final, así que nada de lo ya pintado se mueve.
+ * al final, así que nada de lo ya pintado se mueve. Una vez revelado el informe, cambiar de vista pinta de golpe: así
+ * «Atrás» encuentra el contenido y el navegador puede recuperar la posición.
  */
 export function DeferredReportBlocks({ report, load = loadBlocksModule }: { report: PublicAuditReport; load?: () => Promise<BlocksModule> }) {
-  const [state, setState] = useState(PENDING);
-  const { elements, leading, shown, failed } = state;
-  const busy = !failed && (elements === null || shown < elements.length);
+  const view = useReportView();
+  const [state, setState] = useState<{ module: BlocksModule | null; failed: boolean }>({ module: null, failed: false });
+  const [reveal, setReveal] = useState({ shown: 1, done: false });
+  const { module, failed } = state;
+  const elements = useMemo(() => module === null ? null : {
+    lead: view === "summary" ? module.renderLeadBlocks(report) : [],
+    blocks: module.renderViewBlocks(report, view),
+  }, [module, report, view]);
+  const total = elements === null ? 0 : elements.lead.length + elements.blocks.length;
+  const shown = reveal.done ? total : reveal.shown;
+  const busy = !failed && (elements === null || shown < total);
 
   useEffect(() => {
     let active = true;
-    setState(PENDING);
+    setState({ module: null, failed: false });
+    setReveal({ shown: 1, done: false });
     const cancel = afterNextPaint(() => {
       load()
-        .then(({ renderLeadBlocks, renderReportBlocks }) => {
-          if (!active) return;
-          const lead = renderLeadBlocks(report);
-          setState({ elements: [...lead, ...renderReportBlocks(report)], leading: lead.length, shown: 1, failed: false });
-        })
-        .catch(() => {
-          if (active) setState({ ...PENDING, failed: true });
-        });
+        .then((loaded) => { if (active) setState({ module: loaded, failed: false }); })
+        .catch(() => { if (active) setState({ module: null, failed: true }); });
     });
     return () => { active = false; cancel(); };
   }, [report, load]);
 
   useEffect(() => {
-    if (elements === null || shown >= elements.length) return undefined;
-    const timer = window.setTimeout(() => setState({ elements, leading, shown: shown + 1, failed: false }), 0);
+    if (elements === null || reveal.done) return undefined;
+    if (reveal.shown >= total) {
+      setReveal({ shown: total, done: true });
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setReveal({ shown: reveal.shown + 1, done: false }), 0);
     return () => window.clearTimeout(timer);
-  }, [elements, leading, shown]);
+  }, [elements, total, reveal]);
 
   return (
-    <ReportLayout report={report} busy={busy} lead={elements?.slice(0, Math.min(leading, shown))}
-      leadPending={elements === null && !failed && hasLegalLead(report)}>
-      {elements?.slice(leading, shown)}
+    <ReportLayout report={report} view={view} busy={busy} lead={elements?.lead.slice(0, shown)}
+      leadPending={view === "summary" && elements === null && !failed && hasLegalLead(report)}>
+      {elements?.blocks.slice(0, Math.max(0, shown - elements.lead.length))}
       {failed && (
         <div className="ds-audit-report__pending" role="alert">
           <p>No se pudo cargar el resto del informe.</p>
