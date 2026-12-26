@@ -7,7 +7,8 @@ export function KeyPointsBlock({ model }: { model: KeyPointsModel }) {
   return (
     <section className="ds-key-points" aria-labelledby="ds-key-points-title">
       <h3 id="ds-key-points-title" className="ds-key-points__title">{KEY_POINTS_COPY.heading}</h3>
-      {model.nothing !== null ? <p className="ds-key-points__nothing">{model.nothing}</p> : (
+      {model.nothing !== null && <p className="ds-key-points__nothing">{model.nothing}</p>}
+      {model.points.length > 0 && (
         <>
           <p className="ds-key-points__intro">{KEY_POINTS_COPY.intro}</p>
           <ol className="ds-key-points__list">

@@ -47,7 +47,8 @@ describe("Nota V3 en el veredicto (dictamen 16)", () => {
 
   it("V3 con tope 50 completa: literal D3 de 50 y sin «Provisional»", () => {
     render(<PublicAuditReportView report={reportWithScoreV3({ score: 50, appliedCap: 50 })} />);
-    expect(screen.getByText(scoreCapSentence(50))).toBeInTheDocument();
+    // El hallazgo del tope es una instalación previa: no se nombra un rechazo que no consta.
+    expect(screen.getByText(SCORE_V3_COPY.capSentence50Generic)).toBeInTheDocument();
     expect(screen.queryByText(SCORE_V3_COPY.provisionalLabel)).not.toBeInTheDocument();
   });
 
@@ -79,7 +80,8 @@ describe("Nota V3 en el veredicto (dictamen 16)", () => {
   it.each([["grave-cap", 50], ["critical-cap", 39]] as const)("V2 antiguo con tope «%s»: literal D3 de %i y no la frase anterior", (mode, cap) => {
     const { container } = render(<PublicAuditReportView report={publicAuditReportV2Fixture(mode)} />);
     const caps = screen.getByRole("group", { name: "Límites de nota por severidad acreditada" });
-    expect(within(caps).getByText(scoreCapSentence(cap))).toBeInTheDocument();
+    const sentence = cap === 50 ? SCORE_V3_COPY.capSentence50Generic : scoreCapSentence(cap);
+    expect(within(caps).getByText(sentence)).toBeInTheDocument();
     expect(caps.querySelectorAll("li").length).toBeGreaterThan(0);
     expect(container.textContent ?? "").not.toContain("Hay un incumplimiento legal acreditado, y eso limita");
     expect(screen.getByText(SCORE_V3_COPY.previousMethodologyText)).toBeInTheDocument();

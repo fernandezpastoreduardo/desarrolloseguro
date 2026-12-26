@@ -3,6 +3,9 @@
 // Lámina UI-0: .rep-head, .verdict, .counts
 .ds-verdict {
   margin-bottom: tk.$space-l * 0.625;
+}
+
+.ds-verdict__card {
   padding: tk.$space-l * 0.875;
   border: 1px solid var(--ds-border);
   border-radius: tk.$radius-card;
@@ -12,7 +15,24 @@
     padding: tk.$space-m + 2px;
     border-radius: tk.$radius-card-mobile;
   }
+}
 
+// Hallazgos jurídicos entre la nota y el resto del resumen.
+.ds-verdict__lead {
+  margin-bottom: tk.$space-l * 0.625;
+
+  // Mientras cargan, lo de debajo queda fuera de pantalla: nada visible se mueve al pintarlos.
+  &[data-pending] {
+    min-height: 100vh;
+  }
+}
+
+.ds-verdict__lead + .ds-verdict__card,
+.ds-verdict__card + .ds-verdict__card {
+  margin-top: tk.$space-l * 0.625;
+}
+
+.ds-verdict {
   &__eyebrow {
     margin: 0;
     color: var(--ds-text-muted);
@@ -37,6 +57,17 @@
     overflow-wrap: anywhere;
   }
 
+  &__scope {
+    display: flex;
+    gap: tk.$space-2xs;
+    margin: 0 0 tk.$space-xs;
+    padding: tk.$space-2xs tk.$space-xs;
+    border: 1px solid var(--ds-border);
+    border-radius: tk.$radius-control;
+    font-size: tk.$type-note;
+    font-weight: 600;
+  }
+
   &__dest {
     margin: 0;
     color: var(--ds-text-muted);
@@ -45,24 +76,43 @@
   }
 
   &__body {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: tk.$space-xl;
-    align-items: center;
-    margin-top: tk.$space-l;
+    margin-top: tk.$space-m;
 
     @media (max-width: tk.$breakpoint-mobile) {
-      grid-template-columns: 1fr;
-      gap: tk.$space-m;
+      margin-top: tk.$space-s;
     }
   }
 
-  &__text {
+  // Anillo compacto junto a la cifra; sin cifra, el motivo necesita todo el ancho.
+  &__figure {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: tk.$space-s;
+    margin-bottom: tk.$space-2xs;
+
+    &[data-ring="none"] {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+
+  // Si no caben juntos, el título baja: «Evaluación» nunca se parte.
+  &__headline {
+    flex: 1 1 10rem;
     min-width: 0;
 
     h2 {
       margin: tk.$space-3xs 0 tk.$space-2xs;
     }
+  }
+
+  &__missing {
+    font-weight: 600;
+  }
+
+  &__text {
+    min-width: 0;
 
     h3 {
       margin: tk.$space-xs 0 tk.$space-3xs;

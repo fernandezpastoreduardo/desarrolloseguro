@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { afterEach, describe, expect, it } from "vitest";
-import { PublicAuditReportFindingsSection } from "./public-audit-report-findings-section.js";
+import { ReportFindings } from "../test-support/report-findings.js";
 import { PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
 import { COOKIE_EVIDENCE_REF, OBSERVED_AT, legalPresentationReport } from "../test-support/legal-report-fixture.js";
 
@@ -9,7 +9,7 @@ describe("accredited legal finding presentation", () => {
   afterEach(cleanup);
 
   it("names the finding as an accredited legal breach once, without a doubled prefix", () => {
-    render(<PublicAuditReportFindingsSection report={legalPresentationReport()} />);
+    render(<ReportFindings report={legalPresentationReport()} />);
 
     const headings = screen.getAllByRole("heading", { level: 3, name: /Cookies de seguimiento antes de elegir/iu });
     expect(headings.map((heading) => heading.textContent)).toEqual([
@@ -19,7 +19,7 @@ describe("accredited legal finding presentation", () => {
   });
 
   it("shows the duty precept (art. 22.2), action route once, with the approved common legal block as the only legal text (AMT1)", () => {
-    const { container } = render(<PublicAuditReportFindingsSection report={legalPresentationReport()} />);
+    const { container } = render(<ReportFindings report={legalPresentationReport()} />);
 
     const legal = screen.getByRole("region", { name: "Hallazgos jurídicos acreditados según los criterios de DesarrolloSeguro" });
     expect(within(legal).getByText(/Conducta:/u).closest("p")).toHaveTextContent(
@@ -45,7 +45,7 @@ describe("accredited legal finding presentation", () => {
   });
 
   it("shows the common block once with observation date, methodology versions, legal evidence refs and the rectification route", () => {
-    render(<PublicAuditReportFindingsSection report={legalPresentationReport()} />);
+    render(<ReportFindings report={legalPresentationReport()} />);
     const legal = screen.getByRole("region", { name: "Normativa y procedimiento" });
     expect(within(legal).getByText("Fecha de observación").closest("div")).toHaveTextContent("10 dic 2026, 10:00 UTC");
     expect(within(legal).getByText("Versión de metodología").closest("div")).toHaveTextContent(
@@ -63,7 +63,7 @@ describe("accredited legal finding presentation", () => {
   });
 
   it("labels the audit completion date when the cited evidence has no observation date", () => {
-    render(<PublicAuditReportFindingsSection report={legalPresentationReport(null)} />);
+    render(<ReportFindings report={legalPresentationReport(null)} />);
     const legal = screen.getByRole("region", { name: "Normativa y procedimiento" });
     expect(within(legal).getByText("Fecha de observación").closest("div")).toHaveTextContent(
       "fecha de finalización de la auditoría; las evidencias citadas no tienen fecha de observación",
@@ -71,7 +71,7 @@ describe("accredited legal finding presentation", () => {
   });
 
   it("lists each legal finding with its own text only, without the common legal block", () => {
-    const { container } = render(<PublicAuditReportFindingsSection report={legalPresentationReport()} />);
+    const { container } = render(<ReportFindings report={legalPresentationReport()} />);
     const finding = screen.getByRole("heading", { level: 3, name: /cookies de seguimiento antes de elegir/iu }).closest("li")!;
     expect(within(finding).getByText(/instalación observada de cookies/u)).toBeInTheDocument();
     expect(within(finding).queryByText(/Calificación legal/u)).toBeNull();
@@ -81,12 +81,12 @@ describe("accredited legal finding presentation", () => {
   });
 
   it("keeps the wording contundent: a legal breach, never a signal or a risk", () => {
-    const { container } = render(<PublicAuditReportFindingsSection report={legalPresentationReport()} />);
+    const { container } = render(<ReportFindings report={legalPresentationReport()} />);
     expect(container.textContent).not.toMatch(/señal|riesgo/iu);
   });
 
   it("separates the internal severity from the legal qualification and never calls the breach grave", () => {
-    const { container } = render(<PublicAuditReportFindingsSection report={legalPresentationReport()} />);
+    const { container } = render(<ReportFindings report={legalPresentationReport()} />);
     const finding = screen.getByRole("heading", { level: 3, name: /cookies de seguimiento antes de elegir/iu }).closest("li")!;
     expect(within(finding).getByText("Severidad del informe (criterio interno)").closest("div")).toHaveTextContent("Grave");
     expect(container.textContent).not.toMatch(/gravedad/iu);
@@ -96,7 +96,7 @@ describe("accredited legal finding presentation", () => {
   });
 
   it("shows the observation date, the clean-profile conditions and the measured-fact disclaimer beside the finding", () => {
-    render(<PublicAuditReportFindingsSection report={legalPresentationReport()} />);
+    render(<ReportFindings report={legalPresentationReport()} />);
     const finding = screen.getByRole("heading", { level: 3, name: /cookies de seguimiento antes de elegir/iu }).closest("li")!;
     expect(within(finding).getByText(/Fecha de observación:/u).closest("p")).toHaveTextContent("UTC.");
     expect(within(finding).getByText(/Condiciones de medición:/u).closest("p")).toHaveTextContent(
@@ -109,7 +109,7 @@ describe("accredited legal finding presentation", () => {
   });
 
   it("says the observation date is unavailable instead of inventing one", () => {
-    render(<PublicAuditReportFindingsSection report={legalPresentationReport(null)} />);
+    render(<ReportFindings report={legalPresentationReport(null)} />);
     const finding = screen.getByRole("heading", { level: 3, name: /cookies de seguimiento antes de elegir/iu }).closest("li")!;
     expect(within(finding).getByText("Fecha de observación no disponible.")).toBeInTheDocument();
     expect(within(finding).queryByText(/Fecha de observación:/u)).not.toBeInTheDocument();
@@ -124,7 +124,7 @@ describe("accredited legal finding presentation", () => {
     const report = legalPresentationReport(OBSERVED_AT, {
       findingCode, phase: "rejected", conductCode: "tracker_storage_after_reject",
     });
-    render(<PublicAuditReportFindingsSection report={report} />);
+    render(<ReportFindings report={report} />);
     const finding = screen.getByRole("heading", { level: 3, name: title }).closest("li")!;
     expect(within(finding).getByText(explanation, { exact: false })).toBeInTheDocument();
     expect(within(finding).getByText("Fase").closest("div")).toHaveTextContent("Tras rechazar");
@@ -138,7 +138,7 @@ describe("accredited legal finding presentation", () => {
     const report = legalPresentationReport(OBSERVED_AT, {
       findingCode: "tracking_identifier_before_choice", phase: "before_consent", conductCode: "tracker_identifier_without_consent",
     });
-    render(<PublicAuditReportFindingsSection report={report} />);
+    render(<ReportFindings report={report} />);
     const finding = screen.getByRole("heading", {
       level: 3,
       name: "Hallazgo jurídico acreditado: acceso a identificadores de seguimiento sin consentimiento",
@@ -158,7 +158,7 @@ describe("accredited legal finding presentation", () => {
     const report = legalPresentationReport(OBSERVED_AT, {
       findingCode: "tracking_identifier_after_reject", phase: "rejected", conductCode: "tracker_identifier_after_reject",
     });
-    render(<PublicAuditReportFindingsSection report={report} />);
+    render(<ReportFindings report={report} />);
     const finding = screen.getByRole("heading", {
       level: 3,
       name: "Hallazgo jurídico acreditado: acceso a identificadores de seguimiento tras rechazar el consentimiento",
@@ -189,7 +189,7 @@ describe("accredited legal finding presentation", () => {
         ...base.evidence.slice(1),
       ],
     } as unknown as PublicAuditPublishedReportV2;
-    const { container } = render(<PublicAuditReportFindingsSection report={report} />);
+    const { container } = render(<ReportFindings report={report} />);
     const candidate = screen.getByRole("heading", {
       level: 3,
       name: "Transmisión de un posible identificador de seguimiento sin consentimiento previo",

@@ -1,5 +1,5 @@
 import type { PublicAuditReport } from "../report-block.js";
-import { getCauseLabel, getReportLimitationLabel, getLimitationScopeLabel, getStageLabel, getTimelineStateLabel } from "../public-audit-report-copy.js";
+import { getCauseLabel, getReportLimitationLabel, getLimitationScopeLabel, getPhaseLabel, getStageLabel, getTimelineStateLabel } from "../public-audit-report-copy.js";
 import type { ReportStateId } from "../../copy/report-state-copy.js";
 import { ASSISTED_ANALYSIS_NOT_AVAILABLE, isAssistedAnalysisSkipped } from "./stage-cause.js";
 
@@ -18,6 +18,8 @@ export type CoverageModel = {
   observedControlCount: number;
   essentialLabel: string;
   state: ReportStateId;
+  /** Todas las fases de la cronología completas: solo entonces se puede decir que ninguna quedó a medias. */
+  allStagesComplete: boolean;
   limitations: Array<{ key: string; label: string; scope: string | null }>;
 };
 
@@ -63,10 +65,15 @@ export function selectCoverage(report: PublicAuditReport): CoverageModel {
     observedControlCount: report.coverage.observedControlCount,
     essentialLabel: essential.label,
     state: essential.state,
+    allStagesComplete: report.timeline.every((stage) => stage.state === "complete"),
     limitations: [
       ...report.limitations.map((code, index) => {
         const scope = report.diagnostics.limitations.find((item) => item.code === code);
-        return { key: `${code}:${index}`, label: getReportLimitationLabel(report, code), scope: scope ? getLimitationScopeLabel(scope) : null };
+        // Aceptar y retirar se publica con alcance «toda la auditoría»: se nombran las dos fases, que es lo que falta.
+        const scopeLabel = code === "accept_withdraw_not_executed_in_version"
+          ? `${getPhaseLabel("accepted")} y ${getPhaseLabel("withdrawn")}`
+          : scope ? getLimitationScopeLabel(scope) : null;
+        return { key: `${code}:${index}`, label: getReportLimitationLabel(report, code), scope: scopeLabel };
       }),
       ...(report.timeline.some(isAssistedAnalysisSkipped)
         ? [{ key: ASSISTED_ANALYSIS_NOT_AVAILABLE, label: getCauseLabel(ASSISTED_ANALYSIS_NOT_AVAILABLE), scope: null }]
