@@ -233,6 +233,10 @@ export class PostgresScanStore implements ScanJobStore {
     return this.reportBadges.verifyReportBadge(input);
   }
 
+  async revokeReportBadgesByHostnames(input: { hostnames: string[]; at: Date }): Promise<number> {
+    return this.reportBadges.revokeReportBadgesByHostnames(input);
+  }
+
   async revokeReportBadge(input: { hostname: string; reportId: string; tokenHash: string; at: Date }): Promise<boolean> {
     return this.reportBadges.revokeReportBadge(input);
   }

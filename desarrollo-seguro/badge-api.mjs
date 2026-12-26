@@ -3,7 +3,7 @@ const API_PATH = "/api/desarrollo-seguro/v1/badges/verify";
 const STATUS_PATH = "/api/desarrollo-seguro/v1/domains";
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/u;
 const REPORT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
-export const AUTHORIZED_BADGE_HOSTNAMES = new Set(["grumphya.com", "www.grumphya.com"]);
+export const AUTHORIZED_BADGE_HOSTNAMES = new Set(["grumphya.com", "www.grumphya.com", "desarrolloseguro.org"]);
 const REQUEST_TIMEOUT_MS = 10_000;
 
 export async function verifyReportBadge(input, fetchImpl = fetch, timeoutMs = REQUEST_TIMEOUT_MS) {

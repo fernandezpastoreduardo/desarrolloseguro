@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { issueReportBadge } from "./issue-report-badge.mjs";
+import { revokeDomainReportBadges } from "./revoke-domain-report-badges.mjs";
 
 const reportId = "8d140e17-68d6-489a-b451-7e87408187ae";
 const issuerToken = "private-issuer-token-that-is-at-least-32-characters";
@@ -16,7 +17,6 @@ const result = await issueReportBadge(reportId, issuerToken, async (url, options
       reportId,
       token: publicToken,
       verifyUrl: `https://desarrolloseguro.org/desarrollo-seguro/verificar.html#token=${publicToken}&hostname=grumphya.com&reportId=${reportId}`,
-      expiresAt: "2026-12-11T12:00:00.000Z",
     }),
   };
 });
@@ -39,7 +39,6 @@ const dsBadge = await issueReportBadge(reportId, issuerToken, async (_url, optio
       reportId,
       token: publicToken,
       verifyUrl: `https://desarrolloseguro.org/desarrollo-seguro/verificar.html#token=${publicToken}&hostname=desarrolloseguro.org&reportId=${reportId}`,
-      expiresAt: "2026-12-11T12:00:00.000Z",
     }),
   };
 }, "desarrolloseguro.org");
@@ -65,6 +64,23 @@ await assert.rejects(
     json: async () => ({ ...result, hostname: "attacker.example" }),
   })),
   { message: "invalid_report_badge_issue_response" },
+);
+
+let revocationRequest;
+assert.deepEqual(await revokeDomainReportBadges("grumphya.com", issuerToken, async (url, options) => {
+  revocationRequest = { url, options };
+  return { ok: true, json: async () => ({ revoked: 2 }) };
+}), { revoked: 2 });
+assert.equal(revocationRequest.url, "https://desarrolloseguro.org/api/desarrollo-seguro/v1/badges/domain-revocation");
+assert.equal(revocationRequest.options.headers.Authorization, `Bearer ${issuerToken}`);
+assert.equal(revocationRequest.options.body, JSON.stringify({ hostname: "grumphya.com" }));
+await assert.rejects(
+  revokeDomainReportBadges("attacker.example", issuerToken, async () => { throw new Error("fetch_must_not_run"); }),
+  { message: "invalid_report_badge_revocation_input" },
+);
+await assert.rejects(
+  revokeDomainReportBadges("grumphya.com", issuerToken, async () => ({ ok: false, status: 429 })),
+  { message: "report_badge_revocation_failed_429" },
 );
 
 process.stdout.write("Report badge issuer policy passed.\n");
