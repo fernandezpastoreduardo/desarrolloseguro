@@ -40,7 +40,8 @@ export function parsePublicAuditV2JobSnapshot(input: unknown, hostname: string, 
   const reportId = input.reportId === null ? null : id(input.reportId);
   const errorCode = input.errorCode === null ? null : oneOf(ERROR_CODES, input.errorCode) ? input.errorCode : fail();
   const terminal = state === "complete" || state === "incomplete" || state === "failed";
-  if ((state === "complete" || state === "incomplete") !== (reportId !== null)) fail();
+  // Un trabajo terminal sin informe es un informe retirado por la retención (migración 106: ON DELETE SET NULL).
+  if (reportId !== null && state !== "complete" && state !== "incomplete") fail();
   const failureCategory = input.failureCategory === null ? null : isPublicAuditV2FailureCategory(input.failureCategory) ? input.failureCategory : fail();
   if ((state === "failed") !== (errorCode !== null)) fail();
   if (failureCategory !== null && state !== "failed") fail();
