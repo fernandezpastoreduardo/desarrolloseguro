@@ -432,3 +432,16 @@ No se ha cambiado ningún literal publicado.
 - **Custodia de evidencias.** Un informe citado por el registro de custodia o por sus eventos se conserva sin plazo. La política de privacidad no lo dice: afirma que los informes se eliminan tras superar 90 días. Pregunta: ¿qué plazo debe tener esa conservación y cómo se informa de ella?
 - **Copias de la base de datos.** Las copias cifradas se conservan 30 días y la política de privacidad no las menciona. Pregunta: ¿debe mencionarlas, junto con su plazo?
 - **Enlace «privado» o «público».** Las condiciones de uso (`desarrollo-seguro/condiciones-de-uso.html`) dicen «un enlace privado»; la política de privacidad (`desarrollo-seguro/politica-de-privacidad.html`) dice «el enlace público» y que los informes son públicos. Pregunta: ¿cuál es el literal correcto?
+
+## Informes reales (INFORME6, 2026-12-26)
+
+Provisionales, sin comprobar.
+
+| Id | Cuándo | Literal |
+|---|---|---|
+| INF6-1 | Tope 50 cuando tras rechazar solo consta presencia (adapta el dictamen 44, 2) | La evaluación global está limitada a un máximo de 50 sobre 100 por un hallazgo jurídico acreditado: después de seleccionar «Rechazar», se observaron tecnologías de seguimiento que seguían presentes en el navegador. El límite se refiere al resultado de esta evaluación y no constituye una resolución sancionadora. |
+| INF6-2 | Dos hechos cuando tras rechazar solo consta presencia (adapta el dictamen 44, 1) | Se han observado dos hechos diferenciados: determinadas tecnologías se instalaron o transmitieron antes de la elección y seguían presentes en el navegador después de seleccionar «Rechazar». La metodología evalúa ambos hechos por separado. |
+| INF6-3 | Fuentes, «Revisión» y «Licencia» (`web/src/public-audit-v2/copy/sources-copy.ts`) | DOUE L 119, 4 de mayo de 2016 · Texto consolidado; consolidación de carácter informativo · Texto consolidado; última actualización publicada el 23 de enero de 2025; consolidación de carácter informativo · Guía actualizada en mayo de 2024 · El editor no la indica |
+
+- INF6-4: en los literales de los dictámenes 39, 44 y 52 que dicen «Rechazar», el informe escribe entre las comillas el
+  texto del botón que se pulsó (por ejemplo «Rechazar no esenciales»). ¿Se aprueba esa sustitución?

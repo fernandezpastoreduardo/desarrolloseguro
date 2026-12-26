@@ -6,6 +6,7 @@ import {
   PUBLIC_AUDIT_AFTER_REJECT_UNCONFIRMED_PURPOSE_TEXT_V1,
   PUBLIC_AUDIT_BROWSER_MEASUREMENT_CONDITIONS_V1,
 } from "../../legal-texts/approved-legal-texts.js";
+import { quoteRejectButton } from "./after-reject-wording.js";
 import { selectNoticeState } from "./notice-state.js";
 import type { PublicAuditReport } from "../report-block.js";
 import type { ReportFinding } from "./findings-shared.js";
@@ -42,5 +43,5 @@ export function measurementConditions(report: PublicAuditReport, finding: Report
     // «No se interactuó con el aviso» presupone que lo hay: solo se conserva si se vio (SA-4, provisional).
     return selectNoticeState(report) === "visible" ? PUBLIC_AUDIT_BROWSER_MEASUREMENT_CONDITIONS_V1 : PASSIVE_CONDITIONS_WITHOUT_NOTICE;
   }
-  return `${PUBLIC_AUDIT_AFTER_REJECT_MEASUREMENT_PREFIX_V1} ${afterRejectText(report, finding)}`;
+  return quoteRejectButton(`${PUBLIC_AUDIT_AFTER_REJECT_MEASUREMENT_PREFIX_V1} ${afterRejectText(report, finding)}`, report);
 }

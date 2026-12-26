@@ -2,6 +2,7 @@ import { TRACKING_BEFORE_CHOICE_BY_NOTICE, KEY_POINT_BY_FINDING_CODE, FALLBACK_T
 import type { KeyPointText } from "../../copy/key-points-copy.js";
 import { TRANSPARENCY_COPY, TRANSPARENCY_SIGNAL_TEXTS } from "../../copy/transparency-copy.js";
 import type { PublicAuditReport } from "../report-block.js";
+import { quoteRejectButton } from "./after-reject-wording.js";
 import { rejectRequiresPayment, selectNoticeState } from "./notice-state.js";
 import { getFindingTitle } from "./findings-shared.js";
 
@@ -101,7 +102,10 @@ function pointOf(finding: Finding, report: PublicAuditReport): KeyPoint {
 
 function textOf(finding: Finding, report: PublicAuditReport): KeyPointText | undefined {
   if (finding.findingCode === "tracking_storage_before_choice") return TRACKING_BEFORE_CHOICE_BY_NOTICE[selectNoticeState(report)];
-  if (finding.findingCode === "tracking_storage_persists_after_reject") return PERSISTS_AFTER_REJECT(storageNoun(finding, report));
+  if (finding.findingCode === "tracking_storage_persists_after_reject") {
+    const point = PERSISTS_AFTER_REJECT(storageNoun(finding, report));
+    return { ...point, happens: quoteRejectButton(point.happens, report) };
+  }
   return KEY_POINT_BY_FINDING_CODE[finding.findingCode];
 }
 

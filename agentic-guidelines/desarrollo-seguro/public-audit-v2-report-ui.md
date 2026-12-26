@@ -742,3 +742,16 @@ Criterios de aceptación: pruebas de presentador y vista (consentimiento y cabec
 - El sitio sirve `/favicon.ico`, derivado del logotipo actual (`favicon.svg`).
 - A 375 y 1280 px, `scrollWidth === innerWidth`.
 - No cambian textos, motor ni puntuación.
+
+## Informes reales del 2026-12-26 (INFORME6)
+
+Solo presentación; no cambia notas ni el informe guardado.
+
+- «Normativa y procedimiento» se pinta si hay un hallazgo jurídico acreditado, con o sin `legalConsequences`.
+- Tope 39: se muestra el literal del dictamen 40 B3 (`CAP_TEXT_39`) y, debajo, el texto de criterio del dictamen 44, 3.
+- El botón de rechazo se nombra con el texto de `consentClicks` cuando todas las cargas registran el mismo; sin él,
+  «Rechazar» (`report/blocks/after-reject-wording.ts`).
+- El tope 50 y la nota de los dos hechos solo dicen «instalándose o transmitiéndose» después del rechazo cuando hay un
+  hallazgo que acredita instalación (`tracking_storage_appears_after_reject`) o transmisión
+  (`tracking_identifier_after_reject`). Con `tracking_storage_persists_after_reject` solo, dicen que seguían presentes.
+- Fuentes: los metadatos de revisión y licencia en inglés se muestran en español; un valor no previsto, tal como viene.
