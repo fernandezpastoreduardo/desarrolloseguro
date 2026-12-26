@@ -101,7 +101,7 @@ Las rutas `badges` comparten el límite de la API pública: 60 peticiones por mi
 
 ## Pasos manuales al desplegar la vigencia sin caducidad
 
-La migración `114_report_badge_without_expiry` la aplica el despliegue. Ningún paso de esta lista es automático:
+La migración `113_report_badge_without_expiry` la aplica el despliegue. Ningún paso de esta lista es automático:
 
 1. Antes de desplegar, revoca los sellos ya emitidos que no quieras que vuelvan a verse. Los sellos no revocados que habían superado sus 30 días vuelven a ser válidos en cuanto la certificación esté activa y fresca. Si no tienes el token o el `reportId`, no puedes revocarlos antes: revoca el dominio entero nada más desplegar (ver [Revocación](#revocación)) y emite un sello nuevo.
 2. Después de desplegar, carga cada sitio con sello y comprueba que la insignia aparece.

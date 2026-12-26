@@ -38,7 +38,7 @@ describePostgres.sequential("badge revocations reapplied after a restore Postgre
     await admin.end();
   });
 
-  /** Sello emitido hace `daysAgo` días, sin caducidad (migración 114). */
+  /** Sello emitido hace `daysAgo` días, sin caducidad (migración 113). */
   async function seedBadge(client: PoolClient, tokenHash: string, hostname: string, daysAgo: number): Promise<void> {
     await client.query(
       `INSERT INTO public.ds_domains(hostname, enrollment, profile_version)

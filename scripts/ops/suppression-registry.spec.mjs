@@ -170,3 +170,11 @@ test("el instalador crea el registro vacío con modo 0600 y la copia diaria lo s
     fixture.cleanup();
   }
 });
+
+test("los guiones que se ejecutan directamente tienen permiso de ejecución", () => {
+  const invoked = new Set(["ds-backup-run.sh", "db-backup-restore.sh"].flatMap((caller) =>
+    [...readFileSync(join(here, caller), "utf8").matchAll(/"\$HERE\/([a-z-]+\.sh)"/gu)].map((m) => m[1])
+      .filter((name) => !name.startsWith("lib-"))));
+  assert.ok(invoked.has("suppression-registry.sh"));
+  for (const name of invoked) assert.ok(statSync(join(here, name)).mode & 0o100, `${name} no es ejecutable`);
+});
