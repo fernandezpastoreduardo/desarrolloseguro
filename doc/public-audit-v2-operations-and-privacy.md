@@ -233,5 +233,6 @@ calcula número, así que el aviso aparece sin cifra de nota.
 Con `DS_PUBLIC_AUDIT_V2_PRIVATE_REVIEW_ENABLED=true` (y la lectura V2 encendida), debajo del último informe V2 de
 `grumphya.com` aparece el día de la última revisión interna y un resultado global («Sin incidencias en lo revisado» o
 «Hay aspectos a mejorar»), con la aclaración «Resultado aportado por la empresa analizada. No constituye una verificación externa ni modifica la nota de este informe.» No se publica ningún área,
-criterio ni detalle. Si la última ejecución no tiene un resultado completo de menos de 24 horas, no aparece nada.
+criterio ni detalle. El resumen no caduca: se muestra con la fecha de la comprobación, por antigua que sea. Si la última
+ejecución no tiene un resultado completo, no aparece nada.
 Ningún otro dominio ni informe anterior lo muestra. El informe antiguo (V1) no cambia.

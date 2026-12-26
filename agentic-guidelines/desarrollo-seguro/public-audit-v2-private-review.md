@@ -33,13 +33,16 @@ type PrivateReviewPublicV2 = {
 
 | Entrada | Respuesta |
 |---|---|
-| Proyección `complete`, de menos de 24 h, sin ningún `fail` y con al menos un `pass` | `sin_incidencias` |
-| Proyección `complete`, de menos de 24 h, con algún `fail` | `con_aspectos_a_mejorar` |
-| `review`, caducada, fechada en el futuro (más de 5 min), sin ningún `pass` ni `fail`, o ausente | 404 |
+| Proyección `complete` de cualquier antigüedad, sin ningún `fail` y con al menos un `pass` | `sin_incidencias` |
+| Proyección `complete` de cualquier antigüedad, con algún `fail` | `con_aspectos_a_mejorar` |
+| `review`, fechada en el futuro (más de 5 min), sin ningún `pass` ni `fail`, o ausente | 404 |
 | El informe pedido no es el último V2 de `grumphya.com` | 404 |
 | Error de lectura o proyección mal formada | 503 y aviso en el log del servidor, sin contenido |
 
-No existe un valor «sin resultado»: cuando no hay resultado vigente no se publica nada.
+No existe un valor «sin resultado»: sin resultado no se publica nada.
+
+**Sin caducidad** (decisión del usuario, 2026-12-26; sustituye al límite previo de 24 h): el resumen se muestra por
+antigua que sea la comprobación, siempre con su fecha. Sigue valiendo solo la última ejecución V1.
 
 ## Bandera
 
@@ -66,7 +69,7 @@ Los textos están en [`textos-a-comprobar-por-el-abogado.md`](textos-a-comprobar
 1. La respuesta tiene exactamente las tres claves; la web rechaza cualquier otra.
 2. Uno o catorce `fail` producen la misma respuesta.
 3. Otros dominios e informes que no son el último: 404, y la web ni siquiera pide el resumen de otros dominios.
-4. Sin resultado vigente: 404.
+4. Sin resultado: 404. La antigüedad no lo retira.
 5. Con la bandera apagada la ruta no existe.
 6. El informe guardado se sirve igual que antes.
 7. Pruebas solo con datos sintéticos.
