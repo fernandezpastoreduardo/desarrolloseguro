@@ -236,6 +236,8 @@ export type PublicAuditPublishedReportV2 = Omit<
   score: PublicAuditScoreV2 | PublicAuditPublishedSingleScoreV1;
   /** Opcional: dimensión Transparencia (peso cero). Ausente = bandera apagada o no medida. */
   transparencyMeasurement?: PublicAuditTransparencyMeasurementV1;
+  /** La carga de la portada agotó la espera (literal del dictamen 16, C4, en la cronología). */
+  pageLoadCauseCode?: "page_load_incomplete";
   /** Opcional: etapa de consentimiento (estado y motivo cerrados). Ausente en informes anteriores. */
   consentStage?: PublicAuditPublishedConsentStageV2;
   /** Opcional: aviso de consentimiento visible medido en las dos cargas iniciales. Ausente en informes anteriores o con la bandera apagada. */
@@ -304,7 +306,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       "evidence", "recipientObservationStatus", "dataFlows", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "consentNotice", "scoreV3", "scoreV4", "legalConsequences", "securityDimension", "visualEvidence", "transparencyMeasurement", "consentChoice", "consentClicks", "clarityBeforeChoice", "beforeChoiceConnections"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+    if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "consentNotice", "scoreV3", "scoreV4", "legalConsequences", "securityDimension", "visualEvidence", "transparencyMeasurement", "pageLoadCauseCode", "consentChoice", "consentClicks", "clarityBeforeChoice", "beforeChoiceConnections"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
         !PUBLIC_AUDIT_SUPPORTED_REPORT_RUBRIC_VERSIONS.includes(input.rubricVersion as PublicAuditSupportedReportRubricVersion) ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId ||
@@ -391,6 +393,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       ...optionalVisualRecognitionMeasurements(input),
       ...optionalTransparencyMeasurement(input),
       ...optionalSecurityDimension(input),
+      ...optionalPageLoadCause(input),
       ...optionalVisualEvidence(input, score),
       score,
     };
@@ -441,7 +444,7 @@ function parseReport(
       "evidence", "recipientObservationStatus", "dataFlows", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    const optionalKeys = ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "consentNotice", "scoreV3", "scoreV4", "legalConsequences", "securityDimension", "visualEvidence", "transparencyMeasurement", "consentChoice", "consentClicks", "clarityBeforeChoice", "beforeChoiceConnections"];
+    const optionalKeys = ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "visualRecognitionMeasurements", "consentStage", "consentNotice", "scoreV3", "scoreV4", "legalConsequences", "securityDimension", "visualEvidence", "transparencyMeasurement", "pageLoadCauseCode", "consentChoice", "consentClicks", "clarityBeforeChoice", "beforeChoiceConnections"];
     if (!hasExactKeys(input, v2Keys, optionalKeys)) {
       fields = [
         ...Object.keys(input).filter((key) => !v2Keys.includes(key) && !optionalKeys.includes(key)),
@@ -586,6 +589,7 @@ function parseReport(
       ...((step = "visual_recognition"), optionalVisualRecognitionMeasurements(input)),
       ...((step = "transparency"), optionalTransparencyMeasurement(input)),
       ...((step = "security_dimension"), optionalSecurityDimension(input)),
+      ...((step = "page_load_cause"), optionalPageLoadCause(input)),
       ...((step = "visual_evidence"), optionalVisualEvidence(input, score)),
       score,
     };
@@ -604,6 +608,13 @@ function optionalVisualEvidence(
   const appliedCap = isPlainRecord(score) && isPlainRecord(score.appliedCap) ? score.appliedCap : undefined;
   if (appliedCap?.reason !== "no_notice_non_exempt_cookies") invalid();
   return { visualEvidence: parsePublicAuditPublishedVisualEvidenceV1(input.visualEvidence) };
+}
+
+/** Causa de una portada cuya carga agotó la espera. No cambia nota, estado ni etapas; ausente en informes anteriores. */
+function optionalPageLoadCause(input: Record<string, unknown>): { pageLoadCauseCode?: "page_load_incomplete" } {
+  if (!Object.hasOwn(input, "pageLoadCauseCode")) return {};
+  if (input.pageLoadCauseCode !== "page_load_incomplete") invalid();
+  return { pageLoadCauseCode: "page_load_incomplete" };
 }
 
 function optionalSecurityDimension(

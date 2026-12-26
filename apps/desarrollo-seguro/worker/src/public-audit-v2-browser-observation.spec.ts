@@ -949,6 +949,17 @@ describe("observePublicAuditV2BeforeChoice page load completeness", () => {
     expect(result.cookies).toHaveLength(1);
   });
 
+  it("marks an incomplete load as timed out only when the wait ran out, never for an HTTP error", async () => {
+    const hanging = new FakeRequest("https://cdn.example.net/poll.js", "fetch");
+    const timedOut = await observe(createHarness({ onGoto: async (page) => { page.emit("request", hanging); } }),
+      { quietWindowMs: 10, quietMaxWaitMs: 50 });
+    expect(timedOut).toMatchObject({ pageLoad: "incomplete", loadTimedOut: true });
+    expect(await observe(createHarness({ loadEvent: false }), { timeoutMs: 200, quietWindowMs: 10 }))
+      .toMatchObject({ pageLoad: "incomplete", loadTimedOut: true });
+    expect(await observe(createHarness({ status: 503 }))).not.toHaveProperty("loadTimedOut");
+    expect(await observe(createHarness({}))).not.toHaveProperty("loadTimedOut");
+  });
+
   it("observes the load as incomplete when load does not arrive within timeoutMs but the document responded", async () => {
     const stuck = new FakeRequest("https://cdn.example.net/stuck.js", "script");
     const onDiagnostic = vi.fn();

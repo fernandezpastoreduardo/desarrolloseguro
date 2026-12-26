@@ -499,6 +499,11 @@ describe("public audit published report v2", () => {
     expect(parsePublicAuditStoredReportV2(withNotice, { run, causalRuleRefs: [RULE] })).toMatchObject({ consentNotice });
     expect(parsePublicAuditPublicReportV2(report)).not.toHaveProperty("consentNotice");
     expect(() => parsePublicAuditPublicReportV2({ ...structuredClone(report), consentNotice: { ...consentNotice, text: "x" } })).toThrow();
+    expect(parsePublicAuditPublicReportV2(report)).not.toHaveProperty("pageLoadCauseCode");
+    expect(parsePublicAuditPublicReportV2({ ...structuredClone(report), pageLoadCauseCode: "page_load_incomplete" }))
+      .toMatchObject({ pageLoadCauseCode: "page_load_incomplete" });
+    expect(() => parsePublicAuditPublicReportV2({ ...structuredClone(report), pageLoadCauseCode: "capture_timeout" })).toThrow();
+    expect(() => parsePublicAuditPublicReportV2({ ...structuredClone(report), pageLoadCauseCode: undefined })).toThrow();
   });
 
   it("F3-1: reads a stored report with a nine-key scoreV3 and one with dimensions in every parser", () => {

@@ -85,6 +85,7 @@ const OBSERVATION_OPTIONAL_KEYS = [
   "clarityEvidence",
   "egressUnverified",
   "transparency", "transparencyUnmeasured", "beforeChoiceConnections", "beforeChoiceStored",
+  "loadTimedOut",
 ] as const;
 const LI_OPTION_KEYS = ["semantics", "state"] as const;
 const COOKIELESS_KEYS = ["status", "completedProofs", "providers"] as const;
@@ -160,6 +161,10 @@ export function observationIssues(
   }
   if (Object.hasOwn(value, "egressUnverified") &&
       (value.egressUnverified !== true || status !== "observed" || pageLoad !== "incomplete")) {
+    issues.add("observation_shape_invalid");
+  }
+  if (Object.hasOwn(value, "loadTimedOut") &&
+      (value.loadTimedOut !== true || status !== "observed" || pageLoad !== "incomplete")) {
     issues.add("observation_shape_invalid");
   }
   checkPageLoad(status, pageLoad, pendingRequestCount, issues);

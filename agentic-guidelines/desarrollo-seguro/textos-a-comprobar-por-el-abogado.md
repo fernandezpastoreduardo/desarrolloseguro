@@ -604,3 +604,10 @@ Textos RS-1 a RS-15 en [`public-audit-v2-report-redesign.md`](public-audit-v2-re
 | RS-9 | Encabezado del consejo a quien visita | «Qué puedes hacer» | Publicable tras revisión (RD-7). |
 | RS-10 | Aviso con aceptar, pagar y «Configurar», sin hallazgo acreditado | «Además de aceptar o pagar, el aviso tenía la opción «Configurar». No comprobamos qué ocurre al usarla.» | Publicable tras revisión (RD-7). |
 | RS-15 | Hallazgo jurídico acreditado de seguimiento antes de elegir o tras rechazar; enlace a `https://sedeaepd.gob.es/` | «Puedes reclamar ante la Agencia Española de Protección de Datos (AEPD).» | Publicable tras revisión (RD-7, R13). |
+
+## Carga incompleta en la cronología (2026-12-26)
+
+| Id | Dónde | Texto | Estado |
+| --- | --- | --- | --- |
+| CI-1 | Cronología, fila de captura y causa `consent_page_load_incomplete` | No se pudo completar la observación de la carga de la página dentro del tiempo previsto para el análisis. | Literal del dictamen 16, C4, escrito para el motivo de consentimiento. Falta confirmar su uso en la fila de captura. |
+| CI-2 | Ídem, rótulo de estado de la fila de captura | Incompleta | Rótulo ya usado en la cronología; sustituye a «Completada» solo como texto. Decisión del usuario (2026-12-26). |

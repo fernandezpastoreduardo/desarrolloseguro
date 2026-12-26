@@ -48,7 +48,7 @@ const INPUT_KEYS = [
 const OPTIONAL_INPUT_KEYS = [
   "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements", "consentStage", "consentNotice", "consentChoice", "consentClicks", "nonExemptCookiesBeforeChoice", "afterRejectObserved",
   "installedBeforeChoiceWithheld", "noticeOrderDiscordantBefore", "clarityBeforeChoice", "beforeChoiceConnections",
-  "securityDimension", "visualAbsenceEvidence", "transparencyMeasurement",
+  "securityDimension", "visualAbsenceEvidence", "transparencyMeasurement", "pageLoadCauseCode",
 ];
 
 export type PublicAuditReportComposerV2Input = {
@@ -68,6 +68,8 @@ export type PublicAuditReportComposerV2Input = {
   performanceMeasurements?: PublicAuditPerformanceMeasurementV1[];
   /** Transparencia, peso cero: no entra en la nota ni en la evidencia. */
   transparencyMeasurement?: PublicAuditTransparencyMeasurementV1;
+  /** La carga de la portada agotó la espera. No interviene en la nota. */
+  pageLoadCauseCode?: "page_load_incomplete";
   /** Filas de la medición de accesibilidad (ACC1), una por perfil. Sin evidencia propia. Ausentes, el informe no cambia. */
   accessibilityMeasurements?: PublicAuditAccessibilityMeasurementV1[];
   /** Etapa de consentimiento publicable (T5c). Ausente con la bandera apagada: el informe no cambia. */
@@ -143,6 +145,7 @@ export function composePublicAuditReportV2(
       ...(input.transparencyMeasurement === undefined ? {} : { transparencyMeasurement: input.transparencyMeasurement }),
       ...(input.clarityBeforeChoice === undefined ? {} : { clarityBeforeChoice: input.clarityBeforeChoice }),
       ...(input.beforeChoiceConnections === undefined ? {} : { beforeChoiceConnections: input.beforeChoiceConnections }),
+      ...(input.pageLoadCauseCode === undefined ? {} : { pageLoadCauseCode: input.pageLoadCauseCode }),
     }, causalValidation, requestedUrl404Context);
     return { run: composition.run, report };
   } catch (error) {

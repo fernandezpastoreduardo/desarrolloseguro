@@ -233,6 +233,7 @@ export function createPublicAuditV2BrowserProcessor(options: PublicAuditV2Browse
         progress.emit("assembly", "started");
         const result = assembleIncompleteProcessorResultV2({
           measurement: assembled, capture, targetUrl: claim.targetUrl, captureCauseCode: browser.captureCauseCode, createId,
+          ...(browser.pageLoadCauseCode === undefined ? {} : { pageLoadCauseCode: browser.pageLoadCauseCode }),
           ...(browser.diagnostic === undefined ? {} : { browserDiagnostic: browser.diagnostic }),
           ...(rejectSearchLimitation === undefined ? {} : { rejectSearchLimitation }),
           // CUB2 C: solo con la bandera encendida y dos candidatos en el mismo gestor; en otro caso el informe no cambia.
@@ -536,6 +537,8 @@ type BrowserOutcome = {
   diagnostic?: PublicAuditV2BrowserDiagnostic;
   transparencyUnmeasured?: PublicAuditV2TransparencyUnmeasured[];
   progressCode: "completed" | "partial" | "failed";
+  /** La carga de la portada agotó la espera: se publica su causa en la cronología sin cambiar nota ni etapas. */
+  pageLoadCauseCode?: "page_load_incomplete";
   /** INC56: con la carga completa, el paso de rechazo buscó y no localizó ningún control. */
   rejectControlNotFound?: boolean;
   /** El paso de rechazo localizó un control de rechazo (lo pulsó, lo encontró ambiguo o el clic no se aplicó). Lo usa la medición del aviso visible para no contradecirse. */
@@ -683,6 +686,9 @@ async function withBrowserObservation(
   const unverified = egressUnverified
     ? { captureCauseCode: "capture_observation_incomplete" as const, diagnostic: diagnoseEgressUnverified() } : undefined;
   const afterReject = observation.afterReject;
+  // Sin las estadísticas del proxy no consta que fuera el tiempo lo que cortó la carga: no se publica la causa.
+  const pageLoadCause = observation.loadTimedOut === true && !egressUnverified
+    ? { pageLoadCauseCode: "page_load_incomplete" as const } : {};
   const reading = dependencies.afterReject === true
     ? consentChoiceReadingOf(afterReject, claim.hostname, dependencies.catalog) : null;
   const click = clickOf(afterReject);
@@ -699,6 +705,7 @@ async function withBrowserObservation(
     return {
       capture: { ...measurement.capture, browser, browserAfterReject, ...liCapture }, progressCode: unverified ? "partial" : "completed",
       consentCode: unverified ? "partial" : "completed", lastObservedAt: afterReject.observedAt, rejectControlLocated: true, ...unverified, ...unmeasured,
+      ...pageLoadCause,
       ...(unverified ? {} : choiceReading),
       ...(unverified || dependencies.afterReject !== true || afterReject.cookielessAttemptedProviders === undefined
         ? {} : { attemptedProviders: afterReject.cookielessAttemptedProviders,
@@ -714,6 +721,7 @@ async function withBrowserObservation(
     capture: { ...measurement.capture, browser, ...liCapture }, progressCode: unverified ? "partial" : "completed", ...(unverified ? {} : choiceReading),
     consentCode: dependencies.afterReject === true ? "partial" : "unavailable",
     ...unmeasured,
+    ...pageLoadCause,
     ...(dependencies.afterReject === true && afterReject?.status === "control_not_found" && observation.pageLoad === "complete"
       ? { rejectControlNotFound: true }
       : {}),

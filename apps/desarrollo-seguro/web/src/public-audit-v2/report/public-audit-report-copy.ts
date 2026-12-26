@@ -20,7 +20,13 @@ const STAGE_LABELS: Record<PublicAuditPublishedReportV1["timeline"][number]["sta
   persistence: "Validación y guardado del informe",
 };
 
+/** Literal del dictamen n.º 16, C4: no atribuye la carga incompleta a la web. */
+const PAGE_LOAD_INCOMPLETE_LABEL =
+  "No se pudo completar la observación de la carga de la página dentro del tiempo previsto para el análisis.";
+
 const CAUSE_LABELS: Record<string, string> = {
+  page_load_incomplete: PAGE_LOAD_INCOMPLETE_LABEL,
+  consent_page_load_incomplete: PAGE_LOAD_INCOMPLETE_LABEL,
   dns_resolution_failed: "No se pudo resolver el DNS.",
   // Provisionales y pendientes del abogado (spec public-audit-v2-site-response).
   baseline_response_missing: "El sitio no entregó ninguna respuesta que se pudiera comprobar.",

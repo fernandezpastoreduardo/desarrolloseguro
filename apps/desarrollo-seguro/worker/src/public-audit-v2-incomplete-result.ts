@@ -22,6 +22,7 @@ export type PublicAuditIncompleteResultInputV2 = {
   capture: PublicAuditBaselineCaptureInputV2;
   targetUrl: string;
   captureCauseCode?: PublicAuditCaptureCaptureCauseV2;
+  pageLoadCauseCode?: "page_load_incomplete";
   /** Internal closed diagnosis of the browser observation. Travels with the result, never into the published report. */
   browserDiagnostic?: PublicAuditV2BrowserDiagnostic;
   /** Diagnóstico de la etapa de consentimiento (spec «no aplica», sección 22). Ausente con la bandera apagada. */
@@ -67,6 +68,7 @@ export function assembleIncompleteProcessorResultV2(input: PublicAuditIncomplete
     completedAt: measurement.completedAt,
     createId: input.createId,
     captureCauseCode: input.captureCauseCode,
+    ...(input.pageLoadCauseCode === undefined ? {} : { pageLoadCauseCode: input.pageLoadCauseCode }),
     ...(measurement.transportHttpHomepage === undefined ? {} : { transportHttpHomepage: measurement.transportHttpHomepage }),
     ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
     ...(input.consentNotice === undefined ? {} : { consentNotice: input.consentNotice }),
