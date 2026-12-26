@@ -22,6 +22,9 @@ Estado: **especificación, sin implementar** (2026-12-26). Lámina aprobada: «i
 | R14 | (P10) Una vista única «Evidencias técnicas» reúne cookies, peticiones, dominios, cabeceras, huellas y horas hoy dispersas. |
 | R15 | (P11) Aprobado el orden de los otros hechos de RD-2. |
 | R16 | (P13) El consejo de la AEPD solo con incumplimiento acreditado. |
+| R17 | (P5) Los pendientes de confirmar y las pistas de revisión van en la vista de su tema, no en el resumen. |
+| R18 | (P6) El interés legítimo va en «Cookies y aviso». |
+| R19 | P1, P2, P4, P7, P8 y P12 se consultarán al abogado más adelante; entretanto valen los textos actuales y los provisionales. |
 
 ## 2. Qué sustituye de `public-audit-v2-report-ui.md`
 
@@ -100,11 +103,13 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 
 ### RD-5. Vistas propias y «Cookies y aviso»
 
-- **Alcance:** infraestructura de §3, lista «Ver con detalle» y primera vista. Recorrido de tres pasos (al entrar; el aviso y sus botones; tras rechazar) que une «El aviso de cookies» y «Qué guarda tu navegador» (ambas fases), con tres cifras, proveedores reconocidos y plegables de dominios, tabla de evidencias y condiciones. «Tras aceptar» y «Tras retirar» quedan como la línea aprobada (dictamen 43 §15). Aquí van también las opciones de interés legítimo (literal del dictamen 6), pendiente de P6.
+- **Alcance:** infraestructura de §3, lista «Ver con detalle» y primera vista. Recorrido de tres pasos (al entrar; el aviso y sus botones; tras rechazar) que une «El aviso de cookies» y «Qué guarda tu navegador» (ambas fases), con tres cifras, proveedores reconocidos y plegables de dominios, tabla de evidencias y condiciones. «Tras aceptar» y «Tras retirar» quedan como la línea aprobada (dictamen 43 §15). Aquí van también las opciones de interés legítimo (literal del dictamen 6; R18).
 - **No cambia:** literales de la etapa de consentimiento (dictamen 16), oferta del primer paso, frase de la alternativa de pago (una vez en la vista), «Se publican nombres… Nunca se publican sus valores.», nota de claves no reconocidas, «sin atribuirles finalidad ni acusación», fecha y condiciones junto al dato.
 - **Archivos:** `…/public-audit-v2-routes.ts`, `…/public-audit-v2-page.tsx`, `…/report/{report-view,report-layout,report-block,report-block-registry}.ts(x)`, nueva carpeta `…/report/views/`, `consent-journey-*`, `consent-notice-*`, `public-audit-report-browser-state-section.tsx`, `browser-state-*`, `legitimate-interest-*`.
 - **Aceptación:** criterios de §3; el bloque sale del resumen y está íntegro en la vista; una sola petición de informe al navegar.
 - **Pruebas:** `public-audit-v2-routes.spec`, e2e nuevo de navegación (atrás, recarga, foco, slug inválido).
+
+- **Pendientes y pistas (R17):** cada unidad de vista (RD-5, RD-6, RD-10 y las demás que tengan) se lleva los de su tema, con su rótulo y literales actuales, sin presentarlos como acreditados; `pending-findings-*` los filtra por tema. Uno sin vista propia se queda en el resumen.
 
 ### RD-6. «Con quién se conecta»
 
@@ -179,12 +184,13 @@ Rutas relativas a `apps/desarrollo-seguro/web/`; `…` es `src/public-audit-v2`.
 | «Qué hacer» del titular | Se quita (R12); quedan las dos frases del dictamen 43 §12 en su tarjeta jurídica | RD-2 |
 | Hallazgos jurídicos, ausencia de aviso y su descargo | Resumen, sin plegar | RD-3 |
 | Normativa y procedimiento, con rectificación | Resumen, sin plegar, una vez | RD-3 |
-| Pendientes de confirmar, pistas de revisión y «antes de elegir no concluyente» | Resumen, tras «Lo que debes saber», sin cambios (P5) | — |
+| Pendientes de confirmar y pistas de revisión | La vista de su tema (R17); en el resumen hasta que exista | RD-5, RD-6, RD-10 |
+| «Antes de elegir no concluyente» (explica la falta de cifra) | Resumen, junto a la nota | RD-1 |
 | Notas por partes | Resumen | RD-4 |
 | Fichas de recuento y descargo de observación acotada | Método | RD-12 |
 | El aviso de cookies y etapa de consentimiento | Cookies y aviso | RD-5 |
 | Qué guarda tu navegador (antes y tras rechazar) | Cookies y aviso | RD-5 |
-| Opciones de interés legítimo | Cookies y aviso (P6) | RD-5 |
+| Opciones de interés legítimo | Cookies y aviso (R18) | RD-5 |
 | Datos y destinatarios | Con quién se conecta | RD-6 |
 | Transparencia | Transparencia | RD-8 |
 | Rendimiento | Velocidad | RD-9 |
@@ -232,7 +238,7 @@ Se copian a `textos-a-comprobar-por-el-abogado.md` con estos identificadores al 
 
 No se responden por inferencia. Hasta que se respondan vale el comportamiento indicado en las unidades.
 
-Para el abogado:
+Para el abogado (se consultarán más adelante, R19):
 
 - **P1.** ¿Puede el descargo de cada tarjeta jurídica mostrarse una sola vez para todas?
 - **P2.** ¿Puede desaparecer el distintivo «Observación completa; nota provisional» si la nota ya lleva «Provisional»?
@@ -241,9 +247,4 @@ Para el abogado:
 - **P8.** ¿Puede ir RS-7 en el resumen sin el texto de condiciones de prueba de rendimiento (dictamen 18)?
 - **P12.** ¿Pueden quitarse las dos frases «Qué hacer» de los literales del dictamen 43 §12, puesto que el informe se dirige a quien visita?
 
-Para el usuario:
-
-- **P5.** Los pendientes de confirmar y las pistas de revisión, ¿se quedan en el resumen o pasan a una vista?
-- **P6.** ¿En qué vista va el interés legítimo?
-
-Respondidas: P3 = R12, P9 = R13, P10 = R14, P11 = R15, P13 = R16.
+Respondidas: P3 = R12, P5 = R17, P6 = R18, P9 = R13, P10 = R14, P11 = R15, P13 = R16. No quedan preguntas abiertas para el usuario.
