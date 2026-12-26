@@ -13,6 +13,7 @@ export const PUBLIC_AUDIT_V2_TRANSPARENCY_UNMEASURED_CAUSES = [
   "document_check_failed", "interpret_failed", "not_observed_by_version", "controls_unread", "insufficient_evidence", "egress_unverified",
 ] as const;
 type Cause = (typeof PUBLIC_AUDIT_V2_TRANSPARENCY_UNMEASURED_CAUSES)[number];
+type DeclaredData = NonNullable<PublicAuditTransparencyMeasurementV1["declaredData"]>;
 type Code = (typeof PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1)[number];
 /** `TR-A1:clickable_control`. */
 export type PublicAuditV2TransparencyUnmeasured = `${Code}:${Cause}`;
@@ -76,10 +77,17 @@ export function publicAuditV2TransparencyWithoutAbsences(
   return {
     transparency: {
       ...measurement,
+      ...(measurement.declaredData === undefined ? {} : { declaredData: declaredWithoutAbsences(measurement.declaredData) }),
       signals: measurement.signals.map((signal) => dropped.has(signal.code) ? { code: signal.code, state: "not_measured" } : signal),
     },
     transparencyUnmeasured: [...unmeasured, ...[...dropped].map((code) => `${code}:egress_unverified` as const)],
   };
+}
+
+/** Los datos reconocidos se vieron; «no reconocido» y «no aplica» concluyen por una ausencia y no valen. */
+function declaredWithoutAbsences(declared: DeclaredData): DeclaredData {
+  return declared.status === "declared" || declared.status === "unreadable" ? declared
+    : { status: "unreadable", reason: "read_error", sourcesRead: [], sourcesNotRead: [], items: [] };
 }
 
 function causeOf(code: Code, trace: PublicAuditV2TransparencyTrace): Cause {

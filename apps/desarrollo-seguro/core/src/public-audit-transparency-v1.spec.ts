@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  PUBLIC_AUDIT_TRANSPARENCY_DECLARED_DATA_CODES_V1,
   PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1,
   calculatePublicAuditTransparencyV1,
   parsePublicAuditTransparencyMeasurementV1,
@@ -200,5 +201,58 @@ describe("TR-A1: textos legales leídos", () => {
       { code: "TR-A1", state: "detected", legalTextsRead: false }]) {
       expect(() => parsePublicAuditTransparencyMeasurementV1(withA1(signal))).toThrow("invalid_public_audit_transparency_v1");
     }
+  });
+});
+
+describe("datos que el sitio declara recabar si aceptas", () => {
+  const item = { code: "location", recipients: ["partners"], sources: ["notice"] };
+  const declared = { status: "declared", reason: null, sourcesRead: ["notice"],
+    sourcesNotRead: [{ source: "panel", reason: "time_limit" }], items: [item] };
+  const empty = { sourcesRead: [], sourcesNotRead: [], items: [] };
+  const parse = (declaredData: unknown) => parsePublicAuditTransparencyMeasurementV1(measurement({ declaredData }));
+
+  it.each([
+    declared,
+    // La web puede decir solo que recoge ella: sin destinatarios.
+    { ...declared, items: [{ ...item, recipients: [] }] },
+    { ...declared, status: "none_recognized", items: [] },
+    { status: "unreadable", reason: "notice_unread", ...empty },
+    { status: "unreadable", reason: "time_limit", ...empty },
+    { status: "not_applicable", reason: "no_notice", ...empty },
+    { status: "not_applicable", reason: "no_accept_option", ...empty },
+  ])("admite %j", (value) => {
+    expect(parse(value).declaredData).toEqual(value);
+  });
+
+  it("sigue abriendo las mediciones sin el campo", () => {
+    expect(parsePublicAuditTransparencyMeasurementV1(measurement())).not.toHaveProperty("declaredData");
+  });
+
+  it("publica primero la ubicación precisa, la ubicación, la navegación y los identificadores", () => {
+    expect(PUBLIC_AUDIT_TRANSPARENCY_DECLARED_DATA_CODES_V1.slice(0, 7)).toEqual(["precise_location", "location",
+      "browsing_data", "ip_address", "cookie_identifiers", "unique_identifiers", "device_identifiers"]);
+    expect(PUBLIC_AUDIT_TRANSPARENCY_DECLARED_DATA_CODES_V1).toEqual(expect.arrayContaining(["interactions", "devices_used"]));
+  });
+
+  it.each([
+    { ...declared, items: [{ ...item, code: "shoe_size" }] },
+    { ...declared, items: [{ ...item, recipients: ["Acme"] }] },
+    { ...declared, items: [{ ...item, sources: ["panel"] }] },
+    { ...declared, items: [{ ...item, sources: ["linked_text"] }] },
+    { ...declared, items: [{ ...item, quote: "Frase del sitio." }] },
+    { ...declared, items: [item, item] },
+    { ...declared, items: [{ ...item, code: "browsing_data" }, item] },
+    { ...declared, items: [] },
+    { ...declared, status: "none_recognized" },
+    { ...declared, reason: "read_error" },
+    { ...declared, sourcesRead: ["panel"], sourcesNotRead: [], items: [{ ...item, sources: ["panel"] }] },
+    { ...declared, sourcesNotRead: [{ source: "notice", reason: "read_error" }] },
+    { ...declared, sourcesNotRead: [{ source: "panel", reason: "other" }] },
+    { status: "unreadable", reason: "no_notice", ...empty },
+    { status: "unreadable", reason: null, ...empty },
+    { status: "not_applicable", reason: "time_limit", ...empty },
+    { status: "not_applicable", reason: "no_notice", ...empty, sourcesRead: ["notice"] },
+  ])("rechaza %j", (invalid) => {
+    expect(() => parse(invalid)).toThrow("invalid_public_audit_transparency_v1");
   });
 });

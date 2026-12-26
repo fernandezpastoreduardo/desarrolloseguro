@@ -1,7 +1,8 @@
 /**
  * Medición de Transparencia (spec public-audit-v2-transparency.md): función pura sobre lo leído en la carga previa a
  * elegir. La salida es el contrato cerrado de core: estados, clics y recuentos. La copia de la lista de proveedores que
- * cargó el sitio, los nombres de los socios y la cadena TC entran aquí y no salen (decisión 20).
+ * cargó el sitio, los nombres de los socios y la cadena TC entran aquí y no salen (decisión 20). De los textos del sitio
+ * solo salen códigos de datos declarados y de quién los recaba.
  *
  * Una ausencia solo se afirma con la carga completa; lo que esta versión no sabe observar queda `not_measured`.
  */
@@ -19,10 +20,18 @@ import {
 import type { PublicAuditV2ConsentControlNode } from "./public-audit-v2-consent-control-candidates.js";
 import { analyzePublicAuditV2ConsentControls } from "./public-audit-v2-consent-control-detector.js";
 import { publicAuditV2NoticeControlsAllClassified } from "./public-audit-v2-notice-probe-options.js";
+import { publicAuditV2DeclaredDataOf } from "./public-audit-v2-transparency-declared.js";
+import type { PublicAuditV2DeclaredPanel } from "./public-audit-v2-transparency-declared-page.js";
 import type { PublicAuditV2PrivacyProbe } from "./public-audit-v2-transparency-privacy.js";
 import type { PublicAuditV2TransparencyProbeInput } from "./public-audit-v2-transparency-probes.js";
 import { firstLayerOptions, readPublicAuditV2FirstLayerOffer } from "./public-audit-v2-first-layer-offer.js";
 import { decodePublicAuditV2TcfString } from "./public-audit-v2-tcf-decode.js";
+
+/**
+ * Lista de datos que la web declara recabar si aceptas. Encendida tras la medición de la spec (misma lista en tres pasadas
+ * y como mucho 10 s añadidos). Apagada, no se publica `declaredData` ni se hace la carga aparte del panel.
+ */
+export const PUBLIC_AUDIT_V2_DECLARED_DATA_ENABLED: boolean = true;
 
 export type PublicAuditV2TransparencyPageFacts = {
   observedAt: string;
@@ -46,6 +55,11 @@ export type PublicAuditV2TransparencyPageFacts = {
   tcfPresent: boolean | null;
   /** Algún texto visible habla de una cifra o de «nuestros» socios o proveedores. `null`: no se pudo leer. */
   partnersMentioned: boolean | null;
+  /** Texto del aviso o muro. `null`: no se pudo leer. */
+  noticeText: string | null;
+  noticeFailure: "time_limit" | "read_error" | null;
+  /** Panel de preferencias, abierto en una carga aparte. `null`: no se llegó a intentar. */
+  panel: PublicAuditV2DeclaredPanel | null;
 };
 
 type Signal = PublicAuditTransparencySignalV1;
@@ -126,6 +140,11 @@ export function readPublicAuditV2Transparency(facts: PublicAuditV2TransparencyPa
     observedAt: facts.observedAt,
     signals: PUBLIC_AUDIT_TRANSPARENCY_SIGNAL_CODES_V1.map((code) => found[code] ?? { code, state: "not_measured" }),
     declaration,
+    ...(PUBLIC_AUDIT_V2_DECLARED_DATA_ENABLED ? { declaredData: publicAuditV2DeclaredDataOf({
+      accepts: options.includes("accept"),
+      noticeShown: facts.controlNodes === null ? null : facts.controlNodes.some((node) => node.consentContainer === true),
+      pageComplete: facts.pageComplete, noticeText: facts.noticeText, noticeFailure: facts.noticeFailure, panel: facts.panel,
+    }) } : {}),
   };
 }
 
@@ -152,8 +171,10 @@ export function publicAuditV2TransparencyControls(
 export function markPublicAuditV2TransparencyWithoutMechanism(
   measurement: PublicAuditTransparencyMeasurementV1,
 ): PublicAuditTransparencyMeasurementV1 {
+  const rest = { ...measurement };
+  delete rest.declaredData;
   return {
-    ...measurement,
+    ...rest,
     signals: measurement.signals.map((signal) => /^TR-(A3|A4|B|C)/u.test(signal.code)
       ? { code: signal.code, state: "not_applicable" }
       : signal),

@@ -778,7 +778,9 @@ async function observeAfterRejectAgain(
   claim: PublicAuditProcessorClaimV2,
   signal: AbortSignal,
 ): Promise<PublicAuditV2AfterReject | undefined> {
-  const attempt = await observeBrowser(dependencies, claim.targetUrl, signal, () => undefined, claim.jobId);
+  // La segunda carga solo aporta la elección: no repite Transparencia (ni su lectura de datos declarados).
+  const attempt = await observeBrowser({ ...dependencies, transparency: false }, claim.targetUrl, signal, () => undefined,
+    claim.jobId);
   // Sin verificar la salida, la carga no confirma ni desmiente nada: cuenta como no leída, igual que en la primera.
   return "observation" in attempt && attempt.observation.status === "observed" &&
     attempt.observation.egressUnverified !== true ? attempt.observation.afterReject : undefined;

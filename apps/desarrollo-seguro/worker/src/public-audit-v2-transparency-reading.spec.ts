@@ -27,6 +27,9 @@ const facts = (changes: Partial<PublicAuditV2TransparencyPageFacts> = {}): Publi
   rejectLessVisible: null,
   tcfPresent: null,
   partnersMentioned: null,
+  noticeText: null,
+  noticeFailure: null,
+  panel: null,
   ...changes,
 });
 const states = ({ signals }: PublicAuditTransparencyMeasurementV1) =>
@@ -207,6 +210,32 @@ describe("conexión de lo ya observado: lo que no puede existir no aplica", () =
     expect(publicAuditV2TransparencyControls(twice)).toEqual({
       accept: { role: "button", text: "Aceptar todo" }, reject: { role: "button", text: "Rechazar todo" },
     });
+  });
+});
+
+/* Texto sintético con la forma habitual de un muro de pago; no es el de ningún sitio. */
+describe("datos que la web declara recabar si aceptas, en la medición", () => {
+  it("publica lo del aviso y el panel y cumple el contrato", () => {
+    const measured = readPublicAuditV2Transparency(facts({
+      noticeText: "Nosotros y nuestros socios tratamos su dirección IP.",
+      panel: { status: "read", text: "Nuestros socios usan los datos de navegación." },
+    }));
+    expect(measured.declaredData).toEqual({ status: "declared", reason: null, sourcesRead: ["notice", "panel"], sourcesNotRead: [],
+      items: [{ code: "browsing_data", recipients: ["partners"], sources: ["panel"] },
+        { code: "ip_address", recipients: ["partners"], sources: ["notice"] }] });
+    expect(parsePublicAuditTransparencyMeasurementV1(measured)).toEqual(measured);
+  });
+
+  it("sin «Aceptar» no aplica", () => {
+    expect(readPublicAuditV2Transparency(facts({ controlNodes: [control("Configurar")] })).declaredData)
+      .toMatchObject({ status: "not_applicable", reason: "no_accept_option" });
+  });
+
+  it("sin mecanismo de consentimiento se retira la lista que trajera la medición", () => {
+    const measured = { ...readPublicAuditV2Transparency(facts()), declaredData: {
+      status: "not_applicable" as const, reason: "no_notice" as const, sourcesRead: [], sourcesNotRead: [], items: [],
+    } };
+    expect(markPublicAuditV2TransparencyWithoutMechanism(measured)).not.toHaveProperty("declaredData");
   });
 });
 
